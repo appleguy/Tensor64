@@ -1,0 +1,339 @@
+{
+  "models": [
+    {
+      "model_id": "facebook/MobileLLM-R1.5-140M",
+      "role": "primary",
+      "revision": "b3fcd0d55336c709a0a68142fa35905bda79af94",
+      "model_info_url": "https://huggingface.co/api/models/facebook/MobileLLM-R1.5-140M",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "other",
+      "last_modified": "2025-11-24T08:48:42.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 140248512
+        },
+        "total": 140248512
+      },
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "facebook/MobileLLM-R1.5-360M",
+      "role": "primary",
+      "revision": "b8a298b98305a657651dc2d9f5899fd18b86abd3",
+      "model_info_url": "https://huggingface.co/api/models/facebook/MobileLLM-R1.5-360M",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "other",
+      "last_modified": "2025-11-24T08:49:19.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 359431168
+        },
+        "total": 359431168
+      },
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "LiquidAI/LFM2.5-230M",
+      "role": "primary",
+      "revision": "40cb2ad3b3044d5a41eee083a6103c8b523afa45",
+      "model_info_url": "https://huggingface.co/api/models/LiquidAI/LFM2.5-230M",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "other",
+      "last_modified": "2026-08-19T13:47:32.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 229693184
+        },
+        "total": 229693184
+      },
+      "config_url": "https://huggingface.co/LiquidAI/LFM2.5-230M/resolve/40cb2ad3b3044d5a41eee083a6103c8b523afa45/config.json",
+      "config_file": "LiquidAI--LFM2.5-230M.json"
+    },
+    {
+      "model_id": "LiquidAI/LFM2.5-230M-Base",
+      "role": "primary-base",
+      "revision": "9d2be5519834990d30996f878b6771cccbd24f2c",
+      "model_info_url": "https://huggingface.co/api/models/LiquidAI/LFM2.5-230M-Base",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "other",
+      "last_modified": "2026-06-16T13:45:58.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 229693184
+        },
+        "total": 229693184
+      },
+      "config_url": "https://huggingface.co/LiquidAI/LFM2.5-230M-Base/resolve/9d2be5519834990d30996f878b6771cccbd24f2c/config.json",
+      "config_file": "LiquidAI--LFM2.5-230M-Base.json"
+    },
+    {
+      "model_id": "LiquidAI/LFM2.5-350M",
+      "role": "primary",
+      "revision": "9e6c6ccf47cd318696e137d381a7ded8fe4df09f",
+      "model_info_url": "https://huggingface.co/api/models/LiquidAI/LFM2.5-350M",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "other",
+      "last_modified": "2026-08-05T17:01:13.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 354483968
+        },
+        "total": 354483968
+      },
+      "config_url": "https://huggingface.co/LiquidAI/LFM2.5-350M/resolve/9e6c6ccf47cd318696e137d381a7ded8fe4df09f/config.json",
+      "config_file": "LiquidAI--LFM2.5-350M.json"
+    },
+    {
+      "model_id": "LiquidAI/LFM2.5-350M-Base",
+      "role": "primary-base",
+      "revision": "9960764e30892e01f29a6dc23df2533fcd8bd5ae",
+      "model_info_url": "https://huggingface.co/api/models/LiquidAI/LFM2.5-350M-Base",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "other",
+      "last_modified": "2026-03-31T06:42:43.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 354483968
+        },
+        "total": 354483968
+      },
+      "config_url": "https://huggingface.co/LiquidAI/LFM2.5-350M-Base/resolve/9960764e30892e01f29a6dc23df2533fcd8bd5ae/config.json",
+      "config_file": "LiquidAI--LFM2.5-350M-Base.json"
+    },
+    {
+      "model_id": "ibm-granite/granite-4.0-h-350m",
+      "role": "primary",
+      "revision": "3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+      "model_info_url": "https://huggingface.co/api/models/ibm-granite/granite-4.0-h-350m",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "apache-2.0",
+      "last_modified": "2025-10-23T08:53:48.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 340332224
+        },
+        "total": 340332224
+      },
+      "config_url": "https://huggingface.co/ibm-granite/granite-4.0-h-350m/resolve/3b17b717b8f2f5d305b0a92c1491e239aeda19c8/config.json",
+      "config_file": "ibm-granite--granite-4.0-h-350m.json"
+    },
+    {
+      "model_id": "ibm-granite/granite-4.0-350m",
+      "role": "primary",
+      "revision": "bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2",
+      "model_info_url": "https://huggingface.co/api/models/ibm-granite/granite-4.0-350m",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "apache-2.0",
+      "last_modified": "2025-10-23T08:53:54.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 352379904
+        },
+        "total": 352379904
+      },
+      "config_url": "https://huggingface.co/ibm-granite/granite-4.0-350m/resolve/bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2/config.json",
+      "config_file": "ibm-granite--granite-4.0-350m.json"
+    },
+    {
+      "model_id": "Qwen/Qwen3.5-0.8B",
+      "role": "primary",
+      "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+      "model_info_url": "https://huggingface.co/api/models/Qwen/Qwen3.5-0.8B",
+      "pipeline_tag": "image-text-to-text",
+      "library_name": "transformers",
+      "license": "apache-2.0",
+      "last_modified": "2026-03-02T11:26:58.000Z",
+      "safetensors": {
+        "parameters": {
+          "F32": 2592,
+          "BF16": 873436192
+        },
+        "total": 873438784
+      },
+      "config_url": "https://huggingface.co/Qwen/Qwen3.5-0.8B/resolve/2fc06364715b967f1860aea9cf38778875588b17/config.json",
+      "config_file": "Qwen--Qwen3.5-0.8B.json"
+    },
+    {
+      "model_id": "Qwen/Qwen3.5-0.8B-Base",
+      "role": "primary-base",
+      "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68",
+      "model_info_url": "https://huggingface.co/api/models/Qwen/Qwen3.5-0.8B-Base",
+      "pipeline_tag": "image-text-to-text",
+      "library_name": "transformers",
+      "license": "apache-2.0",
+      "last_modified": "2026-04-23T11:14:09.000Z",
+      "safetensors": {
+        "parameters": {
+          "F32": 2592,
+          "BF16": 873436192
+        },
+        "total": 873438784
+      },
+      "config_url": "https://huggingface.co/Qwen/Qwen3.5-0.8B-Base/resolve/dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68/config.json",
+      "config_file": "Qwen--Qwen3.5-0.8B-Base.json"
+    },
+    {
+      "model_id": "facebook/MobileMoE-S-Base",
+      "role": "additional-base",
+      "revision": "23b6f610d688b3448705d2027ae716da0bb40d72",
+      "model_info_url": "https://huggingface.co/api/models/facebook/MobileMoE-S-Base",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "fair-noncommercial-research-license",
+      "last_modified": "2026-08-25T19:14:03.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 1263374256
+        },
+        "total": 1263374256
+      },
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "facebook/MobileMoE-S-SFT",
+      "role": "additional-instruct",
+      "revision": "4decae01abfeaf46046b8774fdc4404b3e33a3a4",
+      "model_info_url": "https://huggingface.co/api/models/facebook/MobileMoE-S-SFT",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "fair-noncommercial-research-license",
+      "last_modified": "2026-08-27T20:20:07.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 1263374256
+        },
+        "total": 1263374256
+      },
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "facebook/MobileMoE-S-QAT",
+      "role": "additional-quantized",
+      "revision": "afda132cad380ac47da5ef055f186884d1c12f65",
+      "model_info_url": "https://huggingface.co/api/models/facebook/MobileMoE-S-QAT",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "fair-noncommercial-research-license",
+      "last_modified": "2026-08-30T01:56:37.000Z",
+      "safetensors": {
+        "parameters": {
+          "F32": 921600,
+          "BF16": 32688,
+          "F16": 39450624,
+          "U8": 631209984
+        },
+        "total": 671614896
+      },
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "facebook/MobileLLM-125M",
+      "role": "control",
+      "revision": "f6820a829b347aaa6674a705c82be3db47b1f9ee",
+      "model_info_url": "https://huggingface.co/api/models/facebook/MobileLLM-125M",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "other",
+      "last_modified": "2025-05-05T21:32:24.000Z",
+      "safetensors": null,
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "HuggingFaceTB/SmolLM2-135M",
+      "role": "control",
+      "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+      "model_info_url": "https://huggingface.co/api/models/HuggingFaceTB/SmolLM2-135M",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "apache-2.0",
+      "last_modified": "2025-02-06T10:34:41.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 134515008
+        },
+        "total": 134515008
+      },
+      "config_url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/resolve/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/config.json",
+      "config_file": "HuggingFaceTB--SmolLM2-135M.json"
+    },
+    {
+      "model_id": "google/gemma-3-270m",
+      "role": "control",
+      "revision": "9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1",
+      "model_info_url": "https://huggingface.co/api/models/google/gemma-3-270m",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "gemma",
+      "last_modified": "2025-08-14T07:35:01.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 268098176
+        },
+        "total": 268098176
+      },
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "google/gemma-3-270m-it",
+      "role": "control-instruct",
+      "revision": "ac82b4e820549b854eebf28ce6dedaf9fdfa17b3",
+      "model_info_url": "https://huggingface.co/api/models/google/gemma-3-270m-it",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "gemma",
+      "last_modified": "2025-08-14T07:35:07.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 268098176
+        },
+        "total": 268098176
+      },
+      "config_error": "HTTP Error 401: Unauthorized"
+    },
+    {
+      "model_id": "apple/OpenELM-270M",
+      "role": "control",
+      "revision": "e2b9003235d55a404567faf06e74883081c65e65",
+      "model_info_url": "https://huggingface.co/api/models/apple/OpenELM-270M",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "apple-amlr",
+      "last_modified": "2025-02-28T18:31:34.000Z",
+      "safetensors": {
+        "parameters": {
+          "F32": 271527168
+        },
+        "total": 271527168
+      },
+      "config_url": "https://huggingface.co/apple/OpenELM-270M/resolve/e2b9003235d55a404567faf06e74883081c65e65/config.json",
+      "config_file": "apple--OpenELM-270M.json"
+    },
+    {
+      "model_id": "Qwen/Qwen3-0.6B",
+      "role": "control",
+      "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "model_info_url": "https://huggingface.co/api/models/Qwen/Qwen3-0.6B",
+      "pipeline_tag": "text-generation",
+      "library_name": "transformers",
+      "license": "apache-2.0",
+      "last_modified": "2025-07-26T03:46:27.000Z",
+      "safetensors": {
+        "parameters": {
+          "BF16": 751632384
+        },
+        "total": 751632384
+      },
+      "config_url": "https://huggingface.co/Qwen/Qwen3-0.6B/resolve/c1899de289a04d12100db370d81485cdf75e47ca/config.json",
+      "config_file": "Qwen--Qwen3-0.6B.json"
+    }
+  ],
+  "failures": []
+}

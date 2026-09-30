@@ -10,8 +10,10 @@ Research and engineering project for a genuinely useful, extremely small modern 
 
 - [Project brief](docs/PROJECT_BRIEF.md) — the initial mission, requirements, and decision gate.
 - [Research log](docs/RESEARCH_LOG.md) — dated hypotheses, findings, and outstanding evidence.
+- [Phase 0 first report](docs/PHASE0_FIRST_REPORT.md) — current evidence, cost estimates, and next experiments.
+- `docs/research/model_configs/` — pinned Hugging Face revisions and downloaded configs.
 - `docs/research/` — source-backed research notes and experiment records.
 
 ## Status
 
-The GitHub repository is private. No architecture has been selected. Initial source gathering is underway; hardware benchmarks require an N64 emulator/toolchain that is not currently installed in the workspace environment.
+The GitHub repository is private. No architecture or inference runtime has been selected. Ares is installed natively on the M2 Ultra Mac Pro. The official libdragon MIPS toolchain is built natively for macOS/arm64; libdragon SDK integration and the first ROM-level microbenchmarks are next. No x86 container is used for benchmark results.
