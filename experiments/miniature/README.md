@@ -33,7 +33,7 @@ This corpus is a reproducible English text-modeling pilot, not a representative 
 - Batch size 16, context 128, AdamW, peak learning rate `1e-3`, weight decay `0.1`, 100-step warmup, cosine decay. Exact training tokens are `steps × 16 × 128`.
 - A saved PCG64 schedule keyed by the training token-array hash gives both models the same sequence starts for each seed. The loader verifies tokenizer, token-array, and byte-array hashes before training. Seed, schedule hash, versions, configuration, source hashes, and checkpoint hash are saved beside each run.
 - The first smoke/pilot run is 1,998,848 tokens (`976` steps) per model and seed 42. The 10,000,384-token (`4,883`-step), three-seed comparison is a fresh paired experiment, not a continuation of the pilot: the learning-rate schedule and optimizer state differ. Record every paired-seed result; do not interpret a one-seed lead as an architecture decision.
-- Validation scores every next-token target once in non-overlapping blocks of up to 128 targets; each block starts from its preceding token and uses a causal context up to 128. It reports loss, perplexity, and bits per UTF-8 byte. Test data is evaluated only when `--eval-test` is explicitly supplied for a frozen full run. The byte denominator comes from ByteLevel token strings and is checked against reconstructed UTF-8 rows.
+- Validation scores every next-token target once in non-overlapping blocks of up to 128 targets; each block starts from its preceding token and uses a causal context up to 128. It reports loss, perplexity, and bits per UTF-8 byte. Keep test data closed during training; after all full runs and the validation-based comparison are frozen, `evaluate.py` loads the six saved checkpoints and evaluates test once. The byte denominator comes from ByteLevel token strings and is checked against reconstructed UTF-8 rows.
 - Starting with FP32 training checkpoints, compare per-row INT8 and INT4 quantization retention using the same validation/test targets and the N64 rounding contract. This is a numerical-quality study; its host timings do not predict N64 performance.
 
 ## Setup and run
@@ -61,7 +61,15 @@ mkdir -p eval_outputs/miniature
   --variant shortconv_periodic_gqa --seed 42 --steps 976
 ```
 
-Training logs, data, schedules, checkpoints, and evaluation outputs are ignored by Git. The tracked sources are the protocol, model, data preparation, and training scripts. Do not write `docs/MODEL_ARCHITECTURE_DECISION.md` as a final choice until the matched evidence and hardware calibration support it.
+Training logs, data, schedules, checkpoints, and evaluation outputs are ignored by Git. The tracked sources are the protocol, model, data preparation, training, and evaluation scripts. Do not write `docs/MODEL_ARCHITECTURE_DECISION.md` as a final choice until the matched evidence and hardware calibration support it.
+
+After the three paired full runs (seeds 42, 43, 44; 4,883 steps each), evaluate all six final checkpoints on test with:
+
+```sh
+.venv/bin/python experiments/miniature/evaluate.py \
+  --data-dir ~/Library/Caches/Tensor64/miniature/data \
+  --run-root eval_outputs/miniature/full
+```
 
 ## References
 
@@ -72,4 +80,4 @@ Training logs, data, schedules, checkpoints, and evaluation outputs are ignored 
 
 ## Status
 
-Protocol and first training/data scripts are in progress. No miniature weights or architecture comparison results have been recorded yet. The architecture shortlist remains open.
+The seed-42 pilot and three paired full validation runs are complete. See [`docs/PHASE0_MINIATURE_PILOT.md`](../../docs/PHASE0_MINIATURE_PILOT.md) for provenance and pilot findings. Held-out test evaluation is pending; the architecture shortlist remains open.
