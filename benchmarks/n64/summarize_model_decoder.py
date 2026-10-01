@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import statistics
@@ -39,6 +40,10 @@ OUTPUT_RE = re.compile(
     r"T64BENCH,MODEL_DECODE_OUTPUT,generated_tokens=(\d+),first_id=(\d+),"
     r"last_id=(\d+),id_fnv1a=([0-9a-fA-F]+),top0_micro=(-?\d+),"
     r"top1_id=(\d+),top1_micro=(-?\d+)"
+)
+FULL_LOGIT_RE = re.compile(
+    r"T64BENCH,MODEL_DECODE_FULL,ordinal=(\d+),position=(\d+),"
+    r"base=(\d+),values=([^\n]*)"
 )
 
 
@@ -179,6 +184,49 @@ def main() -> None:
     if len(logit_errors) != expected_count * 2 or len(margin_errors) != expected_count:
         raise ValueError("top-two comparison does not have full matching-ID coverage")
 
+    full_logit_ordinals = [int(value) for value in reference.get("full_logit_ordinals", [])]
+    if full_logit_ordinals != sorted(set(full_logit_ordinals)) or any(
+            ordinal < 0 or ordinal >= expected_count for ordinal in full_logit_ordinals):
+        raise ValueError("host reference full-logit ordinals are invalid")
+    full_logit_records: dict[int, list[float]] = {}
+    full_logit_errors: list[float] = []
+    full_logit_value_count = 0
+    for match in FULL_LOGIT_RE.finditer(log):
+        ordinal, position, base = map(int, match.groups()[:3])
+        values = [float(value) for value in match.group(4).split(",")]
+        if ordinal not in full_logit_ordinals:
+            raise ValueError(f"unexpected full-logit record for output ordinal {ordinal}")
+        if position != int(reference["per_token"][ordinal]["position"]):
+            raise ValueError(f"full-logit position differs at output ordinal {ordinal}")
+        captured = full_logit_records.setdefault(ordinal, [])
+        if base != len(captured) or not values or any(not math.isfinite(value) for value in values):
+            raise ValueError(f"full-logit chunks are invalid or non-contiguous at ordinal {ordinal}")
+        captured.extend(values)
+    if full_logit_ordinals:
+        if sorted(full_logit_records) != full_logit_ordinals:
+            raise ValueError("Ares full-logit output does not cover every requested ordinal")
+        for ordinal in full_logit_ordinals:
+            expected_full = reference["per_token"][ordinal].get("full_logits")
+            actual_full = full_logit_records[ordinal]
+            if expected_full is None or len(expected_full) != int(reference["pack"]["vocab_size"]):
+                raise ValueError(f"host reference lacks a full vocabulary vector at ordinal {ordinal}")
+            if len(actual_full) != len(expected_full):
+                raise ValueError(f"Ares full-logit vector has the wrong size at ordinal {ordinal}")
+            full_logit_errors.extend(
+                abs(actual - float(expected))
+                for actual, expected in zip(actual_full, expected_full)
+            )
+            actual_top_ids = sorted(
+                range(len(actual_full)), key=lambda token_id: (-actual_full[token_id], token_id)
+            )[:2]
+            expected_top_ids = [int(value) for value in
+                reference["per_token"][ordinal]["top_two_token_ids"]]
+            if actual_top_ids != expected_top_ids:
+                raise ValueError(f"full-logit top-two IDs differ at output ordinal {ordinal}")
+        full_logit_value_count = len(full_logit_errors)
+    elif full_logit_records:
+        raise ValueError("Ares full-logit records are present without host reference vectors")
+
     per_token_ticks = [int(item[3]) for item in tokens]
     prefill_ticks = [int(step[8]) for step in prefill_steps]
     incremental_ticks = per_token_ticks[1:]
@@ -211,9 +259,10 @@ def main() -> None:
 - Host and N64 scalar C paths generated {len(actual_ids)} tokens with **{identical_prefix_count} identical leading tokens**{'' if first_divergence is None else f' before the first divergence at output {first_divergence}'}.
 - First generated token: `{actual_output_ids[0]}`; last: `{actual_output_ids[-1]}`. Generated-ID FNV-1a checksum: `{int(output_fields[3], 16):08x}`.
 - Compared top-two logits with matching IDs at {len(logit_errors)} positions. Maximum absolute difference after rounding Ares values to 1e-6 is {max(logit_errors):.8g}; maximum top-two margin difference is {max(margin_errors):.8g} across {len(margin_errors)} positions. Host top-two margins range from {min(reference_margins):.8g} to {max(reference_margins):.8g}.
+{f'- Compared {full_logit_value_count:,} values across {len(full_logit_ordinals)} complete 8,192-logit vectors at output ordinals {full_logit_ordinals}. Maximum absolute logit difference is {max(full_logit_errors):.8g}; mean absolute difference is {statistics.mean(full_logit_errors):.8g}. The full-vector top-two IDs match the host at every selected step.' if full_logit_ordinals else '- This capture does not include selected-step full-logit vectors.'}
 - Prompt-prefill forward steps: {len(prefill_ticks)} calls to `decoder_step`, totaling {sum(prefill_ticks):,} guest ticks ({sum(prefill_ticks) / ticks_per_second:.3f} Ares seconds). The first generated token uses logits from the final prefill step. This implementation computes the full vocabulary logits at every prefill position.
 - Incremental forward steps for outputs 1–99: min {min(incremental_ticks):,}, median {statistics.median(incremental_ticks):,.1f}, mean {statistics.mean(incremental_ticks):,.1f}, max {max(incremental_ticks):,} guest ticks per `decoder_step`. At {ticks_per_second:,} guest ticks/s, the mean is {statistics.mean(incremental_ticks) / ticks_per_second:.3f} Ares seconds per forward step. Greedy selection, heap sampling, output/log overhead, and main-loop work are outside the timed region; these counters do not represent full application output throughput or physical timing.
-- RDRAM map: {rdram_bytes:,} bytes. Before decoder execution the residency profile used {residency_heap[3]:,} B system heap and left {residency_heap[4]:,} B free. Decoder heap snapshots: `uordblks` {decode_heap[0]:,} B before, {decode_heap[1]:,} B after, {decode_heap[2]:,} B maximum sampled at {decode_heap[3]} token-step boundaries; system heap free after decode {decode_heap[8]:,} B. These snapshots do not include linked image sections or stack and are not a whole-process peak.
+- RDRAM map: {rdram_bytes:,} bytes. Before decoder execution the residency profile used {residency_heap[3]:,} B system heap and left {residency_heap[4]:,} B free. Decoder heap snapshots: `uordblks` {decode_heap[0]:,} B before, {decode_heap[1]:,} B after, {decode_heap[2]:,} B maximum sampled at {decode_heap[3]} token-step boundaries; system heap free after decode {decode_heap[8]:,} B. These snapshots do not include linked image sections or stack and are not a whole-process peak. Full-vector capture emits diagnostic log records between steps, so its final heap counters include any logging-path allocations.
 - Emulator warnings in the complete log: {warning_count}.
 
 ## Generated example
@@ -226,7 +275,7 @@ The model continues to produce repetitive, weak WikiText-style text. This run es
 
 ## Comparison and implementation boundary
 
-The host reference reads the exact packed checkpoint and uses per-row INT8 weights, dynamic symmetric INT8 activation quantization at each packed linear operator, FP32 row-scale epilogues, FP32 RMSNorm/nonlinear/recurrent state, incremental RoPE/GQA KV, and gated depthwise convolution. The N64 path currently performs scalar CPU INT8 dots; it does not yet use the RSP for full decoder projections. The ROM embeds a fixed pretokenized prompt ID sequence; it does not yet tokenize arbitrary user text or implement a prompt-entry UI. The comparison uses the same token sequence throughout and records top-two logits, avoiding a claim that model output quality has been validated.
+The host reference reads the exact packed checkpoint and uses per-row INT8 weights, dynamic symmetric INT8 activation quantization at each packed linear operator, FP32 row-scale epilogues, FP32 RMSNorm/nonlinear/recurrent state, incremental RoPE/GQA KV, and gated depthwise convolution. The N64 path currently performs scalar CPU INT8 dots; it does not yet use the RSP for full decoder projections. The ROM embeds a fixed pretokenized prompt ID sequence; it does not yet tokenize arbitrary user text or implement a prompt-entry UI. The selected full-logit vectors compare all vocabulary outputs at a small set of decode positions; they do not establish model quality or replace lifecycle and physical-hardware checks.
 
 This fixed pretokenized prompt is one input fixture. Arbitrary tokenizer/UI support, reset/replay, context overflow, a dense-GQA control decoder, and measured RSP projection remain open before runtime or architecture conclusions. Physical hardware remains uncalibrated.
 
@@ -263,6 +312,8 @@ From the repository root:
         "first_divergence": first_divergence,
         "max_top_two_logit_error": max(logit_errors) if logit_errors else None,
         "max_top_two_margin_error": max(margin_errors) if margin_errors else None,
+        "full_logit_value_count": full_logit_value_count,
+        "max_full_logit_error": max(full_logit_errors) if full_logit_errors else None,
         "prefill_total_ticks": sum(prefill_ticks),
         "median_incremental_decoder_step_ticks_per_call": statistics.median(incremental_ticks),
     }, indent=2))

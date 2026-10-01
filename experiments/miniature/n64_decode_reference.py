@@ -299,10 +299,14 @@ def main() -> None:
     parser.add_argument("--tokenizer", type=Path, required=True)
     parser.add_argument("--prompt", required=True)
     parser.add_argument("--max-new-tokens", type=int, default=100)
+    parser.add_argument("--full-logit-ordinals", type=int, nargs="*", default=[])
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.max_new_tokens < 1:
         raise ValueError("max-new-tokens must be positive")
+    full_logit_ordinals = sorted(set(args.full_logit_ordinals))
+    if any(ordinal < 0 or ordinal >= args.max_new_tokens for ordinal in full_logit_ordinals):
+        raise ValueError("full-logit ordinal is outside the generated-token range")
 
     pack_path = args.pack.expanduser().resolve()
     tokenizer_path = args.tokenizer.expanduser().resolve()
@@ -324,7 +328,7 @@ def main() -> None:
 
     generated_ids = []
     per_token = []
-    for _ in range(args.max_new_tokens):
+    for ordinal in range(args.max_new_tokens):
         assert logits is not None
         top_ids = np.argsort(-logits, kind="stable")[:2]
         next_token = int(np.argmax(logits))
@@ -334,6 +338,8 @@ def main() -> None:
             "top_two_token_ids": [int(value) for value in top_ids],
             "top_two_logits": [float(logits[value]) for value in top_ids],
         })
+        if ordinal in full_logit_ordinals:
+            per_token[-1]["full_logits"] = [float(value) for value in logits]
         generated_ids.append(next_token)
         if len(generated_ids) < args.max_new_tokens:
             logits = model.step(next_token)
@@ -349,6 +355,7 @@ def main() -> None:
         "prompt_token_count": len(prompt_ids),
         "generated_token_ids": generated_ids,
         "generated_tokens": len(generated_ids),
+        "full_logit_ordinals": full_logit_ordinals,
         "text": tokenizer.decode(full_ids),
         "quantization": model.quant_stats,
         "per_token": per_token,

@@ -160,7 +160,20 @@ The native macOS/arm64 ROM now has three fixed, pretokenized prompt fixtures (3,
 
 The prefill column sums `decoder_step` forward calls at every prompt position; the implementation computes full vocabulary logits at each of those positions. The incremental column reports forward calls for outputs 1–99. Both exclude greedy selection, heap sampling, logging, loop overhead, and other application work; neither column is full token latency or throughput. The raw logs and prompt-specific ROMs are linked from each report. The same 3-word run on 8 MiB and all 4 MiB prompt lengths had no observed heap growth at prompt/decode step-boundary samples. These counters exclude linked image sections and stack, so they do not establish a complete peak. The decoder uses scalar CPU INT8 dots, fixed token-ID arrays, and no arbitrary prompt tokenizer or UI.
 
-Next, add selected-step full-logit comparisons and prompt reset/replay plus context-overflow checks. Then measure full-decoder RSP projections, including quantization, transfer, dispatch, and synchronization, and run a dense-GQA control before drawing runtime or architecture conclusions. Physical N64+SummerCart64 calibration remains open.
+### Selected full-logit comparisons
+
+Instrumented builds emit complete 8,192-entry vocabulary vectors for generated outputs 1, 50, and 100. The host reference stores vectors at matching decode states; the summarizer requires all 8,192 values, checks chunk coverage and positions, compares the top-two IDs, and reports absolute error. Each capture covers 24,576 scalar logits.
+
+| Prompt | RDRAM | Max full-vector absolute error | 100 output IDs | Report |
+|---|---:|---:|---:|---|
+| 3 words | 4 MiB | 3.81e-6 | exact | [report](results/ares-v148-native-macos-arm64-model-decoder-full-logits-3word-4m-2026-10-01.md) |
+| 3 words | 8 MiB | 3.81e-6 | exact | [report](results/ares-v148-native-macos-arm64-model-decoder-full-logits-3word-8m-2026-10-01.md) |
+| 8 words | 4 MiB | 9.85e-7 | exact | [report](results/ares-v148-native-macos-arm64-model-decoder-full-logits-8word-4m-2026-10-01.md) |
+| 16 words | 4 MiB | 2.86e-6 | exact | [report](results/ares-v148-native-macos-arm64-model-decoder-full-logits-16word-4m-2026-10-01.md) |
+
+All selected full-vector top-two IDs match. The reported errors are observations, not a predeclared absolute/relative acceptance tolerance. The logging records are emitted outside the timed `decoder_step` region, but they affect final heap snapshots; use the diagnostic reports for numerical comparison, not as a production memory profile. These same-pack selected states validate the observed scalar path only, not every input or MLX semantics. Reset/replay and context-overflow behavior remain open.
+
+Next, verify reset/replay, the last legal context position, and overflow rejection without state mutation. Then measure full-decoder RSP projections, including activation quantization, transfer, dispatch, and synchronization; use a dense-GQA control before drawing runtime or architecture conclusions. Physical N64+SummerCart64 calibration remains open.
 
 This fixture executes only FFN projections and the SwiGLU boundary. It does not measure attention, convolution-state updates, token generation, one-format whole-model residency, cartridge I/O, or physical N64 performance. Separate deterministic edge fixtures exercise 20 exact fixed-scale values (including positive/negative half ties, both rounding branches, INT8 endpoints, and post-round saturation), a nonzero dynamic-scale vector, and an all-zero vector. Both memory maps report 11 fixed-scale ties, four expected clamps, two dynamic-scale ties, zero zero-vector outputs, and zero fixture mismatches. These tests establish the helper's finite-input cases, not unrestricted floating-point behavior or the full decoder contract.
 
@@ -168,4 +181,4 @@ This fixture executes only FFN projections and the SwiGLU boundary. It does not 
 
 `rsp/rsp_vec.S`, `rsp/vec.c`, and `rsp/vec.h` adapt the `examples/rspqdemo` vector-transform sample from [DragonMinded/libdragon](https://github.com/DragonMinded/libdragon), checked out at `e356bf3f56f7afbf7e5246329562f145965cfdfc` and released under the Unlicense. The PI DMA asset is generated deterministically by `gen_pi_payload.py`.
 
-Ares is the functional and emulator-counter environment, not a calibrated performance model. These logs do not predict physical N64 timings, SummerCart64 SD→cart→PI throughput, contention, concurrent overlap, or full-model tokens/s. Fixed 3-, 8-, and 16-word prompt fixtures now run for 100 tokens at 4 MiB, and the 3-word fixture also runs at 8 MiB. Stack-inclusive peak memory, arbitrary prompt handling, reset/replay, selected full-logit checks, the RSP projection path, and physical N64+SC64 calibration remain open. Compare group64/group32 or fixed-point fusion only if representative data show enough quality or cost headroom to justify them.
+Ares is the functional and emulator-counter environment, not a calibrated performance model. These logs do not predict physical N64 timings, SummerCart64 SD→cart→PI throughput, contention, concurrent overlap, or full-model tokens/s. Fixed 3-, 8-, and 16-word prompt fixtures now run for 100 tokens at 4 MiB, and the 3-word fixture also runs at 8 MiB. Stack-inclusive peak memory, arbitrary prompt handling, reset/replay, context-boundary behavior, the RSP projection path, and physical N64+SC64 calibration remain open. Compare group64/group32 or fixed-point fusion only if representative data show enough quality or cost headroom to justify them.

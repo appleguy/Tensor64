@@ -28,6 +28,10 @@
 #define T64_MODEL_PROMPT_FIXTURE 3
 #endif
 
+#ifndef T64_CAPTURE_FULL_LOGITS
+#define T64_CAPTURE_FULL_LOGITS 0
+#endif
+
 enum {
     TENSOR_DTYPE_INT8_ROW_SCALED = 1,
     TENSOR_DTYPE_FP32 = 3,
@@ -377,6 +381,43 @@ static void top_two(const float *logits, uint32_t *first_id, float *first_value,
     *second_value = logits[*second_id];
 }
 
+#if T64_CAPTURE_FULL_LOGITS
+static bool should_capture_full_logits(uint32_t ordinal)
+{
+    return ordinal == 0u || ordinal == 49u || ordinal == 99u;
+}
+
+static void emit_full_logits(uint32_t ordinal, uint32_t position,
+    const float *logits)
+{
+    enum { VALUES_PER_RECORD = 16, LINE_BYTES = 512 };
+    for (uint32_t base = 0; base < MODEL_VOCAB; base += VALUES_PER_RECORD) {
+        char line[LINE_BYTES];
+        int length = snprintf(line, sizeof(line),
+            "T64BENCH,MODEL_DECODE_FULL,ordinal=%" PRIu32
+            ",position=%" PRIu32 ",base=%" PRIu32 ",values=",
+            ordinal, position, base);
+        if (length < 0 || (size_t)length >= sizeof(line)) {
+            debugf("T64BENCH,MODEL_DECODE_FULL_ERROR,format_header\n");
+            return;
+        }
+        for (uint32_t offset = 0; offset < VALUES_PER_RECORD; ++offset) {
+            uint32_t token_id = base + offset;
+            int appended = snprintf(line + length, sizeof(line) - (size_t)length,
+                offset == 0u ? "%.9g" : ",%.9g",
+                (double)logits[token_id]);
+            if (appended < 0 || (size_t)appended >= sizeof(line) - (size_t)length) {
+                debugf("T64BENCH,MODEL_DECODE_FULL_ERROR,format_value,"
+                    "ordinal=%" PRIu32 ",base=%" PRIu32 "\n", ordinal, base);
+                return;
+            }
+            length += appended;
+        }
+        debugf("%s\n", line);
+    }
+}
+#endif
+
 void benchmark_model_decode(model_runtime_t *runtime)
 {
     if (!runtime || !runtime->pack || !runtime->tensors)
@@ -446,6 +487,10 @@ void benchmark_model_decode(model_runtime_t *runtime)
         if (i + 1u == prompt_count)
             last_prefill_ticks = ticks;
     }
+#if T64_CAPTURE_FULL_LOGITS
+    if (should_capture_full_logits(0u))
+        emit_full_logits(0u, prompt_count - 1u, logits);
+#endif
     uint16_t *sequence = runtime->workspace.prompt_ids;
     uint32_t sequence_length = prompt_count;
     uint32_t generated_hash = 2166136261u;
@@ -465,6 +510,10 @@ void benchmark_model_decode(model_runtime_t *runtime)
                     ",token=%" PRIu32 "\n", position, input_id);
                 return;
             }
+#if T64_CAPTURE_FULL_LOGITS
+            if (should_capture_full_logits(ordinal))
+                emit_full_logits(ordinal, position, logits);
+#endif
             uint32_t first_id, runner_up_id;
             float first_value, runner_up_value;
             top_two(logits, &first_id, &first_value,
