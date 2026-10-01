@@ -63,6 +63,7 @@ mkdir -p eval_outputs/miniature
 
 Training now writes three fixed-prompt continuations to each run's
 `samples.jsonl` at initialization, every 1,000 steps, and the final step. The
+prompts contain 3, 8, and 16 words, and each sample generates 100 tokens. The
 sample interval, length, temperature, top-k, and sampling seed are recorded in
 `config.json`; set `--sample-every 0` to disable capture. These samples are
 qualitative checks on a base language model, not instruction-following tests.
@@ -80,10 +81,11 @@ Generate comparable samples from existing frozen full checkpoints with:
   --output eval_outputs/miniature/full/generated-samples.jsonl
 ```
 
-The fixed prompts are an encyclopedia-style opening, a historical narrative,
-and a causal explanation. Sample output is stored separately from loss and
-perplexity, with checkpoint and tokenizer hashes, decoding settings, and
-sampling seed so it remains tied to the exact model that produced it.
+The fixed prompts are `In 1945 Japan`, an eight-word historical opening, and a
+16-word explanation opening. Sample output is stored separately from loss and
+perplexity. The standalone sampler records checkpoint and tokenizer hashes;
+training samples record run identity and step. Both record decoding settings
+and sampling seeds.
 
 Training logs, data, schedules, checkpoints, and evaluation outputs are ignored by Git. The tracked sources are the protocol, model, data preparation, training, sample-generation, and evaluation scripts. Do not write `docs/MODEL_ARCHITECTURE_DECISION.md` as a final choice until the matched evidence and hardware calibration support it.
 

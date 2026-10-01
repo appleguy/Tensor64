@@ -168,7 +168,7 @@ def main() -> None:
         default=1000,
         help="generate fixed-prompt continuations every N steps; use 0 to disable",
     )
-    parser.add_argument("--sample-max-new-tokens", type=int, default=64)
+    parser.add_argument("--sample-max-new-tokens", type=int, default=100)
     parser.add_argument("--sample-temperature", type=float, default=0.8)
     parser.add_argument("--sample-top-k", type=int, default=40)
     parser.add_argument("--sample-seed", type=int, default=6400)

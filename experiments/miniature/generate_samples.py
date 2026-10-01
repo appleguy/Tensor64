@@ -19,9 +19,12 @@ VARIANTS = ("dense_gqa", "shortconv_periodic_gqa")
 SEEDS = (42, 43, 44)
 TRAINING_TOKENS = 10_000_384
 DEFAULT_PROMPTS = (
-    ("encyclopedia_opening", "The term is used to describe"),
-    ("historical_narrative", "During the early years of the twentieth century,"),
-    ("causal_explanation", "The main reason for the change was"),
+    ("three_word_prompt", "In 1945 Japan"),
+    ("eight_word_prompt", "During the early years of the twentieth century,"),
+    (
+        "sixteen_word_prompt",
+        "The main reason for the change was the growing cost of maintaining equipment across the region",
+    ),
 )
 
 
@@ -81,7 +84,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--variants", nargs="+", choices=VARIANTS, default=list(VARIANTS))
     parser.add_argument("--seeds", nargs="+", type=int, choices=SEEDS, default=list(SEEDS))
-    parser.add_argument("--max-new-tokens", type=int, default=64)
+    parser.add_argument("--max-new-tokens", type=int, default=100)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=40)
     parser.add_argument("--sample-seed", type=int, default=6400)

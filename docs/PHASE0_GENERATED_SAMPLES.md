@@ -4,55 +4,89 @@
 
 **Purpose:** Qualitative examples from the matched miniature checkpoints. These are base-model text continuations, not instruction-following or N64 runtime results.
 
-Both checkpoints below are width-128, six-layer models trained for 10,000,384 tokens on the same raw WikiText-103 setup. Each output was sampled from the final seed-42 checkpoint with temperature 0.8, top-k 40, and 64 generated tokens. The complete records, including per-prompt sampling seeds, are in the local ignored artifact `eval_outputs/miniature/full/generated-samples-seed42.jsonl`.
+Both checkpoints below are width-128, six-layer models trained for 10,000,384 tokens on the same raw WikiText-103 setup. Each output was sampled from the final seed-42 checkpoint with temperature 0.8, top-k 40, and 100 generated tokens. The complete records, including per-prompt sampling seeds, are in the local ignored artifact `eval_outputs/miniature/full/generated-samples-seed42.jsonl`.
 
 Each prompt uses the same sampling seed for both variants: 10,600, 10,601, and 10,602 respectively. This makes the stochastic comparison more controlled while the model-specific probability distributions still determine each continuation.
+
+| Prompt length | Prompt | Tokenizer tokens | Prompt + 100 output tokens |
+|---:|---|---:|---:|
+| 3 words | `In 1945 Japan` | 4 | 104 |
+| 8 words | `During the early years of the twentieth century,` | 13 | 113 |
+| 16 words | `The main reason for the change was the growing cost of maintaining equipment across the region` | 18 | 118 |
+
+All three sequences fit within the miniature's 128-token context. The tokenizer token counts are specific to this byte-level BPE.
 
 - Dense GQA checkpoint SHA-256: `fdc73fbf047715b414b84fda14f083a01b73381e6d1f7d0e18f19c304c903f68`
 - Short-convolution + periodic-GQA checkpoint SHA-256: `85944315fb2b750ae868a07af7fb3648f9461f4b0b65327f18933f05f27477eb`
 - Tokenizer SHA-256: `572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c`
 
-## Encyclopedia-style opening
-
-**Prompt:** `The term is used to describe`
+## 3-word prompt — In 1945 Japan
 
 **Dense GQA**
 
-> The term is used to describe the system 's own and its most divers , as the development of the B @-@ CF .
->
-> The Klu 's version of the International ICE , on the site of the F @-@ Padar , are considered an effective effect from the development of the system as the first in the
+```text
+In 1945 Japan , while the ERA was forced to compete against the team .
+
+ In 2006 , the HGLNB was selected as the club 's all @-@ team and the LCRU to be transferred to the FBI . The following month , the All @-@ Star Flying Cemetery , was the second of the league , where he was a final league . During the season against the A @-@ 1 was also the best ever ever ever made by his league matches on the Southwest
+```
 
 **Short-convolution + periodic GQA**
 
-> The term is used to describe the mass @-@ structure to the bacteria , and also have it a greater impact on the use of the wake , and the spirithed between 5 and 9 @.@ 2 mm . The plug is one of the most common @-@ like pentric and dimensional for example .
->
-> In
+```text
+In 1945 Japan State ( US 27 ) . During the same year , the Baptist Service ( US $ 103 @,@ 000 ) had a total of $ 15 @,@ 000 vehicles ( 6 @.@ 8 / 13 @.@ 07 m ) . The roadway was a state @-@ owned , with the US 3041Hb / 6 @.@ 0 .
 
-## Historical narrative
 
-**Prompt:** `During the early years of the twentieth century,`
+ = = = AFL @-@ year = = =
+
+
+ The first highway was also formed from the US 5rd Division since the year and
+```
+
+## 8-word prompt — During the early years of the twentieth century,
 
 **Dense GQA**
 
-> During the early years of the twentieth century,th anniversary of the ITS government of the National Region of Hubeland . According to the Dodgeon @-@ Covenant , the PCJI was created in the NBS and then in late 1990 . On October 20 , 2012 , the UAMs had also been recorded
+```text
+During the early years of the twentieth century,th anniversary of the ITS government of the National Region of Hubeland . According to the Dodgeon @-@ Covenant , the PCJI was created in the NBS and then in late 1990 . On October 20 , 2012 , the UAMs had also been recorded in North Carolina to have been in a high time , which was the only to be replaced by the North American Falat Days .
+
+
+
+ = NAS
+```
 
 **Short-convolution + periodic GQA**
 
-> During the early years of the twentieth century,077 , a navy can be seen in an attempt to move a new name , which has no exchanged fault and cockpit .
->
-> The happens between the other species and in the cylinder , the upper boots are mostly dimorphic .
+```text
+During the early years of the twentieth century,077 , a navy can be seen in an attempt to move a new name , which has no exchanged fault and cockpit .
 
-## Causal explanation
+ The happens between the other species and in the cylinder , the upper boots are mostly dimorphic . A number of stomachs have long in the till of the brick of M. orphromet and their mesop of the tagins . An
+```
 
-**Prompt:** `The main reason for the change was`
+## 16-word prompt — The main reason for the change was the growing cost of maintaining equipment across the region
 
 **Dense GQA**
 
-> The main reason for the change was that the game would be a possible @-@ selling game that would be given a new track . The game was a major player with the player at the bottom of the game , with the teammate from the game . It was one of the team 's highest player , and the game had a first @-@ player , while the
+```text
+The main reason for the change was the growing cost of maintaining equipment across the region . On December 11 , 2008 , the company took place to the NASCA 's National Park ( California National Park ) .
+
+ After the World War II and USAF Air Force , the C @-@ 475 was held by the United States Military Development of the Year in March . The AHUC estimated that it was a result of its official airline , which was the second part of three major U.S. in this period . The B @-@ 3RSNA
+```
 
 **Short-convolution + periodic GQA**
 
-> The main reason for the change was to be the best of the final and the episode was the first time on March 18 , 2014 . The film received a positive review of the album , which were released to promote the album in an episode " I 'm not to be an " video game . " Botting the " Pack You " was released
+```text
+The main reason for the change was the growing cost of maintaining equipment across the region . The state was the largest to be a population of approximately 4 million for the year , and the construction was built . On 17 March 1867 , the city took over the end of the early morning , and was a position in the United States .
+
+
+ = = Major intersections = =
+
+
+
+ = = = Plyphone = = =
+
+
+ The building consists of an average of four high school in the United States . The first time . A
+```
 
 The outputs have article-like fragments, repetition, broken entities, and WikiText markup such as `@-@`. That is expected for these approximately 2M-parameter base models after 10M training tokens; it is not evidence of useful chat behavior. The three-seed loss comparison in [the miniature results report](PHASE0_MINIATURE_RESULTS.md) is the quantitative architecture evidence. These samples are illustrative from one seed and should not be used to rank the architectures.
 
@@ -60,6 +94,6 @@ The outputs have article-like fragments, repetition, broken entities, and WikiTe
 
 Use the existing short-convolution + periodic-GQA checkpoint as the provisional integration path, with dense GQA retained as the comparison control. Start with INT8 on an 8 MiB N64 memory configuration if the measured full application footprint fits: Ares currently shows a synthetic INT4 SwiGLU block taking 2.18× the widened-INT8 time, while these checkpoints have only been checked for quantization quality on MLX.
 
-The next concrete milestone is a complete N64 application that accepts a prompt and generates 16 tokens from the trained hybrid checkpoint in Ares. Record each token's guest ticks, peak memory, and output; compare intermediate values with the corresponding host quantized reference. Treat the user's roughly 10-seconds-per-token target as a working budget to evaluate, not a measured result: Ares is not physical N64 calibration, and no complete decoder has run yet.
+The next concrete milestone is a complete N64 application that accepts 3-, 8-, and 16-word prompts and generates 100 tokens from the trained hybrid checkpoint in Ares. At the approximate target of 10 seconds per token, 100 output tokens take about 1,000 seconds (16 minutes 40 seconds), plus prompt prefill. Record each token's guest ticks, peak memory, and output; compare intermediate values with the corresponding host quantized reference. Treat this as a working budget to evaluate, not a measured result: Ares is not physical N64 calibration, and no complete decoder has run yet.
 
 This first slice is for learning whether one trained path can run end to end. It does not select a final architecture, tokenizer, model size, or precision. Once it runs, decide from measured memory, latency, and visible output whether the next investment should be better training, a smaller vocabulary/model, or runtime optimization. Add smaller/faster and larger/slower variants only after this path provides a working reference.
