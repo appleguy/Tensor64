@@ -6,6 +6,7 @@ BUILD_DIR = build
 SOURCE_DIR = .
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_ELFCOMPRESS = 0
+MODEL_TRACE_FILE ?=
 
 include $(N64_INST)/include/n64.mk
 
@@ -17,7 +18,8 @@ OBJS = \
 	$(BUILD_DIR)/rsp/rsp_gemv.o \
 	$(BUILD_DIR)/rsp/gemv_i4.o \
 	$(BUILD_DIR)/rsp/rsp_gemv_i4.o \
-	$(BUILD_DIR)/swiglu.o
+	$(BUILD_DIR)/swiglu.o \
+	$(BUILD_DIR)/model_trace.o
 
 all: tensor64_bench.z64
 
@@ -27,6 +29,19 @@ tensor64_bench.z64: $(BUILD_DIR)/tensor64_bench.dfs
 $(BUILD_DIR)/tensor64_bench.elf: $(OBJS)
 
 $(BUILD_DIR)/tensor64_bench.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin
+
+ifneq ($(strip $(MODEL_TRACE_FILE)),)
+MODEL_TRACE_ASSET = $(BUILD_DIR)/fsroot/model_traces.bin
+empty :=
+space := $(empty) $(empty)
+MODEL_TRACE_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_TRACE_FILE)))
+
+$(MODEL_TRACE_ASSET): $(MODEL_TRACE_FILE_DEP)
+	mkdir -p $(dir $@)
+	cp "$(MODEL_TRACE_FILE)" "$@"
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_TRACE_ASSET)
+endif
 
 $(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py
 	mkdir -p $(dir $@)
