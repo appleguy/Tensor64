@@ -40,41 +40,6 @@ enum {
     TENSOR_DTYPE_FP32 = 3,
 };
 
-typedef struct {
-    const uint8_t *name;
-    uint16_t name_bytes;
-    uint8_t dtype;
-    uint8_t rank;
-    uint32_t dimensions[4];
-    const uint8_t *data;
-    const uint8_t *scales;
-    uint32_t data_bytes;
-    uint32_t scale_bytes;
-} model_tensor_view_t;
-
-typedef struct {
-    float *kv_state;
-    float *conv_state;
-    uint16_t *prompt_ids;
-    float *hidden_a;
-    float *hidden_b;
-    float *mixer_projection;
-    float *attention_scores;
-    float *attention_output;
-    float *ffn_gate;
-    float *ffn_up;
-    float *ffn_product;
-    float *logits;
-    int16_t *activation_i16;
-    int16_t *hidden_i16;
-    int32_t *dot_i32;
-    int8_t *activation_i8;
-    int8_t *hidden_i8;
-    int16_t *weight_tile;
-    size_t state_bytes;
-    size_t workspace_bytes;
-} runtime_workspace_t;
-
 static uint32_t read_be_u32(const uint8_t *bytes)
 {
     return ((uint32_t)bytes[0] << 24) |
@@ -419,7 +384,7 @@ static bool validate_model_pack(const uint8_t *pack, uint32_t pack_bytes,
     return cursor == pack_bytes && record_count == MODEL_TENSOR_COUNT && seen == expected_seen;
 }
 
-static void workspace_free(runtime_workspace_t *work)
+static void workspace_free(model_runtime_workspace_t *work)
 {
     if (work->kv_state) free(work->kv_state);
     if (work->conv_state) free(work->conv_state);
@@ -458,7 +423,7 @@ static void workspace_free(runtime_workspace_t *work)
     work->workspace_bytes += allocation_bytes; \
 } while (0)
 
-static bool workspace_allocate(runtime_workspace_t *work)
+static bool workspace_allocate(model_runtime_workspace_t *work)
 {
     memset(work, 0, sizeof(*work));
     ALLOC_CACHED(kv_state, float,
@@ -493,20 +458,35 @@ allocation_failed:
 #undef ALLOC_CACHED
 #undef ALLOC_UNCACHED
 
-void benchmark_model_residency(void)
+void model_runtime_release(model_runtime_t *runtime)
 {
+    if (!runtime)
+        return;
+    workspace_free(&runtime->workspace);
+    if (runtime->tensors)
+        free(runtime->tensors);
+    if (runtime->pack)
+        free(runtime->pack);
+    memset(runtime, 0, sizeof(*runtime));
+}
+
+bool benchmark_model_residency(model_runtime_t *runtime)
+{
+    if (!runtime)
+        return false;
+    memset(runtime, 0, sizeof(*runtime));
     int fs_status = benchmark_dfs_init();
     int rom_bytes = dfs_rom_size(MODEL_PACK_FILE);
     debugf("T64BENCH,MODEL_RESIDENCY_ASSET,%d,%d\n", fs_status, rom_bytes);
     if (fs_status != DFS_ESUCCESS || rom_bytes < MODEL_PACK_HEADER_BYTES) {
         debugf("T64BENCH,MODEL_RESIDENCY_SKIP,no_pack_or_dfs_error\n");
-        return;
+        return false;
     }
 
     int opened = dfs_open(MODEL_PACK_FILE);
     if (opened < 0) {
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,open_error=%d\n", opened);
-        return;
+        return false;
     }
     uint32_t handle = (uint32_t)opened;
     int file_bytes = dfs_size(handle);
@@ -515,7 +495,7 @@ void benchmark_model_residency(void)
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,short_or_inconsistent_header,%d,%d\n",
             file_bytes, rom_bytes);
         dfs_close(handle);
-        return;
+        return false;
     }
 
     uint64_t total_bytes64 = read_be_u64(header + 16);
@@ -523,88 +503,85 @@ void benchmark_model_residency(void)
         read_be_u32(header + 8) != MODEL_PACK_VERSION ||
         read_be_u32(header + 12) != MODEL_PACK_HEADER_BYTES ||
         total_bytes64 != (uint64_t)file_bytes || total_bytes64 > INT_MAX ||
-        (read_be_u32(header + 24) != MODEL_TENSOR_COUNT)) {
+        read_be_u32(header + 24) != MODEL_TENSOR_COUNT) {
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,bad_outer_header\n");
         dfs_close(handle);
-        return;
+        return false;
     }
-    uint32_t pack_bytes = (uint32_t)total_bytes64;
+    runtime->pack_bytes = (uint32_t)total_bytes64;
     if (dfs_seek(handle, 0, SEEK_SET) != DFS_ESUCCESS) {
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,seek_failed\n");
         dfs_close(handle);
-        return;
+        return false;
     }
 
     struct mallinfo heap_before = mallinfo();
     heap_stats_t system_heap_before = {0};
     sys_get_heap_stats(&system_heap_before);
     uint32_t load_start = TICKS_READ();
-    uint8_t *pack = memalign(MODEL_PACK_ALIGNMENT, pack_bytes);
-    if (!pack) {
+    runtime->pack = memalign(MODEL_PACK_ALIGNMENT, runtime->pack_bytes);
+    if (!runtime->pack) {
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,pack_allocation_failed,%" PRIu32 "\n",
-            pack_bytes);
+            runtime->pack_bytes);
         dfs_close(handle);
-        return;
+        return false;
     }
-    if (((uintptr_t)pack & (MODEL_PACK_ALIGNMENT - 1u)) != 0 ||
-        !read_exact(handle, pack, pack_bytes)) {
+    if (((uintptr_t)runtime->pack & (MODEL_PACK_ALIGNMENT - 1u)) != 0 ||
+        !read_exact(handle, runtime->pack, runtime->pack_bytes)) {
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,pack_read_or_alignment_failed\n");
-        free(pack);
         dfs_close(handle);
-        return;
+        model_runtime_release(runtime);
+        return false;
     }
     uint32_t load_ticks = TICKS_READ() - load_start;
     dfs_close(handle);
 
-    model_tensor_view_t *views = calloc(MODEL_TENSOR_COUNT, sizeof(*views));
-    if (!views) {
+    runtime->tensors = calloc(MODEL_TENSOR_COUNT, sizeof(*runtime->tensors));
+    if (!runtime->tensors) {
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,descriptor_allocation_failed\n");
-        free(pack);
-        return;
+        model_runtime_release(runtime);
+        return false;
     }
-    uint8_t checkpoint_hash[32], manifest_hash[32], tokenizer_hash[32];
     uint32_t validate_start = TICKS_READ();
-    bool valid = validate_model_pack(pack, pack_bytes, views, checkpoint_hash,
-        manifest_hash, tokenizer_hash);
+    bool valid = validate_model_pack(runtime->pack, runtime->pack_bytes,
+        runtime->tensors, runtime->checkpoint_hash, runtime->manifest_hash,
+        runtime->tokenizer_hash);
     uint32_t validate_ticks = TICKS_READ() - validate_start;
     if (!valid) {
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,pack_validation_failed\n");
-        free(views);
-        free(pack);
-        return;
+        model_runtime_release(runtime);
+        return false;
     }
 
-    runtime_workspace_t workspace = {0};
-    if (!workspace_allocate(&workspace)) {
+    if (!workspace_allocate(&runtime->workspace)) {
         struct mallinfo failed = mallinfo();
         debugf("T64BENCH,MODEL_RESIDENCY_ERROR,workspace_allocation_failed,%" PRIu32
             ",%" PRIu32 ",%" PRIu32 "\n",
             (uint32_t)failed.uordblks, (uint32_t)failed.fordblks,
             (uint32_t)get_memory_size());
-        free(views);
-        free(pack);
-        return;
+        model_runtime_release(runtime);
+        return false;
     }
 
     struct mallinfo heap_after = mallinfo();
     heap_stats_t system_heap_after = {0};
     sys_get_heap_stats(&system_heap_after);
-    size_t descriptor_bytes = MODEL_TENSOR_COUNT * sizeof(*views);
-    size_t requested_live_bytes = pack_bytes + descriptor_bytes +
-        workspace.state_bytes + workspace.workspace_bytes;
+    size_t descriptor_bytes = MODEL_TENSOR_COUNT * sizeof(*runtime->tensors);
+    size_t requested_live_bytes = runtime->pack_bytes + descriptor_bytes +
+        runtime->workspace.state_bytes + runtime->workspace.workspace_bytes;
     size_t heap_growth = heap_after.uordblks >= heap_before.uordblks ?
         heap_after.uordblks - heap_before.uordblks : 0;
     uint32_t system_heap_free = system_heap_after.total >= system_heap_after.used ?
         (uint32_t)(system_heap_after.total - system_heap_after.used) : 0;
     char checkpoint_hex[65], manifest_hex[65], tokenizer_hex[65];
-    bytes_to_hex(checkpoint_hash, 32, checkpoint_hex);
-    bytes_to_hex(manifest_hash, 32, manifest_hex);
-    bytes_to_hex(tokenizer_hash, 32, tokenizer_hex);
+    bytes_to_hex(runtime->checkpoint_hash, 32, checkpoint_hex);
+    bytes_to_hex(runtime->manifest_hash, 32, manifest_hex);
+    bytes_to_hex(runtime->tokenizer_hash, 32, tokenizer_hex);
 
     uint32_t quantized_count = 0, fp32_count = 0;
     uint64_t int8_bytes = 0, scale_bytes = 0, fp32_bytes = 0;
     for (uint32_t i = 0; i < MODEL_TENSOR_COUNT; ++i) {
-        model_tensor_view_t *view = &views[i];
+        model_tensor_view_t *view = &runtime->tensors[i];
         if (view->dtype == TENSOR_DTYPE_INT8_ROW_SCALED) {
             ++quantized_count;
             int8_bytes += view->data_bytes;
@@ -617,8 +594,9 @@ void benchmark_model_residency(void)
     debugf("T64BENCH,MODEL_RESIDENCY_START,version=%" PRIu32
         ",pack_bytes=%" PRIu32 ",tensor_count=%" PRIu32 ",rdram_bytes=%" PRIu32
         ",load_ticks=%" PRIu32 ",validate_ticks=%" PRIu32 "\n",
-        (uint32_t)MODEL_PACK_VERSION, pack_bytes, (uint32_t)MODEL_TENSOR_COUNT,
-        (uint32_t)get_memory_size(), load_ticks, validate_ticks);
+        (uint32_t)MODEL_PACK_VERSION, runtime->pack_bytes,
+        (uint32_t)MODEL_TENSOR_COUNT, (uint32_t)get_memory_size(), load_ticks,
+        validate_ticks);
     debugf("T64BENCH,MODEL_RESIDENCY_FORMAT,quantized_tensors=%" PRIu32
         ",fp32_tensors=%" PRIu32 ",int8_bytes=%" PRIu64
         ",row_scale_bytes=%" PRIu64 ",fp32_bytes=%" PRIu64
@@ -633,8 +611,8 @@ void benchmark_model_residency(void)
         (uint32_t)(MODEL_ATTENTION_LAYERS * 2u * MODEL_KV_HEADS * MODEL_HEAD_DIM *
             MODEL_CONTEXT * sizeof(float)),
         (uint32_t)(MODEL_CONV_LAYERS * (MODEL_CONV_KERNEL - 1u) * MODEL_DIM * sizeof(float)),
-        (uint32_t)workspace.workspace_bytes, (uint32_t)MODEL_RSP_WEIGHT_TILE_BYTES,
-        (uint32_t)requested_live_bytes);
+        (uint32_t)runtime->workspace.workspace_bytes,
+        (uint32_t)MODEL_RSP_WEIGHT_TILE_BYTES, (uint32_t)requested_live_bytes);
     debugf("T64BENCH,MODEL_RESIDENCY_HEAP,baseline_uordblks=%" PRIu32
         ",live_uordblks=%" PRIu32 ",live_fordblks=%" PRIu32
         ",arena_bytes=%" PRIu32 ",growth_bytes=%" PRIu32 "\n",
@@ -651,8 +629,5 @@ void benchmark_model_residency(void)
         "alignment=pass,fp32=finite,scales=positive_finite,codes=bounded,"
         "single_payload_copy=pass\n", (uint32_t)MODEL_TENSOR_COUNT);
     debugf("T64BENCH,MODEL_RESIDENCY_DONE\n");
-
-    workspace_free(&workspace);
-    free(views);
-    free(pack);
+    return true;
 }

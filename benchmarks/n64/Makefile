@@ -8,10 +8,13 @@ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_ELFCOMPRESS = 0
 MODEL_TRACE_FILE ?=
 MODEL_WEIGHTS_FILE ?=
+MODEL_PROMPT_FIXTURE ?= 3
 empty :=
 space := $(empty) $(empty)
 
 include $(N64_INST)/include/n64.mk
+
+CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE)
 
 OBJS = \
 	$(BUILD_DIR)/bench.o \
@@ -23,7 +26,8 @@ OBJS = \
 	$(BUILD_DIR)/rsp/rsp_gemv_i4.o \
 	$(BUILD_DIR)/swiglu.o \
 	$(BUILD_DIR)/model_trace.o \
-	$(BUILD_DIR)/model_residency.o
+	$(BUILD_DIR)/model_residency.o \
+	$(BUILD_DIR)/model_decoder.o
 
 all: tensor64_bench.z64
 

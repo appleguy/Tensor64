@@ -1,0 +1,1339 @@
+{
+  "decode": "greedy argmax; prompt-prefill then incremental state; no context eviction",
+  "generated_token_ids": [
+    301,
+    301,
+    301,
+    221,
+    199,
+    199,
+    199,
+    325,
+    522,
+    645,
+    282,
+    261,
+    835,
+    427,
+    261,
+    522,
+    645,
+    284,
+    261,
+    522,
+    835,
+    264,
+    289,
+    261,
+    522,
+    645,
+    261,
+    835,
+    320,
+    261,
+    522,
+    645,
+    284,
+    261,
+    522,
+    835,
+    272,
+    325,
+    522,
+    645,
+    264,
+    261,
+    861,
+    320,
+    261,
+    522,
+    645,
+    284,
+    261,
+    522,
+    645,
+    264,
+    289,
+    261,
+    522,
+    645,
+    261,
+    835,
+    320,
+    261,
+    522,
+    645,
+    284,
+    261,
+    522,
+    645,
+    272,
+    325,
+    861,
+    320,
+    261,
+    522,
+    645,
+    284,
+    261,
+    522,
+    835,
+    264,
+    289,
+    261,
+    522,
+    645,
+    261,
+    835,
+    320,
+    261,
+    522,
+    645,
+    284,
+    261,
+    522,
+    645,
+    272,
+    325,
+    861,
+    320,
+    261,
+    522,
+    645,
+    284
+  ],
+  "generated_tokens": 100,
+  "pack": {
+    "checkpoint_sha256": "85944315fb2b750ae868a07af7fb3648f9461f4b0b65327f18933f05f27477eb",
+    "context": 128,
+    "dim": 128,
+    "layers": 6,
+    "manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+    "pack_bytes": 2073808,
+    "pack_sha256": "c0bbc02e60985b978beaf982ba1661d58706d0ca89290a3b6dedf27c2258015e",
+    "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+    "variant": "shortconv_periodic_gqa",
+    "vocab_size": 8192
+  },
+  "per_token": [
+    {
+      "position": 3,
+      "predicted_token_id": 301,
+      "top_two_logits": [
+        7.355851173400879,
+        7.25965690612793
+      ],
+      "top_two_token_ids": [
+        301,
+        272
+      ]
+    },
+    {
+      "position": 4,
+      "predicted_token_id": 301,
+      "top_two_logits": [
+        13.75187873840332,
+        10.111557960510254
+      ],
+      "top_two_token_ids": [
+        301,
+        221
+      ]
+    },
+    {
+      "position": 5,
+      "predicted_token_id": 301,
+      "top_two_logits": [
+        13.751959800720215,
+        12.939824104309082
+      ],
+      "top_two_token_ids": [
+        301,
+        221
+      ]
+    },
+    {
+      "position": 6,
+      "predicted_token_id": 221,
+      "top_two_logits": [
+        13.093042373657227,
+        10.152523040771484
+      ],
+      "top_two_token_ids": [
+        221,
+        301
+      ]
+    },
+    {
+      "position": 7,
+      "predicted_token_id": 199,
+      "top_two_logits": [
+        17.322669982910156,
+        7.289113521575928
+      ],
+      "top_two_token_ids": [
+        199,
+        301
+      ]
+    },
+    {
+      "position": 8,
+      "predicted_token_id": 199,
+      "top_two_logits": [
+        16.536611557006836,
+        8.62969970703125
+      ],
+      "top_two_token_ids": [
+        199,
+        301
+      ]
+    },
+    {
+      "position": 9,
+      "predicted_token_id": 199,
+      "top_two_logits": [
+        15.016135215759277,
+        7.049232006072998
+      ],
+      "top_two_token_ids": [
+        199,
+        301
+      ]
+    },
+    {
+      "position": 10,
+      "predicted_token_id": 325,
+      "top_two_logits": [
+        10.307523727416992,
+        9.593063354492188
+      ],
+      "top_two_token_ids": [
+        325,
+        418
+      ]
+    },
+    {
+      "position": 11,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        7.004548072814941,
+        6.498212814331055
+      ],
+      "top_two_token_ids": [
+        522,
+        933
+      ]
+    },
+    {
+      "position": 12,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        6.9068708419799805,
+        6.423430919647217
+      ],
+      "top_two_token_ids": [
+        645,
+        282
+      ]
+    },
+    {
+      "position": 13,
+      "predicted_token_id": 282,
+      "top_two_logits": [
+        8.929746627807617,
+        8.665260314941406
+      ],
+      "top_two_token_ids": [
+        282,
+        284
+      ]
+    },
+    {
+      "position": 14,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        10.011031150817871,
+        7.163551330566406
+      ],
+      "top_two_token_ids": [
+        261,
+        602
+      ]
+    },
+    {
+      "position": 15,
+      "predicted_token_id": 835,
+      "top_two_logits": [
+        7.5562238693237305,
+        7.115836143493652
+      ],
+      "top_two_token_ids": [
+        835,
+        605
+      ]
+    },
+    {
+      "position": 16,
+      "predicted_token_id": 427,
+      "top_two_logits": [
+        9.054469108581543,
+        8.97033405303955
+      ],
+      "top_two_token_ids": [
+        427,
+        264
+      ]
+    },
+    {
+      "position": 17,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        7.833328723907471,
+        6.8632612228393555
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 18,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        9.2935209274292,
+        7.995107173919678
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 19,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.071533203125,
+        7.141551971435547
+      ],
+      "top_two_token_ids": [
+        645,
+        336
+      ]
+    },
+    {
+      "position": 20,
+      "predicted_token_id": 284,
+      "top_two_logits": [
+        8.909785270690918,
+        8.652246475219727
+      ],
+      "top_two_token_ids": [
+        284,
+        282
+      ]
+    },
+    {
+      "position": 21,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        9.813934326171875,
+        7.737025260925293
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 22,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        7.8828511238098145,
+        7.6886420249938965
+      ],
+      "top_two_token_ids": [
+        522,
+        835
+      ]
+    },
+    {
+      "position": 23,
+      "predicted_token_id": 835,
+      "top_two_logits": [
+        9.138195991516113,
+        8.794163703918457
+      ],
+      "top_two_token_ids": [
+        835,
+        2260
+      ]
+    },
+    {
+      "position": 24,
+      "predicted_token_id": 264,
+      "top_two_logits": [
+        10.585543632507324,
+        10.06389331817627
+      ],
+      "top_two_token_ids": [
+        264,
+        282
+      ]
+    },
+    {
+      "position": 25,
+      "predicted_token_id": 289,
+      "top_two_logits": [
+        9.234232902526855,
+        8.250347137451172
+      ],
+      "top_two_token_ids": [
+        289,
+        501
+      ]
+    },
+    {
+      "position": 26,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        9.331070899963379,
+        7.577908515930176
+      ],
+      "top_two_token_ids": [
+        261,
+        320
+      ]
+    },
+    {
+      "position": 27,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.297370910644531,
+        7.3552632331848145
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 28,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.573410987854004,
+        8.064600944519043
+      ],
+      "top_two_token_ids": [
+        645,
+        835
+      ]
+    },
+    {
+      "position": 29,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        8.057754516601562,
+        7.972297668457031
+      ],
+      "top_two_token_ids": [
+        261,
+        284
+      ]
+    },
+    {
+      "position": 30,
+      "predicted_token_id": 835,
+      "top_two_logits": [
+        8.071039199829102,
+        7.6917901039123535
+      ],
+      "top_two_token_ids": [
+        835,
+        861
+      ]
+    },
+    {
+      "position": 31,
+      "predicted_token_id": 320,
+      "top_two_logits": [
+        9.271416664123535,
+        8.045761108398438
+      ],
+      "top_two_token_ids": [
+        320,
+        454
+      ]
+    },
+    {
+      "position": 32,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        8.079829216003418,
+        7.453539848327637
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 33,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        9.644021034240723,
+        8.501872062683105
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 34,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.641474723815918,
+        7.352931022644043
+      ],
+      "top_two_token_ids": [
+        645,
+        336
+      ]
+    },
+    {
+      "position": 35,
+      "predicted_token_id": 284,
+      "top_two_logits": [
+        8.567532539367676,
+        7.554895401000977
+      ],
+      "top_two_token_ids": [
+        284,
+        282
+      ]
+    },
+    {
+      "position": 36,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        10.014761924743652,
+        8.2156400680542
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 37,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.408287048339844,
+        7.964452266693115
+      ],
+      "top_two_token_ids": [
+        522,
+        835
+      ]
+    },
+    {
+      "position": 38,
+      "predicted_token_id": 835,
+      "top_two_logits": [
+        9.083736419677734,
+        8.861764907836914
+      ],
+      "top_two_token_ids": [
+        835,
+        645
+      ]
+    },
+    {
+      "position": 39,
+      "predicted_token_id": 272,
+      "top_two_logits": [
+        10.86502742767334,
+        10.186290740966797
+      ],
+      "top_two_token_ids": [
+        272,
+        264
+      ]
+    },
+    {
+      "position": 40,
+      "predicted_token_id": 325,
+      "top_two_logits": [
+        10.544346809387207,
+        9.154571533203125
+      ],
+      "top_two_token_ids": [
+        325,
+        418
+      ]
+    },
+    {
+      "position": 41,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        7.865463733673096,
+        7.784647464752197
+      ],
+      "top_two_token_ids": [
+        522,
+        861
+      ]
+    },
+    {
+      "position": 42,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.754961967468262,
+        8.461710929870605
+      ],
+      "top_two_token_ids": [
+        645,
+        835
+      ]
+    },
+    {
+      "position": 43,
+      "predicted_token_id": 264,
+      "top_two_logits": [
+        8.126842498779297,
+        8.062117576599121
+      ],
+      "top_two_token_ids": [
+        264,
+        261
+      ]
+    },
+    {
+      "position": 44,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        8.66573429107666,
+        7.109683513641357
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 45,
+      "predicted_token_id": 861,
+      "top_two_logits": [
+        7.810316562652588,
+        7.562726974487305
+      ],
+      "top_two_token_ids": [
+        861,
+        522
+      ]
+    },
+    {
+      "position": 46,
+      "predicted_token_id": 320,
+      "top_two_logits": [
+        9.091044425964355,
+        8.806315422058105
+      ],
+      "top_two_token_ids": [
+        320,
+        454
+      ]
+    },
+    {
+      "position": 47,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        7.386450290679932,
+        7.321630477905273
+      ],
+      "top_two_token_ids": [
+        261,
+        474
+      ]
+    },
+    {
+      "position": 48,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        9.48016357421875,
+        8.290663719177246
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 49,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.321660041809082,
+        7.260284900665283
+      ],
+      "top_two_token_ids": [
+        645,
+        336
+      ]
+    },
+    {
+      "position": 50,
+      "predicted_token_id": 284,
+      "top_two_logits": [
+        8.086429595947266,
+        7.611760139465332
+      ],
+      "top_two_token_ids": [
+        284,
+        290
+      ]
+    },
+    {
+      "position": 51,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        9.850428581237793,
+        8.340377807617188
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 52,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.470783233642578,
+        7.838466644287109
+      ],
+      "top_two_token_ids": [
+        522,
+        740
+      ]
+    },
+    {
+      "position": 53,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.837467193603516,
+        8.785911560058594
+      ],
+      "top_two_token_ids": [
+        645,
+        835
+      ]
+    },
+    {
+      "position": 54,
+      "predicted_token_id": 264,
+      "top_two_logits": [
+        9.842687606811523,
+        8.923949241638184
+      ],
+      "top_two_token_ids": [
+        264,
+        272
+      ]
+    },
+    {
+      "position": 55,
+      "predicted_token_id": 289,
+      "top_two_logits": [
+        8.771830558776855,
+        7.737879276275635
+      ],
+      "top_two_token_ids": [
+        289,
+        261
+      ]
+    },
+    {
+      "position": 56,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        9.156373977661133,
+        7.232054710388184
+      ],
+      "top_two_token_ids": [
+        261,
+        320
+      ]
+    },
+    {
+      "position": 57,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.25574016571045,
+        7.402827262878418
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 58,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.803876876831055,
+        7.727850914001465
+      ],
+      "top_two_token_ids": [
+        645,
+        835
+      ]
+    },
+    {
+      "position": 59,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        7.897749900817871,
+        7.626863956451416
+      ],
+      "top_two_token_ids": [
+        261,
+        284
+      ]
+    },
+    {
+      "position": 60,
+      "predicted_token_id": 835,
+      "top_two_logits": [
+        7.815570831298828,
+        7.811855792999268
+      ],
+      "top_two_token_ids": [
+        835,
+        861
+      ]
+    },
+    {
+      "position": 61,
+      "predicted_token_id": 320,
+      "top_two_logits": [
+        9.035852432250977,
+        7.917835235595703
+      ],
+      "top_two_token_ids": [
+        320,
+        454
+      ]
+    },
+    {
+      "position": 62,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        8.085124015808105,
+        7.412475109100342
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 63,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        9.482453346252441,
+        8.308287620544434
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 64,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.690797805786133,
+        7.291337490081787
+      ],
+      "top_two_token_ids": [
+        645,
+        336
+      ]
+    },
+    {
+      "position": 65,
+      "predicted_token_id": 284,
+      "top_two_logits": [
+        8.44715404510498,
+        8.000895500183105
+      ],
+      "top_two_token_ids": [
+        284,
+        272
+      ]
+    },
+    {
+      "position": 66,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        9.99569034576416,
+        8.29728889465332
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 67,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.497039794921875,
+        7.862265586853027
+      ],
+      "top_two_token_ids": [
+        522,
+        740
+      ]
+    },
+    {
+      "position": 68,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.908309936523438,
+        8.88011360168457
+      ],
+      "top_two_token_ids": [
+        645,
+        835
+      ]
+    },
+    {
+      "position": 69,
+      "predicted_token_id": 272,
+      "top_two_logits": [
+        10.044647216796875,
+        9.38644790649414
+      ],
+      "top_two_token_ids": [
+        272,
+        264
+      ]
+    },
+    {
+      "position": 70,
+      "predicted_token_id": 325,
+      "top_two_logits": [
+        9.909005165100098,
+        8.685811042785645
+      ],
+      "top_two_token_ids": [
+        325,
+        221
+      ]
+    },
+    {
+      "position": 71,
+      "predicted_token_id": 861,
+      "top_two_logits": [
+        7.831984043121338,
+        7.655195236206055
+      ],
+      "top_two_token_ids": [
+        861,
+        740
+      ]
+    },
+    {
+      "position": 72,
+      "predicted_token_id": 320,
+      "top_two_logits": [
+        9.410751342773438,
+        8.971026420593262
+      ],
+      "top_two_token_ids": [
+        320,
+        454
+      ]
+    },
+    {
+      "position": 73,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        7.826200485229492,
+        7.684747695922852
+      ],
+      "top_two_token_ids": [
+        261,
+        540
+      ]
+    },
+    {
+      "position": 74,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        9.54493522644043,
+        8.34621524810791
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 75,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.400110244750977,
+        7.221096992492676
+      ],
+      "top_two_token_ids": [
+        645,
+        336
+      ]
+    },
+    {
+      "position": 76,
+      "predicted_token_id": 284,
+      "top_two_logits": [
+        8.520112991333008,
+        7.6682939529418945
+      ],
+      "top_two_token_ids": [
+        284,
+        290
+      ]
+    },
+    {
+      "position": 77,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        9.893086433410645,
+        8.288545608520508
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 78,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.56587028503418,
+        7.858593940734863
+      ],
+      "top_two_token_ids": [
+        522,
+        740
+      ]
+    },
+    {
+      "position": 79,
+      "predicted_token_id": 835,
+      "top_two_logits": [
+        8.839510917663574,
+        8.760809898376465
+      ],
+      "top_two_token_ids": [
+        835,
+        645
+      ]
+    },
+    {
+      "position": 80,
+      "predicted_token_id": 264,
+      "top_two_logits": [
+        10.912501335144043,
+        9.627347946166992
+      ],
+      "top_two_token_ids": [
+        264,
+        282
+      ]
+    },
+    {
+      "position": 81,
+      "predicted_token_id": 289,
+      "top_two_logits": [
+        9.199405670166016,
+        8.467862129211426
+      ],
+      "top_two_token_ids": [
+        289,
+        501
+      ]
+    },
+    {
+      "position": 82,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        9.027458190917969,
+        7.559292316436768
+      ],
+      "top_two_token_ids": [
+        261,
+        320
+      ]
+    },
+    {
+      "position": 83,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.320145606994629,
+        7.4386444091796875
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 84,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.739028930664062,
+        7.810215473175049
+      ],
+      "top_two_token_ids": [
+        645,
+        835
+      ]
+    },
+    {
+      "position": 85,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        7.850245475769043,
+        7.81434440612793
+      ],
+      "top_two_token_ids": [
+        261,
+        284
+      ]
+    },
+    {
+      "position": 86,
+      "predicted_token_id": 835,
+      "top_two_logits": [
+        7.851580619812012,
+        7.815399646759033
+      ],
+      "top_two_token_ids": [
+        835,
+        861
+      ]
+    },
+    {
+      "position": 87,
+      "predicted_token_id": 320,
+      "top_two_logits": [
+        8.949317932128906,
+        7.819619178771973
+      ],
+      "top_two_token_ids": [
+        320,
+        454
+      ]
+    },
+    {
+      "position": 88,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        8.131282806396484,
+        7.412458896636963
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 89,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        9.4295015335083,
+        8.339383125305176
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 90,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.662534713745117,
+        7.31146240234375
+      ],
+      "top_two_token_ids": [
+        645,
+        336
+      ]
+    },
+    {
+      "position": 91,
+      "predicted_token_id": 284,
+      "top_two_logits": [
+        8.51282787322998,
+        8.045655250549316
+      ],
+      "top_two_token_ids": [
+        284,
+        272
+      ]
+    },
+    {
+      "position": 92,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        10.028220176696777,
+        8.324124336242676
+      ],
+      "top_two_token_ids": [
+        261,
+        259
+      ]
+    },
+    {
+      "position": 93,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        8.574795722961426,
+        7.895020961761475
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 94,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.922369003295898,
+        8.837387084960938
+      ],
+      "top_two_token_ids": [
+        645,
+        835
+      ]
+    },
+    {
+      "position": 95,
+      "predicted_token_id": 272,
+      "top_two_logits": [
+        10.059662818908691,
+        9.39101791381836
+      ],
+      "top_two_token_ids": [
+        272,
+        264
+      ]
+    },
+    {
+      "position": 96,
+      "predicted_token_id": 325,
+      "top_two_logits": [
+        10.00599193572998,
+        9.943349838256836
+      ],
+      "top_two_token_ids": [
+        325,
+        221
+      ]
+    },
+    {
+      "position": 97,
+      "predicted_token_id": 861,
+      "top_two_logits": [
+        7.849299430847168,
+        7.6265411376953125
+      ],
+      "top_two_token_ids": [
+        861,
+        740
+      ]
+    },
+    {
+      "position": 98,
+      "predicted_token_id": 320,
+      "top_two_logits": [
+        9.365057945251465,
+        8.924751281738281
+      ],
+      "top_two_token_ids": [
+        320,
+        454
+      ]
+    },
+    {
+      "position": 99,
+      "predicted_token_id": 261,
+      "top_two_logits": [
+        7.854982852935791,
+        7.653423309326172
+      ],
+      "top_two_token_ids": [
+        261,
+        540
+      ]
+    },
+    {
+      "position": 100,
+      "predicted_token_id": 522,
+      "top_two_logits": [
+        9.502291679382324,
+        8.343506813049316
+      ],
+      "top_two_token_ids": [
+        522,
+        816
+      ]
+    },
+    {
+      "position": 101,
+      "predicted_token_id": 645,
+      "top_two_logits": [
+        8.393107414245605,
+        7.277482032775879
+      ],
+      "top_two_token_ids": [
+        645,
+        336
+      ]
+    },
+    {
+      "position": 102,
+      "predicted_token_id": 284,
+      "top_two_logits": [
+        8.622654914855957,
+        7.772198677062988
+      ],
+      "top_two_token_ids": [
+        284,
+        290
+      ]
+    }
+  ],
+  "prompt": "In 1945 Japan",
+  "prompt_token_count": 4,
+  "prompt_token_ids": [
+    41,
+    78,
+    4362,
+    1405
+  ],
+  "quantization": {
+    "clips": 0,
+    "scale_max": 0.07246387004852295,
+    "scale_min": 0.0001443129003746435,
+    "ties": 2,
+    "vectors": 3605,
+    "zero_vectors": 0
+  },
+  "reference": "Tensor64 pack-v2 host decoder; dynamic INT8 activations, FP32 recurrent/nonlinear state",
+  "text": "In 1945 Japan = = = \n\n\n The first time of the season were the first time in the first season , and the first time the season was the first time in the first season . The first time , the team was the first time in the first time , and the first time the season was the first time in the first time . The team was the first time in the first season , and the first time the season was the first time in the first time . The team was the first time in",
+  "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c"
+}
