@@ -13,6 +13,30 @@ N64_INST=/Users/tech/.local/share/n64-toolchain make
 
 The Makefile generates a deterministic 1 MiB PI source asset, packages it in DragonFS, and builds `tensor64_bench.z64`. The SDK host tools `n64tool`, `n64sym`, `n64elfcompress`, and `mkdfs` must be in `$N64_INST/bin`.
 
+## Interactive prompt prototype
+
+Build the native macOS/arm64 ROM with the currently measured direct compact-INT8 RSP readout and CPU non-readout path. The interactive build defaults to the seed-42 model pack and exact tokenizer preserved on NVM, including after `make clean`:
+
+```sh
+cd benchmarks/n64
+N64_INST=/Users/tech/.local/share/n64-toolchain make \
+  MODEL_INTERACTIVE_UI=1 \
+  MODEL_RSP=1 MODEL_RSP_STAGED_NON_READOUT=0 MODEL_RSP_DIRECT_READOUT=1
+open -a /Applications/ares.app "$PWD/tensor64_prompt_demo.z64"
+```
+
+The preserved source pack and tokenizer are now local to the NVM checkout, so the defaults above also support `make clean` followed by a rebuild. The source pack is `results/tensor64-model-hybrid-seed0042-int8-pack-v2-2026-10-01.bin`; the exact tokenizer JSON is `../../data/miniature/data/wikitext103-byte-bpe-8192.json`. Override `MODEL_WEIGHTS_FILE` or `MODEL_TOKENIZER_FILE` only to select different inputs.
+
+The menu uses D-pad up/down to choose the frozen 3-, 8-, or 16-word prompt. A begins a greedy decode of up to 100 tokens; B stops at the next model-step boundary. After a run, A repeats that prompt and B returns to the menu. The default tokenizer input makes `generate_tokenizer_asset.py` create a compact ByteLevel piece table; the ROM checks its tokenizer SHA-256 against the loaded model pack before displaying text. The pack and tokenizer inputs are preserved outside `build/` so `make clean` is safe.
+
+For an unattended smoke capture, add `MODEL_UI_AUTORUN=1` to the interactive build command. That ROM automatically decodes the 3-word prompt once at boot, renders progress and the generated text, then waits on the result screen. Omit the option for the controller-driven menu ROM.
+
+The first native Ares smoke capture reached the incremental generating screen and completed 100 tokens; see the [interactive UI smoke report](results/ares-v148-native-macos-arm64-model-decoder-ui-smoke-hybrid-seed42-3word-8m-2026-10-01.md) and its raw log. If Ares has no controller configured, set mappings under **Settings → Input → Nintendo 64 → Controller Port 1 → Gamepad** (for example, Up/Down arrows, A=Z, B=X), or connect a controller. This session verified the rendering and decode path but could not verify host-key injection into the emulated controller.
+
+The current libdragon text console displays ASCII directly and substitutes `?` for non-ASCII code points. The tokenizer asset preserves the original byte-level pieces; the display conversion is intentionally small for this first UI.
+
+This is an emulator prototype, not a performance-approximate N64 simulator. Guest timing and memory figures are diagnostic only; they do not establish physical-console performance. The tokenizer JSON is preserved in the ignored NVM data directory with SHA-256 `572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c`. The copied `data/miniature/` tree includes the source WikiText shards, tokenized arrays, tokenizer, and manifest; it is excluded from Git because it is a local research-data artifact.
+
 ## Workloads
 
 - `CPU_I8_DOT`: native VR4300 C loop over signed INT8 weights and activations. Each sample performs 65,536 distinct MACs.

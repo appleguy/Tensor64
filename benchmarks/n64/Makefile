@@ -8,6 +8,7 @@ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_ELFCOMPRESS = 0
 MODEL_TRACE_FILE ?=
 MODEL_WEIGHTS_FILE ?=
+MODEL_TOKENIZER_FILE ?=
 MODEL_PROMPT_FIXTURE ?= 3
 MODEL_FULL_LOGITS ?= 0
 MODEL_FULL_LOGITS_EXTENDED ?= 0
@@ -23,6 +24,21 @@ MODEL_NUMERIC_TRACE_POSITION_START ?= 52
 MODEL_NUMERIC_TRACE_POSITION_END ?= 56
 MODEL_FFN_SUBSTEP_TRACE ?= 0
 MODEL_TRACE_ONLY ?= 0
+MODEL_INTERACTIVE_UI ?= 0
+MODEL_UI_AUTORUN ?= 0
+ifeq ($(MODEL_INTERACTIVE_UI),1)
+ifeq ($(strip $(MODEL_WEIGHTS_FILE)),)
+MODEL_WEIGHTS_FILE := results/tensor64-model-hybrid-seed0042-int8-pack-v2-2026-10-01.bin
+endif
+ifeq ($(strip $(MODEL_TOKENIZER_FILE)),)
+MODEL_TOKENIZER_FILE := ../../data/miniature/data/wikitext103-byte-bpe-8192.json
+endif
+endif
+ifeq ($(MODEL_UI_AUTORUN),1)
+ifneq ($(MODEL_INTERACTIVE_UI),1)
+$(error MODEL_UI_AUTORUN=1 requires MODEL_INTERACTIVE_UI=1)
+endif
+endif
 empty :=
 space := $(empty) $(empty)
 
@@ -41,6 +57,8 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_MODEL_NUMERIC_TRACE=$(MODEL_NUMERIC_TRACE) \
 	-DT64_MODEL_FFN_SUBSTEP_TRACE=$(MODEL_FFN_SUBSTEP_TRACE) \
 	-DT64_MODEL_TRACE_ONLY=$(MODEL_TRACE_ONLY) \
+	-DT64_MODEL_INTERACTIVE_UI=$(MODEL_INTERACTIVE_UI) \
+	-DT64_MODEL_UI_AUTORUN=$(MODEL_UI_AUTORUN) \
 	-DT64_MODEL_NUMERIC_TRACE_POSITION_START=$(MODEL_NUMERIC_TRACE_POSITION_START) \
 	-DT64_MODEL_NUMERIC_TRACE_POSITION_END=$(MODEL_NUMERIC_TRACE_POSITION_END)
 
@@ -75,9 +93,18 @@ OBJS = \
 	$(BUILD_DIR)/model_residency.o \
 	$(BUILD_DIR)/model_decoder.o
 
+ifeq ($(MODEL_INTERACTIVE_UI),1)
+all: prompt_demo
+prompt_demo: tensor64_bench.z64
+	cp "$<" tensor64_prompt_demo.z64
+else
 all: tensor64_bench.z64
+endif
 
 tensor64_bench.z64: N64_ROM_TITLE = "Tensor64 Bench"
+ifeq ($(MODEL_INTERACTIVE_UI),1)
+tensor64_bench.z64: N64_ROM_TITLE = "Tensor64 Prompt Demo"
+endif
 tensor64_bench.z64: $(BUILD_DIR)/tensor64_bench.dfs
 
 $(BUILD_DIR)/tensor64_bench.elf: $(OBJS)
@@ -106,12 +133,23 @@ $(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP)
 $(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_WEIGHTS_ASSET)
 endif
 
+ifneq ($(strip $(MODEL_TOKENIZER_FILE)),)
+MODEL_TOKENIZER_ASSET = $(BUILD_DIR)/fsroot/model_tokenizer.bin
+MODEL_TOKENIZER_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_TOKENIZER_FILE)))
+
+$(MODEL_TOKENIZER_ASSET): generate_tokenizer_asset.py $(MODEL_TOKENIZER_FILE_DEP)
+	mkdir -p $(dir $@)
+	python3 $< "$(MODEL_TOKENIZER_FILE)" "$@"
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_TOKENIZER_ASSET)
+endif
+
 $(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py
 	mkdir -p $(dir $@)
 	python3 $< $@ --size 1048576
 
 clean:
-	rm -rf $(BUILD_DIR) tensor64_bench.z64
+	rm -rf $(BUILD_DIR) tensor64_bench.z64 tensor64_prompt_demo.z64
 
-.PHONY: all clean
+.PHONY: all clean prompt_demo
 -include $(wildcard $(BUILD_DIR)/*.d)

@@ -18,6 +18,9 @@
 #ifndef T64_MODEL_TRACE_ONLY
 #define T64_MODEL_TRACE_ONLY 0
 #endif
+#ifndef T64_MODEL_INTERACTIVE_UI
+#define T64_MODEL_INTERACTIVE_UI 0
+#endif
 #include "swiglu.h"
 
 #define MAX_DOT_ELEMENTS 65536u
@@ -1375,14 +1378,22 @@ int main(void)
 {
     console_init();
     bool emu_log = debug_init_emulog();
+#if T64_MODEL_INTERACTIVE_UI
+    console_set_debug(false);
+    console_set_render_mode(RENDER_MANUAL);
+#else
     console_set_debug(true);
+#endif
     bool memory_expanded = is_memory_expanded();
     debugf("T64BENCH,START,libdragon=e356bf3,gcc=%s,emulog=%d,ticks_per_sec=%" PRIu32 ","
         "rdram_bytes=%d,expansion_pak=%d\n",
         __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
         get_memory_size(), memory_expanded);
 
-    if (T64_MODEL_TRACE_ONLY) {
+    if (T64_MODEL_TRACE_ONLY || T64_MODEL_INTERACTIVE_UI) {
+#if T64_MODEL_INTERACTIVE_UI
+        vec_init();
+#endif
         gemv_init();
     } else {
         input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
@@ -1414,6 +1425,9 @@ int main(void)
     }
     model_runtime_t model_runtime = {0};
     if (benchmark_model_residency(&model_runtime)) {
+#if T64_MODEL_INTERACTIVE_UI
+        benchmark_model_interactive(&model_runtime);
+#else
 #if T64_MODEL_LIFECYCLE
         for (uint32_t trial = 0; trial < 3u; ++trial)
             benchmark_model_decode(&model_runtime);
@@ -1422,9 +1436,17 @@ int main(void)
 #endif
         model_decoder_release();
         model_runtime_release(&model_runtime);
+#endif
     }
 
+#if T64_MODEL_INTERACTIVE_UI
+    console_clear();
+    printf("Model pack failed to load.\nCheck the Ares debug log.\n");
+    console_render();
+    for (;;) wait_ms(1000);
+#else
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
     for (;;) wait_ms(1000);
+#endif
 }

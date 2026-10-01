@@ -10,6 +10,7 @@
 # Local checkpoint and evaluation outputs
 /models/
 /eval_outputs/
+/data/miniature/
 /.venv/
 /__pycache__/
 **/__pycache__/

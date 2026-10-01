@@ -3,8 +3,15 @@
 
 #include "model_residency.h"
 
+#ifndef T64_MODEL_INTERACTIVE_UI
+#define T64_MODEL_INTERACTIVE_UI 0
+#endif
+
 /* Run the first one-prompt, incremental hybrid decode against the loaded pack. */
 void benchmark_model_decode(model_runtime_t *runtime);
+#if T64_MODEL_INTERACTIVE_UI
+void benchmark_model_interactive(model_runtime_t *runtime);
+#endif
 void model_decoder_release(void);
 
 #if defined(T64_MODEL_NATIVE_HOST)

@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "model_decoder.h"
@@ -32,6 +33,13 @@
 
 #ifndef T64_MODEL_PROMPT_FIXTURE
 #define T64_MODEL_PROMPT_FIXTURE 3
+#endif
+
+#ifndef T64_MODEL_INTERACTIVE_UI
+#define T64_MODEL_INTERACTIVE_UI 0
+#endif
+#ifndef T64_MODEL_UI_AUTORUN
+#define T64_MODEL_UI_AUTORUN 0
 #endif
 
 #ifndef T64_CAPTURE_FULL_LOGITS
@@ -138,23 +146,244 @@ static uint32_t rsp_block_setup_ticks;
 #endif
 
 /* IDs are exported by the same frozen tokenizer used by the host reference. */
-#if T64_MODEL_PROMPT_FIXTURE == 3
-static const uint16_t device_prompt_ids[] = {41, 78, 4362, 1405};
-static const char *prompt_text = "In 1945 Japan";
-#elif T64_MODEL_PROMPT_FIXTURE == 8
-static const uint16_t device_prompt_ids[] = {
+static const uint16_t prompt_3_ids[] = {41, 78, 4362, 1405};
+static const char *const prompt_3_text = "In 1945 Japan";
+static const uint16_t prompt_8_ids[] = {
     36, 581, 261, 1076, 860, 282, 261, 1613, 305, 969, 72, 1248, 12
 };
-static const char *prompt_text = "During the early years of the twentieth century,";
-#elif T64_MODEL_PROMPT_FIXTURE == 16
-static const uint16_t device_prompt_ids[] = {
+static const char *const prompt_8_text = "During the early years of the twentieth century,";
+static const uint16_t prompt_16_ids[] = {
     52, 258, 965, 3748, 337, 261, 2688, 320, 261, 4970, 2095, 282,
     4712, 286, 4643, 1998, 261, 2441
 };
-static const char *prompt_text =
+static const char *const prompt_16_text =
     "The main reason for the change was the growing cost of maintaining equipment across the region";
+
+#if T64_MODEL_PROMPT_FIXTURE == 3
+#define device_prompt_ids prompt_3_ids
+#define prompt_text prompt_3_text
+#elif T64_MODEL_PROMPT_FIXTURE == 8
+#define device_prompt_ids prompt_8_ids
+#define prompt_text prompt_8_text
+#elif T64_MODEL_PROMPT_FIXTURE == 16
+#define device_prompt_ids prompt_16_ids
+#define prompt_text prompt_16_text
 #else
 #error "MODEL_PROMPT_FIXTURE must be 3, 8, or 16"
+#endif
+
+#if T64_MODEL_INTERACTIVE_UI
+typedef struct {
+    const char *text;
+    const uint16_t *ids;
+    uint32_t token_count;
+    uint32_t word_count;
+} model_prompt_fixture_t;
+
+static const model_prompt_fixture_t model_prompt_fixtures[] = {
+    {prompt_3_text, prompt_3_ids,
+        sizeof(prompt_3_ids) / sizeof(prompt_3_ids[0]), 3u},
+    {prompt_8_text, prompt_8_ids,
+        sizeof(prompt_8_ids) / sizeof(prompt_8_ids[0]), 8u},
+    {prompt_16_text, prompt_16_ids,
+        sizeof(prompt_16_ids) / sizeof(prompt_16_ids[0]), 16u},
+};
+
+static uint16_t model_ui_generated_ids[100];
+static uint32_t model_ui_generated_count;
+static bool model_ui_cancelled;
+static uint8_t *model_ui_tokenizer_asset;
+static uint32_t model_ui_tokenizer_pool_offset;
+static uint32_t model_ui_tokenizer_pool_bytes;
+static uint32_t model_ui_output_text_bytes;
+static uint32_t model_ui_utf8_continuations;
+static bool model_ui_tokenizer_available;
+static char model_ui_output_text[4096];
+
+enum {
+    MODEL_UI_TOKENIZER_HEADER_BYTES = 56,
+    MODEL_UI_TOKENIZER_RECORD_BYTES = 6,
+};
+
+static uint32_t model_ui_read_be_u32(const uint8_t *bytes)
+{
+    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) |
+        ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+}
+
+static uint16_t model_ui_read_be_u16(const uint8_t *bytes)
+{
+    return (uint16_t)(((uint16_t)bytes[0] << 8) | bytes[1]);
+}
+
+static bool model_ui_load_tokenizer(const model_runtime_t *runtime)
+{
+    static const uint8_t expected_magic[8] = {'T', '6', '4', 'T', 'O', 'K', '1', 0};
+    const char *asset_path = "model_tokenizer.bin";
+    int rom_bytes = dfs_rom_size(asset_path);
+    if (!runtime || rom_bytes < MODEL_UI_TOKENIZER_HEADER_BYTES)
+        return false;
+    int opened = dfs_open(asset_path);
+    if (opened < 0)
+        return false;
+    uint32_t handle = (uint32_t)opened;
+    int file_bytes = dfs_size(handle);
+    if (file_bytes != rom_bytes || file_bytes < MODEL_UI_TOKENIZER_HEADER_BYTES) {
+        dfs_close(handle);
+        return false;
+    }
+    uint8_t *asset = malloc((size_t)file_bytes);
+    if (!asset) {
+        dfs_close(handle);
+        return false;
+    }
+    bool read_ok = dfs_read(asset, 1, file_bytes, handle) == file_bytes;
+    dfs_close(handle);
+    if (!read_ok) {
+        free(asset);
+        return false;
+    }
+
+    uint32_t vocabulary = model_ui_read_be_u32(asset + 12);
+    uint32_t records_bytes = model_ui_read_be_u32(asset + 16);
+    uint32_t pool_bytes = model_ui_read_be_u32(asset + 20);
+    uint32_t expected_records = MODEL_VOCAB * MODEL_UI_TOKENIZER_RECORD_BYTES;
+    uint64_t expected_file_bytes = (uint64_t)MODEL_UI_TOKENIZER_HEADER_BYTES +
+        records_bytes + pool_bytes;
+    if (memcmp(asset, expected_magic, sizeof(expected_magic)) != 0 ||
+        model_ui_read_be_u32(asset + 8) != 1u || vocabulary != MODEL_VOCAB ||
+        records_bytes != expected_records ||
+        expected_file_bytes != (uint64_t)file_bytes ||
+        memcmp(asset + 24, runtime->tokenizer_hash, 32) != 0) {
+        free(asset);
+        return false;
+    }
+    uint32_t pool_offset = MODEL_UI_TOKENIZER_HEADER_BYTES + records_bytes;
+    for (uint32_t id = 0; id < MODEL_VOCAB; ++id) {
+        const uint8_t *record = asset + MODEL_UI_TOKENIZER_HEADER_BYTES +
+            id * MODEL_UI_TOKENIZER_RECORD_BYTES;
+        uint32_t offset = model_ui_read_be_u32(record);
+        uint32_t length = model_ui_read_be_u16(record + 4);
+        if ((uint64_t)offset + length > pool_bytes) {
+            free(asset);
+            return false;
+        }
+    }
+    if (model_ui_tokenizer_asset)
+        free(model_ui_tokenizer_asset);
+    model_ui_tokenizer_asset = asset;
+    model_ui_tokenizer_pool_offset = pool_offset;
+    model_ui_tokenizer_pool_bytes = pool_bytes;
+    model_ui_tokenizer_available = true;
+    return true;
+}
+
+static void model_ui_append_character(char character)
+{
+    if (model_ui_output_text_bytes + 1u >= sizeof(model_ui_output_text)) {
+        const uint32_t keep = sizeof(model_ui_output_text) / 2u;
+        memmove(model_ui_output_text,
+            model_ui_output_text + model_ui_output_text_bytes - keep, keep);
+        model_ui_output_text_bytes = keep;
+    }
+    model_ui_output_text[model_ui_output_text_bytes++] = character;
+    model_ui_output_text[model_ui_output_text_bytes] = '\0';
+}
+
+static void model_ui_append_token_text(uint16_t token_id)
+{
+    const uint8_t *record = model_ui_tokenizer_asset +
+        MODEL_UI_TOKENIZER_HEADER_BYTES +
+        (uint32_t)token_id * MODEL_UI_TOKENIZER_RECORD_BYTES;
+    uint32_t offset = model_ui_read_be_u32(record);
+    uint32_t length = model_ui_read_be_u16(record + 4);
+    if ((uint64_t)offset + length > model_ui_tokenizer_pool_bytes)
+        return;
+    const uint8_t *piece = model_ui_tokenizer_asset +
+        model_ui_tokenizer_pool_offset + offset;
+    for (uint32_t i = 0; i < length; ++i) {
+        uint8_t byte = piece[i];
+        if (model_ui_utf8_continuations != 0u) {
+            if ((byte & 0xc0u) == 0x80u) {
+                --model_ui_utf8_continuations;
+                continue;
+            }
+            model_ui_utf8_continuations = 0u;
+        }
+        if (byte == '\n') {
+            model_ui_append_character('\n');
+        } else if (byte == '\r') {
+            continue;
+        } else if (byte == '\t') {
+            model_ui_append_character(' ');
+        } else if (byte >= 0x20u && byte <= 0x7eu) {
+            model_ui_append_character((char)byte);
+        } else if (byte >= 0xc2u && byte <= 0xdfu) {
+            model_ui_utf8_continuations = 1u;
+            model_ui_append_character('?');
+        } else if (byte >= 0xe0u && byte <= 0xefu) {
+            model_ui_utf8_continuations = 2u;
+            model_ui_append_character('?');
+        } else if (byte >= 0xf0u && byte <= 0xf4u) {
+            model_ui_utf8_continuations = 3u;
+            model_ui_append_character('?');
+        } else {
+            model_ui_append_character('?');
+        }
+    }
+}
+
+static void model_ui_show_progress(const char *prompt_text,
+    const char *phase, uint32_t phase_count, uint32_t phase_total)
+{
+    console_clear();
+    printf("Tensor64 prompt demo\n\n");
+    printf("Prompt:\n%s\n\n", prompt_text);
+    if (strcmp(phase, "Generating") == 0) {
+        printf("%s: %" PRIu32 "/%" PRIu32 " tokens\n", phase,
+            phase_count, phase_total);
+        if (model_ui_tokenizer_available) {
+            printf("Generated text:\n");
+            uint32_t first = model_ui_output_text_bytes > 500u ?
+                model_ui_output_text_bytes - 500u : 0u;
+            printf("%s\n", model_ui_output_text + first);
+        } else {
+            printf("Output token IDs (no matching tokenizer asset):\n");
+            uint32_t first = model_ui_generated_count > 80u ?
+                model_ui_generated_count - 80u : 0u;
+            for (uint32_t i = first; i < model_ui_generated_count; ++i) {
+                printf("%u ", (unsigned)model_ui_generated_ids[i]);
+                if (((i - first + 1u) % 8u) == 0u)
+                    printf("\n");
+            }
+        }
+        printf("\n\nB: stop generation\n");
+    } else {
+        printf("%s: %" PRIu32 "/%" PRIu32 " prompt tokens\n",
+            phase, phase_count, phase_total);
+        printf("B: cancel\n");
+    }
+    console_render();
+}
+
+static bool model_ui_poll_cancel(void)
+{
+    joypad_poll();
+    joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+    joypad_buttons_t current = joypad_get_buttons(JOYPAD_PORT_1);
+    return pressed.b || current.b;
+}
+
+static void model_ui_wait_for_release(void)
+{
+    for (;;) {
+        joypad_poll();
+        if (joypad_get_buttons(JOYPAD_PORT_1).raw == 0u)
+            return;
+        wait_ms(16);
+    }
+}
+
 #endif
 
 #if T64_MODEL_LIFECYCLE
@@ -1288,6 +1517,12 @@ static bool run_decode_trial(model_runtime_t *runtime,
     uint32_t next_id = 0, second_id = 0;
     float next_value = 0.0f, second_value = 0.0f;
     uint32_t last_prefill_ticks = 0;
+#if T64_MODEL_INTERACTIVE_UI
+    model_ui_generated_count = 0u;
+    model_ui_output_text_bytes = 0u;
+    model_ui_output_text[0] = '\0';
+    model_ui_utf8_continuations = 0u;
+#endif
     for (uint32_t i = 0; i < prompt_count; ++i) {
         uint32_t start = TICKS_READ();
         bool ok = decoder_step(runtime, active_prompt_ids[i], i, logits);
@@ -1318,6 +1553,14 @@ static bool run_decode_trial(model_runtime_t *runtime,
         second_value = runner_up_value;
         if (i + 1u == prompt_count)
             last_prefill_ticks = ticks;
+#if T64_MODEL_INTERACTIVE_UI
+        model_ui_show_progress(active_prompt_text, "Prefill", i + 1u,
+            prompt_count);
+        if (model_ui_poll_cancel()) {
+            model_ui_cancelled = true;
+            return false;
+        }
+#endif
     }
 #if T64_MODEL_PROFILE
     linear_profile_phase = LINEAR_PHASE_DECODE;
@@ -1373,6 +1616,21 @@ static bool run_decode_trial(model_runtime_t *runtime,
             last_prefill_ticks = ticks;
         }
         sequence[sequence_length++] = (uint16_t)next_id;
+#if T64_MODEL_INTERACTIVE_UI
+        if (ordinal < sizeof(model_ui_generated_ids) /
+                sizeof(model_ui_generated_ids[0])) {
+            model_ui_generated_ids[ordinal] = (uint16_t)next_id;
+            model_ui_generated_count = ordinal + 1u;
+        }
+        if (model_ui_tokenizer_available)
+            model_ui_append_token_text((uint16_t)next_id);
+        model_ui_show_progress(active_prompt_text, "Generating",
+            ordinal + 1u, output_count);
+        if (model_ui_poll_cancel()) {
+            model_ui_cancelled = true;
+            return false;
+        }
+#endif
 #if T64_MODEL_LIFECYCLE
         if (trial_index == 0u && ordinal < MODEL_CONTEXT)
             lifecycle_reference_ids[ordinal] = (uint16_t)next_id;
@@ -1565,8 +1823,132 @@ void benchmark_model_decode(model_runtime_t *runtime)
 #endif
 }
 
+#if T64_MODEL_INTERACTIVE_UI
+static void model_ui_draw_menu(uint32_t selected)
+{
+    console_clear();
+    printf("Tensor64 prompt demo\n\n");
+    printf("Choose a prompt with D-pad; A runs it.\n\n");
+    for (uint32_t i = 0; i < sizeof(model_prompt_fixtures) /
+            sizeof(model_prompt_fixtures[0]); ++i) {
+        printf("%s %2u words  %s\n", i == selected ? ">" : " ",
+            (unsigned)model_prompt_fixtures[i].word_count,
+            i == 0u ? "In 1945 Japan" :
+                (i == 1u ? "During the early years..." :
+                    "The main reason for the change..."));
+    }
+    printf("\nSelected prompt:\n%s\n\n",
+        model_prompt_fixtures[selected].text);
+    printf("Output: %s\n",
+        model_ui_tokenizer_available ? "decoded text" : "token IDs");
+    printf("A: generate up to 100 tokens\n");
+    console_render();
+}
+
+static bool model_ui_wait_for_result_action(
+    const model_prompt_fixture_t *prompt, bool completed)
+{
+    model_ui_wait_for_release();
+    console_clear();
+    printf("Tensor64 prompt demo\n\n");
+    printf("Prompt (%" PRIu32 " words):\n%s\n\n", prompt->word_count,
+        prompt->text);
+    printf("%s after %" PRIu32 " generated tokens.\n\n",
+        completed ? "Generation complete" :
+            (model_ui_cancelled ? "Generation stopped" : "Decode failed"),
+        model_ui_generated_count);
+    if (model_ui_tokenizer_available && model_ui_output_text_bytes != 0u) {
+        uint32_t first = model_ui_output_text_bytes > 500u ?
+            model_ui_output_text_bytes - 500u : 0u;
+        printf("Generated text:\n%s\n\n", model_ui_output_text + first);
+    }
+    printf("A: run again\nB: choose another prompt\n");
+    console_render();
+    for (;;) {
+        joypad_poll();
+        joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        if (pressed.a || pressed.b) {
+            model_ui_wait_for_release();
+            return pressed.a;
+        }
+        wait_ms(16);
+    }
+}
+
+void benchmark_model_interactive(model_runtime_t *runtime)
+{
+    if (!runtime || !runtime->pack || !runtime->tensors) {
+        console_clear();
+        printf("Tensor64 model is unavailable.\n");
+        console_render();
+        for (;;) wait_ms(1000);
+    }
+#if T64_MODEL_RSP
+    if (!prepare_rsp_blocks(runtime)) {
+        console_clear();
+        printf("RSP setup failed. Check the debug log.\n");
+        console_render();
+        for (;;) wait_ms(1000);
+    }
+#endif
+    model_ui_tokenizer_available = model_ui_load_tokenizer(runtime);
+    debugf("T64BENCH,MODEL_UI_TOKENIZER,available=%u\n",
+        (unsigned)model_ui_tokenizer_available);
+    joypad_init();
+#if T64_MODEL_UI_AUTORUN
+    const model_prompt_fixture_t *autorun_prompt = &model_prompt_fixtures[0];
+    model_ui_show_progress(autorun_prompt->text, "Prefill", 0u,
+        autorun_prompt->token_count);
+    bool autorun_ok = run_decode_trial(runtime, autorun_prompt->ids,
+        autorun_prompt->token_count, autorun_prompt->text, 100u,
+        "ui_autorun", 0u);
+    (void)model_ui_wait_for_result_action(autorun_prompt, autorun_ok);
+#endif
+    uint32_t selected = 0u;
+    model_ui_draw_menu(selected);
+    for (;;) {
+        joypad_poll();
+        joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        uint32_t next_selected = selected;
+        if (pressed.d_up)
+            next_selected = selected == 0u ?
+                (uint32_t)(sizeof(model_prompt_fixtures) /
+                    sizeof(model_prompt_fixtures[0]) - 1u) : selected - 1u;
+        else if (pressed.d_down)
+            next_selected = (selected + 1u) % (uint32_t)(
+                sizeof(model_prompt_fixtures) / sizeof(model_prompt_fixtures[0]));
+        if (next_selected != selected) {
+            selected = next_selected;
+            model_ui_draw_menu(selected);
+        }
+        if (pressed.a) {
+            model_ui_wait_for_release();
+            const model_prompt_fixture_t *prompt = &model_prompt_fixtures[selected];
+            bool run_again;
+            do {
+                model_ui_generated_count = 0u;
+                model_ui_cancelled = false;
+                model_ui_show_progress(prompt->text, "Prefill", 0u,
+                    prompt->token_count);
+                bool ok = run_decode_trial(runtime, prompt->ids,
+                    prompt->token_count, prompt->text, 100u, "ui", 0u);
+                run_again = model_ui_wait_for_result_action(prompt, ok);
+            } while (run_again);
+            model_ui_draw_menu(selected);
+        }
+        wait_ms(16);
+    }
+}
+#endif
+
 void model_decoder_release(void)
 {
+#if T64_MODEL_INTERACTIVE_UI
+    if (model_ui_tokenizer_asset)
+        free(model_ui_tokenizer_asset);
+    model_ui_tokenizer_asset = NULL;
+    model_ui_tokenizer_available = false;
+#endif
 #if T64_MODEL_RSP
     if (rsp_k128_block)
         rspq_block_free(rsp_k128_block);
