@@ -1413,6 +1413,7 @@ int main(void)
 #else
         benchmark_model_decode(&model_runtime);
 #endif
+        model_decoder_release();
         model_runtime_release(&model_runtime);
     }
 

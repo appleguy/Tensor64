@@ -1,7 +1,7 @@
 # Tensor64 Phase 0 gate 2 — packed arithmetic, complete-block, and initial decode evidence
 
 **Date:** 2026-10-01
-**Decision:** keep the production architecture and runtime shortlist open; advance short-convolution/periodic GQA as the provisional matched-miniature lead while retaining dense GQA as the control; close bounded decoder selection; retain CPU FP32 per-row scales as the reference; proceed from completed weight-only retention to representative packed-weight execution and physical calibration.
+**Decision:** keep the production architecture and runtime shortlist open; advance short-convolution/periodic GQA as the provisional matched-miniature lead while retaining dense GQA as the control; keep scalar CPU INT8 as the end-to-end decoder reference because the first staged RSP path loses in Ares; retain CPU FP32 per-row scales as the numerical reference; test a direct compact-INT8 RSP readout before integrating further RSP work.
 **Evidence boundary:** the N64 timing in this memo is Ares v148 guest-counter data on native macOS/arm64. No physical N64 or SummerCart64 calibration is recorded.
 
 ## Gate 1 result: matched tiled INT8 GEMV
@@ -67,6 +67,19 @@ The earlier Sol review requested a bounded vector-based nibble decoder experimen
 
 The source-backed [model-cost calculator](research/MODEL_COST_CALCULATOR.md) separates stored parameter count, per-token active matrix work, and modeled KV/convolution/recurrent-state traffic. It now models MobileMoE-S expert storage separately from top-4 active expert work using its official card profile; at INT4/group-32 with scale metadata, its source shape yields roughly 156 MB of active weight reads per token, before KV traffic. That makes it a sparse-architecture accounting reference, not a candidate to port at source size. Scaled shapes are not trained quality comparisons or measured N64 costs.
 
+## First whole-decoder RSP comparison
+
+The frozen hybrid seed-42 INT8 decoder now has a diagnostic synchronous RSP route: activations are quantized on CPU and widened to INT16, compact INT8 weights are staged tile-by-tile into DMEM, RSP GEMV computes each tile, then the CPU applies the same ordered FP32 row-scale epilogue. With component profiling disabled, matched native macOS/arm64 Ares v148 captures ran the same 3-word prompt and 100-token decode at 4 MiB. Both matched all 100 host token IDs exactly and emitted the same continuation; each capture had zero Ares warnings. These are separate captures, not alternating backends in one run.
+
+| Backend | Median incremental `decoder_step` | Relative to CPU |
+|---|---:|---:|
+| Scalar CPU INT8 | 18,784,074 ticks | 1.000× |
+| Staged INT8→INT16 RSP GEMV | 21,598,596 ticks | 1.150× |
+
+The RSP route is 2,814,522 ticks (15.0%) slower in this unprofiled Ares pair. The timed interval covers 99 incremental `decoder_step` calls and excludes greedy selection and application/logging work; it is not complete application token throughput or physical N64 timing. The earlier profiled pair showed a larger 1.262× ratio because instrumentation is asymmetric (per-tile RSP timer reads versus CPU loop-level timing), so use the unprofiled pair for the latency comparison. The component breakdown is still diagnostic: weight staging dominates the RSP linear path, particularly the 8,192×128 vocabulary projection, but those profiled component totals must not be apportioned onto the unprofiled result. See the [unprofiled RSP report](../benchmarks/n64/results/ares-v148-native-macos-arm64-model-decoder-rsp-unprofiled-hybrid-seed42-3word-4m-2026-10-01.md) and [unprofiled CPU report](../benchmarks/n64/results/ares-v148-native-macos-arm64-model-decoder-cpu-unprofiled-hybrid-seed42-3word-4m-2026-10-01.md); both preserve ROM and log hashes plus example generated text.
+
+Do not continue tuning the staging route as the preferred backend. The smallest useful next gate is one representative 8,192×128 vocabulary projection comparing scalar CPU INT8, this staged route, and a direct compact-INT8 RSP candidate on identical saved normalized activations. Include cache handoff, quantization, DMA, dispatch, waits, and FP32 epilogues; check exact integer dots against int64 and FP32 outputs separately. A direct candidate should sign-extend compact weight bytes inside DMEM, use a declared row-command granularity, and count any one-time cache writeback separately. If it wins this projection gate, integrate it into the complete decoder; otherwise keep the CPU path and redirect RSP effort. This is still emulator screening evidence.
+
 ## Width-128 SwiGLU reference captured
 
 The per-row scale reference is implemented on 512×128 FFN expansion and 128×512 contraction fixtures. Its [component-separated report](../benchmarks/n64/results/ares-v148-native-macos-arm64-gemv-scaled-row-components-8m-2026-09-30.md) shows 2.32×/2.54× INT4-to-widened-INT8 RSP complete-path ratios, with scale/bias loop shares of 5.29%/0.94% of INT4 paths. Those loops include dot, scale, and bias loads plus output stores. Cache-alias invalidation is not established as necessary because the RSP and CPU consume the buffers through uncached aliases. Keep the ordered FP32 epilogue as the correctness baseline; fixed-point fusion remains conditional on end-to-end savings.
@@ -109,7 +122,7 @@ The following claims remain unproven:
 - Whether PI/SC64 transfer overlaps useful RSP work; neither Ares nor the inspected CEN64 PI model predicts this full path.
 - Whether the hybrid's matched-miniature lead generalizes beyond three seeds and weight-only dequantized-FP32 evaluation, and whether its estimated state reduction translates to measured decode cost.
 
-The native benchmark does not yet have physical N64+SummerCart64 calibration. The packed INT8 model has run as a full scalar-CPU decoder under Ares and matched the host reference for all 100 output IDs on one trajectory; full-decoder RSP projections remain unmeasured. Keep the shortlist open and defer runtime selection until these gaps are addressed.
+The native benchmark does not yet have physical N64+SummerCart64 calibration. Both scalar CPU and the staged RSP route have run as full decoders under Ares and matched the host reference for all 100 output IDs on one trajectory; the staged route is slower in the unprofiled pair. A direct compact-INT8 RSP candidate and a matched dense-GQA control remain unmeasured. Keep the shortlist open and defer runtime selection until these gaps are addressed.
 
 ### KV-cache storage options
 
@@ -119,7 +132,7 @@ For the current miniature at context 118, the shape-derived FP16 KV estimates ar
 
 The current hybrid runtime reserves 131,072 B for FP32 KV at context 128. It is used in the 3-word decoder runs at both 4 and 8 MiB and the 8-/16-word runs at 4 MiB. This makes external KV storage unnecessary for the present miniature and target prompt/output length; consider SC64 SDRAM or SD only if a larger context/model creates measured RDRAM pressure.
 
-There is no built-in N64 Ethernet or Wi-Fi. A current homebrew route, [n64net](https://github.com/rgloria/n64net), exposes TCP sockets over SC64 USB through a host bridge; its reported ~18.7 KiB/s link figure was measured on a ModRetro M64, not an original N64. Treat this as a development/remote-service option, not local cache storage or an N64 hardware throughput result. A historic Randnet modem for the 64DD was 28.8 kbit/s dial-up and is not a useful model-state path. No storage tier is selected until direct reads, writes, and latency are measured on the target cart and console.
+There is no built-in N64 Ethernet or Wi-Fi. A current homebrew route, [n64net](https://github.com/rgloria/n64net), exposes TCP sockets over SC64 USB through a host bridge; its reported ~18.7 KiB/s link figure was measured on a ModRetro M64, not an original N64. Treat this as a development/remote-service option, not local cache storage or an N64 hardware throughput result. A historic Randnet modem for the 64DD was a 28.8 kbit/s dial-up accessory, not an onboard/general-purpose network interface and not a useful model-state path. No storage tier is selected until direct reads, writes, and latency are measured on the target cart and console.
 
 GPT-6.1 Sol Medium reviewed this distillation and agrees with the tentative hierarchy: RDRAM for active KV; SC64 SDRAM as a candidate spill/window if needed; SD for bulk data or coarse transfers; tethered USB for development or remote access. It emphasized that published capacity and filesystem-write support do not establish latency, DMA behavior, or safe coexistence with a loaded ROM. Astra is not needed for this bounded choice; a small physical access-pattern benchmark is the missing evidence.
 
@@ -138,7 +151,7 @@ The frozen hybrid seed-42 checkpoint has now been serialized as an aligned, self
 ## Next actions
 
 1. Before broadening the numerical fixture suite, apply the lifecycle checker's host-reference finite-value, per-token position/ID, and full-vector top-two checks across the existing prompt suite; predeclare the numeric criterion. Then add arbitrary tokenizer/UI support if it remains in the intended first application scope.
-2. Measure the full-decoder RSP projection path, including activation quantization, transfer, dispatch, synchronization, and epilogues; use a dense-GQA control to separate mixer effects.
+2. Compare CPU INT8, staged RSP, and direct compact-INT8 RSP on the 8,192×128 readout with saved activations; if direct RSP wins, integrate it into the full decoder. Use a dense-GQA control to separate mixer effects.
 3. Compare guest counters with the approximate 10-second-per-token working budget, but do not translate Ares into physical tokens/s. If physical N64+Expansion Pak+SummerCart64 are available, calibrate CPU/RSP execution, PI reads, SD staging, and overlap separately.
 4. Use the working path, measured costs, and visible output to decide whether the next investment should target training, vocabulary/model sizing, or runtime optimization. Keep tiny sparse MoE as a separate storage/routing control.
 5. Use GPT-6.1 Sol Medium to review distilled foundational choices and implementation evidence. Astra may help if fixed-point proofs become intricate or measured quality, memory, and physical performance conflict; it is not needed for the current evidence gate.

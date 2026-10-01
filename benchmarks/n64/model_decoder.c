@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "model_decoder.h"
+#include "rsp/gemv.h"
 
 #define MODEL_TENSOR_COUNT 52u
 #define MODEL_VOCAB 8192u
@@ -40,10 +41,48 @@
 #define T64_MODEL_LIFECYCLE 0
 #endif
 
+#ifndef T64_MODEL_RSP
+#define T64_MODEL_RSP 0
+#endif
+
+#ifndef T64_MODEL_PROFILE
+#define T64_MODEL_PROFILE 0
+#endif
+
 enum {
     TENSOR_DTYPE_INT8_ROW_SCALED = 1,
     TENSOR_DTYPE_FP32 = 3,
+    LINEAR_PHASE_PREFILL = 0,
+    LINEAR_PHASE_DECODE = 1,
+    LINEAR_ROLE_MIXER = 0,
+    LINEAR_ROLE_FFN = 1,
+    LINEAR_ROLE_READOUT = 2,
+    LINEAR_PHASE_COUNT = 2,
+    LINEAR_ROLE_COUNT = 3,
 };
+
+#if T64_MODEL_PROFILE
+typedef struct {
+    uint64_t calls;
+    uint64_t total_ticks;
+    uint64_t quantize_ticks;
+    uint64_t cpu_dot_epilogue_ticks;
+    uint64_t activation_widen_ticks;
+    uint64_t weight_stage_ticks;
+    uint64_t rsp_command_wait_ticks;
+    uint64_t fp32_epilogue_ticks;
+} linear_profile_t;
+
+static linear_profile_t linear_profiles[LINEAR_PHASE_COUNT][LINEAR_ROLE_COUNT];
+static uint32_t linear_profile_phase = LINEAR_PHASE_PREFILL;
+#endif
+
+#if T64_MODEL_RSP
+static rspq_block_t *rsp_k128_block;
+static rspq_block_t *rsp_k256_block;
+static const model_runtime_t *rsp_bound_runtime;
+static uint32_t rsp_block_setup_ticks;
+#endif
 
 /* IDs are exported by the same frozen tokenizer used by the host reference. */
 #if T64_MODEL_PROMPT_FIXTURE == 3
@@ -138,9 +177,57 @@ static float quantize_activation(const float *input, int8_t *quantized,
     return scale;
 }
 
+#if T64_MODEL_PROFILE
+static uint32_t linear_role(const char *name)
+{
+    if (strcmp(name, "embedding.weight") == 0)
+        return LINEAR_ROLE_READOUT;
+    if (strstr(name, ".feed_forward.") != NULL)
+        return LINEAR_ROLE_FFN;
+    return LINEAR_ROLE_MIXER;
+}
+#endif
+
+#if T64_MODEL_RSP
+static bool prepare_rsp_blocks(const model_runtime_t *runtime)
+{
+    if (rsp_bound_runtime == runtime && rsp_k128_block && rsp_k256_block)
+        return true;
+    model_decoder_release();
+    const model_runtime_workspace_t *work = &runtime->workspace;
+    if (!work->weight_tile || !work->activation_i16 || !work->hidden_i16 ||
+        !work->dot_i32)
+        return false;
+    uint32_t start = TICKS_READ();
+    rsp_k128_block = gemv_make_block(work->weight_tile, work->activation_i16,
+        work->dot_i32, 128u, 8u);
+    rsp_k256_block = gemv_make_block(work->weight_tile, work->hidden_i16,
+        work->dot_i32, 256u, 4u);
+    rsp_block_setup_ticks = TICKS_READ() - start;
+    if (!rsp_k128_block || !rsp_k256_block) {
+        model_decoder_release();
+        return false;
+    }
+    rsp_bound_runtime = runtime;
+    debugf("T64BENCH,MODEL_RSP_BLOCK_SETUP,ticks=%" PRIu32
+        ",blocks=2,weight_tile_bytes=2048,k128_tile_rows=8,k256_tile_rows=4\n",
+        rsp_block_setup_ticks);
+    return true;
+}
+#endif
+
 static bool linear(const model_runtime_t *runtime, const char *name,
     const float *input, float *output)
 {
+#if T64_MODEL_PROFILE
+    uint32_t total_start = TICKS_READ();
+    uint32_t quantize_ticks = 0;
+    uint32_t cpu_dot_epilogue_ticks = 0;
+    uint32_t activation_widen_ticks = 0;
+    uint32_t weight_stage_ticks = 0;
+    uint32_t rsp_command_wait_ticks = 0;
+    uint32_t fp32_epilogue_ticks = 0;
+#endif
     const model_tensor_view_t *tensor = find_tensor(runtime, name);
     if (!tensor || tensor->dtype != TENSOR_DTYPE_INT8_ROW_SCALED ||
         tensor->rank != 2 || !tensor->scales)
@@ -152,20 +239,132 @@ static bool linear(const model_runtime_t *runtime, const char *name,
 
     model_runtime_workspace_t *work = (model_runtime_workspace_t *)&runtime->workspace;
     int8_t *activation = columns <= MODEL_DIM ? work->activation_i8 : work->hidden_i8;
+#if T64_MODEL_PROFILE
+    uint32_t component_start = TICKS_READ();
+#endif
     float activation_scale = quantize_activation(input, activation, columns);
+#if T64_MODEL_PROFILE
+    quantize_ticks = TICKS_READ() - component_start;
+#endif
     const int8_t *weights = (const int8_t *)tensor->data;
+
+#if T64_MODEL_RSP
+    if ((columns != MODEL_DIM && columns != MODEL_FFN_DIM) ||
+        !prepare_rsp_blocks(runtime))
+        return false;
+    int16_t *activation_i16 = columns == MODEL_DIM ?
+        work->activation_i16 : work->hidden_i16;
+#if T64_MODEL_PROFILE
+    component_start = TICKS_READ();
+#endif
+    for (uint32_t column = 0; column < columns; ++column)
+        activation_i16[column] = (int16_t)activation[column];
+#if T64_MODEL_PROFILE
+    activation_widen_ticks = TICKS_READ() - component_start;
+#endif
+
+    uint32_t tile_rows = columns == MODEL_DIM ? 8u : 4u;
+    if (rows % tile_rows != 0)
+        return false;
+    rspq_block_t *block = columns == MODEL_DIM ? rsp_k128_block : rsp_k256_block;
+    for (uint32_t row_base = 0; row_base < rows; row_base += tile_rows) {
+#if T64_MODEL_PROFILE
+        component_start = TICKS_READ();
+#endif
+        for (uint32_t row = 0; row < tile_rows; ++row) {
+            const int8_t *source = weights +
+                (size_t)(row_base + row) * columns;
+            int16_t *destination = work->weight_tile + (size_t)row * columns;
+            for (uint32_t column = 0; column < columns; ++column)
+                destination[column] = (int16_t)source[column];
+        }
+#if T64_MODEL_PROFILE
+        weight_stage_ticks += TICKS_READ() - component_start;
+        component_start = TICKS_READ();
+#endif
+        rspq_block_run(block);
+        rspq_wait();
+#if T64_MODEL_PROFILE
+        rsp_command_wait_ticks += TICKS_READ() - component_start;
+        component_start = TICKS_READ();
+#endif
+        for (uint32_t row = 0; row < tile_rows; ++row) {
+            float row_scale = read_fp32(tensor->scales +
+                (size_t)(row_base + row) * sizeof(float));
+            float scaled_dot = (float)work->dot_i32[row] * row_scale;
+            float scaled_activation = scaled_dot * activation_scale;
+            output[row_base + row] = scaled_activation;
+        }
+#if T64_MODEL_PROFILE
+        fp32_epilogue_ticks += TICKS_READ() - component_start;
+#endif
+    }
+#else
+#if T64_MODEL_PROFILE
+    uint32_t dot_start = TICKS_READ();
+#endif
     for (uint32_t row = 0; row < rows; ++row) {
         int32_t dot = 0;
         const int8_t *weight_row = weights + (size_t)row * columns;
         for (uint32_t column = 0; column < columns; ++column)
             dot += (int32_t)weight_row[column] * (int32_t)activation[column];
-        float row_scale = read_fp32(tensor->scales + row * sizeof(float));
+        float row_scale = read_fp32(tensor->scales + (size_t)row * sizeof(float));
         float scaled_dot = (float)dot * row_scale;
         float scaled_activation = scaled_dot * activation_scale;
         output[row] = scaled_activation;
     }
+#if T64_MODEL_PROFILE
+    cpu_dot_epilogue_ticks = TICKS_READ() - dot_start;
+#endif
+#endif
+
+#if T64_MODEL_PROFILE
+    linear_profile_t *profile = &linear_profiles[linear_profile_phase][linear_role(name)];
+    ++profile->calls;
+    profile->total_ticks += TICKS_READ() - total_start;
+    profile->quantize_ticks += quantize_ticks;
+    profile->cpu_dot_epilogue_ticks += cpu_dot_epilogue_ticks;
+    profile->activation_widen_ticks += activation_widen_ticks;
+    profile->weight_stage_ticks += weight_stage_ticks;
+    profile->rsp_command_wait_ticks += rsp_command_wait_ticks;
+    profile->fp32_epilogue_ticks += fp32_epilogue_ticks;
+#endif
     return true;
 }
+
+#if T64_MODEL_PROFILE
+static void reset_linear_profile(void)
+{
+    memset(linear_profiles, 0, sizeof(linear_profiles));
+    linear_profile_phase = LINEAR_PHASE_PREFILL;
+}
+
+static void emit_linear_profile(const char *trial_label)
+{
+#if T64_MODEL_RSP
+    const char *backend = "rsp_i16_staged_int8";
+#else
+    const char *backend = "cpu_int8";
+#endif
+    static const char *phase_names[LINEAR_PHASE_COUNT] = {"prefill", "decode"};
+    static const char *role_names[LINEAR_ROLE_COUNT] = {"mixer", "ffn", "readout"};
+    for (uint32_t phase = 0; phase < LINEAR_PHASE_COUNT; ++phase) {
+        for (uint32_t role = 0; role < LINEAR_ROLE_COUNT; ++role) {
+            const linear_profile_t *item = &linear_profiles[phase][role];
+            debugf("T64BENCH,MODEL_LINEAR_PROFILE,trial=%s,backend=%s,phase=%s,role=%s"
+                ",calls=%" PRIu64 ",total_ticks=%" PRIu64
+                ",quantize_ticks=%" PRIu64 ",cpu_dot_epilogue_ticks=%" PRIu64
+                ",activation_widen_ticks=%" PRIu64 ",weight_stage_ticks=%" PRIu64
+                ",rsp_command_wait_ticks=%" PRIu64 ",fp32_epilogue_ticks=%" PRIu64 "\n",
+                trial_label, backend, phase_names[phase], role_names[role],
+                item->calls, item->total_ticks, item->quantize_ticks,
+                item->cpu_dot_epilogue_ticks, item->activation_widen_ticks,
+                item->weight_stage_ticks, item->rsp_command_wait_ticks,
+                item->fp32_epilogue_ticks);
+        }
+    }
+}
+#endif
 
 static bool embedding(const model_runtime_t *runtime, uint16_t token_id,
     float *output)
@@ -496,6 +695,9 @@ static bool run_decode_trial(model_runtime_t *runtime,
             prompt_count, output_count, (uint32_t)MODEL_CONTEXT);
         return false;
     }
+#if T64_MODEL_PROFILE
+    reset_linear_profile();
+#endif
     for (uint32_t pair = 0; pair < MODEL_HEAD_DIM / 2; ++pair) {
         float exponent = ((float)(2u * pair) / (float)MODEL_HEAD_DIM) * logf(10000.0f);
         rope_inverse_frequency[pair] = expf(-exponent);
@@ -520,10 +722,16 @@ static bool run_decode_trial(model_runtime_t *runtime,
         trial_label, active_prompt_text, prompt_count, output_count,
         (uint32_t)MODEL_CONTEXT);
 #endif
+#if T64_MODEL_RSP
+    const char *decode_mode = "rsp_i16_tile_staged_int8_greedy";
+#else
+    const char *decode_mode = "scalar_cpu_int8_greedy";
+#endif
     debugf("T64BENCH,MODEL_DECODE_START,variant=shortconv_periodic_gqa,prompt=%s,"
         "prompt_tokens=%" PRIu32 ",new_tokens=%" PRIu32
-        ",context=%" PRIu32 ",mode=scalar_cpu_int8_greedy\n",
-        active_prompt_text, prompt_count, output_count, (uint32_t)MODEL_CONTEXT);
+        ",context=%" PRIu32 ",mode=%s\n",
+        active_prompt_text, prompt_count, output_count, (uint32_t)MODEL_CONTEXT,
+        decode_mode);
     float *logits = runtime->workspace.logits;
     uint32_t next_id = 0, second_id = 0;
     float next_value = 0.0f, second_value = 0.0f;
@@ -559,6 +767,9 @@ static bool run_decode_trial(model_runtime_t *runtime,
         if (i + 1u == prompt_count)
             last_prefill_ticks = ticks;
     }
+#if T64_MODEL_PROFILE
+    linear_profile_phase = LINEAR_PHASE_DECODE;
+#endif
 #if T64_CAPTURE_FULL_LOGITS || T64_MODEL_LIFECYCLE
     if (should_capture_full_logits(0u))
         emit_full_logits(0u, prompt_count - 1u, logits);
@@ -653,6 +864,9 @@ static bool run_decode_trial(model_runtime_t *runtime,
         system_heap_free);
     debugf("T64BENCH,MODEL_DECODE_DONE,prompt=%s,generated_tokens=%" PRIu32 "\n",
         active_prompt_text, output_count);
+#if T64_MODEL_PROFILE
+    emit_linear_profile(trial_label);
+#endif
 #if T64_MODEL_LIFECYCLE
     debugf("T64BENCH,MODEL_LIFECYCLE_TRIAL_DONE,trial=%s,generated_tokens=%" PRIu32
         ",id_fnv1a=%08" PRIx32 ",replay_ids_exact=%u,replay_selected_vectors_exact=%u\n",
@@ -744,6 +958,12 @@ void benchmark_model_decode(model_runtime_t *runtime)
 {
     if (!runtime || !runtime->pack || !runtime->tensors)
         return;
+#if T64_MODEL_RSP
+    if (!prepare_rsp_blocks(runtime)) {
+        debugf("T64BENCH,MODEL_RSP_ERROR,block_setup_failed\n");
+        return;
+    }
+#endif
 #if T64_MODEL_LIFECYCLE
     static uint32_t trial_index = 0;
     static bool lifecycle_failed = false;
@@ -780,5 +1000,19 @@ void benchmark_model_decode(model_runtime_t *runtime)
     uint32_t prompt_count = sizeof(device_prompt_ids) / sizeof(device_prompt_ids[0]);
     (void)run_decode_trial(runtime, device_prompt_ids, prompt_count, prompt_text,
         MODEL_DECODE_TOKENS, "single", 0u);
+#endif
+}
+
+void model_decoder_release(void)
+{
+#if T64_MODEL_RSP
+    if (rsp_k128_block)
+        rspq_block_free(rsp_k128_block);
+    if (rsp_k256_block)
+        rspq_block_free(rsp_k256_block);
+    rsp_k128_block = NULL;
+    rsp_k256_block = NULL;
+    rsp_bound_runtime = NULL;
+    rsp_block_setup_ticks = 0;
 #endif
 }

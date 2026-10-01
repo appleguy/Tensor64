@@ -45,6 +45,18 @@ FULL_LOGIT_RE = re.compile(
     r"T64BENCH,MODEL_DECODE_FULL,ordinal=(\d+),position=(\d+),"
     r"base=(\d+),values=([^\n]*)"
 )
+LINEAR_PROFILE_RE = re.compile(
+    r"^T64BENCH,MODEL_LINEAR_PROFILE,trial=([^,]+),backend=([^,]+),"
+    r"phase=(prefill|decode),role=(mixer|ffn|readout),calls=(\d+),"
+    r"total_ticks=(\d+),quantize_ticks=(\d+),cpu_dot_epilogue_ticks=(\d+),"
+    r"activation_widen_ticks=(\d+),weight_stage_ticks=(\d+),"
+    r"rsp_command_wait_ticks=(\d+),fp32_epilogue_ticks=(\d+)$",
+    re.MULTILINE,
+)
+RSP_SETUP_RE = re.compile(
+    r"T64BENCH,MODEL_RSP_BLOCK_SETUP,ticks=(\d+),blocks=(\d+),"
+    r"weight_tile_bytes=(\d+),k128_tile_rows=(\d+),k256_tile_rows=(\d+)"
+)
 
 
 def sha256(path: Path) -> str:
@@ -68,6 +80,83 @@ def display_path(path: Path, repo_root: Path) -> str:
         return path.relative_to(repo_root).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+def profile_section(log: str, decode_forward_calls: int) -> str:
+    fields = (
+        "calls", "total_ticks", "quantize_ticks", "cpu_dot_epilogue_ticks",
+        "activation_widen_ticks", "weight_stage_ticks", "rsp_command_wait_ticks",
+        "fp32_epilogue_ticks",
+    )
+    records = []
+    for match in LINEAR_PROFILE_RE.finditer(log):
+        values = match.groups()
+        record = {
+            "trial": values[0], "backend": values[1], "phase": values[2],
+            "role": values[3],
+        }
+        record.update({field: int(value) for field, value in zip(fields, values[4:])})
+        records.append(record)
+    if not records:
+        return ""
+
+    backends = {record["backend"] for record in records}
+    if len(backends) != 1:
+        raise ValueError(f"linear profile mixes backends: {sorted(backends)}")
+
+    lines = [
+        "## Linear projection profile",
+        "",
+        "The profile counters cover named intervals inside `linear()`. `total_ticks` also includes tensor lookup and small bookkeeping intervals, so the component columns do not sum exactly to it. `rsp_command_wait_ticks` includes block dispatch, DMA, RSP work, and `rspq_wait()`; it is not an isolated RSP compute time.",
+        "",
+        "| Phase | Role | Calls | Total ticks | Quantize | CPU dot + FP32 epilogue | Activation widen | Weight staging | RSP command + wait | FP32 epilogue | Unclassified |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for phase in ("prefill", "decode"):
+        for role in ("mixer", "ffn", "readout"):
+            record = next(
+                (item for item in records
+                 if item["phase"] == phase and item["role"] == role),
+                None,
+            )
+            if record is None:
+                continue
+            components = sum(record[field] for field in fields[2:])
+            residual = record["total_ticks"] - components
+            if residual < 0:
+                raise ValueError(
+                    f"profile components exceed total for {phase}/{role}"
+                )
+            lines.append(
+                f"| {phase} | {role} | {record['calls']:,} | "
+                f"{record['total_ticks']:,} | {record['quantize_ticks']:,} | "
+                f"{record['cpu_dot_epilogue_ticks']:,} | "
+                f"{record['activation_widen_ticks']:,} | "
+                f"{record['weight_stage_ticks']:,} | "
+                f"{record['rsp_command_wait_ticks']:,} | "
+                f"{record['fp32_epilogue_ticks']:,} | {residual:,} |"
+            )
+
+    decode_records = [record for record in records if record["phase"] == "decode"]
+    decode_total = sum(record["total_ticks"] for record in decode_records)
+    lines.extend([
+        "",
+        f"Across the {decode_forward_calls} incremental `decoder_step` calls, "
+        f"the profiled linear operators account for {decode_total:,} ticks "
+        f"({decode_total / decode_forward_calls:,.0f} ticks per forward call). "
+        "Nonlinearities, embedding/readout-adjacent work, attention, and the rest "
+        "of each decoder step remain outside these linear totals.",
+    ])
+    setup = RSP_SETUP_RE.search(log)
+    if setup:
+        ticks, blocks, tile_bytes, k128_rows, k256_rows = map(int, setup.groups())
+        lines.extend([
+            "",
+            f"RSP block setup was {ticks:,} ticks for {blocks} reusable blocks "
+            f"(weight tile {tile_bytes:,} B; K=128 rows/tile {k128_rows}; "
+            f"K=256 rows/tile {k256_rows}); this marker is outside decoder-step timing.",
+        ])
+    return "\n".join(lines)
 
 
 def main() -> None:
@@ -124,6 +213,23 @@ def main() -> None:
             int(decode_start_match.group(4)) != expected_count or
             int(decode_start_match.group(5)) != int(reference["pack"]["context"])):
         raise ValueError("Ares prompt or decode dimensions differ from the host reference")
+    mode = decode_start_match.group(6)
+    if mode == "scalar_cpu_int8_greedy":
+        backend_name = "scalar CPU INT8"
+        backend_description = "scalar CPU INT8 linear projections"
+        backend_boundary = "This capture does not measure full-decoder RSP projections."
+    elif mode == "rsp_i16_tile_staged_int8_greedy":
+        backend_name = "staged INT8→INT16 RSP GEMV"
+        backend_description = "RSP INT16 GEMV with per-tile INT8 weight staging"
+        backend_boundary = (
+            "This measures the current synchronous staged projection route under "
+            "Ares. It does not establish that this route, another RSP kernel, or "
+            "any backend is faster on N64 hardware."
+        )
+    else:
+        backend_name = mode
+        backend_description = f"decoder linear backend `{mode}`"
+        backend_boundary = "No broader backend-performance conclusion is implied."
     if ([int(step[0]) for step in prefill_steps] != list(range(prompt_count)) or
             [int(step[2]) for step in prefill_steps] != prompt_ids):
         raise ValueError("Ares prompt prefill positions or input IDs differ from the host reference")
@@ -246,23 +352,45 @@ def main() -> None:
         f"benchmarks/n64/build/model-decoder-reproduction-"
         f"{prompt_fixture}word-{memory_mib}m.md"
     )
+    profile_text = profile_section(log, len(decode_steps))
+    component_profiled = bool(LINEAR_PROFILE_RE.search(log))
+    profile_mode = (
+        "Component-level profiling is enabled in this capture."
+        if component_profiled else
+        "Component-level profiling is disabled in this capture."
+    )
+    heap_capture_note = (
+        "Selected full-logit diagnostic records can add logging-path allocations."
+        if full_logit_ordinals else
+        "This capture contains no selected full-logit records."
+    )
+    full_logit_boundary = (
+        "The selected full-logit vectors compare all vocabulary outputs at a small set of decode positions; they do not establish model quality or replace lifecycle and physical-hardware checks."
+        if full_logit_ordinals else
+        "This capture compares the selected top-two values at each generated step, not full-vocabulary logits. Separate full-logit reports cover selected decode states."
+    )
+    lifecycle_boundary = (
+        "The scalar-CPU route has a separate A→B→A reset/replay and context-boundary capture; this single-prompt run does not include those cases."
+        if mode == "scalar_cpu_int8_greedy" else
+        "A separate scalar-CPU capture covers A→B→A reset/replay and context-boundary checks; the staged RSP route has not yet been exercised through those cases."
+    )
 
-    report = f"""# Tensor64 hybrid decoder capture — Ares v148, {memory_mib} MiB
+    report = f"""# Tensor64 hybrid decoder capture — {backend_name}, Ares v148, {memory_mib} MiB
 
 **Date:** 2026-10-01
 
-**Scope:** complete 100-token greedy decode from the frozen hybrid seed-42 INT8 v2 pack. Timed regions cover `decoder_step` forward passes; they exclude greedy selection, logging, heap sampling, and loop overhead. This is native macOS/arm64 Ares guest-counter evidence; no physical N64 or SummerCart64 performance is inferred.
+**Scope:** complete {expected_count}-token greedy decode from the frozen hybrid seed-42 INT8 v2 pack, using {backend_description}. Timed regions cover `decoder_step` forward passes; they exclude greedy selection, logging, heap sampling, and loop overhead. This is one Ares ROM capture; the median is across incremental token steps, not repeated independent runs. {profile_mode} This is native macOS/arm64 Ares guest-counter evidence; no physical N64 or SummerCart64 performance is inferred.
 
 ## Result
 
 - Prompt: `{reference['prompt']}` ({len(reference['prompt'].split())} words, {reference['prompt_token_count']} tokenizer tokens).
-- Host and N64 scalar C paths generated {len(actual_ids)} tokens with **{identical_prefix_count} identical leading tokens**{'' if first_divergence is None else f' before the first divergence at output {first_divergence}'}.
+- Host and N64 {backend_name} paths generated {len(actual_ids)} tokens with **{identical_prefix_count} identical leading tokens**{'' if first_divergence is None else f' before the first divergence at output {first_divergence}'}.
 - First generated token: `{actual_output_ids[0]}`; last: `{actual_output_ids[-1]}`. Generated-ID FNV-1a checksum: `{int(output_fields[3], 16):08x}`.
-- Compared top-two logits with matching IDs at {len(logit_errors)} positions. Maximum absolute difference after rounding Ares values to 1e-6 is {max(logit_errors):.8g}; maximum top-two margin difference is {max(margin_errors):.8g} across {len(margin_errors)} positions. Host top-two margins range from {min(reference_margins):.8g} to {max(reference_margins):.8g}.
+- Compared {len(logit_errors)} top-two logit values with matching token IDs across {len(margin_errors)} generated positions. Maximum absolute difference after rounding Ares values to 1e-6 is {max(logit_errors):.8g}; maximum top-two margin difference is {max(margin_errors):.8g}. Host top-two margins range from {min(reference_margins):.8g} to {max(reference_margins):.8g}.
 {f'- Compared {full_logit_value_count:,} values across {len(full_logit_ordinals)} complete 8,192-logit vectors at output ordinals {full_logit_ordinals}. Maximum absolute logit difference is {max(full_logit_errors):.8g}; mean absolute difference is {statistics.mean(full_logit_errors):.8g}. The full-vector top-two IDs match the host at every selected step.' if full_logit_ordinals else '- This capture does not include selected-step full-logit vectors.'}
 - Prompt-prefill forward steps: {len(prefill_ticks)} calls to `decoder_step`, totaling {sum(prefill_ticks):,} guest ticks ({sum(prefill_ticks) / ticks_per_second:.3f} Ares seconds). The first generated token uses logits from the final prefill step. This implementation computes the full vocabulary logits at every prefill position.
-- Incremental forward steps for outputs 1–99: min {min(incremental_ticks):,}, median {statistics.median(incremental_ticks):,.1f}, mean {statistics.mean(incremental_ticks):,.1f}, max {max(incremental_ticks):,} guest ticks per `decoder_step`. At {ticks_per_second:,} guest ticks/s, the mean is {statistics.mean(incremental_ticks) / ticks_per_second:.3f} Ares seconds per forward step. Greedy selection, heap sampling, output/log overhead, and main-loop work are outside the timed region; these counters do not represent full application output throughput or physical timing.
-- RDRAM map: {rdram_bytes:,} bytes. Before decoder execution the residency profile used {residency_heap[3]:,} B system heap and left {residency_heap[4]:,} B free. Decoder heap snapshots: `uordblks` {decode_heap[0]:,} B before, {decode_heap[1]:,} B after, {decode_heap[2]:,} B maximum sampled at {decode_heap[3]} token-step boundaries; system heap free after decode {decode_heap[8]:,} B. These snapshots do not include linked image sections or stack and are not a whole-process peak. Full-vector capture emits diagnostic log records between steps, so its final heap counters include any logging-path allocations.
+- Incremental forward steps for outputs 1–{expected_count - 1}: min {min(incremental_ticks):,}, median {statistics.median(incremental_ticks):,.1f}, mean {statistics.mean(incremental_ticks):,.1f}, max {max(incremental_ticks):,} guest ticks per `decoder_step`. At {ticks_per_second:,} guest ticks/s, the mean is {statistics.mean(incremental_ticks) / ticks_per_second:.3f} Ares seconds per forward step. Greedy selection, heap sampling, output/log overhead, and main-loop work are outside the timed region; these counters do not represent full application output throughput or physical timing.
+- RDRAM map: {rdram_bytes:,} bytes. Before decoder execution the residency profile used {residency_heap[3]:,} B system heap and left {residency_heap[4]:,} B free. Decoder heap snapshots: `uordblks` {decode_heap[0]:,} B before, {decode_heap[1]:,} B after, {decode_heap[2]:,} B maximum sampled at {decode_heap[3]} token-step boundaries; system heap free after decode {decode_heap[8]:,} B. These snapshots do not include linked image sections or stack and are not a whole-process peak. {heap_capture_note}
 - Emulator warnings in the complete log: {warning_count}.
 
 ## Generated example
@@ -273,11 +401,13 @@ def main() -> None:
 
 The model continues to produce repetitive, weak WikiText-style text. This run establishes a working numerical/runtime path, not useful assistant behavior or an architecture-quality result.
 
+{profile_text}
+
 ## Comparison and implementation boundary
 
-The host reference reads the exact packed checkpoint and uses per-row INT8 weights, dynamic symmetric INT8 activation quantization at each packed linear operator, FP32 row-scale epilogues, FP32 RMSNorm/nonlinear/recurrent state, incremental RoPE/GQA KV, and gated depthwise convolution. The N64 path currently performs scalar CPU INT8 dots; it does not yet use the RSP for full decoder projections. The ROM embeds a fixed pretokenized prompt ID sequence; it does not yet tokenize arbitrary user text or implement a prompt-entry UI. The selected full-logit vectors compare all vocabulary outputs at a small set of decode positions; they do not establish model quality or replace lifecycle and physical-hardware checks.
+The host reference reads the exact packed checkpoint and uses per-row INT8 weights, dynamic symmetric INT8 activation quantization at each packed linear operator, FP32 row-scale epilogues, FP32 RMSNorm/nonlinear/recurrent state, incremental RoPE/GQA KV, and gated depthwise convolution. The N64 path uses {backend_description}. {backend_boundary} The ROM embeds a fixed pretokenized prompt ID sequence; it does not yet tokenize arbitrary user text or implement a prompt-entry UI. {full_logit_boundary}
 
-This fixed pretokenized prompt is one input fixture. Arbitrary tokenizer/UI support, reset/replay, context overflow, a dense-GQA control decoder, and measured RSP projection remain open before runtime or architecture conclusions. Physical hardware remains uncalibrated.
+This fixed pretokenized prompt is one input fixture. {lifecycle_boundary} Arbitrary tokenizer/UI support, a dense-GQA control decoder, and physical N64 calibration remain open before runtime or architecture conclusions.
 
 ## Artifact identity
 
