@@ -11,6 +11,10 @@
 #include "model_trace.h"
 #include "model_residency.h"
 #include "model_decoder.h"
+
+#ifndef T64_MODEL_LIFECYCLE
+#define T64_MODEL_LIFECYCLE 0
+#endif
 #include "swiglu.h"
 
 #define MAX_DOT_ELEMENTS 65536u
@@ -1403,7 +1407,12 @@ int main(void)
     benchmark_model_trace_swiglu();
     model_runtime_t model_runtime = {0};
     if (benchmark_model_residency(&model_runtime)) {
+#if T64_MODEL_LIFECYCLE
+        for (uint32_t trial = 0; trial < 3u; ++trial)
+            benchmark_model_decode(&model_runtime);
+#else
         benchmark_model_decode(&model_runtime);
+#endif
         model_runtime_release(&model_runtime);
     }
 

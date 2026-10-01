@@ -22,7 +22,11 @@
 #define MODEL_HEAD_DIM 32u
 #define MODEL_EPSILON 1.0e-5f
 #define MODEL_QMAX 127
-#define MODEL_DECODE_TOKENS 100u
+
+#ifndef T64_MODEL_DECODE_TOKENS
+#define T64_MODEL_DECODE_TOKENS 100u
+#endif
+#define MODEL_DECODE_TOKENS T64_MODEL_DECODE_TOKENS
 
 #ifndef T64_MODEL_PROMPT_FIXTURE
 #define T64_MODEL_PROMPT_FIXTURE 3
@@ -30,6 +34,10 @@
 
 #ifndef T64_CAPTURE_FULL_LOGITS
 #define T64_CAPTURE_FULL_LOGITS 0
+#endif
+
+#ifndef T64_MODEL_LIFECYCLE
+#define T64_MODEL_LIFECYCLE 0
 #endif
 
 enum {
@@ -55,6 +63,20 @@ static const char *prompt_text =
     "The main reason for the change was the growing cost of maintaining equipment across the region";
 #else
 #error "MODEL_PROMPT_FIXTURE must be 3, 8, or 16"
+#endif
+
+#if T64_MODEL_LIFECYCLE
+static const uint16_t lifecycle_alternate_prompt_ids[] = {
+    36, 581, 261, 1076, 860, 282, 261, 1613, 305, 969, 72, 1248, 12
+};
+static const char *lifecycle_alternate_prompt_text =
+    "During the early years of the twentieth century,";
+static uint16_t lifecycle_reference_ids[MODEL_CONTEXT];
+static float lifecycle_reference_logits[3][MODEL_VOCAB];
+static bool lifecycle_reference_vectors_seen[3];
+static uint32_t lifecycle_reference_id_count;
+static bool lifecycle_replay_ids_match = true;
+static bool lifecycle_replay_vectors_match = true;
 #endif
 
 static const uint32_t conv_slot[MODEL_LAYERS] = {0, 1, UINT32_MAX, 2, UINT32_MAX, 3};
@@ -381,7 +403,7 @@ static void top_two(const float *logits, uint32_t *first_id, float *first_value,
     *second_value = logits[*second_id];
 }
 
-#if T64_CAPTURE_FULL_LOGITS
+#if T64_CAPTURE_FULL_LOGITS || T64_MODEL_LIFECYCLE
 static bool should_capture_full_logits(uint32_t ordinal)
 {
     return ordinal == 0u || ordinal == 49u || ordinal == 99u;
@@ -418,16 +440,61 @@ static void emit_full_logits(uint32_t ordinal, uint32_t position,
 }
 #endif
 
-void benchmark_model_decode(model_runtime_t *runtime)
+#if T64_MODEL_LIFECYCLE
+static int lifecycle_vector_slot(uint32_t ordinal)
 {
-    if (!runtime || !runtime->pack || !runtime->tensors)
+    static const uint32_t ordinals[] = {0u, 49u, 99u};
+    for (uint32_t slot = 0; slot < sizeof(ordinals) / sizeof(ordinals[0]); ++slot) {
+        if (ordinals[slot] == ordinal)
+            return (int)slot;
+    }
+    return -1;
+}
+
+static void observe_lifecycle_logits(uint32_t trial_index, uint32_t ordinal,
+    const float *logits)
+{
+    int slot = lifecycle_vector_slot(ordinal);
+    if (slot < 0)
         return;
-    const uint32_t prompt_count = sizeof(device_prompt_ids) / sizeof(device_prompt_ids[0]);
-    if (prompt_count + MODEL_DECODE_TOKENS > MODEL_CONTEXT) {
+    if (trial_index == 0u) {
+        memcpy(lifecycle_reference_logits[slot], logits,
+            MODEL_VOCAB * sizeof(float));
+        lifecycle_reference_vectors_seen[slot] = true;
+    } else if (trial_index == 2u) {
+        if (!lifecycle_reference_vectors_seen[slot] ||
+            memcmp(lifecycle_reference_logits[slot], logits,
+                MODEL_VOCAB * sizeof(float)) != 0)
+            lifecycle_replay_vectors_match = false;
+    }
+}
+#endif
+
+static bool decode_request_fits_context(uint32_t prompt_count,
+    uint32_t output_count)
+{
+    return prompt_count > 0u && prompt_count <= MODEL_CONTEXT &&
+        output_count > 0u && output_count <= MODEL_CONTEXT - prompt_count;
+}
+
+static bool run_decode_trial(model_runtime_t *runtime,
+    const uint16_t *active_prompt_ids, uint32_t prompt_count,
+    const char *active_prompt_text, uint32_t output_count,
+    const char *trial_label, uint32_t trial_index)
+{
+#if !T64_MODEL_LIFECYCLE
+    (void)trial_label;
+    (void)trial_index;
+#endif
+    if (!runtime || !runtime->pack || !runtime->tensors ||
+        !runtime->workspace.kv_state || !runtime->workspace.conv_state ||
+        !runtime->workspace.prompt_ids || !runtime->workspace.logits)
+        return false;
+    if (!decode_request_fits_context(prompt_count, output_count)) {
         debugf("T64BENCH,MODEL_DECODE_ERROR,context_overflow,prompt_tokens=%" PRIu32
             ",new_tokens=%" PRIu32 ",context=%" PRIu32 "\n",
-            prompt_count, (uint32_t)MODEL_DECODE_TOKENS, (uint32_t)MODEL_CONTEXT);
-        return;
+            prompt_count, output_count, (uint32_t)MODEL_CONTEXT);
+        return false;
     }
     for (uint32_t pair = 0; pair < MODEL_HEAD_DIM / 2; ++pair) {
         float exponent = ((float)(2u * pair) / (float)MODEL_HEAD_DIM) * logf(10000.0f);
@@ -438,7 +505,8 @@ void benchmark_model_decode(model_runtime_t *runtime)
         MODEL_HEAD_DIM * sizeof(float));
     memset(runtime->workspace.conv_state, 0,
         4u * 2u * MODEL_DIM * sizeof(float));
-    memcpy(runtime->workspace.prompt_ids, device_prompt_ids, sizeof(device_prompt_ids));
+    memcpy(runtime->workspace.prompt_ids, active_prompt_ids,
+        prompt_count * sizeof(uint16_t));
     struct mallinfo decode_heap_before = mallinfo();
     heap_stats_t system_heap_before = {0};
     heap_stats_t system_heap_after = {0};
@@ -446,19 +514,23 @@ void benchmark_model_decode(model_runtime_t *runtime)
     size_t sampled_peak_uordblks = decode_heap_before.uordblks;
     uint32_t heap_sample_count = 0;
 
+#if T64_MODEL_LIFECYCLE
+    debugf("T64BENCH,MODEL_LIFECYCLE_TRIAL_START,trial=%s,prompt=%s,"
+        "prompt_tokens=%" PRIu32 ",new_tokens=%" PRIu32 ",context=%" PRIu32 "\n",
+        trial_label, active_prompt_text, prompt_count, output_count,
+        (uint32_t)MODEL_CONTEXT);
+#endif
     debugf("T64BENCH,MODEL_DECODE_START,variant=shortconv_periodic_gqa,prompt=%s,"
         "prompt_tokens=%" PRIu32 ",new_tokens=%" PRIu32
         ",context=%" PRIu32 ",mode=scalar_cpu_int8_greedy\n",
-        prompt_text, (uint32_t)(sizeof(device_prompt_ids) / sizeof(device_prompt_ids[0])),
-        (uint32_t)MODEL_DECODE_TOKENS,
-        (uint32_t)MODEL_CONTEXT);
+        active_prompt_text, prompt_count, output_count, (uint32_t)MODEL_CONTEXT);
     float *logits = runtime->workspace.logits;
     uint32_t next_id = 0, second_id = 0;
     float next_value = 0.0f, second_value = 0.0f;
     uint32_t last_prefill_ticks = 0;
     for (uint32_t i = 0; i < prompt_count; ++i) {
         uint32_t start = TICKS_READ();
-        bool ok = decoder_step(runtime, device_prompt_ids[i], i, logits);
+        bool ok = decoder_step(runtime, active_prompt_ids[i], i, logits);
         uint32_t ticks = TICKS_READ() - start;
         struct mallinfo sampled_heap = mallinfo();
         if (sampled_heap.uordblks > sampled_peak_uordblks)
@@ -466,8 +538,8 @@ void benchmark_model_decode(model_runtime_t *runtime)
         ++heap_sample_count;
         if (!ok) {
             debugf("T64BENCH,MODEL_DECODE_ERROR,step_failed,position=%" PRIu32
-                ",token=%" PRIu32 "\n", i, (uint32_t)device_prompt_ids[i]);
-            return;
+                ",token=%" PRIu32 "\n", i, (uint32_t)active_prompt_ids[i]);
+            return false;
         }
         uint32_t first_id, runner_up_id;
         float first_value, runner_up_value;
@@ -477,7 +549,7 @@ void benchmark_model_decode(model_runtime_t *runtime)
             ",phase=prefill,input_id=%" PRIu32 ",next_id=%" PRIu32
             ",top0_id=%" PRIu32 ",top0_micro=%" PRId32 ",top1_id=%" PRIu32
             ",top1_micro=%" PRId32 ",ticks=%" PRIu32 "\n",
-            i, (uint32_t)device_prompt_ids[i], first_id, first_id,
+            i, (uint32_t)active_prompt_ids[i], first_id, first_id,
             (int32_t)lrintf(first_value * 1000000.0f), runner_up_id,
             (int32_t)lrintf(runner_up_value * 1000000.0f), ticks);
         next_id = first_id;
@@ -487,14 +559,17 @@ void benchmark_model_decode(model_runtime_t *runtime)
         if (i + 1u == prompt_count)
             last_prefill_ticks = ticks;
     }
-#if T64_CAPTURE_FULL_LOGITS
+#if T64_CAPTURE_FULL_LOGITS || T64_MODEL_LIFECYCLE
     if (should_capture_full_logits(0u))
         emit_full_logits(0u, prompt_count - 1u, logits);
+#endif
+#if T64_MODEL_LIFECYCLE
+    observe_lifecycle_logits(trial_index, 0u, logits);
 #endif
     uint16_t *sequence = runtime->workspace.prompt_ids;
     uint32_t sequence_length = prompt_count;
     uint32_t generated_hash = 2166136261u;
-    for (uint32_t ordinal = 0; ordinal < MODEL_DECODE_TOKENS; ++ordinal) {
+    for (uint32_t ordinal = 0; ordinal < output_count; ++ordinal) {
         if (ordinal > 0) {
             uint32_t input_id = sequence[sequence_length - 1u];
             uint32_t position = sequence_length - 1u;
@@ -508,11 +583,14 @@ void benchmark_model_decode(model_runtime_t *runtime)
             if (!ok) {
                 debugf("T64BENCH,MODEL_DECODE_ERROR,step_failed,position=%" PRIu32
                     ",token=%" PRIu32 "\n", position, input_id);
-                return;
+                return false;
             }
-#if T64_CAPTURE_FULL_LOGITS
+#if T64_CAPTURE_FULL_LOGITS || T64_MODEL_LIFECYCLE
             if (should_capture_full_logits(ordinal))
                 emit_full_logits(ordinal, position, logits);
+#endif
+#if T64_MODEL_LIFECYCLE
+            observe_lifecycle_logits(trial_index, ordinal, logits);
 #endif
             uint32_t first_id, runner_up_id;
             float first_value, runner_up_value;
@@ -532,18 +610,30 @@ void benchmark_model_decode(model_runtime_t *runtime)
             last_prefill_ticks = ticks;
         }
         sequence[sequence_length++] = (uint16_t)next_id;
+#if T64_MODEL_LIFECYCLE
+        if (trial_index == 0u && ordinal < MODEL_CONTEXT)
+            lifecycle_reference_ids[ordinal] = (uint16_t)next_id;
+        else if (trial_index == 2u &&
+            (ordinal >= lifecycle_reference_id_count ||
+             lifecycle_reference_ids[ordinal] != (uint16_t)next_id))
+            lifecycle_replay_ids_match = false;
+#endif
         generated_hash = (generated_hash ^ (uint8_t)next_id) * 16777619u;
         generated_hash = (generated_hash ^ (uint8_t)(next_id >> 8)) * 16777619u;
         debugf("T64BENCH,MODEL_DECODE_TOKEN,ordinal=%" PRIu32
             ",position=%" PRIu32 ",token_id=%" PRIu32 ",ticks=%" PRIu32 "\n",
             ordinal, prompt_count + ordinal, next_id, last_prefill_ticks);
     }
+#if T64_MODEL_LIFECYCLE
+    if (trial_index == 0u)
+        lifecycle_reference_id_count = output_count;
+#endif
     debugf("T64BENCH,MODEL_DECODE_OUTPUT,generated_tokens=%" PRIu32
         ",first_id=%" PRIu32 ",last_id=%" PRIu32
         ",id_fnv1a=%08" PRIx32 ",top0_micro=%" PRId32
         ",top1_id=%" PRIu32 ",top1_micro=%" PRId32 "\n",
-        (uint32_t)MODEL_DECODE_TOKENS, (uint32_t)sequence[prompt_count],
-        (uint32_t)sequence[prompt_count + MODEL_DECODE_TOKENS - 1u], generated_hash,
+        output_count, (uint32_t)sequence[prompt_count],
+        (uint32_t)sequence[prompt_count + output_count - 1u], generated_hash,
         (int32_t)lrintf(next_value * 1000000.0f), second_id,
         (int32_t)lrintf(second_value * 1000000.0f));
     struct mallinfo decode_heap_after = mallinfo();
@@ -562,5 +652,133 @@ void benchmark_model_decode(model_runtime_t *runtime)
         (uint32_t)system_heap_after.total, (uint32_t)system_heap_after.used,
         system_heap_free);
     debugf("T64BENCH,MODEL_DECODE_DONE,prompt=%s,generated_tokens=%" PRIu32 "\n",
-        prompt_text, (uint32_t)MODEL_DECODE_TOKENS);
+        active_prompt_text, output_count);
+#if T64_MODEL_LIFECYCLE
+    debugf("T64BENCH,MODEL_LIFECYCLE_TRIAL_DONE,trial=%s,generated_tokens=%" PRIu32
+        ",id_fnv1a=%08" PRIx32 ",replay_ids_exact=%u,replay_selected_vectors_exact=%u\n",
+        trial_label, output_count, generated_hash,
+        (unsigned)(trial_index != 2u || lifecycle_replay_ids_match),
+        (unsigned)(trial_index != 2u || lifecycle_replay_vectors_match));
+#endif
+    return true;
+}
+
+#if T64_MODEL_LIFECYCLE
+static bool context_arrays_unchanged(const model_runtime_t *runtime,
+    const uint8_t *snapshot, size_t kv_bytes, size_t conv_bytes,
+    size_t prompt_bytes, size_t logits_bytes)
+{
+    size_t offset = 0;
+    bool unchanged = memcmp(runtime->workspace.kv_state, snapshot + offset,
+        kv_bytes) == 0;
+    offset += kv_bytes;
+    unchanged = unchanged && memcmp(runtime->workspace.conv_state,
+        snapshot + offset, conv_bytes) == 0;
+    offset += conv_bytes;
+    unchanged = unchanged && memcmp(runtime->workspace.prompt_ids,
+        snapshot + offset, prompt_bytes) == 0;
+    offset += prompt_bytes;
+    unchanged = unchanged && memcmp(runtime->workspace.logits,
+        snapshot + offset, logits_bytes) == 0;
+    return unchanged;
+}
+
+static bool benchmark_context_boundary(model_runtime_t *runtime,
+    const uint16_t *active_prompt_ids, uint32_t prompt_count,
+    const char *active_prompt_text)
+{
+    size_t kv_bytes = (size_t)MODEL_ATTENTION_LAYERS * 2u * MODEL_KV_HEADS *
+        MODEL_CONTEXT * MODEL_HEAD_DIM * sizeof(float);
+    size_t conv_bytes = 4u * 2u * MODEL_DIM * sizeof(float);
+    size_t prompt_bytes = MODEL_CONTEXT * sizeof(uint16_t);
+    size_t logits_bytes = MODEL_VOCAB * sizeof(float);
+    size_t snapshot_bytes = kv_bytes + conv_bytes + prompt_bytes + logits_bytes;
+    uint8_t *snapshot = malloc(snapshot_bytes);
+    if (!snapshot) {
+        debugf("T64BENCH,MODEL_CONTEXT_CHECK_ERROR,snapshot_allocation_failed\n");
+        return false;
+    }
+
+    memset(runtime->workspace.kv_state, 0, kv_bytes);
+    memset(runtime->workspace.conv_state, 0, conv_bytes);
+    bool last_position_accepted = decoder_step(runtime, active_prompt_ids[0],
+        MODEL_CONTEXT - 1u, runtime->workspace.logits);
+    bool last_position_finite = last_position_accepted;
+    for (uint32_t i = 0; i < MODEL_VOCAB && last_position_finite; ++i)
+        last_position_finite = isfinite(runtime->workspace.logits[i]);
+
+    size_t offset = 0;
+    memcpy(snapshot + offset, runtime->workspace.kv_state, kv_bytes);
+    offset += kv_bytes;
+    memcpy(snapshot + offset, runtime->workspace.conv_state, conv_bytes);
+    offset += conv_bytes;
+    memcpy(snapshot + offset, runtime->workspace.prompt_ids, prompt_bytes);
+    offset += prompt_bytes;
+    memcpy(snapshot + offset, runtime->workspace.logits, logits_bytes);
+
+    uint32_t over_limit_outputs = MODEL_CONTEXT - prompt_count + 1u;
+    bool over_limit_rejected = !run_decode_trial(runtime, active_prompt_ids,
+        prompt_count, active_prompt_text, over_limit_outputs, "overflow_probe", 0u);
+    bool request_unchanged = context_arrays_unchanged(runtime, snapshot,
+        kv_bytes, conv_bytes, prompt_bytes, logits_bytes);
+
+    bool position_128_rejected = !decoder_step(runtime, active_prompt_ids[0],
+        MODEL_CONTEXT, runtime->workspace.logits);
+    bool step_unchanged = context_arrays_unchanged(runtime, snapshot,
+        kv_bytes, conv_bytes, prompt_bytes, logits_bytes);
+    debugf("T64BENCH,MODEL_CONTEXT_CHECK,last_position=%" PRIu32
+        ",last_position_accepted=%u,last_position_finite=%u"
+        ",over_limit_rejected=%u,request_buffers_unchanged=%u"
+        ",position_128_rejected=%u,step_buffers_unchanged=%u\n",
+        (uint32_t)(MODEL_CONTEXT - 1u), (unsigned)last_position_accepted,
+        (unsigned)last_position_finite, (unsigned)over_limit_rejected,
+        (unsigned)request_unchanged, (unsigned)position_128_rejected,
+        (unsigned)step_unchanged);
+    free(snapshot);
+    return last_position_accepted && last_position_finite && over_limit_rejected &&
+        request_unchanged && position_128_rejected && step_unchanged;
+}
+#endif
+
+void benchmark_model_decode(model_runtime_t *runtime)
+{
+    if (!runtime || !runtime->pack || !runtime->tensors)
+        return;
+#if T64_MODEL_LIFECYCLE
+    static uint32_t trial_index = 0;
+    static bool lifecycle_failed = false;
+    static const char *trial_labels[] = {"A1", "B", "A2"};
+    if (lifecycle_failed || trial_index >= 3u)
+        return;
+    uint32_t this_trial = trial_index++;
+    const uint16_t *active_prompt_ids = device_prompt_ids;
+    uint32_t prompt_count = sizeof(device_prompt_ids) / sizeof(device_prompt_ids[0]);
+    const char *active_prompt_text = prompt_text;
+    if (this_trial == 1u) {
+        active_prompt_ids = lifecycle_alternate_prompt_ids;
+        prompt_count = sizeof(lifecycle_alternate_prompt_ids) /
+            sizeof(lifecycle_alternate_prompt_ids[0]);
+        active_prompt_text = lifecycle_alternate_prompt_text;
+    }
+    uint32_t output_count = MODEL_CONTEXT - prompt_count;
+    if (!run_decode_trial(runtime, active_prompt_ids, prompt_count,
+            active_prompt_text, output_count, trial_labels[this_trial], this_trial)) {
+        lifecycle_failed = true;
+        return;
+    }
+    if (this_trial == 2u) {
+        bool context_ok = benchmark_context_boundary(runtime, active_prompt_ids,
+            prompt_count, active_prompt_text);
+        debugf("T64BENCH,MODEL_LIFECYCLE_RESULT,replay_ids_exact=%u"
+            ",replay_selected_vectors_exact=%u,context_checks_pass=%u\n",
+            (unsigned)lifecycle_replay_ids_match,
+            (unsigned)lifecycle_replay_vectors_match, (unsigned)context_ok);
+        lifecycle_failed = !lifecycle_replay_ids_match ||
+            !lifecycle_replay_vectors_match || !context_ok;
+    }
+#else
+    uint32_t prompt_count = sizeof(device_prompt_ids) / sizeof(device_prompt_ids[0]);
+    (void)run_decode_trial(runtime, device_prompt_ids, prompt_count, prompt_text,
+        MODEL_DECODE_TOKENS, "single", 0u);
+#endif
 }
