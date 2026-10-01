@@ -11,7 +11,6 @@
 #include "model_decoder.h"
 #include "rsp/gemv.h"
 
-#define MODEL_TENSOR_COUNT 52u
 #define MODEL_VOCAB 8192u
 #define MODEL_DIM 128u
 #define MODEL_LAYERS 6u
@@ -35,6 +34,10 @@
 
 #ifndef T64_CAPTURE_FULL_LOGITS
 #define T64_CAPTURE_FULL_LOGITS 0
+#endif
+
+#ifndef T64_CAPTURE_FULL_LOGITS_EXTENDED
+#define T64_CAPTURE_FULL_LOGITS_EXTENDED 0
 #endif
 
 #ifndef T64_MODEL_LIFECYCLE
@@ -75,6 +78,18 @@
 
 #ifndef T64_MODEL_PROFILE
 #define T64_MODEL_PROFILE 0
+#endif
+
+#ifndef T64_MODEL_NUMERIC_TRACE
+#define T64_MODEL_NUMERIC_TRACE 0
+#endif
+
+#ifndef T64_MODEL_NUMERIC_TRACE_POSITION_START
+#define T64_MODEL_NUMERIC_TRACE_POSITION_START 52u
+#endif
+
+#ifndef T64_MODEL_NUMERIC_TRACE_POSITION_END
+#define T64_MODEL_NUMERIC_TRACE_POSITION_END 56u
 #endif
 
 enum {
@@ -155,6 +170,38 @@ static const uint32_t attention_slot[MODEL_LAYERS] = {
     UINT32_MAX, UINT32_MAX, 0, UINT32_MAX, 1, UINT32_MAX
 };
 static float rope_inverse_frequency[MODEL_HEAD_DIM / 2];
+#if T64_MODEL_NUMERIC_TRACE
+static uint16_t active_trace_token_id;
+static uint32_t active_trace_position;
+static uint32_t active_trace_layer;
+static void emit_numeric_trace(uint32_t token_id, uint32_t position,
+    uint32_t layer, const char *stage, const float *values, uint32_t count);
+#endif
+
+static bool layer_is_convolution(const model_runtime_t *runtime, uint32_t layer)
+{
+    return runtime->variant == MODEL_VARIANT_SHORTCONV_PERIODIC_GQA &&
+        conv_slot[layer] != UINT32_MAX;
+}
+
+static uint32_t layer_attention_slot(const model_runtime_t *runtime,
+    uint32_t layer)
+{
+    return runtime->variant == MODEL_VARIANT_DENSE_GQA ? layer :
+        attention_slot[layer];
+}
+
+static uint32_t runtime_attention_layers(const model_runtime_t *runtime)
+{
+    return runtime->variant == MODEL_VARIANT_DENSE_GQA ? MODEL_LAYERS :
+        MODEL_ATTENTION_LAYERS;
+}
+
+static size_t runtime_conv_state_bytes(const model_runtime_t *runtime)
+{
+    return runtime->variant == MODEL_VARIANT_SHORTCONV_PERIODIC_GQA ?
+        (size_t)4u * 2u * MODEL_DIM * sizeof(float) : 0u;
+}
 
 static float read_fp32(const uint8_t *bytes)
 {
@@ -167,7 +214,7 @@ static const model_tensor_view_t *find_tensor(const model_runtime_t *runtime,
     const char *name)
 {
     size_t expected_bytes = strlen(name);
-    for (uint32_t i = 0; i < MODEL_TENSOR_COUNT; ++i) {
+    for (uint32_t i = 0; i < runtime->tensor_count; ++i) {
         const model_tensor_view_t *view = &runtime->tensors[i];
         if (view->name_bytes == expected_bytes &&
             memcmp(view->name, name, expected_bytes) == 0)
@@ -443,6 +490,21 @@ static bool linear(const model_runtime_t *runtime, const char *name,
     uint32_t component_start = TICKS_READ();
 #endif
     float activation_scale = quantize_activation(input, activation, columns);
+#if T64_MODEL_NUMERIC_TRACE
+    char trace_stage[96];
+    float quantized_trace[MODEL_FFN_DIM];
+    snprintf(trace_stage, sizeof(trace_stage), "linear_input.%s", name);
+    emit_numeric_trace(active_trace_token_id, active_trace_position,
+        active_trace_layer, trace_stage, input, columns);
+    for (uint32_t i = 0; i < columns; ++i)
+        quantized_trace[i] = (float)activation[i];
+    snprintf(trace_stage, sizeof(trace_stage), "linear_quantized.%s", name);
+    emit_numeric_trace(active_trace_token_id, active_trace_position,
+        active_trace_layer, trace_stage, quantized_trace, columns);
+    snprintf(trace_stage, sizeof(trace_stage), "linear_scale.%s", name);
+    emit_numeric_trace(active_trace_token_id, active_trace_position,
+        active_trace_layer, trace_stage, &activation_scale, 1u);
+#endif
 #if T64_MODEL_PROFILE
     quantize_ticks = TICKS_READ() - component_start;
 #endif
@@ -643,6 +705,48 @@ static bool rms_norm(const model_runtime_t *runtime, const char *name,
     return true;
 }
 
+#if T64_MODEL_NUMERIC_TRACE
+static uint32_t numeric_trace_float_bits(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+static void emit_numeric_trace(uint32_t token_id, uint32_t position,
+    uint32_t layer, const char *stage, const float *values, uint32_t count)
+{
+    enum { VALUES_PER_RECORD = 16, LINE_BYTES = 320 };
+    if (position < T64_MODEL_NUMERIC_TRACE_POSITION_START ||
+        position > T64_MODEL_NUMERIC_TRACE_POSITION_END)
+        return;
+    for (uint32_t base = 0; base < count; base += VALUES_PER_RECORD) {
+        uint32_t chunk = count - base;
+        if (chunk > VALUES_PER_RECORD)
+            chunk = VALUES_PER_RECORD;
+        char line[LINE_BYTES];
+        int length = snprintf(line, sizeof(line),
+            "T64TRACE,position=%" PRIu32 ",token_id=%" PRIu32
+        ",layer=%" PRIu32 ",stage=%s,base=%" PRIu32
+        ",count=%" PRIu32 ",total=%" PRIu32 ",bits=",
+        position, token_id, layer, stage, base, chunk, count);
+        if (length < 0 || (size_t)length >= sizeof(line))
+            return;
+        for (uint32_t offset = 0; offset < chunk; ++offset) {
+            int appended = snprintf(line + length,
+                sizeof(line) - (size_t)length,
+                offset == 0u ? "%08" PRIx32 : ",%08" PRIx32,
+                numeric_trace_float_bits(values[base + offset]));
+            if (appended < 0 ||
+                (size_t)appended >= sizeof(line) - (size_t)length)
+                return;
+            length += appended;
+        }
+        debugf("%s\n", line);
+    }
+}
+#endif
+
 static void rotate_rope(float *head, uint32_t position)
 {
     for (uint32_t pair = 0; pair < MODEL_HEAD_DIM / 2; ++pair) {
@@ -677,6 +781,8 @@ static bool conv_mixer(const model_runtime_t *runtime, uint32_t layer,
         return false;
 
     uint32_t slot = conv_slot[layer];
+    if (slot == UINT32_MAX || !work->conv_state)
+        return false;
     float *history = work->conv_state +
         (size_t)slot * 2u * MODEL_DIM;
     int8_t *kernel_codes = (int8_t *)kernel->data;
@@ -703,7 +809,7 @@ static bool conv_mixer(const model_runtime_t *runtime, uint32_t layer,
 }
 
 static bool attention_mixer(const model_runtime_t *runtime, uint32_t layer,
-    uint32_t position, const float *input, float *output)
+    uint16_t token_id, uint32_t position, const float *input, float *output)
 {
     char name[64];
     model_runtime_workspace_t *work = (model_runtime_workspace_t *)&runtime->workspace;
@@ -725,8 +831,17 @@ static bool attention_mixer(const model_runtime_t *runtime, uint32_t layer,
     for (uint32_t head = 0; head < MODEL_KV_HEADS; ++head)
         rotate_rope(k + head * MODEL_HEAD_DIM, position);
 
+#if T64_MODEL_NUMERIC_TRACE
+    emit_numeric_trace(token_id, position, layer, "attention.q_rotated",
+        q, MODEL_DIM);
+    emit_numeric_trace(token_id, position, layer, "attention.k_rotated",
+        k, MODEL_KV_HEADS * MODEL_HEAD_DIM);
+    emit_numeric_trace(token_id, position, layer, "attention.v", v,
+        MODEL_KV_HEADS * MODEL_HEAD_DIM);
+#endif
+
     model_runtime_workspace_t *mutable_work = (model_runtime_workspace_t *)&runtime->workspace;
-    uint32_t slot = attention_slot[layer];
+    uint32_t slot = layer_attention_slot(runtime, layer);
     size_t kv_layer_stride = (size_t)MODEL_KV_HEADS * MODEL_CONTEXT * MODEL_HEAD_DIM;
     float *keys = mutable_work->kv_state + (size_t)(slot * 2u) * kv_layer_stride;
     float *values = keys + kv_layer_stride;
@@ -754,6 +869,12 @@ static bool attention_mixer(const model_runtime_t *runtime, uint32_t layer,
             if (scores[t] > maximum)
                 maximum = scores[t];
         }
+#if T64_MODEL_NUMERIC_TRACE
+        char trace_stage[40];
+        snprintf(trace_stage, sizeof(trace_stage),
+            "attention.scores.head%" PRIu32, query_head);
+        emit_numeric_trace(token_id, position, layer, trace_stage, scores, length);
+#endif
         float sum = 0.0f;
         for (uint32_t t = 0; t < length; ++t) {
             scores[t] = expf(scores[t] - maximum);
@@ -761,6 +882,11 @@ static bool attention_mixer(const model_runtime_t *runtime, uint32_t layer,
         }
         for (uint32_t t = 0; t < length; ++t)
             scores[t] /= sum;
+#if T64_MODEL_NUMERIC_TRACE
+        snprintf(trace_stage, sizeof(trace_stage),
+            "attention.probs.head%" PRIu32, query_head);
+        emit_numeric_trace(token_id, position, layer, trace_stage, scores, length);
+#endif
         float *head_output = work->attention_output + query_head * MODEL_HEAD_DIM;
         for (uint32_t j = 0; j < MODEL_HEAD_DIM; ++j) {
             float accumulated = 0.0f;
@@ -773,6 +899,11 @@ static bool attention_mixer(const model_runtime_t *runtime, uint32_t layer,
         }
     }
 
+#if T64_MODEL_NUMERIC_TRACE
+    emit_numeric_trace(token_id, position, layer, "attention.weighted_values",
+        work->attention_output, MODEL_DIM);
+#endif
+
     snprintf(name, sizeof(name), "layers.%" PRIu32 ".mixer.out_proj.weight", layer);
     return linear(runtime, name, work->attention_output, output);
 }
@@ -781,46 +912,98 @@ static bool decoder_step(model_runtime_t *runtime, uint16_t token_id,
     uint32_t position, float *logits)
 {
     model_runtime_workspace_t *work = &runtime->workspace;
+#if T64_MODEL_NUMERIC_TRACE
+    active_trace_token_id = token_id;
+    active_trace_position = position;
+    active_trace_layer = 0u;
+#endif
     if (position >= MODEL_CONTEXT || !embedding(runtime, token_id, work->hidden_a))
         return false;
 
     for (uint32_t layer = 0; layer < MODEL_LAYERS; ++layer) {
+#if T64_MODEL_NUMERIC_TRACE
+        active_trace_layer = layer;
+#endif
         char name[64];
         snprintf(name, sizeof(name), "layers.%" PRIu32 ".operator_norm.weight", layer);
         if (!rms_norm(runtime, name, work->hidden_a, work->hidden_b))
             return false;
-        bool mixer_ok = conv_slot[layer] != UINT32_MAX ?
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "operator_input",
+            work->hidden_b, MODEL_DIM);
+#endif
+        bool mixer_ok = layer_is_convolution(runtime, layer) ?
             conv_mixer(runtime, layer, work->hidden_b, work->hidden_b) :
-            attention_mixer(runtime, layer, position, work->hidden_b, work->hidden_b);
+            attention_mixer(runtime, layer, token_id, position,
+                work->hidden_b, work->hidden_b);
         if (!mixer_ok)
             return false;
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "mixer_output",
+            work->hidden_b, MODEL_DIM);
+#endif
         for (uint32_t i = 0; i < MODEL_DIM; ++i)
             work->hidden_a[i] += work->hidden_b[i];
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "residual_after_mixer",
+            work->hidden_a, MODEL_DIM);
+#endif
 
         snprintf(name, sizeof(name), "layers.%" PRIu32 ".ffn_norm.weight", layer);
         if (!rms_norm(runtime, name, work->hidden_a, work->hidden_b))
             return false;
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "ffn_input",
+            work->hidden_b, MODEL_DIM);
+#endif
         snprintf(name, sizeof(name), "layers.%" PRIu32 ".feed_forward.gate.weight", layer);
         if (!linear(runtime, name, work->hidden_b, work->ffn_gate))
             return false;
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "ffn_gate",
+            work->ffn_gate, MODEL_FFN_DIM);
+#endif
         snprintf(name, sizeof(name), "layers.%" PRIu32 ".feed_forward.up.weight", layer);
         if (!linear(runtime, name, work->hidden_b, work->ffn_up))
             return false;
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "ffn_up",
+            work->ffn_up, MODEL_FFN_DIM);
+#endif
         for (uint32_t i = 0; i < MODEL_FFN_DIM; ++i) {
             float sigmoid = 1.0f / (1.0f + expf(-work->ffn_gate[i]));
             float silu = work->ffn_gate[i] * sigmoid;
             work->ffn_product[i] = silu * work->ffn_up[i];
         }
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "ffn_product",
+            work->ffn_product, MODEL_FFN_DIM);
+#endif
         snprintf(name, sizeof(name), "layers.%" PRIu32 ".feed_forward.down.weight", layer);
         if (!linear(runtime, name, work->ffn_product, work->hidden_b))
             return false;
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "ffn_down",
+            work->hidden_b, MODEL_DIM);
+#endif
         for (uint32_t i = 0; i < MODEL_DIM; ++i)
             work->hidden_a[i] += work->hidden_b[i];
+#if T64_MODEL_NUMERIC_TRACE
+        emit_numeric_trace(token_id, position, layer, "layer_output",
+            work->hidden_a, MODEL_DIM);
+#endif
     }
 
+#if T64_MODEL_NUMERIC_TRACE
+    active_trace_layer = MODEL_LAYERS;
+#endif
     if (!rms_norm(runtime, "final_norm.weight", work->hidden_a, work->hidden_b) ||
         !linear(runtime, "embedding.weight", work->hidden_b, logits))
         return false;
+#if T64_MODEL_NUMERIC_TRACE
+    emit_numeric_trace(token_id, position, MODEL_LAYERS, "final_norm",
+        work->hidden_b, MODEL_DIM);
+#endif
     return true;
 }
 
@@ -849,7 +1032,13 @@ static void top_two(const float *logits, uint32_t *first_id, float *first_value,
 #if T64_CAPTURE_FULL_LOGITS || T64_MODEL_LIFECYCLE
 static bool should_capture_full_logits(uint32_t ordinal)
 {
+#if T64_CAPTURE_FULL_LOGITS_EXTENDED
+    return ordinal == 0u || ordinal == 49u || ordinal == 53u ||
+        ordinal == 55u || ordinal == 59u || ordinal == 71u ||
+        ordinal == 77u || ordinal == 80u || ordinal == 99u;
+#else
     return ordinal == 0u || ordinal == 49u || ordinal == 99u;
+#endif
 }
 
 static void emit_full_logits(uint32_t ordinal, uint32_t position,
@@ -930,7 +1119,9 @@ static bool run_decode_trial(model_runtime_t *runtime,
     (void)trial_index;
 #endif
     if (!runtime || !runtime->pack || !runtime->tensors ||
-        !runtime->workspace.kv_state || !runtime->workspace.conv_state ||
+        !runtime->workspace.kv_state ||
+        (runtime->variant == MODEL_VARIANT_SHORTCONV_PERIODIC_GQA &&
+            !runtime->workspace.conv_state) ||
         !runtime->workspace.prompt_ids || !runtime->workspace.logits)
         return false;
     if (!decode_request_fits_context(prompt_count, output_count)) {
@@ -947,10 +1138,11 @@ static bool run_decode_trial(model_runtime_t *runtime,
         rope_inverse_frequency[pair] = expf(-exponent);
     }
     memset(runtime->workspace.kv_state, 0,
-        MODEL_ATTENTION_LAYERS * 2u * MODEL_KV_HEADS * MODEL_CONTEXT *
+        runtime_attention_layers(runtime) * 2u * MODEL_KV_HEADS * MODEL_CONTEXT *
         MODEL_HEAD_DIM * sizeof(float));
-    memset(runtime->workspace.conv_state, 0,
-        4u * 2u * MODEL_DIM * sizeof(float));
+    size_t conv_state_bytes = runtime_conv_state_bytes(runtime);
+    if (conv_state_bytes != 0u)
+        memset(runtime->workspace.conv_state, 0, conv_state_bytes);
     memcpy(runtime->workspace.prompt_ids, active_prompt_ids,
         prompt_count * sizeof(uint16_t));
     struct mallinfo decode_heap_before = mallinfo();
@@ -983,10 +1175,12 @@ static bool run_decode_trial(model_runtime_t *runtime,
 #else
     const char *decode_mode = "scalar_cpu_int8_greedy";
 #endif
-    debugf("T64BENCH,MODEL_DECODE_START,variant=shortconv_periodic_gqa,prompt=%s,"
+    const char *variant_name = runtime->variant == MODEL_VARIANT_DENSE_GQA ?
+        "dense_gqa" : "shortconv_periodic_gqa";
+    debugf("T64BENCH,MODEL_DECODE_START,variant=%s,prompt=%s,"
         "prompt_tokens=%" PRIu32 ",new_tokens=%" PRIu32
         ",context=%" PRIu32 ",mode=%s\n",
-        active_prompt_text, prompt_count, output_count, (uint32_t)MODEL_CONTEXT,
+        variant_name, active_prompt_text, prompt_count, output_count, (uint32_t)MODEL_CONTEXT,
         decode_mode);
     float *logits = runtime->workspace.logits;
     uint32_t next_id = 0, second_id = 0;
@@ -1142,8 +1336,10 @@ static bool context_arrays_unchanged(const model_runtime_t *runtime,
     bool unchanged = memcmp(runtime->workspace.kv_state, snapshot + offset,
         kv_bytes) == 0;
     offset += kv_bytes;
-    unchanged = unchanged && memcmp(runtime->workspace.conv_state,
-        snapshot + offset, conv_bytes) == 0;
+    if (conv_bytes != 0u) {
+        unchanged = unchanged && memcmp(runtime->workspace.conv_state,
+            snapshot + offset, conv_bytes) == 0;
+    }
     offset += conv_bytes;
     unchanged = unchanged && memcmp(runtime->workspace.prompt_ids,
         snapshot + offset, prompt_bytes) == 0;
@@ -1157,9 +1353,9 @@ static bool benchmark_context_boundary(model_runtime_t *runtime,
     const uint16_t *active_prompt_ids, uint32_t prompt_count,
     const char *active_prompt_text)
 {
-    size_t kv_bytes = (size_t)MODEL_ATTENTION_LAYERS * 2u * MODEL_KV_HEADS *
+    size_t kv_bytes = (size_t)runtime_attention_layers(runtime) * 2u * MODEL_KV_HEADS *
         MODEL_CONTEXT * MODEL_HEAD_DIM * sizeof(float);
-    size_t conv_bytes = 4u * 2u * MODEL_DIM * sizeof(float);
+    size_t conv_bytes = runtime_conv_state_bytes(runtime);
     size_t prompt_bytes = MODEL_CONTEXT * sizeof(uint16_t);
     size_t logits_bytes = MODEL_VOCAB * sizeof(float);
     size_t snapshot_bytes = kv_bytes + conv_bytes + prompt_bytes + logits_bytes;
@@ -1170,7 +1366,8 @@ static bool benchmark_context_boundary(model_runtime_t *runtime,
     }
 
     memset(runtime->workspace.kv_state, 0, kv_bytes);
-    memset(runtime->workspace.conv_state, 0, conv_bytes);
+    if (conv_bytes != 0u)
+        memset(runtime->workspace.conv_state, 0, conv_bytes);
     bool last_position_accepted = decoder_step(runtime, active_prompt_ids[0],
         MODEL_CONTEXT - 1u, runtime->workspace.logits);
     bool last_position_finite = last_position_accepted;
@@ -1180,7 +1377,8 @@ static bool benchmark_context_boundary(model_runtime_t *runtime,
     size_t offset = 0;
     memcpy(snapshot + offset, runtime->workspace.kv_state, kv_bytes);
     offset += kv_bytes;
-    memcpy(snapshot + offset, runtime->workspace.conv_state, conv_bytes);
+    if (conv_bytes != 0u)
+        memcpy(snapshot + offset, runtime->workspace.conv_state, conv_bytes);
     offset += conv_bytes;
     memcpy(snapshot + offset, runtime->workspace.prompt_ids, prompt_bytes);
     offset += prompt_bytes;

@@ -1,5 +1,25 @@
 # Tensor64 research log
 
+## 2026-10-01 — dense-GQA host/Ares numerical trace
+
+Added opt-in bit-pattern traces through the C N64 decoder and matching host reference for positions 0–56 of the dense seed-42 trajectory. The native macOS/arm64 Ares v148 trace ROM used a 4 MiB RDRAM map, the fixed prompt IDs `[41, 78, 4362, 1405]`, and generated 100 greedy tokens. The target log contains 100 token records, a DONE marker, and zero warnings. Three gzip-preserved host traces compare against the same target capture; each comparison has 14,592 matched events, 1,460,739 matched values, identical event ordering, and no missing values. All three host reduction modes match all 100 generated IDs.
+
+With the original NumPy reductions, the first bitwise FP32 mismatch is position 0, layer 0 `attention.scores.head1`, at 2.98e-8; preceding Q/K traces match. The first observed activation-code mismatch is position 56 (reported output ordinal 53), layer 4 FFN gate input index 107: host input/scale gives −62.499992 and code −62, while target gives −62.500015 and code −63. This is consistent with reduction/rounding differences amplified at a dynamic quantization boundary; it does not establish that this one code crossing explains the later full-logit discrepancy.
+
+Sensitivity references with sequential attention reductions, then sequential attention plus RMSNorm reductions, move the first FP32 mismatch to `ffn_input` and `ffn_product` at position 0; the first activation code mismatch remains at position 56 in the attention-only variant and moves to position 24 at the readout embedding in the scalar-FP32 variant. These are host-only sensitivity experiments, not fixes or a selected math contract. Keep execution/token parity, the failed provisional dense full-logit tolerance (`0.067192078` against a provisional `1e-5`), and unresolved canonical numeric parity as separate gates. GPT-6.1 Sol Medium reviewed the distilled findings; no Astra review is needed yet. The next discriminating experiment is a native arm64 C host harness for the same decoder math with explicit FP32 and rounding settings, compared against NumPy and Ares on a fixed token prefix.
+
+The [trace report](../benchmarks/n64/results/ares-v148-native-macos-arm64-model-decoder-dense-gqa-numeric-trace-0-56-seed42-3word-4m-2026-10-01.md) records reproduction commands and ROM/log/reference/comparison hashes. Large uncompressed diagnostic files were replaced with gzip-preserved sources after rerunning all three comparisons against the compressed files.
+
+Checked for the optional physical-console pass on the current Mac: `/dev/cu.usbmodem7101` identifies in the USB tree as an Espressif USB JTAG/serial device, not a positively identified SC64 interface, and no SC64 deployer executable is installed. No commands were sent to that device and no physical N64 measurement was claimed.
+
+## 2026-10-01 — matched dense-GQA Ares decoder control
+
+The dense-GQA seed-42 checkpoint was exported as a 2,003,024-byte, 56-tensor INT8 v2 pack and decoded with the same CPU INT8 non-readout plus direct compact-INT8 RSP readout route as the hybrid. On the fixed three-word prompt with 100 greedy tokens and 4 MiB RDRAM, both routes match all 100 host token IDs. Dense measured 14,060,279 median guest ticks per incremental `decoder_step`; the prior hybrid direct-readout median is 13,446,691. Dense reports 393,216 B FP32 KV, no convolution history, and 2,477,200 B requested live allocation. These separate Ares captures use different model checkpoints and support only an implementation comparison, not an architecture performance conclusion or physical N64 claim.
+
+The dense extended diagnostic captured nine complete vocabulary vectors (73,728 values). It found a 0.067192078 maximum absolute host difference at sampled intermediate outputs 53–80, while outputs 0, 49, and 99 were within roughly 2e-6. All 100 greedy IDs and sampled top-two IDs match, but full-logit parity fails the provisional 1e-5 gate. Repeating the selected-vector path with scalar CPU readout produced byte-identical vectors to direct RSP readout, so the readout backend is not the source. The first divergent intermediate is unknown; attention accumulation and activation differences remain hypotheses.
+
+GPT-6.1 Sol Medium reviewed this distillation. It recommends a fixed-token-prefix host/Ares replay with per-layer outputs and KV traces through the discrepancy window, narrowing to Q/K/V, attention scores, softmax probabilities, and weighted values to find the first divergence. It assesses Medium as sufficient and Astra as unnecessary absent a newly revealed difficult mechanism. See the [decoder comparison and reports](../benchmarks/n64/README.md#matched-dense-gqa-control) and [updated decision memo](PHASE0_DECISION_MEMO.md).
+
 ## 2026-09-30 — project initialization
 
 ### State

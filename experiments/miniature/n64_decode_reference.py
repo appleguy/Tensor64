@@ -28,6 +28,8 @@ DTYPE_INT8_ROW_SCALED = 1
 DTYPE_FP32 = 3
 RMS_EPSILON = np.float32(1e-5)
 QMAX = 127
+VARIANTS = {0: "dense_gqa", 1: "shortconv_periodic_gqa"}
+VARIANT_TENSOR_COUNTS = {"dense_gqa": 56, "shortconv_periodic_gqa": 52}
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -52,12 +54,15 @@ def read_pack(path: Path) -> tuple[dict, dict[str, PackedTensor]]:
     (magic, version, header_bytes, total_bytes, tensor_count, bits, qmax,
      vocab, dim, layers, context, variant, quantizer, reserved,
      checkpoint_hash, manifest_hash, tokenizer_hash) = fields
+    if variant not in VARIANTS:
+        raise ValueError(f"unsupported model-pack variant id: {variant}")
+    variant_name = VARIANTS[variant]
     if (magic != PACK_MAGIC or version != PACK_VERSION or
             header_bytes != PACK_HEADER.size or total_bytes != len(blob) or
-            tensor_count != 52 or bits != 8 or qmax != QMAX or
-            (vocab, dim, layers, context, variant, quantizer, reserved) !=
-            (8192, 128, 6, 128, 1, 1, 0)):
-        raise ValueError("pack identity or configuration differs from the frozen hybrid contract")
+            tensor_count != VARIANT_TENSOR_COUNTS[variant_name] or bits != 8 or qmax != QMAX or
+            (vocab, dim, layers, context, quantizer, reserved) !=
+            (8192, 128, 6, 128, 1, 0)):
+        raise ValueError("pack identity or configuration differs from the supported miniature contract")
 
     tensors: dict[str, PackedTensor] = {}
     offset = header_bytes
@@ -128,7 +133,7 @@ def read_pack(path: Path) -> tuple[dict, dict[str, PackedTensor]]:
         "dim": dim,
         "layers": layers,
         "context": context,
-        "variant": "shortconv_periodic_gqa" if variant == 1 else "unknown",
+        "variant": variant_name,
     }
     sidecar = path.with_suffix(path.suffix + ".json")
     if sidecar.exists():
@@ -143,16 +148,22 @@ def read_pack(path: Path) -> tuple[dict, dict[str, PackedTensor]]:
 class N64Reference:
     """Incremental FP32-state decoder with packed INT8 linear operators."""
 
-    def __init__(self, tensors: dict[str, PackedTensor], context: int = 128):
+    def __init__(self, tensors: dict[str, PackedTensor], variant: str,
+                 context: int = 128,
+                 scalar_attention_reductions: bool = False,
+                 scalar_rms_norm: bool = False):
         self.tensors = tensors
+        if variant not in VARIANT_TENSOR_COUNTS:
+            raise ValueError(f"unsupported model variant {variant!r}")
+        self.variant = variant
         self.context = context
         self.position = 0
         self.query_heads = 4
         self.kv_heads = 2
         self.head_dim = 32
         self.ffn_dim = 256
-        self.conv_layers = {0, 1, 3, 5}
-        self.attention_layers = {2, 4}
+        self.conv_layers = ({0, 1, 3, 5} if variant == "shortconv_periodic_gqa" else set())
+        self.attention_layers = set(range(6)) - self.conv_layers
         self.kv_keys = {
             layer: np.zeros((self.kv_heads, context, self.head_dim), dtype=np.float32)
             for layer in self.attention_layers
@@ -166,6 +177,34 @@ class N64Reference:
         }
         self.quant_stats = {"vectors": 0, "ties": 0, "clips": 0,
                             "zero_vectors": 0, "scale_min": None, "scale_max": 0.0}
+        self.trace_positions: set[int] = set()
+        self.numeric_traces: list[dict] = []
+        self.trace_token_id = 0
+        self.trace_layer = 0
+        self.scalar_attention_reductions = scalar_attention_reductions
+        self.scalar_rms_norm = scalar_rms_norm
+
+    def trace(self, token_id: int, layer: int, stage: str,
+              values: np.ndarray) -> None:
+        if self.position not in self.trace_positions:
+            return
+        contiguous = np.ascontiguousarray(values, dtype=np.float32).reshape(-1)
+        self.numeric_traces.append({
+            "position": self.position,
+            "token_id": int(token_id),
+            "layer": layer,
+            "stage": stage,
+            "bits": contiguous.view(np.uint32).astype(np.uint32).tolist(),
+        })
+
+    def trace_linear(self, name: str, vector: np.ndarray,
+                     quantized: np.ndarray, scale: np.float32) -> None:
+        self.trace(self.trace_token_id, self.trace_layer,
+                   f"linear_input.{name}", vector)
+        self.trace(self.trace_token_id, self.trace_layer,
+                   f"linear_quantized.{name}", quantized.astype(np.float32))
+        self.trace(self.trace_token_id, self.trace_layer,
+                   f"linear_scale.{name}", np.asarray([scale], dtype=np.float32))
 
     def tensor(self, name: str) -> PackedTensor:
         try:
@@ -195,6 +234,7 @@ class N64Reference:
         if tensor.dtype != DTYPE_INT8_ROW_SCALED or len(tensor.shape) != 2:
             raise ValueError(f"{name} is not a packed INT8 matrix")
         activation, activation_scale = self.quantize_activation(vector)
+        self.trace_linear(name, vector, activation, activation_scale)
         dots = tensor.values.astype(np.int32) @ activation.astype(np.int32)
         # Keep this order identical to the intended CPU/RSP FP32 epilogue.
         weighted = dots.astype(np.float32) * tensor.scales
@@ -206,7 +246,14 @@ class N64Reference:
 
     def rms_norm(self, name: str, vector: np.ndarray) -> np.ndarray:
         weight = self.tensor(name).values
-        mean_square = np.sum(vector * vector, dtype=np.float32) / np.float32(vector.size)
+        if self.scalar_rms_norm:
+            sum_squares = np.float32(0.0)
+            for value in vector:
+                square = np.float32(value * value)
+                sum_squares = np.float32(sum_squares + square)
+            mean_square = np.float32(sum_squares / np.float32(vector.size))
+        else:
+            mean_square = np.sum(vector * vector, dtype=np.float32) / np.float32(vector.size)
         inv_rms = np.float32(1.0) / np.sqrt(np.float32(mean_square + RMS_EPSILON))
         return (vector * inv_rms) * weight
 
@@ -242,13 +289,17 @@ class N64Reference:
         history[1] = gated
         return self.linear(f"{prefix}.out_proj.weight", c * mixed)
 
-    def attention_mixer(self, layer: int, vector: np.ndarray) -> np.ndarray:
+    def attention_mixer(self, layer: int, token_id: int,
+                        vector: np.ndarray) -> np.ndarray:
         prefix = f"layers.{layer}.mixer"
         q = self.linear(f"{prefix}.q_proj.weight", vector).reshape(4, 32)
         k = self.linear(f"{prefix}.k_proj.weight", vector).reshape(2, 32)
         v = self.linear(f"{prefix}.v_proj.weight", vector).reshape(2, 32)
         q = np.stack([self.rope(head, self.position) for head in q])
         k = np.stack([self.rope(head, self.position) for head in k])
+        self.trace(token_id, layer, "attention.q_rotated", q)
+        self.trace(token_id, layer, "attention.k_rotated", k)
+        self.trace(token_id, layer, "attention.v", v)
         self.kv_keys[layer][:, self.position, :] = k
         self.kv_values[layer][:, self.position, :] = v
         length = self.position + 1
@@ -256,39 +307,83 @@ class N64Reference:
         score_scale = np.float32(1.0 / np.sqrt(np.float32(32.0)))
         for query_head in range(4):
             kv_head = query_head // 2
-            scores = np.sum(q[query_head][None, :] * self.kv_keys[layer][kv_head, :length],
-                            axis=1, dtype=np.float32) * score_scale
+            if self.scalar_attention_reductions:
+                scores = np.empty(length, dtype=np.float32)
+                for t in range(length):
+                    dot = np.float32(0.0)
+                    key = self.kv_keys[layer][kv_head, t]
+                    for j in range(self.head_dim):
+                        product = np.float32(q[query_head, j] * key[j])
+                        dot = np.float32(dot + product)
+                    scores[t] = np.float32(dot * score_scale)
+            else:
+                scores = np.sum(
+                    q[query_head][None, :] * self.kv_keys[layer][kv_head, :length],
+                    axis=1, dtype=np.float32) * score_scale
+            self.trace(token_id, layer, f"attention.scores.head{query_head}", scores)
             scores = scores - np.max(scores)
             probabilities = np.exp(scores).astype(np.float32)
-            probabilities /= np.sum(probabilities, dtype=np.float32)
-            result[query_head] = np.sum(
-                probabilities[:, None] * self.kv_values[layer][kv_head, :length],
-                axis=0, dtype=np.float32)
+            if self.scalar_attention_reductions:
+                probability_sum = np.float32(0.0)
+                for t in range(length):
+                    probability_sum = np.float32(probability_sum + probabilities[t])
+                for t in range(length):
+                    probabilities[t] = np.float32(probabilities[t] / probability_sum)
+            else:
+                probabilities /= np.sum(probabilities, dtype=np.float32)
+            self.trace(token_id, layer, f"attention.probs.head{query_head}", probabilities)
+            if self.scalar_attention_reductions:
+                for j in range(self.head_dim):
+                    accumulated = np.float32(0.0)
+                    for t in range(length):
+                        product = np.float32(
+                            probabilities[t] * self.kv_values[layer][kv_head, t, j])
+                        accumulated = np.float32(accumulated + product)
+                    result[query_head, j] = accumulated
+            else:
+                result[query_head] = np.sum(
+                    probabilities[:, None] * self.kv_values[layer][kv_head, :length],
+                    axis=0, dtype=np.float32)
+        self.trace(token_id, layer, "attention.weighted_values", result)
         return self.linear(f"{prefix}.out_proj.weight", result.reshape(128))
 
     def step(self, token_id: int) -> np.ndarray:
         if self.position >= self.context:
             raise ValueError("context limit reached; reset and replay the retained window")
+        self.trace_token_id = token_id
+        self.trace_layer = 0
         x = self.embedding(token_id)
         for layer in range(6):
+            self.trace_layer = layer
             operator_input = self.rms_norm(f"layers.{layer}.operator_norm.weight", x)
+            self.trace(token_id, layer, "operator_input", operator_input)
             if layer in self.conv_layers:
                 mixed = self.conv_mixer(layer, operator_input)
             else:
-                mixed = self.attention_mixer(layer, operator_input)
+                mixed = self.attention_mixer(layer, token_id, operator_input)
+            self.trace(token_id, layer, "mixer_output", mixed)
             x = x + mixed
+            self.trace(token_id, layer, "residual_after_mixer", x)
 
             ffn_input = self.rms_norm(f"layers.{layer}.ffn_norm.weight", x)
+            self.trace(token_id, layer, "ffn_input", ffn_input)
             prefix = f"layers.{layer}.feed_forward"
             gate = self.linear(f"{prefix}.gate.weight", ffn_input)
+            self.trace(token_id, layer, "ffn_gate", gate)
             up = self.linear(f"{prefix}.up.weight", ffn_input)
+            self.trace(token_id, layer, "ffn_up", up)
             sigmoid = np.float32(1.0) / (np.float32(1.0) + np.exp(-gate).astype(np.float32))
             product = (gate * sigmoid) * up
+            self.trace(token_id, layer, "ffn_product", product)
             down = self.linear(f"{prefix}.down.weight", product)
+            self.trace(token_id, layer, "ffn_down", down)
             x = x + down
+            self.trace(token_id, layer, "layer_output", x)
 
+        self.trace_layer = 6
         final = self.rms_norm("final_norm.weight", x)
         logits = self.linear("embedding.weight", final)
+        self.trace(token_id, 6, "final_norm", final)
         self.position += 1
         return logits
 
@@ -296,10 +391,16 @@ class N64Reference:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pack", type=Path, required=True)
-    parser.add_argument("--tokenizer", type=Path, required=True)
-    parser.add_argument("--prompt", required=True)
+    parser.add_argument("--tokenizer", type=Path)
+    parser.add_argument("--prompt")
+    parser.add_argument("--prompt-ids", type=int, nargs="*")
     parser.add_argument("--max-new-tokens", type=int, default=100)
     parser.add_argument("--full-logit-ordinals", type=int, nargs="*", default=[])
+    parser.add_argument("--trace-positions", type=int, nargs="*", default=[])
+    parser.add_argument("--scalar-attention-reductions", action="store_true",
+                        help="match the C decoder's sequential FP32 attention reductions")
+    parser.add_argument("--scalar-rms-norm", action="store_true",
+                        help="match the C decoder's sequential FP32 RMSNorm accumulation")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.max_new_tokens < 1:
@@ -309,19 +410,39 @@ def main() -> None:
         raise ValueError("full-logit ordinal is outside the generated-token range")
 
     pack_path = args.pack.expanduser().resolve()
-    tokenizer_path = args.tokenizer.expanduser().resolve()
     metadata, tensors = read_pack(pack_path)
-    tokenizer_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
-    if tokenizer_hash != metadata["tokenizer_sha256"]:
-        raise ValueError("tokenizer SHA-256 differs from the one embedded in the model pack")
-    tokenizer = Tokenizer.from_file(str(tokenizer_path))
-    prompt_ids = tokenizer.encode(args.prompt, add_special_tokens=False).ids
+    tokenizer = None
+    if args.tokenizer:
+        tokenizer_path = args.tokenizer.expanduser().resolve()
+        tokenizer_hash = hashlib.sha256(tokenizer_path.read_bytes()).hexdigest()
+        if tokenizer_hash != metadata["tokenizer_sha256"]:
+            raise ValueError("tokenizer SHA-256 differs from the one embedded in the model pack")
+        tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    else:
+        tokenizer_hash = metadata["tokenizer_sha256"]
+    if args.prompt_ids is not None:
+        prompt_ids = args.prompt_ids
+        if tokenizer and args.prompt and tokenizer.encode(
+                args.prompt, add_special_tokens=False).ids != prompt_ids:
+            raise ValueError("prompt text does not encode to the supplied prompt IDs")
+    else:
+        if not tokenizer or args.prompt is None:
+            raise ValueError("provide --tokenizer with --prompt, or supply --prompt-ids")
+        prompt_ids = tokenizer.encode(args.prompt, add_special_tokens=False).ids
+    prompt_text = args.prompt or "<fixed prompt token IDs>"
     if not prompt_ids:
         raise ValueError("prompt encodes to no tokens")
+    if any(token_id < 0 or token_id >= metadata["vocab_size"] for token_id in prompt_ids):
+        raise ValueError("prompt token ID is outside the packed vocabulary")
     if len(prompt_ids) + args.max_new_tokens > metadata["context"]:
         raise ValueError("prompt plus requested output exceeds the 128-token context")
 
-    model = N64Reference(tensors, metadata["context"])
+    model = N64Reference(tensors, metadata["variant"], metadata["context"],
+                         args.scalar_attention_reductions, args.scalar_rms_norm)
+    model.trace_positions = set(args.trace_positions)
+    if any(position < 0 or position >= metadata["context"]
+           for position in model.trace_positions):
+        raise ValueError("numeric trace position is outside the model context")
     logits = None
     for token_id in prompt_ids:
         logits = model.step(token_id)
@@ -347,17 +468,26 @@ def main() -> None:
     full_ids = prompt_ids + generated_ids
     record = {
         "reference": "Tensor64 pack-v2 host decoder; dynamic INT8 activations, FP32 recurrent/nonlinear state",
+        "attention_reductions": (
+            "sequential FP32 accumulation" if args.scalar_attention_reductions
+            else "NumPy FP32 reductions"
+        ),
+        "rms_norm_reduction": (
+            "sequential FP32 accumulation" if args.scalar_rms_norm
+            else "NumPy FP32 reduction"
+        ),
         "decode": "greedy argmax; prompt-prefill then incremental state; no context eviction",
         "pack": metadata,
         "tokenizer_sha256": tokenizer_hash,
-        "prompt": args.prompt,
+        "prompt": prompt_text,
         "prompt_token_ids": prompt_ids,
         "prompt_token_count": len(prompt_ids),
         "generated_token_ids": generated_ids,
         "generated_tokens": len(generated_ids),
         "full_logit_ordinals": full_logit_ordinals,
-        "text": tokenizer.decode(full_ids),
+        "text": tokenizer.decode(full_ids) if tokenizer else None,
         "quantization": model.quant_stats,
+        "numeric_traces": model.numeric_traces,
         "per_token": per_token,
     }
     encoded = json.dumps(record, ensure_ascii=False, sort_keys=True, indent=2)

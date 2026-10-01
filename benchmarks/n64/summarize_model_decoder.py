@@ -22,6 +22,15 @@ TOKEN_RE = re.compile(
     r"token_id=(\d+),ticks=(\d+)"
 )
 START_RE = re.compile(r"T64BENCH,START,[^\n]*ticks_per_sec=(\d+),rdram_bytes=(\d+)")
+RESIDENCY_RE = re.compile(
+    r"T64BENCH,MODEL_RESIDENCY_START,version=(\d+),pack_bytes=(\d+),"
+    r"tensor_count=(\d+),rdram_bytes=(\d+),load_ticks=(\d+),validate_ticks=(\d+)"
+)
+RESIDENCY_STATE_RE = re.compile(
+    r"T64BENCH,MODEL_RESIDENCY_STATE,kv_fp32_bytes=(\d+),"
+    r"conv_history_fp32_bytes=(\d+),planned_auxiliary_bytes=(\d+),"
+    r"rsp_int16_tile_bytes=(\d+),requested_live_bytes=(\d+)"
+)
 DECODE_START_RE = re.compile(
     r"T64BENCH,MODEL_DECODE_START,variant=([^,]+),prompt=(.*),"
     r"prompt_tokens=(\d+),new_tokens=(\d+),context=(\d+),mode=([^,\n]+)"
@@ -189,6 +198,8 @@ def main() -> None:
     output_match = OUTPUT_RE.search(log)
     decoder_heap_match = DECODE_HEAP_RE.search(log)
     residency_heap_match = RESIDENCY_HEAP_RE.search(log)
+    residency_match = RESIDENCY_RE.search(log)
+    residency_state_match = RESIDENCY_STATE_RE.search(log)
     start_match = START_RE.search(log)
     decode_start_match = DECODE_START_RE.search(log)
 
@@ -206,13 +217,22 @@ def main() -> None:
     if any(marker not in log for marker in required_markers):
         raise ValueError("Ares capture is incomplete")
     if (not output_match or not decoder_heap_match or not residency_heap_match or
-            not start_match or not decode_start_match):
+            not residency_match or not residency_state_match or not start_match or
+            not decode_start_match):
         raise ValueError("Ares capture is missing decode metadata, output, or heap evidence")
+    variant_name = decode_start_match.group(1)
+    if variant_name != reference["pack"]["variant"]:
+        raise ValueError("Ares model variant differs from the host reference pack")
     if (decode_start_match.group(2) != reference["prompt"] or
             int(decode_start_match.group(3)) != prompt_count or
             int(decode_start_match.group(4)) != expected_count or
             int(decode_start_match.group(5)) != int(reference["pack"]["context"])):
         raise ValueError("Ares prompt or decode dimensions differ from the host reference")
+    residency_fields = tuple(map(int, residency_match.groups()))
+    if (residency_fields[0] != 2 or
+            residency_fields[1] != int(reference["pack"]["pack_bytes"]) or
+            residency_fields[2] != (56 if variant_name == "dense_gqa" else 52)):
+        raise ValueError("Ares resident pack metadata differs from the host reference")
     mode = decode_start_match.group(6)
     if mode == "scalar_cpu_int8_greedy":
         backend_name = "scalar CPU INT8"
@@ -226,6 +246,14 @@ def main() -> None:
             "Ares. It does not establish that this route, another RSP kernel, or "
             "any backend is faster on N64 hardware."
         )
+    elif mode == "cpu_int8_plus_direct_i8_readout_greedy":
+        backend_name = "CPU INT8 plus direct INT8 RSP readout"
+        backend_description = "scalar CPU INT8 non-readout projections plus direct compact-INT8 RSP vocabulary readout"
+        backend_boundary = "This is native Ares guest-counter evidence, not a calibrated N64 backend-speed result."
+    elif mode == "rsp_i16_staged_plus_direct_i8_readout_greedy":
+        backend_name = "staged INT8→INT16 RSP plus direct INT8 RSP readout"
+        backend_description = "staged RSP INT16 non-readout projections plus direct compact-INT8 RSP vocabulary readout"
+        backend_boundary = "This is native Ares guest-counter evidence, not a calibrated N64 backend-speed result."
     else:
         backend_name = mode
         backend_description = f"decoder linear backend `{mode}`"
@@ -370,16 +398,20 @@ def main() -> None:
         "This capture compares the selected top-two values at each generated step, not full-vocabulary logits. Separate full-logit reports cover selected decode states."
     )
     lifecycle_boundary = (
-        "The scalar-CPU route has a separate A→B→A reset/replay and context-boundary capture; this single-prompt run does not include those cases."
-        if mode == "scalar_cpu_int8_greedy" else
-        "A separate scalar-CPU capture covers A→B→A reset/replay and context-boundary checks; the staged RSP route has not yet been exercised through those cases."
+        "This single-prompt capture does not include A→B→A reset/replay or context-boundary checks."
     )
+    layer_mixer_description = (
+        "RoPE grouped-query attention in all six layers; no convolution state."
+        if variant_name == "dense_gqa" else
+        "RoPE grouped-query attention in two layers and gated depthwise convolution in four layers."
+    )
+    state_fields = tuple(map(int, residency_state_match.groups()))
 
-    report = f"""# Tensor64 hybrid decoder capture — {backend_name}, Ares v148, {memory_mib} MiB
+    report = f"""# Tensor64 {variant_name} decoder capture — {backend_name}, Ares v148, {memory_mib} MiB
 
 **Date:** 2026-10-01
 
-**Scope:** complete {expected_count}-token greedy decode from the frozen hybrid seed-42 INT8 v2 pack, using {backend_description}. Timed regions cover `decoder_step` forward passes; they exclude greedy selection, logging, heap sampling, and loop overhead. This is one Ares ROM capture; the median is across incremental token steps, not repeated independent runs. {profile_mode} This is native macOS/arm64 Ares guest-counter evidence; no physical N64 or SummerCart64 performance is inferred.
+**Scope:** complete {expected_count}-token greedy decode from the frozen {variant_name} seed-42 INT8 v2 pack, using {backend_description}. Timed regions cover `decoder_step` forward passes; they exclude greedy selection, logging, heap sampling, and loop overhead. This is one Ares ROM capture; the median is across incremental token steps, not repeated independent runs. {profile_mode} This is native macOS/arm64 Ares guest-counter evidence; no physical N64 or SummerCart64 performance is inferred.
 
 ## Result
 
@@ -392,6 +424,7 @@ def main() -> None:
 - Incremental forward steps for outputs 1–{expected_count - 1}: min {min(incremental_ticks):,}, median {statistics.median(incremental_ticks):,.1f}, mean {statistics.mean(incremental_ticks):,.1f}, max {max(incremental_ticks):,} guest ticks per `decoder_step`. At {ticks_per_second:,} guest ticks/s, the mean is {statistics.mean(incremental_ticks) / ticks_per_second:.3f} Ares seconds per forward step. Greedy selection, heap sampling, output/log overhead, and main-loop work are outside the timed region; these counters do not represent full application output throughput or physical timing.
 - RDRAM map: {rdram_bytes:,} bytes. Before decoder execution the residency profile used {residency_heap[3]:,} B system heap and left {residency_heap[4]:,} B free. Decoder heap snapshots: `uordblks` {decode_heap[0]:,} B before, {decode_heap[1]:,} B after, {decode_heap[2]:,} B maximum sampled at {decode_heap[3]} token-step boundaries; system heap free after decode {decode_heap[8]:,} B. These snapshots do not include linked image sections or stack and are not a whole-process peak. {heap_capture_note}
 - Emulator warnings in the complete log: {warning_count}.
+- Resident model: {state_fields[4]:,} B requested live allocation, including {state_fields[0]:,} B FP32 KV state, {state_fields[1]:,} B convolution history, and {state_fields[2]:,} B planned auxiliary workspace; {residency_fields[2]} validated tensor records.
 
 ## Generated example
 
@@ -405,9 +438,9 @@ The model continues to produce repetitive, weak WikiText-style text. This run es
 
 ## Comparison and implementation boundary
 
-The host reference reads the exact packed checkpoint and uses per-row INT8 weights, dynamic symmetric INT8 activation quantization at each packed linear operator, FP32 row-scale epilogues, FP32 RMSNorm/nonlinear/recurrent state, incremental RoPE/GQA KV, and gated depthwise convolution. The N64 path uses {backend_description}. {backend_boundary} The ROM embeds a fixed pretokenized prompt ID sequence; it does not yet tokenize arbitrary user text or implement a prompt-entry UI. {full_logit_boundary}
+The host reference reads the exact packed checkpoint and uses per-row INT8 weights, dynamic symmetric INT8 activation quantization at each packed linear operator, FP32 row-scale epilogues, FP32 RMSNorm/nonlinear/state, incremental RoPE/GQA KV, and this mixer schedule: {layer_mixer_description} The N64 path uses {backend_description}. {backend_boundary} The ROM embeds a fixed pretokenized prompt ID sequence; it does not yet tokenize arbitrary user text or implement a prompt-entry UI. {full_logit_boundary}
 
-This fixed pretokenized prompt is one input fixture. {lifecycle_boundary} Arbitrary tokenizer/UI support, a dense-GQA control decoder, and physical N64 calibration remain open before runtime or architecture conclusions.
+This fixed pretokenized prompt is one input fixture. {lifecycle_boundary} Arbitrary tokenizer/UI support and physical N64 calibration remain open before runtime or architecture conclusions. The other miniature mixer variant remains the matched control.
 
 ## Artifact identity
 

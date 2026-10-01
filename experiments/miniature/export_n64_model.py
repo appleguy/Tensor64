@@ -30,6 +30,10 @@ TRAINING_TOKENS = 10_000_384
 DTYPE_INT8_ROW_SCALED = 1
 DTYPE_FP32 = 3
 VARIANT_IDS = {"dense_gqa": 0, "shortconv_periodic_gqa": 1}
+EXPECTED_ACCOUNTING = {
+    "dense_gqa": (56, 1_933_312, 14_336, 1_664),
+    "shortconv_periodic_gqa": (52, 2_000_384, 15_360, 1_664),
+}
 HEADER = struct.Struct(">8sIIQ" + "I" * 10 + "32s" * 3)
 TENSOR_RECORD = struct.Struct(">HBB4IQQQQQI")
 ALIGNMENT = 16
@@ -147,15 +151,24 @@ def serialize_tensor(name: str, values: np.ndarray, record_offset: int) -> tuple
     return bytes(record), stats
 
 
-def validate_pack(path: Path, expected: list[dict], expected_total_bytes: int) -> None:
+def validate_pack(
+    path: Path,
+    expected: list[dict],
+    expected_total_bytes: int,
+    expected_variant: str,
+) -> None:
     blob = path.read_bytes()
     if len(blob) != expected_total_bytes or len(blob) < HEADER.size:
         raise ValueError("serialized pack size differs from its header plan")
     header = HEADER.unpack_from(blob)
     if header[0] != MAGIC or header[1] != VERSION or header[2] != HEADER.size:
         raise ValueError("serialized pack has invalid identity or version")
-    if header[3] != len(blob) or header[4] != len(expected):
-        raise ValueError("serialized pack total size or tensor count is incorrect")
+    if (
+        header[3] != len(blob)
+        or header[4] != len(expected)
+        or header[11] != VARIANT_IDS[expected_variant]
+    ):
+        raise ValueError("serialized pack total size, tensor count, or variant is incorrect")
 
     cursor = HEADER.size
     seen: set[str] = set()
@@ -289,8 +302,8 @@ def main() -> None:
         quantized_rows,
         fp32_elements,
     )
-    if expected_counts != (52, 2_000_384, 15_360, 1_664):
-        raise ValueError(f"unexpected hybrid tensor accounting: {expected_counts}")
+    if expected_counts != EXPECTED_ACCOUNTING[args.variant]:
+        raise ValueError(f"unexpected {args.variant} tensor accounting: {expected_counts}")
     total_bytes = offset
     header = HEADER.pack(
         MAGIC,
@@ -316,7 +329,7 @@ def main() -> None:
         destination.write(header)
         for record in records:
             destination.write(record)
-    validate_pack(output, tensor_records, total_bytes)
+    validate_pack(output, tensor_records, total_bytes, args.variant)
 
     pack_hash = file_sha256(output)
     manifest_out = {

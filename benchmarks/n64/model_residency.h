@@ -41,9 +41,16 @@ typedef struct {
     size_t workspace_bytes;
 } model_runtime_workspace_t;
 
+enum {
+    MODEL_VARIANT_DENSE_GQA = 0,
+    MODEL_VARIANT_SHORTCONV_PERIODIC_GQA = 1,
+};
+
 typedef struct {
     uint8_t *pack;
     uint32_t pack_bytes;
+    uint32_t variant;
+    uint32_t tensor_count;
     model_tensor_view_t *tensors;
     uint8_t checkpoint_hash[32];
     uint8_t manifest_hash[32];
@@ -51,7 +58,7 @@ typedef struct {
     model_runtime_workspace_t workspace;
 } model_runtime_t;
 
-/* Load and validate the frozen hybrid INT8 pack and measure planned live state. */
+/* Load and validate either frozen miniature INT8 pack and measure live state. */
 bool benchmark_model_residency(model_runtime_t *runtime);
 void model_runtime_release(model_runtime_t *runtime);
 
