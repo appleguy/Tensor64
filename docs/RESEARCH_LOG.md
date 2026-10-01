@@ -185,3 +185,11 @@ The fixture caveats are material: source weights are integer steps divided by 12
 3. Profile projection/unpack costs. Consider groupwise scales or fixed-point only if representative quality and measured full-boundary costs justify them.
 4. Run the same ROM on physical N64+Expansion Pak+SummerCart64 if available; keep Ares results distinct.
 5. Keep the architecture/runtime shortlist open until matched-miniature quality and physical calibration support a choice.
+
+## 2026-09-30 — matched miniature comparison completed
+
+Prepared the pinned Salesforce WikiText-103 raw dataset on native macOS/arm64, trained a train-only 8K byte-level BPE, and verified exact decode and UTF-8 byte totals across train/validation/test. Trained dense GQA and short-convolution/periodic-GQA miniatures for three fresh paired seeds (42, 43, 44), 4,883 steps and 10,000,384 presented tokens per run. All pairs used the same saved PCG64 token-start schedule within seed. Test was evaluated only after all final checkpoints and validation histories existed.
+
+Hybrid wins each validation pair by 0.04759–0.08470 nats/token; the mean paired gain is 0.06960 nats/token (sample SD 0.01950). On test, each pair also favors hybrid by 0.05320–0.08693 nats/token, mean 0.07159 (sample SD 0.01707). The hybrid has 3.47% more total parameters, 7.57% more non-embedding parameters, and 22.74% more mixer parameters; its context-128 FP16 KV+conv state estimate is 67,584 B versus 196,608 B dense. GPT-6.1 Sol Medium recommends advancing this configuration provisionally for quantization and N64 feasibility, retaining dense as a control. Three pairs on one short-context WikiText setup do not establish a general architecture claim or physical feasibility.
+
+Full per-seed losses, schedule and checkpoint hashes, data/tokenizer provenance, and source revisions are in the [matched-miniature results report](PHASE0_MINIATURE_RESULTS.md) and [machine-readable record](research/miniature-results-2026-09-30.json). Next: quantify INT4/INT8 retention on the same checkpoints, compare one-format memory and matched deployment costs, feed representative activations into RSP fixtures, then seek physical N64+SummerCart64 calibration. Keep architecture/runtime selection open until these gates are addressed.

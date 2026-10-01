@@ -38,7 +38,7 @@ This corpus is a reproducible English text-modeling pilot, not a representative 
 
 ## Setup and run
 
-Use the native project Python, which already has MLX installed, in a small isolated environment for Tokenizers:
+Use the native project Python, which already has MLX installed, in a small isolated environment for Tokenizers and PyArrow:
 
 ```sh
 python3 -m venv --system-site-packages .venv
@@ -80,4 +80,4 @@ After the three paired full runs (seeds 42, 43, 44; 4,883 steps each), evaluate 
 
 ## Status
 
-The seed-42 pilot and three paired full validation runs are complete. See [`docs/PHASE0_MINIATURE_PILOT.md`](../../docs/PHASE0_MINIATURE_PILOT.md) for provenance and pilot findings. Held-out test evaluation is pending; the architecture shortlist remains open.
+The seed-42 pilot, three paired full validation runs, and held-out test evaluation are complete. See [`docs/PHASE0_MINIATURE_RESULTS.md`](../../docs/PHASE0_MINIATURE_RESULTS.md) for provenance and results. The hybrid is the provisional lead for quantization and N64 feasibility work; no final architecture has been selected.
