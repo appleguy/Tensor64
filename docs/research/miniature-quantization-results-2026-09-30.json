@@ -1,0 +1,1453 @@
+{
+  "title": "Tensor64 miniature fixed per-row weight-only quantization retention",
+  "date": "2026-09-30",
+  "status": "validation and held-out test complete; advances hybrid provisionally to packed-weight feasibility, retains dense control",
+  "quantizer_script_sha256": "e262ed60442152ac337d5741876c31a75f7c43bb1056ee39e0060d50a9e4a527",
+  "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+  "scope": "weight-only quantization, dequantized FP32 computation; not a N64 latency or bit-exact inference result",
+  "protocol": {
+    "quantized_tensors": "all rank-2 model parameters, per output row",
+    "unquantized_tensors": "1D RMSNorm vectors in FP32",
+    "scales": "FP32 per row; max absolute value divided by qmax; all-zero rows use scale 1",
+    "int8": "symmetric signed code range [-127, 127]",
+    "int4": "symmetric signed code range [-7, 7]",
+    "rounding": "nearest, ties-to-even",
+    "evaluation": "validation first; then held-out test with the same frozen quantizer and no test tuning",
+    "storage_estimate": "quantized code bytes with per-row byte alignment, plus FP32 row scales and unquantized FP32 vectors",
+    "excluded_from_storage_estimate": [
+      "code and runtime",
+      "activations",
+      "KV/convolution state",
+      "scratch",
+      "allocator overhead",
+      "other resident memory"
+    ]
+  },
+  "summary": {
+    "validation": {
+      "variants": {
+        "dense_gqa": {
+          "seeds": [
+            42,
+            43,
+            44
+          ],
+          "fp32_loss_mean": 4.515658573454599,
+          "fp32_loss_sample_sd": 0.009464084267358619,
+          "formats": {
+            "int8": {
+              "loss_mean": 4.515748914227033,
+              "loss_sample_sd": 0.009440625375523759,
+              "same_checkpoint_loss_delta_mean": 9.034077243500842e-05,
+              "same_checkpoint_loss_delta_sample_sd": 4.6042011281603754e-05,
+              "bits_per_utf8_byte_delta_mean": 3.2639204583591784e-05,
+              "bits_per_utf8_byte_delta_sample_sd": 1.663451158483551e-05,
+              "estimated_model_payload_bytes": 1997312,
+              "fp32_scale_bytes": 57344,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+              "quantized_rows": 14336,
+              "quantized_weight_elements": 1933312
+            },
+            "int4": {
+              "loss_mean": 4.554625412108388,
+              "loss_sample_sd": 0.009440291118396412,
+              "same_checkpoint_loss_delta_mean": 0.03896683865378936,
+              "same_checkpoint_loss_delta_sample_sd": 0.0012980436382448897,
+              "bits_per_utf8_byte_delta_mean": 0.01407832349132169,
+              "bits_per_utf8_byte_delta_sample_sd": 0.00046896999798785134,
+              "estimated_model_payload_bytes": 1030656,
+              "fp32_scale_bytes": 57344,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+              "quantized_rows": 14336,
+              "quantized_weight_elements": 1933312
+            }
+          }
+        },
+        "shortconv_periodic_gqa": {
+          "seeds": [
+            42,
+            43,
+            44
+          ],
+          "fp32_loss_mean": 4.446057105185028,
+          "fp32_loss_sample_sd": 0.012918925767842811,
+          "formats": {
+            "int8": {
+              "loss_mean": 4.446116726126202,
+              "loss_sample_sd": 0.01283783172376211,
+              "same_checkpoint_loss_delta_mean": 5.9620941173695506e-05,
+              "same_checkpoint_loss_delta_sample_sd": 8.149775175219346e-05,
+              "bits_per_utf8_byte_delta_mean": 2.154044119806464e-05,
+              "bits_per_utf8_byte_delta_sample_sd": 2.9444310922255432e-05,
+              "estimated_model_payload_bytes": 2068480,
+              "fp32_scale_bytes": 61440,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+              "quantized_rows": 15360,
+              "quantized_weight_elements": 2000384
+            },
+            "int4": {
+              "loss_mean": 4.486924242131085,
+              "loss_sample_sd": 0.011477768302725525,
+              "same_checkpoint_loss_delta_mean": 0.04086713694605729,
+              "same_checkpoint_loss_delta_sample_sd": 0.0023435678814906083,
+              "bits_per_utf8_byte_delta_mean": 0.0147648819860009,
+              "bits_per_utf8_byte_delta_sample_sd": 0.0008467073003441118,
+              "estimated_model_payload_bytes": 1068544,
+              "fp32_scale_bytes": 61440,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+              "quantized_rows": 15360,
+              "quantized_weight_elements": 2000384
+            }
+          }
+        }
+      },
+      "paired_dense_minus_hybrid": {
+        "fp32": {
+          "by_seed": [
+            {
+              "seed": 42,
+              "dense_minus_hybrid_nats_per_token": 0.07651149892051379
+            },
+            {
+              "seed": 43,
+              "dense_minus_hybrid_nats_per_token": 0.04759237644955139
+            },
+            {
+              "seed": 44,
+              "dense_minus_hybrid_nats_per_token": 0.08470052943864559
+            }
+          ],
+          "mean": 0.06960146826957025,
+          "sample_sd": 0.019495259610049814
+        },
+        "int8": {
+          "by_seed": [
+            {
+              "seed": 42,
+              "dense_minus_hybrid_nats_per_token": 0.07644990073908531
+            },
+            {
+              "seed": 43,
+              "dense_minus_hybrid_nats_per_token": 0.04776846405997759
+            },
+            {
+              "seed": 44,
+              "dense_minus_hybrid_nats_per_token": 0.0846781995034318
+            }
+          ],
+          "mean": 0.06963218810083156,
+          "sample_sd": 0.01937635277444645
+        },
+        "int4": {
+          "by_seed": [
+            {
+              "seed": 42,
+              "dense_minus_hybrid_nats_per_token": 0.07346607620277279
+            },
+            {
+              "seed": 43,
+              "dense_minus_hybrid_nats_per_token": 0.04908451121031199
+            },
+            {
+              "seed": 44,
+              "dense_minus_hybrid_nats_per_token": 0.08055292251882218
+            }
+          ],
+          "mean": 0.06770116997730231,
+          "sample_sd": 0.016507296429510925
+        }
+      }
+    },
+    "test": {
+      "variants": {
+        "dense_gqa": {
+          "seeds": [
+            42,
+            43,
+            44
+          ],
+          "fp32_loss_mean": 4.525410865160585,
+          "fp32_loss_sample_sd": 0.011805453614931372,
+          "formats": {
+            "int8": {
+              "loss_mean": 4.525462848768403,
+              "loss_sample_sd": 0.011758735652777241,
+              "same_checkpoint_loss_delta_mean": 5.1983607818624954e-05,
+              "same_checkpoint_loss_delta_sample_sd": 5.817096805828693e-05,
+              "bits_per_utf8_byte_delta_mean": 1.908368730211644e-05,
+              "bits_per_utf8_byte_delta_sample_sd": 2.135512733836768e-05,
+              "estimated_model_payload_bytes": 1997312,
+              "fp32_scale_bytes": 57344,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+              "quantized_rows": 14336,
+              "quantized_weight_elements": 1933312
+            },
+            "int4": {
+              "loss_mean": 4.565427296840196,
+              "loss_sample_sd": 0.012509261561731677,
+              "same_checkpoint_loss_delta_mean": 0.04001643167961048,
+              "same_checkpoint_loss_delta_sample_sd": 0.0019585463250976435,
+              "bits_per_utf8_byte_delta_mean": 0.014690420714672747,
+              "bits_per_utf8_byte_delta_sample_sd": 0.0007190013776147729,
+              "estimated_model_payload_bytes": 1030656,
+              "fp32_scale_bytes": 57344,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+              "quantized_rows": 14336,
+              "quantized_weight_elements": 1933312
+            }
+          }
+        },
+        "shortconv_periodic_gqa": {
+          "seeds": [
+            42,
+            43,
+            44
+          ],
+          "fp32_loss_mean": 4.453821869164592,
+          "fp32_loss_sample_sd": 0.008661408795526734,
+          "formats": {
+            "int8": {
+              "loss_mean": 4.453914041996466,
+              "loss_sample_sd": 0.008655697088624235,
+              "same_checkpoint_loss_delta_mean": 9.217283187397858e-05,
+              "same_checkpoint_loss_delta_sample_sd": 3.045347641087089e-05,
+              "bits_per_utf8_byte_delta_mean": 3.3837541776179e-05,
+              "bits_per_utf8_byte_delta_sample_sd": 1.1179766959010516e-05,
+              "estimated_model_payload_bytes": 2068480,
+              "fp32_scale_bytes": 61440,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+              "quantized_rows": 15360,
+              "quantized_weight_elements": 2000384
+            },
+            "int4": {
+              "loss_mean": 4.495155641527821,
+              "loss_sample_sd": 0.008202403974117957,
+              "same_checkpoint_loss_delta_mean": 0.04133377236322892,
+              "same_checkpoint_loss_delta_sample_sd": 0.0037314946290978807,
+              "bits_per_utf8_byte_delta_mean": 0.01517402927382309,
+              "bits_per_utf8_byte_delta_sample_sd": 0.0013698679191307787,
+              "estimated_model_payload_bytes": 1068544,
+              "fp32_scale_bytes": 61440,
+              "fp32_unquantized_bytes": 6656,
+              "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+              "quantized_rows": 15360,
+              "quantized_weight_elements": 2000384
+            }
+          }
+        }
+      },
+      "paired_dense_minus_hybrid": {
+        "fp32": {
+          "by_seed": [
+            {
+              "seed": 42,
+              "dense_minus_hybrid_nats_per_token": 0.07463626346223151
+            },
+            {
+              "seed": 43,
+              "dense_minus_hybrid_nats_per_token": 0.05320264183819745
+            },
+            {
+              "seed": 44,
+              "dense_minus_hybrid_nats_per_token": 0.08692808268754959
+            }
+          ],
+          "mean": 0.07158899599599285,
+          "sample_sd": 0.01706797349947805
+        },
+        "int8": {
+          "by_seed": [
+            {
+              "seed": 42,
+              "dense_minus_hybrid_nats_per_token": 0.07462375371226049
+            },
+            {
+              "seed": 43,
+              "dense_minus_hybrid_nats_per_token": 0.05316276153352906
+            },
+            {
+              "seed": 44,
+              "dense_minus_hybrid_nats_per_token": 0.08685990507002295
+            }
+          ],
+          "mean": 0.07154880677193749,
+          "sample_sd": 0.01705772096864406
+        },
+        "int4": {
+          "by_seed": [
+            {
+              "seed": 42,
+              "dense_minus_hybrid_nats_per_token": 0.07265028458842071
+            },
+            {
+              "seed": 43,
+              "dense_minus_hybrid_nats_per_token": 0.05577178773977831
+            },
+            {
+              "seed": 44,
+              "dense_minus_hybrid_nats_per_token": 0.08239289360892421
+            }
+          ],
+          "mean": 0.0702716553123744,
+          "sample_sd": 0.013469009887468231
+        }
+      }
+    }
+  },
+  "raw_validation_results": [
+    {
+      "variant": "dense_gqa",
+      "seed": 42,
+      "split": "validation",
+      "checkpoint_sha256": "fdc73fbf047715b414b84fda14f083a01b73381e6d1f7d0e18f19c304c903f68",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1297297.2014160156,
+        "tokens": 287492,
+        "utf8_bytes": 1148007,
+        "loss_nats_per_token": 4.512463656087876,
+        "perplexity": 91.14609475855674,
+        "bits_per_utf8_byte": 1.630307340497067,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.000279394444078207,
+            "scale_max": 0.004181431606411934,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1997312,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1297312.8969726562,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.512518250847523,
+            "perplexity": 91.15107099352981,
+            "bits_per_utf8_byte": 1.63032706502987,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 5.459475964730842e-05,
+          "bpb_delta_from_fp32": 1.9724532803078176e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.005069013684988022,
+            "scale_max": 0.07586311548948288,
+            "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1030656,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1308100.2783203125,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.550040621374899,
+            "perplexity": 94.63625249153719,
+            "bits_per_utf8_byte": 1.6438835168410886,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.037576965287023256,
+          "bpb_delta_from_fp32": 0.01357617634402164
+        }
+      }
+    },
+    {
+      "variant": "dense_gqa",
+      "seed": 43,
+      "split": "validation",
+      "checkpoint_sha256": "17cd8189e22e7c27f9a2cf45c8317d5d3d7d3034bbeb7b67c1ced3506422d84d",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1296072.9975585938,
+        "tokens": 287492,
+        "utf8_bytes": 1148007,
+        "loss_nats_per_token": 4.5082054372246665,
+        "perplexity": 90.75879991686438,
+        "bits_per_utf8_byte": 1.6287688892209515,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0003467079368419945,
+            "scale_max": 0.0032362353522330523,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1997312,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1296113.90625,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.508347732284724,
+            "perplexity": 90.77171536462971,
+            "bits_per_utf8_byte": 1.6288202989825826,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.00014229506005758452,
+          "bpb_delta_from_fp32": 5.1409761631093787e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.00629027234390378,
+            "scale_max": 0.05871455743908882,
+            "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1030656,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1307615.1352539062,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.548353120274325,
+            "perplexity": 94.47668838147456,
+            "bits_per_utf8_byte": 1.6432738398129643,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.04014768304965877,
+          "bpb_delta_from_fp32": 0.014504950592012733
+        }
+      }
+    },
+    {
+      "variant": "dense_gqa",
+      "seed": 44,
+      "split": "validation",
+      "checkpoint_sha256": "9801c7abbcabf5867b908cd08a8f39ac908c08f1bc8e8a2d773ac6c9a925e337",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1301276.9448242188,
+        "tokens": 287492,
+        "utf8_bytes": 1148007,
+        "loss_nats_per_token": 4.526306627051253,
+        "perplexity": 92.4166010036212,
+        "bits_per_utf8_byte": 1.6353086654707174,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0003713717160280794,
+            "scale_max": 0.003391563892364502,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1997312,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1301298.2573242188,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.526380759548853,
+            "perplexity": 92.42345233102319,
+            "bits_per_utf8_byte": 1.635335448790034,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 7.41324976001323e-05,
+          "bpb_delta_from_fp32": 2.6783319316603382e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.006737743970006704,
+            "scale_max": 0.06153265759348869,
+            "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1030656,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1312539.693359375,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.565482494675939,
+            "perplexity": 96.10895489023642,
+            "bits_per_utf8_byte": 1.649462509008648,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.039175867624686056,
+          "bpb_delta_from_fp32": 0.0141538435379307
+        }
+      }
+    },
+    {
+      "variant": "shortconv_periodic_gqa",
+      "seed": 42,
+      "split": "validation",
+      "checkpoint_sha256": "85944315fb2b750ae868a07af7fb3648f9461f4b0b65327f18933f05f27477eb",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1275300.7575683594,
+        "tokens": 287492,
+        "utf8_bytes": 1148007,
+        "loss_nats_per_token": 4.435952157167362,
+        "perplexity": 84.43247961768019,
+        "bits_per_utf8_byte": 1.602664512137827,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.00010965514229610562,
+            "scale_max": 0.0032623608130961657,
+            "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 2068480,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1275334.162109375,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.436068350108438,
+            "perplexity": 84.44229064578435,
+            "bits_per_utf8_byte": 1.6027064914686728,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.00011619294107578781,
+          "bpb_delta_from_fp32": 4.197933084593153e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0019894575234502554,
+            "scale_max": 0.05918854475021362,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1068544,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1286979.369140625,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.476574545172126,
+            "perplexity": 87.9329458609678,
+            "bits_per_utf8_byte": 1.6173409688142897,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.040622388004764254,
+          "bpb_delta_from_fp32": 0.014676456676462779
+        }
+      }
+    },
+    {
+      "variant": "shortconv_periodic_gqa",
+      "seed": 43,
+      "split": "validation",
+      "checkpoint_sha256": "e15e9cdc5f123a945b1eaf912d6bc9441898f7c363c114ec0c5549d7337743dc",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1282390.5700683594,
+        "tokens": 287492,
+        "utf8_bytes": 1148007,
+        "loss_nats_per_token": 4.460613060775115,
+        "perplexity": 86.54054745190028,
+        "bits_per_utf8_byte": 1.6115742464291531,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 9.068114741239697e-05,
+            "scale_max": 0.0031633006874471903,
+            "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 2068480,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1282380.8549804688,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.4605792682247465,
+            "perplexity": 86.53762307550292,
+            "bits_per_utf8_byte": 1.6115620375235267,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": -3.37925503686165e-05,
+          "bpb_delta_from_fp32": -1.2208905626476252e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0016452150885015726,
+            "scale_max": 0.05739131197333336,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1068544,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1293503.7309570312,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.499268609064013,
+            "perplexity": 89.95131765728996,
+            "bits_per_utf8_byte": 1.6255401038696462,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.03865554828889817,
+          "bpb_delta_from_fp32": 0.013965857440493057
+        }
+      }
+    },
+    {
+      "variant": "shortconv_periodic_gqa",
+      "seed": 44,
+      "split": "validation",
+      "checkpoint_sha256": "80018ea489146fd310df592da0b1fe47af71fbfa92ed6a500cd57a3538499053",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1276926.2202148438,
+        "tokens": 287492,
+        "utf8_bytes": 1148007,
+        "loss_nats_per_token": 4.441606097612607,
+        "perplexity": 84.91120790440091,
+        "bits_per_utf8_byte": 1.60470722346209,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.000123184421681799,
+            "scale_max": 0.0034045344218611717,
+            "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 2068480,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1276953.9523925781,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.441702560045421,
+            "perplexity": 84.91939904115068,
+            "bits_per_utf8_byte": 1.6047420743604648,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 9.64624328139152e-05,
+          "bpb_delta_from_fp32": 3.485089837473865e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0022349173668771982,
+            "scale_max": 0.06176798418164253,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1068544,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1289381.3725585938,
+            "tokens": 287492,
+            "utf8_bytes": 1148007,
+            "loss_nats_per_token": 4.4849295721571165,
+            "perplexity": 88.67070570651863,
+            "bits_per_utf8_byte": 1.620359555303137,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.043323474544509466,
+          "bpb_delta_from_fp32": 0.015652331841046863
+        }
+      }
+    }
+  ],
+  "raw_test_results": [
+    {
+      "variant": "dense_gqa",
+      "seed": 42,
+      "split": "test",
+      "checkpoint_sha256": "fdc73fbf047715b414b84fda14f083a01b73381e6d1f7d0e18f19c304c903f68",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1486335.4086914062,
+        "tokens": 328767,
+        "utf8_bytes": 1292013,
+        "loss_nats_per_token": 4.520938563454989,
+        "perplexity": 91.92183197599527,
+        "bits_per_utf8_byte": 1.659680454621403,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.000279394444078207,
+            "scale_max": 0.004181431606411934,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1997312,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1486370.7290039062,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.521045996112464,
+            "perplexity": 91.93170791317401,
+            "bits_per_utf8_byte": 1.6597198941933624,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.00010743265747503727,
+          "bpb_delta_from_fp32": 3.9439571959398734e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.005069013684988022,
+            "scale_max": 0.07586311548948288,
+            "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1030656,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1498748.662109375,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.558695556760183,
+            "perplexity": 95.4588778917101,
+            "bits_per_utf8_byte": 1.6735414135648512,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.03775699330519444,
+          "bpb_delta_from_fp32": 0.013860958943448187
+        }
+      }
+    },
+    {
+      "variant": "dense_gqa",
+      "seed": 43,
+      "split": "test",
+      "checkpoint_sha256": "17cd8189e22e7c27f9a2cf45c8317d5d3d7d3034bbeb7b67c1ced3506422d84d",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1484874.5092773438,
+        "tokens": 328767,
+        "utf8_bytes": 1292013,
+        "loss_nats_per_token": 4.516494992737543,
+        "perplexity": 91.51427698545206,
+        "bits_per_utf8_byte": 1.6580491766544585,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0003467079368419945,
+            "scale_max": 0.0032362353522330523,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1997312,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1484893.2788085938,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.516552083416504,
+            "perplexity": 91.51950174680097,
+            "bits_per_utf8_byte": 1.6580701351971778,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 5.709067896120246e-05,
+          "bpb_delta_from_fp32": 2.0958542719329287e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.00629027234390378,
+            "scale_max": 0.05871455743908882,
+            "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1030656,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1498429.72265625,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.557725448893137,
+            "perplexity": 95.36631738738386,
+            "bits_per_utf8_byte": 1.6731852775450375,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.04123045615559473,
+          "bpb_delta_from_fp32": 0.01513610089057904
+        }
+      }
+    },
+    {
+      "variant": "dense_gqa",
+      "seed": 44,
+      "split": "test",
+      "checkpoint_sha256": "9801c7abbcabf5867b908cd08a8f39ac908c08f1bc8e8a2d773ac6c9a925e337",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1492207.34375,
+        "tokens": 328767,
+        "utf8_bytes": 1292013,
+        "loss_nats_per_token": 4.5387990392892235,
+        "perplexity": 93.57834868796061,
+        "bits_per_utf8_byte": 1.6662372087635478,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0003713717160280794,
+            "scale_max": 0.003391563892364502,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1933312,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1997312,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1492204.525390625,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.538790466776243,
+            "perplexity": 93.57754648979024,
+            "bits_per_utf8_byte": 1.6662340617107754,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": -8.572512980364877e-06,
+          "bpb_delta_from_fp32": -3.1470527723787e-06
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 43,
+            "quantized_weight_elements": 1933312,
+            "quantized_rows": 14336,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.006737743970006704,
+            "scale_max": 0.06153265759348869,
+            "packed_weight_bytes_with_per_row_byte_alignment": 966656,
+            "fp32_scale_bytes": 57344,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1030656,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1505707.1235351562,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.579860884867266,
+            "perplexity": 97.50082942271565,
+            "bits_per_utf8_byte": 1.6813114110735388,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.041061845578042266,
+          "bpb_delta_from_fp32": 0.015074202309991014
+        }
+      }
+    },
+    {
+      "variant": "shortconv_periodic_gqa",
+      "seed": 42,
+      "split": "test",
+      "checkpoint_sha256": "85944315fb2b750ae868a07af7fb3648f9461f4b0b65327f18933f05f27477eb",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1461797.4682617188,
+        "tokens": 328767,
+        "utf8_bytes": 1292013,
+        "loss_nats_per_token": 4.446302299992757,
+        "perplexity": 85.31090591785542,
+        "bits_per_utf8_byte": 1.6322807574267622,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.00010965514229610562,
+            "scale_max": 0.0032623608130961657,
+            "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 2068480,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1461836.9013671875,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.446422242400203,
+            "perplexity": 85.32113892696623,
+            "bits_per_utf8_byte": 1.632324789449433,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.00011994240744606088,
+          "bpb_delta_from_fp32": 4.4032022670892346e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0019894575234502554,
+            "scale_max": 0.05918854475021362,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1068544,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1474863.6459960938,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.486045272171762,
+            "perplexity": 88.76969082275392,
+            "bits_per_utf8_byte": 1.6468707885028868,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.03974297217900524,
+          "bpb_delta_from_fp32": 0.014590031076124665
+        }
+      }
+    },
+    {
+      "variant": "shortconv_periodic_gqa",
+      "seed": 43,
+      "split": "test",
+      "checkpoint_sha256": "e15e9cdc5f123a945b1eaf912d6bc9441898f7c363c114ec0c5549d7337743dc",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1467383.236328125,
+        "tokens": 328767,
+        "utf8_bytes": 1292013,
+        "loss_nats_per_token": 4.463292350899345,
+        "perplexity": 86.77272558342833,
+        "bits_per_utf8_byte": 1.6385179701242818,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 9.068114741239697e-05,
+            "scale_max": 0.0031633006874471903,
+            "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 2068480,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1467415.1171875,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.463389321882975,
+            "perplexity": 86.78114042797165,
+            "bits_per_utf8_byte": 1.6385535691141677,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 9.697098362959622e-05,
+          "bpb_delta_from_fp32": 3.559898988592103e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0016452150885015726,
+            "scale_max": 0.05739131197333336,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1068544,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1480093.7993164062,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.501953661153359,
+            "perplexity": 90.19316617333608,
+            "bits_per_utf8_byte": 1.6527109126024924,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.03866131025401387,
+          "bpb_delta_from_fp32": 0.014192942478210568
+        }
+      }
+    },
+    {
+      "variant": "shortconv_periodic_gqa",
+      "seed": 44,
+      "split": "test",
+      "checkpoint_sha256": "80018ea489146fd310df592da0b1fe47af71fbfa92ed6a500cd57a3538499053",
+      "data_manifest_sha256": "f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef",
+      "tokenizer_sha256": "572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c",
+      "fp32": {
+        "negative_log_likelihood_nats": 1463628.2587890625,
+        "tokens": 328767,
+        "utf8_bytes": 1292013,
+        "loss_nats_per_token": 4.451870956601674,
+        "perplexity": 85.78729825951443,
+        "bits_per_utf8_byte": 1.6343250653514547,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+      },
+      "formats": {
+        "int8": {
+          "bits": 8,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -127,
+              127
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.000123184421681799,
+            "scale_max": 0.0034045344218611717,
+            "packed_weight_bytes_with_per_row_byte_alignment": 2000384,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 2068480,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1463647.8549804688,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.45193056170622,
+            "perplexity": 85.79241177279016,
+            "bits_per_utf8_byte": 1.6343469469642264,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 5.960510454627865e-05,
+          "bpb_delta_from_fp32": 2.1881612771723624e-05
+        },
+        "int4": {
+          "bits": 4,
+          "quantization": {
+            "rounding": "nearest, ties-to-even",
+            "symmetric": true,
+            "scale": "max_abs / qmax per output row; scale 1 for all-zero rows",
+            "code_range": [
+              -7,
+              7
+            ],
+            "compute": "dequantized weights and activations remain FP32 in MLX; weight-only quality measurement",
+            "quantized_tensors": 39,
+            "quantized_weight_elements": 2000384,
+            "quantized_rows": 15360,
+            "zero_rows_using_scale_one": 0,
+            "clipped_values_before_saturation": 0,
+            "scale_min": 0.0022349173668771982,
+            "scale_max": 0.06176798418164253,
+            "packed_weight_bytes_with_per_row_byte_alignment": 1000448,
+            "fp32_scale_bytes": 61440,
+            "fp32_unquantized_tensors": 13,
+            "fp32_unquantized_elements": 1664,
+            "fp32_unquantized_bytes": 6656,
+            "estimated_model_payload_bytes": 1068544,
+            "packing_assumption": "each quantized row is byte-aligned; INT4 odd-width rows round up to the next byte"
+          },
+          "metrics": {
+            "negative_log_likelihood_nats": 1478619.0590820312,
+            "tokens": 328767,
+            "utf8_bytes": 1292013,
+            "loss_nats_per_token": 4.4974679912583415,
+            "perplexity": 89.78949544677141,
+            "bits_per_utf8_byte": 1.6510641796185888,
+            "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens"
+          },
+          "loss_delta_from_fp32_nats_per_token": 0.045597034656667645,
+          "bpb_delta_from_fp32": 0.016739114267134036
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Three paired seeds from one short-context WikiText configuration; not a general architecture claim.",
+    "Quantized weights are dequantized and evaluated with FP32 compute on MLX; no integer inference, bit-exact N64, latency, or total resident-memory result.",
+    "Estimated model payload is not a full fit check for 4 MiB or 8 MiB hardware."
+  ]
+}

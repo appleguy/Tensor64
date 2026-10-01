@@ -315,5 +315,7 @@
   "learning_rate_schedule": "linear warmup over steps 1..100 then cosine decay to zero at step 4883",
   "dataset_license": "CC BY-SA 3.0 (dataset card also lists GFDL)",
   "normalizer": null,
-  "pre_tokenizer": "isolated CRLF/LF followed by ByteLevel(add_prefix_space=False)"
+  "pre_tokenizer": "isolated CRLF/LF followed by ByteLevel(add_prefix_space=False)",
+  "quantization_results_file": "miniature-quantization-results-2026-09-30.json",
+  "quantizer_script_sha256": "e262ed60442152ac337d5741876c31a75f7c43bb1056ee39e0060d50a9e4a527"
 }

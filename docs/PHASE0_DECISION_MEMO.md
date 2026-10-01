@@ -1,7 +1,7 @@
 # Tensor64 Phase 0 gate 2 — packed arithmetic and complete-block evidence
 
 **Date:** 2026-09-30  
-**Decision:** keep the production architecture and runtime shortlist open; advance short-convolution/periodic GQA as the provisional matched-miniature lead while retaining dense GQA as the control; close bounded decoder selection; retain CPU FP32 per-row scales as the reference; proceed to quantized-miniature and physical-calibration evidence.
+**Decision:** keep the production architecture and runtime shortlist open; advance short-convolution/periodic GQA as the provisional matched-miniature lead while retaining dense GQA as the control; close bounded decoder selection; retain CPU FP32 per-row scales as the reference; proceed from completed weight-only retention to representative packed-weight execution and physical calibration.
 **Evidence boundary:** the N64 timing in this memo is Ares v148 guest-counter data on native macOS/arm64. No physical N64 or SummerCart64 calibration is recorded.
 
 ## Gate 1 result: matched tiled INT8 GEMV
@@ -60,8 +60,8 @@ The earlier Sol review requested a bounded vector-based nibble decoder experimen
 
 | Candidate | Current role | Evidence still needed |
 |---|---|---|
-| Deep/thin dense GQA Transformer | Matched miniature control; predictable dense matrix stream and bounded short-context KV | Quantization retention, attention/prompt schedule, and calibrated cost |
-| Short-convolution + periodic GQA | Provisional lead in the 3-seed WikiText mini-comparison; lower estimated state than dense while retaining periodic attention | Quantization retention, larger-context/corpus generalization, memory/traffic, and calibrated cost |
+| Deep/thin dense GQA Transformer | Matched miniature control; predictable dense matrix stream and bounded short-context KV | Representative packed-weight execution, attention/prompt schedule, and calibrated cost |
+| Short-convolution + periodic GQA | Provisional lead in the 3-seed WikiText mini-comparison; lower estimated state than dense while retaining periodic attention; weight-only INT8/INT4 retention preserves the lead in all three test pairs | Larger-context/corpus generalization, representative packed-weight execution, memory/traffic, and calibrated cost |
 | Tiny sparse model | Storage/routing control, not a presumed winner | Much smaller active footprint; real prefetch lead and hidden page-fetch cost |
 | Mamba2/DeltaNet descendants | Research control only | A reduced recurrent state and efficient update; published-size states are not a direct fit |
 
@@ -94,16 +94,16 @@ The following claims remain unproven:
 - Whether scales and full-block movement can recover the packed format's measured Ares slowdown while retaining useful quantization quality.
 - Whether a trained multi-layer model and its one-format working set fit the target's 4 MiB or 8 MiB memory budget; the synthetic reference block alone does not answer this.
 - Whether PI/SC64 transfer overlaps useful RSP work; neither Ares nor the inspected CEN64 PI model predicts this full path.
-- Whether the hybrid's matched-miniature quality lead holds after quantization and at larger contexts or on broader data, and whether the estimated state reduction translates to measured decode cost.
+- Whether the hybrid's matched-miniature lead generalizes beyond three seeds and weight-only dequantized-FP32 evaluation, and whether its estimated state reduction translates to measured decode cost.
 
-The native benchmark does not yet have physical N64+SummerCart64 calibration. Miniature quality evidence now favors the hybrid configuration, but no quantized model has been fit or timed on hardware. Keep the shortlist open and defer runtime selection until these gaps are addressed.
+The native benchmark does not yet have physical N64+SummerCart64 calibration. The hybrid lead survives the miniature weight-only INT8/INT4 retention check, but no integer-quantized model has yet been executed or timed on N64. Keep the shortlist open and defer runtime selection until these gaps are addressed.
 
 ## Next actions
 
-1. Quantize the matched-miniature checkpoints and measure held-out quality retention; then feed representative activation traces into INT4/INT8 kernel fixtures and add tie, clipping, zero-vector, and range-boundary cases.
-2. Measure one-format resident memory and true peak RDRAM with the intended deployment layout; the current allocator snapshot includes both representations.
-3. Profile projection/unpack costs before considering fixed-point or groupwise scales. Revisit group64/group32 only if representative quality, activation range, or measured cost justifies them.
+1. Feed representative miniature activation traces through packed INT4/INT8 kernel fixtures; include tie, clipping, zero-vector, and range-boundary cases and compare against the ordered FP32 reference.
+2. Measure one-format resident memory and true peak RDRAM with the intended deployment layout; include code, scales, activations, state, scratch, and staging while excluding the unused format.
+3. Measure complete-block latency and projection/unpack costs before considering fixed-point or groupwise scales. Revisit group64/group32 only if representative quality, activation range, or measured cost justifies them.
 4. If physical N64+Expansion Pak+SummerCart64 are available, run the same ROM and calibrate console execution, SD staging, PI reads, and useful overlap separately from Ares.
-5. Advance the hybrid and dense control through quantized quality and calibrated cost. Add a capacity-matched dense control only if isolating mixer effects becomes necessary; keep tiny sparse MoE as a separate storage/routing control.
-6. Use GPT-6.1 Sol Medium to review distilled foundational choices. Ask for Astra/higher reasoning if a fixed-point limb/bounds proof becomes necessary or final quality, memory, and calibrated hardware results conflict.
-7. Select architecture and runtime only when quantized miniature quality, deployment memory/cost, and physical calibration evidence supports that decision.
+5. Advance the hybrid and dense control through representative packed-weight execution and calibrated cost. Add a capacity-matched dense control only if isolating mixer effects becomes necessary; keep tiny sparse MoE as a separate storage/routing control.
+6. Use GPT-6.1 Sol Medium to review distilled foundational choices. Its current quantization review found no need for Astra; ask for higher reasoning if a fixed-point limb/bounds proof becomes necessary or final quality, memory, and calibrated hardware results conflict.
+7. Select architecture and runtime only when representative quantized execution, deployment memory/cost, and physical calibration evidence supports that decision.

@@ -19,7 +19,7 @@ Both models use pre-norm residual blocks, RoPE for attention, tied input/output 
 
 The architectural parameter formulas give 1,934,976 trainable parameters for dense GQA and 2,002,048 for the hybrid, a 3.5% difference including the tied 8K embedding/output table and norm vectors. Excluding the embedding table and final norm, the hybrid has about 7.6% more parameters. Its mixer submodules have about 22.7% more parameters, so this is a controlled mixer-family comparison at nearly equal total size, not equal mixer parameters or compute. The scripts record the actual MLX parameter count for each run.
 
-At context 128, the FP16 state estimate is 192 KiB of KV for dense GQA. The hybrid uses 64 KiB of KV plus 2 KiB of convolution history, 66 KiB total. These are shape-derived state sizes, not measured N64 allocation or throughput. The models' ideal four-bit weight payloads are about 0.97 MB and 1.00 MB before scales, padding, activations, code, and runtime memory. The current Ares complete-block capture found its tested packed INT4 kernel slower than widened INT8, so quantized quality and N64 execution cost will be measured separately.
+At context 128, the FP16 state estimate is 192 KiB of KV for dense GQA. The hybrid uses 64 KiB of KV plus 2 KiB of convolution history, 66 KiB total. These are shape-derived state sizes, not measured N64 allocation or throughput. Fixed per-row weight-only evaluation measured INT8 retention near zero loss change and about +0.04 nats/token for INT4 on both variants. Estimated INT4 payloads, including row scales and per-row padding, are 1,030,656 B dense and 1,068,544 B hybrid. The Ares complete-block capture found its tested packed INT4 kernel slower than widened INT8, so the next gate measures traced model quality, total resident memory, and complete-block execution with packed weights.
 
 ## Data and tokenizer
 
@@ -92,4 +92,4 @@ Measure validation retention first, then run the same frozen quantizer on test:
 
 ## Status
 
-The seed-42 pilot, three paired full validation runs, and held-out test evaluation are complete. See [`docs/PHASE0_MINIATURE_RESULTS.md`](../../docs/PHASE0_MINIATURE_RESULTS.md) for provenance and results. The hybrid is the provisional lead for quantization and N64 feasibility work; no final architecture has been selected.
+The seed-42 pilot, three paired full runs, held-out test evaluation, and fixed INT8/INT4 weight-only validation/test runs are complete. See [`docs/PHASE0_MINIATURE_RESULTS.md`](../../docs/PHASE0_MINIATURE_RESULTS.md) for provenance and results. The hybrid is the provisional lead for packed-weight N64 feasibility work; dense remains the control and no final architecture has been selected.

@@ -2,9 +2,9 @@
 
 **Date:** 2026-09-30
 
-**Status:** three paired full runs and held-out test evaluation complete; hybrid advances provisionally for quantization and N64 feasibility work; no production architecture selected.
+**Status:** three paired full runs, held-out test, and fixed weight-only INT8/INT4 retention evaluations complete; hybrid advances provisionally to packed-weight N64 feasibility with dense GQA retained as control; no production architecture selected.
 
-**Source revisions:** [pilot trainer `bacee7e`](https://github.com/appleguy/Tensor64/commit/bacee7e9c57c364ba0c3dbdf0411def8013afe86), [full trainer `3f7bf9d`](https://github.com/appleguy/Tensor64/commit/3f7bf9dd23c2285da5cd0e3961234f3e71f15d7b), [checkpoint evaluator `3d415e2`](https://github.com/appleguy/Tensor64/commit/3d415e2)
+**Source revisions:** [pilot trainer `bacee7e`](https://github.com/appleguy/Tensor64/commit/bacee7e9c57c364ba0c3dbdf0411def8013afe86), [full trainer `3f7bf9d`](https://github.com/appleguy/Tensor64/commit/3f7bf9dd23c2285da5cd0e3961234f3e71f15d7b), [checkpoint evaluator `3d415e2`](https://github.com/appleguy/Tensor64/commit/3d415e2), [frozen per-row quantizer `a39eb81`](https://github.com/appleguy/Tensor64/commit/a39eb81)
 
 ## Seed-42 pilot
 
@@ -43,7 +43,7 @@ The small initial loss difference and later shared-schedule improvement are cons
 - Dense checkpoint SHA-256: `ef20410d75940e140be6937ac7b512b263f8c71b6d350255944a059066907a52`.
 - Hybrid checkpoint SHA-256: `5d8e6714e872e6f6aa5798d703b2ba9829936cb38e7e868e95649d4c8801122c`.
 
-The full-run and evaluator hashes, all six checkpoint hashes, paired seeds, schedule hashes, and per-seed validation/test metrics are recorded in [machine-readable results](research/miniature-results-2026-09-30.json). The evaluation script strict-loads each final checkpoint and verifies its hash and tokenizer identity before scoring.
+The full-run and evaluator hashes, all six checkpoint hashes, paired seeds, schedule hashes, and per-seed validation/test metrics are recorded in [machine-readable results](research/miniature-results-2026-09-30.json). Full per-seed quantization output and derived summaries are in the [machine-readable quantization record](research/miniature-quantization-results-2026-09-30.json). The evaluation scripts strict-load each final checkpoint and verify its hash and tokenizer identity before scoring.
 
 Raw data, checkpoints, schedules, and full logs remain local and ignored by Git. The data and run scripts are in [`experiments/miniature/`](../experiments/miniature/); use the manifest and checkpoint hashes above to match this record.
 
@@ -68,8 +68,25 @@ The hybrid has lower validation and test loss in all three pairs. Its mean held-
 
 GPT-6.1 Sol Medium reviewed both the pilot and full-pair summaries. It recommends advancing this hybrid configuration as the provisional lead for quantization and N64 feasibility work, with dense GQA retained as the control. This is evidence about the two tested configurations under the fixed WikiText/token budget/evaluation setup—not a general architecture claim or proof that the mixer change alone caused the gain.
 
+## Weight-only quantization retention
+
+The frozen per-row quantizer was run on validation first and then, unchanged, on held-out test. Every rank-2 weight tensor was quantized per output row; one-dimensional RMSNorm vectors and row scales remain FP32. INT8 uses symmetric codes `[-127,127]`, INT4 uses `[-7,7]`, and both use max-absolute row scaling with ties-to-even rounding. Evaluation dequantizes weights and keeps all activations and computation in FP32 on MLX. Thus this measures weight-only quality retention and estimated weight payload, not integer inference, bit-exact N64 behavior, latency, or total resident memory.
+
+Values below are mean NLL across three seeds. FP32 columns show sample standard deviation across seeds in parentheses; quantized columns show mean NLL and the mean same-checkpoint increase over FP32, with the sample SD of that paired increase in parentheses.
+
+| Split | Variant | FP32 NLL | INT8 NLL (mean Δ from FP32) | INT4 NLL (mean Δ from FP32) |
+|---|---|---:|---:|---:|
+| Validation | Dense GQA | 4.51566 (0.00946) | 4.51575 (+0.00009 ± 0.00005) | 4.55463 (+0.03897 ± 0.00130) |
+| Validation | Shortconv + periodic GQA | 4.44606 (0.01292) | 4.44612 (+0.00006 ± 0.00008) | 4.48692 (+0.04087 ± 0.00234) |
+| Test | Dense GQA | 4.52541 (0.01181) | 4.52546 (+0.00005 ± 0.00006) | 4.56543 (+0.04002 ± 0.00196) |
+| Test | Shortconv + periodic GQA | 4.45382 (0.00866) | 4.45391 (+0.00009 ± 0.00003) | 4.49516 (+0.04133 ± 0.00373) |
+
+Estimated weight payload is 1,997,312 B (INT8) and 1,030,656 B (INT4) for dense GQA; for the hybrid it is 2,068,480 B (INT8) and 1,068,544 B (INT4). These estimates include byte-aligned packed rows, FP32 row scales, and the unquantized FP32 norm vectors. They exclude code, activations, recurrent/KV state, scratch, allocator overhead, and other runtime memory.
+
+The hybrid's paired dense-minus-hybrid mean test advantage is +0.07159 nats/token in FP32, +0.07155 in INT8, and +0.07027 in INT4; every seed pair favors the hybrid in all three formats. INT4 retains about 98.2% of the FP32 mean test gap, while adding roughly 0.04 nats/token to both configurations. This is three paired seeds from one short-context WikiText setup, with unequal mixer parameter counts; it does not establish general architecture superiority. GPT-6.1 Sol Medium reviewed the distilled results and recommends advancing the hybrid provisionally to packed-weight N64 feasibility while retaining dense as the control. It judged Astra unnecessary for this gate; new implementation and hardware evidence are the limiting factors.
+
 ## Interpretation and next gate
 
 This is a near-equal-total-parameter configuration comparison, not a matched-compute or equal-mixer-parameter comparison. The hybrid has 3.47% more total parameters, 7.57% more non-embedding parameters, and 22.74% more mixer parameters. Its lower losses cannot be assigned solely to the convolution/attention mix. The estimated 65.6% smaller recurrent/KV state excludes weights, temporary activations, code, and measured runtime cost.
 
-The next gate is quantization-retention and deployment-cost comparison using these checkpoints, with matched dense controls and the same numerical contract. Measure one-format weights, peak memory, inference cost, and representative decode kernels; retain Ares as exploratory and seek physical N64+Expansion Pak+SummerCart64 calibration. Do not finalize architecture or runtime until those results are considered with this limited language-quality evidence.
+The next gate is representative packed-weight execution using the miniature checkpoints and activation traces, with matched dense controls and the same numerical contract. Measure one-format resident memory, scale and epilogue costs, complete-block latency, and numerical agreement with the host reference. Use Ares for screening and seek physical N64+Expansion Pak+SummerCart64 calibration. Do not finalize architecture or runtime until these deployment results are considered with this limited language-quality evidence.
