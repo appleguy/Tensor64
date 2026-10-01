@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import platform
+import subprocess
 import time
 
 import mlx.core as mx
@@ -19,6 +20,7 @@ import numpy as np
 import tokenizers
 from mlx.utils import tree_flatten
 
+import model as model_module
 from model import MiniatureLM, model_config, parameter_count, state_bytes
 
 
@@ -30,12 +32,27 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def get_data(data_dir: Path, vocab: int, split: str) -> tuple[np.ndarray, np.ndarray]:
-    prefix = data_dir / f"wikitext103-{split}-{vocab}"
-    return (
-        np.load(prefix.with_suffix(".ids.npy"), mmap_mode="r", allow_pickle=False),
-        np.load(prefix.with_suffix(".byte_lengths.npy"), mmap_mode="r", allow_pickle=False),
-    )
+def get_data(
+    data_dir: Path, vocab: int, split: str, manifest: dict
+) -> tuple[np.ndarray, np.ndarray]:
+    record = manifest["splits"][split]
+    ids_path = data_dir / record["ids_file"]
+    bytes_path = data_dir / record["byte_lengths_file"]
+    if file_sha256(ids_path) != record["ids_sha256"]:
+        raise ValueError(f"{split} token-array hash differs from the data manifest")
+    if file_sha256(bytes_path) != record["byte_lengths_sha256"]:
+        raise ValueError(f"{split} byte-array hash differs from the data manifest")
+    tokens = np.load(ids_path, mmap_mode="r", allow_pickle=False)
+    token_bytes = np.load(bytes_path, mmap_mode="r", allow_pickle=False)
+    if tokens.ndim != 1 or token_bytes.shape != tokens.shape:
+        raise ValueError(f"{split} token IDs and byte lengths have incompatible shapes")
+    if tokens.size == 0 or int(tokens.max()) >= vocab:
+        raise ValueError(f"{split} token IDs are empty or outside vocabulary size {vocab}")
+    if int(token_bytes.min()) < 1:
+        raise ValueError(f"{split} contains a non-positive token byte length")
+    if int(token_bytes.sum()) != record["token_utf8_bytes"]:
+        raise ValueError(f"{split} token byte total differs from the data manifest")
+    return tokens, token_bytes
 
 
 def load_or_make_schedule(
@@ -52,6 +69,8 @@ def load_or_make_schedule(
         starts = np.load(path, mmap_mode="r", allow_pickle=False)
         if starts.shape != shape:
             raise ValueError(f"existing schedule shape {starts.shape} does not match {shape}")
+        if np.any(starts < 0):
+            raise ValueError("existing schedule contains negative token offsets")
         if int(starts.max()) + context >= token_count:
             raise ValueError("existing schedule indexes beyond the current training split")
         return starts
@@ -77,12 +96,9 @@ def evaluate(
     tokens: np.ndarray,
     token_bytes: np.ndarray,
     context: int,
-    stride: int,
     batch_windows: int,
 ) -> dict[str, float | int]:
-    """Score every next-token target once with a 128-token sliding context."""
-    if stride <= 0 or context <= stride:
-        raise ValueError("evaluation requires 0 < stride < context")
+    """Score each next-token target once in fixed-size, non-overlapping blocks."""
     last_target = len(tokens) - 1
     if last_target < 1:
         raise ValueError("evaluation split needs at least two tokens")
@@ -90,29 +106,8 @@ def evaluate(
     nll = 0.0
     targets = 0
     utf8_bytes = 0
-    target_start = 1
-    while target_start <= last_target:
-        target_count = min(stride, last_target - target_start + 1)
-        input_start = max(0, target_start - stride - 1)
-        input_ids = np.zeros(context, dtype=np.int32)
-        available = min(context, len(tokens) - input_start)
-        input_ids[:available] = tokens[input_start : input_start + available]
-        labels = np.zeros(context, dtype=np.int32)
-        byte_labels = np.zeros(context, dtype=np.int64)
-        mask = np.zeros(context, dtype=np.float32)
-        output_offset = target_start - (input_start + 1)
-        labels[output_offset : output_offset + target_count] = tokens[
-            target_start : target_start + target_count
-        ]
-        byte_labels[output_offset : output_offset + target_count] = token_bytes[
-            target_start : target_start + target_count
-        ]
-        mask[output_offset : output_offset + target_count] = 1.0
-        windows.append((input_ids, labels, byte_labels, mask))
-        target_start += stride
-
-    for offset in range(0, len(windows), batch_windows):
-        batch = windows[offset : offset + batch_windows]
+    def score_batch(batch):
+        nonlocal nll, targets, utf8_bytes
         inputs = mx.array(np.stack([row[0] for row in batch]))
         labels = mx.array(np.stack([row[1] for row in batch]))
         masks = mx.array(np.stack([row[3] for row in batch]))
@@ -121,13 +116,35 @@ def evaluate(
         nll += float(mx.sum(losses * masks).item())
         targets += int(sum(row[3].sum() for row in batch))
         utf8_bytes += int(sum(row[2].sum() for row in batch))
+
+    target_start = 1
+    while target_start <= last_target:
+        target_count = min(context, last_target - target_start + 1)
+        input_start = target_start - 1
+        input_ids = np.zeros(context, dtype=np.int32)
+        input_ids[:target_count] = tokens[input_start : input_start + target_count]
+        labels = np.zeros(context, dtype=np.int32)
+        byte_labels = np.zeros(context, dtype=np.int64)
+        mask = np.zeros(context, dtype=np.float32)
+        labels[:target_count] = tokens[target_start : target_start + target_count]
+        byte_labels[:target_count] = token_bytes[target_start : target_start + target_count]
+        mask[:target_count] = 1.0
+        windows.append((input_ids, labels, byte_labels, mask))
+        if len(windows) == batch_windows:
+            score_batch(windows)
+            windows.clear()
+        target_start += context
+    if windows:
+        score_batch(windows)
+    mean_nll = nll / targets
     return {
         "negative_log_likelihood_nats": nll,
         "tokens": targets,
         "utf8_bytes": utf8_bytes,
-        "loss_nats_per_token": nll / targets,
-        "perplexity": math.exp(min(nll / targets, 80.0)),
+        "loss_nats_per_token": mean_nll,
+        "perplexity": math.exp(mean_nll),
         "bits_per_utf8_byte": nll / math.log(2.0) / utf8_bytes,
+        "evaluation_context_policy": "non-overlapping target blocks; each input block has up to context preceding tokens",
     }
 
 
@@ -145,6 +162,11 @@ def main() -> None:
     parser.add_argument("--eval-every", type=int, default=500)
     parser.add_argument("--eval-batch-windows", type=int, default=16)
     parser.add_argument("--vocab-size", type=int, default=8192)
+    parser.add_argument(
+        "--eval-test",
+        action="store_true",
+        help="evaluate test after training; reserve this for frozen full runs",
+    )
     args = parser.parse_args()
     if args.context != 128:
         raise ValueError("the current matched miniature architecture is fixed at context 128")
@@ -160,19 +182,24 @@ def main() -> None:
         / f"seed-{args.seed:04d}"
         / f"tokens-{consumed_tokens}"
     )
+    if output_dir.exists() and any(output_dir.iterdir()):
+        raise FileExistsError(f"run output directory is not empty: {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
-    if (output_dir / "summary.json").exists():
-        raise FileExistsError(f"completed output already exists: {output_dir}")
     data_manifest_path = data_dir / f"wikitext103-manifest-{args.vocab_size}.json"
     data_manifest = json.loads(data_manifest_path.read_text(encoding="utf-8"))
     if data_manifest["vocab_size"] != args.vocab_size:
         raise ValueError("data manifest vocab size differs from the requested model")
-    train_tokens, _ = get_data(data_dir, args.vocab_size, "train")
-    valid_tokens, valid_bytes = get_data(data_dir, args.vocab_size, "valid")
-    test_tokens, test_bytes = get_data(data_dir, args.vocab_size, "test")
+    tokenizer_path = data_dir / data_manifest["tokenizer"]
+    if file_sha256(tokenizer_path) != data_manifest["tokenizer_sha256"]:
+        raise ValueError("tokenizer file hash differs from the data manifest")
+    train_tokens, _ = get_data(data_dir, args.vocab_size, "train", data_manifest)
+    valid_tokens, valid_bytes = get_data(data_dir, args.vocab_size, "valid", data_manifest)
+    test_data = (
+        get_data(data_dir, args.vocab_size, "test", data_manifest) if args.eval_test else None
+    )
 
     schedule_name = (
-        f"bpe-{data_manifest['tokenizer_sha256'][:10]}-seed-{args.seed:04d}"
+        f"data-{data_manifest['splits']['train']['ids_sha256'][:10]}-seed-{args.seed:04d}"
         f"-steps-{args.steps}-batch-{args.batch_size}-ctx-{args.context}.npy"
     )
     schedule_path = output_root / "schedules" / schedule_name
@@ -191,6 +218,29 @@ def main() -> None:
     model = MiniatureLM(cfg)
     mx.eval(model.parameters())
     params = parameter_count(model)
+    source_paths = {
+        "train.py": Path(__file__).resolve(),
+        "model.py": Path(model_module.__file__).resolve(),
+        "prepare_data.py": Path(__file__).resolve().with_name("prepare_data.py"),
+    }
+    source_hashes = {name: file_sha256(path) for name, path in source_paths.items()}
+    project_root = Path(__file__).resolve().parents[2]
+    git_revision = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=project_root,
+        check=False,
+        capture_output=True,
+        text=True,
+    ).stdout.strip() or None
+    git_dirty = bool(
+        subprocess.run(
+            ["git", "status", "--short"],
+            cwd=project_root,
+            check=False,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    )
     optimizer = optim.AdamW(
         learning_rate=args.learning_rate,
         weight_decay=0.1,
@@ -224,13 +274,21 @@ def main() -> None:
         "weight_decay": 0.1,
         "data_manifest_sha256": file_sha256(data_manifest_path),
         "tokenizer_sha256": data_manifest["tokenizer_sha256"],
+        "train_token_ids_sha256": data_manifest["splits"]["train"]["ids_sha256"],
         "batch_schedule_sha256": schedule_sha256,
         "batch_schedule": str(schedule_path),
+        "source_sha256": source_hashes,
+        "git_revision": git_revision,
+        "git_dirty_at_run_start": git_dirty,
         "python": platform.python_version(),
         "numpy": np.__version__,
         "mlx": mx.__version__,
         "tokenizers": tokenizers.__version__,
         "device": str(mx.default_device()),
+    }
+    run_config["evaluation"] = {
+        "target_policy": "non-overlapping blocks of up to context targets; each input block starts at the preceding token",
+        "test_evaluated": args.eval_test,
     }
     (output_dir / "config.json").write_text(json.dumps(run_config, indent=2) + "\n")
     history_path = output_dir / "history.jsonl"
@@ -247,7 +305,6 @@ def main() -> None:
         valid_tokens,
         valid_bytes,
         args.context,
-        args.context // 2,
         args.eval_batch_windows,
     )
     record(0, {"split": "valid", **initial_eval})
@@ -280,20 +337,20 @@ def main() -> None:
                 valid_tokens,
                 valid_bytes,
                 args.context,
-                args.context // 2,
                 args.eval_batch_windows,
             )
             record(step + 1, {"split": "valid", **metrics})
 
-    test_metrics = evaluate(
-        model,
-        test_tokens,
-        test_bytes,
-        args.context,
-        args.context // 2,
-        args.eval_batch_windows,
-    )
-    record(args.steps, {"split": "test", **test_metrics})
+    if test_data is not None:
+        test_tokens, test_bytes = test_data
+        test_metrics = evaluate(
+            model,
+            test_tokens,
+            test_bytes,
+            args.context,
+            args.eval_batch_windows,
+        )
+        record(args.steps, {"split": "test", **test_metrics})
     weights_path = output_dir / "model.safetensors"
     mx.save_safetensors(str(weights_path), dict(tree_flatten(model.parameters())))
     run_config["checkpoint"] = str(weights_path)
