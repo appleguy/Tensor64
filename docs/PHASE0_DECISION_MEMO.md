@@ -86,6 +86,12 @@ The operands are deterministic synthetic values. INT8 source weights are constru
 
 The current linked RSP data image is 3,712/4,096 bytes, leaving 384 bytes; this is a constraint, not assumed scratch space. The host command constructors reject row counts not divisible by their RSP tile sizes. Sol Medium reviewed the preceding scale gate and favored FP32 per-row scales for the reference. If future full-block data justify fixed-point, the proposed first candidate uses one existing row tile, an explicit shared int16 output scale, a signed-16-bit multiplier, full int32 dot multiplication via 16-bit limbs, ties-to-even for negative values, saturation after rounding, and checked scale/bias bounds. Eight rows of metadata plus 64-bit bias containers require 96 bytes before alignment; the actual linked DMEM layout and all metadata transfers must be counted. No fixed-point implementation is selected now.
 
+## Matched miniature FFN traces captured
+
+The post-fix ROM now runs the six frozen dense/hybrid checkpoints on representative WikiText validation FFN inputs under Ares v148 with both 4 MiB and 8 MiB RDRAM. Each configuration completes 1,152 trace records and reads the complete 6,839,040-byte asset; every integer dot agrees with its oracle, with zero Ares cache/memory warnings. Median block time is about 591k ticks for INT4 and 261k ticks for widened INT8; the two RDRAM maps differ by less than 0.02% in these Ares medians.
+
+Reports: [4 MiB](../benchmarks/n64/results/ares-v148-native-macos-arm64-miniature-traces-4m-post-fix-2026-10-01.md), [8 MiB](../benchmarks/n64/results/ares-v148-native-macos-arm64-miniature-traces-8m-post-fix-2026-10-01.md). Both preserve the [exact ROM](../benchmarks/n64/results/tensor64-bench-miniature-traces-2026-10-01.z64) and [trace asset](../benchmarks/n64/results/tensor64-miniature-traces-2026-10-01.bin). These are emulator guest counters for traced FFN blocks only; they do not establish attention/state cost, whole-model memory fit, token latency, physical N64 timing, or an architecture/runtime choice. The sampled activations contained no explicit all-zero, tie, clipping, or range-boundary cases.
+
 ## Hardware and architecture decision boundary
 
 The following claims remain unproven:
@@ -120,7 +126,7 @@ Keep the architecture, tokenizer, model size, precision, and product-quality cla
 
 ## Next actions
 
-1. Complete the model-derived activation trace run and check packed INT8/INT4 outputs against the ordered host reference, including ties, clipping, zero vectors, and range boundaries.
+1. Add explicit tie-to-even, saturation, all-zero-vector, and range-boundary fixtures to the matched traces; compare packed INT4 and widened-INT8 complete FFN outputs against the ordered host reference.
 2. Build the first prompt-to-16-token hybrid decoder path. Measure one-format resident memory and peak RDRAM, including code, scales, activations, state, scratch, and staging; exclude the unused format.
 3. Record per-token end-to-end Ares timings and compare them with the 10-second working budget. Measure complete-block latency and unpack costs before considering fixed-point or groupwise scales.
 4. If physical N64+Expansion Pak+SummerCart64 are available, run the same ROM and calibrate console execution, SD staging, PI reads, and useful overlap separately from Ares.

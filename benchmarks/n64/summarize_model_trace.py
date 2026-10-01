@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
+import shlex
 import statistics
 from collections import defaultdict
 from pathlib import Path
@@ -64,7 +65,12 @@ def read_records(log: Path) -> tuple[list[str], dict[str, list[list[str]]]]:
     return lines, records
 
 
-def make_report(log: Path, rom: Path, trace_asset: Path | None) -> str:
+def make_report(
+    log: Path,
+    rom: Path,
+    trace_asset: Path | None,
+    launch_settings: list[str],
+) -> str:
     lines, records = read_records(log)
     starts = records.get("START", [])
     if not starts:
@@ -143,6 +149,18 @@ def make_report(log: Path, rom: Path, trace_asset: Path | None) -> str:
         and actual_count == expected_records
         and file_pos == file_size == asset_bytes
     )
+    reproduce = [
+        "python3",
+        "benchmarks/n64/summarize_model_trace.py",
+        str(log),
+        "--rom",
+        str(rom),
+    ]
+    if trace_asset:
+        reproduce.extend(("--trace-asset", str(trace_asset)))
+    for setting in launch_settings:
+        reproduce.extend(("--launch-setting", setting))
+    reproduce_command = " ".join(shlex.quote(part) for part in reproduce)
 
     out = [
         "# Trained miniature FFN trace benchmark — Ares native macOS/arm64",
@@ -153,6 +171,7 @@ def make_report(log: Path, rom: Path, trace_asset: Path | None) -> str:
         f"- Trace asset SHA-256: `{trace_hash}`",
         f"- ROM build: `{start.get('libdragon', 'unknown')}`, GCC `{start.get('gcc', 'unknown')}`",
         f"- RDRAM: {int(start.get('rdram_bytes', '0')):,} B; Expansion Pak: `{start.get('expansion_pak', 'unknown')}`",
+        *([f"- Ares CLI overrides: {', '.join(f'`{setting}`' for setting in launch_settings)}"] if launch_settings else []),
         f"- Trace manifest SHA-256: `{trace_start.get('manifest', 'unknown')}`; tokenizer SHA-256: `{trace_start.get('tokenizer', 'unknown')}`",
         f"- Completion: {'present' if complete else '**missing**'}; expected/observed FFN trace records: {expected_records}/{actual_count}; weight file bytes read: {file_pos:,}/{file_size:,}; Ares unusual/warning records: {warnings}",
         f"- Exact dot checks: {len(correctness):,} records; total mismatches: {total_dot_mismatches:,}; largest summed per-matrix max error: {max_reported_dot_error:,}.",
@@ -275,7 +294,7 @@ def make_report(log: Path, rom: Path, trace_asset: Path | None) -> str:
             "- Zero mismatches establish exact integer dot agreement for these traces, but explicit tie, saturation, range-limit, and zero-vector edge fixtures are still required.",
             "- The next decision should use these traced costs together with one-format resident-memory measurements and physical N64+Expansion Pak+SummerCart64 calibration. Do not turn Ares timing into a physical tokens/second estimate.",
             "",
-            f"Reproduce with: `python3 benchmarks/n64/summarize_model_trace.py {log.name} --rom {rom.name} --trace-asset <trace-file> --output <report.md>`",
+            f"Reproduce the report with: `{reproduce_command}`",
             "",
         ]
     )
@@ -287,9 +306,11 @@ def main() -> None:
     parser.add_argument("log", type=Path)
     parser.add_argument("--rom", type=Path, required=True)
     parser.add_argument("--trace-asset", type=Path)
+    parser.add_argument("--launch-setting", action="append", default=[],
+        help="record an Ares CLI setting override used for the capture (repeatable)")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    report = make_report(args.log, args.rom, args.trace_asset)
+    report = make_report(args.log, args.rom, args.trace_asset, args.launch_setting)
     if args.output:
         args.output.write_text(report, encoding="utf-8")
     else:

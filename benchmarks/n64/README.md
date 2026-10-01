@@ -120,8 +120,25 @@ Both captures complete without Ares warnings and have zero gate/up/down dot mism
 
 The synthetic INT8 source weights are constructed so INT8 reconstruction is nearly exact, so the low INT8 quantization error is not evidence about trained FP32 weights. The five inputs are related grid-aligned fixtures plus a zero-input case; no intermediate tie, clipping, or zero vector occurred, and biases make the zero-input case produce a nonzero hidden vector. The 4 MiB run shows this benchmark allocation completes under Ares's base-RDRAM map, not that a deployed model or peak working set fits. The per-representation payloads and simultaneous-allocation `mallinfo` snapshot are distinguished in each report. These results still do not establish quality, compact-INT8 RSP performance, or physical N64 speed.
 
+### Trained miniature FFN activation traces
+
+The post-fix ROM stages INT4 and widened-INT8 SwiGLU weights from model-derived validation traces. The asset contains six checkpoints (three seeds for dense GQA and short-convolution/periodic GQA), six layers each, and 16 feed-forward inputs per layer. Both Ares configurations read the full 6,839,040-byte asset and finish all 1,152 trace records with zero dot mismatches and zero emulator warnings. Reports: [4 MiB](results/ares-v148-native-macos-arm64-miniature-traces-4m-post-fix-2026-10-01.md) and [8 MiB](results/ares-v148-native-macos-arm64-miniature-traces-8m-post-fix-2026-10-01.md).
+
+| Family | Format | 4 MiB median / p95 | 8 MiB median / p95 |
+|---|---|---:|---:|
+| Dense GQA | INT4 | 591,472 / 597,004 ticks | 591,442 / 597,814 ticks |
+| Dense GQA | Widened INT8 | 261,128 / 266,692 ticks | 261,165 / 266,712 ticks |
+| Short-convolution + periodic GQA | INT4 | 590,840 / 596,337 ticks | 590,833 / 596,436 ticks |
+| Short-convolution + periodic GQA | Widened INT8 | 260,486 / 265,878 ticks | 260,525 / 266,212 ticks |
+
+The captured ROM and exact trace bytes are preserved as [`tensor64-bench-miniature-traces-2026-10-01.z64`](results/tensor64-bench-miniature-traces-2026-10-01.z64) and [`tensor64-miniature-traces-2026-10-01.bin`](results/tensor64-miniature-traces-2026-10-01.bin). Their hashes are recorded in each report. The runs used Ares CLI override `Input/Defocus=Block` so a defocused desktop would not pause emulation, plus an explicit Expansion Pak setting; these per-run overrides left the saved Ares preference unchanged. The Ares [official CLI documentation](https://github.com/ares-emulator/ares#command-line-options) documents `--setting name=value`.
+
+Reproduce either report by running its adjacent `Reproduce the report with` command from the repository root. To repeat the capture, launch the preserved ROM with the recorded Ares settings and redirect output to the corresponding raw log. To create a new trace asset, use `experiments/miniature/export_n64_traces.py` with the matching frozen full-budget checkpoint root and dataset manifest. The raw checkpoints remain local experiment artifacts and are identified by hashes in the trace payload.
+
+This fixture executes only FFN projections and the SwiGLU boundary. It does not measure attention, convolution-state updates, token generation, one-format whole-model residency, cartridge I/O, or physical N64 performance. The sampled activations did not cover all-zero vectors, ties, clipping, or range boundaries; explicit edge fixtures are the next numerical step.
+
 ## Provenance and limits
 
 `rsp/rsp_vec.S`, `rsp/vec.c`, and `rsp/vec.h` adapt the `examples/rspqdemo` vector-transform sample from [DragonMinded/libdragon](https://github.com/DragonMinded/libdragon), checked out at `e356bf3f56f7afbf7e5246329562f145965cfdfc` and released under the Unlicense. The PI DMA asset is generated deterministically by `gen_pi_payload.py`.
 
-Ares is the functional and emulator-counter environment, not a calibrated performance model. These logs do not predict physical N64 timings, SummerCart64 SD→cart→PI throughput, contention, concurrent overlap, or full-model tokens/s. A physical N64+SC64 run is still required before performance claims guide architecture selection. The next gate is to replace these synthetic operands with matched-miniature weights and activation traces, repeat both kernel paths on identical inputs, add explicit tie/clip/zero/range fixtures, and measure resident one-format memory. Then calibrate the same ROM on physical hardware if available. Compare group64/group32 or fixed-point fusion only if those representative data show enough quality or cost headroom to justify them.
+Ares is the functional and emulator-counter environment, not a calibrated performance model. These logs do not predict physical N64 timings, SummerCart64 SD→cart→PI throughput, contention, concurrent overlap, or full-model tokens/s. A physical N64+SC64 run is still required before performance claims guide architecture selection. The next gate adds explicit tie/clip/zero/range fixtures to the matched traces, measures one-format resident memory, then builds the first prompt-to-token hybrid decoder with dense GQA as control. Calibrate the same ROM on physical hardware if available. Compare group64/group32 or fixed-point fusion only if representative data show enough quality or cost headroom to justify them.
