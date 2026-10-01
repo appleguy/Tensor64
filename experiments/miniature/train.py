@@ -170,8 +170,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.context != 128:
         raise ValueError("the current matched miniature architecture is fixed at context 128")
-    if args.steps < 1 or args.batch_size < 1:
-        raise ValueError("steps and batch size must be positive")
+    if args.steps < 1 or args.batch_size < 1 or args.warmup_steps < 1:
+        raise ValueError("steps, batch size, and warmup steps must be positive")
+    if args.eval_every < 1 or args.eval_batch_windows < 1:
+        raise ValueError("evaluation cadence and evaluation batch size must be positive")
 
     data_dir = args.data_dir.expanduser().resolve()
     consumed_tokens = args.steps * args.batch_size * args.context
@@ -272,6 +274,11 @@ def main() -> None:
         "learning_rate_peak": args.learning_rate,
         "warmup_steps": args.warmup_steps,
         "weight_decay": 0.1,
+        "weight_decay_exclusion_policy": "none; AdamW applies to all trainable parameter tensors",
+        "gradient_clipping": None,
+        "parameter_dtype": str(tree_flatten(model.parameters())[0][1].dtype),
+        "eval_every_steps": args.eval_every,
+        "eval_batch_windows": args.eval_batch_windows,
         "data_manifest_sha256": file_sha256(data_manifest_path),
         "tokenizer_sha256": data_manifest["tokenizer_sha256"],
         "train_token_ids_sha256": data_manifest["splits"]["train"]["ids_sha256"],
