@@ -1,5 +1,11 @@
 # Tensor64 research log
 
+## 2026-10-01 — native arm64 C dense-GQA replay
+
+Added a native macOS/arm64 host harness around the production C decoder and compared three contraction/optimization builds against the dense seed-42 NumPy reference and Ares trace on a fixed token prefix through position 56. Every build matches all 54 checked prefix predictions and all 357,504 activation codes from Ares, while preserving 14,592 ordered trace events / 1,460,739 values. The strict no-contraction and exploratory fast/no-contraction variants first differ from Ares at p0/l0 `ffn_product[28]` by one ULP; contraction enabled first differs at the p0/l0 attention score, where its value matches NumPy. Across all builds, NumPy code mismatches remain concentrated at p56 (130 values across 11 projection events), including the known near-half gate quantization boundary. These results localize numerical-path divergence but do not select a contract or explain the later full-logit discrepancy. The prefix predictions are not fed back, and the harness produces no timing evidence.
+
+The completed comparison, flags, assembly scan, FP environment, traces, and caveats are in the [native C replay report](../benchmarks/n64/results/native-c-dense-gqa-numeric-replay-2026-10-01.md). A p0-only host FFN substep trace is preserved, but the paired Ares scalar capture was interrupted before completion and is intentionally not treated as evidence. Next, complete that bounded Ares p0 capture and compare `expf`, denominator, sigmoid, SiLU, and product bits. Use GPT-6.1 Sol Medium to review the distilled mechanism before changing the numerical contract; Astra is not indicated for this bounded experiment.
+
 ## 2026-10-01 — dense-GQA host/Ares numerical trace
 
 Added opt-in bit-pattern traces through the C N64 decoder and matching host reference for positions 0–56 of the dense seed-42 trajectory. The native macOS/arm64 Ares v148 trace ROM used a 4 MiB RDRAM map, the fixed prompt IDs `[41, 78, 4362, 1405]`, and generated 100 greedy tokens. The target log contains 100 token records, a DONE marker, and zero warnings. Three gzip-preserved host traces compare against the same target capture; each comparison has 14,592 matched events, 1,460,739 matched values, identical event ordering, and no missing values. All three host reduction modes match all 100 generated IDs.

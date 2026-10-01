@@ -1,0 +1,148 @@
+{
+  "compiler": "/usr/bin/clang",
+  "compiler_version": [
+    "Apple clang version 21.0.0 (clang-2100.0.123.102)",
+    "Target: arm64-apple-darwin25.6.0",
+    "Thread model: posix",
+    "InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin"
+  ],
+  "flags_common": [
+    "-std=c11",
+    "-O2",
+    "-D_POSIX_C_SOURCE=200112L",
+    "-DT64_MODEL_NATIVE_HOST=1",
+    "-DT64_MODEL_RSP=0",
+    "-DT64_MODEL_PROMPT_FIXTURE=3",
+    "-DT64_MODEL_NUMERIC_TRACE=0",
+    "-DT64_MODEL_FFN_SUBSTEP_TRACE=1",
+    "-DT64_MODEL_NUMERIC_TRACE_POSITION_START=0",
+    "-DT64_MODEL_NUMERIC_TRACE_POSITION_END=0",
+    "-I",
+    "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/include",
+    "-I",
+    "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64"
+  ],
+  "forced_prefix_input_semantics": "Prompt IDs occupy positions 0..3; at positions 4 onward input g[position-4]. Predictions are reported separately and never fed back.",
+  "machine": {
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "optimization_level": "-O2",
+  "pack": {
+    "path": "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/tensor64-model-dense-seed0042-int8-pack-v2-2026-10-01.bin",
+    "sha256": "d4c4d1724b521b4d7686201404e4d888555dadebc6bd8ab0977b3578d58a0b3b"
+  },
+  "purpose": "native arm64 C fixed-prefix replay; emitted timing values are not used",
+  "reference": "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/tensor64-model-decoder-host-reference-dense-seed42-3word-numeric-trace-0-56-2026-10-01.json.gz",
+  "reference_generated_token_count": 100,
+  "reference_prompt": "In 1945 Japan",
+  "reference_prompt_token_ids": [
+    41,
+    78,
+    4362,
+    1405
+  ],
+  "substep_only": true,
+  "trace_positions": [
+    0,
+    0
+  ],
+  "variants": {
+    "strict-contract": {
+      "assembly_command": "/usr/bin/clang -std=c11 -O2 -D_POSIX_C_SOURCE=200112L -DT64_MODEL_NATIVE_HOST=1 -DT64_MODEL_RSP=0 -DT64_MODEL_PROMPT_FIXTURE=3 -DT64_MODEL_NUMERIC_TRACE=0 -DT64_MODEL_FFN_SUBSTEP_TRACE=1 -DT64_MODEL_NUMERIC_TRACE_POSITION_START=0 -DT64_MODEL_NUMERIC_TRACE_POSITION_END=0 -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/include' -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64' -fno-fast-math -ffp-contract=on -S -o /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/tensor64-native-c-trace-27bx8zi0/decoder-strict-contract.s '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c'",
+      "build_command": "/usr/bin/clang -std=c11 -O2 -D_POSIX_C_SOURCE=200112L -DT64_MODEL_NATIVE_HOST=1 -DT64_MODEL_RSP=0 -DT64_MODEL_PROMPT_FIXTURE=3 -DT64_MODEL_NUMERIC_TRACE=0 -DT64_MODEL_FFN_SUBSTEP_TRACE=1 -DT64_MODEL_NUMERIC_TRACE_POSITION_START=0 -DT64_MODEL_NUMERIC_TRACE_POSITION_END=0 -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/include' -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_residency.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/runtime.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/main.c' -fno-fast-math -ffp-contract=on -o /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/tensor64-native-c-trace-27bx8zi0/decoder-strict-contract",
+      "compiler_diagnostics": "",
+      "flags": [
+        "-fno-fast-math",
+        "-ffp-contract=on"
+      ],
+      "fma_instruction_examples": [
+        "fmla.4s\tv3, v6, v1",
+        "fmla.4s\tv4, v5, v1",
+        "fmla.4s\tv3, v6, v1",
+        "fmla.4s\tv4, v5, v1",
+        "fmla.4s\tv3, v6, v1",
+        "fmla.4s\tv4, v5, v1",
+        "fmla.4s\tv3, v6, v1",
+        "fmla.4s\tv4, v5, v1",
+        "fmla.4s\tv3, v6, v1",
+        "fmla.4s\tv4, v5, v1",
+        "fmla.4s\tv3, v6, v1",
+        "fmla.4s\tv4, v5, v1"
+      ],
+      "fma_instruction_line_count": 55,
+      "fp_environment": "T64HOST,FP_ENV,round_mode=0,round_to_nearest=1,fpcr=0x0000000000000000,flush_to_zero=0",
+      "numpy_bit_mismatched_events": null,
+      "numpy_comparison": null,
+      "numpy_event_order_matches": null,
+      "numpy_first_mismatch": null,
+      "numpy_matched_events": null,
+      "numpy_matched_values": null,
+      "numpy_quantized_code_mismatched_events": null,
+      "numpy_quantized_code_mismatched_values": null,
+      "numpy_quantized_event_count": null,
+      "prediction_count": 0,
+      "prediction_first_divergence": null,
+      "predictions": [],
+      "predictions_matching_reference": 0,
+      "trace_log": "benchmarks/n64/results/native-c-dense-gqa-ffn-substep-p0-seed42-2026-10-01/strict-contract.trace.log.gz",
+      "trace_log_sha256": "430dbc1362f1d19303078d7cecf49659af1c61c08a595dab80a1ab13f85aba32"
+    },
+    "strict-no-contract": {
+      "assembly_command": "/usr/bin/clang -std=c11 -O2 -D_POSIX_C_SOURCE=200112L -DT64_MODEL_NATIVE_HOST=1 -DT64_MODEL_RSP=0 -DT64_MODEL_PROMPT_FIXTURE=3 -DT64_MODEL_NUMERIC_TRACE=0 -DT64_MODEL_FFN_SUBSTEP_TRACE=1 -DT64_MODEL_NUMERIC_TRACE_POSITION_START=0 -DT64_MODEL_NUMERIC_TRACE_POSITION_END=0 -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/include' -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64' -fno-fast-math -ffp-contract=off -S -o /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/tensor64-native-c-trace-27bx8zi0/decoder-strict-no-contract.s '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c'",
+      "build_command": "/usr/bin/clang -std=c11 -O2 -D_POSIX_C_SOURCE=200112L -DT64_MODEL_NATIVE_HOST=1 -DT64_MODEL_RSP=0 -DT64_MODEL_PROMPT_FIXTURE=3 -DT64_MODEL_NUMERIC_TRACE=0 -DT64_MODEL_FFN_SUBSTEP_TRACE=1 -DT64_MODEL_NUMERIC_TRACE_POSITION_START=0 -DT64_MODEL_NUMERIC_TRACE_POSITION_END=0 -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/include' -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_residency.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/runtime.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/main.c' -fno-fast-math -ffp-contract=off -o /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/tensor64-native-c-trace-27bx8zi0/decoder-strict-no-contract",
+      "compiler_diagnostics": "",
+      "flags": [
+        "-fno-fast-math",
+        "-ffp-contract=off"
+      ],
+      "fma_instruction_examples": [],
+      "fma_instruction_line_count": 0,
+      "fp_environment": "T64HOST,FP_ENV,round_mode=0,round_to_nearest=1,fpcr=0x0000000000000000,flush_to_zero=0",
+      "numpy_bit_mismatched_events": null,
+      "numpy_comparison": null,
+      "numpy_event_order_matches": null,
+      "numpy_first_mismatch": null,
+      "numpy_matched_events": null,
+      "numpy_matched_values": null,
+      "numpy_quantized_code_mismatched_events": null,
+      "numpy_quantized_code_mismatched_values": null,
+      "numpy_quantized_event_count": null,
+      "prediction_count": 0,
+      "prediction_first_divergence": null,
+      "predictions": [],
+      "predictions_matching_reference": 0,
+      "trace_log": "benchmarks/n64/results/native-c-dense-gqa-ffn-substep-p0-seed42-2026-10-01/strict-no-contract.trace.log.gz",
+      "trace_log_sha256": "19cdee7f1505967cbe3394a0ecac01fe7508351b0196f61afba3063ff407a91a"
+    },
+    "target-fast-no-contract": {
+      "assembly_command": "/usr/bin/clang -std=c11 -O2 -D_POSIX_C_SOURCE=200112L -DT64_MODEL_NATIVE_HOST=1 -DT64_MODEL_RSP=0 -DT64_MODEL_PROMPT_FIXTURE=3 -DT64_MODEL_NUMERIC_TRACE=0 -DT64_MODEL_FFN_SUBSTEP_TRACE=1 -DT64_MODEL_NUMERIC_TRACE_POSITION_START=0 -DT64_MODEL_NUMERIC_TRACE_POSITION_END=0 -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/include' -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64' -ffast-math -ftrapping-math -fno-associative-math -ffp-contract=off -S -o /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/tensor64-native-c-trace-27bx8zi0/decoder-target-fast-no-contract.s '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c'",
+      "build_command": "/usr/bin/clang -std=c11 -O2 -D_POSIX_C_SOURCE=200112L -DT64_MODEL_NATIVE_HOST=1 -DT64_MODEL_RSP=0 -DT64_MODEL_PROMPT_FIXTURE=3 -DT64_MODEL_NUMERIC_TRACE=0 -DT64_MODEL_FFN_SUBSTEP_TRACE=1 -DT64_MODEL_NUMERIC_TRACE_POSITION_START=0 -DT64_MODEL_NUMERIC_TRACE_POSITION_END=0 -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/include' -I '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_residency.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/runtime.c' '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/host/main.c' -ffast-math -ftrapping-math -fno-associative-math -ffp-contract=off -o /var/folders/6l/9nl1t3hn39j5wcpkwlrp6xw00000gn/T/tensor64-native-c-trace-27bx8zi0/decoder-target-fast-no-contract",
+      "compiler_diagnostics": "clang: warning: overriding '-ffast-math' option with '-ffp-contract=off' [-Woverriding-option]\nclang: warning: overriding '-ffast-math' option with '-ffp-contract=off' [-Woverriding-option]\nclang: warning: overriding '-ffast-math' option with '-ffp-contract=off' [-Woverriding-option]\nclang: warning: overriding '-ffast-math' option with '-ffp-contract=off' [-Woverriding-option]\n/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c:888:26: warning: use of infinity via a macro is undefined behavior due to the currently enabled floating-point options [-Wnan-infinity-disabled]\n  888 |         float maximum = -INFINITY;\n      |                          ^\n1 warning generated.\nclang: warning: overriding '-ffast-math' option with '-ffp-contract=off' [-Woverriding-option]\n/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/model_decoder.c:888:26: warning: use of infinity via a macro is undefined behavior due to the currently enabled floating-point options [-Wnan-infinity-disabled]\n  888 |         float maximum = -INFINITY;\n      |                          ^\n1 warning generated.",
+      "flags": [
+        "-ffast-math",
+        "-ftrapping-math",
+        "-fno-associative-math",
+        "-ffp-contract=off"
+      ],
+      "fma_instruction_examples": [],
+      "fma_instruction_line_count": 0,
+      "fp_environment": "T64HOST,FP_ENV,round_mode=0,round_to_nearest=1,fpcr=0x0000000000000000,flush_to_zero=0",
+      "numpy_bit_mismatched_events": null,
+      "numpy_comparison": null,
+      "numpy_event_order_matches": null,
+      "numpy_first_mismatch": null,
+      "numpy_matched_events": null,
+      "numpy_matched_values": null,
+      "numpy_quantized_code_mismatched_events": null,
+      "numpy_quantized_code_mismatched_values": null,
+      "numpy_quantized_event_count": null,
+      "prediction_count": 0,
+      "prediction_first_divergence": null,
+      "predictions": [],
+      "predictions_matching_reference": 0,
+      "trace_log": "benchmarks/n64/results/native-c-dense-gqa-ffn-substep-p0-seed42-2026-10-01/target-fast-no-contract.trace.log.gz",
+      "trace_log_sha256": "c6a4b6e751e9e5cf114ac4e89dae47bd14f603e5db2cfffd58055ed5be2ff7fb"
+    }
+  }
+}

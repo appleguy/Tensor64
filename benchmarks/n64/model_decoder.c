@@ -1,7 +1,9 @@
 #include <libdragon.h>
 
 #include <inttypes.h>
+#ifndef T64_MODEL_NATIVE_HOST
 #include <malloc.h>
+#endif
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -82,6 +84,10 @@
 
 #ifndef T64_MODEL_NUMERIC_TRACE
 #define T64_MODEL_NUMERIC_TRACE 0
+#endif
+
+#ifndef T64_MODEL_FFN_SUBSTEP_TRACE
+#define T64_MODEL_FFN_SUBSTEP_TRACE 0
 #endif
 
 #ifndef T64_MODEL_NUMERIC_TRACE_POSITION_START
@@ -178,6 +184,15 @@ static void emit_numeric_trace(uint32_t token_id, uint32_t position,
     uint32_t layer, const char *stage, const float *values, uint32_t count);
 #endif
 
+#if T64_MODEL_NUMERIC_TRACE || T64_MODEL_FFN_SUBSTEP_TRACE
+static uint32_t numeric_trace_float_bits(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+#endif
+
 static bool layer_is_convolution(const model_runtime_t *runtime, uint32_t layer)
 {
     return runtime->variant == MODEL_VARIANT_SHORTCONV_PERIODIC_GQA &&
@@ -205,9 +220,17 @@ static size_t runtime_conv_state_bytes(const model_runtime_t *runtime)
 
 static float read_fp32(const uint8_t *bytes)
 {
+#if defined(T64_MODEL_NATIVE_HOST)
+    uint32_t bits = ((uint32_t)bytes[0] << 24) |
+        ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | bytes[3];
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+#else
     float value;
     memcpy(&value, bytes, sizeof(value));
     return value;
+#endif
 }
 
 static const model_tensor_view_t *find_tensor(const model_runtime_t *runtime,
@@ -279,6 +302,16 @@ static uint32_t linear_cpu_dot(const model_tensor_view_t *tensor,
 #else
     return 0;
 #endif
+}
+#endif
+
+#if T64_MODEL_FFN_SUBSTEP_TRACE
+static void emit_ffn_substep(uint32_t position, uint32_t layer,
+    uint32_t index, const char *stage, float value)
+{
+    debugf("T64MATH,position=%" PRIu32 ",layer=%" PRIu32
+        ",index=%" PRIu32 ",stage=%s,bits=%08" PRIx32 "\n",
+        position, layer, index, stage, numeric_trace_float_bits(value));
 }
 #endif
 
@@ -706,13 +739,6 @@ static bool rms_norm(const model_runtime_t *runtime, const char *name,
 }
 
 #if T64_MODEL_NUMERIC_TRACE
-static uint32_t numeric_trace_float_bits(float value)
-{
-    uint32_t bits;
-    memcpy(&bits, &value, sizeof(bits));
-    return bits;
-}
-
 static void emit_numeric_trace(uint32_t token_id, uint32_t position,
     uint32_t layer, const char *stage, const float *values, uint32_t count)
 {
@@ -971,9 +997,25 @@ static bool decoder_step(model_runtime_t *runtime, uint16_t token_id,
             work->ffn_up, MODEL_FFN_DIM);
 #endif
         for (uint32_t i = 0; i < MODEL_FFN_DIM; ++i) {
-            float sigmoid = 1.0f / (1.0f + expf(-work->ffn_gate[i]));
+            float exp_argument = -work->ffn_gate[i];
+            float exp_result = expf(exp_argument);
+            float denominator = 1.0f + exp_result;
+            float sigmoid = 1.0f / denominator;
             float silu = work->ffn_gate[i] * sigmoid;
-            work->ffn_product[i] = silu * work->ffn_up[i];
+            float product = silu * work->ffn_up[i];
+            work->ffn_product[i] = product;
+#if T64_MODEL_FFN_SUBSTEP_TRACE
+            if (position == 0u && layer == 0u && i == 28u) {
+                emit_ffn_substep(position, layer, i, "gate", work->ffn_gate[i]);
+                emit_ffn_substep(position, layer, i, "up", work->ffn_up[i]);
+                emit_ffn_substep(position, layer, i, "exp_argument", exp_argument);
+                emit_ffn_substep(position, layer, i, "exp_result", exp_result);
+                emit_ffn_substep(position, layer, i, "denominator", denominator);
+                emit_ffn_substep(position, layer, i, "sigmoid", sigmoid);
+                emit_ffn_substep(position, layer, i, "silu", silu);
+                emit_ffn_substep(position, layer, i, "product", product);
+            }
+#endif
         }
 #if T64_MODEL_NUMERIC_TRACE
         emit_numeric_trace(token_id, position, layer, "ffn_product",
@@ -1028,6 +1070,66 @@ static void top_two(const float *logits, uint32_t *first_id, float *first_value,
     *first_value = logits[*first_id];
     *second_value = logits[*second_id];
 }
+
+#if defined(T64_MODEL_NATIVE_HOST)
+/* Replay a fixed, externally supplied token prefix through the production C
+ * decoder. This intentionally reports predictions without feeding them back:
+ * every build sees the same inputs at every position. */
+bool t64_model_native_trace(model_runtime_t *runtime,
+    const uint16_t *generated_ids, uint32_t generated_count,
+    uint32_t trace_end)
+{
+    const uint32_t prompt_count =
+        (uint32_t)(sizeof(device_prompt_ids) / sizeof(device_prompt_ids[0]));
+    uint32_t position_count = trace_end + 1u;
+    uint32_t needed_generated_ids = position_count >= prompt_count ?
+        position_count - prompt_count + 1u : 0u;
+    if (!runtime || !runtime->pack || !runtime->tensors ||
+        !runtime->workspace.kv_state || !runtime->workspace.logits ||
+        !generated_ids || position_count > MODEL_CONTEXT ||
+        needed_generated_ids > generated_count)
+        return false;
+
+    for (uint32_t pair = 0; pair < MODEL_HEAD_DIM / 2; ++pair) {
+        float exponent = ((float)(2u * pair) / (float)MODEL_HEAD_DIM) *
+            logf(10000.0f);
+        rope_inverse_frequency[pair] = expf(-exponent);
+    }
+    memset(runtime->workspace.kv_state, 0,
+        runtime->workspace.state_bytes);
+    if (runtime->workspace.conv_state)
+        memset(runtime->workspace.conv_state, 0,
+            runtime_conv_state_bytes(runtime));
+
+    debugf("T64HOST,REPLAY_START,prompt_tokens=%" PRIu32
+        ",generated_prefix_tokens=%" PRIu32 ",trace_end=%" PRIu32 "\n",
+        prompt_count, generated_count, trace_end);
+    for (uint32_t position = 0; position < position_count; ++position) {
+        uint16_t input_id = position < prompt_count ?
+            device_prompt_ids[position] : generated_ids[position - prompt_count];
+        if (!decoder_step(runtime, input_id, position,
+                runtime->workspace.logits)) {
+            debugf("T64HOST,REPLAY_ERROR,position=%" PRIu32 "\n", position);
+            return false;
+        }
+        if (position + 1u >= prompt_count) {
+            uint32_t ordinal = position + 1u - prompt_count;
+            uint32_t predicted_id, second_id;
+            float predicted_value, second_value;
+            top_two(runtime->workspace.logits, &predicted_id, &predicted_value,
+                &second_id, &second_value);
+            debugf("T64HOST,PREDICTION,ordinal=%" PRIu32
+                ",position=%" PRIu32 ",input_id=%u,predicted_id=%" PRIu32
+                ",expected_id=%u,top0=%.9g,top1_id=%" PRIu32
+                ",top1=%.9g\n", ordinal, position, input_id, predicted_id,
+                (unsigned)generated_ids[ordinal], (double)predicted_value,
+                second_id, (double)second_value);
+        }
+    }
+    debugf("T64HOST,REPLAY_DONE,positions=%" PRIu32 "\n", position_count);
+    return true;
+}
+#endif
 
 #if T64_CAPTURE_FULL_LOGITS || T64_MODEL_LIFECYCLE
 static bool should_capture_full_logits(uint32_t ordinal)

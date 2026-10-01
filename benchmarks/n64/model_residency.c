@@ -2,7 +2,9 @@
 
 #include <inttypes.h>
 #include <limits.h>
+#ifndef T64_MODEL_NATIVE_HOST
 #include <malloc.h>
+#endif
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>

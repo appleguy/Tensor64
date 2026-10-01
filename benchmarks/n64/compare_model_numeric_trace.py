@@ -118,6 +118,9 @@ def compare(host_path: Path, target_path: Path) -> dict:
     quantized_mismatches = [
         row for row in mismatches if row["key"][3].startswith("linear_quantized.")
     ]
+    quantized_rows = [
+        row for row in rows if row["key"][3].startswith("linear_quantized.")
+    ]
     per_position = []
     for position in sorted({row["key"][0] for row in rows}):
         position_rows = [row for row in rows if row["key"][0] == position]
@@ -184,6 +187,11 @@ def compare(host_path: Path, target_path: Path) -> dict:
         "host_value_count": int(sum(values.size for _, values in host_events)),
         "matched_event_count": len(rows),
         "matched_value_count": int(sum(row["values"] for row in rows)),
+        "quantized_event_count": len(quantized_rows),
+        "quantized_code_mismatched_events": len(quantized_mismatches),
+        "quantized_code_mismatched_values": int(sum(
+            row["bit_mismatches"] for row in quantized_mismatches
+        )),
         "missing_target_events": missing_target[:50],
         "missing_host_events": missing_host[:50],
         "events_with_bit_mismatch": len(mismatches),

@@ -1,0 +1,447 @@
+{
+  "event_order_matches": true,
+  "events_with_bit_mismatch": 7975,
+  "first_event_order_difference": null,
+  "first_mismatch": {
+    "bit_mismatches": 6,
+    "first_difference": {
+      "index": 28,
+      "left_bits": "bdcac233",
+      "left_value": -0.09900321811437607,
+      "right_bits": "bdcac232",
+      "right_value": -0.09900321066379547
+    },
+    "key": [
+      0,
+      41,
+      0,
+      "ffn_product"
+    ]
+  },
+  "first_quantized_activation_mismatch": null,
+  "left_event_count": 14592,
+  "left_trace_log": "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/native-c-dense-gqa-trace-0-56-seed42-2026-10-01/target-fast-no-contract.trace.log.gz",
+  "left_value_count": 1460739,
+  "linear_quantized_codes_match_exactly": true,
+  "linear_quantized_event_count": 2451,
+  "linear_quantized_mismatched_values": 0,
+  "linear_quantized_value_count": 357504,
+  "matched_event_count": 14592,
+  "matched_value_count": 1460739,
+  "missing_left_events": [],
+  "missing_right_events": [],
+  "right_event_count": 14592,
+  "right_trace_log": "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/ares-v148-native-macos-arm64-model-decoder-dense-gqa-numeric-trace-0-56-seed42-3word-4m-2026-10-01.log.gz",
+  "right_value_count": 1460739,
+  "stage_mismatch_summary": {
+    "attention.k_rotated": {
+      "events_with_mismatch": 324,
+      "mismatched_values": 5849
+    },
+    "attention.probs.head0": {
+      "events_with_mismatch": 322,
+      "mismatched_values": 6859
+    },
+    "attention.probs.head1": {
+      "events_with_mismatch": 329,
+      "mismatched_values": 7529
+    },
+    "attention.probs.head2": {
+      "events_with_mismatch": 322,
+      "mismatched_values": 7254
+    },
+    "attention.probs.head3": {
+      "events_with_mismatch": 327,
+      "mismatched_values": 7319
+    },
+    "attention.q_rotated": {
+      "events_with_mismatch": 333,
+      "mismatched_values": 11651
+    },
+    "attention.scores.head0": {
+      "events_with_mismatch": 317,
+      "mismatched_values": 5234
+    },
+    "attention.scores.head1": {
+      "events_with_mismatch": 322,
+      "mismatched_values": 5518
+    },
+    "attention.scores.head2": {
+      "events_with_mismatch": 322,
+      "mismatched_values": 5730
+    },
+    "attention.scores.head3": {
+      "events_with_mismatch": 323,
+      "mismatched_values": 5670
+    },
+    "attention.v": {
+      "events_with_mismatch": 81,
+      "mismatched_values": 4948
+    },
+    "attention.weighted_values": {
+      "events_with_mismatch": 334,
+      "mismatched_values": 30012
+    },
+    "ffn_down": {
+      "events_with_mismatch": 98,
+      "mismatched_values": 12298
+    },
+    "ffn_gate": {
+      "events_with_mismatch": 86,
+      "mismatched_values": 21536
+    },
+    "ffn_input": {
+      "events_with_mismatch": 247,
+      "mismatched_values": 18966
+    },
+    "ffn_product": {
+      "events_with_mismatch": 341,
+      "mismatched_values": 23400
+    },
+    "ffn_up": {
+      "events_with_mismatch": 86,
+      "mismatched_values": 21540
+    },
+    "final_norm": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 5158
+    },
+    "layer_output": {
+      "events_with_mismatch": 252,
+      "mismatched_values": 19479
+    },
+    "linear_input.embedding.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 5158
+    },
+    "linear_input.layers.0.feed_forward.down.weight": {
+      "events_with_mismatch": 57,
+      "mismatched_values": 1479
+    },
+    "linear_input.layers.0.feed_forward.gate.weight": {
+      "events_with_mismatch": 17,
+      "mismatched_values": 678
+    },
+    "linear_input.layers.0.feed_forward.up.weight": {
+      "events_with_mismatch": 17,
+      "mismatched_values": 678
+    },
+    "linear_input.layers.0.mixer.out_proj.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 3559
+    },
+    "linear_input.layers.1.feed_forward.down.weight": {
+      "events_with_mismatch": 57,
+      "mismatched_values": 2214
+    },
+    "linear_input.layers.1.feed_forward.gate.weight": {
+      "events_with_mismatch": 27,
+      "mismatched_values": 1432
+    },
+    "linear_input.layers.1.feed_forward.up.weight": {
+      "events_with_mismatch": 27,
+      "mismatched_values": 1432
+    },
+    "linear_input.layers.1.mixer.k_proj.weight": {
+      "events_with_mismatch": 20,
+      "mismatched_values": 613
+    },
+    "linear_input.layers.1.mixer.out_proj.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 4251
+    },
+    "linear_input.layers.1.mixer.q_proj.weight": {
+      "events_with_mismatch": 20,
+      "mismatched_values": 613
+    },
+    "linear_input.layers.1.mixer.v_proj.weight": {
+      "events_with_mismatch": 20,
+      "mismatched_values": 613
+    },
+    "linear_input.layers.2.feed_forward.down.weight": {
+      "events_with_mismatch": 57,
+      "mismatched_values": 3364
+    },
+    "linear_input.layers.2.feed_forward.gate.weight": {
+      "events_with_mismatch": 41,
+      "mismatched_values": 2780
+    },
+    "linear_input.layers.2.feed_forward.up.weight": {
+      "events_with_mismatch": 41,
+      "mismatched_values": 2780
+    },
+    "linear_input.layers.2.mixer.k_proj.weight": {
+      "events_with_mismatch": 27,
+      "mismatched_values": 1940
+    },
+    "linear_input.layers.2.mixer.out_proj.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 4836
+    },
+    "linear_input.layers.2.mixer.q_proj.weight": {
+      "events_with_mismatch": 27,
+      "mismatched_values": 1940
+    },
+    "linear_input.layers.2.mixer.v_proj.weight": {
+      "events_with_mismatch": 27,
+      "mismatched_values": 1940
+    },
+    "linear_input.layers.3.feed_forward.down.weight": {
+      "events_with_mismatch": 57,
+      "mismatched_values": 4986
+    },
+    "linear_input.layers.3.feed_forward.gate.weight": {
+      "events_with_mismatch": 51,
+      "mismatched_values": 4100
+    },
+    "linear_input.layers.3.feed_forward.up.weight": {
+      "events_with_mismatch": 51,
+      "mismatched_values": 4100
+    },
+    "linear_input.layers.3.mixer.k_proj.weight": {
+      "events_with_mismatch": 43,
+      "mismatched_values": 3339
+    },
+    "linear_input.layers.3.mixer.out_proj.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 5935
+    },
+    "linear_input.layers.3.mixer.q_proj.weight": {
+      "events_with_mismatch": 43,
+      "mismatched_values": 3339
+    },
+    "linear_input.layers.3.mixer.v_proj.weight": {
+      "events_with_mismatch": 43,
+      "mismatched_values": 3339
+    },
+    "linear_input.layers.4.feed_forward.down.weight": {
+      "events_with_mismatch": 57,
+      "mismatched_values": 5931
+    },
+    "linear_input.layers.4.feed_forward.gate.weight": {
+      "events_with_mismatch": 55,
+      "mismatched_values": 4911
+    },
+    "linear_input.layers.4.feed_forward.up.weight": {
+      "events_with_mismatch": 55,
+      "mismatched_values": 4911
+    },
+    "linear_input.layers.4.mixer.k_proj.weight": {
+      "events_with_mismatch": 51,
+      "mismatched_values": 4158
+    },
+    "linear_input.layers.4.mixer.out_proj.weight": {
+      "events_with_mismatch": 55,
+      "mismatched_values": 5779
+    },
+    "linear_input.layers.4.mixer.q_proj.weight": {
+      "events_with_mismatch": 51,
+      "mismatched_values": 4158
+    },
+    "linear_input.layers.4.mixer.v_proj.weight": {
+      "events_with_mismatch": 51,
+      "mismatched_values": 4158
+    },
+    "linear_input.layers.5.feed_forward.down.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 5426
+    },
+    "linear_input.layers.5.feed_forward.gate.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 5065
+    },
+    "linear_input.layers.5.feed_forward.up.weight": {
+      "events_with_mismatch": 56,
+      "mismatched_values": 5065
+    },
+    "linear_input.layers.5.mixer.k_proj.weight": {
+      "events_with_mismatch": 55,
+      "mismatched_values": 4735
+    },
+    "linear_input.layers.5.mixer.out_proj.weight": {
+      "events_with_mismatch": 55,
+      "mismatched_values": 5652
+    },
+    "linear_input.layers.5.mixer.q_proj.weight": {
+      "events_with_mismatch": 55,
+      "mismatched_values": 4735
+    },
+    "linear_input.layers.5.mixer.v_proj.weight": {
+      "events_with_mismatch": 55,
+      "mismatched_values": 4735
+    },
+    "linear_scale.embedding.weight": {
+      "events_with_mismatch": 30,
+      "mismatched_values": 30
+    },
+    "linear_scale.layers.0.feed_forward.down.weight": {
+      "events_with_mismatch": 5,
+      "mismatched_values": 5
+    },
+    "linear_scale.layers.0.feed_forward.gate.weight": {
+      "events_with_mismatch": 4,
+      "mismatched_values": 4
+    },
+    "linear_scale.layers.0.feed_forward.up.weight": {
+      "events_with_mismatch": 4,
+      "mismatched_values": 4
+    },
+    "linear_scale.layers.0.mixer.out_proj.weight": {
+      "events_with_mismatch": 17,
+      "mismatched_values": 17
+    },
+    "linear_scale.layers.1.feed_forward.down.weight": {
+      "events_with_mismatch": 8,
+      "mismatched_values": 8
+    },
+    "linear_scale.layers.1.feed_forward.gate.weight": {
+      "events_with_mismatch": 7,
+      "mismatched_values": 7
+    },
+    "linear_scale.layers.1.feed_forward.up.weight": {
+      "events_with_mismatch": 7,
+      "mismatched_values": 7
+    },
+    "linear_scale.layers.1.mixer.k_proj.weight": {
+      "events_with_mismatch": 5,
+      "mismatched_values": 5
+    },
+    "linear_scale.layers.1.mixer.out_proj.weight": {
+      "events_with_mismatch": 19,
+      "mismatched_values": 19
+    },
+    "linear_scale.layers.1.mixer.q_proj.weight": {
+      "events_with_mismatch": 5,
+      "mismatched_values": 5
+    },
+    "linear_scale.layers.1.mixer.v_proj.weight": {
+      "events_with_mismatch": 5,
+      "mismatched_values": 5
+    },
+    "linear_scale.layers.2.feed_forward.down.weight": {
+      "events_with_mismatch": 14,
+      "mismatched_values": 14
+    },
+    "linear_scale.layers.2.feed_forward.gate.weight": {
+      "events_with_mismatch": 12,
+      "mismatched_values": 12
+    },
+    "linear_scale.layers.2.feed_forward.up.weight": {
+      "events_with_mismatch": 12,
+      "mismatched_values": 12
+    },
+    "linear_scale.layers.2.mixer.k_proj.weight": {
+      "events_with_mismatch": 14,
+      "mismatched_values": 14
+    },
+    "linear_scale.layers.2.mixer.out_proj.weight": {
+      "events_with_mismatch": 33,
+      "mismatched_values": 33
+    },
+    "linear_scale.layers.2.mixer.q_proj.weight": {
+      "events_with_mismatch": 14,
+      "mismatched_values": 14
+    },
+    "linear_scale.layers.2.mixer.v_proj.weight": {
+      "events_with_mismatch": 14,
+      "mismatched_values": 14
+    },
+    "linear_scale.layers.3.feed_forward.down.weight": {
+      "events_with_mismatch": 20,
+      "mismatched_values": 20
+    },
+    "linear_scale.layers.3.feed_forward.gate.weight": {
+      "events_with_mismatch": 19,
+      "mismatched_values": 19
+    },
+    "linear_scale.layers.3.feed_forward.up.weight": {
+      "events_with_mismatch": 19,
+      "mismatched_values": 19
+    },
+    "linear_scale.layers.3.mixer.k_proj.weight": {
+      "events_with_mismatch": 21,
+      "mismatched_values": 21
+    },
+    "linear_scale.layers.3.mixer.out_proj.weight": {
+      "events_with_mismatch": 39,
+      "mismatched_values": 39
+    },
+    "linear_scale.layers.3.mixer.q_proj.weight": {
+      "events_with_mismatch": 21,
+      "mismatched_values": 21
+    },
+    "linear_scale.layers.3.mixer.v_proj.weight": {
+      "events_with_mismatch": 21,
+      "mismatched_values": 21
+    },
+    "linear_scale.layers.4.feed_forward.down.weight": {
+      "events_with_mismatch": 26,
+      "mismatched_values": 26
+    },
+    "linear_scale.layers.4.feed_forward.gate.weight": {
+      "events_with_mismatch": 23,
+      "mismatched_values": 23
+    },
+    "linear_scale.layers.4.feed_forward.up.weight": {
+      "events_with_mismatch": 23,
+      "mismatched_values": 23
+    },
+    "linear_scale.layers.4.mixer.k_proj.weight": {
+      "events_with_mismatch": 22,
+      "mismatched_values": 22
+    },
+    "linear_scale.layers.4.mixer.out_proj.weight": {
+      "events_with_mismatch": 34,
+      "mismatched_values": 34
+    },
+    "linear_scale.layers.4.mixer.q_proj.weight": {
+      "events_with_mismatch": 22,
+      "mismatched_values": 22
+    },
+    "linear_scale.layers.4.mixer.v_proj.weight": {
+      "events_with_mismatch": 22,
+      "mismatched_values": 22
+    },
+    "linear_scale.layers.5.feed_forward.down.weight": {
+      "events_with_mismatch": 25,
+      "mismatched_values": 25
+    },
+    "linear_scale.layers.5.feed_forward.gate.weight": {
+      "events_with_mismatch": 21,
+      "mismatched_values": 21
+    },
+    "linear_scale.layers.5.feed_forward.up.weight": {
+      "events_with_mismatch": 21,
+      "mismatched_values": 21
+    },
+    "linear_scale.layers.5.mixer.k_proj.weight": {
+      "events_with_mismatch": 19,
+      "mismatched_values": 19
+    },
+    "linear_scale.layers.5.mixer.out_proj.weight": {
+      "events_with_mismatch": 35,
+      "mismatched_values": 35
+    },
+    "linear_scale.layers.5.mixer.q_proj.weight": {
+      "events_with_mismatch": 19,
+      "mismatched_values": 19
+    },
+    "linear_scale.layers.5.mixer.v_proj.weight": {
+      "events_with_mismatch": 19,
+      "mismatched_values": 19
+    },
+    "mixer_output": {
+      "events_with_mismatch": 177,
+      "mismatched_values": 21826
+    },
+    "operator_input": {
+      "events_with_mismatch": 196,
+      "mismatched_values": 14785
+    },
+    "residual_after_mixer": {
+      "events_with_mismatch": 247,
+      "mismatched_values": 19211
+    }
+  },
+  "total_bit_mismatches": 423349
+}

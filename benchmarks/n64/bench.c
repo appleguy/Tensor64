@@ -15,6 +15,9 @@
 #ifndef T64_MODEL_LIFECYCLE
 #define T64_MODEL_LIFECYCLE 0
 #endif
+#ifndef T64_MODEL_TRACE_ONLY
+#define T64_MODEL_TRACE_ONLY 0
+#endif
 #include "swiglu.h"
 
 #define MAX_DOT_ELEMENTS 65536u
@@ -1379,32 +1382,36 @@ int main(void)
         __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
         get_memory_size(), memory_expanded);
 
-    input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
-    output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
-    matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
-    if (!input_slots || !output_slots || !matrix_slots) {
-        debugf("T64BENCH,ERROR,allocation_failed\n");
-        for (;;) wait_ms(1000);
+    if (T64_MODEL_TRACE_ONLY) {
+        gemv_init();
+    } else {
+        input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+        output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+        matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
+        if (!input_slots || !output_slots || !matrix_slots) {
+            debugf("T64BENCH,ERROR,allocation_failed\n");
+            for (;;) wait_ms(1000);
+        }
+
+        for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
+            initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
+        floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
+        floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
+
+        vec_init();
+        gemv_init();
+        gemv_i4_init();
+        benchmark_rsp_dma();
+        benchmark_cpu_f32_matvec();
+        benchmark_rsp_matvec();
+        benchmark_tiled_gemv(memory_expanded);
+        benchmark_packed_i4_gemv();
+        benchmark_scaled_gemv();
+        benchmark_swiglu_block();
+        benchmark_cpu_i8_dot();
+        benchmark_pi_dma();
+        benchmark_model_trace_swiglu();
     }
-
-    for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
-        initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
-    floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
-    floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
-
-    vec_init();
-    gemv_init();
-    gemv_i4_init();
-    benchmark_rsp_dma();
-    benchmark_cpu_f32_matvec();
-    benchmark_rsp_matvec();
-    benchmark_tiled_gemv(memory_expanded);
-    benchmark_packed_i4_gemv();
-    benchmark_scaled_gemv();
-    benchmark_swiglu_block();
-    benchmark_cpu_i8_dot();
-    benchmark_pi_dma();
-    benchmark_model_trace_swiglu();
     model_runtime_t model_runtime = {0};
     if (benchmark_model_residency(&model_runtime)) {
 #if T64_MODEL_LIFECYCLE
