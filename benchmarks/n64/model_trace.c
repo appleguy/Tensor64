@@ -277,6 +277,20 @@ static int32_t trace_round_ties_even(float value, uint32_t *ties)
     return sign * (lower + (round_up ? 1 : 0));
 }
 
+static int8_t trace_quantize_symmetric_f32(float value, float scale,
+    int32_t limit, uint32_t *ties, uint32_t *clipped)
+{
+    int32_t quantized = trace_round_ties_even(value / scale, ties);
+    if (quantized > limit) {
+        quantized = limit;
+        ++*clipped;
+    } else if (quantized < -limit) {
+        quantized = -limit;
+        ++*clipped;
+    }
+    return (int8_t)quantized;
+}
+
 static void trace_silu_product(const float *gate, const float *up,
     float *product)
 {
@@ -302,17 +316,99 @@ static void trace_quantize_intermediate(const float *product,
     *ties = 0;
     *clipped = 0;
     for (uint32_t i = 0; i < TRACE_HIDDEN; ++i) {
-        int32_t value = trace_round_ties_even(product[i] / *scale, ties);
-        if (value > 127) {
-            value = 127;
-            ++*clipped;
-        } else if (value < -127) {
-            value = -127;
-            ++*clipped;
-        }
-        quantized[i] = (int8_t)value;
-        quantized_i16[i] = (int16_t)value;
+        int8_t value = trace_quantize_symmetric_f32(product[i], *scale,
+            127, ties, clipped);
+        quantized[i] = value;
+        quantized_i16[i] = value;
     }
+}
+
+static bool trace_run_quantization_edge_fixtures(void)
+{
+    static const float fixed_inputs[] = {
+        -128.0f, -127.5f, -127.0f, -3.5f, -2.5f, -1.5f, -0.75f, -0.5f,
+        -0.25f, 0.0f, 0.25f, 0.5f, 0.75f, 1.5f, 2.5f, 3.5f, 126.5f,
+        127.0f, 127.5f, 128.0f,
+    };
+    static const int8_t fixed_expected[] = {
+        -127, -127, -127, -4, -2, -2, -1, 0, 0, 0,
+        0, 0, 1, 2, 2, 4, 126, 127, 127, 127,
+    };
+    static const float dynamic_inputs[] = {-254.0f, -5.0f, 0.0f, 5.0f, 254.0f};
+    static const int8_t dynamic_expected[] = {-127, -2, 0, 2, 127};
+    int8_t fixed_actual[sizeof(fixed_inputs) / sizeof(fixed_inputs[0])];
+    static float dynamic_product[TRACE_HIDDEN];
+    static int8_t dynamic_i8[TRACE_HIDDEN];
+    static int16_t dynamic_i16[TRACE_HIDDEN];
+    static float zero_product[TRACE_HIDDEN];
+    static int8_t zero_i8[TRACE_HIDDEN];
+    static int16_t zero_i16[TRACE_HIDDEN];
+    uint32_t fixed_ties = 0;
+    uint32_t fixed_clips = 0;
+    uint32_t fixed_mismatches = 0;
+    for (uint32_t i = 0; i < sizeof(fixed_inputs) / sizeof(fixed_inputs[0]); ++i) {
+        fixed_actual[i] = trace_quantize_symmetric_f32(
+            fixed_inputs[i], 1.0f, 127, &fixed_ties, &fixed_clips);
+        if (fixed_actual[i] != fixed_expected[i])
+            ++fixed_mismatches;
+    }
+
+    memset(dynamic_product, 0, sizeof(dynamic_product));
+    for (uint32_t i = 0; i < sizeof(dynamic_inputs) / sizeof(dynamic_inputs[0]); ++i)
+        dynamic_product[i] = dynamic_inputs[i];
+    float dynamic_scale = 0.0f;
+    uint32_t dynamic_ties = 0;
+    uint32_t dynamic_clips = 0;
+    bool dynamic_zero = true;
+    trace_quantize_intermediate(dynamic_product, dynamic_i8, dynamic_i16,
+        &dynamic_scale, &dynamic_ties, &dynamic_clips, &dynamic_zero);
+    uint32_t dynamic_mismatches = 0;
+    for (uint32_t i = 0; i < sizeof(dynamic_expected) / sizeof(dynamic_expected[0]); ++i) {
+        if (dynamic_i8[i] != dynamic_expected[i] ||
+            dynamic_i16[i] != dynamic_expected[i])
+            ++dynamic_mismatches;
+    }
+    for (uint32_t i = sizeof(dynamic_inputs) / sizeof(dynamic_inputs[0]);
+            i < TRACE_HIDDEN; ++i) {
+        if (dynamic_i8[i] != 0 || dynamic_i16[i] != 0)
+            ++dynamic_mismatches;
+    }
+
+    memset(zero_product, 0, sizeof(zero_product));
+    zero_product[0] = -0.0f;
+    float zero_scale = 0.0f;
+    uint32_t zero_ties = 0;
+    uint32_t zero_clips = 0;
+    bool zero_detected = false;
+    trace_quantize_intermediate(zero_product, zero_i8, zero_i16,
+        &zero_scale, &zero_ties, &zero_clips, &zero_detected);
+    uint32_t zero_mismatches = 0;
+    for (uint32_t i = 0; i < TRACE_HIDDEN; ++i) {
+        if (zero_i8[i] != 0 || zero_i16[i] != 0)
+            ++zero_mismatches;
+    }
+
+    bool fixed_ok = fixed_mismatches == 0 && fixed_ties == 11 && fixed_clips == 4;
+    bool dynamic_ok = dynamic_mismatches == 0 && dynamic_scale == 2.0f &&
+        dynamic_ties == 2 && dynamic_clips == 0 && !dynamic_zero;
+    bool zero_ok = zero_mismatches == 0 && zero_scale == 1.0f &&
+        zero_ties == 0 && zero_clips == 0 && zero_detected;
+    bool passed = fixed_ok && dynamic_ok && zero_ok;
+    union { float f; uint32_t u; } dynamic_scale_bits = { .f = dynamic_scale };
+    union { float f; uint32_t u; } zero_scale_bits = { .f = zero_scale };
+    debugf("T64BENCH,MODEL_TRACE_EDGE,round_cases=%" PRIu32 ",round_ties=%" PRIu32
+        ",round_clips=%" PRIu32 ",round_mismatches=%" PRIu32
+        ",dynamic_scale_bits=%08" PRIx32 ",dynamic_ties=%" PRIu32
+        ",dynamic_clips=%" PRIu32 ",dynamic_mismatches=%" PRIu32
+        ",dynamic_zero=%" PRIu32 ",zero_scale_bits=%08" PRIx32
+        ",zero_ties=%" PRIu32 ",zero_clips=%" PRIu32
+        ",zero_mismatches=%" PRIu32 ",zero_detected=%" PRIu32 ",result=%s\n",
+        (uint32_t)(sizeof(fixed_inputs) / sizeof(fixed_inputs[0])),
+        fixed_ties, fixed_clips, fixed_mismatches, dynamic_scale_bits.u,
+        dynamic_ties, dynamic_clips, dynamic_mismatches, (uint32_t)dynamic_zero,
+        zero_scale_bits.u, zero_ties, zero_clips, zero_mismatches,
+        (uint32_t)zero_detected, passed ? "PASS" : "FAIL");
+    return passed;
 }
 
 static uint32_t trace_checksum(const float *values, uint32_t count)
@@ -371,6 +467,10 @@ static trace_dot_result_t trace_run_dot_check(trace_matrix_t *matrix,
 
 void benchmark_model_trace_swiglu(void)
 {
+    if (!trace_run_quantization_edge_fixtures()) {
+        debugf("T64BENCH,MODEL_TRACE_ERROR,quantization_edge_fixture_failed\n");
+        return;
+    }
     int fs_status = dfs_init(DFS_DEFAULT_LOCATION);
     int rom_size = dfs_rom_size(TRACE_FILE);
     debugf("T64BENCH,MODEL_TRACE_ASSET,%d,%d\n", fs_status, rom_size);

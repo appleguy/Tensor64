@@ -98,6 +98,10 @@ def make_report(
             total_dot_mismatches += sum(map(int, row[6:9]))
             max_reported_dot_error = max(max_reported_dot_error, int(row[9]))
 
+    edge_rows = records.get("MODEL_TRACE_EDGE", [])
+    edge = key_values(edge_rows[-1]) if edge_rows else {}
+    edge_status = edge.get("result", "MISSING")
+
     accuracy: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
     activation_edges: dict[tuple[int, int], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
     for row in records.get("MODEL_TRACE_ACCURACY", []):
@@ -175,6 +179,7 @@ def make_report(
         f"- Trace manifest SHA-256: `{trace_start.get('manifest', 'unknown')}`; tokenizer SHA-256: `{trace_start.get('tokenizer', 'unknown')}`",
         f"- Completion: {'present' if complete else '**missing**'}; expected/observed FFN trace records: {expected_records}/{actual_count}; weight file bytes read: {file_pos:,}/{file_size:,}; Ares unusual/warning records: {warnings}",
         f"- Exact dot checks: {len(correctness):,} records; total mismatches: {total_dot_mismatches:,}; largest summed per-matrix max error: {max_reported_dot_error:,}.",
+        f"- Quantization edge fixtures: **{edge_status}**; explicit-scale cases/ties/clamps/mismatches: {edge.get('round_cases', '0')}/{edge.get('round_ties', '0')}/{edge.get('round_clips', '0')}/{edge.get('round_mismatches', '0')}; dynamic-scale ties/clamps/mismatches: {edge.get('dynamic_ties', '0')}/{edge.get('dynamic_clips', '0')}/{edge.get('dynamic_mismatches', '0')}; zero-vector ties/clamps/mismatches: {edge.get('zero_ties', '0')}/{edge.get('zero_clips', '0')}/{edge.get('zero_mismatches', '0')}.",
         "",
         "Ticks are guest CP0 Count values at the logged N64 clock under Ares v148. They are emulator measurements, not physical console calibration.",
         "",
@@ -291,7 +296,7 @@ def make_report(
             "- Ares reads an embedded ROM asset. These timings do not measure SD-card, SummerCart64 SDRAM, USB, or physical PI-transfer costs.",
             "- INT8-to-INT16 expansion is part of setup; compact INT8 RSP execution remains unmeasured. Both paths build command blocks before the timed samples.",
             "- Traced matrix shapes cover only the three SwiGLU FFN projections. A complete decoder still needs attention or convolution kernels, embeddings/readout, normalization, residuals, full-model memory accounting, and per-token timing.",
-            "- Zero mismatches establish exact integer dot agreement for these traces, but explicit tie, saturation, range-limit, and zero-vector edge fixtures are still required.",
+            "- Explicit quantization fixtures exercise positive and negative ties, both rounding branches, INT8 endpoints and saturation, dynamic scale selection, and the all-zero fallback. They do not replace full-block boundary coverage for every deployment operation.",
             "- The next decision should use these traced costs together with one-format resident-memory measurements and physical N64+Expansion Pak+SummerCart64 calibration. Do not turn Ares timing into a physical tokens/second estimate.",
             "",
             f"Reproduce the report with: `{reproduce_command}`",

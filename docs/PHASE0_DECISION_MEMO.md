@@ -90,7 +90,13 @@ The current linked RSP data image is 3,712/4,096 bytes, leaving 384 bytes; this 
 
 The post-fix ROM now runs the six frozen dense/hybrid checkpoints on representative WikiText validation FFN inputs under Ares v148 with both 4 MiB and 8 MiB RDRAM. Each configuration completes 1,152 trace records and reads the complete 6,839,040-byte asset; every integer dot agrees with its oracle, with zero Ares cache/memory warnings. Median block time is about 591k ticks for INT4 and 261k ticks for widened INT8; the two RDRAM maps differ by less than 0.02% in these Ares medians.
 
-Reports: [4 MiB](../benchmarks/n64/results/ares-v148-native-macos-arm64-miniature-traces-4m-post-fix-2026-10-01.md), [8 MiB](../benchmarks/n64/results/ares-v148-native-macos-arm64-miniature-traces-8m-post-fix-2026-10-01.md). Both preserve the [exact ROM](../benchmarks/n64/results/tensor64-bench-miniature-traces-2026-10-01.z64) and [trace asset](../benchmarks/n64/results/tensor64-miniature-traces-2026-10-01.bin). These are emulator guest counters for traced FFN blocks only; they do not establish attention/state cost, whole-model memory fit, token latency, physical N64 timing, or an architecture/runtime choice. The sampled activations contained no explicit all-zero, tie, clipping, or range-boundary cases.
+The latest [4 MiB report](../benchmarks/n64/results/ares-v148-native-macos-arm64-miniature-edge-fixtures-4m-2026-10-01.md) and [8 MiB report](../benchmarks/n64/results/ares-v148-native-macos-arm64-miniature-edge-fixtures-8m-2026-10-01.md) preserve the [rebuilt ROM](../benchmarks/n64/results/tensor64-bench-miniature-edge-fixtures-2026-10-01.z64) and [trace asset](../benchmarks/n64/results/tensor64-miniature-traces-2026-10-01.bin). These are emulator guest counters for traced FFN blocks only; they do not establish attention/state cost, whole-model memory fit, token latency, physical N64 timing, or an architecture/runtime choice.
+
+## Quantization edge fixtures captured
+
+The rebuilt ROM runs deterministic checks before loading the trace asset. Twenty scale-1 values exercise signed ties-to-even, both rounding branches, the `[-127,127]` endpoints, and post-round saturation. The expected output sequence matches exactly: 11 ties, four clamps, and zero mismatches. A production dynamic-quantizer case with values `[-254,-5,0,5,254]` selects scale 2 and produces `[-127,-2,0,2,127]` with two ties and no clamps. An all-zero vector, including negative zero, falls back to scale 1 and produces all-zero INT8/INT16 outputs with no ties or clamps. The same fixture passes under both 4 MiB and 8 MiB Ares maps; each run also completes the 1,152 traced FFN records with zero dot mismatches and no emulator warnings.
+
+These checks cover finite, bounded inputs for the shared quantization helper. They do not validate every activation, attention, normalization, or recurrent-state boundary in a full decoder. The tracked report records values, expected counters, ROM/log/asset hashes, and the exact Ares launch settings.
 
 ## Hardware and architecture decision boundary
 
@@ -126,8 +132,8 @@ Keep the architecture, tokenizer, model size, precision, and product-quality cla
 
 ## Next actions
 
-1. Add explicit tie-to-even, saturation, all-zero-vector, and range-boundary fixtures to the matched traces; compare packed INT4 and widened-INT8 complete FFN outputs against the ordered host reference.
-2. Build the first prompt-to-16-token hybrid decoder path. Measure one-format resident memory and peak RDRAM, including code, scales, activations, state, scratch, and staging; exclude the unused format.
+1. Export the frozen hybrid checkpoint in one deployment format, measure its resident weights/scales plus decoder code, activations, state, scratch, and staging against the 4 MiB and 8 MiB maps, and report actual allocator peak rather than shape-only estimates.
+2. Build the first prompt-to-16-token hybrid decoder path with the measured one-format pack. Use dense GQA as the control; record the layer components and preserve an ordered host reference.
 3. Record per-token end-to-end Ares timings and compare them with the 10-second working budget. Measure complete-block latency and unpack costs before considering fixed-point or groupwise scales.
 4. If physical N64+Expansion Pak+SummerCart64 are available, run the same ROM and calibrate console execution, SD staging, PI reads, and useful overlap separately from Ares.
 5. Use the working path to decide whether better training, vocabulary/model sizing, or runtime optimization is the next useful experiment. Add a capacity-matched dense control only if isolating mixer effects becomes necessary; keep tiny sparse MoE as a separate storage/routing control.
