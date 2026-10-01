@@ -35,6 +35,10 @@
 #define MODEL_ATTENTION_LAYERS 2u
 #define MODEL_RSP_WEIGHT_TILE_BYTES 2048u
 
+#ifndef T64_MODEL_RSP_DIRECT_READOUT
+#define T64_MODEL_RSP_DIRECT_READOUT 0
+#endif
+
 enum {
     TENSOR_DTYPE_INT8_ROW_SCALED = 1,
     TENSOR_DTYPE_FP32 = 3,
@@ -401,6 +405,7 @@ static void workspace_free(model_runtime_workspace_t *work)
     if (work->activation_i16) free_uncached(work->activation_i16);
     if (work->hidden_i16) free_uncached(work->hidden_i16);
     if (work->dot_i32) free_uncached(work->dot_i32);
+    if (work->readout_dot_i32) free_uncached(work->readout_dot_i32);
     if (work->activation_i8) free_uncached(work->activation_i8);
     if (work->hidden_i8) free_uncached(work->hidden_i8);
     if (work->weight_tile) free_uncached(work->weight_tile);
@@ -445,6 +450,9 @@ static bool workspace_allocate(model_runtime_workspace_t *work)
     ALLOC_UNCACHED(activation_i16, int16_t, MODEL_DIM);
     ALLOC_UNCACHED(hidden_i16, int16_t, MODEL_FFN_DIM);
     ALLOC_UNCACHED(dot_i32, int32_t, 3u * MODEL_DIM);
+#if T64_MODEL_RSP_DIRECT_READOUT
+    ALLOC_UNCACHED(readout_dot_i32, int32_t, MODEL_VOCAB);
+#endif
     ALLOC_UNCACHED(activation_i8, int8_t, MODEL_DIM);
     ALLOC_UNCACHED(hidden_i8, int8_t, MODEL_FFN_DIM);
     ALLOC_UNCACHED(weight_tile, int16_t, MODEL_RSP_WEIGHT_TILE_BYTES / sizeof(int16_t));

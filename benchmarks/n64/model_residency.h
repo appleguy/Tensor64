@@ -33,6 +33,7 @@ typedef struct {
     int16_t *activation_i16;
     int16_t *hidden_i16;
     int32_t *dot_i32;
+    int32_t *readout_dot_i32;
     int8_t *activation_i8;
     int8_t *hidden_i8;
     int16_t *weight_tile;

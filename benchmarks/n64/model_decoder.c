@@ -45,6 +45,34 @@
 #define T64_MODEL_RSP 0
 #endif
 
+#ifndef T64_MODEL_RSP_DIRECT_READOUT
+#define T64_MODEL_RSP_DIRECT_READOUT 0
+#endif
+
+#ifndef T64_MODEL_RSP_DIRECT_READOUT_DIAGNOSTICS
+#define T64_MODEL_RSP_DIRECT_READOUT_DIAGNOSTICS 0
+#endif
+
+#ifndef T64_MODEL_RSP_STAGED_NON_READOUT
+#define T64_MODEL_RSP_STAGED_NON_READOUT T64_MODEL_RSP
+#endif
+
+#if T64_MODEL_RSP_DIRECT_READOUT && !T64_MODEL_RSP
+#error "T64_MODEL_RSP_DIRECT_READOUT requires T64_MODEL_RSP"
+#endif
+
+#if T64_MODEL_RSP_STAGED_NON_READOUT && !T64_MODEL_RSP
+#error "T64_MODEL_RSP_STAGED_NON_READOUT requires T64_MODEL_RSP"
+#endif
+
+#if T64_MODEL_RSP_DIRECT_READOUT_DIAGNOSTICS && !T64_MODEL_RSP_DIRECT_READOUT
+#error "T64_MODEL_RSP_DIRECT_READOUT_DIAGNOSTICS requires T64_MODEL_RSP_DIRECT_READOUT"
+#endif
+
+#if T64_MODEL_RSP && !T64_MODEL_RSP_DIRECT_READOUT && !T64_MODEL_RSP_STAGED_NON_READOUT
+#error "T64_MODEL_RSP requires at least one active RSP route"
+#endif
+
 #ifndef T64_MODEL_PROFILE
 #define T64_MODEL_PROFILE 0
 #endif
@@ -80,7 +108,11 @@ static uint32_t linear_profile_phase = LINEAR_PHASE_PREFILL;
 #if T64_MODEL_RSP
 static rspq_block_t *rsp_k128_block;
 static rspq_block_t *rsp_k256_block;
+#if T64_MODEL_RSP_DIRECT_READOUT
+static rspq_block_t *rsp_readout_i8_block;
+#endif
 static const model_runtime_t *rsp_bound_runtime;
+static const uint8_t *rsp_bound_pack;
 static uint32_t rsp_block_setup_ticks;
 #endif
 
@@ -177,6 +209,32 @@ static float quantize_activation(const float *input, int8_t *quantized,
     return scale;
 }
 
+#if !T64_MODEL_RSP || !T64_MODEL_RSP_STAGED_NON_READOUT
+static uint32_t linear_cpu_dot(const model_tensor_view_t *tensor,
+    const int8_t *weights, const int8_t *activation, uint32_t rows,
+    uint32_t columns, float activation_scale, float *output)
+{
+#if T64_MODEL_PROFILE
+    uint32_t start = TICKS_READ();
+#endif
+    for (uint32_t row = 0; row < rows; ++row) {
+        int32_t dot = 0;
+        const int8_t *weight_row = weights + (size_t)row * columns;
+        for (uint32_t column = 0; column < columns; ++column)
+            dot += (int32_t)weight_row[column] * (int32_t)activation[column];
+        float row_scale = read_fp32(tensor->scales + (size_t)row * sizeof(float));
+        float scaled_dot = (float)dot * row_scale;
+        float scaled_activation = scaled_dot * activation_scale;
+        output[row] = scaled_activation;
+    }
+#if T64_MODEL_PROFILE
+    return TICKS_READ() - start;
+#else
+    return 0;
+#endif
+}
+#endif
+
 #if T64_MODEL_PROFILE
 static uint32_t linear_role(const char *name)
 {
@@ -191,28 +249,170 @@ static uint32_t linear_role(const char *name)
 #if T64_MODEL_RSP
 static bool prepare_rsp_blocks(const model_runtime_t *runtime)
 {
-    if (rsp_bound_runtime == runtime && rsp_k128_block && rsp_k256_block)
+    if (rsp_bound_runtime == runtime && rsp_bound_pack == runtime->pack
+#if T64_MODEL_RSP_STAGED_NON_READOUT
+        && rsp_k128_block && rsp_k256_block
+#endif
+#if T64_MODEL_RSP_DIRECT_READOUT
+        && rsp_readout_i8_block
+#endif
+        )
         return true;
     model_decoder_release();
     const model_runtime_workspace_t *work = &runtime->workspace;
+#if T64_MODEL_RSP_STAGED_NON_READOUT
     if (!work->weight_tile || !work->activation_i16 || !work->hidden_i16 ||
         !work->dot_i32)
         return false;
+#endif
     uint32_t start = TICKS_READ();
+#if T64_MODEL_RSP_STAGED_NON_READOUT
     rsp_k128_block = gemv_make_block(work->weight_tile, work->activation_i16,
         work->dot_i32, 128u, 8u);
     rsp_k256_block = gemv_make_block(work->weight_tile, work->hidden_i16,
         work->dot_i32, 256u, 4u);
-    rsp_block_setup_ticks = TICKS_READ() - start;
     if (!rsp_k128_block || !rsp_k256_block) {
         model_decoder_release();
         return false;
     }
+#endif
+#if T64_MODEL_RSP_DIRECT_READOUT
+    const model_tensor_view_t *readout = find_tensor(runtime, "embedding.weight");
+    if (!readout || readout->rank != 2 ||
+        readout->dimensions[0] != MODEL_VOCAB ||
+        readout->dimensions[1] != MODEL_DIM ||
+        readout->data_bytes != MODEL_VOCAB * MODEL_DIM ||
+        !work->activation_i8 || !work->readout_dot_i32) {
+        model_decoder_release();
+        return false;
+    }
+    /* dfs_read fills the cached model pack; flush it once before RSP DMA. */
+    data_cache_hit_writeback(readout->data, readout->data_bytes);
+    rsp_readout_i8_block = gemv_make_i8_k128_block(
+        (const int8_t *)readout->data, work->activation_i8,
+        work->readout_dot_i32, MODEL_VOCAB);
+    if (!rsp_readout_i8_block) {
+        model_decoder_release();
+        return false;
+    }
+#endif
+    rsp_block_setup_ticks = TICKS_READ() - start;
     rsp_bound_runtime = runtime;
+    rsp_bound_pack = runtime->pack;
+#if T64_MODEL_RSP_DIRECT_READOUT
+    debugf("T64BENCH,MODEL_RSP_BLOCK_SETUP,ticks=%" PRIu32
+        ",blocks=%" PRIu32 ",staged_non_readout=%u,direct_readout_rows=%" PRIu32
+        ",direct_readout_k=128,readout_dot_bytes=%" PRIu32 "\n",
+        rsp_block_setup_ticks,
+        (uint32_t)(T64_MODEL_RSP_STAGED_NON_READOUT ? 3u : 1u),
+        (unsigned)T64_MODEL_RSP_STAGED_NON_READOUT, (uint32_t)MODEL_VOCAB,
+        (uint32_t)(MODEL_VOCAB * sizeof(int32_t)));
+#else
     debugf("T64BENCH,MODEL_RSP_BLOCK_SETUP,ticks=%" PRIu32
         ",blocks=2,weight_tile_bytes=2048,k128_tile_rows=8,k256_tile_rows=4\n",
         rsp_block_setup_ticks);
+#endif
     return true;
+}
+#endif
+
+#if T64_MODEL_RSP_DIRECT_READOUT && T64_MODEL_RSP_DIRECT_READOUT_DIAGNOSTICS
+static bool benchmark_rsp_i8_edge_fixtures(const model_runtime_t *runtime)
+{
+    const model_runtime_workspace_t *work = &runtime->workspace;
+    const uint32_t rows = 16u;
+    const uint32_t scenarios = 8u;
+    const uint32_t output_offset = 8u;
+    const int32_t guard_sentinel = INT32_C(0x5A5A5A5A);
+    int8_t *test_weights = malloc_uncached((size_t)rows * MODEL_DIM);
+    if (!test_weights || !work->activation_i8 || !work->dot_i32) {
+        if (test_weights)
+            free_uncached(test_weights);
+        return false;
+    }
+
+    for (uint32_t row = 0; row < rows; ++row) {
+        for (uint32_t column = 0; column < MODEL_DIM; ++column) {
+            uint32_t source_column = row >= 8u ?
+                (column + 13u) % MODEL_DIM : column;
+            int32_t value;
+            switch (row % 8u) {
+            case 0: value = 127; break;
+            case 1: value = -128; break;
+            case 2: value = (source_column & 1u) ? 127 : -128; break;
+            case 3: value = source_column < MODEL_DIM / 2u ? 127 : -128; break;
+            case 4: value = source_column == 0 ? -128 : 0; break;
+            case 5: value = source_column == MODEL_DIM - 1u ? 127 : 0; break;
+            case 6: value = 0; break;
+            default: value = (int32_t)((source_column * 73u + 19u) & 0xFFu) - 128;
+            }
+            test_weights[(size_t)row * MODEL_DIM + column] = (int8_t)value;
+        }
+    }
+
+    rspq_block_t *block = gemv_make_i8_k128_block(test_weights,
+        work->activation_i8, work->dot_i32 + output_offset, rows);
+    if (!block) {
+        free_uncached(test_weights);
+        return false;
+    }
+
+    uint32_t mismatches = 0;
+    uint32_t guard_mismatches = 0;
+    uint64_t max_abs_dot = 0;
+    for (uint32_t scenario = 0; scenario < scenarios; ++scenario) {
+        for (uint32_t column = 0; column < MODEL_DIM; ++column) {
+            int32_t value;
+            switch (scenario) {
+            case 0: value = 127; break;
+            case 1: value = -127; break;
+            case 2: value = 0; break;
+            case 3: value = (column & 1u) ? -127 : 127; break;
+            case 4: value = -128; break;
+            case 5: value = (int32_t)((column * 73u + 19u) & 0xFFu) - 128; break;
+            case 6: value = column == 47u ? -128 : 0; break;
+            default: value = column == 83u ? 127 : 0;
+            }
+            work->activation_i8[column] = (int8_t)value;
+        }
+
+        for (uint32_t index = 0; index < 3u * MODEL_DIM; ++index)
+            work->dot_i32[index] = guard_sentinel;
+        rspq_block_run(block);
+        rspq_wait();
+        for (uint32_t row = 0; row < rows; ++row) {
+            int64_t expected = 0;
+            for (uint32_t column = 0; column < MODEL_DIM; ++column) {
+                expected += (int64_t)test_weights[(size_t)row * MODEL_DIM + column] *
+                    (int64_t)work->activation_i8[column];
+            }
+            uint64_t magnitude = (uint64_t)(expected < 0 ? -expected : expected);
+            if (magnitude > max_abs_dot)
+                max_abs_dot = magnitude;
+            if (expected != (int64_t)work->dot_i32[output_offset + row]) {
+                if (mismatches < 4u) {
+                    debugf("T64BENCH,MODEL_RSP_I8_EDGE_MISMATCH,scenario=%" PRIu32
+                        ",row=%" PRIu32 ",expected=%" PRId64 ",actual=%" PRId32 "\n",
+                        scenario, row, expected, work->dot_i32[output_offset + row]);
+                }
+                ++mismatches;
+            }
+        }
+        for (uint32_t index = 0; index < 3u * MODEL_DIM; ++index) {
+            bool is_output = index >= output_offset && index < output_offset + rows;
+            if (!is_output && work->dot_i32[index] != guard_sentinel)
+                ++guard_mismatches;
+        }
+    }
+
+    rspq_block_free(block);
+    free_uncached(test_weights);
+    debugf("T64BENCH,MODEL_RSP_I8_EDGE_RESULT,scenarios=%" PRIu32
+        ",rows=%" PRIu32 ",output_offset=%" PRIu32 ",mismatches=%" PRIu32
+        ",guard_mismatches=%" PRIu32 ",max_abs_dot=%" PRIu64 ",result=%s\n",
+        scenarios, rows, output_offset, mismatches, guard_mismatches, max_abs_dot,
+        mismatches == 0 && guard_mismatches == 0 ? "PASS" : "FAIL");
+    return mismatches == 0 && guard_mismatches == 0;
 }
 #endif
 
@@ -249,72 +449,104 @@ static bool linear(const model_runtime_t *runtime, const char *name,
     const int8_t *weights = (const int8_t *)tensor->data;
 
 #if T64_MODEL_RSP
-    if ((columns != MODEL_DIM && columns != MODEL_FFN_DIM) ||
-        !prepare_rsp_blocks(runtime))
-        return false;
-    int16_t *activation_i16 = columns == MODEL_DIM ?
-        work->activation_i16 : work->hidden_i16;
-#if T64_MODEL_PROFILE
-    component_start = TICKS_READ();
-#endif
-    for (uint32_t column = 0; column < columns; ++column)
-        activation_i16[column] = (int16_t)activation[column];
-#if T64_MODEL_PROFILE
-    activation_widen_ticks = TICKS_READ() - component_start;
-#endif
-
-    uint32_t tile_rows = columns == MODEL_DIM ? 8u : 4u;
-    if (rows % tile_rows != 0)
-        return false;
-    rspq_block_t *block = columns == MODEL_DIM ? rsp_k128_block : rsp_k256_block;
-    for (uint32_t row_base = 0; row_base < rows; row_base += tile_rows) {
+#if T64_MODEL_RSP_DIRECT_READOUT
+    if (strcmp(name, "embedding.weight") == 0 && columns == MODEL_DIM) {
+        if (rows != MODEL_VOCAB || !prepare_rsp_blocks(runtime) ||
+            !rsp_readout_i8_block ||
+            !work->readout_dot_i32)
+            return false;
 #if T64_MODEL_PROFILE
         component_start = TICKS_READ();
 #endif
-        for (uint32_t row = 0; row < tile_rows; ++row) {
-            const int8_t *source = weights +
-                (size_t)(row_base + row) * columns;
-            int16_t *destination = work->weight_tile + (size_t)row * columns;
-            for (uint32_t column = 0; column < columns; ++column)
-                destination[column] = (int16_t)source[column];
-        }
-#if T64_MODEL_PROFILE
-        weight_stage_ticks += TICKS_READ() - component_start;
-        component_start = TICKS_READ();
-#endif
-        rspq_block_run(block);
+        rspq_block_run(rsp_readout_i8_block);
         rspq_wait();
 #if T64_MODEL_PROFILE
-        rsp_command_wait_ticks += TICKS_READ() - component_start;
+        rsp_command_wait_ticks = TICKS_READ() - component_start;
         component_start = TICKS_READ();
 #endif
-        for (uint32_t row = 0; row < tile_rows; ++row) {
+        for (uint32_t row = 0; row < rows; ++row) {
             float row_scale = read_fp32(tensor->scales +
-                (size_t)(row_base + row) * sizeof(float));
-            float scaled_dot = (float)work->dot_i32[row] * row_scale;
+                (size_t)row * sizeof(float));
+            float scaled_dot = (float)work->readout_dot_i32[row] * row_scale;
             float scaled_activation = scaled_dot * activation_scale;
-            output[row_base + row] = scaled_activation;
+            output[row] = scaled_activation;
         }
 #if T64_MODEL_PROFILE
-        fp32_epilogue_ticks += TICKS_READ() - component_start;
+        fp32_epilogue_ticks = TICKS_READ() - component_start;
 #endif
+    } else
+#endif
+#if T64_MODEL_RSP_STAGED_NON_READOUT
+    {
+        if ((columns != MODEL_DIM && columns != MODEL_FFN_DIM) ||
+            !prepare_rsp_blocks(runtime))
+            return false;
+        int16_t *activation_i16 = columns == MODEL_DIM ?
+            work->activation_i16 : work->hidden_i16;
+#if T64_MODEL_PROFILE
+        component_start = TICKS_READ();
+#endif
+        for (uint32_t column = 0; column < columns; ++column)
+            activation_i16[column] = (int16_t)activation[column];
+#if T64_MODEL_PROFILE
+        activation_widen_ticks = TICKS_READ() - component_start;
+#endif
+
+        uint32_t tile_rows = columns == MODEL_DIM ? 8u : 4u;
+        if (rows % tile_rows != 0)
+            return false;
+        rspq_block_t *block = columns == MODEL_DIM ? rsp_k128_block : rsp_k256_block;
+        for (uint32_t row_base = 0; row_base < rows; row_base += tile_rows) {
+#if T64_MODEL_PROFILE
+            component_start = TICKS_READ();
+#endif
+            for (uint32_t row = 0; row < tile_rows; ++row) {
+                const int8_t *source = weights +
+                    (size_t)(row_base + row) * columns;
+                int16_t *destination = work->weight_tile + (size_t)row * columns;
+                for (uint32_t column = 0; column < columns; ++column)
+                    destination[column] = (int16_t)source[column];
+            }
+#if T64_MODEL_PROFILE
+            weight_stage_ticks += TICKS_READ() - component_start;
+            component_start = TICKS_READ();
+#endif
+            rspq_block_run(block);
+            rspq_wait();
+#if T64_MODEL_PROFILE
+            rsp_command_wait_ticks += TICKS_READ() - component_start;
+            component_start = TICKS_READ();
+#endif
+            for (uint32_t row = 0; row < tile_rows; ++row) {
+                float row_scale = read_fp32(tensor->scales +
+                    (size_t)(row_base + row) * sizeof(float));
+                float scaled_dot = (float)work->dot_i32[row] * row_scale;
+                float scaled_activation = scaled_dot * activation_scale;
+                output[row_base + row] = scaled_activation;
+            }
+#if T64_MODEL_PROFILE
+            fp32_epilogue_ticks += TICKS_READ() - component_start;
+#endif
+        }
     }
 #else
+    {
 #if T64_MODEL_PROFILE
-    uint32_t dot_start = TICKS_READ();
+        cpu_dot_epilogue_ticks = linear_cpu_dot(tensor, weights, activation,
+            rows, columns, activation_scale, output);
+#else
+        (void)linear_cpu_dot(tensor, weights, activation, rows, columns,
+            activation_scale, output);
 #endif
-    for (uint32_t row = 0; row < rows; ++row) {
-        int32_t dot = 0;
-        const int8_t *weight_row = weights + (size_t)row * columns;
-        for (uint32_t column = 0; column < columns; ++column)
-            dot += (int32_t)weight_row[column] * (int32_t)activation[column];
-        float row_scale = read_fp32(tensor->scales + (size_t)row * sizeof(float));
-        float scaled_dot = (float)dot * row_scale;
-        float scaled_activation = scaled_dot * activation_scale;
-        output[row] = scaled_activation;
     }
+#endif
+#else
 #if T64_MODEL_PROFILE
-    cpu_dot_epilogue_ticks = TICKS_READ() - dot_start;
+    cpu_dot_epilogue_ticks = linear_cpu_dot(tensor, weights, activation,
+        rows, columns, activation_scale, output);
+#else
+    (void)linear_cpu_dot(tensor, weights, activation, rows, columns,
+        activation_scale, output);
 #endif
 #endif
 
@@ -342,7 +574,19 @@ static void reset_linear_profile(void)
 static void emit_linear_profile(const char *trial_label)
 {
 #if T64_MODEL_RSP
+#if T64_MODEL_RSP_DIRECT_READOUT
+#if T64_MODEL_RSP_STAGED_NON_READOUT
+    const char *backend = "rsp_i16_staged_int8_plus_direct_i8_readout";
+#else
+    const char *backend = "cpu_int8_plus_direct_i8_readout";
+#endif
+#else
+#if T64_MODEL_RSP_STAGED_NON_READOUT
     const char *backend = "rsp_i16_staged_int8";
+#else
+    const char *backend = "cpu_int8";
+#endif
+#endif
 #else
     const char *backend = "cpu_int8";
 #endif
@@ -723,7 +967,19 @@ static bool run_decode_trial(model_runtime_t *runtime,
         (uint32_t)MODEL_CONTEXT);
 #endif
 #if T64_MODEL_RSP
+#if T64_MODEL_RSP_DIRECT_READOUT
+#if T64_MODEL_RSP_STAGED_NON_READOUT
+    const char *decode_mode = "rsp_i16_staged_plus_direct_i8_readout_greedy";
+#else
+    const char *decode_mode = "cpu_int8_plus_direct_i8_readout_greedy";
+#endif
+#else
+#if T64_MODEL_RSP_STAGED_NON_READOUT
     const char *decode_mode = "rsp_i16_tile_staged_int8_greedy";
+#else
+    const char *decode_mode = "scalar_cpu_int8_greedy";
+#endif
+#endif
 #else
     const char *decode_mode = "scalar_cpu_int8_greedy";
 #endif
@@ -963,6 +1219,12 @@ void benchmark_model_decode(model_runtime_t *runtime)
         debugf("T64BENCH,MODEL_RSP_ERROR,block_setup_failed\n");
         return;
     }
+#if T64_MODEL_RSP_DIRECT_READOUT_DIAGNOSTICS
+    if (!benchmark_rsp_i8_edge_fixtures(runtime)) {
+        debugf("T64BENCH,MODEL_RSP_ERROR,i8_edge_fixture_failed\n");
+        return;
+    }
+#endif
 #endif
 #if T64_MODEL_LIFECYCLE
     static uint32_t trial_index = 0;
@@ -1010,9 +1272,15 @@ void model_decoder_release(void)
         rspq_block_free(rsp_k128_block);
     if (rsp_k256_block)
         rspq_block_free(rsp_k256_block);
+#if T64_MODEL_RSP_DIRECT_READOUT
+    if (rsp_readout_i8_block)
+        rspq_block_free(rsp_readout_i8_block);
+    rsp_readout_i8_block = NULL;
+#endif
     rsp_k128_block = NULL;
     rsp_k256_block = NULL;
     rsp_bound_runtime = NULL;
+    rsp_bound_pack = NULL;
     rsp_block_setup_ticks = 0;
 #endif
 }
