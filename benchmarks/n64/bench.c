@@ -9,6 +9,7 @@
 #include "rsp/gemv.h"
 #include "rsp/gemv_i4.h"
 #include "model_trace.h"
+#include "model_residency.h"
 #include "swiglu.h"
 
 #define MAX_DOT_ELEMENTS 65536u
@@ -1399,6 +1400,7 @@ int main(void)
     benchmark_cpu_i8_dot();
     benchmark_pi_dma();
     benchmark_model_trace_swiglu();
+    benchmark_model_residency();
 
     debugf("T64BENCH,DONE\n");
     fflush(stderr);

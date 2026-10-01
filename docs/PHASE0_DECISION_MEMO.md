@@ -104,7 +104,7 @@ The following claims remain unproven:
 
 - Whether RSP dense GEMV wins by a comparable margin on a physical N64.
 - Whether scales and full-block movement can recover the packed format's measured Ares slowdown while retaining useful quantization quality.
-- Whether a trained multi-layer model and its one-format working set fit the target's 4 MiB or 8 MiB memory budget; the synthetic reference block alone does not answer this.
+- Whether the actual decoder's peak live allocations fit the target's 4 MiB or 8 MiB memory budget. The frozen hybrid pack plus a planned FP32 cache/workspace reservation fits under Ares, but the decoder has not yet been implemented and its true peak remains unmeasured.
 - Whether PI/SC64 transfer overlaps useful RSP work; neither Ares nor the inspected CEN64 PI model predicts this full path.
 - Whether the hybrid's matched-miniature lead generalizes beyond three seeds and weight-only dequantized-FP32 evaluation, and whether its estimated state reduction translates to measured decode cost.
 
@@ -130,12 +130,14 @@ The first end-to-end success criterion is a complete N64 application that accept
 
 Keep the architecture, tokenizer, model size, precision, and product-quality claims provisional. After the end-to-end run, use the measured memory and latency together with the visible output to decide whether to invest next in better training, a smaller/faster model, a larger/slower model, or runtime optimization. Do not introduce size tiers until the first path provides a working reference.
 
+The frozen hybrid seed-42 checkpoint has now been serialized as an aligned, self-describing INT8 v2 model pack. The pack contains 52 tensors and is 2,073,808 B. Its native Ares loader validates tensor identities/shapes, bounds, alignment, finite FP32 values, positive finite scales, and code limits, while keeping only one resident payload copy. With 131,072 B of FP32 KV, 4,096 B of FP32 convolution history, and 45,952 B of planned auxiliary buffers, the requested live set is 2,257,008 B. Ares system-heap captures leave 761,496 B free on the 4 MiB map and 4,955,800 B on the 8 MiB map. See the [4 MiB capture](../benchmarks/n64/results/ares-v148-native-macos-arm64-model-residency-4m-2026-10-01.md) and [8 MiB capture](../benchmarks/n64/results/ares-v148-native-macos-arm64-model-residency-8m-2026-10-01.md). This closes the planned resident-buffer allocation gate only; it does not establish the actual decoder peak or physical cartridge performance.
+
 ## Next actions
 
-1. Export the frozen hybrid checkpoint in one deployment format, measure its resident weights/scales plus decoder code, activations, state, scratch, and staging against the 4 MiB and 8 MiB maps, and report actual allocator peak rather than shape-only estimates.
-2. Build the first prompt-to-16-token hybrid decoder path with the measured one-format pack. Use dense GQA as the control; record the layer components and preserve an ordered host reference.
-3. Record per-token end-to-end Ares timings and compare them with the 10-second working budget. Measure complete-block latency and unpack costs before considering fixed-point or groupwise scales.
-4. If physical N64+Expansion Pak+SummerCart64 are available, run the same ROM and calibrate console execution, SD staging, PI reads, and useful overlap separately from Ares.
-5. Use the working path to decide whether better training, vocabulary/model sizing, or runtime optimization is the next useful experiment. Add a capacity-matched dense control only if isolating mixer effects becomes necessary; keep tiny sparse MoE as a separate storage/routing control.
-6. Use GPT-6.1 Sol Medium for review of distilled foundational choices and implementation evidence. Astra may help if later fixed-point proofs become intricate or if quality, memory, and calibrated hardware results conflict; it is not needed for the current gate.
-7. Keep final architecture and runtime selection contingent on representative quantized execution, deployment memory/cost, and physical calibration evidence.
+1. Connect the v2 pack to an incremental hybrid decoder. First compare one-step logits with the host INT8 reference, then check prompt prefill and the attention/convolution state updates.
+2. Complete the user-directed Ares path for 3–16-word prompts and 100 generated tokens, initially enforcing prompt plus generation within context 128. Record visible samples, per-token guest ticks, actual allocator high-water, and token-by-token comparison with the host reference. Add explicit reset/replay behavior before testing any request that crosses the model's context window.
+3. Use dense GQA as a matched decoder control. Attribute the embedding/logit head, attention or convolution, normalization, FFN, RSP dispatch, activation preparation, and pack-load costs separately before making a runtime choice.
+4. Compare measured per-token Ares guest time with the approximate 10-second working budget, but do not translate the emulator counters into physical tokens/s. If physical N64+Expansion Pak+SummerCart64 are available, calibrate console execution, cartridge PI reads, SD staging, and useful overlap independently.
+5. Use the working path and its visible output to decide whether better training, vocabulary/model sizing, or runtime optimization is the next useful experiment. Add a capacity-matched dense control only if isolating mixer effects becomes necessary; keep tiny sparse MoE as a separate storage/routing control.
+6. Use GPT-6.1 Sol Medium for reviews of distilled foundational choices and implementation evidence. Astra may help if later fixed-point proofs become intricate or if quality, memory, and calibrated hardware results conflict; it is not needed for the current implementation gate.
+7. Keep final architecture and runtime selection contingent on representative quantized execution, actual deployment memory/cost, and physical calibration evidence.

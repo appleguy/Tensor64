@@ -61,6 +61,17 @@ typedef struct {
     float rmse;
 } trace_error_t;
 
+int benchmark_dfs_init(void)
+{
+    static bool initialized;
+    if (initialized)
+        return DFS_ESUCCESS;
+    int status = dfs_init(DFS_DEFAULT_LOCATION);
+    if (status == DFS_ESUCCESS)
+        initialized = true;
+    return status;
+}
+
 static uint32_t read_be_u32(const uint8_t *bytes)
 {
     return ((uint32_t)bytes[0] << 24) |
@@ -471,7 +482,7 @@ void benchmark_model_trace_swiglu(void)
         debugf("T64BENCH,MODEL_TRACE_ERROR,quantization_edge_fixture_failed\n");
         return;
     }
-    int fs_status = dfs_init(DFS_DEFAULT_LOCATION);
+    int fs_status = benchmark_dfs_init();
     int rom_size = dfs_rom_size(TRACE_FILE);
     debugf("T64BENCH,MODEL_TRACE_ASSET,%d,%d\n", fs_status, rom_size);
     if (fs_status != DFS_ESUCCESS || rom_size <= 0) {

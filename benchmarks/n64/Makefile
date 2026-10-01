@@ -7,6 +7,9 @@ SOURCE_DIR = .
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_ELFCOMPRESS = 0
 MODEL_TRACE_FILE ?=
+MODEL_WEIGHTS_FILE ?=
+empty :=
+space := $(empty) $(empty)
 
 include $(N64_INST)/include/n64.mk
 
@@ -19,7 +22,8 @@ OBJS = \
 	$(BUILD_DIR)/rsp/gemv_i4.o \
 	$(BUILD_DIR)/rsp/rsp_gemv_i4.o \
 	$(BUILD_DIR)/swiglu.o \
-	$(BUILD_DIR)/model_trace.o
+	$(BUILD_DIR)/model_trace.o \
+	$(BUILD_DIR)/model_residency.o
 
 all: tensor64_bench.z64
 
@@ -32,8 +36,6 @@ $(BUILD_DIR)/tensor64_bench.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin
 
 ifneq ($(strip $(MODEL_TRACE_FILE)),)
 MODEL_TRACE_ASSET = $(BUILD_DIR)/fsroot/model_traces.bin
-empty :=
-space := $(empty) $(empty)
 MODEL_TRACE_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_TRACE_FILE)))
 
 $(MODEL_TRACE_ASSET): $(MODEL_TRACE_FILE_DEP)
@@ -41,6 +43,17 @@ $(MODEL_TRACE_ASSET): $(MODEL_TRACE_FILE_DEP)
 	cp "$(MODEL_TRACE_FILE)" "$@"
 
 $(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_TRACE_ASSET)
+endif
+
+ifneq ($(strip $(MODEL_WEIGHTS_FILE)),)
+MODEL_WEIGHTS_ASSET = $(BUILD_DIR)/fsroot/model_weights.bin
+MODEL_WEIGHTS_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_WEIGHTS_FILE)))
+
+$(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP)
+	mkdir -p $(dir $@)
+	cp "$(MODEL_WEIGHTS_FILE)" "$@"
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_WEIGHTS_ASSET)
 endif
 
 $(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py
