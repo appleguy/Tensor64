@@ -113,7 +113,8 @@ static void bytes_to_hex(const uint8_t *bytes, uint32_t count, char *hex)
 
 static bool trace_work_allocate(trace_work_t *work)
 {
-    work->input_i8 = malloc_uncached(TRACE_WIDTH * sizeof(int8_t));
+    /* dfs_read performs cache maintenance on its destination; keep its buffers cached. */
+    work->input_i8 = malloc(TRACE_WIDTH * sizeof(int8_t));
     work->input_i16 = malloc_uncached(TRACE_WIDTH * sizeof(int16_t));
     work->hidden_i8 = malloc_uncached(TRACE_HIDDEN * sizeof(int8_t));
     work->hidden_i16 = malloc_uncached(TRACE_HIDDEN * sizeof(int16_t));
@@ -127,7 +128,7 @@ static bool trace_work_allocate(trace_work_t *work)
     work->output_f32 = malloc(TRACE_WIDTH * sizeof(float));
     work->reference_fp32 = malloc(TRACE_WIDTH * sizeof(float));
     work->reference_quant = malloc(TRACE_WIDTH * sizeof(float));
-    work->weight_raw = malloc_uncached(TRACE_WIDTH * TRACE_HIDDEN);
+    work->weight_raw = malloc(TRACE_WIDTH * TRACE_HIDDEN);
     return work->input_i8 && work->input_i16 && work->hidden_i8 &&
         work->hidden_i16 && work->gate_dot && work->up_dot &&
         work->down_dot && work->oracle && work->gate_f32 && work->up_f32 &&
@@ -137,7 +138,7 @@ static bool trace_work_allocate(trace_work_t *work)
 
 static void trace_work_free(trace_work_t *work)
 {
-    if (work->input_i8) free_uncached(work->input_i8);
+    if (work->input_i8) free(work->input_i8);
     if (work->input_i16) free_uncached(work->input_i16);
     if (work->hidden_i8) free_uncached(work->hidden_i8);
     if (work->hidden_i16) free_uncached(work->hidden_i16);
@@ -151,7 +152,7 @@ static void trace_work_free(trace_work_t *work)
     if (work->output_f32) free(work->output_f32);
     if (work->reference_fp32) free(work->reference_fp32);
     if (work->reference_quant) free(work->reference_quant);
-    if (work->weight_raw) free_uncached(work->weight_raw);
+    if (work->weight_raw) free(work->weight_raw);
     memset(work, 0, sizeof(*work));
 }
 
@@ -170,7 +171,7 @@ static void trace_matrix_free(trace_matrix_t *matrix)
 
 static bool trace_matrix_read(uint32_t handle, trace_matrix_t *matrix,
     trace_work_t *work, uint32_t rows, uint32_t k, uint32_t bits,
-    uint32_t *read_ticks, uint32_t *expand_ticks)
+    uint32_t *read_ticks, uint32_t *copy_ticks, uint32_t *expand_ticks)
 {
     size_t elements = (size_t)rows * k;
     matrix->rows = rows;
@@ -185,11 +186,14 @@ static bool trace_matrix_read(uint32_t handle, trace_matrix_t *matrix,
         if (!matrix->weights_i4)
             return false;
         uint32_t start = TICKS_READ();
-        bool ok = read_exact(handle, matrix->weights_i4, elements / 2u) &&
+        bool ok = read_exact(handle, work->weight_raw, elements / 2u) &&
             read_f32_array(handle, matrix->scales, rows);
         *read_ticks += TICKS_READ() - start;
         if (!ok)
             return false;
+        start = TICKS_READ();
+        memcpy(matrix->weights_i4, work->weight_raw, elements / 2u);
+        *copy_ticks += TICKS_READ() - start;
     } else if (bits == 8) {
         matrix->weights_i8_i16 = malloc_uncached(elements * sizeof(int16_t));
         if (!matrix->weights_i8_i16)
@@ -467,12 +471,14 @@ void benchmark_model_trace_swiglu(void)
                 };
                 struct mallinfo memory_before = mallinfo();
                 uint32_t weight_read_ticks = 0;
+                uint32_t weight_copy_ticks = 0;
                 uint32_t weight_expand_ticks = 0;
                 bool loaded = true;
                 for (uint32_t matrix = 0; matrix < TRACE_MATRIX_COUNT; ++matrix)
                     if (!trace_matrix_read(handle, &matrices[matrix], &work,
                             matrices[matrix].rows, matrices[matrix].k, bits,
-                            &weight_read_ticks, &weight_expand_ticks)) {
+                            &weight_read_ticks, &weight_copy_ticks,
+                            &weight_expand_ticks)) {
                         loaded = false;
                         break;
                     }
@@ -513,10 +519,11 @@ void benchmark_model_trace_swiglu(void)
                     expanded_bytes);
                 debugf("T64BENCH,MODEL_TRACE_STAGE,%" PRIu32 ",%" PRIu32
                     ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
-                    ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                    ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
+                    ",%" PRIu32 "\n",
                     variant_id, seed, layer, bits, weight_read_ticks,
-                    weight_expand_ticks, code_bytes, scale_bytes,
-                    expanded_bytes, command_build_ticks);
+                    weight_copy_ticks, weight_expand_ticks, code_bytes,
+                    scale_bytes, expanded_bytes, command_build_ticks);
 
                 for (uint32_t sample = 0; sample < traces; ++sample) {
                     uint8_t trace_header[16];

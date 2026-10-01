@@ -65,7 +65,7 @@ The earlier Sol review requested a bounded vector-based nibble decoder experimen
 | Tiny sparse model | Storage/routing control, not a presumed winner | Much smaller active footprint; real prefetch lead and hidden page-fetch cost |
 | Mamba2/DeltaNet descendants | Research control only | A reduced recurrent state and efficient update; published-size states are not a direct fit |
 
-The source-backed [model-cost calculator](research/MODEL_COST_CALCULATOR.md) separates stored parameter count, per-token active matrix work, and modeled KV/convolution/recurrent-state traffic. Its scaled shapes are not trained quality comparisons or measured N64 costs.
+The source-backed [model-cost calculator](research/MODEL_COST_CALCULATOR.md) separates stored parameter count, per-token active matrix work, and modeled KV/convolution/recurrent-state traffic. It now models MobileMoE-S expert storage separately from top-4 active expert work using its official card profile; at INT4/group-32 with scale metadata, its source shape yields roughly 156 MB of active weight reads per token, before KV traffic. That makes it a sparse-architecture accounting reference, not a candidate to port at source size. Scaled shapes are not trained quality comparisons or measured N64 costs.
 
 ## Width-128 SwiGLU reference captured
 
@@ -97,6 +97,16 @@ The following claims remain unproven:
 - Whether the hybrid's matched-miniature lead generalizes beyond three seeds and weight-only dequantized-FP32 evaluation, and whether its estimated state reduction translates to measured decode cost.
 
 The native benchmark does not yet have physical N64+SummerCart64 calibration. The hybrid lead survives the miniature weight-only INT8/INT4 retention check, but no integer-quantized model has yet been executed or timed on N64. Keep the shortlist open and defer runtime selection until these gaps are addressed.
+
+### KV-cache storage options
+
+Both SummerCart64 and EverDrive-64 X7 support in-game filesystem reads and writes through libdragon's `DEBUG_FEATURE_FILE_SD`; programs open card files with the `sd:/` prefix. SummerCart64 additionally documents 64 MiB of cartridge SDRAM and a `ROM_WRITE_ENABLE` option that lets homebrew replace data in that SDRAM from the N64 side. These establish available storage paths, not their Tensor64 throughput or latency. [libdragon filesystem support](https://libdragon.dev/ref/debug_8h.html), [SummerCart64 hardware features](https://summercart64.dev/features.html), [SummerCart64 writable SDRAM option](https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/04_config_options.md).
+
+For the current miniature at context 118, the shape-derived FP16 KV estimates are about 62,464 B for the hybrid and 181,248 B for dense GQA. That cache alone is small relative to 4 MiB base / 8 MiB Expansion Pak RDRAM, so keep active attention state in RDRAM if the measured complete application fits. The proposed fallback hierarchy is writable SC64 cartridge SDRAM for a measured spill or model-page window, then SD for bulk weights, saved state, or coarse transfers. SC64's advertised SD peak of ~23.8 MiB/s implies ideal final-cache transfer lower bounds of ~2.5 ms (hybrid) and ~7.3 ms (dense); this excludes N64 command, copy, filesystem, contention, and latency costs, and is not measured end-to-end performance. Full attention rereads earlier KV during decode, so an SD-backed cache must be evaluated against the actual per-layer access schedule, not only append bandwidth. The SC64 USB protocol also disallows simultaneous PC-side and N64-side SD access. [SummerCart64 feature and speed specifications](https://summercart64.dev/features.html), [USB/SD protocol](https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/03_usb_interface.md).
+
+There is no built-in N64 Ethernet or Wi-Fi. A current homebrew route, [n64net](https://github.com/rgloria/n64net), exposes TCP sockets over SC64 USB through a host bridge; its reported ~18.7 KiB/s link figure was measured on a ModRetro M64, not an original N64. Treat this as a development/remote-service option, not local cache storage or an N64 hardware throughput result. A historic Randnet modem for the 64DD was 28.8 kbit/s dial-up and is not a useful model-state path. No storage tier is selected until direct reads, writes, and latency are measured on the target cart and console.
+
+GPT-6.1 Sol Medium reviewed this distillation and agrees with the tentative hierarchy: RDRAM for active KV; SC64 SDRAM as a candidate spill/window if needed; SD for bulk data or coarse transfers; tethered USB for development or remote access. It emphasized that published capacity and filesystem-write support do not establish latency, DMA behavior, or safe coexistence with a loaded ROM. Astra is not needed for this bounded choice; a small physical access-pattern benchmark is the missing evidence.
 
 ## User-directed first end-to-end path
 
