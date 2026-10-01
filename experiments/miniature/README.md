@@ -34,7 +34,7 @@ This corpus is a reproducible English text-modeling pilot, not a representative 
 - A saved PCG64 schedule keyed by the training token-array hash gives both models the same sequence starts for each seed. The loader verifies tokenizer, token-array, and byte-array hashes before training. Seed, schedule hash, versions, configuration, source hashes, and checkpoint hash are saved beside each run.
 - The first smoke/pilot run is 1,998,848 tokens (`976` steps) per model and seed 42. The 10,000,384-token (`4,883`-step), three-seed comparison is a fresh paired experiment, not a continuation of the pilot: the learning-rate schedule and optimizer state differ. Record every paired-seed result; do not interpret a one-seed lead as an architecture decision.
 - Validation scores every next-token target once in non-overlapping blocks of up to 128 targets; each block starts from its preceding token and uses a causal context up to 128. It reports loss, perplexity, and bits per UTF-8 byte. Keep test data closed during training; after all full runs and the validation-based comparison are frozen, `evaluate.py` loads the six saved checkpoints and evaluates test once. The byte denominator comes from ByteLevel token strings and is checked against reconstructed UTF-8 rows.
-- Starting with FP32 training checkpoints, compare per-row INT8 and INT4 quantization retention using the same validation/test targets and the N64 rounding contract. This is a numerical-quality study; its host timings do not predict N64 performance.
+- Starting with FP32 training checkpoints, quantize every rank-2 tensor (including the tied embedding table and depthwise kernels) per output row; leave 1D RMSNorm vectors in FP32 and store FP32 row scales. INT8 uses symmetric `[-127,127]`; INT4 uses `[-7,7]`; both use max-absolute row scaling and ties-to-even. Evaluation dequantizes weights back to FP32, so this measures weight-only quality retention and estimated storage, not activation quantization or N64 execution fidelity.
 
 ## Setup and run
 
@@ -69,6 +69,18 @@ After the three paired full runs (seeds 42, 43, 44; 4,883 steps each), evaluate 
 .venv/bin/python experiments/miniature/evaluate.py \
   --data-dir ~/Library/Caches/Tensor64/miniature/data \
   --run-root eval_outputs/miniature/full
+```
+
+Measure validation retention first, then run the same frozen quantizer on test:
+
+```sh
+.venv/bin/python experiments/miniature/quantize_evaluate.py \
+  --data-dir ~/Library/Caches/Tensor64/miniature/data \
+  --run-root eval_outputs/miniature/full --split validation
+
+.venv/bin/python experiments/miniature/quantize_evaluate.py \
+  --data-dir ~/Library/Caches/Tensor64/miniature/data \
+  --run-root eval_outputs/miniature/full --split test
 ```
 
 ## References
