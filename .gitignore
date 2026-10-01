@@ -5,7 +5,11 @@
 /benchmarks/n64/*.z64
 /benchmarks/n64/*.v64
 /benchmarks/n64/*.n64
+/benchmarks/n64/*.dfs
 
 # Local checkpoint and evaluation outputs
 /models/
 /eval_outputs/
+/.venv/
+/experiments/miniature/data/
+/experiments/miniature/outputs/

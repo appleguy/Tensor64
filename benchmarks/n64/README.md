@@ -1,0 +1,127 @@
+# Tensor64 N64 timing baseline
+
+This ROM is a measurement instrument, not an inference runtime. It emits CSV-like `T64BENCH,` records through libdragon's emulator log (`stderr`). Timings are guest CP0 Count differences at 46.875 MHz.
+
+## Native macOS build
+
+The build uses the native macOS/arm64 libdragon SDK and MIPS toolchain; no x86 container is involved.
+
+```sh
+cd benchmarks/n64
+N64_INST=/Users/tech/.local/share/n64-toolchain make
+```
+
+The Makefile generates a deterministic 1 MiB PI source asset, packages it in DragonFS, and builds `tensor64_bench.z64`. The SDK host tools `n64tool`, `n64sym`, `n64elfcompress`, and `mkdfs` must be in `$N64_INST/bin`.
+
+## Workloads
+
+- `CPU_I8_DOT`: native VR4300 C loop over signed INT8 weights and activations. Each sample performs 65,536 distinct MACs.
+- `CPU_F32_MATVEC` / `RSP_Q16_MATVEC`: same 32-vector × 4×4 shape and 32,768 MACs, using FP32 CPU math and the libdragon sample's Q16.16 RSP transform. This remains a primitive proxy, not a matched quantized GEMV.
+- `RSP_DMA_TO_DMEM` / `RSP_DMA_TO_RDRAM`: 32, 128, and 512-byte transfers through an RSPQ overlay. Each interval includes dispatch and synchronization.
+- `GEMV_*`: matched signed-INT8-value GEMV on CPU and RSP for projection, QKV, FFN, and 8K-vocabulary-head shapes. The RSP widens values to INT16 lanes and processes all output tiles in one RSPQ command. It uses 2 KiB weight tiles, reuses the activation vector across output tiles, and transfers the full output back to RDRAM.
+- `PI_DMA`: blocking cartridge-ROM→RDRAM reads from 4 KiB to 1 MiB, with data signatures.
+
+The GEMV oracle is an independent int64 accumulation. For each of six shapes, five operand patterns include mixed signed values and both extreme cases. The maximum positive and negative sums are bounded by `K*16384` and `K*(-16256)`; `K≤512`, so both fit signed int32. The RSP uses signed 16-bit lanes and does not saturate.
+
+## Captures
+
+### First ROM baseline
+
+The initial native Ares v148 run uses libdragon `e356bf3` and GCC 16.2.0. Its raw log and compact report are [`results/ares-v148-native-macos-arm64-2026-09-30.log`](results/ares-v148-native-macos-arm64-2026-09-30.log) and [`results/ares-v148-native-macos-arm64-2026-09-30.md`](results/ares-v148-native-macos-arm64-2026-09-30.md). The scalar CPU INT8 dot was about 0.985M MAC/s; ordinary ROM→RDRAM PI reads were about 5.26 MB/s decimal in the larger test sizes. These are Ares guest-time baselines.
+
+### Matched INT8 GEMV
+
+The latest complete capture is [`results/ares-v148-native-macos-arm64-gemv-final-v2-2026-09-30.log`](results/ares-v148-native-macos-arm64-gemv-final-v2-2026-09-30.log), with its derived five-sample median report at [`results/ares-v148-native-macos-arm64-gemv-final-v2-2026-09-30.md`](results/ares-v148-native-macos-arm64-gemv-final-v2-2026-09-30.md). ROM SHA-256: `9977f140aeda4d51d2a005b47fed8270b885dfdb445f447e6f840b8a8e81b2f4`.
+
+| Shape | MACs | CPU INT8 uncached median | RSP complete invocation median | CPU/RSP ratio |
+|---|---:|---:|---:|---:|
+| 64×64 projection | 4,096 | 31,098 ticks | 11,626 ticks | 2.67× |
+| 384×128 QKV | 49,152 | 371,139 ticks | 95,905 ticks | 3.87× |
+| 512×128 FFN expansion | 65,536 | 494,795 ticks | 127,166 ticks | 3.89× |
+| 128×512 FFN contraction | 65,536 | 492,692 ticks | 106,772 ticks | 4.61× |
+| 256×256 projection | 65,536 | 493,359 ticks | 113,228 ticks | 4.36× |
+| 8,192×256 vocabulary head | 2,097,152 | 15,775,284 ticks | 3,542,633 ticks | 4.45× |
+
+All 30 full-vector correctness records had zero mismatches across CPU INT8, scalar/unrolled INT16, cached-alias CPU variants, and RSP paths. The final log has the completion marker and no Ares cache-coherency or memory-expansion warnings. It reports 8 MiB RDRAM with an Expansion Pak. The ROM checks memory size and skips the large vocabulary head on 4 MiB systems.
+
+`GEMV_RSP_I16_COMMAND_SYNC` includes RSPQ dispatch, activation and weight DMAs, tiled arithmetic, output DMA, and synchronization. `GEMV_RSP_I16_INVOCATION` also includes activation cache invalidation and widening to INT16. Full weight widening is setup work outside both intervals: this test does **not** measure the final packed weight format or INT4 decode. Cached-alias CPU timings are Ares-specific cache-path observations; they do not establish physical N64 cache behavior.
+
+The earlier INT8 RSP overlay used a 3,680-byte (`0xe60`) DMEM data image. The final INT4 candidate uses 3,712 bytes, including 32 bytes of VOR/VLT/VMRG constants, and leaves 384 bytes in 4 KiB DMEM. It reuses the same 2 KiB weight tile, 1 KiB activation, and 64-byte output area; no second tile is present.
+
+### Initial packed INT4 scalar-decoder capture (historical)
+
+The initial packed signed INT4 prototype reused that same logical tile and scratch. It DMA-loaded 512 bytes per tile into the existing 2 KiB weight area, then extracted nibbles in scalar GPR code and wrote eight signed lanes with `mtc2`. Its five-sample medians and raw capture are in [`results/ares-v148-native-macos-arm64-gemv-i4-4m-2026-09-30.md`](results/ares-v148-native-macos-arm64-gemv-i4-4m-2026-09-30.md) and the adjacent `.log`; ROM SHA-256: `5d38d74806fab9151d50f9f90fce54fa4259c1fc462799d12aeccb522829cea3`.
+
+The Ares v148 run uses exactly 4 MiB RDRAM, reports no cache or memory warnings, and completes all 30 INT4 CPU/RSP shape-pattern checks with zero mismatches against an independent int64 oracle. The packed 8,192×256 output head occupies 1 MiB and completes as 32 commands of 256 rows. This demonstrates that the benchmark allocation fits Ares's 4 MiB map; it is not a full-model residency result or physical N64 timing.
+
+| Shape | CPU packed INT4 median | RSP packed INT4 invocation | Same-run widened-INT8 RSP | INT4/INT8 RSP |
+|---|---:|---:|---:|---:|
+| 64×64 projection | 55,674 ticks | 25,321 ticks | 11,793 ticks | 2.15× |
+| 384×128 QKV | 665,572 ticks | 264,956 ticks | 95,999 ticks | 2.76× |
+| 512×128 FFN expansion | 886,927 ticks | 352,738 ticks | 127,233 ticks | 2.77× |
+| 128×512 FFN contraction | 885,886 ticks | 330,832 ticks | 106,768 ticks | 3.10× |
+| 256×256 projection | 886,357 ticks | 337,767 ticks | 113,202 ticks | 2.98× |
+
+The packed RSP invocation is 2.15–3.10× slower than the same-run widened-INT8 path on common shapes, despite transferring one quarter as many weight bytes as that path's INT16 RSP tiles (and half as many as compact INT8 source weights). Scalar decode and lane placement are the leading bottleneck hypothesis; component timing should verify their contribution. CPU packed INT4 is about 1.8× slower than scalar CPU INT8. These are unscaled arithmetic fixtures, not quantized-model quality results.
+
+At the time, GPT-6.1 Sol recommended a bounded vector-based decoder experiment and an equally segmented head comparison. Those experiments are complete; the final evidence is summarized next.
+
+### Final packed INT4 vector-sign-extension candidate
+
+The retained candidate still extracts raw nibbles through GPR operations and eight `mtc2` lane writes, then performs sign extension in vector registers with `VOR`, `VLT`, and `VMRG`. It reuses the packed 512-byte tile in the existing weight scratch. The final RSP data image is 3,712/4,096 bytes, leaving 384 bytes; this includes 32 bytes of vector constants in addition to shared RSPQ data, the overlay header, and the saved GEMV buffers.
+
+The corrected [Ares v148 8 MiB capture](results/ares-v148-native-macos-arm64-gemv-i4-i8-matched-head-final-8m-2026-09-30.log) reports Expansion Pak present, 30 correctness records with zero mismatches against the independent int64 oracle, a completion marker, and no cache or memory warnings. Its [derived report](results/ares-v148-native-macos-arm64-gemv-i4-i8-matched-head-final-8m-2026-09-30.md) preserves the ROM/log SHA-256 values and all medians. Both head paths run as 32 commands of 256 rows; the earlier nominal final capture is superseded because it compared a segmented INT4 head against a single-command INT8 head.
+
+| Shape | Packed INT4 RSP invocation | Same-run widened-INT8 RSP | INT4/INT8 RSP |
+|---|---:|---:|---:|
+| 64×64 projection | 24,997 ticks | 12,005 ticks | 2.08× |
+| 384×128 QKV | 260,887 ticks | 96,292 ticks | 2.71× |
+| 512×128 FFN expansion | 347,316 ticks | 127,473 ticks | 2.72× |
+| 128×512 FFN contraction | 324,834 ticks | 107,010 ticks | 3.04× |
+| 256×256 projection | 331,996 ticks | 113,442 ticks | 2.93× |
+| 8,192×256 vocabulary head | 10,591,890 ticks | 3,569,797 ticks | 2.97× |
+
+Both head paths use 32 commands of 256 rows. All six comparisons therefore have same-run INT8 controls, and the head segmentation matches. The packed candidate is still 2.08–3.04× slower in Ares despite transferring half as many weight bytes as the INT8 source representation. A separate 4 MiB capture showed 1.4–1.8% lower candidate medians than the initial scalar decoder on shared shapes; this small cross-run difference is not a paired measurement. Decoder selection is closed for now: retain this correct path provisionally, keep INT8 as the performance control, and proceed to scales and complete-block costs rather than continue decoder tuning.
+
+Recreate the packed INT4 report from the corrected shared log with:
+
+```sh
+python3 benchmarks/n64/summarize_gemv_i4.py \
+  benchmarks/n64/results/ares-v148-native-macos-arm64-gemv-i4-i8-matched-head-final-8m-2026-09-30.log \
+  --rom benchmarks/n64/results/tensor64-bench-gemv-matched-head-final-8m-2026-09-30.z64 \
+  --output benchmarks/n64/results/ares-v148-native-macos-arm64-gemv-i4-i8-matched-head-final-8m-2026-09-30.md
+```
+
+### FP32 per-row scale reference
+
+The native Ares capture adds symmetric per-row scales and an FP32 CPU epilogue to matching expansion/contraction GEMV fixtures. A follow-up separates the epilogue loop from output consumption and times cache-alias invalidations independently. See its [component-separated report](results/ares-v148-native-macos-arm64-gemv-scaled-row-components-8m-2026-09-30.md), [raw log](results/ares-v148-native-macos-arm64-scaled-row-components-2026-09-30.log), and [preserved ROM](results/tensor64-bench-scaled-row-components-8m-2026-09-30.z64).
+
+| Shape | RSP INT4 complete path | RSP INT8 complete path | INT4/INT8 | INT4 epilogue loop | FNV consume | Timed invalidations |
+|---|---:|---:|---:|---:|---:|---:|
+| 512×128 expansion | 390,775 ticks | 168,579 ticks | 2.32× | 20,669 ticks | 12,784 ticks | 608 ticks |
+| 128×512 contraction | 359,445 ticks | 141,730 ticks | 2.54× | 3,388 ticks | 2,688 ticks | 204 ticks |
+
+All 10 samples have exact CPU INT4, RSP INT4, and RSP INT8 dot agreement with their int64 oracles. CPU and RSP INT4 scaled-output checksums agree; eight explicit signed and unsigned ties-to-even cases pass. The fixed synthetic activation inputs lie exactly on the 1/128 grid, and the row scales are powers of two, so the observed low FP32 error is especially favorable. Maximum absolute weight-quantization error in this fixture is 2.63/1.63 output units for INT4 and 0.147/0.115 for INT8 on expansion/contraction; these synthetic errors do not estimate model quality.
+
+The INT4 epilogue loop accounts for 5.3%/0.94% of its expansion/contraction complete paths. An optimistic removal-only calculation gives 1.056×/1.010× maximum speedups before replacement costs; this is not a complete-block result. The loop includes dot, scale, and bias loads plus output stores. The separately timed invalidations target cached aliases of `malloc_uncached` dot buffers that the CPU reads through uncached aliases, so their necessity is not established. Keep CPU FP32 epilogues in the first complete-block reference, and reconsider a fixed-point/RSP replacement only if its net savings matter after measuring the block.
+
+The benchmark quantizes INT4 weights with s_w=max_abs/7 and clamps to [-7,7]; all-zero rows use scale 1. The RSP kernel still has raw INT4 correctness fixtures that cover −8. The INT8 control expands its 8-bit source weights to 16-bit RSP input, and its larger resident footprint is reported separately.
+
+### Full width-128 SwiGLU block reference
+
+The first complete reference is a synthetic width-128 → hidden-width-512 → width-128 SwiGLU block. It includes input preparation, gate/up/down RSP submissions, ordered CPU FP32 row-scale epilogues, `sigmoid_f32=1/(1+expf(-gate))`, `silu_f32=gate*sigmoid_f32`, product with the up projection, per-sample max-abs INT8 requantization, and consumption of every final output. The exact operation contract and limitations are in the [8 MiB report](results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-8m-2026-09-30.md) and [4 MiB report](results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-4m-2026-09-30.md); both use the same [ROM](results/tensor64-bench-swiglu-width128-semantics-final-8m-2026-09-30.z64) and preserve separate [raw logs](results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-8m-2026-09-30.log) and [4 MiB raw log](results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-4m-2026-09-30.log).
+
+| Ares configuration | INT4 complete block | Widened-INT8 RSP complete block | INT4/INT8 |
+|---|---:|---:|---:|
+| 8 MiB + Expansion Pak | 1,217,017 ticks | 558,846 ticks | 2.18× |
+| 4 MiB base RDRAM | 1,217,038 ticks | 558,730 ticks | 2.18× |
+
+Both captures complete without Ares warnings and have zero gate/up/down dot mismatches over 10 path/sample records; all eight explicit signed ties-to-even checks pass. In the 8 MiB capture, the three epilogue loops account for 4.31% of the INT4 path and 9.65% of widened INT8. Removing only those loops at zero cost would cap isolated-path speedup at 1.045×/1.107×. SiLU/product plus dynamic intermediate max/requantization adds 10.90%/23.92%; removing those stages and epilogues at zero cost gives a different 1.179×/1.505× ceiling, not an expected gain. This favors keeping the first baseline in CPU FP32 and focusing any optimization review on the full boundary and projection path.
+
+The synthetic INT8 source weights are constructed so INT8 reconstruction is nearly exact, so the low INT8 quantization error is not evidence about trained FP32 weights. The five inputs are related grid-aligned fixtures plus a zero-input case; no intermediate tie, clipping, or zero vector occurred, and biases make the zero-input case produce a nonzero hidden vector. The 4 MiB run shows this benchmark allocation completes under Ares's base-RDRAM map, not that a deployed model or peak working set fits. The per-representation payloads and simultaneous-allocation `mallinfo` snapshot are distinguished in each report. These results still do not establish quality, compact-INT8 RSP performance, or physical N64 speed.
+
+## Provenance and limits
+
+`rsp/rsp_vec.S`, `rsp/vec.c`, and `rsp/vec.h` adapt the `examples/rspqdemo` vector-transform sample from [DragonMinded/libdragon](https://github.com/DragonMinded/libdragon), checked out at `e356bf3f56f7afbf7e5246329562f145965cfdfc` and released under the Unlicense. The PI DMA asset is generated deterministically by `gen_pi_payload.py`.
+
+Ares is the functional and emulator-counter environment, not a calibrated performance model. These logs do not predict physical N64 timings, SummerCart64 SD→cart→PI throughput, contention, concurrent overlap, or full-model tokens/s. A physical N64+SC64 run is still required before performance claims guide architecture selection. The next gate is to replace these synthetic operands with matched-miniature weights and activation traces, repeat both kernel paths on identical inputs, add explicit tie/clip/zero/range fixtures, and measure resident one-format memory. Then calibrate the same ROM on physical hardware if available. Compare group64/group32 or fixed-point fusion only if those representative data show enough quality or cost headroom to justify them.

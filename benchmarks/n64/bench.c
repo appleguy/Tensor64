@@ -1,0 +1,1404 @@
+#include <libdragon.h>
+#include <math.h>
+#include <malloc.h>
+#include <inttypes.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "rsp/vec.h"
+#include "rsp/gemv.h"
+#include "rsp/gemv_i4.h"
+#include "swiglu.h"
+
+#define MAX_DOT_ELEMENTS 65536u
+#define DOT_TARGET_ELEMENTS 65536u
+#define DOT_SAMPLES 5u
+#define PI_SAMPLES 5u
+#define RSP_SAMPLES 5u
+#define PI_ASSET_BYTES (1u << 20)
+#define RSP_SLOTS 16u
+#define RSP_VECTORS (RSP_SLOTS * 2u)
+#define RSP_TRANSFORM_REPEATS 64u
+#define RSP_MATRIX_SLOT 30u
+#define GEMV_SAMPLES 5u
+
+static int8_t dot_weights[MAX_DOT_ELEMENTS] __attribute__((aligned(16)));
+static int8_t dot_activations[MAX_DOT_ELEMENTS] __attribute__((aligned(16)));
+static vec_slot_t *input_slots;
+static vec_slot_t *output_slots;
+static vec_mtx_t *matrix_slots;
+static float initial_vectors[RSP_VECTORS * 4];
+static float output_vectors[RSP_VECTORS * 4];
+static volatile int32_t dot_sink;
+static volatile float float_sink;
+
+static const uint32_t dot_sizes[] = {256, 1024, 4096, 16384, 65536};
+static const uint32_t rsp_dma_slots[] = {1, 4, 16};
+static const uint32_t pi_sizes[] = {4096, 16384, 65536, 163840, 262144, 1048576};
+
+typedef struct {
+    const char *role;
+    uint32_t k;
+    uint32_t rows;
+} gemv_shape_t;
+
+static const gemv_shape_t gemv_shapes[] = {
+    {"projection_64", 64, 64},
+    {"qkv_128", 128, 384},
+    {"ffn_expand_128", 128, 512},
+    {"ffn_contract_128", 512, 128},
+    {"projection_256", 256, 256},
+    {"lm_head_8k_256", 256, 8192},
+};
+
+static const float matrix_values[16] = {
+    0.50f, 0.25f, 0.125f, 0.125f,
+    0.125f, 0.50f, 0.25f, 0.125f,
+    0.125f, 0.125f, 0.50f, 0.25f,
+    0.25f, 0.125f, 0.125f, 0.50f,
+};
+
+static __attribute__((noinline)) int32_t dot_i8(const int8_t *weights, const int8_t *activations, uint32_t n)
+{
+    int32_t acc = 0;
+    for (uint32_t i = 0; i < n; ++i)
+        acc += (int16_t)weights[i] * (int16_t)activations[i];
+    return acc;
+}
+
+static __attribute__((noinline)) void gemv_i8_scalar(const int8_t *weights,
+    const int8_t *activation, int32_t *output, uint32_t rows, uint32_t k)
+{
+    for (uint32_t row = 0; row < rows; ++row) {
+        int32_t acc = 0;
+        const int8_t *weight_row = weights + row * k;
+        for (uint32_t col = 0; col < k; ++col)
+            acc += (int16_t)weight_row[col] * (int16_t)activation[col];
+        output[row] = acc;
+    }
+}
+
+static __attribute__((noinline)) void gemv_i16_scalar(const int16_t *weights,
+    const int16_t *activation, int32_t *output, uint32_t rows, uint32_t k)
+{
+    for (uint32_t row = 0; row < rows; ++row) {
+        int32_t acc = 0;
+        const int16_t *weight_row = weights + row * k;
+        for (uint32_t col = 0; col < k; ++col)
+            acc += (int32_t)weight_row[col] * (int32_t)activation[col];
+        output[row] = acc;
+    }
+}
+
+static __attribute__((noinline)) void gemv_i16_unrolled4(const int16_t *weights,
+    const int16_t *activation, int32_t *output, uint32_t rows, uint32_t k)
+{
+    for (uint32_t row = 0; row < rows; ++row) {
+        const int16_t *weight_row = weights + row * k;
+        int32_t acc0 = 0, acc1 = 0, acc2 = 0, acc3 = 0;
+        uint32_t col = 0;
+        for (; col + 3 < k; col += 4) {
+            acc0 += (int32_t)weight_row[col + 0] * activation[col + 0];
+            acc1 += (int32_t)weight_row[col + 1] * activation[col + 1];
+            acc2 += (int32_t)weight_row[col + 2] * activation[col + 2];
+            acc3 += (int32_t)weight_row[col + 3] * activation[col + 3];
+        }
+        for (; col < k; ++col)
+            acc0 += (int32_t)weight_row[col] * activation[col];
+        output[row] = (acc0 + acc1) + (acc2 + acc3);
+    }
+}
+
+static void gemv_i64_reference(const int8_t *weights, const int8_t *activation,
+    int32_t *output, uint32_t rows, uint32_t k)
+{
+    for (uint32_t row = 0; row < rows; ++row) {
+        int64_t acc = 0;
+        for (uint32_t col = 0; col < k; ++col)
+            acc += (int64_t)weights[(size_t)row * k + col] * activation[col];
+        output[row] = (int32_t)acc;
+    }
+}
+
+static uint32_t gemv_checksum(const int32_t *values, uint32_t count)
+{
+    uint32_t hash = 2166136261u;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t value = (uint32_t)values[i];
+        for (uint32_t byte = 0; byte < 4; ++byte) {
+            hash = (hash ^ (uint8_t)(value >> (byte * 8))) * 16777619u;
+        }
+    }
+    return hash;
+}
+
+static uint32_t gemv_mismatch_count(const int32_t *expected, const int32_t *actual,
+    uint32_t count, uint32_t *max_abs_error)
+{
+    uint32_t mismatches = 0;
+    uint32_t max_error = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        int64_t delta = (int64_t)expected[i] - actual[i];
+        if (delta < 0)
+            delta = -delta;
+        if (delta != 0)
+            ++mismatches;
+        if ((uint64_t)delta > max_error)
+            max_error = (uint32_t)delta;
+    }
+    *max_abs_error = max_error;
+    return mismatches;
+}
+
+static int8_t gemv_pattern_value(uint32_t index, uint32_t sample, uint32_t salt)
+{
+    uint32_t value = (index * 73u + sample * 29u + salt * 101u) & 0xFFu;
+    return (int8_t)((int32_t)value - 128);
+}
+
+static void gemv_i4_pack(uint8_t *packed, uint32_t rows, uint32_t k,
+    uint32_t sample)
+{
+    size_t count = (size_t)rows * k;
+    memset(packed, 0, count / 2);
+    for (size_t i = 0; i < count; ++i) {
+        int32_t value;
+        if (sample >= 3) {
+            value = -8;
+        } else {
+            uint32_t nibble = (uint32_t)(i * 7u + sample * 3u + 11u) & 0xFu;
+            value = nibble < 8 ? (int32_t)nibble : (int32_t)nibble - 16;
+        }
+        uint8_t nibble = (uint8_t)value & 0xFu;
+        if (i & 1u)
+            packed[i >> 1] |= (uint8_t)(nibble << 4);
+        else
+            packed[i >> 1] = nibble;
+    }
+}
+
+static int8_t gemv_i4_unpack_cpu(const uint8_t *packed, size_t index)
+{
+    uint8_t byte = packed[index >> 1];
+    uint8_t nibble = (index & 1u) ? byte >> 4 : byte & 0xFu;
+    return nibble < 8 ? (int8_t)nibble : (int8_t)(nibble - 16);
+}
+
+static __attribute__((noinline)) void gemv_i4_cpu(const uint8_t *weights_packed,
+    const int8_t *activation, int32_t *output, uint32_t rows, uint32_t k)
+{
+    for (uint32_t row = 0; row < rows; ++row) {
+        int32_t acc = 0;
+        size_t row_offset = (size_t)row * k;
+        for (uint32_t col = 0; col < k; ++col)
+            acc += (int16_t)gemv_i4_unpack_cpu(weights_packed, row_offset + col) *
+                (int16_t)activation[col];
+        output[row] = acc;
+    }
+}
+
+static void gemv_i4_i64_reference(const uint8_t *weights_packed,
+    const int8_t *activation, int32_t *output, uint32_t rows, uint32_t k)
+{
+    for (uint32_t row = 0; row < rows; ++row) {
+        int64_t acc = 0;
+        size_t row_offset = (size_t)row * k;
+        for (uint32_t col = 0; col < k; ++col) {
+            uint8_t byte = weights_packed[(row_offset + col) >> 1];
+            uint8_t nibble = ((row_offset + col) & 1u) ? byte >> 4 : byte & 0xFu;
+            int32_t weight = (nibble & 8u) ? (int32_t)nibble - 16 : nibble;
+            acc += (int64_t)weight * activation[col];
+        }
+        output[row] = (int32_t)acc;
+    }
+}
+
+static int32_t gemv_round_ties_even_f32(float value, uint32_t *tie_count)
+{
+    int32_t sign = value < 0.0f ? -1 : 1;
+    float magnitude = fabsf(value);
+    float lower_f = floorf(magnitude);
+    int32_t lower = (int32_t)lower_f;
+    float fraction = magnitude - lower_f;
+    bool round_up = fraction > 0.5f ||
+        (fraction == 0.5f && (lower & 1));
+    if (fraction == 0.5f && tie_count)
+        ++*tie_count;
+    return sign * (lower + (round_up ? 1 : 0));
+}
+
+static int8_t gemv_quantize_symmetric_f32(float value, float scale,
+    int32_t limit, uint32_t *tie_count)
+{
+    int32_t quantized = gemv_round_ties_even_f32(value / scale, tie_count);
+    if (quantized > limit)
+        quantized = limit;
+    else if (quantized < -limit)
+        quantized = -limit;
+    return (int8_t)quantized;
+}
+
+static float gemv_scaled_source_weight(uint32_t row, uint32_t col,
+    uint32_t k)
+{
+    if (row % 113u == 0)
+        return 0.0f;
+
+    int32_t max_quarters = row % 3u == 0 ? 7 : row % 3u == 1 ? 14 : 28;
+    int32_t pattern_span = max_quarters * 2 + 1;
+    int32_t quarter_units = (int32_t)((row * 37u + col * 19u + 17u) %
+        (uint32_t)pattern_span) - max_quarters;
+    if (col == row % k)
+        quarter_units = (row & 1u) ? -max_quarters : max_quarters;
+    return (float)quarter_units * 0.25f;
+}
+
+static void gemv_scaled_prepare_activation(const float *source,
+    int8_t *quantized, int16_t *quantized_i16, uint32_t k,
+    float activation_scale, uint32_t *tie_count)
+{
+    data_cache_hit_invalidate(CachedAddr(quantized), k * sizeof(*quantized));
+    if (quantized_i16)
+        data_cache_hit_invalidate(CachedAddr(quantized_i16),
+            k * sizeof(*quantized_i16));
+    for (uint32_t i = 0; i < k; ++i) {
+        int8_t value = gemv_quantize_symmetric_f32(source[i],
+            activation_scale, 127, tie_count);
+        quantized[i] = value;
+        if (quantized_i16)
+            quantized_i16[i] = value;
+    }
+}
+
+static void gemv_scaled_epilogue_f32(const int32_t *dot,
+    const float *weight_scale, float activation_scale, const float *bias,
+    float *output, uint32_t rows)
+{
+    for (uint32_t row = 0; row < rows; ++row) {
+        float scaled_dot = (float)dot[row] * weight_scale[row];
+        float scaled_activation = scaled_dot * activation_scale;
+        output[row] = scaled_activation + bias[row];
+    }
+}
+
+static uint32_t gemv_scaled_output_checksum(const float *output,
+    uint32_t rows)
+{
+    uint32_t hash = 2166136261u;
+    for (uint32_t row = 0; row < rows; ++row) {
+        union { float f; uint32_t u; } bits = { .f = output[row] };
+        hash = (hash ^ (uint8_t)bits.u) * 16777619u;
+        hash = (hash ^ (uint8_t)(bits.u >> 8)) * 16777619u;
+        hash = (hash ^ (uint8_t)(bits.u >> 16)) * 16777619u;
+        hash = (hash ^ (uint8_t)(bits.u >> 24)) * 16777619u;
+    }
+    return hash;
+}
+
+static uint64_t gemv_abs_error_micro(double error)
+{
+    double scaled = fabs(error) * 1000000.0;
+    return scaled >= (double)UINT64_MAX ? UINT64_MAX : (uint64_t)(scaled + 0.5);
+}
+
+static void gemv_scaled_error_metrics(const float *source_weights,
+    const float *source_activation, const int32_t *dot,
+    const float *weight_scale, float activation_scale, const float *bias,
+    const float *output, uint32_t rows, uint32_t k,
+    uint64_t *max_fp32_error_micro, uint64_t *max_quant_error_micro)
+{
+    uint64_t max_fp32_error = 0;
+    uint64_t max_quant_error = 0;
+    for (uint32_t row = 0; row < rows; ++row) {
+        double original = bias[row];
+        for (uint32_t col = 0; col < k; ++col)
+            original += (double)source_weights[(size_t)row * k + col] *
+                (double)source_activation[col];
+        double quantized = (double)dot[row] * (double)weight_scale[row] *
+            (double)activation_scale + (double)bias[row];
+        uint64_t fp32_error = gemv_abs_error_micro((double)output[row] - quantized);
+        uint64_t quant_error = gemv_abs_error_micro(quantized - original);
+        if (fp32_error > max_fp32_error)
+            max_fp32_error = fp32_error;
+        if (quant_error > max_quant_error)
+            max_quant_error = quant_error;
+    }
+    *max_fp32_error_micro = max_fp32_error;
+    *max_quant_error_micro = max_quant_error;
+}
+
+typedef struct {
+    float *weights_f32;
+    float *activation_f32;
+    float *scale_i4;
+    float *scale_i8;
+    float *bias;
+    float *output_i4_cpu_f32;
+    float *output_i4_rsp_f32;
+    float *output_i8_rsp_f32;
+    uint8_t *weights_i4;
+    int8_t *weights_i8;
+    int16_t *weights_i8_i16;
+    int8_t *activation_i8;
+    int16_t *activation_i16;
+    int32_t *dot_i4_cpu;
+    int32_t *dot_i4_rsp;
+    int32_t *dot_i8_rsp;
+    int32_t *expected_i4;
+    int32_t *expected_i8;
+} scaled_gemv_buffers_t;
+
+static void scaled_gemv_buffers_free(scaled_gemv_buffers_t *buffers)
+{
+    if (buffers->weights_f32) free(buffers->weights_f32);
+    if (buffers->activation_f32) free(buffers->activation_f32);
+    if (buffers->scale_i4) free(buffers->scale_i4);
+    if (buffers->scale_i8) free(buffers->scale_i8);
+    if (buffers->bias) free(buffers->bias);
+    if (buffers->output_i4_cpu_f32) free(buffers->output_i4_cpu_f32);
+    if (buffers->output_i4_rsp_f32) free(buffers->output_i4_rsp_f32);
+    if (buffers->output_i8_rsp_f32) free(buffers->output_i8_rsp_f32);
+    if (buffers->weights_i4) free_uncached(buffers->weights_i4);
+    if (buffers->weights_i8) free_uncached(buffers->weights_i8);
+    if (buffers->weights_i8_i16) free_uncached(buffers->weights_i8_i16);
+    if (buffers->activation_i8) free_uncached(buffers->activation_i8);
+    if (buffers->activation_i16) free_uncached(buffers->activation_i16);
+    if (buffers->dot_i4_cpu) free_uncached(buffers->dot_i4_cpu);
+    if (buffers->dot_i4_rsp) free_uncached(buffers->dot_i4_rsp);
+    if (buffers->dot_i8_rsp) free_uncached(buffers->dot_i8_rsp);
+    if (buffers->expected_i4) free_uncached(buffers->expected_i4);
+    if (buffers->expected_i8) free_uncached(buffers->expected_i8);
+}
+
+static void benchmark_tiled_gemv(bool memory_expanded)
+{
+    debugf("T64BENCH,GEMV_INT8_SEMANTICS,weights_and_activations_signed_int8_values,"
+        "rsp_and_i16_paths_widened_to_int16,accumulator=int32_no_saturation,"
+        "cpu_paths=uncached_and_cached_alias,cache_aliases_invalidated_at_ownership_boundaries,"
+        "rsp_dma_buffers=uncached\n");
+
+    for (uint32_t shape_index = 0;
+         shape_index < sizeof(gemv_shapes) / sizeof(gemv_shapes[0]);
+         ++shape_index) {
+        const gemv_shape_t *shape = &gemv_shapes[shape_index];
+        if (!memory_expanded && shape->rows > 4096) {
+            debugf("T64BENCH,GEMV_SKIP,%s,requires_expansion_pak\n", shape->role);
+            continue;
+        }
+        uint32_t count = shape->rows * shape->k;
+        size_t bytes_i8 = (size_t)count * sizeof(int8_t);
+        size_t bytes_i16 = (size_t)count * sizeof(int16_t);
+        int8_t *weights_i8 = malloc_uncached(bytes_i8);
+        int16_t *weights_i16 = malloc_uncached(bytes_i16);
+        int8_t *activation_i8 = malloc_uncached(shape->k * sizeof(int8_t));
+        int16_t *activation_i16 = malloc_uncached(shape->k * sizeof(int16_t));
+        int32_t *output_i8 = malloc_uncached(shape->rows * sizeof(int32_t));
+        int32_t *output_i16 = malloc_uncached(shape->rows * sizeof(int32_t));
+        int32_t *output_unrolled = malloc_uncached(shape->rows * sizeof(int32_t));
+        int32_t *output_rsp = malloc_uncached(shape->rows * sizeof(int32_t));
+        int32_t *output_expected = malloc_uncached(shape->rows * sizeof(int32_t));
+        int32_t *output_i8_cached = malloc(shape->rows * sizeof(int32_t));
+        int32_t *output_i16_cached = malloc(shape->rows * sizeof(int32_t));
+        int32_t *output_unrolled_cached = malloc(shape->rows * sizeof(int32_t));
+
+        if (!weights_i8 || !weights_i16 || !activation_i8 || !activation_i16 ||
+            !output_i8 || !output_i16 || !output_unrolled || !output_rsp ||
+            !output_expected || !output_i8_cached || !output_i16_cached ||
+            !output_unrolled_cached) {
+            debugf("T64BENCH,GEMV_SKIP,%s,allocation_failed\n", shape->role);
+            if (weights_i8) free_uncached(weights_i8);
+            if (weights_i16) free_uncached(weights_i16);
+            if (activation_i8) free_uncached(activation_i8);
+            if (activation_i16) free_uncached(activation_i16);
+            if (output_i8) free_uncached(output_i8);
+            if (output_i16) free_uncached(output_i16);
+            if (output_unrolled) free_uncached(output_unrolled);
+            if (output_rsp) free_uncached(output_rsp);
+            if (output_expected) free_uncached(output_expected);
+            if (output_i8_cached) free(output_i8_cached);
+            if (output_i16_cached) free(output_i16_cached);
+            if (output_unrolled_cached) free(output_unrolled_cached);
+            continue;
+        }
+
+        for (uint32_t i = 0; i < count; ++i)
+            weights_i8[i] = gemv_pattern_value(i, 0, 7);
+
+        uint32_t start = TICKS_READ();
+        for (uint32_t i = 0; i < count; ++i)
+            weights_i16[i] = (int16_t)weights_i8[i];
+        uint32_t widen_weight_ticks = TICKS_READ() - start;
+        debugf("T64BENCH,GEMV_WEIGHT_WIDEN,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+            shape->role, shape->rows, shape->k, widen_weight_ticks);
+        data_cache_hit_invalidate(CachedAddr(weights_i8), bytes_i8);
+        data_cache_hit_invalidate(CachedAddr(weights_i16), bytes_i16);
+
+        memset(activation_i8, 0, shape->k * sizeof(int8_t));
+        memset(activation_i16, 0, shape->k * sizeof(int16_t));
+        memset(output_rsp, 0, shape->rows * sizeof(int32_t));
+
+        debugf("T64BENCH,GEMV_EXTREME_BOUND,%s,%" PRIu32 ",%" PRId32 ",%" PRId32 "\n",
+            shape->role, shape->k, (int32_t)(shape->k * 16384u),
+            (int32_t)(shape->k * -16256));
+
+        uint32_t segment_rows = shape->rows > 4096 ? 256 : shape->rows;
+        uint32_t block_count = shape->rows / segment_rows;
+        rspq_block_t *blocks[32];
+        if (block_count > sizeof(blocks) / sizeof(blocks[0])) {
+            debugf("T64BENCH,GEMV_SKIP,%s,invalid_segment_count\n", shape->role);
+            free_uncached(weights_i8);
+            free_uncached(weights_i16);
+            free_uncached(activation_i8);
+            free_uncached(activation_i16);
+            free_uncached(output_i8);
+            free_uncached(output_i16);
+            free_uncached(output_unrolled);
+            free_uncached(output_rsp);
+            free_uncached(output_expected);
+            free(output_i8_cached);
+            free(output_i16_cached);
+            free(output_unrolled_cached);
+            continue;
+        }
+        uint32_t blocks_created = 0;
+        for (uint32_t segment = 0; segment < block_count; ++segment) {
+            size_t weight_offset = (size_t)segment * segment_rows * shape->k;
+            size_t output_offset = (size_t)segment * segment_rows;
+            blocks[segment] = gemv_make_block(weights_i16 + weight_offset,
+                activation_i16, output_rsp + output_offset,
+                shape->k, segment_rows);
+            if (!blocks[segment])
+                break;
+            ++blocks_created;
+        }
+        if (blocks_created != block_count) {
+            debugf("T64BENCH,GEMV_SKIP,%s,command_allocation_failed\n", shape->role);
+            for (uint32_t segment = 0; segment < blocks_created; ++segment)
+                rspq_block_free(blocks[segment]);
+            free_uncached(weights_i8);
+            free_uncached(weights_i16);
+            free_uncached(activation_i8);
+            free_uncached(activation_i16);
+            free_uncached(output_i8);
+            free_uncached(output_i16);
+            free_uncached(output_unrolled);
+            free_uncached(output_rsp);
+            free_uncached(output_expected);
+            free(output_i8_cached);
+            free(output_i16_cached);
+            free(output_unrolled_cached);
+            continue;
+        }
+        debugf("T64BENCH,GEMV_RSP_SEGMENTING,%s,%" PRIu32 ",%" PRIu32 "\n",
+            shape->role, segment_rows, block_count);
+        /* Load the overlay and exercise every segment before timing. */
+        for (uint32_t segment = 0; segment < block_count; ++segment) {
+            rspq_block_run(blocks[segment]);
+            rspq_wait();
+        }
+
+        for (uint32_t sample = 0; sample < GEMV_SAMPLES; ++sample) {
+            if (sample >= 3) {
+                /* The previous samples read both operands through cached aliases.
+                 * Invalidate those lines before the next uncached writes. */
+                data_cache_hit_invalidate(CachedAddr(weights_i8), bytes_i8);
+                data_cache_hit_invalidate(CachedAddr(weights_i16), bytes_i16);
+                for (uint32_t i = 0; i < count; ++i)
+                    weights_i8[i] = -128;
+                start = TICKS_READ();
+                for (uint32_t i = 0; i < count; ++i)
+                    weights_i16[i] = -128;
+                debugf("T64BENCH,GEMV_WEIGHT_WIDEN_STRESS,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                    shape->role, sample, shape->rows, shape->k,
+                    TICKS_READ() - start);
+            }
+            /* The preceding sample read these same buffers via cached aliases. */
+            data_cache_hit_invalidate(CachedAddr(activation_i8),
+                shape->k * sizeof(int8_t));
+            data_cache_hit_invalidate(CachedAddr(activation_i16),
+                shape->k * sizeof(int16_t));
+            for (uint32_t i = 0; i < shape->k; ++i) {
+                if (sample == 3)
+                    activation_i8[i] = -128;
+                else if (sample == 4)
+                    activation_i8[i] = 127;
+                else
+                    activation_i8[i] = gemv_pattern_value(i, sample, 13);
+            }
+
+            if (sample < 3) {
+                /* Ensure each mixed correctness pattern includes both endpoints. */
+                activation_i8[0] = -128;
+                activation_i8[1] = 127;
+                activation_i8[2] = sample == 1 ? -128 : 127;
+            }
+            for (uint32_t i = 0; i < shape->k; ++i)
+                activation_i16[i] = (int16_t)activation_i8[i];
+
+            start = TICKS_READ();
+            gemv_i8_scalar(weights_i8, activation_i8, output_i8,
+                shape->rows, shape->k);
+            uint32_t i8_ticks = TICKS_READ() - start;
+
+            start = TICKS_READ();
+            gemv_i16_scalar(weights_i16, activation_i16, output_i16,
+                shape->rows, shape->k);
+            uint32_t i16_ticks = TICKS_READ() - start;
+
+            start = TICKS_READ();
+            gemv_i16_unrolled4(weights_i16, activation_i16, output_unrolled,
+                shape->rows, shape->k);
+            uint32_t unrolled_ticks = TICKS_READ() - start;
+
+            /* Run explicit cached-alias CPU variants. Updates use the uncached
+             * aliases and invalidate cached lines before ownership changes. */
+            data_cache_hit_invalidate(CachedAddr(activation_i8),
+                shape->k * sizeof(int8_t));
+            data_cache_hit_invalidate(CachedAddr(activation_i16),
+                shape->k * sizeof(int16_t));
+
+            start = TICKS_READ();
+            gemv_i8_scalar(CachedAddr(weights_i8), CachedAddr(activation_i8),
+                output_i8_cached, shape->rows, shape->k);
+            uint32_t i8_cached_ticks = TICKS_READ() - start;
+
+            start = TICKS_READ();
+            gemv_i16_scalar(CachedAddr(weights_i16), CachedAddr(activation_i16),
+                output_i16_cached, shape->rows, shape->k);
+            uint32_t i16_cached_ticks = TICKS_READ() - start;
+
+            start = TICKS_READ();
+            gemv_i16_unrolled4(CachedAddr(weights_i16), CachedAddr(activation_i16),
+                output_unrolled_cached, shape->rows, shape->k);
+            uint32_t unrolled_cached_ticks = TICKS_READ() - start;
+
+            uint32_t rsp_total_start = TICKS_READ();
+            uint32_t activation_widen_start = TICKS_READ();
+            /* The cached CPU path just read activation_i16; invalidate before
+             * writing its uncached alias for the RSP DMA source. */
+            data_cache_hit_invalidate(CachedAddr(activation_i16),
+                shape->k * sizeof(int16_t));
+            for (uint32_t i = 0; i < shape->k; ++i)
+                activation_i16[i] = (int16_t)activation_i8[i];
+            uint32_t activation_widen_ticks = TICKS_READ() - activation_widen_start;
+
+            start = TICKS_READ();
+            for (uint32_t segment = 0; segment < block_count; ++segment) {
+                rspq_block_run(blocks[segment]);
+                rspq_wait();
+            }
+            uint32_t rsp_ticks = TICKS_READ() - start;
+            uint32_t rsp_total_ticks = TICKS_READ() - rsp_total_start;
+
+            /* Independent wider-accumulator oracle; maximum magnitude is bounded
+             * by K*16384 (K<=512), safely inside signed int32. */
+            gemv_i64_reference(weights_i8, activation_i8, output_expected,
+                shape->rows, shape->k);
+            uint32_t i8_error = 0;
+            uint32_t i16_error = 0;
+            uint32_t unrolled_error = 0;
+            uint32_t rsp_error = 0;
+            uint32_t i8_cached_error = 0;
+            uint32_t i16_cached_error = 0;
+            uint32_t unrolled_cached_error = 0;
+            uint32_t i8_mismatches = gemv_mismatch_count(output_expected,
+                output_i8, shape->rows, &i8_error);
+            uint32_t i16_mismatches = gemv_mismatch_count(output_expected,
+                output_i16, shape->rows, &i16_error);
+            uint32_t unrolled_mismatches = gemv_mismatch_count(output_expected,
+                output_unrolled, shape->rows, &unrolled_error);
+            uint32_t rsp_mismatches = gemv_mismatch_count(output_expected,
+                output_rsp, shape->rows, &rsp_error);
+            uint32_t i8_cached_mismatches = gemv_mismatch_count(output_expected,
+                output_i8_cached, shape->rows, &i8_cached_error);
+            uint32_t i16_cached_mismatches = gemv_mismatch_count(output_expected,
+                output_i16_cached, shape->rows, &i16_cached_error);
+            uint32_t unrolled_cached_mismatches = gemv_mismatch_count(output_expected,
+                output_unrolled_cached, shape->rows, &unrolled_cached_error);
+            uint32_t checksum = gemv_checksum(output_expected, shape->rows);
+            uint32_t macs = count;
+
+            debugf("T64BENCH,GEMV_CPU_I8_UNCACHED,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, i8_ticks, checksum);
+            debugf("T64BENCH,GEMV_CPU_I16_SCALAR_UNCACHED,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, i16_ticks, gemv_checksum(output_i16, shape->rows));
+            debugf("T64BENCH,GEMV_CPU_I16_UNROLL4_UNCACHED,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, unrolled_ticks, gemv_checksum(output_unrolled, shape->rows));
+            debugf("T64BENCH,GEMV_CPU_I8_CACHED_ALIAS,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, i8_cached_ticks, gemv_checksum(output_i8_cached, shape->rows));
+            debugf("T64BENCH,GEMV_CPU_I16_SCALAR_CACHED_ALIAS,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, i16_cached_ticks, gemv_checksum(output_i16_cached, shape->rows));
+            debugf("T64BENCH,GEMV_CPU_I16_UNROLL4_CACHED_ALIAS,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, unrolled_cached_ticks, gemv_checksum(output_unrolled_cached, shape->rows));
+            debugf("T64BENCH,GEMV_RSP_I16_COMMAND_SYNC,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, rsp_ticks, gemv_checksum(output_rsp, shape->rows));
+            debugf("T64BENCH,GEMV_RSP_I16_INVOCATION,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, rsp_total_ticks, gemv_checksum(output_rsp, shape->rows));
+            debugf("T64BENCH,GEMV_ACTIVATION_PREP,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                shape->role, shape->k, sample, activation_widen_ticks);
+            debugf("T64BENCH,GEMV_CORRECTNESS,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ","
+                "%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, sample,
+                i8_mismatches, i16_mismatches, unrolled_mismatches, rsp_mismatches,
+                i8_cached_mismatches, i16_cached_mismatches,
+                unrolled_cached_mismatches, checksum);
+            if (i8_error || i16_error || unrolled_error || rsp_error ||
+                i8_cached_error || i16_cached_error || unrolled_cached_error)
+                debugf("T64BENCH,GEMV_MAX_ABS_ERROR,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                    shape->role, sample, i8_error, i16_error, unrolled_error,
+                    rsp_error, i8_cached_error, i16_cached_error,
+                    unrolled_cached_error);
+        }
+
+        for (uint32_t segment = 0; segment < block_count; ++segment)
+            rspq_block_free(blocks[segment]);
+        free_uncached(weights_i8);
+        free_uncached(weights_i16);
+        free_uncached(activation_i8);
+        free_uncached(activation_i16);
+        free_uncached(output_i8);
+        free_uncached(output_i16);
+        free_uncached(output_unrolled);
+        free_uncached(output_rsp);
+        free_uncached(output_expected);
+        free(output_i8_cached);
+        free(output_i16_cached);
+        free(output_unrolled_cached);
+    }
+}
+
+static void benchmark_packed_i4_gemv(void)
+{
+    debugf("T64BENCH,GEMV_I4_SEMANTICS,weights=twos_complement_int4_minus8_to7,"
+        "lower_column_in_low_nibble,activations=signed_int8_widened_to_int16,"
+        "accumulator=int32_no_saturation,scale=not_yet_applied,"
+        "rsp=512_byte_packed_tiles,large_head_segmented_at_256_rows\n");
+
+    for (uint32_t shape_index = 0;
+         shape_index < sizeof(gemv_shapes) / sizeof(gemv_shapes[0]);
+         ++shape_index) {
+        const gemv_shape_t *shape = &gemv_shapes[shape_index];
+
+        size_t count = (size_t)shape->rows * shape->k;
+        size_t bytes_packed = count / 2;
+        uint8_t *weights_packed = malloc_uncached(bytes_packed);
+        int8_t *activation_i8 = malloc_uncached(shape->k * sizeof(int8_t));
+        int16_t *activation_i16 = malloc_uncached(shape->k * sizeof(int16_t));
+        int32_t *output_cpu = malloc_uncached(shape->rows * sizeof(int32_t));
+        int32_t *output_rsp = malloc_uncached(shape->rows * sizeof(int32_t));
+        int32_t *output_expected = malloc_uncached(shape->rows * sizeof(int32_t));
+        if (!weights_packed || !activation_i8 || !activation_i16 ||
+            !output_cpu || !output_rsp || !output_expected) {
+            debugf("T64BENCH,GEMV_I4_SKIP,%s,allocation_failed\n", shape->role);
+            if (weights_packed) free_uncached(weights_packed);
+            if (activation_i8) free_uncached(activation_i8);
+            if (activation_i16) free_uncached(activation_i16);
+            if (output_cpu) free_uncached(output_cpu);
+            if (output_rsp) free_uncached(output_rsp);
+            if (output_expected) free_uncached(output_expected);
+            continue;
+        }
+
+        uint32_t segment_rows = shape->rows > 4096 ? 256 : shape->rows;
+        uint32_t block_count = shape->rows / segment_rows;
+        debugf("T64BENCH,GEMV_I4_SEGMENTING,%s,%" PRIu32 ",%" PRIu32 "\n",
+            shape->role, segment_rows, block_count);
+        rspq_block_t *blocks[32];
+        if (block_count > sizeof(blocks) / sizeof(blocks[0])) {
+            debugf("T64BENCH,GEMV_I4_SKIP,%s,invalid_shape\n", shape->role);
+            free_uncached(weights_packed);
+            free_uncached(activation_i8);
+            free_uncached(activation_i16);
+            free_uncached(output_cpu);
+            free_uncached(output_rsp);
+            free_uncached(output_expected);
+            continue;
+        }
+        memset(output_rsp, 0, shape->rows * sizeof(int32_t));
+        uint32_t blocks_created = 0;
+        for (uint32_t segment = 0; segment < block_count; ++segment) {
+            size_t packed_offset = (size_t)segment * segment_rows * shape->k / 2;
+            size_t output_offset = (size_t)segment * segment_rows;
+            blocks[segment] = gemv_i4_make_block(
+                weights_packed + packed_offset, activation_i16,
+                output_rsp + output_offset, shape->k, segment_rows);
+            if (!blocks[segment])
+                break;
+            ++blocks_created;
+        }
+        if (blocks_created != block_count) {
+            debugf("T64BENCH,GEMV_I4_SKIP,%s,command_allocation_failed\n", shape->role);
+            for (uint32_t segment = 0; segment < blocks_created; ++segment)
+                rspq_block_free(blocks[segment]);
+            free_uncached(weights_packed);
+            free_uncached(activation_i8);
+            free_uncached(activation_i16);
+            free_uncached(output_cpu);
+            free_uncached(output_rsp);
+            free_uncached(output_expected);
+            continue;
+        }
+
+        for (uint32_t sample = 0; sample < GEMV_SAMPLES; ++sample) {
+            gemv_i4_pack(weights_packed, shape->rows, shape->k, sample);
+            for (uint32_t i = 0; i < shape->k; ++i) {
+                if (sample == 3)
+                    activation_i8[i] = -128;
+                else if (sample == 4)
+                    activation_i8[i] = 127;
+                else
+                    activation_i8[i] = gemv_pattern_value(i, sample, 17);
+            }
+            if (sample < 3) {
+                activation_i8[0] = -128;
+                activation_i8[1] = 127;
+                activation_i8[2] = sample == 1 ? -128 : 127;
+            }
+            for (uint32_t i = 0; i < shape->k; ++i)
+                activation_i16[i] = (int16_t)activation_i8[i];
+
+            uint32_t start = TICKS_READ();
+            gemv_i4_cpu(weights_packed, activation_i8, output_cpu,
+                shape->rows, shape->k);
+            uint32_t cpu_ticks = TICKS_READ() - start;
+
+            uint32_t rsp_total_start = TICKS_READ();
+            data_cache_hit_invalidate(CachedAddr(activation_i16),
+                shape->k * sizeof(int16_t));
+            for (uint32_t i = 0; i < shape->k; ++i)
+                activation_i16[i] = (int16_t)activation_i8[i];
+            uint32_t activation_prep_ticks = TICKS_READ() - rsp_total_start;
+
+            start = TICKS_READ();
+            for (uint32_t segment = 0; segment < block_count; ++segment) {
+                rspq_block_run(blocks[segment]);
+                rspq_wait();
+            }
+            uint32_t command_sync_ticks = TICKS_READ() - start;
+            uint32_t invocation_ticks = TICKS_READ() - rsp_total_start;
+
+            gemv_i4_i64_reference(weights_packed, activation_i8,
+                output_expected, shape->rows, shape->k);
+            uint32_t cpu_error = 0;
+            uint32_t rsp_error = 0;
+            uint32_t cpu_mismatches = gemv_mismatch_count(output_expected,
+                output_cpu, shape->rows, &cpu_error);
+            uint32_t rsp_mismatches = gemv_mismatch_count(output_expected,
+                output_rsp, shape->rows, &rsp_error);
+            uint32_t checksum = gemv_checksum(output_expected, shape->rows);
+            uint32_t macs = (uint32_t)count;
+
+            debugf("T64BENCH,GEMV_I4_CPU_PACKED_UNSCALED,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample, cpu_ticks,
+                gemv_checksum(output_cpu, shape->rows));
+            debugf("T64BENCH,GEMV_I4_RSP_COMMAND_SYNC,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample,
+                command_sync_ticks, gemv_checksum(output_rsp, shape->rows));
+            debugf("T64BENCH,GEMV_I4_RSP_INVOCATION,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, macs, sample,
+                invocation_ticks, gemv_checksum(output_rsp, shape->rows));
+            debugf("T64BENCH,GEMV_I4_ACTIVATION_PREP,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                shape->role, shape->k, sample, activation_prep_ticks);
+            debugf("T64BENCH,GEMV_I4_CORRECTNESS,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, shape->rows, shape->k, sample, cpu_mismatches,
+                rsp_mismatches, checksum);
+            if (cpu_error || rsp_error)
+                debugf("T64BENCH,GEMV_I4_MAX_ABS_ERROR,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                    shape->role, sample, cpu_error, rsp_error);
+        }
+
+        for (uint32_t segment = 0; segment < block_count; ++segment)
+            rspq_block_free(blocks[segment]);
+        free_uncached(weights_packed);
+        free_uncached(activation_i8);
+        free_uncached(activation_i16);
+        free_uncached(output_cpu);
+        free_uncached(output_rsp);
+        free_uncached(output_expected);
+    }
+}
+
+static void benchmark_scaled_gemv(void)
+{
+    static const gemv_shape_t shapes[] = {
+        {"ffn_expand_128", 128, 512},
+        {"ffn_contract_128", 512, 128},
+    };
+    const float activation_scale = 0.0078125f; /* 1/128; power-of-two input grid */
+    static const float tie_inputs[] = {
+        0.5f, 1.5f, 2.5f, 3.5f, -0.5f, -1.5f, -2.5f, -3.5f,
+    };
+    static const int32_t tie_expected[] = {0, 2, 2, 4, 0, -2, -2, -4};
+    uint32_t tie_mismatches = 0;
+    for (uint32_t i = 0; i < sizeof(tie_inputs) / sizeof(tie_inputs[0]); ++i)
+        if (gemv_round_ties_even_f32(tie_inputs[i], NULL) != tie_expected[i])
+            ++tie_mismatches;
+
+    debugf("T64BENCH,GEMV_SCALED_SEMANTICS,weight_int4=symmetric_max_abs_over_7_clamp[-7,7],"
+        "weight_int8=symmetric_max_abs_over_127_clamp[-127,127],rounding=nearest_ties_even,"
+        "activation=signed_int8_common_scale_1_over_128_clamp[-127,127],"
+        "all_zero_weight_row_scale=1,all_zero_activation_remains_zero,"
+        "epilogue_order=(float(dot)*weight_scale)*activation_scale+bias,"
+        "bias=float32,fp32_contraction=disabled_by_target_no_fused_multiply_add\n");
+    debugf("T64BENCH,GEMV_SCALED_RNE_CHECK,%" PRIu32 ",%" PRIu32 "\n",
+        tie_mismatches, (uint32_t)(sizeof(tie_inputs) / sizeof(tie_inputs[0])));
+
+    for (uint32_t shape_index = 0;
+         shape_index < sizeof(shapes) / sizeof(shapes[0]); ++shape_index) {
+        const gemv_shape_t *shape = &shapes[shape_index];
+        size_t count = (size_t)shape->rows * shape->k;
+        scaled_gemv_buffers_t buffers = {0};
+        buffers.weights_f32 = malloc(count * sizeof(float));
+        buffers.activation_f32 = malloc(shape->k * sizeof(float));
+        buffers.scale_i4 = malloc(shape->rows * sizeof(float));
+        buffers.scale_i8 = malloc(shape->rows * sizeof(float));
+        buffers.bias = malloc(shape->rows * sizeof(float));
+        buffers.output_i4_cpu_f32 = malloc(shape->rows * sizeof(float));
+        buffers.output_i4_rsp_f32 = malloc(shape->rows * sizeof(float));
+        buffers.output_i8_rsp_f32 = malloc(shape->rows * sizeof(float));
+        buffers.weights_i4 = malloc_uncached(count / 2);
+        buffers.weights_i8 = malloc_uncached(count * sizeof(int8_t));
+        buffers.weights_i8_i16 = malloc_uncached(count * sizeof(int16_t));
+        buffers.activation_i8 = malloc_uncached(shape->k * sizeof(int8_t));
+        buffers.activation_i16 = malloc_uncached(shape->k * sizeof(int16_t));
+        buffers.dot_i4_cpu = malloc_uncached(shape->rows * sizeof(int32_t));
+        buffers.dot_i4_rsp = malloc_uncached(shape->rows * sizeof(int32_t));
+        buffers.dot_i8_rsp = malloc_uncached(shape->rows * sizeof(int32_t));
+        buffers.expected_i4 = malloc_uncached(shape->rows * sizeof(int32_t));
+        buffers.expected_i8 = malloc_uncached(shape->rows * sizeof(int32_t));
+
+        if (!buffers.weights_f32 || !buffers.activation_f32 ||
+            !buffers.scale_i4 || !buffers.scale_i8 || !buffers.bias ||
+            !buffers.output_i4_cpu_f32 || !buffers.output_i4_rsp_f32 ||
+            !buffers.output_i8_rsp_f32 || !buffers.weights_i4 ||
+            !buffers.weights_i8 || !buffers.weights_i8_i16 ||
+            !buffers.activation_i8 || !buffers.activation_i16 ||
+            !buffers.dot_i4_cpu || !buffers.dot_i4_rsp ||
+            !buffers.dot_i8_rsp || !buffers.expected_i4 ||
+            !buffers.expected_i8) {
+            debugf("T64BENCH,GEMV_SCALED_SKIP,%s,allocation_failed\n",
+                shape->role);
+            scaled_gemv_buffers_free(&buffers);
+            continue;
+        }
+
+        for (uint32_t row = 0; row < shape->rows; ++row) {
+            float max_abs = 0.0f;
+            for (uint32_t col = 0; col < shape->k; ++col) {
+                float value = gemv_scaled_source_weight(row, col, shape->k);
+                buffers.weights_f32[(size_t)row * shape->k + col] = value;
+                float abs_value = fabsf(value);
+                if (abs_value > max_abs)
+                    max_abs = abs_value;
+            }
+            buffers.scale_i4[row] = max_abs == 0.0f ? 1.0f : max_abs / 7.0f;
+            buffers.scale_i8[row] = max_abs == 0.0f ? 1.0f : max_abs / 127.0f;
+            buffers.bias[row] = ((int32_t)(row % 15u) - 7) * 0.015625f;
+        }
+
+        memset(buffers.weights_i4, 0, count / 2);
+        uint32_t i4_ties = 0;
+        uint32_t i8_ties = 0;
+        uint32_t zero_rows = 0;
+        uint32_t weight_setup_start = TICKS_READ();
+        for (uint32_t row = 0; row < shape->rows; ++row) {
+            if (row % 113u == 0)
+                ++zero_rows;
+            for (uint32_t col = 0; col < shape->k; ++col) {
+                size_t index = (size_t)row * shape->k + col;
+                int8_t q4 = gemv_quantize_symmetric_f32(
+                    buffers.weights_f32[index], buffers.scale_i4[row],
+                    7, &i4_ties);
+                int8_t q8 = gemv_quantize_symmetric_f32(
+                    buffers.weights_f32[index], buffers.scale_i8[row],
+                    127, &i8_ties);
+                uint8_t nibble = (uint8_t)q4 & 0xFu;
+                if (col & 1u)
+                    buffers.weights_i4[index >> 1] |= (uint8_t)(nibble << 4);
+                else
+                    buffers.weights_i4[index >> 1] = nibble;
+                buffers.weights_i8[index] = q8;
+                buffers.weights_i8_i16[index] = (int16_t)q8;
+            }
+        }
+        uint32_t weight_setup_ticks = TICKS_READ() - weight_setup_start;
+
+        rspq_block_t *block_i4 = gemv_i4_make_block(buffers.weights_i4,
+            buffers.activation_i16, buffers.dot_i4_rsp, shape->k, shape->rows);
+        rspq_block_t *block_i8 = gemv_make_block(buffers.weights_i8_i16,
+            buffers.activation_i16, buffers.dot_i8_rsp, shape->k, shape->rows);
+        if (!block_i4 || !block_i8) {
+            debugf("T64BENCH,GEMV_SCALED_SKIP,%s,command_creation_failed\n",
+                shape->role);
+            if (block_i4) rspq_block_free(block_i4);
+            if (block_i8) rspq_block_free(block_i8);
+            scaled_gemv_buffers_free(&buffers);
+            continue;
+        }
+
+        debugf("T64BENCH,GEMV_SCALED_META,%s,%" PRIu32 ",%" PRIu32 ","
+            "i4_weight_bytes=%" PRIu32 ",i4_scale_bytes=%" PRIu32 ","
+            "i8_source_bytes=%" PRIu32 ",i8_rsp_expanded_bytes=%" PRIu32 ","
+            "i8_scale_bytes=%" PRIu32 ",zero_weight_rows=%" PRIu32 ","
+            "i4_quant_ties=%" PRIu32 ",i8_quant_ties=%" PRIu32 ","
+            "weight_setup_ticks=%" PRIu32 "\n",
+            shape->role, shape->rows, shape->k,
+            (uint32_t)(count / 2), shape->rows * sizeof(float),
+            (uint32_t)count, (uint32_t)(count * sizeof(int16_t)),
+            shape->rows * sizeof(float), zero_rows, i4_ties, i8_ties,
+            weight_setup_ticks);
+
+        memset(buffers.activation_i8, 0, shape->k * sizeof(int8_t));
+        memset(buffers.activation_i16, 0, shape->k * sizeof(int16_t));
+        rspq_block_run(block_i4);
+        rspq_wait();
+        rspq_block_run(block_i8);
+        rspq_wait();
+
+        for (uint32_t sample = 0; sample < GEMV_SAMPLES; ++sample) {
+            for (uint32_t col = 0; col < shape->k; ++col) {
+                int32_t q = sample == 4 ? 0 :
+                    (int32_t)((col * 73u + sample * 29u + 19u) % 255u) - 127;
+                buffers.activation_f32[col] = (float)q * activation_scale;
+            }
+
+            uint32_t full_start = TICKS_READ();
+            uint32_t prep_start = TICKS_READ();
+            gemv_scaled_prepare_activation(buffers.activation_f32,
+                buffers.activation_i8, NULL, shape->k, activation_scale, NULL);
+            uint32_t cpu_prep_ticks = TICKS_READ() - prep_start;
+            uint32_t dot_start = TICKS_READ();
+            gemv_i4_cpu(buffers.weights_i4, buffers.activation_i8,
+                buffers.dot_i4_cpu, shape->rows, shape->k);
+            uint32_t cpu_dot_ticks = TICKS_READ() - dot_start;
+            uint32_t epilogue_start = TICKS_READ();
+            gemv_scaled_epilogue_f32(
+                buffers.dot_i4_cpu, buffers.scale_i4, activation_scale,
+                buffers.bias, buffers.output_i4_cpu_f32, shape->rows);
+            uint32_t cpu_epilogue_ticks = TICKS_READ() - epilogue_start;
+            uint32_t consume_start = TICKS_READ();
+            uint32_t cpu_i4_checksum = gemv_scaled_output_checksum(
+                buffers.output_i4_cpu_f32, shape->rows);
+            uint32_t cpu_consume_ticks = TICKS_READ() - consume_start;
+            uint32_t cpu_full_ticks = TICKS_READ() - full_start;
+
+            debugf("T64BENCH,GEMV_SCALED_TIMING,%s,cpu_i4,%" PRIu32 ","
+                "%" PRIu32 ",%" PRIu32 ",0,0,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, sample, cpu_prep_ticks, cpu_dot_ticks,
+                cpu_epilogue_ticks, cpu_consume_ticks, cpu_full_ticks,
+                cpu_i4_checksum);
+
+            full_start = TICKS_READ();
+            prep_start = TICKS_READ();
+            uint32_t i4_activation_ties = 0;
+            gemv_scaled_prepare_activation(buffers.activation_f32,
+                buffers.activation_i8, buffers.activation_i16, shape->k,
+                activation_scale, &i4_activation_ties);
+            uint32_t rsp_i4_prep_ticks = TICKS_READ() - prep_start;
+            uint32_t coherency_start = TICKS_READ();
+            data_cache_hit_invalidate(CachedAddr(buffers.dot_i4_rsp),
+                shape->rows * sizeof(int32_t));
+            uint32_t rsp_i4_pre_coherency_ticks = TICKS_READ() - coherency_start;
+            uint32_t command_start = TICKS_READ();
+            rspq_block_run(block_i4);
+            rspq_wait();
+            uint32_t rsp_i4_command_ticks = TICKS_READ() - command_start;
+            coherency_start = TICKS_READ();
+            data_cache_hit_invalidate(CachedAddr(buffers.dot_i4_rsp),
+                shape->rows * sizeof(int32_t));
+            uint32_t rsp_i4_post_coherency_ticks = TICKS_READ() - coherency_start;
+            epilogue_start = TICKS_READ();
+            gemv_scaled_epilogue_f32(
+                buffers.dot_i4_rsp, buffers.scale_i4, activation_scale,
+                buffers.bias, buffers.output_i4_rsp_f32, shape->rows);
+            uint32_t rsp_i4_epilogue_ticks = TICKS_READ() - epilogue_start;
+            consume_start = TICKS_READ();
+            uint32_t rsp_i4_checksum = gemv_scaled_output_checksum(
+                buffers.output_i4_rsp_f32, shape->rows);
+            uint32_t rsp_i4_consume_ticks = TICKS_READ() - consume_start;
+            uint32_t rsp_i4_full_ticks = TICKS_READ() - full_start;
+            uint32_t rsp_i4_coherency_ticks = rsp_i4_pre_coherency_ticks +
+                rsp_i4_post_coherency_ticks;
+
+            debugf("T64BENCH,GEMV_SCALED_TIMING,%s,rsp_i4,%" PRIu32 ","
+                "%" PRIu32 ",0,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, sample, rsp_i4_prep_ticks, rsp_i4_command_ticks,
+                rsp_i4_coherency_ticks, rsp_i4_epilogue_ticks,
+                rsp_i4_consume_ticks, rsp_i4_full_ticks, rsp_i4_checksum);
+
+            full_start = TICKS_READ();
+            prep_start = TICKS_READ();
+            uint32_t i8_activation_ties = 0;
+            gemv_scaled_prepare_activation(buffers.activation_f32,
+                buffers.activation_i8, buffers.activation_i16, shape->k,
+                activation_scale, &i8_activation_ties);
+            uint32_t rsp_i8_prep_ticks = TICKS_READ() - prep_start;
+            coherency_start = TICKS_READ();
+            data_cache_hit_invalidate(CachedAddr(buffers.dot_i8_rsp),
+                shape->rows * sizeof(int32_t));
+            uint32_t rsp_i8_pre_coherency_ticks = TICKS_READ() - coherency_start;
+            command_start = TICKS_READ();
+            rspq_block_run(block_i8);
+            rspq_wait();
+            uint32_t rsp_i8_command_ticks = TICKS_READ() - command_start;
+            coherency_start = TICKS_READ();
+            data_cache_hit_invalidate(CachedAddr(buffers.dot_i8_rsp),
+                shape->rows * sizeof(int32_t));
+            uint32_t rsp_i8_post_coherency_ticks = TICKS_READ() - coherency_start;
+            epilogue_start = TICKS_READ();
+            gemv_scaled_epilogue_f32(
+                buffers.dot_i8_rsp, buffers.scale_i8, activation_scale,
+                buffers.bias, buffers.output_i8_rsp_f32, shape->rows);
+            uint32_t rsp_i8_epilogue_ticks = TICKS_READ() - epilogue_start;
+            consume_start = TICKS_READ();
+            uint32_t rsp_i8_checksum = gemv_scaled_output_checksum(
+                buffers.output_i8_rsp_f32, shape->rows);
+            uint32_t rsp_i8_consume_ticks = TICKS_READ() - consume_start;
+            uint32_t rsp_i8_full_ticks = TICKS_READ() - full_start;
+            uint32_t rsp_i8_coherency_ticks = rsp_i8_pre_coherency_ticks +
+                rsp_i8_post_coherency_ticks;
+
+            debugf("T64BENCH,GEMV_SCALED_TIMING,%s,rsp_i8,%" PRIu32 ","
+                "%" PRIu32 ",0,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                shape->role, sample, rsp_i8_prep_ticks, rsp_i8_command_ticks,
+                rsp_i8_coherency_ticks, rsp_i8_epilogue_ticks,
+                rsp_i8_consume_ticks, rsp_i8_full_ticks, rsp_i8_checksum);
+
+            gemv_i4_i64_reference(buffers.weights_i4, buffers.activation_i8,
+                buffers.expected_i4, shape->rows, shape->k);
+            gemv_i64_reference(buffers.weights_i8, buffers.activation_i8,
+                buffers.expected_i8, shape->rows, shape->k);
+            uint32_t cpu_i4_error = 0;
+            uint32_t rsp_i4_error = 0;
+            uint32_t rsp_i8_error = 0;
+            uint32_t cpu_i4_mismatches = gemv_mismatch_count(
+                buffers.expected_i4, buffers.dot_i4_cpu, shape->rows,
+                &cpu_i4_error);
+            uint32_t rsp_i4_mismatches = gemv_mismatch_count(
+                buffers.expected_i4, buffers.dot_i4_rsp, shape->rows,
+                &rsp_i4_error);
+            uint32_t rsp_i8_mismatches = gemv_mismatch_count(
+                buffers.expected_i8, buffers.dot_i8_rsp, shape->rows,
+                &rsp_i8_error);
+            uint64_t i4_fp32_error = 0;
+            uint64_t i4_quant_error = 0;
+            uint64_t i8_fp32_error = 0;
+            uint64_t i8_quant_error = 0;
+            gemv_scaled_error_metrics(buffers.weights_f32,
+                buffers.activation_f32, buffers.dot_i4_rsp,
+                buffers.scale_i4, activation_scale, buffers.bias,
+                buffers.output_i4_rsp_f32, shape->rows, shape->k,
+                &i4_fp32_error, &i4_quant_error);
+            gemv_scaled_error_metrics(buffers.weights_f32,
+                buffers.activation_f32, buffers.dot_i8_rsp,
+                buffers.scale_i8, activation_scale, buffers.bias,
+                buffers.output_i8_rsp_f32, shape->rows, shape->k,
+                &i8_fp32_error, &i8_quant_error);
+
+            debugf("T64BENCH,GEMV_SCALED_CORRECTNESS,%s,%" PRIu32 ","
+                "%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ","
+                "%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                shape->role, sample, cpu_i4_mismatches, rsp_i4_mismatches,
+                rsp_i8_mismatches, zero_rows, i4_ties, i8_ties,
+                i4_activation_ties + i8_activation_ties);
+            debugf("T64BENCH,GEMV_SCALED_ACCURACY,%s,%" PRIu32 ","
+                "%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 "\n",
+                shape->role, sample, i4_fp32_error, i4_quant_error,
+                i8_fp32_error, i8_quant_error);
+            debugf("T64BENCH,GEMV_SCALED_OUTPUT_CHECKSUMS,%s,%" PRIu32 ","
+                "%08" PRIx32 ",%08" PRIx32 ",%08" PRIx32 "\n",
+                shape->role, sample, cpu_i4_checksum, rsp_i4_checksum,
+                rsp_i8_checksum);
+            if (cpu_i4_error || rsp_i4_error || rsp_i8_error)
+                debugf("T64BENCH,GEMV_SCALED_MAX_DOT_ERROR,%s,%" PRIu32 ","
+                    "%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+                    shape->role, sample, cpu_i4_error, rsp_i4_error,
+                    rsp_i8_error);
+        }
+
+        rspq_block_free(block_i4);
+        rspq_block_free(block_i8);
+        scaled_gemv_buffers_free(&buffers);
+    }
+}
+
+static __attribute__((noinline)) void transform_vectors_f32(float *vectors, const float *matrix, uint32_t count)
+{
+    for (uint32_t v = 0; v < count; ++v) {
+        float input[4] = {
+            vectors[v * 4 + 0], vectors[v * 4 + 1],
+            vectors[v * 4 + 2], vectors[v * 4 + 3],
+        };
+        /* libdragon's sample uses row vectors: out = input * matrix. */
+        for (uint32_t col = 0; col < 4; ++col) {
+            float sum = 0.0f;
+            for (uint32_t row = 0; row < 4; ++row)
+                sum += matrix[row * 4 + col] * input[row];
+            vectors[v * 4 + col] = sum;
+        }
+    }
+}
+
+static rspq_block_t *make_load_block(uint32_t slots)
+{
+    rspq_block_begin();
+    vec_load(0, input_slots, slots);
+    return rspq_block_end();
+}
+
+static rspq_block_t *make_store_block(uint32_t slots)
+{
+    rspq_block_begin();
+    vec_store(output_slots, 0, slots);
+    return rspq_block_end();
+}
+
+static rspq_block_t *make_state_load_block(void)
+{
+    rspq_block_begin();
+    vec_load(0, input_slots, RSP_SLOTS);
+    vec_load(RSP_MATRIX_SLOT, matrix_slots[0].c, 2);
+    return rspq_block_end();
+}
+
+static rspq_block_t *make_transform_block(uint32_t repeats)
+{
+    rspq_block_begin();
+    for (uint32_t repeat = 0; repeat < repeats; ++repeat)
+        for (uint32_t slot = 0; slot < RSP_SLOTS; ++slot)
+            vec_transform(slot, RSP_MATRIX_SLOT, slot);
+    return rspq_block_end();
+}
+
+static uint32_t rsp_matches_one_cpu_transform(void)
+{
+    float expected[RSP_VECTORS * 4];
+    memcpy(expected, initial_vectors, sizeof(expected));
+    transform_vectors_f32(expected, matrix_values, RSP_VECTORS);
+
+    rspq_block_t *load = make_state_load_block();
+    rspq_block_t *compute = make_transform_block(1);
+    rspq_block_t *store = make_store_block(RSP_SLOTS);
+    rspq_block_run(load);
+    rspq_block_run(compute);
+    rspq_block_run(store);
+    rspq_wait();
+    vectors_to_floats(output_vectors, output_slots, RSP_VECTORS * 4);
+
+    float max_error = 0.0f;
+    for (uint32_t i = 0; i < RSP_VECTORS * 4; ++i) {
+        float error = fabsf(output_vectors[i] - expected[i]);
+        if (error > max_error)
+            max_error = error;
+    }
+
+    debugf("T64BENCH,CORRECTNESS,RSP_Q16_MATVEC,%d,%" PRIu32 "\n",
+        max_error <= 0.002f, (uint32_t)(max_error * 1000000.0f));
+    rspq_block_free(store);
+    rspq_block_free(compute);
+    rspq_block_free(load);
+    return max_error <= 0.002f;
+}
+
+static void benchmark_cpu_i8_dot(void)
+{
+    for (uint32_t i = 0; i < MAX_DOT_ELEMENTS; ++i) {
+        dot_weights[i] = (int8_t)((int32_t)((i * 37u + 17u) % 255u) - 127);
+        dot_activations[i] = (int8_t)((int32_t)((i * 19u + 91u) % 255u) - 127);
+    }
+
+    for (uint32_t s = 0; s < sizeof(dot_sizes) / sizeof(dot_sizes[0]); ++s) {
+        uint32_t n = dot_sizes[s];
+        uint32_t repeats = DOT_TARGET_ELEMENTS / n;
+        if (repeats == 0)
+            repeats = 1;
+
+        for (uint32_t sample = 0; sample < DOT_SAMPLES; ++sample) {
+            int32_t sum = 0;
+            uint32_t start = TICKS_READ();
+            for (uint32_t repeat = 0; repeat < repeats; ++repeat)
+                sum += dot_i8(dot_weights + repeat * n, dot_activations + repeat * n, n);
+            uint32_t ticks = TICKS_READ() - start;
+            dot_sink = sum;
+            debugf("T64BENCH,CPU_I8_DOT,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRId32 "\n",
+                n, repeats, sample, ticks, sum);
+        }
+    }
+}
+
+static void benchmark_rsp_dma(void)
+{
+    for (uint32_t i = 0; i < sizeof(rsp_dma_slots) / sizeof(rsp_dma_slots[0]); ++i) {
+        uint32_t slots = rsp_dma_slots[i];
+        uint32_t bytes = slots * sizeof(vec_slot_t);
+        rspq_block_t *load = make_load_block(slots);
+        rspq_block_t *store = make_store_block(slots);
+
+        rspq_block_run(load);
+        rspq_block_run(store);
+        rspq_wait();
+
+        for (uint32_t sample = 0; sample < RSP_SAMPLES; ++sample) {
+            uint32_t start = TICKS_READ();
+            rspq_block_run(load);
+            rspq_wait();
+            uint32_t load_ticks = TICKS_READ() - start;
+            debugf("T64BENCH,RSP_DMA_TO_DMEM,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n", bytes, sample, load_ticks);
+
+            start = TICKS_READ();
+            rspq_block_run(store);
+            rspq_wait();
+            uint32_t store_ticks = TICKS_READ() - start;
+            debugf("T64BENCH,RSP_DMA_TO_RDRAM,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n", bytes, sample, store_ticks);
+        }
+
+        rspq_block_free(store);
+        rspq_block_free(load);
+    }
+}
+
+static void benchmark_cpu_f32_matvec(void)
+{
+    for (uint32_t sample = 0; sample < RSP_SAMPLES; ++sample) {
+        float vectors[RSP_VECTORS * 4];
+        memcpy(vectors, initial_vectors, sizeof(vectors));
+        uint32_t start = TICKS_READ();
+        for (uint32_t repeat = 0; repeat < RSP_TRANSFORM_REPEATS; ++repeat)
+            transform_vectors_f32(vectors, matrix_values, RSP_VECTORS);
+        uint32_t ticks = TICKS_READ() - start;
+        float_sink = vectors[0];
+        debugf("T64BENCH,CPU_F32_MATVEC,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+            (uint32_t)RSP_VECTORS, (uint32_t)RSP_TRANSFORM_REPEATS,
+            (uint32_t)(RSP_VECTORS * RSP_TRANSFORM_REPEATS * 16u),
+            sample, ticks);
+    }
+}
+
+static void benchmark_rsp_matvec(void)
+{
+    rspq_block_t *load = make_state_load_block();
+    rspq_block_t *compute = make_transform_block(RSP_TRANSFORM_REPEATS);
+    rspq_block_t *store = make_store_block(RSP_SLOTS);
+
+    /* Warm overlay and command block before collecting the samples. */
+    rspq_block_run(load);
+    rspq_block_run(compute);
+    rspq_block_run(store);
+    rspq_wait();
+
+    uint32_t matched = rsp_matches_one_cpu_transform();
+    debugf("T64BENCH,RSP_MATVEC_SANITY,%" PRIu32 "\n", matched);
+
+    for (uint32_t sample = 0; sample < RSP_SAMPLES; ++sample) {
+        rspq_block_run(load);
+        rspq_wait();
+        uint32_t start = TICKS_READ();
+        rspq_block_run(compute);
+        rspq_wait();
+        uint32_t ticks = TICKS_READ() - start;
+        debugf("T64BENCH,RSP_Q16_MATVEC,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+            (uint32_t)RSP_VECTORS, (uint32_t)RSP_TRANSFORM_REPEATS,
+            (uint32_t)(RSP_VECTORS * RSP_TRANSFORM_REPEATS * 16u), sample, ticks);
+        if (sample == 0) {
+            rspq_block_run(store);
+            rspq_wait();
+        }
+    }
+
+    rspq_block_free(store);
+    rspq_block_free(compute);
+    rspq_block_free(load);
+}
+
+static uint32_t sample_signature(const uint8_t *buffer, uint32_t len)
+{
+    uint32_t signature = 2166136261u;
+    const uint32_t indices[] = {0, 1, len / 2, len - 2, len - 1};
+    for (uint32_t i = 0; i < sizeof(indices) / sizeof(indices[0]); ++i)
+        signature = (signature ^ buffer[indices[i]]) * 16777619u;
+    return signature;
+}
+
+static void benchmark_pi_dma(void)
+{
+    int ret = dfs_init(DFS_DEFAULT_LOCATION);
+    debugf("T64BENCH,DFS_INIT,%d\n", ret);
+    if (ret != DFS_ESUCCESS) {
+        debugf("T64BENCH,PI_DMA,SKIP,dfs_init_error\n");
+        return;
+    }
+
+    uint32_t pi_addr = dfs_rom_addr("pi_blob.bin");
+    int pi_size = dfs_rom_size("pi_blob.bin");
+    debugf("T64BENCH,PI_ASSET,%d,%08" PRIx32 "\n", pi_size, pi_addr);
+    if (pi_size < (int)PI_ASSET_BYTES || pi_addr == 0) {
+        debugf("T64BENCH,PI_DMA,SKIP,asset_not_found_or_short\n");
+        return;
+    }
+
+    uint8_t *buffer = malloc_uncached(PI_ASSET_BYTES);
+    if (!buffer) {
+        debugf("T64BENCH,PI_DMA,SKIP,allocation_failed\n");
+        return;
+    }
+
+    for (uint32_t i = 0; i < sizeof(pi_sizes) / sizeof(pi_sizes[0]); ++i) {
+        uint32_t bytes = pi_sizes[i];
+        /* A full-asset read has only one valid, distinct source offset. */
+        uint32_t sample_count = bytes == PI_ASSET_BYTES ? 1 : PI_SAMPLES;
+        for (uint32_t sample = 0; sample < sample_count; ++sample) {
+            uint32_t offset = (sample * 8192u) % (PI_ASSET_BYTES - bytes + 1u);
+            offset &= ~1u;
+            uint32_t start = TICKS_READ();
+            dma_read(buffer, pi_addr + offset, bytes);
+            uint32_t ticks = TICKS_READ() - start;
+            uint32_t signature = sample_signature(buffer, bytes);
+            debugf("T64BENCH,PI_DMA,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
+                bytes, offset, sample, ticks, signature);
+        }
+    }
+
+    free_uncached(buffer);
+}
+
+int main(void)
+{
+    console_init();
+    bool emu_log = debug_init_emulog();
+    console_set_debug(true);
+    bool memory_expanded = is_memory_expanded();
+    debugf("T64BENCH,START,libdragon=e356bf3,gcc=%s,emulog=%d,ticks_per_sec=%" PRIu32 ","
+        "rdram_bytes=%d,expansion_pak=%d\n",
+        __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
+        get_memory_size(), memory_expanded);
+
+    input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+    output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+    matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
+    if (!input_slots || !output_slots || !matrix_slots) {
+        debugf("T64BENCH,ERROR,allocation_failed\n");
+        for (;;) wait_ms(1000);
+    }
+
+    for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
+        initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
+    floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
+    floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
+
+    vec_init();
+    gemv_init();
+    gemv_i4_init();
+    benchmark_rsp_dma();
+    benchmark_cpu_f32_matvec();
+    benchmark_rsp_matvec();
+    benchmark_tiled_gemv(memory_expanded);
+    benchmark_packed_i4_gemv();
+    benchmark_scaled_gemv();
+    benchmark_swiglu_block();
+    benchmark_cpu_i8_dot();
+    benchmark_pi_dma();
+
+    debugf("T64BENCH,DONE\n");
+    fflush(stderr);
+    for (;;) wait_ms(1000);
+}

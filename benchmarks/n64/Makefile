@@ -1,0 +1,39 @@
+ifeq ($(strip $(N64_INST)),)
+$(error Set N64_INST to the native libdragon installation prefix)
+endif
+
+BUILD_DIR = build
+SOURCE_DIR = .
+N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
+N64_ROM_ELFCOMPRESS = 0
+
+include $(N64_INST)/include/n64.mk
+
+OBJS = \
+	$(BUILD_DIR)/bench.o \
+	$(BUILD_DIR)/rsp/vec.o \
+	$(BUILD_DIR)/rsp/rsp_vec.o \
+	$(BUILD_DIR)/rsp/gemv.o \
+	$(BUILD_DIR)/rsp/rsp_gemv.o \
+	$(BUILD_DIR)/rsp/gemv_i4.o \
+	$(BUILD_DIR)/rsp/rsp_gemv_i4.o \
+	$(BUILD_DIR)/swiglu.o
+
+all: tensor64_bench.z64
+
+tensor64_bench.z64: N64_ROM_TITLE = "Tensor64 Bench"
+tensor64_bench.z64: $(BUILD_DIR)/tensor64_bench.dfs
+
+$(BUILD_DIR)/tensor64_bench.elf: $(OBJS)
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin
+
+$(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py
+	mkdir -p $(dir $@)
+	python3 $< $@ --size 1048576
+
+clean:
+	rm -rf $(BUILD_DIR) tensor64_bench.z64
+
+.PHONY: all clean
+-include $(wildcard $(BUILD_DIR)/*.d)

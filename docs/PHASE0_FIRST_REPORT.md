@@ -1,14 +1,64 @@
-# Tensor64 Phase 0 — first architecture report
+# Tensor64 Phase 0 — architecture and hardware feasibility report
 
 **Updated:** 2026-09-30  
-**Status:** evidence synthesis in progress; no target architecture or inference runtime selected.
+**Status:** matched tiled INT8 GEMV, packed INT4 decoder candidate, per-row scales, and a complete width-128 SwiGLU reference captured under Ares; matched-miniature and physical calibration remain; no target architecture or inference runtime selected.
 
 ## Current state
 
-- `appleguy/Tensor64` is a private, non-fork GitHub repository. The initial brief and research log are committed. Config snapshots and this report are the next checkpoint.
-- Development host: native macOS/arm64 on an M2 Ultra Mac Pro. Ares is installed, and the official libdragon MIPS GCC toolchain has finished building natively at `/Users/tech/.local/share/n64-toolchain`. The libdragon SDK integration and first ROM benchmarks are still pending. Ares is the functional/emulator-counter environment, not a source of silicon-calibrated wall-clock speed.
+- `appleguy/Tensor64` is a private, non-fork GitHub repository. The initial brief and research log are committed. Config snapshots, the Phase 0 report, a first ROM benchmark record, and a gate memo are present in the working tree.
+- Development host: native macOS/arm64 on an M2 Ultra Mac Pro. The official libdragon SDK and MIPS GCC toolchain are integrated natively at `/Users/tech/.local/share/n64-toolchain`. The bootable benchmark ROM now includes matched tiled CPU/RSP INT8-value GEMV and has completed a full Ares v148 run. Its raw capture and derived summary are in [`benchmarks/n64/results/`](../benchmarks/n64/results/). Ares is the functional/emulator-counter environment, not a source of silicon-calibrated wall-clock speed.
 - The first x86-emulated container build failed inconsistently during compilation and has been stopped. No findings from that build are treated as measurements.
 - HF model API metadata and publicly readable configs are pinned in [`model_configs/manifest.json`](research/model_configs/manifest.json). Raw config access is gated for several Meta/Google candidates, but their model cards expose useful architecture and evaluation information.
+
+## First native ROM baseline
+
+The ROM was built on native arm64 macOS with libdragon `e356bf3` and GCC 16.2.0, then run in native Ares v148. Its SHA-256 is `9f15ac39af456a5feeafa916ac367263bf670a3381b86d9f7a195bab76fe00ec`; the guest counter runs at 46.875 MHz. The captured log includes a completion marker and checksums. A compact, reproducible summary is [`ares-v148-native-macos-arm64-2026-09-30.md`](../benchmarks/n64/results/ares-v148-native-macos-arm64-2026-09-30.md); the adjacent `.log` is the raw record.
+
+| Workload | Ares guest-counter result | What it establishes |
+|---|---:|---|
+| Scalar VR4300 C, signed INT8 dot | ≈0.985M MAC/s across five N sizes; each sample processes 65,536 distinct MACs | Baseline for this compiler/code shape in Ares, not an optimized model kernel or a hardware prediction |
+| CPU FP32 vs RSP Q16.16 4×4 transform proxy | 423,620 vs 71,454 ticks per 32,768 MACs; 5.93× interval ratio | This particular compute-heavy proxy favors RSP in Ares. Arithmetic differs, RSP input-load time is outside the interval, and one-input correctness is not language-model numerical validation |
+| RSPQ DMEM transfers | ≈1.5k ticks per 32–512-byte command+wait | Small transfer requests are dominated by this queue/synchronization path; not raw DMA latency or a sustained tile schedule |
+| ROM→RDRAM PI reads | ≈5.26 MB/s decimal for 16 KiB–1 MiB; one distinct 1 MiB source offset | Linear guest-time behavior for this ROM path in Ares; not SC64 SD bandwidth, real PI timing, or contended bandwidth |
+
+These initial measurements establish the emulator baseline and benchmark plumbing. They do not establish physical N64 throughput or end-to-end tokens/s. The later matched GEMV capture below provides the first shape-matched CPU/RSP primitive comparison, still under Ares.
+
+## Matched tiled INT8 GEMV follow-up
+
+The ROM compares signed-INT8 values on CPU and RSP for six projection, QKV, FFN, and output-head shapes. The RSP widens the full weight matrix to signed INT16 outside the measured invocation, then executes all 2 KiB weight tiles in a single RSPQ command. The full INT8 capture ran under Ares with 8 MiB Expansion Pak memory. The ROM checks for the Expansion Pak and skips the 8K vocabulary head on 4 MiB systems. A later 4 MiB capture ran the packed INT4 head, described below; the full INT8 comparison harness was not rerun in 4 MiB mode.
+
+| Shape | MACs | CPU INT8 uncached median | RSP invocation median | CPU/RSP ratio in Ares |
+|---|---:|---:|---:|---:|
+| 64×64 projection | 4,096 | 31,098 ticks | 11,626 ticks | 2.67× |
+| 384×128 QKV | 49,152 | 371,139 ticks | 95,905 ticks | 3.87× |
+| 512×128 FFN expansion | 65,536 | 494,795 ticks | 127,166 ticks | 3.89× |
+| 128×512 FFN contraction | 65,536 | 492,692 ticks | 106,772 ticks | 4.61× |
+| 256×256 projection | 65,536 | 493,359 ticks | 113,228 ticks | 4.36× |
+| 8,192×256 output head | 2,097,152 | 15,775,284 ticks | 3,542,633 ticks | 4.45× |
+
+Across 30 shape/pattern records, seven CPU/RSP result paths matched an independent int64 reference with no mismatches, including signed extreme patterns. The invocation interval includes activation ownership invalidation/preparation, RSPQ dispatch, activation and weight DMA, tiled RSP compute, output DMA, and synchronization. Full-matrix INT8→INT16 weight expansion is setup work outside that interval. The raw record, build SHA, parser, and complete median table are documented in [`ares-v148-native-macos-arm64-gemv-final-v2-2026-09-30.md`](../benchmarks/n64/results/ares-v148-native-macos-arm64-gemv-final-v2-2026-09-30.md).
+
+The matched INT8 RSP ELF uses 3,680 bytes (`0xe60`) of the 4 KiB DMEM: 512 bytes of shared RSPQ data, a 32-byte overlay header, and 3,136 bytes of GEMV saved state. The final INT4 candidate adds 32 bytes of vector constants, so its image is 3,712 bytes and leaves 384 bytes. The saved state contains the 2 KiB weight tile, 1 KiB activation, and 64-byte output area. The packed kernel reuses that scratch instead of adding a second tile. GPT-6.1 Sol recommended this layout and per-row scales before group64/group32.
+
+This supports a provisional RSP assignment for dense GEMV in the Ares prototype. It does not demonstrate an equivalent physical N64 speedup, packed INT4 performance, complete-layer benefit, or architecture quality. The final log completed with no Ares cache-coherency or memory-expansion warnings.
+
+## Initial packed INT4 scalar-decoder capture
+
+The initial prototype stores signed two's-complement INT4 (−8…7), low-column nibble first, widens signed INT8 activations to INT16, and accumulates in int32 without saturation. It DMA-loads 512 packed bytes into the existing 2 KiB RSP weight scratch, then uses scalar GPR extraction and eight MTC2 lane writes per vector before the RSP dot operation. This initial overlay is 3,680/4,096 DMEM bytes, leaving 416 bytes; the later final candidate uses 3,712 bytes.
+
+The native Ares v148 4 MiB run completed with no cache/memory warnings. All 30 CPU/RSP shape-pattern records had zero mismatches against the independent int64 oracle. The packed 8K×256 head occupies 1 MiB and ran as 32 commands of 256 rows. This establishes fit of this benchmark allocation in Ares's 4 MiB map, not full model fit or hardware timing. Report and raw capture: [`gemv-i4 4 MiB summary`](../benchmarks/n64/results/ares-v148-native-macos-arm64-gemv-i4-4m-2026-09-30.md).
+
+| Shape | CPU packed INT4 | RSP packed INT4 invocation | Same-run widened-INT8 RSP | RSP I4/I8 ratio |
+|---|---:|---:|---:|---:|
+| 64×64 projection | 55,674 | 25,321 | 11,793 | 2.15× |
+| 384×128 QKV | 665,572 | 264,956 | 95,999 | 2.76× |
+| 512×128 FFN expansion | 886,927 | 352,738 | 127,233 | 2.77× |
+| 128×512 FFN contraction | 885,886 | 330,832 | 106,768 | 3.10× |
+| 256×256 projection | 886,357 | 337,767 | 113,202 | 2.98× |
+
+This initial packed RSP invocation is 2.15–3.10× slower on common shapes even though it transfers one quarter the bytes of the widened-INT8 RSP tile (half the bytes of compact INT8 source weights). The CPU packed path is about 1.8× slower than CPU INT8. Its 8K head was not yet compared against equally segmented INT8. No scales, SwiGLU, activation requantization, or complete FFN block are included.
+
+GPT-6.1 Sol then recommended the bounded vector-sign-extension experiment and an equally segmented head comparison. Those measurements are complete and the decision is recorded in the [Phase 0 decision memo](PHASE0_DECISION_MEMO.md) and [N64 benchmark record](../benchmarks/n64/README.md).
 
 ## What the N64 and SummerCart64 actually provide
 
@@ -123,36 +173,31 @@ Both repositories have licenses/notices that must be preserved if code is borrow
 
 Current vocabulary experiments should compare 4k, 8k, and 16k tokenizers on the same training corpus and byte-level decoding metrics. This is a starting grid, not a selected vocabulary. Keep context length short (initially 64/128) until state memory and prompt-processing are measured.
 
-## Initial N64 microbenchmark evidence and limits
+## Matched-GEMV review and limits
 
-We have not yet built a Tensor64 ROM. The native compiler toolchain is ready, but libdragon SDK integration remains. The useful prior-art benchmark baseline above is from Legend of Elya under Ares: its 6.36M ternary model sustains about 2.18 tokens/s without CPU/RSP overlap and 3.03 tokens/s with overlap in one 16-token Ares run; its RSP INT8 kernel was 4.79× faster than its CPU INT8 path in one matched shape, while RSP ternary was slower than RSP INT8. These are Ares emulator results, not N64 silicon numbers and not yet a fair candidate architecture comparison.
+The ROM boots, guest counters work, source-asset PI checks pass, and repeatable benchmark records can be captured. The CPU scalar loop was corrected to use disjoint slices after an earlier version allowed repeated identical calls to be optimized away. The full-asset PI case correctly uses one distinct offset. Q16.16 transform conversion was checked against one CPU transform input. The matched GEMV uses an independent int64 oracle and checks every output row rather than relying only on checksums.
 
-First Tensor64 ROM benchmarks, once the native libdragon SDK is installed:
-
-1. CP0-timed CPU vs RSP INT8, INT4, and ternary dot/GEMV at several input/output tile sizes, with host-oracle exactness checks.
-2. RDRAM↔RSP DMEM DMA and tile reuse; measure complete transfer + compute + output epilogue rather than arithmetic alone.
-3. Short depthwise convolution and small recurrent-state update on CPU vs RSP, at candidate widths 64/128/256/512.
-4. PI ROM→RDRAM sequential transfers, sizes 4 KiB–1 MiB, with aligned/boundary sweeps and overlap; label as Ares timing.
-5. Ares timer/counter calibration and build/ROM identity. The SC64 SD→cart and cart→N64 measurements require an SC64 and physical N64; the SC64 hardware's 23.8 MiB/s advertised SD peak will remain a spec-only input until then.
-
-Measure counters, bytes, output hashes, and medians. First compare kernels at matched matrix shapes and correctness, then translate candidates' exact layer shapes into full per-token estimates. Report generated UTF-8 bytes/s alongside token/s in any model run.
+The comparison still has important gaps. INT8 full-weight expansion is allocated and performed outside that timed invocation; it is not the packed format a deployed model needs. The original unscaled packed INT4 primitive was measured with a same-run widened-INT8 control; the later per-row reference adds scales and an FP32 epilogue on two FFN shapes, but neither capture has activation requantization, SwiGLU, layer normalization, attention/state update, or multiple-layer scheduling. Packed INT4 remains slower in Ares despite lower weight bytes. RSPQ DMA records include command and waiting overhead; there is no concurrent CPU/RSP/PI test. Ares is the functional environment for iteration, not evidence of physical N64 timing. The inspected CEN64 version's PI timing is heuristic and does not supply the missing SC64 streaming calibration (see emulator section above).
 
 ## Decision gate and next work
 
-We do **not** yet have enough evidence for `MODEL_ARCHITECTURE_DECISION.md`. The shortlist points to (A) LFM-style conv+GQA and (B) deep/thin dense GQA as matched training candidates, with (C) a tiny sparse model and (D) shared-block variant as controls. The scale must be derived from native CPU/RSP/PI measurements, not preselected as 5M/15M/50M.
+**Gate status: the complete width-128 SwiGLU reference now runs under Ares with both 4 MiB and 8 MiB RDRAM; the architecture shortlist remains open.** Keep deep/thin GQA and short-convolution + periodic GQA as matched training candidates, with a tiny sparse variant as a storage/routing control. In both configurations the INT4 complete path is 2.18× widened INT8; 10 gate/up/down dot checks have zero mismatch and eight explicit ties-to-even checks pass. In the 8 MiB run, the three scale/bias epilogue loops are 4.31% of INT4 and 9.65% of widened INT8; removing them at zero cost caps isolated-path speedup at 1.045×/1.107×. SiLU/product plus dynamic max/requantization adds 10.90%/23.92%, but optimizing that larger boundary changes the numerical contract. These measurements keep CPU FP32 as the reference and do not justify fixed-point fusion yet. The fixtures are synthetic, INT8 reconstruction is nearly exact by construction, and no intermediate tie/clip/zero vector occurs; they do not establish model quality or physical N64 performance. The 4 MiB run establishes only that this benchmark allocation completes in Ares's base-RDRAM map. No architecture or inference runtime has been selected. See the [8 MiB complete-block report](../benchmarks/n64/results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-8m-2026-09-30.md), [4 MiB report](../benchmarks/n64/results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-4m-2026-09-30.md), and [source-backed model-cost calculator](research/MODEL_COST_CALCULATOR.md); modeled traffic remains distinct from measured transfer performance.
+
+The corrected source-model matrix accounting matches published unique parameter counts within 0.04%. A hypothetical 8K-vocabulary, quarter-width, half-depth grid illustrates that a LFM2-style descendant can keep estimated state much lower than Granite-H, while Granite-H still carries much higher estimated recurrent-state read/write traffic. These are untrained shapes and do not establish a quality or throughput ranking. Published-size Mamba2/DeltaNet state is not a feasible direct target; the small descendant hypothesis remains open.
 
 Next, in order:
 
-1. Integrate the finished native macOS `mips64-elf` toolchain with libdragon and produce a minimal Ares-booting Tensor64 ROM.
-2. Measure the five primitive groups above and attach raw logs, compiler/source revisions, Ares version, and code/binary hashes.
-3. Replace current formula estimates with an executable cost calculator, including INT8/4/3/2 packing overhead, tile traffic, state, and a distinct SD-vs-PI path.
-4. Choose a feasible active-byte/compute budget from those measurements.
-5. Train matched miniatures with common tokenizer/data/token budget and architecture ablations. Compare held-out perplexity, instruction following, small knowledge/reasoning tasks, quantization retention, bytes/s and chars/s.
-6. Only then write the architecture decision gate and choose a runtime.
+1. Replace the synthetic operands with matched-miniature weights and recorded activation traces. Repeat INT4 and INT8 on identical inputs and add intermediate tie, clipping, zero-vector, and range-boundary fixtures.
+2. Measure one-format resident memory and peak RDRAM with the actual deployment representation; the current allocator snapshot counts both INT4 and INT8 forms.
+3. Profile projection/decode cost before considering fixed-point fusion. Revisit group64/group32 only if representative quality or activation-range data justifies groupwise rescaling.
+4. If available, run the same ROM on physical N64+Expansion Pak+SummerCart64. Calibrate console execution, SD staging, cartridge PI reads, and useful overlap separately from Ares.
+5. Train matched miniature deep/thin GQA and short-convolution + periodic GQA models with the same tokenizer, corpus, token budget, and evaluation. Compare held-out loss, byte-level text quality, quantization retention, state/weight bytes, and measured runtime cost; keep tiny sparse MoE as a separate control.
+6. Use GPT-6.1 Sol Medium to review distilled foundational choices. Ask for Astra/higher reasoning if a fixed-point limb/bounds proof becomes necessary or final quality, memory, and calibrated hardware results conflict.
+7. Choose architecture and inference runtime only after matched-miniature and physical calibration evidence supports the decision.
 
 ## Primary sources and snapshot notes
 
-- N64 hardware and programming: [Nintendo 64 Programming Manual](https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf); [libdragon API/docs](https://libdragon.dev/ref/).
+- N64 hardware and programming: [Nintendo 64 Programming Manual](https://ultra64.ca/files/documentation/nintendo/Nintendo_64_Programming_Manual_NU6-06-0030-001G_HQ.pdf); [SGI RSP Programmer's Guide](https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf); [NEC VR4300 User Manual](https://hack64.net/docs/VR43XX.pdf); [libdragon API/docs](https://libdragon.dev/ref/).
 - SummerCart64: [features](https://summercart64.dev/features.html), [memory map](https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/01_memory_map.md), [N64 commands](https://github.com/Polprzewodnikowy/SummerCart64/blob/main/docs/02_n64_commands.md).
 - Model sources: pinned configs and revisions in [`model_configs/manifest.json`](research/model_configs/manifest.json); model cards linked in the tables. Original MobileLLM paper: [arXiv:2402.14905](https://arxiv.org/abs/2402.14905); OpenELM paper: [arXiv:2404.14619](https://arxiv.org/abs/2404.14619); MobileLLM-R1: [arXiv:2509.24945](https://arxiv.org/abs/2509.24945); MobileMoE: [arXiv:2605.27358](https://arxiv.org/abs/2605.27358).
 - Native toolchain path follows libdragon's [official installation instructions](https://github.com/DragonMinded/libdragon/wiki/Installing-libdragon), which explicitly support source builds on macOS Apple Silicon. The x86 Docker attempt was abandoned at the user's direction.

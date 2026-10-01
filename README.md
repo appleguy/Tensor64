@@ -4,16 +4,23 @@ Research and engineering project for a genuinely useful, extremely small modern 
 
 ## Current phase
 
-**Phase 0: architecture selection.** The project begins by studying modern tiny-model families and the N64's compute, memory, and storage hierarchy. A production inference runtime is intentionally out of scope until the architecture study produces a defensible target.
+**Phase 0: architecture and hardware feasibility.** We are studying model families and the N64's compute, memory, and storage hierarchy while benchmarking matched miniature kernels. A production inference runtime remains out of scope until hardware and model evidence support a defensible target.
 
 ## Project record
 
 - [Project brief](docs/PROJECT_BRIEF.md) — the initial mission, requirements, and decision gate.
 - [Research log](docs/RESEARCH_LOG.md) — dated hypotheses, findings, and outstanding evidence.
 - [Phase 0 first report](docs/PHASE0_FIRST_REPORT.md) — current evidence, cost estimates, and next experiments.
+- [Phase 0 decision memo](docs/PHASE0_DECISION_MEMO.md) — current shortlist decision and the next measurement gate.
 - `docs/research/model_configs/` — pinned Hugging Face revisions and downloaded configs.
 - `docs/research/` — source-backed research notes and experiment records.
 
 ## Status
 
-The GitHub repository is private. No architecture or inference runtime has been selected. Ares is installed natively on the M2 Ultra Mac Pro. The official libdragon MIPS toolchain is built natively for macOS/arm64; libdragon SDK integration and the first ROM-level microbenchmarks are next. No x86 container is used for benchmark results.
+The GitHub repository is private. No architecture or inference runtime has been selected. Native macOS/arm64 libdragon integration is complete. The benchmark ROM has matched INT8 and packed INT4 GEMV paths across six shapes; the latest packed run has 30 shape/pattern checks with zero mismatches against an independent int64 oracle. In Ares v148, packed INT4 RSP invocation is 2.08×–3.04× slower than same-run widened-INT8 RSP despite transferring half as many weight bytes. The corrected 8K head comparison uses 32 commands of 256 rows for both formats, with a 2.97× INT4/INT8 ratio. These are guest-counter emulator measurements, not physical N64 calibration.
+
+The per-row-scale reference is captured on two FFN shapes, with a follow-up separating scale/bias epilogue loops, output checksum scans, and timed RSP cache-alias invalidations. All 10 CPU INT4, RSP INT4, and RSP INT8 dot cases match independent int64 oracles; CPU/RSP INT4 scaled outputs match, and eight ties-to-even cases pass. RSP INT4 complete-path time is 2.32×/2.54× the widened-INT8 control on expansion/contraction. The FP32 epilogue loop is about 5.3%/0.94% of those INT4 paths; it includes operand loads and output stores, and the invalidations are not established as necessary because these buffers are uncached. See the [component-separated report](benchmarks/n64/results/ares-v148-native-macos-arm64-gemv-scaled-row-components-8m-2026-09-30.md).
+
+The width-128 SwiGLU reference now runs on both 4 MiB and 8 MiB Ares configurations. Both have zero dot mismatches and pass all eight explicit RNE checks. Complete INT4 path time is 2.18× widened INT8 in both configurations; the three FP32 epilogue loops are 4.31% of INT4 and 9.65% of widened INT8 in the 8 MiB run. The reports call out the favorable synthetic INT8 fixture, unobserved activation edge cases, and the distinction between per-format payload and benchmark's simultaneous allocations. See the [8 MiB report](benchmarks/n64/results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-8m-2026-09-30.md) and [4 MiB report](benchmarks/n64/results/ares-v148-native-macos-arm64-swiglu-width128-semantics-final-4m-2026-09-30.md). These are emulator counters, not physical N64 performance or model-quality results.
+
+The next gate is a matched miniature: use trained miniature weights and activation traces, run repeated INT4/INT8 paths on identical inputs, add tie/clipping/zero/range fixtures, and measure one-format resident memory. The reviewed architecture shortlist remains open: deep/thin dense GQA and short-convolution + periodic GQA are matched miniature candidates; sparse routing remains a storage control. No final architecture or inference runtime has been selected. Physical N64+SummerCart64 measurements remain unavailable; hardware access determines the calibration path and target memory configuration.
