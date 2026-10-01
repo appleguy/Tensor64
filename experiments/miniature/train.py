@@ -22,6 +22,7 @@ from mlx.utils import tree_flatten
 
 import model as model_module
 from model import MiniatureLM, model_config, parameter_count, state_bytes
+from generate_samples import DEFAULT_PROMPTS, generate_continuation
 
 
 def file_sha256(path: Path) -> str:
@@ -161,6 +162,16 @@ def main() -> None:
     parser.add_argument("--warmup-steps", type=int, default=100)
     parser.add_argument("--eval-every", type=int, default=500)
     parser.add_argument("--eval-batch-windows", type=int, default=16)
+    parser.add_argument(
+        "--sample-every",
+        type=int,
+        default=1000,
+        help="generate fixed-prompt continuations every N steps; use 0 to disable",
+    )
+    parser.add_argument("--sample-max-new-tokens", type=int, default=64)
+    parser.add_argument("--sample-temperature", type=float, default=0.8)
+    parser.add_argument("--sample-top-k", type=int, default=40)
+    parser.add_argument("--sample-seed", type=int, default=6400)
     parser.add_argument("--vocab-size", type=int, default=8192)
     parser.add_argument(
         "--eval-test",
@@ -174,6 +185,10 @@ def main() -> None:
         raise ValueError("steps, batch size, and warmup steps must be positive")
     if args.eval_every < 1 or args.eval_batch_windows < 1:
         raise ValueError("evaluation cadence and evaluation batch size must be positive")
+    if args.sample_every < 0 or args.sample_max_new_tokens < 1:
+        raise ValueError("sample cadence cannot be negative and sample length must be positive")
+    if args.sample_temperature < 0 or args.sample_top_k < 0:
+        raise ValueError("sample temperature and top-k cannot be negative")
 
     data_dir = args.data_dir.expanduser().resolve()
     consumed_tokens = args.steps * args.batch_size * args.context
@@ -194,6 +209,7 @@ def main() -> None:
     tokenizer_path = data_dir / data_manifest["tokenizer"]
     if file_sha256(tokenizer_path) != data_manifest["tokenizer_sha256"]:
         raise ValueError("tokenizer file hash differs from the data manifest")
+    sample_tokenizer = tokenizers.Tokenizer.from_file(str(tokenizer_path))
     train_tokens, _ = get_data(data_dir, args.vocab_size, "train", data_manifest)
     valid_tokens, valid_bytes = get_data(data_dir, args.vocab_size, "valid", data_manifest)
     test_data = (
@@ -224,6 +240,7 @@ def main() -> None:
         "train.py": Path(__file__).resolve(),
         "model.py": Path(model_module.__file__).resolve(),
         "prepare_data.py": Path(__file__).resolve().with_name("prepare_data.py"),
+        "generate_samples.py": Path(__file__).resolve().with_name("generate_samples.py"),
     }
     source_hashes = {name: file_sha256(path) for name, path in source_paths.items()}
     project_root = Path(__file__).resolve().parents[2]
@@ -279,6 +296,19 @@ def main() -> None:
         "parameter_dtype": str(tree_flatten(model.parameters())[0][1].dtype),
         "eval_every_steps": args.eval_every,
         "eval_batch_windows": args.eval_batch_windows,
+        "sample_generation": {
+            "every_steps": args.sample_every,
+            "max_new_tokens": args.sample_max_new_tokens,
+            "temperature": args.sample_temperature,
+            "top_k": args.sample_top_k,
+            "sampling_seed_base": args.sample_seed,
+            "prompts": [
+                {"id": prompt_id, "text": prompt}
+                for prompt_id, prompt in DEFAULT_PROMPTS
+            ],
+            "output_file": "samples.jsonl",
+            "method": "top-k categorical sampling; recompute on the most recent max_context tokens",
+        },
         "data_manifest_sha256": file_sha256(data_manifest_path),
         "tokenizer_sha256": data_manifest["tokenizer_sha256"],
         "train_token_ids_sha256": data_manifest["splits"]["train"]["ids_sha256"],
@@ -307,6 +337,37 @@ def main() -> None:
             handle.write(json.dumps(item, sort_keys=True) + "\n")
         print(json.dumps(item, sort_keys=True), flush=True)
 
+    def emit_samples(step: int) -> None:
+        if args.sample_every == 0:
+            return
+        output_path = output_dir / "samples.jsonl"
+        with output_path.open("a", encoding="utf-8") as handle:
+            for prompt_index, (prompt_id, prompt) in enumerate(DEFAULT_PROMPTS):
+                rng_seed = args.sample_seed + args.seed * 100 + step * 1000 + prompt_index
+                text, generated_tokens = generate_continuation(
+                    model,
+                    sample_tokenizer,
+                    prompt,
+                    max_new_tokens=args.sample_max_new_tokens,
+                    temperature=args.sample_temperature,
+                    top_k=args.sample_top_k,
+                    rng=np.random.default_rng(rng_seed),
+                )
+                item = {
+                    "step": step,
+                    "training_tokens_seen": step * args.batch_size * args.context,
+                    "variant": args.variant,
+                    "training_seed": args.seed,
+                    "prompt_id": prompt_id,
+                    "prompt": prompt,
+                    "text": text,
+                    "generated_tokens": generated_tokens,
+                    "sampling_seed": rng_seed,
+                }
+                serialized = json.dumps(item, ensure_ascii=False, sort_keys=True)
+                handle.write(serialized + "\n")
+                print("SAMPLE " + serialized, flush=True)
+
     initial_eval = evaluate(
         model,
         valid_tokens,
@@ -315,6 +376,7 @@ def main() -> None:
         args.eval_batch_windows,
     )
     record(0, {"split": "valid", **initial_eval})
+    emit_samples(0)
 
     tic = time.perf_counter()
     for step in range(args.steps):
@@ -347,6 +409,10 @@ def main() -> None:
                 args.eval_batch_windows,
             )
             record(step + 1, {"split": "valid", **metrics})
+        if args.sample_every and (
+            (step + 1) % args.sample_every == 0 or step + 1 == args.steps
+        ):
+            emit_samples(step + 1)
 
     if test_data is not None:
         test_tokens, test_bytes = test_data

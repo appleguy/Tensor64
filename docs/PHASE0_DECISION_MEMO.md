@@ -98,12 +98,22 @@ The following claims remain unproven:
 
 The native benchmark does not yet have physical N64+SummerCart64 calibration. The hybrid lead survives the miniature weight-only INT8/INT4 retention check, but no integer-quantized model has yet been executed or timed on N64. Keep the shortlist open and defer runtime selection until these gaps are addressed.
 
+## User-directed first end-to-end path
+
+To gain implementation experience without turning a provisional architecture result into a final choice, use the existing **short-convolution + periodic-GQA miniature** as the first integration path and keep dense GQA as the measurement control. GPT-6.1 Sol Medium reviewed the distilled paired-run, quantization, RSP, and user-goal evidence and agreed this is a reasonable provisional path: its paired test lead and smaller estimated state justify testing it first, but neither result establishes useful language generation or N64 performance. Astra is not needed for this step; the missing evidence is implementation and measurement.
+
+Start with the existing trained checkpoint, an 8 MiB RDRAM configuration if the measured application footprint fits, and INT8 as the first deployment/reference format. The synthetic Ares SwiGLU fixture took 2.18× longer for packed INT4 than widened INT8, while the trained checkpoints have only been evaluated for weight-only quantization quality on MLX. This makes INT8 the simpler first runtime experiment; it does not select the final precision. The user's approximately 10-seconds-per-token target is a working budget, not a current performance claim.
+
+The first end-to-end success criterion is a complete N64 application that accepts a prompt and generates 16 tokens from the hybrid checkpoint in Ares, recording per-token guest ticks, peak memory, generated text, and comparison against the host quantized reference. Ares results will not validate physical N64 throughput. The current samples in [the generated-samples report](PHASE0_GENERATED_SAMPLES.md) show why this milestone must separate runtime correctness from model usefulness: this 2M-parameter WikiText base model currently produces weak, incoherent continuations.
+
+Keep the architecture, tokenizer, model size, precision, and product-quality claims provisional. After the end-to-end run, use the measured memory and latency together with the visible output to decide whether to invest next in better training, a smaller/faster model, a larger/slower model, or runtime optimization. Do not introduce size tiers until the first path provides a working reference.
+
 ## Next actions
 
-1. Feed representative miniature activation traces through packed INT4/INT8 kernel fixtures; include tie, clipping, zero-vector, and range-boundary cases and compare against the ordered FP32 reference.
-2. Measure one-format resident memory and true peak RDRAM with the intended deployment layout; include code, scales, activations, state, scratch, and staging while excluding the unused format.
-3. Measure complete-block latency and projection/unpack costs before considering fixed-point or groupwise scales. Revisit group64/group32 only if representative quality, activation range, or measured cost justifies them.
+1. Complete the model-derived activation trace run and check packed INT8/INT4 outputs against the ordered host reference, including ties, clipping, zero vectors, and range boundaries.
+2. Build the first prompt-to-16-token hybrid decoder path. Measure one-format resident memory and peak RDRAM, including code, scales, activations, state, scratch, and staging; exclude the unused format.
+3. Record per-token end-to-end Ares timings and compare them with the 10-second working budget. Measure complete-block latency and unpack costs before considering fixed-point or groupwise scales.
 4. If physical N64+Expansion Pak+SummerCart64 are available, run the same ROM and calibrate console execution, SD staging, PI reads, and useful overlap separately from Ares.
-5. Advance the hybrid and dense control through representative packed-weight execution and calibrated cost. Add a capacity-matched dense control only if isolating mixer effects becomes necessary; keep tiny sparse MoE as a separate storage/routing control.
-6. Use GPT-6.1 Sol Medium to review distilled foundational choices. Its current quantization review found no need for Astra; ask for higher reasoning if a fixed-point limb/bounds proof becomes necessary or final quality, memory, and calibrated hardware results conflict.
-7. Select architecture and runtime only when representative quantized execution, deployment memory/cost, and physical calibration evidence supports that decision.
+5. Use the working path to decide whether better training, vocabulary/model sizing, or runtime optimization is the next useful experiment. Add a capacity-matched dense control only if isolating mixer effects becomes necessary; keep tiny sparse MoE as a separate storage/routing control.
+6. Use GPT-6.1 Sol Medium for review of distilled foundational choices and implementation evidence. Astra may help if later fixed-point proofs become intricate or if quality, memory, and calibrated hardware results conflict; it is not needed for the current gate.
+7. Keep final architecture and runtime selection contingent on representative quantized execution, deployment memory/cost, and physical calibration evidence.

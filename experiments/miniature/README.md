@@ -61,7 +61,31 @@ mkdir -p eval_outputs/miniature
   --variant shortconv_periodic_gqa --seed 42 --steps 976
 ```
 
-Training logs, data, schedules, checkpoints, and evaluation outputs are ignored by Git. The tracked sources are the protocol, model, data preparation, training, and evaluation scripts. Do not write `docs/MODEL_ARCHITECTURE_DECISION.md` as a final choice until the matched evidence and hardware calibration support it.
+Training now writes three fixed-prompt continuations to each run's
+`samples.jsonl` at initialization, every 1,000 steps, and the final step. The
+sample interval, length, temperature, top-k, and sampling seed are recorded in
+`config.json`; set `--sample-every 0` to disable capture. These samples are
+qualitative checks on a base language model, not instruction-following tests.
+They use top-k sampling with temperature 0.8 and recompute the most recent 128
+tokens for every step, so this path is for observation and is not an N64
+runtime performance measurement.
+
+Generate comparable samples from existing frozen full checkpoints with:
+
+```sh
+.venv/bin/python experiments/miniature/generate_samples.py \
+  --data-dir ~/Library/Caches/Tensor64/miniature/data \
+  --run-root eval_outputs/miniature/full \
+  --variants dense_gqa shortconv_periodic_gqa --seeds 42 \
+  --output eval_outputs/miniature/full/generated-samples.jsonl
+```
+
+The fixed prompts are an encyclopedia-style opening, a historical narrative,
+and a causal explanation. Sample output is stored separately from loss and
+perplexity, with checkpoint and tokenizer hashes, decoding settings, and
+sampling seed so it remains tied to the exact model that produced it.
+
+Training logs, data, schedules, checkpoints, and evaluation outputs are ignored by Git. The tracked sources are the protocol, model, data preparation, training, sample-generation, and evaluation scripts. Do not write `docs/MODEL_ARCHITECTURE_DECISION.md` as a final choice until the matched evidence and hardware calibration support it.
 
 After the three paired full runs (seeds 42, 43, 44; 4,883 steps each), evaluate all six final checkpoints on test with:
 
@@ -92,4 +116,4 @@ Measure validation retention first, then run the same frozen quantizer on test:
 
 ## Status
 
-The seed-42 pilot, three paired full runs, held-out test evaluation, and fixed INT8/INT4 weight-only validation/test runs are complete. See [`docs/PHASE0_MINIATURE_RESULTS.md`](../../docs/PHASE0_MINIATURE_RESULTS.md) for provenance and results. The hybrid is the provisional lead for packed-weight N64 feasibility work; dense remains the control and no final architecture has been selected.
+The seed-42 pilot, three paired full runs, held-out test evaluation, fixed INT8/INT4 weight-only validation/test runs, and seed-42 generation examples are complete. See [`docs/PHASE0_MINIATURE_RESULTS.md`](../../docs/PHASE0_MINIATURE_RESULTS.md) for quantitative provenance, and [`docs/PHASE0_GENERATED_SAMPLES.md`](../../docs/PHASE0_GENERATED_SAMPLES.md) for the qualitative samples and first end-to-end milestone. The hybrid is the provisional integration path; dense remains the control and no final architecture has been selected.
