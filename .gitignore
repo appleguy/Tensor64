@@ -11,5 +11,7 @@
 /models/
 /eval_outputs/
 /.venv/
+/__pycache__/
+**/__pycache__/
 /experiments/miniature/data/
 /experiments/miniature/outputs/
