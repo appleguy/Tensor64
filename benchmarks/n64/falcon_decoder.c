@@ -207,7 +207,8 @@ typedef struct {
     float *conv;            /* [layer][channel][3] causal-conv history */
     void *ssm;              /* [layer][head][32][64] SSM state (bf16, see sd_state_t) */
     uint32_t eos0, eos1;
-    uint16_t *kv;
+    int8_t *kv;             /* int8 K/V codes [layer][k|v][pos][KVW] */
+    float *kvs;             /* per-(layer,k|v,pos,kv head) scale */
     float *rope_cos, *rope_sin;
     sd_prof_t prof;
 } sd_t;
@@ -433,9 +434,37 @@ static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
     }
 }
 
-static uint16_t *sd_kv(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos)
+static size_t sd_kv_idx(uint32_t layer, uint32_t which, uint32_t pos)
 {
-    return s->kv + (((size_t)layer * 2u + which) * T64_SMOL_MAX_CTX + pos) * SD_KVW;
+    return ((size_t)layer * 2u + which) * T64_SMOL_MAX_CTX + pos;
+}
+
+static int8_t *sd_kv(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos)
+{
+    return s->kv + sd_kv_idx(layer, which, pos) * SD_KVW;
+}
+
+static float *sd_kvs(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos)
+{
+    return s->kvs + sd_kv_idx(layer, which, pos) * SD_KVH;
+}
+
+/* Symmetric per-(position, kv head) int8 quantization of one K or V vector. */
+static void sd_kv_store(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos, const float *x)
+{
+    int8_t *d = sd_kv(s, layer, which, pos);
+    float *sc = sd_kvs(s, layer, which, pos);
+    for (uint32_t h = 0; h < SD_KVH; ++h) {
+        const float *v = x + h * SD_HD;
+        float m = 0.0f;
+        for (uint32_t i = 0; i < SD_HD; ++i) { float a = v[i] < 0 ? -v[i] : v[i]; if (a > m) m = a; }
+        float inv = m > 0.0f ? 127.0f / m : 0.0f;
+        sc[h] = m / 127.0f;
+        for (uint32_t i = 0; i < SD_HD; ++i) {
+            float r = v[i] * inv;
+            d[h * SD_HD + i] = (int8_t)(int32_t)(r >= 0.0f ? r + 0.5f : r - 0.5f);
+        }
+    }
 }
 
 static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
@@ -450,10 +479,10 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
             float *q = s->q + (size_t)p * SD_HID + head * SD_HD;
             float maximum = -INFINITY;
             for (uint32_t j = 0; j < n; ++j) {
-                const uint16_t *k = sd_kv(s, layer, 0, j) + kvh * SD_HD;
+                const int8_t *k = sd_kv(s, layer, 0, j) + kvh * SD_HD;
                 float dot = 0.0f;
-                for (uint32_t i = 0; i < SD_HD; ++i) dot += q[i] * sd_bf16_f32(k[i]);
-                scores[j] = dot * scale;
+                for (uint32_t i = 0; i < SD_HD; ++i) dot += q[i] * (float)k[i];
+                scores[j] = dot * (scale * sd_kvs(s, layer, 0, j)[kvh]);
                 if (scores[j] > maximum) maximum = scores[j];
             }
             float denom = 0.0f;
@@ -465,9 +494,9 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
             float ctx[SD_HD];
             for (uint32_t i = 0; i < SD_HD; ++i) ctx[i] = 0.0f;
             for (uint32_t j = 0; j < n; ++j) {
-                const uint16_t *v = sd_kv(s, layer, 1, j) + kvh * SD_HD;
-                float w = scores[j] * inv;
-                for (uint32_t i = 0; i < SD_HD; ++i) ctx[i] += w * sd_bf16_f32(v[i]);
+                const int8_t *v = sd_kv(s, layer, 1, j) + kvh * SD_HD;
+                float w = scores[j] * inv * sd_kvs(s, layer, 1, j)[kvh];
+                for (uint32_t i = 0; i < SD_HD; ++i) ctx[i] += w * (float)v[i];
             }
             for (uint32_t i = 0; i < SD_HD; ++i) q[i] = ctx[i];
         }
@@ -565,11 +594,8 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         uint32_t pos = pos0 + p;
         sd_rope(s, s->q + (size_t)p * SD_HID, pos, SD_QH);
         sd_rope(s, s->kb + (size_t)p * SD_KVW, pos, SD_KVH);
-        uint16_t *kd = sd_kv(s, L, 0, pos), *vd = sd_kv(s, L, 1, pos);
-        for (uint32_t i = 0; i < SD_KVW; ++i) {
-            kd[i] = sd_f32_bf16(s->kb[(size_t)p * SD_KVW + i]);
-            vd[i] = sd_f32_bf16(s->vb[(size_t)p * SD_KVW + i]);
-        }
+        sd_kv_store(s, L, 0, pos, s->kb + (size_t)p * SD_KVW);
+        sd_kv_store(s, L, 1, pos, s->vb + (size_t)p * SD_KVW);
     }
     s->prof.attn += TICKS_READ() - t0;
     sd_attention(s, L, P, pos0);
@@ -766,12 +792,13 @@ static bool sd_allocate(sd_t *s)
     s->xn = sd_alloc(SD_HID * sizeof(float));
     s->conv = sd_alloc((size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
     s->ssm = sd_alloc((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N * sizeof(sd_state_t));
-    s->kv = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVW * sizeof(uint16_t));
+    s->kv = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVW);
+    s->kvs = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVH * sizeof(float));
     s->rope_cos = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
     s->rope_sin = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
     if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum || !s->ascale || !s->h ||
         !s->q || !s->t || !s->kb || !s->vb || !s->gate || !s->up || !s->proj || !s->ybuf ||
-        !s->logits || !s->xn || !s->conv || !s->ssm || !s->kv || !s->rope_cos || !s->rope_sin) {
+        !s->logits || !s->xn || !s->conv || !s->ssm || !s->kv || !s->kvs || !s->rope_cos || !s->rope_sin) {
         sd_log_err("allocation_failed", (uint32_t)P);
         return false;
     }
