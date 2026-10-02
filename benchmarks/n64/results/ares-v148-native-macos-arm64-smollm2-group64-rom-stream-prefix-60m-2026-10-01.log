@@ -1,0 +1,22 @@
+Loaded tensor64_smol_stream_60m_probe_v2
+Vulkan Enabled: using paraLLEl-RDP
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=1,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+T64BENCH,SMOL_ROM_ASSET,0,62914560
+ROM LARGE-FILE STREAM PROBE
+Generic large-file mode
+
+File: 62914560 bytes
+Whole file streamed
+Probing high offset, then streaming...
+T64BENCH,ROM_LARGE_FILE_STREAM,62914560,0,592543,62914560,568629343,12130,5186,058345ed,a67f52ba,8388608
+ROM LARGE-FILE STREAM RESULT
+
+File: 62914560 bytes
+High-offset ticks: 592543
+Stream ticks: 568629343
+Guest time: 12.130 s
+Rate: 5.186 MB/s
+Signatures: 058345ed / a67f52ba
+RDRAM: 8388608 bytes
+T64BENCH,SMOL_ROM_STREAM_DONE,1
+T64BENCH,DONE

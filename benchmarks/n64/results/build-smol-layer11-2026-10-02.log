@@ -1,0 +1,60 @@
+    [CC] bench.c
+    [CC] rsp/vec.c
+[01m[Kbench.c:1347:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_pi_dma[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1347 | static void [01;35m[Kbenchmark_pi_dma[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1302:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_rsp_matvec[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1302 | static void [01;35m[Kbenchmark_rsp_matvec[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1285:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_cpu_f32_matvec[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1285 | static void [01;35m[Kbenchmark_cpu_f32_matvec[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1254:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_rsp_dma[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1254 | static void [01;35m[Kbenchmark_rsp_dma[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:1228:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_cpu_i8_dot[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+ 1228 | static void [01;35m[Kbenchmark_cpu_i8_dot[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:846:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_scaled_gemv[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  846 | static void [01;35m[Kbenchmark_scaled_gemv[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:695:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_packed_i4_gemv[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  695 | static void [01;35m[Kbenchmark_packed_i4_gemv[m[K(void)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[Kbench.c:398:13:[m[K [01;35m[Kwarning: [m[K'[01m[Kbenchmark_tiled_gemv[m[K' defined but not used [[01;35m[K-Wunused-function[m[K]
+  398 | static void [01;35m[Kbenchmark_tiled_gemv[m[K(bool memory_expanded)
+      |             [01;35m[K^~~~~~~~~~~~~~~~~~~~[m[K
+    [RSP] rsp/rsp_vec.S
+    [CC] rsp/gemv.c
+    [RSP] rsp/rsp_gemv.S
+      text       data        bss      total filename
+       856       1568          0       2424 build_smol_layer11/rsp/rsp_vec.elf
+    [CC] rsp/gemv_i4.c
+      text       data        bss      total filename
+      1776       4032          0       5808 build_smol_layer11/rsp/rsp_gemv.elf
+    [RSP] rsp/rsp_gemv_i4.S
+    [CC] swiglu.c
+      text       data        bss      total filename
+      1344       3712          0       5056 build_smol_layer11/rsp/rsp_gemv_i4.elf
+    [CC] model_trace.c
+    [CC] smol_stream_probe.c
+    [CC] model_residency.c
+    [CC] model_decoder.c
+[01m[Kmodel_decoder.c:197:26:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_16_text[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  197 | static const char *const [01;35m[Kprompt_16_text[m[K =
+      |                          [01;35m[K^~~~~~~~~~~~~~[m[K
+[01m[Kmodel_decoder.c:193:23:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_16_ids[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  193 | static const uint16_t [01;35m[Kprompt_16_ids[m[K[] = {
+      |                       [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[Kmodel_decoder.c:192:26:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_8_text[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  192 | static const char *const [01;35m[Kprompt_8_text[m[K = "During the early years of the twentieth century,";
+      |                          [01;35m[K^~~~~~~~~~~~~[m[K
+[01m[Kmodel_decoder.c:189:23:[m[K [01;35m[Kwarning: [m[K'[01m[Kprompt_8_ids[m[K' defined but not used [[01;35m[K-Wunused-const-variable=[m[K]
+  189 | static const uint16_t [01;35m[Kprompt_8_ids[m[K[] = {
+      |                       [01;35m[K^~~~~~~~~~~~[m[K
+    [CC] smol_block_probe.c
+    [DFS] build_smol_layer11/tensor64_bench.dfs
+    [LD] build_smol_layer11/tensor64_bench.elf
+      text       data        bss      total filename
+    133688      33420       2908     170016 build_smol_layer11/tensor64_bench.elf
+    [Z64] tensor64_bench.z64

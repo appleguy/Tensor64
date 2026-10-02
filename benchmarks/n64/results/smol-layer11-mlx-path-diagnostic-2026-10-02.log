@@ -1,0 +1,97 @@
+{
+  "output": "/Volumes/NVM/AI Coding Projects/Tensor64/eval_outputs/open_checkpoints/evaluations/smollm2-135m-instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac/n64-layer-probe/smol-layer11-mlx-path-diagnostic.json",
+  "model_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+  "model_revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+  "quantized_checkpoint_sha256": "01de5770f19a17f31283094994368e6a4d7c9e898dc703b2ba6e719afd2a34e4",
+  "mlx_version": "0.24.2",
+  "mlx_lm_version": "0.22.4",
+  "layer_index": 11,
+  "prompt": "In 1945 Japan",
+  "prompt_length": 37,
+  "reference_path": "official pinned MLX-LM affine groupwise INT4 checkpoint",
+  "cases": {
+    "n64_layer10_input": {
+      "input_path": "/Volumes/NVM/AI Coding Projects/Tensor64/eval_outputs/open_checkpoints/evaluations/smollm2-135m-instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac/n64-layer-probe/smol-layer10-output-from-n64-f32.bin",
+      "input_sha256": "f248546042fe3c01db08fff3dd806b7a74725990726099c7a34db4ff9c2b3811",
+      "mlx_output": {
+        "p0_c507": 26139.240234375,
+        "max_abs_value": 26139.240234375,
+        "finite": true,
+        "sha256_f32": "c5953dfec8a9414806086104d7ecafa47d5223f5089e711fd9f0b1b6e7e67e29",
+        "path": "/Volumes/NVM/AI Coding Projects/Tensor64/eval_outputs/open_checkpoints/evaluations/smollm2-135m-instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac/n64-layer-probe/smol-layer11-mlx-output-n64_layer10_input-f32.bin"
+      },
+      "mlx_vs_host_same_input": {
+        "max_abs": 1.439453125,
+        "max_abs_coordinate": [
+          0,
+          507
+        ],
+        "rmse": 0.03860221107165696,
+        "over_0p01": 559,
+        "target_position_max_abs": 0.0012969970703125,
+        "finite": true
+      },
+      "mlx_vs_n64_output": {
+        "max_abs": 1.439453125,
+        "max_abs_coordinate": [
+          0,
+          507
+        ],
+        "rmse": 0.03860221531108771,
+        "over_0p01": 559,
+        "target_position_max_abs": 0.0012969970703125,
+        "finite": true
+      },
+      "n64_output_path": "/Volumes/NVM/AI Coding Projects/Tensor64/eval_outputs/open_checkpoints/evaluations/smollm2-135m-instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac/n64-layer-probe/smol-layer11-output-from-n64-f32.bin",
+      "n64_output_sha256": "6c8de8b2941c35af58299fd151af08813cb1485947dad0f613e517763d3a4405"
+    },
+    "hostchain_layer10_input": {
+      "input_path": "/Volumes/NVM/AI Coding Projects/Tensor64/eval_outputs/open_checkpoints/evaluations/smollm2-135m-instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac/n64-layer-probe/smol-layer10-output-host-from-hostchain-f32.bin",
+      "input_sha256": "c2c914080ffb406c5c4e7097b5d32dc24aa53d881d62c967fc354303a97bd9b6",
+      "mlx_output": {
+        "p0_c507": 26139.87109375,
+        "max_abs_value": 26139.87109375,
+        "finite": true,
+        "sha256_f32": "09c5bc1b84f25875bb998d18ae845a20c777935a07a293380d5f2aa0cf5dc1a4",
+        "path": "/Volumes/NVM/AI Coding Projects/Tensor64/eval_outputs/open_checkpoints/evaluations/smollm2-135m-instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac/n64-layer-probe/smol-layer11-mlx-output-hostchain_layer10_input-f32.bin"
+      },
+      "mlx_vs_host_same_input": {
+        "max_abs": 1.509765625,
+        "max_abs_coordinate": [
+          0,
+          507
+        ],
+        "rmse": 0.038720105418197086,
+        "over_0p01": 555,
+        "target_position_max_abs": 0.00141143798828125,
+        "finite": true
+      }
+    },
+    "input_path_comparison": {
+      "mlx_n64_input_vs_mlx_hostchain_input": {
+        "max_abs": 0.630859375,
+        "max_abs_coordinate": [
+          0,
+          507
+        ],
+        "rmse": 0.0046023340143871525,
+        "over_0p01": 24,
+        "target_position_max_abs": 0.005774497985839844,
+        "finite": true
+      },
+      "host_n64_input_vs_hostchain_input": {
+        "max_abs": 0.701171875,
+        "max_abs_coordinate": [
+          0,
+          507
+        ],
+        "rmse": 0.005073197288707238,
+        "over_0p01": 16,
+        "target_position_max_abs": 0.006687641143798828,
+        "finite": true
+      },
+      "mlx_signed_difference_p0_c507": -0.630859375,
+      "host_signed_difference_p0_c507": -0.701171875
+    }
+  }
+}

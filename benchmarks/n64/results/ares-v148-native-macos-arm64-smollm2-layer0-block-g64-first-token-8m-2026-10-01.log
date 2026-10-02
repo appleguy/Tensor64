@@ -1,0 +1,33 @@
+Loaded tensor64-smollm2-layer0-block-g64-first-token-8m-2026-10-01
+Vulkan Enabled: using paraLLEl-RDP
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=1,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+2026-10-01 23:20:18.678 ares[94043:599695] Resizing output buffers to 1536, 1152
+T64BENCH,SMOL_BLOCK_STAGE,id=0,count=21312,max_error_micro=1953,rmse_micro=160,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=1,count=21312,max_error_micro=9406,rmse_micro=183,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=2,count=576,max_error_micro=20661,rmse_micro=4081,mismatch_over_0p01=25,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=5,count=7104,max_error_micro=3153,rmse_micro=228,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=3,count=576,max_error_micro=23467,rmse_micro=4616,mismatch_over_0p01=25,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=4,count=7104,max_error_micro=69603,rmse_micro=5598,mismatch_over_0p01=402,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=6,count=576,max_error_micro=2039,rmse_micro=174,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=7,count=576,max_error_micro=9735,rmse_micro=655,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=8,count=576,max_error_micro=9735,rmse_micro=697,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=9,count=576,max_error_micro=5218,rmse_micro=476,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=10,count=1536,max_error_micro=16294,rmse_micro=4143,mismatch_over_0p01=24,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=11,count=1536,max_error_micro=11109,rmse_micro=3492,mismatch_over_0p01=3,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=12,count=1536,max_error_micro=9307,rmse_micro=660,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=13,count=576,max_error_micro=63135,rmse_micro=9491,mismatch_over_0p01=127,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=14,count=576,max_error_micro=57403,rmse_micro=9479,mismatch_over_0p01=133,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=15,count=576,max_error_micro=108616,rmse_micro=7500,mismatch_over_0p01=24,finite=1
+T64BENCH,SMOL_BLOCK_RESULT,seq_len=37,target_pos=36,target_id=198,matrix_bytes=1769472,pack_bytes=2497216,kv_state_bytes=56832,explicit_live_bytes=4569952,projection_scratch_bytes=301032,rdram_bytes=8388608,read_ticks=22590838,weight_copy_ticks=4114002,embedding_ticks=578850,norm1_ticks=998124,qkv_quant_ticks=2666107,qkv_setup_ticks=489008,qkv_rsp_ticks=49330396,qkv_epilogue_ticks=8485432,rope_attention_ticks=3856484,o_proj_ticks=2296243,residual_norm_ticks=40564,mlp_quant_ticks=159987,mlp_setup_ticks=31935,mlp_rsp_ticks=15315296,mlp_epilogue_ticks=2684559,mlp_activation_ticks=6383732,total_ticks=120021557
+SMOL LAYER 0 BLOCK / FIRST-TOKEN POSITION
+
+Prompt: 37 tokens; target 36
+Pack/live: 2497216 / 4569952 bytes
+Read/weight copy: 22590838 / 4114002 ticks
+QKV/RoPE+attn: 49330396 / 3856484 ticks
+Projection ticks: 81458963
+Final block computed; see stage errors in log.
+T64BENCH,SMOL_BLOCK_DONE,1
+T64BENCH,DONE
+T64BENCH,SMOL_BLOCK_PROBE_DONE,1
+T64BENCH,DONE

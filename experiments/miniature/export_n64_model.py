@@ -26,7 +26,7 @@ MAGIC = b"T64MNP2\0"
 VERSION = 2
 BITS = 8
 QMAX = 127
-TRAINING_TOKENS = 10_000_384
+DEFAULT_TRAINING_TOKENS = 10_000_384
 DTYPE_INT8_ROW_SCALED = 1
 DTYPE_FP32 = 3
 VARIANT_IDS = {"dense_gqa": 0, "shortconv_periodic_gqa": 1}
@@ -217,14 +217,23 @@ def main() -> None:
     parser.add_argument(
         "--data-dir", type=Path, default=Path("~/Library/Caches/Tensor64/miniature/data")
     )
+    parser.add_argument("--manifest-file", type=Path)
     parser.add_argument(
         "--variant",
         choices=("dense_gqa", "shortconv_periodic_gqa"),
         default="shortconv_periodic_gqa",
     )
     parser.add_argument("--seed", type=int, default=42, choices=(42, 43, 44))
+    parser.add_argument(
+        "--training-tokens",
+        type=int,
+        default=DEFAULT_TRAINING_TOKENS,
+        help="token budget used in the source run directory",
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.training_tokens < 1:
+        raise ValueError("training token budget must be positive")
 
     run_root = args.run_root.expanduser().resolve()
     data_dir = args.data_dir.expanduser().resolve()
@@ -233,18 +242,31 @@ def main() -> None:
     if output.exists() or manifest_output.exists():
         raise FileExistsError(f"model pack output already exists: {output}")
 
-    run_dir = run_root / args.variant / f"seed-{args.seed:04d}" / f"tokens-{TRAINING_TOKENS}"
+    run_dir = (
+        run_root
+        / args.variant
+        / f"seed-{args.seed:04d}"
+        / f"tokens-{args.training_tokens}"
+    )
     summary_path = run_dir / "summary.json"
     checkpoint = run_dir / "model.safetensors"
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     identity = (
         summary["variant"],
         int(summary["seed"]),
-        int(summary["steps"]),
         int(summary["training_tokens"]),
     )
-    if identity != (args.variant, args.seed, 4883, TRAINING_TOKENS):
-        raise ValueError(f"checkpoint is not the expected frozen full-budget run: {summary_path}")
+    if identity != (args.variant, args.seed, args.training_tokens):
+        raise ValueError(f"checkpoint identity or token budget differs: {summary_path}")
+    expected_tokens = (
+        int(summary["steps"])
+        * int(summary["batch_size"])
+        * int(summary["context"])
+    )
+    if expected_tokens != args.training_tokens:
+        raise ValueError(
+            f"run step/batch/context accounting differs from token budget: {summary_path}"
+        )
 
     checkpoint_hash = file_sha256(checkpoint)
     if checkpoint_hash != summary["checkpoint_sha256"]:
@@ -259,7 +281,13 @@ def main() -> None:
     ):
         raise ValueError("checkpoint shape does not match the N64 miniature deployment contract")
 
-    data_manifest = data_dir / f"wikitext103-manifest-{vocab}.json"
+    if args.manifest_file is None:
+        data_manifest = data_dir / f"wikitext103-manifest-{vocab}.json"
+    else:
+        data_manifest = args.manifest_file.expanduser()
+        if not data_manifest.is_absolute():
+            data_manifest = data_dir / data_manifest
+        data_manifest = data_manifest.resolve()
     manifest_hash = file_sha256(data_manifest)
     manifest = json.loads(data_manifest.read_text(encoding="utf-8"))
     tokenizer_hash = manifest["tokenizer_sha256"]
@@ -338,7 +366,7 @@ def main() -> None:
         "alignment_bytes": ALIGNMENT,
         "variant": args.variant,
         "seed": args.seed,
-        "training_tokens": TRAINING_TOKENS,
+        "training_tokens": int(summary["training_tokens"]),
         "format_bits": BITS,
         "qmax": QMAX,
         "quantizer": "symmetric per-output-row max-abs; ties-to-even; rank-1 FP32",

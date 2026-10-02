@@ -42,6 +42,44 @@
 #define T64_MODEL_UI_AUTORUN 0
 #endif
 
+#ifndef T64_MODEL_TOP_K
+#if T64_MODEL_INTERACTIVE_UI
+#define T64_MODEL_TOP_K 40u
+#else
+#define T64_MODEL_TOP_K 0u
+#endif
+#endif
+
+#ifndef T64_MODEL_TEMPERATURE_MILLI
+#define T64_MODEL_TEMPERATURE_MILLI 800u
+#endif
+
+#ifndef T64_MODEL_SAMPLER_SEED
+#define T64_MODEL_SAMPLER_SEED 10600u
+#endif
+
+#if T64_MODEL_TOP_K < 0
+#error "T64_MODEL_TOP_K cannot be negative"
+#endif
+
+#if T64_MODEL_TOP_K > MODEL_VOCAB
+#error "T64_MODEL_TOP_K cannot exceed the model vocabulary"
+#endif
+
+#if T64_MODEL_TOP_K > 0 && T64_MODEL_TEMPERATURE_MILLI <= 0
+#error "sampling temperature must be positive when top-k sampling is enabled"
+#endif
+
+#if T64_MODEL_TOP_K > 0
+#if T64_MODEL_TOP_K > 256
+#error "T64_MODEL_TOP_K is capped at 256 to bound decoder stack use"
+#endif
+static uint32_t model_sampler_rng_state;
+#define MODEL_SAMPLER_MODE "topk"
+#else
+#define MODEL_SAMPLER_MODE "greedy"
+#endif
+
 #ifndef T64_CAPTURE_FULL_LOGITS
 #define T64_CAPTURE_FULL_LOGITS 0
 #endif
@@ -1300,6 +1338,109 @@ static void top_two(const float *logits, uint32_t *first_id, float *first_value,
     *second_value = logits[*second_id];
 }
 
+#if T64_MODEL_TOP_K > 0
+typedef struct {
+    float logit;
+    uint16_t token_id;
+} sampler_candidate_t;
+
+static bool sampler_candidate_better(
+    const sampler_candidate_t *left, const sampler_candidate_t *right)
+{
+    return left->logit > right->logit ||
+        (left->logit == right->logit && left->token_id < right->token_id);
+}
+
+static uint32_t sampler_random_u32(void)
+{
+    uint32_t value = model_sampler_rng_state;
+    value ^= value << 13;
+    value ^= value >> 17;
+    value ^= value << 5;
+    model_sampler_rng_state = value;
+    return value;
+}
+
+static uint32_t sample_top_k(const float *logits)
+{
+    sampler_candidate_t heap[T64_MODEL_TOP_K];
+    uint32_t heap_count = 0;
+    for (uint32_t token_id = 0; token_id < MODEL_VOCAB; ++token_id) {
+        sampler_candidate_t candidate = {logits[token_id], (uint16_t)token_id};
+        if (heap_count < T64_MODEL_TOP_K) {
+            uint32_t slot = heap_count++;
+            heap[slot] = candidate;
+            while (slot > 0u) {
+                uint32_t parent = (slot - 1u) / 2u;
+                if (!sampler_candidate_better(&heap[parent], &heap[slot]))
+                    break;
+                sampler_candidate_t swap = heap[parent];
+                heap[parent] = heap[slot];
+                heap[slot] = swap;
+                slot = parent;
+            }
+        } else if (sampler_candidate_better(&candidate, &heap[0])) {
+            heap[0] = candidate;
+            uint32_t slot = 0u;
+            for (;;) {
+                uint32_t left = slot * 2u + 1u;
+                uint32_t right = left + 1u;
+                uint32_t worst = slot;
+                if (left < heap_count &&
+                    sampler_candidate_better(&heap[worst], &heap[left]))
+                    worst = left;
+                if (right < heap_count &&
+                    sampler_candidate_better(&heap[worst], &heap[right]))
+                    worst = right;
+                if (worst == slot)
+                    break;
+                sampler_candidate_t swap = heap[slot];
+                heap[slot] = heap[worst];
+                heap[worst] = swap;
+                slot = worst;
+            }
+        }
+    }
+
+    float max_logit = heap[0].logit;
+    for (uint32_t i = 1; i < heap_count; ++i) {
+        if (heap[i].logit > max_logit)
+            max_logit = heap[i].logit;
+    }
+    float temperature = (float)T64_MODEL_TEMPERATURE_MILLI / 1000.0f;
+    float weights[T64_MODEL_TOP_K];
+    float total_weight = 0.0f;
+    for (uint32_t i = 0; i < heap_count; ++i) {
+        weights[i] = expf((heap[i].logit - max_logit) / temperature);
+        total_weight += weights[i];
+    }
+    if (!(total_weight > 0.0f) || !isfinite(total_weight))
+        return heap[0].token_id;
+
+    float uniform = (float)(sampler_random_u32() >> 8) *
+        (1.0f / 16777216.0f);
+    float threshold = uniform * total_weight;
+    float cumulative = 0.0f;
+    for (uint32_t i = 0; i < heap_count; ++i) {
+        cumulative += weights[i];
+        if (threshold < cumulative)
+            return heap[i].token_id;
+    }
+    return heap[0].token_id;
+}
+#endif
+
+static uint32_t select_next_token(const float *logits, uint32_t greedy_id)
+{
+#if T64_MODEL_TOP_K > 0
+    (void)greedy_id;
+    return sample_top_k(logits);
+#else
+    (void)logits;
+    return greedy_id;
+#endif
+}
+
 #if defined(T64_MODEL_NATIVE_HOST)
 /* Replay a fixed, externally supplied token prefix through the production C
  * decoder. This intentionally reports predictions without feeding them back:
@@ -1482,6 +1623,11 @@ static bool run_decode_trial(model_runtime_t *runtime,
     sys_get_heap_stats(&system_heap_before);
     size_t sampled_peak_uordblks = decode_heap_before.uordblks;
     uint32_t heap_sample_count = 0;
+#if T64_MODEL_TOP_K > 0
+    model_sampler_rng_state = (uint32_t)T64_MODEL_SAMPLER_SEED;
+    if (model_sampler_rng_state == 0u)
+        model_sampler_rng_state = 0x6D2B79F5u;
+#endif
 
 #if T64_MODEL_LIFECYCLE
     debugf("T64BENCH,MODEL_LIFECYCLE_TRIAL_START,trial=%s,prompt=%s,"
@@ -1492,31 +1638,35 @@ static bool run_decode_trial(model_runtime_t *runtime,
 #if T64_MODEL_RSP
 #if T64_MODEL_RSP_DIRECT_READOUT
 #if T64_MODEL_RSP_STAGED_NON_READOUT
-    const char *decode_mode = "rsp_i16_staged_plus_direct_i8_readout_greedy";
+    const char *decode_mode = "rsp_i16_staged_plus_direct_i8_readout_" MODEL_SAMPLER_MODE;
 #else
-    const char *decode_mode = "cpu_int8_plus_direct_i8_readout_greedy";
+    const char *decode_mode = "cpu_int8_plus_direct_i8_readout_" MODEL_SAMPLER_MODE;
 #endif
 #else
 #if T64_MODEL_RSP_STAGED_NON_READOUT
-    const char *decode_mode = "rsp_i16_tile_staged_int8_greedy";
+    const char *decode_mode = "rsp_i16_tile_staged_int8_" MODEL_SAMPLER_MODE;
 #else
-    const char *decode_mode = "scalar_cpu_int8_greedy";
+    const char *decode_mode = "scalar_cpu_int8_" MODEL_SAMPLER_MODE;
 #endif
 #endif
 #else
-    const char *decode_mode = "scalar_cpu_int8_greedy";
+    const char *decode_mode = "scalar_cpu_int8_" MODEL_SAMPLER_MODE;
 #endif
     const char *variant_name = runtime->variant == MODEL_VARIANT_DENSE_GQA ?
         "dense_gqa" : "shortconv_periodic_gqa";
     debugf("T64BENCH,MODEL_DECODE_START,variant=%s,prompt=%s,"
         "prompt_tokens=%" PRIu32 ",new_tokens=%" PRIu32
-        ",context=%" PRIu32 ",mode=%s\n",
+        ",context=%" PRIu32 ",mode=%s,sampler_top_k=%u"
+        ",temperature_milli=%u,sampler_seed=%u\n",
         variant_name, active_prompt_text, prompt_count, output_count, (uint32_t)MODEL_CONTEXT,
-        decode_mode);
+        decode_mode, (unsigned)T64_MODEL_TOP_K,
+        (unsigned)T64_MODEL_TEMPERATURE_MILLI,
+        (unsigned)T64_MODEL_SAMPLER_SEED);
     float *logits = runtime->workspace.logits;
     uint32_t next_id = 0, second_id = 0;
     float next_value = 0.0f, second_value = 0.0f;
     uint32_t last_prefill_ticks = 0;
+    uint32_t last_selection_ticks = 0;
 #if T64_MODEL_INTERACTIVE_UI
     model_ui_generated_count = 0u;
     model_ui_output_text_bytes = 0u;
@@ -1538,16 +1688,25 @@ static bool run_decode_trial(model_runtime_t *runtime,
         }
         uint32_t first_id, runner_up_id;
         float first_value, runner_up_value;
+        uint32_t select_start = TICKS_READ();
         top_two(logits, &first_id, &first_value,
             &runner_up_id, &runner_up_value);
+        last_selection_ticks = TICKS_READ() - select_start;
+        next_id = first_id;
+        if (i + 1u == prompt_count) {
+            select_start = TICKS_READ();
+            next_id = select_next_token(logits, first_id);
+            last_selection_ticks += TICKS_READ() - select_start;
+        }
         debugf("T64BENCH,MODEL_DECODE_STEP,position=%" PRIu32
             ",phase=prefill,input_id=%" PRIu32 ",next_id=%" PRIu32
             ",top0_id=%" PRIu32 ",top0_micro=%" PRId32 ",top1_id=%" PRIu32
-            ",top1_micro=%" PRId32 ",ticks=%" PRIu32 "\n",
-            i, (uint32_t)active_prompt_ids[i], first_id, first_id,
+            ",top1_micro=%" PRId32 ",ticks=%" PRIu32
+            ",selection_ticks=%" PRIu32 "\n",
+            i, (uint32_t)active_prompt_ids[i], next_id, first_id,
             (int32_t)lrintf(first_value * 1000000.0f), runner_up_id,
-            (int32_t)lrintf(runner_up_value * 1000000.0f), ticks);
-        next_id = first_id;
+            (int32_t)lrintf(runner_up_value * 1000000.0f), ticks,
+            last_selection_ticks);
         next_value = first_value;
         second_id = runner_up_id;
         second_value = runner_up_value;
@@ -1600,19 +1759,23 @@ static bool run_decode_trial(model_runtime_t *runtime,
 #endif
             uint32_t first_id, runner_up_id;
             float first_value, runner_up_value;
+            uint32_t select_start = TICKS_READ();
             top_two(logits, &first_id, &first_value,
                 &runner_up_id, &runner_up_value);
-            next_id = first_id;
+            next_id = select_next_token(logits, first_id);
+            last_selection_ticks = TICKS_READ() - select_start;
             next_value = first_value;
             second_id = runner_up_id;
             second_value = runner_up_value;
             debugf("T64BENCH,MODEL_DECODE_STEP,position=%" PRIu32
                 ",phase=decode,input_id=%" PRIu32 ",next_id=%" PRIu32
                 ",top0_id=%" PRIu32 ",top0_micro=%" PRId32 ",top1_id=%" PRIu32
-                ",top1_micro=%" PRId32 ",ticks=%" PRIu32 "\n",
-                position, input_id, next_id, next_id,
+                ",top1_micro=%" PRId32 ",ticks=%" PRIu32
+                ",selection_ticks=%" PRIu32 "\n",
+                position, input_id, next_id, first_id,
                 (int32_t)lrintf(first_value * 1000000.0f), runner_up_id,
-                (int32_t)lrintf(runner_up_value * 1000000.0f), ticks);
+                (int32_t)lrintf(runner_up_value * 1000000.0f), ticks,
+                last_selection_ticks);
             last_prefill_ticks = ticks;
         }
         sequence[sequence_length++] = (uint16_t)next_id;
@@ -1642,8 +1805,10 @@ static bool run_decode_trial(model_runtime_t *runtime,
         generated_hash = (generated_hash ^ (uint8_t)next_id) * 16777619u;
         generated_hash = (generated_hash ^ (uint8_t)(next_id >> 8)) * 16777619u;
         debugf("T64BENCH,MODEL_DECODE_TOKEN,ordinal=%" PRIu32
-            ",position=%" PRIu32 ",token_id=%" PRIu32 ",ticks=%" PRIu32 "\n",
-            ordinal, prompt_count + ordinal, next_id, last_prefill_ticks);
+            ",position=%" PRIu32 ",token_id=%" PRIu32 ",ticks=%" PRIu32
+            ",selection_ticks=%" PRIu32 "\n",
+            ordinal, prompt_count + ordinal, next_id, last_prefill_ticks,
+            last_selection_ticks);
     }
 #if T64_MODEL_LIFECYCLE
     if (trial_index == 0u)
@@ -1841,6 +2006,14 @@ static void model_ui_draw_menu(uint32_t selected)
         model_prompt_fixtures[selected].text);
     printf("Output: %s\n",
         model_ui_tokenizer_available ? "decoded text" : "token IDs");
+#if T64_MODEL_TOP_K > 0
+    printf("Decode: top-k %u, temperature %u.%03u\n",
+        (unsigned)T64_MODEL_TOP_K,
+        (unsigned)(T64_MODEL_TEMPERATURE_MILLI / 1000u),
+        (unsigned)(T64_MODEL_TEMPERATURE_MILLI % 1000u));
+#else
+    printf("Decode: greedy\n");
+#endif
     printf("A: generate up to 100 tokens\n");
     console_render();
 }

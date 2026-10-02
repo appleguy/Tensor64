@@ -1,0 +1,17 @@
+^DLoaded tensor64_prompt_demo
+Vulkan Enabled: using paraLLEl-RDP
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=1,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+T64BENCH,MODEL_RESIDENCY_ASSET,0,2073808
+2026-10-01 16:26:03.182 ares[86699:16059233] Resizing output buffers to 1536, 1152
+T64BENCH,MODEL_RESIDENCY_START,version=2,pack_bytes=2073808,tensor_count=52,rdram_bytes=8388608,load_ticks=18727630,validate_ticks=8802811
+T64BENCH,MODEL_RESIDENCY_FORMAT,quantized_tensors=39,fp32_tensors=13,int8_bytes=2000384,row_scale_bytes=61440,fp32_bytes=6656,descriptor_bytes=2080
+T64BENCH,MODEL_RESIDENCY_PROVENANCE,checkpoint=86f49f94701470cc8fa11d01808b99158c7ef661694b679859ff27d3e5b0f111,manifest=f646d42e4fe9004b0c2217d3ee1474cecf975fc9e745efb1e8c846f0ef0348ef,tokenizer=572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c
+T64BENCH,MODEL_RESIDENCY_STATE,kv_fp32_bytes=131072,conv_history_fp32_bytes=4096,planned_auxiliary_bytes=78720,rsp_int16_tile_bytes=2048,requested_live_bytes=2289776
+T64BENCH,MODEL_RESIDENCY_HEAP,baseline_uordblks=753688,live_uordblks=3043608,live_fordblks=4064,arena_bytes=3047672,growth_bytes=2289920
+T64BENCH,MODEL_RESIDENCY_SYSTEM_HEAP,baseline_total=8114424,baseline_used=753688,live_total=8114424,live_used=3043608,live_free=5070816
+T64BENCH,MODEL_RESIDENCY_VALIDATION,records=52,shapes=pass,bounds=pass,alignment=pass,fp32=finite,scales=positive_finite,codes=bounded,single_payload_copy=pass
+T64BENCH,MODEL_RESIDENCY_DONE
+T64BENCH,MODEL_RSP_BLOCK_SETUP,ticks=133594,blocks=1,staged_non_readout=0,direct_readout_rows=8192,direct_readout_k=128,readout_dot_bytes=32768
+T64BENCH,MODEL_UI_TOKENIZER,available=1
+T64BENCH,MODEL_DECODE_START,variant=shortconv_periodic_gqa,prompt=In 1945 Japan,prompt_tokens=4,new_tokens=100,context=128,mode=cpu_int8_plus_direct_i8_readout_topk
+T64BENCH,MODEL_DECODE_STEP,position=0,phase=prefill,input_id=41,next_id=41,top0_id=41,top0_micro=6622840,top1_id=14,top1_micro=6586153,ticks=12952011,selection_ticks=118997

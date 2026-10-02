@@ -1,5 +1,305 @@
 # Tensor64 research log
 
+## 2026-10-02 — pinned MLX-LM reproduces the Smol layer-11 activation
+
+Loaded the pinned affine groupwise INT4 checkpoint with MLX 0.24.2 / MLX-LM
+0.22.4 and ran `model.layers[11](x, mask="causal")` on the saved N64 and
+host-chain layer-10 input matrices. Both paths produce about 26.1k at p0/c507;
+their MLX path difference there is -0.630859, close to the host oracle's
+-0.701172. The full MLX path max/RMSE are 0.630859/0.00460233, with 24 values
+over 0.01 and target max 0.0057745; the host path is 0.701172/0.00507320,
+16 values over 0.01, target max 0.0066876. Thus the large activation is
+present in the official quantized MLX path too, making an N64 pack/export
+defect less likely. MLX-vs-host maxima are 1.43945 and 1.50977, concentrated
+at p0/c507; target-position maxima are 0.001297 and 0.001411. This does not
+isolate the substage or distinguish quantized-kernel accumulation from input
+sensitivity. The JSON includes checkpoint/input hashes, dynamic runtime
+versions, full metrics, and hashes of the persisted MLX output matrices. See
+the [MLX comparison report](../benchmarks/n64/results/smol-layer11-mlx-path-diagnostic-2026-10-02.md).
+
+## 2026-10-02 — real Smol layer 12 on Ares
+
+Ran layer 12's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-11 output. Against a host calculation from that same input,
+max error/RMSE are 0.0005798/0.00004561, with no values over 0.01 and target
+position max 0.00004578. Instrumented stages totaled 979,997,921 guest ticks
+(20.90662 guest-counter seconds); tracked peak memory is 5,625,828 bytes in
+the 8 MiB map. Host layer 12 from the N64 input versus host-chain input has
+max/RMSE 0.701172/0.00510907, with 22 values over 0.01. The maximum remains
+at p0/c507 and target-position max is 0.007506. The p0/c507 host outputs
+decreased by about 9.754 from layer 11, while retaining their 0.70117 path
+difference. This records the activation's location in the current host paths,
+not its cause. GPT-6.1 Sol Low verified hashes, metrics, capture chunks, timing,
+and memory. See the [layer-12 Ares report](../benchmarks/n64/results/ares-v148-smol-layer12-captured-input-g64-8m-2026-10-02.md).
+
+The probe Ares process closed after its completion markers. At 08:21 PDT,
+machine-wide CPU was 21.25% busy in one snapshot (not a sustained average),
+NVM had 1.8 TiB available, and neither the prior prompt-demo PID nor an Ares
+probe process was present. The next numeric diagnosis can compare the pinned
+MLX path at the layer-11 transition; then continue with layer 13.
+
+## 2026-10-02 — real Smol layer 11 on Ares
+
+Ran layer 11's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-10 output. Against a host calculation from that same input,
+max error/RMSE are 0.0006304/0.00004453, with no values over 0.01 and target
+position max 0. Instrumented stages totaled 980,068,417 guest ticks
+(20.90813 guest-counter seconds); tracked peak memory is 5,625,828 bytes in
+the 8 MiB map. Host layer 11 from the N64 input versus host-chain input has
+max/RMSE 0.701172/0.00507320, with 16 values over 0.01; N64 output versus
+host-chain output has the same max and 16 exceedances. The maximum is at
+p0/c507, 13 exceedances are at position 0, and target-position max is
+0.006688. Compared with layer 10, this is an observed increase in the
+host-path difference while same-input arithmetic error stays small. GPT-6.1
+Sol Low independently verified files, metrics, hashes, timing, and memory.
+Higher reasoning may help a future causal diagnosis; it was not needed to
+document this measurement. See the [layer-11 Ares report](../benchmarks/n64/results/ares-v148-smol-layer11-captured-input-g64-8m-2026-10-02.md).
+
+The probe Ares process was closed after its completion markers; the user's
+prompt-demo process was preserved. The machine-wide CPU snapshot at 03:23 PDT
+was 18.75% busy, with 1.8 TiB available on NVM. The next probe is layer 12,
+from the exact captured N64 layer-11 output and a separate host-chain input.
+
+## 2026-10-02 — real Smol layer 10 on Ares
+
+Ran layer 10's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-9 output. Against a host calculation from that same input,
+max error/RMSE are 0.0009537/0.00008050, with no values over 0.01 and target
+position max 0.000007629. Instrumented stages totaled 980,052,555 guest ticks
+(20.90779 guest-counter seconds); tracked peak memory is 5,625,828 bytes in
+the 8 MiB map. Host layer 10 from the N64 input versus host-chain input has
+max/RMSE 0.020348/0.0014963, with six values over 0.01; N64 output versus the
+host chain has max/RMSE 0.020279/0.0014957, with five over 0.01. The host-path
+maximum is smaller than layer 9's, but RMSE and threshold count are higher.
+Treat this as a changed distribution, not overall improvement or monotonic
+attenuation. A targeted GPT-6.1 Sol Low review independently checked the
+metrics and supported this bounded interpretation. See the [layer-10 Ares
+report](../benchmarks/n64/results/ares-v148-smol-layer10-captured-input-g64-8m-2026-10-02.md)
+for exact comparisons, hashes, and memory caveats.
+
+The probe Ares process was closed after its completion marker; the user's
+prompt-demo process was preserved. A machine-wide CPU sample at 03:09 PDT was
+21.09% busy, with 1.8 TiB available on NVM. The next block probe is layer 11,
+from the exact captured N64 layer-10 output and a separate host-chain input.
+
+## 2026-10-02 — real Smol layer 9 on Ares
+
+Ran layer 9's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-8 output. Against a host calculation from that same input,
+max error/RMSE are 0.0008850/0.0001062, with no values over 0.01 and target
+position max 0.0004911. Instrumented stages totaled 980,003,006 guest ticks
+(20.90673 guest-counter seconds); tracked peak memory is 5,625,828 bytes in
+the 8 MiB map. Host layer 9 from the N64 input versus the host-chain input
+has max/RMSE 0.026917/0.0012736, with one value over 0.01 at p25/c507;
+target-position max is 0.003052. N64 layer 9 versus the host chain has max
+0.026947 and target-position max 0.003141.
+
+The host path max and count above 0.01 are lower than layer 8's 0.065948 and
+two values. A targeted GPT-6.1 Sol Low review supports describing this as
+observed attenuation at layer 9 while leaving numerical sensitivity open;
+this is not resolution, monotonic convergence, FP32-rounding attribution, or
+evidence about final logits or output quality. See the [layer-9 Ares report]
+(../benchmarks/n64/results/ares-v148-smol-layer9-captured-input-g64-8m-2026-10-02.md)
+for hashes, exact comparisons, and memory caveats.
+
+The probe Ares process was closed after its completion marker; the user's
+prompt-demo process was preserved. The machine-wide CPU sample at 02:42 PDT
+was 17.82% busy. All project data and outputs remain on NVM. The next block
+probe for the handoff is layer 10 from the genuine captured N64 layer-9 output.
+
+
+## 2026-10-02 — real Smol layer 8 on Ares
+
+Ran layer 8's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-7 output. Against the host FP32 oracle from the same input,
+max error/RMSE are 0.0005693/0.00006428, with no values over 0.01 and target
+position max 0.0005032. Instrumented stages totaled 979,975,761 guest ticks
+(20.90615 guest-counter seconds); tracked peak memory is 5,625,828 bytes in
+the 8 MiB map. Host layer 8 from the N64 input versus the host-chain input has
+max/RMSE 0.065948/0.001168, with two values over 0.01 at p25/c260 and p25/c507;
+N64 layer 8 versus the host chain through layer 8 has max 0.065948 and target
+position max 0.002969. The same two-coordinate path sensitivity remains an
+open numerical finding, not an attribution to one layer or a correctness
+failure. See the [layer-8 Ares report](../benchmarks/n64/results/ares-v148-smol-layer8-captured-input-g64-8m-2026-10-02.md).
+The next gate is layer 9 from the captured N64 output. The probe Ares process
+was closed; the user's prompt-demo remains running. Machine-wide CPU stayed
+below 70%, and all data are on NVM.
+
+## 2026-10-02 — real Smol layer 7 on Ares
+
+Ran layer 7's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-6 output. Against the host FP32 oracle from the same input,
+max error/RMSE are 0.0007553/0.00007327, with no values over 0.01 and target
+position max 0.0003084. Instrumented stages totaled 979,947,446 guest ticks
+(20.90555 guest-counter seconds); tracked peak memory is 5,625,828 bytes in
+the 8 MiB map. Host layer 7 from the N64 input versus the host-chain input has
+max/RMSE 0.068604/0.0010213, with two values over 0.01 at p25/c260 and p25/c507;
+N64 layer 7 versus the host chain through layer 7 has max 0.068604 and target
+position max 0.002269. The same two-coordinate path sensitivity remains an
+open numerical finding, not an attribution to one layer or a correctness
+failure. See the [layer-7 Ares report](../benchmarks/n64/results/ares-v148-smol-layer7-captured-input-g64-8m-2026-10-02.md).
+The next gate was layer 8 from the captured N64 output. The probe Ares process
+was closed; the user's prompt-demo remains running. Machine-wide CPU stayed
+below 70%, and all data are on NVM.
+
+## 2026-10-02 — real Smol layer 6 on Ares
+
+Ran layer 6's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-5 output. Against the host FP32 oracle from the same input,
+max error/RMSE are 0.0004770/0.00007987, with no values over 0.01 and target
+position max 0.0001509. Instrumented stages totaled 979,936,885 guest ticks
+(20.90532 guest-counter seconds); tracked peak memory is 5,625,828 bytes in
+the 8 MiB map. Host layer 6 from the N64 input versus the host-chain input has
+max/RMSE 0.069489/0.0009326, with two values over 0.01 at p25/c260 and p25/c507;
+N64 layer 6 versus the host chain through layer 6 has max 0.069489 and target
+position max 0.002313. The same two-coordinate path sensitivity remains an
+open numerical finding, not an attribution to one layer or a correctness
+failure. See the [layer-6 Ares report](../benchmarks/n64/results/ares-v148-smol-layer6-captured-input-g64-8m-2026-10-02.md).
+The next gate is layer 7 from the captured N64 output. The probe Ares process
+was closed; the user's prompt-demo remains running. Machine-wide CPU stayed
+below 70%, and all data are on NVM.
+
+## 2026-10-02 — real Smol layer 5 on Ares
+
+Ran layer 5's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-4 output. Against the host FP32 oracle from the same input,
+max error/RMSE are 0.0005183/0.00005601, with no values over 0.01 and target
+position max 0.0003673. The instrumented stages totaled 980,030,595 guest
+ticks (20.90732 guest-counter seconds) and reported 5,625,828 tracked peak
+bytes in the 8 MiB map. Host layer 5 from the N64 input versus the host-chain
+input has max/RMSE 0.071167/0.0008572 and two values over 0.01 at p25/c260 and
+p25/c507; N64 layer 5 versus the host chain through layer 5 has max 0.071106
+and p36 max 0.001760. Keep these path comparisons separate; do not infer
+per-channel amplification or subtract pairwise maxima/RMSEs. The [layer-5
+Ares report](../benchmarks/n64/results/ares-v148-smol-layer5-captured-input-g64-8m-2026-10-02.md)
+records the hashes and buffers. The next gate is layer 6 from the captured
+N64 output. The probe Ares process was closed; the user's prompt-demo remains
+running. Machine-wide CPU samples stayed well below 70%, and all data are on
+NVM.
+
+## 2026-10-02 — real Smol layer 4 on Ares
+
+Ran layer 4's complete causal 37-position pass in Ares v148 from the exact
+captured N64 layer-3 output. Against the host FP32 oracle from the same input,
+max error/RMSE are 0.0004499/0.00004869, with no values over 0.01 and target
+position max 0.0001747. The instrumented stages totaled 979,939,530 guest
+ticks (20.90538 guest-counter seconds) and reported 5,625,828 tracked peak
+bytes in the 8 MiB map. Host layer 4 from the
+N64 input versus the host-chain input has max/RMSE 0.071289/0.0007959 and two
+values over 0.01 at p25/c260 and p25/c507; N64 layer 4 versus the host chain
+has max 0.071289 and p36 max 0.001454. Keep these path comparisons separate;
+do not infer per-channel amplification or subtract pairwise maxima/RMSEs. The
+[layer-4 Ares report](../benchmarks/n64/results/ares-v148-smol-layer4-captured-input-g64-8m-2026-10-02.md)
+records the hashes and buffers. The next gate is layer 5 from the captured
+N64 output. The probe Ares process was closed; the user's prompt-demo remains
+running. Machine-wide CPU samples were 25.9% busy, and all data are on NVM.
+
+## 2026-10-02 — FP64 layer-2 replay and real Smol layer 3 on Ares
+
+Replayed layer 2 from both exact FP32 input buffers with host FP64 arithmetic.
+The FP64 path difference (N64-input path minus host-chain path) remains at
+p25/c260 = -0.013364 and p25/c507 = +0.069625; full-prefix max/RMSE are
+0.069625/0.0006303 and p36 max is 0.001022. The FP32 host values were
+0.065125/0.0006055/p36 0.0009440. The high-precision result is modestly
+larger. It uses identical input matrices and packed weights, but recomputes
+INT16 scales/codes at the same projection boundaries and changes reduction
+order, so it is not an isolated FP32-rounding experiment. GPT-6.1 Sol Low
+reviewed the code and found no input/weight substitution; it advised the same
+cautious interpretation. See the [FP64 layer-2 report](../benchmarks/n64/results/host-fp64-smol-layer2-input-sensitivity-2026-10-02.md).
+
+Then ran the full causal 37-position layer-3 block in Ares from the captured
+N64 layer-2 output. Same-input max/RMSE are 0.0003921/0.00004946, with no
+values over 0.01 and a p36 max of 0.0001089. The instrumented stages totaled
+979,798,161 guest ticks (20.90236 guest-counter seconds), with 5,625,828
+tracked peak bytes in the 8 MiB map.
+Host layer 3 from the N64 input versus host layer 3 from the host-chain input
+has max/RMSE 0.071381/0.0007144, with two values over 0.01 at p25/c260 and
+p25/c507; the p36 max is 0.001198. N64 layer 3 versus the host chain has max
+0.071289, RMSE 0.0007140, and p36 max 0.001192. Keep the same-input and
+chained-path metrics separate; do not subtract pairwise metrics or infer
+channel-wise amplification. See the [layer-3 Ares report](../benchmarks/n64/results/ares-v148-smol-layer3-captured-input-g64-8m-2026-10-02.md).
+
+Layer 4 has since run from the genuine captured N64 layer-3 output; see the
+[layer-4 Ares report](../benchmarks/n64/results/ares-v148-smol-layer4-captured-input-g64-8m-2026-10-02.md).
+The next gate is layer 5 from the captured N64 output while keeping the same
+host-chain comparison. The probe Ares process was closed;
+the user's prompt-demo process remains running. System CPU samples stayed
+below 30% busy during this work, and all new data are under `/Volumes/NVM`.
+
+## 2026-10-02 — real Smol layers 1 and 2 run from captured N64 activations
+
+Captured all 37 × 576 FP32 outputs from the N64 layer-0 prefix, then used the
+genuine N64 matrix as layer-1 input. Layer 1 matches a host calculation from
+those identical inputs with max absolute error 0.001740, RMSE 0.0000721, and
+zero values over 0.01; the final target-position max is 0.0000038. A host
+layer-1 pass from the N64 layer-0 output differs from the host two-layer chain
+by max 0.005024 and RMSE 0.0002255, with no values over 0.01. Its 37-position
+Ares instrumented stages totaled 979,750,212 ticks (20.901 guest-counter
+seconds), with 5,625,828 tracked peak
+bytes in the 8 MiB map.
+
+Layer 2 then ran from the captured N64 layer-1 matrix. Against the host oracle
+using those same inputs, max absolute error is 0.006226, RMSE 0.0000610, and
+zero values exceed 0.01; the final target-position max is 0.000103. A separate
+host input-path comparison shows an unresolved sensitivity at prefix position
+25: two values exceed 0.01, with host-from-N64 versus host-chain max 0.065125;
+N64 layer 2 versus the host three-layer chain is max 0.071350, RMSE 0.0006393.
+At the final target position, the latter max is 0.000974. Do not subtract
+pairwise maxima or RMSEs to infer a layer's contribution. The 37-position
+layer-2 Ares instrumented stages totaled 979,814,165 ticks (20.903
+guest-counter seconds), with 5,625,828
+tracked peak bytes in the 8 MiB map. The outliers are p25/c260 and p25/c507.
+A targeted GPT-6.1 Sol Low review assesses the same-input result as small
+implementation error and the host-chain result as numerical sensitivity to the
+upstream input path, not a demonstrated correctness defect; this is not a
+release-acceptance decision. Individual channel deltas do not establish
+amplification because layer 2 mixes channels and positions. The higher-
+precision host replay is now recorded in the newer entry above. Layer 3 has
+also completed, and the next run should preserve the same input-path split for
+layer 4.
+
+The [layer-2 report](../benchmarks/n64/results/ares-v148-smol-layer2-captured-input-g64-8m-2026-10-02.md)
+records the exact ROM/log/output hashes and same-input versus chained
+comparisons. The machine remained below the 70% sustained system CPU limit;
+the user-owned prompt-demo Ares process stayed untouched. These are
+component-level emulator checks, not full
+model inference or physical-console performance. The one-shot cloud-handoff
+heartbeat was later canceled at the user's direction; the user will start the
+transition manually. The current packet is
+[`CLOUD_HANDOFF_2026-10-02.md`](CLOUD_HANDOFF_2026-10-02.md).
+
+## 2026-10-02 — full causal Smol layer-0 prefix validated in Ares
+
+Extended the pinned SmolLM2-135M-Instruct groupwise INT4 probe from the final
+prompt position to all 37 causal positions. For each target `t`, N64 attention
+uses only K/V positions `0..t`, preserving the original RoPE position. The
+full 37 × 576 layer-0 output is finite and differs from an independent host
+arithmetic oracle by at most 0.000838 (RMSE 0.000086); zero values exceed 0.01.
+The host path separately recomputes the final query and agrees exactly with
+the full-prefix target at FP32 output resolution.
+
+The corrected layer-0 instrumented stages totaled 978,117,535 guest ticks
+(20.867 guest-counter seconds at 46.875 MHz). A targeted GPT-6.1 Sol Low review
+found no material causal-indexing or same-width in-place projection defect,
+but identified that the first timing result double-counted projection work and
+that a Python last-position comparison was tautological. The quantization
+timer now measures only each vector's quantization and group sums, and the host
+oracle recomputes the one-query path independently. The corrected Ares run
+completed with all gates finite and the corrected full-prefix result above.
+An earlier 1,857,565,010-tick / 39.63-second total is invalid and must not be
+used. Machine-wide CPU stayed below the user's 70% sustained ceiling; the
+preexisting prompt-demo Ares process was preserved.
+
+The [full-prefix report](../benchmarks/n64/results/ares-v148-native-macos-arm64-smollm2-layer0-causal-prefill-g64-8m-2026-10-02.md)
+records the corrected timing, memory accounting, caveats, ROM/log and oracle
+hashes. That was the immediate next gate when the layer-0 entry was written;
+the later layer-1 and layer-2 captures and current diagnostic are recorded in
+the newer entry above. The remaining path is all layers, final norm, tied
+vocabulary projection, bounded weight movement, tokenizer/template
+integration, and generated text. The active model pair remains
+SmolLM2-135M-Instruct first and LFM2.5-230M second; scratch and
+student/teacher training stay deferred.
+
 ## 2026-10-01 — native arm64 C dense-GQA replay
 
 Added a native macOS/arm64 host harness around the production C decoder and compared three contraction/optimization builds against the dense seed-42 NumPy reference and Ares trace on a fixed token prefix through position 56. Every build matches all 54 checked prefix predictions and all 357,504 activation codes from Ares, while preserving 14,592 ordered trace events / 1,460,739 values. The strict no-contraction and exploratory fast/no-contraction variants first differ from Ares at p0/l0 `ffn_product[28]` by one ULP; contraction enabled first differs at the p0/l0 attention score, where its value matches NumPy. Across all builds, NumPy code mismatches remain concentrated at p56 (130 values across 11 projection events), including the known near-half gate quantization boundary. These results localize numerical-path divergence but do not select a contract or explain the later full-logit discrepancy. The prefix predictions are not fed back, and the harness produces no timing evidence.
@@ -372,3 +672,11 @@ Built a separate diagnostic ROM with direct INT8 RSP readout, CPU INT8 non-reado
 The same loaded direct-readout runtime decoded prompt A (4 tokens, 124 outputs), B (13 tokens, 115 outputs), then A again, exactly filling each 128-token request. All 363 output IDs matched the fresh host references. Each trial compared 24,576 logits across ordinals 0, 49, and 99; the maximum absolute error was 3.8149414e-6 and all selected top-two IDs matched. A1 and A2 matched each other exactly across IDs and all selected vectors. The explicit final-position probe returned finite logits at 127 and rejected 128; an over-limit request and direct position-128 rejection left checked state/output buffers unchanged. Ares emitted zero warnings. This closes the bounded candidate gate, not general kernel correctness: the fixture is finite, its exact-dot checks cover two tiles rather than the full 1,024-tile vocabulary head or all public API shapes and alignments, it does not separately check FP32 activation quantization, selected full vectors stop at ordinal 99, and unload/reload/rebind is untested. The [diagnostic report](../benchmarks/n64/results/ares-v148-native-macos-arm64-model-decoder-direct-readout-lifecycle-full-logits-hybrid-seed42-3word-4m-2026-10-01.md) preserves the complete log, ROM hash, and per-vector errors.
 
 The numerical checker used the carried-forward `1e-5` absolute full-logit gate. Sol Medium reviewed the threshold separately: it is a practical provisional bound with observed headroom, but was chosen after earlier scalar captures; it was frozen before this direct-readout diagnostic and should be revisited if the numerical contract changes. These checks close fixed-fixture correctness and bounded lifecycle gates for this candidate only. Arbitrary prompts, broader activation coverage, dense-GQA, and physical performance remain open.
+
+## 2026-10-01 — real SmolLM2 layer-0 block agrees with direct host oracle
+
+Ran the pinned SmolLM2-135M-Instruct groupwise-INT4 weights through one complete layer-0 block in Ares for position 36 of the 37-token chat-template prompt `In 1945 Japan`. The N64 computes embeddings, RMSNorm, prefix K/V, target Q, RoPE/GQA, O projection, residuals, and SwiGLU MLP. An independent host implementation uses the same packed affine weights and per-vector INT16 RNE encoding. Direct Ares-to-oracle stage comparisons end at maximum absolute error 0.000533 and RMSE 0.000121; no compared stage has any values over 0.01. Differences first become visible in gate/up projections after a roughly 1-micro post-norm difference. Quantized activation-boundary changes are a hypothesis that still needs checking.
+
+The validation run took 122,485,720 Ares guest ticks (2.613 seconds) with an augmented 2,764,096-byte reference pack in an 8 MiB Expansion Pak map. An earlier run using the smaller MLX-only reference pack took 120,021,557 ticks (2.560 seconds). These are one-block emulator results, not full-token latency or physical N64 performance. The comparison also shares the exported tensor pack and does not independently validate every exporter/model convention. See the [direct host-oracle report](../benchmarks/n64/results/ares-v148-native-macos-arm64-smollm2-layer0-block-g64-oracle-8m-2026-10-01.md).
+
+Next, compute all 37 layer-0 outputs on N64 with each position attending only to its own causal prefix. Compare all outputs against the host oracle and pass genuine N64 activations to layer 1. Investigate quantized gate/up inputs and scales, then validate a full layer-1 prefix before expanding through all 30 blocks, final norm, tied vocabulary head, and token generation.

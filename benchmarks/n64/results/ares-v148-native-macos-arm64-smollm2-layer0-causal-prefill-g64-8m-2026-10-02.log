@@ -1,0 +1,49 @@
+Loaded tensor64-smollm2-layer0-causal-prefill-g64-2026-10-02
+Vulkan Enabled: using paraLLEl-RDP
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=1,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+2026-10-02 00:20:57.500 ares[13722:737851] Resizing output buffers to 1536, 1152
+T64BENCH,SMOL_BLOCK_STAGE,id=0,count=21312,max_error_micro=1953,rmse_micro=160,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=16,count=21312,max_error_micro=0,rmse_micro=0,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=1,count=21312,max_error_micro=9406,rmse_micro=183,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=17,count=21312,max_error_micro=0,rmse_micro=0,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=2,count=576,max_error_micro=20661,rmse_micro=4081,mismatch_over_0p01=25,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=18,count=576,max_error_micro=0,rmse_micro=0,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=5,count=7104,max_error_micro=3153,rmse_micro=228,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=21,count=7104,max_error_micro=3,rmse_micro=0,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=3,count=576,max_error_micro=23467,rmse_micro=4616,mismatch_over_0p01=25,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=19,count=576,max_error_micro=1,rmse_micro=0,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=4,count=7104,max_error_micro=69603,rmse_micro=5598,mismatch_over_0p01=402,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=20,count=7104,max_error_micro=26,rmse_micro=1,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=6,count=576,max_error_micro=2039,rmse_micro=174,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=22,count=576,max_error_micro=0,rmse_micro=0,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=7,count=576,max_error_micro=9735,rmse_micro=655,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=23,count=576,max_error_micro=2,rmse_micro=1,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=8,count=576,max_error_micro=9735,rmse_micro=697,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=24,count=576,max_error_micro=2,rmse_micro=1,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=9,count=576,max_error_micro=5218,rmse_micro=476,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=25,count=576,max_error_micro=1,rmse_micro=0,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=10,count=1536,max_error_micro=16294,rmse_micro=4143,mismatch_over_0p01=24,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=26,count=1536,max_error_micro=77,rmse_micro=20,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=11,count=1536,max_error_micro=11109,rmse_micro=3492,mismatch_over_0p01=3,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=27,count=1536,max_error_micro=67,rmse_micro=20,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=12,count=1536,max_error_micro=9307,rmse_micro=660,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=28,count=1536,max_error_micro=97,rmse_micro=4,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=13,count=576,max_error_micro=63135,rmse_micro=9491,mismatch_over_0p01=127,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=29,count=576,max_error_micro=533,rmse_micro=121,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=14,count=576,max_error_micro=57403,rmse_micro=9479,mismatch_over_0p01=133,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=30,count=576,max_error_micro=533,rmse_micro=121,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_STAGE,id=15,count=576,max_error_micro=108616,rmse_micro=7500,mismatch_over_0p01=24,finite=1
+T64BENCH,SMOL_BLOCK_ORACLE_STAGE,id=31,count=576,max_error_micro=533,rmse_micro=121,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_BLOCK_PREFILL_ORACLE,id=32,count=21312,max_error_micro=838,rmse_micro=86,mismatch_over_0p01=0,finite=1
+T64BENCH,SMOL_PREFILL_RESULT,seq_len=37,target_pos=36,target_id=198,matrix_bytes=1769472,pack_bytes=2849408,kv_state_bytes=56832,activation_bytes=852480,explicit_live_bytes=5482016,projection_scratch_bytes=58564,tracked_peak_bytes=5540580,rdram_bytes=8388608,read_ticks=25771747,weight_copy_ticks=4115471,embedding_ticks=578491,norm1_ticks=1003001,qkv_quant_ticks=3979087,qkv_setup_ticks=825711,qkv_rsp_ticks=118319663,qkv_epilogue_ticks=21949149,rope_attention_ticks=25488196,o_proj_ticks=85693108,residual_norm_ticks=1653053,mlp_quant_ticks=6256666,mlp_setup_ticks=1196302,mlp_rsp_ticks=566661860,mlp_epilogue_ticks=104770626,mlp_activation_ticks=9855404,total_ticks=978117535
+SMOL LAYER 0 CAUSAL PREFILL
+
+Prompt: 37 tokens; all positions computed
+Pack/activation: 2849408 / 852480 bytes
+Tracked live/peak: 5482016 / 5540580 bytes
+Read/weight copy: 25771747 / 4115471 ticks
+All causal block outputs match refs; see log.
+T64BENCH,SMOL_PREFILL_DONE,1
+T64BENCH,DONE
+T64BENCH,SMOL_BLOCK_PROBE_DONE,1
+T64BENCH,DONE

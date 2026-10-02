@@ -4,7 +4,7 @@ Research and engineering project for a genuinely useful, extremely small modern 
 
 ## Current phase
 
-**Phase 0: architecture and hardware feasibility.** We are studying model families and the N64's compute, memory, and storage hierarchy while benchmarking matched miniature kernels. A production inference runtime remains out of scope until hardware and model evidence support a defensible target.
+**Pretrained-checkpoint benchmark phase.** The first path is the official SmolLM2-135M-Instruct checkpoint; LFM2.5-230M is the second, architecture-comparison candidate. The immediate N64 gate is full-prefix layer-0 execution in Ares before building an end-to-end decoder. Student/teacher training and distillation are deferred. Emulator timing remains separate from physical-console performance.
 
 ## Project record
 
@@ -12,6 +12,9 @@ Research and engineering project for a genuinely useful, extremely small modern 
 - [Research log](docs/RESEARCH_LOG.md) — dated hypotheses, findings, and outstanding evidence.
 - [Phase 0 first report](docs/PHASE0_FIRST_REPORT.md) — current evidence, cost estimates, and next experiments.
 - [Phase 0 decision memo](docs/PHASE0_DECISION_MEMO.md) — current shortlist decision and the next measurement gate.
+- [Pretrained-checkpoint benchmark report](docs/PRETRAINED_MODEL_BENCHMARKS_2026-10-01.md) — native-Mac results and N64 evidence for the official SmolLM2 checkpoint.
+- [SmolLM2 layer-0 block report](benchmarks/n64/results/ares-v148-native-macos-arm64-smollm2-layer0-block-g64-oracle-8m-2026-10-01.md) — direct Ares-to-host-oracle comparison for a real checkpoint block.
+- [Cloud-agent handoff packet](docs/CLOUD_HANDOFF_2026-10-02.md) — current workstream state, machine-access safeguards, and the next implementation gate.
 - `docs/research/model_configs/` — pinned Hugging Face revisions and downloaded configs.
 - `docs/research/` — source-backed research notes and experiment records.
 

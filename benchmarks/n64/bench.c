@@ -11,6 +11,9 @@
 #include "model_trace.h"
 #include "model_residency.h"
 #include "model_decoder.h"
+#include "smol_stream_probe.h"
+#include "smol_layer_probe.h"
+#include "smol_block_probe.h"
 
 #ifndef T64_MODEL_LIFECYCLE
 #define T64_MODEL_LIFECYCLE 0
@@ -20,6 +23,15 @@
 #endif
 #ifndef T64_MODEL_INTERACTIVE_UI
 #define T64_MODEL_INTERACTIVE_UI 0
+#endif
+#ifndef T64_MODEL_SMOL_STREAM_PROBE
+#define T64_MODEL_SMOL_STREAM_PROBE 0
+#endif
+#ifndef T64_MODEL_SMOL_LAYER_PROBE
+#define T64_MODEL_SMOL_LAYER_PROBE 0
+#endif
+#ifndef T64_MODEL_SMOL_BLOCK_PROBE
+#define T64_MODEL_SMOL_BLOCK_PROBE 0
 #endif
 #include "swiglu.h"
 
@@ -1390,6 +1402,25 @@ int main(void)
         __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
         get_memory_size(), memory_expanded);
 
+#if T64_MODEL_SMOL_BLOCK_PROBE
+    bool block_ok = benchmark_smol_block_probe();
+    debugf("T64BENCH,SMOL_BLOCK_PROBE_DONE,%d\n", block_ok);
+    debugf("T64BENCH,DONE\n");
+    fflush(stderr);
+    for (;;) wait_ms(1000);
+#elif T64_MODEL_SMOL_LAYER_PROBE
+    bool layer_ok = benchmark_smol_layer_probe();
+    debugf("T64BENCH,SMOL_LAYER_PROBE_DONE,%d\n", layer_ok);
+    debugf("T64BENCH,DONE\n");
+    fflush(stderr);
+    for (;;) wait_ms(1000);
+#elif T64_MODEL_SMOL_STREAM_PROBE
+    bool stream_ok = benchmark_smol_rom_stream();
+    debugf("T64BENCH,SMOL_ROM_STREAM_DONE,%d\n", stream_ok);
+    debugf("T64BENCH,DONE\n");
+    fflush(stderr);
+    for (;;) wait_ms(1000);
+#else
     if (T64_MODEL_TRACE_ONLY || T64_MODEL_INTERACTIVE_UI) {
 #if T64_MODEL_INTERACTIVE_UI
         vec_init();
@@ -1448,5 +1479,6 @@ int main(void)
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
     for (;;) wait_ms(1000);
+#endif
 #endif
 }

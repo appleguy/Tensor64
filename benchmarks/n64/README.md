@@ -8,32 +8,34 @@ The build uses the native macOS/arm64 libdragon SDK and MIPS toolchain; no x86 c
 
 ```sh
 cd benchmarks/n64
-N64_INST=/Users/tech/.local/share/n64-toolchain make
+N64_INST=/Users/tech/.local/share/n64-toolchain gmake
 ```
 
 The Makefile generates a deterministic 1 MiB PI source asset, packages it in DragonFS, and builds `tensor64_bench.z64`. The SDK host tools `n64tool`, `n64sym`, `n64elfcompress`, and `mkdfs` must be in `$N64_INST/bin`.
 
 ## Interactive prompt prototype
 
-Build the native macOS/arm64 ROM with the currently measured direct compact-INT8 RSP readout and CPU non-readout path. The interactive build defaults to the seed-42 model pack and exact tokenizer preserved on NVM, including after `make clean`:
+Build the native macOS/arm64 ROM with the currently measured direct compact-INT8 RSP readout and CPU non-readout path. The interactive build defaults to the seed-42 model pack and exact tokenizer preserved on NVM, including after `gmake clean`:
 
 ```sh
 cd benchmarks/n64
-N64_INST=/Users/tech/.local/share/n64-toolchain make \
+N64_INST=/Users/tech/.local/share/n64-toolchain gmake \
   MODEL_INTERACTIVE_UI=1 \
   MODEL_RSP=1 MODEL_RSP_STAGED_NON_READOUT=0 MODEL_RSP_DIRECT_READOUT=1
 open -a /Applications/ares.app "$PWD/tensor64_prompt_demo.z64"
 ```
 
-The preserved source pack and tokenizer are now local to the NVM checkout, so the defaults above also support `make clean` followed by a rebuild. The source pack is `results/tensor64-model-hybrid-seed0042-int8-pack-v2-2026-10-01.bin`; the exact tokenizer JSON is `../../data/miniature/data/wikitext103-byte-bpe-8192.json`. Override `MODEL_WEIGHTS_FILE` or `MODEL_TOKENIZER_FILE` only to select different inputs.
+The preserved source pack and tokenizer are now local to the NVM checkout, so the defaults above also support `gmake clean` followed by a rebuild. The default source pack is the seed-42 short-convolution + periodic-GQA checkpoint trained for 49,999,872 tokens at `results/tensor64-model-hybrid-seed0042-int8-49999872-v2-2026-10-01.bin`; the exact tokenizer JSON is `../../data/miniature/data/wikitext103-byte-bpe-8192.json`. Override `MODEL_WEIGHTS_FILE` or `MODEL_TOKENIZER_FILE` only to select different inputs.
 
-The menu uses D-pad up/down to choose the frozen 3-, 8-, or 16-word prompt. A begins a greedy decode of up to 100 tokens; B stops at the next model-step boundary. After a run, A repeats that prompt and B returns to the menu. The default tokenizer input makes `generate_tokenizer_asset.py` create a compact ByteLevel piece table; the ROM checks its tokenizer SHA-256 against the loaded model pack before displaying text. The pack and tokenizer inputs are preserved outside `build/` so `make clean` is safe.
+The menu uses D-pad up/down to choose the frozen 3-, 8-, or 16-word prompt. A begins a top-k categorical decode of up to 100 tokens (top-k 40, temperature 0.8, fixed sampler seed 10600); B stops at the next model-step boundary. After a run, A repeats that prompt and B returns to the menu. Set `MODEL_TOP_K=0` to build deterministic greedy decoding, or override the interactive defaults with `MODEL_TOP_K`, `MODEL_TEMPERATURE_MILLI`, and `MODEL_SAMPLER_SEED`. Decoder logs report forward and token-selection ticks separately. The default tokenizer input makes `generate_tokenizer_asset.py` create a compact ByteLevel piece table; the ROM checks its tokenizer SHA-256 against the loaded model pack before displaying text. The pack and tokenizer inputs are preserved outside `build/` so `make clean` is safe.
 
 For an unattended smoke capture, add `MODEL_UI_AUTORUN=1` to the interactive build command. That ROM automatically decodes the 3-word prompt once at boot, renders progress and the generated text, then waits on the result screen. Omit the option for the controller-driven menu ROM.
 
-The first native Ares smoke capture reached the incremental generating screen and completed 100 tokens; see the [interactive UI smoke report](results/ares-v148-native-macos-arm64-model-decoder-ui-smoke-hybrid-seed42-3word-8m-2026-10-01.md) and its raw log. If Ares has no controller configured, set mappings under **Settings → Input → Nintendo 64 → Controller Port 1 → Gamepad** (for example, Up/Down arrows, A=Z, B=X), or connect a controller. This session verified the rendering and decode path but could not verify host-key injection into the emulated controller.
+The first native Ares smoke capture reached the incremental generating screen and completed 100 tokens; see the [interactive UI smoke report](results/ares-v148-native-macos-arm64-model-decoder-ui-smoke-hybrid-seed42-3word-8m-2026-10-01.md) and its raw log. The 50M checkpoint has also completed a sampled 100-token Ares capture; see the [quality-iteration report](results/ares-v148-native-macos-arm64-model-decoder-ui-sampled-smoke-hybrid-seed42-50m-3word-8m-2026-10-01.md) and raw log. If Ares has no controller configured, set mappings under **Settings → Input → Nintendo 64 → Controller Port 1 → Gamepad** (for example, Up/Down arrows, A=Z, B=X), or connect a controller. The smoke run used autorun, so controller input still needs an interactive session to verify.
 
-The current libdragon text console displays ASCII directly and substitutes `?` for non-ASCII code points. The tokenizer asset preserves the original byte-level pieces; the display conversion is intentionally small for this first UI.
+An additional autorun ROM uses the 100.48M-token TinyStories-adapted seed-44 checkpoint and completes the same sampled 100-token prompt in Ares. The ROM is preserved as [`tensor64-prompt-demo-tinystories-hybrid-seed0044-100m-8m-2026-10-01.z64`](results/tensor64-prompt-demo-tinystories-hybrid-seed0044-100m-8m-2026-10-01.z64); its [smoke report](results/ares-v148-native-macos-arm64-model-decoder-ui-sampled-smoke-tinystories-seed0044-3word-8m-2026-10-01.md) and [raw log](results/ares-v148-native-macos-arm64-model-decoder-ui-sampled-smoke-tinystories-seed0044-3word-8m-2026-10-01.log) record the checkpoint and pack hashes. The sample remains incoherent, and Ares timing is not a physical-console estimate.
+
+The current libdragon text console displays ASCII directly and substitutes `?` for non-ASCII code points. The tokenizer asset preserves the original byte-level pieces; the display conversion is intentionally small for this first UI. Use `gmake clean` before changing build-time sampler or autorun flags because Make does not track changes in those CFLAGS.
 
 This is an emulator prototype, not a performance-approximate N64 simulator. Guest timing and memory figures are diagnostic only; they do not establish physical-console performance. The tokenizer JSON is preserved in the ignored NVM data directory with SHA-256 `572a0afc69bd3c24c9dbe58740a4b41c1a72e07b614c1adc9f340ee24057cb6c`. The copied `data/miniature/` tree includes the source WikiText shards, tokenized arrays, tokenizer, and manifest; it is excluded from Git because it is a local research-data artifact.
 

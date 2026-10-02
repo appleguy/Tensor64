@@ -152,7 +152,9 @@ def evaluate(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=Path, required=True)
+    parser.add_argument("--manifest-file", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--init-checkpoint", type=Path)
     parser.add_argument("--variant", choices=("dense_gqa", "shortconv_periodic_gqa"), required=True)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--steps", type=int, default=4883)
@@ -202,7 +204,13 @@ def main() -> None:
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError(f"run output directory is not empty: {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
-    data_manifest_path = data_dir / f"wikitext103-manifest-{args.vocab_size}.json"
+    if args.manifest_file is None:
+        data_manifest_path = data_dir / f"wikitext103-manifest-{args.vocab_size}.json"
+    else:
+        data_manifest_path = args.manifest_file.expanduser()
+        if not data_manifest_path.is_absolute():
+            data_manifest_path = data_dir / data_manifest_path
+        data_manifest_path = data_manifest_path.resolve()
     data_manifest = json.loads(data_manifest_path.read_text(encoding="utf-8"))
     if data_manifest["vocab_size"] != args.vocab_size:
         raise ValueError("data manifest vocab size differs from the requested model")
@@ -234,12 +242,32 @@ def main() -> None:
     mx.random.seed(args.seed)
     cfg = model_config(args.variant, args.vocab_size, args.context)
     model = MiniatureLM(cfg)
+    initial_checkpoint_sha256 = None
+    initial_checkpoint_path = None
+    if args.init_checkpoint is not None:
+        initial_checkpoint_path = args.init_checkpoint.expanduser().resolve()
+        if not initial_checkpoint_path.is_file():
+            raise FileNotFoundError(initial_checkpoint_path)
+        source_summary_path = initial_checkpoint_path.parent / "summary.json"
+        if source_summary_path.is_file():
+            source_summary = json.loads(source_summary_path.read_text(encoding="utf-8"))
+            if source_summary.get("variant") != args.variant:
+                raise ValueError("initial checkpoint variant differs from requested model variant")
+            if source_summary.get("tokenizer_sha256") != data_manifest["tokenizer_sha256"]:
+                raise ValueError("initial checkpoint and target corpus use different tokenizers")
+            if source_summary.get("checkpoint_sha256") != file_sha256(initial_checkpoint_path):
+                raise ValueError("initial checkpoint hash differs from its summary")
+            if source_summary.get("model") != cfg.as_dict():
+                raise ValueError("initial checkpoint model configuration differs from this run")
+        model.load_weights(str(initial_checkpoint_path), strict=True)
+        initial_checkpoint_sha256 = file_sha256(initial_checkpoint_path)
     mx.eval(model.parameters())
     params = parameter_count(model)
     source_paths = {
         "train.py": Path(__file__).resolve(),
         "model.py": Path(model_module.__file__).resolve(),
         "prepare_data.py": Path(__file__).resolve().with_name("prepare_data.py"),
+        "prepare_tinystories.py": Path(__file__).resolve().with_name("prepare_tinystories.py"),
         "generate_samples.py": Path(__file__).resolve().with_name("generate_samples.py"),
     }
     source_hashes = {name: file_sha256(path) for name, path in source_paths.items()}
@@ -294,6 +322,12 @@ def main() -> None:
         "weight_decay_exclusion_policy": "none; AdamW applies to all trainable parameter tensors",
         "gradient_clipping": None,
         "parameter_dtype": str(tree_flatten(model.parameters())[0][1].dtype),
+        "initialization": {
+            "checkpoint": str(initial_checkpoint_path) if initial_checkpoint_path else None,
+            "checkpoint_sha256": initial_checkpoint_sha256,
+            "optimizer_state_restored": False,
+            "optimizer_state_policy": "fresh AdamW state even when initialized from saved weights",
+        },
         "eval_every_steps": args.eval_every,
         "eval_batch_windows": args.eval_batch_windows,
         "sample_generation": {
@@ -310,6 +344,7 @@ def main() -> None:
             "method": "top-k categorical sampling; recompute on the most recent max_context tokens",
         },
         "data_manifest_sha256": file_sha256(data_manifest_path),
+        "data_manifest_path": str(data_manifest_path),
         "tokenizer_sha256": data_manifest["tokenizer_sha256"],
         "train_token_ids_sha256": data_manifest["splits"]["train"]["ids_sha256"],
         "batch_schedule_sha256": schedule_sha256,

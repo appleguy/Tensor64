@@ -1,0 +1,17 @@
+Loaded tensor64-smollm2-layer0-qproj-g64-real-activation-probe-2026-10-01
+Vulkan Enabled: using paraLLEl-RDP
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=1,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+2026-10-01 22:34:53.802 ares[82919:526063] Resizing output buffers to 1536, 1152
+T64BENCH,SMOL_LAYER_QPROJ,rows=576,cols=576,groups=9,payload_bytes=213124,group_weight_bytes=165888,rdram_bytes=8388608,working_buffer_bytes=403204,read_ticks=1925138,unpack_ticks=1506725,rsp_ticks=1916773,epilogue_ticks=341276,total_ticks=5689912,max_error_micro=1,rmse_micro=0,mismatch_exact=442,mismatch_over_0p01=0,model_max_error_micro=32145,model_rmse_micro=3188
+SMOL LAYER 0 Q PROJECTION
+
+Shape/groups: 576x576 / 9x64
+Payload: 213124 bytes; buffers: 403204 bytes
+Read/unpack: 1925138 / 1506725 ticks
+RSP/epilogue: 1916773 / 341276 ticks
+Total: 5689912 ticks (121 ms guest)
+Quantized-input max/RMSE: 1 / 0 micro
+Original-model max error: 32145 micro
+Quantized-input match at 0.01: yes
+T64BENCH,SMOL_LAYER_PROBE_DONE,1
+T64BENCH,DONE
