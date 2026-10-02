@@ -148,3 +148,13 @@ Ranked candidates (behavior-neutral first):
    (out_proj has lower code entropy 3.40, a better 3-bit candidate), PI timing (unvalidated).
 6. Not promising: Mamba scan on RSP (CPU cost ~0.1-0.2 s est., hidden under PI); VQ/codebook weights
    (needs training); RDP/VI/AI units (no use for this workload).
+
+### 7a. Status / approval log
+- Implemented (user-approved): **int8 KV cache** (per position, per kv-head symmetric scale). KV at ctx 160
+  1.97 MB -> ~1.04 MB (0.98 MB codes + 61 KB scales); attention also drops bf16 conversion. Native sanity:
+  same greedy text as before for the gravity prompt (24 tokens). Ares cost/benefit still to be measured.
+- Implemented: optional pinning of vocab-head slabs in RDRAM (`FALCON_PIN_SLABS`), sized from the measured
+  INIT heap_used once the ROM runs. Behavior-neutral.
+- **Parked, awaiting user approval (behavior-changing):** vocab-head shortlist/reduction, g128 groups,
+  mixed 3-bit tensors (out_proj entropy 3.40 bits/code is the best candidate), PI timing. Keep documenting
+  ideas here; do not implement.
