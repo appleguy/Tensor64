@@ -14,4 +14,11 @@ rspq_block_t *gemv_i4_make_block(const uint8_t *weights_packed,
 void gemv_i4_submit(const uint8_t *weights_packed, const int16_t *activation,
     int32_t *output, uint32_t k, uint32_t rows);
 
+/* Vectorized (rows-in-lanes) kernel: one command = one 64-column group for `rows`
+ * rows (multiple of 32) of the block-packed layout; output is planar lo/hi halves per
+ * 8-row block (see rsp_gemv_i4v.S). Caller rspq_wait()s. */
+void gemv_i4v_init(void);
+void gemv_i4v_submit(const uint8_t *weights, const int16_t *activation,
+    uint16_t *output, uint32_t rows);
+
 #endif

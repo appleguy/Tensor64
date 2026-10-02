@@ -3,6 +3,7 @@
 #include "gemv_i4.h"
 
 DEFINE_RSP_UCODE(rsp_gemv_i4);
+DEFINE_RSP_UCODE(rsp_gemv_i4v);
 
 enum { GEMV_I4_CMD_RUN = 0 };
 
@@ -45,4 +46,21 @@ void gemv_i4_submit(const uint8_t *weights_packed, const int16_t *activation,
         PhysicalAddr(activation) & 0xFFFFFF,
         PhysicalAddr(output) & 0xFFFFFF,
         ((k & 0xFFFF) << 16) | (rows & 0xFFFF));
+}
+
+static uint32_t gemv_i4v_id;
+
+void gemv_i4v_init(void)
+{
+    gemv_i4v_id = rspq_overlay_register(&rsp_gemv_i4v);
+}
+
+void gemv_i4v_submit(const uint8_t *weights, const int16_t *activation,
+    uint16_t *output, uint32_t rows)
+{
+    rspq_write(gemv_i4v_id, 0,
+        PhysicalAddr(weights) & 0xFFFFFF,
+        PhysicalAddr(activation) & 0xFFFFFF,
+        PhysicalAddr(output) & 0xFFFFFF,
+        rows);
 }

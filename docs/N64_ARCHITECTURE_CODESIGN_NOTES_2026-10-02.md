@@ -1,0 +1,116 @@
+# N64 model/architecture co-design notes (living document)
+
+Started 2026-10-02. Purpose: record which properties of a language model are cheap or
+expensive on the N64, so they can drive (a) the choice of a different released
+checkpoint and (b) a possible future custom-trained model. Entries are labeled
+**measured** (Ares guest counters, cloud re-quantized SmolLM2-135M-Instruct g64 pack),
+**derived** (arithmetic from measured/known sizes), or **hypothesis** (not yet tested).
+Ares guest counters are not host time and not physical-console time; PI/RSP timing in
+Ares may not match real hardware or EverDrive/SummerCart64 behavior.
+
+## 1. Measured baseline (SmolLM2-135M-Instruct, g64 INT4, first end-to-end decoder)
+
+Guest seconds at 46.875 MHz, "What is gravity?" prompt (34 tokens), cloud Ares run:
+
+| Item | Value |
+|---|---|
+| Prefill, 34 tokens, layer-major batched | ~161 s (~4.7 s/token of prompt) |
+| Decode step | ~33.6 s/token |
+| of which ROM->RDRAM streaming (75.6 MB/token) | 14.6 s (~5.2 MB/s) |
+| of which RSP GEMV (scalar nibble unpack kernel) | 16.5 s |
+| of which CPU FP32 epilogue (scale/bias per group) | 1.8 s |
+| of which attention at ctx~35 | 0.4 s |
+| of which quantize / norm / activation | 0.3 s |
+| Vocabulary head share (tied embedding GEMV) | 6.9 s (21%) |
+| RDRAM use | ~5.8 MiB of 8 MiB (KV cache 3.7 MB at ctx 160 is the largest item) |
+
+Target is ~10 s/token. The first optimization pass should reduce RSP time (kernel is
+dominated by per-element scalar `mtc2` unpacking) and overlap PI streaming with
+RSP/CPU work. After that, streaming bytes per token is the hard floor.
+
+## 2. Hardware constraints that matter for model design
+
+- **RDRAM is 8 MiB (with Expansion Pak); weights do not fit.** A 135M-parameter model
+  at ~4.5 bits is 76 MB, so every decoded token re-reads essentially all weights from
+  cartridge ROM over the PI bus. Decode is bandwidth-bound by construction.
+- **PI streaming rate is the ceiling.** Measured ~5.2 MB/s in Ares (to be checked
+  against raw DMA vs `dfs_read`). Tokens/s <= PI MB/s divided by streamed MB/token.
+  At 5 MB/s, 10 s/token allows ~50 MB streamed/token; 1 s/token needs ~5 MB.
+- **Compute is cheap by comparison.** RSP: 8 x 16-bit lanes, one multiply-accumulate
+  vector instruction per cycle at 62.5 MHz (~0.5 G MAC/s peak). Derived: 135M
+  weight-MACs/token is ~0.3 s of pure MAC issue; even with 2-3x unpack overhead the
+  RSP should reach about 1 s/token, so streaming, not math, becomes the limit.
+- **RSP has no FP, no int8/int4 dot product, no exp.** It has vrcp/vrsq (good for
+  RMSNorm), 48-bit accumulators, and shift-by-multiply tricks. Nibble unpack costs
+  extra vector ops. Softmax/SiLU/RoPE run on the VR4300 FPU (single precision).
+- **DMEM is 4 KB.** Tiles must be small; every matrix is streamed through it.
+- **Scalar CPU ~93.75 MHz, 16 KB D-cache.** Per-element FP work (epilogue, attention
+  softmax) is the second tier of cost.
+
+## 3. Feature scorecard for the current model (SmolLM2-135M)
+
+| Property | Value | Cost on N64 | Notes |
+|---|---|---|---|
+| Parameter count / streamed bytes | 134.5M / 75.6 MB per token | **Dominant** | Directly sets tokens/s via PI bandwidth. |
+| Tied vocab head | 49152 x 576 = 28.3M (21% of params) | **High** | 15.9 MB streamed every token only to take an argmax. Tied embedding saves ROM size but not bandwidth. |
+| FFN (SwiGLU, 3 matrices) | 75% of per-layer params | **High** | 576->1536 gate, up, down. Gated FFN is 3 matrices where a plain MLP is 2. |
+| Depth 30, width 576 | 210 projections/token | Medium | Narrow matrices have low arithmetic intensity and many tiny RSP commands / DMA setups; per-op overhead matters. |
+| GQA 9q/3kv, head_dim 64 | KV 23 KB/token position | Medium | KV for ctx 160 = 3.7 MB of 8 MiB RDRAM. Sets a context ceiling. |
+| Softmax attention | O(ctx) per layer per token | Low now, grows | 0.4 s at ctx 35; scales linearly with context and runs in FPU. |
+| RMSNorm | 2/layer + final | Low | vrsq-friendly; currently CPU, negligible. |
+| RoPE | per q/k head | Low | Precomputed sin/cos tables. |
+| SiLU gating | exp per FFN element | Low-Medium | 1536 exp/layer/token on FPU; could use table/polynomial. |
+| Group-affine INT4 (g64) | scale+bias per 64 weights | Medium | Per-group dots need an FP epilogue (1.8 s/token measured). Metadata is 6% of bytes. |
+| bf16 KV cache | 2 B/element | Medium | RDRAM capacity limiter; int8 KV is a candidate. |
+
+## 4. Design directions (hypotheses)
+
+1. **Reduce streamed bytes per token, not FLOPs.** Anything that reuses weights already
+   resident in RDRAM is nearly free by comparison:
+   - **Weight-tied / looped depth (recurrent depth):** one ~2-4 MB block kept resident
+     in RDRAM and applied N times. Derived: a 4M-parameter block looped 16x is ~64M MACs
+     (~0.15-0.5 s of RSP time) and ~0 PI traffic per extra loop. This is the best match
+     found so far between model structure and N64 resources.
+   - **Speculative / parallel decoding:** a small resident draft model plus one
+     batched verification pass streams the big model once for k tokens. Prefill already
+     shows batching amortizes streaming (~4.7 s/token for a 34-token batch vs 33.6 s
+     for one token).
+   - **Mixture-of-experts with very few active parameters:** ROM is random-access, so
+     only the selected experts' bytes stream. Needs small experts (hundreds of KB) to
+     keep PI reads efficient.
+   - **Early exit / layer skipping**, with caveats on quality for tiny models.
+2. **Shrink or restructure the vocabulary head.** 8K-16K vocabularies cut the head 3-6x.
+   Alternatives: clustered/hierarchical softmax, or a resident shortlist (n-gram table
+   or top-K candidates) with exact rescoring of only those rows (K x 288 B reads).
+3. **Hardware-friendly quantization.** Per-output-channel scales apply once per row
+   instead of per group (no per-group epilogue); the earlier rowwise INT4 experiment was
+   16% relative RMSE with post-training quantization, so quantization-aware training
+   would be needed. Lower bit widths (3-bit, 2-bit, ternary) cut bytes directly;
+   lane-aligned packing (rows in lanes, 4 nibbles per 16-bit lane) makes unpacking
+   cheap on the RSP.
+4. **Constant-state sequence mixers (SSM/RWKV/conv hybrids)** remove the KV cache and the
+   O(ctx) attention cost, which helps RDRAM budget and long context. They do not by
+   themselves reduce streamed weight bytes, so total parameters still decide speed.
+   LFM2.5-230M (conv + GQA) has 1.7x the parameters of SmolLM2-135M, so expect about
+   1.7x the streaming time unless its conv layers are much cheaper per byte.
+5. **Layer-major batching is natural** for prefill; any scheme that decodes several
+   positions per weight pass (multi-token prediction heads, lookahead) benefits.
+
+## 5. Questions to resolve with experiments
+
+- Is Ares PI throughput limited by `dfs_read` overhead or by the modeled bus timing?
+  (Raw `dma_read_async` microbenchmark; compare with ROM header PI timing fields.)
+- What does a nibble-unpacked vector kernel cost per weight in Ares guest time?
+- How much of the decode step can be overlapped (PI vs RSP vs CPU epilogue)?
+- Real-hardware PI rates with EverDrive X7 / SC64 (not measurable in Ares).
+- Quality/size tradeoffs of 3-bit and per-channel quantization for sub-200M models.
+- Memory cost of KV at longer context (int8 KV, sliding window).
+
+## 6. Candidate checkpoint/architecture comparison (to fill in)
+
+| Candidate | Params | Streamed MB/token @ ~4.5 bit | Recurrence/state | Notes |
+|---|---|---|---|---|
+| SmolLM2-135M-Instruct | 134.5M | 75.6 (measured) | none (KV) | Baseline. |
+| LFM2.5-230M | ~230M | ~130 (derived) | short conv + GQA | Planned comparator. |
+| Looped/weight-tied small LM | resident block | ~0 per extra loop | recurrent depth | No released instruct checkpoint identified yet. |
+| Custom tiny model | design target | design target | design choice | See section 4. |
