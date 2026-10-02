@@ -36,3 +36,13 @@ rspq_block_t *gemv_i4_make_block(const uint8_t *weights_packed,
         ((k & 0xFFFF) << 16) | (rows & 0xFFFF));
     return rspq_block_end();
 }
+
+void gemv_i4_submit(const uint8_t *weights_packed, const int16_t *activation,
+    int32_t *output, uint32_t k, uint32_t rows)
+{
+    rspq_write(gemv_i4_id, GEMV_I4_CMD_RUN,
+        PhysicalAddr(weights_packed) & 0xFFFFFF,
+        PhysicalAddr(activation) & 0xFFFFFF,
+        PhysicalAddr(output) & 0xFFFFFF,
+        ((k & 0xFFFF) << 16) | (rows & 0xFFFF));
+}

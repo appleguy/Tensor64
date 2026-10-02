@@ -14,6 +14,7 @@
 #include "smol_stream_probe.h"
 #include "smol_layer_probe.h"
 #include "smol_block_probe.h"
+#include "smol_decoder.h"
 
 #ifndef T64_MODEL_LIFECYCLE
 #define T64_MODEL_LIFECYCLE 0
@@ -32,6 +33,9 @@
 #endif
 #ifndef T64_MODEL_SMOL_BLOCK_PROBE
 #define T64_MODEL_SMOL_BLOCK_PROBE 0
+#endif
+#ifndef T64_MODEL_SMOL_DECODER
+#define T64_MODEL_SMOL_DECODER 0
 #endif
 #include "swiglu.h"
 
@@ -1402,7 +1406,13 @@ int main(void)
         __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
         get_memory_size(), memory_expanded);
 
-#if T64_MODEL_SMOL_BLOCK_PROBE
+#if T64_MODEL_SMOL_DECODER
+    bool smol_ok = benchmark_smol_decoder();
+    debugf("T64BENCH,SMOL_DECODER_DONE,%d\n", smol_ok);
+    debugf("T64BENCH,DONE\n");
+    fflush(stderr);
+    for (;;) wait_ms(1000);
+#elif T64_MODEL_SMOL_BLOCK_PROBE
     bool block_ok = benchmark_smol_block_probe();
     debugf("T64BENCH,SMOL_BLOCK_PROBE_DONE,%d\n", block_ok);
     debugf("T64BENCH,DONE\n");
