@@ -41,6 +41,27 @@ numeric diagnosis unless the user later asks for it. If a basic sanity check
 reveals a blocker, report it and do only the minimum investigation needed to
 unblock the end-to-end run.
 
+## Goal update (2026-10-02, cloud session)
+
+Supersedes the model order in "Active objective"; all safeguards there still apply
+(no training/distillation, guest vs host vs console numbers kept separate, no per-layer
+numeric diagnosis unless asked). Work now runs in the cloud VM (Ares + libdragon built
+there), not on the Mac.
+
+1. **Done:** end-to-end SmolLM2-135M-Instruct g64 decoder in Ares (branch
+   `smol-e2e-decoder`); vectorized RSP GEMV, streamed-slab prefetch, 33.4 -> 14.6 guest
+   s/token at the default PI timing (PI-bound). 100-token run in progress/recorded in
+   `benchmarks/n64/results/`.
+2. **Next target:** `tiiuae/Falcon-H1-Tiny-90M-Instruct` (hybrid parallel Mamba2 +
+   GQA attention, 24 layers x 512, vocab 32768, ~90M params, ~50 MB streamed/token).
+   Pin a revision, export a pack, add the Mamba2 scan/conv path to the decoder, then
+   baseline and optimize with the same method. LFM2.5-230M is dropped as the comparator;
+   the Falcon-H1-Tiny-90M-Instruct-Curriculum variant is a same-architecture quality
+   comparison. Co-design notes: `docs/N64_ARCHITECTURE_CODESIGN_NOTES_2026-10-02.md`.
+3. **Still open optimizations:** batch prompt positions per weight DMA, cheaper CPU
+   epilogue, vocabulary-head reduction (needs user approval; changes behavior),
+   PI-timing experiments (unvalidated on hardware).
+
 ## Completed state and current evidence
 
 Ares v148 has run the pinned SmolLM2-135M-Instruct causal block implementation
