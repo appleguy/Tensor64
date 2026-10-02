@@ -124,3 +124,27 @@ instruct checkpoints; its quality at 90M is unverified. MobileLLM-R1-140M and
 Gemma-3-270M-it are gated and were not checked (Gemma's 262k vocabulary would dominate).
 Looped/weight-shared models found so far are BabyLM-scale research checkpoints, not
 instruction-tuned.
+
+## 7. Falcon-H1-Tiny-90M optimization plan (derived, pre-baseline; to be replaced by measurements)
+
+Premise: decode is PI-bound (~52 MB/token => ~10 s at 5.2 MB/s) while RSP+CPU are ~1/3 busy,
+so **spend spare compute to buy bytes**; do not make compute cheaper.
+
+Ranked candidates (behavior-neutral first):
+1. **Batched exact verification (speculative decode).** Layer-major P-position passes already stream each
+   slab once for P tokens. A free draft (prompt/self n-gram lookup) verified greedily keeps output identical.
+   Marginal cost per extra position is RSP+CPU (~2-3 s), PI cost ~0, so P~3 balances PI vs compute.
+   Needs Mamba state rollback: shadow-copy per-layer state before the block (2.4 MB; check RDRAM budget).
+   Gain is data-dependent (acceptance rate); measure.
+2. **Pin weights in spare RDRAM** (never re-streamed). Every pinned MB saves ~0.19 s/token. Frees room by
+   int8 KV (KV ~2 MB at ctx 160 -> ~1 MB) and tight buffers; expect 2-3 MB pinned (~4-6%). Behavior-neutral.
+3. **Multi-activation RSP GEMV for prefill.** Prefill re-runs the RSP kernel per position (RSP re-reads and
+   re-unpacks each slab; only PI is amortized). Unpack once, accumulate for several activation vectors
+   (single 48-bit accumulator => separate MAC passes over unpacked rows staged in DMEM). Prefill-only win.
+4. **Lossless code compression: not worth it.** Measured nibble entropy of the g64 INT4 codes is 3.65 bits
+   (vs 4): at most ~8% of code bytes, needs variable-length decode (no gather, scalar-only on RSP). Skip.
+5. Needs user approval (changes behavior): vocab-head reduction/shortlist (head = 16.8M weights, ~19% of
+   bytes; embed table is also the lookup so tied), g128 groups (-5% bytes), mixed 3-bit tensors
+   (out_proj has lower code entropy 3.40, a better 3-bit candidate), PI timing (unvalidated).
+6. Not promising: Mamba scan on RSP (CPU cost ~0.1-0.2 s est., hidden under PI); VQ/codebook weights
+   (needs training); RDP/VI/AI units (no use for this workload).
