@@ -3,7 +3,8 @@
 # Built from libdragon e356bf3 (gcc 16.2.0) and Ares v148 on x86_64 Ubuntu 24.04.
 set -euo pipefail
 D="$(cd "$(dirname "$0")" && pwd)"
-tar -xJf "$D"/n64-toolchain.tar.xz -C /opt
-mkdir -p /home/user/ares-build && tar -xJf "$D"/ares-rundir.tar.xz -C /home/user/ares-build
+command -v zstd >/dev/null || apt-get install -y -qq zstd >/dev/null
+zstd -dc --long=27 "$D"/n64-toolchain.tar.zst | tar -x -C /opt
+mkdir -p /home/user/ares-build && zstd -dc "$D"/ares-rundir.tar.zst | tar -x -C /home/user/ares-build
 echo "restored /opt/n64 and /home/user/ares-build/rundir"
 echo "also needed: apt xvfb libsdl2/gtk runtime libs for Ares (see docs/HANDOFF_FALCON_H1_2026-10-02.md)"
