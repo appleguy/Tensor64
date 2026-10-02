@@ -158,3 +158,25 @@ Ranked candidates (behavior-neutral first):
 - **Parked, awaiting user approval (behavior-changing):** vocab-head shortlist/reduction, g128 groups,
   mixed 3-bit tensors (out_proj entropy 3.40 bits/code is the best candidate), PI timing. Keep documenting
   ideas here; do not implement.
+
+## 8. Falcon-H1-Tiny-90M measurements (Ares guest, 1-token prompt, default PI timing)
+
+| Step | guest s/token | notes |
+|---|---|---|
+| Baseline (bf16 KV, double-buffered prefetch) | 10.14 | 51.2 MB/token; PI-bound; RSP 1.07, epilogue 1.16, attn+Mamba 0.96, DMA wait 6.6 |
+| + int8 KV | (RDRAM only) | frees ~0.9 MB |
+| + pin 5 head slabs (1.47 MB resident) | 9.87 | 49.8 MB/token; same tokens |
+| + PI-interrupt-chained ring streamer | **9.51** | PI completion IRQ issues the next slab into a byte ring; 5.23 MB/s sustained |
+
+- Raw PI rate (back-to-back DMAs, idle CPU/RSP) is 5.19 MB/s at any DMA size 16 KB-480 KB: PI cost is pure
+  bytes x 0.193 s/MB; DMA size and slab shape do not matter. With the ring, decode is at the bus ceiling.
+- RDRAM: heap_used 7.98 MB of 8 MiB after pinning (0.4 MB spare).
+- The PI allows one DMA at a time, so "prefetch depth" is only useful if the next DMA is issued by the
+  completion interrupt (CPU latency otherwise idles the bus ~3%).
+- Behavior-neutral decode is now at the byte floor: further decode speedups need fewer bytes. Candidates needing
+  approval: vocab head (18%), g128 (-5%), 3-bit out_proj/other tensors, 8-bit group scale/bias (metadata is
+  11% of bytes), contextual FFN group skipping (gate first, then read only the up/down groups with energy;
+  ROM is random access), PI timing.
+- CPU work (3.5 s/token) is hidden under PI during decode but dominates prefill. Mamba state update is ~1.2 M
+  elements/token at ~75 cycles each (VR4300 FP is slow): an RSP fixed-point scan (lanes over the 64-wide
+  state, per-row scale from a recurrence bound) is estimated ~100x cheaper. Needs output-level coherence check.

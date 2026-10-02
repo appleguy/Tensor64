@@ -179,6 +179,9 @@ static uint64_t sd_now64(void)
 
 /* Head slabs [0, T64_FALCON_PIN_SLABS) stay resident in RDRAM (read from ROM once at init)
  * and are skipped by the streaming pipeline. Behavior-neutral; trades RDRAM for PI bytes. */
+#ifndef T64_FALCON_RING
+#define T64_FALCON_RING 1 /* interrupt-chained PI ring streamer (N64 builds) */
+#endif
 #ifndef T64_FALCON_PIN_SLABS
 #define T64_FALCON_PIN_SLABS 0u
 #endif
@@ -257,12 +260,22 @@ static void *sd_alloc(size_t bytes)
     return memalign(16, (bytes + 15u) & ~(size_t)15u);
 }
 
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+static void sd_ring_pause(void);
+static void sd_ring_resume(void);
+#else
+#define sd_ring_pause() ((void)0)
+#define sd_ring_resume() ((void)0)
+#endif
+
 static bool sd_rom_read(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
 {
     sd_now64();
     uint32_t t0 = TICKS_READ();
+    sd_ring_pause();
     bool ok = dfs_seek(s->rom, (int)offset, SEEK_SET) == DFS_ESUCCESS &&
         dfs_read(dst, 1, (int)bytes, s->rom) == (int)bytes;
+    sd_ring_resume();
     s->prof.dma += TICKS_READ() - t0;
     s->prof.bytes += bytes;
     return ok;
@@ -284,6 +297,126 @@ static void sd_cursor_advance(const sd_t *s, sd_cursor_t *c)
     }
 }
 
+/* ---- interrupt-chained PI ring streamer (N64 only) ------------------------
+ * The PI runs one DMA at a time; with a single prefetch in flight the cartridge bus idles whenever
+ * the CPU is late issuing the next slab. Here the PI-completion interrupt itself issues the next
+ * slab of the cyclic weight sequence into a byte ring, so the bus stays saturated while CPU and RSP
+ * compute. The CPU only releases slabs (implicitly, on the next acquire). */
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+#define SD_RQ 64u
+#define SD_PI_REG(o) (*(volatile uint32_t *)(0xA4600000u + (o)))
+static struct {
+    sd_t *s;
+    uint8_t *base;
+    uint32_t size, prod_off, used;
+    uint32_t off[SD_RQ], len[SD_RQ], alloc[SD_RQ], t[SD_RQ], slab[SD_RQ];
+    volatile uint32_t issued, done, cons;
+    volatile bool inflight, paused;
+    bool held;
+    sd_cursor_t cur;
+} sd_ring;
+
+static void sd_ring_pump(void)
+{
+    if (sd_ring.paused || sd_ring.inflight || (SD_PI_REG(0x10) & 3u)) return;
+    sd_t *s = sd_ring.s;
+    const sd_tensor_t *T = &s->tensors[sd_ring.cur.t];
+    uint32_t len = T->slab_bytes, waste = 0, off = sd_ring.prod_off;
+    if (off + len > sd_ring.size) { waste = sd_ring.size - off; off = 0; }
+    if (sd_ring.used + waste + len > sd_ring.size) return;
+    uint32_t i = sd_ring.issued % SD_RQ;
+    sd_ring.off[i] = off; sd_ring.len[i] = len; sd_ring.alloc[i] = waste + len;
+    sd_ring.t[i] = sd_ring.cur.t; sd_ring.slab[i] = sd_ring.cur.slab;
+    sd_ring.used += waste + len;
+    sd_ring.prod_off = off + len == sd_ring.size ? 0u : off + len;
+    uint8_t *dst = sd_ring.base + off;
+    data_cache_hit_invalidate(dst, len);
+    SD_PI_REG(0x00) = (uint32_t)dst & 0x1FFFFFFFu;
+    SD_PI_REG(0x04) = (sd_pi_base + T->offset + sd_ring.cur.slab * T->slab_bytes) & 0x1FFFFFFFu;
+    ++sd_ring.issued;
+    sd_ring.inflight = true;
+    sd_cursor_advance(s, &sd_ring.cur);
+    s->prof.bytes += len;
+    SD_PI_REG(0x0C) = len - 1u; /* ROM -> RDRAM, starts the DMA */
+}
+
+static void sd_ring_irq(void)
+{
+    SD_PI_REG(0x10) = 2u; /* clear PI interrupt */
+    if (sd_ring.inflight) {
+        sd_ring.inflight = false;
+        ++sd_ring.done;
+    }
+    sd_ring_pump();
+}
+
+static void sd_ring_init(sd_t *s, void *base, uint32_t size)
+{
+    sd_ring.s = s;
+    sd_ring.base = base;
+    sd_ring.size = size;
+    register_PI_handler(sd_ring_irq);
+    set_PI_interrupt(1);
+}
+
+static void sd_ring_pause(void)
+{
+    if (!sd_ring.s) return;
+    disable_interrupts();
+    sd_ring.paused = true;
+    enable_interrupts();
+    while (sd_ring.inflight) { }
+    while (SD_PI_REG(0x10) & 3u) { }
+}
+
+static void sd_ring_resume(void)
+{
+    if (!sd_ring.s) return;
+    disable_interrupts();
+    sd_ring.paused = false;
+    sd_ring_pump();
+    enable_interrupts();
+}
+
+static void sd_ring_reset(uint32_t tensor, uint32_t slab)
+{
+    sd_ring_pause();
+    disable_interrupts();
+    sd_ring.issued = sd_ring.done = sd_ring.cons = 0;
+    sd_ring.prod_off = sd_ring.used = 0;
+    sd_ring.held = false;
+    sd_ring.cur.t = tensor;
+    sd_ring.cur.slab = slab;
+    sd_ring.paused = false;
+    enable_interrupts();
+}
+
+static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
+{
+    if (tensor == 0 && slab < s->pin_slabs)
+        return s->pin + (size_t)slab * s->tensors[0].slab_bytes;
+    sd_now64(); /* keeps the 64-bit tick extension from missing a 32-bit wrap */
+    uint32_t t0 = TICKS_READ();
+    disable_interrupts();
+    if (sd_ring.held) {
+        sd_ring.used -= sd_ring.alloc[sd_ring.cons % SD_RQ];
+        ++sd_ring.cons;
+        sd_ring.held = false;
+    }
+    bool match = sd_ring.cons < sd_ring.issued
+        ? (sd_ring.t[sd_ring.cons % SD_RQ] == tensor && sd_ring.slab[sd_ring.cons % SD_RQ] == slab)
+        : (sd_ring.cur.t == tensor && sd_ring.cur.slab == slab);
+    enable_interrupts();
+    if (!match) sd_ring_reset(tensor, slab);
+    disable_interrupts();
+    sd_ring_pump();
+    enable_interrupts();
+    while (sd_ring.done <= sd_ring.cons) { }
+    sd_ring.held = true;
+    s->prof.dma += TICKS_READ() - t0;
+    return sd_ring.base + sd_ring.off[sd_ring.cons % SD_RQ];
+}
+#else
 static void sd_fetch_start(sd_t *s, uint32_t buf)
 {
     const sd_tensor_t *T = &s->tensors[s->fetch.t];
@@ -315,6 +448,8 @@ static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
     sd_fetch_start(s, cur ^ 1u);
     return s->slab[cur];
 }
+
+#endif
 
 /* ---- tensors ------------------------------------------------------------ */
 
@@ -773,8 +908,8 @@ static bool sd_load(sd_t *s)
 static bool sd_allocate(sd_t *s)
 {
     const size_t P = s->max_prompt;
-    s->slab[0] = sd_alloc(SD_SLAB_BYTES);
-    s->slab[1] = sd_alloc(SD_SLAB_BYTES);
+    s->slab[0] = sd_alloc(2u * SD_SLAB_BYTES); /* double buffer, or the PI ring */
+    s->slab[1] = s->slab[0] + SD_SLAB_BYTES;
     s->act = malloc_uncached(P * SD_SSM_DIM * sizeof(int16_t));
     s->dots = sd_alloc(SD_DOTS * sizeof(int32_t));
     s->gsum = sd_alloc(P * SD_MAX_GROUPS * sizeof(int32_t));
@@ -971,9 +1106,32 @@ bool benchmark_falcon_decoder(void)
         }
         s->prof.bytes = 0;
     }
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+    sd_ring_init(s, s->slab[0], 2u * SD_SLAB_BYTES);
+    sd_ring_reset(1u, 0u);
+#endif
     debugf("T64BENCH,SMOL_INIT,ctx=%u,max_prompt=%" PRIu32 ",heap_used=%" PRIu32
         ",rdram=%" PRIu32 "\n", (unsigned)T64_SMOL_MAX_CTX, s->max_prompt,
         sd_heap_used(), (uint32_t)get_memory_size());
+#if defined(T64_FALCON_PIBENCH) && !defined(T64_NATIVE_SMOL)
+    /* raw ROM->RDRAM streaming rate, back-to-back DMAs of a fixed size (idle CPU/RSP) */
+    {
+        static const uint32_t sizes[] = {16384u, 65536u, 262144u, 491520u};
+        for (uint32_t k = 0; k < 4u; ++k) {
+            uint32_t len = sizes[k], n = (8u << 20) / len;
+            uint64_t t0 = sd_now64();
+            for (uint32_t i = 0; i < n; ++i) {
+                sd_stream_begin(s->slab[0], s->tensors[1].offset + (i & 3u) * 4096u, len);
+                sd_stream_wait();
+            }
+            uint64_t dt = sd_now64() - t0;
+            sd_logf("T64BENCH,PIBENCH,len=%u,total_bytes=%u,ticks=%llu\n", (unsigned)len,
+                (unsigned)(n * len), SD_U64(dt));
+        }
+        debugf("T64BENCH,SMOL_RUN_DONE,1\n");
+        return true;
+    }
+#endif
 #if T64_SMOL_INTERACTIVE && !defined(T64_NATIVE_SMOL)
     joypad_init();
     uint32_t sel = 0;

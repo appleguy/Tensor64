@@ -17,6 +17,6 @@ S=$(date +%s)
 until strings $D/$NAME.ram 2>/dev/null | grep -q "SMOL_RUN_DONE\|SMOL_ERROR"; do
   sleep 5; [ $(( $(date +%s) - S )) -gt $TMO ] && { echo TIMEOUT; break; }
 done
-pkill -f "bin/ares"
+pkill -f "[b]in/ares .*$NAME.z64"
 echo "wall_s=$(( $(date +%s) - S ))"
 strings -n 4 $D/$NAME.ram | cut -c1-500
