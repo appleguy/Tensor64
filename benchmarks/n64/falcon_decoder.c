@@ -177,6 +177,12 @@ static uint64_t sd_now64(void)
     return hi | now;
 }
 
+/* Head slabs [0, T64_FALCON_PIN_SLABS) stay resident in RDRAM (read from ROM once at init)
+ * and are skipped by the streaming pipeline. Behavior-neutral; trades RDRAM for PI bytes. */
+#ifndef T64_FALCON_PIN_SLABS
+#define T64_FALCON_PIN_SLABS 0u
+#endif
+
 typedef struct {
     uint32_t t, slab;
 } sd_cursor_t;
@@ -187,6 +193,8 @@ typedef struct {
     float rope_theta, eps;
     uint32_t tok_off, prompt_off, prompt_count, max_prompt, vocab;
     uint8_t *slab[2];       /* double-buffered weight slabs */
+    uint8_t *pin;           /* resident head slabs */
+    uint32_t pin_slabs;
     sd_cursor_t fetch;      /* next slab the streaming pipeline will request */
     uint32_t ready;         /* buffer holding the slab requested next */
     bool streaming;         /* a prefetch is in flight */
@@ -269,6 +277,10 @@ static void sd_cursor_advance(const sd_t *s, sd_cursor_t *c)
     if (++c->slab < s->tensors[c->t].slab_count) return;
     c->slab = 0;
     c->t = c->t == 0 ? 1u : (c->t == SD_TENSORS - 1u ? 0u : c->t + 1u);
+    if (c->t == 0) {
+        if (s->pin_slabs >= s->tensors[0].slab_count) c->t = 1u;
+        else c->slab = s->pin_slabs;
+    }
 }
 
 static void sd_fetch_start(sd_t *s, uint32_t buf)
@@ -282,6 +294,8 @@ static void sd_fetch_start(sd_t *s, uint32_t buf)
 
 static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
 {
+    if (tensor == 0 && slab < s->pin_slabs)
+        return s->pin + (size_t)slab * s->tensors[0].slab_bytes;
     sd_now64(); /* keeps the 64-bit tick extension from missing a 32-bit wrap */
     uint32_t t0 = TICKS_READ();
     if (s->streaming && (s->fetch.t != tensor || s->fetch.slab != slab)) {
@@ -919,6 +933,17 @@ bool benchmark_falcon_decoder(void)
     memset(s, 0, sizeof(*s));
     if (!sd_load(s) || !sd_allocate(s)) return false;
     sd_gemv_init();
+    s->pin_slabs = T64_FALCON_PIN_SLABS < s->tensors[0].slab_count ?
+        T64_FALCON_PIN_SLABS : s->tensors[0].slab_count;
+    if (s->pin_slabs) {
+        uint32_t sb = s->tensors[0].slab_bytes;
+        s->pin = sd_alloc((size_t)s->pin_slabs * sb);
+        if (!s->pin || !sd_rom_read(s, s->tensors[0].offset, s->pin, s->pin_slabs * sb)) {
+            sd_log_err("pin_failed", s->pin_slabs);
+            return false;
+        }
+        s->prof.bytes = 0;
+    }
     debugf("T64BENCH,SMOL_INIT,ctx=%u,max_prompt=%" PRIu32 ",heap_used=%" PRIu32
         ",rdram=%" PRIu32 "\n", (unsigned)T64_SMOL_MAX_CTX, s->max_prompt,
         sd_heap_used(), (uint32_t)get_memory_size());
