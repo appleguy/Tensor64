@@ -106,11 +106,21 @@ RSP/CPU work. After that, streaming bytes per token is the hard floor.
 - Quality/size tradeoffs of 3-bit and per-channel quantization for sub-200M models.
 - Memory cost of KV at longer context (int8 KV, sliding window).
 
-## 6. Candidate checkpoint/architecture comparison (to fill in)
+## 6. Candidate checkpoints (configs read from Hugging Face; bytes are derived at ~4.5 bit/weight)
 
-| Candidate | Params | Streamed MB/token @ ~4.5 bit | Recurrence/state | Notes |
-|---|---|---|---|---|
-| SmolLM2-135M-Instruct | 134.5M | 75.6 (measured) | none (KV) | Baseline. |
-| LFM2.5-230M | ~230M | ~130 (derived) | short conv + GQA | Planned comparator. |
-| Looped/weight-tied small LM | resident block | ~0 per extra loop | recurrent depth | No released instruct checkpoint identified yet. |
-| Custom tiny model | design target | design target | design choice | See section 4. |
+| Candidate | Params | Layers x width | Vocab (head share) | Sequence mixer | Streamed MB/token | Guest s/token at 5.2 MB/s |
+|---|---|---|---|---|---|---|
+| SmolLM2-135M-Instruct | 134.5M | 30 x 576 | 49152 (21%) | GQA attention | 75.6 (measured) | 14.6 (measured) |
+| Falcon-H1-Tiny-90M-Instruct | ~90M | 24 x 512 | 32768 (~19%) | parallel Mamba2 + GQA per layer | ~50 | ~9.7 |
+| LFM2.5-230M | ~230M | 14 x 1024 | 65536 (~29%) | short conv + GQA | ~130 | ~25 |
+| Qwen3.5-0.8B | ~0.8B | 24 x 1024 | 248320 (~32%, 254M) | 18 Gated DeltaNet + 6 full attention | ~450 | ~87 |
+
+Reading: at a fixed PI rate, speed tracks parameter count, so architecture matters mostly
+through (1) the vocabulary-head share, (2) constant-size recurrent state vs a growing KV
+cache, and (3) the cost of the non-matmul ops (scan, conv, softmax). Qwen3.5-0.8B has the
+most interesting mixer (3:1 linear/full attention) but its 254M-parameter tied head alone
+exceeds the whole SmolLM2 model. Falcon-H1-Tiny-90M is the best fit among released
+instruct checkpoints; its quality at 90M is unverified. MobileLLM-R1-140M and
+Gemma-3-270M-it are gated and were not checked (Gemma's 262k vocabulary would dominate).
+Looped/weight-shared models found so far are BabyLM-scale research checkpoints, not
+instruction-tuned.
