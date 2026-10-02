@@ -96,6 +96,7 @@ static void sd_logf(const char *fmt, ...)
 #endif
 
 #define SD_FILE "model_weights.bin"
+#define SD_EPI_TILE 64u /* rows per epilogue tile; divides every slab_rows */
 #define SD_HID 576u
 #define SD_FFN 1536u
 #define SD_LAYERS 30u
@@ -124,6 +125,12 @@ static void sd_logf(const char *fmt, ...)
 #endif
 #ifndef T64_SMOL_INTERACTIVE
 #define T64_SMOL_INTERACTIVE 0
+#endif
+#ifndef T64_SMOL_PI_PWD
+#define T64_SMOL_PI_PWD -1 /* experiment: PI domain-1 pulse width (-1 = leave header default) */
+#endif
+#ifndef T64_SMOL_PI_RLS
+#define T64_SMOL_PI_RLS -1
 #endif
 #ifndef T64_SMOL_PROMPT_TRUNC
 #define T64_SMOL_PROMPT_TRUNC 64u /* benchmark aid: cap prompt length (1 = single-token prefill) */
@@ -323,21 +330,29 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
     uint32_t t1 = TICKS_READ();
     s->prof.rsp += t1 - t0;
 
+    /* Epilogue: out[r] = ascale * sum_g (scale*dot + bias*gsum). Row tiles keep the
+     * accumulators, metadata and dot streams small enough for the 8 KB D-cache. */
     const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
     const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
-    float ascale = s->ascale[p];
-    for (uint32_t r = 0; r < S; ++r) {
-        const uint32_t blk = (r >> 3) * 16u + (r & 7u);
-        float acc = 0.0f;
+    const float ascale = s->ascale[p];
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
         for (uint32_t g = 0; g < groups; ++g) {
-            uint32_t m = SD_META(meta[(size_t)r * groups + g]);
-            float scale = sd_bits_f32(m & 0xFFFF0000u);
-            float bias = sd_bits_f32(m << 16);
-            const uint16_t *d = s->dots + (size_t)g * S * 2u + blk;
-            int32_t dot = (int32_t)(((uint32_t)d[8] << 16) | d[0]);
-            acc += scale * (float)dot + bias * (float)gs[g];
+            const uint32_t *mg = meta + (size_t)g * S + r0;
+            const uint16_t *dg = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
+            const float gsum = (float)gs[g];
+            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                for (uint32_t j = 0; j < 8; ++j) {
+                    uint32_t m = SD_META(mg[i + j]);
+                    int32_t dot = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                    acc[i + j] += sd_bits_f32(m & 0xFFFF0000u) * (float)dot +
+                        sd_bits_f32(m << 16) * gsum;
+                }
+                dg += 16;
+            }
         }
-        out[r] = acc * ascale;
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
     }
     s->prof.epi += TICKS_READ() - t1;
 }
@@ -493,8 +508,9 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
     uint32_t base = T->offset + slab * T->slab_bytes;
     uint32_t meta[16] __attribute__((aligned(16)));
     uint8_t blk[256] __attribute__((aligned(16)));
-    if (!sd_rom_read(s, base + T->code_bytes + row * groups * 4u, meta, groups * 4u))
-        return false;
+    for (uint32_t g = 0; g < groups; ++g)
+        if (!sd_rom_read(s, base + T->code_bytes + (g * T->slab_rows + row) * 4u, &meta[g], 4u))
+            return false;
     for (uint32_t g = 0; g < groups; ++g) {
         if (!sd_rom_read(s, base + g * T->slab_rows * 32u + (row >> 3) * 256u, blk, 256u))
             return false;
@@ -546,10 +562,16 @@ static bool sd_load(sd_t *s)
     int handle = dfs_open(SD_FILE);
     if (handle < 0) { sd_log_err("open_failed", (uint32_t)handle); return false; }
     s->rom = (uint32_t)handle;
+#if !defined(T64_NATIVE_SMOL) && (T64_SMOL_PI_PWD >= 0 || T64_SMOL_PI_RLS >= 0)
+    /* PI_BSD_DOM1_PWD / RLS. Faster-than-header timings are not validated on physical
+     * consoles or flashcarts; this only changes what the emulator's PI model does. */
+    if (T64_SMOL_PI_PWD >= 0) *(volatile uint32_t *)0xA4600018 = (uint32_t)T64_SMOL_PI_PWD;
+    if (T64_SMOL_PI_RLS >= 0) *(volatile uint32_t *)0xA4600020 = (uint32_t)T64_SMOL_PI_RLS;
+#endif
     sd_pi_base = (dfs_rom_addr(SD_FILE) | 0x10000000u) & 0x1FFFFFFFu;
     uint8_t *hdr = sd_alloc(256);
     if (!hdr || dfs_read(hdr, 1, 256, s->rom) != 256 ||
-        memcmp(hdr, "T64SMF02", 8) != 0 || sd_be32(hdr + 8) != 1u) {
+        memcmp(hdr, "T64SMF03", 8) != 0 || sd_be32(hdr + 8) != 1u) {
         sd_log_err("bad_header", 0);
         return false;
     }
@@ -773,9 +795,12 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         if (!sd_head_greedy(s, s->h, &tok, &logit)) { sd_log_err("head_failed", pos); return false; }
         uint64_t te = sd_now64();
         last_ticks = (uint32_t)(te - ts);
-        sd_prof_log("SMOL_STEP", generated, &a, &s->prof, te - ts, sd_heap_used());
-        debugf("T64BENCH,SMOL_STEP_SPLIT,n=%" PRIu32 ",fwd=%llu,head=%llu\n",
-            generated, SD_U64(tf - ts), SD_U64(te - tf));
+        /* the 32 KB SRAM log cannot hold 100 full step records: keep every 10th */
+        if (generated <= 2u || generated % 10u == 0u) {
+            sd_prof_log("SMOL_STEP", generated, &a, &s->prof, te - ts, sd_heap_used());
+            debugf("T64BENCH,SMOL_STEP_SPLIT,n=%" PRIu32 ",fwd=%llu,head=%llu\n",
+                generated, SD_U64(tf - ts), SD_U64(te - tf));
+        }
         ++pos;
     }
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
