@@ -10,4 +10,8 @@ void gemv_i4_init(void);
 rspq_block_t *gemv_i4_make_block(const uint8_t *weights_packed,
     const int16_t *activation, int32_t *output, uint32_t k, uint32_t rows);
 
+/* Enqueue one GEMV directly (no block build); caller rspq_wait()s. */
+void gemv_i4_submit(const uint8_t *weights_packed, const int16_t *activation,
+    int32_t *output, uint32_t k, uint32_t rows);
+
 #endif
