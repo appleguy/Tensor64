@@ -15,6 +15,7 @@
 #include "smol_layer_probe.h"
 #include "smol_block_probe.h"
 #include "smol_decoder.h"
+#include "falcon_decoder.h"
 
 #ifndef T64_MODEL_LIFECYCLE
 #define T64_MODEL_LIFECYCLE 0
@@ -33,6 +34,9 @@
 #endif
 #ifndef T64_MODEL_SMOL_BLOCK_PROBE
 #define T64_MODEL_SMOL_BLOCK_PROBE 0
+#endif
+#ifndef T64_MODEL_FALCON_DECODER
+#define T64_MODEL_FALCON_DECODER 0
 #endif
 #ifndef T64_MODEL_SMOL_DECODER
 #define T64_MODEL_SMOL_DECODER 0
@@ -1406,7 +1410,13 @@ int main(void)
         __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
         get_memory_size(), memory_expanded);
 
-#if T64_MODEL_SMOL_DECODER
+#if T64_MODEL_FALCON_DECODER
+    bool falcon_ok = benchmark_falcon_decoder();
+    debugf("T64BENCH,FALCON_DECODER_DONE,%d\n", falcon_ok);
+    debugf("T64BENCH,DONE\n");
+    fflush(stderr);
+    for (;;) wait_ms(1000);
+#elif T64_MODEL_SMOL_DECODER
     bool smol_ok = benchmark_smol_decoder();
     debugf("T64BENCH,SMOL_DECODER_DONE,%d\n", smol_ok);
     debugf("T64BENCH,DONE\n");
