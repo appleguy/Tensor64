@@ -45,20 +45,31 @@ static int dfs_read(void *b, int sz, int n, uint32_t h) { (void)h; return (int)f
 static uint32_t get_memory_size(void) { return 8u << 20; }
 static void sys_get_heap_stats(heap_stats_t *s) { s->total = 8u << 20; s->used = 0; }
 
+static uint32_t sd_pi_base;
+static uint32_t dfs_rom_addr(const char *n) { (void)n; return 0; }
+static void sd_stream_begin(void *dst, uint32_t off, uint32_t len)
+{
+    fseek(sd_native_rom, (long)off, SEEK_SET);
+    if (fread(dst, 1, len, sd_native_rom) != len) abort();
+}
+static void sd_stream_wait(void) {}
 static void sd_gemv_init(void) {}
 static void sd_gemv_wait(void) {}
-static void sd_gemv_submit(const uint8_t *w, const int16_t *a, int32_t *o, uint32_t rows)
+static void sd_invalidate(void *p, size_t n) { (void)p; (void)n; }
+/* Reference for the vectorized RSP kernel: same block layout in, same planar lo/hi out. */
+static void sd_gemv_submit(const uint8_t *w, const int16_t *a, uint16_t *o, uint32_t rows)
 {
-    for (uint32_t r = 0; r < rows; ++r) {
-        int32_t acc = 0;
-        const uint8_t *row = w + (size_t)r * 32u;
-        for (uint32_t i = 0; i < 32u; ++i) {
-            int lo = row[i] & 0xF, hi = row[i] >> 4;
-            if (lo >= 8) lo -= 16;
-            if (hi >= 8) hi -= 16;
-            acc += lo * a[2 * i] + hi * a[2 * i + 1];
+    for (uint32_t blk = 0; blk < rows / 8u; ++blk)
+        for (uint32_t r = 0; r < 8u; ++r) {
+            int32_t acc = 0;
+            for (uint32_t j = 0; j < 16u; ++j) {
+                const uint8_t *lane = w + (size_t)blk * 256u + j * 16u + r * 2u;
+                uint32_t word = ((uint32_t)lane[0] << 8) | lane[1];
+                for (uint32_t k = 0; k < 4u; ++k)
+                    acc += (int32_t)((word >> (4u * k)) & 0xFu) * a[4u * j + k];
+            }
+            o[blk * 16u + r] = (uint16_t)((uint32_t)acc & 0xFFFFu);
+            o[blk * 16u + 8u + r] = (uint16_t)((uint32_t)acc >> 16);
         }
-        o[r] = acc;
-    }
 }
 #endif
