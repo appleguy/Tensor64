@@ -43,24 +43,25 @@ unblock the end-to-end run.
 
 ## Goal update (2026-10-02, cloud session)
 
-Supersedes the model order in "Active objective"; all safeguards there still apply
-(no training/distillation, guest vs host vs console numbers kept separate, no per-layer
-numeric diagnosis unless asked). Work now runs in the cloud VM (Ares + libdragon built
-there), not on the Mac.
+Supersedes the model order in "Active objective"; the safeguards there still apply (no
+training/distillation, guest vs host vs console numbers kept separate, no per-layer numeric
+diagnosis unless asked). Work runs in the cloud VM (Ares + libdragon built there), not on the Mac.
 
-1. **Done:** end-to-end SmolLM2-135M-Instruct g64 decoder in Ares (branch
-   `smol-e2e-decoder`); vectorized RSP GEMV, streamed-slab prefetch, 33.4 -> 14.6 guest
-   s/token at the default PI timing (PI-bound). 100-token run in progress/recorded in
-   `benchmarks/n64/results/`.
-2. **Next target:** `tiiuae/Falcon-H1-Tiny-90M-Instruct` (hybrid parallel Mamba2 +
-   GQA attention, 24 layers x 512, vocab 32768, ~90M params, ~50 MB streamed/token).
-   Pin a revision, export a pack, add the Mamba2 scan/conv path to the decoder, then
-   baseline and optimize with the same method. LFM2.5-230M is dropped as the comparator;
-   the Falcon-H1-Tiny-90M-Instruct-Curriculum variant is a same-architecture quality
-   comparison. Co-design notes: `docs/N64_ARCHITECTURE_CODESIGN_NOTES_2026-10-02.md`.
-3. **Still open optimizations:** batch prompt positions per weight DMA, cheaper CPU
-   epilogue, vocabulary-head reduction (needs user approval; changes behavior),
-   PI-timing experiments (unvalidated on hardware).
+**Current goal:** run `tiiuae/Falcon-H1-Tiny-90M-Instruct` (rev
+`e6389502a0b12cd8da894b395ba5bf7436873b16`; hybrid parallel Mamba2 + GQA attention, 24 layers x 512,
+vocab 32768, ~90M params, ~50 MB streamed/token) end to end in Ares, record a baseline (generated
+text, guest time per token, prefill, RDRAM, weight movement), then profile and optimize the largest
+bottleneck. SmolLM2-135M-Instruct is finished and archived (below); LFM2.5-230M is dropped. Co-design
+observations are kept in `docs/N64_ARCHITECTURE_CODESIGN_NOTES_2026-10-02.md`.
+
+**Archived: SmolLM2-135M-Instruct** (branch `smol-e2e-decoder`, results in
+`benchmarks/n64/results/cloud-ares-smollm2-g64-100tok-gravity.md`): complete end-to-end 100-token
+Ares run; decode 33.4 -> 14.6 guest s/token (vectorized rows-in-lanes RSP GEMV, double-buffered
+slab streaming, group-major epilogue), PI-bound at the default timing; prefill ~109 s for 34 tokens.
+
+**Open optimization ideas (apply to Falcon after the baseline):** batch prompt positions per weight
+DMA, cheaper CPU epilogue, vocabulary-head reduction (needs user approval; changes behavior),
+PI-timing experiments (unvalidated on hardware).
 
 ## Completed state and current evidence
 

@@ -259,6 +259,7 @@ static void sd_fetch_start(sd_t *s, uint32_t buf)
 
 static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
 {
+    sd_now64(); /* keeps the 64-bit tick extension from missing a 32-bit wrap */
     uint32_t t0 = TICKS_READ();
     if (s->streaming && (s->fetch.t != tensor || s->fetch.slab != slab)) {
         sd_stream_wait();       /* out-of-order request: drop the prefetch */
