@@ -8,3 +8,5 @@ zstd -dc --long=27 "$D"/n64-toolchain.tar.zst | tar -x -C /opt
 mkdir -p /home/user/ares-build && zstd -dc "$D"/ares-rundir.tar.zst | tar -x -C /home/user/ares-build
 echo "restored /opt/n64 and /home/user/ares-build/rundir"
 echo "also needed: apt xvfb libsdl2/gtk runtime libs for Ares (see docs/HANDOFF_FALCON_H1_2026-10-02.md)"
+mkdir -p /home/user/data/falcon && zstd -dqf "$D"/falcon-h1-tiny-90m-g64.t64f.zst -o /home/user/data/falcon/falcon-h1-tiny-90m-g64.t64f
+sha256sum /home/user/data/falcon/falcon-h1-tiny-90m-g64.t64f   # expect 4f52583b...f00237
