@@ -54,6 +54,10 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 #define T64_FALCON_FINE_PROFILE 0
 #endif
 
+#ifndef T64_FALCON_MAMBA_OPT
+#define T64_FALCON_MAMBA_OPT 0
+#endif
+
 #if T64_FALCON_FAST_EXP || T64_FALCON_FAST_SILU
 #include "falcon_luts.h"
 #endif
@@ -1542,10 +1546,18 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
             } else {
                 scales[row] = 0.0f;
             }
+#if T64_FALCON_MAMBA_OPT
+            uint32_t rc_word = ((uint32_t)(uint16_t)r_q15 << 16) | (uint16_t)c_q15;
+            ((uint32_t *)s->mamba_rc)[row] = rc_word;
+#else
             s->mamba_rc[row * 2u + 0u] = r_q15;
             s->mamba_rc[row * 2u + 1u] = c_q15;
+#endif
         }
     }
+#if T64_FALCON_MAMBA_OPT
+    data_cache_hit_writeback(s->mamba_rc, SD_SSM_HEADS * SD_SSM_HD * 2u * sizeof(int16_t));
+#endif
 #if T64_FALCON_FINE_PROFILE
     uint32_t t_scan0 = TICKS_READ();
     s->prof.mamba_prep += t_scan0 - t0;
@@ -1554,6 +1566,10 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
     /* Submit layer Mamba scan to RSP */
     mamba_scan_submit(st, s->mamba_bc, s->mamba_rc, s->mamba_dots, SD_SSM_HEADS * SD_SSM_HD);
     rspq_wait();
+
+#if T64_FALCON_MAMBA_OPT
+    data_cache_hit_invalidate(s->mamba_dots, SD_SSM_HEADS * SD_SSM_HD * sizeof(int32_t));
+#endif
 
 #if T64_FALCON_FINE_PROFILE
     uint32_t t_gate0 = TICKS_READ();
@@ -2440,8 +2456,13 @@ static bool sd_allocate(sd_t *s)
     if (!s->ssm_scale) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
 #ifndef T64_NATIVE_SMOL
     s->mamba_bc = malloc_uncached(2u * SD_SSM_N * sizeof(int16_t));
+#if T64_FALCON_MAMBA_OPT
+    s->mamba_rc = sd_alloc(SD_SSM_HEADS * SD_SSM_HD * 2u * sizeof(int16_t));
+    s->mamba_dots = sd_alloc(SD_SSM_HEADS * SD_SSM_HD * sizeof(int32_t));
+#else
     s->mamba_rc = malloc_uncached(SD_SSM_HEADS * SD_SSM_HD * 2u * sizeof(int16_t));
     s->mamba_dots = malloc_uncached(SD_SSM_HEADS * SD_SSM_HD * sizeof(int32_t));
+#endif
     if (!s->mamba_bc || !s->mamba_rc || !s->mamba_dots) {
         sd_log_err("allocation_failed", (uint32_t)P);
         return false;
