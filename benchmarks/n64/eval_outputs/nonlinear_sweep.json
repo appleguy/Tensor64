@@ -1,0 +1,350 @@
+{
+  "sweep": "nonlinear_approximations",
+  "results": [
+    {
+      "name": "silu_lut_256",
+      "max_function_error": 0.002679,
+      "rms_function_error": 0.000631,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0153,
+          "cosine_sim": 0.9999,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0199,
+          "cosine_sim": 0.9998,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.5008,
+          "cosine_sim": 0.7799,
+          "text": "To craft a haiku that captively describes the sea, I'll focus on the serene and ser"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0234,
+          "cosine_sim": 0.9997,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0177,
+          "cosine_sim": 0.9998,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.7500,
+          "rel_l2_error": 0.1672,
+          "cosine_sim": 0.9486,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the cultural and political center of the"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0158,
+          "cosine_sim": 0.9999,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.6667,
+          "rel_l2_error": 0.2078,
+          "cosine_sim": 0.9424,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and a fruit is a specific type of vegetable"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.8438,
+        "mean_rel_l2_error": 0.1210,
+        "mean_cosine_sim": 0.9588,
+        "ms_per_token": 21.0890
+      }
+    },
+    {
+      "name": "silu_poly_cubic",
+      "max_function_error": 1.076523,
+      "rms_function_error": 0.181696,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.4583,
+          "rel_l2_error": 0.5360,
+          "cosine_sim": 0.8151,
+          "text": "In 1945, Japan was a period marked by significant political, economic, and social developments. Here are"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.8870,
+          "cosine_sim": 0.5116,
+          "text": "Gravity is a fundamental concept in physics and astronomy, representing the force of attraction between two celestial bodies. Here"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.0411,
+          "cosine_sim": 0.5098,
+          "text": "### Shadow's Sea Shadow\n\n**Haiku:**\n\nIn the vast, silent sea,  \nWhere"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.2654,
+          "cosine_sim": 0.9651,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.4167,
+          "rel_l2_error": 0.7217,
+          "cosine_sim": 0.6683,
+          "text": "The Nintendo 64 is a console-based console developed by the company Nintro. It was released"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 0.8208,
+          "cosine_sim": 0.5942,
+          "text": "The capital of France is Paris.\n\nThis question can vary greatly depending on the context and the specific details involved, but"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.8116,
+          "cosine_sim": 0.6718,
+          "text": "The statement \"A = B + C - D + E - F + G\""
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.5744,
+          "cosine_sim": 0.7954,
+          "text": "A fruit is a type of vegetable that is typically sweet and edible, characterized by a sweet taste and a soft texture"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.3385,
+        "mean_rel_l2_error": 0.7072,
+        "mean_cosine_sim": 0.6914,
+        "ms_per_token": 21.0071
+      }
+    },
+    {
+      "name": "softmax_exp_lut_128",
+      "max_function_error": 0.001863,
+      "rms_function_error": 0.000256,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0141,
+          "cosine_sim": 0.9999,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0207,
+          "cosine_sim": 0.9998,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0171,
+          "cosine_sim": 0.9998,
+          "text": "To craft a haiku that captures the essence of the sea, let's focus on the raw, fluid"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0214,
+          "cosine_sim": 0.9998,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0166,
+          "cosine_sim": 0.9999,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.9167,
+          "rel_l2_error": 0.0629,
+          "cosine_sim": 0.9927,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, economic, and cultural"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0166,
+          "cosine_sim": 0.9999,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0201,
+          "cosine_sim": 0.9998,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and two sentences describe the difference between a fruit"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.9896,
+        "mean_rel_l2_error": 0.0237,
+        "mean_cosine_sim": 0.9989,
+        "ms_per_token": 21.3157
+      }
+    },
+    {
+      "name": "softmax_exp_poly",
+      "max_function_error": 30.974520,
+      "rms_function_error": 6.013281,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.3494,
+          "cosine_sim": 0.2408,
+          "text": "To Formal IDE Python Python Python HCP FOR BLE l. N* python H scate BFF\"**"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.5912,
+          "cosine_sim": 0.2724,
+          "text": "The will be u u at the cilling the which bbi c b b bge c c d b b"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.2146,
+          "cosine_sim": 0.1960,
+          "text": "_____ _ _ ... _| | _ | _ _"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.4704,
+          "cosine_sim": 0.4185,
+          "text": "Refine xey to find them, which, the next, all, to a wonder, which, how all,"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.2718,
+          "cosine_sim": 0.2276,
+          "text": "I...\"Antighave's Xueu??PKu TorSENOX FPNPRAGOLOR"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.2918,
+          "cosine_sim": 0.2685,
+          "text": "Learn in this five minute order???upense hilar???up right ??? ??cork ??? ???"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.2883,
+          "cosine_sim": 0.1376,
+          "text": "In{P, where(?,p(x}(\\((xustry-ffilde(itive,wrightarrow"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.2684,
+          "cosine_sim": 0.1606,
+          "text": "Lab : P HE O TR TR?? OUR HIL RAD ST H H H L B B T U C"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.0000,
+        "mean_rel_l2_error": 1.3432,
+        "mean_cosine_sim": 0.2402,
+        "ms_per_token": 21.3285
+      }
+    },
+    {
+      "name": "mamba_softplus_poly",
+      "max_function_error": 0.674790,
+      "rms_function_error": 0.176055,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.3454,
+          "cosine_sim": 0.1253,
+          "text": "   proofiusant fancy partant/ew mis beo? l b}$$B$? (???_"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.4498,
+          "cosine_sim": 0.0983,
+          "text": "???? that favorite, safety Tw???????ventf???????vec_+$(f hom tokens Val"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.4035,
+          "cosine_sim": 0.0990,
+          "text": ", d{?, and\\;, Good.,,,{}, b bb not Bd not?beity"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.4145,
+          "cosine_sim": 0.1642,
+          "text": "???Again \\ n  to-Us Fund   will fire, may????UR  how[ un"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.3749,
+          "cosine_sim": 0.1201,
+          "text": " using a  Considerke to the Nuclear b??? two??? one  X Nuclear Nuclear  CPstock?? of,:"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.4293,
+          "cosine_sim": 0.1179,
+          "text": " whereplement one ex Ex pub I-??enum less~2F material?? do proof???*?????.$$ facts"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 1.4361,
+          "cosine_sim": 0.1038,
+          "text": " ??AQ?? cool whereASKvert\\(   and?: only,?????\nellarQR touser"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.3038,
+          "cosine_sim": 0.1082,
+          "text": " ISFium???toIT please such and normal  manyuk ares, was proof uses  ???? .."
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.0052,
+        "mean_rel_l2_error": 1.3947,
+        "mean_cosine_sim": 0.1171,
+        "ms_per_token": 21.3253
+      }
+    }
+  ]
+}

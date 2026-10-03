@@ -1,0 +1,427 @@
+{
+  "sweep": "clustered_vocab_head_shortlist",
+  "pinned_slabs": 7,
+  "pinned_zipf_frequency_mass": 0.8098,
+  "results": [
+    {
+      "K": 4,
+      "total_slabs_evaluated": 11,
+      "slabs_skipped": 21,
+      "bytes_skipped_per_token": 6193152,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9102,
+          "cosine_sim": 0.5751,
+          "text": "A significant event related directly relevant numeraire terms was Japan Sino Pazuru??rope?? founded near Tokug"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.9943,
+          "cosine_sim": 0.4755,
+          "text": "Gravlike forces are phenomena believed to exist due special forces acting on massive terraines or celestes found close"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 1.0045,
+          "cosine_sim": 0.5808,
+          "text": "A shiver descends soft whispers soft shiver runs deep sea cholinester neurotransgenin releases waves rise"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.7441,
+          "cosine_sim": 0.6245,
+          "text": "Three primary colors are commonly known colore colors used in various fields such scientific experiments involving pigments applied directly directly to pig"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.0117,
+          "cosine_sim": 0.4884,
+          "text": "A PlayStation special was introduced in Sony Entertour in May of key events in Sony Entertour Enter"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.0409,
+          "cosine_sim": 0.4999,
+          "text": "A key distinction commonly made frequently in discussions revolcoming languages like English lies directly beside key elements known universally"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.8575,
+          "cosine_sim": 0.5999,
+          "text": "Aligned therethood with mathematical curiosity guides exploratory explorations into mathematical structures designed precisely to foster deep interest levels enrich"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.6846,
+          "cosine_sim": 0.7041,
+          "text": "A fruit encompass food primarily composed of sugars found in fruits like apples peelupard fruits are rich sources of carbohydr"
+        }
+      ],
+      "summary": {
+        "argmax_recall": 0.0417,
+        "mean_missed_winner_margin": 5.0058,
+        "mean_rel_l2_error": 0.9060,
+        "mean_cosine_sim": 0.5685
+      }
+    },
+    {
+      "K": 6,
+      "total_slabs_evaluated": 13,
+      "slabs_skipped": 19,
+      "bytes_skipped_per_token": 5603328,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9091,
+          "cosine_sim": 0.5632,
+          "text": "A significant event occurring in Japan in May that was crucial for global development was Japan International Confersummeinulau"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 1.0809,
+          "cosine_sim": 0.4229,
+          "text": "Graviton stands for General Relativity in physics theory or the theory concerning gravity in general relativity theory or cos"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.1791,
+          "cosine_sim": 0.5627,
+          "text": "Aha shinhaolinin shinhaolinin shinhaolinin shinhaol"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.7502,
+          "cosine_sim": 0.6571,
+          "text": "Three primary colors are typically defined by different names in various fields such scientific notation systems used widely in chemistry to describe colors in"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.8116,
+          "cosine_sim": 0.5897,
+          "text": "The Nintendo Entertomy was a groundbreaking conglombard strategy introduced in Japan in response back east during World"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 1.0706,
+          "cosine_sim": 0.4750,
+          "text": "A key distinction commonly made in international relations is distinguishing France from other soverious nations like the United Kingdom or the"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.8815,
+          "cosine_sim": 0.5918,
+          "text": "Creating content related exclusively to B C can be challenging without specific guidelines to follow rules or guidelines from B programming books directly or"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.6489,
+          "cosine_sim": 0.7565,
+          "text": "A fruit encompass a wide variety found abundantly in nature but less commonly available in modern culinary settings like grocery stores specializes"
+        }
+      ],
+      "summary": {
+        "argmax_recall": 0.0677,
+        "mean_missed_winner_margin": 3.4649,
+        "mean_rel_l2_error": 0.9165,
+        "mean_cosine_sim": 0.5774
+      }
+    },
+    {
+      "K": 8,
+      "total_slabs_evaluated": 15,
+      "slabs_skipped": 17,
+      "bytes_skipped_per_token": 5013504,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.8683,
+          "cosine_sim": 0.5812,
+          "text": "In Japan during World War Service from the spring insurrection ledger entry dated the spring elections held in May of that spring"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 1.0298,
+          "cosine_sim": 0.4452,
+          "text": "Graviton stands for the gravitational force experienced by objects on spacetime due to the universal gravitational force experienced by bodies"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.8001,
+          "cosine_sim": 0.6728,
+          "text": "To create poetry that captures beauty in nature without using specific words like sea directly in lines or without imagery is challenging but"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.7404,
+          "cosine_sim": 0.6729,
+          "text": "Three primary colors are typically defined by different names in various fields such scientific notation systems or specific colors used in different contexts like"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.6370,
+          "cosine_sim": 0.7364,
+          "text": "The Nintendo Entertomy was a groundbreaking gaming rig introduced in Japan in association units with Nintroids in"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 0.7235,
+          "cosine_sim": 0.6122,
+          "text": "The capital of France is Paris or Paris City University of Art City University of Paris France or the French capital city of Paris"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.7860,
+          "cosine_sim": 0.6332,
+          "text": "To solve questions involving BCD numbers directly, follow certain rules about BCD numbers in different bases such mathematics or logic"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.6502,
+          "cosine_sim": 0.7243,
+          "text": "A fruit is a vegetable that is typically sweet or juicy but not edible because it has a tough outer layer of"
+        }
+      ],
+      "summary": {
+        "argmax_recall": 0.1458,
+        "mean_missed_winner_margin": 3.5632,
+        "mean_rel_l2_error": 0.7794,
+        "mean_cosine_sim": 0.6348
+      }
+    },
+    {
+      "K": 13,
+      "total_slabs_evaluated": 20,
+      "slabs_skipped": 12,
+      "bytes_skipped_per_token": 3538944,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.9184,
+          "cosine_sim": 0.4980,
+          "text": "In June of the year that is the year of the International Congress of the Labor Movement in Tokug??rio in Japan"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 1.0389,
+          "cosine_sim": 0.4661,
+          "text": "Gravitation is a fundamental force of nature where the fundamental forces of the electromagnetic field theory are combined to explain the behavior"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.7959,
+          "cosine_sim": 0.6659,
+          "text": "To create poetry that captures the essence of the sea in a meaningful way while maintaining a poetic tone is a challenging"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.5249,
+          "cosine_sim": 0.7849,
+          "text": "Three primary colors are:\n\n1a Red, blue or white. These colors are fundamental in visual perception because they are"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.8797,
+          "cosine_sim": 0.5551,
+          "text": "The Nintendo Entertromax is a classic gaming platform developed by Nintroco for the Nintendo"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 0.6744,
+          "cosine_sim": 0.6494,
+          "text": "The capital of France is Paris City Centre or City of Lights in the year of June the thirteenth or April the"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.3750,
+          "rel_l2_error": 0.5448,
+          "cosine_sim": 0.7320,
+          "text": "To solve the problem of determining the value of the expression in BCBA, let me follow a systematic approach to evaluate the"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.5383,
+          "cosine_sim": 0.7698,
+          "text": "A fruit is a type of vegetable that is typically sweet or juicy while being edible because it contains carbohydrates,"
+        }
+      ],
+      "summary": {
+        "argmax_recall": 0.1927,
+        "mean_missed_winner_margin": 2.9936,
+        "mean_rel_l2_error": 0.7394,
+        "mean_cosine_sim": 0.6402
+      }
+    },
+    {
+      "K": 21,
+      "total_slabs_evaluated": 28,
+      "slabs_skipped": 4,
+      "bytes_skipped_per_token": 1179648,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.5538,
+          "cosine_sim": 0.7442,
+          "text": "In the year 1945 Japan, the term likely refers to the year of the 1945"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early years of Newton"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.5833,
+          "rel_l2_error": 0.3418,
+          "cosine_sim": 0.8358,
+          "text": "To craft a haiku that captures the essence of the sea with a specific tone of melancholia, here"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.5230,
+          "cosine_sim": 0.8011,
+          "text": "Three primary colors are:\n\n1a. *Red* - The most common primary color in the visible spectrum"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "The Nintendo 64 is a console console developed by Nintroco for the Nintroco Oper"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "The capital of France is Paris, also known as the Elysee or the Palace of Foreigners. It is"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.9583,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "To solve the problem of determining the value of \\( x = 2x + 3 - B"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.4795,
+          "cosine_sim": 0.8276,
+          "text": "A fruit is a type of vegetable that is typically sweet or juicy, while a vegetable is a type of fruit that"
+        }
+      ],
+      "summary": {
+        "argmax_recall": 0.6875,
+        "mean_missed_winner_margin": 1.6820,
+        "mean_rel_l2_error": 0.2373,
+        "mean_cosine_sim": 0.9011
+      }
+    },
+    {
+      "K": 25,
+      "total_slabs_evaluated": 32,
+      "slabs_skipped": 0,
+      "bytes_skipped_per_token": 0,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "In the year 1945, Japan was a pivotal event in global history. Here are key points about this"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early years of Newton"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "To craft a haiku that captures the essence of the sea, let's focus on the raw beauty of"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "Three primary colors are:\n\n1. **Red** - The most common and widely recognized color in the visible"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "The Nintendo 64 is a console console developed by Nintroco for the Nintroco Oper"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "The capital of France is Paris, also known as the Elysee or the Palace of Foreigners. It is"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "To solve the problem of determining the value of \\( x = 2x + 3 - "
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and two sentences describe the difference between a fruit"
+        }
+      ],
+      "summary": {
+        "argmax_recall": 1.0000,
+        "mean_missed_winner_margin": 0.0000,
+        "mean_rel_l2_error": 0.0000,
+        "mean_cosine_sim": 1.0000
+      }
+    }
+  ]
+}

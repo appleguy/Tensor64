@@ -1,0 +1,355 @@
+{
+  "sweep": "Oracle Energy",
+  "results": [
+    {
+      "zero_groups": 0,
+      "fraction_zeroed": 0.0000,
+      "skipped_macs_per_token": 0,
+      "skipped_bytes_per_token": 0,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "To craft a haiku that captures the essence of the sea, let's focus on the raw, fluid"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 1.0000,
+          "rel_l2_error": 0.0000,
+          "cosine_sim": 1.0000,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and two sentences describe the difference between a fruit"
+        }
+      ],
+      "summary": {
+        "token_agreement": 1.0000,
+        "mean_rel_l2_error": 0.0000,
+        "mean_cosine_sim": 1.0000,
+        "active_group_histogram": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    },
+    {
+      "zero_groups": 3,
+      "fraction_zeroed": 0.2500,
+      "skipped_macs_per_token": 4718592,
+      "skipped_bytes_per_token": 2654208,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.7884,
+          "cosine_sim": 0.6254,
+          "text": "In 1945, the Japanese government under the leadership of OSHA (also OSHA) introduced several"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9656,
+          "cosine_sim": 0.4566,
+          "text": "Gravity is a scientific term used in physics and astronomy to describe the gravitational interactions between celestial bodies and the solar system"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.5850,
+          "cosine_sim": 0.8039,
+          "text": "To create a haiku that capt the essence of the sea, we'll craft a poem that reflects the beauty"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9575,
+          "cosine_sim": 0.5415,
+          "text": "Three primary colors are typically denoted as **Red, White, and Blue** in the context of modern or historical chemistry"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.7456,
+          "cosine_sim": 0.6475,
+          "text": "The Nintel 64 is a compact, high-definition television (NTAL) television that runs on"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.9560,
+          "cosine_sim": 0.5449,
+          "text": "The phrase \"The capital of France is a symbol of power and influence\" is quite nuanced and can have different meanings"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.7369,
+          "cosine_sim": 0.6545,
+          "text": "To solve the equation \\( 2x + 3 = 5x - 2 \\),"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.6234,
+          "cosine_sim": 0.7712,
+          "text": "A fruit is a plant, and a vegetable is a plant which is typically eaten raw, not cooked."
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.2135,
+        "mean_rel_l2_error": 0.7948,
+        "mean_cosine_sim": 0.6307,
+        "active_group_histogram": [3390, 2985, 3309, 3423, 3247, 3316, 3237, 3308, 3405, 3376, 3065, 3251]
+      }
+    },
+    {
+      "zero_groups": 5,
+      "fraction_zeroed": 0.4167,
+      "skipped_macs_per_token": 7864320,
+      "skipped_bytes_per_token": 4423680,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.9161,
+          "cosine_sim": 0.5532,
+          "text": "In the context of the 1945 economic transition mentioned in Japan (the \"Japan-up\""
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 1.0121,
+          "cosine_sim": 0.4268,
+          "text": "Gravity is a scientific concept that describes the gravitational pull of a system of massive, massive particles known to accountally interact"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.9565,
+          "cosine_sim": 0.6019,
+          "text": "To me a sea, where sharks entreatic,  \na whisth of waves, whisent, and shadow"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9217,
+          "cosine_sim": 0.5731,
+          "text": "Three primary colors in the context of this text-based environment is:\n\n1. **Red Red White** "
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9267,
+          "cosine_sim": 0.5292,
+          "text": "The Nint series **Playitecture 64-7** is a significant game developed for the Nintanium"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.9498,
+          "cosine_sim": 0.5498,
+          "text": "The question seems to be asking for the location of a specific specific location in the realm of France, which is typically known"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.6994,
+          "cosine_sim": 0.7136,
+          "text": "To find the sequence \\( 27 + 8 \\) in the expression \\( 27 "
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.6352,
+          "cosine_sim": 0.7731,
+          "text": "A fruit is a plant with long, red berries, while a vegetable is a plant with short, delicate leaves that"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1302,
+        "mean_rel_l2_error": 0.8772,
+        "mean_cosine_sim": 0.5901,
+        "active_group_histogram": [2692, 2211, 2542, 2720, 2610, 2578, 2533, 2631, 2786, 2746, 2286, 2577]
+      }
+    },
+    {
+      "zero_groups": 6,
+      "fraction_zeroed": 0.5000,
+      "skipped_macs_per_token": 9437184,
+      "skipped_bytes_per_token": 5308416,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.7785,
+          "cosine_sim": 0.6539,
+          "text": "In 1945, the terms \"Japanius\" (a) and \"jury\""
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9778,
+          "cosine_sim": 0.4411,
+          "text": "Gravity is a scientific concept used to describe the forces of gravitational interactions, such as the gravitational force of a planet,"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.8461,
+          "cosine_sim": 0.6533,
+          "text": "To answer the mystery, I'll create the hape.\n\nSeab is a sea, where the waves soft"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9621,
+          "cosine_sim": 0.5977,
+          "text": "Three primary colors colors are:\n\n1. **Red White White** ??? These colors are typically used in the"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.8800,
+          "cosine_sim": 0.5644,
+          "text": "The Nintor is a re-brand of the Ninen processor, specifically a variation of the Nodel"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.9370,
+          "cosine_sim": 0.5372,
+          "text": "The question you was asking is not provided by the provided content. The question specifically asks for the capital of the capital of"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.7868,
+          "cosine_sim": 0.6254,
+          "text": "To find the expression \\( (a + b)(a - b) \\) in the context "
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.6014,
+          "cosine_sim": 0.8009,
+          "text": "A fruit and a vegetable are closelyly connected in the subtle way of fruits and vegetables, where the delicate edges of fruits"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1510,
+        "mean_rel_l2_error": 0.8462,
+        "mean_cosine_sim": 0.6092,
+        "active_group_histogram": [2335, 1897, 2136, 2380, 2203, 2227, 2175, 2222, 2330, 2423, 1959, 2209]
+      }
+    },
+    {
+      "zero_groups": 7,
+      "fraction_zeroed": 0.5833,
+      "skipped_macs_per_token": 11010048,
+      "skipped_bytes_per_token": 6193152,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 0.7908,
+          "cosine_sim": 0.6329,
+          "text": "In 19th century, the Japanese language still emerged in (a) ) (the 8"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 1.0168,
+          "cosine_sim": 0.4193,
+          "text": "Gravity is a scientific force of energy that is used as a scientific factorulus. Here, \"flourature"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.7970,
+          "cosine_sim": 0.6475,
+          "text": "To write a haple, Its not writing a hape. Here's a ha-like.\n\nA"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9777,
+          "cosine_sim": 0.5464,
+          "text": "Three primary colors in terms of the primary colors of the primary colors you're choosing to use in the first color,"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.8759,
+          "cosine_sim": 0.5652,
+          "text": "The Nint 9 platform, known as the Nid \"N: 'Play' Play:'Play"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.8876,
+          "cosine_sim": 0.5468,
+          "text": "The question of the time when the capital of the capital of a French capital refers is subjective and does not provide significant"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.6950,
+          "cosine_sim": 0.7157,
+          "text": "To construct a B C sequence where the first letter is \"B,\" and the second letter is \"C,\""
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.6043,
+          "cosine_sim": 0.7783,
+          "text": "A fruit is a vegetable, while a vegetable is a vegetable."
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1562,
+        "mean_rel_l2_error": 0.8306,
+        "mean_cosine_sim": 0.6065,
+        "active_group_histogram": [1856, 1339, 1748, 1955, 1707, 1708, 1666, 1746, 1832, 2000, 1559, 1764]
+      }
+    }
+  ]
+}

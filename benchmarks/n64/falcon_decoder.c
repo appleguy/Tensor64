@@ -31,6 +31,26 @@
 #define T64_FALCON_ATTN_OPT 0
 #endif
 
+#ifndef T64_EVAL_HOOKS
+#define T64_EVAL_HOOKS 0
+#endif
+#if T64_EVAL_HOOKS
+#include "falcon_eval.h"
+sd_eval_ctx_t *s_eval_ctx = NULL;
+#endif
+
+#ifndef T64_FALCON_FAST_EXP
+#define T64_FALCON_FAST_EXP 0
+#endif
+
+#ifndef T64_FALCON_FAST_SILU
+#define T64_FALCON_FAST_SILU 0
+#endif
+
+#if T64_FALCON_FAST_EXP || T64_FALCON_FAST_SILU
+#include "falcon_luts.h"
+#endif
+
 
 #ifndef T64_NATIVE_SMOL
 static void sd_gemv_init(void)
@@ -310,6 +330,11 @@ typedef struct {
     uint16_t *inv_perm;     /* [vocab] original token ID -> permuted slot */
 #endif
     sd_prof_t prof;
+    float last_best_logit, last_second_logit, last_margin;
+    uint32_t last_second_token;
+#if T64_EVAL_HOOKS
+    float *down_group_norms; /* [SD_LAYERS * 12] Frobenius norms of DOWN groups */
+#endif
 } sd_t;
 
 /* ---- portability helpers ------------------------------------------------ */
@@ -1317,7 +1342,19 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
             }
             float denom = 0.0f;
             for (uint32_t j = 0; j < n; ++j) {
-                scores[j] = expf(scores[j] - maximum);
+                float sc = scores[j] - maximum;
+#if T64_FALCON_FAST_EXP
+                scores[j] = t64_fast_exp_lut128(sc);
+#elif T64_EVAL_HOOKS
+                if (s_eval_ctx && s_eval_ctx->exp_approx_mode == 1)
+                    scores[j] = sd_eval_exp_lut(sc);
+                else if (s_eval_ctx && s_eval_ctx->exp_approx_mode == 2)
+                    scores[j] = sd_eval_exp_poly(sc);
+                else
+                    scores[j] = expf(sc);
+#else
+                scores[j] = expf(sc);
+#endif
                 denom += scores[j];
             }
             float inv = 1.0f / denom;
@@ -1337,6 +1374,14 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
 
 static float sd_silu(float x)
 {
+#if T64_FALCON_FAST_SILU
+    return t64_fast_silu_lut256(x);
+#elif T64_EVAL_HOOKS
+    if (s_eval_ctx) {
+        if (s_eval_ctx->silu_approx_mode == 1) return sd_eval_silu_lut(x);
+        if (s_eval_ctx->silu_approx_mode == 2) return sd_eval_silu_poly(x);
+    }
+#endif
     return x >= 0.0f ? x / (1.0f + expf(-x)) : x * expf(x) / (1.0f + expf(x));
 }
 
@@ -1461,7 +1506,13 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
 #else
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
         float d = dt[hd] + dt_bias[hd];
+#if T64_EVAL_HOOKS
+        float dth = (s_eval_ctx && s_eval_ctx->softplus_approx_mode == 1)
+            ? sd_eval_softplus_poly(d)
+            : (d > 20.0f ? d : log1pf(expf(d)));
+#else
         float dth = d > 20.0f ? d : log1pf(expf(d));
+#endif
         float dA = expf(A[hd] * dth);
         for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
             uint32_t row = hd * SD_SSM_HD + p;
@@ -1527,6 +1578,75 @@ static void sd_norm_quant(sd_t *s, const float *w, uint32_t P)
         t0 = TICKS_READ();
     }
 }
+
+#if T64_EVAL_HOOKS
+static void sd_apply_ffn_sparsity(sd_t *s, uint32_t L, sd_eval_ctx_t *ctx)
+{
+    if (!ctx || ctx->ffn_zero_groups <= 0) return;
+    int M = ctx->ffn_zero_groups;
+    if (M > 11) M = 11;
+
+    typedef struct {
+        float score;
+        int group;
+    } group_score_t;
+    group_score_t scores[12];
+
+    if (ctx->ffn_mode == 1) {
+        /* Oracle energy: sum of |silu(gate) * up| in each 64-channel group */
+        for (int g = 0; g < 12; ++g) {
+            float sum = 0.0f;
+            const float *g_ptr = s->gate + g * 64;
+            for (int i = 0; i < 64; ++i) {
+                sum += fabsf(g_ptr[i]);
+            }
+            scores[g].score = sum;
+            scores[g].group = g;
+        }
+    } else if (ctx->ffn_mode == 2) {
+        /* Deployable score: sum(|silu(gate)|) * ||W_down,g||_F */
+        for (int g = 0; g < 12; ++g) {
+            float sum = 0.0f;
+            const float *g_ptr = s->gate + g * 64;
+            for (int i = 0; i < 64; ++i) {
+                sum += fabsf(g_ptr[i]);
+            }
+            float norm_down = 1.0f;
+            if (s->down_group_norms) {
+                norm_down = s->down_group_norms[L * 12 + g];
+            }
+            scores[g].score = sum * norm_down;
+            scores[g].group = g;
+        }
+    } else {
+        return;
+    }
+
+    /* Sort ascending by score so lowest-energy groups are first */
+    for (int i = 0; i < 12; ++i) {
+        for (int j = i + 1; j < 12; ++j) {
+            if (scores[j].score < scores[i].score) {
+                group_score_t tmp = scores[i];
+                scores[i] = scores[j];
+                scores[j] = tmp;
+            }
+        }
+    }
+
+    /* Zero out lowest M groups */
+    for (int i = 0; i < M; ++i) {
+        int g = scores[i].group;
+        memset(s->gate + g * 64, 0, 64 * sizeof(float));
+    }
+
+    /* Track active groups in evaluation histogram */
+    for (int i = M; i < 12; ++i) {
+        int g = scores[i].group;
+        ctx->ffn_group_hist[g]++;
+        ctx->ffn_total_group_evals++;
+    }
+}
+#endif
 
 static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 {
@@ -1717,6 +1837,11 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
     for (size_t i = 0; i < (size_t)P * SD_FFN; ++i)
         s->gate[i] = sd_silu(s->gate[i]) * s->up[i];
     s->prof.norm += TICKS_READ() - t0;
+#if T64_EVAL_HOOKS
+    if (s_eval_ctx && s_eval_ctx->ffn_zero_groups > 0 && P == 1) {
+        sd_apply_ffn_sparsity(s, L, s_eval_ctx);
+    }
+#endif
     for (uint32_t p = 0; p < P; ++p)
         sd_quantize(s, s->gate + (size_t)p * SD_FFN, SD_FFN, p);
     if (!sd_project(s, sd_tensor(s, L, SD_DOWN), P, s->q)) return false;
@@ -1863,21 +1988,12 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
 {
     const sd_tensor_t *T = &s->tensors[0];
     sd_rms_norm(hlast, s->xn, s->params + (size_t)SD_LAYERS * SD_LP_SIZE, s->eps);
-    {
-        static int dump_cnt = 0;
-        if (dump_cnt < 24) {
-            FILE *f_dump = fopen("/tmp/golden_xn.bin", dump_cnt == 0 ? "wb" : "ab");
-            if (f_dump) {
-                fwrite(s->xn, sizeof(float), SD_HID, f_dump);
-                fclose(f_dump);
-            }
-            dump_cnt++;
-        }
-    }
     sd_quantize(s, s->xn, SD_HID, 0);
     float *out = s->logits; /* scratch: one slab of logits */
     float best = -INFINITY;
     uint32_t best_id = 0;
+    float second_best = -INFINITY;
+    uint32_t second_best_id = 0;
 
 #if !T64_FALCON_VOCAB_SHORTLIST
 #if T64_LOOKAHEAD_HEAD
@@ -1904,7 +2020,16 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             for (uint32_t r = 0; r < T->slab_rows; ++r) {
                 float v = out[r];
                 if (!(v == v)) return false; /* NaN */
-                if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+                uint32_t id = slab * T->slab_rows + r;
+                if (v > best) {
+                    second_best = best;
+                    second_best_id = best_id;
+                    best = v;
+                    best_id = id;
+                } else if (v > second_best) {
+                    second_best = v;
+                    second_best_id = id;
+                }
             }
             if (next_slab < pin) {
                 memcpy(s->meta_hold, w_next + T->code_bytes, meta_bytes);
@@ -1920,7 +2045,16 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
         for (uint32_t r = 0; r < T->slab_rows; ++r) {
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
-            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+            uint32_t id = slab * T->slab_rows + r;
+            if (v > best) {
+                second_best = best;
+                second_best_id = best_id;
+                best = v;
+                best_id = id;
+            } else if (v > second_best) {
+                second_best = v;
+                second_best_id = id;
+            }
         }
     }
 #else
@@ -1930,7 +2064,16 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
         for (uint32_t r = 0; r < T->slab_rows; ++r) {
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
-            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+            uint32_t id = slab * T->slab_rows + r;
+            if (v > best) {
+                second_best = best;
+                second_best_id = best_id;
+                best = v;
+                best_id = id;
+            } else if (v > second_best) {
+                second_best = v;
+                second_best_id = id;
+            }
         }
     }
 #endif
@@ -1942,7 +2085,16 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
         for (uint32_t r = 0; r < T->slab_rows; ++r) {
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
-            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+            uint32_t id = slab * T->slab_rows + r;
+            if (v > best) {
+                second_best = best;
+                second_best_id = best_id;
+                best = v;
+                best_id = id;
+            } else if (v > second_best) {
+                second_best = v;
+                second_best_id = id;
+            }
         }
     }
 
@@ -2018,7 +2170,16 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             for (uint32_t r = 0; r < T->slab_rows; ++r) {
                 float v = out[r];
                 if (!(v == v)) return false; /* NaN */
-                if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+                uint32_t id = slab * T->slab_rows + r;
+                if (v > best) {
+                    second_best = best;
+                    second_best_id = best_id;
+                    best = v;
+                    best_id = id;
+                } else if (v > second_best) {
+                    second_best = v;
+                    second_best_id = id;
+                }
             }
         }
     } else {
@@ -2031,7 +2192,13 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
 
 #if T64_FALCON_VOCAB_SHORTLIST
     if (s->perm && best_id < SD_VOCAB) best_id = (uint32_t)s->perm[best_id];
+    if (s->perm && second_best_id < SD_VOCAB) second_best_id = (uint32_t)s->perm[second_best_id];
 #endif
+
+    s->last_best_logit = best;
+    s->last_second_logit = second_best;
+    s->last_margin = best - second_best;
+    s->last_second_token = second_best_id;
 
     *token = best_id;
     *logit = best;
@@ -2130,7 +2297,7 @@ static bool sd_load(sd_t *s)
         if (n > T64_SMOL_PROMPT_TRUNC) n = T64_SMOL_PROMPT_TRUNC;
         if (n > s->max_prompt) s->max_prompt = n;
     }
-    if (s->max_prompt < 20u && T64_SMOL_PROMPT_TRUNC >= 20u) s->max_prompt = 20u;
+    if (s->max_prompt < 24u && T64_SMOL_PROMPT_TRUNC >= 24u) s->max_prompt = 24u;
     return true;
 }
 
@@ -2216,6 +2383,9 @@ static bool sd_allocate(sd_t *s)
         sd_log_err("allocation_failed", (uint32_t)P);
         return false;
     }
+#if T64_EVAL_HOOKS
+    s->down_group_norms = sd_alloc((size_t)SD_LAYERS * 12u * sizeof(float));
+#endif
     for (uint32_t i = 0; i < SD_HD / 2u; ++i) {
         float inv = powf(s->rope_theta, -2.0f * (float)i / (float)SD_HD);
         for (uint32_t pos = 0; pos < T64_SMOL_MAX_CTX; ++pos) {
@@ -2226,6 +2396,41 @@ static bool sd_allocate(sd_t *s)
     }
     return true;
 }
+
+#if T64_EVAL_HOOKS
+static void sd_eval_compute_down_norms(sd_t *s)
+{
+    if (!s->down_group_norms) return;
+    uint8_t *slab = s->slab[0];
+    for (uint32_t L = 0; L < SD_LAYERS; ++L) {
+        const sd_tensor_t *T = sd_tensor(s, L, SD_DOWN);
+        if (!sd_rom_read(s, T->offset, slab, T->slab_bytes)) return;
+        const uint32_t S = T->slab_rows;
+        const uint32_t groups = T->cols / SD_GROUP; /* 12 */
+        const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+        for (uint32_t g = 0; g < groups; ++g) {
+            float sum_sq = 0.0f;
+            for (uint32_t r = 0; r < S; ++r) {
+                uint32_t m = SD_META(meta[g * S + r]);
+                float scale = sd_bits_f32(m & 0xFFFF0000u);
+                float bias = sd_bits_f32(m << 16);
+                const uint8_t *blk = slab + (size_t)g * S * 32u + (size_t)(r >> 3) * 256u;
+                uint32_t row_rem = r & 7u;
+                for (uint32_t j = 0; j < 16u; ++j) {
+                    const uint8_t *lane = blk + j * 16u + row_rem * 2u;
+                    uint32_t word = ((uint32_t)lane[0] << 8) | lane[1];
+                    for (uint32_t k = 0; k < 4u; ++k) {
+                        float code = (float)((word >> (4u * k)) & 0xFu);
+                        float val = scale * code + bias;
+                        sum_sq += val * val;
+                    }
+                }
+            }
+            s->down_group_norms[L * 12 + g] = sqrtf(sum_sq);
+        }
+    }
+}
+#endif
 
 /* ---- text / UI ---------------------------------------------------------- */
 
@@ -2291,10 +2496,40 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     char label[49];
     uint32_t P = 0, ids[64];
     if (prompt_index == 4u) {
-        /* Built-in test prompt: "What is the Nintendo 64?" */
+        /* Built-in test prompt 4: "What is the Nintendo 64?" */
         static const char p_label[] = "What is the Nintendo 64?";
         static const uint32_t p_ids[] = {
             709, 227, 2101, 709, 4662, 860, 784, 941, 898, 32019, 731, 545, 543, 554, 228, 709, 227, 963, 10259, 709
+        };
+        memcpy(label, p_label, sizeof(p_label));
+        P = sizeof(p_ids) / sizeof(p_ids[0]);
+        if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
+        for (uint32_t i = 0; i < P; ++i) ids[i] = p_ids[i];
+    } else if (prompt_index == 5u) {
+        /* Built-in test prompt 5 (factual): "The capital of France is" */
+        static const char p_label[] = "The capital of France is";
+        static const uint32_t p_ids[] = {
+            709, 227, 2101, 709, 1243, 7889, 813, 10513, 860, 228, 709, 227, 963, 10259, 709
+        };
+        memcpy(label, p_label, sizeof(p_label));
+        P = sizeof(p_ids) / sizeof(p_ids[0]);
+        if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
+        for (uint32_t i = 0; i < P; ++i) ids[i] = p_ids[i];
+    } else if (prompt_index == 6u) {
+        /* Built-in test prompt 6 (repetition): "A B C D A B C D A B" */
+        static const char p_label[] = "A B C D A B C D A B";
+        static const uint32_t p_ids[] = {
+            709, 227, 2101, 709, 556, 925, 852, 904, 854, 925, 852, 904, 854, 925, 228, 709, 227, 963, 10259, 709
+        };
+        memcpy(label, p_label, sizeof(p_label));
+        P = sizeof(p_ids) / sizeof(p_ids[0]);
+        if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
+        for (uint32_t i = 0; i < P; ++i) ids[i] = p_ids[i];
+    } else if (prompt_index == 7u) {
+        /* Built-in test prompt 7 (reasoning): "Explain fruit vs vegetable" */
+        static const char p_label[] = "Explain fruit vs vegetable";
+        static const uint32_t p_ids[] = {
+            709, 227, 2101, 709, 17724, 949, 784, 5320, 1945, 774, 10808, 823, 774, 24105, 809, 1703, 14131, 537, 228, 709, 227, 963, 10259, 709
         };
         memcpy(label, p_label, sizeof(p_label));
         P = sizeof(p_ids) / sizeof(p_ids[0]);
@@ -2327,8 +2562,12 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     uint64_t t0 = sd_now64();
     for (uint32_t p = 0; p < P; ++p)
         if (!sd_embed(s, ids[p], s->h + (size_t)p * SD_HID)) { sd_log_err("embed", ids[p]); return false; }
-    for (uint32_t L = 0; L < SD_LAYERS; ++L)
+    for (uint32_t L = 0; L < SD_LAYERS; ++L) {
+#if T64_EVAL_HOOKS
+        if (s_eval_ctx && (s_eval_ctx->layer_skip_mask & (1u << L))) continue;
+#endif
         if (!sd_run_layer(s, L, P, 0)) { sd_log_err("layer_failed", L); return false; }
+    }
     uint32_t tok = 0;
     float logit = 0.0f;
     uint64_t th = sd_now64();
@@ -2336,6 +2575,16 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         sd_log_err("head_failed", 0);
         return false;
     }
+#if T64_EVAL_HOOKS
+    if (s_eval_ctx) {
+        s_eval_ctx->generated_tokens[0] = tok;
+        s_eval_ctx->winner_logits[0] = s->last_best_logit;
+        s_eval_ctx->runnerup_logits[0] = s->last_second_logit;
+        s_eval_ctx->runnerup_tokens[0] = s->last_second_token;
+        s_eval_ctx->margins[0] = s->last_margin;
+        memcpy(s_eval_ctx->h_hidden[0], s->h + (size_t)(P - 1u) * SD_HID, SD_HID * sizeof(float));
+    }
+#endif
     uint64_t t_end = sd_now64(), t_head = t_end - th, t_total = t_end - t0;
     sd_prof_log("SMOL_PREFILL", P, &p0, &s->prof, t_total, sd_heap_used());
     debugf("T64BENCH,SMOL_PREFILL_HEAD,head_ticks=%llu\n", SD_U64(t_head));
@@ -2362,10 +2611,24 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         sd_prof_t a = s->prof;
         uint64_t ts = sd_now64();
         if (!sd_embed(s, tok, s->h)) { sd_log_err("embed", tok); return false; }
-        for (uint32_t L = 0; L < SD_LAYERS; ++L)
+        for (uint32_t L = 0; L < SD_LAYERS; ++L) {
+#if T64_EVAL_HOOKS
+            if (s_eval_ctx && (s_eval_ctx->layer_skip_mask & (1u << L))) continue;
+#endif
             if (!sd_run_layer(s, L, 1u, pos)) { sd_log_err("layer_failed", L); return false; }
+        }
         uint64_t tf = sd_now64();
         if (!sd_head_greedy(s, s->h, &tok, &logit)) { sd_log_err("head_failed", pos); return false; }
+#if T64_EVAL_HOOKS
+        if (s_eval_ctx && generated < EVAL_MAX_GEN) {
+            s_eval_ctx->generated_tokens[generated] = tok;
+            s_eval_ctx->winner_logits[generated] = s->last_best_logit;
+            s_eval_ctx->runnerup_logits[generated] = s->last_second_logit;
+            s_eval_ctx->runnerup_tokens[generated] = s->last_second_token;
+            s_eval_ctx->margins[generated] = s->last_margin;
+            memcpy(s_eval_ctx->h_hidden[generated], s->h, SD_HID * sizeof(float));
+        }
+#endif
         uint64_t te = sd_now64();
         last_ticks = (uint32_t)(te - ts);
         /* the 32 KB SRAM log cannot hold 100 full step records: keep every 10th */
@@ -2378,6 +2641,13 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     }
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
     sd_render(label, text, generated, last_ticks, true);
+#if T64_EVAL_HOOKS
+    if (s_eval_ctx) {
+        s_eval_ctx->num_generated = generated;
+        strncpy(s_eval_ctx->output_text, text, sizeof(s_eval_ctx->output_text) - 1);
+        s_eval_ctx->output_text[sizeof(s_eval_ctx->output_text) - 1] = '\0';
+    }
+#endif
 #ifdef T64_NATIVE_SMOL
     printf("\n--- %s ---\n%s\n", label, text);
 #endif

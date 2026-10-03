@@ -74,6 +74,50 @@ GV_CONST_DATA:
     vmudl \d3, \d3, $v27
 .endm
 
+.macro unpack_4words off0, off1, off2, off3
+    # Stage 4 vector loads to hide the 3-cycle load-use hazard
+    lqv  $v03, 0, \off0, t8
+    lqv  $v07, 0, \off1, t8
+    lqv  $v11, 0, \off2, t8
+    lqv  $v15, 0, \off3, t8
+
+    # Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)
+    vand  $v00, $v03, $v24
+    vand  $v04, $v07, $v24
+    vand  $v08, $v11, $v24
+    vand  $v12, $v15, $v24
+
+    # Nibble 1 (bits 4..7): issue multiply shifts
+    vmudl $v01, $v03, $v25
+    vmudl $v05, $v07, $v25
+    vmudl $v09, $v11, $v25
+    vmudl $v13, $v15, $v25
+
+    # Mask Nibble 1: $v01 ready (4 cycles since vmudl)
+    vand  $v01, $v01, $v24
+    vand  $v05, $v05, $v24
+    vand  $v09, $v09, $v24
+    vand  $v13, $v13, $v24
+
+    # Nibble 2 (bits 8..11): issue multiply shifts
+    vmudl $v02, $v03, $v26
+    vmudl $v06, $v07, $v26
+    vmudl $v10, $v11, $v26
+    vmudl $v14, $v15, $v26
+
+    # Mask Nibble 2: $v02 ready (4 cycles since vmudl)
+    vand  $v02, $v02, $v24
+    vand  $v06, $v06, $v24
+    vand  $v10, $v10, $v24
+    vand  $v14, $v14, $v24
+
+    # Nibble 3 (bits 12..15): final multiply shift
+    vmudl $v03, $v03, $v27
+    vmudl $v07, $v07, $v27
+    vmudl $v11, $v11, $v27
+    vmudl $v15, $v15, $v27
+.endm
+
 GemvVCmd_Run:
     # a0: weights (RDRAM), a1: activation int16[64], a2: output (RDRAM), a3: rows
     move s5, a0
@@ -134,10 +178,7 @@ GemvVCmd_Run:
     li   t6, 4                     # blocks per chunk
 
 .Lv_block:
-    unpack_word 0x00, $v00, $v01, $v02, $v03
-    unpack_word 0x10, $v04, $v05, $v06, $v07
-    unpack_word 0x20, $v08, $v09, $v10, $v11
-    unpack_word 0x30, $v12, $v13, $v14, $v15
+    unpack_4words 0x00, 0x10, 0x20, 0x30
     vmudh $v28, $v00, $v16.e0
     vmadh $v28, $v01, $v16.e1
     vmadh $v28, $v02, $v16.e2
@@ -156,10 +197,7 @@ GemvVCmd_Run:
     vmadh $v28, $v15, $v17.e7
     vsar $v29, COP2_ACC_MD
     vsar $v30, COP2_ACC_HI
-    unpack_word 0x40, $v00, $v01, $v02, $v03
-    unpack_word 0x50, $v04, $v05, $v06, $v07
-    unpack_word 0x60, $v08, $v09, $v10, $v11
-    unpack_word 0x70, $v12, $v13, $v14, $v15
+    unpack_4words 0x40, 0x50, 0x60, 0x70
     vmudh $v28, $v00, $v18.e0
     vmadh $v28, $v01, $v18.e1
     vmadh $v28, $v02, $v18.e2
@@ -180,10 +218,7 @@ GemvVCmd_Run:
     vsar $v31, COP2_ACC_HI
     vaddc $v29, $v29, $v28
     vadd  $v30, $v30, $v31
-    unpack_word 0x80, $v00, $v01, $v02, $v03
-    unpack_word 0x90, $v04, $v05, $v06, $v07
-    unpack_word 0xa0, $v08, $v09, $v10, $v11
-    unpack_word 0xb0, $v12, $v13, $v14, $v15
+    unpack_4words 0x80, 0x90, 0xa0, 0xb0
     vmudh $v28, $v00, $v20.e0
     vmadh $v28, $v01, $v20.e1
     vmadh $v28, $v02, $v20.e2
@@ -204,10 +239,7 @@ GemvVCmd_Run:
     vsar $v31, COP2_ACC_HI
     vaddc $v29, $v29, $v28
     vadd  $v30, $v30, $v31
-    unpack_word 0xc0, $v00, $v01, $v02, $v03
-    unpack_word 0xd0, $v04, $v05, $v06, $v07
-    unpack_word 0xe0, $v08, $v09, $v10, $v11
-    unpack_word 0xf0, $v12, $v13, $v14, $v15
+    unpack_4words 0xc0, 0xd0, 0xe0, 0xf0
     vmudh $v28, $v00, $v22.e0
     vmadh $v28, $v01, $v22.e1
     vmadh $v28, $v02, $v22.e2
@@ -337,10 +369,7 @@ GemvVCmd_RunBatch:
     lqv  $v17, 0, 0x10, t4         # act0[8:15]
     lqv  $v18, 0, 0x00, t5         # act1[0:7]
     lqv  $v19, 0, 0x10, t5         # act1[8:15]
-    unpack_word 0x00, $v00, $v01, $v02, $v03
-    unpack_word 0x10, $v04, $v05, $v06, $v07
-    unpack_word 0x20, $v08, $v09, $v10, $v11
-    unpack_word 0x30, $v12, $v13, $v14, $v15
+    unpack_4words 0x00, 0x10, 0x20, 0x30
     # Token 0 MAC chain
     vmudh $v20, $v00, $v16.e0
     vmadh $v20, $v01, $v16.e1
@@ -385,10 +414,7 @@ GemvVCmd_RunBatch:
     lqv  $v17, 0, 0x30, t4
     lqv  $v18, 0, 0x20, t5
     lqv  $v19, 0, 0x30, t5
-    unpack_word 0x40, $v00, $v01, $v02, $v03
-    unpack_word 0x50, $v04, $v05, $v06, $v07
-    unpack_word 0x60, $v08, $v09, $v10, $v11
-    unpack_word 0x70, $v12, $v13, $v14, $v15
+    unpack_4words 0x40, 0x50, 0x60, 0x70
     vmudh $v20, $v00, $v16.e0
     vmadh $v20, $v01, $v16.e1
     vmadh $v20, $v02, $v16.e2
@@ -436,10 +462,7 @@ GemvVCmd_RunBatch:
     lqv  $v17, 0, 0x50, t4
     lqv  $v18, 0, 0x40, t5
     lqv  $v19, 0, 0x50, t5
-    unpack_word 0x80, $v00, $v01, $v02, $v03
-    unpack_word 0x90, $v04, $v05, $v06, $v07
-    unpack_word 0xa0, $v08, $v09, $v10, $v11
-    unpack_word 0xb0, $v12, $v13, $v14, $v15
+    unpack_4words 0x80, 0x90, 0xa0, 0xb0
     vmudh $v20, $v00, $v16.e0
     vmadh $v20, $v01, $v16.e1
     vmadh $v20, $v02, $v16.e2
@@ -486,10 +509,7 @@ GemvVCmd_RunBatch:
     lqv  $v17, 0, 0x70, t4
     lqv  $v18, 0, 0x60, t5
     lqv  $v19, 0, 0x70, t5
-    unpack_word 0xc0, $v00, $v01, $v02, $v03
-    unpack_word 0xd0, $v04, $v05, $v06, $v07
-    unpack_word 0xe0, $v08, $v09, $v10, $v11
-    unpack_word 0xf0, $v12, $v13, $v14, $v15
+    unpack_4words 0xc0, 0xd0, 0xe0, 0xf0
     vmudh $v20, $v00, $v16.e0
     vmadh $v20, $v01, $v16.e1
     vmadh $v20, $v02, $v16.e2
