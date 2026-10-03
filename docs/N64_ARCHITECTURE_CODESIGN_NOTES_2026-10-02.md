@@ -192,12 +192,14 @@ Ranked candidates (behavior-neutral first):
 | **Ares Emulator (guest)** | Standard IPL3 timings | 5.23 MB/s | **9.51 s** | 100% hidden (1.73 s << 9.51 s) |
 | **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s | **~9.4 s** | 100% hidden |
 | **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s | **~7.6 s** | 100% hidden |
-| **SummerCart64 (SC64)** | High-speed SDRAM (fast PI) | **15.0 MB/s** | **~3.32 s** | **100% hidden** (1.73 s < 3.32 s) |
+| **SummerCart64 (SC64)** | High-speed SDRAM (fast PI, tuned PWD) | **23.8 – 25.0 MB/s** | **~1.99 s** | **Near Parity** (Compute 1.73 s ≈ DMA 1.99 s) |
 | **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | **1.73 s** | Compute-bound (at compute floor) |
 
-- **Hardware Insight**: Because compute is now down to 1.73 s, running on physical hardware with high-speed
-  flashcart architectures (like SummerCart64 achieving 15 MB/s) drops generation time directly to **3.32 s/token**
-  (~0.30 tokens/sec) without compute ever peeking out from under the DMA transfer.
+- **Hardware Insight**: On physical hardware with SummerCart64 (achieving 23.8–25.0 MB/s under tuned pulse-width
+  `PI_BSD_DOM1_PWD`), streaming 49.8 MB drops directly to **~1.99 s/token** (~0.50 tokens/sec). This places
+  cartridge DMA and N64 compute (1.73 s) into near-perfect equilibrium. Consequently, shaving compute
+  (e.g., in-flight SIMD epilogue) or memory bytes (e.g., vocab head pinning via scratchpad chunking) directly
+  drives physical generation latency below 2.0 s/token.
 
 ## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
 
