@@ -252,6 +252,16 @@ Ranked candidates (behavior-neutral first):
 
 - **CPU/RSP Lookahead** (`-DT64_FALCON_LOOKAHEAD=1`, default OFF; sub-flags `T64_LOOKAHEAD_{QKV,MAMBA_OVERLAP,FFN,HEAD,PROJECT}`): the first version (`9eacb63`) was bit-exact natively but **corrupted decode on Ares** (text `GrTWO is a bindings...`): `sd_head_greedy` acquired the next streamed head slab before the RSP finished the current one, which released the PI ring slot early and let the interrupt pump DMA a later slab over weights the RSP was still reading. Bisected on Ares with the 2-token oracle (ids 830, 11401): only the head stage broke. Fix: head lookahead restricted to RDRAM-pinned slabs; streamed slabs run sequentially. After the fix the Ares full-prompt run reproduces the golden text exactly. **Measured (Ares guest, step medians):** total 446.00M ticks (9.515 s) vs 446.04M (9.516 s) baseline, i.e. **no end-to-end change while PI-bound**; non-overlapped RSP ticks 50.19M -> 43.33M (-0.15 s), epilogue 53.07M -> 52.66M. Expected value appears only once the bus is faster (SC64), where decode is compute-bound; the real SC64 gain is **unmeasured** (conservatively ~0.15 s/token from these numbers, upper bound 1.07 s if RSP and epilogue fully overlapped). The two weaknesses to attack next: the CPU epilogue (1.14 s) is still serialized behind RSP work for streamed slabs, and attention+Mamba (0.99-1.1 s) is untouched.
 
+- **CPU FP32 Epilogue Optimization** (`-DT64_FALCON_EPI_OPT=1`, default OFF):
+  - *Mechanism*: Eliminates VR4300 FPR register stack spills by 8-row register accumulation tiling (`$f8..$f15`), precomputes `gsum_f32` during quantization to eliminate inner-loop `cvt.s.w` conversions, unrolls 4/8 rows with software pipelining, and uses pointer bumping.
+  - *Golden Verification*: 100% bit-exact across all 24 golden tokens and exact `logit_milli` matches.
+  - *Measured (Ares guest, step n=1)*: Epilogue ticks reduced from 53,072,048 -> 48,098,243 (**-4.97M ticks / -9.37% epilogue time**, saving ~106 ms CPU time per token).
+
+- **Balanced K-Means Vocab Shortlisting Feasibility Study** (`scripts/gen_vocab_permutation.py`):
+  - Balanced k-means ($k=32, S=1024$) with token frequency re-pinning evaluates 7 resident slabs (80.98% frequency mass) with 0 ROM DMA.
+  - *Exactness*: $K=13$ is 100% exact on the golden prompt (saving 3.83 MB/token, 52% of DMA). $K=21$ is 100% exact across all 10 evaluated test prompts (224 steps, saving 1.18 MB/token).
+  - *Speedup*: At $K=8$ (95.1% multi-prompt exact, 100% on 3 prompts), saves 5.01 MB/token, yielding **~0.96 s/token on Ares** and **~0.82 s/token on SC64**.
+
 ### Next exact-by-construction candidates
 - **CPU/RSP lookahead**: Let the VR4300 run independent work (Mamba conv/scale prep, next-layer norm/quant) while the RSP executes GEMV, instead of stalling in `rspq_wait()`; exact because it only reorders work.
 - **Cluster-permuted exact shortlist**: Re-exporting weight packs with clustered token embeddings and an inverse token map to enable exact K-shortlist streaming without divergence.

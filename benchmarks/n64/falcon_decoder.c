@@ -23,6 +23,11 @@
 #include "rsp/rsp_epilogue_ref.h"
 #endif
 
+#ifndef T64_FALCON_EPI_OPT
+#define T64_FALCON_EPI_OPT 0
+#endif
+
+
 #ifndef T64_NATIVE_SMOL
 static void sd_gemv_init(void)
 {
@@ -270,6 +275,9 @@ typedef struct {
     bool streaming;         /* a prefetch is in flight */
     int16_t *act;
     int32_t *gsum;
+#if T64_FALCON_EPI_OPT
+    float *gsum_f32;
+#endif
     float *ascale;
     uint16_t *dots; /* planar lo/hi halves per 8-row block per group */
 #if T64_ANY_LOOKAHEAD
@@ -590,11 +598,88 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
             sum += (int32_t)r;
         }
         s->gsum[(size_t)p * SD_MAX_GROUPS + g] = sum;
+#if T64_FALCON_EPI_OPT
+        s->gsum_f32[(size_t)p * SD_MAX_GROUPS + g] = (float)sum;
+#endif
     }
     s->ascale[p] = scale;
     s->prof.quant += TICKS_READ() - t0;
 }
 
+#if T64_FALCON_EPI_OPT
+static void sd_gemv_epilogue_core(const uint32_t * restrict meta,
+    const uint16_t * restrict dg_base,
+    const float * restrict gs,
+    float ascale, uint32_t S, uint32_t groups,
+    float * restrict out)
+{
+    const size_t dg_stride = (size_t)S * 2u;
+    for (uint32_t r0 = 0; r0 < S; r0 += 8) {
+        float acc0 = 0.0f, acc1 = 0.0f, acc2 = 0.0f, acc3 = 0.0f;
+        float acc4 = 0.0f, acc5 = 0.0f, acc6 = 0.0f, acc7 = 0.0f;
+
+        const size_t r_blk = (size_t)(r0 >> 3) * 16u;
+        const uint32_t * restrict mg = meta + r0;
+        const uint16_t * restrict dg = dg_base + r_blk;
+
+        for (uint32_t g = 0; g < groups; ++g) {
+            const float gsum = gs[g];
+
+            int32_t dot0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
+            int32_t dot1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
+            int32_t dot2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
+            int32_t dot3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
+
+            uint32_t m0 = SD_META(mg[0]);
+            uint32_t m1 = SD_META(mg[1]);
+            uint32_t m2 = SD_META(mg[2]);
+            uint32_t m3 = SD_META(mg[3]);
+
+            float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
+            float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
+            float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
+            float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
+
+            acc0 += s0 * (float)dot0 + b0 * gsum;
+            acc1 += s1 * (float)dot1 + b1 * gsum;
+            acc2 += s2 * (float)dot2 + b2 * gsum;
+            acc3 += s3 * (float)dot3 + b3 * gsum;
+
+            int32_t dot4 = (int32_t)(((uint32_t)dg[8 + 4] << 16) | dg[4]);
+            int32_t dot5 = (int32_t)(((uint32_t)dg[8 + 5] << 16) | dg[5]);
+            int32_t dot6 = (int32_t)(((uint32_t)dg[8 + 6] << 16) | dg[6]);
+            int32_t dot7 = (int32_t)(((uint32_t)dg[8 + 7] << 16) | dg[7]);
+
+            uint32_t m4 = SD_META(mg[4]);
+            uint32_t m5 = SD_META(mg[5]);
+            uint32_t m6 = SD_META(mg[6]);
+            uint32_t m7 = SD_META(mg[7]);
+
+            float s4 = sd_bits_f32(m4 & 0xFFFF0000u), b4 = sd_bits_f32(m4 << 16);
+            float s5 = sd_bits_f32(m5 & 0xFFFF0000u), b5 = sd_bits_f32(m5 << 16);
+            float s6 = sd_bits_f32(m6 & 0xFFFF0000u), b6 = sd_bits_f32(m6 << 16);
+            float s7 = sd_bits_f32(m7 & 0xFFFF0000u), b7 = sd_bits_f32(m7 << 16);
+
+            acc4 += s4 * (float)dot4 + b4 * gsum;
+            acc5 += s5 * (float)dot5 + b5 * gsum;
+            acc6 += s6 * (float)dot6 + b6 * gsum;
+            acc7 += s7 * (float)dot7 + b7 * gsum;
+
+            mg += S;
+            dg += dg_stride;
+        }
+
+        out[r0 + 0] = acc0 * ascale;
+        out[r0 + 1] = acc1 * ascale;
+        out[r0 + 2] = acc2 * ascale;
+        out[r0 + 3] = acc3 * ascale;
+        out[r0 + 4] = acc4 * ascale;
+        out[r0 + 5] = acc5 * ascale;
+        out[r0 + 6] = acc6 * ascale;
+        out[r0 + 7] = acc7 * ascale;
+    }
+}
+#else
 static void sd_gemv_epilogue_core(const uint32_t *meta, const uint16_t *dg_base,
     const int32_t *gs, float ascale, uint32_t S, uint32_t groups, float *out)
 {
@@ -650,6 +735,7 @@ static void sd_gemv_epilogue_core(const uint32_t *meta, const uint16_t *dg_base,
         for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
     }
 }
+#endif
 
 #if T64_ANY_LOOKAHEAD
 static sd_syncpoint_t sd_gemv_slab_submit_async(sd_t *s, const sd_tensor_t *T,
@@ -678,7 +764,11 @@ static void sd_gemv_slab_finish_async(sd_t *s, const sd_tensor_t *T,
     s->prof.rsp += TICKS_READ() - t0;
 
     uint32_t t1 = TICKS_READ();
+#if T64_FALCON_EPI_OPT
+    const float *gs = s->gsum_f32 + (size_t)p * SD_MAX_GROUPS;
+#else
     const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+#endif
     const float ascale = s->ascale[p];
     sd_gemv_epilogue_core(meta, dots_dst, gs, ascale, S, groups, out);
     s->prof.epi += TICKS_READ() - t1;
@@ -787,7 +877,11 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
     /* Epilogue: out[r] = ascale * sum_g (scale*dot + bias*gsum). Row tiles keep the
      * accumulators, metadata and dot streams small enough for the 8 KB D-cache. */
     const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+#if T64_FALCON_EPI_OPT
+    const float *gs = s->gsum_f32 + (size_t)p * SD_MAX_GROUPS;
+#else
     const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+#endif
     const float ascale = s->ascale[p];
     sd_gemv_epilogue_core(meta, s->dots, gs, ascale, S, groups, out);
     s->prof.epi += TICKS_READ() - t1;
@@ -826,6 +920,95 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
     uint32_t t1 = TICKS_READ();
     s->prof.rsp += t1 - t0;
 
+#if T64_FALCON_EPI_OPT
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+    if (B == 4) {
+        for (uint32_t r0 = 0; r0 < S; r0 += 4) {
+            float acc0[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float acc1[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float acc2[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float acc3[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+            const size_t blk_off = (size_t)(r0 >> 3) * 16u + (size_t)(r0 & 4u);
+            for (uint32_t g = 0; g < groups; ++g) {
+                const uint32_t * restrict mg = meta + (size_t)g * S + r0;
+                const uint16_t * restrict dg_base = s->dots + (size_t)g * S * 2u + blk_off;
+
+                uint32_t m0 = SD_META(mg[0]);
+                uint32_t m1 = SD_META(mg[1]);
+                uint32_t m2 = SD_META(mg[2]);
+                uint32_t m3 = SD_META(mg[3]);
+
+                float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
+                float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
+                float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
+                float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
+
+                for (uint32_t bp = 0; bp < 4; ++bp) {
+                    const uint16_t * restrict dg = dg_base + (size_t)bp * SD_DOTS * 2u;
+                    float gs = s->gsum_f32[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
+
+                    int32_t d0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
+                    int32_t d1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
+                    int32_t d2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
+                    int32_t d3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
+
+                    acc0[bp] += s0 * (float)d0 + b0 * gs;
+                    acc1[bp] += s1 * (float)d1 + b1 * gs;
+                    acc2[bp] += s2 * (float)d2 + b2 * gs;
+                    acc3[bp] += s3 * (float)d3 + b3 * gs;
+                }
+            }
+
+            for (uint32_t bp = 0; bp < 4; ++bp) {
+                uint32_t p = p_base + bp;
+                float ascale = s->ascale[p];
+                float * restrict out = out_slab + (size_t)p * T->rows + r0;
+                out[0] = acc0[bp] * ascale;
+                out[1] = acc1[bp] * ascale;
+                out[2] = acc2[bp] * ascale;
+                out[3] = acc3[bp] * ascale;
+            }
+        }
+    } else {
+        /* B == 2 or generic */
+        for (uint32_t r0 = 0; r0 < S; r0 += 8) {
+            float acc[4][8];
+            for (uint32_t bp = 0; bp < B; ++bp)
+                for (uint32_t j = 0; j < 8; ++j) acc[bp][j] = 0.0f;
+
+            const size_t blk_off = (size_t)(r0 >> 3) * 16u;
+            for (uint32_t g = 0; g < groups; ++g) {
+                const uint32_t * restrict mg = meta + (size_t)g * S + r0;
+                const uint16_t * restrict dg_base = s->dots + (size_t)g * S * 2u + blk_off;
+
+                float s_arr[8], b_arr[8];
+                for (uint32_t j = 0; j < 8; ++j) {
+                    uint32_t m = SD_META(mg[j]);
+                    s_arr[j] = sd_bits_f32(m & 0xFFFF0000u);
+                    b_arr[j] = sd_bits_f32(m << 16);
+                }
+
+                for (uint32_t bp = 0; bp < B; ++bp) {
+                    const uint16_t * restrict dg = dg_base + (size_t)bp * SD_DOTS * 2u;
+                    float gs = s->gsum_f32[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
+                    for (uint32_t j = 0; j < 8; ++j) {
+                        int32_t d = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                        acc[bp][j] += s_arr[j] * (float)d + b_arr[j] * gs;
+                    }
+                }
+            }
+
+            for (uint32_t bp = 0; bp < B; ++bp) {
+                uint32_t p = p_base + bp;
+                float ascale = s->ascale[p];
+                float * restrict out = out_slab + (size_t)p * T->rows + r0;
+                for (uint32_t j = 0; j < 8; ++j)
+                    out[j] = acc[bp][j] * ascale;
+            }
+        }
+    }
+#else
     const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
     for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
         float acc[4][SD_EPI_TILE];
@@ -885,6 +1068,7 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
                 out[r0 + i] = acc[bp][i] * ascale;
         }
     }
+#endif
     s->prof.epi += TICKS_READ() - t1;
 }
 #endif
@@ -1799,6 +1983,9 @@ static bool sd_allocate(sd_t *s)
     if (!s->meta_hold) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
 #endif
     s->gsum = sd_alloc(P * SD_MAX_GROUPS * sizeof(int32_t));
+#if T64_FALCON_EPI_OPT
+    s->gsum_f32 = sd_alloc(P * SD_MAX_GROUPS * sizeof(float));
+#endif
     s->ascale = sd_alloc(P * sizeof(float));
     s->h = sd_alloc(P * SD_HID * sizeof(float));
     s->q = sd_alloc(P * SD_HID * sizeof(float));
@@ -1840,7 +2027,11 @@ static bool sd_allocate(sd_t *s)
     s->centroids = sd_alloc((size_t)s->tensors[0].slab_count * s->tensors[0].cols * sizeof(float));
     if (!s->centroids) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
 #endif
-    if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum || !s->ascale || !s->h ||
+    if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum ||
+#if T64_FALCON_EPI_OPT
+        !s->gsum_f32 ||
+#endif
+        !s->ascale || !s->h ||
         !s->q || !s->kb || !s->vb || !s->proj ||
         !s->logits || !s->xn || !s->conv || !s->ssm || !s->kv || !s->kvs || !s->rope_cos || !s->rope_sin) {
         sd_log_err("allocation_failed", (uint32_t)P);
