@@ -41,6 +41,28 @@ numeric diagnosis unless the user later asks for it. If a basic sanity check
 reveals a blocker, report it and do only the minimum investigation needed to
 unblock the end-to-end run.
 
+## Goal update (2026-10-02, cloud session)
+
+Supersedes the model order in "Active objective"; the safeguards there still apply (no
+training/distillation, guest vs host vs console numbers kept separate, no per-layer numeric
+diagnosis unless asked). Work runs in the cloud VM (Ares + libdragon built there), not on the Mac.
+
+**Current goal:** run `tiiuae/Falcon-H1-Tiny-90M-Instruct` (rev
+`e6389502a0b12cd8da894b395ba5bf7436873b16`; hybrid parallel Mamba2 + GQA attention, 24 layers x 512,
+vocab 32768, ~90M params, ~50 MB streamed/token) end to end in Ares, record a baseline (generated
+text, guest time per token, prefill, RDRAM, weight movement), then profile and optimize the largest
+bottleneck. SmolLM2-135M-Instruct is finished and archived (below); LFM2.5-230M is dropped. Co-design
+observations are kept in `docs/N64_ARCHITECTURE_CODESIGN_NOTES_2026-10-02.md`.
+
+**Archived: SmolLM2-135M-Instruct** (branch `smol-e2e-decoder`, results in
+`benchmarks/n64/results/cloud-ares-smollm2-g64-100tok-gravity.md`): complete end-to-end 100-token
+Ares run; decode 33.4 -> 14.6 guest s/token (vectorized rows-in-lanes RSP GEMV, double-buffered
+slab streaming, group-major epilogue), PI-bound at the default timing; prefill ~109 s for 34 tokens.
+
+**Open optimization ideas (apply to Falcon after the baseline):** batch prompt positions per weight
+DMA, cheaper CPU epilogue, vocabulary-head reduction (needs user approval; changes behavior),
+PI-timing experiments (unvalidated on hardware).
+
 ## Completed state and current evidence
 
 Ares v148 has run the pinned SmolLM2-135M-Instruct causal block implementation

@@ -20,18 +20,36 @@
 static void sd_gemv_init(void)
 {
     rspq_init();
-    gemv_i4_init();
+    gemv_i4v_init();
 }
 
 static void sd_gemv_submit(const uint8_t *weights, const int16_t *act,
-    int32_t *out, uint32_t rows)
+    uint16_t *out, uint32_t rows)
 {
-    gemv_i4_submit(weights, act, out, 64u, rows);
+    gemv_i4v_submit(weights, act, out, rows);
 }
 
 static void sd_gemv_wait(void)
 {
     rspq_wait();
+}
+
+static void sd_invalidate(void *p, size_t n)
+{
+    data_cache_hit_invalidate(p, n);
+}
+
+/* Asynchronous ROM->RDRAM streaming; len must be a multiple of 16. */
+static uint32_t sd_pi_base;
+static void sd_stream_begin(void *dst, uint32_t rom_offset, uint32_t len)
+{
+    data_cache_hit_invalidate(dst, len);
+    dma_read_async(dst, sd_pi_base + rom_offset, len);
+}
+
+static void sd_stream_wait(void)
+{
+    dma_wait();
 }
 
 /* ROMs over ~64 MB lose the ISViewer debug channel in emulators, so every log
@@ -78,6 +96,7 @@ static void sd_logf(const char *fmt, ...)
 #endif
 
 #define SD_FILE "model_weights.bin"
+#define SD_EPI_TILE 64u /* rows per epilogue tile; divides every slab_rows */
 #define SD_HID 576u
 #define SD_FFN 1536u
 #define SD_LAYERS 30u
@@ -107,6 +126,15 @@ static void sd_logf(const char *fmt, ...)
 #ifndef T64_SMOL_INTERACTIVE
 #define T64_SMOL_INTERACTIVE 0
 #endif
+#ifndef T64_SMOL_PI_PWD
+#define T64_SMOL_PI_PWD -1 /* experiment: PI domain-1 pulse width (-1 = leave header default) */
+#endif
+#ifndef T64_SMOL_PI_RLS
+#define T64_SMOL_PI_RLS -1
+#endif
+#ifndef T64_SMOL_PROMPT_TRUNC
+#define T64_SMOL_PROMPT_TRUNC 64u /* benchmark aid: cap prompt length (1 = single-token prefill) */
+#endif
 #define SD_TEXT_BYTES 1024u
 
 typedef struct {
@@ -114,8 +142,24 @@ typedef struct {
 } sd_tensor_t;
 
 typedef struct {
-    uint32_t dma, rsp, epi, quant, attn, norm, bytes;
+    uint64_t dma, rsp, epi, quant, attn, norm, bytes;
 } sd_prof_t;
+
+/* 32-bit COP0 count wraps every ~91 s at 46.875 MHz; extend to 64 bits. Must be
+ * called more often than once per wrap (every ROM read and layer does). */
+static uint64_t sd_now64(void)
+{
+    static uint32_t last;
+    static uint64_t hi;
+    uint32_t now = TICKS_READ();
+    if (now < last) hi += 1ull << 32;
+    last = now;
+    return hi | now;
+}
+
+typedef struct {
+    uint32_t t, slab;
+} sd_cursor_t;
 
 typedef struct {
     uint32_t rom;
@@ -123,11 +167,14 @@ typedef struct {
     float *norms;
     float rope_theta, eps;
     uint32_t tok_off, prompt_off, prompt_count, max_prompt, vocab;
-    uint8_t *slab;
+    uint8_t *slab[2];       /* double-buffered weight slabs */
+    sd_cursor_t fetch;      /* next slab the streaming pipeline will request */
+    uint32_t ready;         /* buffer holding the slab requested next */
+    bool streaming;         /* a prefetch is in flight */
     int16_t *act;
     int32_t *gsum;
     float *ascale;
-    int32_t *dots;
+    uint16_t *dots; /* planar lo/hi halves per 8-row block per group */
     float *h, *q, *kb, *vb, *t, *gate, *up, *xn;
     uint16_t *kv;
     float *rope_cos, *rope_sin;
@@ -180,12 +227,55 @@ static void *sd_alloc(size_t bytes)
 
 static bool sd_rom_read(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
 {
+    sd_now64();
     uint32_t t0 = TICKS_READ();
     bool ok = dfs_seek(s->rom, (int)offset, SEEK_SET) == DFS_ESUCCESS &&
         dfs_read(dst, 1, (int)bytes, s->rom) == (int)bytes;
     s->prof.dma += TICKS_READ() - t0;
     s->prof.bytes += bytes;
     return ok;
+}
+
+/* ---- weight streaming ----------------------------------------------------- */
+
+/* Slabs are consumed in a fixed cyclic order: layer 0..29 (q,k,v,o,gate,up,down), then
+ * the vocabulary head (tensor 0), then layer 0 again for the next token. The slab after
+ * the one being computed is fetched in the background into the other buffer. */
+static void sd_cursor_advance(const sd_t *s, sd_cursor_t *c)
+{
+    if (++c->slab < s->tensors[c->t].slab_count) return;
+    c->slab = 0;
+    c->t = c->t == 0 ? 1u : (c->t == SD_TENSORS - 1u ? 0u : c->t + 1u);
+}
+
+static void sd_fetch_start(sd_t *s, uint32_t buf)
+{
+    const sd_tensor_t *T = &s->tensors[s->fetch.t];
+    sd_stream_begin(s->slab[buf], T->offset + s->fetch.slab * T->slab_bytes, T->slab_bytes);
+    s->prof.bytes += T->slab_bytes;
+    s->ready = buf;
+    s->streaming = true;
+}
+
+static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
+{
+    sd_now64(); /* keeps the 64-bit tick extension from missing a 32-bit wrap */
+    uint32_t t0 = TICKS_READ();
+    if (s->streaming && (s->fetch.t != tensor || s->fetch.slab != slab)) {
+        sd_stream_wait();       /* out-of-order request: drop the prefetch */
+        s->streaming = false;
+    }
+    if (!s->streaming) {
+        s->fetch.t = tensor;
+        s->fetch.slab = slab;
+        sd_fetch_start(s, 0);
+    }
+    uint32_t cur = s->ready;
+    sd_stream_wait();
+    s->prof.dma += TICKS_READ() - t0;
+    sd_cursor_advance(s, &s->fetch);
+    sd_fetch_start(s, cur ^ 1u);
+    return s->slab[cur];
 }
 
 /* ---- tensors ------------------------------------------------------------ */
@@ -224,7 +314,9 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
     s->prof.quant += TICKS_READ() - t0;
 }
 
-/* One quantized activation vector times one resident slab -> out[slab_rows]. */
+/* One quantized activation vector times one resident slab -> out[slab_rows]. The RSP
+ * returns exact int32 dots of unsigned 4-bit codes against the activation, split into
+ * lo/hi 16-bit planes per 8-row block; weight = scale * code + bias per group. */
 static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
     uint32_t p, float *out)
 {
@@ -233,24 +325,35 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
     uint32_t t0 = TICKS_READ();
     for (uint32_t g = 0; g < groups; ++g)
         sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
-            s->dots + (size_t)g * S, S);
+            s->dots + (size_t)g * S * 2u, S);
     sd_gemv_wait();
+    sd_invalidate(s->dots, (size_t)groups * S * 4u);
     uint32_t t1 = TICKS_READ();
     s->prof.rsp += t1 - t0;
 
+    /* Epilogue: out[r] = ascale * sum_g (scale*dot + bias*gsum). Row tiles keep the
+     * accumulators, metadata and dot streams small enough for the 8 KB D-cache. */
     const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
     const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
-    float ascale = s->ascale[p];
-    for (uint32_t r = 0; r < S; ++r) {
-        float acc = 0.0f;
+    const float ascale = s->ascale[p];
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
         for (uint32_t g = 0; g < groups; ++g) {
-            uint32_t m = SD_META(meta[(size_t)r * groups + g]);
-            float scale = sd_bits_f32(m & 0xFFFF0000u);
-            float bias = sd_bits_f32(m << 16);
-            acc += scale * (float)s->dots[(size_t)g * S + r] +
-                (bias + 8.0f * scale) * (float)gs[g];
+            const uint32_t *mg = meta + (size_t)g * S + r0;
+            const uint16_t *dg = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
+            const float gsum = (float)gs[g];
+            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                for (uint32_t j = 0; j < 8; ++j) {
+                    uint32_t m = SD_META(mg[i + j]);
+                    int32_t dot = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                    acc[i + j] += sd_bits_f32(m & 0xFFFF0000u) * (float)dot +
+                        sd_bits_f32(m << 16) * gsum;
+                }
+                dg += 16;
+            }
         }
-        out[r] = acc * ascale;
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
     }
     s->prof.epi += TICKS_READ() - t1;
 }
@@ -258,12 +361,11 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
 /* out[P][rows] = W * act[0..P-1]; streams the matrix once for all P vectors. */
 static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
 {
+    const uint32_t tensor = (uint32_t)(T - s->tensors);
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
-        if (!sd_rom_read(s, T->offset + slab * T->slab_bytes, s->slab,
-                T->slab_bytes))
-            return false;
+        const uint8_t *w = sd_slab_acquire(s, tensor, slab);
         for (uint32_t p = 0; p < P; ++p)
-            sd_gemv_slab(s, T, s->slab, p,
+            sd_gemv_slab(s, T, w, p,
                 out + (size_t)p * T->rows + (size_t)slab * T->slab_rows);
     }
     return true;
@@ -396,7 +498,8 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
     return true;
 }
 
-/* h[p] = embedding row of token (dequantized g64 affine INT4). */
+/* h[p] = embedding row of token (dequantized g64 affine INT4). Codes live in the
+ * rows-in-lanes block layout: the 8-row block holds 16 vectors of 8 u16 lanes. */
 static bool sd_embed(sd_t *s, uint32_t token, float *out)
 {
     const sd_tensor_t *T = &s->tensors[0];
@@ -405,18 +508,20 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
     uint32_t groups = T->cols / SD_GROUP;
     uint32_t base = T->offset + slab * T->slab_bytes;
     uint32_t meta[16] __attribute__((aligned(16)));
-    uint8_t codes[32] __attribute__((aligned(16)));
-    if (!sd_rom_read(s, base + T->code_bytes + row * groups * 4u, meta, groups * 4u))
-        return false;
+    uint8_t blk[256] __attribute__((aligned(16)));
+    for (uint32_t g = 0; g < groups; ++g)
+        if (!sd_rom_read(s, base + T->code_bytes + (g * T->slab_rows + row) * 4u, &meta[g], 4u))
+            return false;
     for (uint32_t g = 0; g < groups; ++g) {
-        if (!sd_rom_read(s, base + g * T->slab_rows * 32u + row * 32u, codes, 32u))
+        if (!sd_rom_read(s, base + g * T->slab_rows * 32u + (row >> 3) * 256u, blk, 256u))
             return false;
         uint32_t m = SD_META(meta[g]);
         float scale = sd_bits_f32(m & 0xFFFF0000u), bias = sd_bits_f32(m << 16);
-        for (uint32_t i = 0; i < 32u; ++i) {
-            uint32_t lo = codes[i] & 0xFu, hi = codes[i] >> 4;
-            out[g * SD_GROUP + 2u * i] = scale * (float)(lo ^ 8u) + bias;
-            out[g * SD_GROUP + 2u * i + 1u] = scale * (float)(hi ^ 8u) + bias;
+        for (uint32_t j = 0; j < 16u; ++j) {
+            const uint8_t *lane = blk + j * 16u + (row & 7u) * 2u;
+            uint32_t word = ((uint32_t)lane[0] << 8) | lane[1];
+            for (uint32_t k = 0; k < 4u; ++k)
+                out[g * SD_GROUP + 4u * j + k] = scale * (float)((word >> (4u * k)) & 0xFu) + bias;
         }
     }
     return true;
@@ -432,9 +537,8 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     float best = -INFINITY;
     uint32_t best_id = 0;
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
-        if (!sd_rom_read(s, T->offset + slab * T->slab_bytes, s->slab, T->slab_bytes))
-            return false;
-        sd_gemv_slab(s, T, s->slab, 0, out);
+        const uint8_t *w = sd_slab_acquire(s, 0, slab);
+        sd_gemv_slab(s, T, w, 0, out);
         for (uint32_t r = 0; r < T->slab_rows; ++r) {
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
@@ -459,9 +563,16 @@ static bool sd_load(sd_t *s)
     int handle = dfs_open(SD_FILE);
     if (handle < 0) { sd_log_err("open_failed", (uint32_t)handle); return false; }
     s->rom = (uint32_t)handle;
+#if !defined(T64_NATIVE_SMOL) && (T64_SMOL_PI_PWD >= 0 || T64_SMOL_PI_RLS >= 0)
+    /* PI_BSD_DOM1_PWD / RLS. Faster-than-header timings are not validated on physical
+     * consoles or flashcarts; this only changes what the emulator's PI model does. */
+    if (T64_SMOL_PI_PWD >= 0) *(volatile uint32_t *)0xA4600018 = (uint32_t)T64_SMOL_PI_PWD;
+    if (T64_SMOL_PI_RLS >= 0) *(volatile uint32_t *)0xA4600020 = (uint32_t)T64_SMOL_PI_RLS;
+#endif
+    sd_pi_base = (dfs_rom_addr(SD_FILE) | 0x10000000u) & 0x1FFFFFFFu;
     uint8_t *hdr = sd_alloc(256);
     if (!hdr || dfs_read(hdr, 1, 256, s->rom) != 256 ||
-        memcmp(hdr, "T64SMF01", 8) != 0 || sd_be32(hdr + 8) != 1u) {
+        memcmp(hdr, "T64SMF03", 8) != 0 || sd_be32(hdr + 8) != 1u) {
         sd_log_err("bad_header", 0);
         return false;
     }
@@ -493,7 +604,7 @@ static bool sd_load(sd_t *s)
         T->slab_count = sd_be32(r + 12); T->offset = sd_be32(r + 16);
         T->slab_bytes = sd_be32(r + 20); T->code_bytes = sd_be32(r + 24);
         uint32_t groups = T->cols / SD_GROUP;
-        if (T->slab_rows == 0 || T->slab_rows > SD_SLAB_ROWS || T->slab_rows % 16u ||
+        if (T->slab_rows == 0 || T->slab_rows > SD_SLAB_ROWS || T->slab_rows % 32u ||
             T->rows != T->slab_rows * T->slab_count || T->cols % SD_GROUP ||
             groups > SD_MAX_GROUPS || groups * T->slab_rows > SD_DOTS ||
             T->slab_bytes > SD_SLAB_BYTES ||
@@ -529,9 +640,10 @@ static bool sd_load(sd_t *s)
 static bool sd_allocate(sd_t *s)
 {
     const size_t P = s->max_prompt;
-    s->slab = sd_alloc(SD_SLAB_BYTES);
+    s->slab[0] = sd_alloc(SD_SLAB_BYTES);
+    s->slab[1] = sd_alloc(SD_SLAB_BYTES);
     s->act = malloc_uncached(P * SD_FFN * sizeof(int16_t));
-    s->dots = malloc_uncached(SD_DOTS * sizeof(int32_t));
+    s->dots = sd_alloc(SD_DOTS * sizeof(int32_t));
     s->gsum = sd_alloc(P * SD_MAX_GROUPS * sizeof(int32_t));
     s->ascale = sd_alloc(P * sizeof(float));
     s->h = sd_alloc(P * SD_HID * sizeof(float));
@@ -545,7 +657,7 @@ static bool sd_allocate(sd_t *s)
     s->kv = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVW * sizeof(uint16_t));
     s->rope_cos = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
     s->rope_sin = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
-    if (!s->slab || !s->act || !s->dots || !s->gsum || !s->ascale || !s->h || !s->q ||
+    if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum || !s->ascale || !s->h || !s->q ||
         !s->t || !s->kb || !s->vb || !s->gate || !s->up || !s->xn || !s->kv ||
         !s->rope_cos || !s->rope_sin) {
         sd_log_err("allocation_failed", (uint32_t)P);
@@ -601,15 +713,17 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
 #endif
 }
 
+#define SD_U64(v) ((unsigned long long)(v))
 static void sd_prof_log(const char *kind, uint32_t n, const sd_prof_t *a,
-    const sd_prof_t *b, uint32_t total, uint32_t heap)
+    const sd_prof_t *b, uint64_t total, uint32_t heap)
 {
-    debugf("T64BENCH,%s,n=%" PRIu32 ",total_ticks=%" PRIu32 ",dma_ticks=%" PRIu32
-        ",rsp_ticks=%" PRIu32 ",epilogue_ticks=%" PRIu32 ",quant_ticks=%" PRIu32
-        ",attn_ticks=%" PRIu32 ",norm_act_ticks=%" PRIu32 ",rom_bytes=%" PRIu32
-        ",heap_used=%" PRIu32 "\n", kind, n, total, b->dma - a->dma, b->rsp - a->rsp,
-        b->epi - a->epi, b->quant - a->quant, b->attn - a->attn, b->norm - a->norm,
-        b->bytes - a->bytes, heap);
+    debugf("T64BENCH,%s,n=%" PRIu32 ",total_ticks=%llu,dma_ticks=%llu"
+        ",rsp_ticks=%llu,epilogue_ticks=%llu,quant_ticks=%llu"
+        ",attn_ticks=%llu,norm_act_ticks=%llu,rom_bytes=%llu"
+        ",heap_used=%" PRIu32 "\n", kind, n, SD_U64(total), SD_U64(b->dma - a->dma),
+        SD_U64(b->rsp - a->rsp), SD_U64(b->epi - a->epi), SD_U64(b->quant - a->quant),
+        SD_U64(b->attn - a->attn), SD_U64(b->norm - a->norm),
+        SD_U64(b->bytes - a->bytes), heap);
 }
 
 static uint32_t sd_heap_used(void)
@@ -628,6 +742,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     memcpy(label, rec, 48);
     label[48] = '\0';
     uint32_t P = sd_be32(rec + 48), ids[64];
+    if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
     for (uint32_t i = 0; i < P; ++i) ids[i] = sd_be32(rec + 52 + 4 * i);
     debugf("T64BENCH,SMOL_PROMPT,index=%" PRIu32 ",tokens=%" PRIu32 ",label=%s\n",
         prompt_index, P, label);
@@ -637,24 +752,24 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     sd_render(label, "(prefill...)", 0, 0, false);
 
     sd_prof_t p0 = s->prof;
-    uint32_t t0 = TICKS_READ();
+    uint64_t t0 = sd_now64();
     for (uint32_t p = 0; p < P; ++p)
         if (!sd_embed(s, ids[p], s->h + (size_t)p * SD_HID)) { sd_log_err("embed", ids[p]); return false; }
     for (uint32_t L = 0; L < SD_LAYERS; ++L)
         if (!sd_run_layer(s, L, P, 0)) { sd_log_err("layer_failed", L); return false; }
     uint32_t tok = 0;
     float logit = 0.0f;
-    uint32_t th = TICKS_READ();
+    uint64_t th = sd_now64();
     if (!sd_head_greedy(s, s->h + (size_t)(P - 1u) * SD_HID, &tok, &logit)) {
         sd_log_err("head_failed", 0);
         return false;
     }
-    uint32_t t_head = TICKS_READ() - th, t_total = TICKS_READ() - t0;
+    uint64_t t_end = sd_now64(), t_head = t_end - th, t_total = t_end - t0;
     sd_prof_log("SMOL_PREFILL", P, &p0, &s->prof, t_total, sd_heap_used());
-    debugf("T64BENCH,SMOL_PREFILL_HEAD,head_ticks=%" PRIu32 "\n", t_head);
+    debugf("T64BENCH,SMOL_PREFILL_HEAD,head_ticks=%llu\n", SD_U64(t_head));
 
     uint32_t pos = P, generated = 0;
-    uint32_t last_ticks = t_total;
+    uint32_t last_ticks = (uint32_t)t_total;
     for (;;) {
         uint8_t piece[48];
         uint32_t n = sd_token_bytes(s, tok, piece, sizeof(piece));
@@ -673,17 +788,20 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         if (generated >= T64_SMOL_MAX_NEW || pos >= T64_SMOL_MAX_CTX) break;
 
         sd_prof_t a = s->prof;
-        uint32_t ts = TICKS_READ();
+        uint64_t ts = sd_now64();
         if (!sd_embed(s, tok, s->h)) { sd_log_err("embed", tok); return false; }
         for (uint32_t L = 0; L < SD_LAYERS; ++L)
             if (!sd_run_layer(s, L, 1u, pos)) { sd_log_err("layer_failed", L); return false; }
-        uint32_t tf = TICKS_READ();
+        uint64_t tf = sd_now64();
         if (!sd_head_greedy(s, s->h, &tok, &logit)) { sd_log_err("head_failed", pos); return false; }
-        uint32_t te = TICKS_READ();
-        last_ticks = te - ts;
-        sd_prof_log("SMOL_STEP", generated, &a, &s->prof, last_ticks, sd_heap_used());
-        debugf("T64BENCH,SMOL_STEP_SPLIT,n=%" PRIu32 ",fwd=%" PRIu32 ",head=%" PRIu32 "\n",
-            generated, tf - ts, te - tf);
+        uint64_t te = sd_now64();
+        last_ticks = (uint32_t)(te - ts);
+        /* the 32 KB SRAM log cannot hold 100 full step records: keep every 10th */
+        if (generated <= 2u || generated % 10u == 0u) {
+            sd_prof_log("SMOL_STEP", generated, &a, &s->prof, te - ts, sd_heap_used());
+            debugf("T64BENCH,SMOL_STEP_SPLIT,n=%" PRIu32 ",fwd=%llu,head=%llu\n",
+                generated, SD_U64(tf - ts), SD_U64(te - tf));
+        }
         ++pos;
     }
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);

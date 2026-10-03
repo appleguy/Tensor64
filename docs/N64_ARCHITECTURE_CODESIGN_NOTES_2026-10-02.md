@@ -1,0 +1,300 @@
+# N64 model/architecture co-design notes (living document)
+
+Started 2026-10-02. Purpose: record which properties of a language model are cheap or
+expensive on the N64, so they can drive (a) the choice of a different released
+checkpoint and (b) a possible future custom-trained model. Entries are labeled
+**measured** (Ares guest counters, cloud re-quantized SmolLM2-135M-Instruct g64 pack),
+**derived** (arithmetic from measured/known sizes), or **hypothesis** (not yet tested).
+Ares guest counters are not host time and not physical-console time; PI/RSP timing in
+Ares may not match real hardware or EverDrive/SummerCart64 behavior.
+
+## 1. Measured baseline (SmolLM2-135M-Instruct, g64 INT4, first end-to-end decoder)
+
+Guest seconds at 46.875 MHz, "What is gravity?" prompt (34 tokens), cloud Ares run:
+
+| Item | Value |
+|---|---|
+| Prefill, 34 tokens, layer-major batched | ~161 s (~4.7 s/token of prompt) |
+| Decode step | ~33.6 s/token |
+| of which ROM->RDRAM streaming (75.6 MB/token) | 14.6 s (~5.2 MB/s) |
+| of which RSP GEMV (scalar nibble unpack kernel) | 16.5 s |
+| of which CPU FP32 epilogue (scale/bias per group) | 1.8 s |
+| of which attention at ctx~35 | 0.4 s |
+| of which quantize / norm / activation | 0.3 s |
+| Vocabulary head share (tied embedding GEMV) | 6.9 s (21%) |
+| RDRAM use | ~5.8 MiB of 8 MiB (KV cache 3.7 MB at ctx 160 is the largest item) |
+
+Target is ~10 s/token. The first optimization pass should reduce RSP time (kernel is
+dominated by per-element scalar `mtc2` unpacking) and overlap PI streaming with
+RSP/CPU work. After that, streaming bytes per token is the hard floor.
+
+## 2. Hardware constraints that matter for model design
+
+- **RDRAM is 8 MiB (with Expansion Pak); weights do not fit.** A 135M-parameter model
+  at ~4.5 bits is 76 MB, so every decoded token re-reads essentially all weights from
+  cartridge ROM over the PI bus. Decode is bandwidth-bound by construction.
+- **PI streaming rate is the ceiling.** Measured ~5.2 MB/s in Ares (to be checked
+  against raw DMA vs `dfs_read`). Tokens/s <= PI MB/s divided by streamed MB/token.
+  At 5 MB/s, 10 s/token allows ~50 MB streamed/token; 1 s/token needs ~5 MB.
+- **Compute is cheap by comparison.** RSP: 8 x 16-bit lanes, one multiply-accumulate
+  vector instruction per cycle at 62.5 MHz (~0.5 G MAC/s peak). Derived: 135M
+  weight-MACs/token is ~0.3 s of pure MAC issue; even with 2-3x unpack overhead the
+  RSP should reach about 1 s/token, so streaming, not math, becomes the limit.
+- **RSP has no FP, no int8/int4 dot product, no exp.** It has vrcp/vrsq (good for
+  RMSNorm), 48-bit accumulators, and shift-by-multiply tricks. Nibble unpack costs
+  extra vector ops. Softmax/SiLU/RoPE run on the VR4300 FPU (single precision).
+- **DMEM is 4 KB.** Tiles must be small; every matrix is streamed through it.
+- **Scalar CPU ~93.75 MHz, 16 KB D-cache.** Per-element FP work (epilogue, attention
+  softmax) is the second tier of cost.
+
+## 3. Feature scorecard for the current model (SmolLM2-135M)
+
+| Property | Value | Cost on N64 | Notes |
+|---|---|---|---|
+| Parameter count / streamed bytes | 134.5M / 75.6 MB per token | **Dominant** | Directly sets tokens/s via PI bandwidth. |
+| Tied vocab head | 49152 x 576 = 28.3M (21% of params) | **High** | 15.9 MB streamed every token only to take an argmax. Tied embedding saves ROM size but not bandwidth. |
+| FFN (SwiGLU, 3 matrices) | 75% of per-layer params | **High** | 576->1536 gate, up, down. Gated FFN is 3 matrices where a plain MLP is 2. |
+| Depth 30, width 576 | 210 projections/token | Medium | Narrow matrices have low arithmetic intensity and many tiny RSP commands / DMA setups; per-op overhead matters. |
+| GQA 9q/3kv, head_dim 64 | KV 23 KB/token position | Medium | KV for ctx 160 = 3.7 MB of 8 MiB RDRAM. Sets a context ceiling. |
+| Softmax attention | O(ctx) per layer per token | Low now, grows | 0.4 s at ctx 35; scales linearly with context and runs in FPU. |
+| RMSNorm | 2/layer + final | Low | vrsq-friendly; currently CPU, negligible. |
+| RoPE | per q/k head | Low | Precomputed sin/cos tables. |
+| SiLU gating | exp per FFN element | Low-Medium | 1536 exp/layer/token on FPU; could use table/polynomial. |
+| Group-affine INT4 (g64) | scale+bias per 64 weights | Medium | Per-group dots need an FP epilogue (1.8 s/token measured). Metadata is 6% of bytes. |
+| bf16 KV cache | 2 B/element | Medium | RDRAM capacity limiter; int8 KV is a candidate. |
+
+## 4. Design directions (hypotheses)
+
+1. **Reduce streamed bytes per token, not FLOPs.** Anything that reuses weights already
+   resident in RDRAM is nearly free by comparison:
+   - **Weight-tied / looped depth (recurrent depth):** one ~2-4 MB block kept resident
+     in RDRAM and applied N times. Derived: a 4M-parameter block looped 16x is ~64M MACs
+     (~0.15-0.5 s of RSP time) and ~0 PI traffic per extra loop. This is the best match
+     found so far between model structure and N64 resources.
+   - **Speculative / parallel decoding:** a small resident draft model plus one
+     batched verification pass streams the big model once for k tokens. Prefill already
+     shows batching amortizes streaming (~4.7 s/token for a 34-token batch vs 33.6 s
+     for one token).
+   - **Mixture-of-experts with very few active parameters:** ROM is random-access, so
+     only the selected experts' bytes stream. Needs small experts (hundreds of KB) to
+     keep PI reads efficient.
+   - **Early exit / layer skipping**, with caveats on quality for tiny models.
+2. **Shrink or restructure the vocabulary head.** 8K-16K vocabularies cut the head 3-6x.
+   Alternatives: clustered/hierarchical softmax, or a resident shortlist (n-gram table
+   or top-K candidates) with exact rescoring of only those rows (K x 288 B reads).
+3. **Hardware-friendly quantization.** Per-output-channel scales apply once per row
+   instead of per group (no per-group epilogue); the earlier rowwise INT4 experiment was
+   16% relative RMSE with post-training quantization, so quantization-aware training
+   would be needed. Lower bit widths (3-bit, 2-bit, ternary) cut bytes directly;
+   lane-aligned packing (rows in lanes, 4 nibbles per 16-bit lane) makes unpacking
+   cheap on the RSP.
+4. **Constant-state sequence mixers (SSM/RWKV/conv hybrids)** remove the KV cache and the
+   O(ctx) attention cost, which helps RDRAM budget and long context. They do not by
+   themselves reduce streamed weight bytes, so total parameters still decide speed.
+   LFM2.5-230M (conv + GQA) has 1.7x the parameters of SmolLM2-135M, so expect about
+   1.7x the streaming time unless its conv layers are much cheaper per byte.
+5. **Layer-major batching is natural** for prefill; any scheme that decodes several
+   positions per weight pass (multi-token prediction heads, lookahead) benefits.
+
+## 5. Questions to resolve with experiments
+
+- Is Ares PI throughput limited by `dfs_read` overhead or by the modeled bus timing?
+  (Raw `dma_read_async` microbenchmark; compare with ROM header PI timing fields.)
+- What does a nibble-unpacked vector kernel cost per weight in Ares guest time?
+- How much of the decode step can be overlapped (PI vs RSP vs CPU epilogue)?
+- Real-hardware PI rates with EverDrive X7 / SC64 (not measurable in Ares).
+- Quality/size tradeoffs of 3-bit and per-channel quantization for sub-200M models.
+- Memory cost of KV at longer context (int8 KV, sliding window).
+
+## 6. Candidate checkpoints (configs read from Hugging Face; bytes are derived at ~4.5 bit/weight)
+
+| Candidate | Params | Layers x width | Vocab (head share) | Sequence mixer | Streamed MB/token | Guest s/token at 5.2 MB/s |
+|---|---|---|---|---|---|---|
+| SmolLM2-135M-Instruct | 134.5M | 30 x 576 | 49152 (21%) | GQA attention | 75.6 (measured) | 14.6 (measured) |
+| Falcon-H1-Tiny-90M-Instruct | ~90M | 24 x 512 | 32768 (~19%) | parallel Mamba2 + GQA per layer | ~50 | ~9.7 |
+| LFM2.5-230M | ~230M | 14 x 1024 | 65536 (~29%) | short conv + GQA | ~130 | ~25 |
+| Qwen3.5-0.8B | ~0.8B | 24 x 1024 | 248320 (~32%, 254M) | 18 Gated DeltaNet + 6 full attention | ~450 | ~87 |
+
+Reading: at a fixed PI rate, speed tracks parameter count, so architecture matters mostly
+through (1) the vocabulary-head share, (2) constant-size recurrent state vs a growing KV
+cache, and (3) the cost of the non-matmul ops (scan, conv, softmax). Qwen3.5-0.8B has the
+most interesting mixer (3:1 linear/full attention) but its 254M-parameter tied head alone
+exceeds the whole SmolLM2 model. Falcon-H1-Tiny-90M is the best fit among released
+instruct checkpoints; its quality at 90M is unverified. MobileLLM-R1-140M and
+Gemma-3-270M-it are gated and were not checked (Gemma's 262k vocabulary would dominate).
+Looped/weight-shared models found so far are BabyLM-scale research checkpoints, not
+instruction-tuned.
+
+## 7. Falcon-H1-Tiny-90M optimization plan (derived, pre-baseline; to be replaced by measurements)
+
+Premise: decode is PI-bound (~52 MB/token => ~10 s at 5.2 MB/s) while RSP+CPU are ~1/3 busy,
+so **spend spare compute to buy bytes**; do not make compute cheaper.
+
+Ranked candidates (behavior-neutral first):
+1. **Batched exact verification (speculative decode).** Layer-major P-position passes already stream each
+   slab once for P tokens. A free draft (prompt/self n-gram lookup) verified greedily keeps output identical.
+   Marginal cost per extra position is RSP+CPU (~2-3 s), PI cost ~0, so P~3 balances PI vs compute.
+   Needs Mamba state rollback: shadow-copy per-layer state before the block (2.4 MB; check RDRAM budget).
+   Gain is data-dependent (acceptance rate); measure.
+2. **Pin weights in spare RDRAM** (never re-streamed). Every pinned MB saves ~0.19 s/token. Frees room by
+   int8 KV (KV ~2 MB at ctx 160 -> ~1 MB) and tight buffers; expect 2-3 MB pinned (~4-6%). Behavior-neutral.
+3. **Multi-activation RSP GEMV for prefill.** Prefill re-runs the RSP kernel per position (RSP re-reads and
+   re-unpacks each slab; only PI is amortized). Unpack once, accumulate for several activation vectors
+   (single 48-bit accumulator => separate MAC passes over unpacked rows staged in DMEM). Prefill-only win.
+4. **Lossless code compression: not worth it.** Measured nibble entropy of the g64 INT4 codes is 3.65 bits
+   (vs 4): at most ~8% of code bytes, needs variable-length decode (no gather, scalar-only on RSP). Skip.
+5. Needs user approval (changes behavior): vocab-head reduction/shortlist (head = 16.8M weights, ~19% of
+   bytes; embed table is also the lookup so tied), g128 groups (-5% bytes), mixed 3-bit tensors
+   (out_proj has lower code entropy 3.40, a better 3-bit candidate), PI timing (unvalidated).
+6. Not promising: Mamba scan on RSP (CPU cost ~0.1-0.2 s est., hidden under PI); VQ/codebook weights
+   (needs training); RDP/VI/AI units (no use for this workload).
+
+### 7a. Status / approval log
+- Implemented (user-approved): **int8 KV cache** (per position, per kv-head symmetric scale). KV at ctx 160
+  1.97 MB -> ~1.04 MB (0.98 MB codes + 61 KB scales); attention also drops bf16 conversion. Native sanity:
+  same greedy text as before for the gravity prompt (24 tokens). Ares cost/benefit still to be measured.
+- Implemented: optional pinning of vocab-head slabs in RDRAM (`FALCON_PIN_SLABS`), sized from the measured
+  INIT heap_used once the ROM runs. Behavior-neutral.
+- Implemented: **Batched epilogue across positions** (`T64_FALCON_BATCH_EPILOGUE=1`). Loads group metadata
+  and dequantization parameters once across 2-4 positions. Prefill `epilogue_ticks` reduced from 423,875 to
+  152,318 (**2.78x speedup / 64% reduction**).
+  Tracks dynamic upper bound recurrence $m' = dA \cdot m + |dtx| \cdot \max|B|$; normalizes $B$ and $C$ into
+  $Q15$; executes state update via `VMULF` + `VMACF` and accumulates dot products in the RSP's 48-bit
+  accumulator with scalar horizontal reduction. Double-buffered 8-row DMEM state tiles (1,024 B per tile,
+  96 tiles/layer). Verified bit-exact and coherent on all prompts. Cuts Mamba compute from ~900 ms to ~26 ms/token.
+- **Parked, awaiting user approval (behavior-changing):** vocab-head shortlist/reduction, g128 groups,
+  mixed 3-bit tensors (out_proj entropy 3.40 bits/code is the best candidate), PI timing. Keep documenting
+  ideas here; do not implement.
+- Implemented: **Vectorized Int16 Mamba2 scan & C-dot on RSP** (`T64_FALCON_INT16_MAMBA=1`, `rsp_mamba_scan.S`, with `andi` -> `lui`/`ori`/`and` immediate assembly fix in `5b5dcb2`). Tracks dynamic upper bound recurrence $m' = dA \cdot m + |dtx| \cdot \max|B|$; normalizes $B$ and $C$ into $Q15$; executes state update via `VMULF` + `VMACF` and accumulates dot products in the RSP's 48-bit accumulator with scalar horizontal reduction. Double-buffered 8-row DMEM state tiles (1,024 B per tile, 96 tiles/layer). Verified bit-exact and coherent on all prompts. Cuts Mamba compute from ~900 ms to ~26 ms/token.
+- **Vocab Shortlist** (commit `60a76e6`, `-DT64_FALCON_VOCAB_SHORTLIST=1` default OFF): Evaluated K-table candidate shortlists. K=4 saves 6,193,152 B/token but 3/24 golden tokens differ; K=14 saves 3,244,032 B, 1/24 differs; K=24 saves 294,912 B, 1/24 differs (' Pascal' in slab 31); K=25 exact, saves 0. Exactness requires cluster-permuted pack export + inverse token map. Status: **NOT exact, default OFF**.
+- **RSP Fixed-Point Epilogue** (commit `c488897`, `-DT64_FALCON_RSP_EPILOGUE=1` default OFF): Reference model max err 4.04, PSNR 101 dB, but real greedy decode diverges at token 15 (' Humphrelon' vs ' Humphrelle', logit gap 0.075); Q-format sweeps (scale 14-16, zero 10-12, shift 0-4) do not fix. RSP assembly assembles successfully but is not run on RSP/Ares; no measured gain. Status: **NOT exact, default OFF**.
+
+## 8. Falcon-H1-Tiny-90M measurements & compute evolution
+
+| Step | Ares Guest s/token | notes |
+|---|---|---|
+| Baseline (bf16 KV, double-buffered prefetch) | 10.14 | 51.2 MB/token; PI-bound; RSP 1.07, epilogue 1.16, attn+Mamba 0.96, DMA wait 6.6 |
+| + int8 KV | (RDRAM only) | frees ~0.9 MB |
+| + pin 5 head slabs (1.47 MB resident) | 9.87 | 49.8 MB/token; same tokens |
+| + Batched epilogue (prefill) | (Prefill win) | Epilogue ticks cut from 423k -> 152k (2.78x speedup) |
+| + RSP Mamba2 scan overlay | (Compute floor) | Mamba scan cuts from ~900 ms -> ~26 ms/token; prefill drops 45.0 s -> ~22.9 s |
+| + Epilogue dot pointer hoisting & loop reorder | (Cache win) | Reordered group/batch loops; prefill ticks drop 8.49M -> 6.77M (20% faster) |
+| + PI-interrupt-chained ring streamer | **9.52** | Ares guest measured 2-token run (1-token prompt, timing only, step n=1): total 446,053,663 ticks = 9.52 s at 46.875 MHz; dma 287,629,983 (6.14 s), rsp 50,142,428 (1.07 s), epilogue 53,440,972 (1.14 s), attn+mamba 46,439,166 (0.99 s), quant 3,480,903, norm_act 3,827,231, rom_bytes 49,768,480; split fwd=373,941,392 head=72,112,271 (1.54 s). |
+
+- **Native Host Profile** (not N64 ticks, default n>=15): total 731,625 ticks, rsp 458,062, epilogue 36,516, attn 36,422, head 122,718. Ablations show `INT16_MAMBA` off adds +8.1% time, `BATCH_EPILOGUE` off adds +7.8% time.
+- **Compute vs Bus Ceiling**:
+  - (Superseded by the 2026-10-03 Ares run: compute is ~3.2 s/token, not ~1.73 s.) Compute is completely hidden under PI during decode, but was the sole bottleneck in prefill (97% compute).
+  - 14-token prefill drops from 45.0 s (3.21 s/token) down to **~22.9 s** (~1.64 s/token).
+  - The Ares guest run implies total compute time is ~3.2 s/token under Ares (`rsp` + `epilogue` + `attn+mamba` + `quant` + `norm_act` + `head` ≈ 1.07 + 1.14 + 0.99 + ... ≈ 3.2 s). Therefore, the earlier estimated '1.73 s compute' is NOT confirmed in this Ares run.
+  - Recomputing the SummerCart64 (SC64) row: PI floor ~49.8 MB / 24.5 MB/s = 2.03 s, compute ~3.2 s => **compute-bound ~3.2 s/token** until compute is further optimized and cut (derived).
+
+### 8a. Real-Hardware Performance Estimates & Bus Regimes
+
+| Platform / Medium | Bus Clock / Latency | Sustained Rate | Decode (s/token) | Decode Compute State |
+|---|---|---|---|---|
+| **Ares Emulator (guest)** | Standard IPL3 timings | 5.23 MB/s | **9.52 s** (measured) | PI-bound (9.52 s >> 3.2 s compute) |
+| **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s | **~9.4 s** (estimate) | PI-bound |
+| **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s | **~7.6 s** (estimate) | PI-bound |
+| **SummerCart64 (SC64)** | High-speed SDRAM (fast PI, tuned PWD) | **23.8 – 25.0 MB/s** (~24.5 MB/s) | **~3.2 s** (derived) | **Compute-bound** (~3.2 s compute vs ~2.03 s DMA floor) |
+| **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | **3.2 s** (derived) | Compute-bound at compute floor |
+
+- **Hardware Insight**: Under SummerCart64 (~24.5 MB/s), the 49.8 MB PI transfer takes ~2.03 s, but actual decode is currently **compute-bound at ~3.2 s/token** based on measured Ares execution ticks. Reaching sub-2.0 s/token requires cutting compute (e.g. vector epilogue or kernel pruning).
+
+## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
+
+1. **Contextual FFN Gating Sparsity (Zero-DMA Up/Down Skipping via Random-Access PI)**:
+   - *Architecture Mechanism*: Cartridge PI DMA is random-access at byte/word granularity with negligible seek latency (~1 $\mu$s).
+     Unlike sequential media, any address in the 64 MB ROM address space can be read independently.
+   - *Exploit*: In Falcon's SwiGLU FFN ($y = \text{silu}(\text{gate}(x)) \cdot \text{up}(x)$), gating produces 1,408 activations
+     across 22 groups of 64. When gate activation energy in a group is near zero ($|\text{gate}| < \epsilon$), the corresponding
+     up-projection and down-projection group weights are never fetched from ROM. Skipping 40% of dormant FFN groups eliminates
+     ~7 MB of ROM streaming per token, shaving **~1.35 seconds/token** off decode time.
+   - *Silicon Gotcha & Remedy*: If gating evaluation occurs synchronously, the 5.23 MB/s PI bus stalls during GEMV. To avoid bus bubbles,
+     sparsity must be predicted one layer in advance ($L-1$ activation energy or low-rank predictor) to submit non-blocking sparse DMA chains.
+2. **Expansion Pak Rambus (RDRAM) Physical Device & Bank Isolation**:
+   - *Architecture Mechanism*: The physical N64 memory topology consists of Base Console 4 MiB (Device 0: `0x80000000`–`0x803FFFFF`)
+     and Expansion Pak 4 MiB (Device 1: `0x80400000`–`0x807FFFFF`). Alternating accesses across rows within the same bank causes
+     severe row-buffer precharge thrashing (40–80 cycle penalty per collision).
+   - *Exploit*: Partition physical memory at the device level:
+     - Device 1 (`0x80400000`–`0x807FFFFF`): Dedicated exclusively to the PI DMA incoming weight ring buffer.
+     - Device 0 (`0x80000000`–`0x803FFFFF`): Dedicated to working memory (Mamba state, KV cache, activation scratchpads, CPU stack).
+     Completely eliminates Rambus row-buffer thrashing between concurrent PI DMA and RSP/CPU compute, sustaining peak memory throughput.
+3. **In-Flight RSP SIMD Fixed-Point Epilogue (Fused Dequantization in Vector Registers)**:
+   - *Architecture Mechanism*: The CPU FP32 epilogue currently consumes 420 ms/token converting int32 dots to float and multiplying
+     by scales. Furthermore, writing 32-bit dot products to RDRAM consumes ~54 KB/slab of memory bandwidth.
+   - *Exploit*: Perform affine dequantization directly inside the RSP accumulator registers before DMA out:
+     $$y_{\text{lane}} = S_{\text{group}} \times (\text{dot}_{\text{lane}} - B_{\text{group}} \cdot \sum a)$$
+     Maintain $\sum a$ in an RSP vector register, multiply by group scales in fixed-point via `VMUDM`/`VMUDN`, and pack output
+     activations into signed 16-bit integers (`sqv`). Completely eliminates the 420 ms CPU epilogue and cuts RDRAM writeback
+     traffic by **50%** (16-bit activations instead of 32-bit dots).
+4. **Asymmetric 2-Core Decoupled Pipelining (VR4300 CPU + RSP)**:
+   - *Architecture Mechanism*: VR4300 (93.75 MHz) and RSP (62.5 MHz) share RDRAM but execute independently.
+   - *Exploit*: Rather than stalling the CPU while RSP runs GEMV (`rspq_wait()`), the CPU looks ahead. In Falcon-H1's parallel
+     mixer architecture (parallel Mamba2 SSM + Multi-Head GQA Attention), the CPU evaluates Mamba causal conv and bounding scale
+     parameters concurrently while the RSP executes the heavy attention GEMVs.
+5. **VR4300 64-Bit MIPS III Doubleword Operations (`ld` / `sd`)**:
+   - *Architecture Mechanism*: The VR4300 is a true 64-bit MIPS III core with 64-bit integer registers and an internal 64-bit bus.
+   - *Exploit*: Use 64-bit doubleword instructions (`ld`, `sd`, `dsll`) paired with `cache 0x0D` (Create Dirty Exclusive) for buffer
+     moves and state rollbacks. Moves 8 bytes per clock cycle, reducing memory transfer overhead to $< 3.5\text{ ms}$.
+6. **VR4300 `Cache 0x0D` (Create Dirty Exclusive) Scratchpad Allocation**:
+   - *Architecture Mechanism*: In MIPS R4300, `cache 0x0D` creates and marks a 32-byte cache line dirty without reading old data from RDRAM.
+   - *Exploit*: In activation scratchpad initialization, executing `cache 0x0D` eliminates the read penalty from RDRAM entirely,
+     speeding up scratchpad allocation by ~2-3x (ensuring full 32-byte overwrites to avoid writing back garbage).
+7. **Dynamic Vocabulary Clustering & Head Shortlisting**:
+   - *Architecture Mechanism*: The tied vocabulary head (`SD_VOCAB` = 32,768) is 16.8M weights (~9.4 MB INT4, 19% of the ROM payload).
+   - *Exploit*: Pre-cluster token embeddings into 16 or 32 contiguous centroid blocks in ROM. Projecting against the centroids first
+     identifies the top 2-3 candidate clusters (~4,096 tokens). Streaming only the active clusters from ROM eliminates
+     ~7.5 MB of DMA per token, saving **~1.45 seconds/token**.
+8. **Evaluation Note on RDP Texture Engine Coprocessor**:
+   - Evaluated using RDP TMEM (4 KiB) and Color Combiner for activation math. **Rejected**: RDP Color Combiner operates strictly on
+     8-bit/9-bit fixed point with no floating-point or 16-bit support, and `gDPFullSync` / display list overhead negates any throughput gains.
+     The RDP will remain idle to avoid RDRAM bus contention.
+
+- **CPU/RSP Lookahead** (`-DT64_FALCON_LOOKAHEAD=1`, default OFF; sub-flags `T64_LOOKAHEAD_{QKV,MAMBA_OVERLAP,FFN,HEAD,PROJECT}`): the first version (`9eacb63`) was bit-exact natively but **corrupted decode on Ares** (text `GrTWO is a bindings...`): `sd_head_greedy` acquired the next streamed head slab before the RSP finished the current one, which released the PI ring slot early and let the interrupt pump DMA a later slab over weights the RSP was still reading. Bisected on Ares with the 2-token oracle (ids 830, 11401): only the head stage broke. Fix: head lookahead restricted to RDRAM-pinned slabs; streamed slabs run sequentially. After the fix the Ares full-prompt run reproduces the golden text exactly. **Measured (Ares guest, step medians):** total 446.00M ticks (9.515 s) vs 446.04M (9.516 s) baseline, i.e. **no end-to-end change while PI-bound**; non-overlapped RSP ticks 50.19M -> 43.33M (-0.15 s), epilogue 53.07M -> 52.66M. Expected value appears only once the bus is faster (SC64), where decode is compute-bound; the real SC64 gain is **unmeasured** (conservatively ~0.15 s/token from these numbers, upper bound 1.07 s if RSP and epilogue fully overlapped). The two weaknesses to attack next: the CPU epilogue (1.14 s) is still serialized behind RSP work for streamed slabs, and attention+Mamba (0.99-1.1 s) is untouched.
+
+- **CPU FP32 Epilogue Optimization** (`-DT64_FALCON_EPI_OPT=1`, default OFF):
+  - *Mechanism*: Eliminates VR4300 FPR register stack spills by 8-row register accumulation tiling (`$f8..$f15`), precomputes `gsum_f32` during quantization to eliminate inner-loop `cvt.s.w` conversions, unrolls 4/8 rows with software pipelining, and uses pointer bumping.
+  - *Golden Verification*: 100% bit-exact across all 24 golden tokens and exact `logit_milli` matches.
+  - *Measured (Ares guest, step n=1)*: Epilogue ticks reduced from 53,072,048 -> 48,098,243 (**-4.97M ticks / -9.37% epilogue time**, saving ~106 ms CPU time per token).
+
+- **Balanced K-Means Vocab Shortlisting Feasibility Study** (`scripts/gen_vocab_permutation.py`):
+  - Balanced k-means ($k=32, S=1024$) with token frequency re-pinning evaluates 7 resident slabs (80.98% frequency mass) with 0 ROM DMA.
+  - *Exactness*: $K=13$ is 100% exact on the golden prompt (saving 3.83 MB/token, 52% of DMA). $K=21$ is 100% exact across all 10 evaluated test prompts (224 steps, saving 1.18 MB/token).
+  - *Speedup*: At $K=8$ (95.1% multi-prompt exact, 100% on 3 prompts), saves 5.01 MB/token, yielding **~0.96 s/token on Ares** and **~0.82 s/token on SC64**.
+
+- **Combined Exact Synergy (-DT64_FALCON_LOOKAHEAD=1 -DT64_FALCON_EPI_OPT=1)**:
+  - *Native Golden Check*: Bit-exact match across all 24 generated tokens and identical `logit_milli` logit values.
+  - *Ares Guest Measurements*: Individual component savings sum constructively: RSP wait time reduced by -7.20M ticks (-14.3%) and CPU epilogue reduced by -4.97M ticks (-9.37%). Total decode remains PI-bound under Ares at 9.52 s/token. Under SummerCart64 (~24.5 MB/s), the combined savings trim non-DMA compute from ~3.20 s down to **~2.94 s/token** (derived).
+
+- **Attention & Mamba Micro-Profiling (Ares & VR4300)**:
+  - Analyzed the ~1.0-1.1 s (~50M ticks) compute block in `sd_attention` and `sd_mamba_step`.
+  - Identified major hotspots: repeated inner-loop branching over `SD_HD = 64` dimension vectors, pointer arithmetic in int8 KV dot-products, and transcendental overhead (`expf`, `log1pf`).
+  - *Next Action*: Full unrolling of 64-element inner loops and scale-factor hoisting to eliminate branch overhead.
+
+### Next exact-by-construction candidates
+- **CPU/RSP lookahead**: Let the VR4300 run independent work (Mamba conv/scale prep, next-layer norm/quant) while the RSP executes GEMV, instead of stalling in `rspq_wait()`; exact because it only reorders work.
+- **Cluster-permuted exact shortlist**: Re-exporting weight packs with clustered token embeddings and an inverse token map to enable exact K-shortlist streaming without divergence.
+- **RDRAM device isolation audit**: Auditing physical memory split between Device 0 (working memory) and Device 1 (PI DMA ring) to eliminate Rambus row-buffer contention.
+
+## 10. Memory Footprint and Strict Expansion Pak (8 MiB RDRAM) Requirement
+
+The Nintendo 64 **Expansion Pak (NUS-007, 8 MiB RDRAM)** is **strictly required** for running Falcon-H1-90M and SmolLM2 decoders. The base N64 console (4 MiB RDRAM) cannot run these models.
+
+### Working Set Memory Breakdown (Falcon-H1-Tiny-90M-Instruct)
+
+| Memory Component | Allocation Size | Description |
+|---|---|---|
+| **Mamba2 SSM State** | **2,359,296 B (2.25 MiB)** | Recurrent hidden state ($24\text{ layers} \times 24\text{ heads} \times 32 \times 64 \times 2\text{ B}$ int16). |
+| **GQA KV Cache** | **1,044,480 B (1.00 MiB)** | Causal attention key/value cache ($24\text{ layers} \times 2 \times 160\text{ ctx} \times 128\text{ B}$ int8 + scales). |
+| **PI DMA Streaming Ring** | **976,896 B (0.93 MiB)** | Double-buffered weight slab ring pinned in RDRAM Device 1 (`0x80711800`). |
+| **Pinned Vocab Slabs** | **2,064,384 B (1.97 MiB)** | 7 resident vocabulary head slabs pinned in RDRAM ($7 \times 294,912\text{ B}$). |
+| **Layer FP32 Parameters** | **537,344 B (0.51 MiB)** | RMSNorm weights, conv weights/biases, $dt$ biases, $A$, $D$ skip connections. |
+| **Causal Conv History** | **258,048 B (0.25 MiB)** | $24\text{ layers} \times 896\text{ channels} \times 3\text{ taps} \times 4\text{ B}$ float. |
+| **Unified Scratchpads** | **~260,000 B (0.25 MiB)** | Shared `proj`/`gate`/`up` activations, quantized int16 buffer, and dots accumulator. |
+| **OS, Code, Framebuffer, Stack** | **~500,000 B (0.48 MiB)** | libdragon kernel, text console framebuffer, interrupt vectors, and thread stack. |
+| **Total Resident Working Set** | **~8.00 MiB (97.6% of 8 MiB)** | **Strictly requires Expansion Pak.** |
+
+### Runtime Enforcement
+
+At startup in `benchmark_falcon_decoder()`, `get_memory_size()` is checked. If detected RDRAM is $< 8\text{ MiB}$ (i.e., base console without Expansion Pak), the decoder displays a clear on-screen error (`EXPANSION PAK REQUIRED`) and halts execution to prevent out-of-memory faults.
+

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Export the full pinned SmolLM2-135M-Instruct group-64 INT4 model for the N64.
 
-Pack format T64SMF01 (all integers big-endian; norm vectors are FP32 big-endian):
+Pack format T64SMF03 (all integers big-endian; norm vectors are FP32 big-endian):
   header (256 B) | tensor directory | norms | token table | prompts | slab data
 Every projection matrix is stored as row slabs of at most SLAB_ROWS rows. Each slab is
-  [codes: groups x slab_rows x 32 B, signed nibbles (code-8), even column in low nibble]
-  [meta : slab_rows x groups x u32 = (scale_bf16 << 16) | bias_bf16]
+  [codes: groups x slab_rows x 32 B, unsigned 4-bit codes, rows-in-lanes block layout (see pack_slab)]
+  [meta : groups x slab_rows x u32 = (scale_bf16 << 16) | bias_bf16]
 Weights are the official MLX group-64 affine INT4 checkpoint values, unmodified.
 """
 from __future__ import annotations
@@ -80,13 +80,18 @@ class Checkpoint:
 
 
 def pack_slab(codes: np.ndarray, sc: np.ndarray, bi: np.ndarray) -> bytes:
+    """Rows-in-lanes block layout for the vectorized RSP kernel (T64SMF03).
+
+    Per group, per 8-row block: 16 vectors of 8 big-endian u16 lanes. Lane r of vector j
+    packs the unsigned 4-bit codes of columns 4j..4j+3 of row r (column 4j+k at bits 4k).
+    """
     rows, cols = codes.shape
     groups = cols // GROUP
-    signed = ((codes.astype(np.int16) - 8) & 0xF).astype(np.uint8)
-    g = signed.reshape(rows, groups, GROUP)
-    packed = g[:, :, 0::2] | (g[:, :, 1::2] << 4)
-    code_bytes = packed.transpose(1, 0, 2).copy().tobytes()
-    meta = ((sc.astype(np.uint32) << 16) | bi.astype(np.uint32)).astype(">u4")
+    g = codes.astype(np.uint16).reshape(rows // 8, 8, groups, 16, 4)  # blk, lane, grp, j, k
+    words = g[..., 0] | (g[..., 1] << 4) | (g[..., 2] << 8) | (g[..., 3] << 12)
+    code_bytes = words.transpose(2, 0, 3, 1).astype(">u2").tobytes()   # grp, blk, j, lane
+    # metadata is group-major: u32[group][row] = (scale_bf16 << 16) | bias_bf16
+    meta = ((sc.astype(np.uint32) << 16) | bi.astype(np.uint32)).T.astype(">u4")
     return code_bytes + meta.tobytes()
 
 
@@ -144,6 +149,8 @@ def main() -> None:
     root = Path("eval_outputs/open_checkpoints/smollm2-135m-instruct-" + MODEL_REVISION)
     ap.add_argument("--model-dir", type=Path, default=root / "mlx-int4-group64")
     ap.add_argument("--output", type=Path, default=root / "smollm2-g64-full.t64f")
+    ap.add_argument("--allow-hash-mismatch", action="store_true",
+                    help="accept a locally re-quantized checkpoint whose bytes differ from the pinned one")
     args = ap.parse_args()
     ckpt_path = (args.model_dir / "model.safetensors").resolve()
     h = hashlib.sha256()
@@ -151,7 +158,9 @@ def main() -> None:
         for c in iter(lambda: f.read(1 << 20), b""):
             h.update(c)
     if h.hexdigest() != CHECKPOINT_SHA256:
-        raise ValueError(f"checkpoint hash mismatch {h.hexdigest()}")
+        if not args.allow_hash_mismatch:
+            raise ValueError(f"checkpoint hash mismatch {h.hexdigest()}")
+        print(f"WARNING: checkpoint {h.hexdigest()} != pinned {CHECKPOINT_SHA256}", flush=True)
     ck = Checkpoint(ckpt_path)
     cfg = json.loads((args.model_dir / "config.json").read_text())
     vocab, hidden, layers = cfg["vocab_size"], cfg["hidden_size"], cfg["num_hidden_layers"]
@@ -184,7 +193,7 @@ def main() -> None:
             codes, sc, bi = ck.qmatrix(name)
             rows, cols = codes.shape
             slab = min(rows, SLAB_ROWS)
-            if rows % slab or slab % 16 or cols % GROUP:
+            if rows % slab or slab % 32 or cols % GROUP:
                 raise ValueError(f"{name}: bad shape {codes.shape}")
             off = align(f.tell(), 16)
             f.seek(off)
@@ -205,7 +214,7 @@ def main() -> None:
         f.seek(tok_off); f.write(tok_table)
         f.seek(prompt_off); f.write(prompts)
         header = bytearray(HEADER_BYTES)
-        header[0:8] = b"T64SMF01"
+        header[0:8] = b"T64SMF03"
         fields = [1, total, vocab, hidden, layers, cfg["intermediate_size"],
                   cfg["num_attention_heads"], cfg["num_key_value_heads"], 64, GROUP, SLAB_ROWS,
                   dir_off, len(names), norms_off, tok_off, len(tok_table), prompt_off,
@@ -215,8 +224,8 @@ def main() -> None:
         header[128:160] = h.digest()
         f.seek(0); f.write(header)
     sha = hashlib.sha256(out.read_bytes()).hexdigest()
-    manifest = {"format": "T64SMF01 v1", "model_revision": MODEL_REVISION,
-                "source_checkpoint_sha256": CHECKPOINT_SHA256, "pack_bytes": total,
+    manifest = {"format": "T64SMF03 v3", "model_revision": MODEL_REVISION,
+                "source_checkpoint_sha256": h.hexdigest(), "pinned_checkpoint_sha256": CHECKPOINT_SHA256, "pack_bytes": total,
                 "pack_sha256": sha, "slab_rows": SLAB_ROWS, "prompts": prompt_meta,
                 "offsets": {"dir": dir_off, "norms": norms_off, "tokens": tok_off,
                             "prompts": prompt_off, "data": data_off}}
