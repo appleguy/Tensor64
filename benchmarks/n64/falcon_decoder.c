@@ -2034,6 +2034,22 @@ static bool sd_init_centroids(sd_t *s)
                 break;
             }
         }
+#ifndef T64_NATIVE_SMOL
+        if (!s->inv_perm) {
+            int h_inv = dfs_open("falcon_vocab_inv_perm.bin");
+            if (h_inv >= 0) {
+                s->inv_perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+                s->perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+                if (s->inv_perm && s->perm) {
+                    dfs_read(s->inv_perm, 1, SD_VOCAB * sizeof(uint16_t), h_inv);
+                    for (uint32_t t = 0; t < SD_VOCAB; ++t) {
+                        s->perm[s->inv_perm[t]] = (uint16_t)t;
+                    }
+                }
+                dfs_close(h_inv);
+            }
+        }
+#endif
     }
 
     /* 1. Try sidecar file if available */
@@ -2249,25 +2265,10 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             chosen[j] = tmp;
         }
 
-        /* Stream and run GEMV on top-K slabs using double-buffering */
-        sd_fetch_start_explicit(s, 0, chosen[0], 0);
         for (uint32_t k = 0; k < K; ++k) {
-            uint32_t cur = k & 1u;
-            sd_now64();
-            uint32_t t0 = TICKS_READ();
-            sd_stream_wait();
-            s->prof.dma += TICKS_READ() - t0;
-            if (k + 1 < K) {
-                sd_fetch_start_explicit(s, 0, chosen[k + 1], cur ^ 1u);
-            } else {
-                /* Last slab: prefetch layer 0 tensor 1 slab 0 for next token */
-                s->fetch.t = 1u;
-                s->fetch.slab = 0u;
-                sd_fetch_start(s, cur ^ 1u);
-            }
-            const uint8_t *w = s->slab[cur];
-            sd_gemv_slab(s, T, w, 0, out);
             uint32_t slab = chosen[k];
+            const uint8_t *w = sd_slab_acquire(s, 0, slab);
+            sd_gemv_slab(s, T, w, 0, out);
             for (uint32_t r = 0; r < T->slab_rows; ++r) {
                 float v = out[r];
                 if (!(v == v)) return false; /* NaN */
@@ -2283,11 +2284,6 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
                 }
             }
         }
-    } else {
-        /* K == 0: no unpinned slabs streamed. Prefetch layer 0 tensor 1 slab 0 */
-        s->fetch.t = 1u;
-        s->fetch.slab = 0u;
-        sd_fetch_start(s, 0);
     }
 #endif
 
