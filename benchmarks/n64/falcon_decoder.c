@@ -196,7 +196,7 @@ static uint64_t sd_now64(void)
 #define T64_FALCON_RING 1 /* interrupt-chained PI ring streamer (N64 builds) */
 #endif
 #ifndef T64_FALCON_PIN_SLABS
-#define T64_FALCON_PIN_SLABS 0u
+#define T64_FALCON_PIN_SLABS 7u
 #endif
 
 typedef struct {
@@ -943,9 +943,12 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         !sd_project(s, sd_tensor(s, L, SD_V), P, s->vb))
         return false;
 
-    /* Mamba2 mixer: sequential over positions (state recurrence). */
+    /* Mamba2 mixer: sequential over positions (state recurrence).
+     * Output y is written into the upper half of s->proj (offset SD_SSM_DIM),
+     * safe because xbc was already consumed into local conv history/buffer. */
     for (uint32_t p = 0; p < P; ++p)
-        sd_mamba_step(s, L, s->proj + (size_t)p * SD_PROJ, s->ybuf + (size_t)p * SD_SSM_DIM);
+        sd_mamba_step(s, L, s->proj + (size_t)p * SD_PROJ,
+            s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM);
 
     /* GQA attention: RoPE, KV cache update, causal attention (result replaces q). */
     uint32_t t0 = TICKS_READ();
@@ -961,12 +964,12 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 
     for (uint32_t p = 0; p < P; ++p)
         sd_quantize(s, s->q + (size_t)p * SD_HID, SD_HID, p);
-    if (!sd_project(s, sd_tensor(s, L, SD_O), P, s->t)) return false;
-    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->t[i];
+    if (!sd_project(s, sd_tensor(s, L, SD_O), P, s->q)) return false;
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
     for (uint32_t p = 0; p < P; ++p)
-        sd_quantize(s, s->ybuf + (size_t)p * SD_SSM_DIM, SD_SSM_DIM, p);
-    if (!sd_project(s, sd_tensor(s, L, SD_OUT), P, s->t)) return false;
-    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->t[i];
+        sd_quantize(s, s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM, SD_SSM_DIM, p);
+    if (!sd_project(s, sd_tensor(s, L, SD_OUT), P, s->q)) return false;
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
 
     sd_norm_quant(s, lp + SD_LP_LN_FF, P);
     if (!sd_project(s, sd_tensor(s, L, SD_GATE), P, s->gate) ||
@@ -978,8 +981,8 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
     s->prof.norm += TICKS_READ() - t0;
     for (uint32_t p = 0; p < P; ++p)
         sd_quantize(s, s->gate + (size_t)p * SD_FFN, SD_FFN, p);
-    if (!sd_project(s, sd_tensor(s, L, SD_DOWN), P, s->t)) return false;
-    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->t[i];
+    if (!sd_project(s, sd_tensor(s, L, SD_DOWN), P, s->q)) return false;
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
     return true;
 }
 
@@ -1124,6 +1127,7 @@ static bool sd_load(sd_t *s)
             return false;
         uint32_t n = sd_be32(rec + 48);
         if (n == 0 || n > 64u || n >= T64_SMOL_MAX_CTX) { sd_log_err("bad_prompt", i); return false; }
+        if (n > T64_SMOL_PROMPT_TRUNC) n = T64_SMOL_PROMPT_TRUNC;
         if (n > s->max_prompt) s->max_prompt = n;
     }
     return true;
@@ -1132,7 +1136,17 @@ static bool sd_load(sd_t *s)
 static bool sd_allocate(sd_t *s)
 {
     const size_t P = s->max_prompt;
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+    /* Isolate PI ring buffer in RDRAM Device 1 (Expansion Pak top) to eliminate
+     * row-buffer precharge conflicts with CPU/RSP working memory in Device 0. */
+    if (get_memory_size() >= 8u * 1024u * 1024u) {
+        s->slab[0] = (uint8_t *)(0x80000000u + get_memory_size() - 2u * SD_SLAB_BYTES);
+    } else {
+        s->slab[0] = sd_alloc(2u * SD_SLAB_BYTES);
+    }
+#else
     s->slab[0] = sd_alloc(2u * SD_SLAB_BYTES); /* double buffer, or the PI ring */
+#endif
     s->slab[1] = s->slab[0] + SD_SLAB_BYTES;
     s->act = malloc_uncached(P * SD_SSM_DIM * sizeof(int16_t));
 #if T64_FALCON_BATCH_EPILOGUE
@@ -1144,13 +1158,13 @@ static bool sd_allocate(sd_t *s)
     s->ascale = sd_alloc(P * sizeof(float));
     s->h = sd_alloc(P * SD_HID * sizeof(float));
     s->q = sd_alloc(P * SD_HID * sizeof(float));
-    s->t = sd_alloc(P * SD_HID * sizeof(float));
+    s->t = s->q;
     s->kb = sd_alloc(P * SD_KVW * sizeof(float));
     s->vb = sd_alloc(P * SD_KVW * sizeof(float));
-    s->gate = sd_alloc(P * SD_FFN * sizeof(float));
-    s->up = sd_alloc(P * SD_FFN * sizeof(float));
     s->proj = sd_alloc(P * SD_PROJ * sizeof(float));
-    s->ybuf = sd_alloc(P * SD_SSM_DIM * sizeof(float));
+    s->gate = s->proj;
+    s->up = s->proj + P * SD_FFN;
+    s->ybuf = NULL;
     s->logits = sd_alloc(1024u * sizeof(float));
     s->xn = sd_alloc(SD_HID * sizeof(float));
     s->conv = sd_alloc((size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
@@ -1173,7 +1187,7 @@ static bool sd_allocate(sd_t *s)
 #endif
 #endif
     if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum || !s->ascale || !s->h ||
-        !s->q || !s->t || !s->kb || !s->vb || !s->gate || !s->up || !s->proj || !s->ybuf ||
+        !s->q || !s->kb || !s->vb || !s->proj ||
         !s->logits || !s->xn || !s->conv || !s->ssm || !s->kv || !s->kvs || !s->rope_cos || !s->rope_sin) {
         sd_log_err("allocation_failed", (uint32_t)P);
         return false;
