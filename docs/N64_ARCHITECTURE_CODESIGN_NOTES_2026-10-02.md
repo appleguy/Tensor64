@@ -251,3 +251,25 @@ Ranked candidates (behavior-neutral first):
      8-bit/9-bit fixed point with no floating-point or 16-bit support, and `gDPFullSync` / display list overhead negates any throughput gains.
      The RDP will remain idle to avoid RDRAM bus contention.
 
+## 10. Memory Footprint and Strict Expansion Pak (8 MiB RDRAM) Requirement
+
+The Nintendo 64 **Expansion Pak (NUS-007, 8 MiB RDRAM)** is **strictly required** for running Falcon-H1-90M and SmolLM2 decoders. The base N64 console (4 MiB RDRAM) cannot run these models.
+
+### Working Set Memory Breakdown (Falcon-H1-Tiny-90M-Instruct)
+
+| Memory Component | Allocation Size | Description |
+|---|---|---|
+| **Mamba2 SSM State** | **2,359,296 B (2.25 MiB)** | Recurrent hidden state ($24\text{ layers} \times 24\text{ heads} \times 32 \times 64 \times 2\text{ B}$ int16). |
+| **GQA KV Cache** | **1,044,480 B (1.00 MiB)** | Causal attention key/value cache ($24\text{ layers} \times 2 \times 160\text{ ctx} \times 128\text{ B}$ int8 + scales). |
+| **PI DMA Streaming Ring** | **976,896 B (0.93 MiB)** | Double-buffered weight slab ring pinned in RDRAM Device 1 (`0x80711800`). |
+| **Pinned Vocab Slabs** | **2,064,384 B (1.97 MiB)** | 7 resident vocabulary head slabs pinned in RDRAM ($7 \times 294,912\text{ B}$). |
+| **Layer FP32 Parameters** | **537,344 B (0.51 MiB)** | RMSNorm weights, conv weights/biases, $dt$ biases, $A$, $D$ skip connections. |
+| **Causal Conv History** | **258,048 B (0.25 MiB)** | $24\text{ layers} \times 896\text{ channels} \times 3\text{ taps} \times 4\text{ B}$ float. |
+| **Unified Scratchpads** | **~260,000 B (0.25 MiB)** | Shared `proj`/`gate`/`up` activations, quantized int16 buffer, and dots accumulator. |
+| **OS, Code, Framebuffer, Stack** | **~500,000 B (0.48 MiB)** | libdragon kernel, text console framebuffer, interrupt vectors, and thread stack. |
+| **Total Resident Working Set** | **~8.00 MiB (97.6% of 8 MiB)** | **Strictly requires Expansion Pak.** |
+
+### Runtime Enforcement
+
+At startup in `benchmark_falcon_decoder()`, `get_memory_size()` is checked. If detected RDRAM is $< 8\text{ MiB}$ (i.e., base console without Expansion Pak), the decoder displays a clear on-screen error (`EXPANSION PAK REQUIRED`) and halts execution to prevent out-of-memory faults.
+

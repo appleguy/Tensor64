@@ -154,7 +154,7 @@ static void sd_logf(const char *fmt, ...)
 #define T64_SMOL_MAX_NEW 100u
 #endif
 #ifndef T64_SMOL_PROMPT
-#define T64_SMOL_PROMPT 0u
+#define T64_SMOL_PROMPT 4u
 #endif
 #ifndef T64_SMOL_INTERACTIVE
 #define T64_SMOL_INTERACTIVE 0
@@ -1130,6 +1130,7 @@ static bool sd_load(sd_t *s)
         if (n > T64_SMOL_PROMPT_TRUNC) n = T64_SMOL_PROMPT_TRUNC;
         if (n > s->max_prompt) s->max_prompt = n;
     }
+    if (s->max_prompt < 17u && T64_SMOL_PROMPT_TRUNC >= 17u) s->max_prompt = 17u;
     return true;
 }
 
@@ -1264,15 +1265,28 @@ static uint32_t sd_heap_used(void)
 
 static bool sd_generate(sd_t *s, uint32_t prompt_index)
 {
-    uint8_t rec[SD_PROMPT_RECORD] __attribute__((aligned(16)));
-    if (!sd_rom_read(s, s->prompt_off + prompt_index * SD_PROMPT_RECORD, rec, SD_PROMPT_RECORD))
-        return false;
     char label[49];
-    memcpy(label, rec, 48);
-    label[48] = '\0';
-    uint32_t P = sd_be32(rec + 48), ids[64];
-    if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
-    for (uint32_t i = 0; i < P; ++i) ids[i] = sd_be32(rec + 52 + 4 * i);
+    uint32_t P = 0, ids[64];
+    if (prompt_index == 4u) {
+        /* Built-in test prompt: "Overview of N64 Architecture" */
+        static const char p_label[] = "Overview of N64 Architecture";
+        static const uint32_t p_ids[] = {
+            709, 227, 2101, 709, 5292, 2141, 813, 941, 545, 543, 30397, 228, 709, 227, 963, 10259, 709
+        };
+        memcpy(label, p_label, sizeof(p_label));
+        P = sizeof(p_ids) / sizeof(p_ids[0]);
+        if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
+        for (uint32_t i = 0; i < P; ++i) ids[i] = p_ids[i];
+    } else {
+        uint8_t rec[SD_PROMPT_RECORD] __attribute__((aligned(16)));
+        if (!sd_rom_read(s, s->prompt_off + prompt_index * SD_PROMPT_RECORD, rec, SD_PROMPT_RECORD))
+            return false;
+        memcpy(label, rec, 48);
+        label[48] = '\0';
+        P = sd_be32(rec + 48);
+        if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
+        for (uint32_t i = 0; i < P; ++i) ids[i] = sd_be32(rec + 52 + 4 * i);
+    }
     debugf("T64BENCH,SMOL_PROMPT,index=%" PRIu32 ",tokens=%" PRIu32 ",label=%s\n",
         prompt_index, P, label);
     char text[SD_TEXT_BYTES];
@@ -1352,6 +1366,24 @@ bool benchmark_falcon_decoder(void)
     static sd_t S;
     sd_t *s = &S;
     memset(s, 0, sizeof(*s));
+#if !defined(T64_NATIVE_SMOL)
+    if (get_memory_size() < 8u * 1024u * 1024u) {
+        sd_log_err("expansion_pak_required", (uint32_t)get_memory_size());
+        console_clear();
+        printf("========================================\n");
+        printf("        EXPANSION PAK REQUIRED\n");
+        printf("========================================\n\n");
+        printf("Falcon-H1-Tiny-90M requires 8 MiB RDRAM.\n\n");
+        printf("The working set (Mamba state, KV cache,\n");
+        printf("resident vocabulary slabs, and streaming\n");
+        printf("buffers) exceeds base 4 MiB memory.\n\n");
+        printf("Please install the Nintendo 64\n");
+        printf("Expansion Pak (NUS-007) to continue.\n\n");
+        printf("Detected RDRAM: %" PRIu32 " bytes\n", (uint32_t)get_memory_size());
+        console_render();
+        return false;
+    }
+#endif
     if (!sd_load(s) || !sd_allocate(s)) return false;
     sd_gemv_init();
     s->pin_slabs = T64_FALCON_PIN_SLABS < s->tensors[0].slab_count ?
@@ -1420,7 +1452,7 @@ bool benchmark_falcon_decoder(void)
         }
     }
 #else
-    bool ok = sd_generate(s, T64_SMOL_PROMPT < s->prompt_count ? T64_SMOL_PROMPT : 0u);
+    bool ok = sd_generate(s, T64_SMOL_PROMPT == 4u ? 4u : (T64_SMOL_PROMPT < s->prompt_count ? T64_SMOL_PROMPT : 0u));
     debugf("T64BENCH,SMOL_RUN_DONE,%d\n", ok);
     return ok;
 #endif
