@@ -64,3 +64,14 @@ void gemv_i4v_submit(const uint8_t *weights, const int16_t *activation,
         PhysicalAddr(output) & 0xFFFFFF,
         rows);
 }
+
+void gemv_i4v_submit_batch2(const uint8_t *weights, const int16_t *act0,
+    const int16_t *act1, uint16_t *out0, uint32_t rows)
+{
+    uint32_t act_stride = (uint32_t)((uintptr_t)act1 - (uintptr_t)act0);
+    rspq_write(gemv_i4v_id, 1,
+        PhysicalAddr(weights) & 0xFFFFFF,
+        PhysicalAddr(act0) & 0xFFFFFF,
+        (act_stride & 0xFFFF) | (rows << 16),
+        PhysicalAddr(out0) & 0xFFFFFF);
+}

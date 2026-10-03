@@ -36,6 +36,15 @@ static void sd_gemv_submit(const uint8_t *weights, const int16_t *act,
     gemv_i4v_submit(weights, act, out, rows);
 }
 
+#ifndef T64_NATIVE_SMOL
+static void sd_gemv_submit_batch2(const uint8_t *weights,
+    const int16_t *act0, const int16_t *act1,
+    uint16_t *out0, uint32_t rows)
+{
+    gemv_i4v_submit_batch2(weights, act0, act1, out0, rows);
+}
+#endif
+
 static void sd_gemv_wait(void)
 {
     rspq_wait();
@@ -549,7 +558,18 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
     uint32_t t0 = TICKS_READ();
     for (uint32_t g = 0; g < groups; ++g) {
         const uint8_t *gw = slab + (size_t)g * S * 32u;
-        for (uint32_t bp = 0; bp < B; ++bp) {
+        uint32_t bp = 0;
+#ifndef T64_NATIVE_SMOL
+        for (; bp + 1 < B; bp += 2) {
+            const int16_t *a0 = s->act + (size_t)(p_base + bp) * T->cols;
+            const int16_t *a1 = s->act + (size_t)(p_base + bp + 1) * T->cols;
+            uint16_t *d0 = s->dots + (size_t)bp * SD_DOTS * 2u;
+            sd_gemv_submit_batch2(gw, a0 + g * SD_GROUP,
+                a1 + g * SD_GROUP,
+                d0 + (size_t)g * S * 2u, S);
+        }
+#endif
+        for (; bp < B; ++bp) {
             uint32_t p = p_base + bp;
             const int16_t *a = s->act + (size_t)p * T->cols;
             uint16_t *dots = s->dots + (size_t)bp * SD_DOTS * 2u;
