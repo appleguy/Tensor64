@@ -1,8 +1,9 @@
 .DS_Store
 
 # Native N64 build products
-/benchmarks/n64/build/
+/benchmarks/n64/build*/
 /benchmarks/n64/*.z64
+/benchmarks/n64/results/*.z64
 /benchmarks/n64/*.v64
 /benchmarks/n64/*.n64
 /benchmarks/n64/*.dfs

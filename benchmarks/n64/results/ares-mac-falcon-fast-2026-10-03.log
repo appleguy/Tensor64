@@ -1,4 +1,7 @@
-# NOTE: truncated-prompt (1-token) timing run only; NOT an answer-quality test. See ares-mac-falcon-full-gravity-2026-10-03.log.
+# [HISTORICAL BASELINE - SUPERSEDED]
+# INACCURATE TIMING ASSUMPTION: This run used unaccelerated 1996 IPL3 Mask ROM timings (SMOL_PI_PWD=-1, ~5.23 MB/s).
+# Real SummerCart64 hardware supports fast PI bus timings (PWD=3..5). See ares-mac-falcon-sc64-conservative-2026-10-03.log (24.26 MB/s) and ares-mac-falcon-sc64-aggressive-2026-10-03.log (36.19 MB/s).
+# Truncated-prompt (1-token) timing run only; NOT an answer-quality test.
 T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6542448,rdram=8388608
 T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
 T64BENCH,SMOL_PREFILL,n=1,total_ticks=445514465,dma_ticks=287680775,rsp_ticks=50138881,epilogue_ticks=53447688,quant_ticks=3510687,attn_ticks=45831674,norm_act_ticks=3816323,rom_bytes=49399840,heap_used=6543480

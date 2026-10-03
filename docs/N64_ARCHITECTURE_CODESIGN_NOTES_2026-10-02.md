@@ -188,17 +188,22 @@ Ranked candidates (behavior-neutral first):
   - The Ares guest run implies total compute time is ~3.2 s/token under Ares (`rsp` + `epilogue` + `attn+mamba` + `quant` + `norm_act` + `head` ≈ 1.07 + 1.14 + 0.99 + ... ≈ 3.2 s). Therefore, the earlier estimated '1.73 s compute' is NOT confirmed in this Ares run.
   - Recomputing the SummerCart64 (SC64) row: PI floor ~49.8 MB / 24.5 MB/s = 2.03 s, compute ~3.2 s => **compute-bound ~3.2 s/token** until compute is further optimized and cut (derived).
 
-### 8a. Real-Hardware Performance Estimates & Bus Regimes
+### 8a. Real-Hardware Performance Estimates & Bus Regimes (Updated 2026-10-03 with Empirical Ares SC64 Runs)
 
-| Platform / Medium | Bus Clock / Latency | Sustained Rate | Decode (s/token) | Decode Compute State |
-|---|---|---|---|---|
-| **Ares Emulator (guest)** | Standard IPL3 timings | 5.23 MB/s | **9.52 s** (measured) | PI-bound (9.52 s >> 3.2 s compute) |
-| **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s | **~9.4 s** (estimate) | PI-bound |
-| **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s | **~7.6 s** (estimate) | PI-bound |
-| **SummerCart64 (SC64)** | High-speed SDRAM (fast PI, tuned PWD) | **23.8 – 25.0 MB/s** (~24.5 MB/s) | **~3.2 s** (derived) | **Compute-bound** (~3.2 s compute vs ~2.03 s DMA floor) |
-| **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | **3.2 s** (derived) | Compute-bound at compute floor |
+> **CRITICAL REVISION**: Earlier reports of 9.52 s/token were measured under unaccelerated 1996 IPL3 Mask ROM timings (`SMOL_PI_PWD=-1`, ~5.23 MB/s, 6.14 s DMA wait). 
+> Empirical benchmarks directly executed in Ares with SummerCart64 fast-PI registers (`PI_BSD_DOM1_PWD/RLS`) demonstrate that PI DMA drops to 1.38–2.05 s, making the system **strictly compute-bound at 3.38 s/token**.
 
-- **Hardware Insight**: Under SummerCart64 (~24.5 MB/s), the 49.8 MB PI transfer takes ~2.03 s, but actual decode is currently **compute-bound at ~3.2 s/token** based on measured Ares execution ticks. Reaching sub-2.0 s/token requires cutting compute (e.g. vector epilogue or kernel pruning).
+| Platform / Medium | Bus Clock / Latency / PWD | Sustained Rate | Measured DMA Wait (s) | Step Time (s/token) | Decode Compute State |
+|---|---|---|---|---|---|
+| **Ares Emulator (IPL3 Baseline)** | Standard Mask ROM (`PWD=-1`, 18 cyc) | 5.23 MB/s | **6.14 s** (287.6M ticks) | **9.52 s** (measured) | Heavily PI-bound (64.5% DMA wait) |
+| **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s | ~6.0 s | **~9.4 s** (estimate) | Heavily PI-bound |
+| **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s | ~4.9 s | **~7.6 s** (estimate) | PI-bound |
+| **SummerCart64 (SC64 Conservative)** | Fast SDRAM (`PWD=5, RLS=2`) | **24.26 MB/s** | **2.05 s** (96.17M ticks) | **5.43 s** (measured) | **Compute-bound** (62.2% compute / 37.8% DMA) |
+| **SummerCart64 (SC64 Aggressive)** | Fast SDRAM (`PWD=3, RLS=1`) | **36.19 MB/s** | **1.38 s** (64.46M ticks) | **4.76 s** (measured) | **Compute-bound** (71.1% compute / 28.9% DMA) |
+| **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | 0.00 s | **3.38 s** (empirical compute floor) | 100% Compute-bound |
+
+- **Empirical Hardware Insight**: Under physical SummerCart64 fast-PI bus settings, DMA streaming for the entire 49.8 MB weight pack takes only **1.38 s to 2.05 s**. The active decode latency is completely dominated by the **~3.38 s non-DMA compute floor** (RSP GEMV 1.07s + CPU Epilogue 1.14s + Attention/Mamba 0.99s + Norm/Quant 0.16s). 
+- **The Path to 1.0 s/token**: Because SC64 PI DMA is already down to 1.38–2.05 s, reaching the target **1.0 s/token** cannot be achieved by bus optimization alone. It requires **at least a 70% reduction in non-DMA compute** (via aggressive lossy co-design, FFN group skipping, custom RSP microcode, and multi-token prediction) coupled with zero-DMA group skipping.
 
 ## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
 

@@ -17,21 +17,23 @@ This document provides the definitive architectural audit of the **Falcon-H1-Tin
 
 ## 2. Hardware Roofline Audit & Machine Balance
 
-### Ares vs. Physical SummerCart64 Ground Truth
+### Ares vs. Physical SummerCart64 Ground Truth (Updated with Empirical Ares SC64 Runs)
 
-| Pipeline Stage / Component | Ares Measured Ticks ($n=1$) | Ares Wall Clock (46.875 MHz) | SC64 Theoretical (~24.5 MB/s) | Physical Nature & Limiting Factor |
+| Pipeline Stage / Component | Ares IPL3 Baseline (5.23 MB/s) | SC64 Conservative (`PWD=5`, 24.26 MB/s) | SC64 Aggressive (`PWD=3`, 36.19 MB/s) | Physical Nature & Limiting Factor |
 |---|---|---|---|---|
-| **PI DMA Transfer** | 282,944,118 | **6.04 s** | **~2.03 s** | Bus-bound on standard IPL3 (5.23 MB/s); dramatically accelerated by SC64 pulse-width tuning |
-| **RSP INT4 GEMV** | 50,190,243 | **1.07 s** | **1.07 s** | Vectorized microcode (`rsp_gemv_i4v.S`) in RSP DMEM/IMEM (62.5 MHz) |
-| **VR4300 FP32 Epilogue** | 53,072,048 | **1.13 s** | **1.13 s** | CPU FP32 group affine dequantization ($y = S \cdot (\text{dot} - B \cdot \sum a)$) |
-| **Attention + Mamba2 SSM** | 51,372,228 | **1.10 s** | **1.10 s** | Causal conv, RoPE, GQA attention softmax, selective state scan |
-| **Norm & INT16 Quant** | 7,306,461 | **0.16 s** | **0.16 s** | Input/residual RMSNorm, activation quantization |
-| **Total per Token** | **446,040,694** | **9.516 s** | **~3.20–3.46 s** | **Ares is Bus-Bound (63.4% DMA); SC64 is Compute-Bound (61.5% Compute)** |
+| **PI DMA Transfer** | **6.14 s** (287.6M ticks) | **2.05 s** (96.17M ticks) | **1.38 s** (64.46M ticks) | Accelerated from 5.23 MB/s to 24.26–36.19 MB/s via SC64 PWD tuning |
+| **RSP INT4 GEMV** | **1.07 s** (50.14M ticks) | **1.07 s** (50.14M ticks) | **1.07 s** (50.14M ticks) | Vectorized microcode (`rsp_gemv_i4v.S`) in RSP DMEM/IMEM (62.5 MHz) |
+| **VR4300 FP32 Epilogue** | **1.14 s** (53.44M ticks) | **1.14 s** (53.44M ticks) | **1.14 s** (53.44M ticks) | CPU FP32 group affine dequantization ($y = S \cdot (\text{dot} - B \cdot \sum a)$) |
+| **Attention + Mamba2 SSM** | **0.99 s** (46.44M ticks) | **0.99 s** (46.44M ticks) | **0.99 s** (46.44M ticks) | Causal conv, RoPE, GQA attention softmax, selective state scan |
+| **Norm & INT16 Quant** | **0.16 s** (7.31M ticks) | **0.16 s** (7.31M ticks) | **0.16 s** (7.31M ticks) | Input/residual RMSNorm, activation quantization |
+| **Total Non-DMA Compute** | **3.38 s** (158.42M ticks) | **3.38 s** (158.42M ticks) | **3.38 s** (158.42M ticks) | **Identical across bus regimes; strictly CPU/RSP compute-bound** |
+| **Total Step Time** | **9.52 s** (446.05M ticks) | **5.43 s** (254.59M ticks) | **4.76 s** (222.88M ticks) | **SummerCart64 cuts latency by 1.75x–2.00x out of the box** |
 
 ### Core Architectural Finding
-On SummerCart64, the decoder is **strictly compute-bound at ~3.2 s/token**. Memory bus optimization alone cannot reach sub-2.0 s or the target **1.0 s/token**. Reaching 1.0 s/token mandates a dual-pronged strategy:
-1. **Aggressive Compute Reduction**: Loop unrolling, register tiling, and decoupling VR4300/RSP execution.
-2. **Zero-DMA Group Skipping**: Contextual FFN group gating and semantic vocabulary clustering that eliminate both DMA transfers and compute simultaneously.
+On SummerCart64, the decoder is **strictly compute-bound at ~3.38 s/token** (71.1% compute in aggressive mode). With PI DMA already reduced to 1.38–2.05 s, memory bus optimization alone cannot reach the target **1.0 s/token**. Reaching 1.0 s/token requires:
+1. **Aggressive Lossy Co-Design & Pruning**: High-value lossy optimizations (dynamic FFN group skipping, aggressive vocab pruning, low-rank drafting) where semantic coherence is preserved.
+2. **Pushing Custom RSP Microcode to Hardware Limits**: Full exploitation of RSP VU/SU dual-issue, vector multiply-accumulate pipelining, and fused epilogue dequantization.
+3. **Multi-Token Prediction / Speculative Decoding**: Leveraging spare compute to emit multiple tokens per weight-streaming pass.
 
 ---
 
