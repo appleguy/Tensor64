@@ -1,0 +1,13 @@
+# Ares (macOS) Fast 2-token run with SummerCart64 CONSERVATIVE PI Bus Timing (PWD=5, RLS=2).
+# Achieves 24.26 MB/s effective cartridge PI DMA throughput.
+# Truncated prompt (1 prompt token, 2 new tokens).
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=1,heap_used=6542448,rdram=8388608
+T64BENCH,SMOL_PROMPT,index=1,tokens=1,label=What is gravity?
+T64BENCH,SMOL_PREFILL,n=1,total_ticks=254050268,dma_ticks=96216578,rsp_ticks=50138881,epilogue_ticks=53447688,quant_ticks=3510687,attn_ticks=45831674,norm_act_ticks=3816323,rom_bytes=49399840,heap_used=6543480
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=72113096
+T64BENCH,SMOL_TOKEN,n=0,id=830,pos=1,logit_milli=12035,hex=2a2a
+T64BENCH,SMOL_STEP,n=1,total_ticks=254589466,dma_ticks=96165786,rsp_ticks=50142428,epilogue_ticks=53440972,quant_ticks=3480903,attn_ticks=46439166,norm_act_ticks=3827231,rom_bytes=49768480,heap_used=6543680
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=182477195,head=72112271
+T64BENCH,SMOL_TOKEN,n=1,id=11401,pos=2,logit_milli=22510,hex=5363686564756c65
+T64BENCH,SMOL_TEXT_DONE,generated=2,prompt_tokens=1
+T64BENCH,SMOL_RUN_DONE,1

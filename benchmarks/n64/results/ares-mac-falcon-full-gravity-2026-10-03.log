@@ -1,3 +1,7 @@
+# [HISTORICAL BASELINE - SUPERSEDED FOR BUS TIMING, VALID FOR NUMERICS]
+# INACCURATE TIMING ASSUMPTION: This run used unaccelerated 1996 IPL3 Mask ROM timings (SMOL_PI_PWD=-1, ~5.23 MB/s).
+# The non-DMA compute numbers (RSP=50.19M, Epilogue=53.07M, Attn=51.37M ticks) and golden text tokens are valid.
+# Real SummerCart64 hardware supports fast PI bus timings (PWD=3..5). See ares-mac-falcon-sc64-conservative-2026-10-03.log (24.26 MB/s) and ares-mac-falcon-sc64-aggressive-2026-10-03.log (36.19 MB/s).
 # Ares (macOS) full-prompt run, 'What is gravity?' (14 prompt tokens, 24 new), default flags, PIN_SLABS=5, NZL-patched ROM. Decoded text == golden string. Median step 9.52 s (46.875 MHz).
 T64BENCH,SMOL_INIT,ctx=160,max_prompt=20,heap_used=6798784,rdram=8388608
 T64BENCH,SMOL_PROMPT,index=1,tokens=14,label=What is gravity?
