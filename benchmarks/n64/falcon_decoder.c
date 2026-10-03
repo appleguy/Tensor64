@@ -787,7 +787,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
     }
     int16_t C_q15[SD_SSM_N];
     if (maxC > 0.0f) {
-        float invC = 32767.0f / maxC;
+        float invC = 16383.0f / maxC;
         for (uint32_t n = 0; n < SD_SSM_N; ++n) {
             C_q15[n] = (int16_t)lrintf(C[n] * invC);
         }
@@ -840,7 +840,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
             float m_next = scales[row];
             float acc = 0.0f;
             if (m_next > 1e-12f) {
-                acc = (float)s->mamba_dots[row] * (m_next * maxC / (32767.0f * 32767.0f));
+                acc = (float)s->mamba_dots[row] * (m_next * maxC / (32767.0f * 16383.0f));
             }
             y[row] = (acc + D[hd] * xv) * sd_silu(z[row]);
         }
@@ -872,7 +872,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
                     dot_int += (int32_t)st[n] * (int32_t)C_q15[n];
                 }
                 scales[row] = m_next;
-                acc = (float)dot_int * (m_next * maxC / (32767.0f * 32767.0f));
+                acc = (float)dot_int * (m_next * maxC / (32767.0f * 16383.0f));
             } else {
                 for (uint32_t n = 0; n < SD_SSM_N; ++n) st[n] = 0;
                 scales[row] = 0.0f;

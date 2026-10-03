@@ -208,38 +208,44 @@ Ranked candidates (behavior-neutral first):
      across 22 groups of 64. When gate activation energy in a group is near zero ($|\text{gate}| < \epsilon$), the corresponding
      up-projection and down-projection group weights are never fetched from ROM. Skipping 40% of dormant FFN groups eliminates
      ~7 MB of ROM streaming per token, shaving **~1.35 seconds/token** off decode time.
-2. **RDP Texture Engine Coprocessor (62.5 Mop/s Nonlinear Activation Acceleration)**:
-   - *Architecture Mechanism*: The RDP (Reality Display Processor) is 100% idle during LLM inference. The RDP contains an internal
-     Texture Memory (TMEM, 4 KiB) and a Color Combiner / Blender capable of 1-cycle bilinear filtering across lookup tables at 62.5 MHz.
-   - *Exploit*: Load a 256-entry FP16/INT16 lookup table for SiLU, SwiGLU, or $\exp(x)/\log(1+e^x)$ into TMEM. While the RSP and CPU
-     are computing GEMVs, feed activation vectors through the RDP texture pipeline to evaluate nonlinear activations at 1 cycle per
-     element (62.5 million operations/sec), completely offloading transcendental and activation math from the VR4300 CPU.
-3. **Expansion Pak Rambus (RDRAM) Conflict-Free Bank Interleaving**:
-   - *Architecture Mechanism*: The 8 MiB RDRAM consists of independent internal banks with 1 KB page row-buffers. Accessing different
-     rows within the same bank causes row-buffer precharge/activate thrashing (a 40-80 cycle penalty).
-   - *Exploit*: Stride-align memory regions to distinct Rambus banks:
-     - Bank 0: PI DMA incoming weight ring buffer.
-     - Bank 1: Mamba state & KV cache.
-     - Bank 2: Activation scratchpads & GEMV dot products.
-     - Bank 3: CPU stack & executable code.
-     Eliminates row-buffer thrashing between concurrent PI DMA and RSP compute, sustaining peak RDRAM bandwidth.
+   - *Silicon Gotcha & Remedy*: If gating evaluation occurs synchronously, the 5.23 MB/s PI bus stalls during GEMV. To avoid bus bubbles,
+     sparsity must be predicted one layer in advance ($L-1$ activation energy or low-rank predictor) to submit non-blocking sparse DMA chains.
+2. **Expansion Pak Rambus (RDRAM) Physical Device & Bank Isolation**:
+   - *Architecture Mechanism*: The physical N64 memory topology consists of Base Console 4 MiB (Device 0: `0x80000000`–`0x803FFFFF`)
+     and Expansion Pak 4 MiB (Device 1: `0x80400000`–`0x807FFFFF`). Alternating accesses across rows within the same bank causes
+     severe row-buffer precharge thrashing (40–80 cycle penalty per collision).
+   - *Exploit*: Partition physical memory at the device level:
+     - Device 1 (`0x80400000`–`0x807FFFFF`): Dedicated exclusively to the PI DMA incoming weight ring buffer.
+     - Device 0 (`0x80000000`–`0x803FFFFF`): Dedicated to working memory (Mamba state, KV cache, activation scratchpads, CPU stack).
+     Completely eliminates Rambus row-buffer thrashing between concurrent PI DMA and RSP/CPU compute, sustaining peak memory throughput.
+3. **In-Flight RSP SIMD Fixed-Point Epilogue (Fused Dequantization in Vector Registers)**:
+   - *Architecture Mechanism*: The CPU FP32 epilogue currently consumes 420 ms/token converting int32 dots to float and multiplying
+     by scales. Furthermore, writing 32-bit dot products to RDRAM consumes ~54 KB/slab of memory bandwidth.
+   - *Exploit*: Perform affine dequantization directly inside the RSP accumulator registers before DMA out:
+     $$y_{\text{lane}} = S_{\text{group}} \times (\text{dot}_{\text{lane}} - B_{\text{group}} \cdot \sum a)$$
+     Maintain $\sum a$ in an RSP vector register, multiply by group scales in fixed-point via `VMUDM`/`VMUDN`, and pack output
+     activations into signed 16-bit integers (`sqv`). Completely eliminates the 420 ms CPU epilogue and cuts RDRAM writeback
+     traffic by **50%** (16-bit activations instead of 32-bit dots).
 4. **Asymmetric 2-Core Decoupled Pipelining (VR4300 CPU + RSP)**:
    - *Architecture Mechanism*: VR4300 (93.75 MHz) and RSP (62.5 MHz) share RDRAM but execute independently.
-   - *Exploit*: Rather than stalling the CPU while RSP runs GEMV (`rspq_wait()`), the CPU looks ahead to layer $L+1$:
-     evaluating RMSNorm, input quantization, causal conv, pre-deriving Mamba recurrence bounds $m'$, and packing $(r, c)$
-     parameter packets into uncached DMA buffers. The CPU never idles, and the RSP never waits for parameter setup.
-5. **VR4300 `Cache 0x0D` (Create Dirty Exclusive) Allocation**:
-   - *Architecture Mechanism*: In MIPS R4300, the COP0 `cache` instruction with code `0x0D` creates and marks a cache line as dirty
-     without reading from RDRAM.
-   - *Exploit*: In the dequantization epilogue and activation buffer initialization, executing `cache 0x0D` eliminates the read penalty
-     from RDRAM entirely, speeding up scratchpad buffer initialization by ~2-3x.
-6. **Dynamic Vocabulary Clustering & Head Shortlisting**:
+   - *Exploit*: Rather than stalling the CPU while RSP runs GEMV (`rspq_wait()`), the CPU looks ahead. In Falcon-H1's parallel
+     mixer architecture (parallel Mamba2 SSM + Multi-Head GQA Attention), the CPU evaluates Mamba causal conv and bounding scale
+     parameters concurrently while the RSP executes the heavy attention GEMVs.
+5. **VR4300 64-Bit MIPS III Doubleword Operations (`ld` / `sd`)**:
+   - *Architecture Mechanism*: The VR4300 is a true 64-bit MIPS III core with 64-bit integer registers and an internal 64-bit bus.
+   - *Exploit*: Use 64-bit doubleword instructions (`ld`, `sd`, `dsll`) paired with `cache 0x0D` (Create Dirty Exclusive) for buffer
+     moves and state rollbacks. Moves 8 bytes per clock cycle, reducing memory transfer overhead to $< 3.5\text{ ms}$.
+6. **VR4300 `Cache 0x0D` (Create Dirty Exclusive) Scratchpad Allocation**:
+   - *Architecture Mechanism*: In MIPS R4300, `cache 0x0D` creates and marks a 32-byte cache line dirty without reading old data from RDRAM.
+   - *Exploit*: In activation scratchpad initialization, executing `cache 0x0D` eliminates the read penalty from RDRAM entirely,
+     speeding up scratchpad allocation by ~2-3x (ensuring full 32-byte overwrites to avoid writing back garbage).
+7. **Dynamic Vocabulary Clustering & Head Shortlisting**:
    - *Architecture Mechanism*: The tied vocabulary head (`SD_VOCAB` = 32,768) is 16.8M weights (~9.4 MB INT4, 19% of the ROM payload).
-   - *Exploit*: Pre-cluster token embeddings into 16 or 32 centroids in RDRAM (~16 KB). Projecting against the centroids first
+   - *Exploit*: Pre-cluster token embeddings into 16 or 32 contiguous centroid blocks in ROM. Projecting against the centroids first
      identifies the top 2-3 candidate clusters (~4,096 tokens). Streaming only the active clusters from ROM eliminates
      ~7.5 MB of DMA per token, saving **~1.45 seconds/token**.
-7. **Prefill Activation Buffer Chunking ($B=4$)**:
-   - Sizing activation scratchpads (`proj`, `gate`, `up`, `ybuf`, `act`, `dots`, `gsum`) for $B=4$ rather than $P=19$ frees ~739 KB
-     of RDRAM. This memory directly funds pinning 2-3 additional vocab head slabs in RDRAM, permanently removing 0.14 s/token
-     from all decode steps.
+8. **Evaluation Note on RDP Texture Engine Coprocessor**:
+   - Evaluated using RDP TMEM (4 KiB) and Color Combiner for activation math. **Rejected**: RDP Color Combiner operates strictly on
+     8-bit/9-bit fixed point with no floating-point or 16-bit support, and `gDPFullSync` / display list overhead negates any throughput gains.
+     The RDP will remain idle to avoid RDRAM bus contention.
 
