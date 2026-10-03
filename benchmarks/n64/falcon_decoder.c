@@ -547,13 +547,15 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
 {
     const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
     uint32_t t0 = TICKS_READ();
-    for (uint32_t bp = 0; bp < B; ++bp) {
-        uint32_t p = p_base + bp;
-        const int16_t *a = s->act + (size_t)p * T->cols;
-        uint16_t *dots = s->dots + (size_t)bp * SD_DOTS * 2u;
-        for (uint32_t g = 0; g < groups; ++g)
-            sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+    for (uint32_t g = 0; g < groups; ++g) {
+        const uint8_t *gw = slab + (size_t)g * S * 32u;
+        for (uint32_t bp = 0; bp < B; ++bp) {
+            uint32_t p = p_base + bp;
+            const int16_t *a = s->act + (size_t)p * T->cols;
+            uint16_t *dots = s->dots + (size_t)bp * SD_DOTS * 2u;
+            sd_gemv_submit(gw, a + g * SD_GROUP,
                 dots + (size_t)g * S * 2u, S);
+        }
     }
     sd_gemv_wait();
     for (uint32_t bp = 0; bp < B; ++bp)
@@ -574,13 +576,17 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
                 gsum[bp] = (float)s->gsum[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
 
             for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                const uint16_t *dg_base = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u + (size_t)(i >> 3) * 16u;
+                const uint16_t *dg_ptrs[4];
+                for (uint32_t bp = 0; bp < B; ++bp)
+                    dg_ptrs[bp] = dg_base + (size_t)bp * SD_DOTS * 2u;
+
                 for (uint32_t j = 0; j < 8; ++j) {
                     uint32_t m = SD_META(mg[i + j]);
                     float scale = sd_bits_f32(m & 0xFFFF0000u);
                     float bias = sd_bits_f32(m << 16);
                     for (uint32_t bp = 0; bp < B; ++bp) {
-                        const uint16_t *dg = s->dots + (size_t)bp * SD_DOTS * 2u +
-                            (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u + (size_t)(i >> 3) * 16u;
+                        const uint16_t *dg = dg_ptrs[bp];
                         int32_t dot = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
                         acc[bp][i + j] += scale * (float)dot + bias * gsum[bp];
                     }
