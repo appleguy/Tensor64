@@ -1,0 +1,6 @@
+Loaded tensor64-smollm2-e2e-decoder-smoke-3tok-gravity-sram-8m-2026-10-02
+Vulkan Enabled: using paraLLEl-RDP
+[93m[unhandled] [0m[PI::busWrite] attempt to write to ISViewer: ROM is too big so ISViewer is disabled
+2026-10-02 09:52:06.822 ares[57906:1903686] Resizing output buffers to 1536, 1152
+2026-10-02 22:14:16.690 ares[57906:1903686] Resizing output buffers to 768, 576
+2026-10-02 22:14:19.603 ares[57906:1903686] Resizing output buffers to 1536, 1152
