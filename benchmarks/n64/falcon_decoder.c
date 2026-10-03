@@ -198,6 +198,12 @@ static uint64_t sd_now64(void)
 #ifndef T64_FALCON_PIN_SLABS
 #define T64_FALCON_PIN_SLABS 7u
 #endif
+#ifndef T64_FALCON_VOCAB_SHORTLIST
+#define T64_FALCON_VOCAB_SHORTLIST 0
+#endif
+#ifndef T64_FALCON_VOCAB_K
+#define T64_FALCON_VOCAB_K 4u
+#endif
 
 typedef struct {
     uint32_t t, slab;
@@ -232,6 +238,9 @@ typedef struct {
     int8_t *kv;             /* int8 K/V codes [layer][k|v][pos][KVW] */
     float *kvs;             /* per-(layer,k|v,pos,kv head) scale */
     float *rope_cos, *rope_sin;
+#if T64_FALCON_VOCAB_SHORTLIST
+    float *centroids;       /* [slab_count * cols] block-mean centroids */
+#endif
     sd_prof_t prof;
 } sd_t;
 
@@ -311,8 +320,13 @@ static void sd_cursor_advance(const sd_t *s, sd_cursor_t *c)
     c->slab = 0;
     c->t = c->t == 0 ? 1u : (c->t == SD_TENSORS - 1u ? 0u : c->t + 1u);
     if (c->t == 0) {
+#if T64_FALCON_VOCAB_SHORTLIST
+        /* Do not advance into tensor 0; sd_head_greedy handles its own shortlisting */
+        return;
+#else
         if (s->pin_slabs >= s->tensors[0].slab_count) c->t = 1u;
         else c->slab = s->pin_slabs;
+#endif
     }
 }
 
@@ -445,6 +459,19 @@ static void sd_fetch_start(sd_t *s, uint32_t buf)
     s->streaming = true;
 }
 
+#if T64_FALCON_VOCAB_SHORTLIST
+static void sd_fetch_start_explicit(sd_t *s, uint32_t tensor, uint32_t slab, uint32_t buf)
+{
+    const sd_tensor_t *T = &s->tensors[tensor];
+    sd_stream_begin(s->slab[buf], T->offset + slab * T->slab_bytes, T->slab_bytes);
+    s->prof.bytes += T->slab_bytes;
+    s->ready = buf;
+    s->streaming = true;
+    s->fetch.t = tensor;
+    s->fetch.slab = slab;
+}
+#endif
+
 static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
 {
     if (tensor == 0 && slab < s->pin_slabs)
@@ -464,7 +491,15 @@ static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
     sd_stream_wait();
     s->prof.dma += TICKS_READ() - t0;
     sd_cursor_advance(s, &s->fetch);
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (s->fetch.t == 0) {
+        s->streaming = false;
+    } else {
+        sd_fetch_start(s, cur ^ 1u);
+    }
+#else
     sd_fetch_start(s, cur ^ 1u);
+#endif
     return s->slab[cur];
 }
 
@@ -1050,6 +1085,62 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
 }
 
 /* Final norm + tied vocabulary projection of h[last]; greedy token choice. */
+#if T64_FALCON_VOCAB_SHORTLIST
+static bool sd_init_centroids(sd_t *s)
+{
+    const sd_tensor_t *T = &s->tensors[0];
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    const uint32_t total_floats = T->slab_count * T->cols;
+
+    /* 1. Try sidecar file if available */
+    const char *sidecar_paths[] = {
+        "falcon_vocab_centroids.bin",
+        "data/falcon_vocab_centroids.bin",
+        "../../data/falcon_vocab_centroids.bin",
+        NULL
+    };
+    for (int i = 0; sidecar_paths[i]; ++i) {
+        FILE *f_sidecar = fopen(sidecar_paths[i], "rb");
+        if (f_sidecar) {
+            size_t n = fread(s->centroids, sizeof(float), total_floats, f_sidecar);
+            fclose(f_sidecar);
+            if (n == total_floats) return true;
+        }
+    }
+
+    /* 2. Compute block-mean centroids from pack at load time */
+    uint8_t *slab = s->slab[0];
+    for (uint32_t slab_idx = 0; slab_idx < T->slab_count; ++slab_idx) {
+        if (!sd_rom_read(s, T->offset + slab_idx * T->slab_bytes, slab, T->slab_bytes))
+            return false;
+        float *c = s->centroids + (size_t)slab_idx * T->cols;
+        for (uint32_t i = 0; i < T->cols; ++i) c[i] = 0.0f;
+        const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+        for (uint32_t r = 0; r < S; ++r) {
+            for (uint32_t g = 0; g < groups; ++g) {
+                uint32_t m = SD_META(meta[g * S + r]);
+                float scale = sd_bits_f32(m & 0xFFFF0000u);
+                float bias = sd_bits_f32(m << 16);
+                const uint8_t *blk = slab + (size_t)g * S * 32u + (size_t)(r >> 3) * 256u;
+                uint32_t row_rem = r & 7u;
+                for (uint32_t j = 0; j < 16u; ++j) {
+                    const uint8_t *lane = blk + j * 16u + row_rem * 2u;
+                    uint32_t word = ((uint32_t)lane[0] << 8) | lane[1];
+                    for (uint32_t k = 0; k < 4u; ++k) {
+                        uint32_t code = (word >> (4u * k)) & 0xFu;
+                        c[g * SD_GROUP + 4u * j + k] += scale * (float)code + bias;
+                    }
+                }
+            }
+        }
+        float inv_rows = 1.0f / (float)S;
+        for (uint32_t i = 0; i < T->cols; ++i) c[i] *= inv_rows;
+    }
+    s->prof.bytes = 0;
+    return true;
+}
+#endif
+
 static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *logit)
 {
     const sd_tensor_t *T = &s->tensors[0];
@@ -1058,6 +1149,8 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     float *out = s->logits; /* scratch: one slab of logits */
     float best = -INFINITY;
     uint32_t best_id = 0;
+
+#if !T64_FALCON_VOCAB_SHORTLIST
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
         const uint8_t *w = sd_slab_acquire(s, 0, slab);
         sd_gemv_slab(s, T, w, 0, out);
@@ -1067,6 +1160,101 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
         }
     }
+#else
+    /* 1. Evaluate resident pinned slabs from RDRAM (0 ROM DMA bytes) */
+    for (uint32_t slab = 0; slab < s->pin_slabs; ++slab) {
+        const uint8_t *w = s->pin + (size_t)slab * T->slab_bytes;
+        sd_gemv_slab(s, T, w, 0, out);
+        for (uint32_t r = 0; r < T->slab_rows; ++r) {
+            float v = out[r];
+            if (!(v == v)) return false; /* NaN */
+            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+        }
+    }
+
+    /* 2. Cheaply score centroid blocks for unpinned slabs */
+    uint32_t unpinned_count = T->slab_count > s->pin_slabs ? T->slab_count - s->pin_slabs : 0u;
+    uint32_t K = T64_FALCON_VOCAB_K;
+#ifdef T64_NATIVE_SMOL
+    const char *k_env = getenv("T64_VOCAB_K");
+    if (k_env) K = (uint32_t)atoi(k_env);
+#endif
+    if (K > unpinned_count) K = unpinned_count;
+
+    if (K > 0) {
+        typedef struct {
+            float score;
+            uint32_t slab;
+        } sd_slab_score_t;
+        sd_slab_score_t scores[32];
+        for (uint32_t i = 0; i < unpinned_count; ++i) {
+            uint32_t slab = s->pin_slabs + i;
+            const float *c = s->centroids + (size_t)slab * T->cols;
+            float dot = 0.0f;
+            for (uint32_t j = 0; j < T->cols; ++j) {
+                dot += c[j] * s->xn[j];
+            }
+            scores[i].score = dot;
+            scores[i].slab = slab;
+        }
+
+        /* Sort unpinned slabs by centroid score descending */
+        for (uint32_t i = 1; i < unpinned_count; ++i) {
+            sd_slab_score_t tmp = scores[i];
+            uint32_t j = i;
+            while (j > 0 && scores[j - 1].score < tmp.score) {
+                scores[j] = scores[j - 1];
+                --j;
+            }
+            scores[j] = tmp;
+        }
+
+        /* Sort top-K selected slabs by slab index ascending for sequential ROM streaming */
+        uint32_t chosen[32];
+        for (uint32_t i = 0; i < K; ++i) chosen[i] = scores[i].slab;
+        for (uint32_t i = 1; i < K; ++i) {
+            uint32_t tmp = chosen[i];
+            uint32_t j = i;
+            while (j > 0 && chosen[j - 1] > tmp) {
+                chosen[j] = chosen[j - 1];
+                --j;
+            }
+            chosen[j] = tmp;
+        }
+
+        /* Stream and run GEMV on top-K slabs using double-buffering */
+        sd_fetch_start_explicit(s, 0, chosen[0], 0);
+        for (uint32_t k = 0; k < K; ++k) {
+            uint32_t cur = k & 1u;
+            sd_now64();
+            uint32_t t0 = TICKS_READ();
+            sd_stream_wait();
+            s->prof.dma += TICKS_READ() - t0;
+            if (k + 1 < K) {
+                sd_fetch_start_explicit(s, 0, chosen[k + 1], cur ^ 1u);
+            } else {
+                /* Last slab: prefetch layer 0 tensor 1 slab 0 for next token */
+                s->fetch.t = 1u;
+                s->fetch.slab = 0u;
+                sd_fetch_start(s, cur ^ 1u);
+            }
+            const uint8_t *w = s->slab[cur];
+            sd_gemv_slab(s, T, w, 0, out);
+            uint32_t slab = chosen[k];
+            for (uint32_t r = 0; r < T->slab_rows; ++r) {
+                float v = out[r];
+                if (!(v == v)) return false; /* NaN */
+                if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+            }
+        }
+    } else {
+        /* K == 0: no unpinned slabs streamed. Prefetch layer 0 tensor 1 slab 0 */
+        s->fetch.t = 1u;
+        s->fetch.slab = 0u;
+        sd_fetch_start(s, 0);
+    }
+#endif
+
     *token = best_id;
     *logit = best;
     return true;
@@ -1220,6 +1408,10 @@ static bool sd_allocate(sd_t *s)
         return false;
     }
 #endif
+#endif
+#if T64_FALCON_VOCAB_SHORTLIST
+    s->centroids = sd_alloc((size_t)s->tensors[0].slab_count * s->tensors[0].cols * sizeof(float));
+    if (!s->centroids) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
 #endif
     if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum || !s->ascale || !s->h ||
         !s->q || !s->kb || !s->vb || !s->proj ||
@@ -1431,6 +1623,12 @@ bool benchmark_falcon_decoder(void)
         }
         s->prof.bytes = 0;
     }
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (!sd_init_centroids(s)) {
+        sd_log_err("centroids_failed", 0);
+        return false;
+    }
+#endif
 #if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
     sd_ring_init(s, s->slab[0], 2u * SD_SLAB_BYTES);
     sd_ring_reset(1u, 0u);
