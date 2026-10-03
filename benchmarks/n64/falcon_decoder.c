@@ -154,7 +154,7 @@ static void sd_logf(const char *fmt, ...)
 #define T64_SMOL_MAX_NEW 100u
 #endif
 #ifndef T64_SMOL_PROMPT
-#define T64_SMOL_PROMPT 4u
+#define T64_SMOL_PROMPT 1u
 #endif
 #ifndef T64_SMOL_INTERACTIVE
 #define T64_SMOL_INTERACTIVE 0
@@ -536,12 +536,44 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
             const uint16_t *dg = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
             const float gsum = (float)gs[g];
             for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
-                for (uint32_t j = 0; j < 8; ++j) {
-                    uint32_t m = SD_META(mg[i + j]);
-                    int32_t dot = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
-                    acc[i + j] += sd_bits_f32(m & 0xFFFF0000u) * (float)dot +
-                        sd_bits_f32(m << 16) * gsum;
-                }
+                uint32_t m0 = SD_META(mg[i + 0]);
+                uint32_t m1 = SD_META(mg[i + 1]);
+                uint32_t m2 = SD_META(mg[i + 2]);
+                uint32_t m3 = SD_META(mg[i + 3]);
+                int32_t dot0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
+                int32_t dot1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
+                int32_t dot2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
+                int32_t dot3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
+
+                float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
+                float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
+                float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
+                float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
+
+                acc[i + 0] += s0 * (float)dot0 + b0 * gsum;
+                acc[i + 1] += s1 * (float)dot1 + b1 * gsum;
+                acc[i + 2] += s2 * (float)dot2 + b2 * gsum;
+                acc[i + 3] += s3 * (float)dot3 + b3 * gsum;
+
+                uint32_t m4 = SD_META(mg[i + 4]);
+                uint32_t m5 = SD_META(mg[i + 5]);
+                uint32_t m6 = SD_META(mg[i + 6]);
+                uint32_t m7 = SD_META(mg[i + 7]);
+                int32_t dot4 = (int32_t)(((uint32_t)dg[8 + 4] << 16) | dg[4]);
+                int32_t dot5 = (int32_t)(((uint32_t)dg[8 + 5] << 16) | dg[5]);
+                int32_t dot6 = (int32_t)(((uint32_t)dg[8 + 6] << 16) | dg[6]);
+                int32_t dot7 = (int32_t)(((uint32_t)dg[8 + 7] << 16) | dg[7]);
+
+                float s4 = sd_bits_f32(m4 & 0xFFFF0000u), b4 = sd_bits_f32(m4 << 16);
+                float s5 = sd_bits_f32(m5 & 0xFFFF0000u), b5 = sd_bits_f32(m5 << 16);
+                float s6 = sd_bits_f32(m6 & 0xFFFF0000u), b6 = sd_bits_f32(m6 << 16);
+                float s7 = sd_bits_f32(m7 & 0xFFFF0000u), b7 = sd_bits_f32(m7 << 16);
+
+                acc[i + 4] += s4 * (float)dot4 + b4 * gsum;
+                acc[i + 5] += s5 * (float)dot5 + b5 * gsum;
+                acc[i + 6] += s6 * (float)dot6 + b6 * gsum;
+                acc[i + 7] += s7 * (float)dot7 + b7 * gsum;
+
                 dg += 16;
             }
         }
@@ -937,18 +969,20 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 {
     const float *lp = sd_lp(s, L);
     sd_norm_quant(s, lp + SD_LP_LN_IN, P);
-    if (!sd_project(s, sd_tensor(s, L, SD_IN), P, s->proj) ||
-        !sd_project(s, sd_tensor(s, L, SD_Q), P, s->q) ||
-        !sd_project(s, sd_tensor(s, L, SD_K), P, s->kb) ||
-        !sd_project(s, sd_tensor(s, L, SD_V), P, s->vb))
-        return false;
+    if (!sd_project(s, sd_tensor(s, L, SD_IN), P, s->proj)) return false;
 
     /* Mamba2 mixer: sequential over positions (state recurrence).
+     * Executed immediately while s->proj is hot in VR4300 D-cache.
      * Output y is written into the upper half of s->proj (offset SD_SSM_DIM),
      * safe because xbc was already consumed into local conv history/buffer. */
     for (uint32_t p = 0; p < P; ++p)
         sd_mamba_step(s, L, s->proj + (size_t)p * SD_PROJ,
             s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM);
+
+    if (!sd_project(s, sd_tensor(s, L, SD_Q), P, s->q) ||
+        !sd_project(s, sd_tensor(s, L, SD_K), P, s->kb) ||
+        !sd_project(s, sd_tensor(s, L, SD_V), P, s->vb))
+        return false;
 
     /* GQA attention: RoPE, KV cache update, causal attention (result replaces q). */
     uint32_t t0 = TICKS_READ();
