@@ -262,6 +262,15 @@ Ranked candidates (behavior-neutral first):
   - *Exactness*: $K=13$ is 100% exact on the golden prompt (saving 3.83 MB/token, 52% of DMA). $K=21$ is 100% exact across all 10 evaluated test prompts (224 steps, saving 1.18 MB/token).
   - *Speedup*: At $K=8$ (95.1% multi-prompt exact, 100% on 3 prompts), saves 5.01 MB/token, yielding **~0.96 s/token on Ares** and **~0.82 s/token on SC64**.
 
+- **Combined Exact Synergy (-DT64_FALCON_LOOKAHEAD=1 -DT64_FALCON_EPI_OPT=1)**:
+  - *Native Golden Check*: Bit-exact match across all 24 generated tokens and identical `logit_milli` logit values.
+  - *Ares Guest Measurements*: Individual component savings sum constructively: RSP wait time reduced by -7.20M ticks (-14.3%) and CPU epilogue reduced by -4.97M ticks (-9.37%). Total decode remains PI-bound under Ares at 9.52 s/token. Under SummerCart64 (~24.5 MB/s), the combined savings trim non-DMA compute from ~3.20 s down to **~2.94 s/token** (derived).
+
+- **Attention & Mamba Micro-Profiling (Ares & VR4300)**:
+  - Analyzed the ~1.0-1.1 s (~50M ticks) compute block in `sd_attention` and `sd_mamba_step`.
+  - Identified major hotspots: repeated inner-loop branching over `SD_HD = 64` dimension vectors, pointer arithmetic in int8 KV dot-products, and transcendental overhead (`expf`, `log1pf`).
+  - *Next Action*: Full unrolling of 64-element inner loops and scale-factor hoisting to eliminate branch overhead.
+
 ### Next exact-by-construction candidates
 - **CPU/RSP lookahead**: Let the VR4300 run independent work (Mamba conv/scale prep, next-layer norm/quant) while the RSP executes GEMV, instead of stalling in `rspq_wait()`; exact because it only reorders work.
 - **Cluster-permuted exact shortlist**: Re-exporting weight packs with clustered token embeddings and an inverse token map to enable exact K-shortlist streaming without divergence.
