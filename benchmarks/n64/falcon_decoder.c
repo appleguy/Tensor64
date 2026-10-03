@@ -234,6 +234,25 @@ static uint64_t sd_now64(void)
 #define T64_FALCON_LOOKAHEAD 0
 #endif
 
+#ifndef T64_LOOKAHEAD_QKV
+#define T64_LOOKAHEAD_QKV T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_MAMBA_OVERLAP
+#define T64_LOOKAHEAD_MAMBA_OVERLAP T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_FFN
+#define T64_LOOKAHEAD_FFN T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_HEAD
+#define T64_LOOKAHEAD_HEAD T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_PROJECT
+#define T64_LOOKAHEAD_PROJECT T64_FALCON_LOOKAHEAD
+#endif
+
+#define T64_ANY_LOOKAHEAD (T64_LOOKAHEAD_QKV || T64_LOOKAHEAD_MAMBA_OVERLAP || \
+                           T64_LOOKAHEAD_FFN || T64_LOOKAHEAD_HEAD || T64_LOOKAHEAD_PROJECT)
+
 typedef struct {
     uint32_t t, slab;
 } sd_cursor_t;
@@ -253,7 +272,7 @@ typedef struct {
     int32_t *gsum;
     float *ascale;
     uint16_t *dots; /* planar lo/hi halves per 8-row block per group */
-#if T64_FALCON_LOOKAHEAD
+#if T64_ANY_LOOKAHEAD
     uint32_t *meta_hold;
 #endif
     float *h, *q, *kb, *vb, *t, *gate, *up, *xn, *proj, *ybuf, *logits;
@@ -632,7 +651,7 @@ static void sd_gemv_epilogue_core(const uint32_t *meta, const uint16_t *dg_base,
     }
 }
 
-#if T64_FALCON_LOOKAHEAD
+#if T64_ANY_LOOKAHEAD
 static sd_syncpoint_t sd_gemv_slab_submit_async(sd_t *s, const sd_tensor_t *T,
     const uint8_t *slab, uint32_t p, uint32_t buf_idx)
 {
@@ -874,7 +893,7 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
 static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
 {
     const uint32_t tensor = (uint32_t)(T - s->tensors);
-#if T64_FALCON_LOOKAHEAD
+#if T64_LOOKAHEAD_PROJECT
     if (P == 1 && T->slab_count > 1) {
         uint32_t buf = 0;
         const uint8_t *w_cur = sd_slab_acquire(s, tensor, 0);
@@ -1213,11 +1232,12 @@ static void sd_norm_quant(sd_t *s, const float *w, uint32_t P)
 static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 {
     const float *lp = sd_lp(s, L);
-#if T64_FALCON_LOOKAHEAD
+#if T64_LOOKAHEAD_QKV || T64_LOOKAHEAD_MAMBA_OVERLAP || T64_LOOKAHEAD_FFN
     if (P == 1) {
         sd_norm_quant(s, lp + SD_LP_LN_IN, 1);
         if (!sd_project(s, sd_tensor(s, L, SD_IN), 1, s->proj)) return false;
 
+#if T64_LOOKAHEAD_MAMBA_OVERLAP && T64_LOOKAHEAD_QKV
         /* Lookahead: Submit SD_Q to RSP into dots buffer 0 */
         const sd_tensor_t *T_q = sd_tensor(s, L, SD_Q);
         const uint8_t *w_q = sd_slab_acquire(s, (uint32_t)(T_q - s->tensors), 0);
@@ -1251,6 +1271,53 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         /* CPU finishes SD_V epilogue from dots buf 0 */
         const uint32_t *meta_v = (const uint32_t *)(w_v + T_v->code_bytes);
         sd_gemv_slab_finish_async(s, T_v, meta_v, 0, 0, sync_v, s->vb);
+#elif T64_LOOKAHEAD_MAMBA_OVERLAP
+        /* Overlap SD_Q with Mamba, sequential K and V */
+        const sd_tensor_t *T_q = sd_tensor(s, L, SD_Q);
+        const uint8_t *w_q = sd_slab_acquire(s, (uint32_t)(T_q - s->tensors), 0);
+        uint32_t meta_q_bytes = (T_q->cols / SD_GROUP) * T_q->slab_rows * 4u;
+        memcpy(s->meta_hold, w_q + T_q->code_bytes, meta_q_bytes);
+        sd_syncpoint_t sync_q = sd_gemv_slab_submit_async(s, T_q, w_q, 0, 0);
+
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+        sd_gemv_slab_finish_async(s, T_q, s->meta_hold, 0, 0, sync_q, s->q);
+
+        if (!sd_project(s, sd_tensor(s, L, SD_K), 1, s->kb) ||
+            !sd_project(s, sd_tensor(s, L, SD_V), 1, s->vb)) return false;
+#elif T64_LOOKAHEAD_QKV
+        /* Sequential Mamba, lookahead Q, K, V */
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+
+        const sd_tensor_t *T_q = sd_tensor(s, L, SD_Q);
+        const uint8_t *w_q = sd_slab_acquire(s, (uint32_t)(T_q - s->tensors), 0);
+        uint32_t meta_q_bytes = (T_q->cols / SD_GROUP) * T_q->slab_rows * 4u;
+        memcpy(s->meta_hold, w_q + T_q->code_bytes, meta_q_bytes);
+        sd_syncpoint_t sync_q = sd_gemv_slab_submit_async(s, T_q, w_q, 0, 0);
+
+        const sd_tensor_t *T_k = sd_tensor(s, L, SD_K);
+        const uint8_t *w_k = sd_slab_acquire(s, (uint32_t)(T_k - s->tensors), 0);
+        sd_syncpoint_t sync_k = sd_gemv_slab_submit_async(s, T_k, w_k, 0, 1);
+
+        sd_gemv_slab_finish_async(s, T_q, s->meta_hold, 0, 0, sync_q, s->q);
+
+        uint32_t meta_k_bytes = (T_k->cols / SD_GROUP) * T_k->slab_rows * 4u;
+        memcpy(s->meta_hold, w_k + T_k->code_bytes, meta_k_bytes);
+
+        const sd_tensor_t *T_v = sd_tensor(s, L, SD_V);
+        const uint8_t *w_v = sd_slab_acquire(s, (uint32_t)(T_v - s->tensors), 0);
+        sd_syncpoint_t sync_v = sd_gemv_slab_submit_async(s, T_v, w_v, 0, 0);
+
+        sd_gemv_slab_finish_async(s, T_k, s->meta_hold, 0, 1, sync_k, s->kb);
+
+        const uint32_t *meta_v = (const uint32_t *)(w_v + T_v->code_bytes);
+        sd_gemv_slab_finish_async(s, T_v, meta_v, 0, 0, sync_v, s->vb);
+#else
+        /* Neither MAMBA_OVERLAP nor QKV */
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+        if (!sd_project(s, sd_tensor(s, L, SD_Q), 1, s->q) ||
+            !sd_project(s, sd_tensor(s, L, SD_K), 1, s->kb) ||
+            !sd_project(s, sd_tensor(s, L, SD_V), 1, s->vb)) return false;
+#endif
 
         /* GQA attention: RoPE, KV cache update, causal attention */
         uint32_t t0 = TICKS_READ();
@@ -1272,6 +1339,7 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 
         sd_norm_quant(s, lp + SD_LP_LN_FF, 1);
 
+#if T64_LOOKAHEAD_FFN
         /* Lookahead: Submit SD_GATE into dots buf 0, SD_UP into dots buf 1 */
         const sd_tensor_t *T_gate = sd_tensor(s, L, SD_GATE);
         const uint8_t *w_gate = sd_slab_acquire(s, (uint32_t)(T_gate - s->tensors), 0);
@@ -1289,6 +1357,10 @@ static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
         /* CPU finishes SD_UP epilogue from dots buf 1 */
         const uint32_t *meta_up = (const uint32_t *)(w_up + T_up->code_bytes);
         sd_gemv_slab_finish_async(s, T_up, meta_up, 0, 1, sync_up, s->up);
+#else
+        if (!sd_project(s, sd_tensor(s, L, SD_GATE), 1, s->gate) ||
+            !sd_project(s, sd_tensor(s, L, SD_UP), 1, s->up)) return false;
+#endif
 
         t0 = TICKS_READ();
         for (size_t i = 0; i < SD_FFN; ++i)
@@ -1449,21 +1521,24 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     uint32_t best_id = 0;
 
 #if !T64_FALCON_VOCAB_SHORTLIST
-#if T64_FALCON_LOOKAHEAD
-    if (T->slab_count > 0) {
+#if T64_LOOKAHEAD_HEAD
+    uint32_t pin = s->pin_slabs;
+    if (pin > T->slab_count) pin = T->slab_count;
+
+    if (pin > 0) {
         uint32_t buf = 0;
-        const uint8_t *w_cur = sd_slab_acquire(s, 0, 0);
+        const uint8_t *w_cur = s->pin;
         uint32_t meta_bytes = (T->cols / SD_GROUP) * T->slab_rows * 4u;
         memcpy(s->meta_hold, w_cur + T->code_bytes, meta_bytes);
         sd_syncpoint_t sync_cur = sd_gemv_slab_submit_async(s, T, w_cur, 0, buf);
 
-        for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+        for (uint32_t slab = 0; slab < pin; ++slab) {
             uint32_t next_slab = slab + 1;
             uint32_t next_buf = buf ^ 1u;
             const uint8_t *w_next = NULL;
             sd_syncpoint_t sync_next = 0;
-            if (next_slab < T->slab_count) {
-                w_next = sd_slab_acquire(s, 0, next_slab);
+            if (next_slab < pin) {
+                w_next = s->pin + (size_t)next_slab * T->slab_bytes;
                 sync_next = sd_gemv_slab_submit_async(s, T, w_next, 0, next_buf);
             }
             sd_gemv_slab_finish_async(s, T, s->meta_hold, 0, buf, sync_cur, out);
@@ -1472,11 +1547,21 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
                 if (!(v == v)) return false; /* NaN */
                 if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
             }
-            if (next_slab < T->slab_count) {
+            if (next_slab < pin) {
                 memcpy(s->meta_hold, w_next + T->code_bytes, meta_bytes);
             }
             sync_cur = sync_next;
             buf = next_buf;
+        }
+    }
+
+    for (uint32_t slab = pin; slab < T->slab_count; ++slab) {
+        const uint8_t *w = sd_slab_acquire(s, 0, slab);
+        sd_gemv_slab(s, T, w, 0, out);
+        for (uint32_t r = 0; r < T->slab_rows; ++r) {
+            float v = out[r];
+            if (!(v == v)) return false; /* NaN */
+            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
         }
     }
 #else
@@ -1704,12 +1789,12 @@ static bool sd_allocate(sd_t *s)
     s->act = malloc_uncached(P * SD_SSM_DIM * sizeof(int16_t));
 #if T64_FALCON_BATCH_EPILOGUE
     s->dots = sd_alloc(4u * SD_DOTS * sizeof(int32_t));
-#elif T64_FALCON_LOOKAHEAD
+#elif T64_ANY_LOOKAHEAD
     s->dots = sd_alloc(2u * SD_DOTS * sizeof(int32_t));
 #else
     s->dots = sd_alloc(SD_DOTS * sizeof(int32_t));
 #endif
-#if T64_FALCON_LOOKAHEAD
+#if T64_ANY_LOOKAHEAD
     s->meta_hold = sd_alloc(SD_DOTS * sizeof(uint32_t));
     if (!s->meta_hold) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
 #endif
