@@ -183,7 +183,7 @@ Ranked candidates (behavior-neutral first):
 
 - **Native Host Profile** (not N64 ticks, default n>=15): total 731,625 ticks, rsp 458,062, epilogue 36,516, attn 36,422, head 122,718. Ablations show `INT16_MAMBA` off adds +8.1% time, `BATCH_EPILOGUE` off adds +7.8% time.
 - **Compute vs Bus Ceiling**:
-  - Compute is completely hidden under PI during decode, but was the sole bottleneck in prefill (97% compute).
+  - (Superseded by the 2026-10-03 Ares run: compute is ~3.2 s/token, not ~1.73 s.) Compute is completely hidden under PI during decode, but was the sole bottleneck in prefill (97% compute).
   - 14-token prefill drops from 45.0 s (3.21 s/token) down to **~22.9 s** (~1.64 s/token).
   - The Ares guest run implies total compute time is ~3.2 s/token under Ares (`rsp` + `epilogue` + `attn+mamba` + `quant` + `norm_act` + `head` ≈ 1.07 + 1.14 + 0.99 + ... ≈ 3.2 s). Therefore, the earlier estimated '1.73 s compute' is NOT confirmed in this Ares run.
   - Recomputing the SummerCart64 (SC64) row: PI floor ~49.8 MB / 24.5 MB/s = 2.03 s, compute ~3.2 s => **compute-bound ~3.2 s/token** until compute is further optimized and cut (derived).
