@@ -177,37 +177,68 @@ Ranked candidates (behavior-neutral first):
 | + PI-interrupt-chained ring streamer | **9.51** | PI completion IRQ issues the next slab into a byte ring; 5.23 MB/s sustained |
 | + Batched epilogue (prefill) | (Prefill win) | Epilogue ticks cut from 423k -> 152k (2.78x speedup) |
 | + RSP Mamba2 scan overlay | (Compute floor) | Mamba scan cuts from ~900 ms -> ~26 ms/token; prefill drops 45.0 s -> ~22.9 s |
+| + Epilogue dot pointer hoisting & loop reorder | (Cache win) | Reordered group/batch loops; prefill ticks drop 8.49M -> 6.77M (20% faster) |
 
 - **Compute vs Bus Ceiling**:
   - Decode is bounded by the PI bus floor (49.8 MB at 5.23 MB/s = 9.51 s). Compute has now been reduced from
-    ~3.5 s down to ~1.7 s per token (RSP GEMV 1.07 s, Epilogue 0.42 s, Mamba/Attn 0.09 s, Norm/Quant 0.15 s).
+    ~3.5 s down to **~1.73 s** per token (RSP GEMV 1.07 s, Epilogue 0.42 s, Mamba/Attn 0.09 s, Norm/Quant 0.15 s).
   - Compute is completely hidden under PI during decode, but was the sole bottleneck in prefill (97% compute).
-  - 14-token prefill drops from 45.0 s (3.21 s/token) down to ~22.9 s (~1.64 s/token).
+  - 14-token prefill drops from 45.0 s (3.21 s/token) down to **~22.9 s** (~1.64 s/token).
+
+### 8a. Real-Hardware Performance Estimates & Bus Regimes
+
+| Platform / Medium | Bus Clock / Latency | Sustained Rate | Decode (s/token) | Decode Compute State |
+|---|---|---|---|---|
+| **Ares Emulator (guest)** | Standard IPL3 timings | 5.23 MB/s | **9.51 s** | 100% hidden (1.73 s << 9.51 s) |
+| **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s | **~9.4 s** | 100% hidden |
+| **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s | **~7.6 s** | 100% hidden |
+| **SummerCart64 (SC64)** | High-speed SDRAM (fast PI) | **15.0 MB/s** | **~3.32 s** | **100% hidden** (1.73 s < 3.32 s) |
+| **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | **1.73 s** | Compute-bound (at compute floor) |
+
+- **Hardware Insight**: Because compute is now down to 1.73 s, running on physical hardware with high-speed
+  flashcart architectures (like SummerCart64 achieving 15 MB/s) drops generation time directly to **3.32 s/token**
+  (~0.30 tokens/sec) without compute ever peeking out from under the DMA transfer.
 
 ## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
 
-1. **Contextual FFN Gating Sparsity (Zero-DMA Up/Down Skipping)**:
-   - *Architecture Mechanism*: Cartridge PI DMA is random-access. In Falcon's FFN ($y = \text{silu}(\text{gate}(x)) \cdot \text{up}(x)$),
-     the gating projection produces 1,408 activations across 22 groups of 64.
-   - *Exploit*: When gate activation energy in a group is near zero ($|\text{gate}| < \epsilon$), the corresponding up-projection
-     and down-projection group weights are never fetched from ROM. Skipping 40% of dormant FFN groups eliminates ~7 MB of
-     ROM streaming per token, shaving **~1.35 seconds/token** off decode time.
-2. **Asymmetric 2-Core Decoupled Pipelining (VR4300 CPU + RSP)**:
+1. **Contextual FFN Gating Sparsity (Zero-DMA Up/Down Skipping via Random-Access PI)**:
+   - *Architecture Mechanism*: Cartridge PI DMA is random-access at byte/word granularity with negligible seek latency (~1 $\mu$s).
+     Unlike sequential media, any address in the 64 MB ROM address space can be read independently.
+   - *Exploit*: In Falcon's SwiGLU FFN ($y = \text{silu}(\text{gate}(x)) \cdot \text{up}(x)$), gating produces 1,408 activations
+     across 22 groups of 64. When gate activation energy in a group is near zero ($|\text{gate}| < \epsilon$), the corresponding
+     up-projection and down-projection group weights are never fetched from ROM. Skipping 40% of dormant FFN groups eliminates
+     ~7 MB of ROM streaming per token, shaving **~1.35 seconds/token** off decode time.
+2. **RDP Texture Engine Coprocessor (62.5 Mop/s Nonlinear Activation Acceleration)**:
+   - *Architecture Mechanism*: The RDP (Reality Display Processor) is 100% idle during LLM inference. The RDP contains an internal
+     Texture Memory (TMEM, 4 KiB) and a Color Combiner / Blender capable of 1-cycle bilinear filtering across lookup tables at 62.5 MHz.
+   - *Exploit*: Load a 256-entry FP16/INT16 lookup table for SiLU, SwiGLU, or $\exp(x)/\log(1+e^x)$ into TMEM. While the RSP and CPU
+     are computing GEMVs, feed activation vectors through the RDP texture pipeline to evaluate nonlinear activations at 1 cycle per
+     element (62.5 million operations/sec), completely offloading transcendental and activation math from the VR4300 CPU.
+3. **Expansion Pak Rambus (RDRAM) Conflict-Free Bank Interleaving**:
+   - *Architecture Mechanism*: The 8 MiB RDRAM consists of independent internal banks with 1 KB page row-buffers. Accessing different
+     rows within the same bank causes row-buffer precharge/activate thrashing (a 40-80 cycle penalty).
+   - *Exploit*: Stride-align memory regions to distinct Rambus banks:
+     - Bank 0: PI DMA incoming weight ring buffer.
+     - Bank 1: Mamba state & KV cache.
+     - Bank 2: Activation scratchpads & GEMV dot products.
+     - Bank 3: CPU stack & executable code.
+     Eliminates row-buffer thrashing between concurrent PI DMA and RSP compute, sustaining peak RDRAM bandwidth.
+4. **Asymmetric 2-Core Decoupled Pipelining (VR4300 CPU + RSP)**:
    - *Architecture Mechanism*: VR4300 (93.75 MHz) and RSP (62.5 MHz) share RDRAM but execute independently.
    - *Exploit*: Rather than stalling the CPU while RSP runs GEMV (`rspq_wait()`), the CPU looks ahead to layer $L+1$:
      evaluating RMSNorm, input quantization, causal conv, pre-deriving Mamba recurrence bounds $m'$, and packing $(r, c)$
      parameter packets into uncached DMA buffers. The CPU never idles, and the RSP never waits for parameter setup.
-3. **Dynamic Vocabulary Clustering & Head Shortlisting**:
+5. **VR4300 `Cache 0x0D` (Create Dirty Exclusive) Allocation**:
+   - *Architecture Mechanism*: In MIPS R4300, the COP0 `cache` instruction with code `0x0D` creates and marks a cache line as dirty
+     without reading from RDRAM.
+   - *Exploit*: In the dequantization epilogue and activation buffer initialization, executing `cache 0x0D` eliminates the read penalty
+     from RDRAM entirely, speeding up scratchpad buffer initialization by ~2-3x.
+6. **Dynamic Vocabulary Clustering & Head Shortlisting**:
    - *Architecture Mechanism*: The tied vocabulary head (`SD_VOCAB` = 32,768) is 16.8M weights (~9.4 MB INT4, 19% of the ROM payload).
    - *Exploit*: Pre-cluster token embeddings into 16 or 32 centroids in RDRAM (~16 KB). Projecting against the centroids first
      identifies the top 2-3 candidate clusters (~4,096 tokens). Streaming only the active clusters from ROM eliminates
      ~7.5 MB of DMA per token, saving **~1.45 seconds/token**.
-4. **Expansion Pak Rambus Bank-Conflict Elimination**:
-   - *Architecture Mechanism*: The 8 MiB RDRAM consists of two 18-Mbit/36-Mbit Rambus DRAM channels with 1 KB page row-buffers.
-     Page misses incur a 40-80 cycle penalty.
-   - *Exploit*: Stride-align memory regions to distinct Rambus banks (Bank 0 for incoming PI weight ring, Bank 1 for RSP state tiles,
-     Bank 2 for activation scratchpads, Bank 3 for code/KV). Eliminates row-buffer thrashing, sustaining near 500 MB/s RDRAM bandwidth.
-5. **Prefill Activation Buffer Chunking ($B=4$)**:
+7. **Prefill Activation Buffer Chunking ($B=4$)**:
    - Sizing activation scratchpads (`proj`, `gate`, `up`, `ybuf`, `act`, `dots`, `gsum`) for $B=4$ rather than $P=19$ frees ~739 KB
      of RDRAM. This memory directly funds pinning 2-3 additional vocab head slabs in RDRAM, permanently removing 0.14 s/token
      from all decode steps.
