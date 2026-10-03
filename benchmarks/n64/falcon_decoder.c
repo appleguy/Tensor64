@@ -19,6 +19,9 @@
 #include "model_trace.h"
 #endif
 #include "falcon_decoder.h"
+#if T64_FALCON_RSP_EPILOGUE
+#include "rsp/rsp_epilogue_ref.h"
+#endif
 
 #ifndef T64_NATIVE_SMOL
 static void sd_gemv_init(void)
@@ -233,6 +236,9 @@ typedef struct {
     int16_t *mamba_bc;
     int16_t *mamba_rc;
     int32_t *mamba_dots;
+#if T64_FALCON_RSP_EPILOGUE
+    int16_t *meta_planar;
+#endif
 #endif
     uint32_t eos0, eos1;
     int8_t *kv;             /* int8 K/V codes [layer][k|v][pos][KVW] */
@@ -549,6 +555,88 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
 {
     const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
     const int16_t *a = s->act + (size_t)p * T->cols;
+#if T64_FALCON_RSP_EPILOGUE
+#ifndef T64_NATIVE_SMOL
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+    const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+    int16_t *epi_out = (int16_t *)s->dots;
+
+    for (uint32_t g = 0; g < groups; ++g) {
+        const uint32_t *mg = meta + (size_t)g * S;
+        int16_t *mpg = s->meta_planar + (size_t)g * (2u * S);
+        for (uint32_t blk = 0; blk < S / 8u; ++blk) {
+            for (uint32_t i = 0; i < 8u; ++i) {
+                uint32_t m = SD_META(mg[blk * 8u + i]);
+                rsp_epilogue_meta_to_fixed(m, &mpg[blk * 16u + i], &mpg[blk * 16u + 8u + i]);
+            }
+        }
+    }
+
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g) {
+        gemv_i4v_submit_epilogue(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+            epi_out + (size_t)g * S, S,
+            s->meta_planar + (size_t)g * (2u * S),
+            gs[g]);
+    }
+    sd_gemv_wait();
+    sd_invalidate(epi_out, (size_t)groups * S * sizeof(int16_t));
+    uint32_t t1 = TICKS_READ();
+    s->prof.rsp += t1 - t0;
+
+    const float ascale = s->ascale[p];
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
+        for (uint32_t g = 0; g < groups; ++g) {
+            const int16_t *eg = epi_out + (size_t)g * S + r0;
+            for (uint32_t i = 0; i < SD_EPI_TILE; ++i) {
+                acc[i] += rsp_epilogue_fixed_to_unscaled(eg[i]);
+            }
+        }
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
+    }
+    s->prof.epi += TICKS_READ() - t1;
+#else /* T64_NATIVE_SMOL */
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g)
+        sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+            s->dots + (size_t)g * S * 2u, S);
+    sd_gemv_wait();
+    sd_invalidate(s->dots, (size_t)groups * S * 4u);
+    uint32_t t1 = TICKS_READ();
+    s->prof.rsp += t1 - t0;
+
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+    const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+    const float ascale = s->ascale[p];
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
+        for (uint32_t g = 0; g < groups; ++g) {
+            const uint32_t *mg = meta + (size_t)g * S + r0;
+            const uint16_t *dg = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
+            const int32_t gsum = gs[g];
+            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                int32_t dots[8];
+                int16_t sq[8], zq[8], out_fix[8];
+                for (int j = 0; j < 8; ++j) {
+                    dots[j] = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                    uint32_t m = SD_META(mg[i + j]);
+                    rsp_epilogue_meta_to_fixed(m, &sq[j], &zq[j]);
+                }
+                rsp_epilogue_ref_block8(dots, gsum, sq, zq, out_fix);
+                for (int j = 0; j < 8; ++j) {
+                    acc[i + j] += rsp_epilogue_fixed_to_unscaled(out_fix[j]);
+                }
+                dg += 16;
+            }
+        }
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
+    }
+    s->prof.epi += TICKS_READ() - t1;
+#endif
+#else /* !T64_FALCON_RSP_EPILOGUE */
     uint32_t t0 = TICKS_READ();
     for (uint32_t g = 0; g < groups; ++g)
         sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
@@ -615,6 +703,8 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
         for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
     }
     s->prof.epi += TICKS_READ() - t1;
+#endif
+
 }
 
 #if T64_FALCON_BATCH_EPILOGUE
@@ -666,6 +756,26 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
                 for (uint32_t bp = 0; bp < B; ++bp)
                     dg_ptrs[bp] = dg_base + (size_t)bp * SD_DOTS * 2u;
 
+#if T64_FALCON_RSP_EPILOGUE
+                int16_t sq[8], zq[8];
+                for (uint32_t j = 0; j < 8; ++j) {
+                    uint32_t m = SD_META(mg[i + j]);
+                    rsp_epilogue_meta_to_fixed(m, &sq[j], &zq[j]);
+                }
+                for (uint32_t bp = 0; bp < B; ++bp) {
+                    const uint16_t *dg = dg_ptrs[bp];
+                    int32_t dots[8];
+                    int16_t out_fix[8];
+                    for (uint32_t j = 0; j < 8; ++j) {
+                        dots[j] = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                    }
+                    int32_t gs_bp = s->gsum[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
+                    rsp_epilogue_ref_block8(dots, gs_bp, sq, zq, out_fix);
+                    for (uint32_t j = 0; j < 8; ++j) {
+                        acc[bp][i + j] += rsp_epilogue_fixed_to_unscaled(out_fix[j]);
+                    }
+                }
+#else
                 for (uint32_t j = 0; j < 8; ++j) {
                     uint32_t m = SD_META(mg[i + j]);
                     float scale = sd_bits_f32(m & 0xFFFF0000u);
@@ -676,6 +786,7 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
                         acc[bp][i + j] += scale * (float)dot + bias * gsum[bp];
                     }
                 }
+#endif
             }
         }
         for (uint32_t bp = 0; bp < B; ++bp) {
@@ -698,12 +809,14 @@ static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
         const uint8_t *w = sd_slab_acquire(s, tensor, slab);
         uint32_t p = 0;
 #if T64_FALCON_BATCH_EPILOGUE
+#if !T64_FALCON_RSP_EPILOGUE || defined(T64_NATIVE_SMOL)
         for (; p + 3 < P; p += 4) {
             sd_gemv_slab_batched(s, T, w, p, 4u, out + (size_t)slab * T->slab_rows);
         }
         for (; p + 1 < P; p += 2) {
             sd_gemv_slab_batched(s, T, w, p, 2u, out + (size_t)slab * T->slab_rows);
         }
+#endif
 #endif
         for (; p < P; ++p)
             sd_gemv_slab(s, T, w, p,
@@ -1407,6 +1520,12 @@ static bool sd_allocate(sd_t *s)
         sd_log_err("allocation_failed", (uint32_t)P);
         return false;
     }
+#endif
+#endif
+#if T64_FALCON_RSP_EPILOGUE
+#ifndef T64_NATIVE_SMOL
+    s->meta_planar = malloc_uncached(SD_DOTS * 2u * sizeof(int16_t));
+    if (!s->meta_planar) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
 #endif
 #endif
 #if T64_FALCON_VOCAB_SHORTLIST

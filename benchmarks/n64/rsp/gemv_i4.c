@@ -75,3 +75,18 @@ void gemv_i4v_submit_batch2(const uint8_t *weights, const int16_t *act0,
         (act_stride & 0xFFFF) | (rows << 16),
         PhysicalAddr(out0) & 0xFFFFFF);
 }
+
+#if T64_FALCON_RSP_EPILOGUE
+void gemv_i4v_submit_epilogue(const uint8_t *weights, const int16_t *activation,
+    int16_t *output, uint32_t rows, const int16_t *meta_planar, int32_t sum_a)
+{
+    rspq_write(gemv_i4v_id, 2,
+        PhysicalAddr(weights) & 0xFFFFFF,
+        PhysicalAddr(activation) & 0xFFFFFF,
+        PhysicalAddr(output) & 0xFFFFFF,
+        rows,
+        PhysicalAddr(meta_planar) & 0xFFFFFF,
+        (uint32_t)sum_a);
+}
+#endif
+
