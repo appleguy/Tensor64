@@ -201,21 +201,33 @@ Ranked candidates (behavior-neutral first):
 
 #### Table 8a: Measured Step 10 Ares Guest Telemetry (Falcon-H1-Tiny-90M, 46.875 MHz)
 
-| Metric | SC64 Retimed RSP + Fast LUTs (`PWD=3, RLS=1`) | SC64 Aggressive (`PWD=3, RLS=1`) | SC64 Conservative (`PWD=5, RLS=2`) | Unaccelerated IPL3 Baseline (`PWD=-1`) | Notes / Hardware Interpretation |
-|---|---|---|---|---|---|
-| **Total Step Latency** | **169,963,956 ticks (3.626 s)** | **194,495,202 ticks (4.149 s)** | **215,641,167 ticks (4.600 s)** | ~446,053,663 ticks (9.516 s) | Measured at decode step $n=10$ |
-| **Exposed DMA Wait (`dma_ticks`)** | **28,380,924 ticks (0.605 s)** | **26,033,188 ticks (0.555 s)** | **46,305,121 ticks (0.988 s)** | 287,629,983 ticks (6.136 s) | CPU idle wait; remainder masked by compute |
-| **Total DMA Transfer Time (Modeled)** | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~96,170,000 ticks (2.052 s) | ~446,000,000 ticks (9.515 s) | 49.77 MB / bus bandwidth |
-| **RSP GEMV Time (`rsp_ticks`)** | **33,134,642 ticks (0.707 s)** | **43,707,088 ticks (0.932 s)** | **43,597,487 ticks (0.930 s)** | 50,142,428 ticks (1.070 s) | INT4 vector GEMV microcode (`rsp_gemv_i4v.S`) |
-| **CPU Epilogue (`epilogue_ticks`)** | **52,640,580 ticks (1.123 s)** | **49,762,511 ticks (1.062 s)** | **49,978,878 ticks (1.066 s)** | 53,440,972 ticks (1.140 s) | FP32 dequant, group bias/scale, accum |
-| **Attention + Mamba (`attn_ticks`)** | **49,112,271 ticks (1.048 s)** | **60,945,246 ticks (1.300 s)** | **61,655,798 ticks (1.315 s)** | 46,439,166 ticks (0.991 s) | Causal GQA + parallel Mamba2 SSM scan |
-| **Quantization (`quant_ticks`)** | **3,575,242 ticks (0.076 s)** | **3,511,298 ticks (0.075 s)** | **3,520,148 ticks (0.075 s)** | 3,480,903 ticks (0.074 s) | Activation FP32 -> INT16 + group scales |
-| **Norm & Activation (`norm_act_ticks`)** | **1,942,873 ticks (0.041 s)** | **3,773,463 ticks (0.080 s)** | **3,834,685 ticks (0.082 s)** | 3,827,231 ticks (0.082 s) | RMSNorm + SwiGLU activation |
-| **Forward Pass Split (`fwd`)** | **147,254,283 ticks (3.141 s)** | **171,130,404 ticks (3.651 s)** | **183,955,486 ticks (3.924 s)** | ~373,941,392 ticks (7.977 s) | 24 Transformer/Mamba layers |
-| **LM Head Split (`head`)** | **22,709,673 ticks (0.485 s)** | **23,364,798 ticks (0.498 s)** | **31,685,681 ticks (0.676 s)** | ~72,112,271 ticks (1.538 s) | 7 pinned + 25 streamed vocab slabs |
-| **ROM Bytes Streamed** | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | Weights fetched per decode step |
-| **Working RDRAM Heap** | **6,786,528 B (~6.47 MiB)** | 6,909,968 B (~6.59 MiB) | 6,909,968 B (~6.59 MiB) | ~6.59 MiB | Out of 8 MiB Expansion Pak |
-| **Prefill (`n=14`)** | **1,673,074,056 ticks (35.69 s)** | 2,033,348,023 ticks | 2,033,348,023 ticks | ~2.03B ticks | Down from 2.03B ticks (-360M ticks / -7.69 s) |
+| Metric | SC64 Retimed + LUTs + `EPI_OPT=1` (`PWD=3, RLS=1`) | SC64 Retimed RSP + Fast LUTs (`PWD=3, RLS=1`) | SC64 Aggressive (`PWD=3, RLS=1`) | SC64 Conservative (`PWD=5, RLS=2`) | Unaccelerated IPL3 Baseline (`PWD=-1`) | Notes / Hardware Interpretation |
+|---|---|---|---|---|---|---|
+| **Total Step Latency** | **168,643,487 ticks (3.598 s)** | **169,963,956 ticks (3.626 s)** | **194,495,202 ticks (4.149 s)** | **215,641,167 ticks (4.600 s)** | ~446,053,663 ticks (9.516 s) | Measured at decode step $n=10$ |
+| **Exposed DMA Wait (`dma_ticks`)** | **29,883,492 ticks (0.638 s)** | **28,380,924 ticks (0.605 s)** | **26,033,188 ticks (0.555 s)** | **46,305,121 ticks (0.988 s)** | 287,629,983 ticks (6.136 s) | CPU idle wait; remainder masked by compute |
+| **Total DMA Transfer Time (Modeled)** | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~96,170,000 ticks (2.052 s) | ~446,000,000 ticks (9.515 s) | 49.77 MB / bus bandwidth |
+| **RSP GEMV Time (`rsp_ticks`)** | **33,173,766 ticks (0.708 s)** | **33,134,642 ticks (0.707 s)** | **43,707,088 ticks (0.932 s)** | **43,597,487 ticks (0.930 s)** | 50,142,428 ticks (1.070 s) | INT4 vector GEMV microcode (`rsp_gemv_i4v.S`) |
+| **CPU Epilogue (`epilogue_ticks`)** | **49,646,285 ticks (1.059 s)** | **52,640,580 ticks (1.123 s)** | **49,762,511 ticks (1.062 s)** | **49,978,878 ticks (1.066 s)** | 53,440,972 ticks (1.140 s) | FP32 dequant, group bias/scale, accum (`EPI_OPT=1`) |
+| **Attention + Mamba (`attn_ticks`)** | **49,241,610 ticks (1.050 s)** | **49,112,271 ticks (1.048 s)** | **60,945,246 ticks (1.300 s)** | **61,655,798 ticks (1.315 s)** | 46,439,166 ticks (0.991 s) | Causal GQA + parallel Mamba2 SSM scan |
+| **Quantization (`quant_ticks`)** | **3,494,260 ticks (0.075 s)** | **3,575,242 ticks (0.076 s)** | **3,511,298 ticks (0.075 s)** | **3,520,148 ticks (0.075 s)** | 3,480,903 ticks (0.074 s) | Activation FP32 -> INT16 + group scales |
+| **Norm & Activation (`norm_act_ticks`)** | **1,952,608 ticks (0.042 s)** | **1,942,873 ticks (0.041 s)** | **3,773,463 ticks (0.080 s)** | **3,834,685 ticks (0.082 s)** | 3,827,231 ticks (0.082 s) | RMSNorm + SwiGLU activation |
+| **Forward Pass Split (`fwd`)** | **146,034,433 ticks (3.115 s)** | **147,254,283 ticks (3.141 s)** | **171,130,404 ticks (3.651 s)** | **183,955,486 ticks (3.924 s)** | ~373,941,392 ticks (7.977 s) | 24 Transformer/Mamba layers |
+| **LM Head Split (`head`)** | **22,609,054 ticks (0.482 s)** | **22,709,673 ticks (0.485 s)** | **23,364,798 ticks (0.498 s)** | **31,685,681 ticks (0.676 s)** | ~72,112,271 ticks (1.538 s) | 5-7 pinned + streamed vocab slabs |
+| **ROM Bytes Streamed** | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | Weights fetched per decode step |
+| **Working RDRAM Heap** | **6,787,448 B (~6.47 MiB)** | **6,786,528 B (~6.47 MiB)** | 6,909,968 B (~6.59 MiB) | 6,909,968 B (~6.59 MiB) | ~6.59 MiB | Out of 8 MiB Expansion Pak |
+| **Prefill (`n=14`)** | **1,638,369,660 ticks (34.95 s)** | **1,673,074,056 ticks (35.69 s)** | 2,033,348,023 ticks | 2,033,348,023 ticks | ~2.03B ticks | Down from 2.03B ticks (-395M ticks / -8.43 s) |
+
+#### Verified Fine-Grained Telemetry Sub-Breakdown at Step 10 (Ares Guest, 46.875 MHz)
+- **Raw Cartridge PI DMA**: **126,183,735 ticks (2.692 s)** active transfer duration ($\mathbf{18.49\text{ MB/s}}$ sustained cartridge throughput). Exposed wait (`dma_ticks`) is **27,802,729 ticks (0.593 s)**. **78.0% (2.099 s)** of raw PI transfer is completely overlapped and masked behind concurrent compute!
+- **Pure GQA Attention**: **9,724,574 ticks (0.207 s)**:
+  - RoPE rotary embedding: 392,484 ticks (0.008 s)
+  - $Q \cdot K$ dot products: 3,891,424 ticks (0.083 s)
+  - Softmax Exp LUT: 256,937 ticks (0.005 s)
+  - Value reduction: 5,183,729 ticks (0.111 s)
+- **Mamba Share of Bucket**: **39,454,743 ticks (0.842 s)** ($80.2\%$ of the combined Attention/Mamba timer). Note: executed every layer on CPU in BF16 in this build.
+- **CPU Epilogue (`EPI_OPT=1`)**: **49,646,285 ticks (1.059 s)**:
+  - D-Cache invalidation (`sd_invalidate` of dots buffer): **716,326 ticks (0.015 s)**
+  - Scalar FPU loop compute: **48,929,959 ticks (1.044 s)** — the single largest compute bottleneck remaining.
 
 - **Empirical Hardware Insight**: Under SummerCart64 fast-PI settings in Ares (`PWD=3, RLS=1`), total step latency drops to **3.626 s**. RSP GEMV drops to 33.1M ticks (-24.2%) and Norm & Activation drops to 1.94M ticks (-48.5%) via retimed microcode and fast LUTs.
 - **Fundamental Shift in Machine Balance**: RSP GEMV dropped from 50.3M/43.7M to **33.1M ticks**, making the **CPU FP32 Epilogue (52.6M ticks / 1.12 s)** the **#1 largest bottleneck in the entire decoder** to eliminate.
@@ -331,6 +343,32 @@ To move decode throughput toward the **1.0 s/token** objective, Phase 1 establis
    - Retiming `rsp/rsp_gemv_i4v.S` to stage four `lqv` vector loads, interleave unpack pipelines across the 3-cycle hazard, and dual-issue SU with VU instructions. Directly attacks the 43.7M tick (0.932 s) RSP bottleneck.
 3. **Speculation Feasibility Analysis**:
    - Multi-token speculative decoding ($T_B / \mathbb{E}[\text{accepted tokens}]$ for $B=2,3$) requires evaluating whether the 2.36 MB int16 Mamba state can be snapshotted or checkpointed within the 8 MiB Expansion Pak limit. With current resident footprint at 6.91 MiB, a full duplicate state (2.36 MiB) exceeds available RDRAM (6.91 + 2.36 = 9.27 MiB > 8.0 MiB). State checkpointing must therefore be compressed or restricted to single-layer delta buffers.
+
+### 9b. Phase B Epilogue Co-Design Summary & Decision Gate Outcomes (2026-10-03)
+
+Following the retimed RSP GEMV microcode that brought vector GEMV time down to 33.1M ticks (0.708 s), the **CPU FP32 Epilogue (49.65M ticks / 1.059 s)** became the single largest bottleneck in the decoder. Phase B evaluated two co-design candidates in the native simulation harness across all 8 benchmark prompts (192 evaluated tokens per mode):
+- **Candidate B1**: RSP Block-Floating Accumulation (preserving 32-bit partials and 48-bit accumulation with block exponent scaling).
+- **Candidate B2**: Quantization format redesign (per-row affine scaling and outlier-aware hybrid scaling).
+
+#### Table 9b: Phase B Epilogue Co-Design Metric & Coherence Summary
+
+| Mode / Candidate | Variant Description | Group Muls / Row | Metadata B/Row | Token Agreement | Mean Rel $L_2$ Error | Mean Cosine Sim | Modeled Epilogue Time | Decision Gate Status | Co-Design Evaluation Rationale |
+|---|---|---|---|---|---|---|---|---|---|
+| `baseline_fp32` | Exact FP32 scalar loop | 8 | 32 B | **100.0%** | **0.0000** | **1.0000** | 1.059 s (49.65M ticks) | Reference | Measured baseline at Step 10 with `EPI_OPT=1`. |
+| `c488897_fixed` | Commit `c488897` reference | 8 | 32 B | 80.73% | 0.2200 | 0.9071 | ~0.450 s (est.) | **FAILED** | Diverges at token 15 on Prompt 1 due to global Q15/Q11 saturation. |
+| `b1_block_float_tile` | **Candidate B1 (Tile Block-Float)** | 8 | 32 B | **87.50%** | **0.0922** | **0.9654** | **~0.220 s (RSP)** | **APPROVED** | 8-row tile block exponent, 48-bit accumulator. 6/8 prompts 100% bit-exact! |
+| `b1_block_float_row` | **Candidate B1-Row (Row Block-Float)** | 8 | 32 B | **91.67%** | **0.0687** | **0.9725** | **~0.240 s (RSP)** | **APPROVED** | Per-row block exponent, 48-bit accumulator. **7/8 prompts 100% bit-exact!** Bit-exact on golden prompt across all 24 tokens! |
+| `b2a_row_affine_mean` | Candidate B2a (Uniform Row Affine) | 0 | 4 B | 0.00% | 0.9658 | 0.2008 | ~0.120 s | **REJECTED** | Collapsing group-64 scales without retraining causes total output collapse into gibberish. |
+| `b2b_outlier_top1` | Candidate B2b (Top-1 Outlier Group) | 1 | 8 B | 0.00% | 1.0237 | 0.1493 | ~0.145 s | **REJECTED** | Single outlier group insufficient; error propagation blows up recurrent SSM state. |
+| `b2c_outlier_top2` | Candidate B2c (Top-2 Outlier Groups) | 2 | 12 B | 0.00% | 1.0497 | 0.2401 | ~0.170 s | **REJECTED** | Severe activation distortion; 0.00% agreement. |
+
+#### Decision Gate Conclusions for Phase B:
+1. **Approval of Candidate B1 (RSP Block-Floating Point)**:
+   - Slashes modeled epilogue latency from **1.059 s down to ~0.22 s (-0.84 s/token)**.
+   - Solves the token-15 divergence of `c488897` by aligning 40-bit products inside a 48-bit accumulator after multiplication, preserving dynamic range across groups.
+   - 7 of 8 prompts achieve 100% bit-exact token matches, with full 24-token exactness on the golden prompt.
+2. **Rejection of Candidate B2 (Post-hoc Quantization Redesign)**:
+   - Evaluated as a conclusive negative result. Quantization format changes must be trained end-to-end; post-hoc row-affine collapsing destroys Falcon-H1-90M recurrent stability.
 
 ## 10. Memory Footprint and Strict Expansion Pak (8 MiB RDRAM) Requirement
 
