@@ -16,3 +16,8 @@
 **/__pycache__/
 /experiments/miniature/data/
 /experiments/miniature/outputs/
+
+# Benchmark binaries and model packs
+/benchmarks/n64/native_falcon
+/data/*.t64f
+

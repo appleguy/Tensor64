@@ -29,10 +29,10 @@ MODEL_SMOL_LAYER_PROBE ?= 0
 MODEL_SMOL_BLOCK_PROBE ?= 0
 MODEL_SMOL_DECODER ?= 0
 MODEL_FALCON_DECODER ?= 0
-FALCON_PIN_SLABS ?= 0
+FALCON_PIN_SLABS ?= 7
 FALCON_EXTRA ?=
 SMOL_MAX_NEW ?= 100
-SMOL_PROMPT ?= 0
+SMOL_PROMPT ?= 1
 SMOL_INTERACTIVE ?= 0
 SMOL_MAX_CTX ?= 160
 SMOL_PROMPT_TRUNC ?= 64
@@ -153,6 +153,8 @@ OBJS = \
 	$(BUILD_DIR)/rsp/gemv_i4.o \
 	$(BUILD_DIR)/rsp/rsp_gemv_i4.o \
 	$(BUILD_DIR)/rsp/rsp_gemv_i4v.o \
+	$(BUILD_DIR)/rsp/mamba_scan.o \
+	$(BUILD_DIR)/rsp/rsp_mamba_scan.o \
 	$(BUILD_DIR)/swiglu.o \
 	$(BUILD_DIR)/model_trace.o \
 	$(BUILD_DIR)/smol_stream_probe.o \
