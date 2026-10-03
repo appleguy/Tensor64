@@ -1130,7 +1130,7 @@ static bool sd_load(sd_t *s)
         if (n > T64_SMOL_PROMPT_TRUNC) n = T64_SMOL_PROMPT_TRUNC;
         if (n > s->max_prompt) s->max_prompt = n;
     }
-    if (s->max_prompt < 17u && T64_SMOL_PROMPT_TRUNC >= 17u) s->max_prompt = 17u;
+    if (s->max_prompt < 20u && T64_SMOL_PROMPT_TRUNC >= 20u) s->max_prompt = 20u;
     return true;
 }
 
@@ -1268,10 +1268,10 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     char label[49];
     uint32_t P = 0, ids[64];
     if (prompt_index == 4u) {
-        /* Built-in test prompt: "Overview of N64 Architecture" */
-        static const char p_label[] = "Overview of N64 Architecture";
+        /* Built-in test prompt: "What is the Nintendo 64?" */
+        static const char p_label[] = "What is the Nintendo 64?";
         static const uint32_t p_ids[] = {
-            709, 227, 2101, 709, 5292, 2141, 813, 941, 545, 543, 30397, 228, 709, 227, 963, 10259, 709
+            709, 227, 2101, 709, 4662, 860, 784, 941, 898, 32019, 731, 545, 543, 554, 228, 709, 227, 963, 10259, 709
         };
         memcpy(label, p_label, sizeof(p_label));
         P = sizeof(p_ids) / sizeof(p_ids[0]);
