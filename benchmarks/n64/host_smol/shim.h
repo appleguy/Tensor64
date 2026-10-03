@@ -72,4 +72,13 @@ static void sd_gemv_submit(const uint8_t *w, const int16_t *a, uint16_t *o, uint
             o[blk * 16u + 8u + r] = (uint16_t)((uint32_t)acc >> 16);
         }
 }
+
+static void sd_gemv_submit_batch2(const uint8_t *weights,
+    const int16_t *act0, const int16_t *act1,
+    uint16_t *out0, uint32_t rows)
+{
+    sd_gemv_submit(weights, act0, out0, rows);
+    uint16_t *out1 = (uint16_t *)((uint8_t *)out0 + 54272u);
+    sd_gemv_submit(weights, act1, out1, rows);
+}
 #endif
