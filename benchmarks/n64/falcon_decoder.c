@@ -53,6 +53,7 @@ static void sd_gemv_wait(void)
     rspq_wait();
 }
 
+
 static void sd_invalidate(void *p, size_t n)
 {
     data_cache_hit_invalidate(p, n);
@@ -112,6 +113,28 @@ static void sd_logf(const char *fmt, ...)
 }
 #undef debugf
 #define debugf sd_logf
+#endif
+
+#ifndef T64_NATIVE_SMOL
+typedef rspq_syncpoint_t sd_syncpoint_t;
+static inline sd_syncpoint_t sd_gemv_sync_create(void)
+{
+    return rspq_syncpoint_new();
+}
+static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
+{
+    rspq_syncpoint_wait(sync);
+}
+#else
+typedef int sd_syncpoint_t;
+static inline sd_syncpoint_t sd_gemv_sync_create(void)
+{
+    return 0;
+}
+static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
+{
+    (void)sync;
+}
 #endif
 
 #define SD_FILE "model_weights.bin"
@@ -207,6 +230,9 @@ static uint64_t sd_now64(void)
 #ifndef T64_FALCON_VOCAB_K
 #define T64_FALCON_VOCAB_K 4u
 #endif
+#ifndef T64_FALCON_LOOKAHEAD
+#define T64_FALCON_LOOKAHEAD 0
+#endif
 
 typedef struct {
     uint32_t t, slab;
@@ -227,6 +253,9 @@ typedef struct {
     int32_t *gsum;
     float *ascale;
     uint16_t *dots; /* planar lo/hi halves per 8-row block per group */
+#if T64_FALCON_LOOKAHEAD
+    uint32_t *meta_hold;
+#endif
     float *h, *q, *kb, *vb, *t, *gate, *up, *xn, *proj, *ybuf, *logits;
     float *params;          /* FP32 params region (per-layer blocks, then final norm) */
     float *conv;            /* [layer][channel][3] causal-conv history */
@@ -547,6 +576,96 @@ static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
     s->prof.quant += TICKS_READ() - t0;
 }
 
+static void sd_gemv_epilogue_core(const uint32_t *meta, const uint16_t *dg_base,
+    const int32_t *gs, float ascale, uint32_t S, uint32_t groups, float *out)
+{
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
+        for (uint32_t g = 0; g < groups; ++g) {
+            const uint32_t *mg = meta + (size_t)g * S + r0;
+            const uint16_t *dg = dg_base + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
+            const float gsum = (float)gs[g];
+            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                uint32_t m0 = SD_META(mg[i + 0]);
+                uint32_t m1 = SD_META(mg[i + 1]);
+                uint32_t m2 = SD_META(mg[i + 2]);
+                uint32_t m3 = SD_META(mg[i + 3]);
+                int32_t dot0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
+                int32_t dot1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
+                int32_t dot2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
+                int32_t dot3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
+
+                float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
+                float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
+                float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
+                float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
+
+                acc[i + 0] += s0 * (float)dot0 + b0 * gsum;
+                acc[i + 1] += s1 * (float)dot1 + b1 * gsum;
+                acc[i + 2] += s2 * (float)dot2 + b2 * gsum;
+                acc[i + 3] += s3 * (float)dot3 + b3 * gsum;
+
+                uint32_t m4 = SD_META(mg[i + 4]);
+                uint32_t m5 = SD_META(mg[i + 5]);
+                uint32_t m6 = SD_META(mg[i + 6]);
+                uint32_t m7 = SD_META(mg[i + 7]);
+                int32_t dot4 = (int32_t)(((uint32_t)dg[8 + 4] << 16) | dg[4]);
+                int32_t dot5 = (int32_t)(((uint32_t)dg[8 + 5] << 16) | dg[5]);
+                int32_t dot6 = (int32_t)(((uint32_t)dg[8 + 6] << 16) | dg[6]);
+                int32_t dot7 = (int32_t)(((uint32_t)dg[8 + 7] << 16) | dg[7]);
+
+                float s4 = sd_bits_f32(m4 & 0xFFFF0000u), b4 = sd_bits_f32(m4 << 16);
+                float s5 = sd_bits_f32(m5 & 0xFFFF0000u), b5 = sd_bits_f32(m5 << 16);
+                float s6 = sd_bits_f32(m6 & 0xFFFF0000u), b6 = sd_bits_f32(m6 << 16);
+                float s7 = sd_bits_f32(m7 & 0xFFFF0000u), b7 = sd_bits_f32(m7 << 16);
+
+                acc[i + 4] += s4 * (float)dot4 + b4 * gsum;
+                acc[i + 5] += s5 * (float)dot5 + b5 * gsum;
+                acc[i + 6] += s6 * (float)dot6 + b6 * gsum;
+                acc[i + 7] += s7 * (float)dot7 + b7 * gsum;
+
+                dg += 16;
+            }
+        }
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
+    }
+}
+
+#if T64_FALCON_LOOKAHEAD
+static sd_syncpoint_t sd_gemv_slab_submit_async(sd_t *s, const sd_tensor_t *T,
+    const uint8_t *slab, uint32_t p, uint32_t buf_idx)
+{
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    const int16_t *a = s->act + (size_t)p * T->cols;
+    uint16_t *dots_dst = s->dots + (size_t)buf_idx * SD_DOTS * 2u;
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g)
+        sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+            dots_dst + (size_t)g * S * 2u, S);
+    sd_syncpoint_t sync = sd_gemv_sync_create();
+    s->prof.rsp += TICKS_READ() - t0;
+    return sync;
+}
+
+static void sd_gemv_slab_finish_async(sd_t *s, const sd_tensor_t *T,
+    const uint32_t *meta, uint32_t p, uint32_t buf_idx, sd_syncpoint_t sync, float *out)
+{
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    uint16_t *dots_dst = s->dots + (size_t)buf_idx * SD_DOTS * 2u;
+    uint32_t t0 = TICKS_READ();
+    sd_gemv_sync_wait(sync);
+    sd_invalidate(dots_dst, (size_t)groups * S * 4u);
+    s->prof.rsp += TICKS_READ() - t0;
+
+    uint32_t t1 = TICKS_READ();
+    const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+    const float ascale = s->ascale[p];
+    sd_gemv_epilogue_core(meta, dots_dst, gs, ascale, S, groups, out);
+    s->prof.epi += TICKS_READ() - t1;
+}
+#endif
+
 /* One quantized activation vector times one resident slab -> out[slab_rows]. The RSP
  * returns exact int32 dots of unsigned 4-bit codes against the activation, split into
  * lo/hi 16-bit planes per 8-row block; weight = scale * code + bias per group. */
@@ -651,57 +770,7 @@ static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
     const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
     const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
     const float ascale = s->ascale[p];
-    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
-        float acc[SD_EPI_TILE];
-        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
-        for (uint32_t g = 0; g < groups; ++g) {
-            const uint32_t *mg = meta + (size_t)g * S + r0;
-            const uint16_t *dg = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
-            const float gsum = (float)gs[g];
-            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
-                uint32_t m0 = SD_META(mg[i + 0]);
-                uint32_t m1 = SD_META(mg[i + 1]);
-                uint32_t m2 = SD_META(mg[i + 2]);
-                uint32_t m3 = SD_META(mg[i + 3]);
-                int32_t dot0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
-                int32_t dot1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
-                int32_t dot2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
-                int32_t dot3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
-
-                float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
-                float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
-                float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
-                float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
-
-                acc[i + 0] += s0 * (float)dot0 + b0 * gsum;
-                acc[i + 1] += s1 * (float)dot1 + b1 * gsum;
-                acc[i + 2] += s2 * (float)dot2 + b2 * gsum;
-                acc[i + 3] += s3 * (float)dot3 + b3 * gsum;
-
-                uint32_t m4 = SD_META(mg[i + 4]);
-                uint32_t m5 = SD_META(mg[i + 5]);
-                uint32_t m6 = SD_META(mg[i + 6]);
-                uint32_t m7 = SD_META(mg[i + 7]);
-                int32_t dot4 = (int32_t)(((uint32_t)dg[8 + 4] << 16) | dg[4]);
-                int32_t dot5 = (int32_t)(((uint32_t)dg[8 + 5] << 16) | dg[5]);
-                int32_t dot6 = (int32_t)(((uint32_t)dg[8 + 6] << 16) | dg[6]);
-                int32_t dot7 = (int32_t)(((uint32_t)dg[8 + 7] << 16) | dg[7]);
-
-                float s4 = sd_bits_f32(m4 & 0xFFFF0000u), b4 = sd_bits_f32(m4 << 16);
-                float s5 = sd_bits_f32(m5 & 0xFFFF0000u), b5 = sd_bits_f32(m5 << 16);
-                float s6 = sd_bits_f32(m6 & 0xFFFF0000u), b6 = sd_bits_f32(m6 << 16);
-                float s7 = sd_bits_f32(m7 & 0xFFFF0000u), b7 = sd_bits_f32(m7 << 16);
-
-                acc[i + 4] += s4 * (float)dot4 + b4 * gsum;
-                acc[i + 5] += s5 * (float)dot5 + b5 * gsum;
-                acc[i + 6] += s6 * (float)dot6 + b6 * gsum;
-                acc[i + 7] += s7 * (float)dot7 + b7 * gsum;
-
-                dg += 16;
-            }
-        }
-        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
-    }
+    sd_gemv_epilogue_core(meta, s->dots, gs, ascale, S, groups, out);
     s->prof.epi += TICKS_READ() - t1;
 #endif
 
@@ -805,6 +874,34 @@ static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *s
 static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
 {
     const uint32_t tensor = (uint32_t)(T - s->tensors);
+#if T64_FALCON_LOOKAHEAD
+    if (P == 1 && T->slab_count > 1) {
+        uint32_t buf = 0;
+        const uint8_t *w_cur = sd_slab_acquire(s, tensor, 0);
+        uint32_t meta_bytes = (T->cols / SD_GROUP) * T->slab_rows * 4u;
+        memcpy(s->meta_hold, w_cur + T->code_bytes, meta_bytes);
+        sd_syncpoint_t sync_cur = sd_gemv_slab_submit_async(s, T, w_cur, 0, buf);
+
+        for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+            uint32_t next_slab = slab + 1;
+            uint32_t next_buf = buf ^ 1u;
+            const uint8_t *w_next = NULL;
+            sd_syncpoint_t sync_next = 0;
+            if (next_slab < T->slab_count) {
+                w_next = sd_slab_acquire(s, tensor, next_slab);
+                sync_next = sd_gemv_slab_submit_async(s, T, w_next, 0, next_buf);
+            }
+            sd_gemv_slab_finish_async(s, T, s->meta_hold, 0, buf, sync_cur,
+                out + (size_t)slab * T->slab_rows);
+            if (next_slab < T->slab_count) {
+                memcpy(s->meta_hold, w_next + T->code_bytes, meta_bytes);
+            }
+            sync_cur = sync_next;
+            buf = next_buf;
+        }
+        return true;
+    }
+#endif
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
         const uint8_t *w = sd_slab_acquire(s, tensor, slab);
         uint32_t p = 0;
@@ -1116,6 +1213,94 @@ static void sd_norm_quant(sd_t *s, const float *w, uint32_t P)
 static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
 {
     const float *lp = sd_lp(s, L);
+#if T64_FALCON_LOOKAHEAD
+    if (P == 1) {
+        sd_norm_quant(s, lp + SD_LP_LN_IN, 1);
+        if (!sd_project(s, sd_tensor(s, L, SD_IN), 1, s->proj)) return false;
+
+        /* Lookahead: Submit SD_Q to RSP into dots buffer 0 */
+        const sd_tensor_t *T_q = sd_tensor(s, L, SD_Q);
+        const uint8_t *w_q = sd_slab_acquire(s, (uint32_t)(T_q - s->tensors), 0);
+        uint32_t meta_q_bytes = (T_q->cols / SD_GROUP) * T_q->slab_rows * 4u;
+        memcpy(s->meta_hold, w_q + T_q->code_bytes, meta_q_bytes);
+        sd_syncpoint_t sync_q = sd_gemv_slab_submit_async(s, T_q, w_q, 0, 0);
+
+        /* Concurrently evaluate Mamba causal conv and bounding scale parameters on CPU */
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+
+        /* Submit SD_K to RSP into dots buffer 1 */
+        const sd_tensor_t *T_k = sd_tensor(s, L, SD_K);
+        const uint8_t *w_k = sd_slab_acquire(s, (uint32_t)(T_k - s->tensors), 0);
+        sd_syncpoint_t sync_k = sd_gemv_slab_submit_async(s, T_k, w_k, 0, 1);
+
+        /* While RSP computes SD_K in dots buf 1, CPU finishes SD_Q epilogue from dots buf 0 */
+        sd_gemv_slab_finish_async(s, T_q, s->meta_hold, 0, 0, sync_q, s->q);
+
+        /* Now copy SD_K metadata to meta_hold (w_k in slab[1] is intact) */
+        uint32_t meta_k_bytes = (T_k->cols / SD_GROUP) * T_k->slab_rows * 4u;
+        memcpy(s->meta_hold, w_k + T_k->code_bytes, meta_k_bytes);
+
+        /* Submit SD_V to RSP into dots buffer 0 */
+        const sd_tensor_t *T_v = sd_tensor(s, L, SD_V);
+        const uint8_t *w_v = sd_slab_acquire(s, (uint32_t)(T_v - s->tensors), 0);
+        sd_syncpoint_t sync_v = sd_gemv_slab_submit_async(s, T_v, w_v, 0, 0);
+
+        /* While RSP computes SD_V in dots buf 0, CPU finishes SD_K epilogue from dots buf 1 */
+        sd_gemv_slab_finish_async(s, T_k, s->meta_hold, 0, 1, sync_k, s->kb);
+
+        /* CPU finishes SD_V epilogue from dots buf 0 */
+        const uint32_t *meta_v = (const uint32_t *)(w_v + T_v->code_bytes);
+        sd_gemv_slab_finish_async(s, T_v, meta_v, 0, 0, sync_v, s->vb);
+
+        /* GQA attention: RoPE, KV cache update, causal attention */
+        uint32_t t0 = TICKS_READ();
+        uint32_t pos = pos0;
+        sd_rope(s, s->q, pos, SD_QH);
+        sd_rope(s, s->kb, pos, SD_KVH);
+        sd_kv_store(s, L, 0, pos, s->kb);
+        sd_kv_store(s, L, 1, pos, s->vb);
+        s->prof.attn += TICKS_READ() - t0;
+        sd_attention(s, L, 1, pos0);
+
+        sd_quantize(s, s->q, SD_HID, 0);
+        if (!sd_project(s, sd_tensor(s, L, SD_O), 1, s->q)) return false;
+        for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+
+        sd_quantize(s, s->proj + SD_SSM_DIM, SD_SSM_DIM, 0);
+        if (!sd_project(s, sd_tensor(s, L, SD_OUT), 1, s->q)) return false;
+        for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+
+        sd_norm_quant(s, lp + SD_LP_LN_FF, 1);
+
+        /* Lookahead: Submit SD_GATE into dots buf 0, SD_UP into dots buf 1 */
+        const sd_tensor_t *T_gate = sd_tensor(s, L, SD_GATE);
+        const uint8_t *w_gate = sd_slab_acquire(s, (uint32_t)(T_gate - s->tensors), 0);
+        uint32_t meta_gate_bytes = (T_gate->cols / SD_GROUP) * T_gate->slab_rows * 4u;
+        memcpy(s->meta_hold, w_gate + T_gate->code_bytes, meta_gate_bytes);
+        sd_syncpoint_t sync_gate = sd_gemv_slab_submit_async(s, T_gate, w_gate, 0, 0);
+
+        const sd_tensor_t *T_up = sd_tensor(s, L, SD_UP);
+        const uint8_t *w_up = sd_slab_acquire(s, (uint32_t)(T_up - s->tensors), 0);
+        sd_syncpoint_t sync_up = sd_gemv_slab_submit_async(s, T_up, w_up, 0, 1);
+
+        /* While RSP computes SD_UP in dots buf 1, CPU finishes SD_GATE epilogue from dots buf 0 */
+        sd_gemv_slab_finish_async(s, T_gate, s->meta_hold, 0, 0, sync_gate, s->gate);
+
+        /* CPU finishes SD_UP epilogue from dots buf 1 */
+        const uint32_t *meta_up = (const uint32_t *)(w_up + T_up->code_bytes);
+        sd_gemv_slab_finish_async(s, T_up, meta_up, 0, 1, sync_up, s->up);
+
+        t0 = TICKS_READ();
+        for (size_t i = 0; i < SD_FFN; ++i)
+            s->gate[i] = sd_silu(s->gate[i]) * s->up[i];
+        s->prof.norm += TICKS_READ() - t0;
+
+        sd_quantize(s, s->gate, SD_FFN, 0);
+        if (!sd_project(s, sd_tensor(s, L, SD_DOWN), 1, s->q)) return false;
+        for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+        return true;
+    }
+#endif
     sd_norm_quant(s, lp + SD_LP_LN_IN, P);
     if (!sd_project(s, sd_tensor(s, L, SD_IN), P, s->proj)) return false;
 
@@ -1264,6 +1449,37 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     uint32_t best_id = 0;
 
 #if !T64_FALCON_VOCAB_SHORTLIST
+#if T64_FALCON_LOOKAHEAD
+    if (T->slab_count > 0) {
+        uint32_t buf = 0;
+        const uint8_t *w_cur = sd_slab_acquire(s, 0, 0);
+        uint32_t meta_bytes = (T->cols / SD_GROUP) * T->slab_rows * 4u;
+        memcpy(s->meta_hold, w_cur + T->code_bytes, meta_bytes);
+        sd_syncpoint_t sync_cur = sd_gemv_slab_submit_async(s, T, w_cur, 0, buf);
+
+        for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+            uint32_t next_slab = slab + 1;
+            uint32_t next_buf = buf ^ 1u;
+            const uint8_t *w_next = NULL;
+            sd_syncpoint_t sync_next = 0;
+            if (next_slab < T->slab_count) {
+                w_next = sd_slab_acquire(s, 0, next_slab);
+                sync_next = sd_gemv_slab_submit_async(s, T, w_next, 0, next_buf);
+            }
+            sd_gemv_slab_finish_async(s, T, s->meta_hold, 0, buf, sync_cur, out);
+            for (uint32_t r = 0; r < T->slab_rows; ++r) {
+                float v = out[r];
+                if (!(v == v)) return false; /* NaN */
+                if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+            }
+            if (next_slab < T->slab_count) {
+                memcpy(s->meta_hold, w_next + T->code_bytes, meta_bytes);
+            }
+            sync_cur = sync_next;
+            buf = next_buf;
+        }
+    }
+#else
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
         const uint8_t *w = sd_slab_acquire(s, 0, slab);
         sd_gemv_slab(s, T, w, 0, out);
@@ -1273,6 +1489,7 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
             if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
         }
     }
+#endif
 #else
     /* 1. Evaluate resident pinned slabs from RDRAM (0 ROM DMA bytes) */
     for (uint32_t slab = 0; slab < s->pin_slabs; ++slab) {
@@ -1487,8 +1704,14 @@ static bool sd_allocate(sd_t *s)
     s->act = malloc_uncached(P * SD_SSM_DIM * sizeof(int16_t));
 #if T64_FALCON_BATCH_EPILOGUE
     s->dots = sd_alloc(4u * SD_DOTS * sizeof(int32_t));
+#elif T64_FALCON_LOOKAHEAD
+    s->dots = sd_alloc(2u * SD_DOTS * sizeof(int32_t));
 #else
     s->dots = sd_alloc(SD_DOTS * sizeof(int32_t));
+#endif
+#if T64_FALCON_LOOKAHEAD
+    s->meta_hold = sd_alloc(SD_DOTS * sizeof(uint32_t));
+    if (!s->meta_hold) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
 #endif
     s->gsum = sd_alloc(P * SD_MAX_GROUPS * sizeof(int32_t));
     s->ascale = sd_alloc(P * sizeof(float));
