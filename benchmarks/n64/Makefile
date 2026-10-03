@@ -153,6 +153,8 @@ OBJS = \
 	$(BUILD_DIR)/rsp/gemv_i4.o \
 	$(BUILD_DIR)/rsp/rsp_gemv_i4.o \
 	$(BUILD_DIR)/rsp/rsp_gemv_i4v.o \
+	$(BUILD_DIR)/rsp/mamba_scan.o \
+	$(BUILD_DIR)/rsp/rsp_mamba_scan.o \
 	$(BUILD_DIR)/swiglu.o \
 	$(BUILD_DIR)/model_trace.o \
 	$(BUILD_DIR)/smol_stream_probe.o \

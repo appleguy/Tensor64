@@ -15,6 +15,7 @@
 #include <libdragon.h>
 #include <malloc.h>
 #include "rsp/gemv_i4.h"
+#include "rsp/mamba_scan.h"
 #include "model_trace.h"
 #endif
 #include "falcon_decoder.h"
@@ -24,6 +25,9 @@ static void sd_gemv_init(void)
 {
     rspq_init();
     gemv_i4v_init();
+#if T64_FALCON_INT16_MAMBA
+    mamba_scan_init();
+#endif
 }
 
 static void sd_gemv_submit(const uint8_t *weights, const int16_t *act,
@@ -210,6 +214,11 @@ typedef struct {
     float *conv;            /* [layer][channel][3] causal-conv history */
     void *ssm;              /* [layer][head][32][64] SSM state (bf16 or int16) */
     float *ssm_scale;       /* [layer][head][32] per-row scale for int16 state */
+#ifndef T64_NATIVE_SMOL
+    int16_t *mamba_bc;
+    int16_t *mamba_rc;
+    int32_t *mamba_dots;
+#endif
     uint32_t eos0, eos1;
     int8_t *kv;             /* int8 K/V codes [layer][k|v][pos][KVW] */
     float *kvs;             /* per-(layer,k|v,pos,kv head) scale */
@@ -783,6 +792,54 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
     int16_t *st = (int16_t *)s->ssm + (size_t)L * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N;
     float *scales = s->ssm_scale + (size_t)L * SD_SSM_HEADS * SD_SSM_HD;
 
+#ifndef T64_NATIVE_SMOL
+    /* Copy B_q15 and C_q15 into uncached DMA buffer */
+    memcpy(s->mamba_bc, B_q15, SD_SSM_N * sizeof(int16_t));
+    memcpy(s->mamba_bc + SD_SSM_N, C_q15, SD_SSM_N * sizeof(int16_t));
+
+    /* Precompute r and c parameters for all 768 rows */
+    for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        float d = dt[hd] + dt_bias[hd];
+        float dth = d > 20.0f ? d : log1pf(expf(d));
+        float dA = expf(A[hd] * dth);
+        for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
+            uint32_t row = hd * SD_SSM_HD + p;
+            float xv = x[row], dtx = dth * xv;
+            float m_prev = scales[row];
+            float m_next = dA * m_prev + fabsf(dtx) * maxB;
+            int16_t r_q15 = 0, c_q15 = 0;
+            if (m_next > 1e-12f) {
+                float r = (dA * m_prev) / m_next;
+                float c = (maxB > 0.0f) ? (dtx * maxB) / m_next : 0.0f;
+                r_q15 = (int16_t)lrintf(r * 32767.0f);
+                c_q15 = (int16_t)lrintf(c * 32767.0f);
+                scales[row] = m_next;
+            } else {
+                scales[row] = 0.0f;
+            }
+            s->mamba_rc[row * 2u + 0u] = r_q15;
+            s->mamba_rc[row * 2u + 1u] = c_q15;
+        }
+    }
+
+    /* Submit layer Mamba scan to RSP */
+    mamba_scan_submit(st, s->mamba_bc, s->mamba_rc, s->mamba_dots, SD_SSM_HEADS * SD_SSM_HD);
+    rspq_wait();
+
+    /* Apply dot scaling, residual skip, and silu gate on CPU */
+    for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
+            uint32_t row = hd * SD_SSM_HD + p;
+            float xv = x[row];
+            float m_next = scales[row];
+            float acc = 0.0f;
+            if (m_next > 1e-12f) {
+                acc = (float)s->mamba_dots[row] * (m_next * maxC / (32767.0f * 32767.0f));
+            }
+            y[row] = (acc + D[hd] * xv) * sd_silu(z[row]);
+        }
+    }
+#else
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
         float d = dt[hd] + dt_bias[hd];
         float dth = d > 20.0f ? d : log1pf(expf(d));
@@ -819,6 +876,7 @@ static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
             y[row] = (acc + D[hd] * xv) * sd_silu(z[row]);
         }
     }
+#endif
 #else
     sd_state_t *st = (sd_state_t *)s->ssm + (size_t)L * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N;
     for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
@@ -1080,6 +1138,15 @@ static bool sd_allocate(sd_t *s)
 #if T64_FALCON_INT16_MAMBA
     s->ssm_scale = sd_alloc((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * sizeof(float));
     if (!s->ssm_scale) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
+#ifndef T64_NATIVE_SMOL
+    s->mamba_bc = malloc_uncached(2u * SD_SSM_N * sizeof(int16_t));
+    s->mamba_rc = malloc_uncached(SD_SSM_HEADS * SD_SSM_HD * 2u * sizeof(int16_t));
+    s->mamba_dots = malloc_uncached(SD_SSM_HEADS * SD_SSM_HD * sizeof(int32_t));
+    if (!s->mamba_bc || !s->mamba_rc || !s->mamba_dots) {
+        sd_log_err("allocation_failed", (uint32_t)P);
+        return false;
+    }
+#endif
 #endif
     if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum || !s->ascale || !s->h ||
         !s->q || !s->t || !s->kb || !s->vb || !s->gate || !s->up || !s->proj || !s->ybuf ||
