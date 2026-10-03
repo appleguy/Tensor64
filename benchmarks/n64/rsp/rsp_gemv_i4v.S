@@ -14,10 +14,15 @@
 # unpacked into registers first (4 words = 16 vectors per segment) and then multiplied
 # in an uninterrupted chain.
 
-#define GV_ACT (%lo(GV_STATE) + 0x000)
-#define GV_W0  (%lo(GV_STATE) + 0x080)
-#define GV_W1  (%lo(GV_STATE) + 0x480)
-#define GV_OUT (%lo(GV_STATE) + 0x880)
+#define GV_ACT0 (%lo(GV_STATE) + 0x000)
+#define GV_ACT1 (%lo(GV_STATE) + 0x080)
+#define GV_W0   (%lo(GV_STATE) + 0x100)
+#define GV_W1   (%lo(GV_STATE) + 0x500)
+#define GV_OUT0 (%lo(GV_STATE) + 0x900)
+#define GV_OUT1 (%lo(GV_STATE) + 0x980)
+
+#define GV_ACT GV_ACT0
+#define GV_OUT GV_OUT0
 #define GV_CONSTS (%lo(GV_CONST_DATA))
 
     .set noreorder
@@ -27,11 +32,12 @@
 
 RSPQ_BeginOverlayHeader
     RSPQ_DefineCommand GemvVCmd_Run, 16
+    RSPQ_DefineCommand GemvVCmd_RunBatch, 16
 RSPQ_EndOverlayHeader
 
 RSPQ_BeginSavedState
     .align 4
-GV_STATE: .ds.b 0x900
+GV_STATE: .ds.b 0xA00
 RSPQ_EndSavedState
 
     .align 4
@@ -234,3 +240,323 @@ GemvVCmd_Run:
     move ra, s7
     jr ra
     nop
+
+#define GV_OUT_STRIDE 54272   /* SD_DOTS * 4 = 13568 * 4 */
+
+GemvVCmd_RunBatch:
+    # a0[23:0]: weights RDRAM
+    # a1: act0 RDRAM
+    # a2: [31:16] = rows, [15:0] = act_stride (bytes)
+    # a3: out0 RDRAM
+    move s5, a0                    # s5 = weights RDRAM ptr
+    move s2, a3                    # s2 = out0 RDRAM ptr
+    move s7, ra                    # s7 = saved return address
+    andi t0, a2, 0xFFFF            # t0 = act_stride
+    addu s3, a1, t0                # s3 = act1 RDRAM (temp use of s3)
+    srl  s6, a2, 21                # s6 = chunk_count = rows >> 5
+                                   #   (rows is [31:16], so >>16 then >>5 = >>21)
+    ctc2 zero, COP2_CTRL_VCO
+
+    # Compute out1 = out0 + hardcoded stride
+    li   t0, GV_OUT_STRIDE
+    addu v0, s2, t0                # v0 = out1 RDRAM ptr (persistent)
+
+    # DMA in act0 (128 B)
+    move s0, a1                    # s0 = act0 RDRAM
+    li   s4, GV_ACT0
+    li   t0, 127
+    move t1, zero
+    jal  DMAIn
+    nop
+
+    # DMA in act1 (128 B)   — s3 holds act1 RDRAM addr
+    move s0, s3                    # s0 = act1 RDRAM
+    li   s4, GV_ACT1
+    li   t0, 127
+    move t1, zero
+    jal  DMAIn
+    nop
+
+    # Load unpack constants
+    li   t0, GV_CONSTS
+    lqv  $v24, 0, 0x00, t0
+    lqv  $v25, 0, 0x10, t0
+    lqv  $v26, 0, 0x20, t0
+    lqv  $v27, 0, 0x30, t0
+
+    # Prefetch first weight chunk into buffer 0
+    move s0, s5
+    li   s4, GV_W0
+    li   t0, 1023
+    move t1, zero
+    jal  DMAInAsync
+    nop
+    addiu s5, 1024
+    li   s3, GV_W0                 # s3 = current weight buffer
+    li   s1, GV_W1                 # s1 = prefetch weight buffer
+
+.Lv_b2_chunk:
+    jal  DMAWaitIdle
+    nop
+    addiu t3, s6, -1
+    beqz t3, .Lv_b2_no_prefetch
+    nop
+    move s0, s5
+    move s4, s1
+    li   t0, 1023
+    move t1, zero
+    jal  DMAInAsync
+    nop
+    addiu s5, 1024
+.Lv_b2_no_prefetch:
+    move t8, s3                    # t8 = weight block pointer
+    li   t9, GV_OUT0               # t9 = token 0 output pointer
+    li   v1, GV_OUT1               # v1 = token 1 output pointer
+    li   t6, 4                     # blocks per chunk
+    li   t4, GV_ACT0               # t4 = act0 DMEM base
+    li   t5, GV_ACT1               # t5 = act1 DMEM base
+
+.Lv_b2_block:
+    # ===== Segment 0 (cols 0-15): initialize accumulators =====
+    lqv  $v16, 0, 0x00, t4         # act0[0:7]
+    lqv  $v17, 0, 0x10, t4         # act0[8:15]
+    lqv  $v18, 0, 0x00, t5         # act1[0:7]
+    lqv  $v19, 0, 0x10, t5         # act1[8:15]
+    unpack_word 0x00, $v00, $v01, $v02, $v03
+    unpack_word 0x10, $v04, $v05, $v06, $v07
+    unpack_word 0x20, $v08, $v09, $v10, $v11
+    unpack_word 0x30, $v12, $v13, $v14, $v15
+    # Token 0 MAC chain
+    vmudh $v20, $v00, $v16.e0
+    vmadh $v20, $v01, $v16.e1
+    vmadh $v20, $v02, $v16.e2
+    vmadh $v20, $v03, $v16.e3
+    vmadh $v20, $v04, $v16.e4
+    vmadh $v20, $v05, $v16.e5
+    vmadh $v20, $v06, $v16.e6
+    vmadh $v20, $v07, $v16.e7
+    vmadh $v20, $v08, $v17.e0
+    vmadh $v20, $v09, $v17.e1
+    vmadh $v20, $v10, $v17.e2
+    vmadh $v20, $v11, $v17.e3
+    vmadh $v20, $v12, $v17.e4
+    vmadh $v20, $v13, $v17.e5
+    vmadh $v20, $v14, $v17.e6
+    vmadh $v20, $v15, $v17.e7
+    vsar $v28, COP2_ACC_MD
+    vsar $v29, COP2_ACC_HI
+    # Token 1 MAC chain (reusing same $v00-$v15 weights)
+    vmudh $v20, $v00, $v18.e0
+    vmadh $v20, $v01, $v18.e1
+    vmadh $v20, $v02, $v18.e2
+    vmadh $v20, $v03, $v18.e3
+    vmadh $v20, $v04, $v18.e4
+    vmadh $v20, $v05, $v18.e5
+    vmadh $v20, $v06, $v18.e6
+    vmadh $v20, $v07, $v18.e7
+    vmadh $v20, $v08, $v19.e0
+    vmadh $v20, $v09, $v19.e1
+    vmadh $v20, $v10, $v19.e2
+    vmadh $v20, $v11, $v19.e3
+    vmadh $v20, $v12, $v19.e4
+    vmadh $v20, $v13, $v19.e5
+    vmadh $v20, $v14, $v19.e6
+    vmadh $v20, $v15, $v19.e7
+    vsar $v22, COP2_ACC_MD
+    vsar $v23, COP2_ACC_HI
+
+    # ===== Segment 1 (cols 16-31): accumulate =====
+    lqv  $v16, 0, 0x20, t4
+    lqv  $v17, 0, 0x30, t4
+    lqv  $v18, 0, 0x20, t5
+    lqv  $v19, 0, 0x30, t5
+    unpack_word 0x40, $v00, $v01, $v02, $v03
+    unpack_word 0x50, $v04, $v05, $v06, $v07
+    unpack_word 0x60, $v08, $v09, $v10, $v11
+    unpack_word 0x70, $v12, $v13, $v14, $v15
+    vmudh $v20, $v00, $v16.e0
+    vmadh $v20, $v01, $v16.e1
+    vmadh $v20, $v02, $v16.e2
+    vmadh $v20, $v03, $v16.e3
+    vmadh $v20, $v04, $v16.e4
+    vmadh $v20, $v05, $v16.e5
+    vmadh $v20, $v06, $v16.e6
+    vmadh $v20, $v07, $v16.e7
+    vmadh $v20, $v08, $v17.e0
+    vmadh $v20, $v09, $v17.e1
+    vmadh $v20, $v10, $v17.e2
+    vmadh $v20, $v11, $v17.e3
+    vmadh $v20, $v12, $v17.e4
+    vmadh $v20, $v13, $v17.e5
+    vmadh $v20, $v14, $v17.e6
+    vmadh $v20, $v15, $v17.e7
+    vsar $v20, COP2_ACC_MD
+    vsar $v30, COP2_ACC_HI
+    vaddc $v28, $v28, $v20
+    vadd  $v29, $v29, $v30
+    # Token 1
+    vmudh $v20, $v00, $v18.e0
+    vmadh $v20, $v01, $v18.e1
+    vmadh $v20, $v02, $v18.e2
+    vmadh $v20, $v03, $v18.e3
+    vmadh $v20, $v04, $v18.e4
+    vmadh $v20, $v05, $v18.e5
+    vmadh $v20, $v06, $v18.e6
+    vmadh $v20, $v07, $v18.e7
+    vmadh $v20, $v08, $v19.e0
+    vmadh $v20, $v09, $v19.e1
+    vmadh $v20, $v10, $v19.e2
+    vmadh $v20, $v11, $v19.e3
+    vmadh $v20, $v12, $v19.e4
+    vmadh $v20, $v13, $v19.e5
+    vmadh $v20, $v14, $v19.e6
+    vmadh $v20, $v15, $v19.e7
+    vsar $v20, COP2_ACC_MD
+    vsar $v30, COP2_ACC_HI
+    vaddc $v22, $v22, $v20
+    vadd  $v23, $v23, $v30
+
+    # ===== Segment 2 (cols 32-47): accumulate =====
+    lqv  $v16, 0, 0x40, t4
+    lqv  $v17, 0, 0x50, t4
+    lqv  $v18, 0, 0x40, t5
+    lqv  $v19, 0, 0x50, t5
+    unpack_word 0x80, $v00, $v01, $v02, $v03
+    unpack_word 0x90, $v04, $v05, $v06, $v07
+    unpack_word 0xa0, $v08, $v09, $v10, $v11
+    unpack_word 0xb0, $v12, $v13, $v14, $v15
+    vmudh $v20, $v00, $v16.e0
+    vmadh $v20, $v01, $v16.e1
+    vmadh $v20, $v02, $v16.e2
+    vmadh $v20, $v03, $v16.e3
+    vmadh $v20, $v04, $v16.e4
+    vmadh $v20, $v05, $v16.e5
+    vmadh $v20, $v06, $v16.e6
+    vmadh $v20, $v07, $v16.e7
+    vmadh $v20, $v08, $v17.e0
+    vmadh $v20, $v09, $v17.e1
+    vmadh $v20, $v10, $v17.e2
+    vmadh $v20, $v11, $v17.e3
+    vmadh $v20, $v12, $v17.e4
+    vmadh $v20, $v13, $v17.e5
+    vmadh $v20, $v14, $v17.e6
+    vmadh $v20, $v15, $v17.e7
+    vsar $v20, COP2_ACC_MD
+    vsar $v30, COP2_ACC_HI
+    vaddc $v28, $v28, $v20
+    vadd  $v29, $v29, $v30
+    vmudh $v20, $v00, $v18.e0
+    vmadh $v20, $v01, $v18.e1
+    vmadh $v20, $v02, $v18.e2
+    vmadh $v20, $v03, $v18.e3
+    vmadh $v20, $v04, $v18.e4
+    vmadh $v20, $v05, $v18.e5
+    vmadh $v20, $v06, $v18.e6
+    vmadh $v20, $v07, $v18.e7
+    vmadh $v20, $v08, $v19.e0
+    vmadh $v20, $v09, $v19.e1
+    vmadh $v20, $v10, $v19.e2
+    vmadh $v20, $v11, $v19.e3
+    vmadh $v20, $v12, $v19.e4
+    vmadh $v20, $v13, $v19.e5
+    vmadh $v20, $v14, $v19.e6
+    vmadh $v20, $v15, $v19.e7
+    vsar $v20, COP2_ACC_MD
+    vsar $v30, COP2_ACC_HI
+    vaddc $v22, $v22, $v20
+    vadd  $v23, $v23, $v30
+
+    # ===== Segment 3 (cols 48-63): accumulate =====
+    lqv  $v16, 0, 0x60, t4
+    lqv  $v17, 0, 0x70, t4
+    lqv  $v18, 0, 0x60, t5
+    lqv  $v19, 0, 0x70, t5
+    unpack_word 0xc0, $v00, $v01, $v02, $v03
+    unpack_word 0xd0, $v04, $v05, $v06, $v07
+    unpack_word 0xe0, $v08, $v09, $v10, $v11
+    unpack_word 0xf0, $v12, $v13, $v14, $v15
+    vmudh $v20, $v00, $v16.e0
+    vmadh $v20, $v01, $v16.e1
+    vmadh $v20, $v02, $v16.e2
+    vmadh $v20, $v03, $v16.e3
+    vmadh $v20, $v04, $v16.e4
+    vmadh $v20, $v05, $v16.e5
+    vmadh $v20, $v06, $v16.e6
+    vmadh $v20, $v07, $v16.e7
+    vmadh $v20, $v08, $v17.e0
+    vmadh $v20, $v09, $v17.e1
+    vmadh $v20, $v10, $v17.e2
+    vmadh $v20, $v11, $v17.e3
+    vmadh $v20, $v12, $v17.e4
+    vmadh $v20, $v13, $v17.e5
+    vmadh $v20, $v14, $v17.e6
+    vmadh $v20, $v15, $v17.e7
+    vsar $v20, COP2_ACC_MD
+    vsar $v30, COP2_ACC_HI
+    vaddc $v28, $v28, $v20
+    vadd  $v29, $v29, $v30
+    vmudh $v20, $v00, $v18.e0
+    vmadh $v20, $v01, $v18.e1
+    vmadh $v20, $v02, $v18.e2
+    vmadh $v20, $v03, $v18.e3
+    vmadh $v20, $v04, $v18.e4
+    vmadh $v20, $v05, $v18.e5
+    vmadh $v20, $v06, $v18.e6
+    vmadh $v20, $v07, $v18.e7
+    vmadh $v20, $v08, $v19.e0
+    vmadh $v20, $v09, $v19.e1
+    vmadh $v20, $v10, $v19.e2
+    vmadh $v20, $v11, $v19.e3
+    vmadh $v20, $v12, $v19.e4
+    vmadh $v20, $v13, $v19.e5
+    vmadh $v20, $v14, $v19.e6
+    vmadh $v20, $v15, $v19.e7
+    vsar $v20, COP2_ACC_MD
+    vsar $v30, COP2_ACC_HI
+    vaddc $v22, $v22, $v20
+    vadd  $v23, $v23, $v30
+
+    # ===== Store outputs for both tokens =====
+    sqv  $v28, 0, 0x00, t9         # token 0 lo
+    sqv  $v29, 0, 0x10, t9         # token 0 hi
+    sqv  $v22, 0, 0x00, v1         # token 1 lo
+    sqv  $v23, 0, 0x10, v1         # token 1 hi
+    addiu t8, 256                  # advance weight pointer
+    addiu t9, 32                   # advance token 0 output pointer
+    addiu v1, 32                   # advance token 1 output pointer
+    addiu t6, -1
+    bnez t6, .Lv_b2_block
+    nop
+
+    # DMA out token 0 output (128 B, blocking)
+    move s0, s2
+    li   s4, GV_OUT0
+    li   t0, 127
+    move t1, zero
+    jal  DMAOut
+    nop
+    addiu s2, 128
+
+    # DMA out token 1 output (128 B, async — overlaps next chunk prefetch)
+    move s0, v0
+    li   s4, GV_OUT1
+    li   t0, 127
+    move t1, zero
+    jal  DMAOutAsync
+    nop
+    addiu v0, 128
+
+    # Swap weight double buffers
+    move t0, s3
+    move s3, s1
+    move s1, t0
+    addiu s6, -1
+    bnez s6, .Lv_b2_chunk
+    nop
+
+    jal  DMAWaitIdle
+    nop
+    move ra, s7
+    jr   ra
+    nop
+

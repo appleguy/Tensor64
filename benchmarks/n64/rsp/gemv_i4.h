@@ -20,5 +20,7 @@ void gemv_i4_submit(const uint8_t *weights_packed, const int16_t *activation,
 void gemv_i4v_init(void);
 void gemv_i4v_submit(const uint8_t *weights, const int16_t *activation,
     uint16_t *output, uint32_t rows);
+void gemv_i4v_submit_batch2(const uint8_t *weights, const int16_t *act0,
+    const int16_t *act1, uint16_t *out0, uint32_t rows);
 
 #endif
