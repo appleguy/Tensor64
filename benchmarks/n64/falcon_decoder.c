@@ -1,0 +1,2488 @@
+#include <inttypes.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef T64_NATIVE_FALCON
+#define T64_NATIVE_SMOL 1
+#endif
+#ifdef T64_NATIVE_SMOL
+#include "host_smol/shim.h"
+#else
+#include <libdragon.h>
+#include <malloc.h>
+#include "rsp/gemv_i4.h"
+#include "rsp/mamba_scan.h"
+#include "model_trace.h"
+#endif
+#include "falcon_decoder.h"
+#if T64_FALCON_RSP_EPILOGUE
+#include "rsp/rsp_epilogue_ref.h"
+#endif
+
+#ifndef T64_FALCON_EPI_OPT
+#define T64_FALCON_EPI_OPT 0
+#endif
+
+#ifndef T64_FALCON_ATTN_OPT
+#define T64_FALCON_ATTN_OPT 0
+#endif
+
+
+#ifndef T64_NATIVE_SMOL
+static void sd_gemv_init(void)
+{
+    rspq_init();
+    gemv_i4v_init();
+#if T64_FALCON_INT16_MAMBA
+    mamba_scan_init();
+#endif
+}
+
+#ifndef T64_NATIVE_SMOL
+static void sd_gemv_submit(const uint8_t *weights, const int16_t *act,
+    uint16_t *out, uint32_t rows)
+{
+    gemv_i4v_submit(weights, act, out, rows);
+}
+
+static void sd_gemv_submit_batch2(const uint8_t *weights,
+    const int16_t *act0, const int16_t *act1,
+    uint16_t *out0, uint32_t rows)
+{
+    gemv_i4v_submit_batch2(weights, act0, act1, out0, rows);
+}
+#endif
+
+static void sd_gemv_wait(void)
+{
+    rspq_wait();
+}
+
+
+static void sd_invalidate(void *p, size_t n)
+{
+    data_cache_hit_invalidate(p, n);
+}
+
+/* Asynchronous ROM->RDRAM streaming; len must be a multiple of 16. */
+static uint32_t sd_pi_base;
+static void sd_stream_begin(void *dst, uint32_t rom_offset, uint32_t len)
+{
+    data_cache_hit_invalidate(dst, len);
+    dma_read_async(dst, sd_pi_base + rom_offset, len);
+}
+
+static void sd_stream_wait(void)
+{
+    dma_wait();
+}
+
+/* ROMs over ~64 MB lose the ISViewer debug channel in emulators, so every log
+ * line is also kept in a 32 KB buffer and DMA'd to cartridge SRAM; the emulator's
+ * save file then carries the log out. Layout: "T64LOG01", u32 length, pad, text. */
+#include <stdarg.h>
+#define SD_LOG_BYTES 32768u
+#define SD_LOG_HEADER 16u
+static char sd_log_buf[SD_LOG_BYTES] __attribute__((aligned(16)));
+static uint32_t sd_log_len;
+
+static void sd_log_flush(void)
+{
+    memcpy(sd_log_buf, "T64LOG01", 8);
+    sd_log_buf[8] = (char)(sd_log_len >> 24);
+    sd_log_buf[9] = (char)(sd_log_len >> 16);
+    sd_log_buf[10] = (char)(sd_log_len >> 8);
+    sd_log_buf[11] = (char)sd_log_len;
+    uint32_t n = (SD_LOG_HEADER + sd_log_len + 15u) & ~15u;
+    data_cache_hit_writeback(sd_log_buf, n);
+    dma_write_raw_async(sd_log_buf, 0x08000000u, n);
+    dma_wait();
+}
+
+static void sd_logf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    if (SD_LOG_HEADER + sd_log_len + 256u < SD_LOG_BYTES) {
+        va_start(ap, fmt);
+        int n = vsnprintf(sd_log_buf + SD_LOG_HEADER + sd_log_len,
+            SD_LOG_BYTES - SD_LOG_HEADER - sd_log_len, fmt, ap);
+        va_end(ap);
+        if (n > 0) sd_log_len += (uint32_t)n;
+    }
+    if (strstr(fmt, "STEP,") || strstr(fmt, "DONE") || strstr(fmt, "ERROR") ||
+        strstr(fmt, "PREFILL,") || strstr(fmt, "INIT"))
+        sd_log_flush();
+}
+#undef debugf
+#define debugf sd_logf
+#endif
+
+#ifndef T64_NATIVE_SMOL
+typedef rspq_syncpoint_t sd_syncpoint_t;
+static inline sd_syncpoint_t sd_gemv_sync_create(void)
+{
+    return rspq_syncpoint_new();
+}
+static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
+{
+    rspq_syncpoint_wait(sync);
+}
+#else
+typedef int sd_syncpoint_t;
+static inline sd_syncpoint_t sd_gemv_sync_create(void)
+{
+    return 0;
+}
+static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
+{
+    (void)sync;
+}
+#endif
+
+#define SD_FILE "model_weights.bin"
+#define SD_EPI_TILE 32u /* rows per epilogue tile; divides every slab_rows */
+#define SD_HID 512u
+#define SD_FFN 768u
+#define SD_LAYERS 24u
+#define SD_QH 8u
+#define SD_KVH 2u
+#define SD_HD 64u
+#define SD_KVW (SD_KVH * SD_HD)
+#define SD_VOCAB 32768u
+#define SD_GROUP 64u
+#define SD_SLAB_ROWS 1696u          /* largest slab (in_proj padded to 1696 rows) */
+#define SD_MAX_GROUPS 12u
+#define SD_SLAB_BYTES (SD_SLAB_ROWS * 8u * 36u)
+#define SD_DOTS (SD_SLAB_ROWS * 8u)
+#define SD_PER_LAYER 9u             /* in_proj, q, k, v, o, out_proj, gate, up, down */
+#define SD_TENSORS (1u + SD_LAYERS * SD_PER_LAYER)
+#define SD_PROMPT_RECORD (48u + 4u + 4u * 64u)
+/* Mamba2 mixer */
+#define SD_SSM_DIM 768u             /* d_ssm = 24 heads x 32 */
+#define SD_SSM_HEADS 24u
+#define SD_SSM_HD 32u
+#define SD_SSM_N 64u                /* state size, one group */
+#define SD_CONV_DIM 896u            /* d_ssm + 2 * state */
+#define SD_CONV_K 4u
+#define SD_PROJ 1696u               /* in_proj rows after padding (1688 real) */
+/* per-layer FP32 params: ln_in[512] ln_ff[512] conv_w[896*4] conv_b[896] dt_bias[24] A[24] D[24] */
+#define SD_LP_LN_IN 0u
+#define SD_LP_LN_FF 512u
+#define SD_LP_CONV_W 1024u
+#define SD_LP_CONV_B (SD_LP_CONV_W + SD_CONV_DIM * SD_CONV_K)
+#define SD_LP_DT_BIAS (SD_LP_CONV_B + SD_CONV_DIM)
+#define SD_LP_A (SD_LP_DT_BIAS + SD_SSM_HEADS)
+#define SD_LP_D (SD_LP_A + SD_SSM_HEADS)
+#define SD_LP_SIZE (SD_LP_D + SD_SSM_HEADS)
+#define SD_FILE_MAGIC "T64FHM01"
+#ifndef T64_SMOL_MAX_CTX
+#define T64_SMOL_MAX_CTX 160u
+#endif
+#ifndef T64_SMOL_MAX_NEW
+#define T64_SMOL_MAX_NEW 100u
+#endif
+#ifndef T64_SMOL_PROMPT
+#define T64_SMOL_PROMPT 1u
+#endif
+#ifndef T64_SMOL_INTERACTIVE
+#define T64_SMOL_INTERACTIVE 0
+#endif
+#ifndef T64_SMOL_PI_PWD
+#define T64_SMOL_PI_PWD -1 /* experiment: PI domain-1 pulse width (-1 = leave header default) */
+#endif
+#ifndef T64_SMOL_PI_RLS
+#define T64_SMOL_PI_RLS -1
+#endif
+#ifndef T64_SMOL_PROMPT_TRUNC
+#define T64_SMOL_PROMPT_TRUNC 64u /* benchmark aid: cap prompt length (1 = single-token prefill) */
+#endif
+#define SD_TEXT_BYTES 1024u
+
+typedef struct {
+    uint32_t rows, cols, slab_rows, slab_count, offset, slab_bytes, code_bytes, true_rows;
+} sd_tensor_t;
+
+typedef struct {
+    uint64_t dma, rsp, epi, quant, attn, norm, bytes;
+} sd_prof_t;
+
+/* 32-bit COP0 count wraps every ~91 s at 46.875 MHz; extend to 64 bits. Must be
+ * called more often than once per wrap (every ROM read and layer does). */
+static uint64_t sd_now64(void)
+{
+    static uint32_t last;
+    static uint64_t hi;
+    uint32_t now = TICKS_READ();
+    if (now < last) hi += 1ull << 32;
+    last = now;
+    return hi | now;
+}
+
+/* Head slabs [0, T64_FALCON_PIN_SLABS) stay resident in RDRAM (read from ROM once at init)
+ * and are skipped by the streaming pipeline. Behavior-neutral; trades RDRAM for PI bytes. */
+#ifndef T64_FALCON_RING
+#define T64_FALCON_RING 1 /* interrupt-chained PI ring streamer (N64 builds) */
+#endif
+#ifndef T64_FALCON_PIN_SLABS
+#define T64_FALCON_PIN_SLABS 7u
+#endif
+#ifndef T64_FALCON_VOCAB_SHORTLIST
+#define T64_FALCON_VOCAB_SHORTLIST 0
+#endif
+#ifndef T64_FALCON_VOCAB_K
+#define T64_FALCON_VOCAB_K 4u
+#endif
+#ifndef T64_FALCON_LOOKAHEAD
+#define T64_FALCON_LOOKAHEAD 0
+#endif
+
+#ifndef T64_LOOKAHEAD_QKV
+#define T64_LOOKAHEAD_QKV T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_MAMBA_OVERLAP
+#define T64_LOOKAHEAD_MAMBA_OVERLAP T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_FFN
+#define T64_LOOKAHEAD_FFN T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_HEAD
+#define T64_LOOKAHEAD_HEAD T64_FALCON_LOOKAHEAD
+#endif
+#ifndef T64_LOOKAHEAD_PROJECT
+#define T64_LOOKAHEAD_PROJECT T64_FALCON_LOOKAHEAD
+#endif
+
+#define T64_ANY_LOOKAHEAD (T64_LOOKAHEAD_QKV || T64_LOOKAHEAD_MAMBA_OVERLAP || \
+                           T64_LOOKAHEAD_FFN || T64_LOOKAHEAD_HEAD || T64_LOOKAHEAD_PROJECT)
+
+typedef struct {
+    uint32_t t, slab;
+} sd_cursor_t;
+
+typedef struct {
+    uint32_t rom;
+    sd_tensor_t tensors[SD_TENSORS];
+    float rope_theta, eps;
+    uint32_t tok_off, prompt_off, prompt_count, max_prompt, vocab;
+    uint8_t *slab[2];       /* double-buffered weight slabs */
+    uint8_t *pin;           /* resident head slabs */
+    uint32_t pin_slabs;
+    sd_cursor_t fetch;      /* next slab the streaming pipeline will request */
+    uint32_t ready;         /* buffer holding the slab requested next */
+    bool streaming;         /* a prefetch is in flight */
+    int16_t *act;
+    int32_t *gsum;
+#if T64_FALCON_EPI_OPT
+    float *gsum_f32;
+#endif
+    float *ascale;
+    uint16_t *dots; /* planar lo/hi halves per 8-row block per group */
+#if T64_ANY_LOOKAHEAD
+    uint32_t *meta_hold;
+#endif
+    float *h, *q, *kb, *vb, *t, *gate, *up, *xn, *proj, *ybuf, *logits;
+    float *params;          /* FP32 params region (per-layer blocks, then final norm) */
+    float *conv;            /* [layer][channel][3] causal-conv history */
+    void *ssm;              /* [layer][head][32][64] SSM state (bf16 or int16) */
+    float *ssm_scale;       /* [layer][head][32] per-row scale for int16 state */
+#ifndef T64_NATIVE_SMOL
+    int16_t *mamba_bc;
+    int16_t *mamba_rc;
+    int32_t *mamba_dots;
+#if T64_FALCON_RSP_EPILOGUE
+    int16_t *meta_planar;
+#endif
+#endif
+    uint32_t eos0, eos1;
+    int8_t *kv;             /* int8 K/V codes [layer][k|v][pos][KVW] */
+    float *kvs;             /* per-(layer,k|v,pos,kv head) scale */
+    float *rope_cos, *rope_sin;
+#if T64_FALCON_VOCAB_SHORTLIST
+    float *centroids;       /* [slab_count * cols] block-mean centroids */
+    uint16_t *perm;         /* [vocab] permuted slot -> original token ID */
+    uint16_t *inv_perm;     /* [vocab] original token ID -> permuted slot */
+#endif
+    sd_prof_t prof;
+} sd_t;
+
+/* ---- portability helpers ------------------------------------------------ */
+
+static uint32_t sd_be32(const uint8_t *b)
+{
+    return ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) |
+        ((uint32_t)b[2] << 8) | b[3];
+}
+
+static float sd_bits_f32(uint32_t bits)
+{
+    float f;
+    memcpy(&f, &bits, sizeof(f));
+    return f;
+}
+
+static float sd_bf16_f32(uint16_t v)
+{
+    return sd_bits_f32((uint32_t)v << 16);
+}
+
+static uint16_t sd_f32_bf16(float f)
+{
+    uint32_t bits;
+    memcpy(&bits, &f, sizeof(bits));
+    bits += 0x7FFFu + ((bits >> 16) & 1u);
+    return (uint16_t)(bits >> 16);
+}
+
+#ifdef T64_NATIVE_SMOL
+#define SD_META(word) __builtin_bswap32(word)
+#else
+#define SD_META(word) (word)
+#endif
+
+static void sd_log_err(const char *what, uint32_t detail)
+{
+    debugf("T64BENCH,SMOL_ERROR,%s,%" PRIu32 "\n", what, detail);
+}
+
+static void *sd_alloc(size_t bytes)
+{
+    return memalign(16, (bytes + 15u) & ~(size_t)15u);
+}
+
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+static void sd_ring_pause(void);
+static void sd_ring_resume(void);
+#else
+#define sd_ring_pause() ((void)0)
+#define sd_ring_resume() ((void)0)
+#endif
+
+static bool sd_rom_read(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
+{
+    sd_now64();
+    uint32_t t0 = TICKS_READ();
+    sd_ring_pause();
+    bool ok = dfs_seek(s->rom, (int)offset, SEEK_SET) == DFS_ESUCCESS &&
+        dfs_read(dst, 1, (int)bytes, s->rom) == (int)bytes;
+    sd_ring_resume();
+    s->prof.dma += TICKS_READ() - t0;
+    s->prof.bytes += bytes;
+    return ok;
+}
+
+/* ---- weight streaming ----------------------------------------------------- */
+
+/* Slabs are consumed in a fixed cyclic order: layer 0..29 (q,k,v,o,gate,up,down), then
+ * the vocabulary head (tensor 0), then layer 0 again for the next token. The slab after
+ * the one being computed is fetched in the background into the other buffer. */
+static void sd_cursor_advance(const sd_t *s, sd_cursor_t *c)
+{
+    if (++c->slab < s->tensors[c->t].slab_count) return;
+    c->slab = 0;
+    c->t = c->t == 0 ? 1u : (c->t == SD_TENSORS - 1u ? 0u : c->t + 1u);
+    if (c->t == 0) {
+#if T64_FALCON_VOCAB_SHORTLIST
+        /* Do not advance into tensor 0; sd_head_greedy handles its own shortlisting */
+        return;
+#else
+        if (s->pin_slabs >= s->tensors[0].slab_count) c->t = 1u;
+        else c->slab = s->pin_slabs;
+#endif
+    }
+}
+
+/* ---- interrupt-chained PI ring streamer (N64 only) ------------------------
+ * The PI runs one DMA at a time; with a single prefetch in flight the cartridge bus idles whenever
+ * the CPU is late issuing the next slab. Here the PI-completion interrupt itself issues the next
+ * slab of the cyclic weight sequence into a byte ring, so the bus stays saturated while CPU and RSP
+ * compute. The CPU only releases slabs (implicitly, on the next acquire). */
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+#define SD_RQ 64u
+#define SD_PI_REG(o) (*(volatile uint32_t *)(0xA4600000u + (o)))
+static struct {
+    sd_t *s;
+    uint8_t *base;
+    uint32_t size, prod_off, used;
+    uint32_t off[SD_RQ], len[SD_RQ], alloc[SD_RQ], t[SD_RQ], slab[SD_RQ];
+    volatile uint32_t issued, done, cons;
+    volatile bool inflight, paused;
+    bool held;
+    sd_cursor_t cur;
+} sd_ring;
+
+static void sd_ring_pump(void)
+{
+    if (sd_ring.paused || sd_ring.inflight || (SD_PI_REG(0x10) & 3u)) return;
+    sd_t *s = sd_ring.s;
+    const sd_tensor_t *T = &s->tensors[sd_ring.cur.t];
+    uint32_t len = T->slab_bytes, waste = 0, off = sd_ring.prod_off;
+    if (off + len > sd_ring.size) { waste = sd_ring.size - off; off = 0; }
+    if (sd_ring.used + waste + len > sd_ring.size) return;
+    uint32_t i = sd_ring.issued % SD_RQ;
+    sd_ring.off[i] = off; sd_ring.len[i] = len; sd_ring.alloc[i] = waste + len;
+    sd_ring.t[i] = sd_ring.cur.t; sd_ring.slab[i] = sd_ring.cur.slab;
+    sd_ring.used += waste + len;
+    sd_ring.prod_off = off + len == sd_ring.size ? 0u : off + len;
+    uint8_t *dst = sd_ring.base + off;
+    data_cache_hit_invalidate(dst, len);
+    SD_PI_REG(0x00) = (uint32_t)dst & 0x1FFFFFFFu;
+    SD_PI_REG(0x04) = (sd_pi_base + T->offset + sd_ring.cur.slab * T->slab_bytes) & 0x1FFFFFFFu;
+    ++sd_ring.issued;
+    sd_ring.inflight = true;
+    sd_cursor_advance(s, &sd_ring.cur);
+    s->prof.bytes += len;
+    SD_PI_REG(0x0C) = len - 1u; /* ROM -> RDRAM, starts the DMA */
+}
+
+static void sd_ring_irq(void)
+{
+    SD_PI_REG(0x10) = 2u; /* clear PI interrupt */
+    if (sd_ring.inflight) {
+        sd_ring.inflight = false;
+        ++sd_ring.done;
+    }
+    sd_ring_pump();
+}
+
+static void sd_ring_init(sd_t *s, void *base, uint32_t size)
+{
+    sd_ring.s = s;
+    sd_ring.base = base;
+    sd_ring.size = size;
+    register_PI_handler(sd_ring_irq);
+    set_PI_interrupt(1);
+}
+
+static void sd_ring_pause(void)
+{
+    if (!sd_ring.s) return;
+    disable_interrupts();
+    sd_ring.paused = true;
+    enable_interrupts();
+    while (sd_ring.inflight) { }
+    while (SD_PI_REG(0x10) & 3u) { }
+}
+
+static void sd_ring_resume(void)
+{
+    if (!sd_ring.s) return;
+    disable_interrupts();
+    sd_ring.paused = false;
+    sd_ring_pump();
+    enable_interrupts();
+}
+
+static void sd_ring_reset(uint32_t tensor, uint32_t slab)
+{
+    sd_ring_pause();
+    disable_interrupts();
+    sd_ring.issued = sd_ring.done = sd_ring.cons = 0;
+    sd_ring.prod_off = sd_ring.used = 0;
+    sd_ring.held = false;
+    sd_ring.cur.t = tensor;
+    sd_ring.cur.slab = slab;
+    sd_ring.paused = false;
+    enable_interrupts();
+}
+
+static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
+{
+    if (tensor == 0 && slab < s->pin_slabs)
+        return s->pin + (size_t)slab * s->tensors[0].slab_bytes;
+    sd_now64(); /* keeps the 64-bit tick extension from missing a 32-bit wrap */
+    uint32_t t0 = TICKS_READ();
+    disable_interrupts();
+    if (sd_ring.held) {
+        sd_ring.used -= sd_ring.alloc[sd_ring.cons % SD_RQ];
+        ++sd_ring.cons;
+        sd_ring.held = false;
+    }
+    bool match = sd_ring.cons < sd_ring.issued
+        ? (sd_ring.t[sd_ring.cons % SD_RQ] == tensor && sd_ring.slab[sd_ring.cons % SD_RQ] == slab)
+        : (sd_ring.cur.t == tensor && sd_ring.cur.slab == slab);
+    enable_interrupts();
+    if (!match) sd_ring_reset(tensor, slab);
+    disable_interrupts();
+    sd_ring_pump();
+    enable_interrupts();
+    while (sd_ring.done <= sd_ring.cons) { }
+    sd_ring.held = true;
+    s->prof.dma += TICKS_READ() - t0;
+    return sd_ring.base + sd_ring.off[sd_ring.cons % SD_RQ];
+}
+#else
+static void sd_fetch_start(sd_t *s, uint32_t buf)
+{
+    const sd_tensor_t *T = &s->tensors[s->fetch.t];
+    sd_stream_begin(s->slab[buf], T->offset + s->fetch.slab * T->slab_bytes, T->slab_bytes);
+    s->prof.bytes += T->slab_bytes;
+    s->ready = buf;
+    s->streaming = true;
+}
+
+#if T64_FALCON_VOCAB_SHORTLIST
+static void sd_fetch_start_explicit(sd_t *s, uint32_t tensor, uint32_t slab, uint32_t buf)
+{
+    const sd_tensor_t *T = &s->tensors[tensor];
+    sd_stream_begin(s->slab[buf], T->offset + slab * T->slab_bytes, T->slab_bytes);
+    s->prof.bytes += T->slab_bytes;
+    s->ready = buf;
+    s->streaming = true;
+    s->fetch.t = tensor;
+    s->fetch.slab = slab;
+}
+#endif
+
+static const uint8_t *sd_slab_acquire(sd_t *s, uint32_t tensor, uint32_t slab)
+{
+    if (tensor == 0 && slab < s->pin_slabs)
+        return s->pin + (size_t)slab * s->tensors[0].slab_bytes;
+    sd_now64(); /* keeps the 64-bit tick extension from missing a 32-bit wrap */
+    uint32_t t0 = TICKS_READ();
+    if (s->streaming && (s->fetch.t != tensor || s->fetch.slab != slab)) {
+        sd_stream_wait();       /* out-of-order request: drop the prefetch */
+        s->streaming = false;
+    }
+    if (!s->streaming) {
+        s->fetch.t = tensor;
+        s->fetch.slab = slab;
+        sd_fetch_start(s, 0);
+    }
+    uint32_t cur = s->ready;
+    sd_stream_wait();
+    s->prof.dma += TICKS_READ() - t0;
+    sd_cursor_advance(s, &s->fetch);
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (s->fetch.t == 0) {
+        s->streaming = false;
+    } else {
+        sd_fetch_start(s, cur ^ 1u);
+    }
+#else
+    sd_fetch_start(s, cur ^ 1u);
+#endif
+    return s->slab[cur];
+}
+
+#endif
+
+/* ---- tensors ------------------------------------------------------------ */
+
+static const sd_tensor_t *sd_tensor(const sd_t *s, uint32_t layer, uint32_t which)
+{
+    return &s->tensors[1u + layer * SD_PER_LAYER + which];
+}
+
+enum { SD_IN = 0, SD_Q, SD_K, SD_V, SD_O, SD_OUT, SD_GATE, SD_UP, SD_DOWN };
+
+static void sd_quantize(sd_t *s, const float *x, uint32_t cols, uint32_t p)
+{
+    uint32_t t0 = TICKS_READ();
+    float max_abs = 0.0f;
+    for (uint32_t c = 0; c < cols; ++c) {
+        float a = fabsf(x[c]);
+        if (a > max_abs) max_abs = a;
+    }
+    float scale = max_abs == 0.0f ? 1.0f : max_abs / 32767.0f;
+    float inverse = 1.0f / scale;
+    int16_t *a = s->act + (size_t)p * cols;
+    uint32_t groups = cols / SD_GROUP;
+    for (uint32_t g = 0; g < groups; ++g) {
+        int32_t sum = 0;
+        for (uint32_t c = 0; c < SD_GROUP; ++c) {
+            long r = lrintf(x[g * SD_GROUP + c] * inverse);
+            if (r > 32767) r = 32767;
+            if (r < -32767) r = -32767;
+            a[g * SD_GROUP + c] = (int16_t)r;
+            sum += (int32_t)r;
+        }
+        s->gsum[(size_t)p * SD_MAX_GROUPS + g] = sum;
+#if T64_FALCON_EPI_OPT
+        s->gsum_f32[(size_t)p * SD_MAX_GROUPS + g] = (float)sum;
+#endif
+    }
+    s->ascale[p] = scale;
+    s->prof.quant += TICKS_READ() - t0;
+}
+
+#if T64_FALCON_EPI_OPT
+static void sd_gemv_epilogue_core(const uint32_t * restrict meta,
+    const uint16_t * restrict dg_base,
+    const float * restrict gs,
+    float ascale, uint32_t S, uint32_t groups,
+    float * restrict out)
+{
+    const size_t dg_stride = (size_t)S * 2u;
+    for (uint32_t r0 = 0; r0 < S; r0 += 8) {
+        float acc0 = 0.0f, acc1 = 0.0f, acc2 = 0.0f, acc3 = 0.0f;
+        float acc4 = 0.0f, acc5 = 0.0f, acc6 = 0.0f, acc7 = 0.0f;
+
+        const size_t r_blk = (size_t)(r0 >> 3) * 16u;
+        const uint32_t * restrict mg = meta + r0;
+        const uint16_t * restrict dg = dg_base + r_blk;
+
+        for (uint32_t g = 0; g < groups; ++g) {
+            const float gsum = gs[g];
+
+            int32_t dot0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
+            int32_t dot1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
+            int32_t dot2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
+            int32_t dot3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
+
+            uint32_t m0 = SD_META(mg[0]);
+            uint32_t m1 = SD_META(mg[1]);
+            uint32_t m2 = SD_META(mg[2]);
+            uint32_t m3 = SD_META(mg[3]);
+
+            float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
+            float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
+            float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
+            float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
+
+            acc0 += s0 * (float)dot0 + b0 * gsum;
+            acc1 += s1 * (float)dot1 + b1 * gsum;
+            acc2 += s2 * (float)dot2 + b2 * gsum;
+            acc3 += s3 * (float)dot3 + b3 * gsum;
+
+            int32_t dot4 = (int32_t)(((uint32_t)dg[8 + 4] << 16) | dg[4]);
+            int32_t dot5 = (int32_t)(((uint32_t)dg[8 + 5] << 16) | dg[5]);
+            int32_t dot6 = (int32_t)(((uint32_t)dg[8 + 6] << 16) | dg[6]);
+            int32_t dot7 = (int32_t)(((uint32_t)dg[8 + 7] << 16) | dg[7]);
+
+            uint32_t m4 = SD_META(mg[4]);
+            uint32_t m5 = SD_META(mg[5]);
+            uint32_t m6 = SD_META(mg[6]);
+            uint32_t m7 = SD_META(mg[7]);
+
+            float s4 = sd_bits_f32(m4 & 0xFFFF0000u), b4 = sd_bits_f32(m4 << 16);
+            float s5 = sd_bits_f32(m5 & 0xFFFF0000u), b5 = sd_bits_f32(m5 << 16);
+            float s6 = sd_bits_f32(m6 & 0xFFFF0000u), b6 = sd_bits_f32(m6 << 16);
+            float s7 = sd_bits_f32(m7 & 0xFFFF0000u), b7 = sd_bits_f32(m7 << 16);
+
+            acc4 += s4 * (float)dot4 + b4 * gsum;
+            acc5 += s5 * (float)dot5 + b5 * gsum;
+            acc6 += s6 * (float)dot6 + b6 * gsum;
+            acc7 += s7 * (float)dot7 + b7 * gsum;
+
+            mg += S;
+            dg += dg_stride;
+        }
+
+        out[r0 + 0] = acc0 * ascale;
+        out[r0 + 1] = acc1 * ascale;
+        out[r0 + 2] = acc2 * ascale;
+        out[r0 + 3] = acc3 * ascale;
+        out[r0 + 4] = acc4 * ascale;
+        out[r0 + 5] = acc5 * ascale;
+        out[r0 + 6] = acc6 * ascale;
+        out[r0 + 7] = acc7 * ascale;
+    }
+}
+#else
+static void sd_gemv_epilogue_core(const uint32_t *meta, const uint16_t *dg_base,
+    const int32_t *gs, float ascale, uint32_t S, uint32_t groups, float *out)
+{
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
+        for (uint32_t g = 0; g < groups; ++g) {
+            const uint32_t *mg = meta + (size_t)g * S + r0;
+            const uint16_t *dg = dg_base + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
+            const float gsum = (float)gs[g];
+            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                uint32_t m0 = SD_META(mg[i + 0]);
+                uint32_t m1 = SD_META(mg[i + 1]);
+                uint32_t m2 = SD_META(mg[i + 2]);
+                uint32_t m3 = SD_META(mg[i + 3]);
+                int32_t dot0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
+                int32_t dot1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
+                int32_t dot2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
+                int32_t dot3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
+
+                float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
+                float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
+                float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
+                float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
+
+                acc[i + 0] += s0 * (float)dot0 + b0 * gsum;
+                acc[i + 1] += s1 * (float)dot1 + b1 * gsum;
+                acc[i + 2] += s2 * (float)dot2 + b2 * gsum;
+                acc[i + 3] += s3 * (float)dot3 + b3 * gsum;
+
+                uint32_t m4 = SD_META(mg[i + 4]);
+                uint32_t m5 = SD_META(mg[i + 5]);
+                uint32_t m6 = SD_META(mg[i + 6]);
+                uint32_t m7 = SD_META(mg[i + 7]);
+                int32_t dot4 = (int32_t)(((uint32_t)dg[8 + 4] << 16) | dg[4]);
+                int32_t dot5 = (int32_t)(((uint32_t)dg[8 + 5] << 16) | dg[5]);
+                int32_t dot6 = (int32_t)(((uint32_t)dg[8 + 6] << 16) | dg[6]);
+                int32_t dot7 = (int32_t)(((uint32_t)dg[8 + 7] << 16) | dg[7]);
+
+                float s4 = sd_bits_f32(m4 & 0xFFFF0000u), b4 = sd_bits_f32(m4 << 16);
+                float s5 = sd_bits_f32(m5 & 0xFFFF0000u), b5 = sd_bits_f32(m5 << 16);
+                float s6 = sd_bits_f32(m6 & 0xFFFF0000u), b6 = sd_bits_f32(m6 << 16);
+                float s7 = sd_bits_f32(m7 & 0xFFFF0000u), b7 = sd_bits_f32(m7 << 16);
+
+                acc[i + 4] += s4 * (float)dot4 + b4 * gsum;
+                acc[i + 5] += s5 * (float)dot5 + b5 * gsum;
+                acc[i + 6] += s6 * (float)dot6 + b6 * gsum;
+                acc[i + 7] += s7 * (float)dot7 + b7 * gsum;
+
+                dg += 16;
+            }
+        }
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
+    }
+}
+#endif
+
+#if T64_ANY_LOOKAHEAD
+static sd_syncpoint_t sd_gemv_slab_submit_async(sd_t *s, const sd_tensor_t *T,
+    const uint8_t *slab, uint32_t p, uint32_t buf_idx)
+{
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    const int16_t *a = s->act + (size_t)p * T->cols;
+    uint16_t *dots_dst = s->dots + (size_t)buf_idx * SD_DOTS * 2u;
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g)
+        sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+            dots_dst + (size_t)g * S * 2u, S);
+    sd_syncpoint_t sync = sd_gemv_sync_create();
+    s->prof.rsp += TICKS_READ() - t0;
+    return sync;
+}
+
+static void sd_gemv_slab_finish_async(sd_t *s, const sd_tensor_t *T,
+    const uint32_t *meta, uint32_t p, uint32_t buf_idx, sd_syncpoint_t sync, float *out)
+{
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    uint16_t *dots_dst = s->dots + (size_t)buf_idx * SD_DOTS * 2u;
+    uint32_t t0 = TICKS_READ();
+    sd_gemv_sync_wait(sync);
+    sd_invalidate(dots_dst, (size_t)groups * S * 4u);
+    s->prof.rsp += TICKS_READ() - t0;
+
+    uint32_t t1 = TICKS_READ();
+#if T64_FALCON_EPI_OPT
+    const float *gs = s->gsum_f32 + (size_t)p * SD_MAX_GROUPS;
+#else
+    const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+#endif
+    const float ascale = s->ascale[p];
+    sd_gemv_epilogue_core(meta, dots_dst, gs, ascale, S, groups, out);
+    s->prof.epi += TICKS_READ() - t1;
+}
+#endif
+
+/* One quantized activation vector times one resident slab -> out[slab_rows]. The RSP
+ * returns exact int32 dots of unsigned 4-bit codes against the activation, split into
+ * lo/hi 16-bit planes per 8-row block; weight = scale * code + bias per group. */
+static void sd_gemv_slab(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
+    uint32_t p, float *out)
+{
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    const int16_t *a = s->act + (size_t)p * T->cols;
+#if T64_FALCON_RSP_EPILOGUE
+#ifndef T64_NATIVE_SMOL
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+    const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+    int16_t *epi_out = (int16_t *)s->dots;
+
+    for (uint32_t g = 0; g < groups; ++g) {
+        const uint32_t *mg = meta + (size_t)g * S;
+        int16_t *mpg = s->meta_planar + (size_t)g * (2u * S);
+        for (uint32_t blk = 0; blk < S / 8u; ++blk) {
+            for (uint32_t i = 0; i < 8u; ++i) {
+                uint32_t m = SD_META(mg[blk * 8u + i]);
+                rsp_epilogue_meta_to_fixed(m, &mpg[blk * 16u + i], &mpg[blk * 16u + 8u + i]);
+            }
+        }
+    }
+
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g) {
+        gemv_i4v_submit_epilogue(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+            epi_out + (size_t)g * S, S,
+            s->meta_planar + (size_t)g * (2u * S),
+            gs[g]);
+    }
+    sd_gemv_wait();
+    sd_invalidate(epi_out, (size_t)groups * S * sizeof(int16_t));
+    uint32_t t1 = TICKS_READ();
+    s->prof.rsp += t1 - t0;
+
+    const float ascale = s->ascale[p];
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
+        for (uint32_t g = 0; g < groups; ++g) {
+            const int16_t *eg = epi_out + (size_t)g * S + r0;
+            for (uint32_t i = 0; i < SD_EPI_TILE; ++i) {
+                acc[i] += rsp_epilogue_fixed_to_unscaled(eg[i]);
+            }
+        }
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
+    }
+    s->prof.epi += TICKS_READ() - t1;
+#else /* T64_NATIVE_SMOL */
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g)
+        sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+            s->dots + (size_t)g * S * 2u, S);
+    sd_gemv_wait();
+    sd_invalidate(s->dots, (size_t)groups * S * 4u);
+    uint32_t t1 = TICKS_READ();
+    s->prof.rsp += t1 - t0;
+
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+    const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+    const float ascale = s->ascale[p];
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[SD_EPI_TILE];
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[i] = 0.0f;
+        for (uint32_t g = 0; g < groups; ++g) {
+            const uint32_t *mg = meta + (size_t)g * S + r0;
+            const uint16_t *dg = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u;
+            const int32_t gsum = gs[g];
+            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                int32_t dots[8];
+                int16_t sq[8], zq[8], out_fix[8];
+                for (int j = 0; j < 8; ++j) {
+                    dots[j] = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                    uint32_t m = SD_META(mg[i + j]);
+                    rsp_epilogue_meta_to_fixed(m, &sq[j], &zq[j]);
+                }
+                rsp_epilogue_ref_block8(dots, gsum, sq, zq, out_fix);
+                for (int j = 0; j < 8; ++j) {
+                    acc[i + j] += rsp_epilogue_fixed_to_unscaled(out_fix[j]);
+                }
+                dg += 16;
+            }
+        }
+        for (uint32_t i = 0; i < SD_EPI_TILE; ++i) out[r0 + i] = acc[i] * ascale;
+    }
+    s->prof.epi += TICKS_READ() - t1;
+#endif
+#else /* !T64_FALCON_RSP_EPILOGUE */
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g)
+        sd_gemv_submit(slab + (size_t)g * S * 32u, a + g * SD_GROUP,
+            s->dots + (size_t)g * S * 2u, S);
+    sd_gemv_wait();
+    sd_invalidate(s->dots, (size_t)groups * S * 4u);
+    uint32_t t1 = TICKS_READ();
+    s->prof.rsp += t1 - t0;
+
+    /* Epilogue: out[r] = ascale * sum_g (scale*dot + bias*gsum). Row tiles keep the
+     * accumulators, metadata and dot streams small enough for the 8 KB D-cache. */
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+#if T64_FALCON_EPI_OPT
+    const float *gs = s->gsum_f32 + (size_t)p * SD_MAX_GROUPS;
+#else
+    const int32_t *gs = s->gsum + (size_t)p * SD_MAX_GROUPS;
+#endif
+    const float ascale = s->ascale[p];
+    sd_gemv_epilogue_core(meta, s->dots, gs, ascale, S, groups, out);
+    s->prof.epi += TICKS_READ() - t1;
+#endif
+
+}
+
+#if T64_FALCON_BATCH_EPILOGUE
+static void sd_gemv_slab_batched(sd_t *s, const sd_tensor_t *T, const uint8_t *slab,
+    uint32_t p_base, uint32_t B, float *out_slab)
+{
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t g = 0; g < groups; ++g) {
+        const uint8_t *gw = slab + (size_t)g * S * 32u;
+        uint32_t bp = 0;
+        for (; bp + 1 < B; bp += 2) {
+            const int16_t *a0 = s->act + (size_t)(p_base + bp) * T->cols;
+            const int16_t *a1 = s->act + (size_t)(p_base + bp + 1) * T->cols;
+            uint16_t *d0 = s->dots + (size_t)bp * SD_DOTS * 2u;
+            sd_gemv_submit_batch2(gw, a0 + g * SD_GROUP,
+                a1 + g * SD_GROUP,
+                d0 + (size_t)g * S * 2u, S);
+        }
+        for (; bp < B; ++bp) {
+            uint32_t p = p_base + bp;
+            const int16_t *a = s->act + (size_t)p * T->cols;
+            uint16_t *dots = s->dots + (size_t)bp * SD_DOTS * 2u;
+            sd_gemv_submit(gw, a + g * SD_GROUP,
+                dots + (size_t)g * S * 2u, S);
+        }
+    }
+    sd_gemv_wait();
+    for (uint32_t bp = 0; bp < B; ++bp)
+        sd_invalidate(s->dots + (size_t)bp * SD_DOTS * 2u, (size_t)groups * S * 4u);
+    uint32_t t1 = TICKS_READ();
+    s->prof.rsp += t1 - t0;
+
+#if T64_FALCON_EPI_OPT
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+    if (B == 4) {
+        for (uint32_t r0 = 0; r0 < S; r0 += 4) {
+            float acc0[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float acc1[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float acc2[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float acc3[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+            const size_t blk_off = (size_t)(r0 >> 3) * 16u + (size_t)(r0 & 4u);
+            for (uint32_t g = 0; g < groups; ++g) {
+                const uint32_t * restrict mg = meta + (size_t)g * S + r0;
+                const uint16_t * restrict dg_base = s->dots + (size_t)g * S * 2u + blk_off;
+
+                uint32_t m0 = SD_META(mg[0]);
+                uint32_t m1 = SD_META(mg[1]);
+                uint32_t m2 = SD_META(mg[2]);
+                uint32_t m3 = SD_META(mg[3]);
+
+                float s0 = sd_bits_f32(m0 & 0xFFFF0000u), b0 = sd_bits_f32(m0 << 16);
+                float s1 = sd_bits_f32(m1 & 0xFFFF0000u), b1 = sd_bits_f32(m1 << 16);
+                float s2 = sd_bits_f32(m2 & 0xFFFF0000u), b2 = sd_bits_f32(m2 << 16);
+                float s3 = sd_bits_f32(m3 & 0xFFFF0000u), b3 = sd_bits_f32(m3 << 16);
+
+                for (uint32_t bp = 0; bp < 4; ++bp) {
+                    const uint16_t * restrict dg = dg_base + (size_t)bp * SD_DOTS * 2u;
+                    float gs = s->gsum_f32[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
+
+                    int32_t d0 = (int32_t)(((uint32_t)dg[8 + 0] << 16) | dg[0]);
+                    int32_t d1 = (int32_t)(((uint32_t)dg[8 + 1] << 16) | dg[1]);
+                    int32_t d2 = (int32_t)(((uint32_t)dg[8 + 2] << 16) | dg[2]);
+                    int32_t d3 = (int32_t)(((uint32_t)dg[8 + 3] << 16) | dg[3]);
+
+                    acc0[bp] += s0 * (float)d0 + b0 * gs;
+                    acc1[bp] += s1 * (float)d1 + b1 * gs;
+                    acc2[bp] += s2 * (float)d2 + b2 * gs;
+                    acc3[bp] += s3 * (float)d3 + b3 * gs;
+                }
+            }
+
+            for (uint32_t bp = 0; bp < 4; ++bp) {
+                uint32_t p = p_base + bp;
+                float ascale = s->ascale[p];
+                float * restrict out = out_slab + (size_t)p * T->rows + r0;
+                out[0] = acc0[bp] * ascale;
+                out[1] = acc1[bp] * ascale;
+                out[2] = acc2[bp] * ascale;
+                out[3] = acc3[bp] * ascale;
+            }
+        }
+    } else {
+        /* B == 2 or generic */
+        for (uint32_t r0 = 0; r0 < S; r0 += 8) {
+            float acc[4][8];
+            for (uint32_t bp = 0; bp < B; ++bp)
+                for (uint32_t j = 0; j < 8; ++j) acc[bp][j] = 0.0f;
+
+            const size_t blk_off = (size_t)(r0 >> 3) * 16u;
+            for (uint32_t g = 0; g < groups; ++g) {
+                const uint32_t * restrict mg = meta + (size_t)g * S + r0;
+                const uint16_t * restrict dg_base = s->dots + (size_t)g * S * 2u + blk_off;
+
+                float s_arr[8], b_arr[8];
+                for (uint32_t j = 0; j < 8; ++j) {
+                    uint32_t m = SD_META(mg[j]);
+                    s_arr[j] = sd_bits_f32(m & 0xFFFF0000u);
+                    b_arr[j] = sd_bits_f32(m << 16);
+                }
+
+                for (uint32_t bp = 0; bp < B; ++bp) {
+                    const uint16_t * restrict dg = dg_base + (size_t)bp * SD_DOTS * 2u;
+                    float gs = s->gsum_f32[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
+                    for (uint32_t j = 0; j < 8; ++j) {
+                        int32_t d = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                        acc[bp][j] += s_arr[j] * (float)d + b_arr[j] * gs;
+                    }
+                }
+            }
+
+            for (uint32_t bp = 0; bp < B; ++bp) {
+                uint32_t p = p_base + bp;
+                float ascale = s->ascale[p];
+                float * restrict out = out_slab + (size_t)p * T->rows + r0;
+                for (uint32_t j = 0; j < 8; ++j)
+                    out[j] = acc[bp][j] * ascale;
+            }
+        }
+    }
+#else
+    const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+    for (uint32_t r0 = 0; r0 < S; r0 += SD_EPI_TILE) {
+        float acc[4][SD_EPI_TILE];
+        for (uint32_t bp = 0; bp < B; ++bp)
+            for (uint32_t i = 0; i < SD_EPI_TILE; ++i) acc[bp][i] = 0.0f;
+
+        for (uint32_t g = 0; g < groups; ++g) {
+            const uint32_t *mg = meta + (size_t)g * S + r0;
+            float gsum[4];
+            for (uint32_t bp = 0; bp < B; ++bp)
+                gsum[bp] = (float)s->gsum[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
+
+            for (uint32_t i = 0; i < SD_EPI_TILE; i += 8) {
+                const uint16_t *dg_base = s->dots + (size_t)g * S * 2u + (size_t)(r0 >> 3) * 16u + (size_t)(i >> 3) * 16u;
+                const uint16_t *dg_ptrs[4];
+                for (uint32_t bp = 0; bp < B; ++bp)
+                    dg_ptrs[bp] = dg_base + (size_t)bp * SD_DOTS * 2u;
+
+#if T64_FALCON_RSP_EPILOGUE
+                int16_t sq[8], zq[8];
+                for (uint32_t j = 0; j < 8; ++j) {
+                    uint32_t m = SD_META(mg[i + j]);
+                    rsp_epilogue_meta_to_fixed(m, &sq[j], &zq[j]);
+                }
+                for (uint32_t bp = 0; bp < B; ++bp) {
+                    const uint16_t *dg = dg_ptrs[bp];
+                    int32_t dots[8];
+                    int16_t out_fix[8];
+                    for (uint32_t j = 0; j < 8; ++j) {
+                        dots[j] = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                    }
+                    int32_t gs_bp = s->gsum[(size_t)(p_base + bp) * SD_MAX_GROUPS + g];
+                    rsp_epilogue_ref_block8(dots, gs_bp, sq, zq, out_fix);
+                    for (uint32_t j = 0; j < 8; ++j) {
+                        acc[bp][i + j] += rsp_epilogue_fixed_to_unscaled(out_fix[j]);
+                    }
+                }
+#else
+                for (uint32_t j = 0; j < 8; ++j) {
+                    uint32_t m = SD_META(mg[i + j]);
+                    float scale = sd_bits_f32(m & 0xFFFF0000u);
+                    float bias = sd_bits_f32(m << 16);
+                    for (uint32_t bp = 0; bp < B; ++bp) {
+                        const uint16_t *dg = dg_ptrs[bp];
+                        int32_t dot = (int32_t)(((uint32_t)dg[8 + j] << 16) | dg[j]);
+                        acc[bp][i + j] += scale * (float)dot + bias * gsum[bp];
+                    }
+                }
+#endif
+            }
+        }
+        for (uint32_t bp = 0; bp < B; ++bp) {
+            uint32_t p = p_base + bp;
+            float ascale = s->ascale[p];
+            float *out = out_slab + (size_t)p * T->rows;
+            for (uint32_t i = 0; i < SD_EPI_TILE; ++i)
+                out[r0 + i] = acc[bp][i] * ascale;
+        }
+    }
+#endif
+    s->prof.epi += TICKS_READ() - t1;
+}
+#endif
+
+/* out[P][rows] = W * act[0..P-1]; streams the matrix once for all P vectors. */
+static bool sd_project(sd_t *s, const sd_tensor_t *T, uint32_t P, float *out)
+{
+    const uint32_t tensor = (uint32_t)(T - s->tensors);
+#if T64_LOOKAHEAD_PROJECT
+    if (P == 1 && T->slab_count > 1) {
+        uint32_t buf = 0;
+        const uint8_t *w_cur = sd_slab_acquire(s, tensor, 0);
+        uint32_t meta_bytes = (T->cols / SD_GROUP) * T->slab_rows * 4u;
+        memcpy(s->meta_hold, w_cur + T->code_bytes, meta_bytes);
+        sd_syncpoint_t sync_cur = sd_gemv_slab_submit_async(s, T, w_cur, 0, buf);
+
+        for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+            uint32_t next_slab = slab + 1;
+            uint32_t next_buf = buf ^ 1u;
+            const uint8_t *w_next = NULL;
+            sd_syncpoint_t sync_next = 0;
+            if (next_slab < T->slab_count) {
+                w_next = sd_slab_acquire(s, tensor, next_slab);
+                sync_next = sd_gemv_slab_submit_async(s, T, w_next, 0, next_buf);
+            }
+            sd_gemv_slab_finish_async(s, T, s->meta_hold, 0, buf, sync_cur,
+                out + (size_t)slab * T->slab_rows);
+            if (next_slab < T->slab_count) {
+                memcpy(s->meta_hold, w_next + T->code_bytes, meta_bytes);
+            }
+            sync_cur = sync_next;
+            buf = next_buf;
+        }
+        return true;
+    }
+#endif
+    for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+        const uint8_t *w = sd_slab_acquire(s, tensor, slab);
+        uint32_t p = 0;
+#if T64_FALCON_BATCH_EPILOGUE
+#if !T64_FALCON_RSP_EPILOGUE || defined(T64_NATIVE_SMOL)
+        for (; p + 3 < P; p += 4) {
+            sd_gemv_slab_batched(s, T, w, p, 4u, out + (size_t)slab * T->slab_rows);
+        }
+        for (; p + 1 < P; p += 2) {
+            sd_gemv_slab_batched(s, T, w, p, 2u, out + (size_t)slab * T->slab_rows);
+        }
+#endif
+#endif
+        for (; p < P; ++p)
+            sd_gemv_slab(s, T, w, p,
+                out + (size_t)p * T->rows + (size_t)slab * T->slab_rows);
+    }
+    return true;
+}
+
+/* ---- math --------------------------------------------------------------- */
+
+static void sd_rms_norm(const float *x, float *y, const float *w, float eps)
+{
+    double sum = 0.0;
+    for (uint32_t i = 0; i < SD_HID; ++i) sum += (double)x[i] * x[i];
+    float inv = 1.0f / sqrtf((float)(sum / SD_HID) + eps);
+    for (uint32_t i = 0; i < SD_HID; ++i) y[i] = (x[i] * inv) * w[i];
+}
+
+#if T64_FALCON_ATTN_OPT
+static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
+{
+    const uint32_t half = SD_HD / 2u;
+    const float *c = s->rope_cos + (size_t)pos * half;
+    const float *sn = s->rope_sin + (size_t)pos * half;
+    for (uint32_t h = 0; h < heads; ++h) {
+        float *x = v + h * SD_HD;
+        for (uint32_t i = 0; i < half; i += 4) {
+            float a0 = x[i + 0], b0 = x[i + half + 0];
+            float a1 = x[i + 1], b1 = x[i + half + 1];
+            float a2 = x[i + 2], b2 = x[i + half + 2];
+            float a3 = x[i + 3], b3 = x[i + half + 3];
+
+            float c0 = c[i + 0], s0 = sn[i + 0];
+            float c1 = c[i + 1], s1 = sn[i + 1];
+            float c2 = c[i + 2], s2 = sn[i + 2];
+            float c3 = c[i + 3], s3 = sn[i + 3];
+
+            x[i + 0] = a0 * c0 - b0 * s0;
+            x[i + half + 0] = a0 * s0 + b0 * c0;
+
+            x[i + 1] = a1 * c1 - b1 * s1;
+            x[i + half + 1] = a1 * s1 + b1 * c1;
+
+            x[i + 2] = a2 * c2 - b2 * s2;
+            x[i + half + 2] = a2 * s2 + b2 * c2;
+
+            x[i + 3] = a3 * c3 - b3 * s3;
+            x[i + half + 3] = a3 * s3 + b3 * c3;
+        }
+    }
+}
+#else
+static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
+{
+    const uint32_t half = SD_HD / 2u;
+    const float *c = s->rope_cos + (size_t)pos * half;
+    const float *sn = s->rope_sin + (size_t)pos * half;
+    for (uint32_t h = 0; h < heads; ++h) {
+        float *x = v + h * SD_HD;
+        for (uint32_t i = 0; i < half; ++i) {
+            float a = x[i], b = x[i + half];
+            x[i] = a * c[i] - b * sn[i];
+            x[i + half] = a * sn[i] + b * c[i];
+        }
+    }
+}
+#endif
+
+static size_t sd_kv_idx(uint32_t layer, uint32_t which, uint32_t pos)
+{
+    return ((size_t)layer * 2u + which) * T64_SMOL_MAX_CTX + pos;
+}
+
+static int8_t *sd_kv(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos)
+{
+    return s->kv + sd_kv_idx(layer, which, pos) * SD_KVW;
+}
+
+static float *sd_kvs(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos)
+{
+    return s->kvs + sd_kv_idx(layer, which, pos) * SD_KVH;
+}
+
+/* Symmetric per-(position, kv head) int8 quantization of one K or V vector. */
+static void sd_kv_store(const sd_t *s, uint32_t layer, uint32_t which, uint32_t pos, const float *x)
+{
+    int8_t *d = sd_kv(s, layer, which, pos);
+    float *sc = sd_kvs(s, layer, which, pos);
+    for (uint32_t h = 0; h < SD_KVH; ++h) {
+        const float *v = x + h * SD_HD;
+        float m = 0.0f;
+        for (uint32_t i = 0; i < SD_HD; ++i) { float a = v[i] < 0 ? -v[i] : v[i]; if (a > m) m = a; }
+        float inv = m > 0.0f ? 127.0f / m : 0.0f;
+        sc[h] = m / 127.0f;
+        for (uint32_t i = 0; i < SD_HD; ++i) {
+            float r = v[i] * inv;
+            d[h * SD_HD + i] = (int8_t)(int32_t)(r >= 0.0f ? r + 0.5f : r - 0.5f);
+        }
+    }
+}
+
+#if T64_FALCON_ATTN_OPT
+static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
+{
+    uint32_t t0 = TICKS_READ();
+    float scores[T64_SMOL_MAX_CTX];
+    const float scale = 1.0f / sqrtf((float)SD_HD);
+    for (uint32_t p = 0; p < P; ++p) {
+        uint32_t n = pos0 + p + 1u;
+        float k_scale[SD_KVH][T64_SMOL_MAX_CTX];
+        for (uint32_t kvh = 0; kvh < SD_KVH; ++kvh) {
+            for (uint32_t j = 0; j < n; ++j) {
+                k_scale[kvh][j] = scale * sd_kvs(s, layer, 0, j)[kvh];
+            }
+        }
+        for (uint32_t head = 0; head < SD_QH; ++head) {
+            uint32_t kvh = head / (SD_QH / SD_KVH);
+            float *q = s->q + (size_t)p * SD_HID + head * SD_HD;
+            float maximum = -INFINITY;
+            for (uint32_t j = 0; j < n; ++j) {
+                const int8_t *k = sd_kv(s, layer, 0, j) + kvh * SD_HD;
+                float dot = 0.0f;
+                for (uint32_t i = 0; i < SD_HD; i += 4) {
+                    dot = (((dot + q[i + 0] * (float)k[i + 0]) + q[i + 1] * (float)k[i + 1]) + q[i + 2] * (float)k[i + 2]) + q[i + 3] * (float)k[i + 3];
+                }
+                scores[j] = dot * (scale * sd_kvs(s, layer, 0, j)[kvh]);
+                if (scores[j] > maximum) maximum = scores[j];
+            }
+            float denom = 0.0f;
+            for (uint32_t j = 0; j < n; ++j) {
+                scores[j] = expf(scores[j] - maximum);
+                denom += scores[j];
+            }
+            float inv = 1.0f / denom;
+            float ctx[SD_HD];
+            for (uint32_t i = 0; i < SD_HD; i += 8) {
+                ctx[i + 0] = 0.0f;
+                ctx[i + 1] = 0.0f;
+                ctx[i + 2] = 0.0f;
+                ctx[i + 3] = 0.0f;
+                ctx[i + 4] = 0.0f;
+                ctx[i + 5] = 0.0f;
+                ctx[i + 6] = 0.0f;
+                ctx[i + 7] = 0.0f;
+            }
+            for (uint32_t j = 0; j < n; ++j) {
+                const int8_t *v = sd_kv(s, layer, 1, j) + kvh * SD_HD;
+                float w = scores[j] * inv * sd_kvs(s, layer, 1, j)[kvh];
+                for (uint32_t i = 0; i < SD_HD; i += 8) {
+                    ctx[i + 0] += w * (float)v[i + 0];
+                    ctx[i + 1] += w * (float)v[i + 1];
+                    ctx[i + 2] += w * (float)v[i + 2];
+                    ctx[i + 3] += w * (float)v[i + 3];
+                    ctx[i + 4] += w * (float)v[i + 4];
+                    ctx[i + 5] += w * (float)v[i + 5];
+                    ctx[i + 6] += w * (float)v[i + 6];
+                    ctx[i + 7] += w * (float)v[i + 7];
+                }
+            }
+            for (uint32_t i = 0; i < SD_HD; i += 8) {
+                q[i + 0] = ctx[i + 0];
+                q[i + 1] = ctx[i + 1];
+                q[i + 2] = ctx[i + 2];
+                q[i + 3] = ctx[i + 3];
+                q[i + 4] = ctx[i + 4];
+                q[i + 5] = ctx[i + 5];
+                q[i + 6] = ctx[i + 6];
+                q[i + 7] = ctx[i + 7];
+            }
+        }
+    }
+    s->prof.attn += TICKS_READ() - t0;
+}
+#else
+static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
+{
+    uint32_t t0 = TICKS_READ();
+    float scores[T64_SMOL_MAX_CTX];
+    const float scale = 1.0f / sqrtf((float)SD_HD);
+    for (uint32_t p = 0; p < P; ++p) {
+        uint32_t n = pos0 + p + 1u;
+        for (uint32_t head = 0; head < SD_QH; ++head) {
+            uint32_t kvh = head / (SD_QH / SD_KVH);
+            float *q = s->q + (size_t)p * SD_HID + head * SD_HD;
+            float maximum = -INFINITY;
+            for (uint32_t j = 0; j < n; ++j) {
+                const int8_t *k = sd_kv(s, layer, 0, j) + kvh * SD_HD;
+                float dot = 0.0f;
+                for (uint32_t i = 0; i < SD_HD; ++i) dot += q[i] * (float)k[i];
+                scores[j] = dot * (scale * sd_kvs(s, layer, 0, j)[kvh]);
+                if (scores[j] > maximum) maximum = scores[j];
+            }
+            float denom = 0.0f;
+            for (uint32_t j = 0; j < n; ++j) {
+                scores[j] = expf(scores[j] - maximum);
+                denom += scores[j];
+            }
+            float inv = 1.0f / denom;
+            float ctx[SD_HD];
+            for (uint32_t i = 0; i < SD_HD; ++i) ctx[i] = 0.0f;
+            for (uint32_t j = 0; j < n; ++j) {
+                const int8_t *v = sd_kv(s, layer, 1, j) + kvh * SD_HD;
+                float w = scores[j] * inv * sd_kvs(s, layer, 1, j)[kvh];
+                for (uint32_t i = 0; i < SD_HD; ++i) ctx[i] += w * (float)v[i];
+            }
+            for (uint32_t i = 0; i < SD_HD; ++i) q[i] = ctx[i];
+        }
+    }
+    s->prof.attn += TICKS_READ() - t0;
+}
+#endif
+
+static float sd_silu(float x)
+{
+    return x >= 0.0f ? x / (1.0f + expf(-x)) : x * expf(x) / (1.0f + expf(x));
+}
+
+static const float *sd_lp(const sd_t *s, uint32_t layer)
+{
+    return s->params + (size_t)layer * SD_LP_SIZE;
+}
+
+#if T64_FALCON_INT16_MAMBA
+typedef int16_t sd_state_t;
+#elif defined(T64_FALCON_STATE_F32) /* native-only precision experiment: does not fit 8 MiB RDRAM */
+typedef float sd_state_t;
+#define SD_ST_LOAD(v) (v)
+#define SD_ST_STORE(f) (f)
+#else
+typedef uint16_t sd_state_t;
+#define SD_ST_LOAD(v) sd_bf16_f32(v)
+#define SD_ST_STORE(f) sd_f32_bf16(f)
+#endif
+
+/* One Mamba2 step for one position: causal conv (width 4, SiLU), selective-state update
+ * with bf16 state, y = (C.h + D*x) * silu(z). proj = in_proj output [z | x B C | dt]. */
+static void sd_mamba_step(sd_t *s, uint32_t L, const float *proj, float *y)
+{
+    uint32_t t0 = TICKS_READ();
+    const float *lp = sd_lp(s, L);
+    const float *conv_w = lp + SD_LP_CONV_W, *conv_b = lp + SD_LP_CONV_B;
+    const float *dt_bias = lp + SD_LP_DT_BIAS, *A = lp + SD_LP_A, *D = lp + SD_LP_D;
+    const float *z = proj, *xbc = proj + SD_SSM_DIM, *dt = proj + SD_SSM_DIM + SD_CONV_DIM;
+    float *cs = s->conv + (size_t)L * SD_CONV_DIM * (SD_CONV_K - 1u);
+    float xc[SD_CONV_DIM];
+    for (uint32_t c = 0; c < SD_CONV_DIM; ++c) {
+        const float *w = conv_w + c * SD_CONV_K;
+        float *h = cs + c * (SD_CONV_K - 1u);
+        float in = xbc[c];
+        float acc = conv_b[c] + w[0] * h[0] + w[1] * h[1] + w[2] * h[2] + w[3] * in;
+        h[0] = h[1]; h[1] = h[2]; h[2] = in;
+        xc[c] = sd_silu(acc);
+    }
+    const float *x = xc, *B = xc + SD_SSM_DIM, *C = xc + SD_SSM_DIM + SD_SSM_N;
+#if T64_FALCON_INT16_MAMBA
+    float maxB = 0.0f;
+    for (uint32_t n = 0; n < SD_SSM_N; ++n) {
+        float ab = fabsf(B[n]);
+        if (ab > maxB) maxB = ab;
+    }
+    int16_t B_q15[SD_SSM_N];
+    if (maxB > 0.0f) {
+        float invB = 32767.0f / maxB;
+        for (uint32_t n = 0; n < SD_SSM_N; ++n) {
+            B_q15[n] = (int16_t)lrintf(B[n] * invB);
+        }
+    } else {
+        memset(B_q15, 0, sizeof(B_q15));
+    }
+
+    float maxC = 0.0f;
+    for (uint32_t n = 0; n < SD_SSM_N; ++n) {
+        float ac = fabsf(C[n]);
+        if (ac > maxC) maxC = ac;
+    }
+    int16_t C_q15[SD_SSM_N];
+    if (maxC > 0.0f) {
+        float invC = 16383.0f / maxC;
+        for (uint32_t n = 0; n < SD_SSM_N; ++n) {
+            C_q15[n] = (int16_t)lrintf(C[n] * invC);
+        }
+    } else {
+        memset(C_q15, 0, sizeof(C_q15));
+    }
+
+    int16_t *st = (int16_t *)s->ssm + (size_t)L * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N;
+    float *scales = s->ssm_scale + (size_t)L * SD_SSM_HEADS * SD_SSM_HD;
+
+#ifndef T64_NATIVE_SMOL
+    /* Copy B_q15 and C_q15 into uncached DMA buffer */
+    memcpy(s->mamba_bc, B_q15, SD_SSM_N * sizeof(int16_t));
+    memcpy(s->mamba_bc + SD_SSM_N, C_q15, SD_SSM_N * sizeof(int16_t));
+
+    /* Precompute r and c parameters for all 768 rows */
+    for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        float d = dt[hd] + dt_bias[hd];
+        float dth = d > 20.0f ? d : log1pf(expf(d));
+        float dA = expf(A[hd] * dth);
+        for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
+            uint32_t row = hd * SD_SSM_HD + p;
+            float xv = x[row], dtx = dth * xv;
+            float m_prev = scales[row];
+            float m_next = dA * m_prev + fabsf(dtx) * maxB;
+            int16_t r_q15 = 0, c_q15 = 0;
+            if (m_next > 1e-12f) {
+                float r = (dA * m_prev) / m_next;
+                float c = (maxB > 0.0f) ? (dtx * maxB) / m_next : 0.0f;
+                r_q15 = (int16_t)lrintf(r * 32767.0f);
+                c_q15 = (int16_t)lrintf(c * 32767.0f);
+                scales[row] = m_next;
+            } else {
+                scales[row] = 0.0f;
+            }
+            s->mamba_rc[row * 2u + 0u] = r_q15;
+            s->mamba_rc[row * 2u + 1u] = c_q15;
+        }
+    }
+
+    /* Submit layer Mamba scan to RSP */
+    mamba_scan_submit(st, s->mamba_bc, s->mamba_rc, s->mamba_dots, SD_SSM_HEADS * SD_SSM_HD);
+    rspq_wait();
+
+    /* Apply dot scaling, residual skip, and silu gate on CPU */
+    for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
+            uint32_t row = hd * SD_SSM_HD + p;
+            float xv = x[row];
+            float m_next = scales[row];
+            float acc = 0.0f;
+            if (m_next > 1e-12f) {
+                acc = (float)s->mamba_dots[row] * (m_next * maxC / (32767.0f * 16383.0f));
+            }
+            y[row] = (acc + D[hd] * xv) * sd_silu(z[row]);
+        }
+    }
+#else
+    for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        float d = dt[hd] + dt_bias[hd];
+        float dth = d > 20.0f ? d : log1pf(expf(d));
+        float dA = expf(A[hd] * dth);
+        for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
+            uint32_t row = hd * SD_SSM_HD + p;
+            float xv = x[row], dtx = dth * xv;
+            float m_prev = scales[row];
+            float m_next = dA * m_prev + fabsf(dtx) * maxB;
+            float acc = 0.0f;
+
+            if (m_next > 1e-12f) {
+                float r = (dA * m_prev) / m_next;
+                float c = (maxB > 0.0f) ? (dtx * maxB) / m_next : 0.0f;
+                int32_t r_q15 = (int32_t)lrintf(r * 32767.0f);
+                int32_t c_q15 = (int32_t)lrintf(c * 32767.0f);
+
+                int32_t dot_int = 0;
+                for (uint32_t n = 0; n < SD_SSM_N; ++n) {
+                    int32_t val = ((int32_t)st[n] * r_q15 + (int32_t)B_q15[n] * c_q15 + 0x4000) >> 15;
+                    if (val > 32767) val = 32767;
+                    else if (val < -32768) val = -32768;
+                    st[n] = (int16_t)val;
+                    dot_int += (int32_t)st[n] * (int32_t)C_q15[n];
+                }
+                scales[row] = m_next;
+                acc = (float)dot_int * (m_next * maxC / (32767.0f * 16383.0f));
+            } else {
+                for (uint32_t n = 0; n < SD_SSM_N; ++n) st[n] = 0;
+                scales[row] = 0.0f;
+            }
+
+            st += SD_SSM_N;
+            y[row] = (acc + D[hd] * xv) * sd_silu(z[row]);
+        }
+    }
+#endif
+#else
+    sd_state_t *st = (sd_state_t *)s->ssm + (size_t)L * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N;
+    for (uint32_t hd = 0; hd < SD_SSM_HEADS; ++hd) {
+        float d = dt[hd] + dt_bias[hd];
+        float dth = d > 20.0f ? d : log1pf(expf(d));
+        float dA = expf(A[hd] * dth);
+        for (uint32_t p = 0; p < SD_SSM_HD; ++p) {
+            float xv = x[hd * SD_SSM_HD + p], dtx = dth * xv, acc = 0.0f;
+            for (uint32_t n = 0; n < SD_SSM_N; ++n) {
+                float sv = SD_ST_LOAD(st[n]) * dA + dtx * B[n];
+                st[n] = SD_ST_STORE(sv);
+                acc += sv * C[n];
+            }
+            st += SD_SSM_N;
+            y[hd * SD_SSM_HD + p] = (acc + D[hd] * xv) * sd_silu(z[hd * SD_SSM_HD + p]);
+        }
+    }
+#endif
+    s->prof.attn += TICKS_READ() - t0;
+}
+
+static void sd_norm_quant(sd_t *s, const float *w, uint32_t P)
+{
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t p = 0; p < P; ++p) {
+        sd_rms_norm(s->h + (size_t)p * SD_HID, s->xn, w, s->eps);
+        s->prof.norm += TICKS_READ() - t0;
+        sd_quantize(s, s->xn, SD_HID, p);
+        t0 = TICKS_READ();
+    }
+}
+
+static bool sd_run_layer(sd_t *s, uint32_t L, uint32_t P, uint32_t pos0)
+{
+    const float *lp = sd_lp(s, L);
+#if T64_LOOKAHEAD_QKV || T64_LOOKAHEAD_MAMBA_OVERLAP || T64_LOOKAHEAD_FFN
+    if (P == 1) {
+        sd_norm_quant(s, lp + SD_LP_LN_IN, 1);
+        if (!sd_project(s, sd_tensor(s, L, SD_IN), 1, s->proj)) return false;
+
+#if T64_LOOKAHEAD_MAMBA_OVERLAP && T64_LOOKAHEAD_QKV
+        /* Lookahead: Submit SD_Q to RSP into dots buffer 0 */
+        const sd_tensor_t *T_q = sd_tensor(s, L, SD_Q);
+        const uint8_t *w_q = sd_slab_acquire(s, (uint32_t)(T_q - s->tensors), 0);
+        uint32_t meta_q_bytes = (T_q->cols / SD_GROUP) * T_q->slab_rows * 4u;
+        memcpy(s->meta_hold, w_q + T_q->code_bytes, meta_q_bytes);
+        sd_syncpoint_t sync_q = sd_gemv_slab_submit_async(s, T_q, w_q, 0, 0);
+
+        /* Concurrently evaluate Mamba causal conv and bounding scale parameters on CPU */
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+
+        /* Submit SD_K to RSP into dots buffer 1 */
+        const sd_tensor_t *T_k = sd_tensor(s, L, SD_K);
+        const uint8_t *w_k = sd_slab_acquire(s, (uint32_t)(T_k - s->tensors), 0);
+        sd_syncpoint_t sync_k = sd_gemv_slab_submit_async(s, T_k, w_k, 0, 1);
+
+        /* While RSP computes SD_K in dots buf 1, CPU finishes SD_Q epilogue from dots buf 0 */
+        sd_gemv_slab_finish_async(s, T_q, s->meta_hold, 0, 0, sync_q, s->q);
+
+        /* Now copy SD_K metadata to meta_hold (w_k in slab[1] is intact) */
+        uint32_t meta_k_bytes = (T_k->cols / SD_GROUP) * T_k->slab_rows * 4u;
+        memcpy(s->meta_hold, w_k + T_k->code_bytes, meta_k_bytes);
+
+        /* Submit SD_V to RSP into dots buffer 0 */
+        const sd_tensor_t *T_v = sd_tensor(s, L, SD_V);
+        const uint8_t *w_v = sd_slab_acquire(s, (uint32_t)(T_v - s->tensors), 0);
+        sd_syncpoint_t sync_v = sd_gemv_slab_submit_async(s, T_v, w_v, 0, 0);
+
+        /* While RSP computes SD_V in dots buf 0, CPU finishes SD_K epilogue from dots buf 1 */
+        sd_gemv_slab_finish_async(s, T_k, s->meta_hold, 0, 1, sync_k, s->kb);
+
+        /* CPU finishes SD_V epilogue from dots buf 0 */
+        const uint32_t *meta_v = (const uint32_t *)(w_v + T_v->code_bytes);
+        sd_gemv_slab_finish_async(s, T_v, meta_v, 0, 0, sync_v, s->vb);
+#elif T64_LOOKAHEAD_MAMBA_OVERLAP
+        /* Overlap SD_Q with Mamba, sequential K and V */
+        const sd_tensor_t *T_q = sd_tensor(s, L, SD_Q);
+        const uint8_t *w_q = sd_slab_acquire(s, (uint32_t)(T_q - s->tensors), 0);
+        uint32_t meta_q_bytes = (T_q->cols / SD_GROUP) * T_q->slab_rows * 4u;
+        memcpy(s->meta_hold, w_q + T_q->code_bytes, meta_q_bytes);
+        sd_syncpoint_t sync_q = sd_gemv_slab_submit_async(s, T_q, w_q, 0, 0);
+
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+        sd_gemv_slab_finish_async(s, T_q, s->meta_hold, 0, 0, sync_q, s->q);
+
+        if (!sd_project(s, sd_tensor(s, L, SD_K), 1, s->kb) ||
+            !sd_project(s, sd_tensor(s, L, SD_V), 1, s->vb)) return false;
+#elif T64_LOOKAHEAD_QKV
+        /* Sequential Mamba, lookahead Q, K, V */
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+
+        const sd_tensor_t *T_q = sd_tensor(s, L, SD_Q);
+        const uint8_t *w_q = sd_slab_acquire(s, (uint32_t)(T_q - s->tensors), 0);
+        uint32_t meta_q_bytes = (T_q->cols / SD_GROUP) * T_q->slab_rows * 4u;
+        memcpy(s->meta_hold, w_q + T_q->code_bytes, meta_q_bytes);
+        sd_syncpoint_t sync_q = sd_gemv_slab_submit_async(s, T_q, w_q, 0, 0);
+
+        const sd_tensor_t *T_k = sd_tensor(s, L, SD_K);
+        const uint8_t *w_k = sd_slab_acquire(s, (uint32_t)(T_k - s->tensors), 0);
+        sd_syncpoint_t sync_k = sd_gemv_slab_submit_async(s, T_k, w_k, 0, 1);
+
+        sd_gemv_slab_finish_async(s, T_q, s->meta_hold, 0, 0, sync_q, s->q);
+
+        uint32_t meta_k_bytes = (T_k->cols / SD_GROUP) * T_k->slab_rows * 4u;
+        memcpy(s->meta_hold, w_k + T_k->code_bytes, meta_k_bytes);
+
+        const sd_tensor_t *T_v = sd_tensor(s, L, SD_V);
+        const uint8_t *w_v = sd_slab_acquire(s, (uint32_t)(T_v - s->tensors), 0);
+        sd_syncpoint_t sync_v = sd_gemv_slab_submit_async(s, T_v, w_v, 0, 0);
+
+        sd_gemv_slab_finish_async(s, T_k, s->meta_hold, 0, 1, sync_k, s->kb);
+
+        const uint32_t *meta_v = (const uint32_t *)(w_v + T_v->code_bytes);
+        sd_gemv_slab_finish_async(s, T_v, meta_v, 0, 0, sync_v, s->vb);
+#else
+        /* Neither MAMBA_OVERLAP nor QKV */
+        sd_mamba_step(s, L, s->proj, s->proj + SD_SSM_DIM);
+        if (!sd_project(s, sd_tensor(s, L, SD_Q), 1, s->q) ||
+            !sd_project(s, sd_tensor(s, L, SD_K), 1, s->kb) ||
+            !sd_project(s, sd_tensor(s, L, SD_V), 1, s->vb)) return false;
+#endif
+
+        /* GQA attention: RoPE, KV cache update, causal attention */
+        uint32_t t0 = TICKS_READ();
+        uint32_t pos = pos0;
+        sd_rope(s, s->q, pos, SD_QH);
+        sd_rope(s, s->kb, pos, SD_KVH);
+        sd_kv_store(s, L, 0, pos, s->kb);
+        sd_kv_store(s, L, 1, pos, s->vb);
+        s->prof.attn += TICKS_READ() - t0;
+        sd_attention(s, L, 1, pos0);
+
+        sd_quantize(s, s->q, SD_HID, 0);
+        if (!sd_project(s, sd_tensor(s, L, SD_O), 1, s->q)) return false;
+        for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+
+        sd_quantize(s, s->proj + SD_SSM_DIM, SD_SSM_DIM, 0);
+        if (!sd_project(s, sd_tensor(s, L, SD_OUT), 1, s->q)) return false;
+        for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+
+        sd_norm_quant(s, lp + SD_LP_LN_FF, 1);
+
+#if T64_LOOKAHEAD_FFN
+        /* Lookahead: Submit SD_GATE into dots buf 0, SD_UP into dots buf 1 */
+        const sd_tensor_t *T_gate = sd_tensor(s, L, SD_GATE);
+        const uint8_t *w_gate = sd_slab_acquire(s, (uint32_t)(T_gate - s->tensors), 0);
+        uint32_t meta_gate_bytes = (T_gate->cols / SD_GROUP) * T_gate->slab_rows * 4u;
+        memcpy(s->meta_hold, w_gate + T_gate->code_bytes, meta_gate_bytes);
+        sd_syncpoint_t sync_gate = sd_gemv_slab_submit_async(s, T_gate, w_gate, 0, 0);
+
+        const sd_tensor_t *T_up = sd_tensor(s, L, SD_UP);
+        const uint8_t *w_up = sd_slab_acquire(s, (uint32_t)(T_up - s->tensors), 0);
+        sd_syncpoint_t sync_up = sd_gemv_slab_submit_async(s, T_up, w_up, 0, 1);
+
+        /* While RSP computes SD_UP in dots buf 1, CPU finishes SD_GATE epilogue from dots buf 0 */
+        sd_gemv_slab_finish_async(s, T_gate, s->meta_hold, 0, 0, sync_gate, s->gate);
+
+        /* CPU finishes SD_UP epilogue from dots buf 1 */
+        const uint32_t *meta_up = (const uint32_t *)(w_up + T_up->code_bytes);
+        sd_gemv_slab_finish_async(s, T_up, meta_up, 0, 1, sync_up, s->up);
+#else
+        if (!sd_project(s, sd_tensor(s, L, SD_GATE), 1, s->gate) ||
+            !sd_project(s, sd_tensor(s, L, SD_UP), 1, s->up)) return false;
+#endif
+
+        t0 = TICKS_READ();
+        for (size_t i = 0; i < SD_FFN; ++i)
+            s->gate[i] = sd_silu(s->gate[i]) * s->up[i];
+        s->prof.norm += TICKS_READ() - t0;
+
+        sd_quantize(s, s->gate, SD_FFN, 0);
+        if (!sd_project(s, sd_tensor(s, L, SD_DOWN), 1, s->q)) return false;
+        for (size_t i = 0; i < SD_HID; ++i) s->h[i] += s->q[i];
+        return true;
+    }
+#endif
+    sd_norm_quant(s, lp + SD_LP_LN_IN, P);
+    if (!sd_project(s, sd_tensor(s, L, SD_IN), P, s->proj)) return false;
+
+    /* Mamba2 mixer: sequential over positions (state recurrence).
+     * Executed immediately while s->proj is hot in VR4300 D-cache.
+     * Output y is written into the upper half of s->proj (offset SD_SSM_DIM),
+     * safe because xbc was already consumed into local conv history/buffer. */
+    for (uint32_t p = 0; p < P; ++p)
+        sd_mamba_step(s, L, s->proj + (size_t)p * SD_PROJ,
+            s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM);
+
+    if (!sd_project(s, sd_tensor(s, L, SD_Q), P, s->q) ||
+        !sd_project(s, sd_tensor(s, L, SD_K), P, s->kb) ||
+        !sd_project(s, sd_tensor(s, L, SD_V), P, s->vb))
+        return false;
+
+    /* GQA attention: RoPE, KV cache update, causal attention (result replaces q). */
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t p = 0; p < P; ++p) {
+        uint32_t pos = pos0 + p;
+        sd_rope(s, s->q + (size_t)p * SD_HID, pos, SD_QH);
+        sd_rope(s, s->kb + (size_t)p * SD_KVW, pos, SD_KVH);
+        sd_kv_store(s, L, 0, pos, s->kb + (size_t)p * SD_KVW);
+        sd_kv_store(s, L, 1, pos, s->vb + (size_t)p * SD_KVW);
+    }
+    s->prof.attn += TICKS_READ() - t0;
+    sd_attention(s, L, P, pos0);
+
+    for (uint32_t p = 0; p < P; ++p)
+        sd_quantize(s, s->q + (size_t)p * SD_HID, SD_HID, p);
+    if (!sd_project(s, sd_tensor(s, L, SD_O), P, s->q)) return false;
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    for (uint32_t p = 0; p < P; ++p)
+        sd_quantize(s, s->proj + (size_t)p * SD_PROJ + SD_SSM_DIM, SD_SSM_DIM, p);
+    if (!sd_project(s, sd_tensor(s, L, SD_OUT), P, s->q)) return false;
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+
+    sd_norm_quant(s, lp + SD_LP_LN_FF, P);
+    if (!sd_project(s, sd_tensor(s, L, SD_GATE), P, s->gate) ||
+        !sd_project(s, sd_tensor(s, L, SD_UP), P, s->up))
+        return false;
+    t0 = TICKS_READ();
+    for (size_t i = 0; i < (size_t)P * SD_FFN; ++i)
+        s->gate[i] = sd_silu(s->gate[i]) * s->up[i];
+    s->prof.norm += TICKS_READ() - t0;
+    for (uint32_t p = 0; p < P; ++p)
+        sd_quantize(s, s->gate + (size_t)p * SD_FFN, SD_FFN, p);
+    if (!sd_project(s, sd_tensor(s, L, SD_DOWN), P, s->q)) return false;
+    for (size_t i = 0; i < (size_t)P * SD_HID; ++i) s->h[i] += s->q[i];
+    return true;
+}
+
+/* h[p] = embedding row of token (dequantized g64 affine INT4). Codes live in the
+ * rows-in-lanes block layout: the 8-row block holds 16 vectors of 8 u16 lanes. */
+static bool sd_embed(sd_t *s, uint32_t token, float *out)
+{
+    const sd_tensor_t *T = &s->tensors[0];
+    if (token >= SD_VOCAB) return false;
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (s->inv_perm) token = (uint32_t)s->inv_perm[token];
+#endif
+    uint32_t slab = token / T->slab_rows, row = token % T->slab_rows;
+    uint32_t groups = T->cols / SD_GROUP;
+    uint32_t base = T->offset + slab * T->slab_bytes;
+    uint32_t meta[16] __attribute__((aligned(16)));
+    uint8_t blk[256] __attribute__((aligned(16)));
+    for (uint32_t g = 0; g < groups; ++g)
+        if (!sd_rom_read(s, base + T->code_bytes + (g * T->slab_rows + row) * 4u, &meta[g], 4u))
+            return false;
+    for (uint32_t g = 0; g < groups; ++g) {
+        if (!sd_rom_read(s, base + g * T->slab_rows * 32u + (row >> 3) * 256u, blk, 256u))
+            return false;
+        uint32_t m = SD_META(meta[g]);
+        float scale = sd_bits_f32(m & 0xFFFF0000u), bias = sd_bits_f32(m << 16);
+        for (uint32_t j = 0; j < 16u; ++j) {
+            const uint8_t *lane = blk + j * 16u + (row & 7u) * 2u;
+            uint32_t word = ((uint32_t)lane[0] << 8) | lane[1];
+            for (uint32_t k = 0; k < 4u; ++k)
+                out[g * SD_GROUP + 4u * j + k] = scale * (float)((word >> (4u * k)) & 0xFu) + bias;
+        }
+    }
+    return true;
+}
+
+/* Final norm + tied vocabulary projection of h[last]; greedy token choice. */
+#if T64_FALCON_VOCAB_SHORTLIST
+static bool sd_init_centroids(sd_t *s)
+{
+    const sd_tensor_t *T = &s->tensors[0];
+    const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
+    const uint32_t total_floats = T->slab_count * T->cols;
+
+    /* Load permutation tables if available */
+    s->perm = NULL;
+    s->inv_perm = NULL;
+    const char *perm_paths[] = {
+        "falcon_vocab_permutation.bin",
+        "data/falcon_vocab_permutation.bin",
+        "../../data/falcon_vocab_permutation.bin",
+        NULL
+    };
+    for (int i = 0; perm_paths[i]; ++i) {
+        FILE *f_perm = fopen(perm_paths[i], "rb");
+        if (f_perm) {
+            s->perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+            s->inv_perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+            if (s->perm && s->inv_perm) {
+                fread(s->perm, sizeof(uint16_t), SD_VOCAB, f_perm);
+                fread(s->inv_perm, sizeof(uint16_t), SD_VOCAB, f_perm);
+            }
+            fclose(f_perm);
+            break;
+        }
+    }
+    if (!s->inv_perm) {
+        const char *inv_paths[] = {
+            "falcon_vocab_inv_perm.bin",
+            "data/falcon_vocab_inv_perm.bin",
+            "../../data/falcon_vocab_inv_perm.bin",
+            NULL
+        };
+        for (int i = 0; inv_paths[i]; ++i) {
+            FILE *f_inv = fopen(inv_paths[i], "rb");
+            if (f_inv) {
+                s->inv_perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+                s->perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+                if (s->inv_perm && s->perm) {
+                    fread(s->inv_perm, sizeof(uint16_t), SD_VOCAB, f_inv);
+                    for (uint32_t t = 0; t < SD_VOCAB; ++t) {
+                        s->perm[s->inv_perm[t]] = (uint16_t)t;
+                    }
+                }
+                fclose(f_inv);
+                break;
+            }
+        }
+    }
+
+    /* 1. Try sidecar file if available */
+    const char *sidecar_paths[] = {
+        "falcon_vocab_centroids.bin",
+        "data/falcon_vocab_centroids.bin",
+        "../../data/falcon_vocab_centroids.bin",
+        NULL
+    };
+    for (int i = 0; sidecar_paths[i]; ++i) {
+        FILE *f_sidecar = fopen(sidecar_paths[i], "rb");
+        if (f_sidecar) {
+            size_t n = fread(s->centroids, sizeof(float), total_floats, f_sidecar);
+            fclose(f_sidecar);
+            if (n == total_floats) return true;
+        }
+    }
+
+    /* 2. Compute block-mean centroids from pack at load time */
+    uint8_t *slab = s->slab[0];
+    for (uint32_t slab_idx = 0; slab_idx < T->slab_count; ++slab_idx) {
+        if (!sd_rom_read(s, T->offset + slab_idx * T->slab_bytes, slab, T->slab_bytes))
+            return false;
+        float *c = s->centroids + (size_t)slab_idx * T->cols;
+        for (uint32_t i = 0; i < T->cols; ++i) c[i] = 0.0f;
+        const uint32_t *meta = (const uint32_t *)(slab + T->code_bytes);
+        for (uint32_t r = 0; r < S; ++r) {
+            for (uint32_t g = 0; g < groups; ++g) {
+                uint32_t m = SD_META(meta[g * S + r]);
+                float scale = sd_bits_f32(m & 0xFFFF0000u);
+                float bias = sd_bits_f32(m << 16);
+                const uint8_t *blk = slab + (size_t)g * S * 32u + (size_t)(r >> 3) * 256u;
+                uint32_t row_rem = r & 7u;
+                for (uint32_t j = 0; j < 16u; ++j) {
+                    const uint8_t *lane = blk + j * 16u + row_rem * 2u;
+                    uint32_t word = ((uint32_t)lane[0] << 8) | lane[1];
+                    for (uint32_t k = 0; k < 4u; ++k) {
+                        uint32_t code = (word >> (4u * k)) & 0xFu;
+                        c[g * SD_GROUP + 4u * j + k] += scale * (float)code + bias;
+                    }
+                }
+            }
+        }
+        float inv_rows = 1.0f / (float)S;
+        for (uint32_t i = 0; i < T->cols; ++i) c[i] *= inv_rows;
+    }
+    s->prof.bytes = 0;
+    return true;
+}
+#endif
+
+static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *logit)
+{
+    const sd_tensor_t *T = &s->tensors[0];
+    sd_rms_norm(hlast, s->xn, s->params + (size_t)SD_LAYERS * SD_LP_SIZE, s->eps);
+    {
+        static int dump_cnt = 0;
+        if (dump_cnt < 24) {
+            FILE *f_dump = fopen("/tmp/golden_xn.bin", dump_cnt == 0 ? "wb" : "ab");
+            if (f_dump) {
+                fwrite(s->xn, sizeof(float), SD_HID, f_dump);
+                fclose(f_dump);
+            }
+            dump_cnt++;
+        }
+    }
+    sd_quantize(s, s->xn, SD_HID, 0);
+    float *out = s->logits; /* scratch: one slab of logits */
+    float best = -INFINITY;
+    uint32_t best_id = 0;
+
+#if !T64_FALCON_VOCAB_SHORTLIST
+#if T64_LOOKAHEAD_HEAD
+    uint32_t pin = s->pin_slabs;
+    if (pin > T->slab_count) pin = T->slab_count;
+
+    if (pin > 0) {
+        uint32_t buf = 0;
+        const uint8_t *w_cur = s->pin;
+        uint32_t meta_bytes = (T->cols / SD_GROUP) * T->slab_rows * 4u;
+        memcpy(s->meta_hold, w_cur + T->code_bytes, meta_bytes);
+        sd_syncpoint_t sync_cur = sd_gemv_slab_submit_async(s, T, w_cur, 0, buf);
+
+        for (uint32_t slab = 0; slab < pin; ++slab) {
+            uint32_t next_slab = slab + 1;
+            uint32_t next_buf = buf ^ 1u;
+            const uint8_t *w_next = NULL;
+            sd_syncpoint_t sync_next = 0;
+            if (next_slab < pin) {
+                w_next = s->pin + (size_t)next_slab * T->slab_bytes;
+                sync_next = sd_gemv_slab_submit_async(s, T, w_next, 0, next_buf);
+            }
+            sd_gemv_slab_finish_async(s, T, s->meta_hold, 0, buf, sync_cur, out);
+            for (uint32_t r = 0; r < T->slab_rows; ++r) {
+                float v = out[r];
+                if (!(v == v)) return false; /* NaN */
+                if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+            }
+            if (next_slab < pin) {
+                memcpy(s->meta_hold, w_next + T->code_bytes, meta_bytes);
+            }
+            sync_cur = sync_next;
+            buf = next_buf;
+        }
+    }
+
+    for (uint32_t slab = pin; slab < T->slab_count; ++slab) {
+        const uint8_t *w = sd_slab_acquire(s, 0, slab);
+        sd_gemv_slab(s, T, w, 0, out);
+        for (uint32_t r = 0; r < T->slab_rows; ++r) {
+            float v = out[r];
+            if (!(v == v)) return false; /* NaN */
+            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+        }
+    }
+#else
+    for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+        const uint8_t *w = sd_slab_acquire(s, 0, slab);
+        sd_gemv_slab(s, T, w, 0, out);
+        for (uint32_t r = 0; r < T->slab_rows; ++r) {
+            float v = out[r];
+            if (!(v == v)) return false; /* NaN */
+            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+        }
+    }
+#endif
+#else
+    /* 1. Evaluate resident pinned slabs from RDRAM (0 ROM DMA bytes) */
+    for (uint32_t slab = 0; slab < s->pin_slabs; ++slab) {
+        const uint8_t *w = s->pin + (size_t)slab * T->slab_bytes;
+        sd_gemv_slab(s, T, w, 0, out);
+        for (uint32_t r = 0; r < T->slab_rows; ++r) {
+            float v = out[r];
+            if (!(v == v)) return false; /* NaN */
+            if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+        }
+    }
+
+    /* 2. Cheaply score centroid blocks for unpinned slabs */
+    uint32_t unpinned_count = T->slab_count > s->pin_slabs ? T->slab_count - s->pin_slabs : 0u;
+    uint32_t K = T64_FALCON_VOCAB_K;
+#if defined(T64_NATIVE_SMOL) || defined(T64_NATIVE_FALCON)
+    const char *k_env = getenv("T64_VOCAB_K");
+    if (k_env) K = (uint32_t)atoi(k_env);
+#endif
+    if (K > unpinned_count) K = unpinned_count;
+
+    if (K > 0) {
+        typedef struct {
+            float score;
+            uint32_t slab;
+        } sd_slab_score_t;
+        sd_slab_score_t scores[32];
+        for (uint32_t i = 0; i < unpinned_count; ++i) {
+            uint32_t slab = s->pin_slabs + i;
+            const float *c = s->centroids + (size_t)slab * T->cols;
+            float dot = 0.0f;
+            for (uint32_t j = 0; j < T->cols; ++j) {
+                dot += c[j] * s->xn[j];
+            }
+            scores[i].score = dot;
+            scores[i].slab = slab;
+        }
+
+        /* Sort unpinned slabs by centroid score descending */
+        for (uint32_t i = 1; i < unpinned_count; ++i) {
+            sd_slab_score_t tmp = scores[i];
+            uint32_t j = i;
+            while (j > 0 && scores[j - 1].score < tmp.score) {
+                scores[j] = scores[j - 1];
+                --j;
+            }
+            scores[j] = tmp;
+        }
+
+        /* Sort top-K selected slabs by slab index ascending for sequential ROM streaming */
+        uint32_t chosen[32];
+        for (uint32_t i = 0; i < K; ++i) chosen[i] = scores[i].slab;
+        for (uint32_t i = 1; i < K; ++i) {
+            uint32_t tmp = chosen[i];
+            uint32_t j = i;
+            while (j > 0 && chosen[j - 1] > tmp) {
+                chosen[j] = chosen[j - 1];
+                --j;
+            }
+            chosen[j] = tmp;
+        }
+
+        /* Stream and run GEMV on top-K slabs using double-buffering */
+        sd_fetch_start_explicit(s, 0, chosen[0], 0);
+        for (uint32_t k = 0; k < K; ++k) {
+            uint32_t cur = k & 1u;
+            sd_now64();
+            uint32_t t0 = TICKS_READ();
+            sd_stream_wait();
+            s->prof.dma += TICKS_READ() - t0;
+            if (k + 1 < K) {
+                sd_fetch_start_explicit(s, 0, chosen[k + 1], cur ^ 1u);
+            } else {
+                /* Last slab: prefetch layer 0 tensor 1 slab 0 for next token */
+                s->fetch.t = 1u;
+                s->fetch.slab = 0u;
+                sd_fetch_start(s, cur ^ 1u);
+            }
+            const uint8_t *w = s->slab[cur];
+            sd_gemv_slab(s, T, w, 0, out);
+            uint32_t slab = chosen[k];
+            for (uint32_t r = 0; r < T->slab_rows; ++r) {
+                float v = out[r];
+                if (!(v == v)) return false; /* NaN */
+                if (v > best) { best = v; best_id = slab * T->slab_rows + r; }
+            }
+        }
+    } else {
+        /* K == 0: no unpinned slabs streamed. Prefetch layer 0 tensor 1 slab 0 */
+        s->fetch.t = 1u;
+        s->fetch.slab = 0u;
+        sd_fetch_start(s, 0);
+    }
+#endif
+
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (s->perm && best_id < SD_VOCAB) best_id = (uint32_t)s->perm[best_id];
+#endif
+
+    *token = best_id;
+    *logit = best;
+    return true;
+}
+
+/* ---- model load --------------------------------------------------------- */
+
+static bool sd_load(sd_t *s)
+{
+    int fs = benchmark_dfs_init();
+    int rom_bytes = dfs_rom_size(SD_FILE);
+    if (fs != DFS_ESUCCESS || rom_bytes < 256) {
+        sd_log_err("missing_pack", (uint32_t)rom_bytes);
+        return false;
+    }
+    int handle = dfs_open(SD_FILE);
+    if (handle < 0) { sd_log_err("open_failed", (uint32_t)handle); return false; }
+    s->rom = (uint32_t)handle;
+#if !defined(T64_NATIVE_SMOL) && (T64_SMOL_PI_PWD >= 0 || T64_SMOL_PI_RLS >= 0)
+    /* PI_BSD_DOM1_PWD / RLS. Faster-than-header timings are not validated on physical
+     * consoles or flashcarts; this only changes what the emulator's PI model does. */
+    if (T64_SMOL_PI_PWD >= 0) *(volatile uint32_t *)0xA4600018 = (uint32_t)T64_SMOL_PI_PWD;
+    if (T64_SMOL_PI_RLS >= 0) *(volatile uint32_t *)0xA4600020 = (uint32_t)T64_SMOL_PI_RLS;
+#endif
+    sd_pi_base = (dfs_rom_addr(SD_FILE) | 0x10000000u) & 0x1FFFFFFFu;
+    uint8_t *hdr = sd_alloc(256);
+    if (!hdr || dfs_read(hdr, 1, 256, s->rom) != 256 ||
+        memcmp(hdr, SD_FILE_MAGIC, 8) != 0 || sd_be32(hdr + 8) != 1u) {
+        sd_log_err("bad_header", 0);
+        return false;
+    }
+    uint32_t total = sd_be32(hdr + 12), vocab = sd_be32(hdr + 16);
+    uint32_t hidden = sd_be32(hdr + 20), layers = sd_be32(hdr + 24);
+    uint32_t ffn = sd_be32(hdr + 28), qh = sd_be32(hdr + 32), kvh = sd_be32(hdr + 36);
+    uint32_t hd = sd_be32(hdr + 40), group = sd_be32(hdr + 44), slab_rows = sd_be32(hdr + 48);
+    uint32_t dir_off = sd_be32(hdr + 52), tcount = sd_be32(hdr + 56);
+    uint32_t params_off = sd_be32(hdr + 60);
+    s->tok_off = sd_be32(hdr + 64);
+    s->prompt_off = sd_be32(hdr + 72);
+    s->prompt_count = sd_be32(hdr + 76);
+    s->eos0 = sd_be32(hdr + 80);
+    s->eos1 = sd_be32(hdr + 84);
+    uint32_t d_ssm = sd_be32(hdr + 92), heads = sd_be32(hdr + 96);
+    uint32_t hd_ssm = sd_be32(hdr + 100), d_state = sd_be32(hdr + 104), conv_k = sd_be32(hdr + 108);
+    s->rope_theta = sd_bits_f32(sd_be32(hdr + 112));
+    s->eps = sd_bits_f32(sd_be32(hdr + 116));
+    s->vocab = vocab;
+    if ((int)total != rom_bytes || vocab != SD_VOCAB || hidden != SD_HID ||
+        layers != SD_LAYERS || ffn != SD_FFN || qh != SD_QH || kvh != SD_KVH ||
+        hd != SD_HD || group != SD_GROUP || slab_rows != SD_SLAB_ROWS ||
+        tcount != SD_TENSORS || s->prompt_count == 0 || s->prompt_count > 16u ||
+        d_ssm != SD_SSM_DIM || heads != SD_SSM_HEADS || hd_ssm != SD_SSM_HD ||
+        d_state != SD_SSM_N || conv_k != SD_CONV_K) {
+        sd_log_err("unexpected_dimensions", total);
+        return false;
+    }
+    uint8_t *dir = sd_alloc(SD_TENSORS * 32u);
+    if (!dir || !sd_rom_read(s, dir_off, dir, SD_TENSORS * 32u)) return false;
+    for (uint32_t i = 0; i < SD_TENSORS; ++i) {
+        const uint8_t *r = dir + i * 32u;
+        sd_tensor_t *T = &s->tensors[i];
+        T->rows = sd_be32(r); T->cols = sd_be32(r + 4); T->slab_rows = sd_be32(r + 8);
+        T->slab_count = sd_be32(r + 12); T->offset = sd_be32(r + 16);
+        T->slab_bytes = sd_be32(r + 20); T->code_bytes = sd_be32(r + 24);
+        T->true_rows = sd_be32(r + 28);
+        uint32_t groups = T->cols / SD_GROUP;
+        if (T->slab_rows == 0 || T->slab_rows > SD_SLAB_ROWS || T->slab_rows % 32u ||
+            T->rows != T->slab_rows * T->slab_count || T->cols % SD_GROUP ||
+            groups > SD_MAX_GROUPS || groups * T->slab_rows > SD_DOTS ||
+            T->slab_bytes > SD_SLAB_BYTES || SD_EPI_TILE == 0 || T->slab_rows % SD_EPI_TILE ||
+            T->code_bytes != groups * T->slab_rows * 32u ||
+            T->slab_bytes != T->code_bytes + groups * T->slab_rows * 4u ||
+            (uint64_t)T->offset + (uint64_t)T->slab_bytes * T->slab_count > total) {
+            sd_log_err("bad_tensor_entry", i);
+            return false;
+        }
+    }
+    free(dir);
+    uint32_t param_count = SD_LAYERS * SD_LP_SIZE + SD_HID;
+    uint8_t *raw = sd_alloc(param_count * 4u);
+    s->params = sd_alloc(param_count * sizeof(float));
+    if (!raw || !s->params || !sd_rom_read(s, params_off, raw, param_count * 4u))
+        return false;
+    for (uint32_t i = 0; i < param_count; ++i) s->params[i] = sd_bits_f32(sd_be32(raw + i * 4u));
+    free(raw);
+    free(hdr);
+
+    /* longest prompt determines the prefill batch size */
+    uint8_t rec[SD_PROMPT_RECORD] __attribute__((aligned(16)));
+    for (uint32_t i = 0; i < s->prompt_count; ++i) {
+        if (!sd_rom_read(s, s->prompt_off + i * SD_PROMPT_RECORD, rec, SD_PROMPT_RECORD))
+            return false;
+        uint32_t n = sd_be32(rec + 48);
+        if (n == 0 || n > 64u || n >= T64_SMOL_MAX_CTX) { sd_log_err("bad_prompt", i); return false; }
+        if (n > T64_SMOL_PROMPT_TRUNC) n = T64_SMOL_PROMPT_TRUNC;
+        if (n > s->max_prompt) s->max_prompt = n;
+    }
+    if (s->max_prompt < 20u && T64_SMOL_PROMPT_TRUNC >= 20u) s->max_prompt = 20u;
+    return true;
+}
+
+static bool sd_allocate(sd_t *s)
+{
+    const size_t P = s->max_prompt;
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+    /* Isolate PI ring buffer in RDRAM Device 1 (Expansion Pak top) to eliminate
+     * row-buffer precharge conflicts with CPU/RSP working memory in Device 0. */
+    if (get_memory_size() >= 8u * 1024u * 1024u) {
+        s->slab[0] = (uint8_t *)(0x80000000u + get_memory_size() - 2u * SD_SLAB_BYTES);
+    } else {
+        s->slab[0] = sd_alloc(2u * SD_SLAB_BYTES);
+    }
+#else
+    s->slab[0] = sd_alloc(2u * SD_SLAB_BYTES); /* double buffer, or the PI ring */
+#endif
+    s->slab[1] = s->slab[0] + SD_SLAB_BYTES;
+    s->act = malloc_uncached(P * SD_SSM_DIM * sizeof(int16_t));
+#if T64_FALCON_BATCH_EPILOGUE
+    s->dots = sd_alloc(4u * SD_DOTS * sizeof(int32_t));
+#elif T64_ANY_LOOKAHEAD
+    s->dots = sd_alloc(2u * SD_DOTS * sizeof(int32_t));
+#else
+    s->dots = sd_alloc(SD_DOTS * sizeof(int32_t));
+#endif
+#if T64_ANY_LOOKAHEAD
+    s->meta_hold = sd_alloc(SD_DOTS * sizeof(uint32_t));
+    if (!s->meta_hold) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
+#endif
+    s->gsum = sd_alloc(P * SD_MAX_GROUPS * sizeof(int32_t));
+#if T64_FALCON_EPI_OPT
+    s->gsum_f32 = sd_alloc(P * SD_MAX_GROUPS * sizeof(float));
+#endif
+    s->ascale = sd_alloc(P * sizeof(float));
+    s->h = sd_alloc(P * SD_HID * sizeof(float));
+    s->q = sd_alloc(P * SD_HID * sizeof(float));
+    s->t = s->q;
+    s->kb = sd_alloc(P * SD_KVW * sizeof(float));
+    s->vb = sd_alloc(P * SD_KVW * sizeof(float));
+    s->proj = sd_alloc(P * SD_PROJ * sizeof(float));
+    s->gate = s->proj;
+    s->up = s->proj + P * SD_FFN;
+    s->ybuf = NULL;
+    s->logits = sd_alloc(1024u * sizeof(float));
+    s->xn = sd_alloc(SD_HID * sizeof(float));
+    s->conv = sd_alloc((size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
+    s->ssm = sd_alloc((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N * sizeof(sd_state_t));
+    s->kv = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVW);
+    s->kvs = sd_alloc((size_t)SD_LAYERS * 2u * T64_SMOL_MAX_CTX * SD_KVH * sizeof(float));
+    s->rope_cos = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
+    s->rope_sin = sd_alloc((size_t)T64_SMOL_MAX_CTX * (SD_HD / 2u) * sizeof(float));
+#if T64_FALCON_INT16_MAMBA
+    s->ssm_scale = sd_alloc((size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * sizeof(float));
+    if (!s->ssm_scale) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
+#ifndef T64_NATIVE_SMOL
+    s->mamba_bc = malloc_uncached(2u * SD_SSM_N * sizeof(int16_t));
+    s->mamba_rc = malloc_uncached(SD_SSM_HEADS * SD_SSM_HD * 2u * sizeof(int16_t));
+    s->mamba_dots = malloc_uncached(SD_SSM_HEADS * SD_SSM_HD * sizeof(int32_t));
+    if (!s->mamba_bc || !s->mamba_rc || !s->mamba_dots) {
+        sd_log_err("allocation_failed", (uint32_t)P);
+        return false;
+    }
+#endif
+#endif
+#if T64_FALCON_RSP_EPILOGUE
+#ifndef T64_NATIVE_SMOL
+    s->meta_planar = malloc_uncached(SD_DOTS * 2u * sizeof(int16_t));
+    if (!s->meta_planar) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
+#endif
+#endif
+#if T64_FALCON_VOCAB_SHORTLIST
+    s->centroids = sd_alloc((size_t)s->tensors[0].slab_count * s->tensors[0].cols * sizeof(float));
+    if (!s->centroids) { sd_log_err("allocation_failed", (uint32_t)P); return false; }
+#endif
+    if (!s->slab[0] || !s->slab[1] || !s->act || !s->dots || !s->gsum ||
+#if T64_FALCON_EPI_OPT
+        !s->gsum_f32 ||
+#endif
+        !s->ascale || !s->h ||
+        !s->q || !s->kb || !s->vb || !s->proj ||
+        !s->logits || !s->xn || !s->conv || !s->ssm || !s->kv || !s->kvs || !s->rope_cos || !s->rope_sin) {
+        sd_log_err("allocation_failed", (uint32_t)P);
+        return false;
+    }
+    for (uint32_t i = 0; i < SD_HD / 2u; ++i) {
+        float inv = powf(s->rope_theta, -2.0f * (float)i / (float)SD_HD);
+        for (uint32_t pos = 0; pos < T64_SMOL_MAX_CTX; ++pos) {
+            float angle = (float)pos * inv;
+            s->rope_cos[(size_t)pos * (SD_HD / 2u) + i] = cosf(angle);
+            s->rope_sin[(size_t)pos * (SD_HD / 2u) + i] = sinf(angle);
+        }
+    }
+    return true;
+}
+
+/* ---- text / UI ---------------------------------------------------------- */
+
+static uint32_t sd_token_bytes(sd_t *s, uint32_t id, uint8_t *dst, uint32_t cap)
+{
+    uint8_t off[16] __attribute__((aligned(16)));
+    if (id >= s->vocab || !sd_rom_read(s, s->tok_off + 8u + id * 4u, off, 8u)) return 0;
+    uint32_t a = sd_be32(off), b = sd_be32(off + 4);
+    if (b < a || b - a > cap) return 0;
+    if (b == a) return 0;
+    uint8_t tmp[64] __attribute__((aligned(16)));
+    uint32_t n = b - a, pool = s->tok_off + 8u + (s->vocab + 1u) * 4u;
+    uint32_t aligned_n = (n + 15u) & ~15u;
+    if (aligned_n > sizeof(tmp) || !sd_rom_read(s, pool + a, tmp, aligned_n)) return 0;
+    memcpy(dst, tmp, n);
+    return n;
+}
+
+static void sd_render(const char *label, const char *text, uint32_t tokens,
+    uint32_t last_ticks, bool done)
+{
+#ifndef T64_NATIVE_SMOL
+    console_clear();
+    printf("FALCON-H1-TINY-90M g64\n%s\n\n", label);
+    uint32_t len = (uint32_t)strlen(text), start = len > 700u ? len - 700u : 0u;
+    uint32_t col = 0;
+    for (uint32_t i = start; i < len; ++i) {
+        char c = text[i];
+        if (c == '\n' || col >= 38u) { putchar('\n'); col = 0; if (c == '\n') continue; }
+        putchar(c);
+        ++col;
+    }
+    printf("\n\n[%s] tokens=%" PRIu32 " last=%.1fs\n", done ? "done" : "run", tokens,
+        (double)last_ticks / 46875000.0);
+    console_render();
+#else
+    (void)label; (void)text; (void)tokens; (void)last_ticks; (void)done;
+#endif
+}
+
+#define SD_U64(v) ((unsigned long long)(v))
+static void sd_prof_log(const char *kind, uint32_t n, const sd_prof_t *a,
+    const sd_prof_t *b, uint64_t total, uint32_t heap)
+{
+    debugf("T64BENCH,%s,n=%" PRIu32 ",total_ticks=%llu,dma_ticks=%llu"
+        ",rsp_ticks=%llu,epilogue_ticks=%llu,quant_ticks=%llu"
+        ",attn_ticks=%llu,norm_act_ticks=%llu,rom_bytes=%llu"
+        ",heap_used=%" PRIu32 "\n", kind, n, SD_U64(total), SD_U64(b->dma - a->dma),
+        SD_U64(b->rsp - a->rsp), SD_U64(b->epi - a->epi), SD_U64(b->quant - a->quant),
+        SD_U64(b->attn - a->attn), SD_U64(b->norm - a->norm),
+        SD_U64(b->bytes - a->bytes), heap);
+}
+
+static uint32_t sd_heap_used(void)
+{
+    heap_stats_t st;
+    sys_get_heap_stats(&st);
+    return (uint32_t)st.used;
+}
+
+static bool sd_generate(sd_t *s, uint32_t prompt_index)
+{
+    char label[49];
+    uint32_t P = 0, ids[64];
+    if (prompt_index == 4u) {
+        /* Built-in test prompt: "What is the Nintendo 64?" */
+        static const char p_label[] = "What is the Nintendo 64?";
+        static const uint32_t p_ids[] = {
+            709, 227, 2101, 709, 4662, 860, 784, 941, 898, 32019, 731, 545, 543, 554, 228, 709, 227, 963, 10259, 709
+        };
+        memcpy(label, p_label, sizeof(p_label));
+        P = sizeof(p_ids) / sizeof(p_ids[0]);
+        if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
+        for (uint32_t i = 0; i < P; ++i) ids[i] = p_ids[i];
+    } else {
+        uint8_t rec[SD_PROMPT_RECORD] __attribute__((aligned(16)));
+        if (!sd_rom_read(s, s->prompt_off + prompt_index * SD_PROMPT_RECORD, rec, SD_PROMPT_RECORD))
+            return false;
+        memcpy(label, rec, 48);
+        label[48] = '\0';
+        P = sd_be32(rec + 48);
+        if (P > T64_SMOL_PROMPT_TRUNC) P = T64_SMOL_PROMPT_TRUNC;
+        for (uint32_t i = 0; i < P; ++i) ids[i] = sd_be32(rec + 52 + 4 * i);
+    }
+    debugf("T64BENCH,SMOL_PROMPT,index=%" PRIu32 ",tokens=%" PRIu32 ",label=%s\n",
+        prompt_index, P, label);
+    char text[SD_TEXT_BYTES];
+    uint32_t text_len = 0;
+    text[0] = '\0';
+    sd_render(label, "(prefill...)", 0, 0, false);
+
+    memset(s->conv, 0, (size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
+    memset(s->ssm, 0, (size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N * sizeof(sd_state_t));
+#if T64_FALCON_INT16_MAMBA
+    if (s->ssm_scale)
+        memset(s->ssm_scale, 0, (size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * sizeof(float));
+#endif
+    sd_prof_t p0 = s->prof;
+    uint64_t t0 = sd_now64();
+    for (uint32_t p = 0; p < P; ++p)
+        if (!sd_embed(s, ids[p], s->h + (size_t)p * SD_HID)) { sd_log_err("embed", ids[p]); return false; }
+    for (uint32_t L = 0; L < SD_LAYERS; ++L)
+        if (!sd_run_layer(s, L, P, 0)) { sd_log_err("layer_failed", L); return false; }
+    uint32_t tok = 0;
+    float logit = 0.0f;
+    uint64_t th = sd_now64();
+    if (!sd_head_greedy(s, s->h + (size_t)(P - 1u) * SD_HID, &tok, &logit)) {
+        sd_log_err("head_failed", 0);
+        return false;
+    }
+    uint64_t t_end = sd_now64(), t_head = t_end - th, t_total = t_end - t0;
+    sd_prof_log("SMOL_PREFILL", P, &p0, &s->prof, t_total, sd_heap_used());
+    debugf("T64BENCH,SMOL_PREFILL_HEAD,head_ticks=%llu\n", SD_U64(t_head));
+
+    uint32_t pos = P, generated = 0;
+    uint32_t last_ticks = (uint32_t)t_total;
+    for (;;) {
+        uint8_t piece[48];
+        uint32_t n = sd_token_bytes(s, tok, piece, sizeof(piece));
+        debugf("T64BENCH,SMOL_TOKEN,n=%" PRIu32 ",id=%" PRIu32 ",pos=%" PRIu32
+            ",logit_milli=%ld,hex=", generated, tok, pos, (long)lrintf(logit * 1000.0f));
+        for (uint32_t i = 0; i < n; ++i) debugf("%02x", piece[i]);
+        debugf("\n");
+        if (tok == s->eos0 || tok == s->eos1) break;
+        for (uint32_t i = 0; i < n && text_len + 1u < SD_TEXT_BYTES; ++i) {
+            uint8_t c = piece[i];
+            text[text_len++] = (c == '\n' || (c >= 32 && c < 127)) ? (char)c : (c >= 128 ? '?' : ' ');
+        }
+        text[text_len] = '\0';
+        ++generated;
+        sd_render(label, text, generated, last_ticks, false);
+        if (generated >= T64_SMOL_MAX_NEW || pos >= T64_SMOL_MAX_CTX) break;
+
+        sd_prof_t a = s->prof;
+        uint64_t ts = sd_now64();
+        if (!sd_embed(s, tok, s->h)) { sd_log_err("embed", tok); return false; }
+        for (uint32_t L = 0; L < SD_LAYERS; ++L)
+            if (!sd_run_layer(s, L, 1u, pos)) { sd_log_err("layer_failed", L); return false; }
+        uint64_t tf = sd_now64();
+        if (!sd_head_greedy(s, s->h, &tok, &logit)) { sd_log_err("head_failed", pos); return false; }
+        uint64_t te = sd_now64();
+        last_ticks = (uint32_t)(te - ts);
+        /* the 32 KB SRAM log cannot hold 100 full step records: keep every 10th */
+        if (generated <= 2u || generated % 10u == 0u) {
+            sd_prof_log("SMOL_STEP", generated, &a, &s->prof, te - ts, sd_heap_used());
+            debugf("T64BENCH,SMOL_STEP_SPLIT,n=%" PRIu32 ",fwd=%llu,head=%llu\n",
+                generated, SD_U64(tf - ts), SD_U64(te - tf));
+        }
+        ++pos;
+    }
+    debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
+    sd_render(label, text, generated, last_ticks, true);
+#ifdef T64_NATIVE_SMOL
+    printf("\n--- %s ---\n%s\n", label, text);
+#endif
+    return true;
+}
+
+bool benchmark_falcon_decoder(void)
+{
+    static sd_t S;
+    sd_t *s = &S;
+    memset(s, 0, sizeof(*s));
+#if !defined(T64_NATIVE_SMOL)
+    if (get_memory_size() < 8u * 1024u * 1024u) {
+        sd_log_err("expansion_pak_required", (uint32_t)get_memory_size());
+        console_clear();
+        printf("========================================\n");
+        printf("        EXPANSION PAK REQUIRED\n");
+        printf("========================================\n\n");
+        printf("Falcon-H1-Tiny-90M requires 8 MiB RDRAM.\n\n");
+        printf("The working set (Mamba state, KV cache,\n");
+        printf("resident vocabulary slabs, and streaming\n");
+        printf("buffers) exceeds base 4 MiB memory.\n\n");
+        printf("Please install the Nintendo 64\n");
+        printf("Expansion Pak (NUS-007) to continue.\n\n");
+        printf("Detected RDRAM: %" PRIu32 " bytes\n", (uint32_t)get_memory_size());
+        console_render();
+        return false;
+    }
+#endif
+    if (!sd_load(s) || !sd_allocate(s)) return false;
+    sd_gemv_init();
+    s->pin_slabs = T64_FALCON_PIN_SLABS < s->tensors[0].slab_count ?
+        T64_FALCON_PIN_SLABS : s->tensors[0].slab_count;
+    if (s->pin_slabs) {
+        uint32_t sb = s->tensors[0].slab_bytes;
+        s->pin = sd_alloc((size_t)s->pin_slabs * sb);
+        if (!s->pin || !sd_rom_read(s, s->tensors[0].offset, s->pin, s->pin_slabs * sb)) {
+            sd_log_err("pin_failed", s->pin_slabs);
+            return false;
+        }
+        s->prof.bytes = 0;
+    }
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (!sd_init_centroids(s)) {
+        sd_log_err("centroids_failed", 0);
+        return false;
+    }
+#endif
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
+    sd_ring_init(s, s->slab[0], 2u * SD_SLAB_BYTES);
+    sd_ring_reset(1u, 0u);
+#endif
+    debugf("T64BENCH,SMOL_INIT,ctx=%u,max_prompt=%" PRIu32 ",heap_used=%" PRIu32
+        ",rdram=%" PRIu32 "\n", (unsigned)T64_SMOL_MAX_CTX, s->max_prompt,
+        sd_heap_used(), (uint32_t)get_memory_size());
+#if defined(T64_FALCON_PIBENCH) && !defined(T64_NATIVE_SMOL)
+    /* raw ROM->RDRAM streaming rate, back-to-back DMAs of a fixed size (idle CPU/RSP) */
+    {
+        static const uint32_t sizes[] = {16384u, 65536u, 262144u, 491520u};
+        for (uint32_t k = 0; k < 4u; ++k) {
+            uint32_t len = sizes[k], n = (8u << 20) / len;
+            uint64_t t0 = sd_now64();
+            for (uint32_t i = 0; i < n; ++i) {
+                sd_stream_begin(s->slab[0], s->tensors[1].offset + (i & 3u) * 4096u, len);
+                sd_stream_wait();
+            }
+            uint64_t dt = sd_now64() - t0;
+            sd_logf("T64BENCH,PIBENCH,len=%u,total_bytes=%u,ticks=%llu\n", (unsigned)len,
+                (unsigned)(n * len), SD_U64(dt));
+        }
+        debugf("T64BENCH,SMOL_RUN_DONE,1\n");
+        return true;
+    }
+#endif
+#if T64_SMOL_INTERACTIVE && !defined(T64_NATIVE_SMOL)
+    joypad_init();
+    uint32_t sel = 0;
+    for (;;) {
+        console_clear();
+        printf("FALCON-H1 PROMPT MENU\n\n");
+        for (uint32_t i = 0; i < s->prompt_count; ++i) {
+            uint8_t rec[SD_PROMPT_RECORD] __attribute__((aligned(16)));
+            if (!sd_rom_read(s, s->prompt_off + i * SD_PROMPT_RECORD, rec, SD_PROMPT_RECORD)) return false;
+            printf("%c %.40s\n", i == sel ? '>' : ' ', (const char *)rec);
+        }
+        printf("\nUp/Down select, A start\n");
+        console_render();
+        for (;;) {
+            joypad_poll();
+            joypad_buttons_t pr = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+            if (pr.d_up && sel > 0) { --sel; break; }
+            if (pr.d_down && sel + 1 < s->prompt_count) { ++sel; break; }
+            if (pr.a) {
+                bool ok = sd_generate(s, sel);
+                debugf("T64BENCH,SMOL_RUN_DONE,%d\n", ok);
+                if (!ok) return false;
+                for (;;) { joypad_poll(); if (joypad_get_buttons_pressed(JOYPAD_PORT_1).b) break; wait_ms(16); }
+                break;
+            }
+            wait_ms(16);
+        }
+    }
+#else
+    bool ok = sd_generate(s, T64_SMOL_PROMPT == 4u ? 4u : (T64_SMOL_PROMPT < s->prompt_count ? T64_SMOL_PROMPT : 0u));
+    debugf("T64BENCH,SMOL_RUN_DONE,%d\n", ok);
+    return ok;
+#endif
+}
