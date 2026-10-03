@@ -46,7 +46,9 @@ MambaScanCmd_Run:
     move s5, a0                    # s5: state RDRAM read pointer
     move s2, a0                    # s2: state RDRAM write pointer
     move t5, a2                    # t5: rc RDRAM read pointer
-    andi t6, a3, 0x00FFFFFF        # t6: dots RDRAM write pointer
+    lui  t6, 0x00FF
+    ori  t6, t6, 0xFFFF
+    and  t6, a3, t6                # t6: dots RDRAM write pointer
     srl  s6, a3, 24                # s6: tiles count (e.g. 96)
     ctc2 zero, COP2_CTRL_VCO
 
