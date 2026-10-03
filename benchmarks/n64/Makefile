@@ -230,6 +230,16 @@ $(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP)
 $(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_WEIGHTS_ASSET)
 endif
 
+ifeq ($(findstring T64_FALCON_VOCAB_SHORTLIST=1,$(FALCON_EXTRA)),T64_FALCON_VOCAB_SHORTLIST=1)
+SHORTLIST_INV_ASSET = $(BUILD_DIR)/fsroot/falcon_vocab_inv_perm.bin
+
+$(SHORTLIST_INV_ASSET): ../../data/falcon_vocab_inv_perm_be.bin
+	mkdir -p $(dir $@)
+	cp "$<" "$@"
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(SHORTLIST_INV_ASSET)
+endif
+
 ifneq ($(strip $(MODEL_TOKENIZER_FILE)),)
 MODEL_TOKENIZER_ASSET = $(BUILD_DIR)/fsroot/model_tokenizer.bin
 MODEL_TOKENIZER_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_TOKENIZER_FILE)))
