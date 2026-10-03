@@ -27,6 +27,10 @@
 #define T64_FALCON_EPI_OPT 0
 #endif
 
+#ifndef T64_FALCON_ATTN_OPT
+#define T64_FALCON_ATTN_OPT 0
+#endif
+
 
 #ifndef T64_NATIVE_SMOL
 static void sd_gemv_init(void)
@@ -302,6 +306,8 @@ typedef struct {
     float *rope_cos, *rope_sin;
 #if T64_FALCON_VOCAB_SHORTLIST
     float *centroids;       /* [slab_count * cols] block-mean centroids */
+    uint16_t *perm;         /* [vocab] permuted slot -> original token ID */
+    uint16_t *inv_perm;     /* [vocab] original token ID -> permuted slot */
 #endif
     sd_prof_t prof;
 } sd_t;
@@ -1135,6 +1141,40 @@ static void sd_rms_norm(const float *x, float *y, const float *w, float eps)
     for (uint32_t i = 0; i < SD_HID; ++i) y[i] = (x[i] * inv) * w[i];
 }
 
+#if T64_FALCON_ATTN_OPT
+static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
+{
+    const uint32_t half = SD_HD / 2u;
+    const float *c = s->rope_cos + (size_t)pos * half;
+    const float *sn = s->rope_sin + (size_t)pos * half;
+    for (uint32_t h = 0; h < heads; ++h) {
+        float *x = v + h * SD_HD;
+        for (uint32_t i = 0; i < half; i += 4) {
+            float a0 = x[i + 0], b0 = x[i + half + 0];
+            float a1 = x[i + 1], b1 = x[i + half + 1];
+            float a2 = x[i + 2], b2 = x[i + half + 2];
+            float a3 = x[i + 3], b3 = x[i + half + 3];
+
+            float c0 = c[i + 0], s0 = sn[i + 0];
+            float c1 = c[i + 1], s1 = sn[i + 1];
+            float c2 = c[i + 2], s2 = sn[i + 2];
+            float c3 = c[i + 3], s3 = sn[i + 3];
+
+            x[i + 0] = a0 * c0 - b0 * s0;
+            x[i + half + 0] = a0 * s0 + b0 * c0;
+
+            x[i + 1] = a1 * c1 - b1 * s1;
+            x[i + half + 1] = a1 * s1 + b1 * c1;
+
+            x[i + 2] = a2 * c2 - b2 * s2;
+            x[i + half + 2] = a2 * s2 + b2 * c2;
+
+            x[i + 3] = a3 * c3 - b3 * s3;
+            x[i + half + 3] = a3 * s3 + b3 * c3;
+        }
+    }
+}
+#else
 static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
 {
     const uint32_t half = SD_HD / 2u;
@@ -1149,6 +1189,7 @@ static void sd_rope(const sd_t *s, float *v, uint32_t pos, uint32_t heads)
         }
     }
 }
+#endif
 
 static size_t sd_kv_idx(uint32_t layer, uint32_t which, uint32_t pos)
 {
@@ -1183,6 +1224,79 @@ static void sd_kv_store(const sd_t *s, uint32_t layer, uint32_t which, uint32_t 
     }
 }
 
+#if T64_FALCON_ATTN_OPT
+static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
+{
+    uint32_t t0 = TICKS_READ();
+    float scores[T64_SMOL_MAX_CTX];
+    const float scale = 1.0f / sqrtf((float)SD_HD);
+    for (uint32_t p = 0; p < P; ++p) {
+        uint32_t n = pos0 + p + 1u;
+        float k_scale[SD_KVH][T64_SMOL_MAX_CTX];
+        for (uint32_t kvh = 0; kvh < SD_KVH; ++kvh) {
+            for (uint32_t j = 0; j < n; ++j) {
+                k_scale[kvh][j] = scale * sd_kvs(s, layer, 0, j)[kvh];
+            }
+        }
+        for (uint32_t head = 0; head < SD_QH; ++head) {
+            uint32_t kvh = head / (SD_QH / SD_KVH);
+            float *q = s->q + (size_t)p * SD_HID + head * SD_HD;
+            float maximum = -INFINITY;
+            for (uint32_t j = 0; j < n; ++j) {
+                const int8_t *k = sd_kv(s, layer, 0, j) + kvh * SD_HD;
+                float dot = 0.0f;
+                for (uint32_t i = 0; i < SD_HD; i += 4) {
+                    dot = (((dot + q[i + 0] * (float)k[i + 0]) + q[i + 1] * (float)k[i + 1]) + q[i + 2] * (float)k[i + 2]) + q[i + 3] * (float)k[i + 3];
+                }
+                scores[j] = dot * (scale * sd_kvs(s, layer, 0, j)[kvh]);
+                if (scores[j] > maximum) maximum = scores[j];
+            }
+            float denom = 0.0f;
+            for (uint32_t j = 0; j < n; ++j) {
+                scores[j] = expf(scores[j] - maximum);
+                denom += scores[j];
+            }
+            float inv = 1.0f / denom;
+            float ctx[SD_HD];
+            for (uint32_t i = 0; i < SD_HD; i += 8) {
+                ctx[i + 0] = 0.0f;
+                ctx[i + 1] = 0.0f;
+                ctx[i + 2] = 0.0f;
+                ctx[i + 3] = 0.0f;
+                ctx[i + 4] = 0.0f;
+                ctx[i + 5] = 0.0f;
+                ctx[i + 6] = 0.0f;
+                ctx[i + 7] = 0.0f;
+            }
+            for (uint32_t j = 0; j < n; ++j) {
+                const int8_t *v = sd_kv(s, layer, 1, j) + kvh * SD_HD;
+                float w = scores[j] * inv * sd_kvs(s, layer, 1, j)[kvh];
+                for (uint32_t i = 0; i < SD_HD; i += 8) {
+                    ctx[i + 0] += w * (float)v[i + 0];
+                    ctx[i + 1] += w * (float)v[i + 1];
+                    ctx[i + 2] += w * (float)v[i + 2];
+                    ctx[i + 3] += w * (float)v[i + 3];
+                    ctx[i + 4] += w * (float)v[i + 4];
+                    ctx[i + 5] += w * (float)v[i + 5];
+                    ctx[i + 6] += w * (float)v[i + 6];
+                    ctx[i + 7] += w * (float)v[i + 7];
+                }
+            }
+            for (uint32_t i = 0; i < SD_HD; i += 8) {
+                q[i + 0] = ctx[i + 0];
+                q[i + 1] = ctx[i + 1];
+                q[i + 2] = ctx[i + 2];
+                q[i + 3] = ctx[i + 3];
+                q[i + 4] = ctx[i + 4];
+                q[i + 5] = ctx[i + 5];
+                q[i + 6] = ctx[i + 6];
+                q[i + 7] = ctx[i + 7];
+            }
+        }
+    }
+    s->prof.attn += TICKS_READ() - t0;
+}
+#else
 static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
 {
     uint32_t t0 = TICKS_READ();
@@ -1219,6 +1333,7 @@ static void sd_attention(sd_t *s, uint32_t layer, uint32_t P, uint32_t pos0)
     }
     s->prof.attn += TICKS_READ() - t0;
 }
+#endif
 
 static float sd_silu(float x)
 {
@@ -1615,6 +1730,9 @@ static bool sd_embed(sd_t *s, uint32_t token, float *out)
 {
     const sd_tensor_t *T = &s->tensors[0];
     if (token >= SD_VOCAB) return false;
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (s->inv_perm) token = (uint32_t)s->inv_perm[token];
+#endif
     uint32_t slab = token / T->slab_rows, row = token % T->slab_rows;
     uint32_t groups = T->cols / SD_GROUP;
     uint32_t base = T->offset + slab * T->slab_bytes;
@@ -1645,6 +1763,52 @@ static bool sd_init_centroids(sd_t *s)
     const sd_tensor_t *T = &s->tensors[0];
     const uint32_t S = T->slab_rows, groups = T->cols / SD_GROUP;
     const uint32_t total_floats = T->slab_count * T->cols;
+
+    /* Load permutation tables if available */
+    s->perm = NULL;
+    s->inv_perm = NULL;
+    const char *perm_paths[] = {
+        "falcon_vocab_permutation.bin",
+        "data/falcon_vocab_permutation.bin",
+        "../../data/falcon_vocab_permutation.bin",
+        NULL
+    };
+    for (int i = 0; perm_paths[i]; ++i) {
+        FILE *f_perm = fopen(perm_paths[i], "rb");
+        if (f_perm) {
+            s->perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+            s->inv_perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+            if (s->perm && s->inv_perm) {
+                fread(s->perm, sizeof(uint16_t), SD_VOCAB, f_perm);
+                fread(s->inv_perm, sizeof(uint16_t), SD_VOCAB, f_perm);
+            }
+            fclose(f_perm);
+            break;
+        }
+    }
+    if (!s->inv_perm) {
+        const char *inv_paths[] = {
+            "falcon_vocab_inv_perm.bin",
+            "data/falcon_vocab_inv_perm.bin",
+            "../../data/falcon_vocab_inv_perm.bin",
+            NULL
+        };
+        for (int i = 0; inv_paths[i]; ++i) {
+            FILE *f_inv = fopen(inv_paths[i], "rb");
+            if (f_inv) {
+                s->inv_perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+                s->perm = sd_alloc((size_t)SD_VOCAB * sizeof(uint16_t));
+                if (s->inv_perm && s->perm) {
+                    fread(s->inv_perm, sizeof(uint16_t), SD_VOCAB, f_inv);
+                    for (uint32_t t = 0; t < SD_VOCAB; ++t) {
+                        s->perm[s->inv_perm[t]] = (uint16_t)t;
+                    }
+                }
+                fclose(f_inv);
+                break;
+            }
+        }
+    }
 
     /* 1. Try sidecar file if available */
     const char *sidecar_paths[] = {
@@ -1699,6 +1863,17 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
 {
     const sd_tensor_t *T = &s->tensors[0];
     sd_rms_norm(hlast, s->xn, s->params + (size_t)SD_LAYERS * SD_LP_SIZE, s->eps);
+    {
+        static int dump_cnt = 0;
+        if (dump_cnt < 24) {
+            FILE *f_dump = fopen("/tmp/golden_xn.bin", dump_cnt == 0 ? "wb" : "ab");
+            if (f_dump) {
+                fwrite(s->xn, sizeof(float), SD_HID, f_dump);
+                fclose(f_dump);
+            }
+            dump_cnt++;
+        }
+    }
     sd_quantize(s, s->xn, SD_HID, 0);
     float *out = s->logits; /* scratch: one slab of logits */
     float best = -INFINITY;
@@ -1774,7 +1949,7 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     /* 2. Cheaply score centroid blocks for unpinned slabs */
     uint32_t unpinned_count = T->slab_count > s->pin_slabs ? T->slab_count - s->pin_slabs : 0u;
     uint32_t K = T64_FALCON_VOCAB_K;
-#ifdef T64_NATIVE_SMOL
+#if defined(T64_NATIVE_SMOL) || defined(T64_NATIVE_FALCON)
     const char *k_env = getenv("T64_VOCAB_K");
     if (k_env) K = (uint32_t)atoi(k_env);
 #endif
@@ -1852,6 +2027,10 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
         s->fetch.slab = 0u;
         sd_fetch_start(s, 0);
     }
+#endif
+
+#if T64_FALCON_VOCAB_SHORTLIST
+    if (s->perm && best_id < SD_VOCAB) best_id = (uint32_t)s->perm[best_id];
 #endif
 
     *token = best_id;
