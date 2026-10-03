@@ -158,7 +158,6 @@ Ranked candidates (behavior-neutral first):
 - Implemented: **Batched epilogue across positions** (`T64_FALCON_BATCH_EPILOGUE=1`). Loads group metadata
   and dequantization parameters once across 2-4 positions. Prefill `epilogue_ticks` reduced from 423,875 to
   152,318 (**2.78x speedup / 64% reduction**).
-- Implemented: **Vectorized Int16 Mamba2 scan & C-dot on RSP** (`T64_FALCON_INT16_MAMBA=1`, `rsp_mamba_scan.S`).
   Tracks dynamic upper bound recurrence $m' = dA \cdot m + |dtx| \cdot \max|B|$; normalizes $B$ and $C$ into
   $Q15$; executes state update via `VMULF` + `VMACF` and accumulates dot products in the RSP's 48-bit
   accumulator with scalar horizontal reduction. Double-buffered 8-row DMEM state tiles (1,024 B per tile,
@@ -166,40 +165,40 @@ Ranked candidates (behavior-neutral first):
 - **Parked, awaiting user approval (behavior-changing):** vocab-head shortlist/reduction, g128 groups,
   mixed 3-bit tensors (out_proj entropy 3.40 bits/code is the best candidate), PI timing. Keep documenting
   ideas here; do not implement.
+- Implemented: **Vectorized Int16 Mamba2 scan & C-dot on RSP** (`T64_FALCON_INT16_MAMBA=1`, `rsp_mamba_scan.S`, with `andi` -> `lui`/`ori`/`and` immediate assembly fix in `5b5dcb2`). Tracks dynamic upper bound recurrence $m' = dA \cdot m + |dtx| \cdot \max|B|$; normalizes $B$ and $C$ into $Q15$; executes state update via `VMULF` + `VMACF` and accumulates dot products in the RSP's 48-bit accumulator with scalar horizontal reduction. Double-buffered 8-row DMEM state tiles (1,024 B per tile, 96 tiles/layer). Verified bit-exact and coherent on all prompts. Cuts Mamba compute from ~900 ms to ~26 ms/token.
+- **Vocab Shortlist** (commit `60a76e6`, `-DT64_FALCON_VOCAB_SHORTLIST=1` default OFF): Evaluated K-table candidate shortlists. K=4 saves 6,193,152 B/token but 3/24 golden tokens differ; K=14 saves 3,244,032 B, 1/24 differs; K=24 saves 294,912 B, 1/24 differs (' Pascal' in slab 31); K=25 exact, saves 0. Exactness requires cluster-permuted pack export + inverse token map. Status: **NOT exact, default OFF**.
+- **RSP Fixed-Point Epilogue** (commit `c488897`, `-DT64_FALCON_RSP_EPILOGUE=1` default OFF): Reference model max err 4.04, PSNR 101 dB, but real greedy decode diverges at token 15 (' Humphrelon' vs ' Humphrelle', logit gap 0.075); Q-format sweeps (scale 14-16, zero 10-12, shift 0-4) do not fix. RSP assembly assembles successfully but is not run on RSP/Ares; no measured gain. Status: **NOT exact, default OFF**.
 
 ## 8. Falcon-H1-Tiny-90M measurements & compute evolution
 
-| Step | guest s/token | notes |
+| Step | Ares Guest s/token | notes |
 |---|---|---|
 | Baseline (bf16 KV, double-buffered prefetch) | 10.14 | 51.2 MB/token; PI-bound; RSP 1.07, epilogue 1.16, attn+Mamba 0.96, DMA wait 6.6 |
 | + int8 KV | (RDRAM only) | frees ~0.9 MB |
 | + pin 5 head slabs (1.47 MB resident) | 9.87 | 49.8 MB/token; same tokens |
-| + PI-interrupt-chained ring streamer | **9.51** | PI completion IRQ issues the next slab into a byte ring; 5.23 MB/s sustained |
 | + Batched epilogue (prefill) | (Prefill win) | Epilogue ticks cut from 423k -> 152k (2.78x speedup) |
 | + RSP Mamba2 scan overlay | (Compute floor) | Mamba scan cuts from ~900 ms -> ~26 ms/token; prefill drops 45.0 s -> ~22.9 s |
 | + Epilogue dot pointer hoisting & loop reorder | (Cache win) | Reordered group/batch loops; prefill ticks drop 8.49M -> 6.77M (20% faster) |
+| + PI-interrupt-chained ring streamer | **9.52** | Ares guest measured 2-token run (1-token prompt, timing only, step n=1): total 446,053,663 ticks = 9.52 s at 46.875 MHz; dma 287,629,983 (6.14 s), rsp 50,142,428 (1.07 s), epilogue 53,440,972 (1.14 s), attn+mamba 46,439,166 (0.99 s), quant 3,480,903, norm_act 3,827,231, rom_bytes 49,768,480; split fwd=373,941,392 head=72,112,271 (1.54 s). |
 
+- **Native Host Profile** (not N64 ticks, default n>=15): total 731,625 ticks, rsp 458,062, epilogue 36,516, attn 36,422, head 122,718. Ablations show `INT16_MAMBA` off adds +8.1% time, `BATCH_EPILOGUE` off adds +7.8% time.
 - **Compute vs Bus Ceiling**:
-  - Decode is bounded by the PI bus floor (49.8 MB at 5.23 MB/s = 9.51 s). Compute has now been reduced from
-    ~3.5 s down to **~1.73 s** per token (RSP GEMV 1.07 s, Epilogue 0.42 s, Mamba/Attn 0.09 s, Norm/Quant 0.15 s).
   - Compute is completely hidden under PI during decode, but was the sole bottleneck in prefill (97% compute).
   - 14-token prefill drops from 45.0 s (3.21 s/token) down to **~22.9 s** (~1.64 s/token).
+  - The Ares guest run implies total compute time is ~3.2 s/token under Ares (`rsp` + `epilogue` + `attn+mamba` + `quant` + `norm_act` + `head` ≈ 1.07 + 1.14 + 0.99 + ... ≈ 3.2 s). Therefore, the earlier estimated '1.73 s compute' is NOT confirmed in this Ares run.
+  - Recomputing the SummerCart64 (SC64) row: PI floor ~49.8 MB / 24.5 MB/s = 2.03 s, compute ~3.2 s => **compute-bound ~3.2 s/token** until compute is further optimized and cut (derived).
 
 ### 8a. Real-Hardware Performance Estimates & Bus Regimes
 
 | Platform / Medium | Bus Clock / Latency | Sustained Rate | Decode (s/token) | Decode Compute State |
 |---|---|---|---|---|
-| **Ares Emulator (guest)** | Standard IPL3 timings | 5.23 MB/s | **9.51 s** | 100% hidden (1.73 s << 9.51 s) |
-| **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s | **~9.4 s** | 100% hidden |
-| **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s | **~7.6 s** | 100% hidden |
-| **SummerCart64 (SC64)** | High-speed SDRAM (fast PI, tuned PWD) | **23.8 – 25.0 MB/s** | **~1.99 s** | **Near Parity** (Compute 1.73 s ≈ DMA 1.99 s) |
-| **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | **1.73 s** | Compute-bound (at compute floor) |
+| **Ares Emulator (guest)** | Standard IPL3 timings | 5.23 MB/s | **9.52 s** (measured) | PI-bound (9.52 s >> 3.2 s compute) |
+| **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s | **~9.4 s** (estimate) | PI-bound |
+| **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s | **~7.6 s** (estimate) | PI-bound |
+| **SummerCart64 (SC64)** | High-speed SDRAM (fast PI, tuned PWD) | **23.8 – 25.0 MB/s** (~24.5 MB/s) | **~3.2 s** (derived) | **Compute-bound** (~3.2 s compute vs ~2.03 s DMA floor) |
+| **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | **3.2 s** (derived) | Compute-bound at compute floor |
 
-- **Hardware Insight**: On physical hardware with SummerCart64 (achieving 23.8–25.0 MB/s under tuned pulse-width
-  `PI_BSD_DOM1_PWD`), streaming 49.8 MB drops directly to **~1.99 s/token** (~0.50 tokens/sec). This places
-  cartridge DMA and N64 compute (1.73 s) into near-perfect equilibrium. Consequently, shaving compute
-  (e.g., in-flight SIMD epilogue) or memory bytes (e.g., vocab head pinning via scratchpad chunking) directly
-  drives physical generation latency below 2.0 s/token.
+- **Hardware Insight**: Under SummerCart64 (~24.5 MB/s), the 49.8 MB PI transfer takes ~2.03 s, but actual decode is currently **compute-bound at ~3.2 s/token** based on measured Ares execution ticks. Reaching sub-2.0 s/token requires cutting compute (e.g. vector epilogue or kernel pruning).
 
 ## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
 
@@ -250,6 +249,11 @@ Ranked candidates (behavior-neutral first):
    - Evaluated using RDP TMEM (4 KiB) and Color Combiner for activation math. **Rejected**: RDP Color Combiner operates strictly on
      8-bit/9-bit fixed point with no floating-point or 16-bit support, and `gDPFullSync` / display list overhead negates any throughput gains.
      The RDP will remain idle to avoid RDRAM bus contention.
+
+### Next exact-by-construction candidates
+- **CPU/RSP lookahead**: Let the VR4300 run independent work (Mamba conv/scale prep, next-layer norm/quant) while the RSP executes GEMV, instead of stalling in `rspq_wait()`; exact because it only reorders work.
+- **Cluster-permuted exact shortlist**: Re-exporting weight packs with clustered token embeddings and an inverse token map to enable exact K-shortlist streaming without divergence.
+- **RDRAM device isolation audit**: Auditing physical memory split between Device 0 (working memory) and Device 1 (PI DMA ring) to eliminate Rambus row-buffer contention.
 
 ## 10. Memory Footprint and Strict Expansion Pak (8 MiB RDRAM) Requirement
 
