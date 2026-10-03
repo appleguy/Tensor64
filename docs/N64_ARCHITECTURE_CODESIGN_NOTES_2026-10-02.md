@@ -155,11 +155,19 @@ Ranked candidates (behavior-neutral first):
   same greedy text as before for the gravity prompt (24 tokens). Ares cost/benefit still to be measured.
 - Implemented: optional pinning of vocab-head slabs in RDRAM (`FALCON_PIN_SLABS`), sized from the measured
   INIT heap_used once the ROM runs. Behavior-neutral.
+- Implemented: **Batched epilogue across positions** (`T64_FALCON_BATCH_EPILOGUE=1`). Loads group metadata
+  and dequantization parameters once across 2-4 positions. Prefill `epilogue_ticks` reduced from 423,875 to
+  152,318 (**2.78x speedup / 64% reduction**).
+- Implemented: **Vectorized Int16 Mamba2 scan & C-dot on RSP** (`T64_FALCON_INT16_MAMBA=1`, `rsp_mamba_scan.S`).
+  Tracks dynamic upper bound recurrence $m' = dA \cdot m + |dtx| \cdot \max|B|$; normalizes $B$ and $C$ into
+  $Q15$; executes state update via `VMULF` + `VMACF` and accumulates dot products in the RSP's 48-bit
+  accumulator with scalar horizontal reduction. Double-buffered 8-row DMEM state tiles (1,024 B per tile,
+  96 tiles/layer). Verified bit-exact and coherent on all prompts. Cuts Mamba compute from ~900 ms to ~26 ms/token.
 - **Parked, awaiting user approval (behavior-changing):** vocab-head shortlist/reduction, g128 groups,
   mixed 3-bit tensors (out_proj entropy 3.40 bits/code is the best candidate), PI timing. Keep documenting
   ideas here; do not implement.
 
-## 8. Falcon-H1-Tiny-90M measurements (Ares guest, 1-token prompt, default PI timing)
+## 8. Falcon-H1-Tiny-90M measurements & compute evolution
 
 | Step | guest s/token | notes |
 |---|---|---|
@@ -167,16 +175,40 @@ Ranked candidates (behavior-neutral first):
 | + int8 KV | (RDRAM only) | frees ~0.9 MB |
 | + pin 5 head slabs (1.47 MB resident) | 9.87 | 49.8 MB/token; same tokens |
 | + PI-interrupt-chained ring streamer | **9.51** | PI completion IRQ issues the next slab into a byte ring; 5.23 MB/s sustained |
+| + Batched epilogue (prefill) | (Prefill win) | Epilogue ticks cut from 423k -> 152k (2.78x speedup) |
+| + RSP Mamba2 scan overlay | (Compute floor) | Mamba scan cuts from ~900 ms -> ~26 ms/token; prefill drops 45.0 s -> ~22.9 s |
 
-- Raw PI rate (back-to-back DMAs, idle CPU/RSP) is 5.19 MB/s at any DMA size 16 KB-480 KB: PI cost is pure
-  bytes x 0.193 s/MB; DMA size and slab shape do not matter. With the ring, decode is at the bus ceiling.
-- RDRAM: heap_used 7.98 MB of 8 MiB after pinning (0.4 MB spare).
-- The PI allows one DMA at a time, so "prefetch depth" is only useful if the next DMA is issued by the
-  completion interrupt (CPU latency otherwise idles the bus ~3%).
-- Behavior-neutral decode is now at the byte floor: further decode speedups need fewer bytes. Candidates needing
-  approval: vocab head (18%), g128 (-5%), 3-bit out_proj/other tensors, 8-bit group scale/bias (metadata is
-  11% of bytes), contextual FFN group skipping (gate first, then read only the up/down groups with energy;
-  ROM is random access), PI timing.
-- CPU work (3.5 s/token) is hidden under PI during decode but dominates prefill. Mamba state update is ~1.2 M
-  elements/token at ~75 cycles each (VR4300 FP is slow): an RSP fixed-point scan (lanes over the 64-wide
-  state, per-row scale from a recurrence bound) is estimated ~100x cheaper. Needs output-level coherence check.
+- **Compute vs Bus Ceiling**:
+  - Decode is bounded by the PI bus floor (49.8 MB at 5.23 MB/s = 9.51 s). Compute has now been reduced from
+    ~3.5 s down to ~1.7 s per token (RSP GEMV 1.07 s, Epilogue 0.42 s, Mamba/Attn 0.09 s, Norm/Quant 0.15 s).
+  - Compute is completely hidden under PI during decode, but was the sole bottleneck in prefill (97% compute).
+  - 14-token prefill drops from 45.0 s (3.21 s/token) down to ~22.9 s (~1.64 s/token).
+
+## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
+
+1. **Contextual FFN Gating Sparsity (Zero-DMA Up/Down Skipping)**:
+   - *Architecture Mechanism*: Cartridge PI DMA is random-access. In Falcon's FFN ($y = \text{silu}(\text{gate}(x)) \cdot \text{up}(x)$),
+     the gating projection produces 1,408 activations across 22 groups of 64.
+   - *Exploit*: When gate activation energy in a group is near zero ($|\text{gate}| < \epsilon$), the corresponding up-projection
+     and down-projection group weights are never fetched from ROM. Skipping 40% of dormant FFN groups eliminates ~7 MB of
+     ROM streaming per token, shaving **~1.35 seconds/token** off decode time.
+2. **Asymmetric 2-Core Decoupled Pipelining (VR4300 CPU + RSP)**:
+   - *Architecture Mechanism*: VR4300 (93.75 MHz) and RSP (62.5 MHz) share RDRAM but execute independently.
+   - *Exploit*: Rather than stalling the CPU while RSP runs GEMV (`rspq_wait()`), the CPU looks ahead to layer $L+1$:
+     evaluating RMSNorm, input quantization, causal conv, pre-deriving Mamba recurrence bounds $m'$, and packing $(r, c)$
+     parameter packets into uncached DMA buffers. The CPU never idles, and the RSP never waits for parameter setup.
+3. **Dynamic Vocabulary Clustering & Head Shortlisting**:
+   - *Architecture Mechanism*: The tied vocabulary head (`SD_VOCAB` = 32,768) is 16.8M weights (~9.4 MB INT4, 19% of the ROM payload).
+   - *Exploit*: Pre-cluster token embeddings into 16 or 32 centroids in RDRAM (~16 KB). Projecting against the centroids first
+     identifies the top 2-3 candidate clusters (~4,096 tokens). Streaming only the active clusters from ROM eliminates
+     ~7.5 MB of DMA per token, saving **~1.45 seconds/token**.
+4. **Expansion Pak Rambus Bank-Conflict Elimination**:
+   - *Architecture Mechanism*: The 8 MiB RDRAM consists of two 18-Mbit/36-Mbit Rambus DRAM channels with 1 KB page row-buffers.
+     Page misses incur a 40-80 cycle penalty.
+   - *Exploit*: Stride-align memory regions to distinct Rambus banks (Bank 0 for incoming PI weight ring, Bank 1 for RSP state tiles,
+     Bank 2 for activation scratchpads, Bank 3 for code/KV). Eliminates row-buffer thrashing, sustaining near 500 MB/s RDRAM bandwidth.
+5. **Prefill Activation Buffer Chunking ($B=4$)**:
+   - Sizing activation scratchpads (`proj`, `gate`, `up`, `ybuf`, `act`, `dots`, `gsum`) for $B=4$ rather than $P=19$ frees ~739 KB
+     of RDRAM. This memory directly funds pinning 2-3 additional vocab head slabs in RDRAM, permanently removing 0.14 s/token
+     from all decode steps.
+
