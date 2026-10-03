@@ -23,4 +23,13 @@ void gemv_i4v_submit(const uint8_t *weights, const int16_t *activation,
 void gemv_i4v_submit_batch2(const uint8_t *weights, const int16_t *act0,
     const int16_t *act1, uint16_t *out0, uint32_t rows);
 
+#if T64_FALCON_RSP_EPILOGUE
+/* Vectorized kernel with in-flight SIMD epilogue: one command = one 64-column group
+ * for `rows` rows (multiple of 32). In-flight affine dequantization to signed 16-bit
+ * fixed point (y = scale * (dot - B * sum_a) >> 18) directly in vector registers
+ * before DMA out, cutting RDRAM writeback traffic by 50%. Caller rspq_wait()s. */
+void gemv_i4v_submit_epilogue(const uint8_t *weights, const int16_t *activation,
+    int16_t *output, uint32_t rows, const int16_t *meta_planar, int32_t sum_a);
+#endif
+
 #endif
