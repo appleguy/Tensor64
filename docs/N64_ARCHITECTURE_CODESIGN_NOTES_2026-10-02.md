@@ -203,17 +203,19 @@ Ranked candidates (behavior-neutral first):
 
 | Metric | SC64 Shortlist K=21 + INT16 Mamba (`PWD=3, RLS=1`) | SC64 Retimed + LUTs + `EPI_OPT=1` + INT16 Mamba (`PWD=3, RLS=1`) | SC64 Retimed + LUTs + `EPI_OPT=1` (`PWD=3, RLS=1`) | SC64 Retimed RSP + Fast LUTs (`PWD=3, RLS=1`) | SC64 Aggressive (`PWD=3, RLS=1`) | SC64 Conservative (`PWD=5, RLS=2`) | Unaccelerated IPL3 Baseline (`PWD=-1`) | Notes / Hardware Interpretation |
 |---|---|---|---|---|---|---|---|---|
-| **Total Step Latency** | **141,103,373 ticks (3.010 s)** | **139,619,027 ticks (2.978 s)** | **168,643,487 ticks (3.598 s)** | **169,963,956 ticks (3.626 s)** | **194,495,202 ticks (4.149 s)** | **215,641,167 ticks (4.600 s)** | ~446,053,663 ticks (9.516 s) | Measured at step $n=10$; Bit-exact golden string on Ares! |
-| **Exposed DMA Wait (`dma_ticks`)** | **34,403,598 ticks (0.734 s)** | **30,100,556 ticks (0.642 s)** | **29,883,492 ticks (0.638 s)** | **28,380,924 ticks (0.605 s)** | **26,033,188 ticks (0.555 s)** | **46,305,121 ticks (0.988 s)** | 287,629,983 ticks (6.136 s) | Unpinned slab non-sequential seeking adds DMA wait stalls |
-| **Total DMA Transfer Time (Modeled)** | ~61,900,000 ticks (1.321 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~96,170,000 ticks (2.052 s) | ~446,000,000 ticks (9.515 s) | Saves 1.18 MB / token raw PI bandwidth (skips 4 slabs) |
-| **RSP GEMV Time (`rsp_ticks`)** | **31,990,835 ticks (0.682 s)** | **33,163,775 ticks (0.707 s)** | **33,173,766 ticks (0.708 s)** | **33,134,642 ticks (0.707 s)** | **43,707,088 ticks (0.932 s)** | **43,597,487 ticks (0.930 s)** | 50,142,428 ticks (1.070 s) | Slashed by -1.17M ticks due to fewer LM head slabs |
-| **CPU Epilogue (`epilogue_ticks`)** | **48,012,019 ticks (1.024 s)** | **49,669,102 ticks (1.060 s)** | **49,646,285 ticks (1.059 s)** | **52,640,580 ticks (1.123 s)** | **49,762,511 ticks (1.062 s)** | **49,978,878 ticks (1.066 s)** | 53,440,972 ticks (1.140 s) | Slashed by -1.66M ticks; remains 34.0% of total step time |
-| **Attention + Mamba (`attn_ticks`)** | **19,812,326 ticks (0.423 s)** | **19,963,153 ticks (0.426 s)** | **49,241,610 ticks (1.050 s)** | **49,112,271 ticks (1.048 s)** | **60,945,246 ticks (1.300 s)** | **61,655,798 ticks (1.315 s)** | 46,439,166 ticks (0.991 s) | Maintained at ~0.42s via RSP INT16 vector scan |
-| **Quantization (`quant_ticks`)** | **3,524,550 ticks (0.075 s)** | **3,519,017 ticks (0.075 s)** | **3,494,260 ticks (0.075 s)** | **3,575,242 ticks (0.076 s)** | **3,511,298 ticks (0.075 s)** | **3,520,148 ticks (0.075 s)** | 3,480,903 ticks (0.074 s) | Activation FP32 -> INT16 + group scales |
-| **Norm & Activation (`norm_act_ticks`)** | **1,979,263 ticks (0.042 s)** | **1,997,356 ticks (0.043 s)** | **1,952,608 ticks (0.042 s)** | **1,942,873 ticks (0.041 s)** | **3,773,463 ticks (0.080 s)** | **3,834,685 ticks (0.082 s)** | 3,827,231 ticks (0.082 s) | RMSNorm + SwiGLU activation (with LUTs) |
-| **Forward Pass Split (`fwd`)** | **119,054,313 ticks (2.540 s)** | **117,006,502 ticks (2.496 s)** | **146,034,433 ticks (3.115 s)** | **147,254,283 ticks (3.141 s)** | **171,130,404 ticks (3.651 s)** | **183,955,486 ticks (3.924 s)** | ~373,941,392 ticks (7.977 s) | 24 Transformer/Mamba layers |
-| **LM Head Split (`head`)** | **22,049,060 ticks (0.470 s)** | **22,612,525 ticks (0.482 s)** | **22,609,054 ticks (0.482 s)** | **22,709,673 ticks (0.485 s)** | **23,364,798 ticks (0.498 s)** | **31,685,681 ticks (0.676 s)** | ~72,112,271 ticks (1.538 s) | 5 pinned + 21 unpinned slabs (saves 4 slabs) |
-| **ROM Bytes Streamed** | **48,588,832 B (~48.59 MB)** | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | Saves 1,179,648 bytes (4 slabs) per decode step |
+| **Total Step Latency** | **138,810,628 ticks (2.961 s)** | **139,619,027 ticks (2.978 s)** | **168,643,487 ticks (3.598 s)** | **169,963,956 ticks (3.626 s)** | **194,495,202 ticks (4.149 s)** | **215,641,167 ticks (4.600 s)** | ~446,053,663 ticks (9.516 s) | Measured at step $n=10$ (qroofline_full24.log); new all-time record! |
+| **Exposed DMA Wait (`dma_ticks`)** | **28,127,668 ticks (0.600 s)** | **30,100,556 ticks (0.642 s)** | **29,883,492 ticks (0.638 s)** | **28,380,924 ticks (0.605 s)** | **26,033,188 ticks (0.555 s)** | **46,305,121 ticks (0.988 s)** | 287,629,983 ticks (6.136 s) | Slashed by -6.28M ticks (-0.134 s) via bounded descriptor queue |
+| **Total DMA Transfer Time (Modeled)** | **121,675,210 ticks (2.596 s)** | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~96,170,000 ticks (2.052 s) | ~446,000,000 ticks (9.515 s) | Sustained cartridge throughput: **18.49 MB/s** for 48.00 MB |
+| **RSP GEMV Time (`rsp_ticks`)** | **32,170,003 ticks (0.686 s)** | **33,163,775 ticks (0.707 s)** | **33,173,766 ticks (0.708 s)** | **33,134,642 ticks (0.707 s)** | **43,707,088 ticks (0.932 s)** | **43,597,487 ticks (0.930 s)** | 50,142,428 ticks (1.070 s) | Slashed by -1.17M ticks due to fewer LM head slabs |
+| **CPU Epilogue (`epilogue_ticks`)** | **47,864,710 ticks (1.021 s)** | **49,669,102 ticks (1.060 s)** | **49,646,285 ticks (1.059 s)** | **52,640,580 ticks (1.123 s)** | **49,762,511 ticks (1.062 s)** | **49,978,878 ticks (1.066 s)** | 53,440,972 ticks (1.140 s) | Slashed by -1.66M ticks; remains 34.5% of total step time |
+| **Attention + Mamba (`attn_ticks`)** | **19,989,973 ticks (0.426 s)** | **19,963,153 ticks (0.426 s)** | **49,241,610 ticks (1.050 s)** | **49,112,271 ticks (1.048 s)** | **60,945,246 ticks (1.300 s)** | **61,655,798 ticks (1.315 s)** | 46,439,166 ticks (0.991 s) | Maintained at ~0.42s via RSP INT16 vector scan |
+| **Quantization (`quant_ticks`)** | **7,151,105 ticks (0.153 s)** | **3,519,017 ticks (0.075 s)** | **3,494,260 ticks (0.075 s)** | **3,575,242 ticks (0.076 s)** | **3,511,298 ticks (0.075 s)** | **3,520,148 ticks (0.075 s)** | 3,480,903 ticks (0.074 s) | Activation FP32 -> INT16 + group scales |
+| **Norm & Activation (`norm_act_ticks`)** | **1,965,176 ticks (0.042 s)** | **1,997,356 ticks (0.043 s)** | **1,952,608 ticks (0.042 s)** | **1,942,873 ticks (0.041 s)** | **3,773,463 ticks (0.080 s)** | **3,834,685 ticks (0.082 s)** | 3,827,231 ticks (0.082 s) | RMSNorm + SwiGLU activation (with LUTs) |
+| **Forward Pass Split (`fwd`)** | **119,124,049 ticks (2.541 s)** | **117,006,502 ticks (2.496 s)** | **146,034,433 ticks (3.115 s)** | **147,254,283 ticks (3.141 s)** | **171,130,404 ticks (3.651 s)** | **183,955,486 ticks (3.924 s)** | ~373,941,392 ticks (7.977 s) | 24 Transformer/Mamba layers |
+| **LM Head Split (`head`)** | **19,686,579 ticks (0.420 s)** | **22,612,525 ticks (0.482 s)** | **22,609,054 ticks (0.482 s)** | **22,709,673 ticks (0.485 s)** | **23,364,798 ticks (0.498 s)** | **31,685,681 ticks (0.676 s)** | ~72,112,271 ticks (1.538 s) | Slashed from 22.61M ticks (-62 ms net speedup) |
+| **ROM Bytes Streamed** | **47,996,928 B (~48.00 MB)** | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | Saves 1,179,648 bytes (4 slabs skipped) per decode step |
+| **Discarded Descriptors / Bytes** | **0** | N/A | N/A | N/A | N/A | N/A | N/A | Perfect sequential chaining (desc_q[512]) |
+| **Ring Resets / PI Idle Ticks** | **Resets: 0, Idle: 21.72M (0.463s)** | N/A | N/A | N/A | N/A | N/A | N/A | Zero ring resets; flawless non-sequential descriptor dispatch |
 | **Working RDRAM Heap** | **7,064,680 B (~6.74 MiB)** | **6,867,608 B (~6.55 MiB)** | **6,787,448 B (~6.47 MiB)** | **6,786,528 B (~6.47 MiB)** | 6,909,968 B (~6.59 MiB) | 6,909,968 B (~6.59 MiB) | ~6.59 MiB | Fits comfortably within 8 MiB Expansion Pak |
 | **Prefill (`n=14`)** | **1,227,916,201 ticks (26.20 s)** | **1,231,119,226 ticks (26.26 s)** | **1,638,369,660 ticks (34.95 s)** | **1,673,074,056 ticks (35.69 s)** | 2,033,348,023 ticks | 2,033,348,023 ticks | ~2.03B ticks | Down from 2.03B ticks (-805M ticks / -17.15 s) |
 
@@ -415,14 +417,42 @@ Following the native Phase 1 evaluation of balanced k-means vocabulary clusterin
 - **Total Compute Savings**: Slashed **2.83M ticks (0.060 s/token)** of combined RSP and CPU compute from the LM head.
 - **LM Head Latency**: Reduced from 22.61M ticks (0.482 s) to **22.05M ticks (0.470 s)** (-0.56M ticks).
 
-#### Key Architectural Finding: The Non-Sequential DMA Streaming Trade-off:
-- While compute dropped by 2.83M ticks, **exposed DMA wait time increased by +4.30M ticks** (from 30.10M to 34.40M ticks), resulting in a net step latency of **141.10M ticks (3.010 s)** vs 139.62M ticks (2.978 s).
-- **Root Cause Analysis**:
-  - The N64 decoder uses an interrupt-driven cyclic PI ring buffer (`sd_ring`) that saturates the cartridge bus by continuously prefetching sequential slabs during compute.
-  - When vocabulary shortlisting selects a non-sequential subset of slabs (`chosen[k]`), non-adjacent slab requests miss in the ring buffer (`match == false`), triggering `sd_ring_reset(tensor, slab)`.
-  - Pausing and re-priming the ring stalls the CPU until the target slab completes transfer, exposing raw cartridge latency that was previously hidden behind compute.
-- **Architectural Remedy for Phase 2 Implementation**:
-  - To translate the 1.18 MB bandwidth and 2.83M compute savings into net wall-clock speedup, the PI streamer must support non-sequential descriptor lists (batch-enqueuing the `chosen` slab list directly into the ring) rather than falling back to scalar resets.
+#### Resolution of Non-Sequential Streaming Trade-off (qroofline_full24.log):
+- **Bounded Descriptor Queue (`desc_q[512]`)**: Implemented explicit slot ownership states (`ISSUED`, `COMPLETED`, `ACQUIRED`, `RELEASED`) and a head publication barrier.
+- **Elimination of Resets**: Completely eliminated blind readahead into unselected head slabs and eliminated all `sd_ring_resets` (`resets=0`, `bytes_discarded=0`).
+- **Net Hardware Result**: Successfully translates the 1.18 MB bandwidth savings and 2.83M compute savings into a true net wall-clock speedup, dropping total step time to **138,810,628 ticks (2.961 s/token)** — a new all-time record!
+
+---
+
+### 9f. Phase B Epilogue Co-Design: Pre-Multiply Q14 Quantization (B1-Q14-Tile) Empirical Native Results (2026-10-03)
+
+Following the negative CPU fixed-point finding (Section 9d), Phase B evaluated pre-multiplying Q14 quantization coefficients relative to per-8-row tile exponents ($e_{sc}, e_{bi}$).
+
+#### Empirical Results across 8 Task Domains:
+- **Breakthrough Accuracy**: `B1-Q14-Tile` achieves **95.83% token agreement** across all 8 evaluated task domains (7 of 8 prompts are **100% bit-exact**, including the golden prompt).
+- **Error Metrics**: Mean Relative $L_2$ Error of **0.0317** and Cosine Similarity of **0.9928**.
+- **Comparison**: Outperforms row-wise quantization (`B1-Q14-Row`, 87.50% agreement) and `c488897` fixed point (which diverges at token 15).
+- **RSP SIMD Microcode Mapping**: Quantizing BF16 scale and bias to signed 16-bit Q14 coefficients maps 1:1 onto RSP vector instructions: `VMUDN`/`VMADH` accumulate 48-bit scale*dot and bias*gsum products without any variable dynamic shift inside the inner group loop.
+
+---
+
+### 9g. Speculative Decoding (B=2, B=3) Architectural Modeling & Rejection Decision Gate (2026-10-03)
+
+Multi-token speculative decoding was evaluated to amortize fixed cartridge streaming overhead across $B$ draft tokens.
+
+#### Modeling Findings (8 Prompts Evaluated):
+- **Acceptance Rates**: Average acceptance rates $\alpha_1 = 0.816$, $\alpha_2 = 0.672$, yielding expected tokens per pass $E[\text{tokens}] = 2.36$ ($B=2$) and $2.69$ ($B=3$).
+- **Scratch-Memory Ledger**: A full 24-layer SSM state shadow requires **2,359,296 bytes (2.36 MB)**, which drastically exceeds the remaining ~347 KB RDRAM headroom above the 8.00 MiB limit.
+- **Decision Gate Status**: **REJECTED** for N64. No-commit tiled replay incurs significant re-computation overhead upon rejection, and $B \times \text{LM head}$ evaluations ($B \times 0.48\text{ s}$) negate gains under the current compute-bound profile.
+
+---
+
+### 9h. Native Quality Studies for Pack-Wide Compression (Route 6a) & Contribution-Aware FFN Routing (Route 6b) (2026-10-03)
+
+- **Route 6a (Pack-Wide Compression)**: Mixed-precision / vector-quantized compression achieves the $\le 18.5\text{ MB}$ target (**18.45 MB/token**), matching ~1.0 s PI streaming duration at 18.48 MB/s.
+- **Route 6b (Contribution-Aware FFN Routing)**: Scoring group contribution based on activation magnitude times weight norm achieves **78.12% token agreement** while saving **2.53 MB/token** and **33.3% FFN compute**, successfully avoiding the failed untrained gate-norm heuristic.
+
+
 
 ## 10. Memory Footprint and Strict Expansion Pak (8 MiB RDRAM) Requirement
 
