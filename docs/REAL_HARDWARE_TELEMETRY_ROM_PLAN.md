@@ -44,3 +44,38 @@ save memory. Preserve the existing benchmark ROM and default build behavior.
   software-visible throughput, latency, cache behavior, and peripheral
   interactions; voltage, signal integrity, thermal behavior, and cycle-accurate
   bus waveforms require external instruments.
+
+## Follow-up: Falcon decode-path PI capture
+
+The initial telemetry build used a generated 1 MiB PI asset and did not run the
+Falcon decoder. That is insufficient to decide whether the 24 MB/s planning
+case applies to model decoding. The combined build requires the real Falcon
+pack and runs on an 8 MiB RDRAM system with `FALCON_PIN_SLABS=4`, which keeps
+heap allocations below the top-of-RDRAM ring with telemetry enabled. It runs
+the production decoder first, then pauses its PI ring and reuses that buffer
+for controlled sweeps; this avoids a second large allocation.
+
+1. The real two-token Falcon decoder pass, including its interrupt-chained PI
+   ring, RSP kernels, and normal display refresh. Its step, PI-roofline, and
+   fine-profile records are mirrored into SRAM while the decoder runs.
+2. Replays sequential and seeded uniform-random reads from the real pack at
+   4 KiB, 16 KiB, 64 KiB, 256 KiB, and the 488,448-byte maximum Falcon slab
+   size, both without RSP load and with a calibrated real INT4 GEMV command
+   stream. VI scanout remains active during every controlled run.
+3. Replays all unpinned weight slabs in the decoder's production layer-then-head
+   order and as a seeded permutation of the same real tensor/slab requests.
+
+`T64HW02` checkpoints are written while the decoder's periodic records are
+emitted and between controlled-sweep phases. The
+controlled results include issue-to-completion distributions, aggregate
+transfer ticks, wall ticks, an RSP dispatch-through-drain interval (including
+any PI wait), checksums, and rates in decimal MB/s. The ROM reads the active PI
+domain timing registers and leaves them unchanged. Firmware identity remains
+a user-supplied capture note.
+
+No physical-console result is recorded here yet. Ares can validate execution,
+payload size, and save integrity, but its PI model cannot establish SC64
+ROM-to-RDRAM behavior. In particular, the prior 23.8 MiB/s microSD/USB figure
+is not a cartridge PI measurement, and the 24 MB/s planning case remains
+unconfirmed until the raw SRAM image from a physical N64/SummerCart64 run is
+uploaded and analyzed.

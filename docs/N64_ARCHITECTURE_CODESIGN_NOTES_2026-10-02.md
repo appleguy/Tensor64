@@ -245,13 +245,38 @@ Ranked candidates (behavior-neutral first):
 | **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s (physical est.) | ~4.9 s | **~7.6 s** (physical estimate) | PI-bound |
 | **SummerCart64 (SC64 Conservative Model)** | Fast SDRAM (`PWD=5, RLS=2`) | **24.26 MB/s** (Ares model) | **0.99 s** (46.31M ticks) | **4.60 s** (Ares guest) | **Compute-bound** |
 | **SummerCart64 (SC64 Aggressive Model)** | Fast SDRAM (`PWD=3, RLS=1`) | **36.19 MB/s** (Ares model) | **0.61 s** (28.38M ticks) | **3.63 s** (Ares guest) | **Compute-bound** (83.3% compute / 16.7% exposed DMA) |
+| **Physical SC64 ROM→RDRAM PI (Falcon pack)** | Physical N64 + SC64; register values recorded by capture ROM | **Pending console capture** | Pending | Pending | No physical decode-bandwidth result yet; use the `MODEL_HARDWARE_TELEMETRY=1 MODEL_FALCON_DECODER=1` capture documented in `benchmarks/n64/README.md`. |
+| **Ares telemetry-ROM smoke run** | Ares guest, reported `PWD=2, RLS=3` | **5.172–5.263 MB/s** across 60 cases | N/A | N/A | ROM/save extraction validated; simulator result does not establish SC64 throughput. |
 | **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | 0.00 s | **3.02 s** (Ares compute floor) | 100% Compute-bound |
+
+The physical SC64 row remains unmeasured until the ROM is run on a console and
+its `T64HW02` SRAM image is extracted. The 23.8 MiB/s microSD/USB loading figure
+does not establish cartridge ROM-to-RDRAM PI bandwidth. The capture compares
+the physical PI rates with the 24.000 MB/s decimal planning case; all existing
+SC64 rates in this table are Ares-model results.
+
+The Ares telemetry-ROM smoke run completed all 60 controlled block-sweep cases
+and four 244-slab replay cases. Its controlled PI rates ranged from 5.172 to
+5.263 MB/s; the idle real-slab replay measured 5.262 MB/s PI service and
+5.118 MB/s wall throughput, while RSP+VI measured 5.262 MB/s PI service and
+5.096 MB/s wall throughput. These emulator ticks validate capture execution
+and SRAM extraction only; the configured Ares PI model does not answer whether
+physical SC64 reaches the 24.000 MB/s planning case.
+
+The combined telemetry build runs the real decoder before controlled sweeps,
+then reuses its reserved PI ring buffer. It sets `FALCON_PIN_SLABS=4` to leave
+heap headroom below that ring on the 8 MiB Expansion Pak map; the normal decoder
+build default remains seven pinned slabs. Raw PI block sweeps use the real pack
+and do not depend on vocabulary pinning, while the decoder log records the
+four-slab configuration's actual stream and PI activity.
 
 ## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
 
 1. **Contextual FFN Gating Sparsity (Zero-DMA Up/Down Skipping via Random-Access PI)**:
-   - *Architecture Mechanism*: Cartridge PI DMA is random-access at byte/word granularity with negligible seek latency (~1 $\mu$s).
-     Unlike sequential media, any address in the 64 MB ROM address space can be read independently.
+   - *Architecture Mechanism*: Cartridge PI DMA can address arbitrary ROM offsets, but the additional latency and sustained rate for
+     decoder-shaped or randomized reads on a physical SummerCart64 have not been measured. The existing fast-PI numbers are Ares-model
+     results; the real-pack sequential, slab-order, and seeded-permutation capture documented in `benchmarks/n64/README.md` is intended
+     to test the 24 MB/s planning case directly.
    - *Exploit*: In Falcon's SwiGLU FFN ($y = \text{silu}(\text{gate}(x)) \cdot \text{up}(x)$), gating produces 1,408 activations
      across 22 groups of 64. When gate activation energy in a group is near zero ($|\text{gate}| < \epsilon$), the corresponding
      up-projection and down-projection group weights are never fetched from ROM. Skipping 40% of dormant FFN groups eliminates
@@ -502,4 +527,3 @@ The Nintendo 64 **Expansion Pak (NUS-007, 8 MiB RDRAM)** is **strictly required*
 ### Runtime Enforcement
 
 At startup in `benchmark_falcon_decoder()`, `get_memory_size()` is checked. If detected RDRAM is $< 8\text{ MiB}$ (i.e., base console without Expansion Pak), the decoder displays a clear on-screen error (`EXPANSION PAK REQUIRED`) and halts execution to prevent out-of-memory faults.
-

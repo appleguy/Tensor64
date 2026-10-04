@@ -1430,6 +1430,13 @@ int main(void)
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
     for (;;) wait_ms(1000);
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER
+    bool falcon_ok = benchmark_falcon_decoder();
+    t64_hwtelemetry_logf("T64BENCH,FALCON_DECODER_DONE,%d\n", falcon_ok);
+    t64_hwtelemetry_logf("STATUS,capture,%s\n", falcon_ok ? "passed" : "incomplete");
+    debugf("T64BENCH,DONE\n");
+    t64_hwtelemetry_flush(true);
+    for (;;) wait_ms(1000);
 #elif T64_MODEL_HARDWARE_TELEMETRY
     rspq_init();
     input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
