@@ -19,6 +19,12 @@
 #include "model_trace.h"
 #endif
 #include "falcon_decoder.h"
+#ifndef T64_MODEL_HARDWARE_TELEMETRY
+#define T64_MODEL_HARDWARE_TELEMETRY 0
+#endif
+#if T64_MODEL_HARDWARE_TELEMETRY
+#include "hardware_telemetry.h"
+#endif
 #if T64_FALCON_RSP_EPILOGUE
 #include "rsp/rsp_epilogue_ref.h"
 #endif
@@ -143,6 +149,7 @@ static void sd_stream_wait(void)
 #define SD_LOG_BYTES 32768u
 #define SD_LOG_HEADER 16u
 static char sd_log_buf[SD_LOG_BYTES] __attribute__((aligned(16)));
+static char sd_log_mirror[1024];
 static uint32_t sd_log_len;
 
 static void sd_log_flush(void)
@@ -162,8 +169,18 @@ static void sd_logf(const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
+#if T64_MODEL_HARDWARE_TELEMETRY
+    va_list mirror_args;
+    va_copy(mirror_args, ap);
+    int mirror_n = vsnprintf(sd_log_mirror, sizeof(sd_log_mirror), fmt, mirror_args);
+    va_end(mirror_args);
+#endif
     vfprintf(stderr, fmt, ap);
     va_end(ap);
+#if T64_MODEL_HARDWARE_TELEMETRY
+    if (mirror_n > 0)
+        t64_hwtelemetry_logf("%s", sd_log_mirror);
+#endif
     if (SD_LOG_HEADER + sd_log_len + 256u < SD_LOG_BYTES) {
         va_start(ap, fmt);
         int n = vsnprintf(sd_log_buf + SD_LOG_HEADER + sd_log_len,
@@ -172,8 +189,12 @@ static void sd_logf(const char *fmt, ...)
         if (n > 0) sd_log_len += (uint32_t)n;
     }
     if (strstr(fmt, "STEP,") || strstr(fmt, "DONE") || strstr(fmt, "ERROR") ||
-        strstr(fmt, "PREFILL,") || strstr(fmt, "INIT"))
+        strstr(fmt, "PREFILL,") || strstr(fmt, "INIT")) {
         sd_log_flush();
+#if T64_MODEL_HARDWARE_TELEMETRY
+        t64_hwtelemetry_flush(false);
+#endif
+    }
 }
 #undef debugf
 #define debugf sd_logf
@@ -3406,6 +3427,21 @@ bool benchmark_falcon_decoder(void)
     }
 #else
     bool ok = sd_generate(s, T64_SMOL_PROMPT == 4u ? 4u : (T64_SMOL_PROMPT < s->prompt_count ? T64_SMOL_PROMPT : 0u));
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+    t64_hwtelemetry_logf("STATUS,actual_decode,%s\n", ok ? "passed" : "failed");
+    if (ok) {
+#if T64_FALCON_RING
+        /* Stop the production descriptor pump before direct PI sweeps reuse its ring. */
+        sd_ring_pause();
+#endif
+        bool pi_ok = t64_hwtelemetry_run_model_pi(
+            get_memory_size() >= 8u * 1024u * 1024u,
+            s->slab[0], SD_SLAB_BYTES);
+        t64_hwtelemetry_logf("T64BENCH,MODEL_PI_DONE,%d\n", pi_ok);
+        t64_hwtelemetry_logf("STATUS,model_pi_suite,%s\n", pi_ok ? "passed" : "incomplete");
+        ok = ok && pi_ok;
+    }
+#endif
     debugf("T64BENCH,SMOL_RUN_DONE,%d\n", ok);
     return ok;
 #endif

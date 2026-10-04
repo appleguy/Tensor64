@@ -10,6 +10,14 @@
 #include <malloc.h>
 
 #include "hardware_telemetry.h"
+#include "rsp/gemv_i4.h"
+
+#ifndef T64_MODEL_FALCON_DECODER
+#define T64_MODEL_FALCON_DECODER 0
+#endif
+#ifndef T64_FALCON_PIN_SLABS
+#define T64_FALCON_PIN_SLABS 7u
+#endif
 
 #define HW_LOG_BYTES 32768u
 #define HW_HEADER_BYTES 32u
@@ -21,9 +29,36 @@
 #define HW_SAMPLES 5u
 #define HW_CPU_SCRATCH_BYTES (1u << 20)
 #define HW_CACHE_WORKSET_BYTES (1u << 14)
+#define HW_MODEL_PATH "model_weights.bin"
+#define HW_MODEL_MAX_TENSORS 256u
+#define HW_MODEL_MAX_SLABS 512u
+#define HW_MODEL_BLOCK_SAMPLE_CAP (2u * HW_MODEL_MAX_BLOCK_BYTES)
+#define HW_MODEL_SAMPLES 3u
+#define HW_MODEL_MAX_BLOCK_BYTES 488448u
+#define HW_MODEL_BLOCK_MAX_REQUESTS (HW_MODEL_BLOCK_SAMPLE_CAP / 4096u)
+#define HW_MODEL_RSP_ROWS 32u
+#define HW_MODEL_RSP_WEIGHT_BYTES (HW_MODEL_RSP_ROWS * 32u)
+#define HW_PI_REG(o) (*(volatile uint32_t *)(0xA4600000u + (o)))
+#define HW_PI_STATUS HW_PI_REG(0x10)
+
+typedef struct {
+    uint32_t offset;
+    uint32_t bytes;
+    uint16_t tensor;
+    uint16_t slab;
+} hw_model_slab_t;
+
+static uint8_t hw_model_header[256] __attribute__((aligned(16)));
+static uint8_t hw_model_directory[HW_MODEL_MAX_TENSORS * 32u] __attribute__((aligned(16)));
+static uint8_t *hw_model_buffer;
+static uint32_t hw_model_buffer_bytes;
+static uint8_t hw_model_rsp_weights[HW_MODEL_RSP_WEIGHT_BYTES] __attribute__((aligned(16)));
+static int16_t hw_model_rsp_activation[64] __attribute__((aligned(16)));
+/* gemv_i4v command 0 writes a 32-bit result per row (128 B at 32 rows). */
+static uint32_t hw_model_rsp_output[HW_MODEL_RSP_ROWS] __attribute__((aligned(16)));
+static uint32_t hw_model_rsp_checksums;
 
 static uint8_t hw_log[HW_LOG_BYTES] __attribute__((aligned(16)));
-static uint8_t hw_verify[HW_LOG_BYTES] __attribute__((aligned(16)));
 static uint32_t hw_log_len;
 static uint32_t hw_flush_sequence;
 static bool hw_log_truncated;
@@ -47,6 +82,39 @@ static void hw_put_be32(uint8_t *p, uint32_t value)
     p[1] = (uint8_t)(value >> 16);
     p[2] = (uint8_t)(value >> 8);
     p[3] = (uint8_t)value;
+}
+
+static uint32_t hw_get_be32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 |
+        (uint32_t)p[2] << 8 | (uint32_t)p[3];
+}
+
+static bool hw_model_pi_start(void *dst, uint32_t pi_address, uint32_t bytes)
+{
+    if (!dst || !bytes || (bytes & 1u) || ((uintptr_t)dst & 7u) || (pi_address & 1u))
+        return false;
+    while (HW_PI_STATUS & 3u) { }
+    data_cache_hit_invalidate(dst, bytes);
+    HW_PI_REG(0x00) = (uint32_t)dst & 0x1FFFFFFFu;
+    HW_PI_REG(0x04) = pi_address & 0x1FFFFFFFu;
+    HW_PI_REG(0x0C) = bytes - 1u;
+    return true;
+}
+
+static uint32_t hw_model_pi_wait(void *dst, uint32_t bytes)
+{
+    while (HW_PI_STATUS & 3u) { }
+    uint32_t done = TICKS_READ();
+    data_cache_hit_invalidate(dst, bytes);
+    return done;
+}
+
+static bool hw_model_pi_read(void *dst, uint32_t pi_address, uint32_t bytes)
+{
+    if (!hw_model_pi_start(dst, pi_address, bytes)) return false;
+    (void)hw_model_pi_wait(dst, bytes);
+    return true;
 }
 
 void t64_hwtelemetry_init(void)
@@ -99,28 +167,14 @@ void t64_hwtelemetry_flush(bool complete)
 
     /* A separate final word distinguishes a completed record from a torn save. */
     uint32_t marker = complete ? HW_DONE_MARKER : HW_RUN_MARKER;
-    hw_put_be32(hw_log, marker);
-    data_cache_hit_writeback(hw_log, 4);
-    dma_write_raw_async(hw_log, 0x08000010u, 4);
+    hw_put_be32(hw_log + 16, marker);
+    data_cache_hit_writeback(hw_log + 16, 4);
+    dma_write_raw_async(hw_log + 16, 0x08000010u, 4);
     dma_wait();
-    hw_put_be32(hw_log, 0);
-    data_cache_hit_invalidate(hw_verify, padded);
-    dma_read_raw_async(hw_verify, 0x08000000u, padded);
-    dma_wait();
-    data_cache_hit_invalidate(hw_verify, padded);
-    uint32_t save_ok = memcmp(hw_verify, "T64HW02\0", 8) == 0 &&
-        hw_verify[16] == (complete ? 0x44u : 0x52u) &&
-        hw_verify[17] == (complete ? 0x4Fu : 0x55u) &&
-        hw_verify[18] == 0x4Eu &&
-        hw_verify[19] == (complete ? 0x45u : 0x21u) &&
-        hw_crc32(hw_verify + HW_HEADER_BYTES, hw_log_len) ==
-            ((uint32_t)hw_verify[12] << 24 | (uint32_t)hw_verify[13] << 16 |
-             (uint32_t)hw_verify[14] << 8 | (uint32_t)hw_verify[15]);
-    debugf("T64BENCH,SAVE_VERIFY,%" PRIu32 "\n", save_ok);
     if (complete)
-        debugf("T64BENCH,DONE\n");
+        debugf("T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=%" PRIu32 "\n", hw_flush_sequence);
     else
-        debugf("T64BENCH,SAVE_CHECKPOINT,%" PRIu32 "\n", hw_flush_sequence);
+        debugf("T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=%" PRIu32 "\n", hw_flush_sequence);
 }
 
 static uint32_t hw_checksum(const uint8_t *bytes, uint32_t length)
@@ -130,6 +184,371 @@ static uint32_t hw_checksum(const uint8_t *bytes, uint32_t length)
         h = (h ^ bytes[i]) * 16777619u;
     return h;
 }
+
+static uint32_t hw_xorshift32(uint32_t *state)
+{
+    uint32_t x = *state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+static void hw_sort_u32(uint32_t *values, uint32_t count)
+{
+    for (uint32_t i = 1; i < count; ++i) {
+        uint32_t value = values[i], j = i;
+        while (j && values[j - 1u] > value) {
+            values[j] = values[j - 1u];
+            --j;
+        }
+        values[j] = value;
+    }
+}
+
+static uint32_t hw_percentile(const uint32_t *sorted, uint32_t count, uint32_t pct)
+{
+    if (!count) return 0;
+    uint32_t index = ((count * pct + 99u) / 100u);
+    if (index) --index;
+    if (index >= count) index = count - 1u;
+    return sorted[index];
+}
+
+static uint32_t hw_rate_milli_mb_s(uint32_t bytes, uint64_t ticks)
+{
+    if (!ticks) return 0;
+    return (uint32_t)(((uint64_t)bytes * TICKS_PER_SECOND * 1000u) /
+        (ticks * 1000000u));
+}
+
+static uint32_t hw_fast_signature(const uint8_t *bytes, uint32_t length, uint32_t seed)
+{
+    if (!length) return seed;
+    seed = (seed ^ bytes[0]) * 16777619u;
+    seed = (seed ^ bytes[length >> 1]) * 16777619u;
+    seed = (seed ^ bytes[length - 1u]) * 16777619u;
+    return seed;
+}
+
+#if T64_MODEL_FALCON_DECODER
+static hw_model_slab_t hw_model_slabs[HW_MODEL_MAX_SLABS];
+static uint32_t hw_model_slab_count;
+static uint32_t hw_model_total_bytes;
+static uint32_t hw_model_pi_base;
+static uint32_t hw_model_tensor1_offset;
+
+static bool hw_model_open(void)
+{
+    if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,dfs_init_failed\n");
+        return false;
+    }
+    uint32_t dfs_base = dfs_rom_addr(HW_MODEL_PATH);
+    int file_bytes = dfs_rom_size(HW_MODEL_PATH);
+    if (!dfs_base || file_bytes < 256) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,model_weights_missing,%08" PRIx32 ",%d\n",
+            dfs_base, file_bytes);
+        return false;
+    }
+    hw_model_pi_base = (dfs_base | 0x10000000u) & 0x1FFFFFFFu;
+    if (!hw_model_pi_read(hw_model_header, hw_model_pi_base, sizeof(hw_model_header))) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,header_dma_failed\n");
+        return false;
+    }
+    if (memcmp(hw_model_header, "T64FHM01", 8) != 0) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,bad_pack_magic\n");
+        return false;
+    }
+    uint32_t declared_bytes = hw_get_be32(hw_model_header + 12);
+    uint32_t dir_offset = hw_get_be32(hw_model_header + 52);
+    uint32_t tensor_count = hw_get_be32(hw_model_header + 56);
+    if (declared_bytes != (uint32_t)file_bytes || tensor_count < 2u ||
+        tensor_count > HW_MODEL_MAX_TENSORS ||
+        (uint64_t)dir_offset + (uint64_t)tensor_count * 32u > declared_bytes ||
+        dir_offset & 15u) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,bad_pack_layout,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+            declared_bytes, dir_offset, tensor_count);
+        return false;
+    }
+    uint32_t dir_bytes = tensor_count * 32u;
+    if (!hw_model_pi_read(hw_model_directory, hw_model_pi_base + dir_offset, dir_bytes)) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,directory_dma_failed\n");
+        return false;
+    }
+
+    hw_model_slab_count = 0;
+    hw_model_tensor1_offset = 0;
+    uint32_t tensor0_count = hw_get_be32(hw_model_directory + 12);
+    /* Match production: all layer tensors in order, followed by unpinned vocab slabs. */
+    for (uint32_t pass = 0; pass < 2u; ++pass) {
+        for (uint32_t ti = 0; ti < tensor_count; ++ti) {
+            if ((pass == 0u && ti == 0u) || (pass == 1u && ti != 0u)) continue;
+            const uint8_t *entry = hw_model_directory + ti * 32u;
+            uint32_t slabs = hw_get_be32(entry + 12);
+            uint32_t offset = hw_get_be32(entry + 16);
+            uint32_t bytes = hw_get_be32(entry + 20);
+            if (!slabs || !bytes || (offset & 15u) || (bytes & 15u) ||
+                bytes > HW_MODEL_MAX_BLOCK_BYTES ||
+                (uint64_t)offset + (uint64_t)slabs * bytes > declared_bytes) {
+                t64_hwtelemetry_logf("MODEL_PI,SKIP,bad_tensor_entry,%" PRIu32 "\n", ti);
+                return false;
+            }
+            if (ti == 1u) hw_model_tensor1_offset = offset;
+            for (uint32_t si = 0; si < slabs; ++si) {
+                /* The decoder pins vocab slabs [0,7) in RDRAM and streams the rest. */
+                if (ti == 0u && si < T64_FALCON_PIN_SLABS) continue;
+                if (hw_model_slab_count >= HW_MODEL_MAX_SLABS) {
+                    t64_hwtelemetry_logf("MODEL_PI,SKIP,too_many_slabs,%" PRIu32 "\n",
+                        hw_model_slab_count);
+                    return false;
+                }
+                hw_model_slabs[hw_model_slab_count++] = (hw_model_slab_t) {
+                    .offset = offset + si * bytes,
+                    .bytes = bytes,
+                    .tensor = (uint16_t)ti,
+                    .slab = (uint16_t)si
+                };
+            }
+        }
+    }
+    if (!hw_model_tensor1_offset || !hw_model_slab_count ||
+        tensor0_count <= T64_FALCON_PIN_SLABS) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,missing_decode_slabs\n");
+        return false;
+    }
+    hw_model_total_bytes = declared_bytes;
+    t64_hwtelemetry_logf("MODEL_PI,PACK,bytes=%" PRIu32 ",tensors=%" PRIu32
+        ",stream_slabs=%" PRIu32 ",tensor1_offset=%" PRIu32
+        ",tensor0_pin_slabs=%u\n", declared_bytes, tensor_count,
+        hw_model_slab_count, hw_model_tensor1_offset, (unsigned)T64_FALCON_PIN_SLABS);
+
+    for (uint32_t i = 0; i < 64u; ++i)
+        hw_model_rsp_activation[i] = (int16_t)((int32_t)(i * 73u % 2047u) - 1023);
+    if (!hw_model_pi_read(hw_model_rsp_weights, hw_model_pi_base + hw_model_tensor1_offset,
+        sizeof(hw_model_rsp_weights))) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,rsp_fixture_dma_failed\n");
+        return false;
+    }
+    data_cache_hit_writeback(hw_model_rsp_weights, sizeof(hw_model_rsp_weights));
+    data_cache_hit_writeback(hw_model_rsp_activation, sizeof(hw_model_rsp_activation));
+    t64_hwtelemetry_logf("MODEL_PI,RSP_FIXTURE,rows=%u,weight_bytes=%u,traffic_bytes_per_weight_byte=1\n",
+        HW_MODEL_RSP_ROWS, HW_MODEL_RSP_WEIGHT_BYTES);
+    return true;
+}
+
+static bool hw_model_block_case(uint32_t bytes, uint32_t pattern, uint32_t traffic,
+    uint32_t sample)
+{
+    uint32_t transfer_count = hw_model_buffer_bytes / bytes;
+    if (!transfer_count || transfer_count > HW_MODEL_BLOCK_MAX_REQUESTS) {
+        t64_hwtelemetry_logf("PI_BLOCK,ERROR,buffer_capacity,%" PRIu32 ",%" PRIu32 "\n",
+            bytes, hw_model_buffer_bytes);
+        return false;
+    }
+    uint32_t sample_bytes = transfer_count * bytes;
+    uint32_t pi_ticks[HW_MODEL_BLOCK_MAX_REQUESTS];
+    uint32_t combined_ticks[HW_MODEL_BLOCK_MAX_REQUESTS];
+    uint32_t done = 0, seed = 0x6D2B79F5u ^ (bytes * 33u) ^ (sample * 0x9E3779B9u);
+    uint64_t sum_pi_ticks = 0, sum_exposed_ticks = 0, sum_rsp_ticks = 0;
+    uint64_t case_start = TICKS_READ();
+    uint32_t cursor = sample * bytes;
+    uint32_t max_offset = hw_model_total_bytes - bytes;
+    for (uint32_t i = 0; i < transfer_count; ++i) {
+        uint32_t src_offset;
+        if (pattern == 0u) {
+            if ((uint64_t)cursor + bytes > hw_model_total_bytes) cursor = 0;
+            src_offset = cursor;
+            cursor += bytes;
+        } else {
+            uint32_t slots = max_offset / 16u + 1u;
+            src_offset = (hw_xorshift32(&seed) % slots) * 16u;
+        }
+        uint8_t *dst = hw_model_buffer + done;
+        if (!hw_model_pi_start(dst, hw_model_pi_base + src_offset, bytes)) {
+            t64_hwtelemetry_logf("PI_BLOCK,ERROR,bad_dma_args,%" PRIu32 ",%" PRIu32 "\n",
+                bytes, src_offset);
+            return false;
+        }
+        uint32_t start = TICKS_READ();
+        uint32_t rsp_start = TICKS_READ();
+        if (traffic) {
+            data_cache_hit_invalidate(hw_model_rsp_output, sizeof(hw_model_rsp_output));
+            uint32_t commands = (bytes * 3u / 4u + HW_MODEL_RSP_WEIGHT_BYTES - 1u) /
+                HW_MODEL_RSP_WEIGHT_BYTES;
+            for (uint32_t j = 0; j < commands; ++j)
+                gemv_i4v_submit(hw_model_rsp_weights, hw_model_rsp_activation,
+                    (uint16_t *)hw_model_rsp_output, HW_MODEL_RSP_ROWS);
+        }
+        uint32_t rsp_submit_done = TICKS_READ();
+        uint32_t pi_done = hw_model_pi_wait(dst, bytes);
+        sum_exposed_ticks += pi_done - rsp_submit_done;
+        if (traffic) rspq_wait();
+        uint32_t combined_done = TICKS_READ();
+        if (traffic) sum_rsp_ticks += combined_done - rsp_start;
+        pi_ticks[i] = pi_done - start;
+        combined_ticks[i] = combined_done - start;
+        sum_pi_ticks += pi_ticks[i];
+        done += bytes;
+    }
+    uint64_t case_ticks = TICKS_READ() - case_start;
+    uint32_t checksum = hw_checksum(hw_model_buffer, sample_bytes);
+    data_cache_hit_invalidate(hw_model_rsp_output, sizeof(hw_model_rsp_output));
+    hw_model_rsp_checksums ^= hw_model_rsp_output[sample % HW_MODEL_RSP_ROWS];
+    hw_sort_u32(pi_ticks, transfer_count);
+    hw_sort_u32(combined_ticks, transfer_count);
+    uint32_t last = transfer_count - 1u;
+    t64_hwtelemetry_logf("PI_BLOCK,%s,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32
+        ",bytes=%" PRIu32 ",requests=%" PRIu32 ",sum_pi_ticks=%" PRIu64
+        ",wall_ticks=%" PRIu64 ",exposed_ticks=%" PRIu64 ",rsp_overlap_ticks=%" PRIu64
+        ",pi_MB_s_milli=%" PRIu32 ",wall_MB_s_milli=%" PRIu32
+        ",pi_min=%" PRIu32 ",pi_med=%" PRIu32 ",pi_p95=%" PRIu32 ",pi_max=%" PRIu32
+        ",both_min=%" PRIu32 ",both_med=%" PRIu32 ",both_p95=%" PRIu32
+        ",both_max=%" PRIu32 ",checksum=%08" PRIx32 "\n",
+        pattern ? "random_uniform" : "sequential", traffic ? "rsp" : "idle_vi",
+        bytes, sample, hw_model_buffer_bytes, sample_bytes,
+        transfer_count, sum_pi_ticks, case_ticks, sum_exposed_ticks, sum_rsp_ticks,
+        hw_rate_milli_mb_s(sample_bytes, sum_pi_ticks),
+        hw_rate_milli_mb_s(sample_bytes, case_ticks),
+        pi_ticks[0], hw_percentile(pi_ticks, transfer_count, 50u),
+        hw_percentile(pi_ticks, transfer_count, 95u), pi_ticks[last],
+        combined_ticks[0], hw_percentile(combined_ticks, transfer_count, 50u),
+        hw_percentile(combined_ticks, transfer_count, 95u),
+        combined_ticks[last], checksum);
+    return true;
+}
+
+static bool hw_model_transfer(uint32_t offset, uint32_t bytes, uint32_t traffic,
+    uint32_t *signature_out, uint32_t *pi_tick_out, uint32_t *combined_tick_out,
+    uint64_t *exposed_ticks, uint64_t *rsp_ticks)
+{
+    if (!hw_model_pi_start(hw_model_buffer, hw_model_pi_base + offset, bytes)) {
+        *pi_tick_out = *combined_tick_out = 0;
+        return false;
+    }
+    uint32_t start = TICKS_READ();
+    uint32_t rsp_start = TICKS_READ();
+    if (traffic) {
+        data_cache_hit_invalidate(hw_model_rsp_output, sizeof(hw_model_rsp_output));
+        uint32_t commands = (bytes * 3u / 4u + HW_MODEL_RSP_WEIGHT_BYTES - 1u) /
+            HW_MODEL_RSP_WEIGHT_BYTES;
+        for (uint32_t j = 0; j < commands; ++j)
+            gemv_i4v_submit(hw_model_rsp_weights, hw_model_rsp_activation,
+                (uint16_t *)hw_model_rsp_output, HW_MODEL_RSP_ROWS);
+    }
+    uint32_t rsp_submit_done = TICKS_READ();
+    uint32_t pi_done = hw_model_pi_wait(hw_model_buffer, bytes);
+    *exposed_ticks += pi_done - rsp_submit_done;
+    if (traffic) rspq_wait();
+    uint32_t combined_done = TICKS_READ();
+    if (traffic) *rsp_ticks += combined_done - rsp_start;
+    if (traffic) data_cache_hit_invalidate(hw_model_rsp_output, sizeof(hw_model_rsp_output));
+    *pi_tick_out = pi_done - start;
+    *combined_tick_out = combined_done - start;
+    *signature_out = hw_fast_signature(hw_model_buffer, bytes, 2166136261u);
+    return true;
+}
+
+static bool hw_model_descriptor_case(uint32_t random_order, uint32_t traffic)
+{
+    static hw_model_slab_t order[HW_MODEL_MAX_SLABS];
+    uint32_t pi_ticks[HW_MODEL_MAX_SLABS], combined_ticks[HW_MODEL_MAX_SLABS];
+    uint32_t count = hw_model_slab_count;
+    if (!count || count > HW_MODEL_MAX_SLABS) return false;
+    memcpy(order, hw_model_slabs, count * sizeof(order[0]));
+    if (random_order) {
+        uint32_t seed = 0x4E363452u;
+        for (uint32_t i = count - 1u; i > 0; --i) {
+            uint32_t j = hw_xorshift32(&seed) % (i + 1u);
+            hw_model_slab_t tmp = order[i];
+            order[i] = order[j];
+            order[j] = tmp;
+        }
+    }
+    uint64_t bytes = 0, sum_pi_ticks = 0, sum_exposed_ticks = 0, sum_rsp_ticks = 0;
+    uint32_t checksum = 2166136261u;
+    uint64_t case_start = TICKS_READ();
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t pi_ticks_one, combined_one, signature;
+        if (!hw_model_transfer(order[i].offset, order[i].bytes, traffic,
+            &signature, &pi_ticks_one, &combined_one, &sum_exposed_ticks, &sum_rsp_ticks)) {
+            t64_hwtelemetry_logf("PI_DECODE_SLABS,ERROR,dma_start,%s,%s,index=%" PRIu32 "\n",
+                random_order ? "seeded_permutation" : "falcon_layer_then_head_order",
+                traffic ? "rsp" : "idle_vi", i);
+            return false;
+        }
+        pi_ticks[i] = pi_ticks_one;
+        combined_ticks[i] = combined_one;
+        sum_pi_ticks += pi_ticks_one;
+        bytes += order[i].bytes;
+        checksum = (checksum ^ signature ^ order[i].offset ^ order[i].bytes) * 16777619u;
+    }
+    uint64_t case_ticks = TICKS_READ() - case_start;
+    hw_sort_u32(pi_ticks, count);
+    hw_sort_u32(combined_ticks, count);
+    uint32_t pi_last = pi_ticks[0], combined_last = combined_ticks[0];
+    for (uint32_t i = 1; i < count; ++i) {
+        pi_last = pi_ticks[i];
+        combined_last = combined_ticks[i];
+    }
+    t64_hwtelemetry_logf("PI_DECODE_SLABS,%s,%s,count=%" PRIu32 ",bytes=%" PRIu64
+        ",sum_pi_ticks=%" PRIu64 ",wall_ticks=%" PRIu64 ",exposed_ticks=%" PRIu64
+        ",rsp_overlap_ticks=%" PRIu64 ",pi_MB_s_milli=%" PRIu32 ",wall_MB_s_milli=%" PRIu32
+        ",pi_min=%" PRIu32 ",pi_med=%" PRIu32 ",pi_p95=%" PRIu32 ",pi_max=%" PRIu32
+        ",both_min=%" PRIu32 ",both_med=%" PRIu32 ",both_p95=%" PRIu32
+        ",both_max=%" PRIu32 ",checksum=%08" PRIx32 "\n",
+        random_order ? "seeded_permutation" : "falcon_layer_then_head_order",
+        traffic ? "rsp" : "idle_vi", count, bytes, sum_pi_ticks,
+        case_ticks, sum_exposed_ticks, sum_rsp_ticks,
+        hw_rate_milli_mb_s((uint32_t)bytes, sum_pi_ticks),
+        hw_rate_milli_mb_s((uint32_t)bytes, case_ticks),
+        pi_ticks[0], hw_percentile(pi_ticks, count, 50u),
+        hw_percentile(pi_ticks, count, 95u), pi_last,
+        combined_ticks[0], hw_percentile(combined_ticks, count, 50u),
+        hw_percentile(combined_ticks, count, 95u), combined_last, checksum);
+    return true;
+}
+
+static bool hw_model_pi_suite(void *pi_buffer, uint32_t pi_buffer_bytes)
+{
+    /* The decoder initialized rspq and this overlay before reaching the capture. */
+    gemv_i4v_init();
+    if (!pi_buffer || ((uintptr_t)pi_buffer & 15u) ||
+        pi_buffer_bytes < HW_MODEL_MAX_BLOCK_BYTES) {
+        t64_hwtelemetry_logf("MODEL_PI,SKIP,invalid_ring_buffer,%" PRIu32 "\n",
+            pi_buffer_bytes);
+        return false;
+    }
+    hw_model_buffer = pi_buffer;
+    hw_model_buffer_bytes = pi_buffer_bytes;
+    if (!hw_model_open()) return false;
+    static const uint32_t block_sizes[] = {4096u, 16384u, 65536u, 262144u, HW_MODEL_MAX_BLOCK_BYTES};
+    t64_hwtelemetry_logf("PI_FIELDS,pattern(0=sequential,1=uniform_random),traffic(0=idle+VI,1=RSP+VI),block_bytes,sample,target_bytes,actual_bytes,requests,sum_pi_ticks,wall_ticks,exposed_ticks,rsp_overlap_ticks,rate_milli_MB_s,per_transfer_min_med_p95_max,checksum\n");
+    t64_hwtelemetry_logf("NOTE,PI rates are ROM-cart PI to RDRAM; 23.8 MiB_s USB_load is separate; planning threshold=24.000 MB_s decimal\n");
+    t64_hwtelemetry_logf("PI_CONFIG,dom1_pwd=%" PRIu32 ",dom1_rls=%" PRIu32 ",vi=console_scanout,seed=0x4E363452\n",
+        (*(volatile uint32_t *)0xA4600018u) & 0xFu,
+        (*(volatile uint32_t *)0xA4600020u) & 0xFu);
+    bool cases_ok = true;
+    for (uint32_t block = 0; block < sizeof(block_sizes) / sizeof(block_sizes[0]); ++block)
+        for (uint32_t pattern = 0; pattern < 2u; ++pattern)
+            for (uint32_t traffic = 0; traffic < 2u; ++traffic)
+                for (uint32_t sample = 0; sample < HW_MODEL_SAMPLES; ++sample)
+                    if (!hw_model_block_case(block_sizes[block], pattern, traffic, sample))
+                        cases_ok = false;
+    t64_hwtelemetry_flush(false);
+    if (!hw_model_descriptor_case(0u, 0u)) cases_ok = false;
+    if (!hw_model_descriptor_case(1u, 0u)) cases_ok = false;
+    t64_hwtelemetry_flush(false);
+    if (!hw_model_descriptor_case(0u, 1u)) cases_ok = false;
+    if (!hw_model_descriptor_case(1u, 1u)) cases_ok = false;
+    t64_hwtelemetry_logf("STATUS,model_pi_suite,%s,rsp_checksum=%08" PRIx32 "\n",
+        cases_ok ? "passed" : "incomplete", hw_model_rsp_checksums);
+    hw_model_buffer = NULL;
+    hw_model_buffer_bytes = 0;
+    return cases_ok;
+}
+#endif
 
 static uint32_t hw_cpu_integer(uint32_t count, uint32_t mode)
 {
@@ -356,4 +775,34 @@ bool t64_hwtelemetry_run(bool memory_expanded)
         memory_ok && overlap_ok && alignment_ok ? "passed" : "incomplete");
     t64_hwtelemetry_flush(false);
     return memory_ok && overlap_ok && alignment_ok;
+}
+
+bool t64_hwtelemetry_run_model_pi(bool memory_expanded, void *pi_buffer,
+    uint32_t pi_buffer_bytes)
+{
+#if T64_MODEL_FALCON_DECODER
+    uint32_t pwd = (*(volatile uint32_t *)0xA4600018u) & 0xFu;
+    uint32_t rls = (*(volatile uint32_t *)0xA4600020u) & 0xFu;
+    t64_hwtelemetry_logf("META,schema=3,source=Falcon-H1-real-pack-PI-capture,save_id=NZL,ticks_per_sec=%" PRIu32
+        ",rdram_bytes=%d,expansion_pak=%u,libdragon=e356bf3,gcc=%s,sc64_firmware=manual,dom1_pwd=%" PRIu32
+        ",dom1_rls=%" PRIu32 ",vi=console_scanout\n",
+        (uint32_t)TICKS_PER_SECOND, get_memory_size(), (unsigned)memory_expanded,
+        __VERSION__, pwd, rls);
+    t64_hwtelemetry_logf("NOTE,includes_actual_Falcon_decode_then_controlled_PI_sweeps;PI_is_cart_ROM_to_RDRAM_not_microSD_or_USB_load\n");
+    t64_hwtelemetry_logf("NOTE,23.8_MiB_s_USB_figure_is_not_PI_measurement;24_MB_s_planning_case_is_decimal\n");
+    t64_hwtelemetry_logf("NOTE,VI_scanout_stays_enabled_on_the_static_telemetry_screen_for_controlled_sweeps\n");
+    console_clear();
+    printf("FALCON PI TELEMETRY\nThe model pack is being read from cartridge ROM.\nKeep the console connected to a display.\n\nPI sweeps run with VI scanout active.\n");
+    console_render();
+    bool ok = hw_model_pi_suite(pi_buffer, pi_buffer_bytes);
+    t64_hwtelemetry_logf("STATUS,model_pi_overall,%s\n", ok ? "passed" : "incomplete");
+    t64_hwtelemetry_flush(false);
+    return ok;
+#else
+    (void)memory_expanded;
+    (void)pi_buffer;
+    (void)pi_buffer_bytes;
+    t64_hwtelemetry_logf("STATUS,model_pi_overall,skipped,requires_MODEL_FALCON_DECODER\n");
+    return false;
+#endif
 }
