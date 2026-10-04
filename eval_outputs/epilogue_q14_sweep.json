@@ -1,0 +1,290 @@
+{
+  "model": "Falcon-H1-Tiny-90M-Instruct",
+  "task": "epilogue_q14_quant_sweep",
+  "num_prompts": 8,
+  "tokens_per_prompt": 24,
+  "candidates": [
+    {
+      "id": "b1_row_ref",
+      "name": "Existing B1-Row (Reference)",
+      "desc": "RSP 48-bit accumulator with per-row block exponent",
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "prompt_label": "In 1945 Japan",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.004919,
+          "mean_cosine_sim": 0.999986,
+          "max_abs_error": 0.507080,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "prompt_label": "What is gravity?",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.010659,
+          "mean_cosine_sim": 0.999895,
+          "max_abs_error": 1.197449,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "prompt_label": "Write a haiku about the sea.",
+          "token_agreement": 0.3333,
+          "first_divergence_token": 8,
+          "mean_rel_l2_error": 0.493718,
+          "mean_cosine_sim": 0.780418,
+          "max_abs_error": 159.969238,
+          "text": "To craft a haiku that captively describes the sea, I'll focus on the serene and ser"
+        },
+        {
+          "prompt_id": 3,
+          "prompt_label": "Name three primary colors.",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.012040,
+          "mean_cosine_sim": 0.999913,
+          "max_abs_error": 1.165627,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "prompt_label": "What is the Nintendo 64?",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.005140,
+          "mean_cosine_sim": 0.999984,
+          "max_abs_error": 0.802399,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "prompt_label": "The capital of France is",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.008745,
+          "mean_cosine_sim": 0.999951,
+          "max_abs_error": 1.584351,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic"
+        },
+        {
+          "prompt_id": 6,
+          "prompt_label": "A B C D A B C D A B",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.007478,
+          "mean_cosine_sim": 0.999962,
+          "max_abs_error": 1.296806,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "prompt_label": "Explain fruit vs vegetable",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.007202,
+          "mean_cosine_sim": 0.999965,
+          "max_abs_error": 1.957886,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and two sentences describe the difference between a fruit"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.9167,
+        "golden_prompt_agreement": 1.0000,
+        "mean_rel_l2_error": 0.068738,
+        "mean_cosine_sim": 0.972509,
+        "max_abs_error": 159.969238
+      }
+    },
+    {
+      "id": "b1_q14_row",
+      "name": "B1-Q14-Row",
+      "desc": "Per-row Q14 quantized scale and bias coefficients",
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "prompt_label": "In 1945 Japan",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.005323,
+          "mean_cosine_sim": 0.999985,
+          "max_abs_error": 0.624687,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "prompt_label": "What is gravity?",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.015730,
+          "mean_cosine_sim": 0.999817,
+          "max_abs_error": 1.846184,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "prompt_label": "Write a haiku about the sea.",
+          "token_agreement": 0.3333,
+          "first_divergence_token": 8,
+          "mean_rel_l2_error": 0.493847,
+          "mean_cosine_sim": 0.780422,
+          "max_abs_error": 159.611420,
+          "text": "To craft a haiku that captively describes the sea, I'll focus on the serene and ser"
+        },
+        {
+          "prompt_id": 3,
+          "prompt_label": "Name three primary colors.",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.009634,
+          "mean_cosine_sim": 0.999947,
+          "max_abs_error": 1.362892,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "prompt_label": "What is the Nintendo 64?",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.007861,
+          "mean_cosine_sim": 0.999960,
+          "max_abs_error": 1.307556,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "prompt_label": "The capital of France is",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.008083,
+          "mean_cosine_sim": 0.999956,
+          "max_abs_error": 1.212524,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic"
+        },
+        {
+          "prompt_id": 6,
+          "prompt_label": "A B C D A B C D A B",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.004837,
+          "mean_cosine_sim": 0.999985,
+          "max_abs_error": 0.774399,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "prompt_label": "Explain fruit vs vegetable",
+          "token_agreement": 0.6667,
+          "first_divergence_token": 16,
+          "mean_rel_l2_error": 0.198310,
+          "mean_cosine_sim": 0.943030,
+          "max_abs_error": 60.779831,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and a fruit is a specific type of vegetable"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.8750,
+        "golden_prompt_agreement": 1.0000,
+        "mean_rel_l2_error": 0.092953,
+        "mean_cosine_sim": 0.965388,
+        "max_abs_error": 159.611420
+      }
+    },
+    {
+      "id": "b1_q14_tile",
+      "name": "B1-Q14-Tile",
+      "desc": "Per-8-row tile Q14 quantized scale and bias coefficients",
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "prompt_label": "In 1945 Japan",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.004871,
+          "mean_cosine_sim": 0.999987,
+          "max_abs_error": 0.477005,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "prompt_label": "What is gravity?",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.015872,
+          "mean_cosine_sim": 0.999815,
+          "max_abs_error": 1.867348,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "prompt_label": "Write a haiku about the sea.",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.004147,
+          "mean_cosine_sim": 0.999991,
+          "max_abs_error": 1.024551,
+          "text": "To craft a haiku that captures the essence of the sea, let's focus on the raw, fluid"
+        },
+        {
+          "prompt_id": 3,
+          "prompt_label": "Name three primary colors.",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.009647,
+          "mean_cosine_sim": 0.999947,
+          "max_abs_error": 1.524651,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "prompt_label": "What is the Nintendo 64?",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.005088,
+          "mean_cosine_sim": 0.999985,
+          "max_abs_error": 0.737907,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "prompt_label": "The capital of France is",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.008889,
+          "mean_cosine_sim": 0.999945,
+          "max_abs_error": 1.734604,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic"
+        },
+        {
+          "prompt_id": 6,
+          "prompt_label": "A B C D A B C D A B",
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.006395,
+          "mean_cosine_sim": 0.999974,
+          "max_abs_error": 1.388641,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "prompt_label": "Explain fruit vs vegetable",
+          "token_agreement": 0.6667,
+          "first_divergence_token": 16,
+          "mean_rel_l2_error": 0.198404,
+          "mean_cosine_sim": 0.943032,
+          "max_abs_error": 60.766598,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and a fruit is a specific type of vegetable"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.9583,
+        "golden_prompt_agreement": 1.0000,
+        "mean_rel_l2_error": 0.031664,
+        "mean_cosine_sim": 0.992835,
+        "max_abs_error": 60.766598
+      }
+    }
+  ]
+}
