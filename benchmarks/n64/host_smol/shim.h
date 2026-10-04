@@ -56,6 +56,7 @@ static void sd_stream_wait(void) {}
 static void sd_gemv_init(void) {}
 static void sd_gemv_wait(void) {}
 static void sd_invalidate(void *p, size_t n) { (void)p; (void)n; }
+static void sd_writeback(void *p, size_t n) { (void)p; (void)n; }
 /* Reference for the vectorized RSP kernel: same block layout in, same planar lo/hi out. */
 static void sd_gemv_submit(const uint8_t *w, const int16_t *a, uint16_t *o, uint32_t rows)
 {

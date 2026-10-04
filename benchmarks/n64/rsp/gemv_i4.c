@@ -1,4 +1,5 @@
 #include <libdragon.h>
+#include <stdbool.h>
 
 #include "gemv_i4.h"
 
@@ -49,10 +50,14 @@ void gemv_i4_submit(const uint8_t *weights_packed, const int16_t *activation,
 }
 
 static uint32_t gemv_i4v_id;
+static bool gemv_i4v_registered;
 
 void gemv_i4v_init(void)
 {
-    gemv_i4v_id = rspq_overlay_register(&rsp_gemv_i4v);
+    if (!gemv_i4v_registered) {
+        gemv_i4v_id = rspq_overlay_register(&rsp_gemv_i4v);
+        gemv_i4v_registered = true;
+    }
 }
 
 void gemv_i4v_submit(const uint8_t *weights, const int16_t *activation,
@@ -89,4 +94,3 @@ void gemv_i4v_submit_epilogue(const uint8_t *weights, const int16_t *activation,
         (uint32_t)sum_a);
 }
 #endif
-

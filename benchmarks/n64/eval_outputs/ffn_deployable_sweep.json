@@ -1,0 +1,285 @@
+{
+  "sweep": "Deployable GATE Score",
+  "results": [
+    {
+      "zero_groups": 3,
+      "fraction_zeroed": 0.2500,
+      "skipped_macs_per_token": 4718592,
+      "skipped_bytes_per_token": 2654208,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.7714,
+          "cosine_sim": 0.6188,
+          "text": "In 1945, the Japanese National League (JJ) was a political organization founded by President W"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.9902,
+          "cosine_sim": 0.4684,
+          "text": "Gravity is a scientific concept that describes the gravitational force between two masses. It is defined as the force of mass "
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.7051,
+          "cosine_sim": 0.7184,
+          "text": "To write a haiku about the sea, let's approach this with a thoughtful tone and imagery that capt"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.4583,
+          "rel_l2_error": 0.7330,
+          "cosine_sim": 0.6905,
+          "text": "Three primary colors are:\n\n1. **Red, White, and Blue (R/W/B)**"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.4167,
+          "rel_l2_error": 0.6975,
+          "cosine_sim": 0.7438,
+          "text": "The Nintron 64 is a console developed by the Nondiant family, specifically the Nondint family"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.9798,
+          "cosine_sim": 0.5063,
+          "text": "The phrase \"the capital of France is\" is ambigiver and not clearly conclusive. Here's a breakdown"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.7732,
+          "cosine_sim": 0.6164,
+          "text": "To solve the equation \\( 2x + 3 = 7 \\) in the context of algebra"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.6513,
+          "cosine_sim": 0.7854,
+          "text": "A fruit is a plant with long, narrow, and large leaves, while a vegetable is a plant with small to medium"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.2552,
+        "mean_rel_l2_error": 0.7877,
+        "mean_cosine_sim": 0.6435,
+        "active_group_histogram": [3322, 2946, 3387, 3409, 3268, 3463, 3261, 3340, 3487, 3456, 3122, 3283]
+      }
+    },
+    {
+      "zero_groups": 5,
+      "fraction_zeroed": 0.4167,
+      "skipped_macs_per_token": 7864320,
+      "skipped_bytes_per_token": 4423680,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.7633,
+          "cosine_sim": 0.6275,
+          "text": "In 1945, the Japanese government, under the leadership of its first President Yayokodobod"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 1.0552,
+          "cosine_sim": 0.4022,
+          "text": "Gravity is the name of the Earth's gravitational field, which is the force of gravity exerting the Earth around"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.8957,
+          "cosine_sim": 0.6120,
+          "text": "To the sea, a whisl of waves,  \nwaarts the waves, whisil's soft lines  \nburn"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.4583,
+          "rel_l2_error": 0.7541,
+          "cosine_sim": 0.6902,
+          "text": "Three primary colors are:\n\n1. **Red, White, and Bl,** These are used to distinguish between"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.4167,
+          "rel_l2_error": 0.7268,
+          "cosine_sim": 0.6760,
+          "text": "The NintI 64 is a console developed by the Nue Party Naming (Nue) system"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.9203,
+          "cosine_sim": 0.5581,
+          "text": "The key to the question is not directly provided, as no specific information about the capital of France. The capital of France"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.7275,
+          "cosine_sim": 0.6580,
+          "text": "To solve the problem of creating a B-A-C-D-E-F diagram diagram diagram diagram diagram,"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.5750,
+          "cosine_sim": 0.8256,
+          "text": "A fruit is a plant, a plant with a plant body, and a fruit body is a plant with a plant body"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.2188,
+        "mean_rel_l2_error": 0.8023,
+        "mean_cosine_sim": 0.6312,
+        "active_group_histogram": [2675, 2135, 2652, 2730, 2580, 2628, 2530, 2534, 2804, 2688, 2333, 2623]
+      }
+    },
+    {
+      "zero_groups": 6,
+      "fraction_zeroed": 0.5000,
+      "skipped_macs_per_token": 9437184,
+      "skipped_bytes_per_token": 5308416,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.7750,
+          "cosine_sim": 0.6384,
+          "text": "In 1945, the year begins as the year of the Tokora of the Tokure (the"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 1.0321,
+          "cosine_sim": 0.4377,
+          "text": "Gr gravity is a concept used in physics to describe the gravitational pulling down the Earth. It is the gravitational force that"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.8438,
+          "cosine_sim": 0.6260,
+          "text": "To the waves, a tranp, a whisth of sea,  \nflound steelel lights, a soul of"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9920,
+          "cosine_sim": 0.5346,
+          "text": "Three primary colors colors are typically used in the visual world to distinguish the colors in various processes or systems, such as in"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9100,
+          "cosine_sim": 0.5779,
+          "text": "The Nint 648mm (N648M) is a significant expansion of the N "
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.8947,
+          "cosine_sim": 0.5088,
+          "text": "The phrase \"The capital of France is a fate-ever-ever decision-trying decision\" suggests the presence"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.7655,
+          "cosine_sim": 0.6430,
+          "text": "To determine the sequence \\( {a = ab = ab_ \\), let' \\( a"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.5638,
+          "cosine_sim": 0.8206,
+          "text": "A fruit is a plant, a plant that produces food of food, whereas a vegetable is a plant that produces food of"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1406,
+        "mean_rel_l2_error": 0.8471,
+        "mean_cosine_sim": 0.5984,
+        "active_group_histogram": [2297, 1839, 2240, 2419, 2221, 2318, 2136, 2157, 2311, 2332, 1982, 2244]
+      }
+    },
+    {
+      "zero_groups": 7,
+      "fraction_zeroed": 0.5833,
+      "skipped_macs_per_token": 11010048,
+      "skipped_bytes_per_token": 6193152,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 0.8102,
+          "cosine_sim": 0.5953,
+          "text": "In 1945 in 1945, the name \"Japan\" would typically be a highly"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9857,
+          "cosine_sim": 0.4455,
+          "text": "Gravity is the term for the concept of gravity in physics laws like the law of General Rel Principles. This principle of"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.7936,
+          "cosine_sim": 0.6362,
+          "text": "To the s yetg of the sea, I've found a shrep with whiset, where shadow and"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9369,
+          "cosine_sim": 0.5664,
+          "text": "Three primary colors in the **color** of the **sun of the sun of the dye** is typically"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.8652,
+          "cosine_sim": 0.5688,
+          "text": "The Nint 64 is is a distinct but unique feature, specifically designed for the N (x) "
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.8911,
+          "cosine_sim": 0.5094,
+          "text": "The question above you is is not specific information that is specific information. Here is is a format:\n\n\"The capital"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.7079,
+          "cosine_sim": 0.6918,
+          "text": "To evaluate the expression \\( \\(  _ \\) \\) \\( \\) \\) \\("
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 0.5615,
+          "cosine_sim": 0.8308,
+          "text": "A fruit is a group of fruits, while a vegetable is a collection of vegetables, specifically, plants that are typically to"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1719,
+        "mean_rel_l2_error": 0.8190,
+        "mean_cosine_sim": 0.6055,
+        "active_group_histogram": [1931, 1462, 1823, 2091, 1719, 1921, 1751, 1834, 2006, 2028, 1661, 1853]
+      }
+    }
+  ]
+}

@@ -1,0 +1,536 @@
+{
+  "model": "Falcon-H1-Tiny-90M-Instruct",
+  "task": "phase_b_epilogue_codesign_sweep",
+  "num_prompts": 8,
+  "tokens_per_prompt": 24,
+  "candidates": [
+    {
+      "id": "c488897_fixed",
+      "name": "Commit c488897 Reference",
+      "desc": "Global Q15/Q11 fixed point (diverges at tok 15)",
+      "group_muls_per_row": 8,
+      "metadata_bytes_per_row": 32,
+      "modeled_epilogue_sec": 0.450,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.035963,
+          "mean_cosine_sim": 0.999345,
+          "max_abs_error": 5.052399,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.3333,
+          "first_divergence_token": 8,
+          "mean_rel_l2_error": 0.802132,
+          "mean_cosine_sim": 0.535689,
+          "max_abs_error": 91.378784,
+          "text": "Gravity is a fundamental force of nature that causes the gravitational pull on an object by the attraction of the mass around"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.2500,
+          "first_divergence_token": 6,
+          "mean_rel_l2_error": 0.661649,
+          "mean_cosine_sim": 0.734957,
+          "max_abs_error": 145.999878,
+          "text": "To craft a haiku with the exact content required, let's consider the themes and imagery you've outlined"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.044678,
+          "mean_cosine_sim": 0.998987,
+          "max_abs_error": 4.050720,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.041085,
+          "mean_cosine_sim": 0.998961,
+          "max_abs_error": 4.278427,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.9167,
+          "first_divergence_token": 20,
+          "mean_rel_l2_error": 0.080574,
+          "mean_cosine_sim": 0.992079,
+          "max_abs_error": 15.109947,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, economic, and cultural"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.035654,
+          "mean_cosine_sim": 0.999350,
+          "max_abs_error": 5.573898,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.9583,
+          "first_divergence_token": 18,
+          "mean_rel_l2_error": 0.058645,
+          "mean_cosine_sim": 0.997593,
+          "max_abs_error": 9.967270,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and two sentences discuss the difference between a fruit"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.8073,
+        "mean_rel_l2_error": 0.220047,
+        "mean_cosine_sim": 0.907120,
+        "max_abs_error": 145.999878
+      }
+    },
+    {
+      "id": "b1_block_float_tile",
+      "name": "Candidate B1 (Tile Block-Float)",
+      "desc": "RSP 48-bit accumulator with 8-row tile block exponent",
+      "group_muls_per_row": 8,
+      "metadata_bytes_per_row": 32,
+      "modeled_epilogue_sec": 0.220,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.004638,
+          "mean_cosine_sim": 0.999988,
+          "max_abs_error": 0.667137,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.013042,
+          "mean_cosine_sim": 0.999848,
+          "max_abs_error": 1.942818,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.3333,
+          "first_divergence_token": 8,
+          "mean_rel_l2_error": 0.493962,
+          "mean_cosine_sim": 0.780460,
+          "max_abs_error": 159.653656,
+          "text": "To craft a haiku that captively describes the sea, I'll focus on the serene and ser"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.011103,
+          "mean_cosine_sim": 0.999933,
+          "max_abs_error": 1.133087,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.005791,
+          "mean_cosine_sim": 0.999979,
+          "max_abs_error": 0.955002,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.005742,
+          "mean_cosine_sim": 0.999981,
+          "max_abs_error": 0.885445,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.005616,
+          "mean_cosine_sim": 0.999978,
+          "max_abs_error": 0.831482,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.6667,
+          "first_divergence_token": 16,
+          "mean_rel_l2_error": 0.197922,
+          "mean_cosine_sim": 0.943118,
+          "max_abs_error": 60.770763,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and a fruit is a specific type of vegetable"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.8750,
+        "mean_rel_l2_error": 0.092227,
+        "mean_cosine_sim": 0.965411,
+        "max_abs_error": 159.653656
+      }
+    },
+    {
+      "id": "b1_block_float_row",
+      "name": "Candidate B1-Row (Row Block-Float)",
+      "desc": "RSP 48-bit accumulator with per-row block exponent",
+      "group_muls_per_row": 8,
+      "metadata_bytes_per_row": 32,
+      "modeled_epilogue_sec": 0.240,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.004919,
+          "mean_cosine_sim": 0.999986,
+          "max_abs_error": 0.507080,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.010659,
+          "mean_cosine_sim": 0.999895,
+          "max_abs_error": 1.197449,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.3333,
+          "first_divergence_token": 8,
+          "mean_rel_l2_error": 0.493718,
+          "mean_cosine_sim": 0.780418,
+          "max_abs_error": 159.969238,
+          "text": "To craft a haiku that captively describes the sea, I'll focus on the serene and ser"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.012040,
+          "mean_cosine_sim": 0.999913,
+          "max_abs_error": 1.165627,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.005140,
+          "mean_cosine_sim": 0.999984,
+          "max_abs_error": 0.802399,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.008745,
+          "mean_cosine_sim": 0.999951,
+          "max_abs_error": 1.584351,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.007478,
+          "mean_cosine_sim": 0.999962,
+          "max_abs_error": 1.296806,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x +"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_error": 0.007202,
+          "mean_cosine_sim": 0.999965,
+          "max_abs_error": 1.957886,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and two sentences describe the difference between a fruit"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.9167,
+        "mean_rel_l2_error": 0.068738,
+        "mean_cosine_sim": 0.972509,
+        "max_abs_error": 159.969238
+      }
+    },
+    {
+      "id": "b2a_row_affine_mean",
+      "name": "Candidate B2a (Row Affine Mean)",
+      "desc": "Uniform row scale/bias, 0 group multipliers",
+      "group_muls_per_row": 0,
+      "metadata_bytes_per_row": 4,
+      "modeled_epilogue_sec": 0.120,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.978812,
+          "mean_cosine_sim": 0.221492,
+          "max_abs_error": 172.421783,
+          "text": "otingotingunrecognizedelistelistelistrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunner"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.961742,
+          "mean_cosine_sim": 0.142228,
+          "max_abs_error": 119.434982,
+          "text": "ildeotingotingroughroughrael://awascallscallscallscallscallscallscallscallscallscallscallscallscallscallscallscall"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.986115,
+          "mean_cosine_sim": 0.175118,
+          "max_abs_error": 171.928894,
+          "text": "subscribesubscribesubscribesubscriberunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunnerrunner"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.994046,
+          "mean_cosine_sim": 0.129654,
+          "max_abs_error": 161.378128,
+          "text": "otingZxZxZxZxZxoting{{{nobnobnobGroupsGroupsGroupsirectoryirectoryationshipationshipationshipationshipationshipationshipationshipationship"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.960345,
+          "mean_cosine_sim": 0.178119,
+          "max_abs_error": 135.137177,
+          "text": " Russotingotingotingotingotingotingotingotingnobotingawaawaawaawaawaawaawaawaawaawaawascallscall"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.990217,
+          "mean_cosine_sim": 0.141425,
+          "max_abs_error": 188.157913,
+          "text": " Tile Tile Tile Tile Tile Tile Tilemfpmfpunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikelyunlikely"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.924913,
+          "mean_cosine_sim": 0.309371,
+          "max_abs_error": 159.336304,
+          "text": "drawer Ideinginginginging Ideendorsendorsendorsendorsendorsendors UriCLIENTnable Mike MikenableendorsBADBADBAD"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.929862,
+          "mean_cosine_sim": 0.308925,
+          "max_abs_error": 211.077530,
+          "text": "????otingotingotingotingotingotingotingingingingingingdondon wrapperdoninating wrapper wrapper wrapper wrapperingOVER"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.0000,
+        "mean_rel_l2_error": 0.965757,
+        "mean_cosine_sim": 0.200792,
+        "max_abs_error": 211.077530
+      }
+    },
+    {
+      "id": "b2b_outlier_top1",
+      "name": "Candidate B2b (Row Affine Top-1)",
+      "desc": "1 outlier group exact, G-1 groups row affine",
+      "group_muls_per_row": 1,
+      "metadata_bytes_per_row": 8,
+      "modeled_epilogue_sec": 0.145,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.030155,
+          "mean_cosine_sim": 0.105991,
+          "max_abs_error": 167.607071,
+          "text": "rock(. Historical Historical Historical HistoricalglyphiconstrutsglyphiconstrutseledUREUREeledrequiretheirtheirtheirtheirtheirtheirtheirtheirtheir"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.026336,
+          "mean_cosine_sim": 0.123484,
+          "max_abs_error": 122.921913,
+          "text": "``()ockduplicateduplicateswiperswiperswiperswipereled),UREoutlinedoutlinedoddoddoddbeingbeing,- ATTRIBUT ATTRIBUT ATTRIBUT ATTRIBUT ATTRIBUT"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.012234,
+          "mean_cosine_sim": 0.150144,
+          "max_abs_error": 180.626236,
+          "text": "ulinableickExcept Rename\" graceKfbrushessionsvf borrowMMMMagogMMMMMMMMMMMMMMMMMM"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.117567,
+          "mean_cosine_sim": 0.151448,
+          "max_abs_error": 169.279572,
+          "text": "OIDrecognightxadrecognvfveltveltsndveltveltveltveltveltveltveltveltveltveltveltveltveltveltvelt"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.995555,
+          "mean_cosine_sim": 0.152718,
+          "max_abs_error": 143.230530,
+          "text": " see Trerioalsounrecognized Resizealsolocalhostpsd appreciatepsdTi\\)-kGENERFFFFFFFFFFFFFFFF\\)-irectory????),FFFFFFFFFFFFFFFFendorendor"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.035043,
+          "mean_cosine_sim": 0.125668,
+          "max_abs_error": 176.789886,
+          "text": "Countsxcdunrecognizedunrecognized????LATarfscallxdbxdbarfarfarfarfarfarfarfarfidadeidadeidadeidadeidade"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.999597,
+          "mean_cosine_sim": 0.222736,
+          "max_abs_error": 161.131348,
+          "text": " framehamburger$(-++$represent??ifndef??++$++$($@($@($@??++$++$++$++$++$ress++$CaretCaret"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.973305,
+          "mean_cosine_sim": 0.161846,
+          "max_abs_error": 226.228149,
+          "text": "``()xxlRITEswiperswiperqzizablexxlxwthesexwthesexwtheseienhanienFICTIONawaienawaawaawaawa"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.0000,
+        "mean_rel_l2_error": 1.023724,
+        "mean_cosine_sim": 0.149254,
+        "max_abs_error": 226.228149
+      }
+    },
+    {
+      "id": "b2c_outlier_top2",
+      "name": "Candidate B2c (Row Affine Top-2)",
+      "desc": "2 outlier groups exact, G-2 groups row affine",
+      "group_muls_per_row": 2,
+      "metadata_bytes_per_row": 12,
+      "modeled_epilogue_sec": 0.170,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.068191,
+          "mean_cosine_sim": 0.164260,
+          "max_abs_error": 147.516068,
+          "text": "*), Autre)*(-?):chan females>.hot??rubyjy????wa<|}->{<|hun Rad abovereservevelo?ITE telling"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.090085,
+          "mean_cosine_sim": 0.156247,
+          "max_abs_error": 121.451233,
+          "text": "TON:', Escpkgperfromlop_),ug(\"../allsombre`,`,?`,`, TODOhttpsshipgstponseponsetblaveled????"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.042525,
+          "mean_cosine_sim": 0.196737,
+          "max_abs_error": 188.218231,
+          "text": "semble?????**(-ELenne he???? heeqnitorPIXiciaryregionRealintellreserve($@voccccccccccccccccassets Prassets Prassets"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.063234,
+          "mean_cosine_sim": 0.272206,
+          "max_abs_error": 139.677765,
+          "text": "??back????ncid<|modalshipsFrameworkendregionoug])*ethodorryhjscheequationBridgeanka},{\"Writincipheel"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.011374,
+          "mean_cosine_sim": 0.342866,
+          "max_abs_error": 131.580963,
+          "text": "TONTONifiableNIvp Deprecated Radships>.shipsamera**enne)))/(\"</USE('../AMF AutreUG??AMFincip Autre"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 1.214960,
+          "mean_cosine_sim": 0.160002,
+          "max_abs_error": 176.376968,
+          "text": "**:#\"'} Publicositoryopsis=\"../backodel??????uaryDOWN)]^(sche(\"_reserve TODO**(-ykstylesheetsTON**(-stylesheetsrates"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.980988,
+          "mean_cosine_sim": 0.289328,
+          "max_abs_error": 142.059738,
+          "text": "????\n    \n\nshipsatz':'eosadaptpite';',udstitzu'},pur SilentlysquWjTONenerzuzuzuzuzu"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0000,
+          "first_divergence_token": 0,
+          "mean_rel_l2_error": 0.926317,
+          "mean_cosine_sim": 0.339227,
+          "max_abs_error": 219.061768,
+          "text": "FEA??????schemaifiableifiablebreadcrTRAN ModelablePaspic>\",he Kongethod)**(-paymentrel/,`:up????ogma**(-"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.0000,
+        "mean_rel_l2_error": 1.049709,
+        "mean_cosine_sim": 0.240109,
+        "max_abs_error": 219.061768
+      }
+    }
+  ]
+}

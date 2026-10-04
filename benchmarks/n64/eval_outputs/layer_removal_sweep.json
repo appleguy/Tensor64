@@ -1,0 +1,626 @@
+{
+  "sweep": "static_middle_layer_removal",
+  "results": [
+    {
+      "experiment": "drop_L10",
+      "layers_removed": 1,
+      "compute_reduction_pct": 4.17,
+      "dma_saved_mb_per_token": 2.05,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9855,
+          "cosine_sim": 0.4998,
+          "text": "### Question on the question\n\n**Question:** \"A group of 15 students, each with a total score"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 1.1865,
+          "cosine_sim": 0.4066,
+          "text": "Gr gravity is a theiator of the force of gravity, a force field or phenomenon, distinct in the way and form"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.8848,
+          "cosine_sim": 0.6150,
+          "text": "**Above the ocean's embrace, a mystery, a whischer in the soul,**  \nwith the whis"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.8663,
+          "cosine_sim": 0.6363,
+          "text": "Three primary colors are::\n- **Red, Blue, and Green.**\n\nThese colors are fundamental in color"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.8339,
+          "cosine_sim": 0.6279,
+          "text": "The Nintster 64 is a 64-bit (extended) form of the modern NIM"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9738,
+          "cosine_sim": 0.4944,
+          "text": "To determine the capital of France from the provided information and the options provided, let's addressing the details:\n\n###"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.7443,
+          "cosine_sim": 0.6886,
+          "text": "To find the complete expression of the mathematical expression \\(Abb\\)."
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.7340,
+          "cosine_sim": 0.6929,
+          "text": "The difference between a fruit and a vegetable in the two sentences provided is as follows:\n\n- **Answer Type "
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1354,
+        "mean_rel_l2_error": 0.9011,
+        "mean_cosine_sim": 0.5827
+      }
+    },
+    {
+      "experiment": "drop_L11",
+      "layers_removed": 1,
+      "compute_reduction_pct": 4.17,
+      "dma_saved_mb_per_token": 2.05,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.6298,
+          "cosine_sim": 0.7646,
+          "text": "In 1945, Japan's government and the media played a pivotal role in shaping public perception and shaping"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.9352,
+          "cosine_sim": 0.5039,
+          "text": "Gravity is a fundamental concept in physics and astronomy, representing the gravitational forces that pull objects towards their respective locations. Here"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9033,
+          "cosine_sim": 0.6323,
+          "text": "Aha! Let's craft a haiku, a poem of the sea, with a reflection of the essence"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9838,
+          "cosine_sim": 0.5042,
+          "text": "Three primary colors is a fundamental concept in art and visual art, representing different aspects of nature, colors, and colors theory"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9203,
+          "cosine_sim": 0.6006,
+          "text": "The Nintrooper 64 is a compact, high-definition, and high-definition gaming console designed for"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.7461,
+          "cosine_sim": 0.6610,
+          "text": "The capital of France is Paris, which means it's the capital city of France. It's the largest city"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.7602,
+          "cosine_sim": 0.6817,
+          "text": "To address the question about the statement \"A B C D A B,\" we must first understand what the term "
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.3750,
+          "rel_l2_error": 0.5567,
+          "cosine_sim": 0.8311,
+          "text": "A fruit is a food product, while a vegetable is a food product that includes only one food component."
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1927,
+        "mean_rel_l2_error": 0.8044,
+        "mean_cosine_sim": 0.6474
+      }
+    },
+    {
+      "experiment": "drop_L12",
+      "layers_removed": 1,
+      "compute_reduction_pct": 4.17,
+      "dma_saved_mb_per_token": 2.05,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.8298,
+          "cosine_sim": 0.5837,
+          "text": "In 1945, the year in question was **Jame**: **Tokugawa???s"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 1.0132,
+          "cosine_sim": 0.4611,
+          "text": "Gravity is a fundamental force that allows for the attraction or pull on masses of celestial bodies. It is denoted"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.7237,
+          "cosine_sim": 0.7283,
+          "text": "To write a haiku about the sea, you can describe its essence directly. Here's a simple yet descript"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.4583,
+          "rel_l2_error": 0.6644,
+          "cosine_sim": 0.7434,
+          "text": "Three primary colors are:\n\n1. **Red (R, violet)**\n2. **Blue"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9100,
+          "cosine_sim": 0.5762,
+          "text": "The Nintro-Fpg 64 is a console console game developed by Nvidia and released on October"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 1.0269,
+          "cosine_sim": 0.5234,
+          "text": "To determine the capital of France, you would look at the options provided in the question. Here's a general approach"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.8476,
+          "cosine_sim": 0.6435,
+          "text": "It looks like the string is not in the set **AB**. The question asks for a B C D A B"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.5938,
+          "cosine_sim": 0.7953,
+          "text": "A fruit is a plant with seeds, and a vegetable is a plant with leaves, fruits, or vegetables."
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.2031,
+        "mean_rel_l2_error": 0.8262,
+        "mean_cosine_sim": 0.6319
+      }
+    },
+    {
+      "experiment": "drop_L13",
+      "layers_removed": 1,
+      "compute_reduction_pct": 4.17,
+      "dma_saved_mb_per_token": 2.05,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9255,
+          "cosine_sim": 0.5603,
+          "text": "To address the question posed in the provided question, let's break down the context and the specific request into its key"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.9273,
+          "cosine_sim": 0.5258,
+          "text": "Gravity is a fundamental concept in physics and astronomy, primarily understood through the scientific theory of gravity, which suggests that the"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.8002,
+          "cosine_sim": 0.6483,
+          "text": "To craft the perfect haiku, I'll follow a structured approach. Here's a detailed, detailed response"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 1.0625,
+          "cosine_sim": 0.5484,
+          "text": "Three primary colors is the use of the Greek word \"patria\" (pronounced \"patri"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.4167,
+          "rel_l2_error": 0.6807,
+          "cosine_sim": 0.7223,
+          "text": "The Nintendo 64 is a significant console in the gaming industry, known for offering a wide range of gaming"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.7245,
+          "cosine_sim": 0.6682,
+          "text": "The capital of France is Paris, which is the city of Paris, France, and the correct answer is **Par"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.7810,
+          "cosine_sim": 0.6468,
+          "text": "To address the question posed in the given text, let's break down the problem into manageable parts and explain each step"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.6366,
+          "cosine_sim": 0.7926,
+          "text": "Two fruits and a vegetable are distinct entities in the realm of culinary sciences, with distinct characteristics such to differentiate them in terms"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1771,
+        "mean_rel_l2_error": 0.8173,
+        "mean_cosine_sim": 0.6391
+      }
+    },
+    {
+      "experiment": "drop_L14",
+      "layers_removed": 1,
+      "compute_reduction_pct": 4.17,
+      "dma_saved_mb_per_token": 2.05,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.8810,
+          "cosine_sim": 0.5740,
+          "text": "In the year 1945, the exact date of 1945 is not part of the Greg"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.8043,
+          "cosine_sim": 0.5795,
+          "text": "Gravity is a fundamental force in physics, particularly in celestial and planetary science, and its nature can be understood"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9441,
+          "cosine_sim": 0.5659,
+          "text": "**Ahaha**\n\nHere's a gentle haiku about the sea:\n\nFishes swimming in the"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.2500,
+          "rel_l2_error": 0.8576,
+          "cosine_sim": 0.6294,
+          "text": "Three primary colors are typically defined as:\n\n**Red, either red and also blue**\n\nThese colors are fundamental in"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.8719,
+          "cosine_sim": 0.5800,
+          "text": "The Nintrops 64 is a console-only console running on the Nintrops platform, which"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.9212,
+          "cosine_sim": 0.4751,
+          "text": "The capital of France is **Par??ir** (or **Regiaire du Chatilleau**"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9140,
+          "cosine_sim": 0.5762,
+          "text": "The phrase \"B C D A B\" appears to be a specific arrangement of letters in a particular order. Let"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.7687,
+          "cosine_sim": 0.6614,
+          "text": "Two sentences demonstrate the key difference between a fruit and a vegetable in two different contexts:\n\n**Fruit** -"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1198,
+        "mean_rel_l2_error": 0.8704,
+        "mean_cosine_sim": 0.5802
+      }
+    },
+    {
+      "experiment": "drop_L15",
+      "layers_removed": 1,
+      "compute_reduction_pct": 4.17,
+      "dma_saved_mb_per_token": 2.05,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.7416,
+          "cosine_sim": 0.6699,
+          "text": "In 1945, the year 1986 occurred. This marks the end of the Sino"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.8498,
+          "cosine_sim": 0.5357,
+          "text": "Gravity is a fundamental force of nature that describes the relationship between mass and pressure. Here's a detailed explanation:"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9499,
+          "cosine_sim": 0.5108,
+          "text": "Here's a haiku about the sea:\n\n```haha-style\nwhistle blows softly"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 1.0145,
+          "cosine_sim": 0.4976,
+          "text": "Three primary colors is a fundamental concept in art and visual art, representing the fundamental elements of light, color, and form"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.3750,
+          "rel_l2_error": 0.7477,
+          "cosine_sim": 0.6331,
+          "text": "The Nintendo 64 is a speculative, hypothetical device known to the Nintaro gaming community."
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.8278,
+          "cosine_sim": 0.6381,
+          "text": "The capital of France is generally considered to be the capital city, which is the political center of the country. Here'"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.7776,
+          "cosine_sim": 0.6364,
+          "text": "To solve the given equation \\( \\text{ABC} = \\text{B C D A B"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.7166,
+          "cosine_sim": 0.6997,
+          "text": "Explain the difference between a fruit and a vegetable in two sentences.\n\nFrugal and vegetable are fruits, while"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1927,
+        "mean_rel_l2_error": 0.8282,
+        "mean_cosine_sim": 0.6027
+      }
+    },
+    {
+      "experiment": "drop_L11_L12",
+      "layers_removed": 2,
+      "compute_reduction_pct": 8.33,
+      "dma_saved_mb_per_token": 4.10,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9122,
+          "cosine_sim": 0.5275,
+          "text": "The title of the United States of Man in the 1945 World Championsport game is \""
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.3750,
+          "rel_l2_error": 1.0106,
+          "cosine_sim": 0.5116,
+          "text": "Gravity is a fundamental force of nature, which causes to exert a force of pressure. The forces acting on objects are"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9437,
+          "cosine_sim": 0.6129,
+          "text": "A haiku of the sea does not exist; the sea does not exist; The sea does not exist; The"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 1.0011,
+          "cosine_sim": 0.5639,
+          "text": "To identify the three primary colors, the first three colors are:\n\n1. **Red, Green, Yellow**"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.9433,
+          "cosine_sim": 0.5430,
+          "text": "The Nintro and Nintel 64 are not the actual model of the Nintro, as the"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.9674,
+          "cosine_sim": 0.5276,
+          "text": "To determine the capital of France, you can look at the information provided in the given options provided. Here's a"
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.8460,
+          "cosine_sim": 0.6290,
+          "text": "It appears to be a repetitive pattern of letters, where each letter follows a specific letterface (B, C"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.7770,
+          "cosine_sim": 0.6431,
+          "text": "A fruit and a vegetable are two distinct words, with the terms \"fruits\" and \"vegetal"
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.0990,
+        "mean_rel_l2_error": 0.9252,
+        "mean_cosine_sim": 0.5698
+      }
+    },
+    {
+      "experiment": "drop_L12_L13",
+      "layers_removed": 2,
+      "compute_reduction_pct": 8.33,
+      "dma_saved_mb_per_token": 4.10,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.9074,
+          "cosine_sim": 0.5790,
+          "text": "Japan's 1945 generalization, also known as the \"Japan the Great\" or \""
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 1.1230,
+          "cosine_sim": 0.3742,
+          "text": "The concept of gravity is fundamental and has profound implications of understanding its nature and nature of existence. Here's a brief"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.8898,
+          "cosine_sim": 0.6127,
+          "text": "To address this request, I can describe the sea's environment in a general and descriptive manner. Here's"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 0.9222,
+          "cosine_sim": 0.5857,
+          "text": "Three primary colors in the context of the \"problem\" posed here is the **red, blue, and green"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.3333,
+          "rel_l2_error": 0.7937,
+          "cosine_sim": 0.6346,
+          "text": "The Nintendo 64 is the 64-bit microprocessor processor known as \"N64"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.9954,
+          "cosine_sim": 0.5278,
+          "text": "The phrase you're specifically asking for is a clear statement indicating that the location of the capital city (not "
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.7818,
+          "cosine_sim": 0.6679,
+          "text": "To determine the relationship between the given B C D A B vectors, let's understand what each part of the B"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.6607,
+          "cosine_sim": 0.7729,
+          "text": "Both fruit and vegetable are classified as a vegetable, which is a specific category in the field of culinary sciences."
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.0990,
+        "mean_rel_l2_error": 0.8842,
+        "mean_cosine_sim": 0.5943
+      }
+    },
+    {
+      "experiment": "drop_L13_L14",
+      "layers_removed": 2,
+      "compute_reduction_pct": 8.33,
+      "dma_saved_mb_per_token": 4.10,
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "token_agreement": 0.0000,
+          "rel_l2_error": 0.8960,
+          "cosine_sim": 0.5391,
+          "text": "The year 1945 in the context of the United States is **1st of the year to the"
+        },
+        {
+          "prompt_id": 1,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.9226,
+          "cosine_sim": 0.4832,
+          "text": "Gravity is a fundamental concept in physics and astronomy, representing the force of attraction between two celestial objects due to"
+        },
+        {
+          "prompt_id": 2,
+          "token_agreement": 0.2917,
+          "rel_l2_error": 0.6941,
+          "cosine_sim": 0.7068,
+          "text": "To craft a haiku that perfectly captures the serene beauty of the sea, I'll reflect on the"
+        },
+        {
+          "prompt_id": 3,
+          "token_agreement": 0.1667,
+          "rel_l2_error": 1.0152,
+          "cosine_sim": 0.4965,
+          "text": "Three primary colors are typically used in the realm of the visual arts and the human eye, which can be best understood through"
+        },
+        {
+          "prompt_id": 4,
+          "token_agreement": 0.1250,
+          "rel_l2_error": 0.8510,
+          "cosine_sim": 0.6083,
+          "text": "The Nintrops 64 is a compact video game console developed by Game Boots, which released the console"
+        },
+        {
+          "prompt_id": 5,
+          "token_agreement": 0.2083,
+          "rel_l2_error": 0.8815,
+          "cosine_sim": 0.5452,
+          "text": "The capital of France is ** Paris, France** (Noume), which is a French capital city."
+        },
+        {
+          "prompt_id": 6,
+          "token_agreement": 0.0833,
+          "rel_l2_error": 0.7557,
+          "cosine_sim": 0.6697,
+          "text": "To understand the B B C D A B B C for B B C, we'll analyze the structure and relationships"
+        },
+        {
+          "prompt_id": 7,
+          "token_agreement": 0.0417,
+          "rel_l2_error": 0.6559,
+          "cosine_sim": 0.7468,
+          "text": " Two fruits are a vegetable, and two vegetables are a fruit."
+        }
+      ],
+      "summary": {
+        "token_agreement": 0.1406,
+        "mean_rel_l2_error": 0.8340,
+        "mean_cosine_sim": 0.5994
+      }
+    }
+  ]
+}

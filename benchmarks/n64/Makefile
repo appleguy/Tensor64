@@ -29,6 +29,7 @@ MODEL_SMOL_LAYER_PROBE ?= 0
 MODEL_SMOL_BLOCK_PROBE ?= 0
 MODEL_SMOL_DECODER ?= 0
 MODEL_FALCON_DECODER ?= 0
+MODEL_HARDWARE_TELEMETRY ?= 0
 FALCON_PIN_SLABS ?= 7
 FALCON_EXTRA ?=
 SMOL_MAX_NEW ?= 100
@@ -115,6 +116,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_MODEL_SMOL_BLOCK_PROBE=$(MODEL_SMOL_BLOCK_PROBE) \
 	-DT64_MODEL_SMOL_DECODER=$(MODEL_SMOL_DECODER) \
 	-DT64_MODEL_FALCON_DECODER=$(MODEL_FALCON_DECODER) -DT64_FALCON_PIN_SLABS=$(FALCON_PIN_SLABS) $(FALCON_EXTRA) \
+	-DT64_MODEL_HARDWARE_TELEMETRY=$(MODEL_HARDWARE_TELEMETRY) \
 	-DT64_SMOL_MAX_NEW=$(SMOL_MAX_NEW) -DT64_SMOL_PROMPT=$(SMOL_PROMPT) \
 	-DT64_SMOL_INTERACTIVE=$(SMOL_INTERACTIVE) -DT64_SMOL_MAX_CTX=$(SMOL_MAX_CTX) \
 	-DT64_SMOL_PROMPT_TRUNC=$(SMOL_PROMPT_TRUNC) \
@@ -159,7 +161,9 @@ OBJS = \
 	$(BUILD_DIR)/model_trace.o \
 	$(BUILD_DIR)/smol_stream_probe.o \
 	$(BUILD_DIR)/model_residency.o \
-	$(BUILD_DIR)/model_decoder.o
+	$(BUILD_DIR)/model_decoder.o \
+	$(BUILD_DIR)/rsp/epilogue_b1.o \
+	$(BUILD_DIR)/rsp/rsp_epilogue_b1.o
 
 ifeq ($(MODEL_SMOL_LAYER_PROBE),1)
 OBJS += $(BUILD_DIR)/smol_layer_probe.o
@@ -173,11 +177,25 @@ endif
 ifeq ($(MODEL_FALCON_DECODER),1)
 OBJS += $(BUILD_DIR)/falcon_decoder.o
 endif
+ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
+OBJS += $(BUILD_DIR)/hardware_telemetry.o
+N64_ROM_TITLE = "T64 Hardware Telemetry"
+endif
+ifeq ($(TEST_RSP_EPILOGUE_B1),1)
+OBJS += $(BUILD_DIR)/test_rsp_epilogue_b1.o
+CFLAGS += -DT64_TEST_RSP_EPILOGUE_B1=1
+endif
 
 ifeq ($(MODEL_INTERACTIVE_UI),1)
 all: prompt_demo
 prompt_demo: tensor64_bench.z64
 	cp "$<" tensor64_prompt_demo.z64
+else ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
+all: hardware_telemetry_rom
+.PHONY: hardware_telemetry_rom
+hardware_telemetry_rom: tensor64_bench.z64
+	cp "$<" hardware_telemetry.z64
+	python3 patch_telemetry_rom_header.py hardware_telemetry.z64
 else
 all: tensor64_bench.z64
 endif
@@ -204,6 +222,10 @@ ifeq ($(MODEL_FALCON_DECODER),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 Falcon-H1 Decoder"
 endif
 
+ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
+tensor64_bench.z64: N64_ROM_TITLE = "T64 HW Telemetry"
+endif
+
 $(BUILD_DIR)/tensor64_bench.elf: $(OBJS)
 
 $(BUILD_DIR)/tensor64_bench.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin
@@ -228,6 +250,31 @@ $(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP)
 	cp "$(MODEL_WEIGHTS_FILE)" "$@"
 
 $(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_WEIGHTS_ASSET)
+endif
+
+ifeq ($(findstring T64_FALCON_VOCAB_SHORTLIST=1,$(FALCON_EXTRA)),T64_FALCON_VOCAB_SHORTLIST=1)
+SHORTLIST_INV_ASSET = $(BUILD_DIR)/fsroot/falcon_vocab_inv_perm.bin
+
+$(SHORTLIST_INV_ASSET): ../../data/falcon_vocab_inv_perm_be.bin
+	mkdir -p $(dir $@)
+	cp "$<" "$@"
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(SHORTLIST_INV_ASSET)
+endif
+
+ifeq ($(findstring T64_FALCON_RSP_EPI_B1=1,$(FALCON_EXTRA)),T64_FALCON_RSP_EPI_B1=1)
+ifeq ($(findstring T64_FALCON_VOCAB_SHORTLIST=1,$(FALCON_EXTRA)),T64_FALCON_VOCAB_SHORTLIST=1)
+B1_EXP_SRC ?= ../../data/falcon-h1-tiny-90m-g64-perm-b1-q14-exp.bin
+else
+B1_EXP_SRC ?= ../../data/falcon-h1-tiny-90m-g64-b1-q14-exp.bin
+endif
+B1_EXP_ASSET = $(BUILD_DIR)/fsroot/falcon_b1_q14_exp.bin
+
+$(B1_EXP_ASSET): $(B1_EXP_SRC)
+	mkdir -p $(dir $@)
+	cp "$<" "$@"
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(B1_EXP_ASSET)
 endif
 
 ifneq ($(strip $(MODEL_TOKENIZER_FILE)),)
