@@ -1,5 +1,8 @@
 # Handoff Prompt: Single-Pass Senior Audit & Continuation for Falcon-H1-90M on Nintendo 64 + SummerCart64
 
+> Historical prompt. Its branch and multiple-checkout rules are obsolete. Current repository instructions are in docs/REPOSITORY_WORKFLOW.md: one checkout at /Volumes/NVM/AI Coding Projects/Tensor64, main only.
+
+
 ## Mission
 You are an expert AI system architect and performance engineer tasked with conducting a **single-pass audit** of the Falcon-H1-Tiny-90M Nintendo 64 LLM decoder codebase, assessing the physical hardware roofline balance, synthesizing high-ROI findings, and orchestrating subsequent optimization cycles toward **1.0 s/token** on N64 + SummerCart64.
 

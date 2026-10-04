@@ -6,6 +6,10 @@ Research and engineering project for a genuinely useful, extremely small modern 
 
 **Pretrained-checkpoint benchmark phase.** The first path is the official SmolLM2-135M-Instruct checkpoint; LFM2.5-230M is the second, architecture-comparison candidate. The immediate N64 gate is full-prefix layer-0 execution in Ares before building an end-to-end decoder. Student/teacher training and distillation are deferred. Emulator timing remains separate from physical-console performance.
 
+## Repository workflow
+
+The single local checkout is /Volumes/NVM/AI Coding Projects/Tensor64. All ordinary work happens on main; upstream and local repositories must contain no other branches. Start each repository operation with scripts/check_upstream_main_only.sh. See docs/REPOSITORY_WORKFLOW.md for the checkout, branch, preflight, and subagent exception rules.
+
 ## Project record
 
 - [Project brief](docs/PROJECT_BRIEF.md) — the initial mission, requirements, and decision gate.
@@ -14,7 +18,7 @@ Research and engineering project for a genuinely useful, extremely small modern 
 - [Phase 0 decision memo](docs/PHASE0_DECISION_MEMO.md) — current shortlist decision and the next measurement gate.
 - [Pretrained-checkpoint benchmark report](docs/PRETRAINED_MODEL_BENCHMARKS_2026-10-01.md) — native-Mac results and N64 evidence for the official SmolLM2 checkpoint.
 - [SmolLM2 layer-0 block report](benchmarks/n64/results/ares-v148-native-macos-arm64-smollm2-layer0-block-g64-oracle-8m-2026-10-01.md) — direct Ares-to-host-oracle comparison for a real checkpoint block.
-- [Cloud-agent handoff packet](docs/CLOUD_HANDOFF_2026-10-02.md) — current workstream state, machine-access safeguards, and the next implementation gate.
+- [Historical cloud-agent handoff packet](docs/CLOUD_HANDOFF_2026-10-02.md) — archived transition notes; current repository policy is in docs/REPOSITORY_WORKFLOW.md.
 - `docs/research/model_configs/` — pinned Hugging Face revisions and downloaded configs.
 - `docs/research/` — source-backed research notes and experiment records.
 

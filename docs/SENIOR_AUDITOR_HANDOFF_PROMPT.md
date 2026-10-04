@@ -1,5 +1,8 @@
 # Strategic Architectural Review & Co-Design Handoff: Falcon-H1-Tiny-90M on N64
 
+> Historical handoff prompt. Its branch, checkout, Ares-accuracy, and mandatory-subagent instructions are superseded. Follow docs/REPOSITORY_WORKFLOW.md and the current Ares/hardware correlation guide instead.
+
+
 > **Target Platform**: Nintendo 64 (NEC VR4300 64-bit CPU @ 93.75 MHz, Reality Coprocessor RSP @ 62.5 MHz, 8 MiB Expansion Pak RDRAM) + SummerCart64 Cartridge (~24–36 MB/s measured fast-PI DMA in Ares).  
 > **Model Target**: Falcon-H1-Tiny-90M-Instruct (hybrid 18 Mamba2 SSM + 6 GQA Attention layers, $d_{\text{model}} = 512$, $d_{\text{ffn}} = 768$, 12 groups of 64, 32,768-token tied INT4 embedding/LM head).  
 > **Mission Objective**: Drive greedy token decode latency from **3.63 s/token (measured in Ares guest with retimed RSP + fast LUTs)** toward **1.0 s/token**, primarily by eliminating the newly exposed **2.17 s/token CPU compute bottleneck (FP32 Epilogue 1.123 s + Attention/Mamba 1.048 s)** via in-flight RSP SIMD epilogue fusion, esoteric VR4300 hardware features, and speculative state management under the strict 8 MiB RDRAM ceiling.
@@ -8,7 +11,7 @@
 
 ## 1. Operating Environment & Mandatory Work Rules
 
-* **Active Workspace**: `/Volumes/NVM/AI Coding Projects/Tensor64-work` on branch `claude/exciting-goodall-pnep0d`. Commit and push work **only** here.
+* **Current Repository Policy**: This historical prompt is superseded. The single checkout is `/Volumes/NVM/AI Coding Projects/Tensor64` on `main`; run the main-only preflight before every repository operation.
 * **Strict Protection**: **NEVER** clean, reset, or modify the canonical checkout at `/Volumes/NVM/AI Coding Projects/Tensor64` (uncommitted work lives there).
 * **Toolchain Location**: Native arm64 macOS MIPS toolchain at `~/.local/share/n64-toolchain`:
   ```zsh

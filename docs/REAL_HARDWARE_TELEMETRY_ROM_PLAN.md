@@ -9,8 +9,8 @@ save memory. Preserve the existing benchmark ROM and default build behavior.
 ## Plan
 
 1. Map the current benchmark entry point, timing helpers, SDK save-memory API,
-   ROM save type, and existing CPU/RSP/PI probes. Keep the main checkout
-   untouched and work on `claude/exciting-goodall-pnep0d`.
+   ROM save type, and existing CPU/RSP/PI probes. Keep the canonical checkout
+   clean and make all project changes on `main`; do not create side branches.
 2. Add `MODEL_HARDWARE_TELEMETRY=1` to build a dedicated variant. Run a bounded
    deterministic suite covering machine identity/capacity, CPU integer and
    floating-point throughput, RDRAM sequential/strided/cache behavior, PI
@@ -26,8 +26,8 @@ save memory. Preserve the existing benchmark ROM and default build behavior.
    generated image, and run the mandated native Falcon golden check before any
    commit. Use Ares if available to validate output persistence, while clearly
    separating emulator evidence from physical-hardware measurements.
-5. Commit and push the implementation and plan on the instructed branch, then
-   provide another model with a file/commit checklist for independent review.
+5. Commit and push the implementation and plan to `origin/main`, then provide
+   a file/commit checklist for independent review.
 
 ## Measurement design constraints
 
@@ -67,11 +67,25 @@ for controlled sweeps; this avoids a second large allocation.
 
 `T64HW02` checkpoints are written while the decoder's periodic records are
 emitted and between controlled-sweep phases. The
-controlled results include issue-to-completion distributions, aggregate
-transfer ticks, wall ticks, an RSP dispatch-through-drain interval (including
-any PI wait), checksums, and rates in decimal MB/s. The ROM reads the active PI
+controlled results include issue-to-observed-completion distributions,
+aggregate transfer ticks, wall ticks, an RSP submit-through-drain interval
+(including any PI wait), checksums, and decimal MB/s rates. PI service rates are
+marked invalid and emitted as zero for RSP-overlap rows because CPU command
+submission can contaminate the observed PI completion interval. The ROM reads the active PI
 domain timing registers and leaves them unchanged. Firmware identity remains
 a user-supplied capture note.
+
+For an Ares persistence smoke run on macOS, invoke
+`benchmarks/n64/tools/run_ares_mac.sh <rom.z64> <run_name> 900 --wait-sram-done`.
+The explicit option waits for `T64BENCH,SAVE_DMA_COMPLETE,DONE`, then keeps
+Ares running until the cartridge is unloaded or its ROM window is closed and
+Ares writes `<run_name>.ram`. Without that option, generic Ares runs retain
+their usual completion markers and stop behavior. A complete schema-3 payload
+must contain 60 `PI_BLOCK` cases, four `PI_DECODE_SLABS` replays, passing status
+records, and the final `DONE` marker. Extract the saved image with
+`benchmarks/n64/extract_hardware_telemetry.py`. Ares validates execution and
+save persistence only; do not interpret its timing as a physical-console
+estimate.
 
 No physical-console result is recorded here yet. Ares can validate execution,
 payload size, and save integrity, but its PI model cannot establish SC64
@@ -79,3 +93,7 @@ ROM-to-RDRAM behavior. In particular, the prior 23.8 MiB/s microSD/USB figure
 is not a cartridge PI measurement, and the 24 MB/s planning case remains
 unconfirmed until the raw SRAM image from a physical N64/SummerCart64 run is
 uploaded and analyzed.
+
+## Ares preflight result (2026-10-04)
+
+The Falcon telemetry smoke ROM completed a one-step decode and all controlled PI cases in Ares. Its schema-3 SRAM payload was 15,184 bytes, CRC-32 e8a1454e, sequence 9, with 60 PI_BLOCK rows and four PI_DECODE_SLABS rows; the extractor accepted it as a complete capture. This validates emulator execution, save persistence, SRAM capacity for the two-token smoke profile, and parser behavior. It does not validate a physical cartridge, determine Ares-versus-hardware accuracy, or establish the ROM's fit for a longer run.

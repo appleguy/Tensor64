@@ -1,5 +1,8 @@
 # Handoff: Falcon-H1-Tiny-90M-Instruct on N64 (cloud session, 2026-10-02)
 
+> Historical cloud-session snapshot. Branch, checkout, and integration instructions below are obsolete; the only current checkout is /Volumes/NVM/AI Coding Projects/Tensor64 on main. See docs/REPOSITORY_WORKFLOW.md.
+
+
 Repo `appleguy/tensor64`, branch `smol-e2e-decoder` (pushed; do not merge to main without the user).
 Read first: `docs/CLOUD_HANDOFF_2026-10-02.md` ("Goal update" section = current goal),
 `docs/N64_ARCHITECTURE_CODESIGN_NOTES_2026-10-02.md` (living co-design notes; keep terse).

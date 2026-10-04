@@ -62,6 +62,7 @@ static uint8_t hw_log[HW_LOG_BYTES] __attribute__((aligned(16)));
 static uint32_t hw_log_len;
 static uint32_t hw_flush_sequence;
 static bool hw_log_truncated;
+static bool hw_truncated_row_written;
 static volatile uint32_t hw_sink_u32;
 static volatile float hw_sink_f32;
 
@@ -90,7 +91,8 @@ static uint32_t hw_get_be32(const uint8_t *p)
         (uint32_t)p[2] << 8 | (uint32_t)p[3];
 }
 
-static bool hw_model_pi_start(void *dst, uint32_t pi_address, uint32_t bytes)
+static bool hw_model_pi_start(void *dst, uint32_t pi_address, uint32_t bytes,
+    uint32_t *issue_tick)
 {
     if (!dst || !bytes || (bytes & 1u) || ((uintptr_t)dst & 7u) || (pi_address & 1u))
         return false;
@@ -98,6 +100,7 @@ static bool hw_model_pi_start(void *dst, uint32_t pi_address, uint32_t bytes)
     data_cache_hit_invalidate(dst, bytes);
     HW_PI_REG(0x00) = (uint32_t)dst & 0x1FFFFFFFu;
     HW_PI_REG(0x04) = pi_address & 0x1FFFFFFFu;
+    if (issue_tick) *issue_tick = TICKS_READ();
     HW_PI_REG(0x0C) = bytes - 1u;
     return true;
 }
@@ -112,7 +115,7 @@ static uint32_t hw_model_pi_wait(void *dst, uint32_t bytes)
 
 static bool hw_model_pi_read(void *dst, uint32_t pi_address, uint32_t bytes)
 {
-    if (!hw_model_pi_start(dst, pi_address, bytes)) return false;
+    if (!hw_model_pi_start(dst, pi_address, bytes, NULL)) return false;
     (void)hw_model_pi_wait(dst, bytes);
     return true;
 }
@@ -123,23 +126,32 @@ void t64_hwtelemetry_init(void)
     hw_log_len = 0;
     hw_flush_sequence = 0;
     hw_log_truncated = false;
+    hw_truncated_row_written = false;
 }
 
 void t64_hwtelemetry_logf(const char *fmt, ...)
 {
-    if (hw_log_len >= HW_PAYLOAD_CAP - 32u) {
+    static const char truncated[] = "T64HW,TRUNCATED,1\n";
+    const uint32_t truncated_bytes = (uint32_t)sizeof(truncated) - 1u;
+    if (hw_log_truncated || hw_log_len > HW_PAYLOAD_CAP - truncated_bytes) {
+        hw_log_truncated = true;
+        return;
+    }
+    uint32_t remaining = HW_PAYLOAD_CAP - hw_log_len;
+    uint32_t prefix_cap = remaining - truncated_bytes;
+    if (!prefix_cap) {
         hw_log_truncated = true;
         return;
     }
     va_list ap;
     va_start(ap, fmt);
     int n = vsnprintf((char *)hw_log + HW_HEADER_BYTES + hw_log_len,
-        HW_PAYLOAD_CAP - hw_log_len, fmt, ap);
+        prefix_cap + 1u, fmt, ap);
     va_end(ap);
     if (n < 0)
         return;
-    if ((uint32_t)n >= HW_PAYLOAD_CAP - hw_log_len - 32u) {
-        hw_log_len = HW_PAYLOAD_CAP - 32u;
+    if ((uint32_t)n > prefix_cap) {
+        hw_log_len += prefix_cap;
         hw_log_truncated = true;
     } else {
         hw_log_len += (uint32_t)n;
@@ -148,10 +160,14 @@ void t64_hwtelemetry_logf(const char *fmt, ...)
 
 void t64_hwtelemetry_flush(bool complete)
 {
-    if (hw_log_truncated) {
+    if (hw_log_truncated && !hw_truncated_row_written) {
         static const char truncated[] = "T64HW,TRUNCATED,1\n";
-        memcpy(hw_log + HW_HEADER_BYTES + hw_log_len, truncated, sizeof(truncated) - 1u);
-        hw_log_len += sizeof(truncated) - 1u;
+        uint32_t truncated_bytes = (uint32_t)sizeof(truncated) - 1u;
+        if (hw_log_len <= HW_PAYLOAD_CAP - truncated_bytes) {
+            memcpy(hw_log + HW_HEADER_BYTES + hw_log_len, truncated, truncated_bytes);
+            hw_log_len += truncated_bytes;
+            hw_truncated_row_written = true;
+        }
     }
     uint32_t padded = (HW_HEADER_BYTES + hw_log_len + 15u) & ~15u;
     memcpy(hw_log, "T64HW02\0", 8);
@@ -166,13 +182,18 @@ void t64_hwtelemetry_flush(bool complete)
     dma_wait();
 
     /* A separate final word distinguishes a completed record from a torn save. */
-    uint32_t marker = complete ? HW_DONE_MARKER : HW_RUN_MARKER;
+    /* A truncated log may be durable, but it is never a complete capture. */
+    bool capture_complete = complete && !hw_log_truncated;
+    uint32_t marker = capture_complete ? HW_DONE_MARKER : HW_RUN_MARKER;
     hw_put_be32(hw_log + 16, marker);
     data_cache_hit_writeback(hw_log + 16, 4);
     dma_write_raw_async(hw_log + 16, 0x08000010u, 4);
     dma_wait();
-    if (complete)
+    if (capture_complete)
         debugf("T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=%" PRIu32 "\n", hw_flush_sequence);
+    else if (hw_log_truncated)
+        debugf("T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED,seq=%" PRIu32 "\n",
+            hw_flush_sequence);
     else
         debugf("T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=%" PRIu32 "\n", hw_flush_sequence);
 }
@@ -366,12 +387,12 @@ static bool hw_model_block_case(uint32_t bytes, uint32_t pattern, uint32_t traff
             src_offset = (hw_xorshift32(&seed) % slots) * 16u;
         }
         uint8_t *dst = hw_model_buffer + done;
-        if (!hw_model_pi_start(dst, hw_model_pi_base + src_offset, bytes)) {
+        uint32_t start;
+        if (!hw_model_pi_start(dst, hw_model_pi_base + src_offset, bytes, &start)) {
             t64_hwtelemetry_logf("PI_BLOCK,ERROR,bad_dma_args,%" PRIu32 ",%" PRIu32 "\n",
                 bytes, src_offset);
             return false;
         }
-        uint32_t start = TICKS_READ();
         uint32_t rsp_start = TICKS_READ();
         if (traffic) {
             data_cache_hit_invalidate(hw_model_rsp_output, sizeof(hw_model_rsp_output));
@@ -400,16 +421,15 @@ static bool hw_model_block_case(uint32_t bytes, uint32_t pattern, uint32_t traff
     hw_sort_u32(combined_ticks, transfer_count);
     uint32_t last = transfer_count - 1u;
     t64_hwtelemetry_logf("PI_BLOCK,%s,%s,%" PRIu32 ",%" PRIu32 ",%" PRIu32
-        ",bytes=%" PRIu32 ",requests=%" PRIu32 ",sum_pi_ticks=%" PRIu64
-        ",wall_ticks=%" PRIu64 ",exposed_ticks=%" PRIu64 ",rsp_overlap_ticks=%" PRIu64
-        ",pi_MB_s_milli=%" PRIu32 ",wall_MB_s_milli=%" PRIu32
-        ",pi_min=%" PRIu32 ",pi_med=%" PRIu32 ",pi_p95=%" PRIu32 ",pi_max=%" PRIu32
-        ",both_min=%" PRIu32 ",both_med=%" PRIu32 ",both_p95=%" PRIu32
-        ",both_max=%" PRIu32 ",checksum=%08" PRIx32 "\n",
+        ",%" PRIu32 ",%" PRIu32 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64
+        ",%u,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
+        ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
+        ",%08" PRIx32 "\n",
         pattern ? "random_uniform" : "sequential", traffic ? "rsp" : "idle_vi",
         bytes, sample, hw_model_buffer_bytes, sample_bytes,
         transfer_count, sum_pi_ticks, case_ticks, sum_exposed_ticks, sum_rsp_ticks,
-        hw_rate_milli_mb_s(sample_bytes, sum_pi_ticks),
+        (unsigned)(traffic == 0u),
+        traffic == 0u ? hw_rate_milli_mb_s(sample_bytes, sum_pi_ticks) : 0u,
         hw_rate_milli_mb_s(sample_bytes, case_ticks),
         pi_ticks[0], hw_percentile(pi_ticks, transfer_count, 50u),
         hw_percentile(pi_ticks, transfer_count, 95u), pi_ticks[last],
@@ -423,11 +443,12 @@ static bool hw_model_transfer(uint32_t offset, uint32_t bytes, uint32_t traffic,
     uint32_t *signature_out, uint32_t *pi_tick_out, uint32_t *combined_tick_out,
     uint64_t *exposed_ticks, uint64_t *rsp_ticks)
 {
-    if (!hw_model_pi_start(hw_model_buffer, hw_model_pi_base + offset, bytes)) {
+    uint32_t start;
+    if (!hw_model_pi_start(hw_model_buffer, hw_model_pi_base + offset, bytes,
+        &start)) {
         *pi_tick_out = *combined_tick_out = 0;
         return false;
     }
-    uint32_t start = TICKS_READ();
     uint32_t rsp_start = TICKS_READ();
     if (traffic) {
         data_cache_hit_invalidate(hw_model_rsp_output, sizeof(hw_model_rsp_output));
@@ -492,16 +513,14 @@ static bool hw_model_descriptor_case(uint32_t random_order, uint32_t traffic)
         pi_last = pi_ticks[i];
         combined_last = combined_ticks[i];
     }
-    t64_hwtelemetry_logf("PI_DECODE_SLABS,%s,%s,count=%" PRIu32 ",bytes=%" PRIu64
-        ",sum_pi_ticks=%" PRIu64 ",wall_ticks=%" PRIu64 ",exposed_ticks=%" PRIu64
-        ",rsp_overlap_ticks=%" PRIu64 ",pi_MB_s_milli=%" PRIu32 ",wall_MB_s_milli=%" PRIu32
-        ",pi_min=%" PRIu32 ",pi_med=%" PRIu32 ",pi_p95=%" PRIu32 ",pi_max=%" PRIu32
-        ",both_min=%" PRIu32 ",both_med=%" PRIu32 ",both_p95=%" PRIu32
-        ",both_max=%" PRIu32 ",checksum=%08" PRIx32 "\n",
+    t64_hwtelemetry_logf("PI_DECODE_SLABS,%s,%s,%" PRIu32 ",%" PRIu64
+        ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%u,%" PRIu32 ",%" PRIu32
+        ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
+        ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
         random_order ? "seeded_permutation" : "falcon_layer_then_head_order",
         traffic ? "rsp" : "idle_vi", count, bytes, sum_pi_ticks,
-        case_ticks, sum_exposed_ticks, sum_rsp_ticks,
-        hw_rate_milli_mb_s((uint32_t)bytes, sum_pi_ticks),
+        case_ticks, sum_exposed_ticks, sum_rsp_ticks, (unsigned)(traffic == 0u),
+        traffic == 0u ? hw_rate_milli_mb_s((uint32_t)bytes, sum_pi_ticks) : 0u,
         hw_rate_milli_mb_s((uint32_t)bytes, case_ticks),
         pi_ticks[0], hw_percentile(pi_ticks, count, 50u),
         hw_percentile(pi_ticks, count, 95u), pi_last,
@@ -524,8 +543,10 @@ static bool hw_model_pi_suite(void *pi_buffer, uint32_t pi_buffer_bytes)
     hw_model_buffer_bytes = pi_buffer_bytes;
     if (!hw_model_open()) return false;
     static const uint32_t block_sizes[] = {4096u, 16384u, 65536u, 262144u, HW_MODEL_MAX_BLOCK_BYTES};
-    t64_hwtelemetry_logf("PI_FIELDS,pattern(0=sequential,1=uniform_random),traffic(0=idle+VI,1=RSP+VI),block_bytes,sample,target_bytes,actual_bytes,requests,sum_pi_ticks,wall_ticks,exposed_ticks,rsp_overlap_ticks,rate_milli_MB_s,per_transfer_min_med_p95_max,checksum\n");
-    t64_hwtelemetry_logf("NOTE,PI rates are ROM-cart PI to RDRAM; 23.8 MiB_s USB_load is separate; planning threshold=24.000 MB_s decimal\n");
+    t64_hwtelemetry_logf("PI_FIELDS,pattern,traffic,block_bytes,sample,target_bytes,actual_bytes,requests,sum_issue_to_observed_done_ticks,wall_ticks,exposed_ticks,rsp_submit_to_drain_ticks,pi_service_rate_valid,pi_service_rate_MB_s_milli,wall_rate_MB_s_milli,observed_min,observed_median,observed_p95,observed_max,final_min,final_median,final_p95,final_max,checksum_fnv1a32\n");
+    t64_hwtelemetry_logf("PI_DECODE_FIELDS,order,traffic,slab_count,bytes,sum_issue_to_observed_done_ticks,wall_ticks,exposed_ticks,rsp_submit_to_drain_ticks,pi_service_rate_valid,pi_service_rate_MB_s_milli,wall_rate_MB_s_milli,observed_min,observed_median,observed_p95,observed_max,final_min,final_median,final_p95,final_max,checksum_fnv1a32\n");
+    t64_hwtelemetry_logf("NOTE,pattern=sequential|random_uniform;traffic=idle_vi|rsp;rates_are_milli_decimal_MB_s;checksum=FNV1a32\n");
+    t64_hwtelemetry_logf("NOTE,PI service rate is valid only without RSP submission; overlap completion intervals include CPU command-submission time; 23.8 MiB_s USB_load is separate; planning threshold=24.000 MB_s decimal\n");
     t64_hwtelemetry_logf("PI_CONFIG,dom1_pwd=%" PRIu32 ",dom1_rls=%" PRIu32 ",vi=console_scanout,seed=0x4E363452\n",
         (*(volatile uint32_t *)0xA4600018u) & 0xFu,
         (*(volatile uint32_t *)0xA4600020u) & 0xFu);
