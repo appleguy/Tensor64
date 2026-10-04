@@ -159,7 +159,9 @@ OBJS = \
 	$(BUILD_DIR)/model_trace.o \
 	$(BUILD_DIR)/smol_stream_probe.o \
 	$(BUILD_DIR)/model_residency.o \
-	$(BUILD_DIR)/model_decoder.o
+	$(BUILD_DIR)/model_decoder.o \
+	$(BUILD_DIR)/rsp/epilogue_b1.o \
+	$(BUILD_DIR)/rsp/rsp_epilogue_b1.o
 
 ifeq ($(MODEL_SMOL_LAYER_PROBE),1)
 OBJS += $(BUILD_DIR)/smol_layer_probe.o
@@ -172,6 +174,10 @@ OBJS += $(BUILD_DIR)/smol_decoder.o
 endif
 ifeq ($(MODEL_FALCON_DECODER),1)
 OBJS += $(BUILD_DIR)/falcon_decoder.o
+endif
+ifeq ($(TEST_RSP_EPILOGUE_B1),1)
+OBJS += $(BUILD_DIR)/test_rsp_epilogue_b1.o
+CFLAGS += -DT64_TEST_RSP_EPILOGUE_B1=1
 endif
 
 ifeq ($(MODEL_INTERACTIVE_UI),1)
@@ -238,6 +244,21 @@ $(SHORTLIST_INV_ASSET): ../../data/falcon_vocab_inv_perm_be.bin
 	cp "$<" "$@"
 
 $(BUILD_DIR)/tensor64_bench.dfs: $(SHORTLIST_INV_ASSET)
+endif
+
+ifeq ($(findstring T64_FALCON_RSP_EPI_B1=1,$(FALCON_EXTRA)),T64_FALCON_RSP_EPI_B1=1)
+ifeq ($(findstring T64_FALCON_VOCAB_SHORTLIST=1,$(FALCON_EXTRA)),T64_FALCON_VOCAB_SHORTLIST=1)
+B1_EXP_SRC ?= ../../data/falcon-h1-tiny-90m-g64-perm-b1-q14-exp.bin
+else
+B1_EXP_SRC ?= ../../data/falcon-h1-tiny-90m-g64-b1-q14-exp.bin
+endif
+B1_EXP_ASSET = $(BUILD_DIR)/fsroot/falcon_b1_q14_exp.bin
+
+$(B1_EXP_ASSET): $(B1_EXP_SRC)
+	mkdir -p $(dir $@)
+	cp "$<" "$@"
+
+$(BUILD_DIR)/tensor64_bench.dfs: $(B1_EXP_ASSET)
 endif
 
 ifneq ($(strip $(MODEL_TOKENIZER_FILE)),)

@@ -1,3 +1,5 @@
+#if defined(N64) || defined(__N64__)
+#include <libdragon.h>
 #include "epilogue_b1.h"
 
 DEFINE_RSP_UCODE(rsp_epilogue_b1);
@@ -16,10 +18,23 @@ void epilogue_b1_submit(const void *dots_rdram, const void *meta_rdram,
                         uint32_t rows, uint32_t groups)
 {
     rspq_write(epilogue_b1_id, 0,
-               (uint32_t)dots_rdram,
-               (uint32_t)meta_rdram,
-               (uint32_t)gsum_rdram,
-               (uint32_t)out_rdram,
+               PhysicalAddr(dots_rdram) & 0xFFFFFF,
+               PhysicalAddr(meta_rdram) & 0xFFFFFF,
+               PhysicalAddr(gsum_rdram) & 0xFFFFFF,
+               PhysicalAddr(out_rdram) & 0xFFFFFF,
                rows,
                groups);
 }
+#else
+#include "epilogue_b1.h"
+
+void epilogue_b1_init(void) {}
+
+void epilogue_b1_submit(const void *dots_rdram, const void *meta_rdram,
+                        const void *gsum_rdram, void *out_rdram,
+                        uint32_t rows, uint32_t groups)
+{
+    (void)dots_rdram; (void)meta_rdram; (void)gsum_rdram; (void)out_rdram;
+    (void)rows; (void)groups;
+}
+#endif

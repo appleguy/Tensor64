@@ -1,7 +1,7 @@
 #ifndef TENSOR64_EPILOGUE_B1_H
 #define TENSOR64_EPILOGUE_B1_H
 
-#ifdef __N64__
+#if defined(N64) || defined(__N64__)
 #include <libdragon.h>
 #endif
 #include <stdint.h>

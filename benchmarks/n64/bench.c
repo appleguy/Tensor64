@@ -1410,7 +1410,15 @@ int main(void)
         __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
         get_memory_size(), memory_expanded);
 
-#if T64_MODEL_FALCON_DECODER
+#if T64_TEST_RSP_EPILOGUE_B1
+    rspq_init();
+    extern bool benchmark_test_rsp_epilogue_b1(void);
+    bool epi_ok = benchmark_test_rsp_epilogue_b1();
+    debugf("T64BENCH,EPILOGUE_B1_TEST_DONE,%d\n", epi_ok);
+    debugf("T64BENCH,DONE\n");
+    fflush(stderr);
+    for (;;) wait_ms(1000);
+#elif T64_MODEL_FALCON_DECODER
     bool falcon_ok = benchmark_falcon_decoder();
     debugf("T64BENCH,FALCON_DECODER_DONE,%d\n", falcon_ok);
     debugf("T64BENCH,DONE\n");
