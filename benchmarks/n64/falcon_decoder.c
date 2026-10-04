@@ -67,6 +67,7 @@ static void sd_eval_dispatch_epilogue(const uint32_t *meta, const uint16_t *dg_b
 static void sd_gemv_init(void)
 {
     rspq_init();
+    rdpq_init();
     gemv_i4v_init();
 #if T64_FALCON_INT16_MAMBA
     mamba_scan_init();
@@ -2701,7 +2702,7 @@ static uint32_t sd_token_bytes(sd_t *s, uint32_t id, uint8_t *dst, uint32_t cap)
 }
 
 static void sd_render(const char *label, const char *text, uint32_t tokens,
-    uint32_t last_ticks, bool done)
+    uint32_t last_ticks, float logit_margin, bool done)
 {
 #ifndef T64_NATIVE_SMOL
     console_clear();
@@ -2716,11 +2717,73 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
     }
     printf("\n\n[%s] tokens=%" PRIu32 " last=%.1fs\n", done ? "done" : "run", tokens,
         (double)last_ticks / 46875000.0);
+    if (!done) {
+        /* The top-1/top-2 logit gap is real decoder state, not a synthetic meter. */
+        uint32_t bars = logit_margin >= 6.0f ? 12u :
+            (logit_margin > 0.0f ? (uint32_t)(logit_margin * 2.0f) : 0u);
+        printf("margin=%0.2f [", (double)logit_margin);
+        for (uint32_t i = 0; i < 12u; ++i) putchar(i < bars ? '#' : '.');
+        printf("]\n");
+    }
     console_render();
 #else
-    (void)label; (void)text; (void)tokens; (void)last_ticks; (void)done;
+    (void)label; (void)text; (void)tokens; (void)last_ticks; (void)logit_margin; (void)done;
 #endif
 }
+
+#ifndef T64_NATIVE_SMOL
+/* A short RDP-only supernova burst. It runs after decode has ended, so its
+ * framebuffer traffic and RDPQ commands cannot delay an inference step. */
+static void sd_completion_effect(uint32_t tokens, uint32_t last_token, float margin)
+{
+    static const float dir_x[8] = { 1.0f, .707f, 0.0f, -.707f, -1.0f, -.707f, 0.0f, .707f };
+    static const float dir_y[8] = { 0.0f, .707f, 1.0f, .707f, 0.0f, -.707f, -1.0f, -.707f };
+    static const color_t colors[4] = {
+        RGBA32(42, 226, 255, 255), RGBA32(255, 76, 205, 255),
+        RGBA32(255, 211, 62, 255), RGBA32(111, 111, 255, 255)
+    };
+    uint32_t width = display_get_width(), height = display_get_height();
+    if (!width || !height) return;
+    float cx = (float)width * 0.5f, cy = (float)height * 0.5f;
+    float max_radius = (float)(width < height ? width : height) * 0.46f;
+    uint32_t seed = tokens * 2654435761u ^ last_token * 2246822519u;
+    if (margin > 0.0f && margin < 100000.0f) seed ^= (uint32_t)(margin * 4096.0f);
+
+    for (uint32_t frame = 0; frame < 10u; ++frame) {
+        surface_t *fb = display_get();
+        if (!fb) break;
+        float radius = max_radius * (float)(frame + 1u) / 10.0f;
+        float half_width = 3.0f + (float)(frame % 3u) * 1.5f;
+        rdpq_attach_clear(fb, NULL);
+        rdpq_set_mode_standard();
+        rdpq_mode_combiner(RDPQ_COMBINER_FLAT);
+        for (uint32_t ray = 0; ray < 8u; ++ray) {
+            float px = -dir_y[ray] * half_width;
+            float py = dir_x[ray] * half_width;
+            float tip_x = cx + dir_x[ray] * radius;
+            float tip_y = cy + dir_y[ray] * radius;
+            float v1[2] = { cx + px, cy + py };
+            float v2[2] = { tip_x + px, tip_y + py };
+            float v3[2] = { tip_x - px, tip_y - py };
+            rdpq_set_prim_color(colors[(ray + frame / 2u) & 3u]);
+            rdpq_triangle(&TRIFMT_FILL, v1, v2, v3);
+        }
+        /* Tiny deterministic sparks make each pass feel like a burst, while
+         * keeping all animation work outside the live decode loop. */
+        rdpq_set_mode_fill(RGBA32(255, 255, 255, 255));
+        for (uint32_t i = 0; i < 18u; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            uint32_t x = seed % width;
+            seed = seed * 1664525u + 1013904223u;
+            uint32_t y = seed % height;
+            uint32_t size = 2u + ((seed >> 24) & 3u);
+            rdpq_fill_rectangle(x, y, x + size, y + size);
+        }
+        rdpq_detach_show();
+        wait_ms(35);
+    }
+}
+#endif
 
 #define SD_U64(v) ((unsigned long long)(v))
 static void sd_prof_log(const char *kind, uint32_t n, const sd_prof_t *a,
@@ -2830,7 +2893,7 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     char text[SD_TEXT_BYTES];
     uint32_t text_len = 0;
     text[0] = '\0';
-    sd_render(label, "(prefill...)", 0, 0, false);
+    sd_render(label, "(prefill...)", 0, 0, 0.0f, false);
 
     memset(s->conv, 0, (size_t)SD_LAYERS * SD_CONV_DIM * (SD_CONV_K - 1u) * sizeof(float));
     memset(s->ssm, 0, (size_t)SD_LAYERS * SD_SSM_HEADS * SD_SSM_HD * SD_SSM_N * sizeof(sd_state_t));
@@ -2885,7 +2948,8 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         }
         text[text_len] = '\0';
         ++generated;
-        sd_render(label, text, generated, last_ticks, false);
+        if (generated == 1u || generated % 4u == 0u)
+            sd_render(label, text, generated, last_ticks, s->last_margin, false);
         if (generated >= T64_SMOL_MAX_NEW || pos >= T64_SMOL_MAX_CTX) break;
 
         sd_prof_t a = s->prof;
@@ -2920,7 +2984,10 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         ++pos;
     }
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
-    sd_render(label, text, generated, last_ticks, true);
+#ifndef T64_NATIVE_SMOL
+    sd_completion_effect(generated, tok, s->last_margin);
+#endif
+    sd_render(label, text, generated, last_ticks, s->last_margin, true);
 #if T64_EVAL_HOOKS
     if (s_eval_ctx) {
         s_eval_ctx->num_generated = generated;
