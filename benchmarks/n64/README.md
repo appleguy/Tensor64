@@ -2,6 +2,58 @@
 
 This ROM is a measurement instrument, not an inference runtime. It emits CSV-like `T64BENCH,` records through libdragon's emulator log (`stderr`). Timings are guest CP0 Count differences at 46.875 MHz.
 
+## One-pass real-hardware telemetry ROM
+
+Build the optional SRAM-backed machine characterization variant with a unique
+build directory (Make does not track changes to compiler flags):
+
+```sh
+cd benchmarks/n64
+export N64_INST="$HOME/.local/share/n64-toolchain"
+export PATH="$N64_INST/bin:$PATH"
+make -j4 BUILD_DIR="$HOME/n64build_hardware_telemetry" MODEL_HARDWARE_TELEMETRY=1
+```
+
+This creates `hardware_telemetry.z64`; the build target patches its game ID to
+`NZL` to select the 32 KiB SRAM save area. The ROM runs the existing CPU/RSP/PI
+baseline probes plus deterministic integer and floating-point CPU loops,
+uncached RDRAM read/write/copy and stride sweeps across 4 KiB–1 MiB, cache
+working-set comparisons, PI source/destination byte-alignment sweeps at 4–16
+KiB, and an asynchronous 1 MiB PI transfer overlapped with CPU work. FP
+throughput kernels use four independent accumulators to reduce dependency-chain
+effects. The added sweep cases store five raw CP0 Count samples and a checksum
+where applicable; the existing full-asset PI read is a single sample. RDRAM
+size and Expansion Pak detection are recorded at startup. Run the ROM once on the console; it
+stops after writing the final save record. `T64HW02` data is a 32-byte
+big-endian header followed by newline-delimited records. The header contains
+payload length, CRC-32, state marker (`DONE` means complete; `RUN!` is the last
+finished phase checkpoint), flush sequence, and tick rate. The ROM writes
+checkpoints after the CPU/RSP/PI baseline probes and each added benchmark phase.
+Save data uses the ROM's 32 KiB SRAM allocation. Keep the full
+32 KiB SRAM image when exporting it from SummerCart64; uploading the raw image
+preserves the header and checksum. Do not interpret Ares timings as physical
+console timings.
+
+After copying the raw 32 KiB SRAM image to `telemetry.sram`, validate it and
+extract the record for upload:
+
+```sh
+python3 extract_hardware_telemetry.py telemetry.sram -o telemetry.csv
+```
+
+If power was lost before completion, add `--allow-partial` to recover the last
+CRC-valid phase checkpoint; the extracted records will not include work after
+that checkpoint.
+
+The primary checkout and standard benchmark configuration are unaffected.
+Software-visible timing, capacity, cache effects, CPU/RSP performance, and PI
+transfer/overlap are measured. The N64 does not expose software counters for
+bus waveforms, RDRAM arbitration or bank occupancy, cache hits, voltage, or
+temperature; those require external instrumentation and manually supplied
+cartridge/console metadata. The ROM cannot identify SummerCart64 firmware or
+user-configured PI timings; record those alongside the extracted CSV. A real SummerCart64 run is still required to
+validate save-image extraction and physical timing.
+
 ## Native macOS build
 
 The build uses the native macOS/arm64 libdragon SDK and MIPS toolchain; no x86 container is involved.
