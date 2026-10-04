@@ -1,5 +1,8 @@
 # Tensor64 cloud-agent handoff packet
 
+> Historical transition notes. The cloud workflow and branch state below are retired; current repository operations use the single local checkout /Volumes/NVM/AI Coding Projects/Tensor64 on main. See docs/REPOSITORY_WORKFLOW.md.
+
+
 **Updated:** 2026-10-02 8:58 AM PDT  
 **Transition:** Manual, at the user's direction.  
 **Workspace:** `/Volumes/NVM/AI Coding Projects/Tensor64`  

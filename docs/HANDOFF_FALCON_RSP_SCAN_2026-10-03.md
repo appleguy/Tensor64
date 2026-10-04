@@ -1,5 +1,8 @@
 # Handoff: Falcon-H1-Tiny-90M on N64 — "where it goes next" (2026-10-03)
 
+> Historical prompt. Its cloud branch, stop-hook, and separate-checkout rules are obsolete. Current policy: one checkout at /Volumes/NVM/AI Coding Projects/Tensor64, main only; see docs/REPOSITORY_WORKFLOW.md.
+
+
 Repo: GitHub `appleguy/Tensor64` (the handoff docs spell it `tensor64`; same repo). Cloud work branch:
 `claude/exciting-goodall-pnep0d` (tracks/was reset onto `smol-e2e-decoder`; do not merge to main, no PRs unless
 the user asks). The user's canonical checkout is on their Mac Pro, `Scotts-Mac-Pro.local`, workspace

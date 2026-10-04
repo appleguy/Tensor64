@@ -1,5 +1,8 @@
 # Cloud VM / toolchain / emulator map (for other agents), 2026-10-03
 
+> Historical cloud-environment snapshot. It is not an active Tensor64 checkout or branch instruction; use only /Volumes/NVM/AI Coding Projects/Tensor64 on main. See docs/REPOSITORY_WORKFLOW.md.
+
+
 Cloud container: Ubuntu 24.04.4, x86_64, 4 cores, 15 GB RAM, ~250 GB disk (per-session allowance; deletes free it).
 It **reboots while idle between turns** (3 reboots seen in ~3 h; boot-id changes, uptime resets): the disk
 survives a reboot, processes do not (use `setsid nohup`, no background-waits across turns). A reclaimed

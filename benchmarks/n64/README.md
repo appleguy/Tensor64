@@ -26,13 +26,29 @@ where applicable; the existing full-asset PI read is a single sample. RDRAM
 size and Expansion Pak detection are recorded at startup. Run the ROM once on the console; it
 stops after writing the final save record. `T64HW02` data is a 32-byte
 big-endian header followed by newline-delimited records. The header contains
-payload length, CRC-32, state marker (`DONE` means complete; `RUN!` is the last
-finished phase checkpoint), flush sequence, and tick rate. The ROM writes
+payload length, CRC-32, state marker (`DONE` means the run finished; `RUN!` is a
+finished phase checkpoint; `PART` marks a checkpoint payload before its final
+state-word update), flush sequence, and tick rate. The ROM writes
 checkpoints after the CPU/RSP/PI baseline probes and each added benchmark phase.
 Save data uses the ROM's 32 KiB SRAM allocation. Keep the full
 32 KiB SRAM image when exporting it from SummerCart64; uploading the raw image
 preserves the header and checksum. Do not interpret Ares timings as physical
 console timings.
+
+For an Ares persistence smoke run, use the explicit save-completion wait
+option. It waits for the ROM's final SRAM DMA, then leaves Ares open until the
+cartridge is unloaded or its ROM window is closed. Ares writes the `.ram` file
+when the cartridge unloads; the launcher waits for that file before returning.
+
+```sh
+tools/run_ares_mac.sh "$PWD/hardware_telemetry.z64" telemetry_ares_smoke 900 --wait-sram-done
+python3 extract_hardware_telemetry.py /tmp/ares_runs/telemetry_ares_smoke/telemetry_ares_smoke.ram -o telemetry_ares_smoke.csv
+```
+
+After the launcher reports `T64BENCH,SAVE_DMA_COMPLETE,DONE`, use Ares's
+Nintendo 64 → Unload menu or close the ROM window. The launcher then returns
+after `<run_name>.ram` appears. Keep the Ares log and ROM hash with the CSV;
+this is an emulator persistence check, not hardware timing evidence.
 
 After copying the raw 32 KiB SRAM image to `telemetry.sram`, validate it and
 extract the record for upload:
@@ -41,11 +57,11 @@ extract the record for upload:
 python3 extract_hardware_telemetry.py telemetry.sram -o telemetry.csv
 ```
 
-If power was lost before completion, add `--allow-partial` to recover the last
-CRC-valid phase checkpoint; the extracted records will not include work after
-that checkpoint.
+For a CRC-valid `RUN!` phase checkpoint or `PART` payload, add `--allow-partial`.
+Partial extraction does not establish that the payload is the last intact
+checkpoint if power was lost during a later SRAM update.
 
-The primary checkout and standard benchmark configuration are unaffected.
+Build and run from the single canonical checkout at /Volumes/NVM/AI Coding Projects/Tensor64 on main; see docs/REPOSITORY_WORKFLOW.md. The standard benchmark configuration is unaffected.
 Software-visible timing, capacity, cache effects, CPU/RSP performance, and PI
 transfer/overlap are measured. The N64 does not expose software counters for
 bus waveforms, RDRAM arbitration or bank occupancy, cache hits, voltage, or
@@ -74,8 +90,9 @@ make -j4 BUILD_DIR="$HOME/n64build_falcon_pi_capture" \
   FALCON_EXTRA=-DT64_FALCON_FINE_PROFILE=1
 ```
 
-Run `hardware_telemetry.z64` once. It first runs the real two-token Falcon path
-(one-token prompt and one generated decode step) using its production PI ring,
+Run `hardware_telemetry.z64` once. It first uses a one-token prompt to prefill,
+then emits two output tokens: one from prefill and one after a timed
+`SMOL_STEP` (n=1). This exercises the Falcon path with its production PI ring,
 RSP work, and display refresh. `FALCON_PIN_SLABS=4` leaves the working heap
 below the fixed top-of-RDRAM ring on the 8 MiB Expansion Pak map with telemetry
 enabled. After decode, the ROM pauses the ring pump and reuses that reserved
@@ -93,12 +110,13 @@ sizes; it tests reordered decode weight reads rather than random USB loading.
 
 `SMOL_STEP`, `PI_ROOFLINE`, and fine PI records from the real decode are copied
 into the same `T64HW02` SRAM payload before it is finalized. `PI_BLOCK` and
-`PI_DECODE_SLABS` rows include issue-to-completion tick distributions, total
-bytes, wall time, the RSP dispatch-through-drain overlap interval, checksums,
-and rates in milli-MB/s (decimal). That RSP interval includes time waiting for
-the PI transfer and is not standalone RSP service time. The
-PI transfer and wall rates distinguish cartridge ROM-to-RDRAM service from
-compute-plus-transfer time. The PI timing registers are read, not changed; the
+`PI_DECODE_SLABS` rows include issue-to-observed-completion tick distributions,
+total bytes, wall time, the RSP submit-through-drain interval, checksums, and
+rates in milli-MB/s (decimal). PI service-rate fields are marked invalid and set
+to zero for RSP-overlap rows because command-submission time can contaminate the
+observed PI completion interval. Wall rates still describe total bytes over the
+full case interval. The RSP interval includes time waiting for the PI transfer
+and is not standalone RSP service time. The PI timing registers are read, not changed; the
 SummerCart64 firmware version still needs to be recorded manually. The VI
 framebuffer is held static during the controlled sweeps and remains scanned
 out; the actual decoder run also uses its ordinary on-screen rendering.
@@ -107,7 +125,11 @@ The 23.8 MiB/s microSD/USB loading figure is not treated as a PI result. Compare
 the measured physical cartridge-ROM PI rates against the 24.000 MB/s decimal
 planning case. Ares can check ROM execution and save integrity, but only a
 physical N64 + SummerCart64 run can establish whether that planning case is
-usable. Export the raw 32 KiB SRAM image and use the extractor above.
+usable. Export the raw 32 KiB SRAM image and use the extractor above. Alongside
+the image, record the console board/revision, Expansion Pak make, SC64 firmware
+and FPGA version, SD card/model, PWD/RLS values, power source, exact ROM and
+pack hashes, and whether the run was cold or repeated. The firmware version is
+not discoverable by the ROM and must be supplied with the capture.
 
 ## Native macOS build
 

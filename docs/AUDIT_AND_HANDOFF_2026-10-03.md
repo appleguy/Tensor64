@@ -1,7 +1,7 @@
 # Comprehensive Senior Audit, Architectural Findings & Handoff Prompt
 
 ## Executive Summary
-This document provides the definitive architectural audit of the **Falcon-H1-Tiny-90M-Instruct** Nintendo 64 LLM decoder implementation, analyzes the physical roofline balance on the Nintendo 64 + SummerCart64 platform, reports the state of active optimizations, and provides a clear operational handoff for incoming agents.
+This handoff summarizes Falcon-H1-Tiny-90M-Instruct implementation status and Ares guest-model observations. It does not establish a physical N64 + SummerCart64 roofline; that calibration remains pending.
 
 ---
 
@@ -9,31 +9,23 @@ This document provides the definitive architectural audit of the **Falcon-H1-Tin
 - **Subagent Cleanup**: All active subagents (`989957c9` - Attention optimization implementer, `d83b88e6` - Vocab clustered pack implementer) were cleanly terminated via `manage_subagents kill_all`.
 - **Git Worktree Status**:
   - Location: `/Volumes/NVM/AI Coding Projects/Tensor64-work`
-  - Active Branch: `claude/exciting-goodall-pnep0d` (strictly isolated from `main`).
-  - Working tree state: **Clean** (`git status -s` is empty).
-  - Clean HEAD commit: `8ee734d`.
+  - Branch cleanup superseded this snapshot: the active checkout is `main` at `db44fa1`; no Falcon topic branch is used. Do not infer that the current working tree is clean from this historical handoff.
 
 ---
 
-## 2. Hardware Roofline Audit & Machine Balance
+## 2. Ares Guest-Model Observations & Physical Calibration Status
 
-### Ares vs. Physical SummerCart64 Ground Truth (Updated with Empirical Ares SC64 Runs)
+All times below are guest Count observations from Ares, converted at 46.875 MHz. They do not measure physical SummerCart64 performance. See the [Ares timing and hardware-correlation guide](ARES_EMULATOR_TIMING_MODEL_AND_HARDWARE_CORRELATION.md) for timer semantics and evidence classifications.
 
-| Pipeline Stage / Component | Ares IPL3 Baseline (5.23 MB/s) | SC64 Conservative (`PWD=5`, 24.26 MB/s) | SC64 Aggressive (`PWD=3`, 36.19 MB/s) | Physical Nature & Limiting Factor |
-|---|---|---|---|---|
-| **PI DMA Transfer** | **6.14 s** (287.6M ticks) | **2.05 s** (96.17M ticks) | **1.38 s** (64.46M ticks) | Accelerated from 5.23 MB/s to 24.26–36.19 MB/s via SC64 PWD tuning |
-| **RSP INT4 GEMV** | **1.07 s** (50.14M ticks) | **1.07 s** (50.14M ticks) | **1.07 s** (50.14M ticks) | Vectorized microcode (`rsp_gemv_i4v.S`) in RSP DMEM/IMEM (62.5 MHz) |
-| **VR4300 FP32 Epilogue** | **1.14 s** (53.44M ticks) | **1.14 s** (53.44M ticks) | **1.14 s** (53.44M ticks) | CPU FP32 group affine dequantization ($y = S \cdot (\text{dot} - B \cdot \sum a)$) |
-| **Attention + Mamba2 SSM** | **0.99 s** (46.44M ticks) | **0.99 s** (46.44M ticks) | **0.99 s** (46.44M ticks) | Causal conv, RoPE, GQA attention softmax, selective state scan |
-| **Norm & INT16 Quant** | **0.16 s** (7.31M ticks) | **0.16 s** (7.31M ticks) | **0.16 s** (7.31M ticks) | Input/residual RMSNorm, activation quantization |
-| **Total Non-DMA Compute** | **3.38 s** (158.42M ticks) | **3.38 s** (158.42M ticks) | **3.38 s** (158.42M ticks) | **Identical across bus regimes; strictly CPU/RSP compute-bound** |
-| **Total Step Time** | **9.52 s** (446.05M ticks) | **5.43 s** (254.59M ticks) | **4.76 s** (222.88M ticks) | **SummerCart64 cuts latency by 1.75x–2.00x out of the box** |
+| Ares capture | Guest-model observation | Interpretation |
+|---|---|---|
+| IPL3 baseline, full-gravity (`ares-mac-falcon-full-gravity-2026-10-03.log`) | Step n=1: 446,040,694 ticks (9.516 s); `dma_ticks` 282,944,118 (6.036 s exposed wait). | Ares only; exposed wait is not total PI transfer service. |
+| PWD=5, RLS=2 quick scenario (`ares-mac-falcon-sc64-conservative-2026-10-03.log`) | Truncated run, step n=1: 254,589,466 ticks (5.431 s); `dma_ticks` 96,165,786 (2.052 s exposed wait). | Historical 24.26 MB/s figure is issued bytes divided by exposed `dma_ticks`; invalid as total PI throughput. |
+| PWD=3, RLS=1 quick scenario (`ares-mac-falcon-sc64-aggressive-2026-10-03.log`) | Truncated run, step n=1: 222,883,967 ticks (4.754 s); `dma_ticks` 64,460,287 (1.375 s exposed wait). | Historical 36.19 MB/s figure uses the same invalid quotient. These are Ares settings, not validated SC64 rates. |
+| K=21 `qroofline_full24`, step n=10 (`ares-mac-falcon-sc64-qroofline-k21-full24-2026-10-03.log`) | 138,810,628 ticks (2.961 s), 47,999,008 issued bytes, `FINE_PI,dma_raw` 121,675,210 ticks. | ~18.49 MB/s derived from Ares issue-to-interrupt intervals. Not a physical measurement; the raw log omits complete build flags and ROM/pack hashes. |
+| Physical N64 + SummerCart64 | No physical timing capture is recorded. | Hardware PI rate, decode latency, and bottleneck remain unknown. |
 
-### Core Architectural Finding
-On SummerCart64, the decoder is **strictly compute-bound at ~3.38 s/token** (71.1% compute in aggressive mode). With PI DMA already reduced to 1.38–2.05 s, memory bus optimization alone cannot reach the target **1.0 s/token**. Reaching 1.0 s/token requires:
-1. **Aggressive Lossy Co-Design & Pruning**: High-value lossy optimizations (dynamic FFN group skipping, aggressive vocab pruning, low-rank drafting) where semantic coherence is preserved.
-2. **Pushing Custom RSP Microcode to Hardware Limits**: Full exploitation of RSP VU/SU dual-issue, vector multiply-accumulate pipelining, and fused epilogue dequantization.
-3. **Multi-Token Prediction / Speculative Decoding**: Leveraging spare compute to emit multiple tokens per weight-streaming pass.
+Ares component timers overlap and do not add up to end-to-end latency. Do not conclude that physical decoding is compute-bound, or that bus optimization cannot reach a target, from these emulator runs. Physical machine balance requires a matched console capture.
 
 ---
 
@@ -49,7 +41,7 @@ On SummerCart64, the decoder is **strictly compute-bound at ~3.38 s/token** (71.
    - **Gain**: Cuts epilogue ticks from 53.07M to **48.10M (-9.37% / ~106 ms)** per token.
 3. **Synergy Combination (`LOOKAHEAD=1` + `EPI_OPT=1`)**:
    - Bit-exact across all 24 golden tokens.
-   - Trims non-DMA compute on SummerCart64 from ~3.20 s down to **~2.94 s/token**.
+   - Ares guest component counters show about 260 ms less in the selected compute buckets; the physical SummerCart64 end-to-end effect is unmeasured.
 4. **Balanced K-Means Vocab Shortlisting Prototype (`scripts/gen_vocab_permutation.py`)**:
    - $k=32, S=1024$ balanced k-means with token frequency re-pinning.
    - Resident RDRAM slabs retain **80.98% frequency mass** (0 DMA).

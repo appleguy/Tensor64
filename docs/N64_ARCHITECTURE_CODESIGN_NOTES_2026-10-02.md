@@ -169,106 +169,43 @@ Ranked candidates (behavior-neutral first):
 - **Vocab Shortlist** (commit `60a76e6`, `-DT64_FALCON_VOCAB_SHORTLIST=1` default OFF): Evaluated K-table candidate shortlists. K=4 saves 6,193,152 B/token but 3/24 golden tokens differ; K=14 saves 3,244,032 B, 1/24 differs; K=24 saves 294,912 B, 1/24 differs (' Pascal' in slab 31); K=25 exact, saves 0. Exactness requires cluster-permuted pack export + inverse token map. Status: **NOT exact, default OFF**.
 - **RSP Fixed-Point Epilogue** (commit `c488897`, `-DT64_FALCON_RSP_EPILOGUE=1` default OFF): Reference model max err 4.04, PSNR 101 dB, but real greedy decode diverges at token 15 (' Humphrelon' vs ' Humphrelle', logit gap 0.075); Q-format sweeps (scale 14-16, zero 10-12, shift 0-4) do not fix. RSP assembly assembles successfully but is not run on RSP/Ares; no measured gain. Status: **NOT exact, default OFF**.
 
-## 8. Falcon-H1-Tiny-90M measurements & compute evolution
+## 8. Falcon-H1-Tiny-90M Ares guest-model observations & compute evolution
 
-| Step | Ares Guest s/token | notes |
-|---|---|---|
-| Baseline (bf16 KV, double-buffered prefetch) | 10.14 | 51.2 MB/token; PI-bound; RSP 1.07, epilogue 1.16, attn+Mamba 0.96, DMA wait 6.6 |
-| + int8 KV | (RDRAM only) | frees ~0.9 MB |
-| + pin 5 head slabs (1.47 MB resident) | 9.87 | 49.8 MB/token; same tokens |
-| + Batched epilogue (prefill) | (Prefill win) | Epilogue ticks cut from 423k -> 152k (2.78x speedup) |
-| + RSP Mamba2 scan overlay | (Compute floor) | Mamba scan cuts from ~900 ms -> ~26 ms/token; prefill drops 45.0 s -> ~22.9 s |
-| + Epilogue dot pointer hoisting & loop reorder | (Cache win) | Reordered group/batch loops; prefill ticks drop 8.49M -> 6.77M (20% faster) |
-| + PI-interrupt-chained ring streamer | **9.52** | Ares guest measured 2-token run (1-token prompt, timing only, step n=1): total 446,053,663 ticks = 9.52 s at 46.875 MHz; dma 287,629,983 (6.14 s), rsp 50,142,428 (1.07 s), epilogue 53,440,972 (1.14 s), attn+mamba 46,439,166 (0.99 s), quant 3,480,903, norm_act 3,827,231, rom_bytes 49,768,480; split fwd=373,941,392 head=72,112,271 (1.54 s). |
+All elapsed times and COP0 tick counts in this section are **Ares guest-model observations**, not host wall time and not physical N64 measurements. No paired physical-console capture, Ares-to-hardware calibration factor, or numeric prediction-error bound is recorded. See the [Ares timing and hardware-correlation guide](ARES_EMULATOR_TIMING_MODEL_AND_HARDWARE_CORRELATION.md) for metric definitions and the future paired-capture method.
 
-- **Native Host Profile** (not N64 ticks, default n>=15): total 731,625 ticks, rsp 458,062, epilogue 36,516, attn 36,422, head 122,718. Ablations show `INT16_MAMBA` off adds +8.1% time, `BATCH_EPILOGUE` off adds +7.8% time.
-- **Compute vs Bus Ceiling**:
-  - (Superseded by the 2026-10-03 Ares run: compute is ~3.2 s/token, not ~1.73 s.) Compute is completely hidden under PI during decode, but was the sole bottleneck in prefill (97% compute).
-  - 14-token prefill drops from 45.0 s (3.21 s/token) down to **~22.9 s** (~1.64 s/token).
-  - The Ares guest run implies total compute time is ~3.2 s/token under Ares (`rsp` + `epilogue` + `attn+mamba` + `quant` + `norm_act` + `head` ≈ 1.07 + 1.14 + 0.99 + ... ≈ 3.2 s). Therefore, the earlier estimated '1.73 s compute' is NOT confirmed in this Ares run.
-  - Recomputing the SummerCart64 (SC64) row: PI floor ~49.8 MB / 24.5 MB/s = 2.03 s, compute ~3.2 s => **compute-bound ~3.2 s/token** until compute is further optimized and cut (derived).
+| Observation | Ares guest-model value | Classification |
+|---|---:|---|
+| K=21 qroofline run (`ares-mac-falcon-sc64-qroofline-k21-full24-2026-10-03.log`), step n=10 | 138,810,628 ticks (2.961 s at 46.875 MHz); 47,999,008 issued ROM bytes; `dma_ticks` 28,127,668 | Measured in the named Ares log; the log does not contain complete build flags or ROM/pack hashes. |
+| Same run, `FINE_PI,dma_raw` | 121,675,210 ticks | Measured sum of PI issue-to-interrupt intervals in that Ares run. It is distinct from exposed `dma_ticks`. |
+| Same run, bytes divided by `dma_raw` interval | about 18.49 MB/s | Derived Ares issue-to-interrupt estimate for this run/configuration only; not a physical rate or calibration. |
+| Historical PWD/RLS scenarios | `PWD=5,RLS=2` (“conservative”) and `PWD=3,RLS=1` (“aggressive”) | Ares register-setting scenarios only. Archived 24.26/36.19 MB/s figures are invalid as total PI rates: they divide issued bytes by exposed `dma_ticks`. |
+| Candidate B1 full-run result | No verified tracked result | The tracked B1 full24 Ares log terminates with a CPU invalid-op error before usable decoder/profile rows. Do not treat previously reported B1 latency or 18.69 MB/s as verified. |
+| Physical N64 + SummerCart64 | No capture recorded | Physical decode latency, PI service rate, and Ares prediction error remain unknown. |
 
-### 8a. Real-Hardware Performance Estimates & Bus Regimes (Updated 2026-10-03 with Empirical Ares SC64 Runs)
+The `dma_ticks` counter is exposed slab-acquisition wait, not total PI transfer duration. Do not divide `rom_bytes` by `dma_ticks` to estimate PI throughput, and do not sum overlapping component timers to reconstruct end-to-end latency. The old 24.26/36.19 MB/s values may identify the historical Ares PWD/RLS scenarios, but are not valid transfer-rate estimates. The ~18.49 MB/s value is derived from the qroofline run's issue-to-interrupt interval and is still emulator-only.
 
-> **CRITICAL REVISION & HARDWARE ACCOUNTING**:
-> 1. Earlier reports of 9.52 s/token were measured under unaccelerated 1996 IPL3 Mask ROM timings (`SMOL_PI_PWD=-1`, ~5.23 MB/s, 6.14 s DMA wait). 
-> 2. Empirical benchmarks directly executed in Ares emulator with SummerCart64 fast-PI registers (`PI_BSD_DOM1_PWD/RLS`) demonstrate that PI DMA transfer time drops to 1.38–2.05 s, making decode **strictly compute-bound at 3.38 s/token**.
-> 3. **Platform Labeling & Accounting**:
->    - All benchmark numbers below are **Ares Guest Emulator** cycles (at 46.875 MHz).
->    - **RSP microcode executed in Ares** (with full vector pipelines and DMEM/IMEM emulation).
->    - **NO physical SummerCart64 measurement exists yet**; all fast-PI timings are Ares guest emulator benchmarks using SummerCart64 hardware register configurations.
->    - `dma_ticks` reported by the decoder represents **exposed DMA wait time** (cycles where the CPU stalled waiting for PI transfers), *not* total transfer time. Total PI transfer time is ~1.38 s (aggressive) or ~2.05 s (conservative); the remainder of the transfer is successfully overlapped behind concurrent RSP and CPU compute.
+The earlier 9.52 s/token IPL3 run, 2.961 s/token qroofline run, and other reported Falcon timings are observations of their respective Ares guest configurations. They do not establish corresponding physical-console latency or whether the physical decoder is PI-bound or compute-bound. Component counters are diagnostic and overlap; they do not identify the physical console's critical path.
 
-#### Table 8a: Measured Step 10 Ares Guest Telemetry (Falcon-H1-Tiny-90M, 46.875 MHz)
+The Ares telemetry-ROM smoke work exercises capture and SRAM extraction under Ares's configured PI model. Its sweep results are simulator observations and do not calibrate SummerCart64 hardware. A physical conclusion requires paired repeated captures using the same ROM, pack, prompt, measurement boundaries, and documented hardware settings, as described in the accuracy guide.
 
-| Metric | SC64 B1 RSP Epilogue + Shortlist K=21 (`PWD=3, RLS=1`) | SC64 Shortlist K=21 + INT16 Mamba (`PWD=3, RLS=1`) | SC64 Retimed + LUTs + `EPI_OPT=1` + INT16 Mamba (`PWD=3, RLS=1`) | SC64 Retimed + LUTs + `EPI_OPT=1` (`PWD=3, RLS=1`) | SC64 Retimed RSP + Fast LUTs (`PWD=3, RLS=1`) | SC64 Aggressive (`PWD=3, RLS=1`) | SC64 Conservative (`PWD=5, RLS=2`) | Unaccelerated IPL3 Baseline (`PWD=-1`) | Notes / Hardware Interpretation |
-|---|---|---|---|---|---|---|---|---|---|
-| **Total Step Latency** | **133,490,661 ticks (2.848 s)** | **138,810,628 ticks (2.961 s)** | **139,619,027 ticks (2.978 s)** | **168,643,487 ticks (3.598 s)** | **169,963,956 ticks (3.626 s)** | **194,495,202 ticks (4.149 s)** | **215,641,167 ticks (4.600 s)** | ~446,053,663 ticks (9.516 s) | Measured at step $n=10$ (b1_q14_full24.log); new all-time N64 record! |
-| **Exposed DMA Wait (`dma_ticks`)** | **36,358,463 ticks (0.776 s)** | **28,127,668 ticks (0.600 s)** | **30,100,556 ticks (0.642 s)** | **29,883,492 ticks (0.638 s)** | **28,380,924 ticks (0.605 s)** | **26,033,188 ticks (0.555 s)** | **46,305,121 ticks (0.988 s)** | 287,629,983 ticks (6.136 s) | More compute masked behind faster CPU/RSP execution |
-| **Total DMA Transfer Time (Modeled)** | **120,398,367 ticks (2.568 s)** | **121,675,210 ticks (2.596 s)** | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~64,460,000 ticks (1.375 s) | ~96,170,000 ticks (2.052 s) | ~446,000,000 ticks (9.515 s) | Sustained cartridge throughput: **18.69 MB/s** for 48.00 MB |
-| **RSP GEMV Time (`rsp_ticks`)** | **32,662,986 ticks (0.697 s)** | **32,170,003 ticks (0.686 s)** | **33,163,775 ticks (0.707 s)** | **33,173,766 ticks (0.708 s)** | **33,134,642 ticks (0.707 s)** | **43,707,088 ticks (0.932 s)** | **43,597,487 ticks (0.930 s)** | 50,142,428 ticks (1.070 s) | Slashed by -1.17M ticks due to fewer LM head slabs |
-| **CPU Epilogue (`epilogue_ticks`)** | **37,657,039 ticks (0.803 s)** | **47,864,710 ticks (1.021 s)** | **49,669,102 ticks (1.060 s)** | **49,646,285 ticks (1.059 s)** | **52,640,580 ticks (1.123 s)** | **49,762,511 ticks (1.062 s)** | **49,978,878 ticks (1.066 s)** | 53,440,972 ticks (1.140 s) | Slashed by **-10.21M ticks (-217.8 ms)** via RSP SIMD B1 microcode |
-| **Attention + Mamba (`attn_ticks`)** | **19,935,918 ticks (0.425 s)** | **19,989,973 ticks (0.426 s)** | **19,963,153 ticks (0.426 s)** | **49,241,610 ticks (1.050 s)** | **49,112,271 ticks (1.048 s)** | **60,945,246 ticks (1.300 s)** | **61,655,798 ticks (1.315 s)** | 46,439,166 ticks (0.991 s) | Maintained at ~0.42s via RSP INT16 vector scan |
-| **Quantization (`quant_ticks`)** | **3,539,834 ticks (0.075 s)** | **7,151,105 ticks (0.153 s)** | **3,519,017 ticks (0.075 s)** | **3,494,260 ticks (0.075 s)** | **3,575,242 ticks (0.076 s)** | **3,511,298 ticks (0.075 s)** | **3,520,148 ticks (0.075 s)** | 3,480,903 ticks (0.074 s) | Activation FP32 -> INT16 + group scales |
-| **Norm & Activation (`norm_act_ticks`)** | **1,928,061 ticks (0.041 s)** | **1,965,176 ticks (0.042 s)** | **1,997,356 ticks (0.043 s)** | **1,952,608 ticks (0.042 s)** | **1,942,873 ticks (0.041 s)** | **3,773,463 ticks (0.080 s)** | **3,834,685 ticks (0.082 s)** | 3,827,231 ticks (0.082 s) | RMSNorm + SwiGLU activation (with LUTs) |
-| **Forward Pass Split (`fwd`)** | **114,535,275 ticks (2.443 s)** | **119,124,049 ticks (2.541 s)** | **117,006,502 ticks (2.496 s)** | **146,034,433 ticks (3.115 s)** | **147,254,283 ticks (3.141 s)** | **171,130,404 ticks (3.651 s)** | **183,955,486 ticks (3.924 s)** | ~373,941,392 ticks (7.977 s) | Slashed by -4.59M ticks in forward pass |
-| **LM Head Split (`head`)** | **18,955,386 ticks (0.404 s)** | **19,686,579 ticks (0.420 s)** | **22,612,525 ticks (0.482 s)** | **22,609,054 ticks (0.482 s)** | **22,709,673 ticks (0.485 s)** | **23,364,798 ticks (0.498 s)** | **31,685,681 ticks (0.676 s)** | ~72,112,271 ticks (1.538 s) | Slashed from 22.61M ticks (-78 ms net speedup) |
-| **ROM Bytes Streamed** | **47,996,928 B (~48.00 MB)** | **47,996,928 B (~48.00 MB)** | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | 49,768,480 B (~49.77 MB) | Saves 1,179,648 bytes (4 slabs skipped) per decode step |
-| **Discarded Descriptors / Bytes** | **0** | **0** | N/A | N/A | N/A | N/A | N/A | N/A | Perfect sequential chaining (desc_q[512]) |
-| **Ring Resets / PI Idle Ticks** | **Resets: 0, Idle: 13.12M (0.280s)** | **Resets: 0, Idle: 21.72M (0.463s)** | N/A | N/A | N/A | N/A | N/A | N/A | Zero ring resets; flawless non-sequential descriptor dispatch |
-| **Working RDRAM Heap** | **6,874,072 B (~6.56 MiB)** | **7,064,680 B (~6.74 MiB)** | **6,867,608 B (~6.55 MiB)** | **6,787,448 B (~6.47 MiB)** | **6,786,528 B (~6.47 MiB)** | 6,909,968 B (~6.59 MiB) | 6,909,968 B (~6.59 MiB) | ~6.59 MiB | Fits comfortably with 350 KB headroom below `0x80711800` |
-| **Prefill (`n=14`)** | **1,123,378,562 ticks (23.97 s)** | **1,227,916,201 ticks (26.20 s)** | **1,231,119,226 ticks (26.26 s)** | **1,638,369,660 ticks (34.95 s)** | **1,673,074,056 ticks (35.69 s)** | 2,033,348,023 ticks | 2,033,348,023 ticks | ~2.03B ticks | Down from 2.03B ticks (-910M ticks / -19.41 s) |
+## 8a. Ares guest-model timing ledger and physical calibration status
 
-#### Verified Fine-Grained Telemetry Sub-Breakdown at Step 10 (Ares Guest, 46.875 MHz)
-- **Raw Cartridge PI DMA**: **126,219,078 ticks (2.693 s)** active transfer duration ($\mathbf{18.48\text{ MB/s}}$ sustained cartridge throughput). Exposed wait (`dma_ticks`) is **30,100,556 ticks (0.642 s)**. **76.2% (2.051 s)** of raw PI transfer is completely overlapped and masked behind concurrent compute!
-- **Pure GQA Attention**: **9,400,000 ticks (0.200 s)**:
-  - RoPE rotary embedding: 373,118 ticks (0.008 s)
-  - $Q \cdot K$ dot products: 4,032,628 ticks (0.086 s)
-  - Softmax Exp LUT: 201,248 ticks (0.004 s)
-  - Value reduction: 4,791,812 ticks (0.102 s)
-- **Mamba Share of Bucket**: **10,386,586 ticks (0.221 s)** (slashed from 39.45M ticks / 0.842 s in BF16):
-  - `mamba_prep` (CPU scalar quantization & r/c parameter precomputation): **6,493,868 ticks (0.139 s)**
-  - `mamba_scan` (RSP INT16 vectorized state scan across 24 layers): **2,138,899 ticks (0.046 s)** (~1.9 ms / layer!)
-  - `mamba_gate` (CPU scalar dot scaling, residual skip, silu gate): **1,753,819 ticks (0.037 s)**
-- **CPU Epilogue (`EPI_OPT=1`)**: **49,669,102 ticks (1.060 s)**:
-  - D-Cache invalidation (`sd_invalidate` of dots buffer): **715,536 ticks (0.015 s)**
-  - Scalar FPU loop compute: **48,953,566 ticks (1.045 s)** — 35.6% of total step time, the #1 bottleneck.
+The qroofline row below cites its tracked log and explicit step label. Its source run lacks self-authenticating build flags and ROM/pack hashes, so treat it as an Ares observation with incomplete provenance, not as a universal model or hardware prediction.
 
-- **Ares-Model Scenario (Fast-PI Simulation)**: Under SummerCart64 fast-PI domain register settings modeled in Ares (`PWD=3, RLS=1`) with INT16 Mamba enabled, total step latency drops from **3.598 s down to 2.978 s/token** (-0.620 s/token, a 17.2% speedup in Ares guest time). Decoded text is 100% bit-exact across all 24 tokens! *(Note: These are Ares v148.7 guest-cycle model runs at 46.875 MHz, not physical console timings; see `docs/ARES_EMULATOR_TIMING_MODEL_AND_HARDWARE_CORRELATION.md`).*
-- **Fundamental Shift in Machine Balance**: Attention/Mamba dropped from 60.9M -> 49.2M -> **19.96M ticks**, making the **CPU FP32 Epilogue (49.67M ticks / 1.060 s)** the overwhelming #1 target to eliminate.
-- **The Path to 1.0 s/token**: With Attention/Mamba now tamed at 0.426 s, Candidate B1 epilogue vectorization will reduce epilogue from 1.060 s to ~0.220 s (-0.840 s), bringing total decode latency to **~2.138 s/token**. Pair with Vocab Shortlisting ($K=21$, -0.10 s) and DMA prefetch hiding to drive toward ~1.2–1.5 s/token.
+| Metric, step n=10 | K=21 qroofline Ares run | Classification / limitation |
+|---|---:|---|
+| End-to-end step | 138,810,628 ticks (2.961 s) | Ares guest-model observation. |
+| Exposed DMA wait (`dma_ticks`) | 28,127,668 ticks (0.600 s) | Ares guest-model exposed wait; not total PI service time. |
+| Issued ROM bytes | 47,999,008 B | Ares guest-model record. |
+| Fine PI issue-to-interrupt sum (`dma_raw`) | 121,675,210 ticks (2.596 s) | Ares guest-model interval sum, not physical cartridge service. |
+| `rom_bytes / dma_raw` | approximately 18.49 MB/s | Derived Ares issue-to-interrupt estimate only; no physical calibration. |
+| RSP/GEMV timer (`rsp_ticks`) | 32,170,003 ticks | Ares guest-model CPU-observed task latency. |
+| CPU epilogue timer (`epilogue_ticks`) | 47,864,710 ticks | Ares guest-model timer. |
+| Attention + Mamba timer (`attn_ticks`) | 19,989,973 ticks | Ares guest-model timer. |
 
-| Platform / Medium | Bus Clock / Latency / PWD | Modeled/Estimated Rate | Exposed DMA Wait (s) | Step Time (s/token) | Decode Compute State |
-|---|---|---|---|---|---|
-| **Ares Emulator (IPL3 Baseline)** | Standard Mask ROM (`PWD=-1`, 18 cyc) | 5.23 MB/s (Ares model) | **6.14 s** (287.6M ticks) | **9.52 s** (Ares guest) | Heavily PI-bound (64.5% exposed wait) |
-| **Physical Console (Mask ROM)** | Standard Cartridge Bus | ~5.3 MB/s (physical est.) | ~6.0 s | **~9.4 s** (physical estimate) | Heavily PI-bound |
-| **EverDrive-64 X7** | SDRAM + Cyclone FPGA | ~6.5 MB/s (physical est.) | ~4.9 s | **~7.6 s** (physical estimate) | PI-bound |
-| **SummerCart64 (SC64 Conservative Model)** | Fast SDRAM (`PWD=5, RLS=2`) | **24.26 MB/s** (Ares model) | **0.99 s** (46.31M ticks) | **4.60 s** (Ares guest) | **Compute-bound** |
-| **SummerCart64 (SC64 Aggressive Model)** | Fast SDRAM (`PWD=3, RLS=1`) | **36.19 MB/s** (Ares model) | **0.61 s** (28.38M ticks) | **3.63 s** (Ares guest) | **Compute-bound** (83.3% compute / 16.7% exposed DMA) |
-| **Physical SC64 ROM→RDRAM PI (Falcon pack)** | Physical N64 + SC64; register values recorded by capture ROM | **Pending console capture** | Pending | Pending | No physical decode-bandwidth result yet; use the `MODEL_HARDWARE_TELEMETRY=1 MODEL_FALCON_DECODER=1` capture documented in `benchmarks/n64/README.md`. |
-| **Ares telemetry-ROM smoke run** | Ares guest, reported `PWD=2, RLS=3` | **5.172–5.263 MB/s** across 60 cases | N/A | N/A | ROM/save extraction validated; simulator result does not establish SC64 throughput. |
-| **Hypothetical Zero-Wait Bus** | RDRAM Burst limit | 500 MB/s | 0.00 s | **3.02 s** (Ares compute floor) | 100% Compute-bound |
+The historical Ares quick-run labels `PWD=3,RLS=1` and `PWD=5,RLS=2` remain useful for identifying settings. Their archived 36.19 and 24.26 MB/s figures are `issued bytes / exposed dma_ticks`, respectively, and are invalid as total PI throughput. Older totals and component figures without an exact, successful source log should be treated as historical reports rather than verified measurements.
 
-The physical SC64 row remains unmeasured until the ROM is run on a console and
-its `T64HW02` SRAM image is extracted. The 23.8 MiB/s microSD/USB loading figure
-does not establish cartridge ROM-to-RDRAM PI bandwidth. The capture compares
-the physical PI rates with the 24.000 MB/s decimal planning case; all existing
-SC64 rates in this table are Ares-model results.
-
-The Ares telemetry-ROM smoke run completed all 60 controlled block-sweep cases
-and four 244-slab replay cases. Its controlled PI rates ranged from 5.172 to
-5.263 MB/s; the idle real-slab replay measured 5.262 MB/s PI service and
-5.118 MB/s wall throughput, while RSP+VI measured 5.262 MB/s PI service and
-5.096 MB/s wall throughput. These emulator ticks validate capture execution
-and SRAM extraction only; the configured Ares PI model does not answer whether
-physical SC64 reaches the 24.000 MB/s planning case.
-
-The combined telemetry build runs the real decoder before controlled sweeps,
-then reuses its reserved PI ring buffer. It sets `FALCON_PIN_SLABS=4` to leave
-heap headroom below that ring on the 8 MiB Expansion Pak map; the normal decoder
-build default remains seven pinned slabs. Raw PI block sweeps use the real pack
-and do not depend on vocabulary pinning, while the decoder log records the
-four-slab configuration's actual stream and PI activity.
+No physical SC64 throughput or decoder latency has been measured in the repository. In particular, no evidence here supports a physical compute-bound conclusion. Any physical bottleneck assessment must wait for paired console telemetry; do not extrapolate a single Ares ratio across PI, CPU, RSP, or total latency.
 
 ## 9. Innovative optimization approaches exploiting unique N64 hardware architecture
 
@@ -281,7 +218,7 @@ four-slab configuration's actual stream and PI activity.
      across 22 groups of 64. When gate activation energy in a group is near zero ($|\text{gate}| < \epsilon$), the corresponding
      up-projection and down-projection group weights are never fetched from ROM. Skipping 40% of dormant FFN groups eliminates
      ~7 MB of ROM streaming per token, shaving **~1.35 seconds/token** off decode time.
-   - *Silicon Gotcha & Remedy*: If gating evaluation occurs synchronously, the 5.23 MB/s PI bus stalls during GEMV. To avoid bus bubbles,
+   - *Silicon Gotcha & Remedy*: If gating evaluation occurs synchronously, the 5.23 MB/s IPL3 Ares-model PI path stalls during GEMV. To avoid bus bubbles,
      sparsity must be predicted one layer in advance ($L-1$ activation energy or low-rank predictor) to submit non-blocking sparse DMA chains.
 2. **Expansion Pak Rambus (RDRAM) Physical Device & Bank Isolation**:
    - *Architecture Mechanism*: The physical N64 memory topology consists of Base Console 4 MiB (Device 0: `0x80000000`–`0x803FFFFF`)
@@ -322,7 +259,7 @@ four-slab configuration's actual stream and PI activity.
      8-bit/9-bit fixed point with no floating-point or 16-bit support, and `gDPFullSync` / display list overhead negates any throughput gains.
      The RDP will remain idle to avoid RDRAM bus contention.
 
-- **CPU/RSP Lookahead** (`-DT64_FALCON_LOOKAHEAD=1`, default OFF; sub-flags `T64_LOOKAHEAD_{QKV,MAMBA_OVERLAP,FFN,HEAD,PROJECT}`): the first version (`9eacb63`) was bit-exact natively but **corrupted decode on Ares** (text `GrTWO is a bindings...`): `sd_head_greedy` acquired the next streamed head slab before the RSP finished the current one, which released the PI ring slot early and let the interrupt pump DMA a later slab over weights the RSP was still reading. Bisected on Ares with the 2-token oracle (ids 830, 11401): only the head stage broke. Fix: head lookahead restricted to RDRAM-pinned slabs; streamed slabs run sequentially. After the fix the Ares full-prompt run reproduces the golden text exactly. **Measured (Ares guest, step medians):** total 446.00M ticks (9.515 s) vs 446.04M (9.516 s) baseline, i.e. **no end-to-end change while PI-bound**; non-overlapped RSP ticks 50.19M -> 43.33M (-0.15 s), epilogue 53.07M -> 52.66M. Expected value appears only once the bus is faster (SC64), where decode is compute-bound; the real SC64 gain is **unmeasured** (conservatively ~0.15 s/token from these numbers, upper bound 1.07 s if RSP and epilogue fully overlapped). The two weaknesses to attack next: the CPU epilogue (1.14 s) is still serialized behind RSP work for streamed slabs, and attention+Mamba (0.99-1.1 s) is untouched.
+- **CPU/RSP Lookahead** (`-DT64_FALCON_LOOKAHEAD=1`, default OFF; sub-flags `T64_LOOKAHEAD_{QKV,MAMBA_OVERLAP,FFN,HEAD,PROJECT}`): the first version (`9eacb63`) was bit-exact natively but **corrupted decode on Ares** (text `GrTWO is a bindings...`): `sd_head_greedy` acquired the next streamed head slab before the RSP finished the current one, which released the PI ring slot early and let the interrupt pump DMA a later slab over weights the RSP was still reading. Bisected on Ares with the 2-token oracle (ids 830, 11401): only the head stage broke. Fix: head lookahead restricted to RDRAM-pinned slabs; streamed slabs run sequentially. After the fix the Ares full-prompt run reproduces the golden text exactly. **Measured (Ares guest, step medians):** total 446.00M ticks (9.515 s) vs 446.04M (9.516 s) baseline, i.e. **no end-to-end change while PI-bound**; non-overlapped RSP ticks 50.19M -> 43.33M (-0.15 s), epilogue 53.07M -> 52.66M. Any gain on a physical SC64 is **unmeasured**. The Ares guest-model component timers do not establish a physical bottleneck or an expected physical speedup. The two weaknesses to attack next: the CPU epilogue (1.14 s) is still serialized behind RSP work for streamed slabs, and attention+Mamba (0.99-1.1 s) is untouched.
 
 - **CPU FP32 Epilogue Optimization** (`-DT64_FALCON_EPI_OPT=1`, default OFF):
   - *Mechanism*: Eliminates VR4300 FPR register stack spills by 8-row register accumulation tiling (`$f8..$f15`), precomputes `gsum_f32` during quantization to eliminate inner-loop `cvt.s.w` conversions, unrolls 4/8 rows with software pipelining, and uses pointer bumping.
@@ -332,11 +269,11 @@ four-slab configuration's actual stream and PI activity.
 - **Balanced K-Means Vocab Shortlisting Feasibility Study** (`scripts/gen_vocab_permutation.py`):
   - Balanced k-means ($k=32, S=1024$) with token frequency re-pinning evaluates 7 resident slabs (80.98% frequency mass) with 0 ROM DMA.
   - *Exactness*: $K=13$ is 100% exact on the golden prompt (saving 3.83 MB/token, 52% of DMA). $K=21$ is 100% exact across all 10 evaluated test prompts (224 steps, saving 1.18 MB/token).
-  - *Speedup*: At $K=8$ (95.1% multi-prompt exact, 100% on 3 prompts), saves 5.01 MB/token, yielding **~0.96 s/token on Ares** and **~0.82 s/token on SC64**.
+  - *Speedup*: At $K=8$ (95.1% multi-prompt exact, 100% on 3 prompts), saves 5.01 MB/token, yielding **~0.96 s/token in the reported Ares model**; physical-console latency is unmeasured.
 
 - **Combined Exact Synergy (-DT64_FALCON_LOOKAHEAD=1 -DT64_FALCON_EPI_OPT=1)**:
   - *Native Golden Check*: Bit-exact match across all 24 generated tokens and identical `logit_milli` logit values.
-  - *Ares Guest Measurements*: Individual component savings sum constructively: RSP wait time reduced by -7.20M ticks (-14.3%) and CPU epilogue reduced by -4.97M ticks (-9.37%). Total decode remains PI-bound under Ares at 9.52 s/token. Under SummerCart64 (~24.5 MB/s), the combined savings trim non-DMA compute from ~3.20 s down to **~2.94 s/token** (derived).
+  - *Ares Guest Measurements*: Individual component savings sum constructively: RSP wait time reduced by -7.20M ticks (-14.3%) and CPU epilogue reduced by -4.97M ticks (-9.37%). Total decode remains PI-bound under Ares at 9.52 s/token. Any projection for SummerCart64 is uncalibrated; the Ares component savings do not establish physical end-to-end latency.
 
 - **Attention & Mamba Micro-Profiling (Ares & VR4300)**:
   - Analyzed the ~1.0-1.1 s (~50M ticks) compute block in `sd_attention` and `sd_mamba_step`.
@@ -376,7 +313,7 @@ To move decode throughput toward the **1.0 s/token** objective, Phase 1 establis
 
 ### 9b. Phase B Epilogue Co-Design Summary & Decision Gate Outcomes (2026-10-03)
 
-Following the retimed RSP GEMV microcode that brought vector GEMV time down to 33.1M ticks (0.708 s), the **CPU FP32 Epilogue (49.65M ticks / 1.059 s)** became the single largest bottleneck in the decoder. Phase B evaluated two co-design candidates in the native simulation harness across all 8 benchmark prompts (192 evaluated tokens per mode):
+In the reported model, retimed RSP GEMV took 33.1M ticks (0.708 s), while the **CPU FP32 Epilogue (49.65M ticks / 1.059 s)** was the largest recorded compute bucket. These figures do not establish the physical console bottleneck. Phase B evaluated two co-design candidates in the native simulation harness across all 8 benchmark prompts (192 evaluated tokens per mode):
 - **Candidate B1**: RSP Block-Floating Accumulation (preserving 32-bit partials and 48-bit accumulation with block exponent scaling).
 - **Candidate B2**: Quantization format redesign (per-row affine scaling and outlier-aware hybrid scaling).
 
@@ -404,7 +341,7 @@ Following the retimed RSP GEMV microcode that brought vector GEMV time down to 3
 
 Previous builds executed Mamba2 state updates in scalar BF16 on the VR4300 CPU, consuming **39.46M ticks (0.842 s)** per token. Phase C integrated the vectorized INT16 Mamba state scan overlay (`rsp/rsp_mamba_scan.S`) into the N64 ROM build (`-DT64_FALCON_INT16_MAMBA=1`).
 
-#### Empirical 24-Token Ares Hardware Results:
+#### Ares Guest-Model Results:
 - **Bit-Exact Verification**: Generated all 24 tokens bit-exact to baseline (`Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17`).
 - **Attention + Mamba Bucket**: Slashed from **49.24M ticks (1.050 s) down to 19.96M ticks (0.426 s)** (-59.5% reduction).
 - **Mamba Share Breakdown (Step 10)**:
@@ -412,14 +349,14 @@ Previous builds executed Mamba2 state updates in scalar BF16 on the VR4300 CPU, 
   - `mamba_scan` (RSP vector scan): **2.14M ticks (0.046 s)** across all 24 layers (~1.9 ms / layer).
   - `mamba_gate` (CPU scalar): **1.75M ticks (0.037 s)** — residual skip and SiLU gate.
   - **Total Mamba Time**: **10.38M ticks (0.221 s)** vs **39.46M ticks (0.842 s)** in BF16 (-0.621 s saved).
-- **Total Step Latency**: Dropped from **3.598 s down to 2.978 s/token** (139,619,027 ticks at Step 10), officially breaking the 3.0 s barrier on N64.
+- **Total Step Latency**: Dropped from **3.598 s down to 2.978 s/token** (139,619,027 ticks at Step 10), recording a 2.978 s/token Ares guest-model observation; it is not a physical-console result.
 - **Prefill Latency**: Dropped from 1,638M ticks (34.95 s) down to **1,231M ticks (26.26 s)** (-8.69 s).
 
 ### 9d. The Architectural Imperative of Hardware Specialization: Software Fixed-Point on VR4300 CPU is a Counter-Optimization (2026-10-03)
 
 Following the approval of Candidate B1 (Block-Floating Accumulation) in native evaluation, an experimental CPU C implementation of Candidate B1 was tested on N64 in Ares emulator (`-DT64_FALCON_EPI_B1=1`).
 
-#### Empirical Ares Hardware Measurement:
+#### Ares Guest-Model Measurement:
 - **CPU Epilogue Latency**: Exploded from **49.75M ticks (1.060 s)** up to **121.70M ticks (2.596 s)** ($2.45\times$ slower!).
 - **Total Step Latency**: Degraded from **140.02M ticks (2.987 s)** to **194.32M ticks (4.145 s)**.
 - **Root Cause Analysis**:
@@ -427,14 +364,14 @@ Following the approval of Candidate B1 (Block-Floating Accumulation) in native e
   - In contrast, implementing block-floating arithmetic in software C on the CPU required dynamic bit extraction of BF16 exponents/mantissas, software 64-bit integer multiplications (`int64_t`), and variable barrel shifting across 1,608 slabs per token.
   - On a 93.75 MHz RISC processor without SIMD integer vector registers, software bitfield manipulation in a tight loop incurs massive instruction count expansion compared to the hardware FPU.
 - **Architectural Conclusion**:
-  - **Negative Result Established**: Software fixed-point or block-floating accumulation on the VR4300 CPU is strictly inferior to hardware FP32 (`EPI_OPT=1`).
-  - **Hardware Specialization Boundary**: Epilogue vectorization **must** be implemented in RSP vector microcode (`cop2`), where the 8-lane SIMD vector unit executes `VMUDL`/`VMAMN` across 8 rows simultaneously in a single cycle with 48-bit hardware accumulators. On the VR4300 CPU, scalar FP32 with 8-row register accumulation (`EPI_OPT=1`) is the proven Pareto-optimal compute kernel.
+  - **Ares-Model Negative Result**: In the tested Ares build, the software fixed-point or block-floating CPU path was slower than the FP32 (`EPI_OPT=1`) path. This comparison does not establish physical-console timings.
+  - **Hardware Specialization Boundary**: Epilogue vectorization **must** be implemented in RSP vector microcode (`cop2`), where the 8-lane SIMD vector unit executes `VMUDL`/`VMAMN` across 8 rows simultaneously in a single cycle with 48-bit hardware accumulators. Ares results favor scalar FP32 with 8-row register accumulation (`EPI_OPT=1`) in the tested configurations; physical performance remains unmeasured.
 
-### 9e. Clustered Vocabulary Shortlisting (K=21) Empirical N64 Results & Asynchronous PI Ring Interaction (2026-10-03)
+### 9e. Clustered Vocabulary Shortlisting (K=21) Ares Guest-Model Results & Asynchronous PI Ring Interaction (2026-10-03)
 
 Following the native Phase 1 evaluation of balanced k-means vocabulary clustering, the Clustered Vocabulary Shortlist (K=21 unpinned slabs + 5 pinned slabs in RDRAM) was integrated into the N64 ROM build (-DT64_FALCON_VOCAB_SHORTLIST=1 -DT64_FALCON_VOCAB_K=21 FALCON_PIN_SLABS=5) using the permuted weights pack (data/falcon-h1-tiny-90m-g64-perm.t64f).
 
-#### Empirical 24-Token Ares Hardware Results:
+#### Ares Guest-Model Results:
 - **Bit-Exact Verification**: Generated all 24 tokens bit-exact to the unshortlisted baseline: 'Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17'.
 - **ROM DMA Bytes Skipped**: Skipped 4 unpinned vocabulary slabs (1,179,648 bytes / token), reducing LM head streaming volume from 7.37 MB to 6.19 MB per decode step.
 - **RSP GEMV Time**: Dropped from 33.16M ticks (0.707 s) down to **31.99M ticks (0.682 s)** (-1.17M ticks / -0.025 s).
@@ -445,7 +382,7 @@ Following the native Phase 1 evaluation of balanced k-means vocabulary clusterin
 #### Resolution of Non-Sequential Streaming Trade-off (qroofline_full24.log):
 - **Bounded Descriptor Queue (`desc_q[512]`)**: Implemented explicit slot ownership states (`ISSUED`, `COMPLETED`, `ACQUIRED`, `RELEASED`) and a head publication barrier.
 - **Elimination of Resets**: Completely eliminated blind readahead into unselected head slabs and eliminated all `sd_ring_resets` (`resets=0`, `bytes_discarded=0`).
-- **Net Hardware Result**: Successfully translates the 1.18 MB bandwidth savings and 2.83M compute savings into a true net wall-clock speedup, dropping total step time to **138,810,628 ticks (2.961 s/token)** — a new all-time record!
+- **Ares Guest-Model Step Observation**: The qroofline run records 138,810,628 ticks (2.961 s/token). This is an Ares observation, not a physical wall-clock result or hardware record; the log has incomplete build provenance.
 
 ---
 
@@ -468,43 +405,32 @@ Multi-token speculative decoding was evaluated to amortize fixed cartridge strea
 #### Modeling Findings (8 Prompts Evaluated):
 - **Acceptance Rates**: Average acceptance rates $\alpha_1 = 0.816$, $\alpha_2 = 0.672$, yielding expected tokens per pass $E[\text{tokens}] = 2.36$ ($B=2$) and $2.69$ ($B=3$).
 - **Scratch-Memory Ledger**: A full 24-layer SSM state shadow requires **2,359,296 bytes (2.36 MB)**, which drastically exceeds the remaining ~347 KB RDRAM headroom above the 8.00 MiB limit.
-- **Decision Gate Status**: **REJECTED** for N64. No-commit tiled replay incurs significant re-computation overhead upon rejection, and $B \times \text{LM head}$ evaluations ($B \times 0.48\text{ s}$) negate gains under the current compute-bound profile.
+- **Decision Gate Status**: **REJECTED** for N64. No-commit tiled replay incurs significant re-computation overhead upon rejection, and $B \times \text{LM head}$ evaluations ($B \times 0.48\text{ s}$) negate gains under the current modeled profile.
 
 ---
 
 ### 9h. Native Quality Studies for Pack-Wide Compression (Route 6a) & Contribution-Aware FFN Routing (Route 6b) (2026-10-03)
 
-- **Route 6a (Pack-Wide Compression)**: Mixed-precision / vector-quantized compression achieves the $\le 18.5\text{ MB}$ target (**18.45 MB/token**), matching ~1.0 s PI streaming duration at 18.48 MB/s.
+- **Route 6a (Pack-Wide Compression)**: Mixed-precision / vector-quantized compression reaches the modeled $\le 18.5\text{ MB}$ target (**18.45 MB/token**). Its physical PI streaming duration is unknown; the historical ~18.49 MB/s issue-to-interrupt estimate is derived from an Ares run and is not a physical measurement.
 - **Route 6b (Contribution-Aware FFN Routing)**: Scoring group contribution based on activation magnitude times weight norm achieves **78.12% token agreement** while saving **2.53 MB/token** and **33.3% FFN compute**, successfully avoiding the failed untrained gate-norm heuristic.
 
 ---
 
-### 9i. Candidate B1 RSP Epilogue Microcode N64 Hardware Results (2026-10-03)
+### 9i. Candidate B1 RSP Epilogue: Implementation and Validation Status (2026-10-03)
 
-Following the native validation of Pre-Multiply Q14 Quantization (Section 9f), the Candidate B1 SIMD Row-Tile Epilogue was implemented in RSP assembly (`benchmarks/n64/rsp/rsp_epilogue_b1.S`), packaged with a compact tile exponent sidecar table (`falcon_b1_q14_exp.bin`, 11 KiB), and verified on physical emulation in Ares.
+Candidate B1's RSP assembly implementation is in `benchmarks/n64/rsp/rsp_epilogue_b1.S`, with its C interface and tile-exponent sidecar. This section records implementation status; it does not establish a physical performance result.
 
-#### Silicon Hardware Discovery: RSP 12-Bit SP DMA Skip Limit & Resolution
-- **Root Cause of Hardware Divergence**:
-  - The RSP DMA Read Length register (`SP_RD_LEN_REG`, COP0 `$2`) allocates strictly **12 bits for the Skip field** (bits `[31:20]`), limiting 2D strided transfers to a maximum skip of `4095` bytes (`0xFFF`).
-  - For Mamba `in_proj` (`rows = 1696`), `pitch = rows * 4 = 6784` bytes, yielding `skip = pitch - width = 6784 - 32 = 6752` bytes (`0x1A60`).
-  - Because $6752 > 4095$, the skip value overflowed the 12-bit hardware register and wrapped to `2656` (`0x0A60`), corrupting 2D DMA transfers for `in_proj` across all 24 layers!
-- **Architectural Remedy**:
-  - Replaced the 2D DMA with a 1D asynchronous DMA queue loop (`DMAInAsync` followed by `DMAWaitIdle`), eliminating all pitch constraints and allowing arbitrary RDRAM strides.
-  - Verified on RSP hardware via `test_rsp_epilogue_b1`: all 1696 rows for `in_proj` across 8 groups matched bit-exact!
+#### RSP DMA skip handling
 
-#### Empirical 24-Token Ares Hardware Results (`b1_q14_full24.log`):
-- **Bit-Exact Verification**: Generated all 24 tokens bit-exact to the golden baseline: `"Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"`.
-- **CPU Epilogue Slashed**: Dropped from `47,864,710` ticks (1.021 s) down to **`37,657,039` ticks (0.803 s)** (**-10.21M ticks / -217.8 ms** of CPU compute eliminated per token!).
-- **Total Step Latency**: Dropped from `138,810,628` ticks (2.961 s) down to **`133,490,661` ticks (2.848 s)** (**-5.32M ticks / -113.5 ms net speedup**), establishing a new all-time N64 hardware record! (Step 20: `133,468,146` ticks / 2.847 s).
-- **Forward Pass Compute**: Slashed from `119.12M ticks` (2.541 s) down to **`114.54M ticks` (2.443 s)**.
-- **LM Head Compute**: Slashed from `19.69M ticks` (0.420 s) down to **`18.96M ticks` (0.404 s)**.
-- **RDRAM Heap Safety**: Operating with `FALCON_PIN_SLABS=4` leaves **350,208 bytes of clean headroom** below the fixed DMA ring at `0x80711800`.
-- **PI Ring Reliability**: Zero descriptor discards (`desc_discarded=0`), zero ring resets (`resets=0`), perfectly sustaining 18.69 MB/s effective throughput across 48 MB/token.
+The N64 SP DMA length register has a 12-bit skip field. A strided transfer with a pitch of 6,784 bytes and a width of 32 bytes needs a 6,752-byte skip, which does not fit that field. The implementation uses a sequence of 1D asynchronous DMA transfers for the affected rows instead of relying on an oversized 2D skip. This is a source-level workaround; no physical-console capture in the repository verifies its timing or behavior on a console.
 
-#### Pathway to 1.0 s/token: In-Flight Epilogue Fusion (Option B)
-While the chained RSP epilogue achieves a 218 ms CPU reduction, it still writes 32-bit dot products to RDRAM and re-reads them into DMEM in a separate overlay pass. Implementing in-flight epilogue fusion directly inside `rsp_gemv_i4v.S` will eliminate all RDRAM dot traffic (~7.37 MB/token) and overlay switching stalls, unlocking an estimated additional ~0.35–0.45 s reduction toward 2.4 s and 1.0 s/token.
+#### Full decoder run status
 
+The tracked `benchmarks/n64/results/ares-mac-falcon-sc64-b1-q14-k21-full24-2026-10-03.log` terminates with an Ares CPU invalid-op error before usable `SMOL_STEP` or fine-PI profile rows. Consequently, previously circulated B1 full-run values—including 2.848 s/token, a 218 ms epilogue reduction, and 18.69 MB/s—are not supported by a successful tracked capture and are not reported here as verified results. The ~18.69 MB/s figure also lacks a successful source row and must not be treated as a physical rate.
 
+The next evidence needed is a successful, provenance-complete Ares run followed by paired repeated captures on the target N64 and SummerCart64. Until then, B1's end-to-end latency, PI behavior, and physical speedup remain unknown. In-flight epilogue fusion may be explored as a design hypothesis, but its projected latency savings are not measured results.
+
+---
 
 ## 10. Memory Footprint and Strict Expansion Pak (8 MiB RDRAM) Requirement
 

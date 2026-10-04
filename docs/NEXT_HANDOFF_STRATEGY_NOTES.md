@@ -5,22 +5,21 @@
 
 ---
 
-## 1. Updated Hardware Ground Truth (Empirically Measured in Ares)
+## 1. Ares Guest-Model Timing Observations (No Physical Calibration)
 
-On 2026-10-03, direct Ares benchmark passes were executed with active SummerCart64 fast-PI bus register settings (`PI_BSD_DOM1_PWD/RLS`), correcting the earlier unaccelerated IPL3 Mask ROM assumptions:
+The figures below are Ares guest-counter observations, converted to modeled seconds at the logged 46.875 MHz Count rate. They are not SummerCart64 hardware measurements. See the [Ares timing and hardware-correlation guide](ARES_EMULATOR_TIMING_MODEL_AND_HARDWARE_CORRELATION.md).
 
-| Platform / Bus Regime | PWD / RLS Settings | Effective PI Rate | Measured DMA Wait | Measured Step Time | Machine State |
-|---|---|---|---|---|---|
-| **IPL3 Baseline (Old)** | `PWD=-1` (18 cycles) | 5.23 MB/s | **6.14 s** (287.6M ticks) | **9.52 s/token** | Heavily Bus-Bound (64.5% DMA) |
-| **SC64 Conservative** | `PWD=5, RLS=2` | **24.26 MB/s** | **2.05 s** (96.17M ticks) | **5.43 s/token** | **Compute-Bound** (62.2% compute) |
-| **SC64 Aggressive** | `PWD=3, RLS=1` | **36.19 MB/s** | **1.38 s** (64.46M ticks) | **4.76 s/token** | **Compute-Bound** (71.1% compute) |
+| Ares run / setting | Recorded observation | Interpretation |
+|---|---|---|
+| IPL3 baseline (`PWD=-1`; `ares-mac-falcon-full-gravity-2026-10-03.log`) | Full-gravity run, step n=1: 446,040,694 ticks (9.516 Ares guest s); `dma_ticks` 282,944,118 (6.036 s exposed wait). | Ares guest-model observation. `dma_ticks` is exposed slab-acquisition wait, not total PI service time. |
+| Conservative register scenario (`PWD=5, RLS=2`; `ares-mac-falcon-sc64-conservative-2026-10-03.log`) | Truncated quick run, step n=1: 254,589,466 ticks (5.431 Ares guest s); `dma_ticks` 96,165,786 (2.052 s exposed wait). | The historical 24.26 MB/s label is `issued bytes / exposed dma_ticks`; it is invalid as total PI throughput. Retain PWD/RLS only as Ares settings. |
+| Aggressive register scenario (`PWD=3, RLS=1`; `ares-mac-falcon-sc64-aggressive-2026-10-03.log`) | Truncated quick run, step n=1: 222,883,967 ticks (4.754 Ares guest s); `dma_ticks` 64,460,287 (1.375 s exposed wait). | The historical 36.19 MB/s label is the same invalid quotient. This is not a physical throughput measurement. |
+| K=21 `qroofline_full24`, step n=10 (`ares-mac-falcon-sc64-qroofline-k21-full24-2026-10-03.log`) | 138,810,628 ticks (2.961 Ares guest s); 47,999,008 issued bytes; `FINE_PI,dma_raw` 121,675,210 ticks. | Derived Ares issue-to-interrupt estimate: ~18.49 decimal MB/s. It is not physical. The raw log does not embed complete build flags or ROM/pack hashes. |
+| Physical N64 + SummerCart64 | No physical timing capture is recorded. | Physical PI rate, decode latency, and bottleneck remain unknown. |
 
-### Key Takeaway for Strategy
-* Under real SummerCart64 hardware, streaming 49.8 MB of weights takes **1.38 to 2.05 seconds**.
-* Non-DMA compute is **~3.38 s/token** (RSP 1.07s + CPU Epilogue 1.14s + Attn/Mamba 0.99s + Norm/Quant 0.16s).
-* **The system is strictly compute-bound.** To reach **1.0 s/token**, optimizing bus transfers alone is physically insufficient. We must achieve a **>= 70% reduction in compute** while simultaneously skipping DMA transfers.
+The 24.26/36.19 MB/s values may be retained as historical Ares register-scenario labels only; do not use them as transfer-rate inputs. A future `bytes / issue-to-interrupt duration` calculation must identify completed bytes and the exact capture window. `dma_ticks` cannot provide that denominator.
 
----
+Do not call the decoder compute-bound on a physical console from these runs. Component timers overlap and have metric-specific meanings. At a hypothetical measured service rate R, `issued_bytes / R` would be a transfer-only lower bound; the actual R and end-to-end critical path require physical captures.
 
 ## 2. Core Strategic Pillars for Senior Auditor Handoff
 
