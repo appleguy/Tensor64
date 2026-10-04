@@ -5,6 +5,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifndef T64_MODEL_HARDWARE_TELEMETRY
+#define T64_MODEL_HARDWARE_TELEMETRY 0
+#endif
+
 #include "rsp/vec.h"
 #include "rsp/gemv.h"
 #include "rsp/gemv_i4.h"
@@ -16,6 +20,11 @@
 #include "smol_block_probe.h"
 #include "smol_decoder.h"
 #include "falcon_decoder.h"
+#if T64_MODEL_HARDWARE_TELEMETRY
+#include "hardware_telemetry.h"
+#undef debugf
+#define debugf t64_hwtelemetry_logf
+#endif
 
 #ifndef T64_MODEL_LIFECYCLE
 #define T64_MODEL_LIFECYCLE 0
@@ -1397,6 +1406,9 @@ static void benchmark_pi_dma(void)
 int main(void)
 {
     console_init();
+#if T64_MODEL_HARDWARE_TELEMETRY
+    t64_hwtelemetry_init();
+#endif
     bool emu_log = debug_init_emulog();
 #if T64_MODEL_INTERACTIVE_UI
     console_set_debug(false);
@@ -1417,6 +1429,34 @@ int main(void)
     debugf("T64BENCH,EPILOGUE_B1_TEST_DONE,%d\n", epi_ok);
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
+    for (;;) wait_ms(1000);
+#elif T64_MODEL_HARDWARE_TELEMETRY
+    rspq_init();
+    input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+    output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+    matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
+    if (!input_slots || !output_slots || !matrix_slots) {
+        debugf("T64BENCH,ERROR,allocation_failed\n");
+        t64_hwtelemetry_flush(true);
+        for (;;) wait_ms(1000);
+    }
+    for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
+        initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
+    floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
+    floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
+    vec_init();
+    gemv_init();
+    gemv_i4_init();
+    benchmark_rsp_dma();
+    benchmark_cpu_f32_matvec();
+    benchmark_rsp_matvec();
+    benchmark_cpu_i8_dot();
+    benchmark_pi_dma();
+    t64_hwtelemetry_flush(false);
+    bool telemetry_ok = t64_hwtelemetry_run(memory_expanded);
+    debugf("T64BENCH,HARDWARE_TELEMETRY_DONE,%d\n", telemetry_ok);
+    debugf("T64BENCH,DONE\n");
+    t64_hwtelemetry_flush(true);
     for (;;) wait_ms(1000);
 #elif T64_MODEL_FALCON_DECODER
     bool falcon_ok = benchmark_falcon_decoder();
