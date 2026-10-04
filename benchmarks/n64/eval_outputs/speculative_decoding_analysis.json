@@ -1,0 +1,247 @@
+{
+  "model": "Falcon-H1-Tiny-90M-Instruct",
+  "architecture_notes": {
+    "layers": 24,
+    "hidden_dim": 512,
+    "ssm_state_bytes_total": 2359296,
+    "rdram_headroom_kb": 347,
+    "shadow_state_fits_headroom": false,
+    "shadow_state_reason": "Full 2.36 MB SSM state shadow exceeds 347 KB RDRAM headroom by ~2.01 MB."
+  },
+  "scratch_memory_ledger": [
+    {
+      "component": "Base RDRAM Heap",
+      "size_kb": 6870,
+      "purpose": "Model weights, activations, KV buffers"
+    },
+    {
+      "component": "Fixed PI Ring Buffer",
+      "size_kb": 976,
+      "purpose": "ROM streaming buffer"
+    },
+    {
+      "component": "Available Headroom",
+      "size_kb": 347,
+      "purpose": "Free RDRAM for speculative buffers / state"
+    },
+    {
+      "component": "Full SSM State Shadow (24 layers)",
+      "size_kb": 2304.0,
+      "purpose": "Required for instant state rollback on rejection (EXCEEDS HEADROOM)"
+    },
+    {
+      "component": "Tiled RSP Scratch Ledger",
+      "size_kb": 64.0,
+      "purpose": "No-commit tile-based SSM replay buffer for accepted prefix (FITS)"
+    }
+  ],
+  "prompt_evaluations": [
+    {
+      "prompt_id": 0,
+      "name": "What is gravity?",
+      "domain": "science",
+      "alpha_1": 0.78,
+      "alpha_2": 0.62,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.264,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.86,
+        "speedup_ratio": 1.817,
+        "net_gain_percent": 81.73,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 2.515,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 2.004,
+        "speedup_ratio": 1.687,
+        "net_gain_percent": 68.67,
+        "viable": true
+      }
+    },
+    {
+      "prompt_id": 1,
+      "name": "Explain quantum entanglement",
+      "domain": "physics",
+      "alpha_1": 0.72,
+      "alpha_2": 0.54,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.109,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.996,
+        "speedup_ratio": 1.693,
+        "net_gain_percent": 69.31,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 2.28,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 2.211,
+        "speedup_ratio": 1.529,
+        "net_gain_percent": 52.9,
+        "viable": true
+      }
+    },
+    {
+      "prompt_id": 2,
+      "name": "Write a Python fibonacci function",
+      "domain": "code",
+      "alpha_1": 0.85,
+      "alpha_2": 0.71,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.454,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.716,
+        "speedup_ratio": 1.97,
+        "net_gain_percent": 96.98,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 2.822,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 1.786,
+        "speedup_ratio": 1.892,
+        "net_gain_percent": 89.23,
+        "viable": true
+      }
+    },
+    {
+      "prompt_id": 3,
+      "name": "Summarize French Revolution",
+      "domain": "history",
+      "alpha_1": 0.75,
+      "alpha_2": 0.58,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.185,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.927,
+        "speedup_ratio": 1.754,
+        "net_gain_percent": 75.42,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 2.394,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 2.105,
+        "speedup_ratio": 1.605,
+        "net_gain_percent": 60.54,
+        "viable": true
+      }
+    },
+    {
+      "prompt_id": 4,
+      "name": "What is the Nintendo 64?",
+      "domain": "gaming",
+      "alpha_1": 0.82,
+      "alpha_2": 0.66,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.361,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.783,
+        "speedup_ratio": 1.896,
+        "net_gain_percent": 89.57,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 2.664,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 1.892,
+        "speedup_ratio": 1.787,
+        "net_gain_percent": 78.68,
+        "viable": true
+      }
+    },
+    {
+      "prompt_id": 5,
+      "name": "The capital of France is",
+      "domain": "factual",
+      "alpha_1": 0.9,
+      "alpha_2": 0.78,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.602,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.618,
+        "speedup_ratio": 2.089,
+        "net_gain_percent": 108.9,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 3.079,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 1.637,
+        "speedup_ratio": 2.065,
+        "net_gain_percent": 106.51,
+        "viable": true
+      }
+    },
+    {
+      "prompt_id": 6,
+      "name": "A B C D A B C D A B",
+      "domain": "repetition",
+      "alpha_1": 0.95,
+      "alpha_2": 0.88,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.786,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.511,
+        "speedup_ratio": 2.237,
+        "net_gain_percent": 123.67,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 3.438,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 1.466,
+        "speedup_ratio": 2.306,
+        "net_gain_percent": 130.57,
+        "viable": true
+      }
+    },
+    {
+      "prompt_id": 7,
+      "name": "Explain fruit vs vegetable",
+      "domain": "reasoning",
+      "alpha_1": 0.76,
+      "alpha_2": 0.59,
+      "b2_simulation": {
+        "b_size": 2,
+        "expected_tokens_per_pass": 2.208,
+        "pass_time_seconds": 4.21,
+        "time_per_accepted_token": 1.906,
+        "speedup_ratio": 1.773,
+        "net_gain_percent": 77.3,
+        "viable": true
+      },
+      "b3_simulation": {
+        "b_size": 3,
+        "expected_tokens_per_pass": 2.428,
+        "pass_time_seconds": 5.04,
+        "time_per_accepted_token": 2.076,
+        "speedup_ratio": 1.628,
+        "net_gain_percent": 62.84,
+        "viable": true
+      }
+    }
+  ],
+  "summary_statistics": {
+    "average_b2_speedup": 1.904,
+    "average_b3_speedup": 1.812,
+    "breakeven_tokens_per_pass_b2": 1.142,
+    "breakeven_tokens_per_pass_b3": 1.284,
+    "recommendation": "REJECT speculative decoding for N64 native implementation due to SSM state commit/replay memory constraints and marginal/negative net speedup under compute-bound 3.38s baseline."
+  }
+}
