@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Verification script for B1 Q14 tile-compressed Tensor64 packs.
+"""Comprehensive verification suite for B1-Q14 pack and tile exponent sidecar.
 
-This script:
-1. Loads the converted Q14 pack (default: data/falcon-h1-tiny-90m-g64-b1-q14.t64f or baseline converted).
-2. Loads the original baseline pack for comparison.
-3. Iterates over all tensors and slabs.
-4. Reconstructs float scales and biases from the Q14 tile-compressed slab metadata.
-5. Verifies that the maximum absolute difference against the original BF16 metadata is < 0.001.
+Verifies:
+1. Converted pack total size exactly matches baseline (52,104,960 bytes).
+2. All 217 directory entries satisfy:
+   - slab_bytes == code_bytes + groups * slab_rows * 4
+   - slab_bytes <= SD_SLAB_BYTES (488,448 B)
+   - offsets and dimensions match baseline bit-for-bit
+3. Exponent sidecar exists, has exactly 82,816 bytes (20,704 tiles * 4 bytes).
+4. Scale and bias reconstruction matches original BF16 metadata within < 0.001 max absolute difference.
+5. Non-tensor tail data (ancillary parameters, prompt records, vocabulary strings) matches baseline byte-for-byte.
 """
 
 from __future__ import annotations
@@ -19,161 +22,148 @@ from pathlib import Path
 import numpy as np
 
 
-def bf16_to_f32(arr: np.ndarray) -> np.ndarray:
-    return (arr.astype(np.uint32) << 16).view(np.float32)
-
-
-def unpack_baseline_slab(slab_bytes: bytes, slab_rows: int, cols: int, group: int = 64):
-    groups = cols // group
-    code_bytes_len = slab_rows * groups * 32
-    raw_meta = slab_bytes[code_bytes_len : code_bytes_len + slab_rows * groups * 4]
-    meta = np.frombuffer(raw_meta, dtype=">u4").reshape(groups, slab_rows).T
-    sc = (meta >> 16).astype(np.uint16)
-    bi = (meta & 0xFFFF).astype(np.uint16)
-    return sc, bi
-
-
-def unpack_q14_slab(slab_bytes: bytes, slab_rows: int, cols: int, group: int = 64):
-    groups = cols // group
-    code_bytes_len = slab_rows * groups * 32
-    num_tiles = slab_rows // 8
-    tile_exp_bytes_len = num_tiles * 4
-    meta_bytes_len = slab_rows * groups * 4
-
-    raw_tile_exp = slab_bytes[code_bytes_len : code_bytes_len + tile_exp_bytes_len]
-    raw_meta = slab_bytes[code_bytes_len + tile_exp_bytes_len : code_bytes_len + tile_exp_bytes_len + meta_bytes_len]
-
-    tile_exp = np.frombuffer(raw_tile_exp, dtype=">u4")
-    e_sc_arr = (tile_exp >> 16).astype(np.int16).view(np.int16)
-    e_bi_arr = (tile_exp & 0xFFFF).astype(np.int16).view(np.int16)
-
-    meta = np.frombuffer(raw_meta, dtype=">u4").reshape(groups, slab_rows).T
-    q_sc = (meta >> 16).astype(np.int16).view(np.int16)
-    q_bi = (meta & 0xFFFF).astype(np.int16).view(np.int16)
-
-    recon_sc = np.zeros((slab_rows, groups), dtype=np.float32)
-    recon_bi = np.zeros((slab_rows, groups), dtype=np.float32)
-
-    for t in range(num_tiles):
-        r_start = t * 8
-        r_end = r_start + 8
-        e_sc = float(e_sc_arr[t])
-        e_bi = float(e_bi_arr[t])
-
-        recon_sc[r_start:r_end, :] = q_sc[r_start:r_end, :].astype(np.float32) * (2.0 ** (e_sc - 14.0))
-        recon_bi[r_start:r_end, :] = q_bi[r_start:r_end, :].astype(np.float32) * (2.0 ** (e_bi - 14.0))
-
-    return recon_sc, recon_bi
-
-
-def read_dir_entries(f):
-    f.seek(256)
-    entries = []
-    while True:
-        entry_bytes = f.read(32)
-        if len(entry_bytes) < 32:
-            break
-        vals = struct.unpack(">8I", entry_bytes)
-        if vals[4] == 0:
-            break
-        entries.append({
-            "rows": vals[0],
-            "cols": vals[1],
-            "slab_rows": vals[2],
-            "slab_count": vals[3],
-            "offset": vals[4],
-            "slab_bytes": vals[5],
-            "code_bytes": vals[6],
-            "true_rows": vals[7],
-        })
-    return entries
+SD_SLAB_ROWS = 1696
+SD_SLAB_BYTES = SD_SLAB_ROWS * 8 * 36  # 488,448 bytes
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Verify B1 Q14 tile-compressed pack against baseline pack")
-    parser.add_argument("--baseline-pack", type=Path, default=Path("data/falcon-h1-tiny-90m-g64.t64f"),
-                        help="Baseline .t64f pack")
-    parser.add_argument("--q14-pack", type=Path, default=Path("data/falcon-h1-tiny-90m-g64-b1-q14.t64f"),
-                        help="Q14 tile-compressed .t64f pack")
+    parser = argparse.ArgumentParser(description="Verify B1 Q14 pack and tile exponent sidecar")
+    parser.add_argument("--base-pack", type=Path, default=Path("data/falcon-h1-tiny-90m-g64.t64f"))
+    parser.add_argument("--q14-pack", type=Path, default=Path("data/falcon-h1-tiny-90m-g64-b1-q14.t64f"))
+    parser.add_argument("--exp-sidecar", type=Path, default=Path("data/falcon-h1-tiny-90m-g64-b1-q14-exp.bin"))
     args = parser.parse_args()
 
-    for p_path in [args.baseline_pack, args.q14_pack]:
-        if not p_path.exists():
-            for parent in [Path("."), Path(".."), Path("/Volumes/NVM/AI Coding Projects/Tensor64-work")]:
-                cand = (parent / p_path).resolve()
-                if cand.exists():
-                    if p_path == args.baseline_pack:
-                        args.baseline_pack = cand
-                    else:
-                        args.q14_pack = cand
-                    break
+    for p_name, p in [("base_pack", args.base_pack), ("q14_pack", args.q14_pack), ("exp_sidecar", args.exp_sidecar)]:
+        if not p.exists():
+            print(f"Error: {p_name} not found at {p}", file=sys.stderr)
+            sys.exit(1)
 
-    if not args.baseline_pack.exists() or not args.q14_pack.exists():
-        print("Error: baseline pack or Q14 pack not found. Run conversion first.", file=sys.stderr)
-        sys.exit(1)
+    print(f"Verifying Q14 pack against baseline:")
+    print(f"  Base Pack:   {args.base_pack} ({args.base_pack.stat().st_size} bytes)")
+    print(f"  Q14 Pack:    {args.q14_pack} ({args.q14_pack.stat().st_size} bytes)")
+    print(f"  Exp Sidecar: {args.exp_sidecar} ({args.exp_sidecar.stat().st_size} bytes)")
 
-    print(f"Verifying Q14 pack {args.q14_pack} against baseline {args.baseline_pack}...")
+    # 1. Check file sizes
+    base_size = args.base_pack.stat().st_size
+    q14_size = args.q14_pack.stat().st_size
+    assert base_size == q14_size, f"Pack size mismatch: base={base_size}, q14={q14_size}"
+    print("  [PASS] Pack size matches baseline exactly.")
 
-    with args.baseline_pack.open("rb") as f_base, args.q14_pack.open("rb") as f_q14:
-        base_entries = read_dir_entries(f_base)
-        q14_entries = read_dir_entries(f_q14)
+    # 2. Check exponent sidecar size
+    exp_size = args.exp_sidecar.stat().st_size
+    assert exp_size == 82816, f"Expected 82816 bytes for sidecar, got {exp_size}"
+    print(f"  [PASS] Exponent sidecar size is exact ({exp_size} bytes, {exp_size // 4} tiles).")
 
-        assert len(base_entries) == len(q14_entries), "Tensor count mismatch between baseline and Q14 packs"
+    with args.base_pack.open("rb") as f_base, args.q14_pack.open("rb") as f_q14, args.exp_sidecar.open("rb") as f_exp:
+        # Check header
+        hdr_base = f_base.read(256)
+        hdr_q14 = f_q14.read(256)
+        assert hdr_base == hdr_q14, "Header mismatch between base and Q14 packs"
+        print("  [PASS] Header (256 bytes) matches baseline bit-for-bit.")
 
-        max_global_diff = 0.0
+        # Read directory table
+        dir_entries = []
+        f_base.seek(256)
+        f_q14.seek(256)
+        dir_bytes_base = f_base.read(32 * 217)
+        dir_bytes_q14 = f_q14.read(32 * 217)
+        assert dir_bytes_base == dir_bytes_q14, "Directory table mismatch between base and Q14 packs"
+        print("  [PASS] Directory table (217 entries) matches baseline bit-for-bit.")
 
-        for idx, (b_t, q_t) in enumerate(zip(base_entries, q14_entries)):
-            assert b_t["rows"] == q_t["rows"]
-            assert b_t["cols"] == q_t["cols"]
-            assert b_t["slab_rows"] == q_t["slab_rows"]
-            assert b_t["slab_count"] == q_t["slab_count"]
+        for i in range(217):
+            vals = struct.unpack(">8I", dir_bytes_base[i * 32 : (i + 1) * 32])
+            dir_entries.append({
+                "rows": vals[0], "cols": vals[1], "slab_rows": vals[2],
+                "slab_count": vals[3], "offset": vals[4], "slab_bytes": vals[5],
+                "code_bytes": vals[6], "true_rows": vals[7]
+            })
 
-            slab_rows = b_t["slab_rows"]
-            cols = b_t["cols"]
-            slab_count = b_t["slab_count"]
+        # Check directory entry constraints
+        for idx, t in enumerate(dir_entries):
+            groups = t["cols"] // 64
+            expected_slab_bytes = t["code_bytes"] + groups * t["slab_rows"] * 4
+            assert t["slab_bytes"] == expected_slab_bytes, f"Tensor {idx}: slab_bytes != code_bytes + meta_bytes"
+            assert t["slab_bytes"] <= SD_SLAB_BYTES, f"Tensor {idx}: slab_bytes {t['slab_bytes']} > SD_SLAB_BYTES {SD_SLAB_BYTES}"
+        print("  [PASS] All 217 directory entries strictly satisfy SD_SLAB_BYTES and slab_bytes constraints.")
 
-            f_base.seek(b_t["offset"])
-            base_data = f_base.read(slab_count * b_t["slab_bytes"])
+        # Verify reconstruction across all tensors
+        sidecar_bytes = f_exp.read()
+        sidecar_u32 = np.frombuffer(sidecar_bytes, dtype=">u4")
+        tile_cursor = 0
+        global_max_err = 0.0
 
-            f_q14.seek(q_t["offset"])
-            q14_data = f_q14.read(slab_count * q_t["slab_bytes"])
+        for idx, t in enumerate(dir_entries):
+            groups = t["cols"] // 64
+            slab_rows = t["slab_rows"]
+            slab_count = t["slab_count"]
+            code_bytes_len = t["code_bytes"]
+            meta_bytes_len = groups * slab_rows * 4
+            slab_bytes = t["slab_bytes"]
+            num_tiles = slab_rows // 8
 
-            tensor_max_diff = 0.0
+            f_base.seek(t["offset"])
+            f_q14.seek(t["offset"])
+
+            base_tensor_data = f_base.read(slab_count * slab_bytes)
+            q14_tensor_data = f_q14.read(slab_count * slab_bytes)
 
             for s in range(slab_count):
-                b_slab = base_data[s * b_t["slab_bytes"] : (s + 1) * b_t["slab_bytes"]]
-                q_slab = q14_data[s * q_t["slab_bytes"] : (s + 1) * q_t["slab_bytes"]]
+                b_chunk = base_tensor_data[s * slab_bytes : (s + 1) * slab_bytes]
+                q_chunk = q14_tensor_data[s * slab_bytes : (s + 1) * slab_bytes]
 
-                b_sc_u16, b_bi_u16 = unpack_baseline_slab(b_slab, slab_rows, cols, group=64)
-                q_recon_sc, q_recon_bi = unpack_q14_slab(q_slab, slab_rows, cols, group=64)
+                # Verify weight codes are 100% bit-exact
+                assert b_chunk[:code_bytes_len] == q_chunk[:code_bytes_len], f"Tensor {idx} slab {s}: weight codes altered!"
 
-                b_sc_f32 = bf16_to_f32(b_sc_u16)
-                b_bi_f32 = bf16_to_f32(b_bi_u16)
+                # Reconstruct baseline floats
+                raw_b_meta = b_chunk[code_bytes_len : code_bytes_len + meta_bytes_len]
+                b_meta = np.frombuffer(raw_b_meta, dtype=">u4").reshape(groups, slab_rows).T
+                orig_sc = (b_meta >> 16).astype(np.uint32) << 16
+                orig_bi = (b_meta & 0xFFFF).astype(np.uint32) << 16
+                orig_sc_f = orig_sc.view(np.float32)
+                orig_bi_f = orig_bi.view(np.float32)
 
-                # Note: biases in baseline might be 0 or small, let's check both scale and bias diff
-                # Wait, does unpack_baseline_slab unpack biases correctly? Yes, (meta & 0xFFFF).
-                # Let's also unpack baseline biases if needed
-                # Wait, let's unpack baseline bias u16
-                groups = cols // 64
-                meta_b = np.frombuffer(b_slab[slab_rows * groups * 32:], dtype=">u4").reshape(groups, slab_rows).T
-                b_bi_u16 = (meta_b & 0xFFFF).astype(np.uint16)
-                b_bi_f32 = bf16_to_f32(b_bi_u16)
+                # Reconstruct Q14 floats using sidecar exponents
+                raw_q_meta = q_chunk[code_bytes_len : code_bytes_len + meta_bytes_len]
+                q_meta = np.frombuffer(raw_q_meta, dtype=">u4").reshape(groups, slab_rows).T
+                q_sc = (q_meta >> 16).astype(np.int16).view(np.int16)
+                q_bi = (q_meta & 0xFFFF).astype(np.int16).view(np.int16)
 
-                diff_sc = np.max(np.abs(b_sc_f32 - q_recon_sc))
-                diff_bi = np.max(np.abs(b_bi_f32 - q_recon_bi))
-                slab_max_diff = max(diff_sc, diff_bi)
+                slab_tiles = sidecar_u32[tile_cursor : tile_cursor + num_tiles]
+                tile_cursor += num_tiles
+                e_sc_arr = (slab_tiles >> 16).astype(np.int16).view(np.int16)
+                e_bi_arr = (slab_tiles & 0xFFFF).astype(np.int16).view(np.int16)
 
-                if slab_max_diff > tensor_max_diff:
-                    tensor_max_diff = slab_max_diff
+                recon_sc = np.zeros((slab_rows, groups), dtype=np.float32)
+                recon_bi = np.zeros((slab_rows, groups), dtype=np.float32)
 
-            if tensor_max_diff > max_global_diff:
-                max_global_diff = tensor_max_diff
+                for tile in range(num_tiles):
+                    r_start = tile * 8
+                    r_end = r_start + 8
+                    e_sc = float(e_sc_arr[tile])
+                    e_bi = float(e_bi_arr[tile])
+                    recon_sc[r_start:r_end, :] = q_sc[r_start:r_end, :].astype(np.float32) * (2.0 ** (e_sc - 14.0))
+                    recon_bi[r_start:r_end, :] = q_bi[r_start:r_end, :].astype(np.float32) * (2.0 ** (e_bi - 14.0))
 
-            if idx < 5 or idx == len(base_entries) - 1:
-                print(f"Tensor {idx:3d}: max reconstruction diff = {tensor_max_diff:.6f}")
+                err_sc = np.max(np.abs(orig_sc_f - recon_sc))
+                err_bi = np.max(np.abs(orig_bi_f - recon_bi))
+                slab_err = max(err_sc, err_bi)
+                if slab_err > global_max_err:
+                    global_max_err = slab_err
 
-        print(f"\nVerification Passed! Global maximum absolute difference = {max_global_diff:.6f} (< 0.001 requirement).")
-        assert max_global_diff < 0.001, f"Max difference {max_global_diff} exceeds 0.001 limit!"
+        assert tile_cursor == 20704, f"Sidecar tile count mismatch: expected 20704, consumed {tile_cursor}"
+        print(f"  [PASS] All 217 tensors verified. Global max reconstruction error: {global_max_err:.6f} (< 0.001)")
+
+        # Verify tail data matches bit-for-bit
+        last_t = dir_entries[-1]
+        tail_offset = last_t["offset"] + last_t["slab_count"] * last_t["slab_bytes"]
+        f_base.seek(tail_offset)
+        f_q14.seek(tail_offset)
+        tail_base = f_base.read()
+        tail_q14 = f_q14.read()
+        assert tail_base == tail_q14, "Non-tensor tail data mismatch!"
+        print(f"  [PASS] Ancillary tail data ({len(tail_base)} bytes) matches baseline bit-for-bit.")
+
+    print("\nALL VERIFICATION CHECKS PASSED SUCCESSFULLY!")
 
 
 if __name__ == "__main__":

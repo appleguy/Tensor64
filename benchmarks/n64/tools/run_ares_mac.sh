@@ -22,6 +22,8 @@ echo "Starting Ares for $NAME..."
   --no-file-prompt \
   --setting Audio/Driver=None \
   --setting Video/Driver=Metal \
+  --setting Video/Blocking=false \
+  --setting Video/ThreadedRenderer=true \
   --setting Input/Defocus=Block \
   --setting Nintendo64/ExpansionPak=true \
   "$NAME.z64" > "$NAME.log" 2>&1 &

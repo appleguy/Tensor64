@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert baseline Tensor64 .t64f pack to B1 Q14 tile-compressed pack.
+"""Convert baseline Tensor64 .t64f pack to B1 Q14 tile-compressed pack with sidecar.
 
 This script:
 1. Reads input .t64f pack (header, directory table of tensors, slabs).
@@ -10,10 +10,10 @@ This script:
    - Quantizes each row's BF16 scale and bias to signed 16-bit Q14 integers:
      q_sc = round(scale * 2^(14 - e_sc)) clamped to [-32768, 32767]
      q_bi = round(bias * 2^(14 - e_bi)) clamped to [-32768, 32767]
-   - Stores tile exponents in a tile exponent table per slab.
-   - Packs updated slab bytes.
-3. Updates tensor directory entries (slab_bytes, tensor offsets).
-4. Writes converted pack to output path (or performs dry-run verification).
+   - Packs updated slab metadata [q_sc (int16) | q_bi (int16)] (exact same 4 bytes per row/group).
+   - Writes tile exponents (int16 e_sc, int16 e_bi) into a separate exponent sidecar file.
+3. Preserves exact slab_bytes, code_bytes, tensor offsets, header, and all non-tensor data.
+4. Ensures 100% compatibility with SD_SLAB_BYTES and existing N64 decoder loading limits.
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ def bf16_to_f32(val: int) -> float:
     return struct.unpack(">f", struct.pack(">I", (val & 0xFFFF) << 16))[0]
 
 
-def unpack_baseline_slab(slab_bytes: bytes, slab_rows: int, cols: int, group: int = 64) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Unpack baseline slab into codes, BF16 scales (u16), and BF16 biases (u16)."""
+def unpack_baseline_slab(slab_bytes: bytes, slab_rows: int, cols: int, group: int = 64) -> tuple[bytes, np.ndarray, np.ndarray]:
+    """Unpack baseline slab into raw codes, BF16 scales (u16), and BF16 biases (u16)."""
     groups = cols // group
     code_bytes_len = slab_rows * groups * 32
     raw_codes = slab_bytes[:code_bytes_len]
@@ -45,8 +45,13 @@ def unpack_baseline_slab(slab_bytes: bytes, slab_rows: int, cols: int, group: in
     return raw_codes, sc_u16, bi_u16
 
 
-def convert_slab_to_q14(raw_codes: bytes, sc_u16: np.ndarray, bi_u16: np.ndarray, slab_rows: int, cols: int, group: int = 64) -> bytes:
-    """Convert baseline scale/bias (u16 BF16) to Q14 tile-compressed format."""
+def convert_slab_to_q14(raw_codes: bytes, sc_u16: np.ndarray, bi_u16: np.ndarray, slab_rows: int, cols: int, group: int = 64) -> tuple[bytes, bytes]:
+    """Convert baseline scale/bias (u16 BF16) to Q14 tile-compressed format.
+    
+    Returns:
+        converted_slab_bytes: exact same size as baseline (code_bytes + groups * slab_rows * 4)
+        tile_exp_bytes: 4 bytes per 8-row tile (int16 e_sc, int16 e_bi)
+    """
     groups = cols // group
     def bf16_arr_to_f32(arr: np.ndarray) -> np.ndarray:
         u32 = (arr.astype(np.uint32) << 16)
@@ -99,22 +104,20 @@ def convert_slab_to_q14(raw_codes: bytes, sc_u16: np.ndarray, bi_u16: np.ndarray
     tile_exp_u32 = ((tile_exp_sc.astype(np.uint32) & 0xFFFF) << 16 | (tile_exp_bi.astype(np.uint32) & 0xFFFF)).astype(">u4")
     meta_u32 = (((q_sc.astype(np.uint32) & 0xFFFF) << 16) | (q_bi.astype(np.uint32) & 0xFFFF)).T.astype(">u4")
 
-    return raw_codes + tile_exp_u32.tobytes() + meta_u32.tobytes()
+    converted_slab_bytes = raw_codes + meta_u32.tobytes()
+    tile_exp_bytes = tile_exp_u32.tobytes()
+    return converted_slab_bytes, tile_exp_bytes
 
 
-def verify_slab_q14(slab_bytes: bytes, slab_rows: int, cols: int, group: int = 64) -> tuple[np.ndarray, np.ndarray]:
-    """Unpack and reconstruct float scale and bias from Q14 slab bytes."""
+def verify_slab_q14(slab_bytes: bytes, tile_exp_bytes: bytes, slab_rows: int, cols: int, group: int = 64) -> tuple[np.ndarray, np.ndarray]:
+    """Unpack and reconstruct float scale and bias from Q14 slab bytes and tile exponent bytes."""
     groups = cols // group
     code_bytes_len = slab_rows * groups * 32
     num_tiles = slab_rows // 8
-    tile_exp_bytes_len = num_tiles * 4
     meta_bytes_len = slab_rows * groups * 4
 
-    raw_codes = slab_bytes[:code_bytes_len]
-    raw_tile_exp = slab_bytes[code_bytes_len : code_bytes_len + tile_exp_bytes_len]
-    raw_meta = slab_bytes[code_bytes_len + tile_exp_bytes_len : code_bytes_len + tile_exp_bytes_len + meta_bytes_len]
-
-    tile_exp = np.frombuffer(raw_tile_exp, dtype=">u4")
+    raw_meta = slab_bytes[code_bytes_len : code_bytes_len + meta_bytes_len]
+    tile_exp = np.frombuffer(tile_exp_bytes, dtype=">u4")
     e_sc_arr = (tile_exp >> 16).astype(np.int16).view(np.int16)
     e_bi_arr = (tile_exp & 0xFFFF).astype(np.int16).view(np.int16)
 
@@ -138,11 +141,13 @@ def verify_slab_q14(slab_bytes: bytes, slab_rows: int, cols: int, group: int = 6
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Convert Tensor64 pack to B1 Q14 tile-compressed format")
+    parser = argparse.ArgumentParser(description="Convert Tensor64 pack to B1 Q14 tile-compressed format with sidecar")
     parser.add_argument("--input-pack", type=Path, default=Path("data/falcon-h1-tiny-90m-g64.t64f"),
                         help="Input baseline .t64f pack")
     parser.add_argument("--output-pack", type=Path, default=Path("data/falcon-h1-tiny-90m-g64-b1-q14.t64f"),
                         help="Output Q14 tile-compressed .t64f pack")
+    parser.add_argument("--output-exp", type=Path, default=Path("data/falcon-h1-tiny-90m-g64-b1-q14-exp.bin"),
+                        help="Output Q14 tile exponent sidecar file")
     parser.add_argument("--dry-run", action="store_true",
                         help="Perform dry-run conversion and verification without writing output pack")
     args = parser.parse_args()
@@ -187,12 +192,9 @@ def main() -> None:
 
         print(f"Found {len(dir_entries)} tensors in directory.")
 
-        new_dir_entries = []
         converted_tensors = []
+        all_tile_exp_bytes = bytearray()
         max_abs_diff_global = 0.0
-
-        first_orig_offset = dir_entries[0]["offset"]
-        current_offset = first_orig_offset
 
         for idx, t_meta in enumerate(dir_entries):
             rows = t_meta["rows"]
@@ -205,9 +207,9 @@ def main() -> None:
 
             groups = cols // 64
             num_tiles = slab_rows // 8
-            tile_exp_bytes = num_tiles * 4
             meta_bytes = slab_rows * groups * 4
-            new_slab_bytes = code_bytes + tile_exp_bytes + meta_bytes
+            expected_slab_bytes = code_bytes + meta_bytes
+            assert orig_slab_bytes == expected_slab_bytes, f"Mismatch in slab bytes for tensor {idx}"
 
             f.seek(t_meta["offset"])
             orig_tensor_data = f.read(slab_count * orig_slab_bytes)
@@ -219,81 +221,76 @@ def main() -> None:
                 slab_chunk = orig_tensor_data[s * orig_slab_bytes : (s + 1) * orig_slab_bytes]
                 raw_codes, sc_u16, bi_u16 = unpack_baseline_slab(slab_chunk, slab_rows, cols, group=64)
 
-                new_slab_chunk = convert_slab_to_q14(raw_codes, sc_u16, bi_u16, slab_rows, cols, group=64)
-                assert len(new_slab_chunk) == new_slab_bytes
+                conv_slab, tile_exp = convert_slab_to_q14(raw_codes, sc_u16, bi_u16, slab_rows, cols, group=64)
+                new_slabs.append(conv_slab)
+                all_tile_exp_bytes.extend(tile_exp)
 
-                recon_sc, recon_bi = verify_slab_q14(new_slab_chunk, slab_rows, cols, group=64)
+                recon_sc, recon_bi = verify_slab_q14(conv_slab, tile_exp, slab_rows, cols, group=64)
 
-                def bf16_arr_to_f32(arr):
+                def bf16_arr_to_f32(arr: np.ndarray) -> np.ndarray:
                     return (arr.astype(np.uint32) << 16).view(np.float32)
 
-                orig_sc_f32 = bf16_arr_to_f32(sc_u16)
-                orig_bi_f32 = bf16_arr_to_f32(bi_u16)
+                orig_sc = bf16_arr_to_f32(sc_u16)
+                orig_bi = bf16_arr_to_f32(bi_u16)
 
-                diff_sc = np.max(np.abs(orig_sc_f32 - recon_sc))
-                diff_bi = np.max(np.abs(orig_bi_f32 - recon_bi))
-                max_diff = max(diff_sc, diff_bi)
-                if max_diff > tensor_max_diff:
-                    tensor_max_diff = max_diff
-
-                new_slabs.append(new_slab_chunk)
+                diff_sc = np.max(np.abs(orig_sc - recon_sc))
+                diff_bi = np.max(np.abs(orig_bi - recon_bi))
+                slab_diff = max(diff_sc, diff_bi)
+                if slab_diff > tensor_max_diff:
+                    tensor_max_diff = slab_diff
 
             if tensor_max_diff > max_abs_diff_global:
                 max_abs_diff_global = tensor_max_diff
 
-            new_tensor_data = b"".join(new_slabs)
+            converted_tensor_data = b"".join(new_slabs)
+            converted_tensors.append(converted_tensor_data)
 
-            new_dir_entries.append({
-                "rows": rows,
-                "cols": cols,
-                "slab_rows": slab_rows,
-                "slab_count": slab_count,
-                "offset": current_offset,
-                "slab_bytes": new_slab_bytes,
-                "code_bytes": code_bytes,
-                "true_rows": true_rows,
-            })
+            if (idx + 1) % 25 == 0 or idx == len(dir_entries) - 1:
+                print(f"  Processed {idx + 1}/{len(dir_entries)} tensors (max reconstruction error so far: {max_abs_diff_global:.6f})")
 
-            converted_tensors.append(new_tensor_data)
-            current_offset += len(new_tensor_data)
+        print(f"\nAll 217 tensors converted. Global max reconstruction error: {max_abs_diff_global:.6f}")
+        assert max_abs_diff_global < 0.001, f"Max error {max_abs_diff_global} exceeds tolerance 0.001"
 
-            if idx < 5 or idx == len(dir_entries) - 1:
-                print(f"Tensor {idx:3d}: rows={rows}, cols={cols}, orig_slab_bytes={orig_slab_bytes}, new_slab_bytes={new_slab_bytes}, max_diff={tensor_max_diff:.6f}")
+        print(f"Total tile exponents: {len(all_tile_exp_bytes) // 4} tiles ({len(all_tile_exp_bytes)} bytes, {len(all_tile_exp_bytes)/1024:.2f} KiB)")
 
-        print(f"\nGlobal maximum absolute scale/bias reconstruction error across all {len(dir_entries)} tensors: {max_abs_diff_global:.6f}")
-        assert max_abs_diff_global < 0.001, f"Max error {max_abs_diff_global} exceeds 0.001 limit!"
+        # Read non-tensor tail data (ancillary parameters, prompt records, vocabulary strings)
+        last_tensor = dir_entries[-1]
+        last_tensor_end = last_tensor["offset"] + last_tensor["slab_count"] * last_tensor["slab_bytes"]
+        f.seek(last_tensor_end)
+        tail_data = f.read()
+        print(f"Read {len(tail_data)} bytes of ancillary non-tensor tail data.")
 
         if args.dry_run:
-            print("\nDry-run completed successfully! Verification passed (< 0.001 max absolute difference).")
+            print("\nDry-run mode: verified successfully without writing files.")
             return
 
+        # Write output pack
         output_pack = args.output_pack
         output_pack.parent.mkdir(parents=True, exist_ok=True)
+        print(f"\nWriting Q14 converted pack to {output_pack}...")
 
-        print(f"Writing converted pack to {output_pack}...")
-        with output_pack.open("wb") as f_out:
-            f_out.write(header)
-            dir_bytes = bytearray()
-            for entry in new_dir_entries:
-                dir_bytes.extend(struct.pack(
-                    ">8I",
-                    entry["rows"],
-                    entry["cols"],
-                    entry["slab_rows"],
-                    entry["slab_count"],
-                    entry["offset"],
-                    entry["slab_bytes"],
-                    entry["code_bytes"],
-                    entry["true_rows"]
-                ))
-            padding_len = first_orig_offset - (256 + len(dir_bytes))
-            f_out.write(dir_bytes)
-            f_out.write(b"\x00" * padding_len)
+        first_orig_offset = dir_entries[0]["offset"]
+        with output_pack.open("wb") as out_f:
+            # 1. Header + Directory + Ancillary parameters/prompts/tokens (bytes 0..first_orig_offset)
+            f.seek(0)
+            prefix_data = f.read(first_orig_offset)
+            out_f.write(prefix_data)
+            # 2. Tensors (bytes first_orig_offset..end)
+            for c_data in converted_tensors:
+                out_f.write(c_data)
+            # 3. Any remaining tail bytes
+            out_f.write(tail_data)
 
-            for t_data in converted_tensors:
-                f_out.write(t_data)
+        # Write exponent sidecar
+        output_exp = args.output_exp
+        output_exp.parent.mkdir(parents=True, exist_ok=True)
+        print(f"Writing tile exponent sidecar to {output_exp}...")
+        output_exp.write_bytes(bytes(all_tile_exp_bytes))
 
-        print(f"Successfully wrote {output_pack.stat().st_size:,} bytes to {output_pack}")
+        out_size = output_pack.stat().st_size
+        orig_size = input_pack.stat().st_size
+        print(f"Done! Converted pack size: {out_size} bytes (matches original: {out_size == orig_size})")
+        print(f"Exponent sidecar size: {output_exp.stat().st_size} bytes ({output_exp.stat().st_size / 1024:.2f} KiB)")
 
 
 if __name__ == "__main__":

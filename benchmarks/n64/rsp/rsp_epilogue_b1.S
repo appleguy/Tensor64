@@ -5,26 +5,29 @@
 #
 # Command EpilogueB1Cmd_Run:
 #   Arguments:
-#     a0: dots RDRAM ptr (lo/hi halves per 8-row block per group)
-#     a1: meta RDRAM ptr (32 bytes per 8 rows/group: 16 bytes q_sc, 16 bytes q_bi)
+#     a0: dots RDRAM ptr (stride = rows * 4 bytes per group)
+#     a1: meta RDRAM ptr (stride = rows * 4 bytes per group)
 #     a2: gsum RDRAM ptr (int32_t gsum[groups])
-#     a3: out RDRAM ptr (acc_dot int32[8], acc_bias int32[8] per row tile)
+#     a3: out RDRAM ptr (6 vectors = 96 bytes per 8-row tile)
 #     CMD_ADDR(16, 24): rows (multiple of 8)
 #     CMD_ADDR(20, 24): groups (e.g. 8, 12, 22)
+#
+# Output layout per 8-row tile (96 bytes):
+#   Offset 0x00: acc_dot_lo[8]  (uint16_t x 8 = 16 B)
+#   Offset 0x10: acc_dot_md[8]  (uint16_t x 8 = 16 B)
+#   Offset 0x20: acc_dot_hi[8]  (int16_t x 8  = 16 B)
+#   Offset 0x30: acc_bias_lo[8] (uint16_t x 8 = 16 B)
+#   Offset 0x40: acc_bias_md[8] (uint16_t x 8 = 16 B)
+#   Offset 0x50: acc_bias_hi[8] (int16_t x 8  = 16 B)
 
-# DMEM State Layout
-# 0x000: Dots input buffer (groups * 32 bytes, up to 1024 B)
-# 0x400: Meta staging buffer (groups * 32 bytes, up to 1024 B)
-# 0x800: Gsum input buffer (groups * 4 bytes, up to 128 B)
-# 0x880: Output accumulator storage (acc_dot[8] lo/hi, acc_bias[8] lo/hi: 64 B)
-
-#define E_DOTS  (%lo(E_SAVED_STATE) + 0x000)
-#define E_META  (%lo(E_SAVED_STATE) + 0x400)
-#define E_GSUM  (%lo(E_SAVED_STATE) + 0x800)
-#define E_OUT   (%lo(E_SAVED_STATE) + 0x880)
+#define E_DOTS  (%lo(E_SAVED_STATE) + 0x000)   # up to 36 * 32 = 1152 B
+#define E_META  (%lo(E_SAVED_STATE) + 0x480)   # up to 36 * 32 = 1152 B
+#define E_GSUM  (%lo(E_SAVED_STATE) + 0x900)   # up to 36 * 4  = 144 B
+#define E_TMP   (%lo(E_SAVED_STATE) + 0x990)   # temp unpack buffer (32 B)
+#define E_OUT   (%lo(E_SAVED_STATE) + 0x9B0)   # output buffer (96 B)
 
     .set noreorder
-    .set at
+    .set noat
 
     .data
 
@@ -34,162 +37,276 @@ RSPQ_EndOverlayHeader
 
 RSPQ_BeginSavedState
     .align 4
-E_SAVED_STATE: .ds.b 0x900
+E_SAVED_STATE: .ds.b 0xA20
 RSPQ_EndSavedState
 
     .text
 
 EpilogueB1Cmd_Run:
-    # a0: dots RDRAM ptr
-    # a1: meta RDRAM ptr
-    # a2: gsum RDRAM ptr
-    # a3: out RDRAM ptr
-    # CMD_ADDR(16, 24): rows
-    # CMD_ADDR(20, 24): groups
-    move s5, a0                    # dots ptr
-    move s6, a1                    # meta ptr
-    move s4, a2                    # gsum ptr
-    move s2, a3                    # out ptr
     move s7, ra
 
-    lw   t6, 16(sp)                # rows
-    lw   t7, 20(sp)                # groups
+    # Clean 24-bit physical RDRAM addresses (stripping any overlay/cmd bits from a0)
+    sll  s5, a0, 8
+    srl  s5, s5, 8                 # s5 = dots RDRAM base
+    sll  s6, a1, 8
+    srl  s6, s6, 8                 # s6 = meta RDRAM base
+    sll  s2, a3, 8
+    srl  s2, s2, 8                 # s2 = out RDRAM base
+    sll  a2, a2, 8
+    srl  a2, a2, 8                 # a2 = gsum RDRAM base
 
-    # Clear accumulator control
-    ctc2 zero, COP2_CTRL_VCO
+    lw   t6, CMD_ADDR(16, 24)      # t6 = rows
+    lw   s1, CMD_ADDR(20, 24)      # s1 = groups
+    move s3, t6                    # s3 = rows
 
-    # Loop over 8-row tiles (rows / 8)
-    srl  t8, t6, 3                 # num_tiles = rows / 8
-    beqz t8, .Lexit
+    # Calculate pitch in RDRAM between groups: rows * 4 bytes
+    sll  t8, s3, 2                 # t8 = pitch = rows * 4
+
+    # 1. DMA in gsum (groups * 4 bytes, 1D transfer)
+    move s0, a2                    # gsum RDRAM ptr
+    li   s4, E_GSUM
+    sll  t0, s1, 2                 # groups * 4 bytes
+    addiu t0, -1
+    move t1, zero
+    jal  DMAIn
     nop
+
+    # Loop over 8-row tiles (num_tiles = rows / 8)
+    srl  t9, s3, 3                 # t9 = num_tiles = rows / 8
+    move k0, zero                  # k0 = tile index (0 .. num_tiles - 1)
 
 .Ltile_loop:
-    # 1. DMA in gsum (groups * 4 bytes)
-    move s0, s4                    # gsum RDRAM ptr
-    li   s4, E_GSUM
-    sll  t0, t7, 2                 # groups * 4
-    addiu t0, -1
-    move t1, zero
-    jal  DMAIn
-    nop
+    # Tile offset in RDRAM for current tile = k0 * 32 bytes
+    sll  k1, k0, 5                 # k1 = k0 * 32
 
-    # 2. DMA in dots for this tile (groups * 32 bytes)
-    move s0, s5                    # dots RDRAM ptr
+    # 2. DMA in dots for this tile across all groups:
+    # (Use 1D async DMAs to prevent 12-bit hardware skip overflow when pitch = rows * 4 > 4095 bytes)
+    addu s0, s5, k1                # dots RDRAM address for group 0, tile k0
     li   s4, E_DOTS
-    sll  t0, t7, 5                 # groups * 32
-    addiu t0, -1
+    move t3, s1                    # group counter = groups
+.Ldma_dots_loop:
+    li   t0, 31                    # 32 bytes (height = 1)
     move t1, zero
-    jal  DMAIn
+    jal  DMAInAsync
+    nop
+    addu s0, s0, t8                # s0 += pitch (rows * 4)
+    addiu s4, s4, 32               # s4 += 32
+    addiu t3, -1
+    bnez t3, .Ldma_dots_loop
     nop
 
-    # 3. DMA in meta for this tile (groups * 32 bytes)
-    move s0, s6                    # meta RDRAM ptr
+    # 3. DMA in meta for this tile across all groups:
+    addu s0, s6, k1                # meta RDRAM address for group 0, tile k0
     li   s4, E_META
-    sll  t0, t7, 5                 # groups * 32
-    addiu t0, -1
+    move t3, s1                    # group counter = groups
+.Ldma_meta_loop:
+    li   t0, 31                    # 32 bytes (height = 1)
     move t1, zero
-    jal  DMAIn
+    jal  DMAInAsync
+    nop
+    addu s0, s0, t8                # s0 += pitch (rows * 4)
+    addiu s4, s4, 32               # s4 += 32
+    addiu t3, -1
+    bnez t3, .Ldma_meta_loop
     nop
 
-    # ===== Accumulate acc_dot across all groups =====
-    li   t0, E_DOTS                # dots pointer in DMEM
-    li   t1, E_META                # meta pointer in DMEM
-    move t2, t7                    # group counter
+    # Wait for all tile DMAs to finish before starting computation
+    jal  DMAWaitIdle
+    nop
+
+    # ===== Part A: Accumulate acc_dot across all groups =====
+    li   t2, E_DOTS                # ptr to dots in DMEM
+    li   t3, E_META                # ptr to meta in DMEM
+    move t4, s1                    # group counter (groups .. 1)
+    li   t5, E_TMP                 # temp unpack buffer
 
     # Group 0:
-    lqv  $v02, 0, 0x00, t0         # dots_lo (8 x u16)
-    lqv  $v03, 0, 0x10, t0         # dots_hi (8 x s16)
-    lqv  $v04, 0, 0x00, t1         # q_sc (8 x s16)
-    vmudn $v00, $v02, $v04         # ACC = dots_lo * q_sc (unsigned x signed)
-    vmadh $v00, $v03, $v04         # ACC += dots_hi * q_sc (signed x signed)
-    addiu t0, 32
-    addiu t1, 32
-    addiu t2, -1
-    beqz t2, .Ldot_done
+    lqv  $v02, 0, 0x00, t2         # dots_lo (8 x u16)
+    lqv  $v03, 0, 0x10, t2         # dots_hi (8 x s16)
+
+    # Unpack 8 signed q_sc from meta words into $v04 using only $1 and $2
+    lw   $1, 0(t3)
+    sra  $2, $1, 16
+    sh   $2, 0(t5)
+    lw   $1, 4(t3)
+    sra  $2, $1, 16
+    sh   $2, 2(t5)
+    lw   $1, 8(t3)
+    sra  $2, $1, 16
+    sh   $2, 4(t5)
+    lw   $1, 12(t3)
+    sra  $2, $1, 16
+    sh   $2, 6(t5)
+    lw   $1, 16(t3)
+    sra  $2, $1, 16
+    sh   $2, 8(t5)
+    lw   $1, 20(t3)
+    sra  $2, $1, 16
+    sh   $2, 10(t5)
+    lw   $1, 24(t3)
+    sra  $2, $1, 16
+    sh   $2, 12(t5)
+    lw   $1, 28(t3)
+    sra  $2, $1, 16
+    sh   $2, 14(t5)
+    lqv  $v04, 0, 0, t5            # $v04 = q_sc[0..7]
+
+    vmudn $v00, $v02, $v04         # ACC = dots_lo (unsigned) * q_sc (signed)
+    vmadh $v00, $v03, $v04         # ACC += (dots_hi (signed) * q_sc (signed)) << 16
+
+    addiu t2, 32
+    addiu t3, 32
+    addiu t4, -1
+    beqz  t4, .Ldot_done
     nop
 
 .Ldot_loop:
-    lqv  $v02, 0, 0x00, t0
-    lqv  $v03, 0, 0x10, t0
-    lqv  $v04, 0, 0x00, t1
+    lqv  $v02, 0, 0x00, t2
+    lqv  $v03, 0, 0x10, t2
+
+    lw   $1, 0(t3)
+    sra  $2, $1, 16
+    sh   $2, 0(t5)
+    lw   $1, 4(t3)
+    sra  $2, $1, 16
+    sh   $2, 2(t5)
+    lw   $1, 8(t3)
+    sra  $2, $1, 16
+    sh   $2, 4(t5)
+    lw   $1, 12(t3)
+    sra  $2, $1, 16
+    sh   $2, 6(t5)
+    lw   $1, 16(t3)
+    sra  $2, $1, 16
+    sh   $2, 8(t5)
+    lw   $1, 20(t3)
+    sra  $2, $1, 16
+    sh   $2, 10(t5)
+    lw   $1, 24(t3)
+    sra  $2, $1, 16
+    sh   $2, 12(t5)
+    lw   $1, 28(t3)
+    sra  $2, $1, 16
+    sh   $2, 14(t5)
+    lqv  $v04, 0, 0, t5
+
     vmadn $v00, $v02, $v04
     vmadh $v00, $v03, $v04
-    addiu t0, 32
-    addiu t1, 32
-    addiu t2, -1
-    bnez t2, .Ldot_loop
+
+    addiu t2, 32
+    addiu t3, 32
+    addiu t4, -1
+    bnez  t4, .Ldot_loop
     nop
 
 .Ldot_done:
-    # Extract 32-bit acc_dot:
-    vsar $v06, COP2_ACC_LO        # v06 = acc_dot_lo[0..7]
-    vsar $v07, COP2_ACC_MD        # v07 = acc_dot_hi[0..7]
+    # Extract 48-bit acc_dot: LO, MD, HI
+    vsar $v06, COP2_ACC_LO
+    vsar $v07, COP2_ACC_MD
+    vsar $v08, COP2_ACC_HI
+    li   t7, E_OUT
+    sqv  $v06, 0, 0x00, t7         # acc_dot_lo[8]
+    sqv  $v07, 0, 0x10, t7         # acc_dot_md[8]
+    sqv  $v08, 0, 0x20, t7         # acc_dot_hi[8]
 
-    # Store acc_dot to E_OUT
-    li   t3, E_OUT
-    sqv  $v06, 0, 0x00, t3         # lo halves
-    sqv  $v07, 0, 0x10, t3         # hi halves
-
-    # ===== Accumulate acc_bias across all groups =====
-    li   t1, E_META                # meta pointer in DMEM
-    li   t0, E_GSUM                # gsum pointer in DMEM
-    move t2, t7                    # group counter
+    # ===== Part B: Accumulate acc_bias across all groups =====
+    li   t2, E_GSUM                # ptr to gsum in DMEM
+    li   t3, E_META                # ptr to meta in DMEM
+    move t4, s1                    # group counter (groups .. 1)
 
     # Group 0:
-    lw   t4, 0(t0)                 # gsum[0] (int32)
-    sll  t5, t4, 16
-    sra  t5, t5, 16                # gsum_lo (s16)
-    sra  t4, t4, 16                # gsum_hi (s16)
-    mtc2 t5, $v09.e0
-    mtc2 t4, $v10.e0
-    lqv  $v05, 0, 0x10, t1         # q_bi (8 x s16)
-    vmudn $v00, $v05, $v09.e0      # ACC = q_bi * gsum_lo
-    vmadh $v00, $v05, $v10.e0      # ACC += q_bi * gsum_hi
-    addiu t0, 4
-    addiu t1, 32
-    addiu t2, -1
-    beqz t2, .Lbias_done
+    lw   $1, 0(t2)                 # gsum[0] (int32)
+    andi $2, $1, 0xFFFF            # unsigned low half (glo)
+    sra  $3, $1, 16                # signed high half (ghi)
+    mtc2 $2, $v09.e0               # glo in $v09.e0
+    mtc2 $3, $v10.e0               # ghi in $v10.e0
+
+    # Unpack 8 signed q_bi from meta words into $v05 using only $1
+    lw   $1, 0(t3)
+    sh   $1, 16(t5)
+    lw   $1, 4(t3)
+    sh   $1, 18(t5)
+    lw   $1, 8(t3)
+    sh   $1, 20(t5)
+    lw   $1, 12(t3)
+    sh   $1, 22(t5)
+    lw   $1, 16(t3)
+    sh   $1, 24(t5)
+    lw   $1, 20(t3)
+    sh   $1, 26(t5)
+    lw   $1, 24(t3)
+    sh   $1, 28(t5)
+    lw   $1, 28(t3)
+    sh   $1, 30(t5)
+    lqv  $v05, 0, 16, t5           # $v05 = q_bi[0..7]
+
+    vmudm $v00, $v05, $v09.e0      # ACC = q_bi (signed) * glo (unsigned)
+    vmadh $v00, $v05, $v10.e0      # ACC += (q_bi (signed) * ghi (signed)) << 16
+
+    addiu t2, 4
+    addiu t3, 32
+    addiu t4, -1
+    beqz  t4, .Lbias_done
     nop
 
 .Lbias_loop:
-    lw   t4, 0(t0)
-    sll  t5, t4, 16
-    sra  t5, t5, 16
-    sra  t4, t4, 16
-    mtc2 t5, $v09.e0
-    mtc2 t4, $v10.e0
-    lqv  $v05, 0, 0x10, t1
-    vmadn $v00, $v05, $v09.e0
+    lw   $1, 0(t2)
+    andi $2, $1, 0xFFFF
+    sra  $3, $1, 16
+    mtc2 $2, $v09.e0
+    mtc2 $3, $v10.e0
+
+    lw   $1, 0(t3)
+    sh   $1, 16(t5)
+    lw   $1, 4(t3)
+    sh   $1, 18(t5)
+    lw   $1, 8(t3)
+    sh   $1, 20(t5)
+    lw   $1, 12(t3)
+    sh   $1, 22(t5)
+    lw   $1, 16(t3)
+    sh   $1, 24(t5)
+    lw   $1, 20(t3)
+    sh   $1, 26(t5)
+    lw   $1, 24(t3)
+    sh   $1, 28(t5)
+    lw   $1, 28(t3)
+    sh   $1, 30(t5)
+    lqv  $v05, 0, 16, t5
+
+    vmadm $v00, $v05, $v09.e0
     vmadh $v00, $v05, $v10.e0
-    addiu t0, 4
-    addiu t1, 32
-    addiu t2, -1
-    bnez t2, .Lbias_loop
+
+    addiu t2, 4
+    addiu t3, 32
+    addiu t4, -1
+    bnez  t4, .Lbias_loop
     nop
 
 .Lbias_done:
-    # Extract 32-bit acc_bias:
+    # Extract 48-bit acc_bias: LO, MD, HI
     vsar $v11, COP2_ACC_LO
     vsar $v12, COP2_ACC_MD
-    sqv  $v11, 0, 0x20, t3         # acc_bias_lo[0..7]
-    sqv  $v12, 0, 0x30, t3         # acc_bias_hi[0..7]
+    vsar $v13, COP2_ACC_HI
+    li   t7, E_OUT
+    sqv  $v11, 0, 0x30, t7         # acc_bias_lo[8]
+    sqv  $v12, 0, 0x40, t7         # acc_bias_md[8]
+    sqv  $v13, 0, 0x50, t7         # acc_bias_hi[8]
 
-    # 4. DMA out 64 bytes of output to out RDRAM
-    move s0, s2
+    # 4. DMA out 96 bytes of output to out RDRAM
+    move s0, s2                    # out RDRAM address
     li   s4, E_OUT
-    li   t0, 63                    # 64 bytes
+    li   t0, 95                    # 96 bytes - 1
     move t1, zero
     jal  DMAOut
     nop
 
-    # Advance pointers for next 8-row tile:
-    addiu s2, 64                   # out ptr advances by 64 bytes
-    sll   t0, t7, 5                # groups * 32
-    addu  s5, t0                   # dots ptr advances
-    addu  s6, t0                   # meta ptr advances
+    # Advance out pointer by 96 bytes for next tile
+    addiu s2, 96
 
-    addiu t8, -1
-    bnez  t8, .Ltile_loop
+    addiu k0, 1                    # next tile
+    addiu t9, -1
+    bnez  t9, .Ltile_loop
     nop
 
 .Lexit:
