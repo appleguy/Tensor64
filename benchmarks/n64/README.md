@@ -2,6 +2,113 @@
 
 This ROM is a measurement instrument, not an inference runtime. It emits CSV-like `T64BENCH,` records through libdragon's emulator log (`stderr`). Timings are guest CP0 Count differences at 46.875 MHz.
 
+## One-pass real-hardware telemetry ROM
+
+Build the optional SRAM-backed machine characterization variant with a unique
+build directory (Make does not track changes to compiler flags):
+
+```sh
+cd benchmarks/n64
+export N64_INST="$HOME/.local/share/n64-toolchain"
+export PATH="$N64_INST/bin:$PATH"
+make -j4 BUILD_DIR="$HOME/n64build_hardware_telemetry" MODEL_HARDWARE_TELEMETRY=1
+```
+
+This creates `hardware_telemetry.z64`; the build target patches its game ID to
+`NZL` to select the 32 KiB SRAM save area. The ROM runs the existing CPU/RSP/PI
+baseline probes plus deterministic integer and floating-point CPU loops,
+uncached RDRAM read/write/copy and stride sweeps across 4 KiB–1 MiB, cache
+working-set comparisons, PI source/destination byte-alignment sweeps at 4–16
+KiB, and an asynchronous 1 MiB PI transfer overlapped with CPU work. FP
+throughput kernels use four independent accumulators to reduce dependency-chain
+effects. The added sweep cases store five raw CP0 Count samples and a checksum
+where applicable; the existing full-asset PI read is a single sample. RDRAM
+size and Expansion Pak detection are recorded at startup. Run the ROM once on the console; it
+stops after writing the final save record. `T64HW02` data is a 32-byte
+big-endian header followed by newline-delimited records. The header contains
+payload length, CRC-32, state marker (`DONE` means complete; `RUN!` is the last
+finished phase checkpoint), flush sequence, and tick rate. The ROM writes
+checkpoints after the CPU/RSP/PI baseline probes and each added benchmark phase.
+Save data uses the ROM's 32 KiB SRAM allocation. Keep the full
+32 KiB SRAM image when exporting it from SummerCart64; uploading the raw image
+preserves the header and checksum. Do not interpret Ares timings as physical
+console timings.
+
+After copying the raw 32 KiB SRAM image to `telemetry.sram`, validate it and
+extract the record for upload:
+
+```sh
+python3 extract_hardware_telemetry.py telemetry.sram -o telemetry.csv
+```
+
+If power was lost before completion, add `--allow-partial` to recover the last
+CRC-valid phase checkpoint; the extracted records will not include work after
+that checkpoint.
+
+The primary checkout and standard benchmark configuration are unaffected.
+Software-visible timing, capacity, cache effects, CPU/RSP performance, and PI
+transfer/overlap are measured. The N64 does not expose software counters for
+bus waveforms, RDRAM arbitration or bank occupancy, cache hits, voltage, or
+temperature; those require external instrumentation and manually supplied
+cartridge/console metadata. The ROM cannot identify SummerCart64 firmware or
+user-configured PI timings; record those alongside the extracted CSV. Ares can
+validate emulator-side save-image extraction; only a real SummerCart64 run can
+establish physical console timings.
+
+### Falcon decode-path PI capture
+
+To measure the actual Falcon cartridge decode path as well as controlled PI
+transfers, build the combined variant with the real pack. Use an 8 MiB N64 with
+Expansion Pak and the SummerCart64 image installed. This ROM leaves the PI
+timing registers as configured and records their values:
+
+```sh
+cd benchmarks/n64
+export N64_INST="$HOME/.local/share/n64-toolchain"
+export PATH="$N64_INST/bin:$PATH"
+make -j4 BUILD_DIR="$HOME/n64build_falcon_pi_capture" \
+  MODEL_HARDWARE_TELEMETRY=1 MODEL_FALCON_DECODER=1 \
+  FALCON_PIN_SLABS=4 \
+  MODEL_WEIGHTS_FILE=../../data/falcon-h1-tiny-90m-g64.t64f \
+  SMOL_MAX_NEW=2 SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=1 \
+  FALCON_EXTRA=-DT64_FALCON_FINE_PROFILE=1
+```
+
+Run `hardware_telemetry.z64` once. It first runs the real two-token Falcon path
+(one-token prompt and one generated decode step) using its production PI ring,
+RSP work, and display refresh. `FALCON_PIN_SLABS=4` leaves the working heap
+below the fixed top-of-RDRAM ring on the 8 MiB Expansion Pak map with telemetry
+enabled. After decode, the ROM pauses the ring pump and reuses that reserved
+ring memory for controlled sweeps; it does not allocate a second large DMA
+buffer. It benchmarks the real pack with
+4 KiB, 16 KiB, 64 KiB, 256 KiB, and the Falcon maximum 488,448-byte slab size.
+For each size it reads sequentially and at seeded uniform-random pack offsets,
+with VI scanout active and with RSP INT4 GEMV traffic overlapping PI DMA. Each
+sample uses the paused ring's first 488,448-byte slab as its only DMA buffer;
+three samples are recorded per case. A second replay uses the actual unpinned
+weight slab addresses in Falcon's layer-then-head
+order, then a seeded permutation of the same requests, both with and without
+RSP traffic. The random permutation keeps real tensor boundaries and slab
+sizes; it tests reordered decode weight reads rather than random USB loading.
+
+`SMOL_STEP`, `PI_ROOFLINE`, and fine PI records from the real decode are copied
+into the same `T64HW02` SRAM payload before it is finalized. `PI_BLOCK` and
+`PI_DECODE_SLABS` rows include issue-to-completion tick distributions, total
+bytes, wall time, the RSP dispatch-through-drain overlap interval, checksums,
+and rates in milli-MB/s (decimal). That RSP interval includes time waiting for
+the PI transfer and is not standalone RSP service time. The
+PI transfer and wall rates distinguish cartridge ROM-to-RDRAM service from
+compute-plus-transfer time. The PI timing registers are read, not changed; the
+SummerCart64 firmware version still needs to be recorded manually. The VI
+framebuffer is held static during the controlled sweeps and remains scanned
+out; the actual decoder run also uses its ordinary on-screen rendering.
+
+The 23.8 MiB/s microSD/USB loading figure is not treated as a PI result. Compare
+the measured physical cartridge-ROM PI rates against the 24.000 MB/s decimal
+planning case. Ares can check ROM execution and save integrity, but only a
+physical N64 + SummerCart64 run can establish whether that planning case is
+usable. Export the raw 32 KiB SRAM image and use the extractor above.
+
 ## Native macOS build
 
 The build uses the native macOS/arm64 libdragon SDK and MIPS toolchain; no x86 container is involved.

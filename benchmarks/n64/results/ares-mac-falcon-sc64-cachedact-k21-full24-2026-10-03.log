@@ -1,0 +1,261 @@
+Loaded cachedact_full24
+Vulkan Enabled: using paraLLEl-RDP
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=1,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+2026-10-03 21:45:52.506 ares[69485:8476809] Resizing output buffers to 1536, 1152
+T64BENCH,SMOL_INIT,ctx=160,max_prompt=19,heap_used=7063448,rdram=8388608
+T64BENCH,SMOL_PROMPT,index=1,tokens=14,label=What is gravity?
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+(prefill...)
+
+[run] tokens=0 last=0.0s
+T64BENCH,SMOL_PREFILL,n=14,total_ticks=1229033705,dma_ticks=10828556,rsp_ticks=384126459,epilogue_ticks=551431809,quant_ticks=56402073,attn_ticks=185971064,norm_act_ticks=26573611,rom_bytes=47657408,heap_used=7064480
+T64BENCH,FINE_EPI,n=14,inval=8490232,dots=0,meta=0,fma=0,store=0
+T64BENCH,FINE_MAMBA,n=14,prep=86971125,scan=29779547,gate=24266756
+T64BENCH,FINE_ATTN,n=14,rope=5168592,dots=17918919,softmax=925889,reduce=18465702
+T64BENCH,FINE_PI,n=14,wait=10581884,dma_raw=120716698
+T64BENCH,PI_ROOFLINE_STEP,n=14,desc_issued=233,bytes_issued=47628288,desc_completed=232,bytes_completed=47139840,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=1122564429,dma_ticks=119479447
+T64BENCH,PI_ROOFLINE,n=14,desc_issued=233,bytes_issued=47628288,desc_completed=232,bytes_completed=47139840,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=1122564429,dma_ticks=119479447
+T64BENCH,PI_ROOFLINE_TOTAL,n=14,desc_issued=238,bytes_issued=48485376,desc_completed=237,bytes_completed=47996928,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=1122612327,dma_ticks=121651729
+T64BENCH,SMOL_PREFILL_HEAD,head_ticks=19659621
+T64BENCH,SMOL_TOKEN,n=0,id=5888,pos=14,logit_milli=1079,hex=4772
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gr
+
+[run] tokens=1 last=26.2s
+T64BENCH,SMOL_STEP,n=1,total_ticks=136596380,dma_ticks=32654974,rsp_ticks=31972874,epilogue_ticks=47926335,quant_ticks=3953119,attn_ticks=16706366,norm_act_ticks=1918485,rom_bytes=47999008,heap_used=7064680
+T64BENCH,FINE_EPI,n=1,inval=698302,dots=0,meta=0,fma=0,store=0
+T64BENCH,FINE_MAMBA,n=1,prep=6301232,scan=2136469,gate=1798742
+T64BENCH,FINE_ATTN,n=1,rope=298189,dots=2880507,softmax=306808,reduce=2794059
+T64BENCH,FINE_PI,n=1,wait=32636602,dma_raw=121678352
+T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21647879,dma_ticks=120441080
+T64BENCH,PI_ROOFLINE,n=1,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21647879,dma_ticks=120441080
+T64BENCH,PI_ROOFLINE_TOTAL,n=1,desc_issued=475,bytes_issued=96482304,desc_completed=474,bytes_completed=95993856,desc_consumed=474,bytes_consumed=95993856,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=1144260206,dma_ticks=243330060
+T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=116927165,head=19669215
+T64BENCH,SMOL_TOKEN,n=1,id=11224,pos=15,logit_milli=-330,hex=6176697479
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity
+
+[run] tokens=2 last=2.9s
+T64BENCH,SMOL_STEP,n=2,total_ticks=136606533,dma_ticks=31600523,rsp_ticks=31974924,epilogue_ticks=48636120,quant_ticks=3951465,attn_ticks=17060132,norm_act_ticks=1918219,rom_bytes=47999008,heap_used=7064680
+T64BENCH,FINE_EPI,n=2,inval=699636,dots=0,meta=0,fma=0,store=0
+T64BENCH,FINE_MAMBA,n=2,prep=6309133,scan=2137054,gate=1799405
+T64BENCH,FINE_ATTN,n=2,rope=301442,dots=3073938,softmax=166039,reduce=3078397
+T64BENCH,FINE_PI,n=2,wait=31582249,dma_raw=121678077
+T64BENCH,PI_ROOFLINE_STEP,n=2,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21716064,dma_ticks=120440798
+T64BENCH,PI_ROOFLINE,n=2,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=21716064,dma_ticks=120440798
+T64BENCH,PI_ROOFLINE_TOTAL,n=2,desc_issued=712,bytes_issued=144479232,desc_completed=711,bytes_completed=143990784,desc_consumed=711,bytes_consumed=143990784,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=1165976270,dma_ticks=365008130
+T64BENCH,SMOL_STEP_SPLIT,n=2,fwd=116938657,head=19667876
+T64BENCH,SMOL_TOKEN,n=2,id=860,pos=16,logit_milli=-897,hex=206973
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is
+
+[run] tokens=3 last=2.9s
+T64BENCH,SMOL_TOKEN,n=3,id=774,pos=17,logit_milli=-405,hex=2061
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a
+
+[run] tokens=4 last=2.9s
+T64BENCH,SMOL_TOKEN,n=4,id=10777,pos=18,logit_milli=-1098,hex=2066756e64616d656e74616c
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental
+
+[run] tokens=5 last=2.9s
+T64BENCH,SMOL_TOKEN,n=5,id=6132,pos=19,logit_milli=-471,hex=20666f726365
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force
+
+[run] tokens=6 last=2.9s
+T64BENCH,SMOL_TOKEN,n=6,id=813,pos=20,logit_milli=-1364,hex=206f66
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of
+
+[run] tokens=7 last=2.9s
+T64BENCH,SMOL_TOKEN,n=7,id=5604,pos=21,logit_milli=-4289,hex=206e6174757265
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re
+
+[run] tokens=8 last=2.9s
+T64BENCH,SMOL_TOKEN,n=8,id=535,pos=22,logit_milli=-3377,hex=2c
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re,
+
+[run] tokens=9 last=2.9s
+T64BENCH,SMOL_TOKEN,n=9,id=8777,pos=23,logit_milli=-7918,hex=20646973636f7665726564
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered
+
+[run] tokens=10 last=2.9s
+T64BENCH,SMOL_STEP,n=10,total_ticks=136595796,dma_ticks=29529343,rsp_ticks=31973324,epilogue_ticks=47932795,quant_ticks=3936774,attn_ticks=19837716,norm_act_ticks=1920292,rom_bytes=47999008,heap_used=7064680
+T64BENCH,FINE_EPI,n=10,inval=698443,dots=0,meta=0,fma=0,store=0
+T64BENCH,FINE_MAMBA,n=10,prep=6306668,scan=2137197,gate=1799017
+T64BENCH,FINE_ATTN,n=10,rope=372059,dots=4372726,softmax=243376,reduce=4424768
+T64BENCH,FINE_PI,n=10,wait=29511564,dma_raw=121670677
+T64BENCH,PI_ROOFLINE_STEP,n=10,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=22504387,dma_ticks=120433402
+T64BENCH,PI_ROOFLINE,n=10,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=22504387,dma_ticks=120433402
+T64BENCH,PI_ROOFLINE_TOTAL,n=10,desc_issued=2608,bytes_issued=528454656,desc_completed=2607,bytes_completed=527966208,desc_consumed=2607,bytes_consumed=527966208,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=1342023503,dma_ticks=1338394742
+T64BENCH,SMOL_STEP_SPLIT,n=10,fwd=116931695,head=19664101
+T64BENCH,SMOL_TOKEN,n=10,id=1009,pos=24,logit_milli=-217,hex=206279
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by
+
+[run] tokens=11 last=2.9s
+T64BENCH,SMOL_TOKEN,n=11,id=19368,pos=25,logit_milli=-1720,hex=20536972
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir
+
+[run] tokens=12 last=2.9s
+T64BENCH,SMOL_TOKEN,n=12,id=21093,pos=26,logit_milli=1825,hex=2048756d
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Hum
+
+[run] tokens=13 last=2.9s
+T64BENCH,SMOL_TOKEN,n=13,id=1280,pos=27,logit_milli=-2583,hex=7068
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humph
+
+[run] tokens=14 last=2.9s
+T64BENCH,SMOL_TOKEN,n=14,id=2495,pos=28,logit_milli=-7456,hex=72656c
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrel
+
+[run] tokens=15 last=2.9s
+T64BENCH,SMOL_TOKEN,n=15,id=782,pos=29,logit_milli=-5390,hex=6c65
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle
+
+[run] tokens=16 last=2.9s
+T64BENCH,SMOL_TOKEN,n=16,id=813,pos=30,logit_milli=-6156,hex=206f66
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of
+
+[run] tokens=17 last=3.0s
+T64BENCH,SMOL_TOKEN,n=17,id=32106,pos=31,logit_milli=1780,hex=2050617363616c
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal
+
+[run] tokens=18 last=3.0s
+T64BENCH,SMOL_TOKEN,n=18,id=809,pos=32,logit_milli=-208,hex=20696e
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal in
+
+[run] tokens=19 last=3.0s
+T64BENCH,SMOL_TOKEN,n=19,id=784,pos=33,logit_milli=1557,hex=20746865
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal in the
+
+[run] tokens=20 last=3.0s
+T64BENCH,SMOL_STEP,n=20,total_ticks=139401992,dma_ticks=28689242,rsp_ticks=31970807,epilogue_ticks=47959677,quant_ticks=3954078,attn_ticks=23438882,norm_act_ticks=1919355,rom_bytes=47999008,heap_used=7064680
+T64BENCH,FINE_EPI,n=20,inval=697908,dots=0,meta=0,fma=0,store=0
+T64BENCH,FINE_MAMBA,n=20,prep=6302099,scan=2136378,gate=1796783
+T64BENCH,FINE_ATTN,n=20,rope=375996,dots=5631679,softmax=322974,reduce=6690747
+T64BENCH,FINE_PI,n=20,wait=28670819,dma_raw=121682284
+T64BENCH,PI_ROOFLINE_STEP,n=20,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=26024081,dma_ticks=120444983
+T64BENCH,PI_ROOFLINE,n=20,desc_issued=237,bytes_issued=47996928,desc_completed=236,bytes_completed=47508480,desc_consumed=237,bytes_consumed=47996928,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=26024081,dma_ticks=120444983
+T64BENCH,PI_ROOFLINE_TOTAL,n=20,desc_issued=4978,bytes_issued=1008423936,desc_completed=4977,bytes_completed=1007935488,desc_consumed=4977,bytes_consumed=1007935488,desc_discarded=0,bytes_discarded=0,resets=0,idle_ticks=1583875381,dma_ticks=2555149265
+T64BENCH,SMOL_STEP_SPLIT,n=20,fwd=119730885,head=19671107
+T64BENCH,SMOL_TOKEN,n=20,id=4184,pos=34,logit_milli=1301,hex=206561726c79
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal in the early
+
+[run] tokens=21 last=3.0s
+T64BENCH,SMOL_TOKEN,n=21,id=731,pos=35,logit_milli=-2114,hex=20
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal in the early 
+
+[run] tokens=22 last=3.0s
+T64BENCH,SMOL_TOKEN,n=22,id=540,pos=36,logit_milli=415,hex=31
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal in the early 1
+
+[run] tokens=23 last=3.0s
+T64BENCH,SMOL_TOKEN,n=23,id=546,pos=37,logit_milli=3493,hex=37
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal in the early 17
+
+[run] tokens=24 last=3.0s
+T64BENCH,SMOL_TEXT_DONE,generated=24,prompt_tokens=14
+FALCON-H1-TINY-90M g64
+What is gravity?
+
+Gravity is a fundamental force of natu
+re, discovered by Sir Humphrelle of Pa
+scal in the early 17
+
+[done] tokens=24 last=3.0s
+T64BENCH,SMOL_RUN_DONE,1
+T64BENCH,FALCON_DECODER_DONE,1
+T64BENCH,DONE

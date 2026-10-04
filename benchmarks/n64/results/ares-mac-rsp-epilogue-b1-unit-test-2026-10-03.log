@@ -1,0 +1,24 @@
+Loaded test_rsp_epilogue_b1
+Vulkan Enabled: using paraLLEl-RDP
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=1,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+====================================================================
+ RSP SIMD Candidate B1 Epilogue Microcode Hardware Verification
+2026-10-03 21:58:23.402 ares[81614:8514605] Resizing output buffers to 1536, 1152
+ Target: VR4300 + RSP Vector Coprocessor (48-bit Accumulators)
+====================================================================
+
+--- Running Test Case: Single 8-Row Tile (rows=8, groups=8) (rows=8, groups=8) ---
+  RSP Epilogue completed in 2491 ticks (53.141333 us)
+  [PASS] All 8 rows bit-exact across 8 groups!
+--- Running Test Case: Dual Tile (rows=16, groups=12) (rows=16, groups=12) ---
+  RSP Epilogue completed in 3793 ticks (80.917333 us)
+  [PASS] All 16 rows bit-exact across 12 groups!
+--- Running Test Case: Full FFN Tile Block (rows=64, groups=22) (rows=64, groups=22) ---
+  RSP Epilogue completed in 17928 ticks (382.464000 us)
+  [PASS] All 64 rows bit-exact across 22 groups!
+
+====================================================================
+ [SUCCESS] ALL RSP B1 EPILOGUE HARDWARE UNIT TESTS PASSED!
+====================================================================
+T64BENCH,EPILOGUE_B1_TEST_DONE,1
+T64BENCH,DONE

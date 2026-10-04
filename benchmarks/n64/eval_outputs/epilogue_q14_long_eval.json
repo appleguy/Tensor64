@@ -1,0 +1,1130 @@
+{
+  "model": "Falcon-H1-Tiny-90M-Instruct",
+  "task": "epilogue_q14_long_continuation_eval",
+  "num_prompts": 8,
+  "tokens_per_prompt": 64,
+  "candidates": [
+    {
+      "id": "b1_row_ref",
+      "name": "Existing B1-Row (Reference)",
+      "desc": "RSP 48-bit accumulator with per-row block exponent",
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "prompt_label": "In 1945 Japan",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.004919,
+          "mean_rel_l2_64": 0.007822,
+          "mean_cosine_sim_64": 0.999964,
+          "max_abs_error": 1.090668,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and cultural developments. Here's an overview of key events and events in this era:\n\n### **1945 Economic and Trade Policies**\n- **Key Policies:** Japan"
+        },
+        {
+          "prompt_id": 1,
+          "prompt_label": "What is gravity?",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.010659,
+          "mean_rel_l2_64": 0.011446,
+          "mean_cosine_sim_64": 0.999901,
+          "max_abs_error": 1.505135,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17th century. It is the force that causes the weight of an object to exert a force on it. Here's a breakdown of the key concepts:\n\n1. **Weight on a Surface"
+        },
+        {
+          "prompt_id": 2,
+          "prompt_label": "Write a haiku about the sea.",
+          "token_agreement_24": 0.3333,
+          "token_agreement_64": 0.1250,
+          "first_divergence_token": 8,
+          "mean_rel_l2_24": 0.493718,
+          "mean_rel_l2_64": 0.800982,
+          "mean_cosine_sim_64": 0.620815,
+          "max_abs_error": 210.485901,
+          "text": "To craft a haiku that captively describes the sea, I'll focus on the serene and serene essence of the ocean, the constant pulse of the sea, and the warmth beneath the water. Here's a simple yet evocative piece of poetry:\n\n**A Sea of whis"
+        },
+        {
+          "prompt_id": 3,
+          "prompt_label": "Name three primary colors.",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 0.7656,
+          "first_divergence_token": 49,
+          "mean_rel_l2_24": 0.012040,
+          "mean_rel_l2_64": 0.229725,
+          "mean_cosine_sim_64": 0.883200,
+          "max_abs_error": 210.485901,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **Green**\n\nThese colors are fundamental in the visual arts and are used to create a wide range of colors and designs."
+        },
+        {
+          "prompt_id": 4,
+          "prompt_label": "What is the Nintendo 64?",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 0.6875,
+          "first_divergence_token": 44,
+          "mean_rel_l2_24": 0.005140,
+          "mean_rel_l2_64": 0.353779,
+          "mean_cosine_sim_64": 0.859536,
+          "max_abs_error": 215.608337,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1977 and is known for its robust features, including the Nintro-Fusion 3D keyboard, the Nintro-Fusion 3D graphics, and the Nint"
+        },
+        {
+          "prompt_id": 5,
+          "prompt_label": "The capital of France is",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 0.4375,
+          "first_divergence_token": 27,
+          "mean_rel_l2_24": 0.008745,
+          "mean_rel_l2_64": 0.551705,
+          "mean_cosine_sim_64": 0.738961,
+          "max_abs_error": 149.796097,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic center of France, located in the heart of France and is the cultural and economic heart of the country.\n\n### Key Points:\n1. **Capital**: The capital is the Ely"
+        },
+        {
+          "prompt_id": 6,
+          "prompt_label": "A B C D A B C D A B",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.007478,
+          "mean_rel_l2_64": 0.013958,
+          "mean_cosine_sim_64": 0.999868,
+          "max_abs_error": 3.702118,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x + 5 = 7x - 3 \\), we will follow a systematic approach to solve for \\( x \\).\n\n### Step-Step Breakdown:\n\n1. **"
+        },
+        {
+          "prompt_id": 7,
+          "prompt_label": "Explain fruit vs vegetable",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.007202,
+          "mean_rel_l2_64": 0.012582,
+          "mean_cosine_sim_64": 0.999893,
+          "max_abs_error": 3.702118,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and two sentences describe the difference between a fruit and a vegetable."
+        }
+      ],
+      "per_position_metrics": [
+        {
+          "position": 0,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.000757,
+          "mean_cosine_sim": 0.999999,
+          "mean_margin_diff": 0.003862
+        },
+        {
+          "position": 1,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.001453,
+          "mean_cosine_sim": 0.999999,
+          "mean_margin_diff": 0.006989
+        },
+        {
+          "position": 2,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.002324,
+          "mean_cosine_sim": 0.999997,
+          "mean_margin_diff": 0.010576
+        },
+        {
+          "position": 3,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.002870,
+          "mean_cosine_sim": 0.999995,
+          "mean_margin_diff": 0.016894
+        },
+        {
+          "position": 4,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.003957,
+          "mean_cosine_sim": 0.999990,
+          "mean_margin_diff": 0.025126
+        },
+        {
+          "position": 5,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.004987,
+          "mean_cosine_sim": 0.999985,
+          "mean_margin_diff": 0.028488
+        },
+        {
+          "position": 6,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.004412,
+          "mean_cosine_sim": 0.999990,
+          "mean_margin_diff": 0.011610
+        },
+        {
+          "position": 7,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.005863,
+          "mean_cosine_sim": 0.999975,
+          "mean_margin_diff": 0.042110
+        },
+        {
+          "position": 8,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.004598,
+          "mean_cosine_sim": 0.999989,
+          "mean_margin_diff": 0.037994
+        },
+        {
+          "position": 9,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.131451,
+          "mean_cosine_sim": 0.906976,
+          "mean_margin_diff": 0.431584
+        },
+        {
+          "position": 10,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.110593,
+          "mean_cosine_sim": 0.951334,
+          "mean_margin_diff": 0.544127
+        },
+        {
+          "position": 11,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.109423,
+          "mean_cosine_sim": 0.966960,
+          "mean_margin_diff": 0.252985
+        },
+        {
+          "position": 12,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.080512,
+          "mean_cosine_sim": 0.979504,
+          "mean_margin_diff": 0.168903
+        },
+        {
+          "position": 13,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.101715,
+          "mean_cosine_sim": 0.965280,
+          "mean_margin_diff": 0.482968
+        },
+        {
+          "position": 14,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.083697,
+          "mean_cosine_sim": 0.974900,
+          "mean_margin_diff": 0.197291
+        },
+        {
+          "position": 15,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.100907,
+          "mean_cosine_sim": 0.964725,
+          "mean_margin_diff": 0.324909
+        },
+        {
+          "position": 16,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.140204,
+          "mean_cosine_sim": 0.952221,
+          "mean_margin_diff": 0.947993
+        },
+        {
+          "position": 17,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.132884,
+          "mean_cosine_sim": 0.940802,
+          "mean_margin_diff": 2.020575
+        },
+        {
+          "position": 18,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.114061,
+          "mean_cosine_sim": 0.947286,
+          "mean_margin_diff": 1.434290
+        },
+        {
+          "position": 19,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.127313,
+          "mean_cosine_sim": 0.960700,
+          "mean_margin_diff": 1.238614
+        },
+        {
+          "position": 20,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.078913,
+          "mean_cosine_sim": 0.982025,
+          "mean_margin_diff": 0.211802
+        },
+        {
+          "position": 21,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.157878,
+          "mean_cosine_sim": 0.880312,
+          "mean_margin_diff": 0.044889
+        },
+        {
+          "position": 22,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.076905,
+          "mean_cosine_sim": 0.982065,
+          "mean_margin_diff": 0.325455
+        },
+        {
+          "position": 23,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.072028,
+          "mean_cosine_sim": 0.985214,
+          "mean_margin_diff": 0.177773
+        },
+        {
+          "position": 24,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.151114,
+          "mean_cosine_sim": 0.899411,
+          "mean_margin_diff": 0.110788
+        },
+        {
+          "position": 25,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.124834,
+          "mean_cosine_sim": 0.964731,
+          "mean_margin_diff": 0.355431
+        },
+        {
+          "position": 26,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.105416,
+          "mean_cosine_sim": 0.963359,
+          "mean_margin_diff": 0.122741
+        },
+        {
+          "position": 27,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.089444,
+          "mean_cosine_sim": 0.975090,
+          "mean_margin_diff": 0.595750
+        },
+        {
+          "position": 28,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.187599,
+          "mean_cosine_sim": 0.942702,
+          "mean_margin_diff": 0.377016
+        },
+        {
+          "position": 29,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.221511,
+          "mean_cosine_sim": 0.904781,
+          "mean_margin_diff": 0.995882
+        },
+        {
+          "position": 30,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.251727,
+          "mean_cosine_sim": 0.870021,
+          "mean_margin_diff": 1.079333
+        },
+        {
+          "position": 31,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.267435,
+          "mean_cosine_sim": 0.871847,
+          "mean_margin_diff": 1.007079
+        },
+        {
+          "position": 32,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.316126,
+          "mean_cosine_sim": 0.860386,
+          "mean_margin_diff": 1.027494
+        },
+        {
+          "position": 33,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.255380,
+          "mean_cosine_sim": 0.858953,
+          "mean_margin_diff": 1.309361
+        },
+        {
+          "position": 34,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.227946,
+          "mean_cosine_sim": 0.896993,
+          "mean_margin_diff": 0.187242
+        },
+        {
+          "position": 35,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.263008,
+          "mean_cosine_sim": 0.876869,
+          "mean_margin_diff": 1.096925
+        },
+        {
+          "position": 36,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.338786,
+          "mean_cosine_sim": 0.844333,
+          "mean_margin_diff": 1.191001
+        },
+        {
+          "position": 37,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.379049,
+          "mean_cosine_sim": 0.823429,
+          "mean_margin_diff": 0.710701
+        },
+        {
+          "position": 38,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.245571,
+          "mean_cosine_sim": 0.902347,
+          "mean_margin_diff": 0.986162
+        },
+        {
+          "position": 39,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.242353,
+          "mean_cosine_sim": 0.884740,
+          "mean_margin_diff": 0.150736
+        },
+        {
+          "position": 40,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.318180,
+          "mean_cosine_sim": 0.849558,
+          "mean_margin_diff": 1.722843
+        },
+        {
+          "position": 41,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.314263,
+          "mean_cosine_sim": 0.806390,
+          "mean_margin_diff": 1.280419
+        },
+        {
+          "position": 42,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.310852,
+          "mean_cosine_sim": 0.840664,
+          "mean_margin_diff": 0.728965
+        },
+        {
+          "position": 43,
+          "token_agreement": 0.7500,
+          "mean_rel_l2": 0.286462,
+          "mean_cosine_sim": 0.861133,
+          "mean_margin_diff": 0.165119
+        },
+        {
+          "position": 44,
+          "token_agreement": 0.6250,
+          "mean_rel_l2": 0.221179,
+          "mean_cosine_sim": 0.896040,
+          "mean_margin_diff": 0.770937
+        },
+        {
+          "position": 45,
+          "token_agreement": 0.6250,
+          "mean_rel_l2": 0.237388,
+          "mean_cosine_sim": 0.928345,
+          "mean_margin_diff": 0.884333
+        },
+        {
+          "position": 46,
+          "token_agreement": 0.6250,
+          "mean_rel_l2": 0.338197,
+          "mean_cosine_sim": 0.883458,
+          "mean_margin_diff": 0.611679
+        },
+        {
+          "position": 47,
+          "token_agreement": 0.6250,
+          "mean_rel_l2": 0.333163,
+          "mean_cosine_sim": 0.872833,
+          "mean_margin_diff": 1.071454
+        },
+        {
+          "position": 48,
+          "token_agreement": 0.6250,
+          "mean_rel_l2": 0.382234,
+          "mean_cosine_sim": 0.820703,
+          "mean_margin_diff": 0.913994
+        },
+        {
+          "position": 49,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.604687,
+          "mean_cosine_sim": 0.728030,
+          "mean_margin_diff": 0.998386
+        },
+        {
+          "position": 50,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.462332,
+          "mean_cosine_sim": 0.794100,
+          "mean_margin_diff": 1.606469
+        },
+        {
+          "position": 51,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.499376,
+          "mean_cosine_sim": 0.755880,
+          "mean_margin_diff": 2.638762
+        },
+        {
+          "position": 52,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.529103,
+          "mean_cosine_sim": 0.690144,
+          "mean_margin_diff": 0.923771
+        },
+        {
+          "position": 53,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.550106,
+          "mean_cosine_sim": 0.642709,
+          "mean_margin_diff": 3.120278
+        },
+        {
+          "position": 54,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.621946,
+          "mean_cosine_sim": 0.792291,
+          "mean_margin_diff": 3.726511
+        },
+        {
+          "position": 55,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.715657,
+          "mean_cosine_sim": 0.695806,
+          "mean_margin_diff": 1.627764
+        },
+        {
+          "position": 56,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.443798,
+          "mean_cosine_sim": 0.798626,
+          "mean_margin_diff": 2.523962
+        },
+        {
+          "position": 57,
+          "token_agreement": 0.6250,
+          "mean_rel_l2": 0.465071,
+          "mean_cosine_sim": 0.822319,
+          "mean_margin_diff": 2.146295
+        },
+        {
+          "position": 58,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.507219,
+          "mean_cosine_sim": 0.786160,
+          "mean_margin_diff": 4.431306
+        },
+        {
+          "position": 59,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.490021,
+          "mean_cosine_sim": 0.750191,
+          "mean_margin_diff": 2.155348
+        },
+        {
+          "position": 60,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.536785,
+          "mean_cosine_sim": 0.702573,
+          "mean_margin_diff": 1.955011
+        },
+        {
+          "position": 61,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.502816,
+          "mean_cosine_sim": 0.784664,
+          "mean_margin_diff": 2.819265
+        },
+        {
+          "position": 62,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.415904,
+          "mean_cosine_sim": 0.837321,
+          "mean_margin_diff": 1.548141
+        },
+        {
+          "position": 63,
+          "token_agreement": 0.5000,
+          "mean_rel_l2": 0.452245,
+          "mean_cosine_sim": 0.796955,
+          "mean_margin_diff": 2.014071
+        }
+      ],
+      "summary": {
+        "token_agreement_24": 0.9167,
+        "token_agreement_64": 0.7520,
+        "mean_rel_l2_24": 0.068738,
+        "mean_rel_l2_64": 0.247750,
+        "mean_cosine_sim_64": 0.887767,
+        "max_abs_error": 215.608337
+      }
+    },
+    {
+      "id": "b1_q14_tile",
+      "name": "B1-Q14-Tile",
+      "desc": "Per-8-row tile Q14 quantized scale and bias coefficients",
+      "prompts": [
+        {
+          "prompt_id": 0,
+          "prompt_label": "In 1945 Japan",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.004871,
+          "mean_rel_l2_64": 0.006876,
+          "mean_cosine_sim_64": 0.999973,
+          "max_abs_error": 1.090813,
+          "text": "In 1945, Japan was a pivotal period in global history, marked by significant political, economic, and cultural developments. Here's an overview of key events and events in this era:\n\n### **1945 Economic and Trade Policies**\n- **Key Policies:** Japan"
+        },
+        {
+          "prompt_id": 1,
+          "prompt_label": "What is gravity?",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 0.5312,
+          "first_divergence_token": 34,
+          "mean_rel_l2_24": 0.015872,
+          "mean_rel_l2_64": 0.465811,
+          "mean_cosine_sim_64": 0.767915,
+          "max_abs_error": 153.528107,
+          "text": "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17th century. It is the force that causes the gravitational pull on two bodies by the immense mass of their celestial bodies. Here's a breakdown of key concepts related to gravity:\n\n### Key"
+        },
+        {
+          "prompt_id": 2,
+          "prompt_label": "Write a haiku about the sea.",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.004147,
+          "mean_rel_l2_64": 0.006519,
+          "mean_cosine_sim_64": 0.999975,
+          "max_abs_error": 1.024551,
+          "text": "To craft a haiku that captures the essence of the sea, let's focus on the raw, fluid nature of the water. Here's a simple yet evocative piece:\n\n**Ancient Sea Reflection**\n\n**Ancient Sea Reflection**\n\nIn the heart of the sea, where the"
+        },
+        {
+          "prompt_id": 3,
+          "prompt_label": "Name three primary colors.",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.009647,
+          "mean_rel_l2_64": 0.009696,
+          "mean_cosine_sim_64": 0.999949,
+          "max_abs_error": 1.524651,
+          "text": "Three primary colors are:\n\n1. **Red**\n2. **Blue**\n3. **Green**\n\nThese colors are fundamental in the visual arts and are used to create a wide range of colors and designs."
+        },
+        {
+          "prompt_id": 4,
+          "prompt_label": "What is the Nintendo 64?",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.005088,
+          "mean_rel_l2_64": 0.007506,
+          "mean_cosine_sim_64": 0.999964,
+          "max_abs_error": 2.650551,
+          "text": "The Nintendo 64 is a console console developed by Nintroco. It was released in 1977 and is known for its robust features, including the Nintro-Fusion 64. Here are key details about the Nintro-Fusion 64:\n\n"
+        },
+        {
+          "prompt_id": 5,
+          "prompt_label": "The capital of France is",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.008889,
+          "mean_rel_l2_64": 0.009016,
+          "mean_cosine_sim_64": 0.999952,
+          "max_abs_error": 1.734604,
+          "text": "The capital of France is Paris, also known as the Elysee. It is the political, cultural, and economic center of France and is a key site for both public and private life.\n\n### Key Points about the Capital of France:\n\n1. **Historical Context**: Paris was founded in 1"
+        },
+        {
+          "prompt_id": 6,
+          "prompt_label": "A B C D A B C D A B",
+          "token_agreement_24": 1.0000,
+          "token_agreement_64": 1.0000,
+          "first_divergence_token": -1,
+          "mean_rel_l2_24": 0.006395,
+          "mean_rel_l2_64": 0.011190,
+          "mean_cosine_sim_64": 0.999923,
+          "max_abs_error": 4.407745,
+          "text": "To solve the problem of determining the value of \\( x \\) in the equation \\( 2x + 5 = 7x - 3 \\), we will follow a systematic approach to solve for \\( x \\).\n\n### Step-Step Breakdown:\n\n1. **"
+        },
+        {
+          "prompt_id": 7,
+          "prompt_label": "Explain fruit vs vegetable",
+          "token_agreement_24": 0.6667,
+          "token_agreement_64": 0.7969,
+          "first_divergence_token": 16,
+          "mean_rel_l2_24": 0.198404,
+          "mean_rel_l2_64": 0.150513,
+          "mean_cosine_sim_64": 0.945282,
+          "max_abs_error": 121.587143,
+          "text": "A fruit is a type of vegetable, a vegetable is a food item, and a fruit is a specific type of vegetable."
+        }
+      ],
+      "per_position_metrics": [
+        {
+          "position": 0,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.000996,
+          "mean_cosine_sim": 0.999999,
+          "mean_margin_diff": 0.007155
+        },
+        {
+          "position": 1,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.001428,
+          "mean_cosine_sim": 0.999999,
+          "mean_margin_diff": 0.010174
+        },
+        {
+          "position": 2,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.002478,
+          "mean_cosine_sim": 0.999996,
+          "mean_margin_diff": 0.008239
+        },
+        {
+          "position": 3,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.003049,
+          "mean_cosine_sim": 0.999995,
+          "mean_margin_diff": 0.011928
+        },
+        {
+          "position": 4,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.005140,
+          "mean_cosine_sim": 0.999980,
+          "mean_margin_diff": 0.035443
+        },
+        {
+          "position": 5,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.004821,
+          "mean_cosine_sim": 0.999987,
+          "mean_margin_diff": 0.029104
+        },
+        {
+          "position": 6,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.005787,
+          "mean_cosine_sim": 0.999979,
+          "mean_margin_diff": 0.020939
+        },
+        {
+          "position": 7,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.005102,
+          "mean_cosine_sim": 0.999983,
+          "mean_margin_diff": 0.033812
+        },
+        {
+          "position": 8,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.005007,
+          "mean_cosine_sim": 0.999985,
+          "mean_margin_diff": 0.014921
+        },
+        {
+          "position": 9,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.006269,
+          "mean_cosine_sim": 0.999978,
+          "mean_margin_diff": 0.035877
+        },
+        {
+          "position": 10,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.009004,
+          "mean_cosine_sim": 0.999944,
+          "mean_margin_diff": 0.046975
+        },
+        {
+          "position": 11,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.010619,
+          "mean_cosine_sim": 0.999929,
+          "mean_margin_diff": 0.040391
+        },
+        {
+          "position": 12,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.009098,
+          "mean_cosine_sim": 0.999945,
+          "mean_margin_diff": 0.034778
+        },
+        {
+          "position": 13,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.009622,
+          "mean_cosine_sim": 0.999945,
+          "mean_margin_diff": 0.068094
+        },
+        {
+          "position": 14,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.009096,
+          "mean_cosine_sim": 0.999945,
+          "mean_margin_diff": 0.066700
+        },
+        {
+          "position": 15,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.010396,
+          "mean_cosine_sim": 0.999928,
+          "mean_margin_diff": 0.049682
+        },
+        {
+          "position": 16,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.013253,
+          "mean_cosine_sim": 0.999864,
+          "mean_margin_diff": 0.065628
+        },
+        {
+          "position": 17,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.092572,
+          "mean_cosine_sim": 0.975575,
+          "mean_margin_diff": 0.678403
+        },
+        {
+          "position": 18,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.085249,
+          "mean_cosine_sim": 0.974566,
+          "mean_margin_diff": 0.471807
+        },
+        {
+          "position": 19,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.080447,
+          "mean_cosine_sim": 0.981218,
+          "mean_margin_diff": 0.145630
+        },
+        {
+          "position": 20,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.103445,
+          "mean_cosine_sim": 0.976149,
+          "mean_margin_diff": 0.411708
+        },
+        {
+          "position": 21,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.131318,
+          "mean_cosine_sim": 0.959968,
+          "mean_margin_diff": 0.353434
+        },
+        {
+          "position": 22,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.084432,
+          "mean_cosine_sim": 0.976342,
+          "mean_margin_diff": 0.722208
+        },
+        {
+          "position": 23,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.071315,
+          "mean_cosine_sim": 0.984827,
+          "mean_margin_diff": 1.111623
+        },
+        {
+          "position": 24,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.093068,
+          "mean_cosine_sim": 0.980930,
+          "mean_margin_diff": 0.738819
+        },
+        {
+          "position": 25,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.113120,
+          "mean_cosine_sim": 0.963544,
+          "mean_margin_diff": 0.466857
+        },
+        {
+          "position": 26,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.144323,
+          "mean_cosine_sim": 0.917014,
+          "mean_margin_diff": 0.975744
+        },
+        {
+          "position": 27,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.119964,
+          "mean_cosine_sim": 0.932620,
+          "mean_margin_diff": 0.775184
+        },
+        {
+          "position": 28,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.119646,
+          "mean_cosine_sim": 0.939308,
+          "mean_margin_diff": 0.298058
+        },
+        {
+          "position": 29,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.010049,
+          "mean_cosine_sim": 0.999941,
+          "mean_margin_diff": 0.035908
+        },
+        {
+          "position": 30,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.010389,
+          "mean_cosine_sim": 0.999936,
+          "mean_margin_diff": 0.068661
+        },
+        {
+          "position": 31,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.011754,
+          "mean_cosine_sim": 0.999913,
+          "mean_margin_diff": 0.074434
+        },
+        {
+          "position": 32,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.010457,
+          "mean_cosine_sim": 0.999933,
+          "mean_margin_diff": 0.088053
+        },
+        {
+          "position": 33,
+          "token_agreement": 1.0000,
+          "mean_rel_l2": 0.014872,
+          "mean_cosine_sim": 0.999801,
+          "mean_margin_diff": 0.080028
+        },
+        {
+          "position": 34,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.012001,
+          "mean_cosine_sim": 0.999902,
+          "mean_margin_diff": 0.147564
+        },
+        {
+          "position": 35,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.126680,
+          "mean_cosine_sim": 0.948629,
+          "mean_margin_diff": 0.541455
+        },
+        {
+          "position": 36,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.137384,
+          "mean_cosine_sim": 0.938194,
+          "mean_margin_diff": 0.449498
+        },
+        {
+          "position": 37,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.119037,
+          "mean_cosine_sim": 0.945601,
+          "mean_margin_diff": 1.532708
+        },
+        {
+          "position": 38,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.146958,
+          "mean_cosine_sim": 0.932566,
+          "mean_margin_diff": 0.062797
+        },
+        {
+          "position": 39,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.126701,
+          "mean_cosine_sim": 0.939810,
+          "mean_margin_diff": 0.201800
+        },
+        {
+          "position": 40,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.114806,
+          "mean_cosine_sim": 0.949288,
+          "mean_margin_diff": 0.674616
+        },
+        {
+          "position": 41,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.109790,
+          "mean_cosine_sim": 0.951409,
+          "mean_margin_diff": 0.141217
+        },
+        {
+          "position": 42,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.138053,
+          "mean_cosine_sim": 0.932717,
+          "mean_margin_diff": 0.046866
+        },
+        {
+          "position": 43,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.137603,
+          "mean_cosine_sim": 0.935442,
+          "mean_margin_diff": 0.320527
+        },
+        {
+          "position": 44,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.145010,
+          "mean_cosine_sim": 0.925465,
+          "mean_margin_diff": 0.140523
+        },
+        {
+          "position": 45,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.148131,
+          "mean_cosine_sim": 0.912579,
+          "mean_margin_diff": 0.351089
+        },
+        {
+          "position": 46,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.152893,
+          "mean_cosine_sim": 0.887242,
+          "mean_margin_diff": 1.000538
+        },
+        {
+          "position": 47,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.154954,
+          "mean_cosine_sim": 0.914334,
+          "mean_margin_diff": 0.916697
+        },
+        {
+          "position": 48,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.147956,
+          "mean_cosine_sim": 0.931159,
+          "mean_margin_diff": 0.150539
+        },
+        {
+          "position": 49,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.155738,
+          "mean_cosine_sim": 0.930136,
+          "mean_margin_diff": 0.391640
+        },
+        {
+          "position": 50,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.147467,
+          "mean_cosine_sim": 0.947492,
+          "mean_margin_diff": 0.226328
+        },
+        {
+          "position": 51,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.118253,
+          "mean_cosine_sim": 0.942868,
+          "mean_margin_diff": 1.510704
+        },
+        {
+          "position": 52,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.111973,
+          "mean_cosine_sim": 0.957366,
+          "mean_margin_diff": 0.951813
+        },
+        {
+          "position": 53,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.127773,
+          "mean_cosine_sim": 0.946611,
+          "mean_margin_diff": 0.142064
+        },
+        {
+          "position": 54,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.102456,
+          "mean_cosine_sim": 0.959957,
+          "mean_margin_diff": 0.074484
+        },
+        {
+          "position": 55,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.147144,
+          "mean_cosine_sim": 0.958245,
+          "mean_margin_diff": 1.782452
+        },
+        {
+          "position": 56,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.153751,
+          "mean_cosine_sim": 0.918503,
+          "mean_margin_diff": 0.291435
+        },
+        {
+          "position": 57,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.185939,
+          "mean_cosine_sim": 0.921679,
+          "mean_margin_diff": 2.087126
+        },
+        {
+          "position": 58,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.116726,
+          "mean_cosine_sim": 0.941487,
+          "mean_margin_diff": 1.121630
+        },
+        {
+          "position": 59,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.126669,
+          "mean_cosine_sim": 0.941346,
+          "mean_margin_diff": 0.860581
+        },
+        {
+          "position": 60,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.118803,
+          "mean_cosine_sim": 0.943818,
+          "mean_margin_diff": 0.714814
+        },
+        {
+          "position": 61,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.124824,
+          "mean_cosine_sim": 0.942294,
+          "mean_margin_diff": 1.535585
+        },
+        {
+          "position": 62,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.149232,
+          "mean_cosine_sim": 0.908503,
+          "mean_margin_diff": 0.177422
+        },
+        {
+          "position": 63,
+          "token_agreement": 0.8750,
+          "mean_rel_l2": 0.124720,
+          "mean_cosine_sim": 0.937850,
+          "mean_margin_diff": 0.156857
+        }
+      ],
+      "summary": {
+        "token_agreement_24": 0.9583,
+        "token_agreement_64": 0.9160,
+        "mean_rel_l2_24": 0.031664,
+        "mean_rel_l2_64": 0.083391,
+        "mean_cosine_sim_64": 0.964117,
+        "max_abs_error": 153.528107
+      }
+    }
+  ]
+}
