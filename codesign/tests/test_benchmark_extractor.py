@@ -86,6 +86,52 @@ def schema17_payload(
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def schema18_pi_research_payload(*, fail_case: bool = False) -> bytes:
+    rows = [
+        "META,schema=18,kind=pi_research,research_revision=1,"
+        "scope=rdram_destination_edge,ticks_per_sec=46875000",
+    ]
+    sizes = (32, 64, 128, 256, 512, 1024)
+    placements = (
+        ("within_2k", 0x100, None),
+        ("ends_at_0x800", None, 0),
+        ("cross_8", None, 8),
+        ("cross_16", None, 16),
+    )
+    case_index = 0
+    for size in sizes:
+        for placement, fixed_start, end_mod in placements:
+            if fixed_start is not None:
+                dst_mod = fixed_start
+                dst_end = fixed_start + size
+            else:
+                dst_end = end_mod
+                dst_mod = (0x800 + dst_end - size) & 0x7FF
+            bad = fail_case and case_index == 0
+            rows.append(
+                "PI_RDRAM_EDGE,"
+                f"placement={placement},bytes={size},source_off=16896,"
+                "source_mod_2k=512,"
+                f"dst_mod_2k={dst_mod},dst_end_mod_2k={dst_end},"
+                "expected_crc=12345678,observed_crc=12345678,"
+                f"mismatch_bytes={1 if bad else 0},"
+                "first_mismatch=4294967295,"
+                f"pre_guard_changes=0,post_guard_changes=0,dma_ok=1,"
+                f"match={0 if bad else 1},"
+                f"raw_start_counter={1000 + case_index * 100},"
+                f"raw_issue_counter={1002 + case_index * 100},"
+                f"raw_end_counter={1100 + case_index * 100}"
+            )
+            case_index += 1
+    rows.extend((
+        "STATUS,pi_research_destination_edge,passed",
+        "STATUS,pi_research,passed",
+        "T64BENCH,PI_RESEARCH_DONE,1",
+        "T64BENCH,DONE",
+    ))
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 def falcon_verify_payload(
     *,
     generated: int = 24,
@@ -147,6 +193,19 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "token_count is not 24"):
             EXTRACTOR.parse_payload(
                 falcon_verify_payload(output_tokens=23), EXTRACTOR.DONE
+            )
+
+    def test_complete_pi_research_revision1_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema18_pi_research_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 18)
+        self.assertEqual(text.count("PI_RDRAM_EDGE,"), 24)
+
+    def test_pi_research_rejects_failing_destination_edge_case(self):
+        with self.assertRaisesRegex(ValueError, "failing PI_RDRAM_EDGE"):
+            EXTRACTOR.parse_payload(
+                schema18_pi_research_payload(fail_case=True), EXTRACTOR.DONE
             )
 
     def test_complete_cost_primitive_payload_validates(self):

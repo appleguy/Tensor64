@@ -122,6 +122,20 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
             out["pi_issue_to_observed_completion_upper_ticks"] = _parse_int(
                 raw["pi_upper_ticks"]
             )
+    elif tag == "PI_RDRAM_EDGE":
+        for source, target in {
+            "bytes": "pi_bytes_issued",
+            "source_mod_2k": "pi_source_mod_2k",
+            "dst_mod_2k": "rdram_destination_mod_2k",
+            "dst_end_mod_2k": "rdram_destination_end_mod_2k",
+            "mismatch_bytes": "data_mismatch_bytes",
+            "pre_guard_changes": "pre_guard_changes",
+            "post_guard_changes": "post_guard_changes",
+            "dma_ok": "dma_ok",
+            "match": "correctness_match",
+        }.items():
+            if source in raw:
+                out[target] = _parse_int(raw[source])
     elif tag == "PI_FRONTIER":
         if "bytes" in raw:
             out["pi_bytes_issued"] = _parse_int(raw["bytes"])

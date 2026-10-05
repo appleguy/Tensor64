@@ -356,6 +356,38 @@ class TelemetryTests(unittest.TestCase):
                 ticks_per_second=46_875_000,
             )
 
+    def test_pi_rdram_edge_normalizes_correctness_and_raw_count_interval(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        row = (
+            "PI_RDRAM_EDGE,placement=cross_8,bytes=256,source_off=16896,"
+            "source_mod_2k=512,dst_mod_2k=1800,dst_end_mod_2k=8,"
+            "expected_crc=9ddfe00d,observed_crc=9ddfe00d,"
+            "mismatch_bytes=0,first_mismatch=4294967295,"
+            "pre_guard_changes=0,post_guard_changes=0,dma_ok=1,match=1,"
+            "raw_start_counter=100,raw_issue_counter=103,raw_end_counter=200"
+        )
+        record = ingest_telemetry_text(
+            row,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+        )[0]
+        self.assertEqual(record["measurements"]["pi_bytes_issued"], 256)
+        self.assertEqual(
+            record["measurements"]["rdram_destination_mod_2k"], 1800
+        )
+        self.assertEqual(record["measurements"]["data_mismatch_bytes"], 0)
+        self.assertEqual(record["measurements"]["correctness_match"], 1)
+        self.assertEqual(
+            record["counter_interval"]["wrap_safe_delta_ticks"], 100
+        )
+        self.assertEqual(
+            record["counter_interval"]["issue_to_end_delta_ticks"], 97
+        )
+
     def test_sp_dma_and_rsp_compute_are_normalized(self):
         sp = normalize_telemetry_line(
             "SP_DMA,direction=rdram_to_dmem,bytes=2048,sample=2,sp_ticks=77",

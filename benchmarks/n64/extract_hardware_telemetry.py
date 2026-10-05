@@ -48,6 +48,7 @@ RECORD_TAGS = {
     "UI_STATUS", "UI_STATUS_SUMMARY", "STATUS", "RECURRENT", "PACKED", "MOE", "ATTENTION", "FOOTPRINT",
     "FFN_TOPOLOGY", "LOOPED_DEPTH", "VOCAB_HEAD", "LOCAL_MIXER", "LINEAR_STATE", "MTP_VERIFY", "ARCH_MOTIF", "LAYER_ARCHETYPE", "RDRAM_TUNING", "RDRAM_TUNING_CANDIDATE", "RDRAM_TUNING_RESULT", "RDRAM_TUNING_FINAL", "RDRAM_TUNE_RAM", "RDRAM_TUNE_PI", "RDRAM_TUNE_OVERLAP", "RDRAM_TUNE_MODEL",
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
+    "PI_RDRAM_EDGE", "PI_RDRAM_EDGE_REFERENCE",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
     "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
@@ -171,6 +172,8 @@ def parse_payload(payload: bytes, marker: int):
     rdram_contention_cases = 0
     pi_sp_contention_cases = 0
     cost_primitive_samples = {kind: [] for kind in COST_PRIMITIVE_SEMANTICS}
+    pi_rdram_edge_cases = 0
+    pi_rdram_edge_failures = 0
     falcon_verify_results = []
     falcon_model_outputs = []
     falcon_text_done = []
@@ -225,7 +228,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -295,6 +298,17 @@ def parse_payload(payload: bytes, marker: int):
             rdram_tuning_results += 1
         elif tag == "PI_WATCHDOG" and len(fields) >= 2:
             watchdog_cases += 1
+        elif tag == "PI_RDRAM_EDGE":
+            pi_rdram_edge_cases += 1
+            attributes = _cost_row_attributes(fields[1:], line_number)
+            if (
+                attributes.get("match") != "1"
+                or attributes.get("dma_ok") != "1"
+                or attributes.get("pre_guard_changes") != "0"
+                or attributes.get("post_guard_changes") != "0"
+                or attributes.get("mismatch_bytes") != "0"
+            ):
+                pi_rdram_edge_failures += 1
 
     if not record_count:
         raise ValueError("payload has no telemetry records")
@@ -878,6 +892,30 @@ def parse_payload(payload: bytes, marker: int):
                         "complete combined schema-17 capture lacks "
                         "T64BENCH,RESOURCE_OVERLAP_DONE,1"
                     )
+        elif schema == 18:
+            required = {
+                ("pi_research_destination_edge", "passed"),
+                ("pi_research", "passed"),
+            }
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(
+                    f"complete schema-18 capture lacks passing statuses: {missing}"
+                )
+            if pi_rdram_edge_cases != 24:
+                raise ValueError(
+                    "complete schema-18 revision-1 capture requires exactly 24 "
+                    f"PI_RDRAM_EDGE cases; found {pi_rdram_edge_cases}"
+                )
+            if pi_rdram_edge_failures:
+                raise ValueError(
+                    "complete schema-18 capture contains failing PI_RDRAM_EDGE "
+                    f"cases: {pi_rdram_edge_failures}"
+                )
+            if ("PI_RESEARCH_DONE", "1") not in bench_events:
+                raise ValueError(
+                    "complete schema-18 capture lacks T64BENCH,PI_RESEARCH_DONE,1"
+                )
         elif schema == 14:
             required = {("pi_watchdog_selftest", "passed")}
             missing = sorted(required - statuses)

@@ -85,6 +85,9 @@
 #ifndef T64_MODEL_PI_CALIBRATION
 #define T64_MODEL_PI_CALIBRATION 0
 #endif
+#ifndef T64_MODEL_PI_RESEARCH
+#define T64_MODEL_PI_RESEARCH 0
+#endif
 #ifndef T64_PI_CALIBRATION_QUIET
 #define T64_PI_CALIBRATION_QUIET 1
 #endif
@@ -2359,6 +2362,13 @@ int main(void)
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
     for (;;) wait_ms(1000);
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_RESEARCH
+    t64_hwtelemetry_show_status("PI hardware research", 0, 0);
+    bool pi_research_ok = t64_pi_research_run(memory_expanded);
+    t64_hwtelemetry_logf("T64BENCH,PI_RESEARCH_DONE,%d\n",
+        pi_research_ok);
+    t64_hwtelemetry_flush(pi_research_ok);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_CALIBRATION
     t64_hwtelemetry_show_status("Raw PI calibration", 0, 0);
     bool pi_cal_ok = t64_pi_calibration_run(
