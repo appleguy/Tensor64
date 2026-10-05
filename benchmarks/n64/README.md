@@ -184,6 +184,24 @@ KV bytes and logical KV reread bytes. This is a target-side operator-cost probe,
 not a language-quality result and not a claim that the synthetic arithmetic is
 bit-identical to a future trained student's attention implementation.
 
+Physical telemetry builds can apply an explicit PI DOM1 profile immediately
+before the benchmark workload with `BENCH_PI_LAT`, `BENCH_PI_PWD`,
+`BENCH_PI_PGS`, and `BENCH_PI_RLS`. The defaults are `-1`, which leaves the
+boot/header-programmed field unchanged. When any field is requested, the ROM
+waits for PI idle, applies the requested values, reads the registers back, and
+records a `T64BENCH,PI_PROFILE` row before entering timed work. A readback
+mismatch makes the capture incomplete instead of silently labeling a run with
+the requested profile. For example, the currently qualified conservative
+high-throughput candidate is built as:
+
+```sh
+gmake -j4 BUILD_DIR="$HOME/n64build_codesign_pi57151"   MODEL_HARDWARE_TELEMETRY=1 MODEL_CODESIGN_PROBES=1 SC64_DEV_RELAUNCH=1   BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1
+```
+
+These flags are an experiment-control mechanism, not a portability claim: a PI
+tuple remains physical-console/cart evidence and must retain the checksum and
+stress qualification appropriate to that hardware.
+
 Run the portable oracle and quality/resource gates first, then the isolated N64
 probes, then a composed layer, and only then an end-to-end candidate. This keeps
 an attractive kernel score from hiding router overhead, recurrent drift, state
