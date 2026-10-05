@@ -17,6 +17,7 @@ ID_KINDS = frozenset({
     "kernel",
     "candidate",
     "mapping",
+    "plan",
     "plan_node",
     "hardware_profile",
     "calibration_revision",
