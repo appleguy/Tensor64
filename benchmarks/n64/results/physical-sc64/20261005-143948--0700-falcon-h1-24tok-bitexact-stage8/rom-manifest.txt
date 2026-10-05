@@ -1,0 +1,23 @@
+Tensor64 Falcon-H1 physical hardware verification build
+git_head=9edaf1f6902a32407a58642403de81f1474aa412
+working_tree_tracked_dirty=1
+decode_tokens=24
+prompt=1
+prompt_trunc=64
+hardware_telemetry=1
+status_indicator=1
+stall_diagnostics=0 (compact verification mode; durable decode checkpoints remain enabled)
+sc64_dev_relaunch=1
+crash_recovery=1 (via hardware telemetry + SC64 relaunch path)
+falcon_pi_qualify=1
+requested_pi=5/7/15/1 (runtime qualification required; fallback to boot profile)
+pinned_slabs=0
+falcon_ring=1 (source default)
+falcon_hardware_verify=1
+falcon_profile_all_steps=0
+falcon_fine_profile=1
+falcon_int16_mamba=1
+falcon_batch_epilogue=1
+model_sha256=4f52583b2d99187e1b6d5e0f7645a469d99e1230efd41927f0afbef256f00237
+rom_sha256=5071e507ccfc212e0ced4dba166f56b65888693fdae82a6f4f4fffb179a1de42
+console_upload_performed=0
