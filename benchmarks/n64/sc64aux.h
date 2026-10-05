@@ -16,6 +16,7 @@ typedef void (*sc64aux_halt_fn)(void);
 void sc64aux_init(sc64aux_halt_fn on_halt);
 uint32_t sc64aux_poll(void);
 int sc64aux_halted(void);
+int sc64aux_ready(void);
 void sc64aux_reboot(void) __attribute__((noreturn));
 void sc64aux_set_cic_seed(uint8_t seed);
 

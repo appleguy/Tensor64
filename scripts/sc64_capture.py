@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Capture a reproducible Tensor64 physical-N64 / SummerCart64 run bundle."""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import struct
+import subprocess
+import sys
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+DEFAULT_DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
+DEFAULT_EXTRACTOR = ROOT / "benchmarks/n64/extract_hardware_telemetry.py"
+DEFAULT_OUTPUT = ROOT / "benchmarks/n64/results/physical-sc64"
+CRASH_MAGIC = b"T64CRSH1"
+SRAM_BYTES = 32768
+
+
+def run(cmd: list[str], *, check: bool = False) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, check=check)
+
+
+def repo_guard() -> None:
+    cp = run([str(ROOT / "scripts/check_upstream_main_only.sh")])
+    if cp.returncode:
+        raise RuntimeError(
+            "repository main-only guard failed:\n" + cp.stdout + cp.stderr
+        )
+
+
+def is_repo_path(path: pathlib.Path) -> bool:
+    try:
+        path.expanduser().resolve().relative_to(ROOT)
+        return True
+    except ValueError:
+        return False
+
+
+def guard_repo_path(path: pathlib.Path) -> None:
+    if is_repo_path(path):
+        repo_guard()
+
+
+def repo_run(cmd: list[str], *, repo_op: bool = True) -> subprocess.CompletedProcess[str]:
+    if repo_op:
+        repo_guard()
+    return run(cmd)
+
+
+def sha256(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_process(path: pathlib.Path, cp: subprocess.CompletedProcess[str]) -> None:
+    guard_repo_path(path)
+    path.write_text(
+        f"$ {' '.join(cp.args)}\n"
+        f"exit={cp.returncode}\n\n"
+        f"--- stdout ---\n{cp.stdout}"
+        f"\n--- stderr ---\n{cp.stderr}",
+        encoding="utf-8",
+    )
+
+
+def parse_crash_epc(image: bytes) -> int | None:
+    if len(image) != SRAM_BYTES:
+        return None
+    crash = image[-64:]
+    if crash[:8] != CRASH_MAGIC:
+        return None
+    values = struct.unpack(">14I", crash[8:64])
+    return values[2]
+
+
+def sanitize_label(value: str) -> str:
+    value = re.sub(r"[^A-Za-z0-9._-]+", "-", value.strip()).strip("-")
+    return value or "capture"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--label", default="capture")
+    ap.add_argument("--output-root", type=pathlib.Path, default=DEFAULT_OUTPUT)
+    ap.add_argument("--deployer", type=pathlib.Path, default=DEFAULT_DEPLOYER)
+    ap.add_argument("--extractor", type=pathlib.Path, default=DEFAULT_EXTRACTOR)
+    ap.add_argument("--rom", type=pathlib.Path)
+    ap.add_argument("--elf", type=pathlib.Path)
+    ap.add_argument("--build-flags", default="")
+    ap.add_argument("--console-revision", default="")
+    ap.add_argument("--expansion-pak", default="")
+    ap.add_argument("--power-source", default="")
+    ap.add_argument("--notes", default="")
+    args = ap.parse_args()
+
+    # This script records repository provenance and therefore honors the same
+    # main-only guard used by the physical-development workflow.
+    try:
+        repo_guard()
+    except RuntimeError as exc:
+        sys.stderr.write(str(exc))
+        return 97
+
+    stamp = dt.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%z")
+    out = args.output_root / f"{stamp}-{sanitize_label(args.label)}"
+    guard_repo_path(out)
+    out.mkdir(parents=True, exist_ok=False)
+
+    commands: dict[str, subprocess.CompletedProcess[str]] = {}
+    deployer_repo = is_repo_path(args.deployer)
+    commands["sc64-list"] = repo_run(
+        [str(args.deployer), "list"], repo_op=deployer_repo)
+    commands["sc64-info-before"] = repo_run(
+        [str(args.deployer), "info"], repo_op=deployer_repo)
+    commands["sc64deployer-version"] = repo_run(
+        [str(args.deployer), "--version"], repo_op=deployer_repo)
+    commands["git-head"] = repo_run(["git", "rev-parse", "HEAD"])
+    commands["git-status"] = repo_run(["git", "status", "--porcelain=v1", "--branch"])
+    commands["git-diff-stat"] = repo_run(["git", "diff", "--stat"])
+    commands["host-sw-vers"] = run(["sw_vers"])
+    commands["host-uname"] = run(["uname", "-a"])
+
+    for name, cp in commands.items():
+        write_process(out / f"{name}.txt", cp)
+
+    raw = out / "telemetry.sav"
+    download = repo_run(
+        [str(args.deployer), "download", "save", str(raw)],
+        repo_op=deployer_repo or is_repo_path(raw),
+    )
+    write_process(out / "sc64-download-save.txt", download)
+
+    extract = None
+    telemetry = out / "telemetry.txt"
+    if download.returncode == 0 and raw.exists():
+        extract = repo_run([
+            sys.executable,
+            str(args.extractor),
+            str(raw),
+            "--allow-partial",
+            "-o",
+            str(telemetry),
+        ], repo_op=is_repo_path(args.extractor) or is_repo_path(raw)
+            or is_repo_path(telemetry))
+        write_process(out / "extractor.txt", extract)
+
+    info_after = repo_run(
+        [str(args.deployer), "info"], repo_op=deployer_repo)
+    write_process(out / "sc64-info-after.txt", info_after)
+
+    artifacts: dict[str, dict[str, object]] = {}
+    for kind, candidate in (("rom", args.rom), ("elf", args.elf)):
+        if candidate:
+            p = candidate.expanduser().resolve()
+            guard_repo_path(p)
+            exists = p.exists()
+            size = None
+            digest = None
+            if exists:
+                guard_repo_path(p)
+                size = p.stat().st_size
+                guard_repo_path(p)
+                digest = sha256(p)
+            artifacts[kind] = {
+                "path": str(p),
+                "exists": exists,
+                "size": size,
+                "sha256": digest,
+            }
+
+    symbolization: dict[str, object] | None = None
+    if raw.exists():
+        image = raw.read_bytes()
+        epc = parse_crash_epc(image)
+        if epc is not None:
+            symbolization = {"epc": f"0x{epc:08x}"}
+            elf = args.elf.expanduser().resolve() if args.elf else None
+            tool = shutil.which("mips64-elf-addr2line")
+            if tool is None:
+                n64_inst = os.environ.get("N64_INST")
+                if n64_inst:
+                    candidate = pathlib.Path(n64_inst) / "bin/mips64-elf-addr2line"
+                    if candidate.exists():
+                        tool = str(candidate)
+            elf_exists = False
+            if elf:
+                guard_repo_path(elf)
+                elf_exists = elf.exists()
+            if elf and elf_exists and tool:
+                cp = repo_run(
+                    [tool, "-e", str(elf), "-f", "-C", "-i", f"0x{epc:08x}"],
+                    repo_op=is_repo_path(elf),
+                )
+                write_process(out / "crash-symbolization.txt", cp)
+                symbolization["exit"] = cp.returncode
+                symbolization["text"] = cp.stdout.strip()
+
+    metadata = {
+        "captured_at": dt.datetime.now().astimezone().isoformat(),
+        "label": args.label,
+        "repository": str(ROOT),
+        "git_head": commands["git-head"].stdout.strip(),
+        "git_dirty": bool(commands["git-status"].stdout.strip().splitlines()[1:]),
+        "build_flags": args.build_flags,
+        "console_revision": args.console_revision,
+        "expansion_pak": args.expansion_pak,
+        "power_source": args.power_source,
+        "notes": args.notes,
+        "raw_sram": {
+            "path": raw.name,
+            "exists": raw.exists(),
+            "size": raw.stat().st_size if raw.exists() else None,
+            "sha256": sha256(raw) if raw.exists() else None,
+        },
+        "telemetry_extraction": {
+            "path": telemetry.name if telemetry.exists() else None,
+            "exit": extract.returncode if extract else None,
+            "complete": extract is not None and extract.returncode == 0,
+        },
+        "artifacts": artifacts,
+        "crash_symbolization": symbolization,
+        "environment_files": sorted(p.name for p in out.glob("*.txt")),
+    }
+    metadata_path = out / "metadata.json"
+    guard_repo_path(metadata_path)
+    metadata_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
+    print(out)
+
+    if download.returncode != 0:
+        return download.returncode
+    # A partial/incomplete benchmark is still a successfully captured bundle.
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
