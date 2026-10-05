@@ -30,6 +30,24 @@
 
 #define ARRAY_COUNT(x) (sizeof(x) / sizeof((x)[0]))
 
+#define PI_PROBE_ASSET "pi_blob.bin"
+#define T64_PI_DRAM_REG (*(volatile uint32_t *)UINT32_C(0xA4600000))
+#define T64_PI_CART_REG (*(volatile uint32_t *)UINT32_C(0xA4600004))
+#define T64_PI_WR_LEN_REG (*(volatile uint32_t *)UINT32_C(0xA460000C))
+#define T64_PI_STATUS_REG (*(volatile uint32_t *)UINT32_C(0xA4600010))
+
+typedef struct {
+    uint32_t bytes;
+    uint32_t offset;
+    uint32_t reference_crc;
+} pi_probe_case_t;
+
+static pi_probe_case_t g_pi_cases[] = {
+    { 4096u,   0x00001000u, 0u },
+    { 65536u,  0x00020000u, 0u },
+    { 524288u, 0x00040000u, 0u },
+};
+static uint32_t g_pi_asset_base;
 static volatile uint32_t g_sink;
 
 static void journal_stage(t64_rdram_journal_stage_t stage,
@@ -156,6 +174,153 @@ static bool run_pattern(volatile uint32_t *buffer, size_t words,
     return r.passed;
 }
 
+static bool pi_wait_idle(uint32_t timeout_ticks)
+{
+    uint32_t start = TICKS_READ();
+    while (T64_PI_STATUS_REG & 3u) {
+        if ((uint32_t)(TICKS_READ() - start) > timeout_ticks) {
+            T64_PI_STATUS_REG = 3u;
+            return false;
+        }
+    }
+    return true;
+}
+
+static uint32_t pi_crc32(const uint8_t *data, uint32_t size)
+{
+    uint32_t crc = UINT32_MAX;
+    for (uint32_t i = 0; i < size; ++i) {
+        crc ^= data[i];
+        for (unsigned bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ (UINT32_C(0xEDB88320) &
+                (uint32_t)-(int32_t)(crc & 1u));
+    }
+    return ~crc;
+}
+
+static bool pi_raw_read(uint8_t *dst, uint32_t cart_addr, uint32_t bytes,
+    uint32_t *issue_pre, uint32_t *issue_post, uint32_t *done)
+{
+    if (!dst || !bytes || (cart_addr & 1u))
+        return false;
+    if (!pi_wait_idle((uint32_t)TICKS_PER_SECOND))
+        return false;
+
+    T64_PI_DRAM_REG = (uint32_t)(uintptr_t)dst & UINT32_C(0x1FFFFFFF);
+    T64_PI_CART_REG = cart_addr & UINT32_C(0x1FFFFFFF);
+    uint32_t pre = TICKS_READ();
+    T64_PI_WR_LEN_REG = bytes - 1u;
+    uint32_t post = TICKS_READ();
+    while (T64_PI_STATUS_REG & 3u) {
+        if ((uint32_t)(TICKS_READ() - post) > (uint32_t)TICKS_PER_SECOND) {
+            T64_PI_STATUS_REG = 3u;
+            return false;
+        }
+    }
+    uint32_t end = TICKS_READ();
+
+    if (issue_pre) *issue_pre = pre;
+    if (issue_post) *issue_post = post;
+    if (done) *done = end;
+    return true;
+}
+
+static bool pi_probe_run(uint8_t *buffer, size_t buffer_bytes,
+    uint32_t latency_field, const char *phase, unsigned samples)
+{
+    if (!g_pi_asset_base || !buffer || samples == 0)
+        return false;
+
+    bool all_ok = true;
+    for (size_t ci = 0; ci < ARRAY_COUNT(g_pi_cases); ++ci) {
+        pi_probe_case_t *c = &g_pi_cases[ci];
+        if (c->bytes > buffer_bytes) {
+            all_ok = false;
+            continue;
+        }
+
+        uint64_t sum_lower = 0;
+        uint64_t sum_upper = 0;
+        uint32_t min_lower = UINT32_MAX;
+        uint32_t max_upper = 0;
+        bool case_ok = true;
+
+        for (unsigned sample = 0; sample < samples; ++sample) {
+            uint32_t pre = 0, post = 0, done = 0;
+            if (!pi_raw_read(buffer, g_pi_asset_base + c->offset, c->bytes,
+                    &pre, &post, &done)) {
+                case_ok = false;
+                break;
+            }
+
+            uint32_t crc = pi_crc32(buffer, c->bytes);
+            if (c->reference_crc == 0u)
+                c->reference_crc = crc;
+            if (crc != c->reference_crc) {
+                debugf("T64RDRAM,PI_CRC_FAIL,phase=%s,latency=%" PRIu32
+                    ",bytes=%" PRIu32 ",sample=%u,expected=%08" PRIx32
+                    ",actual=%08" PRIx32 "\n",
+                    phase, latency_field, c->bytes, sample,
+                    c->reference_crc, crc);
+                case_ok = false;
+                break;
+            }
+
+            uint32_t lower = done - post;
+            uint32_t upper = done - pre;
+            sum_lower += lower;
+            sum_upper += upper;
+            if (lower < min_lower) min_lower = lower;
+            if (upper > max_upper) max_upper = upper;
+        }
+
+        debugf("T64RDRAM,PI,phase=%s,latency=%" PRIu32
+            ",bytes=%" PRIu32 ",samples=%u,passed=%u"
+            ",sum_lower_ticks=%" PRIu64 ",sum_upper_ticks=%" PRIu64
+            ",min_lower_ticks=%" PRIu32 ",max_upper_ticks=%" PRIu32
+            ",reference_crc=%08" PRIx32 "\n",
+            phase, latency_field, c->bytes, samples, case_ok ? 1u : 0u,
+            sum_lower, sum_upper, min_lower == UINT32_MAX ? 0u : min_lower,
+            max_upper, c->reference_crc);
+
+        if (!case_ok)
+            all_ok = false;
+    }
+
+    return all_ok;
+}
+
+static bool pi_probe_init(uint8_t *buffer, size_t buffer_bytes)
+{
+    int ret = dfs_init(DFS_DEFAULT_LOCATION);
+    if (ret != DFS_ESUCCESS) {
+        debugf("T64RDRAM,PI_INIT,passed=0,dfs=%d\n", ret);
+        return false;
+    }
+
+    int handle = dfs_open(PI_PROBE_ASSET);
+    g_pi_asset_base = dfs_rom_addr(PI_PROBE_ASSET);
+    int asset_size = handle >= 0 ? dfs_size((uint32_t)handle) : handle;
+    if (!g_pi_asset_base || asset_size < 0) {
+        debugf("T64RDRAM,PI_INIT,passed=0,base=%08" PRIx32
+            ",size=%d\n", g_pi_asset_base, asset_size);
+        return false;
+    }
+
+    for (size_t i = 0; i < ARRAY_COUNT(g_pi_cases); ++i) {
+        if ((uint64_t)g_pi_cases[i].offset + g_pi_cases[i].bytes >
+            (uint32_t)asset_size) {
+            debugf("T64RDRAM,PI_INIT,passed=0,reason=asset_short,index=%lu\n",
+                (unsigned long)i);
+            return false;
+        }
+    }
+
+    debugf("T64RDRAM,PI_INIT,passed=1,base=%08" PRIx32 ",size=%d\n",
+        g_pi_asset_base, asset_size);
+    return pi_probe_run(buffer, buffer_bytes, UINT32_MAX, "baseline", 8);
+}
+
 static bool baseline_integrity(volatile uint32_t *buffer, size_t words)
 {
     static const t64_rdram_pattern_t patterns[] = {
@@ -243,11 +408,14 @@ static bool stress_candidate(volatile uint32_t *buffer, size_t words,
     }
 
     uint32_t read_ticks = timed_read_ticks(buffer, words, 8);
+    bool pi_ok = pi_probe_run((uint8_t *)buffer, words * sizeof(uint32_t),
+        field, "ri_latency", 8);
+    ok = ok && pi_ok;
     debugf("T64RDRAM,LATENCY_STRESS,field=%" PRIu32
-        ",baseline_field=%" PRIu32 ",passed=%u,read_ticks=%" PRIu32
-        ",passes=%u\n",
-        field, baseline_field, ok ? 1u : 0u, read_ticks,
-        (unsigned)T64_PROBE_STRESS_PASSES);
+        ",baseline_field=%" PRIu32 ",passed=%u,pi_passed=%u"
+        ",read_ticks=%" PRIu32 ",passes=%u\n",
+        field, baseline_field, ok ? 1u : 0u, pi_ok ? 1u : 0u,
+        read_ticks, (unsigned)T64_PROBE_STRESS_PASSES);
     return ok;
 }
 
@@ -424,6 +592,24 @@ int main(void)
         console_clear();
         printf("BASELINE MEMORY TEST FAILED\n");
         printf("No timing writes attempted.\n");
+        console_render();
+        free_uncached((void *)buffer);
+        for (;;) wait_ms(1000);
+    }
+
+    console_clear();
+    printf("Testing baseline PI DMA...\n\n");
+    printf("CRC + raw completion intervals\n");
+    printf("No RI timing writes yet.\n");
+    console_render();
+
+    bool baseline_pi_ok = pi_probe_init((uint8_t *)buffer, bytes);
+    debugf("T64RDRAM,PI_BASELINE,status=%s\n",
+        baseline_pi_ok ? "passed" : "failed");
+    if (!baseline_pi_ok) {
+        console_clear();
+        printf("BASELINE PI DMA TEST FAILED\n");
+        printf("No RI timing writes attempted.\n");
         console_render();
         free_uncached((void *)buffer);
         for (;;) wait_ms(1000);
