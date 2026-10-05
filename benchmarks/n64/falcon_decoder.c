@@ -22,8 +22,20 @@
 #ifndef T64_MODEL_HARDWARE_TELEMETRY
 #define T64_MODEL_HARDWARE_TELEMETRY 0
 #endif
+#ifndef T64_FALCON_STALL_DIAGNOSTICS
+#define T64_FALCON_STALL_DIAGNOSTICS 0
+#endif
+#ifndef T64_FALCON_DEV_RELAUNCH
+#define T64_FALCON_DEV_RELAUNCH 0
+#endif
+#ifndef T64_FALCON_PI_QUALIFY
+#define T64_FALCON_PI_QUALIFY 0
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY
 #include "hardware_telemetry.h"
+#endif
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_DEV_RELAUNCH
+#include "sc64aux.h"
 #endif
 #if T64_FALCON_RSP_EPILOGUE
 #include "rsp/rsp_epilogue_ref.h"
@@ -131,6 +143,12 @@ static void sd_writeback(void *p, size_t n)
 
 /* Asynchronous ROM->RDRAM streaming; len must be a multiple of 16. */
 static uint32_t sd_pi_base;
+#if !defined(T64_NATIVE_SMOL)
+static uint32_t sd_pi_boot_lat;
+static uint32_t sd_pi_boot_pwd;
+static uint32_t sd_pi_boot_pgs;
+static uint32_t sd_pi_boot_rls;
+#endif
 static void sd_stream_begin(void *dst, uint32_t rom_offset, uint32_t len)
 {
     data_cache_hit_invalidate(dst, len);
@@ -264,14 +282,25 @@ static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
 #ifndef T64_SMOL_MAX_NEW
 #define T64_SMOL_MAX_NEW 100u
 #endif
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_SMOL_MAX_NEW <= 32u
+#define T64_FALCON_PROFILE_ALL_STEPS 1
+#else
+#define T64_FALCON_PROFILE_ALL_STEPS 0
+#endif
 #ifndef T64_SMOL_PROMPT
 #define T64_SMOL_PROMPT 1u
 #endif
 #ifndef T64_SMOL_INTERACTIVE
 #define T64_SMOL_INTERACTIVE 0
 #endif
+#ifndef T64_SMOL_PI_LAT
+#define T64_SMOL_PI_LAT -1 /* -1 = leave IPL3/header-programmed value */
+#endif
 #ifndef T64_SMOL_PI_PWD
-#define T64_SMOL_PI_PWD -1 /* experiment: PI domain-1 pulse width (-1 = leave header default) */
+#define T64_SMOL_PI_PWD -1
+#endif
+#ifndef T64_SMOL_PI_PGS
+#define T64_SMOL_PI_PGS -1
 #endif
 #ifndef T64_SMOL_PI_RLS
 #define T64_SMOL_PI_RLS -1
@@ -328,6 +357,9 @@ static uint64_t sd_now64(void)
  * and are skipped by the streaming pipeline. Behavior-neutral; trades RDRAM for PI bytes. */
 #ifndef T64_FALCON_PIN_SLABS
 #define T64_FALCON_PIN_SLABS 7u
+#endif
+#ifndef T64_FALCON_STATUS_INDICATOR
+#define T64_FALCON_STATUS_INDICATOR 1
 #endif
 #ifndef T64_FALCON_VOCAB_SHORTLIST
 #define T64_FALCON_VOCAB_SHORTLIST 0
@@ -472,6 +504,13 @@ static void sd_ring_publish_head(const uint32_t *chosen, uint32_t K);
 #define sd_ring_resume() ((void)0)
 #define sd_ring_publish_forward(s) ((void)0)
 #define sd_ring_publish_head(chosen, K) ((void)0)
+#endif
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+static uint32_t sd_persist_checkpoint(t64_hw_stage_t stage, uint32_t current,
+    uint32_t total, uint32_t detail);
+#if T64_FALCON_STALL_DIAGNOSTICS
+static uint32_t sd_diag_head_step;
+#endif
 #endif
 
 static bool sd_rom_read(sd_t *s, uint32_t offset, void *dst, uint32_t bytes)
@@ -2532,8 +2571,35 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
     }
 #else
     for (uint32_t slab = 0; slab < T->slab_count; ++slab) {
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+        if (sd_diag_head_step == 1u) {
+            (void)sd_persist_checkpoint(T64_HW_STAGE_DECODE_HEAD, slab,
+                T->slab_count, 1u);
+            debugf("T64BENCH,HEAD_PROGRESS,step=%" PRIu32 ",slab=%" PRIu32
+                ",slabs=%" PRIu32 ",phase=before_acquire\n",
+                sd_diag_head_step, slab, T->slab_count);
+        }
+#endif
         const uint8_t *w = sd_slab_acquire(s, 0, slab);
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+        if (sd_diag_head_step == 1u) {
+            (void)sd_persist_checkpoint(T64_HW_STAGE_DECODE_HEAD, slab,
+                T->slab_count, 2u);
+            debugf("T64BENCH,HEAD_PROGRESS,step=%" PRIu32 ",slab=%" PRIu32
+                ",slabs=%" PRIu32 ",phase=after_acquire\n",
+                sd_diag_head_step, slab, T->slab_count);
+        }
+#endif
         sd_gemv_slab(s, T, w, slab, 0, out);
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+        if (sd_diag_head_step == 1u) {
+            (void)sd_persist_checkpoint(T64_HW_STAGE_DECODE_HEAD, slab,
+                T->slab_count, 3u);
+            debugf("T64BENCH,HEAD_PROGRESS,step=%" PRIu32 ",slab=%" PRIu32
+                ",slabs=%" PRIu32 ",phase=after_gemv\n",
+                sd_diag_head_step, slab, T->slab_count);
+        }
+#endif
         for (uint32_t r = 0; r < T->slab_rows; ++r) {
             float v = out[r];
             if (!(v == v)) return false; /* NaN */
@@ -2550,6 +2616,13 @@ static bool sd_head_greedy(sd_t *s, const float *hlast, uint32_t *token, float *
         }
     }
 #endif
+    /*
+     * Publish the next complete forward+head cycle after consuming the full
+     * vocabulary head. Without this, only the initialization cycle is queued;
+     * later tokens fall back to one-descriptor ring resets and can deadlock on
+     * the first head slab after the incremental forward pass.
+     */
+    sd_ring_publish_forward(s);
 #else
     /* 1. Evaluate resident pinned slabs from RDRAM (0 ROM DMA bytes) */
     for (uint32_t slab = 0; slab < s->pin_slabs; ++slab) {
@@ -2674,11 +2747,33 @@ static bool sd_load(sd_t *s)
     int handle = dfs_open(SD_FILE);
     if (handle < 0) { sd_log_err("open_failed", (uint32_t)handle); return false; }
     s->rom = (uint32_t)handle;
-#if !defined(T64_NATIVE_SMOL) && (T64_SMOL_PI_PWD >= 0 || T64_SMOL_PI_RLS >= 0)
-    /* PI_BSD_DOM1_PWD / RLS. Faster-than-header timings are not validated on physical
-     * consoles or flashcarts; this only changes what the emulator's PI model does. */
-    if (T64_SMOL_PI_PWD >= 0) *(volatile uint32_t *)0xA4600018 = (uint32_t)T64_SMOL_PI_PWD;
-    if (T64_SMOL_PI_RLS >= 0) *(volatile uint32_t *)0xA4600020 = (uint32_t)T64_SMOL_PI_RLS;
+#if !defined(T64_NATIVE_SMOL)
+    sd_pi_boot_lat = *(volatile uint32_t *)0xA4600014u & 0xFFu;
+    sd_pi_boot_pwd = *(volatile uint32_t *)0xA4600018u & 0xFFu;
+    sd_pi_boot_pgs = *(volatile uint32_t *)0xA460001Cu & 0x0Fu;
+    sd_pi_boot_rls = *(volatile uint32_t *)0xA4600020u & 0x03u;
+#endif
+#if !defined(T64_NATIVE_SMOL) && \
+    (T64_SMOL_PI_LAT >= 0 || T64_SMOL_PI_PWD >= 0 || T64_SMOL_PI_PGS >= 0 || T64_SMOL_PI_RLS >= 0)
+    /*
+     * Optional physical PI-domain-1 profile. The SC64 benchmark payload uses the
+     * historically documented Partner-N64 monitor profile (LAT=2, PWD=9,
+     * PGS=7, RLS=3) explicitly at build time. Generic builds keep -1 defaults.
+     * Wait for PI idle before changing the timing registers, then record the
+     * values actually latched by the console.
+     */
+    while (*(volatile uint32_t *)0xA4600010u & 3u) { }
+    if (T64_SMOL_PI_LAT >= 0) *(volatile uint32_t *)0xA4600014u = (uint32_t)T64_SMOL_PI_LAT;
+    if (T64_SMOL_PI_PWD >= 0) *(volatile uint32_t *)0xA4600018u = (uint32_t)T64_SMOL_PI_PWD;
+    if (T64_SMOL_PI_PGS >= 0) *(volatile uint32_t *)0xA460001Cu = (uint32_t)T64_SMOL_PI_PGS;
+    if (T64_SMOL_PI_RLS >= 0) *(volatile uint32_t *)0xA4600020u = (uint32_t)T64_SMOL_PI_RLS;
+    debugf("T64BENCH,PI_TIMING,requested_lat=%d,requested_pwd=%d,requested_pgs=%d,requested_rls=%d,"
+        "actual_lat=%" PRIu32 ",actual_pwd=%" PRIu32 ",actual_pgs=%" PRIu32 ",actual_rls=%" PRIu32 "\n",
+        T64_SMOL_PI_LAT, T64_SMOL_PI_PWD, T64_SMOL_PI_PGS, T64_SMOL_PI_RLS,
+        *(volatile uint32_t *)0xA4600014u & 0xFFu,
+        *(volatile uint32_t *)0xA4600018u & 0xFFu,
+        *(volatile uint32_t *)0xA460001Cu & 0x0Fu,
+        *(volatile uint32_t *)0xA4600020u & 0x03u);
 #endif
     sd_pi_base = (dfs_rom_addr(SD_FILE) | 0x10000000u) & 0x1FFFFFFFu;
     uint8_t *hdr = sd_alloc(256);
@@ -2969,6 +3064,11 @@ static void sd_eval_compute_down_norms(sd_t *s)
 
 /* ---- text / UI ---------------------------------------------------------- */
 
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+static uint64_t sd_ui_live_render_ticks;
+static uint32_t sd_ui_live_render_count;
+#endif
+
 static uint32_t sd_token_bytes(sd_t *s, uint32_t id, uint8_t *dst, uint32_t cap)
 {
     uint8_t off[16] __attribute__((aligned(16)));
@@ -2988,6 +3088,9 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
     uint32_t last_ticks, float logit_margin, bool done)
 {
 #ifndef T64_NATIVE_SMOL
+#if T64_MODEL_HARDWARE_TELEMETRY
+    uint32_t render_start = TICKS_READ();
+#endif
     console_clear();
     printf("FALCON-H1-TINY-90M g64\n%s\n\n", label);
     uint32_t len = (uint32_t)strlen(text), start = len > 700u ? len - 700u : 0u;
@@ -3004,11 +3107,28 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
         /* The top-1/top-2 logit gap is real decoder state, not a synthetic meter. */
         uint32_t bars = logit_margin >= 6.0f ? 12u :
             (logit_margin > 0.0f ? (uint32_t)(logit_margin * 2.0f) : 0u);
-        printf("margin=%0.2f [", (double)logit_margin);
+        printf("margin=%0.2f", (double)logit_margin);
+#if T64_FALCON_STATUS_INDICATOR
+        printf(" [");
         for (uint32_t i = 0; i < 12u; ++i) putchar(i < bars ? '#' : '.');
-        printf("]\n");
+        printf("]");
+#endif
+        printf("\n");
     }
     console_render();
+#if T64_MODEL_HARDWARE_TELEMETRY
+    uint32_t render_ticks = TICKS_READ() - render_start;
+    bool live_update = !done && tokens != 0u;
+    if (live_update) {
+        sd_ui_live_render_ticks += render_ticks;
+        ++sd_ui_live_render_count;
+    }
+    t64_hwtelemetry_logf("UI_STATUS,kind=%s,token=%" PRIu32 ",margin_milli=%ld,indicator=%u"
+        ",render_ticks=%" PRIu32 ",cadence_tokens=4\n",
+        done ? "done" : (tokens ? "update" : "prefill"), tokens,
+        (long)lrintf(logit_margin * 1000.0f), (unsigned)T64_FALCON_STATUS_INDICATOR,
+        render_ticks);
+#endif
 #else
     (void)label; (void)text; (void)tokens; (void)last_ticks; (void)logit_margin; (void)done;
 #endif
@@ -3139,8 +3259,250 @@ static uint32_t sd_heap_used(void)
     return (uint32_t)st.used;
 }
 
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+static uint32_t sd_persist_checkpoint(t64_hw_stage_t stage, uint32_t current,
+    uint32_t total, uint32_t detail)
+{
+    uint32_t t0 = TICKS_READ();
+#if T64_FALCON_RING
+    sd_ring_pause();
+#endif
+    t64_hwtelemetry_checkpoint(stage, current, total, detail);
+#if T64_FALCON_RING
+    sd_ring_resume();
+#endif
+    return TICKS_READ() - t0;
+}
+#endif
+
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_PI_QUALIFY
+#define SD_PI_DRAM_ADDR (*(volatile uint32_t *)0xA4600000u)
+#define SD_PI_CART_ADDR (*(volatile uint32_t *)0xA4600004u)
+#define SD_PI_WR_LEN    (*(volatile uint32_t *)0xA460000Cu)
+#define SD_PI_STATUS_Q  (*(volatile uint32_t *)0xA4600010u)
+
+static bool sd_pi_set_timing(uint32_t lat, uint32_t pwd, uint32_t pgs, uint32_t rls)
+{
+    uint32_t start = TICKS_READ();
+    uint32_t timeout = (uint32_t)TICKS_PER_SECOND / 10u;
+    while (SD_PI_STATUS_Q & 3u) {
+        if ((uint32_t)(TICKS_READ() - start) > timeout) {
+            SD_PI_STATUS_Q = 3u;
+            for (uint32_t spin = 0; spin < 100000u && (SD_PI_STATUS_Q & 3u); ++spin) { }
+            if (SD_PI_STATUS_Q & 3u)
+                return false;
+            break;
+        }
+    }
+    *(volatile uint32_t *)0xA4600014u = lat;
+    *(volatile uint32_t *)0xA4600018u = pwd;
+    *(volatile uint32_t *)0xA460001Cu = pgs;
+    *(volatile uint32_t *)0xA4600020u = rls;
+    return true;
+}
+
+static uint32_t sd_pi_probe_hash(const uint8_t *data, uint32_t bytes)
+{
+    uint32_t h = 2166136261u;
+    for (uint32_t i = 0; i < bytes; ++i)
+        h = (h ^ data[i]) * 16777619u;
+    return h;
+}
+
+static bool sd_pi_probe_read(void *dst, uint32_t cart_addr, uint32_t bytes,
+    uint32_t timeout_ticks, uint32_t *elapsed)
+{
+    if (!dst || !bytes || (bytes & 1u) || ((uintptr_t)dst & 7u))
+        return false;
+    uint32_t wait_start = TICKS_READ();
+    while (SD_PI_STATUS_Q & 3u) {
+        if ((uint32_t)(TICKS_READ() - wait_start) > timeout_ticks) {
+            SD_PI_STATUS_Q = 3u;
+            return false;
+        }
+    }
+    data_cache_hit_invalidate(dst, bytes);
+    uint32_t start = TICKS_READ();
+    SD_PI_DRAM_ADDR = (uint32_t)(uintptr_t)dst & 0x1FFFFFFFu;
+    SD_PI_CART_ADDR = cart_addr & 0x1FFFFFFFu;
+    SD_PI_WR_LEN = bytes - 1u;
+    while (SD_PI_STATUS_Q & 3u) {
+        if ((uint32_t)(TICKS_READ() - start) > timeout_ticks) {
+            SD_PI_STATUS_Q = 3u;
+            for (uint32_t spin = 0; spin < 100000u && (SD_PI_STATUS_Q & 3u); ++spin) { }
+            if (elapsed) *elapsed = TICKS_READ() - start;
+            return false;
+        }
+    }
+    data_cache_hit_invalidate(dst, bytes);
+    if (elapsed) *elapsed = TICKS_READ() - start;
+    return true;
+}
+
+static bool sd_pi_qualify_profile(sd_t *s)
+{
+    typedef struct {
+        uint32_t lat, pwd, pgs, rls;
+        const char *name;
+    } sd_pi_profile_t;
+
+    const sd_tensor_t *T = &s->tensors[1];
+    uint32_t bytes = T->slab_bytes;
+    if (!bytes || bytes > SD_SLAB_BYTES)
+        return false;
+
+    uint32_t requested_lat = *(volatile uint32_t *)0xA4600014u & 0xFFu;
+    uint32_t requested_pwd = *(volatile uint32_t *)0xA4600018u & 0xFFu;
+    uint32_t requested_pgs = *(volatile uint32_t *)0xA460001Cu & 0x0Fu;
+    uint32_t requested_rls = *(volatile uint32_t *)0xA4600020u & 0x03u;
+    uint32_t source = sd_pi_base + T->offset;
+    uint32_t timeout_ticks = (uint32_t)TICKS_PER_SECOND / 2u;
+
+    if (!sd_pi_set_timing(sd_pi_boot_lat, sd_pi_boot_pwd, sd_pi_boot_pgs, sd_pi_boot_rls))
+        return false;
+    uint32_t reference_ticks = 0;
+    bool reference_ok = sd_pi_probe_read(s->slab[0], source, bytes,
+        timeout_ticks, &reference_ticks);
+    uint32_t reference_hash =
+        reference_ok ? sd_pi_probe_hash(s->slab[0], bytes) : 0u;
+    if (!reference_ok)
+        return false;
+
+    const sd_pi_profile_t candidates[] = {
+        {32u, 16u, requested_pgs, requested_rls, "balanced_32_16"},
+        {16u, 14u, requested_pgs, requested_rls, "balanced_16_14"},
+        {8u, 12u, requested_pgs, requested_rls, "fast_8_12"},
+        {4u, 10u, requested_pgs, requested_rls, "fast_4_10"},
+        {requested_lat, requested_pwd, requested_pgs, requested_rls, "requested"},
+    };
+
+    uint32_t best_lat = sd_pi_boot_lat, best_pwd = sd_pi_boot_pwd;
+    uint32_t best_pgs = sd_pi_boot_pgs, best_rls = sd_pi_boot_rls;
+    uint32_t best_ticks = reference_ticks;
+    const char *best_name = "boot";
+
+    for (uint32_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
+        const sd_pi_profile_t *c = &candidates[i];
+        if (!sd_pi_set_timing(c->lat, c->pwd, c->pgs, c->rls)) {
+            debugf("T64BENCH,PI_QUALIFY_CASE,name=%s,lat=%" PRIu32
+                ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32
+                ",set_ok=0,transfer_ok=0,hash_match=0,ticks=0\n",
+                c->name, c->lat, c->pwd, c->pgs, c->rls);
+            continue;
+        }
+        uint32_t ticks = 0;
+        bool transfer_ok = sd_pi_probe_read(s->slab[0], source, bytes,
+            timeout_ticks, &ticks);
+        uint32_t hash = transfer_ok ? sd_pi_probe_hash(s->slab[0], bytes) : 0u;
+        bool hash_match = transfer_ok && hash == reference_hash;
+        debugf("T64BENCH,PI_QUALIFY_CASE,name=%s,lat=%" PRIu32
+            ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32
+            ",set_ok=1,transfer_ok=%u,hash_match=%u,ticks=%" PRIu32
+            ",hash=%08" PRIx32 "\n",
+            c->name, c->lat, c->pwd, c->pgs, c->rls,
+            (unsigned)transfer_ok, (unsigned)hash_match, ticks, hash);
+        if (hash_match && ticks < best_ticks) {
+            best_lat = c->lat;
+            best_pwd = c->pwd;
+            best_pgs = c->pgs;
+            best_rls = c->rls;
+            best_ticks = ticks;
+            best_name = c->name;
+        }
+        if (!sd_pi_set_timing(sd_pi_boot_lat, sd_pi_boot_pwd,
+                sd_pi_boot_pgs, sd_pi_boot_rls))
+            return false;
+    }
+
+    if (!sd_pi_set_timing(best_lat, best_pwd, best_pgs, best_rls))
+        return false;
+    debugf("T64BENCH,PI_QUALIFY,bytes=%" PRIu32
+        ",reference_ticks=%" PRIu32 ",reference_hash=%08" PRIx32
+        ",selected=%s,selected_lat=%" PRIu32 ",selected_pwd=%" PRIu32
+        ",selected_pgs=%" PRIu32 ",selected_rls=%" PRIu32
+        ",selected_ticks=%" PRIu32 "\n",
+        bytes, reference_ticks, reference_hash, best_name,
+        best_lat, best_pwd, best_pgs, best_rls, best_ticks);
+#if T64_MODEL_HARDWARE_TELEMETRY
+    t64_hwtelemetry_show_status("PI timing qualification complete", 0, 0);
+    t64_hwtelemetry_flush(false);
+#endif
+    return true;
+}
+#else
+static bool sd_pi_qualify_profile(sd_t *s)
+{
+    (void)s;
+    return true;
+}
+#endif
+
+#if !defined(T64_NATIVE_SMOL) && T64_FALCON_DEV_RELAUNCH
+static bool sd_dev_controls_ready;
+
+static void sd_sc64_halt_before_ack(void)
+{
+#if T64_MODEL_HARDWARE_TELEMETRY
+    t64_hwtelemetry_logf("T64BENCH,SC64_AUX,halt_before_ack=1\n");
+    t64_hwtelemetry_flush(false);
+    t64_hwtelemetry_show_status("SC64 host halt; waiting for ROM relaunch", 0, 0);
+#endif
+}
+
+static void sd_dev_controls_init(void)
+{
+    joypad_init();
+    sc64aux_init(sd_sc64_halt_before_ack);
+    sd_dev_controls_ready = true;
+    debugf("T64BENCH,SC64_AUX,ready=1,policy=safe_points_only,combo=L+R+Z+START\n");
+}
+
+static void sd_dev_control_poll(uint32_t position)
+{
+    if (!sd_dev_controls_ready)
+        return;
+
+#if T64_FALCON_RING
+    sd_ring_pause();
+#endif
+    uint32_t message = sc64aux_poll();
+    if (message == SC64_AUX_HALT) {
+        /*
+         * upload --reboot overwrites ROM only after Halt is acknowledged, then
+         * sends Reboot. Stay quiescent and service only AUX until that arrives.
+         */
+        for (;;) {
+            sc64aux_poll();
+            wait_ms(1);
+        }
+    }
+
+    joypad_poll();
+    joypad_buttons_t held = joypad_get_buttons_held(JOYPAD_PORT_1);
+    if (held.l && held.r && held.z && held.start) {
+#if T64_MODEL_HARDWARE_TELEMETRY
+        t64_hwtelemetry_logf("T64BENCH,SC64_AUX,controller_relaunch,position=%" PRIu32 "\n",
+            position);
+        t64_hwtelemetry_flush(false);
+        t64_hwtelemetry_show_status("Developer relaunch requested", 0, 0);
+#endif
+        sc64aux_reboot();
+    }
+#if T64_FALCON_RING
+    sd_ring_resume();
+#endif
+}
+#else
+#define sd_dev_controls_init() ((void)0)
+#define sd_dev_control_poll(position) ((void)(position))
+#endif
+
 static bool sd_generate(sd_t *s, uint32_t prompt_index)
 {
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+    sd_ui_live_render_ticks = 0;
+    sd_ui_live_render_count = 0;
+#endif
     char label[49];
     uint32_t P = 0, ids[64];
     if (prompt_index == 4u) {
@@ -3210,17 +3572,49 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     s->prof.rf = sd_ring.total_roofline;
 #endif
     sd_prof_t p0 = s->prof;
+    uint64_t prefill_diag_ticks = 0;
+    uint64_t prefill_ui_ticks = 0;
     uint64_t t0 = sd_now64();
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+    prefill_diag_ticks += sd_persist_checkpoint(
+        T64_HW_STAGE_PREFILL, 0u, SD_LAYERS, 0u);
+    {
+        uint32_t ui0 = TICKS_READ();
+        t64_hwtelemetry_show_status("Falcon prefill: embeddings", 0, SD_LAYERS);
+        prefill_ui_ticks += TICKS_READ() - ui0;
+    }
+    sd_dev_control_poll(0);
+#endif
     for (uint32_t p = 0; p < P; ++p)
         if (!sd_embed(s, ids[p], s->h + (size_t)p * SD_HID)) { sd_log_err("embed", ids[p]); return false; }
     for (uint32_t L = 0; L < SD_LAYERS; ++L) {
 #if T64_EVAL_HOOKS
         if (s_eval_ctx && (s_eval_ctx->layer_skip_mask & (1u << L))) continue;
 #endif
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+        prefill_diag_ticks += sd_persist_checkpoint(
+            T64_HW_STAGE_PREFILL, L, SD_LAYERS, 1u);
+        sd_dev_control_poll(0);
+        if (L == 0u || ((L + 1u) % 5u) == 0u || L + 1u == SD_LAYERS) {
+            uint32_t ui0 = TICKS_READ();
+            t64_hwtelemetry_show_status("Falcon prefill: transformer layers", L + 1u, SD_LAYERS);
+            prefill_ui_ticks += TICKS_READ() - ui0;
+        }
+#endif
         if (!sd_run_layer(s, L, P, 0)) { sd_log_err("layer_failed", L); return false; }
     }
     uint32_t tok = 0;
     float logit = 0.0f;
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+    prefill_diag_ticks += sd_persist_checkpoint(
+        T64_HW_STAGE_PREFILL, SD_LAYERS, SD_LAYERS, 2u);
+    {
+        uint32_t ui0 = TICKS_READ();
+        t64_hwtelemetry_show_status("Falcon prefill: vocabulary head", SD_LAYERS, SD_LAYERS);
+        prefill_ui_ticks += TICKS_READ() - ui0;
+    }
+    sd_dev_control_poll(0);
+#endif
     uint64_t th = sd_now64();
     if (!sd_head_greedy(s, s->h + (size_t)(P - 1u) * SD_HID, &tok, &logit)) {
         sd_log_err("head_failed", 0);
@@ -3237,13 +3631,25 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
     }
 #endif
     uint64_t t_end = sd_now64(), t_head = t_end - th, t_total = t_end - t0;
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+    prefill_diag_ticks += sd_persist_checkpoint(
+        T64_HW_STAGE_PREFILL, SD_LAYERS, SD_LAYERS, 3u);
+    t64_hwtelemetry_logf("T64BENCH,STALL_DIAGNOSTIC_PREFILL,timing_valid=0"
+        ",checkpoint_ticks=%llu,ui_ticks=%llu,raw_prefill_ticks=%llu\n",
+        SD_U64(prefill_diag_ticks), SD_U64(prefill_ui_ticks), SD_U64(t_total));
+#endif
 #if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
     s->prof.rf = sd_ring.total_roofline;
 #endif
     sd_prof_log("SMOL_PREFILL", P, &p0, &s->prof, t_total, sd_heap_used());
     debugf("T64BENCH,SMOL_PREFILL_HEAD,head_ticks=%llu\n", SD_U64(t_head));
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+    sd_persist_checkpoint(T64_HW_STAGE_PREFILL, P, P, tok);
+#endif
 
     uint32_t pos = P, generated = 0;
+    uint32_t output_token_count = 0;
+    uint32_t output_token_hash = 2166136261u;
     uint32_t last_ticks = (uint32_t)t_total;
     for (;;) {
         uint8_t piece[48];
@@ -3252,6 +3658,8 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
             ",logit_milli=%ld,hex=", generated, tok, pos, (long)lrintf(logit * 1000.0f));
         for (uint32_t i = 0; i < n; ++i) debugf("%02x", piece[i]);
         debugf("\n");
+        output_token_hash = (output_token_hash ^ tok) * 16777619u;
+        ++output_token_count;
         if (tok == s->eos0 || tok == s->eos1) break;
         for (uint32_t i = 0; i < n && text_len + 1u < SD_TEXT_BYTES; ++i) {
             uint8_t c = piece[i];
@@ -3266,17 +3674,39 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
         s->prof.rf = sd_ring.total_roofline;
 #endif
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+        sd_persist_checkpoint(T64_HW_STAGE_DECODE_STEP, generated,
+            T64_SMOL_MAX_NEW, pos);
+#endif
+        sd_dev_control_poll(pos);
         sd_prof_t a = s->prof;
+        uint64_t diagnostic_ticks = 0;
         uint64_t ts = sd_now64();
         if (!sd_embed(s, tok, s->h)) { sd_log_err("embed", tok); return false; }
         for (uint32_t L = 0; L < SD_LAYERS; ++L) {
 #if T64_EVAL_HOOKS
             if (s_eval_ctx && (s_eval_ctx->layer_skip_mask & (1u << L))) continue;
 #endif
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+            if (generated == 1u) {
+                diagnostic_ticks += sd_persist_checkpoint(
+                    T64_HW_STAGE_DECODE_LAYER, L, SD_LAYERS, generated);
+                sd_dev_control_poll(pos);
+            }
+#endif
             if (!sd_run_layer(s, L, 1u, pos)) { sd_log_err("layer_failed", L); return false; }
         }
         uint64_t tf = sd_now64();
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+        if (generated == 1u)
+            diagnostic_ticks += sd_persist_checkpoint(
+                T64_HW_STAGE_DECODE_HEAD, generated, T64_SMOL_MAX_NEW, pos);
+        sd_diag_head_step = generated;
+#endif
         if (!sd_head_greedy(s, s->h, &tok, &logit)) { sd_log_err("head_failed", pos); return false; }
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL) && T64_FALCON_STALL_DIAGNOSTICS
+        sd_diag_head_step = 0u;
+#endif
 #if T64_EVAL_HOOKS
         if (s_eval_ctx && generated < EVAL_MAX_GEN) {
             s_eval_ctx->generated_tokens[generated] = tok;
@@ -3289,11 +3719,21 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #endif
         uint64_t te = sd_now64();
         last_ticks = (uint32_t)(te - ts);
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+        sd_persist_checkpoint(T64_HW_STAGE_DECODE_DONE, generated,
+            T64_SMOL_MAX_NEW, pos);
+#if T64_FALCON_STALL_DIAGNOSTICS
+        if (generated == 1u)
+            t64_hwtelemetry_logf("T64BENCH,STALL_DIAGNOSTIC,n=%" PRIu32
+                ",timing_valid=0,checkpoint_ticks=%llu,raw_step_ticks=%llu\n",
+                generated, SD_U64(diagnostic_ticks), SD_U64(te - ts));
+#endif
+#endif
 #if !defined(T64_NATIVE_SMOL) && T64_FALCON_RING
         s->prof.rf = sd_ring.total_roofline;
 #endif
-        /* the 32 KB SRAM log cannot hold 100 full step records: keep every 10th */
-        if (generated <= 2u || generated % 10u == 0u) {
+        /* Short hardware comparison runs fit every step in SRAM; longer runs stay sparse. */
+        if (generated <= 2u || generated % 10u == 0u || T64_FALCON_PROFILE_ALL_STEPS) {
             sd_prof_log("SMOL_STEP", generated, &a, &s->prof, te - ts, sd_heap_used());
             debugf("T64BENCH,SMOL_STEP_SPLIT,n=%" PRIu32 ",fwd=%llu,head=%llu\n",
                 generated, SD_U64(tf - ts), SD_U64(te - tf));
@@ -3301,10 +3741,25 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         ++pos;
     }
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+    t64_hwtelemetry_logf("T64BENCH,MODEL_OUTPUT,token_count=%" PRIu32
+        ",token_fnv1a32=%08" PRIx32 "\n", output_token_count, output_token_hash);
+#endif
 #ifndef T64_NATIVE_SMOL
     sd_completion_effect(generated, tok, s->last_margin);
 #endif
     sd_render(label, text, generated, last_ticks, s->last_margin, true);
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+    t64_hwtelemetry_logf("UI_STATUS_SUMMARY,indicator=%u,cadence_tokens=4,live_updates=%" PRIu32
+        ",live_render_ticks=%" PRIu64 ",mean_render_ticks=%" PRIu64
+        ",amortized_ticks_per_output=%" PRIu64 ",output_tokens=%" PRIu32
+        ",output_token_fnv1a32=%08" PRIx32 "\n",
+        (unsigned)T64_FALCON_STATUS_INDICATOR, sd_ui_live_render_count,
+        sd_ui_live_render_ticks,
+        sd_ui_live_render_count ? sd_ui_live_render_ticks / sd_ui_live_render_count : UINT64_C(0),
+        generated ? sd_ui_live_render_ticks / generated : UINT64_C(0),
+        output_token_count, output_token_hash);
+#endif
 #if T64_EVAL_HOOKS
     if (s_eval_ctx) {
         s_eval_ctx->num_generated = generated;
@@ -3323,6 +3778,9 @@ bool benchmark_falcon_decoder(void)
     static sd_t S;
     sd_t *s = &S;
     memset(s, 0, sizeof(*s));
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+    t64_hwtelemetry_show_status("Loading Falcon model from ROM", 0, 0);
+#endif
 #if !defined(T64_NATIVE_SMOL)
     if (get_memory_size() < 8u * 1024u * 1024u) {
         sd_log_err("expansion_pak_required", (uint32_t)get_memory_size());
@@ -3341,7 +3799,30 @@ bool benchmark_falcon_decoder(void)
         return false;
     }
 #endif
-    if (!sd_load(s) || !sd_allocate(s)) return false;
+    if (!sd_load(s)) {
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+        t64_hwtelemetry_show_status("Model load failed; inspect SRAM capture", 0, 0);
+#endif
+        return false;
+    }
+    if (!sd_allocate(s)) {
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+        t64_hwtelemetry_show_status("Model allocation failed; inspect SRAM capture", 0, 0);
+#endif
+        return false;
+    }
+#if !defined(T64_NATIVE_SMOL)
+    if (!sd_pi_qualify_profile(s)) {
+        sd_log_err("pi_qualify_reference_failed", 0);
+#if T64_MODEL_HARDWARE_TELEMETRY
+        t64_hwtelemetry_show_status("PI qualification failed even at boot timing", 0, 0);
+#endif
+        return false;
+    }
+#endif
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+    t64_hwtelemetry_show_status("Model ready; starting decode", 0, 0);
+#endif
     sd_gemv_init();
     s->pin_slabs = T64_FALCON_PIN_SLABS < s->tensors[0].slab_count ?
         T64_FALCON_PIN_SLABS : s->tensors[0].slab_count;
@@ -3361,6 +3842,9 @@ bool benchmark_falcon_decoder(void)
         heap_top, s->slab[0], (long)(s->slab[0] - heap_top));
     if (heap_top >= s->slab[0]) {
         sd_log_err("heap_slab_collision", (uint32_t)(uintptr_t)heap_top);
+#if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
+        t64_hwtelemetry_show_status("Heap/slab overlap; reduce pinned slabs", 0, 0);
+#endif
         return false;
     }
 #endif
@@ -3375,6 +3859,7 @@ bool benchmark_falcon_decoder(void)
     sd_ring_reset(0, 0);
     sd_ring_publish_forward(s);
 #endif
+    sd_dev_controls_init();
     debugf("T64BENCH,SMOL_INIT,ctx=%u,max_prompt=%" PRIu32 ",heap_used=%" PRIu32
         ",rdram=%" PRIu32 "\n", (unsigned)T64_SMOL_MAX_CTX, s->max_prompt,
         sd_heap_used(), (uint32_t)get_memory_size());

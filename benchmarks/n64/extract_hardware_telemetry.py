@@ -10,16 +10,32 @@ import zlib
 
 HEADER_SIZE = 32
 IMAGE_SIZE = 32768
+LIVE_SIZE = 64
+LIVE_OFFSET = IMAGE_SIZE - LIVE_SIZE
 MAGIC = b"T64HW02\0"
+LIVE_MAGIC = b"T64LIVE1"
+CRASH_MAGIC = b"T64CRSH1"
 DONE = 0x444F4E45
 RUN = 0x52554E21
 PART = 0x50415254
+
+LIVE_STAGES = {
+    0: "none",
+    1: "startup",
+    10: "prefill",
+    20: "decode_step",
+    21: "decode_layer",
+    22: "decode_head",
+    23: "decode_done",
+    255: "error",
+}
+
 
 RECORD_TAGS = {
     "T64BENCH", "T64HW", "META", "NOTE", "CPU_FIELDS", "MEM_FIELDS",
     "PI_ALIGN_FIELDS", "CPU", "MEM", "CACHE", "PI_ALIGN", "PI_OVERLAP",
     "PI_FIELDS", "PI_DECODE_FIELDS", "PI_CONFIG", "PI_BLOCK", "PI_DECODE_SLABS", "MODEL_PI",
-    "STATUS",
+    "UI_STATUS", "UI_STATUS_SUMMARY", "STATUS", "RECURRENT", "PACKED", "MOE", "ATTENTION", "FOOTPRINT",
 }
 
 
@@ -41,6 +57,10 @@ def parse_payload(payload: bytes, marker: int):
     schema = None
     block_cases = 0
     slab_replays = 0
+    recurrent_cases = 0
+    packed_cases = 0
+    moe_cases = 0
+    attention_cases = 0
     for line_number, row in enumerate(rows, start=1):
         if not row:
             raise ValueError(f"blank record at line {line_number}")
@@ -58,7 +78,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3):
+                    if candidate not in (2, 3, 4, 5):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -69,6 +89,14 @@ def parse_payload(payload: bytes, marker: int):
             block_cases += 1
         elif tag == "PI_DECODE_SLABS" and len(fields) >= 3 and fields[1] != "ERROR":
             slab_replays += 1
+        elif tag == "RECURRENT" and len(fields) >= 3:
+            recurrent_cases += 1
+        elif tag == "PACKED" and len(fields) >= 3:
+            packed_cases += 1
+        elif tag == "MOE" and len(fields) >= 2 and "mode=" in row:
+            moe_cases += 1
+        elif tag == "ATTENTION" and len(fields) >= 2 and "shape=" in row:
+            attention_cases += 1
 
     if not record_count:
         raise ValueError("payload has no telemetry records")
@@ -105,7 +133,126 @@ def parse_payload(payload: bytes, marker: int):
                 raise ValueError("complete schema-3 capture lacks T64BENCH,MODEL_PI_DONE,1")
             if ("SMOL_RUN_DONE", "1") not in bench_events:
                 raise ValueError("complete schema-3 capture lacks T64BENCH,SMOL_RUN_DONE,1")
+        elif schema == 4:
+            required = {
+                ("codesign_probe", "passed"), ("recurrent_i16", "passed"),
+                ("recurrent_i8", "passed"), ("packed_formats", "passed"),
+            }
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(f"complete schema-4 capture lacks passing statuses: {missing}")
+            if recurrent_cases != 8 or packed_cases != 6:
+                raise ValueError(
+                    "complete schema-4 capture requires 8 recurrent cases and 6 packed-format cases; "
+                    f"found {recurrent_cases} and {packed_cases}"
+                )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("CODESIGN_PROBES_DONE", "1") not in bench_events:
+                raise ValueError("complete schema-4 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1")
+        elif schema == 5:
+            required = {
+                ("codesign_probe", "passed"), ("recurrent_i16", "passed"),
+                ("recurrent_i8", "passed"), ("packed_formats", "passed"),
+                ("moe_access", "passed"), ("attention_scaling", "passed"),
+            }
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(f"complete schema-5 capture lacks passing statuses: {missing}")
+            if recurrent_cases != 8 or packed_cases != 6 or moe_cases != 4 or attention_cases != 8:
+                raise ValueError(
+                    "complete schema-5 capture requires 8 recurrent cases, 6 packed-format cases, "
+                    "4 MoE cases, and 8 attention cases; found "
+                    f"{recurrent_cases}, {packed_cases}, {moe_cases}, and {attention_cases}"
+                )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("CODESIGN_PROBES_DONE", "1") not in bench_events:
+                raise ValueError("complete schema-5 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1")
     return text, schema or 0
+
+
+def parse_crash_capsule(image: bytes):
+    crash = image[LIVE_OFFSET:]
+    if crash[:8] != CRASH_MAGIC:
+        return None
+    values = struct.unpack(">14I", crash[8:64])
+    (version, code, epc, cause, badvaddr, fc31, sp, ra, fp, gp,
+     live_sequence, log_sequence, tick, expected_crc) = values
+    actual_crc = zlib.crc32(crash[:60]) & 0xFFFFFFFF
+    if actual_crc != expected_crc:
+        raise ValueError(
+            f"crash capsule CRC mismatch: expected {expected_crc:08x}, got {actual_crc:08x}"
+        )
+    return {
+        "version": version, "code": code, "epc": epc, "cause": cause,
+        "badvaddr": badvaddr, "fc31": fc31, "sp": sp, "ra": ra,
+        "fp": fp, "gp": gp, "live_sequence": live_sequence,
+        "log_sequence": log_sequence, "tick": tick,
+    }
+
+
+def parse_live_checkpoint(image: bytes):
+    live = image[LIVE_OFFSET:]
+    if live[:8] != LIVE_MAGIC:
+        return None
+    live_sequence, stage, current, total, detail, tick, log_sequence, flags, expected_crc = struct.unpack(
+        ">9I", live[8:44]
+    )
+    actual_crc = zlib.crc32(live[:40]) & 0xFFFFFFFF
+    if actual_crc != expected_crc:
+        raise ValueError(
+            f"live checkpoint CRC mismatch: expected {expected_crc:08x}, got {actual_crc:08x}"
+        )
+    return {
+        "sequence": live_sequence,
+        "stage": stage,
+        "stage_name": LIVE_STAGES.get(stage, f"unknown_{stage}"),
+        "current": current,
+        "total": total,
+        "detail": detail,
+        "tick": tick,
+        "log_sequence": log_sequence,
+        "flags": flags,
+    }
+
+
+def describe_live_checkpoint(live):
+    stage = live["stage"]
+    current = live["current"]
+    total = live["total"]
+    detail = live["detail"]
+    if stage == 10:
+        if detail == 0:
+            return "prefill embeddings"
+        if detail == 1 and current < total:
+            return f"prefill before layer {current + 1}/{total}"
+        if detail == 2 and current == total:
+            return "prefill before vocabulary head"
+        if detail == 3 and current == total:
+            return "prefill vocabulary head complete"
+        if current == total:
+            return f"prefill complete (token={detail})"
+    if stage == 20:
+        return f"decode step {current}/{total} before forward pass (position={detail})"
+    if stage == 21:
+        return f"decode before layer {current + 1}/{total} (step={detail})"
+    if stage == 22:
+        phase = {1: "before PI acquire", 2: "after PI acquire", 3: "after RSP GEMV"}.get(detail)
+        if phase is not None and total:
+            return f"decode head slab {current + 1}/{total} {phase}"
+        return f"decode vocabulary head (current={current}, total={total}, detail={detail})"
+    if stage == 23:
+        return f"decode step complete (step={current}/{total}, position={detail})"
+    if stage == 255:
+        return f"error checkpoint (current={current}, detail={detail})"
+    return f"{live['stage_name']} current={current} total={total} detail={detail}"
 
 
 def main() -> int:
@@ -126,8 +273,8 @@ def main() -> int:
         ">6I", image[8:32])
     if marker != DONE and not (args.allow_partial and marker in (RUN, PART)):
         parser.error(f"capture is incomplete (state marker 0x{marker:08x}, sequence {sequence})")
-    if length > len(image) - HEADER_SIZE:
-        parser.error(f"payload length {length} exceeds available SRAM bytes")
+    if length > LIVE_OFFSET - HEADER_SIZE:
+        parser.error(f"payload length {length} overlaps the reserved live-checkpoint tail")
     payload = image[HEADER_SIZE:HEADER_SIZE + length]
     actual_crc = zlib.crc32(payload) & 0xFFFFFFFF
     if actual_crc != expected_crc:
@@ -137,8 +284,22 @@ def main() -> int:
 
     try:
         _, schema = parse_payload(payload, marker)
+        crash = parse_crash_capsule(image)
+        live = None if crash is not None else parse_live_checkpoint(image)
     except ValueError as exc:
         parser.error(str(exc))
+
+    if crash is not None:
+        print(
+            "crash capsule: "
+            f"version={crash['version']} code={crash['code']} "
+            f"epc=0x{crash['epc']:08x} cause=0x{crash['cause']:08x} "
+            f"badvaddr=0x{crash['badvaddr']:08x} fc31=0x{crash['fc31']:08x} "
+            f"sp=0x{crash['sp']:08x} fp=0x{crash['fp']:08x} ra=0x{crash['ra']:08x} "
+            f"gp=0x{crash['gp']:08x} live_sequence={crash['live_sequence']} "
+            f"log_sequence={crash['log_sequence']} tick={crash['tick']}",
+            file=sys.stderr,
+        )
 
     if args.output:
         args.output.write_bytes(payload)
@@ -151,6 +312,15 @@ def main() -> int:
           f"sequence={sequence} ticks_per_sec={ticks_per_sec} schema={schema or 'not-yet-recorded'} "
           f"reserved={reserved}",
           file=sys.stderr)
+    if live is not None:
+        print(
+            "live checkpoint: "
+            f"sequence={live['sequence']} stage={live['stage_name']}({live['stage']}) "
+            f"current={live['current']} total={live['total']} detail={live['detail']} "
+            f"tick={live['tick']} log_sequence={live['log_sequence']} flags={live['flags']} "
+            f"phase={describe_live_checkpoint(live)}",
+            file=sys.stderr,
+        )
     return 0
 
 

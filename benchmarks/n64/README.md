@@ -61,6 +61,158 @@ For a CRC-valid `RUN!` phase checkpoint or `PART` payload, add `--allow-partial`
 Partial extraction does not establish that the payload is the last intact
 checkpoint if power was lost during a later SRAM update.
 
+### LLM co-design measurements and status indicator A/B
+
+The Falcon ROM records the workload that matters for the current co-design:
+fixed-prompt decode steps, bytes read from the actual weight pack, RSP GEMV,
+dequantization epilogue, attention/Mamba, and the controlled PI replay of real
+Falcon slabs. The CPU/RSP/RDRAM probes remain available as context for a
+specific optimization hypothesis. Generic particle and RDP fill/texture
+benchmarks are excluded from this workstream.
+
+During live decode the screen shows a 12-cell logit-margin meter (top-1 minus
+top-2 logit gap). It updates after the first output token and every fourth token
+thereafter. `FALCON_STATUS_INDICATOR=1` enables the meter; `=0` keeps the same
+console refresh cadence and numeric margin but omits the cells. The telemetry
+payload records each `UI_STATUS` refresh duration and an `UI_STATUS_SUMMARY` with
+total, mean, and per-output-token render ticks. Compare the two builds to
+estimate the added cost of the small, infrequent indicator in the actual model
+screen. The rendering ticks are reported separately from model-step ticks.
+Each capture also stores a hash of the generated token IDs; the comparison tool
+rejects pairs whose outputs differ or whose prompt, build length, hardware
+settings, or model-pack size do not match.
+
+#### How this fits the model co-design program
+
+This fixed Falcon pack is a hardware baseline, not a ranking of custom model
+candidates. The [native architecture study](../../docs/N64_NATIVE_ARCHITECTURE_STUDY_2026-10-03.md)
+and [living co-design notes](../../docs/N64_ARCHITECTURE_CODESIGN_NOTES_2026-10-02.md)
+remain the experiment authority, including model families F1/F2/F3, the E1-E14
+matrix, Section 9's N64-specific hypotheses, and Table 8a's machine balance.
+For a changed model, preserve its pack, source, configuration, and evaluation
+data hashes; Falcon token agreement is a diagnostic, not the quality gate.
+
+Use the stages in those notes when extending this ROM work:
+
+1. Evaluate candidate models in a native integer-contract harness first. Keep
+   per-domain loss and task success, rare-name/number copying, 64/128/256-token
+   continuation behavior, recurrent-state stability, packed bytes per token,
+   and peak RDRAM use. Compare F1/F2/F3 and format/router ablations at matched
+   training and token budgets where available.
+2. Port only candidates that survive the quality and memory gates to targeted
+   N64 kernel runs. E12 measures actual sequential/random PI service and
+   contention; E13 measures the candidate's real RSP unpack, GEMV, epilogue,
+   recurrence, and attention path. Record issue bytes and concurrent VI/CPU/RSP
+   conditions; Ares remains a separate guest-model result.
+3. Use E14 for repeated physical-console runs across prompts and context
+   positions, reporting p50/p95, output quality, time to first token, seconds
+   per token and per text unit, and task success. The current two ROM builds
+   isolate the status meter's refresh cost on the Falcon screen; they do not
+   stand in for this candidate-level evaluation.
+
+Prior negative gates still matter: aggressive vocabulary pruning, untrained
+FFN gates, B2 post-hoc row-affine/outlier scale collapse, and speculation under
+the current memory/timing profile should not become targets again without new
+native quality and resource evidence. Keep B1 RSP microcode evaluation distinct
+from its known-slower VR4300 software emulation, and retain the bit-exact Falcon
+path as the reference.
+
+#### Architecture building-block probes
+
+Full Falcon timings alone cannot tell us whether a different architecture's
+operators are efficient. Before full student decoders exist, add shape-faithful
+fixture packs and isolated N64 probes. Report guest ticks per operator/token,
+bytes read/written, scratch and peak RDRAM, checksums, and numerical error
+against a host integer-contract oracle. These are kernel cost measurements;
+they do not establish language quality.
+
+| Building block | Existing evidence | Probe variants and decision metrics |
+|---|---|---|
+| Recurrent stage | Falcon logs Mamba prep/scan/gate inside decode; the RSP INT16 scan is implemented. | F1/F2 state sizes and 64–1,024 updates; compare recurrence/state formats. Measure ticks per update, state traffic, peak memory, saturation and state/output drift. |
+| MoE routing and expert access | Host co-design analyses cover contribution-aware FFN routes; no target-side expert router/fetch probe is wired into this ROM. | Top-one/shared versus top-two, 4/8 experts, hot/cold and pinned/streamed experts. Measure router cycles, useful/wasted PI bytes, descriptor gaps, load balance and resident bytes. |
+| MTP / draft verification | Host speculation analysis rejects B=2/3 for the current Falcon memory/timing profile. | Separately time predictor-head cost and block verification; compare full state copy, per-layer delta, and replay. Report accepted tokens per tick, extra PI bytes, commit/rollback cost and peak state memory. Revisit only when a smaller candidate changes the budget. |
+| Packed weight execution | Real group-64 INT4 GEMV and B1 epilogue paths are measured in Falcon; earlier target probes cover INT4/INT8 miniature FFNs. | Same tensor shapes and activations across affine INT4, row/tile-scaled INT4, INT2 and fixed-slot ternary. Separate storage bytes, metadata reads, unpack cycles/weight, RSP cycles, and output error. |
+| PI/RDRAM contention | Current ROM replays actual Falcon slabs and reports PI/RSP timing; E12 in the architecture study specifies sequential/random transfers under concurrent load. | Add routed/expert access traces and candidate-format bytes; compare idle with VI, CPU and RSP load, and report completed/useful/discarded bytes. |
+
+The first isolated operator capture is a separate T64HW02 schema-4 ROM. Build it
+with the Expansion Pak Falcon pack omitted; these fixtures are synthetic and
+do not load a language model:
+
+```sh
+make -j4 BUILD_DIR=$HOME/n64build_codesign MODEL_HARDWARE_TELEMETRY=1 \
+  MODEL_CODESIGN_PROBES=1
+```
+
+It measures the existing N=64 INT16 Q15 RSP recurrence and an INT8 Q7 VR4300
+state/update path at 768 rows for 1, 64, 256, and 1,024 updates. Each path is
+checked against an independent 64-bit integer-contract oracle; the report also
+includes state traffic, saturation counts, checksums, and INT8 drift relative
+to INT16. The INT8 result is a CPU path, not a new RSP kernel. Packed probes
+cover affine signed INT2, five-trits-per-byte ternary, and row-scaled signed
+INT4 at 32x64 and 128x128. They separate format conversion, row-scale
+application, and the shared INT4 RSP GEMV, then report exact dot mismatches and
+output error against the source integer fixture. The converter reads uncached
+RDRAM; these timings are not a cache-hot comparison. Extract captures with
+`extract_hardware_telemetry.py`; schema 4 validates all 14 expected cases and
+the passing oracle statuses. This first capture does not yet measure MoE or MTP.
+
+The schema-5 co-design ROM extends those fixtures with two model-shaped probes. The
+MoE probe matches F3's 16-block, width-384, four-way INT16 router and 151,040-byte
+contiguous expert records. It measures top-one, streamed shared+top-one, resident
+shared+top-one, and top-two policies, separating router ticks from PI transfer
+ticks and reporting issued bytes, route distribution, and data/route hashes.
+The synthetic expert bank is 1,208,320 bytes and exists only to reproduce the
+record geometry and cartridge access pattern; it is not trained model data.
+
+The attention probe measures int8-KV GQA execution at contexts 32, 128, 256, and
+512 for F1-like 8Q/2KV and F3-like 6Q/1KV shapes with head dimension 64. It
+reports dot-product, softmax, and value-reduction ticks separately, plus resident
+KV bytes and logical KV reread bytes. This is a target-side operator-cost probe,
+not a language-quality result and not a claim that the synthetic arithmetic is
+bit-identical to a future trained student's attention implementation.
+
+Run the portable oracle and quality/resource gates first, then the isolated N64
+probes, then a composed layer, and only then an end-to-end candidate. This keeps
+an attractive kernel score from hiding router overhead, recurrent drift, state
+allocation, or wasted cartridge traffic.
+
+Build both variants with identical model, prompt, decoder flags, and distinct
+build directories. The standard setup script builds the indicator-enabled ROM.
+
+```sh
+cd benchmarks/n64
+export N64_INST="$HOME/.local/share/n64-toolchain"
+export PATH="$N64_INST/bin:$PATH"
+COMMON_FLAGS=(MODEL_HARDWARE_TELEMETRY=1 MODEL_FALCON_DECODER=1 \
+  MODEL_WEIGHTS_FILE=../../data/falcon-h1-tiny-90m-g64.t64f \
+  FALCON_PIN_SLABS=4 SMOL_MAX_NEW=24 SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=1 \
+  FALCON_EXTRA=-DT64_FALCON_FINE_PROFILE=1)
+gmake -j4 BUILD_DIR="$HOME/n64build_status_off" "${COMMON_FLAGS[@]}" \
+  FALCON_STATUS_INDICATOR=0
+cp hardware_telemetry.z64 status_indicator_off.z64
+gmake -j4 BUILD_DIR="$HOME/n64build_status_on" "${COMMON_FLAGS[@]}" \
+  FALCON_STATUS_INDICATOR=1
+cp hardware_telemetry.z64 status_indicator_on.z64
+```
+
+Export each run's save to a 32 KiB image and extract the newline-delimited
+telemetry with `extract_hardware_telemetry.py`. Then compare one pair, or pass
+repeated `--off` and `--on` arguments for multiple paired runs:
+
+```sh
+python3 compare_status_indicator.py --off status_off.csv --on status_on.csv
+```
+
+The 24-token build is intended for repeatable paired runs; the 2-token Ares
+smoke configuration is only a build/persistence preflight. Compare Ares guest
+ticks only with Ares guest ticks, and use paired physical N64 + SummerCart64
+runs for hardware conclusions. The N64 console renders the indicator through
+the existing console path; this measures its actual infrequent screen refresh,
+not a standalone RDP fill-rate score. The published [n64-systembench RSP
+test](https://github.com/rasky/n64-systembench) and [ModRetro M64 report](https://modretro.com/blogs/blog/m64-performance-and-accuracy-update)
+remain useful prior art for targeted RSP and CPU workloads, but they do not
+replace model-shaped kernel and full-decode measurements.
+
 Build and run from the single canonical checkout at /Volumes/NVM/AI Coding Projects/Tensor64 on main; see docs/REPOSITORY_WORKFLOW.md. The standard benchmark configuration is unaffected.
 Software-visible timing, capacity, cache effects, CPU/RSP performance, and PI
 transfer/overlap are measured. The N64 does not expose software counters for
@@ -75,29 +227,37 @@ establish physical console timings.
 
 To measure the actual Falcon cartridge decode path as well as controlled PI
 transfers, build the combined variant with the real pack. Use an 8 MiB N64 with
-Expansion Pak and the SummerCart64 image installed. This ROM leaves the PI
-timing registers as configured and records their values:
+Expansion Pak and the SummerCart64 image installed. Generic builds leave the PI
+timing registers unchanged when all `SMOL_PI_*` values remain -1. The current
+physical diagnostic candidate explicitly uses the historically documented
+fast Partner-N64 monitor profile LAT=2, PWD=9, PGS=7, RLS=3 and records the
+values actually latched by the console:
 
 ```sh
 cd benchmarks/n64
 export N64_INST="$HOME/.local/share/n64-toolchain"
 export PATH="$N64_INST/bin:$PATH"
-make -j4 BUILD_DIR="$HOME/n64build_falcon_pi_capture" \
-  MODEL_HARDWARE_TELEMETRY=1 MODEL_FALCON_DECODER=1 \
-  FALCON_PIN_SLABS=4 \
-  MODEL_WEIGHTS_FILE=../../data/falcon-h1-tiny-90m-g64.t64f \
-  SMOL_MAX_NEW=2 SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=1 \
-  FALCON_EXTRA=-DT64_FALCON_FINE_PROFILE=1
+make -j4 BUILD_DIR="$HOME/n64build_falcon_sc64_fastpi_diag"   MODEL_HARDWARE_TELEMETRY=1 MODEL_FALCON_DECODER=1   FALCON_STATUS_INDICATOR=1 FALCON_STALL_DIAGNOSTICS=1   FALCON_DEV_RELAUNCH=1 FALCON_PIN_SLABS=0   MODEL_WEIGHTS_FILE=../../data/falcon-h1-tiny-90m-g64.t64f   SMOL_MAX_NEW=2 SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=1   SMOL_PI_LAT=2 SMOL_PI_PWD=9 SMOL_PI_PGS=7 SMOL_PI_RLS=3   FALCON_EXTRA=-DT64_FALCON_FINE_PROFILE=1
 ```
 
 Run `hardware_telemetry.z64` once. It first uses a one-token prompt to prefill,
-then emits two output tokens: one from prefill and one after a timed
-`SMOL_STEP` (n=1). This exercises the Falcon path with its production PI ring,
-RSP work, and display refresh. `FALCON_PIN_SLABS=4` leaves the working heap
-below the fixed top-of-RDRAM ring on the 8 MiB Expansion Pak map with telemetry
-enabled. After decode, the ROM pauses the ring pump and reuses that reserved
-ring memory for controlled sweeps; it does not allocate a second large DMA
-buffer. It benchmarks the real pack with
+then emits two output tokens: one from prefill and one after an incremental
+`SMOL_STEP` (n=1). The diagnostic build writes durable progress checkpoints
+during that first incremental step, so its raw `SMOL_STEP` timing is explicitly
+not benchmark-quality; use it to localize stalls, then repeat with
+`FALCON_STALL_DIAGNOSTICS=0` for measurement. `FALCON_PIN_SLABS=0` is used on
+the current physical build because the earlier pinned configuration collided
+with the working heap on the 8 MiB console map.
+
+The full-vocabulary head must publish the next complete forward+head PI
+descriptor cycle after consuming the current head. Ares reproduced the earlier
+stall at the first vocabulary slab of the first incremental head; after adding
+that republish, the same diagnostic run progressed through all 32 vocabulary
+slabs and reached `SMOL_RUN_DONE,1`.
+
+After decode, the ROM pauses the ring pump and reuses that reserved ring memory
+for controlled sweeps; it does not allocate a second large DMA buffer. It
+benchmarks the real pack with
 4 KiB, 16 KiB, 64 KiB, 256 KiB, and the Falcon maximum 488,448-byte slab size.
 For each size it reads sequentially and at seeded uniform-random pack offsets,
 with VI scanout active and with RSP INT4 GEMV traffic overlapping PI DMA. Each
@@ -116,10 +276,46 @@ rates in milli-MB/s (decimal). PI service-rate fields are marked invalid and set
 to zero for RSP-overlap rows because command-submission time can contaminate the
 observed PI completion interval. Wall rates still describe total bytes over the
 full case interval. The RSP interval includes time waiting for the PI transfer
-and is not standalone RSP service time. The PI timing registers are read, not changed; the
-SummerCart64 firmware version still needs to be recorded manually. The VI
-framebuffer is held static during the controlled sweeps and remains scanned
-out; the actual decoder run also uses its ordinary on-screen rendering.
+and is not standalone RSP service time. The PI timing registers and requested
+build-time override profile are recorded; generic builds do not change them,
+while the fast-PI diagnostic above does. The SummerCart64 firmware version
+still needs to be recorded manually. The VI framebuffer is held static during
+the controlled sweeps and remains scanned out; the actual decoder run also uses
+its ordinary on-screen rendering.
+
+### SummerCart64 reset and relaunch semantics
+
+Treat cart state reset, N64 console reset, and ROM relaunch as different
+operations. `sc64deployer upload ROM` stages a ROM without resetting the N64.
+Pressing the physical N64 Reset button performs the console reset and boots the
+currently staged ROM through the configured SC64 boot path. By contrast,
+`sc64deployer reset` resets SummerCart64 state to its power-up state and is not
+a substitute for the N64 Reset button.
+
+Builds with `FALCON_DEV_RELAUNCH=1` service the SC64 AUX Ping/Halt/Reboot
+protocol at explicit decoder safe points. On Halt, Tensor64 pauses the PI ring,
+flushes telemetry, acknowledges the host only after quiescing, and then waits
+for Reboot. This supports `sc64deployer upload --reboot` once a supporting ROM
+is already running. Holding L+R+Z+Start on controller 1 at a safe point performs
+an intentional developer relaunch through IPL3 without uploading a new ROM.
+Neither mechanism should be triggered during a measurement interval.
+
+The first physical fast-PI diagnostic on SC64A9NQ69 / firmware v2.20.2 latched
+LAT=2, PWD=9, PGS=7, RLS=3 and completed model load/initialization, but then
+stalled with the SC64 reporting `PI FIFO flags: Read wait` immediately after
+the production ring was enabled. The durable log ended at `SMOL_INIT`, before
+`SMOL_PROMPT`. This is evidence that small/DFS reads surviving a timing profile
+does not establish safety for the large direct-DMA ring path.
+
+`FALCON_PI_QUALIFY=1` therefore qualifies timings before enabling the production
+ring. It reads the first production tensor slab at the boot/header timing to
+obtain a reference hash, then tests a bounded ladder (32/16, 16/14, 8/12,
+4/10, and the requested LAT/PWD, with the requested PGS/RLS), each with a
+half-second DMA timeout. Failed transfers are aborted via PI reset; only
+CRC-equivalent/hash-equivalent transfers compete on elapsed ticks, and the
+fastest passing profile is selected. If none beats the boot timing, the boot
+timing remains active. These qualification transfers are startup diagnostics
+and are not part of decoder timing.
 
 The 23.8 MiB/s microSD/USB loading figure is not treated as a PI result. Compare
 the measured physical cartridge-ROM PI rates against the 24.000 MB/s decimal
