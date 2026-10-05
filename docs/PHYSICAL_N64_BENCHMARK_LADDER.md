@@ -344,12 +344,16 @@ _Last reconciled: 2026-10-05._
   frontier/timing work, CPU cache working-set curves, SP-DMA size curves, RSP
   synchronization floor, shared-RDRAM contention curves, and PI/SP overlap
   measurements exist. Dedicated schema-16 resource-overlap calibration is
-  available. Schema 18 now provides a separate pi_research contract; revision
-  1 isolates the RDRAM destination 0x800 edge using documented-valid 8-byte
+  available. Schema 18 provides a separate pi_research contract. Revision 1
+  isolates the RDRAM destination 0x800 edge using documented-valid 8-byte
   destination alignment, byte-for-byte reference comparison, CRC, 16-byte guard
-  regions, and raw Count endpoints across 24 cases. Ares completes all 24 cases;
-  physical validation is next. SC64 FIFO scale, source-row crossings, and the
-  separately labeled 64 KiB decode caveat remain the next additive revisions.
+  regions, and raw Count endpoints across 24 cases. Revision 2 adds a 39-row
+  three-sample transaction-size curve from 8 through 1024 bytes plus 16
+  independent source/destination alignment cases; it completes in Ares with all
+  correctness checks passing. Its payload is already about 26 KiB, so the SC64
+  2 KiB source-row matrix will use a separate research scope/capture rather than
+  risking telemetry truncation. Physical validation is next, and the separately
+  labeled 64 KiB decode caveat remains planned.
 - Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
   GEMV, recurrent, attention, packed-format, synchronization, and schema-17
   direct cost primitives exist. The first complete physical schema-17 runtime-
@@ -420,6 +424,12 @@ _Last reconciled: 2026-10-05._
   `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
   The remaining clean 38/38 physical Stage-4 completion is still open; this
   archive intentionally records the incomplete state.
+- **Schema-18 revision 2 added transaction/FIFO-scale characterization.** It
+  contributes 39 size-curve observations plus 16 independent source/destination
+  alignment cases while keeping both sides within one 2 KiB region. All rows
+  use byte comparison, CRC, guards, and raw Count endpoints. The complete Ares
+  payload is 26,002 bytes, so the upcoming source-row suite will be a separate
+  research scope instead of overfilling the 32 KiB SRAM evidence channel.
 - **Schema-18 fundamental PI research mode landed.** Revision 1 isolates the
   reported RDRAM 0x800 destination-edge correctness question from SC64
   source-side behavior. It runs 24 cases over 32-1024-byte transfers at
@@ -482,9 +492,13 @@ negative results.
    byte-for-byte verification, CRC, guards, and raw Count endpoints. Validate it
    on physical hardware, then retain malformed/alignment behavior as a separate
    experiment rather than conflating it with the destination-edge result.
-4. **Add the SC64 transaction-scale suite.** Measure 8/16/24/32/64-byte and
-   larger documented-valid transfers to expose setup/FIFO-scale behavior, with
-   source/destination alignment varied independently.
+4. **Physically characterize the SC64 transaction-scale suite.** Schema-18
+   revision 2 now measures 8/16/24/32/40/48/56/64/96/128/256/512/1024-byte
+   transfers with three observations each and independently varies source
+   mod-8 (0/2/4/6) and valid destination mod-16 (0/8) at 32/64 bytes. Ares
+   correctness/persistence is clean; collect physical timings and analyze
+   setup/FIFO-scale structure without treating the 8-byte source-derived FIFO
+   hypothesis as a foregone conclusion.
 5. **Add the SC64 2 KiB source-row matrix.** For fixed lengths, compare same-row,
    exact-boundary, one-row-crossing, and multiple-row source positions. Treat
    any penalty as a measured result, not a consequence assumed from FPGA

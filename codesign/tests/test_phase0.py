@@ -356,6 +356,32 @@ class TelemetryTests(unittest.TestCase):
                 ticks_per_second=46_875_000,
             )
 
+    def test_pi_transaction_scale_normalizes_size_alignment_and_counter_interval(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        row = (
+            "PI_TRANSACTION_SCALE,bytes=24,sample=1,source_off=25088,"
+            "source_mod_2k=512,source_mod_8=0,dst_mod_2k=256,dst_mod_16=0,"
+            "expected_crc=12345678,observed_crc=12345678,mismatch_bytes=0,"
+            "pre_guard_changes=0,post_guard_changes=0,match=1,"
+            "raw_start_counter=200,raw_issue_counter=203,raw_end_counter=250"
+        )
+        record = ingest_telemetry_text(
+            row,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+        )[0]
+        self.assertEqual(record["measurements"]["pi_bytes_issued"], 24)
+        self.assertEqual(record["measurements"]["pi_source_mod_8"], 0)
+        self.assertEqual(record["measurements"]["rdram_destination_mod_16"], 0)
+        self.assertEqual(record["measurements"]["correctness_match"], 1)
+        self.assertEqual(
+            record["counter_interval"]["issue_to_end_delta_ticks"], 47
+        )
+
     def test_pi_rdram_edge_normalizes_correctness_and_raw_count_interval(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"

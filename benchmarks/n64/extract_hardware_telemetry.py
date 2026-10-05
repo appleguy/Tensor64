@@ -49,6 +49,7 @@ RECORD_TAGS = {
     "FFN_TOPOLOGY", "LOOPED_DEPTH", "VOCAB_HEAD", "LOCAL_MIXER", "LINEAR_STATE", "MTP_VERIFY", "ARCH_MOTIF", "LAYER_ARCHETYPE", "RDRAM_TUNING", "RDRAM_TUNING_CANDIDATE", "RDRAM_TUNING_RESULT", "RDRAM_TUNING_FINAL", "RDRAM_TUNE_RAM", "RDRAM_TUNE_PI", "RDRAM_TUNE_OVERLAP", "RDRAM_TUNE_MODEL",
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
     "PI_RDRAM_EDGE", "PI_RDRAM_EDGE_REFERENCE",
+    "PI_TRANSACTION_SCALE", "PI_TRANSACTION_ALIGNMENT",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
     "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
@@ -174,6 +175,10 @@ def parse_payload(payload: bytes, marker: int):
     cost_primitive_samples = {kind: [] for kind in COST_PRIMITIVE_SEMANTICS}
     pi_rdram_edge_cases = 0
     pi_rdram_edge_failures = 0
+    pi_transaction_scale_cases = 0
+    pi_transaction_alignment_cases = 0
+    pi_transaction_failures = 0
+    pi_research_revision = None
     falcon_verify_results = []
     falcon_model_outputs = []
     falcon_text_done = []
@@ -208,6 +213,16 @@ def parse_payload(payload: bytes, marker: int):
                     if runtime_profile_capture not in {None, value}:
                         raise ValueError("conflicting runtime profile capture versions")
                     runtime_profile_capture = value
+                elif separator and key == "research_revision":
+                    try:
+                        revision = int(value, 0)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"invalid research_revision at line {line_number}"
+                        ) from exc
+                    if pi_research_revision not in {None, revision}:
+                        raise ValueError("conflicting PI research revisions")
+                    pi_research_revision = revision
                 elif separator and (
                     key.startswith("dom1_")
                     or key.startswith("ri_")
@@ -309,6 +324,26 @@ def parse_payload(payload: bytes, marker: int):
                 or attributes.get("mismatch_bytes") != "0"
             ):
                 pi_rdram_edge_failures += 1
+        elif tag == "PI_TRANSACTION_SCALE":
+            pi_transaction_scale_cases += 1
+            attributes = _cost_row_attributes(fields[1:], line_number)
+            if (
+                attributes.get("match") != "1"
+                or attributes.get("pre_guard_changes") != "0"
+                or attributes.get("post_guard_changes") != "0"
+                or attributes.get("mismatch_bytes") != "0"
+            ):
+                pi_transaction_failures += 1
+        elif tag == "PI_TRANSACTION_ALIGNMENT":
+            pi_transaction_alignment_cases += 1
+            attributes = _cost_row_attributes(fields[1:], line_number)
+            if (
+                attributes.get("match") != "1"
+                or attributes.get("pre_guard_changes") != "0"
+                or attributes.get("post_guard_changes") != "0"
+                or attributes.get("mismatch_bytes") != "0"
+            ):
+                pi_transaction_failures += 1
 
     if not record_count:
         raise ValueError("payload has no telemetry records")
@@ -893,10 +928,19 @@ def parse_payload(payload: bytes, marker: int):
                         "T64BENCH,RESOURCE_OVERLAP_DONE,1"
                     )
         elif schema == 18:
+            if pi_research_revision not in {1, 2}:
+                raise ValueError(
+                    f"unsupported schema-18 research revision {pi_research_revision}"
+                )
             required = {
                 ("pi_research_destination_edge", "passed"),
                 ("pi_research", "passed"),
             }
+            if pi_research_revision >= 2:
+                required.update({
+                    ("pi_research_transaction_scale", "passed"),
+                    ("pi_research_transaction_alignment", "passed"),
+                })
             missing = sorted(required - statuses)
             if missing:
                 raise ValueError(
@@ -904,7 +948,7 @@ def parse_payload(payload: bytes, marker: int):
                 )
             if pi_rdram_edge_cases != 24:
                 raise ValueError(
-                    "complete schema-18 revision-1 capture requires exactly 24 "
+                    "complete schema-18 capture requires exactly 24 "
                     f"PI_RDRAM_EDGE cases; found {pi_rdram_edge_cases}"
                 )
             if pi_rdram_edge_failures:
@@ -912,6 +956,28 @@ def parse_payload(payload: bytes, marker: int):
                     "complete schema-18 capture contains failing PI_RDRAM_EDGE "
                     f"cases: {pi_rdram_edge_failures}"
                 )
+            if pi_research_revision == 1:
+                if pi_transaction_scale_cases or pi_transaction_alignment_cases:
+                    raise ValueError(
+                        "schema-18 revision 1 must not contain transaction-scale rows"
+                    )
+            else:
+                if pi_transaction_scale_cases != 39:
+                    raise ValueError(
+                        "schema-18 revision 2 requires exactly 39 "
+                        f"PI_TRANSACTION_SCALE rows; found {pi_transaction_scale_cases}"
+                    )
+                if pi_transaction_alignment_cases != 16:
+                    raise ValueError(
+                        "schema-18 revision 2 requires exactly 16 "
+                        "PI_TRANSACTION_ALIGNMENT rows; found "
+                        f"{pi_transaction_alignment_cases}"
+                    )
+                if pi_transaction_failures:
+                    raise ValueError(
+                        "schema-18 revision 2 contains failing transaction rows: "
+                        f"{pi_transaction_failures}"
+                    )
             if ("PI_RESEARCH_DONE", "1") not in bench_events:
                 raise ValueError(
                     "complete schema-18 capture lacks T64BENCH,PI_RESEARCH_DONE,1"
