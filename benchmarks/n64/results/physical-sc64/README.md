@@ -25,6 +25,22 @@ Use a separate label for the resource-overlap selection. The ROM embeds the
 runtime PI/RI register snapshot; keep its `META` row with the corresponding
 capture so the evidence ingester can bind the physical profile.
 
+## 2026-10-05 schema-18 revision-2 physical PI research
+
+The first complete physical revision-2 PI research bundle is
+[20261005-161215--0700-pi-research-rev2-pi5-7-15-1](20261005-161215--0700-pi-research-rev2-pi5-7-15-1/).
+It uses the qualified PI profile 5/7/15/1 and independently tests RDRAM
+destination placement around the libdragon-reported 0x800 edge plus SC64
+transaction size/alignment behavior. All 24 destination-edge cases, all 39
+transaction-size observations, and all 16 alignment cases passed checksum and
+guard verification. Transaction issue-to-completion cost falls from a median 75
+raw Count ticks for 8 bytes to 4069 ticks for 1024 bytes (9.375 to about 3.97
+ticks/byte), showing strong fixed-cost amortization. One 32-byte alignment cell
+(source_mod_8=6,dst_mod_16=0) measured 220 ticks versus 183 ticks for most
+neighboring cells; because alignment cells currently have one observation each,
+that datum is an explicit replication target rather than an established penalty.
+The exact ROM/ELF/SRAM and normalized measurements.jsonl are retained.
+
 ## 2026-10-05 schema-17 physical cost primitives with runtime profile v2
 
 The first complete physical direct cost-primitive calibration bundle is
