@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import copy
+import io
+import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from tensor64_codesign.calibration import (
     CalibrationError,
     EVENT_FEATURES,
     build_cost_calibration,
+    main as calibration_main,
     observation_from_measurement,
+    validate_cost_calibration,
 )
 from tensor64_codesign.chakra_plan import build_chakra_plan
 from tensor64_codesign.ids import stable_id
@@ -101,10 +106,19 @@ class SchedulerTests(unittest.TestCase):
                 "cost_duration_lower_ticks": 1000,
                 "cost_duration_upper_ticks": 1002,
             },
+            "model_revision_id": stable_id("model_revision", "fit-test"),
+            "layout_id": stable_id("layout", "fit-test"),
+            "candidate_id": stable_id("candidate", "fit-test"),
+            "mapping_id": stable_id("mapping", "fit-test"),
+            "plan_node_id": stable_id("plan_node", "fit-test"),
         }
         observation = observation_from_measurement(record)
         self.assertEqual(observation["event_kind"], "RSP_GEMV_CHUNK")
         self.assertEqual(observation["kernel_id"], record["raw_fields"]["kernel_id"])
+        for field in (
+            "model_revision_id", "layout_id", "candidate_id", "mapping_id", "plan_node_id"
+        ):
+            self.assertEqual(observation[field], record[field])
 
         for field, value, reason in (
             ("source_kind", "ares", "Ares"),
@@ -179,12 +193,18 @@ class SchedulerTests(unittest.TestCase):
 
         calibration = build_cost_calibration(plan=plan, records=records)
         self.assertEqual(calibration["status"], "calibrated")
+        validate_cost_calibration(calibration, plan=plan)
         prediction = predict_plan(plan, calibration)
         self.assertEqual(prediction["prediction_status"], "physical_calibrated_prediction")
         self.assertEqual(prediction["source_kind"], "physical_calibration")
         self.assertNotIn("duration_micros", plan["nodes"][0])
         self.assertEqual(len(prediction["nodes"]), len(plan["nodes"]))
         self.assertLess(prediction["wall_time_ticks"]["lower"], prediction["wall_time_ticks"]["upper"])
+
+        tampered = copy.deepcopy(calibration)
+        tampered["observations"][0]["run_id"] = stable_id("run", "different-run")
+        with self.assertRaisesRegex(CalibrationError, "sample ID does not match"):
+            validate_cost_calibration(tampered, plan=plan)
 
         close = copy.deepcopy(prediction)
         comparison = compare_predictions(prediction, close)
@@ -202,6 +222,37 @@ class SchedulerTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(SchedulerError, "calibration is incomplete"):
             predict_plan(plan, incomplete)
+
+    def test_calibration_cli_reports_aggregate_evidence_without_fitting_it(self):
+        profile_id = stable_id("hardware_profile", "physical-test")
+        revision_id = stable_id("calibration_revision", "physical-test")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            plan_path = root / "plan.json"
+            records_path = root / "records.jsonl"
+            output_path = root / "calibration.json"
+            plan_path.write_text(json.dumps({
+                "lineage": {
+                    "hardware_profile_id": profile_id,
+                    "calibration_revision": revision_id,
+                }
+            }), encoding="utf-8")
+            records_path.write_text(
+                json.dumps({"tag": "LAYER_ARCHETYPE", "source_kind": "physical"}) + "\n",
+                encoding="utf-8",
+            )
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(calibration_main([
+                    "--plan", str(plan_path),
+                    "--records", str(records_path),
+                    "--output", str(output_path),
+                ]), 0)
+            artifact = json.loads(output_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(artifact["status"], "incomplete")
+        self.assertEqual(artifact["profile_binding_status"], "not_established")
+        self.assertEqual(artifact["observations"], [])
+        self.assertEqual(artifact["excluded_evidence"]["tag_counts"], {"LAYER_ARCHETYPE": 1})
 
 
 if __name__ == "__main__":
