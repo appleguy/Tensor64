@@ -170,24 +170,31 @@ A decision is only justified when both sides are present:
 - Stage 2: substantial; CPU/RSP/GEMV/recurrent/attention primitives exist.
 - Stage 3: substantial; packed INT2/ternary/INT4, MoE access and PI patterns are
   measured or implemented.
-- Stage 4: **next active stage**. Existing schema-5 co-design probes already
-  cover recurrent state, packed formats, MoE access and GQA attention. Missing
-  high-leverage motifs are FFN topology, vocabulary-head topology, looped
-  weight reuse, short convolution/local mixers, and MTP verification.
-- Stages 5–10: partial Falcon-specific evidence exists, but there is no general
+- Stage 4: **active and implementation-complete through schema 9**. The
+  co-design ROM now covers recurrent state, packed formats, MoE access, GQA
+  attention, two-matrix vs gated FFN topology, vocabulary-head topology,
+  looped weight reuse, short/local convolution, DeltaNet-shaped linear state,
+  and MTP/speculative verification reuse. Schema 9 is Ares-control-flow
+  validated; physical measurements are still required before architecture
+  conclusions are made.
+- Stage 5: **next implementation stage**. Partial Falcon-specific layer evidence
+  exists, but there is not yet a general composed cross-architecture layer
+  harness.
+- Stages 6–10: partial Falcon-specific evidence exists, but there is no general
   cross-architecture pipeline yet.
 
-## Immediate Stage-4 plan
+## Immediate Stage-4 / Stage-5 plan
 
-1. Add a streamed-topology probe for two-matrix MLP vs three-matrix gated FFN.
-2. Add a vocabulary-head access probe comparing full sequential scans with
-   shortlist/random row fetches and smaller vocabularies.
-3. Add a looped-depth probe comparing repeated streamed blocks with one-time
-   resident load plus repeated execution.
-4. Add short-convolution/local-mixer and linear-state/DeltaNet-shaped probes.
-5. Add MTP/speculation verification-cost probes.
-6. Run the schema-5 co-design ROM on physical hardware at a conservative,
-   validated PI profile, then rerun selected cases at the production PI timing
-   once the PI frontier study selects it.
-7. Use those physical results to build Stage-5 composed layer archetypes for
-   the most promising architecture families.
+1. Run the schema-9 co-design ROM on physical hardware at a conservative,
+   validated PI profile.
+2. Rerun the PI-sensitive motif subset at the selected production PI timing
+   after Stage-1 timing characterization chooses a production point.
+3. Build Stage-5 composed layer archetypes that combine the already-measured
+   primitives under realistic shared-memory and DMA pressure. The first set
+   should include Transformer+gated-FFN, recurrent/attention hybrid,
+   recurrent-only/local-mixer, and looped/shared-depth forms.
+4. For each Stage-5 archetype report wall ticks, PI issue-to-completion time,
+   RSP ticks, CPU epilogue time, streamed bytes, peak scratch/state footprint,
+   overlap efficiency, and a deterministic checksum.
+5. Use Stage-4 physical motif measurements plus Stage-5 composed measurements
+   to choose the shortlist that advances to trace-faithful Stage 6.

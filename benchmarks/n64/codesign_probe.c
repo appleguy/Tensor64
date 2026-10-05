@@ -20,7 +20,7 @@
 #define CS_PACK_SHAPES 2u
 #define CS_RSP_REPEATS 5u
 #define CS_CONVERT_REPEATS 5u
-#define CS_TOTAL_CASES 32u
+#define CS_TOTAL_CASES 38u
 
 static const uint32_t cs_updates[CS_UPDATE_CASES] = {1u, 64u, 256u, 1024u};
 
@@ -1272,6 +1272,234 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
     return ok;
 }
 
+
+#define CS_LOCAL_REPEATS 64u
+#define CS_LOCAL_MAX_KERNEL 7u
+#define CS_LINEAR_MAX_HEADS 8u
+#define CS_LINEAR_MAX_DIM 64u
+#define CS_LINEAR_REPEATS 8u
+#define CS_MTP_BLOCK_BYTES (512u * 1024u)
+
+static bool cs_local_mixer_probe(void)
+{
+    const uint32_t hidden = CS_TOPO_HIDDEN;
+    const uint32_t max_elems = hidden * CS_LOCAL_MAX_KERNEL;
+    int16_t *history = malloc_uncached(max_elems * sizeof(int16_t));
+    int16_t *weights = malloc_uncached(max_elems * sizeof(int16_t));
+    int32_t *out = malloc_uncached(hidden * sizeof(int32_t));
+    if (!history || !weights || !out) {
+        if (history) free_uncached(history);
+        if (weights) free_uncached(weights);
+        if (out) free_uncached(out);
+        t64_hwtelemetry_logf("STATUS,local_mixer,failed\n");
+        return false;
+    }
+
+    for (uint32_t i = 0; i < max_elems; ++i) {
+        history[i] = (int16_t)((int32_t)((i * 29u + 7u) & 255u) - 128);
+        weights[i] = (int16_t)((int32_t)((i * 13u + 3u) & 31u) - 16);
+    }
+
+    static const uint32_t kernels[] = {3u, 7u};
+    for (uint32_t ci = 0; ci < 2u; ++ci) {
+        const uint32_t kernel = kernels[ci];
+        t64_hwtelemetry_show_status("Architecture motif: local mixer",
+            CS_STAGE4_FIRST_CASE + 10u + ci, CS_TOTAL_CASES);
+        uint32_t checksum = 2166136261u;
+        uint32_t start = TICKS_READ();
+        for (uint32_t rep = 0; rep < CS_LOCAL_REPEATS; ++rep) {
+            for (uint32_t h = 0; h < hidden; ++h) {
+                int32_t acc = 0;
+                for (uint32_t k = 0; k < kernel; ++k) {
+                    uint32_t idx = k * hidden + h;
+                    acc += (int32_t)history[idx] * (int32_t)weights[idx];
+                }
+                out[h] = acc;
+                checksum ^= (uint32_t)acc + rep * UINT32_C(0x9e3779b9);
+                checksum *= 16777619u;
+            }
+        }
+        uint32_t ticks = TICKS_READ() - start;
+        uint64_t macs = (uint64_t)CS_LOCAL_REPEATS * hidden * kernel;
+        uint32_t state_bytes = hidden * kernel * sizeof(int16_t);
+        uint32_t weight_bytes = state_bytes;
+        t64_hwtelemetry_logf(
+            "LOCAL_MIXER,kind=depthwise_conv,hidden=%u,kernel=%u,repeats=%u,"
+            "macs=%" PRIu64 ",state_bytes=%u,weight_bytes=%u,output_bytes=%u,"
+            "ticks=%" PRIu32 ",ticks_per_repeat=%" PRIu32
+            ",checksum=%08" PRIx32
+            ",scope=cpu_scalar_structural_reference,status=passed\n",
+            hidden, kernel, (unsigned)CS_LOCAL_REPEATS, macs,
+            state_bytes, weight_bytes, hidden * (unsigned)sizeof(int32_t),
+            ticks, ticks / CS_LOCAL_REPEATS, checksum);
+    }
+
+    free_uncached(history);
+    free_uncached(weights);
+    free_uncached(out);
+    t64_hwtelemetry_logf("STATUS,local_mixer,passed\n");
+    return true;
+}
+
+static int16_t cs_linear_state_clamp(int32_t x)
+{
+    if (x > 32767) return 32767;
+    if (x < -32768) return -32768;
+    return (int16_t)x;
+}
+
+static bool cs_linear_state_probe(void)
+{
+    const uint32_t max_state =
+        CS_LINEAR_MAX_HEADS * CS_LINEAR_MAX_DIM * CS_LINEAR_MAX_DIM;
+    const uint32_t max_vec = CS_LINEAR_MAX_HEADS * CS_LINEAR_MAX_DIM;
+    int16_t *state = malloc_uncached(max_state * sizeof(int16_t));
+    int16_t *q = malloc_uncached(max_vec * sizeof(int16_t));
+    int16_t *k = malloc_uncached(max_vec * sizeof(int16_t));
+    int16_t *v = malloc_uncached(max_vec * sizeof(int16_t));
+    int32_t *out = malloc_uncached(max_vec * sizeof(int32_t));
+    if (!state || !q || !k || !v || !out) {
+        if (state) free_uncached(state);
+        if (q) free_uncached(q);
+        if (k) free_uncached(k);
+        if (v) free_uncached(v);
+        if (out) free_uncached(out);
+        t64_hwtelemetry_logf("STATUS,linear_state,failed\n");
+        return false;
+    }
+
+    struct { uint32_t heads, dim; } shapes[] = {{4u, 32u}, {8u, 64u}};
+    for (uint32_t ci = 0; ci < 2u; ++ci) {
+        const uint32_t heads = shapes[ci].heads;
+        const uint32_t dim = shapes[ci].dim;
+        const uint32_t state_elems = heads * dim * dim;
+        const uint32_t vec_elems = heads * dim;
+        t64_hwtelemetry_show_status("Architecture motif: linear state",
+            CS_STAGE4_FIRST_CASE + 12u + ci, CS_TOTAL_CASES);
+
+        for (uint32_t i = 0; i < state_elems; ++i)
+            state[i] = (int16_t)((int32_t)((i * 11u + 5u) & 127u) - 64);
+        for (uint32_t i = 0; i < vec_elems; ++i) {
+            q[i] = (int16_t)((int32_t)((i * 7u + 3u) & 63u) - 32);
+            k[i] = (int16_t)((int32_t)((i * 5u + 9u) & 63u) - 32);
+            v[i] = (int16_t)((int32_t)((i * 3u + 1u) & 63u) - 32);
+        }
+
+        uint32_t checksum = 2166136261u;
+        uint32_t start = TICKS_READ();
+        for (uint32_t rep = 0; rep < CS_LINEAR_REPEATS; ++rep) {
+            memset(out, 0, vec_elems * sizeof(int32_t));
+            for (uint32_t h = 0; h < heads; ++h) {
+                for (uint32_t i = 0; i < dim; ++i) {
+                    int32_t qi = q[h * dim + i];
+                    int32_t ki = k[h * dim + i];
+                    for (uint32_t j = 0; j < dim; ++j) {
+                        uint32_t idx = (h * dim + i) * dim + j;
+                        int32_t delta = (ki * (int32_t)v[h * dim + j]) >> 5;
+                        int32_t next = ((int32_t)state[idx] * 127 + delta) >> 7;
+                        int16_t s16 = cs_linear_state_clamp(next);
+                        state[idx] = s16;
+                        out[h * dim + j] += qi * (int32_t)s16;
+                    }
+                }
+            }
+            checksum = cs_hash_bytes((const uint8_t *)out,
+                vec_elems * sizeof(int32_t), checksum);
+        }
+        uint32_t ticks = TICKS_READ() - start;
+        uint32_t state_bytes = state_elems * sizeof(int16_t);
+        uint32_t vector_bytes = 3u * vec_elems * sizeof(int16_t);
+        uint64_t macs_per_update = 2ull * state_elems;
+        uint64_t state_rw_bytes = 2ull * state_bytes;
+        t64_hwtelemetry_logf(
+            "LINEAR_STATE,kind=deltanet_shape,heads=%u,dim=%u,repeats=%u,"
+            "state_bytes=%u,vector_bytes=%u,state_rw_bytes_per_update=%" PRIu64
+            ",macs_per_update=%" PRIu64 ",ticks=%" PRIu32
+            ",ticks_per_update=%" PRIu32 ",checksum=%08" PRIx32
+            ",scope=cpu_scalar_state_update_and_read,status=passed\n",
+            heads, dim, (unsigned)CS_LINEAR_REPEATS, state_bytes, vector_bytes,
+            state_rw_bytes, macs_per_update, ticks,
+            ticks / CS_LINEAR_REPEATS, checksum);
+    }
+
+    free_uncached(state);
+    free_uncached(q);
+    free_uncached(k);
+    free_uncached(v);
+    free_uncached(out);
+    t64_hwtelemetry_logf("STATUS,linear_state,passed\n");
+    return true;
+}
+
+static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
+{
+    uint8_t *block = malloc_uncached(CS_MTP_BLOCK_BYTES);
+    if (!block) {
+        t64_hwtelemetry_logf("STATUS,mtp_verify,failed\n");
+        return false;
+    }
+
+    static const uint32_t tokens_cases[] = {2u, 4u};
+    bool ok = true;
+    for (uint32_t ci = 0; ci < 2u; ++ci) {
+        uint32_t tokens = tokens_cases[ci];
+        t64_hwtelemetry_show_status("Architecture motif: MTP verification",
+            CS_STAGE4_FIRST_CASE + 14u + ci, CS_TOTAL_CASES);
+
+        for (uint32_t reuse = 0; reuse < 2u; ++reuse) {
+            uint64_t pi_ticks = 0u;
+            uint64_t issued_bytes = 0u;
+            uint64_t touch_ticks = 0u;
+            uint32_t checksum = 2166136261u;
+            uint32_t wall_start = TICKS_READ();
+
+            if (reuse) {
+                uint64_t once_ticks = 0u;
+                uint32_t once_hash = 0u;
+                ok &= cs_stream_sequential(base, asset_bytes, block,
+                    CS_MTP_BLOCK_BYTES, CS_MTP_BLOCK_BYTES,
+                    &once_ticks, &once_hash);
+                pi_ticks += once_ticks;
+                issued_bytes += CS_MTP_BLOCK_BYTES;
+            }
+
+            for (uint32_t token = 0; token < tokens; ++token) {
+                if (!reuse) {
+                    uint64_t stream_ticks = 0u;
+                    uint32_t stream_hash = 0u;
+                    ok &= cs_stream_sequential(base, asset_bytes, block,
+                        CS_MTP_BLOCK_BYTES, CS_MTP_BLOCK_BYTES,
+                        &stream_ticks, &stream_hash);
+                    pi_ticks += stream_ticks;
+                    issued_bytes += CS_MTP_BLOCK_BYTES;
+                }
+                uint32_t t0 = TICKS_READ();
+                checksum = cs_hash_bytes(block, CS_MTP_BLOCK_BYTES,
+                    checksum ^ token);
+                touch_ticks += (uint32_t)(TICKS_READ() - t0);
+            }
+            uint32_t wall_ticks = TICKS_READ() - wall_start;
+            uint64_t effective_bytes = (uint64_t)CS_MTP_BLOCK_BYTES * tokens;
+            t64_hwtelemetry_logf(
+                "MTP_VERIFY,mode=%s,tokens=%u,block_bytes=%u,"
+                "effective_weight_bytes=%" PRIu64 ",issued_bytes=%" PRIu64
+                ",issued_bytes_per_token=%" PRIu64 ",pi_ticks=%" PRIu64
+                ",pi_rate_milli_MB_s=%" PRIu32 ",touch_ticks=%" PRIu64
+                ",wall_ticks=%" PRIu32 ",checksum=%08" PRIx32
+                ",scope=streaming_reuse_only_no_model_projection,status=passed\n",
+                reuse ? "stream_once_reuse" : "restream_each_token",
+                tokens, (unsigned)CS_MTP_BLOCK_BYTES, effective_bytes,
+                issued_bytes, issued_bytes / tokens, pi_ticks,
+                cs_rate_milli_mb_s(issued_bytes, pi_ticks), touch_ticks,
+                wall_ticks, checksum);
+        }
+    }
+
+    free_uncached(block);
+    t64_hwtelemetry_logf("STATUS,mtp_verify,%s\n", ok ? "passed" : "failed");
+    return ok;
+}
+
 static bool cs_architecture_motif_probe(void)
 {
     int ret = dfs_init(DFS_DEFAULT_LOCATION);
@@ -1295,7 +1523,10 @@ static bool cs_architecture_motif_probe(void)
     bool ffn_ok = cs_ffn_topology_probe(base, (uint32_t)asset_size);
     bool loop_ok = cs_looped_depth_probe(base, (uint32_t)asset_size);
     bool vocab_ok = cs_vocab_head_probe(base, (uint32_t)asset_size);
-    bool ok = ffn_ok && loop_ok && vocab_ok;
+    bool local_ok = cs_local_mixer_probe();
+    bool linear_ok = cs_linear_state_probe();
+    bool mtp_ok = cs_mtp_verify_probe(base, (uint32_t)asset_size);
+    bool ok = ffn_ok && loop_ok && vocab_ok && local_ok && linear_ok && mtp_ok;
     t64_hwtelemetry_logf("STATUS,architecture_motifs,%s\n",
         ok ? "passed" : "failed");
     return ok;
@@ -1303,7 +1534,7 @@ static bool cs_architecture_motif_probe(void)
 
 bool t64_codesign_probe_run(bool expansion_pak)
 {
-    t64_hwtelemetry_logf("META,schema=8,kind=codesign_probe,ticks_per_second=%" PRIu32 ","
+    t64_hwtelemetry_logf("META,schema=9,kind=codesign_probe,ticks_per_second=%" PRIu32 ","
         "rdram_bytes=%d,expansion_pak=%u,compiler=%s\n",
         (uint32_t)TICKS_PER_SECOND, get_memory_size(), (unsigned)expansion_pak,
         __VERSION__);
