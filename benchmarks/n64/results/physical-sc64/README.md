@@ -35,7 +35,10 @@ transaction size/alignment behavior. All 24 destination-edge cases, all 39
 transaction-size observations, and all 16 alignment cases passed checksum and
 guard verification. Transaction issue-to-completion cost falls from a median 75
 raw Count ticks for 8 bytes to 4069 ticks for 1024 bytes (9.375 to about 3.97
-ticks/byte), showing strong fixed-cost amortization. One 32-byte alignment cell
+ticks/byte), showing strong fixed-cost amortization. A descriptive raw-Count
+fit across the size medians is about 48 fixed ticks + 3.926 ticks/byte
+(R^2 about 0.99998); the fit is stored separately from the raw evidence in
+derived-analysis.json. One 32-byte alignment cell
 (source_mod_8=6,dst_mod_16=0) measured 220 ticks versus 183 ticks for most
 neighboring cells; because alignment cells currently have one observation each,
 that datum is an explicit replication target rather than an established penalty.
