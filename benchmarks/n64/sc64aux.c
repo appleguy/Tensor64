@@ -119,7 +119,10 @@ static void sc64aux_halted_control_loop(void)
         io_write(SC64_IRQ, IRQ_AUX_CLEAR);
         aux_last_message = message;
         ++aux_irq_count;
-        io_write(SC64_AUX, message);
+        if (message == SC64_AUX_COUNT)
+            io_write(SC64_AUX, TICKS_READ());
+        else
+            io_write(SC64_AUX, message);
         if (message == SC64_AUX_REBOOT)
             sc64aux_reboot();
     }
@@ -146,6 +149,9 @@ static void sc64aux_handle_message(uint32_t message, int from_interrupt)
     case SC64_AUX_REBOOT:
         io_write(SC64_AUX, message);
         sc64aux_reboot();
+        break;
+    case SC64_AUX_COUNT:
+        io_write(SC64_AUX, TICKS_READ());
         break;
     case SC64_AUX_PING:
     default:
