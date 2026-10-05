@@ -57,7 +57,7 @@ while true; do
     SAVE_INCOMPLETE=1
     break
   fi
-  if [ -f "$NAME.log" ] && grep -Eq "T64BENCH,(DONE|SMOL_RUN_DONE|SMOL_ERROR)" "$NAME.log" 2>/dev/null; then
+  if [ -f "$NAME.log" ] && grep -Eq "T64BENCH,(DONE|SMOL_RUN_DONE|SMOL_ERROR|PI_CALIBRATION_DONE,1|SAVE_DMA_COMPLETE,DONE)" "$NAME.log" 2>/dev/null; then
     if [ "$WAIT_SRAM_DONE" -eq 0 ] || grep -q "T64BENCH,SAVE_DMA_COMPLETE,DONE" "$NAME.log" 2>/dev/null; then
       echo "Completed in $(( $(date +%s) - START ))s!"
       SAVE_DONE=1
