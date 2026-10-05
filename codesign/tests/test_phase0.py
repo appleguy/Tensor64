@@ -216,6 +216,14 @@ class TelemetryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no PI issue-to-observed"):
             pi_service_rate_decimal_mb_s(roofline, ticks_per_second=46_875_000)
 
+    def test_rsp_sync_baseline_is_normalized(self):
+        rec = normalize_telemetry_line(
+            "RSP_SYNC_BASELINE,mode=empty_wait,sample=3,sync_ticks=41",
+            source_kind="physical",
+        )
+        self.assertEqual(rec.values["rsp_sync_observed_ticks"], 41)
+        self.assertNotIn("rsp_submit_to_observed_drain_ticks", rec.values)
+
     def test_sp_dma_and_rsp_compute_are_normalized(self):
         sp = normalize_telemetry_line(
             "SP_DMA,direction=rdram_to_dmem,bytes=2048,sample=2,sp_ticks=77",

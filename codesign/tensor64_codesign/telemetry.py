@@ -135,6 +135,9 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
     elif tag == "RSP_COMPUTE":
         if "rsp_ticks" in raw:
             out["rsp_submit_to_observed_drain_ticks"] = _parse_int(raw["rsp_ticks"])
+    elif tag == "RSP_SYNC_BASELINE":
+        if "sync_ticks" in raw:
+            out["rsp_sync_observed_ticks"] = _parse_int(raw["sync_ticks"])
     elif tag == "RDRAM_CONTENTION":
         if "working_set_bytes" in raw:
             out["rdram_working_set_bytes"] = _parse_int(raw["working_set_bytes"])
