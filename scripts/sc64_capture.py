@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -122,7 +123,7 @@ def retain_artifact(kind: str, candidate: pathlib.Path,
 def write_process(path: pathlib.Path, cp: subprocess.CompletedProcess[str]) -> None:
     guard_repo_path(path)
     path.write_text(
-        f"$ {' '.join(cp.args)}\n"
+        f"$ {shlex.join(cp.args)}\n"
         f"exit={cp.returncode}\n\n"
         f"--- stdout ---\n{cp.stdout}"
         f"\n--- stderr ---\n{cp.stderr}",

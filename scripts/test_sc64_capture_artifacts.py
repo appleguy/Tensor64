@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sc64_capture import retain_artifact
+from sc64_capture import retain_artifact, write_process
 
 
 class RetainArtifactTests(unittest.TestCase):
@@ -47,6 +47,28 @@ class RetainArtifactTests(unittest.TestCase):
             self.assertFalse(record["exists"])
             self.assertIsNone(record["retained_path"])
             self.assertEqual(list(output.iterdir()), [])
+
+
+    def test_process_log_shell_quotes_arguments_with_spaces(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            log = root / "process.txt"
+            cp = subprocess.CompletedProcess(
+                ["/path with spaces/tool", "--label", "hello world"],
+                0,
+                stdout="ok\n",
+                stderr="",
+            )
+
+            write_process(log, cp)
+
+            first = log.read_text().splitlines()[0]
+            self.assertEqual(
+                first,
+                "$ '/path with spaces/tool' --label 'hello world'",
+            )
 
     def test_directory_is_not_recorded_as_retained_artifact(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
