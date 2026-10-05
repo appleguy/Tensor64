@@ -1,0 +1,82 @@
+{
+  "basis": "raw CP0 Count issue_to_end; derived descriptive fit only",
+  "all_size_medians": [
+    [
+      8,
+      75.0
+    ],
+    [
+      16,
+      111.0
+    ],
+    [
+      24,
+      149.0
+    ],
+    [
+      32,
+      183.0
+    ],
+    [
+      40,
+      203.0
+    ],
+    [
+      48,
+      239.0
+    ],
+    [
+      56,
+      274.0
+    ],
+    [
+      64,
+      293.0
+    ],
+    [
+      96,
+      420.0
+    ],
+    [
+      128,
+      545.0
+    ],
+    [
+      256,
+      1048.0
+    ],
+    [
+      512,
+      2060.0
+    ],
+    [
+      1024,
+      4069.0
+    ]
+  ],
+  "fit_all_sizes": {
+    "intercept_ticks": 47.99771104372485,
+    "ticks_per_byte": 3.9257941651178716,
+    "r2": 0.999979050735025,
+    "max_abs_residual_ticks": 9.376875672503274
+  },
+  "fit_64B_and_larger": {
+    "intercept_ticks": 42.034637428357655,
+    "ticks_per_byte": 3.934034699725891,
+    "r2": 0.9999982443880931,
+    "max_abs_residual_ticks": 3.7395963119861335
+  },
+  "correctness": {
+    "rdram_edge_failures": 0,
+    "transaction_scale_failures": 0,
+    "alignment_failures": 0
+  },
+  "alignment_replication_target": {
+    "bytes": 32,
+    "source_mod_8": 6,
+    "dst_mod_16": 0,
+    "observed_ticks": 220,
+    "typical_peer_ticks": 183,
+    "status": "single-observation; replicate before inference"
+  }
+}
