@@ -1,0 +1,51 @@
+# Physical SC64 capture archive
+
+Each timestamped directory contains the original 32 KiB `telemetry.sav`, its
+extractor output, SC64 command logs, host metadata, and the ROM/ELF paths used
+to interpret the capture. Preserve raw images when adding a new parser or
+schema; a salvage-only report does not validate the text payload.
+
+## 2026-10-05 v1.10 PI qualification
+
+The user reported rebooting the physical N64 with v1.10. The resulting
+`v110-followup-progress-check-*` captures show the live checkpoint advancing
+through the long burn-ins, so the console was progressing rather than stalled.
+The completed bundle is
+[`20261005-023010--0700-v110-final-soak-progress-check-4`](20261005-023010--0700-v110-final-soak-progress-check-4/).
+Its T64HW02 payload validates complete (schema 7, sequence 98). All six
+neighborhood paths and the final path 100 passed CRC-checked qualification:
+
+- Paths 1, 2, 4, and 6 repeatedly qualified PI `5/7/15/1`.
+- Paths 3 and 5 qualified the matched LAT=0 profile `0/7/15/1`.
+- Path 100 also passed at `0/7/15/1`.
+- Each burn used 256 long repeats and 2,000 random requests. The logged
+  service-rate upper bound was 11.982 MB/s for each path.
+
+The ROM recorded `STATUS,pi_frontier_search,passed`,
+`STATUS,pi_calibration,passed`, and `T64BENCH,PI_CALIBRATION_DONE,1`. This is
+physical SC64 throughput evidence; it is not an Ares timing estimate.
+
+After completion, a host PING returned `0xff000000` in 0.8 ms with both SC64
+USB and N64 AUX reported alive. The PING was sent outside the timed run. No
+warm reboot was issued afterward.
+
+The earlier directory named
+`20261005-015410--0700-v114-followup-after-user-reboot-report` records the
+v1.14 ROM/ELF paths supplied to the capture tool. Cartridge ROM identity is
+not embedded in T64HW02, so use the explicitly v1.10-labeled completed capture
+above for the v1.10 qualification result.
+
+## Preserved root-level SRAM dumps
+
+The 11 dumps formerly at the repository root are archived in
+[`legacy-root-saves`](legacy-root-saves/). All are 32 KiB and salvage only:
+their T64HW02 header is missing, while the legacy offset-zero T6RJ probe
+journal and a T64LIVE1 checkpoint remain readable. The extractor consistently
+reports live sequence 1764, startup current 9 of 46, and log sequence 132.
+These records are not validated complete telemetry payloads.
+
+## Remaining physical validation
+
+The archive verifies repeated PWD=7 qualification and guest AUX PING response.
+It does not yet establish CART-interrupt rescue from an induced hard PI stall
+or automatic evidence recovery after a physical console reset.

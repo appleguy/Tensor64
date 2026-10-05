@@ -1,0 +1,22 @@
+$ git status --porcelain=v1 --branch
+exit=0
+
+--- stdout ---
+## main...origin/main
+?? benchmarks/n64/results/physical-sc64/
+?? codesign/tensor64_codesign/onnx_projection.py
+?? codesign/tensor64_codesign/t64f.py
+?? dist/
+?? save-261004205421.313267000.sav
+?? save-261004205425.190347000.sav
+?? save-261004205430.994204000.sav
+?? save-261004210459.861238000.sav
+?? save-261004210503.737852000.sav
+?? save-261004210509.540514000.sav
+?? save-261004211008.378054000.sav
+?? save-261004211950.757114000.sav
+?? save-261004213213.347494000.sav
+?? save-261004213217.224989000.sav
+?? save-261004213223.002724000.sav
+
+--- stderr ---

@@ -1,0 +1,53 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/host-tools/Tensor64-SC64-PI-Frontier-Lab-v1.14.elf",
+      "sha256": "7775bc4109eb84b426d491707c21d7b5ff5b338011e24bcc4f6d8c638d5773de",
+      "size": 780516
+    },
+    "rom": {
+      "exists": true,
+      "path": "/Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/Tensor64-SC64-PI-Frontier-Lab-v1.14.z64",
+      "sha256": "f6d3a166f2628730e1b4402c5233bf8b2e9c0f024e9d113e86e42143e685be94",
+      "size": 4440064
+    }
+  },
+  "build_flags": "",
+  "captured_at": "2026-10-05T01:54:27.175949-07:00",
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "extractor.txt",
+    "git-diff-stat.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-download-save.txt",
+    "sc64-info-after.txt",
+    "sc64-info-before.txt",
+    "sc64-list.txt",
+    "sc64deployer-version.txt",
+    "telemetry.txt"
+  ],
+  "expansion_pak": "",
+  "git_dirty": true,
+  "git_head": "44cc7442a50ccece3c133f35bd1bad858ee42b20",
+  "label": "v114-followup-after-user-reboot-report",
+  "notes": "User reports N64 rebooted with v1.10; follow-up capture to identify current cartridge run.",
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "path": "telemetry.sav",
+    "sha256": "669da3ade67cad46cc4baaae8f2b04c042568725e8082d309902625ff733dd59",
+    "size": 32768
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "path": "telemetry.txt",
+    "salvage_only": false
+  }
+}

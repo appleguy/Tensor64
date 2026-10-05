@@ -1,0 +1,8 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/extract_hardware_telemetry.py /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/20261005-022820--0700-v110-final-soak-progress-check-3/telemetry.sav --allow-partial -o /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/20261005-022820--0700-v110-final-soak-progress-check-3/telemetry.txt
+exit=0
+
+--- stdout ---
+
+--- stderr ---
+validated T64HW02 partial checkpoint (RUN!): bytes=16671 crc32=af0d693d sequence=96 ticks_per_sec=46875000 schema=7 reserved=2
+live checkpoint: sequence=1879 stage=startup(1) current=100 total=255 detail=462593 tick=4245054265 log_sequence=96 flags=0 phase=startup current=100 total=255 detail=462593

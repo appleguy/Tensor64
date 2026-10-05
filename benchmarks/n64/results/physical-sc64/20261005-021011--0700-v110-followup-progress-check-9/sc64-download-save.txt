@@ -1,0 +1,7 @@
+$ /Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer download save /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/20261005-021011--0700-v110-followup-progress-check-9/telemetry.sav
+exit=0
+
+--- stdout ---
+Downloading save [telemetry.sav]... done
+
+--- stderr ---
