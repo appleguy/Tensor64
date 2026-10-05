@@ -206,3 +206,115 @@ Return with:
 - all changes built/tested and committed only after the normal Tensor64 golden check passes.
 
 Do not enable RI_SELECT or any raw RDRAM-device write in the same first pass.
+
+
+## Current upstream checkpoint
+
+As of 2026-10-04 20:44 PDT, the RI/RDRAM work is fully upstream on `main` through:
+
+- `eeef256` — isolated RI/RDRAM tuning library and standalone probe.
+- `956f384` — probe workflow, safety notes, handoff, and SRAM journal decoder.
+- `29dcb82` — raw PI-DMA correctness and service-time checks inside the standalone probe.
+
+Later commits from the main implementation stream are already above these commits on `main`; do not reset or rewrite history to these hashes.
+
+The checkout can still contain unrelated uncommitted work owned by other agents. At this checkpoint, dirty shared files included `benchmarks/n64/falcon_decoder.c`, `benchmarks/n64/pi_calibration.c`, and `scripts/setup_summercart64_macos.sh`, plus local physical-harness artifacts. Treat them as another worker's state unless fresh inspection proves otherwise.
+
+## Standalone PI-DMA coverage added
+
+The standalone probe now embeds a deterministic 1 MiB `pi_blob.bin` DFS asset and performs raw PI DMA into the same sacrificial uncached RDRAM buffer.
+
+The baseline and each `RI_LATENCY` candidate test:
+
+- 4 KiB from ROM offset 0x1000;
+- 64 KiB from offset 0x20000;
+- 512 KiB from offset 0x40000;
+- eight samples per size;
+- exact CRC equality against the baseline reference;
+- issue-to-completion lower/upper tick bounds;
+- RI ACK/NACK error state.
+
+Ares v148 validates the control flow: candidates 1, 2, and 3 preserve all three CRCs, report zero RI errors, and restore `RI_LATENCY=0`. The Ares timings are effectively invariant and are not evidence about physical performance.
+
+## Recommended first physical run
+
+The **first run must be read-only**. Do not use the latency-sweep ROM until this run is captured and reviewed.
+
+At the time this handoff was refreshed, `t64_rdram_readonly.z64` had been staged on SC64A9NQ69 / firmware v2.20.2 after preserving the previous stalled PI run. The deploy command was deliberately:
+
+```sh
+dist/summercart64_payload/host-tools/sc64deployer upload \
+  --save-type sram \
+  benchmarks/n64/rdram_probe/t64_rdram_readonly.z64
+```
+
+**Always pass `--save-type sram` explicitly.** In testing, `sc64deployer upload ROM` without the flag changed the cart save type to `None` despite the ROM's patched `NZL` ID, which would disable the persistent journal.
+
+For the first physical boot:
+
+1. Verify the staged ROM is the read-only image, not `t64_rdram_latency_sweep.z64`.
+2. Verify SC64 reports `Save type: SRAM 256k`.
+3. Reset the physical N64. Do not use `sc64deployer reset`; that resets the cartridge, not the console.
+4. Capture all `T64RDRAM,*` debug rows.
+5. Wait for `T64RDRAM,DONE,status=passed,mode=read_only` and `T64BENCH,DONE`.
+6. Record the exact physical RI snapshot, especially MODE, CONFIG, SELECT, REFRESH, LATENCY, and RERROR.
+7. Record `DISCOVERY,count` and every `DEVICE` row.
+8. Confirm all eight scratch-memory patterns pass.
+9. Confirm baseline PI cases at 4 KiB, 64 KiB, and 512 KiB all pass CRC.
+10. Preserve raw logs and the SRAM image before staging another ROM.
+
+### Decision tree after the read-only run
+
+- **If scratch memory or PI CRC fails at baseline:** stop. Do not write RI timing. First reconcile the standalone probe with the known-good PI harness and current SC64 state.
+- **If `RI_RERROR != 0` at boot/baseline:** stop and investigate before tuning.
+- **If RDRAM device discovery returns plausible nonzero devices:** preserve every raw register value. This is the first physical validation of the device-register enumeration path.
+- **If discovery returns zero devices but all memory/PI tests pass:** do not treat that as memory failure. Investigate MI RDRAM-register read semantics and selector mapping on physical hardware before enabling any RDRAM-device writes.
+- **If the full read-only run is clean:** proceed to a narrowly bounded `RI_LATENCY` experiment, preferably integrated into the main PI frontier ROM rather than immediately expanding the standalone sweep.
+
+## Best first integrated RI_LATENCY experiment
+
+Use the main PI frontier infrastructure as the authoritative experiment. Keep the standalone latency ROM as a recovery/bring-up tool.
+
+For each candidate, use this order:
+
+1. Persist candidate ID/value before the write.
+2. Restore and verify the IPL3 baseline value.
+3. Clear RI errors.
+4. Apply one `RI_LATENCY` value.
+5. Run a very short scratch-memory integrity check.
+6. Run known-good PI CRC transfers first.
+7. Measure raw PI service intervals at multiple sizes.
+8. Run a representative PI+RSP overlap case.
+9. If still clean, run one representative streamed-weight/model microkernel.
+10. Read `RI_RERROR`.
+11. Restore the IPL3 baseline and verify readback.
+12. Persist the post-restore result.
+
+Stop immediately on the first correctness error, RI error, timeout, crash, hang, or restore mismatch.
+
+If the physical baseline is zero, begin with 1, then 2, then 3. Do **not** assume increasing values are faster. If all three are clean but indistinguishable, expand one value at a time rather than jumping to 15. The useful output is a physical Pareto frontier of correctness margin versus PI/RSP/model throughput, not merely the maximum writable field value.
+
+### Additional measurements worth taking during the same campaign
+
+Once a clean `RI_LATENCY` candidate exists, compare it against baseline under:
+
+- static VI versus blank/minimized VI;
+- PI-only versus PI+RSP overlap;
+- SP DMA pressure;
+- cached and uncached CPU traffic;
+- representative Falcon streamed-weight access;
+- cold boot versus warm reset;
+- repeated runs as SC64/N64 temperature rises.
+
+The last two are important: a timing value that survives one short run is not yet a sustainable production setting.
+
+## Do not combine these into the first write run
+
+Keep these out of the first `RI_LATENCY` campaign:
+
+- `RI_SELECT`;
+- `RI_REFRESH`;
+- `RI_CONFIG` current-control changes;
+- any raw RDRAM `DELAY`, `MODE`, `REF_INTERVAL`, `RAS_INTERVAL`, `MIN_INTERVAL`, or `ADDR_SELECT` write.
+
+Those deserve separate experiments after reset recovery, journaling, and physical device discovery are proven.
