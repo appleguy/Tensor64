@@ -1313,6 +1313,16 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         return false;
     }
 #if T64_PI_WATCHDOG_SELFTEST
+    t64_hwtelemetry_logf(
+        "META,schema=14,kind=pi_watchdog_selftest,ticks_per_sec=%" PRIu32
+        ",rdram_bytes=%d,expansion_pak=%u,timeout_us=%u"
+        ",boot_lat=%" PRIu32 ",boot_pwd=%" PRIu32
+        ",boot_pgs=%" PRIu32 ",boot_rls=%" PRIu32 "\n",
+        (uint32_t)TICKS_PER_SECOND, get_memory_size(), (unsigned)memory_expanded,
+        (unsigned)PI_WATCHDOG_US, boot.lat, boot.pwd, boot.pgs, boot.rls);
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 0x50495744u, 0u,
+        (uint32_t)PI_WATCHDOG_US);
+    t64_hwtelemetry_flush(false);
     fprintf(stderr, "T64LIVE,PI_WATCHDOG_SELFTEST,armed\n");
     fflush(stderr);
     pi_watchdog_arm();
@@ -1328,8 +1338,11 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         return false;
     }
     pi_watchdog_report();
+    t64_hwtelemetry_logf("STATUS,pi_watchdog_selftest,passed\n");
+    t64_hwtelemetry_flush(false);
     fprintf(stderr, "T64LIVE,PI_WATCHDOG_SELFTEST,passed\n");
     fflush(stderr);
+    return true;
 #endif
 
     uint8_t *buffer = malloc_uncached(PI_CAL_ASSET_BYTES + PI_CAL_GUARD_BYTES);
