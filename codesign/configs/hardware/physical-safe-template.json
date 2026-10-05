@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "hardware_profile": {
+    "hardware_profile_id": "t64:hardware_profile:v1:18bb8b30603c40b4e9f6c99a",
+    "profile_kind": "physical",
+    "provenance": {
+      "source": "physical N64 + SummerCart64",
+      "status": "template_requires_runtime_capture",
+      "notes": "No physical timing values are asserted by this template."
+    },
+    "pi_profile": {
+      "id": "pi:boot-header-safe:v1",
+      "revision": 1,
+      "status": "runtime_register_capture_required",
+      "registers": {}
+    },
+    "rdram_profile": {
+      "id": "ri:rdram-boot:v1",
+      "revision": 1,
+      "status": "runtime_register_capture_required",
+      "registers": {}
+    },
+    "calibration_revision": "t64:calibration_revision:v1:113660772c09725d52632dee"
+  },
+  "resources": [
+    {"id": "cpu", "kind": "compute", "clock_domain": "cpu_count", "contention_group": "rdram_service"},
+    {"id": "rsp", "kind": "compute", "clock_domain": "rsp", "contention_group": "rdram_service"},
+    {"id": "rdram", "kind": "memory", "constraints": {"capacity_bytes": 8388608}},
+    {"id": "rsp_dmem", "kind": "memory", "constraints": {"capacity_bytes": 4096}},
+    {"id": "rsp_imem", "kind": "memory", "constraints": {"capacity_bytes": 4096}},
+    {"id": "sp_dma", "kind": "dma", "src": "rdram", "dst": "rsp_dmem", "contention_group": "rdram_service"},
+    {"id": "pi_dma", "kind": "dma", "src": "cartridge", "dst": "rdram", "contention_group": "rdram_service"},
+    {"id": "cartridge", "kind": "storage"}
+  ],
+  "contention_groups": [
+    {
+      "id": "rdram_service",
+      "resources": ["cpu", "rsp", "sp_dma", "pi_dma"],
+      "model": "tensor64:rdram-calibrated:v1",
+      "calibration_ref": "rdram-primitive-suite"
+    }
+  ],
+  "calibration_references": [
+    {
+      "id": "rdram-primitive-suite",
+      "kind": "physical_primitive_measurements",
+      "status": "measurement_infrastructure_available_fit_pending",
+      "source": "benchmarks/n64/hardware_telemetry.c; benchmarks/n64/pi_calibration.c",
+      "validity_domain": "bind to exact physical hardware, PI profile, and RI/RDRAM profile"
+    }
+  ]
+}

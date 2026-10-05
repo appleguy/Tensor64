@@ -1,0 +1,142 @@
+# Tensor64 ML hardware/software co-design stack
+
+This directory implements the standards-based co-design architecture in
+docs/ML_CODESIGN_ARCHITECTURE_SYNTHESIS_AND_IMPLEMENTATION_PLAN_2026-10-05.md.
+
+The ownership boundary is intentionally narrow:
+
+- ONNX owns persisted semantic model meaning.
+- Timeloop owns generated contraction/mapping search artifacts.
+- Chakra owns the mapped dependency/resource plan.
+- Tensor64 owns stable correlation IDs, physical-layout binding, N64 resource
+  topology, calibrated cost models, contention, legal overlap, scheduling,
+  uncertainty, and physical telemetry normalization.
+- Perfetto owns fine-grained predicted/observed timing.
+- Physical N64 + SummerCart64 measurements are authoritative.
+
+Tensor64 does not define a competing semantic graph, contraction language,
+execution-DAG serialization, or persistent trace format.
+
+## Phase 0: frozen timing semantics
+
+The current runtime and benchmark infrastructure already distinguishes the
+following concepts. New code must preserve these distinctions.
+
+| Existing field/family | Frozen meaning | Must not be interpreted as |
+|---|---|---|
+| SMOL_STEP.total_ticks | CP0 Count elapsed for the measured decoder step. In Ares logs these are Ares guest Count ticks; on physical captures they are physical-console Count ticks. | A universal wall-clock duration independent of provenance. |
+| SMOL_STEP.rom_bytes | Bytes of PI DMA work issued by the Falcon streaming path during the measured step. | Completed bytes at the instant the CPU stopped waiting. |
+| SMOL_STEP.dma_ticks | CPU-visible/exposed wait accumulated while slab acquisition blocks for an unarrived ring slot. | Total PI DMA service time. |
+| FINE_PI.dma_raw | Sum of PI DMA initiation-to-interrupt intervals for the fine-profile path. | Physical PI timing when the source is Ares. |
+| controlled PI_BLOCK / PI_DECODE_SLABS sum_issue_to_observed_done_ticks | Sum of explicit issue-to-observed-completion brackets. | CPU-visible exposed wait. |
+| controlled PI exposed_ticks | CPU-visible wait exposed by the tested schedule. | Total transfer service time. |
+| controlled PI rsp_submit_to_drain_ticks | CPU-observed interval from RSP submission through final drain for the controlled case. | Pure RSP arithmetic cycles. |
+| SMOL_STEP.rsp_ticks | CPU-observed RSP/GEMV submit-through-wait latency accumulated by the decoder; includes queue/DMA/observation overhead. | An isolated RSP hardware cycle counter. |
+| epilogue_ticks / cpu_epilogue_ticks | CPU interval for the projection epilogue represented by that benchmark. | An independently additive wall-time component. |
+| Stage-5 wall_ticks | End-to-end interval around the composed archetype case. | Sum of PI + RSP + CPU component timers. |
+| Stage-5 pi_lower_ticks / pi_upper_ticks | Lower/upper issue-to-completion brackets accumulated by the archetype PI helper. | Exposed wait. |
+| Ares guest CP0 ticks | Emulator guest-counter observations. | Physical N64 timing or a calibrated physical estimate. |
+| physical CP0 ticks | Counter observations on the identified physical console/profile. | Ares guest timing. |
+
+Two invariants are executable policy:
+
+1. Never calculate PI service throughput as issued bytes divided by
+   CPU-visible/exposed PI blocking time.
+2. Never require component timers to sum to wall time. PI, CPU, RSP and SP work
+   may overlap.
+
+tensor64_codesign.telemetry.pi_service_rate_decimal_mb_s() enforces the first
+invariant by rejecting records that contain only exposed-wait timing.
+
+### Existing evidence reused by this stack
+
+Phase 0 deliberately consumes rather than replaces:
+
+- benchmarks/n64/falcon_decoder.c: decoder wall/component/PI-ring telemetry.
+- benchmarks/n64/hardware_telemetry.c: T64HW02 physical-capture transport,
+  controlled PI issue-to-completion measurements, overlap fields and hardware
+  register capture.
+- benchmarks/n64/extract_hardware_telemetry.py: validated T64HW02 extraction.
+- benchmarks/n64/pi_calibration.c: PI calibration/frontier/watchdog machinery.
+- benchmarks/n64/layer_archetype_probe.c: Stage-5 composed archetype wall,
+  PI bracket, RSP, CPU and footprint records.
+- docs/ARES_EMULATOR_TIMING_MODEL_AND_HARDWARE_CORRELATION.md: authoritative
+  Ares-versus-physical evidence limits.
+- docs/PHYSICAL_N64_BENCHMARK_LADDER.md: staged physical benchmark ladder.
+
+At Phase-0 implementation time the tracked Ares-correlation document still says
+there is no canonical paired physical timing capture. The working tree also
+contains an unrelated untracked benchmarks/n64/results/physical-sc64/
+directory owned by concurrent physical-console work. This implementation does
+not inspect, alter, stage, or infer results from that directory.
+
+## Stable identifiers
+
+codesign/tensor64_codesign/ids.py defines one deterministic ID algorithm for:
+
+- model
+- model_revision
+- semantic_op
+- tensor
+- layout
+- kernel
+- candidate
+- mapping
+- plan_node
+- hardware_profile
+- calibration_revision
+- run
+
+The serialized form is t64:<kind>:v1:<24 hex chars>. The digest is SHA-256 over
+canonical JSON containing the kind and explicit identity components. IDs must
+not depend on timestamps, random UUIDs, process state, or local filesystem
+metadata. A caller chooses components that identify the artifact at the layer
+where it is created; later layers carry the ID forward unchanged.
+
+Examples of intended lineage:
+
+ONNX semantic op -> Timeloop mapping -> candidate -> Chakra plan nodes ->
+predicted/observed trace events.
+
+model_revision and hardware_profile_id remain independent: the same model can
+be evaluated on multiple physical and emulator profiles without changing its
+semantic identity.
+
+## Tensor64-owned schemas
+
+schemas/resource_manifest.schema.json describes only N64/SC64 resources,
+configuration dimensions, contention groups and calibration references. The
+minimum resource IDs are cpu, rsp, rdram, rsp_dmem, rsp_imem, sp_dma, pi_dma
+and cartridge.
+
+schemas/layout_overlay.schema.json binds an ONNX tensor ID to deployed storage:
+pack identity/hash, byte range, physical quantization representation, group
+size and slab/packing geometry. It intentionally does not restate semantic
+operator shape or create a Tensor64 semantic tensor type.
+
+The dependency-free validation code in tensor64_codesign/manifests.py checks
+the invariants required before external JSON-Schema tooling is installed.
+Phase 1 may add the standard ONNX dependency; Phase 0 itself has no new Python
+package requirement.
+
+## Hardware profile separation
+
+configs/hardware/physical-safe-template.json and
+configs/hardware/ares-v148-template.json are distinct profiles and have
+distinct stable IDs/calibration revisions.
+
+The physical template deliberately leaves runtime PI/RI register values
+unbound until a capture records them. It does not claim a physical calibration.
+The Ares template is explicitly emulator-only. A capture using alternate PI or
+RI/RDRAM settings must bind a different versioned profile dimension rather
+than mutating a global constant.
+
+## Tests
+
+Run:
+
+    PYTHONPATH=codesign python3 -m unittest discover -s codesign/tests -v
+
+The tests cover stable-ID determinism, manifest invariants, layout accounting,
+Ares/physical profile separation, key/value telemetry, positional controlled-PI
+telemetry, and the prohibition on bytes/exposed-wait PI throughput.
