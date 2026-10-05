@@ -148,6 +148,11 @@ void t64_crash_recovery_startup_gate(void)
     if (recovery_ack_valid(ctl, fingerprint))
         return;
 
+    fprintf(stderr,
+        "T64LIVE,RECOVERY_WAIT,kind=%" PRIu32 ",window_ms=%u,aux_ready=%d\n",
+        kind, RECOVERY_WINDOW_MS, sc64aux_ready());
+    fflush(stderr);
+
     console_clear();
     printf("Tensor64 recovery boot\n\n");
     printf("Prior incomplete/crash SRAM detected (kind=%" PRIu32 ").\n", kind);
@@ -162,8 +167,15 @@ void t64_crash_recovery_startup_gate(void)
     }
 
     recovery_ack_write(fingerprint, kind);
-    if (sc64aux_ready())
+    if (sc64aux_ready()) {
+        fprintf(stderr,
+            "T64LIVE,RECOVERY_AUTO_REBOOT,kind=%" PRIu32 "\n", kind);
+        fflush(stderr);
         sc64aux_reboot();
+    }
+    fprintf(stderr,
+        "T64LIVE,RECOVERY_CONTINUE_NO_AUX,kind=%" PRIu32 "\n", kind);
+    fflush(stderr);
 }
 
 static void crash_poll_sc64_forever(void) __attribute__((noreturn));

@@ -10,6 +10,9 @@
 #include <malloc.h>
 
 #include "hardware_telemetry.h"
+#if T64_SC64_DEV_RELAUNCH
+#include "sc64aux.h"
+#endif
 #include "rsp/gemv_i4.h"
 
 #ifndef T64_MODEL_FALCON_DECODER
@@ -26,6 +29,9 @@
 #endif
 #ifndef T64_FALCON_DEV_RELAUNCH
 #define T64_FALCON_DEV_RELAUNCH 0u
+#endif
+#ifndef T64_SC64_DEV_RELAUNCH
+#define T64_SC64_DEV_RELAUNCH 0u
 #endif
 #ifndef T64_SMOL_PROMPT
 #define T64_SMOL_PROMPT 0u
@@ -220,7 +226,11 @@ void t64_hwtelemetry_crash_record(const exception_t *ex)
      * Crash persistence itself uses PI to reach SRAM; without this reset an
      * exception taken while PI is wedged can deadlock before the capsule lands.
      */
+#if T64_SC64_DEV_RELAUNCH
+    sc64aux_prepare_recovery_io();
+#else
     HW_PI_STATUS = HW_PI_RESET | HW_PI_CLR_INTR;
+#endif
 
     data_cache_hit_writeback(crash, sizeof(crash));
     dma_write_raw_async(crash, 0x08000000u + T64_HW_CRASH_OFFSET,
