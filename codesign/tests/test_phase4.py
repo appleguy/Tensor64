@@ -285,6 +285,19 @@ class SchedulerTests(unittest.TestCase):
                 "overlap_start_to_sp_drain_ticks": 75,
                 "pi_exposed_wait_after_sp_drain_ticks": 35,
             }),
+            {
+                "tag": "CPU_RSP_OVERLAP",
+                "source_kind": "physical",
+                "capture_provenance": {"capture_state": "complete"},
+                "raw_fields": {"sample": "0"},
+                "measurements": {
+                    "cpu_compute_isolated_ticks": 100,
+                    "rsp_compute_isolated_ticks": 60,
+                    "cpu_compute_during_rsp_ticks": 120,
+                    "rsp_exposed_tail_after_cpu_ticks": 20,
+                    "wall_ticks": 140,
+                },
+            },
         ]
         summary = summarize_contention_evidence(records)
         self.assertEqual(summary["status"], "measured")
@@ -301,6 +314,17 @@ class SchedulerTests(unittest.TestCase):
             {"numerator": 16, "denominator": 11},
         )
         self.assertEqual(pi_sp["mixed_pi_tail_ticks_median"], 35)
+        cpu_rsp = summary["cpu_rsp"]
+        self.assertEqual(cpu_rsp["sample_count"], 1)
+        self.assertEqual(
+            cpu_rsp["cpu_slowdown_ratio"],
+            {"numerator": 6, "denominator": 5},
+        )
+        self.assertEqual(
+            cpu_rsp["combined_isolated_work_over_mixed_wall_ratio"],
+            {"numerator": 8, "denominator": 7},
+        )
+        self.assertEqual(cpu_rsp["rsp_tail_ticks_median"], 20)
 
     def test_calibration_cli_reports_aggregate_evidence_without_fitting_it(self):
         profile_id = stable_id("hardware_profile", "physical-test")
