@@ -50,6 +50,7 @@ RECORD_TAGS = {
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
     "PI_RDRAM_EDGE", "PI_RDRAM_EDGE_REFERENCE",
     "PI_TRANSACTION_SCALE", "PI_TRANSACTION_ALIGNMENT", "PI_SOURCE_ROW",
+    "PI_SOURCE_DECODE64K",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
     "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
@@ -180,6 +181,9 @@ def parse_payload(payload: bytes, marker: int):
     pi_transaction_failures = 0
     pi_source_row_cases = 0
     pi_source_row_failures = 0
+    pi_source_decode64k_cases = 0
+    pi_source_decode64k_failures = 0
+    pi_source_decode64k_crossing_cases = 0
     pi_research_revision = None
     falcon_verify_results = []
     falcon_model_outputs = []
@@ -356,6 +360,19 @@ def parse_payload(payload: bytes, marker: int):
                 or attributes.get("mismatch_bytes") != "0"
             ):
                 pi_source_row_failures += 1
+        elif tag == "PI_SOURCE_DECODE64K":
+            pi_source_decode64k_cases += 1
+            attributes = _cost_row_attributes(fields[1:], line_number)
+            if attributes.get("crosses_64k") == "1":
+                pi_source_decode64k_crossing_cases += 1
+            if (
+                attributes.get("match") != "1"
+                or attributes.get("dma_ok") != "1"
+                or attributes.get("pre_guard_changes") != "0"
+                or attributes.get("post_guard_changes") != "0"
+                or attributes.get("mismatch_bytes") != "0"
+            ):
+                pi_source_decode64k_failures += 1
 
     if not record_count:
         raise ValueError("payload has no telemetry records")
@@ -940,11 +957,46 @@ def parse_payload(payload: bytes, marker: int):
                         "T64BENCH,RESOURCE_OVERLAP_DONE,1"
                     )
         elif schema == 18:
-            if pi_research_revision not in {1, 2, 3}:
+            if pi_research_revision not in {1, 2, 3, 4}:
                 raise ValueError(
                     f"unsupported schema-18 research revision {pi_research_revision}"
                 )
-            if pi_research_revision == 3:
+            if pi_research_revision == 4:
+                required = {
+                    ("pi_research_source_decode64k", "passed"),
+                    ("pi_research", "passed"),
+                }
+                missing = sorted(required - statuses)
+                if missing:
+                    raise ValueError(
+                        f"complete schema-18 capture lacks passing statuses: {missing}"
+                    )
+                if (
+                    pi_rdram_edge_cases
+                    or pi_transaction_scale_cases
+                    or pi_transaction_alignment_cases
+                    or pi_source_row_cases
+                ):
+                    raise ValueError(
+                        "schema-18 revision 4 decode64k scope must not contain "
+                        "other PI research rows"
+                    )
+                if pi_source_decode64k_cases != 48:
+                    raise ValueError(
+                        "schema-18 revision 4 requires exactly 48 "
+                        f"PI_SOURCE_DECODE64K rows; found {pi_source_decode64k_cases}"
+                    )
+                if pi_source_decode64k_crossing_cases != 12:
+                    raise ValueError(
+                        "schema-18 revision 4 requires exactly 12 crossing "
+                        f"rows; found {pi_source_decode64k_crossing_cases}"
+                    )
+                if pi_source_decode64k_failures:
+                    raise ValueError(
+                        "schema-18 revision 4 contains failing "
+                        f"PI_SOURCE_DECODE64K cases: {pi_source_decode64k_failures}"
+                    )
+            elif pi_research_revision == 3:
                 required = {
                     ("pi_research_source_row", "passed"),
                     ("pi_research", "passed"),
@@ -958,6 +1010,7 @@ def parse_payload(payload: bytes, marker: int):
                     pi_rdram_edge_cases
                     or pi_transaction_scale_cases
                     or pi_transaction_alignment_cases
+                    or pi_source_decode64k_cases
                 ):
                     raise ValueError(
                         "schema-18 revision 3 source-row scope must not contain "
@@ -988,9 +1041,9 @@ def parse_payload(payload: bytes, marker: int):
                     raise ValueError(
                         f"complete schema-18 capture lacks passing statuses: {missing}"
                     )
-                if pi_source_row_cases:
+                if pi_source_row_cases or pi_source_decode64k_cases:
                     raise ValueError(
-                        "schema-18 revisions 1/2 must not contain PI_SOURCE_ROW rows"
+                        "schema-18 revisions 1/2 must not contain source-row/decode64k rows"
                     )
                 if pi_rdram_edge_cases != 24:
                     raise ValueError(

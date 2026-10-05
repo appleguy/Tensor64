@@ -411,6 +411,36 @@ class TelemetryTests(unittest.TestCase):
             record["counter_interval"]["issue_to_end_delta_ticks"], 57
         )
 
+    def test_pi_source_decode64k_normalizes_correctness_and_raw_count_interval(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        row = (
+            "PI_SOURCE_DECODE64K,mode=cross_half,bytes=1024,sample=1,"
+            "source_off=64512,source_cart_addr=0x1000fc00,"
+            "source_start_upper16=0x1000,source_end_upper16=0x1001,"
+            "crosses_64k=1,reference_chunks=2,"
+            "expected_crc=9ddfe00d,observed_crc=9ddfe00d,"
+            "mismatch_bytes=0,pre_guard_changes=0,post_guard_changes=0,"
+            "dma_ok=1,match=1,raw_start_counter=100,"
+            "raw_issue_counter=103,raw_end_counter=200"
+        )
+        record = ingest_telemetry_text(
+            row,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+        )[0]
+        measurements = record["measurements"]
+        self.assertEqual(measurements["pi_bytes_issued"], 1024)
+        self.assertEqual(measurements["pi_source_crosses_64k"], 1)
+        self.assertEqual(measurements["reference_chunks"], 2)
+        self.assertEqual(measurements["correctness_match"], 1)
+        self.assertEqual(
+            record["counter_interval"]["issue_to_end_delta_ticks"], 97
+        )
+
     def test_pi_rdram_edge_normalizes_correctness_and_raw_count_interval(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"

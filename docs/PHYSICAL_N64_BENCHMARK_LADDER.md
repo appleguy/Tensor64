@@ -424,6 +424,15 @@ _Last reconciled: 2026-10-05._
   `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
   The remaining clean 38/38 physical Stage-4 completion is still open; this
   archive intentionally records the incomplete state.
+- **Schema-18 revision 4 isolated the SC64 64 KiB source-decode caveat.** Four
+  transfer sizes (64/256/1024/4096 bytes) compare within-before, end-at-boundary,
+  cross-half, and within-after placements with three observations each. The
+  measured operation is one DMA; its expected buffer is stitched from reads
+  that individually stay within a 64 KiB decode window, preventing identical
+  crossing corruption from becoming a false oracle. All 48 rows carry guards,
+  CRC/byte correctness, crossing metadata, and raw Count endpoints. The scope
+  builds and persists a complete validated payload in Ares; physical behavior
+  remains intentionally unknown.
 - **Schema-18 revision 3 isolated the SC64 2 KiB source-row hypothesis.** A
   separate source-row scope holds destination behavior fixed while varying
   source placement for 64/256/1024-byte boundary cases and 2/4/8 KiB multi-row
@@ -505,14 +514,16 @@ negative results.
    correctness/persistence is clean; collect physical timings and analyze
    setup/FIFO-scale structure without treating the 8-byte source-derived FIFO
    hypothesis as a foregone conclusion.
-5. **Physically characterize the SC64 2 KiB source-row matrix.** Schema-18
-   revision 3 now isolates source placement in a separate capture scope with a
-   fixed destination: 64/256/1024-byte same-row, exact-boundary, +8-byte
-   crossing, and half-transfer crossing cases plus 2/4/8 KiB multi-row cases,
-   each with three observations, correctness/guards, and raw Count endpoints.
-   The 45-row Ares capture is complete at 15,925 bytes. Treat any physical
-   penalty as measured evidence rather than an FPGA-source consequence, then
-   add the separately labeled 64 KiB decode-caveat scope.
+5. **Physically characterize SC64 source-boundary behavior.** Schema-18
+   revision 3 isolates the 2 KiB source-row hypothesis with a fixed destination:
+   64/256/1024-byte same-row, exact-boundary, +8-byte crossing, and
+   half-transfer crossing cases plus 2/4/8 KiB multi-row cases. Revision 4 is a
+   separate 64 KiB source-decode scope: four transfer sizes compare a single
+   within/boundary/crossing DMA against an expected buffer assembled only from
+   non-crossing reads, so a shared crossing corruption cannot falsely validate
+   itself. Both scopes preserve guards, byte/CRC correctness, and raw Count
+   endpoints and are Ares-clean. Collect physical evidence before treating
+   either source-derived mechanism as real hardware behavior.
 6. **Re-run the PI timing frontier on top of the new correctness matrix.** Sweep
    `LAT`, `PWD`, `PGS`, and `RLS` one field at a time before selected
    combinations, recording requested and observed register values, raw Count,
