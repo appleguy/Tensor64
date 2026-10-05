@@ -1,0 +1,113 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/Users/tech/n64build_pi_research_rev2_physical/tensor64_bench.elf",
+      "retained_path": "elf.elf",
+      "retained_sha256": "e406661a3dd8ae184b5a2114c91d0ea98669e9e92a5d184ae0d26c50023ca07b",
+      "retained_size": 715396,
+      "sha256": "e406661a3dd8ae184b5a2114c91d0ea98669e9e92a5d184ae0d26c50023ca07b",
+      "size": 715396
+    },
+    "rom": {
+      "exists": true,
+      "path": "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/pi_research_rev2_pi5_7_15_1.z64",
+      "retained_path": "rom.z64",
+      "retained_sha256": "8e3bf5c6d9d90424f1dc26e056d93e40fdf5781aff2f950cff9265ad84d936ad",
+      "retained_size": 1245184,
+      "sha256": "8e3bf5c6d9d90424f1dc26e056d93e40fdf5781aff2f950cff9265ad84d936ad",
+      "size": 1245184
+    }
+  },
+  "build_flags": "MODEL_HARDWARE_TELEMETRY=1 MODEL_PI_RESEARCH=1 PI_RESEARCH_SCOPE=0 BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1 ROM_HEADER=801f0705",
+  "capture_state": "archived",
+  "captured_at": "2026-10-05T16:12:31.387672-07:00",
+  "commands": {
+    "extractor": {
+      "exit": 0
+    },
+    "git-diff-stat": {
+      "exit": 0
+    },
+    "git-head": {
+      "exit": 0
+    },
+    "git-status": {
+      "exit": 0
+    },
+    "host-sw-vers": {
+      "exit": 0
+    },
+    "host-uname": {
+      "exit": 0
+    },
+    "sc64-download-save": {
+      "exit": 0
+    },
+    "sc64-info-before": {
+      "exit": 0
+    },
+    "sc64-list": {
+      "exit": 0
+    },
+    "sc64deployer-version": {
+      "exit": 0
+    }
+  },
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "sc64-list.txt",
+    "sc64-info-before.txt",
+    "sc64deployer-version.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "git-diff-stat.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-info-after.txt"
+  ],
+  "expansion_pak": "present",
+  "failure_stage": null,
+  "git_dirty": true,
+  "git_head": "25a45e831ee3ab114360e7ea8490eb327ed28663",
+  "label": "pi-research-rev2-pi5-7-15-1",
+  "notes": "Physical schema-18 revision 2: independent RDRAM 0x800 destination-edge correctness plus PI transaction-size/alignment sweep under qualified PI 5/7/15/1.",
+  "payload_files": [
+    "telemetry.sav",
+    "telemetry.txt",
+    "sc64-download-save.txt",
+    "extractor.txt"
+  ],
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "expected_size": 32768,
+    "path": "telemetry.sav",
+    "sha256": "55d3338457355691ff58ffb645910e9a8cfd26d79e630879688c8b981d1a8b9e",
+    "size": 32768,
+    "validation": "exact"
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "repository_provenance": {
+    "git_head_exit": 0,
+    "git_status_exit": 0,
+    "valid": true
+  },
+  "rom_telemetry_association": {
+    "method": null,
+    "note": "The retained ROM hash proves bundle-copy identity only; current telemetry does not contain a ROM build fingerprint that binds the captured SRAM to that exact image.",
+    "rom_supplied": true,
+    "status": "user-supplied-unverified",
+    "verified": false
+  },
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "partial": false,
+    "path": "telemetry.txt",
+    "salvage_only": false,
+    "validated": true,
+    "validation": "validated-complete"
+  }
+}

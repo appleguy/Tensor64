@@ -1,0 +1,7 @@
+$ '/Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer' --version
+exit=0
+
+--- stdout ---
+sc64deployer 2.20.2
+
+--- stderr ---

@@ -1,0 +1,13 @@
+$ git diff --stat
+exit=0
+
+--- stdout ---
+ codesign/README.md                             |  60 ++-
+ codesign/tensor64_codesign/chakra_plan.py      |  31 +-
+ codesign/tensor64_codesign/ids.py              |   1 +
+ codesign/tensor64_codesign/timeloop_adapter.py | 518 ++++++++++++++++++++++---
+ codesign/tests/test_phase2.py                  | 185 +++++++++
+ codesign/tests/test_phase3.py                  |  51 +++
+ 6 files changed, 784 insertions(+), 62 deletions(-)
+
+--- stderr ---
