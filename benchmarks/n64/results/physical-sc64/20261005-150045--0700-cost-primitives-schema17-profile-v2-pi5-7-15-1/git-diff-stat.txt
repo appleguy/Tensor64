@@ -1,0 +1,9 @@
+$ git diff --stat
+exit=0
+
+--- stdout ---
+ codesign/tensor64_codesign/ids.py              |   1 +
+ codesign/tensor64_codesign/timeloop_adapter.py | 353 +++++++++++++++++++++----
+ 2 files changed, 307 insertions(+), 47 deletions(-)
+
+--- stderr ---

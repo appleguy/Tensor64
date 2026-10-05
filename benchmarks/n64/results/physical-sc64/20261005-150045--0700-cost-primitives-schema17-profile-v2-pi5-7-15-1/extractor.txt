@@ -1,0 +1,8 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/extract_hardware_telemetry.py /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/20261005-150045--0700-cost-primitives-schema17-profile-v2-pi5-7-15-1/telemetry.sav --allow-partial -o /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/20261005-150045--0700-cost-primitives-schema17-profile-v2-pi5-7-15-1/telemetry.txt
+exit=0
+
+--- stdout ---
+
+--- stderr ---
+validated T64HW02 complete: bytes=14444 crc32=41e86a99 sequence=1 ticks_per_sec=46875000 schema=17 kind=schema-17 reserved=2
+live checkpoint: sequence=1 stage=benchmark_case(30) current=0 total=0 detail=0 tick=11590027 log_sequence=0 flags=0 phase=benchmark case 0/0
