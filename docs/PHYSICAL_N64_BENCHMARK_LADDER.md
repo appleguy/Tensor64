@@ -340,20 +340,21 @@ _Last reconciled: 2026-10-05._
   physical schema-17 set has this interval on all 48 records. Existing v1
   captures remain readable. Older suites still need endpoint emission, and
   external Count-rate calibration remains outstanding.
-- Stage 1: **strong and actively deepening from fundamental research**. PI
+- Stage 1: **strong and now physically grounded by revision-2 PI research**. PI
   frontier/timing work, CPU cache working-set curves, SP-DMA size curves, RSP
   synchronization floor, shared-RDRAM contention curves, and PI/SP overlap
   measurements exist. Dedicated schema-16 resource-overlap calibration is
-  available. Schema 18 provides a separate pi_research contract. Revision 1
-  isolates the RDRAM destination 0x800 edge using documented-valid 8-byte
-  destination alignment, byte-for-byte reference comparison, CRC, 16-byte guard
-  regions, and raw Count endpoints across 24 cases. Revision 2 adds a 39-row
-  three-sample transaction-size curve from 8 through 1024 bytes plus 16
-  independent source/destination alignment cases. Revision 3 is a separate
-  45-row source-placement scope for the SC64 2 KiB row hypothesis, holding the
-  destination fixed and avoiding the 64 KiB decode boundary. All three scopes
-  complete in Ares with correctness checks passing. Physical validation is
-  next, and the separately labeled 64 KiB decode caveat remains planned.
+  available. Schema 18 provides a separate pi_research contract. Physical
+  revision 2 under qualified PI 5/7/15/1 passed all 24 tested RDRAM destination
+  0x800 edge cases, all 39 transaction-size observations, and all 16 alignment
+  cases with byte/CRC/guard correctness. Median issue-to-completion cost falls
+  from 75 raw Count ticks at 8 B to 4069 ticks at 1 KiB, showing strong fixed
+  overhead amortization. One 32-byte source_mod_8=6/dst_mod_16=0 alignment cell
+  measured 220 ticks versus 183 for most peers and is explicitly a replication
+  target, not yet an inferred hardware penalty. Revision 3 isolates the SC64
+  2 KiB source-row hypothesis in 45 rows. Revision 4 separately isolates the
+  documented 64 KiB source-decode crossing caveat using a stitched non-crossing
+  reference oracle. Physical validation of revisions 3 and 4 is next.
 - Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
   GEMV, recurrent, attention, packed-format, synchronization, and schema-17
   direct cost primitives exist. The first complete physical schema-17 runtime-
@@ -460,6 +461,13 @@ _Last reconciled: 2026-10-05._
   wrap-safe total delta, and start-to-issue / issue-to-end deltas. The archived
   schema-17 physical set was regenerated through this contract and all 48
   records carry a counter_interval.
+- **First physical schema-18 revision-2 PI research run completed.** Under PI
+  5/7/15/1, all destination-edge, transaction-size, and alignment correctness
+  cases passed. The raw Count size curve shows substantial fixed-cost
+  amortization (75 ticks at 8 B; 4069 ticks at 1 KiB). One isolated 32-byte
+  source_mod_8=6 alignment result is retained as a replication target rather
+  than promoted to a conclusion. The exact bundle is
+  20261005-161215--0700-pi-research-rev2-pi5-7-15-1.
 - **First complete physical schema-17 cost calibration was captured.** The
   qualified PI 5/7/15/1 run records 48 normalized direct primitive observations
   under CP0 PRId 0x00000b10 / FCR0 0x00000a00, with raw start/issue/end
