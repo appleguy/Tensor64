@@ -11,6 +11,7 @@ N64_ROM_ELFCOMPRESS = 0
 # Safe default: read-only RI/RDRAM register capture plus destructive testing
 # confined to a malloc_uncached() scratch buffer.
 PROBE_ENABLE_RI_LATENCY_SWEEP ?= 0
+PROBE_ENABLE_RI_ERROR_DIAGNOSTIC ?= 0
 PROBE_RI_LATENCY_DIRECTION ?= 1
 PROBE_RI_LATENCY_MAX_STEPS ?= 3
 PROBE_BUFFER_BYTES ?= 524288
@@ -18,13 +19,22 @@ PROBE_STRESS_PASSES ?= 8
 PROBE_REQUIRE_CONTROLLER_ARM ?= 1
 PROBE_PI_BLOB_BYTES ?= 1048576
 
-CFLAGS += -I.. 	-DT64_RDRAM_TUNING_ALLOW_WRITES=$(PROBE_ENABLE_RI_LATENCY_SWEEP) 	-DT64_PROBE_ENABLE_RI_LATENCY_SWEEP=$(PROBE_ENABLE_RI_LATENCY_SWEEP) 	-DT64_PROBE_RI_LATENCY_DIRECTION=$(PROBE_RI_LATENCY_DIRECTION) 	-DT64_PROBE_RI_LATENCY_MAX_STEPS=$(PROBE_RI_LATENCY_MAX_STEPS) 	-DT64_PROBE_BUFFER_BYTES=$(PROBE_BUFFER_BYTES) 	-DT64_PROBE_STRESS_PASSES=$(PROBE_STRESS_PASSES) 	-DT64_PROBE_REQUIRE_CONTROLLER_ARM=$(PROBE_REQUIRE_CONTROLLER_ARM)
+CFLAGS += -I.. \
+	-DT64_RDRAM_TUNING_ALLOW_WRITES=$(PROBE_ENABLE_RI_LATENCY_SWEEP) \
+	-DT64_RDRAM_TUNING_ALLOW_ERROR_CLEAR=$(if $(filter 1,$(PROBE_ENABLE_RI_LATENCY_SWEEP) $(PROBE_ENABLE_RI_ERROR_DIAGNOSTIC)),1,0) \
+	-DT64_PROBE_ENABLE_RI_LATENCY_SWEEP=$(PROBE_ENABLE_RI_LATENCY_SWEEP) \
+	-DT64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC=$(PROBE_ENABLE_RI_ERROR_DIAGNOSTIC) \
+	-DT64_PROBE_RI_LATENCY_DIRECTION=$(PROBE_RI_LATENCY_DIRECTION) \
+	-DT64_PROBE_RI_LATENCY_MAX_STEPS=$(PROBE_RI_LATENCY_MAX_STEPS) \
+	-DT64_PROBE_BUFFER_BYTES=$(PROBE_BUFFER_BYTES) \
+	-DT64_PROBE_STRESS_PASSES=$(PROBE_STRESS_PASSES) \
+	-DT64_PROBE_REQUIRE_CONTROLLER_ARM=$(PROBE_REQUIRE_CONTROLLER_ARM)
 
 include $(N64_INST)/include/n64.mk
 
 OBJS = 	$(BUILD_DIR)/main.o 	$(BUILD_DIR)/probe_journal.o 	$(BUILD_DIR)/rdram_tuning.o
 
-.PHONY: all clean readonly latency_sweep
+.PHONY: all clean readonly error_diagnostic latency_sweep
 
 all: readonly
 
@@ -34,6 +44,14 @@ readonly:
 	$(MAKE) BUILD_DIR=build_readonly PROBE_ENABLE_RI_LATENCY_SWEEP=0 t64_rdram_probe.z64
 	cp t64_rdram_probe.z64 t64_rdram_readonly.z64
 	python3 ../patch_telemetry_rom_header.py t64_rdram_readonly.z64
+	rm -f t64_rdram_probe.z64
+
+error_diagnostic:
+	rm -rf build_error_diag
+	rm -f t64_rdram_probe.z64
+	$(MAKE) BUILD_DIR=build_error_diag PROBE_ENABLE_RI_LATENCY_SWEEP=0 PROBE_ENABLE_RI_ERROR_DIAGNOSTIC=1 t64_rdram_probe.z64
+	cp t64_rdram_probe.z64 t64_rdram_error_diagnostic.z64
+	python3 ../patch_telemetry_rom_header.py t64_rdram_error_diagnostic.z64
 	rm -f t64_rdram_probe.z64
 
 latency_sweep:
@@ -60,4 +78,4 @@ $(BUILD_DIR)/rdram_tuning.o: ../rdram_tuning.c ../rdram_tuning.h
 	$(CC) -c $(CFLAGS) -o $@ $<
 
 clean:
-	rm -rf build build_readonly build_latency 		t64_rdram_probe.z64 t64_rdram_readonly.z64 		t64_rdram_latency_sweep.z64
+	rm -rf build build_readonly build_error_diag build_latency 		t64_rdram_probe.z64 t64_rdram_readonly.z64 		t64_rdram_error_diagnostic.z64 t64_rdram_latency_sweep.z64

@@ -333,7 +333,7 @@ uint32_t t64_rdram_ri_error_status(void)
 
 bool t64_rdram_ri_clear_errors(void)
 {
-#if !T64_RDRAM_TUNING_ALLOW_WRITES
+#if !T64_RDRAM_TUNING_ALLOW_ERROR_CLEAR
     return false;
 #else
     T64_MMIO32(T64_RI_WERROR_ADDR) = 0u;
