@@ -285,7 +285,7 @@ def predict_plan(plan: dict[str, Any], calibration: dict[str, Any]) -> dict[str,
         "prediction_id": stable_id(
             "prediction", plan["plan_id"], calibration["calibration_revision"]
         ),
-        "prediction_status": "physical_calibrated_prediction",
+        "prediction_status": "provisional_physical_cost_prediction",
         "source_kind": "physical_calibration",
         "clock_domain": calibration["clock_domain"],
         "ticks_per_second": calibration["ticks_per_second"],
@@ -297,7 +297,13 @@ def predict_plan(plan: dict[str, Any], calibration: dict[str, Any]) -> dict[str,
                 "mapping_id", "kernel_id", "hardware_profile_id", "calibration_revision",
             )
         },
-        "calibration_status": "physical_complete_profile_bound",
+        "calibration_status": "physical_primitive_costs_complete_profile_bound",
+        "schedule_model": {
+            "resource_policy": "exclusive_nonpreemptive_per_resource",
+            "contention_policy": "exclusive_serialization_proxy",
+            "contention_calibration_status": "pending_physical_measurements",
+            "uncertainty_scope": "fit_residual_and_cp0_interval_only",
+        },
         "calibration_sample_counts": {
             event_kind: model["sample_count"] for event_kind, model in sorted(models.items())
         },
@@ -320,7 +326,15 @@ def compare_predictions(first: dict[str, Any], second: dict[str, Any]) -> dict[s
             raise SchedulerError(f"cannot compare predictions across {field}")
     a = first["wall_time_ticks"]
     b = second["wall_time_ticks"]
-    if a["upper"] < b["lower"]:
+    contention_is_validated = all(
+        item.get("schedule_model", {}).get("contention_calibration_status")
+        == "physical_validated"
+        for item in (first, second)
+    )
+    if not contention_is_validated:
+        winner = None
+        status = "unresolved_contention_model_not_calibrated"
+    elif a["upper"] < b["lower"]:
         winner = first["lineage"]["candidate_id"]
         status = "first_candidate_faster_with_separated_intervals"
     elif b["upper"] < a["lower"]:

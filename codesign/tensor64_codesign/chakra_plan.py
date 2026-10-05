@@ -110,6 +110,20 @@ def _validate_manifest(manifest: dict[str, Any], candidate: dict[str, Any]) -> N
         if manifest_value != candidate[key]:
             raise ChakraPlanError(f"candidate lineage disagrees with bundle field {key}")
 
+    contention_groups = manifest["hardware"].get("contention_groups")
+    rdram_group_id = manifest["hardware"].get("rdram_contention_group_id")
+    if not isinstance(contention_groups, list) or not isinstance(rdram_group_id, str):
+        raise ChakraPlanError("mapping bundle is missing resource-owned contention groups")
+    matching_groups = [
+        group for group in contention_groups
+        if isinstance(group, dict)
+        and group.get("id") == rdram_group_id
+        and isinstance(group.get("resources"), list)
+        and {"cpu", "sp_dma", "pi_dma"}.issubset(set(group["resources"]))
+    ]
+    if len(matching_groups) != 1:
+        raise ChakraPlanError("mapping bundle has no unique RDRAM service contention group")
+
     try:
         kernel = manifest["kernel"]
         contract = manifest["contract"]
@@ -167,6 +181,7 @@ class _PlanBuilder:
         self.contract = manifest["contract"]
         self.workload = manifest["workload"]
         self.hardware = manifest["hardware"]
+        self.rdram_contention_group = self.hardware["rdram_contention_group_id"]
         self.kernel = manifest["kernel"]
         self.mapping = candidate["mapping"]
         self.command_rows = self.mapping["command_rows"]
@@ -289,7 +304,7 @@ class _PlanBuilder:
             ),
             outputs=_single_io(pi_tensor_id, [self.contract["slab_bytes"]], "bytes"),
             extra_attrs={
-                "contention_group": "shared_rdram",
+                "contention_group": self.rdram_contention_group,
                 "slab_count": self.contract["slab_count"],
                 "slab_rows": self.contract["slab_rows"],
                 "deployed_parameter_bytes": self.contract["deployed_parameter_bytes"],
@@ -322,7 +337,7 @@ class _PlanBuilder:
                 "types": ["int16", "int32"],
             },
             extra_attrs={
-                "contention_group": "shared_rdram",
+                "contention_group": self.rdram_contention_group,
                 "activation_semantics": self.contract["semantic_quantization"]["activations"],
                 "activation_q16_bytes": self.contract["activation_q16_bytes"],
                 "activation_group_sum_i32_bytes": self.contract["activation_group_sum_i32_bytes"],
@@ -358,7 +373,7 @@ class _PlanBuilder:
                     inputs=_single_io(activation_group_id, [group_size], "int16"),
                     outputs=_single_io(activation_group_id, [group_size], "int16"),
                     extra_attrs={
-                        "contention_group": "shared_rdram",
+                        "contention_group": self.rdram_contention_group,
                         "group_index": group,
                         "command_index": command_index,
                         "command_rows": self.command_rows,
@@ -393,7 +408,7 @@ class _PlanBuilder:
                     inputs=_single_io(first_weight_id, [self.resident_rows, group_size], "uint4_group_affine"),
                     outputs=_single_io(first_weight_id, [self.resident_rows, group_size], "uint4_group_affine"),
                     extra_attrs={
-                        "contention_group": "shared_rdram",
+                        "contention_group": self.rdram_contention_group,
                         "group_index": group,
                         "command_index": command_index,
                         "resident_chunk_index": 0,
@@ -428,7 +443,7 @@ class _PlanBuilder:
                             inputs=_single_io(next_weight_id, [self.resident_rows, group_size], "uint4_group_affine"),
                             outputs=_single_io(next_weight_id, [self.resident_rows, group_size], "uint4_group_affine"),
                             extra_attrs={
-                                "contention_group": "shared_rdram",
+                                "contention_group": self.rdram_contention_group,
                                 "group_index": group,
                                 "command_index": command_index,
                                 "resident_chunk_index": chunk_index + 1,
@@ -493,7 +508,7 @@ class _PlanBuilder:
                         inputs=_single_io(dot_tensor_id, [self.resident_rows], "int32"),
                         outputs=_single_io(dot_tensor_id, [self.resident_rows], "int32"),
                         extra_attrs={
-                            "contention_group": "shared_rdram",
+                            "contention_group": self.rdram_contention_group,
                             "group_index": group,
                             "command_index": command_index,
                             "resident_chunk_index": chunk_index,
@@ -525,7 +540,7 @@ class _PlanBuilder:
             inputs=_single_io(group_dot_aggregate_id, [groups, rows], "int32"),
             outputs=_single_io(group_dot_aggregate_id, [groups, rows], "int32"),
             extra_attrs={
-                "contention_group": "shared_rdram",
+                "contention_group": self.rdram_contention_group,
                 "rsp_command_count": self.command_count,
                 "completion_barrier": True,
             },
@@ -558,7 +573,7 @@ class _PlanBuilder:
             },
             outputs=_single_io(output_fp32_id, [rows], "float32"),
             extra_attrs={
-                "contention_group": "shared_rdram",
+                "contention_group": self.rdram_contention_group,
                 "metadata_semantics": self.contract["semantic_quantization"]["weights"],
                 "epilogue_semantics": self.contract["semantic_quantization"]["epilogue"],
             },
@@ -593,6 +608,7 @@ class _PlanBuilder:
                 "mapping_id": self.candidate["mapping_id"],
                 "kernel_id": self.candidate["kernel_id"],
                 "hardware_profile_id": self.candidate["hardware_profile_id"],
+                "profile_binding_status": self.manifest["hardware"]["profile_status"],
                 "calibration_revision": self.candidate["calibration_revision"],
             },
             "mapping_status": {
@@ -610,6 +626,7 @@ class _PlanBuilder:
                 "command_rows": self.command_rows,
             },
             "resources": {
+                "contention_groups": self.hardware["contention_groups"],
                 "rsp_dmem": {
                     "kernel_allocation_bytes": self.hardware["rsp_dmem_allocation_bytes"],
                     "capacity_bytes": self.hardware["rsp_dmem_capacity_bytes"],
@@ -687,6 +704,8 @@ def validate_chakra_plan(plan: dict[str, Any]) -> None:
     )
     if any(not isinstance(lineage.get(key), str) or not lineage[key] for key in stable_lineage_fields):
         raise ChakraPlanError("plan lineage is missing a stable identity")
+    if not isinstance(lineage.get("profile_binding_status"), str) or not lineage["profile_binding_status"]:
+        raise ChakraPlanError("plan lineage is missing hardware profile binding status")
     expected_plan_id = stable_id("plan", lineage["candidate_id"], PLAN_SCHEMA_VERSION)
     if plan.get("plan_id") != expected_plan_id:
         raise ChakraPlanError("plan_id is not deterministic for its candidate and schema")
@@ -700,6 +719,16 @@ def validate_chakra_plan(plan: dict[str, Any]) -> None:
     if any(not isinstance(value, str) or not value for value in logical_keys) or len(set(logical_keys)) != len(logical_keys):
         raise ChakraPlanError("plan node logical keys are missing or duplicated")
     node_map = {node["plan_node_id"]: node for node in nodes}
+    contention_groups = plan.get("resources", {}).get("contention_groups")
+    if not isinstance(contention_groups, list):
+        raise ChakraPlanError("plan is missing resource-owned contention groups")
+    contention_by_id = {
+        group.get("id"): group
+        for group in contention_groups
+        if isinstance(group, dict) and isinstance(group.get("id"), str)
+    }
+    if len(contention_by_id) != len(contention_groups):
+        raise ChakraPlanError("plan contention group IDs are missing or duplicated")
     chakra_ids = [node.get("chakra_node_id") for node in nodes]
     if chakra_ids != list(range(1, len(nodes) + 1)):
         raise ChakraPlanError("Chakra node IDs must be deterministic and contiguous from one")
@@ -719,6 +748,17 @@ def validate_chakra_plan(plan: dict[str, Any]) -> None:
         attrs = node.get("attributes", {})
         if attrs.get("tensor64.timing_status") != "plan_only_no_timing":
             raise ChakraPlanError("node timing status is missing or invalid")
+        contention_group_id = attrs.get("tensor64.contention_group")
+        if contention_group_id is not None:
+            contention_group = contention_by_id.get(contention_group_id)
+            if not isinstance(contention_group, dict):
+                raise ChakraPlanError(
+                    f"node references unknown resource-owned contention group {contention_group_id!r}"
+                )
+            if node["resource_id"] not in contention_group.get("resources", []):
+                raise ChakraPlanError(
+                    f"contention group {contention_group_id!r} does not own resource {node['resource_id']!r}"
+                )
         if any(attrs.get(f"tensor64.{key}") != lineage[key] for key in stable_lineage_fields):
             raise ChakraPlanError(f"node lineage disagrees with plan lineage for {node['logical_key']}")
         for dep_type in ("data_deps", "ctrl_deps"):

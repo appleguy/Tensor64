@@ -257,6 +257,58 @@ class TelemetryTests(unittest.TestCase):
         )
         self.assertNotIn("wall_ticks", rsp.values)
 
+    def test_cost_primitive_retains_direct_feature_and_duration_semantics(self):
+        rec = normalize_telemetry_line(
+            "T64BENCH,COST_PRIMITIVE,event_kind=RSP_GEMV_CHUNK,"
+            "feature_kind=macs,feature_value=2048,duration_lower_ticks=990,"
+            "duration_upper_ticks=1010,duration_semantics=rsp_submit_to_observed_drain,"
+            "kernel_id=t64:kernel:v1:0123456789abcdef01234567",
+            source_kind="physical",
+        )
+        self.assertEqual(rec.tag, "T64BENCH/COST_PRIMITIVE")
+        self.assertEqual(rec.clock_domain, "physical_console_cp0_count")
+        self.assertEqual(rec.values["cost_feature_value"], 2048)
+        self.assertEqual(rec.values["cost_duration_lower_ticks"], 990)
+        self.assertEqual(rec.values["cost_duration_upper_ticks"], 1010)
+        self.assertEqual(
+            rec.raw_fields["duration_semantics"], "rsp_submit_to_observed_drain"
+        )
+        self.assertEqual(
+            rec.raw_fields["kernel_id"],
+            "t64:kernel:v1:0123456789abcdef01234567",
+        )
+
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        lineage = {
+            "model_revision_id": stable_id("model_revision", "primitive-test"),
+            "layout_id": stable_id("layout", "primitive-test"),
+            "candidate_id": stable_id("candidate", "primitive-test"),
+            "mapping_id": stable_id("mapping", "primitive-test"),
+            "plan_node_id": stable_id("plan_node", "primitive-test"),
+        }
+        records = ingest_telemetry_text(
+            "T64BENCH,START,ticks_per_sec=46875000\n"
+            "T64BENCH,COST_PRIMITIVE,event_kind=RSP_GEMV_CHUNK,"
+            "feature_kind=macs,feature_value=2048,duration_lower_ticks=990,"
+            "duration_upper_ticks=1010,duration_semantics=rsp_submit_to_observed_drain,"
+            "kernel_id=t64:kernel:v1:0123456789abcdef01234567\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            lineage=lineage,
+        )
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["tag"], "T64BENCH/COST_PRIMITIVE")
+        self.assertEqual(records[0]["candidate_id"], lineage["candidate_id"])
+        self.assertEqual(records[0]["plan_node_id"], lineage["plan_node_id"])
+        self.assertEqual(records[0]["measurements"]["cost_feature_value"], 2048)
+        self.assertEqual(
+            records[0]["hardware_profile_dimensions"]["profile_binding_status"],
+            "template_requires_runtime_capture",
+        )
+
     def test_rdram_contention_preserves_non_additive_intervals(self):
         rec = normalize_telemetry_line(
             "RDRAM_CONTENTION,mode=cpu_plus_sp_dma,level=1,"
