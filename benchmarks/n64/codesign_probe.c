@@ -1142,14 +1142,20 @@ static uint32_t cs_rate_milli_mb_s(uint64_t bytes, uint64_t ticks)
         (ticks * 1000000u));
 }
 
-static bool cs_stream_sequential(uint32_t base, uint32_t asset_bytes,
-    uint8_t *buffer, uint32_t buffer_bytes, uint32_t bytes,
-    uint64_t *ticks_out, uint32_t *hash_out)
+typedef struct {
+    uint64_t ticks;
+    uint32_t hash;
+} cs_stream_result_t;
+
+static cs_stream_result_t cs_stream_sequential(uint32_t base, uint32_t asset_bytes,
+    uint8_t *buffer, uint32_t buffer_bytes, uint32_t bytes)
 {
     uint32_t remaining = bytes;
     uint32_t offset = 0u;
-    uint64_t ticks = 0u;
-    uint32_t hash = 2166136261u;
+    cs_stream_result_t result = {
+        .ticks = 0u,
+        .hash = 2166136261u,
+    };
     while (remaining) {
         uint32_t chunk = remaining < buffer_bytes ? remaining : buffer_bytes;
         if (offset + chunk > asset_bytes)
@@ -1158,14 +1164,12 @@ static bool cs_stream_sequential(uint32_t base, uint32_t asset_bytes,
         uint32_t start = TICKS_READ();
         dma_read_async(buffer, base + offset, chunk);
         dma_wait();
-        ticks += (uint32_t)(TICKS_READ() - start);
-        hash = cs_hash_bytes(buffer, chunk, hash);
+        result.ticks += (uint32_t)(TICKS_READ() - start);
+        result.hash = cs_hash_bytes(buffer, chunk, result.hash);
         offset += chunk;
         remaining -= chunk;
     }
-    *ticks_out = ticks;
-    *hash_out = hash;
-    return true;
+    return result;
 }
 
 static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
@@ -1202,8 +1206,12 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
         snprintf(subphase, sizeof(subphase), "FFN %s: PI sample", name);
         t64_hwtelemetry_show_substatus("Architecture motif: FFN topology",
             visible_case, CS_TOTAL_CASES, subphase, 2u, 3u);
-        ok &= cs_stream_sequential(base, asset_bytes, buffer, CS_TOPO_CHUNK,
-            sampled_weight_bytes, &pi_ticks, &weight_hash);
+        {
+            cs_stream_result_t stream = cs_stream_sequential(base, asset_bytes, buffer, CS_TOPO_CHUNK,
+            sampled_weight_bytes);
+            pi_ticks = stream.ticks;
+            weight_hash = stream.hash;
+        }
         t64_hwtelemetry_heartbeat();
 
         snprintf(subphase, sizeof(subphase), "FFN %s: elementwise", name);
@@ -1250,9 +1258,12 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
         if (resident) {
             uint64_t once_ticks = 0u;
             uint32_t once_hash = 0u;
-            ok &= cs_stream_sequential(base, asset_bytes, block,
-                CS_LOOP_SAMPLE_BYTES, CS_LOOP_SAMPLE_BYTES,
-                &once_ticks, &once_hash);
+            {
+                cs_stream_result_t stream = cs_stream_sequential(base, asset_bytes, block,
+                CS_LOOP_SAMPLE_BYTES, CS_LOOP_SAMPLE_BYTES);
+                once_ticks = stream.ticks;
+                once_hash = stream.hash;
+            }
             pi_ticks += once_ticks;
             issued_bytes += CS_LOOP_SAMPLE_BYTES;
         }
@@ -1261,9 +1272,12 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
             if (!resident) {
                 uint64_t loop_ticks = 0u;
                 uint32_t loop_hash = 0u;
-                ok &= cs_stream_sequential(base, asset_bytes, block,
-                    CS_LOOP_SAMPLE_BYTES, CS_LOOP_SAMPLE_BYTES,
-                    &loop_ticks, &loop_hash);
+                {
+                    cs_stream_result_t stream = cs_stream_sequential(base, asset_bytes, block,
+                    CS_LOOP_SAMPLE_BYTES, CS_LOOP_SAMPLE_BYTES);
+                    loop_ticks = stream.ticks;
+                    loop_hash = stream.hash;
+                }
                 pi_ticks += loop_ticks;
                 issued_bytes += CS_LOOP_SAMPLE_BYTES;
             }
@@ -1291,11 +1305,7 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
 
 static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
 {
-    uint8_t *buffer = malloc_uncached(CS_TOPO_CHUNK);
-    if (!buffer) {
-        t64_hwtelemetry_logf("STATUS,vocab_head,failed\n");
-        return false;
-    }
+    uint8_t *buffer = (uint8_t *)UncachedAddr(cs_stage4_pi_scratch);
     bool ok = true;
     static const uint32_t vocabs[] = {8192u, 16384u, 32768u};
     for (uint32_t i = 0; i < 3u; ++i) {
@@ -1311,8 +1321,12 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
         uint32_t sampled_rows = sampled_bytes / CS_VOCAB_ROW_BYTES;
         uint64_t ticks = 0u;
         uint32_t hash = 0u;
-        ok &= cs_stream_sequential(base, asset_bytes, buffer, CS_TOPO_CHUNK,
-            sampled_bytes, &ticks, &hash);
+        {
+            cs_stream_result_t stream = cs_stream_sequential(base, asset_bytes, buffer, CS_TOPO_CHUNK,
+            sampled_bytes);
+            ticks = stream.ticks;
+            hash = stream.hash;
+        }
         t64_hwtelemetry_logf(
             "VOCAB_HEAD,mode=full_sequential,vocab=%" PRIu32
             ",hidden=%u,row_bytes=%u,logical_rows=%" PRIu32
@@ -1328,7 +1342,6 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
     static const uint32_t shortlist_sizes[] = {64u, 256u};
     uint32_t asset_rows = asset_bytes / CS_VOCAB_ROW_BYTES;
     if (!asset_rows) {
-        free_uncached(buffer);
         t64_hwtelemetry_logf("STATUS,vocab_head,failed\n");
         return false;
     }
@@ -1367,22 +1380,31 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
         const uint32_t rows = 256u;
         const uint32_t bytes = rows * CS_VOCAB_ROW_BYTES;
         if (asset_rows < rows) {
-            free_uncached(buffer);
             t64_hwtelemetry_logf("STATUS,vocab_head,failed\n");
             return false;
         }
         const uint32_t fixture_start =
             4096u % (asset_rows - rows + 1u);
         const uint32_t off = fixture_start * CS_VOCAB_ROW_BYTES;
-        data_cache_hit_invalidate(buffer, bytes);
-        uint32_t start = TICKS_READ();
-        dma_read_async(buffer, base + off, bytes);
-        dma_wait();
-        uint32_t ticks = TICKS_READ() - start;
-        uint32_t hash = cs_hash_bytes(buffer, bytes, 2166136261u);
+        uint64_t ticks = 0u;
+        uint32_t hash = 2166136261u;
+        uint32_t remaining = bytes;
+        uint32_t copied = 0u;
+        while (remaining) {
+            uint32_t chunk = remaining < CS_TOPO_CHUNK ? remaining : CS_TOPO_CHUNK;
+            data_cache_hit_invalidate(buffer, chunk);
+            uint32_t start = TICKS_READ();
+            dma_read_async(buffer, base + off + copied, chunk);
+            dma_wait();
+            ticks += (uint32_t)(TICKS_READ() - start);
+            hash = cs_hash_bytes(buffer, chunk, hash);
+            copied += chunk;
+            remaining -= chunk;
+            t64_hwtelemetry_heartbeat();
+        }
         t64_hwtelemetry_logf(
             "VOCAB_HEAD,mode=clustered_shortlist,vocab=32768,hidden=%u,row_bytes=%u,"
-            "rows_read=%u,issued_bytes=%u,pi_ticks=%" PRIu32
+            "rows_read=%u,issued_bytes=%u,pi_ticks=%" PRIu64
             ",pi_rate_milli_MB_s=%" PRIu32 ",checksum=%08" PRIx32
             ",status=passed\n",
             (unsigned)CS_TOPO_HIDDEN, (unsigned)CS_VOCAB_ROW_BYTES,
@@ -1390,7 +1412,6 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
             cs_rate_milli_mb_s(bytes, ticks), hash);
     }
 
-    free_uncached(buffer);
     t64_hwtelemetry_logf("STATUS,vocab_head,%s\n", ok ? "passed" : "failed");
     return ok;
 }
@@ -1580,9 +1601,12 @@ static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
             if (reuse) {
                 uint64_t once_ticks = 0u;
                 uint32_t once_hash = 0u;
-                ok &= cs_stream_sequential(base, asset_bytes, block,
-                    CS_MTP_SAMPLE_BYTES, CS_MTP_SAMPLE_BYTES,
-                    &once_ticks, &once_hash);
+                {
+                    cs_stream_result_t stream = cs_stream_sequential(base, asset_bytes, block,
+                    CS_MTP_SAMPLE_BYTES, CS_MTP_SAMPLE_BYTES);
+                    once_ticks = stream.ticks;
+                    once_hash = stream.hash;
+                }
                 pi_ticks += once_ticks;
                 issued_bytes += CS_MTP_SAMPLE_BYTES;
             }
@@ -1591,9 +1615,12 @@ static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
                 if (!reuse) {
                     uint64_t stream_ticks = 0u;
                     uint32_t stream_hash = 0u;
-                    ok &= cs_stream_sequential(base, asset_bytes, block,
-                        CS_MTP_SAMPLE_BYTES, CS_MTP_SAMPLE_BYTES,
-                        &stream_ticks, &stream_hash);
+                    {
+                        cs_stream_result_t stream = cs_stream_sequential(base, asset_bytes, block,
+                        CS_MTP_SAMPLE_BYTES, CS_MTP_SAMPLE_BYTES);
+                        stream_ticks = stream.ticks;
+                        stream_hash = stream.hash;
+                    }
                     pi_ticks += stream_ticks;
                     issued_bytes += CS_MTP_SAMPLE_BYTES;
                 }
