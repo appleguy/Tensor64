@@ -187,39 +187,89 @@ Screen refresh, debug output, telemetry persistence, and host scraping must
 remain outside measured intervals. Any richer progress UI should be validated
 for timing perturbation before becoming the default.
 
+## Benchmark progress and observability UX — next steps
+
+Long-running physical-console probes should make forward progress obvious without
+polluting timed sections. Treat the on-screen benchmark UI as an observability
+surface, not just a case label.
+
+Candidate improvements:
+
+- show a compact progress bar for bounded loops and sub-steps;
+- show completed / total work units plus the current phase or engine;
+- show elapsed wall time for any phase that lasts more than a few seconds;
+- for intentionally long burn-in work, refresh an elapsed-time / heartbeat-age
+  indicator at least once per minute;
+- show instantaneous or rolling throughput when the unit is meaningful
+  (MiB/s for PI/SP DMA, updates/s for recurrence, rows/s or vectors/s for
+  compute);
+- estimate ETA only after enough samples exist for it to be stable, and label it
+  explicitly as an estimate;
+- show the last durable checkpoint / heartbeat sequence so a frozen display can
+  be distinguished from a still-working workload;
+- show compact resource context when useful (CPU, RSP, PI, RDRAM, or mixed);
+- provide a visible distinction between STANDARD, DEFERRED, and BURN-IN suites
+  so slow characterization work is never mistaken for an interactive benchmark
+  hang;
+- keep all screen rendering, string formatting, host logging, and progress
+  bookkeeping outside timed measurement windows.
+
+The host capture tooling should mirror the same hierarchy (suite -> case ->
+sub-step -> work unit) so physical screenshots, debug logs, SRAM checkpoints,
+and normalized co-design evidence can be correlated directly.
+
 ## Current Tensor64 coverage
 
 - Stage 0: strong; SRAM telemetry, partial checkpoints, crash capsules, capture
-  tooling and golden checks exist.
-- Stage 1: active; PI frontier is advanced and RI/RDRAM work is underway.
-- Stage 2: substantial; CPU/RSP/GEMV/recurrent/attention primitives exist.
-- Stage 3: substantial; packed INT2/ternary/INT4, MoE access and PI patterns are
-  measured or implemented.
-- Stage 4: **active and implementation-complete through schema 9**. The
-  co-design ROM now covers recurrent state, packed formats, MoE access, GQA
-  attention, two-matrix vs gated FFN topology, vocabulary-head topology,
-  looped weight reuse, short/local convolution, DeltaNet-shaped linear state,
-  and MTP/speculative verification reuse. Schema 9 is Ares-control-flow
-  validated; physical measurements are still required before architecture
-  conclusions are made.
-- Stage 5: **next implementation stage**. Partial Falcon-specific layer evidence
-  exists, but there is not yet a general composed cross-architecture layer
-  harness.
-- Stages 6–10: partial Falcon-specific evidence exists, but there is no general
-  cross-architecture pipeline yet.
+  tooling, passive debug observation, and native golden checks exist. Physical
+  recovery/watchdog behavior is treated separately from timed measurements.
+- Stage 1: strong and still expanding; PI frontier/timing work, CPU cache
+  working-set curves, SP-DMA size curves, RSP synchronization floor,
+  shared-RDRAM contention curves, and PI/SP overlap measurements exist.
+  Dedicated schema-16 resource-overlap calibration now provides a payload-safe
+  home for cross-engine overlap experiments such as CPU/RSP concurrency.
+- Stage 2: substantial; CPU, RSP, GEMV, recurrent, attention, packed-format,
+  and synchronization primitives exist with normalized timing semantics.
+- Stage 3: substantial; packed INT2/ternary/INT4, MoE access, streaming/layout,
+  reuse, cache, and PI-sensitive execution-form probes are implemented.
+- Stage 4: **active through schema 15**. The architecture-motif ROM covers
+  recurrent state, packed formats, MoE access, GQA attention, two-matrix vs
+  gated FFN topology, vocabulary-head topology, looped/shared depth, local
+  convolution, DeltaNet-shaped linear state, and MTP/speculative verification.
+  Interactive PI samples are capped at 16 KiB and long-tail MoE work is deferred
+  to the end. Ares validates 38/38; physical work is still iterating on the
+  Case-18 FFN transition and the deferred tail before architecture conclusions
+  are considered stable.
+- Stage 5: **implemented and physically exercised** through the composed layer
+  archetype harness (including the schema-13 hybrid set). More repeated
+  physical measurements and cross-archetype calibration are still needed.
+- Stage 6: **infrastructure underway**. Tensor64 can emit timing-free Chakra
+  execution plans for mapped candidates and now has provenance-bound physical
+  primitive calibration plus a resource-constrained scheduler/predictor.
+  Predictions remain unavailable until every required plan event has complete,
+  profile-bound physical calibration evidence.
+- Stages 7–10: partial Falcon-specific evidence exists, but the general
+  cross-architecture validation, end-to-end, robustness, and final
+  architecture-decision loops remain future work.
 
-## Immediate Stage-4 / Stage-5 plan
+## Immediate benchmark / co-design plan
 
-1. Run the schema-9 co-design ROM on physical hardware at a conservative,
-   validated PI profile.
-2. Rerun the PI-sensitive motif subset at the selected production PI timing
-   after Stage-1 timing characterization chooses a production point.
-3. Build Stage-5 composed layer archetypes that combine the already-measured
-   primitives under realistic shared-memory and DMA pressure. The first set
-   should include Transformer+gated-FFN, recurrent/attention hybrid,
-   recurrent-only/local-mixer, and looped/shared-depth forms.
-4. For each Stage-5 archetype report wall ticks, PI issue-to-completion time,
-   RSP ticks, CPU epilogue time, streamed bytes, peak scratch/state footprint,
-   overlap efficiency, and a deterministic checksum.
-5. Use Stage-4 physical motif measurements plus Stage-5 composed measurements
-   to choose the shortlist that advances to trace-faithful Stage 6.
+1. Finish a clean physical schema-15 Stage-4 run through Case 38, preserving
+   any Case-18 or deferred-tail crash evidence until the underlying cause is
+   understood.
+2. Run the dedicated schema-16 resource-overlap suite physically and extend it
+   with additional bounded CPU/RSP/PI/SP overlap combinations without growing
+   the already-full schema-2 telemetry payload.
+3. Collect direct COST_PRIMITIVE physical samples across at least two feature
+   sizes and three observations per event kind, with exact kernel identity,
+   runtime-bound hardware profile, and complete capture provenance.
+4. Fit the physical cost calibration and use the Chakra scheduler to predict
+   candidate wall-time intervals, resource occupancy, and critical paths.
+   Keep prediction artifacts separate from the timing-free Chakra plan.
+5. Repeat Stage-5 composed archetypes on physical hardware and compare measured
+   wall intervals against the scheduler predictions. Treat disagreement as a
+   calibration/modeling signal, not as justification to tune predictions from
+   Ares timings.
+6. Promote only candidates whose physical intervals and composed-layer
+   validation remain competitive into Stage-6 trace-faithful simulation and
+   later partial-model/end-to-end testing.
