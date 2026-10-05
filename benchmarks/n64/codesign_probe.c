@@ -1567,11 +1567,7 @@ static bool cs_linear_state_probe(void)
 
 static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
 {
-    uint8_t *block = malloc_uncached(CS_MTP_SAMPLE_BYTES);
-    if (!block) {
-        t64_hwtelemetry_logf("STATUS,mtp_verify,failed\n");
-        return false;
-    }
+    uint8_t *block = (uint8_t *)UncachedAddr(cs_stage4_pi_scratch);
 
     static const uint32_t tokens_cases[] = {2u, 4u};
     bool ok = true;
@@ -1634,7 +1630,6 @@ static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
         }
     }
 
-    free_uncached(block);
     t64_hwtelemetry_logf("STATUS,mtp_verify,%s\n", ok ? "passed" : "failed");
     return ok;
 }
