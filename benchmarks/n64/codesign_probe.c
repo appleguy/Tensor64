@@ -1119,15 +1119,15 @@ static bool cs_attention_probe(void)
 
 
 #define CS_TOPO_ASSET "codesign_experts.bin"
-#define CS_TOPO_CHUNK (64u * 1024u)
-#define CS_TOPO_SAMPLE_BYTES_PER_MATRIX (64u * 1024u)
+#define CS_TOPO_CHUNK (16u * 1024u)
+#define CS_TOPO_SAMPLE_BYTES_PER_MATRIX (16u * 1024u)
 #define CS_TOPO_HIDDEN 512u
 #define CS_TOPO_INTERMEDIATE 1408u
 #define CS_LOOP_BLOCK_BYTES (512u * 1024u)
-#define CS_LOOP_SAMPLE_BYTES (64u * 1024u)
+#define CS_LOOP_SAMPLE_BYTES (16u * 1024u)
 #define CS_LOOP_REPEATS 8u
 #define CS_VOCAB_ROW_BYTES (CS_TOPO_HIDDEN / 2u)
-#define CS_VOCAB_MAX_SAMPLE_BYTES (256u * 1024u)
+#define CS_VOCAB_MAX_SAMPLE_BYTES (64u * 1024u)
 
 static uint32_t cs_rate_milli_mb_s(uint64_t bytes, uint64_t ticks)
 {
@@ -1303,7 +1303,7 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
             CS_STAGE4_FIRST_CASE + 4u + i, CS_TOTAL_CASES);
         uint32_t vocab = vocabs[i];
         uint32_t logical_bytes = vocab * CS_VOCAB_ROW_BYTES;
-        uint32_t sampled_bytes = 64u * 1024u << i;
+        uint32_t sampled_bytes = 16u * 1024u << i;
         if (sampled_bytes > CS_VOCAB_MAX_SAMPLE_BYTES)
             sampled_bytes = CS_VOCAB_MAX_SAMPLE_BYTES;
         if (sampled_bytes > logical_bytes)
@@ -1402,7 +1402,7 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
 #define CS_LINEAR_MAX_DIM 64u
 #define CS_LINEAR_REPEATS 8u
 #define CS_MTP_BLOCK_BYTES (512u * 1024u)
-#define CS_MTP_SAMPLE_BYTES (64u * 1024u)
+#define CS_MTP_SAMPLE_BYTES (16u * 1024u)
 
 static bool cs_local_mixer_probe(void)
 {
