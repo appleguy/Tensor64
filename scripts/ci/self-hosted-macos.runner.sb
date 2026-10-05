@@ -1,0 +1,6 @@
+(version 1)
+(allow default)
+(deny file-read* file-write* (subpath "/Users/tech"))
+(deny file-read* file-write* (subpath "/Users/admin"))
+(deny file-read* file-write* (subpath "/Users/Shared"))
+(deny file-read* file-write* (subpath "/Volumes"))

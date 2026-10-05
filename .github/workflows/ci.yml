@@ -1,0 +1,43 @@
+# Fast deterministic gates for agentic development.
+# Patterned after z-archive's hardened self-hosted CI: owned runners, pinned actions,
+# fork-origin PR rejection, and explicit platform labels.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS golden gate
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, ARM64, tensor64-ci-macos]
+    timeout-minutes: 15
+    env:
+      T64_CI_FALCON_PACK: /Users/agent/.cache/tensor64/falcon-h1-tiny-90m-g64.t64f
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Record runner environment
+        shell: bash
+        run: |
+          echo "RUNNER_NAME=$RUNNER_NAME"
+          echo "RUNNER_OS=$RUNNER_OS"
+          echo "RUNNER_ARCH=$RUNNER_ARCH"
+          sw_vers
+          uname -m
+          python3 --version
+          cc --version | head -1
+      - name: Portable unit gates
+        run: scripts/ci/run-portable-gates.sh
+      - name: Verify provisioned Falcon pack
+        run: scripts/ci/verify-falcon-pack.sh "$T64_CI_FALCON_PACK"
+      - name: Native Falcon golden
+        run: scripts/ci/run-falcon-golden.sh "$T64_CI_FALCON_PACK"
