@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "hardware_profile": {
+    "hardware_profile_id": "t64:hardware_profile:v1:3593b56dd55d383e15dacde1",
+    "profile_kind": "emulator",
+    "provenance": {
+      "source": "Ares v148.7 guest model",
+      "status": "emulator_only",
+      "notes": "Ares guest Count ticks are not physical N64 timing."
+    },
+    "pi_profile": {
+      "id": "pi:ares-runtime-capture:v1",
+      "revision": 1,
+      "status": "bind_registers_from_each_capture",
+      "registers": {}
+    },
+    "rdram_profile": {
+      "id": "ri:ares-v148-default:v1",
+      "revision": 1,
+      "status": "emulator_model_not_physical_calibration",
+      "registers": {}
+    },
+    "calibration_revision": "t64:calibration_revision:v1:5156c1f2365e9392b3891ca9"
+  },
+  "resources": [
+    {"id": "cpu", "kind": "compute", "clock_domain": "ares_guest_cp0_count", "contention_group": "rdram_service"},
+    {"id": "rsp", "kind": "compute", "clock_domain": "ares_rsp", "contention_group": "rdram_service"},
+    {"id": "rdram", "kind": "memory", "constraints": {"capacity_bytes": 8388608}},
+    {"id": "rsp_dmem", "kind": "memory", "constraints": {"capacity_bytes": 4096}},
+    {"id": "rsp_imem", "kind": "memory", "constraints": {"capacity_bytes": 4096}},
+    {"id": "sp_dma", "kind": "dma", "src": "rdram", "dst": "rsp_dmem", "contention_group": "rdram_service"},
+    {"id": "pi_dma", "kind": "dma", "src": "cartridge", "dst": "rdram", "contention_group": "rdram_service"},
+    {"id": "cartridge", "kind": "storage"}
+  ],
+  "contention_groups": [
+    {
+      "id": "rdram_service",
+      "resources": ["cpu", "rsp", "sp_dma", "pi_dma"],
+      "model": "tensor64:ares-observation:v1",
+      "calibration_ref": "ares-v148-observations"
+    }
+  ],
+  "calibration_references": [
+    {
+      "id": "ares-v148-observations",
+      "kind": "emulator_observations",
+      "status": "available_not_physical",
+      "source": "benchmarks/n64/results plus docs/ARES_EMULATOR_TIMING_MODEL_AND_HARDWARE_CORRELATION.md",
+      "validity_domain": "Ares v148.7 only; capture-specific PI registers"
+    }
+  ]
+}
