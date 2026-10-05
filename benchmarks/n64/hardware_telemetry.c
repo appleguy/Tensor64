@@ -307,6 +307,25 @@ void t64_hwtelemetry_show_status(const char *phase, uint32_t current, uint32_t t
     t64_hwtelemetry_checkpoint(T64_HW_STAGE_CASE, current, total, 0u);
 }
 
+void t64_hwtelemetry_show_substatus(const char *phase, uint32_t current,
+    uint32_t total, const char *subphase, uint32_t subcurrent, uint32_t subtotal)
+{
+    console_clear();
+    printf("Tensor64 Hardware Benchmark\n\n");
+    printf("%s\n", phase ? phase : "Starting");
+    if (total)
+        printf("Case %" PRIu32 " of %" PRIu32 "\n", current, total);
+    if (subphase)
+        printf("%s\n", subphase);
+    if (subtotal)
+        printf("Sub-step %" PRIu32 " of %" PRIu32 "\n", subcurrent, subtotal);
+    printf("\nMeasurements run with video active.\n");
+    printf("Screen refresh is outside timed sections.\n");
+    console_render();
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_CASE, current, total,
+        ((subcurrent & 0xFFFFu) << 16) | (subtotal & 0xFFFFu));
+}
+
 void t64_hwtelemetry_logf(const char *fmt, ...)
 {
     static const char truncated[] = "T64HW,TRUNCATED,1\n";

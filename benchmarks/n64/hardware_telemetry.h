@@ -37,6 +37,8 @@ typedef enum {
 
 void t64_hwtelemetry_init(void);
 void t64_hwtelemetry_show_status(const char *phase, uint32_t current, uint32_t total);
+void t64_hwtelemetry_show_substatus(const char *phase, uint32_t current,
+    uint32_t total, const char *subphase, uint32_t subcurrent, uint32_t subtotal);
 void t64_hwtelemetry_logf(const char *fmt, ...);
 void t64_hwtelemetry_flush(bool complete);
 void t64_hwtelemetry_checkpoint(t64_hw_stage_t stage, uint32_t current,

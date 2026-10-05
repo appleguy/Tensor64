@@ -167,6 +167,19 @@ The benchmark research process is now staged explicitly in
 hardware-envelope characterization through architecture motifs, composed layers,
 trace-faithful simulation, full decoders, and production-margin validation.
 
+Schema 15 makes the interactive Stage-4 sweep explicitly bounded. The fast
+recurrent cases are 1, 16, and 64 updates; a 128-update characterization point
+is deferred to case 37. The former 1,024-update long-horizon case is reserved
+for the opt-in burn-in tail. Standard MoE cases use one deterministic fixture
+block plus a sparse 64-byte-position integrity signature instead of hashing
+each full expert record; the former first MoE/top-1 case is deferred to case 38.
+The full 16-block route-distribution sweep and full-record hashing are burn-in
+only. Build with MODEL_CODESIGN_BURNIN=1 to append the 1,024-update recurrent
+stability run and full 16-block MoE traversal after all normal cases. Burn-in
+records are labeled BURNIN_*, are not part of the 38-case progress count, and
+update the on-screen elapsed/progress indicator at least once per minute of
+measured work.
+
 Schema 8 extends the co-design ROM with Stage-4 architecture-motif probes. It
 adds a Falcon-like 512->1408->512 two-matrix SiLU versus three-matrix SwiGLU
 streaming comparison, repeated streamed versus one-time-resident looped-depth
