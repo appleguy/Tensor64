@@ -31,6 +31,9 @@
 #ifndef T64_FALCON_PI_QUALIFY
 #define T64_FALCON_PI_QUALIFY 0
 #endif
+#ifndef T64_FALCON_HARDWARE_VERIFY
+#define T64_FALCON_HARDWARE_VERIFY 0
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY
 #include "hardware_telemetry.h"
 #endif
@@ -282,10 +285,12 @@ static inline void sd_gemv_sync_wait(sd_syncpoint_t sync)
 #ifndef T64_SMOL_MAX_NEW
 #define T64_SMOL_MAX_NEW 100u
 #endif
+#ifndef T64_FALCON_PROFILE_ALL_STEPS
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SMOL_MAX_NEW <= 32u
 #define T64_FALCON_PROFILE_ALL_STEPS 1
 #else
 #define T64_FALCON_PROFILE_ALL_STEPS 0
+#endif
 #endif
 #ifndef T64_SMOL_PROMPT
 #define T64_SMOL_PROMPT 1u
@@ -3074,6 +3079,10 @@ static uint32_t sd_token_bytes(sd_t *s, uint32_t id, uint8_t *dst, uint32_t cap)
     return n;
 }
 
+#if T64_FALCON_HARDWARE_VERIFY
+static bool sd_hwverify_golden_match;
+#endif
+
 static void sd_render(const char *label, const char *text, uint32_t tokens,
     uint32_t last_ticks, float logit_margin, bool done)
 {
@@ -3093,6 +3102,11 @@ static void sd_render(const char *label, const char *text, uint32_t tokens,
     }
     printf("\n\n[%s] tokens=%" PRIu32 " last=%.1fs\n", done ? "done" : "run", tokens,
         (double)last_ticks / 46875000.0);
+#if T64_FALCON_HARDWARE_VERIFY
+    if (done)
+        printf("24/24 hardware verification: %s\n",
+            sd_hwverify_golden_match ? "PASS" : "FAIL");
+#endif
     if (!done) {
         /* The top-1/top-2 logit gap is real decoder state, not a synthetic meter. */
         uint32_t bars = logit_margin >= 6.0f ? 12u :
@@ -3806,9 +3820,23 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
         ++pos;
     }
     debugf("T64BENCH,SMOL_TEXT_DONE,generated=%" PRIu32 ",prompt_tokens=%" PRIu32 "\n", generated, P);
+#if T64_FALCON_HARDWARE_VERIFY
+    static const char expected_hardware_verify_text[] =
+        "Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17";
+    sd_hwverify_golden_match =
+        generated == 24u && P == 14u && strcmp(text, expected_hardware_verify_text) == 0;
+    debugf("T64BENCH,FALCON_VERIFY_RESULT,generated=%" PRIu32
+        ",prompt_tokens=%" PRIu32 ",golden_match=%u\n",
+        generated, P, sd_hwverify_golden_match ? 1u : 0u);
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
     t64_hwtelemetry_logf("T64BENCH,MODEL_OUTPUT,token_count=%" PRIu32
         ",token_fnv1a32=%08" PRIx32 "\n", output_token_count, output_token_hash);
+#if T64_FALCON_HARDWARE_VERIFY
+    t64_hwtelemetry_logf("T64BENCH,FALCON_VERIFY_RESULT,generated=%" PRIu32
+        ",prompt_tokens=%" PRIu32 ",golden_match=%u\n",
+        generated, P, sd_hwverify_golden_match ? 1u : 0u);
+#endif
 #endif
 #ifndef T64_NATIVE_SMOL
     sd_completion_effect(generated, tok, s->last_margin);
@@ -3835,7 +3863,11 @@ static bool sd_generate(sd_t *s, uint32_t prompt_index)
 #ifdef T64_NATIVE_SMOL
     printf("\n--- %s ---\n%s\n", label, text);
 #endif
+#if T64_FALCON_HARDWARE_VERIFY
+    return sd_hwverify_golden_match;
+#else
     return true;
+#endif
 }
 
 bool benchmark_falcon_decoder(void)
@@ -3980,6 +4012,10 @@ bool benchmark_falcon_decoder(void)
 #if T64_MODEL_HARDWARE_TELEMETRY && !defined(T64_NATIVE_SMOL)
     t64_hwtelemetry_logf("STATUS,actual_decode,%s\n", ok ? "passed" : "failed");
     if (ok) {
+#if T64_FALCON_HARDWARE_VERIFY
+        t64_hwtelemetry_logf(
+            "STATUS,model_pi_suite,skipped_hardware_verification\n");
+#else
 #if T64_FALCON_RING
         /* Stop the production descriptor pump before direct PI sweeps reuse its ring. */
         sd_ring_pause();
@@ -3990,6 +4026,7 @@ bool benchmark_falcon_decoder(void)
         t64_hwtelemetry_logf("T64BENCH,MODEL_PI_DONE,%d\n", pi_ok);
         t64_hwtelemetry_logf("STATUS,model_pi_suite,%s\n", pi_ok ? "passed" : "incomplete");
         ok = ok && pi_ok;
+#endif
     }
 #endif
     debugf("T64BENCH,SMOL_RUN_DONE,%d\n", ok);

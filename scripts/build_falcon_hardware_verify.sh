@@ -36,19 +36,19 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   MODEL_FALCON_DECODER=1 \
   MODEL_WEIGHTS_FILE=../../data/falcon-h1-tiny-90m-g64.t64f \
   FALCON_STATUS_INDICATOR=1 \
-  FALCON_STALL_DIAGNOSTICS=1 \
+  FALCON_STALL_DIAGNOSTICS=0 \
   FALCON_DEV_RELAUNCH=1 \
   SC64_DEV_RELAUNCH=1 \
   FALCON_PI_QUALIFY=1 \
   FALCON_PIN_SLABS=0 \
   SMOL_MAX_NEW=24 \
   SMOL_PROMPT=1 \
-  SMOL_PROMPT_TRUNC=1 \
+  SMOL_PROMPT_TRUNC=64 \
   SMOL_PI_LAT=5 \
   SMOL_PI_PWD=7 \
   SMOL_PI_PGS=15 \
   SMOL_PI_RLS=1 \
-  FALCON_EXTRA="-DT64_FALCON_FINE_PROFILE=1 -DT64_FALCON_INT16_MAMBA=1 -DT64_FALCON_BATCH_EPILOGUE=1"
+  FALCON_EXTRA="-DT64_FALCON_HARDWARE_VERIFY=1 -DT64_FALCON_PROFILE_ALL_STEPS=0 -DT64_FALCON_FINE_PROFILE=1 -DT64_FALCON_INT16_MAMBA=1 -DT64_FALCON_BATCH_EPILOGUE=1"
 
 ./scripts/check_upstream_main_only.sh
 cp "$ROOT_DIR/benchmarks/n64/hardware_telemetry.z64" "$OUT_DIR/$ROM_NAME"
@@ -78,16 +78,18 @@ manifest.write_text(
     f"working_tree_tracked_dirty={int(dirty)}\n"
     "decode_tokens=24\n"
     "prompt=1\n"
-    "prompt_trunc=1\n"
+    "prompt_trunc=64\n"
     "hardware_telemetry=1\n"
     "status_indicator=1\n"
-    "stall_diagnostics=1\n"
+    "stall_diagnostics=0 (compact verification mode; durable decode checkpoints remain enabled)\n"
     "sc64_dev_relaunch=1\n"
     "crash_recovery=1 (via hardware telemetry + SC64 relaunch path)\n"
     "falcon_pi_qualify=1\n"
     "requested_pi=5/7/15/1 (runtime qualification required; fallback to boot profile)\n"
     "pinned_slabs=0\n"
     "falcon_ring=1 (source default)\n"
+    "falcon_hardware_verify=1\n"
+    "falcon_profile_all_steps=0\n"
     "falcon_fine_profile=1\n"
     "falcon_int16_mamba=1\n"
     "falcon_batch_epilogue=1\n"
