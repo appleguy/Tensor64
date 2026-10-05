@@ -116,6 +116,7 @@ codesign/tensor64_codesign/ids.py defines one deterministic ID algorithm for:
 - kernel
 - candidate
 - mapping
+- plan
 - plan_node
 - hardware_profile
 - calibration_revision
@@ -227,6 +228,39 @@ The files follow the Timeloop v4 [problem](https://timeloop.csail.mit.edu/v4/inp
 [mapper](https://timeloop.csail.mit.edu/v4/input-formats/mapper), and
 [mapspace](https://timeloop.csail.mit.edu/v4/input-formats/mapspace) formats.
 
+## Phase 3: Chakra mapped execution plan
+
+`tensor64_codesign.chakra_plan` turns each legal row-command candidate in the
+mapping bundle into a Chakra Execution Trace protobuf plus a Tensor64 JSON plan
+and readable text dump:
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.chakra_plan \
+  --mapping-bundle eval_outputs/falcon-gate-timeloop \
+  --output-dir eval_outputs/falcon-gate-chakra
+```
+
+The plan follows the checked-in RSP kernel: one PI slab fetch; CPU activation
+quantization and group sums; one activation SP DMA per RSP command; 32-row
+weight SP DMAs; RSP group-dot chunks; group-dot SP DMAs back to RDRAM; an RSP
+completion/cache-invalidation node; and the CPU affine epilogue. Dependencies
+describe the kernel's ping-pong weight prefetch, SP DMA serialization, and
+DMEM buffer reuse so a later scheduler can model legal overlap. Scratch sizes
+and resident-row geometry come from the inspected kernel record in the mapping
+manifest and are checked against tensor shapes before plan generation. The
+active single-vector path uses one activation and one output DMEM buffer plus
+two weight buffers; the full 2,624-byte kernel reservation remains charged
+against the 4 KiB DMEM limit. The plan validator recomputes stable plan and node
+IDs and checks command/chunk coverage and workload-level traffic.
+
+The protobuf uses the MLCommons Chakra schema snapshot under
+`tensor64_codesign/chakra_proto/`, pinned to upstream commit
+`9ff3e3e2f276b4c0554a83f8747bf00b2786fa85`. The Python protobuf runtime is
+required to write/read the `.et` file. Chakra node start/duration fields remain
+zero and the Tensor64 plan reports no timing. Current candidate plans also
+carry whether a Timeloop search actually ran; generated constraints alone are
+not reported as search results.
+
 ## Tests
 
 Run:
@@ -234,5 +268,7 @@ Run:
     PYTHONPATH=codesign python3 -m unittest discover -s codesign/tests -v
 
 The tests cover stable-ID determinism, manifest invariants, layout accounting,
-Ares/physical profile separation, key/value telemetry, positional controlled-PI
-telemetry, and the prohibition on bytes/exposed-wait PI throughput.
+Ares/physical profile separation, telemetry timing semantics, projection
+round-tripping, Timeloop candidate accounting, Chakra protobuf round-tripping,
+plan DAG/resource/buffer validation, and the prohibition on bytes/exposed-wait
+PI throughput.
