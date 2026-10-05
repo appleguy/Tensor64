@@ -484,11 +484,13 @@ _Last reconciled: 2026-10-05._
   idle-only SC64 AUX command returns raw CP0 Count, while the host
   count-calibrate workflow brackets each probe with monotonic_ns, unwraps
   the 32-bit counter, fits ticks/second, and emits conservative lower/upper
-  bounds from endpoint AUX RTT uncertainty plus a stable calibration ID. The
-  command is deliberately marked unsafe during timed PI work because Tensor64
-  AUX recovery can abort/reset an in-flight PI transaction. Physical
-  calibration is still pending; the existing 46,875,000 value remains
-  nominal_unverified.
+  bounds from endpoint AUX RTT uncertainty plus a stable calibration ID. A
+  dedicated schema-19 Count-control ROM now boots directly into an AUX-capable
+  idle loop, records runtime-profile-v2 provenance, and persists a recognized
+  readiness payload; its exact physical candidate is Ares-clean. The command is
+  deliberately unsafe during timed PI work because Tensor64 AUX recovery can
+  abort/reset an in-flight PI transaction. Physical calibration is still
+  pending; the existing 46,875,000 value remains nominal_unverified.
 - **Physical hardware identity and Count provenance advanced to runtime profile
   v2.** New physical-capable calibration ROMs read CP0 PRId and CP1 FCR0
   directly with mfc0 c0_prid / cfc1 c1_fir outside timed sections, bind them

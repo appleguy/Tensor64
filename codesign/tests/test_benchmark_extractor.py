@@ -287,6 +287,27 @@ def schema18_pi_research_revision4_payload(*, fail_decode: bool = False) -> byte
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def schema19_count_calibration_control_payload() -> bytes:
+    rows = [
+        "META,hardware_profile_capture=runtime_registers_v2,"
+        "dom1_lat=5,dom1_pwd=7,dom1_pgs=15,dom1_rls=1,"
+        "ri_mode=0x0000000e,ri_config=0x00000040,"
+        "ri_select=0x00000014,ri_refresh=0x007f3634,"
+        "ri_latency=0x0000000f,cp0_prid=0x00000b10,"
+        "cp1_fcr0=0x00000a00,count_clock_domain=cp0_count,"
+        "count_rate_source=nominal_unverified,"
+        "count_nominal_ticks_per_second=46875000,"
+        "count_calibration_id=none",
+        "META,schema=19,kind=count_calibration_control,"
+        "ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1,"
+        "aux_count_command=0xff000003",
+        "STATUS,count_calibration_control,ready",
+        "T64BENCH,COUNT_CALIBRATION_CONTROL_DONE,1",
+        "T64BENCH,DONE",
+    ]
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 def falcon_verify_payload(
     *,
     generated: int = 24,
@@ -385,6 +406,13 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
                 schema18_pi_research_revision3_payload(fail_row=True),
                 EXTRACTOR.DONE,
             )
+
+    def test_complete_count_calibration_control_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema19_count_calibration_control_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 19)
+        self.assertIn("COUNT_CALIBRATION_CONTROL_DONE,1", text)
 
     def test_complete_pi_research_revision4_decode64k_validates(self):
         text, schema = EXTRACTOR.parse_payload(

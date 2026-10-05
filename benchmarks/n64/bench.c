@@ -88,6 +88,9 @@
 #ifndef T64_MODEL_PI_RESEARCH
 #define T64_MODEL_PI_RESEARCH 0
 #endif
+#ifndef T64_MODEL_COUNT_CALIBRATION
+#define T64_MODEL_COUNT_CALIBRATION 0
+#endif
 #ifndef T64_PI_CALIBRATION_QUIET
 #define T64_PI_CALIBRATION_QUIET 1
 #endif
@@ -2354,7 +2357,20 @@ int main(void)
     t64_log_bench_runtime_profile();
 #endif
 
-#if T64_TEST_RSP_EPILOGUE_B1
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_COUNT_CALIBRATION
+    t64_hwtelemetry_show_status("CP0 Count calibration idle", 0, 0);
+    t64_hwtelemetry_logf(
+        "META,schema=19,kind=count_calibration_control,"
+        "ticks_per_sec=%" PRIu32 ",rdram_bytes=%d,expansion_pak=%u,"
+        "aux_count_command=0x%08" PRIx32 "\n",
+        (uint32_t)TICKS_PER_SECOND, get_memory_size(),
+        (unsigned)memory_expanded, (uint32_t)SC64_AUX_COUNT);
+    t64_hwtelemetry_logf("STATUS,count_calibration_control,ready\n");
+    t64_hwtelemetry_logf("T64BENCH,COUNT_CALIBRATION_CONTROL_DONE,1\n");
+    debugf("T64BENCH,DONE\n");
+    t64_hwtelemetry_flush(true);
+    t64_terminal_idle_loop();
+#elif T64_TEST_RSP_EPILOGUE_B1
     rspq_init();
     extern bool benchmark_test_rsp_epilogue_b1(void);
     bool epi_ok = benchmark_test_rsp_epilogue_b1();
