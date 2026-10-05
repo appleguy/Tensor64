@@ -18,6 +18,7 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -339,12 +340,31 @@ def cmd_watch(args: argparse.Namespace) -> int:
         saw_recovery = False
         try:
             assert proc.stdout is not None
-            for line in proc.stdout:
+            while True:
+                if args.seconds:
+                    remaining = args.seconds - (time.monotonic() - started)
+                    if remaining <= 0:
+                        return 0
+                    poll_timeout = min(0.25, remaining)
+                else:
+                    poll_timeout = 0.25
+
+                readable, _, _ = select.select(
+                    [proc.stdout.fileno()], [], [], poll_timeout
+                )
+                if not readable:
+                    if proc.poll() is not None:
+                        break
+                    continue
+
+                line = proc.stdout.readline()
+                if not line:
+                    if proc.poll() is not None:
+                        break
+                    continue
+
                 sys.stdout.write(line)
                 sys.stdout.flush()
-
-                if args.seconds and time.monotonic() - started >= args.seconds:
-                    return 0
 
                 if "T64LIVE,RECOVERY_WAIT" not in line:
                     continue
@@ -449,6 +469,12 @@ def main() -> int:
     finally:
         if lock is not None:
             try:
+                # Clear diagnostics while still owning the inode.  Do not unlink:
+                # removing a locked pathname can let a second process lock a new
+                # inode and split ownership.
+                lock.seek(0)
+                lock.truncate()
+                lock.flush()
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
                 lock.close()
             except Exception:
