@@ -237,6 +237,14 @@ def guard() -> None:
     subprocess.run(["zsh", str(GUARD)], cwd=ROOT, check=True)
 
 
+def guard_repo_path(path: Path) -> None:
+    try:
+        path.expanduser().resolve().relative_to(ROOT)
+    except ValueError:
+        return
+    guard()
+
+
 def repo_run(argv: list[str], *, check: bool = True,
              timeout: float | None = None,
              cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -378,13 +386,16 @@ def ares_smoke_state(proc: subprocess.Popen[str], log: Path) -> str:
 
 
 def capture(port: str, out_dir: Path, elf: Path | None = None) -> int:
+    guard_repo_path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=False)
     save = out_dir / "telemetry.sav"
 
     before = deployer_cmd(port, ["info"], timeout=8)
+    guard_repo_path(out_dir / "sc64-info.txt")
     (out_dir / "sc64-info.txt").write_text(before.stdout + before.stderr)
 
     dl = deployer_cmd(port, ["download", "save", str(save)], timeout=8)
+    guard_repo_path(out_dir / "download.txt")
     (out_dir / "download.txt").write_text(dl.stdout + dl.stderr)
     if dl.returncode:
         print_cp(dl)
@@ -404,10 +415,14 @@ def capture(port: str, out_dir: Path, elf: Path | None = None) -> int:
         text=True,
         capture_output=True,
     )
+    guard_repo_path(out_dir / "extractor.stdout.txt")
     (out_dir / "extractor.stdout.txt").write_text(ex.stdout)
+    guard_repo_path(out_dir / "extractor.stderr.txt")
     (out_dir / "extractor.stderr.txt").write_text(ex.stderr)
     sys.stderr.write(ex.stderr)
 
+    if elf:
+        guard_repo_path(elf)
     if elf and elf.exists():
         m = re.search(r"\bepc=0x([0-9a-fA-F]{8})\b", ex.stderr)
         if m:
@@ -416,6 +431,7 @@ def capture(port: str, out_dir: Path, elf: Path | None = None) -> int:
                 str(Path.home() / ".local/share/n64-toolchain"),
             )) / "bin" / "mips64-elf-addr2line"
             if addr2line.exists():
+                guard_repo_path(elf)
                 sym = subprocess.run(
                     [
                         str(addr2line),
@@ -426,14 +442,22 @@ def capture(port: str, out_dir: Path, elf: Path | None = None) -> int:
                     text=True,
                     capture_output=True,
                 )
+                guard_repo_path(out_dir / "crash-symbolization.txt")
                 (out_dir / "crash-symbolization.txt").write_text(
                     sym.stdout + sym.stderr
                 )
                 if sym.stdout:
                     print(sym.stdout, end="")
 
+    print(
+        "telemetry_payload=" + (
+            "validated" if ex.returncode == 0 else
+            "salvage-only" if ex.returncode == 3 else
+            f"invalid (extractor exit {ex.returncode})"
+        )
+    )
     print(out_dir)
-    return ex.returncode
+    return 0
 
 
 def debug_process(port: str) -> subprocess.Popen[str]:

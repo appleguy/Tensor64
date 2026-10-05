@@ -15,6 +15,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import zlib
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -112,7 +113,9 @@ def parse_crash_epc(image: bytes) -> int | None:
     if crash2[:8] == CRASH2_MAGIC:
         version = struct.unpack_from(">I", crash2, 8)[0]
         reg_bytes = struct.unpack_from(">I", crash2, 56)[0]
-        if version == 2 and reg_bytes == 544:
+        expected_crc = struct.unpack_from(">I", crash2, 604)[0]
+        actual_crc = zlib.crc32(crash2[:604]) & 0xFFFFFFFF
+        if version == 2 and reg_bytes == 544 and expected_crc == actual_crc:
             # reg_block_t: 32x u64 GPR, HI/LO, SR, CR, EPC, FC31.
             return struct.unpack_from(">I", crash2, 60 + 280)[0]
 
@@ -120,6 +123,8 @@ def parse_crash_epc(image: bytes) -> int | None:
     if crash1[:8] != CRASH1_MAGIC:
         return None
     values = struct.unpack(">14I", crash1[8:64])
+    if values[13] != (zlib.crc32(crash1[:60]) & 0xFFFFFFFF):
+        return None
     return values[2]
 
 
@@ -183,6 +188,7 @@ def main() -> int:
 
     extract = None
     telemetry = out / "telemetry.txt"
+    guard_repo_path(raw)
     if download.returncode == 0 and raw.exists():
         extract = repo_run([
             sys.executable,
@@ -220,7 +226,9 @@ def main() -> int:
             }
 
     symbolization: dict[str, object] | None = None
+    guard_repo_path(raw)
     if raw.exists():
+        guard_repo_path(raw)
         image = raw.read_bytes()
         epc = parse_crash_epc(image)
         if epc is not None:
@@ -246,6 +254,20 @@ def main() -> int:
                 symbolization["exit"] = cp.returncode
                 symbolization["text"] = cp.stdout.strip()
 
+    guard_repo_path(raw)
+    raw_exists = raw.exists()
+    raw_size = None
+    raw_digest = None
+    if raw_exists:
+        guard_repo_path(raw)
+        raw_size = raw.stat().st_size
+        guard_repo_path(raw)
+        raw_digest = sha256(raw)
+    guard_repo_path(telemetry)
+    telemetry_exists = telemetry.exists()
+    guard_repo_path(out)
+    environment_files = sorted(p.name for p in out.glob("*.txt"))
+
     metadata = {
         "captured_at": dt.datetime.now().astimezone().isoformat(),
         "label": args.label,
@@ -259,18 +281,19 @@ def main() -> int:
         "notes": args.notes,
         "raw_sram": {
             "path": raw.name,
-            "exists": raw.exists(),
-            "size": raw.stat().st_size if raw.exists() else None,
-            "sha256": sha256(raw) if raw.exists() else None,
+            "exists": raw_exists,
+            "size": raw_size,
+            "sha256": raw_digest,
         },
         "telemetry_extraction": {
-            "path": telemetry.name if telemetry.exists() else None,
+            "path": telemetry.name if telemetry_exists else None,
             "exit": extract.returncode if extract else None,
             "complete": extract is not None and extract.returncode == 0,
+            "salvage_only": extract is not None and extract.returncode == 3,
         },
         "artifacts": artifacts,
         "crash_symbolization": symbolization,
-        "environment_files": sorted(p.name for p in out.glob("*.txt")),
+        "environment_files": environment_files,
     }
     metadata_path = out / "metadata.json"
     guard_repo_path(metadata_path)

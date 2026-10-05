@@ -1472,19 +1472,22 @@ int main(void)
     t64_hwtelemetry_init();
 #endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH && T64_CRASH_RECOVERY_SELFTEST
-    /* Make the emulator log available before the intentional exception. */
-    (void)debug_init_emulog();
-    /*
-     * Emulator/bench validation only.  Persist a conventional partial payload
-     * and a live breadcrumb, then raise a real CPU exception.  The exception
-     * handler must preserve both and add T64CRSH2 without relying on display,
-     * stdio, allocation, or filesystem code in exception context.
-     */
-    t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,armed=1\n");
-    t64_hwtelemetry_flush(false);
-    t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x43525348u, 1u, 0x4252454Bu);
-    asm volatile("break 0");
-    __builtin_unreachable();
+    if (t64_crash_recovery_previous_kind() == 0u) {
+        /* Make the emulator log available before the intentional exception. */
+        (void)debug_init_emulog();
+        /*
+         * Emulator/bench validation only.  Persist a conventional partial
+         * payload and a live breadcrumb, then raise a real CPU exception.
+         * The exception handler must preserve both and add T64CRSH2 without
+         * relying on display, stdio, allocation, or filesystem code in
+         * exception context.
+         */
+        t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,armed=1\n");
+        t64_hwtelemetry_flush(false);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x43525348u, 1u, 0x4252454Bu);
+        asm volatile("break 0");
+        __builtin_unreachable();
+    }
 #endif
 #if T64_SC64_DEV_RELAUNCH && !T64_MODEL_FALCON_DECODER
 #if T64_MODEL_HARDWARE_TELEMETRY
@@ -1496,21 +1499,44 @@ int main(void)
 #endif
     bool emu_log = debug_init_emulog();
     fprintf(stderr,
-        "T64LIVE,BOOT,usb=%u,emu=%u,recovery_kind=%" PRIu32 "\n",
+        "T64LIVE,BOOT,usb=%u,emu=%u,recovery_kind=%" PRIu32
+        ",recovery_held=%" PRIu32 "\n",
         (unsigned)usb_log, (unsigned)emu_log,
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
-        t64_crash_recovery_previous_kind()
+        t64_crash_recovery_previous_kind(),
+        t64_crash_recovery_previous_held()
 #else
-        0u
+        0u, 0u
 #endif
     );
     fflush(stderr);
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_CRASH_RECOVERY_SELFTEST
-    t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,armed\n");
-    t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x43524153u, 1u, 0x4252454Bu);
-    t64_hwtelemetry_flush(false);
-    asm volatile("break 0");
-    __builtin_unreachable();
+    if (t64_crash_recovery_previous_kind() == 0u) {
+        t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,armed\n");
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x43524153u, 1u, 0x4252454Bu);
+        t64_hwtelemetry_flush(false);
+        asm volatile("break 0");
+        __builtin_unreachable();
+    }
+    if (t64_crash_recovery_previous_kind() == 3u &&
+        t64_crash_recovery_previous_held() == 1u) {
+        fprintf(stderr,
+            "T64LIVE,CRASH_SELFTEST_GATE_PASS,kind=%" PRIu32 ",held=%" PRIu32 "\n",
+            t64_crash_recovery_previous_kind(),
+            t64_crash_recovery_previous_held());
+        fflush(stderr);
+        t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,recovery_gate_passed=1\n");
+        t64_hwtelemetry_flush(true);
+    } else {
+        fprintf(stderr,
+            "T64LIVE,CRASH_SELFTEST_GATE_FAIL,kind=%" PRIu32 ",held=%" PRIu32 "\n",
+            t64_crash_recovery_previous_kind(),
+            t64_crash_recovery_previous_held());
+        fflush(stderr);
+        t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,recovery_gate_passed=0\n");
+        t64_hwtelemetry_flush(false);
+    }
+    t64_terminal_idle_loop();
 #endif
 #if T64_MODEL_INTERACTIVE_UI
     console_set_debug(false);

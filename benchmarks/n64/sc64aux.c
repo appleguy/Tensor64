@@ -69,6 +69,7 @@
 #define BOOT_RESET_TYPE_NMI  1
 
 static sc64aux_halt_fn halt_cb;
+static sc64aux_reboot_hook_fn reboot_hook;
 static int halted;
 static int ready;
 static uint8_t cic_seed = 0x3Fu;
@@ -209,6 +210,11 @@ void sc64aux_init(sc64aux_halt_fn on_halt)
     }
 }
 
+void sc64aux_set_reboot_hook(sc64aux_reboot_hook_fn before_reboot)
+{
+    reboot_hook = before_reboot;
+}
+
 void sc64aux_set_cic_seed(uint8_t seed)
 {
     cic_seed = seed;
@@ -249,6 +255,11 @@ uint32_t sc64aux_poll(void)
 
 void sc64aux_reboot(void)
 {
+    if (reboot_hook) {
+        sc64aux_reboot_hook_fn hook = reboot_hook;
+        reboot_hook = NULL;
+        hook();
+    }
     disable_interrupts();
 
     *AUX_SP_STATUS = AUX_SP_SET_HALT;
@@ -294,4 +305,3 @@ void sc64aux_reboot(void)
 
     __builtin_unreachable();
 }
-

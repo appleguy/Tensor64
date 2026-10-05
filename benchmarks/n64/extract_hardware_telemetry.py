@@ -501,6 +501,12 @@ def parse_recovery_control(image: bytes):
 
 def parse_probe_journal(image: bytes):
     journal = image[JOURNAL_OFFSET:JOURNAL_OFFSET + JOURNAL_SIZE]
+    return parse_probe_journal_record(journal)
+
+
+def parse_probe_journal_record(journal: bytes):
+    if len(journal) != JOURNAL_SIZE:
+        raise ValueError(f"probe-journal record must be {JOURNAL_SIZE} bytes")
     if journal[:4] != JOURNAL_MAGIC:
         return None
     words = struct.unpack(">12I", journal[:48])
@@ -516,6 +522,101 @@ def parse_probe_journal(image: bytes):
         "candidate_index": words[6], "candidate_count": words[7],
         "detail0": words[8], "detail1": words[9], "tick": words[10],
     }
+
+
+def salvage_trailer(image: bytes) -> tuple[list[str], bool]:
+    """Describe independently CRC-checked trailer evidence without validating payload."""
+    lines = [
+        "salvage-only: T64HW02 header missing or damaged; telemetry payload not validated"
+    ]
+    found = False
+
+    if image[:4] == JOURNAL_MAGIC:
+        try:
+            journal = parse_probe_journal_record(image[:JOURNAL_SIZE])
+        except ValueError as exc:
+            lines.append(f"invalid legacy offset-zero probe journal: {exc}")
+        else:
+            if journal is not None:
+                found = True
+                lines.append(
+                    "legacy offset-zero probe journal: "
+                    f"version={journal['version']} sequence={journal['sequence']} "
+                    f"stage={journal['stage']} candidate={journal['candidate_index']}/"
+                    f"{journal['candidate_count']} "
+                    f"baseline=0x{journal['baseline_latency_reg']:08x} "
+                    f"candidate_latency=0x{journal['candidate_latency_reg']:08x} "
+                    f"detail0=0x{journal['detail0']:08x} "
+                    f"detail1=0x{journal['detail1']:08x} tick={journal['tick']}"
+                )
+
+    parsers = (
+        ("crash capsule", parse_crash_capsule),
+        ("live checkpoint", parse_live_checkpoint),
+        ("recovery control", parse_recovery_control),
+        ("probe journal", parse_probe_journal),
+    )
+    for label, parse in parsers:
+        try:
+            record = parse(image)
+        except ValueError as exc:
+            lines.append(f"invalid {label}: {exc}")
+            continue
+        if record is None:
+            continue
+        found = True
+        if label == "crash capsule":
+            if record["version"] >= 2:
+                gpr = record["gpr"]
+                lines.append(
+                    "crash capsule: "
+                    f"version={record['version']} type={record['type']} code={record['code']} "
+                    f"epc=0x{record['epc']:08x} cause=0x{record['cause']:08x} "
+                    f"sr=0x{record['sr']:08x} badvaddr=0x{record['badvaddr']:08x} "
+                    f"fc31=0x{record['fc31']:08x} "
+                    f"sp=0x{gpr[29] & 0xffffffff:08x} "
+                    f"fp=0x{gpr[30] & 0xffffffff:08x} "
+                    f"ra=0x{gpr[31] & 0xffffffff:08x} "
+                    f"live_sequence={record['live_sequence']} "
+                    f"log_sequence={record['log_sequence']} tick={record['tick']}"
+                )
+            else:
+                lines.append(
+                    "crash capsule: "
+                    f"version={record['version']} code={record['code']} "
+                    f"epc=0x{record['epc']:08x} cause=0x{record['cause']:08x} "
+                    f"badvaddr=0x{record['badvaddr']:08x} tick={record['tick']}"
+                )
+        elif label == "live checkpoint":
+            lines.append(
+                "live checkpoint: "
+                f"sequence={record['sequence']} stage={record['stage_name']}({record['stage']}) "
+                f"current={record['current']} total={record['total']} detail={record['detail']} "
+                f"tick={record['tick']} log_sequence={record['log_sequence']} "
+                f"flags={record['flags']} phase={describe_live_checkpoint(record)}"
+            )
+        elif label == "recovery control":
+            lines.append(
+                "recovery control: "
+                f"version={record['version']} state={record['state']} "
+                f"kind={record['kind']} fingerprint=0x{record['fingerprint']:08x} "
+                f"tick={record['tick']}"
+            )
+        else:
+            lines.append(
+                "probe journal: "
+                f"version={record['version']} sequence={record['sequence']} "
+                f"stage={record['stage']} candidate={record['candidate_index']}/"
+                f"{record['candidate_count']} "
+                f"baseline=0x{record['baseline_latency_reg']:08x} "
+                f"candidate_latency=0x{record['candidate_latency_reg']:08x} "
+                f"detail0=0x{record['detail0']:08x} detail1=0x{record['detail1']:08x} "
+                f"tick={record['tick']}"
+            )
+
+    if not found:
+        lines.append("no CRC-valid trailer records found")
+    return lines, found
 
 
 def parse_live_checkpoint(image: bytes):
@@ -588,49 +689,12 @@ def main() -> int:
     if len(image) != IMAGE_SIZE:
         parser.error(f"SRAM image must be exactly {IMAGE_SIZE} bytes; got {len(image)}")
     if image[:8] != MAGIC:
-        # Legacy RDRAM-probe ROMs wrote T6RJ at SRAM offset zero, replacing the
-        # telemetry header while leaving the independent live-checkpoint tail
-        # intact. Salvage those captures for failure diagnosis.
-        if image[:4] == JOURNAL_MAGIC:
-            legacy = image[:JOURNAL_SIZE]
-            words = struct.unpack(">12I", legacy[:48])
-            expected_journal_crc = words[11]
-            actual_journal_crc = zlib.crc32(legacy[:44]) & 0xFFFFFFFF
-            if actual_journal_crc != expected_journal_crc:
-                parser.error(
-                    "legacy offset-zero probe journal CRC mismatch: "
-                    f"expected {expected_journal_crc:08x}, got {actual_journal_crc:08x}"
-                )
-            try:
-                crash = parse_crash_capsule(image)
-                live = parse_live_checkpoint(image)
-            except ValueError as exc:
-                parser.error(str(exc))
-            print(
-                "legacy probe journal: "
-                f"version={words[1]} sequence={words[2]} stage={words[3]} "
-                f"candidate={words[6]}/{words[7]} "
-                f"baseline=0x{words[4]:08x} candidate_latency=0x{words[5]:08x} "
-                f"detail0=0x{words[8]:08x} detail1=0x{words[9]:08x} tick={words[10]}",
-                file=sys.stderr,
-            )
-            if crash is not None:
-                print(
-                    "legacy capture also contains a crash capsule; "
-                    "payload header was overwritten by the legacy journal",
-                    file=sys.stderr,
-                )
-            if live is not None:
-                print(
-                    "live checkpoint: "
-                    f"sequence={live['sequence']} stage={live['stage_name']}({live['stage']}) "
-                    f"current={live['current']} total={live['total']} detail={live['detail']} "
-                    f"tick={live['tick']} log_sequence={live['log_sequence']} flags={live['flags']} "
-                    f"phase={describe_live_checkpoint(live)}",
-                    file=sys.stderr,
-                )
-            return 0
-        parser.error("missing T64HW02 magic; use the raw SRAM dump without byte swapping")
+        lines, _ = salvage_trailer(image)
+        for line in lines:
+            print(line, file=sys.stderr)
+        # Exit 3 means the SRAM image was read and trailer evidence was
+        # diagnosed, but its telemetry payload could not be validated.
+        return 3
     length, expected_crc, marker, sequence, ticks_per_sec, reserved = struct.unpack(
         ">6I", image[8:32])
     if marker != DONE and not (args.allow_partial and marker in (RUN, PART)):
