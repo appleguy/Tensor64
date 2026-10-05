@@ -237,10 +237,13 @@ class TelemetryTests(unittest.TestCase):
 
     def test_rdram_contention_preserves_non_additive_intervals(self):
         rec = normalize_telemetry_line(
-            "RDRAM_CONTENTION,mode=cpu_plus_sp_dma,sample=2,cpu_bytes=65536,"
+            "RDRAM_CONTENTION,mode=cpu_plus_sp_dma,level=1,"
+            "working_set_bytes=32768,rsp_repeats=32,sample=2,cpu_bytes=65536,"
             "sp_bytes=16384,cpu_ticks=900,wall_ticks=1100,checksum=deadbeef",
             source_kind="physical",
         )
+        self.assertEqual(rec.values["rdram_working_set_bytes"], 32768)
+        self.assertEqual(rec.values["sp_dma_repeats"], 32)
         self.assertEqual(rec.values["cpu_rdram_bytes"], 65536)
         self.assertEqual(rec.values["cpu_rdram_observed_ticks"], 900)
         self.assertEqual(rec.values["sp_bytes"], 16384)
