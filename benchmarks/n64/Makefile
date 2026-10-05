@@ -35,6 +35,11 @@ MODEL_HARDWARE_TELEMETRY ?= 0
 MODEL_RESOURCE_OVERLAP ?= 0
 MODEL_COST_PRIMITIVES ?= 0
 COST_KERNEL_ID ?= $(shell python3 derive_rsp_kernel_id.py rsp/rsp_gemv_i4v.S)
+ifeq ($(MODEL_RESOURCE_OVERLAP)$(MODEL_COST_PRIMITIVES),11)
+ROM_TARGET ?= codesign_calibration
+else
+ROM_TARGET ?= tensor64_bench
+endif
 MODEL_PI_CALIBRATION ?= 0
 PI_CALIBRATION_QUIET ?= 1
 PI_CALIBRATION_STRESS ?= 0
@@ -316,113 +321,122 @@ $(OBJS): $(BUILD_CONFIG_STAMP)
 
 ifeq ($(MODEL_INTERACTIVE_UI),1)
 all: prompt_demo
-prompt_demo: tensor64_bench.z64
+prompt_demo: $(ROM_TARGET).z64
 	cp "$<" tensor64_prompt_demo.z64
 else ifeq ($(MODEL_PI_CALIBRATION),1)
 all: pi_calibration_rom
 .PHONY: pi_calibration_rom
-pi_calibration_rom: tensor64_bench.z64
+pi_calibration_rom: $(ROM_TARGET).z64
 	cp "$<" pi_calibration.z64
 	python3 patch_telemetry_rom_header.py pi_calibration.z64
 else ifeq ($(MODEL_CODESIGN_PROBES),1)
 all: codesign_probe_rom
 .PHONY: codesign_probe_rom
-codesign_probe_rom: tensor64_bench.z64
+codesign_probe_rom: $(ROM_TARGET).z64
 	cp "$<" codesign_probes.z64
 	python3 patch_telemetry_rom_header.py codesign_probes.z64
 else ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 all: layer_archetype_rom
 .PHONY: layer_archetype_rom
-layer_archetype_rom: tensor64_bench.z64
+layer_archetype_rom: $(ROM_TARGET).z64
 	cp "$<" layer_archetypes.z64
 	python3 patch_telemetry_rom_header.py layer_archetypes.z64
 else ifeq ($(MODEL_RDRAM_TUNING),1)
 all: rdram_tuning_rom
 .PHONY: rdram_tuning_rom
-rdram_tuning_rom: tensor64_bench.z64
+rdram_tuning_rom: $(ROM_TARGET).z64
 	cp "$<" rdram_tuning.z64
 	python3 patch_telemetry_rom_header.py rdram_tuning.z64
+else ifeq ($(MODEL_RESOURCE_OVERLAP)$(MODEL_COST_PRIMITIVES),11)
+all: codesign_calibration_rom
+.PHONY: codesign_calibration_rom
+codesign_calibration_rom: $(ROM_TARGET).z64
+	python3 patch_telemetry_rom_header.py "$<"
 else ifeq ($(MODEL_RESOURCE_OVERLAP),1)
 all: resource_overlap_rom
 .PHONY: resource_overlap_rom
-resource_overlap_rom: tensor64_bench.z64
+resource_overlap_rom: $(ROM_TARGET).z64
 	cp "$<" resource_overlap.z64
 	python3 patch_telemetry_rom_header.py resource_overlap.z64
 else ifeq ($(MODEL_COST_PRIMITIVES),1)
 all: cost_primitives_rom
 .PHONY: cost_primitives_rom
-cost_primitives_rom: tensor64_bench.z64
+cost_primitives_rom: $(ROM_TARGET).z64
 	cp "$<" cost_primitives.z64
 	python3 patch_telemetry_rom_header.py cost_primitives.z64
 else ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 all: hardware_telemetry_rom
 .PHONY: hardware_telemetry_rom
-hardware_telemetry_rom: tensor64_bench.z64
+hardware_telemetry_rom: $(ROM_TARGET).z64
 	cp "$<" hardware_telemetry.z64
 	python3 patch_telemetry_rom_header.py hardware_telemetry.z64
 else
-all: tensor64_bench.z64
+all: $(ROM_TARGET).z64
 endif
 
-tensor64_bench.z64: N64_ROM_TITLE = "Tensor64 Bench"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "Tensor64 Bench"
 ifeq ($(MODEL_INTERACTIVE_UI),1)
-tensor64_bench.z64: N64_ROM_TITLE = "Tensor64 Prompt Demo"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "Tensor64 Prompt Demo"
 endif
-tensor64_bench.z64: $(BUILD_DIR)/tensor64_bench.dfs $(BUILD_CONFIG_STAMP)
+$(ROM_TARGET).z64: $(BUILD_DIR)/$(ROM_TARGET).dfs $(BUILD_CONFIG_STAMP)
 
 ifeq ($(MODEL_SMOL_STREAM_PROBE),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 Smol Stream"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Smol Stream"
 endif
 
 ifeq ($(MODEL_SMOL_BLOCK_PROBE),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 Smol Block"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Smol Block"
 endif
 
 ifeq ($(MODEL_SMOL_DECODER),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 SmolLM2 Decoder"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 SmolLM2 Decoder"
 endif
 
 ifeq ($(MODEL_FALCON_DECODER),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 Falcon-H1 Decoder"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Falcon-H1 Decoder"
 endif
 
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 HW Telemetry"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 HW Telemetry"
 endif
 ifeq ($(MODEL_RESOURCE_OVERLAP),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 Resource Overlap"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Resource Overlap"
 endif
 ifeq ($(MODEL_COST_PRIMITIVES),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 Cost Primitives"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Cost Primitives"
 endif
 ifeq ($(MODEL_PI_CALIBRATION),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 PI Calibration"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 PI Calibration"
 endif
 ifeq ($(MODEL_CODESIGN_PROBES),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 CoDesign Probes"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 CoDesign Probes"
 endif
 ifeq ($(MODEL_LAYER_ARCHETYPES),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 Layer Archetypes"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Layer Archetypes"
 endif
 ifeq ($(MODEL_RDRAM_TUNING),1)
-tensor64_bench.z64: N64_ROM_TITLE = "T64 RI Latency"
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 RI Latency"
 endif
 
-$(BUILD_DIR)/tensor64_bench.elf: $(OBJS) $(BUILD_CONFIG_STAMP)
+ifeq ($(MODEL_RESOURCE_OVERLAP)$(MODEL_COST_PRIMITIVES),11)
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 CoDesign Cal"
+endif
+
+$(BUILD_DIR)/$(ROM_TARGET).elf: $(OBJS) $(BUILD_CONFIG_STAMP)
 
 PI_BLOB_BYTES ?= 1048576
 ifeq ($(MODEL_PI_CALIBRATION),1)
 PI_BLOB_BYTES := 4194304
 endif
 
-$(BUILD_DIR)/tensor64_bench.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin $(BUILD_CONFIG_STAMP)
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(BUILD_DIR)/fsroot/pi_blob.bin $(BUILD_CONFIG_STAMP)
 
 ifneq ($(filter 1,$(MODEL_CODESIGN_PROBES) $(MODEL_LAYER_ARCHETYPES)),)
 CODESIGN_EXPERT_ASSET = $(BUILD_DIR)/fsroot/codesign_experts.bin
 $(CODESIGN_EXPERT_ASSET): gen_pi_payload.py $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	python3 $< $@ --size 8388608
-$(BUILD_DIR)/tensor64_bench.dfs: $(CODESIGN_EXPERT_ASSET)
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(CODESIGN_EXPERT_ASSET)
 endif
 
 ifneq ($(strip $(MODEL_TRACE_FILE)),)
@@ -433,7 +447,7 @@ $(MODEL_TRACE_ASSET): $(MODEL_TRACE_FILE_DEP) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	cp "$(MODEL_TRACE_FILE)" "$@"
 
-$(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_TRACE_ASSET)
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(MODEL_TRACE_ASSET)
 endif
 
 ifneq ($(strip $(MODEL_WEIGHTS_FILE)),)
@@ -444,7 +458,7 @@ $(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	cp "$(MODEL_WEIGHTS_FILE)" "$@"
 
-$(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_WEIGHTS_ASSET)
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(MODEL_WEIGHTS_ASSET)
 endif
 
 ifeq ($(findstring T64_FALCON_VOCAB_SHORTLIST=1,$(FALCON_EXTRA)),T64_FALCON_VOCAB_SHORTLIST=1)
@@ -454,7 +468,7 @@ $(SHORTLIST_INV_ASSET): ../../data/falcon_vocab_inv_perm_be.bin $(BUILD_CONFIG_S
 	mkdir -p $(dir $@)
 	cp "$<" "$@"
 
-$(BUILD_DIR)/tensor64_bench.dfs: $(SHORTLIST_INV_ASSET)
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(SHORTLIST_INV_ASSET)
 endif
 
 ifeq ($(findstring T64_FALCON_RSP_EPI_B1=1,$(FALCON_EXTRA)),T64_FALCON_RSP_EPI_B1=1)
@@ -469,7 +483,7 @@ $(B1_EXP_ASSET): $(B1_EXP_SRC) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	cp "$<" "$@"
 
-$(BUILD_DIR)/tensor64_bench.dfs: $(B1_EXP_ASSET)
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(B1_EXP_ASSET)
 endif
 
 ifneq ($(strip $(MODEL_TOKENIZER_FILE)),)
@@ -480,7 +494,7 @@ $(MODEL_TOKENIZER_ASSET): generate_tokenizer_asset.py $(MODEL_TOKENIZER_FILE_DEP
 	mkdir -p $(dir $@)
 	python3 $< "$(MODEL_TOKENIZER_FILE)" "$@"
 
-$(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_TOKENIZER_ASSET)
+$(BUILD_DIR)/$(ROM_TARGET).dfs: $(MODEL_TOKENIZER_ASSET)
 endif
 
 $(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py $(BUILD_CONFIG_STAMP)
@@ -488,7 +502,7 @@ $(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py $(BUILD_CONFIG_STAMP)
 	python3 $< $@ --size $(PI_BLOB_BYTES)
 
 clean:
-	rm -rf $(BUILD_DIR) tensor64_bench.z64 tensor64_prompt_demo.z64
+	rm -rf $(BUILD_DIR) $(ROM_TARGET).z64 tensor64_bench.z64 codesign_calibration.z64 tensor64_prompt_demo.z64
 
 .PHONY: all clean prompt_demo
 -include $(wildcard $(BUILD_DIR)/*.d)

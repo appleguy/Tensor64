@@ -94,6 +94,54 @@ def sha256(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+def retain_artifact(kind: str, candidate: pathlib.Path,
+                    output_dir: pathlib.Path) -> dict[str, object]:
+    """Copy a supplied ROM/ELF into the capture bundle and record both paths."""
+    source = candidate.expanduser().resolve()
+    guard_repo_path(source)
+    exists = source.exists()
+    record: dict[str, object] = {
+        "path": str(source),
+        "exists": exists,
+        "size": None,
+        "sha256": None,
+        "retained_path": None,
+        "retained_size": None,
+        "retained_sha256": None,
+    }
+    if not exists:
+        return record
+
+    guard_repo_path(source)
+    if not source.is_file():
+        record["error"] = "not_a_regular_file"
+        return record
+
+    guard_repo_path(source)
+    size = source.stat().st_size
+    guard_repo_path(source)
+    digest = sha256(source)
+    retained_name = f"{kind}{source.suffix.lower()}"
+    retained = output_dir / retained_name
+    guard_repo_path(retained)
+    shutil.copy2(source, retained)
+    guard_repo_path(retained)
+    retained_size = retained.stat().st_size
+    guard_repo_path(retained)
+    retained_digest = sha256(retained)
+    if retained_size != size or retained_digest != digest:
+        raise RuntimeError(f"retained {kind} copy failed size/hash verification")
+
+    record.update({
+        "size": size,
+        "sha256": digest,
+        "retained_path": retained.name,
+        "retained_size": retained_size,
+        "retained_sha256": retained_digest,
+    })
+    return record
+
+
 def write_process(path: pathlib.Path, cp: subprocess.CompletedProcess[str]) -> None:
     guard_repo_path(path)
     path.write_text(
@@ -208,22 +256,7 @@ def main() -> int:
     artifacts: dict[str, dict[str, object]] = {}
     for kind, candidate in (("rom", args.rom), ("elf", args.elf)):
         if candidate:
-            p = candidate.expanduser().resolve()
-            guard_repo_path(p)
-            exists = p.exists()
-            size = None
-            digest = None
-            if exists:
-                guard_repo_path(p)
-                size = p.stat().st_size
-                guard_repo_path(p)
-                digest = sha256(p)
-            artifacts[kind] = {
-                "path": str(p),
-                "exists": exists,
-                "size": size,
-                "sha256": digest,
-            }
+            artifacts[kind] = retain_artifact(kind, candidate, out)
 
     symbolization: dict[str, object] | None = None
     guard_repo_path(raw)
