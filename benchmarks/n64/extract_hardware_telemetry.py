@@ -53,6 +53,88 @@ RECORD_TAGS = {
     "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
 }
 
+COST_PRIMITIVE_SEMANTICS = {
+    "PI_SLAB_FETCH": ("bytes", "pi_issue_to_observed_completion"),
+    "CPU_ACTIVATION_QUANTIZATION": ("bytes_rw", "cpu_elapsed"),
+    "SP_DMA_ACTIVATION_TO_DMEM": ("bytes", "sp_dma_issue_to_completion"),
+    "SP_DMA_WEIGHT_TO_DMEM": ("bytes", "sp_dma_issue_to_completion"),
+    "RSP_GEMV_CHUNK": ("macs", "rsp_submit_to_observed_drain"),
+    "SP_DMA_GROUP_DOT_TO_RDRAM": ("bytes", "sp_dma_issue_to_completion"),
+    "CPU_RSP_WAIT_AND_INVALIDATE": ("bytes", "cpu_elapsed"),
+    "CPU_AFFINE_EPILOGUE": ("bytes_rw", "cpu_elapsed"),
+}
+
+
+def _cost_row_attributes(fields, line_number):
+    attributes = {}
+    for field in fields:
+        key, separator, value = field.partition("=")
+        if not separator or not key or key in attributes:
+            raise ValueError(
+                f"invalid COST_PRIMITIVE field at line {line_number}: {field!r}"
+            )
+        attributes[key] = value
+    return attributes
+
+
+def _uint32_field(attributes, key, line_number, *, positive=False):
+    try:
+        value = int(attributes[key], 0)
+    except (KeyError, ValueError) as exc:
+        raise ValueError(
+            f"COST_PRIMITIVE line {line_number} has invalid {key}"
+        ) from exc
+    if value < (1 if positive else 0) or value > 0xFFFFFFFF:
+        raise ValueError(f"COST_PRIMITIVE line {line_number} has invalid {key}")
+    return value
+
+
+def _validate_cost_primitive(attributes, line_number):
+    event_kind = attributes.get("event_kind")
+    semantics = COST_PRIMITIVE_SEMANTICS.get(event_kind)
+    if semantics is None:
+        raise ValueError(
+            f"COST_PRIMITIVE line {line_number} has unsupported event_kind {event_kind!r}"
+        )
+    feature_kind, duration_semantics = semantics
+    if attributes.get("feature_kind") != feature_kind:
+        raise ValueError(
+            f"COST_PRIMITIVE line {line_number} has invalid feature_kind for {event_kind}"
+        )
+    if attributes.get("duration_semantics") != duration_semantics:
+        raise ValueError(
+            f"COST_PRIMITIVE line {line_number} has invalid duration semantics for {event_kind}"
+        )
+    feature_value = _uint32_field(attributes, "feature_value", line_number, positive=True)
+    lower = _uint32_field(attributes, "duration_lower_ticks", line_number, positive=True)
+    upper = _uint32_field(attributes, "duration_upper_ticks", line_number, positive=True)
+    start = _uint32_field(attributes, "raw_start_counter", line_number)
+    issue = _uint32_field(attributes, "raw_issue_counter", line_number)
+    end = _uint32_field(attributes, "raw_end_counter", line_number)
+    _uint32_field(attributes, "sample", line_number)
+    if upper < lower:
+        raise ValueError(f"COST_PRIMITIVE line {line_number} has inverted duration bounds")
+    if upper != ((end - start) & 0xFFFFFFFF):
+        raise ValueError(
+            f"COST_PRIMITIVE line {line_number} duration upper bound disagrees with raw counters"
+        )
+    if lower != ((end - issue) & 0xFFFFFFFF):
+        raise ValueError(
+            f"COST_PRIMITIVE line {line_number} duration lower bound disagrees with raw counters"
+        )
+    if event_kind == "RSP_GEMV_CHUNK":
+        kernel_id = attributes.get("kernel_id", "")
+        prefix = "t64:kernel:v1:"
+        if (
+            not kernel_id.startswith(prefix)
+            or len(kernel_id) != len(prefix) + 24
+            or any(char not in "0123456789abcdef" for char in kernel_id[len(prefix):])
+        ):
+            raise ValueError(
+                f"COST_PRIMITIVE line {line_number} lacks the exact stable RSP kernel_id"
+            )
+    return event_kind, feature_value
+
 
 def parse_payload(payload: bytes, marker: int):
     if not payload:
@@ -88,6 +170,10 @@ def parse_payload(payload: bytes, marker: int):
     cpu_rsp_overlap_cases = 0
     rdram_contention_cases = 0
     pi_sp_contention_cases = 0
+    cost_primitive_samples = {kind: [] for kind in COST_PRIMITIVE_SEMANTICS}
+    resource_overlap_included = False
+    runtime_profile_fields = {}
+    runtime_profile_capture = None
     for line_number, row in enumerate(rows, start=1):
         if not row:
             raise ValueError(f"blank record at line {line_number}")
@@ -100,16 +186,48 @@ def parse_payload(payload: bytes, marker: int):
             raise ValueError("payload contains a T64HW,TRUNCATED row")
         if tag == "META":
             for field in fields[1:]:
+                key, separator, value = field.partition("=")
+                if separator and key == "resource_overlap":
+                    if value not in {"0", "1"}:
+                        raise ValueError(
+                            f"invalid META resource_overlap at line {line_number}"
+                        )
+                    resource_overlap_included = value == "1"
+                elif separator and key == "hardware_profile_capture":
+                    if value != "runtime_registers_v1":
+                        raise ValueError(
+                            f"unsupported runtime profile capture at line {line_number}"
+                        )
+                    if runtime_profile_capture not in {None, value}:
+                        raise ValueError("conflicting runtime profile capture versions")
+                    runtime_profile_capture = value
+                elif separator and (
+                    key.startswith("dom1_") or key.startswith("ri_")
+                ):
+                    previous = runtime_profile_fields.get(key)
+                    if previous is not None and previous != value:
+                        raise ValueError(
+                            f"conflicting META runtime register {key!r}"
+                        )
+                    runtime_profile_fields[key] = value
                 if field.startswith("schema="):
                     try:
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
                     schema = candidate
+        elif tag == "T64BENCH" and len(fields) >= 3 and fields[1] == "COST_PRIMITIVE":
+            attributes = _cost_row_attributes(fields[2:], line_number)
+            event_kind, feature_value = _validate_cost_primitive(
+                attributes, line_number
+            )
+            cost_primitive_samples[event_kind].append(
+                (feature_value, int(attributes["sample"], 0))
+            )
         elif tag == "STATUS" and len(fields) >= 3:
             statuses.add((fields[1], fields[2]))
         elif tag == "CPU_RSP_OVERLAP":
@@ -502,6 +620,86 @@ def parse_payload(payload: bytes, marker: int):
                     "complete schema-16 capture lacks "
                     "T64BENCH,RESOURCE_OVERLAP_DONE,1"
                 )
+        elif schema == 17:
+            required = {("cost_primitives", "passed")}
+            if resource_overlap_included:
+                required.add(("resource_overlap", "passed"))
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(
+                    f"complete schema-17 capture lacks passing statuses: {missing}"
+                )
+            expected_profile_fields = {
+                "dom1_lat", "dom1_pwd", "dom1_pgs", "dom1_rls",
+                "ri_mode", "ri_config", "ri_select", "ri_refresh", "ri_latency",
+            }
+            missing_profile_fields = sorted(
+                expected_profile_fields - set(runtime_profile_fields)
+            )
+            if missing_profile_fields:
+                raise ValueError(
+                    "complete schema-17 capture lacks runtime profile registers: "
+                    f"{missing_profile_fields}"
+                )
+            if runtime_profile_capture != "runtime_registers_v1":
+                raise ValueError(
+                    "complete schema-17 capture lacks the runtime profile capture marker"
+                )
+            for event_kind, samples in cost_primitive_samples.items():
+                if len(samples) != 6:
+                    raise ValueError(
+                        "complete schema-17 capture requires six direct samples for "
+                        f"{event_kind}; found {len(samples)}"
+                    )
+                feature_counts = {}
+                samples_by_feature = {}
+                for feature_value, _sample in samples:
+                    feature_counts[feature_value] = feature_counts.get(feature_value, 0) + 1
+                for feature_value, sample in samples:
+                    samples_by_feature.setdefault(feature_value, []).append(sample)
+                if len(feature_counts) < 2 or sorted(feature_counts.values()) != [3, 3]:
+                    raise ValueError(
+                        "complete schema-17 capture requires three observations at "
+                        f"each of two {event_kind} feature sizes; found {feature_counts}"
+                    )
+                if any(
+                    sorted(observations) != [0, 1, 2]
+                    for observations in samples_by_feature.values()
+                ):
+                    raise ValueError(
+                        f"complete schema-17 capture has duplicate/missing sample IDs for {event_kind}"
+                    )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("COST_PRIMITIVES_DONE", "1") not in bench_events:
+                raise ValueError(
+                    "complete schema-17 capture lacks "
+                    "T64BENCH,COST_PRIMITIVES_DONE,1"
+                )
+            if resource_overlap_included:
+                if cpu_rsp_overlap_cases != 3:
+                    raise ValueError(
+                        "complete combined schema-17 capture requires exactly three "
+                        f"CPU/RSP overlap samples; found {cpu_rsp_overlap_cases}"
+                    )
+                if rdram_contention_cases != 45:
+                    raise ValueError(
+                        "complete combined schema-17 capture requires exactly 45 "
+                        f"RDRAM contention samples; found {rdram_contention_cases}"
+                    )
+                if pi_sp_contention_cases != 30:
+                    raise ValueError(
+                        "complete combined schema-17 capture requires exactly 30 "
+                        f"PI/SP contention samples; found {pi_sp_contention_cases}"
+                    )
+                if ("RESOURCE_OVERLAP_DONE", "1") not in bench_events:
+                    raise ValueError(
+                        "complete combined schema-17 capture lacks "
+                        "T64BENCH,RESOURCE_OVERLAP_DONE,1"
+                    )
         elif schema == 14:
             required = {("pi_watchdog_selftest", "passed")}
             missing = sorted(required - statuses)

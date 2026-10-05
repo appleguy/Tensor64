@@ -33,6 +33,8 @@ MODEL_SMOL_DECODER ?= 0
 MODEL_FALCON_DECODER ?= 0
 MODEL_HARDWARE_TELEMETRY ?= 0
 MODEL_RESOURCE_OVERLAP ?= 0
+MODEL_COST_PRIMITIVES ?= 0
+COST_KERNEL_ID ?= $(shell python3 derive_rsp_kernel_id.py rsp/rsp_gemv_i4v.S)
 MODEL_PI_CALIBRATION ?= 0
 PI_CALIBRATION_QUIET ?= 1
 PI_CALIBRATION_STRESS ?= 0
@@ -127,6 +129,14 @@ ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_RESOURCE_OVERLAP=1 requires MODEL_HARDWARE_TELEMETRY=1)
 endif
 endif
+ifeq ($(MODEL_COST_PRIMITIVES),1)
+ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
+$(error MODEL_COST_PRIMITIVES=1 requires MODEL_HARDWARE_TELEMETRY=1)
+endif
+ifeq ($(strip $(COST_KERNEL_ID)),)
+$(error MODEL_COST_PRIMITIVES=1 requires COST_KERNEL_ID)
+endif
+endif
 ifeq ($(MODEL_PI_CALIBRATION),1)
 ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_PI_CALIBRATION=1 requires MODEL_HARDWARE_TELEMETRY=1)
@@ -182,6 +192,8 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_FALCON_PI_QUALIFY=$(FALCON_PI_QUALIFY) -DT64_FALCON_PIN_SLABS=$(FALCON_PIN_SLABS) $(FALCON_EXTRA) \
 	-DT64_MODEL_HARDWARE_TELEMETRY=$(MODEL_HARDWARE_TELEMETRY) \
 	-DT64_MODEL_RESOURCE_OVERLAP=$(MODEL_RESOURCE_OVERLAP) \
+	-DT64_MODEL_COST_PRIMITIVES=$(MODEL_COST_PRIMITIVES) \
+	-DT64_COST_KERNEL_ID='"$(COST_KERNEL_ID)"' \
 	-DT64_MODEL_PI_CALIBRATION=$(MODEL_PI_CALIBRATION) \
 	-DT64_PI_CALIBRATION_QUIET=$(PI_CALIBRATION_QUIET) \
 	-DT64_PI_CALIBRATION_STRESS=$(PI_CALIBRATION_STRESS) \
@@ -336,6 +348,12 @@ all: resource_overlap_rom
 resource_overlap_rom: tensor64_bench.z64
 	cp "$<" resource_overlap.z64
 	python3 patch_telemetry_rom_header.py resource_overlap.z64
+else ifeq ($(MODEL_COST_PRIMITIVES),1)
+all: cost_primitives_rom
+.PHONY: cost_primitives_rom
+cost_primitives_rom: tensor64_bench.z64
+	cp "$<" cost_primitives.z64
+	python3 patch_telemetry_rom_header.py cost_primitives.z64
 else ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 all: hardware_telemetry_rom
 .PHONY: hardware_telemetry_rom
@@ -373,6 +391,9 @@ tensor64_bench.z64: N64_ROM_TITLE = "T64 HW Telemetry"
 endif
 ifeq ($(MODEL_RESOURCE_OVERLAP),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 Resource Overlap"
+endif
+ifeq ($(MODEL_COST_PRIMITIVES),1)
+tensor64_bench.z64: N64_ROM_TITLE = "T64 Cost Primitives"
 endif
 ifeq ($(MODEL_PI_CALIBRATION),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 PI Calibration"

@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location(
+    "tensor64_hardware_telemetry_extractor",
+    ROOT / "benchmarks/n64/extract_hardware_telemetry.py",
+)
+EXTRACTOR = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(EXTRACTOR)
+
+
+def schema17_payload(*, include_overlap: bool = False, duplicate_sample: bool = False) -> bytes:
+    overlap_flag = 1 if include_overlap else 0
+    rows = [
+        f"META,schema=17,kind=co_design_calibration,resource_overlap={overlap_flag}",
+        "META,hardware_profile_capture=runtime_registers_v1,dom1_lat=5,"
+        "dom1_pwd=12,dom1_pgs=15,dom1_rls=2,ri_mode=0x1,ri_config=0x2,"
+        "ri_select=0x3,ri_refresh=0x4,ri_latency=0x5",
+        "STATUS,cost_primitives,passed",
+    ]
+    for event_kind, (feature_kind, duration_semantics) in (
+        EXTRACTOR.COST_PRIMITIVE_SEMANTICS.items()
+    ):
+        for feature_index, feature_value in enumerate((1024, 2048)):
+            for sample in range(3):
+                sample_id = 0 if duplicate_sample and sample == 2 else sample
+                start = 1000 + feature_index * 1000 + sample * 200
+                issue = start if duration_semantics == "cpu_elapsed" else start + 2
+                end = issue + 100
+                lower = end - issue
+                upper = end - start
+                fields = [
+                    "T64BENCH", "COST_PRIMITIVE",
+                    f"event_kind={event_kind}",
+                    f"feature_kind={feature_kind}",
+                    f"feature_value={feature_value}",
+                    f"duration_semantics={duration_semantics}",
+                    f"duration_lower_ticks={lower}",
+                    f"duration_upper_ticks={upper}",
+                    f"raw_start_counter={start}",
+                    f"raw_issue_counter={issue}",
+                    f"raw_end_counter={end}",
+                    f"sample={sample_id}",
+                ]
+                if event_kind == "RSP_GEMV_CHUNK":
+                    fields.append(
+                        "kernel_id=t64:kernel:v1:f97ef1e85e093a5253489204"
+                    )
+                rows.append(",".join(fields))
+    if include_overlap:
+        rows.append("STATUS,resource_overlap,passed")
+        rows.extend("CPU_RSP_OVERLAP,0,1,1,1,1,2" for _ in range(3))
+        rows.extend(
+            "RDRAM_CONTENTION,mode=cpu_only,working_set_bytes=4096"
+            for _ in range(45)
+        )
+        rows.extend(
+            "PI_SP_CONTENTION,mode=pi_only,pi_bytes=1024" for _ in range(30)
+        )
+        rows.append("T64BENCH,RESOURCE_OVERLAP_DONE,1")
+    rows.extend(("T64BENCH,COST_PRIMITIVES_DONE,1", "T64BENCH,DONE"))
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
+class CostPrimitiveExtractorTests(unittest.TestCase):
+    def test_complete_cost_primitive_payload_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema17_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 17)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 48)
+
+    def test_combined_overlap_and_cost_payload_validates(self):
+        _text, schema = EXTRACTOR.parse_payload(
+            schema17_payload(include_overlap=True), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 17)
+
+    def test_duplicate_sample_id_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "duplicate/missing sample IDs"):
+            EXTRACTOR.parse_payload(
+                schema17_payload(duplicate_sample=True), EXTRACTOR.DONE
+            )
+
+    def test_duration_bounds_must_match_raw_counters(self):
+        payload = schema17_payload().decode("utf-8").replace(
+            "duration_upper_ticks=102", "duration_upper_ticks=103", 1
+        ).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "disagrees with raw counters"):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
+
+
+if __name__ == "__main__":
+    unittest.main()

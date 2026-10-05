@@ -8,6 +8,15 @@
 #ifndef T64_MODEL_HARDWARE_TELEMETRY
 #define T64_MODEL_HARDWARE_TELEMETRY 0
 #endif
+#ifndef T64_MODEL_RESOURCE_OVERLAP
+#define T64_MODEL_RESOURCE_OVERLAP 0
+#endif
+#ifndef T64_MODEL_COST_PRIMITIVES
+#define T64_MODEL_COST_PRIMITIVES 0
+#endif
+#ifndef T64_COST_KERNEL_ID
+#define T64_COST_KERNEL_ID "t64:kernel:v1:000000000000000000000000"
+#endif
 #ifndef T64_SC64_DEV_RELAUNCH
 #define T64_SC64_DEV_RELAUNCH 0
 #endif
@@ -152,10 +161,18 @@ static void t64_terminal_idle_loop(void)
 
 #if T64_MODEL_HARDWARE_TELEMETRY
 #define T64_BENCH_PI_STATUS (*(volatile uint32_t *)UINT32_C(0xA4600010))
+#define T64_BENCH_PI_DRAM_REG (*(volatile uint32_t *)UINT32_C(0xA4600000))
+#define T64_BENCH_PI_CART_REG (*(volatile uint32_t *)UINT32_C(0xA4600004))
+#define T64_BENCH_PI_WR_LEN_REG (*(volatile uint32_t *)UINT32_C(0xA460000C))
 #define T64_BENCH_PI_LAT_REG (*(volatile uint32_t *)UINT32_C(0xA4600014))
 #define T64_BENCH_PI_PWD_REG (*(volatile uint32_t *)UINT32_C(0xA4600018))
 #define T64_BENCH_PI_PGS_REG (*(volatile uint32_t *)UINT32_C(0xA460001C))
 #define T64_BENCH_PI_RLS_REG (*(volatile uint32_t *)UINT32_C(0xA4600020))
+#define T64_BENCH_RI_MODE_REG (*(volatile uint32_t *)UINT32_C(0xA4700000))
+#define T64_BENCH_RI_CONFIG_REG (*(volatile uint32_t *)UINT32_C(0xA4700004))
+#define T64_BENCH_RI_SELECT_REG (*(volatile uint32_t *)UINT32_C(0xA470000C))
+#define T64_BENCH_RI_REFRESH_REG (*(volatile uint32_t *)UINT32_C(0xA4700010))
+#define T64_BENCH_RI_LATENCY_REG (*(volatile uint32_t *)UINT32_C(0xA4700014))
 
 static bool t64_apply_bench_pi_profile(void)
 {
@@ -208,6 +225,28 @@ static bool t64_apply_bench_pi_profile(void)
         T64_BENCH_PI_PGS, T64_BENCH_PI_RLS,
         lat, pwd, pgs, rls);
     return ok;
+}
+
+static void t64_log_bench_runtime_profile(void)
+{
+    uint32_t lat = T64_BENCH_PI_LAT_REG & 0xFFu;
+    uint32_t pwd = T64_BENCH_PI_PWD_REG & 0xFFu;
+    uint32_t pgs = T64_BENCH_PI_PGS_REG & 0x0Fu;
+    uint32_t rls = T64_BENCH_PI_RLS_REG & 0x03u;
+    uint32_t ri_mode = T64_BENCH_RI_MODE_REG;
+    uint32_t ri_config = T64_BENCH_RI_CONFIG_REG;
+    uint32_t ri_select = T64_BENCH_RI_SELECT_REG;
+    uint32_t ri_refresh = T64_BENCH_RI_REFRESH_REG;
+    uint32_t ri_latency = T64_BENCH_RI_LATENCY_REG;
+    t64_hwtelemetry_logf(
+        "META,hardware_profile_capture=runtime_registers_v1,"
+        "dom1_lat=%" PRIu32 ",dom1_pwd=%" PRIu32
+        ",dom1_pgs=%" PRIu32 ",dom1_rls=%" PRIu32
+        ",ri_mode=0x%08" PRIx32 ",ri_config=0x%08" PRIx32
+        ",ri_select=0x%08" PRIx32 ",ri_refresh=0x%08" PRIx32
+        ",ri_latency=0x%08" PRIx32 "\n",
+        lat, pwd, pgs, rls, ri_mode, ri_config, ri_select, ri_refresh,
+        ri_latency);
 }
 #endif
 
@@ -1528,6 +1567,324 @@ static void benchmark_pi_sp_contention(void)
     free_uncached(storage);
 }
 
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_COST_PRIMITIVES
+#define T64_COST_SAMPLES 3u
+#define T64_COST_MAX_ROWS 64u
+#define T64_COST_MAX_SLOTS 64u
+
+static bool t64_log_cost_primitive(const char *event_kind,
+    const char *feature_kind, uint32_t feature_value,
+    const char *duration_semantics, uint32_t start_counter,
+    uint32_t issue_counter, uint32_t end_counter, uint32_t sample,
+    const char *kernel_id)
+{
+    uint32_t lower_ticks = end_counter - issue_counter;
+    uint32_t upper_ticks = end_counter - start_counter;
+    if (feature_value == 0u || lower_ticks == 0u || upper_ticks < lower_ticks)
+        return false;
+
+    if (kernel_id) {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE,event_kind=%s,feature_kind=%s,"
+            "feature_value=%" PRIu32 ",duration_semantics=%s,"
+            "duration_lower_ticks=%" PRIu32 ",duration_upper_ticks=%" PRIu32
+            ",raw_start_counter=%" PRIu32 ",raw_issue_counter=%" PRIu32
+            ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 ",kernel_id=%s\n",
+            event_kind, feature_kind, feature_value, duration_semantics,
+            lower_ticks, upper_ticks, start_counter, issue_counter,
+            end_counter, sample, kernel_id);
+    } else {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE,event_kind=%s,feature_kind=%s,"
+            "feature_value=%" PRIu32 ",duration_semantics=%s,"
+            "duration_lower_ticks=%" PRIu32 ",duration_upper_ticks=%" PRIu32
+            ",raw_start_counter=%" PRIu32 ",raw_issue_counter=%" PRIu32
+            ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 "\n",
+            event_kind, feature_kind, feature_value, duration_semantics,
+            lower_ticks, upper_ticks, start_counter, issue_counter,
+            end_counter, sample);
+    }
+    return true;
+}
+
+static rspq_block_t *t64_cost_make_load_block(vec_slot_t *source,
+    uint32_t slots)
+{
+    rspq_block_begin();
+    vec_load(0, source, slots);
+    return rspq_block_end();
+}
+
+static rspq_block_t *t64_cost_make_store_block(vec_slot_t *destination,
+    uint32_t slots)
+{
+    rspq_block_begin();
+    vec_store(destination, 0, slots);
+    return rspq_block_end();
+}
+
+static int32_t t64_cost_round_nearest_even(float value)
+{
+    float floor_value = floorf(value);
+    float fraction = value - floor_value;
+    int32_t result = (int32_t)floor_value;
+    if (fraction > 0.5f || (fraction == 0.5f && (result & 1)))
+        ++result;
+    return result;
+}
+
+static uint16_t t64_cost_float_to_bf16(float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    uint32_t lsb = (bits >> 16) & 1u;
+    return (uint16_t)((bits + 0x7FFFu + lsb) >> 16);
+}
+
+static float t64_cost_bf16_to_float(uint16_t value)
+{
+    uint32_t bits = (uint32_t)value << 16;
+    float result;
+    memcpy(&result, &bits, sizeof(result));
+    return result;
+}
+
+static bool t64_cost_pi_slab_fetch(uint8_t *buffer, uint32_t bytes,
+    uint32_t source, uint32_t sample)
+{
+    while (T64_BENCH_PI_STATUS & 3u) { }
+    uint32_t start = TICKS_READ();
+    T64_BENCH_PI_DRAM_REG = PhysicalAddr(buffer) & UINT32_C(0x1FFFFFFF);
+    T64_BENCH_PI_CART_REG = source & UINT32_C(0x1FFFFFFF);
+    T64_BENCH_PI_WR_LEN_REG = bytes - 1u;
+    uint32_t issue = TICKS_READ();
+    while (T64_BENCH_PI_STATUS & 3u) { }
+    uint32_t end = TICKS_READ();
+    dot_sink = (int32_t)sample_signature(buffer, bytes);
+    return t64_log_cost_primitive("PI_SLAB_FETCH", "bytes", bytes,
+        "pi_issue_to_observed_completion", start, issue, end, sample, NULL);
+}
+
+static bool benchmark_cost_primitives(void)
+{
+    static const uint32_t pi_sizes[] = {1024u, 2048u};
+    static const uint32_t activation_sizes[] = {4u, 16u};
+    static const uint32_t weight_sizes[] = {8u, 16u};
+    static const uint32_t output_sizes[] = {4u, 16u};
+    static const uint32_t quant_sizes[] = {64u, 256u};
+    static const uint32_t row_sizes[] = {32u, 64u};
+    static const float quant_source[256] = {
+        0.125f, -0.25f, 0.375f, -0.5f, 0.625f, -0.75f, 0.875f, -1.0f,
+        0.1875f, -0.3125f, 0.4375f, -0.5625f, 0.6875f, -0.8125f, 0.9375f, -1.0625f,
+    };
+    bool ok = true;
+
+    int dfs_status = dfs_init(DFS_DEFAULT_LOCATION);
+    uint32_t pi_base = dfs_status == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
+    int pi_asset_size = dfs_status == DFS_ESUCCESS ? dfs_rom_size("pi_blob.bin") : 0;
+    uint8_t *pi_buffer = malloc_uncached(pi_sizes[1]);
+    if (!pi_base || pi_asset_size < (int)pi_sizes[1] || !pi_buffer) {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE_SETUP,event=PI_SLAB_FETCH,status=failed,"
+            "dfs=%d,base=%08" PRIx32 ",asset_bytes=%d\n",
+            dfs_status, pi_base, pi_asset_size);
+        ok = false;
+    } else {
+        for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+            uint32_t bytes = pi_sizes[size_index];
+            for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample)
+                ok &= t64_cost_pi_slab_fetch(pi_buffer, bytes, pi_base, sample);
+        }
+    }
+
+    float *source = malloc_uncached(sizeof(float) * 256u);
+    int16_t *quantized = malloc_uncached(sizeof(int16_t) * 256u);
+    int32_t *group_sums = malloc_uncached(sizeof(int32_t) * 4u);
+    if (!source || !quantized || !group_sums) {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_ACTIVATION_QUANTIZATION,"
+            "status=allocation_failed\n");
+        ok = false;
+    } else {
+        for (uint32_t i = 0; i < 256u; ++i)
+            source[i] = quant_source[i & 15u] * (float)((i % 3u) + 1u);
+        for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+            uint32_t count = quant_sizes[size_index];
+            uint32_t groups = count / 64u;
+            uint32_t feature_bytes = count * 6u + groups * sizeof(int32_t);
+            for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                float max_abs = 0.0f;
+                uint32_t start = TICKS_READ();
+                for (uint32_t i = 0; i < count; ++i) {
+                    float magnitude = fabsf(source[i]);
+                    if (magnitude > max_abs)
+                        max_abs = magnitude;
+                }
+                float scale = max_abs == 0.0f ? 1.0f : max_abs / 32767.0f;
+                for (uint32_t group = 0; group < groups; ++group)
+                    group_sums[group] = 0;
+                for (uint32_t i = 0; i < count; ++i) {
+                    int32_t value = t64_cost_round_nearest_even(source[i] / scale);
+                    if (value > 32767) value = 32767;
+                    if (value < -32767) value = -32767;
+                    quantized[i] = (int16_t)value;
+                    group_sums[i / 64u] += value;
+                }
+                uint32_t end = TICKS_READ();
+                dot_sink = group_sums[groups - 1u];
+                ok &= t64_log_cost_primitive(
+                    "CPU_ACTIVATION_QUANTIZATION", "bytes_rw", feature_bytes,
+                    "cpu_elapsed", start, start, end, sample, NULL);
+            }
+        }
+    }
+
+    vec_slot_t *dma_source = malloc_uncached(
+        sizeof(vec_slot_t) * T64_COST_MAX_SLOTS);
+    vec_slot_t *dma_destination = malloc_uncached(
+        sizeof(vec_slot_t) * T64_COST_MAX_SLOTS);
+    if (!dma_source || !dma_destination) {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE_SETUP,event=SP_DMA,status=allocation_failed\n");
+        ok = false;
+    } else {
+        for (uint32_t slot = 0; slot < T64_COST_MAX_SLOTS; ++slot) {
+            for (uint32_t lane = 0; lane < 8u; ++lane) {
+                uint32_t value = slot * 8u + lane;
+                dma_source[slot].i[lane] = (int16_t)(value * 37u - 4096u);
+                dma_source[slot].f[lane] = (uint16_t)(value * 113u);
+                dma_destination[slot].i[lane] = 0;
+                dma_destination[slot].f[lane] = 0;
+            }
+        }
+        for (uint32_t event_index = 0; event_index < 3u; ++event_index) {
+            const uint32_t *sizes = event_index == 0u ? activation_sizes :
+                (event_index == 1u ? weight_sizes : output_sizes);
+            const char *event_kind = event_index == 0u ?
+                "SP_DMA_ACTIVATION_TO_DMEM" : (event_index == 1u ?
+                "SP_DMA_WEIGHT_TO_DMEM" : "SP_DMA_GROUP_DOT_TO_RDRAM");
+            for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+                uint32_t slots = sizes[size_index];
+                uint32_t bytes = slots * sizeof(vec_slot_t);
+                rspq_block_t *block = event_index == 2u ?
+                    t64_cost_make_store_block(dma_destination, slots) :
+                    t64_cost_make_load_block(dma_source, slots);
+                if (!block) {
+                    ok = false;
+                    continue;
+                }
+                rspq_block_run(block);
+                rspq_wait();
+                for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                    uint32_t start = TICKS_READ();
+                    rspq_block_run(block);
+                    uint32_t issue = TICKS_READ();
+                    rspq_wait();
+                    uint32_t end = TICKS_READ();
+                    ok &= t64_log_cost_primitive(event_kind, "bytes", bytes,
+                        "sp_dma_issue_to_completion", start, issue, end,
+                        sample, NULL);
+                }
+                rspq_block_free(block);
+            }
+        }
+    }
+
+    uint32_t rows_max = T64_COST_MAX_ROWS;
+    uint8_t *weights = malloc_uncached(rows_max * 32u);
+    int16_t *activation = malloc_uncached(sizeof(int16_t) * 64u);
+    uint16_t *output = malloc(sizeof(uint16_t) * rows_max);
+    if (!weights || !activation || !output) {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE_SETUP,event=RSP_GEMV_CHUNK,"
+            "status=allocation_failed\n");
+        ok = false;
+    } else {
+        gemv_i4v_init();
+        for (uint32_t i = 0; i < 64u; ++i)
+            activation[i] = (int16_t)((int32_t)(i * 29u % 255u) - 127);
+        for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+            uint32_t rows = row_sizes[size_index];
+            uint32_t bytes = rows * 32u;
+            uint32_t output_bytes = rows * sizeof(uint16_t);
+            for (uint32_t i = 0; i < bytes; ++i)
+                weights[i] = (uint8_t)(i * 13u + 7u);
+            memset(output, 0, output_bytes);
+            for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                data_cache_hit_invalidate(CachedAddr(output), output_bytes);
+                uint32_t start = TICKS_READ();
+                gemv_i4v_submit(weights, activation, output, rows);
+                uint32_t issue = TICKS_READ();
+                rspq_wait();
+                uint32_t end = TICKS_READ();
+                data_cache_hit_invalidate(CachedAddr(output), output_bytes);
+                uint32_t checksum = 2166136261u;
+                for (uint32_t i = 0; i < rows; ++i)
+                    checksum = (checksum ^ output[i]) * 16777619u;
+                dot_sink = (int32_t)checksum;
+                ok &= t64_log_cost_primitive("RSP_GEMV_CHUNK", "macs",
+                    rows * 64u, "rsp_submit_to_observed_drain", start,
+                    issue, end, sample, T64_COST_KERNEL_ID);
+
+                data_cache_hit_invalidate(CachedAddr(output), output_bytes);
+                gemv_i4v_submit(weights, activation, output, rows);
+                start = TICKS_READ();
+                rspq_wait();
+                data_cache_hit_invalidate(CachedAddr(output), output_bytes);
+                end = TICKS_READ();
+                ok &= t64_log_cost_primitive(
+                    "CPU_RSP_WAIT_AND_INVALIDATE", "bytes", output_bytes,
+                    "cpu_elapsed", start, start, end, sample, NULL);
+            }
+        }
+    }
+
+    int32_t dots[T64_COST_MAX_ROWS];
+    int32_t one_group_sum[1] = {1536};
+    uint16_t scale_bf16[T64_COST_MAX_ROWS];
+    uint16_t bias_bf16[T64_COST_MAX_ROWS];
+    float epilogue_output[T64_COST_MAX_ROWS];
+    const float activation_scale = 0.00390625f;
+    for (uint32_t i = 0; i < T64_COST_MAX_ROWS; ++i) {
+        dots[i] = (int32_t)(i * 193u) - 6144;
+        scale_bf16[i] = t64_cost_float_to_bf16(0.0078125f + (float)(i % 3u) * 0.001953125f);
+        bias_bf16[i] = t64_cost_float_to_bf16(-0.125f + (float)(i % 5u) * 0.03125f);
+    }
+    for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+        uint32_t rows = row_sizes[size_index];
+        uint32_t feature_bytes = rows * 12u +
+            sizeof(one_group_sum[0]) + sizeof(activation_scale);
+        for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+            uint32_t start = TICKS_READ();
+            for (uint32_t row = 0; row < rows; ++row) {
+                float scale = t64_cost_bf16_to_float(scale_bf16[row]);
+                float bias = t64_cost_bf16_to_float(bias_bf16[row]);
+                float group_value = scale * (float)dots[row] +
+                    bias * (float)one_group_sum[0];
+                epilogue_output[row] = group_value * activation_scale;
+            }
+            uint32_t end = TICKS_READ();
+            dot_sink = (int32_t)epilogue_output[rows - 1u];
+            ok &= t64_log_cost_primitive("CPU_AFFINE_EPILOGUE", "bytes_rw",
+                feature_bytes, "cpu_elapsed", start, start, end, sample, NULL);
+        }
+    }
+
+    free_uncached(pi_buffer);
+    free_uncached(source);
+    free_uncached(quantized);
+    free_uncached(group_sums);
+    free_uncached(dma_source);
+    free_uncached(dma_destination);
+    free_uncached(weights);
+    free_uncached(activation);
+    free(output);
+    t64_hwtelemetry_logf("STATUS,cost_primitives,%s\n", ok ? "passed" : "incomplete");
+    t64_hwtelemetry_logf("T64BENCH,COST_PRIMITIVES_DONE,%d\n", ok ? 1 : 0);
+    return ok;
+}
+#endif
+
 static rspq_block_t *make_state_load_block(void)
 {
     rspq_block_begin();
@@ -1838,6 +2195,29 @@ static void benchmark_pi_dma(void)
     free_uncached(buffer);
 }
 
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_RESOURCE_OVERLAP && T64_MODEL_COST_PRIMITIVES
+static bool t64_choose_cost_primitive_mode(void)
+{
+    joypad_init();
+    for (;;) {
+        console_clear();
+        printf("Tensor64 Co-design Calibration\n\n");
+        printf("A: Direct cost primitive samples\n");
+        printf("B: Resource overlap samples\n\n");
+        printf("Choose one suite for this capture.\n");
+        console_render();
+
+        joypad_poll();
+        joypad_buttons_t pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        if (pressed.a)
+            return true;
+        if (pressed.b)
+            return false;
+        wait_ms(20);
+    }
+}
+#endif
+
 int main(void)
 {
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_CALIBRATION
@@ -1946,6 +2326,7 @@ int main(void)
         t64_hwtelemetry_flush(false);
         t64_terminal_idle_loop();
     }
+    t64_log_bench_runtime_profile();
 #endif
 
 #if T64_TEST_RSP_EPILOGUE_B1
@@ -2001,34 +2382,59 @@ int main(void)
     debugf(falcon_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(falcon_ok);
     t64_terminal_idle_loop();
-#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_RESOURCE_OVERLAP
-    t64_hwtelemetry_show_status("Resource overlap calibration", 0, 0);
+#elif T64_MODEL_HARDWARE_TELEMETRY && (T64_MODEL_RESOURCE_OVERLAP || T64_MODEL_COST_PRIMITIVES)
+#if T64_MODEL_RESOURCE_OVERLAP && T64_MODEL_COST_PRIMITIVES
+    bool run_cost_primitives = t64_choose_cost_primitive_mode();
+#elif T64_MODEL_COST_PRIMITIVES
+    bool run_cost_primitives = true;
+#else
+    bool run_cost_primitives = false;
+#endif
     rspq_init();
-    input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
-    output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
-    matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
-    if (!input_slots || !output_slots || !matrix_slots) {
-        debugf("T64BENCH,ERROR,allocation_failed\n");
-        t64_hwtelemetry_flush(false);
-        for (;;) wait_ms(1000);
+    if (run_cost_primitives) {
+#if T64_MODEL_COST_PRIMITIVES
+        t64_hwtelemetry_show_status("Direct cost primitive calibration", 0, 0);
+        vec_init();
+        t64_hwtelemetry_logf(
+            "META,schema=17,kind=cost_primitives,resource_overlap=0,"
+            "ticks_per_second=%" PRIu32 ",rdram_bytes=%d,compiler=%s,"
+            "rsp_kernel_id=%s\n",
+            (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__,
+            T64_COST_KERNEL_ID);
+        bool cost_ok = benchmark_cost_primitives();
+        debugf("T64BENCH,DONE\n");
+        t64_hwtelemetry_flush(cost_ok);
+#endif
+    } else {
+#if T64_MODEL_RESOURCE_OVERLAP
+        t64_hwtelemetry_show_status("Resource overlap calibration", 0, 0);
+        input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+        output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+        matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
+        if (!input_slots || !output_slots || !matrix_slots) {
+            debugf("T64BENCH,ERROR,allocation_failed\n");
+            t64_hwtelemetry_flush(false);
+            for (;;) wait_ms(1000);
+        }
+        for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
+            initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
+        floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
+        floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
+        vec_init();
+        t64_hwtelemetry_logf(
+            "META,schema=16,kind=resource_overlap,ticks_per_second=%" PRIu32
+            ",rdram_bytes=%d,compiler=%s\n",
+            (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__);
+        benchmark_rsp_sync_baseline();
+        benchmark_cpu_rsp_overlap();
+        benchmark_rdram_contention();
+        benchmark_pi_sp_contention();
+        t64_hwtelemetry_logf("STATUS,resource_overlap,passed\n");
+        t64_hwtelemetry_logf("T64BENCH,RESOURCE_OVERLAP_DONE,1\n");
+        debugf("T64BENCH,DONE\n");
+        t64_hwtelemetry_flush(true);
+#endif
     }
-    for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
-        initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
-    floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
-    floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
-    vec_init();
-    t64_hwtelemetry_logf(
-        "META,schema=16,kind=resource_overlap,ticks_per_second=%" PRIu32
-        ",rdram_bytes=%d,compiler=%s\n",
-        (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__);
-    benchmark_rsp_sync_baseline();
-    benchmark_cpu_rsp_overlap();
-    benchmark_rdram_contention();
-    benchmark_pi_sp_contention();
-    t64_hwtelemetry_logf("STATUS,resource_overlap,passed\n");
-    t64_hwtelemetry_logf("T64BENCH,RESOURCE_OVERLAP_DONE,1\n");
-    debugf("T64BENCH,DONE\n");
-    t64_hwtelemetry_flush(true);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_show_status("Hardware telemetry", 0, 0);
