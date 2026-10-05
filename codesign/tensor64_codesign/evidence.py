@@ -43,14 +43,17 @@ MEASUREMENT_TAGS = {
     "PI_SP_CONTENTION",
     "CACHE_CURVE",
     "T64BENCH/COST_PRIMITIVE",
+    "T64BENCH/MAPPED_EVENT",
 }
 PROFILE_KIND_FOR_SOURCE = {"physical": "physical", "ares": "emulator"}
 CAPTURE_STATES = {"complete", "partial", "salvage_only", "unknown"}
 IDENTITY_KINDS = {
     "model_revision_id": "model_revision",
+    "semantic_op_id": "semantic_op",
     "layout_id": "layout",
     "candidate_id": "candidate",
     "mapping_id": "mapping",
+    "kernel_id": "kernel",
     "plan_node_id": "plan_node",
 }
 
@@ -258,13 +261,26 @@ def ingest_telemetry_text(
             "raw_fields": dict(normalized.raw_fields),
             "measurements": dict(normalized.values),
         }
-        candidate_id = _candidate_id(normalized.tag, dict(normalized.raw_fields))
+        raw_fields = dict(normalized.raw_fields)
+        embedded_lineage: dict[str, str] = {}
+        for name, kind in IDENTITY_KINDS.items():
+            value = raw_fields.get(name)
+            if value is None:
+                continue
+            _validate_stable_id(value, kind, name)
+            if name in lineage and lineage[name] != value:
+                raise ValueError(f"telemetry {name} conflicts with supplied lineage")
+            embedded_lineage[name] = value
+        candidate_id = embedded_lineage.get("candidate_id") or _candidate_id(
+            normalized.tag, raw_fields
+        )
         if candidate_id is not None:
             record["candidate_id"] = candidate_id
         if "status" in normalized.raw_fields:
             record["case_status"] = normalized.raw_fields["status"]
         if lineage:
             record.update(lineage)
+        record.update(embedded_lineage)
         records.append(record)
     return records
 

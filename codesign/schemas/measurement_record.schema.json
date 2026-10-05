@@ -35,9 +35,11 @@
     "hardware_profile_id": {"$ref": "#/$defs/hardwareProfileId"},
     "calibration_revision": {"$ref": "#/$defs/calibrationRevision"},
     "model_revision_id": {"$ref": "#/$defs/modelRevisionId"},
+    "semantic_op_id": {"$ref": "#/$defs/semanticOpId"},
     "layout_id": {"$ref": "#/$defs/layoutId"},
     "candidate_id": {"$ref": "#/$defs/candidateId"},
     "mapping_id": {"$ref": "#/$defs/mappingId"},
+    "kernel_id": {"$ref": "#/$defs/kernelId"},
     "plan_node_id": {"$ref": "#/$defs/planNodeId"},
     "case_status": {"type": "string", "minLength": 1},
     "hardware_profile_dimensions": {
@@ -90,11 +92,15 @@
     "modelRevisionId": {
       "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:model_revision:"}]
     },
+    "semanticOpId": {
+      "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:semantic_op:"}]
+    },
     "layoutId": {"allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:layout:"}]},
     "candidateId": {
       "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:candidate:"}]
     },
     "mappingId": {"allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:mapping:"}]},
+    "kernelId": {"allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:kernel:"}]},
     "planNodeId": {
       "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:plan_node:"}]
     },
