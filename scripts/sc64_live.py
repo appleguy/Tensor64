@@ -12,6 +12,7 @@ command downloads SRAM only when the ROM explicitly announces a recovery window.
 from __future__ import annotations
 
 import argparse
+import array
 import datetime as dt
 import fcntl
 import json
@@ -21,8 +22,10 @@ import re
 import select
 import shutil
 import signal
+import struct
 import subprocess
 import sys
+import termios
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +40,146 @@ DEFAULT_CAPTURE_ROOT = Path("/tmp/tensor64-sc64-captures")
 
 class SupervisorError(RuntimeError):
     pass
+
+
+AUX_PING = 0xFF000000
+AUX_HALT = 0xFF000001
+AUX_REBOOT = 0xFF000002
+AUX_NAMES = {
+    AUX_PING: "PING",
+    AUX_HALT: "HALT",
+    AUX_REBOOT: "REBOOT",
+}
+
+
+class RawSC64Serial:
+    """Minimal serial framing for SC64 AUX recovery/control probes."""
+
+    def __init__(self, path: str, timeout: float):
+        self.timeout = timeout
+        self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        attrs = termios.tcgetattr(self.fd)
+        attrs[0] = 0
+        attrs[1] = 0
+        attrs[2] = termios.CLOCAL | termios.CREAD | termios.CS8
+        attrs[3] = 0
+        attrs[4] = termios.B115200
+        attrs[5] = termios.B115200
+        attrs[6][termios.VMIN] = 0
+        attrs[6][termios.VTIME] = 0
+        termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+
+    def close(self) -> None:
+        if self.fd >= 0:
+            os.close(self.fd)
+            self.fd = -1
+
+    def __enter__(self) -> "RawSC64Serial":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def _modem_bits(self) -> int:
+        bits = array.array("i", [0])
+        fcntl.ioctl(self.fd, termios.TIOCMGET, bits, True)
+        return int(bits[0])
+
+    def _set_dtr(self, enabled: bool) -> None:
+        bits = array.array("i", [termios.TIOCM_DTR])
+        req = termios.TIOCMBIS if enabled else termios.TIOCMBIC
+        fcntl.ioctl(self.fd, req, bits, True)
+
+    def resync(self, timeout: float = 2.0) -> None:
+        deadline = time.monotonic() + timeout
+        self._set_dtr(True)
+        while not (self._modem_bits() & termios.TIOCM_DSR):
+            if time.monotonic() >= deadline:
+                raise SupervisorError("timed out waiting for SC64 DSR high")
+            time.sleep(0.001)
+        termios.tcflush(self.fd, termios.TCIOFLUSH)
+        self._set_dtr(False)
+        while self._modem_bits() & termios.TIOCM_DSR:
+            if time.monotonic() >= deadline:
+                raise SupervisorError("timed out waiting for SC64 DSR low")
+            time.sleep(0.001)
+
+    def _write_all(self, data: bytes) -> None:
+        view = memoryview(data)
+        deadline = time.monotonic() + self.timeout
+        while view:
+            try:
+                n = os.write(self.fd, view)
+                view = view[n:]
+            except BlockingIOError:
+                pass
+            if not view:
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise SupervisorError("SC64 serial write timed out")
+            select.select([], [self.fd], [], remaining)
+
+    def _read_exact(self, count: int, deadline: float) -> bytes:
+        out = bytearray()
+        while len(out) < count:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            readable, _, _ = select.select([self.fd], [], [], remaining)
+            if not readable:
+                continue
+            try:
+                chunk = os.read(self.fd, count - len(out))
+            except BlockingIOError:
+                continue
+            if chunk:
+                out.extend(chunk)
+        return bytes(out)
+
+    def _frame(self, deadline: float) -> tuple[bytes, bytes, bytes]:
+        hdr = self._read_exact(8, deadline)
+        ident, command = hdr[:3], hdr[3:4]
+        length = struct.unpack(">I", hdr[4:8])[0]
+        if length > 64 * 1024 * 1024:
+            raise SupervisorError(
+                f"implausible SC64 frame length {length}; link desynchronized"
+            )
+        body = self._read_exact(length, deadline) if length else b""
+        return ident, command, body
+
+    def aux(self, value: int) -> dict[str, object]:
+        termios.tcflush(self.fd, termios.TCIFLUSH)
+        started = time.monotonic()
+        self._write_all(b"CMDX" + struct.pack(">II", value, 0))
+        deadline = started + self.timeout
+        complete = False
+        echo: int | None = None
+        frames: list[str] = []
+        while time.monotonic() < deadline:
+            try:
+                ident, command, body = self._frame(deadline)
+            except TimeoutError:
+                break
+            frames.append(
+                f"{ident.decode('ascii', 'replace')}/"
+                f"{command.decode('ascii', 'replace')}:{len(body)}"
+            )
+            if ident == b"ERR" and command == b"X":
+                raise SupervisorError(f"SC64 rejected AUX_WRITE: {body.hex()}")
+            if ident == b"CMP" and command == b"X":
+                complete = True
+                continue
+            if ident == b"PKT" and command == b"X" and len(body) >= 4:
+                echo = struct.unpack(">I", body[:4])[0]
+                if complete and echo == value:
+                    break
+        return {
+            "command_complete": complete,
+            "echo": echo,
+            "elapsed_ms": (time.monotonic() - started) * 1000.0,
+            "frames": frames,
+        }
 
 
 def guard() -> None:
@@ -104,6 +247,19 @@ def choose_port(explicit: str | None = None) -> str:
     if serial:
         return serial[0]
     raise SupervisorError("no SC64 port found")
+
+
+def choose_serial_device(explicit: str | None = None) -> str:
+    if explicit:
+        uri = explicit
+    else:
+        _, serial = discover_ports()
+        if not serial:
+            raise SupervisorError("no SC64 serial backend found")
+        uri = serial[0]
+    if not uri.startswith("serial://"):
+        raise SupervisorError("AUX probe requires serial:// backend")
+    return uri.removeprefix("serial://")
 
 
 def deployer_cmd(port: str, args: list[str], *, timeout: float = 30,
@@ -313,11 +469,28 @@ def cmd_debug(args: argparse.Namespace) -> int:
     started = time.monotonic()
     try:
         assert proc.stdout is not None
-        for line in proc.stdout:
+        while True:
+            if args.seconds:
+                remaining = args.seconds - (time.monotonic() - started)
+                if remaining <= 0:
+                    break
+                poll_timeout = min(0.25, remaining)
+            else:
+                poll_timeout = 0.25
+            readable, _, _ = select.select(
+                [proc.stdout.fileno()], [], [], poll_timeout
+            )
+            if not readable:
+                if proc.poll() is not None:
+                    break
+                continue
+            line = proc.stdout.readline()
+            if not line:
+                if proc.poll() is not None:
+                    break
+                continue
             sys.stdout.write(line)
             sys.stdout.flush()
-            if args.seconds and time.monotonic() - started >= args.seconds:
-                break
     finally:
         terminate_child(proc)
     return proc.returncode or 0
@@ -405,6 +578,35 @@ def cmd_watch(args: argparse.Namespace) -> int:
         time.sleep(0.5)
 
 
+def cmd_aux(args: argparse.Namespace) -> int:
+    device = choose_serial_device(args.serial)
+    value = {
+        "ping": AUX_PING,
+        "halt": AUX_HALT,
+        "reboot": AUX_REBOOT,
+    }[args.aux_command]
+    if args.aux_command in {"halt", "reboot"}:
+        print(f"warning={args.aux_command} changes N64 execution state")
+    print(f"serial_device={device}")
+    with RawSC64Serial(device, args.timeout) as link:
+        if not args.no_resync:
+            link.resync()
+        result = link.aux(value)
+    complete = bool(result["command_complete"])
+    echo = result["echo"]
+    print(f"sc64_usb={'alive' if complete else 'no-command-completion'}")
+    if echo is None:
+        print("n64_aux=no-echo")
+    else:
+        print(f"n64_aux={'alive' if echo == value else 'unexpected-echo'}")
+        print(f"aux_echo=0x{int(echo):08x}")
+    print(f"aux_command={AUX_NAMES[value]}")
+    print(f"elapsed_ms={float(result['elapsed_ms']):.1f}")
+    if result["frames"]:
+        print("frames=" + ",".join(str(x) for x in result["frames"]))
+    return 0 if complete and echo == value else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
@@ -441,6 +643,16 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("debug")
     d.add_argument("--seconds", type=float)
     d.set_defaults(func=cmd_debug)
+
+    a = sub.add_parser(
+        "aux",
+        help="raw AUX recovery probe; never use during timed measurements",
+    )
+    a.add_argument("aux_command", choices=("ping", "halt", "reboot"))
+    a.add_argument("--serial", help="explicit serial:// SC64 backend")
+    a.add_argument("--timeout", type=float, default=1.5)
+    a.add_argument("--no-resync", action="store_true")
+    a.set_defaults(func=cmd_aux)
 
     w = sub.add_parser("watch")
     w.add_argument("--elf")
