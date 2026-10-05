@@ -10,7 +10,40 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sc64_capture import retain_artifact, write_process
+from sc64_capture import ROOT, preflight_capture_tools, resolve_command_path, retain_artifact, write_process
+
+
+class CaptureToolPreflightTests(unittest.TestCase):
+    def test_relative_command_path_is_resolved_against_repo_root(self) -> None:
+        self.assertEqual(
+            resolve_command_path(Path("scripts/sc64_capture.py")),
+            (ROOT / "scripts/sc64_capture.py").resolve(),
+        )
+
+    def test_preflight_rejects_missing_deployer_before_capture(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            extractor = Path(temp) / "extractor.py"
+            extractor.write_text("# fixture\n")
+            with self.assertRaisesRegex(RuntimeError, "deployer is not a regular file"):
+                preflight_capture_tools(Path(temp) / "missing", extractor)
+
+    def test_preflight_requires_executable_deployer_and_readable_extractor(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            deployer = root / "deployer"
+            extractor = root / "extractor.py"
+            deployer.write_text("#!/bin/sh\n")
+            extractor.write_text("# fixture\n")
+            deployer.chmod(0o644)
+            with self.assertRaisesRegex(RuntimeError, "deployer is not executable"):
+                preflight_capture_tools(deployer, extractor)
+
+            deployer.chmod(0o755)
+            resolved_deployer, resolved_extractor = preflight_capture_tools(
+                deployer, extractor
+            )
+            self.assertEqual(resolved_deployer, deployer.resolve())
+            self.assertEqual(resolved_extractor, extractor.resolve())
 
 
 class RetainArtifactTests(unittest.TestCase):
