@@ -581,12 +581,19 @@ def cmd_watch(args: argparse.Namespace) -> int:
 
 
 def cmd_aux(args: argparse.Namespace) -> int:
+    if not args.allow_pi_abort:
+        raise SupervisorError(
+            "AUX control can abort an in-flight PI DMA in Tensor64 rescue ROMs; "
+            "re-run with --allow-pi-abort only outside timed measurements"
+        )
     device = choose_serial_device(args.serial)
     value = {
         "ping": AUX_PING,
         "halt": AUX_HALT,
         "reboot": AUX_REBOOT,
     }[args.aux_command]
+    print("measurement_safe=no")
+    print("pi_abort_possible=yes")
     if args.aux_command in {"halt", "reboot"}:
         print(f"warning={args.aux_command} changes N64 execution state")
     print(f"serial_device={device}")
@@ -607,6 +614,20 @@ def cmd_aux(args: argparse.Namespace) -> int:
     if result["frames"]:
         print("frames=" + ",".join(str(x) for x in result["frames"]))
     return 0 if complete and echo == value else 2
+
+
+def cmd_cart_reset(args: argparse.Namespace) -> int:
+    if not args.confirm:
+        raise SupervisorError(
+            "cart-reset resets SummerCart64 state only and can disrupt a running "
+            "console; re-run with --confirm"
+        )
+    port = choose_port(args.port)
+    print("reset_scope=sc64_cart_state_only")
+    print("n64_cpu_reset=no")
+    cp = deployer_cmd(port, ["reset"], timeout=args.timeout)
+    print_cp(cp)
+    return cp.returncode
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -654,7 +675,20 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--serial", help="explicit serial:// SC64 backend")
     a.add_argument("--timeout", type=float, default=1.5)
     a.add_argument("--no-resync", action="store_true")
+    a.add_argument(
+        "--allow-pi-abort",
+        action="store_true",
+        help="acknowledge AUX rescue may reset an in-flight PI DMA",
+    )
     a.set_defaults(func=cmd_aux)
+
+    r = sub.add_parser(
+        "cart-reset",
+        help="reset SC64 cart state only; this does not reset the N64 CPU",
+    )
+    r.add_argument("--confirm", action="store_true")
+    r.add_argument("--timeout", type=float, default=8)
+    r.set_defaults(func=cmd_cart_reset)
 
     w = sub.add_parser("watch")
     w.add_argument("--elf")
