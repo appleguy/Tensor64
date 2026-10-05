@@ -25,6 +25,19 @@ Use a separate label for the resource-overlap selection. The ROM embeds the
 runtime PI/RI register snapshot; keep its `META` row with the corresponding
 capture so the evidence ingester can bind the physical profile.
 
+## 2026-10-05 schema-17 physical cost primitives with runtime profile v2
+
+The first complete physical direct cost-primitive calibration bundle is
+[20261005-150045--0700-cost-primitives-schema17-profile-v2-pi5-7-15-1](20261005-150045--0700-cost-primitives-schema17-profile-v2-pi5-7-15-1/).
+It uses the qualified PI profile 5/7/15/1, records runtime hardware-profile v2
+identity (cp0_prid=0x00000b10, cp1_fcr0=0x00000a00), and explicitly labels
+the current 46,875,000 Count-rate conversion as nominal_unverified. The run
+contains 48 normalized physical COST_PRIMITIVE records: two feature sizes and
+three observations for each primitive configuration, with raw start/issue/end
+CP0 Count values preserved. The exact ROM, ELF, SRAM, extracted telemetry, and
+measurements.jsonl are retained. This is calibration evidence, unlike the
+Stage-8 Falcon bundle below, which is integrated validation evidence.
+
 ## 2026-10-05 bit-exact Falcon Stage-8 verification
 
 The first preserved bit-exact physical Falcon-H1-Tiny-90M 24-token verification

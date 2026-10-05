@@ -1,0 +1,59 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/Users/tech/n64build_cost_profile_v2_physical/tensor64_bench.elf",
+      "retained_path": "elf.elf",
+      "retained_sha256": "4afede463752b70acb69a4522deb7edf96b028f64e30954db0a3dca404555e83",
+      "retained_size": 752448,
+      "sha256": "4afede463752b70acb69a4522deb7edf96b028f64e30954db0a3dca404555e83",
+      "size": 752448
+    },
+    "rom": {
+      "exists": true,
+      "path": "/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/cost_primitives_profile_v2_pi5_7_15_1.z64",
+      "retained_path": "rom.z64",
+      "retained_sha256": "87abc7d4f13230545428e2e517cc25235abd1b5dc1d6d6ed113923652c621851",
+      "retained_size": 1261568,
+      "sha256": "87abc7d4f13230545428e2e517cc25235abd1b5dc1d6d6ed113923652c621851",
+      "size": 1261568
+    }
+  },
+  "build_flags": "MODEL_HARDWARE_TELEMETRY=1 MODEL_COST_PRIMITIVES=1 BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1 ROM_HEADER=801f0705",
+  "captured_at": "2026-10-05T15:01:03.781475-07:00",
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "extractor.txt",
+    "git-diff-stat.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-download-save.txt",
+    "sc64-info-after.txt",
+    "sc64-info-before.txt",
+    "sc64-list.txt",
+    "sc64deployer-version.txt",
+    "telemetry.txt"
+  ],
+  "expansion_pak": "present",
+  "git_dirty": true,
+  "git_head": "aeee08a6bb4fa50af59e2c3087a88ac897d92a04",
+  "label": "cost-primitives-schema17-profile-v2-pi5-7-15-1",
+  "notes": "First complete physical schema-17 direct cost primitive calibration using runtime hardware-profile v2; PI 5/7/15/1; CP0 PRId/FCR0 captured; nominal Count rate explicitly unverified.",
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "path": "telemetry.sav",
+    "sha256": "2cf52cdfbb362a20fb183cc2f2e09a25a915b377feda28e33340d5d40b8bda5d",
+    "size": 32768
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "path": "telemetry.txt",
+    "salvage_only": false
+  }
+}
