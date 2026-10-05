@@ -110,6 +110,9 @@
 #define RSP_TRANSFORM_REPEATS 64u
 #define RSP_MATRIX_SLOT 30u
 #define GEMV_SAMPLES 5u
+#define RDRAM_CONTENTION_BYTES (128u * 1024u)
+#define RDRAM_CONTENTION_RSP_REPEATS 64u
+#define RDRAM_CONTENTION_SAMPLES 5u
 
 static void t64_terminal_idle_loop(void)
 {
@@ -1313,6 +1316,88 @@ static rspq_block_t *make_store_block(uint32_t slots)
     return rspq_block_end();
 }
 
+static rspq_block_t *make_repeated_load_block(uint32_t slots, uint32_t repeats)
+{
+    rspq_block_begin();
+    for (uint32_t repeat = 0; repeat < repeats; ++repeat)
+        vec_load(0, input_slots, slots);
+    return rspq_block_end();
+}
+
+static uint32_t cpu_uncached_rdram_stream(volatile uint32_t *buffer, uint32_t words)
+{
+    uint32_t checksum = 2166136261u;
+    for (uint32_t i = 0; i < words; ++i) {
+        uint32_t value = buffer[i];
+        value = (value ^ (i * 0x9E3779B1u)) + 0x7F4A7C15u;
+        buffer[i] = value;
+        checksum = (checksum ^ value) * 16777619u;
+    }
+    return checksum;
+}
+
+static void benchmark_rdram_contention(void)
+{
+    const uint32_t words = RDRAM_CONTENTION_BYTES / sizeof(uint32_t);
+    const uint32_t cpu_bytes = RDRAM_CONTENTION_BYTES * 2u;
+    const uint32_t sp_bytes = RDRAM_CONTENTION_RSP_REPEATS *
+        RSP_SLOTS * sizeof(vec_slot_t);
+    volatile uint32_t *buffer = malloc_uncached(RDRAM_CONTENTION_BYTES);
+    if (!buffer) {
+        t64_hwtelemetry_logf(
+            "RDRAM_CONTENTION,status=allocation_failed,buffer_bytes=%u\n",
+            (unsigned)RDRAM_CONTENTION_BYTES);
+        return;
+    }
+    for (uint32_t i = 0; i < words; ++i)
+        buffer[i] = i * 0x85EBCA6Bu + 0xC2B2AE35u;
+
+    rspq_block_t *load = make_repeated_load_block(
+        RSP_SLOTS, RDRAM_CONTENTION_RSP_REPEATS);
+    rspq_block_run(load);
+    rspq_wait();
+
+    for (uint32_t sample = 0; sample < RDRAM_CONTENTION_SAMPLES; ++sample) {
+        uint32_t start = TICKS_READ();
+        uint32_t checksum = cpu_uncached_rdram_stream(buffer, words);
+        uint32_t cpu_ticks = TICKS_READ() - start;
+        dot_sink = (int32_t)checksum;
+        t64_hwtelemetry_logf(
+            "RDRAM_CONTENTION,mode=cpu_only,sample=%" PRIu32
+            ",cpu_bytes=%" PRIu32 ",cpu_ticks=%" PRIu32
+            ",wall_ticks=%" PRIu32 ",checksum=%08" PRIx32 "\n",
+            sample, cpu_bytes, cpu_ticks, cpu_ticks, checksum);
+
+        start = TICKS_READ();
+        rspq_block_run(load);
+        rspq_wait();
+        uint32_t sp_ticks = TICKS_READ() - start;
+        t64_hwtelemetry_logf(
+            "RDRAM_CONTENTION,mode=sp_dma_only,sample=%" PRIu32
+            ",sp_bytes=%" PRIu32 ",sp_ticks=%" PRIu32
+            ",wall_ticks=%" PRIu32 "\n",
+            sample, sp_bytes, sp_ticks, sp_ticks);
+
+        uint32_t wall_start = TICKS_READ();
+        rspq_block_run(load);
+        uint32_t cpu_start = TICKS_READ();
+        checksum = cpu_uncached_rdram_stream(buffer, words);
+        cpu_ticks = TICKS_READ() - cpu_start;
+        rspq_wait();
+        uint32_t wall_ticks = TICKS_READ() - wall_start;
+        dot_sink = (int32_t)checksum;
+        t64_hwtelemetry_logf(
+            "RDRAM_CONTENTION,mode=cpu_plus_sp_dma,sample=%" PRIu32
+            ",cpu_bytes=%" PRIu32 ",sp_bytes=%" PRIu32
+            ",cpu_ticks=%" PRIu32 ",wall_ticks=%" PRIu32
+            ",checksum=%08" PRIx32 "\n",
+            sample, cpu_bytes, sp_bytes, cpu_ticks, wall_ticks, checksum);
+    }
+
+    rspq_block_free(load);
+    free_uncached((void *)buffer);
+}
+
 static rspq_block_t *make_state_load_block(void)
 {
     rspq_block_begin();
@@ -1724,6 +1809,7 @@ int main(void)
     gemv_init();
     gemv_i4_init();
     benchmark_rsp_dma();
+    benchmark_rdram_contention();
     benchmark_cpu_f32_matvec();
     benchmark_rsp_matvec();
     benchmark_cpu_i8_dot();
