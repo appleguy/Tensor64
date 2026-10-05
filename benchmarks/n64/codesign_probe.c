@@ -1238,11 +1238,7 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
 
 static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
 {
-    uint8_t *block = malloc_uncached(CS_LOOP_SAMPLE_BYTES);
-    if (!block) {
-        t64_hwtelemetry_logf("STATUS,looped_depth,failed\n");
-        return false;
-    }
+    uint8_t *block = (uint8_t *)UncachedAddr(cs_stage4_pi_scratch);
     bool ok = true;
     for (uint32_t resident = 0; resident < 2u; ++resident) {
         t64_hwtelemetry_show_status("Architecture motif: looped depth",
@@ -1289,7 +1285,6 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
             issued_bytes, pi_ticks, cs_rate_milli_mb_s(issued_bytes, pi_ticks),
             touch_ticks, wall_ticks, hash);
     }
-    free_uncached(block);
     t64_hwtelemetry_logf("STATUS,looped_depth,%s\n", ok ? "passed" : "failed");
     return ok;
 }
