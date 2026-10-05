@@ -38,9 +38,11 @@ MEASUREMENT_TAGS = {
     "SP_DMA",
     "RSP_COMPUTE",
     "RSP_SYNC_BASELINE",
+    "CPU_RSP_OVERLAP",
     "RDRAM_CONTENTION",
     "PI_SP_CONTENTION",
     "CACHE_CURVE",
+    "T64BENCH/COST_PRIMITIVE",
 }
 PROFILE_KIND_FOR_SOURCE = {"physical": "physical", "ares": "emulator"}
 CAPTURE_STATES = {"complete", "partial", "salvage_only", "unknown"}

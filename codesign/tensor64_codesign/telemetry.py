@@ -32,6 +32,19 @@ def parse_csvish(line: str) -> tuple[str, dict[str, str]]:
     else:
         tag = parts[0]
         fields = parts[1:]
+    if tag == "CPU_RSP_OVERLAP" and len(fields) == 6 and all(
+        "=" not in field for field in fields
+    ):
+        names = (
+            "sample",
+            "cpu_only_ticks",
+            "rsp_only_ticks",
+            "cpu_overlap_ticks",
+            "rsp_tail_wait_ticks",
+            "wall_ticks",
+        )
+        return tag, dict(zip(names, fields, strict=True))
+
     parsed: dict[str, str] = {}
     for field in fields:
         if "=" not in field:
@@ -138,6 +151,15 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
     elif tag == "RSP_SYNC_BASELINE":
         if "sync_ticks" in raw:
             out["rsp_sync_observed_ticks"] = _parse_int(raw["sync_ticks"])
+    elif tag == "CPU_RSP_OVERLAP":
+        for source, target in {
+            "cpu_only_ticks": "cpu_compute_isolated_ticks",
+            "rsp_only_ticks": "rsp_compute_isolated_ticks",
+            "cpu_overlap_ticks": "cpu_compute_during_rsp_ticks",
+            "rsp_tail_wait_ticks": "rsp_exposed_tail_after_cpu_ticks",
+        }.items():
+            if source in raw:
+                out[target] = _parse_int(raw[source])
     elif tag == "RDRAM_CONTENTION":
         if "working_set_bytes" in raw:
             out["rdram_working_set_bytes"] = _parse_int(raw["working_set_bytes"])
@@ -190,6 +212,14 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
             out["pi_exposed_wait_after_sp_drain_ticks"] = _parse_int(
                 raw["pi_tail_wait_ticks"]
             )
+    elif tag == "T64BENCH/COST_PRIMITIVE":
+        for source, target in {
+            "feature_value": "cost_feature_value",
+            "duration_lower_ticks": "cost_duration_lower_ticks",
+            "duration_upper_ticks": "cost_duration_upper_ticks",
+        }.items():
+            if source in raw:
+                out[target] = _parse_int(raw[source])
     elif tag in {
         "T64BENCH/PI_ROOFLINE_STEP",
         "T64BENCH/PI_ROOFLINE",

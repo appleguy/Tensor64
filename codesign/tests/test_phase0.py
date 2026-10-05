@@ -216,6 +216,20 @@ class TelemetryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no PI issue-to-observed"):
             pi_service_rate_decimal_mb_s(roofline, ticks_per_second=46_875_000)
 
+    def test_cpu_rsp_overlap_positional_record_is_normalized(self):
+        rec = normalize_telemetry_line(
+            "CPU_RSP_OVERLAP,2,423439,70960,496477,70994,567523",
+            source_kind="physical",
+        )
+        self.assertEqual(rec.raw_fields["sample"], "2")
+        self.assertEqual(rec.values["cpu_compute_isolated_ticks"], 423439)
+        self.assertEqual(rec.values["rsp_compute_isolated_ticks"], 70960)
+        self.assertEqual(rec.values["cpu_compute_during_rsp_ticks"], 496477)
+        self.assertEqual(
+            rec.values["rsp_exposed_tail_after_cpu_ticks"], 70994
+        )
+        self.assertEqual(rec.values["wall_ticks"], 567523)
+
     def test_rsp_sync_baseline_is_normalized(self):
         rec = normalize_telemetry_line(
             "RSP_SYNC_BASELINE,mode=empty_wait,sample=3,sync_ticks=41",
