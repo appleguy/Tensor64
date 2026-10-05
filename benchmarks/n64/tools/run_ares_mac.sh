@@ -49,12 +49,19 @@ START=$(date +%s)
 WAIT_NOTICE=0
 SAVE_DONE=0
 SAVE_INCOMPLETE=0
+CRASH_CAPSULE_SAVED=0
 TIMED_OUT=0
 while true; do
   if [ "$WAIT_SRAM_DONE" -eq 1 ] && [ -f "$NAME.log" ] && \
     grep -q "T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED" "$NAME.log" 2>/dev/null; then
     echo "Telemetry SRAM save finished, but the payload was truncated."
     SAVE_INCOMPLETE=1
+    break
+  fi
+  if [ -f "$NAME.log" ] && grep -q "T64BENCH,CRASH_SELFTEST,capsule_saved=1" "$NAME.log" 2>/dev/null; then
+    echo "Crash self-test capsule persisted in guest SRAM."
+    SAVE_DONE=1
+    CRASH_CAPSULE_SAVED=1
     break
   fi
   if [ -f "$NAME.log" ] && grep -Eq "T64BENCH,(DONE|SMOL_RUN_DONE|SMOL_ERROR|PI_CALIBRATION_DONE,1|SAVE_DMA_COMPLETE,DONE)" "$NAME.log" 2>/dev/null; then
@@ -77,15 +84,31 @@ while true; do
 done
 
 if [ "$WAIT_SRAM_DONE" -eq 1 ] && [ "$SAVE_DONE" -eq 1 ]; then
-  echo "Guest SRAM DMA is complete. In Ares, unload the ROM or close its window to write $NAME.ram."
+  echo "Guest SRAM DMA is complete; requesting an Ares window close to persist $NAME.ram."
+  osascript - "$APID" <<'APPLESCRIPT' >/dev/null 2>&1 &
+on run argv
+    set targetPid to (item 1 of argv) as integer
+    tell application "System Events"
+        set ps to every application process whose unix id is targetPid
+        if (count of ps) > 0 then
+            tell item 1 of ps
+                if (count of windows) > 0 then perform action "AXClose" of window 1
+            end tell
+        end if
+    end tell
+end run
+APPLESCRIPT
+  CLOSE_PID=$!
   while [ ! -s "$RUN_DIR/$NAME.ram" ]; do
     if [ $(( $(date +%s) - START )) -ge $TIMEOUT ]; then
       echo "Timed out waiting for Ares to persist $NAME.ram." >&2
       TIMED_OUT=1
       break
     fi
-    sleep 2
+    sleep 1
   done
+  kill "$CLOSE_PID" 2>/dev/null || true
+  wait "$CLOSE_PID" 2>/dev/null || true
   if [ -s "$RUN_DIR/$NAME.ram" ]; then
     echo "Ares save file written: $RUN_DIR/$NAME.ram ($(wc -c < "$RUN_DIR/$NAME.ram" | tr -d ' ') bytes)."
   fi
@@ -96,6 +119,9 @@ if [ "$WAIT_SRAM_DONE" -eq 0 ] || [ "$SAVE_DONE" -ne 1 ] || [ -s "$RUN_DIR/$NAME
   wait "$APID" 2>/dev/null || true
 fi
 
+if [ "$CRASH_CAPSULE_SAVED" -eq 1 ]; then
+  echo "Ares completion class: crash-capsule self-test"
+fi
 echo "=== T64BENCH Log Output ==="
 grep "T64BENCH" "$NAME.log"
 

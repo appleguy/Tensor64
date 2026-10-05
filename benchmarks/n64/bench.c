@@ -1472,6 +1472,8 @@ int main(void)
     t64_hwtelemetry_init();
 #endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH && T64_CRASH_RECOVERY_SELFTEST
+    /* Make the emulator log available before the intentional exception. */
+    (void)debug_init_emulog();
     /*
      * Emulator/bench validation only.  Persist a conventional partial payload
      * and a live breadcrumb, then raise a real CPU exception.  The exception

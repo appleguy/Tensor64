@@ -216,6 +216,13 @@ static void t64_exception_handler(exception_t *ex)
          * can symbolize it later.
          */
         t64_hwtelemetry_crash_record(ex);
+#if T64_CRASH_RECOVERY_SELFTEST
+        /*
+         * Test-only proof that crash persistence returned. Production builds
+         * deliberately never invoke stdio/debug transports in exception context.
+         */
+        debugf("T64BENCH,CRASH_SELFTEST,capsule_saved=1\n");
+#endif
     }
 
     /*
