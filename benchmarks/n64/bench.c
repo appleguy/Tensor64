@@ -1504,6 +1504,7 @@ int main(void)
     t64_hwtelemetry_show_status("Stage 5 layer archetypes", 0, 0);
     rspq_init();
     gemv_i4_init();
+    mamba_scan_init();
     bool layer_ok = t64_layer_archetype_probe_run(memory_expanded);
     t64_hwtelemetry_logf("T64BENCH,LAYER_ARCHETYPES_DONE,%d\n", layer_ok);
     debugf("T64BENCH,DONE\n");
