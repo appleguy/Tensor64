@@ -35,6 +35,8 @@ MEASUREMENT_TAGS = {
     "PI_DECODE_SLABS",
     "PI_FRONTIER",
     "PI_FRONTIER_BURNIN",
+    "SP_DMA",
+    "RSP_COMPUTE",
 }
 PROFILE_KIND_FOR_SOURCE = {"physical": "physical", "ares": "emulator"}
 CAPTURE_STATES = {"complete", "partial", "salvage_only", "unknown"}

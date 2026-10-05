@@ -127,6 +127,14 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
             out["pi_issue_to_observed_completion_upper_ticks"] = _parse_int(
                 raw["service_max_ticks"]
             )
+    elif tag == "SP_DMA":
+        if "bytes" in raw:
+            out["sp_bytes"] = _parse_int(raw["bytes"])
+        if "sp_ticks" in raw:
+            out["sp_observed_ticks"] = _parse_int(raw["sp_ticks"])
+    elif tag == "RSP_COMPUTE":
+        if "rsp_ticks" in raw:
+            out["rsp_submit_to_observed_drain_ticks"] = _parse_int(raw["rsp_ticks"])
     elif tag in {
         "T64BENCH/PI_ROOFLINE_STEP",
         "T64BENCH/PI_ROOFLINE",

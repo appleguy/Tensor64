@@ -216,6 +216,47 @@ class TelemetryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no PI issue-to-observed"):
             pi_service_rate_decimal_mb_s(roofline, ticks_per_second=46_875_000)
 
+    def test_sp_dma_and_rsp_compute_are_normalized(self):
+        sp = normalize_telemetry_line(
+            "SP_DMA,direction=rdram_to_dmem,bytes=2048,sample=2,sp_ticks=77",
+            source_kind="physical",
+        )
+        self.assertEqual(sp.values["sp_bytes"], 2048)
+        self.assertEqual(sp.values["sp_observed_ticks"], 77)
+        self.assertNotIn("pi_bytes_issued", sp.values)
+
+        rsp = normalize_telemetry_line(
+            "RSP_COMPUTE,kernel=q16_matvec,vectors=64,repeats=32,macs=32768,"
+            "sample=1,rsp_ticks=1234",
+            source_kind="physical",
+        )
+        self.assertEqual(
+            rsp.values["rsp_submit_to_observed_drain_ticks"], 1234
+        )
+        self.assertNotIn("wall_ticks", rsp.values)
+
+    def test_resource_calibration_records_are_ingested(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        records = ingest_telemetry_text(
+            "\n".join([
+                "T64BENCH,START,ticks_per_sec=46875000",
+                "SP_DMA,direction=rdram_to_dmem,bytes=1024,sample=0,sp_ticks=40",
+                "RSP_COMPUTE,kernel=q16_matvec,vectors=64,repeats=32,macs=32768,"
+                "sample=0,rsp_ticks=800",
+            ]) + "\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+        )
+        self.assertEqual([record["tag"] for record in records], ["SP_DMA", "RSP_COMPUTE"])
+        self.assertEqual(records[0]["measurements"]["sp_bytes"], 1024)
+        self.assertEqual(records[0]["measurements"]["sp_observed_ticks"], 40)
+        self.assertEqual(
+            records[1]["measurements"]["rsp_submit_to_observed_drain_ticks"], 800
+        )
+
     def test_decoder_fine_and_split_tags_are_ingested(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"

@@ -1404,12 +1404,24 @@ static void benchmark_rsp_dma(void)
             rspq_wait();
             uint32_t load_ticks = TICKS_READ() - start;
             debugf("T64BENCH,RSP_DMA_TO_DMEM,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n", bytes, sample, load_ticks);
+#if T64_MODEL_HARDWARE_TELEMETRY
+            t64_hwtelemetry_logf(
+                "SP_DMA,direction=rdram_to_dmem,bytes=%" PRIu32
+                ",sample=%" PRIu32 ",sp_ticks=%" PRIu32 "\n",
+                bytes, sample, load_ticks);
+#endif
 
             start = TICKS_READ();
             rspq_block_run(store);
             rspq_wait();
             uint32_t store_ticks = TICKS_READ() - start;
             debugf("T64BENCH,RSP_DMA_TO_RDRAM,%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n", bytes, sample, store_ticks);
+#if T64_MODEL_HARDWARE_TELEMETRY
+            t64_hwtelemetry_logf(
+                "SP_DMA,direction=dmem_to_rdram,bytes=%" PRIu32
+                ",sample=%" PRIu32 ",sp_ticks=%" PRIu32 "\n",
+                bytes, sample, store_ticks);
+#endif
         }
 
         rspq_block_free(store);
@@ -1459,6 +1471,15 @@ static void benchmark_rsp_matvec(void)
         debugf("T64BENCH,RSP_Q16_MATVEC,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
             (uint32_t)RSP_VECTORS, (uint32_t)RSP_TRANSFORM_REPEATS,
             (uint32_t)(RSP_VECTORS * RSP_TRANSFORM_REPEATS * 16u), sample, ticks);
+#if T64_MODEL_HARDWARE_TELEMETRY
+        t64_hwtelemetry_logf(
+            "RSP_COMPUTE,kernel=q16_matvec,vectors=%" PRIu32
+            ",repeats=%" PRIu32 ",macs=%" PRIu32
+            ",sample=%" PRIu32 ",rsp_ticks=%" PRIu32 "\n",
+            (uint32_t)RSP_VECTORS, (uint32_t)RSP_TRANSFORM_REPEATS,
+            (uint32_t)(RSP_VECTORS * RSP_TRANSFORM_REPEATS * 16u),
+            sample, ticks);
+#endif
         if (sample == 0) {
             rspq_block_run(store);
             rspq_wait();
@@ -1579,7 +1600,7 @@ int main(void)
         t64_crash_recovery_previous_kind(),
         t64_crash_recovery_previous_held()
 #else
-        0u, 0u
+        (uint32_t)0, (uint32_t)0
 #endif
     );
     fflush(stderr);
