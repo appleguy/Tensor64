@@ -1,6 +1,7 @@
 #include <libdragon.h>
 
 #include <inttypes.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -20,7 +21,7 @@
 #define LA_REC_ROWS 256u
 #define LA_REC_WIDTH 64u
 #define LA_LOOP_REPEATS 4u
-#define LA_TOTAL_CASES 4u
+#define LA_TOTAL_CASES 5u
 
 #define LA_PI_DRAM_REG (*(volatile uint32_t *)UINT32_C(0xA4600000))
 #define LA_PI_CART_REG (*(volatile uint32_t *)UINT32_C(0xA4600004))
@@ -437,6 +438,258 @@ static bool la_looped_depth_block(uint32_t asset_base, uint32_t asset_bytes)
     return all_ok;
 }
 
+
+#define LA_HYBRID_Q_HEADS 8u
+#define LA_HYBRID_KV_HEADS 2u
+#define LA_HYBRID_HEAD_DIM 64u
+#define LA_HYBRID_CONTEXT 128u
+
+static int8_t la_clamp_i8(int32_t x)
+{
+    if (x > 127) return 127;
+    if (x < -128) return -128;
+    return (int8_t)x;
+}
+
+static bool la_hybrid_attention_recurrent(uint32_t asset_base,
+    uint32_t asset_bytes)
+{
+    const uint32_t matrix_offset = 0xA0000u;
+    const uint32_t q_count = LA_HYBRID_Q_HEADS * LA_HYBRID_HEAD_DIM;
+    const uint32_t kv_count =
+        LA_HYBRID_KV_HEADS * LA_HYBRID_CONTEXT * LA_HYBRID_HEAD_DIM;
+    const uint32_t scale_count = LA_HYBRID_KV_HEADS * LA_HYBRID_CONTEXT;
+    const uint32_t score_count = LA_HYBRID_Q_HEADS * LA_HYBRID_CONTEXT;
+    if (matrix_offset + LA_WEIGHT_BYTES > asset_bytes)
+        return false;
+
+    uint8_t *weights = malloc_uncached(LA_WEIGHT_BYTES);
+    int16_t *input = malloc_uncached(LA_HIDDEN * sizeof(int16_t));
+    int32_t *projected = malloc_uncached(LA_HIDDEN * sizeof(int32_t));
+    int8_t *query = malloc_uncached(q_count);
+    int8_t *keys = malloc_uncached(kv_count);
+    int8_t *values = malloc_uncached(kv_count);
+    float *key_scale = malloc_uncached(scale_count * sizeof(float));
+    float *value_scale = malloc_uncached(scale_count * sizeof(float));
+    float *scores = malloc_uncached(score_count * sizeof(float));
+    float *attn_output = malloc_uncached(q_count * sizeof(float));
+    int16_t *state = malloc_uncached(
+        LA_REC_ROWS * LA_REC_WIDTH * sizeof(int16_t));
+    int16_t *bc = malloc_uncached(2u * LA_REC_WIDTH * sizeof(int16_t));
+    int16_t *rc = malloc_uncached(LA_REC_ROWS * 2u * sizeof(int16_t));
+    int32_t *dots = malloc_uncached(LA_REC_ROWS * sizeof(int32_t));
+
+    bool allocated = weights && input && projected && query && keys &&
+        values && key_scale && value_scale && scores && attn_output &&
+        state && bc && rc && dots;
+    if (!allocated) {
+        if (weights) free_uncached(weights);
+        if (input) free_uncached(input);
+        if (projected) free_uncached(projected);
+        if (query) free_uncached(query);
+        if (keys) free_uncached(keys);
+        if (values) free_uncached(values);
+        if (key_scale) free_uncached(key_scale);
+        if (value_scale) free_uncached(value_scale);
+        if (scores) free_uncached(scores);
+        if (attn_output) free_uncached(attn_output);
+        if (state) free_uncached(state);
+        if (bc) free_uncached(bc);
+        if (rc) free_uncached(rc);
+        if (dots) free_uncached(dots);
+        t64_hwtelemetry_logf("STATUS,layer_archetype_hybrid,failed\n");
+        return false;
+    }
+
+    for (uint32_t i = 0; i < LA_HIDDEN; ++i)
+        input[i] = (int16_t)((int32_t)((i * 19u + 13u) & 255u) - 127);
+    for (uint32_t i = 0; i < kv_count; ++i) {
+        keys[i] = (int8_t)((int32_t)((i * 17u + 31u) % 255u) - 127);
+        values[i] = (int8_t)((int32_t)((i * 43u + 11u) % 255u) - 127);
+    }
+    for (uint32_t i = 0; i < scale_count; ++i) {
+        key_scale[i] = 1.0f / (64.0f + (float)(i & 15u));
+        value_scale[i] = 1.0f / (48.0f + (float)(i & 7u));
+    }
+    for (uint32_t i = 0; i < LA_REC_ROWS * LA_REC_WIDTH; ++i)
+        state[i] = (int16_t)((int32_t)((i * 5u + 17u) & 127u) - 64);
+    for (uint32_t row = 0; row < LA_REC_ROWS; ++row) {
+        rc[row * 2u] = (int16_t)(29491 - (int32_t)(row & 31u));
+        rc[row * 2u + 1u] = (int16_t)(1024 + (int32_t)(row & 63u));
+    }
+    memset(attn_output, 0, q_count * sizeof(float));
+
+    t64_hwtelemetry_show_status(
+        "Stage 5: parallel attention + recurrence", 5, LA_TOTAL_CASES);
+    uint32_t wall_start = TICKS_READ();
+
+    uint32_t pre = 0, post = 0, done = 0;
+    bool ok = la_pi_read(weights, asset_base + matrix_offset,
+        LA_WEIGHT_BYTES, &pre, &post, &done);
+    uint32_t pi_lower = ok ? done - post : 0u;
+    uint32_t pi_upper = ok ? done - pre : 0u;
+
+    uint32_t gemv_start = TICKS_READ();
+    if (ok) {
+        gemv_i4_submit(weights, input, projected, LA_HIDDEN, LA_HIDDEN);
+        rspq_wait();
+    }
+    uint32_t gemv_ticks = TICKS_READ() - gemv_start;
+
+    uint32_t setup_start = TICKS_READ();
+    if (ok) {
+        for (uint32_t i = 0; i < q_count; ++i)
+            query[i] = la_clamp_i8(projected[i] >> 8);
+        for (uint32_t i = 0; i < 2u * LA_REC_WIDTH; ++i)
+            bc[i] = la_clamp_i16(
+                (int64_t)projected[(i * 17u) & (LA_HIDDEN - 1u)] >> 8);
+    }
+    uint32_t cpu_setup_ticks = TICKS_READ() - setup_start;
+
+    uint32_t parallel_start = TICKS_READ();
+    if (ok)
+        mamba_scan_submit(state, bc, rc, dots, LA_REC_ROWS);
+
+    uint32_t dot_start = TICKS_READ();
+    if (ok) {
+        for (uint32_t qh = 0; qh < LA_HYBRID_Q_HEADS; ++qh) {
+            uint32_t kvh =
+                (qh * LA_HYBRID_KV_HEADS) / LA_HYBRID_Q_HEADS;
+            const int8_t *q = query + qh * LA_HYBRID_HEAD_DIM;
+            for (uint32_t t = 0; t < LA_HYBRID_CONTEXT; ++t) {
+                const int8_t *k = keys +
+                    ((size_t)kvh * LA_HYBRID_CONTEXT + t) *
+                    LA_HYBRID_HEAD_DIM;
+                int32_t dot = 0;
+                for (uint32_t d = 0; d < LA_HYBRID_HEAD_DIM; ++d)
+                    dot += (int32_t)q[d] * k[d];
+                scores[qh * LA_HYBRID_CONTEXT + t] =
+                    (float)dot *
+                    key_scale[kvh * LA_HYBRID_CONTEXT + t] *
+                    (1.0f / 8.0f);
+            }
+        }
+    }
+    uint32_t dot_ticks = TICKS_READ() - dot_start;
+
+    uint32_t softmax_start = TICKS_READ();
+    if (ok) {
+        for (uint32_t qh = 0; qh < LA_HYBRID_Q_HEADS; ++qh) {
+            float *row = scores + qh * LA_HYBRID_CONTEXT;
+            float maximum = row[0];
+            for (uint32_t t = 1; t < LA_HYBRID_CONTEXT; ++t)
+                if (row[t] > maximum) maximum = row[t];
+            float sum = 0.0f;
+            for (uint32_t t = 0; t < LA_HYBRID_CONTEXT; ++t) {
+                row[t] = expf(row[t] - maximum);
+                sum += row[t];
+            }
+            float inv = sum > 0.0f ? 1.0f / sum : 0.0f;
+            for (uint32_t t = 0; t < LA_HYBRID_CONTEXT; ++t)
+                row[t] *= inv;
+        }
+    }
+    uint32_t softmax_ticks = TICKS_READ() - softmax_start;
+
+    uint32_t value_start = TICKS_READ();
+    if (ok) {
+        for (uint32_t qh = 0; qh < LA_HYBRID_Q_HEADS; ++qh) {
+            uint32_t kvh =
+                (qh * LA_HYBRID_KV_HEADS) / LA_HYBRID_Q_HEADS;
+            float *out = attn_output + qh * LA_HYBRID_HEAD_DIM;
+            const float *prob = scores + qh * LA_HYBRID_CONTEXT;
+            for (uint32_t t = 0; t < LA_HYBRID_CONTEXT; ++t) {
+                const int8_t *v = values +
+                    ((size_t)kvh * LA_HYBRID_CONTEXT + t) *
+                    LA_HYBRID_HEAD_DIM;
+                float p = prob[t] *
+                    value_scale[kvh * LA_HYBRID_CONTEXT + t];
+                for (uint32_t d = 0; d < LA_HYBRID_HEAD_DIM; ++d)
+                    out[d] += p * (float)v[d];
+            }
+        }
+    }
+    uint32_t value_ticks = TICKS_READ() - value_start;
+    uint32_t attention_ticks = dot_ticks + softmax_ticks + value_ticks;
+
+    uint32_t wait_start = TICKS_READ();
+    if (ok)
+        rspq_wait();
+    uint32_t post_attention_rsp_wait_ticks = TICKS_READ() - wait_start;
+    uint32_t parallel_wall_ticks = TICKS_READ() - parallel_start;
+    uint32_t wall_ticks = TICKS_READ() - wall_start;
+
+    uint32_t attention_hash = ok ? la_hash_bytes(attn_output,
+        q_count * sizeof(float), 2166136261u) : 0u;
+    uint32_t recurrent_hash = 0u;
+    if (ok) {
+        recurrent_hash = la_hash_bytes(state,
+            LA_REC_ROWS * LA_REC_WIDTH * sizeof(int16_t), 2166136261u);
+        recurrent_hash = la_hash_bytes(dots,
+            LA_REC_ROWS * sizeof(int32_t), recurrent_hash);
+    }
+    uint32_t checksum = attention_hash ^
+        ((recurrent_hash << 7) | (recurrent_hash >> 25));
+
+    uint32_t resident_kv_bytes =
+        2u * kv_count + 2u * scale_count * sizeof(float);
+    uint32_t logical_kv_read_bytes =
+        LA_HYBRID_Q_HEADS * LA_HYBRID_CONTEXT *
+        (2u * LA_HYBRID_HEAD_DIM + 2u * sizeof(float));
+    uint32_t recurrent_state_bytes =
+        LA_REC_ROWS * LA_REC_WIDTH * sizeof(int16_t);
+    uint32_t peak_scratch =
+        LA_WEIGHT_BYTES + LA_HIDDEN * sizeof(int16_t) +
+        LA_HIDDEN * sizeof(int32_t) +
+        q_count + 2u * kv_count +
+        2u * scale_count * sizeof(float) +
+        score_count * sizeof(float) + q_count * sizeof(float) +
+        recurrent_state_bytes + 2u * LA_REC_WIDTH * sizeof(int16_t) +
+        LA_REC_ROWS * 2u * sizeof(int16_t) +
+        LA_REC_ROWS * sizeof(int32_t);
+
+    t64_hwtelemetry_logf(
+        "LAYER_ARCHETYPE,name=hybrid_gqa_recurrent_i4,hidden=%u,"
+        "q_heads=%u,kv_heads=%u,head_dim=%u,context=%u,"
+        "streamed_bytes=%u,pi_lower_ticks=%" PRIu32
+        ",pi_upper_ticks=%" PRIu32 ",projection_rsp_ticks=%" PRIu32
+        ",cpu_setup_ticks=%" PRIu32 ",attention_dot_ticks=%" PRIu32
+        ",attention_softmax_ticks=%" PRIu32 ",attention_value_ticks=%" PRIu32
+        ",attention_ticks=%" PRIu32 ",parallel_wall_ticks=%" PRIu32
+        ",post_attention_rsp_wait_ticks=%" PRIu32 ",wall_ticks=%" PRIu32
+        ",resident_kv_bytes=%u,logical_kv_read_bytes=%u,"
+        "recurrent_state_bytes=%u,peak_scratch_bytes=%u,"
+        "attention_checksum=%08" PRIx32 ",recurrent_checksum=%08" PRIx32
+        ",checksum=%08" PRIx32
+        ",scope=real_pi_real_rsp_mamba_cpu_gqa_parallel,status=%s\n",
+        (unsigned)LA_HIDDEN, (unsigned)LA_HYBRID_Q_HEADS,
+        (unsigned)LA_HYBRID_KV_HEADS, (unsigned)LA_HYBRID_HEAD_DIM,
+        (unsigned)LA_HYBRID_CONTEXT, (unsigned)LA_WEIGHT_BYTES,
+        pi_lower, pi_upper, gemv_ticks, cpu_setup_ticks, dot_ticks,
+        softmax_ticks, value_ticks, attention_ticks, parallel_wall_ticks,
+        post_attention_rsp_wait_ticks, wall_ticks, resident_kv_bytes,
+        logical_kv_read_bytes, recurrent_state_bytes, peak_scratch,
+        attention_hash, recurrent_hash, checksum, ok ? "passed" : "failed");
+
+    free_uncached(weights);
+    free_uncached(input);
+    free_uncached(projected);
+    free_uncached(query);
+    free_uncached(keys);
+    free_uncached(values);
+    free_uncached(key_scale);
+    free_uncached(value_scale);
+    free_uncached(scores);
+    free_uncached(attn_output);
+    free_uncached(state);
+    free_uncached(bc);
+    free_uncached(rc);
+    free_uncached(dots);
+    t64_hwtelemetry_logf("STATUS,layer_archetype_hybrid,%s\n",
+        ok ? "passed" : "failed");
+    return ok;
+}
+
 bool t64_layer_archetype_probe_run(bool expansion_pak)
 {
     int ret = dfs_init(DFS_DEFAULT_LOCATION);
@@ -444,7 +697,7 @@ bool t64_layer_archetype_probe_run(bool expansion_pak)
     int asset_size = ret == DFS_ESUCCESS ? dfs_rom_size(LA_ASSET) : 0;
 
     t64_hwtelemetry_logf(
-        "META,schema=12,kind=layer_archetype_probe,ticks_per_second=%" PRIu32
+        "META,schema=13,kind=layer_archetype_probe,ticks_per_second=%" PRIu32
         ",rdram_bytes=%d,expansion_pak=%u,compiler=%s\n",
         (uint32_t)TICKS_PER_SECOND, get_memory_size(),
         (unsigned)expansion_pak, __VERSION__);
@@ -465,7 +718,9 @@ bool t64_layer_archetype_probe_run(bool expansion_pak)
     bool gated_ok = la_gated_ffn(base, (uint32_t)asset_size);
     bool recurrent_ok = la_recurrent_block(base, (uint32_t)asset_size);
     bool looped_ok = la_looped_depth_block(base, (uint32_t)asset_size);
-    bool ok = gated_ok && recurrent_ok && looped_ok;
+    bool hybrid_ok = la_hybrid_attention_recurrent(
+        base, (uint32_t)asset_size);
+    bool ok = gated_ok && recurrent_ok && looped_ok && hybrid_ok;
     t64_hwtelemetry_logf("STATUS,layer_archetypes,%s\n",
         ok ? "passed" : "failed");
     return ok;
