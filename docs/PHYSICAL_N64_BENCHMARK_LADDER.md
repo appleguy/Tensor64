@@ -461,6 +461,12 @@ _Last reconciled: 2026-10-05._
   wrap-safe total delta, and start-to-issue / issue-to-end deltas. The archived
   schema-17 physical set was regenerated through this contract and all 48
   records carry a counter_interval.
+- **Physical PI research builds now reject stale cross-mode ROM artifacts.** A
+  rev4 preflight caught a shared final-ROM target containing schema 13 despite
+  a scope-2 object build. The new physical PI research builder uses a unique
+  ROM target per research revision, packages the exact ELF beside it, applies
+  the qualified 5/7/15/1 physical header, and refuses to emit a candidate unless
+  its embedded schema/revision/scope markers match the requested experiment.
 - **First physical schema-18 revision-2 PI research run completed.** Under PI
   5/7/15/1, all destination-edge, transaction-size, and alignment correctness
   cases passed. The raw Count size curve shows substantial fixed-cost
