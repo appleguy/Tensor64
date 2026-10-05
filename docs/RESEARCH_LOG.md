@@ -1,5 +1,9 @@
 # Tensor64 research log
 
+## 2026-10-04 — ML co-design infrastructure deep research report 1
+
+Committed the first of two independent research reports on open-source infrastructure for Tensor64 ML workload performance modeling, rooflining, hardware/software co-design, and calibration against emulator plus physical-console measurements. The report recommends a calibrated multi-fidelity stack centered on a Tensor64-native cost model, ZigZag for early analytical/DSE integration, physical N64 measurements as timing authority, and later TVM + Timeloop/Accelergy once the prediction loop is trustworthy. See [ML co-design infrastructure Deep Research Report 1](ML_CODESIGN_INFRASTRUCTURE_DEEP_RESEARCH_REPORT_1_2026-10-04.md). Keep the second report separate as Report 2 so the two analyses can be compared explicitly before synthesis.
+
 ## 2026-10-02 — pinned MLX-LM reproduces the Smol layer-11 activation
 
 Loaded the pinned affine groupwise INT4 checkpoint with MLX 0.24.2 / MLX-LM
