@@ -125,6 +125,20 @@ static const rdram_contention_level_t rdram_contention_levels[RDRAM_CONTENTION_L
     {128u * 1024u, 64u},
 };
 
+#define PI_SP_CONTENTION_LEVELS 2u
+#define PI_SP_CONTENTION_SAMPLES 5u
+#define PI_SP_CONTENTION_MAX_BYTES (16u * 1024u)
+
+typedef struct {
+    uint32_t pi_bytes;
+    uint32_t rsp_repeats;
+} pi_sp_contention_level_t;
+
+static const pi_sp_contention_level_t pi_sp_contention_levels[PI_SP_CONTENTION_LEVELS] = {
+    {4u * 1024u, 8u},
+    {16u * 1024u, 32u},
+};
+
 static void t64_terminal_idle_loop(void)
 {
     for (;;) {
@@ -1335,6 +1349,8 @@ static rspq_block_t *make_repeated_load_block(uint32_t slots, uint32_t repeats)
     return rspq_block_end();
 }
 
+static uint32_t sample_signature(const uint8_t *buffer, uint32_t len);
+
 static uint32_t cpu_uncached_rdram_stream(volatile uint32_t *buffer, uint32_t words)
 {
     uint32_t checksum = 2166136261u;
@@ -1421,6 +1437,94 @@ static void benchmark_rdram_contention(void)
     }
 
     free_uncached((void *)buffer);
+}
+
+static void benchmark_pi_sp_contention(void)
+{
+    int ret = dfs_init(DFS_DEFAULT_LOCATION);
+    uint32_t base = ret == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
+    int asset_size = ret == DFS_ESUCCESS ? dfs_rom_size("pi_blob.bin") : 0;
+    if (!base || asset_size < (int)PI_SP_CONTENTION_MAX_BYTES) {
+        t64_hwtelemetry_logf(
+            "PI_SP_CONTENTION,status=asset_missing,dfs=%d,base=%08" PRIx32
+            ",bytes=%d\n", ret, base, asset_size);
+        return;
+    }
+
+    uint8_t *storage = malloc_uncached(PI_SP_CONTENTION_MAX_BYTES + 1u);
+    uint8_t *buffer = storage ? storage + (base & 1u) : NULL;
+    if (!buffer) {
+        t64_hwtelemetry_logf(
+            "PI_SP_CONTENTION,status=allocation_failed,buffer_bytes=%u\n",
+            (unsigned)PI_SP_CONTENTION_MAX_BYTES);
+        return;
+    }
+
+    for (uint32_t level = 0; level < PI_SP_CONTENTION_LEVELS; ++level) {
+        const uint32_t pi_bytes = pi_sp_contention_levels[level].pi_bytes;
+        const uint32_t rsp_repeats = pi_sp_contention_levels[level].rsp_repeats;
+        const uint32_t sp_bytes =
+            rsp_repeats * RSP_SLOTS * sizeof(vec_slot_t);
+        rspq_block_t *load = make_repeated_load_block(RSP_SLOTS, rsp_repeats);
+
+        rspq_block_run(load);
+        rspq_wait();
+        data_cache_hit_invalidate(buffer, pi_bytes);
+        dma_read(buffer, base, pi_bytes);
+
+        for (uint32_t sample = 0; sample < PI_SP_CONTENTION_SAMPLES; ++sample) {
+            data_cache_hit_invalidate(buffer, pi_bytes);
+            uint32_t start = TICKS_READ();
+            dma_read_async(buffer, base, pi_bytes);
+            dma_wait();
+            uint32_t pi_ticks = TICKS_READ() - start;
+            uint32_t signature = sample_signature(buffer, pi_bytes);
+            t64_hwtelemetry_logf(
+                "PI_SP_CONTENTION,mode=pi_only,level=%" PRIu32
+                ",pi_bytes=%" PRIu32 ",rsp_repeats=%" PRIu32
+                ",sp_bytes=%" PRIu32 ",sample=%" PRIu32
+                ",pi_ticks=%" PRIu32 ",wall_ticks=%" PRIu32
+                ",signature=%08" PRIx32 "\n",
+                level, pi_bytes, rsp_repeats, sp_bytes, sample,
+                pi_ticks, pi_ticks, signature);
+
+            start = TICKS_READ();
+            rspq_block_run(load);
+            rspq_wait();
+            uint32_t sp_ticks = TICKS_READ() - start;
+            t64_hwtelemetry_logf(
+                "PI_SP_CONTENTION,mode=sp_dma_only,level=%" PRIu32
+                ",pi_bytes=%" PRIu32 ",rsp_repeats=%" PRIu32
+                ",sp_bytes=%" PRIu32 ",sample=%" PRIu32
+                ",sp_ticks=%" PRIu32 ",wall_ticks=%" PRIu32 "\n",
+                level, pi_bytes, rsp_repeats, sp_bytes, sample,
+                sp_ticks, sp_ticks);
+
+            data_cache_hit_invalidate(buffer, pi_bytes);
+            uint32_t wall_start = TICKS_READ();
+            dma_read_async(buffer, base, pi_bytes);
+            rspq_block_run(load);
+            rspq_wait();
+            uint32_t sp_drain_ticks = TICKS_READ() - wall_start;
+            uint32_t tail_start = TICKS_READ();
+            dma_wait();
+            uint32_t pi_tail_wait_ticks = TICKS_READ() - tail_start;
+            uint32_t wall_ticks = TICKS_READ() - wall_start;
+            signature = sample_signature(buffer, pi_bytes);
+            t64_hwtelemetry_logf(
+                "PI_SP_CONTENTION,mode=pi_plus_sp_dma,level=%" PRIu32
+                ",pi_bytes=%" PRIu32 ",rsp_repeats=%" PRIu32
+                ",sp_bytes=%" PRIu32 ",sample=%" PRIu32
+                ",sp_drain_ticks=%" PRIu32 ",pi_tail_wait_ticks=%" PRIu32
+                ",wall_ticks=%" PRIu32 ",signature=%08" PRIx32 "\n",
+                level, pi_bytes, rsp_repeats, sp_bytes, sample,
+                sp_drain_ticks, pi_tail_wait_ticks, wall_ticks, signature);
+        }
+
+        rspq_block_free(load);
+    }
+
+    free_uncached(storage);
 }
 
 static rspq_block_t *make_state_load_block(void)
@@ -1835,6 +1939,7 @@ int main(void)
     gemv_i4_init();
     benchmark_rsp_dma();
     benchmark_rdram_contention();
+    benchmark_pi_sp_contention();
     benchmark_cpu_f32_matvec();
     benchmark_rsp_matvec();
     benchmark_cpu_i8_dot();
