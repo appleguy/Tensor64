@@ -1021,6 +1021,7 @@ static bool cs_attention_probe(void)
 #define CS_LOOP_BLOCK_BYTES (512u * 1024u)
 #define CS_LOOP_REPEATS 8u
 #define CS_VOCAB_ROW_BYTES (CS_TOPO_HIDDEN / 2u)
+#define CS_STAGE4_FIRST_CASE 23u
 
 static uint32_t cs_rate_milli_mb_s(uint64_t bytes, uint64_t ticks)
 {
@@ -1080,6 +1081,8 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
 
     bool ok = true;
     for (uint32_t kind = 0; kind < 2u; ++kind) {
+        t64_hwtelemetry_show_status("Architecture motif: FFN topology",
+            CS_STAGE4_FIRST_CASE + kind, CS_TOTAL_CASES);
         const char *name = kind ? "swiglu_3mat" : "silu_2mat";
         uint32_t weight_bytes = kind ? swiglu_bytes : plain_bytes;
         uint64_t pi_ticks = 0u;
@@ -1125,6 +1128,8 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
     }
     bool ok = true;
     for (uint32_t resident = 0; resident < 2u; ++resident) {
+        t64_hwtelemetry_show_status("Architecture motif: looped depth",
+            CS_STAGE4_FIRST_CASE + 2u + resident, CS_TOTAL_CASES);
         uint64_t pi_ticks = 0u;
         uint64_t issued_bytes = 0u;
         uint64_t touch_ticks = 0u;
@@ -1179,6 +1184,8 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
     bool ok = true;
     static const uint32_t vocabs[] = {8192u, 16384u, 32768u};
     for (uint32_t i = 0; i < 3u; ++i) {
+        t64_hwtelemetry_show_status("Architecture motif: vocabulary head",
+            CS_STAGE4_FIRST_CASE + 4u + i, CS_TOTAL_CASES);
         uint32_t vocab = vocabs[i];
         uint32_t bytes = vocab * CS_VOCAB_ROW_BYTES;
         uint64_t ticks = 0u;
@@ -1196,7 +1203,15 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
     }
 
     static const uint32_t shortlist_sizes[] = {64u, 256u};
+    uint32_t asset_rows = asset_bytes / CS_VOCAB_ROW_BYTES;
+    if (!asset_rows) {
+        free_uncached(buffer);
+        t64_hwtelemetry_logf("STATUS,vocab_head,failed\n");
+        return false;
+    }
     for (uint32_t si = 0; si < 2u; ++si) {
+        t64_hwtelemetry_show_status("Architecture motif: vocabulary shortlist",
+            CS_STAGE4_FIRST_CASE + 7u + si, CS_TOTAL_CASES);
         uint32_t rows = shortlist_sizes[si];
         uint64_t ticks = 0u;
         uint32_t hash = 2166136261u;
@@ -1204,7 +1219,8 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
         for (uint32_t row = 0; row < rows; ++row) {
             seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
             uint32_t vocab_row = seed % 32768u;
-            uint32_t off = vocab_row * CS_VOCAB_ROW_BYTES;
+            uint32_t fixture_row = vocab_row % asset_rows;
+            uint32_t off = fixture_row * CS_VOCAB_ROW_BYTES;
             data_cache_hit_invalidate(buffer, CS_VOCAB_ROW_BYTES);
             uint32_t start = TICKS_READ();
             dma_read_async(buffer, base + off, CS_VOCAB_ROW_BYTES);
@@ -1223,9 +1239,18 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
     }
 
     {
+        t64_hwtelemetry_show_status("Architecture motif: clustered vocabulary",
+            CS_STAGE4_FIRST_CASE + 9u, CS_TOTAL_CASES);
         const uint32_t rows = 256u;
         const uint32_t bytes = rows * CS_VOCAB_ROW_BYTES;
-        const uint32_t off = 4096u * CS_VOCAB_ROW_BYTES;
+        if (asset_rows < rows) {
+            free_uncached(buffer);
+            t64_hwtelemetry_logf("STATUS,vocab_head,failed\n");
+            return false;
+        }
+        const uint32_t fixture_start =
+            4096u % (asset_rows - rows + 1u);
+        const uint32_t off = fixture_start * CS_VOCAB_ROW_BYTES;
         data_cache_hit_invalidate(buffer, bytes);
         uint32_t start = TICKS_READ();
         dma_read_async(buffer, base + off, bytes);
@@ -1252,13 +1277,21 @@ static bool cs_architecture_motif_probe(void)
     int ret = dfs_init(DFS_DEFAULT_LOCATION);
     uint32_t base = ret == DFS_ESUCCESS ? dfs_rom_addr(CS_TOPO_ASSET) : 0u;
     int asset_size = ret == DFS_ESUCCESS ? dfs_rom_size(CS_TOPO_ASSET) : 0;
-    if (!base || asset_size < 8388608) {
+    if (!base || asset_size < (int)CS_LOOP_BLOCK_BYTES) {
         t64_hwtelemetry_logf(
             "ARCH_MOTIF,status=asset_missing,dfs=%d,base=%08" PRIx32
             ",bytes=%d\\n", ret, base, asset_size);
         t64_hwtelemetry_logf("STATUS,architecture_motifs,failed\\n");
         return false;
     }
+    t64_hwtelemetry_logf(
+        "NOTE,architecture_motifs=structural_access_stage;projection_gemv_cost_is_"
+        "measured_by_primitive_probes;full_composition_is_stage5\n");
+    t64_hwtelemetry_logf(
+        "FOOTPRINT,architecture_motifs,fixture_bytes=%d,stream_buffer_bytes=%u,"
+        "loop_resident_bytes=%u,vocab_row_bytes=%u\n",
+        asset_size, (unsigned)CS_TOPO_CHUNK, (unsigned)CS_LOOP_BLOCK_BYTES,
+        (unsigned)CS_VOCAB_ROW_BYTES);
     bool ffn_ok = cs_ffn_topology_probe(base, (uint32_t)asset_size);
     bool loop_ok = cs_looped_depth_probe(base, (uint32_t)asset_size);
     bool vocab_ok = cs_vocab_head_probe(base, (uint32_t)asset_size);
