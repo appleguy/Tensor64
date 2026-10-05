@@ -1130,6 +1130,10 @@ static bool cs_attention_probe(void)
 #define CS_VOCAB_ROW_BYTES (CS_TOPO_HIDDEN / 2u)
 #define CS_VOCAB_MAX_SAMPLE_BYTES (64u * 1024u)
 
+static uint8_t cs_stage4_pi_scratch[CS_TOPO_CHUNK] __attribute__((aligned(16)));
+static float cs_ffn_gate_scratch[CS_TOPO_INTERMEDIATE] __attribute__((aligned(16)));
+static float cs_ffn_up_scratch[CS_TOPO_INTERMEDIATE] __attribute__((aligned(16)));
+
 static uint32_t cs_rate_milli_mb_s(uint64_t bytes, uint64_t ticks)
 {
     if (!ticks)
@@ -1170,16 +1174,9 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
         (CS_TOPO_HIDDEN * CS_TOPO_INTERMEDIATE) / 2u;
     const uint32_t plain_bytes = 2u * matrix_bytes;
     const uint32_t swiglu_bytes = 3u * matrix_bytes;
-    uint8_t *buffer = malloc_uncached(CS_TOPO_CHUNK);
-    float *gate = malloc_uncached(CS_TOPO_INTERMEDIATE * sizeof(float));
-    float *up = malloc_uncached(CS_TOPO_INTERMEDIATE * sizeof(float));
-    if (!buffer || !gate || !up) {
-        if (buffer) free_uncached(buffer);
-        if (gate) free_uncached(gate);
-        if (up) free_uncached(up);
-        t64_hwtelemetry_logf("STATUS,ffn_topology,failed\n");
-        return false;
-    }
+    uint8_t *buffer = (uint8_t *)UncachedAddr(cs_stage4_pi_scratch);
+    float *gate = (float *)UncachedAddr(cs_ffn_gate_scratch);
+    float *up = (float *)UncachedAddr(cs_ffn_up_scratch);
 
     for (uint32_t i = 0; i < CS_TOPO_INTERMEDIATE; ++i) {
         gate[i] = ((float)((int32_t)((i * 29u + 7u) % 257u) - 128)) / 32.0f;
@@ -1225,9 +1222,6 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
             weight_hash, checksum_bits);
     }
 
-    free_uncached(buffer);
-    free_uncached(gate);
-    free_uncached(up);
     t64_hwtelemetry_logf("STATUS,ffn_topology,%s\n", ok ? "passed" : "failed");
     return ok;
 }
