@@ -249,7 +249,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -1080,6 +1080,41 @@ def parse_payload(payload: bytes, marker: int):
             if ("PI_RESEARCH_DONE", "1") not in bench_events:
                 raise ValueError(
                     "complete schema-18 capture lacks T64BENCH,PI_RESEARCH_DONE,1"
+                )
+        elif schema == 19:
+            required = {("count_calibration_control", "ready")}
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(
+                    f"complete schema-19 capture lacks ready status: {missing}"
+                )
+            if runtime_profile_capture != "runtime_registers_v2":
+                raise ValueError(
+                    "complete schema-19 capture requires runtime_registers_v2"
+                )
+            required_profile = {
+                "dom1_lat", "dom1_pwd", "dom1_pgs", "dom1_rls",
+                "ri_mode", "ri_config", "ri_select", "ri_refresh", "ri_latency",
+                "cp0_prid", "cp1_fcr0", "count_clock_domain",
+                "count_rate_source", "count_nominal_ticks_per_second",
+                "count_calibration_id",
+            }
+            missing_profile = sorted(
+                required_profile - set(runtime_profile_fields)
+            )
+            if missing_profile:
+                raise ValueError(
+                    "complete schema-19 capture lacks runtime profile fields: "
+                    f"{missing_profile}"
+                )
+            if runtime_profile_fields["count_clock_domain"] != "cp0_count":
+                raise ValueError(
+                    "complete schema-19 capture has invalid Count clock domain"
+                )
+            if ("COUNT_CALIBRATION_CONTROL_DONE", "1") not in bench_events:
+                raise ValueError(
+                    "complete schema-19 capture lacks "
+                    "T64BENCH,COUNT_CALIBRATION_CONTROL_DONE,1"
                 )
         elif schema == 14:
             required = {("pi_watchdog_selftest", "passed")}
