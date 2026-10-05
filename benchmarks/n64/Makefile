@@ -38,6 +38,10 @@ PI_FRONTIER_MIN_PGS ?= 0
 PI_FRONTIER_MIN_RLS ?= 0
 MODEL_CODESIGN_PROBES ?= 0
 MODEL_LAYER_ARCHETYPES ?= 0
+MODEL_RDRAM_TUNING ?= 0
+RDRAM_TUNING_DIRECTION ?= -1
+RDRAM_TUNING_MAX_STEPS ?= 3
+RDRAM_TUNING_REQUIRE_ARM ?= 1
 FALCON_STATUS_INDICATOR ?= 1
 FALCON_STALL_DIAGNOSTICS ?= 0
 FALCON_DEV_RELAUNCH ?= 0
@@ -123,6 +127,11 @@ ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_LAYER_ARCHETYPES=1 requires MODEL_HARDWARE_TELEMETRY=1)
 endif
 endif
+ifeq ($(MODEL_RDRAM_TUNING),1)
+ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
+$(error MODEL_RDRAM_TUNING=1 requires MODEL_HARDWARE_TELEMETRY=1)
+endif
+endif
 empty :=
 space := $(empty) $(empty)
 
@@ -158,6 +167,12 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_PI_FRONTIER_MIN_RLS=$(PI_FRONTIER_MIN_RLS) \
 	-DT64_MODEL_CODESIGN_PROBES=$(MODEL_CODESIGN_PROBES) \
 	-DT64_MODEL_LAYER_ARCHETYPES=$(MODEL_LAYER_ARCHETYPES) \
+	-DT64_MODEL_RDRAM_TUNING=$(MODEL_RDRAM_TUNING) \
+	-DT64_RDRAM_TUNING_DIRECTION=$(RDRAM_TUNING_DIRECTION) \
+	-DT64_RDRAM_TUNING_MAX_STEPS=$(RDRAM_TUNING_MAX_STEPS) \
+	-DT64_RDRAM_TUNING_REQUIRE_ARM=$(RDRAM_TUNING_REQUIRE_ARM) \
+	-DT64_RDRAM_TUNING_ALLOW_WRITES=$(MODEL_RDRAM_TUNING) \
+	-DT64_RDRAM_TUNING_ALLOW_ERROR_CLEAR=$(MODEL_RDRAM_TUNING) \
 	-DT64_SMOL_MAX_NEW=$(SMOL_MAX_NEW) -DT64_SMOL_PROMPT=$(SMOL_PROMPT) \
 	-DT64_SMOL_INTERACTIVE=$(SMOL_INTERACTIVE) -DT64_SMOL_MAX_CTX=$(SMOL_MAX_CTX) \
 	-DT64_SMOL_PROMPT_TRUNC=$(SMOL_PROMPT_TRUNC) \
@@ -235,6 +250,9 @@ endif
 ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 OBJS += $(BUILD_DIR)/layer_archetype_probe.o
 endif
+ifeq ($(MODEL_RDRAM_TUNING),1)
+OBJS += $(BUILD_DIR)/rdram_integrated_probe.o $(BUILD_DIR)/rdram_tuning.o
+endif
 N64_ROM_TITLE = "T64 Hardware Telemetry"
 endif
 ifeq ($(TEST_RSP_EPILOGUE_B1),1)
@@ -264,6 +282,12 @@ all: layer_archetype_rom
 layer_archetype_rom: tensor64_bench.z64
 	cp "$<" layer_archetypes.z64
 	python3 patch_telemetry_rom_header.py layer_archetypes.z64
+else ifeq ($(MODEL_RDRAM_TUNING),1)
+all: rdram_tuning_rom
+.PHONY: rdram_tuning_rom
+rdram_tuning_rom: tensor64_bench.z64
+	cp "$<" rdram_tuning.z64
+	python3 patch_telemetry_rom_header.py rdram_tuning.z64
 else ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 all: hardware_telemetry_rom
 .PHONY: hardware_telemetry_rom
@@ -307,6 +331,9 @@ tensor64_bench.z64: N64_ROM_TITLE = "T64 CoDesign Probes"
 endif
 ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 Layer Archetypes"
+endif
+ifeq ($(MODEL_RDRAM_TUNING),1)
+tensor64_bench.z64: N64_ROM_TITLE = "T64 RI Latency"
 endif
 
 $(BUILD_DIR)/tensor64_bench.elf: $(OBJS)
