@@ -21,12 +21,100 @@
 #define HW_RUN_MARKER  0x52554E21u
 #define HW_PART_MARKER 0x50415254u
 #define RECOVERY_WINDOW_MS 10000u
-#define N64_PI_STATUS (*(volatile uint32_t *)0xA4600010u)
+#define N64_PI_DRAM_ADDR (*(volatile uint32_t *)0xA4600000u)
+#define N64_PI_CART_ADDR (*(volatile uint32_t *)0xA4600004u)
+#define N64_PI_RD_LEN    (*(volatile uint32_t *)0xA4600008u)
+#define N64_PI_WR_LEN    (*(volatile uint32_t *)0xA460000Cu)
+#define N64_PI_STATUS    (*(volatile uint32_t *)0xA4600010u)
 #define N64_PI_RESET 0x00000001u
 #define N64_PI_CLR_INTR 0x00000002u
+#define RECOVERY_PI_TIMEOUT_TICKS ((uint32_t)TICKS_PER_SECOND / 4u)
 
 static volatile uint32_t crash_depth;
 static uint32_t startup_recovery_kind;
+
+static bool recovery_pi_wait_idle_bounded(void)
+{
+    uint32_t start = TICKS_READ();
+    while (N64_PI_STATUS & 3u) {
+        if ((uint32_t)(TICKS_READ() - start) > RECOVERY_PI_TIMEOUT_TICKS)
+            return false;
+    }
+    return true;
+}
+
+static bool recovery_sram_read_bounded(void *dst, uint32_t cart_addr,
+    uint32_t bytes)
+{
+    if (!dst || !bytes || ((uintptr_t)dst & 7u) || (cart_addr & 1u) ||
+        (bytes & 1u))
+        return false;
+
+    N64_PI_STATUS = N64_PI_RESET | N64_PI_CLR_INTR;
+    if (!recovery_pi_wait_idle_bounded())
+        return false;
+
+    data_cache_hit_invalidate(dst, bytes);
+    N64_PI_DRAM_ADDR = (uint32_t)(uintptr_t)dst & 0x1FFFFFFFu;
+    N64_PI_CART_ADDR = cart_addr;
+    /* Cartridge -> RDRAM uses PI_WR_LEN. */
+    N64_PI_WR_LEN = bytes - 1u;
+
+    if (!recovery_pi_wait_idle_bounded()) {
+        N64_PI_STATUS = N64_PI_RESET | N64_PI_CLR_INTR;
+        return false;
+    }
+    data_cache_hit_invalidate(dst, bytes);
+    return true;
+}
+
+static bool recovery_sram_write_bounded(const void *src, uint32_t cart_addr,
+    uint32_t bytes)
+{
+    if (!src || !bytes || ((uintptr_t)src & 7u) || (cart_addr & 1u) ||
+        (bytes & 1u))
+        return false;
+
+    N64_PI_STATUS = N64_PI_RESET | N64_PI_CLR_INTR;
+    if (!recovery_pi_wait_idle_bounded())
+        return false;
+
+    data_cache_hit_writeback((void *)src, bytes);
+    N64_PI_DRAM_ADDR = (uint32_t)(uintptr_t)src & 0x1FFFFFFFu;
+    N64_PI_CART_ADDR = cart_addr;
+    /* RDRAM -> cartridge uses PI_RD_LEN. */
+    N64_PI_RD_LEN = bytes - 1u;
+
+    if (!recovery_pi_wait_idle_bounded()) {
+        N64_PI_STATUS = N64_PI_RESET | N64_PI_CLR_INTR;
+        return false;
+    }
+    return true;
+}
+
+static void recovery_wait_for_host_read_failure(void)
+{
+    startup_recovery_kind = 5u;
+    fprintf(stderr,
+        "T64LIVE,RECOVERY_WAIT,kind=5,window_ms=%u,aux_ready=%d,"
+        "reason=sram_read_failed\n",
+        RECOVERY_WINDOW_MS, sc64aux_ready());
+    fflush(stderr);
+
+    for (uint32_t elapsed = 0; elapsed < RECOVERY_WINDOW_MS; elapsed += 10u) {
+        sc64aux_poll();
+        wait_ms(10);
+    }
+
+    /*
+     * Do not auto-reboot here: without a readable fingerprint/ack, rebooting
+     * could loop forever. The host has had its capture window; continue into a
+     * fresh telemetry run instead.
+     */
+    fprintf(stderr,
+        "T64LIVE,RECOVERY_CONTINUE_READ_FAILED,kind=5\n");
+    fflush(stderr);
+}
 
 static uint32_t be32(const uint8_t *p)
 {
@@ -90,7 +178,7 @@ static bool recovery_ack_valid(const uint8_t *ctl, uint32_t fingerprint)
         crc32_bytes(ctl, 60) == be32(ctl + 60);
 }
 
-static void recovery_ack_write(uint32_t fingerprint, uint32_t kind)
+static bool recovery_ack_write(uint32_t fingerprint, uint32_t kind)
 {
     uint8_t ctl[T64_HW_RECOVERY_BYTES] __attribute__((aligned(16)));
     memset(ctl, 0, sizeof(ctl));
@@ -101,9 +189,8 @@ static void recovery_ack_write(uint32_t fingerprint, uint32_t kind)
     put_be32(ctl + 20, kind);
     put_be32(ctl + 24, TICKS_READ());
     put_be32(ctl + 60, crc32_bytes(ctl, 60));
-    data_cache_hit_writeback(ctl, sizeof(ctl));
-    dma_write_raw_async(ctl, SRAM_BASE + T64_HW_RECOVERY_OFFSET, sizeof(ctl));
-    dma_wait();
+    return recovery_sram_write_bounded(
+        ctl, SRAM_BASE + T64_HW_RECOVERY_OFFSET, sizeof(ctl));
 }
 
 uint32_t t64_crash_recovery_previous_kind(void)
@@ -118,10 +205,21 @@ void t64_crash_recovery_startup_gate(void)
     uint8_t crash[T64_HW_CRASH_BYTES] __attribute__((aligned(16)));
     uint8_t live[T64_HW_LIVE_BYTES] __attribute__((aligned(16)));
 
-    dma_read(head, SRAM_BASE, sizeof(head));
-    dma_read(ctl, SRAM_BASE + T64_HW_RECOVERY_OFFSET, sizeof(ctl));
-    dma_read(crash, SRAM_BASE + T64_HW_CRASH_OFFSET, sizeof(crash));
-    dma_read(live, SRAM_BASE + T64_HW_LIVE_OFFSET, sizeof(live));
+    /*
+     * A previous run may have died with PI BUSY asserted. Never use libdragon's
+     * blocking dma_read() in the recovery path: its pre-issue and completion
+     * waits are unbounded.
+     */
+    if (!recovery_sram_read_bounded(head, SRAM_BASE, sizeof(head)) ||
+        !recovery_sram_read_bounded(ctl,
+            SRAM_BASE + T64_HW_RECOVERY_OFFSET, sizeof(ctl)) ||
+        !recovery_sram_read_bounded(crash,
+            SRAM_BASE + T64_HW_CRASH_OFFSET, sizeof(crash)) ||
+        !recovery_sram_read_bounded(live,
+            SRAM_BASE + T64_HW_LIVE_OFFSET, sizeof(live))) {
+        recovery_wait_for_host_read_failure();
+        return;
+    }
 
     uint32_t marker = 0;
     bool hw_header = memcmp(head, "T64HW02", 7) == 0;
@@ -166,7 +264,12 @@ void t64_crash_recovery_startup_gate(void)
         wait_ms(10);
     }
 
-    recovery_ack_write(fingerprint, kind);
+    if (!recovery_ack_write(fingerprint, kind)) {
+        fprintf(stderr,
+            "T64LIVE,RECOVERY_ACK_WRITE_FAILED,kind=%" PRIu32 "\n", kind);
+        fflush(stderr);
+        return;
+    }
     if (sc64aux_ready()) {
         fprintf(stderr,
             "T64LIVE,RECOVERY_AUTO_REBOOT,kind=%" PRIu32 "\n", kind);
@@ -215,13 +318,17 @@ static void t64_exception_handler(exception_t *ex)
          * already compromised.  Persist the complete frame first; host tooling
          * can symbolize it later.
          */
-        t64_hwtelemetry_crash_record(ex);
+        bool capsule_saved = t64_hwtelemetry_crash_record(ex);
 #if T64_CRASH_RECOVERY_SELFTEST
         /*
-         * Test-only proof that crash persistence returned. Production builds
-         * deliberately never invoke stdio/debug transports in exception context.
+         * Test-only proof of the actual bounded SRAM write result. Production
+         * builds deliberately never invoke stdio/debug transports in exception
+         * context.
          */
-        debugf("T64BENCH,CRASH_SELFTEST,capsule_saved=1\n");
+        debugf("T64BENCH,CRASH_SELFTEST,capsule_saved=%u\n",
+            (unsigned)capsule_saved);
+#else
+        (void)capsule_saved;
 #endif
     }
 

@@ -228,7 +228,7 @@ void t64_hwtelemetry_checkpoint(t64_hw_stage_t stage, uint32_t current,
 }
 
 
-void t64_hwtelemetry_crash_record(const exception_t *ex)
+bool t64_hwtelemetry_crash_record(const exception_t *ex)
 {
     /*
      * Version 2 persists libdragon's entire exception register frame.  This is
@@ -272,7 +272,7 @@ void t64_hwtelemetry_crash_record(const exception_t *ex)
     HW_PI_STATUS = HW_PI_RESET | HW_PI_CLR_INTR;
 #endif
 
-    (void)hw_crash_sram_write_bounded(
+    return hw_crash_sram_write_bounded(
         crash, 0x08000000u + T64_HW_CRASH_OFFSET, sizeof(crash));
 }
 
