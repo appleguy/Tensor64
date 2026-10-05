@@ -11,6 +11,9 @@
 #ifndef T64_SC64_DEV_RELAUNCH
 #define T64_SC64_DEV_RELAUNCH 0
 #endif
+#ifndef T64_CRASH_RECOVERY_SELFTEST
+#define T64_CRASH_RECOVERY_SELFTEST 0
+#endif
 
 #include "rsp/vec.h"
 #include "rsp/gemv.h"
@@ -31,7 +34,7 @@
 #if T64_SC64_DEV_RELAUNCH
 #include "sc64aux.h"
 #endif
-#if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER && T64_FALCON_DEV_RELAUNCH
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
 #include "crash_recovery.h"
 #endif
 #if T64_MODEL_HARDWARE_TELEMETRY
@@ -1448,20 +1451,30 @@ static void benchmark_pi_dma(void)
 int main(void)
 {
     console_init();
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
+    sc64aux_init(NULL);
+    t64_crash_recovery_install();
+    t64_crash_recovery_startup_gate();
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_init();
 #endif
 #if T64_SC64_DEV_RELAUNCH && !T64_MODEL_FALCON_DECODER
-    sc64aux_init(NULL);
 #if T64_MODEL_HARDWARE_TELEMETRY
-    t64_hwtelemetry_logf("T64BENCH,SC64_AUX_INIT,ready=%d\n", sc64aux_ready());
+    t64_hwtelemetry_logf("T64BENCH,SC64_AUX_INIT,ready=%d,irq=cart\n", sc64aux_ready());
+    t64_hwtelemetry_logf("T64BENCH,RECOVERY_PREVIOUS,kind=%" PRIu32 "\n",
+        t64_crash_recovery_previous_kind());
     t64_hwtelemetry_flush(false);
 #endif
 #endif
-#if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER && T64_FALCON_DEV_RELAUNCH
-    t64_crash_recovery_install();
-#endif
     bool emu_log = debug_init_emulog();
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_CRASH_RECOVERY_SELFTEST
+    t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,armed\n");
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x43524153u, 1u, 0x4252454Bu);
+    t64_hwtelemetry_flush(false);
+    asm volatile("break 0");
+    __builtin_unreachable();
+#endif
 #if T64_MODEL_INTERACTIVE_UI
     console_set_debug(false);
     console_set_render_mode(RENDER_MANUAL);

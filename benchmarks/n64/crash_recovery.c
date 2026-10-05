@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include <libdragon.h>
 
@@ -15,9 +16,152 @@
 #define SCR_AUX_IRQ_PENDING (1u << 23)
 #define IRQ_AUX_CLEAR (1u << 28)
 #define IRQ_AUX_IRQ_ENABLE (1u << 8)
+#define SRAM_BASE 0x08000000u
+#define HW_DONE_MARKER 0x444F4E45u
+#define HW_RUN_MARKER  0x52554E21u
+#define HW_PART_MARKER 0x50415254u
+#define RECOVERY_WINDOW_MS 10000u
 
 static volatile uint32_t crash_depth;
-extern void __debug_backtrace(FILE *out, bool skip_exception);
+static uint32_t startup_recovery_kind;
+
+static uint32_t be32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 |
+        (uint32_t)p[2] << 8 | (uint32_t)p[3];
+}
+
+static void put_be32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+static uint32_t crc32_bytes(const uint8_t *p, uint32_t n)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+    for (uint32_t i = 0; i < n; ++i) {
+        crc ^= p[i];
+        for (uint32_t b = 0; b < 8; ++b)
+            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)-(int32_t)(crc & 1u));
+    }
+    return ~crc;
+}
+
+static uint32_t fnv1a(uint32_t h, const uint8_t *p, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; ++i) {
+        h ^= p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static bool live_valid(const uint8_t *live)
+{
+    return memcmp(live, "T64LIVE1", 8) == 0 &&
+        crc32_bytes(live, 40) == be32(live + 40);
+}
+
+static bool crash2_valid(const uint8_t *crash)
+{
+    return memcmp(crash, "T64CRSH2", 8) == 0 &&
+        be32(crash + 56) == sizeof(reg_block_t) &&
+        crc32_bytes(crash, 604) == be32(crash + 604);
+}
+
+static bool crash1_valid(const uint8_t *live)
+{
+    return memcmp(live, "T64CRSH1", 8) == 0 &&
+        crc32_bytes(live, 60) == be32(live + 60);
+}
+
+static bool recovery_ack_valid(const uint8_t *ctl, uint32_t fingerprint)
+{
+    return memcmp(ctl, "T64RCV1", 7) == 0 &&
+        be32(ctl + 8) == 1u &&
+        be32(ctl + 12) == 1u &&
+        be32(ctl + 16) == fingerprint &&
+        crc32_bytes(ctl, 60) == be32(ctl + 60);
+}
+
+static void recovery_ack_write(uint32_t fingerprint, uint32_t kind)
+{
+    uint8_t ctl[T64_HW_RECOVERY_BYTES] __attribute__((aligned(16)));
+    memset(ctl, 0, sizeof(ctl));
+    memcpy(ctl, "T64RCV1", 7);
+    put_be32(ctl + 8, 1u);
+    put_be32(ctl + 12, 1u);
+    put_be32(ctl + 16, fingerprint);
+    put_be32(ctl + 20, kind);
+    put_be32(ctl + 24, TICKS_READ());
+    put_be32(ctl + 60, crc32_bytes(ctl, 60));
+    data_cache_hit_writeback(ctl, sizeof(ctl));
+    dma_write_raw_async(ctl, SRAM_BASE + T64_HW_RECOVERY_OFFSET, sizeof(ctl));
+    dma_wait();
+}
+
+uint32_t t64_crash_recovery_previous_kind(void)
+{
+    return startup_recovery_kind;
+}
+
+void t64_crash_recovery_startup_gate(void)
+{
+    uint8_t head[32] __attribute__((aligned(16)));
+    uint8_t ctl[T64_HW_RECOVERY_BYTES] __attribute__((aligned(16)));
+    uint8_t crash[T64_HW_CRASH_BYTES] __attribute__((aligned(16)));
+    uint8_t live[T64_HW_LIVE_BYTES] __attribute__((aligned(16)));
+
+    dma_read(head, SRAM_BASE, sizeof(head));
+    dma_read(ctl, SRAM_BASE + T64_HW_RECOVERY_OFFSET, sizeof(ctl));
+    dma_read(crash, SRAM_BASE + T64_HW_CRASH_OFFSET, sizeof(crash));
+    dma_read(live, SRAM_BASE + T64_HW_LIVE_OFFSET, sizeof(live));
+
+    uint32_t marker = 0;
+    bool hw_header = memcmp(head, "T64HW02", 7) == 0;
+    if (hw_header)
+        marker = be32(head + 16);
+
+    bool c2 = crash2_valid(crash);
+    bool c1 = crash1_valid(live);
+    bool lv = live_valid(live);
+    bool legacy_journal = memcmp(head, "T6RJ", 4) == 0;
+    bool incomplete = hw_header &&
+        (marker == HW_RUN_MARKER || marker == HW_PART_MARKER);
+
+    uint32_t kind = c2 ? 3u : c1 ? 2u : legacy_journal ? 4u :
+        (incomplete && lv) ? 1u : 0u;
+    startup_recovery_kind = kind;
+    if (!kind || (hw_header && marker == HW_DONE_MARKER))
+        return;
+
+    uint32_t fingerprint = 2166136261u;
+    fingerprint = fnv1a(fingerprint, head, sizeof(head));
+    fingerprint = fnv1a(fingerprint, crash, sizeof(crash));
+    fingerprint = fnv1a(fingerprint, live, sizeof(live));
+    if (recovery_ack_valid(ctl, fingerprint))
+        return;
+
+    console_clear();
+    printf("Tensor64 recovery boot\n\n");
+    printf("Prior incomplete/crash SRAM detected (kind=%" PRIu32 ").\n", kind);
+    printf("Holding evidence for host capture for %u seconds.\n", RECOVERY_WINDOW_MS / 1000u);
+    printf("SC64 AUX ready: %d\n\n", sc64aux_ready());
+    printf("After the window Tensor64 will warm-relaunch automatically.\n");
+    console_render();
+
+    for (uint32_t elapsed = 0; elapsed < RECOVERY_WINDOW_MS; elapsed += 10u) {
+        sc64aux_poll();
+        wait_ms(10);
+    }
+
+    recovery_ack_write(fingerprint, kind);
+    if (sc64aux_ready())
+        sc64aux_reboot();
+}
 
 static void crash_poll_sc64_forever(void) __attribute__((noreturn));
 static void crash_poll_sc64_forever(void)
@@ -38,26 +182,21 @@ static void t64_exception_handler(exception_t *ex)
 {
     ++crash_depth;
     if (crash_depth == 1u) {
+        /*
+         * Exception context must stay brutally small.  In particular, do not
+         * call console/display/RSP, malloc, stdio, filesystem, or backtrace
+         * helpers here: any of them can fault recursively when the machine is
+         * already compromised.  Persist the complete frame first; host tooling
+         * can symbolize it later.
+         */
         t64_hwtelemetry_crash_record(ex);
-        console_clear();
-        printf("TENSOR64 CPU EXCEPTION\n\n");
-        if (ex && ex->info)
-            printf("%s\n", ex->info);
-        if (ex && ex->regs) {
-            printf("code=%u  EPC=%08" PRIX32 "  cause=%08" PRIX32 "\n",
-                (unsigned)ex->code, ex->regs->epc, ex->regs->cr);
-            printf("BadVAddr=%08" PRIX32 "  FCR31=%08" PRIX32 "\n",
-                (uint32_t)C0_BADVADDR(), (uint32_t)ex->regs->fc31);
-            printf("SP=%08" PRIX32 " FP=%08" PRIX32 " RA=%08" PRIX32 "\n\n",
-                (uint32_t)ex->regs->sp, (uint32_t)ex->regs->fp,
-                (uint32_t)ex->regs->ra);
-        }
-        printf("Crash capsule saved to SRAM.\n");
-        printf("SC64 serial HALT/PING/REBOOT remains active.\n\n");
-        printf("Backtrace:\n");
-        __debug_backtrace(stdout, true);
-        console_render();
     }
+
+    /*
+     * CART/AUX interrupt handling is already installed, but keep the polling
+     * loop as an independent fallback.  REBOOT is the only state-changing
+     * command accepted after a crash.
+     */
     crash_poll_sc64_forever();
 }
 

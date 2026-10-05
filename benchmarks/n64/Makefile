@@ -233,14 +233,12 @@ OBJS += $(BUILD_DIR)/smol_decoder.o
 endif
 ifeq ($(MODEL_FALCON_DECODER),1)
 OBJS += $(BUILD_DIR)/falcon_decoder.o
-ifeq ($(FALCON_DEV_RELAUNCH),1)
-ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
-OBJS += $(BUILD_DIR)/crash_recovery.o
-endif
-endif
 endif
 ifeq ($(SC64_DEV_RELAUNCH),1)
 OBJS += $(BUILD_DIR)/sc64aux.o
+ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
+OBJS += $(BUILD_DIR)/crash_recovery.o
+endif
 endif
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 OBJS += $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/pi_calibration.o
