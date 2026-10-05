@@ -25,6 +25,7 @@
 #include "smol_decoder.h"
 #include "falcon_decoder.h"
 #include "codesign_probe.h"
+#include "layer_archetype_probe.h"
 #include "pi_calibration.h"
 #if T64_SC64_DEV_RELAUNCH
 #include "sc64aux.h"
@@ -61,6 +62,9 @@
 #endif
 #ifndef T64_MODEL_CODESIGN_PROBES
 #define T64_MODEL_CODESIGN_PROBES 0
+#endif
+#ifndef T64_MODEL_LAYER_ARCHETYPES
+#define T64_MODEL_LAYER_ARCHETYPES 0
 #endif
 #ifndef T64_MODEL_PI_CALIBRATION
 #define T64_MODEL_PI_CALIBRATION 0
@@ -1492,6 +1496,15 @@ int main(void)
     debugf("T64BENCH,DONE\n");
     t64_hwtelemetry_flush(codesign_ok);
     for (;;) wait_ms(1000);
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_LAYER_ARCHETYPES
+    t64_hwtelemetry_show_status("Stage 5 layer archetypes", 0, 0);
+    rspq_init();
+    gemv_i4_init();
+    bool layer_ok = t64_layer_archetype_probe_run(memory_expanded);
+    t64_hwtelemetry_logf("T64BENCH,LAYER_ARCHETYPES_DONE,%d\n", layer_ok);
+    debugf("T64BENCH,DONE\n");
+    t64_hwtelemetry_flush(layer_ok);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER
     t64_hwtelemetry_show_status("Falcon model benchmark", 0, 0);
     bool falcon_ok = benchmark_falcon_decoder();

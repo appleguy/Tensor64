@@ -36,7 +36,7 @@ RECORD_TAGS = {
     "PI_ALIGN_FIELDS", "CPU", "MEM", "CACHE", "PI_ALIGN", "PI_OVERLAP",
     "PI_FIELDS", "PI_DECODE_FIELDS", "PI_CONFIG", "PI_BLOCK", "PI_DECODE_SLABS", "MODEL_PI",
     "UI_STATUS", "UI_STATUS_SUMMARY", "STATUS", "RECURRENT", "PACKED", "MOE", "ATTENTION", "FOOTPRINT",
-    "FFN_TOPOLOGY", "LOOPED_DEPTH", "VOCAB_HEAD", "LOCAL_MIXER", "LINEAR_STATE", "MTP_VERIFY", "ARCH_MOTIF",
+    "FFN_TOPOLOGY", "LOOPED_DEPTH", "VOCAB_HEAD", "LOCAL_MIXER", "LINEAR_STATE", "MTP_VERIFY", "ARCH_MOTIF", "LAYER_ARCHETYPE",
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD",
@@ -71,6 +71,7 @@ def parse_payload(payload: bytes, marker: int):
     local_mixer_cases = 0
     linear_state_cases = 0
     mtp_verify_cases = 0
+    layer_archetype_cases = 0
     for line_number, row in enumerate(rows, start=1):
         if not row:
             raise ValueError(f"blank record at line {line_number}")
@@ -88,7 +89,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -119,6 +120,8 @@ def parse_payload(payload: bytes, marker: int):
             linear_state_cases += 1
         elif tag == "MTP_VERIFY" and len(fields) >= 2:
             mtp_verify_cases += 1
+        elif tag == "LAYER_ARCHETYPE" and len(fields) >= 2 and "name=" in row:
+            layer_archetype_cases += 1
 
     if not record_count:
         raise ValueError("payload has no telemetry records")
@@ -259,6 +262,28 @@ def parse_payload(payload: bytes, marker: int):
             }
             if ("CODESIGN_PROBES_DONE", "1") not in bench_events:
                 raise ValueError("complete schema-9 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1")
+        elif schema == 10:
+            required = {
+                ("layer_archetype_gated_ffn", "passed"),
+                ("layer_archetypes", "passed"),
+            }
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(f"complete schema-10 capture lacks passing statuses: {missing}")
+            if layer_archetype_cases != 1:
+                raise ValueError(
+                    "complete schema-10 capture requires one layer archetype case; "
+                    f"found {layer_archetype_cases}"
+                )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("LAYER_ARCHETYPES_DONE", "1") not in bench_events:
+                raise ValueError(
+                    "complete schema-10 capture lacks T64BENCH,LAYER_ARCHETYPES_DONE,1"
+                )
         elif schema == 6:
             required = {
                 ("pi_calibration", "passed"),
