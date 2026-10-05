@@ -2,6 +2,8 @@ ifeq ($(strip $(N64_INST)),)
 $(error Set N64_INST to the native libdragon installation prefix)
 endif
 
+.DEFAULT_GOAL := all
+
 BUILD_DIR = build
 SOURCE_DIR = .
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
@@ -282,6 +284,24 @@ OBJS += $(BUILD_DIR)/test_rsp_epilogue_b1.o
 CFLAGS += -DT64_TEST_RSP_EPILOGUE_B1=1
 endif
 
+BUILD_CONFIG_STAMP := $(BUILD_DIR)/.tensor64-build-config
+
+export T64_BUILD_CONFIG_CFLAGS = $(CFLAGS)
+export T64_BUILD_CONFIG_ROM_TITLE = $(N64_ROM_TITLE)
+export T64_BUILD_CONFIG_PI_BLOB_BYTES = $(PI_BLOB_BYTES)
+export T64_BUILD_CONFIG_MODEL_TRACE_FILE = $(MODEL_TRACE_FILE)
+export T64_BUILD_CONFIG_MODEL_WEIGHTS_FILE = $(MODEL_WEIGHTS_FILE)
+export T64_BUILD_CONFIG_MODEL_TOKENIZER_FILE = $(MODEL_TOKENIZER_FILE)
+export T64_BUILD_CONFIG_FALCON_EXTRA = $(FALCON_EXTRA)
+
+.PHONY: FORCE
+FORCE:
+
+$(BUILD_CONFIG_STAMP): write_build_config_stamp.py FORCE
+	@python3 write_build_config_stamp.py "$@"
+
+$(OBJS): $(BUILD_CONFIG_STAMP)
+
 ifeq ($(MODEL_INTERACTIVE_UI),1)
 all: prompt_demo
 prompt_demo: tensor64_bench.z64
@@ -330,7 +350,7 @@ tensor64_bench.z64: N64_ROM_TITLE = "Tensor64 Bench"
 ifeq ($(MODEL_INTERACTIVE_UI),1)
 tensor64_bench.z64: N64_ROM_TITLE = "Tensor64 Prompt Demo"
 endif
-tensor64_bench.z64: $(BUILD_DIR)/tensor64_bench.dfs
+tensor64_bench.z64: $(BUILD_DIR)/tensor64_bench.dfs $(BUILD_CONFIG_STAMP)
 
 ifeq ($(MODEL_SMOL_STREAM_PROBE),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 Smol Stream"
@@ -367,18 +387,18 @@ ifeq ($(MODEL_RDRAM_TUNING),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 RI Latency"
 endif
 
-$(BUILD_DIR)/tensor64_bench.elf: $(OBJS)
+$(BUILD_DIR)/tensor64_bench.elf: $(OBJS) $(BUILD_CONFIG_STAMP)
 
 PI_BLOB_BYTES ?= 1048576
 ifeq ($(MODEL_PI_CALIBRATION),1)
 PI_BLOB_BYTES := 4194304
 endif
 
-$(BUILD_DIR)/tensor64_bench.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin
+$(BUILD_DIR)/tensor64_bench.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin $(BUILD_CONFIG_STAMP)
 
 ifneq ($(filter 1,$(MODEL_CODESIGN_PROBES) $(MODEL_LAYER_ARCHETYPES)),)
 CODESIGN_EXPERT_ASSET = $(BUILD_DIR)/fsroot/codesign_experts.bin
-$(CODESIGN_EXPERT_ASSET): gen_pi_payload.py
+$(CODESIGN_EXPERT_ASSET): gen_pi_payload.py $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	python3 $< $@ --size 8388608
 $(BUILD_DIR)/tensor64_bench.dfs: $(CODESIGN_EXPERT_ASSET)
@@ -388,7 +408,7 @@ ifneq ($(strip $(MODEL_TRACE_FILE)),)
 MODEL_TRACE_ASSET = $(BUILD_DIR)/fsroot/model_traces.bin
 MODEL_TRACE_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_TRACE_FILE)))
 
-$(MODEL_TRACE_ASSET): $(MODEL_TRACE_FILE_DEP)
+$(MODEL_TRACE_ASSET): $(MODEL_TRACE_FILE_DEP) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	cp "$(MODEL_TRACE_FILE)" "$@"
 
@@ -399,7 +419,7 @@ ifneq ($(strip $(MODEL_WEIGHTS_FILE)),)
 MODEL_WEIGHTS_ASSET = $(BUILD_DIR)/fsroot/model_weights.bin
 MODEL_WEIGHTS_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_WEIGHTS_FILE)))
 
-$(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP)
+$(MODEL_WEIGHTS_ASSET): $(MODEL_WEIGHTS_FILE_DEP) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	cp "$(MODEL_WEIGHTS_FILE)" "$@"
 
@@ -409,7 +429,7 @@ endif
 ifeq ($(findstring T64_FALCON_VOCAB_SHORTLIST=1,$(FALCON_EXTRA)),T64_FALCON_VOCAB_SHORTLIST=1)
 SHORTLIST_INV_ASSET = $(BUILD_DIR)/fsroot/falcon_vocab_inv_perm.bin
 
-$(SHORTLIST_INV_ASSET): ../../data/falcon_vocab_inv_perm_be.bin
+$(SHORTLIST_INV_ASSET): ../../data/falcon_vocab_inv_perm_be.bin $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	cp "$<" "$@"
 
@@ -424,7 +444,7 @@ B1_EXP_SRC ?= ../../data/falcon-h1-tiny-90m-g64-b1-q14-exp.bin
 endif
 B1_EXP_ASSET = $(BUILD_DIR)/fsroot/falcon_b1_q14_exp.bin
 
-$(B1_EXP_ASSET): $(B1_EXP_SRC)
+$(B1_EXP_ASSET): $(B1_EXP_SRC) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	cp "$<" "$@"
 
@@ -435,14 +455,14 @@ ifneq ($(strip $(MODEL_TOKENIZER_FILE)),)
 MODEL_TOKENIZER_ASSET = $(BUILD_DIR)/fsroot/model_tokenizer.bin
 MODEL_TOKENIZER_FILE_DEP = $(subst $(space),\$(space),$(strip $(MODEL_TOKENIZER_FILE)))
 
-$(MODEL_TOKENIZER_ASSET): generate_tokenizer_asset.py $(MODEL_TOKENIZER_FILE_DEP)
+$(MODEL_TOKENIZER_ASSET): generate_tokenizer_asset.py $(MODEL_TOKENIZER_FILE_DEP) $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	python3 $< "$(MODEL_TOKENIZER_FILE)" "$@"
 
 $(BUILD_DIR)/tensor64_bench.dfs: $(MODEL_TOKENIZER_ASSET)
 endif
 
-$(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py
+$(BUILD_DIR)/fsroot/pi_blob.bin: gen_pi_payload.py $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	python3 $< $@ --size $(PI_BLOB_BYTES)
 
