@@ -67,6 +67,11 @@ def aux_progress_sequence(value: int) -> int | None:
     return value & AUX_PROGRESS_SEQ_MASK
 
 
+def debug_progress_sequence(line: str) -> int | None:
+    match = re.search(r"\bT64WATCH,HEARTBEAT,seq=(\d+)\b", line)
+    return int(match.group(1)) if match else None
+
+
 def recovery_recommendation(
     sc64_usb_alive: bool,
     n64_aux_alive: bool | None,
@@ -131,6 +136,7 @@ class RawSC64Serial:
         attrs[6][termios.VMIN] = 0
         attrs[6][termios.VTIME] = 0
         termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+        self._rxbuf = bytearray()
 
     def close(self) -> None:
         if self.fd >= 0:
@@ -161,6 +167,7 @@ class RawSC64Serial:
                 raise SupervisorError("timed out waiting for SC64 DSR high")
             time.sleep(0.001)
         termios.tcflush(self.fd, termios.TCIOFLUSH)
+        self._rxbuf.clear()
         self._set_dtr(False)
         while self._modem_bits() & termios.TIOCM_DSR:
             if time.monotonic() >= deadline:
@@ -183,33 +190,57 @@ class RawSC64Serial:
                 raise SupervisorError("SC64 serial write timed out")
             select.select([], [self.fd], [], remaining)
 
-    def _read_exact(self, count: int, deadline: float) -> bytes:
-        out = bytearray()
-        while len(out) < count:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError
-            readable, _, _ = select.select([self.fd], [], [], remaining)
-            if not readable:
-                continue
-            try:
-                chunk = os.read(self.fd, count - len(out))
-            except BlockingIOError:
-                continue
-            if chunk:
-                out.extend(chunk)
-        return bytes(out)
+    def _read_into_buffer(self, deadline: float) -> None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        readable, _, _ = select.select([self.fd], [], [], remaining)
+        if not readable:
+            raise TimeoutError
+        try:
+            chunk = os.read(self.fd, 65536)
+        except BlockingIOError:
+            return
+        if chunk:
+            self._rxbuf.extend(chunk)
 
     def _frame(self, deadline: float) -> tuple[bytes, bytes, bytes]:
-        hdr = self._read_exact(8, deadline)
-        ident, command = hdr[:3], hdr[3:4]
-        length = struct.unpack(">I", hdr[4:8])[0]
-        if length > 64 * 1024 * 1024:
-            raise SupervisorError(
-                f"implausible SC64 frame length {length}; link desynchronized"
-            )
-        body = self._read_exact(length, deadline) if length else b""
-        return ident, command, body
+        valid_idents = (b"CMP", b"ERR", b"PKT")
+        while True:
+            starts = [
+                pos
+                for ident in valid_idents
+                if (pos := self._rxbuf.find(ident)) >= 0
+            ]
+            if not starts:
+                if len(self._rxbuf) > 2:
+                    del self._rxbuf[:-2]
+                self._read_into_buffer(deadline)
+                continue
+
+            start = min(starts)
+            if start:
+                del self._rxbuf[:start]
+
+            if len(self._rxbuf) < 8:
+                self._read_into_buffer(deadline)
+                continue
+
+            ident = bytes(self._rxbuf[:3])
+            command = bytes(self._rxbuf[3:4])
+            length = struct.unpack(">I", self._rxbuf[4:8])[0]
+            if length > 64 * 1024 * 1024:
+                del self._rxbuf[0]
+                continue
+
+            total = 8 + length
+            if len(self._rxbuf) < total:
+                self._read_into_buffer(deadline)
+                continue
+
+            body = bytes(self._rxbuf[8:total])
+            del self._rxbuf[:total]
+            return ident, command, body
 
     def next_aux_packet(self, timeout: float) -> int | None:
         deadline = time.monotonic() + timeout
@@ -224,6 +255,7 @@ class RawSC64Serial:
 
     def aux(self, value: int) -> dict[str, object]:
         termios.tcflush(self.fd, termios.TCIFLUSH)
+        self._rxbuf.clear()
         started = time.monotonic()
         self._write_all(b"CMDX" + struct.pack(">II", value, 0))
         deadline = started + self.timeout
@@ -821,7 +853,7 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
 
 
 def cmd_watchdog(args: argparse.Namespace) -> int:
-    """Passively renew a lease from N64 AUX progress packets and recover stalls."""
+    """Passively renew a lease from the SC64 debug stream and recover stalls."""
     if args.timeout <= 0:
         raise SupervisorError("--timeout must be positive")
     if args.max_reboots < 0:
@@ -841,60 +873,85 @@ def cmd_watchdog(args: argparse.Namespace) -> int:
 
     while True:
         cycle += 1
+        if reboot_first:
+            with RawSC64Serial(serial_device, max(2.0, args.recovery_timeout)) as link:
+                if not args.no_resync:
+                    link.resync()
+                result = link.aux(AUX_REBOOT)
+            acknowledged = bool(
+                result["command_complete"] and result["echo"] == AUX_REBOOT
+            )
+            print(
+                "T64HOST,WATCHDOG_INITIAL_REBOOT,"
+                f"ack={int(acknowledged)},elapsed_ms={float(result['elapsed_ms']):.1f}"
+            )
+            sys.stdout.flush()
+            if not acknowledged:
+                print("T64HOST,WATCHDOG_ESCALATE,physical_reset_required=1")
+                return 4
+            reboot_first = False
+            time.sleep(args.reboot_grace)
+
         last_progress = time.monotonic()
         last_sequence: int | None = None
         heartbeat_count = 0
+        proc = debug_process(port)
 
         print(
             f"T64HOST,WATCHDOG_ARMED,cycle={cycle},timeout_s={args.timeout:.3f},"
-            f"reboots={reboot_count}/{args.max_reboots},serial={serial_device}"
+            f"reboots={reboot_count}/{args.max_reboots},transport=debug,"
+            f"serial={serial_device}"
         )
         sys.stdout.flush()
 
-        with RawSC64Serial(serial_device, max(2.0, min(args.timeout, 5.0))) as link:
-            if not args.no_resync:
-                link.resync()
-
-            if reboot_first:
-                result = link.aux(AUX_REBOOT)
-                acknowledged = bool(
-                    result["command_complete"] and result["echo"] == AUX_REBOOT
-                )
-                print(
-                    "T64HOST,WATCHDOG_INITIAL_REBOOT,"
-                    f"ack={int(acknowledged)},elapsed_ms={float(result['elapsed_ms']):.1f}"
-                )
-                sys.stdout.flush()
-                if not acknowledged:
-                    print("T64HOST,WATCHDOG_ESCALATE,physical_reset_required=1")
-                    return 4
-                reboot_first = False
-                time.sleep(args.reboot_grace)
-                last_progress = time.monotonic()
-
+        try:
+            assert proc.stdout is not None
             while True:
                 age = time.monotonic() - last_progress
                 remaining = args.timeout - age
                 if remaining <= 0:
                     break
-                value = link.next_aux_packet(min(0.5, remaining))
-                if value is None:
+
+                readable, _, _ = select.select(
+                    [proc.stdout.fileno()], [], [], min(0.5, remaining)
+                )
+                if not readable:
+                    if proc.poll() is not None:
+                        # A debugger disconnect is not progress, but reconnecting
+                        # is safe and avoids turning a transient host-side EOF into
+                        # an immediate benchmark failure.
+                        terminate_child(proc)
+                        proc = debug_process(port)
+                        assert proc.stdout is not None
                     continue
-                if value == AUX_PROGRESS_DONE:
+
+                line = proc.stdout.readline()
+                if not line:
+                    if proc.poll() is not None:
+                        terminate_child(proc)
+                        proc = debug_process(port)
+                        assert proc.stdout is not None
+                    continue
+
+                sys.stdout.write(line)
+                sys.stdout.flush()
+
+                if "T64BENCH,SAVE_DMA_COMPLETE,DONE" in line:
                     print(
                         f"T64HOST,WATCHDOG_DONE,cycle={cycle},"
                         f"heartbeats={heartbeat_count}"
                     )
                     sys.stdout.flush()
                     return 0
-                if value == AUX_PROGRESS_INCOMPLETE:
+                if "T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED" in line:
                     print(
                         f"T64HOST,WATCHDOG_INCOMPLETE,cycle={cycle},"
                         f"heartbeats={heartbeat_count}"
                     )
                     sys.stdout.flush()
                     return 2
-                sequence = aux_progress_sequence(value)
+
+                sequence = debug_progress_sequence(line)
                 if sequence is None:
                     continue
                 last_sequence = sequence
@@ -905,6 +962,8 @@ def cmd_watchdog(args: argparse.Namespace) -> int:
                     f"cycle={cycle},seq={sequence},count={heartbeat_count}"
                 )
                 sys.stdout.flush()
+        finally:
+            terminate_child(proc)
 
         timeout_age = time.monotonic() - last_progress
         stamp = dt.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S%z")
@@ -937,6 +996,7 @@ def cmd_watchdog(args: argparse.Namespace) -> int:
         event: dict[str, object] = {
             "captured_at": dt.datetime.now().astimezone().isoformat(),
             "cycle": cycle,
+            "transport": "debug",
             "timeout_seconds": args.timeout,
             "timeout_age_seconds": timeout_age,
             "heartbeat_count": heartbeat_count,
@@ -976,7 +1036,9 @@ def cmd_watchdog(args: argparse.Namespace) -> int:
         acknowledged = bool(
             result["command_complete"] and result["echo"] == AUX_REBOOT
         )
-        event["recovery"] = "warm_reboot_acknowledged" if acknowledged else "warm_reboot_no_ack"
+        event["recovery"] = (
+            "warm_reboot_acknowledged" if acknowledged else "warm_reboot_no_ack"
+        )
         event["recovery_elapsed_ms"] = float(result["elapsed_ms"])
         event["recovery_echo"] = result["echo"]
         event_path = out / "watchdog.json"

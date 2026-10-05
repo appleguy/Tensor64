@@ -10,6 +10,18 @@ SC64 = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SC64)
 
 
+class DebugProgressTests(unittest.TestCase):
+    def test_debug_progress_sequence(self):
+        self.assertEqual(
+            SC64.debug_progress_sequence("T64WATCH,HEARTBEAT,seq=42\n"), 42
+        )
+
+    def test_unrelated_debug_line_is_ignored(self):
+        self.assertIsNone(
+            SC64.debug_progress_sequence("T64BENCH,SC64_AUX_INIT,ready=1\n")
+        )
+
+
 class ProgressPacketTests(unittest.TestCase):
     def test_progress_packet_sequence(self):
         self.assertEqual(
