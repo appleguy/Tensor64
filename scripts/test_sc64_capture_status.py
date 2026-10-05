@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Unit tests for SC64 capture completeness classification."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sc64_capture_status import classify_extractor, classify_raw_sram
+
+
+class CaptureStatusTests(unittest.TestCase):
+    def test_raw_sram_size_classification(self) -> None:
+        self.assertEqual(classify_raw_sram(None), "missing")
+        self.assertEqual(classify_raw_sram(32768), "exact")
+        self.assertEqual(classify_raw_sram(12), "truncated")
+        self.assertEqual(classify_raw_sram(32769), "oversized")
+
+    def test_extractor_distinguishes_complete_from_valid_partial(self) -> None:
+        self.assertEqual(
+            classify_extractor(0, "validated T64HW02 complete: bytes=100"),
+            "validated-complete",
+        )
+        self.assertEqual(
+            classify_extractor(0, "validated T64HW02 partial checkpoint (PART): bytes=100"),
+            "validated-partial",
+        )
+        self.assertEqual(
+            classify_extractor(0, "validated T64HW02 partial checkpoint (RUN!): bytes=100"),
+            "validated-partial",
+        )
+
+    def test_salvage_and_errors_remain_distinct(self) -> None:
+        self.assertEqual(classify_extractor(None), "not-run")
+        self.assertEqual(classify_extractor(3, "salvage-only"), "salvage-only")
+        self.assertEqual(classify_extractor(2, "usage error"), "extractor-error-2")
+        self.assertEqual(classify_extractor(0, "other validated output"), "validated-unknown")
+
+
+if __name__ == "__main__":
+    unittest.main()
