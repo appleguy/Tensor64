@@ -185,6 +185,66 @@ def schema18_pi_research_revision2_payload(*, fail_transaction: bool = False) ->
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def schema18_pi_research_revision3_payload(*, fail_row: bool = False) -> bytes:
+    rows = [
+        "META,schema=18,kind=pi_research,research_revision=3,"
+        "scope=sc64_source_row,ticks_per_sec=46875000",
+    ]
+    row_index = 0
+    for size in (64, 256, 1024):
+        starts = (
+            ("within_2k", 0x100),
+            ("ends_at_2k", 0x800 - size),
+            ("cross_8", 0x800 - size + 8),
+            ("cross_half", 0x800 - size + size // 2),
+        )
+        for mode, start_mod in starts:
+            for sample in range(3):
+                bad = fail_row and row_index == 0
+                rows_touched = ((start_mod + size - 1) >> 11) + 1
+                rows.append(
+                    "PI_SOURCE_ROW,"
+                    f"mode={mode},bytes={size},sample={sample},"
+                    f"source_off={0x12000 + start_mod},"
+                    f"source_mod_2k={start_mod},"
+                    f"source_end_mod_2k={(start_mod + size) & 0x7ff},"
+                    f"source_rows_touched={rows_touched},dst_mod_2k=256,"
+                    "expected_crc=12345678,observed_crc=12345678,"
+                    f"mismatch_bytes={1 if bad else 0},"
+                    "pre_guard_changes=0,post_guard_changes=0,"
+                    f"match={0 if bad else 1},"
+                    f"raw_start_counter={20000 + row_index * 100},"
+                    f"raw_issue_counter={20002 + row_index * 100},"
+                    f"raw_end_counter={20050 + row_index * 100}"
+                )
+                row_index += 1
+    for size in (2048, 4096, 8192):
+        start_mod = 0x400
+        for sample in range(3):
+            rows_touched = ((start_mod + size - 1) >> 11) + 1
+            rows.append(
+                "PI_SOURCE_ROW,"
+                f"mode=multirow,bytes={size},sample={sample},"
+                f"source_off={0x12000 + start_mod},source_mod_2k={start_mod},"
+                f"source_end_mod_2k={(start_mod + size) & 0x7ff},"
+                f"source_rows_touched={rows_touched},dst_mod_2k=256,"
+                "expected_crc=12345678,observed_crc=12345678,"
+                "mismatch_bytes=0,pre_guard_changes=0,"
+                "post_guard_changes=0,match=1,"
+                f"raw_start_counter={20000 + row_index * 100},"
+                f"raw_issue_counter={20002 + row_index * 100},"
+                f"raw_end_counter={20050 + row_index * 100}"
+            )
+            row_index += 1
+    rows.extend((
+        "STATUS,pi_research_source_row,passed",
+        "STATUS,pi_research,passed",
+        "T64BENCH,PI_RESEARCH_DONE,1",
+        "T64BENCH,DONE",
+    ))
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 def falcon_verify_payload(
     *,
     generated: int = 24,
@@ -267,6 +327,20 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "failing transaction"):
             EXTRACTOR.parse_payload(
                 schema18_pi_research_revision2_payload(fail_transaction=True),
+                EXTRACTOR.DONE,
+            )
+
+    def test_complete_pi_research_revision3_source_row_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema18_pi_research_revision3_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 18)
+        self.assertEqual(text.count("PI_SOURCE_ROW,"), 45)
+
+    def test_pi_research_revision3_rejects_failing_source_row(self):
+        with self.assertRaisesRegex(ValueError, "failing PI_SOURCE_ROW"):
+            EXTRACTOR.parse_payload(
+                schema18_pi_research_revision3_payload(fail_row=True),
                 EXTRACTOR.DONE,
             )
 

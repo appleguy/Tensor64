@@ -27,6 +27,9 @@
 #ifndef T64_PI_WATCHDOG_SELFTEST
 #define T64_PI_WATCHDOG_SELFTEST 0
 #endif
+#ifndef T64_PI_RESEARCH_SCOPE
+#define T64_PI_RESEARCH_SCOPE 0
+#endif
 
 #define PI_CAL_DRAM_ADDR (*(volatile uint32_t *)0xA4600000u)
 #define PI_CAL_CART_ADDR (*(volatile uint32_t *)0xA4600004u)
@@ -1689,6 +1692,118 @@ static bool pi_research_transaction_alignment(uint8_t *storage,
     return all_ok;
 }
 
+static uint32_t pi_source_rows_touched(uint32_t source_offset, uint32_t bytes)
+{
+    uint32_t start_mod = source_offset & 0x7FFu;
+    return ((start_mod + bytes - 1u) >> 11) + 1u;
+}
+
+static bool pi_research_source_row(uint8_t *storage, uint32_t cart_base,
+    uint32_t asset_bytes)
+{
+    static const uint32_t boundary_sizes[] = {64u, 256u, 1024u};
+    static const char *const modes[] = {
+        "within_2k", "ends_at_2k", "cross_8", "cross_half",
+    };
+    const uint32_t row_base = 0x12000u;
+    uintptr_t aligned_addr = ((uintptr_t)storage + 2047u) & ~(uintptr_t)2047u;
+    uint8_t *aligned = (uint8_t *)aligned_addr;
+    uint8_t *dst = aligned + 0x100u;
+    uint8_t *reference = aligned + 0x4100u;
+    bool all_ok = true;
+
+    for (uint32_t si = 0;
+            si < sizeof(boundary_sizes) / sizeof(boundary_sizes[0]); ++si) {
+        uint32_t bytes = boundary_sizes[si];
+        uint32_t starts[4] = {
+            0x100u,
+            0x800u - bytes,
+            0x800u - bytes + 8u,
+            0x800u - bytes + bytes / 2u,
+        };
+        for (uint32_t mi = 0; mi < 4u; ++mi) {
+            uint32_t source_offset = row_base + starts[mi];
+            if (source_offset + bytes > asset_bytes)
+                return false;
+            for (uint32_t sample_index = 0; sample_index < 3u; ++sample_index) {
+                pi_raw_sample_t sample = {0};
+                uint32_t expected_crc = 0, observed_crc = 0, mismatches = 0;
+                uint32_t pre_guard = 0, post_guard = 0;
+                bool match = pi_research_compare_transfer(
+                    reference, dst, cart_base + source_offset, bytes, &sample,
+                    &expected_crc, &observed_crc, &mismatches,
+                    &pre_guard, &post_guard);
+                all_ok &= match;
+                t64_hwtelemetry_logf(
+                    "PI_SOURCE_ROW,mode=%s,bytes=%" PRIu32
+                    ",sample=%" PRIu32 ",source_off=%" PRIu32
+                    ",source_mod_2k=%" PRIu32
+                    ",source_end_mod_2k=%" PRIu32
+                    ",source_rows_touched=%" PRIu32
+                    ",dst_mod_2k=%" PRIu32
+                    ",expected_crc=%08" PRIx32
+                    ",observed_crc=%08" PRIx32
+                    ",mismatch_bytes=%" PRIu32
+                    ",pre_guard_changes=%" PRIu32
+                    ",post_guard_changes=%" PRIu32 ",match=%u"
+                    ",raw_start_counter=%" PRIu32
+                    ",raw_issue_counter=%" PRIu32
+                    ",raw_end_counter=%" PRIu32 "\n",
+                    modes[mi], bytes, sample_index, source_offset,
+                    source_offset & 0x7FFu,
+                    (source_offset + bytes) & 0x7FFu,
+                    pi_source_rows_touched(source_offset, bytes),
+                    PhysicalAddr(dst) & 0x7FFu,
+                    expected_crc, observed_crc, mismatches,
+                    pre_guard, post_guard, (unsigned)match,
+                    sample.issue_pre, sample.issue_post, sample.done);
+            }
+        }
+    }
+
+    static const uint32_t multi_sizes[] = {2048u, 4096u, 8192u};
+    for (uint32_t si = 0;
+            si < sizeof(multi_sizes) / sizeof(multi_sizes[0]); ++si) {
+        uint32_t bytes = multi_sizes[si];
+        uint32_t source_offset = row_base + 0x400u;
+        if (source_offset + bytes > asset_bytes)
+            return false;
+        for (uint32_t sample_index = 0; sample_index < 3u; ++sample_index) {
+            pi_raw_sample_t sample = {0};
+            uint32_t expected_crc = 0, observed_crc = 0, mismatches = 0;
+            uint32_t pre_guard = 0, post_guard = 0;
+            bool match = pi_research_compare_transfer(
+                reference, dst, cart_base + source_offset, bytes, &sample,
+                &expected_crc, &observed_crc, &mismatches,
+                &pre_guard, &post_guard);
+            all_ok &= match;
+            t64_hwtelemetry_logf(
+                "PI_SOURCE_ROW,mode=multirow,bytes=%" PRIu32
+                ",sample=%" PRIu32 ",source_off=%" PRIu32
+                ",source_mod_2k=%" PRIu32
+                ",source_end_mod_2k=%" PRIu32
+                ",source_rows_touched=%" PRIu32
+                ",dst_mod_2k=%" PRIu32
+                ",expected_crc=%08" PRIx32
+                ",observed_crc=%08" PRIx32
+                ",mismatch_bytes=%" PRIu32
+                ",pre_guard_changes=%" PRIu32
+                ",post_guard_changes=%" PRIu32 ",match=%u"
+                ",raw_start_counter=%" PRIu32
+                ",raw_issue_counter=%" PRIu32
+                ",raw_end_counter=%" PRIu32 "\n",
+                bytes, sample_index, source_offset, source_offset & 0x7FFu,
+                (source_offset + bytes) & 0x7FFu,
+                pi_source_rows_touched(source_offset, bytes),
+                PhysicalAddr(dst) & 0x7FFu,
+                expected_crc, observed_crc, mismatches,
+                pre_guard, post_guard, (unsigned)match,
+                sample.issue_pre, sample.issue_post, sample.done);
+        }
+    }
+    return all_ok;
+}
+
 bool t64_pi_research_run(bool memory_expanded)
 {
     int dfs_status = dfs_init(DFS_DEFAULT_LOCATION);
@@ -1696,19 +1811,41 @@ bool t64_pi_research_run(bool memory_expanded)
         ? dfs_rom_addr(PI_CAL_ASSET) : 0u;
     int asset_size = dfs_status == DFS_ESUCCESS
         ? dfs_rom_size(PI_CAL_ASSET) : 0;
-    if (!base || asset_size < 0x4600) {
+    uint32_t minimum_asset_bytes =
+        T64_PI_RESEARCH_SCOPE == 1 ? 0x16000u : 0x6600u;
+    if (!base || asset_size < (int)minimum_asset_bytes) {
         t64_hwtelemetry_logf(
-            "STATUS,pi_research,failed,asset,dfs=%d,bytes=%d\n",
-            dfs_status, asset_size);
+            "STATUS,pi_research,failed,asset,dfs=%d,bytes=%d,required=%" PRIu32 "\n",
+            dfs_status, asset_size, minimum_asset_bytes);
         return false;
     }
 
-    uint8_t *storage = malloc_uncached(28672u);
+    uint8_t *storage = malloc_uncached(32768u);
     if (!storage) {
         t64_hwtelemetry_logf("STATUS,pi_research,failed,allocation\n");
         return false;
     }
 
+#if T64_PI_RESEARCH_SCOPE == 1
+    t64_hwtelemetry_logf(
+        "META,schema=18,kind=pi_research,research_revision=3,"
+        "scope=sc64_source_row,ticks_per_sec=%" PRIu32
+        ",rdram_bytes=%d,expansion_pak=%u\n",
+        (uint32_t)TICKS_PER_SECOND, get_memory_size(),
+        (unsigned)memory_expanded);
+    t64_hwtelemetry_logf(
+        "NOTE,sc64_2k_source_row_is_hypothesis_under_test;"
+        "destination_fixed;source_positions_controlled;"
+        "64k_decode_boundary_not_crossed;raw_cp0_count_endpoints_preserved\n");
+
+    bool row_ok = pi_research_source_row(storage, base, (uint32_t)asset_size);
+    t64_hwtelemetry_logf(
+        "STATUS,pi_research_source_row,%s\n", row_ok ? "passed" : "failed");
+    t64_hwtelemetry_logf(
+        "STATUS,pi_research,%s\n", row_ok ? "passed" : "failed");
+    free_uncached(storage);
+    return row_ok;
+#else
     t64_hwtelemetry_logf(
         "META,schema=18,kind=pi_research,research_revision=2,"
         "scope=rdram_destination_edge+transaction_scale,ticks_per_sec=%" PRIu32
@@ -1743,4 +1880,5 @@ bool t64_pi_research_run(bool memory_expanded)
         "STATUS,pi_research,%s\n", all_ok ? "passed" : "failed");
     free_uncached(storage);
     return all_ok;
+#endif
 }

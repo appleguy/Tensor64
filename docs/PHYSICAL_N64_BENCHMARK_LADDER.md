@@ -349,11 +349,11 @@ _Last reconciled: 2026-10-05._
   destination alignment, byte-for-byte reference comparison, CRC, 16-byte guard
   regions, and raw Count endpoints across 24 cases. Revision 2 adds a 39-row
   three-sample transaction-size curve from 8 through 1024 bytes plus 16
-  independent source/destination alignment cases; it completes in Ares with all
-  correctness checks passing. Its payload is already about 26 KiB, so the SC64
-  2 KiB source-row matrix will use a separate research scope/capture rather than
-  risking telemetry truncation. Physical validation is next, and the separately
-  labeled 64 KiB decode caveat remains planned.
+  independent source/destination alignment cases. Revision 3 is a separate
+  45-row source-placement scope for the SC64 2 KiB row hypothesis, holding the
+  destination fixed and avoiding the 64 KiB decode boundary. All three scopes
+  complete in Ares with correctness checks passing. Physical validation is
+  next, and the separately labeled 64 KiB decode caveat remains planned.
 - Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
   GEMV, recurrent, attention, packed-format, synchronization, and schema-17
   direct cost primitives exist. The first complete physical schema-17 runtime-
@@ -424,6 +424,12 @@ _Last reconciled: 2026-10-05._
   `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
   The remaining clean 38/38 physical Stage-4 completion is still open; this
   archive intentionally records the incomplete state.
+- **Schema-18 revision 3 isolated the SC64 2 KiB source-row hypothesis.** A
+  separate source-row scope holds destination behavior fixed while varying
+  source placement for 64/256/1024-byte boundary cases and 2/4/8 KiB multi-row
+  transfers. It produces 45 three-sample-controlled rows with CRC/byte/guard
+  correctness and raw Count endpoints, deliberately staying inside one 64 KiB
+  source-decode region. The complete Ares payload is 15,925 bytes and passes.
 - **Schema-18 revision 2 added transaction/FIFO-scale characterization.** It
   contributes 39 size-curve observations plus 16 independent source/destination
   alignment cases while keeping both sides within one 2 KiB region. All rows
@@ -499,10 +505,14 @@ negative results.
    correctness/persistence is clean; collect physical timings and analyze
    setup/FIFO-scale structure without treating the 8-byte source-derived FIFO
    hypothesis as a foregone conclusion.
-5. **Add the SC64 2 KiB source-row matrix.** For fixed lengths, compare same-row,
-   exact-boundary, one-row-crossing, and multiple-row source positions. Treat
-   any penalty as a measured result, not a consequence assumed from FPGA
-   source. Add the separately labeled 64 KiB decode-caveat case.
+5. **Physically characterize the SC64 2 KiB source-row matrix.** Schema-18
+   revision 3 now isolates source placement in a separate capture scope with a
+   fixed destination: 64/256/1024-byte same-row, exact-boundary, +8-byte
+   crossing, and half-transfer crossing cases plus 2/4/8 KiB multi-row cases,
+   each with three observations, correctness/guards, and raw Count endpoints.
+   The 45-row Ares capture is complete at 15,925 bytes. Treat any physical
+   penalty as measured evidence rather than an FPGA-source consequence, then
+   add the separately labeled 64 KiB decode-caveat scope.
 6. **Re-run the PI timing frontier on top of the new correctness matrix.** Sweep
    `LAT`, `PWD`, `PGS`, and `RLS` one field at a time before selected
    combinations, recording requested and observed register values, raw Count,
