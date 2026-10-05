@@ -15,6 +15,7 @@ import argparse
 import array
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -47,6 +48,7 @@ class SupervisorError(RuntimeError):
 AUX_PING = 0xFF000000
 AUX_HALT = 0xFF000001
 AUX_REBOOT = 0xFF000002
+AUX_COUNT = 0xFF000003
 AUX_PROGRESS_BASE = 0x5436F000
 AUX_PROGRESS_MASK = 0xFFFFF000
 AUX_PROGRESS_SEQ_MASK = 0x00000FFF
@@ -56,6 +58,7 @@ AUX_NAMES = {
     AUX_PING: "PING",
     AUX_HALT: "HALT",
     AUX_REBOOT: "REBOOT",
+    AUX_COUNT: "COUNT",
 }
 
 
@@ -254,9 +257,10 @@ class RawSC64Serial:
                 return struct.unpack(">I", body[:4])[0]
         return None
 
-    def aux(self, value: int) -> dict[str, object]:
+    def aux(self, value: int, *, require_echo: bool = True) -> dict[str, object]:
         termios.tcflush(self.fd, termios.TCIFLUSH)
         self._rxbuf.clear()
+        started_ns = time.monotonic_ns()
         started = time.monotonic()
         self._write_all(b"CMDX" + struct.pack(">II", value, 0))
         deadline = started + self.timeout
@@ -279,14 +283,143 @@ class RawSC64Serial:
                 continue
             if ident == b"PKT" and command == b"X" and len(body) >= 4:
                 echo = struct.unpack(">I", body[:4])[0]
-                if complete and echo == value:
+                if complete and (not require_echo or echo == value):
                     break
+        ended_ns = time.monotonic_ns()
         return {
             "command_complete": complete,
             "echo": echo,
-            "elapsed_ms": (time.monotonic() - started) * 1000.0,
+            "elapsed_ms": (ended_ns - started_ns) / 1_000_000.0,
+            "host_start_ns": started_ns,
+            "host_end_ns": ended_ns,
             "frames": frames,
         }
+
+
+def _unwrap_u32_counts(values: list[int]) -> list[int]:
+    if not values:
+        return []
+    out = [values[0] & 0xFFFFFFFF]
+    wraps = 0
+    previous = values[0] & 0xFFFFFFFF
+    for value in values[1:]:
+        current = value & 0xFFFFFFFF
+        if current < previous:
+            if previous - current <= 0x80000000:
+                raise SupervisorError(
+                    "CP0 Count moved backward without a plausible 32-bit wrap"
+                )
+            wraps += 1
+        unwrapped = current + wraps * (1 << 32)
+        if unwrapped <= out[-1]:
+            raise SupervisorError("CP0 Count samples are not strictly increasing")
+        out.append(unwrapped)
+        previous = current
+    return out
+
+
+def fit_count_calibration(samples: list[dict[str, int]]) -> dict[str, object]:
+    if len(samples) < 3:
+        raise SupervisorError("Count calibration requires at least three samples")
+    mids = [
+        (int(s["host_start_ns"]) + int(s["host_end_ns"])) // 2
+        for s in samples
+    ]
+    rtts = [
+        int(s["host_end_ns"]) - int(s["host_start_ns"])
+        for s in samples
+    ]
+    if any(rtt <= 0 for rtt in rtts):
+        raise SupervisorError("Count calibration contains a non-positive AUX RTT")
+    counts = _unwrap_u32_counts([int(s["count"]) for s in samples])
+    x0 = mids[0]
+    xs = [(mid - x0) / 1_000_000_000.0 for mid in mids]
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(counts) / len(counts)
+    denom = sum((x - mean_x) ** 2 for x in xs)
+    if denom <= 0.0:
+        raise SupervisorError("Count calibration host timestamps have no span")
+    slope = sum(
+        (x - mean_x) * (y - mean_y)
+        for x, y in zip(xs, counts)
+    ) / denom
+    intercept = mean_y - slope * mean_x
+    residuals = [
+        y - (intercept + slope * x)
+        for x, y in zip(xs, counts)
+    ]
+
+    host_span_ns = mids[-1] - mids[0]
+    endpoint_uncertainty_ns = (rtts[0] + rtts[-1]) // 2
+    min_span_ns = host_span_ns - endpoint_uncertainty_ns
+    max_span_ns = host_span_ns + endpoint_uncertainty_ns
+    if min_span_ns <= 0:
+        raise SupervisorError("Count calibration interval is too short for AUX RTT")
+    count_delta = counts[-1] - counts[0]
+    lower = count_delta * 1_000_000_000.0 / max_span_ns
+    upper = count_delta * 1_000_000_000.0 / min_span_ns
+    return {
+        "ticks_per_second_estimate": slope,
+        "ticks_per_second_lower_bound": lower,
+        "ticks_per_second_upper_bound": upper,
+        "host_span_ns": host_span_ns,
+        "endpoint_uncertainty_ns": endpoint_uncertainty_ns,
+        "max_aux_rtt_ns": max(rtts),
+        "mean_aux_rtt_ns": sum(rtts) / len(rtts),
+        "max_fit_residual_ticks": max(abs(v) for v in residuals),
+        "unwrapped_count_delta": count_delta,
+        "unwrapped_counts": counts,
+        "host_midpoint_ns": mids,
+        "aux_rtt_ns": rtts,
+    }
+
+
+def count_calibration_artifact(
+    samples: list[dict[str, int]], *, serial_device: str
+) -> dict[str, object]:
+    fit = fit_count_calibration(samples)
+    artifact: dict[str, object] = {
+        "schema": "tensor64.count_calibration.v1",
+        "method": "sc64_aux_host_monotonic_midpoint",
+        "guest_clock": "cp0_count",
+        "host_clock": "python_time_monotonic_ns",
+        "serial_device": serial_device,
+        "sample_count": len(samples),
+        "measurement_safety": {
+            "timed_benchmark_safe": False,
+            "reason": (
+                "Tensor64 AUX interrupt recovery aborts/resets in-flight PI; "
+                "calibrate only while the guest is intentionally idle"
+            ),
+        },
+        "fit": {
+            key: value
+            for key, value in fit.items()
+            if key not in {"unwrapped_counts", "host_midpoint_ns", "aux_rtt_ns"}
+        },
+        "samples": [
+            {
+                "index": i,
+                "count_u32": int(sample["count"]) & 0xFFFFFFFF,
+                "count_unwrapped": fit["unwrapped_counts"][i],
+                "host_start_ns": int(sample["host_start_ns"]),
+                "host_end_ns": int(sample["host_end_ns"]),
+                "host_midpoint_ns": fit["host_midpoint_ns"][i],
+                "aux_rtt_ns": fit["aux_rtt_ns"][i],
+            }
+            for i, sample in enumerate(samples)
+        ],
+    }
+    id_material = {
+        key: value for key, value in artifact.items()
+        if key != "serial_device"
+    }
+    canonical = json.dumps(
+        id_material, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("utf-8")
+    digest = hashlib.sha256(canonical).hexdigest()[:24]
+    artifact["count_calibration_id"] = f"t64:count_calibration:v1:{digest}"
+    return artifact
 
 
 def guard() -> None:
@@ -747,6 +880,67 @@ def cmd_watch(args: argparse.Namespace) -> int:
         time.sleep(0.5)
 
 
+def cmd_count_calibrate(args: argparse.Namespace) -> int:
+    if not args.allow_pi_abort:
+        raise SupervisorError(
+            "Count calibration uses AUX interrupts that can abort/reset an "
+            "in-flight PI DMA; run only while the guest is intentionally idle "
+            "and pass --allow-pi-abort"
+        )
+    if args.samples < 3:
+        raise SupervisorError("--samples must be at least 3")
+    if args.duration < 1.0:
+        raise SupervisorError("--duration must be at least 1 second")
+    device = choose_serial_device(args.serial)
+    interval = args.duration / (args.samples - 1)
+    if interval > 30.0:
+        raise SupervisorError(
+            "Count calibration sample interval must be <=30 seconds so a "
+            "32-bit wrap cannot be skipped"
+        )
+    samples: list[dict[str, int]] = []
+    with RawSC64Serial(device, args.timeout) as link:
+        if not args.no_resync:
+            link.resync()
+        start = time.monotonic()
+        for index in range(args.samples):
+            target = start + interval * index
+            remaining = target - time.monotonic()
+            if remaining > 0:
+                time.sleep(remaining)
+            result = link.aux(AUX_COUNT, require_echo=False)
+            if not result["command_complete"] or result["echo"] is None:
+                raise SupervisorError(
+                    f"AUX COUNT sample {index} did not return a guest Count value"
+                )
+            samples.append({
+                "count": int(result["echo"]),
+                "host_start_ns": int(result["host_start_ns"]),
+                "host_end_ns": int(result["host_end_ns"]),
+            })
+            print(
+                f"sample={index} count=0x{int(result['echo']):08x} "
+                f"rtt_ms={float(result['elapsed_ms']):.3f}"
+            )
+    artifact = count_calibration_artifact(samples, serial_device=device)
+    output = Path(args.output).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n")
+    fit = artifact["fit"]
+    print(f"count_calibration_id={artifact['count_calibration_id']}")
+    print(
+        "ticks_per_second_estimate="
+        f"{float(fit['ticks_per_second_estimate']):.6f}"
+    )
+    print(
+        "ticks_per_second_bounds="
+        f"{float(fit['ticks_per_second_lower_bound']):.6f},"
+        f"{float(fit['ticks_per_second_upper_bound']):.6f}"
+    )
+    print(f"output={output}")
+    return 0
+
+
 def cmd_aux(args: argparse.Namespace) -> int:
     if not args.allow_pi_abort:
         raise SupervisorError(
@@ -1094,6 +1288,27 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("debug")
     d.add_argument("--seconds", type=float)
     d.set_defaults(func=cmd_debug)
+
+    cc = sub.add_parser(
+        "count-calibrate",
+        help="calibrate guest CP0 Count against host monotonic time while idle",
+    )
+    cc.add_argument("--serial", help="explicit serial:// SC64 backend")
+    cc.add_argument("--timeout", type=float, default=1.5)
+    cc.add_argument("--duration", type=float, default=20.0)
+    cc.add_argument("--samples", type=int, default=9)
+    cc.add_argument("--no-resync", action="store_true")
+    cc.add_argument(
+        "--output",
+        default="/tmp/tensor64-count-calibration.json",
+        help="JSON calibration artifact path",
+    )
+    cc.add_argument(
+        "--allow-pi-abort",
+        action="store_true",
+        help="acknowledge AUX calibration can reset an in-flight PI DMA",
+    )
+    cc.set_defaults(func=cmd_count_calibrate)
 
     a = sub.add_parser(
         "aux",
