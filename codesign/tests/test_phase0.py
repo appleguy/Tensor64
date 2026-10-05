@@ -369,6 +369,84 @@ class TelemetryTests(unittest.TestCase):
             "template_requires_runtime_capture",
         )
 
+    def test_runtime_profile_meta_binds_physical_pi_and_ri_registers(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        text = (
+            "META,schema=17,ticks_per_sec=46875000,"
+            "hardware_profile_capture=runtime_registers_v1,"
+            "dom1_lat=5,dom1_pwd=12,"
+            "dom1_pgs=15,dom1_rls=2,ri_mode=1,ri_config=2,ri_select=3,"
+            "ri_refresh=4,ri_latency=5\n"
+            "T64BENCH,COST_PRIMITIVE,event_kind=CPU_AFFINE_EPILOGUE,"
+            "feature_kind=bytes_rw,feature_value=384,duration_lower_ticks=99,"
+            "duration_upper_ticks=101,duration_semantics=cpu_elapsed,sample=0\n"
+        )
+        records = ingest_telemetry_text(
+            text,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+        )
+        self.assertEqual(len(records), 1)
+        record = records[0]
+        dimensions = record["hardware_profile_dimensions"]
+        self.assertEqual(dimensions["profile_binding_status"], "runtime_captured")
+        self.assertEqual(
+            dimensions["pi_register_overrides"],
+            {"lat": 5, "pwd": 12, "pgs": 15, "rls": 2},
+        )
+        self.assertEqual(
+            dimensions["rdram_register_overrides"],
+            {"mode": 1, "config": 2, "select": 3, "refresh": 4, "latency": 5},
+        )
+        self.assertNotEqual(
+            record["hardware_profile_id"],
+            profile["hardware_profile"]["hardware_profile_id"],
+        )
+        self.assertEqual(record["raw_fields"]["ri_latency"], "5")
+
+    def test_incomplete_runtime_profile_meta_does_not_bind_physical_profile(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        records = ingest_telemetry_text(
+            "META,schema=17,ticks_per_sec=46875000,"
+            "hardware_profile_capture=runtime_registers_v1,"
+            "dom1_lat=5,dom1_pwd=12,"
+            "dom1_pgs=15,dom1_rls=2,ri_mode=1,ri_config=2\n"
+            "T64BENCH,COST_PRIMITIVE,event_kind=CPU_AFFINE_EPILOGUE,"
+            "feature_kind=bytes_rw,feature_value=384,duration_lower_ticks=99,"
+            "duration_upper_ticks=101,duration_semantics=cpu_elapsed,sample=0\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+        )
+        self.assertEqual(
+            records[0]["hardware_profile_dimensions"]["profile_binding_status"],
+            "template_requires_runtime_capture",
+        )
+
+    def test_conflicting_runtime_profile_meta_is_rejected(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        prefix = (
+            "META,schema=17,ticks_per_sec=46875000,"
+            "hardware_profile_capture=runtime_registers_v1,"
+            "dom1_lat=5,dom1_pwd=12,"
+            "dom1_pgs=15,dom1_rls=2,ri_mode=1,ri_config=2,ri_select=3,"
+            "ri_refresh=4,ri_latency=5\n"
+        )
+        with self.assertRaisesRegex(ValueError, "conflicting runtime hardware profile"):
+            ingest_telemetry_text(
+                prefix + prefix.replace("ri_latency=5", "ri_latency=6"),
+                profile=profile,
+                source_kind="physical",
+                capture_state="complete",
+            )
+
     def test_rdram_contention_preserves_non_additive_intervals(self):
         rec = normalize_telemetry_line(
             "RDRAM_CONTENTION,mode=cpu_plus_sp_dma,level=1,"

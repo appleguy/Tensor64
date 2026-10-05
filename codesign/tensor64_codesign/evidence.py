@@ -84,6 +84,69 @@ def _pi_registers(raw_fields: dict[str, str]) -> dict[str, int]:
     return registers
 
 
+def _runtime_profile_registers(
+    raw_fields: dict[str, str],
+) -> tuple[dict[str, int], dict[str, int]]:
+    pi = {
+        name: int(raw_fields[field], 0)
+        for field, name in (
+            ("dom1_lat", "lat"),
+            ("dom1_pwd", "pwd"),
+            ("dom1_pgs", "pgs"),
+            ("dom1_rls", "rls"),
+        )
+        if field in raw_fields
+    }
+    rdram = {
+        name: int(raw_fields[field], 0)
+        for field, name in (
+            ("ri_mode", "mode"),
+            ("ri_config", "config"),
+            ("ri_select", "select"),
+            ("ri_refresh", "refresh"),
+            ("ri_latency", "latency"),
+        )
+        if field in raw_fields
+    }
+    return pi, rdram
+
+
+def _runtime_profile_fields_from_text(text: str) -> dict[str, str]:
+    captured: dict[str, str] = {}
+    capture_version = None
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        try:
+            tag, fields = parse_csvish(line)
+        except ValueError:
+            continue
+        if tag != "META":
+            continue
+        if "hardware_profile_capture" in fields:
+            version = fields["hardware_profile_capture"]
+            if version != "runtime_registers_v1":
+                raise ValueError(
+                    f"unsupported runtime hardware profile capture {version!r} "
+                    f"at telemetry line {line_number}"
+                )
+            if capture_version is not None and capture_version != version:
+                raise ValueError("conflicting runtime hardware profile capture versions")
+            capture_version = version
+        runtime_fields = {
+            key: value
+            for key, value in fields.items()
+            if key.startswith("dom1_") or key.startswith("ri_")
+        }
+        for key, value in runtime_fields.items():
+            previous = captured.get(key)
+            if previous is not None and previous != value:
+                raise ValueError(
+                    f"conflicting runtime hardware profile field {key!r} "
+                    f"at telemetry line {line_number}"
+                )
+            captured[key] = value
+    return captured if capture_version == "runtime_registers_v1" else {}
+
+
 def _candidate_id(tag: str, raw_fields: dict[str, str]) -> str | None:
     if tag == "LAYER_ARCHETYPE":
         identity_keys = (
@@ -102,11 +165,22 @@ def _candidate_id(tag: str, raw_fields: dict[str, str]) -> str | None:
 
 
 def _effective_hardware_profile_id(
-    profile: dict[str, Any], raw_fields: dict[str, str]
+    profile: dict[str, Any],
+    raw_fields: dict[str, str],
+    *,
+    source_kind: str,
 ) -> tuple[str, dict[str, Any]]:
     hardware = profile["hardware_profile"]
     base_id = hardware["hardware_profile_id"]
     registers = _pi_registers(raw_fields)
+    runtime_pi, runtime_rdram = _runtime_profile_registers(raw_fields)
+    complete_runtime_capture = (
+        source_kind == "physical"
+        and set(runtime_pi) == {"lat", "pwd", "pgs", "rls"}
+        and set(runtime_rdram) == {"mode", "config", "select", "refresh", "latency"}
+    )
+    if complete_runtime_capture:
+        registers = runtime_pi
     dimensions: dict[str, Any] = {
         "base_hardware_profile_id": base_id,
         "profile_binding_status": hardware["provenance"]["status"],
@@ -115,6 +189,21 @@ def _effective_hardware_profile_id(
     }
     if registers:
         dimensions["pi_register_overrides"] = registers
+    if runtime_rdram:
+        dimensions["rdram_register_overrides"] = runtime_rdram
+    if complete_runtime_capture:
+        dimensions["profile_binding_status"] = "runtime_captured"
+        effective_id = stable_id(
+            "hardware_profile",
+            base_id,
+            hardware["pi_profile"].get("id"),
+            hardware["pi_profile"].get("revision"),
+            registers,
+            hardware["rdram_profile"].get("id"),
+            hardware["rdram_profile"].get("revision"),
+            runtime_rdram,
+        )
+    elif registers:
         effective_id = stable_id(
             "hardware_profile",
             base_id,
@@ -237,12 +326,21 @@ def ingest_telemetry_text(
     if metadata is not None:
         capture_provenance["capture_metadata"] = metadata
 
+    runtime_profile_fields = _runtime_profile_fields_from_text(text)
+
     records: list[dict[str, Any]] = []
     for event_index, (line_number, normalized) in enumerate(
         _measurement_rows(text, source_kind=source_kind)
     ):
+        raw_fields = dict(normalized.raw_fields)
+        for key, value in runtime_profile_fields.items():
+            if key in raw_fields and raw_fields[key] != value:
+                raise ValueError(
+                    f"telemetry {key} conflicts with the runtime profile META record"
+                )
+            raw_fields.setdefault(key, value)
         effective_profile_id, dimensions = _effective_hardware_profile_id(
-            profile, dict(normalized.raw_fields)
+            profile, raw_fields, source_kind=source_kind
         )
         record: dict[str, Any] = {
             "schema_version": 1,
@@ -258,10 +356,9 @@ def ingest_telemetry_text(
             "hardware_profile_dimensions": dimensions,
             "capture_provenance": capture_provenance,
             "tag": normalized.tag,
-            "raw_fields": dict(normalized.raw_fields),
+            "raw_fields": raw_fields,
             "measurements": dict(normalized.values),
         }
-        raw_fields = dict(normalized.raw_fields)
         embedded_lineage: dict[str, str] = {}
         for name, kind in IDENTITY_KINDS.items():
             value = raw_fields.get(name)

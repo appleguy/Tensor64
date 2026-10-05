@@ -260,14 +260,17 @@ and normalized co-design evidence can be correlated directly.
 1. Finish a clean physical schema-15 Stage-4 run through Case 38, preserving
    any Case-18 or deferred-tail crash evidence until the underlying cause is
    understood.
-2. Run the dedicated schema-16 resource-overlap suite physically and extend it
-   with additional bounded CPU/RSP/PI/SP overlap combinations without growing
-   the already-full schema-2 telemetry payload.
-3. Collect direct COST_PRIMITIVE physical samples across at least two feature
-   sizes and three observations per event kind, with exact event/kernel
-   identity, runtime-bound hardware profile, and complete capture provenance.
-   Preserve isolated primitive baselines separately from mixed-overlap rows.
-   Keep component timings distinct from each case's elapsed wall interval.
+2. Collect direct schema-17 `COST_PRIMITIVE` physical samples across at least
+   two feature sizes and three observations per event kind, with exact
+   event/kernel identity, runtime-bound hardware profile, and complete capture
+   provenance. Preserve isolated primitive baselines separately from
+   mixed-overlap rows. Keep component timings distinct from each case's elapsed
+   wall interval. Do not derive PI throughput from CPU-exposed wait or add
+   overlapping component durations to estimate wall time.
+3. Use the existing schema-16 resource-overlap suite when scheduler residuals
+   show that shared-resource or overlap evidence is missing. Capture it as a
+   separate run from schema 17. Do not expand overlap combinations until the
+   first primitive calibration identifies a concrete gap.
 4. Fit the physical cost calibration and use the Chakra scheduler to predict
    candidate wall-time intervals, resource occupancy, and critical paths.
    Keep prediction artifacts separate from the timing-free Chakra plan.
@@ -278,6 +281,13 @@ and normalized co-design evidence can be correlated directly.
 6. Promote only candidates whose physical intervals and composed-layer
    validation remain competitive into Stage-6 trace-faithful simulation and
    later partial-model/end-to-end testing.
+
+When a ROM enables both resource-overlap and cost-primitive suites, select one
+suite before measurements begin and emit only that suite's schema for the
+capture: schema 16 for overlap or schema 17 for direct primitives. Each SRAM
+payload must remain independently complete and parseable. Preserve the
+unmodified capture bundle for every run; a combined ROM does not imply a
+combined telemetry payload.
 
 For Phase-5 Perfetto correlation, the next mapped-candidate ROM/capture path
 must emit a `T64BENCH/MAPPED_EVENT` row for each mapped plan event and preserve
