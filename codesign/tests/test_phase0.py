@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
+import tempfile
 import unittest
 
 from tensor64_codesign.ids import stable_id
+from tensor64_codesign.evidence import ingest_capture_bundle, ingest_telemetry_text
 from tensor64_codesign.manifests import (
     ManifestError,
     load_json,
@@ -14,6 +17,7 @@ from tensor64_codesign.telemetry import (
     normalize_positional_record,
     normalize_telemetry_line,
     pi_service_rate_decimal_mb_s,
+    pi_service_rate_interval_decimal_mb_s,
 )
 
 
@@ -167,6 +171,269 @@ class TelemetryTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "explicitly marks"):
             pi_service_rate_decimal_mb_s(rec, ticks_per_second=46_875_000)
+
+    def test_physical_frontier_rate_uses_explicit_service_bounds(self):
+        rec = normalize_telemetry_line(
+            "PI_FRONTIER,lat=5,pwd=12,pgs=15,rls=2,bytes=1400800,"
+            "service_min_ticks=8633723,service_max_ticks=8633784",
+            source_kind="physical",
+        )
+        slow, fast = pi_service_rate_interval_decimal_mb_s(
+            rec, ticks_per_second=46_875_000
+        )
+        self.assertLess(slow, fast)
+        self.assertAlmostEqual(slow, 7.605, places=2)
+        self.assertNotIn("pi_exposed_wait_ticks", rec.values)
+
+    def test_fine_profile_and_ring_counters_keep_distinct_meanings(self):
+        fine_pi = normalize_telemetry_line(
+            "T64BENCH,FINE_PI,n=1,wait=55,dma_raw=100",
+            source_kind="physical",
+        )
+        self.assertEqual(fine_pi.values["pi_exposed_wait_ticks"], 55)
+        self.assertEqual(fine_pi.values["pi_dma_init_to_irq_sum_ticks"], 100)
+        self.assertNotIn("wall_ticks", fine_pi.values)
+        self.assertNotIn("pi_issue_to_observed_completion_ticks", fine_pi.values)
+        with self.assertRaisesRegex(ValueError, "exposed wait"):
+            pi_service_rate_decimal_mb_s(fine_pi, ticks_per_second=46_875_000)
+
+        roofline = normalize_telemetry_line(
+            "T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=3,bytes_issued=192,"
+            "desc_completed=2,bytes_completed=128,desc_consumed=1,"
+            "bytes_consumed=64,desc_discarded=1,bytes_discarded=64,resets=1,"
+            "idle_ticks=7,dma_ticks=300",
+            source_kind="physical",
+        )
+        self.assertEqual(roofline.values["pi_bytes_issued"], 192)
+        self.assertEqual(roofline.values["pi_bytes_completed"], 128)
+        self.assertEqual(roofline.values["pi_bytes_consumed"], 64)
+        self.assertEqual(roofline.values["pi_bytes_discarded"], 64)
+        self.assertEqual(roofline.values["pi_ring_resets"], 1)
+        self.assertEqual(
+            roofline.values["pi_no_dma_active_gap_before_issue_ticks"], 7
+        )
+        self.assertEqual(roofline.values["pi_dma_init_to_irq_sum_ticks"], 300)
+        with self.assertRaisesRegex(ValueError, "no PI issue-to-observed"):
+            pi_service_rate_decimal_mb_s(roofline, ticks_per_second=46_875_000)
+
+    def test_decoder_fine_and_split_tags_are_ingested(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        records = ingest_telemetry_text(
+            "\n".join([
+                "T64BENCH,START,ticks_per_sec=46875000",
+                "T64BENCH,SMOL_PREFILL_HEAD,head_ticks=11",
+                "T64BENCH,SMOL_STEP_SPLIT,n=1,fwd=12,head=3",
+                "T64BENCH,FINE_EPI,n=1,inval=1,dots=2,meta=3,fma=4,store=5",
+                "T64BENCH,FINE_MAMBA,n=1,prep=6,scan=7,gate=8",
+                "T64BENCH,FINE_ATTN,n=1,rope=9,dots=10,softmax=11,reduce=12",
+                "T64BENCH,FINE_PI,n=1,wait=13,dma_raw=14",
+                "T64BENCH,PI_ROOFLINE_STEP,n=1,desc_issued=1,bytes_issued=64,"
+                "desc_completed=1,bytes_completed=64,desc_consumed=1,"
+                "bytes_consumed=64,desc_discarded=0,bytes_discarded=0,"
+                "resets=0,idle_ticks=2,dma_ticks=14",
+            ]) + "\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+        )
+        self.assertEqual(len(records), 7)
+        self.assertEqual(records[0]["measurements"]["reported_head_ticks"], 11)
+        self.assertEqual(records[1]["measurements"]["reported_forward_ticks"], 12)
+        self.assertEqual(records[2]["measurements"]["reported_epi_fma_ticks"], 4)
+        self.assertEqual(records[3]["measurements"]["reported_mamba_scan_ticks"], 7)
+        self.assertEqual(
+            records[4]["measurements"]["reported_attention_softmax_ticks"], 11
+        )
+        self.assertEqual(records[5]["measurements"]["pi_exposed_wait_ticks"], 13)
+        self.assertEqual(
+            records[5]["measurements"]["pi_dma_init_to_irq_sum_ticks"], 14
+        )
+        self.assertEqual(records[6]["measurements"]["pi_bytes_issued"], 64)
+
+
+class EvidenceIngestionTests(unittest.TestCase):
+    def test_ingest_preserves_timing_semantics_and_physical_profile(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        text = "\n".join([
+            "T64BENCH,START,ticks_per_sec=46875000",
+            "T64BENCH,SMOL_STEP,n=10,total_ticks=5000,dma_ticks=100,"
+            "rsp_ticks=250,epilogue_ticks=200,rom_bytes=1000",
+            "PI_FIELDS,pattern,traffic,block_bytes,sample,target_bytes,actual_bytes,"
+            "requests,sum_issue_to_observed_done_ticks,wall_ticks,exposed_ticks,"
+            "rsp_submit_to_drain_ticks,pi_service_rate_valid,"
+            "pi_service_rate_MB_s_milli,wall_rate_MB_s_milli,observed_min,"
+            "observed_median,observed_p95,observed_max,final_min,final_median,"
+            "final_p95,final_max,checksum_fnv1a32",
+            "PI_BLOCK,sequential,idle_vi,4096,0,1000,1000,1,400,500,50,300,1,0,0,"
+            "0,0,0,0,0,0,0,0,deadbeef",
+            "LAYER_ARCHETYPE,name=gated_ffn_i4,streamed_bytes=800,"
+            "pi_lower_ticks=600,pi_upper_ticks=650,rsp_ticks=700,"
+            "cpu_epilogue_ticks=300,wall_ticks=1200,overlap_mode=serial_baseline",
+            "PI_FRONTIER,index=1,lat=5,pwd=12,pgs=15,rls=2,bytes=1400800,"
+            "service_min_ticks=8633723,service_max_ticks=8633784",
+        ]) + "\n"
+        candidate_id = stable_id("candidate", "fixture", 1)
+        records = ingest_telemetry_text(
+            text,
+            profile=profile,
+            source_kind="physical",
+            capture_state="partial",
+            lineage={"candidate_id": candidate_id},
+        )
+        smol = records[0]
+        self.assertEqual(smol["source_kind"], "physical")
+        self.assertEqual(smol["clock_domain"], "physical_console_cp0_count")
+        self.assertEqual(smol["measurements"]["wall_ticks"], 5000)
+        self.assertEqual(smol["measurements"]["pi_bytes_issued"], 1000)
+        self.assertEqual(smol["measurements"]["pi_exposed_wait_ticks"], 100)
+        self.assertEqual(
+            smol["measurements"]["rsp_submit_to_observed_drain_ticks"], 250
+        )
+        self.assertEqual(smol["measurements"]["cpu_epilogue_ticks"], 200)
+        self.assertNotIn("component_sum_ticks", smol["measurements"])
+        self.assertEqual(smol["candidate_id"], candidate_id)
+        self.assertEqual(smol["capture_provenance"]["capture_state"], "partial")
+        self.assertEqual(
+            smol["hardware_profile_id"],
+            profile["hardware_profile"]["hardware_profile_id"],
+        )
+
+        pi_block, layer, frontier = records[1:]
+        self.assertEqual(pi_block["measurements"]["pi_exposed_wait_ticks"], 50)
+        self.assertEqual(
+            pi_block["measurements"]["pi_issue_to_observed_completion_ticks"],
+            400,
+        )
+        self.assertEqual(layer["measurements"]["wall_ticks"], 1200)
+        self.assertEqual(
+            layer["measurements"]["pi_issue_to_observed_completion_lower_ticks"],
+            600,
+        )
+        self.assertEqual(
+            layer["measurements"]["pi_issue_to_observed_completion_upper_ticks"],
+            650,
+        )
+        self.assertEqual(layer["raw_fields"]["overlap_mode"], "serial_baseline")
+        self.assertEqual(
+            frontier["hardware_profile_dimensions"]["pi_register_overrides"],
+            {"lat": 5, "pwd": 12, "pgs": 15, "rls": 2},
+        )
+        self.assertNotEqual(
+            frontier["hardware_profile_id"],
+            profile["hardware_profile"]["hardware_profile_id"],
+        )
+        self.assertEqual(records[0]["run_id"], records[-1]["run_id"])
+
+    def test_candidate_id_ignores_observed_timing_values(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        first, second = ingest_telemetry_text(
+            "\n".join([
+                "LAYER_ARCHETYPE,name=looped_depth_i4,mode=resident_once,"
+                "hidden=512,loops=4,issued_bytes=131072,wall_ticks=100,"
+                "scope=real_pi_real_rsp_recurrent_activation,status=passed",
+                "LAYER_ARCHETYPE,name=looped_depth_i4,mode=resident_once,"
+                "hidden=512,loops=4,issued_bytes=131072,wall_ticks=125,"
+                "scope=real_pi_real_rsp_recurrent_activation,status=passed",
+            ]) + "\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+        )
+        self.assertEqual(first["candidate_id"], second["candidate_id"])
+
+    def test_bundle_state_cannot_promote_a_partial_checkpoint(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "profile.json").write_text(json.dumps(profile))
+            (root / "telemetry.txt").write_text(
+                "T64BENCH,START,ticks_per_sec=46875000\n"
+                "T64BENCH,SMOL_STEP,n=1,total_ticks=10\n"
+            )
+            (root / "metadata.json").write_text("{}")
+            (root / "extractor.txt").write_text(
+                "validated T64HW02 partial checkpoint (RUN!)\n"
+            )
+            with self.assertRaisesRegex(ValueError, "conflicts with validated"):
+                ingest_capture_bundle(
+                    root / "telemetry.txt",
+                    root / "profile.json",
+                    source_kind="physical",
+                    capture_state="complete",
+                    output_path=root / "measurements.jsonl",
+                    metadata_path=root / "metadata.json",
+                )
+
+    def test_lineage_ids_are_validated_and_carried(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        lineage = {
+            "model_revision_id": stable_id("model_revision", "falcon-rev-a"),
+            "layout_id": stable_id("layout", "gate-projection-int4"),
+            "candidate_id": stable_id("candidate", "projection-map", 1),
+            "mapping_id": stable_id("mapping", "projection-map", 1),
+            "plan_node_id": stable_id("plan_node", "projection-map", "pi-0"),
+        }
+        record = ingest_telemetry_text(
+            "T64BENCH,SMOL_STEP,n=1,total_ticks=10\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+            lineage=lineage,
+        )[0]
+        for name, value in lineage.items():
+            self.assertEqual(record[name], value)
+        with self.assertRaisesRegex(ValueError, "stable ID string"):
+            ingest_telemetry_text(
+                "T64BENCH,SMOL_STEP,n=1,total_ticks=10\n",
+                profile=profile,
+                source_kind="physical",
+                capture_state="complete",
+                ticks_per_second=46_875_000,
+                lineage={"model_revision_id": 42},
+            )
+
+    def test_record_conforms_to_json_schema_when_jsonschema_is_available(self):
+        try:
+            import jsonschema
+        except ImportError:
+            self.skipTest("jsonschema is an optional Phase-1 dependency")
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        record = ingest_telemetry_text(
+            "T64BENCH,SMOL_STEP,n=1,total_ticks=10,dma_ticks=2,rom_bytes=16\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="partial",
+            ticks_per_second=46_875_000,
+        )[0]
+        schema = load_json(ROOT / "codesign/schemas/measurement_record.schema.json")
+        jsonschema.validate(record, schema)
+
+    def test_ingest_rejects_ares_data_with_physical_profile(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        with self.assertRaisesRegex(ValueError, "cannot use a 'physical'"):
+            ingest_telemetry_text(
+                "T64BENCH,SMOL_STEP,n=1,total_ticks=1\n",
+                profile=profile,
+                source_kind="ares",
+                capture_state="complete",
+                ticks_per_second=46_875_000,
+            )
 
 
 if __name__ == "__main__":
