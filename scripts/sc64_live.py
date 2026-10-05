@@ -414,7 +414,7 @@ def finish_ares_smoke(
                 break
             time.sleep(0.5)
     finally:
-        terminate_child(proc)
+        terminate_ares(proc)
     return reason
 
 
@@ -516,6 +516,24 @@ def terminate_child(proc: subprocess.Popen[str] | None) -> None:
         proc.wait(timeout=2)
 
 
+def terminate_ares(proc: subprocess.Popen[str] | None) -> None:
+    """Terminate and reap the full Ares process group started by this supervisor."""
+    if not proc or proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait(timeout=2)
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     port = choose_port(args.port)
     cp = deployer_cmd(port, ["info"], timeout=8)
@@ -541,18 +559,22 @@ def cmd_upload(args: argparse.Namespace) -> int:
         print(f"ares_pid={ares_proc.pid}")
         print(f"ares_log={ares_log}")
 
-    deploy_args = ["upload"]
-    if args.reboot:
-        deploy_args.append("--reboot")
-    deploy_args += ["--save-type", "sram", "--no-shadow", str(rom)]
-    cp = deployer_cmd(port, deploy_args, timeout=args.timeout)
-    print_cp(cp)
+    try:
+        deploy_args = ["upload"]
+        if args.reboot:
+            deploy_args.append("--reboot")
+        deploy_args += ["--save-type", "sram", "--no-shadow", str(rom)]
+        cp = deployer_cmd(port, deploy_args, timeout=args.timeout)
+        print_cp(cp)
 
-    if ares_proc and ares_log:
-        print(f"ares_smoke={ares_smoke_state(ares_proc, ares_log)}")
-        reason = finish_ares_smoke(ares_proc, ares_log, args.ares_timeout)
-        print(f"ares_cleanup={reason}; process_reaped=1")
-    return cp.returncode
+        if ares_proc and ares_log:
+            print(f"ares_smoke={ares_smoke_state(ares_proc, ares_log)}")
+            reason = finish_ares_smoke(ares_proc, ares_log, args.ares_timeout)
+            print(f"ares_cleanup={reason}; process_reaped=1")
+        return cp.returncode
+    finally:
+        # A deployer timeout/error must never leave the Ares preflight running.
+        terminate_ares(ares_proc)
 
 
 def cmd_capture(args: argparse.Namespace) -> int:
