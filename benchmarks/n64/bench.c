@@ -227,6 +227,20 @@ static bool t64_apply_bench_pi_profile(void)
     return ok;
 }
 
+static uint32_t t64_read_cp0_prid(void)
+{
+    uint32_t value;
+    __asm__ volatile("mfc0 %0,$15" : "=r"(value));
+    return value;
+}
+
+static uint32_t t64_read_cp1_fcr0(void)
+{
+    uint32_t value;
+    __asm__ volatile("cfc1 %0,$0" : "=r"(value));
+    return value;
+}
+
 static void t64_log_bench_runtime_profile(void)
 {
     uint32_t lat = T64_BENCH_PI_LAT_REG & 0xFFu;
@@ -238,15 +252,22 @@ static void t64_log_bench_runtime_profile(void)
     uint32_t ri_select = T64_BENCH_RI_SELECT_REG;
     uint32_t ri_refresh = T64_BENCH_RI_REFRESH_REG;
     uint32_t ri_latency = T64_BENCH_RI_LATENCY_REG;
+    uint32_t cp0_prid = t64_read_cp0_prid();
+    uint32_t cp1_fcr0 = t64_read_cp1_fcr0();
     t64_hwtelemetry_logf(
-        "META,hardware_profile_capture=runtime_registers_v1,"
+        "META,hardware_profile_capture=runtime_registers_v2,"
         "dom1_lat=%" PRIu32 ",dom1_pwd=%" PRIu32
         ",dom1_pgs=%" PRIu32 ",dom1_rls=%" PRIu32
         ",ri_mode=0x%08" PRIx32 ",ri_config=0x%08" PRIx32
         ",ri_select=0x%08" PRIx32 ",ri_refresh=0x%08" PRIx32
-        ",ri_latency=0x%08" PRIx32 "\n",
+        ",ri_latency=0x%08" PRIx32
+        ",cp0_prid=0x%08" PRIx32 ",cp1_fcr0=0x%08" PRIx32
+        ",count_clock_domain=cp0_count"
+        ",count_rate_source=nominal_unverified"
+        ",count_nominal_ticks_per_second=%" PRIu32
+        ",count_calibration_id=none\n",
         lat, pwd, pgs, rls, ri_mode, ri_config, ri_select, ri_refresh,
-        ri_latency);
+        ri_latency, cp0_prid, cp1_fcr0, (uint32_t)TICKS_PER_SECOND);
 }
 #endif
 

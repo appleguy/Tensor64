@@ -332,9 +332,11 @@ _Last reconciled: 2026-10-05._
   a complete physical terminal payload, and the host extractor now recognizes
   it as a first-class falcon_hardware_verify evidence kind without assigning a
   fake component-suite schema.
-  Raw Count preservation exists in several newer records but is not yet a
-  universal evidence contract, and external Count-rate calibration remains
-  outstanding.
+  Runtime hardware-profile v2 now captures CP0 PRId, CP1 FCR0, the CP0 Count
+  clock domain, and an explicit nominal-unverified Count-rate/calibration slot
+  alongside PI/RI registers. Existing v1 captures remain readable. Raw Count
+  preservation is not yet universal across every suite, and external Count-rate
+  calibration remains outstanding.
 - Stage 1: **strong but not yet fundamental enough**. PI frontier/timing work,
   CPU cache working-set curves, SP-DMA size curves, RSP synchronization floor,
   shared-RDRAM contention curves, and PI/SP overlap measurements exist.
@@ -411,6 +413,14 @@ _Last reconciled: 2026-10-05._
   `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
   The remaining clean 38/38 physical Stage-4 completion is still open; this
   archive intentionally records the incomplete state.
+- **Physical hardware identity and Count provenance advanced to runtime profile
+  v2.** New physical-capable calibration ROMs read CP0 PRId and CP1 FCR0
+  directly with mfc0 c0_prid / cfc1 c1_fir outside timed sections, bind them
+  into the effective hardware profile, and label the compile-time Count rate as
+  nominal_unverified with count_calibration_id=none. Historical v1 captures
+  remain supported. An Ares control-flow check also exposed an existing
+  schema-17 RSP-GEMV output-buffer cache-alignment assertion; that blocker is
+  deliberately recorded here and will be fixed in a separate checkpoint.
 - **Research-driven hardware hypotheses were promoted into the ladder.** The
   SC64 2 KiB source-row mapping, 8-byte FIFO scale, independent libdragon
   RDRAM-`0x800` destination-edge issue, raw-Count requirement, and separation
@@ -430,10 +440,12 @@ negative results.
    run is preserved as a self-contained repository capture bundle. Keep this
    evidence path covered as the payload evolves and add repeatability runs after
    the lower-level calibration work below advances.
-2. **Universalize raw Count provenance.** Ensure new physical PI, CPU, RSP, and
-   mapped-event records preserve raw start/end/delta values and clock-domain
-   identity. Add CP0 PRId/FCR0 and an explicit external Count-calibration slot
-   to the hardware profile. Derived seconds must name the calibration/profile.
+2. **Universalize raw Count provenance.** Runtime hardware-profile v2 now
+   records CP0 PRId/FCR0 and an explicit Count clock/rate/calibration slot, with
+   the current compile-time rate labeled nominal_unverified. Next ensure every
+   new physical PI, CPU, RSP, and mapped-event record preserves raw
+   start/end/delta values, then add an external Count calibration artifact/ID.
+   Derived seconds must name the calibration/profile.
 3. **Add the PI correctness micro-suite before chasing more throughput.** Use
    deterministic fixtures, strong hashes/byte verification, and guard regions.
    Implement the independent RDRAM `0x800` destination-edge matrix without

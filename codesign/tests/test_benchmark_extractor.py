@@ -15,13 +15,31 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(EXTRACTOR)
 
 
-def schema17_payload(*, include_overlap: bool = False, duplicate_sample: bool = False) -> bytes:
+def schema17_payload(
+    *,
+    include_overlap: bool = False,
+    duplicate_sample: bool = False,
+    runtime_profile_v2: bool = False,
+) -> bytes:
     overlap_flag = 1 if include_overlap else 0
     rows = [
         f"META,schema=17,kind=co_design_calibration,resource_overlap={overlap_flag}",
-        "META,hardware_profile_capture=runtime_registers_v1,dom1_lat=5,"
-        "dom1_pwd=12,dom1_pgs=15,dom1_rls=2,ri_mode=0x1,ri_config=0x2,"
-        "ri_select=0x3,ri_refresh=0x4,ri_latency=0x5",
+        (
+            "META,hardware_profile_capture="
+            + ("runtime_registers_v2" if runtime_profile_v2 else "runtime_registers_v1")
+            + ",dom1_lat=5,dom1_pwd=12,dom1_pgs=15,dom1_rls=2,"
+            "ri_mode=0x1,ri_config=0x2,ri_select=0x3,ri_refresh=0x4,"
+            "ri_latency=0x5"
+            + (
+                ",cp0_prid=0x00000b22,cp1_fcr0=0x00000511,"
+                "count_clock_domain=cp0_count,"
+                "count_rate_source=nominal_unverified,"
+                "count_nominal_ticks_per_second=46875000,"
+                "count_calibration_id=none"
+                if runtime_profile_v2
+                else ""
+            )
+        ),
         "STATUS,cost_primitives,passed",
     ]
     for event_kind, (feature_kind, duration_semantics) in (
@@ -137,6 +155,21 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         )
         self.assertEqual(schema, 17)
         self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 48)
+
+    def test_complete_cost_primitive_v2_profile_validates(self):
+        _text, schema = EXTRACTOR.parse_payload(
+            schema17_payload(runtime_profile_v2=True), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 17)
+
+    def test_v2_nominal_rate_rejects_non_none_calibration_id(self):
+        payload = schema17_payload(runtime_profile_v2=True).decode("utf-8").replace(
+            "count_calibration_id=none",
+            "count_calibration_id=t64:count_calibration:v1:0123456789abcdef01234567",
+            1,
+        ).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "calibration_id=none"):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
 
     def test_combined_overlap_and_cost_payload_validates(self):
         _text, schema = EXTRACTOR.parse_payload(

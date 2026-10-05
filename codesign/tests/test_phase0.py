@@ -407,6 +407,79 @@ class TelemetryTests(unittest.TestCase):
         )
         self.assertEqual(record["raw_fields"]["ri_latency"], "5")
 
+    def test_runtime_profile_v2_binds_cpu_and_count_provenance(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        text = (
+            "META,schema=17,ticks_per_sec=46875000,"
+            "hardware_profile_capture=runtime_registers_v2,"
+            "dom1_lat=5,dom1_pwd=12,dom1_pgs=15,dom1_rls=2,"
+            "ri_mode=1,ri_config=2,ri_select=3,ri_refresh=4,ri_latency=5,"
+            "cp0_prid=0x00000b22,cp1_fcr0=0x00000511,"
+            "count_clock_domain=cp0_count,"
+            "count_rate_source=nominal_unverified,"
+            "count_nominal_ticks_per_second=46875000,"
+            "count_calibration_id=none\n"
+            "T64BENCH,COST_PRIMITIVE,event_kind=CPU_AFFINE_EPILOGUE,"
+            "feature_kind=bytes_rw,feature_value=384,duration_lower_ticks=99,"
+            "duration_upper_ticks=101,duration_semantics=cpu_elapsed,sample=0\n"
+        )
+        records = ingest_telemetry_text(
+            text,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+        )
+        dimensions = records[0]["hardware_profile_dimensions"]
+        self.assertEqual(
+            dimensions["cpu_identity"],
+            {"cp0_prid": 0x00000B22, "cp1_fcr0": 0x00000511},
+        )
+        self.assertEqual(
+            dimensions["count_clock_provenance"],
+            {
+                "clock_domain": "cp0_count",
+                "rate_source": "nominal_unverified",
+                "nominal_ticks_per_second": 46875000,
+                "calibration_id": "none",
+            },
+        )
+        self.assertEqual(
+            records[0]["raw_fields"]["hardware_profile_capture"],
+            "runtime_registers_v2",
+        )
+        self.assertEqual(
+            dimensions["profile_binding_status"],
+            "runtime_captured",
+        )
+
+    def test_runtime_profile_v2_rejects_unbound_nominal_calibration(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        text = (
+            "META,schema=17,ticks_per_sec=46875000,"
+            "hardware_profile_capture=runtime_registers_v2,"
+            "dom1_lat=5,dom1_pwd=12,dom1_pgs=15,dom1_rls=2,"
+            "ri_mode=1,ri_config=2,ri_select=3,ri_refresh=4,ri_latency=5,"
+            "cp0_prid=0x00000b22,cp1_fcr0=0x00000511,"
+            "count_clock_domain=cp0_count,"
+            "count_rate_source=nominal_unverified,"
+            "count_nominal_ticks_per_second=46875000,"
+            "count_calibration_id=t64:count_calibration:v1:0123456789abcdef01234567\n"
+            "T64BENCH,COST_PRIMITIVE,event_kind=CPU_AFFINE_EPILOGUE,"
+            "feature_kind=bytes_rw,feature_value=384,duration_lower_ticks=99,"
+            "duration_upper_ticks=101,duration_semantics=cpu_elapsed,sample=0\n"
+        )
+        with self.assertRaisesRegex(ValueError, "calibration_id=none"):
+            ingest_telemetry_text(
+                text,
+                profile=profile,
+                source_kind="physical",
+                capture_state="complete",
+            )
+
     def test_incomplete_runtime_profile_meta_does_not_bind_physical_profile(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"
