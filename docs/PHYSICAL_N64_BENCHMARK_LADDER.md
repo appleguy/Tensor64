@@ -474,6 +474,15 @@ _Last reconciled: 2026-10-05._
   Count values and a runtime-bound hardware-profile ID. The exact ROM/ELF/SRAM
   bundle is archived as
   20261005-150045--0700-cost-primitives-schema17-profile-v2-pi5-7-15-1.
+- **External CP0 Count calibration gained an explicit measurement path.** A new
+  idle-only SC64 AUX command returns raw CP0 Count, while the host
+  count-calibrate workflow brackets each probe with monotonic_ns, unwraps
+  the 32-bit counter, fits ticks/second, and emits conservative lower/upper
+  bounds from endpoint AUX RTT uncertainty plus a stable calibration ID. The
+  command is deliberately marked unsafe during timed PI work because Tensor64
+  AUX recovery can abort/reset an in-flight PI transaction. Physical
+  calibration is still pending; the existing 46,875,000 value remains
+  nominal_unverified.
 - **Physical hardware identity and Count provenance advanced to runtime profile
   v2.** New physical-capable calibration ROMs read CP0 PRId and CP1 FCR0
   directly with mfc0 c0_prid / cfc1 c1_fir outside timed sections, bind them
@@ -504,11 +513,14 @@ negative results.
    the lower-level calibration work below advances.
 2. **Universalize raw Count provenance.** Runtime hardware-profile v2 records
    CP0 PRId/FCR0 and an explicit Count clock/rate/calibration slot, and the
-   evidence layer now derives a typed wrap-safe counter_interval from raw
-   endpoints. Require every new PI/CPU/RSP/mapped-event suite to emit those
-   endpoints, retrofit the older high-value suites as they are touched, then add
-   the external Count calibration artifact/ID. Derived seconds must name the
-   calibration/profile.
+   evidence layer derives a typed wrap-safe counter_interval from raw endpoints.
+   The guest AUX protocol now exposes raw CP0 Count on demand and
+   sc64_live.py count-calibrate fits it against the host monotonic clock over
+   a long idle interval, preserving per-probe RTTs, conservative rate bounds,
+   and a stable t64:count_calibration:v1:* artifact ID. Physically run and
+   archive that calibration before replacing nominal_unverified; meanwhile
+   require every new PI/CPU/RSP/mapped-event suite to retain raw endpoints and
+   retrofit older high-value suites as they are touched.
 3. **Physically validate and extend the PI correctness micro-suite before
    chasing more throughput.** Schema-18 revision 1 now implements the independent
    RDRAM 0x800 destination-edge matrix with deterministic reference DMA,

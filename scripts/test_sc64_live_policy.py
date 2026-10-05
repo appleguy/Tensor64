@@ -36,6 +36,62 @@ class ProgressPacketTests(unittest.TestCase):
         self.assertIsNone(SC64.aux_progress_sequence(0x54364152))
 
 
+class CountCalibrationTests(unittest.TestCase):
+    def test_unwrap_u32_count_wrap(self):
+        values = [0xFFFFFF00, 0x00000020, 0x00000100]
+        self.assertEqual(
+            SC64._unwrap_u32_counts(values),
+            [0xFFFFFF00, 0x100000020, 0x100000100],
+        )
+
+    def test_fit_exact_synthetic_rate(self):
+        rate = 46_875_000
+        base_count = 0xF0000000
+        base_ns = 1_000_000_000_000
+        samples = []
+        for i in range(5):
+            midpoint = base_ns + i * 2_000_000_000
+            rtt = 2_000_000
+            count = (base_count + i * rate * 2) & 0xFFFFFFFF
+            samples.append({
+                "count": count,
+                "host_start_ns": midpoint - rtt // 2,
+                "host_end_ns": midpoint + rtt // 2,
+            })
+        fit = SC64.fit_count_calibration(samples)
+        self.assertAlmostEqual(fit["ticks_per_second_estimate"], rate, places=5)
+        self.assertLess(
+            fit["ticks_per_second_lower_bound"], rate
+        )
+        self.assertGreater(
+            fit["ticks_per_second_upper_bound"], rate
+        )
+
+    def test_artifact_id_is_stable(self):
+        samples = [
+            {"count": 100, "host_start_ns": 0, "host_end_ns": 1_000_000},
+            {
+                "count": 46_875_100,
+                "host_start_ns": 999_500_000,
+                "host_end_ns": 1_000_500_000,
+            },
+            {
+                "count": 93_750_100,
+                "host_start_ns": 1_999_500_000,
+                "host_end_ns": 2_000_500_000,
+            },
+        ]
+        a = SC64.count_calibration_artifact(samples, serial_device="/dev/test")
+        b = SC64.count_calibration_artifact(samples, serial_device="/dev/test")
+        self.assertEqual(a["count_calibration_id"], b["count_calibration_id"])
+        c = SC64.count_calibration_artifact(samples, serial_device="/dev/other")
+        self.assertEqual(a["count_calibration_id"], c["count_calibration_id"])
+        self.assertRegex(
+            a["count_calibration_id"],
+            r"^t64:count_calibration:v1:[0-9a-f]{24}$",
+        )
+
+
 class RecoveryPolicyTests(unittest.TestCase):
     def classify(self, usb, aux, last):
         return SC64.recovery_recommendation(usb, aux, last)[0]
