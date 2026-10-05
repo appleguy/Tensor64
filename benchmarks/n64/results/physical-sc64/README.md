@@ -1,9 +1,29 @@
 # Physical SC64 capture archive
 
 Each timestamped directory contains the original 32 KiB `telemetry.sav`, its
-extractor output, SC64 command logs, host metadata, and the ROM/ELF paths used
-to interpret the capture. Preserve raw images when adding a new parser or
-schema; a salvage-only report does not validate the text payload.
+extractor output, SC64 command logs, and host metadata. New captures copy any
+ROM and ELF supplied to `scripts/sc64_capture.py`; `metadata.json` records both
+the source path and retained copy path, size, and SHA-256. Older bundles may
+record only the source paths and hashes. Preserve raw images when adding a new
+parser or schema; a salvage-only report does not validate the text payload.
+Runtime hardware-profile registers remain in the telemetry record and are
+normalized separately by the co-design evidence ingester.
+
+For the selectable co-design calibration ROM, finish the chosen suite and
+ensure its telemetry is durable before invoking the capture tool. Capture each
+mode separately and pass the exact ROM, ELF, and build flags, for example:
+
+```sh
+python3 scripts/sc64_capture.py \
+  --label codesign-cost-primitives \
+  --rom benchmarks/n64/codesign_calibration.z64 \
+  --elf /tmp/t64codesigncalbuild/codesign_calibration.elf \
+  --build-flags 'MODEL_HARDWARE_TELEMETRY=1 MODEL_RESOURCE_OVERLAP=1 MODEL_COST_PRIMITIVES=1'
+```
+
+Use a separate label for the resource-overlap selection. The ROM embeds the
+runtime PI/RI register snapshot; keep its `META` row with the corresponding
+capture so the evidence ingester can bind the physical profile.
 
 ## 2026-10-05 v1.10 PI qualification
 
