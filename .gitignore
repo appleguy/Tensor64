@@ -22,3 +22,5 @@
 /benchmarks/n64/native_falcon
 /data/*.t64f
 
+# Generated SummerCart64 payloads (ROMs, tools, firmware, and menu image)
+/dist/
