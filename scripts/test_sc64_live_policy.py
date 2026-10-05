@@ -19,6 +19,8 @@ class ProgressPacketTests(unittest.TestCase):
     def test_non_progress_aux_values_are_ignored(self):
         self.assertIsNone(SC64.aux_progress_sequence(SC64.AUX_PING))
         self.assertIsNone(SC64.aux_progress_sequence(SC64.AUX_REBOOT))
+        self.assertIsNone(SC64.aux_progress_sequence(SC64.AUX_PROGRESS_DONE))
+        self.assertIsNone(SC64.aux_progress_sequence(SC64.AUX_PROGRESS_INCOMPLETE))
         self.assertIsNone(SC64.aux_progress_sequence(0x54364152))
 
 
