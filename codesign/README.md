@@ -34,6 +34,8 @@ following concepts. New code must preserve these distinctions.
 | SMOL_STEP.rsp_ticks | CPU-observed RSP/GEMV submit-through-wait latency accumulated by the decoder; includes queue/DMA/observation overhead. | An isolated RSP hardware cycle counter. |
 | epilogue_ticks / cpu_epilogue_ticks | CPU interval for the projection epilogue represented by that benchmark. | An independently additive wall-time component. |
 | Stage-5 wall_ticks | End-to-end interval around the composed archetype case. | Sum of PI + RSP + CPU component timers. |
+| MAPPED_EVENT / COST_PRIMITIVE trace_start_ticks / trace_end_ticks | Exact event interval offsets within the run-relative trace epoch; raw CP0 start/end counters are retained beside them. | A value inferred from duration bounds, event order, or approximate timestamps. |
+| MAPPED_EVENT / COST_PRIMITIVE trace_uncertainty_ticks | Explicit uncertainty bound for the recorded event interval, when supplied. | Zero uncertainty when the field is absent. |
 | Stage-5 pi_lower_ticks / pi_upper_ticks | Lower/upper issue-to-completion brackets accumulated by the archetype PI helper. | Exposed wait. |
 | SMOL_PREFILL_HEAD.head_ticks / SMOL_STEP_SPLIT.fwd,head | Separately emitted head and forward/head intervals. | A reason to replace the recorded total wall interval. |
 | FINE_PI.wait | Accumulated CPU-visible blocked wait while acquiring streamed slabs. | Total PI DMA service. |
@@ -78,9 +80,11 @@ PYTHONPATH=codesign python3 -m tensor64_codesign.evidence \
 For a partial checkpoint, pass `--capture-state partial`; extraction success
 does not promote a partial benchmark run to complete evidence.
 Pass `--lineage path/to/ids.json` when a capture can be tied to stable
-`model_revision_id`, `layout_id`, `candidate_id`, `mapping_id`, or
-`plan_node_id` values. Missing lineage remains missing; ROM or capture hashes
-are not substituted for semantic model or layout identity.
+`model_revision_id`, `semantic_op_id`, `layout_id`, `candidate_id`,
+`mapping_id`, `kernel_id`, or `plan_node_id` values. Stable IDs printed on an
+individual telemetry row are validated and carried onto that row automatically.
+Missing lineage remains missing; ROM or capture hashes are not substituted for
+semantic model or layout identity.
 
 ### Existing evidence reused by this stack
 
@@ -298,6 +302,49 @@ candidate comparisons remain unresolved until physical contention evidence has
 validated the policy. The interval reflects fit residuals and CP0 bounds only;
 it does not include this model discrepancy.
 
+## Phase 5: Perfetto traces and exact physical correlation
+
+`tensor64_codesign.perfetto` exports a scheduler prediction and optional
+normalized observations to Perfetto-openable Chrome Trace Event JSON. It creates
+separate prediction, physical-run, and Ares-run processes, with CPU/RSP/PI/SP
+resource tracks, resource occupancy counters, and data/control dependency
+flows. Stable workload, mapping, plan-node, profile, calibration, and run IDs
+are trace annotations.
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.perfetto \
+  --plan eval_outputs/falcon-gate-chakra/<candidate-id>/plan.json \
+  --prediction eval_outputs/falcon-gate-prediction.json \
+  --records eval_outputs/physical-measurements.jsonl \
+  --output eval_outputs/falcon-gate.perfetto.json
+```
+
+The trace uses the standard Chrome JSON event format accepted by the Perfetto
+UI and Trace Processor ([format and importer behavior](https://perfetto.dev/docs/getting-started/other-formats)).
+Its `ts`/`dur` values are microseconds rounded to 1 ns display precision;
+exact predicted CP0-equivalent ticks and measured raw CP0 counters remain in
+event arguments. Prediction events are tagged `ANALYTICAL_PREDICTION`, physical
+events `PHYSICAL_MEASUREMENT`, and Ares events `EMULATOR_OBSERVATION`.
+
+An observed candidate event should be emitted as a `T64BENCH/MAPPED_EVENT`
+record and carries the stable `plan_node_id` plus full
+model/operator/layout/candidate/mapping/kernel lineage. It also needs exact
+`trace_start_ticks` and `trace_end_ticks` offsets from the candidate-run trace
+epoch plus `raw_start_counter` and `raw_end_counter`. The normalized offsets
+establish relative placement; the original counter readings remain attached.
+Direct isolated `COST_PRIMITIVE` rows remain calibration evidence and are not
+treated as a mapped-candidate run. A physical observation must use the same
+runtime-bound hardware profile and calibration revision as the prediction.
+Ares profile IDs stay separate. Rows without `plan_node_id` are counted and
+left out of the overlay; a row with a plan-node ID but no explicit timing
+interval is rejected. The exporter never joins by event name or approximate
+timestamp.
+
+The target benchmark must emit these fields outside timed-window formatting
+and logging work. Existing aggregate timing records without plan-node identity
+remain valid evidence, but cannot be placed onto mapped-plan tracks by
+guesswork.
+
 ## Tests
 
 Run:
@@ -308,5 +355,5 @@ The tests cover stable-ID determinism, manifest invariants, layout accounting,
 Ares/physical profile separation, telemetry timing semantics, projection
 round-tripping, Timeloop candidate accounting, Chakra protobuf round-tripping,
 plan DAG/resource/buffer validation, direct-primitive calibration provenance,
-provisional scheduling/ranking, and the prohibition on bytes/exposed-wait PI
-throughput.
+provisional scheduling/ranking, the prohibition on bytes/exposed-wait PI
+throughput, and Perfetto export/correlation by stable plan-node identity.

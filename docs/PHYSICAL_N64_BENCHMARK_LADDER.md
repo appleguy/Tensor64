@@ -245,9 +245,12 @@ and normalized co-design evidence can be correlated directly.
   physical measurements and cross-archetype calibration are still needed.
 - Stage 6: **infrastructure underway**. Tensor64 can emit timing-free Chakra
   execution plans for mapped candidates and now has provenance-bound physical
-  primitive calibration plus a resource-constrained scheduler/predictor.
-  Predictions remain unavailable until every required plan event has complete,
-  profile-bound physical calibration evidence.
+  primitive calibration, a resource-constrained scheduler/predictor, and a
+  host-side Perfetto exporter. Prediction/observation joins are keyed by stable
+  plan-node IDs; physical overlays remain pending mapped-event captures with
+  exact CP0 intervals and runtime-bound profile provenance. Predictions remain
+  unavailable until every required plan event has complete, profile-bound
+  physical calibration evidence.
 - Stages 7–10: partial Falcon-specific evidence exists, but the general
   cross-architecture validation, end-to-end, robustness, and final
   architecture-decision loops remain future work.
@@ -261,8 +264,10 @@ and normalized co-design evidence can be correlated directly.
    with additional bounded CPU/RSP/PI/SP overlap combinations without growing
    the already-full schema-2 telemetry payload.
 3. Collect direct COST_PRIMITIVE physical samples across at least two feature
-   sizes and three observations per event kind, with exact kernel identity,
-   runtime-bound hardware profile, and complete capture provenance.
+   sizes and three observations per event kind, with exact event/kernel
+   identity, runtime-bound hardware profile, and complete capture provenance.
+   Preserve isolated primitive baselines separately from mixed-overlap rows.
+   Keep component timings distinct from each case's elapsed wall interval.
 4. Fit the physical cost calibration and use the Chakra scheduler to predict
    candidate wall-time intervals, resource occupancy, and critical paths.
    Keep prediction artifacts separate from the timing-free Chakra plan.
@@ -273,3 +278,15 @@ and normalized co-design evidence can be correlated directly.
 6. Promote only candidates whose physical intervals and composed-layer
    validation remain competitive into Stage-6 trace-faithful simulation and
    later partial-model/end-to-end testing.
+
+For Phase-5 Perfetto correlation, the next mapped-candidate ROM/capture path
+must emit a `T64BENCH/MAPPED_EVENT` row for each mapped plan event and preserve
+these stable IDs on each row: model revision, semantic operator, deployed
+layout, candidate, mapping, kernel, and `plan_node_id`. Emit the event kind,
+exact `raw_start_counter` / `raw_end_counter`, and
+`trace_start_ticks` / `trace_end_ticks` offsets from a declared per-run CP0
+epoch, plus the CP0 tick frequency. Preserve the raw counters when exporting
+normalized evidence. Join observations only by `plan_node_id`; do not infer a
+join from labels or nearby timestamps. Keep formatting, persistence, and host
+capture work outside the measured interval. Ares rows retain Ares profile and
+clock-domain labels and never enter physical primitive fits.

@@ -238,6 +238,66 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(rec.values["rsp_sync_observed_ticks"], 41)
         self.assertNotIn("rsp_submit_to_observed_drain_ticks", rec.values)
 
+    def test_cost_primitive_trace_interval_and_stable_lineage_are_preserved(self):
+        ids = {
+            "model_revision_id": stable_id("model_revision", "phase5"),
+            "semantic_op_id": stable_id("semantic_op", "phase5"),
+            "layout_id": stable_id("layout", "phase5"),
+            "candidate_id": stable_id("candidate", "phase5"),
+            "mapping_id": stable_id("mapping", "phase5"),
+            "kernel_id": stable_id("kernel", "phase5"),
+            "plan_node_id": stable_id("plan_node", "phase5"),
+        }
+        fields = ",".join(f"{key}={value}" for key, value in ids.items())
+        row = (
+            "T64BENCH,COST_PRIMITIVE,event_kind=CPU_AFFINE_EPILOGUE,"
+            "feature_kind=bytes_rw,duration_semantics=cpu_elapsed,"
+            "feature_value=64,duration_lower_ticks=99,duration_upper_ticks=101,"
+            "trace_start_ticks=200,trace_end_ticks=300,"
+            "raw_start_counter=1200,raw_end_counter=1300," + fields
+        )
+        normalized = normalize_telemetry_line(row, source_kind="physical")
+        self.assertEqual(normalized.values["trace_start_ticks"], 200)
+        self.assertEqual(normalized.values["trace_end_ticks"], 300)
+        self.assertEqual(normalized.raw_fields["raw_start_counter"], "1200")
+
+        profile = load_json(ROOT / "codesign/configs/hardware/physical-safe-template.json")
+        records = ingest_telemetry_text(
+            row,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+        )
+        self.assertEqual(len(records), 1)
+        for key, value in ids.items():
+            self.assertEqual(records[0][key], value)
+
+        mapped_row = (
+            "T64BENCH,MAPPED_EVENT,event_kind=CPU_AFFINE_EPILOGUE,resource_id=cpu,"
+            "trace_start_ticks=400,trace_end_ticks=500,"
+            "raw_start_counter=1400,raw_end_counter=1500," + fields
+        )
+        mapped_record = ingest_telemetry_text(
+            mapped_row,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+        )[0]
+        self.assertEqual(mapped_record["tag"], "T64BENCH/MAPPED_EVENT")
+        self.assertEqual(mapped_record["measurements"]["trace_start_ticks"], 400)
+        self.assertEqual(mapped_record["measurements"]["trace_end_ticks"], 500)
+        self.assertEqual(mapped_record["plan_node_id"], ids["plan_node_id"])
+        try:
+            import jsonschema
+        except ModuleNotFoundError:
+            return
+        jsonschema.validate(
+            mapped_record,
+            load_json(ROOT / "codesign/schemas/measurement_record.schema.json"),
+        )
+
     def test_sp_dma_and_rsp_compute_are_normalized(self):
         sp = normalize_telemetry_line(
             "SP_DMA,direction=rdram_to_dmem,bytes=2048,sample=2,sp_ticks=77",

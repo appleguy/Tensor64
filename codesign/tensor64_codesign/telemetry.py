@@ -275,6 +275,11 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
         out["overlap_efficiency_milli"] = _parse_int(
             raw["overlap_efficiency_milli"]
         )
+    for trace_field in (
+        "trace_start_ticks", "trace_end_ticks", "trace_uncertainty_ticks"
+    ):
+        if trace_field in raw:
+            out[trace_field] = _parse_int(raw[trace_field])
     # Keep other source-reported timers and byte counts visible without
     # assigning them additive meaning. They may overlap the wall interval or
     # another component. raw_fields remains the lossless source record.
@@ -290,6 +295,7 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
         "desc_issued", "bytes_issued", "desc_completed", "bytes_completed",
         "desc_consumed", "bytes_consumed", "desc_discarded", "bytes_discarded",
         "resets", "idle_ticks",
+        "trace_start_ticks", "trace_end_ticks", "trace_uncertainty_ticks",
     }
     if tag == "T64BENCH/FINE_EPI":
         normalized_aliases.update({"inval", "dots", "meta", "fma", "store"})
