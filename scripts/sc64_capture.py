@@ -45,12 +45,40 @@ def repo_guard() -> None:
         )
 
 
+def resolve_command_path(path: pathlib.Path) -> pathlib.Path:
+    """Resolve command paths with the same base directory used by run()."""
+    expanded = path.expanduser()
+    return expanded.resolve() if expanded.is_absolute() else (ROOT / expanded).resolve()
+
+
 def is_repo_path(path: pathlib.Path) -> bool:
     try:
         path.expanduser().resolve().relative_to(ROOT)
         return True
     except ValueError:
         return False
+
+
+def preflight_capture_tools(
+    deployer: pathlib.Path, extractor: pathlib.Path
+) -> tuple[pathlib.Path, pathlib.Path]:
+    """Resolve and validate capture tools before an evidence directory exists."""
+    resolved_deployer = resolve_command_path(deployer)
+    resolved_extractor = resolve_command_path(extractor)
+
+    guard_repo_path(resolved_deployer)
+    if not resolved_deployer.is_file():
+        raise RuntimeError(f"SC64 deployer is not a regular file: {resolved_deployer}")
+    if not os.access(resolved_deployer, os.X_OK):
+        raise RuntimeError(f"SC64 deployer is not executable: {resolved_deployer}")
+
+    guard_repo_path(resolved_extractor)
+    if not resolved_extractor.is_file():
+        raise RuntimeError(f"telemetry extractor is not a regular file: {resolved_extractor}")
+    if not os.access(resolved_extractor, os.R_OK):
+        raise RuntimeError(f"telemetry extractor is not readable: {resolved_extractor}")
+
+    return resolved_deployer, resolved_extractor
 
 
 def guard_repo_path(path: pathlib.Path) -> None:
@@ -178,6 +206,7 @@ def main() -> int:
     # main-only guard used by the physical-development workflow.
     try:
         repo_guard()
+        deployer, extractor = preflight_capture_tools(args.deployer, args.extractor)
         sc64_lock = acquire_sc64_lock("capture")
     except (RuntimeError, SC64LockError) as exc:
         sys.stderr.write(str(exc) + "\n")
@@ -189,13 +218,13 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=False)
 
     commands: dict[str, subprocess.CompletedProcess[str]] = {}
-    deployer_repo = is_repo_path(args.deployer)
+    deployer_repo = is_repo_path(deployer)
     commands["sc64-list"] = repo_run(
-        [str(args.deployer), "list"], repo_op=deployer_repo)
+        [str(deployer), "list"], repo_op=deployer_repo)
     commands["sc64-info-before"] = repo_run(
-        [str(args.deployer), "info"], repo_op=deployer_repo)
+        [str(deployer), "info"], repo_op=deployer_repo)
     commands["sc64deployer-version"] = repo_run(
-        [str(args.deployer), "--version"], repo_op=deployer_repo)
+        [str(deployer), "--version"], repo_op=deployer_repo)
     commands["git-head"] = repo_run(["git", "rev-parse", "HEAD"])
     commands["git-status"] = repo_run(["git", "status", "--porcelain=v1", "--branch"])
     commands["git-diff-stat"] = repo_run(["git", "diff", "--stat"])
@@ -207,7 +236,7 @@ def main() -> int:
 
     raw = out / "telemetry.sav"
     download = repo_run(
-        [str(args.deployer), "download", "save", str(raw)],
+        [str(deployer), "download", "save", str(raw)],
         repo_op=deployer_repo or is_repo_path(raw),
     )
     write_process(out / "sc64-download-save.txt", download)
@@ -218,17 +247,17 @@ def main() -> int:
     if download.returncode == 0 and raw.exists():
         extract = repo_run([
             sys.executable,
-            str(args.extractor),
+            str(extractor),
             str(raw),
             "--allow-partial",
             "-o",
             str(telemetry),
-        ], repo_op=is_repo_path(args.extractor) or is_repo_path(raw)
+        ], repo_op=is_repo_path(extractor) or is_repo_path(raw)
             or is_repo_path(telemetry))
         write_process(out / "extractor.txt", extract)
 
     info_after = repo_run(
-        [str(args.deployer), "info"], repo_op=deployer_repo)
+        [str(deployer), "info"], repo_op=deployer_repo)
     write_process(out / "sc64-info-after.txt", info_after)
 
     artifacts: dict[str, dict[str, object]] = {}
