@@ -135,6 +135,15 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
     elif tag == "RSP_COMPUTE":
         if "rsp_ticks" in raw:
             out["rsp_submit_to_observed_drain_ticks"] = _parse_int(raw["rsp_ticks"])
+    elif tag == "RDRAM_CONTENTION":
+        if "cpu_bytes" in raw:
+            out["cpu_rdram_bytes"] = _parse_int(raw["cpu_bytes"])
+        if "cpu_ticks" in raw:
+            out["cpu_rdram_observed_ticks"] = _parse_int(raw["cpu_ticks"])
+        if "sp_bytes" in raw:
+            out["sp_bytes"] = _parse_int(raw["sp_bytes"])
+        if "sp_ticks" in raw:
+            out["sp_observed_ticks"] = _parse_int(raw["sp_ticks"])
     elif tag in {
         "T64BENCH/PI_ROOFLINE_STEP",
         "T64BENCH/PI_ROOFLINE",

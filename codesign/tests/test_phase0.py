@@ -235,6 +235,40 @@ class TelemetryTests(unittest.TestCase):
         )
         self.assertNotIn("wall_ticks", rsp.values)
 
+    def test_rdram_contention_preserves_non_additive_intervals(self):
+        rec = normalize_telemetry_line(
+            "RDRAM_CONTENTION,mode=cpu_plus_sp_dma,sample=2,cpu_bytes=65536,"
+            "sp_bytes=16384,cpu_ticks=900,wall_ticks=1100,checksum=deadbeef",
+            source_kind="physical",
+        )
+        self.assertEqual(rec.values["cpu_rdram_bytes"], 65536)
+        self.assertEqual(rec.values["cpu_rdram_observed_ticks"], 900)
+        self.assertEqual(rec.values["sp_bytes"], 16384)
+        self.assertEqual(rec.values["wall_ticks"], 1100)
+        self.assertNotIn("sp_observed_ticks", rec.values)
+        self.assertNotEqual(
+            rec.values["cpu_rdram_observed_ticks"], rec.values["wall_ticks"]
+        )
+
+    def test_rdram_contention_is_ingested(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        records = ingest_telemetry_text(
+            "\n".join([
+                "T64BENCH,START,ticks_per_sec=46875000",
+                "RDRAM_CONTENTION,mode=sp_dma_only,sample=0,sp_bytes=16384,"
+                "sp_ticks=100,wall_ticks=100",
+            ]) + "\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+        )
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["tag"], "RDRAM_CONTENTION")
+        self.assertEqual(records[0]["measurements"]["sp_bytes"], 16384)
+        self.assertEqual(records[0]["measurements"]["sp_observed_ticks"], 100)
+
     def test_resource_calibration_records_are_ingested(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"

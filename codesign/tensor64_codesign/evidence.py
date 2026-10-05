@@ -37,6 +37,7 @@ MEASUREMENT_TAGS = {
     "PI_FRONTIER_BURNIN",
     "SP_DMA",
     "RSP_COMPUTE",
+    "RDRAM_CONTENTION",
 }
 PROFILE_KIND_FOR_SOURCE = {"physical": "physical", "ares": "emulator"}
 CAPTURE_STATES = {"complete", "partial", "salvage_only", "unknown"}
