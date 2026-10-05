@@ -132,6 +132,59 @@ def schema18_pi_research_payload(*, fail_case: bool = False) -> bytes:
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def schema18_pi_research_revision2_payload(*, fail_transaction: bool = False) -> bytes:
+    base = schema18_pi_research_payload().decode("utf-8").splitlines()
+    base[0] = (
+        "META,schema=18,kind=pi_research,research_revision=2,"
+        "scope=rdram_destination_edge+transaction_scale,"
+        "ticks_per_sec=46875000"
+    )
+    terminal = base[-4:]
+    rows = base[:-4]
+    sizes = (8, 16, 24, 32, 40, 48, 56, 64, 96, 128, 256, 512, 1024)
+    row_index = 0
+    for size in sizes:
+        for sample in range(3):
+            bad = fail_transaction and row_index == 0
+            rows.append(
+                "PI_TRANSACTION_SCALE,"
+                f"bytes={size},sample={sample},source_off=25088,"
+                "source_mod_2k=512,source_mod_8=0,"
+                "dst_mod_2k=256,dst_mod_16=0,"
+                "expected_crc=12345678,observed_crc=12345678,"
+                f"mismatch_bytes={1 if bad else 0},"
+                "pre_guard_changes=0,post_guard_changes=0,"
+                f"match={0 if bad else 1},"
+                f"raw_start_counter={5000 + row_index * 100},"
+                f"raw_issue_counter={5002 + row_index * 100},"
+                f"raw_end_counter={5050 + row_index * 100}"
+            )
+            row_index += 1
+    for size in (32, 64):
+        for source_mod_8 in (0, 2, 4, 6):
+            for dst_mod_16 in (0, 8):
+                rows.append(
+                    "PI_TRANSACTION_ALIGNMENT,"
+                    f"bytes={size},source_off={25088 + source_mod_8},"
+                    "source_mod_2k=512,"
+                    f"source_mod_8={source_mod_8},dst_mod_2k={256 + dst_mod_16},"
+                    f"dst_mod_16={dst_mod_16},"
+                    "expected_crc=12345678,observed_crc=12345678,"
+                    "mismatch_bytes=0,pre_guard_changes=0,"
+                    "post_guard_changes=0,match=1,"
+                    f"raw_start_counter={10000 + row_index * 100},"
+                    f"raw_issue_counter={10002 + row_index * 100},"
+                    f"raw_end_counter={10050 + row_index * 100}"
+                )
+                row_index += 1
+    rows.extend((
+        "STATUS,pi_research_transaction_scale,passed",
+        "STATUS,pi_research_transaction_alignment,passed",
+    ))
+    rows.extend(terminal)
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 def falcon_verify_payload(
     *,
     generated: int = 24,
@@ -201,6 +254,21 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         )
         self.assertEqual(schema, 18)
         self.assertEqual(text.count("PI_RDRAM_EDGE,"), 24)
+
+    def test_complete_pi_research_revision2_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema18_pi_research_revision2_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 18)
+        self.assertEqual(text.count("PI_TRANSACTION_SCALE,"), 39)
+        self.assertEqual(text.count("PI_TRANSACTION_ALIGNMENT,"), 16)
+
+    def test_pi_research_revision2_rejects_failing_transaction(self):
+        with self.assertRaisesRegex(ValueError, "failing transaction"):
+            EXTRACTOR.parse_payload(
+                schema18_pi_research_revision2_payload(fail_transaction=True),
+                EXTRACTOR.DONE,
+            )
 
     def test_pi_research_rejects_failing_destination_edge_case(self):
         with self.assertRaisesRegex(ValueError, "failing PI_RDRAM_EDGE"):
