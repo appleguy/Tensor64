@@ -1120,11 +1120,14 @@ static bool cs_attention_probe(void)
 
 #define CS_TOPO_ASSET "codesign_experts.bin"
 #define CS_TOPO_CHUNK (64u * 1024u)
+#define CS_TOPO_SAMPLE_BYTES_PER_MATRIX (64u * 1024u)
 #define CS_TOPO_HIDDEN 512u
 #define CS_TOPO_INTERMEDIATE 1408u
 #define CS_LOOP_BLOCK_BYTES (512u * 1024u)
+#define CS_LOOP_SAMPLE_BYTES (64u * 1024u)
 #define CS_LOOP_REPEATS 8u
 #define CS_VOCAB_ROW_BYTES (CS_TOPO_HIDDEN / 2u)
+#define CS_VOCAB_MAX_SAMPLE_BYTES (256u * 1024u)
 
 static uint32_t cs_rate_milli_mb_s(uint64_t bytes, uint64_t ticks)
 {
@@ -1187,11 +1190,16 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
         t64_hwtelemetry_show_status("Architecture motif: FFN topology",
             CS_STAGE4_FIRST_CASE + kind, CS_TOTAL_CASES);
         const char *name = kind ? "swiglu_3mat" : "silu_2mat";
+        uint32_t matrices = kind ? 3u : 2u;
         uint32_t weight_bytes = kind ? swiglu_bytes : plain_bytes;
+        uint32_t sampled_weight_bytes =
+            matrices * CS_TOPO_SAMPLE_BYTES_PER_MATRIX;
+        if (sampled_weight_bytes > weight_bytes)
+            sampled_weight_bytes = weight_bytes;
         uint64_t pi_ticks = 0u;
         uint32_t weight_hash = 0u;
         ok &= cs_stream_sequential(base, asset_bytes, buffer, CS_TOPO_CHUNK,
-            weight_bytes, &pi_ticks, &weight_hash);
+            sampled_weight_bytes, &pi_ticks, &weight_hash);
 
         uint32_t start = TICKS_READ();
         float checksum = 0.0f;
@@ -1206,12 +1214,13 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
         memcpy(&checksum_bits, &checksum, sizeof(checksum_bits));
         t64_hwtelemetry_logf(
             "FFN_TOPOLOGY,name=%s,hidden=%u,intermediate=%u,matrices=%u,"
-            "weight_bytes=%" PRIu32 ",pi_ticks=%" PRIu64
-            ",pi_rate_milli_MB_s=%" PRIu32 ",elementwise_ticks=%" PRIu32
+            "weight_bytes=%" PRIu32 ",sampled_weight_bytes=%" PRIu32
+            ",pi_ticks=%" PRIu64 ",pi_rate_milli_MB_s=%" PRIu32
+            ",elementwise_ticks=%" PRIu32
             ",weight_hash=%08" PRIx32 ",checksum=%08" PRIx32 ",status=passed\n",
             name, (unsigned)CS_TOPO_HIDDEN, (unsigned)CS_TOPO_INTERMEDIATE,
-            kind ? 3u : 2u, weight_bytes, pi_ticks,
-            cs_rate_milli_mb_s(weight_bytes, pi_ticks), elementwise_ticks,
+            matrices, weight_bytes, sampled_weight_bytes, pi_ticks,
+            cs_rate_milli_mb_s(sampled_weight_bytes, pi_ticks), elementwise_ticks,
             weight_hash, checksum_bits);
     }
 
@@ -1224,7 +1233,7 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
 
 static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
 {
-    uint8_t *block = malloc_uncached(CS_LOOP_BLOCK_BYTES);
+    uint8_t *block = malloc_uncached(CS_LOOP_SAMPLE_BYTES);
     if (!block) {
         t64_hwtelemetry_logf("STATUS,looped_depth,failed\n");
         return false;
@@ -1241,10 +1250,10 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
             uint64_t once_ticks = 0u;
             uint32_t once_hash = 0u;
             ok &= cs_stream_sequential(base, asset_bytes, block,
-                CS_LOOP_BLOCK_BYTES, CS_LOOP_BLOCK_BYTES,
+                CS_LOOP_SAMPLE_BYTES, CS_LOOP_SAMPLE_BYTES,
                 &once_ticks, &once_hash);
             pi_ticks += once_ticks;
-            issued_bytes += CS_LOOP_BLOCK_BYTES;
+            issued_bytes += CS_LOOP_SAMPLE_BYTES;
         }
         uint32_t wall_start = TICKS_READ();
         for (uint32_t loop = 0; loop < CS_LOOP_REPEATS; ++loop) {
@@ -1252,23 +1261,26 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
                 uint64_t loop_ticks = 0u;
                 uint32_t loop_hash = 0u;
                 ok &= cs_stream_sequential(base, asset_bytes, block,
-                    CS_LOOP_BLOCK_BYTES, CS_LOOP_BLOCK_BYTES,
+                    CS_LOOP_SAMPLE_BYTES, CS_LOOP_SAMPLE_BYTES,
                     &loop_ticks, &loop_hash);
                 pi_ticks += loop_ticks;
-                issued_bytes += CS_LOOP_BLOCK_BYTES;
+                issued_bytes += CS_LOOP_SAMPLE_BYTES;
             }
             uint32_t start = TICKS_READ();
-            hash = cs_hash_bytes(block, CS_LOOP_BLOCK_BYTES, hash);
+            hash = cs_hash_bytes(block, CS_LOOP_SAMPLE_BYTES, hash);
             touch_ticks += (uint32_t)(TICKS_READ() - start);
         }
         uint32_t wall_ticks = TICKS_READ() - wall_start;
         t64_hwtelemetry_logf(
-            "LOOPED_DEPTH,mode=%s,block_bytes=%u,loops=%u,issued_bytes=%" PRIu64
+            "LOOPED_DEPTH,mode=%s,block_bytes=%u,sampled_block_bytes=%u,loops=%u,"
+            "logical_effective_bytes=%" PRIu64 ",issued_bytes=%" PRIu64
             ",pi_ticks=%" PRIu64 ",pi_rate_milli_MB_s=%" PRIu32
             ",touch_ticks=%" PRIu64 ",wall_ticks=%" PRIu32
             ",checksum=%08" PRIx32 ",status=passed\n",
             resident ? "resident_once" : "stream_each_loop",
-            (unsigned)CS_LOOP_BLOCK_BYTES, (unsigned)CS_LOOP_REPEATS,
+            (unsigned)CS_LOOP_BLOCK_BYTES, (unsigned)CS_LOOP_SAMPLE_BYTES,
+            (unsigned)CS_LOOP_REPEATS,
+            (uint64_t)CS_LOOP_BLOCK_BYTES * CS_LOOP_REPEATS,
             issued_bytes, pi_ticks, cs_rate_milli_mb_s(issued_bytes, pi_ticks),
             touch_ticks, wall_ticks, hash);
     }
@@ -1290,19 +1302,27 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
         t64_hwtelemetry_show_status("Architecture motif: vocabulary head",
             CS_STAGE4_FIRST_CASE + 4u + i, CS_TOTAL_CASES);
         uint32_t vocab = vocabs[i];
-        uint32_t bytes = vocab * CS_VOCAB_ROW_BYTES;
+        uint32_t logical_bytes = vocab * CS_VOCAB_ROW_BYTES;
+        uint32_t sampled_bytes = 64u * 1024u << i;
+        if (sampled_bytes > CS_VOCAB_MAX_SAMPLE_BYTES)
+            sampled_bytes = CS_VOCAB_MAX_SAMPLE_BYTES;
+        if (sampled_bytes > logical_bytes)
+            sampled_bytes = logical_bytes;
+        uint32_t sampled_rows = sampled_bytes / CS_VOCAB_ROW_BYTES;
         uint64_t ticks = 0u;
         uint32_t hash = 0u;
         ok &= cs_stream_sequential(base, asset_bytes, buffer, CS_TOPO_CHUNK,
-            bytes, &ticks, &hash);
+            sampled_bytes, &ticks, &hash);
         t64_hwtelemetry_logf(
             "VOCAB_HEAD,mode=full_sequential,vocab=%" PRIu32
-            ",hidden=%u,row_bytes=%u,rows_read=%" PRIu32
+            ",hidden=%u,row_bytes=%u,logical_rows=%" PRIu32
+            ",sampled_rows=%" PRIu32 ",logical_issued_bytes=%" PRIu32
             ",issued_bytes=%" PRIu32 ",pi_ticks=%" PRIu64
             ",pi_rate_milli_MB_s=%" PRIu32 ",checksum=%08" PRIx32
             ",status=passed\n",
             vocab, (unsigned)CS_TOPO_HIDDEN, (unsigned)CS_VOCAB_ROW_BYTES,
-            vocab, bytes, ticks, cs_rate_milli_mb_s(bytes, ticks), hash);
+            vocab, sampled_rows, logical_bytes, sampled_bytes, ticks,
+            cs_rate_milli_mb_s(sampled_bytes, ticks), hash);
     }
 
     static const uint32_t shortlist_sizes[] = {64u, 256u};
@@ -1382,6 +1402,7 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
 #define CS_LINEAR_MAX_DIM 64u
 #define CS_LINEAR_REPEATS 8u
 #define CS_MTP_BLOCK_BYTES (512u * 1024u)
+#define CS_MTP_SAMPLE_BYTES (64u * 1024u)
 
 static bool cs_local_mixer_probe(void)
 {
@@ -1536,7 +1557,7 @@ static bool cs_linear_state_probe(void)
 
 static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
 {
-    uint8_t *block = malloc_uncached(CS_MTP_BLOCK_BYTES);
+    uint8_t *block = malloc_uncached(CS_MTP_SAMPLE_BYTES);
     if (!block) {
         t64_hwtelemetry_logf("STATUS,mtp_verify,failed\n");
         return false;
@@ -1560,10 +1581,10 @@ static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
                 uint64_t once_ticks = 0u;
                 uint32_t once_hash = 0u;
                 ok &= cs_stream_sequential(base, asset_bytes, block,
-                    CS_MTP_BLOCK_BYTES, CS_MTP_BLOCK_BYTES,
+                    CS_MTP_SAMPLE_BYTES, CS_MTP_SAMPLE_BYTES,
                     &once_ticks, &once_hash);
                 pi_ticks += once_ticks;
-                issued_bytes += CS_MTP_BLOCK_BYTES;
+                issued_bytes += CS_MTP_SAMPLE_BYTES;
             }
 
             for (uint32_t token = 0; token < tokens; ++token) {
@@ -1571,27 +1592,28 @@ static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
                     uint64_t stream_ticks = 0u;
                     uint32_t stream_hash = 0u;
                     ok &= cs_stream_sequential(base, asset_bytes, block,
-                        CS_MTP_BLOCK_BYTES, CS_MTP_BLOCK_BYTES,
+                        CS_MTP_SAMPLE_BYTES, CS_MTP_SAMPLE_BYTES,
                         &stream_ticks, &stream_hash);
                     pi_ticks += stream_ticks;
-                    issued_bytes += CS_MTP_BLOCK_BYTES;
+                    issued_bytes += CS_MTP_SAMPLE_BYTES;
                 }
                 uint32_t t0 = TICKS_READ();
-                checksum = cs_hash_bytes(block, CS_MTP_BLOCK_BYTES,
+                checksum = cs_hash_bytes(block, CS_MTP_SAMPLE_BYTES,
                     checksum ^ token);
                 touch_ticks += (uint32_t)(TICKS_READ() - t0);
             }
             uint32_t wall_ticks = TICKS_READ() - wall_start;
             uint64_t effective_bytes = (uint64_t)CS_MTP_BLOCK_BYTES * tokens;
             t64_hwtelemetry_logf(
-                "MTP_VERIFY,mode=%s,tokens=%u,block_bytes=%u,"
+                "MTP_VERIFY,mode=%s,tokens=%u,block_bytes=%u,sampled_block_bytes=%u,"
                 "effective_weight_bytes=%" PRIu64 ",issued_bytes=%" PRIu64
                 ",issued_bytes_per_token=%" PRIu64 ",pi_ticks=%" PRIu64
                 ",pi_rate_milli_MB_s=%" PRIu32 ",touch_ticks=%" PRIu64
                 ",wall_ticks=%" PRIu32 ",checksum=%08" PRIx32
                 ",scope=streaming_reuse_only_no_model_projection,status=passed\n",
                 reuse ? "stream_once_reuse" : "restream_each_token",
-                tokens, (unsigned)CS_MTP_BLOCK_BYTES, effective_bytes,
+                tokens, (unsigned)CS_MTP_BLOCK_BYTES,
+                (unsigned)CS_MTP_SAMPLE_BYTES, effective_bytes,
                 issued_bytes, issued_bytes / tokens, pi_ticks,
                 cs_rate_milli_mb_s(issued_bytes, pi_ticks), touch_ticks,
                 wall_ticks, checksum);
