@@ -467,12 +467,14 @@ def cmd_debug(args: argparse.Namespace) -> int:
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
     started = time.monotonic()
+    expired = False
     try:
         assert proc.stdout is not None
         while True:
             if args.seconds:
                 remaining = args.seconds - (time.monotonic() - started)
                 if remaining <= 0:
+                    expired = True
                     break
                 poll_timeout = min(0.25, remaining)
             else:
@@ -493,7 +495,7 @@ def cmd_debug(args: argparse.Namespace) -> int:
             sys.stdout.flush()
     finally:
         terminate_child(proc)
-    return proc.returncode or 0
+    return 0 if expired else (proc.returncode or 0)
 
 
 def cmd_watch(args: argparse.Namespace) -> int:
