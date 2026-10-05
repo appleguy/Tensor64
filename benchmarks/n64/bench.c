@@ -1600,6 +1600,24 @@ static void benchmark_cpu_i8_dot(void)
     }
 }
 
+static void benchmark_rsp_sync_baseline(void)
+{
+    rspq_wait();
+    for (uint32_t sample = 0; sample < RSP_SAMPLES; ++sample) {
+        uint32_t start = TICKS_READ();
+        rspq_wait();
+        uint32_t ticks = TICKS_READ() - start;
+        debugf("T64BENCH,RSP_SYNC_BASELINE,%" PRIu32 ",%" PRIu32 "\n",
+            sample, ticks);
+#if T64_MODEL_HARDWARE_TELEMETRY
+        t64_hwtelemetry_logf(
+            "RSP_SYNC_BASELINE,mode=empty_wait,sample=%" PRIu32
+            ",sync_ticks=%" PRIu32 "\n",
+            sample, ticks);
+#endif
+    }
+}
+
 static void benchmark_rsp_dma(void)
 {
     for (uint32_t i = 0; i < sizeof(rsp_dma_slots) / sizeof(rsp_dma_slots[0]); ++i) {
@@ -1937,6 +1955,7 @@ int main(void)
     vec_init();
     gemv_init();
     gemv_i4_init();
+    benchmark_rsp_sync_baseline();
     benchmark_rsp_dma();
     benchmark_rdram_contention();
     benchmark_pi_sp_contention();
