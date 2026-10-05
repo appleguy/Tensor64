@@ -2023,6 +2023,8 @@ int main(void)
         (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__);
     benchmark_rsp_sync_baseline();
     benchmark_cpu_rsp_overlap();
+    benchmark_rdram_contention();
+    benchmark_pi_sp_contention();
     t64_hwtelemetry_logf("STATUS,resource_overlap,passed\n");
     t64_hwtelemetry_logf("T64BENCH,RESOURCE_OVERLAP_DONE,1\n");
     debugf("T64BENCH,DONE\n");
