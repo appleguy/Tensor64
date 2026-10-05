@@ -1121,7 +1121,7 @@ static bool cs_attention_probe(void)
 
 #define CS_TOPO_ASSET "codesign_experts.bin"
 #define CS_TOPO_CHUNK (16u * 1024u)
-#define CS_TOPO_SAMPLE_BYTES_PER_MATRIX (16u * 1024u)
+#define CS_TOPO_STANDARD_SAMPLE_BYTES (16u * 1024u)
 #define CS_TOPO_HIDDEN 512u
 #define CS_TOPO_INTERMEDIATE 1408u
 #define CS_LOOP_BLOCK_BYTES (512u * 1024u)
@@ -1161,6 +1161,7 @@ static uint64_t cs_stream_sequential(uint32_t base, uint32_t asset_bytes,
         hash = cs_hash_bytes(buffer, chunk, hash);
         offset += chunk;
         remaining -= chunk;
+        t64_hwtelemetry_heartbeat();
     }
     return ((uint64_t)ticks << 32) | hash;
 }
@@ -1190,8 +1191,7 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
         snprintf(subphase, sizeof(subphase), "FFN %s: prepare fixture", name);
         t64_hwtelemetry_show_substatus("Architecture motif: FFN topology",
             visible_case, CS_TOTAL_CASES, subphase, 1u, 3u);
-        uint32_t sampled_weight_bytes =
-            matrices * CS_TOPO_SAMPLE_BYTES_PER_MATRIX;
+        uint32_t sampled_weight_bytes = CS_TOPO_STANDARD_SAMPLE_BYTES;
         if (sampled_weight_bytes > weight_bytes)
             sampled_weight_bytes = weight_bytes;
         uint64_t pi_ticks = 0u;
