@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Hardware-free tests for shared SummerCart64 process ownership."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS))
+
+
+class SharedSC64LockTests(unittest.TestCase):
+    def test_physical_harness_refuses_while_lock_is_owned(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            lock_path = Path(temp) / "sc64.lock"
+            env = os.environ.copy()
+            env["T64_SC64_LOCK_PATH"] = str(lock_path)
+            holder = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import sys,time; "
+                        f"sys.path.insert(0, {str(SCRIPTS)!r}); "
+                        "from sc64_lock import acquire_sc64_lock; "
+                        "lock=acquire_sc64_lock('fixture-holder'); "
+                        "print('READY', flush=True); time.sleep(10)"
+                    ),
+                ],
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                self.assertEqual(holder.stdout.readline().strip(), "READY")
+                owner = json.loads(lock_path.read_text())
+                self.assertEqual(owner["action"], "fixture-holder")
+
+                blocked = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "sc64_physical_harness.py"),
+                     "upload", "/does/not/matter.z64", "--no-ares-smoke"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                self.assertEqual(blocked.returncode, 2, blocked.stderr)
+                self.assertIn("SC64 supervisor lock is held", blocked.stderr)
+                self.assertIn("fixture-holder", blocked.stderr)
+            finally:
+                holder.terminate()
+                try:
+                    holder.communicate(timeout=2)
+                except subprocess.TimeoutExpired:
+                    holder.kill()
+                    holder.communicate()
+
+    def test_released_lock_can_be_reacquired_and_clears_owner(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            lock_path = Path(temp) / "sc64.lock"
+            old = os.environ.get("T64_SC64_LOCK_PATH")
+            os.environ["T64_SC64_LOCK_PATH"] = str(lock_path)
+            try:
+                import importlib
+                import sc64_lock
+                importlib.reload(sc64_lock)
+                first = sc64_lock.acquire_sc64_lock("first")
+                sc64_lock.release_sc64_lock(first)
+                self.assertEqual(lock_path.read_text(), "")
+                second = sc64_lock.acquire_sc64_lock("second")
+                self.assertEqual(json.loads(lock_path.read_text())["action"], "second")
+                sc64_lock.release_sc64_lock(second)
+            finally:
+                if old is None:
+                    os.environ.pop("T64_SC64_LOCK_PATH", None)
+                else:
+                    os.environ["T64_SC64_LOCK_PATH"] = old
+
+
+if __name__ == "__main__":
+    unittest.main()

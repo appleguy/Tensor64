@@ -20,6 +20,8 @@ import subprocess
 import sys
 from typing import Any
 
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
+
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ROOT / "benchmarks" / "n64"
 DIST = ROOT / "dist" / "summercart64_payload"
@@ -628,7 +630,19 @@ def main() -> int:
     p.set_defaults(func=cmd_analyze)
 
     args = parser.parse_args()
-    return args.func(args)
+    if args.command not in {"upload", "capture"}:
+        return args.func(args)
+
+    lock = None
+    try:
+        lock = acquire_sc64_lock(args.command)
+        return args.func(args)
+    except SC64LockError as exc:
+        print(f"sc64_physical_harness: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if lock is not None:
+            release_sc64_lock(lock)
 
 
 if __name__ == "__main__":
