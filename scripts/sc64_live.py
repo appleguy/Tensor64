@@ -554,6 +554,7 @@ def debug_process(port: str) -> subprocess.Popen[str]:
         [str(DEPLOYER), "-p", port, "debug", "--no-writeback"],
         cwd=ROOT,
         text=True,
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         bufsize=1,
