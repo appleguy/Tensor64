@@ -20,6 +20,7 @@ import subprocess
 import sys
 from typing import Any
 
+from sc64_capture_status import classify_extractor, classify_raw_sram
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -518,11 +519,9 @@ def cmd_capture(args: argparse.Namespace) -> int:
         sys.executable, str(EXTRACTOR), str(save), "--allow-partial",
         "-o", str(telemetry),
     ], check=False)
-    validation = (
-        "validated" if ex.returncode == 0 else
-        "salvage-only" if ex.returncode == 3 else
-        f"extractor-error-{ex.returncode}"
-    )
+    save_size = save.stat().st_size if save.exists() else None
+    save_validation = classify_raw_sram(save_size)
+    validation = classify_extractor(ex.returncode, ex.stderr)
     guard_repo_path(telemetry)
     if not telemetry.exists():
         guard_repo_path(telemetry)
@@ -546,7 +545,10 @@ def cmd_capture(args: argparse.Namespace) -> int:
         "console_revision": args.console_revision,
         "expansion_pak": args.expansion_pak,
         "notes": args.notes,
-        "save_sha256": digest(save),
+        "save_sha256": digest(save) if save.exists() else None,
+        "save_size": save_size,
+        "save_expected_size": 32768,
+        "save_validation": save_validation,
         "telemetry_sha256": digest(telemetry),
         "rom_path": str(rom) if rom else None,
         "rom_sha256": digest(rom) if rom and rom.exists() else None,

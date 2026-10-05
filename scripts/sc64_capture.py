@@ -16,6 +16,7 @@ import subprocess
 import sys
 import zlib
 
+from sc64_capture_status import classify_extractor, classify_raw_sram
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 
@@ -274,15 +275,52 @@ def main() -> int:
         raw_digest = sha256(raw)
     guard_repo_path(telemetry)
     telemetry_exists = telemetry.exists()
-    guard_repo_path(out)
-    environment_files = sorted(p.name for p in out.glob("*.txt"))
+    raw_validation = classify_raw_sram(raw_size)
+    extraction_validation = classify_extractor(
+        extract.returncode if extract else None,
+        extract.stderr if extract else "",
+    )
+    environment_files = [
+        f"{name}.txt" for name in (
+            "sc64-list",
+            "sc64-info-before",
+            "sc64deployer-version",
+            "git-head",
+            "git-status",
+            "git-diff-stat",
+            "host-sw-vers",
+            "host-uname",
+            "sc64-info-after",
+        )
+        if (out / f"{name}.txt").exists()
+    ]
+    payload_files = [
+        name for name in (
+            raw.name if raw_exists else None,
+            telemetry.name if telemetry_exists else None,
+            "sc64-download-save.txt",
+            "extractor.txt" if extract is not None else None,
+            "crash-symbolization.txt" if symbolization is not None else None,
+        )
+        if name is not None and (out / name).exists()
+    ]
+    git_head_ok = commands["git-head"].returncode == 0
+    git_status_ok = commands["git-status"].returncode == 0
 
     metadata = {
         "captured_at": dt.datetime.now().astimezone().isoformat(),
         "label": args.label,
         "repository": str(ROOT),
-        "git_head": commands["git-head"].stdout.strip(),
-        "git_dirty": bool(commands["git-status"].stdout.strip().splitlines()[1:]),
+        "git_head": commands["git-head"].stdout.strip() if git_head_ok else None,
+        "git_dirty": (
+            bool(commands["git-status"].stdout.strip().splitlines()[1:])
+            if git_status_ok else None
+        ),
+        "repository_provenance": {
+            "valid": git_head_ok and git_status_ok,
+            "git_head_exit": commands["git-head"].returncode,
+            "git_status_exit": commands["git-status"].returncode,
+        },
         "build_flags": args.build_flags,
         "console_revision": args.console_revision,
         "expansion_pak": args.expansion_pak,
@@ -293,16 +331,22 @@ def main() -> int:
             "exists": raw_exists,
             "size": raw_size,
             "sha256": raw_digest,
+            "expected_size": SRAM_BYTES,
+            "validation": raw_validation,
         },
         "telemetry_extraction": {
             "path": telemetry.name if telemetry_exists else None,
             "exit": extract.returncode if extract else None,
-            "complete": extract is not None and extract.returncode == 0,
-            "salvage_only": extract is not None and extract.returncode == 3,
+            "validation": extraction_validation,
+            "validated": extraction_validation.startswith("validated-"),
+            "complete": extraction_validation == "validated-complete",
+            "partial": extraction_validation == "validated-partial",
+            "salvage_only": extraction_validation == "salvage-only",
         },
         "artifacts": artifacts,
         "crash_symbolization": symbolization,
         "environment_files": environment_files,
+        "payload_files": payload_files,
     }
     metadata_path = out / "metadata.json"
     guard_repo_path(metadata_path)
