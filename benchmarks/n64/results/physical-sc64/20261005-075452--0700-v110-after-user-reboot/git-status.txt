@@ -1,0 +1,7 @@
+$ git status --porcelain=v1 --branch
+exit=0
+
+--- stdout ---
+## main...origin/main
+
+--- stderr ---

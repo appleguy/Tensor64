@@ -29,6 +29,9 @@ After completion, a host PING returned `0xff000000` in 0.8 ms with both SC64
 USB and N64 AUX reported alive. The PING was sent outside the timed run. No
 warm reboot was issued afterward.
 
+After the user's later physical reboot into v1.10, a second capture is
+[`20261005-075452--0700-v110-after-user-reboot`](20261005-075452--0700-v110-after-user-reboot/). It records `RECOVERY_PREVIOUS,kind=0`, then six passing neighborhood burns and a passing final burn (path 100), each with 256 long repeats and 2,000 random requests. An outside-run AUX PING returned `0xff000000` in 0.8 ms. This confirms a complete v1.10 run and a responsive guest after reboot; `kind=0` means this did not exercise abnormal-evidence recovery after a crash or interrupted run.
+
 The earlier directory named
 `20261005-015410--0700-v114-followup-after-user-reboot-report` records the
 v1.14 ROM/ELF paths supplied to the capture tool. Cartridge ROM identity is

@@ -1,0 +1,7 @@
+$ /Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer download save /tmp/tensor64-sc64-live-check/20261005-075452--0700-v110-after-user-reboot/telemetry.sav
+exit=0
+
+--- stdout ---
+Downloading save [telemetry.sav]... done
+
+--- stderr ---
