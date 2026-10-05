@@ -24,6 +24,9 @@
 #ifndef T64_PI_FRONTIER_MIN_RLS
 #define T64_PI_FRONTIER_MIN_RLS 0
 #endif
+#ifndef T64_PI_WATCHDOG_SELFTEST
+#define T64_PI_WATCHDOG_SELFTEST 0
+#endif
 
 #define PI_CAL_DRAM_ADDR (*(volatile uint32_t *)0xA4600000u)
 #define PI_CAL_CART_ADDR (*(volatile uint32_t *)0xA4600004u)
@@ -54,6 +57,110 @@ typedef struct {
 static uint32_t pi_ticks_min[PI_CAL_MAX_SAMPLES];
 static uint32_t pi_ticks_max[PI_CAL_MAX_SAMPLES];
 static bool pi_sc64_profile_clean;
+
+/*
+ * Independent R4300 timer watchdog for pathological PI states. The one-shot
+ * timer is armed only around an issued PI DMA; healthy transfers stop it before
+ * it fires, so the watchdog contributes no interrupt inside the measured
+ * service window.
+ */
+#define PI_WATCHDOG_US 1500000
+static timer_link_t *pi_watchdog_timer;
+static volatile bool pi_watchdog_armed;
+static volatile bool pi_watchdog_fired;
+static volatile uint32_t pi_watchdog_status;
+static volatile uint32_t pi_watchdog_dram;
+static volatile uint32_t pi_watchdog_cart;
+static volatile uint32_t pi_watchdog_rd_len;
+static volatile uint32_t pi_watchdog_wr_len;
+static volatile uint32_t pi_watchdog_tick;
+static uint32_t pi_watchdog_safe_lat;
+static uint32_t pi_watchdog_safe_pwd;
+static uint32_t pi_watchdog_safe_pgs;
+static uint32_t pi_watchdog_safe_rls;
+
+static void pi_watchdog_callback(int ovfl)
+{
+    (void)ovfl;
+    if (!pi_watchdog_armed)
+        return;
+
+    pi_watchdog_status = PI_CAL_STATUS;
+    pi_watchdog_dram = PI_CAL_DRAM_ADDR;
+    pi_watchdog_cart = PI_CAL_CART_ADDR;
+    pi_watchdog_rd_len = PI_CAL_RD_LEN;
+    pi_watchdog_wr_len = PI_CAL_WR_LEN;
+    pi_watchdog_tick = TICKS_READ();
+    pi_watchdog_fired = true;
+    pi_watchdog_armed = false;
+
+    /* PI reset + clear interrupt, then restore the boot-safe DOM1 profile. */
+    PI_CAL_STATUS = 3u;
+    PI_DOM1_LAT = pi_watchdog_safe_lat;
+    PI_DOM1_PWD = pi_watchdog_safe_pwd;
+    PI_DOM1_PGS = pi_watchdog_safe_pgs;
+    PI_DOM1_RLS = pi_watchdog_safe_rls;
+}
+
+static bool pi_watchdog_init(const pi_profile_t *safe)
+{
+    if (!safe)
+        return false;
+    pi_watchdog_safe_lat = safe->lat;
+    pi_watchdog_safe_pwd = safe->pwd;
+    pi_watchdog_safe_pgs = safe->pgs;
+    pi_watchdog_safe_rls = safe->rls;
+    pi_watchdog_armed = false;
+    pi_watchdog_fired = false;
+    /* timer_init is refcounted; main initialized it before telemetry. */
+    timer_init();
+    pi_watchdog_timer = new_timer(TIMER_TICKS(PI_WATCHDOG_US),
+        TF_DISABLED, pi_watchdog_callback);
+    return pi_watchdog_timer != NULL;
+}
+
+static void pi_watchdog_arm(void)
+{
+    if (!pi_watchdog_timer)
+        return;
+    pi_watchdog_fired = false;
+    pi_watchdog_armed = true;
+    start_timer(pi_watchdog_timer, TIMER_TICKS(PI_WATCHDOG_US),
+        TF_ONE_SHOT, pi_watchdog_callback);
+}
+
+static bool pi_watchdog_disarm(void)
+{
+    bool fired = pi_watchdog_fired;
+    if (pi_watchdog_timer && pi_watchdog_armed) {
+        pi_watchdog_armed = false;
+        stop_timer(pi_watchdog_timer);
+    }
+    return fired;
+}
+
+static void pi_watchdog_report(void)
+{
+    t64_hwtelemetry_logf(
+        "PI_WATCHDOG,fired=1,status=%08" PRIx32 ",dram=%08" PRIx32
+        ",cart=%08" PRIx32 ",rd_len=%08" PRIx32 ",wr_len=%08" PRIx32
+        ",tick=%" PRIu32 ",safe_lat=%" PRIu32 ",safe_pwd=%" PRIu32
+        ",safe_pgs=%" PRIu32 ",safe_rls=%" PRIu32 "\n",
+        (uint32_t)pi_watchdog_status, (uint32_t)pi_watchdog_dram,
+        (uint32_t)pi_watchdog_cart, (uint32_t)pi_watchdog_rd_len,
+        (uint32_t)pi_watchdog_wr_len, (uint32_t)pi_watchdog_tick,
+        pi_watchdog_safe_lat, pi_watchdog_safe_pwd,
+        pi_watchdog_safe_pgs, pi_watchdog_safe_rls);
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x50495744u, 1u,
+        (uint32_t)pi_watchdog_status);
+    t64_hwtelemetry_flush(false);
+    fprintf(stderr,
+        "T64LIVE,PI_WATCHDOG,status=%08" PRIx32 ",cart=%08" PRIx32
+        ",tick=%" PRIu32 "\n",
+        (uint32_t)pi_watchdog_status, (uint32_t)pi_watchdog_cart,
+        (uint32_t)pi_watchdog_tick);
+    fflush(stderr);
+}
 
 static uint32_t pi_crc32(const uint8_t *data, uint32_t size)
 {
@@ -142,16 +249,24 @@ static bool pi_raw_read(uint8_t *dst, uint32_t cart_addr, uint32_t bytes,
 
     PI_CAL_DRAM_ADDR = (uint32_t)(uintptr_t)dst & 0x1FFFFFFFu;
     PI_CAL_CART_ADDR = cart_addr & 0x1FFFFFFFu;
+    pi_watchdog_arm();
     uint32_t pre = TICKS_READ();
     PI_CAL_WR_LEN = bytes - 1u;
     uint32_t post = TICKS_READ();
     while (PI_CAL_STATUS & 3u) {
+        if (pi_watchdog_fired)
+            break;
         if ((uint32_t)(TICKS_READ() - post) > timeout) {
             PI_CAL_STATUS = 3u;
+            (void)pi_watchdog_disarm();
             return false;
         }
     }
     uint32_t done = TICKS_READ();
+    if (pi_watchdog_disarm()) {
+        pi_watchdog_report();
+        return false;
+    }
 
     if (sample) {
         sample->issue_pre = pre;
@@ -977,24 +1092,31 @@ static bool pi_frontier_burnin(uint8_t *buffer, uint32_t base,
     t64_hwtelemetry_logf("STATUS,pi_frontier_candidate_burnin_%u,%s\n",
         (unsigned)path_id, clean ? "passed" : "failed");
     t64_hwtelemetry_flush(false);
-    return restored;
+    fprintf(stderr,
+        "T64LIVE,PI_BURNIN_RESULT,path=%" PRIu32 ",clean=%u,reason=%" PRIu32
+        ",index=%" PRIu32 ",bytes=%" PRIu64 "\n",
+        path_id, (unsigned)clean, fail_reason, fail_index, total_bytes);
+    fflush(stderr);
+    return clean && restored;
 }
 
 static bool pi_frontier_neighborhood(uint8_t *buffer, uint32_t base,
     const pi_profile_t *boot, uint32_t stress_level)
 {
     static const pi_profile_t targets[] = {
-        {5u, 12u, 15u, 2u, "s_5_12_15_2"},
-        {5u, 11u, 15u, 2u, "s_5_11_15_2"},
-        {5u, 10u, 15u, 2u, "s_5_10_15_2"},
-        {5u,  9u, 15u, 2u, "s_5_9_15_2"},
-        {5u,  8u, 15u, 2u, "s_5_8_15_2"},
-        {5u, 10u, 15u, 1u, "s_5_10_15_1"},
-        {5u,  9u, 15u, 1u, "s_5_9_15_1"},
-        {5u,  8u, 15u, 1u, "s_5_8_15_1"},
-        {0u, 10u, 15u, 1u, "s_0_10_15_1"},
-        {0u,  9u, 15u, 1u, "s_0_9_15_1"},
-        {0u,  8u, 15u, 1u, "s_0_8_15_1"},
+        /*
+         * v1.10 reliability qualification.  Keep every destructive/marginal
+         * PWD=6 experiment out of this ROM: repeat the best candidate enough
+         * times that a cold-boot/intermittency problem has a chance to surface.
+         * LAT=0 is retained only as a matched control because it has shown no
+         * throughput benefit and becomes harmful near the timing cliff.
+         */
+        {5u, 7u, 15u, 1u, "q_5_7_15_1_a"},
+        {5u, 7u, 15u, 1u, "q_5_7_15_1_b"},
+        {0u, 7u, 15u, 1u, "q_0_7_15_1_a"},
+        {5u, 7u, 15u, 1u, "q_5_7_15_1_c"},
+        {0u, 7u, 15u, 1u, "q_0_7_15_1_b"},
+        {5u, 7u, 15u, 1u, "q_5_7_15_1_d"},
     };
     const pi_profile_t start = {
         .lat = 5u, .pwd = 12u, .pgs = 15u, .rls = 2u,
@@ -1008,6 +1130,12 @@ static bool pi_frontier_neighborhood(uint8_t *buffer, uint32_t base,
             ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32 ",state=start\n",
             path_id, targets[i].lat, targets[i].pwd, targets[i].pgs, targets[i].rls);
         t64_hwtelemetry_flush(false);
+        fprintf(stderr,
+            "T64LIVE,PI_PATH_START,path=%" PRIu32 ",lat=%" PRIu32
+            ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32 "\n",
+            path_id, targets[i].lat, targets[i].pwd, targets[i].pgs,
+            targets[i].rls);
+        fflush(stderr);
         if (!pi_frontier_walk_to(buffer, base, boot, &start, &targets[i], path_id))
             return false;
         if (!pi_frontier_burnin(buffer, base, boot, &targets[i], stress_level, path_id))
@@ -1180,6 +1308,30 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         .name = "sc64_05_0c_0f_02",
     };
 
+    if (!pi_watchdog_init(&boot)) {
+        t64_hwtelemetry_logf("STATUS,pi_calibration,failed,watchdog_init\n");
+        return false;
+    }
+#if T64_PI_WATCHDOG_SELFTEST
+    fprintf(stderr, "T64LIVE,PI_WATCHDOG_SELFTEST,armed\n");
+    fflush(stderr);
+    pi_watchdog_arm();
+    uint32_t watchdog_selftest_start = TICKS_READ();
+    while (!pi_watchdog_fired &&
+        (uint32_t)(TICKS_READ() - watchdog_selftest_start) <
+            (uint32_t)TICKS_PER_SECOND * 3u) {
+        /* Intentionally wait for the independent CPU timer interrupt. */
+    }
+    if (!pi_watchdog_disarm()) {
+        t64_hwtelemetry_logf(
+            "STATUS,pi_calibration,failed,watchdog_selftest_no_fire\n");
+        return false;
+    }
+    pi_watchdog_report();
+    fprintf(stderr, "T64LIVE,PI_WATCHDOG_SELFTEST,passed\n");
+    fflush(stderr);
+#endif
+
     uint8_t *buffer = malloc_uncached(PI_CAL_ASSET_BYTES + PI_CAL_GUARD_BYTES);
     if (!buffer) {
         t64_hwtelemetry_logf("STATUS,pi_calibration,failed,allocation\n");
@@ -1197,7 +1349,8 @@ bool t64_pi_calibration_run(bool memory_expanded, bool quiet, uint32_t stress_le
         (unsigned)quiet, stress_level, boot.lat, boot.pwd, boot.pgs, boot.rls);
     t64_hwtelemetry_logf(
         "NOTE,raw_PI_direct;issue_bracket=pre_WR_LEN,post_WR_LEN,first_busy_clear;"
-        "SC64_profile_from_SC64_test_and_libcart;no_live_logging_inside_timed_windows\n");
+        "SC64_profile_from_SC64_test_and_libcart;no_live_logging_inside_timed_windows;"
+        "pi_watchdog=one_shot_1500ms_r4300_timer\n");
     t64_hwtelemetry_flush(false);
 
     if (quiet)
