@@ -30,6 +30,7 @@ MODEL_SMOL_BLOCK_PROBE ?= 0
 MODEL_SMOL_DECODER ?= 0
 MODEL_FALCON_DECODER ?= 0
 MODEL_HARDWARE_TELEMETRY ?= 0
+MODEL_RESOURCE_OVERLAP ?= 0
 MODEL_PI_CALIBRATION ?= 0
 PI_CALIBRATION_QUIET ?= 1
 PI_CALIBRATION_STRESS ?= 0
@@ -119,6 +120,11 @@ ifeq ($(strip $(MODEL_WEIGHTS_FILE)),)
 $(error MODEL_FALCON_DECODER=1 requires MODEL_WEIGHTS_FILE to select the T64FHM01 Falcon pack)
 endif
 endif
+ifeq ($(MODEL_RESOURCE_OVERLAP),1)
+ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
+$(error MODEL_RESOURCE_OVERLAP=1 requires MODEL_HARDWARE_TELEMETRY=1)
+endif
+endif
 ifeq ($(MODEL_PI_CALIBRATION),1)
 ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_PI_CALIBRATION=1 requires MODEL_HARDWARE_TELEMETRY=1)
@@ -173,6 +179,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_PI_WATCHDOG_SELFTEST=$(PI_WATCHDOG_SELFTEST) \
 	-DT64_FALCON_PI_QUALIFY=$(FALCON_PI_QUALIFY) -DT64_FALCON_PIN_SLABS=$(FALCON_PIN_SLABS) $(FALCON_EXTRA) \
 	-DT64_MODEL_HARDWARE_TELEMETRY=$(MODEL_HARDWARE_TELEMETRY) \
+	-DT64_MODEL_RESOURCE_OVERLAP=$(MODEL_RESOURCE_OVERLAP) \
 	-DT64_MODEL_PI_CALIBRATION=$(MODEL_PI_CALIBRATION) \
 	-DT64_PI_CALIBRATION_QUIET=$(PI_CALIBRATION_QUIET) \
 	-DT64_PI_CALIBRATION_STRESS=$(PI_CALIBRATION_STRESS) \
@@ -303,6 +310,12 @@ all: rdram_tuning_rom
 rdram_tuning_rom: tensor64_bench.z64
 	cp "$<" rdram_tuning.z64
 	python3 patch_telemetry_rom_header.py rdram_tuning.z64
+else ifeq ($(MODEL_RESOURCE_OVERLAP),1)
+all: resource_overlap_rom
+.PHONY: resource_overlap_rom
+resource_overlap_rom: tensor64_bench.z64
+	cp "$<" resource_overlap.z64
+	python3 patch_telemetry_rom_header.py resource_overlap.z64
 else ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 all: hardware_telemetry_rom
 .PHONY: hardware_telemetry_rom
@@ -337,6 +350,9 @@ endif
 
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 HW Telemetry"
+endif
+ifeq ($(MODEL_RESOURCE_OVERLAP),1)
+tensor64_bench.z64: N64_ROM_TITLE = "T64 Resource Overlap"
 endif
 ifeq ($(MODEL_PI_CALIBRATION),1)
 tensor64_bench.z64: N64_ROM_TITLE = "T64 PI Calibration"
