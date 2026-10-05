@@ -54,7 +54,7 @@
 #define HW_PI_ASSET_BYTES (1u << 20)
 #define HW_SAMPLES 5u
 #define HW_CPU_SCRATCH_BYTES (1u << 20)
-#define HW_CACHE_WORKSET_BYTES (1u << 14)
+#define HW_CACHE_WORKSET_BYTES (1u << 15)
 #define HW_MODEL_PATH "model_weights.bin"
 #define HW_MODEL_MAX_TENSORS 256u
 #define HW_MODEL_MAX_SLABS 512u
@@ -887,19 +887,33 @@ static bool hw_memory_suite(void)
             }
         }
     }
-    /* Cached-hot versus cache-bypassing reads of a 16 KiB working set. */
-    for (uint32_t sample = 0; sample < HW_SAMPLES; ++sample) {
-        uint32_t sum = 0;
-        uint32_t start = TICKS_READ();
-        for (uint32_t rep = 0; rep < 256u; ++rep)
-            for (uint32_t i = 0; i < 16384u; i += 16u) sum += cached[i];
-        uint32_t hot_ticks = TICKS_READ() - start;
-        start = TICKS_READ();
-        for (uint32_t rep = 0; rep < 256u; ++rep)
-            for (uint32_t i = 0; i < 16384u; i += 16u) sum += src[i];
-        uint32_t uncached_ticks = TICKS_READ() - start;
-        t64_hwtelemetry_logf("CACHE,16KiB,stride16,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%08" PRIx32 "\n",
-            sample, hot_ticks, uncached_ticks, sum);
+    /*
+     * Cached-hot versus cache-bypassing reads across a bounded working-set
+     * curve. Keep stride and repetition count fixed so working-set size is the
+     * independent variable.
+     */
+    static const uint32_t cache_sizes[] = {
+        2048u, 4096u, 8192u, 16384u, 32768u
+    };
+    for (uint32_t si = 0; si < sizeof(cache_sizes) / sizeof(cache_sizes[0]); ++si) {
+        uint32_t n = cache_sizes[si];
+        for (uint32_t sample = 0; sample < HW_SAMPLES; ++sample) {
+            uint32_t sum = 0;
+            uint32_t start = TICKS_READ();
+            for (uint32_t rep = 0; rep < 256u; ++rep)
+                for (uint32_t i = 0; i < n; i += 16u) sum += cached[i];
+            uint32_t hot_ticks = TICKS_READ() - start;
+            start = TICKS_READ();
+            for (uint32_t rep = 0; rep < 256u; ++rep)
+                for (uint32_t i = 0; i < n; i += 16u) sum += src[i];
+            uint32_t uncached_ticks = TICKS_READ() - start;
+            t64_hwtelemetry_logf(
+                "CACHE_CURVE,working_set_bytes=%" PRIu32
+                ",stride_bytes=16,repetitions=256,sample=%" PRIu32
+                ",cached_ticks=%" PRIu32 ",uncached_ticks=%" PRIu32
+                ",checksum=%08" PRIx32 "\n",
+                n, sample, hot_ticks, uncached_ticks, sum);
+        }
     }
     free_uncached(src);
     free_uncached(dst);
