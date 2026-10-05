@@ -12,8 +12,10 @@
 #define SC64_AUX_REBOOT 0xFF000002u
 
 typedef void (*sc64aux_halt_fn)(void);
+typedef void (*sc64aux_reboot_hook_fn)(void);
 
 void sc64aux_init(sc64aux_halt_fn on_halt);
+void sc64aux_set_reboot_hook(sc64aux_reboot_hook_fn before_reboot);
 uint32_t sc64aux_poll(void);
 int sc64aux_halted(void);
 int sc64aux_ready(void);
@@ -24,4 +26,3 @@ void sc64aux_set_cic_seed(uint8_t seed);
 void sc64aux_prepare_recovery_io(void);
 
 #endif
-

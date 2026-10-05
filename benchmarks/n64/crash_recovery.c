@@ -32,6 +32,9 @@
 
 static volatile uint32_t crash_depth;
 static uint32_t startup_recovery_kind;
+static uint32_t startup_recovery_held;
+static uint32_t startup_recovery_fingerprint;
+static volatile uint32_t startup_recovery_ack_pending;
 
 static bool recovery_pi_wait_idle_bounded(void)
 {
@@ -105,6 +108,7 @@ static void recovery_wait_for_host_read_failure(void)
         sc64aux_poll();
         wait_ms(10);
     }
+    startup_recovery_held = 1u;
 
     /*
      * Do not auto-reboot here: without a readable fingerprint/ack, rebooting
@@ -193,9 +197,23 @@ static bool recovery_ack_write(uint32_t fingerprint, uint32_t kind)
         ctl, SRAM_BASE + T64_HW_RECOVERY_OFFSET, sizeof(ctl));
 }
 
+static void recovery_ack_before_reboot(void)
+{
+    if (!startup_recovery_ack_pending)
+        return;
+    if (recovery_ack_write(startup_recovery_fingerprint,
+            startup_recovery_kind))
+        startup_recovery_ack_pending = 0;
+}
+
 uint32_t t64_crash_recovery_previous_kind(void)
 {
     return startup_recovery_kind;
+}
+
+uint32_t t64_crash_recovery_previous_held(void)
+{
+    return startup_recovery_held;
 }
 
 void t64_crash_recovery_startup_gate(void)
@@ -204,6 +222,16 @@ void t64_crash_recovery_startup_gate(void)
     uint8_t ctl[T64_HW_RECOVERY_BYTES] __attribute__((aligned(16)));
     uint8_t crash[T64_HW_CRASH_BYTES] __attribute__((aligned(16)));
     uint8_t live[T64_HW_LIVE_BYTES] __attribute__((aligned(16)));
+
+    startup_recovery_kind = 0;
+    startup_recovery_held = 0;
+    startup_recovery_fingerprint = 0;
+    startup_recovery_ack_pending = 0;
+    sc64aux_set_reboot_hook(NULL);
+
+    /* A reset may have left a marginal PI profile latched. Restore the ROM's
+     * cached conservative profile before even the first evidence read. */
+    sc64aux_prepare_recovery_io();
 
     /*
      * A previous run may have died with PI BUSY asserted. Never use libdragon's
@@ -236,15 +264,36 @@ void t64_crash_recovery_startup_gate(void)
     uint32_t kind = c2 ? 3u : c1 ? 2u : legacy_journal ? 4u :
         (incomplete && lv) ? 1u : 0u;
     startup_recovery_kind = kind;
-    if (!kind || (hw_header && marker == HW_DONE_MARKER))
+    bool already_acknowledged = false;
+    if (kind) {
+        uint32_t fingerprint = 2166136261u;
+        fingerprint = fnv1a(fingerprint, head, sizeof(head));
+        fingerprint = fnv1a(fingerprint, crash, sizeof(crash));
+        fingerprint = fnv1a(fingerprint, live, sizeof(live));
+        already_acknowledged = recovery_ack_valid(ctl, fingerprint);
+    }
+    fprintf(stderr,
+        "T64LIVE,RECOVERY_SCAN,head=%02x%02x%02x%02x%02x%02x%02x%02x,"
+        "header=%u,marker=%08" PRIx32 ",crash2=%u,crash1=%u,"
+        "legacy_journal=%u,live=%u,kind=%" PRIu32 ",ack=%u\n",
+        (unsigned)head[0], (unsigned)head[1], (unsigned)head[2],
+        (unsigned)head[3], (unsigned)head[4], (unsigned)head[5],
+        (unsigned)head[6], (unsigned)head[7],
+        (unsigned)hw_header, marker, (unsigned)c2, (unsigned)c1,
+        (unsigned)legacy_journal, (unsigned)lv, kind,
+        (unsigned)already_acknowledged);
+    fflush(stderr);
+    if (!kind || (hw_header && marker == HW_DONE_MARKER) || already_acknowledged)
         return;
 
     uint32_t fingerprint = 2166136261u;
     fingerprint = fnv1a(fingerprint, head, sizeof(head));
     fingerprint = fnv1a(fingerprint, crash, sizeof(crash));
     fingerprint = fnv1a(fingerprint, live, sizeof(live));
-    if (recovery_ack_valid(ctl, fingerprint))
-        return;
+
+    startup_recovery_fingerprint = fingerprint;
+    startup_recovery_ack_pending = 1;
+    sc64aux_set_reboot_hook(recovery_ack_before_reboot);
 
     fprintf(stderr,
         "T64LIVE,RECOVERY_WAIT,kind=%" PRIu32 ",window_ms=%u,aux_ready=%d\n",
@@ -263,6 +312,7 @@ void t64_crash_recovery_startup_gate(void)
         sc64aux_poll();
         wait_ms(10);
     }
+    startup_recovery_held = 1u;
 
     if (!recovery_ack_write(fingerprint, kind)) {
         fprintf(stderr,
@@ -270,6 +320,8 @@ void t64_crash_recovery_startup_gate(void)
         fflush(stderr);
         return;
     }
+    startup_recovery_ack_pending = 0;
+    sc64aux_set_reboot_hook(NULL);
     if (sc64aux_ready()) {
         fprintf(stderr,
             "T64LIVE,RECOVERY_AUTO_REBOOT,kind=%" PRIu32 "\n", kind);
