@@ -12,6 +12,9 @@
 #ifndef T64_PROBE_ENABLE_RI_LATENCY_SWEEP
 #define T64_PROBE_ENABLE_RI_LATENCY_SWEEP 0
 #endif
+#ifndef T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
+#define T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC 0
+#endif
 #ifndef T64_PROBE_RI_LATENCY_DIRECTION
 #define T64_PROBE_RI_LATENCY_DIRECTION 1
 #endif
@@ -66,6 +69,17 @@ static void journal_stage(t64_rdram_journal_stage_t stage,
         .detail1 = detail1,
     };
     (void)t64_rdram_journal_write(&entry);
+}
+
+static void log_ri_error_phase(const char *phase)
+{
+    t64_rdram_tuning_snapshot_t s;
+    t64_rdram_capture_snapshot(&s);
+    debugf("T64RDRAM,RI_ERROR,phase=%s,raw=%08" PRIx32
+        ",defined=%" PRIu32 ",nack=%u,ack=%u\n",
+        phase, s.ri.rerror, t64_rdram_ri_error_status(),
+        (unsigned)(s.ri.rerror & 1u),
+        (unsigned)((s.ri.rerror >> 1) & 1u));
 }
 
 static void log_snapshot(const t64_rdram_tuning_snapshot_t *s)
@@ -550,15 +564,34 @@ int main(void)
 
     debugf("T64RDRAM,START,schema=2,gcc=%s,rdram_bytes=%d"
         ",expansion_pak=%u,usb_log=%u,emu_log=%u,writes_compiled=%u"
-        ",buffer_bytes=%u\n",
+        ",error_clear_compiled=%u,buffer_bytes=%u\n",
         __VERSION__, get_memory_size(), is_memory_expanded() ? 1u : 0u,
         usb_log ? 1u : 0u, emu_log ? 1u : 0u,
         (unsigned)T64_PROBE_ENABLE_RI_LATENCY_SWEEP,
+        (unsigned)T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC,
         (unsigned)T64_PROBE_BUFFER_BYTES);
     log_snapshot(&baseline);
+    log_ri_error_phase("boot_snapshot");
     log_devices(devices, device_count);
+    log_ri_error_phase("after_discovery");
     show_snapshot(&baseline, devices, device_count,
         "Captured post-IPL3 state");
+
+#if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
+    uint32_t error_before_clear = t64_rdram_ri_error_status();
+    bool error_clear_ok = t64_rdram_ri_clear_errors();
+    log_ri_error_phase("after_clear");
+    debugf("T64RDRAM,RI_ERROR_CLEAR,before=%" PRIu32
+        ",passed=%u,after=%" PRIu32 "\n",
+        error_before_clear, error_clear_ok ? 1u : 0u,
+        t64_rdram_ri_error_status());
+    if (!error_clear_ok) {
+        debugf("T64RDRAM,DONE,status=failed,mode=ri_error_diagnostic\n");
+        debugf("T64BENCH,DONE\n");
+        fflush(stderr);
+        for (;;) wait_ms(1000);
+    }
+#endif
 
     size_t bytes = T64_PROBE_BUFFER_BYTES;
     bytes &= ~(sizeof(uint32_t) - 1u);
@@ -587,6 +620,9 @@ int main(void)
         baseline.ri.latency, 0, 0, (uint32_t)bytes, baseline_ok ? 1u : 0u);
     debugf("T64RDRAM,BASELINE,status=%s\n",
         baseline_ok ? "passed" : "failed");
+#if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
+    log_ri_error_phase("after_scratch");
+#endif
 
     if (!baseline_ok) {
         console_clear();
@@ -606,6 +642,9 @@ int main(void)
     bool baseline_pi_ok = pi_probe_init((uint8_t *)buffer, bytes);
     debugf("T64RDRAM,PI_BASELINE,status=%s\n",
         baseline_pi_ok ? "passed" : "failed");
+#if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
+    log_ri_error_phase("after_pi");
+#endif
     if (!baseline_pi_ok) {
         console_clear();
         printf("BASELINE PI DMA TEST FAILED\n");
@@ -615,7 +654,26 @@ int main(void)
         for (;;) wait_ms(1000);
     }
 
-#if T64_PROBE_ENABLE_RI_LATENCY_SWEEP
+#if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
+    uint32_t final_errors = t64_rdram_ri_error_status();
+    bool diagnostic_ok = baseline_ok && baseline_pi_ok && final_errors == 0u;
+    journal_stage(T64_RDRAM_JOURNAL_DONE, baseline.ri.latency,
+        baseline.ri.latency, 0, 0, diagnostic_ok ? 1u : 0u, final_errors);
+    debugf("T64RDRAM,RI_ERROR_DIAGNOSTIC,initial_raw=%08" PRIx32
+        ",final_defined=%" PRIu32 ",status=%s\n",
+        baseline.ri.rerror, final_errors,
+        diagnostic_ok ? "passed" : "failed");
+    debugf("T64RDRAM,DONE,status=%s,mode=ri_error_diagnostic\n",
+        diagnostic_ok ? "passed" : "failed");
+
+    console_clear();
+    printf("RI ERROR DIAGNOSTIC %s\n\n",
+        diagnostic_ok ? "PASSED" : "FAILED");
+    printf("Initial raw RERROR: %08" PRIx32 "\n", baseline.ri.rerror);
+    printf("Final defined bits: %" PRIu32 "\n", final_errors);
+    printf("\nNo timing registers were written.\n");
+    console_render();
+#elif T64_PROBE_ENABLE_RI_LATENCY_SWEEP
     bool sweep_ok = false;
     if (wait_for_write_arm())
         sweep_ok = run_latency_sweep(buffer, bytes / sizeof(uint32_t), &baseline);
