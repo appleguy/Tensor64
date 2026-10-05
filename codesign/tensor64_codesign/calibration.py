@@ -11,6 +11,7 @@ import argparse
 import json
 from fractions import Fraction
 from math import ceil
+from statistics import median
 from pathlib import Path
 from typing import Any
 
@@ -223,6 +224,99 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
     return model
 
 
+def _ratio_pair(numerator: int, denominator: int) -> dict[str, int]:
+    fraction = Fraction(numerator, denominator)
+    return {"numerator": fraction.numerator, "denominator": fraction.denominator}
+
+
+def summarize_contention_evidence(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize complete physical contention evidence without fitting node costs."""
+    usable = [
+        record for record in records
+        if record.get("source_kind") == "physical"
+        and record.get("capture_provenance", {}).get("capture_state") == "complete"
+    ]
+
+    def grouped(tag: str) -> dict[str, dict[str, list[dict[str, Any]]]]:
+        out: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        for record in usable:
+            if record.get("tag") != tag:
+                continue
+            raw = record.get("raw_fields", {})
+            level = str(raw.get("level", "0"))
+            mode = str(raw.get("mode", ""))
+            out.setdefault(level, {}).setdefault(mode, []).append(record)
+        return out
+
+    rdram_levels = []
+    for level, modes in sorted(grouped("RDRAM_CONTENTION").items(), key=lambda item: int(item[0], 0)):
+        if not all(name in modes for name in ("cpu_only", "sp_dma_only", "cpu_plus_sp_dma")):
+            continue
+        cpu_iso = int(median(
+            r["measurements"]["cpu_rdram_observed_ticks"] for r in modes["cpu_only"]
+        ))
+        sp_iso = int(median(
+            r["measurements"]["sp_observed_ticks"] for r in modes["sp_dma_only"]
+        ))
+        cpu_mix = int(median(
+            r["measurements"]["cpu_rdram_observed_ticks"] for r in modes["cpu_plus_sp_dma"]
+        ))
+        wall_mix = int(median(
+            r["measurements"]["wall_ticks"] for r in modes["cpu_plus_sp_dma"]
+        ))
+        rdram_levels.append({
+            "level": int(level, 0),
+            "sample_counts": {name: len(rows) for name, rows in sorted(modes.items())},
+            "cpu_isolated_ticks_median": cpu_iso,
+            "sp_isolated_ticks_median": sp_iso,
+            "cpu_mixed_ticks_median": cpu_mix,
+            "mixed_wall_ticks_median": wall_mix,
+            "cpu_slowdown_ratio": _ratio_pair(cpu_mix, cpu_iso),
+            "combined_isolated_work_over_mixed_wall_ratio": _ratio_pair(
+                cpu_iso + sp_iso, wall_mix
+            ),
+        })
+
+    pi_sp_levels = []
+    for level, modes in sorted(grouped("PI_SP_CONTENTION").items(), key=lambda item: int(item[0], 0)):
+        if not all(name in modes for name in ("pi_only", "sp_dma_only", "pi_plus_sp_dma")):
+            continue
+        pi_iso = int(median(
+            r["measurements"]["pi_issue_to_observed_completion_ticks"] for r in modes["pi_only"]
+        ))
+        sp_iso = int(median(
+            r["measurements"]["sp_observed_ticks"] for r in modes["sp_dma_only"]
+        ))
+        wall_mix = int(median(
+            r["measurements"]["wall_ticks"] for r in modes["pi_plus_sp_dma"]
+        ))
+        sp_drain = int(median(
+            r["measurements"]["overlap_start_to_sp_drain_ticks"] for r in modes["pi_plus_sp_dma"]
+        ))
+        pi_tail = int(median(
+            r["measurements"]["pi_exposed_wait_after_sp_drain_ticks"] for r in modes["pi_plus_sp_dma"]
+        ))
+        pi_sp_levels.append({
+            "level": int(level, 0),
+            "sample_counts": {name: len(rows) for name, rows in sorted(modes.items())},
+            "pi_isolated_ticks_median": pi_iso,
+            "sp_isolated_ticks_median": sp_iso,
+            "mixed_wall_ticks_median": wall_mix,
+            "mixed_sp_drain_ticks_median": sp_drain,
+            "mixed_pi_tail_ticks_median": pi_tail,
+            "combined_isolated_work_over_mixed_wall_ratio": _ratio_pair(
+                pi_iso + sp_iso, wall_mix
+            ),
+        })
+
+    return {
+        "status": "measured" if (rdram_levels or pi_sp_levels) else "no_complete_pairs",
+        "scheduler_policy_applied": False,
+        "rdram_cpu_sp_levels": rdram_levels,
+        "pi_sp_levels": pi_sp_levels,
+    }
+
+
 def build_cost_calibration(
     *, plan: dict[str, Any], records: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -302,6 +396,7 @@ def build_cost_calibration(
         "calibration_revision": expected_revision,
         "ticks_per_second": ticks_per_second,
         "observations": sorted(observations, key=lambda item: item["sample_id"]),
+        "contention_evidence": summarize_contention_evidence(records),
         "excluded_evidence": {
             "record_count": sum(excluded_tags.values()),
             "tag_counts": dict(sorted(excluded_tags.items())),

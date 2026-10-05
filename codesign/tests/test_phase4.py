@@ -13,6 +13,7 @@ from tensor64_codesign.calibration import (
     EVENT_FEATURES,
     build_cost_calibration,
     main as calibration_main,
+    summarize_contention_evidence,
     observation_from_measurement,
     validate_cost_calibration,
 )
@@ -258,6 +259,48 @@ class SchedulerTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(SchedulerError, "calibration is incomplete"):
             predict_plan(plan, incomplete)
+
+    def test_contention_summary_pairs_complete_physical_levels_without_applying_policy(self):
+        def record(tag, mode, measurements, *, level=1):
+            return {
+                "tag": tag,
+                "source_kind": "physical",
+                "capture_provenance": {"capture_state": "complete"},
+                "raw_fields": {"mode": mode, "level": str(level)},
+                "measurements": measurements,
+            }
+
+        records = [
+            record("RDRAM_CONTENTION", "cpu_only", {"cpu_rdram_observed_ticks": 100}),
+            record("RDRAM_CONTENTION", "sp_dma_only", {"sp_observed_ticks": 80}),
+            record("RDRAM_CONTENTION", "cpu_plus_sp_dma", {
+                "cpu_rdram_observed_ticks": 125, "wall_ticks": 140
+            }),
+            record("PI_SP_CONTENTION", "pi_only", {
+                "pi_issue_to_observed_completion_ticks": 90
+            }),
+            record("PI_SP_CONTENTION", "sp_dma_only", {"sp_observed_ticks": 70}),
+            record("PI_SP_CONTENTION", "pi_plus_sp_dma", {
+                "wall_ticks": 110,
+                "overlap_start_to_sp_drain_ticks": 75,
+                "pi_exposed_wait_after_sp_drain_ticks": 35,
+            }),
+        ]
+        summary = summarize_contention_evidence(records)
+        self.assertEqual(summary["status"], "measured")
+        self.assertFalse(summary["scheduler_policy_applied"])
+        rdram = summary["rdram_cpu_sp_levels"][0]
+        self.assertEqual(rdram["cpu_slowdown_ratio"], {"numerator": 5, "denominator": 4})
+        self.assertEqual(
+            rdram["combined_isolated_work_over_mixed_wall_ratio"],
+            {"numerator": 9, "denominator": 7},
+        )
+        pi_sp = summary["pi_sp_levels"][0]
+        self.assertEqual(
+            pi_sp["combined_isolated_work_over_mixed_wall_ratio"],
+            {"numerator": 16, "denominator": 11},
+        )
+        self.assertEqual(pi_sp["mixed_pi_tail_ticks_median"], 35)
 
     def test_calibration_cli_reports_aggregate_evidence_without_fitting_it(self):
         profile_id = stable_id("hardware_profile", "physical-test")
