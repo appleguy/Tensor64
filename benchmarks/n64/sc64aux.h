@@ -1,0 +1,23 @@
+/*
+ * SummerCart64 AUX channel support.
+ * Adapted from rgloria/n64net (MIT), Copyright (c) 2026 Rodrigo Gloria.
+ */
+#ifndef T64_SC64AUX_H
+#define T64_SC64AUX_H
+
+#include <stdint.h>
+
+#define SC64_AUX_PING   0xFF000000u
+#define SC64_AUX_HALT   0xFF000001u
+#define SC64_AUX_REBOOT 0xFF000002u
+
+typedef void (*sc64aux_halt_fn)(void);
+
+void sc64aux_init(sc64aux_halt_fn on_halt);
+uint32_t sc64aux_poll(void);
+int sc64aux_halted(void);
+void sc64aux_reboot(void) __attribute__((noreturn));
+void sc64aux_set_cic_seed(uint8_t seed);
+
+#endif
+

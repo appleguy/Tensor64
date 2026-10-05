@@ -18,10 +18,30 @@
 #ifndef T64_FALCON_PIN_SLABS
 #define T64_FALCON_PIN_SLABS 7u
 #endif
+#ifndef T64_FALCON_STATUS_INDICATOR
+#define T64_FALCON_STATUS_INDICATOR 1u
+#endif
+#ifndef T64_FALCON_STALL_DIAGNOSTICS
+#define T64_FALCON_STALL_DIAGNOSTICS 0u
+#endif
+#ifndef T64_FALCON_DEV_RELAUNCH
+#define T64_FALCON_DEV_RELAUNCH 0u
+#endif
+#ifndef T64_SMOL_PROMPT
+#define T64_SMOL_PROMPT 0u
+#endif
+#ifndef T64_SMOL_MAX_NEW
+#define T64_SMOL_MAX_NEW 0u
+#endif
+#ifndef T64_SMOL_PROMPT_TRUNC
+#define T64_SMOL_PROMPT_TRUNC 0u
+#endif
 
 #define HW_LOG_BYTES 32768u
 #define HW_HEADER_BYTES 32u
-#define HW_PAYLOAD_CAP (HW_LOG_BYTES - HW_HEADER_BYTES)
+#define HW_LIVE_BYTES 64u
+#define HW_LIVE_OFFSET (HW_LOG_BYTES - HW_LIVE_BYTES)
+#define HW_PAYLOAD_CAP (HW_LOG_BYTES - HW_HEADER_BYTES - HW_LIVE_BYTES)
 #define HW_RUN_MARKER 0x52554E21u /* RUN! */
 #define HW_DONE_MARKER 0x444F4E45u /* DONE */
 #define HW_PART_MARKER 0x50415254u /* PART */
@@ -61,6 +81,7 @@ static uint32_t hw_model_rsp_checksums;
 static uint8_t hw_log[HW_LOG_BYTES] __attribute__((aligned(16)));
 static uint32_t hw_log_len;
 static uint32_t hw_flush_sequence;
+static uint32_t hw_live_sequence;
 static bool hw_log_truncated;
 static bool hw_truncated_row_written;
 static volatile uint32_t hw_sink_u32;
@@ -125,8 +146,66 @@ void t64_hwtelemetry_init(void)
     memset(hw_log, 0, sizeof(hw_log));
     hw_log_len = 0;
     hw_flush_sequence = 0;
+    hw_live_sequence = 0;
     hw_log_truncated = false;
     hw_truncated_row_written = false;
+}
+
+void t64_hwtelemetry_checkpoint(t64_hw_stage_t stage, uint32_t current,
+    uint32_t total, uint32_t detail)
+{
+    uint8_t live[HW_LIVE_BYTES] __attribute__((aligned(16)));
+    memset(live, 0, sizeof(live));
+    memcpy(live, "T64LIVE1", 8);
+    hw_put_be32(live + 8, ++hw_live_sequence);
+    hw_put_be32(live + 12, (uint32_t)stage);
+    hw_put_be32(live + 16, current);
+    hw_put_be32(live + 20, total);
+    hw_put_be32(live + 24, detail);
+    hw_put_be32(live + 28, TICKS_READ());
+    hw_put_be32(live + 32, hw_flush_sequence);
+    hw_put_be32(live + 36, 0u);
+    hw_put_be32(live + 40, hw_crc32(live, 40));
+    data_cache_hit_writeback(live, sizeof(live));
+    dma_write_raw_async(live, 0x08000000u + HW_LIVE_OFFSET, sizeof(live));
+    dma_wait();
+}
+
+
+void t64_hwtelemetry_crash_record(const exception_t *ex)
+{
+    uint8_t crash[HW_LIVE_BYTES] __attribute__((aligned(16)));
+    memset(crash, 0, sizeof(crash));
+    memcpy(crash, "T64CRSH1", 8);
+    hw_put_be32(crash + 8, 1u);
+    hw_put_be32(crash + 12, ex ? (uint32_t)ex->code : 0xFFFFFFFFu);
+    hw_put_be32(crash + 16, ex && ex->regs ? ex->regs->epc : C0_EPC());
+    hw_put_be32(crash + 20, ex && ex->regs ? ex->regs->cr : C0_CAUSE());
+    hw_put_be32(crash + 24, C0_BADVADDR());
+    hw_put_be32(crash + 28, ex && ex->regs ? ex->regs->fc31 : 0u);
+    hw_put_be32(crash + 32, ex && ex->regs ? (uint32_t)ex->regs->sp : 0u);
+    hw_put_be32(crash + 36, ex && ex->regs ? (uint32_t)ex->regs->ra : 0u);
+    hw_put_be32(crash + 40, ex && ex->regs ? (uint32_t)ex->regs->fp : 0u);
+    hw_put_be32(crash + 44, ex && ex->regs ? (uint32_t)ex->regs->gp : 0u);
+    hw_put_be32(crash + 48, hw_live_sequence);
+    hw_put_be32(crash + 52, hw_flush_sequence);
+    hw_put_be32(crash + 56, TICKS_READ());
+    hw_put_be32(crash + 60, hw_crc32(crash, 60));
+    data_cache_hit_writeback(crash, sizeof(crash));
+    dma_write_raw_async(crash, 0x08000000u + HW_LIVE_OFFSET, sizeof(crash));
+    dma_wait();
+}
+
+void t64_hwtelemetry_show_status(const char *phase, uint32_t current, uint32_t total)
+{
+    console_clear();
+    printf("Tensor64 Hardware Benchmark\n\n");
+    printf("%s\n", phase ? phase : "Starting");
+    if (total)
+        printf("Case %" PRIu32 " of %" PRIu32 "\n", current, total);
+    printf("\nMeasurements run with video active.\n");
+    printf("Screen refresh is outside timed sections.\n");
+    console_render();
 }
 
 void t64_hwtelemetry_logf(const char *fmt, ...)
@@ -547,9 +626,13 @@ static bool hw_model_pi_suite(void *pi_buffer, uint32_t pi_buffer_bytes)
     t64_hwtelemetry_logf("PI_DECODE_FIELDS,order,traffic,slab_count,bytes,sum_issue_to_observed_done_ticks,wall_ticks,exposed_ticks,rsp_submit_to_drain_ticks,pi_service_rate_valid,pi_service_rate_MB_s_milli,wall_rate_MB_s_milli,observed_min,observed_median,observed_p95,observed_max,final_min,final_median,final_p95,final_max,checksum_fnv1a32\n");
     t64_hwtelemetry_logf("NOTE,pattern=sequential|random_uniform;traffic=idle_vi|rsp;rates_are_milli_decimal_MB_s;checksum=FNV1a32\n");
     t64_hwtelemetry_logf("NOTE,PI service rate is valid only without RSP submission; overlap completion intervals include CPU command-submission time; 23.8 MiB_s USB_load is separate; planning threshold=24.000 MB_s decimal\n");
-    t64_hwtelemetry_logf("PI_CONFIG,dom1_pwd=%" PRIu32 ",dom1_rls=%" PRIu32 ",vi=console_scanout,seed=0x4E363452\n",
-        (*(volatile uint32_t *)0xA4600018u) & 0xFu,
-        (*(volatile uint32_t *)0xA4600020u) & 0xFu);
+    t64_hwtelemetry_logf("PI_CONFIG,dom1_lat=%" PRIu32 ",dom1_pwd=%" PRIu32
+        ",dom1_pgs=%" PRIu32 ",dom1_rls=%" PRIu32
+        ",vi=console_scanout,seed=0x4E363452\n",
+        (*(volatile uint32_t *)0xA4600014u) & 0xFFu,
+        (*(volatile uint32_t *)0xA4600018u) & 0xFFu,
+        (*(volatile uint32_t *)0xA460001Cu) & 0x0Fu,
+        (*(volatile uint32_t *)0xA4600020u) & 0x03u);
     bool cases_ok = true;
     for (uint32_t block = 0; block < sizeof(block_sizes) / sizeof(block_sizes[0]); ++block)
         for (uint32_t pattern = 0; pattern < 2u; ++pattern)
@@ -802,20 +885,29 @@ bool t64_hwtelemetry_run_model_pi(bool memory_expanded, void *pi_buffer,
     uint32_t pi_buffer_bytes)
 {
 #if T64_MODEL_FALCON_DECODER
-    uint32_t pwd = (*(volatile uint32_t *)0xA4600018u) & 0xFu;
-    uint32_t rls = (*(volatile uint32_t *)0xA4600020u) & 0xFu;
+    uint32_t lat = (*(volatile uint32_t *)0xA4600014u) & 0xFFu;
+    uint32_t pwd = (*(volatile uint32_t *)0xA4600018u) & 0xFFu;
+    uint32_t pgs = (*(volatile uint32_t *)0xA460001Cu) & 0x0Fu;
+    uint32_t rls = (*(volatile uint32_t *)0xA4600020u) & 0x03u;
     t64_hwtelemetry_logf("META,schema=3,source=Falcon-H1-real-pack-PI-capture,save_id=NZL,ticks_per_sec=%" PRIu32
-        ",rdram_bytes=%d,expansion_pak=%u,libdragon=e356bf3,gcc=%s,sc64_firmware=manual,dom1_pwd=%" PRIu32
-        ",dom1_rls=%" PRIu32 ",vi=console_scanout\n",
+        ",rdram_bytes=%d,expansion_pak=%u,libdragon=e356bf3,gcc=%s,sc64_firmware=manual"
+        ",dom1_lat=%" PRIu32 ",dom1_pwd=%" PRIu32 ",dom1_pgs=%" PRIu32 ",dom1_rls=%" PRIu32
+        ",vi=console_scanout,smol_prompt=%u,smol_max_new=%u"
+        ",smol_prompt_trunc=%u,falcon_pin_slabs=%u,status_indicator=%u"
+        ",stall_diagnostics=%u,dev_relaunch=%u\n",
         (uint32_t)TICKS_PER_SECOND, get_memory_size(), (unsigned)memory_expanded,
-        __VERSION__, pwd, rls);
+        __VERSION__, lat, pwd, pgs, rls, (unsigned)T64_SMOL_PROMPT, (unsigned)T64_SMOL_MAX_NEW,
+        (unsigned)T64_SMOL_PROMPT_TRUNC, (unsigned)T64_FALCON_PIN_SLABS,
+        (unsigned)T64_FALCON_STATUS_INDICATOR, (unsigned)T64_FALCON_STALL_DIAGNOSTICS,
+        (unsigned)T64_FALCON_DEV_RELAUNCH);
     t64_hwtelemetry_logf("NOTE,includes_actual_Falcon_decode_then_controlled_PI_sweeps;PI_is_cart_ROM_to_RDRAM_not_microSD_or_USB_load\n");
     t64_hwtelemetry_logf("NOTE,23.8_MiB_s_USB_figure_is_not_PI_measurement;24_MB_s_planning_case_is_decimal\n");
     t64_hwtelemetry_logf("NOTE,VI_scanout_stays_enabled_on_the_static_telemetry_screen_for_controlled_sweeps\n");
     console_clear();
     printf("FALCON PI TELEMETRY\nThe model pack is being read from cartridge ROM.\nKeep the console connected to a display.\n\nPI sweeps run with VI scanout active.\n");
     console_render();
-    bool ok = hw_model_pi_suite(pi_buffer, pi_buffer_bytes);
+    bool pi_ok = hw_model_pi_suite(pi_buffer, pi_buffer_bytes);
+    bool ok = pi_ok;
     t64_hwtelemetry_logf("STATUS,model_pi_overall,%s\n", ok ? "passed" : "incomplete");
     t64_hwtelemetry_flush(false);
     return ok;
