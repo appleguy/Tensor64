@@ -696,6 +696,7 @@ static bool cs_packed_probe(void)
 #define CS_MOE_HIDDEN 384u
 #define CS_MOE_ROUTED_EXPERTS 4u
 #define CS_MOE_EXPERT_RECORD_BYTES 151040u
+#define CS_MOE_DMA_CHUNK_BYTES (64u * 1024u)
 #define CS_MOE_CASES 4u
 
 typedef enum {
@@ -816,12 +817,30 @@ static bool cs_moe_probe(void)
 
             for (uint32_t i = 0; i < count; ++i) {
                 uint32_t offset = experts[i] * CS_MOE_EXPERT_RECORD_BYTES;
-                data_cache_hit_invalidate(buffer, CS_MOE_EXPERT_RECORD_BYTES);
-                t0 = TICKS_READ();
-                dma_read_async(buffer, base + offset, CS_MOE_EXPERT_RECORD_BYTES);
-                dma_wait();
-                pi_ticks += TICKS_READ() - t0;
-                issued_bytes += CS_MOE_EXPERT_RECORD_BYTES;
+                uint32_t remaining = CS_MOE_EXPERT_RECORD_BYTES;
+                uint32_t record_offset = 0u;
+                while (remaining) {
+                    uint32_t chunk = remaining < CS_MOE_DMA_CHUNK_BYTES ?
+                        remaining : CS_MOE_DMA_CHUNK_BYTES;
+                    data_cache_hit_invalidate(buffer + record_offset, chunk);
+                    t0 = TICKS_READ();
+                    dma_read_async(buffer + record_offset,
+                        base + offset + record_offset, chunk);
+                    dma_wait();
+                    pi_ticks += TICKS_READ() - t0;
+                    issued_bytes += chunk;
+                    record_offset += chunk;
+                    remaining -= chunk;
+
+                    /*
+                     * Physical SC64 testing exposed repeatable hangs in this
+                     * probe's former 151040-byte single DMA.  Keep the PI work
+                     * in the same 64 KiB neighborhood used by the rest of the
+                     * Stage-4 streaming harness, and renew the host watchdog
+                     * lease only after real forward progress.
+                     */
+                    t64_hwtelemetry_heartbeat();
+                }
                 data_hash = cs_hash_bytes(buffer, CS_MOE_EXPERT_RECORD_BYTES, data_hash);
             }
         }
