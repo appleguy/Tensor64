@@ -1,0 +1,6 @@
+$ git diff --stat
+exit=0
+
+--- stdout ---
+
+--- stderr ---

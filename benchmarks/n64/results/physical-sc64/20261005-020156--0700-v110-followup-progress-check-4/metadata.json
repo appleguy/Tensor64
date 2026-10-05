@@ -1,0 +1,53 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/host-tools/Tensor64-SC64-PI-Frontier-Lab-v1.10.elf",
+      "sha256": "493cdc3fce5c56d1a5e49651ca6cb493cb037ae4d54351036fdd296dd0e600e0",
+      "size": 769704
+    },
+    "rom": {
+      "exists": true,
+      "path": "/Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/Tensor64-SC64-PI-Frontier-Lab-v1.10.z64",
+      "sha256": "8f3de7dd361b19999d38c0692da449f7e25d31f565ac29548fdf83a7512e6b54",
+      "size": 4440064
+    }
+  },
+  "build_flags": "",
+  "captured_at": "2026-10-05T02:02:12.481105-07:00",
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "extractor.txt",
+    "git-diff-stat.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-download-save.txt",
+    "sc64-info-after.txt",
+    "sc64-info-before.txt",
+    "sc64-list.txt",
+    "sc64deployer-version.txt",
+    "telemetry.txt"
+  ],
+  "expansion_pak": "",
+  "git_dirty": true,
+  "git_head": "44cc7442a50ccece3c133f35bd1bad858ee42b20",
+  "label": "v110-followup-progress-check-4",
+  "notes": "Fourth spaced snapshot; monitoring path 2 long soak and random-request tail without AUX traffic.",
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "path": "telemetry.sav",
+    "sha256": "e12db8597470d815bbe51e43f447a1a2eefc34dcaf30b9784562f309d81a4111",
+    "size": 32768
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "path": "telemetry.txt",
+    "salvage_only": false
+  }
+}
