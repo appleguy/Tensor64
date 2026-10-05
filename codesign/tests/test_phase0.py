@@ -254,7 +254,7 @@ class TelemetryTests(unittest.TestCase):
             "feature_kind=bytes_rw,duration_semantics=cpu_elapsed,"
             "feature_value=64,duration_lower_ticks=99,duration_upper_ticks=101,"
             "trace_start_ticks=200,trace_end_ticks=300,"
-            "raw_start_counter=1200,raw_end_counter=1300," + fields
+            "raw_start_counter=1200,raw_end_counter=1301," + fields
         )
         normalized = normalize_telemetry_line(row, source_kind="physical")
         self.assertEqual(normalized.values["trace_start_ticks"], 200)
@@ -272,6 +272,15 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         for key, value in ids.items():
             self.assertEqual(records[0][key], value)
+        self.assertEqual(
+            records[0]["counter_interval"],
+            {
+                "counter_bits": 32,
+                "raw_start_counter": 1200,
+                "raw_end_counter": 1301,
+                "wrap_safe_delta_ticks": 101,
+            },
+        )
 
         mapped_row = (
             "T64BENCH,MAPPED_EVENT,event_kind=CPU_AFFINE_EPILOGUE,resource_id=cpu,"
@@ -289,6 +298,9 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(mapped_record["measurements"]["trace_start_ticks"], 400)
         self.assertEqual(mapped_record["measurements"]["trace_end_ticks"], 500)
         self.assertEqual(mapped_record["plan_node_id"], ids["plan_node_id"])
+        self.assertEqual(
+            mapped_record["counter_interval"]["wrap_safe_delta_ticks"], 100
+        )
         try:
             import jsonschema
         except ModuleNotFoundError:
@@ -297,6 +309,52 @@ class TelemetryTests(unittest.TestCase):
             mapped_record,
             load_json(ROOT / "codesign/schemas/measurement_record.schema.json"),
         )
+
+    def test_raw_counter_interval_is_wrap_safe_and_validates_cost_bounds(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        row = (
+            "T64BENCH,COST_PRIMITIVE,event_kind=PI_SLAB_FETCH,"
+            "feature_kind=bytes,feature_value=64,"
+            "duration_lower_ticks=32,duration_upper_ticks=48,"
+            "duration_semantics=pi_issue_to_observed_completion,"
+            "raw_start_counter=0xfffffff0,raw_issue_counter=0x0,"
+            "raw_end_counter=0x20,sample=0"
+        )
+        record = ingest_telemetry_text(
+            row,
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+            ticks_per_second=46_875_000,
+        )[0]
+        self.assertEqual(
+            record["counter_interval"],
+            {
+                "counter_bits": 32,
+                "raw_start_counter": 0xFFFFFFF0,
+                "raw_issue_counter": 0,
+                "raw_end_counter": 0x20,
+                "wrap_safe_delta_ticks": 48,
+                "start_to_issue_delta_ticks": 16,
+                "issue_to_end_delta_ticks": 32,
+            },
+        )
+
+    def test_incomplete_raw_counter_interval_is_rejected(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        with self.assertRaisesRegex(ValueError, "must include start and end"):
+            ingest_telemetry_text(
+                "T64BENCH,MAPPED_EVENT,event_kind=test,resource_id=cpu,"
+                "trace_start_ticks=1,trace_end_ticks=2,raw_start_counter=1",
+                profile=profile,
+                source_kind="physical",
+                capture_state="complete",
+                ticks_per_second=46_875_000,
+            )
 
     def test_sp_dma_and_rsp_compute_are_normalized(self):
         sp = normalize_telemetry_line(

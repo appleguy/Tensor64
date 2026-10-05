@@ -42,6 +42,25 @@
     "kernel_id": {"$ref": "#/$defs/kernelId"},
     "plan_node_id": {"$ref": "#/$defs/planNodeId"},
     "case_status": {"type": "string", "minLength": 1},
+    "counter_interval": {
+      "type": "object",
+      "required": [
+        "counter_bits",
+        "raw_start_counter",
+        "raw_end_counter",
+        "wrap_safe_delta_ticks"
+      ],
+      "properties": {
+        "counter_bits": {"const": 32},
+        "raw_start_counter": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+        "raw_issue_counter": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+        "raw_end_counter": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+        "wrap_safe_delta_ticks": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+        "start_to_issue_delta_ticks": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+        "issue_to_end_delta_ticks": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+      },
+      "additionalProperties": false
+    },
     "hardware_profile_dimensions": {
       "type": "object",
       "additionalProperties": true

@@ -332,11 +332,14 @@ _Last reconciled: 2026-10-05._
   a complete physical terminal payload, and the host extractor now recognizes
   it as a first-class falcon_hardware_verify evidence kind without assigning a
   fake component-suite schema.
-  Runtime hardware-profile v2 now captures CP0 PRId, CP1 FCR0, the CP0 Count
-  clock domain, and an explicit nominal-unverified Count-rate/calibration slot
-  alongside PI/RI registers. Existing v1 captures remain readable. Raw Count
-  preservation is not yet universal across every suite, and external Count-rate
-  calibration remains outstanding.
+  Runtime hardware-profile v2 captures CP0 PRId, CP1 FCR0, the CP0 Count clock
+  domain, and an explicit nominal-unverified Count-rate/calibration slot
+  alongside PI/RI registers. Normalized measurements now expose a typed 32-bit
+  counter_interval whenever raw endpoints are emitted, including wrap-safe
+  start/end delta and optional start/issue/end decomposition. The first
+  physical schema-17 set has this interval on all 48 records. Existing v1
+  captures remain readable. Older suites still need endpoint emission, and
+  external Count-rate calibration remains outstanding.
 - Stage 1: **strong but not yet fundamental enough**. PI frontier/timing work,
   CPU cache working-set curves, SP-DMA size curves, RSP synchronization floor,
   shared-RDRAM contention curves, and PI/SP overlap measurements exist.
@@ -415,6 +418,11 @@ _Last reconciled: 2026-10-05._
   `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
   The remaining clean 38/38 physical Stage-4 completion is still open; this
   archive intentionally records the incomplete state.
+- **Raw CP0 Count intervals became first-class evidence.** Measurement records
+  now retain typed 32-bit raw start/end endpoints, optional issue endpoints,
+  wrap-safe total delta, and start-to-issue / issue-to-end deltas. The archived
+  schema-17 physical set was regenerated through this contract and all 48
+  records carry a counter_interval.
 - **First complete physical schema-17 cost calibration was captured.** The
   qualified PI 5/7/15/1 run records 48 normalized direct primitive observations
   under CP0 PRId 0x00000b10 / FCR0 0x00000a00, with raw start/issue/end
@@ -449,12 +457,13 @@ negative results.
    run is preserved as a self-contained repository capture bundle. Keep this
    evidence path covered as the payload evolves and add repeatability runs after
    the lower-level calibration work below advances.
-2. **Universalize raw Count provenance.** Runtime hardware-profile v2 now
-   records CP0 PRId/FCR0 and an explicit Count clock/rate/calibration slot, with
-   the current compile-time rate labeled nominal_unverified. Next ensure every
-   new physical PI, CPU, RSP, and mapped-event record preserves raw
-   start/end/delta values, then add an external Count calibration artifact/ID.
-   Derived seconds must name the calibration/profile.
+2. **Universalize raw Count provenance.** Runtime hardware-profile v2 records
+   CP0 PRId/FCR0 and an explicit Count clock/rate/calibration slot, and the
+   evidence layer now derives a typed wrap-safe counter_interval from raw
+   endpoints. Require every new PI/CPU/RSP/mapped-event suite to emit those
+   endpoints, retrofit the older high-value suites as they are touched, then add
+   the external Count calibration artifact/ID. Derived seconds must name the
+   calibration/profile.
 3. **Add the PI correctness micro-suite before chasing more throughput.** Use
    deterministic fixtures, strong hashes/byte verification, and guard regions.
    Implement the independent RDRAM `0x800` destination-edge matrix without

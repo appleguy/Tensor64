@@ -192,6 +192,55 @@ def _runtime_profile_fields_from_text(text: str) -> dict[str, str]:
     } else {}
 
 
+def _counter_interval_from_raw(
+    raw_fields: dict[str, str], *, tag: str
+) -> dict[str, int] | None:
+    names = ("raw_start_counter", "raw_issue_counter", "raw_end_counter")
+    present = {name for name in names if name in raw_fields}
+    if not present:
+        return None
+    if "raw_start_counter" not in present or "raw_end_counter" not in present:
+        raise ValueError(
+            f"{tag} raw counter interval must include start and end endpoints"
+        )
+
+    parsed: dict[str, int] = {}
+    for name in present:
+        value = int(raw_fields[name], 0)
+        if value < 0 or value > 0xFFFFFFFF:
+            raise ValueError(f"{tag} {name} is outside the 32-bit CP0 Count domain")
+        parsed[name] = value
+
+    start = parsed["raw_start_counter"]
+    end = parsed["raw_end_counter"]
+    interval = {
+        "counter_bits": 32,
+        "raw_start_counter": start,
+        "raw_end_counter": end,
+        "wrap_safe_delta_ticks": (end - start) & 0xFFFFFFFF,
+    }
+    if "raw_issue_counter" in parsed:
+        issue = parsed["raw_issue_counter"]
+        interval["raw_issue_counter"] = issue
+        interval["start_to_issue_delta_ticks"] = (issue - start) & 0xFFFFFFFF
+        interval["issue_to_end_delta_ticks"] = (end - issue) & 0xFFFFFFFF
+
+    if tag == "T64BENCH/COST_PRIMITIVE":
+        upper = raw_fields.get("duration_upper_ticks")
+        if upper is not None and int(upper, 0) != interval["wrap_safe_delta_ticks"]:
+            raise ValueError(
+                "cost primitive raw Count endpoints disagree with duration_upper_ticks"
+            )
+        lower = raw_fields.get("duration_lower_ticks")
+        if lower is not None and "issue_to_end_delta_ticks" in interval:
+            if int(lower, 0) != interval["issue_to_end_delta_ticks"]:
+                raise ValueError(
+                    "cost primitive raw issue/end counters disagree with "
+                    "duration_lower_ticks"
+                )
+    return interval
+
+
 def _candidate_id(tag: str, raw_fields: dict[str, str]) -> str | None:
     if tag == "LAYER_ARCHETYPE":
         identity_keys = (
@@ -423,6 +472,9 @@ def ingest_telemetry_text(
         effective_profile_id, dimensions = _effective_hardware_profile_id(
             profile, raw_fields, source_kind=source_kind
         )
+        counter_interval = _counter_interval_from_raw(
+            raw_fields, tag=normalized.tag
+        )
         record: dict[str, Any] = {
             "schema_version": 1,
             "record_type": "tensor64.measurement",
@@ -440,6 +492,8 @@ def ingest_telemetry_text(
             "raw_fields": raw_fields,
             "measurements": dict(normalized.values),
         }
+        if counter_interval is not None:
+            record["counter_interval"] = counter_interval
         embedded_lineage: dict[str, str] = {}
         for name, kind in IDENTITY_KINDS.items():
             value = raw_fields.get(name)
