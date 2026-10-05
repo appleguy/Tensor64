@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import fcntl
 import hashlib
 import json
 import os
@@ -16,6 +15,8 @@ import struct
 import subprocess
 import sys
 import zlib
+
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -28,7 +29,6 @@ SRAM_BYTES = 32768
 LIVE_BYTES = 64
 CRASH2_BYTES = 608
 CRASH2_OFFSET = SRAM_BYTES - LIVE_BYTES - CRASH2_BYTES
-SUPERVISOR_LOCK = pathlib.Path("/tmp/tensor64-sc64-supervisor.lock")
 
 
 def run(cmd: list[str], *, check: bool = False) -> subprocess.CompletedProcess[str]:
@@ -41,30 +41,6 @@ def repo_guard() -> None:
         raise RuntimeError(
             "repository main-only guard failed:\n" + cp.stdout + cp.stderr
         )
-
-
-def acquire_sc64_lock(action: str):
-    """Acquire the shared SC64 supervisor lock without waiting."""
-    SUPERVISOR_LOCK.parent.mkdir(parents=True, exist_ok=True)
-    fp = SUPERVISOR_LOCK.open("a+", encoding="utf-8")
-    try:
-        fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError as exc:
-        fp.seek(0)
-        owner = fp.read().strip()
-        fp.close()
-        raise RuntimeError(
-            "SC64 supervisor lock is held" + (f": {owner}" if owner else "")
-        ) from exc
-    fp.seek(0)
-    fp.truncate()
-    fp.write(json.dumps({
-        "pid": os.getpid(),
-        "action": action,
-        "started": dt.datetime.now().astimezone().isoformat(),
-    }))
-    fp.flush()
-    return fp
 
 
 def is_repo_path(path: pathlib.Path) -> bool:
@@ -201,7 +177,7 @@ def main() -> int:
     try:
         repo_guard()
         sc64_lock = acquire_sc64_lock("capture")
-    except RuntimeError as exc:
+    except (RuntimeError, SC64LockError) as exc:
         sys.stderr.write(str(exc) + "\n")
         return 97
 
@@ -333,7 +309,7 @@ def main() -> int:
     metadata_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
     print(out)
 
-    _ = sc64_lock
+    release_sc64_lock(sc64_lock)
     if download.returncode != 0:
         return download.returncode
     # A partial/incomplete benchmark is still a successfully captured bundle.

@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import array
 import datetime as dt
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -28,12 +27,13 @@ import sys
 import termios
 import time
 
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
+
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "scripts" / "check_upstream_main_only.sh"
 DIST = ROOT / "dist" / "summercart64_payload"
 DEPLOYER = DIST / "host-tools" / "sc64deployer"
 EXTRACTOR = ROOT / "benchmarks" / "n64" / "extract_hardware_telemetry.py"
-LOCK = Path("/tmp/tensor64-sc64-supervisor.lock")
 ARES = Path("/Applications/ares.app/Contents/MacOS/ares")
 DEFAULT_CAPTURE_ROOT = Path("/tmp/tensor64-sc64-captures")
 DEFAULT_PHYSICAL_CAPTURE_ROOT = ROOT / "benchmarks" / "n64" / "results" / "physical-sc64"
@@ -312,28 +312,6 @@ def repo_run(argv: list[str], *, check: bool = True,
         check=check,
         timeout=timeout,
     )
-
-
-def acquire_lock(action: str):
-    LOCK.parent.mkdir(parents=True, exist_ok=True)
-    fp = LOCK.open("a+", encoding="utf-8")
-    try:
-        fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError as exc:
-        fp.seek(0)
-        owner = fp.read().strip()
-        raise SupervisorError(
-            f"SC64 supervisor lock is held{': ' + owner if owner else ''}"
-        ) from exc
-    fp.seek(0)
-    fp.truncate()
-    fp.write(json.dumps({
-        "pid": os.getpid(),
-        "action": action,
-        "started": dt.datetime.now().astimezone().isoformat(),
-    }))
-    fp.flush()
-    return fp
 
 
 def deployer_list() -> str:
@@ -1197,10 +1175,11 @@ def main() -> int:
     args = build_parser().parse_args()
     lock = None
     try:
-        lock = acquire_lock(args.command)
+        lock = acquire_sc64_lock(args.command)
         return args.func(args)
     except (
         SupervisorError,
+        SC64LockError,
         subprocess.TimeoutExpired,
         subprocess.CalledProcessError,
     ) as exc:
@@ -1209,14 +1188,7 @@ def main() -> int:
     finally:
         if lock is not None:
             try:
-                # Clear diagnostics while still owning the inode.  Do not unlink:
-                # removing a locked pathname can let a second process lock a new
-                # inode and split ownership.
-                lock.seek(0)
-                lock.truncate()
-                lock.flush()
-                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
-                lock.close()
+                release_sc64_lock(lock)
             except Exception:
                 pass
 
