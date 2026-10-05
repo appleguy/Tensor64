@@ -4,6 +4,7 @@ endif
 
 BUILD_DIR ?= build
 SOURCE_DIR = .
+N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_TITLE = "T64 RDRAM Probe"
 N64_ROM_ELFCOMPRESS = 0
 
@@ -15,6 +16,7 @@ PROBE_RI_LATENCY_MAX_STEPS ?= 3
 PROBE_BUFFER_BYTES ?= 524288
 PROBE_STRESS_PASSES ?= 8
 PROBE_REQUIRE_CONTROLLER_ARM ?= 1
+PROBE_PI_BLOB_BYTES ?= 1048576
 
 CFLAGS += -I.. 	-DT64_RDRAM_TUNING_ALLOW_WRITES=$(PROBE_ENABLE_RI_LATENCY_SWEEP) 	-DT64_PROBE_ENABLE_RI_LATENCY_SWEEP=$(PROBE_ENABLE_RI_LATENCY_SWEEP) 	-DT64_PROBE_RI_LATENCY_DIRECTION=$(PROBE_RI_LATENCY_DIRECTION) 	-DT64_PROBE_RI_LATENCY_MAX_STEPS=$(PROBE_RI_LATENCY_MAX_STEPS) 	-DT64_PROBE_BUFFER_BYTES=$(PROBE_BUFFER_BYTES) 	-DT64_PROBE_STRESS_PASSES=$(PROBE_STRESS_PASSES) 	-DT64_PROBE_REQUIRE_CONTROLLER_ARM=$(PROBE_REQUIRE_CONTROLLER_ARM)
 
@@ -42,7 +44,13 @@ latency_sweep:
 	python3 ../patch_telemetry_rom_header.py t64_rdram_latency_sweep.z64
 	rm -f t64_rdram_probe.z64
 
-t64_rdram_probe.z64: $(BUILD_DIR)/t64_rdram_probe.elf
+t64_rdram_probe.z64: $(BUILD_DIR)/t64_rdram_probe.elf $(BUILD_DIR)/t64_rdram_probe.dfs
+
+$(BUILD_DIR)/t64_rdram_probe.dfs: $(BUILD_DIR)/fsroot/pi_blob.bin
+
+$(BUILD_DIR)/fsroot/pi_blob.bin: ../gen_pi_payload.py
+	@mkdir -p $(dir $@)
+	python3 $< $@ --size $(PROBE_PI_BLOB_BYTES)
 
 $(BUILD_DIR)/t64_rdram_probe.elf: $(OBJS)
 
