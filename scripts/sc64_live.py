@@ -385,6 +385,39 @@ def ares_smoke_state(proc: subprocess.Popen[str], log: Path) -> str:
     return "running; awaiting startup marker"
 
 
+ARES_TERMINAL_MARKERS = (
+    "T64BENCH,SAVE_DMA_COMPLETE,DONE",
+    "T64BENCH,SAVE_DMA_COMPLETE,INCOMPLETE_TRUNCATED",
+    "T64BENCH,SMOL_RUN_DONE",
+    "T64BENCH,SMOL_ERROR",
+    "T64BENCH,PI_CALIBRATION_DONE,1",
+    "T64BENCH,CRASH_SELFTEST,capsule_saved=1",
+)
+
+
+def finish_ares_smoke(
+    proc: subprocess.Popen[str], log: Path, timeout: float
+) -> str:
+    """Wait for a smoke terminal marker, then always reap the Ares child."""
+    deadline = time.monotonic() + timeout
+    reason = "timeout"
+    try:
+        while time.monotonic() < deadline:
+            text = log.read_text(errors="replace") if log.exists() else ""
+            marker = next((m for m in ARES_TERMINAL_MARKERS if m in text), None)
+            if marker:
+                reason = f"complete marker={marker}"
+                break
+            rc = proc.poll()
+            if rc is not None:
+                reason = f"exited rc={rc}"
+                break
+            time.sleep(0.5)
+    finally:
+        terminate_child(proc)
+    return reason
+
+
 def capture(port: str, out_dir: Path, elf: Path | None = None) -> int:
     guard_repo_path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=False)
@@ -517,6 +550,8 @@ def cmd_upload(args: argparse.Namespace) -> int:
 
     if ares_proc and ares_log:
         print(f"ares_smoke={ares_smoke_state(ares_proc, ares_log)}")
+        reason = finish_ares_smoke(ares_proc, ares_log, args.ares_timeout)
+        print(f"ares_cleanup={reason}; process_reaped=1")
     return cp.returncode
 
 
@@ -779,6 +814,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     u.add_argument("--label")
     u.add_argument("--timeout", type=float, default=30)
+    u.add_argument(
+        "--ares-timeout",
+        type=float,
+        default=300,
+        help="maximum Ares smoke runtime before it is forcibly reaped",
+    )
     u.set_defaults(func=cmd_upload)
 
     c = sub.add_parser("capture")
