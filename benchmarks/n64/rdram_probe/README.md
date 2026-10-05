@@ -124,3 +124,18 @@ The standalone ROM is a bring-up tool, not the final benchmark. The main hardwar
 - overlap workloads.
 
 See `docs/HANDOFF_RDRAM_RI_TUNING_2026-10-04.md`.
+
+
+## Physical deployment note
+
+The standalone probe now includes raw PI DMA CRC/service-time checks at 4 KiB, 64 KiB, and 512 KiB in addition to the scratch-memory patterns.
+
+When staging either probe ROM on SummerCart64, pass the save type explicitly:
+
+```sh
+dist/summercart64_payload/host-tools/sc64deployer upload \
+  --save-type sram \
+  benchmarks/n64/rdram_probe/t64_rdram_readonly.z64
+```
+
+Do not rely on autodetection from the patched `NZL` ROM ID: the deployer was observed setting `Save type: None` without `--save-type sram`. Verify `Save type: SRAM 256k` with `sc64deployer info` before resetting the console.
