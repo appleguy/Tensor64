@@ -1185,20 +1185,30 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
 
     bool ok = true;
     for (uint32_t kind = 0; kind < 2u; ++kind) {
-        t64_hwtelemetry_show_status("Architecture motif: FFN topology",
-            CS_STAGE4_FIRST_CASE + kind, CS_TOTAL_CASES);
+        uint32_t visible_case = CS_STAGE4_FIRST_CASE + kind;
         const char *name = kind ? "swiglu_3mat" : "silu_2mat";
         uint32_t matrices = kind ? 3u : 2u;
         uint32_t weight_bytes = kind ? swiglu_bytes : plain_bytes;
+        char subphase[96];
+        snprintf(subphase, sizeof(subphase), "FFN %s: prepare fixture", name);
+        t64_hwtelemetry_show_substatus("Architecture motif: FFN topology",
+            visible_case, CS_TOTAL_CASES, subphase, 1u, 3u);
         uint32_t sampled_weight_bytes =
             matrices * CS_TOPO_SAMPLE_BYTES_PER_MATRIX;
         if (sampled_weight_bytes > weight_bytes)
             sampled_weight_bytes = weight_bytes;
         uint64_t pi_ticks = 0u;
         uint32_t weight_hash = 0u;
+        snprintf(subphase, sizeof(subphase), "FFN %s: PI sample", name);
+        t64_hwtelemetry_show_substatus("Architecture motif: FFN topology",
+            visible_case, CS_TOTAL_CASES, subphase, 2u, 3u);
         ok &= cs_stream_sequential(base, asset_bytes, buffer, CS_TOPO_CHUNK,
             sampled_weight_bytes, &pi_ticks, &weight_hash);
+        t64_hwtelemetry_heartbeat();
 
+        snprintf(subphase, sizeof(subphase), "FFN %s: elementwise", name);
+        t64_hwtelemetry_show_substatus("Architecture motif: FFN topology",
+            visible_case, CS_TOTAL_CASES, subphase, 3u, 3u);
         uint32_t start = TICKS_READ();
         float checksum = 0.0f;
         for (uint32_t i = 0; i < CS_TOPO_INTERMEDIATE; ++i) {
