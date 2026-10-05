@@ -303,7 +303,7 @@ ifeq ($(MODEL_CODESIGN_PROBES),1)
 CODESIGN_EXPERT_ASSET = $(BUILD_DIR)/fsroot/codesign_experts.bin
 $(CODESIGN_EXPERT_ASSET): gen_pi_payload.py
 	mkdir -p $(dir $@)
-	python3 $< $@ --size 1208320
+	python3 $< $@ --size 8388608
 $(BUILD_DIR)/tensor64_bench.dfs: $(CODESIGN_EXPERT_ASSET)
 endif
 
