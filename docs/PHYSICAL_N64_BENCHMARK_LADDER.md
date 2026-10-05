@@ -7,6 +7,72 @@ fits for a Nintendo 64 with Expansion Pak and SummerCart64.
 The key rule is that each stage answers a different class of question. A later
 stage may combine earlier measurements, but it must not substitute for them.
 
+## Living-document and checkpoint contract
+
+This file is the living operational record for the physical benchmark program.
+It must stay current as implementation and physical evidence change. Update it
+in the same small commit that materially changes a ladder stage when practical,
+or in the immediately following documentation checkpoint when code and evidence
+need to land first.
+
+The working discipline is **frequent and incremental always wins**:
+
+- make regular user-visible check-ins during long implementation or physical
+  validation sessions;
+- checkpoint small coherent changes to `main` frequently and push them, rather
+  than accumulating a large local-only change;
+- a checkpoint may intentionally contain a known limitation, incomplete
+  implementation, failed physical hypothesis, or diagnostic-only behavior when
+  that state is useful, isolated, buildable, and documented clearly;
+- preserve failed runs, crash evidence, and disproven hypotheses instead of
+  rewriting history around the eventual successful implementation;
+- do not postpone a useful checkpoint merely because a larger architectural
+  change is still in progress; decompose large changes into independently
+  reviewable milestones whenever possible;
+- frequent checkpoints must not prevent large changes: use additive interfaces,
+  feature gates, versioned schemas, and staged migrations so ambitious work can
+  advance safely over multiple commits;
+- the repository workflow and mandatory native Falcon golden gate still apply
+  before every commit, including documentation-only or intentionally incomplete
+  checkpoints;
+- after every meaningful physical run, record enough status here (or in a
+  linked preserved result artifact) that a new agent can tell what was proven,
+  what failed, and what should happen next without rediscovering the session.
+
+Maintain three distinct sections below as the program evolves:
+
+1. **Current Tensor64 coverage** — present-tense truth only.
+2. **Recent accomplishments archive** — append dated milestones and important
+   negative results; do not silently erase them when status advances.
+3. **Immediate benchmark / co-design plan** — ordered future work, updated when
+   evidence changes the priority.
+
+## Evidence and clock-discipline rules
+
+Physical timing evidence is canonical only when the physical console measured
+it. Emulator execution is for control-flow, persistence, correctness, and
+software debugging unless a result is explicitly labeled as emulator-derived.
+Host USB/SD transfer rates are not N64 PI bandwidth measurements.
+
+For new physical records, preserve raw CP0 Count observations
+(`raw_start_counter`, `raw_end_counter`, and wrap-safe raw delta) as the primary
+timing evidence. Vendor CPU documentation agrees that Count advances relative
+to PClock, but the indexed N64 documentation conflicts on the absolute Count
+rate. Therefore:
+
+- do not discard raw Count values after converting to seconds;
+- treat any seconds conversion as derived from an identified calibration and
+  record the calibration method/profile;
+- keep the current nominal display conversion where useful for UI continuity,
+  but do not let a hard-coded nominal rate become the sole stored evidence;
+- add an external-time calibration for each identified physical console before
+  using absolute seconds as a high-confidence hardware claim.
+
+Correctness and timing stay coupled: every DMA/performance point must carry a
+checksum or independent oracle, and new boundary-sensitive DMA probes should
+use guard regions/sentinels so an apparently fast corrupted transfer is a
+failure rather than a performance sample.
+
 ## Stage 0 — Measurement integrity
 
 **Question:** Can a physical result be trusted?
@@ -37,6 +103,44 @@ This includes the PI frontier work and isolated RI/RDRAM probe.
 **Exit criterion:** safe operating envelopes are known for the major buses and
 processors, with a conservative production setting and an experimentally
 characterized frontier.
+
+## Fundamental hardware research inputs to Stage 1
+
+The external N64 research corpus currently provides source/documentation
+hypotheses rather than a controlled physical PI/SDRAM timing dataset. Treat
+these as experiments to run, not expected numerical results:
+
+- **SC64 2 KiB source-row hypothesis.** SC64 source maps the SDRAM active
+  bank/row using address bits that imply a 2,048-byte active row. Add fixed-size
+  source-offset sweeps that stay within a row, end at a row boundary, cross one
+  row, and cross multiple rows.
+- **SC64 8-byte PI FIFO scale.** SC64 source describes four 16-bit words of PI
+  FIFO capacity. Add transaction-scale probes around 8-byte multiples before
+  relying only on KiB-scale throughput measurements.
+- **RDRAM `0x800` destination-edge correctness.** libdragon history reports a
+  separate destination-side RDRAM edge/data-loss issue. Test this independently
+  from the SC64 source-row experiment even though both involve 2 KiB-scale
+  boundaries; mixing them would make causality ambiguous.
+- **64 KiB source-decode caveat.** Preserve a separately labeled transfer case
+  that crosses the documented SC64 address-decode condition; do not fold it
+  anonymously into an ordinary size sweep.
+- **CPU identity and semantics.** Record CP0 PRId and CP1 FCR0 in physical-run
+  provenance. Keep CPU correctness probes (including revision-sensitive
+  instruction behavior) separate from timing loops.
+- **RSP DMA domain.** Keep documented-valid 8-byte alignment/length experiments
+  separate from PI byte-rate tests and label the RSP timing/completion domain.
+- **Host/cart conditions.** USB disconnected, USB attached-idle, sparse AUX,
+  continuous logging, SD idle/active, and save-writeback conditions are
+  separate experimental conditions. SC64 arbitration source code predicts
+  priority behavior but does not substitute for physical measurements.
+
+The first PI/SC64 matrix should span at least 8, 16, 24, 32, 64, 256, 512,
+1,024, 2,048, 4,096, and 8,192-byte transfers plus longer sequential cases.
+For fixed lengths, vary source and destination offsets independently so length,
+source-row crossing, destination-edge behavior, and alignment are not
+confounded. Program PI `LAT`, `PWD`, `PGS`, and `RLS` one field at a time before
+selected combinations, hash-check every read, and preserve the raw programmed
+register values.
 
 ## Stage 2 — Primitive kernel characterization
 
@@ -220,67 +324,154 @@ and normalized co-design evidence can be correlated directly.
 
 ## Current Tensor64 coverage
 
-- Stage 0: strong; SRAM telemetry, partial checkpoints, crash capsules, capture
-  tooling, passive debug observation, and native golden checks exist. Physical
-  recovery/watchdog behavior is treated separately from timed measurements.
-- Stage 1: strong and still expanding; PI frontier/timing work, CPU cache
-  working-set curves, SP-DMA size curves, RSP synchronization floor,
+_Last reconciled: 2026-10-05._
+
+- Stage 0: **strong and improving**. SRAM telemetry, partial checkpoints, crash
+  capsules, passive capture, exact-ROM/ELF capture bundling, build provenance,
+  and mandatory native golden checks exist. Falcon verification now preserves
+  a complete physical terminal payload, although the generic component-schema
+  extractor still needs a first-class Falcon-verification schema/decoder path.
+  Raw Count preservation exists in several newer records but is not yet a
+  universal evidence contract, and external Count-rate calibration remains
+  outstanding.
+- Stage 1: **strong but not yet fundamental enough**. PI frontier/timing work,
+  CPU cache working-set curves, SP-DMA size curves, RSP synchronization floor,
   shared-RDRAM contention curves, and PI/SP overlap measurements exist.
-  Dedicated schema-16 resource-overlap calibration now provides a payload-safe
-  home for cross-engine overlap experiments such as CPU/RSP concurrency.
-- Stage 2: substantial; CPU, RSP, GEMV, recurrent, attention, packed-format,
-  and synchronization primitives exist with normalized timing semantics.
-- Stage 3: substantial; packed INT2/ternary/INT4, MoE access, streaming/layout,
-  reuse, cache, and PI-sensitive execution-form probes are implemented.
-- Stage 4: **active through schema 15**. The architecture-motif ROM covers
-  recurrent state, packed formats, MoE access, GQA attention, two-matrix vs
-  gated FFN topology, vocabulary-head topology, looped/shared depth, local
-  convolution, DeltaNet-shaped linear state, and MTP/speculative verification.
-  Interactive PI samples are capped at 16 KiB and long-tail MoE work is deferred
-  to the end. Ares validates 38/38; physical work is still iterating on the
-  Case-18 FFN transition and the deferred tail before architecture conclusions
-  are considered stable.
-- Stage 5: **implemented and physically exercised** through the composed layer
-  archetype harness (including the schema-13 hybrid set). More repeated
-  physical measurements and cross-archetype calibration are still needed.
-- Stage 6: **infrastructure underway**. Tensor64 can emit timing-free Chakra
-  execution plans for mapped candidates and now has provenance-bound physical
-  primitive calibration, a resource-constrained scheduler/predictor, and a
-  host-side Perfetto exporter. Prediction/observation joins are keyed by stable
-  plan-node IDs; physical overlays remain pending mapped-event captures with
-  exact CP0 intervals and runtime-bound profile provenance. Predictions remain
-  unavailable until every required plan event has complete, profile-bound
-  physical calibration evidence.
-- Stages 7–10: partial Falcon-specific evidence exists, but the general
-  cross-architecture validation, end-to-end, robustness, and final
-  architecture-decision loops remain future work.
+  Dedicated schema-16 resource-overlap calibration is available. The next
+  priority is the research-driven transaction/boundary matrix: SC64 8-byte FIFO
+  scale, 2 KiB source-row crossings, the independent RDRAM `0x800`
+  destination-edge correctness case, and a separately labeled 64 KiB decode
+  caveat case.
+- Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
+  GEMV, recurrent, attention, packed-format, synchronization, and schema-17
+  direct cost primitives exist. Physical cost-primitive capture and evidence
+  ingestion are implemented; additional physical samples and raw-counter
+  provenance are still required before broad scheduler fits are trusted.
+- Stage 3: **substantial**. Packed INT2/ternary/INT4, MoE access,
+  streaming/layout, reuse, cache, and PI-sensitive execution-form probes are
+  implemented. Boundary-sensitive and host-condition variants remain future
+  Stage-1/3 calibration work rather than assumptions.
+- Stage 4: **active through schema 15**. The 38-case architecture-motif ROM
+  covers recurrent state, packed formats, MoE access, GQA attention, FFN
+  topology, vocabulary-head topology, looped/shared depth, local convolution,
+  DeltaNet-shaped linear state, and MTP/speculative verification. Recent
+  physical debugging localized Case 18 to a MIPS ABI-sensitive streaming helper
+  and then to multi-chunk PI behavior; the helper was made register-only,
+  Stage-4 scratch was de-heapified in several motifs, a vocabulary DMA overflow
+  was fixed, and the interactive FFN sample was bounded to one 16 KiB chunk.
+  A clean physical 38/38 schema-15 completion is still outstanding.
+- Stage 5: **implemented and physically exercised** through the composed-layer
+  archetype harness. More repeated physical measurements and comparison against
+  scheduler predictions are required.
+- Stage 6: **infrastructure underway**. Tensor64 emits timing-free Chakra plans,
+  has provenance-bound physical primitive calibration, a
+  resource-constrained scheduler/predictor, and Perfetto export. Stable
+  `plan_node_id` joins and mapped physical-event overlays are the next major
+  bridge from component evidence to trace-faithful validation.
+- Stage 7: **partial**. Real Falcon blocks/checkpoints and host references exist,
+  but generalized cross-architecture partial-model validation remains future
+  work.
+- Stage 8: **major Falcon milestone achieved**. Commit `9edaf1f` produced a
+  dedicated 24-token hardware-verification mode. On physical N64 + Expansion
+  Pak + SummerCart64 it completed the full 14-token `What is gravity?` prompt
+  and 24 generated tokens bit-exact against the native golden:
+  `Gravity is a fundamental force of nature, discovered by Sir Humphrelle of
+  Pascal in the early 17`. The preserved SRAM records
+  `FALCON_VERIFY_RESULT ... golden_match=1`, `SMOL_RUN_DONE,1`, and
+  `FALCON_DECODER_DONE,1`. This is an end-to-end validation consumer, not a
+  replacement for component calibration.
+- Stages 9–10: **future/partial**. Some reset/relaunch and long-tail evidence
+  exists, but systematic production-margin qualification and architecture
+  feedback combining quality with calibrated physical efficiency remain ahead.
+
+## Recent accomplishments archive
+
+### 2026-10-05
+
+- **First bit-exact 24-token physical Falcon-H1-Tiny-90M verification.**
+  Corrected an accidental one-token prompt truncation, made verification use the
+  full 14-token prompt, retained the final generated text onscreen, skipped the
+  unrelated post-decode PI suite, compacted telemetry, and recorded a physical
+  `golden_match=1` terminal run (`9edaf1f`).
+- **Physical capture artifacts became self-symbolizing.** SC64 capture bundles
+  now retain the exact ROM and ELF needed to reproduce/symbolize the run
+  (`768b877`).
+- **Direct physical cost-primitives pipeline landed.** Schema-17
+  `COST_PRIMITIVE` measurements, extraction, evidence ingestion, and tests
+  provide a direct calibration path for the co-design predictor (`8aa0d84`).
+- **Predictor-to-Perfetto export landed.** Scheduler predictions and evidence
+  can be exported for timeline/critical-path analysis while preserving stable
+  identities (`cf4ee26`).
+- **Stage-4 physical Case-18 failure was materially narrowed.** Crash capsules
+  exposed an ABI-sensitive output-pointer/hidden-return failure in the
+  streaming helper. The helper was reduced to a register-only call shape
+  (`8d2ed5b`), loop/MTP/FFN scratch use was hardened (`56bb705`, `5c46f01`,
+  `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
+  The remaining clean 38/38 physical Stage-4 completion is still open; this
+  archive intentionally records the incomplete state.
+- **Research-driven hardware hypotheses were promoted into the ladder.** The
+  SC64 2 KiB source-row mapping, 8-byte FIFO scale, independent libdragon
+  RDRAM-`0x800` destination-edge issue, raw-Count requirement, and separation
+  of emulator/host throughput from physical PI claims are now explicit planned
+  experiments rather than implicit assumptions.
 
 ## Immediate benchmark / co-design plan
 
-1. Finish a clean physical schema-15 Stage-4 run through Case 38, preserving
-   any Case-18 or deferred-tail crash evidence until the underlying cause is
-   understood.
-2. Collect direct schema-17 `COST_PRIMITIVE` physical samples across at least
-   two feature sizes and three observations per event kind, with exact
-   event/kernel identity, runtime-bound hardware profile, and complete capture
-   provenance. Preserve isolated primitive baselines separately from
-   mixed-overlap rows. Keep component timings distinct from each case's elapsed
-   wall interval. Do not derive PI throughput from CPU-exposed wait or add
-   overlapping component durations to estimate wall time.
-3. Use the existing schema-16 resource-overlap suite when scheduler residuals
-   show that shared-resource or overlap evidence is missing. Capture it as a
-   separate run from schema 17. Do not expand overlap combinations until the
-   first primitive calibration identifies a concrete gap.
-4. Fit the physical cost calibration and use the Chakra scheduler to predict
-   candidate wall-time intervals, resource occupancy, and critical paths.
-   Keep prediction artifacts separate from the timing-free Chakra plan.
-5. Repeat Stage-5 composed archetypes on physical hardware and compare measured
-   wall intervals against the scheduler predictions. Treat disagreement as a
-   calibration/modeling signal, not as justification to tune predictions from
-   Ares timings.
-6. Promote only candidates whose physical intervals and composed-layer
-   validation remain competitive into Stage-6 trace-faithful simulation and
-   later partial-model/end-to-end testing.
+Execute this list incrementally. Each numbered item should land as multiple
+small checkpoints when needed; do not wait for the whole item to be finished
+before committing useful infrastructure, tests, diagnostics, or preserved
+negative results.
+
+1. **Make Falcon verification a first-class preserved evidence type.** Teach
+   host extraction/capture tooling to recognize the complete Falcon
+   verification payload (including prompt length, output token hash,
+   `golden_match`, and terminal status) without pretending it is a component
+   calibration schema. Preserve the successful physical run as an explicit
+   Stage-8 milestone.
+2. **Universalize raw Count provenance.** Ensure new physical PI, CPU, RSP, and
+   mapped-event records preserve raw start/end/delta values and clock-domain
+   identity. Add CP0 PRId/FCR0 and an explicit external Count-calibration slot
+   to the hardware profile. Derived seconds must name the calibration/profile.
+3. **Add the PI correctness micro-suite before chasing more throughput.** Use
+   deterministic fixtures, strong hashes/byte verification, and guard regions.
+   Implement the independent RDRAM `0x800` destination-edge matrix without
+   conflating it with SC64 source-row behavior.
+4. **Add the SC64 transaction-scale suite.** Measure 8/16/24/32/64-byte and
+   larger documented-valid transfers to expose setup/FIFO-scale behavior, with
+   source/destination alignment varied independently.
+5. **Add the SC64 2 KiB source-row matrix.** For fixed lengths, compare same-row,
+   exact-boundary, one-row-crossing, and multiple-row source positions. Treat
+   any penalty as a measured result, not a consequence assumed from FPGA
+   source. Add the separately labeled 64 KiB decode-caveat case.
+6. **Re-run the PI timing frontier on top of the new correctness matrix.** Sweep
+   `LAT`, `PWD`, `PGS`, and `RLS` one field at a time before selected
+   combinations, recording requested and observed register values, raw Count,
+   checksum/guards, order/randomization, and console/cart identity.
+7. **Finish a clean physical schema-15 Stage-4 38/38 run.** Use the bounded
+   Case-18 FFN path and recent ABI/scratch fixes. Preserve any new failure as a
+   checkpoint and route it into the smallest Stage-1/2/3 regression probe
+   instead of growing Stage 4 into a generic hardware test suite.
+8. **Collect a physical schema-17 cost-primitive calibration set.** Use at least
+   two feature sizes and three observations per event kind, exact kernel/event
+   identity, runtime-bound hardware profile, raw counters, and complete capture
+   provenance. Keep isolated baselines separate from mixed-overlap rows.
+9. **Use schema-16 overlap only where calibration residuals demand it.** Add
+   bounded CPU/RSP/PI/SP overlap combinations to answer specific scheduler
+   uncertainty rather than expanding the suite indiscriminately.
+10. **Fit and challenge the Chakra scheduler.** Predict wall-time intervals,
+    occupancy, and critical paths from physical component evidence; export to
+    Perfetto; then repeat Stage-5 composed archetypes and compare physical wall
+    intervals against predictions. Treat disagreement as a modeling/calibration
+    signal rather than an invitation to fit from Ares timing.
+11. **Add mapped physical events for Stage 6.** Emit stable model/operator/
+    layout/candidate/mapping/kernel/`plan_node_id` identities with exact raw CP0
+    intervals so measured physical events can overlay the timing-free Chakra
+    plan without fuzzy label joins.
+12. **Use Falcon as an integrated validation consumer.** Compare physical Falcon
+    prefill/token/stage measurements against the component-calibrated model,
+    while keeping end-to-end evidence out of primitive fitting. Promote only
+    candidates that survive both component/co-design calibration and
+    end-to-end correctness/quality checks.
 
 When a ROM enables both resource-overlap and cost-primitive suites, select one
 suite before measurements begin and emit only that suite's schema for the
