@@ -54,6 +54,17 @@ class SharedSC64LockTests(unittest.TestCase):
                 self.assertEqual(blocked.returncode, 2, blocked.stderr)
                 self.assertIn("SC64 supervisor lock is held", blocked.stderr)
                 self.assertIn("fixture-holder", blocked.stderr)
+
+                aux_blocked = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "sc64_aux_control.py"), "ping"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                self.assertEqual(aux_blocked.returncode, 2, aux_blocked.stderr)
+                self.assertIn("SC64 supervisor lock is held", aux_blocked.stderr)
+                self.assertIn("fixture-holder", aux_blocked.stderr)
             finally:
                 holder.terminate()
                 try:

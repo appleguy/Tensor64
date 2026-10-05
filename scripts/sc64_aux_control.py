@@ -15,9 +15,12 @@ import glob
 import os
 import select
 import struct
+import sys
 import termios
 import time
 import tty
+
+from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 BAUD = termios.B115200
 ARM = 0x54364152  # "T6AR", Tensor64 RI-probe arm.
@@ -138,34 +141,43 @@ def main() -> int:
     ap.add_argument("--no-reset-link", action="store_true")
     args = ap.parse_args()
 
-    port = find_port(args.port)
-    fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
-        configure(fd)
-        if not args.no_reset_link:
-            reset_link(fd)
-        deadline = time.monotonic() + args.timeout
-        if args.command == "identify":
-            send_command(fd, ord("v"))
-            for ident, code, data in packets(fd, deadline):
-                if ident == b"CMP" and code == ord("v") and data == b"SCv2":
-                    print(f"SC64 identify: {data.decode()}")
-                    return 0
-            raise SystemExit("SC64 identify: no valid response")
+        lock = acquire_sc64_lock(f"aux-{args.command}")
+    except SC64LockError as exc:
+        print(f"sc64_aux_control: {exc}", file=sys.stderr)
+        return 2
 
-        value = command_value(args.command)
-        send_aux(fd, value)
-        for ident, code, data in packets(fd, deadline):
-            if ident == b"PKT" and code == ord("X") and len(data) == 4:
-                echoed = struct.unpack(">I", data)[0]
-                if echoed == value:
-                    print(f"SC64 AUX {args.command}: acknowledged 0x{value:08x}")
-                    return 0
-        raise SystemExit(
-            f"SC64 AUX {args.command}: no matching N64 acknowledgement "
-            f"within {args.timeout:.1f}s")
+    try:
+        port = find_port(args.port)
+        fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        try:
+            configure(fd)
+            if not args.no_reset_link:
+                reset_link(fd)
+            deadline = time.monotonic() + args.timeout
+            if args.command == "identify":
+                send_command(fd, ord("v"))
+                for ident, code, data in packets(fd, deadline):
+                    if ident == b"CMP" and code == ord("v") and data == b"SCv2":
+                        print(f"SC64 identify: {data.decode()}")
+                        return 0
+                raise SystemExit("SC64 identify: no valid response")
+
+            value = command_value(args.command)
+            send_aux(fd, value)
+            for ident, code, data in packets(fd, deadline):
+                if ident == b"PKT" and code == ord("X") and len(data) == 4:
+                    echoed = struct.unpack(">I", data)[0]
+                    if echoed == value:
+                        print(f"SC64 AUX {args.command}: acknowledged 0x{value:08x}")
+                        return 0
+            raise SystemExit(
+                f"SC64 AUX {args.command}: no matching N64 acknowledgement "
+                f"within {args.timeout:.1f}s")
+        finally:
+            os.close(fd)
     finally:
-        os.close(fd)
+        release_sc64_lock(lock)
 
 
 if __name__ == "__main__":
