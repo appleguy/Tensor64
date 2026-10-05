@@ -108,3 +108,14 @@ Do not collapse these categories:
 - emulator behavior
 - community claim
 - inference/hypothesis
+
+
+## Emulator caveat: RI/RDRAM initialization
+
+Ares issue #350 explicitly states that ares largely skips real N64 RDRAM initialization/calibration and instead hardcodes RI state to resemble an already-initialized machine. The issue notes that this is similar to the state after a soft reset, while Mupen64 contains partial emulation of the calibration loop.
+
+**Classification:** emulator/project-maintainer statement, not hardware documentation.
+
+**Tensor64 implication:** do not use ares startup RI state or boot timing as evidence for cold physical-console RI/RDRAM initialization. For RI timing work, prioritize primary Rambus/N64 documentation and physical measurements; use emulator behavior only as a comparison point.
+
+Ares also now models multiple RDRAM requesters explicitly (CPU caches/uncached access, SP DMA, PI DMA, SI/VI/AI/DP traffic), which makes its source useful as executable documentation for arbitration structure, but not automatically authoritative for physical timing.
