@@ -52,6 +52,57 @@ AUX_NAMES = {
 }
 
 
+RECOVERY_ATTEMPTS = ("none", "warm-relaunch", "physical-reset", "power-cycle")
+
+
+def recovery_recommendation(
+    sc64_usb_alive: bool,
+    n64_aux_alive: bool | None,
+    last_attempt: str,
+) -> tuple[str, str]:
+    """Classify the least-destructive next recovery action."""
+    if last_attempt not in RECOVERY_ATTEMPTS:
+        raise ValueError(f"unknown recovery attempt {last_attempt!r}")
+
+    if not sc64_usb_alive:
+        if last_attempt == "power-cycle":
+            return (
+                "hardware-link-diagnostic-required",
+                "SC64 USB/control plane is still unavailable after a power-cycle",
+            )
+        return (
+            "check-usb-or-power-cycle",
+            "SC64 USB/control plane is unavailable; distinguish host-link failure from cart/console power state",
+        )
+
+    if n64_aux_alive is None:
+        return (
+            "aux-diagnostic-required",
+            "SC64 USB/control plane is alive but the N64 AUX path could not be tested",
+        )
+
+    if n64_aux_alive:
+        return (
+            "warm-relaunch-available",
+            "SC64 USB and N64 AUX both respond; warm relaunch is the least-destructive recovery",
+        )
+
+    if last_attempt == "physical-reset":
+        return (
+            "power-cycle-required",
+            "SC64 USB responds but N64 AUX is still dead after physical RESET",
+        )
+    if last_attempt == "power-cycle":
+        return (
+            "hardware-diagnostic-required",
+            "N64 AUX is still dead after a full power-cycle; investigate SC64 SDRAM, power, contacts, or console state",
+        )
+    return (
+        "physical-reset-required",
+        "SC64 USB responds but N64 AUX does not; guest execution/control is not recoverable through AUX",
+    )
+
+
 class RawSC64Serial:
     """Minimal serial framing for SC64 AUX recovery/control probes."""
 
@@ -616,6 +667,55 @@ def cmd_aux(args: argparse.Namespace) -> int:
     return 0 if complete and echo == value else 2
 
 
+def cmd_diagnose(args: argparse.Namespace) -> int:
+    """Probe SC64 USB + guest AUX and emit an explicit recovery escalation."""
+    if not args.allow_pi_abort:
+        raise SupervisorError(
+            "diagnose sends AUX PING, which can abort an in-flight PI DMA in "
+            "Tensor64 rescue ROMs; re-run with --allow-pi-abort only outside "
+            "timed measurements"
+        )
+
+    port = choose_port(args.port)
+    info = deployer_cmd(port, ["info"], timeout=args.timeout)
+    sc64_usb_alive = info.returncode == 0
+    print(f"port={port}")
+    print(f"last_recovery={args.last_recovery}")
+    print(f"sc64_usb={'alive' if sc64_usb_alive else 'unavailable'}")
+
+    aux_alive: bool | None = None
+    if sc64_usb_alive:
+        try:
+            device = choose_serial_device(args.serial)
+            print(f"serial_device={device}")
+            with RawSC64Serial(device, args.timeout) as link:
+                if not args.no_resync:
+                    link.resync()
+                result = link.aux(AUX_PING)
+            complete = bool(result["command_complete"])
+            echo = result["echo"]
+            aux_alive = bool(complete and echo == AUX_PING)
+            print(
+                "n64_aux="
+                + ("alive" if aux_alive else "no-echo-or-unexpected-response")
+            )
+            print(f"aux_command_complete={int(complete)}")
+            if echo is not None:
+                print(f"aux_echo=0x{int(echo):08x}")
+            print(f"elapsed_ms={float(result['elapsed_ms']):.1f}")
+        except (OSError, SupervisorError) as exc:
+            print("n64_aux=untested")
+            print(f"aux_error={exc}")
+
+    action, reason = recovery_recommendation(
+        sc64_usb_alive, aux_alive, args.last_recovery
+    )
+    print(f"next_action={action}")
+    print(f"reason={reason}")
+    print("measurement_safe=no")
+    return 0
+
+
 def cmd_cart_reset(args: argparse.Namespace) -> int:
     if not args.confirm:
         raise SupervisorError(
@@ -681,6 +781,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="acknowledge AUX rescue may reset an in-flight PI DMA",
     )
     a.set_defaults(func=cmd_aux)
+
+    g = sub.add_parser(
+        "diagnose",
+        help="probe SC64 USB/N64 AUX and recommend the next recovery escalation",
+    )
+    g.add_argument(
+        "--last-recovery",
+        choices=RECOVERY_ATTEMPTS,
+        default="none",
+        help="strongest recovery already attempted for this failure",
+    )
+    g.add_argument("--serial", help="explicit serial:// SC64 backend")
+    g.add_argument("--timeout", type=float, default=2.0)
+    g.add_argument("--no-resync", action="store_true")
+    g.add_argument(
+        "--allow-pi-abort",
+        action="store_true",
+        help="acknowledge diagnostic AUX PING may reset an in-flight PI DMA",
+    )
+    g.set_defaults(func=cmd_diagnose)
 
     r = sub.add_parser(
         "cart-reset",
