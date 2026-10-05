@@ -309,11 +309,47 @@ def summarize_contention_evidence(records: list[dict[str, Any]]) -> dict[str, An
             ),
         })
 
+    cpu_rsp_rows = [
+        record for record in usable if record.get("tag") == "CPU_RSP_OVERLAP"
+    ]
+    cpu_rsp = None
+    if cpu_rsp_rows:
+        cpu_iso = int(median(
+            r["measurements"]["cpu_compute_isolated_ticks"] for r in cpu_rsp_rows
+        ))
+        rsp_iso = int(median(
+            r["measurements"]["rsp_compute_isolated_ticks"] for r in cpu_rsp_rows
+        ))
+        cpu_mix = int(median(
+            r["measurements"]["cpu_compute_during_rsp_ticks"] for r in cpu_rsp_rows
+        ))
+        rsp_tail = int(median(
+            r["measurements"]["rsp_exposed_tail_after_cpu_ticks"] for r in cpu_rsp_rows
+        ))
+        wall_mix = int(median(
+            r["measurements"]["wall_ticks"] for r in cpu_rsp_rows
+        ))
+        cpu_rsp = {
+            "sample_count": len(cpu_rsp_rows),
+            "cpu_isolated_ticks_median": cpu_iso,
+            "rsp_isolated_ticks_median": rsp_iso,
+            "cpu_mixed_ticks_median": cpu_mix,
+            "rsp_tail_ticks_median": rsp_tail,
+            "mixed_wall_ticks_median": wall_mix,
+            "cpu_slowdown_ratio": _ratio_pair(cpu_mix, cpu_iso),
+            "combined_isolated_work_over_mixed_wall_ratio": _ratio_pair(
+                cpu_iso + rsp_iso, wall_mix
+            ),
+        }
+
     return {
-        "status": "measured" if (rdram_levels or pi_sp_levels) else "no_complete_pairs",
+        "status": "measured"
+        if (rdram_levels or pi_sp_levels or cpu_rsp)
+        else "no_complete_pairs",
         "scheduler_policy_applied": False,
         "rdram_cpu_sp_levels": rdram_levels,
         "pi_sp_levels": pi_sp_levels,
+        "cpu_rsp": cpu_rsp,
     }
 
 
