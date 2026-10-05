@@ -253,6 +253,19 @@ class TelemetryTests(unittest.TestCase):
             rec.values["cpu_rdram_observed_ticks"], rec.values["wall_ticks"]
         )
 
+    def test_cache_curve_is_normalized(self):
+        rec = normalize_telemetry_line(
+            "CACHE_CURVE,working_set_bytes=8192,stride_bytes=16,"
+            "repetitions=256,sample=2,cached_ticks=123,"
+            "uncached_ticks=456,checksum=deadbeef",
+            source_kind="physical",
+        )
+        self.assertEqual(rec.values["cache_working_set_bytes"], 8192)
+        self.assertEqual(rec.values["cache_stride_bytes"], 16)
+        self.assertEqual(rec.values["cache_repetitions"], 256)
+        self.assertEqual(rec.values["cache_cached_ticks"], 123)
+        self.assertEqual(rec.values["cache_uncached_ticks"], 456)
+
     def test_pi_sp_contention_preserves_overlap_bounds(self):
         overlap = normalize_telemetry_line(
             "PI_SP_CONTENTION,mode=pi_plus_sp_dma,level=1,pi_bytes=16384,"
