@@ -10,6 +10,18 @@ SC64 = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SC64)
 
 
+class ProgressPacketTests(unittest.TestCase):
+    def test_progress_packet_sequence(self):
+        self.assertEqual(
+            SC64.aux_progress_sequence(SC64.AUX_PROGRESS_BASE | 0x321), 0x321
+        )
+
+    def test_non_progress_aux_values_are_ignored(self):
+        self.assertIsNone(SC64.aux_progress_sequence(SC64.AUX_PING))
+        self.assertIsNone(SC64.aux_progress_sequence(SC64.AUX_REBOOT))
+        self.assertIsNone(SC64.aux_progress_sequence(0x54364152))
+
+
 class RecoveryPolicyTests(unittest.TestCase):
     def classify(self, usb, aux, last):
         return SC64.recovery_recommendation(usb, aux, last)[0]

@@ -36,6 +36,7 @@ LIVE_STAGES = {
     21: "decode_layer",
     22: "decode_head",
     23: "decode_done",
+    30: "benchmark_case",
     255: "error",
 }
 
@@ -671,6 +672,8 @@ def describe_live_checkpoint(live):
         return f"decode vocabulary head (current={current}, total={total}, detail={detail})"
     if stage == 23:
         return f"decode step complete (step={current}/{total}, position={detail})"
+    if stage == 30:
+        return f"benchmark case {current}/{total}"
     if stage == 255:
         return f"error checkpoint (current={current}, detail={detail})"
     return f"{live['stage_name']} current={current} total={total} detail={detail}"

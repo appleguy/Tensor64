@@ -207,6 +207,13 @@ void t64_hwtelemetry_init(void)
     dma_wait();
 }
 
+void t64_hwtelemetry_heartbeat(void)
+{
+#if T64_SC64_DEV_RELAUNCH
+    sc64aux_progress();
+#endif
+}
+
 void t64_hwtelemetry_checkpoint(t64_hw_stage_t stage, uint32_t current,
     uint32_t total, uint32_t detail)
 {
@@ -225,6 +232,7 @@ void t64_hwtelemetry_checkpoint(t64_hw_stage_t stage, uint32_t current,
     data_cache_hit_writeback(live, sizeof(live));
     dma_write_raw_async(live, 0x08000000u + HW_LIVE_OFFSET, sizeof(live));
     dma_wait();
+    t64_hwtelemetry_heartbeat();
 }
 
 
@@ -286,6 +294,7 @@ void t64_hwtelemetry_show_status(const char *phase, uint32_t current, uint32_t t
     printf("\nMeasurements run with video active.\n");
     printf("Screen refresh is outside timed sections.\n");
     console_render();
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_CASE, current, total, 0u);
 }
 
 void t64_hwtelemetry_logf(const char *fmt, ...)

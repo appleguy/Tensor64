@@ -36,6 +36,7 @@ EXTRACTOR = ROOT / "benchmarks" / "n64" / "extract_hardware_telemetry.py"
 LOCK = Path("/tmp/tensor64-sc64-supervisor.lock")
 ARES = Path("/Applications/ares.app/Contents/MacOS/ares")
 DEFAULT_CAPTURE_ROOT = Path("/tmp/tensor64-sc64-captures")
+DEFAULT_PHYSICAL_CAPTURE_ROOT = ROOT / "benchmarks" / "n64" / "results" / "physical-sc64"
 
 
 class SupervisorError(RuntimeError):
@@ -45,6 +46,9 @@ class SupervisorError(RuntimeError):
 AUX_PING = 0xFF000000
 AUX_HALT = 0xFF000001
 AUX_REBOOT = 0xFF000002
+AUX_PROGRESS_BASE = 0x5436F000
+AUX_PROGRESS_MASK = 0xFFFFF000
+AUX_PROGRESS_SEQ_MASK = 0x00000FFF
 AUX_NAMES = {
     AUX_PING: "PING",
     AUX_HALT: "HALT",
@@ -53,6 +57,12 @@ AUX_NAMES = {
 
 
 RECOVERY_ATTEMPTS = ("none", "warm-relaunch", "physical-reset", "power-cycle")
+
+
+def aux_progress_sequence(value: int) -> int | None:
+    if value & AUX_PROGRESS_MASK != AUX_PROGRESS_BASE:
+        return None
+    return value & AUX_PROGRESS_SEQ_MASK
 
 
 def recovery_recommendation(
@@ -198,6 +208,17 @@ class RawSC64Serial:
             )
         body = self._read_exact(length, deadline) if length else b""
         return ident, command, body
+
+    def next_aux_packet(self, timeout: float) -> int | None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                ident, command, body = self._frame(deadline)
+            except TimeoutError:
+                return None
+            if ident == b"PKT" and command == b"X" and len(body) >= 4:
+                return struct.unpack(">I", body[:4])[0]
+        return None
 
     def aux(self, value: int) -> dict[str, object]:
         termios.tcflush(self.fd, termios.TCIFLUSH)
@@ -797,6 +818,168 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_watchdog(args: argparse.Namespace) -> int:
+    """Passively renew a lease from N64 AUX progress packets and recover stalls."""
+    if args.timeout <= 0:
+        raise SupervisorError("--timeout must be positive")
+    if args.max_reboots < 0:
+        raise SupervisorError("--max-reboots must be non-negative")
+
+    port = choose_port(args.port)
+    serial_device = choose_serial_device(args.serial)
+    elf = Path(args.elf).expanduser().resolve() if args.elf else None
+    if elf:
+        guard_repo_path(elf)
+    output_root = Path(args.output_root).expanduser().resolve()
+    guard_repo_path(output_root)
+
+    reboot_count = 0
+    cycle = 0
+    reboot_first = bool(args.reboot_first)
+
+    while True:
+        cycle += 1
+        last_progress = time.monotonic()
+        last_sequence: int | None = None
+        heartbeat_count = 0
+
+        print(
+            f"T64HOST,WATCHDOG_ARMED,cycle={cycle},timeout_s={args.timeout:.3f},"
+            f"reboots={reboot_count}/{args.max_reboots},serial={serial_device}"
+        )
+        sys.stdout.flush()
+
+        with RawSC64Serial(serial_device, max(2.0, min(args.timeout, 5.0))) as link:
+            if not args.no_resync:
+                link.resync()
+
+            if reboot_first:
+                result = link.aux(AUX_REBOOT)
+                acknowledged = bool(
+                    result["command_complete"] and result["echo"] == AUX_REBOOT
+                )
+                print(
+                    "T64HOST,WATCHDOG_INITIAL_REBOOT,"
+                    f"ack={int(acknowledged)},elapsed_ms={float(result['elapsed_ms']):.1f}"
+                )
+                sys.stdout.flush()
+                if not acknowledged:
+                    print("T64HOST,WATCHDOG_ESCALATE,physical_reset_required=1")
+                    return 4
+                reboot_first = False
+                time.sleep(args.reboot_grace)
+                last_progress = time.monotonic()
+
+            while True:
+                age = time.monotonic() - last_progress
+                remaining = args.timeout - age
+                if remaining <= 0:
+                    break
+                value = link.next_aux_packet(min(0.5, remaining))
+                if value is None:
+                    continue
+                sequence = aux_progress_sequence(value)
+                if sequence is None:
+                    continue
+                last_sequence = sequence
+                heartbeat_count += 1
+                last_progress = time.monotonic()
+                print(
+                    "T64HOST,WATCHDOG_HEARTBEAT,"
+                    f"cycle={cycle},seq={sequence},count={heartbeat_count}"
+                )
+                sys.stdout.flush()
+
+        timeout_age = time.monotonic() - last_progress
+        stamp = dt.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S%z")
+        out = output_root / f"{stamp}-{args.label}-watchdog-timeout-{cycle}"
+        print(
+            "T64HOST,WATCHDOG_TIMEOUT,"
+            f"cycle={cycle},age_s={timeout_age:.3f},last_seq="
+            f"{last_sequence if last_sequence is not None else 'none'},capture={out}"
+        )
+        sys.stdout.flush()
+
+        capture_rc = capture(port, out, elf)
+        extractor_stderr_path = out / "extractor.stderr.txt"
+        extractor_stderr = (
+            extractor_stderr_path.read_text(errors="replace")
+            if extractor_stderr_path.exists()
+            else ""
+        )
+        live_line = next(
+            (line for line in extractor_stderr.splitlines()
+             if line.startswith("live checkpoint:")),
+            None,
+        )
+        crash_line = next(
+            (line for line in extractor_stderr.splitlines()
+             if line.startswith("crash capsule:")),
+            None,
+        )
+
+        event: dict[str, object] = {
+            "captured_at": dt.datetime.now().astimezone().isoformat(),
+            "cycle": cycle,
+            "timeout_seconds": args.timeout,
+            "timeout_age_seconds": timeout_age,
+            "heartbeat_count": heartbeat_count,
+            "last_progress_sequence": last_sequence,
+            "capture_exit": capture_rc,
+            "last_live_checkpoint": live_line,
+            "crash_capsule": crash_line,
+            "reboots_already_attempted": reboot_count,
+            "max_reboots": args.max_reboots,
+        }
+
+        if reboot_count >= args.max_reboots:
+            event["recovery"] = "stopped_before_additional_reboot"
+            event_path = out / "watchdog.json"
+            guard_repo_path(event_path)
+            event_path.write_text(json.dumps(event, indent=2, sort_keys=True) + "\n")
+            print(
+                "T64HOST,WATCHDOG_ESCALATE,max_reboots_reached=1,"
+                "inspect_capture_before_threshold_change=1"
+            )
+            return 3
+
+        try:
+            with RawSC64Serial(serial_device, max(2.0, args.recovery_timeout)) as link:
+                if not args.no_resync:
+                    link.resync()
+                result = link.aux(AUX_REBOOT)
+        except (OSError, SupervisorError) as exc:
+            event["recovery"] = "warm_reboot_error"
+            event["recovery_error"] = str(exc)
+            event_path = out / "watchdog.json"
+            guard_repo_path(event_path)
+            event_path.write_text(json.dumps(event, indent=2, sort_keys=True) + "\n")
+            print(f"T64HOST,WATCHDOG_ESCALATE,physical_reset_required=1,error={exc}")
+            return 4
+
+        acknowledged = bool(
+            result["command_complete"] and result["echo"] == AUX_REBOOT
+        )
+        event["recovery"] = "warm_reboot_acknowledged" if acknowledged else "warm_reboot_no_ack"
+        event["recovery_elapsed_ms"] = float(result["elapsed_ms"])
+        event["recovery_echo"] = result["echo"]
+        event_path = out / "watchdog.json"
+        guard_repo_path(event_path)
+        event_path.write_text(json.dumps(event, indent=2, sort_keys=True) + "\n")
+
+        if not acknowledged:
+            print("T64HOST,WATCHDOG_ESCALATE,physical_reset_required=1")
+            return 4
+
+        reboot_count += 1
+        print(
+            f"T64HOST,WATCHDOG_REBOOT,cycle={cycle},count={reboot_count},"
+            f"grace_s={args.reboot_grace:.3f}"
+        )
+        sys.stdout.flush()
+        time.sleep(args.reboot_grace)
+
+
 def cmd_cart_reset(args: argparse.Namespace) -> int:
     if not args.confirm:
         raise SupervisorError(
@@ -888,6 +1071,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="acknowledge diagnostic AUX PING may reset an in-flight PI DMA",
     )
     g.set_defaults(func=cmd_diagnose)
+
+    wd = sub.add_parser(
+        "watchdog",
+        help="passively watch AUX progress and warm-reboot after a stalled lease",
+    )
+    wd.add_argument("--elf")
+    wd.add_argument("--serial", help="explicit serial:// SC64 backend")
+    wd.add_argument("--timeout", type=float, default=60.0,
+                    help="seconds without an AUX progress packet before timeout")
+    wd.add_argument("--max-reboots", type=int, default=1,
+                    help="maximum automatic warm reboots before stopping")
+    wd.add_argument("--recovery-timeout", type=float, default=2.0)
+    wd.add_argument("--reboot-grace", type=float, default=1.0)
+    wd.add_argument("--reboot-first", action="store_true",
+                    help="warm-reboot once after arming so the first heartbeat is observed")
+    wd.add_argument("--no-resync", action="store_true")
+    wd.add_argument("--label", default="physical")
+    wd.add_argument(
+        "--output-root",
+        default=str(DEFAULT_PHYSICAL_CAPTURE_ROOT),
+        help="directory for timeout evidence captures",
+    )
+    wd.set_defaults(func=cmd_watchdog)
 
     r = sub.add_parser(
         "cart-reset",
