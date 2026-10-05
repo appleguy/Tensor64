@@ -2753,27 +2753,17 @@ static bool sd_load(sd_t *s)
     sd_pi_boot_pgs = *(volatile uint32_t *)0xA460001Cu & 0x0Fu;
     sd_pi_boot_rls = *(volatile uint32_t *)0xA4600020u & 0x03u;
 #endif
-#if !defined(T64_NATIVE_SMOL) && \
-    (T64_SMOL_PI_LAT >= 0 || T64_SMOL_PI_PWD >= 0 || T64_SMOL_PI_PGS >= 0 || T64_SMOL_PI_RLS >= 0)
+#if !defined(T64_NATIVE_SMOL)
     /*
-     * Optional physical PI-domain-1 profile. The SC64 benchmark payload uses the
-     * historically documented Partner-N64 monitor profile (LAT=2, PWD=9,
-     * PGS=7, RLS=3) explicitly at build time. Generic builds keep -1 defaults.
-     * Wait for PI idle before changing the timing registers, then record the
-     * values actually latched by the console.
+     * Keep model header/directory loading at the IPL3/header-programmed timing.
+     * Requested faster timings are qualified only after all model metadata and
+     * working buffers have been loaded safely.
      */
-    while (*(volatile uint32_t *)0xA4600010u & 3u) { }
-    if (T64_SMOL_PI_LAT >= 0) *(volatile uint32_t *)0xA4600014u = (uint32_t)T64_SMOL_PI_LAT;
-    if (T64_SMOL_PI_PWD >= 0) *(volatile uint32_t *)0xA4600018u = (uint32_t)T64_SMOL_PI_PWD;
-    if (T64_SMOL_PI_PGS >= 0) *(volatile uint32_t *)0xA460001Cu = (uint32_t)T64_SMOL_PI_PGS;
-    if (T64_SMOL_PI_RLS >= 0) *(volatile uint32_t *)0xA4600020u = (uint32_t)T64_SMOL_PI_RLS;
-    debugf("T64BENCH,PI_TIMING,requested_lat=%d,requested_pwd=%d,requested_pgs=%d,requested_rls=%d,"
-        "actual_lat=%" PRIu32 ",actual_pwd=%" PRIu32 ",actual_pgs=%" PRIu32 ",actual_rls=%" PRIu32 "\n",
+    debugf("T64BENCH,PI_TIMING_REQUEST,requested_lat=%d,requested_pwd=%d,"
+        "requested_pgs=%d,requested_rls=%d,boot_lat=%" PRIu32
+        ",boot_pwd=%" PRIu32 ",boot_pgs=%" PRIu32 ",boot_rls=%" PRIu32 "\n",
         T64_SMOL_PI_LAT, T64_SMOL_PI_PWD, T64_SMOL_PI_PGS, T64_SMOL_PI_RLS,
-        *(volatile uint32_t *)0xA4600014u & 0xFFu,
-        *(volatile uint32_t *)0xA4600018u & 0xFFu,
-        *(volatile uint32_t *)0xA460001Cu & 0x0Fu,
-        *(volatile uint32_t *)0xA4600020u & 0x03u);
+        sd_pi_boot_lat, sd_pi_boot_pwd, sd_pi_boot_pgs, sd_pi_boot_rls);
 #endif
     sd_pi_base = (dfs_rom_addr(SD_FILE) | 0x10000000u) & 0x1FFFFFFFu;
     uint8_t *hdr = sd_alloc(256);
@@ -3310,9 +3300,10 @@ static uint32_t sd_pi_probe_hash(const uint8_t *data, uint32_t bytes)
 }
 
 static bool sd_pi_probe_read(void *dst, uint32_t cart_addr, uint32_t bytes,
-    uint32_t timeout_ticks, uint32_t *elapsed)
+    uint32_t timeout_ticks, uint32_t *issue_pre, uint32_t *issue_post,
+    uint32_t *done_observed)
 {
-    if (!dst || !bytes || (bytes & 1u) || ((uintptr_t)dst & 7u))
+    if (!dst || !bytes || (bytes & 1u) || ((uintptr_t)dst & 7u) || (cart_addr & 1u))
         return false;
     uint32_t wait_start = TICKS_READ();
     while (SD_PI_STATUS_Q & 3u) {
@@ -3322,113 +3313,187 @@ static bool sd_pi_probe_read(void *dst, uint32_t cart_addr, uint32_t bytes,
         }
     }
     data_cache_hit_invalidate(dst, bytes);
-    uint32_t start = TICKS_READ();
     SD_PI_DRAM_ADDR = (uint32_t)(uintptr_t)dst & 0x1FFFFFFFu;
     SD_PI_CART_ADDR = cart_addr & 0x1FFFFFFFu;
+    uint32_t pre = TICKS_READ();
     SD_PI_WR_LEN = bytes - 1u;
+    uint32_t post = TICKS_READ();
     while (SD_PI_STATUS_Q & 3u) {
-        if ((uint32_t)(TICKS_READ() - start) > timeout_ticks) {
+        if ((uint32_t)(TICKS_READ() - post) > timeout_ticks) {
             SD_PI_STATUS_Q = 3u;
             for (uint32_t spin = 0; spin < 100000u && (SD_PI_STATUS_Q & 3u); ++spin) { }
-            if (elapsed) *elapsed = TICKS_READ() - start;
+            if (issue_pre) *issue_pre = pre;
+            if (issue_post) *issue_post = post;
+            if (done_observed) *done_observed = TICKS_READ();
             return false;
         }
     }
+    uint32_t done = TICKS_READ();
     data_cache_hit_invalidate(dst, bytes);
-    if (elapsed) *elapsed = TICKS_READ() - start;
+    if (issue_pre) *issue_pre = pre;
+    if (issue_post) *issue_post = post;
+    if (done_observed) *done_observed = done;
     return true;
 }
 
 static bool sd_pi_qualify_profile(sd_t *s)
 {
-    typedef struct {
-        uint32_t lat, pwd, pgs, rls;
-        const char *name;
-    } sd_pi_profile_t;
-
-    const sd_tensor_t *T = &s->tensors[1];
-    uint32_t bytes = T->slab_bytes;
-    if (!bytes || bytes > SD_SLAB_BYTES)
-        return false;
-
-    uint32_t requested_lat = *(volatile uint32_t *)0xA4600014u & 0xFFu;
-    uint32_t requested_pwd = *(volatile uint32_t *)0xA4600018u & 0xFFu;
-    uint32_t requested_pgs = *(volatile uint32_t *)0xA460001Cu & 0x0Fu;
-    uint32_t requested_rls = *(volatile uint32_t *)0xA4600020u & 0x03u;
-    uint32_t source = sd_pi_base + T->offset;
+    enum {
+        SD_PI_QUALIFY_PROBES = 4,
+        SD_PI_QUALIFY_REPEATS = 8,
+    };
+    const uint32_t probe_tensor[SD_PI_QUALIFY_PROBES] = {
+        1u,
+        SD_TENSORS / 3u,
+        (SD_TENSORS * 2u) / 3u,
+        SD_TENSORS - 1u,
+    };
+    uint32_t probe_hash[SD_PI_QUALIFY_PROBES] = {0};
+    uint32_t probe_bytes[SD_PI_QUALIFY_PROBES] = {0};
+    uint32_t probe_source[SD_PI_QUALIFY_PROBES] = {0};
     uint32_t timeout_ticks = (uint32_t)TICKS_PER_SECOND / 2u;
 
-    if (!sd_pi_set_timing(sd_pi_boot_lat, sd_pi_boot_pwd, sd_pi_boot_pgs, sd_pi_boot_rls))
+    /* SC64's own test software and libcart both use 05/0C/0F/02. Build-time
+     * overrides exist for controlled experiments; unspecified fields default
+     * to the documented SC64 profile rather than to an unrelated fast-cart
+     * timing tuple. */
+    uint32_t requested_lat = T64_SMOL_PI_LAT >= 0 ? (uint32_t)T64_SMOL_PI_LAT : 5u;
+    uint32_t requested_pwd = T64_SMOL_PI_PWD >= 0 ? (uint32_t)T64_SMOL_PI_PWD : 12u;
+    uint32_t requested_pgs = T64_SMOL_PI_PGS >= 0 ? (uint32_t)T64_SMOL_PI_PGS : 15u;
+    uint32_t requested_rls = T64_SMOL_PI_RLS >= 0 ? (uint32_t)T64_SMOL_PI_RLS : 2u;
+
+#if T64_MODEL_HARDWARE_TELEMETRY
+    t64_hwtelemetry_show_status("Qualifying cartridge PI timing", 0, 0);
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 1u, 2u, 0u);
+#endif
+
+    if (!sd_pi_set_timing(sd_pi_boot_lat, sd_pi_boot_pwd,
+            sd_pi_boot_pgs, sd_pi_boot_rls))
         return false;
-    uint32_t reference_ticks = 0;
-    bool reference_ok = sd_pi_probe_read(s->slab[0], source, bytes,
-        timeout_ticks, &reference_ticks);
-    uint32_t reference_hash =
-        reference_ok ? sd_pi_probe_hash(s->slab[0], bytes) : 0u;
-    if (!reference_ok)
-        return false;
 
-    const sd_pi_profile_t candidates[] = {
-        {32u, 16u, requested_pgs, requested_rls, "balanced_32_16"},
-        {16u, 14u, requested_pgs, requested_rls, "balanced_16_14"},
-        {8u, 12u, requested_pgs, requested_rls, "fast_8_12"},
-        {4u, 10u, requested_pgs, requested_rls, "fast_4_10"},
-        {requested_lat, requested_pwd, requested_pgs, requested_rls, "requested"},
-    };
-
-    uint32_t best_lat = sd_pi_boot_lat, best_pwd = sd_pi_boot_pwd;
-    uint32_t best_pgs = sd_pi_boot_pgs, best_rls = sd_pi_boot_rls;
-    uint32_t best_ticks = reference_ticks;
-    const char *best_name = "boot";
-
-    for (uint32_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
-        const sd_pi_profile_t *c = &candidates[i];
-        if (!sd_pi_set_timing(c->lat, c->pwd, c->pgs, c->rls)) {
-            debugf("T64BENCH,PI_QUALIFY_CASE,name=%s,lat=%" PRIu32
-                ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32
-                ",set_ok=0,transfer_ok=0,hash_match=0,ticks=0\n",
-                c->name, c->lat, c->pwd, c->pgs, c->rls);
-            continue;
-        }
-        uint32_t ticks = 0;
-        bool transfer_ok = sd_pi_probe_read(s->slab[0], source, bytes,
-            timeout_ticks, &ticks);
-        uint32_t hash = transfer_ok ? sd_pi_probe_hash(s->slab[0], bytes) : 0u;
-        bool hash_match = transfer_ok && hash == reference_hash;
-        debugf("T64BENCH,PI_QUALIFY_CASE,name=%s,lat=%" PRIu32
-            ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32
-            ",set_ok=1,transfer_ok=%u,hash_match=%u,ticks=%" PRIu32
-            ",hash=%08" PRIx32 "\n",
-            c->name, c->lat, c->pwd, c->pgs, c->rls,
-            (unsigned)transfer_ok, (unsigned)hash_match, ticks, hash);
-        if (hash_match && ticks < best_ticks) {
-            best_lat = c->lat;
-            best_pwd = c->pwd;
-            best_pgs = c->pgs;
-            best_rls = c->rls;
-            best_ticks = ticks;
-            best_name = c->name;
-        }
-        if (!sd_pi_set_timing(sd_pi_boot_lat, sd_pi_boot_pwd,
-                sd_pi_boot_pgs, sd_pi_boot_rls))
+    uint64_t reference_min_ticks = 0;
+    uint64_t reference_max_ticks = 0;
+    uint64_t reference_issue_ticks = 0;
+    for (uint32_t p = 0; p < SD_PI_QUALIFY_PROBES; ++p) {
+        const sd_tensor_t *T = &s->tensors[probe_tensor[p]];
+        uint32_t bytes = T->slab_bytes;
+        if (!bytes || bytes > SD_SLAB_BYTES)
             return false;
+        probe_bytes[p] = bytes;
+        probe_source[p] = sd_pi_base + T->offset;
+
+        for (uint32_t rep = 0; rep < SD_PI_QUALIFY_REPEATS; ++rep) {
+            uint32_t pre = 0, post = 0, done = 0;
+            if (!sd_pi_probe_read(s->slab[0], probe_source[p], bytes,
+                    timeout_ticks, &pre, &post, &done))
+                return false;
+            uint32_t hash = sd_pi_probe_hash(s->slab[0], bytes);
+            if (rep == 0)
+                probe_hash[p] = hash;
+            else if (hash != probe_hash[p])
+                return false;
+            reference_min_ticks += (uint32_t)(done - post);
+            reference_max_ticks += (uint32_t)(done - pre);
+            reference_issue_ticks += (uint32_t)(post - pre);
+        }
     }
 
-    if (!sd_pi_set_timing(best_lat, best_pwd, best_pgs, best_rls))
+    debugf("T64BENCH,PI_QUALIFY_BASELINE,profile=boot,lat=%" PRIu32
+        ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32
+        ",probes=%u,repeats=%u,service_min_ticks=%llu,service_max_ticks=%llu"
+        ",issue_window_ticks=%llu\n",
+        sd_pi_boot_lat, sd_pi_boot_pwd, sd_pi_boot_pgs, sd_pi_boot_rls,
+        (unsigned)SD_PI_QUALIFY_PROBES, (unsigned)SD_PI_QUALIFY_REPEATS,
+        SD_U64(reference_min_ticks), SD_U64(reference_max_ticks),
+        SD_U64(reference_issue_ticks));
+
+    bool requested_same_as_boot =
+        requested_lat == sd_pi_boot_lat && requested_pwd == sd_pi_boot_pwd &&
+        requested_pgs == sd_pi_boot_pgs && requested_rls == sd_pi_boot_rls;
+    bool requested_ok = requested_same_as_boot;
+    uint64_t requested_min_ticks = reference_min_ticks;
+    uint64_t requested_max_ticks = reference_max_ticks;
+    uint64_t requested_issue_ticks = reference_issue_ticks;
+    uint32_t failed_probe = UINT32_MAX;
+    uint32_t failed_rep = UINT32_MAX;
+    uint32_t observed_hash = 0;
+
+    if (!requested_same_as_boot) {
+        requested_ok = sd_pi_set_timing(
+            requested_lat, requested_pwd, requested_pgs, requested_rls);
+        requested_min_ticks = requested_max_ticks = requested_issue_ticks = 0;
+
+        for (uint32_t p = 0; requested_ok && p < SD_PI_QUALIFY_PROBES; ++p) {
+            for (uint32_t rep = 0; rep < SD_PI_QUALIFY_REPEATS; ++rep) {
+                uint32_t pre = 0, post = 0, done = 0;
+                if (!sd_pi_probe_read(s->slab[0], probe_source[p], probe_bytes[p],
+                        timeout_ticks, &pre, &post, &done)) {
+                    requested_ok = false;
+                    failed_probe = p;
+                    failed_rep = rep;
+                    break;
+                }
+                requested_min_ticks += (uint32_t)(done - post);
+                requested_max_ticks += (uint32_t)(done - pre);
+                requested_issue_ticks += (uint32_t)(post - pre);
+                observed_hash = sd_pi_probe_hash(s->slab[0], probe_bytes[p]);
+                if (observed_hash != probe_hash[p]) {
+                    requested_ok = false;
+                    failed_probe = p;
+                    failed_rep = rep;
+                    break;
+                }
+            }
+        }
+    }
+
+    uint32_t post_dram = SD_PI_DRAM_ADDR;
+    uint32_t post_cart = SD_PI_CART_ADDR;
+    uint32_t post_len = SD_PI_WR_LEN;
+    uint32_t post_status = SD_PI_STATUS_Q;
+    debugf("T64BENCH,PI_QUALIFY_CASE,profile=sc64_requested,lat=%" PRIu32
+        ",pwd=%" PRIu32 ",pgs=%" PRIu32 ",rls=%" PRIu32
+        ",transfer_ok=%u,hash_match=%u,service_min_ticks=%llu"
+        ",service_max_ticks=%llu,issue_window_ticks=%llu,failed_probe=%" PRIu32
+        ",failed_rep=%" PRIu32 ",observed_hash=%08" PRIx32
+        ",post_dram=%08" PRIx32 ",post_cart=%08" PRIx32
+        ",post_len=%08" PRIx32 ",post_status=%08" PRIx32 "\n",
+        requested_lat, requested_pwd, requested_pgs, requested_rls,
+        (unsigned)requested_ok, (unsigned)requested_ok,
+        SD_U64(requested_min_ticks), SD_U64(requested_max_ticks),
+        SD_U64(requested_issue_ticks), failed_probe, failed_rep, observed_hash,
+        post_dram, post_cart, post_len, post_status);
+
+    /* A passing fast profile must also beat the conservative upper-bound
+     * issue->completion sum. Otherwise keep the boot timing. */
+    bool select_requested = requested_ok &&
+        requested_max_ticks < reference_max_ticks;
+    uint32_t final_lat = select_requested ? requested_lat : sd_pi_boot_lat;
+    uint32_t final_pwd = select_requested ? requested_pwd : sd_pi_boot_pwd;
+    uint32_t final_pgs = select_requested ? requested_pgs : sd_pi_boot_pgs;
+    uint32_t final_rls = select_requested ? requested_rls : sd_pi_boot_rls;
+    const char *selected = select_requested ? "sc64_requested" : "boot";
+
+    if (!sd_pi_set_timing(final_lat, final_pwd, final_pgs, final_rls))
         return false;
-    debugf("T64BENCH,PI_QUALIFY,bytes=%" PRIu32
-        ",reference_ticks=%" PRIu32 ",reference_hash=%08" PRIx32
-        ",selected=%s,selected_lat=%" PRIu32 ",selected_pwd=%" PRIu32
-        ",selected_pgs=%" PRIu32 ",selected_rls=%" PRIu32
-        ",selected_ticks=%" PRIu32 "\n",
-        bytes, reference_ticks, reference_hash, best_name,
-        best_lat, best_pwd, best_pgs, best_rls, best_ticks);
+    debugf("T64BENCH,PI_QUALIFY,selected=%s,selected_lat=%" PRIu32
+        ",selected_pwd=%" PRIu32 ",selected_pgs=%" PRIu32
+        ",selected_rls=%" PRIu32 ",reference_max_ticks=%llu"
+        ",requested_max_ticks=%llu\n",
+        selected, final_lat, final_pwd, final_pgs, final_rls,
+        SD_U64(reference_max_ticks), SD_U64(requested_max_ticks));
+
 #if T64_MODEL_HARDWARE_TELEMETRY
-    t64_hwtelemetry_show_status("PI timing qualification complete", 0, 0);
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 2u, 2u,
+        select_requested ? 1u : 0u);
+    t64_hwtelemetry_show_status(
+        select_requested ? "SC64 PI timing qualified" : "Using conservative PI timing",
+        0, 0);
     t64_hwtelemetry_flush(false);
 #endif
     return true;
 }
+
 #else
 static bool sd_pi_qualify_profile(sd_t *s)
 {
