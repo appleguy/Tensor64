@@ -10,7 +10,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sc64_capture import ROOT, preflight_capture_tools, resolve_command_path, retain_artifact, write_process
+from sc64_capture import (ROOT, failure_manifest_record, preflight_capture_tools,
+                          resolve_command_path, retain_artifact, write_failure_manifest,
+                          write_process)
 
 
 class CaptureToolPreflightTests(unittest.TestCase):
@@ -44,6 +46,29 @@ class CaptureToolPreflightTests(unittest.TestCase):
             )
             self.assertEqual(resolved_deployer, deployer.resolve())
             self.assertEqual(resolved_extractor, extractor.resolve())
+
+
+class CaptureFailureManifestTests(unittest.TestCase):
+    def test_failure_record_distinguishes_bundle_failure_from_benchmark_status(self) -> None:
+        record = failure_manifest_record("extract-telemetry", RuntimeError("boom"))
+        self.assertEqual(record["capture_state"], "incomplete")
+        self.assertEqual(record["failure_stage"], "extract-telemetry")
+        self.assertEqual(record["error_type"], "RuntimeError")
+        self.assertEqual(record["error"], "boom")
+
+    def test_failure_manifest_is_written_without_deleting_partial_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            evidence = out / "telemetry.sav"
+            evidence.write_bytes(b"partial")
+            write_failure_manifest(out, "retain-artifacts", OSError("copy failed"))
+
+            self.assertEqual(evidence.read_bytes(), b"partial")
+            manifest = (out / "capture-failure.json").read_text()
+            self.assertIn('"capture_state": "incomplete"', manifest)
+            self.assertIn('"failure_stage": "retain-artifacts"', manifest)
+            self.assertIn('"error": "copy failed"', manifest)
+
 
 
 class RetainArtifactTests(unittest.TestCase):
