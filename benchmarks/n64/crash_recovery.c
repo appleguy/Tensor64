@@ -21,6 +21,9 @@
 #define HW_RUN_MARKER  0x52554E21u
 #define HW_PART_MARKER 0x50415254u
 #define RECOVERY_WINDOW_MS 10000u
+#define N64_PI_STATUS (*(volatile uint32_t *)0xA4600010u)
+#define N64_PI_RESET 0x00000001u
+#define N64_PI_CLR_INTR 0x00000002u
 
 static volatile uint32_t crash_depth;
 static uint32_t startup_recovery_kind;
@@ -178,6 +181,17 @@ static void crash_poll_sc64_forever(void)
     }
 }
 
+static void t64_reset_handler(void)
+{
+    /*
+     * RESET handlers run under interrupt and may have well under 500 ms on
+     * some consoles. Do only the operation that matters for Tensor64's failure
+     * mode: abort/ack PI so a marginal cartridge transaction cannot survive
+     * into NMI reset and strand the RCP.
+     */
+    N64_PI_STATUS = N64_PI_RESET | N64_PI_CLR_INTR;
+}
+
 static void t64_exception_handler(exception_t *ex)
 {
     ++crash_depth;
@@ -203,4 +217,6 @@ static void t64_exception_handler(exception_t *ex)
 void t64_crash_recovery_install(void)
 {
     register_exception_handler(t64_exception_handler);
+    register_RESET_handler(t64_reset_handler);
+    set_RESET_interrupt(1);
 }

@@ -224,7 +224,7 @@ def print_result(value: int, result: dict[str, object]) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("status", "ping", "halt", "reboot"))
+    parser.add_argument("command", choices=("status", "diagnose", "ping", "halt", "reboot"))
     parser.add_argument("--port")
     parser.add_argument("--timeout", type=float, default=1.5)
     parser.add_argument(
@@ -252,6 +252,7 @@ def main() -> int:
             return 0
 
         value = {
+            "diagnose": AUX_PING,
             "ping": AUX_PING,
             "halt": AUX_HALT,
             "reboot": AUX_REBOOT,
@@ -263,7 +264,21 @@ def main() -> int:
         with SC64Serial(port, args.timeout) as link:
             if not args.no_resync:
                 link.resync()
-            return print_result(value, link.aux(value))
+            result = link.aux(value)
+            rc = print_result(value, result)
+            if args.command == "diagnose":
+                complete = bool(result["command_complete"])
+                echo = result["echo"]
+                if complete and echo == AUX_PING:
+                    print("RESET_SIGNAL=warm-reboot-available")
+                    print("RECOVERY_ACTION=use AUX reboot; physical reset is not required")
+                elif complete:
+                    print("RESET_SIGNAL=physical-reset-required")
+                    print("RECOVERY_ACTION=SC64 USB is alive but the N64 guest did not answer AUX")
+                else:
+                    print("RESET_SIGNAL=host-link-fault")
+                    print("RECOVERY_ACTION=repair SC64 USB/serial access before judging N64 state")
+            return rc
     except (OSError, SC64Error) as exc:
         print(f"ERROR={exc}", file=sys.stderr)
         return 1

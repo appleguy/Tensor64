@@ -60,6 +60,8 @@
 #define HW_MODEL_RSP_WEIGHT_BYTES (HW_MODEL_RSP_ROWS * 32u)
 #define HW_PI_REG(o) (*(volatile uint32_t *)(0xA4600000u + (o)))
 #define HW_PI_STATUS HW_PI_REG(0x10)
+#define HW_PI_RESET 0x00000001u
+#define HW_PI_CLR_INTR 0x00000002u
 
 typedef struct {
     uint32_t offset;
@@ -212,6 +214,14 @@ void t64_hwtelemetry_crash_record(const exception_t *ex)
     if (ex && ex->regs)
         memcpy(crash + 60, ex->regs, sizeof(reg_block_t));
     hw_put_be32(crash + 604, hw_crc32(crash, 604));
+
+    /*
+     * Preserve the pre-reset PI state above, then abort any in-flight cart DMA.
+     * Crash persistence itself uses PI to reach SRAM; without this reset an
+     * exception taken while PI is wedged can deadlock before the capsule lands.
+     */
+    HW_PI_STATUS = HW_PI_RESET | HW_PI_CLR_INTR;
+
     data_cache_hit_writeback(crash, sizeof(crash));
     dma_write_raw_async(crash, 0x08000000u + T64_HW_CRASH_OFFSET,
         sizeof(crash));
