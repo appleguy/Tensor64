@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+import copy
+import tempfile
+import unittest
+from pathlib import Path
+
+from tensor64_codesign.calibration import (
+    CalibrationError,
+    EVENT_FEATURES,
+    build_cost_calibration,
+    observation_from_measurement,
+)
+from tensor64_codesign.chakra_plan import build_chakra_plan
+from tensor64_codesign.ids import stable_id
+from tensor64_codesign.scheduler import (
+    SchedulerError,
+    _schedule_once,
+    compare_predictions,
+    predict_plan,
+)
+from tensor64_codesign.timeloop_adapter import write_timeloop_bundle
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PACK = ROOT / "data/falcon-h1-tiny-90m-g64.t64f"
+
+
+def _node(node_id, order, event, resource, duration_ignored, *, deps=(), group=None):
+    attributes = {}
+    if group:
+        attributes["tensor64.contention_group"] = group
+    return {
+        "plan_node_id": node_id,
+        "chakra_node_id": order,
+        "event_kind": event,
+        "resource_id": resource,
+        "data_deps": list(deps),
+        "ctrl_deps": [],
+        "attributes": attributes,
+    }
+
+
+class SchedulerTests(unittest.TestCase):
+    def test_scheduler_overlaps_weight_prefetch_with_rsp_and_honors_buffer_edges(self):
+        nodes = [
+            _node("weight0", 1, "SP_DMA_WEIGHT_TO_DMEM", "sp_dma", 2, group="shared_rdram"),
+            _node("weight1", 2, "SP_DMA_WEIGHT_TO_DMEM", "sp_dma", 3, deps=("weight0",), group="shared_rdram"),
+            _node("compute0", 3, "RSP_GEMV_CHUNK", "rsp", 10, deps=("weight0",)),
+            _node("output0", 4, "SP_DMA_GROUP_DOT_TO_RDRAM", "sp_dma", 1, deps=("weight1", "compute0"), group="shared_rdram"),
+        ]
+        plan = {"nodes": nodes, "terminal_node_id": "output0"}
+        schedule = _schedule_once(plan, {
+            "weight0": 2,
+            "weight1": 3,
+            "compute0": 10,
+            "output0": 1,
+        })
+        times = schedule["nodes"]
+        self.assertEqual(times["weight1"]["start_ticks"], 2)
+        self.assertEqual(times["compute0"]["start_ticks"], 2)
+        self.assertEqual(times["weight1"]["end_ticks"], 5)
+        self.assertEqual(times["compute0"]["end_ticks"], 12)
+        self.assertEqual(times["output0"]["start_ticks"], 12)
+        self.assertEqual(schedule["makespan_ticks"], 13)
+        self.assertEqual(schedule["critical_path"], ["weight0", "compute0", "output0"])
+
+    def test_shared_rdram_is_a_resource_constraint_not_an_additive_penalty(self):
+        nodes = [
+            _node("pi", 1, "PI_SLAB_FETCH", "pi_dma", 7, group="shared_rdram"),
+            _node("cpu", 2, "CPU_ACTIVATION_QUANTIZATION", "cpu", 5, group="shared_rdram"),
+            _node("rsp", 3, "RSP_GEMV_CHUNK", "rsp", 8),
+        ]
+        schedule = _schedule_once({"nodes": nodes}, {"pi": 7, "cpu": 5, "rsp": 8})
+        times = schedule["nodes"]
+        self.assertEqual(times["pi"]["start_ticks"], 0)
+        self.assertEqual(times["cpu"]["start_ticks"], 7)
+        self.assertEqual(times["rsp"]["start_ticks"], 0)
+        self.assertEqual(schedule["makespan_ticks"], 12)
+        self.assertEqual(schedule["contention_busy_ticks"]["shared_rdram"], 12)
+
+    def test_only_complete_profile_bound_physical_direct_primitives_are_fit_inputs(self):
+        record = {
+            "tag": "T64BENCH/COST_PRIMITIVE",
+            "source_kind": "physical",
+            "clock_domain": "physical_console_cp0_count",
+            "run_id": stable_id("run", "fit-test"),
+            "event_index": 0,
+            "hardware_profile_id": stable_id("hardware_profile", "physical-test"),
+            "calibration_revision": stable_id("calibration_revision", "physical-test"),
+            "hardware_profile_dimensions": {"profile_binding_status": "runtime_captured"},
+            "capture_provenance": {"capture_state": "complete"},
+            "raw_fields": {
+                "event_kind": "RSP_GEMV_CHUNK",
+                "feature_kind": "macs",
+                "duration_semantics": "rsp_submit_to_observed_drain",
+                "kernel_id": stable_id("kernel", "rsp_i4_test"),
+            },
+            "measurements": {
+                "cost_feature_value": 2048,
+                "cost_duration_lower_ticks": 1000,
+                "cost_duration_upper_ticks": 1002,
+            },
+        }
+        observation = observation_from_measurement(record)
+        self.assertEqual(observation["event_kind"], "RSP_GEMV_CHUNK")
+        self.assertEqual(observation["kernel_id"], record["raw_fields"]["kernel_id"])
+
+        for field, value, reason in (
+            ("source_kind", "ares", "Ares"),
+            ("capture_provenance", {"capture_state": "partial"}, "partial"),
+            ("hardware_profile_dimensions", {"profile_binding_status": "template_requires_runtime_capture"}, "runtime capture"),
+        ):
+            invalid = copy.deepcopy(record)
+            invalid[field] = value
+            with self.subTest(reason=reason), self.assertRaisesRegex(CalibrationError, reason):
+                observation_from_measurement(invalid)
+
+        aggregate = copy.deepcopy(record)
+        aggregate["tag"] = "LAYER_ARCHETYPE"
+        with self.assertRaisesRegex(CalibrationError, "direct COST_PRIMITIVE"):
+            observation_from_measurement(aggregate)
+
+        other_kernel = copy.deepcopy(record)
+        other_kernel["raw_fields"]["kernel_id"] = stable_id("kernel", "q16_matvec")
+        self.assertNotEqual(
+            observation_from_measurement(other_kernel)["kernel_id"],
+            observation["kernel_id"],
+            "a different RSP kernel must remain distinguishable for later plan binding",
+        )
+
+    def test_physical_prediction_round_trip_keeps_plan_timing_separate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = write_timeloop_bundle(pack_path=PACK, output_dir=Path(temporary) / "mapping")
+            candidate = next(item for item in bundle["candidates"] if item["mapping"]["command_rows"] == 768)
+            plan = build_chakra_plan(bundle, candidate["candidate_id"])
+
+        records = []
+        index = 0
+        for event_kind, (feature_kind, duration_semantics) in EVENT_FEATURES.items():
+            nodes = [node for node in plan["nodes"] if node["event_kind"] == event_kind]
+            node = nodes[0]
+            attrs = node["attributes"]
+            if feature_kind == "bytes":
+                target = attrs["tensor64.bytes"]
+            elif feature_kind == "bytes_rw":
+                target = attrs.get("tensor64.bytes_read", 0) + attrs.get("tensor64.bytes_written", 0)
+            else:
+                target = attrs["tensor64.mac_count"]
+            for feature in (target // 2, target, target * 2):
+                index += 1
+                duration = 200 + feature // 16
+                run_id = stable_id("run", "scheduler-test", event_kind, index)
+                raw = {
+                    "event_kind": event_kind,
+                    "feature_kind": feature_kind,
+                    "duration_semantics": duration_semantics,
+                }
+                if event_kind == "RSP_GEMV_CHUNK":
+                    raw["kernel_id"] = plan["lineage"]["kernel_id"]
+                records.append({
+                    "tag": "T64BENCH/COST_PRIMITIVE",
+                    "source_kind": "physical",
+                    "clock_domain": "physical_console_cp0_count",
+                    "ticks_per_second": 46_875_000,
+                    "run_id": run_id,
+                    "event_index": 0,
+                    "hardware_profile_id": plan["lineage"]["hardware_profile_id"],
+                    "calibration_revision": plan["lineage"]["calibration_revision"],
+                    "hardware_profile_dimensions": {"profile_binding_status": "runtime_captured"},
+                    "capture_provenance": {"capture_state": "complete"},
+                    "raw_fields": raw,
+                    "measurements": {
+                        "cost_feature_value": feature,
+                        "cost_duration_lower_ticks": duration - 2,
+                        "cost_duration_upper_ticks": duration + 2,
+                    },
+                })
+
+        calibration = build_cost_calibration(plan=plan, records=records)
+        self.assertEqual(calibration["status"], "calibrated")
+        prediction = predict_plan(plan, calibration)
+        self.assertEqual(prediction["prediction_status"], "physical_calibrated_prediction")
+        self.assertEqual(prediction["source_kind"], "physical_calibration")
+        self.assertNotIn("duration_micros", plan["nodes"][0])
+        self.assertEqual(len(prediction["nodes"]), len(plan["nodes"]))
+        self.assertLess(prediction["wall_time_ticks"]["lower"], prediction["wall_time_ticks"]["upper"])
+
+        close = copy.deepcopy(prediction)
+        comparison = compare_predictions(prediction, close)
+        self.assertEqual(comparison["status"], "unresolved_intervals_overlap")
+
+    def test_prediction_refuses_incomplete_or_mismatched_calibration(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = write_timeloop_bundle(pack_path=PACK, output_dir=Path(temporary) / "mapping")
+            candidate = bundle["candidates"][0]
+            plan = build_chakra_plan(bundle, candidate["candidate_id"])
+        incomplete = {
+            "artifact_kind": "tensor64_physical_cost_calibration",
+            "schema_version": 1,
+            "status": "incomplete",
+        }
+        with self.assertRaisesRegex(SchedulerError, "calibration is incomplete"):
+            predict_plan(plan, incomplete)
+
+
+if __name__ == "__main__":
+    unittest.main()

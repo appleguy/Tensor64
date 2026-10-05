@@ -21,6 +21,7 @@ ID_KINDS = frozenset({
     "plan_node",
     "hardware_profile",
     "calibration_revision",
+    "prediction",
     "run",
 })
 
