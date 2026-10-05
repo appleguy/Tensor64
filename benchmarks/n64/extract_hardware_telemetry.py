@@ -171,6 +171,10 @@ def parse_payload(payload: bytes, marker: int):
     rdram_contention_cases = 0
     pi_sp_contention_cases = 0
     cost_primitive_samples = {kind: [] for kind in COST_PRIMITIVE_SEMANTICS}
+    falcon_verify_results = []
+    falcon_model_outputs = []
+    falcon_text_done = []
+    bench_events = set()
     resource_overlap_included = False
     runtime_profile_fields = {}
     runtime_profile_capture = None
@@ -220,7 +224,26 @@ def parse_payload(payload: bytes, marker: int):
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
                     schema = candidate
-        elif tag == "T64BENCH" and len(fields) >= 3 and fields[1] == "COST_PRIMITIVE":
+        elif tag == "T64BENCH" and len(fields) >= 2:
+            if len(fields) >= 3:
+                bench_events.add((fields[1], fields[2]))
+            if fields[1] == "FALCON_VERIFY_RESULT":
+                falcon_verify_results.append(
+                    _cost_row_attributes(fields[2:], line_number)
+                )
+                continue
+            if fields[1] == "MODEL_OUTPUT":
+                falcon_model_outputs.append(
+                    _cost_row_attributes(fields[2:], line_number)
+                )
+                continue
+            if fields[1] == "SMOL_TEXT_DONE":
+                falcon_text_done.append(
+                    _cost_row_attributes(fields[2:], line_number)
+                )
+                continue
+            if fields[1] != "COST_PRIMITIVE":
+                continue
             attributes = _cost_row_attributes(fields[2:], line_number)
             event_kind, feature_value = _validate_cost_primitive(
                 attributes, line_number
@@ -269,8 +292,91 @@ def parse_payload(payload: bytes, marker: int):
 
     if not record_count:
         raise ValueError("payload has no telemetry records")
+    falcon_verify_payload = bool(
+        falcon_verify_results or falcon_model_outputs or falcon_text_done
+    )
     if marker == DONE:
-        if schema is None:
+        if schema is None and falcon_verify_payload:
+            if not falcon_verify_results:
+                raise ValueError(
+                    "complete Falcon verification lacks FALCON_VERIFY_RESULT"
+                )
+            result_values = {
+                (
+                    row.get("generated"),
+                    row.get("prompt_tokens"),
+                    row.get("golden_match"),
+                )
+                for row in falcon_verify_results
+            }
+            if result_values != {("24", "14", "1")}:
+                raise ValueError(
+                    "complete Falcon verification has inconsistent or failing "
+                    f"FALCON_VERIFY_RESULT rows: {sorted(result_values)}"
+                )
+            if not falcon_text_done:
+                raise ValueError(
+                    "complete Falcon verification lacks SMOL_TEXT_DONE"
+                )
+            text_done_values = {
+                (row.get("generated"), row.get("prompt_tokens"))
+                for row in falcon_text_done
+            }
+            if text_done_values != {("24", "14")}:
+                raise ValueError(
+                    "complete Falcon verification has inconsistent SMOL_TEXT_DONE "
+                    f"rows: {sorted(text_done_values)}"
+                )
+            if not falcon_model_outputs:
+                raise ValueError(
+                    "complete Falcon verification lacks MODEL_OUTPUT"
+                )
+            output_values = {
+                (row.get("token_count"), row.get("token_fnv1a32"))
+                for row in falcon_model_outputs
+            }
+            if len(output_values) != 1:
+                raise ValueError(
+                    "complete Falcon verification has inconsistent MODEL_OUTPUT "
+                    f"rows: {sorted(output_values)}"
+                )
+            token_count, token_hash = next(iter(output_values))
+            if token_count != "24":
+                raise ValueError(
+                    "complete Falcon verification MODEL_OUTPUT token_count is not 24"
+                )
+            try:
+                parsed_hash = int(token_hash or "", 16)
+            except ValueError as exc:
+                raise ValueError(
+                    "complete Falcon verification has invalid token_fnv1a32"
+                ) from exc
+            if parsed_hash < 0 or parsed_hash > 0xFFFFFFFF:
+                raise ValueError(
+                    "complete Falcon verification has invalid token_fnv1a32"
+                )
+            required_statuses = {
+                ("actual_decode", "passed"),
+                ("capture", "passed"),
+                ("model_pi_suite", "skipped_hardware_verification"),
+            }
+            missing_statuses = sorted(required_statuses - statuses)
+            if missing_statuses:
+                raise ValueError(
+                    "complete Falcon verification lacks terminal statuses: "
+                    f"{missing_statuses}"
+                )
+            required_events = {
+                ("SMOL_RUN_DONE", "1"),
+                ("FALCON_DECODER_DONE", "1"),
+            }
+            missing_events = sorted(required_events - bench_events)
+            if missing_events:
+                raise ValueError(
+                    "complete Falcon verification lacks terminal events: "
+                    f"{missing_events}"
+                )
+        elif schema is None:
             raise ValueError("complete payload has no supported META schema")
         if schema == 2:
             required = {
@@ -724,6 +830,14 @@ def parse_payload(payload: bytes, marker: int):
     return text, schema or 0
 
 
+def payload_kind(text: str, schema: int) -> str:
+    if schema:
+        return f"schema-{schema}"
+    if "T64BENCH,FALCON_VERIFY_RESULT," in text:
+        return "falcon_hardware_verify"
+    return "unversioned"
+
+
 def parse_crash_capsule(image: bytes):
     crash2 = image[CRASH2_OFFSET:CRASH2_OFFSET + CRASH2_SIZE]
     if crash2[:8] == CRASH2_MAGIC:
@@ -1011,7 +1125,8 @@ def main() -> int:
         parser.error("invalid zero tick rate")
 
     try:
-        _, schema = parse_payload(payload, marker)
+        text, schema = parse_payload(payload, marker)
+        kind = payload_kind(text, schema)
         crash = parse_crash_capsule(image)
         live = parse_live_checkpoint(image)
         recovery = parse_recovery_control(image) if reserved >= 2 else None
@@ -1069,9 +1184,10 @@ def main() -> int:
     state = "complete" if marker == DONE else (
         "partial checkpoint (PART)" if marker == PART else "partial checkpoint (RUN!)"
     )
+    schema_label = schema if schema else ("n/a" if kind == "falcon_hardware_verify" else "not-yet-recorded")
     print(f"validated T64HW02 {state}: bytes={length} crc32={actual_crc:08x} "
-          f"sequence={sequence} ticks_per_sec={ticks_per_sec} schema={schema or 'not-yet-recorded'} "
-          f"reserved={reserved}",
+          f"sequence={sequence} ticks_per_sec={ticks_per_sec} schema={schema_label} "
+          f"kind={kind} reserved={reserved}",
           file=sys.stderr)
     if recovery is not None:
         print(

@@ -68,7 +68,69 @@ def schema17_payload(*, include_overlap: bool = False, duplicate_sample: bool = 
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def falcon_verify_payload(
+    *,
+    generated: int = 24,
+    prompt_tokens: int = 14,
+    golden_match: int = 1,
+    output_tokens: int = 24,
+    include_decoder_done: bool = True,
+) -> bytes:
+    rows = [
+        "STATUS,actual_decode,passed",
+        "STATUS,model_pi_suite,skipped_hardware_verification",
+        (
+            "T64BENCH,SMOL_TEXT_DONE,"
+            f"generated={generated},prompt_tokens={prompt_tokens}"
+        ),
+        (
+            "T64BENCH,FALCON_VERIFY_RESULT,"
+            f"generated={generated},prompt_tokens={prompt_tokens},"
+            f"golden_match={golden_match}"
+        ),
+        (
+            "T64BENCH,MODEL_OUTPUT,"
+            f"token_count={output_tokens},token_fnv1a32=363d3fbf"
+        ),
+        "T64BENCH,SMOL_RUN_DONE,1",
+    ]
+    if include_decoder_done:
+        rows.append("T64BENCH,FALCON_DECODER_DONE,1")
+    rows.extend(("STATUS,capture,passed", "T64BENCH,DONE"))
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 class CostPrimitiveExtractorTests(unittest.TestCase):
+
+    def test_complete_falcon_hardware_verify_validates_without_component_schema(self):
+        text, schema = EXTRACTOR.parse_payload(
+            falcon_verify_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 0)
+        self.assertEqual(
+            EXTRACTOR.payload_kind(text, schema),
+            "falcon_hardware_verify",
+        )
+
+    def test_falcon_hardware_verify_rejects_golden_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "failing FALCON_VERIFY_RESULT"):
+            EXTRACTOR.parse_payload(
+                falcon_verify_payload(golden_match=0), EXTRACTOR.DONE
+            )
+
+    def test_falcon_hardware_verify_rejects_missing_terminal_event(self):
+        with self.assertRaisesRegex(ValueError, "terminal events"):
+            EXTRACTOR.parse_payload(
+                falcon_verify_payload(include_decoder_done=False),
+                EXTRACTOR.DONE,
+            )
+
+    def test_falcon_hardware_verify_rejects_output_count_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "token_count is not 24"):
+            EXTRACTOR.parse_payload(
+                falcon_verify_payload(output_tokens=23), EXTRACTOR.DONE
+            )
+
     def test_complete_cost_primitive_payload_validates(self):
         text, schema = EXTRACTOR.parse_payload(
             schema17_payload(), EXTRACTOR.DONE
