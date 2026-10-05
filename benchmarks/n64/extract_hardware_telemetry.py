@@ -90,7 +90,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -332,6 +332,31 @@ def parse_payload(payload: bytes, marker: int):
             if ("LAYER_ARCHETYPES_DONE", "1") not in bench_events:
                 raise ValueError(
                     "complete schema-12 capture lacks T64BENCH,LAYER_ARCHETYPES_DONE,1"
+                )
+        elif schema == 13:
+            required = {
+                ("layer_archetype_gated_ffn", "passed"),
+                ("layer_archetype_recurrent", "passed"),
+                ("layer_archetype_looped_depth", "passed"),
+                ("layer_archetype_hybrid", "passed"),
+                ("layer_archetypes", "passed"),
+            }
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(f"complete schema-13 capture lacks passing statuses: {missing}")
+            if layer_archetype_cases != 5:
+                raise ValueError(
+                    "complete schema-13 capture requires five layer archetype cases; "
+                    f"found {layer_archetype_cases}"
+                )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("LAYER_ARCHETYPES_DONE", "1") not in bench_events:
+                raise ValueError(
+                    "complete schema-13 capture lacks T64BENCH,LAYER_ARCHETYPES_DONE,1"
                 )
         elif schema == 6:
             required = {
