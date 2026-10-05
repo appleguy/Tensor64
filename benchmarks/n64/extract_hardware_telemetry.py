@@ -50,6 +50,7 @@ RECORD_TAGS = {
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
+    "SP_DMA", "RSP_COMPUTE", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
 }
 
 
@@ -101,7 +102,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -405,6 +406,61 @@ def parse_payload(payload: bytes, marker: int):
             }
             if ("PI_CALIBRATION_DONE", "1") not in bench_events:
                 raise ValueError("complete schema-7 capture lacks T64BENCH,PI_CALIBRATION_DONE,1")
+        elif schema == 15:
+            burnin_enabled = any(
+                row.startswith("META,") and "kind=codesign_probe" in row
+                and "burnin=1" in row
+                for row in rows
+            )
+            required = {
+                ("codesign_probe", "passed"),
+                ("codesign_probe_standard", "passed"),
+                ("recurrent_i16", "passed"),
+                ("recurrent_i8", "passed"),
+                ("packed_formats", "passed"),
+                ("moe_access", "passed"),
+                ("attention_scaling", "passed"),
+                ("ffn_topology", "passed"),
+                ("looped_depth", "passed"),
+                ("vocab_head", "passed"),
+                ("local_mixer", "passed"),
+                ("linear_state", "passed"),
+                ("mtp_verify", "passed"),
+                ("architecture_motifs", "passed"),
+            }
+            if burnin_enabled:
+                required.add(("codesign_burnin", "passed"))
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(
+                    f"complete schema-15 capture lacks passing statuses: {missing}"
+                )
+            expected_moe_cases = 8 if burnin_enabled else 4
+            if (recurrent_cases != 8 or packed_cases != 6
+                    or moe_cases != expected_moe_cases
+                    or attention_cases != 8 or ffn_topology_cases != 2
+                    or looped_depth_cases != 2 or vocab_head_cases != 6
+                    or local_mixer_cases != 2 or linear_state_cases != 2
+                    or mtp_verify_cases != 4):
+                raise ValueError(
+                    "complete schema-15 capture requires 8 recurrent, 6 packed, "
+                    f"{expected_moe_cases} MoE, 8 attention, 2 FFN topology, "
+                    "2 looped-depth, 6 vocab-head, 2 local-mixer, 2 linear-state, "
+                    "and 4 MTP verification cases; "
+                    f"found {recurrent_cases}, {packed_cases}, {moe_cases}, "
+                    f"{attention_cases}, {ffn_topology_cases}, {looped_depth_cases}, "
+                    f"{vocab_head_cases}, {local_mixer_cases}, {linear_state_cases}, "
+                    f"and {mtp_verify_cases}"
+                )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("CODESIGN_PROBES_DONE", "1") not in bench_events:
+                raise ValueError(
+                    "complete schema-15 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1"
+                )
         elif schema == 14:
             required = {("pi_watchdog_selftest", "passed")}
             missing = sorted(required - statuses)

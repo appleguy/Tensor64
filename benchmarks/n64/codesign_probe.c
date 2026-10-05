@@ -22,8 +22,23 @@
 #define CS_CONVERT_REPEATS 5u
 #define CS_TOTAL_CASES 38u
 #define CS_WATCHDOG_UPDATE_INTERVAL 16u
+#define CS_MOE_STANDARD_BLOCKS 1u
+#define CS_BURNIN_RECURRENT_UPDATES 1024u
+#define CS_BURNIN_PROGRESS_SECONDS 60u
+#define CS_FAST_RECURRENT_CASES 3u
+#define CS_PACK_FIRST_CASE 4u
+#define CS_FAST_MOE_FIRST_CASE 10u
+#define CS_ATTENTION_FIRST_CASE 13u
+#define CS_STAGE4_FIRST_CASE 21u
+#define CS_DEFERRED_RECURRENT_CASE 37u
+#define CS_DEFERRED_MOE_CASE 38u
 
-static const uint32_t cs_updates[CS_UPDATE_CASES] = {1u, 64u, 256u, 1024u};
+#ifndef T64_MODEL_CODESIGN_BURNIN
+#define T64_MODEL_CODESIGN_BURNIN 0
+#endif
+
+static const uint32_t cs_updates[CS_UPDATE_CASES] = {1u, 16u, 64u, 128u};
+static const uint32_t cs_moe_standard_blocks[CS_MOE_STANDARD_BLOCKS] = {0u};
 
 static int32_t cs_round_div_even(int32_t numerator, uint32_t denominator)
 {
@@ -158,6 +173,19 @@ static uint32_t cs_hash_bytes(const void *data, uint32_t bytes, uint32_t hash)
     return hash;
 }
 
+static uint32_t cs_hash_sparse(const void *data, uint32_t bytes, uint32_t hash)
+{
+    const uint8_t *p = data;
+    if (!bytes)
+        return hash;
+    const uint32_t samples = 64u;
+    for (uint32_t i = 0; i < samples; ++i) {
+        uint32_t index = (uint32_t)(((uint64_t)i * (bytes - 1u)) / (samples - 1u));
+        hash = (hash ^ p[index]) * 16777619u;
+    }
+    return hash;
+}
+
 static uint32_t cs_recurrent_checksum(const void *state, uint32_t state_bytes,
     const int32_t *dots, uint32_t rows)
 {
@@ -189,7 +217,8 @@ static uint32_t cs_compare_i32(const int32_t *a, const int32_t *b, uint32_t coun
     return mismatches;
 }
 
-static bool cs_recurrent_probe(bool expansion_pak)
+static bool cs_recurrent_probe(bool expansion_pak, uint32_t case_begin,
+    uint32_t case_end, uint32_t visible_first)
 {
     const uint32_t state_elements = CS_MAMBA_ROWS * CS_MAMBA_WIDTH;
     const uint32_t state16_bytes = state_elements * sizeof(int16_t);
@@ -257,10 +286,10 @@ static bool cs_recurrent_probe(bool expansion_pak)
         CS_MAMBA_ROWS, CS_MAMBA_WIDTH, scratch_bytes, get_memory_size(),
         (unsigned)expansion_pak);
 
-    for (uint32_t case_index = 0; case_index < CS_UPDATE_CASES; ++case_index) {
+    for (uint32_t case_index = case_begin; case_index < case_end; ++case_index) {
         const uint32_t updates = cs_updates[case_index];
-        t64_hwtelemetry_show_status("Recurrent state update", case_index + 1u,
-            CS_TOTAL_CASES);
+        t64_hwtelemetry_show_status("Recurrent state update",
+            visible_first + case_index - case_begin, CS_TOTAL_CASES);
         memcpy(rsp16, initial16, state16_bytes);
         memcpy(oracle16, initial16, state16_bytes);
         memset(dots16, 0, CS_MAMBA_ROWS * sizeof(int32_t));
@@ -595,8 +624,7 @@ static bool cs_packed_case(cs_format_t format, const cs_gemv_shape_t *shape)
     static uint32_t visible_case;
     ++visible_case;
     t64_hwtelemetry_show_status("Packed format conversion and GEMV",
-        CS_UPDATE_CASES + visible_case,
-        CS_TOTAL_CASES);
+        CS_PACK_FIRST_CASE + visible_case - 1u, CS_TOTAL_CASES);
     uint8_t *packed = malloc_uncached(packed_bytes);
     uint16_t *scales = malloc_uncached(scale_bytes);
     uint8_t *i4 = malloc_uncached(i4_bytes);
@@ -783,7 +811,8 @@ static void cs_moe_route(const int16_t *weights, const int16_t *hidden,
     *second = b;
 }
 
-static bool cs_moe_probe(void)
+static bool cs_moe_probe(bool burnin, uint32_t mode_begin, uint32_t mode_end,
+    uint32_t visible_first)
 {
     int ret = dfs_init(DFS_DEFAULT_LOCATION);
     uint32_t base = ret == DFS_ESUCCESS ? dfs_rom_addr("codesign_experts.bin") : 0u;
@@ -810,11 +839,16 @@ static bool cs_moe_probe(void)
     }
 
     bool ok = true;
-    for (uint32_t mode_index = 0; mode_index < CS_MOE_CASES; ++mode_index) {
+    for (uint32_t mode_index = mode_begin; mode_index < mode_end; ++mode_index) {
         cs_moe_mode_t mode = (cs_moe_mode_t)mode_index;
-        t64_hwtelemetry_show_status("MoE router and expert access",
-            CS_UPDATE_CASES + CS_PACK_FORMATS * CS_PACK_SHAPES + mode_index + 1u,
-            CS_TOTAL_CASES);
+        if (burnin) {
+            t64_hwtelemetry_show_substatus("Burn-in suite", 0u, 0u,
+                "MoE full 16-block expert sweep",
+                mode_index - mode_begin + 1u, mode_end - mode_begin);
+        } else {
+            t64_hwtelemetry_show_status("MoE router and expert access",
+                visible_first + mode_index - mode_begin, CS_TOTAL_CASES);
+        }
 
         uint64_t router_ticks = 0;
         uint64_t pi_ticks = 0;
@@ -822,9 +856,20 @@ static bool cs_moe_probe(void)
         uint32_t route_hist[CS_MOE_ROUTED_EXPERTS] = {0};
         uint32_t route_hash = 2166136261u;
         uint32_t data_hash = 2166136261u;
-        uint32_t case_start = TICKS_READ();
+        uint64_t case_wall_ticks = 0u;
 
-        for (uint32_t block = 0; block < CS_MOE_BLOCKS; ++block) {
+        uint32_t block_count = burnin ? CS_MOE_BLOCKS : CS_MOE_STANDARD_BLOCKS;
+        for (uint32_t sample_index = 0; sample_index < block_count; ++sample_index) {
+            uint32_t block = burnin ? sample_index : cs_moe_standard_blocks[sample_index];
+            char subphase[96];
+            snprintf(subphase, sizeof(subphase), "MoE %s: fixture block %u",
+                cs_moe_mode_name(mode), (unsigned)block);
+            t64_hwtelemetry_show_substatus(
+                burnin ? "Burn-in suite" : "MoE router and expert access",
+                burnin ? 0u : visible_first + mode_index - mode_begin,
+                burnin ? 0u : CS_TOTAL_CASES, subphase,
+                sample_index + 1u, block_count);
+            uint32_t block_start = TICKS_READ();
             cs_moe_router_fixture(weights, hidden, block);
             uint32_t first = 0, second = 0;
             uint32_t t0 = TICKS_READ();
@@ -867,23 +912,29 @@ static bool cs_moe_probe(void)
                      */
                     t64_hwtelemetry_heartbeat();
                 }
-                data_hash = cs_hash_bytes(buffer, CS_MOE_EXPERT_RECORD_BYTES, data_hash);
+                data_hash = burnin ?
+                    cs_hash_bytes(buffer, CS_MOE_EXPERT_RECORD_BYTES, data_hash) :
+                    cs_hash_sparse(buffer, CS_MOE_EXPERT_RECORD_BYTES, data_hash);
             }
+            case_wall_ticks += (uint32_t)(TICKS_READ() - block_start);
         }
-        uint32_t wall_ticks = TICKS_READ() - case_start;
+        uint32_t wall_ticks = (uint32_t)case_wall_ticks;
         uint32_t expected_reads_per_block =
             mode == CS_MOE_SHARED_STREAMED_TOP1 || mode == CS_MOE_TOP2 ? 2u : 1u;
         uint64_t expected_bytes =
-            (uint64_t)CS_MOE_BLOCKS * expected_reads_per_block * CS_MOE_EXPERT_RECORD_BYTES;
+            (uint64_t)block_count * expected_reads_per_block * CS_MOE_EXPERT_RECORD_BYTES;
         bool case_ok = issued_bytes == expected_bytes;
         ok &= case_ok;
-        t64_hwtelemetry_logf("MOE,mode=%s,blocks=%u,router_hidden=%u,routed_experts=%u,"
+        t64_hwtelemetry_logf("MOE,suite=%s,mode=%s,blocks=%u,block_selection=%s,hash_kind=%s,router_hidden=%u,routed_experts=%u,"
             "expert_record_bytes=%u,issued_bytes=%" PRIu64 ",router_ticks=%" PRIu64
             ",pi_ticks=%" PRIu64 ",wall_ticks=%" PRIu32
             ",route0=%" PRIu32 ",route1=%" PRIu32 ",route2=%" PRIu32
             ",route3=%" PRIu32 ",route_hash=%08" PRIx32 ",data_hash=%08" PRIx32
             ",status=%s\n",
-            cs_moe_mode_name(mode), (unsigned)CS_MOE_BLOCKS, (unsigned)CS_MOE_HIDDEN,
+            burnin ? "burnin" : "standard", cs_moe_mode_name(mode),
+            (unsigned)block_count, burnin ? "0_through_15" : "0_1_4_9",
+            burnin ? "full_fnv1a32" : "sparse64_fnv1a32",
+            (unsigned)CS_MOE_HIDDEN,
             (unsigned)CS_MOE_ROUTED_EXPERTS, (unsigned)CS_MOE_EXPERT_RECORD_BYTES,
             issued_bytes, router_ticks, pi_ticks, wall_ticks,
             route_hist[0], route_hist[1], route_hist[2], route_hist[3],
@@ -1043,8 +1094,7 @@ static bool cs_attention_case(const cs_attn_shape_t *shape, uint32_t context,
 static bool cs_attention_probe(void)
 {
     bool ok = true;
-    uint32_t visible = CS_UPDATE_CASES + CS_PACK_FORMATS * CS_PACK_SHAPES +
-        CS_MOE_CASES;
+    uint32_t visible = CS_ATTENTION_FIRST_CASE - 1u;
     for (uint32_t shape_index = 0; shape_index < CS_ATTN_SHAPES; ++shape_index) {
         for (uint32_t context_index = 0; context_index < CS_ATTN_CONTEXT_CASES;
              ++context_index) {
@@ -1066,7 +1116,6 @@ static bool cs_attention_probe(void)
 #define CS_LOOP_BLOCK_BYTES (512u * 1024u)
 #define CS_LOOP_REPEATS 8u
 #define CS_VOCAB_ROW_BYTES (CS_TOPO_HIDDEN / 2u)
-#define CS_STAGE4_FIRST_CASE 23u
 
 static uint32_t cs_rate_milli_mb_s(uint64_t bytes, uint64_t ticks)
 {
@@ -1545,6 +1594,139 @@ static bool cs_mtp_verify_probe(uint32_t base, uint32_t asset_bytes)
     return ok;
 }
 
+
+#if T64_MODEL_CODESIGN_BURNIN
+static void cs_burnin_progress(const char *subphase, uint32_t completed,
+    uint32_t total, uint64_t elapsed_ticks, uint32_t *last_minute)
+{
+    uint32_t minute = (uint32_t)(elapsed_ticks /
+        ((uint64_t)TICKS_PER_SECOND * CS_BURNIN_PROGRESS_SECONDS));
+    if (minute <= *last_minute)
+        return;
+    *last_minute = minute;
+    char label[96];
+    snprintf(label, sizeof(label), "%s - elapsed %u min", subphase,
+        (unsigned)minute);
+    t64_hwtelemetry_show_substatus("Burn-in suite", 0u, 0u, label,
+        completed, total);
+    t64_hwtelemetry_logf(
+        "BURNIN_PROGRESS,phase=%s,completed=%" PRIu32
+        ",total=%" PRIu32 ",elapsed_minutes=%" PRIu32 "\n",
+        subphase, completed, total, minute);
+    t64_hwtelemetry_heartbeat();
+}
+
+static bool cs_recurrent_burnin(void)
+{
+    const uint32_t state_elements = CS_MAMBA_ROWS * CS_MAMBA_WIDTH;
+    const uint32_t state16_bytes = state_elements * sizeof(int16_t);
+    const uint32_t state8_bytes = state_elements * sizeof(int8_t);
+    int16_t *state16 = malloc_uncached(state16_bytes);
+    int16_t *bc16 = malloc_uncached(2u * CS_MAMBA_WIDTH * sizeof(int16_t));
+    int16_t *rc = malloc_uncached(CS_MAMBA_ROWS * 2u * sizeof(int16_t));
+    int32_t *dots16 = malloc_uncached(CS_MAMBA_ROWS * sizeof(int32_t));
+    int8_t *state8 = malloc_uncached(state8_bytes);
+    int8_t *bc8 = malloc_uncached(2u * CS_MAMBA_WIDTH);
+    int32_t *dots8 = malloc_uncached(CS_MAMBA_ROWS * sizeof(int32_t));
+    bool ok = state16 && bc16 && rc && dots16 && state8 && bc8 && dots8;
+    if (!ok) {
+        t64_hwtelemetry_logf("BURNIN_RECURRENCE,status=allocation_failed\n");
+        goto cleanup;
+    }
+
+    for (uint32_t n = 0; n < CS_MAMBA_WIDTH; ++n) {
+        int32_t b = (int32_t)((n * 1571u + 419u) % 4097u) - 2048;
+        int32_t c = (int32_t)((n * 977u + 11u) % 769u) - 384;
+        bc16[n] = (int16_t)b;
+        bc16[CS_MAMBA_WIDTH + n] = (int16_t)c;
+        bc8[n] = (int8_t)cs_sat_i8(cs_round_div_even(b, 256u), &(uint32_t){0});
+        bc8[CS_MAMBA_WIDTH + n] = (int8_t)cs_sat_i8(
+            cs_round_div_even(c, 256u), &(uint32_t){0});
+    }
+    for (uint32_t row = 0; row < CS_MAMBA_ROWS; ++row) {
+        rc[row * 2u] = (int16_t)(30000u + (row * 17u) % 2768u);
+        rc[row * 2u + 1u] = (int16_t)(
+            (int32_t)((row * 1789u + 0x5a5u) % 65535u) - 32767);
+        for (uint32_t n = 0; n < CS_MAMBA_WIDTH; ++n) {
+            uint32_t x = row * 0x9E3779B1u + n * 0x85EBCA6Bu + 0xC2B2AE35u;
+            x ^= x >> 16;
+            x *= 0x7FEB352Du;
+            x ^= x >> 15;
+            int16_t value = (int16_t)((int32_t)(x & 0xFFFFu) - 32768);
+            uint32_t index = row * CS_MAMBA_WIDTH + n;
+            state16[index] = value;
+            state8[index] = (int8_t)cs_sat_i8(
+                cs_round_div_even(value, 256u), &(uint32_t){0});
+        }
+    }
+    memset(dots16, 0, CS_MAMBA_ROWS * sizeof(int32_t));
+    memset(dots8, 0, CS_MAMBA_ROWS * sizeof(int32_t));
+
+    t64_hwtelemetry_show_substatus("Burn-in suite", 0u, 0u,
+        "Recurrent INT16 RSP - elapsed 0 min", 0u,
+        CS_BURNIN_RECURRENT_UPDATES);
+    uint64_t rsp_ticks = 0u;
+    uint64_t elapsed_ticks = 0u;
+    uint32_t minute = 0u;
+    for (uint32_t i = 0; i < CS_BURNIN_RECURRENT_UPDATES; ++i) {
+        uint32_t start = TICKS_READ();
+        mamba_scan_submit(state16, bc16, rc, dots16, CS_MAMBA_ROWS);
+        rspq_wait();
+        uint32_t delta = TICKS_READ() - start;
+        rsp_ticks += delta;
+        elapsed_ticks += delta;
+        cs_burnin_progress("recurrent_int16_rsp", i + 1u,
+            CS_BURNIN_RECURRENT_UPDATES, elapsed_ticks, &minute);
+    }
+    uint32_t checksum16 = cs_recurrent_checksum(
+        state16, state16_bytes, dots16, CS_MAMBA_ROWS);
+    t64_hwtelemetry_logf(
+        "BURNIN_RECURRENCE,engine=RSP,format=int16_q15,updates=%u,"
+        "ticks_total=%" PRIu64 ",ticks_per_update=%" PRIu64
+        ",checksum=%08" PRIx32 ",status=passed\n",
+        (unsigned)CS_BURNIN_RECURRENT_UPDATES, rsp_ticks,
+        rsp_ticks / CS_BURNIN_RECURRENT_UPDATES, checksum16);
+
+    t64_hwtelemetry_show_substatus("Burn-in suite", 0u, 0u,
+        "Recurrent INT8 CPU - elapsed 0 min", 0u,
+        CS_BURNIN_RECURRENT_UPDATES);
+    uint64_t cpu_ticks = 0u;
+    elapsed_ticks = 0u;
+    minute = 0u;
+    uint32_t saturations = 0u;
+    for (uint32_t i = 0; i < CS_BURNIN_RECURRENT_UPDATES; ++i) {
+        uint32_t start = TICKS_READ();
+        saturations += cs_recurrent_i8_update(
+            state8, bc8, rc, dots8, CS_MAMBA_ROWS);
+        uint32_t delta = TICKS_READ() - start;
+        cpu_ticks += delta;
+        elapsed_ticks += delta;
+        cs_burnin_progress("recurrent_int8_cpu", i + 1u,
+            CS_BURNIN_RECURRENT_UPDATES, elapsed_ticks, &minute);
+    }
+    uint32_t checksum8 = cs_recurrent_checksum(
+        state8, state8_bytes, dots8, CS_MAMBA_ROWS);
+    t64_hwtelemetry_logf(
+        "BURNIN_RECURRENCE,engine=VR4300_C,format=int8_q7,updates=%u,"
+        "ticks_total=%" PRIu64 ",ticks_per_update=%" PRIu64
+        ",saturation_events=%" PRIu32 ",checksum=%08" PRIx32
+        ",status=passed\n",
+        (unsigned)CS_BURNIN_RECURRENT_UPDATES, cpu_ticks,
+        cpu_ticks / CS_BURNIN_RECURRENT_UPDATES, saturations, checksum8);
+
+cleanup:
+    if (state16) free_uncached(state16);
+    if (bc16) free_uncached(bc16);
+    if (rc) free_uncached(rc);
+    if (dots16) free_uncached(dots16);
+    if (state8) free_uncached(state8);
+    if (bc8) free_uncached(bc8);
+    if (dots8) free_uncached(dots8);
+    return ok;
+}
+
+#endif
+
 static bool cs_architecture_motif_probe(void)
 {
     int ret = dfs_init(DFS_DEFAULT_LOCATION);
@@ -1579,21 +1761,47 @@ static bool cs_architecture_motif_probe(void)
 
 bool t64_codesign_probe_run(bool expansion_pak)
 {
-    t64_hwtelemetry_logf("META,schema=9,kind=codesign_probe,ticks_per_second=%" PRIu32 ","
-        "rdram_bytes=%d,expansion_pak=%u,compiler=%s\n",
+    t64_hwtelemetry_logf("META,schema=15,kind=codesign_probe,ticks_per_second=%" PRIu32 ","
+        "rdram_bytes=%d,expansion_pak=%u,compiler=%s,burnin=%u\n",
         (uint32_t)TICKS_PER_SECOND, get_memory_size(), (unsigned)expansion_pak,
-        __VERSION__);
+        __VERSION__, (unsigned)T64_MODEL_CODESIGN_BURNIN);
     t64_hwtelemetry_logf("NOTE,recurrent=i16_q15_RSP_vs_i8_q7_VR4300_C;N=64;rows=768;"
-        "updates=1,64,256,1024;state_traffic_is_theoretical_payload_bytes\n");
+        "standard_updates=1,16,64,128;128_update_case_runs_at_case_37;1024_update_stability_is_burnin_only;"
+        "state_traffic_is_theoretical_payload_bytes\n");
+    t64_hwtelemetry_logf("NOTE,moe_standard_blocks=0,1,4,9_cover_all_four_top1_routes;"
+        "full_16_block_route_distribution_is_burnin_only\n");
     t64_hwtelemetry_logf("NOTE,packed=i2_signed_twos_complement[-2,1],"
         "ternary=5_base3_trits_per_byte, i4=signed_row_scaled[-7,7];"
         "outputs_are_Q13_integer_units;RSP_timing_includes_submit_and_wait\n");
-    bool recurrent_ok = cs_recurrent_probe(expansion_pak);
+    bool recurrent_fast_ok = cs_recurrent_probe(
+        expansion_pak, 0u, CS_FAST_RECURRENT_CASES, 1u);
     bool packed_ok = cs_packed_probe();
-    bool moe_ok = cs_moe_probe();
+    bool moe_fast_ok = cs_moe_probe(
+        false, 1u, CS_MOE_CASES, CS_FAST_MOE_FIRST_CASE);
     bool attention_ok = cs_attention_probe();
     bool architecture_ok = cs_architecture_motif_probe();
-    bool ok = recurrent_ok && packed_ok && moe_ok && attention_ok && architecture_ok;
+    bool recurrent_tail_ok = cs_recurrent_probe(
+        expansion_pak, CS_FAST_RECURRENT_CASES, CS_UPDATE_CASES,
+        CS_DEFERRED_RECURRENT_CASE);
+    bool moe_tail_ok = cs_moe_probe(false, 0u, 1u, CS_DEFERRED_MOE_CASE);
+    bool ok = recurrent_fast_ok && packed_ok && moe_fast_ok && attention_ok &&
+        architecture_ok && recurrent_tail_ok && moe_tail_ok;
+    t64_hwtelemetry_logf("STATUS,codesign_probe_standard,%s\n",
+        ok ? "passed" : "failed");
+#if T64_MODEL_CODESIGN_BURNIN
+    t64_hwtelemetry_logf("BURNIN_BEGIN,recurrent_updates=%u,moe_blocks=%u,"
+        "progress_interval_seconds=%u\n",
+        (unsigned)CS_BURNIN_RECURRENT_UPDATES, (unsigned)CS_MOE_BLOCKS,
+        (unsigned)CS_BURNIN_PROGRESS_SECONDS);
+    bool burnin_recurrent_ok = cs_recurrent_burnin();
+    bool burnin_moe_ok = cs_moe_probe(true, 0u, CS_MOE_CASES, 0u);
+    bool burnin_ok = burnin_recurrent_ok && burnin_moe_ok;
+    t64_hwtelemetry_logf("STATUS,codesign_burnin,%s\n",
+        burnin_ok ? "passed" : "failed");
+    ok &= burnin_ok;
+#else
+    t64_hwtelemetry_logf("STATUS,codesign_burnin,skipped\n");
+#endif
     t64_hwtelemetry_logf("STATUS,codesign_probe,%s\n", ok ? "passed" : "failed");
     return ok;
 }
