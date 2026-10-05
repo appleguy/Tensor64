@@ -18,7 +18,7 @@ import sys
 import zlib
 
 from sc64_capture_status import (classify_extractor, classify_raw_sram,
-                                 rom_telemetry_association)
+                                 extraction_is_validated, rom_telemetry_association)
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 
@@ -409,7 +409,7 @@ def main() -> int:
                 "path": telemetry.name if telemetry_exists else None,
                 "exit": extract.returncode if extract else None,
                 "validation": extraction_validation,
-                "validated": extraction_validation.startswith("validated-"),
+                "validated": extraction_is_validated(extraction_validation),
                 "complete": extraction_validation == "validated-complete",
                 "partial": extraction_validation == "validated-partial",
                 "salvage_only": extraction_validation == "salvage-only",

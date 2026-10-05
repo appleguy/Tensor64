@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sc64_capture_status import (classify_extractor, classify_raw_sram,
-                                 rom_telemetry_association)
+                                 extraction_is_validated, rom_telemetry_association)
 
 
 class CaptureStatusTests(unittest.TestCase):
@@ -38,6 +38,13 @@ class CaptureStatusTests(unittest.TestCase):
         self.assertEqual(classify_extractor(3, "salvage-only"), "salvage-only")
         self.assertEqual(classify_extractor(2, "usage error"), "extractor-error-2")
         self.assertEqual(classify_extractor(0, "other validated output"), "validated-unknown")
+
+    def test_only_recognized_extractor_outcomes_are_validated(self) -> None:
+        self.assertTrue(extraction_is_validated("validated-complete"))
+        self.assertTrue(extraction_is_validated("validated-partial"))
+        self.assertFalse(extraction_is_validated("validated-unknown"))
+        self.assertFalse(extraction_is_validated("salvage-only"))
+        self.assertFalse(extraction_is_validated("extractor-error-2"))
 
     def test_rom_binding_is_explicitly_unverified(self) -> None:
         supplied = rom_telemetry_association(True)

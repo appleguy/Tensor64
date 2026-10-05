@@ -30,6 +30,11 @@ def classify_extractor(returncode: int | None, stderr: str = "") -> str:
     return "validated-unknown"
 
 
+def extraction_is_validated(status: str) -> bool:
+    """Return true only for recognized CRC-validated telemetry outcomes."""
+    return status in {"validated-complete", "validated-partial"}
+
+
 def rom_telemetry_association(rom_supplied: bool) -> dict[str, object]:
     """Describe what the bundle can actually prove about a supplied ROM."""
     if not rom_supplied:
