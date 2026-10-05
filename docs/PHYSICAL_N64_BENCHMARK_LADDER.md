@@ -340,14 +340,16 @@ _Last reconciled: 2026-10-05._
   physical schema-17 set has this interval on all 48 records. Existing v1
   captures remain readable. Older suites still need endpoint emission, and
   external Count-rate calibration remains outstanding.
-- Stage 1: **strong but not yet fundamental enough**. PI frontier/timing work,
-  CPU cache working-set curves, SP-DMA size curves, RSP synchronization floor,
-  shared-RDRAM contention curves, and PI/SP overlap measurements exist.
-  Dedicated schema-16 resource-overlap calibration is available. The next
-  priority is the research-driven transaction/boundary matrix: SC64 8-byte FIFO
-  scale, 2 KiB source-row crossings, the independent RDRAM `0x800`
-  destination-edge correctness case, and a separately labeled 64 KiB decode
-  caveat case.
+- Stage 1: **strong and actively deepening from fundamental research**. PI
+  frontier/timing work, CPU cache working-set curves, SP-DMA size curves, RSP
+  synchronization floor, shared-RDRAM contention curves, and PI/SP overlap
+  measurements exist. Dedicated schema-16 resource-overlap calibration is
+  available. Schema 18 now provides a separate pi_research contract; revision
+  1 isolates the RDRAM destination 0x800 edge using documented-valid 8-byte
+  destination alignment, byte-for-byte reference comparison, CRC, 16-byte guard
+  regions, and raw Count endpoints across 24 cases. Ares completes all 24 cases;
+  physical validation is next. SC64 FIFO scale, source-row crossings, and the
+  separately labeled 64 KiB decode caveat remain the next additive revisions.
 - Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
   GEMV, recurrent, attention, packed-format, synchronization, and schema-17
   direct cost primitives exist. The first complete physical schema-17 runtime-
@@ -418,6 +420,16 @@ _Last reconciled: 2026-10-05._
   `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
   The remaining clean 38/38 physical Stage-4 completion is still open; this
   archive intentionally records the incomplete state.
+- **Schema-18 fundamental PI research mode landed.** Revision 1 isolates the
+  reported RDRAM 0x800 destination-edge correctness question from SC64
+  source-side behavior. It runs 24 cases over 32-1024-byte transfers at
+  within-region, exact-edge, +8-byte crossing, and +16-byte crossing placements,
+  with fixed same-row source address, byte comparison, CRC, guard regions, and
+  raw Count endpoints. An initial diagnostic using a 2-byte-shifted raw PI
+  destination stalled Ares; libdragon documents the raw primitive as requiring
+  8-byte-aligned RDRAM destinations, so that invalid-alignment behavior was
+  removed from the edge baseline and preserved as a separate future question.
+  The valid-alignment revision completes 24/24 in Ares.
 - **Raw CP0 Count intervals became first-class evidence.** Measurement records
   now retain typed 32-bit raw start/end endpoints, optional issue endpoints,
   wrap-safe total delta, and start-to-issue / issue-to-end deltas. The archived
@@ -464,10 +476,12 @@ negative results.
    endpoints, retrofit the older high-value suites as they are touched, then add
    the external Count calibration artifact/ID. Derived seconds must name the
    calibration/profile.
-3. **Add the PI correctness micro-suite before chasing more throughput.** Use
-   deterministic fixtures, strong hashes/byte verification, and guard regions.
-   Implement the independent RDRAM `0x800` destination-edge matrix without
-   conflating it with SC64 source-row behavior.
+3. **Physically validate and extend the PI correctness micro-suite before
+   chasing more throughput.** Schema-18 revision 1 now implements the independent
+   RDRAM 0x800 destination-edge matrix with deterministic reference DMA,
+   byte-for-byte verification, CRC, guards, and raw Count endpoints. Validate it
+   on physical hardware, then retain malformed/alignment behavior as a separate
+   experiment rather than conflating it with the destination-edge result.
 4. **Add the SC64 transaction-scale suite.** Measure 8/16/24/32/64-byte and
    larger documented-valid transfers to expose setup/FIFO-scale behavior, with
    source/destination alignment varied independently.

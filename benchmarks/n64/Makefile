@@ -41,6 +41,7 @@ else
 ROM_TARGET ?= tensor64_bench
 endif
 MODEL_PI_CALIBRATION ?= 0
+MODEL_PI_RESEARCH ?= 0
 PI_CALIBRATION_QUIET ?= 1
 PI_CALIBRATION_STRESS ?= 0
 PI_FRONTIER_MIN_PWD ?= 0
@@ -147,6 +148,11 @@ ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_PI_CALIBRATION=1 requires MODEL_HARDWARE_TELEMETRY=1)
 endif
 endif
+ifeq ($(MODEL_PI_RESEARCH),1)
+ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
+$(error MODEL_PI_RESEARCH=1 requires MODEL_HARDWARE_TELEMETRY=1)
+endif
+endif
 ifeq ($(MODEL_CODESIGN_PROBES),1)
 ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_CODESIGN_PROBES=1 requires MODEL_HARDWARE_TELEMETRY=1)
@@ -200,6 +206,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_MODEL_COST_PRIMITIVES=$(MODEL_COST_PRIMITIVES) \
 	-DT64_COST_KERNEL_ID='"$(COST_KERNEL_ID)"' \
 	-DT64_MODEL_PI_CALIBRATION=$(MODEL_PI_CALIBRATION) \
+	-DT64_MODEL_PI_RESEARCH=$(MODEL_PI_RESEARCH) \
 	-DT64_PI_CALIBRATION_QUIET=$(PI_CALIBRATION_QUIET) \
 	-DT64_PI_CALIBRATION_STRESS=$(PI_CALIBRATION_STRESS) \
 	-DT64_PI_FRONTIER_MIN_PWD=$(PI_FRONTIER_MIN_PWD) \
@@ -323,6 +330,12 @@ ifeq ($(MODEL_INTERACTIVE_UI),1)
 all: prompt_demo
 prompt_demo: $(ROM_TARGET).z64
 	cp "$<" tensor64_prompt_demo.z64
+else ifeq ($(MODEL_PI_RESEARCH),1)
+all: pi_research_rom
+.PHONY: pi_research_rom
+pi_research_rom: $(ROM_TARGET).z64
+	cp "$<" pi_research.z64
+	python3 patch_telemetry_rom_header.py pi_research.z64
 else ifeq ($(MODEL_PI_CALIBRATION),1)
 all: pi_calibration_rom
 .PHONY: pi_calibration_rom
@@ -407,6 +420,9 @@ $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Cost Primitives"
 endif
 ifeq ($(MODEL_PI_CALIBRATION),1)
 $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 PI Calibration"
+endif
+ifeq ($(MODEL_PI_RESEARCH),1)
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 PI Research"
 endif
 ifeq ($(MODEL_CODESIGN_PROBES),1)
 $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 CoDesign Probes"
