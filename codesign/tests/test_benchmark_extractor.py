@@ -245,6 +245,48 @@ def schema18_pi_research_revision3_payload(*, fail_row: bool = False) -> bytes:
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def schema18_pi_research_revision4_payload(*, fail_decode: bool = False) -> bytes:
+    rows = [
+        "META,schema=18,kind=pi_research,research_revision=4,"
+        "scope=sc64_source_decode_64k,ticks_per_sec=46875000",
+    ]
+    row_index = 0
+    for size in (64, 256, 1024, 4096):
+        modes = (
+            ("within_before", 0),
+            ("ends_at_64k", 0),
+            ("cross_half", 1),
+            ("within_after", 0),
+        )
+        for mode, crosses in modes:
+            for sample in range(3):
+                bad = fail_decode and row_index == 0
+                rows.append(
+                    "PI_SOURCE_DECODE64K,"
+                    f"mode={mode},bytes={size},sample={sample},"
+                    f"source_off={0x18000 + row_index * 8},"
+                    f"source_cart_addr=0x100{row_index:05x},"
+                    f"source_start_upper16=0x1000,"
+                    f"source_end_upper16=0x{1001 if crosses else 1000:04x},"
+                    f"crosses_64k={crosses},reference_chunks={2 if crosses else 1},"
+                    "expected_crc=12345678,observed_crc=12345678,"
+                    f"mismatch_bytes={1 if bad else 0},"
+                    "pre_guard_changes=0,post_guard_changes=0,dma_ok=1,"
+                    f"match={0 if bad else 1},"
+                    f"raw_start_counter={30000 + row_index * 100},"
+                    f"raw_issue_counter={30002 + row_index * 100},"
+                    f"raw_end_counter={30050 + row_index * 100}"
+                )
+                row_index += 1
+    rows.extend((
+        "STATUS,pi_research_source_decode64k,passed",
+        "STATUS,pi_research,passed",
+        "T64BENCH,PI_RESEARCH_DONE,1",
+        "T64BENCH,DONE",
+    ))
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 def falcon_verify_payload(
     *,
     generated: int = 24,
@@ -341,6 +383,20 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "failing PI_SOURCE_ROW"):
             EXTRACTOR.parse_payload(
                 schema18_pi_research_revision3_payload(fail_row=True),
+                EXTRACTOR.DONE,
+            )
+
+    def test_complete_pi_research_revision4_decode64k_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema18_pi_research_revision4_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 18)
+        self.assertEqual(text.count("PI_SOURCE_DECODE64K,"), 48)
+
+    def test_pi_research_revision4_rejects_failing_decode64k(self):
+        with self.assertRaisesRegex(ValueError, "failing PI_SOURCE_DECODE64K"):
+            EXTRACTOR.parse_payload(
+                schema18_pi_research_revision4_payload(fail_decode=True),
                 EXTRACTOR.DONE,
             )
 
