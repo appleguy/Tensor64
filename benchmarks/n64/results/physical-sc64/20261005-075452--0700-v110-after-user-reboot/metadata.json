@@ -1,0 +1,40 @@
+{
+  "artifacts": {},
+  "build_flags": "",
+  "captured_at": "2026-10-05T07:54:57.242923-07:00",
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "extractor.txt",
+    "git-diff-stat.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-download-save.txt",
+    "sc64-info-after.txt",
+    "sc64-info-before.txt",
+    "sc64-list.txt",
+    "sc64deployer-version.txt",
+    "telemetry.txt"
+  ],
+  "expansion_pak": "",
+  "git_dirty": false,
+  "git_head": "bd89335b46c289c5acfa6131684166e012964a0d",
+  "label": "v110-after-user-reboot",
+  "notes": "Read-only SRAM and SC64 status after user reported rebooting N64 with v1.10; no reset or AUX command sent.",
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "path": "telemetry.sav",
+    "sha256": "2a40494fc29125a1c25d4cbbd0067f2717b1f64fd43c92a36759b5b49bb2b1a5",
+    "size": 32768
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "path": "telemetry.txt",
+    "salvage_only": false
+  }
+}

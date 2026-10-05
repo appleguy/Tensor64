@@ -1,0 +1,8 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/extract_hardware_telemetry.py /tmp/tensor64-sc64-live-check/20261005-075452--0700-v110-after-user-reboot/telemetry.sav --allow-partial -o /tmp/tensor64-sc64-live-check/20261005-075452--0700-v110-after-user-reboot/telemetry.txt
+exit=0
+
+--- stdout ---
+
+--- stderr ---
+validated T64HW02 complete: bytes=17028 crc32=3362915f sequence=98 ticks_per_sec=46875000 schema=7 reserved=2
+live checkpoint: sequence=1879 stage=startup(1) current=100 total=255 detail=462593 tick=4245054265 log_sequence=96 flags=0 phase=startup current=100 total=255 detail=462593
