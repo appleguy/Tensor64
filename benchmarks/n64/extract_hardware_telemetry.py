@@ -198,7 +198,7 @@ def parse_payload(payload: bytes, marker: int):
                         )
                     resource_overlap_included = value == "1"
                 elif separator and key == "hardware_profile_capture":
-                    if value != "runtime_registers_v1":
+                    if value not in {"runtime_registers_v1", "runtime_registers_v2"}:
                         raise ValueError(
                             f"unsupported runtime profile capture at line {line_number}"
                         )
@@ -206,7 +206,13 @@ def parse_payload(payload: bytes, marker: int):
                         raise ValueError("conflicting runtime profile capture versions")
                     runtime_profile_capture = value
                 elif separator and (
-                    key.startswith("dom1_") or key.startswith("ri_")
+                    key.startswith("dom1_")
+                    or key.startswith("ri_")
+                    or key in {
+                        "cp0_prid", "cp1_fcr0", "count_clock_domain",
+                        "count_rate_source", "count_nominal_ticks_per_second",
+                        "count_calibration_id",
+                    }
                 ):
                     previous = runtime_profile_fields.get(key)
                     if previous is not None and previous != value:
@@ -747,10 +753,76 @@ def parse_payload(payload: bytes, marker: int):
                     "complete schema-17 capture lacks runtime profile registers: "
                     f"{missing_profile_fields}"
                 )
-            if runtime_profile_capture != "runtime_registers_v1":
+            if runtime_profile_capture not in {
+                "runtime_registers_v1", "runtime_registers_v2"
+            }:
                 raise ValueError(
                     "complete schema-17 capture lacks the runtime profile capture marker"
                 )
+            if runtime_profile_capture == "runtime_registers_v2":
+                expected_v2_fields = {
+                    "cp0_prid", "cp1_fcr0", "count_clock_domain",
+                    "count_rate_source", "count_nominal_ticks_per_second",
+                    "count_calibration_id",
+                }
+                missing_v2_fields = sorted(
+                    expected_v2_fields - set(runtime_profile_fields)
+                )
+                if missing_v2_fields:
+                    raise ValueError(
+                        "complete schema-17 v2 capture lacks CPU/Count provenance: "
+                        f"{missing_v2_fields}"
+                    )
+                for register_name in ("cp0_prid", "cp1_fcr0"):
+                    try:
+                        register_value = int(
+                            runtime_profile_fields[register_name], 0
+                        )
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"complete schema-17 v2 capture has invalid {register_name}"
+                        ) from exc
+                    if register_value < 0 or register_value > 0xFFFFFFFF:
+                        raise ValueError(
+                            f"complete schema-17 v2 capture has invalid {register_name}"
+                        )
+                if runtime_profile_fields["count_clock_domain"] != "cp0_count":
+                    raise ValueError(
+                        "complete schema-17 v2 capture has invalid Count clock domain"
+                    )
+                if runtime_profile_fields["count_rate_source"] not in {
+                    "nominal_unverified", "external_calibrated"
+                }:
+                    raise ValueError(
+                        "complete schema-17 v2 capture has invalid Count rate source"
+                    )
+                try:
+                    nominal_rate = int(
+                        runtime_profile_fields["count_nominal_ticks_per_second"], 0
+                    )
+                except ValueError as exc:
+                    raise ValueError(
+                        "complete schema-17 v2 capture has invalid nominal Count rate"
+                    ) from exc
+                if nominal_rate <= 0:
+                    raise ValueError(
+                        "complete schema-17 v2 capture has invalid nominal Count rate"
+                    )
+                calibration_id = runtime_profile_fields["count_calibration_id"]
+                if (
+                    runtime_profile_fields["count_rate_source"] == "nominal_unverified"
+                    and calibration_id != "none"
+                ):
+                    raise ValueError(
+                        "nominal-unverified Count rate must use calibration_id=none"
+                    )
+                if (
+                    runtime_profile_fields["count_rate_source"] == "external_calibrated"
+                    and not calibration_id.startswith("t64:count_calibration:v1:")
+                ):
+                    raise ValueError(
+                        "externally calibrated Count rate lacks stable calibration ID"
+                    )
             for event_kind, samples in cost_primitive_samples.items():
                 if len(samples) != 6:
                     raise ValueError(

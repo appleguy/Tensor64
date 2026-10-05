@@ -123,7 +123,7 @@ def _runtime_profile_fields_from_text(text: str) -> dict[str, str]:
             continue
         if "hardware_profile_capture" in fields:
             version = fields["hardware_profile_capture"]
-            if version != "runtime_registers_v1":
+            if version not in {"runtime_registers_v1", "runtime_registers_v2"}:
                 raise ValueError(
                     f"unsupported runtime hardware profile capture {version!r} "
                     f"at telemetry line {line_number}"
@@ -131,10 +131,19 @@ def _runtime_profile_fields_from_text(text: str) -> dict[str, str]:
             if capture_version is not None and capture_version != version:
                 raise ValueError("conflicting runtime hardware profile capture versions")
             capture_version = version
+            captured["hardware_profile_capture"] = version
         runtime_fields = {
             key: value
             for key, value in fields.items()
-            if key.startswith("dom1_") or key.startswith("ri_")
+            if (
+                key.startswith("dom1_")
+                or key.startswith("ri_")
+                or key in {
+                    "cp0_prid", "cp1_fcr0", "count_clock_domain",
+                    "count_rate_source", "count_nominal_ticks_per_second",
+                    "count_calibration_id",
+                }
+            )
         }
         for key, value in runtime_fields.items():
             previous = captured.get(key)
@@ -144,7 +153,43 @@ def _runtime_profile_fields_from_text(text: str) -> dict[str, str]:
                     f"at telemetry line {line_number}"
                 )
             captured[key] = value
-    return captured if capture_version == "runtime_registers_v1" else {}
+    if capture_version == "runtime_registers_v2":
+        required = {
+            "dom1_lat", "dom1_pwd", "dom1_pgs", "dom1_rls",
+            "ri_mode", "ri_config", "ri_select", "ri_refresh", "ri_latency",
+            "cp0_prid", "cp1_fcr0", "count_clock_domain",
+            "count_rate_source", "count_nominal_ticks_per_second",
+            "count_calibration_id",
+        }
+        missing = sorted(required - set(captured))
+        if missing:
+            raise ValueError(
+                f"runtime hardware profile v2 lacks fields: {missing}"
+            )
+        for register_name in ("cp0_prid", "cp1_fcr0"):
+            value = int(captured[register_name], 0)
+            if value < 0 or value > 0xFFFFFFFF:
+                raise ValueError(f"invalid runtime {register_name}")
+        if captured["count_clock_domain"] != "cp0_count":
+            raise ValueError("runtime Count clock domain must be cp0_count")
+        rate_source = captured["count_rate_source"]
+        if rate_source not in {"nominal_unverified", "external_calibrated"}:
+            raise ValueError(f"unsupported runtime Count rate source: {rate_source}")
+        nominal_rate = int(captured["count_nominal_ticks_per_second"], 0)
+        if nominal_rate <= 0:
+            raise ValueError("runtime nominal Count rate must be positive")
+        calibration_id = captured["count_calibration_id"]
+        if rate_source == "nominal_unverified" and calibration_id != "none":
+            raise ValueError(
+                "nominal-unverified Count rate must use calibration_id=none"
+            )
+        if rate_source == "external_calibrated":
+            _validate_stable_id(
+                calibration_id, "count_calibration", "count_calibration_id"
+            )
+    return captured if capture_version in {
+        "runtime_registers_v1", "runtime_registers_v2"
+    } else {}
 
 
 def _candidate_id(tag: str, raw_fields: dict[str, str]) -> str | None:
@@ -174,10 +219,37 @@ def _effective_hardware_profile_id(
     base_id = hardware["hardware_profile_id"]
     registers = _pi_registers(raw_fields)
     runtime_pi, runtime_rdram = _runtime_profile_registers(raw_fields)
+    capture_version = raw_fields.get("hardware_profile_capture")
+    runtime_cpu: dict[str, int] = {}
+    if "cp0_prid" in raw_fields:
+        runtime_cpu["cp0_prid"] = int(raw_fields["cp0_prid"], 0)
+    if "cp1_fcr0" in raw_fields:
+        runtime_cpu["cp1_fcr0"] = int(raw_fields["cp1_fcr0"], 0)
+    runtime_count: dict[str, Any] = {
+        name: raw_fields[field]
+        for field, name in (
+            ("count_clock_domain", "clock_domain"),
+            ("count_rate_source", "rate_source"),
+            ("count_calibration_id", "calibration_id"),
+        )
+        if field in raw_fields
+    }
+    if "count_nominal_ticks_per_second" in raw_fields:
+        runtime_count["nominal_ticks_per_second"] = int(
+            raw_fields["count_nominal_ticks_per_second"], 0
+        )
     complete_runtime_capture = (
         source_kind == "physical"
         and set(runtime_pi) == {"lat", "pwd", "pgs", "rls"}
         and set(runtime_rdram) == {"mode", "config", "select", "refresh", "latency"}
+    )
+    complete_v2_identity = (
+        capture_version == "runtime_registers_v2"
+        and set(runtime_cpu) == {"cp0_prid", "cp1_fcr0"}
+        and set(runtime_count) == {
+            "clock_domain", "rate_source", "calibration_id",
+            "nominal_ticks_per_second",
+        }
     )
     if complete_runtime_capture:
         registers = runtime_pi
@@ -191,10 +263,13 @@ def _effective_hardware_profile_id(
         dimensions["pi_register_overrides"] = registers
     if runtime_rdram:
         dimensions["rdram_register_overrides"] = runtime_rdram
+    if runtime_cpu:
+        dimensions["cpu_identity"] = runtime_cpu
+    if runtime_count:
+        dimensions["count_clock_provenance"] = runtime_count
     if complete_runtime_capture:
         dimensions["profile_binding_status"] = "runtime_captured"
-        effective_id = stable_id(
-            "hardware_profile",
+        effective_parts = [
             base_id,
             hardware["pi_profile"].get("id"),
             hardware["pi_profile"].get("revision"),
@@ -202,6 +277,12 @@ def _effective_hardware_profile_id(
             hardware["rdram_profile"].get("id"),
             hardware["rdram_profile"].get("revision"),
             runtime_rdram,
+        ]
+        if complete_v2_identity:
+            effective_parts.extend((runtime_cpu, runtime_count))
+        effective_id = stable_id(
+            "hardware_profile",
+            *effective_parts,
         )
     elif registers:
         effective_id = stable_id(
