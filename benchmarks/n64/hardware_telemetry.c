@@ -68,6 +68,7 @@
 #define HW_PI_STATUS HW_PI_REG(0x10)
 #define HW_PI_RESET 0x00000001u
 #define HW_PI_CLR_INTR 0x00000002u
+#define HW_CRASH_PI_TIMEOUT_TICKS ((uint32_t)TICKS_PER_SECOND / 4u)
 
 typedef struct {
     uint32_t offset;
@@ -118,6 +119,45 @@ static uint32_t hw_get_be32(const uint8_t *p)
 {
     return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 |
         (uint32_t)p[2] << 8 | (uint32_t)p[3];
+}
+
+static bool hw_pi_wait_idle_bounded(uint32_t timeout_ticks)
+{
+    uint32_t start = TICKS_READ();
+    while (HW_PI_STATUS & 3u) {
+        if ((uint32_t)(TICKS_READ() - start) > timeout_ticks)
+            return false;
+    }
+    return true;
+}
+
+static bool hw_crash_sram_write_bounded(const void *src, uint32_t cart_addr,
+    uint32_t bytes)
+{
+    if (!src || !bytes || ((uintptr_t)src & 7u) || (cart_addr & 1u) ||
+        (bytes & 1u))
+        return false;
+
+    /*
+     * Never call dma_write_raw_async() here: libdragon itself performs an
+     * unbounded pre-issue PI busy wait.  Exception recovery needs a hard upper
+     * bound even when PI is the component that failed.
+     */
+    HW_PI_STATUS = HW_PI_RESET | HW_PI_CLR_INTR;
+    if (!hw_pi_wait_idle_bounded(HW_CRASH_PI_TIMEOUT_TICKS))
+        return false;
+
+    data_cache_hit_writeback((void *)src, bytes);
+    HW_PI_REG(0x00) = (uint32_t)(uintptr_t)src & 0x1FFFFFFFu;
+    HW_PI_REG(0x04) = cart_addr;
+    /* RDRAM -> cartridge uses PI_RD_LEN (matches dma_write_raw_async). */
+    HW_PI_REG(0x08) = bytes - 1u;
+
+    if (!hw_pi_wait_idle_bounded(HW_CRASH_PI_TIMEOUT_TICKS)) {
+        HW_PI_STATUS = HW_PI_RESET | HW_PI_CLR_INTR;
+        return false;
+    }
+    return true;
 }
 
 static bool hw_model_pi_start(void *dst, uint32_t pi_address, uint32_t bytes,
@@ -232,10 +272,8 @@ void t64_hwtelemetry_crash_record(const exception_t *ex)
     HW_PI_STATUS = HW_PI_RESET | HW_PI_CLR_INTR;
 #endif
 
-    data_cache_hit_writeback(crash, sizeof(crash));
-    dma_write_raw_async(crash, 0x08000000u + T64_HW_CRASH_OFFSET,
-        sizeof(crash));
-    dma_wait();
+    (void)hw_crash_sram_write_bounded(
+        crash, 0x08000000u + T64_HW_CRASH_OFFSET, sizeof(crash));
 }
 
 void t64_hwtelemetry_show_status(const char *phase, uint32_t current, uint32_t total)
