@@ -221,7 +221,7 @@ static volatile int32_t dot_sink;
 static volatile float float_sink;
 
 static const uint32_t dot_sizes[] = {256, 1024, 4096, 16384, 65536};
-static const uint32_t rsp_dma_slots[] = {1, 4, 16};
+static const uint32_t rsp_dma_slots[] = {1, 2, 4, 8, 16};
 static const uint32_t pi_sizes[] = {4096, 16384, 65536, 163840, 262144, 1048576};
 
 typedef struct {
