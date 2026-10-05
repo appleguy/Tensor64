@@ -6,6 +6,23 @@
 
 #include <exception.h>
 
+
+/*
+ * Physical SRAM layout.  Keep the fixed trailer out of the text payload so
+ * durable probe breadcrumbs, recovery state, full exception frames, and the
+ * high-frequency live checkpoint cannot overwrite one another.
+ */
+#define T64_HW_SRAM_BYTES       32768u
+#define T64_HW_LIVE_BYTES          64u
+#define T64_HW_CRASH_BYTES        608u
+#define T64_HW_RECOVERY_BYTES      64u
+#define T64_HW_JOURNAL_BYTES       64u
+#define T64_HW_LIVE_OFFSET       (T64_HW_SRAM_BYTES - T64_HW_LIVE_BYTES)
+#define T64_HW_CRASH_OFFSET      (T64_HW_LIVE_OFFSET - T64_HW_CRASH_BYTES)
+#define T64_HW_RECOVERY_OFFSET   (T64_HW_CRASH_OFFSET - T64_HW_RECOVERY_BYTES)
+#define T64_HW_JOURNAL_OFFSET    (T64_HW_RECOVERY_OFFSET - T64_HW_JOURNAL_BYTES)
+#define T64_HW_PAYLOAD_END       T64_HW_JOURNAL_OFFSET
+
 typedef enum {
     T64_HW_STAGE_NONE = 0,
     T64_HW_STAGE_STARTUP = 1,

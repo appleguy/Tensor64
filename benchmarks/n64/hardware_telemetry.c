@@ -39,9 +39,9 @@
 
 #define HW_LOG_BYTES 32768u
 #define HW_HEADER_BYTES 32u
-#define HW_LIVE_BYTES 64u
-#define HW_LIVE_OFFSET (HW_LOG_BYTES - HW_LIVE_BYTES)
-#define HW_PAYLOAD_CAP (HW_LOG_BYTES - HW_HEADER_BYTES - HW_LIVE_BYTES)
+#define HW_LIVE_BYTES T64_HW_LIVE_BYTES
+#define HW_LIVE_OFFSET T64_HW_LIVE_OFFSET
+#define HW_PAYLOAD_CAP (T64_HW_PAYLOAD_END - HW_HEADER_BYTES)
 #define HW_RUN_MARKER 0x52554E21u /* RUN! */
 #define HW_DONE_MARKER 0x444F4E45u /* DONE */
 #define HW_PART_MARKER 0x50415254u /* PART */
@@ -149,6 +149,14 @@ void t64_hwtelemetry_init(void)
     hw_live_sequence = 0;
     hw_log_truncated = false;
     hw_truncated_row_written = false;
+
+    static uint8_t clear_trailer[
+        T64_HW_SRAM_BYTES - T64_HW_JOURNAL_OFFSET] __attribute__((aligned(16)));
+    memset(clear_trailer, 0, sizeof(clear_trailer));
+    data_cache_hit_writeback(clear_trailer, sizeof(clear_trailer));
+    dma_write_raw_async(clear_trailer,
+        0x08000000u + T64_HW_JOURNAL_OFFSET, sizeof(clear_trailer));
+    dma_wait();
 }
 
 void t64_hwtelemetry_checkpoint(t64_hw_stage_t stage, uint32_t current,
@@ -174,25 +182,39 @@ void t64_hwtelemetry_checkpoint(t64_hw_stage_t stage, uint32_t current,
 
 void t64_hwtelemetry_crash_record(const exception_t *ex)
 {
-    uint8_t crash[HW_LIVE_BYTES] __attribute__((aligned(16)));
+    /*
+     * Version 2 persists libdragon's entire exception register frame.  This is
+     * intentionally separate from the 64-byte live checkpoint so a CPU
+     * exception does not destroy the last pre-risk breadcrumb.
+     *
+     * Wire layout:
+     *   0..7     magic T64CRSH2
+     *   8..59    13 big-endian metadata words
+     *   60..603  reg_block_t (native N64 byte order)
+     *   604..607 CRC32 over bytes 0..603
+     */
+    static uint8_t crash[T64_HW_CRASH_BYTES] __attribute__((aligned(16)));
     memset(crash, 0, sizeof(crash));
-    memcpy(crash, "T64CRSH1", 8);
-    hw_put_be32(crash + 8, 1u);
-    hw_put_be32(crash + 12, ex ? (uint32_t)ex->code : 0xFFFFFFFFu);
-    hw_put_be32(crash + 16, ex && ex->regs ? ex->regs->epc : C0_EPC());
-    hw_put_be32(crash + 20, ex && ex->regs ? ex->regs->cr : C0_CAUSE());
-    hw_put_be32(crash + 24, C0_BADVADDR());
-    hw_put_be32(crash + 28, ex && ex->regs ? ex->regs->fc31 : 0u);
-    hw_put_be32(crash + 32, ex && ex->regs ? (uint32_t)ex->regs->sp : 0u);
-    hw_put_be32(crash + 36, ex && ex->regs ? (uint32_t)ex->regs->ra : 0u);
-    hw_put_be32(crash + 40, ex && ex->regs ? (uint32_t)ex->regs->fp : 0u);
-    hw_put_be32(crash + 44, ex && ex->regs ? (uint32_t)ex->regs->gp : 0u);
-    hw_put_be32(crash + 48, hw_live_sequence);
-    hw_put_be32(crash + 52, hw_flush_sequence);
-    hw_put_be32(crash + 56, TICKS_READ());
-    hw_put_be32(crash + 60, hw_crc32(crash, 60));
+    memcpy(crash, "T64CRSH2", 8);
+    hw_put_be32(crash + 8, 2u);
+    hw_put_be32(crash + 12, ex ? (uint32_t)ex->type : 0xFFFFFFFFu);
+    hw_put_be32(crash + 16, ex ? (uint32_t)ex->code : 0xFFFFFFFFu);
+    hw_put_be32(crash + 20, C0_BADVADDR());
+    hw_put_be32(crash + 24, TICKS_READ());
+    hw_put_be32(crash + 28, hw_live_sequence);
+    hw_put_be32(crash + 32, hw_flush_sequence);
+    hw_put_be32(crash + 36, HW_PI_STATUS);
+    hw_put_be32(crash + 40, HW_PI_REG(0x00));
+    hw_put_be32(crash + 44, HW_PI_REG(0x04));
+    hw_put_be32(crash + 48, HW_PI_REG(0x08));
+    hw_put_be32(crash + 52, HW_PI_REG(0x0C));
+    hw_put_be32(crash + 56, (uint32_t)sizeof(reg_block_t));
+    if (ex && ex->regs)
+        memcpy(crash + 60, ex->regs, sizeof(reg_block_t));
+    hw_put_be32(crash + 604, hw_crc32(crash, 604));
     data_cache_hit_writeback(crash, sizeof(crash));
-    dma_write_raw_async(crash, 0x08000000u + HW_LIVE_OFFSET, sizeof(crash));
+    dma_write_raw_async(crash, 0x08000000u + T64_HW_CRASH_OFFSET,
+        sizeof(crash));
     dma_wait();
 }
 
@@ -255,7 +277,7 @@ void t64_hwtelemetry_flush(bool complete)
     hw_put_be32(hw_log + 16, HW_PART_MARKER);
     hw_put_be32(hw_log + 20, ++hw_flush_sequence);
     hw_put_be32(hw_log + 24, (uint32_t)TICKS_PER_SECOND);
-    hw_put_be32(hw_log + 28, 0);
+    hw_put_be32(hw_log + 28, 2u);
     data_cache_hit_writeback(hw_log, padded);
     dma_write_raw_async(hw_log, 0x08000000u, padded);
     dma_wait();

@@ -72,10 +72,95 @@ static sc64aux_halt_fn halt_cb;
 static int halted;
 static int ready;
 static uint8_t cic_seed = 0x3Fu;
+static volatile uint32_t aux_irq_count;
+static volatile uint32_t aux_last_message;
+
+static void sc64aux_quiesce_for_halt(void)
+{
+    /*
+     * A deployer HALT is a contract: after we echo it, the host is allowed to
+     * reset SC64 state and overwrite cartridge SDRAM.  Stop every local engine
+     * that could still issue cart traffic before acknowledging.
+     */
+    *AUX_SP_STATUS = AUX_SP_SET_HALT;
+    *AUX_PI_STATUS = AUX_PI_RESET | AUX_PI_CLR_INTR;
+    *AUX_VI_V_INTR = 0x3FFu;
+    *AUX_AI_LEN = 0;
+}
+
+static void sc64aux_halted_control_loop(void) __attribute__((noreturn));
+static void sc64aux_halted_control_loop(void)
+{
+    /*
+     * Do not return to the application after HALT.  Only touch SC64 control
+     * registers while waiting for the host's REBOOT/PING.  This remains usable
+     * while ROM SDRAM is being replaced.
+     */
+    for (;;) {
+        if (!(io_read(SC64_SCR) & SCR_AUX_IRQ_PENDING))
+            continue;
+        uint32_t message = io_read(SC64_AUX);
+        io_write(SC64_IRQ, IRQ_AUX_CLEAR);
+        aux_last_message = message;
+        ++aux_irq_count;
+        io_write(SC64_AUX, message);
+        if (message == SC64_AUX_REBOOT)
+            sc64aux_reboot();
+    }
+}
+
+static void sc64aux_handle_message(uint32_t message, int from_interrupt)
+{
+    aux_last_message = message;
+    if (from_interrupt)
+        ++aux_irq_count;
+
+    switch (message) {
+    case SC64_AUX_HALT:
+        halted = 1;
+        if (!from_interrupt && halt_cb)
+            halt_cb();
+        if (from_interrupt) {
+            sc64aux_quiesce_for_halt();
+            io_write(SC64_AUX, message);
+            sc64aux_halted_control_loop();
+        }
+        io_write(SC64_AUX, message);
+        break;
+    case SC64_AUX_REBOOT:
+        io_write(SC64_AUX, message);
+        sc64aux_reboot();
+        break;
+    case SC64_AUX_PING:
+    default:
+        io_write(SC64_AUX, message);
+        break;
+    }
+}
+
+static void sc64aux_cart_interrupt(void)
+{
+    if (!ready)
+        return;
+
+    /*
+     * A hard PI transaction can prevent even a PIO read of SC64's register
+     * window. CART IRQ is reserved for SC64 AUX in this ROM, so abort PI first
+     * to make the control plane reachable. Host-side PING is therefore a
+     * deliberate rescue probe and must not be sent during timed measurements.
+     */
+    *AUX_PI_STATUS = AUX_PI_RESET | AUX_PI_CLR_INTR;
+
+    uint32_t message = io_read(SC64_AUX);
+    io_write(SC64_IRQ, IRQ_AUX_CLEAR);
+    sc64aux_handle_message(message, 1);
+}
 
 void sc64aux_init(sc64aux_halt_fn on_halt)
 {
     halt_cb = on_halt;
+    if (ready)
+        return;
     halted = 0;
     ready = 0;
 
@@ -89,8 +174,13 @@ void sc64aux_init(sc64aux_halt_fn on_halt)
     io_write(SC64_KEY, SC64_KEY_UNL);
     io_write(SC64_KEY, SC64_KEY_OCK);
     ready = io_read(SC64_ID) == SC64_ID_SCV2;
-    if (ready)
+    aux_irq_count = 0;
+    aux_last_message = 0;
+    if (ready) {
+        register_CART_handler(sc64aux_cart_interrupt);
+        set_CART_interrupt(1);
         io_write(SC64_IRQ, IRQ_AUX_IRQ_ENABLE);
+    }
 }
 
 void sc64aux_set_cic_seed(uint8_t seed)
@@ -108,6 +198,16 @@ int sc64aux_ready(void)
     return ready;
 }
 
+uint32_t sc64aux_irq_count(void)
+{
+    return aux_irq_count;
+}
+
+uint32_t sc64aux_last_message(void)
+{
+    return aux_last_message;
+}
+
 uint32_t sc64aux_poll(void)
 {
     if (!ready)
@@ -117,24 +217,7 @@ uint32_t sc64aux_poll(void)
 
     uint32_t message = io_read(SC64_AUX);
     io_write(SC64_IRQ, IRQ_AUX_CLEAR);
-
-    switch (message) {
-    case SC64_AUX_HALT:
-        halted = 1;
-        if (halt_cb)
-            halt_cb();
-        io_write(SC64_AUX, message);
-        break;
-    case SC64_AUX_REBOOT:
-        io_write(SC64_AUX, message);
-        sc64aux_reboot();
-        break;
-    case SC64_AUX_PING:
-    default:
-        io_write(SC64_AUX, message);
-        break;
-    }
-
+    sc64aux_handle_message(message, 0);
     return message;
 }
 

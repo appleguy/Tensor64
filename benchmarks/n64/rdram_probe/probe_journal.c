@@ -5,7 +5,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#define JOURNAL_CART_ADDR UINT32_C(0x08000000)
+#define JOURNAL_CART_ADDR (UINT32_C(0x08000000) + UINT32_C(0x00007CE0))
+/* 0x7CE0 is the shared Tensor64 probe-journal trailer slot. */
 #define JOURNAL_BYTES 64u
 #define JOURNAL_MAGIC UINT32_C(0x5436524A) /* T6RJ */
 #define JOURNAL_VERSION UINT32_C(1)

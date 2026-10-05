@@ -11,10 +11,19 @@ import zlib
 HEADER_SIZE = 32
 IMAGE_SIZE = 32768
 LIVE_SIZE = 64
+CRASH2_SIZE = 608
+RECOVERY_SIZE = 64
+JOURNAL_SIZE = 64
 LIVE_OFFSET = IMAGE_SIZE - LIVE_SIZE
+CRASH2_OFFSET = LIVE_OFFSET - CRASH2_SIZE
+RECOVERY_OFFSET = CRASH2_OFFSET - RECOVERY_SIZE
+JOURNAL_OFFSET = RECOVERY_OFFSET - JOURNAL_SIZE
 MAGIC = b"T64HW02\0"
 LIVE_MAGIC = b"T64LIVE1"
-CRASH_MAGIC = b"T64CRSH1"
+CRASH1_MAGIC = b"T64CRSH1"
+CRASH2_MAGIC = b"T64CRSH2"
+RECOVERY_MAGIC = b"T64RCV1"
+JOURNAL_MAGIC = b"T6RJ"
 DONE = 0x444F4E45
 RUN = 0x52554E21
 PART = 0x50415254
@@ -396,22 +405,92 @@ def parse_payload(payload: bytes, marker: int):
 
 
 def parse_crash_capsule(image: bytes):
-    crash = image[LIVE_OFFSET:]
-    if crash[:8] != CRASH_MAGIC:
+    crash2 = image[CRASH2_OFFSET:CRASH2_OFFSET + CRASH2_SIZE]
+    if crash2[:8] == CRASH2_MAGIC:
+        values = struct.unpack(">13I", crash2[8:60])
+        (version, exc_type, code, badvaddr, tick, live_sequence,
+         log_sequence, pi_status, pi_dram_addr, pi_cart_addr,
+         pi_rd_len, pi_wr_len, reg_bytes) = values
+        if version != 2:
+            raise ValueError(f"unsupported T64CRSH2 version {version}")
+        if reg_bytes != 544:
+            raise ValueError(f"unexpected T64CRSH2 register frame size {reg_bytes}")
+        expected_crc = struct.unpack(">I", crash2[604:608])[0]
+        actual_crc = zlib.crc32(crash2[:604]) & 0xFFFFFFFF
+        if actual_crc != expected_crc:
+            raise ValueError(
+                f"crash capsule v2 CRC mismatch: expected {expected_crc:08x}, got {actual_crc:08x}"
+            )
+        frame = crash2[60:604]
+        unpacked = struct.unpack(">32Q2Q4I32Q", frame)
+        gpr = list(unpacked[:32])
+        hi, lo = unpacked[32:34]
+        sr, cause, epc, fc31 = unpacked[34:38]
+        fpr = list(unpacked[38:70])
+        return {
+            "version": version, "type": exc_type, "code": code,
+            "badvaddr": badvaddr, "tick": tick,
+            "live_sequence": live_sequence, "log_sequence": log_sequence,
+            "pi_status": pi_status, "pi_dram_addr": pi_dram_addr,
+            "pi_cart_addr": pi_cart_addr, "pi_rd_len": pi_rd_len,
+            "pi_wr_len": pi_wr_len, "gpr": gpr, "hi": hi, "lo": lo,
+            "sr": sr, "cause": cause, "epc": epc, "fc31": fc31, "fpr": fpr,
+        }
+
+    # Legacy v1 capsules occupied the live-checkpoint slot.
+    crash1 = image[LIVE_OFFSET:]
+    if crash1[:8] != CRASH1_MAGIC:
         return None
-    values = struct.unpack(">14I", crash[8:64])
+    values = struct.unpack(">14I", crash1[8:64])
     (version, code, epc, cause, badvaddr, fc31, sp, ra, fp, gp,
      live_sequence, log_sequence, tick, expected_crc) = values
-    actual_crc = zlib.crc32(crash[:60]) & 0xFFFFFFFF
+    actual_crc = zlib.crc32(crash1[:60]) & 0xFFFFFFFF
     if actual_crc != expected_crc:
         raise ValueError(
             f"crash capsule CRC mismatch: expected {expected_crc:08x}, got {actual_crc:08x}"
         )
     return {
-        "version": version, "code": code, "epc": epc, "cause": cause,
-        "badvaddr": badvaddr, "fc31": fc31, "sp": sp, "ra": ra,
-        "fp": fp, "gp": gp, "live_sequence": live_sequence,
-        "log_sequence": log_sequence, "tick": tick,
+        "version": version, "type": None, "code": code, "epc": epc,
+        "cause": cause, "badvaddr": badvaddr, "fc31": fc31,
+        "sp": sp, "ra": ra, "fp": fp, "gp": gp,
+        "live_sequence": live_sequence, "log_sequence": log_sequence,
+        "tick": tick,
+    }
+
+
+def parse_recovery_control(image: bytes):
+    ctl = image[RECOVERY_OFFSET:RECOVERY_OFFSET + RECOVERY_SIZE]
+    if ctl[:7] != RECOVERY_MAGIC:
+        return None
+    expected_crc = struct.unpack(">I", ctl[60:64])[0]
+    actual_crc = zlib.crc32(ctl[:60]) & 0xFFFFFFFF
+    if actual_crc != expected_crc:
+        raise ValueError(
+            f"recovery-control CRC mismatch: expected {expected_crc:08x}, got {actual_crc:08x}"
+        )
+    version, state, fingerprint, kind, tick = struct.unpack(">5I", ctl[8:28])
+    return {
+        "version": version, "state": state, "fingerprint": fingerprint,
+        "kind": kind, "tick": tick,
+    }
+
+
+def parse_probe_journal(image: bytes):
+    journal = image[JOURNAL_OFFSET:JOURNAL_OFFSET + JOURNAL_SIZE]
+    if journal[:4] != JOURNAL_MAGIC:
+        return None
+    words = struct.unpack(">12I", journal[:48])
+    expected_crc = words[11]
+    actual_crc = zlib.crc32(journal[:44]) & 0xFFFFFFFF
+    if actual_crc != expected_crc:
+        raise ValueError(
+            f"probe-journal CRC mismatch: expected {expected_crc:08x}, got {actual_crc:08x}"
+        )
+    return {
+        "version": words[1], "sequence": words[2], "stage": words[3],
+        "baseline_latency_reg": words[4], "candidate_latency_reg": words[5],
+        "candidate_index": words[6], "candidate_count": words[7],
+        "detail0": words[8], "detail1": words[9], "tick": words[10],
     }
 
 
@@ -490,8 +569,12 @@ def main() -> int:
         ">6I", image[8:32])
     if marker != DONE and not (args.allow_partial and marker in (RUN, PART)):
         parser.error(f"capture is incomplete (state marker 0x{marker:08x}, sequence {sequence})")
-    if length > LIVE_OFFSET - HEADER_SIZE:
-        parser.error(f"payload length {length} overlaps the reserved live-checkpoint tail")
+    payload_end = JOURNAL_OFFSET if reserved >= 2 else LIVE_OFFSET
+    if length > payload_end - HEADER_SIZE:
+        parser.error(
+            f"payload length {length} overlaps the reserved telemetry trailer "
+            f"(layout={reserved}, payload_end={payload_end})"
+        )
     payload = image[HEADER_SIZE:HEADER_SIZE + length]
     actual_crc = zlib.crc32(payload) & 0xFFFFFFFF
     if actual_crc != expected_crc:
@@ -502,21 +585,54 @@ def main() -> int:
     try:
         _, schema = parse_payload(payload, marker)
         crash = parse_crash_capsule(image)
-        live = None if crash is not None else parse_live_checkpoint(image)
+        live = parse_live_checkpoint(image)
+        recovery = parse_recovery_control(image) if reserved >= 2 else None
+        journal = parse_probe_journal(image) if reserved >= 2 else None
     except ValueError as exc:
         parser.error(str(exc))
 
     if crash is not None:
-        print(
-            "crash capsule: "
-            f"version={crash['version']} code={crash['code']} "
-            f"epc=0x{crash['epc']:08x} cause=0x{crash['cause']:08x} "
-            f"badvaddr=0x{crash['badvaddr']:08x} fc31=0x{crash['fc31']:08x} "
-            f"sp=0x{crash['sp']:08x} fp=0x{crash['fp']:08x} ra=0x{crash['ra']:08x} "
-            f"gp=0x{crash['gp']:08x} live_sequence={crash['live_sequence']} "
-            f"log_sequence={crash['log_sequence']} tick={crash['tick']}",
-            file=sys.stderr,
-        )
+        if crash["version"] >= 2:
+            gpr = crash["gpr"]
+            print(
+                "crash capsule: "
+                f"version={crash['version']} type={crash['type']} code={crash['code']} "
+                f"epc=0x{crash['epc']:08x} cause=0x{crash['cause']:08x} "
+                f"sr=0x{crash['sr']:08x} badvaddr=0x{crash['badvaddr']:08x} "
+                f"fc31=0x{crash['fc31']:08x} "
+                f"sp=0x{gpr[29] & 0xffffffff:08x} fp=0x{gpr[30] & 0xffffffff:08x} "
+                f"ra=0x{gpr[31] & 0xffffffff:08x} gp=0x{gpr[28] & 0xffffffff:08x} "
+                f"hi=0x{crash['hi']:016x} lo=0x{crash['lo']:016x} "
+                f"pi_status=0x{crash['pi_status']:08x} "
+                f"pi_dram=0x{crash['pi_dram_addr']:08x} pi_cart=0x{crash['pi_cart_addr']:08x} "
+                f"pi_rd_len=0x{crash['pi_rd_len']:08x} pi_wr_len=0x{crash['pi_wr_len']:08x} "
+                f"live_sequence={crash['live_sequence']} "
+                f"log_sequence={crash['log_sequence']} tick={crash['tick']}",
+                file=sys.stderr,
+            )
+            names = [
+                "zr","at","v0","v1","a0","a1","a2","a3",
+                "t0","t1","t2","t3","t4","t5","t6","t7",
+                "s0","s1","s2","s3","s4","s5","s6","s7",
+                "t8","t9","k0","k1","gp","sp","fp","ra",
+            ]
+            print(
+                "crash gpr: " + " ".join(
+                    f"{name}=0x{value:016x}" for name, value in zip(names, gpr)
+                ),
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "crash capsule: "
+                f"version={crash['version']} code={crash['code']} "
+                f"epc=0x{crash['epc']:08x} cause=0x{crash['cause']:08x} "
+                f"badvaddr=0x{crash['badvaddr']:08x} fc31=0x{crash['fc31']:08x} "
+                f"sp=0x{crash['sp']:08x} fp=0x{crash['fp']:08x} ra=0x{crash['ra']:08x} "
+                f"gp=0x{crash['gp']:08x} live_sequence={crash['live_sequence']} "
+                f"log_sequence={crash['log_sequence']} tick={crash['tick']}",
+                file=sys.stderr,
+            )
 
     if args.output:
         args.output.write_bytes(payload)
@@ -529,6 +645,25 @@ def main() -> int:
           f"sequence={sequence} ticks_per_sec={ticks_per_sec} schema={schema or 'not-yet-recorded'} "
           f"reserved={reserved}",
           file=sys.stderr)
+    if recovery is not None:
+        print(
+            "recovery control: "
+            f"version={recovery['version']} state={recovery['state']} "
+            f"kind={recovery['kind']} fingerprint=0x{recovery['fingerprint']:08x} "
+            f"tick={recovery['tick']}",
+            file=sys.stderr,
+        )
+    if journal is not None:
+        print(
+            "probe journal: "
+            f"version={journal['version']} sequence={journal['sequence']} "
+            f"stage={journal['stage']} candidate={journal['candidate_index']}/"
+            f"{journal['candidate_count']} baseline=0x{journal['baseline_latency_reg']:08x} "
+            f"candidate_latency=0x{journal['candidate_latency_reg']:08x} "
+            f"detail0=0x{journal['detail0']:08x} detail1=0x{journal['detail1']:08x} "
+            f"tick={journal['tick']}",
+            file=sys.stderr,
+        )
     if live is not None:
         print(
             "live checkpoint: "
