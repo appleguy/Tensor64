@@ -1070,7 +1070,7 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
         if (buffer) free_uncached(buffer);
         if (gate) free_uncached(gate);
         if (up) free_uncached(up);
-        t64_hwtelemetry_logf("STATUS,ffn_topology,failed\\n");
+        t64_hwtelemetry_logf("STATUS,ffn_topology,failed\n");
         return false;
     }
 
@@ -1105,7 +1105,7 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
             "FFN_TOPOLOGY,name=%s,hidden=%u,intermediate=%u,matrices=%u,"
             "weight_bytes=%" PRIu32 ",pi_ticks=%" PRIu64
             ",pi_rate_milli_MB_s=%" PRIu32 ",elementwise_ticks=%" PRIu32
-            ",weight_hash=%08" PRIx32 ",checksum=%08" PRIx32 ",status=passed\\n",
+            ",weight_hash=%08" PRIx32 ",checksum=%08" PRIx32 ",status=passed\n",
             name, (unsigned)CS_TOPO_HIDDEN, (unsigned)CS_TOPO_INTERMEDIATE,
             kind ? 3u : 2u, weight_bytes, pi_ticks,
             cs_rate_milli_mb_s(weight_bytes, pi_ticks), elementwise_ticks,
@@ -1115,7 +1115,7 @@ static bool cs_ffn_topology_probe(uint32_t base, uint32_t asset_bytes)
     free_uncached(buffer);
     free_uncached(gate);
     free_uncached(up);
-    t64_hwtelemetry_logf("STATUS,ffn_topology,%s\\n", ok ? "passed" : "failed");
+    t64_hwtelemetry_logf("STATUS,ffn_topology,%s\n", ok ? "passed" : "failed");
     return ok;
 }
 
@@ -1123,7 +1123,7 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
 {
     uint8_t *block = malloc_uncached(CS_LOOP_BLOCK_BYTES);
     if (!block) {
-        t64_hwtelemetry_logf("STATUS,looped_depth,failed\\n");
+        t64_hwtelemetry_logf("STATUS,looped_depth,failed\n");
         return false;
     }
     bool ok = true;
@@ -1163,14 +1163,14 @@ static bool cs_looped_depth_probe(uint32_t base, uint32_t asset_bytes)
             "LOOPED_DEPTH,mode=%s,block_bytes=%u,loops=%u,issued_bytes=%" PRIu64
             ",pi_ticks=%" PRIu64 ",pi_rate_milli_MB_s=%" PRIu32
             ",touch_ticks=%" PRIu64 ",wall_ticks=%" PRIu32
-            ",checksum=%08" PRIx32 ",status=passed\\n",
+            ",checksum=%08" PRIx32 ",status=passed\n",
             resident ? "resident_once" : "stream_each_loop",
             (unsigned)CS_LOOP_BLOCK_BYTES, (unsigned)CS_LOOP_REPEATS,
             issued_bytes, pi_ticks, cs_rate_milli_mb_s(issued_bytes, pi_ticks),
             touch_ticks, wall_ticks, hash);
     }
     free_uncached(block);
-    t64_hwtelemetry_logf("STATUS,looped_depth,%s\\n", ok ? "passed" : "failed");
+    t64_hwtelemetry_logf("STATUS,looped_depth,%s\n", ok ? "passed" : "failed");
     return ok;
 }
 
@@ -1178,7 +1178,7 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
 {
     uint8_t *buffer = malloc_uncached(CS_TOPO_CHUNK);
     if (!buffer) {
-        t64_hwtelemetry_logf("STATUS,vocab_head,failed\\n");
+        t64_hwtelemetry_logf("STATUS,vocab_head,failed\n");
         return false;
     }
     bool ok = true;
@@ -1197,7 +1197,7 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
             ",hidden=%u,row_bytes=%u,rows_read=%" PRIu32
             ",issued_bytes=%" PRIu32 ",pi_ticks=%" PRIu64
             ",pi_rate_milli_MB_s=%" PRIu32 ",checksum=%08" PRIx32
-            ",status=passed\\n",
+            ",status=passed\n",
             vocab, (unsigned)CS_TOPO_HIDDEN, (unsigned)CS_VOCAB_ROW_BYTES,
             vocab, bytes, ticks, cs_rate_milli_mb_s(bytes, ticks), hash);
     }
@@ -1233,7 +1233,7 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
             "VOCAB_HEAD,mode=random_shortlist,vocab=32768,hidden=%u,row_bytes=%u,"
             "rows_read=%" PRIu32 ",issued_bytes=%" PRIu32
             ",pi_ticks=%" PRIu64 ",pi_rate_milli_MB_s=%" PRIu32
-            ",checksum=%08" PRIx32 ",status=passed\\n",
+            ",checksum=%08" PRIx32 ",status=passed\n",
             (unsigned)CS_TOPO_HIDDEN, (unsigned)CS_VOCAB_ROW_BYTES, rows,
             bytes, ticks, cs_rate_milli_mb_s(bytes, ticks), hash);
     }
@@ -1261,14 +1261,14 @@ static bool cs_vocab_head_probe(uint32_t base, uint32_t asset_bytes)
             "VOCAB_HEAD,mode=clustered_shortlist,vocab=32768,hidden=%u,row_bytes=%u,"
             "rows_read=%u,issued_bytes=%u,pi_ticks=%" PRIu32
             ",pi_rate_milli_MB_s=%" PRIu32 ",checksum=%08" PRIx32
-            ",status=passed\\n",
+            ",status=passed\n",
             (unsigned)CS_TOPO_HIDDEN, (unsigned)CS_VOCAB_ROW_BYTES,
             (unsigned)rows, (unsigned)bytes, ticks,
             cs_rate_milli_mb_s(bytes, ticks), hash);
     }
 
     free_uncached(buffer);
-    t64_hwtelemetry_logf("STATUS,vocab_head,%s\\n", ok ? "passed" : "failed");
+    t64_hwtelemetry_logf("STATUS,vocab_head,%s\n", ok ? "passed" : "failed");
     return ok;
 }
 
@@ -1280,8 +1280,8 @@ static bool cs_architecture_motif_probe(void)
     if (!base || asset_size < (int)CS_LOOP_BLOCK_BYTES) {
         t64_hwtelemetry_logf(
             "ARCH_MOTIF,status=asset_missing,dfs=%d,base=%08" PRIx32
-            ",bytes=%d\\n", ret, base, asset_size);
-        t64_hwtelemetry_logf("STATUS,architecture_motifs,failed\\n");
+            ",bytes=%d\n", ret, base, asset_size);
+        t64_hwtelemetry_logf("STATUS,architecture_motifs,failed\n");
         return false;
     }
     t64_hwtelemetry_logf(
@@ -1296,7 +1296,7 @@ static bool cs_architecture_motif_probe(void)
     bool loop_ok = cs_looped_depth_probe(base, (uint32_t)asset_size);
     bool vocab_ok = cs_vocab_head_probe(base, (uint32_t)asset_size);
     bool ok = ffn_ok && loop_ok && vocab_ok;
-    t64_hwtelemetry_logf("STATUS,architecture_motifs,%s\\n",
+    t64_hwtelemetry_logf("STATUS,architecture_motifs,%s\n",
         ok ? "passed" : "failed");
     return ok;
 }
