@@ -564,6 +564,48 @@ def main() -> int:
     if len(image) != IMAGE_SIZE:
         parser.error(f"SRAM image must be exactly {IMAGE_SIZE} bytes; got {len(image)}")
     if image[:8] != MAGIC:
+        # Legacy RDRAM-probe ROMs wrote T6RJ at SRAM offset zero, replacing the
+        # telemetry header while leaving the independent live-checkpoint tail
+        # intact. Salvage those captures for failure diagnosis.
+        if image[:4] == JOURNAL_MAGIC:
+            legacy = image[:JOURNAL_SIZE]
+            words = struct.unpack(">12I", legacy[:48])
+            expected_journal_crc = words[11]
+            actual_journal_crc = zlib.crc32(legacy[:44]) & 0xFFFFFFFF
+            if actual_journal_crc != expected_journal_crc:
+                parser.error(
+                    "legacy offset-zero probe journal CRC mismatch: "
+                    f"expected {expected_journal_crc:08x}, got {actual_journal_crc:08x}"
+                )
+            try:
+                crash = parse_crash_capsule(image)
+                live = parse_live_checkpoint(image)
+            except ValueError as exc:
+                parser.error(str(exc))
+            print(
+                "legacy probe journal: "
+                f"version={words[1]} sequence={words[2]} stage={words[3]} "
+                f"candidate={words[6]}/{words[7]} "
+                f"baseline=0x{words[4]:08x} candidate_latency=0x{words[5]:08x} "
+                f"detail0=0x{words[8]:08x} detail1=0x{words[9]:08x} tick={words[10]}",
+                file=sys.stderr,
+            )
+            if crash is not None:
+                print(
+                    "legacy capture also contains a crash capsule; "
+                    "payload header was overwritten by the legacy journal",
+                    file=sys.stderr,
+                )
+            if live is not None:
+                print(
+                    "live checkpoint: "
+                    f"sequence={live['sequence']} stage={live['stage_name']}({live['stage']}) "
+                    f"current={live['current']} total={live['total']} detail={live['detail']} "
+                    f"tick={live['tick']} log_sequence={live['log_sequence']} flags={live['flags']} "
+                    f"phase={describe_live_checkpoint(live)}",
+                    file=sys.stderr,
+                )
+            return 0
         parser.error("missing T64HW02 magic; use the raw SRAM dump without byte swapping")
     length, expected_crc, marker, sequence, ticks_per_sec, reserved = struct.unpack(
         ">6I", image[8:32])
