@@ -329,8 +329,9 @@ _Last reconciled: 2026-10-05._
 - Stage 0: **strong and improving**. SRAM telemetry, partial checkpoints, crash
   capsules, passive capture, exact-ROM/ELF capture bundling, build provenance,
   and mandatory native golden checks exist. Falcon verification now preserves
-  a complete physical terminal payload, although the generic component-schema
-  extractor still needs a first-class Falcon-verification schema/decoder path.
+  a complete physical terminal payload, and the host extractor now recognizes
+  it as a first-class falcon_hardware_verify evidence kind without assigning a
+  fake component-suite schema.
   Raw Count preservation exists in several newer records but is not yet a
   universal evidence contract, and external Count-rate calibration remains
   outstanding.
@@ -422,12 +423,12 @@ small checkpoints when needed; do not wait for the whole item to be finished
 before committing useful infrastructure, tests, diagnostics, or preserved
 negative results.
 
-1. **Make Falcon verification a first-class preserved evidence type.** Teach
-   host extraction/capture tooling to recognize the complete Falcon
-   verification payload (including prompt length, output token hash,
-   `golden_match`, and terminal status) without pretending it is a component
-   calibration schema. Preserve the successful physical run as an explicit
-   Stage-8 milestone.
+1. **Make Falcon verification a first-class preserved evidence type.** Host
+   extraction now recognizes the complete Falcon verification payload
+   (including prompt length, output token hash, golden_match, and terminal
+   status) without pretending it is a component calibration schema. Next,
+   preserve the successful physical run as a repository capture bundle and
+   keep this evidence path covered as the payload evolves.
 2. **Universalize raw Count provenance.** Ensure new physical PI, CPU, RSP, and
    mapped-event records preserve raw start/end/delta values and clock-domain
    identity. Add CP0 PRId/FCR0 and an explicit external Count-calibration slot
