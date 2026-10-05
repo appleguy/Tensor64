@@ -16,7 +16,8 @@ PROBE_RI_LATENCY_DIRECTION ?= 1
 PROBE_RI_LATENCY_MAX_STEPS ?= 3
 PROBE_BUFFER_BYTES ?= 524288
 PROBE_STRESS_PASSES ?= 8
-PROBE_REQUIRE_CONTROLLER_ARM ?= 1
+PROBE_REQUIRE_HOST_ARM ?= 1
+PROBE_ARM_GRACE_MS ?= 3000
 PROBE_PI_BLOB_BYTES ?= 1048576
 
 CFLAGS += -I.. \
@@ -28,11 +29,12 @@ CFLAGS += -I.. \
 	-DT64_PROBE_RI_LATENCY_MAX_STEPS=$(PROBE_RI_LATENCY_MAX_STEPS) \
 	-DT64_PROBE_BUFFER_BYTES=$(PROBE_BUFFER_BYTES) \
 	-DT64_PROBE_STRESS_PASSES=$(PROBE_STRESS_PASSES) \
-	-DT64_PROBE_REQUIRE_CONTROLLER_ARM=$(PROBE_REQUIRE_CONTROLLER_ARM)
+	-DT64_PROBE_REQUIRE_HOST_ARM=$(PROBE_REQUIRE_HOST_ARM) \
+	-DT64_PROBE_ARM_GRACE_MS=$(PROBE_ARM_GRACE_MS)
 
 include $(N64_INST)/include/n64.mk
 
-OBJS = 	$(BUILD_DIR)/main.o 	$(BUILD_DIR)/probe_journal.o 	$(BUILD_DIR)/rdram_tuning.o
+OBJS = 	$(BUILD_DIR)/main.o 	$(BUILD_DIR)/probe_journal.o 	$(BUILD_DIR)/rdram_tuning.o 	$(BUILD_DIR)/sc64aux.o
 
 .PHONY: all clean readonly error_diagnostic latency_sweep
 
@@ -71,6 +73,11 @@ $(BUILD_DIR)/fsroot/pi_blob.bin: ../gen_pi_payload.py
 	python3 $< $@ --size $(PROBE_PI_BLOB_BYTES)
 
 $(BUILD_DIR)/t64_rdram_probe.elf: $(OBJS)
+
+$(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $<"
+	$(CC) -c $(CFLAGS) -o $@ $<
 
 $(BUILD_DIR)/rdram_tuning.o: ../rdram_tuning.c ../rdram_tuning.h
 	@mkdir -p $(dir $@)

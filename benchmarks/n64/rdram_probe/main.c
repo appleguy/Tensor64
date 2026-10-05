@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "../rdram_tuning.h"
+#include "../sc64aux.h"
 #include "probe_journal.h"
 
 #ifndef T64_PROBE_ENABLE_RI_LATENCY_SWEEP
@@ -27,11 +28,18 @@
 #ifndef T64_PROBE_STRESS_PASSES
 #define T64_PROBE_STRESS_PASSES 8
 #endif
-#ifndef T64_PROBE_REQUIRE_CONTROLLER_ARM
-#define T64_PROBE_REQUIRE_CONTROLLER_ARM 1
+#ifndef T64_PROBE_REQUIRE_HOST_ARM
+#define T64_PROBE_REQUIRE_HOST_ARM 1
+#endif
+#ifndef T64_PROBE_ARM_GRACE_MS
+#define T64_PROBE_ARM_GRACE_MS 3000
 #endif
 
 #define ARRAY_COUNT(x) (sizeof(x) / sizeof((x)[0]))
+
+/* App-specific AUX words. 0xFFxxxxxx is reserved by SC64 itself. */
+#define T64_RDRAM_AUX_ARM    UINT32_C(0x54364152) /* "T6AR" */
+#define T64_RDRAM_AUX_REBOOT UINT32_C(0x54365242) /* "T6RB" */
 
 #define PI_PROBE_ASSET "pi_blob.bin"
 #define T64_PI_DRAM_REG (*(volatile uint32_t *)UINT32_C(0xA4600000))
@@ -150,6 +158,30 @@ static void show_snapshot(const t64_rdram_tuning_snapshot_t *s,
             devices[i].regs.ras_interval, devices[i].regs.min_interval);
     }
     console_render();
+}
+
+static uint32_t poll_host_control(void)
+{
+    uint32_t message = sc64aux_poll();
+    if (message == T64_RDRAM_AUX_REBOOT) {
+        debugf("T64RDRAM,AUX_REBOOT,confirmed,message=%08" PRIx32
+            ",grace_ms=%u\n", message, (unsigned)T64_PROBE_ARM_GRACE_MS);
+        fflush(stderr);
+        wait_ms(T64_PROBE_ARM_GRACE_MS);
+        sc64aux_reboot();
+    }
+    return message;
+}
+
+static void wait_for_host_reboot(void)
+{
+    debugf("T64RDRAM,AUX_IDLE,ready=%u,waiting_for_host_reboot=1,message=%08" PRIx32 "\n",
+        sc64aux_ready() ? 1u : 0u, T64_RDRAM_AUX_REBOOT);
+    fflush(stderr);
+    for (;;) {
+        (void)poll_host_control();
+        wait_ms(5);
+    }
 }
 
 static uint32_t timed_read_ticks(const volatile uint32_t *buffer,
@@ -369,35 +401,37 @@ static bool baseline_integrity(volatile uint32_t *buffer, size_t words)
 #if T64_PROBE_ENABLE_RI_LATENCY_SWEEP
 static bool wait_for_write_arm(void)
 {
-#if !T64_PROBE_REQUIRE_CONTROLLER_ARM
+#if !T64_PROBE_REQUIRE_HOST_ARM
     return true;
 #else
     console_clear();
     printf("RI_LATENCY WRITE SWEEP ENABLED\n\n");
     printf("Baseline tests passed.\n");
     printf("This build can change RI timing.\n\n");
-    printf("Hold Z + START for 2 seconds\n");
-    printf("to arm the sweep.\n\n");
+    printf("Waiting for host AUX ARM...\n");
     printf("Reset/power-cycle to abort.\n");
     console_render();
 
-    debugf("T64RDRAM,ARM,waiting_for_z_start\n");
-    joypad_init();
+    debugf("T64RDRAM,ARM,waiting_for_aux,message=%08" PRIx32
+        ",aux_ready=%u\n",
+        T64_RDRAM_AUX_ARM, sc64aux_ready() ? 1u : 0u);
+    fflush(stderr);
 
-    unsigned held_ms = 0;
+    if (!sc64aux_ready()) {
+        debugf("T64RDRAM,ARM,failed,reason=aux_not_ready\n");
+        return false;
+    }
+
     for (;;) {
-        joypad_poll();
-        joypad_buttons_t buttons = joypad_get_buttons(JOYPAD_PORT_1);
-        if (buttons.z && buttons.start) {
-            held_ms += 20;
-            if (held_ms >= 2000) {
-                debugf("T64RDRAM,ARM,confirmed\n");
-                return true;
-            }
-        } else {
-            held_ms = 0;
+        uint32_t message = poll_host_control();
+        if (message == T64_RDRAM_AUX_ARM) {
+            debugf("T64RDRAM,ARM,confirmed,source=aux,message=%08" PRIx32
+                ",grace_ms=%u\n", message, (unsigned)T64_PROBE_ARM_GRACE_MS);
+            fflush(stderr);
+            wait_ms(T64_PROBE_ARM_GRACE_MS);
+            return true;
         }
-        wait_ms(20);
+        wait_ms(5);
     }
 #endif
 }
@@ -552,6 +586,9 @@ int main(void)
     bool usb_log = debug_init_usblog();
     bool emu_log = debug_init_emulog();
 
+    sc64aux_init(NULL);
+    debugf("T64RDRAM,AUX_INIT,ready=%u\n", sc64aux_ready() ? 1u : 0u);
+
     t64_rdram_journal_init();
 
     t64_rdram_tuning_snapshot_t baseline;
@@ -594,7 +631,7 @@ int main(void)
         debugf("T64RDRAM,DONE,status=failed,mode=ri_error_diagnostic\n");
         debugf("T64BENCH,DONE\n");
         fflush(stderr);
-        for (;;) wait_ms(1000);
+        wait_for_host_reboot();
     }
 #endif
 
@@ -608,7 +645,7 @@ int main(void)
         console_render();
         debugf("T64RDRAM,ERROR,scratch_allocation_failed,bytes=%lu\n",
             (unsigned long)bytes);
-        for (;;) wait_ms(1000);
+        wait_for_host_reboot();
     }
 
     console_clear();
@@ -635,7 +672,7 @@ int main(void)
         printf("No timing writes attempted.\n");
         console_render();
         free_uncached((void *)buffer);
-        for (;;) wait_ms(1000);
+        wait_for_host_reboot();
     }
 
     console_clear();
@@ -656,7 +693,7 @@ int main(void)
         printf("No RI timing writes attempted.\n");
         console_render();
         free_uncached((void *)buffer);
-        for (;;) wait_ms(1000);
+        wait_for_host_reboot();
     }
 
 #if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
@@ -725,5 +762,5 @@ int main(void)
     debugf("T64BENCH,DONE\n");
     free_uncached((void *)buffer);
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    wait_for_host_reboot();
 }

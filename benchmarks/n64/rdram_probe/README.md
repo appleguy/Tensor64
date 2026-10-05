@@ -39,7 +39,7 @@ PROBE_RI_LATENCY_DIRECTION=+1
 PROBE_RI_LATENCY_MAX_STEPS=3
 PROBE_BUFFER_BYTES=524288
 PROBE_STRESS_PASSES=8
-PROBE_REQUIRE_CONTROLLER_ARM=1
+PROBE_REQUIRE_HOST_ARM=1
 ```
 
 The direction is deliberately not called "faster" or "slower": physical measurement has to establish what the field does to useful throughput. The post-IPL3 value observed in Ares is zero, so `+1` is the only non-empty direction from that baseline.
@@ -103,7 +103,7 @@ Read-only:
 - RI latency `0`
 - eight 512 KiB memory patterns passed
 
-Write-path validation with the controller interlock compiled out only for emulator testing:
+Write-path validation with the host AUX arm interlock compiled out only for emulator testing:
 
 - candidates 1, 2 and 3 applied successfully;
 - each candidate completed eight stress passes;
@@ -139,3 +139,40 @@ dist/summercart64_payload/host-tools/sc64deployer upload \
 ```
 
 Do not rely on autodetection from the patched `NZL` ROM ID: the deployer was observed setting `Save type: None` without `--save-type sram`. Verify `Save type: SRAM 256k` with `sc64deployer info` before resetting the console.
+
+## Host-controlled physical workflow
+
+The standalone probe supports controller-free physical automation on SummerCart64.
+
+Write-enabled RI latency builds default to a **host AUX arm interlock**. After
+the baseline RAM and PI checks pass, the ROM emits:
+
+    T64RDRAM,ARM,waiting_for_aux,message=54364152,...
+
+At that point, send the arm word from the host:
+
+    python3 ../../../scripts/sc64_aux_control.py arm
+
+The N64 echoes the AUX word before arming, then waits
+`PROBE_ARM_GRACE_MS` (default 3000 ms) before the first timing write. This
+allows a debug listener to be reattached without losing the candidate log.
+For emulator-only validation, the interlock can be compiled out with
+`PROBE_REQUIRE_HOST_ARM=0`.
+
+All terminal idle states continue polling the SC64 AUX channel. A staged ROM
+can therefore be relaunched through IPL3 without pressing Reset:
+
+    ../../../dist/summercart64_payload/host-tools/sc64deployer upload --save-type sram next.z64
+    python3 ../../../scripts/sc64_aux_control.py reboot
+
+The Tensor64 reboot word is acknowledged first and uses the same 3-second grace
+window before entering IPL3, so the debug listener can be reattached before the
+new ROM starts. `sc64-reboot` is also available for the immediate generic SC64
+reboot message when that behavior is specifically desired.
+
+`sc64deployer reset` is still a cartridge-state reset and is not a substitute
+for this N64-side warm relaunch.
+
+The first AUX-aware ROM must already be executing before host ARM/reboot can
+work. If the currently running ROM predates AUX support, one console reset or
+power cycle is required as a one-time bootstrap.
