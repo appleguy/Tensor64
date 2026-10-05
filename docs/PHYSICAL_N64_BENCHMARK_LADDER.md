@@ -347,9 +347,11 @@ _Last reconciled: 2026-10-05._
   caveat case.
 - Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
   GEMV, recurrent, attention, packed-format, synchronization, and schema-17
-  direct cost primitives exist. Physical cost-primitive capture and evidence
-  ingestion are implemented; additional physical samples and raw-counter
-  provenance are still required before broad scheduler fits are trusted.
+  direct cost primitives exist. The first complete physical schema-17 runtime-
+  profile-v2 set is preserved with 48 normalized records, two feature sizes,
+  three observations per primitive configuration, raw start/issue/end Count,
+  and qualified PI 5/7/15/1. Repeatability and broader operating-condition
+  samples are still required before broad scheduler fits are treated as stable.
 - Stage 3: **substantial**. Packed INT2/ternary/INT4, MoE access,
   streaming/layout, reuse, cache, and PI-sensitive execution-form probes are
   implemented. Boundary-sensitive and host-condition variants remain future
@@ -413,6 +415,12 @@ _Last reconciled: 2026-10-05._
   `ae69756`), and a clustered-vocabulary DMA overflow was fixed (`eb22666`).
   The remaining clean 38/38 physical Stage-4 completion is still open; this
   archive intentionally records the incomplete state.
+- **First complete physical schema-17 cost calibration was captured.** The
+  qualified PI 5/7/15/1 run records 48 normalized direct primitive observations
+  under CP0 PRId 0x00000b10 / FCR0 0x00000a00, with raw start/issue/end
+  Count values and a runtime-bound hardware-profile ID. The exact ROM/ELF/SRAM
+  bundle is archived as
+  20261005-150045--0700-cost-primitives-schema17-profile-v2-pi5-7-15-1.
 - **Physical hardware identity and Count provenance advanced to runtime profile
   v2.** New physical-capable calibration ROMs read CP0 PRId and CP1 FCR0
   directly with mfc0 c0_prid / cfc1 c1_fir outside timed sections, bind them
@@ -466,10 +474,11 @@ negative results.
    Case-18 FFN path and recent ABI/scratch fixes. Preserve any new failure as a
    checkpoint and route it into the smallest Stage-1/2/3 regression probe
    instead of growing Stage 4 into a generic hardware test suite.
-8. **Collect a physical schema-17 cost-primitive calibration set.** Use at least
-   two feature sizes and three observations per event kind, exact kernel/event
-   identity, runtime-bound hardware profile, raw counters, and complete capture
-   provenance. Keep isolated baselines separate from mixed-overlap rows.
+8. **Expand the physical schema-17 cost-primitive calibration set.** The first
+   complete set now meets the two-feature-size / three-observation requirement
+   with runtime-bound profile v2 and raw counters. Add repeatability runs and
+   selected host/cart conditions while keeping isolated baselines separate from
+   mixed-overlap rows.
 9. **Use schema-16 overlap only where calibration residuals demand it.** Add
    bounded CPU/RSP/PI/SP overlap combinations to answer specific scheduler
    uncertainty rather than expanding the suite indiscriminately.
