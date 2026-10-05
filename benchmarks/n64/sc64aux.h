@@ -21,6 +21,7 @@ uint32_t sc64aux_irq_count(void);
 uint32_t sc64aux_last_message(void);
 void sc64aux_reboot(void) __attribute__((noreturn));
 void sc64aux_set_cic_seed(uint8_t seed);
+void sc64aux_prepare_recovery_io(void);
 
 #endif
 

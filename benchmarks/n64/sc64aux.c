@@ -74,6 +74,20 @@ static int ready;
 static uint8_t cic_seed = 0x3Fu;
 static volatile uint32_t aux_irq_count;
 static volatile uint32_t aux_last_message;
+static uint32_t safe_pi_lat;
+static uint32_t safe_pi_pwd;
+static uint32_t safe_pi_pgs;
+static uint32_t safe_pi_rls;
+static uint32_t boot_pi_config;
+
+void sc64aux_prepare_recovery_io(void)
+{
+    *AUX_PI_STATUS = AUX_PI_RESET | AUX_PI_CLR_INTR;
+    *AUX_PI_DOM1_LAT = safe_pi_lat;
+    *AUX_PI_DOM1_PWD = safe_pi_pwd;
+    *AUX_PI_DOM1_PGS = safe_pi_pgs;
+    *AUX_PI_DOM1_RLS = safe_pi_rls;
+}
 
 static void sc64aux_quiesce_for_halt(void)
 {
@@ -83,7 +97,7 @@ static void sc64aux_quiesce_for_halt(void)
      * that could still issue cart traffic before acknowledging.
      */
     *AUX_SP_STATUS = AUX_SP_SET_HALT;
-    *AUX_PI_STATUS = AUX_PI_RESET | AUX_PI_CLR_INTR;
+    sc64aux_prepare_recovery_io();
     *AUX_VI_V_INTR = 0x3FFu;
     *AUX_AI_LEN = 0;
 }
@@ -149,7 +163,7 @@ static void sc64aux_cart_interrupt(void)
      * to make the control plane reachable. Host-side PING is therefore a
      * deliberate rescue probe and must not be sent during timed measurements.
      */
-    *AUX_PI_STATUS = AUX_PI_RESET | AUX_PI_CLR_INTR;
+    sc64aux_prepare_recovery_io();
 
     uint32_t message = io_read(SC64_AUX);
     io_write(SC64_IRQ, IRQ_AUX_CLEAR);
@@ -163,6 +177,18 @@ void sc64aux_init(sc64aux_halt_fn on_halt)
         return;
     halted = 0;
     ready = 0;
+
+    /*
+     * Cache the conservative profile and ROM PI word before any benchmark is
+     * allowed to tighten timings. Recovery must never depend on successfully
+     * reading the cart while the marginal profile that caused a stall is still
+     * active.
+     */
+    safe_pi_lat = *AUX_PI_DOM1_LAT;
+    safe_pi_pwd = *AUX_PI_DOM1_PWD;
+    safe_pi_pgs = *AUX_PI_DOM1_PGS;
+    safe_pi_rls = *AUX_PI_DOM1_RLS;
+    boot_pi_config = io_read(ROM_BASE);
 
     /*
      * SC64's cartridge register window is protected by an unlock sequencer.
@@ -232,9 +258,9 @@ void sc64aux_reboot(void)
     *AUX_VI_V_INTR = 0x3FFu;
     *AUX_AI_LEN = 0;
 
-    *AUX_PI_STATUS = AUX_PI_RESET | AUX_PI_CLR_INTR;
+    sc64aux_prepare_recovery_io();
 
-    uint32_t pi_config = io_read(ROM_BASE);
+    uint32_t pi_config = boot_pi_config;
     *AUX_PI_DOM1_LAT = pi_config & 0xFFu;
     *AUX_PI_DOM1_PWD = (pi_config >> 8) & 0xFFu;
     *AUX_PI_DOM1_PGS = (pi_config >> 16) & 0x0Fu;

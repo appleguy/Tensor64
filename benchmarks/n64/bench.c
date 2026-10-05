@@ -1450,7 +1450,19 @@ static void benchmark_pi_dma(void)
 
 int main(void)
 {
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_CALIBRATION
+    /*
+     * pi_calibration's independent DMA watchdog uses libdragon timers.
+     * Initialize before any telemetry timestamps: the first timer_init()
+     * resets CP0 Count, so this keeps the whole capture in one tick epoch.
+     */
+    timer_init();
+#endif
     console_init();
+    bool usb_log = false;
+#if T64_SC64_DEV_RELAUNCH
+    usb_log = debug_init_usblog();
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
     sc64aux_init(NULL);
     t64_crash_recovery_install();
@@ -1458,6 +1470,19 @@ int main(void)
 #endif
 #if T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_init();
+#endif
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH && T64_CRASH_RECOVERY_SELFTEST
+    /*
+     * Emulator/bench validation only.  Persist a conventional partial payload
+     * and a live breadcrumb, then raise a real CPU exception.  The exception
+     * handler must preserve both and add T64CRSH2 without relying on display,
+     * stdio, allocation, or filesystem code in exception context.
+     */
+    t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,armed=1\n");
+    t64_hwtelemetry_flush(false);
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x43525348u, 1u, 0x4252454Bu);
+    asm volatile("break 0");
+    __builtin_unreachable();
 #endif
 #if T64_SC64_DEV_RELAUNCH && !T64_MODEL_FALCON_DECODER
 #if T64_MODEL_HARDWARE_TELEMETRY
@@ -1468,6 +1493,16 @@ int main(void)
 #endif
 #endif
     bool emu_log = debug_init_emulog();
+    fprintf(stderr,
+        "T64LIVE,BOOT,usb=%u,emu=%u,recovery_kind=%" PRIu32 "\n",
+        (unsigned)usb_log, (unsigned)emu_log,
+#if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
+        t64_crash_recovery_previous_kind()
+#else
+        0u
+#endif
+    );
+    fflush(stderr);
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_CRASH_RECOVERY_SELFTEST
     t64_hwtelemetry_logf("T64BENCH,CRASH_SELFTEST,armed\n");
     t64_hwtelemetry_checkpoint(T64_HW_STAGE_ERROR, 0x43524153u, 1u, 0x4252454Bu);
