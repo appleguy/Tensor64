@@ -8,6 +8,9 @@
 #ifndef T64_MODEL_HARDWARE_TELEMETRY
 #define T64_MODEL_HARDWARE_TELEMETRY 0
 #endif
+#ifndef T64_SC64_DEV_RELAUNCH
+#define T64_SC64_DEV_RELAUNCH 0
+#endif
 
 #include "rsp/vec.h"
 #include "rsp/gemv.h"
@@ -22,6 +25,10 @@
 #include "smol_decoder.h"
 #include "falcon_decoder.h"
 #include "codesign_probe.h"
+#include "pi_calibration.h"
+#if T64_SC64_DEV_RELAUNCH
+#include "sc64aux.h"
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER && T64_FALCON_DEV_RELAUNCH
 #include "crash_recovery.h"
 #endif
@@ -55,6 +62,15 @@
 #ifndef T64_MODEL_CODESIGN_PROBES
 #define T64_MODEL_CODESIGN_PROBES 0
 #endif
+#ifndef T64_MODEL_PI_CALIBRATION
+#define T64_MODEL_PI_CALIBRATION 0
+#endif
+#ifndef T64_PI_CALIBRATION_QUIET
+#define T64_PI_CALIBRATION_QUIET 1
+#endif
+#ifndef T64_PI_CALIBRATION_STRESS
+#define T64_PI_CALIBRATION_STRESS 0
+#endif
 #ifndef T64_MODEL_SMOL_DECODER
 #define T64_MODEL_SMOL_DECODER 0
 #endif
@@ -71,6 +87,16 @@
 #define RSP_TRANSFORM_REPEATS 64u
 #define RSP_MATRIX_SLOT 30u
 #define GEMV_SAMPLES 5u
+
+static void t64_terminal_idle_loop(void)
+{
+    for (;;) {
+#if T64_SC64_DEV_RELAUNCH
+        sc64aux_poll();
+#endif
+        wait_ms(10);
+    }
+}
 
 static int8_t dot_weights[MAX_DOT_ELEMENTS] __attribute__((aligned(16)));
 static int8_t dot_activations[MAX_DOT_ELEMENTS] __attribute__((aligned(16)));
@@ -1417,6 +1443,13 @@ int main(void)
 #if T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_init();
 #endif
+#if T64_SC64_DEV_RELAUNCH && !T64_MODEL_FALCON_DECODER
+    sc64aux_init(NULL);
+#if T64_MODEL_HARDWARE_TELEMETRY
+    t64_hwtelemetry_logf("T64BENCH,SC64_AUX_INIT,ready=%d\n", sc64aux_ready());
+    t64_hwtelemetry_flush(false);
+#endif
+#endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER && T64_FALCON_DEV_RELAUNCH
     t64_crash_recovery_install();
 #endif
@@ -1441,6 +1474,14 @@ int main(void)
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
     for (;;) wait_ms(1000);
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_CALIBRATION
+    t64_hwtelemetry_show_status("Raw PI calibration", 0, 0);
+    bool pi_cal_ok = t64_pi_calibration_run(
+        memory_expanded, T64_PI_CALIBRATION_QUIET != 0,
+        (uint32_t)T64_PI_CALIBRATION_STRESS);
+    t64_hwtelemetry_logf("T64BENCH,PI_CALIBRATION_DONE,%d\n", pi_cal_ok);
+    t64_hwtelemetry_flush(pi_cal_ok);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_CODESIGN_PROBES
     t64_hwtelemetry_show_status("Co-design operator probes", 0, 0);
     rspq_init();
@@ -1458,7 +1499,7 @@ int main(void)
     t64_hwtelemetry_logf("STATUS,capture,%s\n", falcon_ok ? "passed" : "incomplete");
     debugf(falcon_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(falcon_ok);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_show_status("Hardware telemetry", 0, 0);
     rspq_init();

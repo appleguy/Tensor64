@@ -30,8 +30,14 @@
 #include "sc64aux.h"
 
 #define SC64_SCR  0x1FFF0000u
+#define SC64_ID   0x1FFF000Cu
+#define SC64_KEY  0x1FFF0010u
 #define SC64_IRQ  0x1FFF0014u
 #define SC64_AUX  0x1FFF0018u
+
+#define SC64_ID_SCV2 0x53437632u
+#define SC64_KEY_UNL 0x5F554E4Cu
+#define SC64_KEY_OCK 0x4F434B5Fu
 
 #define SCR_AUX_IRQ_PENDING (1u << 23)
 #define IRQ_AUX_CLEAR       (1u << 28)
@@ -64,13 +70,27 @@
 
 static sc64aux_halt_fn halt_cb;
 static int halted;
+static int ready;
 static uint8_t cic_seed = 0x3Fu;
 
 void sc64aux_init(sc64aux_halt_fn on_halt)
 {
     halt_cb = on_halt;
     halted = 0;
-    io_write(SC64_IRQ, IRQ_AUX_IRQ_ENABLE);
+    ready = 0;
+
+    /*
+     * SC64's cartridge register window is protected by an unlock sequencer.
+     * Without this sequence SCR/AUX reads can silently hit ordinary ROM space,
+     * which makes deployer's Halt/Reboot messages look as if they never arrive.
+     * Sequence and ID check match SummerCart64/N64Tests hardware practice.
+     */
+    io_write(SC64_KEY, 0u);
+    io_write(SC64_KEY, SC64_KEY_UNL);
+    io_write(SC64_KEY, SC64_KEY_OCK);
+    ready = io_read(SC64_ID) == SC64_ID_SCV2;
+    if (ready)
+        io_write(SC64_IRQ, IRQ_AUX_IRQ_ENABLE);
 }
 
 void sc64aux_set_cic_seed(uint8_t seed)
@@ -83,8 +103,15 @@ int sc64aux_halted(void)
     return halted;
 }
 
+int sc64aux_ready(void)
+{
+    return ready;
+}
+
 uint32_t sc64aux_poll(void)
 {
+    if (!ready)
+        return 0;
     if (!(io_read(SC64_SCR) & SCR_AUX_IRQ_PENDING))
         return 0;
 
