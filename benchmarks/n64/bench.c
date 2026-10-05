@@ -82,6 +82,18 @@
 #ifndef T64_PI_CALIBRATION_STRESS
 #define T64_PI_CALIBRATION_STRESS 0
 #endif
+#ifndef T64_BENCH_PI_LAT
+#define T64_BENCH_PI_LAT -1
+#endif
+#ifndef T64_BENCH_PI_PWD
+#define T64_BENCH_PI_PWD -1
+#endif
+#ifndef T64_BENCH_PI_PGS
+#define T64_BENCH_PI_PGS -1
+#endif
+#ifndef T64_BENCH_PI_RLS
+#define T64_BENCH_PI_RLS -1
+#endif
 #ifndef T64_MODEL_SMOL_DECODER
 #define T64_MODEL_SMOL_DECODER 0
 #endif
@@ -108,6 +120,67 @@ static void t64_terminal_idle_loop(void)
         wait_ms(10);
     }
 }
+
+#if T64_MODEL_HARDWARE_TELEMETRY
+#define T64_BENCH_PI_STATUS (*(volatile uint32_t *)UINT32_C(0xA4600010))
+#define T64_BENCH_PI_LAT_REG (*(volatile uint32_t *)UINT32_C(0xA4600014))
+#define T64_BENCH_PI_PWD_REG (*(volatile uint32_t *)UINT32_C(0xA4600018))
+#define T64_BENCH_PI_PGS_REG (*(volatile uint32_t *)UINT32_C(0xA460001C))
+#define T64_BENCH_PI_RLS_REG (*(volatile uint32_t *)UINT32_C(0xA4600020))
+
+static bool t64_apply_bench_pi_profile(void)
+{
+    const bool requested =
+        T64_BENCH_PI_LAT >= 0 || T64_BENCH_PI_PWD >= 0 ||
+        T64_BENCH_PI_PGS >= 0 || T64_BENCH_PI_RLS >= 0;
+    if (!requested)
+        return true;
+
+    uint32_t start = TICKS_READ();
+    while (T64_BENCH_PI_STATUS & 3u) {
+        if ((uint32_t)(TICKS_READ() - start) >
+                (uint32_t)(TICKS_PER_SECOND / 2u)) {
+            t64_hwtelemetry_logf(
+                "T64BENCH,PI_PROFILE,apply=failed,reason=pi_busy,"
+                "requested_lat=%d,requested_pwd=%d,requested_pgs=%d,"
+                "requested_rls=%d\n",
+                T64_BENCH_PI_LAT, T64_BENCH_PI_PWD,
+                T64_BENCH_PI_PGS, T64_BENCH_PI_RLS);
+            return false;
+        }
+    }
+
+    if (T64_BENCH_PI_LAT >= 0)
+        T64_BENCH_PI_LAT_REG = (uint32_t)T64_BENCH_PI_LAT;
+    if (T64_BENCH_PI_PWD >= 0)
+        T64_BENCH_PI_PWD_REG = (uint32_t)T64_BENCH_PI_PWD;
+    if (T64_BENCH_PI_PGS >= 0)
+        T64_BENCH_PI_PGS_REG = (uint32_t)T64_BENCH_PI_PGS;
+    if (T64_BENCH_PI_RLS >= 0)
+        T64_BENCH_PI_RLS_REG = (uint32_t)T64_BENCH_PI_RLS;
+
+    uint32_t lat = T64_BENCH_PI_LAT_REG & 0xFFu;
+    uint32_t pwd = T64_BENCH_PI_PWD_REG & 0xFFu;
+    uint32_t pgs = T64_BENCH_PI_PGS_REG & 0x0Fu;
+    uint32_t rls = T64_BENCH_PI_RLS_REG & 0x03u;
+    bool ok =
+        (T64_BENCH_PI_LAT < 0 || lat == (uint32_t)T64_BENCH_PI_LAT) &&
+        (T64_BENCH_PI_PWD < 0 || pwd == (uint32_t)T64_BENCH_PI_PWD) &&
+        (T64_BENCH_PI_PGS < 0 || pgs == (uint32_t)T64_BENCH_PI_PGS) &&
+        (T64_BENCH_PI_RLS < 0 || rls == (uint32_t)T64_BENCH_PI_RLS);
+
+    t64_hwtelemetry_logf(
+        "T64BENCH,PI_PROFILE,apply=%s,requested_lat=%d,requested_pwd=%d,"
+        "requested_pgs=%d,requested_rls=%d,actual_lat=%" PRIu32
+        ",actual_pwd=%" PRIu32 ",actual_pgs=%" PRIu32
+        ",actual_rls=%" PRIu32 "\n",
+        ok ? "passed" : "failed",
+        T64_BENCH_PI_LAT, T64_BENCH_PI_PWD,
+        T64_BENCH_PI_PGS, T64_BENCH_PI_RLS,
+        lat, pwd, pgs, rls);
+    return ok;
+}
+#endif
 
 static int8_t dot_weights[MAX_DOT_ELEMENTS] __attribute__((aligned(16)));
 static int8_t dot_activations[MAX_DOT_ELEMENTS] __attribute__((aligned(16)));
@@ -1549,6 +1622,14 @@ int main(void)
         "rdram_bytes=%d,expansion_pak=%d\n",
         __VERSION__, emu_log, (uint32_t)TICKS_PER_SECOND,
         get_memory_size(), memory_expanded);
+
+#if T64_MODEL_HARDWARE_TELEMETRY
+    if (!t64_apply_bench_pi_profile()) {
+        t64_hwtelemetry_logf("STATUS,pi_profile,failed\n");
+        t64_hwtelemetry_flush(false);
+        t64_terminal_idle_loop();
+    }
+#endif
 
 #if T64_TEST_RSP_EPILOGUE_B1
     rspq_init();
