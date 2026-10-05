@@ -86,6 +86,8 @@ def parse_payload(payload: bytes, marker: int):
     rdram_tuning_results = 0
     watchdog_cases = 0
     cpu_rsp_overlap_cases = 0
+    rdram_contention_cases = 0
+    pi_sp_contention_cases = 0
     for line_number, row in enumerate(rows, start=1):
         if not row:
             raise ValueError(f"blank record at line {line_number}")
@@ -112,6 +114,10 @@ def parse_payload(payload: bytes, marker: int):
             statuses.add((fields[1], fields[2]))
         elif tag == "CPU_RSP_OVERLAP":
             cpu_rsp_overlap_cases += 1
+        elif tag == "RDRAM_CONTENTION" and "mode=" in row:
+            rdram_contention_cases += 1
+        elif tag == "PI_SP_CONTENTION" and "mode=" in row:
+            pi_sp_contention_cases += 1
         elif tag == "PI_BLOCK" and len(fields) >= 3 and fields[1] != "ERROR":
             block_cases += 1
         elif tag == "PI_DECODE_SLABS" and len(fields) >= 3 and fields[1] != "ERROR":
@@ -475,6 +481,16 @@ def parse_payload(payload: bytes, marker: int):
                 raise ValueError(
                     "complete schema-16 capture requires exactly three CPU/RSP "
                     f"overlap samples; found {cpu_rsp_overlap_cases}"
+                )
+            if rdram_contention_cases != 45:
+                raise ValueError(
+                    "complete schema-16 capture requires exactly 45 RDRAM "
+                    f"contention samples; found {rdram_contention_cases}"
+                )
+            if pi_sp_contention_cases != 30:
+                raise ValueError(
+                    "complete schema-16 capture requires exactly 30 PI/SP "
+                    f"contention samples; found {pi_sp_contention_cases}"
                 )
             bench_events = {
                 (fields[1], fields[2]) for fields in
