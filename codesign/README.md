@@ -117,14 +117,35 @@ operator shape or create a Tensor64 semantic tensor type.
 The dependency-free validation code in tensor64_codesign/manifests.py checks
 the invariants required before external JSON-Schema tooling is installed.
 Phase 0 itself has no new Python package requirement. The optional Phase-1
-vertical slice in `tensor64_codesign/onnx_projection.py` requires NumPy and
-ONNX; the manifest and telemetry validators remain dependency-free. Install
-the optional dependencies with `python3 -m pip install numpy onnx`, then build
-the semantic projection model and physical layout overlay with:
+vertical slice in `tensor64_codesign/onnx_projection.py` requires NumPy, ONNX,
+and `jsonschema`; the manifest and telemetry validators remain dependency-free.
+Install the optional dependencies with
+`python3 -m pip install numpy onnx jsonschema`. To validate and inspect the
+exact deployed projection without a compiler or mapping tool, run:
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.onnx_projection validate \
+  --pack data/falcon-h1-tiny-90m-g64.t64f
+```
+
+To persist the ONNX semantic workload and separate physical layout overlay:
 
 ```sh
 PYTHONPATH=codesign python3 -c 'from tensor64_codesign.onnx_projection import write_layout_overlay, write_projection_model; pack="data/falcon-h1-tiny-90m-g64.t64f"; write_projection_model(pack, "eval_outputs/falcon-gate-projection.onnx"); write_layout_overlay(pack, "eval_outputs/falcon-gate-layout.json")'
 ```
+
+Then inspect the persisted artifacts with:
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.onnx_projection inspect \
+  --model eval_outputs/falcon-gate-projection.onnx \
+  --layout eval_outputs/falcon-gate-layout.json \
+  --pack data/falcon-h1-tiny-90m-g64.t64f
+```
+
+The inspector checks the ONNX graph and metadata, exact shapes and quantization
+semantics, stable IDs, the full layout-overlay JSON Schema, pack hash and byte
+range, and physical code/metadata byte accounting.
 
 ## Hardware profile separation
 
