@@ -50,7 +50,7 @@ RECORD_TAGS = {
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
-    "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "RDRAM_CONTENTION", "PI_SP_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
+    "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
 }
 
 
@@ -85,6 +85,7 @@ def parse_payload(payload: bytes, marker: int):
     layer_archetype_cases = 0
     rdram_tuning_results = 0
     watchdog_cases = 0
+    cpu_rsp_overlap_cases = 0
     for line_number, row in enumerate(rows, start=1):
         if not row:
             raise ValueError(f"blank record at line {line_number}")
@@ -102,13 +103,15 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
                     schema = candidate
         elif tag == "STATUS" and len(fields) >= 3:
             statuses.add((fields[1], fields[2]))
+        elif tag == "CPU_RSP_OVERLAP":
+            cpu_rsp_overlap_cases += 1
         elif tag == "PI_BLOCK" and len(fields) >= 3 and fields[1] != "ERROR":
             block_cases += 1
         elif tag == "PI_DECODE_SLABS" and len(fields) >= 3 and fields[1] != "ERROR":
@@ -460,6 +463,28 @@ def parse_payload(payload: bytes, marker: int):
             if ("CODESIGN_PROBES_DONE", "1") not in bench_events:
                 raise ValueError(
                     "complete schema-15 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1"
+                )
+        elif schema == 16:
+            required = {("resource_overlap", "passed")}
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(
+                    f"complete schema-16 capture lacks passing statuses: {missing}"
+                )
+            if cpu_rsp_overlap_cases != 3:
+                raise ValueError(
+                    "complete schema-16 capture requires exactly three CPU/RSP "
+                    f"overlap samples; found {cpu_rsp_overlap_cases}"
+                )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("RESOURCE_OVERLAP_DONE", "1") not in bench_events:
+                raise ValueError(
+                    "complete schema-16 capture lacks "
+                    "T64BENCH,RESOURCE_OVERLAP_DONE,1"
                 )
         elif schema == 14:
             required = {("pi_watchdog_selftest", "passed")}

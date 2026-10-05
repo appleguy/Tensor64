@@ -104,6 +104,7 @@
 #define DOT_SAMPLES 5u
 #define PI_SAMPLES 5u
 #define RSP_SAMPLES 5u
+#define CPU_RSP_OVERLAP_SAMPLES 3u
 #define PI_ASSET_BYTES (1u << 20)
 #define RSP_SLOTS 16u
 #define RSP_VECTORS (RSP_SLOTS * 2u)
@@ -1732,6 +1733,69 @@ static uint32_t sample_signature(const uint8_t *buffer, uint32_t len)
     return signature;
 }
 
+static void benchmark_cpu_rsp_overlap(void)
+{
+    rspq_block_t *load = make_state_load_block();
+    rspq_block_t *compute = make_transform_block(RSP_TRANSFORM_REPEATS);
+    rspq_block_run(load);
+    rspq_block_run(compute);
+    rspq_wait();
+
+#if T64_MODEL_HARDWARE_TELEMETRY
+    t64_hwtelemetry_logf(
+        "CPU_RSP_OVERLAP_FIELDS,sample,cpu_only_ticks,rsp_only_ticks,"
+        "cpu_overlap_ticks,rsp_tail_wait_ticks,wall_ticks\n");
+#endif
+    for (uint32_t sample = 0; sample < CPU_RSP_OVERLAP_SAMPLES; ++sample) {
+        float cpu_only_vectors[RSP_VECTORS * 4];
+        memcpy(cpu_only_vectors, initial_vectors, sizeof(cpu_only_vectors));
+        uint32_t start = TICKS_READ();
+        for (uint32_t repeat = 0; repeat < RSP_TRANSFORM_REPEATS; ++repeat)
+            transform_vectors_f32(cpu_only_vectors, matrix_values, RSP_VECTORS);
+        uint32_t cpu_only_ticks = TICKS_READ() - start;
+        float_sink = cpu_only_vectors[0];
+
+        rspq_block_run(load);
+        rspq_wait();
+        start = TICKS_READ();
+        rspq_block_run(compute);
+        rspq_wait();
+        uint32_t rsp_only_ticks = TICKS_READ() - start;
+
+        float overlap_vectors[RSP_VECTORS * 4];
+        memcpy(overlap_vectors, initial_vectors, sizeof(overlap_vectors));
+        rspq_block_run(load);
+        rspq_wait();
+        uint32_t wall_start = TICKS_READ();
+        rspq_block_run(compute);
+        uint32_t cpu_start = TICKS_READ();
+        for (uint32_t repeat = 0; repeat < RSP_TRANSFORM_REPEATS; ++repeat)
+            transform_vectors_f32(overlap_vectors, matrix_values, RSP_VECTORS);
+        uint32_t cpu_overlap_ticks = TICKS_READ() - cpu_start;
+        uint32_t tail_start = TICKS_READ();
+        rspq_wait();
+        uint32_t rsp_tail_wait_ticks = TICKS_READ() - tail_start;
+        uint32_t wall_ticks = TICKS_READ() - wall_start;
+        float_sink = overlap_vectors[0];
+
+        debugf(
+            "T64BENCH,CPU_RSP_OVERLAP,%" PRIu32 ",%" PRIu32
+            ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+            sample, cpu_only_ticks, rsp_only_ticks,
+            cpu_overlap_ticks, wall_ticks);
+#if T64_MODEL_HARDWARE_TELEMETRY
+        t64_hwtelemetry_logf(
+            "CPU_RSP_OVERLAP,%" PRIu32 ",%" PRIu32 ",%" PRIu32
+            ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "\n",
+            sample, cpu_only_ticks, rsp_only_ticks, cpu_overlap_ticks,
+            rsp_tail_wait_ticks, wall_ticks);
+#endif
+    }
+
+    rspq_block_free(compute);
+    rspq_block_free(load);
+}
+
 static void benchmark_pi_dma(void)
 {
     int ret = dfs_init(DFS_DEFAULT_LOCATION);
@@ -1936,6 +2000,33 @@ int main(void)
     t64_hwtelemetry_logf("STATUS,capture,%s\n", falcon_ok ? "passed" : "incomplete");
     debugf(falcon_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(falcon_ok);
+    t64_terminal_idle_loop();
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_RESOURCE_OVERLAP
+    t64_hwtelemetry_show_status("Resource overlap calibration", 0, 0);
+    rspq_init();
+    input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+    output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
+    matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
+    if (!input_slots || !output_slots || !matrix_slots) {
+        debugf("T64BENCH,ERROR,allocation_failed\n");
+        t64_hwtelemetry_flush(false);
+        for (;;) wait_ms(1000);
+    }
+    for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
+        initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
+    floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
+    floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
+    vec_init();
+    t64_hwtelemetry_logf(
+        "META,schema=16,kind=resource_overlap,ticks_per_second=%" PRIu32
+        ",rdram_bytes=%d,compiler=%s\n",
+        (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__);
+    benchmark_rsp_sync_baseline();
+    benchmark_cpu_rsp_overlap();
+    t64_hwtelemetry_logf("STATUS,resource_overlap,passed\n");
+    t64_hwtelemetry_logf("T64BENCH,RESOURCE_OVERLAP_DONE,1\n");
+    debugf("T64BENCH,DONE\n");
+    t64_hwtelemetry_flush(true);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_show_status("Hardware telemetry", 0, 0);
