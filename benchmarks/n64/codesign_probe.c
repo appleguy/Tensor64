@@ -980,32 +980,40 @@ static const cs_attn_shape_t cs_attn_shapes[CS_ATTN_SHAPES] = {
     {"f3_gqa_6q_1kv", 6u, 1u},
 };
 
+#define CS_ATTN_MAX_Q_HEADS 8u
+#define CS_ATTN_MAX_KV_HEADS 2u
+#define CS_ATTN_MAX_CONTEXT 512u
+
+static int8_t cs_attn_query_scratch[
+    CS_ATTN_MAX_Q_HEADS * CS_ATTN_HEAD_DIM] __attribute__((aligned(16)));
+static int8_t cs_attn_keys_scratch[
+    CS_ATTN_MAX_KV_HEADS * CS_ATTN_MAX_CONTEXT * CS_ATTN_HEAD_DIM]
+    __attribute__((aligned(16)));
+static int8_t cs_attn_values_scratch[
+    CS_ATTN_MAX_KV_HEADS * CS_ATTN_MAX_CONTEXT * CS_ATTN_HEAD_DIM]
+    __attribute__((aligned(16)));
+static float cs_attn_key_scale_scratch[
+    CS_ATTN_MAX_KV_HEADS * CS_ATTN_MAX_CONTEXT] __attribute__((aligned(16)));
+static float cs_attn_value_scale_scratch[
+    CS_ATTN_MAX_KV_HEADS * CS_ATTN_MAX_CONTEXT] __attribute__((aligned(16)));
+static float cs_attn_scores_scratch[
+    CS_ATTN_MAX_Q_HEADS * CS_ATTN_MAX_CONTEXT] __attribute__((aligned(16)));
+static float cs_attn_output_scratch[
+    CS_ATTN_MAX_Q_HEADS * CS_ATTN_HEAD_DIM] __attribute__((aligned(16)));
+
 static bool cs_attention_case(const cs_attn_shape_t *shape, uint32_t context,
     uint32_t visible_case)
 {
     const uint32_t q_count = shape->q_heads * CS_ATTN_HEAD_DIM;
     const uint32_t kv_count = shape->kv_heads * context * CS_ATTN_HEAD_DIM;
     const uint32_t scale_count = shape->kv_heads * context;
-    const uint32_t score_count = shape->q_heads * context;
-    int8_t *query = malloc_uncached(q_count);
-    int8_t *keys = malloc_uncached(kv_count);
-    int8_t *values = malloc_uncached(kv_count);
-    float *key_scale = malloc_uncached(scale_count * sizeof(float));
-    float *value_scale = malloc_uncached(scale_count * sizeof(float));
-    float *scores = malloc_uncached(score_count * sizeof(float));
-    float *output = malloc_uncached(q_count * sizeof(float));
-    if (!query || !keys || !values || !key_scale || !value_scale || !scores || !output) {
-        t64_hwtelemetry_logf("ATTENTION,shape=%s,context=%" PRIu32
-            ",status=allocation_failed\n", shape->name, context);
-        if (query) free_uncached(query);
-        if (keys) free_uncached(keys);
-        if (values) free_uncached(values);
-        if (key_scale) free_uncached(key_scale);
-        if (value_scale) free_uncached(value_scale);
-        if (scores) free_uncached(scores);
-        if (output) free_uncached(output);
-        return false;
-    }
+    int8_t *query = (int8_t *)UncachedAddr(cs_attn_query_scratch);
+    int8_t *keys = (int8_t *)UncachedAddr(cs_attn_keys_scratch);
+    int8_t *values = (int8_t *)UncachedAddr(cs_attn_values_scratch);
+    float *key_scale = (float *)UncachedAddr(cs_attn_key_scale_scratch);
+    float *value_scale = (float *)UncachedAddr(cs_attn_value_scale_scratch);
+    float *scores = (float *)UncachedAddr(cs_attn_scores_scratch);
+    float *output = (float *)UncachedAddr(cs_attn_output_scratch);
 
     t64_hwtelemetry_show_status("GQA attention context scaling",
         visible_case, CS_TOTAL_CASES);
@@ -1090,13 +1098,6 @@ static bool cs_attention_case(const cs_attn_shape_t *shape, uint32_t context,
         total_ticks, context ? (uint32_t)(((uint64_t)total_ticks * 1000u) / context) : 0u,
         checksum);
 
-    free_uncached(query);
-    free_uncached(keys);
-    free_uncached(values);
-    free_uncached(key_scale);
-    free_uncached(value_scale);
-    free_uncached(scores);
-    free_uncached(output);
     return true;
 }
 
