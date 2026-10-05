@@ -39,6 +39,7 @@ MEASUREMENT_TAGS = {
     "RSP_COMPUTE",
     "RDRAM_CONTENTION",
     "PI_SP_CONTENTION",
+    "CACHE_CURVE",
 }
 PROFILE_KIND_FOR_SOURCE = {"physical": "physical", "ares": "emulator"}
 CAPTURE_STATES = {"complete", "partial", "salvage_only", "unknown"}

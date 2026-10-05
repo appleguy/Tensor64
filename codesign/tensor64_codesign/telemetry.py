@@ -148,6 +148,17 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
             out["sp_bytes"] = _parse_int(raw["sp_bytes"])
         if "sp_ticks" in raw:
             out["sp_observed_ticks"] = _parse_int(raw["sp_ticks"])
+    elif tag == "CACHE_CURVE":
+        if "working_set_bytes" in raw:
+            out["cache_working_set_bytes"] = _parse_int(raw["working_set_bytes"])
+        if "stride_bytes" in raw:
+            out["cache_stride_bytes"] = _parse_int(raw["stride_bytes"])
+        if "repetitions" in raw:
+            out["cache_repetitions"] = _parse_int(raw["repetitions"])
+        if "cached_ticks" in raw:
+            out["cache_cached_ticks"] = _parse_int(raw["cached_ticks"])
+        if "uncached_ticks" in raw:
+            out["cache_uncached_ticks"] = _parse_int(raw["uncached_ticks"])
     elif tag == "PI_SP_CONTENTION":
         mode = raw.get("mode")
         if "pi_bytes" in raw:
