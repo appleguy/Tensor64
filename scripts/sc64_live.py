@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import array
 import datetime as dt
+import fcntl
 import json
 import os
 from pathlib import Path
