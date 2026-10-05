@@ -1,0 +1,5 @@
+/build/
+/build_readonly/
+/build_latency/
+/build_emutest/
+/*.z64

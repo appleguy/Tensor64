@@ -2,9 +2,7 @@
 
 Date: 2026-10-04
 
-Status: **dormant scaffolding only**. Nothing in this document or in
-`benchmarks/n64/rdram_tuning.[ch]` is connected to the default ROM path.
-The shared PI-calibration worktree is intentionally untouched.
+Status: **standalone bring-up ROMs are ready; main-ROM integration remains dormant**. The shared PI-calibration worktree is intentionally untouched. `benchmarks/n64/rdram_probe/` now builds a read-only physical probe and a separately armed `RI_LATENCY` sweep ROM, while `rdram_tuning.[ch]` remains disconnected from the main Tensor64 ROM path.
 
 ## Why this exists
 
@@ -23,8 +21,7 @@ corrupt the code and data implementing the benchmark itself.
 
 `rdram_tuning.[ch]` currently provides:
 
-- read-only capture of RI state and the directly addressed RDRAM register
-  window left by IPL3;
+- read-only capture of RI state plus a retail-hardware RDRAM selector scan (five chip-select bits, physical address bits 11..15) that records plausible post-IPL3 device register sets without changing device timing;
 - a parameter descriptor table with masks, risk classes, and sweepability;
 - deterministic candidate generation around a captured baseline;
 - a generic sweep runner that always restores the baseline after each probe;
