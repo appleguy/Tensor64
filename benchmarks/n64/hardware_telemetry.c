@@ -364,6 +364,9 @@ void t64_hwtelemetry_flush(bool complete)
             hw_flush_sequence);
     else
         debugf("T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=%" PRIu32 "\n", hw_flush_sequence);
+#if T64_SC64_DEV_RELAUNCH
+    sc64aux_finish(capture_complete);
+#endif
 }
 
 static uint32_t hw_checksum(const uint8_t *bytes, uint32_t length)

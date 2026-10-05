@@ -49,6 +49,8 @@ AUX_REBOOT = 0xFF000002
 AUX_PROGRESS_BASE = 0x5436F000
 AUX_PROGRESS_MASK = 0xFFFFF000
 AUX_PROGRESS_SEQ_MASK = 0x00000FFF
+AUX_PROGRESS_DONE = 0x5436E001
+AUX_PROGRESS_INCOMPLETE = 0x5436E002
 AUX_NAMES = {
     AUX_PING: "PING",
     AUX_HALT: "HALT",
@@ -878,6 +880,20 @@ def cmd_watchdog(args: argparse.Namespace) -> int:
                 value = link.next_aux_packet(min(0.5, remaining))
                 if value is None:
                     continue
+                if value == AUX_PROGRESS_DONE:
+                    print(
+                        f"T64HOST,WATCHDOG_DONE,cycle={cycle},"
+                        f"heartbeats={heartbeat_count}"
+                    )
+                    sys.stdout.flush()
+                    return 0
+                if value == AUX_PROGRESS_INCOMPLETE:
+                    print(
+                        f"T64HOST,WATCHDOG_INCOMPLETE,cycle={cycle},"
+                        f"heartbeats={heartbeat_count}"
+                    )
+                    sys.stdout.flush()
+                    return 2
                 sequence = aux_progress_sequence(value)
                 if sequence is None:
                     continue

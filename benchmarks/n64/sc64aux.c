@@ -257,6 +257,14 @@ void sc64aux_progress(void)
     io_write(SC64_AUX, SC64_AUX_PROGRESS_BASE | sequence);
 }
 
+void sc64aux_finish(int complete)
+{
+    if (!ready)
+        return;
+    io_write(SC64_AUX, complete ? SC64_AUX_PROGRESS_DONE :
+        SC64_AUX_PROGRESS_INCOMPLETE);
+}
+
 uint32_t sc64aux_poll(void)
 {
     if (!ready)
