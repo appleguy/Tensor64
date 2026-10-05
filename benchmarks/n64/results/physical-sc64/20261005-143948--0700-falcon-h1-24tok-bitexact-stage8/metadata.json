@@ -1,0 +1,59 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/Users/tech/n64build_falcon_hardware_verify_24/tensor64_bench.elf",
+      "retained_path": "elf.elf",
+      "retained_sha256": "78e0fb52bf50f4c1c01cc373985d390733b4c44b4c70f1c56e76dc00bac7c975",
+      "retained_size": 1228776,
+      "sha256": "78e0fb52bf50f4c1c01cc373985d390733b4c44b4c70f1c56e76dc00bac7c975",
+      "size": 1228776
+    },
+    "rom": {
+      "exists": true,
+      "path": "/Volumes/NVM/AI Coding Projects/Tensor64/dist/falcon-hardware-verify/Falcon-H1-24tok-Hardware-Verify.z64",
+      "retained_path": "rom.z64",
+      "retained_sha256": "5071e507ccfc212e0ced4dba166f56b65888693fdae82a6f4f4fffb179a1de42",
+      "retained_size": 53493760,
+      "sha256": "5071e507ccfc212e0ced4dba166f56b65888693fdae82a6f4f4fffb179a1de42",
+      "size": 53493760
+    }
+  },
+  "build_flags": "MODEL_HARDWARE_TELEMETRY=1 MODEL_FALCON_DECODER=1 FALCON_HARDWARE_VERIFY=1 SMOL_MAX_NEW=24 SMOL_PROMPT=1 SMOL_PROMPT_TRUNC=64 FALCON_PI_QUALIFY=1 FALCON_PIN_SLABS=0 FALCON_PROFILE_ALL_STEPS=0 FALCON_FINE_PROFILE=1 FALCON_INT16_MAMBA=1 FALCON_BATCH_EPILOGUE=1",
+  "captured_at": "2026-10-05T14:40:16.247989-07:00",
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "extractor.txt",
+    "git-diff-stat.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-download-save.txt",
+    "sc64-info-after.txt",
+    "sc64-info-before.txt",
+    "sc64-list.txt",
+    "sc64deployer-version.txt",
+    "telemetry.txt"
+  ],
+  "expansion_pak": "present",
+  "git_dirty": true,
+  "git_head": "f0f702ba3e82b33c794046c02cf0cdc0d0773501",
+  "label": "falcon-h1-24tok-bitexact-stage8",
+  "notes": "First preserved bit-exact 24-token physical Falcon-H1-Tiny-90M verification; full 14-token What is gravity? prompt; golden_match=1; exact staged ROM manifest git_head=9edaf1f.",
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "path": "telemetry.sav",
+    "sha256": "d1133430ff074d210753a2d510b62fa640d41e37651a44cd2aea175f9da80334",
+    "size": 32768
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "path": "telemetry.txt",
+    "salvage_only": false
+  }
+}

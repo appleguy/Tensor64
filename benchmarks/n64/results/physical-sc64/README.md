@@ -25,6 +25,20 @@ Use a separate label for the resource-overlap selection. The ROM embeds the
 runtime PI/RI register snapshot; keep its `META` row with the corresponding
 capture so the evidence ingester can bind the physical profile.
 
+## 2026-10-05 bit-exact Falcon Stage-8 verification
+
+The first preserved bit-exact physical Falcon-H1-Tiny-90M 24-token verification
+is [`20261005-143948--0700-falcon-h1-24tok-bitexact-stage8`](20261005-143948--0700-falcon-h1-24tok-bitexact-stage8/).
+The bundle retains the exact ROM and ELF, the ROM build manifest, raw 32 KiB
+SRAM, extracted telemetry, SC64 metadata, build flags, and hashes. The payload
+validates as `kind=falcon_hardware_verify` and records the full 14-token
+`What is gravity?` prompt, 24 generated tokens, `golden_match=1`,
+`SMOL_RUN_DONE,1`, and `FALCON_DECODER_DONE,1`. The retained ROM SHA-256 is
+`5071e507ccfc212e0ced4dba166f56b65888693fdae82a6f4f4fffb179a1de42`; its
+verification manifest identifies source commit `9edaf1f`. This is Stage-8
+integrated correctness evidence and must not be used as a substitute for
+component-level calibration.
+
 ## 2026-10-05 v1.10 PI qualification
 
 The user reported rebooting the physical N64 with v1.10. The resulting

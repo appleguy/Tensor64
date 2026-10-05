@@ -1,0 +1,8 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/extract_hardware_telemetry.py /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/20261005-143948--0700-falcon-h1-24tok-bitexact-stage8/telemetry.sav --allow-partial -o /Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/20261005-143948--0700-falcon-h1-24tok-bitexact-stage8/telemetry.txt
+exit=0
+
+--- stdout ---
+
+--- stderr ---
+validated T64HW02 complete: bytes=10802 crc32=f2192db6 sequence=10 ticks_per_sec=46875000 schema=n/a kind=falcon_hardware_verify reserved=2
+live checkpoint: sequence=54 stage=decode_done(23) current=23 total=24 detail=36 tick=2303055530 log_sequence=7 flags=0 phase=decode step complete (step=23/24, position=36)

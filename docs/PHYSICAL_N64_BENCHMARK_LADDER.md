@@ -396,7 +396,8 @@ _Last reconciled: 2026-10-05._
   `golden_match=1` terminal run (`9edaf1f`).
 - **Physical capture artifacts became self-symbolizing.** SC64 capture bundles
   now retain the exact ROM and ELF needed to reproduce/symbolize the run
-  (`768b877`).
+  (`768b877`). The bit-exact Falcon milestone is preserved in
+  `20261005-143948--0700-falcon-h1-24tok-bitexact-stage8`.
 - **Direct physical cost-primitives pipeline landed.** Schema-17
   `COST_PRIMITIVE` measurements, extraction, evidence ingestion, and tests
   provide a direct calibration path for the co-design predictor (`8aa0d84`).
@@ -423,12 +424,12 @@ small checkpoints when needed; do not wait for the whole item to be finished
 before committing useful infrastructure, tests, diagnostics, or preserved
 negative results.
 
-1. **Make Falcon verification a first-class preserved evidence type.** Host
-   extraction now recognizes the complete Falcon verification payload
-   (including prompt length, output token hash, golden_match, and terminal
-   status) without pretending it is a component calibration schema. Next,
-   preserve the successful physical run as a repository capture bundle and
-   keep this evidence path covered as the payload evolves.
+1. **Maintain Falcon verification as a first-class preserved evidence type.**
+   Host extraction recognizes the complete Falcon verification payload without
+   assigning a fake component schema, and the first bit-exact physical Stage-8
+   run is preserved as a self-contained repository capture bundle. Keep this
+   evidence path covered as the payload evolves and add repeatability runs after
+   the lower-level calibration work below advances.
 2. **Universalize raw Count provenance.** Ensure new physical PI, CPU, RSP, and
    mapped-event records preserve raw start/end/delta values and clock-domain
    identity. Add CP0 PRId/FCR0 and an explicit external Count-calibration slot
