@@ -161,6 +161,19 @@ MoE probe matches F3's 16-block, width-384, four-way INT16 router and 151,040-by
 contiguous expert records. It measures top-one, streamed shared+top-one, resident
 shared+top-one, and top-two policies, separating router ticks from PI transfer
 ticks and reporting issued bytes, route distribution, and data/route hashes.
+
+The benchmark research process is now staged explicitly in
+../../docs/PHYSICAL_N64_BENCHMARK_LADDER.md, from measurement integrity and
+hardware-envelope characterization through architecture motifs, composed layers,
+trace-faithful simulation, full decoders, and production-margin validation.
+
+Schema 8 extends the co-design ROM with Stage-4 architecture-motif probes. It
+adds a Falcon-like 512->1408->512 two-matrix SiLU versus three-matrix SwiGLU
+streaming comparison, repeated streamed versus one-time-resident looped-depth
+weight reuse, and 8K/16K/32K sequential vocabulary heads versus random and
+clustered shortlist row access. These are physical structural-cost probes; they
+do not estimate model quality and intentionally stop short of a full composed
+layer, which belongs to Stage 5.
 The synthetic expert bank is 1,208,320 bytes and exists only to reproduce the
 record geometry and cartridge access pattern; it is not trained model data.
 

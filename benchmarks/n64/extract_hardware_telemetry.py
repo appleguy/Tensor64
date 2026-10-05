@@ -36,6 +36,7 @@ RECORD_TAGS = {
     "PI_ALIGN_FIELDS", "CPU", "MEM", "CACHE", "PI_ALIGN", "PI_OVERLAP",
     "PI_FIELDS", "PI_DECODE_FIELDS", "PI_CONFIG", "PI_BLOCK", "PI_DECODE_SLABS", "MODEL_PI",
     "UI_STATUS", "UI_STATUS_SUMMARY", "STATUS", "RECURRENT", "PACKED", "MOE", "ATTENTION", "FOOTPRINT",
+    "FFN_TOPOLOGY", "LOOPED_DEPTH", "VOCAB_HEAD", "ARCH_MOTIF",
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD",
@@ -64,6 +65,9 @@ def parse_payload(payload: bytes, marker: int):
     packed_cases = 0
     moe_cases = 0
     attention_cases = 0
+    ffn_topology_cases = 0
+    looped_depth_cases = 0
+    vocab_head_cases = 0
     for line_number, row in enumerate(rows, start=1):
         if not row:
             raise ValueError(f"blank record at line {line_number}")
@@ -81,7 +85,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -100,6 +104,12 @@ def parse_payload(payload: bytes, marker: int):
             moe_cases += 1
         elif tag == "ATTENTION" and len(fields) >= 2 and "shape=" in row:
             attention_cases += 1
+        elif tag == "FFN_TOPOLOGY" and len(fields) >= 2:
+            ffn_topology_cases += 1
+        elif tag == "LOOPED_DEPTH" and len(fields) >= 2:
+            looped_depth_cases += 1
+        elif tag == "VOCAB_HEAD" and len(fields) >= 2:
+            vocab_head_cases += 1
 
     if not record_count:
         raise ValueError("payload has no telemetry records")
@@ -178,6 +188,34 @@ def parse_payload(payload: bytes, marker: int):
             }
             if ("CODESIGN_PROBES_DONE", "1") not in bench_events:
                 raise ValueError("complete schema-5 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1")
+        elif schema == 8:
+            required = {
+                ("codesign_probe", "passed"), ("recurrent_i16", "passed"),
+                ("recurrent_i8", "passed"), ("packed_formats", "passed"),
+                ("moe_access", "passed"), ("attention_scaling", "passed"),
+                ("ffn_topology", "passed"), ("looped_depth", "passed"),
+                ("vocab_head", "passed"), ("architecture_motifs", "passed"),
+            }
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(f"complete schema-8 capture lacks passing statuses: {missing}")
+            if (recurrent_cases != 8 or packed_cases != 6 or moe_cases != 4
+                    or attention_cases != 8 or ffn_topology_cases != 2
+                    or looped_depth_cases != 2 or vocab_head_cases != 6):
+                raise ValueError(
+                    "complete schema-8 capture requires 8 recurrent, 6 packed, 4 MoE, "
+                    "8 attention, 2 FFN topology, 2 looped-depth, and 6 vocab-head cases; "
+                    f"found {recurrent_cases}, {packed_cases}, {moe_cases}, "
+                    f"{attention_cases}, {ffn_topology_cases}, {looped_depth_cases}, "
+                    f"and {vocab_head_cases}"
+                )
+            bench_events = {
+                (fields[1], fields[2]) for fields in
+                (row.split(",") for row in rows)
+                if len(fields) >= 3 and fields[0] == "T64BENCH"
+            }
+            if ("CODESIGN_PROBES_DONE", "1") not in bench_events:
+                raise ValueError("complete schema-8 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1")
         elif schema == 6:
             required = {
                 ("pi_calibration", "passed"),
