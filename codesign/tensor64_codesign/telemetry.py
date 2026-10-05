@@ -148,6 +148,34 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
             out["sp_bytes"] = _parse_int(raw["sp_bytes"])
         if "sp_ticks" in raw:
             out["sp_observed_ticks"] = _parse_int(raw["sp_ticks"])
+    elif tag == "PI_SP_CONTENTION":
+        mode = raw.get("mode")
+        if "pi_bytes" in raw:
+            pi_bytes = _parse_int(raw["pi_bytes"])
+            out["pi_transfer_bytes_configured"] = pi_bytes
+            if mode != "sp_dma_only":
+                out["pi_bytes_issued"] = pi_bytes
+        if "sp_bytes" in raw:
+            sp_bytes = _parse_int(raw["sp_bytes"])
+            out["sp_transfer_bytes_configured"] = sp_bytes
+            if mode != "pi_only":
+                out["sp_bytes"] = sp_bytes
+        if "rsp_repeats" in raw:
+            out["sp_dma_repeats"] = _parse_int(raw["rsp_repeats"])
+        if "pi_ticks" in raw and mode == "pi_only":
+            out["pi_issue_to_observed_completion_ticks"] = _parse_int(
+                raw["pi_ticks"]
+            )
+        if "sp_ticks" in raw and mode == "sp_dma_only":
+            out["sp_observed_ticks"] = _parse_int(raw["sp_ticks"])
+        if "sp_drain_ticks" in raw:
+            out["overlap_start_to_sp_drain_ticks"] = _parse_int(
+                raw["sp_drain_ticks"]
+            )
+        if "pi_tail_wait_ticks" in raw:
+            out["pi_exposed_wait_after_sp_drain_ticks"] = _parse_int(
+                raw["pi_tail_wait_ticks"]
+            )
     elif tag in {
         "T64BENCH/PI_ROOFLINE_STEP",
         "T64BENCH/PI_ROOFLINE",

@@ -253,6 +253,44 @@ class TelemetryTests(unittest.TestCase):
             rec.values["cpu_rdram_observed_ticks"], rec.values["wall_ticks"]
         )
 
+    def test_pi_sp_contention_preserves_overlap_bounds(self):
+        overlap = normalize_telemetry_line(
+            "PI_SP_CONTENTION,mode=pi_plus_sp_dma,level=1,pi_bytes=16384,"
+            "rsp_repeats=32,sp_bytes=8192,sample=3,sp_drain_ticks=700,"
+            "pi_tail_wait_ticks=50,wall_ticks=750,signature=12345678",
+            source_kind="physical",
+        )
+        self.assertEqual(overlap.values["pi_transfer_bytes_configured"], 16384)
+        self.assertEqual(overlap.values["pi_bytes_issued"], 16384)
+        self.assertEqual(overlap.values["sp_transfer_bytes_configured"], 8192)
+        self.assertEqual(overlap.values["sp_bytes"], 8192)
+        self.assertEqual(overlap.values["sp_dma_repeats"], 32)
+        self.assertEqual(overlap.values["overlap_start_to_sp_drain_ticks"], 700)
+        self.assertEqual(
+            overlap.values["pi_exposed_wait_after_sp_drain_ticks"], 50
+        )
+        self.assertEqual(overlap.values["wall_ticks"], 750)
+        self.assertNotIn("pi_issue_to_observed_completion_ticks", overlap.values)
+        self.assertNotIn("sp_observed_ticks", overlap.values)
+
+        pi_only = normalize_telemetry_line(
+            "PI_SP_CONTENTION,mode=pi_only,pi_bytes=4096,rsp_repeats=8,"
+            "sp_bytes=2048,sample=0,pi_ticks=300,wall_ticks=300",
+            source_kind="physical",
+        )
+        self.assertEqual(
+            pi_only.values["pi_issue_to_observed_completion_ticks"], 300
+        )
+        self.assertNotIn("sp_bytes", pi_only.values)
+
+        sp_only = normalize_telemetry_line(
+            "PI_SP_CONTENTION,mode=sp_dma_only,pi_bytes=4096,rsp_repeats=8,"
+            "sp_bytes=2048,sample=0,sp_ticks=200,wall_ticks=200",
+            source_kind="physical",
+        )
+        self.assertEqual(sp_only.values["sp_observed_ticks"], 200)
+        self.assertNotIn("pi_bytes_issued", sp_only.values)
+
     def test_rdram_contention_is_ingested(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"
