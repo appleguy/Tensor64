@@ -1814,8 +1814,9 @@ static bool benchmark_cost_primitives(void)
     uint32_t rows_max = T64_COST_MAX_ROWS;
     uint8_t *weights = malloc_uncached(rows_max * 32u);
     int16_t *activation = malloc_uncached(sizeof(int16_t) * 64u);
-    uint16_t *output = malloc(sizeof(uint16_t) * rows_max);
-    if (!weights || !activation || !output) {
+    uint16_t *output = memalign(16u, sizeof(uint16_t) * rows_max);
+    if (!weights || !activation || !output
+            || (((uintptr_t)output) & 15u) != 0u) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=RSP_GEMV_CHUNK,"
             "status=allocation_failed\n");

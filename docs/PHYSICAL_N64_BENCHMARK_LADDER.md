@@ -418,9 +418,10 @@ _Last reconciled: 2026-10-05._
   directly with mfc0 c0_prid / cfc1 c1_fir outside timed sections, bind them
   into the effective hardware profile, and label the compile-time Count rate as
   nominal_unverified with count_calibration_id=none. Historical v1 captures
-  remain supported. An Ares control-flow check also exposed an existing
-  schema-17 RSP-GEMV output-buffer cache-alignment assertion; that blocker is
-  deliberately recorded here and will be fixed in a separate checkpoint.
+  remain supported. An Ares control-flow check exposed an existing schema-17
+  RSP-GEMV output-buffer cache-alignment assertion; the cached RSP output is now
+  explicitly 16-byte aligned, and schema 17 again completes and persists a
+  validated v2 payload in Ares.
 - **Research-driven hardware hypotheses were promoted into the ladder.** The
   SC64 2 KiB source-row mapping, 8-byte FIFO scale, independent libdragon
   RDRAM-`0x800` destination-edge issue, raw-Count requirement, and separation
