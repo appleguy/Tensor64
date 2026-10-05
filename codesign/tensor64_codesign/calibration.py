@@ -7,17 +7,30 @@ and every fit sample must be a complete physical-console observation.
 
 from __future__ import annotations
 
+import argparse
+import json
 from fractions import Fraction
 from math import ceil
+from pathlib import Path
 from typing import Any
 
 from .ids import stable_id
+from .manifests import load_json
 
 
 CALIBRATION_SCHEMA_VERSION = 1
 CALIBRATION_KIND = "tensor64_physical_cost_calibration"
 PHYSICAL_CLOCK_DOMAIN = "physical_console_cp0_count"
 RUNTIME_PROFILE_BINDING = "runtime_captured"
+COST_PRIMITIVE_TAG = "T64BENCH/COST_PRIMITIVE"
+
+OPTIONAL_LINEAGE_PREFIXES = {
+    "model_revision_id": "t64:model_revision:v1:",
+    "layout_id": "t64:layout:v1:",
+    "candidate_id": "t64:candidate:v1:",
+    "mapping_id": "t64:mapping:v1:",
+    "plan_node_id": "t64:plan_node:v1:",
+}
 
 EVENT_FEATURES = {
     "PI_SLAB_FETCH": ("bytes", "pi_issue_to_observed_completion"),
@@ -65,7 +78,7 @@ def observation_from_measurement(record: dict[str, Any]) -> dict[str, Any]:
     `LAYER_ARCHETYPE`, `PI_SP_CONTENTION`, and RSP commands measured under a
     different kernel are intentionally not accepted by this adapter.
     """
-    if record.get("tag") != "T64BENCH/COST_PRIMITIVE":
+    if record.get("tag") != COST_PRIMITIVE_TAG:
         raise CalibrationError("only direct COST_PRIMITIVE records can fit node costs")
     if record.get("source_kind") != "physical":
         raise CalibrationError("Ares observations cannot fit physical cost models")
@@ -134,6 +147,12 @@ def observation_from_measurement(record: dict[str, Any]) -> dict[str, Any]:
         "calibration_revision": calibration_revision,
         "profile_binding_status": dimensions["profile_binding_status"],
     }
+    for field, prefix in OPTIONAL_LINEAGE_PREFIXES.items():
+        value = record.get(field)
+        if value is not None:
+            if not isinstance(value, str) or not value.startswith(prefix):
+                raise CalibrationError(f"cost sample has an invalid {field}")
+            observation[field] = value
     if event_kind == "RSP_GEMV_CHUNK":
         kernel_id = raw.get("kernel_id")
         if not isinstance(kernel_id, str) or not kernel_id.startswith("t64:kernel:v1:"):
@@ -219,7 +238,27 @@ def build_cost_calibration(
     if not isinstance(expected_profile, str) or not isinstance(expected_revision, str):
         raise CalibrationError("plan lacks hardware profile or calibration revision")
 
-    observations = [observation_from_measurement(record) for record in records]
+    primitive_records = [
+        record for record in records if record.get("tag") == COST_PRIMITIVE_TAG
+    ]
+    plan_profile_binding = lineage.get("profile_binding_status")
+    if primitive_records and plan_profile_binding != RUNTIME_PROFILE_BINDING:
+        raise CalibrationError(
+            "candidate plan hardware profile is not bound to a runtime capture"
+        )
+    excluded_tags: dict[str, int] = {}
+    for record in records:
+        if record.get("tag") != COST_PRIMITIVE_TAG:
+            tag = record.get("tag")
+            label = tag if isinstance(tag, str) and tag else "<missing>"
+            excluded_tags[label] = excluded_tags.get(label, 0) + 1
+
+    observations = [
+        observation_from_measurement(record) for record in primitive_records
+    ]
+    sample_ids = [item["sample_id"] for item in observations]
+    if len(sample_ids) != len(set(sample_ids)):
+        raise CalibrationError("primitive records contain duplicate stable sample IDs")
     for observation in observations:
         if observation["hardware_profile_id"] != expected_profile:
             raise CalibrationError("cost observations mix hardware profiles")
@@ -238,8 +277,14 @@ def build_cost_calibration(
         except CalibrationError as exc:
             missing[event_kind] = str(exc)
 
-    tick_rates = {record.get("ticks_per_second") for record in records}
-    if records and (len(tick_rates) != 1 or not all(isinstance(x, int) and x > 0 for x in tick_rates)):
+    tick_rates = {record.get("ticks_per_second") for record in primitive_records}
+    if primitive_records and (
+        len(tick_rates) != 1
+        or not all(
+            isinstance(x, int) and not isinstance(x, bool) and x > 0
+            for x in tick_rates
+        )
+    ):
         raise CalibrationError("primitive records disagree on ticks_per_second")
     ticks_per_second = next(iter(tick_rates)) if tick_rates else None
     return {
@@ -248,11 +293,20 @@ def build_cost_calibration(
         "status": "calibrated" if not missing else "incomplete",
         "source_kind": "physical",
         "clock_domain": PHYSICAL_CLOCK_DOMAIN,
-        "profile_binding_status": RUNTIME_PROFILE_BINDING,
+        "profile_binding_status": (
+            RUNTIME_PROFILE_BINDING
+            if primitive_records and plan_profile_binding == RUNTIME_PROFILE_BINDING
+            else "not_established"
+        ),
         "hardware_profile_id": expected_profile,
         "calibration_revision": expected_revision,
         "ticks_per_second": ticks_per_second,
         "observations": sorted(observations, key=lambda item: item["sample_id"]),
+        "excluded_evidence": {
+            "record_count": sum(excluded_tags.values()),
+            "tag_counts": dict(sorted(excluded_tags.items())),
+            "fit_policy": "only_direct_physical_cost_primitives_fit_node_costs",
+        },
         "models": models,
         "missing_models": missing,
     }
@@ -274,6 +328,8 @@ def validate_cost_calibration(
         raise CalibrationError("calibration uses the wrong clock domain")
     if calibration.get("profile_binding_status") != RUNTIME_PROFILE_BINDING:
         raise CalibrationError("calibration profile is not bound to a runtime capture")
+    if plan.get("lineage", {}).get("profile_binding_status") != RUNTIME_PROFILE_BINDING:
+        raise CalibrationError("candidate plan profile is not bound to a runtime capture")
     if calibration.get("hardware_profile_id") != plan["lineage"].get("hardware_profile_id"):
         raise CalibrationError("calibration hardware profile does not match the candidate plan")
     if calibration.get("calibration_revision") != plan["lineage"].get("calibration_revision"):
@@ -294,15 +350,37 @@ def validate_cost_calibration(
             ("profile_binding_status", RUNTIME_PROFILE_BINDING),
             ("hardware_profile_id", calibration["hardware_profile_id"]),
             ("calibration_revision", calibration["calibration_revision"]),
-            ("source_tag", "T64BENCH/COST_PRIMITIVE"),
+            ("source_tag", COST_PRIMITIVE_TAG),
         ):
             if item.get(key) != expected:
                 raise CalibrationError(f"calibration observation has invalid {key}")
         sample_id = item.get("sample_id")
         if not isinstance(sample_id, str) or not sample_id.startswith("t64:run:v1:"):
             raise CalibrationError("calibration observation is missing its stable sample ID")
+        run_id = item.get("run_id")
+        event_index = item.get("event_index")
+        if (
+            not isinstance(run_id, str)
+            or not run_id.startswith("t64:run:v1:")
+            or not isinstance(event_index, int)
+            or isinstance(event_index, bool)
+            or event_index < 0
+        ):
+            raise CalibrationError("calibration observation has invalid run provenance")
+        if sample_id != stable_id(
+            "run", "cost_primitive", run_id, event_index, item.get("event_kind")
+        ):
+            raise CalibrationError(
+                "calibration observation sample ID does not match its provenance"
+            )
         if sample_id in by_sample_id:
             raise CalibrationError("calibration contains duplicate sample IDs")
+        for field, prefix in OPTIONAL_LINEAGE_PREFIXES.items():
+            value = item.get(field)
+            if value is not None and (
+                not isinstance(value, str) or not value.startswith(prefix)
+            ):
+                raise CalibrationError(f"calibration observation has invalid {field}")
         event_kind = item.get("event_kind")
         if event_kind not in EVENT_FEATURES:
             raise CalibrationError("calibration contains an unsupported event kind")
@@ -339,4 +417,58 @@ def validate_cost_calibration(
         if event_kind == "RSP_GEMV_CHUNK" and model.get("kernel_id") != plan["lineage"].get("kernel_id"):
             raise CalibrationError("RSP calibration kernel does not match the candidate kernel")
         validated[event_kind] = model
+    used_sample_ids = {
+        sample_id
+        for model in models.values()
+        for sample_id in model["sample_ids"]
+    }
+    if used_sample_ids != set(by_sample_id):
+        raise CalibrationError("calibration contains unused or omitted primitive observations")
     return validated
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", required=True, help="Tensor64 Chakra plan JSON")
+    parser.add_argument("--records", required=True, help="normalized measurement JSONL")
+    parser.add_argument("--output", required=True, help="cost calibration JSON output")
+    args = parser.parse_args(argv)
+
+    plan = load_json(args.plan)
+    records = []
+    with Path(args.records).open(encoding="utf-8") as source:
+        for line_number, line in enumerate(source, start=1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise CalibrationError(
+                    f"invalid normalized JSONL at line {line_number}: {exc}"
+                ) from exc
+            if not isinstance(record, dict):
+                raise CalibrationError(
+                    f"normalized JSONL line {line_number} must contain an object"
+                )
+            records.append(record)
+
+    calibration = build_cost_calibration(plan=plan, records=records)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
+        json.dumps(calibration, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    print(json.dumps({
+        "status": calibration["status"],
+        "hardware_profile_id": calibration["hardware_profile_id"],
+        "calibration_revision": calibration["calibration_revision"],
+        "observation_count": len(calibration["observations"]),
+        "missing_models": calibration["missing_models"],
+        "excluded_evidence": calibration["excluded_evidence"],
+        "output": str(output),
+    }, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
