@@ -75,6 +75,7 @@ static int ready;
 static uint8_t cic_seed = 0x3Fu;
 static volatile uint32_t aux_irq_count;
 static volatile uint32_t aux_last_message;
+static uint32_t aux_progress_sequence;
 static uint32_t safe_pi_lat;
 static uint32_t safe_pi_pwd;
 static uint32_t safe_pi_pgs;
@@ -203,6 +204,7 @@ void sc64aux_init(sc64aux_halt_fn on_halt)
     ready = io_read(SC64_ID) == SC64_ID_SCV2;
     aux_irq_count = 0;
     aux_last_message = 0;
+    aux_progress_sequence = 0;
     if (ready) {
         register_CART_handler(sc64aux_cart_interrupt);
         set_CART_interrupt(1);
@@ -238,6 +240,21 @@ uint32_t sc64aux_irq_count(void)
 uint32_t sc64aux_last_message(void)
 {
     return aux_last_message;
+}
+
+void sc64aux_progress(void)
+{
+    if (!ready)
+        return;
+
+    /*
+     * Unsolicited AUX writes surface as PKTX packets on the SC64 USB link.
+     * Keep this breadcrumb deliberately tiny: one register write at logical
+     * progress boundaries, never from a periodic timer interrupt.  That way a
+     * deadlocked benchmark cannot keep its host watchdog lease alive.
+     */
+    uint32_t sequence = ++aux_progress_sequence & SC64_AUX_PROGRESS_SEQ_MASK;
+    io_write(SC64_AUX, SC64_AUX_PROGRESS_BASE | sequence);
 }
 
 uint32_t sc64aux_poll(void)
