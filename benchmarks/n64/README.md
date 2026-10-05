@@ -349,6 +349,24 @@ python3 scripts/sc64_live.py watch \
   --elf dist/summercart64_payload/host-tools/Tensor64-SC64-PI-Frontier-Lab-v1.12.elf
 ```
 
+Recovery escalation is explicit rather than treating every reset as equivalent.
+Outside timed measurements, sc64_live.py diagnose --allow-pi-abort probes the
+SC64 host control plane and the guest AUX echo separately. Pass the strongest
+recovery already attempted with --last-recovery. A live SC64 USB channel with
+a dead guest AUX path recommends physical RESET; if the same condition persists
+after --last-recovery physical-reset, the supervisor recommends a full
+power-cycle instead of looping on RESET. If AUX remains dead after a power
+cycle, the supervisor stops escalating resets and recommends hardware
+diagnostics (SC64 SDRAM/built-in tests, power margin, cartridge contacts, and
+console state). An unavailable SC64 USB channel is kept distinct because a
+host USB/backend problem can mimic a dead cart.
+
+This policy is deliberately conservative. SummerCart64 issue-history evidence
+includes maintainer observations that reset/relaunch state can affect the next
+ROM and a separate physical report where console RESET did not recover operation.
+Those observations motivate the escalation ladder; they are not treated as proof
+of a specific Tensor64 failure mechanism.
+
 The first physical fast-PI diagnostic on SC64A9NQ69 / firmware v2.20.2 latched
 LAT=2, PWD=9, PGS=7, RLS=3 and completed model load/initialization, but then
 stalled with the SC64 reporting `PI FIFO flags: Read wait` immediately after
