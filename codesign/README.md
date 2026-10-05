@@ -64,11 +64,11 @@ Phase 0 deliberately consumes rather than replaces:
   Ares-versus-physical evidence limits.
 - docs/PHYSICAL_N64_BENCHMARK_LADDER.md: staged physical benchmark ladder.
 
-At Phase-0 implementation time the tracked Ares-correlation document still says
-there is no canonical paired physical timing capture. The working tree also
-contains an unrelated untracked benchmarks/n64/results/physical-sc64/
-directory owned by concurrent physical-console work. This implementation does
-not inspect, alter, stage, or infer results from that directory.
+Physical-console capture bundles are kept under
+`benchmarks/n64/results/physical-sc64/`. They retain the raw SRAM image,
+validated extraction status, SC64 metadata, and host provenance. Partial and
+salvage-only captures remain explicitly distinguished from validated complete
+payloads, and physical measurements are kept separate from Ares observations.
 
 ## Stable identifiers
 
@@ -116,8 +116,15 @@ operator shape or create a Tensor64 semantic tensor type.
 
 The dependency-free validation code in tensor64_codesign/manifests.py checks
 the invariants required before external JSON-Schema tooling is installed.
-Phase 1 may add the standard ONNX dependency; Phase 0 itself has no new Python
-package requirement.
+Phase 0 itself has no new Python package requirement. The optional Phase-1
+vertical slice in `tensor64_codesign/onnx_projection.py` requires NumPy and
+ONNX; the manifest and telemetry validators remain dependency-free. Install
+the optional dependencies with `python3 -m pip install numpy onnx`, then build
+the semantic projection model and physical layout overlay with:
+
+```sh
+PYTHONPATH=codesign python3 -c 'from tensor64_codesign.onnx_projection import write_layout_overlay, write_projection_model; pack="data/falcon-h1-tiny-90m-g64.t64f"; write_projection_model(pack, "eval_outputs/falcon-gate-projection.onnx"); write_layout_overlay(pack, "eval_outputs/falcon-gate-layout.json")'
+```
 
 ## Hardware profile separation
 
