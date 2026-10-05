@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/measurement_record.schema.json",
+  "title": "Tensor64 normalized measurement record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "run_id",
+    "event_index",
+    "source_line",
+    "source_kind",
+    "clock_domain",
+    "ticks_per_second",
+    "hardware_profile_id",
+    "calibration_revision",
+    "hardware_profile_dimensions",
+    "capture_provenance",
+    "tag",
+    "raw_fields",
+    "measurements"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "record_type": {"const": "tensor64.measurement"},
+    "run_id": {"$ref": "#/$defs/runId"},
+    "event_index": {"type": "integer", "minimum": 0},
+    "source_line": {"type": "integer", "minimum": 1},
+    "source_kind": {"enum": ["physical", "ares"]},
+    "clock_domain": {
+      "enum": ["physical_console_cp0_count", "ares_guest_cp0_count"]
+    },
+    "ticks_per_second": {"type": "integer", "minimum": 1},
+    "hardware_profile_id": {"$ref": "#/$defs/hardwareProfileId"},
+    "calibration_revision": {"$ref": "#/$defs/calibrationRevision"},
+    "model_revision_id": {"$ref": "#/$defs/modelRevisionId"},
+    "layout_id": {"$ref": "#/$defs/layoutId"},
+    "candidate_id": {"$ref": "#/$defs/candidateId"},
+    "mapping_id": {"$ref": "#/$defs/mappingId"},
+    "plan_node_id": {"$ref": "#/$defs/planNodeId"},
+    "case_status": {"type": "string", "minLength": 1},
+    "hardware_profile_dimensions": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "capture_provenance": {
+      "type": "object",
+      "required": [
+        "capture_state",
+        "capture_fingerprint_sha256",
+        "telemetry_text_sha256",
+        "profile_manifest_hardware_profile_id",
+        "profile_manifest_provenance",
+        "calibration_status"
+      ],
+      "properties": {
+        "capture_state": {
+          "enum": ["complete", "partial", "salvage_only", "unknown"]
+        },
+        "capture_fingerprint_sha256": {"$ref": "#/$defs/sha256"},
+        "telemetry_text_sha256": {"$ref": "#/$defs/sha256"},
+        "profile_manifest_hardware_profile_id": {
+          "$ref": "#/$defs/hardwareProfileId"
+        },
+        "profile_manifest_provenance": {"type": "object"},
+        "calibration_status": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "tag": {"type": "string", "minLength": 1},
+    "raw_fields": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "measurements": {
+      "type": "object",
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    }
+  },
+  "$defs": {
+    "stableId": {"type": "string", "pattern": "^t64:[a-z_]+:v1:[0-9a-f]{24}$"},
+    "runId": {"allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:run:"}]},
+    "hardwareProfileId": {
+      "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:hardware_profile:"}]
+    },
+    "calibrationRevision": {
+      "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:calibration_revision:"}]
+    },
+    "modelRevisionId": {
+      "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:model_revision:"}]
+    },
+    "layoutId": {"allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:layout:"}]},
+    "candidateId": {
+      "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:candidate:"}]
+    },
+    "mappingId": {"allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:mapping:"}]},
+    "planNodeId": {
+      "allOf": [{"$ref": "#/$defs/stableId"}, {"pattern": "^t64:plan_node:"}]
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

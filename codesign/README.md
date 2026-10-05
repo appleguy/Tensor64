@@ -35,6 +35,12 @@ following concepts. New code must preserve these distinctions.
 | epilogue_ticks / cpu_epilogue_ticks | CPU interval for the projection epilogue represented by that benchmark. | An independently additive wall-time component. |
 | Stage-5 wall_ticks | End-to-end interval around the composed archetype case. | Sum of PI + RSP + CPU component timers. |
 | Stage-5 pi_lower_ticks / pi_upper_ticks | Lower/upper issue-to-completion brackets accumulated by the archetype PI helper. | Exposed wait. |
+| SMOL_PREFILL_HEAD.head_ticks / SMOL_STEP_SPLIT.fwd,head | Separately emitted head and forward/head intervals. | A reason to replace the recorded total wall interval. |
+| FINE_PI.wait | Accumulated CPU-visible blocked wait while acquiring streamed slabs. | Total PI DMA service. |
+| FINE_PI.dma_raw / PI_ROOFLINE*.dma_ticks | Sum of per-transfer PI issue-to-IRQ intervals. | One continuous wall interval or CPU-exposed wait. |
+| PI_ROOFLINE*.bytes_issued/completed/consumed/discarded | Distinct PI ring lifecycle byte counts. | Interchangeable byte totals. |
+| PI_ROOFLINE*.idle_ticks | Gap from a previous PI IRQ to a later issue observed by the ring. | A general idle-time or no-pending-work counter. |
+| FINE_EPI, FINE_MAMBA, FINE_ATTN buckets | Source-reported fine profile components, retained individually. | Independently additive pieces of wall time. |
 | Ares guest CP0 ticks | Emulator guest-counter observations. | Physical N64 timing or a calibrated physical estimate. |
 | physical CP0 ticks | Counter observations on the identified physical console/profile. | Ares guest timing. |
 
@@ -47,6 +53,34 @@ Two invariants are executable policy:
 
 tensor64_codesign.telemetry.pi_service_rate_decimal_mb_s() enforces the first
 invariant by rejecting records that contain only exposed-wait timing.
+
+`tensor64_codesign.evidence` ingests existing tagged telemetry and positional
+PI records into JSONL measurement records. It requires an explicit source
+kind, HardwareProfile manifest, and capture state, keeps Ares and physical
+clock domains separate, and carries run/profile/calibration provenance and
+raw fields forward. The measurement-record contract is
+`schemas/measurement_record.schema.json`. It retains wall time, issued bytes,
+issue-to-observed-completion brackets, exposed wait, observed RSP interval,
+CPU epilogue, and overlap fields independently. It does not calculate a
+component sum or infer PI service from exposed wait.
+
+Example for an archived physical capture (no cartridge interaction):
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.evidence \
+  --telemetry benchmarks/n64/results/physical-sc64/<capture>/telemetry.txt \
+  --metadata benchmarks/n64/results/physical-sc64/<capture>/metadata.json \
+  --profile-manifest codesign/configs/hardware/physical-safe-template.json \
+  --source-kind physical --capture-state complete \
+  --output eval_outputs/physical-measurements.jsonl
+```
+
+For a partial checkpoint, pass `--capture-state partial`; extraction success
+does not promote a partial benchmark run to complete evidence.
+Pass `--lineage path/to/ids.json` when a capture can be tied to stable
+`model_revision_id`, `layout_id`, `candidate_id`, `mapping_id`, or
+`plan_node_id` values. Missing lineage remains missing; ROM or capture hashes
+are not substituted for semantic model or layout identity.
 
 ### Existing evidence reused by this stack
 
