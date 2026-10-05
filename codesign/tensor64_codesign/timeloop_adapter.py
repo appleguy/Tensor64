@@ -472,6 +472,15 @@ def build_timeloop_export(
     validate_resource_manifest(profile_doc)
     profile = profile_doc["hardware_profile"]
     resources = {item["id"]: item for item in profile_doc["resources"]}
+    contention_groups = profile_doc["contention_groups"]
+    shared_rdram_groups = [
+        group for group in contention_groups
+        if {"cpu", "sp_dma", "pi_dma"}.issubset(set(group["resources"]))
+    ]
+    if len(shared_rdram_groups) != 1:
+        raise TimeloopAdapterError(
+            "resource manifest must define exactly one contention group covering CPU, SP DMA, and PI DMA"
+        )
     for resource_id in ("rdram", "rsp_dmem", "rsp_imem"):
         if "capacity_bytes" not in resources[resource_id].get("constraints", {}):
             raise TimeloopAdapterError(
@@ -641,6 +650,8 @@ def build_timeloop_export(
             "profile_kind": profile["profile_kind"],
             "profile_status": profile["provenance"]["status"],
             "calibration_revision": profile["calibration_revision"],
+            "contention_groups": contention_groups,
+            "rdram_contention_group_id": shared_rdram_groups[0]["id"],
             "rdram_capacity_bytes": rdram_capacity,
             "rsp_dmem_capacity_bytes": dmem_capacity,
             "rsp_imem_capacity_bytes": imem_capacity,

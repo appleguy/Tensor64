@@ -245,9 +245,10 @@ quantization and group sums; one activation SP DMA per RSP command; 32-row
 weight SP DMAs; RSP group-dot chunks; group-dot SP DMAs back to RDRAM; an RSP
 completion/cache-invalidation node; and the CPU affine epilogue. Dependencies
 describe the kernel's ping-pong weight prefetch, SP DMA serialization, and
-DMEM buffer reuse so a later scheduler can model legal overlap. Scratch sizes
-and resident-row geometry come from the inspected kernel record in the mapping
-manifest and are checked against tensor shapes before plan generation. The
+DMEM buffer reuse so a later scheduler can model legal overlap. Contention group
+IDs come from the selected resource manifest and are validated against each
+node's owning resource. Scratch sizes and resident-row geometry come from the
+inspected kernel record in the mapping manifest and are checked against tensor shapes before plan generation. The
 active single-vector path uses one activation and one output DMEM buffer plus
 two weight buffers; the full 2,624-byte kernel reservation remains charged
 against the 4 KiB DMEM limit. The plan validator recomputes stable plan and node
@@ -261,6 +262,42 @@ zero and the Tensor64 plan reports no timing. Current candidate plans also
 carry whether a Timeloop search actually ran; generated constraints alone are
 not reported as search results.
 
+## Phase 4: physical cost calibration and scheduler status
+
+`tensor64_codesign.calibration` reads normalized measurement JSONL and fits
+only `T64BENCH/COST_PRIMITIVE` records. It preserves optional model, layout,
+candidate, mapping, plan-node, run, kernel, hardware-profile, and calibration
+revision identities. A fit sample must be a complete physical-console CP0
+observation, use a runtime-captured hardware profile, and carry the expected
+event feature and duration semantics. Ares records, partial captures, and
+composed `LAYER_ARCHETYPE` timings do not become primitive fit samples; excluded
+record tags and counts remain in the calibration artifact.
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.calibration \
+  --plan eval_outputs/falcon-gate-chakra/<candidate-id>/plan.json \
+  --records eval_outputs/physical-measurements.jsonl \
+  --output eval_outputs/falcon-gate-calibration.json
+
+PYTHONPATH=codesign python3 -m tensor64_codesign.scheduler \
+  --plan eval_outputs/falcon-gate-chakra/<candidate-id>/plan.json \
+  --calibration eval_outputs/falcon-gate-calibration.json \
+  --output eval_outputs/falcon-gate-prediction.json
+```
+
+The checked-in physical profile is deliberately an unbound template. A plan
+using it cannot produce a physical prediction. Current physical captures
+contain PI-frontier and composed-layer records, but no direct projection
+`COST_PRIMITIVE` samples; the calibration command therefore reports an
+incomplete calibration and lists the missing events.
+
+The scheduler currently serializes each resource and applies an
+exclusive-serialization proxy to shared contention groups. That policy is not
+a fitted N64 contention model. Predictions are labeled provisional and
+candidate comparisons remain unresolved until physical contention evidence has
+validated the policy. The interval reflects fit residuals and CP0 bounds only;
+it does not include this model discrepancy.
+
 ## Tests
 
 Run:
@@ -270,5 +307,6 @@ Run:
 The tests cover stable-ID determinism, manifest invariants, layout accounting,
 Ares/physical profile separation, telemetry timing semantics, projection
 round-tripping, Timeloop candidate accounting, Chakra protobuf round-tripping,
-plan DAG/resource/buffer validation, and the prohibition on bytes/exposed-wait
-PI throughput.
+plan DAG/resource/buffer validation, direct-primitive calibration provenance,
+provisional scheduling/ranking, and the prohibition on bytes/exposed-wait PI
+throughput.

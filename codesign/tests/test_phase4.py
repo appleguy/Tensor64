@@ -148,6 +148,26 @@ class SchedulerTests(unittest.TestCase):
             bundle = write_timeloop_bundle(pack_path=PACK, output_dir=Path(temporary) / "mapping")
             candidate = next(item for item in bundle["candidates"] if item["mapping"]["command_rows"] == 768)
             plan = build_chakra_plan(bundle, candidate["candidate_id"])
+        self.assertEqual(
+            plan["lineage"]["profile_binding_status"],
+            bundle["hardware"]["profile_status"],
+        )
+        group_ids = {
+            group["id"]: set(group["resources"])
+            for group in plan["resources"]["contention_groups"]
+        }
+        self.assertEqual(
+            bundle["hardware"]["rdram_contention_group_id"],
+            "rdram_service",
+        )
+        for node in plan["nodes"]:
+            group_id = node["attributes"].get("tensor64.contention_group")
+            if group_id is not None:
+                self.assertIn(group_id, group_ids)
+                self.assertIn(node["resource_id"], group_ids[group_id])
+        # This unit fixture models a separately captured physical profile;
+        # checked-in templates intentionally remain unbound.
+        plan["lineage"]["profile_binding_status"] = "runtime_captured"
 
         records = []
         index = 0
@@ -191,12 +211,21 @@ class SchedulerTests(unittest.TestCase):
                     },
                 })
 
+        unbound_plan = copy.deepcopy(plan)
+        unbound_plan["lineage"]["profile_binding_status"] = "template_requires_runtime_capture"
+        with self.assertRaisesRegex(CalibrationError, "not bound to a runtime capture"):
+            build_cost_calibration(plan=unbound_plan, records=records[:1])
+
         calibration = build_cost_calibration(plan=plan, records=records)
         self.assertEqual(calibration["status"], "calibrated")
         validate_cost_calibration(calibration, plan=plan)
         prediction = predict_plan(plan, calibration)
-        self.assertEqual(prediction["prediction_status"], "physical_calibrated_prediction")
+        self.assertEqual(prediction["prediction_status"], "provisional_physical_cost_prediction")
         self.assertEqual(prediction["source_kind"], "physical_calibration")
+        self.assertEqual(
+            prediction["schedule_model"]["contention_calibration_status"],
+            "pending_physical_measurements",
+        )
         self.assertNotIn("duration_micros", plan["nodes"][0])
         self.assertEqual(len(prediction["nodes"]), len(plan["nodes"]))
         self.assertLess(prediction["wall_time_ticks"]["lower"], prediction["wall_time_ticks"]["upper"])
@@ -208,6 +237,13 @@ class SchedulerTests(unittest.TestCase):
 
         close = copy.deepcopy(prediction)
         comparison = compare_predictions(prediction, close)
+        self.assertEqual(
+            comparison["status"], "unresolved_contention_model_not_calibrated"
+        )
+
+        physically_validated = copy.deepcopy(prediction)
+        physically_validated["schedule_model"]["contention_calibration_status"] = "physical_validated"
+        comparison = compare_predictions(physically_validated, physically_validated)
         self.assertEqual(comparison["status"], "unresolved_intervals_overlap")
 
     def test_prediction_refuses_incomplete_or_mismatched_calibration(self):
@@ -234,6 +270,7 @@ class SchedulerTests(unittest.TestCase):
             plan_path.write_text(json.dumps({
                 "lineage": {
                     "hardware_profile_id": profile_id,
+                    "profile_binding_status": "runtime_captured",
                     "calibration_revision": revision_id,
                 }
             }), encoding="utf-8")
