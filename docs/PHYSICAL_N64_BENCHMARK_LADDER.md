@@ -162,6 +162,31 @@ A decision is only justified when both sides are present:
 1. **quality evidence** from host/model evaluation; and
 2. **physical efficiency evidence** from this ladder.
 
+## Progress and observability UX
+
+Long physical-console runs should make forward progress obvious without putting
+display or host-I/O work inside timed windows. The benchmark UI should evolve
+toward multiple complementary indicators:
+
+- case-level progress (Case N of M) for the bounded interactive suite;
+- sub-step progress for expensive multi-phase cases, including the current
+  engine, phase, segment, or transfer within a case;
+- bounded-work counters such as blocks 3/8, updates 64/128, or bytes
+  transferred versus the known total;
+- throughput-so-far where meaningful, while keeping the timing definition and
+  clock domain explicit;
+- elapsed-time updates at least once per minute for burn-in/endurance suites;
+- an ETA or remaining-work estimate only for deterministic bounded loops, never
+  for a suspected hang or an unbounded reliability run;
+- a compact liveness/heartbeat indicator that changes only after real benchmark
+  forward progress;
+- explicit STANDARD, DEFERRED, and BURN-IN labels so a long-tail
+  characterization case cannot look like an ordinary architecture sweep.
+
+Screen refresh, debug output, telemetry persistence, and host scraping must
+remain outside measured intervals. Any richer progress UI should be validated
+for timing perturbation before becoming the default.
+
 ## Current Tensor64 coverage
 
 - Stage 0: strong; SRAM telemetry, partial checkpoints, crash capsules, capture
