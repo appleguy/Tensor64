@@ -305,13 +305,49 @@ currently staged ROM through the configured SC64 boot path. By contrast,
 `sc64deployer reset` resets SummerCart64 state to its power-up state and is not
 a substitute for the N64 Reset button.
 
-Builds with `FALCON_DEV_RELAUNCH=1` service the SC64 AUX Ping/Halt/Reboot
-protocol at explicit decoder safe points. On Halt, Tensor64 pauses the PI ring,
-flushes telemetry, acknowledges the host only after quiescing, and then waits
-for Reboot. This supports `sc64deployer upload --reboot` once a supporting ROM
-is already running. Holding L+R+Z+Start on controller 1 at a safe point performs
-an intentional developer relaunch through IPL3 without uploading a new ROM.
-Neither mechanism should be triggered during a measurement interval.
+Hardware-development builds with `SC64_DEV_RELAUNCH=1` initialize the
+SummerCart64 AUX channel and register a libdragon CART interrupt handler.
+Ping/Halt/Reboot messages are acknowledged from the interrupt path, with Reboot
+entering the IPL3 warm-relaunch path directly. The interrupt handler deliberately
+does no telemetry formatting, allocation, filesystem work, or console rendering,
+so host control can remain reachable even when ordinary code is blocked waiting
+for PI. The older safe-point polling remains as a fallback. This supports
+`sc64deployer upload --reboot` once a supporting ROM is already running.
+
+Physical-hardware ROMs also install a minimal CPU exception handler and a startup
+recovery gate. Exceptions persist a version-2 crash capsule containing the
+complete libdragon register frame, PI register state, and telemetry sequences;
+the exception handler then enters a tiny AUX recovery loop and does not render a
+console or generate an on-target backtrace. A separate live checkpoint remains
+intact alongside the crash capsule. On the next boot, an incomplete run, crash
+capsule, or legacy probe journal triggers a 10-second evidence-recovery window.
+Tensor64 keeps AUX active during that window, writes a recovery acknowledgement,
+and on real SC64 hardware warm-relaunches automatically so one physical Reset
+can both expose the old SRAM and start the newly staged ROM. The acknowledgement
+fingerprints the recovered evidence so the warm relaunch does not loop forever.
+
+PI calibration additionally arms a one-shot R4300 timer watchdog around each
+issued raw PI DMA. A healthy transfer disarms the timer before it fires. If a
+DMA remains stuck for 1.5 seconds, the timer interrupt snapshots PI state into
+RDRAM, asserts PI reset/interrupt-clear, restores the boot-safe DOM1 timing, and
+returns. Normal context then persists a `PI_WATCHDOG` record and live error
+checkpoint. This is independent of the in-loop PI timeout; a pathological state
+that prevents the timer interrupt from running can still be recovered through
+the SC64 CART-interrupt Reboot path if that interrupt remains serviceable.
+
+For host work, `scripts/sc64_live.py` serializes access to the cart, prefers the
+SC64 libftdi transport, can start Ares before a physical upload (`upload --ares`),
+streams the low-frequency `T64LIVE` USB event channel, and can automatically
+download and symbolize SRAM when a recovery window is announced. It does not
+poll SRAM during timed benchmark intervals. Example:
+
+```sh
+python3 scripts/sc64_live.py upload \
+  dist/summercart64_payload/Tensor64-SC64-PI-Frontier-Lab-v1.12.z64 \
+  --ares --label pi-frontier-v112
+python3 scripts/sc64_live.py watch \
+  --elf dist/summercart64_payload/host-tools/Tensor64-SC64-PI-Frontier-Lab-v1.12.elf
+```
 
 The first physical fast-PI diagnostic on SC64A9NQ69 / firmware v2.20.2 latched
 LAT=2, PWD=9, PGS=7, RLS=3 and completed model load/initialization, but then
