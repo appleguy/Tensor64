@@ -193,6 +193,40 @@ The Ares template is explicitly emulator-only. A capture using alternate PI or
 RI/RDRAM settings must bind a different versioned profile dimension rather
 than mutating a global constant.
 
+## Phase 2: Timeloop v4 projection mapping inputs
+
+`tensor64_codesign.timeloop_adapter` extracts the real layer-0 gate projection
+contraction and writes Timeloop v4 problem, architecture, mapper, mapspace, and
+per-candidate constraint files. The command also writes a Tensor64 manifest with
+stable mapping/candidate IDs and an independent byte/resource ledger:
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.timeloop_adapter \
+  --pack data/falcon-h1-tiny-90m-g64.t64f \
+  --output-dir eval_outputs/falcon-gate-timeloop
+```
+
+The Timeloop problem uses `O × G × P × L`: each 16-bit packed weight word holds
+four uint4 codes, and `P × L` remains the exact 64-value group reduction. Its
+two int16 output planes describe the RSP's low/high halves for each int32 group
+dot. BF16 scale/bias metadata, dynamic activation quantization, group sums, the
+CPU affine epilogue, PI service, contention, and physical timing remain outside
+this contraction problem and are preserved in the Tensor64 manifest.
+
+The adapter checks exact T64F code/metadata bytes, contraction operation count,
+a projection RDRAM working set against the resource manifest, and the current
+vector kernel's 2,624-byte default DMEM allocation against its 4 KiB capacity.
+It emits distinct legal row-command mappings (including the current full-slab
+command) with stable IDs and transfer-byte counts. Linked RSP IMEM size and an
+actual Timeloop search remain explicit pending checks; generated inputs and
+analytical rankings do not establish physical N64 timing.
+
+The files follow the Timeloop v4 [problem](https://timeloop.csail.mit.edu/v4/input-formats/problem),
+[architecture](https://timeloop.csail.mit.edu/v4/input-formats/design/architecture),
+[constraints](https://timeloop.csail.mit.edu/v4/input-formats/design/constraints),
+[mapper](https://timeloop.csail.mit.edu/v4/input-formats/mapper), and
+[mapspace](https://timeloop.csail.mit.edu/v4/input-formats/mapspace) formats.
+
 ## Tests
 
 Run:

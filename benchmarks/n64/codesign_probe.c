@@ -824,19 +824,24 @@ static bool cs_moe_probe(bool burnin, uint32_t mode_begin, uint32_t mode_end,
         return false;
     }
 
-    uint8_t *buffer = malloc_uncached(CS_MOE_EXPERT_RECORD_BYTES);
+    uint8_t *buffer_storage = malloc_uncached(CS_MOE_EXPERT_RECORD_BYTES + 1u);
+    uint8_t *buffer = buffer_storage ? buffer_storage + (base & 1u) : NULL;
     int16_t *weights = malloc_uncached(
         CS_MOE_ROUTED_EXPERTS * CS_MOE_HIDDEN * sizeof(int16_t));
     int16_t *hidden = malloc_uncached(CS_MOE_HIDDEN * sizeof(int16_t));
     if (!buffer || !weights || !hidden) {
         t64_hwtelemetry_logf("MOE,status=allocation_failed,record_bytes=%u\n",
             (unsigned)CS_MOE_EXPERT_RECORD_BYTES);
-        if (buffer) free_uncached(buffer);
+        if (buffer_storage) free_uncached(buffer_storage);
         if (weights) free_uncached(weights);
         if (hidden) free_uncached(hidden);
         t64_hwtelemetry_logf("STATUS,moe_access,failed\n");
         return false;
     }
+
+    t64_hwtelemetry_logf(
+        "MOE_DMA_ALIGNMENT,pi_base=%08" PRIx32 ",pi_parity=%u,ram_parity=%u\n",
+        base, (unsigned)(base & 1u), (unsigned)((uintptr_t)buffer & 1u));
 
     bool ok = true;
     for (uint32_t mode_index = mode_begin; mode_index < mode_end; ++mode_index) {
@@ -941,7 +946,7 @@ static bool cs_moe_probe(bool burnin, uint32_t mode_begin, uint32_t mode_end,
             route_hash, data_hash, case_ok ? "passed" : "failed");
     }
 
-    free_uncached(buffer);
+    free_uncached(buffer_storage);
     free_uncached(weights);
     free_uncached(hidden);
     t64_hwtelemetry_logf("FOOTPRINT,moe,router_bytes=%u,expert_buffer_bytes=%u,"
