@@ -91,6 +91,7 @@ static uint8_t hw_log[HW_LOG_BYTES] __attribute__((aligned(16)));
 static uint32_t hw_log_len;
 static uint32_t hw_flush_sequence;
 static uint32_t hw_live_sequence;
+static uint32_t hw_watchdog_sequence;
 static bool hw_log_truncated;
 static bool hw_truncated_row_written;
 static volatile uint32_t hw_sink_u32;
@@ -195,6 +196,7 @@ void t64_hwtelemetry_init(void)
     hw_log_len = 0;
     hw_flush_sequence = 0;
     hw_live_sequence = 0;
+    hw_watchdog_sequence = 0;
     hw_log_truncated = false;
     hw_truncated_row_written = false;
 
@@ -209,7 +211,15 @@ void t64_hwtelemetry_init(void)
 
 void t64_hwtelemetry_heartbeat(void)
 {
+    /*
+     * The host watchdog consumes the normal SC64 debug stream passively.
+     * Renew only on explicit forward progress, never from a timer interrupt.
+     * Keep the message compact because a few long-running physical probes emit
+     * heartbeats between PI chunks.
+     */
+    debugf("T64WATCH,HEARTBEAT,seq=%" PRIu32 "\n", ++hw_watchdog_sequence);
 #if T64_SC64_DEV_RELAUNCH
+    /* Best-effort cart-side breadcrumb; host supervision does not rely on it. */
     sc64aux_progress();
 #endif
 }
