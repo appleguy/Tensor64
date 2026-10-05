@@ -71,7 +71,7 @@ static void journal_stage(t64_rdram_journal_stage_t stage,
     (void)t64_rdram_journal_write(&entry);
 }
 
-static void log_ri_error_phase(const char *phase)
+static uint32_t log_ri_error_phase(const char *phase)
 {
     t64_rdram_tuning_snapshot_t s;
     t64_rdram_capture_snapshot(&s);
@@ -80,6 +80,7 @@ static void log_ri_error_phase(const char *phase)
         phase, s.ri.rerror, t64_rdram_ri_error_status(),
         (unsigned)(s.ri.rerror & 1u),
         (unsigned)((s.ri.rerror >> 1) & 1u));
+    return s.ri.rerror;
 }
 
 static void log_snapshot(const t64_rdram_tuning_snapshot_t *s)
@@ -578,9 +579,13 @@ int main(void)
         "Captured post-IPL3 state");
 
 #if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
+    uint32_t error_diag_initial_raw = baseline.ri.rerror;
+    uint32_t error_diag_after_clear_raw = UINT32_MAX;
+    uint32_t error_diag_after_scratch_raw = UINT32_MAX;
+    uint32_t error_diag_after_pi_raw = UINT32_MAX;
     uint32_t error_before_clear = t64_rdram_ri_error_status();
     bool error_clear_ok = t64_rdram_ri_clear_errors();
-    log_ri_error_phase("after_clear");
+    error_diag_after_clear_raw = log_ri_error_phase("after_clear");
     debugf("T64RDRAM,RI_ERROR_CLEAR,before=%" PRIu32
         ",passed=%u,after=%" PRIu32 "\n",
         error_before_clear, error_clear_ok ? 1u : 0u,
@@ -621,7 +626,7 @@ int main(void)
     debugf("T64RDRAM,BASELINE,status=%s\n",
         baseline_ok ? "passed" : "failed");
 #if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
-    log_ri_error_phase("after_scratch");
+    error_diag_after_scratch_raw = log_ri_error_phase("after_scratch");
 #endif
 
     if (!baseline_ok) {
@@ -643,7 +648,7 @@ int main(void)
     debugf("T64RDRAM,PI_BASELINE,status=%s\n",
         baseline_pi_ok ? "passed" : "failed");
 #if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
-    log_ri_error_phase("after_pi");
+    error_diag_after_pi_raw = log_ri_error_phase("after_pi");
 #endif
     if (!baseline_pi_ok) {
         console_clear();
@@ -657,12 +662,22 @@ int main(void)
 #if T64_PROBE_ENABLE_RI_ERROR_DIAGNOSTIC
     uint32_t final_errors = t64_rdram_ri_error_status();
     bool diagnostic_ok = baseline_ok && baseline_pi_ok && final_errors == 0u;
+    uint32_t phase_pack =
+        (error_diag_after_clear_raw & 0xFFu) |
+        ((error_diag_after_scratch_raw & 0xFFu) << 8) |
+        ((error_diag_after_pi_raw & 0xFFu) << 16) |
+        ((final_errors & 0xFFu) << 24);
     journal_stage(T64_RDRAM_JOURNAL_DONE, baseline.ri.latency,
-        baseline.ri.latency, 0, 0, diagnostic_ok ? 1u : 0u, final_errors);
+        baseline.ri.latency, 0, 0, error_diag_initial_raw, phase_pack);
     debugf("T64RDRAM,RI_ERROR_DIAGNOSTIC,initial_raw=%08" PRIx32
-        ",final_defined=%" PRIu32 ",status=%s\n",
-        baseline.ri.rerror, final_errors,
-        diagnostic_ok ? "passed" : "failed");
+        ",after_clear_raw=%08" PRIx32
+        ",after_scratch_raw=%08" PRIx32
+        ",after_pi_raw=%08" PRIx32
+        ",final_defined=%" PRIu32 ",journal_pack=%08" PRIx32
+        ",status=%s\n",
+        error_diag_initial_raw, error_diag_after_clear_raw,
+        error_diag_after_scratch_raw, error_diag_after_pi_raw,
+        final_errors, phase_pack, diagnostic_ok ? "passed" : "failed");
     debugf("T64RDRAM,DONE,status=%s,mode=ri_error_diagnostic\n",
         diagnostic_ok ? "passed" : "failed");
 
