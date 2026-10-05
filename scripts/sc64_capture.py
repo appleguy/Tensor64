@@ -17,7 +17,8 @@ import subprocess
 import sys
 import zlib
 
-from sc64_capture_status import classify_extractor, classify_raw_sram
+from sc64_capture_status import (classify_extractor, classify_raw_sram,
+                                 rom_telemetry_association)
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 
@@ -414,6 +415,7 @@ def main() -> int:
                 "salvage_only": extraction_validation == "salvage-only",
             },
             "artifacts": artifacts,
+            "rom_telemetry_association": rom_telemetry_association("rom" in artifacts),
             "crash_symbolization": symbolization,
             "environment_files": environment_files,
             "payload_files": payload_files,

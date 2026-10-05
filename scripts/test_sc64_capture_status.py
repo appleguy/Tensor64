@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sc64_capture_status import classify_extractor, classify_raw_sram
+from sc64_capture_status import (classify_extractor, classify_raw_sram,
+                                 rom_telemetry_association)
 
 
 class CaptureStatusTests(unittest.TestCase):
@@ -37,6 +38,18 @@ class CaptureStatusTests(unittest.TestCase):
         self.assertEqual(classify_extractor(3, "salvage-only"), "salvage-only")
         self.assertEqual(classify_extractor(2, "usage error"), "extractor-error-2")
         self.assertEqual(classify_extractor(0, "other validated output"), "validated-unknown")
+
+    def test_rom_binding_is_explicitly_unverified(self) -> None:
+        supplied = rom_telemetry_association(True)
+        self.assertTrue(supplied["rom_supplied"])
+        self.assertFalse(supplied["verified"])
+        self.assertEqual(supplied["status"], "user-supplied-unverified")
+        self.assertIn("does not contain a ROM build fingerprint", supplied["note"])
+
+        missing = rom_telemetry_association(False)
+        self.assertEqual(missing["status"], "not-supplied")
+        self.assertFalse(missing["verified"])
+
 
 
 if __name__ == "__main__":

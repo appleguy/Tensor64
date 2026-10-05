@@ -20,7 +20,8 @@ import subprocess
 import sys
 from typing import Any
 
-from sc64_capture_status import classify_extractor, classify_raw_sram
+from sc64_capture_status import (classify_extractor, classify_raw_sram,
+                                 rom_telemetry_association)
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -552,6 +553,7 @@ def cmd_capture(args: argparse.Namespace) -> int:
         "telemetry_sha256": digest(telemetry),
         "rom_path": str(rom) if rom else None,
         "rom_sha256": digest(rom) if rom and rom.exists() else None,
+        "rom_telemetry_association": rom_telemetry_association(rom is not None),
         "elf_path": str(elf) if elf else None,
         "extractor_stderr": ex.stderr,
         "telemetry_validation": validation,

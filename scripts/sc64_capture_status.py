@@ -28,3 +28,25 @@ def classify_extractor(returncode: int | None, stderr: str = "") -> str:
     if "validated T64HW02 partial checkpoint" in stderr:
         return "validated-partial"
     return "validated-unknown"
+
+
+def rom_telemetry_association(rom_supplied: bool) -> dict[str, object]:
+    """Describe what the bundle can actually prove about a supplied ROM."""
+    if not rom_supplied:
+        return {
+            "rom_supplied": False,
+            "verified": False,
+            "method": None,
+            "status": "not-supplied",
+        }
+    return {
+        "rom_supplied": True,
+        "verified": False,
+        "method": None,
+        "status": "user-supplied-unverified",
+        "note": (
+            "The retained ROM hash proves bundle-copy identity only; current "
+            "telemetry does not contain a ROM build fingerprint that binds the "
+            "captured SRAM to that exact image."
+        ),
+    }
