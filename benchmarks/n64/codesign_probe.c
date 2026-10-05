@@ -21,6 +21,7 @@
 #define CS_RSP_REPEATS 5u
 #define CS_CONVERT_REPEATS 5u
 #define CS_TOTAL_CASES 38u
+#define CS_WATCHDOG_UPDATE_INTERVAL 16u
 
 static const uint32_t cs_updates[CS_UPDATE_CASES] = {1u, 64u, 256u, 1024u};
 
@@ -264,20 +265,33 @@ static bool cs_recurrent_probe(bool expansion_pak)
         memcpy(oracle16, initial16, state16_bytes);
         memset(dots16, 0, CS_MAMBA_ROWS * sizeof(int32_t));
         memset(oracle_dots16, 0, CS_MAMBA_ROWS * sizeof(int32_t));
-        uint32_t start = TICKS_READ();
+        uint64_t rsp_ticks = 0u;
+        uint32_t segment_start = TICKS_READ();
         for (uint32_t i = 0; i < updates; ++i) {
             mamba_scan_submit(rsp16, bc16, rc, dots16, CS_MAMBA_ROWS);
             rspq_wait();
+            if (((i + 1u) % CS_WATCHDOG_UPDATE_INTERVAL) == 0u ||
+                i + 1u == updates) {
+                rsp_ticks += (uint32_t)(TICKS_READ() - segment_start);
+                t64_hwtelemetry_heartbeat();
+                segment_start = TICKS_READ();
+            }
         }
-        uint32_t rsp_ticks = TICKS_READ() - start;
 
         uint32_t overflow16 = 0;
         uint32_t saturation16 = 0;
-        start = TICKS_READ();
-        for (uint32_t i = 0; i < updates; ++i)
+        uint64_t oracle_ticks16 = 0u;
+        segment_start = TICKS_READ();
+        for (uint32_t i = 0; i < updates; ++i) {
             saturation16 += cs_recurrent_i16_oracle(oracle16, bc16, rc,
                 oracle_dots16, CS_MAMBA_ROWS, &overflow16);
-        uint32_t oracle_ticks16 = TICKS_READ() - start;
+            if (((i + 1u) % CS_WATCHDOG_UPDATE_INTERVAL) == 0u ||
+                i + 1u == updates) {
+                oracle_ticks16 += (uint32_t)(TICKS_READ() - segment_start);
+                t64_hwtelemetry_heartbeat();
+                segment_start = TICKS_READ();
+            }
+        }
         uint32_t state_mismatches16 = cs_compare_i16(rsp16, oracle16, state_elements);
         uint32_t dot_mismatches16 = cs_compare_i32(dots16, oracle_dots16, CS_MAMBA_ROWS);
         uint32_t checksum16 = cs_recurrent_checksum(rsp16, state16_bytes,
@@ -286,14 +300,13 @@ static bool cs_recurrent_probe(bool expansion_pak)
         t64_hwtelemetry_logf("RECURRENT,format=int16_q15,engine=RSP,rows=%" PRIu32 ","
             "width=%" PRIu32 ",updates=%" PRIu32 ",state_bytes=%" PRIu32 ","
             "bytes_read_per_update=%" PRIu32 ",bytes_written_per_update=%" PRIu32 ","
-            "ticks_total=%" PRIu32 ",ticks_per_update=%" PRIu32 ","
-            "ticks_per_row_update_x1000=%" PRIu32 ",oracle_ticks=%" PRIu32 ","
+            "ticks_total=%" PRIu64 ",ticks_per_update=%" PRIu64 ","
+            "ticks_per_row_update_x1000=%" PRIu64 ",oracle_ticks=%" PRIu64 ","
             "oracle_state_mismatches=%" PRIu32 ",oracle_dot_mismatches=%" PRIu32 ","
             "dot_overflows=%" PRIu32 ",saturation_events=%" PRIu32 ",checksum=%08" PRIx32 "\n",
             CS_MAMBA_ROWS, CS_MAMBA_WIDTH, updates, state16_bytes,
             reads16, writes16, rsp_ticks, rsp_ticks / updates,
-            (uint32_t)(((uint64_t)rsp_ticks * 1000u) /
-                ((uint64_t)updates * CS_MAMBA_ROWS)),
+            (rsp_ticks * 1000u) / ((uint64_t)updates * CS_MAMBA_ROWS),
             oracle_ticks16, state_mismatches16, dot_mismatches16,
             overflow16, saturation16, checksum16);
 
@@ -302,19 +315,33 @@ static bool cs_recurrent_probe(bool expansion_pak)
         memset(dots8, 0, CS_MAMBA_ROWS * sizeof(int32_t));
         memset(oracle_dots8, 0, CS_MAMBA_ROWS * sizeof(int32_t));
         uint32_t saturations8_fast = 0;
-        start = TICKS_READ();
-        for (uint32_t i = 0; i < updates; ++i)
+        uint64_t ticks8 = 0u;
+        segment_start = TICKS_READ();
+        for (uint32_t i = 0; i < updates; ++i) {
             saturations8_fast += cs_recurrent_i8_update(work8, bc8, rc,
                 dots8, CS_MAMBA_ROWS);
-        uint32_t ticks8 = TICKS_READ() - start;
+            if (((i + 1u) % CS_WATCHDOG_UPDATE_INTERVAL) == 0u ||
+                i + 1u == updates) {
+                ticks8 += (uint32_t)(TICKS_READ() - segment_start);
+                t64_hwtelemetry_heartbeat();
+                segment_start = TICKS_READ();
+            }
+        }
 
         uint32_t overflow8 = 0;
         uint32_t saturation8 = 0;
-        start = TICKS_READ();
-        for (uint32_t i = 0; i < updates; ++i)
+        uint64_t oracle_ticks8 = 0u;
+        segment_start = TICKS_READ();
+        for (uint32_t i = 0; i < updates; ++i) {
             saturation8 += cs_recurrent_i8_oracle(oracle8, bc8, rc,
                 oracle_dots8, CS_MAMBA_ROWS, &overflow8);
-        uint32_t oracle_ticks8 = TICKS_READ() - start;
+            if (((i + 1u) % CS_WATCHDOG_UPDATE_INTERVAL) == 0u ||
+                i + 1u == updates) {
+                oracle_ticks8 += (uint32_t)(TICKS_READ() - segment_start);
+                t64_hwtelemetry_heartbeat();
+                segment_start = TICKS_READ();
+            }
+        }
         uint32_t state_mismatches8 = cs_compare_i8(work8, oracle8, state_elements);
         uint32_t dot_mismatches8 = cs_compare_i32(dots8, oracle_dots8, CS_MAMBA_ROWS);
         uint32_t max_state_error = 0;
@@ -338,15 +365,14 @@ static bool cs_recurrent_probe(bool expansion_pak)
         t64_hwtelemetry_logf("RECURRENT,format=int8_q7,engine=VR4300_C,rows=%" PRIu32 ","
             "width=%" PRIu32 ",updates=%" PRIu32 ",state_bytes=%" PRIu32 ","
             "bytes_read_per_update=%" PRIu32 ",bytes_written_per_update=%" PRIu32 ","
-            "ticks_total=%" PRIu32 ",ticks_per_update=%" PRIu32 ","
-            "ticks_per_row_update_x1000=%" PRIu32 ",oracle_ticks=%" PRIu32 ","
+            "ticks_total=%" PRIu64 ",ticks_per_update=%" PRIu64 ","
+            "ticks_per_row_update_x1000=%" PRIu64 ",oracle_ticks=%" PRIu64 ","
             "oracle_state_mismatches=%" PRIu32 ",oracle_dot_mismatches=%" PRIu32 ","
             "dot_overflows=%" PRIu32 ",saturation_events=%" PRIu32 ","
             "max_state_error_q15=%" PRIu32 ",max_dot_error_q30=%" PRIu64 ",checksum=%08" PRIx32 "\n",
             CS_MAMBA_ROWS, CS_MAMBA_WIDTH, updates, state8_bytes,
             reads8, writes8, ticks8, ticks8 / updates,
-            (uint32_t)(((uint64_t)ticks8 * 1000u) /
-                ((uint64_t)updates * CS_MAMBA_ROWS)),
+            (ticks8 * 1000u) / ((uint64_t)updates * CS_MAMBA_ROWS),
             oracle_ticks8, state_mismatches8, dot_mismatches8,
             overflow8, saturation8, max_state_error, max_dot_error, checksum8);
     }
