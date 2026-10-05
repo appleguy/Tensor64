@@ -336,7 +336,12 @@ bool t64_rdram_ri_clear_errors(void)
 #if !T64_RDRAM_TUNING_ALLOW_ERROR_CLEAR
     return false;
 #else
-    T64_MMIO32(T64_RI_WERROR_ADDR) = 0u;
+    /*
+     * Nintendo's header says any write clears RI_RERROR. Physical retail
+     * hardware did not clear on a zero write, while a contemporary register
+     * description models bit 0 as the clear strobe. Drive bit 0 explicitly.
+     */
+    T64_MMIO32(T64_RI_WERROR_ADDR) = 1u;
     return t64_rdram_ri_error_status() == 0u;
 #endif
 }
