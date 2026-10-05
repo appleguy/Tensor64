@@ -23,15 +23,15 @@
 #define CS_TOTAL_CASES 38u
 #define CS_WATCHDOG_UPDATE_INTERVAL 16u
 #define CS_MOE_STANDARD_BLOCKS 1u
+#define CS_MOE_STANDARD_SAMPLE_BYTES (16u * 1024u)
 #define CS_BURNIN_RECURRENT_UPDATES 1024u
 #define CS_BURNIN_PROGRESS_SECONDS 60u
 #define CS_FAST_RECURRENT_CASES 3u
 #define CS_PACK_FIRST_CASE 4u
-#define CS_FAST_MOE_FIRST_CASE 10u
-#define CS_ATTENTION_FIRST_CASE 13u
-#define CS_STAGE4_FIRST_CASE 21u
-#define CS_DEFERRED_RECURRENT_CASE 37u
-#define CS_DEFERRED_MOE_CASE 38u
+#define CS_ATTENTION_FIRST_CASE 10u
+#define CS_STAGE4_FIRST_CASE 18u
+#define CS_DEFERRED_RECURRENT_CASE 34u
+#define CS_DEFERRED_MOE_FIRST_CASE 35u
 
 #ifndef T64_MODEL_CODESIGN_BURNIN
 #define T64_MODEL_CODESIGN_BURNIN 0
@@ -893,7 +893,9 @@ static bool cs_moe_probe(bool burnin, uint32_t mode_begin, uint32_t mode_end,
 
             for (uint32_t i = 0; i < count; ++i) {
                 uint32_t offset = experts[i] * CS_MOE_EXPERT_RECORD_BYTES;
-                uint32_t remaining = CS_MOE_EXPERT_RECORD_BYTES;
+                uint32_t transfer_bytes = burnin ?
+                    CS_MOE_EXPERT_RECORD_BYTES : CS_MOE_STANDARD_SAMPLE_BYTES;
+                uint32_t remaining = transfer_bytes;
                 uint32_t record_offset = 0u;
                 while (remaining) {
                     uint32_t chunk = remaining < CS_MOE_DMA_CHUNK_BYTES ?
@@ -918,30 +920,32 @@ static bool cs_moe_probe(bool burnin, uint32_t mode_begin, uint32_t mode_end,
                     t64_hwtelemetry_heartbeat();
                 }
                 data_hash = burnin ?
-                    cs_hash_bytes(buffer, CS_MOE_EXPERT_RECORD_BYTES, data_hash) :
-                    cs_hash_sparse(buffer, CS_MOE_EXPERT_RECORD_BYTES, data_hash);
+                    cs_hash_bytes(buffer, transfer_bytes, data_hash) :
+                    cs_hash_sparse(buffer, transfer_bytes, data_hash);
             }
             case_wall_ticks += (uint32_t)(TICKS_READ() - block_start);
         }
         uint32_t wall_ticks = (uint32_t)case_wall_ticks;
         uint32_t expected_reads_per_block =
             mode == CS_MOE_SHARED_STREAMED_TOP1 || mode == CS_MOE_TOP2 ? 2u : 1u;
+        uint32_t bytes_per_expert = burnin ?
+            CS_MOE_EXPERT_RECORD_BYTES : CS_MOE_STANDARD_SAMPLE_BYTES;
         uint64_t expected_bytes =
-            (uint64_t)block_count * expected_reads_per_block * CS_MOE_EXPERT_RECORD_BYTES;
+            (uint64_t)block_count * expected_reads_per_block * bytes_per_expert;
         bool case_ok = issued_bytes == expected_bytes;
         ok &= case_ok;
         t64_hwtelemetry_logf("MOE,suite=%s,mode=%s,blocks=%u,block_selection=%s,hash_kind=%s,router_hidden=%u,routed_experts=%u,"
-            "expert_record_bytes=%u,issued_bytes=%" PRIu64 ",router_ticks=%" PRIu64
+            "expert_record_bytes=%u,bytes_per_expert_sampled=%u,issued_bytes=%" PRIu64 ",router_ticks=%" PRIu64
             ",pi_ticks=%" PRIu64 ",wall_ticks=%" PRIu32
             ",route0=%" PRIu32 ",route1=%" PRIu32 ",route2=%" PRIu32
             ",route3=%" PRIu32 ",route_hash=%08" PRIx32 ",data_hash=%08" PRIx32
             ",status=%s\n",
             burnin ? "burnin" : "standard", cs_moe_mode_name(mode),
-            (unsigned)block_count, burnin ? "0_through_15" : "0_1_4_9",
+            (unsigned)block_count, burnin ? "0_through_15" : "0",
             burnin ? "full_fnv1a32" : "sparse64_fnv1a32",
             (unsigned)CS_MOE_HIDDEN,
             (unsigned)CS_MOE_ROUTED_EXPERTS, (unsigned)CS_MOE_EXPERT_RECORD_BYTES,
-            issued_bytes, router_ticks, pi_ticks, wall_ticks,
+            (unsigned)bytes_per_expert, issued_bytes, router_ticks, pi_ticks, wall_ticks,
             route_hist[0], route_hist[1], route_hist[2], route_hist[3],
             route_hash, data_hash, case_ok ? "passed" : "failed");
     }
@@ -1771,25 +1775,27 @@ bool t64_codesign_probe_run(bool expansion_pak)
         (uint32_t)TICKS_PER_SECOND, get_memory_size(), (unsigned)expansion_pak,
         __VERSION__, (unsigned)T64_MODEL_CODESIGN_BURNIN);
     t64_hwtelemetry_logf("NOTE,recurrent=i16_q15_RSP_vs_i8_q7_VR4300_C;N=64;rows=768;"
-        "standard_updates=1,16,64,128;128_update_case_runs_at_case_37;1024_update_stability_is_burnin_only;"
+        "standard_updates=1,16,64,128;128_update_case_runs_at_case_34;1024_update_stability_is_burnin_only;"
         "state_traffic_is_theoretical_payload_bytes\n");
-    t64_hwtelemetry_logf("NOTE,moe_standard_blocks=0,1,4,9_cover_all_four_top1_routes;"
-        "full_16_block_route_distribution_is_burnin_only\n");
+    t64_hwtelemetry_logf(
+        "NOTE,moe_standard_block=0;bytes_per_expert_sampled=%u;"
+        "all_moe_modes_run_at_cases_35_to_38;"
+        "full_expert_records_and_16_block_route_distribution_are_burnin_only\n",
+        (unsigned)CS_MOE_STANDARD_SAMPLE_BYTES);
     t64_hwtelemetry_logf("NOTE,packed=i2_signed_twos_complement[-2,1],"
         "ternary=5_base3_trits_per_byte, i4=signed_row_scaled[-7,7];"
         "outputs_are_Q13_integer_units;RSP_timing_includes_submit_and_wait\n");
     bool recurrent_fast_ok = cs_recurrent_probe(
         expansion_pak, 0u, CS_FAST_RECURRENT_CASES, 1u);
     bool packed_ok = cs_packed_probe();
-    bool moe_fast_ok = cs_moe_probe(
-        false, 1u, CS_MOE_CASES, CS_FAST_MOE_FIRST_CASE);
     bool attention_ok = cs_attention_probe();
     bool architecture_ok = cs_architecture_motif_probe();
     bool recurrent_tail_ok = cs_recurrent_probe(
         expansion_pak, CS_FAST_RECURRENT_CASES, CS_UPDATE_CASES,
         CS_DEFERRED_RECURRENT_CASE);
-    bool moe_tail_ok = cs_moe_probe(false, 0u, 1u, CS_DEFERRED_MOE_CASE);
-    bool ok = recurrent_fast_ok && packed_ok && moe_fast_ok && attention_ok &&
+    bool moe_tail_ok = cs_moe_probe(
+        false, 0u, CS_MOE_CASES, CS_DEFERRED_MOE_FIRST_CASE);
+    bool ok = recurrent_fast_ok && packed_ok && attention_ok &&
         architecture_ok && recurrent_tail_ok && moe_tail_ok;
     t64_hwtelemetry_logf("STATUS,codesign_probe_standard,%s\n",
         ok ? "passed" : "failed");
