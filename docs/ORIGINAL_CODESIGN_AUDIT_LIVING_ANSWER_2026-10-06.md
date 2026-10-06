@@ -215,13 +215,19 @@ The current program should not spend time discovering a faster Falcon-only sched
 
 The simulator must first correct primitive boundaries and overlap semantics; otherwise schedule search risks optimizing modeling artifacts.
 
+### One physically demonstrated schedule-class win: multi-position weight reuse
+
+The physical Falcon reference provides a useful architecture-independent example even though Falcon optimization is paused. Its 14-position prefill consumed about one full model stream (51,240,960 PI bytes total) while computing all 14 positions, rather than streaming that payload once per position. The measured prefill wall interval was 1,240,450,885 Count ticks, or about 88.60M ticks / 1.890 nominal seconds per position when amortized across 14 positions. PI traffic amortizes to only about **3.66 MB per position**, versus ~51.24 MB for the historical single-position decode step.
+
+This does **not** mean ordinary autoregressive decode can batch unknown future tokens. It does establish that weight reuse can move the machine into a very different resource regime when the model/execution algorithm exposes multiple known positions or candidates at once. For N64-native model design, this makes multi-token verification, speculative/draft structures, block/recurrent updates, or other forms that create reusable-weight work worth evaluating as architecture variables rather than mere runtime tricks.
+
 Useful generalized schedule dimensions include:
 
 - cartridge prefetch distance and slab size;
 - CPU/RSP ownership boundaries;
 - double-buffer depth;
 - SP-DMA ordering;
-- batching / multi-position weight reuse;
+- batching / multi-position weight reuse and the algorithmic mechanism that makes positions available;
 - recurrent-state residency;
 - vocabulary-head placement and access strategy;
 - conditional/random versus sequential weight fetch.
@@ -360,5 +366,6 @@ This comparison should remain explicitly qualified by the repository's current c
 - Source-audited the RSP GEMV structure and narrowed the claim: efficient DMA-overlapped tiling is established, but proximity to a pure RSP compute roofline is not.
 - Quantified the independent historical PI lower bound: 51,240,960 PI bytes at the ~11.982 MB/s physical frontier implies ~200.46M nominal Count ticks versus 216.23M observed, about 92.7% of wall time.
 - Refined the nonlinearity assessment from physical samples: rev3 PI size scaling is nearly linear on its tested path; RSP has a clear first-sample state effect; small SP DMA is fixed/startup dominated but alignment effects remain unmeasured.
+- Added physical evidence for the generalized schedule question: 14-position prefill amortized one ~51.24 MB weight stream to ~3.66 MB PI traffic per position, demonstrating the value of architectures that expose safe weight reuse.
 - Recorded direct physical rev3 primitive evidence and canonical PI-frontier evidence.
 - Reframed Falcon-only scheduling questions into reusable N64 co-design questions, consistent with the current program status.
