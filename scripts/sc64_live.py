@@ -52,6 +52,7 @@ AUX_COUNT = 0xFF000003
 AUX_PROGRESS_BASE = 0x5436F000
 AUX_PROGRESS_MASK = 0xFFFFF000
 AUX_PROGRESS_SEQ_MASK = 0x00000FFF
+NOMINAL_COUNT_TICKS_PER_SECOND = 46_875_000.0
 AUX_PROGRESS_DONE = 0x5436E001
 AUX_PROGRESS_INCOMPLETE = 0x5436E002
 AUX_NAMES = {
@@ -358,15 +359,42 @@ def fit_count_calibration(samples: list[dict[str, int]]) -> dict[str, object]:
     count_delta = counts[-1] - counts[0]
     lower = count_delta * 1_000_000_000.0 / max_span_ns
     upper = count_delta * 1_000_000_000.0 / min_span_ns
+    max_residual = max(abs(v) for v in residuals)
+    nominal_ppm = (
+        (slope / NOMINAL_COUNT_TICKS_PER_SECOND) - 1.0
+    ) * 1_000_000.0
+    uncertainty_ppm = (
+        (upper - lower) / slope * 1_000_000.0
+        if slope > 0.0 else float("inf")
+    )
+    residual_fraction_ppm = (
+        max_residual / count_delta * 1_000_000.0
+        if count_delta > 0 else float("inf")
+    )
+    quality_reasons = []
+    if host_span_ns < 5_000_000_000:
+        quality_reasons.append("host_span_under_5s")
+    if max(rtts) > 50_000_000:
+        quality_reasons.append("aux_rtt_over_50ms")
+    if uncertainty_ppm > 5_000.0:
+        quality_reasons.append("endpoint_uncertainty_over_5000ppm")
+    if residual_fraction_ppm > 1_000.0:
+        quality_reasons.append("fit_residual_over_1000ppm_of_count_span")
     return {
         "ticks_per_second_estimate": slope,
         "ticks_per_second_lower_bound": lower,
         "ticks_per_second_upper_bound": upper,
+        "nominal_ticks_per_second": NOMINAL_COUNT_TICKS_PER_SECOND,
+        "estimate_ppm_from_nominal": nominal_ppm,
+        "uncertainty_width_ppm": uncertainty_ppm,
+        "max_fit_residual_fraction_ppm": residual_fraction_ppm,
+        "accepted_for_seconds_conversion": not quality_reasons,
+        "quality_reasons": quality_reasons,
         "host_span_ns": host_span_ns,
         "endpoint_uncertainty_ns": endpoint_uncertainty_ns,
         "max_aux_rtt_ns": max(rtts),
         "mean_aux_rtt_ns": sum(rtts) / len(rtts),
-        "max_fit_residual_ticks": max(abs(v) for v in residuals),
+        "max_fit_residual_ticks": max_residual,
         "unwrapped_count_delta": count_delta,
         "unwrapped_counts": counts,
         "host_midpoint_ns": mids,
@@ -937,6 +965,16 @@ def cmd_count_calibrate(args: argparse.Namespace) -> int:
         f"{float(fit['ticks_per_second_lower_bound']):.6f},"
         f"{float(fit['ticks_per_second_upper_bound']):.6f}"
     )
+    print(
+        "estimate_ppm_from_nominal="
+        f"{float(fit['estimate_ppm_from_nominal']):.3f}"
+    )
+    print(
+        "calibration_quality="
+        f"{'accepted' if fit['accepted_for_seconds_conversion'] else 'rejected'}"
+    )
+    if fit["quality_reasons"]:
+        print("quality_reasons=" + ",".join(fit["quality_reasons"]))
     print(f"output={output}")
     return 0
 
