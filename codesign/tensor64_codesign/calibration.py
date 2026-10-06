@@ -56,10 +56,7 @@ EVENT_WORK_BOUNDARIES = {
         "rsp_vector_dot_compute_only",
     },
     "SP_DMA_GROUP_DOT_TO_RDRAM": {"sp_dma_transfer"},
-    "CPU_RSP_WAIT_AND_INVALIDATE": {
-        "pending_rsp_wait_plus_invalidate",
-        "drained_rsp_wait_plus_invalidate",
-    },
+    "CPU_RSP_WAIT_AND_INVALIDATE": {"drained_rsp_wait_plus_invalidate"},
     "CPU_AFFINE_EPILOGUE": {"cpu_affine_epilogue"},
 }
 
