@@ -17,6 +17,17 @@ The highest-priority work is now:
 
 See `docs/CURRENT_PROGRAM_STATUS.md` for the authoritative current phase, evidence priorities, and near-term decision loop. See `docs/PHYSICAL_N64_BENCHMARK_LADDER.md` for the physical measurement program.
 
+## Pick a portfolio lane before starting
+
+Before taking an unassigned task, read [`docs/PORTFOLIO_LANES.md`](docs/PORTFOLIO_LANES.md) and choose one primary lane for the working session:
+
+- **H — Hardware & Execution**
+- **C — Co-design & Validation**
+- **M — Models & Quality**
+- **X — Agent & Project Systems**
+
+The portfolio lane is a coarse ownership/routing choice; the Uxx work units in `docs/CODESIGN_EXECUTION_CURSOR.md` remain the dependency and serialization authority. Report the chosen lane in the first user-visible work update and avoid opportunistic lane-hopping unless a small cross-lane edit is required to finish the current increment.
+
 Falcon-H1-90M historical work and optimization ideas are retained as reference evidence. Do not interpret old Falcon handoffs or the former ~1.0 s/token Falcon target as the current project objective.
 
 ## Authoritative repository state and operating rules
