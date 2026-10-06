@@ -16,6 +16,7 @@ ID_KINDS = frozenset({
     "layout",
     "kernel",
     "candidate",
+    "model_candidate",
     "mapping",
     "plan",
     "plan_node",
