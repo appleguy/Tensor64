@@ -38,6 +38,7 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   PI_FRONTIER_MIN_PWD=7 \
   PI_FRONTIER_MIN_PGS=15 \
   PI_FRONTIER_MIN_RLS=1 \
+  PI_FRONTIER_MIN_IMPROVEMENT_PPM=1000 \
   SC64_DEV_RELAUNCH=1 \
   BENCH_PI_LAT=5 \
   BENCH_PI_PWD=7 \
@@ -98,6 +99,7 @@ manifest.write_text(
     "pi_frontier_min_pwd=7\n"
     "pi_frontier_min_pgs=15\n"
     "pi_frontier_min_rls=1\n"
+    "pi_frontier_min_improvement_ppm=1000\n"
     "boot_and_restore_pi=5/7/15/1\n"
     "research_constraint_canaries=enabled\n"
     "sc64_dev_relaunch=1 (AUX control only; no host AUX traffic during timed measurements)\n"
