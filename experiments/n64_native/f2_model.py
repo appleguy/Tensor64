@@ -14,6 +14,10 @@ import mlx.core as mx
 import mlx.nn as nn
 from mlx.utils import tree_flatten
 
+from f2_dense_quant import (
+    fake_quantize_activation_observed,
+    fake_quantized_linear_observed,
+)
 from f2_fake_quant import fake_quantize_recurrent_update, fake_quantize_sigmoid_q15
 
 
@@ -44,6 +48,30 @@ def _init_linear(layer: nn.Linear, std: float = 0.02) -> nn.Linear:
         layer.bias = mx.zeros_like(layer.bias)
     return layer
 
+
+
+
+def _linear_forward(
+    layer: nn.Linear,
+    x: mx.array,
+    bits: int,
+    numeric_mode: str,
+    *,
+    requantize_output: bool = True,
+) -> mx.array:
+    if numeric_mode != "dense_contract":
+        return layer(x)
+    y = fake_quantized_linear_observed(
+        x,
+        layer.weight,
+        bits,
+        requantize_output=False,
+    )
+    if "bias" in layer:
+        y = y + layer.bias
+    if requantize_output:
+        y = fake_quantize_activation_observed(y)
+    return y
 
 def _apply_rope(x: mx.array, positions: mx.array, head_dim: int) -> mx.array:
     inv_freq = mx.exp(
@@ -172,12 +200,23 @@ class F2RecurrentMixer(nn.Module):
 class F2SwiGLU(nn.Module):
     def __init__(self, cfg: F2Config):
         super().__init__()
+        self.cfg = cfg
         self.gate = _init_linear(nn.Linear(cfg.dim, cfg.ffn_dim, bias=False))
         self.up = _init_linear(nn.Linear(cfg.dim, cfg.ffn_dim, bias=False))
         self.down = _init_linear(nn.Linear(cfg.ffn_dim, cfg.dim, bias=False))
 
     def __call__(self, x: mx.array) -> mx.array:
-        return self.down(nn.silu(self.gate(x)) * self.up(x))
+        gate = _linear_forward(self.gate, x, 2, self.cfg.numeric_mode)
+        up = _linear_forward(self.up, x, 2, self.cfg.numeric_mode)
+        product = nn.silu(gate) * up
+        if self.cfg.numeric_mode == "dense_contract":
+            product = fake_quantize_activation_observed(product)
+        return _linear_forward(
+            self.down,
+            product,
+            2,
+            self.cfg.numeric_mode,
+        )
 
 
 class F2Block(nn.Module):
