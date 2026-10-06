@@ -111,13 +111,19 @@ class F2Attention(nn.Module):
     def __call__(self, x: mx.array) -> mx.array:
         batch, length, _ = x.shape
         cfg = self.cfg
-        q = self.q_proj(x).reshape(
+        q = _linear_forward(
+            self.q_proj, x, 4, cfg.numeric_mode
+        ).reshape(
             batch, length, cfg.query_heads, cfg.head_dim
         ).transpose(0, 2, 1, 3)
-        k = self.k_proj(x).reshape(
+        k = _linear_forward(
+            self.k_proj, x, 4, cfg.numeric_mode
+        ).reshape(
             batch, length, cfg.kv_heads, cfg.head_dim
         ).transpose(0, 2, 1, 3)
-        v = self.v_proj(x).reshape(
+        v = _linear_forward(
+            self.v_proj, x, 4, cfg.numeric_mode
+        ).reshape(
             batch, length, cfg.kv_heads, cfg.head_dim
         ).transpose(0, 2, 1, 3)
         positions = mx.arange(length)
@@ -132,7 +138,12 @@ class F2Attention(nn.Module):
         )
         probs = mx.softmax(scores + causal[None, None, :, :], axis=-1)
         mixed = mx.matmul(probs, v).transpose(0, 2, 1, 3)
-        return self.out_proj(mixed.reshape(batch, length, cfg.dim))
+        return _linear_forward(
+            self.out_proj,
+            mixed.reshape(batch, length, cfg.dim),
+            4,
+            cfg.numeric_mode,
+        )
 
 
 class F2RecurrentMixer(nn.Module):

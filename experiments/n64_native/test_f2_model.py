@@ -4,7 +4,14 @@ import unittest
 
 import mlx.core as mx
 
-from f2_model import F2Config, F2LM, F2RecurrentMixer, F2SwiGLU, parameter_count
+from f2_model import (
+    F2Attention,
+    F2Config,
+    F2LM,
+    F2RecurrentMixer,
+    F2SwiGLU,
+    parameter_count,
+)
 
 
 class F2ModelTests(unittest.TestCase):
@@ -40,6 +47,32 @@ class F2ModelTests(unittest.TestCase):
 
 
 
+
+
+
+    def test_dense_contract_attention_projections_execute(self):
+        cfg = F2Config(
+            dim=8,
+            ffn_dim=8,
+            recurrent_dim=8,
+            query_heads=1,
+            kv_heads=1,
+            head_dim=8,
+            numeric_mode="dense_contract",
+        )
+        mx.random.seed(7)
+        attention = F2Attention(cfg)
+        x = mx.zeros((1, 2, 8), dtype=mx.float32)
+        output = attention(x)
+        mx.eval(output)
+        self.assertEqual(output.shape, x.shape)
+
+        def objective(value):
+            return mx.sum(attention(value))
+
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
 
     def test_dense_contract_recurrent_projections_execute(self):
         cfg = F2Config(
