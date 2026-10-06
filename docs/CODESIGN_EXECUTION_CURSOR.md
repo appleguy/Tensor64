@@ -108,9 +108,12 @@ The first matched budget used 128 training tokens/run, context 32, four optimize
 Decision: this is sufficient evidence that the fully integrated F2 numeric path trains stably at a tiny budget, so F2 is not rejected on immediate numerical/training grounds. It is not enough data to compare language quality or justify a larger F2 spend. Park F2 at this checkpoint and move the next substantial Lane M effort to S4/F1 transfer/topology, which has the stronger quality-preservation hypothesis. Revisit a larger matched F2 sweep only after F1 establishes a comparable topology/transfer baseline or new evidence specifically requires it.
 
 ### S4 / U24-F1 — F1 transfer/topology pilot
+Status: IN PROGRESS 2026-10-06.
 Can proceed independently of S1-S3 once files do not collide.
 
-F1 remains the architecture-study lead because it has the strongest transfer path. First build an exact topology/parameter-count reference and provenance contract; do not claim candidate-quality evidence until F1 target numerics are represented.
+F1 remains the architecture-study lead because it has the strongest transfer path. The first unit now has an exact float topology/parameter-ledger reference: 12 width-512 parallel attention+Mamba layers, Mamba inner 512/state 32, FFN 512, 8Q/2KV attention, independent rank-128 head, and the manifest's structural small-parameter bucket. The reference must match 48,315,200 parameters before transfer work proceeds. It remains topology-faithful only; do not claim candidate-quality evidence until F1 target numerics are represented.
+
+Next F1 unit: validate the new reference against the committed manifest and pinned Falcon transfer geometry, then add fail-closed topology-faithful training provenance before attempting any transferred initialization.
 
 ### S5 / U24-F3 — F3 sparse-expert pilot
 Can proceed independently after a minimal shared training harness is stable.
