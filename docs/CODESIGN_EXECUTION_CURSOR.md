@@ -100,9 +100,12 @@ All target fake-quant/integer contracts are composed through the live F2 `integr
 Acceptance smoke: `candidate-exact-smoke-8t-seed42` completed one context-8 optimizer step plus pre/post validation, checkpointing, and provenance at source revision `9764d502fe296fe36f4e08f7f80c708a7ef440ce`. Experiment `t64:training_experiment:v1:8fe3b5cd2ced9d4822541b02` reports `quality_join_eligible=true`, 16/16 numeric coverage, exact 54,044,032 parameters, and checkpoint SHA-256 `aad61f0c6023f6613601d0b83b94a8b52fd6809d42a3d0ad997ec49572759e1f`; the stored checkpoint hash was independently verified. Validation NLL moved 10.476453→10.446690 over eight targets, which is only a plumbing sanity signal, not quality evidence.
 
 ### S3 / U24-F2-SWEEP — Controlled candidate-faithful F2 rejection sweep
+Status: IN PROGRESS 2026-10-06.
 Depends on S2.
 
 Start with a cheap matched multi-seed budget and fixed validation targets. Retain config, seed, tokenizer/data hashes, source revision, checkpoint hash, training-token budget, numeric coverage artifact, and evaluation outputs. Scale only if the cheap sweep survives.
+
+First matched budget: 128 training tokens, context 32, four optimizer steps, fixed first 64 validation targets, peak learning rate 3e-4, warmup two steps, seeds 42/43/44. Seed 42 is complete at source revision `b5340acecd20177aa23bef7147c98bb8a295539c`: experiment `t64:training_experiment:v1:3d82b4bbd1fa86d87660a778`, checkpoint SHA-256 `af3362023879ec5b2374bee954a18d933a603765f4494ca1a9bfb5784d93f0d1`, validation NLL 10.412870→10.303827, and independently verified candidate-faithful/candidate-exact provenance. Seeds 43/44 remain and must use the same budget before aggregation; do not interpret seed 42 alone as a rejection result.
 
 ### S4 / U24-F1 — F1 transfer/topology pilot
 Can proceed independently of S1-S3 once files do not collide.
