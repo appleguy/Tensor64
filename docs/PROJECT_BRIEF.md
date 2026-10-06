@@ -12,36 +12,36 @@ Create a **new private GitHub repository named `Tensor64`** in the user's authen
 
 Keep the repository as the durable record of research, experiments, decisions, measurements, and code. Commit useful checkpoints frequently.
 
-## Current active goal — pretrained-checkpoint performance benchmarks
+## Current active goal — physical telemetry and N64-native model co-design
 
-**This is the active project phase as of 2026-10-01.** Benchmark real, officially released, instruction-tuned small language models with modern architectures. The immediate target is to run one existing pretrained checkpoint through the Tensor64 decoder in Ares; use measured feasibility and performance to decide what to optimize next. Do not spend this phase training a substitute model.
+**This is the active project phase as of 2026-10-06.** The priority is to characterize the real Nintendo 64 + Expansion Pak + SummerCart64 well enough to co-design the model architecture, tensor representation, kernels, memory layout, and execution schedule around measured hardware behavior.
 
-Benchmark these two publicly released, instruction-tuned checkpoints in this order:
+The active program has four tightly coupled workstreams:
 
-1. **HuggingFaceTB/SmolLM2-135M-Instruct**, revision `12fd25f77366fa6b3b4b768ec3050bf629380bac` — first path. At 135M parameters it is the smaller candidate, uses a dense GQA/Llama-style decoder, and already has a pinned checkpoint, chat template, and native-Mac baseline. That makes it the most direct end-to-end integration target; it is not expected to fit in RDRAM, so the benchmark must include the streamed-weight path.
-2. **LiquidAI/LFM2.5-230M**, revision `40cb2ad3b3044d5a41eee083a6103c8b523afa45` — second path and architecture comparator. This exact repository is the instruction-tuned release (do not substitute `LiquidAI/LFM2.5-230M-Base`). Its short-convolution plus GQA layers test a materially different modern architecture and were a leading hybrid family in Stage 0's miniature cost/quality work. Evaluate its tokenizer, operators, and `lfm1.0` license after the first benchmark path and harness are stable.
+1. **Physical telemetry:** measure CPU, RSP, PI, SP DMA, RDRAM/RI, cache, synchronization, contention, alignment, and overlap effects that can change architecture or schedule decisions.
+2. **Co-design simulation:** fit and validate reusable cost/resource models with measured domains, uncertainty, nonlinearities, memory-capacity constraints, and held-out physical checks.
+3. **Prospective architecture search:** define concrete N64-native model geometries and simulate or prototype their execution shapes even when no trained checkpoint exists yet.
+4. **Training and evaluation:** train small candidate models early, evaluate them under common quality harnesses, and feed quality/performance Pareto results back into architecture selection.
 
-These are the best two *benchmark prospects* in the existing Stage 0 shortlist, not a declaration that either architecture or checkpoint is the final N64 model. SmolLM2 gives the smallest, most tractable pretrained integration; LFM2.5 gives the most useful architecture contrast. The N64-specific hybrid evidence came from matched miniatures, not this released LFM2.5 checkpoint, so keep that distinction explicit.
+Pretrained models such as SmolLM2, LFM2.5, and Falcon-H1-90M remain useful architectural references and workload controls. They are not the current optimization target and should not constrain new Tensor64 models to preserve their outputs or layouts.
 
-Use short prompts of about 3–16 words and generate about 100 tokens for representative output examples. Separate native-Mac reference throughput from emulator results. The central benchmark deliverable is an end-to-end N64 decoder path using the real checkpoint weights (with documented conversion or quantization where needed), running in Ares and reporting generated-token latency, peak RDRAM/working set, weight-loading or streaming costs, and output examples. A component-only kernel benchmark is supporting evidence, not the end-to-end result. Do not describe emulator counters as physical-console performance. After the emulator path is stable, physical-console validation can be planned separately with the user's N64 and EverDrive X7.
+Falcon-H1-90M-specific latency optimization is paused. The historical Falcon exact-output and exact-pack checks remain useful opt-in regression tools for explicitly scoped Falcon work, but they are deprecated as repository-wide commit/CI gates. New Tensor64 architectures are expected to have their own numerical contracts and quality evaluations rather than byte-identical Falcon behavior.
 
-Advance one model path first; add the second as a measured architecture comparison when the first path and benchmark harness are stable. Preserve checkpoints, conversions, ROMs, and benchmark data on NVM. Keep the user's machine-wide sustained CPU limit (70% for no more than 30 seconds) in force; GPU use is allowed. For consequential or ambiguous architecture decisions, consult GPT-6.1 Sol at Low reasoning and bring back the evidence and recommendation. Ask before escalating to higher reasoning or Astra.
-
-Student/teacher training, distillation, and additional from-scratch model training are out of scope for this phase. Existing training and TinyStories results remain historical evidence; they are not the active workstream.
+See `docs/CURRENT_PROGRAM_STATUS.md` for the authoritative current priority order.
 
 ## Architecture principle and current-phase boundary
 
-Long term, N64 hardware constraints should shape model architecture choices. The Stage 0 candidates above are the current starting point, not a final architectural verdict. In this phase, benchmark the real SmolLM2 checkpoint first and use the results to decide what to optimize; build only the decoder and measurement support needed for that end-to-end result.
+N64 hardware constraints should shape the architecture from the beginning. The next architecture may therefore differ substantially from the historical pretrained checkpoints in depth, width, mixer type, FFN structure, vocabulary, quantization, state representation, tensor packing, and scheduling.
 
-Previous work considered Llama-derived runtimes, dense Transformers, INT8, RSP matmul, cartridge weight streaming, and various parameter-size targets. Treat those implementation ideas as hypotheses until the pretrained-checkpoint benchmarks measure them.
+Performance-shape experiments do not need to wait for a trained checkpoint. Synthetic/random data is appropriate when the question is physical execution cost, provided the probe exercises the same transfer sizes, layouts, dependencies, and compute shapes as the candidate design.
 
-The user explicitly wants a **modern model, not Llama 2**.
+Conversely, training should not wait for the hardware simulator to be “finished.” Small controlled runs should begin early enough to reject model families that look excellent on hardware but train poorly, and to identify quality-preserving structures worth deeper physical optimization.
 
 The enduring architecture question is:
 
 > If a language model were designed specifically around the Nintendo 64's compute, memory hierarchy, and cartridge storage rather than ported to it afterward, what should that model look like?
 
-Use benchmark evidence to refine the candidate architecture before committing to a broader inference engine or optimization plan.
+Answer that question by iterating between measured hardware evidence, simulator predictions, synthetic execution prototypes, training runs, and common model-quality evaluations.
 
 ---
 

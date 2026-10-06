@@ -29,19 +29,11 @@ Falcon-H1-90M historical work and optimization ideas are retained as reference e
 
 ## Verification before commits
 
-Use verification appropriate to the files and subsystem changed. Documentation-only commits do not require running the legacy Falcon golden harness.
+Use verification appropriate to the files and subsystem changed. Run the narrowest relevant deterministic tests plus any repository-prescribed broader test before commit. Preserve raw measurements and provenance; never collapse physical, emulator, host, or simulated results into one category.
 
-For changes that can affect the Falcon decoder, Falcon pack semantics, shared N64 kernels used by Falcon, or Falcon correctness, run this native golden command before committing:
+The historical Falcon exact-output / exact-pack checks are **deprecated as repository-wide gates**. They remain available under `scripts/ci/` only for explicitly requested Falcon regression work. New model architectures, quantization contracts, layouts, kernels, and training experiments are allowed to differ intentionally from Falcon and must be judged by their own numerical contract, model-quality evaluations, and physical-performance evidence.
 
-```
-cd benchmarks/n64 && cc -O2 -DT64_NATIVE_FALCON -DT64_SMOL_MAX_NEW=24 -DT64_FALCON_INT16_MAMBA=1 -DT64_FALCON_BATCH_EPILOGUE=1 -I. falcon_decoder.c host_smol/main_falcon.c -lm -o native_falcon && T64_PACK=../../data/falcon-h1-tiny-90m-g64.t64f ./native_falcon
-```
-
-Expected text exactly: `Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17`
-
-(In zsh, put flags in an array; do not quote them as one string.) Falcon experiments that drift from the baseline must remain default-OFF unless a new explicit contract replaces bit-exactness.
-
-For co-design, telemetry, simulator, candidate-architecture, or training changes, run the narrowest relevant deterministic tests plus any repository-prescribed broader test before commit. Preserve raw measurements and provenance; never collapse physical, emulator, host, or simulated results into one category.
+Do not require byte-identical or token-identical Falcon output before committing unrelated telemetry, simulator, architecture, training, or shared-kernel work. If a task explicitly intends to preserve Falcon behavior, run the Falcon regression utility as an additional task-local check and report that scope clearly.
 
 ## Physical and simulator evidence discipline
 - Physical-console measurements are the authority for physical timing and hardware behavior.

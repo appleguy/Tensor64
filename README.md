@@ -4,7 +4,11 @@ Research and engineering project for a genuinely useful, extremely small modern 
 
 ## Current phase
 
-**Pretrained-checkpoint benchmark phase.** The first path is the official SmolLM2-135M-Instruct checkpoint; LFM2.5-230M is the second, architecture-comparison candidate. The immediate N64 gate is full-prefix layer-0 execution in Ares before building an end-to-end decoder. Student/teacher training and distillation are deferred. Emulator timing remains separate from physical-console performance.
+**Physical telemetry + hardware/model co-design phase.** The active program is to characterize the real N64 + Expansion Pak + SummerCart64, calibrate and validate a reusable co-design simulator, define prospective N64-native model architectures, test their execution shapes even before checkpoints exist, and begin training/evaluating candidate models so quality and hardware cost can be optimized together.
+
+Falcon-H1-90M and the earlier pretrained-checkpoint work are preserved as reference workloads and historical evidence, not the current optimization target. Falcon-specific latency work is paused. Its exact-output and exact-pack regression checks are deprecated as repository-wide gates and remain available only for explicitly requested Falcon regression work. Emulator timing remains separate from physical-console performance.
+
+See [current program status](docs/CURRENT_PROGRAM_STATUS.md) for the authoritative priority order.
 
 ## Repository workflow
 
