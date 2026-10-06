@@ -1,0 +1,9 @@
+$ git diff --stat
+exit=0
+
+--- stdout ---
+ benchmarks/n64/bench.c                       | 38 ++++++++++++++++------------
+ benchmarks/n64/extract_hardware_telemetry.py | 23 +++++++++++++++--
+ 2 files changed, 43 insertions(+), 18 deletions(-)
+
+--- stderr ---
