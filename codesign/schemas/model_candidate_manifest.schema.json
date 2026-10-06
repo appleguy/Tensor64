@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensor64.local/schemas/model_candidate_manifest.schema.json",
+  "title": "Tensor64 whole-model architecture candidate manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_kind",
+    "schema_version",
+    "candidate_id",
+    "model_id",
+    "model_revision_id",
+    "name",
+    "architecture",
+    "numerics",
+    "operations",
+    "weight_sets",
+    "memory",
+    "training",
+    "derived_accounting"
+  ],
+  "properties": {
+    "artifact_kind": {"const": "tensor64_model_candidate_manifest"},
+    "schema_version": {"const": 1},
+    "candidate_id": {"type": "string", "pattern": "^t64:model_candidate:v1:[0-9a-f]{24}$"},
+    "model_id": {"type": "string", "pattern": "^t64:model:v1:[0-9a-f]{24}$"},
+    "model_revision_id": {"type": "string", "pattern": "^t64:model_revision:v1:[0-9a-f]{24}$"},
+    "name": {"type": "string", "minLength": 1},
+    "architecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "logical_layer_count",
+        "hidden_size",
+        "vocabulary_size",
+        "context_length",
+        "block_groups"
+      ],
+      "properties": {
+        "family": {"type": "string", "minLength": 1},
+        "logical_layer_count": {"type": "integer", "minimum": 1},
+        "hidden_size": {"type": "integer", "minimum": 1},
+        "vocabulary_size": {"type": "integer", "minimum": 1},
+        "context_length": {"type": "integer", "minimum": 1},
+        "block_groups": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "logical_block_count",
+              "unique_parameter_sets",
+              "mixer"
+            ],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "logical_block_count": {"type": "integer", "minimum": 1},
+              "unique_parameter_sets": {"type": "integer", "minimum": 1},
+              "mixer": {"type": "string", "minLength": 1},
+              "ffn_hidden_size": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    },
+    "numerics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weight_bits",
+        "activation_bits",
+        "accumulator_bits",
+        "weight_group_size",
+        "weight_format",
+        "activation_format"
+      ],
+      "properties": {
+        "weight_bits": {"type": "integer", "minimum": 1, "maximum": 32},
+        "activation_bits": {"type": "integer", "minimum": 1, "maximum": 32},
+        "accumulator_bits": {"type": "integer", "minimum": 1, "maximum": 64},
+        "weight_group_size": {"type": "integer", "minimum": 1},
+        "weight_format": {"type": "string", "minLength": 1},
+        "activation_format": {"type": "string", "minLength": 1}
+      }
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "semantic_op_id",
+          "invocations_per_token",
+          "plan_binding",
+          "shape",
+          "weight_set_ids"
+        ],
+        "properties": {
+          "role": {"type": "string", "minLength": 1},
+          "semantic_op_id": {"type": "string", "pattern": "^t64:semantic_op:v1:[0-9a-f]{24}$"},
+          "invocations_per_token": {"type": "integer", "minimum": 1},
+          "plan_binding": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["status", "plan_id", "roofline_id"],
+                "properties": {
+                  "status": {"const": "mapped"},
+                  "plan_id": {"type": "string", "pattern": "^t64:plan:v1:[0-9a-f]{24}$"},
+                  "roofline_id": {"type": "string", "pattern": "^t64:roofline:v1:[0-9a-f]{24}$"}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["status", "plan_id", "roofline_id"],
+                "properties": {
+                  "status": {"const": "shape_only"},
+                  "plan_id": {"type": "null"},
+                  "roofline_id": {"type": "null"}
+                }
+              }
+            ]
+          },
+          "shape": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {"type": "integer", "minimum": 1}
+          },
+          "weight_set_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    },
+    "weight_sets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["weight_set_id", "load_policy", "total_bytes", "storage"],
+        "properties": {
+          "weight_set_id": {"type": "string", "minLength": 1},
+          "load_policy": {
+            "enum": ["per_invocation", "per_token", "sequence_resident"]
+          },
+          "total_bytes": {"type": "integer", "minimum": 1},
+          "storage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cartridge_streamed_bytes",
+              "rdram_pinned_bytes",
+              "rdram_reusable_bytes"
+            ],
+            "properties": {
+              "cartridge_streamed_bytes": {"type": "integer", "minimum": 0},
+              "rdram_pinned_bytes": {"type": "integer", "minimum": 0},
+              "rdram_reusable_bytes": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transient_peak_bytes", "reserved_rdram_bytes", "state_tensors"],
+      "properties": {
+        "transient_peak_bytes": {"type": "integer", "minimum": 0},
+        "reserved_rdram_bytes": {"type": "integer", "minimum": 0},
+        "state_tensors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "kind",
+              "fixed_bytes",
+              "bytes_per_position",
+              "max_positions"
+            ],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "kind": {"enum": ["recurrent", "kv_cache", "convolution", "other"]},
+              "fixed_bytes": {"type": "integer", "minimum": 0},
+              "bytes_per_position": {"type": "integer", "minimum": 0},
+              "max_positions": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter_count", "active_parameter_count_per_token", "status"],
+      "properties": {
+        "parameter_count": {"type": "integer", "minimum": 1},
+        "active_parameter_count_per_token": {"type": "integer", "minimum": 1},
+        "status": {"type": "string", "minLength": 1},
+        "tokenizer_id": {"type": ["string", "null"]}
+      }
+    },
+    "derived_accounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "logical_layer_count",
+        "unique_block_parameter_sets",
+        "operation_invocations_per_token",
+        "unique_weight_bytes",
+        "steady_state_cartridge_bytes_per_token",
+        "sequence_load_cartridge_bytes",
+        "rdram_pinned_weight_bytes",
+        "rdram_reusable_weight_bytes",
+        "persistent_state_fixed_bytes",
+        "persistent_state_max_context_bytes",
+        "transient_peak_bytes",
+        "reserved_rdram_bytes",
+        "max_context_resident_plus_transient_bytes"
+      ],
+      "properties": {
+        "logical_layer_count": {"type": "integer", "minimum": 1},
+        "unique_block_parameter_sets": {"type": "integer", "minimum": 1},
+        "operation_invocations_per_token": {"type": "integer", "minimum": 1},
+        "unique_weight_bytes": {"type": "integer", "minimum": 1},
+        "steady_state_cartridge_bytes_per_token": {"type": "integer", "minimum": 0},
+        "sequence_load_cartridge_bytes": {"type": "integer", "minimum": 0},
+        "rdram_pinned_weight_bytes": {"type": "integer", "minimum": 0},
+        "rdram_reusable_weight_bytes": {"type": "integer", "minimum": 0},
+        "persistent_state_fixed_bytes": {"type": "integer", "minimum": 0},
+        "persistent_state_max_context_bytes": {"type": "integer", "minimum": 0},
+        "transient_peak_bytes": {"type": "integer", "minimum": 0},
+        "reserved_rdram_bytes": {"type": "integer", "minimum": 0},
+        "max_context_resident_plus_transient_bytes": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}
