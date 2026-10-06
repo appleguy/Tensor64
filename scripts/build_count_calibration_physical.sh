@@ -26,6 +26,7 @@ if git diff --quiet; then
 else
   GIT_DIRTY=1
 fi
+ROM_BUILD_ID="t64rom1:${GIT_HEAD[1,24]}"
 
 # Use a dedicated ROM_TARGET so a newer unrelated repository-root .z64 cannot
 # satisfy make's final target and silently produce the wrong physical image.
@@ -34,6 +35,7 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   ROM_TARGET="$ROM_TARGET" \
   BUILD_DIR="$BUILD_DIR" \
   MODEL_HARDWARE_TELEMETRY=1 \
+  ROM_BUILD_ID="$ROM_BUILD_ID" \
   MODEL_COUNT_CALIBRATION=1 \
   SC64_DEV_RELAUNCH=1 \
   BENCH_PI_LAT=5 \
@@ -49,7 +51,7 @@ cp "$BUILD_DIR/$ROM_TARGET.elf" "$OUT_DIR/$ELF_NAME"
 python3 "$ROOT_DIR/benchmarks/n64/patch_telemetry_rom_header.py" "$OUT_DIR/$ROM_NAME"
 
 ./scripts/check_upstream_main_only.sh
-python3 - "$OUT_DIR/$ROM_NAME" "$OUT_DIR/$ELF_NAME" "$OUT_DIR/manifest.txt"   "$GIT_HEAD" "$GIT_DIRTY" <<'PY'
+python3 - "$OUT_DIR/$ROM_NAME" "$OUT_DIR/$ELF_NAME" "$OUT_DIR/manifest.txt"   "$GIT_HEAD" "$GIT_DIRTY" "$ROM_BUILD_ID" <<'PY'
 import hashlib
 import pathlib
 import sys
@@ -59,6 +61,7 @@ elf = pathlib.Path(sys.argv[2])
 manifest = pathlib.Path(sys.argv[3])
 git_head = sys.argv[4]
 git_dirty = int(sys.argv[5])
+rom_build_id = sys.argv[6]
 
 with rom.open("r+b") as f:
     f.seek(0)
@@ -66,6 +69,7 @@ with rom.open("r+b") as f:
 
 data = rom.read_bytes()
 required = [
+    rom_build_id.encode(),
     b"schema=19",
     b"kind=count_calibration_control",
     b"COUNT_CALIBRATION_CONTROL_DONE",
@@ -89,6 +93,7 @@ manifest.write_text(
     "Tensor64 physical CP0 Count calibration control build\n"
     f"git_head={git_head}\n"
     f"working_tree_tracked_dirty={git_dirty}\n"
+    f"rom_build_id={rom_build_id}\n"
     "schema=19\n"
     "kind=count_calibration_control\n"
     "requested_and_compiled_pi=5/7/15/1\n"
