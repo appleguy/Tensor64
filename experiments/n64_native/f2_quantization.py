@@ -107,9 +107,9 @@ def offset_binary_dot(
         raise ValueError("codes and activations must have equal length")
     if bits not in WEIGHT_CODE_RANGES:
         raise ValueError("weight precision must be INT2 or INT4")
+    _, _, offset = WEIGHT_CODE_RANGES[bits]
     limit = 1 << bits
     if any(code < 0 or code >= limit for code in codes):
         raise ValueError("offset-binary code is outside the codebook")
-    offset = 1 << (bits - 1)
     unsigned_dot = sum(code * value for code, value in zip(codes, activations))
     return unsigned_dot - offset * sum(activations)
