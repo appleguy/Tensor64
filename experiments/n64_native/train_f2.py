@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a deterministic topology-faithful float pilot for N64-native F2."""
+"""Run deterministic topology- or candidate-faithful pilots for N64-native F2."""
 
 from __future__ import annotations
 
@@ -25,6 +25,36 @@ from tensor64_codesign.training_experiment import build_training_experiment
 
 EXPECTED_FAMILY = "f2_native_dense_recurrent_hybrid"
 EXPECTED_PARAMETER_COUNT = 54_044_032
+
+NUMERIC_MODE_PROVENANCE = {
+    "float": {
+        "implementation_name": "mlx-f2-topology-float-v1",
+        "numeric_fidelity": "topology_float",
+        "experiment_fidelity": "topology_faithful",
+    },
+    "recurrent_contract": {
+        "implementation_name": "mlx-f2-recurrent-contract-v1",
+        "numeric_fidelity": "partial_target",
+        "experiment_fidelity": "topology_faithful",
+    },
+    "dense_contract": {
+        "implementation_name": "mlx-f2-dense-contract-v1",
+        "numeric_fidelity": "partial_target",
+        "experiment_fidelity": "topology_faithful",
+    },
+    "integration_contract": {
+        "implementation_name": "mlx-f2-integration-contract-v1",
+        "numeric_fidelity": "candidate_exact",
+        "experiment_fidelity": "candidate_faithful",
+    },
+}
+
+
+def numeric_mode_provenance(numeric_mode: str) -> dict[str, str]:
+    try:
+        return dict(NUMERIC_MODE_PROVENANCE[numeric_mode])
+    except KeyError as exc:
+        raise ValueError(f"unsupported F2 numeric mode {numeric_mode!r}") from exc
 
 
 def sha256(path: Path) -> str:
@@ -139,7 +169,7 @@ def main() -> None:
     parser.add_argument("--eval-max-targets", type=int, default=1024)
     parser.add_argument(
         "--numeric-mode",
-        choices=("float", "recurrent_contract", "dense_contract"),
+        choices=tuple(NUMERIC_MODE_PROVENANCE),
         default="float",
     )
     args = parser.parse_args()
@@ -183,27 +213,25 @@ def main() -> None:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    if args.numeric_mode == "float":
-        implementation_name = "mlx-f2-topology-float-v1"
-        numeric_fidelity = "topology_float"
-    elif args.numeric_mode == "recurrent_contract":
-        implementation_name = "mlx-f2-recurrent-contract-v1"
-        numeric_fidelity = "partial_target"
-    elif args.numeric_mode == "dense_contract":
-        implementation_name = "mlx-f2-dense-contract-v1"
-        numeric_fidelity = "partial_target"
-    else:
-        raise ValueError(f"unsupported F2 numeric mode {args.numeric_mode!r}")
+    mode_provenance = numeric_mode_provenance(args.numeric_mode)
+    coverage = numeric_coverage()
+    if (
+        mode_provenance["numeric_fidelity"] == "candidate_exact"
+        and not coverage["candidate_exact_ready"]
+    ):
+        raise ValueError(
+            "candidate-exact F2 training requires complete numeric coverage"
+        )
     implementation = {
-        "name": implementation_name,
+        "name": mode_provenance["implementation_name"],
         "architecture_family": EXPECTED_FAMILY,
         "source_revision": f"git:{git_revision}",
-        "numeric_fidelity": numeric_fidelity,
+        "numeric_fidelity": mode_provenance["numeric_fidelity"],
     }
     training_tokens = args.steps * args.batch_size * args.context
     experiment = build_training_experiment(
         candidate=candidate,
-        fidelity="topology_faithful",
+        fidelity=mode_provenance["experiment_fidelity"],
         implementation=implementation,
         dataset={
             "dataset_id": (
@@ -265,7 +293,7 @@ def main() -> None:
         "batch_size": args.batch_size,
         "context": args.context,
         "numeric_mode": args.numeric_mode,
-        "numeric_coverage": numeric_coverage(),
+        "numeric_coverage": coverage,
         "training_tokens": training_tokens,
         "learning_rate_peak": args.learning_rate,
         "warmup_steps": args.warmup_steps,
@@ -282,6 +310,10 @@ def main() -> None:
                 "f2_numerics.py",
                 "f2_quantization.py",
                 "f2_fake_quant.py",
+                "f2_dense_quant.py",
+                "f2_embedding.py",
+                "f2_output_head.py",
+                "f2_scale_metadata.py",
                 "f2_numeric_coverage.py",
             )
         },
@@ -370,7 +402,7 @@ def main() -> None:
     print(json.dumps({
         "experiment_id": experiment["experiment_id"],
         "checkpoint_sha256": summary["checkpoint_sha256"],
-        "quality_join_eligible": False,
+        "quality_join_eligible": experiment["quality_join_eligible"],
         "training_tokens": training_tokens,
     }, sort_keys=True))
 
