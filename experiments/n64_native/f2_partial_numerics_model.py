@@ -1,9 +1,10 @@
 """F2 training probe with exact recurrent-state/gate forward numerics only.
 
 This is an intermediate QAT probe, not candidate-exact F2. Recurrent update
-state is Q14 and gates use the exact Q8.8→Q15 sigmoid LUT, but proposal tanh,
-dense weights/activations, attention, KV storage, and output numerics remain
-float unless separately instrumented.
+state is Q14, gates use the exact Q8.8→Q15 sigmoid LUT, and recurrent proposals
+use the exact doubled-sigmoid Q8.8→Q14 tanh LUT. Dense weights/activations,
+attention, KV storage, and output numerics remain float unless separately
+instrumented.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import mlx.nn as nn
 from mlx.utils import tree_flatten
 
 from f2_fake_quant import (
+    fake_quantize_proposal_tanh_q14,
     fake_quantize_recurrent_update,
     fake_quantize_sigmoid_q15,
 )
@@ -54,8 +56,7 @@ class F2PartialNumericsRecurrentMixer(nn.Module):
             )
         convolved = convolved + self.conv_bias[None, None, :]
 
-        # Proposal nonlinearity is intentionally still float at this checkpoint.
-        proposal = mx.tanh(convolved)
+        proposal = fake_quantize_proposal_tanh_q14(convolved)
         output_gate = fake_quantize_sigmoid_q15(output_logit)
 
         state = mx.zeros((batch, self.cfg.recurrent_dim), dtype=x.dtype)
