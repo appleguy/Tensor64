@@ -1,0 +1,115 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/private/tmp/t64-pi-research-buildcheck-rev5/PI-Research-Rev5-PI5-7-15-1.elf",
+      "retained_path": "elf.elf",
+      "retained_sha256": "0109b5891561d8916c5955e7b52d4eeee03a4ee403ffcf7ae06fd7a16b4d9673",
+      "retained_size": 782520,
+      "sha256": "0109b5891561d8916c5955e7b52d4eeee03a4ee403ffcf7ae06fd7a16b4d9673",
+      "size": 782520
+    },
+    "rom": {
+      "exists": true,
+      "path": "/private/tmp/t64-pi-research-buildcheck-rev5/PI-Research-Rev5-PI5-7-15-1.z64",
+      "retained_path": "rom.z64",
+      "retained_sha256": "d71fb6f0e445b87d03e69fd7876e55d8a83705995e3a51bc01523eca244584eb",
+      "retained_size": 1261568,
+      "sha256": "d71fb6f0e445b87d03e69fd7876e55d8a83705995e3a51bc01523eca244584eb",
+      "size": 1261568
+    }
+  },
+  "build_flags": "MODEL_HARDWARE_TELEMETRY=1 MODEL_PI_RESEARCH=1 PI_RESEARCH_SCOPE=3 BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1 ROM_HEADER=801f0705 UNIQUE_ROM_TARGET=1",
+  "capture_state": "archived",
+  "captured_at": "2026-10-05T19:59:12.071597-07:00",
+  "commands": {
+    "extractor": {
+      "exit": 0
+    },
+    "git-diff-stat": {
+      "exit": 0
+    },
+    "git-head": {
+      "exit": 0
+    },
+    "git-status": {
+      "exit": 0
+    },
+    "host-sw-vers": {
+      "exit": 0
+    },
+    "host-uname": {
+      "exit": 0
+    },
+    "sc64-download-save": {
+      "exit": 0
+    },
+    "sc64-info-before": {
+      "exit": 0
+    },
+    "sc64-list": {
+      "exit": 0
+    },
+    "sc64deployer-version": {
+      "exit": 0
+    }
+  },
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "sc64-list.txt",
+    "sc64-info-before.txt",
+    "sc64deployer-version.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "git-diff-stat.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-info-after.txt"
+  ],
+  "expansion_pak": "present",
+  "failure_stage": null,
+  "git_dirty": true,
+  "git_head": "2cd6d52bcf2bde053614c37cea3e65f897230164",
+  "label": "pi-research-rev5-pi5-7-15-1",
+  "notes": "Physical schema-18 revision 5: seven rotated-order repetitions of all eight 32-byte alignment cells; tests whether rev2 source_mod_8=6,dst_mod_16=0 220-tick observation reproduces.",
+  "payload_files": [
+    "telemetry.sav",
+    "telemetry.txt",
+    "sc64-download-save.txt",
+    "extractor.txt"
+  ],
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "expected_size": 32768,
+    "path": "telemetry.sav",
+    "sha256": "1e9ef0a68cc233e147438b6602284c2756ddef31f73a6e6adb4691243c5b2f83",
+    "size": 32768,
+    "validation": "exact"
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "repository_provenance": {
+    "git_head_exit": 0,
+    "git_status_exit": 0,
+    "valid": true
+  },
+  "rom_telemetry_association": {
+    "method": null,
+    "note": "The retained ROM hash proves bundle-copy identity only; a matching embedded ROM build ID is not present in both ROM and telemetry.",
+    "rom_build_ids": [],
+    "rom_supplied": true,
+    "status": "user-supplied-unverified",
+    "telemetry_build_ids": [],
+    "verified": false
+  },
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "partial": false,
+    "path": "telemetry.txt",
+    "salvage_only": false,
+    "validated": true,
+    "validation": "validated-complete"
+  }
+}
