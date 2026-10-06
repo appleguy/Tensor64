@@ -499,6 +499,14 @@ _Last reconciled: 2026-10-05._
   2 KiB boundary cliff: cross-by-8 is essentially neutral, while half-crossing
   adds about 16-17 raw Count ticks. The exact bundle is
   20261005-171910--0700-pi-research-rev3-pi5-7-15-1.
+- **External CP0 Count calibration completed and passed its quality gate.** Nine
+  idle AUX probes over about 20 seconds fit 46,875,216.657835 ticks/s, only
+  +4.622 ppm from nominal, with conservative bounds
+  46,873,322.822335–46,877,253.154334. The calibration is cryptographically
+  bound to the physical CPU/PI/RI identity; documented dynamic RI_REFRESH bit
+  16 is normalized only for cross-capture identity comparison. Exact artifacts
+  are preserved in
+  20261005-200623--0700-count-calibration-control-pi5-7-15-1.
 - **Physical schema-18 revision-5 alignment replication retired the rev2
   outlier.** Seven rotated-order repeats of each of eight 32-byte alignment
   cells all passed correctness. The prior source_mod_8=6/dst_mod_16=0
@@ -582,16 +590,16 @@ negative results.
    run is preserved as a self-contained repository capture bundle. Keep this
    evidence path covered as the payload evolves and add repeatability runs after
    the lower-level calibration work below advances.
-2. **Universalize raw Count provenance.** Runtime hardware-profile v2 records
-   CP0 PRId/FCR0 and an explicit Count clock/rate/calibration slot, and the
-   evidence layer derives a typed wrap-safe counter_interval from raw endpoints.
-   The guest AUX protocol now exposes raw CP0 Count on demand and
-   sc64_live.py count-calibrate fits it against the host monotonic clock over
-   a long idle interval, preserving per-probe RTTs, conservative rate bounds,
-   and a stable t64:count_calibration:v1:* artifact ID. Physically run and
-   archive that calibration before replacing nominal_unverified; meanwhile
-   require every new PI/CPU/RSP/mapped-event suite to retain raw endpoints and
-   retrofit older high-value suites as they are touched.
+2. **Use the accepted physical Count calibration for derived seconds while
+   preserving raw counters as primary evidence.** The schema-19 control run
+   produced an accepted external rate of 46,875,216.657835 ticks/s
+   (+4.622 ppm from nominal), with conservative bounds
+   46,873,322.822335–46,877,253.154334 ticks/s. Calibration ID
+   t64:count_calibration:v1:3ff7f99a72e857d4ea29200f is bound to the exact
+   runtime hardware profile by
+   t64:count_clock_binding:v1:fb4aa9c6b79c564cca475661. Continue requiring raw
+   start/issue/end Count endpoints in every new physical suite; derived seconds
+   must name this binding (or a later explicitly accepted replacement).
 3. **Maintain the physically validated PI correctness baseline.** Physical
    schema-18 revision 2 has exercised the independent RDRAM 0x800 destination
    edge plus transaction-scale/alignment matrix under qualified PI 5/7/15/1,
