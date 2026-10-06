@@ -30,7 +30,7 @@ Already-landed foundations relevant to the remaining work include:
 
 U01 source work is now clean and pushed. Schema-17 rev4 is partitionable into five exact physical scopes to reduce SRAM telemetry corruption risk: `pi_small` (54 cost + 54 verify rows), `pi_large` (24 + 24), `sp_in` (84), `sp_out` (42), and `cpu_rsp` (51). Their union is the complete 255-row rev4 suite. Commit `9f845ca` lands the scoped suite and commit `7149ba7` adds the reproducible physical builder.
 
-A clean `pi_large` physical candidate has been built from `7149ba7` under `dist/cost-primitives-rev4/pi_large/`; its manifest binds the source commit, ROM build ID, hashes, PI 5/7/15/1 profile, and exact expected row counts. It has not been uploaded because a known-good visible-status ROM is intentionally staged first for a console sanity reset.
+The scoped U02 run is now in progress. `pi_large` completed physically on 2026-10-06 in `benchmarks/n64/results/physical-sc64/20261006-080010--0700-cost-primitives-schema17-rev4-pi-large-0804a11/`: extractor exit 0, validated-complete schema 17 revision 4, exactly 24 cost + 24 verification rows, all verification rows `match=1` and `guard_ok=1`, exact 32 KiB SRAM, and verified embedded ROM build ID `t64rom1:0804a11ccb90bfdfbb99ae89`. The retained ROM SHA-256 is `99711dff065a977e1e2000d96a8d9af17edc96464dd2eb9f35b92c351d29a505`; raw SRAM SHA-256 is `539337f5fff2142d6a5909cc368d2cf939c82182e6e52fac86e696ffea58a6b4`. The remaining U02 scopes are `pi_small`, `sp_in`, `sp_out`, and `cpu_rsp`.
 
 ## Dependency graph
 
@@ -92,7 +92,7 @@ Current intended coverage includes:
 **Done when:** focused extractor tests pass, ROM builds, required native Falcon golden/regression checks pass, diff is reviewed, and the rev4 source is committed/pushed separately from later physical results.
 
 ### U02 — Capture clean physical rev4 evidence
-**Status:** READY, console-exclusive. Prefer the five exact scoped captures over one monolithic payload; start with `pi_large` because it contains the production 221,184-byte PI point and is only 24 cost + 24 verification rows.
+**Status:** IN PROGRESS, console-exclusive. `pi_large` is validated-complete; remaining scopes are `pi_small`, `sp_in`, `sp_out`, and `cpu_rsp`.
 **Dependencies:** U01 DONE.
 **Console:** EXCLUSIVE.
 **Goal:** obtain the canonical schema-17 rev4 physical calibration capture from committed source.
