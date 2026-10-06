@@ -1676,25 +1676,82 @@ static float t64_cost_bf16_to_float(uint16_t value)
     return result;
 }
 
-static bool t64_cost_pi_slab_fetch(uint8_t *buffer, uint32_t bytes,
-    uint32_t source, uint32_t sample)
+static void t64_cost_pi_reference_non_crossing_64k(uint8_t *reference,
+    uint32_t source, uint32_t bytes)
 {
-    while (T64_BENCH_PI_STATUS & 3u) { }
-    uint32_t start = TICKS_READ();
-    T64_BENCH_PI_DRAM_REG = PhysicalAddr(buffer) & UINT32_C(0x1FFFFFFF);
-    T64_BENCH_PI_CART_REG = source & UINT32_C(0x1FFFFFFF);
-    T64_BENCH_PI_WR_LEN_REG = bytes - 1u;
-    uint32_t issue = TICKS_READ();
-    while (T64_BENCH_PI_STATUS & 3u) { }
-    uint32_t end = TICKS_READ();
-    dot_sink = (int32_t)sample_signature(buffer, bytes);
+    uint32_t copied = 0u;
+    while (copied < bytes) {
+        uint32_t address = source + copied;
+        uint32_t window_remaining = 0x10000u - (address & 0xFFFFu);
+        uint32_t chunk = bytes - copied;
+        if (chunk > window_remaining)
+            chunk = window_remaining;
+        dma_read(reference + copied, address, chunk);
+        copied += chunk;
+    }
+}
+
+static bool t64_cost_pi_slab_fetch(uint8_t *buffer,
+    const uint8_t *reference, uint32_t bytes, uint32_t source, uint32_t sample)
+{
+    uint32_t copied = 0u;
+    uint32_t chunks = 0u;
+    uint32_t start = 0u;
+    uint32_t issue = 0u;
+    uint32_t end = 0u;
+    while (copied < bytes) {
+        while (T64_BENCH_PI_STATUS & 3u) { }
+        uint32_t address = source + copied;
+        uint32_t window_remaining = 0x10000u - (address & 0xFFFFu);
+        uint32_t chunk = bytes - copied;
+        if (chunk > window_remaining)
+            chunk = window_remaining;
+        if (copied == 0u)
+            start = TICKS_READ();
+        T64_BENCH_PI_DRAM_REG =
+            PhysicalAddr(buffer + copied) & UINT32_C(0x1FFFFFFF);
+        T64_BENCH_PI_CART_REG = address & UINT32_C(0x1FFFFFFF);
+        T64_BENCH_PI_WR_LEN_REG = chunk - 1u;
+        uint32_t chunk_issue = TICKS_READ();
+        if (copied == 0u)
+            issue = chunk_issue;
+        while (T64_BENCH_PI_STATUS & 3u) { }
+        end = TICKS_READ();
+        copied += chunk;
+        ++chunks;
+    }
+
+    uint32_t observed_signature = sample_signature(buffer, bytes);
+    uint32_t expected_signature = sample_signature(reference, bytes);
+    bool guards_ok = true;
+    for (uint32_t i = 0; i < 8u; ++i) {
+        if (buffer[-8 + (int32_t)i] != 0xA5u || buffer[bytes + i] != 0xA5u)
+            guards_ok = false;
+    }
+    bool match = observed_signature == expected_signature &&
+        memcmp(buffer, reference, bytes) == 0 && guards_ok;
+    dot_sink = (int32_t)observed_signature;
+    t64_hwtelemetry_logf(
+        "T64BENCH,COST_PRIMITIVE_VERIFY,event_kind=PI_SLAB_FETCH,"
+        "feature_value=%" PRIu32 ",sample=%" PRIu32
+        ",expected_signature=%08" PRIx32
+        ",observed_signature=%08" PRIx32
+        ",chunk_count=%" PRIu32 ",guard_ok=%u,match=%u\n",
+        bytes, sample, expected_signature, observed_signature, chunks,
+        (unsigned)guards_ok, (unsigned)match);
+    if (!match)
+        return false;
+
     return t64_log_cost_primitive("PI_SLAB_FETCH", "bytes", bytes,
-        "pi_issue_to_observed_completion", start, issue, end, sample, NULL);
+        "pi_chunk_sequence_issue_to_observed_completion",
+        start, issue, end, sample, NULL);
 }
 
 static bool benchmark_cost_primitives(void)
 {
-    static const uint32_t pi_sizes[] = {1024u, 2048u};
+    static const uint32_t pi_sizes[] = {
+        1024u, 2048u, 16u * 1024u, 64u * 1024u, 221184u, 256u * 1024u,
+    };
     static const uint32_t activation_sizes[] = {4u, 16u};
     static const uint32_t weight_sizes[] = {8u, 16u};
     static const uint32_t output_sizes[] = {4u, 16u};
@@ -1709,18 +1766,31 @@ static bool benchmark_cost_primitives(void)
     int dfs_status = dfs_init(DFS_DEFAULT_LOCATION);
     uint32_t pi_base = dfs_status == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
     int pi_asset_size = dfs_status == DFS_ESUCCESS ? dfs_rom_size("pi_blob.bin") : 0;
-    uint8_t *pi_buffer = malloc_uncached(pi_sizes[1]);
-    if (!pi_base || pi_asset_size < (int)pi_sizes[1] || !pi_buffer) {
+    const uint32_t pi_size_count =
+        (uint32_t)(sizeof(pi_sizes) / sizeof(pi_sizes[0]));
+    const uint32_t pi_max_bytes = pi_sizes[pi_size_count - 1u];
+    uint8_t *pi_allocation = malloc_uncached(pi_max_bytes + 16u);
+    uint8_t *pi_buffer = pi_allocation ? pi_allocation + 8u : NULL;
+    uint8_t *pi_reference = malloc_uncached(pi_max_bytes);
+    if (!pi_base || pi_asset_size < (int)pi_max_bytes ||
+        !pi_allocation || !pi_buffer || !pi_reference ||
+        (((uintptr_t)pi_buffer) & 7u) != 0u) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=PI_SLAB_FETCH,status=failed,"
-            "dfs=%d,base=%08" PRIx32 ",asset_bytes=%d\n",
-            dfs_status, pi_base, pi_asset_size);
+            "dfs=%d,base=%08" PRIx32 ",asset_bytes=%d,required_bytes=%" PRIu32 "\n",
+            dfs_status, pi_base, pi_asset_size, pi_max_bytes);
         ok = false;
     } else {
-        for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+        for (uint32_t size_index = 0; size_index < pi_size_count; ++size_index) {
             uint32_t bytes = pi_sizes[size_index];
-            for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample)
-                ok &= t64_cost_pi_slab_fetch(pi_buffer, bytes, pi_base, sample);
+            t64_cost_pi_reference_non_crossing_64k(
+                pi_reference, pi_base, bytes);
+            for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                memset(pi_buffer - 8, 0xA5, 8u);
+                memset(pi_buffer + bytes, 0xA5, 8u);
+                ok &= t64_cost_pi_slab_fetch(
+                    pi_buffer, pi_reference, bytes, pi_base, sample);
+            }
         }
     }
 
@@ -1898,7 +1968,8 @@ static bool benchmark_cost_primitives(void)
         }
     }
 
-    free_uncached(pi_buffer);
+    free_uncached(pi_reference);
+    free_uncached(pi_allocation);
     free_uncached(source);
     free_uncached(quantized);
     free_uncached(group_sums);
@@ -2444,9 +2515,9 @@ int main(void)
         t64_hwtelemetry_show_status("Direct cost primitive calibration", 0, 0);
         vec_init();
         t64_hwtelemetry_logf(
-            "META,schema=17,kind=cost_primitives,resource_overlap=0,"
-            "ticks_per_second=%" PRIu32 ",rdram_bytes=%d,compiler=%s,"
-            "rsp_kernel_id=%s\n",
+            "META,schema=17,kind=cost_primitives,cost_primitive_revision=2,"
+            "resource_overlap=0,ticks_per_second=%" PRIu32
+            ",rdram_bytes=%d,compiler=%s,rsp_kernel_id=%s\n",
             (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__,
             T64_COST_KERNEL_ID);
         bool cost_ok = benchmark_cost_primitives();

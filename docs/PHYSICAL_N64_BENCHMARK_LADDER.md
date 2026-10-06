@@ -628,6 +628,21 @@ negative results.
    mixed-overlap rows. Add a safely chunked measurement covering the real
    221,184-byte Falcon gate projection slab: the existing PI primitive feature
    range ends at 2,048 bytes and is insufficient for that plan node.
+
+   A build-only schema-17 revision-2 candidate is staged at
+   codesign/results/cost-primitives-v2-physical-candidate/. Its selectable
+   direct-primitive suite measures 1,024, 2,048, 16,384, 65,536, 221,184, and
+   262,144-byte PI slabs, with three observations per size. Each PI request ends
+   at the next 64 KiB cartridge-source boundary; the full serial sequence is
+   timed under pi_chunk_sequence_issue_to_observed_completion semantics and
+   checked against a separately chunked reference, byte comparison, signature,
+   and 8-byte guards. The extractor rejects missing verification rows, data or
+   guard mismatches, and chunk counts inconsistent with 64 KiB-safe transfers.
+   The bundle includes the exact ROM, ELF, flags, and hashes, but has no
+   physical capture. The existing physical calibration range remains
+   1,024–2,048 bytes until a complete N64 + SC64 run is captured and profile
+   bound. Do not mix revision-1 single-request PI samples with revision-2
+   chunk-sequence samples in one fit.
 9. **Use schema-16 overlap only where calibration residuals demand it.** Add
    bounded CPU/RSP/PI/SP overlap combinations to answer specific scheduler
    uncertainty rather than expanding the suite indiscriminately.

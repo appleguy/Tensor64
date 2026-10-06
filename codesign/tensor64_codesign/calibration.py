@@ -43,6 +43,9 @@ EVENT_FEATURES = {
     "CPU_RSP_WAIT_AND_INVALIDATE": ("bytes", "cpu_elapsed"),
     "CPU_AFFINE_EPILOGUE": ("bytes_rw", "cpu_elapsed"),
 }
+CHUNKED_PI_DURATION_SEMANTICS = (
+    "pi_chunk_sequence_issue_to_observed_completion"
+)
 
 
 class CalibrationError(ValueError):
@@ -101,7 +104,11 @@ def observation_from_measurement(record: dict[str, Any]) -> dict[str, Any]:
     feature_kind, expected_semantics = EVENT_FEATURES[event_kind]
     if raw.get("feature_kind") != feature_kind:
         raise CalibrationError(f"{event_kind} requires feature kind {feature_kind}")
-    if raw.get("duration_semantics") != expected_semantics:
+    duration_semantics = raw.get("duration_semantics")
+    allowed_semantics = {expected_semantics}
+    if event_kind == "PI_SLAB_FETCH":
+        allowed_semantics.add(CHUNKED_PI_DURATION_SEMANTICS)
+    if duration_semantics not in allowed_semantics:
         raise CalibrationError(f"{event_kind} requires duration semantics {expected_semantics}")
 
     feature_value = _positive_int(measurements.get("cost_feature_value"), "feature value")
@@ -148,6 +155,8 @@ def observation_from_measurement(record: dict[str, Any]) -> dict[str, Any]:
         "calibration_revision": calibration_revision,
         "profile_binding_status": dimensions["profile_binding_status"],
     }
+    if duration_semantics != expected_semantics:
+        observation["duration_semantics"] = duration_semantics
     for field, prefix in OPTIONAL_LINEAGE_PREFIXES.items():
         value = record.get(field)
         if value is not None:
@@ -169,6 +178,15 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
     feature_values = {item["feature_value"] for item in observations}
     if len(feature_values) < 2:
         raise CalibrationError(f"{event_kind} needs at least two measured feature sizes")
+    default_semantics = EVENT_FEATURES[event_kind][1]
+    duration_semantics = {
+        item.get("duration_semantics", default_semantics) for item in observations
+    }
+    if len(duration_semantics) != 1:
+        raise CalibrationError(
+            f"{event_kind} combines incompatible duration semantics"
+        )
+    fitted_semantics = next(iter(duration_semantics))
 
     xs = [Fraction(item["feature_value"]) for item in observations]
     ys = [
@@ -221,6 +239,8 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
         if len(kernel_ids) != 1:
             raise CalibrationError("RSP fit combines different kernel identities")
         model["kernel_id"] = next(iter(kernel_ids))
+    if event_kind == "PI_SLAB_FETCH" and fitted_semantics != default_semantics:
+        model["duration_semantics"] = fitted_semantics
     return model
 
 
