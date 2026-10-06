@@ -1,10 +1,13 @@
 # Tensor64 pretrained-checkpoint performance workstream
 
 **Date:** 2026-10-02  
-**Status:** active; student/teacher training and distillation are deferred; architecture remains provisional.
+**Status:** superseded on 2026-10-06; preserved as historical pretrained-checkpoint evidence.
+**Current authority:** [CURRENT_PROGRAM_STATUS.md](CURRENT_PROGRAM_STATUS.md). Training/evaluation is now active in parallel with physical telemetry, co-design simulation, and prospective N64-native architecture work.
 **Cloud transition:** Manual, at the user's direction; see the [takeover packet](CLOUD_HANDOFF_2026-10-02.md).
 
-## Active goal and scope
+The directives below describe the 2026-10-02 pretrained-checkpoint phase. They no longer defer training or define the current project priority.
+
+## Historical goal and scope
 
 Benchmark two real, publicly released instruction-tuned checkpoints with modern architectures, then use measured results to choose the next Tensor64 implementation target. First integrate `HuggingFaceTB/SmolLM2-135M-Instruct` at revision `12fd25f77366fa6b3b4b768ec3050bf629380bac` (dense GQA): it is the smaller candidate and the most direct first path, and it already has a pinned native-Mac baseline. After its end-to-end path and harness are stable, use `LiquidAI/LFM2.5-230M` at revision `40cb2ad3b3044d5a41eee083a6103c8b523afa45` (short convolution plus GQA) as the architecture comparator. This is the instruction-tuned checkpoint; do not substitute the separately released `LiquidAI/LFM2.5-230M-Base`. Its license is `lfm1.0` and requires separate review. These are the best two prospects from the Stage 0 shortlist for this benchmark sequence: SmolLM2 minimizes first-path integration scope, while LFM2.5 adds the most relevant hybrid-architecture comparison. The hybrid's Stage 0 advantage was measured on miniatures and is not evidence that the released LFM2.5 checkpoint will be faster or better on N64. This phase uses existing pretrained checkpoint weights; do not substitute scratch training, student/teacher training, or distillation.
 
