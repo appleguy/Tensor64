@@ -14,6 +14,7 @@ from f2_model import (
     F2RecurrentMixer,
     F2SwiGLU,
     _linear_forward,
+    _recurrent_output_product,
     parameter_count,
 )
 
@@ -63,6 +64,26 @@ class F2ModelTests(unittest.TestCase):
 
 
 
+
+
+
+    def test_integration_contract_requantizes_output_gated_product(self):
+        output_gate = mx.array([[0.5, 0.5]], dtype=mx.float32)
+        state = mx.array([[0.3, -0.3]], dtype=mx.float32)
+        actual = _recurrent_output_product(
+            output_gate,
+            state,
+            "integration_contract",
+        )
+        expected = fake_quantize_activation_observed(output_gate * state)
+        recurrent_only = _recurrent_output_product(
+            output_gate,
+            state,
+            "recurrent_contract",
+        )
+        mx.eval(actual, expected, recurrent_only)
+        self.assertEqual(actual.tolist(), expected.tolist())
+        self.assertEqual(recurrent_only.tolist(), (output_gate * state).tolist())
 
     def test_integration_contract_quantizes_recurrent_projection_bias_int16(self):
         layer = nn.Linear(8, 8, bias=True)

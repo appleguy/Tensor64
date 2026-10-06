@@ -96,6 +96,18 @@ def _linear_forward(
 
 
 
+
+
+def _recurrent_output_product(
+    output_gate: mx.array,
+    state: mx.array,
+    numeric_mode: str,
+) -> mx.array:
+    product = output_gate * state
+    if numeric_mode == "integration_contract":
+        product = fake_quantize_activation_observed(product)
+    return product
+
 def _norm_forward(norm: nn.RMSNorm, x: mx.array, numeric_mode: str) -> mx.array:
     if numeric_mode == "integration_contract":
         return fake_quantize_rmsnorm_observed(x, norm.weight, epsilon=1.0e-5)
@@ -249,7 +261,13 @@ class F2RecurrentMixer(nn.Module):
             else:
                 gate = update[:, position, :]
                 state = (1.0 - gate) * state + gate * proposal[:, position, :]
-            outputs.append(output_gate[:, position, :] * state)
+            outputs.append(
+                _recurrent_output_product(
+                    output_gate[:, position, :],
+                    state,
+                    self.cfg.numeric_mode,
+                )
+            )
         mixed = mx.stack(outputs, axis=1)
         return _linear_forward(
             self.out_proj,
