@@ -9,9 +9,9 @@ class F2NumericCoverageTests(unittest.TestCase):
     def test_current_coverage_fails_closed(self):
         coverage = numeric_coverage()
         self.assertEqual(coverage["required_count"], 16)
-        self.assertEqual(coverage["implemented_count"], 11)
+        self.assertEqual(coverage["implemented_count"], 12)
         self.assertFalse(coverage["candidate_exact_ready"])
-        self.assertIn("proposal_tanh_lut", coverage["missing"])
+        self.assertNotIn("proposal_tanh_lut", coverage["missing"])
         self.assertNotIn("kv_int8_quantization", coverage["missing"])
         self.assertNotIn("softmax_exp_q15_lut", coverage["missing"])
         self.assertNotIn("residual_alignment_saturation", coverage["missing"])
