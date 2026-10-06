@@ -805,6 +805,44 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(sp_only.values["sp_observed_ticks"], 200)
         self.assertNotIn("pi_bytes_issued", sp_only.values)
 
+    def test_cpu_pi_contention_is_normalized_and_ingested(self):
+        mixed_line = (
+            "CPU_PI_CONTENTION,mode=cpu_plus_pi,level=1,"
+            "cpu_feature_kind=bytes_rw,cpu_feature_value=3104,"
+            "pi_bytes=221184,sample=2,cpu_ticks=1200,pi_ticks=900000,"
+            "pi_tail_wait_ticks=898800,wall_ticks=900000,"
+            "signature=12345678,guard_ok=1"
+        )
+        mixed = normalize_telemetry_line(mixed_line, source_kind="physical")
+        self.assertEqual(mixed.values["cpu_feature_value_configured"], 3104)
+        self.assertEqual(mixed.values["pi_transfer_bytes_configured"], 221184)
+        self.assertEqual(mixed.values["pi_bytes_issued"], 221184)
+        self.assertEqual(mixed.values["cpu_compute_observed_ticks"], 1200)
+        self.assertEqual(
+            mixed.values["pi_issue_to_observed_completion_ticks"], 900000
+        )
+        self.assertEqual(mixed.values["pi_exposed_wait_after_cpu_ticks"], 898800)
+        self.assertEqual(mixed.values["wall_ticks"], 900000)
+
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+        records = ingest_telemetry_text(
+            "T64BENCH,START,ticks_per_sec=46875000\n" + mixed_line + "\n",
+            profile=profile,
+            source_kind="physical",
+            capture_state="complete",
+        )
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["tag"], "CPU_PI_CONTENTION")
+        self.assertEqual(
+            records[0]["measurements"]["cpu_compute_observed_ticks"], 1200
+        )
+        self.assertEqual(
+            records[0]["measurements"]["pi_issue_to_observed_completion_ticks"],
+            900000,
+        )
+
     def test_rdram_contention_is_ingested(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"
