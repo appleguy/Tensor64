@@ -1,0 +1,18 @@
+{
+  "calibration_revision": "t64:calibration_revision:v1:113660772c09725d52632dee",
+  "clock_domain": "cp0_count",
+  "count_calibration_id": "t64:count_calibration:v1:3ff7f99a72e857d4ea29200f",
+  "count_clock_binding_id": "t64:count_clock_binding:v1:fb4aa9c6b79c564cca475661",
+  "hardware_profile_id": "t64:hardware_profile:v1:0fae00e329ac4970a770ee19",
+  "identity_telemetry_sha256": "58724f9237d6e7aa7e4878539d73d45715d379c76ce12b1eee19b0f6dcac8701",
+  "rate_source": "external_calibrated",
+  "rdram_identity_normalization": {
+    "reason": "RI_REFRESH bit 16 is the live refresh-bank state",
+    "ri_refresh_dynamic_mask": 65536
+  },
+  "schema": "tensor64.count_clock_binding.v1",
+  "source_capture_run_id": "t64:run:v1:2c397849d0f3ca68ff61d710",
+  "ticks_per_second_estimate": 46875216.65783471,
+  "ticks_per_second_lower_bound": 46873322.82233526,
+  "ticks_per_second_upper_bound": 46877253.154333584
+}

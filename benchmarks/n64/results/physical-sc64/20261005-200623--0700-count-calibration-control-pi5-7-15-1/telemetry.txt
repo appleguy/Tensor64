@@ -1,0 +1,9 @@
+T64BENCH,SC64_AUX_INIT,ready=1,irq=cart
+T64BENCH,RECOVERY_PREVIOUS,kind=0
+T64BENCH,START,libdragon=e356bf3,gcc=16.2.0,emulog=0,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1
+T64BENCH,PI_PROFILE,apply=passed,requested_lat=5,requested_pwd=7,requested_pgs=15,requested_rls=1,actual_lat=5,actual_pwd=7,actual_pgs=15,actual_rls=1
+META,hardware_profile_capture=runtime_registers_v2,dom1_lat=5,dom1_pwd=7,dom1_pgs=15,dom1_rls=1,ri_mode=0x0000000e,ri_config=0x00000040,ri_select=0x00000014,ri_refresh=0x007e3634,ri_latency=0x0000000f,cp0_prid=0x00000b10,cp1_fcr0=0x00000a00,count_clock_domain=cp0_count,count_rate_source=nominal_unverified,count_nominal_ticks_per_second=46875000,count_calibration_id=none
+META,schema=19,kind=count_calibration_control,ticks_per_sec=46875000,rdram_bytes=8388608,expansion_pak=1,aux_count_command=0xff000003
+STATUS,count_calibration_control,ready
+T64BENCH,COUNT_CALIBRATION_CONTROL_DONE,1
+T64BENCH,DONE
