@@ -629,6 +629,47 @@ class TelemetryTests(unittest.TestCase):
             "runtime_captured",
         )
 
+    def test_runtime_profile_identity_ignores_only_dynamic_refresh_bank_bit(self):
+        profile = load_json(
+            ROOT / "codesign/configs/hardware/physical-safe-template.json"
+        )
+
+        def record_for_refresh(refresh: int):
+            text = (
+                "META,schema=17,ticks_per_sec=46875000,"
+                "hardware_profile_capture=runtime_registers_v2,"
+                "dom1_lat=5,dom1_pwd=7,dom1_pgs=15,dom1_rls=1,"
+                f"ri_mode=14,ri_config=64,ri_select=20,ri_refresh={refresh},"
+                "ri_latency=15,cp0_prid=0x00000b10,cp1_fcr0=0x00000a00,"
+                "count_clock_domain=cp0_count,"
+                "count_rate_source=nominal_unverified,"
+                "count_nominal_ticks_per_second=46875000,"
+                "count_calibration_id=none\n"
+                "T64BENCH,COST_PRIMITIVE,event_kind=PI_SLAB_FETCH,"
+                "feature_kind=bytes,feature_value=1024,duration_lower_ticks=90,"
+                "duration_upper_ticks=95,"
+                "duration_semantics=pi_issue_to_observed_completion,"
+                "raw_start_counter=100,raw_issue_counter=105,"
+                "raw_end_counter=195,sample=0\n"
+            )
+            return ingest_telemetry_text(
+                text,
+                profile=profile,
+                source_kind="physical",
+                capture_state="complete",
+            )[0]
+
+        base = record_for_refresh(0x007F3634)
+        bank_flipped = record_for_refresh(0x007E3634)
+        config_flipped = record_for_refresh(0x007D3634)
+
+        self.assertEqual(base["hardware_profile_id"], bank_flipped["hardware_profile_id"])
+        self.assertNotEqual(base["hardware_profile_id"], config_flipped["hardware_profile_id"])
+        self.assertNotEqual(
+            base["hardware_profile_dimensions"]["rdram_register_overrides"]["refresh"],
+            bank_flipped["hardware_profile_dimensions"]["rdram_register_overrides"]["refresh"],
+        )
+
     def test_runtime_profile_v2_rejects_unbound_nominal_calibration(self):
         profile = load_json(
             ROOT / "codesign/configs/hardware/physical-safe-template.json"
