@@ -1,10 +1,19 @@
 #!/bin/bash
+# DEPRECATED AS A REPOSITORY-WIDE GATE: opt-in historical Falcon regression only.
+# New Tensor64 architectures are not required to preserve Falcon token output.
 set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 pack="${1:-}"
 expected="Gravity is a fundamental force of nature, discovered by Sir Humphrelle of Pascal in the early 17"
 [[ -n "$pack" ]] || { echo "usage: $0 /path/to/falcon-h1-tiny-90m-g64.t64f" >&2; exit 64; }
-"$repo_root/scripts/ci/verify-falcon-pack.sh" "$pack"
+
+# Optional Falcon-local semantic regression. This is deliberately independent of
+# the legacy pack SHA so compatible pack/layout experiments can exercise the
+# decoder without inheriting byte identity as a repository-wide invariant.
+if [[ "${T64_FALCON_VERIFY_LEGACY_PACK_IDENTITY:-0}" == "1" ]]; then
+  "$repo_root/scripts/ci/verify-falcon-pack.sh" "$pack"
+fi
+
 build_dir="$(mktemp -d "${TMPDIR:-/tmp}/tensor64-ci-golden.XXXXXX")"
 trap 'rm -rf "$build_dir"' EXIT
 cc -O2 \
