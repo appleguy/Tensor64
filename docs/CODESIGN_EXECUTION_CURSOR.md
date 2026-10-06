@@ -21,7 +21,7 @@ This is the short operational cursor for the remaining Tensor64 physical N64 / S
 - U03 first-pass rev4 calibration is reproducible on canonical hardware profile `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc`; it is intentionally 7/8 because compute-only RSP evidence is absent.
 - Current PI/SP transfer surfaces cover all five current candidates without extrapolation.
 - F2 topology-faithful training is operational with matched multi-seed sweeps.
-- F2 candidate-exact numeric coverage is currently 13/16 required contracts.
+- F2 candidate-exact numeric coverage is currently 14/16 required contracts.
 
 ## Lane P: serialized physical-console critical path
 
@@ -84,15 +84,14 @@ Run strict held-out validation, quantify wall/node residuals and interval covera
 
 ## Lane S: software/model work that can proceed while physical work is blocked
 
-### S1 / U24-F2-NUM — Finish the three missing F2 numeric contracts
+### S1 / U24-F2-NUM — Finish the two missing F2 numeric contracts
 Independent of the physical lane.
 
-Current ledger: 13/16 implemented.
+Current ledger: 14/16 implemented.
 
 Remaining, in recommended tiny-checkpoint order:
-1. `norm_requantization`
-2. `output_head_target_numerics`
-3. `dense_fake_quant_model_integration`
+1. `output_head_target_numerics`
+2. `dense_fake_quant_model_integration`
 
 Each contract should land as reference/oracle + focused tests first, then model integration in a later commit. Do not mark candidate-exact ready until the coverage ledger reaches 16/16.
 
