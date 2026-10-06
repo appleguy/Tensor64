@@ -134,13 +134,13 @@ PI frontier:
 
 **Status: Partial.**
 
-### Confirmed / strongly indicated nonlinearities
+### What the current physical evidence actually establishes
 
-- **PI:** transfer setup, 64 KiB source splitting, SC64 source-row/address-decode boundaries, and timing-register choice are discrete effects. Large sustained transfers are close to a stable byte-rate ceiling, but small transfers and boundary crossings should be modeled piecewise.
-- **RSP GEMV:** cold/first-sample behavior differs materially from subsequent samples in the rev3 32-row case. Kernel command size also maps onto discrete DMEM tile/chunk counts.
-- **SP DMA:** startup cost, 8-byte granularity/alignment, DMEM placement, and overlap with RSP execution imply a piecewise rather than universal bytes-only model.
-- **CPU cache/coherency:** cached versus uncached aliases, working-set transitions, writeback/invalidate direction, and whether the producer has already drained are categorical state variables.
-- **Epilogues/quantization:** instruction mix and data representation matter; bytes read/written alone is not a sufficient feature across different implementations.
+- **PI size scaling is close to linear in the rev3 path.** Median lower-bound ticks/byte fall only from about 3.968 at 1 KiB to 3.922 at 256 KiB. The benchmark does expose discrete chunking — the 65,536-byte observation required two chunks because of its source position / 64 KiB boundary — but this data set by itself does **not** prove a large boundary penalty. Alignment, 2 KiB SC64 source-row effects, and boundary penalties still require targeted matched A/B measurements rather than being assumed nonlinear.
+- **RSP GEMV is demonstrably state-dependent.** The same 2,048-MAC shape measured about 2,893 ticks on its first rev3 sample and ~1,462–1,466 ticks on the next two. A scalar `macs -> ticks` law cannot explain that without an explicit cold/warm state or equivalent cause. Kernel command size also maps onto discrete 32-row DMEM chunks.
+- **Small SP DMA is startup/queue dominated in the current measurements.** Median activation DMA is ~725 ticks at 128 B and ~768 ticks at 512 B; weight DMA is ~761, ~843, and ~858 ticks at 256/512/1024 B. Sample spread is large relative to the incremental size cost. This supports a substantial fixed/state-dependent component, but the current sweep is too sparse to identify alignment or DMEM-placement penalties separately.
+- **CPU cache/coherency is categorically state-dependent by construction.** Cached versus uncached aliases, writeback/invalidate direction, working-set size, and whether the producer has already drained change the physical operation being measured. The mixed `CPU_RSP_WAIT_AND_INVALIDATE` family is a concrete example, not merely a theoretical concern.
+- **Epilogues/quantization require implementation features, not only bytes R/W.** The physical benchmark and production paths use different arithmetic/packing/cache behavior, so fitting both with one `bytes_rw` feature would conflate distinct instruction and memory-access streams.
 
 ### Simulator consequence
 
@@ -359,5 +359,6 @@ This comparison should remain explicitly qualified by the repository's current c
 - Clarified the scheduler safeguard: candidate comparison remains unresolved until contention is physically validated.
 - Source-audited the RSP GEMV structure and narrowed the claim: efficient DMA-overlapped tiling is established, but proximity to a pure RSP compute roofline is not.
 - Quantified the independent historical PI lower bound: 51,240,960 PI bytes at the ~11.982 MB/s physical frontier implies ~200.46M nominal Count ticks versus 216.23M observed, about 92.7% of wall time.
+- Refined the nonlinearity assessment from physical samples: rev3 PI size scaling is nearly linear on its tested path; RSP has a clear first-sample state effect; small SP DMA is fixed/startup dominated but alignment effects remain unmeasured.
 - Recorded direct physical rev3 primitive evidence and canonical PI-frontier evidence.
 - Reframed Falcon-only scheduling questions into reusable N64 co-design questions, consistent with the current program status.
