@@ -113,7 +113,9 @@ Can proceed independently of S1-S3 once files do not collide.
 
 F1 remains the architecture-study lead because it has the strongest transfer path. The first unit now has an exact float topology/parameter-ledger reference: 12 width-512 parallel attention+Mamba layers, Mamba inner 512/state 32, FFN 512, 8Q/2KV attention, independent rank-128 head, and the manifest's structural small-parameter bucket. The reference must match 48,315,200 parameters before transfer work proceeds. It remains topology-faithful only; do not claim candidate-quality evidence until F1 target numerics are represented.
 
-Next F1 unit: validate the new reference against the committed manifest and pinned Falcon transfer geometry, then add fail-closed topology-faithful training provenance before attempting any transferred initialization.
+Progress 2026-10-06: the pinned Falcon transfer geometry is now frozen in `codesign/candidates/n64-native-v1/f1/transfer_spec.json` and executable in `f1_transfer.py`. Source revision is `e6389502a0b12cd8da894b395ba5bf7436873b16`; 24→12 depth uses endpoint-preserving layers `[0,2,4,6,8,10,13,15,17,19,21,23]`; reduced FFN/Mamba dimensions use explicit head/state-aligned slices; the independent rank-128 head is initialized by a deterministic truncated SVD of the source tied embedding/head. F1 training provenance is fail-closed as `topology_faithful` / `numeric_fidelity=topology_float`, hence never quality-join eligible.
+
+Next F1 unit: obtain/load the pinned Falcon checkpoint, execute this transfer recipe into the exact F1 model, verify tensor-by-tensor source/target hashes or deterministic statistics, then run the smallest transferred forward/backward/checkpoint smoke before launching a bounded recovery pilot.
 
 ### S5 / U24-F3 — F3 sparse-expert pilot
 Can proceed independently after a minimal shared training harness is stable.
