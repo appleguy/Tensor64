@@ -38,6 +38,7 @@ def build_training_experiment(
     implementation_name = implementation.get("name")
     implementation_family = implementation.get("architecture_family")
     source_revision = implementation.get("source_revision")
+    numeric_fidelity = implementation.get("numeric_fidelity")
     if not all(isinstance(v, str) and v for v in (
         implementation_name,
         implementation_family,
@@ -74,6 +75,10 @@ def build_training_experiment(
                 f"{fidelity} implementation family does not match candidate"
             )
         candidate_id = candidate["candidate_id"]
+        if fidelity == "candidate_faithful" and numeric_fidelity != "candidate_exact":
+            raise TrainingExperimentError(
+                "candidate_faithful experiment requires numeric_fidelity=candidate_exact"
+            )
     elif candidate is not None:
         raise TrainingExperimentError(
             "proxy_hypothesis experiment must not attach a candidate_id"
@@ -86,6 +91,11 @@ def build_training_experiment(
             "name": implementation_name,
             "architecture_family": implementation_family,
             "source_revision": source_revision,
+            **(
+                {"numeric_fidelity": numeric_fidelity}
+                if numeric_fidelity is not None
+                else {}
+            ),
         },
         "dataset": {
             "dataset_id": dataset_id,
