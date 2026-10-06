@@ -7,7 +7,7 @@ from typing import Any
 from .ids import stable_id
 from .model_candidate import validate_model_candidate_manifest
 
-FIDELITIES = {"candidate_faithful", "proxy_hypothesis"}
+FIDELITIES = {"candidate_faithful", "topology_faithful", "proxy_hypothesis"}
 
 
 class TrainingExperimentError(ValueError):
@@ -62,16 +62,16 @@ def build_training_experiment(
         )
 
     candidate_id = None
-    if fidelity == "candidate_faithful":
+    if fidelity in {"candidate_faithful", "topology_faithful"}:
         if candidate is None:
             raise TrainingExperimentError(
-                "candidate_faithful experiment requires a candidate manifest"
+                f"{fidelity} experiment requires a candidate manifest"
             )
         validate_model_candidate_manifest(candidate)
         family = candidate["architecture"]["family"]
         if implementation_family != family:
             raise TrainingExperimentError(
-                "candidate_faithful implementation family does not match candidate"
+                f"{fidelity} implementation family does not match candidate"
             )
         candidate_id = candidate["candidate_id"]
     elif candidate is not None:

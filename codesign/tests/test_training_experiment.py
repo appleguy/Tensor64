@@ -42,6 +42,19 @@ class TrainingExperimentTests(unittest.TestCase):
             artifact["experiment_id"].startswith("t64:training_experiment:v1:")
         )
 
+
+    def test_topology_faithful_can_name_candidate_but_is_not_quality_join_eligible(self):
+        artifact = build_training_experiment(
+            candidate=CANDIDATE,
+            fidelity="topology_faithful",
+            implementation=IMPLEMENTATION,
+            dataset=DATASET,
+            seed=42,
+            training_tokens=100_000,
+        )
+        self.assertEqual(artifact["candidate_id"], CANDIDATE["candidate_id"])
+        self.assertFalse(artifact["quality_join_eligible"])
+
     def test_candidate_faithful_rejects_wrong_implementation_family(self):
         implementation = copy.deepcopy(IMPLEMENTATION)
         implementation["architecture_family"] = "not-the-candidate"
