@@ -136,6 +136,11 @@ def main() -> None:
     parser.add_argument("--warmup-steps", type=int, default=10)
     parser.add_argument("--eval-every", type=int, default=25)
     parser.add_argument("--eval-max-targets", type=int, default=1024)
+    parser.add_argument(
+        "--numeric-mode",
+        choices=("float", "recurrent_contract"),
+        default="float",
+    )
     args = parser.parse_args()
 
     if args.steps < 1 or args.batch_size < 1 or args.context < 1:
@@ -177,10 +182,17 @@ def main() -> None:
         capture_output=True,
         text=True,
     ).stdout.strip()
+    if args.numeric_mode == "float":
+        implementation_name = "mlx-f2-topology-float-v1"
+        numeric_fidelity = "topology_float"
+    else:
+        implementation_name = "mlx-f2-recurrent-contract-v1"
+        numeric_fidelity = "partial_target"
     implementation = {
-        "name": "mlx-f2-topology-float-v1",
+        "name": implementation_name,
         "architecture_family": EXPECTED_FAMILY,
         "source_revision": f"git:{git_revision}",
+        "numeric_fidelity": numeric_fidelity,
     }
     training_tokens = args.steps * args.batch_size * args.context
     experiment = build_training_experiment(
@@ -216,7 +228,7 @@ def main() -> None:
     )
 
     mx.random.seed(args.seed)
-    model = F2LM()
+    model = F2LM(F2Config(numeric_mode=args.numeric_mode))
     mx.eval(model.parameters())
     params = parameter_count(model)
     if params != EXPECTED_PARAMETER_COUNT:
@@ -246,6 +258,7 @@ def main() -> None:
         "steps": args.steps,
         "batch_size": args.batch_size,
         "context": args.context,
+        "numeric_mode": args.numeric_mode,
         "training_tokens": training_tokens,
         "learning_rate_peak": args.learning_rate,
         "warmup_steps": args.warmup_steps,
