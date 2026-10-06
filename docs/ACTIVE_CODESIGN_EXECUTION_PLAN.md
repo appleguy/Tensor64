@@ -1,0 +1,351 @@
+# Active Tensor64 co-design execution plan
+
+**Status date:** 2026-10-06
+**Operational role:** canonical remaining-work queue for the current hardware/model co-design push.
+**Read with:** `AGENTS.md`, `docs/REPOSITORY_WORKFLOW.md`, `docs/CURRENT_PROGRAM_STATUS.md`, and `docs/ORIGINAL_CODESIGN_AUDIT_LIVING_ANSWER_2026-10-06.md`.
+
+## Operating rules
+
+- Work directly on `main`; run `scripts/check_upstream_main_only.sh` before every repository operation.
+- Make frequent, small, coherent commits and push them. A checkpoint may contain documented unfinished work when that is safer than carrying a large uncommitted change across an interruption.
+- Refresh `git status` before relying on ownership assumptions. Do not edit a file another active agent is modifying.
+- Historical physical captures under `benchmarks/n64/results/physical-sc64/` and generated `codesign/results/` are not bulk-add targets.
+- Physical N64 experiments are console-exclusive and must be serialized.
+- Falcon remains a reference consumer and calibration workload, not the architecture optimization objective.
+- No Ares timing may be promoted to physical calibration or used as a physical fallback.
+- Update this document when a unit changes status, dependency, or conclusion. Keep completed units visible rather than silently deleting them.
+
+## Current checkpoint
+
+At plan creation, `main` is at **8f395c2** (`codesign: preserve PI destination alignment`).
+
+Already-landed foundations relevant to the remaining work include:
+
+- pairwise contention policy plus overlap-specific slowdown intervals and scheduler integration;
+- strict held-out validation with calibration/prediction reproducibility and fit-leakage rejection: `805d94b`;
+- timing-free per-plan resource rooflines: `bebbb7c`;
+- SP-DMA alignment preservation: `180b03a`;
+- PI destination-alignment preservation: `8f395c2`;
+- Phase-5 fixture compatibility with transfer dimensions: `e94ecc1`.
+
+The currently dirty tracked files belong to **U01** and should be treated as one active lane:
+
+- `benchmarks/n64/bench.c`
+- `benchmarks/n64/extract_hardware_telemetry.py`
+- `codesign/tests/test_benchmark_extractor.py`
+
+The dirty rev4 suite currently expands PI small-transfer/destination-alignment coverage, RSP GEMV through 768 rows / 49,152 MACs, and drained wait/invalidate through larger Falcon-relevant sizes.
+
+## Dependency graph
+
+Primary physical/simulator critical path:
+
+```
+U01 rev4 source finalization
+  -> U02 clean rev4 physical capture
+  -> U03 rev4 normalization / first-pass recalibration
+      -> U06 transfer-surface fit / gap analysis
+      -> U09 complete physical calibration
+
+U04 compute-only RSP probe preparation
+  -> U05 compute-only RSP physical capture + fit
+      -> U09 complete physical calibration
+
+U07 missing-contention probe preparation
+  -> U08 missing-contention physical capture + fit
+      -> U09 complete physical calibration
+
+U09 complete physical calibration
+  -> U10 five-candidate Chakra prediction refresh
+  -> U11 freeze/select held-out composed cases
+  -> U12 held-out physical capture
+  -> U13 held-out scoring / residual analysis
+```
+
+Model/architecture track, largely independent of the physical critical path:
+
+```
+U20 whole-model candidate-manifest schema
+  -> U21 whole-model resource/token rooflines
+  -> U22 initial N64-native candidate library
+      -> U23 shape-faithful synthetic probe generator
+      -> U24 controlled training/evaluation sweeps
+
+U13 + U21 + U24
+  -> U25 performance/quality Pareto integration
+```
+
+All physical executions from U02, U05, U08, U12, and later U23 experiments share one console lock and therefore serialize even when their software preparation is independent.
+
+## Work units
+
+### U01 — Finalize schema-17 rev4 calibration suite
+**Status:** ACTIVE in another lane; do not collide with the dirty three-file set.
+**Dependencies:** none.
+**Parallelism:** independent of model-manifest/training work.
+**Goal:** finish the current rev4 benchmark/extractor expansion and checkpoint it from committed source.
+
+Current intended coverage includes:
+
+- PI sizes down to small-transfer regimes plus destination mod-16 classes;
+- SP-DMA size/alignment classes already preserved in calibration;
+- larger RSP GEMV shapes through 768 rows / 49,152 MACs;
+- drained wait/invalidate sizes through Falcon-relevant ranges;
+- production-form CPU quantization and epilogue probes already landed.
+
+**Done when:** focused extractor tests pass, ROM builds, required native Falcon golden/regression checks pass, diff is reviewed, and the rev4 source is committed/pushed separately from later physical results.
+
+### U02 — Capture one clean physical rev4 run
+**Status:** BLOCKED on U01.
+**Dependencies:** U01.
+**Console:** EXCLUSIVE.
+**Goal:** obtain the canonical schema-17 rev4 physical calibration capture from committed source.
+
+Requirements:
+
+- build from the committed revision only;
+- autonomously boot/run the direct-cost suite;
+- avoid AUX/SRAM access during timing;
+- preserve exact ROM, ELF, build manifest/config, SRAM/raw telemetry, hashes, and counters;
+- retain the capture as new evidence rather than silently replacing rev3.
+
+**Done when:** capture is validated-complete, extractor accepts the expected rev4 payload, and exact artifacts/provenance are retained.
+
+### U03 — Normalize rev4 and perform first-pass recalibration
+**Status:** BLOCKED on U02.
+**Dependencies:** U02.
+**Parallelism:** software-only after the capture.
+**Goal:** bind rev4 to the accepted physical hardware profile / Count calibration and compare it explicitly with rev3.
+
+Check:
+
+- work-boundary semantics;
+- production CPU probes;
+- first-sample/state effects;
+- nonlinear or piecewise behavior;
+- candidate-required feature-domain coverage;
+- rev3-vs-rev4 deltas rather than silent replacement.
+
+**Done when:** a reproducible rev4 calibration artifact exists with explicit completeness/incompleteness and a comparison report against rev3.
+
+### U04 — Build a true compute-only RSP characterization probe
+**Status:** READY and independent of U01 files.
+**Dependencies:** none for software preparation.
+**Goal:** isolate `rsp_vector_dot_compute_only` timing across useful tile/tail shapes without internal SP-DMA work.
+
+Important: the currently expanded `RSP_GEMV_CHUNK` rev4 evidence still uses the composite `gemv_command_including_internal_sp_dma` boundary unless U01 changes it. Larger composite samples are useful hardware characterization but do not satisfy the plan's compute-only RSP primitive.
+
+Probe dimensions should include enough rows/MACs to establish throughput, startup, tile, and tail behavior around candidate shapes.
+
+**Done when:** source/test/build support is committed and ready for a physical run without contaminating U01.
+
+### U05 — Capture and fit compute-only RSP curves
+**Status:** BLOCKED on U04 software and console availability; recommended after U02.
+**Dependencies:** U04.
+**Console:** EXCLUSIVE.
+**Goal:** establish the physical compute-only RSP model required by the Chakra plan.
+
+**Done when:** physical evidence is complete, calibration accepts the exact compute-only work boundary, validity ranges/tails are explicit, and no composite SP-DMA work is double-counted.
+
+### U06 — Fit PI/SP-DMA piecewise and alignment-aware transfer surfaces
+**Status:** PARTLY READY; final evidence depends on U02.
+**Dependencies:** U03 for rev4 evidence.
+**Goal:** turn the new size/alignment measurements into calibrated service surfaces rather than one global affine approximation.
+
+Use exact measured dimensions and fail closed outside them. If rev4 does not cover a candidate-relevant regime, create a narrowly targeted follow-up capture rather than extrapolating.
+
+**Done when:** all candidate-required PI/SP-DMA points are in measured interpolation domains or are explicitly marked unresolved.
+
+### U07 — Prepare missing contention experiments
+**Status:** READY; software preparation can run in parallel.
+**Dependencies:** current pairwise scheduler/policy infrastructure is already landed.
+**Goal:** design only interference experiments capable of changing a schedule/architecture decision.
+
+Highest priority:
+
+- CPU ↔ PI, currently unmeasured and conservatively serialized;
+- any higher-order combination that a real candidate schedule could exploit and whose uncertainty could reverse ranking.
+
+Do not build an exhaustive Cartesian-product benchmark for its own sake.
+
+**Done when:** minimal discriminating experiment set and extraction/calibration plumbing are committed.
+
+### U08 — Capture and fit missing contention policies
+**Status:** BLOCKED on U07 and console availability; recommended after U02.
+**Dependencies:** U07.
+**Console:** EXCLUSIVE.
+**Goal:** close contention-policy gaps needed for ranking eligibility.
+
+**Done when:** relevant pairs/groups have physical policy + slowdown uncertainty, or are explicitly proven irrelevant to the candidate set.
+
+### U09 — Assemble complete candidate-valid physical calibration
+**Status:** BLOCKED.
+**Dependencies:** U03 + U05 + U06 + U08, except a dependency may be waived only when proven irrelevant to every candidate plan.
+**Goal:** produce the first calibration whose primitive domains and contention policies cover every operation required by the five current Chakra candidates without extrapolation or emulator fallback.
+
+**Done when:** calibration validation is complete and candidate comparison gating can become physically eligible.
+
+### U10 — Re-run all five Chakra candidate predictions
+**Status:** BLOCKED on U09.
+**Dependencies:** U09.
+**Goal:** regenerate predictions for all five candidates using fresh physical primitive fits plus measured contention.
+
+Produce:
+
+- makespan lower/estimate/upper;
+- critical path;
+- resource occupancy;
+- contention policy annotations;
+- slowdown uncertainty;
+- comparison eligibility;
+- resource roofline cross-check.
+
+**Done when:** all five predictions reproduce from committed inputs and ranking is either physically eligible or explicitly unresolved for a named remaining reason.
+
+### U11 — Freeze held-out composed validation cases
+**Status:** SOFTWARE PREP can start before U10; final freeze depends on U10.
+**Dependencies:** U10 for prediction-before-observation discipline.
+**Goal:** choose composed schedules not used for fitting, persist their prediction artifacts before observing the corresponding physical timing, and define acceptance metrics.
+
+Use the strict validator from `805d94b`; do not let held-out physical wall times flow back into the calibration being evaluated.
+
+**Done when:** cases, predictions, exact fit-record set, and run plan are immutable/reproducible before physical capture.
+
+### U12 — Run held-out composed physical validation
+**Status:** BLOCKED on U11.
+**Dependencies:** U11.
+**Console:** EXCLUSIVE.
+**Goal:** obtain unseen physical composed schedules with complete plan-node correlation.
+
+**Done when:** complete physical runs are retained with stable IDs and are disjoint from calibration-input run IDs.
+
+### U13 — Score held-out prediction error and classify residuals
+**Status:** BLOCKED on U12.
+**Dependencies:** U12.
+**Goal:** use `heldout_validation.py` to quantify wall/node residuals and uncertainty coverage, then classify systematic errors before adding model complexity.
+
+Track at least ranking usefulness and absolute-error gates described in the architecture synthesis plan.
+
+**Done when:** residual report identifies whether the simulator is ready to prune candidates and what, if anything, requires another calibrated primitive/model refinement.
+
+### U20 — Define whole-model candidate manifest v1
+**Status:** READY; highest-priority independent software unit once U01 files are left alone.
+**Dependencies:** none; builds on `bebbb7c` roofline semantics.
+**Goal:** define a compact architecture/model manifest that composes semantic operations into a token execution without pretending each current projection plan is a whole token.
+
+The manifest should carry:
+
+- stable model/candidate identity;
+- layer/block counts and repeated/shared application counts;
+- hidden/FFN/mixer geometry;
+- quantization/layout choices;
+- semantic-op invocation counts per token;
+- persistent recurrent/KV state;
+- transient memory requirements;
+- cartridge-resident versus reusable/pinned weights;
+- architecture family metadata needed by training and synthetic probes.
+
+**Done when:** schema/validator/tests exist and token-normalized aggregation is mechanical rather than handwritten.
+
+### U21 — Aggregate whole-model resource/token rooflines
+**Status:** BLOCKED on U20.
+**Dependencies:** U20.
+**Goal:** extend the timing-free per-plan roofline into honest whole-model totals.
+
+Promote:
+
+- cartridge bytes/token;
+- CPU explicit work/token;
+- RSP MACs/token;
+- SP-DMA bytes/token;
+- persistent state bytes;
+- transient peak working set;
+- synchronization/dependency depth or repeated serial structure.
+
+Physical lower-bound seconds/ticks should be a separate layer using independently measured service rates.
+
+**Done when:** every model manifest can be rejected/bounded on resources before a checkpoint or full runtime exists.
+
+### U22 — Build the first N64-native architecture candidate library
+**Status:** BLOCKED only on minimal U20 schema; design thinking can proceed now.
+**Dependencies:** U20 for persisted artifacts.
+**Goal:** instantiate several genuinely different N64-native families rather than Falcon tiling variants.
+
+Candidates should vary meaningful structural choices such as recurrence/state-space vs attention/hybrid, sharing/reuse, active parameter set, FFN shape, vocabulary/output strategy, and state footprint.
+
+**Done when:** a small candidate set has exact manifests, resource rooflines, and explicit hypotheses worth testing.
+
+### U23 — Generate shape-faithful synthetic physical probes
+**Status:** BLOCKED on U20/U22 for general form.
+**Dependencies:** U20 + candidate definitions from U22.
+**Software:** parallel.
+**Physical runs:** console-exclusive when executed.
+**Goal:** generate benchmark workloads from candidate manifests so the hardware can answer performance questions before trained checkpoints exist.
+
+**Done when:** a manifest can generate deterministic probe geometry, movement, synchronization, and expected accounting.
+
+### U24 — Run controlled training/evaluation sweeps
+**Status:** BLOCKED on initial U22 candidates; independent of most physical work.
+**Dependencies:** U22.
+**Goal:** establish quality as a co-equal axis in architecture selection.
+
+Start with cheap rejection sweeps, then scale promising candidates. Retain config, seed, checkpoint, training tokens, quality metrics, and evaluation outputs.
+
+**Done when:** candidate quality can be compared under controlled budgets and joined back to its hardware/resource manifest.
+
+### U25 — Integrate physical performance and model quality Pareto frontier
+**Status:** BLOCKED.
+**Dependencies:** U13 + U21 + useful U24 results.
+**Goal:** rank architecture choices on measured/predicted N64 cost together with model quality rather than optimizing either axis in isolation.
+
+**Done when:** the next training/hardware experiment is selected from an explicit Pareto frontier with uncertainty and evidence provenance.
+
+### U30 — Legacy Stage-4 Case-18 failure
+**Status:** DEPRIORITIZED / CONDITIONAL.
+**Dependencies:** none, but physical-console use must not preempt higher-priority calibration/validation work.
+**Goal:** investigate only if the failure exposes a generalized primitive, memory-safety, runtime, or modeling defect.
+
+Do not chase 38/38 Stage-4 completion as an end in itself.
+
+### U90 — Continuous repository/CI hygiene
+**Status:** ONGOING cross-cutting unit.
+**Goal:** preserve reproducibility and interruption tolerance.
+
+Includes:
+
+- tiny commits and frequent plan/status updates;
+- CI/test maintenance when contracts evolve;
+- deterministic artifact IDs/provenance;
+- explicit ownership of dirty files;
+- no indiscriminate capture/result commits;
+- documentation updates whenever conclusions materially change.
+
+## Recommended console queue
+
+Unless new evidence changes priorities:
+
+1. U02: one clean rev4 calibration run.
+2. U05: compute-only RSP characterization.
+3. U08: CPU↔PI / other ranking-relevant contention gaps.
+4. Any narrowly targeted transfer-surface follow-up required by U06.
+5. U12: frozen held-out composed validation cases.
+6. U23 candidate-specific synthetic probes after manifests exist.
+
+Do not interleave two physical jobs. Finish capture/provenance for one before staging the next.
+
+## What can proceed immediately in parallel
+
+While U01 remains active elsewhere, safe independent work is:
+
+- U04 compute-only RSP probe design in new files or non-overlapping code;
+- U07 missing-contention experiment design in non-overlapping files;
+- U20 whole-model candidate manifest/schema;
+- architecture hypotheses for U22;
+- training harness/config planning for U24;
+- documentation/CI work that does not touch U01's dirty trio.
+
+The best default independent next step is **U20**, because it unlocks whole-model rooflines, architecture manifests, synthetic probes, and training without consuming the console.
+
+## Wake prompt
+
+Resume `docs/ACTIVE_CODESIGN_EXECUTION_PLAN.md` and take the highest-priority READY work unit that does not collide with another agent's dirty files or console ownership; make one concrete advance, test it, commit/push a small checkpoint, update the plan, and continue. If the top unit is blocked, record the blocker and immediately advance the highest-priority independent READY unit instead of waiting.
