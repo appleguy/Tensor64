@@ -21,6 +21,8 @@ import sys
 from typing import Any
 
 from sc64_capture_status import (classify_extractor, classify_raw_sram,
+                                 rom_build_ids_from_bytes,
+                                 rom_build_ids_from_telemetry,
                                  rom_telemetry_association)
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
@@ -537,6 +539,19 @@ def cmd_capture(args: argparse.Namespace) -> int:
         guard_repo_path(rom)
     if elf:
         guard_repo_path(elf)
+    rom_build_ids: set[str] = set()
+    if rom and rom.exists():
+        guard_repo_path(rom)
+        rom_build_ids = rom_build_ids_from_bytes(rom.read_bytes())
+    guard_repo_path(telemetry)
+    telemetry_build_ids = rom_build_ids_from_telemetry(
+        telemetry.read_text(encoding="utf-8", errors="replace")
+    )
+    rom_association = rom_telemetry_association(
+        rom is not None,
+        rom_build_ids=rom_build_ids,
+        telemetry_build_ids=telemetry_build_ids,
+    )
     meta: dict[str, Any] = {
         "captured_at": dt.datetime.now().astimezone().isoformat(),
         "git": git,
@@ -553,7 +568,7 @@ def cmd_capture(args: argparse.Namespace) -> int:
         "telemetry_sha256": digest(telemetry),
         "rom_path": str(rom) if rom else None,
         "rom_sha256": digest(rom) if rom and rom.exists() else None,
-        "rom_telemetry_association": rom_telemetry_association(rom is not None),
+        "rom_telemetry_association": rom_association,
         "elf_path": str(elf) if elf else None,
         "extractor_stderr": ex.stderr,
         "telemetry_validation": validation,
