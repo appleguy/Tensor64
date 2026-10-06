@@ -5,6 +5,7 @@ import unittest
 from f2_numerics import (
     INT16_MAX,
     INT16_MIN,
+    accumulate_attention_values_q15,
     dequantize_q14,
     normalize_q15_probability_mass,
     quantize_q14_bounded,
@@ -15,6 +16,7 @@ from f2_numerics import (
     saturate_int16,
     sigmoid_q15_from_q8_8,
     sigmoid_q15_table,
+    stage_int8_value_with_q15_mantissa,
 )
 
 
@@ -69,6 +71,17 @@ class F2NumericsTests(unittest.TestCase):
         self.assertEqual(quantize_q8_8_logit(-9.0), -2048)
         result = recurrent_update_float_contract(0.5, -0.25, 0.0)
         self.assertAlmostEqual(result, 0.125)
+
+
+    def test_attention_value_accumulation_worked_example(self):
+        self.assertEqual(
+            accumulate_attention_values_q15((16384, 16383), (8192, -4096)),
+            2048,
+        )
+
+    def test_int8_value_staging_rounds_ties_positive(self):
+        self.assertEqual(stage_int8_value_with_q15_mantissa(1, 128), 1)
+        self.assertEqual(stage_int8_value_with_q15_mantissa(-1, 128), 0)
 
     def test_recurrent_gate_bounds(self):
         with self.assertRaisesRegex(ValueError, "gate"):

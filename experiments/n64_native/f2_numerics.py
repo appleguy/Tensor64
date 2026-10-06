@@ -114,3 +114,29 @@ def recurrent_update_float_contract(
     gate_code = sigmoid_q15_from_q8_8(quantize_q8_8_logit(update_logit))
     updated = recurrent_update_q14_q15(state_code, candidate_code, gate_code)
     return dequantize_q14(updated)
+
+
+def stage_int8_value_with_q15_mantissa(value_code: int, mantissa: int) -> int:
+    """Stage one signed INT8 V code into the common-head signed16 domain."""
+    if not -127 <= value_code <= 127:
+        raise ValueError("value_code must be in [-127, 127]")
+    if not 1 <= mantissa <= 32767:
+        raise ValueError("mantissa must be in [1, 32767]")
+    staged = round_div_ties_positive(value_code * mantissa, 256)
+    return saturate_int16(staged)
+
+
+def accumulate_attention_values_q15(
+    probabilities: tuple[int, ...], staged_values: tuple[int, ...]
+) -> int:
+    """Accumulate exact Q15 probability mass against signed16 staged values."""
+    if len(probabilities) != len(staged_values) or not probabilities:
+        raise ValueError("probabilities and staged_values must be equal non-empty arrays")
+    if any(value < 0 or value > 32767 for value in probabilities):
+        raise ValueError("probabilities must be Q15 non-negative codes")
+    if sum(probabilities) != 32767:
+        raise ValueError("probabilities must sum exactly to 32767")
+    if any(value < INT16_MIN or value > INT16_MAX for value in staged_values):
+        raise ValueError("staged values must fit signed int16")
+    total = sum(p * value for p, value in zip(probabilities, staged_values))
+    return saturate_int16(round_div_ties_positive(total, 1 << 15))
