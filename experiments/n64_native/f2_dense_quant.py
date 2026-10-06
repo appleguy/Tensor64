@@ -65,6 +65,35 @@ def fake_quantize_activation_observed(x: mx.array) -> mx.array:
 
 
 
+
+
+def fake_quantize_int16_channels_observed(values: mx.array) -> mx.array:
+    """Quantize resident per-channel coefficients with power-of-two scales.
+
+    The first dimension is the channel dimension. Remaining dimensions belong
+    to that channel and share one observed exponent. The target symmetric
+    coefficient bound is ±32767.
+    """
+    if values.ndim < 1 or values.shape[0] == 0:
+        raise ValueError("INT16 channel observer requires a non-empty first dimension")
+    if values.ndim == 1:
+        reduce_axes = None
+        max_abs = mx.abs(values)
+    else:
+        reduce_axes = tuple(range(1, values.ndim))
+        max_abs = mx.max(mx.abs(values), axis=reduce_axes)
+    desired_scale = mx.maximum(
+        max_abs / 32767.0,
+        mx.array(2.0 ** -30, dtype=values.dtype),
+    )
+    exponent = mx.ceil(mx.log2(desired_scale))
+    scale = mx.stop_gradient(mx.exp(exponent * math.log(2.0)))
+    reshape = (values.shape[0],) + (1,) * (values.ndim - 1)
+    scale = scale.reshape(reshape)
+    codes = mx.clip(mx.floor(values / scale + 0.5), -32767, 32767)
+    quantized = codes * scale
+    return _ste(values, quantized)
+
 def fake_quantize_rmsnorm_observed(
     x: mx.array,
     gamma: mx.array,

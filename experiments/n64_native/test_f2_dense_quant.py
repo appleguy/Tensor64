@@ -6,6 +6,7 @@ import mlx.core as mx
 
 from f2_dense_quant import (
     fake_quantize_activation_observed,
+    fake_quantize_int16_channels_observed,
     fake_quantize_residual_add_observed,
     fake_quantize_rmsnorm_observed,
     fake_quantized_linear_observed,
@@ -39,6 +40,31 @@ class F2DenseQuantTests(unittest.TestCase):
 
 
 
+
+
+
+    def test_int16_channel_observer_uses_independent_power_of_two_scales(self):
+        values = mx.array(
+            [
+                [1.0, -1.0],
+                [0.25, -0.25],
+            ],
+            dtype=mx.float32,
+        )
+        actual = fake_quantize_int16_channels_observed(values)
+        mx.eval(actual)
+        self.assertEqual(actual.shape, values.shape)
+        for got_row, want_row in zip(actual.tolist(), values.tolist(), strict=True):
+            for got, want in zip(got_row, want_row, strict=True):
+                self.assertAlmostEqual(got, want, places=6)
+
+    def test_int16_channel_observer_backpropagates(self):
+        def objective(value):
+            return mx.sum(fake_quantize_int16_channels_observed(value))
+
+        grad = mx.grad(objective)(mx.ones((2, 4), dtype=mx.float32))
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [[1.0] * 4, [1.0] * 4])
 
     def test_observed_residual_matches_explicit_power_of_two_alignment(self):
         left = mx.array([[1.0, -1.0, 0.5]], dtype=mx.float32)
