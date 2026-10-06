@@ -17,6 +17,7 @@ from f2_numerics import (
     recurrent_update_float_contract,
     recurrent_update_q14_q15,
     residual_add_activation_codes,
+    rmsnorm_requantize_q13,
     round_div_ties_positive,
     saturate_int16,
     sigmoid_q15_from_q8_8,
@@ -94,6 +95,32 @@ class F2NumericsTests(unittest.TestCase):
         self.assertEqual(proposal_tanh_q14_from_q8_8(5 << 8), table[-1])
         self.assertEqual(proposal_tanh_q14_from_q8_8(-(5 << 8)), table[0])
         self.assertTrue(all(a <= b for a, b in zip(table, table[1:])))
+
+
+
+    def test_rmsnorm_requantize_q13_symmetric_unit_vector(self):
+        self.assertEqual(
+            rmsnorm_requantize_q13(
+                (1.0, -1.0),
+                (8192, 8192),
+                output_exponent=-12,
+            ),
+            (4096, -4096),
+        )
+
+    def test_rmsnorm_requantize_q13_zero_and_saturation(self):
+        self.assertEqual(
+            rmsnorm_requantize_q13((0.0, 0.0), (8192, 8192), -12),
+            (0, 0),
+        )
+        self.assertEqual(
+            rmsnorm_requantize_q13((1.0,), (32767,), -16),
+            (8191,),
+        )
+
+    def test_rmsnorm_requantize_q13_rejects_bad_gamma(self):
+        with self.assertRaisesRegex(ValueError, "signed int16"):
+            rmsnorm_requantize_q13((1.0,), (32768,), -12)
 
     def test_attention_score_q8_8_from_supplied_scales(self):
         query = (256,) * 64
