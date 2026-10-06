@@ -5,9 +5,11 @@ import unittest
 from f2_quantization import (
     ACTIVATION_CODE_MAX,
     dequantize_activation_with_exponent,
+    dequantize_kv_int8,
     offset_binary_dot,
     offset_binary_to_signed_weight,
     quantize_activation_with_exponent,
+    quantize_kv_int8,
     quantize_ratio_rational,
     quantize_weight_signed,
     row_scale_from_q15,
@@ -60,6 +62,16 @@ class F2QuantizationTests(unittest.TestCase):
         self.assertEqual(quantize_weight_signed(0.5, 1.0, 2), 1)
         self.assertEqual(quantize_weight_signed(8.0, 1.0, 4), 7)
         self.assertEqual(quantize_weight_signed(-9.0, 1.0, 4), -8)
+
+
+    def test_kv_int8_uses_supplied_q15_scale_metadata(self):
+        self.assertEqual(quantize_kv_int8(0.25, 16384, 0), 1)
+        self.assertEqual(quantize_kv_int8(-0.25, 16384, 0), 0)
+        self.assertEqual(dequantize_kv_int8(2, 16384, 0), 1.0)
+
+    def test_kv_int8_saturates_to_symmetric_127_range(self):
+        self.assertEqual(quantize_kv_int8(1e9, 16384, 0), 127)
+        self.assertEqual(quantize_kv_int8(-1e9, 16384, 0), -127)
 
     def test_row_scale_metadata_contract(self):
         self.assertEqual(row_scale_from_q15(16384, 0), 0.5)
