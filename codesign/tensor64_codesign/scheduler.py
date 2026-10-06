@@ -60,18 +60,58 @@ def _feature_value(node: dict[str, Any], feature_kind: str) -> int:
     return value
 
 
+def _transfer_surface_for_node(
+    node: dict[str, Any], model: dict[str, Any]
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    surfaces = model.get("surfaces")
+    if surfaces is None:
+        points = model.get("points")
+        if not isinstance(points, list):
+            raise SchedulerError(f"{node['event_kind']} transfer surface has no points")
+        return points, model["validated_feature_range"]
+    dimension_keys = model.get("dimension_keys")
+    if not isinstance(dimension_keys, list) or not dimension_keys:
+        raise SchedulerError(f"{node['event_kind']} transfer surface lacks dimensions")
+    attributes = node.get("attributes", {})
+    requested: dict[str, int] = {}
+    for key in dimension_keys:
+        value = attributes.get(f"tensor64.{key}")
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise SchedulerError(
+                f"{node['event_kind']} node lacks calibrated transfer dimension {key}"
+            )
+        requested[key] = value
+    matches = [
+        surface for surface in surfaces
+        if surface.get("dimensions") == requested
+    ]
+    if len(matches) != 1:
+        raise SchedulerError(
+            f"{node['event_kind']} has no unique physical transfer surface for {requested}"
+        )
+    surface = matches[0]
+    points = surface.get("points")
+    feature_range = surface.get("validated_feature_range")
+    if not isinstance(points, list) or not isinstance(feature_range, dict):
+        raise SchedulerError(f"{node['event_kind']} selected transfer surface is malformed")
+    return points, feature_range
+
+
 def _event_duration_bounds(
     node: dict[str, Any], model: dict[str, Any]
 ) -> tuple[int, int, int]:
     feature = _feature_value(node, model["feature_kind"])
-    validated_range = model["validated_feature_range"]
+    if model.get("model_kind") == "piecewise_monotone_transfer_surface_v1":
+        points, validated_range = _transfer_surface_for_node(node, model)
+    else:
+        points = None
+        validated_range = model["validated_feature_range"]
     if not validated_range["minimum"] <= feature <= validated_range["maximum"]:
         raise SchedulerError(
             f"{node['event_kind']} feature {feature} is outside the physical calibration range "
             f"[{validated_range['minimum']}, {validated_range['maximum']}]"
         )
     if model.get("model_kind") == "piecewise_monotone_transfer_surface_v1":
-        points = model.get("points")
         if not isinstance(points, list) or len(points) < 2:
             raise SchedulerError(f"{node['event_kind']} transfer surface has no usable points")
         for point in points:

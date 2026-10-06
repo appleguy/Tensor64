@@ -148,6 +148,57 @@ class CalibrationFitPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(SchedulerError, "outside the physical calibration range"):
             _event_duration_bounds(node, model)
 
+    def test_dimensioned_sp_transfer_surface_selects_exact_alignment_class(self):
+        rows = []
+        index = 0
+        for alignment, base in ((0, 100), (8, 180)):
+            for feature, delta in ((128, 0), (512, 100)):
+                for sample in range(3):
+                    row = self._observation(
+                        "SP_DMA_WEIGHT_TO_DMEM", feature, base + delta + sample, index
+                    )
+                    row["transfer_dimensions"] = {
+                        "rdram_mod_16": alignment,
+                        "rsp_dmem_mod_16": 0,
+                    }
+                    rows.append(row)
+                    index += 1
+        model = _fit_transfer_surface("SP_DMA_WEIGHT_TO_DMEM", rows)
+        self.assertEqual(
+            model["dimension_keys"], ["rdram_mod_16", "rsp_dmem_mod_16"]
+        )
+        self.assertEqual(len(model["surfaces"]), 2)
+        node = {
+            "event_kind": "SP_DMA_WEIGHT_TO_DMEM",
+            "plan_node_id": "sp",
+            "attributes": {
+                "tensor64.bytes": 128,
+                "tensor64.rdram_mod_16": 0,
+                "tensor64.rsp_dmem_mod_16": 0,
+            },
+        }
+        zero_bounds = _event_duration_bounds(node, model)
+        node["attributes"]["tensor64.rdram_mod_16"] = 8
+        eight_bounds = _event_duration_bounds(node, model)
+        self.assertLess(zero_bounds[1], eight_bounds[1])
+        del node["attributes"]["tensor64.rdram_mod_16"]
+        with self.assertRaisesRegex(SchedulerError, "lacks calibrated transfer dimension"):
+            _event_duration_bounds(node, model)
+
+    def test_transfer_surface_rejects_mixed_dimensioned_evidence(self):
+        rows = [
+            self._observation("SP_DMA_WEIGHT_TO_DMEM", 128, 100, 0),
+            self._observation("SP_DMA_WEIGHT_TO_DMEM", 128, 101, 1),
+            self._observation("SP_DMA_WEIGHT_TO_DMEM", 512, 200, 2),
+        ]
+        rows[0]["transfer_dimensions"] = {
+            "rdram_mod_16": 0, "rsp_dmem_mod_16": 0
+        }
+        with self.assertRaisesRegex(
+            CalibrationError, "mixes dimensioned and dimensionless"
+        ):
+            _fit_transfer_surface("SP_DMA_WEIGHT_TO_DMEM", rows)
+
     def test_mixed_work_boundaries_cannot_be_fit_as_one_primitive(self):
         rows = []
         for index, (feature, ticks, boundary) in enumerate((
@@ -402,6 +453,9 @@ class SchedulerTests(unittest.TestCase):
             if group_id is not None:
                 self.assertIn(group_id, group_ids)
                 self.assertIn(node["resource_id"], group_ids[group_id])
+            if node["resource_id"] == "sp_dma":
+                self.assertEqual(node["attributes"]["tensor64.rdram_mod_16"], 0)
+                self.assertEqual(node["attributes"]["tensor64.rsp_dmem_mod_16"], 0)
         # This unit fixture models a separately captured physical profile;
         # checked-in templates intentionally remain unbound.
         plan["lineage"]["profile_binding_status"] = "runtime_captured"
