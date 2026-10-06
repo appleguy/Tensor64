@@ -32,9 +32,10 @@ The working discipline is **frequent and incremental always wins**:
 - frequent checkpoints must not prevent large changes: use additive interfaces,
   feature gates, versioned schemas, and staged migrations so ambitious work can
   advance safely over multiple commits;
-- the repository workflow and mandatory native Falcon golden gate still apply
-  before every commit, including documentation-only or intentionally incomplete
-  checkpoints;
+- the repository workflow still applies before every commit; use
+  subsystem-appropriate deterministic tests. The historical Falcon exact-output
+  and exact-pack checks are deprecated as repository-wide gates and are run only
+  when explicitly validating Falcon compatibility;
 - after every meaningful physical run, record enough status here (or in a
   linked preserved result artifact) that a new agent can tell what was proven,
   what failed, and what should happen next without rediscovering the session.
@@ -607,10 +608,64 @@ _Last reconciled: 2026-10-05._
 
 ## Immediate benchmark / co-design plan
 
-Execute this list incrementally. Each numbered item should land as multiple
-small checkpoints when needed; do not wait for the whole item to be finished
-before committing useful infrastructure, tests, diagnostics, or preserved
-negative results.
+Execute the **active 2026-10-06 queue** below incrementally. Each numbered
+item should land as multiple small checkpoints when needed; do not wait for the
+whole item to be finished before committing useful infrastructure, tests,
+diagnostics, or preserved negative results.
+
+1. **Close architecture-relevant physical telemetry gaps first.** Expand direct
+   measurements for PI, RDRAM/RI, CPU cache behavior, SP DMA, RSP kernel shapes,
+   synchronization, and alignment only where the result could change a model,
+   layout, or schedule decision.
+2. **Replace yes/no overlap assumptions with measured interference models.**
+   Measure CPU/RSP/PI/SP combinations across representative working sets and
+   fit slowdown/service curves that allow partial concurrency rather than a
+   single exclusive-RDRAM lock.
+3. **Audit every simulator primitive against the physical operation it claims
+   to represent.** Split composite measurements before fitting independent
+   resources, prevent double charging, give each feature a physical definition,
+   and retain exact-shape measurements when affine fitting is not justified.
+4. **Build held-out simulator validation.** Reserve physical cases that are not
+   used for fitting, including composed layer-like schedules, and report
+   prediction error, uncertainty, and out-of-domain status explicitly.
+5. **Add model-level rooflines and memory accounting.** Every prospective model
+   should expose cartridge bytes/token, RDRAM traffic, SP-DMA traffic, CPU/RSP
+   work, persistent state, transient buffers, and unavoidable barriers before
+   detailed scheduling is trusted.
+6. **Define concrete N64-native candidate manifests.** Cover multiple plausible
+   mixer families, widths/depths, FFN structures, vocab/head strategies,
+   quantization/grouping choices, recurrent/KV state formats, and layouts. A
+   candidate does not need a trained checkpoint to enter the simulator.
+7. **Generate synthetic execution probes from candidate manifests.** Exercise
+   the exact transfer sizes, tile shapes, dependencies, and ownership changes
+   expected by a candidate using deterministic/random payloads, so physical
+   viability can be tested before training.
+8. **Start controlled training sweeps in parallel.** Train small matched
+   candidates under comparable parameter and token budgets; retain configs,
+   seeds, checkpoints, training curves, and evaluation outputs.
+9. **Use a common quality evaluation harness and build Pareto reports.** Compare
+   quality against measured/simulated latency, bytes/token, active parameters,
+   state size, and training cost. Reject architectures that are hardware-fast
+   but quality-poor, and stop over-optimizing architectures that train well but
+   cannot meet the physical envelope.
+10. **Iterate the architecture from combined evidence.** Feed surprising
+    training results back into hardware probes and surprising physical results
+    back into candidate geometry/layout choices. Prefer experiments that can
+    eliminate whole architecture families or identify a clear Pareto frontier.
+11. **Keep Falcon as a reference consumer, not the objective.** Use preserved
+    Falcon captures or task-local regression checks only when they validate a
+    generalized simulator/hardware claim. Further Falcon-specific latency work
+    and the old ~1.0 s/token target remain paused unless explicitly reactivated.
+12. **Preserve reproducibility without imposing Falcon identity.** New models
+    get their own config/data/checkpoint/pack hashes and numerical contracts.
+    Byte-identical Falcon output or the historical Falcon pack hash is not a
+    project-wide acceptance criterion.
+
+### Superseded 2026-10-05 work queue
+
+The list below is preserved as historical planning context. Items may still be
+useful when they directly support the active queue above, but they are no longer
+the project priority and must not reactivate Falcon optimization by inertia.
 
 1. **Maintain Falcon verification as a first-class preserved evidence type.**
    Host extraction recognizes the complete Falcon verification payload without

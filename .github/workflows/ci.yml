@@ -17,12 +17,10 @@ concurrency:
 
 jobs:
   macos:
-    name: macOS golden gate
+    name: macOS core gates
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, ARM64, tensor64-ci-macos]
     timeout-minutes: 15
-    env:
-      T64_CI_FALCON_PACK: /Users/agent/.cache/tensor64/falcon-h1-tiny-90m-g64.t64f
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Record runner environment
@@ -37,7 +35,6 @@ jobs:
           cc --version | head -1
       - name: Portable unit gates
         run: scripts/ci/run-portable-gates.sh
-      - name: Verify provisioned Falcon pack
-        run: scripts/ci/verify-falcon-pack.sh "$T64_CI_FALCON_PACK"
-      - name: Native Falcon golden
-        run: scripts/ci/run-falcon-golden.sh "$T64_CI_FALCON_PACK"
+      # Falcon's historical exact-output / exact-pack checks are intentionally
+      # not part of default CI. They remain available under scripts/ci/ for
+      # explicitly requested Falcon regression work.
