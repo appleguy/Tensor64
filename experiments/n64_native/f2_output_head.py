@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import mlx.core as mx
 
+from f2_dense_quant import fake_quantized_linear_observed
 from f2_fake_quant import fake_quantize_activation
 from f2_tile_quantization import fake_quantize_tile_from_scales
 
@@ -26,6 +27,39 @@ def _quantize_int4_matrix(
         tiles.append(quantized)
     return mx.concatenate(tiles, axis=0)
 
+
+
+
+def fake_quantize_output_head_observed(
+    x: mx.array,
+    head_u_weight: mx.array,
+    head_v_weight: mx.array,
+) -> mx.array:
+    """Compose the F2 INT4 U/V head using observed target metadata.
+
+    U and V use the candidate-exact eight-row shared-exponent INT4 observer,
+    the rank bottleneck is requantized, and logits intentionally leave the
+    final activation codebook unquantized.
+    """
+    if head_u_weight.ndim != 2 or head_v_weight.ndim != 2:
+        raise ValueError("head weights must be matrices")
+    if x.ndim < 1 or x.shape[-1] != head_u_weight.shape[1]:
+        raise ValueError("head input width does not match U columns")
+    if head_u_weight.shape[0] != head_v_weight.shape[1]:
+        raise ValueError("head U rows must match V columns")
+
+    bottleneck = fake_quantized_linear_observed(
+        x,
+        head_u_weight,
+        4,
+        requantize_output=True,
+    )
+    return fake_quantized_linear_observed(
+        bottleneck,
+        head_v_weight,
+        4,
+        requantize_output=False,
+    )
 
 def fake_quantize_output_head(
     x: mx.array,

@@ -4,7 +4,10 @@ import unittest
 
 import mlx.core as mx
 
-from f2_output_head import fake_quantize_output_head
+from f2_output_head import (
+    fake_quantize_output_head,
+    fake_quantize_output_head_observed,
+)
 
 
 class F2OutputHeadTests(unittest.TestCase):
@@ -21,6 +24,24 @@ class F2OutputHeadTests(unittest.TestCase):
         )
         mx.eval(logits)
         self.assertEqual(logits.tolist(), x.tolist())
+
+
+
+    def test_observed_head_matches_explicit_target_contract(self):
+        x = mx.array([[1.0] + [0.0] * 7], dtype=mx.float32)
+        identity = mx.eye(8, dtype=mx.float32)
+        desired_row_scale = 1.0 / 7.0
+        explicit = fake_quantize_output_head(
+            x,
+            identity,
+            identity,
+            (desired_row_scale,) * 8,
+            (desired_row_scale,) * 8,
+            intermediate_exponent=-12,
+        )
+        observed = fake_quantize_output_head_observed(x, identity, identity)
+        mx.eval(explicit, observed)
+        self.assertEqual(observed.tolist(), explicit.tolist())
 
     def test_bottleneck_requantization_is_explicit(self):
         x = mx.array([[0.6] + [0.0] * 7], dtype=mx.float32)
