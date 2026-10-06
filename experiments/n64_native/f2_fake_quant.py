@@ -311,6 +311,103 @@ def fake_quantize_softmax_exp_q15(score_delta: mx.array) -> mx.array:
     return _ste(smooth, quantized)
 
 
+
+def fake_quantize_causal_attention_probabilities_q15(
+    scores: mx.array,
+) -> mx.array:
+    """Normalize causal attention scores into exact Q15 probability mass.
+
+    Forward values follow the candidate contract: subtract the valid-row
+    maximum, evaluate the Q8.8 -> Q15 exp LUT, floor each normalized mass,
+    then assign the residual to the first maximum-score position. Gradients
+    follow ordinary masked softmax.
+    """
+    if scores.ndim != 4:
+        raise ValueError("F2 attention probabilities require [B,H,Q,K] scores")
+    query_length = scores.shape[-2]
+    key_length = scores.shape[-1]
+    if query_length != key_length:
+        raise ValueError("F2 v1 causal attention requires equal Q/K lengths")
+
+    q_index = mx.arange(query_length)[:, None]
+    k_index = mx.arange(key_length)[None, :]
+    valid = k_index <= q_index
+    valid_4d = valid[None, None, :, :]
+
+    masked_scores = mx.where(valid_4d, scores, -1.0e9)
+    row_max = mx.max(masked_scores, axis=-1, keepdims=True)
+    delta_codes = mx.floor((scores - row_max) * 256.0 + 0.5)
+    delta_codes = mx.clip(
+        delta_codes, SOFTMAX_EXP_Q8_8_MIN, SOFTMAX_EXP_Q8_8_MAX
+    ).astype(mx.int32)
+
+    table = mx.array(softmax_exp_q15_table(), dtype=mx.int64)
+    exp_codes = table[delta_codes - SOFTMAX_EXP_Q8_8_MIN]
+    exp_codes = mx.where(valid_4d, exp_codes, 0)
+
+    total = mx.sum(exp_codes, axis=-1, keepdims=True)
+    probability_codes = mx.floor_divide(32767 * exp_codes, total)
+    residual = 32767 - mx.sum(probability_codes, axis=-1, keepdims=True)
+    first_max = mx.argmax(exp_codes, axis=-1)
+    positions = mx.arange(key_length)
+    winner = positions[None, None, None, :] == first_max[..., None]
+    probability_codes = probability_codes + residual * winner
+
+    quantized = probability_codes.astype(scores.dtype) / 32767.0
+    smooth = mx.softmax(masked_scores, axis=-1)
+    return _ste(smooth, quantized)
+
+
+def fake_quantize_attention_value_mix_observed(
+    probabilities: mx.array,
+    value: mx.array,
+) -> mx.array:
+    """Mix INT8 V through exact staged signed16/Q15 target arithmetic.
+
+    V uses one observed fixed exponent per KV head and one positive Q15
+    mantissa per position. Each code is staged as round(v*m/256), probability
+    mass is accumulated in signed32, and the result is shifted by 15 before
+    restoring the common head scale.
+    """
+    if probabilities.ndim != 4 or value.ndim != 4:
+        raise ValueError("F2 attention value mix requires [B,H,Q,K] and [B,H,K,D]")
+    if probabilities.shape[0] != value.shape[0]:
+        raise ValueError("probability/value batch dimensions must match")
+    if probabilities.shape[-1] != value.shape[2]:
+        raise ValueError("probability key length must match V length")
+    if probabilities.shape[1] % value.shape[1]:
+        raise ValueError("query heads must divide evenly by KV heads")
+
+    value_codes, mantissa, head_exponent, _ = _observed_kv_int8_codes(value)
+    repeats = probabilities.shape[1] // value.shape[1]
+    if repeats != 1:
+        value_codes = mx.repeat(value_codes, repeats, axis=1)
+        mantissa = mx.repeat(mantissa, repeats, axis=1)
+        head_exponent = mx.repeat(head_exponent, repeats, axis=0)
+        smooth_value = mx.repeat(value, repeats, axis=1)
+    else:
+        smooth_value = value
+
+    staged_numerator = value_codes.astype(mx.int64) * mantissa.astype(mx.int64)[..., None]
+    staged = mx.floor_divide(2 * staged_numerator + 256, 512)
+    staged = mx.clip(staged, -(1 << 15), (1 << 15) - 1)
+
+    probability_codes = mx.floor(probabilities * 32767.0 + 0.5).astype(mx.int64)
+    total = mx.sum(
+        probability_codes[..., None] * staged[:, :, None, :, :],
+        axis=-2,
+    )
+    mixed_codes = mx.floor_divide(2 * total + 32768, 65536)
+    mixed_codes = mx.clip(mixed_codes, -(1 << 15), (1 << 15) - 1)
+
+    head_scale = mx.exp(
+        (head_exponent.astype(probabilities.dtype) - 7.0) * math.log(2.0)
+    )
+    quantized = mixed_codes.astype(probabilities.dtype) * head_scale[None, :, None, None]
+    smooth = mx.matmul(probabilities, smooth_value)
+    return _ste(smooth, quantized)
+
+
 def _align_activation_codes(
     codes: mx.array, source_exponent: int, target_exponent: int
 ) -> mx.array:

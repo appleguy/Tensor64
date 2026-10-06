@@ -24,7 +24,8 @@ from f2_dense_quant import (
 from f2_embedding import fake_quantize_embedding_lookup_observed
 from f2_fake_quant import (
     fake_quantize_attention_scores_q8_8_observed,
-    fake_quantize_kv_int8_observed,
+    fake_quantize_attention_value_mix_observed,
+    fake_quantize_causal_attention_probabilities_q15,
     fake_quantize_proposal_tanh_q14,
     fake_quantize_recurrent_update,
     fake_quantize_sigmoid_q15,
@@ -174,16 +175,18 @@ class F2Attention(nn.Module):
         repeats = cfg.query_heads // cfg.kv_heads
         if cfg.numeric_mode == "integration_contract":
             scores = fake_quantize_attention_scores_q8_8_observed(q, k)
-            v = fake_quantize_kv_int8_observed(v)
+            probs = fake_quantize_causal_attention_probabilities_q15(scores)
+            mixed = fake_quantize_attention_value_mix_observed(probs, v)
         else:
             k = mx.repeat(k, repeats, axis=1)
+            v = mx.repeat(v, repeats, axis=1)
             scores = mx.matmul(q, k.swapaxes(-1, -2)) / math.sqrt(cfg.head_dim)
-        v = mx.repeat(v, repeats, axis=1)
-        causal = mx.triu(
-            mx.full((length, length), -1.0e9, dtype=mx.float32), k=1
-        )
-        probs = mx.softmax(scores + causal[None, None, :, :], axis=-1)
-        mixed = mx.matmul(probs, v).transpose(0, 2, 1, 3)
+            causal = mx.triu(
+                mx.full((length, length), -1.0e9, dtype=mx.float32), k=1
+            )
+            probs = mx.softmax(scores + causal[None, None, :, :], axis=-1)
+            mixed = mx.matmul(probs, v)
+        mixed = mixed.transpose(0, 2, 1, 3)
         return _linear_forward(
             self.out_proj,
             mixed.reshape(batch, length, cfg.dim),
