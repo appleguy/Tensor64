@@ -25,6 +25,8 @@ ID_KINDS = frozenset({
     "count_clock_binding",
     "prediction",
     "roofline",
+    "probe_plan",
+    "probe_case",
     "heldout_validation",
     "run",
     "timeloop_search",
