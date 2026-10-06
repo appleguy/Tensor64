@@ -164,11 +164,15 @@ The overlay is linked only for `COST_PRIMITIVE_SCOPE=rsp_compute`, so U02 PI/SP 
 **Done when:** physical evidence is complete, calibration accepts the exact compute-only work boundary, validity ranges/tails are explicit, and no composite SP-DMA work is double-counted.
 
 ### U06 — Fit PI/SP-DMA piecewise and alignment-aware transfer surfaces
-**Status:** PARTLY READY; final evidence depends on U02.
-**Dependencies:** U03 for rev4 evidence.
+**Status:** PARTLY READY; transfer-surface math is already implemented and the scoped PI union is now ingestible after `5002ca6`.
+**Dependencies:** U03 for normalized rev4 evidence.
 **Goal:** turn the new size/alignment measurements into calibrated service surfaces rather than one global affine approximation.
 
-Use exact measured dimensions and fail closed outside them. If rev4 does not cover a candidate-relevant regime, create a narrowly targeted follow-up capture rather than extrapolating.
+The existing `piecewise_monotone_transfer_surface_v1` fit already preserves exact dimension buckets, uses monotone empirical envelopes with piecewise-linear interpolation, and forbids extrapolation. PI selects exact `rdram_mod_16` surfaces; SP DMA selects exact `rdram_mod_16` + `rsp_dmem_mod_16` surfaces.
+
+The accepted `pi_small` + `pi_large` captures normalize to 78 unique PI observations. Their union provides two alignment surfaces with 13 measured sizes each from 8 B through 256 KiB, including the candidate-required 221,184-byte point directly at both alignments. The captures originally normalized to different hardware-profile IDs solely because `RI_REFRESH` bit 16 reflected the live refresh-bank phase. Commit `5002ca6` centralizes the repository's existing refresh-bank identity rule: bit 16 is masked only for stable hardware identity while the raw register remains preserved in provenance. The two accepted PI captures now normalize to the same profile ID `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc`. Focused tests and the full codesign suite pass (185 tests).
+
+Use exact measured dimensions and fail closed outside them. U03 should now normalize the complete five-scope rev4 union and confirm the accepted SP-in/SP-out surfaces and candidate coverage. If any candidate-relevant SP regime remains outside measured support, create a narrowly targeted follow-up capture rather than extrapolating.
 
 **Done when:** all candidate-required PI/SP-DMA points are in measured interpolation domains or are explicitly marked unresolved.
 
