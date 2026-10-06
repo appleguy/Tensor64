@@ -810,24 +810,25 @@ static bool pi_frontier_candidate_constraints(uint8_t *buffer, uint32_t base,
             observed_crc == pi_frontier_constraint_crc[i] &&
             pre_guard == 0u && post_guard == 0u;
 
-        t64_hwtelemetry_logf(
-            "PI_FRONTIER_CONSTRAINT,candidate=%" PRIu32
-            ",case=%" PRIu32 ",name=%s,bytes=%" PRIu32
-            ",source_off=%" PRIu32 ",source_mod_2k=%" PRIu32
-            ",dst_mod_2k=%" PRIu32 ",dma_ok=%u,clean=%u"
-            ",expected_crc=%08" PRIx32 ",observed_crc=%08" PRIx32
-            ",pre_guard_changes=%" PRIu32 ",post_guard_changes=%" PRIu32
-            ",raw_start_counter=%" PRIu32
-            ",raw_issue_counter=%" PRIu32
-            ",raw_end_counter=%" PRIu32 "\n",
-            candidate_index, i, c->name, c->bytes, off,
-            (base + off) & 0x7FFu, (uint32_t)((uintptr_t)dst & 0x7FFu),
-            (unsigned)dma_ok, (unsigned)clean,
-            pi_frontier_constraint_crc[i], observed_crc,
-            pre_guard, post_guard,
-            sample.issue_pre, sample.issue_post, sample.done);
-
         if (!clean) {
+            t64_hwtelemetry_logf(
+                "PI_FRONTIER_CONSTRAINT_FAIL,candidate=%" PRIu32
+                ",case=%" PRIu32 ",name=%s,bytes=%" PRIu32
+                ",source_off=%" PRIu32 ",source_mod_2k=%" PRIu32
+                ",dst_mod_2k=%" PRIu32 ",dma_ok=%u"
+                ",expected_crc=%08" PRIx32 ",observed_crc=%08" PRIx32
+                ",pre_guard_changes=%" PRIu32
+                ",post_guard_changes=%" PRIu32
+                ",raw_start_counter=%" PRIu32
+                ",raw_issue_counter=%" PRIu32
+                ",raw_end_counter=%" PRIu32 "\n",
+                candidate_index, i, c->name, c->bytes, off,
+                (base + off) & 0x7FFu,
+                (uint32_t)((uintptr_t)dst & 0x7FFu),
+                (unsigned)dma_ok,
+                pi_frontier_constraint_crc[i], observed_crc,
+                pre_guard, post_guard,
+                sample.issue_pre, sample.issue_post, sample.done);
             result->failed_case = PI_FRONTIER_CASES + i;
             result->expected_crc = pi_frontier_constraint_crc[i];
             result->observed_crc = observed_crc;
@@ -999,6 +1000,7 @@ static bool pi_frontier_candidate(uint8_t *buffer, uint32_t base,
         ",bytes=%" PRIu64 ",service_min_ticks=%" PRIu64
         ",service_max_ticks=%" PRIu64 ",issue_ticks=%" PRIu64
         ",rate_maxbound_milli_MB_s=%" PRIu32
+        ",constraint_cases=%" PRIu32
         ",expected_crc=%08" PRIx32 ",observed_crc=%08" PRIx32 "\n",
         candidate_index, axis, candidate->lat, candidate->pwd,
         candidate->pgs, candidate->rls, (unsigned)result->clean,
@@ -1006,6 +1008,7 @@ static bool pi_frontier_candidate(uint8_t *buffer, uint32_t base,
         result->service_min_ticks, result->service_max_ticks,
         result->issue_ticks,
         pi_frontier_rate_milli_mb_s(result->bytes, result->service_max_ticks),
+        PI_FRONTIER_CONSTRAINT_CASES,
         result->expected_crc, result->observed_crc);
     if (restored)
         t64_hwtelemetry_flush(false);
