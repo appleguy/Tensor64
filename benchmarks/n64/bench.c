@@ -2055,6 +2055,8 @@ static bool benchmark_cost_primitives(void)
                         uint32_t issue = TICKS_READ();
                         rspq_wait();
                         uint32_t end = TICKS_READ();
+                        /* Diagnostic: keep the first consumer one instruction after MFC0 Count. */
+                        __asm__ volatile("nop" ::: "memory");
                         ok &= t64_log_cost_primitive(event_kind, "bytes", bytes,
                             "sp_dma_issue_to_completion", "sp_dma_transfer",
                             start, issue, end, sample, NULL, dimensions);
