@@ -6,6 +6,7 @@ import mlx.core as mx
 
 from f2_fake_quant import (
     fake_quantize_activation,
+    fake_quantize_kv_int8,
     fake_quantize_recurrent_update,
     fake_quantize_sigmoid_q15,
     fake_quantize_weight,
@@ -18,7 +19,9 @@ from f2_numerics import (
 )
 from f2_quantization import (
     dequantize_activation_with_exponent,
+    dequantize_kv_int8,
     quantize_activation_with_exponent,
+    quantize_kv_int8,
     quantize_weight_signed,
 )
 
@@ -67,6 +70,26 @@ class F2FakeQuantTests(unittest.TestCase):
         mx.eval(grad)
         self.assertEqual(grad.tolist(), [1.0, 1.0, 1.0])
 
+
+
+    def test_kv_forward_matches_scalar_oracle(self):
+        values = (-100.0, -0.25, 0.25, 1.0, 100.0)
+        x = mx.array(values, dtype=mx.float32)
+        actual = fake_quantize_kv_int8(x, 16384, 0)
+        mx.eval(actual)
+        expected = [
+            dequantize_kv_int8(quantize_kv_int8(value, 16384, 0), 16384, 0)
+            for value in values
+        ]
+        self.assertEqual(actual.tolist(), expected)
+
+    def test_kv_ste_gradient_is_identity(self):
+        def objective(value):
+            return mx.sum(fake_quantize_kv_int8(value, 16384, 0))
+
+        grad = mx.grad(objective)(mx.array([-0.2, 0.3], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [1.0, 1.0])
 
     def test_sigmoid_lut_forward_matches_integer_oracle(self):
         values = (-9.0, -1.5, 0.0, 1.5, 9.0)
