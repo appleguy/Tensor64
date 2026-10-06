@@ -163,6 +163,28 @@ def fake_quantize_kv_int8(x: mx.array, mantissa: int, exponent: int) -> mx.array
 
 
 
+def fake_quantize_kv_int8_observed(x: mx.array) -> mx.array:
+    """Observe legal F2 KV INT8 scale metadata for [B,H,T,D] tensors.
+
+    One power-of-two exponent is shared across each KV head. Each batch/position
+    vector gets its own positive Q15 mantissa under that head exponent.
+    """
+    if x.ndim != 4:
+        raise ValueError("F2 observed KV quantization requires [B,H,T,D]")
+    max_abs = mx.max(mx.abs(x), axis=-1)
+    desired_scale = mx.maximum(max_abs / 127.0, 2.0 ** -30)
+    head_max = mx.max(desired_scale, axis=(0, 2))
+    head_exponent = mx.floor(mx.log2(head_max)) + 1.0
+    head_unit = mx.exp(head_exponent * math.log(2.0)) / 32768.0
+    mantissa = mx.floor(desired_scale / head_unit[None, :, None] + 0.5)
+    mantissa = mx.clip(mantissa, 1.0, 32767.0)
+    scale = mantissa * head_unit[None, :, None]
+    codes = mx.floor(x / scale[..., None] + 0.5)
+    codes = mx.clip(codes, -127.0, 127.0)
+    quantized = codes * scale[..., None]
+    return _ste(x, quantized)
+
+
 def fake_quantize_attention_score_q8_8(
     query: mx.array,
     key: mx.array,

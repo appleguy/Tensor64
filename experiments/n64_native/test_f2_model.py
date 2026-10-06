@@ -181,6 +181,36 @@ class F2ModelTests(unittest.TestCase):
         mx.eval(value)
         self.assertTrue(bool(mx.isfinite(value).item()))
 
+
+
+    def test_integration_contract_attention_kv_staging_executes_and_backpropagates(self):
+        cfg = F2Config(
+            dim=8,
+            ffn_dim=8,
+            recurrent_dim=8,
+            query_heads=1,
+            kv_heads=1,
+            head_dim=8,
+            numeric_mode="integration_contract",
+        )
+        mx.random.seed(12)
+        attention = F2Attention(cfg)
+        x = mx.array(
+            [[[0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0]]],
+            dtype=mx.float32,
+        )
+        output = attention(x)
+        mx.eval(output)
+        self.assertEqual(output.shape, x.shape)
+        self.assertTrue(bool(mx.all(mx.isfinite(output)).item()))
+
+        def objective(value):
+            return mx.sum(attention(value))
+
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
+
     def test_dense_contract_attention_projections_execute(self):
         cfg = F2Config(
             dim=8,
