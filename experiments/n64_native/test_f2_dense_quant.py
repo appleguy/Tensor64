@@ -6,6 +6,7 @@ import mlx.core as mx
 
 from f2_dense_quant import (
     fake_quantize_activation_observed,
+    fake_quantize_residual_add_observed,
     fake_quantize_rmsnorm_observed,
     fake_quantized_linear_observed,
     fake_quantize_weight_matrix_observed,
@@ -36,6 +37,25 @@ class F2DenseQuantTests(unittest.TestCase):
 
 
 
+
+
+
+    def test_observed_residual_matches_explicit_power_of_two_alignment(self):
+        left = mx.array([[1.0, -1.0, 0.5]], dtype=mx.float32)
+        right = mx.array([[1.0, -1.0, 0.25]], dtype=mx.float32)
+        actual = fake_quantize_residual_add_observed(left, right)
+        mx.eval(actual)
+        self.assertEqual(actual.tolist(), [[2.0, -2.0, 0.75]])
+
+    def test_observed_residual_uses_plain_add_gradient(self):
+        right = mx.array([[0.25, -0.5]], dtype=mx.float32)
+
+        def objective(left):
+            return mx.sum(fake_quantize_residual_add_observed(left, right))
+
+        grad = mx.grad(objective)(mx.array([[0.1, 0.2]], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [[1.0, 1.0]])
 
     def test_observed_rmsnorm_matches_explicit_contract_fixture(self):
         x = mx.array([[1.0, -1.0]], dtype=mx.float32)

@@ -18,8 +18,9 @@ from f2_quantization import WEIGHT_CODE_RANGES
 
 
 
-def fake_quantize_activation_observed(x: mx.array) -> mx.array:
-    """Select one power-of-two activation scale per final-dimension vector."""
+
+
+def _observed_activation_codes(x: mx.array) -> tuple[mx.array, mx.array, mx.array]:
     if x.ndim < 1 or x.shape[-1] == 0:
         raise ValueError("activation observer requires a non-empty final dimension")
     max_abs = mx.max(mx.abs(x), axis=-1, keepdims=True)
@@ -29,8 +30,34 @@ def fake_quantize_activation_observed(x: mx.array) -> mx.array:
     )
     exponent = mx.ceil(mx.log2(desired_scale))
     scale = mx.stop_gradient(mx.exp(exponent * math.log(2.0)))
-    codes = mx.floor(x / scale + 0.5)
-    codes = mx.clip(codes, -8191, 8191)
+    codes = mx.clip(mx.floor(x / scale + 0.5), -8191, 8191)
+    return codes, mx.stop_gradient(exponent), scale
+
+
+def fake_quantize_residual_add_observed(
+    left: mx.array,
+    right: mx.array,
+) -> mx.array:
+    """Align observed activation codes in a wide domain, add, and clamp once."""
+    if left.shape != right.shape:
+        raise ValueError("residual operands must have equal shapes")
+    left_codes, _, left_scale = _observed_activation_codes(left)
+    right_codes, _, right_scale = _observed_activation_codes(right)
+
+    smooth = left + right
+    _, _, output_scale = _observed_activation_codes(smooth)
+
+    # All scales are exact powers of two. Re-express each integer code at the
+    # selected output exponent using the project-wide ties-positive rule.
+    aligned_left = mx.floor(left_codes * left_scale / output_scale + 0.5)
+    aligned_right = mx.floor(right_codes * right_scale / output_scale + 0.5)
+    output_codes = mx.clip(aligned_left + aligned_right, -8191, 8191)
+    quantized = output_codes * output_scale
+    return _ste(smooth, quantized)
+
+def fake_quantize_activation_observed(x: mx.array) -> mx.array:
+    """Select one power-of-two activation scale per final-dimension vector."""
+    codes, _, scale = _observed_activation_codes(x)
     quantized = codes * scale
     return _ste(x, quantized)
 
