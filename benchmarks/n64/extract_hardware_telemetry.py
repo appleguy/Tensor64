@@ -428,6 +428,22 @@ def parse_payload(payload: bytes, marker: int):
                         raise ValueError(
                             "schema-17 rsp_compute scope requires compute-only RSP boundary"
                         )
+                    try:
+                        probe_chunk_rows = int(attributes["probe_chunk_rows"], 0)
+                        probe_group_columns = int(attributes["probe_group_columns"], 0)
+                        verify_match = int(attributes["verify_match"], 0)
+                    except (KeyError, ValueError) as exc:
+                        raise ValueError(
+                            "schema-17 rsp_compute scope requires exact probe geometry and verification"
+                        ) from exc
+                    if (
+                        probe_chunk_rows != 32
+                        or probe_group_columns != 64
+                        or verify_match != 1
+                    ):
+                        raise ValueError(
+                            "schema-17 rsp_compute scope failed geometry/correctness validation"
+                        )
                 elif boundary != "gemv_command_including_internal_sp_dma":
                     raise ValueError(
                         "schema-17 non-rsp_compute scope requires composite RSP boundary"
