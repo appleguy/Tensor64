@@ -95,6 +95,57 @@ class ChakraProjectionPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ChakraPlanError, "buffer geometry"):
             build_chakra_plan(changed_manifest, self.full_slab_candidate["candidate_id"])
 
+    def test_linked_elf_footprint_is_charged_to_plan_resources(self):
+        linked_manifest = copy.deepcopy(self.manifest)
+        source_bytes = linked_manifest["kernel"]["rsp_dmem_allocation_bytes"]
+        linked_dmem_bytes = 3_168
+        linked_imem_bytes = 3_192
+        linked_manifest["kernel"].update({
+            "rsp_dmem_source_allocation_bytes": source_bytes,
+            "rsp_dmem_linked_bytes": linked_dmem_bytes,
+            "rsp_imem_linked_bytes": linked_imem_bytes,
+            "rsp_dmem_allocation_bytes": max(source_bytes, linked_dmem_bytes),
+        })
+        linked_manifest["hardware"].update({
+            "rsp_dmem_linked_bytes": linked_dmem_bytes,
+            "rsp_imem_linked_bytes": linked_imem_bytes,
+            "rsp_dmem_allocation_bytes": max(source_bytes, linked_dmem_bytes),
+        })
+        for candidate in linked_manifest["candidates"]:
+            candidate["accounting"]["rsp_dmem_buffer_allocation_bytes"] = max(
+                source_bytes, linked_dmem_bytes
+            )
+
+        baseline = build_chakra_plan(
+            self.manifest, self.full_slab_candidate["candidate_id"]
+        )
+        linked = build_chakra_plan(
+            linked_manifest, self.full_slab_candidate["candidate_id"]
+        )
+        self.assertEqual(
+            linked["resources"]["rsp_dmem"]["kernel_allocation_bytes"],
+            linked_dmem_bytes,
+        )
+        self.assertEqual(
+            linked["resources"]["rsp_dmem"]["slack_bytes"],
+            linked_manifest["hardware"]["rsp_dmem_capacity_bytes"] - linked_dmem_bytes,
+        )
+        self.assertEqual(
+            [node["plan_node_id"] for node in linked["nodes"]],
+            [node["plan_node_id"] for node in baseline["nodes"]],
+        )
+
+        oversized_manifest = copy.deepcopy(linked_manifest)
+        oversized_bytes = oversized_manifest["hardware"]["rsp_dmem_capacity_bytes"] + 1
+        oversized_manifest["kernel"]["rsp_dmem_linked_bytes"] = oversized_bytes
+        oversized_manifest["kernel"]["rsp_dmem_allocation_bytes"] = oversized_bytes
+        oversized_manifest["hardware"]["rsp_dmem_linked_bytes"] = oversized_bytes
+        oversized_manifest["hardware"]["rsp_dmem_allocation_bytes"] = oversized_bytes
+        with self.assertRaisesRegex(ChakraPlanError, "linked RSP DMEM sections"):
+            build_chakra_plan(
+                oversized_manifest, self.full_slab_candidate["candidate_id"]
+            )
+
     def test_prefetch_and_buffer_reuse_dependencies_match_rsp_kernel(self):
         plan = build_chakra_plan(self.manifest, self.full_slab_candidate["candidate_id"])
         by_key = {node["logical_key"]: node for node in plan["nodes"]}

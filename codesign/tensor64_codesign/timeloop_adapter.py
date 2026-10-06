@@ -13,6 +13,10 @@ import hashlib
 import json
 import re
 import shutil
+import struct
+import subprocess
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +36,11 @@ DEFAULT_PROFILE = REPO_ROOT / "codesign/configs/hardware/physical-safe-template.
 DEFAULT_KERNEL = REPO_ROOT / "benchmarks/n64/rsp/rsp_gemv_i4v.S"
 DEFAULT_COMMAND_ROWS = (32, 64, 128, 256)
 TIMELOOP_VERSION = 0.4
+TIMELOOP_IMAGE = (
+    "timeloopaccelergy/timeloop-accelergy-pytorch"
+    "@sha256:3ecdd68237d34855d2046a551aada00a8a1c0452e5136b62c206113e66647863"
+)
+TIMELOOP_PLATFORM = "linux/arm64"
 
 
 class TimeloopAdapterError(ValueError):
@@ -44,6 +53,20 @@ def _sha256(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _timeloop_search_id(
+    manifest: dict[str, Any], input_sha256: dict[str, str], constraints_sha256: str
+) -> str:
+    return stable_id(
+        "timeloop_search",
+        manifest["workload"]["model_revision_id"],
+        manifest["workload"]["semantic_op_id"],
+        manifest["workload"]["layout_id"],
+        TIMELOOP_IMAGE,
+        input_sha256,
+        constraints_sha256,
+    )
 
 
 def _macro_offset(source: str, name: str) -> int:
@@ -143,8 +166,65 @@ def inspect_rsp_kernel(kernel_path: str | Path = DEFAULT_KERNEL) -> dict[str, An
         "reserved_state_bytes": state_bytes,
         "vector_constant_bytes": constant_bytes,
         "rsp_dmem_allocation_bytes": state_bytes + constant_bytes,
+        "rsp_dmem_source_allocation_bytes": state_bytes + constant_bytes,
         "rsp_imem_linked_bytes": None,
         "rsp_imem_check": "requires linked RSP ELF measurement",
+    }
+
+
+def inspect_rsp_elf(elf_path: str | Path) -> dict[str, Any]:
+    """Measure allocated instruction/data sections from a linked N64 RSP ELF."""
+    path = Path(elf_path).resolve()
+    data = path.read_bytes()
+    if len(data) < 52 or data[:4] != b"\x7fELF":
+        raise TimeloopAdapterError("linked RSP ELF has no valid ELF32 header")
+    if data[4] != 1 or data[5] != 2:
+        raise TimeloopAdapterError("linked RSP ELF must use 32-bit big-endian sections")
+    section_offset = struct.unpack_from(">I", data, 32)[0]
+    section_entry_size = struct.unpack_from(">H", data, 46)[0]
+    section_count = struct.unpack_from(">H", data, 48)[0]
+    names_index = struct.unpack_from(">H", data, 50)[0]
+    if section_entry_size < 40 or section_count < 2 or names_index >= section_count:
+        raise TimeloopAdapterError("linked RSP ELF has an invalid section table")
+    if section_offset + section_entry_size * section_count > len(data):
+        raise TimeloopAdapterError("linked RSP ELF section table is truncated")
+
+    sections = [
+        struct.unpack_from(">IIIIIIIIII", data, section_offset + index * section_entry_size)
+        for index in range(section_count)
+    ]
+    names_header = sections[names_index]
+    names_start, names_size = names_header[4], names_header[5]
+    if names_start + names_size > len(data):
+        raise TimeloopAdapterError("linked RSP ELF section-name table is truncated")
+    names = data[names_start : names_start + names_size]
+    allocated_executable_bytes = 0
+    allocated_data_bytes = 0
+    named_sizes: dict[str, int] = {}
+    for header in sections[1:]:
+        name_offset, _section_type, flags, _address, _offset, size = header[:6]
+        if name_offset >= len(names):
+            raise TimeloopAdapterError("linked RSP ELF has an invalid section-name offset")
+        name_end = names.find(b"\0", name_offset)
+        if name_end < 0:
+            raise TimeloopAdapterError("linked RSP ELF has an unterminated section name")
+        name = names[name_offset:name_end].decode("ascii", errors="replace")
+        named_sizes[name] = size
+        if flags & 0x2:  # SHF_ALLOC
+            if flags & 0x4:  # SHF_EXECINSTR
+                allocated_executable_bytes += size
+            else:
+                allocated_data_bytes += size
+
+    if allocated_executable_bytes <= 0 or allocated_data_bytes <= 0:
+        raise TimeloopAdapterError("linked RSP ELF has no allocated code or data sections")
+    return {
+        "rsp_elf_path": str(path),
+        "rsp_elf_sha256": _sha256(path),
+        "rsp_elf_section_bytes": named_sizes,
+        "rsp_imem_linked_bytes": allocated_executable_bytes,
+        "rsp_dmem_linked_bytes": allocated_data_bytes,
+        "rsp_imem_check": "linked ELF allocated executable sections measured",
     }
 
 
@@ -158,21 +238,21 @@ def _projection_problem(contract: dict[str, Any]) -> dict[str, Any]:
                 "data_spaces": [
                     {
                         "name": "WeightWordsU16",
-                        "projection": [["O"], ["G"], ["P"]],
+                        "projection": [[["O"]], [["G"]], [["P"]]],
                     },
                     {
                         "name": "ActivationQ16",
-                        "projection": [["G"], ["P"], ["L"]],
+                        "projection": [[["G"]], [["P"]], [["L"]]],
                     },
                     {
                         "name": "GroupDotLo16",
-                        "projection": [["O"], ["G"]],
-                        "read-write": True,
+                        "projection": [[["O"]], [["G"]]],
+                        "read_write": True,
                     },
                     {
                         "name": "GroupDotHi16",
-                        "projection": [["O"], ["G"]],
-                        "read-write": True,
+                        "projection": [[["O"]], [["G"]]],
+                        "read_write": True,
                     },
                 ],
             },
@@ -193,8 +273,8 @@ def _architecture_yaml(resource_info: dict[str, Any]) -> str:
     dmem_words = resource_info["rsp_dmem_capacity_bytes"] // 2
     return f"""# Timeloop v4 mapping hierarchy for Tensor64's packed projection contraction.
 # The architecture models storage capacity and an abstract 8-lane RSP datapath.
-# rsp_command is a loop boundary above DMEM: it groups streaming 32-row tiles
-# into a submitted RSP command and carries no storage of its own.
+# The fixed 32-row kernel tile is modeled here; Tensor64's larger RSP command
+# batches remain an outer schedule choice and are not a Timeloop hardware level.
 # PI/cartridge service, CPU epilogue, contention, and physical timing remain Tensor64-owned.
 architecture:
   version: 0.4
@@ -226,6 +306,12 @@ architecture:
       class: intmac
       attributes:
         datawidth: 16
+variables:
+  version: 0.4
+  # Accelergy requires these global fields. -1 selects its dummy estimates;
+  # neither field participates in Tensor64 cost prediction or search ranking.
+  global_cycle_seconds: 1e-9
+  technology: -1
 """
 
 
@@ -262,7 +348,6 @@ def _candidate(
     rows = contract["output_rows"]
     groups = contract["groups"]
     q = contract["group_size"]
-    chunks_per_command = command_rows // kernel["rows_per_weight_chunk"]
     calls = (rows // command_rows) * groups
     input_bytes_per_call = q * 2
     output_bytes_per_call = command_rows * 4
@@ -292,7 +377,6 @@ def _candidate(
         profile["hardware_profile_id"],
         mapping_id,
     )
-    temporal_order = ["O", "G", "P", "L"]
     constraint_doc = {
         "constraints": {
             "version": TIMELOOP_VERSION,
@@ -300,45 +384,26 @@ def _candidate(
                 {
                     "target": "rsp_lanes",
                     "type": "spatial",
-                    "constraints": {
-                        "factors": ["O=8", "G=1", "P=1", "L=1"],
-                        "permutation": ["O", "G", "P", "L"],
-                        "split": 1,
-                    },
+                    "factors": ["O=8", "G=1", "P=1", "L=1"],
+                    "permutation": ["O", "G", "P", "L"],
+                    "split": 1,
                 },
                 {
                     "target": "rsp_dmem",
                     "type": "temporal",
-                    "constraints": {
-                        "factors": ["O=4", "G=1", "P=16", "L=4"],
-                        "permutation": ["L", "P", "O", "G"],
-                    },
-                },
-                {
-                    "target": "rsp_command",
-                    "type": "temporal",
-                    "constraints": {
-                        "factors": [
-                            f"O={chunks_per_command}",
-                            "G=1",
-                            "P=1",
-                            "L=1",
-                        ],
-                        "permutation": temporal_order,
-                    },
+                    "factors": ["O=4", "G=1", "P=16", "L=4"],
+                    "permutation": ["L", "P", "O", "G"],
                 },
                 {
                     "target": "rdram",
                     "type": "temporal",
-                    "constraints": {
-                        "factors": [
-                            f"O={rows // command_rows}",
-                            f"G={groups}",
-                            "P=1",
-                            "L=1",
-                        ],
-                        "permutation": ["O", "G", "P", "L"],
-                    },
+                    "factors": [
+                        f"O={rows // kernel['rows_per_weight_chunk']}",
+                        f"G={groups}",
+                        "P=1",
+                        "L=1",
+                    ],
+                    "permutation": ["O", "G", "P", "L"],
                 },
             ],
         }
@@ -381,6 +446,10 @@ def _candidate(
         "hardware_profile_id": profile["hardware_profile_id"],
         "calibration_revision": profile["calibration_revision"],
         "mapping": config,
+        "timeloop_mapping_scope": (
+            "fixed 32-row RSP kernel tile over the full projection; command_rows "
+            "is a Tensor64 schedule grouping and is intentionally outside Timeloop"
+        ),
         "accounting": accounting,
         "constraints": constraint_doc,
         "status": "mapping_only_unmeasured",
@@ -389,7 +458,7 @@ def _candidate(
 
 def _factor_map(target: dict[str, Any]) -> dict[str, int]:
     result: dict[str, int] = {}
-    for factor in target["constraints"]["factors"]:
+    for factor in target["factors"]:
         rank, value = factor.split("=", 1)
         result[rank] = int(value)
     return result
@@ -417,10 +486,9 @@ def validate_mapping_candidates(
         }
         spatial = _factor_map(targets["rsp_lanes"])
         dmem = _factor_map(targets["rsp_dmem"])
-        command = _factor_map(targets["rsp_command"])
         rdram = _factor_map(targets["rdram"])
         factors = {
-            rank: spatial[rank] * dmem[rank] * command[rank] * rdram[rank]
+            rank: spatial[rank] * dmem[rank] * rdram[rank]
             for rank in expected_dims
         }
         if factors != expected_dims:
@@ -432,8 +500,10 @@ def validate_mapping_candidates(
         row_tile = candidate["mapping"]["command_rows"]
         if row_tile % kernel["rows_per_weight_chunk"]:
             raise TimeloopAdapterError(f"{candidate['name']}: row tile is not a kernel chunk multiple")
-        if command["O"] != row_tile // kernel["rows_per_weight_chunk"]:
-            raise TimeloopAdapterError(f"{candidate['name']}: command loop factor disagrees with row tile")
+        if rdram["O"] != contract["output_rows"] // kernel["rows_per_weight_chunk"]:
+            raise TimeloopAdapterError(
+                f"{candidate['name']}: Timeloop outer row factor must cover the full projection"
+            )
         if kernel["rsp_dmem_allocation_bytes"] > dmem_capacity:
             raise TimeloopAdapterError(f"{candidate['name']}: RSP DMEM capacity exceeded")
         if contract["rdram_projection_working_set_bytes"] > rdram_capacity:
@@ -462,6 +532,7 @@ def build_timeloop_export(
     pack_path: str | Path,
     resource_manifest_path: str | Path = DEFAULT_PROFILE,
     kernel_source_path: str | Path = DEFAULT_KERNEL,
+    rsp_elf_path: str | Path | None = None,
     command_rows: tuple[int, ...] | None = None,
 ) -> dict[str, Any]:
     """Inspect the persisted ONNX/layout and return v4 inputs plus IDs/accounting."""
@@ -510,12 +581,27 @@ def build_timeloop_export(
         )
 
     kernel = inspect_rsp_kernel(kernel_source_path)
+    if rsp_elf_path is not None:
+        linked = inspect_rsp_elf(rsp_elf_path)
+        kernel.update(linked)
+        kernel["rsp_dmem_allocation_bytes"] = max(
+            kernel["rsp_dmem_source_allocation_bytes"],
+            kernel["rsp_dmem_linked_bytes"],
+        )
     if kernel["simd_lanes"] != 8 or kernel["rows_per_weight_chunk"] != 32:
         raise TimeloopAdapterError("projection mapping requires the audited SIMD8/32-row kernel")
     if kernel["rsp_dmem_allocation_bytes"] > dmem_capacity:
         raise TimeloopAdapterError(
             f"RSP state uses {kernel['rsp_dmem_allocation_bytes']} bytes, "
             f"but DMEM has only {dmem_capacity} bytes"
+        )
+    if (
+        kernel["rsp_imem_linked_bytes"] is not None
+        and kernel["rsp_imem_linked_bytes"] > imem_capacity
+    ):
+        raise TimeloopAdapterError(
+            f"linked RSP instruction sections use {kernel['rsp_imem_linked_bytes']} bytes, "
+            f"exceeding IMEM capacity {imem_capacity}"
         )
 
     activation_bytes = entry.cols * 2
@@ -588,7 +674,7 @@ def build_timeloop_export(
             "log_suboptimal": True,
         }
     }
-    mapspace = {"mapspace": {"version": TIMELOOP_VERSION, "template": "perfect"}}
+    mapspace = {"mapspace": {"version": TIMELOOP_VERSION, "template": "ruby"}}
     options = _command_row_options(entry.slab_rows, command_rows)
     candidates = [
         _candidate(
@@ -657,8 +743,14 @@ def build_timeloop_export(
             "rsp_imem_capacity_bytes": imem_capacity,
             "rdram_projection_working_set_bytes": projection_working_set,
             "rsp_dmem_allocation_bytes": kernel["rsp_dmem_allocation_bytes"],
-            "rsp_imem_linked_bytes": None,
-            "rsp_imem_status": "not verified until linked RSP ELF is measured",
+            "rsp_imem_linked_bytes": kernel["rsp_imem_linked_bytes"],
+            "rsp_imem_status": (
+                kernel["rsp_imem_check"]
+                if kernel["rsp_imem_linked_bytes"] is not None
+                else "not verified until linked RSP ELF is measured"
+            ),
+            "rsp_dmem_linked_bytes": kernel.get("rsp_dmem_linked_bytes"),
+            "rsp_elf_sha256": kernel.get("rsp_elf_sha256"),
         },
         "validation": {
             "onnx_layout_pack_inspection": True,
@@ -667,11 +759,24 @@ def build_timeloop_export(
             "rsp_dmem_capacity_enforced": True,
             "rdram_projection_working_set_enforced": True,
             "mapping_factorizations_and_transfer_bytes_checked": True,
-            "rsp_imem_kernel_fit_verified": False,
+            "rsp_imem_kernel_fit_verified": (
+                kernel["rsp_imem_linked_bytes"] is not None
+                and kernel["rsp_imem_linked_bytes"] <= imem_capacity
+                and kernel["rsp_dmem_linked_bytes"] <= dmem_capacity
+            ),
+            "rsp_linked_elf_resources_verified": (
+                kernel["rsp_imem_linked_bytes"] is not None
+                and kernel["rsp_imem_linked_bytes"] <= imem_capacity
+                and kernel["rsp_dmem_linked_bytes"] <= dmem_capacity
+            ),
             "physical_timing_predicted": False,
             "timeloop_search_executed": False,
         },
-        "phase2_status": "inputs_and_legal_candidate_mappings_generated; Timeloop search and linked IMEM check pending",
+        "phase2_status": (
+            "linked RSP IMEM/DMEM fit verified; Timeloop search pending"
+            if kernel["rsp_imem_linked_bytes"] is not None
+            else "inputs and legal candidate mappings generated; Timeloop search and linked IMEM check pending"
+        ),
         "candidates": candidates,
     }
 
@@ -684,6 +789,7 @@ def write_timeloop_bundle(
     layout_path: str | Path | None = None,
     resource_manifest_path: str | Path = DEFAULT_PROFILE,
     kernel_source_path: str | Path = DEFAULT_KERNEL,
+    rsp_elf_path: str | Path | None = None,
     command_rows: tuple[int, ...] | None = None,
 ) -> dict[str, Any]:
     """Persist ONNX/layout lineage, common Timeloop inputs, candidates and ledger."""
@@ -693,6 +799,7 @@ def write_timeloop_bundle(
     output.mkdir(parents=True, exist_ok=True)
     model_output = output / "projection.onnx"
     layout_output = output / "layout_overlay.json"
+    linked_rsp_output = output / "rsp_gemv_i4v.elf"
     if model_path is None:
         write_projection_model(pack_path, model_output)
         write_layout_overlay(pack_path, layout_output)
@@ -710,14 +817,21 @@ def write_timeloop_bundle(
         pack_path=pack_path,
         resource_manifest_path=resource_manifest_path,
         kernel_source_path=kernel_source_path,
+        rsp_elf_path=rsp_elf_path,
         command_rows=command_rows,
     )
+    if rsp_elf_path is not None:
+        shutil.copyfile(rsp_elf_path, linked_rsp_output)
+        result["kernel"]["rsp_elf_bundle_path"] = linked_rsp_output.name
     manifest_path = output / "manifest.json"
     candidates_root = output / "candidates"
+    previous: dict[str, Any] = {}
     if manifest_path.is_file():
         try:
             previous = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
+            previous = {}
+        if not isinstance(previous, dict):
             previous = {}
         if (
             isinstance(previous, dict)
@@ -763,10 +877,299 @@ def write_timeloop_bundle(
         "layout_overlay": "layout_overlay.json",
         "candidate_directory": "candidates/<candidate_id>/",
     }
+    if rsp_elf_path is not None:
+        public_result["generated_files"]["linked_rsp_elf"] = linked_rsp_output.name
+    previous_runs = previous.get("timeloop_search_runs", [])
+    if not isinstance(previous_runs, list):
+        previous_runs = []
+    if previous_runs:
+        input_sha256 = {
+            name: _sha256(output / name)
+            for name in ("problem.yaml", "architecture.yaml", "mapper.yaml", "mapspace.yaml")
+        }
+        constraints_sha256 = _sha256(
+            candidates_root
+            / result["candidates"][0]["candidate_id"]
+            / "constraints.yaml"
+        )
+        current_search_id = _timeloop_search_id(
+            public_result, input_sha256, constraints_sha256
+        )
+        current_candidate_ids = [item["candidate_id"] for item in result["candidates"]]
+        current_search = any(
+            isinstance(run, dict)
+            and run.get("status") == "completed"
+            and run.get("search_id") == current_search_id
+            and run.get("candidate_ids_supported") == current_candidate_ids
+            for run in previous_runs
+        )
+        public_result["timeloop_search_runs"] = previous_runs
+        public_result["validation"]["timeloop_search_executed"] = current_search
+        if current_search:
+            public_result["generated_files"]["timeloop_search_directory"] = "timeloop-search/"
+        linked_fit = public_result["validation"].get("rsp_linked_elf_resources_verified")
+        public_result["phase2_status"] = (
+            "legal candidate mappings and Timeloop search verified; linked RSP IMEM/DMEM fit verified"
+            if current_search and linked_fit
+            else "legal candidate mappings and Timeloop search verified; linked IMEM check pending"
+            if current_search
+            else "linked RSP IMEM/DMEM fit verified; Timeloop search pending"
+            if linked_fit
+            else "inputs and legal candidate mappings generated; Timeloop search and linked IMEM check pending"
+        )
     manifest_path.write_text(
         json.dumps(public_result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     return public_result
+
+
+def _parse_timeloop_stats(stats_text: str) -> dict[str, Any]:
+    """Extract only operation, mapping-cycle, and RDRAM/DMEM footprint fields."""
+    computes_match = re.search(r"Computes\s+\(total\)\s*:\s*(\d+)", stats_text)
+    cycles_match = re.search(r"(?m)^Cycles:\s*(\d+)\s*$", stats_text)
+    if not computes_match or not cycles_match:
+        raise TimeloopAdapterError("Timeloop stats are missing total computes or mapping cycles")
+
+    rdram_match = re.search(
+        r"(?ms)^=== rdram ===\s*(.*?)(?=^Networks\b|\Z)", stats_text
+    )
+    dmem_match = re.search(
+        r"(?ms)^=== rsp_dmem ===\s*(.*?)(?=^=== rdram ===|\Z)", stats_text
+    )
+    if not rdram_match or not dmem_match:
+        raise TimeloopAdapterError("Timeloop stats are missing RDRAM or RSP DMEM levels")
+
+    def dataspace_value(section: str, name: str, field: str) -> int:
+        match = re.search(
+            rf"(?ms)^\s*{re.escape(name)}:\s*\n(.*?)(?=^\s*[A-Z][A-Za-z0-9_]*:\s*$|\Z)",
+            section,
+        )
+        if not match:
+            raise TimeloopAdapterError(f"Timeloop stats are missing dataspace {name}")
+        value = re.search(rf"(?m)^\s*{re.escape(field)}\s*:\s*(\d+)\s*$", match.group(1))
+        if not value:
+            raise TimeloopAdapterError(
+                f"Timeloop stats are missing {field} for dataspace {name}"
+            )
+        return int(value.group(1))
+
+    rdram_words = {
+        name: dataspace_value(rdram_match.group(1), name, "Partition size")
+        for name in ("WeightWordsU16", "ActivationQ16", "GroupDotLo16", "GroupDotHi16")
+    }
+    dmem_used_words = sum(
+        dataspace_value(dmem_match.group(1), name, "Utilized capacity")
+        for name in ("WeightWordsU16", "ActivationQ16", "GroupDotLo16", "GroupDotHi16")
+    )
+    effective_match = re.search(
+        r"(?m)^\s*Effective size\s*:\s*(\d+)\s*$", dmem_match.group(1)
+    )
+    if not effective_match:
+        raise TimeloopAdapterError("Timeloop stats are missing effective RSP DMEM capacity")
+    return {
+        "computes": int(computes_match.group(1)),
+        "analytical_cycles": int(cycles_match.group(1)),
+        "rdram_unique_words_16bit": rdram_words,
+        "rsp_dmem_utilized_words": dmem_used_words,
+        "rsp_dmem_effective_words": int(effective_match.group(1)),
+    }
+
+
+def run_timeloop_search(bundle_dir: str | Path, *, docker_executable: str = "docker") -> dict[str, Any]:
+    """Run the pinned Timeloop v4 mapper in Docker and bind its result to the bundle.
+
+    Timeloop/Accelergy search evidence is analytical mapping evidence only. The
+    dummy Accelergy technology/cycle values satisfy the tool's schema; neither
+    its energy outputs nor its cycle count is an N64 timing estimate.
+    """
+    bundle = Path(bundle_dir).resolve()
+    manifest_path = bundle / "manifest.json"
+    if not manifest_path.is_file():
+        raise TimeloopAdapterError(f"mapping bundle has no manifest: {bundle}")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise TimeloopAdapterError(f"cannot read mapping manifest: {exc}") from exc
+    if manifest.get("artifact_kind") != "tensor64_timeloop_v4_projection_export":
+        raise TimeloopAdapterError("search input is not a Tensor64 Timeloop projection bundle")
+    candidates = manifest.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        raise TimeloopAdapterError("mapping bundle contains no candidate mappings")
+
+    input_names = ("problem.yaml", "architecture.yaml", "mapper.yaml", "mapspace.yaml")
+    input_paths = {name: bundle / name for name in input_names}
+    constraint_paths = {
+        candidate["candidate_id"]: bundle / "candidates" / candidate["candidate_id"] / "constraints.yaml"
+        for candidate in candidates
+    }
+    for path in (*input_paths.values(), *constraint_paths.values()):
+        if not path.is_file():
+            raise TimeloopAdapterError(f"Timeloop search input is missing: {path}")
+    constraint_hashes = {_sha256(path) for path in constraint_paths.values()}
+    if len(constraint_hashes) != 1:
+        raise TimeloopAdapterError(
+            "candidate Timeloop constraints differ; this runner expects one shared RSP microtile search"
+        )
+
+    input_sha256 = {name: _sha256(path) for name, path in input_paths.items()}
+    constraints_sha256 = next(iter(constraint_hashes))
+    search_id = _timeloop_search_id(manifest, input_sha256, constraints_sha256)
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    run_dir = bundle / "timeloop-search" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+    stage_parent = Path.home()
+    if not stage_parent.is_dir():
+        raise TimeloopAdapterError("Docker shared-volume staging directory is unavailable")
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="t64-timeloop-", dir=stage_parent) as temporary:
+            stage = Path(temporary)
+            output = stage / "output"
+            output.mkdir()
+            for name, source in input_paths.items():
+                shutil.copyfile(source, stage / name)
+            first_candidate = candidates[0]
+            constraint_source = constraint_paths[first_candidate["candidate_id"]]
+            shutil.copyfile(constraint_source, stage / "constraints.yaml")
+            container_command = [
+                "/usr/local/bin/tl",
+                "-o",
+                "/work/output",
+                "mapper",
+                "/work/problem.yaml",
+                "/work/architecture.yaml",
+                "/work/constraints.yaml",
+                "/work/mapper.yaml",
+                "/work/mapspace.yaml",
+            ]
+            docker_command = [
+                docker_executable,
+                "run",
+                "--rm",
+                "--platform",
+                TIMELOOP_PLATFORM,
+                "--volume",
+                f"{stage}:/work",
+                "--workdir",
+                "/work",
+                "--entrypoint",
+                container_command[0],
+                TIMELOOP_IMAGE,
+                *container_command[1:],
+            ]
+            completed = subprocess.run(
+                docker_command,
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            (run_dir / "search.log").write_text(completed.stdout, encoding="utf-8")
+            staged_output = stage / "output"
+            final_output = run_dir / "output"
+            if staged_output.is_dir():
+                shutil.copytree(staged_output, final_output)
+            if completed.returncode != 0:
+                failure = {
+                    "status": "failed",
+                    "returncode": completed.returncode,
+                    "image": TIMELOOP_IMAGE,
+                    "platform": TIMELOOP_PLATFORM,
+                    "search_id": search_id,
+                }
+                (run_dir / "result.json").write_text(
+                    json.dumps(failure, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+                raise TimeloopAdapterError(
+                    f"Timeloop v4 search failed (return code {completed.returncode}); "
+                    f"preserved logs at {run_dir}"
+                )
+
+            stats_path = final_output / "timeloop-mapper.stats.txt"
+            if not stats_path.is_file():
+                raise TimeloopAdapterError(
+                    f"Timeloop v4 search did not emit stats; preserved logs at {run_dir}"
+                )
+            parsed = _parse_timeloop_stats(stats_path.read_text(encoding="utf-8"))
+            contract = manifest["contract"]
+            expected_words = {
+                "WeightWordsU16": contract["weight_code_bytes"] // 2,
+                "ActivationQ16": contract["activation_q16_bytes"] // 2,
+                "GroupDotLo16": contract["output_rows"] * contract["groups"],
+                "GroupDotHi16": contract["output_rows"] * contract["groups"],
+            }
+            if parsed["computes"] != contract["mac_count"]:
+                raise TimeloopAdapterError(
+                    f"Timeloop operation count {parsed['computes']} disagrees with "
+                    f"Tensor64/ONNX count {contract['mac_count']}"
+                )
+            if parsed["rdram_unique_words_16bit"] != expected_words:
+                raise TimeloopAdapterError(
+                    "Timeloop RDRAM dataspace footprint disagrees with the independent "
+                    f"Tensor64 ledger: {parsed['rdram_unique_words_16bit']} != {expected_words}"
+                )
+            if parsed["rsp_dmem_utilized_words"] > parsed["rsp_dmem_effective_words"]:
+                raise TimeloopAdapterError(
+                    "Timeloop mapping exceeds its effective RSP DMEM capacity"
+                )
+
+            result = {
+                "schema_version": 1,
+                "status": "completed",
+                "search_id": search_id,
+                "image": TIMELOOP_IMAGE,
+                "platform": TIMELOOP_PLATFORM,
+                "timeloop_version": TIMELOOP_VERSION,
+                "optimization_metric": "last_level_accesses",
+                "search_scope": (
+                    "one shared fixed 32-row RSP microtile search; candidate command_rows "
+                    "batching remains Tensor64 schedule metadata"
+                ),
+                "candidate_ids_supported": [item["candidate_id"] for item in candidates],
+                "input_sha256": {
+                    **input_sha256,
+                    "constraints.yaml": constraints_sha256,
+                },
+                "checks": {
+                    "operations_match_tensor64_and_onnx": True,
+                    "rdram_unique_dataspace_bytes_match_tensor64": True,
+                    "rsp_dmem_capacity_legal": True,
+                },
+                "timeloop_analytical_result": {
+                    "computes": parsed["computes"],
+                    "cycles": parsed["analytical_cycles"],
+                    "cycle_domain": "timeloop_analytical_only",
+                    "rdram_unique_words_16bit": parsed["rdram_unique_words_16bit"],
+                    "rsp_dmem_utilized_words": parsed["rsp_dmem_utilized_words"],
+                    "rsp_dmem_effective_words": parsed["rsp_dmem_effective_words"],
+                },
+                "accelergy_placeholder_values_used": True,
+                "energy_estimates_authoritative": False,
+                "physical_timing_oracle": False,
+                "result_directory": f"timeloop-search/runs/{run_id}/output",
+                "search_log": f"timeloop-search/runs/{run_id}/search.log",
+            }
+            (run_dir / "result.json").write_text(
+                json.dumps(result, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+    except OSError as exc:
+        (run_dir / "error.txt").write_text(str(exc) + "\n", encoding="utf-8")
+        raise TimeloopAdapterError(f"unable to run or preserve Timeloop output: {exc}") from exc
+
+    manifest.setdefault("timeloop_search_runs", []).append(result)
+    manifest["validation"]["timeloop_search_executed"] = True
+    manifest["phase2_status"] = (
+        "legal candidate mappings and Timeloop search verified; linked RSP IMEM/DMEM fit verified"
+        if manifest["validation"].get("rsp_linked_elf_resources_verified")
+        else "legal candidate mappings and Timeloop search verified; linked IMEM check pending"
+    )
+    manifest.setdefault("generated_files", {})["timeloop_search_directory"] = "timeloop-search/"
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return result
 
 
 def _parse_row_sizes(value: str | None) -> tuple[int, ...] | None:
@@ -790,9 +1193,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--resource-manifest", default=str(DEFAULT_PROFILE))
     parser.add_argument("--kernel-source", default=str(DEFAULT_KERNEL))
     parser.add_argument(
+        "--rsp-elf",
+        help="optional linked RSP ucode ELF; measures actual allocated IMEM and DMEM sections",
+    )
+    parser.add_argument(
         "--command-rows",
         type=_parse_row_sizes,
         help="optional comma-separated RSP command row sizes (default is legal 32/64/128/256/full-slab choices)",
+    )
+    parser.add_argument(
+        "--run-search",
+        action="store_true",
+        help="run the pinned Timeloop v4 Docker image and validate operation/byte/resource results",
     )
     args = parser.parse_args(argv)
     result = write_timeloop_bundle(
@@ -802,8 +1214,12 @@ def main(argv: list[str] | None = None) -> int:
         layout_path=args.layout,
         resource_manifest_path=args.resource_manifest,
         kernel_source_path=args.kernel_source,
+        rsp_elf_path=args.rsp_elf,
         command_rows=args.command_rows,
     )
+    if args.run_search:
+        run_timeloop_search(args.output_dir)
+        result = load_json(Path(args.output_dir) / "manifest.json")
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 

@@ -367,6 +367,10 @@ _Last reconciled: 2026-10-05._
   three observations per primitive configuration, raw start/issue/end Count,
   and qualified PI 5/7/15/1. Repeatability and broader operating-condition
   samples are still required before broad scheduler fits are treated as stable.
+  The PI primitive rows cover only 1,024 and 2,048 bytes, while the real
+  Falcon gate projection plan fetches a 221,184-byte T64F slab; that evidence
+  cannot calibrate the planned slab event, and the scheduler must reject this
+  out-of-range use rather than extrapolate it.
 - Stage 3: **substantial**. Packed INT2/ternary/INT4, MoE access,
   streaming/layout, reuse, cache, and PI-sensitive execution-form probes are
   implemented. Boundary-sensitive and host-condition variants remain future
@@ -387,7 +391,16 @@ _Last reconciled: 2026-10-05._
   has provenance-bound physical primitive calibration, a
   resource-constrained scheduler/predictor, and Perfetto export. Stable
   `plan_node_id` joins and mapped physical-event overlays are the next major
-  bridge from component evidence to trace-faithful validation.
+  bridge from component evidence to trace-faithful validation. The real Falcon
+  gate projection now has five generated, validated Chakra plans (588–772 nodes
+  each) with the linked RSP ELF's 3,168-byte DMEM and 3,192-byte IMEM footprints
+  enforced. They are bound to the complete schema-17 physical profile and its
+  48-observation calibration; the scheduler correctly refuses prediction because
+  the 221,184-byte PI slab lies outside the measured 1,024–2,048-byte feature
+  range. No mapped candidate has yet been measured on physical hardware.
+  A separate telemetry ROM with the co-design operator probe suite is
+  staged at `codesign/results/codesign-perf-cases-next-cartridge/`; it is marked
+  `not_captured` and was not uploaded, so the active run remains undisturbed.
 - Stage 7: **partial**. Real Falcon blocks/checkpoints and host references exist,
   but generalized cross-architecture partial-model validation remains future
   work.
@@ -495,6 +508,19 @@ _Last reconciled: 2026-10-05._
   Count values and a runtime-bound hardware-profile ID. The exact ROM/ELF/SRAM
   bundle is archived as
   20261005-150045--0700-cost-primitives-schema17-profile-v2-pi5-7-15-1.
+- **Physical profile binding reached the real Falcon plan.** A structured
+  bound resource manifest preserves the exact complete run ID, capture hashes,
+  PI/RI registers, CPU identity, Count-rate provenance, and calibration
+  revision. The eight direct primitive models fit from all 48 observations,
+  then the five runtime-profile Chakra plans were calibrated. The scheduler
+  refused the gate projection because its 221,184-byte PI slab exceeds the
+  measured feature range; no prediction was published.
+- **The real Falcon projection reached a timing-free Chakra plan.** Timeloop v4
+  searched the fixed 32-row RSP contraction and checked operation count,
+  unique RDRAM words, and DMEM use. Five retained row-command candidates now
+  have standard Chakra protobuf plans with deterministic plan-node IDs and the
+  linked ELF footprint. Its 49,152 cycles are labeled analytical-only; physical
+  projection timing and mapped-event correlation remain outstanding.
 - **External CP0 Count calibration gained an explicit measurement path.** A new
   idle-only SC64 AUX command returns raw CP0 Count, while the host
   count-calibrate workflow brackets each probe with monotonic_ns, unwraps
@@ -582,15 +608,19 @@ negative results.
    complete set now meets the two-feature-size / three-observation requirement
    with runtime-bound profile v2 and raw counters. Add repeatability runs and
    selected host/cart conditions while keeping isolated baselines separate from
-   mixed-overlap rows.
+   mixed-overlap rows. Add a safely chunked measurement covering the real
+   221,184-byte Falcon gate projection slab: the existing PI primitive feature
+   range ends at 2,048 bytes and is insufficient for that plan node.
 9. **Use schema-16 overlap only where calibration residuals demand it.** Add
    bounded CPU/RSP/PI/SP overlap combinations to answer specific scheduler
    uncertainty rather than expanding the suite indiscriminately.
 10. **Fit and challenge the Chakra scheduler.** Predict wall-time intervals,
-    occupancy, and critical paths from physical component evidence; export to
-    Perfetto; then repeat Stage-5 composed archetypes and compare physical wall
-    intervals against predictions. Treat disagreement as a modeling/calibration
-    signal rather than an invitation to fit from Ares timing.
+   occupancy, and critical paths from physical component evidence; export to
+   Perfetto; then repeat Stage-5 composed archetypes and compare physical wall
+   intervals against predictions. Treat disagreement as a modeling/calibration
+   signal rather than an invitation to fit from Ares timing. Bind candidate
+   plans to the same runtime-captured profile as the calibration and refuse
+   event features outside their measured range.
 11. **Add mapped physical events for Stage 6.** Emit stable model/operator/
     layout/candidate/mapping/kernel/`plan_node_id` identities with exact raw CP0
     intervals so measured physical events can overlay the timing-free Chakra

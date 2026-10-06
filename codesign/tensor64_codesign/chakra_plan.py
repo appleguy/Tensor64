@@ -160,8 +160,37 @@ def _validate_manifest(manifest: dict[str, Any], candidate: dict[str, Any]) -> N
         )
         if allocated_state_bytes != kernel["reserved_state_bytes"]:
             raise ChakraPlanError("RSP kernel buffer allocation disagrees with its reserved state")
-        if kernel["reserved_state_bytes"] + kernel["vector_constant_bytes"] != kernel["rsp_dmem_allocation_bytes"]:
+        source_dmem_bytes = kernel.get(
+            "rsp_dmem_source_allocation_bytes", kernel["rsp_dmem_allocation_bytes"]
+        )
+        if kernel["reserved_state_bytes"] + kernel["vector_constant_bytes"] != source_dmem_bytes:
             raise ChakraPlanError("RSP kernel allocation disagrees with its buffers and constants")
+        linked_dmem_bytes = kernel.get("rsp_dmem_linked_bytes")
+        linked_imem_bytes = kernel.get("rsp_imem_linked_bytes")
+        for field, value in (
+            ("rsp_dmem_linked_bytes", linked_dmem_bytes),
+            ("rsp_imem_linked_bytes", linked_imem_bytes),
+        ):
+            if value is not None and (
+                not isinstance(value, int) or isinstance(value, bool) or value <= 0
+            ):
+                raise ChakraPlanError(f"linked RSP section field {field} must be a positive integer")
+        expected_dmem_bytes = max(
+            source_dmem_bytes,
+            linked_dmem_bytes if linked_dmem_bytes is not None else 0,
+        )
+        if kernel["rsp_dmem_allocation_bytes"] != expected_dmem_bytes:
+            raise ChakraPlanError("RSP DMEM total disagrees with source and linked ELF footprints")
+        if linked_dmem_bytes is not None and linked_dmem_bytes > manifest["hardware"]["rsp_dmem_capacity_bytes"]:
+            raise ChakraPlanError("linked RSP DMEM sections exceed the hardware capacity")
+        if linked_imem_bytes is not None and linked_imem_bytes > manifest["hardware"]["rsp_imem_capacity_bytes"]:
+            raise ChakraPlanError("linked RSP IMEM sections exceed the hardware capacity")
+        for field, value in (
+            ("rsp_dmem_linked_bytes", linked_dmem_bytes),
+            ("rsp_imem_linked_bytes", linked_imem_bytes),
+        ):
+            if field in manifest["hardware"] and manifest["hardware"][field] != value:
+                raise ChakraPlanError(f"hardware profile and kernel disagree on {field}")
         validate_mapping_candidates(
             [candidate],
             contract=manifest["contract"],
