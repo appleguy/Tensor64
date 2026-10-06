@@ -472,6 +472,11 @@ _Last reconciled: 2026-10-05._
   ROM target per research revision, packages the exact ELF beside it, applies
   the qualified 5/7/15/1 physical header, and refuses to emit a candidate unless
   its embedded schema/revision/scope markers match the requested experiment.
+- **Schema-18 revision 5 now targets the lone alignment outlier directly.**
+  The scope repeats all eight 32-byte source-mod-8/destination-mod-16 cells seven
+  times in rotated order, for 56 correctness-checked raw-Count observations.
+  Its exact physical builder and extractor contract are Ares-clean; physical
+  replication is pending.
 - **Physical schema-18 revision-3 source-row research completed.** All 45 rows
   passed under PI 5/7/15/1. Matched 64/256/1024-byte comparisons show no large
   2 KiB boundary cliff: cross-by-8 is essentially neutral, while half-crossing
@@ -547,13 +552,14 @@ negative results.
    byte-for-byte verification, CRC, guards, and raw Count endpoints. Validate it
    on physical hardware, then retain malformed/alignment behavior as a separate
    experiment rather than conflating it with the destination-edge result.
-4. **Physically characterize the SC64 transaction-scale suite.** Schema-18
-   revision 2 now measures 8/16/24/32/40/48/56/64/96/128/256/512/1024-byte
-   transfers with three observations each and independently varies source
-   mod-8 (0/2/4/6) and valid destination mod-16 (0/8) at 32/64 bytes. Ares
-   correctness/persistence is clean; collect physical timings and analyze
-   setup/FIFO-scale structure without treating the 8-byte source-derived FIFO
-   hypothesis as a foregone conclusion.
+4. **Physically characterize and replicate the SC64 transaction/alignment
+   suite.** Physical revision 2 now establishes the size curve and found one
+   isolated 32-byte source_mod_8=6/dst_mod_16=0 observation at 220 ticks versus
+   roughly 183 for peers. Revision 5 is now Ares-clean and exists specifically
+   to test that datum: seven repeated observations of all eight 32-byte
+   source-mod-8 × valid destination-mod-16 cells in rotated order (56 rows),
+   with raw Count and correctness retained. Run revision 5 physically before
+   promoting any alignment penalty into the PI model.
 5. **Physically characterize SC64 source-boundary behavior.** Schema-18
    revision 3 isolates the 2 KiB source-row hypothesis with a fixed destination:
    64/256/1024-byte same-row, exact-boundary, +8-byte crossing, and

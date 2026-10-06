@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 ./scripts/check_upstream_main_only.sh
 
 if (( $# < 1 || $# > 2 )); then
-  print -u2 "usage: $0 <scope: 0|1|2> [output-dir]"
+  print -u2 "usage: $0 <scope: 0|1|2|3> [output-dir]"
   exit 2
 fi
 
@@ -23,6 +23,10 @@ case "$SCOPE" in
   2)
     REVISION=4
     SCOPE_MARKER="scope=sc64_source_decode_64k"
+    ;;
+  3)
+    REVISION=5
+    SCOPE_MARKER="scope=transaction_alignment_repeat"
     ;;
   *)
     print -u2 "unsupported PI research scope: $SCOPE"
@@ -103,7 +107,7 @@ required = [
 for marker in required:
     if marker not in data:
         raise SystemExit(f"ROM missing expected marker {marker!r}")
-for wrong_revision in {1, 2, 3, 4} - {revision}:
+for wrong_revision in {1, 2, 3, 4, 5} - {revision}:
     marker = f"research_revision={wrong_revision}".encode("ascii")
     if marker in data:
         raise SystemExit(f"ROM contains conflicting marker {marker!r}")

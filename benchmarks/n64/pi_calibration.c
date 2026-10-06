@@ -707,6 +707,142 @@ static const uint32_t pi_frontier_offsets[PI_FRONTIER_CASES] = {
 
 static uint32_t pi_frontier_reference_crc[PI_FRONTIER_CASES];
 
+enum {
+    PI_FRONTIER_SOURCE_FIXED = 0,
+    PI_FRONTIER_SOURCE_CROSS_8 = 1,
+    PI_FRONTIER_SOURCE_CROSS_HALF = 2,
+};
+
+enum {
+    PI_FRONTIER_DEST_FIXED = 0,
+    PI_FRONTIER_DEST_CROSS_8 = 1,
+};
+
+typedef struct {
+    const char *name;
+    uint32_t bytes;
+    uint32_t source_mode;
+    uint32_t destination_mode;
+} pi_frontier_constraint_t;
+
+static const pi_frontier_constraint_t pi_frontier_constraints[] = {
+    {"dst_cross8_64", 64u, PI_FRONTIER_SOURCE_FIXED, PI_FRONTIER_DEST_CROSS_8},
+    {"dst_cross8_1024", 1024u, PI_FRONTIER_SOURCE_FIXED, PI_FRONTIER_DEST_CROSS_8},
+    {"src_cross8_64", 64u, PI_FRONTIER_SOURCE_CROSS_8, PI_FRONTIER_DEST_FIXED},
+    {"src_half_1024", 1024u, PI_FRONTIER_SOURCE_CROSS_HALF, PI_FRONTIER_DEST_FIXED},
+};
+
+#define PI_FRONTIER_CONSTRAINT_CASES     ((uint32_t)(sizeof(pi_frontier_constraints) / sizeof(pi_frontier_constraints[0])))
+
+static uint32_t pi_frontier_constraint_crc[PI_FRONTIER_CONSTRAINT_CASES];
+
+static uint32_t pi_frontier_constraint_source_offset(uint32_t base,
+    uint32_t bytes, uint32_t mode)
+{
+    const uint32_t anchor = 0x10000u;
+    uint32_t boundary = anchor +
+        ((0x800u - ((base + anchor) & 0x7FFu)) & 0x7FFu);
+    switch (mode) {
+    case PI_FRONTIER_SOURCE_CROSS_8:
+        return boundary - bytes + 8u;
+    case PI_FRONTIER_SOURCE_CROSS_HALF:
+        return boundary - bytes / 2u;
+    case PI_FRONTIER_SOURCE_FIXED:
+    default:
+        return boundary + 0x100u;
+    }
+}
+
+static uint8_t *pi_frontier_constraint_destination(uint8_t *buffer,
+    uint32_t bytes, uint32_t mode)
+{
+    uintptr_t boundary =
+        ((uintptr_t)(buffer + 0x2000u) + 0x7FFu) & ~(uintptr_t)0x7FFu;
+    if (mode == PI_FRONTIER_DEST_CROSS_8)
+        return (uint8_t *)(boundary - bytes + 8u);
+    return (uint8_t *)(boundary + 0x100u);
+}
+
+static bool pi_frontier_reference_constraints(uint8_t *buffer, uint32_t base)
+{
+    for (uint32_t i = 0; i < PI_FRONTIER_CONSTRAINT_CASES; ++i) {
+        const pi_frontier_constraint_t *c = &pi_frontier_constraints[i];
+        uint32_t off = pi_frontier_constraint_source_offset(
+            base, c->bytes, c->source_mode);
+        uint8_t *dst = pi_frontier_constraint_destination(
+            buffer, c->bytes, c->destination_mode);
+        if (off + c->bytes > PI_CAL_ASSET_BYTES)
+            return false;
+
+        memset(dst - 16u, 0xA5, c->bytes + 32u);
+        pi_raw_sample_t sample = {0};
+        if (!pi_raw_read(dst, base + off, c->bytes, &sample))
+            return false;
+        if (pi_guard_changes(dst - 16u, 16u) ||
+            pi_guard_changes(dst + c->bytes, 16u))
+            return false;
+        pi_frontier_constraint_crc[i] = pi_crc32(dst, c->bytes);
+    }
+
+    t64_hwtelemetry_logf(
+        "PI_FRONTIER_CONSTRAINT_REFERENCE,status=passed,cases=%" PRIu32 "\n",
+        PI_FRONTIER_CONSTRAINT_CASES);
+    return true;
+}
+
+static bool pi_frontier_candidate_constraints(uint8_t *buffer, uint32_t base,
+    uint32_t candidate_index, pi_frontier_result_t *result)
+{
+    for (uint32_t i = 0; i < PI_FRONTIER_CONSTRAINT_CASES; ++i) {
+        const pi_frontier_constraint_t *c = &pi_frontier_constraints[i];
+        uint32_t off = pi_frontier_constraint_source_offset(
+            base, c->bytes, c->source_mode);
+        uint8_t *dst = pi_frontier_constraint_destination(
+            buffer, c->bytes, c->destination_mode);
+
+        memset(dst - 16u, 0xA5, c->bytes + 32u);
+        pi_raw_sample_t sample = {0};
+        bool dma_ok = pi_raw_read(dst, base + off, c->bytes, &sample);
+        uint32_t observed_crc = dma_ok ? pi_crc32(dst, c->bytes) : 0u;
+        uint32_t pre_guard = pi_guard_changes(dst - 16u, 16u);
+        uint32_t post_guard = pi_guard_changes(dst + c->bytes, 16u);
+        bool clean = dma_ok &&
+            observed_crc == pi_frontier_constraint_crc[i] &&
+            pre_guard == 0u && post_guard == 0u;
+
+        t64_hwtelemetry_logf(
+            "PI_FRONTIER_CONSTRAINT,candidate=%" PRIu32
+            ",case=%" PRIu32 ",name=%s,bytes=%" PRIu32
+            ",source_off=%" PRIu32 ",source_mod_2k=%" PRIu32
+            ",dst_mod_2k=%" PRIu32 ",dma_ok=%u,clean=%u"
+            ",expected_crc=%08" PRIx32 ",observed_crc=%08" PRIx32
+            ",pre_guard_changes=%" PRIu32 ",post_guard_changes=%" PRIu32
+            ",raw_start_counter=%" PRIu32
+            ",raw_issue_counter=%" PRIu32
+            ",raw_end_counter=%" PRIu32 "\n",
+            candidate_index, i, c->name, c->bytes, off,
+            (base + off) & 0x7FFu, (uint32_t)((uintptr_t)dst & 0x7FFu),
+            (unsigned)dma_ok, (unsigned)clean,
+            pi_frontier_constraint_crc[i], observed_crc,
+            pre_guard, post_guard,
+            sample.issue_pre, sample.issue_post, sample.done);
+
+        if (!clean) {
+            result->failed_case = PI_FRONTIER_CASES + i;
+            result->expected_crc = pi_frontier_constraint_crc[i];
+            result->observed_crc = observed_crc;
+            if (!dma_ok)
+                result->failure = PI_FRONTIER_FAIL_DMA;
+            else if (observed_crc != pi_frontier_constraint_crc[i])
+                result->failure = PI_FRONTIER_FAIL_CRC;
+            else
+                result->failure = PI_FRONTIER_FAIL_GUARD;
+            return false;
+        }
+    }
+    return true;
+}
+
 static uint32_t pi_frontier_pack_profile(const pi_profile_t *p)
 {
     return ((p->lat & 0xFFu) << 24) |
@@ -775,6 +911,11 @@ static bool pi_frontier_reference(uint8_t *buffer, uint32_t base,
         }
         pi_frontier_reference_crc[i] = reference;
     }
+    if (!pi_frontier_reference_constraints(buffer, base)) {
+        t64_hwtelemetry_logf(
+            "PI_FRONTIER_REFERENCE_FAIL,reason=research_constraints\n");
+        return false;
+    }
     bool restored = pi_set_profile(boot);
     t64_hwtelemetry_logf("PI_FRONTIER_REFERENCE,status=%s,cases=%u\n",
         restored ? "passed" : "restore_failed", (unsigned)PI_FRONTIER_CASES);
@@ -838,8 +979,11 @@ static bool pi_frontier_candidate(uint8_t *buffer, uint32_t base,
                 break;
             }
         }
-        if (result->failure == PI_FRONTIER_FAIL_NONE)
-            result->clean = true;
+        if (result->failure == PI_FRONTIER_FAIL_NONE) {
+            if (pi_frontier_candidate_constraints(
+                    buffer, base, candidate_index, result))
+                result->clean = true;
+        }
     }
 
     bool restored = pi_set_profile(boot);
@@ -1692,6 +1836,63 @@ static bool pi_research_transaction_alignment(uint8_t *storage,
     return all_ok;
 }
 
+static bool pi_research_transaction_alignment_repeat(uint8_t *storage,
+    uint32_t cart_base, uint32_t asset_bytes)
+{
+    static const uint32_t source_adjust[] = {0u, 2u, 4u, 6u};
+    static const uint32_t destination_adjust[] = {0u, 8u};
+    const uint32_t bytes = 32u;
+    const uint32_t source_base = 0x6200u;
+    uintptr_t aligned_addr = ((uintptr_t)storage + 2047u) & ~(uintptr_t)2047u;
+    uint8_t *aligned = (uint8_t *)aligned_addr;
+    uint8_t *reference = aligned + 0x4100u;
+    bool all_ok = true;
+
+    for (uint32_t sample_index = 0; sample_index < 7u; ++sample_index) {
+        for (uint32_t order = 0; order < 8u; ++order) {
+            /* Rotate the eight cells each round so one cell is not always
+             * measured after the same predecessor. 3 is coprime with 8. */
+            uint32_t cell = (order + sample_index * 3u) & 7u;
+            uint32_t source_index = cell >> 1;
+            uint32_t dst_index = cell & 1u;
+            uint32_t source_offset = source_base + source_adjust[source_index];
+            uint8_t *dst = aligned + 0x4900u + destination_adjust[dst_index];
+            if (source_offset + bytes > asset_bytes)
+                return false;
+
+            pi_raw_sample_t sample = {0};
+            uint32_t expected_crc = 0, observed_crc = 0, mismatches = 0;
+            uint32_t pre_guard = 0, post_guard = 0;
+            bool match = pi_research_compare_transfer(
+                reference, dst, cart_base + source_offset, bytes, &sample,
+                &expected_crc, &observed_crc, &mismatches,
+                &pre_guard, &post_guard);
+            all_ok &= match;
+            t64_hwtelemetry_logf(
+                "PI_TRANSACTION_ALIGNMENT,bytes=%" PRIu32
+                ",sample=%" PRIu32 ",order=%" PRIu32 ",cell=%" PRIu32
+                ",source_off=%" PRIu32 ",source_mod_2k=%" PRIu32
+                ",source_mod_8=%" PRIu32 ",dst_mod_2k=%" PRIu32
+                ",dst_mod_16=%" PRIu32
+                ",expected_crc=%08" PRIx32
+                ",observed_crc=%08" PRIx32
+                ",mismatch_bytes=%" PRIu32
+                ",pre_guard_changes=%" PRIu32
+                ",post_guard_changes=%" PRIu32 ",match=%u"
+                ",raw_start_counter=%" PRIu32
+                ",raw_issue_counter=%" PRIu32
+                ",raw_end_counter=%" PRIu32 "\n",
+                bytes, sample_index, order, cell, source_offset,
+                source_offset & 0x7FFu, source_offset & 7u,
+                PhysicalAddr(dst) & 0x7FFu, PhysicalAddr(dst) & 15u,
+                expected_crc, observed_crc, mismatches, pre_guard, post_guard,
+                (unsigned)match, sample.issue_pre, sample.issue_post,
+                sample.done);
+        }
+    }
+    return all_ok;
+}
+
 static bool pi_research_expected_no_cross_64k(uint8_t *dst,
     uint32_t cart_addr, uint32_t bytes, uint32_t *chunks_out)
 {
@@ -1980,6 +2181,27 @@ bool t64_pi_research_run(bool memory_expanded)
         "STATUS,pi_research,%s\n", decode64k_ok ? "passed" : "failed");
     free_uncached(storage);
     return decode64k_ok;
+#elif T64_PI_RESEARCH_SCOPE == 3
+    t64_hwtelemetry_logf(
+        "META,schema=18,kind=pi_research,research_revision=5,"
+        "scope=transaction_alignment_repeat,ticks_per_sec=%" PRIu32
+        ",rdram_bytes=%d,expansion_pak=%u\n",
+        (uint32_t)TICKS_PER_SECOND, get_memory_size(),
+        (unsigned)memory_expanded);
+    t64_hwtelemetry_logf(
+        "NOTE,alignment_repeat_targets_single_observation_outlier;"
+        "bytes=32;samples_per_cell=7;rotated_cell_order=1;"
+        "raw_cp0_count_endpoints_preserved\n");
+
+    bool repeat_ok = pi_research_transaction_alignment_repeat(
+        storage, base, (uint32_t)asset_size);
+    t64_hwtelemetry_logf(
+        "STATUS,pi_research_alignment_repeat,%s\n",
+        repeat_ok ? "passed" : "failed");
+    t64_hwtelemetry_logf(
+        "STATUS,pi_research,%s\n", repeat_ok ? "passed" : "failed");
+    free_uncached(storage);
+    return repeat_ok;
 #else
     t64_hwtelemetry_logf(
         "META,schema=18,kind=pi_research,research_revision=2,"
