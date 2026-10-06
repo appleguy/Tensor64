@@ -497,7 +497,9 @@ _Last reconciled: 2026-10-05._
   bounds from endpoint AUX RTT uncertainty plus a stable calibration ID. A
   dedicated schema-19 Count-control ROM now boots directly into an AUX-capable
   idle loop, records runtime-profile-v2 provenance, and persists a recognized
-  readiness payload; its exact physical candidate is Ares-clean. The command is
+  readiness payload; its exact physical candidate is Ares-clean. A hardened
+  physical builder now uses a unique final ROM target, packages the exact ELF,
+  applies PI 5/7/15/1, and rejects schema-marker mismatches before staging. The command is
   deliberately unsafe during timed PI work because Tensor64 AUX recovery can
   abort/reset an in-flight PI transaction. Physical calibration is still
   pending; the existing 46,875,000 value remains nominal_unverified.
