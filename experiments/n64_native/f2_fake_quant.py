@@ -17,7 +17,11 @@ from f2_numerics import (
     SIGMOID_Q8_8_MIN,
     sigmoid_q15_table,
 )
-from f2_quantization import ACTIVATION_CODE_MAX, WEIGHT_CODE_RANGES
+from f2_quantization import (
+    ACTIVATION_CODE_MAX,
+    WEIGHT_CODE_RANGES,
+    row_scale_from_q15,
+)
 
 
 def _ste(original: mx.array, quantized: mx.array) -> mx.array:
@@ -126,3 +130,12 @@ def fake_quantize_recurrent_update(
     smooth_gate = mx.sigmoid(update_logit)
     smooth = (1.0 - smooth_gate) * state + smooth_gate * proposal
     return _ste(smooth, quantized)
+
+
+def fake_quantize_kv_int8(x: mx.array, mantissa: int, exponent: int) -> mx.array:
+    """Apply supplied F2 KV Q15 scale metadata with exact signed INT8 forward."""
+    scale = row_scale_from_q15(mantissa, exponent)
+    codes = mx.floor(x / scale + 0.5)
+    codes = mx.clip(codes, -127, 127)
+    quantized = codes * scale
+    return _ste(x, quantized)
