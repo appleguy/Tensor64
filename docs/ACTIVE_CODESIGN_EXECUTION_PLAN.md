@@ -156,10 +156,14 @@ The overlay is linked only for `COST_PRIMITIVE_SCOPE=rsp_compute`, so U02 PI/SP 
 **Done when:** source/test/build support is committed and ready for a physical run without contaminating U02. DONE.
 
 ### U05 — Capture and fit compute-only RSP curves
-**Status:** READY, console-exclusive; U04 software is complete. Recommended after U02.
+**Status:** BLOCKED on one real console reset/power-cycle after a pre-probe guest-control stall; U04 software is complete and the exact ROM is staged.
 **Dependencies:** U04.
 **Console:** EXCLUSIVE.
 **Goal:** establish the physical compute-only RSP model required by the Chakra plan.
+
+A fresh clean `rsp_compute` artifact was built from commit `6b88059` with embedded build ID `t64rom1:6b880597c1e4fb5c0aba0697`, expected 15 cost rows, ROM SHA-256 `faa10a7c27ce5fda53122a4cea0381e8cb053541aec8e614114a9bbff5653637`, and ELF SHA-256 `f1af0eb6b2d742cf257a216b87cab971f239212ec3167caee4194bd1b653c10a`. The first physical attempt is retained only as diagnostic evidence at `benchmarks/n64/results/physical-sc64/20261006-095849-0700-rsp-compute-schema17-rev4-6b88059/`. After a ten-second host-quiet window it contained only the new ROM build ID, `SC64_AUX_INIT`, and `RECOVERY_PREVIOUS,kind=0`; the extractor correctly classified it as validated-partial, with no schema-17 primitive rows or STATUS record. The failure therefore occurred before the compute-only probe began and must not be used for calibration.
+
+A subsequent AUX reboot attempt received no guest echo and did not start a second measurement. `sc64_live.py diagnose --last-recovery warm-relaunch` reports SC64 USB alive but N64 AUX unavailable and explicitly requires a physical reset as the next recovery step. No known Mac shortcut or connected smart-home integration for the user's Wi-Fi outlet is currently available, so do not improvise a remote power command. After a real reset/power-cycle, rerun the same exact staged artifact with no host AUX/SRAM/debug access during the benchmark window and accept only a strict 15-row complete capture with the compute-only boundary and numerical verification intact.
 
 **Done when:** physical evidence is complete, calibration accepts the exact compute-only work boundary, validity ranges/tails are explicit, and no composite SP-DMA work is double-counted.
 
