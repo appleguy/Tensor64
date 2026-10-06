@@ -277,6 +277,20 @@ class F2LM(nn.Module):
         for layer in self.layers:
             x = layer(x)
         x = self.final_norm(x)
+        if self.cfg.numeric_mode == "dense_contract":
+            bottleneck = _linear_forward(
+                self.head_u,
+                x,
+                4,
+                self.cfg.numeric_mode,
+            )
+            return _linear_forward(
+                self.head_v,
+                bottleneck,
+                4,
+                self.cfg.numeric_mode,
+                requantize_output=False,
+            )
         return self.head_v(self.head_u(x))
 
 

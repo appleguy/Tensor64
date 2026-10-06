@@ -50,6 +50,34 @@ class F2ModelTests(unittest.TestCase):
 
 
 
+
+
+    def test_dense_contract_small_model_executes_end_to_end(self):
+        cfg = F2Config(
+            vocab_size=8,
+            dim=8,
+            ffn_dim=8,
+            recurrent_dim=8,
+            query_heads=1,
+            kv_heads=1,
+            head_dim=8,
+            head_rank=8,
+            max_context=8,
+            numeric_mode="dense_contract",
+        )
+        mx.random.seed(8)
+        model = F2LM(cfg)
+        logits = model(mx.array([[1]], dtype=mx.int32))
+        mx.eval(logits)
+        self.assertEqual(logits.shape, (1, 1, 8))
+
+        def objective():
+            return mx.sum(model(mx.array([[1]], dtype=mx.int32)))
+
+        value = objective()
+        mx.eval(value)
+        self.assertTrue(bool(mx.isfinite(value).item()))
+
     def test_dense_contract_attention_projections_execute(self):
         cfg = F2Config(
             dim=8,
