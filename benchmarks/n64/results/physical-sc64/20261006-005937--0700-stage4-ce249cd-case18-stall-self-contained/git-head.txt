@@ -1,0 +1,7 @@
+$ git rev-parse HEAD
+exit=0
+
+--- stdout ---
+301ff74516d4d27150f52ef7498dedae71abb650
+
+--- stderr ---

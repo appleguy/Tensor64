@@ -1,0 +1,10 @@
+$ /opt/homebrew/opt/python@3.14/bin/python3.14 '/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/extract_hardware_telemetry.py' benchmarks/n64/results/physical-sc64/20261006-005937--0700-stage4-ce249cd-case18-stall-self-contained/telemetry.sav --allow-partial -o benchmarks/n64/results/physical-sc64/20261006-005937--0700-stage4-ce249cd-case18-stall-self-contained/telemetry.txt
+exit=0
+
+--- stdout ---
+
+--- stderr ---
+crash capsule: version=2 type=2 code=2 epc=0x8001417c cause=0x00000008 sr=0x24101ce3 badvaddr=0x00000008 fc31=0x01800e0c sp=0x807ffd00 fp=0x80014470 ra=0x80014698 gp=0x80037530 hi=0x0000000000000003 lo=0x3333333333333334 pi_status=0x00000008 pi_dram=0x000655d0 pi_cart=0x10040bd8 pi_rd_len=0x0000007f pi_wr_len=0x0000007f live_sequence=19 log_sequence=1 tick=1381342060
+crash gpr: zr=0x0000000000000000 at=0xffffffffdfffffff v0=0x0000000000000000 v1=0xffffffff80020000 a0=0x000000001fff0018 a1=0x000000005436f02c a2=0x0000000000000026 a3=0xffffffff800655ca t0=0xffffffff8002ef80 t1=0xffffffff800fc7a0 t2=0x0000000000000000 t3=0x0000000065713d34 t4=0x0000000000000002 t5=0x0000000000000000 t6=0x0000000000000017 t7=0x0000000000000000 s0=0x5436344c49564531 s1=0x000000140000001e s2=0x0000001200000026 s3=0x00020003524cf440 s4=0x0000000100000000 s5=0xffffffffb053c346 s6=0x0000000000000000 s7=0x0000000000000000 t8=0x000000000000001a t9=0xffffffff80019140 k0=0x0000000000000000 k1=0x000000018002a088 gp=0xffffffff80037530 sp=0xffffffff807ffd00 fp=0x00001c4980014470 ra=0xffffffff80014698
+validated T64HW02 partial checkpoint (RUN!): bytes=125 crc32=14874109 sequence=1 ticks_per_sec=46875000 schema=not-yet-recorded kind=unversioned reserved=2
+live checkpoint: sequence=20 stage=benchmark_case(30) current=18 total=38 detail=131075 tick=1380774976 log_sequence=1 flags=0 phase=benchmark case 18/38

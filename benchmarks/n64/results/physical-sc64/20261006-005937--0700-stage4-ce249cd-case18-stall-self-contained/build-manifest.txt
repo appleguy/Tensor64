@@ -1,0 +1,14 @@
+Tensor64 physical Stage-4 co-design probe build
+git_head=ce249cd998fb05f867377122322068b13a0dad71
+working_tree_tracked_dirty=0
+rom_build_id=t64rom1:ce249cd998fb05f867377122
+schema=15
+kind=codesign_probe
+standard_cases=38
+codesign_burnin=0
+requested_and_compiled_pi=5/7/15/1
+sc64_dev_relaunch=1 (AUX control only; no host AUX traffic during timed measurements)
+rom_header=801f0705
+rom_sha256=2e7447f08cee32e51c579595a720bf41a12cc3487995b78475c26c11888ad7c9
+elf_sha256=89cca520d058e39741ce81e7427a6710b331d0a0858ac43f09630a952885f785
+console_upload_performed=0
