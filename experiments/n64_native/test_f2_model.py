@@ -52,6 +52,28 @@ class F2ModelTests(unittest.TestCase):
 
 
 
+
+
+    def test_integration_contract_combines_dense_and_recurrent_paths(self):
+        cfg = F2Config(
+            vocab_size=8,
+            dim=8,
+            ffn_dim=8,
+            recurrent_dim=8,
+            query_heads=1,
+            kv_heads=1,
+            head_dim=8,
+            head_rank=8,
+            max_context=8,
+            numeric_mode="integration_contract",
+        )
+        mx.random.seed(9)
+        model = F2LM(cfg)
+        logits = model(mx.array([[1]], dtype=mx.int32))
+        mx.eval(logits)
+        self.assertEqual(logits.shape, (1, 1, 8))
+        self.assertTrue(bool(mx.all(mx.isfinite(logits)).item()))
+
     def test_dense_contract_small_model_executes_end_to_end(self):
         cfg = F2Config(
             vocab_size=8,
