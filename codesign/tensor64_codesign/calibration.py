@@ -354,20 +354,24 @@ def _pairwise_contention_models(
     if pi_sp_overlap:
         min_overlap = min(map(_ratio_fraction, pi_sp_overlap))
         if min_overlap >= Fraction(4, 5):
-            pi_slowdown = max(
+            pi_slowdowns = [
                 Fraction(
                     max(row["mixed_wall_ticks_median"], row["pi_isolated_ticks_median"]),
                     row["pi_isolated_ticks_median"],
                 )
                 for row in pi_sp_levels
-            )
-            sp_slowdown = max(
+            ]
+            sp_slowdowns = [
                 Fraction(
                     max(row["mixed_sp_drain_ticks_median"], row["sp_isolated_ticks_median"]),
                     row["sp_isolated_ticks_median"],
                 )
                 for row in pi_sp_levels
-            )
+            ]
+            pi_slowdown_estimate = median(pi_slowdowns)
+            sp_slowdown_estimate = median(sp_slowdowns)
+            pi_slowdown = max(pi_slowdowns)
+            sp_slowdown = max(sp_slowdowns)
             models["pi_dma|sp_dma"] = {
                 "resources": ["pi_dma", "sp_dma"],
                 "evidence_status": "physical_measured",
@@ -377,6 +381,14 @@ def _pairwise_contention_models(
                 "min_overlap_fraction_of_shorter": _ratio_pair(
                     min_overlap.numerator, min_overlap.denominator
                 ),
+                "duration_multiplier_estimate": {
+                    "pi_dma": _ratio_pair(
+                        pi_slowdown_estimate.numerator, pi_slowdown_estimate.denominator
+                    ),
+                    "sp_dma": _ratio_pair(
+                        sp_slowdown_estimate.numerator, sp_slowdown_estimate.denominator
+                    ),
+                },
                 "duration_multiplier_upper": {
                     "pi_dma": _ratio_pair(pi_slowdown.numerator, pi_slowdown.denominator),
                     "sp_dma": _ratio_pair(sp_slowdown.numerator, sp_slowdown.denominator),

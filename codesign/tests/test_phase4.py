@@ -466,6 +466,11 @@ class SchedulerTests(unittest.TestCase):
             pair_models["pairs"]["cpu|pi_dma"]["policy"],
             "conservative_serialize_unmeasured",
         )
+        self.assertNotIn(
+            "duration_multiplier_estimate",
+            pair_models["pairs"]["pi_dma|sp_dma"],
+            "partial-overlap synthetic evidence must not invent slowdown multipliers",
+        )
         self.assertEqual(cpu_rsp["rsp_tail_ticks_median"], 20)
 
     def test_calibration_cli_reports_aggregate_evidence_without_fitting_it(self):
