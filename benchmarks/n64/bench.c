@@ -1696,16 +1696,6 @@ static rspq_block_t *t64_cost_make_store_block(vec_slot_t *destination,
     return rspq_block_end();
 }
 
-static int32_t t64_cost_round_nearest_even(float value)
-{
-    float floor_value = floorf(value);
-    float fraction = value - floor_value;
-    int32_t result = (int32_t)floor_value;
-    if (fraction > 0.5f || (fraction == 0.5f && (result & 1)))
-        ++result;
-    return result;
-}
-
 static uint16_t t64_cost_float_to_bf16(float value)
 {
     uint32_t bits;
@@ -1840,10 +1830,13 @@ static bool benchmark_cost_primitives(void)
         }
     }
 
-    float *source = malloc_uncached(sizeof(float) * 512u);
+    /* Match the default Falcon runtime ownership: FP32 source/group sums are
+     * cached CPU memory, while the RSP-consumed activation codes are uncached. */
+    float *source = memalign(16u, sizeof(float) * 512u);
     int16_t *quantized = malloc_uncached(sizeof(int16_t) * 512u);
-    int32_t *group_sums = malloc_uncached(sizeof(int32_t) * 8u);
-    if (!source || !quantized || !group_sums) {
+    int32_t *group_sums = memalign(16u, sizeof(int32_t) * 8u);
+    float *activation_scale_slot = memalign(16u, sizeof(float));
+    if (!source || !quantized || !group_sums || !activation_scale_slot) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_ACTIVATION_QUANTIZATION,"
             "status=allocation_failed\n");
@@ -1864,17 +1857,23 @@ static bool benchmark_cost_primitives(void)
                         max_abs = magnitude;
                 }
                 float scale = max_abs == 0.0f ? 1.0f : max_abs / 32767.0f;
-                for (uint32_t group = 0; group < groups; ++group)
-                    group_sums[group] = 0;
-                for (uint32_t i = 0; i < count; ++i) {
-                    int32_t value = t64_cost_round_nearest_even(source[i] / scale);
-                    if (value > 32767) value = 32767;
-                    if (value < -32767) value = -32767;
-                    quantized[i] = (int16_t)value;
-                    group_sums[i / 64u] += value;
+                float inverse = 1.0f / scale;
+                for (uint32_t group = 0; group < groups; ++group) {
+                    int32_t sum = 0;
+                    for (uint32_t column = 0; column < 64u; ++column) {
+                        uint32_t index = group * 64u + column;
+                        long rounded = lrintf(source[index] * inverse);
+                        if (rounded > 32767) rounded = 32767;
+                        if (rounded < -32767) rounded = -32767;
+                        quantized[index] = (int16_t)rounded;
+                        sum += (int32_t)rounded;
+                    }
+                    group_sums[group] = sum;
                 }
+                activation_scale_slot[0] = scale;
                 uint32_t end = TICKS_READ();
-                dot_sink = group_sums[groups - 1u];
+                dot_sink = group_sums[groups - 1u] ^
+                    (int32_t)quantized[(sample * 67u) % count];
                 ok &= t64_log_cost_primitive(
                     "CPU_ACTIVATION_QUANTIZATION", "bytes_rw", feature_bytes,
                     "cpu_elapsed", "cpu_quantize_and_group_sum",
@@ -2116,9 +2115,10 @@ static bool benchmark_cost_primitives(void)
 
     free_uncached(pi_reference);
     free_uncached(pi_allocation);
-    free_uncached(source);
+    free(source);
     free_uncached(quantized);
-    free_uncached(group_sums);
+    free(group_sums);
+    free(activation_scale_slot);
     free_uncached(dma_source);
     free_uncached(dma_destination);
     free_uncached(weights);
