@@ -27,6 +27,7 @@ ID_KINDS = frozenset({
     "roofline",
     "probe_plan",
     "probe_case",
+    "contention_experiment",
     "heldout_validation",
     "run",
     "timeloop_search",
