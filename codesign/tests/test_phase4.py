@@ -446,6 +446,26 @@ class SchedulerTests(unittest.TestCase):
             cpu_rsp["combined_isolated_work_over_mixed_wall_ratio"],
             {"numerator": 8, "denominator": 7},
         )
+        pair_models = summary["scheduler_pair_models"]
+        self.assertEqual(pair_models["status"], "partial_physical_pairwise")
+        self.assertEqual(
+            pair_models["pairs"]["cpu|sp_dma"]["policy"],
+            "conservative_serialize_partial_overlap_unmodeled",
+        )
+        self.assertEqual(
+            pair_models["pairs"]["cpu|sp_dma"][
+                "max_overlap_fraction_of_shorter"
+            ],
+            {"numerator": 1, "denominator": 2},
+        )
+        self.assertEqual(
+            pair_models["pairs"]["pi_dma|sp_dma"]["policy"],
+            "conservative_serialize_partial_overlap_unmodeled",
+        )
+        self.assertEqual(
+            pair_models["pairs"]["cpu|pi_dma"]["policy"],
+            "conservative_serialize_unmeasured",
+        )
         self.assertEqual(cpu_rsp["rsp_tail_ticks_median"], 20)
 
     def test_calibration_cli_reports_aggregate_evidence_without_fitting_it(self):

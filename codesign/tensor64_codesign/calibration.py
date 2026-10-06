@@ -294,6 +294,129 @@ def _ratio_pair(numerator: int, denominator: int) -> dict[str, int]:
     return {"numerator": fraction.numerator, "denominator": fraction.denominator}
 
 
+def _overlap_fraction_of_shorter(
+    first_isolated: int, second_isolated: int, mixed_wall: int
+) -> dict[str, int]:
+    shorter = min(first_isolated, second_isolated)
+    overlap_credit = max(0, min(shorter, first_isolated + second_isolated - mixed_wall))
+    return _ratio_pair(overlap_credit, shorter)
+
+
+def _ratio_fraction(value: dict[str, int]) -> Fraction:
+    return Fraction(value["numerator"], value["denominator"])
+
+
+def _pairwise_contention_models(
+    rdram_levels: list[dict[str, Any]], pi_sp_levels: list[dict[str, Any]]
+) -> dict[str, Any]:
+    models: dict[str, Any] = {}
+
+    cpu_sp_overlap = [
+        _overlap_fraction_of_shorter(
+            row["cpu_isolated_ticks_median"],
+            row["sp_isolated_ticks_median"],
+            row["mixed_wall_ticks_median"],
+        )
+        for row in rdram_levels
+    ]
+    if cpu_sp_overlap:
+        max_overlap = max(map(_ratio_fraction, cpu_sp_overlap))
+        policy = (
+            "physical_serialize"
+            if max_overlap <= Fraction(1, 20)
+            else "conservative_serialize_partial_overlap_unmodeled"
+        )
+        models["cpu|sp_dma"] = {
+            "resources": ["cpu", "sp_dma"],
+            "evidence_status": "physical_measured",
+            "policy": policy,
+            "level_count": len(rdram_levels),
+            "overlap_fraction_of_shorter_by_level": cpu_sp_overlap,
+            "max_overlap_fraction_of_shorter": _ratio_pair(
+                max_overlap.numerator, max_overlap.denominator
+            ),
+        }
+    else:
+        models["cpu|sp_dma"] = {
+            "resources": ["cpu", "sp_dma"],
+            "evidence_status": "unmeasured",
+            "policy": "conservative_serialize_unmeasured",
+        }
+
+    pi_sp_overlap = [
+        _overlap_fraction_of_shorter(
+            row["pi_isolated_ticks_median"],
+            row["sp_isolated_ticks_median"],
+            row["mixed_wall_ticks_median"],
+        )
+        for row in pi_sp_levels
+    ]
+    if pi_sp_overlap:
+        min_overlap = min(map(_ratio_fraction, pi_sp_overlap))
+        if min_overlap >= Fraction(4, 5):
+            pi_slowdown = max(
+                Fraction(
+                    max(row["mixed_wall_ticks_median"], row["pi_isolated_ticks_median"]),
+                    row["pi_isolated_ticks_median"],
+                )
+                for row in pi_sp_levels
+            )
+            sp_slowdown = max(
+                Fraction(
+                    max(row["mixed_sp_drain_ticks_median"], row["sp_isolated_ticks_median"]),
+                    row["sp_isolated_ticks_median"],
+                )
+                for row in pi_sp_levels
+            )
+            models["pi_dma|sp_dma"] = {
+                "resources": ["pi_dma", "sp_dma"],
+                "evidence_status": "physical_measured",
+                "policy": "physical_concurrent_slowdown",
+                "level_count": len(pi_sp_levels),
+                "overlap_fraction_of_shorter_by_level": pi_sp_overlap,
+                "min_overlap_fraction_of_shorter": _ratio_pair(
+                    min_overlap.numerator, min_overlap.denominator
+                ),
+                "duration_multiplier_upper": {
+                    "pi_dma": _ratio_pair(pi_slowdown.numerator, pi_slowdown.denominator),
+                    "sp_dma": _ratio_pair(sp_slowdown.numerator, sp_slowdown.denominator),
+                },
+            }
+        else:
+            models["pi_dma|sp_dma"] = {
+                "resources": ["pi_dma", "sp_dma"],
+                "evidence_status": "physical_measured",
+                "policy": "conservative_serialize_partial_overlap_unmodeled",
+                "level_count": len(pi_sp_levels),
+                "overlap_fraction_of_shorter_by_level": pi_sp_overlap,
+            }
+    else:
+        models["pi_dma|sp_dma"] = {
+            "resources": ["pi_dma", "sp_dma"],
+            "evidence_status": "unmeasured",
+            "policy": "conservative_serialize_unmeasured",
+        }
+
+    models["cpu|pi_dma"] = {
+        "resources": ["cpu", "pi_dma"],
+        "evidence_status": "unmeasured",
+        "policy": "conservative_serialize_unmeasured",
+    }
+    measured = sum(
+        model["evidence_status"] == "physical_measured"
+        for model in models.values()
+    )
+    return {
+        "status": (
+            "physical_pairwise_complete"
+            if measured == len(models)
+            else "partial_physical_pairwise"
+        ),
+        "fallback_policy": "serialize_unmeasured_or_partially_modeled_pairs",
+        "pairs": models,
+    }
+
+
 def summarize_contention_evidence(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Summarize complete physical contention evidence without fitting node costs."""
     usable = [
@@ -415,6 +538,9 @@ def summarize_contention_evidence(records: list[dict[str, Any]]) -> dict[str, An
         "rdram_cpu_sp_levels": rdram_levels,
         "pi_sp_levels": pi_sp_levels,
         "cpu_rsp": cpu_rsp,
+        "scheduler_pair_models": _pairwise_contention_models(
+            rdram_levels, pi_sp_levels
+        ),
     }
 
 
