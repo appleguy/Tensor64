@@ -60,3 +60,24 @@ def sigmoid_q15_from_q8_8(logit: int) -> int:
     """Clamp a signed Q8.8 logit to [-8, 8] and return Q15 sigmoid."""
     clipped = min(SIGMOID_Q8_8_MAX, max(SIGMOID_Q8_8_MIN, logit))
     return _SIGMOID_Q15[clipped - SIGMOID_Q8_8_MIN]
+
+
+def normalize_q15_probability_mass(exp_values: tuple[int, ...]) -> tuple[int, ...]:
+    """Normalize nonnegative integer exponent weights to exact Q15 mass.
+
+    Each probability first receives floor(32767 * E_i / sum(E)). Any residual
+    mass is assigned to the first maximum-weight position, matching the fixed
+    tie-order contract.
+    """
+    if not exp_values:
+        raise ValueError("exp_values must be non-empty")
+    if any(value < 0 for value in exp_values):
+        raise ValueError("exp_values must be non-negative")
+    total = sum(exp_values)
+    if total <= 0:
+        raise ValueError("exp_values must contain positive mass")
+    probabilities = [Q15_ONE_MINUS_LSB * value // total for value in exp_values]
+    residual = Q15_ONE_MINUS_LSB - sum(probabilities)
+    max_index = max(range(len(exp_values)), key=exp_values.__getitem__)
+    probabilities[max_index] += residual
+    return tuple(probabilities)
