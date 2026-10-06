@@ -161,6 +161,48 @@ def fake_quantize_kv_int8(x: mx.array, mantissa: int, exponent: int) -> mx.array
     return _ste(x, quantized)
 
 
+
+
+def fake_quantize_attention_score_q8_8(
+    query: mx.array,
+    key: mx.array,
+    query_exponent: int,
+    key_mantissa: int,
+    key_exponent: int,
+) -> mx.array:
+    """Exact 64-wide quantized attention score forward with dot gradients."""
+    if query.shape != key.shape or query.ndim < 1 or query.shape[-1] != 64:
+        raise ValueError("F2 attention score requires equal shapes ending in 64")
+    if not isinstance(query_exponent, int) or isinstance(query_exponent, bool):
+        raise ValueError("query_exponent must be an integer")
+    if not isinstance(key_exponent, int) or isinstance(key_exponent, bool):
+        raise ValueError("key_exponent must be an integer")
+    if (
+        not isinstance(key_mantissa, int)
+        or isinstance(key_mantissa, bool)
+        or not 1 <= key_mantissa <= 32767
+    ):
+        raise ValueError("key_mantissa must be in [1, 32767]")
+
+    query_scale = math.ldexp(1.0, query_exponent)
+    key_scale = row_scale_from_q15(key_mantissa, key_exponent)
+    query_codes = mx.clip(
+        mx.floor(query / query_scale + 0.5), -ACTIVATION_CODE_MAX, ACTIVATION_CODE_MAX
+    ).astype(mx.int64)
+    key_codes = mx.clip(mx.floor(key / key_scale + 0.5), -127, 127).astype(mx.int64)
+    dot = mx.sum(query_codes * key_codes, axis=-1)
+    numerator = dot * key_mantissa
+    exponent_sum = query_exponent + key_exponent
+    denominator = 1024
+    if exponent_sum >= 0:
+        numerator = numerator * (1 << exponent_sum)
+    else:
+        denominator <<= -exponent_sum
+    code = mx.floor_divide(2 * numerator + denominator, 2 * denominator)
+    quantized = code.astype(query.dtype) / 256.0
+    smooth = mx.sum(query * key, axis=-1) / 8.0
+    return _ste(smooth, quantized)
+
 def fake_quantize_softmax_exp_q15(score_delta: mx.array) -> mx.array:
     """Use exact Q8.8→Q15 softmax-exp LUT in forward with exp gradients."""
     codes = mx.floor(score_delta * 256.0 + 0.5)
