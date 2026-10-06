@@ -1061,8 +1061,12 @@ For every phase:
 1. run the repository's required main-only preflight before repository operations;
 2. inspect and reuse current benchmark/telemetry code before adding parallel infrastructure;
 3. make small commits directly to main;
-4. run the required native Falcon golden check before every commit;
-5. preserve existing bit-exact runtime behavior;
+4. run subsystem-appropriate deterministic tests before every commit; the
+   historical Falcon exact-output / exact-pack checks are opt-in for explicitly
+   scoped Falcon regression work rather than repository-wide gates;
+5. preserve the numerical contract of the subsystem being changed; prospective
+   Tensor64 models may intentionally define new quantization, layout, and output
+   contracts and are not required to remain bit-exact with Falcon;
 6. keep all new co-design analysis host-side unless target instrumentation is genuinely required;
 7. avoid touching live physical-console control while another worker owns the serial/testing channel;
 8. record generated artifacts and provenance so experiments can be reproduced;

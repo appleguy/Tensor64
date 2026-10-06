@@ -23,9 +23,11 @@ save memory. Preserve the existing benchmark ROM and default build behavior.
    SummerCart64 and emulator save files, plus a one-command build and single-run
    procedure.
 4. Build the option in the native N64 toolchain, inspect the ROM header and
-   generated image, and run the mandated native Falcon golden check before any
-   commit. Use Ares if available to validate output persistence, while clearly
-   separating emulator evidence from physical-hardware measurements.
+   generated image, and run the narrowest deterministic tests for the telemetry
+   and N64 build contracts before committing. Run the historical Falcon
+   regression only when the change is explicitly intended to preserve Falcon
+   compatibility. Use Ares if available to validate output persistence, while
+   clearly separating emulator evidence from physical-hardware measurements.
 5. Commit and push the implementation and plan to `origin/main`, then provide
    a file/commit checklist for independent review.
 

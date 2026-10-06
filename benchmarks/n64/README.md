@@ -114,8 +114,9 @@ Prior negative gates still matter: aggressive vocabulary pruning, untrained
 FFN gates, B2 post-hoc row-affine/outlier scale collapse, and speculation under
 the current memory/timing profile should not become targets again without new
 native quality and resource evidence. Keep B1 RSP microcode evaluation distinct
-from its known-slower VR4300 software emulation, and retain the bit-exact Falcon
-path as the reference.
+from its known-slower VR4300 software emulation, and retain the historical
+bit-exact Falcon path as an optional reference for Falcon-local comparisons,
+not as a repository-wide acceptance gate for new architectures.
 
 #### Architecture building-block probes
 
