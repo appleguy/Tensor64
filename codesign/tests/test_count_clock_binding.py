@@ -97,6 +97,21 @@ class CountClockBindingTests(unittest.TestCase):
         with self.assertRaisesRegex(CountClockBindingError, "PI registers"):
             bind_count_clock(self.bound, calibration)
 
+    def test_accepts_dynamic_ri_refresh_bank_bit_difference(self):
+        calibration = self.calibration()
+        calibration["hardware_identity"]["rdram_registers"]["refresh"] ^= 1 << 16
+        binding = bind_count_clock(self.bound, calibration)
+        self.assertEqual(
+            binding["rdram_identity_normalization"]["ri_refresh_dynamic_mask"],
+            1 << 16,
+        )
+
+    def test_rejects_non_dynamic_ri_refresh_difference(self):
+        calibration = self.calibration()
+        calibration["hardware_identity"]["rdram_registers"]["refresh"] ^= 1 << 17
+        with self.assertRaisesRegex(CountClockBindingError, "RDRAM registers"):
+            bind_count_clock(self.bound, calibration)
+
     def test_rejects_failed_quality_gate(self):
         calibration = self.calibration()
         calibration["fit"]["accepted_for_seconds_conversion"] = False
