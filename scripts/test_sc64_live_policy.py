@@ -67,6 +67,42 @@ class CountCalibrationTests(unittest.TestCase):
             fit["ticks_per_second_upper_bound"], rate
         )
 
+    def test_fit_quality_accepts_long_low_rtt_exact_rate(self):
+        rate = 46_875_000
+        base_ns = 5_000_000_000_000
+        samples = []
+        for i in range(9):
+            midpoint = base_ns + i * 2_500_000_000
+            rtt = 2_000_000
+            samples.append({
+                "count": (1000 + i * rate * 5 // 2) & 0xFFFFFFFF,
+                "host_start_ns": midpoint - rtt // 2,
+                "host_end_ns": midpoint + rtt // 2,
+            })
+        fit = SC64.fit_count_calibration(samples)
+        self.assertTrue(fit["accepted_for_seconds_conversion"])
+        self.assertEqual(fit["quality_reasons"], [])
+        self.assertAlmostEqual(fit["estimate_ppm_from_nominal"], 0.0, places=4)
+
+    def test_fit_quality_rejects_short_noisy_interval(self):
+        samples = [
+            {"count": 1000, "host_start_ns": 0, "host_end_ns": 60_000_000},
+            {
+                "count": 1_000_000,
+                "host_start_ns": 400_000_000,
+                "host_end_ns": 480_000_000,
+            },
+            {
+                "count": 2_000_000,
+                "host_start_ns": 900_000_000,
+                "host_end_ns": 970_000_000,
+            },
+        ]
+        fit = SC64.fit_count_calibration(samples)
+        self.assertFalse(fit["accepted_for_seconds_conversion"])
+        self.assertIn("host_span_under_5s", fit["quality_reasons"])
+        self.assertIn("aux_rtt_over_50ms", fit["quality_reasons"])
+
     def test_artifact_id_is_stable(self):
         samples = [
             {"count": 100, "host_start_ns": 0, "host_end_ns": 1_000_000},
