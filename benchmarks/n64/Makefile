@@ -48,8 +48,10 @@ else ifeq ($(COST_PRIMITIVE_SCOPE),sp_out)
 COST_PRIMITIVE_SCOPE_ID := 4
 else ifeq ($(COST_PRIMITIVE_SCOPE),cpu_rsp)
 COST_PRIMITIVE_SCOPE_ID := 5
+else ifeq ($(COST_PRIMITIVE_SCOPE),rsp_compute)
+COST_PRIMITIVE_SCOPE_ID := 6
 else
-$(error unsupported COST_PRIMITIVE_SCOPE=$(COST_PRIMITIVE_SCOPE); expected all, pi_small, pi_large, sp_in, sp_out, or cpu_rsp)
+$(error unsupported COST_PRIMITIVE_SCOPE=$(COST_PRIMITIVE_SCOPE); expected all, pi_small, pi_large, sp_in, sp_out, cpu_rsp, or rsp_compute)
 endif
 CALIBRATION_AUTORUN_DELAY_MS ?= 0
 COST_KERNEL_ID ?= $(shell python3 derive_rsp_kernel_id.py rsp/rsp_gemv_i4v.S)
@@ -327,6 +329,9 @@ endif
 endif
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 OBJS += $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/pi_calibration.o
+ifeq ($(MODEL_COST_PRIMITIVES),1)
+OBJS += $(BUILD_DIR)/rsp/gemv_i4v_probe.o $(BUILD_DIR)/rsp/rsp_gemv_i4v_probe.o
+endif
 ifeq ($(MODEL_CODESIGN_PROBES),1)
 OBJS += $(BUILD_DIR)/codesign_probe.o
 endif

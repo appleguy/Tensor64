@@ -74,7 +74,10 @@ COST_PRIMITIVE_WORK_BOUNDARIES = {
     "CPU_ACTIVATION_QUANTIZATION": {"cpu_quantize_and_group_sum"},
     "SP_DMA_ACTIVATION_TO_DMEM": {"sp_dma_transfer"},
     "SP_DMA_WEIGHT_TO_DMEM": {"sp_dma_transfer"},
-    "RSP_GEMV_CHUNK": {"gemv_command_including_internal_sp_dma"},
+    "RSP_GEMV_CHUNK": {
+        "gemv_command_including_internal_sp_dma",
+        "rsp_vector_dot_compute_only",
+    },
     "SP_DMA_GROUP_DOT_TO_RDRAM": {"sp_dma_transfer"},
     "CPU_RSP_WAIT_AND_INVALIDATE": {"drained_rsp_wait_plus_invalidate"},
     "CPU_AFFINE_EPILOGUE": {"cpu_affine_epilogue"},
@@ -307,7 +310,7 @@ def parse_payload(payload: bytes, marker: int):
                 elif separator and key == "cost_primitive_scope":
                     allowed_scopes = {
                         "all", "pi_small", "pi_large", "sp_in", "sp_out",
-                        "cpu_rsp",
+                        "cpu_rsp", "rsp_compute",
                     }
                     if value not in allowed_scopes:
                         raise ValueError(
@@ -418,6 +421,17 @@ def parse_payload(payload: bytes, marker: int):
             event_kind, feature_value = _validate_cost_primitive(
                 attributes, line_number, cost_primitive_revision or 1
             )
+            if event_kind == "RSP_GEMV_CHUNK" and (cost_primitive_revision or 1) >= 4:
+                boundary = attributes.get("work_boundary")
+                if cost_primitive_scope == "rsp_compute":
+                    if boundary != "rsp_vector_dot_compute_only":
+                        raise ValueError(
+                            "schema-17 rsp_compute scope requires compute-only RSP boundary"
+                        )
+                elif boundary != "gemv_command_including_internal_sp_dma":
+                    raise ValueError(
+                        "schema-17 non-rsp_compute scope requires composite RSP boundary"
+                    )
             cost_primitive_samples[event_kind].append(
                 (
                     feature_value,
@@ -1146,6 +1160,7 @@ def parse_payload(payload: bytes, marker: int):
                     "CPU_RSP_WAIT_AND_INVALIDATE",
                     "CPU_AFFINE_EPILOGUE",
                 },
+                "rsp_compute": {"RSP_GEMV_CHUNK"},
             }
             expected_event_kinds = scoped_events[cost_primitive_scope]
             all_revision4_pi_features = {

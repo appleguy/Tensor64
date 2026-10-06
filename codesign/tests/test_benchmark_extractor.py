@@ -77,6 +77,7 @@ def schema17_payload(
             "CPU_RSP_WAIT_AND_INVALIDATE",
             "CPU_AFFINE_EPILOGUE",
         },
+        "rsp_compute": {"RSP_GEMV_CHUNK"},
     }
     if cost_primitive_scope not in scope_events:
         raise ValueError(f"unsupported test scope {cost_primitive_scope!r}")
@@ -176,9 +177,17 @@ def schema17_payload(
                         f"sample={sample_id}",
                     ]
                     if cost_primitive_revision4:
-                        work_boundary = next(
-                            iter(EXTRACTOR.COST_PRIMITIVE_WORK_BOUNDARIES[event_kind])
-                        )
+                        if (
+                            event_kind == "RSP_GEMV_CHUNK"
+                            and cost_primitive_scope == "rsp_compute"
+                        ):
+                            work_boundary = "rsp_vector_dot_compute_only"
+                        else:
+                            work_boundary = (
+                                "gemv_command_including_internal_sp_dma"
+                                if event_kind == "RSP_GEMV_CHUNK"
+                                else next(iter(EXTRACTOR.COST_PRIMITIVE_WORK_BOUNDARIES[event_kind]))
+                            )
                         fields.append(f"work_boundary={work_boundary}")
                     if alignment is not None:
                         fields.append(f"rdram_mod_16={alignment}")
@@ -750,6 +759,7 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
             "sp_in": (84, 0),
             "sp_out": (42, 0),
             "cpu_rsp": (51, 0),
+            "rsp_compute": (15, 0),
         }
         for scope, (cost_rows, verify_rows) in expected.items():
             with self.subTest(scope=scope):
@@ -768,6 +778,18 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
                     text.count("T64BENCH,COST_PRIMITIVE_VERIFY,"), verify_rows
                 )
                 self.assertIn(f"cost_primitive_scope={scope}", text)
+
+    def test_rsp_compute_scope_rejects_composite_boundary(self):
+        payload = schema17_payload(
+            cost_primitive_revision4=True,
+            cost_primitive_scope="rsp_compute",
+        ).replace(
+            b"work_boundary=rsp_vector_dot_compute_only",
+            b"work_boundary=gemv_command_including_internal_sp_dma",
+            1,
+        )
+        with self.assertRaisesRegex(ValueError, "requires compute-only RSP boundary"):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
 
     def test_cost_primitive_revision4_rejects_unknown_scope(self):
         payload = schema17_payload(cost_primitive_revision4=True).replace(
