@@ -92,11 +92,12 @@ Status: DONE 2026-10-06. The fail-closed ledger is 16/16 and all primitive/model
 This means the pieces exist; it does not make topology-only or partial-target training quality-join eligible. Full-model composition remains S2.
 
 ### S2 / U24-F2-INTEGRATE — Candidate-exact F2 forward/training path
+Status: DONE 2026-10-06.
 Depends on S1.
 
-Integrate all target fake-quant/integer contracts through the full F2 model. Candidate-faithful provenance requires `numeric_fidelity=candidate_exact`. Topology-only or partial-numerics runs must remain `quality_join_eligible=false`.
+All target fake-quant/integer contracts are composed through the live F2 `integration_contract` path. Only that mode maps to `candidate_faithful` / `numeric_fidelity=candidate_exact`; float and partial-contract modes remain fail-closed as topology-faithful.
 
-Progress 2026-10-06: `integration_contract` now carries target Q8.8 attention scores through exact causal Q15 probability normalization and INT8-V signed16 staging/accumulation, its SwiGLU path applies the target activation-code × Q15 sigmoid SiLU arithmetic, and the observed target output head is composed through the live model path. The trainer now maps only `integration_contract` to `candidate_faithful` / `numeric_fidelity=candidate_exact`; float and partial-contract modes remain fail-closed as topology-faithful. The remaining S2 acceptance step is a smallest deterministic candidate-exact smoke run proving forward/backward/checkpoint/provenance execution before S3.
+Acceptance smoke: `candidate-exact-smoke-8t-seed42` completed one context-8 optimizer step plus pre/post validation, checkpointing, and provenance at source revision `9764d502fe296fe36f4e08f7f80c708a7ef440ce`. Experiment `t64:training_experiment:v1:8fe3b5cd2ced9d4822541b02` reports `quality_join_eligible=true`, 16/16 numeric coverage, exact 54,044,032 parameters, and checkpoint SHA-256 `aad61f0c6023f6613601d0b83b94a8b52fd6809d42a3d0ad997ec49572759e1f`; the stored checkpoint hash was independently verified. Validation NLL moved 10.476453→10.446690 over eight targets, which is only a plumbing sanity signal, not quality evidence.
 
 ### S3 / U24-F2-SWEEP — Controlled candidate-faithful F2 rejection sweep
 Depends on S2.
