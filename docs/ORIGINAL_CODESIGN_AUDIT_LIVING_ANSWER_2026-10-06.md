@@ -346,10 +346,10 @@ This comparison can now use the accepted external Count calibration rather than 
 ## Ranked next work from this audit
 
 1. **DONE 2026-10-06:** enforce mutually exclusive physical primitive work boundaries in calibration; mismatched composite evidence is excluded and leaves the model incomplete (`3c36e81`).
-2. **DONE 2026-10-06:** remove pending RSP execution from `CPU_RSP_WAIT_AND_INVALIDATE`; it now exclusively means drained barrier + cache invalidation (`cff0ebd`). Fresh rev4 physical timing remains to be collected.
-3. **DONE 2026-10-06:** implement production-form CPU quantization and packed/tiled affine-epilogue probes (`8b64890`, `2192158`). Fresh rev4 physical measurements are still required before replacing rev3 calibration data.
+2. **DONE 2026-10-06:** remove pending RSP execution from `CPU_RSP_WAIT_AND_INVALIDATE`; it now exclusively means drained barrier + cache invalidation (`cff0ebd`), and the accepted rev4 run supplies 18 corrected physical observations.
+3. **DONE 2026-10-06:** implement production-form CPU quantization and packed/tiled affine-epilogue probes (`8b64890`, `2192158`) and collect their accepted rev4 physical baselines. Rev3 remains separately retained historical evidence.
 4. **DONE 2026-10-06:** replace the universal RDRAM contention mutex with measured pairwise policies and overlap-specific slowdown intervals (`3f80fb0`, `6dfa7ce`, `ac0e3ea`, `1d722d6`). CPU↔PI and higher-order interference measurements remain open, so candidate ranking still fails closed.
-5. Build piecewise/alignment-aware PI and SP-DMA calibration surfaces.
+5. **DONE 2026-10-06 for the current five candidates:** PI/SP-DMA use alignment-aware monotone piecewise surfaces over the accepted rev4 grid; every currently required transfer point is directly measured and extrapolation remains forbidden.
 6. Isolate RSP compute-only throughput and tile/tail behavior.
 7. **FOUNDATION DONE 2026-10-06 (`805d94b`):** strict held-out validation/reproducibility/leakage checks are implemented. Still collect composed physical schedules excluded from fitting and use them to measure prediction error.
 8. **FOUNDATION DONE 2026-10-06 (`bebbb7c`):** timing-free per-plan candidate rooflines now report exact resource work, memory capacity/slack, and synchronization depth. Whole-model candidate manifests still need to aggregate semantic-op invocations and persistent state before bytes/token and state/token claims are complete.
