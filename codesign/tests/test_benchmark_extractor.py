@@ -73,7 +73,11 @@ def schema17_payload(
                     if cost_primitive_revision4
                     else (64, 128, 24576)
                 ),
-                "CPU_AFFINE_EPILOGUE": (392, 776, 52256),
+                "CPU_AFFINE_EPILOGUE": (
+                    (388, 772, 52256)
+                    if cost_primitive_revision4
+                    else (392, 776, 52256)
+                ),
             }[event_kind]
         else:
             feature_values = (
@@ -663,6 +667,8 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         self.assertIn("work_boundary=gemv_command_including_internal_sp_dma", text)
         self.assertNotIn("work_boundary=pending_rsp_wait_plus_invalidate", text)
         self.assertIn("work_boundary=drained_rsp_wait_plus_invalidate", text)
+        self.assertIn("feature_value=388", text)
+        self.assertIn("feature_value=772", text)
 
     def test_cost_primitive_revision4_requires_work_boundary(self):
         payload = schema17_payload(cost_primitive_revision4=True).replace(

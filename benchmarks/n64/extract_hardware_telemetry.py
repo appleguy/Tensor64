@@ -1111,7 +1111,10 @@ def parse_payload(payload: bytes, marker: int):
                             {128, 256, 24576} if revision >= 4
                             else {64, 128, 24576}
                         ),
-                        "CPU_AFFINE_EPILOGUE": {392, 776, 52256},
+                        "CPU_AFFINE_EPILOGUE": (
+                            {388, 772, 52256}
+                            if revision >= 4 else {392, 776, 52256}
+                        ),
                     }[event_kind]
                     if set(feature_counts) != expected_rev3_features:
                         raise ValueError(
