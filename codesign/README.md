@@ -332,6 +332,7 @@ PYTHONPATH=codesign python3 -m tensor64_codesign.profile_binding \
   --measurements eval_outputs/physical-measurements.jsonl \
   --run-id t64:run:v1:<24-lowercase-hex-digits> \
   --output eval_outputs/physical-resource-manifest.json
+```
 
 After the physical resource manifest is runtime-bound, an accepted external
 CP0 Count calibration may be attached with a separate clock-binding artifact.
@@ -343,48 +344,58 @@ seconds conversion.
 
 Example sequence:
 
-    python3 scripts/sc64_live.py count-calibrate --identity-telemetry eval_outputs/count-control/telemetry.txt --duration 20 --samples 9 --allow-pi-abort --output eval_outputs/count-calibration.json
+```sh
+python3 scripts/sc64_live.py count-calibrate \
+  --identity-telemetry eval_outputs/count-control/telemetry.txt \
+  --duration 20 --samples 9 --allow-pi-abort \
+  --output eval_outputs/count-calibration.json
 
-    PYTHONPATH=codesign python3 -m tensor64_codesign.count_clock_binding --resource-manifest eval_outputs/physical-resource-manifest.json --calibration eval_outputs/count-calibration.json --output eval_outputs/count-clock-binding.json
+PYTHONPATH=codesign python3 -m tensor64_codesign.count_clock_binding \
+  --resource-manifest eval_outputs/physical-resource-manifest.json \
+  --calibration eval_outputs/count-calibration.json \
+  --output eval_outputs/count-clock-binding.json
+```
 
-The resulting tensor64.count_clock_binding.v1 artifact names both the runtime-
+The resulting `tensor64.count_clock_binding.v1` artifact names both the runtime-
 bound hardware profile and the stable Count calibration ID, carries the fitted
 ticks/second estimate plus conservative lower/upper bounds, and is the explicit
 authorization for converting raw Count intervals to seconds. A rejected or
 identity-mismatched calibration remains archival evidence only.
 
+```sh
 PYTHONPATH=codesign python3 -m tensor64_codesign.calibration \
   --plan eval_outputs/falcon-gate-runtime-chakra/<candidate-id>/plan.json \
   --records eval_outputs/physical-measurements.jsonl \
   --output eval_outputs/falcon-gate-calibration.json
+```
 
 For scoped physical captures, repeat `--records <normalized.jsonl>` once per
 accepted scope. Calibration validates the resulting union as one evidence set
-and still rejects mixed hardware profiles, calibration revisions, or duplicate
-stable primitive samples.
+and still rejects mixed hardware profiles, calibration revisions, duplicate
+stable primitive samples, or incompatible work boundaries. The accepted rev4
+workflow normally uses the stricter `rev4_evidence` union artifact above.
 
+```sh
 PYTHONPATH=codesign python3 -m tensor64_codesign.scheduler \
   --plan eval_outputs/falcon-gate-runtime-chakra/<candidate-id>/plan.json \
   --calibration eval_outputs/falcon-gate-calibration.json \
   --output eval_outputs/falcon-gate-prediction.json
 ```
 
-The archived physical schema-17 capture now fits all eight primitive event
-models from 48 direct observations, and the five real Falcon projection plans
-are regenerated against its runtime-captured profile. This validates profile
-binding, calibration provenance, and candidate-plan identity end to end. It
-does not yet make the projection predictable: the PI samples cover 1,024 and
-2,048 bytes, while the real plan fetches one 221,184-byte T64F slab. The
-scheduler refuses this out-of-range event instead of extrapolating. There are
-also no candidate-correlated mapped projection events yet, so physical
-candidate ranking and Perfetto correlation remain outstanding.
+The accepted schema-17 rev4 union contains 255 direct observations across five
+physical run IDs on one canonical runtime hardware profile. Its current
+first-pass calibration fits seven of the eight primitive event kinds. PI and
+SP-DMA use alignment-aware monotone piecewise transfer surfaces, and every
+PI/SP transfer point required by the five current Falcon projection plans is
+directly measured, including the 221,184-byte PI slab. The sole missing model
+is compute-only `RSP_GEMV_CHUNK`: the 15 accepted rev4 RSP command rows include
+internal SP DMA and are correctly retained but excluded from the plan's
+`rsp_vector_dot_compute_only` fit.
 
-The scheduler currently serializes each resource and applies an
-exclusive-serialization proxy to shared contention groups. That policy is not
-a fitted N64 contention model. Predictions are labeled provisional and
-candidate comparisons remain unresolved until physical contention evidence has
-validated the policy. The interval reflects fit residuals and CP0 bounds only;
-it does not include this model discrepancy.
+The scheduler consumes measured pairwise contention policy where available and
+falls back conservatively for unmeasured interference. Candidate comparison is
+therefore still gated on the remaining compute-only RSP evidence and missing
+contention evidence such as CPU↔PI rather than on transfer-domain extrapolation.
 
 ## Phase 5: Perfetto traces and exact physical correlation
 
