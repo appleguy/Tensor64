@@ -1640,7 +1640,10 @@ static bool benchmark_pi_sp_contention(void)
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_COST_PRIMITIVES
 #define T64_COST_SAMPLES 3u
 #define T64_COST_MAX_ROWS 64u
+#define T64_COST_FALCON_ROWS 768u
+#define T64_COST_MAX_GROUPS 8u
 #define T64_COST_MAX_SLOTS 64u
+#define T64_COST_FALCON_GROUP_DOT_BYTES 24576u
 
 static bool t64_log_cost_primitive(const char *event_kind,
     const char *feature_kind, uint32_t feature_value,
@@ -1796,9 +1799,9 @@ static bool benchmark_cost_primitives(void)
         1024u, 2048u, 16u * 1024u, 64u * 1024u, 221184u, 256u * 1024u,
     };
     static const uint32_t activation_sizes[] = {4u, 16u};
-    static const uint32_t weight_sizes[] = {8u, 16u};
+    static const uint32_t weight_sizes[] = {8u, 16u, 32u};
     static const uint32_t output_sizes[] = {4u, 16u};
-    static const uint32_t quant_sizes[] = {64u, 256u};
+    static const uint32_t quant_sizes[] = {64u, 256u, 512u};
     static const uint32_t row_sizes[] = {32u, 64u};
     static const float quant_source[256] = {
         0.125f, -0.25f, 0.375f, -0.5f, 0.625f, -0.75f, 0.875f, -1.0f,
@@ -1837,18 +1840,18 @@ static bool benchmark_cost_primitives(void)
         }
     }
 
-    float *source = malloc_uncached(sizeof(float) * 256u);
-    int16_t *quantized = malloc_uncached(sizeof(int16_t) * 256u);
-    int32_t *group_sums = malloc_uncached(sizeof(int32_t) * 4u);
+    float *source = malloc_uncached(sizeof(float) * 512u);
+    int16_t *quantized = malloc_uncached(sizeof(int16_t) * 512u);
+    int32_t *group_sums = malloc_uncached(sizeof(int32_t) * 8u);
     if (!source || !quantized || !group_sums) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_ACTIVATION_QUANTIZATION,"
             "status=allocation_failed\n");
         ok = false;
     } else {
-        for (uint32_t i = 0; i < 256u; ++i)
+        for (uint32_t i = 0; i < 512u; ++i)
             source[i] = quant_source[i & 15u] * (float)((i % 3u) + 1u);
-        for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+        for (uint32_t size_index = 0; size_index < (uint32_t)(sizeof(quant_sizes) / sizeof(quant_sizes[0])); ++size_index) {
             uint32_t count = quant_sizes[size_index];
             uint32_t groups = count / 64u;
             uint32_t feature_bytes = count * 6u + groups * sizeof(int32_t);
@@ -1903,7 +1906,10 @@ static bool benchmark_cost_primitives(void)
             const char *event_kind = event_index == 0u ?
                 "SP_DMA_ACTIVATION_TO_DMEM" : (event_index == 1u ?
                 "SP_DMA_WEIGHT_TO_DMEM" : "SP_DMA_GROUP_DOT_TO_RDRAM");
-            for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+            uint32_t size_count = event_index == 1u
+                ? (uint32_t)(sizeof(weight_sizes) / sizeof(weight_sizes[0]))
+                : 2u;
+            for (uint32_t size_index = 0; size_index < size_count; ++size_index) {
                 uint32_t slots = sizes[size_index];
                 uint32_t bytes = slots * sizeof(vec_slot_t);
                 rspq_block_t *block = event_index == 2u ?
@@ -1980,6 +1986,32 @@ static bool benchmark_cost_primitives(void)
         }
     }
 
+    uint8_t *falcon_group_dots = memalign(16u, T64_COST_FALCON_GROUP_DOT_BYTES);
+    if (!falcon_group_dots) {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_RSP_WAIT_AND_INVALIDATE,"
+            "status=allocation_failed,feature_value=%u\n",
+            (unsigned)T64_COST_FALCON_GROUP_DOT_BYTES);
+        ok = false;
+    } else {
+        memset(falcon_group_dots, 0x3C, T64_COST_FALCON_GROUP_DOT_BYTES);
+        rspq_wait();
+        for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+            uint32_t start = TICKS_READ();
+            rspq_wait();
+            data_cache_hit_invalidate(
+                CachedAddr(falcon_group_dots), T64_COST_FALCON_GROUP_DOT_BYTES);
+            uint32_t end = TICKS_READ();
+            dot_sink ^= falcon_group_dots[
+                (sample * 4096u) % T64_COST_FALCON_GROUP_DOT_BYTES];
+            ok &= t64_log_cost_primitive(
+                "CPU_RSP_WAIT_AND_INVALIDATE", "bytes",
+                T64_COST_FALCON_GROUP_DOT_BYTES, "cpu_elapsed",
+                start, start, end, sample, NULL);
+        }
+        free(falcon_group_dots);
+    }
+
     int32_t dots[T64_COST_MAX_ROWS];
     int32_t one_group_sum[1] = {1536};
     uint16_t scale_bf16[T64_COST_MAX_ROWS];
@@ -2010,6 +2042,70 @@ static bool benchmark_cost_primitives(void)
                 feature_bytes, "cpu_elapsed", start, start, end, sample, NULL);
         }
     }
+
+    const uint32_t falcon_rows = T64_COST_FALCON_ROWS;
+    const uint32_t falcon_groups = T64_COST_MAX_GROUPS;
+    const uint32_t falcon_elements = falcon_rows * falcon_groups;
+    int32_t *falcon_dots = memalign(16u, sizeof(int32_t) * falcon_elements);
+    uint16_t *falcon_scale_bf16 =
+        memalign(16u, sizeof(uint16_t) * falcon_elements);
+    uint16_t *falcon_bias_bf16 =
+        memalign(16u, sizeof(uint16_t) * falcon_elements);
+    int32_t *falcon_group_sums =
+        memalign(16u, sizeof(int32_t) * falcon_groups);
+    float *falcon_epilogue_output =
+        memalign(16u, sizeof(float) * falcon_rows);
+    if (!falcon_dots || !falcon_scale_bf16 || !falcon_bias_bf16
+            || !falcon_group_sums || !falcon_epilogue_output) {
+        t64_hwtelemetry_logf(
+            "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_AFFINE_EPILOGUE,"
+            "status=allocation_failed,rows=%u,groups=%u\n",
+            (unsigned)falcon_rows, (unsigned)falcon_groups);
+        ok = false;
+    } else {
+        for (uint32_t group = 0; group < falcon_groups; ++group) {
+            falcon_group_sums[group] = (int32_t)(1536u + group * 97u);
+            for (uint32_t row = 0; row < falcon_rows; ++row) {
+                uint32_t index = group * falcon_rows + row;
+                falcon_dots[index] =
+                    (int32_t)((index * 193u) & 0x1FFFFu) - 65536;
+                falcon_scale_bf16[index] = t64_cost_float_to_bf16(
+                    0.0078125f + (float)((group + row) % 3u) * 0.001953125f);
+                falcon_bias_bf16[index] = t64_cost_float_to_bf16(
+                    -0.125f + (float)((group + row) % 5u) * 0.03125f);
+            }
+        }
+        const uint32_t falcon_feature_bytes =
+            falcon_elements * (sizeof(int32_t) + 2u * sizeof(uint16_t))
+            + falcon_groups * sizeof(int32_t)
+            + falcon_rows * sizeof(float);
+        for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+            uint32_t start = TICKS_READ();
+            for (uint32_t row = 0; row < falcon_rows; ++row) {
+                float value = 0.0f;
+                for (uint32_t group = 0; group < falcon_groups; ++group) {
+                    uint32_t index = group * falcon_rows + row;
+                    float scale =
+                        t64_cost_bf16_to_float(falcon_scale_bf16[index]);
+                    float bias =
+                        t64_cost_bf16_to_float(falcon_bias_bf16[index]);
+                    value += scale * (float)falcon_dots[index]
+                        + bias * (float)falcon_group_sums[group];
+                }
+                falcon_epilogue_output[row] = value * activation_scale;
+            }
+            uint32_t end = TICKS_READ();
+            dot_sink = (int32_t)falcon_epilogue_output[falcon_rows - 1u];
+            ok &= t64_log_cost_primitive(
+                "CPU_AFFINE_EPILOGUE", "bytes_rw", falcon_feature_bytes,
+                "cpu_elapsed", start, start, end, sample, NULL);
+        }
+    }
+    free(falcon_dots);
+    free(falcon_scale_bf16);
+    free(falcon_bias_bf16);
+    free(falcon_group_sums);
+    free(falcon_epilogue_output);
 
     free_uncached(pi_reference);
     free_uncached(pi_allocation);
@@ -2564,7 +2660,7 @@ int main(void)
         t64_hwtelemetry_show_status("Direct cost primitive calibration", 0, 0);
         vec_init();
         t64_hwtelemetry_logf(
-            "META,schema=17,kind=cost_primitives,cost_primitive_revision=2,"
+            "META,schema=17,kind=cost_primitives,cost_primitive_revision=3,"
             "resource_overlap=0,ticks_per_second=%" PRIu32
             ",rdram_bytes=%d,compiler=%s,rsp_kernel_id=%s\n",
             (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__,

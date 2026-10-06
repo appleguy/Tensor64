@@ -103,7 +103,7 @@ def _validate_cost_primitive(attributes, line_number, revision=1):
             f"COST_PRIMITIVE line {line_number} has unsupported event_kind {event_kind!r}"
         )
     feature_kind, duration_semantics = semantics
-    if revision == 2:
+    if revision >= 2:
         duration_semantics = COST_PRIMITIVE_REVISION2_SEMANTICS.get(
             event_kind, duration_semantics
         )
@@ -261,7 +261,7 @@ def parse_payload(payload: bytes, marker: int):
                         raise ValueError(
                             f"invalid cost_primitive_revision at line {line_number}"
                         ) from exc
-                    if revision not in {1, 2}:
+                    if revision not in {1, 2, 3}:
                         raise ValueError(
                             f"unsupported schema-17 cost primitive revision {revision}"
                         )
@@ -1059,7 +1059,7 @@ def parse_payload(payload: bytes, marker: int):
             revision = (
                 1 if cost_primitive_revision is None else cost_primitive_revision
             )
-            if revision not in {1, 2}:
+            if revision not in {1, 2, 3}:
                 raise ValueError(
                     f"unsupported schema-17 cost primitive revision {revision}"
                 )
@@ -1073,7 +1073,7 @@ def parse_payload(payload: bytes, marker: int):
                     feature_counts[feature_value] = feature_counts.get(feature_value, 0) + 1
                     samples_by_feature.setdefault(feature_value, []).append(sample)
 
-                if revision == 2 and event_kind == "PI_SLAB_FETCH":
+                if revision >= 2 and event_kind == "PI_SLAB_FETCH":
                     if set(feature_counts) != expected_pi_features:
                         raise ValueError(
                             "complete schema-17 revision-2 PI_SLAB_FETCH feature set "
@@ -1083,6 +1083,26 @@ def parse_payload(payload: bytes, marker: int):
                         raise ValueError(
                             "complete schema-17 revision-2 requires three observations "
                             f"at every PI_SLAB_FETCH feature size; found {feature_counts}"
+                        )
+                elif revision == 3:
+                    expected_rev3_features = {
+                        "CPU_ACTIVATION_QUANTIZATION": {388, 1552, 3104},
+                        "SP_DMA_ACTIVATION_TO_DMEM": {128, 512},
+                        "SP_DMA_WEIGHT_TO_DMEM": {256, 512, 1024},
+                        "SP_DMA_GROUP_DOT_TO_RDRAM": {128, 512},
+                        "RSP_GEMV_CHUNK": {2048, 4096},
+                        "CPU_RSP_WAIT_AND_INVALIDATE": {64, 128, 24576},
+                        "CPU_AFFINE_EPILOGUE": {392, 776, 52256},
+                    }[event_kind]
+                    if set(feature_counts) != expected_rev3_features:
+                        raise ValueError(
+                            "complete schema-17 revision-3 feature set is incomplete for "
+                            f"{event_kind}: {sorted(feature_counts)}"
+                        )
+                    if any(count != 3 for count in feature_counts.values()):
+                        raise ValueError(
+                            "complete schema-17 revision-3 requires three observations "
+                            f"at every {event_kind} feature size; found {feature_counts}"
                         )
                 else:
                     if len(samples) != 6:
@@ -1104,7 +1124,7 @@ def parse_payload(payload: bytes, marker: int):
                         f"complete schema-17 capture has duplicate/missing sample IDs for {event_kind}"
                     )
 
-            if revision == 2:
+            if revision >= 2:
                 expected_verify_pairs = {
                     (feature_value, sample)
                     for feature_value in expected_pi_features
@@ -1120,7 +1140,7 @@ def parse_payload(payload: bytes, marker: int):
                     or observed_verify_pairs != expected_verify_pairs
                 ):
                     raise ValueError(
-                        "complete schema-17 revision-2 capture lacks exact "
+                        f"complete schema-17 revision-{revision} capture lacks exact "
                         "PI_SLAB_FETCH verification coverage"
                     )
                 failures = [
@@ -1131,7 +1151,7 @@ def parse_payload(payload: bytes, marker: int):
                 ]
                 if failures:
                     raise ValueError(
-                        "complete schema-17 revision-2 capture has failing "
+                        f"complete schema-17 revision-{revision} capture has failing "
                         f"PI_SLAB_FETCH verification rows: {failures}"
                     )
                 invalid_chunk_counts = [
@@ -1146,7 +1166,7 @@ def parse_payload(payload: bytes, marker: int):
                 ]
                 if invalid_chunk_counts:
                     raise ValueError(
-                        "complete schema-17 revision-2 capture has invalid "
+                        f"complete schema-17 revision-{revision} capture has invalid "
                         "64 KiB-safe PI chunk counts: "
                         f"{invalid_chunk_counts}"
                     )
