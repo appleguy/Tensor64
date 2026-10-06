@@ -51,6 +51,15 @@ def _init_linear(layer: nn.Linear, std: float = 0.02) -> nn.Linear:
 
 
 
+
+
+def _uses_dense_contract(numeric_mode: str) -> bool:
+    return numeric_mode in {"dense_contract", "integration_contract"}
+
+
+def _uses_recurrent_contract(numeric_mode: str) -> bool:
+    return numeric_mode in {"recurrent_contract", "integration_contract"}
+
 def _linear_forward(
     layer: nn.Linear,
     x: mx.array,
@@ -59,7 +68,7 @@ def _linear_forward(
     *,
     requantize_output: bool = True,
 ) -> mx.array:
-    if numeric_mode != "dense_contract":
+    if not _uses_dense_contract(numeric_mode):
         return layer(x)
     y = fake_quantized_linear_observed(
         x,
@@ -188,27 +197,27 @@ class F2RecurrentMixer(nn.Module):
             )
         convolved = convolved + self.conv_bias[None, None, :]
         proposal = mx.tanh(convolved)
-        if self.cfg.numeric_mode in {"float", "dense_contract"}:
-            update = mx.sigmoid(update_logit)
-            output_gate = mx.sigmoid(output_logit)
-        elif self.cfg.numeric_mode == "recurrent_contract":
+        if _uses_recurrent_contract(self.cfg.numeric_mode):
             update = None
             output_gate = fake_quantize_sigmoid_q15(output_logit)
+        elif self.cfg.numeric_mode in {"float", "dense_contract"}:
+            update = mx.sigmoid(update_logit)
+            output_gate = mx.sigmoid(output_logit)
         else:
             raise ValueError(f"unsupported F2 numeric mode {self.cfg.numeric_mode!r}")
 
         state = mx.zeros((batch, self.cfg.recurrent_dim), dtype=x.dtype)
         outputs = []
         for position in range(length):
-            if self.cfg.numeric_mode in {"float", "dense_contract"}:
-                gate = update[:, position, :]
-                state = (1.0 - gate) * state + gate * proposal[:, position, :]
-            else:
+            if _uses_recurrent_contract(self.cfg.numeric_mode):
                 state = fake_quantize_recurrent_update(
                     state,
                     proposal[:, position, :],
                     update_logit[:, position, :],
                 )
+            else:
+                gate = update[:, position, :]
+                state = (1.0 - gate) * state + gate * proposal[:, position, :]
             outputs.append(output_gate[:, position, :] * state)
         mixed = mx.stack(outputs, axis=1)
         return _linear_forward(
@@ -231,7 +240,7 @@ class F2SwiGLU(nn.Module):
         gate = _linear_forward(self.gate, x, 2, self.cfg.numeric_mode)
         up = _linear_forward(self.up, x, 2, self.cfg.numeric_mode)
         product = nn.silu(gate) * up
-        if self.cfg.numeric_mode == "dense_contract":
+        if _uses_dense_contract(self.cfg.numeric_mode):
             product = fake_quantize_activation_observed(product)
         return _linear_forward(
             self.down,
@@ -277,7 +286,7 @@ class F2LM(nn.Module):
         for layer in self.layers:
             x = layer(x)
         x = self.final_norm(x)
-        if self.cfg.numeric_mode == "dense_contract":
+        if _uses_dense_contract(self.cfg.numeric_mode):
             bottleneck = _linear_forward(
                 self.head_u,
                 x,
