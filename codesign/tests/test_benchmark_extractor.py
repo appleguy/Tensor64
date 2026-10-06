@@ -131,7 +131,7 @@ def schema16_payload(
     if not missing_setup:
         rows.append(
             "PI_SP_CONTENTION_SETUP,"
-            f"source=0x{source:08x},source_offset=57344,"
+            f"source={source:08x},source_offset=57344,"
             "source_window_remaining=65536,buffer_alignment=0"
         )
     rows.extend("CPU_RSP_OVERLAP,0,1,1,1,1,2" for _ in range(3))
@@ -148,7 +148,7 @@ def schema16_payload(
                 "PI_SP_CONTENTION,mode=pi_only,"
                 f"level={level},pi_bytes={pi_bytes},rsp_repeats={rsp_repeats},"
                 f"sp_bytes={sp_bytes},sample={sample},pi_ticks=10,wall_ticks=10,"
-                f"signature=12345678,guard_ok={guard},source=0x{source:08x}"
+                f"signature=12345678,guard_ok={guard},source={source:08x}"
             )
             rows.append(
                 "PI_SP_CONTENTION,mode=sp_dma_only,"
@@ -160,7 +160,7 @@ def schema16_payload(
                 f"level={level},pi_bytes={pi_bytes},rsp_repeats={rsp_repeats},"
                 f"sp_bytes={sp_bytes},sample={sample},sp_drain_ticks=6,"
                 "pi_tail_wait_ticks=4,wall_ticks=10,signature=12345678,"
-                f"guard_ok=1,source=0x{source:08x}"
+                f"guard_ok=1,source={source:08x}"
             )
             row_index += 1
     rows.extend(("T64BENCH,RESOURCE_OVERLAP_DONE,1", "T64BENCH,DONE"))

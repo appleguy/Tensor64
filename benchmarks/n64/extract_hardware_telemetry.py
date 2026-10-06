@@ -402,7 +402,7 @@ def parse_payload(payload: bytes, marker: int):
                         pi_sp_guard_failures += 1
                 if "source" in attributes:
                     try:
-                        pi_sp_sources.add(int(attributes["source"], 0))
+                        pi_sp_sources.add(int(attributes["source"], 16))
                     except ValueError as exc:
                         raise ValueError(
                             f"invalid PI/SP source at line {line_number}"
@@ -926,7 +926,7 @@ def parse_payload(payload: bytes, marker: int):
                     )
                 setup_line, setup = pi_sp_setup_rows[0]
                 try:
-                    setup_source = int(setup["source"], 0)
+                    setup_source = int(setup["source"], 16)
                     source_window_remaining = int(setup["source_window_remaining"], 0)
                     buffer_alignment = int(setup["buffer_alignment"], 0)
                 except (KeyError, ValueError) as exc:

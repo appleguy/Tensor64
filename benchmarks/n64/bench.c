@@ -2546,8 +2546,9 @@ int main(void)
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && (T64_MODEL_RESOURCE_OVERLAP || T64_MODEL_COST_PRIMITIVES)
 #if T64_CALIBRATION_AUTORUN_DELAY_MS > 0
-    debugf("T64LIVE,CALIBRATION_AUTORUN_DELAY,ms=%u\n",
+    fprintf(stderr, "T64LIVE,CALIBRATION_AUTORUN_DELAY,ms=%u\n",
         (unsigned)T64_CALIBRATION_AUTORUN_DELAY_MS);
+    fflush(stderr);
     wait_ms(T64_CALIBRATION_AUTORUN_DELAY_MS);
 #endif
 #if T64_MODEL_RESOURCE_OVERLAP && T64_MODEL_COST_PRIMITIVES
@@ -2576,19 +2577,24 @@ int main(void)
 #if T64_MODEL_RESOURCE_OVERLAP
         t64_hwtelemetry_show_status("Resource overlap calibration", 0, 0);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 0u, 14u, 0x4f564c50u);
-        debugf("T64LIVE,OVERLAP_SETUP,0,before_vec_init\n");
+        fprintf(stderr, "T64LIVE,OVERLAP_SETUP,0,before_vec_init\n");
+        fflush(stderr);
         vec_init();
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 1u, 14u, 0x4f564c50u);
-        debugf("T64LIVE,OVERLAP_SETUP,1,before_input_alloc\n");
+        fprintf(stderr, "T64LIVE,OVERLAP_SETUP,1,before_input_alloc\n");
+        fflush(stderr);
         input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 2u, 14u, 0x4f564c50u);
-        debugf("T64LIVE,OVERLAP_SETUP,2,after_input_alloc\n");
+        fprintf(stderr, "T64LIVE,OVERLAP_SETUP,2,after_input_alloc\n");
+        fflush(stderr);
         output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 3u, 14u, 0x4f564c50u);
-        debugf("T64LIVE,OVERLAP_SETUP,3,after_output_alloc\n");
+        fprintf(stderr, "T64LIVE,OVERLAP_SETUP,3,after_output_alloc\n");
+        fflush(stderr);
         matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 4u, 14u, 0x4f564c50u);
-        debugf("T64LIVE,OVERLAP_SETUP,4,after_matrix_alloc\n");
+        fprintf(stderr, "T64LIVE,OVERLAP_SETUP,4,after_matrix_alloc\n");
+        fflush(stderr);
         if (!input_slots || !output_slots || !matrix_slots) {
             debugf("T64BENCH,ERROR,allocation_failed\n");
             t64_hwtelemetry_flush(false);
@@ -2597,10 +2603,12 @@ int main(void)
         for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
             initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 5u, 14u, 0x4f564c50u);
-        debugf("T64LIVE,OVERLAP_SETUP,5,after_float_fixture\n");
+        fprintf(stderr, "T64LIVE,OVERLAP_SETUP,5,after_float_fixture\n");
+        fflush(stderr);
         floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 6u, 14u, 0x4f564c50u);
-        debugf("T64LIVE,OVERLAP_SETUP,6,after_input_convert\n");
+        fprintf(stderr, "T64LIVE,OVERLAP_SETUP,6,after_input_convert\n");
+        fflush(stderr);
         floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 7u, 14u, 0x4f564c50u);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 8u, 14u, 0x4d455441u);
