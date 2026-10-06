@@ -16,6 +16,7 @@ from mlx.utils import tree_flatten
 
 from f2_dense_quant import (
     fake_quantize_activation_observed,
+    fake_quantize_residual_add_observed,
     fake_quantize_rmsnorm_observed,
     fake_quantized_linear_observed,
 )
@@ -277,9 +278,17 @@ class F2Block(nn.Module):
         operator_input = _norm_forward(
             self.operator_norm, x, self.cfg.numeric_mode
         )
-        x = x + self.mixer(operator_input)
+        mixer_output = self.mixer(operator_input)
+        if self.cfg.numeric_mode == "integration_contract":
+            x = fake_quantize_residual_add_observed(x, mixer_output)
+        else:
+            x = x + mixer_output
+
         ffn_input = _norm_forward(self.ffn_norm, x, self.cfg.numeric_mode)
-        return x + self.feed_forward(ffn_input)
+        ffn_output = self.feed_forward(ffn_input)
+        if self.cfg.numeric_mode == "integration_contract":
+            return fake_quantize_residual_add_observed(x, ffn_output)
+        return x + ffn_output
 
 
 class F2LM(nn.Module):
