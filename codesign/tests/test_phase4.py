@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from fractions import Fraction
 import io
 import json
 import tempfile
@@ -12,6 +13,7 @@ from tensor64_codesign.calibration import (
     CalibrationError,
     EVENT_FEATURES,
     build_cost_calibration,
+    _fit_affine_model,
     main as calibration_main,
     summarize_contention_evidence,
     observation_from_measurement,
@@ -45,6 +47,61 @@ def _node(node_id, order, event, resource, duration_ignored, *, deps=(), group=N
         "ctrl_deps": [],
         "attributes": attributes,
     }
+
+
+class CalibrationFitPolicyTests(unittest.TestCase):
+    @staticmethod
+    def _observation(event_kind, feature, ticks, index):
+        feature_kind, _ = EVENT_FEATURES[event_kind]
+        return {
+            "sample_id": stable_id("run", "fit-policy", event_kind, index),
+            "event_kind": event_kind,
+            "feature_kind": feature_kind,
+            "feature_value": feature,
+            "duration_lower_ticks": ticks,
+            "duration_upper_ticks": ticks,
+        }
+
+    def test_negative_zero_feature_intercept_is_allowed_inside_positive_measured_domain(self):
+        rows = []
+        for index, (feature, ticks) in enumerate((
+            (392, 625), (392, 782), (392, 767),
+            (776, 1421), (776, 1383), (776, 1374),
+            (52256, 205122), (52256, 202475), (52256, 202699),
+        )):
+            rows.append(self._observation("CPU_AFFINE_EPILOGUE", feature, ticks, index))
+        model = _fit_affine_model("CPU_AFFINE_EPILOGUE", rows)
+        self.assertEqual(
+            model["fit_method"],
+            "nonnegative_least_squares_affine_with_max_interval_residual",
+        )
+        intercept = Fraction(
+            model["intercept_ticks"]["numerator"],
+            model["intercept_ticks"]["denominator"],
+        )
+        slope = Fraction(
+            model["slope_ticks_per_unit"]["numerator"],
+            model["slope_ticks_per_unit"]["denominator"],
+        )
+        self.assertLess(intercept, 0)
+        self.assertGreater(intercept + slope * 392, 0)
+        self.assertEqual(model["validated_feature_range"], {"minimum": 392, "maximum": 52256})
+
+    def test_negative_size_slope_projects_to_constant_setup_dominated_model(self):
+        rows = []
+        for index, (feature, ticks) in enumerate((
+            (128, 608), (128, 895), (128, 857),
+            (512, 751), (512, 791), (512, 799),
+        )):
+            rows.append(self._observation("SP_DMA_GROUP_DOT_TO_RDRAM", feature, ticks, index))
+        model = _fit_affine_model("SP_DMA_GROUP_DOT_TO_RDRAM", rows)
+        self.assertEqual(
+            model["fit_method"],
+            "nonnegative_least_squares_constant_with_max_interval_residual",
+        )
+        self.assertEqual(model["slope_ticks_per_unit"], {"numerator": 0, "denominator": 1})
+        self.assertGreater(model["intercept_ticks"]["numerator"], 0)
+        self.assertGreaterEqual(model["uncertainty_ticks"], 1)
 
 
 class SchedulerTests(unittest.TestCase):
