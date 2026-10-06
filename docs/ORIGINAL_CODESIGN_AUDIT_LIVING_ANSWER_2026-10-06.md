@@ -286,9 +286,9 @@ The physical ladder should provide cost surfaces that make these choices measura
 
 ## 8. Are CPU quantization and epilogue costs modeled faithfully, and can they move to a better execution form?
 
-**Status: Partial; production-form baseline probes implemented, fresh physical baseline still pending.**
+**Status: Partial; production-form baseline probes now have rev4 physical measurements, but alternative CPU/RSP/fused execution forms remain untested.**
 
-The rev4 benchmark now has faithful default-runtime forms for activation quantization (`8b64890`) and CPU affine epilogue (`2192158`). That closes the implementation/layout/cache-state prerequisite for a meaningful CPU baseline. It does **not** yet answer whether the CPU is the best owner, because the corrected probes have not been rerun on physical hardware and alternative execution forms have not been compared under a common numerical contract.
+The rev4 benchmark now has faithful default-runtime forms for activation quantization (`8b64890`) and CPU affine epilogue (`2192158`), and both have accepted physical measurements in the `cpu_rsp` scope. That closes the implementation/layout/cache-state prerequisite for a meaningful CPU baseline. It does **not** yet answer whether the CPU is the best owner, because alternative execution forms have not been compared under a common numerical contract.
 
 Generalized experiments should include:
 
@@ -341,7 +341,7 @@ Current useful floors include:
 
 For the historical Falcon dense stream, the physical reference step reports 51,240,960 PI bytes consumed and 216,228,265 total Count ticks. Combining that byte count with the independently qualified ~11.982 MB/s sustained PI frontier gives a nominal PI-only floor of **4.2765 s/token**, or about **200.46M Count ticks** at the stored nominal 46.875 MHz Count rate. The observed step is nominally **4.6129 s/token**, so the independent PI floor accounts for about **92.7%** of the observed wall interval and leaves only about **15.77M ticks / 0.336 s** above that floor.
 
-This comparison should remain explicitly qualified by the repository's current clock evidence: seconds use the nominal, externally uncalibrated Count rate. The stronger statement is structural and does not depend on the co-design simulator: the measured bytes/token and independently measured PI service envelope already place the historical dense representation very near a PI resource bound. That falsified the former ~1 s/token target for that representation. The important generalized use of this technique is to compute the same resource-floor vector for every prospective model manifest before implementation.
+This comparison can now use the accepted external Count calibration rather than only the nominal rate; the calibrated estimate is extremely close to 46.875 MHz, so the historical conclusion is unchanged. The stronger statement is structural and does not depend on the co-design simulator: the measured bytes/token and independently measured PI service envelope already place the historical dense representation very near a PI resource bound. That falsified the former ~1 s/token target for that representation. The important generalized use of this technique is to compute the same resource-floor vector for every prospective model manifest before implementation.
 
 ## Ranked next work from this audit
 
