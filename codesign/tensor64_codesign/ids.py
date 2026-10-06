@@ -29,6 +29,7 @@ ID_KINDS = frozenset({
     "probe_case",
     "contention_experiment",
     "heldout_validation",
+    "training_experiment",
     "run",
     "timeloop_search",
 })
