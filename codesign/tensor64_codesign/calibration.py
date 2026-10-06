@@ -423,6 +423,8 @@ def _pairwise_contention_models(
             "physical_pairwise_complete"
             if measured == len(models)
             else "partial_physical_pairwise"
+            if measured
+            else "no_physical_pairwise_evidence"
         ),
         "fallback_policy": "serialize_unmeasured_or_partially_modeled_pairs",
         "pairs": models,

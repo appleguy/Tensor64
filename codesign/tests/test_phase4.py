@@ -23,6 +23,8 @@ from tensor64_codesign.chakra_plan import build_chakra_plan
 from tensor64_codesign.ids import stable_id
 from tensor64_codesign.scheduler import (
     SchedulerError,
+    _apply_contention_duration_bounds,
+    _contention_calibration_status,
     _schedule_once,
     compare_predictions,
     predict_plan,
@@ -157,6 +159,91 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(times["rsp"]["start_ticks"], 0)
         self.assertEqual(schedule["makespan_ticks"], 12)
         self.assertEqual(schedule["contention_busy_ticks"]["shared_rdram"], 12)
+
+    def test_pairwise_contention_allows_only_physically_supported_overlap(self):
+        nodes = [
+            _node("pi", 1, "PI_SLAB_FETCH", "pi_dma", 10, group="shared_rdram"),
+            _node("sp", 2, "SP_DMA_WEIGHT_TO_DMEM", "sp_dma", 8, group="shared_rdram"),
+            _node("cpu", 3, "CPU_ACTIVATION_QUANTIZATION", "cpu", 5, group="shared_rdram"),
+        ]
+        pairs = {
+            "cpu|pi_dma": {
+                "resources": ["cpu", "pi_dma"],
+                "policy": "conservative_serialize_unmeasured",
+            },
+            "cpu|sp_dma": {
+                "resources": ["cpu", "sp_dma"],
+                "policy": "physical_serialize",
+            },
+            "pi_dma|sp_dma": {
+                "resources": ["pi_dma", "sp_dma"],
+                "policy": "physical_concurrent_slowdown",
+            },
+        }
+        schedule = _schedule_once(
+            {"nodes": nodes},
+            {"pi": 10, "sp": 8, "cpu": 5},
+            contention_pairs=pairs,
+        )
+        times = schedule["nodes"]
+        self.assertEqual(times["pi"]["start_ticks"], 0)
+        self.assertEqual(times["sp"]["start_ticks"], 0)
+        self.assertEqual(times["cpu"]["start_ticks"], 10)
+        self.assertEqual(schedule["makespan_ticks"], 15)
+        self.assertEqual(schedule["contention_busy_ticks"]["shared_rdram"], 15)
+        self.assertEqual(times["cpu"]["start_causes"], ["pi"])
+
+    def test_contention_validation_status_is_derived_from_pairs(self):
+        complete = {
+            "cpu|pi_dma": {
+                "evidence_status": "physical_measured",
+                "policy": "physical_serialize",
+            },
+            "cpu|sp_dma": {
+                "evidence_status": "physical_measured",
+                "policy": "physical_serialize",
+            },
+            "pi_dma|sp_dma": {
+                "evidence_status": "physical_measured",
+                "policy": "physical_concurrent_slowdown",
+            },
+        }
+        self.assertEqual(_contention_calibration_status(complete), "physical_validated")
+        partial = copy.deepcopy(complete)
+        partial["cpu|pi_dma"] = {
+            "evidence_status": "unmeasured",
+            "policy": "conservative_serialize_unmeasured",
+        }
+        self.assertEqual(
+            _contention_calibration_status(partial), "partial_physical_pairwise"
+        )
+        unmeasured = copy.deepcopy(partial)
+        unmeasured["cpu|sp_dma"] = copy.deepcopy(partial["cpu|pi_dma"])
+        unmeasured["pi_dma|sp_dma"] = copy.deepcopy(partial["cpu|pi_dma"])
+        self.assertEqual(
+            _contention_calibration_status(unmeasured),
+            "no_physical_pairwise_evidence",
+        )
+
+    def test_contention_slowdown_expands_center_and_upper_not_lower_bound(self):
+        pairs = {
+            "pi_dma|sp_dma": {
+                "resources": ["pi_dma", "sp_dma"],
+                "policy": "physical_concurrent_slowdown",
+                "duration_multiplier_estimate": {
+                    "pi_dma": {"numerator": 101, "denominator": 100},
+                    "sp_dma": {"numerator": 1, "denominator": 1},
+                },
+                "duration_multiplier_upper": {
+                    "pi_dma": {"numerator": 103, "denominator": 100},
+                    "sp_dma": {"numerator": 1, "denominator": 1},
+                },
+            }
+        }
+        self.assertEqual(
+            _apply_contention_duration_bounds((100, 110, 120), "pi_dma", pairs),
+            (100, 112, 124),
+        )
 
     def test_only_complete_profile_bound_physical_direct_primitives_are_fit_inputs(self):
         record = {
@@ -347,7 +434,7 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(prediction["source_kind"], "physical_calibration")
         self.assertEqual(
             prediction["schedule_model"]["contention_calibration_status"],
-            "pending_physical_measurements",
+            "no_physical_pairwise_evidence",
         )
         self.assertNotIn("duration_micros", plan["nodes"][0])
         self.assertEqual(len(prediction["nodes"]), len(plan["nodes"]))
