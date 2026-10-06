@@ -325,7 +325,7 @@ and normalized co-design evidence can be correlated directly.
 
 ## Current Tensor64 coverage
 
-_Last reconciled: 2026-10-05._
+_Last reconciled: 2026-10-06._
 
 - Stage 0: **strong and improving**. SRAM telemetry, partial checkpoints, crash
   capsules, passive capture, exact-ROM/ELF capture bundling, build provenance,
@@ -451,13 +451,24 @@ _Last reconciled: 2026-10-05._
   A pre-canonical ROM built from `3da143e` with tracked dirty provenance nevertheless
   completed all six neighborhood burn-ins plus the final selected-tuple burn-in
   with zero correctness failures. The material-gain policy selected PI 5/7/15/1;
-  LAT=0 remained clean but was slightly slower in the matched canary and was not
-  promoted. The exact 76 KiB capture bundle is preserved as
+  LAT=0 remained clean but did not clear the 1,000-ppm matched-canary improvement
+  threshold and was not promoted. The exact 76 KiB capture bundle is preserved as
   `20261005-230908-0700-pi-frontier-precanonical-3da143e-dirty`. Because the build
-  provenance is not clean, this is supporting reliability evidence rather than
-  the canonical frontier result. A clean `c6202d1` rebuild (ROM SHA-256
-  `5fcece79dec8026cbeb82ec3aa1f1605f623dda99b1f3a678299149fa25b2663`) has
-  independently completed the same frontier in Ares and is the next physical run.
+  provenance is not clean, this remains supporting reliability evidence rather than
+  the canonical frontier result.
+- **The constrained PI frontier now has a canonical verified physical repeat.**
+  The exact clean `f5852ae` ROM (SHA-256
+  `99688dba7e071260313a0d022f405c9a486f060d94020928f915e3d17c7b64e8`, embedded
+  build ID `t64rom1:f5852ae8d43fbb5408847e99`) first reached semantic completion in
+  Ares, then completed on the physical N64 with all six neighborhood burn-ins and
+  final path-100 burn-in clean. Physical selection again retained PI 5/7/15/1; the
+  LAT=0 matched canary was only 93 raw Count ticks faster (8,634,358 versus
+  8,634,451), far below the 1,000-ppm material-gain threshold. The self-contained
+  bundle `20261006-004342--0700-pi-frontier-verified-f5852ae-self-contained` retains
+  the exact ROM, ELF, Ares completion log, validated-complete SRAM, and reports
+  `rom_telemetry_association.status=verified`. Repository HEAD moved concurrently
+  during capture, but immutable ROM identity is independently bound by the retained
+  bytes, SHA-256, and matching embedded telemetry build ID.
 - **Stage-4 physical Case-18 failure was materially narrowed.** Crash capsules
   exposed an ABI-sensitive output-pointer/hidden-return failure in the
   streaming helper. The helper was reduced to a register-only call shape
@@ -705,31 +716,21 @@ the project priority and must not reactivate Falcon optimization by inertia.
    small rev3 placement effect as a replication/model-fit candidate, but do not
    add a standalone 64 KiB decode penalty.
 
-6. **Promote a clean-provenance physical PI frontier repeat.** The full
-   constrained frontier has now completed once on physical hardware with every
-   neighborhood and final burn-in clean, and it selected 5/7/15/1 because the
-   independently clean LAT=0 control produced no material canary improvement.
-   That run's ROM was built from `3da143e` with tracked dirty provenance, so do
-   not promote it as canonical. The clean current-main `c6202d1` ROM is
-   semantic-completion Ares-qualified; run that exact ROM next and require the
-   same correctness/guard, raw-Count, ordering, console/cart identity, and
-   accepted Count-calibration provenance before closing this item.
-
-7. **Finish a clean physical schema-15 Stage-4 38/38 run.** Use the bounded
+6. **Finish a clean physical schema-15 Stage-4 38/38 run.** Use the bounded
    Case-18 FFN path and recent ABI/scratch fixes. Preserve any new failure as a
    checkpoint and route it into the smallest Stage-1/2/3 regression probe
    instead of growing Stage 4 into a generic hardware test suite.
-8. **Maintain and replicate the Falcon-scale schema-17 revision-3 calibration.**
+7. **Maintain and replicate the Falcon-scale schema-17 revision-3 calibration.**
    The exact 221,184-byte PI slab and every other feature required by the five
    Falcon projection plans are now physically measured and normalized from one
    complete 72-observation run. All five plans report zero out-of-range nodes.
    Repeat the revision-3 run under selected cold/warm and host/cart conditions,
    but do not merge mixed-overlap evidence into isolated primitive fits. Treat
    large residuals or first-sample effects as explicit follow-up experiments.
-9. **Use schema-16 overlap only where calibration residuals demand it.** Add
+8. **Use schema-16 overlap only where calibration residuals demand it.** Add
    bounded CPU/RSP/PI/SP overlap combinations to answer specific scheduler
    uncertainty rather than expanding the suite indiscriminately.
-10. **Challenge the now-fully-covered Chakra scheduler.** All five Falcon
+9. **Challenge the now-fully-covered Chakra scheduler.** All five Falcon
    projection plans now schedule from the same revision-3 physical primitive
    calibration with zero extrapolation. Candidate `5d10...` is currently the
    minimum estimated wall-tick plan because it minimizes activation/weight SP-DMA
@@ -738,11 +739,11 @@ the project priority and must not reactivate Falcon optimization by inertia.
    behavior, and repeat Stage-5 composed archetypes to compare measured wall
    intervals against predictions. Treat disagreement as a modeling/calibration
    signal rather than an invitation to fit from Ares timing.
-11. **Add mapped physical events for Stage 6.** Emit stable model/operator/
+10. **Add mapped physical events for Stage 6.** Emit stable model/operator/
     layout/candidate/mapping/kernel/`plan_node_id` identities with exact raw CP0
     intervals so measured physical events can overlay the timing-free Chakra
     plan without fuzzy label joins.
-12. **Use Falcon as an integrated validation consumer.** Compare physical Falcon
+11. **Use Falcon as an integrated validation consumer.** Compare physical Falcon
     prefill/token/stage measurements against the component-calibrated model,
     while keeping end-to-end evidence out of primitive fitting. Promote only
     candidates that survive both component/co-design calibration and
