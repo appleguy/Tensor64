@@ -103,6 +103,65 @@ class CountCalibrationTests(unittest.TestCase):
         self.assertIn("host_span_under_5s", fit["quality_reasons"])
         self.assertIn("aux_rtt_over_50ms", fit["quality_reasons"])
 
+    def test_identity_from_schema19_telemetry(self):
+        import tempfile
+        payload = (
+            "META,hardware_profile_capture=runtime_registers_v2,"
+            "dom1_lat=5,dom1_pwd=7,dom1_pgs=15,dom1_rls=1,"
+            "ri_mode=0x0e,ri_config=0x40,ri_select=0x14,"
+            "ri_refresh=0x007f3634,ri_latency=0x0f,"
+            "cp0_prid=0x00000b10,cp1_fcr0=0x00000a00,"
+            "count_clock_domain=cp0_count,"
+            "count_rate_source=nominal_unverified,"
+            "count_nominal_ticks_per_second=46875000,"
+            "count_calibration_id=none\n"
+            "META,schema=19,kind=count_calibration_control,"
+            "ticks_per_sec=46875000\n"
+            "STATUS,count_calibration_control,ready\n"
+            "T64BENCH,COUNT_CALIBRATION_CONTROL_DONE,1\n"
+        )
+        with tempfile.NamedTemporaryFile("w", delete=False) as stream:
+            stream.write(payload)
+            path = stream.name
+        self.addCleanup(Path(path).unlink, missing_ok=True)
+        identity = SC64.count_calibration_identity_from_telemetry(path)
+        self.assertEqual(identity["cp0_prid"], 0xB10)
+        self.assertEqual(identity["cp1_fcr0"], 0xA00)
+        self.assertEqual(
+            identity["pi_registers"],
+            {"lat": 5, "pwd": 7, "pgs": 15, "rls": 1},
+        )
+        self.assertEqual(identity["rdram_registers"]["refresh"], 0x007F3634)
+        self.assertRegex(
+            identity["identity_telemetry_sha256"], r"^[0-9a-f]{64}$"
+        )
+
+    def test_calibration_id_changes_with_hardware_identity(self):
+        samples = [
+            {"count": 100, "host_start_ns": 0, "host_end_ns": 1_000_000},
+            {
+                "count": 46_875_100,
+                "host_start_ns": 999_500_000,
+                "host_end_ns": 1_000_500_000,
+            },
+            {
+                "count": 93_750_100,
+                "host_start_ns": 1_999_500_000,
+                "host_end_ns": 2_000_500_000,
+            },
+        ]
+        a = SC64.count_calibration_artifact(
+            samples,
+            serial_device="/dev/test",
+            hardware_identity={"cp0_prid": 0xB10},
+        )
+        b = SC64.count_calibration_artifact(
+            samples,
+            serial_device="/dev/test",
+            hardware_identity={"cp0_prid": 0xB11},
+        )
+        self.assertNotEqual(a["count_calibration_id"], b["count_calibration_id"])
+
     def test_artifact_id_is_stable(self):
         samples = [
             {"count": 100, "host_start_ns": 0, "host_end_ns": 1_000_000},
