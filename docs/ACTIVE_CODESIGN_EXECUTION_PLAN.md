@@ -44,7 +44,9 @@ This A/B establishes a physical immediate-consumer/code-generation interaction f
 
 `sp_out` is now validated-complete in `benchmarks/n64/results/physical-sc64/20261006-094133--0700-cost-primitives-schema17-rev4-sp-out-be0ca10/`: exactly 42 `SP_DMA_GROUP_DOT_TO_RDRAM` rows spanning seven sizes, both RDRAM mod-16 classes, and three samples; zero raw-counter redundancy mismatches; exact 32 KiB SRAM; strict extractor exit 0; and verified embedded build ID `t64rom1:be0ca1041b691fda9cae549b`. Retained ROM SHA-256 is `760408befd7cbe511bf87d0b93d8a2b706335d910ab2f4a05d0d1007874b44e5`, ELF SHA-256 is `878e5f5f9b577ab25c637caa25a8a6cd5abf831f5ad099f7a22192c16c86d2ec`, and raw SRAM SHA-256 is `6c5978cb5d1d2414f2ef1955ff6abaf46880b7d970c11453f5700b30382ed850`.
 
-U02 now has only `cpu_rsp` remaining, which is next in the serialized console queue.
+`cpu_rsp` is now validated-complete in `benchmarks/n64/results/physical-sc64/20261006-094505--0700-cost-primitives-schema17-rev4-cpu-rsp-ad861d6/`: exactly 51 rows across 17 physical points × three samples, comprising 9 `CPU_ACTIVATION_QUANTIZATION`, 15 composite `RSP_GEMV_CHUNK`, 18 `CPU_RSP_WAIT_AND_INVALIDATE`, and 9 `CPU_AFFINE_EPILOGUE` rows; zero raw-counter redundancy mismatches; exact 32 KiB SRAM; strict extractor exit 0; and verified embedded build ID `t64rom1:ad861d610beeb55614277361`. Retained ROM SHA-256 is `426a8586e6dcf2070f97acaf93932b27f8aadd68bc9bab88e1c34ee6cfd5f5db`, ELF SHA-256 is `b227130dccec42b22e6ae6826370210e135dd680be1959bf65cfd4742a5a8b05`, and raw SRAM SHA-256 is `ed696056337bde361cc3f2a937d5d087bec5b97c02dca0442638f9dd8e92262b`.
+
+U02 is now complete: the accepted scoped union contains all five intended rev4 scopes (`pi_small`, `pi_large`, `sp_in`, `sp_out`, `cpu_rsp`) and therefore all 255 intended rev4 cost rows. U03 normalization/recalibration is the next critical-path unit.
 
 ## Dependency graph
 
@@ -106,7 +108,7 @@ Current intended coverage includes:
 **Done when:** focused extractor tests pass, ROM builds, required native Falcon golden/regression checks pass, diff is reviewed, and the rev4 source is committed/pushed separately from later physical results.
 
 ### U02 — Capture clean physical rev4 evidence
-**Status:** IN PROGRESS, console-exclusive. `pi_large`, `pi_small`, `sp_in`, and `sp_out` are validated-complete; only `cpu_rsp` remains.
+**Status:** DONE 2026-10-06. All five scoped rev4 captures are validated-complete and retained with exact provenance.
 **Dependencies:** U01 DONE.
 **Console:** EXCLUSIVE.
 **Goal:** obtain the canonical schema-17 rev4 physical calibration capture from committed source.
@@ -122,7 +124,7 @@ Requirements:
 **Done when:** capture is validated-complete, extractor accepts the expected rev4 payload, and exact artifacts/provenance are retained.
 
 ### U03 — Normalize rev4 and perform first-pass recalibration
-**Status:** BLOCKED on U02.
+**Status:** READY; U02 completed physically on 2026-10-06.
 **Dependencies:** U02.
 **Parallelism:** software-only after the capture.
 **Goal:** bind rev4 to the accepted physical hardware profile / Count calibration and compare it explicitly with rev3.
