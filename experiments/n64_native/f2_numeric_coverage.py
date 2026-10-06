@@ -35,6 +35,7 @@ IMPLEMENTED_CONTRACTS = frozenset({
     "attention_value_int8_staging",
     "kv_int8_quantization",
     "softmax_exp_q15_lut",
+    "residual_alignment_saturation",
 })
 
 
