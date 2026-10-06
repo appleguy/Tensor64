@@ -39,6 +39,7 @@ IMPLEMENTED_CONTRACTS = frozenset({
     "softmax_exp_q15_lut",
     "norm_requantization",
     "residual_alignment_saturation",
+    "output_head_target_numerics",
 })
 
 
