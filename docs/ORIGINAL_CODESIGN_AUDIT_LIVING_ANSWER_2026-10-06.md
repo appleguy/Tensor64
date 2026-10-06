@@ -22,9 +22,9 @@ Falcon-specific latency optimization is now paused. The questions remain valuabl
 The co-design system is already useful as a structured projection model, but it is **not yet a fully validated architecture-selection simulator**. The first audit pass found four high-confidence implementation/measurement problems; the software-side portions are now substantially closed, while replacement physical evidence remains incomplete:
 
 1. **Primitive-boundary enforcement is fixed (`3c36e81`):** the DAG separates compute-only RSP work from explicit SP DMA and calibration now rejects composite evidence for a compute-only node. A compute-only physical RSP probe is still missing.
-2. **Wait/invalidate semantics are fixed (`cff0ebd`):** the primitive now means only a drained RSP barrier plus cache invalidation. Fresh rev4 silicon timing is still required.
+2. **Wait/invalidate semantics are fixed and physically rerun (`cff0ebd`):** the primitive now means only a drained RSP barrier plus cache invalidation, with 18 accepted rev4 observations over six sizes.
 3. **Boolean contention locking is replaced (`3f80fb0`, `6dfa7ce`, `ac0e3ea`, `1d722d6`):** the scheduler now consumes pairwise physical policies. CPU↔SP remains serialized from measured evidence; PI↔SP may overlap with measured slowdown intervals; CPU↔PI remains conservatively serialized because it has not been measured.
-4. **CPU probe implementation fidelity is fixed (`8b64890`, `2192158`):** quantization and affine epilogue probes now mirror default runtime arithmetic/layout/cache ownership. Fresh rev4 physical measurements are still required before replacing rev3 calibration data.
+4. **CPU probe implementation fidelity is fixed and physically rerun (`8b64890`, `2192158`):** quantization and affine epilogue probes now mirror default runtime arithmetic/layout/cache ownership. Rev4 measurements are retained separately from rev3 rather than silently replacing its legacy semantics.
 5. **Held-out validation now fails closed (`805d94b`):** a validation artifact must reproduce its claimed calibration from the exact fit records, reproduce its prediction from that calibration, and prove physical validation run IDs are disjoint from calibration input before reporting node/wall residuals. Real composed held-out physical schedules still need to be collected.
 6. **Candidate resource rooflines now have a timing-free artifact (`bebbb7c`):** every canonical Chakra plan can emit exact PI bytes, SP-DMA bytes by direction, RSP MACs/commands, explicit CPU byte-work classes, capacity/slack, and dependency/synchronization depth. Because today's plans are semantic-op plans rather than whole-model token schedules, token-normalized totals require an explicit model-level invocation multiplier rather than being guessed.
 
@@ -78,7 +78,7 @@ The immediate boundary-enforcement work is complete. The remaining RSP task is p
 
 ## 2. Are the direct-cost primitives valid measurements of the runtime operations they claim to represent?
 
-**Status: Partial; PI is strong, CPU probe definitions are corrected but await rev4 silicon data, and compute-only RSP calibration remains open.**
+**Status: Partial; PI/SP and corrected CPU primitives now have rev4 silicon data, while compute-only RSP calibration remains open.**
 
 ### PI slab fetch
 
@@ -88,15 +88,15 @@ The rev3 physical cost run includes checksums, guard bytes, raw counters, source
 
 The independent PI frontier further establishes a clean constrained profile at `5/7/15/1`, with multiple long/random burn-ins around 11.982 MB/s decimal.
 
-Remaining caveat: the repository correctly treats Count-to-seconds conversion as nominal until external clock calibration is established. Raw Count ticks remain the primary evidence.
+Count-to-seconds conversion now has an accepted external calibration: `t64:count_calibration:v1:3ff7f99a72e857d4ea29200f` estimates 46,875,216.65783471 ticks/s with conservative bounds, and current-profile rev4 artifacts bind it through `t64:count_clock_binding:v1:668f638c3f3679cb18735deb`. Raw Count ticks remain the primary physical evidence; seconds are a derived view explicitly tied to that binding.
 
 ### CPU activation quantization
 
-**Assessment: rev3 physical evidence is implementation-mismatched; rev4 probe implementation now matches the default runtime path, physical rerun pending.**
+**Assessment: rev3 physical evidence is implementation-mismatched; rev4 now measures the default runtime form on physical silicon.**
 
 The historical rev3 benchmark used uncached source/group-sum storage and `source / scale` through a benchmark-local nearest-even helper. The default runtime instead reads a cached FP32 source, writes cached group sums and an activation scale, writes the RSP-facing INT16 activation through an uncached buffer, and quantizes with `inverse = 1/scale` followed by `lrintf(x * inverse)`.
 
-Commit `8b64890` changes the cost primitive to that runtime form: the same two-pass max/quantize structure, reciprocal multiply, `lrintf`, clamp, per-group local sum, default cached/uncached ownership, and activation-scale write are now inside the timed interval. The cost-primitives ROM builds successfully with the new path.
+Commit `8b64890` changes the cost primitive to that runtime form: the same two-pass max/quantize structure, reciprocal multiply, `lrintf`, clamp, per-group local sum, default cached/uncached ownership, and activation-scale write are now inside the timed interval. The accepted rev4 physical run measures three samples at each of 388, 1,552, and 3,104 logical byte-work units. Its first-pass affine slope is about 6.79 ticks/unit versus about 21.03 in the retained rev3 fit, a large implementation-sensitive delta that is exactly why rev3 must not be silently relabeled.
 
 One modeling caveat remains deliberately explicit: the calibration feature named `bytes_rw` is a logical footprint proxy, not literal memory traffic. The FP32 source is scanned twice, and the scalar activation-scale write is not represented in the current feature value. That feature-definition issue should not be confused with the now-correct benchmark implementation.
 
@@ -108,23 +108,23 @@ The measured command includes internal SP DMA. The first 2,048-MAC sample in the
 
 ### CPU RSP wait + invalidate
 
-**Assessment: rev3 evidence is invalid as one homogeneous family; current rev4 benchmark semantics are fixed, physical rerun pending.**
+**Assessment: rev3 evidence is invalid as one homogeneous family; rev4 now physically measures the corrected drained-wait-plus-invalidate boundary.**
 
 The historical rev3 small 64/128-byte samples were measured immediately after submitting a real RSP GEMV and therefore included remaining RSP command execution plus invalidation. The 24,576-byte Falcon-scale sample instead called `rspq_wait()` before the timed region, then timed another drained `rspq_wait()` plus cache invalidation. Those rows were different physical operations and should never have shared one fitted event kind.
 
 Deeper plan inspection showed that the execution DAG does not actually need a second “pending wait” CPU primitive. Its `CPU_RSP_WAIT_AND_INVALIDATE` node depends on completion of the modeled RSP/output work and declares `drained_rsp_wait_plus_invalidate`. Pending RSP execution belongs in the upstream RSP/composite operation and dependency chain.
 
-Commit `cff0ebd` makes that meaning exclusive end-to-end: the benchmark no longer submits a second GEMV before the small wait measurements, all sizes time only a drained `rspq_wait()` plus invalidation, and both extractor and calibration contracts reject `pending_rsp_wait_plus_invalidate` for this event kind. The extractor/Phase-4 suites passed 43 tests after the change, and the cost-primitives ROM built successfully. A new physical rev4 run is needed to replace the mixed rev3 timing evidence.
+Commit `cff0ebd` makes that meaning exclusive end-to-end: the benchmark no longer submits a second GEMV before the small wait measurements, all sizes time only a drained `rspq_wait()` plus invalidation, and both extractor and calibration contracts reject `pending_rsp_wait_plus_invalidate` for this event kind. The accepted rev4 physical run now provides 18 observations over six sizes from 128 through 24,576 bytes. Its first-pass affine uncertainty is 112 ticks versus 373 in the retained mixed-semantic rev3 fit; rev3 remains historical evidence only.
 
 ### CPU affine epilogue
 
-**Assessment: rev3 physical evidence is implementation-mismatched; rev4 probe implementation now mirrors the default packed/tiled runtime path, physical rerun pending.**
+**Assessment: rev3 physical evidence is implementation-mismatched; rev4 now physically measures the default packed/tiled runtime path.**
 
 The historical rev3 probe used separate int32-dot, BF16-scale, and BF16-bias arrays and a simple row/group loop. The default runtime instead reconstructs int32 dots from planar lo/hi 16-bit halves, reads scale+bias from packed 32-bit metadata, traverses group-major storage in 32-row tiles, and begins CPU consumption after RSP/PI-produced buffers have been invalidated from cache.
 
 Commit `2192158` rewrites the cost primitive around that exact representation and traversal. The fixture now packs the same dot planes and metadata words, enters the timed loop with metadata/dots in a DMA-like cold-cache ownership state, leaves group sums and activation scale as cached CPU state, and executes the same 32-row/group-major arithmetic structure. An untiled logical reference outside the timed interval verifies every output bitwise; a mismatch marks the benchmark incomplete rather than emitting a trusted cost. Rev4 small-shape logical footprints are correspondingly corrected from 392/776 to 388/772 bytes; the 768x8 shape remains 52,256 bytes.
 
-The staged checkpoint passed 33 extractor tests and 10 Phase-4 tests in an index-only tree and independently built the N64 cost-primitives ROM. The old 52,256-byte rev3 physical point remains evidence for the old synthetic implementation until rev4 is run on hardware; it should not be silently relabeled as a measurement of the new runtime-form probe.
+The accepted rev4 physical run now measures three samples each at 388, 772, and 52,256 logical byte-work units using that corrected representation. The first-pass affine slope is about 3.82 ticks/unit versus about 3.92 in the retained rev3 fit, while the small-shape intercept behavior changes substantially. The old rev3 rows remain evidence for their synthetic implementation and are not silently relabeled.
 
 ### Evidence
 
@@ -143,16 +143,16 @@ PI frontier:
 ### What the current physical evidence actually establishes
 
 - **PI size scaling is close to linear in the rev3 path.** Median lower-bound ticks/byte fall only from about 3.968 at 1 KiB to 3.922 at 256 KiB. The benchmark does expose discrete chunking — the 65,536-byte observation required two chunks because of its source position / 64 KiB boundary — but this data set by itself does **not** prove a large boundary penalty. Alignment, 2 KiB SC64 source-row effects, and boundary penalties still require targeted matched A/B measurements rather than being assumed nonlinear.
-- **RSP GEMV is demonstrably state-dependent.** The same 2,048-MAC shape measured about 2,893 ticks on its first rev3 sample and ~1,462–1,466 ticks on the next two. A scalar `macs -> ticks` law cannot explain that without an explicit cold/warm state or equivalent cause. Kernel command size also maps onto discrete 32-row DMEM chunks.
-- **Small SP DMA is startup/queue dominated in the current measurements.** Median activation DMA is ~725 ticks at 128 B and ~768 ticks at 512 B; weight DMA is ~761, ~843, and ~858 ticks at 256/512/1024 B. Sample spread is large relative to the incremental size cost. This supports a substantial fixed/state-dependent component, but the current sweep is too sparse to identify alignment or DMEM-placement penalties separately.
+- **RSP GEMV is demonstrably state-dependent.** Rev4 preserves the same effect at broader sizes: at 2,048 MACs, sample 0 is about 3,449 ticks while the mean of samples 1–2 is about 1,597 ticks, roughly a +116% cold-first penalty. The rev4 command rows remain composite `gemv_command_including_internal_sp_dma` evidence and therefore do not fit the compute-only plan node.
+- **SP DMA has both startup/state effects and measured alignment classes.** Rev4 measures activation, weight, and output transfers at seven sizes from 32 B through 2,048 B, with three samples in each of two exact `rdram_mod_16` classes and `rsp_dmem_mod_16=0`. The calibration now preserves these classes as monotone piecewise surfaces rather than collapsing them into one affine line. The current five Falcon candidates require only directly measured `(size, alignment)` points.
 - **CPU cache/coherency is categorically state-dependent by construction.** Cached versus uncached aliases, writeback/invalidate direction, working-set size, and whether the producer has already drained change the physical operation being measured. The mixed `CPU_RSP_WAIT_AND_INVALIDATE` family is a concrete example, not merely a theoretical concern.
 - **Epilogues/quantization require implementation features, not only bytes R/W.** Rev4 now fixes the benchmark/runtime implementation mismatch, but a single scalar `bytes_rw` feature still cannot by itself encode two-pass quantization traffic, cached/uncached ownership, packed-layout traversal, or cold/warm cache state. Rev3 measurements remain tied to their older implementations.
 
 ### Simulator consequence
 
-`calibration.py` currently fits a nonnegative affine model over each event's measured feature interval and refuses extrapolation outside that interval. That is a good safety property, but it does not solve feature misspecification inside the interval.
+`calibration.py` now uses `piecewise_monotone_transfer_surface_v1` for PI and SP-DMA events: exact alignment buckets, empirical monotone envelopes, piecewise-linear interpolation only inside measured size support, and no extrapolation. CPU work classes remain affine over their measured feature ranges, so their scalar feature definitions can still miss cache/state or arithmetic structure inside the domain.
 
-The next calibration model should support exact-shape observations and piecewise/categorical regimes instead of forcing every event into one scalar feature.
+The remaining model-shape work is therefore selective rather than universal: preserve transfer surfaces, add explicit state/categorical structure where held-out residuals demand it, and establish a true compute-only RSP model before fitting the current plan.
 
 ### Next work
 
