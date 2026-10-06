@@ -572,6 +572,20 @@ _Last reconciled: 2026-10-06._
   positive and projecting noisy negative-size slopes to a constant
   setup-dominated model. All eight primitive models calibrate from revision-3
   physical evidence alone, and all five Falcon Chakra plans are fully covered.
+- **Schema-17 revision-4 scoped `sp_in` evidence is now physically accepted
+  after a strict A/B diagnosis.** Two unmodified scoped runs showed the same
+  impossible one-tick redundancy defect in 43/84 and 52/84 rows when generated
+  code consumed the final CP0 Count value immediately. Commit `e7a7abb`
+  inserts one post-endpoint `nop` before duration arithmetic; two physical
+  runs of that exact artifact then produced 0/84 mismatches and passed the
+  unchanged strict extractor. The canonical bundle is
+  `20261006-092846--0700-cost-primitives-schema17-rev4-sp-in-count-spacing-e7a7abb`,
+  with replication at
+  `20261006-093351--0700-cost-primitives-schema17-rev4-sp-in-count-spacing-repeat-e7a7abb`.
+  Because the spacer executes only after the recorded endpoint, it does not
+  inflate the measured SP-DMA interval. Treat this as a proven physical
+  code-generation/immediate-consumer interaction for this loop, not yet as a
+  general R4300 CP0 architectural rule.
 - **Physical profile binding reached the real Falcon plan.** A structured
   bound resource manifest preserves the exact complete run ID, capture hashes,
   PI/RI registers, CPU identity, Count-rate provenance, and calibration
