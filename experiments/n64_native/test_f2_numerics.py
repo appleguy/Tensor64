@@ -6,12 +6,14 @@ from f2_numerics import (
     INT16_MAX,
     INT16_MIN,
     accumulate_attention_values_q15,
+    align_power_of_two_code,
     dequantize_q14,
     normalize_q15_probability_mass,
     quantize_q14_bounded,
     quantize_q8_8_logit,
     recurrent_update_float_contract,
     recurrent_update_q14_q15,
+    residual_add_activation_codes,
     round_div_ties_positive,
     saturate_int16,
     sigmoid_q15_from_q8_8,
@@ -100,6 +102,17 @@ class F2NumericsTests(unittest.TestCase):
     def test_int8_value_staging_rounds_ties_positive(self):
         self.assertEqual(stage_int8_value_with_q15_mantissa(1, 128), 1)
         self.assertEqual(stage_int8_value_with_q15_mantissa(-1, 128), 0)
+
+
+    def test_power_of_two_alignment_uses_ties_positive(self):
+        self.assertEqual(align_power_of_two_code(1, -1, 0), 1)
+        self.assertEqual(align_power_of_two_code(-1, -1, 0), 0)
+        self.assertEqual(align_power_of_two_code(3, 1, 0), 6)
+
+    def test_residual_alignment_accumulates_before_single_clamp(self):
+        self.assertEqual(residual_add_activation_codes(4096, 0, 2048, 1, 0), 8191)
+        self.assertEqual(residual_add_activation_codes(-4096, 0, -2048, 1, 0), -8191)
+        self.assertEqual(residual_add_activation_codes(1024, 0, 1024, -1, 0), 1536)
 
     def test_recurrent_gate_bounds(self):
         with self.assertRaisesRegex(ValueError, "gate"):
