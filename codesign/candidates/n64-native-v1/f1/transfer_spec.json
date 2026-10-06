@@ -1,0 +1,118 @@
+{
+  "artifact_kind": "tensor64_f1_transfer_spec",
+  "direct_copy": [
+    "embedding",
+    "attention.q_proj",
+    "attention.k_proj",
+    "attention.v_proj",
+    "attention.out_proj",
+    "operator_norm",
+    "ffn_norm",
+    "final_norm"
+  ],
+  "layer_map": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    10,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23
+  ],
+  "numeric_fidelity": "topology_float",
+  "output_head": {
+    "factorization_contract": "For source tied weight E[vocab,hidden], compute deterministic rank-128 SVD E ~= U S Vh; initialize head_v = U[:, :128] * sqrt(S[:128]) and head_u = sqrt(S[:128])[:, None] * Vh[:128, :].",
+    "method": "truncated_svd_rank_128_of_tied_embedding",
+    "rank": 128,
+    "source": "model.embed_tokens.weight"
+  },
+  "quality_join_eligible": false,
+  "schema_version": 1,
+  "source": {
+    "hidden_size": 512,
+    "layers": 24,
+    "repo": "tiiuae/Falcon-H1-Tiny-90M-Instruct",
+    "revision": "e6389502a0b12cd8da894b395ba5bf7436873b16",
+    "vocabulary_size": 32768
+  },
+  "structured_slice": {
+    "ffn_channels": {
+      "count": 512,
+      "source_start": 0
+    },
+    "mamba_a_d_dt_indices": {
+      "count": 16,
+      "source_start": 0
+    },
+    "mamba_conv_segments": [
+      {
+        "count": 512,
+        "name": "x",
+        "source_start": 0
+      },
+      {
+        "count": 32,
+        "name": "B",
+        "source_start": 768
+      },
+      {
+        "count": 32,
+        "name": "C",
+        "source_start": 832
+      }
+    ],
+    "mamba_heads": {
+      "count": 16,
+      "source_start": 0
+    },
+    "mamba_input_projection_segments": [
+      {
+        "count": 512,
+        "name": "z",
+        "source_start": 0
+      },
+      {
+        "count": 512,
+        "name": "x",
+        "source_start": 768
+      },
+      {
+        "count": 32,
+        "name": "B",
+        "source_start": 1536
+      },
+      {
+        "count": 32,
+        "name": "C",
+        "source_start": 1600
+      },
+      {
+        "count": 16,
+        "name": "dt",
+        "source_start": 1664
+      }
+    ],
+    "mamba_output_projection_columns": {
+      "count": 512,
+      "source_start": 0
+    },
+    "mamba_state_coordinates": {
+      "count": 32,
+      "source_start": 0
+    }
+  },
+  "target": {
+    "ffn_hidden_size": 512,
+    "head_rank": 128,
+    "hidden_size": 512,
+    "layers": 12,
+    "mamba_heads": 16,
+    "mamba_inner": 512,
+    "mamba_state": 32
+  }
+}
