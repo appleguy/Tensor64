@@ -24,6 +24,9 @@
 #ifndef T64_PI_FRONTIER_MIN_RLS
 #define T64_PI_FRONTIER_MIN_RLS 0
 #endif
+#ifndef T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM
+#define T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM 1000u
+#endif
 #ifndef T64_PI_WATCHDOG_SELFTEST
 #define T64_PI_WATCHDOG_SELFTEST 0
 #endif
@@ -1296,6 +1299,16 @@ static bool pi_frontier_neighborhood(uint8_t *buffer, uint32_t base,
     return true;
 }
 
+static bool pi_frontier_materially_faster(uint64_t candidate_ticks,
+    uint64_t current_ticks)
+{
+    if (candidate_ticks >= current_ticks)
+        return false;
+    uint64_t improvement = current_ticks - candidate_ticks;
+    return improvement * 1000000u >=
+        current_ticks * (uint64_t)T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM;
+}
+
 static bool pi_run_frontier(uint8_t *buffer, uint32_t base,
     const pi_profile_t *boot, const pi_profile_t *sc64, uint32_t stress_level)
 {
@@ -1364,15 +1377,24 @@ static bool pi_run_frontier(uint8_t *buffer, uint32_t base,
         return false;
 
     /* Approach the interaction frontier one register step at a time. We never
-     * jump directly to the independently most aggressive tuple. */
+     * jump directly to the independently most aggressive tuple, and we do not
+     * spend timing margin merely because a more aggressive setting is clean.
+     * A step must improve the matched canary by a material amount. */
     pi_profile_t current = *sc64;
     current.pgs = best_pgs;
+    if (!pi_frontier_candidate(buffer, base, boot, &current, index++,
+            "combo_baseline", &r))
+        return false;
+    if (!r.clean)
+        return false;
+    uint64_t current_ticks = r.service_max_ticks;
     t64_hwtelemetry_logf(
         "PI_FRONTIER_COMBO_START,lat_floor=%" PRIu32 ",pwd_floor=%" PRIu32
-        ",pgs=%" PRIu32 ",rls_floor=%" PRIu32 "\n",
-        best_lat, best_pwd, best_pgs, best_rls);
+        ",pgs=%" PRIu32 ",rls_floor=%" PRIu32
+        ",baseline_ticks=%" PRIu64 ",min_improvement_ppm=%u\n",
+        best_lat, best_pwd, best_pgs, best_rls, current_ticks,
+        (unsigned)T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM);
     t64_hwtelemetry_flush(false);
-    uint64_t current_ticks = UINT64_MAX;
     bool lat_blocked = false, pwd_blocked = false, rls_blocked = false;
     for (uint32_t round = 0; round < 32u; ++round) {
         bool have_choice = false;
@@ -1384,25 +1406,56 @@ static bool pi_run_frontier(uint8_t *buffer, uint32_t base,
             pi_profile_t c = current; --c.lat;
             if (!pi_frontier_candidate(buffer, base, boot, &c, index++, "combo_lat", &r))
                 return false;
-            if (r.clean) {
+            if (r.clean && pi_frontier_materially_faster(
+                    r.service_max_ticks, current_ticks)) {
                 have_choice = true; choice = c; choice_ticks = r.service_max_ticks; choice_axis = 1u;
-            } else lat_blocked = true;
+            } else {
+                lat_blocked = true;
+                if (r.clean)
+                    t64_hwtelemetry_logf(
+                        "PI_FRONTIER_NO_BENEFIT,axis=lat,current_ticks=%" PRIu64
+                        ",candidate_ticks=%" PRIu64 ",min_improvement_ppm=%u\n",
+                        current_ticks, r.service_max_ticks,
+                        (unsigned)T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM);
+            }
         }
         if (!pwd_blocked && current.pwd > best_pwd) {
             pi_profile_t c = current; --c.pwd;
             if (!pi_frontier_candidate(buffer, base, boot, &c, index++, "combo_pwd", &r))
                 return false;
-            if (r.clean && (!have_choice || r.service_max_ticks < choice_ticks)) {
-                have_choice = true; choice = c; choice_ticks = r.service_max_ticks; choice_axis = 2u;
-            } else if (!r.clean) pwd_blocked = true;
+            if (r.clean && pi_frontier_materially_faster(
+                    r.service_max_ticks, current_ticks)) {
+                if (!have_choice || r.service_max_ticks < choice_ticks) {
+                    have_choice = true; choice = c; choice_ticks = r.service_max_ticks; choice_axis = 2u;
+                }
+            } else {
+                pwd_blocked = true;
+                if (r.clean)
+                    t64_hwtelemetry_logf(
+                        "PI_FRONTIER_NO_BENEFIT,axis=pwd,current_ticks=%" PRIu64
+                        ",candidate_ticks=%" PRIu64 ",min_improvement_ppm=%u\n",
+                        current_ticks, r.service_max_ticks,
+                        (unsigned)T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM);
+            }
         }
         if (!rls_blocked && current.rls > best_rls) {
             pi_profile_t c = current; --c.rls;
             if (!pi_frontier_candidate(buffer, base, boot, &c, index++, "combo_rls", &r))
                 return false;
-            if (r.clean && (!have_choice || r.service_max_ticks < choice_ticks)) {
-                have_choice = true; choice = c; choice_ticks = r.service_max_ticks; choice_axis = 3u;
-            } else if (!r.clean) rls_blocked = true;
+            if (r.clean && pi_frontier_materially_faster(
+                    r.service_max_ticks, current_ticks)) {
+                if (!have_choice || r.service_max_ticks < choice_ticks) {
+                    have_choice = true; choice = c; choice_ticks = r.service_max_ticks; choice_axis = 3u;
+                }
+            } else {
+                rls_blocked = true;
+                if (r.clean)
+                    t64_hwtelemetry_logf(
+                        "PI_FRONTIER_NO_BENEFIT,axis=rls,current_ticks=%" PRIu64
+                        ",candidate_ticks=%" PRIu64 ",min_improvement_ppm=%u\n",
+                        current_ticks, r.service_max_ticks,
+                        (unsigned)T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM);
+            }
         }
 
         if (!have_choice)
@@ -1419,12 +1472,14 @@ static bool pi_run_frontier(uint8_t *buffer, uint32_t base,
         ",pgs=%" PRIu32 ",rls=%" PRIu32 ",canary_ticks=%" PRIu64
         ",independent_lat=%" PRIu32 ",independent_pwd=%" PRIu32
         ",independent_pgs=%" PRIu32 ",independent_rls=%" PRIu32
-        ",configured_min_pwd=%u,configured_min_pgs=%u,configured_min_rls=%u\n",
+        ",configured_min_pwd=%u,configured_min_pgs=%u,configured_min_rls=%u"
+        ",selection_min_improvement_ppm=%u\n",
         current.lat, current.pwd, current.pgs, current.rls, current_ticks,
         best_lat, best_pwd, best_pgs, best_rls,
         (unsigned)T64_PI_FRONTIER_MIN_PWD,
         (unsigned)T64_PI_FRONTIER_MIN_PGS,
-        (unsigned)T64_PI_FRONTIER_MIN_RLS);
+        (unsigned)T64_PI_FRONTIER_MIN_RLS,
+        (unsigned)T64_PI_FRONTIER_MIN_IMPROVEMENT_PPM);
 
     if (!pi_frontier_neighborhood(buffer, base, boot, stress_level))
         return false;

@@ -11,6 +11,7 @@ fi
 ROM=$1
 NAME=$2
 TIMEOUT=${3:-300}
+PERSIST_TIMEOUT=${ARES_PERSIST_TIMEOUT:-60}
 WAIT_SRAM_DONE=0
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$SCRIPT_DIR/../../.." && pwd)
@@ -121,6 +122,7 @@ APPLESCRIPT
     sleep 1
   done
   wait "$CLOSE_PID" 2>/dev/null || true
+  PERSIST_START=$(date +%s)
   while true; do
     if [ -s "$RUN_DIR/$NAME.ram" ]; then
       CURRENT_HASH=$(shasum -a 256 "$RUN_DIR/$NAME.ram" | awk '{print $1}')
@@ -150,8 +152,8 @@ APPLESCRIPT
     if ! kill -0 "$APID" 2>/dev/null; then
       break
     fi
-    if [ $(( $(date +%s) - START )) -ge $TIMEOUT ]; then
-      echo "Timed out waiting for Ares to persist $NAME.ram." >&2
+    if [ $(( $(date +%s) - PERSIST_START )) -ge $PERSIST_TIMEOUT ]; then
+      echo "Timed out after ${PERSIST_TIMEOUT}s waiting for Ares to persist $NAME.ram." >&2
       TIMED_OUT=1
       break
     fi
