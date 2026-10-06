@@ -8,6 +8,7 @@ import mlx.core as mx
 from f2_fake_quant import (
     fake_quantize_activation,
     fake_quantize_attention_score_q8_8,
+    fake_quantize_attention_scores_q8_8_observed,
     fake_quantize_kv_int8,
     fake_quantize_kv_int8_observed,
     fake_quantize_proposal_tanh_q14,
@@ -95,6 +96,48 @@ class F2FakeQuantTests(unittest.TestCase):
             for value in values
         ]
         self.assertEqual(actual.tolist(), expected)
+
+    def test_observed_attention_scores_match_explicit_metadata_oracle(self):
+        query = mx.ones((1, 1, 1, 64), dtype=mx.float32)
+        key = mx.full((1, 1, 1, 64), 0.5, dtype=mx.float32)
+        actual = fake_quantize_attention_scores_q8_8_observed(query, key)
+
+        query_scale = 2.0 ** math.ceil(math.log2(1.0 / 8191.0))
+        query_exponent = int(round(math.log2(query_scale)))
+        desired_key_scale = 0.5 / 127.0
+        key_exponent = math.floor(math.log2(desired_key_scale)) + 1
+        key_unit = math.ldexp(1.0, key_exponent) / 32768.0
+        key_mantissa = min(
+            32767,
+            max(1, math.floor(desired_key_scale / key_unit + 0.5)),
+        )
+        expected = fake_quantize_attention_score_q8_8(
+            query,
+            key,
+            query_exponent,
+            key_mantissa,
+            key_exponent,
+        )
+        mx.eval(actual, expected)
+        self.assertEqual(
+            float(actual[0, 0, 0, 0].item()),
+            float(expected[0, 0, 0].item()),
+        )
+
+    def test_observed_attention_scores_support_gqa_and_backpropagate(self):
+        query = mx.arange(2 * 2 * 64, dtype=mx.float32).reshape(1, 2, 2, 64) / 128.0
+        key = mx.arange(2 * 64, dtype=mx.float32).reshape(1, 1, 2, 64) / 64.0
+        actual = fake_quantize_attention_scores_q8_8_observed(query, key)
+        mx.eval(actual)
+        self.assertEqual(actual.shape, (1, 2, 2, 2))
+        self.assertTrue(bool(mx.all(mx.isfinite(actual)).item()))
+
+        def objective(value):
+            return mx.sum(fake_quantize_attention_scores_q8_8_observed(value, key))
+
+        grad = mx.grad(objective)(query)
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
 
     def test_observed_kv_uses_shared_head_exponent_and_per_position_scale(self):
         x = mx.array(
