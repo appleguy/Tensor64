@@ -586,12 +586,13 @@ negative results.
    archive that calibration before replacing nominal_unverified; meanwhile
    require every new PI/CPU/RSP/mapped-event suite to retain raw endpoints and
    retrofit older high-value suites as they are touched.
-3. **Physically validate and extend the PI correctness micro-suite before
-   chasing more throughput.** Schema-18 revision 1 now implements the independent
-   RDRAM 0x800 destination-edge matrix with deterministic reference DMA,
-   byte-for-byte verification, CRC, guards, and raw Count endpoints. Validate it
-   on physical hardware, then retain malformed/alignment behavior as a separate
-   experiment rather than conflating it with the destination-edge result.
+3. **Maintain the physically validated PI correctness baseline.** Physical
+   schema-18 revision 2 has exercised the independent RDRAM 0x800 destination
+   edge plus transaction-scale/alignment matrix under qualified PI 5/7/15/1,
+   with all byte/CRC/guard checks passing. Keep malformed or unsupported
+   alignment behavior separate, and use this correctness matrix as a
+   qualification gate for future PI timing-register candidates.
+
 4. **Physically characterize and replicate the SC64 transaction/alignment
    suite.** Physical revision 2 now establishes the size curve and found one
    isolated 32-byte source_mod_8=6/dst_mod_16=0 observation at 220 ticks versus
@@ -600,20 +601,22 @@ negative results.
    source-mod-8 × valid destination-mod-16 cells in rotated order (56 rows),
    with raw Count and correctness retained. Run revision 5 physically before
    promoting any alignment penalty into the PI model.
-5. **Physically characterize SC64 source-boundary behavior.** Schema-18
-   revision 3 isolates the 2 KiB source-row hypothesis with a fixed destination:
-   64/256/1024-byte same-row, exact-boundary, +8-byte crossing, and
-   half-transfer crossing cases plus 2/4/8 KiB multi-row cases. Revision 4 is a
-   separate 64 KiB source-decode scope: four transfer sizes compare a single
-   within/boundary/crossing DMA against an expected buffer assembled only from
-   non-crossing reads, so a shared crossing corruption cannot falsely validate
-   itself. Both scopes preserve guards, byte/CRC correctness, and raw Count
-   endpoints and are Ares-clean. Collect physical evidence before treating
-   either source-derived mechanism as real hardware behavior.
-6. **Re-run the PI timing frontier on top of the new correctness matrix.** Sweep
-   `LAT`, `PWD`, `PGS`, and `RLS` one field at a time before selected
-   combinations, recording requested and observed register values, raw Count,
-   checksum/guards, order/randomization, and console/cart identity.
+5. **Use physical SC64 source-boundary evidence as measured constraints.**
+   Revision 3 found no large 2 KiB row cliff: cross-by-8 is essentially neutral
+   while half-crossing adds only about 16-17 raw Count ticks. Revision 4 found
+   48/48 correct 64 KiB boundary cases against an independently stitched
+   non-crossing oracle, with no distinct 1/4-KiB crossing penalty. Retain the
+   small rev3 placement effect as a replication/model-fit candidate, but do not
+   add a standalone 64 KiB decode penalty.
+
+6. **Physically run the research-constrained PI timing frontier.** The
+   frontier now incorporates destination-edge and SC64 source-placement
+   canaries from the physical research matrix, has a unique-target physical
+   builder, and is Ares-clean. Run it after revision 5 and external Count-clock
+   calibration, recording requested and observed LAT/PWD/PGS/RLS, raw Count,
+   correctness/guards, order, console/cart identity, and the accepted Count
+   calibration ID used for any seconds conversion.
+
 7. **Finish a clean physical schema-15 Stage-4 38/38 run.** Use the bounded
    Case-18 FFN path and recent ABI/scratch fixes. Preserve any new failure as a
    checkpoint and route it into the smallest Stage-1/2/3 regression probe
