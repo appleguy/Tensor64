@@ -421,6 +421,34 @@ def summarize_contention_evidence(records: list[dict[str, Any]]) -> dict[str, An
     }
 
 
+def _required_plan_work_boundaries(plan: dict[str, Any]) -> dict[str, str]:
+    boundaries: dict[str, str] = {}
+    nodes = plan.get("nodes", [])
+    for event_kind in EVENT_FEATURES:
+        event_nodes = [node for node in nodes if node.get("event_kind") == event_kind]
+        if not event_nodes:
+            continue
+        values = {
+            node.get("attributes", {}).get("tensor64.work_boundary")
+            for node in event_nodes
+        }
+        if None in values:
+            raise CalibrationError(
+                f"{event_kind} plan node is missing an explicit work boundary"
+            )
+        if len(values) != 1:
+            raise CalibrationError(
+                f"{event_kind} plan must declare exactly one work boundary"
+            )
+        boundary = next(iter(values))
+        if boundary not in EVENT_WORK_BOUNDARIES[event_kind]:
+            raise CalibrationError(
+                f"{event_kind} plan declares an unsupported work boundary"
+            )
+        boundaries[event_kind] = boundary
+    return boundaries
+
+
 def build_cost_calibration(
     *, plan: dict[str, Any], records: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -463,9 +491,19 @@ def build_cost_calibration(
         if observation["calibration_revision"] != expected_revision:
             raise CalibrationError("cost observations mix calibration revisions")
 
+    required_boundaries = _required_plan_work_boundaries(plan)
     grouped: dict[str, list[dict[str, Any]]] = {event: [] for event in EVENT_FEATURES}
+    incompatible_boundaries: dict[str, int] = {}
+    not_in_plan: dict[str, int] = {}
     for observation in observations:
-        grouped[observation["event_kind"]].append(observation)
+        event_kind = observation["event_kind"]
+        if event_kind not in required_boundaries:
+            not_in_plan[event_kind] = not_in_plan.get(event_kind, 0) + 1
+            continue
+        if observation.get("work_boundary") != required_boundaries[event_kind]:
+            incompatible_boundaries[event_kind] = incompatible_boundaries.get(event_kind, 0) + 1
+            continue
+        grouped[event_kind].append(observation)
 
     models: dict[str, Any] = {}
     missing: dict[str, str] = {}
@@ -502,9 +540,17 @@ def build_cost_calibration(
         "observations": sorted(observations, key=lambda item: item["sample_id"]),
         "contention_evidence": summarize_contention_evidence(records),
         "excluded_evidence": {
-            "record_count": sum(excluded_tags.values()),
+            "record_count": (
+                sum(excluded_tags.values())
+                + sum(incompatible_boundaries.values())
+                + sum(not_in_plan.values())
+            ),
             "tag_counts": dict(sorted(excluded_tags.items())),
-            "fit_policy": "only_direct_physical_cost_primitives_fit_node_costs",
+            "incompatible_work_boundary_counts": dict(sorted(incompatible_boundaries.items())),
+            "event_not_in_plan_counts": dict(sorted(not_in_plan.items())),
+            "fit_policy": (
+                "only_direct_physical_cost_primitives_with_exact_plan_work_boundaries_fit_node_costs"
+            ),
         },
         "models": models,
         "missing_models": missing,
@@ -613,22 +659,11 @@ def validate_cost_calibration(
         expected_model = _fit_affine_model(event_kind, selected)
         if model != expected_model:
             raise CalibrationError(f"{event_kind} fitted model does not match its evidence")
-        plan_work_boundaries = {
-            node.get("attributes", {}).get("tensor64.work_boundary")
-            for node in plan.get("nodes", [])
-            if node.get("event_kind") == event_kind
-        }
-        plan_work_boundaries.discard(None)
-        if len(plan_work_boundaries) > 1:
+        plan_work_boundary = _required_plan_work_boundaries(plan)[event_kind]
+        if model.get("work_boundary") != plan_work_boundary:
             raise CalibrationError(
-                f"{event_kind} plan combines incompatible work boundaries"
+                f"{event_kind} calibration work boundary does not match the plan"
             )
-        if plan_work_boundaries:
-            plan_work_boundary = next(iter(plan_work_boundaries))
-            if model.get("work_boundary") != plan_work_boundary:
-                raise CalibrationError(
-                    f"{event_kind} calibration work boundary does not match the plan"
-                )
         if event_kind == "RSP_GEMV_CHUNK" and model.get("kernel_id") != plan["lineage"].get("kernel_id"):
             raise CalibrationError("RSP calibration kernel does not match the candidate kernel")
         validated[event_kind] = model
