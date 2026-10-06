@@ -4,6 +4,8 @@ Updated: 2026-10-06
 
 This is the short operational cursor for the remaining Tensor64 physical N64 / SummerCart64 co-design program. `docs/ACTIVE_CODESIGN_EXECUTION_PLAN.md` remains the detailed source of truth; this file answers only: **what is left, what is blocked, what can run independently, and what should an interrupted agent do next?**
 
+For coarse agent ownership, first choose one portfolio lane from [`PORTFOLIO_LANES.md`](PORTFOLIO_LANES.md): **H Hardware & Execution, C Co-design & Validation, M Models & Quality, or X Agent & Project Systems**. The P/S/J sections below are older fine-grained execution lanes and remain authoritative for dependencies; they are not competing portfolio classifications.
+
 ## Working rules
 
 - Work directly on `main`.
