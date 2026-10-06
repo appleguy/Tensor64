@@ -357,9 +357,13 @@ _Last reconciled: 2026-10-05._
   sizes, while the half-crossing placement adds a small repeatable ~16-17 raw
   Count ticks. Multi-row transfers remain correct and approximately linear, so
   current evidence supports a modest placement effect rather than a large row
-  cliff. Revision 4 separately isolates the documented 64 KiB source-decode
-  crossing caveat using a stitched non-crossing reference oracle; its physical
-  run is next.
+  cliff. Physical revision 4 now independently tests the documented 64 KiB
+  source-decode crossing caveat using a stitched non-crossing reference oracle:
+  all 48 cases pass correctness, with only +21/+18 raw Count ticks for the 64 B
+  and 256 B cross-half cases and no measurable distinct crossing penalty at
+  1 KiB or 4 KiB. Current evidence does not justify a separate 64 KiB decode
+  penalty in the model. Revision 5 now targets the lone rev2 32-byte alignment
+  outlier with seven rotated-order samples per alignment cell.
 - Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
   GEMV, recurrent, attention, packed-format, synchronization, and schema-17
   direct cost primitives exist. The first complete physical schema-17 runtime-
@@ -495,6 +499,12 @@ _Last reconciled: 2026-10-05._
   2 KiB boundary cliff: cross-by-8 is essentially neutral, while half-crossing
   adds about 16-17 raw Count ticks. The exact bundle is
   20261005-171910--0700-pi-research-rev3-pi5-7-15-1.
+- **Physical schema-18 revision-4 64 KiB decode test completed.** All 48
+  physical cases matched an independently stitched non-crossing reference.
+  Small 64/256-byte crossings add only about +21/+18 raw Count ticks and
+  1/4-KiB crossings show no distinct penalty. The exact bundle is
+  20261005-180615--0700-pi-research-rev4-pi5-7-15-1; current evidence does
+  not support a separate 64 KiB decode-cliff model term.
 - **First physical schema-18 revision-2 PI research run completed.** Under PI
   5/7/15/1, all destination-edge, transaction-size, and alignment correctness
   cases passed. The raw Count size curve shows substantial fixed-cost

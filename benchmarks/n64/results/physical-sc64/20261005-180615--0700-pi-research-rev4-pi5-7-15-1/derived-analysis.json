@@ -1,0 +1,192 @@
+{
+  "basis": "raw CP0 Count issue_to_end medians; descriptive only",
+  "rows": 48,
+  "failures": 0,
+  "reference_oracle": "crossing DMA compared against stitched non-crossing reads",
+  "by_size_mode": {
+    "64": {
+      "within_before": {
+        "median": 291.0,
+        "min": 291,
+        "max": 309,
+        "samples": [
+          291,
+          309,
+          291
+        ]
+      },
+      "ends_at_64k": {
+        "median": 291.0,
+        "min": 291,
+        "max": 293,
+        "samples": [
+          293,
+          291,
+          291
+        ],
+        "delta_vs_mean_control": 0.0
+      },
+      "cross_half": {
+        "median": 312.0,
+        "min": 309,
+        "max": 313,
+        "samples": [
+          309,
+          313,
+          312
+        ],
+        "delta_vs_mean_control": 21.0
+      },
+      "within_after": {
+        "median": 291.0,
+        "min": 291,
+        "max": 291,
+        "samples": [
+          291,
+          291,
+          291
+        ]
+      }
+    },
+    "256": {
+      "within_before": {
+        "median": 1049.0,
+        "min": 1049,
+        "max": 1050,
+        "samples": [
+          1049,
+          1049,
+          1050
+        ]
+      },
+      "ends_at_64k": {
+        "median": 1051.0,
+        "min": 1050,
+        "max": 1051,
+        "samples": [
+          1050,
+          1051,
+          1051
+        ],
+        "delta_vs_mean_control": 1.0
+      },
+      "cross_half": {
+        "median": 1068.0,
+        "min": 1066,
+        "max": 1069,
+        "samples": [
+          1069,
+          1068,
+          1066
+        ],
+        "delta_vs_mean_control": 18.0
+      },
+      "within_after": {
+        "median": 1051.0,
+        "min": 1050,
+        "max": 1085,
+        "samples": [
+          1051,
+          1050,
+          1085
+        ]
+      }
+    },
+    "1024": {
+      "within_before": {
+        "median": 4084.0,
+        "min": 4038,
+        "max": 4098,
+        "samples": [
+          4098,
+          4038,
+          4084
+        ]
+      },
+      "ends_at_64k": {
+        "median": 4100.0,
+        "min": 4081,
+        "max": 4117,
+        "samples": [
+          4100,
+          4117,
+          4081
+        ],
+        "delta_vs_mean_control": 18.0
+      },
+      "cross_half": {
+        "median": 4080.0,
+        "min": 4056,
+        "max": 4096,
+        "samples": [
+          4096,
+          4056,
+          4080
+        ],
+        "delta_vs_mean_control": -2.0
+      },
+      "within_after": {
+        "median": 4080.0,
+        "min": 4077,
+        "max": 4082,
+        "samples": [
+          4080,
+          4077,
+          4082
+        ]
+      }
+    },
+    "4096": {
+      "within_before": {
+        "median": 16188.0,
+        "min": 16163,
+        "max": 16243,
+        "samples": [
+          16188,
+          16243,
+          16163
+        ]
+      },
+      "ends_at_64k": {
+        "median": 16219.0,
+        "min": 16209,
+        "max": 16220,
+        "samples": [
+          16220,
+          16219,
+          16209
+        ],
+        "delta_vs_mean_control": 39.5
+      },
+      "cross_half": {
+        "median": 16179.0,
+        "min": 16073,
+        "max": 16212,
+        "samples": [
+          16073,
+          16179,
+          16212
+        ],
+        "delta_vs_mean_control": -0.5
+      },
+      "within_after": {
+        "median": 16171.0,
+        "min": 16053,
+        "max": 16215,
+        "samples": [
+          16215,
+          16171,
+          16053
+        ]
+      }
+    }
+  },
+  "summary": {
+    "correctness": "all 48 physical cases matched byte/CRC/guards",
+    "64B_cross_half_delta_ticks": 21.0,
+    "256B_cross_half_delta_ticks": 18.0,
+    "1024B_cross_half_delta_ticks": -2.0,
+    "4096B_cross_half_delta_ticks": -0.5,
+    "interpretation": "No observed 64 KiB correctness cliff. Small-size crossing deltas are modest; 1 KiB and 4 KiB crossings are within run-to-run spread. Do not model a distinct 64 KiB penalty from this run."
+  }
+}
