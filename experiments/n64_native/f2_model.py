@@ -14,6 +14,8 @@ import mlx.core as mx
 import mlx.nn as nn
 from mlx.utils import tree_flatten
 
+from f2_fake_quant import fake_quantize_recurrent_update, fake_quantize_sigmoid_q15
+
 
 @dataclass(frozen=True)
 class F2Config:
@@ -28,6 +30,7 @@ class F2Config:
     conv_kernel: int = 4
     head_rank: int = 128
     max_context: int = 512
+    numeric_mode: str = "float"
 
     def layer_types(self) -> tuple[str, ...]:
         if self.layers != 20:
@@ -140,14 +143,27 @@ class F2RecurrentMixer(nn.Module):
             )
         convolved = convolved + self.conv_bias[None, None, :]
         proposal = mx.tanh(convolved)
-        update = mx.sigmoid(update_logit)
-        output_gate = mx.sigmoid(output_logit)
+        if self.cfg.numeric_mode == "float":
+            update = mx.sigmoid(update_logit)
+            output_gate = mx.sigmoid(output_logit)
+        elif self.cfg.numeric_mode == "recurrent_contract":
+            update = None
+            output_gate = fake_quantize_sigmoid_q15(output_logit)
+        else:
+            raise ValueError(f"unsupported F2 numeric mode {self.cfg.numeric_mode!r}")
 
         state = mx.zeros((batch, self.cfg.recurrent_dim), dtype=x.dtype)
         outputs = []
         for position in range(length):
-            gate = update[:, position, :]
-            state = (1.0 - gate) * state + gate * proposal[:, position, :]
+            if self.cfg.numeric_mode == "float":
+                gate = update[:, position, :]
+                state = (1.0 - gate) * state + gate * proposal[:, position, :]
+            else:
+                state = fake_quantize_recurrent_update(
+                    state,
+                    proposal[:, position, :],
+                    update_logit[:, position, :],
+                )
             outputs.append(output_gate[:, position, :] * state)
         mixed = mx.stack(outputs, axis=1)
         return self.out_proj(mixed)
