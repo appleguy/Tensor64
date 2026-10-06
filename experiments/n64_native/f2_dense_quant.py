@@ -34,6 +34,30 @@ def fake_quantize_activation_observed(x: mx.array) -> mx.array:
     quantized = codes * scale
     return _ste(x, quantized)
 
+
+
+def fake_quantized_linear_observed(
+    x: mx.array,
+    weight: mx.array,
+    bits: int,
+    *,
+    requantize_output: bool = True,
+) -> mx.array:
+    """Biasless target dense projection with observed activation/weight scales."""
+    if weight.ndim != 2:
+        raise ValueError("weight must be a matrix")
+    if x.ndim < 1 or x.shape[-1] != weight.shape[1]:
+        raise ValueError("input width must match weight columns")
+    if not isinstance(requantize_output, bool):
+        raise ValueError("requantize_output must be boolean")
+
+    quantized_x = fake_quantize_activation_observed(x)
+    quantized_weight = fake_quantize_weight_matrix_observed(weight, bits)
+    y = mx.matmul(quantized_x, quantized_weight.T)
+    if requantize_output:
+        y = fake_quantize_activation_observed(y)
+    return y
+
 def fake_quantize_weight_matrix_observed(
     weights: mx.array,
     bits: int,
