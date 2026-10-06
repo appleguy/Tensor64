@@ -21,7 +21,7 @@ Falcon-specific latency optimization is now paused. The questions remain valuabl
 
 The co-design system is already useful as a structured projection model, but it is **not yet a trustworthy architecture-selection simulator**. Four high-confidence problems currently dominate:
 
-1. **Composite primitive double-counting:** the calibrated `RSP_GEMV_CHUNK` cost includes internal SP DMA, while the execution DAG also charges separate activation, weight, and output SP-DMA nodes.
+1. **Primitive-boundary calibration gap:** the current DAG correctly separates compute-only RSP work from explicit SP DMA, but the rev3 physical `RSP_GEMV_CHUNK` observation measures a composite command including those DMAs. Before commit `3c36e81`, the calibration builder could still label such evidence “calibrated” before plan validation rejected the boundary mismatch; older persisted artifacts can also lack boundary metadata. New calibration now fails closed on this mismatch.
 2. **Mixed primitive semantics:** `CPU_RSP_WAIT_AND_INVALIDATE` combines samples with pending RSP execution and samples measured after the RSP queue was already drained.
 3. **Over-conservative contention semantics:** CPU, PI DMA, and SP DMA nodes sharing the RDRAM contention group are modeled with an exclusive lock, so interference is represented as serialization rather than measured partial overlap.
 4. **Shape/implementation mismatch in CPU calibration:** the activation-quantization and affine-epilogue benchmark implementations are not exact replicas of the production paths they are used to estimate.
@@ -30,11 +30,11 @@ Separately, the physical PI frontier is now strong evidence for a model-level ca
 
 ## 1. Does the simulator model real physical operations, or abstractions that accidentally double-count / omit work?
 
-**Status: Confirmed defect; broader audit still in progress.**
+**Status: Confirmed semantic hazard; current source now fails closed. Compute-only RSP physical calibration remains open.**
 
 ### Current answer
 
-The current projection execution graph contains at least one concrete semantic double-count.
+The source audit found a **measurement/composition mismatch**, not an unavoidable double-count in the current intended DAG.
 
 `codesign/tensor64_codesign/chakra_plan.py` emits separate nodes for:
 
@@ -49,11 +49,15 @@ However, the physical cost benchmark for `RSP_GEMV_CHUNK` calls `gemv_i4v_submit
 
 The corresponding RSP microcode in `benchmarks/n64/rsp/rsp_gemv_i4v.S` performs activation DMA-in, weight DMA-in/prefetch, output DMA-out, and internal DMA waits itself.
 
-Therefore the current calibrated projection can charge the same SP-DMA work both inside the RSP command timing and again as separate SP-DMA nodes.
+The current plan, however, labels each `RSP_GEMV_CHUNK` node as `rsp_vector_dot_compute_only`. Its explicit SP-DMA nodes are therefore semantically correct **if and only if** the RSP cost model is also compute-only. The rev3 physical observation does not satisfy that contract because it measures the composite command.
+
+Before commit `3c36e81`, `build_cost_calibration()` grouped direct primitive records by event kind without filtering them against the plan's work boundary. A composite RSP fit could therefore produce an artifact whose top-level status said `calibrated`; the later `validate_cost_calibration()` boundary check would reject it when used with the current annotated plan. Older generated plans/calibrations in `codesign/results/` also demonstrate the historical hazard: some persisted artifacts contain no work-boundary metadata at all.
+
+Commit `3c36e81` closes that contract gap for new artifacts. Every primitive present in a plan must now declare exactly one supported work boundary, and only observations with that exact boundary are eligible to fit its model. Composite RSP measurements remain retained evidence but are reported under `excluded_evidence.incompatible_work_boundary_counts`, leaving `RSP_GEMV_CHUNK` incomplete rather than silently pricing the compute-only node.
 
 ### Implication
 
-Before using projection-level predicted makespan as a hardware truth, primitive boundaries must be made mutually exclusive. Two valid directions are possible:
+The composition contract is now mutually exclusive in software, but the physical evidence required by that contract is incomplete. Two valid measurement/modeling directions remain possible:
 
 - calibrate an **end-to-end RSP command** primitive and remove the internal SP-DMA nodes from the cost sum while retaining them only as dependency/resource annotations; or
 - calibrate **compute-only RSP work** separately from explicit SP-DMA primitives.
@@ -68,7 +72,7 @@ The second form is more reusable for architecture search, but requires a benchma
 
 ### Next work
 
-Audit every calibrated event kind against its physical benchmark body and runtime implementation, and classify it as atomic, composite, or resource annotation. Add a machine-checkable primitive-semantics manifest so composition cannot double-charge nested work.
+The immediate boundary-enforcement work is complete. The remaining RSP task is physical: add a compute-only RSP probe (or deliberately redesign the plan around an end-to-end composite command) and then validate held-out composition. Continue auditing every primitive against its benchmark/runtime implementation so nested work remains explicit and machine-checkable.
 
 ## 2. Are the direct-cost primitives valid measurements of the runtime operations they claim to represent?
 
@@ -341,7 +345,7 @@ This comparison should remain explicitly qualified by the repository's current c
 
 ## Ranked next work from this audit
 
-1. Define mutually exclusive physical primitive semantics and eliminate composite-cost double counting.
+1. **DONE 2026-10-06:** enforce mutually exclusive physical primitive work boundaries in calibration; mismatched composite evidence is excluded and leaves the model incomplete (`3c36e81`).
 2. Split `CPU_RSP_WAIT_AND_INVALIDATE` into distinct pending-work and drained barrier/cache-maintenance operations.
 3. Add exact production-form CPU quantization and epilogue physical probes.
 4. Replace boolean RDRAM contention locks with calibrated overlap/interference models.
@@ -357,7 +361,8 @@ This comparison should remain explicitly qualified by the repository's current c
 ### 2026-10-06 — initial living answer
 
 - Reconstructed the ten opening audit questions.
-- Source-confirmed RSP/SP-DMA composite-cost double counting.
+- Initially suspected RSP/SP-DMA double counting; deeper source audit corrected this to a measurement/composition mismatch: the current DAG declares compute-only RSP work, while rev3 physically measures a composite command including SP DMA.
+- Closed the calibration contract gap in `3c36e81`: present plan primitives require explicit work boundaries and only exact-boundary observations can fit them; composite evidence is retained but excluded from incompatible node fits.
 - Source-confirmed mixed semantics in `CPU_RSP_WAIT_AND_INVALIDATE`.
 - Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
 - Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly, CPU-RDRAM+SP is nearly additive, and CPU+RSP partially overlaps.
