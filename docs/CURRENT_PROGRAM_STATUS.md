@@ -2,6 +2,7 @@
 
 **Status date:** 2026-10-06  
 **Authority:** current project priority. Read this together with repository-root `AGENTS.md`.
+**Active execution queue:** [`ACTIVE_CODESIGN_EXECUTION_PLAN.md`](ACTIVE_CODESIGN_EXECUTION_PLAN.md). Use that document for named remaining work units, dependencies, and console serialization order.
 
 ## Active mission
 
