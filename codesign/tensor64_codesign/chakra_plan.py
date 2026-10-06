@@ -406,6 +406,8 @@ class _PlanBuilder:
                     extra_attrs={
                         "contention_group": self.rdram_contention_group,
                         "work_boundary": "sp_dma_transfer",
+                        "rdram_mod_16": 0,
+                        "rsp_dmem_mod_16": 0,
                         "group_index": group,
                         "command_index": command_index,
                         "command_rows": self.command_rows,
@@ -442,6 +444,8 @@ class _PlanBuilder:
                     extra_attrs={
                         "contention_group": self.rdram_contention_group,
                         "work_boundary": "sp_dma_transfer",
+                        "rdram_mod_16": 0,
+                        "rsp_dmem_mod_16": 0,
                         "group_index": group,
                         "command_index": command_index,
                         "resident_chunk_index": 0,
@@ -478,6 +482,8 @@ class _PlanBuilder:
                             extra_attrs={
                                 "contention_group": self.rdram_contention_group,
                                 "work_boundary": "sp_dma_transfer",
+                                "rdram_mod_16": 0,
+                                "rsp_dmem_mod_16": 0,
                                 "group_index": group,
                                 "command_index": command_index,
                                 "resident_chunk_index": chunk_index + 1,
@@ -545,6 +551,8 @@ class _PlanBuilder:
                         extra_attrs={
                             "contention_group": self.rdram_contention_group,
                             "work_boundary": "sp_dma_transfer",
+                            "rdram_mod_16": 0,
+                            "rsp_dmem_mod_16": 0,
                             "group_index": group,
                             "command_index": command_index,
                             "resident_chunk_index": chunk_index,

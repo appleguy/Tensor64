@@ -187,6 +187,26 @@ def observation_from_measurement(record: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(value, str) or not value.startswith(prefix):
                 raise CalibrationError(f"cost sample has an invalid {field}")
             observation[field] = value
+    if event_kind in {
+        "SP_DMA_ACTIVATION_TO_DMEM",
+        "SP_DMA_WEIGHT_TO_DMEM",
+        "SP_DMA_GROUP_DOT_TO_RDRAM",
+    } and ("rdram_mod_16" in raw or "rsp_dmem_mod_16" in raw):
+        try:
+            rdram_mod16 = int(raw["rdram_mod_16"], 0)
+            rsp_dmem_mod16 = int(raw["rsp_dmem_mod_16"], 0)
+        except (KeyError, ValueError) as exc:
+            raise CalibrationError(
+                f"{event_kind} has invalid transfer alignment dimensions"
+            ) from exc
+        if rdram_mod16 not in {0, 8} or rsp_dmem_mod16 != 0:
+            raise CalibrationError(
+                f"{event_kind} has unsupported transfer alignment dimensions"
+            )
+        observation["transfer_dimensions"] = {
+            "rdram_mod_16": rdram_mod16,
+            "rsp_dmem_mod_16": rsp_dmem_mod16,
+        }
     if event_kind == "RSP_GEMV_CHUNK":
         kernel_id = raw.get("kernel_id")
         if not isinstance(kernel_id, str) or not kernel_id.startswith("t64:kernel:v1:"):
@@ -295,28 +315,14 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
     return model
 
 
-def _fit_transfer_surface(
+def _fit_transfer_points(
     event_kind: str, observations: list[dict[str, Any]]
-) -> dict[str, Any]:
-    if event_kind not in TRANSFER_SURFACE_EVENTS:
-        raise CalibrationError(f"{event_kind} is not a transfer-surface event")
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    feature_values = sorted({item["feature_value"] for item in observations})
     if len(observations) < 3:
         raise CalibrationError(f"{event_kind} needs at least three physical samples")
-    feature_values = sorted({item["feature_value"] for item in observations})
     if len(feature_values) < 2:
         raise CalibrationError(f"{event_kind} needs at least two measured feature sizes")
-    default_semantics = EVENT_FEATURES[event_kind][1]
-    semantics = {
-        item.get("duration_semantics", default_semantics) for item in observations
-    }
-    if len(semantics) != 1:
-        raise CalibrationError(f"{event_kind} combines incompatible duration semantics")
-    fitted_semantics = next(iter(semantics))
-    work_boundaries = {item.get("work_boundary") for item in observations}
-    if len(work_boundaries) != 1:
-        raise CalibrationError(f"{event_kind} combines incompatible work boundaries")
-    fitted_work_boundary = next(iter(work_boundaries))
-
     points: list[dict[str, Any]] = []
     running_lower = 1
     running_estimate = Fraction(1, 1)
@@ -357,6 +363,34 @@ def _fit_transfer_surface(
             "raw_upper_ticks": upper,
             "sample_count": len(rows),
         })
+    return points, {"minimum": feature_values[0], "maximum": feature_values[-1]}
+
+
+def _fit_transfer_surface(
+    event_kind: str, observations: list[dict[str, Any]]
+) -> dict[str, Any]:
+    if event_kind not in TRANSFER_SURFACE_EVENTS:
+        raise CalibrationError(f"{event_kind} is not a transfer-surface event")
+    if len(observations) < 3:
+        raise CalibrationError(f"{event_kind} needs at least three physical samples")
+    default_semantics = EVENT_FEATURES[event_kind][1]
+    semantics = {
+        item.get("duration_semantics", default_semantics) for item in observations
+    }
+    if len(semantics) != 1:
+        raise CalibrationError(f"{event_kind} combines incompatible duration semantics")
+    fitted_semantics = next(iter(semantics))
+    work_boundaries = {item.get("work_boundary") for item in observations}
+    if len(work_boundaries) != 1:
+        raise CalibrationError(f"{event_kind} combines incompatible work boundaries")
+    fitted_work_boundary = next(iter(work_boundaries))
+
+    dimension_rows = [item.get("transfer_dimensions") for item in observations]
+    has_dimensions = [item is not None for item in dimension_rows]
+    if any(has_dimensions) and not all(has_dimensions):
+        raise CalibrationError(
+            f"{event_kind} mixes dimensioned and dimensionless transfer evidence"
+        )
 
     model: dict[str, Any] = {
         "model_kind": "piecewise_monotone_transfer_surface_v1",
@@ -366,20 +400,47 @@ def _fit_transfer_surface(
         ),
         "interpolation": "linear_between_adjacent_measured_feature_sizes",
         "extrapolation": "forbidden",
-        "points": points,
-        "validated_feature_range": {
-            "minimum": feature_values[0],
-            "maximum": feature_values[-1],
-        },
         "sample_ids": sorted(item["sample_id"] for item in observations),
         "sample_count": len(observations),
     }
+    if all(has_dimensions):
+        dimension_keys = ["rdram_mod_16", "rsp_dmem_mod_16"]
+        grouped: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        for item in observations:
+            dims = item["transfer_dimensions"]
+            key = (dims["rdram_mod_16"], dims["rsp_dmem_mod_16"])
+            grouped.setdefault(key, []).append(item)
+        surfaces = []
+        ranges = set()
+        for key, rows in sorted(grouped.items()):
+            points, feature_range = _fit_transfer_points(event_kind, rows)
+            ranges.add((feature_range["minimum"], feature_range["maximum"]))
+            surfaces.append({
+                "dimensions": dict(zip(dimension_keys, key, strict=True)),
+                "points": points,
+                "validated_feature_range": feature_range,
+                "sample_count": len(rows),
+            })
+        if len(ranges) != 1:
+            raise CalibrationError(
+                f"{event_kind} alignment surfaces do not share measured size support"
+            )
+        minimum, maximum = next(iter(ranges))
+        model["dimension_keys"] = dimension_keys
+        model["surfaces"] = surfaces
+        model["validated_feature_range"] = {
+            "minimum": minimum, "maximum": maximum
+        }
+    else:
+        points, feature_range = _fit_transfer_points(event_kind, observations)
+        model["points"] = points
+        model["validated_feature_range"] = feature_range
+
     if fitted_work_boundary is not None:
         model["work_boundary"] = fitted_work_boundary
     if event_kind == "PI_SLAB_FETCH" and fitted_semantics != default_semantics:
         model["duration_semantics"] = fitted_semantics
     return model
-
 
 def _fit_cost_model(event_kind: str, observations: list[dict[str, Any]]) -> dict[str, Any]:
     if event_kind in TRANSFER_SURFACE_EVENTS:
