@@ -9,6 +9,7 @@ from f2_dense_quant import (
     fake_quantize_int16_channels_observed,
     fake_quantize_residual_add_observed,
     fake_quantize_rmsnorm_observed,
+    fake_quantize_silu_observed,
     fake_quantized_linear_observed,
     fake_quantize_weight_matrix_observed,
 )
@@ -116,6 +117,23 @@ class F2DenseQuantTests(unittest.TestCase):
         actual = fake_quantized_linear_observed(x, weight, 4)
         mx.eval(actual)
         self.assertEqual(actual.tolist(), x.tolist())
+
+    def test_silu_observer_matches_scalar_integer_contract(self):
+        x = mx.array([[1.0, -1.0, 0.0]], dtype=mx.float32)
+        actual = fake_quantize_silu_observed(x)
+        mx.eval(actual)
+        self.assertEqual(actual.tolist(), [[2994 / 4096.0, -1101 / 4096.0, 0.0]])
+
+    def test_silu_observer_uses_smooth_gradient(self):
+        def objective(value):
+            return mx.sum(fake_quantize_silu_observed(value))
+
+        x = mx.array([[0.25, -0.25]], dtype=mx.float32)
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        expected = mx.grad(lambda value: mx.sum(value * mx.sigmoid(value)))(x)
+        mx.eval(expected)
+        self.assertTrue(bool(mx.all(mx.abs(grad - expected) < 1.0e-6).item()))
 
     def test_biasless_linear_can_leave_final_output_unrequantized(self):
         x = mx.array([[0.6] + [0.0] * 7], dtype=mx.float32)

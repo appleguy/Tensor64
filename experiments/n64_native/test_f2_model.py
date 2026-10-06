@@ -258,6 +258,31 @@ class F2ModelTests(unittest.TestCase):
         mx.eval(grad)
         self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
 
+    def test_integration_contract_ffn_uses_target_silu_and_backpropagates(self):
+        cfg = F2Config(
+            dim=8,
+            ffn_dim=8,
+            recurrent_dim=8,
+            query_heads=1,
+            kv_heads=1,
+            head_dim=8,
+            numeric_mode="integration_contract",
+        )
+        mx.random.seed(15)
+        ffn = F2SwiGLU(cfg)
+        x = mx.arange(16, dtype=mx.float32).reshape(1, 2, 8) / 16.0 - 0.5
+        output = ffn(x)
+        mx.eval(output)
+        self.assertEqual(output.shape, x.shape)
+        self.assertTrue(bool(mx.all(mx.isfinite(output)).item()))
+
+        def objective(value):
+            return mx.sum(ffn(value))
+
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
+
     def test_dense_contract_ffn_executes_and_backpropagates(self):
         cfg = F2Config(
             dim=8,
