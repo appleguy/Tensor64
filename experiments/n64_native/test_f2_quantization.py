@@ -49,7 +49,6 @@ class F2QuantizationTests(unittest.TestCase):
         )
         self.assertEqual(signed_weight_to_offset_binary(0, 2), 2)
 
-
     def test_offset_binary_dot_matches_design_study_example(self):
         activations = (1024, -512, 256, 512)
         self.assertEqual(offset_binary_dot((0, 3, 2, 1), activations, 2), -3072)
