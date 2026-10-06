@@ -186,3 +186,39 @@ def residual_add_activation_codes(
     right = align_power_of_two_code(right_code, right_exponent, output_exponent)
     total = left + right
     return min(8191, max(-8191, total))
+
+
+def attention_score_q8_8_from_codes(
+    query_codes: tuple[int, ...],
+    key_codes: tuple[int, ...],
+    query_exponent: int,
+    key_mantissa: int,
+    key_exponent: int,
+) -> int:
+    """Convert one 64-wide quantized Q·K dot to a signed Q8.8 score.
+
+    Query values use the activation power-of-two scale. Key values use the
+    supplied positive Q15 mantissa and fixed learned head exponent. The
+    architecture fixes head width at 64, so attention normalization is /8.
+    """
+    if len(query_codes) != 64 or len(key_codes) != 64:
+        raise ValueError("F2 attention score requires exactly 64 Q/K codes")
+    if any(code < -8191 or code > 8191 for code in query_codes):
+        raise ValueError("query codes must be in [-8191, 8191]")
+    if any(code < -127 or code > 127 for code in key_codes):
+        raise ValueError("key codes must be in [-127, 127]")
+    if not 1 <= key_mantissa <= 32767:
+        raise ValueError("key mantissa must be in [1, 32767]")
+
+    dot = sum(q * k for q, k in zip(query_codes, key_codes, strict=True))
+    numerator = dot * key_mantissa
+    exponent_sum = query_exponent + key_exponent
+    denominator = 1024  # 32768 Q15 scale * sqrt(64) / 256 Q8.8 scale.
+    if exponent_sum >= 0:
+        numerator <<= exponent_sum
+    else:
+        denominator <<= -exponent_sum
+    code = round_div_ties_positive(numerator, denominator)
+    if not -(1 << 15) <= code <= (1 << 15) - 1:
+        raise OverflowError("attention Q8.8 score does not fit signed 16 bits")
+    return code

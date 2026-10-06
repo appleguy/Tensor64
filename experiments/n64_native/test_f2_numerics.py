@@ -6,6 +6,7 @@ from f2_numerics import (
     INT16_MAX,
     INT16_MIN,
     accumulate_attention_values_q15,
+    attention_score_q8_8_from_codes,
     align_power_of_two_code,
     dequantize_q14,
     normalize_q15_probability_mass,
@@ -77,6 +78,19 @@ class F2NumericsTests(unittest.TestCase):
         self.assertAlmostEqual(result, 0.125)
 
 
+
+
+    def test_attention_score_q8_8_from_supplied_scales(self):
+        query = (256,) * 64
+        key = (1,) * 64
+        self.assertEqual(
+            attention_score_q8_8_from_codes(query, key, -8, 16384, 0),
+            1024,
+        )
+
+    def test_attention_score_rejects_wrong_head_geometry(self):
+        with self.assertRaisesRegex(ValueError, "exactly 64"):
+            attention_score_q8_8_from_codes((0,) * 63, (0,) * 63, 0, 16384, 0)
 
     def test_softmax_exp_lut_contract(self):
         table = softmax_exp_q15_table()
