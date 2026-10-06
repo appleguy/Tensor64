@@ -327,7 +327,7 @@ Candidates should vary meaningful structural choices such as recurrence/state-sp
 **Done when:** a manifest can generate deterministic probe geometry, movement, synchronization, and expected accounting.
 
 ### U24 — Run controlled training/evaluation sweeps
-**Status:** READY for initial cheap rejection sweeps; U22 candidate library is landed. Independent of most physical work.
+**Status:** IN PROGRESS 2026-10-06. Commit `e3919cd` adds a fail-closed training-experiment provenance contract: candidate-faithful runs must name an implementation whose architecture family exactly matches the candidate, while proxy/hypothesis runs cannot attach a candidate ID or become quality-join eligible. The existing MLX miniature variants are therefore usable only as harness/proxy controls, not as F1/F2/F3 quality evidence.
 **Dependencies:** U22.
 **Goal:** establish quality as a co-equal axis in architecture selection.
 
