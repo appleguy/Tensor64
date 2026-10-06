@@ -15,7 +15,10 @@ import mlx.core as mx
 from f2_numerics import (
     SIGMOID_Q8_8_MAX,
     SIGMOID_Q8_8_MIN,
+    SOFTMAX_EXP_Q8_8_MAX,
+    SOFTMAX_EXP_Q8_8_MIN,
     sigmoid_q15_table,
+    softmax_exp_q15_table,
 )
 from f2_quantization import (
     ACTIVATION_CODE_MAX,
@@ -139,3 +142,15 @@ def fake_quantize_kv_int8(x: mx.array, mantissa: int, exponent: int) -> mx.array
     codes = mx.clip(codes, -127, 127)
     quantized = codes * scale
     return _ste(x, quantized)
+
+
+def fake_quantize_softmax_exp_q15(score_delta: mx.array) -> mx.array:
+    """Use exact Q8.8→Q15 softmax-exp LUT in forward with exp gradients."""
+    codes = mx.floor(score_delta * 256.0 + 0.5)
+    codes = mx.clip(codes, SOFTMAX_EXP_Q8_8_MIN, SOFTMAX_EXP_Q8_8_MAX)
+    table = mx.array(softmax_exp_q15_table(), dtype=mx.int32)
+    indices = codes.astype(mx.int32) - SOFTMAX_EXP_Q8_8_MIN
+    q15_codes = table[indices]
+    quantized = q15_codes.astype(score_delta.dtype) / 32767.0
+    smooth = mx.exp(mx.clip(score_delta, -16.0, 0.0))
+    return _ste(smooth, quantized)
