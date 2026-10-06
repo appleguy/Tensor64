@@ -473,7 +473,9 @@ def _ratio_fraction(value: dict[str, int]) -> Fraction:
 
 
 def _pairwise_contention_models(
-    rdram_levels: list[dict[str, Any]], pi_sp_levels: list[dict[str, Any]]
+    rdram_levels: list[dict[str, Any]],
+    pi_sp_levels: list[dict[str, Any]],
+    cpu_pi_levels: list[dict[str, Any]],
 ) -> dict[str, Any]:
     models: dict[str, Any] = {}
 
@@ -575,11 +577,67 @@ def _pairwise_contention_models(
             "policy": "conservative_serialize_unmeasured",
         }
 
-    models["cpu|pi_dma"] = {
-        "resources": ["cpu", "pi_dma"],
-        "evidence_status": "unmeasured",
-        "policy": "conservative_serialize_unmeasured",
-    }
+    cpu_pi_overlap = [
+        _overlap_fraction_of_shorter(
+            row["cpu_isolated_ticks_median"],
+            row["pi_isolated_ticks_median"],
+            row["mixed_wall_ticks_median"],
+        )
+        for row in cpu_pi_levels
+    ]
+    if cpu_pi_overlap:
+        min_overlap = min(map(_ratio_fraction, cpu_pi_overlap))
+        if min_overlap >= Fraction(4, 5):
+            cpu_slowdowns = [
+                Fraction(
+                    max(row["cpu_mixed_ticks_median"], row["cpu_isolated_ticks_median"]),
+                    row["cpu_isolated_ticks_median"],
+                )
+                for row in cpu_pi_levels
+            ]
+            pi_slowdowns = [
+                Fraction(
+                    max(row["pi_mixed_ticks_median"], row["pi_isolated_ticks_median"]),
+                    row["pi_isolated_ticks_median"],
+                )
+                for row in cpu_pi_levels
+            ]
+            cpu_estimate = median(cpu_slowdowns)
+            pi_estimate = median(pi_slowdowns)
+            cpu_upper = max(cpu_slowdowns)
+            pi_upper = max(pi_slowdowns)
+            models["cpu|pi_dma"] = {
+                "resources": ["cpu", "pi_dma"],
+                "evidence_status": "physical_measured",
+                "policy": "physical_concurrent_slowdown",
+                "level_count": len(cpu_pi_levels),
+                "overlap_fraction_of_shorter_by_level": cpu_pi_overlap,
+                "min_overlap_fraction_of_shorter": _ratio_pair(
+                    min_overlap.numerator, min_overlap.denominator
+                ),
+                "duration_multiplier_estimate": {
+                    "cpu": _ratio_pair(cpu_estimate.numerator, cpu_estimate.denominator),
+                    "pi_dma": _ratio_pair(pi_estimate.numerator, pi_estimate.denominator),
+                },
+                "duration_multiplier_upper": {
+                    "cpu": _ratio_pair(cpu_upper.numerator, cpu_upper.denominator),
+                    "pi_dma": _ratio_pair(pi_upper.numerator, pi_upper.denominator),
+                },
+            }
+        else:
+            models["cpu|pi_dma"] = {
+                "resources": ["cpu", "pi_dma"],
+                "evidence_status": "physical_measured",
+                "policy": "conservative_serialize_partial_overlap_unmodeled",
+                "level_count": len(cpu_pi_levels),
+                "overlap_fraction_of_shorter_by_level": cpu_pi_overlap,
+            }
+    else:
+        models["cpu|pi_dma"] = {
+            "resources": ["cpu", "pi_dma"],
+            "evidence_status": "unmeasured",
+            "policy": "conservative_serialize_unmeasured",
+        }
     measured = sum(
         model["evidence_status"] == "physical_measured"
         for model in models.values()
@@ -677,6 +735,45 @@ def summarize_contention_evidence(records: list[dict[str, Any]]) -> dict[str, An
             ),
         })
 
+    cpu_pi_levels = []
+    for level, modes in sorted(
+        grouped("CPU_PI_CONTENTION").items(), key=lambda item: int(item[0], 0)
+    ):
+        if not all(name in modes for name in ("cpu_only", "pi_only", "cpu_plus_pi")):
+            continue
+        cpu_iso = int(median(
+            r["measurements"]["cpu_compute_observed_ticks"] for r in modes["cpu_only"]
+        ))
+        pi_iso = int(median(
+            r["measurements"]["pi_issue_to_observed_completion_ticks"]
+            for r in modes["pi_only"]
+        ))
+        cpu_mix = int(median(
+            r["measurements"]["cpu_compute_observed_ticks"]
+            for r in modes["cpu_plus_pi"]
+        ))
+        pi_mix = int(median(
+            r["measurements"]["pi_issue_to_observed_completion_ticks"]
+            for r in modes["cpu_plus_pi"]
+        ))
+        wall_mix = int(median(
+            r["measurements"]["wall_ticks"] for r in modes["cpu_plus_pi"]
+        ))
+        cpu_pi_levels.append({
+            "level": int(level, 0),
+            "sample_counts": {name: len(rows) for name, rows in sorted(modes.items())},
+            "cpu_isolated_ticks_median": cpu_iso,
+            "pi_isolated_ticks_median": pi_iso,
+            "cpu_mixed_ticks_median": cpu_mix,
+            "pi_mixed_ticks_median": pi_mix,
+            "mixed_wall_ticks_median": wall_mix,
+            "cpu_slowdown_ratio": _ratio_pair(cpu_mix, cpu_iso),
+            "pi_slowdown_ratio": _ratio_pair(pi_mix, pi_iso),
+            "combined_isolated_work_over_mixed_wall_ratio": _ratio_pair(
+                cpu_iso + pi_iso, wall_mix
+            ),
+        })
+
     cpu_rsp_rows = [
         record for record in usable if record.get("tag") == "CPU_RSP_OVERLAP"
     ]
@@ -712,14 +809,15 @@ def summarize_contention_evidence(records: list[dict[str, Any]]) -> dict[str, An
 
     return {
         "status": "measured"
-        if (rdram_levels or pi_sp_levels or cpu_rsp)
+        if (rdram_levels or pi_sp_levels or cpu_pi_levels or cpu_rsp)
         else "no_complete_pairs",
         "scheduler_policy_applied": False,
         "rdram_cpu_sp_levels": rdram_levels,
         "pi_sp_levels": pi_sp_levels,
+        "cpu_pi_levels": cpu_pi_levels,
         "cpu_rsp": cpu_rsp,
         "scheduler_pair_models": _pairwise_contention_models(
-            rdram_levels, pi_sp_levels
+            rdram_levels, pi_sp_levels, cpu_pi_levels
         ),
     }
 
