@@ -189,6 +189,17 @@ def schema17_payload(
                                 else next(iter(EXTRACTOR.COST_PRIMITIVE_WORK_BOUNDARIES[event_kind]))
                             )
                         fields.append(f"work_boundary={work_boundary}")
+                    if (
+                        event_kind == "RSP_GEMV_CHUNK"
+                        and cost_primitive_scope == "rsp_compute"
+                    ):
+                        fields.extend(
+                            [
+                                "probe_chunk_rows=32",
+                                "probe_group_columns=64",
+                                "verify_match=1",
+                            ]
+                        )
                     if alignment is not None:
                         fields.append(f"rdram_mod_16={alignment}")
                         if event_kind in EXTRACTOR.SP_DMA_COST_EVENTS:
@@ -778,6 +789,14 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
                     text.count("T64BENCH,COST_PRIMITIVE_VERIFY,"), verify_rows
                 )
                 self.assertIn(f"cost_primitive_scope={scope}", text)
+
+    def test_rsp_compute_scope_rejects_failed_verification(self):
+        payload = schema17_payload(
+            cost_primitive_revision4=True,
+            cost_primitive_scope="rsp_compute",
+        ).replace(b"verify_match=1", b"verify_match=0", 1)
+        with self.assertRaisesRegex(ValueError, "geometry/correctness validation"):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
 
     def test_rsp_compute_scope_rejects_composite_boundary(self):
         payload = schema17_payload(

@@ -2098,8 +2098,6 @@ static bool benchmark_cost_primitives(void)
                      * Build the reference with the deployed production kernel.
                      * Probe preload/store are explicitly outside the timed region.
                      */
-                    memset(reference, 0, sizeof(uint16_t) * 32u * 2u);
-                    memset(probe_output, 0, sizeof(uint16_t) * 32u * 2u);
                     gemv_i4v_submit(weights, activation, reference, 32u);
                     rspq_wait();
                     data_cache_hit_invalidate(
