@@ -17,7 +17,7 @@
 
 ## Current checkpoint
 
-At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest checkpoint from this lane is **55686b3** (`codesign: add first N64-native candidate library`), following whole-model manifest/roofline foundations (`a013e6c`, `a46390b`) and schema refinements (`c0d24ef`, `dd74f4b`), based on **185a254** (`bench: add PI size alignment grid`). U01 remains active in another lane with dirty `benchmarks/n64/Makefile`, `bench.c`, extractor, and extractor-test changes; a rev4 physical capture attempt exists under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/`, but U02 is not complete until that evidence is validated-complete and retained with final provenance.
+At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest checkpoint from this lane is **827e844** (`codesign: generate candidate synthetic probe plans`), following the N64-native candidate library (`55686b3`), whole-model manifest/roofline foundations (`a013e6c`, `a46390b`), and schema refinements (`c0d24ef`, `dd74f4b`), based on **185a254** (`bench: add PI size alignment grid`). U01 remains active in another lane with dirty `benchmarks/n64/Makefile`, `bench.c`, extractor, and extractor-test changes; a rev4 physical capture attempt exists under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/`, but U02 is not complete until that evidence is validated-complete and retained with final provenance.
 
 Already-landed foundations relevant to the remaining work include:
 
@@ -278,7 +278,7 @@ Candidates should vary meaningful structural choices such as recurrence/state-sp
 **Done when:** a small candidate set has exact manifests, resource rooflines, and explicit hypotheses worth testing.
 
 ### U23 — Generate shape-faithful synthetic physical probes
-**Status:** READY for software generation; candidate library is landed in `55686b3`. Physical execution remains console-exclusive.
+**Status:** SOFTWARE PLAN GENERATION DONE 2026-10-06 in `827e844`; physical execution remains console-exclusive and should wait for the calibration/validation console queue.
 **Dependencies:** U20 + candidate definitions from U22.
 **Software:** parallel.
 **Physical runs:** console-exclusive when executed.
