@@ -55,7 +55,11 @@ class PerfettoExportTests(unittest.TestCase):
                     "event_kind": event_kind,
                     "feature_kind": feature_kind,
                     "duration_semantics": duration_semantics,
+                    "work_boundary": attrs["tensor64.work_boundary"],
                 }
+                if event_kind.startswith("SP_DMA_"):
+                    raw["rdram_mod_16"] = str(attrs["tensor64.rdram_mod_16"])
+                    raw["rsp_dmem_mod_16"] = str(attrs["tensor64.rsp_dmem_mod_16"])
                 if event_kind == "RSP_GEMV_CHUNK":
                     raw["kernel_id"] = cls.plan["lineage"]["kernel_id"]
                 fit_records.append({
