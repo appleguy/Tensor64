@@ -163,26 +163,100 @@ def fake_quantize_kv_int8(x: mx.array, mantissa: int, exponent: int) -> mx.array
 
 
 
-def fake_quantize_kv_int8_observed(x: mx.array) -> mx.array:
-    """Observe legal F2 KV INT8 scale metadata for [B,H,T,D] tensors.
-
-    One power-of-two exponent is shared across each KV head. Each batch/position
-    vector gets its own positive Q15 mantissa under that head exponent.
-    """
+def _observed_kv_int8_codes(
+    x: mx.array,
+) -> tuple[mx.array, mx.array, mx.array, mx.array]:
+    """Return codes, per-position mantissas, per-head exponents, and scales."""
     if x.ndim != 4:
         raise ValueError("F2 observed KV quantization requires [B,H,T,D]")
     max_abs = mx.max(mx.abs(x), axis=-1)
     desired_scale = mx.maximum(max_abs / 127.0, 2.0 ** -30)
     head_max = mx.max(desired_scale, axis=(0, 2))
-    head_exponent = mx.floor(mx.log2(head_max)) + 1.0
-    head_unit = mx.exp(head_exponent * math.log(2.0)) / 32768.0
-    mantissa = mx.floor(desired_scale / head_unit[None, :, None] + 0.5)
-    mantissa = mx.clip(mantissa, 1.0, 32767.0)
-    scale = mantissa * head_unit[None, :, None]
-    codes = mx.floor(x / scale[..., None] + 0.5)
-    codes = mx.clip(codes, -127.0, 127.0)
+    head_exponent = mx.stop_gradient(mx.floor(mx.log2(head_max)) + 1.0)
+    head_unit = mx.stop_gradient(
+        mx.exp(head_exponent * math.log(2.0)) / 32768.0
+    )
+    mantissa = mx.stop_gradient(
+        mx.clip(
+            mx.floor(desired_scale / head_unit[None, :, None] + 0.5),
+            1.0,
+            32767.0,
+        )
+    )
+    scale = mx.stop_gradient(mantissa * head_unit[None, :, None])
+    codes = mx.clip(mx.floor(x / scale[..., None] + 0.5), -127.0, 127.0)
+    return codes, mantissa, head_exponent, scale
+
+
+def fake_quantize_kv_int8_observed(x: mx.array) -> mx.array:
+    """Observe legal F2 KV INT8 scale metadata for [B,H,T,D] tensors."""
+    codes, _, _, scale = _observed_kv_int8_codes(x)
     quantized = codes * scale[..., None]
     return _ste(x, quantized)
+
+
+def fake_quantize_attention_scores_q8_8_observed(
+    query: mx.array,
+    key: mx.array,
+) -> mx.array:
+    """Observe target Q/K metadata and form exact 64-wide Q8.8 scores.
+
+    Query vectors use the target ±8191 power-of-two activation codebook.
+    Keys use one fixed exponent per KV head plus one positive Q15 mantissa per
+    position/head. GQA replication happens on integer key codes and metadata.
+    """
+    if query.ndim != 4 or key.ndim != 4:
+        raise ValueError("F2 observed attention scores require [B,H,T,D] tensors")
+    if query.shape[0] != key.shape[0]:
+        raise ValueError("query/key batch dimensions must match")
+    if query.shape[-1] != 64 or key.shape[-1] != 64:
+        raise ValueError("F2 attention score requires head_dim=64")
+    if query.shape[1] % key.shape[1]:
+        raise ValueError("query heads must divide evenly by KV heads")
+
+    query_max_abs = mx.max(mx.abs(query), axis=-1)
+    query_desired_scale = mx.maximum(query_max_abs / ACTIVATION_CODE_MAX, 2.0 ** -30)
+    query_exponent = mx.stop_gradient(mx.ceil(mx.log2(query_desired_scale)))
+    query_scale = mx.stop_gradient(
+        mx.exp(query_exponent * math.log(2.0))
+    )
+    query_codes = mx.clip(
+        mx.floor(query / query_scale[..., None] + 0.5),
+        -ACTIVATION_CODE_MAX,
+        ACTIVATION_CODE_MAX,
+    ).astype(mx.int32)
+
+    key_codes, key_mantissa, key_exponent, _ = _observed_kv_int8_codes(key)
+    key_codes = key_codes.astype(mx.int32)
+    key_mantissa = key_mantissa.astype(mx.int64)
+    key_exponent = key_exponent.astype(mx.int64)
+
+    repeats = query.shape[1] // key.shape[1]
+    if repeats != 1:
+        key_codes = mx.repeat(key_codes, repeats, axis=1)
+        key_mantissa = mx.repeat(key_mantissa, repeats, axis=1)
+        key_exponent = mx.repeat(key_exponent, repeats, axis=0)
+
+    batch, heads, query_length, _ = query.shape
+    key_length = key.shape[2]
+    dot = mx.zeros((batch, heads, query_length, key_length), dtype=mx.int32)
+    for coordinate in range(64):
+        q_coordinate = query_codes[..., coordinate][..., :, None]
+        k_coordinate = key_codes[..., coordinate][..., None, :]
+        dot = dot + q_coordinate * k_coordinate
+
+    numerator = dot.astype(mx.int64) * key_mantissa[:, :, None, :]
+    exponent_sum = query_exponent.astype(mx.int64) + key_exponent[None, :, None]
+    positive_shift = mx.maximum(exponent_sum, 0)[..., None]
+    negative_shift = mx.maximum(-exponent_sum, 0)[..., None]
+    numerator = numerator << positive_shift
+    denominator = mx.full(numerator.shape, 1024, dtype=mx.int64) << negative_shift
+    code = mx.floor_divide(2 * numerator + denominator, 2 * denominator)
+    quantized = code.astype(query.dtype) / 256.0
+
+    repeated_key = key if repeats == 1 else mx.repeat(key, repeats, axis=1)
+    smooth = mx.matmul(query, repeated_key.swapaxes(-1, -2)) / 8.0
+    return _ste(smooth, quantized)
 
 
 def fake_quantize_attention_score_q8_8(
