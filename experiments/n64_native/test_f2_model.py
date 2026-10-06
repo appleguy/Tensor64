@@ -3,6 +3,9 @@ from __future__ import annotations
 import unittest
 
 import mlx.core as mx
+import mlx.nn as nn
+
+from f2_dense_quant import fake_quantize_activation_observed, fake_quantize_int16_channels_observed
 
 from f2_model import (
     F2Attention,
@@ -10,6 +13,7 @@ from f2_model import (
     F2LM,
     F2RecurrentMixer,
     F2SwiGLU,
+    _linear_forward,
     parameter_count,
 )
 
@@ -57,6 +61,28 @@ class F2ModelTests(unittest.TestCase):
 
 
 
+
+
+
+    def test_integration_contract_quantizes_recurrent_projection_bias_int16(self):
+        layer = nn.Linear(8, 8, bias=True)
+        layer.weight = mx.zeros_like(layer.weight)
+        layer.bias = mx.array(
+            [0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4],
+            dtype=mx.float32,
+        )
+        x = mx.zeros((1, 8), dtype=mx.float32)
+        actual = _linear_forward(
+            layer,
+            x,
+            4,
+            "integration_contract",
+            int16_bias=True,
+        )
+        expected_bias = fake_quantize_int16_channels_observed(layer.bias)
+        expected = fake_quantize_activation_observed(expected_bias[None, :])
+        mx.eval(actual, expected)
+        self.assertEqual(actual.tolist(), expected.tolist())
 
     def test_integration_contract_preserves_full_parameter_count(self):
         mx.random.seed(11)

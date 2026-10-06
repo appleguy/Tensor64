@@ -75,6 +75,7 @@ def _linear_forward(
     numeric_mode: str,
     *,
     requantize_output: bool = True,
+    int16_bias: bool = False,
 ) -> mx.array:
     if not _uses_dense_contract(numeric_mode):
         return layer(x)
@@ -85,7 +86,10 @@ def _linear_forward(
         requantize_output=False,
     )
     if "bias" in layer:
-        y = y + layer.bias
+        bias = layer.bias
+        if numeric_mode == "integration_contract" and int16_bias:
+            bias = fake_quantize_int16_channels_observed(bias)
+        y = y + bias
     if requantize_output:
         y = fake_quantize_activation_observed(y)
     return y
@@ -195,6 +199,7 @@ class F2RecurrentMixer(nn.Module):
             x,
             4,
             self.cfg.numeric_mode,
+            int16_bias=True,
         )
         candidate, update_logit, output_logit = mx.split(
             projected, 3, axis=-1
