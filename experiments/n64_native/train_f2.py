@@ -19,6 +19,7 @@ import numpy as np
 from mlx.utils import tree_flatten
 
 from f2_model import F2Config, F2LM, parameter_count
+from f2_numeric_coverage import numeric_coverage
 from tensor64_codesign.training_experiment import build_training_experiment
 
 
@@ -259,6 +260,7 @@ def main() -> None:
         "batch_size": args.batch_size,
         "context": args.context,
         "numeric_mode": args.numeric_mode,
+        "numeric_coverage": numeric_coverage(),
         "training_tokens": training_tokens,
         "learning_rate_peak": args.learning_rate,
         "warmup_steps": args.warmup_steps,
@@ -268,8 +270,15 @@ def main() -> None:
         "parameter_count": params,
         "git_revision": git_revision,
         "source_sha256": {
-            "train_f2.py": sha256(Path(__file__).resolve()),
-            "f2_model.py": sha256(Path(__file__).resolve().with_name("f2_model.py")),
+            name: sha256(Path(__file__).resolve().with_name(name))
+            for name in (
+                "train_f2.py",
+                "f2_model.py",
+                "f2_numerics.py",
+                "f2_quantization.py",
+                "f2_fake_quant.py",
+                "f2_numeric_coverage.py",
+            )
         },
         "schedule_sha256": sha256(schedule_path),
         "python": platform.python_version(),
