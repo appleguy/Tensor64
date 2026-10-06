@@ -10,6 +10,8 @@ from f2_numerics import (
     align_power_of_two_code,
     dequantize_q14,
     normalize_q15_probability_mass,
+    proposal_tanh_q14_from_q8_8,
+    proposal_tanh_q14_table,
     quantize_q14_bounded,
     quantize_q8_8_logit,
     recurrent_update_float_contract,
@@ -79,6 +81,19 @@ class F2NumericsTests(unittest.TestCase):
 
 
 
+
+
+    def test_proposal_tanh_is_derived_from_doubled_sigmoid(self):
+        table = proposal_tanh_q14_table()
+        self.assertEqual(len(table), 2049)
+        self.assertEqual(proposal_tanh_q14_from_q8_8(0), 0)
+        self.assertEqual(
+            proposal_tanh_q14_from_q8_8(256),
+            sigmoid_q15_from_q8_8(512) - 16384,
+        )
+        self.assertEqual(proposal_tanh_q14_from_q8_8(5 << 8), table[-1])
+        self.assertEqual(proposal_tanh_q14_from_q8_8(-(5 << 8)), table[0])
+        self.assertTrue(all(a <= b for a, b in zip(table, table[1:])))
 
     def test_attention_score_q8_8_from_supplied_scales(self):
         query = (256,) * 64
