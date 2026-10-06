@@ -5,6 +5,7 @@ import unittest
 from f2_quantization import (
     ACTIVATION_CODE_MAX,
     dequantize_activation_with_exponent,
+    offset_binary_dot,
     offset_binary_to_signed_weight,
     quantize_activation_with_exponent,
     quantize_ratio_rational,
@@ -47,6 +48,12 @@ class F2QuantizationTests(unittest.TestCase):
             [-2, -1, 0, 1],
         )
         self.assertEqual(signed_weight_to_offset_binary(0, 2), 2)
+
+
+    def test_offset_binary_dot_matches_design_study_example(self):
+        activations = (1024, -512, 256, 512)
+        self.assertEqual(offset_binary_dot((0, 3, 2, 1), activations, 2), -3072)
+        self.assertEqual(offset_binary_dot((6, 9, 8, 7), activations, 4), -3072)
 
     def test_weight_quantization_uses_asymmetric_integer_ranges(self):
         self.assertEqual(quantize_weight_signed(-2.5, 1.0, 2), -2)

@@ -97,3 +97,19 @@ def quantize_ratio_rational(
     """Integer oracle using the same ties-positive rule without float."""
     rounded = round_div_ties_positive(numerator, denominator)
     return min(q_max, max(q_min, rounded))
+
+
+def offset_binary_dot(
+    codes: tuple[int, ...], activations: tuple[int, ...], bits: int
+) -> int:
+    """Return signed dot product through the target offset-binary identity."""
+    if len(codes) != len(activations):
+        raise ValueError("codes and activations must have equal length")
+    if bits not in WEIGHT_CODE_RANGES:
+        raise ValueError("weight precision must be INT2 or INT4")
+    limit = 1 << bits
+    if any(code < 0 or code >= limit for code in codes):
+        raise ValueError("offset-binary code is outside the codebook")
+    offset = 1 << (bits - 1)
+    unsigned_dot = sum(code * value for code, value in zip(codes, activations))
+    return unsigned_dot - offset * sum(activations)
