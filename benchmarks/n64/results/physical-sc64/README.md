@@ -53,6 +53,19 @@ correct and approximately linear. This supports a modest row-placement effect,
 not a large 2 KiB performance cliff. Raw observations remain canonical; the
 comparison medians are stored separately in derived-analysis.json.
 
+## 2026-10-05 schema-18 revision-5 alignment replication
+
+The targeted physical alignment-replication bundle is
+20261005-195852--0700-pi-research-rev5-pi5-7-15-1.
+It repeats all eight 32-byte source-mod-8/destination-mod-16 cells seven times
+in rotated order under PI 5/7/15/1. All 56 cases pass byte/CRC/guard
+correctness. The rev2 outlier cell (source_mod_8=6,dst_mod_16=0) measures
+[185, 167, 184, 185, 185, 167, 185] raw issue-to-completion Count ticks
+(median 185), so the earlier single 220-tick observation did not reproduce.
+Do not model a dedicated source-mod-8=6 alignment penalty from these data.
+The exact ROM/ELF/SRAM, normalized measurements, and derived analysis are
+retained.
+
 ## 2026-10-05 schema-18 revision-2 physical PI research
 
 The first complete physical revision-2 PI research bundle is

@@ -1,0 +1,13 @@
+{
+  "basis": "raw CP0 Count issue_to_end; 7 rotated-order samples per alignment cell",
+  "correctness": {"rows": 56, "failures": 0},
+  "target_cell": {
+    "source_mod_8": 6,
+    "dst_mod_16": 0,
+    "samples": [185, 167, 184, 185, 185, 167, 185],
+    "median_ticks": 185,
+    "prior_rev2_ticks": 220,
+    "conclusion": "rev2 220-tick observation did not reproduce; do not model a source_mod_8=6 alignment penalty"
+  },
+  "overall_conclusion": "All cells cluster near the same approximately 185-tick mode; occasional 166-171-tick observations occur across multiple cells and are not specific to the prior outlier."
+}

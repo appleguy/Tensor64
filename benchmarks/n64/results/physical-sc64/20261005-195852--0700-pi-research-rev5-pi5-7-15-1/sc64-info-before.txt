@@ -1,0 +1,31 @@
+$ '/Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer' info
+exit=0
+
+--- stdout ---
+SummerCart64 state information:
+ Firmware version:  v2.20.2
+ RTC datetime:      2024-06-02 15:17:20
+ Boot mode:         Bootloader -> ROM
+ Save type:         SRAM 256k
+ CIC seed:          Auto
+ TV type:           Passthrough
+ Bootloader switch: Disabled
+ ROM write:         Disabled
+ ROM shadow:        Disabled
+ ROM extended:      Disabled
+ 64DD mode:         Disabled
+ 64DD SD card mode: Disabled
+ 64DD drive type:   Retail
+ 64DD disk state:   Ejected
+ Button mode:       User
+ Button state:      Not pressed
+ LED blink:         Enabled
+ IS-Viewer 64:      Not listening
+ SD card status:    Initialized, 50 MHz
+SummerCart64 diagnostic information:
+ PI I/O access:     0x1FFF0000 4 bytes read
+ PI FIFO flags:     None
+ Current CIC step:  Compare algorithm
+ Diagnostic data:   3.290 V / 38.7 °C
+
+--- stderr ---

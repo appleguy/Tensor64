@@ -499,6 +499,12 @@ _Last reconciled: 2026-10-05._
   2 KiB boundary cliff: cross-by-8 is essentially neutral, while half-crossing
   adds about 16-17 raw Count ticks. The exact bundle is
   20261005-171910--0700-pi-research-rev3-pi5-7-15-1.
+- **Physical schema-18 revision-5 alignment replication retired the rev2
+  outlier.** Seven rotated-order repeats of each of eight 32-byte alignment
+  cells all passed correctness. The prior source_mod_8=6/dst_mod_16=0
+  220-tick observation did not reproduce; its seven samples have median 185
+  ticks, so no dedicated alignment penalty is justified. The exact bundle is
+  20261005-195852--0700-pi-research-rev5-pi5-7-15-1.
 - **Physical schema-18 revision-4 64 KiB decode test completed.** All 48
   physical cases matched an independently stitched non-crossing reference.
   Small 64/256-byte crossings add only about +21/+18 raw Count ticks and
@@ -593,14 +599,13 @@ negative results.
    alignment behavior separate, and use this correctness matrix as a
    qualification gate for future PI timing-register candidates.
 
-4. **Physically characterize and replicate the SC64 transaction/alignment
-   suite.** Physical revision 2 now establishes the size curve and found one
-   isolated 32-byte source_mod_8=6/dst_mod_16=0 observation at 220 ticks versus
-   roughly 183 for peers. Revision 5 is now Ares-clean and exists specifically
-   to test that datum: seven repeated observations of all eight 32-byte
-   source-mod-8 × valid destination-mod-16 cells in rotated order (56 rows),
-   with raw Count and correctness retained. Run revision 5 physically before
-   promoting any alignment penalty into the PI model.
+4. **Treat the 32-byte alignment anomaly as resolved noise unless future
+   evidence reopens it.** Physical revision 5 repeated all eight alignment
+   cells seven times in rotated order with 56/56 correctness passes. The prior
+   source_mod_8=6,dst_mod_16=0 220-tick datum became
+   [185,167,184,185,185,167,185] (median 185), indistinguishable from the
+   common ~185-tick mode. Do not add a source-mod-8=6 alignment penalty to the
+   PI model.
 5. **Use physical SC64 source-boundary evidence as measured constraints.**
    Revision 3 found no large 2 KiB row cliff: cross-by-8 is essentially neutral
    while half-crossing adds only about 16-17 raw Count ticks. Revision 4 found
