@@ -40,7 +40,11 @@ Generated MIPS for the failing scoped rev4 build read the final Count with `mfc0
 
 The physical A/B result is now reproducible: both unspaced controls failed (43/84 and 52/84 one-tick upper-bound mismatches), while two independent runs of the exact `e7a7abb` spaced artifact passed unchanged strict validation with 84/84 scope rows and zero raw-counter mismatches. The canonical accepted bundle is `benchmarks/n64/results/physical-sc64/20261006-092846--0700-cost-primitives-schema17-rev4-sp-in-count-spacing-e7a7abb/`; replication is `benchmarks/n64/results/physical-sc64/20261006-093351--0700-cost-primitives-schema17-rev4-sp-in-count-spacing-repeat-e7a7abb/`. Both have verified embedded build ID `t64rom1:e7a7abbbc56adfa8a6e9abf2`, ROM SHA-256 `44c378b3d1f79101e006f5ff310a82a022f47fc3a2ab2e1332dad6ea3ec712a0`, and ELF SHA-256 `766b11013f6a9f44009a91d31d4764591309253a2f1e145118cb812e655f809d`; raw SRAM hashes are respectively `974bb3adf19fa96004620e128d46214e674b9ad30b9eb9e94af3a54f18c7ae2e` and `270bac12c4a4c2f581eca3f824ce15357d2f53b1db452eee6f4a04b0ec5f4204`. The earlier 09:31 replication archive attempt hit only a transient GitHub guard timeout after capture and is retained separately as partial archival provenance.
 
-This A/B establishes a physical immediate-consumer/code-generation interaction for this loop strongly enough to accept the measured `sp_in` evidence because the added instruction occurs after the captured endpoint. It does **not** yet establish a general architectural R4300 `mfc0` hazard; keep that broader interpretation provisional. U02 remaining scopes are now only `sp_out` and `cpu_rsp`, with `sp_out` next in the serialized console queue.
+This A/B establishes a physical immediate-consumer/code-generation interaction for this loop strongly enough to accept the measured `sp_in` evidence because the added instruction occurs after the captured endpoint. It does **not** yet establish a general architectural R4300 `mfc0` hazard; keep that broader interpretation provisional.
+
+`sp_out` is now validated-complete in `benchmarks/n64/results/physical-sc64/20261006-094133--0700-cost-primitives-schema17-rev4-sp-out-be0ca10/`: exactly 42 `SP_DMA_GROUP_DOT_TO_RDRAM` rows spanning seven sizes, both RDRAM mod-16 classes, and three samples; zero raw-counter redundancy mismatches; exact 32 KiB SRAM; strict extractor exit 0; and verified embedded build ID `t64rom1:be0ca1041b691fda9cae549b`. Retained ROM SHA-256 is `760408befd7cbe511bf87d0b93d8a2b706335d910ab2f4a05d0d1007874b44e5`, ELF SHA-256 is `878e5f5f9b577ab25c637caa25a8a6cd5abf831f5ad099f7a22192c16c86d2ec`, and raw SRAM SHA-256 is `6c5978cb5d1d2414f2ef1955ff6abaf46880b7d970c11453f5700b30382ed850`.
+
+U02 now has only `cpu_rsp` remaining, which is next in the serialized console queue.
 
 ## Dependency graph
 
@@ -102,7 +106,7 @@ Current intended coverage includes:
 **Done when:** focused extractor tests pass, ROM builds, required native Falcon golden/regression checks pass, diff is reviewed, and the rev4 source is committed/pushed separately from later physical results.
 
 ### U02 — Capture clean physical rev4 evidence
-**Status:** IN PROGRESS, console-exclusive. `pi_large`, `pi_small`, and `sp_in` are validated-complete; remaining scopes are `sp_out` and `cpu_rsp`.
+**Status:** IN PROGRESS, console-exclusive. `pi_large`, `pi_small`, `sp_in`, and `sp_out` are validated-complete; only `cpu_rsp` remains.
 **Dependencies:** U01 DONE.
 **Console:** EXCLUSIVE.
 **Goal:** obtain the canonical schema-17 rev4 physical calibration capture from committed source.
