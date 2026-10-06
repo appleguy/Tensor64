@@ -17,7 +17,7 @@
 
 ## Current checkpoint
 
-At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest implementation checkpoints are **7149ba7** (`bench: add rev4 physical scope builder`) and **9f845ca** (`bench: split rev4 calibration into scoped captures`), with missing-contention preparation in **d3d4264** and **3ef4710** and N64-native model/probe work through **827e844**. U01 is complete and the tracked tree is clean. The monolithic rev4 physical attempt under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/` is retained as failed evidence because one SRAM record was garbled; U02 now prefers exact scoped captures and is not complete until their retained union provides validated rev4 evidence.
+At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest implementation checkpoints include **7a234f1** (`bench: isolate RSP compute probe scope`), **4f883a4** (`bench: validate RSP compute probe evidence`), and **67b1dce** (`bench: add compute-only RSP calibration probe`), alongside the rev4 physical builder in **7149ba7**, scoped calibration suite in **9f845ca**, missing-contention preparation in **d3d4264** and **3ef4710**, and N64-native model/probe work through **827e844**. U01 is complete and the tracked tree is clean. The monolithic rev4 physical attempt under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/` is retained as failed evidence because one SRAM record was garbled; U02 now prefers exact scoped captures and is not complete until their retained union provides validated rev4 evidence.
 
 Already-landed foundations relevant to the remaining work include:
 
@@ -125,18 +125,20 @@ Check:
 **Done when:** a reproducible rev4 calibration artifact exists with explicit completeness/incompleteness and a comparison report against rev3.
 
 ### U04 — Build a true compute-only RSP characterization probe
-**Status:** TEMPORARILY COLLISION-BLOCKED while U01 owns the N64 benchmark/build surface (`Makefile` + `bench.c`). Resume as soon as that lane checkpoints or releases those files.
-**Dependencies:** none for software preparation; current blocker is file ownership, not a technical dependency.
+**Status:** DONE 2026-10-06 in `67b1dce`, hardened in `4f883a4`, and isolated from unrelated calibration ROMs in `7a234f1`.
+**Dependencies:** none.
 **Goal:** isolate `rsp_vector_dot_compute_only` timing across useful tile/tail shapes without internal SP-DMA work.
 
-Important: the currently expanded `RSP_GEMV_CHUNK` rev4 evidence still uses the composite `gemv_command_including_internal_sp_dma` boundary unless U01 changes it. Larger composite samples are useful hardware characterization but do not satisfy the plan's compute-only RSP primitive.
+The diagnostic overlay copies the production `rsp_gemv_i4v.S` vector body instruction-for-instruction, preloads its own DMEM outside the timed window, times only compute plus submit/drain bounds, stores output after timing, and requires numerical equality with a production-kernel reference. The extractor rejects `rsp_compute` evidence unless the work boundary is `rsp_vector_dot_compute_only`, geometry is exactly 32 rows × 64 columns, and `verify_match=1`.
 
-Probe dimensions should include enough rows/MACs to establish throughput, startup, tile, and tail behavior around candidate shapes.
+The five physical points are 2,048, 4,096, 8,192, 16,384, and 49,152 MACs with three samples each. The reproducible builder now supports `rsp_compute`; the clean candidate under `dist/cost-primitives-rev4/rsp_compute/` is bound to source `7a234f1`, expects 15 rows, and has ROM SHA-256 `d6fd51c8e949092f75df1aaea0acb0687449ae8c42981a4397edf3ecf46b4958`.
 
-**Done when:** source/test/build support is committed and ready for a physical run without contaminating U01.
+The overlay is linked only for `COST_PRIMITIVE_SCOPE=rsp_compute`, so U02 PI/SP calibration ROMs are not perturbed by diagnostic code.
+
+**Done when:** source/test/build support is committed and ready for a physical run without contaminating U02. DONE.
 
 ### U05 — Capture and fit compute-only RSP curves
-**Status:** BLOCKED on U04 software and console availability; recommended after U02.
+**Status:** READY, console-exclusive; U04 software is complete. Recommended after U02.
 **Dependencies:** U04.
 **Console:** EXCLUSIVE.
 **Goal:** establish the physical compute-only RSP model required by the Chakra plan.
