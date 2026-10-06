@@ -154,3 +154,48 @@ def fake_quantize_softmax_exp_q15(score_delta: mx.array) -> mx.array:
     quantized = q15_codes.astype(score_delta.dtype) / 32767.0
     smooth = mx.exp(mx.clip(score_delta, -16.0, 0.0))
     return _ste(smooth, quantized)
+
+
+def _align_activation_codes(
+    codes: mx.array, source_exponent: int, target_exponent: int
+) -> mx.array:
+    shift = source_exponent - target_exponent
+    if shift >= 0:
+        return codes * (1 << shift)
+    denominator = 1 << (-shift)
+    return mx.floor_divide(2 * codes + denominator, 2 * denominator)
+
+
+def fake_quantize_residual_add(
+    left: mx.array,
+    right: mx.array,
+    left_exponent: int,
+    right_exponent: int,
+    output_exponent: int,
+) -> mx.array:
+    """Exact activation quantize/alignment/add/clamp forward with add gradients."""
+    if left.shape != right.shape:
+        raise ValueError("residual operands must have equal shapes")
+    for name, exponent in (
+        ("left_exponent", left_exponent),
+        ("right_exponent", right_exponent),
+        ("output_exponent", output_exponent),
+    ):
+        if not isinstance(exponent, int) or isinstance(exponent, bool):
+            raise ValueError(f"{name} must be an integer")
+
+    left_scale = math.ldexp(1.0, left_exponent)
+    right_scale = math.ldexp(1.0, right_exponent)
+    left_codes = mx.clip(
+        mx.floor(left / left_scale + 0.5), -ACTIVATION_CODE_MAX, ACTIVATION_CODE_MAX
+    ).astype(mx.int64)
+    right_codes = mx.clip(
+        mx.floor(right / right_scale + 0.5), -ACTIVATION_CODE_MAX, ACTIVATION_CODE_MAX
+    ).astype(mx.int64)
+    aligned_left = _align_activation_codes(left_codes, left_exponent, output_exponent)
+    aligned_right = _align_activation_codes(right_codes, right_exponent, output_exponent)
+    output_codes = mx.clip(
+        aligned_left + aligned_right, -ACTIVATION_CODE_MAX, ACTIVATION_CODE_MAX
+    )
+    quantized = output_codes.astype(left.dtype) * math.ldexp(1.0, output_exponent)
+    return _ste(left + right, quantized)

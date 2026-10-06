@@ -9,6 +9,7 @@ from f2_fake_quant import (
     fake_quantize_activation,
     fake_quantize_kv_int8,
     fake_quantize_recurrent_update,
+    fake_quantize_residual_add,
     fake_quantize_sigmoid_q15,
     fake_quantize_softmax_exp_q15,
     fake_quantize_weight,
@@ -16,7 +17,9 @@ from f2_fake_quant import (
 )
 from f2_numerics import (
     quantize_q8_8_logit,
+    quantize_q14_bounded,
     recurrent_update_float_contract,
+    residual_add_activation_codes,
     sigmoid_q15_from_q8_8,
     softmax_exp_q15_from_q8_8,
 )
@@ -137,6 +140,31 @@ class F2FakeQuantTests(unittest.TestCase):
         grad = mx.grad(objective)(mx.array([-1.0], dtype=mx.float32))
         mx.eval(grad)
         self.assertAlmostEqual(grad.item(), math.exp(-1.0), places=7)
+
+
+    def test_residual_add_forward_matches_integer_reference(self):
+        left = mx.array([1.0, -1.0, 0.5], dtype=mx.float32)
+        right = mx.array([1.0, -1.0, 0.25], dtype=mx.float32)
+        actual = fake_quantize_residual_add(left, right, -10, -9, -10)
+        mx.eval(actual)
+        left_codes = [1024, -1024, 512]
+        right_codes = [512, -512, 128]
+        expected_codes = [
+            residual_add_activation_codes(a, -10, b, -9, -10)
+            for a, b in zip(left_codes, right_codes, strict=True)
+        ]
+        expected = [code / 1024.0 for code in expected_codes]
+        self.assertEqual(actual.tolist(), expected)
+
+    def test_residual_add_gradient_is_plain_add(self):
+        right = mx.array([0.25, -0.5], dtype=mx.float32)
+
+        def objective(left):
+            return mx.sum(fake_quantize_residual_add(left, right, -10, -10, -10))
+
+        grad = mx.grad(objective)(mx.array([0.1, 0.2], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [1.0, 1.0])
 
     def test_recurrent_update_forward_matches_integer_oracle(self):
         states = (0.5, -0.25, 0.0)
