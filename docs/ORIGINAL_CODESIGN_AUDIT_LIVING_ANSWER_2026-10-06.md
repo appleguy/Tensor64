@@ -248,11 +248,17 @@ For the historical dense Falcon stream, the deployed payload was about 51.24 MB/
 
 ## 7. Are tensor packing and memory layout modeled as genuine optimization variables?
 
-**Status: Partial / open.**
+**Status: Confirmed limitation; useful legality/accounting infrastructure exists.**
 
-The current projection tooling carries explicit layout identifiers and computes bytes, grouping, RSP DMEM allocation, and RDRAM working-set constraints. That is useful infrastructure.
+The current projection tooling carries explicit layout identifiers and computes bytes, grouping, RSP DMEM allocation, RSP IMEM fit, and RDRAM working-set constraints. That is useful infrastructure, but source inspection shows that the present mapping search is substantially narrower than a true layout search.
 
-It does not yet constitute a general layout search model. The simulator still needs first-class support for architecture-dependent choices such as:
+`onnx_projection.py` fixes the audited workload to the Falcon projection shape and deployed representation: 768x512, group size 64, `uint4_group_affine_bf16_scale_bias`, group-major 8-row blocks, 16 lanes of four nibbles, and 16-byte alignment.
+
+`timeloop_adapter.py` then requires exactly eight 64-value groups, the audited SIMD8 / 32-row RSP kernel, and the same deployed pack representation. Its generated candidate space principally varies `command_rows`; it validates factorization, traffic, DMEM/IMEM legality, and RDRAM capacity, but does not search alternative group sizes, metadata packing, row/column order, slab organization, or kernel/layout co-design. Timeloop also explicitly excludes PI service, physical contention/timing, CPU quantization/group sums, and the CPU affine epilogue from its current contraction model.
+
+So the current system should be described as **layout-aware and layout-validating, but not yet layout-optimizing**. A `layout_id` records identity/provenance; it does not by itself make layout a searched variable.
+
+The simulator still needs first-class support for architecture-dependent choices such as:
 
 - metadata packing;
 - group size;
@@ -341,5 +347,6 @@ For the historical Falcon dense stream, PI alone already produced a several-seco
 - Source-confirmed mixed semantics in `CPU_RSP_WAIT_AND_INVALIDATE`.
 - Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
 - Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly, CPU-RDRAM+SP is nearly additive, and CPU+RSP partially overlaps.
+- Source-confirmed that the current Timeloop/mapping path is layout-aware but fixes Falcon group-64/T64F packing and primarily searches command-row tiling rather than general layout space.
 - Recorded direct physical rev3 primitive evidence and canonical PI-frontier evidence.
 - Reframed Falcon-only scheduling questions into reusable N64 co-design questions, consistent with the current program status.
