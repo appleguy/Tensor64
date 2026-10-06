@@ -1940,7 +1940,8 @@ static bool benchmark_cost_primitives(void)
     uint32_t rows_max = T64_COST_MAX_ROWS;
     uint8_t *weights = malloc_uncached(rows_max * 32u);
     int16_t *activation = malloc_uncached(sizeof(int16_t) * 64u);
-    uint16_t *output = memalign(16u, sizeof(uint16_t) * rows_max);
+    /* gemv_i4v writes split lo/hi int32 planes: 4 output bytes per row. */
+    uint16_t *output = memalign(16u, sizeof(uint16_t) * rows_max * 2u);
     if (!weights || !activation || !output
             || (((uintptr_t)output) & 15u) != 0u) {
         t64_hwtelemetry_logf(
@@ -1954,7 +1955,7 @@ static bool benchmark_cost_primitives(void)
         for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
             uint32_t rows = row_sizes[size_index];
             uint32_t bytes = rows * 32u;
-            uint32_t output_bytes = rows * sizeof(uint16_t);
+            uint32_t output_bytes = rows * sizeof(uint32_t);
             for (uint32_t i = 0; i < bytes; ++i)
                 weights[i] = (uint8_t)(i * 13u + 7u);
             memset(output, 0, output_bytes);
@@ -1967,7 +1968,7 @@ static bool benchmark_cost_primitives(void)
                 uint32_t end = TICKS_READ();
                 data_cache_hit_invalidate(CachedAddr(output), output_bytes);
                 uint32_t checksum = 2166136261u;
-                for (uint32_t i = 0; i < rows; ++i)
+                for (uint32_t i = 0; i < rows * 2u; ++i)
                     checksum = (checksum ^ output[i]) * 16777619u;
                 dot_sink = (int32_t)checksum;
                 ok &= t64_log_cost_primitive("RSP_GEMV_CHUNK", "macs",
