@@ -41,3 +41,41 @@ def fake_quantize_weight(x: mx.array, scale: float, bits: int) -> mx.array:
     codes = mx.clip(codes, q_min, q_max)
     quantized = codes * scale
     return _ste(x, quantized)
+
+
+def fake_quantize_weight_tile(
+    weights: mx.array,
+    mantissas: tuple[int, ...],
+    exponent: int,
+    bits: int,
+) -> mx.array:
+    """Fake-quantize one target eight-output-row weight tile.
+
+    Metadata is exactly the candidate pack contract: eight positive Q15 row
+    mantissas sharing one signed power-of-two exponent.
+    """
+    if weights.ndim != 2 or weights.shape[0] != 8:
+        raise ValueError("target weight tile must have exactly eight output rows")
+    if len(mantissas) != 8:
+        raise ValueError("target weight tile requires eight row-scale mantissas")
+    if any(
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or not 1 <= value <= 32767
+        for value in mantissas
+    ):
+        raise ValueError("row-scale mantissas must be in [1, 32767]")
+    if not isinstance(exponent, int) or isinstance(exponent, bool):
+        raise ValueError("shared row-scale exponent must be an integer")
+    if bits not in WEIGHT_CODE_RANGES:
+        raise ValueError("weight precision must be INT2 or INT4")
+
+    q_min, q_max, _ = WEIGHT_CODE_RANGES[bits]
+    scales = mx.array(
+        [math.ldexp(value / 32768.0, exponent) for value in mantissas],
+        dtype=weights.dtype,
+    )[:, None]
+    codes = mx.floor(weights / scales + 0.5)
+    codes = mx.clip(codes, q_min, q_max)
+    quantized = codes * scales
+    return _ste(weights, quantized)

@@ -4,7 +4,11 @@ import unittest
 
 import mlx.core as mx
 
-from f2_fake_quant import fake_quantize_activation, fake_quantize_weight
+from f2_fake_quant import (
+    fake_quantize_activation,
+    fake_quantize_weight,
+    fake_quantize_weight_tile,
+)
 from f2_quantization import (
     dequantize_activation_with_exponent,
     quantize_activation_with_exponent,
@@ -55,6 +59,31 @@ class F2FakeQuantTests(unittest.TestCase):
         grad = mx.grad(objective)(x)
         mx.eval(grad)
         self.assertEqual(grad.tolist(), [1.0, 1.0, 1.0])
+
+    def test_target_tile_forward_uses_q15_row_scales(self):
+        weights = mx.array([[0.25, -0.25]] * 8, dtype=mx.float32)
+        mantissas = (16384,) * 8
+        actual = fake_quantize_weight_tile(weights, mantissas, 0, 4)
+        mx.eval(actual)
+        self.assertEqual(actual.tolist(), [[0.5, 0.0]] * 8)
+
+    def test_target_tile_ste_gradient_is_identity(self):
+        weights = mx.zeros((8, 2), dtype=mx.float32)
+        mantissas = (16384,) * 8
+
+        def objective(value):
+            return mx.sum(fake_quantize_weight_tile(value, mantissas, 0, 2))
+
+        grad = mx.grad(objective)(weights)
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [[1.0, 1.0]] * 8)
+
+    def test_target_tile_metadata_fails_closed(self):
+        weights = mx.zeros((8, 2), dtype=mx.float32)
+        with self.assertRaisesRegex(ValueError, "eight row-scale"):
+            fake_quantize_weight_tile(weights, (16384,) * 7, 0, 4)
+        with self.assertRaisesRegex(ValueError, "exactly eight output"):
+            fake_quantize_weight_tile(mx.zeros((7, 2)), (16384,) * 8, 0, 4)
 
     def test_invalid_scale_and_precision_fail_closed(self):
         x = mx.array([0.0])
