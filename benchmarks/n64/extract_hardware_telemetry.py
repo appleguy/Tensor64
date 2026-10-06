@@ -76,10 +76,7 @@ COST_PRIMITIVE_WORK_BOUNDARIES = {
     "SP_DMA_WEIGHT_TO_DMEM": {"sp_dma_transfer"},
     "RSP_GEMV_CHUNK": {"gemv_command_including_internal_sp_dma"},
     "SP_DMA_GROUP_DOT_TO_RDRAM": {"sp_dma_transfer"},
-    "CPU_RSP_WAIT_AND_INVALIDATE": {
-        "pending_rsp_wait_plus_invalidate",
-        "drained_rsp_wait_plus_invalidate",
-    },
+    "CPU_RSP_WAIT_AND_INVALIDATE": {"drained_rsp_wait_plus_invalidate"},
     "CPU_AFFINE_EPILOGUE": {"cpu_affine_epilogue"},
 }
 

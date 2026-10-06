@@ -112,16 +112,9 @@ def schema17_payload(
                     f"sample={sample_id}",
                 ]
                 if cost_primitive_revision4:
-                    if event_kind == "CPU_RSP_WAIT_AND_INVALIDATE":
-                        work_boundary = (
-                            "drained_rsp_wait_plus_invalidate"
-                            if feature_value == 24576
-                            else "pending_rsp_wait_plus_invalidate"
-                        )
-                    else:
-                        work_boundary = next(
-                            iter(EXTRACTOR.COST_PRIMITIVE_WORK_BOUNDARIES[event_kind])
-                        )
+                    work_boundary = next(
+                        iter(EXTRACTOR.COST_PRIMITIVE_WORK_BOUNDARIES[event_kind])
+                    )
                     fields.append(f"work_boundary={work_boundary}")
                 if event_kind == "RSP_GEMV_CHUNK":
                     fields.append(
@@ -668,7 +661,7 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         self.assertEqual(schema, 17)
         self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 72)
         self.assertIn("work_boundary=gemv_command_including_internal_sp_dma", text)
-        self.assertIn("work_boundary=pending_rsp_wait_plus_invalidate", text)
+        self.assertNotIn("work_boundary=pending_rsp_wait_plus_invalidate", text)
         self.assertIn("work_boundary=drained_rsp_wait_plus_invalidate", text)
 
     def test_cost_primitive_revision4_requires_work_boundary(self):

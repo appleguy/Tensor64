@@ -1966,26 +1966,26 @@ static bool benchmark_cost_primitives(void)
                 uint32_t issue = TICKS_READ();
                 rspq_wait();
                 uint32_t end = TICKS_READ();
-                data_cache_hit_invalidate(CachedAddr(output), output_bytes);
-                uint32_t checksum = 2166136261u;
-                for (uint32_t i = 0; i < rows * 2u; ++i)
-                    checksum = (checksum ^ output[i]) * 16777619u;
-                dot_sink = (int32_t)checksum;
                 ok &= t64_log_cost_primitive("RSP_GEMV_CHUNK", "macs",
                     rows * 64u, "rsp_submit_to_observed_drain",
                     "gemv_command_including_internal_sp_dma", start,
                     issue, end, sample, T64_COST_KERNEL_ID);
 
-                data_cache_hit_invalidate(CachedAddr(output), output_bytes);
-                gemv_i4v_submit(weights, activation, output, rows);
+                /* The command is fully drained here. Measure only the production
+                 * post-RSP barrier/invalidate boundary, not another GEMV. */
                 start = TICKS_READ();
                 rspq_wait();
                 data_cache_hit_invalidate(CachedAddr(output), output_bytes);
                 end = TICKS_READ();
                 ok &= t64_log_cost_primitive(
                     "CPU_RSP_WAIT_AND_INVALIDATE", "bytes", output_bytes,
-                    "cpu_elapsed", "pending_rsp_wait_plus_invalidate",
+                    "cpu_elapsed", "drained_rsp_wait_plus_invalidate",
                     start, start, end, sample, NULL);
+
+                uint32_t checksum = 2166136261u;
+                for (uint32_t i = 0; i < rows * 2u; ++i)
+                    checksum = (checksum ^ output[i]) * 16777619u;
+                dot_sink = (int32_t)checksum;
             }
         }
     }
