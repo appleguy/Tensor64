@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+import unittest
+
+from f2_numerics import (
+    INT16_MAX,
+    INT16_MIN,
+    recurrent_update_q14_q15,
+    round_div_ties_positive,
+    saturate_int16,
+)
+
+
+class F2NumericsTests(unittest.TestCase):
+    def test_round_ties_toward_positive_infinity(self):
+        self.assertEqual(round_div_ties_positive(1, 2), 1)
+        self.assertEqual(round_div_ties_positive(-1, 2), 0)
+        self.assertEqual(round_div_ties_positive(3, 2), 2)
+        self.assertEqual(round_div_ties_positive(-3, 2), -1)
+
+    def test_saturate_int16(self):
+        self.assertEqual(saturate_int16(INT16_MAX + 1), INT16_MAX)
+        self.assertEqual(saturate_int16(INT16_MIN - 1), INT16_MIN)
+
+    def test_recurrent_worked_example(self):
+        self.assertEqual(
+            recurrent_update_q14_q15(
+                state=8192,
+                candidate=-4096,
+                gate=8192,
+            ),
+            5120,
+        )
+
+    def test_recurrent_gate_bounds(self):
+        with self.assertRaisesRegex(ValueError, "gate"):
+            recurrent_update_q14_q15(0, 0, -1)
+        with self.assertRaisesRegex(ValueError, "gate"):
+            recurrent_update_q14_q15(0, 0, 32768)
+
+
+if __name__ == "__main__":
+    unittest.main()
