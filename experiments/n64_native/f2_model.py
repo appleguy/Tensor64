@@ -23,6 +23,7 @@ from f2_dense_quant import (
 )
 from f2_embedding import fake_quantize_embedding_lookup_observed
 from f2_fake_quant import (
+    fake_quantize_kv_int8_observed,
     fake_quantize_proposal_tanh_q14,
     fake_quantize_recurrent_update,
     fake_quantize_sigmoid_q15,
@@ -169,6 +170,9 @@ class F2Attention(nn.Module):
         positions = mx.arange(length)
         q = _apply_rope(q, positions, cfg.head_dim)
         k = _apply_rope(k, positions, cfg.head_dim)
+        if cfg.numeric_mode == "integration_contract":
+            k = fake_quantize_kv_int8_observed(k)
+            v = fake_quantize_kv_int8_observed(v)
         repeats = cfg.query_heads // cfg.kv_heads
         k = mx.repeat(k, repeats, axis=1)
         v = mx.repeat(v, repeats, axis=1)

@@ -9,6 +9,7 @@ from f2_fake_quant import (
     fake_quantize_activation,
     fake_quantize_attention_score_q8_8,
     fake_quantize_kv_int8,
+    fake_quantize_kv_int8_observed,
     fake_quantize_proposal_tanh_q14,
     fake_quantize_recurrent_update,
     fake_quantize_rmsnorm_q13,
@@ -94,6 +95,30 @@ class F2FakeQuantTests(unittest.TestCase):
             for value in values
         ]
         self.assertEqual(actual.tolist(), expected)
+
+    def test_observed_kv_uses_shared_head_exponent_and_per_position_scale(self):
+        x = mx.array(
+            [[[
+                [0.25, -0.25],
+                [1.0, -1.0],
+            ]]],
+            dtype=mx.float32,
+        )
+        actual = fake_quantize_kv_int8_observed(x)
+        mx.eval(actual)
+        self.assertEqual(actual.shape, x.shape)
+        self.assertTrue(bool(mx.all(mx.isfinite(actual)).item()))
+        self.assertLessEqual(float(mx.max(mx.abs(actual - x)).item()), 1.0 / 127.0)
+
+    def test_observed_kv_ste_gradient_is_identity(self):
+        x = mx.array([[[[0.2, -0.3], [0.7, -0.8]]]], dtype=mx.float32)
+
+        def objective(value):
+            return mx.sum(fake_quantize_kv_int8_observed(value))
+
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), mx.ones_like(x).tolist())
 
     def test_kv_ste_gradient_is_identity(self):
         def objective(value):
