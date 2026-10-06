@@ -155,8 +155,14 @@ class F2RecurrentMixer(nn.Module):
 
     def __call__(self, x: mx.array) -> mx.array:
         batch, length, _ = x.shape
+        projected = _linear_forward(
+            self.in_proj,
+            x,
+            4,
+            self.cfg.numeric_mode,
+        )
         candidate, update_logit, output_logit = mx.split(
-            self.in_proj(x), 3, axis=-1
+            projected, 3, axis=-1
         )
         padded = mx.pad(
             candidate,
@@ -171,7 +177,7 @@ class F2RecurrentMixer(nn.Module):
             )
         convolved = convolved + self.conv_bias[None, None, :]
         proposal = mx.tanh(convolved)
-        if self.cfg.numeric_mode == "float":
+        if self.cfg.numeric_mode in {"float", "dense_contract"}:
             update = mx.sigmoid(update_logit)
             output_gate = mx.sigmoid(output_logit)
         elif self.cfg.numeric_mode == "recurrent_contract":
@@ -183,7 +189,7 @@ class F2RecurrentMixer(nn.Module):
         state = mx.zeros((batch, self.cfg.recurrent_dim), dtype=x.dtype)
         outputs = []
         for position in range(length):
-            if self.cfg.numeric_mode == "float":
+            if self.cfg.numeric_mode in {"float", "dense_contract"}:
                 gate = update[:, position, :]
                 state = (1.0 - gate) * state + gate * proposal[:, position, :]
             else:
@@ -194,7 +200,12 @@ class F2RecurrentMixer(nn.Module):
                 )
             outputs.append(output_gate[:, position, :] * state)
         mixed = mx.stack(outputs, axis=1)
-        return self.out_proj(mixed)
+        return _linear_forward(
+            self.out_proj,
+            mixed,
+            4,
+            self.cfg.numeric_mode,
+        )
 
 
 class F2SwiGLU(nn.Module):
