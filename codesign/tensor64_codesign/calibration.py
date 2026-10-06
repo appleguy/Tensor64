@@ -43,6 +43,12 @@ EVENT_FEATURES = {
     "CPU_RSP_WAIT_AND_INVALIDATE": ("bytes", "cpu_elapsed"),
     "CPU_AFFINE_EPILOGUE": ("bytes_rw", "cpu_elapsed"),
 }
+TRANSFER_SURFACE_EVENTS = {
+    "PI_SLAB_FETCH",
+    "SP_DMA_ACTIVATION_TO_DMEM",
+    "SP_DMA_WEIGHT_TO_DMEM",
+    "SP_DMA_GROUP_DOT_TO_RDRAM",
+}
 CHUNKED_PI_DURATION_SEMANTICS = (
     "pi_chunk_sequence_issue_to_observed_completion"
 )
@@ -287,6 +293,98 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
     if event_kind == "PI_SLAB_FETCH" and fitted_semantics != default_semantics:
         model["duration_semantics"] = fitted_semantics
     return model
+
+
+def _fit_transfer_surface(
+    event_kind: str, observations: list[dict[str, Any]]
+) -> dict[str, Any]:
+    if event_kind not in TRANSFER_SURFACE_EVENTS:
+        raise CalibrationError(f"{event_kind} is not a transfer-surface event")
+    if len(observations) < 3:
+        raise CalibrationError(f"{event_kind} needs at least three physical samples")
+    feature_values = sorted({item["feature_value"] for item in observations})
+    if len(feature_values) < 2:
+        raise CalibrationError(f"{event_kind} needs at least two measured feature sizes")
+    default_semantics = EVENT_FEATURES[event_kind][1]
+    semantics = {
+        item.get("duration_semantics", default_semantics) for item in observations
+    }
+    if len(semantics) != 1:
+        raise CalibrationError(f"{event_kind} combines incompatible duration semantics")
+    fitted_semantics = next(iter(semantics))
+    work_boundaries = {item.get("work_boundary") for item in observations}
+    if len(work_boundaries) != 1:
+        raise CalibrationError(f"{event_kind} combines incompatible work boundaries")
+    fitted_work_boundary = next(iter(work_boundaries))
+
+    points: list[dict[str, Any]] = []
+    running_lower = 1
+    running_estimate = Fraction(1, 1)
+    running_upper = 1
+    for feature in feature_values:
+        rows = [item for item in observations if item["feature_value"] == feature]
+        midpoints = sorted(
+            Fraction(item["duration_lower_ticks"] + item["duration_upper_ticks"], 2)
+            for item in rows
+        )
+        count = len(midpoints)
+        if count % 2:
+            estimate = midpoints[count // 2]
+        else:
+            estimate = (midpoints[count // 2 - 1] + midpoints[count // 2]) / 2
+        lower = min(item["duration_lower_ticks"] for item in rows)
+        upper = max(item["duration_upper_ticks"] for item in rows)
+
+        # More transferred bytes cannot physically require less service. Preserve
+        # noisy measurements as raw bounds while projecting the pricing surface
+        # onto a monotone envelope rather than fitting a misleading negative slope.
+        running_lower = max(running_lower, lower)
+        running_estimate = max(running_estimate, estimate, Fraction(running_lower))
+        running_upper = max(running_upper, upper, ceil(running_estimate))
+        points.append({
+            "feature_value": feature,
+            "lower_ticks": running_lower,
+            "estimate_ticks": {
+                "numerator": running_estimate.numerator,
+                "denominator": running_estimate.denominator,
+            },
+            "upper_ticks": running_upper,
+            "raw_lower_ticks": lower,
+            "raw_estimate_ticks": {
+                "numerator": estimate.numerator,
+                "denominator": estimate.denominator,
+            },
+            "raw_upper_ticks": upper,
+            "sample_count": len(rows),
+        })
+
+    model: dict[str, Any] = {
+        "model_kind": "piecewise_monotone_transfer_surface_v1",
+        "feature_kind": EVENT_FEATURES[event_kind][0],
+        "fit_method": (
+            "empirical_per_size_median_monotone_envelope_piecewise_linear_interpolation"
+        ),
+        "interpolation": "linear_between_adjacent_measured_feature_sizes",
+        "extrapolation": "forbidden",
+        "points": points,
+        "validated_feature_range": {
+            "minimum": feature_values[0],
+            "maximum": feature_values[-1],
+        },
+        "sample_ids": sorted(item["sample_id"] for item in observations),
+        "sample_count": len(observations),
+    }
+    if fitted_work_boundary is not None:
+        model["work_boundary"] = fitted_work_boundary
+    if event_kind == "PI_SLAB_FETCH" and fitted_semantics != default_semantics:
+        model["duration_semantics"] = fitted_semantics
+    return model
+
+
+def _fit_cost_model(event_kind: str, observations: list[dict[str, Any]]) -> dict[str, Any]:
+    if event_kind in TRANSFER_SURFACE_EVENTS:
+        return _fit_transfer_surface(event_kind, observations)
+    return _fit_affine_model(event_kind, observations)
 
 
 def _ratio_pair(numerator: int, denominator: int) -> dict[str, int]:
@@ -646,7 +744,7 @@ def build_cost_calibration(
     missing: dict[str, str] = {}
     for event_kind in EVENT_FEATURES:
         try:
-            models[event_kind] = _fit_affine_model(event_kind, grouped[event_kind])
+            models[event_kind] = _fit_cost_model(event_kind, grouped[event_kind])
         except CalibrationError as exc:
             missing[event_kind] = str(exc)
 
@@ -793,7 +891,7 @@ def validate_cost_calibration(
             if observation is None or observation.get("event_kind") != event_kind:
                 raise CalibrationError(f"{event_kind} model references an unrelated sample")
             selected.append(observation)
-        expected_model = _fit_affine_model(event_kind, selected)
+        expected_model = _fit_cost_model(event_kind, selected)
         if model != expected_model:
             raise CalibrationError(f"{event_kind} fitted model does not match its evidence")
         plan_work_boundary = _required_plan_work_boundaries(plan)[event_kind]

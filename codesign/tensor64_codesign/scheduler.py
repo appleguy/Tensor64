@@ -37,6 +37,10 @@ def _ceil_fraction(value: Fraction) -> int:
     return -(-value.numerator // value.denominator)
 
 
+def _floor_fraction(value: Fraction) -> int:
+    return value.numerator // value.denominator
+
+
 def _feature_value(node: dict[str, Any], feature_kind: str) -> int:
     attributes = node.get("attributes", {})
     if feature_kind == "bytes":
@@ -66,6 +70,60 @@ def _event_duration_bounds(
             f"{node['event_kind']} feature {feature} is outside the physical calibration range "
             f"[{validated_range['minimum']}, {validated_range['maximum']}]"
         )
+    if model.get("model_kind") == "piecewise_monotone_transfer_surface_v1":
+        points = model.get("points")
+        if not isinstance(points, list) or len(points) < 2:
+            raise SchedulerError(f"{node['event_kind']} transfer surface has no usable points")
+        for point in points:
+            if point["feature_value"] == feature:
+                estimate_value = Fraction(
+                    point["estimate_ticks"]["numerator"],
+                    point["estimate_ticks"]["denominator"],
+                )
+                return (
+                    point["lower_ticks"],
+                    _ceil_fraction(estimate_value),
+                    point["upper_ticks"],
+                )
+        lower_point = max(
+            (point for point in points if point["feature_value"] < feature),
+            key=lambda point: point["feature_value"],
+        )
+        upper_point = min(
+            (point for point in points if point["feature_value"] > feature),
+            key=lambda point: point["feature_value"],
+        )
+        x0 = lower_point["feature_value"]
+        x1 = upper_point["feature_value"]
+        ratio = Fraction(feature - x0, x1 - x0)
+
+        def interp(first: Fraction, second: Fraction) -> Fraction:
+            return first + (second - first) * ratio
+
+        lower_value = interp(
+            Fraction(lower_point["lower_ticks"]),
+            Fraction(upper_point["lower_ticks"]),
+        )
+        estimate_value = interp(
+            Fraction(
+                lower_point["estimate_ticks"]["numerator"],
+                lower_point["estimate_ticks"]["denominator"],
+            ),
+            Fraction(
+                upper_point["estimate_ticks"]["numerator"],
+                upper_point["estimate_ticks"]["denominator"],
+            ),
+        )
+        upper_value = interp(
+            Fraction(lower_point["upper_ticks"]),
+            Fraction(upper_point["upper_ticks"]),
+        )
+        return (
+            max(1, _floor_fraction(lower_value)),
+            max(1, _ceil_fraction(estimate_value)),
+            max(1, _ceil_fraction(upper_value)),
+        )
+
     intercept = Fraction(
         model["intercept_ticks"]["numerator"],
         model["intercept_ticks"]["denominator"],
