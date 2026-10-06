@@ -5,6 +5,7 @@ import unittest
 from f2_numerics import (
     INT16_MAX,
     INT16_MIN,
+    normalize_q15_probability_mass,
     recurrent_update_q14_q15,
     round_div_ties_positive,
     saturate_int16,
@@ -42,6 +43,18 @@ class F2NumericsTests(unittest.TestCase):
         self.assertEqual(sigmoid_q15_from_q8_8(-(9 << 8)), table[0])
         self.assertEqual(sigmoid_q15_from_q8_8(9 << 8), table[-1])
         self.assertTrue(all(a <= b for a, b in zip(table, table[1:])))
+
+
+    def test_q15_probability_mass_worked_example(self):
+        self.assertEqual(
+            normalize_q15_probability_mass((32767, 32767)),
+            (16384, 16383),
+        )
+
+    def test_q15_probability_mass_is_exact_and_fixed_tie_order(self):
+        probs = normalize_q15_probability_mass((1, 1, 1))
+        self.assertEqual(sum(probs), 32767)
+        self.assertEqual(probs, (10923, 10922, 10922))
 
     def test_recurrent_gate_bounds(self):
         with self.assertRaisesRegex(ValueError, "gate"):
