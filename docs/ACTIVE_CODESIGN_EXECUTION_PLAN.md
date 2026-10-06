@@ -17,7 +17,7 @@
 
 ## Current checkpoint
 
-At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest checkpoint from this lane is **827e844** (`codesign: generate candidate synthetic probe plans`), following the N64-native candidate library (`55686b3`), whole-model manifest/roofline foundations (`a013e6c`, `a46390b`), and schema refinements (`c0d24ef`, `dd74f4b`), based on **185a254** (`bench: add PI size alignment grid`). U01 remains active in another lane with dirty `benchmarks/n64/Makefile`, `bench.c`, extractor, and extractor-test changes; a rev4 physical capture attempt exists under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/`, but U02 is not complete until that evidence is validated-complete and retained with final provenance.
+At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest implementation checkpoints are **7149ba7** (`bench: add rev4 physical scope builder`) and **9f845ca** (`bench: split rev4 calibration into scoped captures`), with missing-contention preparation in **d3d4264** and **3ef4710** and N64-native model/probe work through **827e844**. U01 is complete and the tracked tree is clean. The monolithic rev4 physical attempt under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/` is retained as failed evidence because one SRAM record was garbled; U02 now prefers exact scoped captures and is not complete until their retained union provides validated rev4 evidence.
 
 Already-landed foundations relevant to the remaining work include:
 
@@ -28,13 +28,9 @@ Already-landed foundations relevant to the remaining work include:
 - PI destination-alignment preservation: `8f395c2`;
 - Phase-5 fixture compatibility with transfer dimensions: `e94ecc1`.
 
-The currently dirty tracked files belong to **U01** and should be treated as one active lane:
+U01 source work is now clean and pushed. Schema-17 rev4 is partitionable into five exact physical scopes to reduce SRAM telemetry corruption risk: `pi_small` (54 cost + 54 verify rows), `pi_large` (24 + 24), `sp_in` (84), `sp_out` (42), and `cpu_rsp` (51). Their union is the complete 255-row rev4 suite. Commit `9f845ca` lands the scoped suite and commit `7149ba7` adds the reproducible physical builder.
 
-- `benchmarks/n64/bench.c`
-- `benchmarks/n64/extract_hardware_telemetry.py`
-- `codesign/tests/test_benchmark_extractor.py`
-
-The dirty rev4 suite currently expands PI small-transfer/destination-alignment coverage, RSP GEMV through 768 rows / 49,152 MACs, and drained wait/invalidate through larger Falcon-relevant sizes.
+A clean `pi_large` physical candidate has been built from `7149ba7` under `dist/cost-primitives-rev4/pi_large/`; its manifest binds the source commit, ROM build ID, hashes, PI 5/7/15/1 profile, and exact expected row counts. It has not been uploaded because a known-good visible-status ROM is intentionally staged first for a console sanity reset.
 
 ## Dependency graph
 
@@ -80,7 +76,7 @@ All physical executions from U02, U05, U08, U12, and later U23 experiments share
 ## Work units
 
 ### U01 — Finalize schema-17 rev4 calibration suite
-**Status:** ACTIVE in another lane; do not collide with the dirty three-file set.
+**Status:** DONE 2026-10-06 in `9f845ca`; reproducible scoped physical builder landed in `7149ba7`.
 **Dependencies:** none.
 **Parallelism:** independent of model-manifest/training work.
 **Goal:** finish the current rev4 benchmark/extractor expansion and checkpoint it from committed source.
@@ -95,9 +91,9 @@ Current intended coverage includes:
 
 **Done when:** focused extractor tests pass, ROM builds, required native Falcon golden/regression checks pass, diff is reviewed, and the rev4 source is committed/pushed separately from later physical results.
 
-### U02 — Capture one clean physical rev4 run
-**Status:** BLOCKED on U01.
-**Dependencies:** U01.
+### U02 — Capture clean physical rev4 evidence
+**Status:** READY, console-exclusive. Prefer the five exact scoped captures over one monolithic payload; start with `pi_large` because it contains the production 221,184-byte PI point and is only 24 cost + 24 verification rows.
+**Dependencies:** U01 DONE.
 **Console:** EXCLUSIVE.
 **Goal:** obtain the canonical schema-17 rev4 physical calibration capture from committed source.
 
@@ -157,7 +153,7 @@ Use exact measured dimensions and fail closed outside them. If rev4 does not cov
 **Done when:** all candidate-required PI/SP-DMA points are in measured interpolation domains or are explicitly marked unresolved.
 
 ### U07 — Prepare missing contention experiments
-**Status:** READY; software preparation can run in parallel.
+**Status:** DONE 2026-10-06. CPU↔PI calibration plumbing landed in `d3d4264`; minimal DAG-aware experiment planning landed in `3ef4710`.
 **Dependencies:** current pairwise scheduler/policy infrastructure is already landed.
 **Goal:** design only interference experiments capable of changing a schedule/architecture decision.
 
