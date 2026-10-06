@@ -90,15 +90,13 @@ Remaining caveat: the repository correctly treats Count-to-seconds conversion as
 
 ### CPU activation quantization
 
-**Assessment: directionally useful, not yet an exact runtime-cost primitive.**
+**Assessment: rev3 physical evidence is implementation-mismatched; rev4 probe implementation now matches the default runtime path, physical rerun pending.**
 
-The benchmark:
+The historical rev3 benchmark used uncached source/group-sum storage and `source / scale` through a benchmark-local nearest-even helper. The default runtime instead reads a cached FP32 source, writes cached group sums and an activation scale, writes the RSP-facing INT16 activation through an uncached buffer, and quantizes with `inverse = 1/scale` followed by `lrintf(x * inverse)`.
 
-- uses uncached allocations for source/output;
-- divides by `scale` and applies the benchmark's custom nearest-even helper;
-- computes group sums in the same timed loop.
+Commit `8b64890` changes the cost primitive to that runtime form: the same two-pass max/quantize structure, reciprocal multiply, `lrintf`, clamp, per-group local sum, default cached/uncached ownership, and activation-scale write are now inside the timed interval. The cost-primitives ROM builds successfully with the new path.
 
-The production path historically uses a reciprocal and `lrintf(x * inverse)` on ordinary runtime buffers. Arithmetic and cache state therefore differ. Exact shape matching alone does not make the benchmark semantically identical.
+One modeling caveat remains deliberately explicit: the calibration feature named `bytes_rw` is a logical footprint proxy, not literal memory traffic. The FP32 source is scanned twice, and the scalar activation-scale write is not represented in the current feature value. That feature-definition issue should not be confused with the now-correct benchmark implementation.
 
 ### RSP GEMV chunk
 
@@ -118,11 +116,13 @@ Commit `cff0ebd` makes that meaning exclusive end-to-end: the benchmark no longe
 
 ### CPU affine epilogue
 
-**Assessment: shape-relevant but implementation-mismatched.**
+**Assessment: rev3 physical evidence is implementation-mismatched; rev4 probe implementation now mirrors the default packed/tiled runtime path, physical rerun pending.**
 
-The benchmark uses separate arrays for int32 dots, BF16 scales, and BF16 biases. The production path reconstructs packed dot halves and reads packed scale/bias metadata. Instruction mix, address streams, and cache behavior differ.
+The historical rev3 probe used separate int32-dot, BF16-scale, and BF16-bias arrays and a simple row/group loop. The default runtime instead reconstructs int32 dots from planar lo/hi 16-bit halves, reads scale+bias from packed 32-bit metadata, traverses group-major storage in 32-row tiles, and begins CPU consumption after RSP/PI-produced buffers have been invalidated from cache.
 
-The Falcon-scale 52,256-byte point should be treated as a direct exact-shape observation for that benchmark implementation, not proof that a single bytes-R/W affine law describes arbitrary epilogues.
+Commit `2192158` rewrites the cost primitive around that exact representation and traversal. The fixture now packs the same dot planes and metadata words, enters the timed loop with metadata/dots in a DMA-like cold-cache ownership state, leaves group sums and activation scale as cached CPU state, and executes the same 32-row/group-major arithmetic structure. An untiled logical reference outside the timed interval verifies every output bitwise; a mismatch marks the benchmark incomplete rather than emitting a trusted cost. Rev4 small-shape logical footprints are correspondingly corrected from 392/776 to 388/772 bytes; the 768x8 shape remains 52,256 bytes.
+
+The staged checkpoint passed 33 extractor tests and 10 Phase-4 tests in an index-only tree and independently built the N64 cost-primitives ROM. The old 52,256-byte rev3 physical point remains evidence for the old synthetic implementation until rev4 is run on hardware; it should not be silently relabeled as a measurement of the new runtime-form probe.
 
 ### Evidence
 
@@ -144,7 +144,7 @@ PI frontier:
 - **RSP GEMV is demonstrably state-dependent.** The same 2,048-MAC shape measured about 2,893 ticks on its first rev3 sample and ~1,462–1,466 ticks on the next two. A scalar `macs -> ticks` law cannot explain that without an explicit cold/warm state or equivalent cause. Kernel command size also maps onto discrete 32-row DMEM chunks.
 - **Small SP DMA is startup/queue dominated in the current measurements.** Median activation DMA is ~725 ticks at 128 B and ~768 ticks at 512 B; weight DMA is ~761, ~843, and ~858 ticks at 256/512/1024 B. Sample spread is large relative to the incremental size cost. This supports a substantial fixed/state-dependent component, but the current sweep is too sparse to identify alignment or DMEM-placement penalties separately.
 - **CPU cache/coherency is categorically state-dependent by construction.** Cached versus uncached aliases, writeback/invalidate direction, working-set size, and whether the producer has already drained change the physical operation being measured. The mixed `CPU_RSP_WAIT_AND_INVALIDATE` family is a concrete example, not merely a theoretical concern.
-- **Epilogues/quantization require implementation features, not only bytes R/W.** The physical benchmark and production paths use different arithmetic/packing/cache behavior, so fitting both with one `bytes_rw` feature would conflate distinct instruction and memory-access streams.
+- **Epilogues/quantization require implementation features, not only bytes R/W.** Rev4 now fixes the benchmark/runtime implementation mismatch, but a single scalar `bytes_rw` feature still cannot by itself encode two-pass quantization traffic, cached/uncached ownership, packed-layout traversal, or cold/warm cache state. Rev3 measurements remain tied to their older implementations.
 
 ### Simulator consequence
 
@@ -286,9 +286,9 @@ The physical ladder should provide cost surfaces that make these choices measura
 
 ## 8. Are CPU quantization and epilogue costs modeled faithfully, and can they move to a better execution form?
 
-**Status: Partial.**
+**Status: Partial; production-form baseline probes implemented, fresh physical baseline still pending.**
 
-The current cost primitives are not faithful enough to decide this. Before considering CPU-vs-RSP relocation, benchmark the exact production data representation and cache state, then compare alternative implementations under identical numerical contracts.
+The rev4 benchmark now has faithful default-runtime forms for activation quantization (`8b64890`) and CPU affine epilogue (`2192158`). That closes the implementation/layout/cache-state prerequisite for a meaningful CPU baseline. It does **not** yet answer whether the CPU is the best owner, because the corrected probes have not been rerun on physical hardware and alternative execution forms have not been compared under a common numerical contract.
 
 Generalized experiments should include:
 
@@ -347,7 +347,7 @@ This comparison should remain explicitly qualified by the repository's current c
 
 1. **DONE 2026-10-06:** enforce mutually exclusive physical primitive work boundaries in calibration; mismatched composite evidence is excluded and leaves the model incomplete (`3c36e81`).
 2. **DONE 2026-10-06:** remove pending RSP execution from `CPU_RSP_WAIT_AND_INVALIDATE`; it now exclusively means drained barrier + cache invalidation (`cff0ebd`). Fresh rev4 physical timing remains to be collected.
-3. Add exact production-form CPU quantization and epilogue physical probes.
+3. **DONE 2026-10-06:** implement production-form CPU quantization and packed/tiled affine-epilogue probes (`8b64890`, `2192158`). Fresh rev4 physical measurements are still required before replacing rev3 calibration data.
 4. Replace boolean RDRAM contention locks with calibrated overlap/interference models.
 5. Build piecewise/alignment-aware PI and SP-DMA calibration surfaces.
 6. Isolate RSP compute-only throughput and tile/tail behavior.
@@ -365,6 +365,8 @@ This comparison should remain explicitly qualified by the repository's current c
 - Closed the calibration contract gap in `3c36e81`: present plan primitives require explicit work boundaries and only exact-boundary observations can fit them; composite evidence is retained but excluded from incompatible node fits.
 - Source-confirmed mixed historical semantics in `CPU_RSP_WAIT_AND_INVALIDATE`; deeper DAG inspection showed pending execution belongs upstream rather than in a second CPU cost primitive.
 - Closed the semantic split in `cff0ebd`: all benchmark sizes now measure only drained barrier + invalidate, and pending wait boundaries are rejected by extractor/calibration contracts. 43 relevant tests passed and the cost-primitives ROM built successfully; new physical rev4 timing is still pending.
+- Closed the CPU-probe implementation mismatch: `8b64890` makes activation quantization match the default runtime arithmetic/ownership, and `2192158` makes the affine epilogue use runtime planar-dot packing, packed BF16 metadata, 32-row traversal, DMA-like cache state, and an independent correctness oracle. The staged epilogue checkpoint passed 33 extractor + 10 Phase-4 tests and built the N64 ROM; physical rev4 data remains pending.
+- Recorded that quantization `bytes_rw` is still a logical feature proxy rather than literal traffic, because the source is scanned twice and the scalar scale write is outside the current feature accounting.
 - Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
 - Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly, CPU-RDRAM+SP is nearly additive, and CPU+RSP partially overlaps.
 - Source-confirmed that the current Timeloop/mapping path is layout-aware but fixes Falcon group-64/T64F packing and primarily searches command-row tiling rather than general layout space.
