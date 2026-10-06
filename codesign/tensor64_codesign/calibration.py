@@ -1081,27 +1081,35 @@ def validate_cost_calibration(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", required=True, help="Tensor64 Chakra plan JSON")
-    parser.add_argument("--records", required=True, help="normalized measurement JSONL")
+    parser.add_argument(
+        "--records",
+        required=True,
+        action="append",
+        help="normalized measurement JSONL; repeat for scoped capture unions",
+    )
     parser.add_argument("--output", required=True, help="cost calibration JSON output")
     args = parser.parse_args(argv)
 
     plan = load_json(args.plan)
     records = []
-    with Path(args.records).open(encoding="utf-8") as source:
-        for line_number, line in enumerate(source, start=1):
-            if not line.strip():
-                continue
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise CalibrationError(
-                    f"invalid normalized JSONL at line {line_number}: {exc}"
-                ) from exc
-            if not isinstance(record, dict):
-                raise CalibrationError(
-                    f"normalized JSONL line {line_number} must contain an object"
-                )
-            records.append(record)
+    for records_path in args.records:
+        with Path(records_path).open(encoding="utf-8") as source:
+            for line_number, line in enumerate(source, start=1):
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise CalibrationError(
+                        f"{records_path}: invalid normalized JSONL at line "
+                        f"{line_number}: {exc}"
+                    ) from exc
+                if not isinstance(record, dict):
+                    raise CalibrationError(
+                        f"{records_path}: normalized JSONL line {line_number} "
+                        "must contain an object"
+                    )
+                records.append(record)
 
     calibration = build_cost_calibration(plan=plan, records=records)
     output = Path(args.output)
