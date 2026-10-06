@@ -1,0 +1,7 @@
+$ '/Volumes/NVM/AI Coding Projects/Tensor64/dist/summercart64_payload/host-tools/sc64deployer' download save benchmarks/n64/results/physical-sc64/20261006-004342--0700-pi-frontier-verified-f5852ae-self-contained/telemetry.sav
+exit=0
+
+--- stdout ---
+Downloading save [telemetry.sav]... done
+
+--- stderr ---

@@ -168,9 +168,28 @@ No. The current scheduler deliberately uses conservative exclusivity for the sha
 
 That representation answers “can these resources contend?” but not “how much does each slow down when they overlap?”
 
+### Existing physical evidence already disproves one universal overlap rule
+
+The complete schema-16 overlap capture at
+
+`benchmarks/n64/results/physical-sc64/20261005-211645--0700-resource-overlap-schema16-rev2-final-autorun-pi5-7-15-1/`
+
+shows qualitatively different regimes. Using medians from the five samples at each level:
+
+| Pair | Shape | Isolated-sum ticks | Combined wall ticks | Combined / isolated sum | Interpretation |
+|---|---:|---:|---:|---:|---|
+| CPU RDRAM + SP DMA | 8 KiB CPU + 4 KiB SP | 34,023 | 33,974 | 0.999 | almost serialized |
+| CPU RDRAM + SP DMA | 64 KiB CPU + 16 KiB SP | 253,728 | 254,083 | 1.001 | almost serialized |
+| CPU RDRAM + SP DMA | 256 KiB CPU + 32 KiB SP | 982,178 | 984,842 | 1.003 | almost serialized |
+| PI + SP DMA | 4 KiB + 4 KiB | 18,937 | 16,305 | 0.861 | substantial overlap; wall ~= PI alone |
+| PI + SP DMA | 16 KiB + 16 KiB | 70,402 | 64,708 | 0.919 | substantial overlap; wall ~= PI alone |
+| CPU work + RSP | benchmark pair | 390,000 | 330,891 | 0.848 | partial overlap |
+
+For PI+SP, combined wall time is within about 0.02% of the isolated PI time at 4 KiB and 0.01% at 16 KiB, while the SP drain slows only about 1–2%. By contrast, the tested CPU-RDRAM stream and SP DMA are effectively additive. A single binary contention lock therefore loses exactly the distinction the simulator needs to choose between execution forms.
+
 ### Implication
 
-The scheduler is conservative in one sense, but not physically faithful. It can reject schedules that would actually be faster, and it cannot predict which architecture is best when architecture choices change the mix of CPU, PI, and SP-DMA pressure.
+The scheduler is conservative in one sense, but not physically faithful. It can reject schedules that would actually be faster, and it cannot predict which architecture is best when architecture choices change the mix of CPU, PI, and SP-DMA pressure. The physical data suggests the correct abstraction is pair/shape-specific interference, not either “always overlaps” or “always serializes.”
 
 ### Required replacement
 
@@ -321,5 +340,6 @@ For the historical Falcon dense stream, PI alone already produced a several-seco
 - Source-confirmed RSP/SP-DMA composite-cost double counting.
 - Source-confirmed mixed semantics in `CPU_RSP_WAIT_AND_INVALIDATE`.
 - Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
+- Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly, CPU-RDRAM+SP is nearly additive, and CPU+RSP partially overlaps.
 - Recorded direct physical rev3 primitive evidence and canonical PI-frontier evidence.
 - Reframed Falcon-only scheduling questions into reusable N64 co-design questions, consistent with the current program status.

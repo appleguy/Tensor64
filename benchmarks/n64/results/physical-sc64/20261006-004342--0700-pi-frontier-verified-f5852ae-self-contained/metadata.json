@@ -1,0 +1,113 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/private/tmp/t64-frontier-f5852ae/PI-Frontier-Constrained-PI5-7-15-1.elf",
+      "retained_path": "elf.elf",
+      "retained_sha256": "758cb3e376adbc2f59091c6d8313562f04344e2a9f38fb6532345726ab859cff",
+      "retained_size": 810216,
+      "sha256": "758cb3e376adbc2f59091c6d8313562f04344e2a9f38fb6532345726ab859cff",
+      "size": 810216
+    },
+    "rom": {
+      "exists": true,
+      "path": "/private/tmp/t64-frontier-f5852ae/PI-Frontier-Constrained-PI5-7-15-1.z64",
+      "retained_path": "rom.z64",
+      "retained_sha256": "99688dba7e071260313a0d022f405c9a486f060d94020928f915e3d17c7b64e8",
+      "retained_size": 4440064,
+      "sha256": "99688dba7e071260313a0d022f405c9a486f060d94020928f915e3d17c7b64e8",
+      "size": 4440064
+    }
+  },
+  "build_flags": "MODEL_HARDWARE_TELEMETRY=1 MODEL_PI_CALIBRATION=1 PI_CALIBRATION_QUIET=1 PI_CALIBRATION_STRESS=3 PI_FRONTIER_MIN_PWD=7 PI_FRONTIER_MIN_PGS=15 PI_FRONTIER_MIN_RLS=1 PI_FRONTIER_MIN_IMPROVEMENT_PPM=1000 SC64_DEV_RELAUNCH=1 BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1 ROM_BUILD_ID=t64rom1:f5852ae8d43fbb5408847e99",
+  "capture_state": "archived",
+  "captured_at": "2026-10-06T00:44:00.103044-07:00",
+  "commands": {
+    "extractor": {
+      "exit": 0
+    },
+    "git-diff-stat": {
+      "exit": 0
+    },
+    "git-head": {
+      "exit": 0
+    },
+    "git-status": {
+      "exit": 0
+    },
+    "host-sw-vers": {
+      "exit": 0
+    },
+    "host-uname": {
+      "exit": 0
+    },
+    "sc64-download-save": {
+      "exit": 0
+    },
+    "sc64-info-before": {
+      "exit": 0
+    },
+    "sc64-list": {
+      "exit": 0
+    },
+    "sc64deployer-version": {
+      "exit": 0
+    }
+  },
+  "console_revision": "unknown",
+  "crash_symbolization": null,
+  "environment_files": [
+    "sc64-list.txt",
+    "sc64-info-before.txt",
+    "sc64deployer-version.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "git-diff-stat.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-info-after.txt"
+  ],
+  "expansion_pak": "yes",
+  "failure_stage": null,
+  "git_dirty": true,
+  "git_head": "05c53690ddc6b6086f036f3227f0790de3b8ca6c",
+  "label": "pi-frontier-verified-f5852ae-self-contained",
+  "notes": "Canonical verified-ID physical constrained PI frontier. Exact clean ROM built at f5852ae8d43fbb5408847e99a78b213ea787f95c; embedded ROM/telemetry ID t64rom1:f5852ae8d43fbb5408847e99; ROM SHA-256 99688dba7e071260313a0d022f405c9a486f060d94020928f915e3d17c7b64e8; exact ROM semantic-completion qualified in Ares; physical paths 1-6 and 100 all clean; final DONE seq=87; selected 5/7/15/1.",
+  "payload_files": [
+    "telemetry.sav",
+    "telemetry.txt",
+    "sc64-download-save.txt",
+    "extractor.txt"
+  ],
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "expected_size": 32768,
+    "path": "telemetry.sav",
+    "sha256": "c22d94c24523039b12f7ff4274d75d6d5e4538069b629cfbad70a26f0876ba6d",
+    "size": 32768,
+    "validation": "exact"
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "repository_provenance": {
+    "git_head_exit": 0,
+    "git_status_exit": 0,
+    "valid": true
+  },
+  "rom_telemetry_association": {
+    "method": "embedded-rom-build-id-v1",
+    "rom_build_id": "t64rom1:f5852ae8d43fbb5408847e99",
+    "rom_supplied": true,
+    "status": "verified",
+    "verified": true
+  },
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "partial": false,
+    "path": "telemetry.txt",
+    "salvage_only": false,
+    "validated": true,
+    "validation": "validated-complete"
+  }
+}

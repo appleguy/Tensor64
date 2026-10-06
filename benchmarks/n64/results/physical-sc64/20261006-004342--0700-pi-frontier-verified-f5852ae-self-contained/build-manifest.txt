@@ -1,0 +1,18 @@
+Tensor64 constrained physical PI frontier build
+git_head=f5852ae8d43fbb5408847e99a78b213ea787f95c
+working_tree_tracked_dirty=0
+expected_schema=7
+kind=pi_frontier
+rom_build_id=t64rom1:f5852ae8d43fbb5408847e99
+pi_calibration_stress=3
+pi_frontier_min_pwd=7
+pi_frontier_min_pgs=15
+pi_frontier_min_rls=1
+pi_frontier_min_improvement_ppm=1000
+boot_and_restore_pi=5/7/15/1
+research_constraint_canaries=enabled
+sc64_dev_relaunch=1 (AUX control only; no host AUX traffic during timed measurements)
+rom_header=801f0705
+rom_sha256=99688dba7e071260313a0d022f405c9a486f060d94020928f915e3d17c7b64e8
+elf_sha256=758cb3e376adbc2f59091c6d8313562f04344e2a9f38fb6532345726ab859cff
+console_upload_performed=0
