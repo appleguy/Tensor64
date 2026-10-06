@@ -103,6 +103,22 @@ class CalibrationFitPolicyTests(unittest.TestCase):
         self.assertGreater(model["intercept_ticks"]["numerator"], 0)
         self.assertGreaterEqual(model["uncertainty_ticks"], 1)
 
+    def test_mixed_work_boundaries_cannot_be_fit_as_one_primitive(self):
+        rows = []
+        for index, (feature, ticks, boundary) in enumerate((
+            (64, 1500, "pending_rsp_wait_plus_invalidate"),
+            (64, 1510, "pending_rsp_wait_plus_invalidate"),
+            (128, 2200, "pending_rsp_wait_plus_invalidate"),
+            (24576, 6600, "drained_rsp_wait_plus_invalidate"),
+        )):
+            row = self._observation(
+                "CPU_RSP_WAIT_AND_INVALIDATE", feature, ticks, index
+            )
+            row["work_boundary"] = boundary
+            rows.append(row)
+        with self.assertRaisesRegex(CalibrationError, "incompatible work boundaries"):
+            _fit_affine_model("CPU_RSP_WAIT_AND_INVALIDATE", rows)
+
 
 class SchedulerTests(unittest.TestCase):
     def test_scheduler_overlaps_weight_prefetch_with_rsp_and_honors_buffer_edges(self):
@@ -157,6 +173,7 @@ class SchedulerTests(unittest.TestCase):
                 "event_kind": "RSP_GEMV_CHUNK",
                 "feature_kind": "macs",
                 "duration_semantics": "rsp_submit_to_observed_drain",
+                "work_boundary": "gemv_command_including_internal_sp_dma",
                 "kernel_id": stable_id("kernel", "rsp_i4_test"),
             },
             "measurements": {
@@ -173,6 +190,10 @@ class SchedulerTests(unittest.TestCase):
         observation = observation_from_measurement(record)
         self.assertEqual(observation["event_kind"], "RSP_GEMV_CHUNK")
         self.assertEqual(observation["kernel_id"], record["raw_fields"]["kernel_id"])
+        self.assertEqual(
+            observation["work_boundary"],
+            "gemv_command_including_internal_sp_dma",
+        )
         for field in (
             "model_revision_id", "layout_id", "candidate_id", "mapping_id", "plan_node_id"
         ):
@@ -247,6 +268,7 @@ class SchedulerTests(unittest.TestCase):
                     "event_kind": event_kind,
                     "feature_kind": feature_kind,
                     "duration_semantics": duration_semantics,
+                    "work_boundary": attrs["tensor64.work_boundary"],
                 }
                 if event_kind == "RSP_GEMV_CHUNK":
                     raw["kernel_id"] = plan["lineage"]["kernel_id"]
@@ -277,6 +299,20 @@ class SchedulerTests(unittest.TestCase):
         calibration = build_cost_calibration(plan=plan, records=records)
         self.assertEqual(calibration["status"], "calibrated")
         validate_cost_calibration(calibration, plan=plan)
+
+        boundary_mismatch = copy.deepcopy(calibration)
+        rsp_observations = [
+            item for item in boundary_mismatch["observations"]
+            if item["event_kind"] == "RSP_GEMV_CHUNK"
+        ]
+        for item in rsp_observations:
+            item["work_boundary"] = "gemv_command_including_internal_sp_dma"
+        boundary_mismatch["models"]["RSP_GEMV_CHUNK"] = _fit_affine_model(
+            "RSP_GEMV_CHUNK", rsp_observations
+        )
+        with self.assertRaisesRegex(CalibrationError, "work boundary does not match"):
+            validate_cost_calibration(boundary_mismatch, plan=plan)
+
         prediction = predict_plan(plan, calibration)
         self.assertEqual(prediction["prediction_status"], "provisional_physical_cost_prediction")
         self.assertEqual(prediction["source_kind"], "physical_calibration")

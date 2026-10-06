@@ -334,6 +334,7 @@ class _PlanBuilder:
             outputs=_single_io(pi_tensor_id, [self.contract["slab_bytes"]], "bytes"),
             extra_attrs={
                 "contention_group": self.rdram_contention_group,
+                "work_boundary": "pi_dma_to_rdram",
                 "slab_count": self.contract["slab_count"],
                 "slab_rows": self.contract["slab_rows"],
                 "deployed_parameter_bytes": self.contract["deployed_parameter_bytes"],
@@ -367,6 +368,7 @@ class _PlanBuilder:
             },
             extra_attrs={
                 "contention_group": self.rdram_contention_group,
+                "work_boundary": "cpu_quantize_and_group_sum",
                 "activation_semantics": self.contract["semantic_quantization"]["activations"],
                 "activation_q16_bytes": self.contract["activation_q16_bytes"],
                 "activation_group_sum_i32_bytes": self.contract["activation_group_sum_i32_bytes"],
@@ -403,6 +405,7 @@ class _PlanBuilder:
                     outputs=_single_io(activation_group_id, [group_size], "int16"),
                     extra_attrs={
                         "contention_group": self.rdram_contention_group,
+                        "work_boundary": "sp_dma_transfer",
                         "group_index": group,
                         "command_index": command_index,
                         "command_rows": self.command_rows,
@@ -438,6 +441,7 @@ class _PlanBuilder:
                     outputs=_single_io(first_weight_id, [self.resident_rows, group_size], "uint4_group_affine"),
                     extra_attrs={
                         "contention_group": self.rdram_contention_group,
+                        "work_boundary": "sp_dma_transfer",
                         "group_index": group,
                         "command_index": command_index,
                         "resident_chunk_index": 0,
@@ -473,6 +477,7 @@ class _PlanBuilder:
                             outputs=_single_io(next_weight_id, [self.resident_rows, group_size], "uint4_group_affine"),
                             extra_attrs={
                                 "contention_group": self.rdram_contention_group,
+                                "work_boundary": "sp_dma_transfer",
                                 "group_index": group,
                                 "command_index": command_index,
                                 "resident_chunk_index": chunk_index + 1,
@@ -506,6 +511,7 @@ class _PlanBuilder:
                         },
                         outputs=_single_io(dot_tensor_id, [self.resident_rows], "int32"),
                         extra_attrs={
+                            "work_boundary": "rsp_vector_dot_compute_only",
                             "group_index": group,
                             "command_index": command_index,
                             "command_rows": self.command_rows,
@@ -538,6 +544,7 @@ class _PlanBuilder:
                         outputs=_single_io(dot_tensor_id, [self.resident_rows], "int32"),
                         extra_attrs={
                             "contention_group": self.rdram_contention_group,
+                            "work_boundary": "sp_dma_transfer",
                             "group_index": group,
                             "command_index": command_index,
                             "resident_chunk_index": chunk_index,
@@ -570,6 +577,7 @@ class _PlanBuilder:
             outputs=_single_io(group_dot_aggregate_id, [groups, rows], "int32"),
             extra_attrs={
                 "contention_group": self.rdram_contention_group,
+                "work_boundary": "drained_rsp_wait_plus_invalidate",
                 "rsp_command_count": self.command_count,
                 "completion_barrier": True,
             },
@@ -603,6 +611,7 @@ class _PlanBuilder:
             outputs=_single_io(output_fp32_id, [rows], "float32"),
             extra_attrs={
                 "contention_group": self.rdram_contention_group,
+                "work_boundary": "cpu_affine_epilogue",
                 "metadata_semantics": self.contract["semantic_quantization"]["weights"],
                 "epilogue_semantics": self.contract["semantic_quantization"]["epilogue"],
             },
