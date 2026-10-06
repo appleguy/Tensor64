@@ -1,0 +1,325 @@
+# Original Tensor64 co-design audit — living answer
+
+**Status date:** 2026-10-06
+**Purpose:** systematically answer the source-driven co-design questions that opened the 2026-10-06 audit thread, while preserving the current Tensor64 priority: physical N64/SummerCart64 characterization, reusable simulator fidelity, N64-native architecture search, and training/evaluation.
+
+This document is a **living answer**. Update it when source inspection, physical runs, simulator validation, or training results materially change a conclusion. Do not silently replace older conclusions: note what changed and why.
+
+The opening audit was framed around Falcon-H1-90M and asked, in effect:
+
+> Given everything Tensor64 knows about the physical Nintendo 64, what is still missing from the co-design system that prevents it from discovering and executing the fastest schedule the hardware can support?
+
+Falcon-specific latency optimization is now paused. The questions remain valuable because they expose whether the simulator faithfully represents the machine. Findings below should therefore be generalized whenever possible rather than turned into Falcon-only optimization work.
+
+## Status key
+
+- **Confirmed:** source and/or physical evidence is strong enough to act on.
+- **Partial:** material evidence exists, but important uncertainty remains.
+- **Open:** not yet answered well enough to drive architecture decisions.
+
+## Executive answer so far
+
+The co-design system is already useful as a structured projection model, but it is **not yet a trustworthy architecture-selection simulator**. Four high-confidence problems currently dominate:
+
+1. **Composite primitive double-counting:** the calibrated `RSP_GEMV_CHUNK` cost includes internal SP DMA, while the execution DAG also charges separate activation, weight, and output SP-DMA nodes.
+2. **Mixed primitive semantics:** `CPU_RSP_WAIT_AND_INVALIDATE` combines samples with pending RSP execution and samples measured after the RSP queue was already drained.
+3. **Over-conservative contention semantics:** CPU, PI DMA, and SP DMA nodes sharing the RDRAM contention group are modeled with an exclusive lock, so interference is represented as serialization rather than measured partial overlap.
+4. **Shape/implementation mismatch in CPU calibration:** the activation-quantization and affine-epilogue benchmark implementations are not exact replicas of the production paths they are used to estimate.
+
+Separately, the physical PI frontier is now strong evidence for a model-level cartridge-traffic roofline. The clean constrained frontier selected PI timing `LAT=5, PWD=7, PGS=15, RLS=1`, with sustained burn-ins around **11.982 MB/s decimal**. Any candidate architecture whose required cartridge traffic is known can therefore be rejected or bounded before full implementation.
+
+## 1. Does the simulator model real physical operations, or abstractions that accidentally double-count / omit work?
+
+**Status: Confirmed defect; broader audit still in progress.**
+
+### Current answer
+
+The current projection execution graph contains at least one concrete semantic double-count.
+
+`codesign/tensor64_codesign/chakra_plan.py` emits separate nodes for:
+
+- `SP_DMA_ACTIVATION_TO_DMEM`;
+- `SP_DMA_WEIGHT_TO_DMEM`;
+- `RSP_GEMV_CHUNK`;
+- `SP_DMA_GROUP_DOT_TO_RDRAM`.
+
+However, the physical cost benchmark for `RSP_GEMV_CHUNK` calls `gemv_i4v_submit(...)`, waits for completion, and explicitly labels its work boundary:
+
+`gemv_command_including_internal_sp_dma`.
+
+The corresponding RSP microcode in `benchmarks/n64/rsp/rsp_gemv_i4v.S` performs activation DMA-in, weight DMA-in/prefetch, output DMA-out, and internal DMA waits itself.
+
+Therefore the current calibrated projection can charge the same SP-DMA work both inside the RSP command timing and again as separate SP-DMA nodes.
+
+### Implication
+
+Before using projection-level predicted makespan as a hardware truth, primitive boundaries must be made mutually exclusive. Two valid directions are possible:
+
+- calibrate an **end-to-end RSP command** primitive and remove the internal SP-DMA nodes from the cost sum while retaining them only as dependency/resource annotations; or
+- calibrate **compute-only RSP work** separately from explicit SP-DMA primitives.
+
+The second form is more reusable for architecture search, but requires a benchmark that isolates vector compute from DMA.
+
+### Evidence
+
+- `codesign/tensor64_codesign/chakra_plan.py`: explicit SP-DMA and RSP compute nodes.
+- `benchmarks/n64/bench.c`: `RSP_GEMV_CHUNK` physical timing boundary is `gemv_command_including_internal_sp_dma`.
+- `benchmarks/n64/rsp/rsp_gemv_i4v.S`: activation, weight, and output DMA are implemented inside the command.
+
+### Next work
+
+Audit every calibrated event kind against its physical benchmark body and runtime implementation, and classify it as atomic, composite, or resource annotation. Add a machine-checkable primitive-semantics manifest so composition cannot double-charge nested work.
+
+## 2. Are the direct-cost primitives valid measurements of the runtime operations they claim to represent?
+
+**Status: Partial; PI is strong, several CPU/RSP primitives need correction or narrower claims.**
+
+### PI slab fetch
+
+**Assessment: high confidence within the measured transfer regime.**
+
+The rev3 physical cost run includes checksums, guard bytes, raw counters, source-boundary-safe chunking, and sizes through 262,144 bytes. The 221,184-byte point is directly measured and repeatable.
+
+The independent PI frontier further establishes a clean constrained profile at `5/7/15/1`, with multiple long/random burn-ins around 11.982 MB/s decimal.
+
+Remaining caveat: the repository correctly treats Count-to-seconds conversion as nominal until external clock calibration is established. Raw Count ticks remain the primary evidence.
+
+### CPU activation quantization
+
+**Assessment: directionally useful, not yet an exact runtime-cost primitive.**
+
+The benchmark:
+
+- uses uncached allocations for source/output;
+- divides by `scale` and applies the benchmark's custom nearest-even helper;
+- computes group sums in the same timed loop.
+
+The production path historically uses a reciprocal and `lrintf(x * inverse)` on ordinary runtime buffers. Arithmetic and cache state therefore differ. Exact shape matching alone does not make the benchmark semantically identical.
+
+### RSP GEMV chunk
+
+**Assessment: physically real command timing, but not a compute-only primitive.**
+
+The measured command includes internal SP DMA. The first 2,048-MAC sample in the rev3 run is also a large outlier (~2,893 ticks versus ~1,462 and ~1,466 ticks for the next two samples), so a two-size affine fit is fragile without an explicit warm/cold-state model.
+
+### CPU RSP wait + invalidate
+
+**Assessment: invalid as one homogeneous affine event family.**
+
+Small 64/128-byte samples are measured immediately after submitting a real RSP GEMV and therefore include remaining RSP command execution plus invalidation.
+
+The 24,576-byte Falcon-scale sample calls `rspq_wait()` before the timed region, then times another drained `rspq_wait()` plus cache invalidation. It is therefore principally a barrier/invalidation cost.
+
+These are different physical operations and should not share one fitted event kind.
+
+### CPU affine epilogue
+
+**Assessment: shape-relevant but implementation-mismatched.**
+
+The benchmark uses separate arrays for int32 dots, BF16 scales, and BF16 biases. The production path reconstructs packed dot halves and reads packed scale/bias metadata. Instruction mix, address streams, and cache behavior differ.
+
+The Falcon-scale 52,256-byte point should be treated as a direct exact-shape observation for that benchmark implementation, not proof that a single bytes-R/W affine law describes arbitrary epilogues.
+
+### Evidence
+
+Primary physical run:
+
+`benchmarks/n64/results/physical-sc64/20261005-2232--0700-cost-primitives-schema17-rev3-post-reset/telemetry.txt`
+
+PI frontier:
+
+`benchmarks/n64/results/physical-sc64/20261005-232652--0700-pi-frontier-canonical-b0f3b3f-self-contained/`
+
+## 3. Which costs are nonlinear, alignment-sensitive, state-dependent, or otherwise poorly represented by a single affine fit?
+
+**Status: Partial.**
+
+### Confirmed / strongly indicated nonlinearities
+
+- **PI:** transfer setup, 64 KiB source splitting, SC64 source-row/address-decode boundaries, and timing-register choice are discrete effects. Large sustained transfers are close to a stable byte-rate ceiling, but small transfers and boundary crossings should be modeled piecewise.
+- **RSP GEMV:** cold/first-sample behavior differs materially from subsequent samples in the rev3 32-row case. Kernel command size also maps onto discrete DMEM tile/chunk counts.
+- **SP DMA:** startup cost, 8-byte granularity/alignment, DMEM placement, and overlap with RSP execution imply a piecewise rather than universal bytes-only model.
+- **CPU cache/coherency:** cached versus uncached aliases, working-set transitions, writeback/invalidate direction, and whether the producer has already drained are categorical state variables.
+- **Epilogues/quantization:** instruction mix and data representation matter; bytes read/written alone is not a sufficient feature across different implementations.
+
+### Simulator consequence
+
+`calibration.py` currently fits a nonnegative affine model over each event's measured feature interval and refuses extrapolation outside that interval. That is a good safety property, but it does not solve feature misspecification inside the interval.
+
+The next calibration model should support exact-shape observations and piecewise/categorical regimes instead of forcing every event into one scalar feature.
+
+### Next work
+
+Construct held-out sweeps specifically designed to detect breakpoints: transfer size, alignment, 2 KiB/64 KiB crossings, DMEM tile count, cache working set, and cold/warm command state.
+
+## 4. Does the scheduler model overlap and shared-resource interference realistically?
+
+**Status: Confirmed limitation.**
+
+### Current answer
+
+No. The current scheduler deliberately uses conservative exclusivity for the shared RDRAM service group.
+
+`timeloop_adapter.py` requires exactly one contention group covering `cpu`, `sp_dma`, and `pi_dma`.
+
+`chakra_plan.py` attaches that group to PI transfers, CPU quantization, explicit SP DMA, CPU wait/invalidation, and CPU epilogue nodes.
+
+`scheduler.py::_node_locks()` converts the contention-group identifier into an exclusive lock. Two tasks that share the group cannot overlap at all, even if the physical machine can make partial concurrent progress.
+
+That representation answers “can these resources contend?” but not “how much does each slow down when they overlap?”
+
+### Implication
+
+The scheduler is conservative in one sense, but not physically faithful. It can reject schedules that would actually be faster, and it cannot predict which architecture is best when architecture choices change the mix of CPU, PI, and SP-DMA pressure.
+
+### Required replacement
+
+Calibrate interference surfaces or slowdown factors for at least:
+
+- CPU RDRAM stream + SP DMA;
+- PI + SP DMA;
+- PI + CPU;
+- CPU + RSP compute with low/high RDRAM intensity;
+- multi-resource combinations representative of model motifs.
+
+The existing physical benchmark ladder already contains pairwise contention probes and should be extended into quantitative interference models rather than boolean locks.
+
+## 5. Are there materially better schedules than the current Falcon/projection schedule?
+
+**Status: Open as a Falcon-specific optimization question; active only in generalized form.**
+
+The current program should not spend time discovering a faster Falcon-only schedule. The generalized question is instead:
+
+> Which execution forms repeatedly win across candidate N64-native model geometries?
+
+The simulator must first correct primitive boundaries and overlap semantics; otherwise schedule search risks optimizing modeling artifacts.
+
+Useful generalized schedule dimensions include:
+
+- cartridge prefetch distance and slab size;
+- CPU/RSP ownership boundaries;
+- double-buffer depth;
+- SP-DMA ordering;
+- batching / multi-position weight reuse;
+- recurrent-state residency;
+- vocabulary-head placement and access strategy;
+- conditional/random versus sequential weight fetch.
+
+## 6. What are the real PI / SummerCart64 limits, and how should they constrain model architecture?
+
+**Status: Partial, with a strong sustained-throughput result.**
+
+### Current answer
+
+For the tested console/cart and constrained frontier, `LAT=5, PWD=7, PGS=15, RLS=1` survived the canonical clean run and neighborhood/random burn-ins. Sustained measured service is approximately **11.982 MB/s decimal** at the stored nominal Count rate.
+
+This is already architecture-changing evidence: cartridge bytes per generated token must be a first-class model metric.
+
+For the historical dense Falcon stream, the deployed payload was about 51.24 MB/token, implying a PI-service floor of roughly 4.28 s/token at this sustained ceiling. This historical bound is useful only as a calibration example; new N64-native architectures should be designed to reduce required bytes/token through smaller active parameter sets, reuse, sharing, recurrence, conditional access, or other structural choices.
+
+### Still open
+
+- exact small-transfer and alignment curves;
+- SC64 2 KiB source-row behavior;
+- 64 KiB decode/boundary cases;
+- random-access penalties at model-relevant request sizes;
+- simultaneous PI/RDRAM/CPU/SP-DMA interference;
+- long-term reliability margin and environmental sensitivity;
+- external Count-rate calibration.
+
+## 7. Are tensor packing and memory layout modeled as genuine optimization variables?
+
+**Status: Partial / open.**
+
+The current projection tooling carries explicit layout identifiers and computes bytes, grouping, RSP DMEM allocation, and RDRAM working-set constraints. That is useful infrastructure.
+
+It does not yet constitute a general layout search model. The simulator still needs first-class support for architecture-dependent choices such as:
+
+- metadata packing;
+- group size;
+- row/column ordering;
+- cartridge slab boundaries;
+- source alignment and 2 KiB/64 KiB crossing avoidance;
+- DMEM tile geometry;
+- interleaving scale/bias/state with weights;
+- cached versus uncached CPU views;
+- buffer lifetime/reuse.
+
+The physical ladder should provide cost surfaces that make these choices measurable rather than heuristic.
+
+## 8. Are CPU quantization and epilogue costs modeled faithfully, and can they move to a better execution form?
+
+**Status: Partial.**
+
+The current cost primitives are not faithful enough to decide this. Before considering CPU-vs-RSP relocation, benchmark the exact production data representation and cache state, then compare alternative implementations under identical numerical contracts.
+
+Generalized experiments should include:
+
+- exact packed-metadata CPU epilogue;
+- cached and uncached source variants;
+- fixed-point / BF16 / integer accumulation forms where a candidate model permits them;
+- fused RSP epilogue shapes;
+- quantization fused with preceding normalization/mixer work where possible;
+- cost per output element and per group, not only bytes R/W.
+
+For new architectures, “bit exact to Falcon” is not a requirement; each candidate should define its own numerical contract and quality tolerance.
+
+## 9. Is the RSP kernel close to the machine's useful limit, and what kernel shapes should the architecture target?
+
+**Status: Open / partial.**
+
+The current `gemv_i4v` kernel is real, heavily tiled, double-buffers weight DMA, and exposes useful architectural constraints. It is not yet enough to claim an RSP compute ceiling because its physical timing includes SP DMA and command overhead.
+
+Needed evidence:
+
+- compute-only vector inner-loop throughput;
+- DMA-only matched transfers;
+- chunk/tile sweep across DMEM occupancy;
+- tail costs;
+- instruction-mix variants;
+- batch-1/2/4 weight-reuse curves;
+- output/metadata fusion tradeoffs;
+- IMEM and DMEM pressure.
+
+The architecture search should prefer dimensions that map onto empirically efficient RSP tiles rather than assuming arbitrary matrix geometry has the same cost per MAC.
+
+## 10. What independent lower bounds can we place on end-to-end latency?
+
+**Status: Partial.**
+
+A trustworthy lower bound should be the maximum of independently justified resource floors, not the simulator's own prediction.
+
+Current useful floors include:
+
+1. **PI traffic floor:** required cartridge bytes / sustained physical PI service rate.
+2. **RSP compute floor:** not yet isolated well enough; needs compute-only calibration.
+3. **SP-DMA floor:** total mandatory DMA bytes under a calibrated transfer model, accounting for unavoidable serialization.
+4. **CPU floor:** irreducible CPU-only work under exact data representation/cache state.
+5. **memory-capacity/lifetime constraints:** schedules that require impossible simultaneous residency are invalid regardless of nominal compute rate.
+6. **dependency floor:** recurrence, causal attention, synchronization, and ownership transitions can impose serial chains even when resources are otherwise free.
+
+For the historical Falcon dense stream, PI alone already produced a several-second/token floor and therefore falsified the former ~1 s/token target for that representation. The important generalized use of this technique is to compute the same resource-floor vector for every prospective model manifest before implementation.
+
+## Ranked next work from this audit
+
+1. Define mutually exclusive physical primitive semantics and eliminate composite-cost double counting.
+2. Split `CPU_RSP_WAIT_AND_INVALIDATE` into distinct pending-work and drained barrier/cache-maintenance operations.
+3. Add exact production-form CPU quantization and epilogue physical probes.
+4. Replace boolean RDRAM contention locks with calibrated overlap/interference models.
+5. Build piecewise/alignment-aware PI and SP-DMA calibration surfaces.
+6. Isolate RSP compute-only throughput and tile/tail behavior.
+7. Add held-out composed schedules specifically to validate simulator prediction error.
+8. Promote bytes/token, CPU work/token, RSP work/token, SP-DMA bytes/token, state footprint, and synchronization depth to per-candidate roofline outputs.
+9. Use candidate manifests to generate shape-faithful synthetic physical probes before checkpoints exist.
+10. Feed physical resource floors and training-quality results into the model Pareto frontier.
+
+## Change log
+
+### 2026-10-06 — initial living answer
+
+- Reconstructed the ten opening audit questions.
+- Source-confirmed RSP/SP-DMA composite-cost double counting.
+- Source-confirmed mixed semantics in `CPU_RSP_WAIT_AND_INVALIDATE`.
+- Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
+- Recorded direct physical rev3 primitive evidence and canonical PI-frontier evidence.
+- Reframed Falcon-only scheduling questions into reusable N64 co-design questions, consistent with the current program status.
