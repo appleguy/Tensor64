@@ -1,0 +1,377 @@
+{
+  "architecture": {
+    "block_groups": [
+      {
+        "ffn_hidden_size": 256,
+        "logical_block_count": 12,
+        "mixer": "bounded_convex_diagonal_recurrence",
+        "name": "recurrent",
+        "unique_parameter_sets": 12
+      },
+      {
+        "ffn_hidden_size": 256,
+        "logical_block_count": 4,
+        "mixer": "causal_attention_6q_1kv",
+        "name": "attention",
+        "unique_parameter_sets": 4
+      }
+    ],
+    "context_length": 512,
+    "family": "f3_sparse_expert_hybrid",
+    "hidden_size": 384,
+    "logical_layer_count": 16,
+    "vocabulary_size": 32768
+  },
+  "artifact_kind": "tensor64_model_candidate_manifest",
+  "candidate_id": "t64:model_candidate:v1:4bc8e7644ebbb5b7194810ea",
+  "derived_accounting": {
+    "cartridge_resident_weight_bytes": 26833408,
+    "logical_layer_count": 16,
+    "max_context_resident_plus_transient_bytes": 6529434,
+    "operation_invocations_per_token": 84,
+    "persistent_state_fixed_bytes": 75776,
+    "persistent_state_max_context_bytes": 346112,
+    "rdram_pinned_weight_bytes": 2450176,
+    "rdram_reusable_weight_bytes": 0,
+    "reserved_rdram_bytes": 3208858,
+    "sequence_load_cartridge_bytes": 2450176,
+    "steady_state_cartridge_bytes_per_token": 12767952,
+    "transient_peak_bytes": 524288,
+    "unique_block_parameter_sets": 16,
+    "unique_weight_bytes": 29283584
+  },
+  "memory": {
+    "reserved_rdram_bytes": 3208858,
+    "state_tensors": [
+      {
+        "bytes_per_position": 0,
+        "fixed_bytes": 18432,
+        "kind": "recurrent",
+        "max_positions": 512,
+        "name": "recurrent-state"
+      },
+      {
+        "bytes_per_position": 0,
+        "fixed_bytes": 55296,
+        "kind": "convolution",
+        "max_positions": 512,
+        "name": "conv-history"
+      },
+      {
+        "bytes_per_position": 528,
+        "fixed_bytes": 0,
+        "kind": "kv_cache",
+        "max_positions": 512,
+        "name": "kv-cache"
+      },
+      {
+        "bytes_per_position": 0,
+        "fixed_bytes": 2048,
+        "kind": "other",
+        "max_positions": 512,
+        "name": "state-guard-ledger-reservation"
+      }
+    ],
+    "transient_peak_bytes": 524288
+  },
+  "model_id": "t64:model:v1:2ad85c557a18d85363f43ae9",
+  "model_revision_id": "t64:model_revision:v1:9f86533644ea7ef7ba0a8b56",
+  "name": "F3 width-384 top-one sparse expert hybrid",
+  "numerics": {
+    "accumulator_bits": 32,
+    "activation_bits": 16,
+    "activation_format": "int16_block_floating",
+    "weight_bits": 4,
+    "weight_format": "row_tile_int4_shared_plus_top1_routed_experts",
+    "weight_group_size": null,
+    "weight_scale_policy": "row_tile_shared_exponent"
+  },
+  "operations": [
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "recurrent_projection_bundle",
+      "semantic_op_id": "t64:semantic_op:v1:2dbef4f428883fcba08baf44",
+      "shape": {
+        "matrix_elements": 1179648
+      },
+      "weight_set_ids": [
+        "recurrent-projections"
+      ]
+    },
+    {
+      "invocations_per_token": 4,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "attention_qkvo_projection",
+      "semantic_op_id": "t64:semantic_op:v1:cfe34f29edb36375ebfa3cbe",
+      "shape": {
+        "matrix_elements": 344064
+      },
+      "weight_set_ids": [
+        "attention-projections"
+      ]
+    },
+    {
+      "invocations_per_token": 16,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "shared_expert_bundle",
+      "semantic_op_id": "t64:semantic_op:v1:221c079f78418844275aa11a",
+      "shape": {
+        "matrix_elements": 294912
+      },
+      "weight_set_ids": [
+        "shared-experts"
+      ]
+    },
+    {
+      "invocations_per_token": 16,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "selected_routed_expert_bundle",
+      "semantic_op_id": "t64:semantic_op:v1:54b69c5c1d2bce471f853d95",
+      "shape": {
+        "matrix_elements": 294912
+      },
+      "weight_set_ids": [
+        "routed-expert-bank"
+      ]
+    },
+    {
+      "invocations_per_token": 16,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "router_scores",
+      "semantic_op_id": "t64:semantic_op:v1:76f60721a2f294490ef86490",
+      "shape": {
+        "columns": 384,
+        "rows": 4
+      },
+      "weight_set_ids": [
+        "routers"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "head_u_projection",
+      "semantic_op_id": "t64:semantic_op:v1:9496f6629b1734ca9f6fe5bb",
+      "shape": {
+        "columns": 384,
+        "rows": 128
+      },
+      "weight_set_ids": [
+        "head-u"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "head_v_projection",
+      "semantic_op_id": "t64:semantic_op:v1:f4ffa95935d5763fd2eb62c8",
+      "shape": {
+        "columns": 128,
+        "rows": 32768
+      },
+      "weight_set_ids": [
+        "head-v"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "embedding_lookup",
+      "semantic_op_id": "t64:semantic_op:v1:d6c451405b236b5fb4ba02b5",
+      "shape": {
+        "columns": 384,
+        "rows": 1
+      },
+      "weight_set_ids": [
+        "embedding-table"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "resident_norm_conv_bias_work",
+      "semantic_op_id": "t64:semantic_op:v1:4de81c791e45680fe9ebe27f",
+      "shape": {
+        "elements": 86400
+      },
+      "weight_set_ids": [
+        "norm-conv-bias"
+      ]
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "diagonal_recurrent_update",
+      "semantic_op_id": "t64:semantic_op:v1:d4c1ed0a3def6d3c74eb66de",
+      "shape": {
+        "expanded_width": 768
+      },
+      "weight_set_ids": []
+    },
+    {
+      "invocations_per_token": 4,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "attention_context",
+      "semantic_op_id": "t64:semantic_op:v1:b6af30205e349e90bef62aa3",
+      "shape": {
+        "head_dim": 64,
+        "positions": 512,
+        "query_heads": 6
+      },
+      "weight_set_ids": []
+    }
+  ],
+  "schema_version": 1,
+  "training": {
+    "active_parameter_count_per_token": 29237248,
+    "parameter_count": 56062336,
+    "status": "prospective_untrained",
+    "tokenizer_id": "falcon-32768-reference-tokenizer"
+  },
+  "weight_sets": [
+    {
+      "cartridge_bytes_per_load": 7206912,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 7206912,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 7206912,
+      "weight_set_id": "recurrent-projections"
+    },
+    {
+      "cartridge_bytes_per_load": 702464,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 702464,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 702464,
+      "weight_set_id": "attention-projections"
+    },
+    {
+      "cartridge_bytes_per_load": 2416640,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 2416640,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 2416640,
+      "weight_set_id": "shared-experts"
+    },
+    {
+      "cartridge_bytes_per_load": 2416640,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 9666560,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 9666560,
+      "weight_set_id": "routed-expert-bank"
+    },
+    {
+      "cartridge_bytes_per_load": 25088,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 25088,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 25088,
+      "weight_set_id": "head-u"
+    },
+    {
+      "cartridge_bytes_per_load": 2228224,
+      "load_policy": "sequence_resident",
+      "runtime_residency": {
+        "cartridge_bytes": 0,
+        "rdram_pinned_bytes": 2228224,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 2228224,
+      "weight_set_id": "head-v"
+    },
+    {
+      "cartridge_bytes_per_load": 208,
+      "load_policy": "per_invocation",
+      "runtime_residency": {
+        "cartridge_bytes": 6815744,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 6815744,
+      "weight_set_id": "embedding-table"
+    },
+    {
+      "cartridge_bytes_per_load": 49152,
+      "load_policy": "sequence_resident",
+      "runtime_residency": {
+        "cartridge_bytes": 0,
+        "rdram_pinned_bytes": 49152,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 49152,
+      "weight_set_id": "routers"
+    },
+    {
+      "cartridge_bytes_per_load": 172800,
+      "load_policy": "sequence_resident",
+      "runtime_residency": {
+        "cartridge_bytes": 0,
+        "rdram_pinned_bytes": 172800,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 172800,
+      "weight_set_id": "norm-conv-bias"
+    }
+  ]
+}

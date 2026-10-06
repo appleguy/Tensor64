@@ -1,0 +1,164 @@
+{
+  "artifact_kind": "tensor64_model_resource_roofline",
+  "coverage": {
+    "mapped_operation_count": 0,
+    "mapped_roles": [],
+    "shape_only_roles": [
+      "attention_context",
+      "attention_qkvo_projection",
+      "embedding_lookup",
+      "ffn_projection_bundle",
+      "head_u_projection",
+      "head_v_projection",
+      "mamba_input_projection",
+      "mamba_output_projection",
+      "mamba_state_update",
+      "resident_small_parameter_work"
+    ],
+    "status": "partial",
+    "total_operation_count": 10
+  },
+  "hardware_binding": {
+    "calibration_revision": null,
+    "hardware_profile_id": null,
+    "status": "unmapped"
+  },
+  "lower_bound_status": {
+    "ares_timing_used": false,
+    "latency_floor": "not_computed_without_independent_physical_service_rates",
+    "resource_vector": "partial_unmapped_operations",
+    "simulator_prediction_used": false
+  },
+  "memory": {
+    "cartridge_resident_weight_bytes": 22774016,
+    "manifest_max_context_resident_plus_transient_bytes": 8061850,
+    "manifest_reserved_rdram_bytes": 3154714,
+    "manifest_transient_peak_bytes": 524288,
+    "max_mapped_plan_rdram_working_set_bytes": 0,
+    "max_mapped_plan_rsp_dmem_allocation_bytes": 0,
+    "persistent_state_fixed_bytes": 436736,
+    "persistent_state_max_context_bytes": 2058752,
+    "rdram_pinned_weight_bytes": 2324096,
+    "rdram_reusable_weight_bytes": 0,
+    "unique_weight_bytes": 25098112
+  },
+  "model_candidate_id": "t64:model_candidate:v1:a7fd9672c586e4f5c69f0849",
+  "model_id": "t64:model:v1:5942941822d192b81ad818c7",
+  "model_revision_id": "t64:model_revision:v1:71391bc967412b54823c5acb",
+  "operations": [
+    {
+      "invocations_per_token": 12,
+      "plan_id": null,
+      "role": "mamba_input_projection",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:4e5db0baa16c5c943f04f41f",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_id": null,
+      "role": "mamba_output_projection",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:fafcec7e5f3cd74fc0f1a94a",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_id": null,
+      "role": "attention_qkvo_projection",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:41008cfeaa3be3da61d4f381",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_id": null,
+      "role": "ffn_projection_bundle",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:647915f90c8e50e0e206518f",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_id": null,
+      "role": "head_u_projection",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:7324605a99dc3768edc3eeb0",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_id": null,
+      "role": "head_v_projection",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:65fdd9271b430d9e5adc3937",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_id": null,
+      "role": "embedding_lookup",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:3ca4f84e4fd01aceb6f03753",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_id": null,
+      "role": "resident_small_parameter_work",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:c57bef00edf0accea781c8c7",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_id": null,
+      "role": "mamba_state_update",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:9e7011812baedb7b7b8ff78a",
+      "status": "shape_only_unmapped"
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_id": null,
+      "role": "attention_context",
+      "roofline_id": null,
+      "semantic_op_id": "t64:semantic_op:v1:bfa625d64810436309b28f1d",
+      "status": "shape_only_unmapped"
+    }
+  ],
+  "resource_work_per_token": {
+    "cartridge_pi_bytes": {
+      "comparison_status": "partial_mapping_do_not_compare",
+      "manifest_minus_reload_baseline": null,
+      "manifest_residency_adjusted": 13861392,
+      "mapped_plan_reload_baseline": 0
+    },
+    "cpu_explicit_bytes": {
+      "read": 0,
+      "transfer_or_invalidate": 0,
+      "written": 0
+    },
+    "rsp_command_count": 0,
+    "rsp_mac_count": 0,
+    "rsp_resident_chunk_count": 0,
+    "sp_dma_bytes": {
+      "activation_to_dmem": 0,
+      "group_dot_to_rdram": 0,
+      "total": 0,
+      "weight_to_dmem": 0
+    }
+  },
+  "roofline_id": "t64:roofline:v1:78cee6905d85981cb2af8096",
+  "schema_version": 1,
+  "source_roofline_ids": [],
+  "synchronization_per_token": {
+    "control_dependency_edges": 0,
+    "cross_resource_dependency_edges": 0,
+    "data_dependency_edges": 0,
+    "dependency_edges_total": 0,
+    "status": "sum_of_repeated_plan_structure_not_global_schedule_depth",
+    "terminal_cross_resource_transitions": 0,
+    "terminal_dependency_chain_nodes": 0
+  }
+}

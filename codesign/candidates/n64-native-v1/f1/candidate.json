@@ -1,0 +1,346 @@
+{
+  "architecture": {
+    "block_groups": [
+      {
+        "ffn_hidden_size": 512,
+        "logical_block_count": 12,
+        "mixer": "parallel_attention_mamba2",
+        "name": "parallel-attention-mamba",
+        "unique_parameter_sets": 12
+      }
+    ],
+    "context_length": 512,
+    "family": "f1_falcon_derived_student",
+    "hidden_size": 512,
+    "logical_layer_count": 12,
+    "vocabulary_size": 32768
+  },
+  "artifact_kind": "tensor64_model_candidate_manifest",
+  "candidate_id": "t64:model_candidate:v1:a7fd9672c586e4f5c69f0849",
+  "derived_accounting": {
+    "cartridge_resident_weight_bytes": 22774016,
+    "logical_layer_count": 12,
+    "max_context_resident_plus_transient_bytes": 8061850,
+    "operation_invocations_per_token": 76,
+    "persistent_state_fixed_bytes": 436736,
+    "persistent_state_max_context_bytes": 2058752,
+    "rdram_pinned_weight_bytes": 2324096,
+    "rdram_reusable_weight_bytes": 0,
+    "reserved_rdram_bytes": 3154714,
+    "sequence_load_cartridge_bytes": 2324096,
+    "steady_state_cartridge_bytes_per_token": 13861392,
+    "transient_peak_bytes": 524288,
+    "unique_block_parameter_sets": 12,
+    "unique_weight_bytes": 25098112
+  },
+  "memory": {
+    "reserved_rdram_bytes": 3154714,
+    "state_tensors": [
+      {
+        "bytes_per_position": 0,
+        "fixed_bytes": 393216,
+        "kind": "recurrent",
+        "max_positions": 512,
+        "name": "ssm-state"
+      },
+      {
+        "bytes_per_position": 0,
+        "fixed_bytes": 41472,
+        "kind": "convolution",
+        "max_positions": 512,
+        "name": "conv-history"
+      },
+      {
+        "bytes_per_position": 3168,
+        "fixed_bytes": 0,
+        "kind": "kv_cache",
+        "max_positions": 512,
+        "name": "kv-cache"
+      },
+      {
+        "bytes_per_position": 0,
+        "fixed_bytes": 2048,
+        "kind": "other",
+        "max_positions": 512,
+        "name": "state-guard-ledger-reservation"
+      }
+    ],
+    "transient_peak_bytes": 524288
+  },
+  "model_id": "t64:model:v1:5942941822d192b81ad818c7",
+  "model_revision_id": "t64:model_revision:v1:71391bc967412b54823c5acb",
+  "name": "F1 Falcon-derived width-512 student",
+  "numerics": {
+    "accumulator_bits": 32,
+    "activation_bits": 16,
+    "activation_format": "int16_block_floating",
+    "weight_bits": 4,
+    "weight_format": "row_tile_int4",
+    "weight_group_size": null,
+    "weight_scale_policy": "row_tile_shared_exponent"
+  },
+  "operations": [
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "mamba_input_projection",
+      "semantic_op_id": "t64:semantic_op:v1:4e5db0baa16c5c943f04f41f",
+      "shape": {
+        "columns": 512,
+        "rows": 1104
+      },
+      "weight_set_ids": [
+        "mamba-input"
+      ]
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "mamba_output_projection",
+      "semantic_op_id": "t64:semantic_op:v1:fafcec7e5f3cd74fc0f1a94a",
+      "shape": {
+        "columns": 512,
+        "rows": 512
+      },
+      "weight_set_ids": [
+        "mamba-output"
+      ]
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "attention_qkvo_projection",
+      "semantic_op_id": "t64:semantic_op:v1:41008cfeaa3be3da61d4f381",
+      "shape": {
+        "columns": 512,
+        "rows": 1280
+      },
+      "weight_set_ids": [
+        "attention-qkvo"
+      ]
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "ffn_projection_bundle",
+      "semantic_op_id": "t64:semantic_op:v1:647915f90c8e50e0e206518f",
+      "shape": {
+        "matrix_elements": 786432
+      },
+      "weight_set_ids": [
+        "ffn"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "head_u_projection",
+      "semantic_op_id": "t64:semantic_op:v1:7324605a99dc3768edc3eeb0",
+      "shape": {
+        "columns": 512,
+        "rows": 128
+      },
+      "weight_set_ids": [
+        "head-u"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "head_v_projection",
+      "semantic_op_id": "t64:semantic_op:v1:65fdd9271b430d9e5adc3937",
+      "shape": {
+        "columns": 128,
+        "rows": 32768
+      },
+      "weight_set_ids": [
+        "head-v"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "embedding_lookup",
+      "semantic_op_id": "t64:semantic_op:v1:3ca4f84e4fd01aceb6f03753",
+      "shape": {
+        "columns": 512,
+        "rows": 1
+      },
+      "weight_set_ids": [
+        "embedding-table"
+      ]
+    },
+    {
+      "invocations_per_token": 1,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "resident_small_parameter_work",
+      "semantic_op_id": "t64:semantic_op:v1:c57bef00edf0accea781c8c7",
+      "shape": {
+        "elements": 47936
+      },
+      "weight_set_ids": [
+        "small-parameters"
+      ]
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "mamba_state_update",
+      "semantic_op_id": "t64:semantic_op:v1:9e7011812baedb7b7b8ff78a",
+      "shape": {
+        "inner": 512,
+        "state": 32
+      },
+      "weight_set_ids": []
+    },
+    {
+      "invocations_per_token": 12,
+      "plan_binding": {
+        "plan_id": null,
+        "roofline_id": null,
+        "status": "shape_only"
+      },
+      "role": "attention_context",
+      "semantic_op_id": "t64:semantic_op:v1:bfa625d64810436309b28f1d",
+      "shape": {
+        "head_dim": 64,
+        "positions": 512,
+        "query_heads": 8
+      },
+      "weight_set_ids": []
+    }
+  ],
+  "schema_version": 1,
+  "training": {
+    "active_parameter_count_per_token": 31490048,
+    "parameter_count": 48315200,
+    "status": "prospective_untrained",
+    "tokenizer_id": "falcon-32768-reference-tokenizer"
+  },
+  "weight_sets": [
+    {
+      "cartridge_bytes_per_load": 3444480,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 3444480,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 3444480,
+      "weight_set_id": "mamba-input"
+    },
+    {
+      "cartridge_bytes_per_load": 1597440,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 1597440,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 1597440,
+      "weight_set_id": "mamba-output"
+    },
+    {
+      "cartridge_bytes_per_load": 3993600,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 3993600,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 3993600,
+      "weight_set_id": "attention-qkvo"
+    },
+    {
+      "cartridge_bytes_per_load": 4792320,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 4792320,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 4792320,
+      "weight_set_id": "ffn"
+    },
+    {
+      "cartridge_bytes_per_load": 33280,
+      "load_policy": "per_token",
+      "runtime_residency": {
+        "cartridge_bytes": 33280,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 33280,
+      "weight_set_id": "head-u"
+    },
+    {
+      "cartridge_bytes_per_load": 2228224,
+      "load_policy": "sequence_resident",
+      "runtime_residency": {
+        "cartridge_bytes": 0,
+        "rdram_pinned_bytes": 2228224,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 2228224,
+      "weight_set_id": "head-v"
+    },
+    {
+      "cartridge_bytes_per_load": 272,
+      "load_policy": "per_invocation",
+      "runtime_residency": {
+        "cartridge_bytes": 8912896,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 8912896,
+      "weight_set_id": "embedding-table"
+    },
+    {
+      "cartridge_bytes_per_load": 95872,
+      "load_policy": "sequence_resident",
+      "runtime_residency": {
+        "cartridge_bytes": 0,
+        "rdram_pinned_bytes": 95872,
+        "rdram_reusable_bytes": 0
+      },
+      "total_bytes": 95872,
+      "weight_set_id": "small-parameters"
+    }
+  ]
+}
