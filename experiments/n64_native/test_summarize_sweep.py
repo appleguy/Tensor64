@@ -8,7 +8,14 @@ from pathlib import Path
 from summarize_sweep import SweepSummaryError, summarize
 
 
-def _run(root: Path, seed: int, loss: float, *, tokens: int = 8192) -> Path:
+def _run(
+    root: Path,
+    seed: int,
+    loss: float,
+    *,
+    tokens: int = 8192,
+    numeric_mode: str | None = "float",
+) -> Path:
     path = root / f"seed-{seed}"
     path.mkdir()
     summary = {
@@ -19,6 +26,7 @@ def _run(root: Path, seed: int, loss: float, *, tokens: int = 8192) -> Path:
         "tokenizer_sha256": "c" * 64,
         "training_tokens": tokens,
         "context": 32,
+        "numeric_mode": numeric_mode,
         "eval_max_targets": 512,
         "parameter_count": 54_044_032,
         "learning_rate_peak": 3e-4,
@@ -56,6 +64,15 @@ class SweepSummaryTests(unittest.TestCase):
             result["final_validation_loss_nats_per_token"]["mean"], 6.9
         )
         self.assertFalse(result["quality_join_eligible"])
+
+
+    def test_rejects_mismatched_numeric_mode(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            first = _run(root, 42, 6.8, numeric_mode="float")
+            second = _run(root, 43, 7.0, numeric_mode="recurrent_contract")
+            with self.assertRaisesRegex(SweepSummaryError, "numeric_mode"):
+                summarize([first, second])
 
     def test_rejects_mismatched_training_budget(self):
         with tempfile.TemporaryDirectory() as temporary:
