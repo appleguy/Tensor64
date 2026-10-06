@@ -200,6 +200,9 @@ void t64_hwtelemetry_init(void)
     hw_log_truncated = false;
     hw_truncated_row_written = false;
 
+    if (strncmp(T64_ROM_BUILD_ID, "t64rom1:", 8u) == 0)
+        t64_hwtelemetry_logf("META,rom_build_id=%s\n", T64_ROM_BUILD_ID);
+
     static uint8_t clear_trailer[
         T64_HW_SRAM_BYTES - T64_HW_JOURNAL_OFFSET] __attribute__((aligned(16)));
     memset(clear_trailer, 0, sizeof(clear_trailer));

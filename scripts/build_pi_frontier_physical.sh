@@ -26,6 +26,7 @@ if git diff --quiet; then
 else
   GIT_DIRTY=1
 fi
+ROM_BUILD_ID="t64rom1:${GIT_HEAD[1,24]}"
 
 ./scripts/check_upstream_main_only.sh
 make -C "$ROOT_DIR/benchmarks/n64" -j4 \
@@ -39,6 +40,7 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   PI_FRONTIER_MIN_PGS=15 \
   PI_FRONTIER_MIN_RLS=1 \
   PI_FRONTIER_MIN_IMPROVEMENT_PPM=1000 \
+  ROM_BUILD_ID="$ROM_BUILD_ID" \
   SC64_DEV_RELAUNCH=1 \
   BENCH_PI_LAT=5 \
   BENCH_PI_PWD=7 \
@@ -54,7 +56,7 @@ cp "$BUILD_DIR/$ROM_TARGET.elf" "$OUT_DIR/$ELF_NAME"
 python3 "$ROOT_DIR/benchmarks/n64/patch_telemetry_rom_header.py" "$OUT_DIR/$ROM_NAME"
 
 ./scripts/check_upstream_main_only.sh
-python3 - "$OUT_DIR/$ROM_NAME" "$OUT_DIR/$ELF_NAME" "$OUT_DIR/manifest.txt"   "$GIT_HEAD" "$GIT_DIRTY" <<'PY'
+python3 - "$OUT_DIR/$ROM_NAME" "$OUT_DIR/$ELF_NAME" "$OUT_DIR/manifest.txt"   "$GIT_HEAD" "$GIT_DIRTY" "$ROM_BUILD_ID" <<'PY'
 import hashlib
 import pathlib
 import sys
@@ -64,6 +66,7 @@ elf = pathlib.Path(sys.argv[2])
 manifest = pathlib.Path(sys.argv[3])
 git_head = sys.argv[4]
 git_dirty = int(sys.argv[5])
+rom_build_id = sys.argv[6]
 
 with rom.open("r+b") as f:
     f.seek(0)
@@ -75,6 +78,7 @@ required = [
     b"PI_FRONTIER_BEST",
     b"PI_FRONTIER_CONSTRAINT_REFERENCE",
     b"PI_FRONTIER_CONSTRAINT_FAIL",
+    rom_build_id.encode(),
 ]
 for marker in required:
     if marker not in data:
@@ -95,6 +99,7 @@ manifest.write_text(
     f"working_tree_tracked_dirty={git_dirty}\n"
     "expected_schema=7\n"
     "kind=pi_frontier\n"
+    f"rom_build_id={rom_build_id}\n"
     "pi_calibration_stress=3\n"
     "pi_frontier_min_pwd=7\n"
     "pi_frontier_min_pgs=15\n"
