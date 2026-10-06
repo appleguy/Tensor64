@@ -163,7 +163,10 @@ def _validate_numerics(doc: dict[str, Any]) -> None:
         value = _positive_int(numerics.get(name), f"numerics.{name}")
         if value > maximum:
             raise ModelCandidateError(f"numerics.{name} exceeds supported schema range")
-    _positive_int(numerics.get("weight_group_size"), "numerics.weight_group_size")
+    _string(numerics.get("weight_scale_policy"), "numerics.weight_scale_policy")
+    group_size = numerics.get("weight_group_size")
+    if group_size is not None:
+        _positive_int(group_size, "numerics.weight_group_size")
     _string(numerics.get("weight_format"), "numerics.weight_format")
     _string(numerics.get("activation_format"), "numerics.activation_format")
 
