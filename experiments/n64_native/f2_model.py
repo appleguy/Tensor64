@@ -16,6 +16,7 @@ from mlx.utils import tree_flatten
 
 from f2_dense_quant import (
     fake_quantize_activation_observed,
+    fake_quantize_int16_channels_observed,
     fake_quantize_residual_add_observed,
     fake_quantize_rmsnorm_observed,
     fake_quantized_linear_observed,
@@ -202,14 +203,22 @@ class F2RecurrentMixer(nn.Module):
             candidate,
             ((0, 0), (self.cfg.conv_kernel - 1, 0), (0, 0)),
         )
+        if self.cfg.numeric_mode == "integration_contract":
+            conv_kernel = fake_quantize_int16_channels_observed(self.conv_kernel)
+            conv_bias = fake_quantize_int16_channels_observed(self.conv_bias)
+        else:
+            conv_kernel = self.conv_kernel
+            conv_bias = self.conv_bias
         convolved = mx.zeros_like(candidate)
         for tap in range(self.cfg.conv_kernel):
             convolved = (
                 convolved
                 + padded[:, tap : tap + length, :]
-                * self.conv_kernel[:, tap][None, None, :]
+                * conv_kernel[:, tap][None, None, :]
             )
-        convolved = convolved + self.conv_bias[None, None, :]
+        convolved = convolved + conv_bias[None, None, :]
+        if self.cfg.numeric_mode == "integration_contract":
+            convolved = fake_quantize_activation_observed(convolved)
         if _uses_recurrent_contract(self.cfg.numeric_mode):
             proposal = fake_quantize_proposal_tanh_q14(convolved)
         else:
