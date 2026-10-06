@@ -2,7 +2,7 @@
 
 **Status date:** 2026-10-06
 **Operational role:** canonical remaining-work queue for the current hardware/model co-design push.
-**Read with:** `AGENTS.md`, `docs/REPOSITORY_WORKFLOW.md`, `docs/CURRENT_PROGRAM_STATUS.md`, and `docs/ORIGINAL_CODESIGN_AUDIT_LIVING_ANSWER_2026-10-06.md`.
+**Read with:** `AGENTS.md`, `docs/REPOSITORY_WORKFLOW.md`, `docs/CURRENT_PROGRAM_STATUS.md`, `docs/CODESIGN_EXECUTION_CURSOR.md`, and `docs/ORIGINAL_CODESIGN_AUDIT_LIVING_ANSWER_2026-10-06.md`.
 
 ## Operating rules
 
