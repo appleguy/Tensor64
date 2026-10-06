@@ -402,8 +402,99 @@ def fit_count_calibration(samples: list[dict[str, int]]) -> dict[str, object]:
     }
 
 
+def count_calibration_identity_from_telemetry(path: str | Path) -> dict[str, object]:
+    telemetry_path = Path(path)
+    text = telemetry_path.read_text(encoding="utf-8")
+    runtime: dict[str, str] | None = None
+    schema19 = False
+    ready = False
+    done = False
+    for line in text.splitlines():
+        fields = line.strip().split(",")
+        if not fields:
+            continue
+        attrs = {}
+        positional = []
+        for field in fields[1:]:
+            if "=" in field:
+                key, value = field.split("=", 1)
+                attrs[key] = value
+            else:
+                positional.append(field)
+        if fields[0] == "META" and attrs.get("hardware_profile_capture") == "runtime_registers_v2":
+            if runtime is not None and attrs != runtime:
+                raise SupervisorError("identity telemetry has conflicting runtime profile rows")
+            runtime = attrs
+        elif fields[0] == "META" and attrs.get("schema") == "19":
+            if attrs.get("kind") != "count_calibration_control":
+                raise SupervisorError("identity telemetry schema 19 has the wrong kind")
+            schema19 = True
+        elif fields[0] == "STATUS" and positional[:2] == ["count_calibration_control", "ready"]:
+            ready = True
+        elif fields[0] == "T64BENCH" and positional[:2] == ["COUNT_CALIBRATION_CONTROL_DONE", "1"]:
+            done = True
+    if not schema19 or not ready or not done:
+        raise SupervisorError(
+            "identity telemetry is not a complete schema-19 Count calibration control payload"
+        )
+    if runtime is None:
+        raise SupervisorError("identity telemetry lacks runtime_registers_v2")
+    required = {
+        "dom1_lat", "dom1_pwd", "dom1_pgs", "dom1_rls",
+        "ri_mode", "ri_config", "ri_select", "ri_refresh", "ri_latency",
+        "cp0_prid", "cp1_fcr0", "count_clock_domain",
+        "count_rate_source", "count_nominal_ticks_per_second",
+        "count_calibration_id",
+    }
+    missing = sorted(required - set(runtime))
+    if missing:
+        raise SupervisorError(
+            f"identity telemetry lacks runtime profile fields: {missing}"
+        )
+    if runtime["count_clock_domain"] != "cp0_count":
+        raise SupervisorError("identity telemetry has the wrong Count clock domain")
+    if runtime["count_rate_source"] != "nominal_unverified":
+        raise SupervisorError(
+            "schema-19 identity must begin from nominal_unverified Count provenance"
+        )
+    if runtime["count_calibration_id"] != "none":
+        raise SupervisorError(
+            "schema-19 identity must begin with count_calibration_id=none"
+        )
+    try:
+        identity = {
+            "cp0_prid": int(runtime["cp0_prid"], 0),
+            "cp1_fcr0": int(runtime["cp1_fcr0"], 0),
+            "pi_registers": {
+                "lat": int(runtime["dom1_lat"], 0),
+                "pwd": int(runtime["dom1_pwd"], 0),
+                "pgs": int(runtime["dom1_pgs"], 0),
+                "rls": int(runtime["dom1_rls"], 0),
+            },
+            "rdram_registers": {
+                "mode": int(runtime["ri_mode"], 0),
+                "config": int(runtime["ri_config"], 0),
+                "select": int(runtime["ri_select"], 0),
+                "refresh": int(runtime["ri_refresh"], 0),
+                "latency": int(runtime["ri_latency"], 0),
+            },
+            "nominal_ticks_per_second": int(
+                runtime["count_nominal_ticks_per_second"], 0
+            ),
+            "identity_telemetry_sha256": hashlib.sha256(
+                text.encode("utf-8")
+            ).hexdigest(),
+        }
+    except ValueError as exc:
+        raise SupervisorError(
+            "identity telemetry contains an invalid numeric runtime field"
+        ) from exc
+    return identity
+
+
 def count_calibration_artifact(
-    samples: list[dict[str, int]], *, serial_device: str
+    samples: list[dict[str, int]], *, serial_device: str,
+    hardware_identity: dict[str, object] | None = None,
 ) -> dict[str, object]:
     fit = fit_count_calibration(samples)
     artifact: dict[str, object] = {
@@ -413,6 +504,7 @@ def count_calibration_artifact(
         "host_clock": "python_time_monotonic_ns",
         "serial_device": serial_device,
         "sample_count": len(samples),
+        "hardware_identity": hardware_identity,
         "measurement_safety": {
             "timed_benchmark_safe": False,
             "reason": (
@@ -950,7 +1042,14 @@ def cmd_count_calibrate(args: argparse.Namespace) -> int:
                 f"sample={index} count=0x{int(result['echo']):08x} "
                 f"rtt_ms={float(result['elapsed_ms']):.3f}"
             )
-    artifact = count_calibration_artifact(samples, serial_device=device)
+    identity = count_calibration_identity_from_telemetry(
+        args.identity_telemetry
+    )
+    artifact = count_calibration_artifact(
+        samples,
+        serial_device=device,
+        hardware_identity=identity,
+    )
     output = Path(args.output).expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n")
@@ -1336,6 +1435,14 @@ def build_parser() -> argparse.ArgumentParser:
     cc.add_argument("--duration", type=float, default=20.0)
     cc.add_argument("--samples", type=int, default=9)
     cc.add_argument("--no-resync", action="store_true")
+    cc.add_argument(
+        "--identity-telemetry",
+        required=True,
+        help=(
+            "validated schema-19 telemetry.txt from the same physical control "
+            "ROM; binds calibration ID to CPU + PI/RI identity"
+        ),
+    )
     cc.add_argument(
         "--output",
         default="/tmp/tensor64-count-calibration.json",
