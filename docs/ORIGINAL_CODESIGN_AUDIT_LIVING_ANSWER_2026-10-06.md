@@ -19,12 +19,12 @@ Falcon-specific latency optimization is now paused. The questions remain valuabl
 
 ## Executive answer so far
 
-The co-design system is already useful as a structured projection model, but it is **not yet a trustworthy architecture-selection simulator**. Four high-confidence problems currently dominate:
+The co-design system is already useful as a structured projection model, but it is **not yet a fully validated architecture-selection simulator**. The first audit pass found four high-confidence implementation/measurement problems; the software-side portions are now substantially closed, while replacement physical evidence remains incomplete:
 
-1. **Primitive-boundary calibration gap:** the current DAG correctly separates compute-only RSP work from explicit SP DMA, but the rev3 physical `RSP_GEMV_CHUNK` observation measures a composite command including those DMAs. Before commit `3c36e81`, the calibration builder could still label such evidence “calibrated” before plan validation rejected the boundary mismatch; older persisted artifacts can also lack boundary metadata. New calibration now fails closed on this mismatch.
-2. **Historical mixed wait/invalidate semantics:** rev3 combined pending-RSP samples with an already-drained large sample. Commit `cff0ebd` removes pending execution from this primitive entirely: it now means only a drained RSP barrier plus cache invalidation. A fresh physical rev4 capture is still required before this corrected primitive has silicon data.
-3. **Over-conservative contention semantics:** CPU, PI DMA, and SP DMA nodes sharing the RDRAM contention group are modeled with an exclusive lock, so interference is represented as serialization rather than measured partial overlap.
-4. **Shape/implementation mismatch in CPU calibration:** the activation-quantization and affine-epilogue benchmark implementations are not exact replicas of the production paths they are used to estimate.
+1. **Primitive-boundary enforcement is fixed (`3c36e81`):** the DAG separates compute-only RSP work from explicit SP DMA and calibration now rejects composite evidence for a compute-only node. A compute-only physical RSP probe is still missing.
+2. **Wait/invalidate semantics are fixed (`cff0ebd`):** the primitive now means only a drained RSP barrier plus cache invalidation. Fresh rev4 silicon timing is still required.
+3. **Boolean contention locking is replaced (`3f80fb0`, `6dfa7ce`, `ac0e3ea`, `1d722d6`):** the scheduler now consumes pairwise physical policies. CPU↔SP remains serialized from measured evidence; PI↔SP may overlap with measured slowdown intervals; CPU↔PI remains conservatively serialized because it has not been measured.
+4. **CPU probe implementation fidelity is fixed (`8b64890`, `2192158`):** quantization and affine epilogue probes now mirror default runtime arithmetic/layout/cache ownership. Fresh rev4 physical measurements are still required before replacing rev3 calibration data.
 
 Separately, the physical PI frontier is now strong evidence for a model-level cartridge-traffic roofline. The clean constrained frontier selected PI timing `LAT=5, PWD=7, PGS=15, RLS=1`, with sustained burn-ins around **11.982 MB/s decimal**. Any candidate architecture whose required cartridge traffic is known can therefore be rejected or bounded before full implementation.
 
@@ -76,7 +76,7 @@ The immediate boundary-enforcement work is complete. The remaining RSP task is p
 
 ## 2. Are the direct-cost primitives valid measurements of the runtime operations they claim to represent?
 
-**Status: Partial; PI is strong, several CPU/RSP primitives need correction or narrower claims.**
+**Status: Partial; PI is strong, CPU probe definitions are corrected but await rev4 silicon data, and compute-only RSP calibration remains open.**
 
 ### PI slab fetch
 
@@ -158,21 +158,23 @@ Construct held-out sweeps specifically designed to detect breakpoints: transfer 
 
 ## 4. Does the scheduler model overlap and shared-resource interference realistically?
 
-**Status: Confirmed limitation.**
+**Status: Partial; pairwise physical contention is now modeled, with conservative fallback where evidence is missing.**
 
 ### Current answer
 
-No. The current scheduler deliberately uses conservative exclusivity for the shared RDRAM service group.
+The original audit finding was correct for the pre-fix scheduler: every CPU, PI DMA, and SP DMA node carrying the shared RDRAM-service group acquired one exclusive contention lock, forcing universal serialization. That implementation has now been replaced.
 
-`timeloop_adapter.py` requires exactly one contention group covering `cpu`, `sp_dma`, and `pi_dma`.
+The current path is evidence-driven:
 
-`chakra_plan.py` attaches that group to PI transfers, CPU quantization, explicit SP DMA, CPU wait/invalidation, and CPU epilogue nodes.
+- `calibration.py` summarizes complete physical overlap captures into explicit resource-pair models and retains overlap fractions plus median/worst slowdown intervals;
+- CPU↔SP is classified `physical_serialize` when measured overlap credit is negligible;
+- PI↔SP is classified `physical_concurrent_slowdown` when the physical capture demonstrates strong overlap, with separate estimate and upper slowdown multipliers;
+- CPU↔PI is `conservative_serialize_unmeasured` because no direct physical probe exists;
+- any partially characterized or unmeasured pair fails closed to serialization rather than inheriting behavior from another pair.
 
-`scheduler.py::_node_locks()` converts the contention-group identifier into an exclusive lock. Two tasks that share the group cannot overlap at all, even if the physical machine can make partial concurrent progress.
+`scheduler.py` now enforces exclusive nonpreemptive use of each individual resource, then consults the pair model only for nodes in the same contention group. A measured concurrent pair can overlap; all other same-group pairs serialize. Slowdown is applied by a fixed-point pass only to nodes whose scheduled intervals actually overlap a physically concurrent pair. Dependency-forced PI→SP sequences therefore pay no artificial contention penalty. Shared contention busy time is reported as the union of active intervals rather than double-counting overlapped resource durations.
 
-That representation answers “can these resources contend?” but not “how much does each slow down when they overlap?”
-
-### Existing physical evidence already disproves one universal overlap rule
+### Physical evidence driving the model
 
 The complete schema-16 overlap capture at
 
@@ -189,25 +191,21 @@ shows qualitatively different regimes. Using medians from the five samples at ea
 | PI + SP DMA | 16 KiB + 16 KiB | 70,402 | 64,708 | 0.919 | substantial overlap; wall ~= PI alone |
 | CPU work + RSP | benchmark pair | 390,000 | 330,891 | 0.848 | partial overlap |
 
-For PI+SP, combined wall time is within about 0.02% of the isolated PI time at 4 KiB and 0.01% at 16 KiB, while the SP drain slows only about 1–2%. By contrast, the tested CPU-RDRAM stream and SP DMA are effectively additive. A single binary contention lock therefore loses exactly the distinction the simulator needs to choose between execution forms.
+A useful normalized discriminator is overlap credit as a fraction of the shorter isolated task: `(A + B - mixed_wall) / min(A, B)`. On the physical capture, CPU↔SP reaches only `49/2573` (~1.9%) at its most overlapping measured level and is effectively zero at the other two, while PI↔SP retains at least `658/659` (~99.85%) of the shorter task as overlap. The PI/SP slowdown itself is small but nonzero: the observed worst-case multiplier is about 1.00025× for PI and 1.0188× for SP in the measured domains.
 
-### Implication
+Commits `3f80fb0` and `6dfa7ce` turn those observations into pairwise physical policy/slowdown artifacts. Commit `ac0e3ea` replaces the scheduler's universal contention mutex with those pair policies, and `1d722d6` limits slowdown charges to actual scheduled overlap participants using a convergent fixed-point reschedule. The focused Phase-4 suite passes 13 tests, and the broader portable gates pass 7 + 9 + 17 tests on the committed snapshot.
 
-The scheduler is conservative in one sense, but not physically faithful. It can reject schedules that would actually be faster, and it cannot predict which architecture is best when architecture choices change the mix of CPU, PI, and SP-DMA pressure. The physical data suggests the correct abstraction is pair/shape-specific interference, not either “always overlaps” or “always serializes.”
+### Safety and remaining limitations
 
-There is an important existing safety valve: predictions identify the contention policy as `exclusive_serialization_proxy` with `pending_physical_measurements`, and `compare_predictions()` refuses to name a winning candidate unless both predictions report `contention_calibration_status=physical_validated`. That prevents the current proxy from being silently promoted into a formal candidate-selection result. It does not make the predicted makespan physically faithful, so downstream users should preserve the same distinction.
+The scheduler still refuses to turn partial contention evidence into a formal candidate winner. `contention_calibration_status` is derived from the pair entries themselves, not trusted from a summary string; `compare_predictions()` names a winner only when every required pair is physically modeled and the status is therefore `physical_validated`. With CPU↔PI currently unmeasured, present comparisons remain unresolved even though measured PI↔SP overlap is now used in schedule construction.
 
-### Required replacement
+The next physical work is therefore narrower and more useful than “replace the mutex”:
 
-Calibrate interference surfaces or slowdown factors for at least:
-
-- CPU RDRAM stream + SP DMA;
-- PI + SP DMA;
-- PI + CPU;
-- CPU + RSP compute with low/high RDRAM intensity;
-- multi-resource combinations representative of model motifs.
-
-The existing physical benchmark ladder already contains pairwise contention probes and should be extended into quantitative interference models rather than boolean locks.
+- measure CPU↔PI directly across model-relevant transfer/working-set shapes;
+- extend CPU↔SP and PI↔SP beyond the current two/three levels, including alignment and cache-state dimensions;
+- characterize CPU↔RSP under low/high RDRAM intensity rather than treating the existing compute-overlap pair as universal;
+- measure representative three-resource combinations to test whether pairwise composition is sufficient;
+- hold out composed schedules and compare predicted versus observed wall time before promoting the simulator to architecture-selection authority.
 
 ## 5. Are there materially better schedules than the current Falcon/projection schedule?
 
@@ -348,7 +346,7 @@ This comparison should remain explicitly qualified by the repository's current c
 1. **DONE 2026-10-06:** enforce mutually exclusive physical primitive work boundaries in calibration; mismatched composite evidence is excluded and leaves the model incomplete (`3c36e81`).
 2. **DONE 2026-10-06:** remove pending RSP execution from `CPU_RSP_WAIT_AND_INVALIDATE`; it now exclusively means drained barrier + cache invalidation (`cff0ebd`). Fresh rev4 physical timing remains to be collected.
 3. **DONE 2026-10-06:** implement production-form CPU quantization and packed/tiled affine-epilogue probes (`8b64890`, `2192158`). Fresh rev4 physical measurements are still required before replacing rev3 calibration data.
-4. Replace boolean RDRAM contention locks with calibrated overlap/interference models.
+4. **DONE 2026-10-06:** replace the universal RDRAM contention mutex with measured pairwise policies and overlap-specific slowdown intervals (`3f80fb0`, `6dfa7ce`, `ac0e3ea`, `1d722d6`). CPU↔PI and higher-order interference measurements remain open, so candidate ranking still fails closed.
 5. Build piecewise/alignment-aware PI and SP-DMA calibration surfaces.
 6. Isolate RSP compute-only throughput and tile/tail behavior.
 7. Add held-out composed schedules specifically to validate simulator prediction error.
@@ -367,10 +365,10 @@ This comparison should remain explicitly qualified by the repository's current c
 - Closed the semantic split in `cff0ebd`: all benchmark sizes now measure only drained barrier + invalidate, and pending wait boundaries are rejected by extractor/calibration contracts. 43 relevant tests passed and the cost-primitives ROM built successfully; new physical rev4 timing is still pending.
 - Closed the CPU-probe implementation mismatch: `8b64890` makes activation quantization match the default runtime arithmetic/ownership, and `2192158` makes the affine epilogue use runtime planar-dot packing, packed BF16 metadata, 32-row traversal, DMA-like cache state, and an independent correctness oracle. The staged epilogue checkpoint passed 33 extractor + 10 Phase-4 tests and built the N64 ROM; physical rev4 data remains pending.
 - Recorded that quantization `bytes_rw` is still a logical feature proxy rather than literal traffic, because the source is scanned twice and the scalar scale write is outside the current feature accounting.
-- Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
-- Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly, CPU-RDRAM+SP is nearly additive, and CPU+RSP partially overlaps.
+- Source-confirmed the historical exclusive contention-group lock, then replaced it with pairwise physical policies. `3f80fb0` derives policies from physical overlap credit, `6dfa7ce` retains median/worst slowdown intervals, `ac0e3ea` schedules measured-concurrent pairs while serializing unmeasured pairs, and `1d722d6` charges slowdown only to actual overlap participants.
+- Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly (>=658/659 of the shorter isolated task hidden), CPU-RDRAM+SP is effectively additive (<=49/2573 overlap credit), and CPU+RSP partially overlaps. CPU↔PI remains unmeasured.
 - Source-confirmed that the current Timeloop/mapping path is layout-aware but fixes Falcon group-64/T64F packing and primarily searches command-row tiling rather than general layout space.
-- Clarified the scheduler safeguard: candidate comparison remains unresolved until contention is physically validated.
+- Hardened the scheduler safeguard: validation status is derived from individual pair evidence, and candidate comparison remains unresolved until every required contention pair is physically modeled.
 - Source-audited the RSP GEMV structure and narrowed the claim: efficient DMA-overlapped tiling is established, but proximity to a pure RSP compute roofline is not.
 - Quantified the independent historical PI lower bound: 51,240,960 PI bytes at the ~11.982 MB/s physical frontier implies ~200.46M nominal Count ticks versus 216.23M observed, about 92.7% of wall time.
 - Refined the nonlinearity assessment from physical samples: rev3 PI size scaling is nearly linear on its tested path; RSP has a clear first-sample state effect; small SP DMA is fixed/startup dominated but alignment effects remain unmeasured.
