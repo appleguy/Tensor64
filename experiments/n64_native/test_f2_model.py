@@ -56,6 +56,14 @@ class F2ModelTests(unittest.TestCase):
 
 
 
+
+
+    def test_integration_contract_preserves_full_parameter_count(self):
+        mx.random.seed(11)
+        model = F2LM(F2Config(numeric_mode="integration_contract"))
+        mx.eval(model.parameters())
+        self.assertEqual(parameter_count(model), 54_044_032)
+
     def test_integration_contract_uses_row_major_embedding_path(self):
         cfg = F2Config(
             vocab_size=8,

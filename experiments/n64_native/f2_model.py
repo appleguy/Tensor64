@@ -16,6 +16,7 @@ from mlx.utils import tree_flatten
 
 from f2_dense_quant import (
     fake_quantize_activation_observed,
+    fake_quantize_rmsnorm_observed,
     fake_quantized_linear_observed,
 )
 from f2_embedding import fake_quantize_embedding_lookup_observed
@@ -82,6 +83,13 @@ def _linear_forward(
     if requantize_output:
         y = fake_quantize_activation_observed(y)
     return y
+
+
+
+def _norm_forward(norm: nn.RMSNorm, x: mx.array, numeric_mode: str) -> mx.array:
+    if numeric_mode == "integration_contract":
+        return fake_quantize_rmsnorm_observed(x, norm.weight, epsilon=1.0e-5)
+    return norm(x)
 
 def _apply_rope(x: mx.array, positions: mx.array, head_dim: int) -> mx.array:
     inv_freq = mx.exp(
@@ -254,6 +262,7 @@ class F2SwiGLU(nn.Module):
 class F2Block(nn.Module):
     def __init__(self, cfg: F2Config, layer_type: str):
         super().__init__()
+        self.cfg = cfg
         self.operator_norm = nn.RMSNorm(cfg.dim, eps=1e-5)
         if layer_type == "recurrent":
             self.mixer = F2RecurrentMixer(cfg)
@@ -265,8 +274,12 @@ class F2Block(nn.Module):
         self.feed_forward = F2SwiGLU(cfg)
 
     def __call__(self, x: mx.array) -> mx.array:
-        x = x + self.mixer(self.operator_norm(x))
-        return x + self.feed_forward(self.ffn_norm(x))
+        operator_input = _norm_forward(
+            self.operator_norm, x, self.cfg.numeric_mode
+        )
+        x = x + self.mixer(operator_input)
+        ffn_input = _norm_forward(self.ffn_norm, x, self.cfg.numeric_mode)
+        return x + self.feed_forward(ffn_input)
 
 
 class F2LM(nn.Module):
@@ -292,7 +305,7 @@ class F2LM(nn.Module):
             x = self.embedding(token_ids)
         for layer in self.layers:
             x = layer(x)
-        x = self.final_norm(x)
+        x = _norm_forward(self.final_norm, x, self.cfg.numeric_mode)
         if _uses_dense_contract(self.cfg.numeric_mode):
             bottleneck = _linear_forward(
                 self.head_u,
