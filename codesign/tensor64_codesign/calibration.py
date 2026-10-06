@@ -46,6 +46,22 @@ EVENT_FEATURES = {
 CHUNKED_PI_DURATION_SEMANTICS = (
     "pi_chunk_sequence_issue_to_observed_completion"
 )
+EVENT_WORK_BOUNDARIES = {
+    "PI_SLAB_FETCH": {"pi_dma_to_rdram"},
+    "CPU_ACTIVATION_QUANTIZATION": {"cpu_quantize_and_group_sum"},
+    "SP_DMA_ACTIVATION_TO_DMEM": {"sp_dma_transfer"},
+    "SP_DMA_WEIGHT_TO_DMEM": {"sp_dma_transfer"},
+    "RSP_GEMV_CHUNK": {
+        "gemv_command_including_internal_sp_dma",
+        "rsp_vector_dot_compute_only",
+    },
+    "SP_DMA_GROUP_DOT_TO_RDRAM": {"sp_dma_transfer"},
+    "CPU_RSP_WAIT_AND_INVALIDATE": {
+        "pending_rsp_wait_plus_invalidate",
+        "drained_rsp_wait_plus_invalidate",
+    },
+    "CPU_AFFINE_EPILOGUE": {"cpu_affine_epilogue"},
+}
 
 
 class CalibrationError(ValueError):
@@ -157,6 +173,11 @@ def observation_from_measurement(record: dict[str, Any]) -> dict[str, Any]:
     }
     if duration_semantics != expected_semantics:
         observation["duration_semantics"] = duration_semantics
+    work_boundary = raw.get("work_boundary")
+    if work_boundary is not None:
+        if work_boundary not in EVENT_WORK_BOUNDARIES[event_kind]:
+            raise CalibrationError(f"{event_kind} has an unsupported work boundary")
+        observation["work_boundary"] = work_boundary
     for field, prefix in OPTIONAL_LINEAGE_PREFIXES.items():
         value = record.get(field)
         if value is not None:
@@ -187,6 +208,12 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
             f"{event_kind} combines incompatible duration semantics"
         )
     fitted_semantics = next(iter(duration_semantics))
+    work_boundaries = {item.get("work_boundary") for item in observations}
+    if len(work_boundaries) != 1:
+        raise CalibrationError(
+            f"{event_kind} combines incompatible work boundaries"
+        )
+    fitted_work_boundary = next(iter(work_boundaries))
 
     xs = [Fraction(item["feature_value"]) for item in observations]
     ys = [
@@ -253,6 +280,8 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
         "sample_ids": sorted(item["sample_id"] for item in observations),
         "sample_count": len(observations),
     }
+    if fitted_work_boundary is not None:
+        model["work_boundary"] = fitted_work_boundary
     if event_kind == "RSP_GEMV_CHUNK":
         kernel_ids = {item.get("kernel_id") for item in observations}
         if len(kernel_ids) != 1:
@@ -584,6 +613,22 @@ def validate_cost_calibration(
         expected_model = _fit_affine_model(event_kind, selected)
         if model != expected_model:
             raise CalibrationError(f"{event_kind} fitted model does not match its evidence")
+        plan_work_boundaries = {
+            node.get("attributes", {}).get("tensor64.work_boundary")
+            for node in plan.get("nodes", [])
+            if node.get("event_kind") == event_kind
+        }
+        plan_work_boundaries.discard(None)
+        if len(plan_work_boundaries) > 1:
+            raise CalibrationError(
+                f"{event_kind} plan combines incompatible work boundaries"
+            )
+        if plan_work_boundaries:
+            plan_work_boundary = next(iter(plan_work_boundaries))
+            if model.get("work_boundary") != plan_work_boundary:
+                raise CalibrationError(
+                    f"{event_kind} calibration work boundary does not match the plan"
+                )
         if event_kind == "RSP_GEMV_CHUNK" and model.get("kernel_id") != plan["lineage"].get("kernel_id"):
             raise CalibrationError("RSP calibration kernel does not match the candidate kernel")
         validated[event_kind] = model
