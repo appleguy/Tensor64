@@ -1,0 +1,179 @@
+# Tensor64 co-design execution cursor
+
+Updated: 2026-10-06
+
+This is the short operational cursor for the remaining Tensor64 physical N64 / SummerCart64 co-design program. `docs/ACTIVE_CODESIGN_EXECUTION_PLAN.md` remains the detailed source of truth; this file answers only: **what is left, what is blocked, what can run independently, and what should an interrupted agent do next?**
+
+## Working rules
+
+- Work directly on `main`.
+- Before every repository operation run `scripts/check_upstream_main_only.sh`.
+- Re-check `HEAD` and `origin/main` before editing because concurrent agents may advance main.
+- Inspect tracked dirty work before touching it.
+- Make very small commits and push each meaningful checkpoint.
+- Never bulk-add historical `benchmarks/n64/results/physical-sc64/` captures or generated `codesign/results/`.
+- Physical-console jobs are exclusive and serialize. Software/model work should continue whenever the console lane is blocked.
+
+## Current completed foundation
+
+- U01-U04, U06-U07, U20-U22 are complete.
+- U23 software probe-plan generation is complete.
+- U03 first-pass rev4 calibration is reproducible on canonical hardware profile `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc`; it is intentionally 7/8 because compute-only RSP evidence is absent.
+- Current PI/SP transfer surfaces cover all five current candidates without extrapolation.
+- F2 topology-faithful training is operational with matched multi-seed sweeps.
+- F2 candidate-exact numeric coverage is currently 10/16 required contracts.
+
+## Lane P: serialized physical-console critical path
+
+These units MUST execute in order on the single physical console unless a later dependency is explicitly proven irrelevant.
+
+### P1 / U05-A — Recover console and capture compute-only RSP
+Status: BLOCKED on a real N64 reset/power-cycle.
+
+After reset, rerun the already staged `rsp_compute` ROM. Do not rebuild or alter the artifact unless provenance proves that necessary.
+
+Acceptance:
+- strict complete capture;
+- exactly 15 primitive rows;
+- boundary exactly `rsp_vector_dot_compute_only`;
+- numerical verification intact;
+- no host AUX/SRAM/debug access during the benchmark window.
+
+Reject partial/recovery-only captures.
+
+### P2 / U05-B — Normalize, fit, and bind compute-only RSP
+Depends on P1.
+
+Normalize the accepted run under the canonical profile, fit the `RSP_GEMV_CHUNK` compute-only model, and verify that the rev4 primitive calibration becomes 8/8 without admitting composite-SP-DMA rows.
+
+Checkpoint the plan/docs immediately after the fit changes calibration completeness.
+
+### P3 / U08 — Capture CPU↔PI contention
+Depends on a healthy console. Prefer after P2 so U05 is not displaced.
+
+Use the already landed CPU_PI_CONTENTION plumbing and the minimal DAG-relevant experiment plan. Capture only ranking-relevant interference points. Preserve standalone service and overlap/slowdown intervals.
+
+Done when CPU↔PI no longer relies on conservative serialization for the current candidate set, or a measured result proves serialization is the correct policy.
+
+### P4 / U09 — Assemble candidate-valid physical calibration
+Depends on P2 + P3 + completed U03/U06.
+
+Assemble one calibration/profile/contention package that covers every operation, feature domain, alignment bucket, and contention policy used by all five current Chakra candidates without extrapolation or emulator fallback.
+
+Fail closed on any uncovered candidate requirement.
+
+### P5 / U10 — Refresh all five candidate predictions
+Depends on P4.
+
+Regenerate all five Chakra predictions with the complete physical calibration. Persist makespan bounds, critical path, occupancy, contention annotations, uncertainty, eligibility, and roofline cross-checks.
+
+### P6 / U11-FINAL — Freeze held-out composed cases
+Depends on P5 for final freeze.
+
+Predictions and exact calibration-input record sets must be immutable before observing held-out physical timing. No leakage from U12 into fit inputs.
+
+### P7 / U12 — Capture held-out composed schedules
+Depends on P6.
+
+Run the frozen cases physically with complete stable plan-node correlation. Keep validation run IDs disjoint from calibration run IDs.
+
+### P8 / U13 — Score residuals and classify model error
+Depends on P7.
+
+Run strict held-out validation, quantify wall/node residuals and interval coverage, and classify systematic errors before adding model complexity.
+
+## Lane S: software/model work that can proceed while physical work is blocked
+
+### S1 / U24-F2-NUM — Finish the six missing F2 numeric contracts
+Independent of the physical lane.
+
+Current ledger: 10/16 implemented.
+
+Remaining, in recommended tiny-checkpoint order:
+1. `proposal_tanh_lut`
+2. `attention_score_q8_8`
+3. `norm_requantization`
+4. `residual_alignment_saturation`
+5. `output_head_target_numerics`
+6. `dense_fake_quant_model_integration`
+
+Each contract should land as reference/oracle + focused tests first, then model integration in a later commit. Do not mark candidate-exact ready until the coverage ledger reaches 16/16.
+
+### S2 / U24-F2-INTEGRATE — Candidate-exact F2 forward/training path
+Depends on S1.
+
+Integrate all target fake-quant/integer contracts through the full F2 model. Candidate-faithful provenance requires `numeric_fidelity=candidate_exact`. Topology-only or partial-numerics runs must remain `quality_join_eligible=false`.
+
+### S3 / U24-F2-SWEEP — Controlled candidate-faithful F2 rejection sweep
+Depends on S2.
+
+Start with a cheap matched multi-seed budget and fixed validation targets. Retain config, seed, tokenizer/data hashes, source revision, checkpoint hash, training-token budget, numeric coverage artifact, and evaluation outputs. Scale only if the cheap sweep survives.
+
+### S4 / U24-F1 — F1 transfer/topology pilot
+Can proceed independently of S1-S3 once files do not collide.
+
+F1 remains the architecture-study lead because it has the strongest transfer path. First build an exact topology/parameter-count reference and provenance contract; do not claim candidate-quality evidence until F1 target numerics are represented.
+
+### S5 / U24-F3 — F3 sparse-expert pilot
+Can proceed independently after a minimal shared training harness is stable.
+
+Require router/load-balance observability. A topology pilot must not imply that top-one routing quality or expert utilization is established.
+
+### S6 / U11-PREP — Held-out case software preparation
+Can proceed before P5, but final freeze cannot.
+
+Prepare candidate cases, correlation plumbing, acceptance metrics, and prediction-before-observation tooling. Do not freeze actual expected timings until P5 regenerates predictions from the complete calibration.
+
+### S7 / U23-PHYS-PREP — Candidate synthetic-probe execution prep
+Software-only preparation may proceed independently.
+
+Do not consume the physical console ahead of P1/P3/P7 unless a synthetic probe is explicitly promoted because it can change a current architecture decision.
+
+## Lane J: joins that remain serialized on evidence
+
+### J1 / U25 — Performance/quality Pareto integration
+Depends on useful S3/S4/S5 quality evidence plus U13 and existing U21 resource rooflines.
+
+Join only evidence with eligible provenance. Select the next hardware/training experiment from the explicit Pareto frontier and uncertainty, not from modeled latency or topology-only loss alone.
+
+## Dependency sketch
+
+Physical critical path:
+
+    P1 U05 capture
+      -> P2 U05 fit
+      -> P3 U08 contention
+      -> P4 U09 complete calibration
+      -> P5 U10 predictions
+      -> P6 U11 final freeze
+      -> P7 U12 held-out capture
+      -> P8 U13 residual scoring
+      -> J1 U25
+
+Software/model path:
+
+    S1 F2 numeric contracts
+      -> S2 F2 candidate-exact integration
+      -> S3 F2 candidate-faithful sweep
+      -> J1 U25
+
+Independent branches:
+
+    S4 F1 pilot --------------------------> J1 U25
+    S5 F3 pilot --------------------------> J1 U25
+    S6 U11 prep -> P6
+    S7 U23 physical-prep (console use deferred)
+
+## Scheduler rule when blocked or inference/training stalls
+
+1. Verify the stall/blocker is real and preserve useful active work.
+2. If the physical console is unavailable, take the highest-priority unfinished S-lane unit, defaulting to S1 until F2 reaches 16/16.
+3. If a long training/inference job is actively using compute, prefer small source/tests/docs work that will not disturb its memory/process state.
+4. After every meaningful finding/edit/test, checkpoint with a tiny commit and push.
+5. Re-read this cursor after any concurrent `main` advance and update it when a unit changes state.
+
+## Immediate cursor
+
+Unless the console has just been physically reset, the next default unit is **S1 / U24-F2-NUM**, completing the missing F2 numeric contracts one oracle/test at a time.
+
+If the console has been reset, **P1 / U05-A preempts S1** long enough to obtain the strict compute-only RSP capture, then return to software work while normalization/fitting proceeds.
