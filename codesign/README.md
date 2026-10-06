@@ -326,6 +326,26 @@ PYTHONPATH=codesign python3 -m tensor64_codesign.profile_binding \
   --run-id t64:run:v1:<24-lowercase-hex-digits> \
   --output eval_outputs/physical-resource-manifest.json
 
+After the physical resource manifest is runtime-bound, an accepted external
+CP0 Count calibration may be attached with a separate clock-binding artifact.
+This deliberately does not rewrite normalized measurement records or their
+hardware-profile IDs. The binding requires the calibration's schema-19 control
+telemetry to match the bound profile's CP0 PRId, CP1 FCR0, PI registers, and RI
+registers, and requires the host calibration quality gate to accept the fit for
+seconds conversion.
+
+Example sequence:
+
+    python3 scripts/sc64_live.py count-calibrate --identity-telemetry eval_outputs/count-control/telemetry.txt --duration 20 --samples 9 --allow-pi-abort --output eval_outputs/count-calibration.json
+
+    PYTHONPATH=codesign python3 -m tensor64_codesign.count_clock_binding --resource-manifest eval_outputs/physical-resource-manifest.json --calibration eval_outputs/count-calibration.json --output eval_outputs/count-clock-binding.json
+
+The resulting tensor64.count_clock_binding.v1 artifact names both the runtime-
+bound hardware profile and the stable Count calibration ID, carries the fitted
+ticks/second estimate plus conservative lower/upper bounds, and is the explicit
+authorization for converting raw Count intervals to seconds. A rejected or
+identity-mismatched calibration remains archival evidence only.
+
 PYTHONPATH=codesign python3 -m tensor64_codesign.calibration \
   --plan eval_outputs/falcon-gate-runtime-chakra/<candidate-id>/plan.json \
   --records eval_outputs/physical-measurements.jsonl \
