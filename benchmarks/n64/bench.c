@@ -1647,9 +1647,9 @@ static bool benchmark_pi_sp_contention(void)
 
 static bool t64_log_cost_primitive(const char *event_kind,
     const char *feature_kind, uint32_t feature_value,
-    const char *duration_semantics, uint32_t start_counter,
-    uint32_t issue_counter, uint32_t end_counter, uint32_t sample,
-    const char *kernel_id)
+    const char *duration_semantics, const char *work_boundary,
+    uint32_t start_counter, uint32_t issue_counter, uint32_t end_counter,
+    uint32_t sample, const char *kernel_id)
 {
     uint32_t lower_ticks = end_counter - issue_counter;
     uint32_t upper_ticks = end_counter - start_counter;
@@ -1659,22 +1659,22 @@ static bool t64_log_cost_primitive(const char *event_kind,
     if (kernel_id) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE,event_kind=%s,feature_kind=%s,"
-            "feature_value=%" PRIu32 ",duration_semantics=%s,"
+            "feature_value=%" PRIu32 ",duration_semantics=%s,work_boundary=%s,"
             "duration_lower_ticks=%" PRIu32 ",duration_upper_ticks=%" PRIu32
             ",raw_start_counter=%" PRIu32 ",raw_issue_counter=%" PRIu32
             ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 ",kernel_id=%s\n",
             event_kind, feature_kind, feature_value, duration_semantics,
-            lower_ticks, upper_ticks, start_counter, issue_counter,
+            work_boundary, lower_ticks, upper_ticks, start_counter, issue_counter,
             end_counter, sample, kernel_id);
     } else {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE,event_kind=%s,feature_kind=%s,"
-            "feature_value=%" PRIu32 ",duration_semantics=%s,"
+            "feature_value=%" PRIu32 ",duration_semantics=%s,work_boundary=%s,"
             "duration_lower_ticks=%" PRIu32 ",duration_upper_ticks=%" PRIu32
             ",raw_start_counter=%" PRIu32 ",raw_issue_counter=%" PRIu32
             ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 "\n",
             event_kind, feature_kind, feature_value, duration_semantics,
-            lower_ticks, upper_ticks, start_counter, issue_counter,
+            work_boundary, lower_ticks, upper_ticks, start_counter, issue_counter,
             end_counter, sample);
     }
     return true;
@@ -1789,7 +1789,7 @@ static bool t64_cost_pi_slab_fetch(uint8_t *buffer,
         return false;
 
     return t64_log_cost_primitive("PI_SLAB_FETCH", "bytes", bytes,
-        "pi_chunk_sequence_issue_to_observed_completion",
+        "pi_chunk_sequence_issue_to_observed_completion", "pi_dma_to_rdram",
         start, issue, end, sample, NULL);
 }
 
@@ -1877,7 +1877,8 @@ static bool benchmark_cost_primitives(void)
                 dot_sink = group_sums[groups - 1u];
                 ok &= t64_log_cost_primitive(
                     "CPU_ACTIVATION_QUANTIZATION", "bytes_rw", feature_bytes,
-                    "cpu_elapsed", start, start, end, sample, NULL);
+                    "cpu_elapsed", "cpu_quantize_and_group_sum",
+                    start, start, end, sample, NULL);
             }
         }
     }
@@ -1928,8 +1929,8 @@ static bool benchmark_cost_primitives(void)
                     rspq_wait();
                     uint32_t end = TICKS_READ();
                     ok &= t64_log_cost_primitive(event_kind, "bytes", bytes,
-                        "sp_dma_issue_to_completion", start, issue, end,
-                        sample, NULL);
+                        "sp_dma_issue_to_completion", "sp_dma_transfer",
+                        start, issue, end, sample, NULL);
                 }
                 rspq_block_free(block);
             }
@@ -1970,7 +1971,8 @@ static bool benchmark_cost_primitives(void)
                     checksum = (checksum ^ output[i]) * 16777619u;
                 dot_sink = (int32_t)checksum;
                 ok &= t64_log_cost_primitive("RSP_GEMV_CHUNK", "macs",
-                    rows * 64u, "rsp_submit_to_observed_drain", start,
+                    rows * 64u, "rsp_submit_to_observed_drain",
+                    "gemv_command_including_internal_sp_dma", start,
                     issue, end, sample, T64_COST_KERNEL_ID);
 
                 data_cache_hit_invalidate(CachedAddr(output), output_bytes);
@@ -1981,7 +1983,8 @@ static bool benchmark_cost_primitives(void)
                 end = TICKS_READ();
                 ok &= t64_log_cost_primitive(
                     "CPU_RSP_WAIT_AND_INVALIDATE", "bytes", output_bytes,
-                    "cpu_elapsed", start, start, end, sample, NULL);
+                    "cpu_elapsed", "pending_rsp_wait_plus_invalidate",
+                    start, start, end, sample, NULL);
             }
         }
     }
@@ -2007,6 +2010,7 @@ static bool benchmark_cost_primitives(void)
             ok &= t64_log_cost_primitive(
                 "CPU_RSP_WAIT_AND_INVALIDATE", "bytes",
                 T64_COST_FALCON_GROUP_DOT_BYTES, "cpu_elapsed",
+                "drained_rsp_wait_plus_invalidate",
                 start, start, end, sample, NULL);
         }
         free(falcon_group_dots);
@@ -2039,7 +2043,8 @@ static bool benchmark_cost_primitives(void)
             uint32_t end = TICKS_READ();
             dot_sink = (int32_t)epilogue_output[rows - 1u];
             ok &= t64_log_cost_primitive("CPU_AFFINE_EPILOGUE", "bytes_rw",
-                feature_bytes, "cpu_elapsed", start, start, end, sample, NULL);
+                feature_bytes, "cpu_elapsed", "cpu_affine_epilogue",
+                start, start, end, sample, NULL);
         }
     }
 
@@ -2098,7 +2103,8 @@ static bool benchmark_cost_primitives(void)
             dot_sink = (int32_t)falcon_epilogue_output[falcon_rows - 1u];
             ok &= t64_log_cost_primitive(
                 "CPU_AFFINE_EPILOGUE", "bytes_rw", falcon_feature_bytes,
-                "cpu_elapsed", start, start, end, sample, NULL);
+                "cpu_elapsed", "cpu_affine_epilogue",
+                start, start, end, sample, NULL);
         }
     }
     free(falcon_dots);
@@ -2660,7 +2666,7 @@ int main(void)
         t64_hwtelemetry_show_status("Direct cost primitive calibration", 0, 0);
         vec_init();
         t64_hwtelemetry_logf(
-            "META,schema=17,kind=cost_primitives,cost_primitive_revision=3,"
+            "META,schema=17,kind=cost_primitives,cost_primitive_revision=4,"
             "resource_overlap=0,ticks_per_second=%" PRIu32
             ",rdram_bytes=%d,compiler=%s,rsp_kernel_id=%s\n",
             (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__,

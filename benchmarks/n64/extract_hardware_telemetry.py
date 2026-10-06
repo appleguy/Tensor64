@@ -69,6 +69,19 @@ COST_PRIMITIVE_SEMANTICS = {
 COST_PRIMITIVE_REVISION2_SEMANTICS = {
     "PI_SLAB_FETCH": "pi_chunk_sequence_issue_to_observed_completion",
 }
+COST_PRIMITIVE_WORK_BOUNDARIES = {
+    "PI_SLAB_FETCH": {"pi_dma_to_rdram"},
+    "CPU_ACTIVATION_QUANTIZATION": {"cpu_quantize_and_group_sum"},
+    "SP_DMA_ACTIVATION_TO_DMEM": {"sp_dma_transfer"},
+    "SP_DMA_WEIGHT_TO_DMEM": {"sp_dma_transfer"},
+    "RSP_GEMV_CHUNK": {"gemv_command_including_internal_sp_dma"},
+    "SP_DMA_GROUP_DOT_TO_RDRAM": {"sp_dma_transfer"},
+    "CPU_RSP_WAIT_AND_INVALIDATE": {
+        "pending_rsp_wait_plus_invalidate",
+        "drained_rsp_wait_plus_invalidate",
+    },
+    "CPU_AFFINE_EPILOGUE": {"cpu_affine_epilogue"},
+}
 
 
 def _cost_row_attributes(fields, line_number):
@@ -115,6 +128,12 @@ def _validate_cost_primitive(attributes, line_number, revision=1):
         raise ValueError(
             f"COST_PRIMITIVE line {line_number} has invalid duration semantics for {event_kind}"
         )
+    if revision >= 4:
+        work_boundary = attributes.get("work_boundary")
+        if work_boundary not in COST_PRIMITIVE_WORK_BOUNDARIES[event_kind]:
+            raise ValueError(
+                f"COST_PRIMITIVE line {line_number} has invalid work_boundary for {event_kind}"
+            )
     feature_value = _uint32_field(attributes, "feature_value", line_number, positive=True)
     lower = _uint32_field(attributes, "duration_lower_ticks", line_number, positive=True)
     upper = _uint32_field(attributes, "duration_upper_ticks", line_number, positive=True)
@@ -261,7 +280,7 @@ def parse_payload(payload: bytes, marker: int):
                         raise ValueError(
                             f"invalid cost_primitive_revision at line {line_number}"
                         ) from exc
-                    if revision not in {1, 2, 3}:
+                    if revision not in {1, 2, 3, 4}:
                         raise ValueError(
                             f"unsupported schema-17 cost primitive revision {revision}"
                         )
@@ -1059,7 +1078,7 @@ def parse_payload(payload: bytes, marker: int):
             revision = (
                 1 if cost_primitive_revision is None else cost_primitive_revision
             )
-            if revision not in {1, 2, 3}:
+            if revision not in {1, 2, 3, 4}:
                 raise ValueError(
                     f"unsupported schema-17 cost primitive revision {revision}"
                 )
@@ -1084,7 +1103,7 @@ def parse_payload(payload: bytes, marker: int):
                             "complete schema-17 revision-2 requires three observations "
                             f"at every PI_SLAB_FETCH feature size; found {feature_counts}"
                         )
-                elif revision == 3:
+                elif revision >= 3:
                     expected_rev3_features = {
                         "CPU_ACTIVATION_QUANTIZATION": {388, 1552, 3104},
                         "SP_DMA_ACTIVATION_TO_DMEM": {128, 512},
