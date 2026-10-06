@@ -114,12 +114,12 @@ class F2ModelTests(unittest.TestCase):
     def test_integration_contract_uses_row_major_embedding_path(self):
         cfg = F2Config(
             vocab_size=8,
-            dim=8,
+            dim=64,
             ffn_dim=8,
             recurrent_dim=8,
             query_heads=1,
             kv_heads=1,
-            head_dim=8,
+            head_dim=64,
             head_rank=8,
             max_context=8,
             numeric_mode="integration_contract",
@@ -128,7 +128,7 @@ class F2ModelTests(unittest.TestCase):
         model = F2LM(cfg)
         model.embedding.weight = mx.zeros_like(model.embedding.weight)
         model.embedding.weight = model.embedding.weight.at[1].add(
-            mx.array([0.6] + [0.0] * 7)
+            mx.array([0.6] + [0.0] * 63)
         )
         logits = model(mx.array([[1]], dtype=mx.int32))
         mx.eval(logits)
@@ -138,12 +138,12 @@ class F2ModelTests(unittest.TestCase):
     def test_integration_contract_combines_dense_and_recurrent_paths(self):
         cfg = F2Config(
             vocab_size=8,
-            dim=8,
+            dim=64,
             ffn_dim=8,
             recurrent_dim=8,
             query_heads=1,
             kv_heads=1,
-            head_dim=8,
+            head_dim=64,
             head_rank=8,
             max_context=8,
             numeric_mode="integration_contract",
@@ -185,19 +185,18 @@ class F2ModelTests(unittest.TestCase):
 
     def test_integration_contract_attention_kv_staging_executes_and_backpropagates(self):
         cfg = F2Config(
-            dim=8,
+            dim=64,
             ffn_dim=8,
             recurrent_dim=8,
             query_heads=1,
             kv_heads=1,
-            head_dim=8,
+            head_dim=64,
             numeric_mode="integration_contract",
         )
         mx.random.seed(12)
         attention = F2Attention(cfg)
-        x = mx.array(
-            [[[0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0]]],
-            dtype=mx.float32,
+        x = (
+            mx.arange(64, dtype=mx.float32).reshape(1, 1, 64) / 32.0 - 1.0
         )
         output = attention(x)
         mx.eval(output)
