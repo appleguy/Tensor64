@@ -1,0 +1,11 @@
+$ git diff --stat
+exit=0
+
+--- stdout ---
+ benchmarks/n64/Makefile                      |   3 +
+ benchmarks/n64/bench.c                       |  66 +++++++++++---
+ benchmarks/n64/extract_hardware_telemetry.py | 132 ++++++++++++++++++++++++---
+ codesign/tests/test_benchmark_extractor.py   |  44 ++++++++-
+ 4 files changed, 218 insertions(+), 27 deletions(-)
+
+--- stderr ---

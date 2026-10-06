@@ -1,0 +1,25 @@
+$ git status --porcelain=v1 --branch
+exit=0
+
+--- stdout ---
+## main...origin/main
+ M benchmarks/n64/Makefile
+ M benchmarks/n64/bench.c
+ M benchmarks/n64/extract_hardware_telemetry.py
+ M codesign/tests/test_benchmark_extractor.py
+?? benchmarks/n64/results/physical-sc64/20261005-083444--0700-stage4-schema9-default-pi/
+?? benchmarks/n64/results/physical-sc64/20261005-083802--0700-stage4-schema9-default-pi-final-check/
+?? benchmarks/n64/results/physical-sc64/20261005-093815--0700-stage4-schema9-pre-reboot-final/
+?? benchmarks/n64/results/physical-sc64/20261005-094118--0700-stage5-schema13-physical-first/
+?? benchmarks/n64/results/physical-sc64/20261005-094748--0700-stage4-schema9-pi5-7-15-1-physical-first/
+?? benchmarks/n64/results/physical-sc64/20261005-095126--0700-stage4-schema9-pi5-7-15-1-physical-second/
+?? benchmarks/n64/results/physical-sc64/20261005-102022--0700-stage4-schema9-case11-moe-stall-after-reset/
+?? benchmarks/n64/results/physical-sc64/20261005-102714-0700-stage4-schema9-moe64k-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103244-0700-stage4-schema9-watchdog-v2-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103531-0700-stage4-schema9-moe64k-debug-watchdog-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103834-0700-stage4-schema9-watchdog-v3-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103938-0700-stage4-schema9-watchdog-v3-watchdog-timeout-2/
+?? benchmarks/n64/results/physical-sc64/20261005-104743-0700-stage4-schema9-watchdog-v4-live-watchdog-timeout-1/
+?? codesign/results/
+
+--- stderr ---

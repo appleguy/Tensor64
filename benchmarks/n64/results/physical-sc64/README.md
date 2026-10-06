@@ -25,6 +25,20 @@ Use a separate label for the resource-overlap selection. The ROM embeds the
 runtime PI/RI register snapshot; keep its `META` row with the corresponding
 capture so the evidence ingester can bind the physical profile.
 
+## 2026-10-05 schema-18 revision-4 physical SC64 64 KiB decode research
+
+The first complete physical revision-4 source-decode bundle is
+[20261005-180615--0700-pi-research-rev4-pi5-7-15-1](20261005-180615--0700-pi-research-rev4-pi5-7-15-1/).
+It tests single PI DMAs that cross the SC64 64 KiB source-address boundary
+against expected data assembled from independently issued reads that do not
+cross that boundary. All 48 physical cases pass byte/CRC/guard verification
+under qualified PI 5/7/15/1. The measured cross-half delta versus the mean of
+the before/after controls is +21 raw Count ticks at 64 B, +18 ticks at 256 B,
+-2 ticks at 1 KiB, and -0.5 ticks at 4 KiB. Current evidence therefore shows
+no 64 KiB correctness cliff and no distinct large-transfer decode penalty.
+Raw endpoints remain canonical; medians and deltas are retained separately in
+derived-analysis.json.
+
 ## 2026-10-05 schema-18 revision-3 physical SC64 source-row research
 
 The first complete physical revision-3 source-row bundle is
@@ -38,19 +52,6 @@ fixed cost of roughly 16-17 raw Count ticks. Multi-row 2/4/8 KiB transfers remai
 correct and approximately linear. This supports a modest row-placement effect,
 not a large 2 KiB performance cliff. Raw observations remain canonical; the
 comparison medians are stored separately in derived-analysis.json.
-
-## 2026-10-05 schema-18 revision-3 physical SC64 2 KiB source-row research
-
-The first complete physical revision-3 source-row bundle is
-[20261005-171948--0700-pi-research-rev3-pi5-7-15-1](20261005-171948--0700-pi-research-rev3-pi5-7-15-1/).
-All 45 cases passed byte, CRC, and guard verification under qualified PI
-5/7/15/1. Merely crossing the source 2 KiB boundary by 8 bytes showed no
-consistent timing penalty versus the within-row control. The half-crossing cases
-showed a repeatable median increment of +17 raw Count ticks at 64 B, +17 ticks
-at 256 B, and +16 ticks at 1024 B. This is consistent with a modest source-row
-transition cost once a substantial fraction of the transfer lies in the next
-row, but it remains a replication target rather than a scheduler constant. Exact
-ROM/ELF/SRAM, 45 normalized measurements, and derived-analysis.json are retained.
 
 ## 2026-10-05 schema-18 revision-2 physical PI research
 
