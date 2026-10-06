@@ -22,7 +22,7 @@ Falcon-specific latency optimization is now paused. The questions remain valuabl
 The co-design system is already useful as a structured projection model, but it is **not yet a trustworthy architecture-selection simulator**. Four high-confidence problems currently dominate:
 
 1. **Primitive-boundary calibration gap:** the current DAG correctly separates compute-only RSP work from explicit SP DMA, but the rev3 physical `RSP_GEMV_CHUNK` observation measures a composite command including those DMAs. Before commit `3c36e81`, the calibration builder could still label such evidence “calibrated” before plan validation rejected the boundary mismatch; older persisted artifacts can also lack boundary metadata. New calibration now fails closed on this mismatch.
-2. **Mixed primitive semantics:** `CPU_RSP_WAIT_AND_INVALIDATE` combines samples with pending RSP execution and samples measured after the RSP queue was already drained.
+2. **Historical mixed wait/invalidate semantics:** rev3 combined pending-RSP samples with an already-drained large sample. Commit `cff0ebd` removes pending execution from this primitive entirely: it now means only a drained RSP barrier plus cache invalidation. A fresh physical rev4 capture is still required before this corrected primitive has silicon data.
 3. **Over-conservative contention semantics:** CPU, PI DMA, and SP DMA nodes sharing the RDRAM contention group are modeled with an exclusive lock, so interference is represented as serialization rather than measured partial overlap.
 4. **Shape/implementation mismatch in CPU calibration:** the activation-quantization and affine-epilogue benchmark implementations are not exact replicas of the production paths they are used to estimate.
 
@@ -108,13 +108,13 @@ The measured command includes internal SP DMA. The first 2,048-MAC sample in the
 
 ### CPU RSP wait + invalidate
 
-**Assessment: invalid as one homogeneous affine event family.**
+**Assessment: rev3 evidence is invalid as one homogeneous family; current rev4 benchmark semantics are fixed, physical rerun pending.**
 
-Small 64/128-byte samples are measured immediately after submitting a real RSP GEMV and therefore include remaining RSP command execution plus invalidation.
+The historical rev3 small 64/128-byte samples were measured immediately after submitting a real RSP GEMV and therefore included remaining RSP command execution plus invalidation. The 24,576-byte Falcon-scale sample instead called `rspq_wait()` before the timed region, then timed another drained `rspq_wait()` plus cache invalidation. Those rows were different physical operations and should never have shared one fitted event kind.
 
-The 24,576-byte Falcon-scale sample calls `rspq_wait()` before the timed region, then times another drained `rspq_wait()` plus cache invalidation. It is therefore principally a barrier/invalidation cost.
+Deeper plan inspection showed that the execution DAG does not actually need a second “pending wait” CPU primitive. Its `CPU_RSP_WAIT_AND_INVALIDATE` node depends on completion of the modeled RSP/output work and declares `drained_rsp_wait_plus_invalidate`. Pending RSP execution belongs in the upstream RSP/composite operation and dependency chain.
 
-These are different physical operations and should not share one fitted event kind.
+Commit `cff0ebd` makes that meaning exclusive end-to-end: the benchmark no longer submits a second GEMV before the small wait measurements, all sizes time only a drained `rspq_wait()` plus invalidation, and both extractor and calibration contracts reject `pending_rsp_wait_plus_invalidate` for this event kind. The extractor/Phase-4 suites passed 43 tests after the change, and the cost-primitives ROM built successfully. A new physical rev4 run is needed to replace the mixed rev3 timing evidence.
 
 ### CPU affine epilogue
 
@@ -346,7 +346,7 @@ This comparison should remain explicitly qualified by the repository's current c
 ## Ranked next work from this audit
 
 1. **DONE 2026-10-06:** enforce mutually exclusive physical primitive work boundaries in calibration; mismatched composite evidence is excluded and leaves the model incomplete (`3c36e81`).
-2. Split `CPU_RSP_WAIT_AND_INVALIDATE` into distinct pending-work and drained barrier/cache-maintenance operations.
+2. **DONE 2026-10-06:** remove pending RSP execution from `CPU_RSP_WAIT_AND_INVALIDATE`; it now exclusively means drained barrier + cache invalidation (`cff0ebd`). Fresh rev4 physical timing remains to be collected.
 3. Add exact production-form CPU quantization and epilogue physical probes.
 4. Replace boolean RDRAM contention locks with calibrated overlap/interference models.
 5. Build piecewise/alignment-aware PI and SP-DMA calibration surfaces.
@@ -363,7 +363,8 @@ This comparison should remain explicitly qualified by the repository's current c
 - Reconstructed the ten opening audit questions.
 - Initially suspected RSP/SP-DMA double counting; deeper source audit corrected this to a measurement/composition mismatch: the current DAG declares compute-only RSP work, while rev3 physically measures a composite command including SP DMA.
 - Closed the calibration contract gap in `3c36e81`: present plan primitives require explicit work boundaries and only exact-boundary observations can fit them; composite evidence is retained but excluded from incompatible node fits.
-- Source-confirmed mixed semantics in `CPU_RSP_WAIT_AND_INVALIDATE`.
+- Source-confirmed mixed historical semantics in `CPU_RSP_WAIT_AND_INVALIDATE`; deeper DAG inspection showed pending execution belongs upstream rather than in a second CPU cost primitive.
+- Closed the semantic split in `cff0ebd`: all benchmark sizes now measure only drained barrier + invalidate, and pending wait boundaries are rejected by extractor/calibration contracts. 43 relevant tests passed and the cost-primitives ROM built successfully; new physical rev4 timing is still pending.
 - Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
 - Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly, CPU-RDRAM+SP is nearly additive, and CPU+RSP partially overlaps.
 - Source-confirmed that the current Timeloop/mapping path is layout-aware but fixes Falcon group-64/T64F packing and primarily searches command-row tiling rather than general layout space.
