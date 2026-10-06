@@ -21,7 +21,11 @@ from f2_dense_quant import (
     fake_quantized_linear_observed,
 )
 from f2_embedding import fake_quantize_embedding_lookup_observed
-from f2_fake_quant import fake_quantize_recurrent_update, fake_quantize_sigmoid_q15
+from f2_fake_quant import (
+    fake_quantize_proposal_tanh_q14,
+    fake_quantize_recurrent_update,
+    fake_quantize_sigmoid_q15,
+)
 
 
 @dataclass(frozen=True)
@@ -206,7 +210,10 @@ class F2RecurrentMixer(nn.Module):
                 * self.conv_kernel[:, tap][None, None, :]
             )
         convolved = convolved + self.conv_bias[None, None, :]
-        proposal = mx.tanh(convolved)
+        if _uses_recurrent_contract(self.cfg.numeric_mode):
+            proposal = fake_quantize_proposal_tanh_q14(convolved)
+        else:
+            proposal = mx.tanh(convolved)
         if _uses_recurrent_contract(self.cfg.numeric_mode):
             update = None
             output_gate = fake_quantize_sigmoid_q15(output_logit)
