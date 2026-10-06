@@ -21,11 +21,15 @@ def schema17_payload(
     duplicate_sample: bool = False,
     runtime_profile_v2: bool = False,
     cost_primitive_revision2: bool = False,
+    cost_primitive_revision3: bool = False,
     fail_pi_verification: bool = False,
     unchunked_pi_verification: bool = False,
 ) -> bytes:
     overlap_flag = 1 if include_overlap else 0
-    revision_field = ",cost_primitive_revision=2" if cost_primitive_revision2 else ""
+    revision_field = (
+        ",cost_primitive_revision=3" if cost_primitive_revision3
+        else (",cost_primitive_revision=2" if cost_primitive_revision2 else "")
+    )
     rows = [
         (
             f"META,schema=17,kind=co_design_calibration,"
@@ -52,11 +56,23 @@ def schema17_payload(
     for event_kind, (feature_kind, duration_semantics) in (
         EXTRACTOR.COST_PRIMITIVE_SEMANTICS.items()
     ):
-        feature_values = (
-            (1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024)
-            if cost_primitive_revision2 and event_kind == "PI_SLAB_FETCH"
-            else (1024, 2048)
-        )
+        if cost_primitive_revision3:
+            feature_values = {
+                "PI_SLAB_FETCH": (1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024),
+                "CPU_ACTIVATION_QUANTIZATION": (388, 1552, 3104),
+                "SP_DMA_ACTIVATION_TO_DMEM": (128, 512),
+                "SP_DMA_WEIGHT_TO_DMEM": (256, 512, 1024),
+                "SP_DMA_GROUP_DOT_TO_RDRAM": (128, 512),
+                "RSP_GEMV_CHUNK": (2048, 4096),
+                "CPU_RSP_WAIT_AND_INVALIDATE": (64, 128, 24576),
+                "CPU_AFFINE_EPILOGUE": (392, 776, 52256),
+            }[event_kind]
+        else:
+            feature_values = (
+                (1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024)
+                if cost_primitive_revision2 and event_kind == "PI_SLAB_FETCH"
+                else (1024, 2048)
+            )
         for feature_index, feature_value in enumerate(feature_values):
             for sample in range(3):
                 sample_id = 0 if duplicate_sample and sample == 2 else sample
@@ -72,7 +88,7 @@ def schema17_payload(
                     f"feature_value={feature_value}",
                     "duration_semantics=" + (
                         EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS[event_kind]
-                        if cost_primitive_revision2
+                        if (cost_primitive_revision2 or cost_primitive_revision3)
                         and event_kind in EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS
                         else duration_semantics
                     ),
@@ -88,7 +104,7 @@ def schema17_payload(
                         "kernel_id=t64:kernel:v1:f97ef1e85e093a5253489204"
                     )
                 rows.append(",".join(fields))
-                if cost_primitive_revision2 and event_kind == "PI_SLAB_FETCH":
+                if (cost_primitive_revision2 or cost_primitive_revision3) and event_kind == "PI_SLAB_FETCH":
                     mismatch = fail_pi_verification and feature_index == 0 and sample == 0
                     rows.append(
                         "T64BENCH,COST_PRIMITIVE_VERIFY,"
@@ -598,6 +614,17 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 60)
         self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE_VERIFY,"), 18)
         self.assertIn("feature_value=221184", text)
+
+    def test_complete_cost_primitive_revision3_falcon_scale_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema17_payload(cost_primitive_revision3=True), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 17)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 72)
+        self.assertIn("feature_value=3104", text)
+        self.assertIn("feature_value=1024", text)
+        self.assertIn("feature_value=24576", text)
+        self.assertIn("feature_value=52256", text)
 
     def test_cost_primitive_revision2_rejects_pi_verification_failure(self):
         with self.assertRaisesRegex(ValueError, "failing PI_SLAB_FETCH verification"):
