@@ -33,6 +33,7 @@ IMPLEMENTED_CONTRACTS = frozenset({
     "recurrent_q14_q15_update",
     "attention_probability_q15_mass",
     "attention_value_int8_staging",
+    "proposal_tanh_lut",
     "kv_int8_quantization",
     "softmax_exp_q15_lut",
     "residual_alignment_saturation",
