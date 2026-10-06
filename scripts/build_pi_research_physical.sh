@@ -60,6 +60,7 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   BUILD_DIR="$BUILD_DIR" \
   MODEL_HARDWARE_TELEMETRY=1 \
   MODEL_PI_RESEARCH=1 \
+  SC64_DEV_RELAUNCH=1 \
   PI_RESEARCH_SCOPE="$SCOPE" \
   BENCH_PI_LAT=5 \
   BENCH_PI_PWD=7 \
@@ -125,6 +126,7 @@ manifest.write_text(
     f"pi_research_scope={scope}\n"
     f"{scope_marker.decode('ascii')}\n"
     "requested_and_compiled_pi=5/7/15/1\n"
+    "sc64_dev_relaunch=1 (AUX control only; no host AUX traffic during timed measurements)\n"
     "rom_header=801f0705\n"
     "count_rate_source=nominal_unverified\n"
     f"rom_sha256={sha256(rom)}\n"
