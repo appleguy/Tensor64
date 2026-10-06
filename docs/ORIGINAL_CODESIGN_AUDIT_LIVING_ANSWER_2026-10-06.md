@@ -329,7 +329,9 @@ Current useful floors include:
 5. **memory-capacity/lifetime constraints:** schedules that require impossible simultaneous residency are invalid regardless of nominal compute rate.
 6. **dependency floor:** recurrence, causal attention, synchronization, and ownership transitions can impose serial chains even when resources are otherwise free.
 
-For the historical Falcon dense stream, PI alone already produced a several-second/token floor and therefore falsified the former ~1 s/token target for that representation. The important generalized use of this technique is to compute the same resource-floor vector for every prospective model manifest before implementation.
+For the historical Falcon dense stream, the physical reference step reports 51,240,960 PI bytes consumed and 216,228,265 total Count ticks. Combining that byte count with the independently qualified ~11.982 MB/s sustained PI frontier gives a nominal PI-only floor of **4.2765 s/token**, or about **200.46M Count ticks** at the stored nominal 46.875 MHz Count rate. The observed step is nominally **4.6129 s/token**, so the independent PI floor accounts for about **92.7%** of the observed wall interval and leaves only about **15.77M ticks / 0.336 s** above that floor.
+
+This comparison should remain explicitly qualified by the repository's current clock evidence: seconds use the nominal, externally uncalibrated Count rate. The stronger statement is structural and does not depend on the co-design simulator: the measured bytes/token and independently measured PI service envelope already place the historical dense representation very near a PI resource bound. That falsified the former ~1 s/token target for that representation. The important generalized use of this technique is to compute the same resource-floor vector for every prospective model manifest before implementation.
 
 ## Ranked next work from this audit
 
@@ -356,5 +358,6 @@ For the historical Falcon dense stream, PI alone already produced a several-seco
 - Source-confirmed that the current Timeloop/mapping path is layout-aware but fixes Falcon group-64/T64F packing and primarily searches command-row tiling rather than general layout space.
 - Clarified the scheduler safeguard: candidate comparison remains unresolved until contention is physically validated.
 - Source-audited the RSP GEMV structure and narrowed the claim: efficient DMA-overlapped tiling is established, but proximity to a pure RSP compute roofline is not.
+- Quantified the independent historical PI lower bound: 51,240,960 PI bytes at the ~11.982 MB/s physical frontier implies ~200.46M nominal Count ticks versus 216.23M observed, about 92.7% of wall time.
 - Recorded direct physical rev3 primitive evidence and canonical PI-frontier evidence.
 - Reframed Falcon-only scheduling questions into reusable N64 co-design questions, consistent with the current program status.
