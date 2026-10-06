@@ -594,6 +594,55 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaisesRegex(SchedulerError, "calibration is incomplete"):
             predict_plan(plan, incomplete)
 
+    def test_pairwise_contention_models_expose_estimate_and_upper_slowdown(self):
+        def record(tag, mode, measurements, *, level):
+            return {
+                "tag": tag,
+                "source_kind": "physical",
+                "capture_provenance": {"capture_state": "complete"},
+                "raw_fields": {"mode": mode, "level": str(level)},
+                "measurements": measurements,
+            }
+
+        records = []
+        for level, (pi_iso, sp_iso, wall, sp_drain) in enumerate((
+            (100, 40, 101, 42),
+            (200, 80, 202, 88),
+        )):
+            records.extend((
+                record("PI_SP_CONTENTION", "pi_only", {
+                    "pi_issue_to_observed_completion_ticks": pi_iso
+                }, level=level),
+                record("PI_SP_CONTENTION", "sp_dma_only", {
+                    "sp_observed_ticks": sp_iso
+                }, level=level),
+                record("PI_SP_CONTENTION", "pi_plus_sp_dma", {
+                    "wall_ticks": wall,
+                    "overlap_start_to_sp_drain_ticks": sp_drain,
+                    "pi_exposed_wait_after_sp_drain_ticks": wall - sp_drain,
+                }, level=level),
+            ))
+        pair = summarize_contention_evidence(records)["scheduler_pair_models"][
+            "pairs"
+        ]["pi_dma|sp_dma"]
+        self.assertEqual(pair["policy"], "physical_concurrent_slowdown")
+        self.assertEqual(
+            pair["duration_multiplier_estimate"]["pi_dma"],
+            {"numerator": 101, "denominator": 100},
+        )
+        self.assertEqual(
+            pair["duration_multiplier_estimate"]["sp_dma"],
+            {"numerator": 43, "denominator": 40},
+        )
+        self.assertEqual(
+            pair["duration_multiplier_upper"]["pi_dma"],
+            {"numerator": 101, "denominator": 100},
+        )
+        self.assertEqual(
+            pair["duration_multiplier_upper"]["sp_dma"],
+            {"numerator": 11, "denominator": 10},
+        )
+
     def test_contention_summary_pairs_complete_physical_levels_without_applying_policy(self):
         def record(tag, mode, measurements, *, level=1):
             return {
