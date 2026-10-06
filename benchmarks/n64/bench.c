@@ -1509,7 +1509,7 @@ static void benchmark_rdram_contention(void)
     free_uncached((void *)buffer);
 }
 
-static void benchmark_pi_sp_contention(void)
+static bool benchmark_pi_sp_contention(void)
 {
     int ret = dfs_init(DFS_DEFAULT_LOCATION);
     uint32_t base = ret == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
@@ -1518,17 +1518,37 @@ static void benchmark_pi_sp_contention(void)
         t64_hwtelemetry_logf(
             "PI_SP_CONTENTION,status=asset_missing,dfs=%d,base=%08" PRIx32
             ",bytes=%d\n", ret, base, asset_size);
-        return;
+        return false;
     }
 
-    uint8_t *storage = malloc_uncached(PI_SP_CONTENTION_MAX_BYTES + 1u);
-    uint8_t *buffer = storage ? storage + (base & 1u) : NULL;
-    if (!buffer) {
+    uint32_t source_offset =
+        (UINT32_C(0x10000) - (base & UINT32_C(0xFFFF))) & UINT32_C(0xFFFF);
+    if (source_offset + PI_SP_CONTENTION_MAX_BYTES > (uint32_t)asset_size) {
+        t64_hwtelemetry_logf(
+            "PI_SP_CONTENTION,status=no_64k_safe_source,base=%08" PRIx32
+            ",asset_bytes=%d,required_offset=%" PRIu32 ",required_bytes=%u\n",
+            base, asset_size, source_offset, (unsigned)PI_SP_CONTENTION_MAX_BYTES);
+        return false;
+    }
+    uint32_t source = base + source_offset;
+
+    uint8_t *storage = malloc_uncached(PI_SP_CONTENTION_MAX_BYTES + 16u);
+    uint8_t *buffer = storage ? storage + 8u : NULL;
+    if (!buffer || (((uintptr_t)buffer) & 7u) != 0u) {
         t64_hwtelemetry_logf(
             "PI_SP_CONTENTION,status=allocation_failed,buffer_bytes=%u\n",
             (unsigned)PI_SP_CONTENTION_MAX_BYTES);
-        return;
+        if (storage)
+            free_uncached(storage);
+        return false;
     }
+    bool ok = true;
+    t64_hwtelemetry_logf(
+        "PI_SP_CONTENTION_SETUP,source=%08" PRIx32
+        ",source_offset=%" PRIu32 ",source_window_remaining=%" PRIu32
+        ",buffer_alignment=%" PRIu32 "\n",
+        source, source_offset, UINT32_C(0x10000) - (source & UINT32_C(0xFFFF)),
+        (uint32_t)((uintptr_t)buffer & 7u));
 
     for (uint32_t level = 0; level < PI_SP_CONTENTION_LEVELS; ++level) {
         const uint32_t pi_bytes = pi_sp_contention_levels[level].pi_bytes;
@@ -1539,24 +1559,33 @@ static void benchmark_pi_sp_contention(void)
 
         rspq_block_run(load);
         rspq_wait();
-        data_cache_hit_invalidate(buffer, pi_bytes);
-        dma_read(buffer, base, pi_bytes);
+        memset(buffer - 8, 0xA5, 8u);
+        memset(buffer + pi_bytes, 0xA5, 8u);
+        dma_read(buffer, source, pi_bytes);
 
         for (uint32_t sample = 0; sample < PI_SP_CONTENTION_SAMPLES; ++sample) {
-            data_cache_hit_invalidate(buffer, pi_bytes);
+            memset(buffer - 8, 0xA5, 8u);
+            memset(buffer + pi_bytes, 0xA5, 8u);
             uint32_t start = TICKS_READ();
-            dma_read_async(buffer, base, pi_bytes);
+            dma_read_async(buffer, source, pi_bytes);
             dma_wait();
             uint32_t pi_ticks = TICKS_READ() - start;
+            bool guard_ok = true;
+            for (uint32_t i = 0; i < 8u; ++i) {
+                if (buffer[-8 + (int32_t)i] != 0xA5u ||
+                    buffer[pi_bytes + i] != 0xA5u)
+                    guard_ok = false;
+            }
+            ok &= guard_ok;
             uint32_t signature = sample_signature(buffer, pi_bytes);
             t64_hwtelemetry_logf(
                 "PI_SP_CONTENTION,mode=pi_only,level=%" PRIu32
                 ",pi_bytes=%" PRIu32 ",rsp_repeats=%" PRIu32
                 ",sp_bytes=%" PRIu32 ",sample=%" PRIu32
                 ",pi_ticks=%" PRIu32 ",wall_ticks=%" PRIu32
-                ",signature=%08" PRIx32 "\n",
+                ",signature=%08" PRIx32 ",guard_ok=%u,source=%08" PRIx32 "\n",
                 level, pi_bytes, rsp_repeats, sp_bytes, sample,
-                pi_ticks, pi_ticks, signature);
+                pi_ticks, pi_ticks, signature, (unsigned)guard_ok, source);
 
             start = TICKS_READ();
             rspq_block_run(load);
@@ -1570,9 +1599,10 @@ static void benchmark_pi_sp_contention(void)
                 level, pi_bytes, rsp_repeats, sp_bytes, sample,
                 sp_ticks, sp_ticks);
 
-            data_cache_hit_invalidate(buffer, pi_bytes);
+            memset(buffer - 8, 0xA5, 8u);
+            memset(buffer + pi_bytes, 0xA5, 8u);
             uint32_t wall_start = TICKS_READ();
-            dma_read_async(buffer, base, pi_bytes);
+            dma_read_async(buffer, source, pi_bytes);
             rspq_block_run(load);
             rspq_wait();
             uint32_t sp_drain_ticks = TICKS_READ() - wall_start;
@@ -1580,21 +1610,31 @@ static void benchmark_pi_sp_contention(void)
             dma_wait();
             uint32_t pi_tail_wait_ticks = TICKS_READ() - tail_start;
             uint32_t wall_ticks = TICKS_READ() - wall_start;
+            bool combined_guard_ok = true;
+            for (uint32_t i = 0; i < 8u; ++i) {
+                if (buffer[-8 + (int32_t)i] != 0xA5u ||
+                    buffer[pi_bytes + i] != 0xA5u)
+                    combined_guard_ok = false;
+            }
+            ok &= combined_guard_ok;
             signature = sample_signature(buffer, pi_bytes);
             t64_hwtelemetry_logf(
                 "PI_SP_CONTENTION,mode=pi_plus_sp_dma,level=%" PRIu32
                 ",pi_bytes=%" PRIu32 ",rsp_repeats=%" PRIu32
                 ",sp_bytes=%" PRIu32 ",sample=%" PRIu32
                 ",sp_drain_ticks=%" PRIu32 ",pi_tail_wait_ticks=%" PRIu32
-                ",wall_ticks=%" PRIu32 ",signature=%08" PRIx32 "\n",
+                ",wall_ticks=%" PRIu32 ",signature=%08" PRIx32
+                ",guard_ok=%u,source=%08" PRIx32 "\n",
                 level, pi_bytes, rsp_repeats, sp_bytes, sample,
-                sp_drain_ticks, pi_tail_wait_ticks, wall_ticks, signature);
+                sp_drain_ticks, pi_tail_wait_ticks, wall_ticks, signature,
+                (unsigned)combined_guard_ok, source);
         }
 
         rspq_block_free(load);
     }
 
     free_uncached(storage);
+    return ok;
 }
 
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_COST_PRIMITIVES
@@ -2565,8 +2605,8 @@ int main(void)
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 7u, 14u, 0x4f564c50u);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 8u, 14u, 0x4d455441u);
         t64_hwtelemetry_logf(
-            "META,schema=16,kind=resource_overlap,ticks_per_second=%" PRIu32
-            ",rdram_bytes=%d,compiler=%s\n",
+            "META,schema=16,kind=resource_overlap,overlap_revision=2,"
+            "ticks_per_second=%" PRIu32 ",rdram_bytes=%d,compiler=%s\n",
             (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__);
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 9u, 14u, 0x4d455441u);
         benchmark_rsp_sync_baseline();
@@ -2575,12 +2615,14 @@ int main(void)
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 11u, 14u, 0x43525053u);
         benchmark_rdram_contention();
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 12u, 14u, 0x5244524du);
-        benchmark_pi_sp_contention();
+        bool pi_sp_ok = benchmark_pi_sp_contention();
         t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 13u, 14u, 0x50495350u);
-        t64_hwtelemetry_logf("STATUS,resource_overlap,passed\n");
-        t64_hwtelemetry_logf("T64BENCH,RESOURCE_OVERLAP_DONE,1\n");
-        debugf("T64BENCH,DONE\n");
-        t64_hwtelemetry_flush(true);
+        t64_hwtelemetry_logf("STATUS,resource_overlap,%s\n",
+            pi_sp_ok ? "passed" : "incomplete");
+        t64_hwtelemetry_logf("T64BENCH,RESOURCE_OVERLAP_DONE,%d\n",
+            pi_sp_ok ? 1 : 0);
+        debugf(pi_sp_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
+        t64_hwtelemetry_flush(pi_sp_ok);
 #endif
     }
     t64_terminal_idle_loop();
