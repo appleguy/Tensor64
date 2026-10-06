@@ -6,11 +6,16 @@ import mlx.core as mx
 
 from f2_fake_quant import (
     fake_quantize_activation,
+    fake_quantize_recurrent_update,
     fake_quantize_sigmoid_q15,
     fake_quantize_weight,
     fake_quantize_weight_tile,
 )
-from f2_numerics import quantize_q8_8_logit, sigmoid_q15_from_q8_8
+from f2_numerics import (
+    quantize_q8_8_logit,
+    recurrent_update_float_contract,
+    sigmoid_q15_from_q8_8,
+)
 from f2_quantization import (
     dequantize_activation_with_exponent,
     quantize_activation_with_exponent,
@@ -82,6 +87,34 @@ class F2FakeQuantTests(unittest.TestCase):
         grad = mx.grad(objective)(mx.array([0.0], dtype=mx.float32))
         mx.eval(grad)
         self.assertAlmostEqual(grad.item(), 0.25, places=7)
+
+
+    def test_recurrent_update_forward_matches_integer_oracle(self):
+        states = (0.5, -0.25, 0.0)
+        proposals = (-0.25, 0.5, 0.125)
+        logits = (0.0, -1.0, 1.0)
+        actual = fake_quantize_recurrent_update(
+            mx.array(states, dtype=mx.float32),
+            mx.array(proposals, dtype=mx.float32),
+            mx.array(logits, dtype=mx.float32),
+        )
+        mx.eval(actual)
+        expected = [
+            recurrent_update_float_contract(state, proposal, logit)
+            for state, proposal, logit in zip(states, proposals, logits, strict=True)
+        ]
+        self.assertEqual(actual.tolist(), expected)
+
+    def test_recurrent_update_uses_smooth_state_gradient(self):
+        proposal = mx.array([-0.25], dtype=mx.float32)
+        logit = mx.array([0.0], dtype=mx.float32)
+
+        def objective(state):
+            return mx.sum(fake_quantize_recurrent_update(state, proposal, logit))
+
+        grad = mx.grad(objective)(mx.array([0.5], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertAlmostEqual(grad.item(), 0.5, places=7)
 
     def test_target_tile_forward_uses_q15_row_scales(self):
         weights = mx.array([[0.25, -0.25]] * 8, dtype=mx.float32)

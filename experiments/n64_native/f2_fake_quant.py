@@ -95,3 +95,34 @@ def fake_quantize_sigmoid_q15(logits: mx.array) -> mx.array:
     q15_codes = table[indices]
     quantized = q15_codes.astype(logits.dtype) / 32767.0
     return _ste(mx.sigmoid(logits), quantized)
+
+
+def fake_quantize_recurrent_update(
+    state: mx.array, proposal: mx.array, update_logit: mx.array
+) -> mx.array:
+    """Exact F2 recurrent integer forward with smooth float gradients."""
+    if state.shape != proposal.shape or state.shape != update_logit.shape:
+        raise ValueError("state, proposal, and update_logit must have equal shapes")
+
+    state_codes = mx.clip(mx.floor(state * 16384.0 + 0.5), -16383, 16383).astype(
+        mx.int64
+    )
+    proposal_codes = mx.clip(
+        mx.floor(proposal * 16384.0 + 0.5), -16383, 16383
+    ).astype(mx.int64)
+    logit_codes = mx.clip(
+        mx.floor(update_logit * 256.0 + 0.5),
+        SIGMOID_Q8_8_MIN,
+        SIGMOID_Q8_8_MAX,
+    ).astype(mx.int32)
+    table = mx.array(sigmoid_q15_table(), dtype=mx.int32)
+    gate = table[logit_codes - SIGMOID_Q8_8_MIN].astype(mx.int64)
+    retain = 32767 - gate
+    numerator = retain * state_codes + gate * proposal_codes
+    rounded = mx.floor_divide(2 * numerator + 32768, 65536)
+    rounded = mx.clip(rounded, -(1 << 15), (1 << 15) - 1)
+    quantized = rounded.astype(state.dtype) / 16384.0
+
+    smooth_gate = mx.sigmoid(update_logit)
+    smooth = (1.0 - smooth_gate) * state + smooth_gate * proposal
+    return _ste(smooth, quantized)
