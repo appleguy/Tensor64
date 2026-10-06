@@ -49,6 +49,12 @@ TRANSFER_SURFACE_EVENTS = {
     "SP_DMA_WEIGHT_TO_DMEM",
     "SP_DMA_GROUP_DOT_TO_RDRAM",
 }
+TRANSFER_DIMENSION_KEYS = {
+    "PI_SLAB_FETCH": ("rdram_mod_16",),
+    "SP_DMA_ACTIVATION_TO_DMEM": ("rdram_mod_16", "rsp_dmem_mod_16"),
+    "SP_DMA_WEIGHT_TO_DMEM": ("rdram_mod_16", "rsp_dmem_mod_16"),
+    "SP_DMA_GROUP_DOT_TO_RDRAM": ("rdram_mod_16", "rsp_dmem_mod_16"),
+}
 CHUNKED_PI_DURATION_SEMANTICS = (
     "pi_chunk_sequence_issue_to_observed_completion"
 )
@@ -187,26 +193,23 @@ def observation_from_measurement(record: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(value, str) or not value.startswith(prefix):
                 raise CalibrationError(f"cost sample has an invalid {field}")
             observation[field] = value
-    if event_kind in {
-        "SP_DMA_ACTIVATION_TO_DMEM",
-        "SP_DMA_WEIGHT_TO_DMEM",
-        "SP_DMA_GROUP_DOT_TO_RDRAM",
-    } and ("rdram_mod_16" in raw or "rsp_dmem_mod_16" in raw):
+    dimension_keys = TRANSFER_DIMENSION_KEYS.get(event_kind, ())
+    if dimension_keys and any(key in raw for key in dimension_keys):
         try:
-            rdram_mod16 = int(raw["rdram_mod_16"], 0)
-            rsp_dmem_mod16 = int(raw["rsp_dmem_mod_16"], 0)
+            transfer_dimensions = {key: int(raw[key], 0) for key in dimension_keys}
         except (KeyError, ValueError) as exc:
             raise CalibrationError(
                 f"{event_kind} has invalid transfer alignment dimensions"
             ) from exc
-        if rdram_mod16 not in {0, 8} or rsp_dmem_mod16 != 0:
+        rdram_mod16 = transfer_dimensions.get("rdram_mod_16")
+        rsp_dmem_mod16 = transfer_dimensions.get("rsp_dmem_mod_16")
+        if rdram_mod16 not in {0, 8} or (
+            rsp_dmem_mod16 is not None and rsp_dmem_mod16 != 0
+        ):
             raise CalibrationError(
                 f"{event_kind} has unsupported transfer alignment dimensions"
             )
-        observation["transfer_dimensions"] = {
-            "rdram_mod_16": rdram_mod16,
-            "rsp_dmem_mod_16": rsp_dmem_mod16,
-        }
+        observation["transfer_dimensions"] = transfer_dimensions
     if event_kind == "RSP_GEMV_CHUNK":
         kernel_id = raw.get("kernel_id")
         if not isinstance(kernel_id, str) or not kernel_id.startswith("t64:kernel:v1:"):
@@ -404,11 +407,15 @@ def _fit_transfer_surface(
         "sample_count": len(observations),
     }
     if all(has_dimensions):
-        dimension_keys = ["rdram_mod_16", "rsp_dmem_mod_16"]
-        grouped: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        dimension_keys = list(TRANSFER_DIMENSION_KEYS[event_kind])
+        grouped: dict[tuple[int, ...], list[dict[str, Any]]] = {}
         for item in observations:
             dims = item["transfer_dimensions"]
-            key = (dims["rdram_mod_16"], dims["rsp_dmem_mod_16"])
+            if set(dims) != set(dimension_keys):
+                raise CalibrationError(
+                    f"{event_kind} transfer dimensions do not match its calibration schema"
+                )
+            key = tuple(dims[name] for name in dimension_keys)
             grouped.setdefault(key, []).append(item)
         surfaces = []
         ranges = set()

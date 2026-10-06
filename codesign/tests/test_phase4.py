@@ -148,6 +148,37 @@ class CalibrationFitPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(SchedulerError, "outside the physical calibration range"):
             _event_duration_bounds(node, model)
 
+    def test_dimensioned_pi_transfer_surface_selects_exact_destination_alignment(self):
+        rows = []
+        index = 0
+        for alignment, base in ((0, 100), (8, 160)):
+            for feature, delta in ((128, 0), (512, 100)):
+                for sample in range(3):
+                    row = self._observation(
+                        "PI_SLAB_FETCH", feature, base + delta + sample, index
+                    )
+                    row["transfer_dimensions"] = {"rdram_mod_16": alignment}
+                    rows.append(row)
+                    index += 1
+        model = _fit_transfer_surface("PI_SLAB_FETCH", rows)
+        self.assertEqual(model["dimension_keys"], ["rdram_mod_16"])
+        self.assertEqual(len(model["surfaces"]), 2)
+        node = {
+            "event_kind": "PI_SLAB_FETCH",
+            "plan_node_id": "pi",
+            "attributes": {
+                "tensor64.bytes": 128,
+                "tensor64.rdram_mod_16": 0,
+            },
+        }
+        zero_bounds = _event_duration_bounds(node, model)
+        node["attributes"]["tensor64.rdram_mod_16"] = 8
+        eight_bounds = _event_duration_bounds(node, model)
+        self.assertLess(zero_bounds[1], eight_bounds[1])
+        del node["attributes"]["tensor64.rdram_mod_16"]
+        with self.assertRaisesRegex(SchedulerError, "lacks calibrated transfer dimension"):
+            _event_duration_bounds(node, model)
+
     def test_dimensioned_sp_transfer_surface_selects_exact_alignment_class(self):
         rows = []
         index = 0
@@ -403,6 +434,21 @@ class SchedulerTests(unittest.TestCase):
             observation["work_boundary"],
             "gemv_command_including_internal_sp_dma",
         )
+
+        pi_record = copy.deepcopy(record)
+        pi_record["raw_fields"] = {
+            "event_kind": "PI_SLAB_FETCH",
+            "feature_kind": "bytes",
+            "duration_semantics": "pi_chunk_sequence_issue_to_observed_completion",
+            "work_boundary": "pi_dma_to_rdram",
+            "rdram_mod_16": "8",
+            "source_mod_8": "6",
+            "source_mod_64k": "65504",
+        }
+        pi_observation = observation_from_measurement(pi_record)
+        self.assertEqual(
+            pi_observation["transfer_dimensions"], {"rdram_mod_16": 8}
+        )
         for field in (
             "model_revision_id", "layout_id", "candidate_id", "mapping_id", "plan_node_id"
         ):
@@ -453,6 +499,8 @@ class SchedulerTests(unittest.TestCase):
             if group_id is not None:
                 self.assertIn(group_id, group_ids)
                 self.assertIn(node["resource_id"], group_ids[group_id])
+            if node["resource_id"] == "pi_dma":
+                self.assertEqual(node["attributes"]["tensor64.rdram_mod_16"], 0)
             if node["resource_id"] == "sp_dma":
                 self.assertEqual(node["attributes"]["tensor64.rdram_mod_16"], 0)
                 self.assertEqual(node["attributes"]["tensor64.rsp_dmem_mod_16"], 0)

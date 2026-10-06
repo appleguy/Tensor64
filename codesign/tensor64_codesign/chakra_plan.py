@@ -335,6 +335,7 @@ class _PlanBuilder:
             extra_attrs={
                 "contention_group": self.rdram_contention_group,
                 "work_boundary": "pi_dma_to_rdram",
+                "rdram_mod_16": 0,
                 "slab_count": self.contract["slab_count"],
                 "slab_rows": self.contract["slab_rows"],
                 "deployed_parameter_bytes": self.contract["deployed_parameter_bytes"],
