@@ -52,6 +52,24 @@ MEASUREMENT_TAGS = {
 }
 PROFILE_KIND_FOR_SOURCE = {"physical": "physical", "ares": "emulator"}
 CAPTURE_STATES = {"complete", "partial", "salvage_only", "unknown"}
+
+# Nintendo defines RI_REFRESH bit 16 as the live refresh-bank state. It can
+# legitimately differ between otherwise identical captures, so exclude only
+# that volatile bit from stable hardware identity while preserving the raw
+# register value in capture provenance and hardware_profile_dimensions.
+RI_REFRESH_DYNAMIC_REFRESH_BANK_MASK = 1 << 16
+
+
+def canonical_rdram_identity(registers: Any) -> dict[str, Any]:
+    if not isinstance(registers, dict):
+        return {}
+    canonical = dict(registers)
+    refresh = canonical.get("refresh")
+    if isinstance(refresh, int) and not isinstance(refresh, bool):
+        canonical["refresh"] = refresh & ~RI_REFRESH_DYNAMIC_REFRESH_BANK_MASK
+    return canonical
+
+
 IDENTITY_KINDS = {
     "model_revision_id": "model_revision",
     "semantic_op_id": "semantic_op",
@@ -330,7 +348,7 @@ def _effective_hardware_profile_id(
             registers,
             hardware["rdram_profile"].get("id"),
             hardware["rdram_profile"].get("revision"),
-            runtime_rdram,
+            canonical_rdram_identity(runtime_rdram),
         ]
         if complete_v2_identity:
             effective_parts.extend((runtime_cpu, runtime_count))
