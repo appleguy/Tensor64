@@ -23,6 +23,7 @@ from f2_dense_quant import (
     fake_quantized_linear_observed,
 )
 from f2_embedding import fake_quantize_embedding_lookup_observed
+from f2_output_head import fake_quantize_output_head_observed
 from f2_fake_quant import (
     fake_quantize_attention_scores_q8_8_observed,
     fake_quantize_attention_value_mix_observed,
@@ -368,7 +369,13 @@ class F2LM(nn.Module):
         for layer in self.layers:
             x = layer(x)
         x = _norm_forward(self.final_norm, x, self.cfg.numeric_mode)
-        if _uses_dense_contract(self.cfg.numeric_mode):
+        if self.cfg.numeric_mode == "integration_contract":
+            return fake_quantize_output_head_observed(
+                x,
+                self.head_u.weight,
+                self.head_v.weight,
+            )
+        if self.cfg.numeric_mode == "dense_contract":
             bottleneck = _linear_forward(
                 self.head_u,
                 x,
