@@ -173,6 +173,7 @@ class F1MambaMixer(nn.Module):
                 * self.conv_kernel[:, tap][None, None, :]
             )
         convolved = convolved + self.conv_bias[None, None, :]
+        convolved = nn.silu(convolved)
         x_stream, b_stream, c_stream = mx.split(
             convolved,
             [cfg.mamba_inner, cfg.mamba_inner + cfg.mamba_state],

@@ -26,7 +26,7 @@
   ],
   "numeric_fidelity": "topology_float",
   "output_head": {
-    "factorization_contract": "For source tied weight E[vocab,hidden], compute deterministic rank-128 SVD E ~= U S Vh; initialize head_v = U[:, :128] * sqrt(S[:128]) and head_u = sqrt(S[:128])[:, None] * Vh[:128, :].",
+    "factorization_contract": "For raw tied source weight E[vocab,hidden], first form the effective source output matrix E_out = E * lm_head_multiplier. Compute deterministic rank-128 SVD E_out ~= U S Vh; initialize head_v = U[:, :128] * sqrt(S[:128]) and head_u = sqrt(S[:128])[:, None] * Vh[:128, :]. The target input embedding is independently initialized as E * embedding_multiplier.",
     "method": "truncated_svd_rank_128_of_tied_embedding",
     "rank": 128,
     "source": "model.embed_tokens.weight"
@@ -34,8 +34,10 @@
   "quality_join_eligible": false,
   "schema_version": 1,
   "source": {
+    "embedding_multiplier": 0.11083984375,
     "hidden_size": 512,
     "layers": 24,
+    "lm_head_multiplier": 0.078125,
     "repo": "tiiuae/Falcon-H1-Tiny-90M-Instruct",
     "revision": "e6389502a0b12cd8da894b395ba5bf7436873b16",
     "vocabulary_size": 32768
