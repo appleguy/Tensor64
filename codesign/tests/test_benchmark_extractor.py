@@ -475,6 +475,13 @@ def falcon_verify_payload(
 
 
 class CostPrimitiveExtractorTests(unittest.TestCase):
+    def test_rom_build_id_meta_can_precede_schema_meta(self):
+        build_id = "t64rom1:0123456789abcdef01234567"
+        payload = f"META,rom_build_id={build_id}\n".encode() + schema17_payload()
+        text, schema = EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
+        self.assertEqual(schema, 17)
+        self.assertIn(build_id, text)
+
 
     def test_complete_falcon_hardware_verify_validates_without_component_schema(self):
         text, schema = EXTRACTOR.parse_payload(
