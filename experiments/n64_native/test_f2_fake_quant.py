@@ -7,6 +7,7 @@ import mlx.core as mx
 
 from f2_fake_quant import (
     fake_quantize_activation,
+    fake_quantize_attention_score_q8_8,
     fake_quantize_kv_int8,
     fake_quantize_proposal_tanh_q14,
     fake_quantize_recurrent_update,
@@ -17,6 +18,7 @@ from f2_fake_quant import (
     fake_quantize_weight_tile,
 )
 from f2_numerics import (
+    attention_score_q8_8_from_codes,
     quantize_q8_8_logit,
     proposal_tanh_q14_from_q8_8,
     quantize_q14_bounded,
@@ -120,6 +122,37 @@ class F2FakeQuantTests(unittest.TestCase):
         self.assertAlmostEqual(grad.item(), 0.25, places=7)
 
 
+
+
+
+    def test_attention_score_forward_matches_integer_oracle(self):
+        query = mx.array([[0.25] * 64], dtype=mx.float32)
+        key = mx.array([[0.5] * 64], dtype=mx.float32)
+        actual = fake_quantize_attention_score_q8_8(
+            query, key, query_exponent=-8, key_mantissa=16384, key_exponent=0
+        )
+        mx.eval(actual)
+        query_codes = (64,) * 64
+        key_codes = (1,) * 64
+        expected_code = attention_score_q8_8_from_codes(
+            query_codes, key_codes, -8, 16384, 0
+        )
+        self.assertEqual(actual.tolist(), [expected_code / 256.0])
+
+    def test_attention_score_ste_uses_smooth_dot_gradient(self):
+        key = mx.array([[0.5] * 64], dtype=mx.float32)
+
+        def objective(query):
+            return mx.sum(
+                fake_quantize_attention_score_q8_8(
+                    query, key, query_exponent=-8, key_mantissa=16384, key_exponent=0
+                )
+            )
+
+        query = mx.zeros((1, 64), dtype=mx.float32)
+        grad = mx.grad(objective)(query)
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [[0.0625] * 64])
 
     def test_softmax_exp_lut_forward_matches_integer_oracle(self):
         values = (-17.0, -1.0, 0.0, 1.0)
