@@ -18,7 +18,10 @@ import sys
 import zlib
 
 from sc64_capture_status import (classify_extractor, classify_raw_sram,
-                                 extraction_is_validated, rom_telemetry_association)
+                                 extraction_is_validated,
+                                 rom_build_ids_from_bytes,
+                                 rom_build_ids_from_telemetry,
+                                 rom_telemetry_association)
 from sc64_lock import SC64LockError, acquire_sc64_lock, release_sc64_lock
 
 
@@ -370,6 +373,28 @@ def main() -> int:
         git_head_ok = commands["git-head"].returncode == 0
         git_status_ok = commands["git-status"].returncode == 0
 
+        rom_build_ids: set[str] = set()
+        if "rom" in artifacts:
+            retained = artifacts["rom"].get("retained_path")
+            if isinstance(retained, str):
+                retained_rom = out / retained
+                guard_repo_path(retained_rom)
+                if retained_rom.exists():
+                    rom_build_ids = rom_build_ids_from_bytes(
+                        retained_rom.read_bytes()
+                    )
+        telemetry_build_ids: set[str] = set()
+        if telemetry_exists:
+            guard_repo_path(telemetry)
+            telemetry_build_ids = rom_build_ids_from_telemetry(
+                telemetry.read_text(encoding="utf-8", errors="replace")
+            )
+        rom_association = rom_telemetry_association(
+            "rom" in artifacts,
+            rom_build_ids=rom_build_ids,
+            telemetry_build_ids=telemetry_build_ids,
+        )
+
         failure_stage = "finalize-metadata"
         capture_state = "incomplete" if download.returncode != 0 else "archived"
         metadata = {
@@ -415,7 +440,7 @@ def main() -> int:
                 "salvage_only": extraction_validation == "salvage-only",
             },
             "artifacts": artifacts,
-            "rom_telemetry_association": rom_telemetry_association("rom" in artifacts),
+            "rom_telemetry_association": rom_association,
             "crash_symbolization": symbolization,
             "environment_files": environment_files,
             "payload_files": payload_files,

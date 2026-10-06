@@ -9,7 +9,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sc64_capture_status import (classify_extractor, classify_raw_sram,
-                                 extraction_is_validated, rom_telemetry_association)
+                                 extraction_is_validated,
+                                 rom_build_ids_from_bytes,
+                                 rom_build_ids_from_telemetry,
+                                 rom_telemetry_association)
 
 
 class CaptureStatusTests(unittest.TestCase):
@@ -46,16 +49,58 @@ class CaptureStatusTests(unittest.TestCase):
         self.assertFalse(extraction_is_validated("salvage-only"))
         self.assertFalse(extraction_is_validated("extractor-error-2"))
 
-    def test_rom_binding_is_explicitly_unverified(self) -> None:
+    def test_rom_binding_is_explicitly_unverified_without_ids(self) -> None:
         supplied = rom_telemetry_association(True)
         self.assertTrue(supplied["rom_supplied"])
         self.assertFalse(supplied["verified"])
         self.assertEqual(supplied["status"], "user-supplied-unverified")
-        self.assertIn("does not contain a ROM build fingerprint", supplied["note"])
+        self.assertIn("matching embedded ROM build ID", supplied["note"])
 
         missing = rom_telemetry_association(False)
         self.assertEqual(missing["status"], "not-supplied")
         self.assertFalse(missing["verified"])
+
+    def test_rom_build_id_detection_and_verified_binding(self) -> None:
+        build_id = "t64rom1:0123456789abcdef01234567"
+        self.assertEqual(
+            rom_build_ids_from_bytes(b"prefix\x00" + build_id.encode() + b"\x00suffix"),
+            {build_id},
+        )
+        self.assertEqual(
+            rom_build_ids_from_telemetry(
+                f"META,rom_build_id={build_id}\nSTATUS,x,passed\n"
+            ),
+            {build_id},
+        )
+        association = rom_telemetry_association(
+            True,
+            rom_build_ids={build_id},
+            telemetry_build_ids={build_id},
+        )
+        self.assertTrue(association["verified"])
+        self.assertEqual(association["status"], "verified")
+        self.assertEqual(association["rom_build_id"], build_id)
+
+    def test_rom_build_id_mismatch_is_not_verified(self) -> None:
+        association = rom_telemetry_association(
+            True,
+            rom_build_ids={"t64rom1:0123456789abcdef01234567"},
+            telemetry_build_ids={"t64rom1:89abcdef0123456701234567"},
+        )
+        self.assertFalse(association["verified"])
+        self.assertEqual(association["status"], "build-id-mismatch")
+
+    def test_ambiguous_build_ids_are_not_verified(self) -> None:
+        association = rom_telemetry_association(
+            True,
+            rom_build_ids={
+                "t64rom1:0123456789abcdef01234567",
+                "t64rom1:89abcdef0123456701234567",
+            },
+            telemetry_build_ids={"t64rom1:0123456789abcdef01234567"},
+        )
+        self.assertFalse(association["verified"])
+        self.assertEqual(association["status"], "build-id-ambiguous")
 
 
 
