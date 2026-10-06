@@ -1759,7 +1759,8 @@ static void t64_cost_pi_reference_non_crossing_64k(uint8_t *reference,
 }
 
 static bool t64_cost_pi_slab_fetch(uint8_t *buffer,
-    const uint8_t *reference, uint32_t bytes, uint32_t source, uint32_t sample)
+    const uint8_t *reference, uint32_t bytes, uint32_t source, uint32_t sample,
+    uint32_t rdram_mod16)
 {
     uint32_t copied = 0u;
     uint32_t chunks = 0u;
@@ -1798,27 +1799,37 @@ static bool t64_cost_pi_slab_fetch(uint8_t *buffer,
     bool match = observed_signature == expected_signature &&
         memcmp(buffer, reference, bytes) == 0 && guards_ok;
     dot_sink = (int32_t)observed_signature;
+    uint32_t observed_rdram_mod16 = PhysicalAddr(buffer) & 15u;
+    bool alignment_ok = observed_rdram_mod16 == rdram_mod16;
     t64_hwtelemetry_logf(
         "T64BENCH,COST_PRIMITIVE_VERIFY,event_kind=PI_SLAB_FETCH,"
         "feature_value=%" PRIu32 ",sample=%" PRIu32
+        ",rdram_mod_16=%" PRIu32
         ",expected_signature=%08" PRIx32
         ",observed_signature=%08" PRIx32
         ",chunk_count=%" PRIu32 ",guard_ok=%u,match=%u\n",
-        bytes, sample, expected_signature, observed_signature, chunks,
-        (unsigned)guards_ok, (unsigned)match);
-    if (!match)
+        bytes, sample, observed_rdram_mod16, expected_signature, observed_signature,
+        chunks, (unsigned)guards_ok, (unsigned)(match && alignment_ok));
+    if (!match || !alignment_ok)
         return false;
 
+    char dimensions[128];
+    snprintf(dimensions, sizeof(dimensions),
+        ",rdram_mod_16=%u,source_mod_8=%u,source_mod_64k=%u",
+        (unsigned)observed_rdram_mod16, (unsigned)(source & 7u),
+        (unsigned)(source & 0xFFFFu));
     return t64_log_cost_primitive("PI_SLAB_FETCH", "bytes", bytes,
         "pi_chunk_sequence_issue_to_observed_completion", "pi_dma_to_rdram",
-        start, issue, end, sample, NULL, NULL);
+        start, issue, end, sample, NULL, dimensions);
 }
 
 static bool benchmark_cost_primitives(void)
 {
     static const uint32_t pi_sizes[] = {
-        1024u, 2048u, 16u * 1024u, 64u * 1024u, 221184u, 256u * 1024u,
+        8u, 16u, 32u, 64u, 128u, 256u, 512u, 1024u, 2048u,
+        16u * 1024u, 64u * 1024u, 221184u, 256u * 1024u,
     };
+    static const uint32_t pi_rdram_mod16[] = {0u, 8u};
     static const uint32_t sp_slot_sizes[] = {1u, 2u, 4u, 8u, 16u, 32u, 64u};
     static const uint32_t sp_rdram_mod16[] = {0u, 8u};
     static const uint32_t quant_sizes[] = {64u, 256u, 512u};
@@ -1835,12 +1846,13 @@ static bool benchmark_cost_primitives(void)
     const uint32_t pi_size_count =
         (uint32_t)(sizeof(pi_sizes) / sizeof(pi_sizes[0]));
     const uint32_t pi_max_bytes = pi_sizes[pi_size_count - 1u];
-    uint8_t *pi_allocation = malloc_uncached(pi_max_bytes + 16u);
-    uint8_t *pi_buffer = pi_allocation ? pi_allocation + 8u : NULL;
+    uint8_t *pi_allocation = malloc_uncached(pi_max_bytes + 48u);
+    uintptr_t pi_aligned = pi_allocation
+        ? (((uintptr_t)pi_allocation + 8u + 15u) & ~(uintptr_t)15u)
+        : 0u;
     uint8_t *pi_reference = malloc_uncached(pi_max_bytes);
     if (!pi_base || pi_asset_size < (int)pi_max_bytes ||
-        !pi_allocation || !pi_buffer || !pi_reference ||
-        (((uintptr_t)pi_buffer) & 7u) != 0u) {
+        !pi_allocation || !pi_aligned || !pi_reference) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=PI_SLAB_FETCH,status=failed,"
             "dfs=%d,base=%08" PRIx32 ",asset_bytes=%d,required_bytes=%" PRIu32 "\n",
@@ -1851,11 +1863,18 @@ static bool benchmark_cost_primitives(void)
             uint32_t bytes = pi_sizes[size_index];
             t64_cost_pi_reference_non_crossing_64k(
                 pi_reference, pi_base, bytes);
-            for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
-                memset(pi_buffer - 8, 0xA5, 8u);
-                memset(pi_buffer + bytes, 0xA5, 8u);
-                ok &= t64_cost_pi_slab_fetch(
-                    pi_buffer, pi_reference, bytes, pi_base, sample);
+            for (uint32_t align_index = 0;
+                    align_index < sizeof(pi_rdram_mod16) / sizeof(pi_rdram_mod16[0]);
+                    ++align_index) {
+                uint32_t requested_mod16 = pi_rdram_mod16[align_index];
+                uint8_t *pi_buffer = (uint8_t *)(pi_aligned + requested_mod16);
+                for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                    memset(pi_buffer - 8, 0xA5, 8u);
+                    memset(pi_buffer + bytes, 0xA5, 8u);
+                    ok &= t64_cost_pi_slab_fetch(
+                        pi_buffer, pi_reference, bytes, pi_base, sample,
+                        requested_mod16);
+                }
             }
         }
     }
