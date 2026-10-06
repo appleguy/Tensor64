@@ -351,6 +351,11 @@ PYTHONPATH=codesign python3 -m tensor64_codesign.calibration \
   --records eval_outputs/physical-measurements.jsonl \
   --output eval_outputs/falcon-gate-calibration.json
 
+For scoped physical captures, repeat `--records <normalized.jsonl>` once per
+accepted scope. Calibration validates the resulting union as one evidence set
+and still rejects mixed hardware profiles, calibration revisions, or duplicate
+stable primitive samples.
+
 PYTHONPATH=codesign python3 -m tensor64_codesign.scheduler \
   --plan eval_outputs/falcon-gate-runtime-chakra/<candidate-id>/plan.json \
   --calibration eval_outputs/falcon-gate-calibration.json \
