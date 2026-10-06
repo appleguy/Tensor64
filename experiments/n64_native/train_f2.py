@@ -139,7 +139,7 @@ def main() -> None:
     parser.add_argument("--eval-max-targets", type=int, default=1024)
     parser.add_argument(
         "--numeric-mode",
-        choices=("float", "recurrent_contract"),
+        choices=("float", "recurrent_contract", "dense_contract"),
         default="float",
     )
     args = parser.parse_args()
@@ -186,9 +186,14 @@ def main() -> None:
     if args.numeric_mode == "float":
         implementation_name = "mlx-f2-topology-float-v1"
         numeric_fidelity = "topology_float"
-    else:
+    elif args.numeric_mode == "recurrent_contract":
         implementation_name = "mlx-f2-recurrent-contract-v1"
         numeric_fidelity = "partial_target"
+    elif args.numeric_mode == "dense_contract":
+        implementation_name = "mlx-f2-dense-contract-v1"
+        numeric_fidelity = "partial_target"
+    else:
+        raise ValueError(f"unsupported F2 numeric mode {args.numeric_mode!r}")
     implementation = {
         "name": implementation_name,
         "architecture_family": EXPECTED_FAMILY,
