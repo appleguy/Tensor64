@@ -1712,6 +1712,36 @@ static float t64_cost_bf16_to_float(uint16_t value)
     return result;
 }
 
+static void t64_cost_affine_epilogue_runtime_default(
+    const uint32_t *meta, const uint16_t *dg_base, const int32_t *group_sums,
+    float activation_scale, uint32_t rows, uint32_t groups, float *output)
+{
+    for (uint32_t row0 = 0; row0 < rows; row0 += 32u) {
+        float acc[32];
+        for (uint32_t i = 0; i < 32u; ++i) acc[i] = 0.0f;
+        for (uint32_t group = 0; group < groups; ++group) {
+            const uint32_t *mg = meta + (size_t)group * rows + row0;
+            const uint16_t *dg = dg_base + (size_t)group * rows * 2u
+                + (size_t)(row0 >> 3) * 16u;
+            const float group_sum = (float)group_sums[group];
+            for (uint32_t i = 0; i < 32u; i += 8u) {
+                for (uint32_t lane = 0; lane < 8u; ++lane) {
+                    int32_t dot = (int32_t)(
+                        ((uint32_t)dg[8u + lane] << 16) | dg[lane]
+                    );
+                    uint32_t word = mg[i + lane];
+                    float scale = t64_cost_bf16_to_float((uint16_t)(word >> 16));
+                    float bias = t64_cost_bf16_to_float((uint16_t)word);
+                    acc[i + lane] += scale * (float)dot + bias * group_sum;
+                }
+                dg += 16u;
+            }
+        }
+        for (uint32_t i = 0; i < 32u; ++i)
+            output[row0 + i] = acc[i] * activation_scale;
+    }
+}
+
 static void t64_cost_pi_reference_non_crossing_64k(uint8_t *reference,
     uint32_t source, uint32_t bytes)
 {
@@ -2016,52 +2046,19 @@ static bool benchmark_cost_primitives(void)
         free(falcon_group_dots);
     }
 
-    int32_t dots[T64_COST_MAX_ROWS];
-    int32_t one_group_sum[1] = {1536};
-    uint16_t scale_bf16[T64_COST_MAX_ROWS];
-    uint16_t bias_bf16[T64_COST_MAX_ROWS];
-    float epilogue_output[T64_COST_MAX_ROWS];
-    const float activation_scale = 0.00390625f;
-    for (uint32_t i = 0; i < T64_COST_MAX_ROWS; ++i) {
-        dots[i] = (int32_t)(i * 193u) - 6144;
-        scale_bf16[i] = t64_cost_float_to_bf16(0.0078125f + (float)(i % 3u) * 0.001953125f);
-        bias_bf16[i] = t64_cost_float_to_bf16(-0.125f + (float)(i % 5u) * 0.03125f);
-    }
-    for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
-        uint32_t rows = row_sizes[size_index];
-        uint32_t feature_bytes = rows * 12u +
-            sizeof(one_group_sum[0]) + sizeof(activation_scale);
-        for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
-            uint32_t start = TICKS_READ();
-            for (uint32_t row = 0; row < rows; ++row) {
-                float scale = t64_cost_bf16_to_float(scale_bf16[row]);
-                float bias = t64_cost_bf16_to_float(bias_bf16[row]);
-                float group_value = scale * (float)dots[row] +
-                    bias * (float)one_group_sum[0];
-                epilogue_output[row] = group_value * activation_scale;
-            }
-            uint32_t end = TICKS_READ();
-            dot_sink = (int32_t)epilogue_output[rows - 1u];
-            ok &= t64_log_cost_primitive("CPU_AFFINE_EPILOGUE", "bytes_rw",
-                feature_bytes, "cpu_elapsed", "cpu_affine_epilogue",
-                start, start, end, sample, NULL);
-        }
-    }
-
     const uint32_t falcon_rows = T64_COST_FALCON_ROWS;
     const uint32_t falcon_groups = T64_COST_MAX_GROUPS;
     const uint32_t falcon_elements = falcon_rows * falcon_groups;
-    int32_t *falcon_dots = memalign(16u, sizeof(int32_t) * falcon_elements);
-    uint16_t *falcon_scale_bf16 =
-        memalign(16u, sizeof(uint16_t) * falcon_elements);
-    uint16_t *falcon_bias_bf16 =
-        memalign(16u, sizeof(uint16_t) * falcon_elements);
-    int32_t *falcon_group_sums =
-        memalign(16u, sizeof(int32_t) * falcon_groups);
-    float *falcon_epilogue_output =
-        memalign(16u, sizeof(float) * falcon_rows);
-    if (!falcon_dots || !falcon_scale_bf16 || !falcon_bias_bf16
-            || !falcon_group_sums || !falcon_epilogue_output) {
+    uint16_t *epilogue_dots = memalign(
+        16u, sizeof(uint16_t) * falcon_elements * 2u);
+    uint32_t *epilogue_meta = memalign(
+        16u, sizeof(uint32_t) * falcon_elements);
+    int32_t *epilogue_group_sums = memalign(
+        16u, sizeof(int32_t) * falcon_groups);
+    float *epilogue_output = memalign(16u, sizeof(float) * falcon_rows);
+    float *epilogue_reference = memalign(16u, sizeof(float) * falcon_rows);
+    if (!epilogue_dots || !epilogue_meta || !epilogue_group_sums
+            || !epilogue_output || !epilogue_reference) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_AFFINE_EPILOGUE,"
             "status=allocation_failed,rows=%u,groups=%u\n",
@@ -2069,49 +2066,96 @@ static bool benchmark_cost_primitives(void)
         ok = false;
     } else {
         for (uint32_t group = 0; group < falcon_groups; ++group) {
-            falcon_group_sums[group] = (int32_t)(1536u + group * 97u);
+            epilogue_group_sums[group] = (int32_t)(1536u + group * 97u);
             for (uint32_t row = 0; row < falcon_rows; ++row) {
                 uint32_t index = group * falcon_rows + row;
-                falcon_dots[index] =
-                    (int32_t)((index * 193u) & 0x1FFFFu) - 65536;
-                falcon_scale_bf16[index] = t64_cost_float_to_bf16(
+                int32_t dot = (int32_t)((index * 193u) & 0x1FFFFu) - 65536;
+                uint32_t block_base = group * falcon_rows * 2u
+                    + (row >> 3) * 16u;
+                uint32_t lane = row & 7u;
+                epilogue_dots[block_base + lane] = (uint16_t)dot;
+                epilogue_dots[block_base + 8u + lane] = (uint16_t)((uint32_t)dot >> 16);
+                uint16_t scale = t64_cost_float_to_bf16(
                     0.0078125f + (float)((group + row) % 3u) * 0.001953125f);
-                falcon_bias_bf16[index] = t64_cost_float_to_bf16(
+                uint16_t bias = t64_cost_float_to_bf16(
                     -0.125f + (float)((group + row) % 5u) * 0.03125f);
+                epilogue_meta[index] = ((uint32_t)scale << 16) | bias;
             }
         }
-        const uint32_t falcon_feature_bytes =
-            falcon_elements * (sizeof(int32_t) + 2u * sizeof(uint16_t))
-            + falcon_groups * sizeof(int32_t)
-            + falcon_rows * sizeof(float);
-        for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
-            uint32_t start = TICKS_READ();
-            for (uint32_t row = 0; row < falcon_rows; ++row) {
-                float value = 0.0f;
-                for (uint32_t group = 0; group < falcon_groups; ++group) {
-                    uint32_t index = group * falcon_rows + row;
-                    float scale =
-                        t64_cost_bf16_to_float(falcon_scale_bf16[index]);
-                    float bias =
-                        t64_cost_bf16_to_float(falcon_bias_bf16[index]);
-                    value += scale * (float)falcon_dots[index]
-                        + bias * (float)falcon_group_sums[group];
+        activation_scale_slot[0] = 0.00390625f;
+        static const struct { uint32_t rows, groups; } epilogue_cases[] = {
+            {32u, 1u}, {64u, 1u}, {768u, 8u},
+        };
+        for (uint32_t case_index = 0;
+                case_index < sizeof(epilogue_cases) / sizeof(epilogue_cases[0]);
+                ++case_index) {
+            uint32_t rows = epilogue_cases[case_index].rows;
+            uint32_t groups = epilogue_cases[case_index].groups;
+            uint32_t dot_bytes = groups * rows * sizeof(int32_t);
+            uint32_t meta_bytes = groups * rows * sizeof(uint32_t);
+            uint32_t feature_bytes = dot_bytes + meta_bytes
+                + groups * sizeof(int32_t) + rows * sizeof(float);
+            for (uint32_t row = 0; row < rows; ++row) {
+                float expected = 0.0f;
+                for (uint32_t group = 0; group < groups; ++group) {
+                    uint32_t logical_index = group * falcon_rows + row;
+                    int32_t dot = (int32_t)(
+                        (logical_index * 193u) & 0x1FFFFu) - 65536;
+                    float scale = t64_cost_bf16_to_float(t64_cost_float_to_bf16(
+                        0.0078125f
+                        + (float)((group + row) % 3u) * 0.001953125f));
+                    float bias = t64_cost_bf16_to_float(t64_cost_float_to_bf16(
+                        -0.125f
+                        + (float)((group + row) % 5u) * 0.03125f));
+                    expected += scale * (float)dot
+                        + bias * (float)epilogue_group_sums[group];
                 }
-                falcon_epilogue_output[row] = value * activation_scale;
+                epilogue_reference[row] = expected * activation_scale_slot[0];
             }
-            uint32_t end = TICKS_READ();
-            dot_sink = (int32_t)falcon_epilogue_output[falcon_rows - 1u];
-            ok &= t64_log_cost_primitive(
-                "CPU_AFFINE_EPILOGUE", "bytes_rw", falcon_feature_bytes,
-                "cpu_elapsed", "cpu_affine_epilogue",
-                start, start, end, sample, NULL);
+            for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                /* Runtime enters the CPU epilogue after PI/RSP DMA ownership
+                 * handoff. The fixture was CPU-created, so write it back before
+                 * invalidating to reproduce that cold-cache ownership state. */
+                data_cache_hit_writeback_invalidate(
+                    CachedAddr(epilogue_dots), dot_bytes);
+                data_cache_hit_writeback_invalidate(
+                    CachedAddr(epilogue_meta), meta_bytes);
+                uint32_t start = TICKS_READ();
+                float activation_scale = activation_scale_slot[0];
+                t64_cost_affine_epilogue_runtime_default(
+                    epilogue_meta, epilogue_dots, epilogue_group_sums,
+                    activation_scale, rows, groups, epilogue_output);
+                uint32_t end = TICKS_READ();
+                bool reference_match = true;
+                for (uint32_t row = 0; row < rows; ++row) {
+                    if (memcmp(&epilogue_output[row], &epilogue_reference[row],
+                            sizeof(float)) != 0) {
+                        reference_match = false;
+                        break;
+                    }
+                }
+                if (!reference_match) {
+                    t64_hwtelemetry_logf(
+                        "T64BENCH,COST_PRIMITIVE_SETUP,"
+                        "event=CPU_AFFINE_EPILOGUE,status=reference_mismatch,"
+                        "rows=%u,groups=%u,sample=%u\n",
+                        (unsigned)rows, (unsigned)groups, (unsigned)sample);
+                    ok = false;
+                }
+                dot_sink = (int32_t)epilogue_output[
+                    (sample * 131u + rows - 1u) % rows];
+                ok &= t64_log_cost_primitive(
+                    "CPU_AFFINE_EPILOGUE", "bytes_rw", feature_bytes,
+                    "cpu_elapsed", "cpu_affine_epilogue",
+                    start, start, end, sample, NULL);
+            }
         }
     }
-    free(falcon_dots);
-    free(falcon_scale_bf16);
-    free(falcon_bias_bf16);
-    free(falcon_group_sums);
-    free(falcon_epilogue_output);
+    free(epilogue_dots);
+    free(epilogue_meta);
+    free(epilogue_group_sums);
+    free(epilogue_output);
+    free(epilogue_reference);
 
     free_uncached(pi_reference);
     free_uncached(pi_allocation);
