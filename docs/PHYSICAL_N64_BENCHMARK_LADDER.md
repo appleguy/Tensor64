@@ -329,7 +329,7 @@ _Last reconciled: 2026-10-05._
 
 - Stage 0: **strong and improving**. SRAM telemetry, partial checkpoints, crash
   capsules, passive capture, exact-ROM/ELF capture bundling, build provenance,
-  and mandatory native golden checks exist. Falcon verification now preserves
+  and optional Falcon-local regression checks exist. Falcon verification now preserves
   a complete physical terminal payload, and the host extractor now recognizes
   it as a first-class falcon_hardware_verify evidence kind without assigning a
   fake component-suite schema.
