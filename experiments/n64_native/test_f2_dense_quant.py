@@ -6,6 +6,7 @@ import mlx.core as mx
 
 from f2_dense_quant import (
     fake_quantize_activation_observed,
+    fake_quantized_linear_observed,
     fake_quantize_weight_matrix_observed,
 )
 from f2_tile_quantization import fake_quantize_tile_from_scales
@@ -30,6 +31,34 @@ class F2DenseQuantTests(unittest.TestCase):
         grad = mx.grad(objective)(mx.array([[0.25, -0.25]], dtype=mx.float32))
         mx.eval(grad)
         self.assertEqual(grad.tolist(), [[1.0, 1.0]])
+
+
+
+    def test_biasless_linear_identity_fixture(self):
+        x = mx.array([[1.0] + [0.0] * 7], dtype=mx.float32)
+        weight = mx.eye(8, dtype=mx.float32)
+        actual = fake_quantized_linear_observed(x, weight, 4)
+        mx.eval(actual)
+        self.assertEqual(actual.tolist(), x.tolist())
+
+    def test_biasless_linear_can_leave_final_output_unrequantized(self):
+        x = mx.array([[0.6] + [0.0] * 7], dtype=mx.float32)
+        weight = mx.eye(8, dtype=mx.float32)
+        actual = fake_quantized_linear_observed(
+            x, weight, 4, requantize_output=False
+        )
+        mx.eval(actual)
+        self.assertEqual(actual.shape, (1, 8))
+
+    def test_biasless_linear_backpropagates(self):
+        weight = mx.eye(8, dtype=mx.float32)
+
+        def objective(x):
+            return mx.sum(fake_quantized_linear_observed(x, weight, 4))
+
+        grad = mx.grad(objective)(mx.ones((1, 8), dtype=mx.float32))
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
 
     def test_observer_matches_exact_tile_metadata_for_known_scales(self):
         # INT4 rows span [-3.5, +3.0]. With code bounds [-8,+7], the
