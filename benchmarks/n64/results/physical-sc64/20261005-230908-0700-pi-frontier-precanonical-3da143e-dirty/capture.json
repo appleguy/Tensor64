@@ -1,0 +1,81 @@
+{
+  "captured_at": "2026-10-05T23:09:17.029990-07:00",
+  "console_revision": "unknown",
+  "crash_symbolization": null,
+  "elf_path": "/Volumes/NVM/AI Coding Projects/Tensor64/dist/pi-frontier-physical/PI-Frontier-Constrained-PI5-7-15-1.elf",
+  "expansion_pak": "yes",
+  "extractor_stderr": "validated T64HW02 complete: bytes=15350 crc32=46d88838 sequence=87 ticks_per_sec=46875000 schema=7 kind=schema-7 reserved=2\nlive checkpoint: sequence=525 stage=startup(1) current=100 total=63 detail=84348673 tick=724411802 log_sequence=85 flags=0 phase=startup current=100 total=63 detail=84348673\n",
+  "git": {
+    "branch": "main",
+    "dirty": true,
+    "head": "c6202d19f6f1888d53d3534afd0f5c253eddf1ad",
+    "status": [
+      "?? benchmarks/n64/results/physical-sc64/20261005-083444--0700-stage4-schema9-default-pi/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-083802--0700-stage4-schema9-default-pi-final-check/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-093815--0700-stage4-schema9-pre-reboot-final/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-094118--0700-stage5-schema13-physical-first/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-094748--0700-stage4-schema9-pi5-7-15-1-physical-first/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-095126--0700-stage4-schema9-pi5-7-15-1-physical-second/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-102022--0700-stage4-schema9-case11-moe-stall-after-reset/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-102714-0700-stage4-schema9-moe64k-watchdog-timeout-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-103244-0700-stage4-schema9-watchdog-v2-watchdog-timeout-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-103531-0700-stage4-schema9-moe64k-debug-watchdog-watchdog-timeout-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-103834-0700-stage4-schema9-watchdog-v3-watchdog-timeout-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-103938-0700-stage4-schema9-watchdog-v3-watchdog-timeout-2/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-104743-0700-stage4-schema9-watchdog-v4-live-watchdog-timeout-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-203205--0700-stage4-schema15-user-reset-before-cost-r2/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-204619--0700-cost-primitives-schema17-rev2-autorun-pi5-7-15-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-204737--0700-resource-overlap-schema16-autorun-pi5-7-15-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-211231--0700-resource-overlap-schema16-rev2-autorun-pi5-7-15-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-211645--0700-resource-overlap-schema16-rev2-final-autorun-pi5-7-15-1/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-213238--0700-resource-overlap-premeasure-free-crash-diag2/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-213518--0700-resource-overlap-schema16-rev2-current-main-autorun/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-2232--0700-cost-primitives-schema17-rev3-post-reset/",
+      "?? benchmarks/n64/results/physical-sc64/20261005-230908-0700-pi-frontier-precanonical-3da143e-dirty/",
+      "?? codesign/results/"
+    ]
+  },
+  "notes": "Complete constrained PI frontier reliability run; all six neighborhood burn-ins plus path100 clean. ROM manifest built at 3da143e with tracked dirty state, so preserve as useful noncanonical evidence only; clean current-main repeat required before promotion.",
+  "rom_path": "/Volumes/NVM/AI Coding Projects/Tensor64/dist/pi-frontier-physical/PI-Frontier-Constrained-PI5-7-15-1.z64",
+  "rom_sha256": "fa9f1770a05232d203adb04d8ddc0308c8aa0fe0cec0fc5127415899f79c57c6",
+  "rom_telemetry_association": {
+    "method": null,
+    "note": "The retained ROM hash proves bundle-copy identity only; a matching embedded ROM build ID is not present in both ROM and telemetry.",
+    "rom_build_ids": [],
+    "rom_supplied": true,
+    "status": "user-supplied-unverified",
+    "telemetry_build_ids": [],
+    "verified": false
+  },
+  "save_expected_size": 32768,
+  "save_sha256": "018482896251c749e94f0e1d951a739fc725631e3914b7b5e247710167ba1814",
+  "save_size": 32768,
+  "save_validation": "exact",
+  "sc64_after": {
+    "boot_mode": "ROM (direct)",
+    "cic_step": "Compare algorithm",
+    "firmware": "v2.20.2",
+    "pi_fifo_flags": "Read wait",
+    "pi_io": "0x1FFF0000 4 bytes read",
+    "raw": "SummerCart64 state information:\n Firmware version:  v2.20.2\n RTC datetime:      2024-06-02 18:27:39\n Boot mode:         ROM (direct)\n Save type:         SRAM 256k\n CIC seed:          Auto\n TV type:           Passthrough\n Bootloader switch: Disabled\n ROM write:         Disabled\n ROM shadow:        Disabled\n ROM extended:      Disabled\n 64DD mode:         Disabled\n 64DD SD card mode: Disabled\n 64DD drive type:   Retail\n 64DD disk state:   Ejected\n Button mode:       User\n Button state:      Not pressed\n LED blink:         Enabled\n IS-Viewer 64:      Not listening\n SD card status:    Initialized, 50 MHz\nSummerCart64 diagnostic information:\n PI I/O access:     0x1FFF0000 4 bytes read\n PI FIFO flags:     Read wait\n Current CIC step:  Compare algorithm\n Diagnostic data:   3.290 V / 38.1 \u00b0C\n",
+    "save_type": "SRAM 256k",
+    "temperature_c": 38.1,
+    "voltage_v": 3.29
+  },
+  "sc64_before": {
+    "boot_mode": "ROM (direct)",
+    "cic_step": "Compare algorithm",
+    "firmware": "v2.20.2",
+    "pi_fifo_flags": "Read wait",
+    "pi_io": "0x1FFF0000 4 bytes read",
+    "raw": "SummerCart64 state information:\n Firmware version:  v2.20.2\n RTC datetime:      2024-06-02 18:27:37\n Boot mode:         ROM (direct)\n Save type:         SRAM 256k\n CIC seed:          Auto\n TV type:           Passthrough\n Bootloader switch: Disabled\n ROM write:         Disabled\n ROM shadow:        Disabled\n ROM extended:      Disabled\n 64DD mode:         Disabled\n 64DD SD card mode: Disabled\n 64DD drive type:   Retail\n 64DD disk state:   Ejected\n Button mode:       User\n Button state:      Not pressed\n LED blink:         Enabled\n IS-Viewer 64:      Not listening\n SD card status:    Initialized, 50 MHz\nSummerCart64 diagnostic information:\n PI I/O access:     0x1FFF0000 4 bytes read\n PI FIFO flags:     Read wait\n Current CIC step:  Compare algorithm\n Diagnostic data:   3.290 V / 38.1 \u00b0C\n",
+    "save_type": "SRAM 256k",
+    "temperature_c": 38.1,
+    "voltage_v": 3.29
+  },
+  "sc64_serials": [
+    "SC64A9NQ69"
+  ],
+  "telemetry_sha256": "dedc9b046048fde0cdb1c74d5b01a6f8e8f96096f081b6b3428681a4d2658164",
+  "telemetry_validation": "validated-complete"
+}

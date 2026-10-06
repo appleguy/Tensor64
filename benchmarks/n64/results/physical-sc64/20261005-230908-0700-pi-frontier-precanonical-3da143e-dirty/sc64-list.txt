@@ -1,0 +1,4 @@
+Found devices:
+ 1: [SC64A9NQ69] at port [ftdi://s:0x0403:0x6014:SC64A9NQ69] (using "libftdi" backend)
+ 2: [SC64A9NQ69] at port [serial:///dev/cu.usbserial-SC64A9NQ69] (using "serial" backend)
+ 3: [SC64A9NQ69] at port [serial:///dev/tty.usbserial-SC64A9NQ69] (using "serial" backend)
