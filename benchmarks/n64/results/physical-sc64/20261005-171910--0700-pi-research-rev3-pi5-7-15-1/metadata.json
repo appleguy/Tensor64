@@ -1,0 +1,113 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/private/tmp/t64-pi-research-buildcheck-rev3/PI-Research-Rev3-PI5-7-15-1.elf",
+      "retained_path": "elf.elf",
+      "retained_sha256": "0b8e04d71a891cbb02051fe47e62fff00e000986d67f7cf096565f3b1a1e1f2e",
+      "retained_size": 709900,
+      "sha256": "0b8e04d71a891cbb02051fe47e62fff00e000986d67f7cf096565f3b1a1e1f2e",
+      "size": 709900
+    },
+    "rom": {
+      "exists": true,
+      "path": "/private/tmp/t64-pi-research-buildcheck-rev3/PI-Research-Rev3-PI5-7-15-1.z64",
+      "retained_path": "rom.z64",
+      "retained_sha256": "8e69f74fbb4838e24a04716111393dd030851d6c9b678145ba5bb4b5b4441226",
+      "retained_size": 1245184,
+      "sha256": "8e69f74fbb4838e24a04716111393dd030851d6c9b678145ba5bb4b5b4441226",
+      "size": 1245184
+    }
+  },
+  "build_flags": "MODEL_HARDWARE_TELEMETRY=1 MODEL_PI_RESEARCH=1 PI_RESEARCH_SCOPE=1 BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1 ROM_HEADER=801f0705 UNIQUE_ROM_TARGET=1",
+  "capture_state": "archived",
+  "captured_at": "2026-10-05T17:19:25.967573-07:00",
+  "commands": {
+    "extractor": {
+      "exit": 0
+    },
+    "git-diff-stat": {
+      "exit": 0
+    },
+    "git-head": {
+      "exit": 0
+    },
+    "git-status": {
+      "exit": 0
+    },
+    "host-sw-vers": {
+      "exit": 0
+    },
+    "host-uname": {
+      "exit": 0
+    },
+    "sc64-download-save": {
+      "exit": 0
+    },
+    "sc64-info-before": {
+      "exit": 0
+    },
+    "sc64-list": {
+      "exit": 0
+    },
+    "sc64deployer-version": {
+      "exit": 0
+    }
+  },
+  "console_revision": "",
+  "crash_symbolization": null,
+  "environment_files": [
+    "sc64-list.txt",
+    "sc64-info-before.txt",
+    "sc64deployer-version.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "git-diff-stat.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-info-after.txt"
+  ],
+  "expansion_pak": "present",
+  "failure_stage": null,
+  "git_dirty": true,
+  "git_head": "a4128ccd1ed7b3909b90912ea3820e1c6bc9ab08",
+  "label": "pi-research-rev3-pi5-7-15-1",
+  "notes": "Physical schema-18 revision 3: isolated SC64 2 KiB source-row placement study under qualified PI 5/7/15/1. Exact candidate built through hardened unique-target physical PI builder.",
+  "payload_files": [
+    "telemetry.sav",
+    "telemetry.txt",
+    "sc64-download-save.txt",
+    "extractor.txt"
+  ],
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "expected_size": 32768,
+    "path": "telemetry.sav",
+    "sha256": "589208e0632bc570bc368e7df9565c228120cbc4a4714f8098616353d3697ba9",
+    "size": 32768,
+    "validation": "exact"
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "repository_provenance": {
+    "git_head_exit": 0,
+    "git_status_exit": 0,
+    "valid": true
+  },
+  "rom_telemetry_association": {
+    "method": null,
+    "note": "The retained ROM hash proves bundle-copy identity only; current telemetry does not contain a ROM build fingerprint that binds the captured SRAM to that exact image.",
+    "rom_supplied": true,
+    "status": "user-supplied-unverified",
+    "verified": false
+  },
+  "telemetry_extraction": {
+    "complete": true,
+    "exit": 0,
+    "partial": false,
+    "path": "telemetry.txt",
+    "salvage_only": false,
+    "validated": true,
+    "validation": "validated-complete"
+  }
+}
