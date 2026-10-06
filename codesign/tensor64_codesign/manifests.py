@@ -55,6 +55,59 @@ def validate_resource_manifest(doc: dict[str, Any]) -> None:
         _require(value, "revision", f"hardware_profile.{dimension}")
     _require(profile, "calibration_revision", "hardware_profile")
 
+    capture = provenance.get("capture")
+    if capture is not None:
+        context = "hardware_profile.provenance.capture"
+        if kind != "physical" or provenance["status"] != "runtime_captured":
+            raise ManifestError(f"{context}: capture metadata requires runtime-bound physical profile")
+        if not isinstance(capture, dict):
+            raise ManifestError(f"{context} must be an object")
+        run_id = _require(capture, "run_id", context)
+        if not isinstance(run_id, str) or not run_id.startswith("t64:run:v1:"):
+            raise ManifestError(f"{context}.run_id must be a stable run ID")
+        if _require(capture, "capture_state", context) != "complete":
+            raise ManifestError(f"{context}.capture_state must be complete")
+        if _require(capture, "source_kind", context) != "physical":
+            raise ManifestError(f"{context}.source_kind must be physical")
+        count = _require(capture, "record_count", context)
+        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+            raise ManifestError(f"{context}.record_count must be a positive integer")
+        for name in ("capture_fingerprint_sha256", "telemetry_text_sha256"):
+            digest = _require(capture, name, context)
+            if not isinstance(digest, str) or len(digest) != 64:
+                raise ManifestError(f"{context}.{name} must be a SHA-256 digest")
+            try:
+                int(digest, 16)
+            except ValueError as exc:
+                raise ManifestError(f"{context}.{name} must be hexadecimal") from exc
+        cpu_identity = _require(capture, "cpu_identity", context)
+        if not isinstance(cpu_identity, dict):
+            raise ManifestError(f"{context}.cpu_identity must be an object")
+        for name in ("cp0_prid", "cp1_fcr0"):
+            value = _require(cpu_identity, name, f"{context}.cpu_identity")
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 0xFFFFFFFF:
+                raise ManifestError(f"{context}.cpu_identity.{name} must be uint32")
+        count_provenance = _require(capture, "count_clock_provenance", context)
+        if not isinstance(count_provenance, dict):
+            raise ManifestError(f"{context}.count_clock_provenance must be an object")
+        if _require(count_provenance, "clock_domain", context) != "cp0_count":
+            raise ManifestError(f"{context}.count_clock_provenance must use cp0_count")
+        rate_source = _require(count_provenance, "rate_source", context)
+        if rate_source not in {"nominal_unverified", "external_calibrated"}:
+            raise ManifestError(f"{context}.count_clock_provenance has an unsupported rate source")
+        rate = _require(count_provenance, "nominal_ticks_per_second", context)
+        if not isinstance(rate, int) or isinstance(rate, bool) or rate <= 0:
+            raise ManifestError(f"{context}.count_clock_provenance rate must be positive")
+        calibration_id = _require(count_provenance, "calibration_id", context)
+        if not isinstance(calibration_id, str) or not calibration_id:
+            raise ManifestError(f"{context}.count_clock_provenance calibration_id is required")
+        if rate_source == "nominal_unverified" and calibration_id != "none":
+            raise ManifestError(f"{context}: unverified Count rate must use calibration_id=none")
+        if rate_source == "external_calibrated" and not calibration_id.startswith(
+            "t64:count_calibration:v1:"
+        ):
+            raise ManifestError(f"{context}: external Count rate needs a stable calibration ID")
+
     resources = _require(doc, "resources", "resource manifest")
     if not isinstance(resources, list) or not resources:
         raise ManifestError("resource manifest: resources must be a non-empty array")

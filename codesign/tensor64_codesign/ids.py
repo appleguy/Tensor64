@@ -23,6 +23,7 @@ ID_KINDS = frozenset({
     "calibration_revision",
     "prediction",
     "run",
+    "timeloop_search",
 })
 
 

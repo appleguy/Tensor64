@@ -34,7 +34,8 @@
           "properties": {
             "source": {"type": "string", "minLength": 1},
             "status": {"type": "string", "minLength": 1},
-            "notes": {"type": "string"}
+            "notes": {"type": "string"},
+            "capture": {"$ref": "#/$defs/runtimePhysicalCapture"}
           }
         },
         "pi_profile": {"$ref": "#/$defs/profileDimension"},
@@ -57,6 +58,49 @@
     }
   },
   "$defs": {
+    "runtimePhysicalCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "capture_state",
+        "source_kind",
+        "record_count",
+        "capture_fingerprint_sha256",
+        "telemetry_text_sha256",
+        "cpu_identity",
+        "count_clock_provenance"
+      ],
+      "properties": {
+        "run_id": {"type": "string", "pattern": "^t64:run:v1:[0-9a-f]{24}$"},
+        "capture_state": {"const": "complete"},
+        "source_kind": {"const": "physical"},
+        "record_count": {"type": "integer", "minimum": 1},
+        "capture_fingerprint_sha256": {"$ref": "#/$defs/sha256"},
+        "telemetry_text_sha256": {"$ref": "#/$defs/sha256"},
+        "cpu_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cp0_prid", "cp1_fcr0"],
+          "properties": {
+            "cp0_prid": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+            "cp1_fcr0": {"type": "integer", "minimum": 0, "maximum": 4294967295}
+          }
+        },
+        "count_clock_provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clock_domain", "rate_source", "nominal_ticks_per_second", "calibration_id"],
+          "properties": {
+            "clock_domain": {"const": "cp0_count"},
+            "rate_source": {"enum": ["nominal_unverified", "external_calibrated"]},
+            "nominal_ticks_per_second": {"type": "integer", "minimum": 1},
+            "calibration_id": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "profileDimension": {
       "type": "object",
       "additionalProperties": true,

@@ -206,9 +206,12 @@ per-candidate constraint files. The command also writes a Tensor64 manifest with
 stable mapping/candidate IDs and an independent byte/resource ledger:
 
 ```sh
+scripts/check_upstream_main_only.sh
 PYTHONPATH=codesign python3 -m tensor64_codesign.timeloop_adapter \
   --pack data/falcon-h1-tiny-90m-g64.t64f \
-  --output-dir eval_outputs/falcon-gate-timeloop
+  --output-dir codesign/results/falcon-gate-timeloop \
+  --rsp-elf /path/to/BUILD_DIR/rsp/rsp_gemv_i4v.elf \
+  --run-search
 ```
 
 The Timeloop problem uses `O × G × P × L`: each 16-bit packed weight word holds
@@ -221,10 +224,30 @@ this contraction problem and are preserved in the Tensor64 manifest.
 The adapter checks exact T64F code/metadata bytes, contraction operation count,
 a projection RDRAM working set against the resource manifest, and the current
 vector kernel's 2,624-byte default DMEM allocation against its 4 KiB capacity.
-It emits distinct legal row-command mappings (including the current full-slab
-command) with stable IDs and transfer-byte counts. Linked RSP IMEM size and an
-actual Timeloop search remain explicit pending checks; generated inputs and
-analytical rankings do not establish physical N64 timing.
+It emits five legal row-command schedules (32, 64, 128, 256, and full-slab
+rows) with stable IDs and transfer-byte counts. The fixed 32-row RSP microtile
+and full outer contraction are the Timeloop architecture; larger command
+batching is Tensor64 scheduler metadata because it has no separate storage or
+compute resource in the hardware hierarchy.
+
+`--rsp-elf` measures allocated executable and data sections from the linked
+RSP microcode ELF and checks both against the 4 KiB IMEM/DMEM capacities. The
+search uses the pinned ARM64 Timeloop v4 image
+`timeloopaccelergy/timeloop-accelergy-pytorch@sha256:3ecdd68237d34855d2046a551aada00a8a1c0452e5136b62c206113e66647863`.
+Timeloop v4 requires global cycle and technology fields for Accelergy; this
+mapping-only architecture uses `global_cycle_seconds=1e-9` and
+`technology=-1` to request dummy Accelergy values. The selected objective is
+last-level accesses. The bundle records the image and input hashes, verifies
+Timeloop's operation count, unique RDRAM dataspace footprints, and effective
+DMEM use, and labels the reported analytical cycles and dummy energy as
+nonphysical. Timeloop output is not used as an N64 timing estimate.
+
+The exact RSP ELF supplied to the command is part of the mapping bundle's
+provenance. The local Falcon calibration build measured 0xC78 (3,192) bytes of
+allocated RSP instructions and 0xC60 (3,168) bytes of allocated RSP data,
+including RSP queue/overlay overhead; both fit their 4 KiB memories. This does
+not qualify physical timing. Physical schema-17 cost primitives and later
+mapped-candidate captures remain the timing evidence for the scheduler.
 
 The files follow the Timeloop v4 [problem](https://timeloop.csail.mit.edu/v4/input-formats/problem),
 [architecture](https://timeloop.csail.mit.edu/v4/input-formats/design/architecture),
@@ -239,9 +262,10 @@ mapping bundle into a Chakra Execution Trace protobuf plus a Tensor64 JSON plan
 and readable text dump:
 
 ```sh
+scripts/check_upstream_main_only.sh
 PYTHONPATH=codesign python3 -m tensor64_codesign.chakra_plan \
-  --mapping-bundle eval_outputs/falcon-gate-timeloop \
-  --output-dir eval_outputs/falcon-gate-chakra
+  --mapping-bundle codesign/results/falcon-gate-timeloop \
+  --output-dir codesign/results/falcon-gate-chakra
 ```
 
 The plan follows the checked-in RSP kernel: one PI slab fetch; CPU activation
@@ -254,9 +278,19 @@ IDs come from the selected resource manifest and are validated against each
 node's owning resource. Scratch sizes and resident-row geometry come from the
 inspected kernel record in the mapping manifest and are checked against tensor shapes before plan generation. The
 active single-vector path uses one activation and one output DMEM buffer plus
-two weight buffers; the full 2,624-byte kernel reservation remains charged
-against the 4 KiB DMEM limit. The plan validator recomputes stable plan and node
+two weight buffers; the 2,624-byte source reservation is charged against the
+4 KiB DMEM limit, or the measured linked ELF data footprint when that ELF is
+bound to the mapping bundle. The plan validator recomputes stable plan and node
 IDs and checks command/chunk coverage and workload-level traffic.
+
+The first real Falcon gate-projection bundle is preserved in
+`codesign/results/falcon-gate-chakra/`. It contains five standard Chakra
+protobuf plans, Tensor64 JSON plans, and readable dumps, with 588–772 nodes per
+candidate. The plans carry the measured linked ELF footprint (3,168 bytes of
+allocated DMEM data and 3,192 bytes of allocated IMEM instructions), preserve
+stable candidate/mapping/plan-node identities, and contain no timing. This
+completes the Phase-3 mapped-plan vertical slice for this projection; it does
+not claim calibrated physical prediction or physical candidate correlation.
 
 The protobuf uses the MLCommons Chakra schema snapshot under
 `tensor64_codesign/chakra_proto/`, pinned to upstream commit
@@ -277,23 +311,41 @@ event feature and duration semantics. Ares records, partial captures, and
 composed `LAYER_ARCHETYPE` timings do not become primitive fit samples; excluded
 record tags and counts remain in the calibration artifact.
 
+`tensor64_codesign.profile_binding` converts the unbound physical resource
+template into a machine-readable runtime-bound manifest. It requires one exact
+run ID, complete physical records normalized from that template, matching
+calibration revision, and consistent runtime PI/RDRAM, CPU, and Count identity.
+It copies no timing values into the resource manifest and leaves architecture
+capacities owned by the original template. The structured capture provenance
+retains the run ID and capture hashes.
+
 ```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.profile_binding \
+  --template codesign/configs/hardware/physical-safe-template.json \
+  --measurements eval_outputs/physical-measurements.jsonl \
+  --run-id t64:run:v1:<24-lowercase-hex-digits> \
+  --output eval_outputs/physical-resource-manifest.json
+
 PYTHONPATH=codesign python3 -m tensor64_codesign.calibration \
-  --plan eval_outputs/falcon-gate-chakra/<candidate-id>/plan.json \
+  --plan eval_outputs/falcon-gate-runtime-chakra/<candidate-id>/plan.json \
   --records eval_outputs/physical-measurements.jsonl \
   --output eval_outputs/falcon-gate-calibration.json
 
 PYTHONPATH=codesign python3 -m tensor64_codesign.scheduler \
-  --plan eval_outputs/falcon-gate-chakra/<candidate-id>/plan.json \
+  --plan eval_outputs/falcon-gate-runtime-chakra/<candidate-id>/plan.json \
   --calibration eval_outputs/falcon-gate-calibration.json \
   --output eval_outputs/falcon-gate-prediction.json
 ```
 
-The checked-in physical profile is deliberately an unbound template. A plan
-using it cannot produce a physical prediction. Current physical captures
-contain PI-frontier and composed-layer records, but no direct projection
-`COST_PRIMITIVE` samples; the calibration command therefore reports an
-incomplete calibration and lists the missing events.
+The archived physical schema-17 capture now fits all eight primitive event
+models from 48 direct observations, and the five real Falcon projection plans
+are regenerated against its runtime-captured profile. This validates profile
+binding, calibration provenance, and candidate-plan identity end to end. It
+does not yet make the projection predictable: the PI samples cover 1,024 and
+2,048 bytes, while the real plan fetches one 221,184-byte T64F slab. The
+scheduler refuses this out-of-range event instead of extrapolating. There are
+also no candidate-correlated mapped projection events yet, so physical
+candidate ranking and Perfetto correlation remain outstanding.
 
 The scheduler currently serializes each resource and applies an
 exclusive-serialization proxy to shared contention groups. That policy is not
