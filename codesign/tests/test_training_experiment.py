@@ -24,6 +24,10 @@ IMPLEMENTATION = {
     "architecture_family": CANDIDATE["architecture"]["family"],
     "source_revision": "git:0123456789abcdef",
 }
+CANDIDATE_EXACT_IMPLEMENTATION = {
+    **IMPLEMENTATION,
+    "numeric_fidelity": "candidate_exact",
+}
 
 
 class TrainingExperimentTests(unittest.TestCase):
@@ -31,7 +35,7 @@ class TrainingExperimentTests(unittest.TestCase):
         artifact = build_training_experiment(
             candidate=CANDIDATE,
             fidelity="candidate_faithful",
-            implementation=IMPLEMENTATION,
+            implementation=CANDIDATE_EXACT_IMPLEMENTATION,
             dataset=DATASET,
             seed=42,
             training_tokens=1_000_000,
@@ -47,7 +51,7 @@ class TrainingExperimentTests(unittest.TestCase):
         artifact = build_training_experiment(
             candidate=CANDIDATE,
             fidelity="topology_faithful",
-            implementation=IMPLEMENTATION,
+            implementation=CANDIDATE_EXACT_IMPLEMENTATION,
             dataset=DATASET,
             seed=42,
             training_tokens=100_000,
@@ -56,7 +60,7 @@ class TrainingExperimentTests(unittest.TestCase):
         self.assertFalse(artifact["quality_join_eligible"])
 
     def test_candidate_faithful_rejects_wrong_implementation_family(self):
-        implementation = copy.deepcopy(IMPLEMENTATION)
+        implementation = copy.deepcopy(CANDIDATE_EXACT_IMPLEMENTATION)
         implementation["architecture_family"] = "not-the-candidate"
         with self.assertRaisesRegex(
             TrainingExperimentError, "family does not match candidate"
@@ -68,6 +72,20 @@ class TrainingExperimentTests(unittest.TestCase):
                 dataset=DATASET,
                 seed=42,
                 training_tokens=1_000_000,
+            )
+
+
+    def test_candidate_faithful_rejects_topology_only_numerics(self):
+        with self.assertRaisesRegex(
+            TrainingExperimentError, "numeric_fidelity=candidate_exact"
+        ):
+            build_training_experiment(
+                candidate=CANDIDATE,
+                fidelity="candidate_faithful",
+                implementation=IMPLEMENTATION,
+                dataset=DATASET,
+                seed=42,
+                training_tokens=100_000,
             )
 
     def test_proxy_cannot_attach_candidate_identity(self):
@@ -101,7 +119,7 @@ class TrainingExperimentTests(unittest.TestCase):
         first = build_training_experiment(
             candidate=CANDIDATE,
             fidelity="candidate_faithful",
-            implementation=IMPLEMENTATION,
+            implementation=CANDIDATE_EXACT_IMPLEMENTATION,
             dataset=DATASET,
             seed=42,
             training_tokens=100_000,
@@ -109,7 +127,7 @@ class TrainingExperimentTests(unittest.TestCase):
         second = build_training_experiment(
             candidate=CANDIDATE,
             fidelity="candidate_faithful",
-            implementation=IMPLEMENTATION,
+            implementation=CANDIDATE_EXACT_IMPLEMENTATION,
             dataset=DATASET,
             seed=42,
             training_tokens=200_000,
