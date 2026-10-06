@@ -26,6 +26,8 @@ SOURCE_KV_HEADS = 2
 SOURCE_ATTN_HEAD_DIM = 64
 SOURCE_VOCAB = 32768
 SOURCE_CONV_KERNEL = 4
+SOURCE_EMBEDDING_MULTIPLIER = 0.11083984375
+SOURCE_LM_HEAD_MULTIPLIER = 0.078125
 
 TARGET_LAYERS = 12
 TARGET_DIM = 512
@@ -114,6 +116,8 @@ def transfer_spec(plan: F1TransferPlan = F1TransferPlan()) -> dict[str, Any]:
             "layers": SOURCE_LAYERS,
             "hidden_size": SOURCE_DIM,
             "vocabulary_size": SOURCE_VOCAB,
+            "embedding_multiplier": SOURCE_EMBEDDING_MULTIPLIER,
+            "lm_head_multiplier": SOURCE_LM_HEAD_MULTIPLIER,
         },
         "target": {
             "layers": TARGET_LAYERS,
@@ -194,9 +198,12 @@ def transfer_spec(plan: F1TransferPlan = F1TransferPlan()) -> dict[str, Any]:
             "source": "model.embed_tokens.weight",
             "rank": TARGET_HEAD_RANK,
             "factorization_contract": (
-                "For source tied weight E[vocab,hidden], compute deterministic "
-                "rank-128 SVD E ~= U S Vh; initialize head_v = U[:, :128] * "
-                "sqrt(S[:128]) and head_u = sqrt(S[:128])[:, None] * Vh[:128, :]."
+                "For raw tied source weight E[vocab,hidden], first form the "
+                "effective source output matrix E_out = E * lm_head_multiplier. "
+                "Compute deterministic rank-128 SVD E_out ~= U S Vh; initialize "
+                "head_v = U[:, :128] * sqrt(S[:128]) and head_u = "
+                "sqrt(S[:128])[:, None] * Vh[:128, :]. The target input embedding "
+                "is independently initialized as E * embedding_multiplier."
             ),
         },
         "numeric_fidelity": "topology_float",
