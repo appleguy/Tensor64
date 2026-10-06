@@ -52,7 +52,15 @@ U03 normalization has started. Ingesting each accepted rev4 scope independently 
 
 Scoped-union calibration input is now first-class: `f1f9d30` makes `tensor64_codesign.calibration --records` repeatable and tests aggregation across files; `31e4c51` documents the workflow. The full codesign suite passes 185/185 tests. Running the calibration CLI directly on all five normalized rev4 scopes yields 255 observations on profile `e7a57d...`; seven of eight plan models fit, and the only missing model is `RSP_GEMV_CHUNK`. All 15 U02 RSP rows are correctly excluded because their work boundary is `gemv_command_including_internal_sp_dma`, while every regenerated Falcon plan requires `rsp_vector_dot_compute_only`. This is the intended strict boundary gate and leaves U05 compute-only RSP evidence as the sole primitive-fit blocker.
 
-The next U03 step is to preserve/regenerate profile-bound, Count-clock, and Falcon plan artifacts under the current canonical identity, then produce the reproducible partial rev4 calibration/comparison artifact without pretending U05 is complete.
+U03 first-pass recalibration is now reproducible from the accepted raw capture bundles. Commits `6d99054`, `76e6bf3`, and `c2d1000` add an exact five-scope union validator, pin the accepted capture set, and rebuild normalization directly through the existing evidence adapter. The rebuilt union is byte-stable at SHA-256 `2f48a557c7b7ca8dd40f2bd7052f74c8dcfde21ce0fc8a7d8546a2563d6b9350`.
+
+The current-profile artifacts regenerate cleanly under `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc`. The accepted Count calibration remains `t64:count_calibration:v1:3ff7f99a72e857d4ea29200f`; its regenerated binding is `t64:count_clock_binding:v1:668f638c3f3679cb18735deb` with the unchanged 46,875,216.65783471 ticks/s estimate. Rebuilding the Falcon mapping/Chakra plans with the same retained RSP ELF SHA-256 `e7da2b268950d293cf6e2a0c59fe156435879b909ce38d788d84b0d821fdb38d` produces five plans on the canonical profile. The old legacy-profile plans correctly reject rev4 evidence as a mixed-profile input rather than silently rewriting lineage.
+
+The generated first-pass bundle is under `codesign/results/rev4-scoped-u03/` and remains generated/untracked by repository policy. Its physical cost calibration is explicitly `incomplete`: 255 observations are retained, seven of eight required plan models fit, and all 15 composite-boundary `RSP_GEMV_CHUNK` observations are preserved but excluded. `RSP_GEMV_CHUNK` is the sole missing model until U05 supplies `rsp_vector_dot_compute_only` evidence. Key generated hashes are: evidence manifest `a3a96e00bed9f1654f0474f41c9dd019368d1c4bd681c8ace6040baac0b6ed29`, bound resource manifest `467042c96c768fadbcc31f125b986e672fc8c64ea71118db678cac499b563ab3`, Count binding `496a721bc8a797543379237c71e66883ce398cf560f60949f74182fb98db4c2f`, Chakra manifest `527599d7f86f6df6e58e9c1f707f93e233587ea744850b47f0c62425afab9cc6`, and partial calibration `733aa834db9d2a8f14b6c145b2740b9fec0d5948d47be7b5a6a9eecdfc6008db`.
+
+The rev3 comparison is intentionally not a silent replacement. Re-normalizing its 72 physical rows with current identity code yields the same canonical `e7a57d...` profile, but all 72 predate explicit work-boundary annotation and therefore fail today's exact-boundary calibration gate. Keep the retained rev3 calibration as historical legacy-boundary evidence rather than retroactively certifying it. Relative to that retained artifact, rev4 changes PI and SP DMA from sparse global affine fits to alignment-indexed monotone piecewise surfaces, extends PI from 1 KiB–256 KiB to 8 B–256 KiB, and extends SP DMA from sparse 128/256-byte minima through at most 1 KiB to two alignment surfaces spanning 32 B–2 KiB. Production-form CPU probes also materially change the measurements: activation-quantization affine slope falls from about 21.03 to 6.79 ticks per logical byte-work unit, while affine-epilogue slope stays close at about 3.92 versus 3.82; drained wait/invalidate gains six sizes and a substantially smaller residual envelope.
+
+Three-sample state effects remain explicit rather than averaged away. Rev4 `RSP_GEMV_CHUNK` still has a pronounced cold first sample at 2,048 MACs: sample 0 is about 3,449 ticks versus about 1,597 ticks for the mean of samples 1–2, roughly +116%. Small CPU shapes, tiny PI transfers, and SP-DMA cells show smaller first-sample effects, so the current surfaces should be treated as empirical envelopes, not proof of a fully identified state model.
 
 ## Dependency graph
 
@@ -130,7 +138,7 @@ Requirements:
 **Done when:** capture is validated-complete, extractor accepts the expected rev4 payload, and exact artifacts/provenance are retained.
 
 ### U03 — Normalize rev4 and perform first-pass recalibration
-**Status:** IN PROGRESS. The five accepted rev4 scopes normalize cleanly to one current canonical hardware profile; legacy generated profile-bound artifacts must be regenerated.
+**Status:** DONE 2026-10-06 for first-pass recalibration in `6d99054`, `76e6bf3`, and `c2d1000`. Full eight-model calibration remains intentionally blocked on U05 rather than being hidden inside U03.
 **Dependencies:** U02.
 **Parallelism:** software-only after the capture.
 **Goal:** bind rev4 to the accepted physical hardware profile / Count calibration and compare it explicitly with rev3.
@@ -172,7 +180,7 @@ A subsequent AUX reboot attempt received no guest echo and did not start a secon
 **Done when:** physical evidence is complete, calibration accepts the exact compute-only work boundary, validity ranges/tails are explicit, and no composite SP-DMA work is double-counted.
 
 ### U06 — Fit PI/SP-DMA piecewise and alignment-aware transfer surfaces
-**Status:** PARTLY READY; transfer-surface math is already implemented and the scoped PI union is now ingestible after `5002ca6`.
+**Status:** DONE 2026-10-06 for the current five-candidate set. Existing transfer-surface machinery plus the accepted rev4 union cover every currently required PI/SP point without extrapolation.
 **Dependencies:** U03 for normalized rev4 evidence.
 **Goal:** turn the new size/alignment measurements into calibrated service surfaces rather than one global affine approximation.
 
@@ -184,7 +192,7 @@ The accepted `sp_in` + `sp_out` captures also normalize to that same canonical p
 
 Commits `f1f9d30` and `31e4c51` make scoped evidence union reproducible at the calibration CLI: repeat `--records <normalized.jsonl>` for each accepted scope, after which the existing strict calibration logic still rejects mixed hardware profiles/revisions and duplicate stable primitive samples.
 
-Use exact measured dimensions and fail closed outside them. U03 should now normalize the complete five-scope rev4 union and regenerate the stale runtime-bound plans/artifacts before the final U06 fit is declared complete. If a future candidate introduces an SP transfer outside these measured size/alignment domains, create a narrowly targeted follow-up capture rather than extrapolating.
+Use exact measured dimensions and fail closed outside them. U03 has now regenerated the complete five-scope union and current-profile plans. Across all five regenerated plans, the required SP points are exactly `(128 B, rdram_mod_16=0, rsp_dmem_mod_16=0)` for activation, `(1024 B,0,0)` for weight, and `(128 B,0,0)` for output; all are directly measured rev4 points. PI likewise directly measures the required 221,184-byte, `rdram_mod_16=0` slab. If a future candidate introduces a transfer outside these measured size/alignment domains, create a narrowly targeted follow-up capture rather than extrapolating.
 
 **Done when:** all candidate-required PI/SP-DMA points are in measured interpolation domains or are explicitly marked unresolved.
 
