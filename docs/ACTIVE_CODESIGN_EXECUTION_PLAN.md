@@ -48,6 +48,8 @@ This A/B establishes a physical immediate-consumer/code-generation interaction f
 
 U02 is now complete: the accepted scoped union contains all five intended rev4 scopes (`pi_small`, `pi_large`, `sp_in`, `sp_out`, `cpu_rsp`) and therefore all 255 intended rev4 cost rows. U03 normalization/recalibration is the next critical-path unit.
 
+U03 normalization has started. Ingesting each accepted rev4 scope independently from `codesign/configs/hardware/physical-safe-template.json` with the current evidence adapter yields exactly 255 unique normalized `COST_PRIMITIVE` rows across five run IDs. Every row has calibration revision `t64:calibration_revision:v1:113660772c09725d52632dee` and the same canonical runtime hardware-profile ID `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc`. Re-normalizing the accepted rev3 capture with current code produces that same `e7a57d...` profile ID. The older generated rev3/bound artifacts use legacy ID `t64:hardware_profile:v1:0fae00e329ac4970a770ee19` because they predate canonical masking of volatile `RI_REFRESH` bit 16; rev3 and rev4 raw refresh values differ by exactly `0x10000`. Treat this as generated-artifact staleness, not a physical hardware-profile mismatch. The next U03 step is to regenerate profile-bound/count-clock/plan artifacts under the current canonical identity before fitting the rev4 union.
+
 ## Dependency graph
 
 Primary physical/simulator critical path:
@@ -124,7 +126,7 @@ Requirements:
 **Done when:** capture is validated-complete, extractor accepts the expected rev4 payload, and exact artifacts/provenance are retained.
 
 ### U03 — Normalize rev4 and perform first-pass recalibration
-**Status:** READY; U02 completed physically on 2026-10-06.
+**Status:** IN PROGRESS. The five accepted rev4 scopes normalize cleanly to one current canonical hardware profile; legacy generated profile-bound artifacts must be regenerated.
 **Dependencies:** U02.
 **Parallelism:** software-only after the capture.
 **Goal:** bind rev4 to the accepted physical hardware profile / Count calibration and compare it explicitly with rev3.
