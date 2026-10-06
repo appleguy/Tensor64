@@ -79,6 +79,11 @@ COST_PRIMITIVE_WORK_BOUNDARIES = {
     "CPU_RSP_WAIT_AND_INVALIDATE": {"drained_rsp_wait_plus_invalidate"},
     "CPU_AFFINE_EPILOGUE": {"cpu_affine_epilogue"},
 }
+SP_DMA_COST_EVENTS = {
+    "SP_DMA_ACTIVATION_TO_DMEM",
+    "SP_DMA_WEIGHT_TO_DMEM",
+    "SP_DMA_GROUP_DOT_TO_RDRAM",
+}
 
 
 def _cost_row_attributes(fields, line_number):
@@ -148,6 +153,17 @@ def _validate_cost_primitive(attributes, line_number, revision=1):
         raise ValueError(
             f"COST_PRIMITIVE line {line_number} duration lower bound disagrees with raw counters"
         )
+    if revision >= 4 and event_kind in SP_DMA_COST_EVENTS:
+        rdram_mod16 = _uint32_field(attributes, "rdram_mod_16", line_number)
+        rsp_dmem_mod16 = _uint32_field(attributes, "rsp_dmem_mod_16", line_number)
+        if rdram_mod16 not in {0, 8}:
+            raise ValueError(
+                f"COST_PRIMITIVE line {line_number} has unsupported RDRAM alignment"
+            )
+        if rsp_dmem_mod16 != 0:
+            raise ValueError(
+                f"COST_PRIMITIVE line {line_number} has unsupported RSP DMEM alignment"
+            )
     if event_kind == "RSP_GEMV_CHUNK":
         kernel_id = attributes.get("kernel_id", "")
         prefix = "t64:kernel:v1:"
@@ -380,7 +396,16 @@ def parse_payload(payload: bytes, marker: int):
                 attributes, line_number, cost_primitive_revision or 1
             )
             cost_primitive_samples[event_kind].append(
-                (feature_value, int(attributes["sample"], 0))
+                (
+                    feature_value,
+                    int(attributes["sample"], 0),
+                    (
+                        int(attributes["rdram_mod_16"], 0)
+                        if event_kind in SP_DMA_COST_EVENTS
+                        and "rdram_mod_16" in attributes
+                        else None
+                    ),
+                )
             )
         elif tag == "STATUS" and len(fields) >= 3:
             statuses.add((fields[1], fields[2]))
@@ -1085,11 +1110,41 @@ def parse_payload(payload: bytes, marker: int):
             for event_kind, samples in cost_primitive_samples.items():
                 feature_counts = {}
                 samples_by_feature = {}
-                for feature_value, sample in samples:
+                samples_by_feature_alignment = {}
+                for feature_value, sample, rdram_mod16 in samples:
                     feature_counts[feature_value] = feature_counts.get(feature_value, 0) + 1
                     samples_by_feature.setdefault(feature_value, []).append(sample)
+                    if rdram_mod16 is not None:
+                        samples_by_feature_alignment.setdefault(
+                            (feature_value, rdram_mod16), []
+                        ).append(sample)
 
-                if revision >= 2 and event_kind == "PI_SLAB_FETCH":
+                if revision >= 4 and event_kind in SP_DMA_COST_EVENTS:
+                    expected_sp_features = {32, 64, 128, 256, 512, 1024, 2048}
+                    expected_cells = {
+                        (feature_value, alignment)
+                        for feature_value in expected_sp_features
+                        for alignment in (0, 8)
+                    }
+                    if set(feature_counts) != expected_sp_features:
+                        raise ValueError(
+                            "complete schema-17 revision-4 SP DMA feature set is "
+                            f"incomplete for {event_kind}: {sorted(feature_counts)}"
+                        )
+                    if set(samples_by_feature_alignment) != expected_cells:
+                        raise ValueError(
+                            "complete schema-17 revision-4 SP DMA alignment grid is "
+                            f"incomplete for {event_kind}"
+                        )
+                    if any(
+                        sorted(observations) != [0, 1, 2]
+                        for observations in samples_by_feature_alignment.values()
+                    ):
+                        raise ValueError(
+                            "complete schema-17 revision-4 SP DMA grid has "
+                            f"duplicate/missing sample IDs for {event_kind}"
+                        )
+                elif revision >= 2 and event_kind == "PI_SLAB_FETCH":
                     if set(feature_counts) != expected_pi_features:
                         raise ValueError(
                             "complete schema-17 revision-2 PI_SLAB_FETCH feature set "
@@ -1138,7 +1193,7 @@ def parse_payload(payload: bytes, marker: int):
                             f"each of two {event_kind} feature sizes; found {feature_counts}"
                         )
 
-                if any(
+                if not (revision >= 4 and event_kind in SP_DMA_COST_EVENTS) and any(
                     sorted(observations) != [0, 1, 2]
                     for observations in samples_by_feature.values()
                 ):
