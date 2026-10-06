@@ -20,10 +20,17 @@ def schema17_payload(
     include_overlap: bool = False,
     duplicate_sample: bool = False,
     runtime_profile_v2: bool = False,
+    cost_primitive_revision2: bool = False,
+    fail_pi_verification: bool = False,
+    unchunked_pi_verification: bool = False,
 ) -> bytes:
     overlap_flag = 1 if include_overlap else 0
+    revision_field = ",cost_primitive_revision=2" if cost_primitive_revision2 else ""
     rows = [
-        f"META,schema=17,kind=co_design_calibration,resource_overlap={overlap_flag}",
+        (
+            f"META,schema=17,kind=co_design_calibration,"
+            f"resource_overlap={overlap_flag}{revision_field}"
+        ),
         (
             "META,hardware_profile_capture="
             + ("runtime_registers_v2" if runtime_profile_v2 else "runtime_registers_v1")
@@ -45,7 +52,12 @@ def schema17_payload(
     for event_kind, (feature_kind, duration_semantics) in (
         EXTRACTOR.COST_PRIMITIVE_SEMANTICS.items()
     ):
-        for feature_index, feature_value in enumerate((1024, 2048)):
+        feature_values = (
+            (1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024)
+            if cost_primitive_revision2 and event_kind == "PI_SLAB_FETCH"
+            else (1024, 2048)
+        )
+        for feature_index, feature_value in enumerate(feature_values):
             for sample in range(3):
                 sample_id = 0 if duplicate_sample and sample == 2 else sample
                 start = 1000 + feature_index * 1000 + sample * 200
@@ -58,7 +70,12 @@ def schema17_payload(
                     f"event_kind={event_kind}",
                     f"feature_kind={feature_kind}",
                     f"feature_value={feature_value}",
-                    f"duration_semantics={duration_semantics}",
+                    "duration_semantics=" + (
+                        EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS[event_kind]
+                        if cost_primitive_revision2
+                        and event_kind in EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS
+                        else duration_semantics
+                    ),
                     f"duration_lower_ticks={lower}",
                     f"duration_upper_ticks={upper}",
                     f"raw_start_counter={start}",
@@ -71,6 +88,17 @@ def schema17_payload(
                         "kernel_id=t64:kernel:v1:f97ef1e85e093a5253489204"
                     )
                 rows.append(",".join(fields))
+                if cost_primitive_revision2 and event_kind == "PI_SLAB_FETCH":
+                    mismatch = fail_pi_verification and feature_index == 0 and sample == 0
+                    rows.append(
+                        "T64BENCH,COST_PRIMITIVE_VERIFY,"
+                        "event_kind=PI_SLAB_FETCH,"
+                        f"feature_value={feature_value},sample={sample},"
+                        "expected_signature=12345678,"
+                        f"observed_signature={'87654321' if mismatch else '12345678'},"
+                        f"chunk_count={1 if unchunked_pi_verification and feature_value == 221184 else max(1, (feature_value + 65535) // 65536)},"
+                        f"guard_ok={0 if mismatch else 1},match={0 if mismatch else 1}"
+                    )
     if include_overlap:
         rows.append("STATUS,resource_overlap,passed")
         rows.extend("CPU_RSP_OVERLAP,0,1,1,1,1,2" for _ in range(3))
@@ -491,6 +519,46 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         )
         self.assertEqual(schema, 17)
         self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 48)
+
+    def test_complete_cost_primitive_revision2_extended_pi_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema17_payload(cost_primitive_revision2=True), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 17)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 60)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE_VERIFY,"), 18)
+        self.assertIn("feature_value=221184", text)
+
+    def test_cost_primitive_revision2_rejects_pi_verification_failure(self):
+        with self.assertRaisesRegex(ValueError, "failing PI_SLAB_FETCH verification"):
+            EXTRACTOR.parse_payload(
+                schema17_payload(
+                    cost_primitive_revision2=True,
+                    fail_pi_verification=True,
+                ),
+                EXTRACTOR.DONE,
+            )
+
+    def test_cost_primitive_revision2_rejects_unchunked_projection_fetch(self):
+        with self.assertRaisesRegex(ValueError, "invalid 64 KiB-safe PI chunk counts"):
+            EXTRACTOR.parse_payload(
+                schema17_payload(
+                    cost_primitive_revision2=True,
+                    unchunked_pi_verification=True,
+                ),
+                EXTRACTOR.DONE,
+            )
+
+    def test_cost_primitive_revision_rejects_zero(self):
+        payload = schema17_payload(cost_primitive_revision2=True).replace(
+            b"cost_primitive_revision=2",
+            b"cost_primitive_revision=0",
+            1,
+        )
+        with self.assertRaisesRegex(
+            ValueError, "unsupported schema-17 cost primitive revision 0"
+        ):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
 
     def test_complete_cost_primitive_v2_profile_validates(self):
         _text, schema = EXTRACTOR.parse_payload(

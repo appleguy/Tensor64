@@ -66,6 +66,9 @@ COST_PRIMITIVE_SEMANTICS = {
     "CPU_RSP_WAIT_AND_INVALIDATE": ("bytes", "cpu_elapsed"),
     "CPU_AFFINE_EPILOGUE": ("bytes_rw", "cpu_elapsed"),
 }
+COST_PRIMITIVE_REVISION2_SEMANTICS = {
+    "PI_SLAB_FETCH": "pi_chunk_sequence_issue_to_observed_completion",
+}
 
 
 def _cost_row_attributes(fields, line_number):
@@ -92,7 +95,7 @@ def _uint32_field(attributes, key, line_number, *, positive=False):
     return value
 
 
-def _validate_cost_primitive(attributes, line_number):
+def _validate_cost_primitive(attributes, line_number, revision=1):
     event_kind = attributes.get("event_kind")
     semantics = COST_PRIMITIVE_SEMANTICS.get(event_kind)
     if semantics is None:
@@ -100,6 +103,10 @@ def _validate_cost_primitive(attributes, line_number):
             f"COST_PRIMITIVE line {line_number} has unsupported event_kind {event_kind!r}"
         )
     feature_kind, duration_semantics = semantics
+    if revision == 2:
+        duration_semantics = COST_PRIMITIVE_REVISION2_SEMANTICS.get(
+            event_kind, duration_semantics
+        )
     if attributes.get("feature_kind") != feature_kind:
         raise ValueError(
             f"COST_PRIMITIVE line {line_number} has invalid feature_kind for {event_kind}"
@@ -174,6 +181,8 @@ def parse_payload(payload: bytes, marker: int):
     rdram_contention_cases = 0
     pi_sp_contention_cases = 0
     cost_primitive_samples = {kind: [] for kind in COST_PRIMITIVE_SEMANTICS}
+    cost_primitive_revision = None
+    cost_primitive_verifications = []
     pi_rdram_edge_cases = 0
     pi_rdram_edge_failures = 0
     pi_transaction_scale_cases = 0
@@ -229,6 +238,20 @@ def parse_payload(payload: bytes, marker: int):
                     if pi_research_revision not in {None, revision}:
                         raise ValueError("conflicting PI research revisions")
                     pi_research_revision = revision
+                elif separator and key == "cost_primitive_revision":
+                    try:
+                        revision = int(value, 0)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"invalid cost_primitive_revision at line {line_number}"
+                        ) from exc
+                    if revision not in {1, 2}:
+                        raise ValueError(
+                            f"unsupported schema-17 cost primitive revision {revision}"
+                        )
+                    if cost_primitive_revision not in {None, revision}:
+                        raise ValueError("conflicting cost primitive revisions")
+                    cost_primitive_revision = revision
                 elif separator and (
                     key.startswith("dom1_")
                     or key.startswith("ri_")
@@ -272,11 +295,57 @@ def parse_payload(payload: bytes, marker: int):
                     _cost_row_attributes(fields[2:], line_number)
                 )
                 continue
+            if fields[1] == "COST_PRIMITIVE_VERIFY":
+                attributes = _cost_row_attributes(fields[2:], line_number)
+                if attributes.get("event_kind") != "PI_SLAB_FETCH":
+                    raise ValueError(
+                        f"COST_PRIMITIVE_VERIFY line {line_number} has unsupported event_kind"
+                    )
+                try:
+                    feature_value = int(attributes["feature_value"], 0)
+                    sample = int(attributes["sample"], 0)
+                    expected_signature = int(attributes["expected_signature"], 16)
+                    observed_signature = int(attributes["observed_signature"], 16)
+                    match = int(attributes["match"], 0)
+                    chunk_count = int(attributes["chunk_count"], 0)
+                    guard_ok = int(attributes["guard_ok"], 0)
+                except (KeyError, ValueError) as exc:
+                    raise ValueError(
+                        f"invalid COST_PRIMITIVE_VERIFY row at line {line_number}"
+                    ) from exc
+                if (
+                    feature_value <= 0
+                    or sample < 0
+                    or sample > 0xFFFFFFFF
+                    or expected_signature < 0
+                    or expected_signature > 0xFFFFFFFF
+                    or observed_signature < 0
+                    or observed_signature > 0xFFFFFFFF
+                    or match not in {0, 1}
+                    or chunk_count <= 0
+                    or chunk_count > 0xFFFFFFFF
+                    or guard_ok not in {0, 1}
+                ):
+                    raise ValueError(
+                        f"invalid COST_PRIMITIVE_VERIFY values at line {line_number}"
+                    )
+                cost_primitive_verifications.append(
+                    (
+                        feature_value,
+                        sample,
+                        expected_signature,
+                        observed_signature,
+                        match,
+                        chunk_count,
+                        guard_ok,
+                    )
+                )
+                continue
             if fields[1] != "COST_PRIMITIVE":
                 continue
             attributes = _cost_row_attributes(fields[2:], line_number)
             event_kind, feature_value = _validate_cost_primitive(
-                attributes, line_number
+                attributes, line_number, cost_primitive_revision or 1
             )
             cost_primitive_samples[event_kind].append(
                 (feature_value, int(attributes["sample"], 0))
@@ -901,23 +970,46 @@ def parse_payload(payload: bytes, marker: int):
                     raise ValueError(
                         "externally calibrated Count rate lacks stable calibration ID"
                     )
+            revision = (
+                1 if cost_primitive_revision is None else cost_primitive_revision
+            )
+            if revision not in {1, 2}:
+                raise ValueError(
+                    f"unsupported schema-17 cost primitive revision {revision}"
+                )
+            expected_pi_features = {
+                1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024,
+            }
             for event_kind, samples in cost_primitive_samples.items():
-                if len(samples) != 6:
-                    raise ValueError(
-                        "complete schema-17 capture requires six direct samples for "
-                        f"{event_kind}; found {len(samples)}"
-                    )
                 feature_counts = {}
                 samples_by_feature = {}
-                for feature_value, _sample in samples:
-                    feature_counts[feature_value] = feature_counts.get(feature_value, 0) + 1
                 for feature_value, sample in samples:
+                    feature_counts[feature_value] = feature_counts.get(feature_value, 0) + 1
                     samples_by_feature.setdefault(feature_value, []).append(sample)
-                if len(feature_counts) < 2 or sorted(feature_counts.values()) != [3, 3]:
-                    raise ValueError(
-                        "complete schema-17 capture requires three observations at "
-                        f"each of two {event_kind} feature sizes; found {feature_counts}"
-                    )
+
+                if revision == 2 and event_kind == "PI_SLAB_FETCH":
+                    if set(feature_counts) != expected_pi_features:
+                        raise ValueError(
+                            "complete schema-17 revision-2 PI_SLAB_FETCH feature set "
+                            f"is incomplete: {sorted(feature_counts)}"
+                        )
+                    if sorted(feature_counts.values()) != [3] * len(expected_pi_features):
+                        raise ValueError(
+                            "complete schema-17 revision-2 requires three observations "
+                            f"at every PI_SLAB_FETCH feature size; found {feature_counts}"
+                        )
+                else:
+                    if len(samples) != 6:
+                        raise ValueError(
+                            "complete schema-17 capture requires six direct samples for "
+                            f"{event_kind}; found {len(samples)}"
+                        )
+                    if len(feature_counts) != 2 or sorted(feature_counts.values()) != [3, 3]:
+                        raise ValueError(
+                            "complete schema-17 capture requires three observations at "
+                            f"each of two {event_kind} feature sizes; found {feature_counts}"
+                        )
+
                 if any(
                     sorted(observations) != [0, 1, 2]
                     for observations in samples_by_feature.values()
@@ -925,6 +1017,58 @@ def parse_payload(payload: bytes, marker: int):
                     raise ValueError(
                         f"complete schema-17 capture has duplicate/missing sample IDs for {event_kind}"
                     )
+
+            if revision == 2:
+                expected_verify_pairs = {
+                    (feature_value, sample)
+                    for feature_value in expected_pi_features
+                    for sample in range(3)
+                }
+                observed_verify_pairs = {
+                    (feature_value, sample)
+                    for feature_value, sample, _expected, _observed, _match, _chunks, _guards_ok
+                    in cost_primitive_verifications
+                }
+                if (
+                    len(cost_primitive_verifications) != len(expected_verify_pairs)
+                    or observed_verify_pairs != expected_verify_pairs
+                ):
+                    raise ValueError(
+                        "complete schema-17 revision-2 capture lacks exact "
+                        "PI_SLAB_FETCH verification coverage"
+                    )
+                failures = [
+                    (feature_value, sample)
+                    for feature_value, sample, expected, observed, match, _chunks, guards_ok
+                    in cost_primitive_verifications
+                    if not match or expected != observed or not guards_ok
+                ]
+                if failures:
+                    raise ValueError(
+                        "complete schema-17 revision-2 capture has failing "
+                        f"PI_SLAB_FETCH verification rows: {failures}"
+                    )
+                invalid_chunk_counts = [
+                    (feature_value, sample, chunks)
+                    for feature_value, sample, _expected, _observed, _match, chunks, _guards_ok
+                    in cost_primitive_verifications
+                    if not (
+                        max(1, (feature_value + 0xFFFF) // 0x10000)
+                        <= chunks
+                        <= max(1, (feature_value + 0xFFFF) // 0x10000) + 1
+                    )
+                ]
+                if invalid_chunk_counts:
+                    raise ValueError(
+                        "complete schema-17 revision-2 capture has invalid "
+                        "64 KiB-safe PI chunk counts: "
+                        f"{invalid_chunk_counts}"
+                    )
+            elif cost_primitive_verifications:
+                raise ValueError(
+                    "schema-17 revision-1 capture must not contain revision-2 "
+                    "PI_SLAB_FETCH verification rows"
+                )
             bench_events = {
                 (fields[1], fields[2]) for fields in
                 (row.split(",") for row in rows)
