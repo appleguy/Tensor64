@@ -182,24 +182,35 @@ def _validate_weight_sets(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 f"weight_sets[{index}].load_policy must be one of {sorted(_LOAD_POLICIES)}"
             )
         total = _positive_int(row.get("total_bytes"), f"weight_sets[{index}].total_bytes")
-        storage = _dict(row.get("storage"), f"weight_sets[{index}].storage")
+        residency = _dict(
+            row.get("runtime_residency"),
+            f"weight_sets[{index}].runtime_residency",
+        )
         classes = {
-            "cartridge_streamed_bytes": _nonnegative_int(
-                storage.get("cartridge_streamed_bytes"),
-                f"weight_sets[{index}].storage.cartridge_streamed_bytes",
+            "cartridge_bytes": _nonnegative_int(
+                residency.get("cartridge_bytes"),
+                f"weight_sets[{index}].runtime_residency.cartridge_bytes",
             ),
             "rdram_pinned_bytes": _nonnegative_int(
-                storage.get("rdram_pinned_bytes"),
-                f"weight_sets[{index}].storage.rdram_pinned_bytes",
+                residency.get("rdram_pinned_bytes"),
+                f"weight_sets[{index}].runtime_residency.rdram_pinned_bytes",
             ),
             "rdram_reusable_bytes": _nonnegative_int(
-                storage.get("rdram_reusable_bytes"),
-                f"weight_sets[{index}].storage.rdram_reusable_bytes",
+                residency.get("rdram_reusable_bytes"),
+                f"weight_sets[{index}].runtime_residency.rdram_reusable_bytes",
             ),
         }
         if sum(classes.values()) != total:
             raise ModelCandidateError(
-                f"weight_sets[{index}] storage classes do not sum to total_bytes"
+                f"weight_sets[{index}] runtime residency classes do not sum to total_bytes"
+            )
+        bytes_per_load = _nonnegative_int(
+            row.get("cartridge_bytes_per_load"),
+            f"weight_sets[{index}].cartridge_bytes_per_load",
+        )
+        if bytes_per_load > total:
+            raise ModelCandidateError(
+                f"weight_sets[{index}].cartridge_bytes_per_load exceeds total_bytes"
             )
         by_id[weight_id] = row
     return by_id
@@ -319,18 +330,18 @@ def derive_accounting(doc: dict[str, Any]) -> dict[str, Any]:
     cartridge_per_token = 0
     sequence_load_cartridge = 0
     for weight_id, weight in weight_sets.items():
-        streamed = weight["storage"]["cartridge_streamed_bytes"]
-        if streamed and refs[weight_id] == 0:
+        bytes_per_load = weight["cartridge_bytes_per_load"]
+        if bytes_per_load and refs[weight_id] == 0:
             raise ModelCandidateError(
-                f"streamed weight set {weight_id!r} is not referenced by an operation"
+                f"loadable weight set {weight_id!r} is not referenced by an operation"
             )
         policy = weight["load_policy"]
         if policy == "per_invocation":
-            cartridge_per_token += streamed * refs[weight_id]
+            cartridge_per_token += bytes_per_load * refs[weight_id]
         elif policy == "per_token":
-            cartridge_per_token += streamed if refs[weight_id] else 0
+            cartridge_per_token += bytes_per_load if refs[weight_id] else 0
         else:
-            sequence_load_cartridge += streamed if refs[weight_id] else 0
+            sequence_load_cartridge += bytes_per_load if refs[weight_id] else 0
 
     fixed_state = 0
     max_state = 0
@@ -339,11 +350,14 @@ def derive_accounting(doc: dict[str, Any]) -> dict[str, Any]:
         fixed_state += fixed
         max_state += fixed + tensor["bytes_per_position"] * tensor["max_positions"]
 
+    cartridge_resident = sum(
+        row["runtime_residency"]["cartridge_bytes"] for row in doc["weight_sets"]
+    )
     pinned = sum(
-        row["storage"]["rdram_pinned_bytes"] for row in doc["weight_sets"]
+        row["runtime_residency"]["rdram_pinned_bytes"] for row in doc["weight_sets"]
     )
     reusable = sum(
-        row["storage"]["rdram_reusable_bytes"] for row in doc["weight_sets"]
+        row["runtime_residency"]["rdram_reusable_bytes"] for row in doc["weight_sets"]
     )
     unique_weight_bytes = sum(row["total_bytes"] for row in doc["weight_sets"])
     transient = doc["memory"]["transient_peak_bytes"]
@@ -357,6 +371,7 @@ def derive_accounting(doc: dict[str, Any]) -> dict[str, Any]:
         ),
         "operation_invocations_per_token": operation_invocations,
         "unique_weight_bytes": unique_weight_bytes,
+        "cartridge_resident_weight_bytes": cartridge_resident,
         "steady_state_cartridge_bytes_per_token": cartridge_per_token,
         "sequence_load_cartridge_bytes": sequence_load_cartridge,
         "rdram_pinned_weight_bytes": pinned,

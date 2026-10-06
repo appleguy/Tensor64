@@ -346,6 +346,7 @@ def build_model_resource_roofline(
         },
         "memory": {
             "unique_weight_bytes": memory["unique_weight_bytes"],
+            "cartridge_resident_weight_bytes": memory["cartridge_resident_weight_bytes"],
             "rdram_pinned_weight_bytes": memory["rdram_pinned_weight_bytes"],
             "rdram_reusable_weight_bytes": memory["rdram_reusable_weight_bytes"],
             "persistent_state_fixed_bytes": memory["persistent_state_fixed_bytes"],

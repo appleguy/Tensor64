@@ -64,8 +64,9 @@ def candidate_spec() -> dict:
                 "weight_set_id": "recurrent-body",
                 "load_policy": "per_token",
                 "total_bytes": 900_000,
-                "storage": {
-                    "cartridge_streamed_bytes": 900_000,
+                "cartridge_bytes_per_load": 900_000,
+                "runtime_residency": {
+                    "cartridge_bytes": 900_000,
                     "rdram_pinned_bytes": 0,
                     "rdram_reusable_bytes": 0,
                 },
@@ -74,38 +75,42 @@ def candidate_spec() -> dict:
                 "weight_set_id": "attention-body",
                 "load_policy": "per_invocation",
                 "total_bytes": 200_000,
-                "storage": {
-                    "cartridge_streamed_bytes": 200_000,
+                "cartridge_bytes_per_load": 200_000,
+                "runtime_residency": {
+                    "cartridge_bytes": 200_000,
                     "rdram_pinned_bytes": 0,
                     "rdram_reusable_bytes": 0,
                 },
             },
             {
                 "weight_set_id": "embedding",
-                "load_policy": "sequence_resident",
+                "load_policy": "per_invocation",
                 "total_bytes": 120_000,
-                "storage": {
-                    "cartridge_streamed_bytes": 120_000,
+                "cartridge_bytes_per_load": 272,
+                "runtime_residency": {
+                    "cartridge_bytes": 120_000,
                     "rdram_pinned_bytes": 0,
                     "rdram_reusable_bytes": 0,
                 },
             },
             {
                 "weight_set_id": "head",
-                "load_policy": "per_invocation",
+                "load_policy": "sequence_resident",
                 "total_bytes": 300_000,
-                "storage": {
-                    "cartridge_streamed_bytes": 0,
+                "cartridge_bytes_per_load": 300_000,
+                "runtime_residency": {
+                    "cartridge_bytes": 0,
                     "rdram_pinned_bytes": 300_000,
                     "rdram_reusable_bytes": 0,
                 },
             },
             {
                 "weight_set_id": "shared-small",
-                "load_policy": "per_token",
+                "load_policy": "sequence_resident",
                 "total_bytes": 64_000,
-                "storage": {
-                    "cartridge_streamed_bytes": 0,
+                "cartridge_bytes_per_load": 64_000,
+                "runtime_residency": {
+                    "cartridge_bytes": 0,
                     "rdram_pinned_bytes": 0,
                     "rdram_reusable_bytes": 64_000,
                 },
@@ -202,10 +207,11 @@ class ModelCandidateManifestTests(unittest.TestCase):
         self.assertEqual(accounting["unique_block_parameter_sets"], 5)
         self.assertEqual(accounting["operation_invocations_per_token"], 10)
         self.assertEqual(accounting["unique_weight_bytes"], 1_584_000)
+        self.assertEqual(accounting["cartridge_resident_weight_bytes"], 1_220_000)
         self.assertEqual(
-            accounting["steady_state_cartridge_bytes_per_token"], 1_300_000
+            accounting["steady_state_cartridge_bytes_per_token"], 1_300_272
         )
-        self.assertEqual(accounting["sequence_load_cartridge_bytes"], 120_000)
+        self.assertEqual(accounting["sequence_load_cartridge_bytes"], 364_000)
         self.assertEqual(accounting["rdram_pinned_weight_bytes"], 300_000)
         self.assertEqual(accounting["rdram_reusable_weight_bytes"], 64_000)
         self.assertEqual(accounting["persistent_state_fixed_bytes"], 24_576)
@@ -249,7 +255,7 @@ class ModelCandidateManifestTests(unittest.TestCase):
 
     def test_rejects_inconsistent_weight_storage_and_unknown_reference(self):
         bad = candidate_spec()
-        bad["weight_sets"][0]["storage"]["cartridge_streamed_bytes"] -= 1
+        bad["weight_sets"][0]["runtime_residency"]["cartridge_bytes"] -= 1
         with self.assertRaisesRegex(ModelCandidateError, "do not sum"):
             build_model_candidate_manifest(bad)
 
