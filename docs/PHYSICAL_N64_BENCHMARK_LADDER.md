@@ -351,10 +351,15 @@ _Last reconciled: 2026-10-05._
   from 75 raw Count ticks at 8 B to 4069 ticks at 1 KiB, showing strong fixed
   overhead amortization. One 32-byte source_mod_8=6/dst_mod_16=0 alignment cell
   measured 220 ticks versus 183 for most peers and is explicitly a replication
-  target, not yet an inferred hardware penalty. Revision 3 isolates the SC64
-  2 KiB source-row hypothesis in 45 rows. Revision 4 separately isolates the
-  documented 64 KiB source-decode crossing caveat using a stitched non-crossing
-  reference oracle. Physical validation of revisions 3 and 4 is next.
+  target, not yet an inferred hardware penalty. Physical revision 3 now adds 45
+  source-row observations with all correctness checks passing: ending at the
+  2 KiB edge or crossing by only 8 bytes is essentially neutral at matched
+  sizes, while the half-crossing placement adds a small repeatable ~16-17 raw
+  Count ticks. Multi-row transfers remain correct and approximately linear, so
+  current evidence supports a modest placement effect rather than a large row
+  cliff. Revision 4 separately isolates the documented 64 KiB source-decode
+  crossing caveat using a stitched non-crossing reference oracle; its physical
+  run is next.
 - Stage 2: **substantial and now directly consumable by co-design**. CPU, RSP,
   GEMV, recurrent, attention, packed-format, synchronization, and schema-17
   direct cost primitives exist. The first complete physical schema-17 runtime-
@@ -467,6 +472,11 @@ _Last reconciled: 2026-10-05._
   ROM target per research revision, packages the exact ELF beside it, applies
   the qualified 5/7/15/1 physical header, and refuses to emit a candidate unless
   its embedded schema/revision/scope markers match the requested experiment.
+- **Physical schema-18 revision-3 source-row research completed.** All 45 rows
+  passed under PI 5/7/15/1. Matched 64/256/1024-byte comparisons show no large
+  2 KiB boundary cliff: cross-by-8 is essentially neutral, while half-crossing
+  adds about 16-17 raw Count ticks. The exact bundle is
+  20261005-171910--0700-pi-research-rev3-pi5-7-15-1.
 - **First physical schema-18 revision-2 PI research run completed.** Under PI
   5/7/15/1, all destination-edge, transaction-size, and alignment correctness
   cases passed. The raw Count size curve shows substantial fixed-cost
