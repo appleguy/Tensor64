@@ -225,6 +225,46 @@ def _align_activation_codes(
     return mx.floor_divide(2 * codes + denominator, 2 * denominator)
 
 
+
+
+def fake_quantize_rmsnorm_q13(
+    x: mx.array,
+    gamma_q13: tuple[int, ...],
+    output_exponent: int,
+    epsilon: float = 1.0e-5,
+) -> mx.array:
+    """CPU-FP32 RMSNorm/Q13-gamma forward with activation requantization."""
+    if x.ndim < 1 or x.shape[-1] != len(gamma_q13) or not gamma_q13:
+        raise ValueError("gamma_q13 must match the non-empty final dimension")
+    if any(
+        not isinstance(code, int)
+        or isinstance(code, bool)
+        or code < -(1 << 15)
+        or code > (1 << 15) - 1
+        for code in gamma_q13
+    ):
+        raise ValueError("gamma_q13 values must fit signed int16")
+    if not isinstance(output_exponent, int) or isinstance(output_exponent, bool):
+        raise ValueError("output_exponent must be an integer")
+    if not math.isfinite(epsilon) or epsilon <= 0.0:
+        raise ValueError("epsilon must be finite and positive")
+
+    # Preserve the CPU reference's deterministic left-to-right FP32 reduction.
+    sum_squares = mx.zeros(x.shape[:-1], dtype=mx.float32)
+    for index in range(x.shape[-1]):
+        sample = x[..., index].astype(mx.float32)
+        sum_squares = sum_squares + sample * sample
+    mean_square = sum_squares / float(x.shape[-1])
+    inv_rms = 1.0 / mx.sqrt(mean_square + epsilon)
+    gamma = mx.array(gamma_q13, dtype=mx.float32) / 8192.0
+    smooth = x.astype(mx.float32) * inv_rms[..., None] * gamma
+
+    scale = math.ldexp(1.0, output_exponent)
+    codes = mx.floor(smooth / scale + 0.5)
+    codes = mx.clip(codes, -ACTIVATION_CODE_MAX, ACTIVATION_CODE_MAX)
+    quantized = codes * scale
+    return _ste(smooth, quantized)
+
 def fake_quantize_residual_add(
     left: mx.array,
     right: mx.array,
