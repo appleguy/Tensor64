@@ -191,6 +191,8 @@ For PI+SP, combined wall time is within about 0.02% of the isolated PI time at 4
 
 The scheduler is conservative in one sense, but not physically faithful. It can reject schedules that would actually be faster, and it cannot predict which architecture is best when architecture choices change the mix of CPU, PI, and SP-DMA pressure. The physical data suggests the correct abstraction is pair/shape-specific interference, not either “always overlaps” or “always serializes.”
 
+There is an important existing safety valve: predictions identify the contention policy as `exclusive_serialization_proxy` with `pending_physical_measurements`, and `compare_predictions()` refuses to name a winning candidate unless both predictions report `contention_calibration_status=physical_validated`. That prevents the current proxy from being silently promoted into a formal candidate-selection result. It does not make the predicted makespan physically faithful, so downstream users should preserve the same distinction.
+
 ### Required replacement
 
 Calibrate interference surfaces or slowdown factors for at least:
@@ -291,9 +293,13 @@ For new architectures, “bit exact to Falcon” is not a requirement; each cand
 
 ## 9. Is the RSP kernel close to the machine's useful limit, and what kernel shapes should the architecture target?
 
-**Status: Open / partial.**
+**Status: Partial; efficient structure is source-confirmed, proximity to a compute roofline is not established.**
 
-The current `gemv_i4v` kernel is real, heavily tiled, double-buffers weight DMA, and exposes useful architectural constraints. It is not yet enough to claim an RSP compute ceiling because its physical timing includes SP DMA and command overhead.
+The current `gemv_i4v` kernel is a serious, hardware-shaped implementation rather than a placeholder. Source inspection confirms a 64-value activation group loaded into eight vector registers, 32-row weight chunks, four 8-row blocks per chunk, 1,024-byte ping-pong weight buffers, asynchronous next-chunk prefetch, and 128-byte output DMA per chunk. The kernel keeps vector multiply/accumulate work between explicit DMA synchronization points, and the codebase also contains batch-2/multi-position variants intended to reuse unpacked weights. These are exactly the kinds of shapes an N64-native architecture can exploit.
+
+What the evidence does **not** establish is how close this is to the RSP vector unit's arithmetic ceiling. The physical `RSP_GEMV_CHUNK` primitive times `gemv_i4v_submit()` through observed drain and explicitly includes activation/weight/output SP DMA, RSPQ command overhead, DMA waits, packed-nibble unpacking, vector arithmetic, and tail/control work. Repository docs likewise warn that `rsp_ticks` is CPU-observed RSP/GEMV latency, not pure arithmetic cycles. Older peak-throughput statements in planning/handoff docs are therefore theoretical context, not a measured efficiency ratio for this kernel.
+
+This distinction matters for model co-design: we can already favor dimensions that are multiples of the observed 8-lane / 32-row / group-64 efficient path, but we should not freeze those dimensions as globally optimal until compute-only, DMA-only, and alternative-tile measurements separate the causes.
 
 Needed evidence:
 
@@ -348,5 +354,7 @@ For the historical Falcon dense stream, PI alone already produced a several-seco
 - Source-confirmed exclusive contention-group locking for CPU/PI/SP-DMA.
 - Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly, CPU-RDRAM+SP is nearly additive, and CPU+RSP partially overlaps.
 - Source-confirmed that the current Timeloop/mapping path is layout-aware but fixes Falcon group-64/T64F packing and primarily searches command-row tiling rather than general layout space.
+- Clarified the scheduler safeguard: candidate comparison remains unresolved until contention is physically validated.
+- Source-audited the RSP GEMV structure and narrowed the claim: efficient DMA-overlapped tiling is established, but proximity to a pure RSP compute roofline is not.
 - Recorded direct physical rev3 primitive evidence and canonical PI-frontier evidence.
 - Reframed Falcon-only scheduling questions into reusable N64 co-design questions, consistent with the current program status.
