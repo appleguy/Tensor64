@@ -18,6 +18,7 @@ from f2_dense_quant import (
     fake_quantize_activation_observed,
     fake_quantized_linear_observed,
 )
+from f2_embedding import fake_quantize_embedding_lookup_observed
 from f2_fake_quant import fake_quantize_recurrent_update, fake_quantize_sigmoid_q15
 
 
@@ -282,7 +283,13 @@ class F2LM(nn.Module):
         )
 
     def __call__(self, token_ids: mx.array) -> mx.array:
-        x = self.embedding(token_ids)
+        if self.cfg.numeric_mode == "integration_contract":
+            x = fake_quantize_embedding_lookup_observed(
+                self.embedding.weight,
+                token_ids,
+            )
+        else:
+            x = self.embedding(token_ids)
         for layer in self.layers:
             x = layer(x)
         x = self.final_norm(x)
