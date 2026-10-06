@@ -1,0 +1,751 @@
+Loaded stage4-ce249cd-complete
+Vulkan Enabled: using paraLLEl-RDP
+T64LIVE,BOOT,usb=0,emu=1,recovery_kind=0,recovery_held=0
+2026-10-06 00:55:19.052 ares[31796:3447262] Resizing output buffers to 1536, 1152
+Tensor64 Hardware Benchmark
+
+Co-design operator probes
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=1
+Tensor64 Hardware Benchmark
+
+Recurrent state update
+Case 1 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=2
+T64WATCH,HEARTBEAT,seq=3
+T64WATCH,HEARTBEAT,seq=4
+T64WATCH,HEARTBEAT,seq=5
+T64WATCH,HEARTBEAT,seq=6
+Tensor64 Hardware Benchmark
+
+Recurrent state update
+Case 2 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=7
+T64WATCH,HEARTBEAT,seq=8
+T64WATCH,HEARTBEAT,seq=9
+T64WATCH,HEARTBEAT,seq=10
+T64WATCH,HEARTBEAT,seq=11
+Tensor64 Hardware Benchmark
+
+Recurrent state update
+Case 3 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=12
+T64WATCH,HEARTBEAT,seq=13
+T64WATCH,HEARTBEAT,seq=14
+T64WATCH,HEARTBEAT,seq=15
+T64WATCH,HEARTBEAT,seq=16
+T64WATCH,HEARTBEAT,seq=17
+T64WATCH,HEARTBEAT,seq=18
+T64WATCH,HEARTBEAT,seq=19
+T64WATCH,HEARTBEAT,seq=20
+T64WATCH,HEARTBEAT,seq=21
+T64WATCH,HEARTBEAT,seq=22
+T64WATCH,HEARTBEAT,seq=23
+T64WATCH,HEARTBEAT,seq=24
+T64WATCH,HEARTBEAT,seq=25
+T64WATCH,HEARTBEAT,seq=26
+T64WATCH,HEARTBEAT,seq=27
+T64WATCH,HEARTBEAT,seq=28
+Tensor64 Hardware Benchmark
+
+Packed format conversion and GEMV
+Case 4 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=29
+Tensor64 Hardware Benchmark
+
+Packed format conversion and GEMV
+Case 5 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=30
+Tensor64 Hardware Benchmark
+
+Packed format conversion and GEMV
+Case 6 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=31
+Tensor64 Hardware Benchmark
+
+Packed format conversion and GEMV
+Case 7 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=32
+Tensor64 Hardware Benchmark
+
+Packed format conversion and GEMV
+Case 8 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=33
+Tensor64 Hardware Benchmark
+
+Packed format conversion and GEMV
+Case 9 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=34
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 10 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=35
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 11 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=36
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 12 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=37
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 13 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=38
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 14 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=39
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 15 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=40
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 16 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=41
+Tensor64 Hardware Benchmark
+
+GQA attention context scaling
+Case 17 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=42
+Tensor64 Hardware Benchmark
+
+Architecture motif: FFN topology
+Case 18 of 38
+FFN silu_2mat: prepare fixture
+Sub-step 1 of 3
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=43
+Tensor64 Hardware Benchmark
+
+Architecture motif: FFN topology
+Case 18 of 38
+FFN silu_2mat: PI sample
+Sub-step 2 of 3
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=44
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ab90 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aba0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003abb0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003abc0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003abd0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003abe0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003abf0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac00 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac10 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac20 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac30 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac40 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac50 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac60 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac70 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac80 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ac90 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aca0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003acb0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003acc0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003acd0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ace0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003acf0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad00 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad10 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad20 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad30 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad40 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad50 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad60 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad70 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad80 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ad90 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ada0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003adb0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003adc0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003add0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ade0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003adf0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae00 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae10 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae20 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae30 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae40 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae50 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae60 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae70 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae80 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ae90 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aea0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aeb0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aec0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aed0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aee0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aef0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af00 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af10 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af20 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af30 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af40 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af50 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af60 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af70 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af80 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003af90 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003afa0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003afb0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003afc0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003afd0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003afe0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003aff0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b000 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b010 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b020 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b030 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b040 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b050 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b060 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b070 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b080 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b090 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b0a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b0b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b0c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b0d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b0e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b0f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b100 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b110 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b120 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b130 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b140 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b150 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b160 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b170 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b180 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b190 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b1a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b1b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b1c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b1d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b1e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b1f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b200 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b210 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b220 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b230 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b240 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b250 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b260 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b270 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b280 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b290 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b2a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b2b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b2c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b2d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b2e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b2f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b300 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b310 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b320 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b330 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b340 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b350 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b360 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b370 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b380 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b390 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b3a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b3b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b3c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b3d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b3e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b3f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b400 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b410 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b420 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b430 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b440 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b450 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b460 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b470 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b480 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b490 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b4a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b4b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b4c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b4d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b4e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b4f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b500 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b510 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b520 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b530 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b540 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b550 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b560 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b570 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b580 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b590 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b5a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b5b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b5c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b5d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b5e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b5f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b600 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b610 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b620 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b630 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b640 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b650 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b660 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b670 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b680 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b690 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b6a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b6b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b6c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b6d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b6e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b6f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b700 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b710 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b720 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b730 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b740 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b750 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b760 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b770 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b780 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b790 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b7a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b7b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b7c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b7d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b7e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b7f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b800 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b810 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b820 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b830 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b840 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b850 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b860 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b870 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b880 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b890 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b8a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b8b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b8c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b8d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b8e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b8f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b900 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b910 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b920 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b930 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b940 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b950 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b960 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b970 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b980 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b990 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b9a0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b9b0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b9c0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b9d0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b9e0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003b9f0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba00 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba10 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba20 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba30 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba40 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba50 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba60 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba70 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba80 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003ba90 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003baa0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bab0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bac0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bad0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bae0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003baf0 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb00 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb10 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb20 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb30 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb40 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb50 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb60 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb70 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb80 at PC ffffffff80016aa8
+[96m[unusual] [0m[CPU] CACHE access to non-cacheable address a003bb90 at PC ffffffff80016aa8
+T64WATCH,HEARTBEAT,seq=45
+T64WATCH,HEARTBEAT,seq=46
+Tensor64 Hardware Benchmark
+
+Architecture motif: FFN topology
+Case 18 of 38
+FFN silu_2mat: elementwise
+Sub-step 3 of 3
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=47
+Tensor64 Hardware Benchmark
+
+Architecture motif: FFN topology
+Case 19 of 38
+FFN swiglu_3mat: prepare fixture
+Sub-step 1 of 3
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=48
+Tensor64 Hardware Benchmark
+
+Architecture motif: FFN topology
+Case 19 of 38
+FFN swiglu_3mat: PI sample
+Sub-step 2 of 3
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=49
+T64WATCH,HEARTBEAT,seq=50
+T64WATCH,HEARTBEAT,seq=51
+Tensor64 Hardware Benchmark
+
+Architecture motif: FFN topology
+Case 19 of 38
+FFN swiglu_3mat: elementwise
+Sub-step 3 of 3
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=52
+Tensor64 Hardware Benchmark
+
+Architecture motif: looped depth
+Case 20 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=53
+T64WATCH,HEARTBEAT,seq=54
+T64WATCH,HEARTBEAT,seq=55
+T64WATCH,HEARTBEAT,seq=56
+T64WATCH,HEARTBEAT,seq=57
+T64WATCH,HEARTBEAT,seq=58
+T64WATCH,HEARTBEAT,seq=59
+T64WATCH,HEARTBEAT,seq=60
+T64WATCH,HEARTBEAT,seq=61
+Tensor64 Hardware Benchmark
+
+Architecture motif: looped depth
+Case 21 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=62
+T64WATCH,HEARTBEAT,seq=63
+Tensor64 Hardware Benchmark
+
+Architecture motif: vocabulary head
+Case 22 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=64
+T64WATCH,HEARTBEAT,seq=65
+Tensor64 Hardware Benchmark
+
+Architecture motif: vocabulary head
+Case 23 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=66
+T64WATCH,HEARTBEAT,seq=67
+T64WATCH,HEARTBEAT,seq=68
+Tensor64 Hardware Benchmark
+
+Architecture motif: vocabulary head
+Case 24 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=69
+T64WATCH,HEARTBEAT,seq=70
+T64WATCH,HEARTBEAT,seq=71
+T64WATCH,HEARTBEAT,seq=72
+T64WATCH,HEARTBEAT,seq=73
+Tensor64 Hardware Benchmark
+
+Architecture motif: vocabulary shortlist
+Case 25 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=74
+Tensor64 Hardware Benchmark
+
+Architecture motif: vocabulary shortlist
+Case 26 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=75
+Tensor64 Hardware Benchmark
+
+Architecture motif: clustered vocabulary
+Case 27 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=76
+T64WATCH,HEARTBEAT,seq=77
+T64WATCH,HEARTBEAT,seq=78
+T64WATCH,HEARTBEAT,seq=79
+T64WATCH,HEARTBEAT,seq=80
+Tensor64 Hardware Benchmark
+
+Architecture motif: local mixer
+Case 28 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=81
+Tensor64 Hardware Benchmark
+
+Architecture motif: local mixer
+Case 29 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=82
+Tensor64 Hardware Benchmark
+
+Architecture motif: linear state
+Case 30 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=83
+Tensor64 Hardware Benchmark
+
+Architecture motif: linear state
+Case 31 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=84
+Tensor64 Hardware Benchmark
+
+Architecture motif: MTP verification
+Case 32 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=85
+T64WATCH,HEARTBEAT,seq=86
+T64WATCH,HEARTBEAT,seq=87
+T64WATCH,HEARTBEAT,seq=88
+Tensor64 Hardware Benchmark
+
+Architecture motif: MTP verification
+Case 33 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=89
+T64WATCH,HEARTBEAT,seq=90
+T64WATCH,HEARTBEAT,seq=91
+T64WATCH,HEARTBEAT,seq=92
+T64WATCH,HEARTBEAT,seq=93
+T64WATCH,HEARTBEAT,seq=94
+Tensor64 Hardware Benchmark
+
+Recurrent state update
+Case 34 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=95
+T64WATCH,HEARTBEAT,seq=96
+T64WATCH,HEARTBEAT,seq=97
+T64WATCH,HEARTBEAT,seq=98
+T64WATCH,HEARTBEAT,seq=99
+T64WATCH,HEARTBEAT,seq=100
+T64WATCH,HEARTBEAT,seq=101
+T64WATCH,HEARTBEAT,seq=102
+T64WATCH,HEARTBEAT,seq=103
+T64WATCH,HEARTBEAT,seq=104
+T64WATCH,HEARTBEAT,seq=105
+T64WATCH,HEARTBEAT,seq=106
+T64WATCH,HEARTBEAT,seq=107
+T64WATCH,HEARTBEAT,seq=108
+T64WATCH,HEARTBEAT,seq=109
+T64WATCH,HEARTBEAT,seq=110
+T64WATCH,HEARTBEAT,seq=111
+T64WATCH,HEARTBEAT,seq=112
+T64WATCH,HEARTBEAT,seq=113
+T64WATCH,HEARTBEAT,seq=114
+T64WATCH,HEARTBEAT,seq=115
+T64WATCH,HEARTBEAT,seq=116
+T64WATCH,HEARTBEAT,seq=117
+T64WATCH,HEARTBEAT,seq=118
+T64WATCH,HEARTBEAT,seq=119
+T64WATCH,HEARTBEAT,seq=120
+T64WATCH,HEARTBEAT,seq=121
+T64WATCH,HEARTBEAT,seq=122
+T64WATCH,HEARTBEAT,seq=123
+T64WATCH,HEARTBEAT,seq=124
+T64WATCH,HEARTBEAT,seq=125
+T64WATCH,HEARTBEAT,seq=126
+T64WATCH,HEARTBEAT,seq=127
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 35 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=128
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 35 of 38
+MoE top1: fixture block 0
+Sub-step 1 of 1
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=129
+T64WATCH,HEARTBEAT,seq=130
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 36 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=131
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 36 of 38
+MoE shared_streamed_plus_top1: fixture block 0
+Sub-step 1 of 1
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=132
+T64WATCH,HEARTBEAT,seq=133
+T64WATCH,HEARTBEAT,seq=134
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 37 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=135
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 37 of 38
+MoE shared_resident_plus_top1: fixture block 0
+Sub-step 1 of 1
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=136
+T64WATCH,HEARTBEAT,seq=137
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 38 of 38
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=138
+Tensor64 Hardware Benchmark
+
+MoE router and expert access
+Case 38 of 38
+MoE top2: fixture block 0
+Sub-step 1 of 1
+
+Measurements run with video active.
+Screen refresh is outside timed sections.
+T64WATCH,HEARTBEAT,seq=139
+T64WATCH,HEARTBEAT,seq=140
+T64WATCH,HEARTBEAT,seq=141
+T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=2

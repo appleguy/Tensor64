@@ -1,0 +1,36 @@
+$ git status --porcelain=v1 --branch
+exit=0
+
+--- stdout ---
+## main...origin/main
+ M benchmarks/n64/bench.c
+ M benchmarks/n64/extract_hardware_telemetry.py
+ M codesign/tests/test_benchmark_extractor.py
+?? benchmarks/n64/results/physical-sc64/20261005-083444--0700-stage4-schema9-default-pi/
+?? benchmarks/n64/results/physical-sc64/20261005-083802--0700-stage4-schema9-default-pi-final-check/
+?? benchmarks/n64/results/physical-sc64/20261005-093815--0700-stage4-schema9-pre-reboot-final/
+?? benchmarks/n64/results/physical-sc64/20261005-094118--0700-stage5-schema13-physical-first/
+?? benchmarks/n64/results/physical-sc64/20261005-094748--0700-stage4-schema9-pi5-7-15-1-physical-first/
+?? benchmarks/n64/results/physical-sc64/20261005-095126--0700-stage4-schema9-pi5-7-15-1-physical-second/
+?? benchmarks/n64/results/physical-sc64/20261005-102022--0700-stage4-schema9-case11-moe-stall-after-reset/
+?? benchmarks/n64/results/physical-sc64/20261005-102714-0700-stage4-schema9-moe64k-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103244-0700-stage4-schema9-watchdog-v2-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103531-0700-stage4-schema9-moe64k-debug-watchdog-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103834-0700-stage4-schema9-watchdog-v3-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-103938-0700-stage4-schema9-watchdog-v3-watchdog-timeout-2/
+?? benchmarks/n64/results/physical-sc64/20261005-104743-0700-stage4-schema9-watchdog-v4-live-watchdog-timeout-1/
+?? benchmarks/n64/results/physical-sc64/20261005-203205--0700-stage4-schema15-user-reset-before-cost-r2/
+?? benchmarks/n64/results/physical-sc64/20261005-204619--0700-cost-primitives-schema17-rev2-autorun-pi5-7-15-1/
+?? benchmarks/n64/results/physical-sc64/20261005-204737--0700-resource-overlap-schema16-autorun-pi5-7-15-1/
+?? benchmarks/n64/results/physical-sc64/20261005-211231--0700-resource-overlap-schema16-rev2-autorun-pi5-7-15-1/
+?? benchmarks/n64/results/physical-sc64/20261005-211645--0700-resource-overlap-schema16-rev2-final-autorun-pi5-7-15-1/
+?? benchmarks/n64/results/physical-sc64/20261005-213238--0700-resource-overlap-premeasure-free-crash-diag2/
+?? benchmarks/n64/results/physical-sc64/20261005-213518--0700-resource-overlap-schema16-rev2-current-main-autorun/
+?? benchmarks/n64/results/physical-sc64/20261005-2232--0700-cost-primitives-schema17-rev3-post-reset/
+?? benchmarks/n64/results/physical-sc64/20261005-232428-0700-pi-frontier-canonical-b0f3b3f/
+?? benchmarks/n64/results/physical-sc64/20261005-232652--0700-pi-frontier-canonical-b0f3b3f-self-contained/
+?? benchmarks/n64/results/physical-sc64/20261006-004637-0700-pi-frontier-verified-f5852ae/
+?? benchmarks/n64/results/physical-sc64/20261006-005735-0700-stage4-schema15-ce249cd-case18-stall/
+?? codesign/results/
+
+--- stderr ---

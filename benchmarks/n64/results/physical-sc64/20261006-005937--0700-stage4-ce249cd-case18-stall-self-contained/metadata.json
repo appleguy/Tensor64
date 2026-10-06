@@ -1,0 +1,115 @@
+{
+  "artifacts": {
+    "elf": {
+      "exists": true,
+      "path": "/private/tmp/t64-stage4-ce249cd/Stage4-CoDesign-Schema15-PI5-7-15-1.elf",
+      "retained_path": "elf.elf",
+      "retained_sha256": "89cca520d058e39741ce81e7427a6710b331d0a0858ac43f09630a952885f785",
+      "retained_size": 918640,
+      "sha256": "89cca520d058e39741ce81e7427a6710b331d0a0858ac43f09630a952885f785",
+      "size": 918640
+    },
+    "rom": {
+      "exists": true,
+      "path": "/private/tmp/t64-stage4-ce249cd/Stage4-CoDesign-Schema15-PI5-7-15-1.z64",
+      "retained_path": "rom.z64",
+      "retained_sha256": "2e7447f08cee32e51c579595a720bf41a12cc3487995b78475c26c11888ad7c9",
+      "retained_size": 9715712,
+      "sha256": "2e7447f08cee32e51c579595a720bf41a12cc3487995b78475c26c11888ad7c9",
+      "size": 9715712
+    }
+  },
+  "build_flags": "",
+  "capture_state": "archived",
+  "captured_at": "2026-10-06T00:59:54.192964-07:00",
+  "commands": {
+    "extractor": {
+      "exit": 0
+    },
+    "git-diff-stat": {
+      "exit": 0
+    },
+    "git-head": {
+      "exit": 0
+    },
+    "git-status": {
+      "exit": 0
+    },
+    "host-sw-vers": {
+      "exit": 0
+    },
+    "host-uname": {
+      "exit": 0
+    },
+    "sc64-download-save": {
+      "exit": 0
+    },
+    "sc64-info-before": {
+      "exit": 0
+    },
+    "sc64-list": {
+      "exit": 0
+    },
+    "sc64deployer-version": {
+      "exit": 0
+    }
+  },
+  "console_revision": "unknown",
+  "crash_symbolization": {
+    "epc": "0x8001417c"
+  },
+  "environment_files": [
+    "sc64-list.txt",
+    "sc64-info-before.txt",
+    "sc64deployer-version.txt",
+    "git-head.txt",
+    "git-status.txt",
+    "git-diff-stat.txt",
+    "host-sw-vers.txt",
+    "host-uname.txt",
+    "sc64-info-after.txt"
+  ],
+  "expansion_pak": "yes",
+  "failure_stage": null,
+  "git_dirty": true,
+  "git_head": "301ff74516d4d27150f52ef7498dedae71abb650",
+  "label": "stage4-ce249cd-case18-stall-self-contained",
+  "notes": "",
+  "payload_files": [
+    "telemetry.sav",
+    "telemetry.txt",
+    "sc64-download-save.txt",
+    "extractor.txt"
+  ],
+  "power_source": "",
+  "raw_sram": {
+    "exists": true,
+    "expected_size": 32768,
+    "path": "telemetry.sav",
+    "sha256": "8f538fb4c8147219803f38a74bbc7c7ad56ece407b0c0a54d7ff66b3f40252b2",
+    "size": 32768,
+    "validation": "exact"
+  },
+  "repository": "/Volumes/NVM/AI Coding Projects/Tensor64",
+  "repository_provenance": {
+    "git_head_exit": 0,
+    "git_status_exit": 0,
+    "valid": true
+  },
+  "rom_telemetry_association": {
+    "method": "embedded-rom-build-id-v1",
+    "rom_build_id": "t64rom1:ce249cd998fb05f867377122",
+    "rom_supplied": true,
+    "status": "verified",
+    "verified": true
+  },
+  "telemetry_extraction": {
+    "complete": false,
+    "exit": 0,
+    "partial": true,
+    "path": "telemetry.txt",
+    "salvage_only": false,
+    "validated": true,
+    "validation": "validated-partial"
+  }
+}
