@@ -9,6 +9,8 @@ from f2_fake_quant import (
     fake_quantize_activation,
     fake_quantize_attention_score_q8_8,
     fake_quantize_attention_scores_q8_8_observed,
+    fake_quantize_attention_value_mix_observed,
+    fake_quantize_causal_attention_probabilities_q15,
     fake_quantize_kv_int8,
     fake_quantize_kv_int8_observed,
     fake_quantize_proposal_tanh_q14,
@@ -223,6 +225,37 @@ class F2FakeQuantTests(unittest.TestCase):
         grad = mx.grad(objective)(query)
         mx.eval(grad)
         self.assertEqual(grad.tolist(), [[0.0625] * 64])
+
+    def test_causal_attention_probability_mass_is_exact_q15(self):
+        scores = mx.zeros((1, 1, 2, 2), dtype=mx.float32)
+        actual = fake_quantize_causal_attention_probabilities_q15(scores)
+        mx.eval(actual)
+        self.assertEqual(actual.shape, scores.shape)
+        self.assertEqual(actual[0, 0, 0].tolist(), [1.0, 0.0])
+        expected = [16384 / 32767.0, 16383 / 32767.0]
+        for got, want in zip(actual[0, 0, 1].tolist(), expected, strict=True):
+            self.assertAlmostEqual(got, want, places=7)
+
+        codes = mx.floor(actual * 32767.0 + 0.5).astype(mx.int32)
+        mx.eval(codes)
+        self.assertEqual(mx.sum(codes, axis=-1).tolist(), [[[32767, 32767]]])
+
+    def test_observed_attention_value_mix_matches_worked_target_scale(self):
+        probabilities = mx.array(
+            [[[[16384 / 32767.0, 16383 / 32767.0]]]], dtype=mx.float32
+        )
+        values = mx.array([[[[1.0], [-0.5]]]], dtype=mx.float32)
+        actual = fake_quantize_attention_value_mix_observed(probabilities, values)
+        mx.eval(actual)
+        self.assertEqual(actual.shape, (1, 1, 1, 1))
+        self.assertAlmostEqual(actual.item(), 0.25, places=4)
+
+        def objective(value):
+            return mx.sum(fake_quantize_attention_value_mix_observed(probabilities, value))
+
+        grad = mx.grad(objective)(values)
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
 
     def test_softmax_exp_lut_forward_matches_integer_oracle(self):
         values = (-17.0, -1.0, 0.0, 1.0)
