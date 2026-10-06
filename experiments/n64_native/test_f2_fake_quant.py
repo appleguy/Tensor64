@@ -11,6 +11,7 @@ from f2_fake_quant import (
     fake_quantize_kv_int8,
     fake_quantize_proposal_tanh_q14,
     fake_quantize_recurrent_update,
+    fake_quantize_rmsnorm_q13,
     fake_quantize_residual_add,
     fake_quantize_sigmoid_q15,
     fake_quantize_softmax_exp_q15,
@@ -24,6 +25,7 @@ from f2_numerics import (
     quantize_q14_bounded,
     recurrent_update_float_contract,
     residual_add_activation_codes,
+    rmsnorm_requantize_q13,
     sigmoid_q15_from_q8_8,
     softmax_exp_q15_from_q8_8,
 )
@@ -176,6 +178,33 @@ class F2FakeQuantTests(unittest.TestCase):
         mx.eval(grad)
         self.assertAlmostEqual(grad.item(), math.exp(-1.0), places=7)
 
+
+
+
+    def test_rmsnorm_forward_matches_integer_oracle(self):
+        values = (1.0, -1.0)
+        x = mx.array([values], dtype=mx.float32)
+        actual = fake_quantize_rmsnorm_q13(
+            x, (8192, 8192), output_exponent=-12
+        )
+        mx.eval(actual)
+        expected_codes = rmsnorm_requantize_q13(
+            values, (8192, 8192), output_exponent=-12
+        )
+        expected = [[code / 4096.0 for code in expected_codes]]
+        self.assertEqual(actual.tolist(), expected)
+
+    def test_rmsnorm_gradient_is_finite(self):
+        def objective(value):
+            return mx.sum(
+                fake_quantize_rmsnorm_q13(
+                    value, (8192, 8192), output_exponent=-12
+                )
+            )
+
+        grad = mx.grad(objective)(mx.array([[1.0, -0.5]], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
 
     def test_residual_add_forward_matches_integer_reference(self):
         left = mx.array([1.0, -1.0, 0.5], dtype=mx.float32)
