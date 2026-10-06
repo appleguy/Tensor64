@@ -1110,7 +1110,10 @@ def parse_payload(payload: bytes, marker: int):
                         "SP_DMA_WEIGHT_TO_DMEM": {256, 512, 1024},
                         "SP_DMA_GROUP_DOT_TO_RDRAM": {128, 512},
                         "RSP_GEMV_CHUNK": {2048, 4096},
-                        "CPU_RSP_WAIT_AND_INVALIDATE": {64, 128, 24576},
+                        "CPU_RSP_WAIT_AND_INVALIDATE": (
+                            {128, 256, 24576} if revision >= 4
+                            else {64, 128, 24576}
+                        ),
                         "CPU_AFFINE_EPILOGUE": {392, 776, 52256},
                     }[event_kind]
                     if set(feature_counts) != expected_rev3_features:
