@@ -188,6 +188,53 @@ def residual_add_activation_codes(
     return min(8191, max(-8191, total))
 
 
+
+
+def _f32(value: float) -> float:
+    """Round one Python float through IEEE-754 binary32."""
+    import struct
+
+    return struct.unpack(">f", struct.pack(">f", float(value)))[0]
+
+
+def rmsnorm_requantize_q13(
+    values: tuple[float, ...],
+    gamma_q13: tuple[int, ...],
+    output_exponent: int,
+    epsilon: float = 1.0e-5,
+) -> tuple[int, ...]:
+    """CPU-FP32 RMSNorm with INT16 Q13 gamma, requantized to activation codes."""
+    import math
+
+    if not values or len(values) != len(gamma_q13):
+        raise ValueError("values and gamma_q13 must be equal non-empty arrays")
+    if not isinstance(output_exponent, int) or isinstance(output_exponent, bool):
+        raise ValueError("output_exponent must be an integer")
+    if not math.isfinite(epsilon) or epsilon <= 0.0:
+        raise ValueError("epsilon must be finite and positive")
+    if any(code < -(1 << 15) or code > (1 << 15) - 1 for code in gamma_q13):
+        raise ValueError("gamma_q13 values must fit signed int16")
+    if any(not math.isfinite(value) for value in values):
+        raise ValueError("RMSNorm inputs must be finite")
+
+    sum_squares = _f32(0.0)
+    for value in values:
+        sample = _f32(value)
+        sum_squares = _f32(sum_squares + _f32(sample * sample))
+    mean_square = _f32(sum_squares / _f32(float(len(values))))
+    variance_term = _f32(mean_square + _f32(epsilon))
+    inv_rms = _f32(1.0 / _f32(math.sqrt(variance_term)))
+    output_scale = math.ldexp(1.0, output_exponent)
+
+    result = []
+    for value, gamma_code in zip(values, gamma_q13, strict=True):
+        normalized = _f32(_f32(value) * inv_rms)
+        gamma = _f32(gamma_code / 8192.0)
+        scaled = _f32(normalized * gamma)
+        code = int(math.floor(scaled / output_scale + 0.5))
+        result.append(min(8191, max(-8191, code)))
+    return tuple(result)
+
 def attention_score_q8_8_from_codes(
     query_codes: tuple[int, ...],
     key_codes: tuple[int, ...],
