@@ -39,6 +39,32 @@ class F2ModelTests(unittest.TestCase):
 
 
 
+
+
+    def test_dense_contract_recurrent_projections_execute(self):
+        cfg = F2Config(
+            dim=8,
+            ffn_dim=8,
+            recurrent_dim=8,
+            query_heads=1,
+            kv_heads=1,
+            head_dim=8,
+            numeric_mode="dense_contract",
+        )
+        mx.random.seed(6)
+        mixer = F2RecurrentMixer(cfg)
+        x = mx.zeros((1, 2, 8), dtype=mx.float32)
+        output = mixer(x)
+        mx.eval(output)
+        self.assertEqual(output.shape, x.shape)
+
+        def objective(value):
+            return mx.sum(mixer(value))
+
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
+
     def test_dense_contract_ffn_executes_and_backpropagates(self):
         cfg = F2Config(
             dim=8,
