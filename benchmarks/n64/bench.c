@@ -37,7 +37,9 @@
 #include "rsp/vec.h"
 #include "rsp/gemv.h"
 #include "rsp/gemv_i4.h"
+#if T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE
 #include "rsp/gemv_i4v_probe.h"
+#endif
 #include "rsp/mamba_scan.h"
 #include "model_trace.h"
 #include "model_residency.h"
@@ -1878,9 +1880,6 @@ static bool benchmark_cost_primitives(void)
     const bool run_sp_out =
         T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_ALL ||
         T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_SP_OUT;
-    const bool run_rsp_compute =
-        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE;
-
     if (run_pi) {
     int dfs_status = dfs_init(DFS_DEFAULT_LOCATION);
     uint32_t pi_base = dfs_status == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
@@ -2069,7 +2068,8 @@ static bool benchmark_cost_primitives(void)
     free_uncached(dma_destination_allocation);
     }
 
-    if (run_rsp_compute) {
+#if T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE
+    {
         static const uint32_t probe_repeats[] = {1u, 2u, 4u, 8u, 24u};
         uint8_t *weights = malloc_uncached(32u * 32u);
         int16_t *activation = malloc_uncached(sizeof(int16_t) * 64u);
@@ -2136,6 +2136,8 @@ static bool benchmark_cost_primitives(void)
         if (reference) free(reference);
         if (probe_output) free(probe_output);
     }
+
+#endif
 
     if (run_cpu_rsp) {
     uint32_t rows_max = T64_COST_MAX_GEMV_ROWS;
