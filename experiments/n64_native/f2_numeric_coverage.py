@@ -34,6 +34,7 @@ IMPLEMENTED_CONTRACTS = frozenset({
     "attention_probability_q15_mass",
     "attention_value_int8_staging",
     "kv_int8_quantization",
+    "softmax_exp_q15_lut",
 })
 
 
