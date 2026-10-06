@@ -1,0 +1,11 @@
+{
+  "schema": "tensor64.rev4_accepted_scopes.v1",
+  "profile_manifest": "codesign/configs/hardware/physical-safe-template.json",
+  "scopes": {
+    "pi_small": "benchmarks/n64/results/physical-sc64/20261006-080354--0700-cost-primitives-schema17-rev4-pi-small-0804a11",
+    "pi_large": "benchmarks/n64/results/physical-sc64/20261006-080010--0700-cost-primitives-schema17-rev4-pi-large-0804a11",
+    "sp_in": "benchmarks/n64/results/physical-sc64/20261006-092846--0700-cost-primitives-schema17-rev4-sp-in-count-spacing-e7a7abb",
+    "sp_out": "benchmarks/n64/results/physical-sc64/20261006-094133--0700-cost-primitives-schema17-rev4-sp-out-be0ca10",
+    "cpu_rsp": "benchmarks/n64/results/physical-sc64/20261006-094505--0700-cost-primitives-schema17-rev4-cpu-rsp-ad861d6"
+  }
+}
