@@ -98,11 +98,16 @@ def evaluate(
     token_bytes: np.ndarray,
     context: int,
     batch_windows: int,
+    max_targets: int | None = None,
 ) -> dict[str, float | int]:
     """Score each next-token target once in fixed-size, non-overlapping blocks."""
     last_target = len(tokens) - 1
     if last_target < 1:
         raise ValueError("evaluation split needs at least two tokens")
+    if max_targets is not None:
+        if max_targets < 1:
+            raise ValueError("evaluation target budget must be positive")
+        last_target = min(last_target, max_targets)
     windows: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
     nll = 0.0
     targets = 0
@@ -165,6 +170,11 @@ def main() -> None:
     parser.add_argument("--eval-every", type=int, default=500)
     parser.add_argument("--eval-batch-windows", type=int, default=16)
     parser.add_argument(
+        "--eval-max-targets",
+        type=int,
+        help="deterministically score only the first N validation/test targets",
+    )
+    parser.add_argument(
         "--sample-every",
         type=int,
         default=1000,
@@ -187,6 +197,8 @@ def main() -> None:
         raise ValueError("steps, batch size, and warmup steps must be positive")
     if args.eval_every < 1 or args.eval_batch_windows < 1:
         raise ValueError("evaluation cadence and evaluation batch size must be positive")
+    if args.eval_max_targets is not None and args.eval_max_targets < 1:
+        raise ValueError("evaluation target budget must be positive")
     if args.sample_every < 0 or args.sample_max_new_tokens < 1:
         raise ValueError("sample cadence cannot be negative and sample length must be positive")
     if args.sample_temperature < 0 or args.sample_top_k < 0:
@@ -360,6 +372,7 @@ def main() -> None:
     }
     run_config["evaluation"] = {
         "target_policy": "non-overlapping blocks of up to context targets; each input block starts at the preceding token",
+        "max_targets_per_split": args.eval_max_targets,
         "test_evaluated": args.eval_test,
     }
     (output_dir / "config.json").write_text(json.dumps(run_config, indent=2) + "\n")
@@ -409,6 +422,7 @@ def main() -> None:
         valid_bytes,
         args.context,
         args.eval_batch_windows,
+        args.eval_max_targets,
     )
     record(0, {"split": "valid", **initial_eval})
     emit_samples(0)
@@ -442,6 +456,7 @@ def main() -> None:
                 valid_bytes,
                 args.context,
                 args.eval_batch_windows,
+                args.eval_max_targets,
             )
             record(step + 1, {"split": "valid", **metrics})
         if args.sample_every and (
@@ -457,6 +472,7 @@ def main() -> None:
             test_bytes,
             args.context,
             args.eval_batch_windows,
+            args.eval_max_targets,
         )
         record(args.steps, {"split": "test", **test_metrics})
     weights_path = output_dir / "model.safetensors"
