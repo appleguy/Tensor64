@@ -13,6 +13,11 @@ import math
 import mlx.core as mx
 
 from f2_fake_quant import _ste
+from f2_numerics import (
+    SIGMOID_Q8_8_MAX,
+    SIGMOID_Q8_8_MIN,
+    sigmoid_q15_table,
+)
 from f2_quantization import WEIGHT_CODE_RANGES
 
 
@@ -60,6 +65,23 @@ def fake_quantize_activation_observed(x: mx.array) -> mx.array:
     codes, _, scale = _observed_activation_codes(x)
     quantized = codes * scale
     return _ste(x, quantized)
+
+
+def fake_quantize_silu_observed(x: mx.array) -> mx.array:
+    """Apply the target integer SiLU contract at the observed activation scale."""
+    codes, _, scale = _observed_activation_codes(x)
+    logit_codes = mx.floor(codes * scale * 256.0 + 0.5)
+    logit_codes = mx.clip(logit_codes, SIGMOID_Q8_8_MIN, SIGMOID_Q8_8_MAX)
+    table = mx.array(sigmoid_q15_table(), dtype=mx.int32)
+    gate_codes = table[logit_codes.astype(mx.int32) - SIGMOID_Q8_8_MIN].astype(
+        mx.int64
+    )
+    numerator = codes.astype(mx.int64) * gate_codes
+    output_codes = mx.floor_divide(2 * numerator + 32768, 65536)
+    output_codes = mx.clip(output_codes, -8191, 8191)
+    quantized = output_codes.astype(x.dtype) * scale
+    smooth = x * mx.sigmoid(x)
+    return _ste(smooth, quantized)
 
 
 

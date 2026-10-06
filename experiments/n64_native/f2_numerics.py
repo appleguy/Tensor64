@@ -105,6 +105,31 @@ def quantize_q8_8_logit(value: float) -> int:
     return min(SIGMOID_Q8_8_MAX, max(SIGMOID_Q8_8_MIN, code))
 
 
+def silu_activation_code(input_code: int, input_exponent: int) -> int:
+    """Apply the target Q8.8/Q15 SiLU gate to one activation code.
+
+    The input/output share the activation's power-of-two exponent. The
+    sigmoid lookup consumes the real input rounded to Q8.8, then the signed
+    activation code is multiplied by the Q15 gate and shifted by 15 using the
+    project-wide ties-positive rule.
+    """
+    if not isinstance(input_code, int) or isinstance(input_code, bool):
+        raise ValueError("input_code must be an integer")
+    if not -8191 <= input_code <= 8191:
+        raise ValueError("input_code must be in [-8191, 8191]")
+    if not isinstance(input_exponent, int) or isinstance(input_exponent, bool):
+        raise ValueError("input_exponent must be an integer")
+
+    q8_shift = input_exponent + 8
+    if q8_shift >= 0:
+        logit_code = input_code * (1 << q8_shift)
+    else:
+        logit_code = round_div_ties_positive(input_code, 1 << (-q8_shift))
+    gate_code = sigmoid_q15_from_q8_8(logit_code)
+    output_code = round_div_ties_positive(input_code * gate_code, 1 << 15)
+    return min(8191, max(-8191, output_code))
+
+
 def recurrent_update_float_contract(
     state: float, candidate: float, update_logit: float
 ) -> float:

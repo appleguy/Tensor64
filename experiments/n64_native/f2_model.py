@@ -19,6 +19,7 @@ from f2_dense_quant import (
     fake_quantize_int16_channels_observed,
     fake_quantize_residual_add_observed,
     fake_quantize_rmsnorm_observed,
+    fake_quantize_silu_observed,
     fake_quantized_linear_observed,
 )
 from f2_embedding import fake_quantize_embedding_lookup_observed
@@ -297,7 +298,11 @@ class F2SwiGLU(nn.Module):
     def __call__(self, x: mx.array) -> mx.array:
         gate = _linear_forward(self.gate, x, 2, self.cfg.numeric_mode)
         up = _linear_forward(self.up, x, 2, self.cfg.numeric_mode)
-        product = nn.silu(gate) * up
+        if self.cfg.numeric_mode == "integration_contract":
+            gated = fake_quantize_silu_observed(gate)
+        else:
+            gated = nn.silu(gate)
+        product = gated * up
         if _uses_dense_contract(self.cfg.numeric_mode):
             product = fake_quantize_activation_observed(product)
         return _linear_forward(

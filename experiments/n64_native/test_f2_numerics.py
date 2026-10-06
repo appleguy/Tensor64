@@ -21,6 +21,7 @@ from f2_numerics import (
     round_div_ties_positive,
     saturate_int16,
     sigmoid_q15_from_q8_8,
+    silu_activation_code,
     sigmoid_q15_table,
     softmax_exp_q15_from_q8_8,
     softmax_exp_q15_table,
@@ -148,6 +149,11 @@ class F2NumericsTests(unittest.TestCase):
             softmax_exp_q15_from_q8_8(0),
         )
         self.assertEqual(normalize_q15_probability_mass(weights), (16384, 16383))
+
+    def test_silu_activation_code_uses_q15_gate_and_ties_positive_shift(self):
+        self.assertEqual(silu_activation_code(1024, -10), 749)
+        self.assertEqual(silu_activation_code(-1024, -10), -275)
+        self.assertEqual(silu_activation_code(0, -10), 0)
 
     def test_attention_value_accumulation_worked_example(self):
         self.assertEqual(

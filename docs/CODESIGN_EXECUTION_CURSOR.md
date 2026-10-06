@@ -96,7 +96,7 @@ Depends on S1.
 
 Integrate all target fake-quant/integer contracts through the full F2 model. Candidate-faithful provenance requires `numeric_fidelity=candidate_exact`. Topology-only or partial-numerics runs must remain `quality_join_eligible=false`.
 
-Progress 2026-10-06: `integration_contract` now carries target Q8.8 attention scores through exact causal Q15 probability normalization and INT8-V signed16 staging/accumulation. Remaining S2 gates include target SwiGLU gating/product arithmetic and enabling the trainer/provenance path to run the fully integrated mode without prematurely marking partial numerics quality-join eligible.
+Progress 2026-10-06: `integration_contract` now carries target Q8.8 attention scores through exact causal Q15 probability normalization and INT8-V signed16 staging/accumulation, and its SwiGLU path now applies the target activation-code × Q15 sigmoid SiLU arithmetic before requantizing the gated product. The remaining planned S2 gate is enabling the trainer/provenance path to run the fully integrated mode as `numeric_fidelity=candidate_exact` without allowing partial numeric modes to become quality-join eligible.
 
 ### S3 / U24-F2-SWEEP — Controlled candidate-faithful F2 rejection sweep
 Depends on S2.
