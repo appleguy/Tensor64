@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import unittest
+
+import mlx.core as mx
+
+from f2_fake_quant import fake_quantize_activation, fake_quantize_weight
+from f2_quantization import (
+    dequantize_activation_with_exponent,
+    quantize_activation_with_exponent,
+    quantize_weight_signed,
+)
+
+
+class F2FakeQuantTests(unittest.TestCase):
+    def test_activation_forward_matches_scalar_oracle(self):
+        values = (-9000.0, -1.5, -0.5, 0.5, 1.5, 9000.0)
+        x = mx.array(values, dtype=mx.float32)
+        actual = fake_quantize_activation(x, 0)
+        mx.eval(actual)
+        expected = [
+            dequantize_activation_with_exponent(
+                quantize_activation_with_exponent(value, 0), 0
+            )
+            for value in values
+        ]
+        self.assertEqual(actual.tolist(), expected)
+
+    def test_weight_forward_matches_scalar_oracle(self):
+        values = (-3.0, -2.5, -1.5, -0.5, 0.5, 1.5, 3.0)
+        x = mx.array(values, dtype=mx.float32)
+        for bits in (2, 4):
+            actual = fake_quantize_weight(x, 1.0, bits)
+            mx.eval(actual)
+            expected = [
+                float(quantize_weight_signed(value, 1.0, bits))
+                for value in values
+            ]
+            self.assertEqual(actual.tolist(), expected)
+
+    def test_activation_ste_gradient_is_identity(self):
+        def objective(x):
+            return mx.sum(fake_quantize_activation(x, 0))
+
+        x = mx.array([-2.0, 0.25, 3.0], dtype=mx.float32)
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [1.0, 1.0, 1.0])
+
+    def test_weight_ste_gradient_is_identity(self):
+        def objective(x):
+            return mx.sum(fake_quantize_weight(x, 0.25, 2))
+
+        x = mx.array([-1.0, 0.1, 1.0], dtype=mx.float32)
+        grad = mx.grad(objective)(x)
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [1.0, 1.0, 1.0])
+
+    def test_invalid_scale_and_precision_fail_closed(self):
+        x = mx.array([0.0])
+        with self.assertRaisesRegex(ValueError, "positive"):
+            fake_quantize_weight(x, 0.0, 4)
+        with self.assertRaisesRegex(ValueError, "INT2 or INT4"):
+            fake_quantize_weight(x, 1.0, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
