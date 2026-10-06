@@ -296,6 +296,35 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaisesRegex(CalibrationError, "not bound to a runtime capture"):
             build_cost_calibration(plan=unbound_plan, records=records[:1])
 
+        missing_boundary_plan = copy.deepcopy(plan)
+        rsp_node = next(
+            node for node in missing_boundary_plan["nodes"]
+            if node["event_kind"] == "RSP_GEMV_CHUNK"
+        )
+        del rsp_node["attributes"]["tensor64.work_boundary"]
+        with self.assertRaisesRegex(CalibrationError, "missing an explicit work boundary"):
+            build_cost_calibration(plan=missing_boundary_plan, records=records)
+
+        composite_rsp_records = copy.deepcopy(records)
+        composite_count = 0
+        for record in composite_rsp_records:
+            if record["raw_fields"]["event_kind"] == "RSP_GEMV_CHUNK":
+                record["raw_fields"]["work_boundary"] = (
+                    "gemv_command_including_internal_sp_dma"
+                )
+                composite_count += 1
+        composite_calibration = build_cost_calibration(
+            plan=plan, records=composite_rsp_records
+        )
+        self.assertEqual(composite_calibration["status"], "incomplete")
+        self.assertIn("RSP_GEMV_CHUNK", composite_calibration["missing_models"])
+        self.assertEqual(
+            composite_calibration["excluded_evidence"][
+                "incompatible_work_boundary_counts"
+            ]["RSP_GEMV_CHUNK"],
+            composite_count,
+        )
+
         calibration = build_cost_calibration(plan=plan, records=records)
         self.assertEqual(calibration["status"], "calibrated")
         validate_cost_calibration(calibration, plan=plan)
