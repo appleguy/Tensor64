@@ -16,6 +16,8 @@ from f2_numerics import (
     saturate_int16,
     sigmoid_q15_from_q8_8,
     sigmoid_q15_table,
+    softmax_exp_q15_from_q8_8,
+    softmax_exp_q15_table,
     stage_int8_value_with_q15_mantissa,
 )
 
@@ -72,6 +74,22 @@ class F2NumericsTests(unittest.TestCase):
         result = recurrent_update_float_contract(0.5, -0.25, 0.0)
         self.assertAlmostEqual(result, 0.125)
 
+
+
+    def test_softmax_exp_lut_contract(self):
+        table = softmax_exp_q15_table()
+        self.assertEqual(len(table), 4097)
+        self.assertEqual(softmax_exp_q15_from_q8_8(0), 32767)
+        self.assertEqual(softmax_exp_q15_from_q8_8(1 << 8), 32767)
+        self.assertEqual(softmax_exp_q15_from_q8_8(-(17 << 8)), table[0])
+        self.assertTrue(all(a <= b for a, b in zip(table, table[1:])))
+
+    def test_softmax_equal_scores_match_probability_worked_example(self):
+        weights = (
+            softmax_exp_q15_from_q8_8(0),
+            softmax_exp_q15_from_q8_8(0),
+        )
+        self.assertEqual(normalize_q15_probability_mass(weights), (16384, 16383))
 
     def test_attention_value_accumulation_worked_example(self):
         self.assertEqual(

@@ -140,3 +140,27 @@ def accumulate_attention_values_q15(
         raise ValueError("staged values must fit signed int16")
     total = sum(p * value for p, value in zip(probabilities, staged_values))
     return saturate_int16(round_div_ties_positive(total, 1 << 15))
+
+
+SOFTMAX_EXP_Q8_8_MIN = -(16 << 8)
+SOFTMAX_EXP_Q8_8_MAX = 0
+
+
+def softmax_exp_q15_table() -> tuple[int, ...]:
+    """Return Q15 exp LUT for Q8.8 softmax deltas clipped to [-16, 0]."""
+    import math
+
+    values = []
+    for code in range(SOFTMAX_EXP_Q8_8_MIN, SOFTMAX_EXP_Q8_8_MAX + 1):
+        scaled = math.exp(code / 256.0) * Q15_ONE_MINUS_LSB
+        values.append(int(math.floor(scaled + 0.5)))
+    return tuple(values)
+
+
+_SOFTMAX_EXP_Q15 = softmax_exp_q15_table()
+
+
+def softmax_exp_q15_from_q8_8(delta: int) -> int:
+    """Clamp one Q8.8 score delta to [-16,0] and return Q15 exp weight."""
+    clipped = min(SOFTMAX_EXP_Q8_8_MAX, max(SOFTMAX_EXP_Q8_8_MIN, delta))
+    return _SOFTMAX_EXP_Q15[clipped - SOFTMAX_EXP_Q8_8_MIN]
