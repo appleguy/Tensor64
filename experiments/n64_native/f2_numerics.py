@@ -164,3 +164,25 @@ def softmax_exp_q15_from_q8_8(delta: int) -> int:
     """Clamp one Q8.8 score delta to [-16,0] and return Q15 exp weight."""
     clipped = min(SOFTMAX_EXP_Q8_8_MAX, max(SOFTMAX_EXP_Q8_8_MIN, delta))
     return _SOFTMAX_EXP_Q15[clipped - SOFTMAX_EXP_Q8_8_MIN]
+
+
+def align_power_of_two_code(code: int, source_exponent: int, target_exponent: int) -> int:
+    """Align one signed integer code between power-of-two scales exactly."""
+    shift = source_exponent - target_exponent
+    if shift >= 0:
+        return code << shift
+    return round_div_ties_positive(code, 1 << (-shift))
+
+
+def residual_add_activation_codes(
+    left_code: int,
+    left_exponent: int,
+    right_code: int,
+    right_exponent: int,
+    output_exponent: int,
+) -> int:
+    """Align two activation codes in INT32, add, then clamp once to ±8191."""
+    left = align_power_of_two_code(left_code, left_exponent, output_exponent)
+    right = align_power_of_two_code(right_code, right_exponent, output_exponent)
+    total = left + right
+    return min(8191, max(-8191, total))
