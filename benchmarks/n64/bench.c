@@ -23,6 +23,7 @@
 #define T64_COST_SCOPE_SP_IN 3
 #define T64_COST_SCOPE_SP_OUT 4
 #define T64_COST_SCOPE_CPU_RSP 5
+#define T64_COST_SCOPE_RSP_COMPUTE 6
 #ifndef T64_COST_KERNEL_ID
 #define T64_COST_KERNEL_ID "t64:kernel:v1:000000000000000000000000"
 #endif
@@ -36,6 +37,7 @@
 #include "rsp/vec.h"
 #include "rsp/gemv.h"
 #include "rsp/gemv_i4.h"
+#include "rsp/gemv_i4v_probe.h"
 #include "rsp/mamba_scan.h"
 #include "model_trace.h"
 #include "model_residency.h"
@@ -1656,6 +1658,7 @@ static const char *t64_cost_primitive_scope_name(void)
         case T64_COST_SCOPE_SP_IN: return "sp_in";
         case T64_COST_SCOPE_SP_OUT: return "sp_out";
         case T64_COST_SCOPE_CPU_RSP: return "cpu_rsp";
+        case T64_COST_SCOPE_RSP_COMPUTE: return "rsp_compute";
         default: return "invalid";
     }
 }
@@ -1875,6 +1878,8 @@ static bool benchmark_cost_primitives(void)
     const bool run_sp_out =
         T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_ALL ||
         T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_SP_OUT;
+    const bool run_rsp_compute =
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE;
 
     if (run_pi) {
     int dfs_status = dfs_init(DFS_DEFAULT_LOCATION);
@@ -2062,6 +2067,76 @@ static bool benchmark_cost_primitives(void)
     }
     free_uncached(dma_source_allocation);
     free_uncached(dma_destination_allocation);
+    }
+
+    if (run_rsp_compute) {
+        static const uint32_t probe_repeats[] = {1u, 2u, 4u, 8u, 24u};
+        uint8_t *weights = malloc_uncached(32u * 32u);
+        int16_t *activation = malloc_uncached(sizeof(int16_t) * 64u);
+        uint16_t *reference = memalign(16u, sizeof(uint16_t) * 32u * 2u);
+        uint16_t *probe_output = memalign(16u, sizeof(uint16_t) * 32u * 2u);
+        if (!weights || !activation || !reference || !probe_output ||
+                (((uintptr_t)reference | (uintptr_t)probe_output) & 15u) != 0u) {
+            t64_hwtelemetry_logf(
+                "T64BENCH,COST_PRIMITIVE_SETUP,event=RSP_GEMV_CHUNK,"
+                "status=allocation_failed,scope=rsp_compute\n");
+            ok = false;
+        } else {
+            gemv_i4v_init();
+            gemv_i4v_probe_init();
+            for (uint32_t i = 0; i < 64u; ++i)
+                activation[i] = (int16_t)((int32_t)(i * 29u % 255u) - 127);
+            for (uint32_t i = 0; i < 32u * 32u; ++i)
+                weights[i] = (uint8_t)(i * 13u + 7u);
+
+            for (uint32_t ri = 0;
+                    ri < sizeof(probe_repeats) / sizeof(probe_repeats[0]); ++ri) {
+                uint32_t repeats = probe_repeats[ri];
+                uint32_t macs = repeats * 32u * 64u;
+                for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                    /*
+                     * Build the reference with the deployed production kernel.
+                     * Probe preload/store are explicitly outside the timed region.
+                     */
+                    memset(reference, 0, sizeof(uint16_t) * 32u * 2u);
+                    memset(probe_output, 0, sizeof(uint16_t) * 32u * 2u);
+                    gemv_i4v_submit(weights, activation, reference, 32u);
+                    rspq_wait();
+                    data_cache_hit_invalidate(
+                        CachedAddr(reference), sizeof(uint16_t) * 32u * 2u);
+                    gemv_i4v_probe_preload(weights, activation);
+                    rspq_wait();
+
+                    uint32_t start = TICKS_READ();
+                    gemv_i4v_probe_compute(repeats);
+                    uint32_t issue = TICKS_READ();
+                    rspq_wait();
+                    uint32_t end = TICKS_READ();
+
+                    gemv_i4v_probe_store(probe_output);
+                    rspq_wait();
+                    data_cache_hit_invalidate(
+                        CachedAddr(probe_output), sizeof(uint16_t) * 32u * 2u);
+                    bool match = memcmp(
+                        reference, probe_output, sizeof(uint16_t) * 32u * 2u) == 0;
+                    ok &= match;
+                    char probe_fields[128];
+                    snprintf(probe_fields, sizeof(probe_fields),
+                        ",probe_chunk_rows=32,probe_group_columns=64,verify_match=%u",
+                        match ? 1u : 0u);
+                    ok &= t64_log_cost_primitive(
+                        "RSP_GEMV_CHUNK", "macs", macs,
+                        "rsp_submit_to_observed_drain",
+                        "rsp_vector_dot_compute_only",
+                        start, issue, end, sample, T64_COST_KERNEL_ID,
+                        probe_fields);
+                }
+            }
+        }
+        if (weights) free_uncached(weights);
+        if (activation) free_uncached(activation);
+        if (reference) free(reference);
+        if (probe_output) free(probe_output);
     }
 
     if (run_cpu_rsp) {

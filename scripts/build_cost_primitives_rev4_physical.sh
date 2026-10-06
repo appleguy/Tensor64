@@ -7,10 +7,10 @@ cd "$ROOT_DIR"
 
 SCOPE="${1:-pi_large}"
 case "$SCOPE" in
-  all|pi_small|pi_large|sp_in|sp_out|cpu_rsp) ;;
+  all|pi_small|pi_large|sp_in|sp_out|cpu_rsp|rsp_compute) ;;
   *)
     print -u2 "unsupported scope: $SCOPE"
-    print -u2 "expected: all, pi_small, pi_large, sp_in, sp_out, cpu_rsp"
+    print -u2 "expected: all, pi_small, pi_large, sp_in, sp_out, cpu_rsp, rsp_compute"
     exit 2
     ;;
 esac
@@ -107,6 +107,7 @@ expected = {
     "sp_in": {"cost_rows": 84, "verify_rows": 0},
     "sp_out": {"cost_rows": 42, "verify_rows": 0},
     "cpu_rsp": {"cost_rows": 51, "verify_rows": 0},
+    "rsp_compute": {"cost_rows": 15, "verify_rows": 0},
 }[scope]
 
 manifest.write_text(
