@@ -1,0 +1,2 @@
+validated T64HW02 complete: bytes=15350 crc32=46d88838 sequence=87 ticks_per_sec=46875000 schema=7 kind=schema-7 reserved=2
+live checkpoint: sequence=525 stage=startup(1) current=100 total=63 detail=84348673 tick=724411802 log_sequence=85 flags=0 phase=startup current=100 total=63 detail=84348673
