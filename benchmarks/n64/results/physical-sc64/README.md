@@ -53,6 +53,24 @@ correct and approximately linear. This supports a modest row-placement effect,
 not a large 2 KiB performance cliff. Raw observations remain canonical; the
 comparison medians are stored separately in derived-analysis.json.
 
+## 2026-10-05 external CP0 Count calibration
+
+The accepted physical Count-clock calibration bundle is
+20261005-200623--0700-count-calibration-control-pi5-7-15-1.
+It preserves the exact schema-19 control ROM/ELF/SRAM together with the raw
+nine-sample host/AUX calibration and the bound count-clock artifact. The
+archived telemetry SHA-256 exactly matches the identity hash embedded in the
+calibration. The fitted CP0 Count rate is 46,875,216.657835 ticks/s with
+conservative bounds 46,873,322.822335 to 46,877,253.154334 ticks/s, only
++4.622 ppm from the historical 46,875,000 nominal value. All AUX RTTs were
+below 1 ms and the calibration passed the quality gate. Its IDs are
+t64:count_calibration:v1:3ff7f99a72e857d4ea29200f and
+t64:count_clock_binding:v1:fb4aa9c6b79c564cca475661.
+
+The binding preserves raw RI register provenance but masks only documented
+RI_REFRESH bit 16 (the live refresh-bank bit) when comparing stable RDRAM
+configuration across captures. Every other CPU/PI/RI identity field must match.
+
 ## 2026-10-05 schema-18 revision-5 alignment replication
 
 The targeted physical alignment-replication bundle is

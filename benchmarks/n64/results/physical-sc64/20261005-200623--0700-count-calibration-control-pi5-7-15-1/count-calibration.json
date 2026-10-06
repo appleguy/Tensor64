@@ -1,0 +1,132 @@
+{
+  "count_calibration_id": "t64:count_calibration:v1:3ff7f99a72e857d4ea29200f",
+  "fit": {
+    "accepted_for_seconds_conversion": true,
+    "endpoint_uncertainty_ns": 841438,
+    "estimate_ppm_from_nominal": 4.622033807022419,
+    "host_span_ns": 20070899146,
+    "max_aux_rtt_ns": 968125,
+    "max_fit_residual_fraction_ppm": 1.713403484056066,
+    "max_fit_residual_ticks": 1612.0199880599976,
+    "mean_aux_rtt_ns": 843759.4444444445,
+    "nominal_ticks_per_second": 46875000.0,
+    "quality_reasons": [],
+    "ticks_per_second_estimate": 46875216.65783471,
+    "ticks_per_second_lower_bound": 46873322.82233526,
+    "ticks_per_second_upper_bound": 46877253.154333584,
+    "uncertainty_width_ppm": 83.84669508869288,
+    "unwrapped_count_delta": 940829176
+  },
+  "guest_clock": "cp0_count",
+  "hardware_identity": {
+    "cp0_prid": 2832,
+    "cp1_fcr0": 2560,
+    "identity_telemetry_sha256": "58724f9237d6e7aa7e4878539d73d45715d379c76ce12b1eee19b0f6dcac8701",
+    "nominal_ticks_per_second": 46875000,
+    "pi_registers": {
+      "lat": 5,
+      "pgs": 15,
+      "pwd": 7,
+      "rls": 1
+    },
+    "rdram_registers": {
+      "config": 64,
+      "latency": 15,
+      "mode": 14,
+      "refresh": 8271412,
+      "select": 20
+    }
+  },
+  "host_clock": "python_time_monotonic_ns",
+  "measurement_safety": {
+    "reason": "Tensor64 AUX interrupt recovery aborts/resets in-flight PI; calibrate only while the guest is intentionally idle",
+    "timed_benchmark_safe": false
+  },
+  "method": "sc64_aux_host_monotonic_midpoint",
+  "sample_count": 9,
+  "samples": [
+    {
+      "aux_rtt_ns": 811292,
+      "count_u32": 1584524026,
+      "count_unwrapped": 1584524026,
+      "host_end_ns": 39434434320583,
+      "host_midpoint_ns": 39434433914937,
+      "host_start_ns": 39434433509291,
+      "index": 0
+    },
+    {
+      "aux_rtt_ns": 853209,
+      "count_u32": 1705353555,
+      "count_unwrapped": 1705353555,
+      "host_end_ns": 39437012009375,
+      "host_midpoint_ns": 39437011582770,
+      "host_start_ns": 39437011156166,
+      "index": 1
+    },
+    {
+      "aux_rtt_ns": 818042,
+      "count_u32": 1819802198,
+      "count_unwrapped": 1819802198,
+      "host_end_ns": 39439453583125,
+      "host_midpoint_ns": 39439453174104,
+      "host_start_ns": 39439452765083,
+      "index": 2
+    },
+    {
+      "aux_rtt_ns": 786458,
+      "count_u32": 1936188891,
+      "count_unwrapped": 1936188891,
+      "host_end_ns": 39441936477208,
+      "host_midpoint_ns": 39441936083979,
+      "host_start_ns": 39441935690750,
+      "index": 3
+    },
+    {
+      "aux_rtt_ns": 968125,
+      "count_u32": 2054576696,
+      "count_unwrapped": 2054576696,
+      "host_end_ns": 39444462147250,
+      "host_midpoint_ns": 39444461663187,
+      "host_start_ns": 39444461179125,
+      "index": 4
+    },
+    {
+      "aux_rtt_ns": 921583,
+      "count_u32": 2174092842,
+      "count_unwrapped": 2174092842,
+      "host_end_ns": 39447011778458,
+      "host_midpoint_ns": 39447011317666,
+      "host_start_ns": 39447010856875,
+      "index": 5
+    },
+    {
+      "aux_rtt_ns": 769417,
+      "count_u32": 2293583315,
+      "count_unwrapped": 2293583315,
+      "host_end_ns": 39449560852000,
+      "host_midpoint_ns": 39449560467291,
+      "host_start_ns": 39449560082583,
+      "index": 6
+    },
+    {
+      "aux_rtt_ns": 794125,
+      "count_u32": 2410442361,
+      "count_unwrapped": 2410442361,
+      "host_end_ns": 39452053848208,
+      "host_midpoint_ns": 39452053451145,
+      "host_start_ns": 39452053054083,
+      "index": 7
+    },
+    {
+      "aux_rtt_ns": 871584,
+      "count_u32": 2525353202,
+      "count_unwrapped": 2525353202,
+      "host_end_ns": 39454505249875,
+      "host_midpoint_ns": 39454504814083,
+      "host_start_ns": 39454504378291,
+      "index": 8
+    }
+  ],
+  "schema": "tensor64.count_calibration.v1",
+  "serial_device": "/dev/cu.usbserial-SC64A9NQ69"
+}
