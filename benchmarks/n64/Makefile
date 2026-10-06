@@ -330,7 +330,9 @@ endif
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 OBJS += $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/pi_calibration.o
 ifeq ($(MODEL_COST_PRIMITIVES),1)
+ifeq ($(COST_PRIMITIVE_SCOPE),rsp_compute)
 OBJS += $(BUILD_DIR)/rsp/gemv_i4v_probe.o $(BUILD_DIR)/rsp/rsp_gemv_i4v_probe.o
+endif
 endif
 ifeq ($(MODEL_CODESIGN_PROBES),1)
 OBJS += $(BUILD_DIR)/codesign_probe.o
