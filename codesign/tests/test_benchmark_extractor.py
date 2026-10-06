@@ -287,6 +287,43 @@ def schema18_pi_research_revision4_payload(*, fail_decode: bool = False) -> byte
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def schema18_pi_research_revision5_payload(*, fail_alignment: bool = False) -> bytes:
+    rows = [
+        "META,schema=18,kind=pi_research,research_revision=5,"
+        "scope=transaction_alignment_repeat,ticks_per_sec=46875000",
+    ]
+    row_index = 0
+    for sample in range(7):
+        for order in range(8):
+            cell = (order + sample * 3) & 7
+            source_mod_8 = (cell >> 1) * 2
+            dst_mod_16 = (cell & 1) * 8
+            bad = fail_alignment and row_index == 0
+            rows.append(
+                "PI_TRANSACTION_ALIGNMENT,bytes=32,"
+                f"sample={sample},order={order},cell={cell},"
+                f"source_off={0x6200 + source_mod_8},"
+                f"source_mod_2k={0x200 + source_mod_8},"
+                f"source_mod_8={source_mod_8},dst_mod_2k={0x100 + dst_mod_16},"
+                f"dst_mod_16={dst_mod_16},"
+                "expected_crc=12345678,observed_crc=12345678,"
+                f"mismatch_bytes={1 if bad else 0},"
+                "pre_guard_changes=0,post_guard_changes=0,"
+                f"match={0 if bad else 1},"
+                f"raw_start_counter={40000 + row_index * 100},"
+                f"raw_issue_counter={40002 + row_index * 100},"
+                f"raw_end_counter={40050 + row_index * 100}"
+            )
+            row_index += 1
+    rows.extend((
+        "STATUS,pi_research_alignment_repeat,passed",
+        "STATUS,pi_research,passed",
+        "T64BENCH,PI_RESEARCH_DONE,1",
+        "T64BENCH,DONE",
+    ))
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 def schema19_count_calibration_control_payload() -> bytes:
     rows = [
         "META,hardware_profile_capture=runtime_registers_v2,"
@@ -404,6 +441,20 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "failing PI_SOURCE_ROW"):
             EXTRACTOR.parse_payload(
                 schema18_pi_research_revision3_payload(fail_row=True),
+                EXTRACTOR.DONE,
+            )
+
+    def test_complete_pi_research_revision5_alignment_repeat_validates(self):
+        text, schema = EXTRACTOR.parse_payload(
+            schema18_pi_research_revision5_payload(), EXTRACTOR.DONE
+        )
+        self.assertEqual(schema, 18)
+        self.assertEqual(text.count("PI_TRANSACTION_ALIGNMENT,"), 56)
+
+    def test_pi_research_revision5_rejects_failing_alignment(self):
+        with self.assertRaisesRegex(ValueError, "failing alignment rows"):
+            EXTRACTOR.parse_payload(
+                schema18_pi_research_revision5_payload(fail_alignment=True),
                 EXTRACTOR.DONE,
             )
 

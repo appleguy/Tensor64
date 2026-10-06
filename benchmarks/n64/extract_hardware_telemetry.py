@@ -957,11 +957,42 @@ def parse_payload(payload: bytes, marker: int):
                         "T64BENCH,RESOURCE_OVERLAP_DONE,1"
                     )
         elif schema == 18:
-            if pi_research_revision not in {1, 2, 3, 4}:
+            if pi_research_revision not in {1, 2, 3, 4, 5}:
                 raise ValueError(
                     f"unsupported schema-18 research revision {pi_research_revision}"
                 )
-            if pi_research_revision == 4:
+            if pi_research_revision == 5:
+                required = {
+                    ("pi_research_alignment_repeat", "passed"),
+                    ("pi_research", "passed"),
+                }
+                missing = sorted(required - statuses)
+                if missing:
+                    raise ValueError(
+                        f"complete schema-18 capture lacks passing statuses: {missing}"
+                    )
+                if (
+                    pi_rdram_edge_cases
+                    or pi_transaction_scale_cases
+                    or pi_source_row_cases
+                    or pi_source_decode64k_cases
+                ):
+                    raise ValueError(
+                        "schema-18 revision 5 alignment-repeat scope must not "
+                        "contain other PI research rows"
+                    )
+                if pi_transaction_alignment_cases != 56:
+                    raise ValueError(
+                        "schema-18 revision 5 requires exactly 56 "
+                        "PI_TRANSACTION_ALIGNMENT rows; found "
+                        f"{pi_transaction_alignment_cases}"
+                    )
+                if pi_transaction_failures:
+                    raise ValueError(
+                        "schema-18 revision 5 contains failing alignment rows: "
+                        f"{pi_transaction_failures}"
+                    )
+            elif pi_research_revision == 4:
                 required = {
                     ("pi_research_source_decode64k", "passed"),
                     ("pi_research", "passed"),
