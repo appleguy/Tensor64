@@ -64,9 +64,18 @@ def schema17_payload(
             feature_values = {
                 "PI_SLAB_FETCH": (1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024),
                 "CPU_ACTIVATION_QUANTIZATION": (388, 1552, 3104),
-                "SP_DMA_ACTIVATION_TO_DMEM": (128, 512),
-                "SP_DMA_WEIGHT_TO_DMEM": (256, 512, 1024),
-                "SP_DMA_GROUP_DOT_TO_RDRAM": (128, 512),
+                "SP_DMA_ACTIVATION_TO_DMEM": (
+                    (32, 64, 128, 256, 512, 1024, 2048)
+                    if cost_primitive_revision4 else (128, 512)
+                ),
+                "SP_DMA_WEIGHT_TO_DMEM": (
+                    (32, 64, 128, 256, 512, 1024, 2048)
+                    if cost_primitive_revision4 else (256, 512, 1024)
+                ),
+                "SP_DMA_GROUP_DOT_TO_RDRAM": (
+                    (32, 64, 128, 256, 512, 1024, 2048)
+                    if cost_primitive_revision4 else (128, 512)
+                ),
                 "RSP_GEMV_CHUNK": (2048, 4096),
                 "CPU_RSP_WAIT_AND_INVALIDATE": (
                     (128, 256, 24576)
@@ -86,60 +95,76 @@ def schema17_payload(
                 else (1024, 2048)
             )
         for feature_index, feature_value in enumerate(feature_values):
-            for sample in range(3):
-                sample_id = 0 if duplicate_sample and sample == 2 else sample
-                start = 1000 + feature_index * 1000 + sample * 200
-                issue = start if duration_semantics == "cpu_elapsed" else start + 2
-                end = issue + 100
-                lower = end - issue
-                upper = end - start
-                fields = [
-                    "T64BENCH", "COST_PRIMITIVE",
-                    f"event_kind={event_kind}",
-                    f"feature_kind={feature_kind}",
-                    f"feature_value={feature_value}",
-                    "duration_semantics=" + (
-                        EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS[event_kind]
-                        if (
-                            cost_primitive_revision2
-                            or cost_primitive_revision3
-                            or cost_primitive_revision4
+            alignments = (0, 8) if (
+                cost_primitive_revision4
+                and event_kind in EXTRACTOR.SP_DMA_COST_EVENTS
+            ) else (None,)
+            for alignment_index, alignment in enumerate(alignments):
+                for sample in range(3):
+                    sample_id = 0 if duplicate_sample and sample == 2 else sample
+                    start = (
+                        1000 + feature_index * 10000
+                        + alignment_index * 1000 + sample * 200
+                    )
+                    issue = start if duration_semantics == "cpu_elapsed" else start + 2
+                    end = issue + 100
+                    lower = end - issue
+                    upper = end - start
+                    fields = [
+                        "T64BENCH", "COST_PRIMITIVE",
+                        f"event_kind={event_kind}",
+                        f"feature_kind={feature_kind}",
+                        f"feature_value={feature_value}",
+                        "duration_semantics=" + (
+                            EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS[event_kind]
+                            if (
+                                cost_primitive_revision2
+                                or cost_primitive_revision3
+                                or cost_primitive_revision4
+                            )
+                            and event_kind in EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS
+                            else duration_semantics
+                        ),
+                        f"duration_lower_ticks={lower}",
+                        f"duration_upper_ticks={upper}",
+                        f"raw_start_counter={start}",
+                        f"raw_issue_counter={issue}",
+                        f"raw_end_counter={end}",
+                        f"sample={sample_id}",
+                    ]
+                    if cost_primitive_revision4:
+                        work_boundary = next(
+                            iter(EXTRACTOR.COST_PRIMITIVE_WORK_BOUNDARIES[event_kind])
                         )
-                        and event_kind in EXTRACTOR.COST_PRIMITIVE_REVISION2_SEMANTICS
-                        else duration_semantics
-                    ),
-                    f"duration_lower_ticks={lower}",
-                    f"duration_upper_ticks={upper}",
-                    f"raw_start_counter={start}",
-                    f"raw_issue_counter={issue}",
-                    f"raw_end_counter={end}",
-                    f"sample={sample_id}",
-                ]
-                if cost_primitive_revision4:
-                    work_boundary = next(
-                        iter(EXTRACTOR.COST_PRIMITIVE_WORK_BOUNDARIES[event_kind])
-                    )
-                    fields.append(f"work_boundary={work_boundary}")
-                if event_kind == "RSP_GEMV_CHUNK":
-                    fields.append(
-                        "kernel_id=t64:kernel:v1:f97ef1e85e093a5253489204"
-                    )
-                rows.append(",".join(fields))
-                if (
-                    cost_primitive_revision2
-                    or cost_primitive_revision3
-                    or cost_primitive_revision4
-                ) and event_kind == "PI_SLAB_FETCH":
-                    mismatch = fail_pi_verification and feature_index == 0 and sample == 0
-                    rows.append(
-                        "T64BENCH,COST_PRIMITIVE_VERIFY,"
-                        "event_kind=PI_SLAB_FETCH,"
-                        f"feature_value={feature_value},sample={sample},"
-                        "expected_signature=12345678,"
-                        f"observed_signature={'87654321' if mismatch else '12345678'},"
-                        f"chunk_count={1 if unchunked_pi_verification and feature_value == 221184 else max(1, (feature_value + 65535) // 65536)},"
-                        f"guard_ok={0 if mismatch else 1},match={0 if mismatch else 1}"
-                    )
+                        fields.append(f"work_boundary={work_boundary}")
+                    if alignment is not None:
+                        fields.extend((
+                            f"rdram_mod_16={alignment}",
+                            "rsp_dmem_mod_16=0",
+                        ))
+                    if event_kind == "RSP_GEMV_CHUNK":
+                        fields.append(
+                            "kernel_id=t64:kernel:v1:f97ef1e85e093a5253489204"
+                        )
+                    rows.append(",".join(fields))
+                    if (
+                        cost_primitive_revision2
+                        or cost_primitive_revision3
+                        or cost_primitive_revision4
+                    ) and event_kind == "PI_SLAB_FETCH":
+                        mismatch = (
+                            fail_pi_verification
+                            and feature_index == 0 and sample == 0
+                        )
+                        rows.append(
+                            "T64BENCH,COST_PRIMITIVE_VERIFY,"
+                            "event_kind=PI_SLAB_FETCH,"
+                            f"feature_value={feature_value},sample={sample},"
+                            "expected_signature=12345678,"
+                            f"observed_signature={'87654321' if mismatch else '12345678'},"
+                            f"chunk_count={1 if unchunked_pi_verification and feature_value == 221184 else max(1, (feature_value + 65535) // 65536)},"
+                            f"guard_ok={0 if mismatch else 1},match={0 if mismatch else 1}"
+                        )
     if include_overlap:
         rows.append("STATUS,resource_overlap,passed")
         rows.extend("CPU_RSP_OVERLAP,0,1,1,1,1,2" for _ in range(3))
@@ -663,12 +688,43 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
             schema17_payload(cost_primitive_revision4=True), EXTRACTOR.DONE
         )
         self.assertEqual(schema, 17)
-        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 72)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 177)
         self.assertIn("work_boundary=gemv_command_including_internal_sp_dma", text)
         self.assertNotIn("work_boundary=pending_rsp_wait_plus_invalidate", text)
         self.assertIn("work_boundary=drained_rsp_wait_plus_invalidate", text)
+        self.assertIn("rdram_mod_16=0,rsp_dmem_mod_16=0", text)
+        self.assertIn("rdram_mod_16=8,rsp_dmem_mod_16=0", text)
         self.assertIn("feature_value=388", text)
         self.assertIn("feature_value=772", text)
+
+    def test_cost_primitive_revision4_rejects_invalid_sp_dma_alignment(self):
+        payload = schema17_payload(cost_primitive_revision4=True).replace(
+            b"rdram_mod_16=8,rsp_dmem_mod_16=0",
+            b"rdram_mod_16=4,rsp_dmem_mod_16=0",
+            1,
+        )
+        with self.assertRaisesRegex(ValueError, "unsupported RDRAM alignment"):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
+
+    def test_cost_primitive_revision4_rejects_missing_sp_dma_alignment_cell(self):
+        payload = schema17_payload(cost_primitive_revision4=True)
+        lines = payload.decode().splitlines()
+        removed = False
+        kept = []
+        for line in lines:
+            if (
+                not removed
+                and "event_kind=SP_DMA_WEIGHT_TO_DMEM" in line
+                and "feature_value=1024" in line
+                and "sample=2" in line
+                and "rdram_mod_16=8" in line
+            ):
+                removed = True
+                continue
+            kept.append(line)
+        self.assertTrue(removed)
+        with self.assertRaisesRegex(ValueError, "alignment grid|duplicate/missing"):
+            EXTRACTOR.parse_payload(("\n".join(kept) + "\n").encode(), EXTRACTOR.DONE)
 
     def test_cost_primitive_revision4_requires_work_boundary(self):
         payload = schema17_payload(cost_primitive_revision4=True).replace(

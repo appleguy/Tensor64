@@ -1649,33 +1649,34 @@ static bool t64_log_cost_primitive(const char *event_kind,
     const char *feature_kind, uint32_t feature_value,
     const char *duration_semantics, const char *work_boundary,
     uint32_t start_counter, uint32_t issue_counter, uint32_t end_counter,
-    uint32_t sample, const char *kernel_id)
+    uint32_t sample, const char *kernel_id, const char *extra_fields)
 {
     uint32_t lower_ticks = end_counter - issue_counter;
     uint32_t upper_ticks = end_counter - start_counter;
     if (feature_value == 0u || lower_ticks == 0u || upper_ticks < lower_ticks)
         return false;
 
+    const char *extra = extra_fields ? extra_fields : "";
     if (kernel_id) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE,event_kind=%s,feature_kind=%s,"
             "feature_value=%" PRIu32 ",duration_semantics=%s,work_boundary=%s,"
             "duration_lower_ticks=%" PRIu32 ",duration_upper_ticks=%" PRIu32
             ",raw_start_counter=%" PRIu32 ",raw_issue_counter=%" PRIu32
-            ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 ",kernel_id=%s\n",
+            ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 ",kernel_id=%s%s\n",
             event_kind, feature_kind, feature_value, duration_semantics,
             work_boundary, lower_ticks, upper_ticks, start_counter, issue_counter,
-            end_counter, sample, kernel_id);
+            end_counter, sample, kernel_id, extra);
     } else {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE,event_kind=%s,feature_kind=%s,"
             "feature_value=%" PRIu32 ",duration_semantics=%s,work_boundary=%s,"
             "duration_lower_ticks=%" PRIu32 ",duration_upper_ticks=%" PRIu32
             ",raw_start_counter=%" PRIu32 ",raw_issue_counter=%" PRIu32
-            ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 "\n",
+            ",raw_end_counter=%" PRIu32 ",sample=%" PRIu32 "%s\n",
             event_kind, feature_kind, feature_value, duration_semantics,
             work_boundary, lower_ticks, upper_ticks, start_counter, issue_counter,
-            end_counter, sample);
+            end_counter, sample, extra);
     }
     return true;
 }
@@ -1810,7 +1811,7 @@ static bool t64_cost_pi_slab_fetch(uint8_t *buffer,
 
     return t64_log_cost_primitive("PI_SLAB_FETCH", "bytes", bytes,
         "pi_chunk_sequence_issue_to_observed_completion", "pi_dma_to_rdram",
-        start, issue, end, sample, NULL);
+        start, issue, end, sample, NULL, NULL);
 }
 
 static bool benchmark_cost_primitives(void)
@@ -1818,9 +1819,8 @@ static bool benchmark_cost_primitives(void)
     static const uint32_t pi_sizes[] = {
         1024u, 2048u, 16u * 1024u, 64u * 1024u, 221184u, 256u * 1024u,
     };
-    static const uint32_t activation_sizes[] = {4u, 16u};
-    static const uint32_t weight_sizes[] = {8u, 16u, 32u};
-    static const uint32_t output_sizes[] = {4u, 16u};
+    static const uint32_t sp_slot_sizes[] = {1u, 2u, 4u, 8u, 16u, 32u, 64u};
+    static const uint32_t sp_rdram_mod16[] = {0u, 8u};
     static const uint32_t quant_sizes[] = {64u, 256u, 512u};
     static const uint32_t row_sizes[] = {32u, 64u};
     static const float quant_source[256] = {
@@ -1907,64 +1907,85 @@ static bool benchmark_cost_primitives(void)
                 ok &= t64_log_cost_primitive(
                     "CPU_ACTIVATION_QUANTIZATION", "bytes_rw", feature_bytes,
                     "cpu_elapsed", "cpu_quantize_and_group_sum",
-                    start, start, end, sample, NULL);
+                    start, start, end, sample, NULL, NULL);
             }
         }
     }
 
-    vec_slot_t *dma_source = malloc_uncached(
-        sizeof(vec_slot_t) * T64_COST_MAX_SLOTS);
-    vec_slot_t *dma_destination = malloc_uncached(
-        sizeof(vec_slot_t) * T64_COST_MAX_SLOTS);
-    if (!dma_source || !dma_destination) {
+    const uint32_t dma_allocation_bytes =
+        sizeof(vec_slot_t) * T64_COST_MAX_SLOTS + 16u;
+    uint8_t *dma_source_allocation = malloc_uncached(dma_allocation_bytes);
+    uint8_t *dma_destination_allocation = malloc_uncached(dma_allocation_bytes);
+    if (!dma_source_allocation || !dma_destination_allocation) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=SP_DMA,status=allocation_failed\n");
         ok = false;
     } else {
-        for (uint32_t slot = 0; slot < T64_COST_MAX_SLOTS; ++slot) {
-            for (uint32_t lane = 0; lane < 8u; ++lane) {
-                uint32_t value = slot * 8u + lane;
-                dma_source[slot].i[lane] = (int16_t)(value * 37u - 4096u);
-                dma_source[slot].f[lane] = (uint16_t)(value * 113u);
-                dma_destination[slot].i[lane] = 0;
-                dma_destination[slot].f[lane] = 0;
-            }
-        }
+        memset(dma_source_allocation, 0x5A, dma_allocation_bytes);
+        memset(dma_destination_allocation, 0x00, dma_allocation_bytes);
+        uintptr_t source_aligned =
+            ((uintptr_t)dma_source_allocation + 15u) & ~(uintptr_t)15u;
+        uintptr_t destination_aligned =
+            ((uintptr_t)dma_destination_allocation + 15u) & ~(uintptr_t)15u;
         for (uint32_t event_index = 0; event_index < 3u; ++event_index) {
-            const uint32_t *sizes = event_index == 0u ? activation_sizes :
-                (event_index == 1u ? weight_sizes : output_sizes);
             const char *event_kind = event_index == 0u ?
                 "SP_DMA_ACTIVATION_TO_DMEM" : (event_index == 1u ?
                 "SP_DMA_WEIGHT_TO_DMEM" : "SP_DMA_GROUP_DOT_TO_RDRAM");
-            uint32_t size_count = event_index == 1u
-                ? (uint32_t)(sizeof(weight_sizes) / sizeof(weight_sizes[0]))
-                : 2u;
-            for (uint32_t size_index = 0; size_index < size_count; ++size_index) {
-                uint32_t slots = sizes[size_index];
+            for (uint32_t size_index = 0;
+                    size_index < sizeof(sp_slot_sizes) / sizeof(sp_slot_sizes[0]);
+                    ++size_index) {
+                uint32_t slots = sp_slot_sizes[size_index];
                 uint32_t bytes = slots * sizeof(vec_slot_t);
-                rspq_block_t *block = event_index == 2u ?
-                    t64_cost_make_store_block(dma_destination, slots) :
-                    t64_cost_make_load_block(dma_source, slots);
-                if (!block) {
-                    ok = false;
-                    continue;
-                }
-                rspq_block_run(block);
-                rspq_wait();
-                for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
-                    uint32_t start = TICKS_READ();
+                for (uint32_t align_index = 0;
+                        align_index < sizeof(sp_rdram_mod16) / sizeof(sp_rdram_mod16[0]);
+                        ++align_index) {
+                    uint32_t requested_mod16 = sp_rdram_mod16[align_index];
+                    vec_slot_t *dma_source = (vec_slot_t *)(
+                        source_aligned + (event_index == 2u ? 0u : requested_mod16));
+                    vec_slot_t *dma_destination = (vec_slot_t *)(
+                        destination_aligned + (event_index == 2u ? requested_mod16 : 0u));
+                    uintptr_t measured_address = event_index == 2u
+                        ? (uintptr_t)dma_destination : (uintptr_t)dma_source;
+                    uint32_t measured_mod16 = PhysicalAddr((void *)measured_address) & 15u;
+                    if (measured_mod16 != requested_mod16) {
+                        t64_hwtelemetry_logf(
+                            "T64BENCH,COST_PRIMITIVE_SETUP,event=%s,"
+                            "status=alignment_failed,requested_mod16=%u,observed_mod16=%u\n",
+                            event_kind, (unsigned)requested_mod16,
+                            (unsigned)measured_mod16);
+                        ok = false;
+                        continue;
+                    }
+                    rspq_block_t *block = event_index == 2u ?
+                        t64_cost_make_store_block(dma_destination, slots) :
+                        t64_cost_make_load_block(dma_source, slots);
+                    if (!block) {
+                        ok = false;
+                        continue;
+                    }
                     rspq_block_run(block);
-                    uint32_t issue = TICKS_READ();
                     rspq_wait();
-                    uint32_t end = TICKS_READ();
-                    ok &= t64_log_cost_primitive(event_kind, "bytes", bytes,
-                        "sp_dma_issue_to_completion", "sp_dma_transfer",
-                        start, issue, end, sample, NULL);
+                    char dimensions[96];
+                    snprintf(dimensions, sizeof(dimensions),
+                        ",rdram_mod_16=%u,rsp_dmem_mod_16=0",
+                        (unsigned)measured_mod16);
+                    for (uint32_t sample = 0; sample < T64_COST_SAMPLES; ++sample) {
+                        uint32_t start = TICKS_READ();
+                        rspq_block_run(block);
+                        uint32_t issue = TICKS_READ();
+                        rspq_wait();
+                        uint32_t end = TICKS_READ();
+                        ok &= t64_log_cost_primitive(event_kind, "bytes", bytes,
+                            "sp_dma_issue_to_completion", "sp_dma_transfer",
+                            start, issue, end, sample, NULL, dimensions);
+                    }
+                    rspq_block_free(block);
                 }
-                rspq_block_free(block);
             }
         }
     }
+    free_uncached(dma_source_allocation);
+    free_uncached(dma_destination_allocation);
 
     uint32_t rows_max = T64_COST_MAX_ROWS;
     uint8_t *weights = malloc_uncached(rows_max * 32u);
@@ -1998,7 +2019,7 @@ static bool benchmark_cost_primitives(void)
                 ok &= t64_log_cost_primitive("RSP_GEMV_CHUNK", "macs",
                     rows * 64u, "rsp_submit_to_observed_drain",
                     "gemv_command_including_internal_sp_dma", start,
-                    issue, end, sample, T64_COST_KERNEL_ID);
+                    issue, end, sample, T64_COST_KERNEL_ID, NULL);
 
                 /* The command is fully drained here. Measure only the production
                  * post-RSP barrier/invalidate boundary, not another GEMV. */
@@ -2009,7 +2030,7 @@ static bool benchmark_cost_primitives(void)
                 ok &= t64_log_cost_primitive(
                     "CPU_RSP_WAIT_AND_INVALIDATE", "bytes", output_bytes,
                     "cpu_elapsed", "drained_rsp_wait_plus_invalidate",
-                    start, start, end, sample, NULL);
+                    start, start, end, sample, NULL, NULL);
 
                 uint32_t checksum = 2166136261u;
                 for (uint32_t i = 0; i < rows * 2u; ++i)
@@ -2041,7 +2062,7 @@ static bool benchmark_cost_primitives(void)
                 "CPU_RSP_WAIT_AND_INVALIDATE", "bytes",
                 T64_COST_FALCON_GROUP_DOT_BYTES, "cpu_elapsed",
                 "drained_rsp_wait_plus_invalidate",
-                start, start, end, sample, NULL);
+                start, start, end, sample, NULL, NULL);
         }
         free(falcon_group_dots);
     }
@@ -2147,7 +2168,7 @@ static bool benchmark_cost_primitives(void)
                 ok &= t64_log_cost_primitive(
                     "CPU_AFFINE_EPILOGUE", "bytes_rw", feature_bytes,
                     "cpu_elapsed", "cpu_affine_epilogue",
-                    start, start, end, sample, NULL);
+                    start, start, end, sample, NULL, NULL);
             }
         }
     }
@@ -2163,8 +2184,6 @@ static bool benchmark_cost_primitives(void)
     free_uncached(quantized);
     free(group_sums);
     free(activation_scale_slot);
-    free_uncached(dma_source);
-    free_uncached(dma_destination);
     free_uncached(weights);
     free_uncached(activation);
     free(output);
