@@ -8,6 +8,8 @@ from f2_numerics import (
     recurrent_update_q14_q15,
     round_div_ties_positive,
     saturate_int16,
+    sigmoid_q15_from_q8_8,
+    sigmoid_q15_table,
 )
 
 
@@ -31,6 +33,15 @@ class F2NumericsTests(unittest.TestCase):
             ),
             5120,
         )
+
+
+    def test_sigmoid_lut_contract(self):
+        table = sigmoid_q15_table()
+        self.assertEqual(len(table), 4097)
+        self.assertEqual(sigmoid_q15_from_q8_8(0), 16384)
+        self.assertEqual(sigmoid_q15_from_q8_8(-(9 << 8)), table[0])
+        self.assertEqual(sigmoid_q15_from_q8_8(9 << 8), table[-1])
+        self.assertTrue(all(a <= b for a, b in zip(table, table[1:])))
 
     def test_recurrent_gate_bounds(self):
         with self.assertRaisesRegex(ValueError, "gate"):
