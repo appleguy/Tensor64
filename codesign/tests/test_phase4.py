@@ -691,6 +691,85 @@ class SchedulerTests(unittest.TestCase):
             {"numerator": 11, "denominator": 10},
         )
 
+    def test_cpu_pi_contention_can_calibrate_concurrent_slowdown(self):
+        def record(mode, measurements, *, level):
+            return {
+                "tag": "CPU_PI_CONTENTION",
+                "source_kind": "physical",
+                "capture_provenance": {"capture_state": "complete"},
+                "raw_fields": {"mode": mode, "level": str(level)},
+                "measurements": measurements,
+            }
+
+        records = []
+        for level, (cpu_iso, pi_iso, cpu_mix, pi_mix, wall) in enumerate((
+            (40, 100, 44, 102, 104),
+            (42, 200, 46, 204, 205),
+        )):
+            records.extend((
+                record("cpu_only", {"cpu_compute_observed_ticks": cpu_iso}, level=level),
+                record("pi_only", {
+                    "pi_issue_to_observed_completion_ticks": pi_iso
+                }, level=level),
+                record("cpu_plus_pi", {
+                    "cpu_compute_observed_ticks": cpu_mix,
+                    "pi_issue_to_observed_completion_ticks": pi_mix,
+                    "wall_ticks": wall,
+                }, level=level),
+            ))
+
+        summary = summarize_contention_evidence(records)
+        self.assertEqual(len(summary["cpu_pi_levels"]), 2)
+        pair = summary["scheduler_pair_models"]["pairs"]["cpu|pi_dma"]
+        self.assertEqual(pair["evidence_status"], "physical_measured")
+        self.assertEqual(pair["policy"], "physical_concurrent_slowdown")
+        self.assertEqual(
+            pair["duration_multiplier_estimate"]["cpu"],
+            {"numerator": 461, "denominator": 420},
+        )
+        self.assertEqual(
+            pair["duration_multiplier_upper"]["cpu"],
+            {"numerator": 11, "denominator": 10},
+        )
+        self.assertEqual(
+            pair["duration_multiplier_estimate"]["pi_dma"],
+            {"numerator": 51, "denominator": 50},
+        )
+        self.assertEqual(
+            pair["duration_multiplier_upper"]["pi_dma"],
+            {"numerator": 51, "denominator": 50},
+        )
+        self.assertEqual(
+            summary["scheduler_pair_models"]["status"],
+            "partial_physical_pairwise",
+        )
+
+    def test_cpu_pi_partial_overlap_stays_conservatively_serialized(self):
+        def record(mode, measurements):
+            return {
+                "tag": "CPU_PI_CONTENTION",
+                "source_kind": "physical",
+                "capture_provenance": {"capture_state": "complete"},
+                "raw_fields": {"mode": mode, "level": "0"},
+                "measurements": measurements,
+            }
+
+        summary = summarize_contention_evidence([
+            record("cpu_only", {"cpu_compute_observed_ticks": 100}),
+            record("pi_only", {"pi_issue_to_observed_completion_ticks": 100}),
+            record("cpu_plus_pi", {
+                "cpu_compute_observed_ticks": 110,
+                "pi_issue_to_observed_completion_ticks": 110,
+                "wall_ticks": 170,
+            }),
+        ])
+        pair = summary["scheduler_pair_models"]["pairs"]["cpu|pi_dma"]
+        self.assertEqual(pair["evidence_status"], "physical_measured")
+        self.assertEqual(
+            pair["policy"], "conservative_serialize_partial_overlap_unmodeled"
+        )
+        self.assertNotIn("duration_multiplier_estimate", pair)
+
     def test_contention_summary_pairs_complete_physical_levels_without_applying_policy(self):
         def record(tag, mode, measurements, *, level=1):
             return {
