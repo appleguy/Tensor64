@@ -33,6 +33,7 @@ IMPLEMENTED_CONTRACTS = frozenset({
     "recurrent_q14_q15_update",
     "attention_probability_q15_mass",
     "attention_value_int8_staging",
+    "kv_int8_quantization",
 })
 
 
