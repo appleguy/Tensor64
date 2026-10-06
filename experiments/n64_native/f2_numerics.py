@@ -222,3 +222,31 @@ def attention_score_q8_8_from_codes(
     if not -(1 << 15) <= code <= (1 << 15) - 1:
         raise OverflowError("attention Q8.8 score does not fit signed 16 bits")
     return code
+
+
+PROPOSAL_TANH_Q8_8_MIN = -(4 << 8)
+PROPOSAL_TANH_Q8_8_MAX = 4 << 8
+
+
+def proposal_tanh_q14_table() -> tuple[int, ...]:
+    """Return F2 proposal tanh table derived from the doubled sigmoid LUT.
+
+    Inputs are Q8.8 and clipped to [-4, 4], so doubling lands exactly in the
+    existing sigmoid LUT's [-8, 8] domain. Subtracting the Q15 midpoint 16384
+    maps sigmoid(0) exactly to Q14 zero; the result is then clamped to the
+    recurrent proposal/state contract ±16383.
+    """
+    values = []
+    for code in range(PROPOSAL_TANH_Q8_8_MIN, PROPOSAL_TANH_Q8_8_MAX + 1):
+        sigmoid_code = sigmoid_q15_from_q8_8(2 * code)
+        values.append(min(16383, max(-16383, sigmoid_code - 16384)))
+    return tuple(values)
+
+
+_PROPOSAL_TANH_Q14 = proposal_tanh_q14_table()
+
+
+def proposal_tanh_q14_from_q8_8(logit: int) -> int:
+    """Clamp one Q8.8 proposal logit to [-4,4] and return signed Q14 tanh."""
+    clipped = min(PROPOSAL_TANH_Q8_8_MAX, max(PROPOSAL_TANH_Q8_8_MIN, logit))
+    return _PROPOSAL_TANH_Q14[clipped - PROPOSAL_TANH_Q8_8_MIN]
