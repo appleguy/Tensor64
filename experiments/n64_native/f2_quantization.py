@@ -113,3 +113,16 @@ def offset_binary_dot(
         raise ValueError("offset-binary code is outside the codebook")
     unsigned_dot = sum(code * value for code, value in zip(codes, activations))
     return unsigned_dot - offset * sum(activations)
+
+
+def quantize_kv_int8(value: float, mantissa: int, exponent: int) -> int:
+    """Quantize one K/V value using supplied Q15-mantissa scale metadata."""
+    scale = row_scale_from_q15(mantissa, exponent)
+    code = _round_float_ties_positive(value / scale)
+    return min(127, max(-127, code))
+
+
+def dequantize_kv_int8(code: int, mantissa: int, exponent: int) -> float:
+    if not isinstance(code, int) or isinstance(code, bool) or not -127 <= code <= 127:
+        raise ValueError("KV code must be a signed INT8 code in [-127, 127]")
+    return code * row_scale_from_q15(mantissa, exponent)
