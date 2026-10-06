@@ -14,6 +14,15 @@
 #ifndef T64_MODEL_COST_PRIMITIVES
 #define T64_MODEL_COST_PRIMITIVES 0
 #endif
+#ifndef T64_COST_PRIMITIVE_SCOPE
+#define T64_COST_PRIMITIVE_SCOPE 0
+#endif
+#define T64_COST_SCOPE_ALL 0
+#define T64_COST_SCOPE_PI_SMALL 1
+#define T64_COST_SCOPE_PI_LARGE 2
+#define T64_COST_SCOPE_SP_IN 3
+#define T64_COST_SCOPE_SP_OUT 4
+#define T64_COST_SCOPE_CPU_RSP 5
 #ifndef T64_COST_KERNEL_ID
 #define T64_COST_KERNEL_ID "t64:kernel:v1:000000000000000000000000"
 #endif
@@ -1638,8 +1647,22 @@ static bool benchmark_pi_sp_contention(void)
 }
 
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_COST_PRIMITIVES
+static const char *t64_cost_primitive_scope_name(void)
+{
+    switch (T64_COST_PRIMITIVE_SCOPE) {
+        case T64_COST_SCOPE_ALL: return "all";
+        case T64_COST_SCOPE_PI_SMALL: return "pi_small";
+        case T64_COST_SCOPE_PI_LARGE: return "pi_large";
+        case T64_COST_SCOPE_SP_IN: return "sp_in";
+        case T64_COST_SCOPE_SP_OUT: return "sp_out";
+        case T64_COST_SCOPE_CPU_RSP: return "cpu_rsp";
+        default: return "invalid";
+    }
+}
+
 #define T64_COST_SAMPLES 3u
 #define T64_COST_MAX_ROWS 64u
+#define T64_COST_MAX_GEMV_ROWS 768u
 #define T64_COST_FALCON_ROWS 768u
 #define T64_COST_MAX_GROUPS 8u
 #define T64_COST_MAX_SLOTS 64u
@@ -1833,13 +1856,27 @@ static bool benchmark_cost_primitives(void)
     static const uint32_t sp_slot_sizes[] = {1u, 2u, 4u, 8u, 16u, 32u, 64u};
     static const uint32_t sp_rdram_mod16[] = {0u, 8u};
     static const uint32_t quant_sizes[] = {64u, 256u, 512u};
-    static const uint32_t row_sizes[] = {32u, 64u};
+    static const uint32_t row_sizes[] = {32u, 64u, 128u, 256u, 768u};
     static const float quant_source[256] = {
         0.125f, -0.25f, 0.375f, -0.5f, 0.625f, -0.75f, 0.875f, -1.0f,
         0.1875f, -0.3125f, 0.4375f, -0.5625f, 0.6875f, -0.8125f, 0.9375f, -1.0625f,
     };
     bool ok = true;
+    const bool run_pi =
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_ALL ||
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_PI_SMALL ||
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_PI_LARGE;
+    const bool run_cpu_rsp =
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_ALL ||
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_CPU_RSP;
+    const bool run_sp_in =
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_ALL ||
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_SP_IN;
+    const bool run_sp_out =
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_ALL ||
+        T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_SP_OUT;
 
+    if (run_pi) {
     int dfs_status = dfs_init(DFS_DEFAULT_LOCATION);
     uint32_t pi_base = dfs_status == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
     int pi_asset_size = dfs_status == DFS_ESUCCESS ? dfs_rom_size("pi_blob.bin") : 0;
@@ -1861,6 +1898,12 @@ static bool benchmark_cost_primitives(void)
     } else {
         for (uint32_t size_index = 0; size_index < pi_size_count; ++size_index) {
             uint32_t bytes = pi_sizes[size_index];
+            if (T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_PI_SMALL &&
+                    bytes > 2048u)
+                continue;
+            if (T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_PI_LARGE &&
+                    bytes <= 2048u)
+                continue;
             t64_cost_pi_reference_non_crossing_64k(
                 pi_reference, pi_base, bytes);
             for (uint32_t align_index = 0;
@@ -1878,13 +1921,21 @@ static bool benchmark_cost_primitives(void)
             }
         }
     }
+    free_uncached(pi_reference);
+    free_uncached(pi_allocation);
+    }
 
+    float *source = NULL;
+    int16_t *quantized = NULL;
+    int32_t *group_sums = NULL;
+    float *activation_scale_slot = NULL;
+    if (run_cpu_rsp) {
     /* Match the default Falcon runtime ownership: FP32 source/group sums are
      * cached CPU memory, while the RSP-consumed activation codes are uncached. */
-    float *source = memalign(16u, sizeof(float) * 512u);
-    int16_t *quantized = malloc_uncached(sizeof(int16_t) * 512u);
-    int32_t *group_sums = memalign(16u, sizeof(int32_t) * 8u);
-    float *activation_scale_slot = memalign(16u, sizeof(float));
+    source = memalign(16u, sizeof(float) * 512u);
+    quantized = malloc_uncached(sizeof(int16_t) * 512u);
+    group_sums = memalign(16u, sizeof(int32_t) * 8u);
+    activation_scale_slot = memalign(16u, sizeof(float));
     if (!source || !quantized || !group_sums || !activation_scale_slot) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_ACTIVATION_QUANTIZATION,"
@@ -1930,7 +1981,9 @@ static bool benchmark_cost_primitives(void)
             }
         }
     }
+    }
 
+    if (run_sp_in || run_sp_out) {
     const uint32_t dma_allocation_bytes =
         sizeof(vec_slot_t) * T64_COST_MAX_SLOTS + 16u;
     uint8_t *dma_source_allocation = malloc_uncached(dma_allocation_bytes);
@@ -1947,6 +2000,10 @@ static bool benchmark_cost_primitives(void)
         uintptr_t destination_aligned =
             ((uintptr_t)dma_destination_allocation + 15u) & ~(uintptr_t)15u;
         for (uint32_t event_index = 0; event_index < 3u; ++event_index) {
+            if (event_index < 2u && !run_sp_in)
+                continue;
+            if (event_index == 2u && !run_sp_out)
+                continue;
             const char *event_kind = event_index == 0u ?
                 "SP_DMA_ACTIVATION_TO_DMEM" : (event_index == 1u ?
                 "SP_DMA_WEIGHT_TO_DMEM" : "SP_DMA_GROUP_DOT_TO_RDRAM");
@@ -2005,8 +2062,10 @@ static bool benchmark_cost_primitives(void)
     }
     free_uncached(dma_source_allocation);
     free_uncached(dma_destination_allocation);
+    }
 
-    uint32_t rows_max = T64_COST_MAX_ROWS;
+    if (run_cpu_rsp) {
+    uint32_t rows_max = T64_COST_MAX_GEMV_ROWS;
     uint8_t *weights = malloc_uncached(rows_max * 32u);
     int16_t *activation = malloc_uncached(sizeof(int16_t) * 64u);
     /* gemv_i4v writes split lo/hi int32 planes: 4 output bytes per row. */
@@ -2021,7 +2080,8 @@ static bool benchmark_cost_primitives(void)
         gemv_i4v_init();
         for (uint32_t i = 0; i < 64u; ++i)
             activation[i] = (int16_t)((int32_t)(i * 29u % 255u) - 127);
-        for (uint32_t size_index = 0; size_index < 2u; ++size_index) {
+        for (uint32_t size_index = 0;
+                size_index < sizeof(row_sizes) / sizeof(row_sizes[0]); ++size_index) {
             uint32_t rows = row_sizes[size_index];
             uint32_t bytes = rows * 32u;
             uint32_t output_bytes = rows * sizeof(uint32_t);
@@ -2097,8 +2157,8 @@ static bool benchmark_cost_primitives(void)
         16u, sizeof(int32_t) * falcon_groups);
     float *epilogue_output = memalign(16u, sizeof(float) * falcon_rows);
     float *epilogue_reference = memalign(16u, sizeof(float) * falcon_rows);
-    if (!epilogue_dots || !epilogue_meta || !epilogue_group_sums
-            || !epilogue_output || !epilogue_reference) {
+    if (!activation_scale_slot || !epilogue_dots || !epilogue_meta ||
+            !epilogue_group_sums || !epilogue_output || !epilogue_reference) {
         t64_hwtelemetry_logf(
             "T64BENCH,COST_PRIMITIVE_SETUP,event=CPU_AFFINE_EPILOGUE,"
             "status=allocation_failed,rows=%u,groups=%u\n",
@@ -2197,8 +2257,6 @@ static bool benchmark_cost_primitives(void)
     free(epilogue_output);
     free(epilogue_reference);
 
-    free_uncached(pi_reference);
-    free_uncached(pi_allocation);
     free(source);
     free_uncached(quantized);
     free(group_sums);
@@ -2206,6 +2264,7 @@ static bool benchmark_cost_primitives(void)
     free_uncached(weights);
     free_uncached(activation);
     free(output);
+    }
     t64_hwtelemetry_logf("STATUS,cost_primitives,%s\n", ok ? "passed" : "incomplete");
     t64_hwtelemetry_logf("T64BENCH,COST_PRIMITIVES_DONE,%d\n", ok ? 1 : 0);
     return ok;
@@ -2750,10 +2809,10 @@ int main(void)
         vec_init();
         t64_hwtelemetry_logf(
             "META,schema=17,kind=cost_primitives,cost_primitive_revision=4,"
-            "resource_overlap=0,ticks_per_second=%" PRIu32
+            "cost_primitive_scope=%s,resource_overlap=0,ticks_per_second=%" PRIu32
             ",rdram_bytes=%d,compiler=%s,rsp_kernel_id=%s\n",
-            (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__,
-            T64_COST_KERNEL_ID);
+            t64_cost_primitive_scope_name(), (uint32_t)TICKS_PER_SECOND,
+            get_memory_size(), __VERSION__, T64_COST_KERNEL_ID);
         bool cost_ok = benchmark_cost_primitives();
         debugf("T64BENCH,DONE\n");
         t64_hwtelemetry_flush(cost_ok);

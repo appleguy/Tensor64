@@ -222,6 +222,7 @@ def parse_payload(payload: bytes, marker: int):
     overlap_revision = 1
     cost_primitive_samples = {kind: [] for kind in COST_PRIMITIVE_SEMANTICS}
     cost_primitive_revision = None
+    cost_primitive_scope = "all"
     cost_primitive_verifications = []
     pi_rdram_edge_cases = 0
     pi_rdram_edge_failures = 0
@@ -303,6 +304,19 @@ def parse_payload(payload: bytes, marker: int):
                     if cost_primitive_revision not in {None, revision}:
                         raise ValueError("conflicting cost primitive revisions")
                     cost_primitive_revision = revision
+                elif separator and key == "cost_primitive_scope":
+                    allowed_scopes = {
+                        "all", "pi_small", "pi_large", "sp_in", "sp_out",
+                        "cpu_rsp",
+                    }
+                    if value not in allowed_scopes:
+                        raise ValueError(
+                            f"unsupported cost primitive scope {value!r} "
+                            f"at line {line_number}"
+                        )
+                    if cost_primitive_scope not in {"all", value}:
+                        raise ValueError("conflicting cost primitive scopes")
+                    cost_primitive_scope = value
                 elif separator and (
                     key.startswith("dom1_")
                     or key.startswith("ri_")
@@ -1113,15 +1127,56 @@ def parse_payload(payload: bytes, marker: int):
                 raise ValueError(
                     f"unsupported schema-17 cost primitive revision {revision}"
                 )
-            expected_pi_features = (
-                {
-                    8, 16, 32, 64, 128, 256, 512, 1024, 2048,
-                    16 * 1024, 64 * 1024, 221184, 256 * 1024,
+            if revision < 4 and cost_primitive_scope != "all":
+                raise ValueError(
+                    "cost primitive scopes require schema-17 revision 4"
+                )
+            scoped_events = {
+                "all": set(COST_PRIMITIVE_SEMANTICS),
+                "pi_small": {"PI_SLAB_FETCH"},
+                "pi_large": {"PI_SLAB_FETCH"},
+                "sp_in": {
+                    "SP_DMA_ACTIVATION_TO_DMEM",
+                    "SP_DMA_WEIGHT_TO_DMEM",
+                },
+                "sp_out": {"SP_DMA_GROUP_DOT_TO_RDRAM"},
+                "cpu_rsp": {
+                    "CPU_ACTIVATION_QUANTIZATION",
+                    "RSP_GEMV_CHUNK",
+                    "CPU_RSP_WAIT_AND_INVALIDATE",
+                    "CPU_AFFINE_EPILOGUE",
+                },
+            }
+            expected_event_kinds = scoped_events[cost_primitive_scope]
+            all_revision4_pi_features = {
+                8, 16, 32, 64, 128, 256, 512, 1024, 2048,
+                16 * 1024, 64 * 1024, 221184, 256 * 1024,
+            }
+            if revision >= 4 and cost_primitive_scope == "pi_small":
+                expected_pi_features = {
+                    value for value in all_revision4_pi_features if value <= 2048
                 }
-                if revision >= 4
-                else {1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024}
-            )
+            elif revision >= 4 and cost_primitive_scope == "pi_large":
+                expected_pi_features = {
+                    value for value in all_revision4_pi_features if value > 2048
+                }
+            else:
+                expected_pi_features = (
+                    all_revision4_pi_features
+                    if revision >= 4
+                    else {
+                        1024, 2048, 16 * 1024, 64 * 1024, 221184,
+                        256 * 1024,
+                    }
+                )
             for event_kind, samples in cost_primitive_samples.items():
+                if event_kind not in expected_event_kinds:
+                    if samples:
+                        raise ValueError(
+                            f"schema-17 scope {cost_primitive_scope} contains "
+                            f"unexpected {event_kind} samples"
+                        )
+                    continue
                 feature_counts = {}
                 samples_by_feature = {}
                 samples_by_feature_alignment = {}
@@ -1195,10 +1250,13 @@ def parse_payload(payload: bytes, marker: int):
                         "SP_DMA_ACTIVATION_TO_DMEM": {128, 512},
                         "SP_DMA_WEIGHT_TO_DMEM": {256, 512, 1024},
                         "SP_DMA_GROUP_DOT_TO_RDRAM": {128, 512},
-                        "RSP_GEMV_CHUNK": {2048, 4096},
+                        "RSP_GEMV_CHUNK": (
+                            {2048, 4096, 8192, 16384, 49152}
+                            if revision >= 4 else {2048, 4096}
+                        ),
                         "CPU_RSP_WAIT_AND_INVALIDATE": (
-                            {128, 256, 24576} if revision >= 4
-                            else {64, 128, 24576}
+                            {128, 256, 512, 1024, 3072, 24576}
+                            if revision >= 4 else {64, 128, 24576}
                         ),
                         "CPU_AFFINE_EPILOGUE": (
                             {388, 772, 52256}
@@ -1238,7 +1296,7 @@ def parse_payload(payload: bytes, marker: int):
                         f"complete schema-17 capture has duplicate/missing sample IDs for {event_kind}"
                     )
 
-            if revision >= 2:
+            if revision >= 2 and "PI_SLAB_FETCH" in expected_event_kinds:
                 expected_verify_pairs = {
                     (feature_value, sample, alignment)
                     for feature_value in expected_pi_features
@@ -1291,6 +1349,11 @@ def parse_payload(payload: bytes, marker: int):
                         "64 KiB-safe PI chunk counts: "
                         f"{invalid_chunk_counts}"
                     )
+            elif revision >= 2 and cost_primitive_verifications:
+                raise ValueError(
+                    f"schema-17 scope {cost_primitive_scope} must not contain "
+                    "PI_SLAB_FETCH verification rows"
+                )
             elif cost_primitive_verifications:
                 raise ValueError(
                     "schema-17 revision-1 capture must not contain revision-2 "

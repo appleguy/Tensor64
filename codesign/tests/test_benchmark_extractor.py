@@ -23,6 +23,7 @@ def schema17_payload(
     cost_primitive_revision2: bool = False,
     cost_primitive_revision3: bool = False,
     cost_primitive_revision4: bool = False,
+    cost_primitive_scope: str = "all",
     fail_pi_verification: bool = False,
     unchunked_pi_verification: bool = False,
 ) -> bytes:
@@ -34,10 +35,14 @@ def schema17_payload(
             else (",cost_primitive_revision=2" if cost_primitive_revision2 else "")
         )
     )
+    scope_field = (
+        f",cost_primitive_scope={cost_primitive_scope}"
+        if cost_primitive_revision4 else ""
+    )
     rows = [
         (
             f"META,schema=17,kind=co_design_calibration,"
-            f"resource_overlap={overlap_flag}{revision_field}"
+            f"resource_overlap={overlap_flag}{revision_field}{scope_field}"
         ),
         (
             "META,hardware_profile_capture="
@@ -57,9 +62,29 @@ def schema17_payload(
         ),
         "STATUS,cost_primitives,passed",
     ]
+    scope_events = {
+        "all": set(EXTRACTOR.COST_PRIMITIVE_SEMANTICS),
+        "pi_small": {"PI_SLAB_FETCH"},
+        "pi_large": {"PI_SLAB_FETCH"},
+        "sp_in": {
+            "SP_DMA_ACTIVATION_TO_DMEM",
+            "SP_DMA_WEIGHT_TO_DMEM",
+        },
+        "sp_out": {"SP_DMA_GROUP_DOT_TO_RDRAM"},
+        "cpu_rsp": {
+            "CPU_ACTIVATION_QUANTIZATION",
+            "RSP_GEMV_CHUNK",
+            "CPU_RSP_WAIT_AND_INVALIDATE",
+            "CPU_AFFINE_EPILOGUE",
+        },
+    }
+    if cost_primitive_scope not in scope_events:
+        raise ValueError(f"unsupported test scope {cost_primitive_scope!r}")
     for event_kind, (feature_kind, duration_semantics) in (
         EXTRACTOR.COST_PRIMITIVE_SEMANTICS.items()
     ):
+        if cost_primitive_revision4 and event_kind not in scope_events[cost_primitive_scope]:
+            continue
         if cost_primitive_revision3 or cost_primitive_revision4:
             feature_values = {
                 "PI_SLAB_FETCH": (
@@ -81,9 +106,13 @@ def schema17_payload(
                     (32, 64, 128, 256, 512, 1024, 2048)
                     if cost_primitive_revision4 else (128, 512)
                 ),
-                "RSP_GEMV_CHUNK": (2048, 4096),
+                "RSP_GEMV_CHUNK": (
+                    (2048, 4096, 8192, 16384, 49152)
+                    if cost_primitive_revision4
+                    else (2048, 4096)
+                ),
                 "CPU_RSP_WAIT_AND_INVALIDATE": (
-                    (128, 256, 24576)
+                    (128, 256, 512, 1024, 3072, 24576)
                     if cost_primitive_revision4
                     else (64, 128, 24576)
                 ),
@@ -99,6 +128,15 @@ def schema17_payload(
                 if cost_primitive_revision2 and event_kind == "PI_SLAB_FETCH"
                 else (1024, 2048)
             )
+        if cost_primitive_revision4 and event_kind == "PI_SLAB_FETCH":
+            if cost_primitive_scope == "pi_small":
+                feature_values = tuple(
+                    value for value in feature_values if value <= 2048
+                )
+            elif cost_primitive_scope == "pi_large":
+                feature_values = tuple(
+                    value for value in feature_values if value > 2048
+                )
         for feature_index, feature_value in enumerate(feature_values):
             alignments = (0, 8) if (
                 cost_primitive_revision4
@@ -693,7 +731,7 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
             schema17_payload(cost_primitive_revision4=True), EXTRACTOR.DONE
         )
         self.assertEqual(schema, 17)
-        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 237)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 255)
         self.assertIn("work_boundary=gemv_command_including_internal_sp_dma", text)
         self.assertNotIn("work_boundary=pending_rsp_wait_plus_invalidate", text)
         self.assertIn("work_boundary=drained_rsp_wait_plus_invalidate", text)
@@ -704,6 +742,41 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
         self.assertIn("rdram_mod_16=8,rsp_dmem_mod_16=0", text)
         self.assertIn("feature_value=388", text)
         self.assertIn("feature_value=772", text)
+
+    def test_cost_primitive_revision4_scopes_validate_exact_partitions(self):
+        expected = {
+            "pi_small": (54, 54),
+            "pi_large": (24, 24),
+            "sp_in": (84, 0),
+            "sp_out": (42, 0),
+            "cpu_rsp": (51, 0),
+        }
+        for scope, (cost_rows, verify_rows) in expected.items():
+            with self.subTest(scope=scope):
+                text, schema = EXTRACTOR.parse_payload(
+                    schema17_payload(
+                        cost_primitive_revision4=True,
+                        cost_primitive_scope=scope,
+                    ),
+                    EXTRACTOR.DONE,
+                )
+                self.assertEqual(schema, 17)
+                self.assertEqual(
+                    text.count("T64BENCH,COST_PRIMITIVE,"), cost_rows
+                )
+                self.assertEqual(
+                    text.count("T64BENCH,COST_PRIMITIVE_VERIFY,"), verify_rows
+                )
+                self.assertIn(f"cost_primitive_scope={scope}", text)
+
+    def test_cost_primitive_revision4_rejects_unknown_scope(self):
+        payload = schema17_payload(cost_primitive_revision4=True).replace(
+            b"cost_primitive_scope=all",
+            b"cost_primitive_scope=bogus",
+            1,
+        )
+        with self.assertRaisesRegex(ValueError, "unsupported cost primitive scope"):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
 
     def test_cost_primitive_revision4_rejects_invalid_pi_alignment(self):
         payload = schema17_payload(cost_primitive_revision4=True).replace(
