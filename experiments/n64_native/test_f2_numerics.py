@@ -5,7 +5,11 @@ import unittest
 from f2_numerics import (
     INT16_MAX,
     INT16_MIN,
+    dequantize_q14,
     normalize_q15_probability_mass,
+    quantize_q14_bounded,
+    quantize_q8_8_logit,
+    recurrent_update_float_contract,
     recurrent_update_q14_q15,
     round_div_ties_positive,
     saturate_int16,
@@ -55,6 +59,16 @@ class F2NumericsTests(unittest.TestCase):
         probs = normalize_q15_probability_mass((1, 1, 1))
         self.assertEqual(sum(probs), 32767)
         self.assertEqual(probs, (10923, 10922, 10922))
+
+
+    def test_recurrent_float_contract_quantizes_every_input(self):
+        self.assertEqual(quantize_q14_bounded(1.0), 16383)
+        self.assertEqual(quantize_q14_bounded(-1.0), -16383)
+        self.assertEqual(dequantize_q14(8192), 0.5)
+        self.assertEqual(quantize_q8_8_logit(9.0), 2048)
+        self.assertEqual(quantize_q8_8_logit(-9.0), -2048)
+        result = recurrent_update_float_contract(0.5, -0.25, 0.0)
+        self.assertAlmostEqual(result, 0.125)
 
     def test_recurrent_gate_bounds(self):
         with self.assertRaisesRegex(ValueError, "gate"):

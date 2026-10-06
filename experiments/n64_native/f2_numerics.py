@@ -81,3 +81,36 @@ def normalize_q15_probability_mass(exp_values: tuple[int, ...]) -> tuple[int, ..
     max_index = max(range(len(exp_values)), key=exp_values.__getitem__)
     probabilities[max_index] += residual
     return tuple(probabilities)
+
+
+def quantize_q14_bounded(value: float) -> int:
+    """Quantize a bounded recurrent value to the F2 signed Q14 code range."""
+    import math
+
+    code = int(math.floor(value * (1 << 14) + 0.5))
+    return min(16383, max(-16383, code))
+
+
+def dequantize_q14(code: int) -> float:
+    if not -16383 <= code <= 16383:
+        raise ValueError("Q14 recurrent code must be in [-16383, 16383]")
+    return code / float(1 << 14)
+
+
+def quantize_q8_8_logit(value: float) -> int:
+    """Quantize and clamp a gate logit for the exact sigmoid lookup table."""
+    import math
+
+    code = int(math.floor(value * 256.0 + 0.5))
+    return min(SIGMOID_Q8_8_MAX, max(SIGMOID_Q8_8_MIN, code))
+
+
+def recurrent_update_float_contract(
+    state: float, candidate: float, update_logit: float
+) -> float:
+    """Apply one F2 recurrent step through the target integer contract."""
+    state_code = quantize_q14_bounded(state)
+    candidate_code = quantize_q14_bounded(candidate)
+    gate_code = sigmoid_q15_from_q8_8(quantize_q8_8_logit(update_logit))
+    updated = recurrent_update_q14_q15(state_code, candidate_code, gate_code)
+    return dequantize_q14(updated)
