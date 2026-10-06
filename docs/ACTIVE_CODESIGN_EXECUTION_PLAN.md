@@ -17,7 +17,7 @@
 
 ## Current checkpoint
 
-At plan creation, `main` is at **8f395c2** (`codesign: preserve PI destination alignment`).
+At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest checkpoint from this lane is **a013e6c** (`codesign: add whole-model candidate manifests`), based on **185a254** (`bench: add PI size alignment grid`). U01 remains active in another lane with dirty `benchmarks/n64/Makefile`, `bench.c`, extractor, and extractor-test changes; a rev4 physical capture attempt exists under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/`, but U02 is not complete until that evidence is validated-complete and retained with final provenance.
 
 Already-landed foundations relevant to the remaining work include:
 
@@ -129,8 +129,8 @@ Check:
 **Done when:** a reproducible rev4 calibration artifact exists with explicit completeness/incompleteness and a comparison report against rev3.
 
 ### U04 — Build a true compute-only RSP characterization probe
-**Status:** READY and independent of U01 files.
-**Dependencies:** none for software preparation.
+**Status:** TEMPORARILY COLLISION-BLOCKED while U01 owns the N64 benchmark/build surface (`Makefile` + `bench.c`). Resume as soon as that lane checkpoints or releases those files.
+**Dependencies:** none for software preparation; current blocker is file ownership, not a technical dependency.
 **Goal:** isolate `rsp_vector_dot_compute_only` timing across useful tile/tail shapes without internal SP-DMA work.
 
 Important: the currently expanded `RSP_GEMV_CHUNK` rev4 evidence still uses the composite `gemv_command_including_internal_sp_dma` boundary unless U01 changes it. Larger composite samples are useful hardware characterization but do not satisfy the plan's compute-only RSP primitive.
@@ -229,7 +229,7 @@ Track at least ranking usefulness and absolute-error gates described in the arch
 **Done when:** residual report identifies whether the simulator is ready to prune candidates and what, if anything, requires another calibrated primitive/model refinement.
 
 ### U20 — Define whole-model candidate manifest v1
-**Status:** READY; highest-priority independent software unit once U01 files are left alone.
+**Status:** DONE 2026-10-06 in `a013e6c`.
 **Dependencies:** none; builds on `bebbb7c` roofline semantics.
 **Goal:** define a compact architecture/model manifest that composes semantic operations into a token execution without pretending each current projection plan is a whole token.
 
@@ -247,8 +247,10 @@ The manifest should carry:
 
 **Done when:** schema/validator/tests exist and token-normalized aggregation is mechanical rather than handwritten.
 
+Implemented shape: `model_candidate_manifest.schema.json` plus `model_candidate.py` now provide deterministic model-candidate IDs, mapped-vs-shape-only operation bindings, explicit per-token operation multiplicity, unique weight-set residency/load policy, state growth, and mechanically derived cartridge/memory accounting. Plan/roofline bindings and training metadata do not perturb model-candidate identity.
+
 ### U21 — Aggregate whole-model resource/token rooflines
-**Status:** BLOCKED on U20.
+**Status:** READY; U20 is landed in `a013e6c`.
 **Dependencies:** U20.
 **Goal:** extend the timing-free per-plan roofline into honest whole-model totals.
 
