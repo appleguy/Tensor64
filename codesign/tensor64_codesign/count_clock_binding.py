@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,24 @@ from .manifests import load_json, validate_resource_manifest
 
 class CountClockBindingError(ValueError):
     """Raised when a Count calibration cannot safely bind to a hardware profile."""
+
+
+# Nintendo's RI definition aliases RI_REFRESH as RI_COUNT and documents bit 16
+# as the current refresh bank. That bit can legitimately differ between two
+# otherwise identical runtime captures. Preserve the raw values in provenance,
+# but mask only this dynamic bit when comparing stable RDRAM configuration
+# across captures. All other RI_REFRESH bits remain identity-bearing.
+_RI_REFRESH_DYNAMIC_REFRESH_BANK_MASK = 1 << 16
+
+
+def _canonical_rdram_identity(registers: Any) -> dict[str, Any]:
+    if not isinstance(registers, dict):
+        return {}
+    canonical = copy.deepcopy(registers)
+    refresh = canonical.get("refresh")
+    if isinstance(refresh, int) and not isinstance(refresh, bool):
+        canonical["refresh"] = refresh & ~_RI_REFRESH_DYNAMIC_REFRESH_BANK_MASK
+    return canonical
 
 
 def _require_calibration_id(value: Any) -> str:
@@ -65,8 +84,14 @@ def bind_count_clock(
         raise CountClockBindingError("Count calibration CPU identity does not match resource profile")
     if identity.get("pi_registers") != hardware["pi_profile"].get("registers"):
         raise CountClockBindingError("Count calibration PI registers do not match resource profile")
-    if identity.get("rdram_registers") != hardware["rdram_profile"].get("registers"):
-        raise CountClockBindingError("Count calibration RDRAM registers do not match resource profile")
+    calibration_rdram = identity.get("rdram_registers")
+    resource_rdram = hardware["rdram_profile"].get("registers")
+    if _canonical_rdram_identity(calibration_rdram) != _canonical_rdram_identity(
+        resource_rdram
+    ):
+        raise CountClockBindingError(
+            "Count calibration RDRAM registers do not match resource profile"
+        )
 
     count_provenance = capture.get("count_clock_provenance")
     if not isinstance(count_provenance, dict):
@@ -117,6 +142,10 @@ def bind_count_clock(
         "ticks_per_second_lower_bound": lower,
         "ticks_per_second_upper_bound": upper,
         "identity_telemetry_sha256": telemetry_sha,
+        "rdram_identity_normalization": {
+            "ri_refresh_dynamic_mask": _RI_REFRESH_DYNAMIC_REFRESH_BANK_MASK,
+            "reason": "RI_REFRESH bit 16 is the live refresh-bank state",
+        },
     }
 
 
