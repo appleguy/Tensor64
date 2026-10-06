@@ -13,10 +13,13 @@ import math
 import mlx.core as mx
 
 from f2_numerics import (
+    PROPOSAL_TANH_Q8_8_MAX,
+    PROPOSAL_TANH_Q8_8_MIN,
     SIGMOID_Q8_8_MAX,
     SIGMOID_Q8_8_MIN,
     SOFTMAX_EXP_Q8_8_MAX,
     SOFTMAX_EXP_Q8_8_MIN,
+    proposal_tanh_q14_table,
     sigmoid_q15_table,
     softmax_exp_q15_table,
 )
@@ -103,6 +106,20 @@ def fake_quantize_sigmoid_q15(logits: mx.array) -> mx.array:
     quantized = q15_codes.astype(logits.dtype) / 32767.0
     return _ste(mx.sigmoid(logits), quantized)
 
+
+
+
+def fake_quantize_proposal_tanh_q14(logits: mx.array) -> mx.array:
+    """Use exact Q8.8→Q14 proposal tanh LUT forward with tanh gradients."""
+    logit_codes = mx.floor(logits * 256.0 + 0.5)
+    logit_codes = mx.clip(
+        logit_codes, PROPOSAL_TANH_Q8_8_MIN, PROPOSAL_TANH_Q8_8_MAX
+    )
+    table = mx.array(proposal_tanh_q14_table(), dtype=mx.int32)
+    indices = logit_codes.astype(mx.int32) - PROPOSAL_TANH_Q8_8_MIN
+    q14_codes = table[indices]
+    quantized = q14_codes.astype(logits.dtype) / 16384.0
+    return _ste(mx.tanh(logits), quantized)
 
 def fake_quantize_recurrent_update(
     state: mx.array, proposal: mx.array, update_logit: mx.array

@@ -8,6 +8,7 @@ import mlx.core as mx
 from f2_fake_quant import (
     fake_quantize_activation,
     fake_quantize_kv_int8,
+    fake_quantize_proposal_tanh_q14,
     fake_quantize_recurrent_update,
     fake_quantize_residual_add,
     fake_quantize_sigmoid_q15,
@@ -17,6 +18,7 @@ from f2_fake_quant import (
 )
 from f2_numerics import (
     quantize_q8_8_logit,
+    proposal_tanh_q14_from_q8_8,
     quantize_q14_bounded,
     recurrent_update_float_contract,
     residual_add_activation_codes,
@@ -165,6 +167,30 @@ class F2FakeQuantTests(unittest.TestCase):
         grad = mx.grad(objective)(mx.array([0.1, 0.2], dtype=mx.float32))
         mx.eval(grad)
         self.assertEqual(grad.tolist(), [1.0, 1.0])
+
+
+
+    def test_proposal_tanh_forward_matches_integer_oracle(self):
+        values = (-5.0, -1.0, 0.0, 1.0, 5.0)
+        logits = mx.array(values, dtype=mx.float32)
+        actual = fake_quantize_proposal_tanh_q14(logits)
+        mx.eval(actual)
+        expected = [
+            proposal_tanh_q14_from_q8_8(
+                min(4 << 8, max(-(4 << 8), int(math.floor(value * 256.0 + 0.5))))
+            ) / 16384.0
+            for value in values
+        ]
+        for got, want in zip(actual.tolist(), expected, strict=True):
+            self.assertAlmostEqual(got, want, places=7)
+
+    def test_proposal_tanh_ste_uses_smooth_tanh_gradient(self):
+        def objective(value):
+            return mx.sum(fake_quantize_proposal_tanh_q14(value))
+
+        grad = mx.grad(objective)(mx.array([0.0], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertAlmostEqual(grad.item(), 1.0, places=7)
 
     def test_recurrent_update_forward_matches_integer_oracle(self):
         states = (0.5, -0.25, 0.0)
