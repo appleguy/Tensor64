@@ -6,6 +6,7 @@ import mlx.core as mx
 
 from f2_dense_quant import (
     fake_quantize_activation_observed,
+    fake_quantize_rmsnorm_observed,
     fake_quantized_linear_observed,
     fake_quantize_weight_matrix_observed,
 )
@@ -33,6 +34,35 @@ class F2DenseQuantTests(unittest.TestCase):
         self.assertEqual(grad.tolist(), [[1.0, 1.0]])
 
 
+
+
+
+    def test_observed_rmsnorm_matches_explicit_contract_fixture(self):
+        x = mx.array([[1.0, -1.0]], dtype=mx.float32)
+        gamma = mx.array([1.0, 1.0], dtype=mx.float32)
+        actual = fake_quantize_rmsnorm_observed(x, gamma)
+        mx.eval(actual)
+        self.assertEqual(actual.tolist(), [[1.0, -1.0]])
+
+    def test_observed_rmsnorm_quantizes_gamma_q13(self):
+        x = mx.array([[1.0, -1.0]], dtype=mx.float32)
+        gamma = mx.array([1.0 + 1.0 / 16384.0, 1.0], dtype=mx.float32)
+        actual = fake_quantize_rmsnorm_observed(x, gamma)
+        baseline = fake_quantize_rmsnorm_observed(
+            x, mx.array([1.0, 1.0], dtype=mx.float32)
+        )
+        mx.eval(actual, baseline)
+        self.assertEqual(actual.tolist(), baseline.tolist())
+
+    def test_observed_rmsnorm_backpropagates(self):
+        gamma = mx.array([1.0, 1.0], dtype=mx.float32)
+
+        def objective(x):
+            return mx.sum(fake_quantize_rmsnorm_observed(x, gamma))
+
+        grad = mx.grad(objective)(mx.array([[1.0, -0.5]], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertTrue(bool(mx.all(mx.isfinite(grad)).item()))
 
     def test_biasless_linear_identity_fixture(self):
         x = mx.array([[1.0] + [0.0] * 7], dtype=mx.float32)

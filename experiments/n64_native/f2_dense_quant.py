@@ -36,6 +36,42 @@ def fake_quantize_activation_observed(x: mx.array) -> mx.array:
 
 
 
+
+
+def fake_quantize_rmsnorm_observed(
+    x: mx.array,
+    gamma: mx.array,
+    epsilon: float = 1.0e-5,
+) -> mx.array:
+    """Target RMSNorm with observed Q13 gamma and output activation exponent."""
+    if x.ndim < 1 or gamma.ndim != 1 or x.shape[-1] != gamma.shape[0]:
+        raise ValueError("gamma must match the RMSNorm final dimension")
+    if not math.isfinite(epsilon) or epsilon <= 0.0:
+        raise ValueError("epsilon must be finite and positive")
+
+    # Preserve deterministic left-to-right FP32 CPU reduction order.
+    sum_squares = mx.zeros(x.shape[:-1], dtype=mx.float32)
+    for index in range(x.shape[-1]):
+        sample = x[..., index].astype(mx.float32)
+        sum_squares = sum_squares + sample * sample
+    mean_square = sum_squares / float(x.shape[-1])
+    inv_rms = 1.0 / mx.sqrt(mean_square + epsilon)
+
+    gamma_codes = mx.clip(mx.floor(gamma * 8192.0 + 0.5), -(1 << 15), (1 << 15) - 1)
+    quantized_gamma = _ste(gamma, gamma_codes / 8192.0)
+    smooth = x.astype(mx.float32) * inv_rms[..., None] * quantized_gamma
+
+    max_abs = mx.max(mx.abs(smooth), axis=-1, keepdims=True)
+    desired_scale = mx.maximum(
+        max_abs / 8191.0,
+        mx.array(2.0 ** -30, dtype=smooth.dtype),
+    )
+    exponent = mx.ceil(mx.log2(desired_scale))
+    scale = mx.stop_gradient(mx.exp(exponent * math.log(2.0)))
+    codes = mx.clip(mx.floor(smooth / scale + 0.5), -8191, 8191)
+    quantized = codes * scale
+    return _ste(smooth, quantized)
+
 def fake_quantized_linear_observed(
     x: mx.array,
     weight: mx.array,
