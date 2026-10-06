@@ -119,7 +119,7 @@
         "weight_bits",
         "activation_bits",
         "accumulator_bits",
-        "weight_group_size",
+        "weight_scale_policy",
         "weight_format",
         "activation_format"
       ],
@@ -140,7 +140,10 @@
           "maximum": 64
         },
         "weight_group_size": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1
         },
         "weight_format": {
@@ -148,6 +151,10 @@
           "minLength": 1
         },
         "activation_format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "weight_scale_policy": {
           "type": "string",
           "minLength": 1
         }

@@ -55,6 +55,7 @@ def candidate_spec() -> dict:
             "weight_bits": 4,
             "activation_bits": 16,
             "accumulator_bits": 32,
+            "weight_scale_policy": "group_affine",
             "weight_group_size": 64,
             "weight_format": "group_affine_u4",
             "activation_format": "q15_dynamic",
