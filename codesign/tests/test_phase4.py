@@ -868,6 +868,7 @@ class SchedulerTests(unittest.TestCase):
             root = Path(temporary)
             plan_path = root / "plan.json"
             records_path = root / "records.jsonl"
+            records_path_2 = root / "records-2.jsonl"
             output_path = root / "calibration.json"
             plan_path.write_text(json.dumps({
                 "lineage": {
@@ -880,10 +881,15 @@ class SchedulerTests(unittest.TestCase):
                 json.dumps({"tag": "LAYER_ARCHETYPE", "source_kind": "physical"}) + "\n",
                 encoding="utf-8",
             )
+            records_path_2.write_text(
+                json.dumps({"tag": "LAYER_ARCHETYPE", "source_kind": "physical"}) + "\n",
+                encoding="utf-8",
+            )
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(calibration_main([
                     "--plan", str(plan_path),
                     "--records", str(records_path),
+                    "--records", str(records_path_2),
                     "--output", str(output_path),
                 ]), 0)
             artifact = json.loads(output_path.read_text(encoding="utf-8"))
@@ -891,7 +897,7 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(artifact["status"], "incomplete")
         self.assertEqual(artifact["profile_binding_status"], "not_established")
         self.assertEqual(artifact["observations"], [])
-        self.assertEqual(artifact["excluded_evidence"]["tag_counts"], {"LAYER_ARCHETYPE": 1})
+        self.assertEqual(artifact["excluded_evidence"]["tag_counts"], {"LAYER_ARCHETYPE": 2})
 
 
 if __name__ == "__main__":
