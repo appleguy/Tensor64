@@ -271,6 +271,27 @@ def normalize_telemetry_line(line: str, *, source_kind: str) -> NormalizedTeleme
             out["pi_exposed_wait_after_sp_drain_ticks"] = _parse_int(
                 raw["pi_tail_wait_ticks"]
             )
+    elif tag == "CPU_PI_CONTENTION":
+        mode = raw.get("mode")
+        if "cpu_feature_value" in raw:
+            out["cpu_feature_value_configured"] = _parse_int(
+                raw["cpu_feature_value"]
+            )
+        if "pi_bytes" in raw:
+            pi_bytes = _parse_int(raw["pi_bytes"])
+            out["pi_transfer_bytes_configured"] = pi_bytes
+            if mode != "cpu_only":
+                out["pi_bytes_issued"] = pi_bytes
+        if "cpu_ticks" in raw and mode != "pi_only":
+            out["cpu_compute_observed_ticks"] = _parse_int(raw["cpu_ticks"])
+        if "pi_ticks" in raw and mode != "cpu_only":
+            out["pi_issue_to_observed_completion_ticks"] = _parse_int(
+                raw["pi_ticks"]
+            )
+        if "pi_tail_wait_ticks" in raw:
+            out["pi_exposed_wait_after_cpu_ticks"] = _parse_int(
+                raw["pi_tail_wait_ticks"]
+            )
     elif tag == "T64BENCH/COST_PRIMITIVE":
         for source, target in {
             "feature_value": "cost_feature_value",
