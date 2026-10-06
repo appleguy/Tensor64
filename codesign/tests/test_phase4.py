@@ -23,9 +23,9 @@ from tensor64_codesign.chakra_plan import build_chakra_plan
 from tensor64_codesign.ids import stable_id
 from tensor64_codesign.scheduler import (
     SchedulerError,
-    _apply_contention_duration_bounds,
     _contention_calibration_status,
     _schedule_once,
+    _schedule_with_contention_slowdown,
     compare_predictions,
     predict_plan,
 )
@@ -225,25 +225,53 @@ class SchedulerTests(unittest.TestCase):
             "no_physical_pairwise_evidence",
         )
 
-    def test_contention_slowdown_expands_center_and_upper_not_lower_bound(self):
+    def test_contention_slowdown_applies_only_to_actual_overlap_participants(self):
         pairs = {
             "pi_dma|sp_dma": {
                 "resources": ["pi_dma", "sp_dma"],
                 "policy": "physical_concurrent_slowdown",
                 "duration_multiplier_estimate": {
                     "pi_dma": {"numerator": 101, "denominator": 100},
-                    "sp_dma": {"numerator": 1, "denominator": 1},
+                    "sp_dma": {"numerator": 102, "denominator": 100},
                 },
                 "duration_multiplier_upper": {
                     "pi_dma": {"numerator": 103, "denominator": 100},
-                    "sp_dma": {"numerator": 1, "denominator": 1},
+                    "sp_dma": {"numerator": 104, "denominator": 100},
                 },
             }
         }
-        self.assertEqual(
-            _apply_contention_duration_bounds((100, 110, 120), "pi_dma", pairs),
-            (100, 112, 124),
+        overlapping = {
+            "nodes": [
+                _node("pi", 1, "PI_SLAB_FETCH", "pi_dma", 110, group="shared_rdram"),
+                _node("sp", 2, "SP_DMA_WEIGHT_TO_DMEM", "sp_dma", 100, group="shared_rdram"),
+            ]
+        }
+        schedule = _schedule_with_contention_slowdown(
+            overlapping, {"pi": 110, "sp": 100}, pairs,
+            multiplier_field="duration_multiplier_estimate",
         )
+        self.assertEqual(schedule["nodes"]["pi"]["duration_ticks"], 112)
+        self.assertEqual(schedule["nodes"]["sp"]["duration_ticks"], 102)
+        self.assertEqual(
+            schedule["contention_slowdown_plan_node_ids"], ["pi", "sp"]
+        )
+
+        serialized = {
+            "nodes": [
+                _node("pi", 1, "PI_SLAB_FETCH", "pi_dma", 110, group="shared_rdram"),
+                _node(
+                    "sp", 2, "SP_DMA_WEIGHT_TO_DMEM", "sp_dma", 100,
+                    deps=("pi",), group="shared_rdram"
+                ),
+            ]
+        }
+        schedule = _schedule_with_contention_slowdown(
+            serialized, {"pi": 110, "sp": 100}, pairs,
+            multiplier_field="duration_multiplier_estimate",
+        )
+        self.assertEqual(schedule["nodes"]["pi"]["duration_ticks"], 110)
+        self.assertEqual(schedule["nodes"]["sp"]["duration_ticks"], 100)
+        self.assertEqual(schedule["contention_slowdown_plan_node_ids"], [])
 
     def test_only_complete_profile_bound_physical_direct_primitives_are_fit_inputs(self):
         record = {

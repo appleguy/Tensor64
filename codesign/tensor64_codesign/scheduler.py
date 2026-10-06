@@ -199,38 +199,26 @@ def _nodes_conflict(
     )
 
 
-def _apply_contention_duration_bounds(
-    bounds: tuple[int, int, int],
+def _contention_duration_multiplier(
     resource_id: str,
     contention_pairs: dict[str, dict[str, Any]],
-) -> tuple[int, int, int]:
-    estimate_multiplier = Fraction(1, 1)
-    upper_multiplier = Fraction(1, 1)
+    multiplier_field: str,
+) -> Fraction:
+    multiplier = Fraction(1, 1)
     for pair in contention_pairs.values():
         if (
             pair.get("policy") != "physical_concurrent_slowdown"
             or resource_id not in pair.get("resources", [])
         ):
             continue
-        estimate_multiplier = max(
-            estimate_multiplier,
+        multiplier = max(
+            multiplier,
             _ratio_fraction(
-                pair["duration_multiplier_estimate"][resource_id],
-                label=f"{resource_id} estimate contention multiplier",
+                pair[multiplier_field][resource_id],
+                label=f"{resource_id} {multiplier_field}",
             ),
         )
-        upper_multiplier = max(
-            upper_multiplier,
-            _ratio_fraction(
-                pair["duration_multiplier_upper"][resource_id],
-                label=f"{resource_id} upper contention multiplier",
-            ),
-        )
-    return (
-        bounds[0],
-        _ceil_fraction(Fraction(bounds[1]) * estimate_multiplier),
-        _ceil_fraction(Fraction(bounds[2]) * upper_multiplier),
-    )
+    return multiplier
 
 
 def _node_locks(
@@ -389,6 +377,76 @@ def _schedule_once(
     }
 
 
+def _contention_overlap_participants(
+    plan: dict[str, Any],
+    schedule: dict[str, Any],
+    contention_pairs: dict[str, dict[str, Any]],
+) -> set[str]:
+    participants: set[str] = set()
+    nodes = plan["nodes"]
+    for pair in contention_pairs.values():
+        if pair.get("policy") != "physical_concurrent_slowdown":
+            continue
+        first_resource, second_resource = pair["resources"]
+        first_nodes = [node for node in nodes if node["resource_id"] == first_resource]
+        second_nodes = [node for node in nodes if node["resource_id"] == second_resource]
+        for first in first_nodes:
+            first_group = _contention_group(first)
+            if first_group is None:
+                continue
+            first_timing = schedule["nodes"][first["plan_node_id"]]
+            for second in second_nodes:
+                if _contention_group(second) != first_group:
+                    continue
+                second_timing = schedule["nodes"][second["plan_node_id"]]
+                if (
+                    first_timing["start_ticks"] < second_timing["end_ticks"]
+                    and second_timing["start_ticks"] < first_timing["end_ticks"]
+                ):
+                    participants.add(first["plan_node_id"])
+                    participants.add(second["plan_node_id"])
+    return participants
+
+
+def _schedule_with_contention_slowdown(
+    plan: dict[str, Any],
+    base_durations: dict[str, int],
+    contention_pairs: dict[str, dict[str, Any]],
+    *,
+    multiplier_field: str | None,
+) -> dict[str, Any]:
+    order = {node["plan_node_id"]: node["chakra_node_id"] for node in plan["nodes"]}
+    affected: set[str] = set()
+    max_iterations = len(plan["nodes"]) + 1
+    for _ in range(max_iterations):
+        durations: dict[str, int] = {}
+        for node in plan["nodes"]:
+            node_id = node["plan_node_id"]
+            duration = base_durations[node_id]
+            if multiplier_field is not None and node_id in affected:
+                multiplier = _contention_duration_multiplier(
+                    node["resource_id"], contention_pairs, multiplier_field
+                )
+                duration = _ceil_fraction(Fraction(duration) * multiplier)
+            durations[node_id] = duration
+        schedule = _schedule_once(
+            plan, durations, contention_pairs=contention_pairs
+        )
+        schedule["contention_slowdown_plan_node_ids"] = sorted(
+            affected, key=order.__getitem__
+        )
+        if multiplier_field is None:
+            return schedule
+        discovered = _contention_overlap_participants(
+            plan, schedule, contention_pairs
+        )
+        expanded = affected | discovered
+        if expanded == affected:
+            return schedule
+        affected = expanded
+    raise SchedulerError("pairwise contention slowdown schedule did not converge")
+
+
 def predict_plan(plan: dict[str, Any], calibration: dict[str, Any]) -> dict[str, Any]:
     """Predict node timing and wall critical path from physical cost fits."""
     try:
@@ -406,25 +464,25 @@ def predict_plan(plan: dict[str, Any], calibration: dict[str, Any]) -> dict[str,
         model = models.get(node["event_kind"])
         if model is None:
             raise SchedulerError(f"no physical cost model for {node['event_kind']}")
-        isolated_bounds = _event_duration_bounds(node, model)
-        duration_bounds[node["plan_node_id"]] = _apply_contention_duration_bounds(
-            isolated_bounds, node["resource_id"], contention_pairs
-        )
+        duration_bounds[node["plan_node_id"]] = _event_duration_bounds(node, model)
 
-    low_schedule = _schedule_once(
+    low_schedule = _schedule_with_contention_slowdown(
         plan,
         {node_id: bounds[0] for node_id, bounds in duration_bounds.items()},
-        contention_pairs=contention_pairs,
+        contention_pairs,
+        multiplier_field=None,
     )
-    center_schedule = _schedule_once(
+    center_schedule = _schedule_with_contention_slowdown(
         plan,
         {node_id: bounds[1] for node_id, bounds in duration_bounds.items()},
-        contention_pairs=contention_pairs,
+        contention_pairs,
+        multiplier_field="duration_multiplier_estimate",
     )
-    high_schedule = _schedule_once(
+    high_schedule = _schedule_with_contention_slowdown(
         plan,
         {node_id: bounds[2] for node_id, bounds in duration_bounds.items()},
-        contention_pairs=contention_pairs,
+        contention_pairs,
+        multiplier_field="duration_multiplier_upper",
     )
 
     predicted_nodes = []
@@ -433,7 +491,6 @@ def predict_plan(plan: dict[str, Any], calibration: dict[str, Any]) -> dict[str,
         lower = low_schedule["nodes"][node_id]
         center = center_schedule["nodes"][node_id]
         upper = high_schedule["nodes"][node_id]
-        bounds = duration_bounds[node_id]
         predicted_nodes.append({
             "plan_node_id": node_id,
             "chakra_node_id": node["chakra_node_id"],
@@ -444,7 +501,11 @@ def predict_plan(plan: dict[str, Any], calibration: dict[str, Any]) -> dict[str,
                 "estimate": center["start_ticks"],
                 "upper": max(lower["start_ticks"], center["start_ticks"], upper["start_ticks"]),
             },
-            "duration_ticks": {"lower": bounds[0], "estimate": bounds[1], "upper": bounds[2]},
+            "duration_ticks": {
+                "lower": lower["duration_ticks"],
+                "estimate": center["duration_ticks"],
+                "upper": upper["duration_ticks"],
+            },
             "end_ticks": {
                 "lower": min(lower["end_ticks"], center["end_ticks"], upper["end_ticks"]),
                 "estimate": center["end_ticks"],
@@ -483,6 +544,15 @@ def predict_plan(plan: dict[str, Any], calibration: dict[str, Any]) -> dict[str,
                 contention_pairs
             ),
             "contention_pair_models": contention_pairs,
+            "contention_slowdown_application": (
+                "fixed_point_only_for_nodes_with_scheduled_physical_overlap"
+            ),
+            "estimate_slowdown_plan_node_ids": center_schedule[
+                "contention_slowdown_plan_node_ids"
+            ],
+            "upper_slowdown_plan_node_ids": high_schedule[
+                "contention_slowdown_plan_node_ids"
+            ],
             "uncertainty_scope": (
                 "fit_residual_cp0_interval_and_pairwise_contention_slowdown"
             ),
