@@ -25,6 +25,8 @@ The co-design system is already useful as a structured projection model, but it 
 2. **Wait/invalidate semantics are fixed (`cff0ebd`):** the primitive now means only a drained RSP barrier plus cache invalidation. Fresh rev4 silicon timing is still required.
 3. **Boolean contention locking is replaced (`3f80fb0`, `6dfa7ce`, `ac0e3ea`, `1d722d6`):** the scheduler now consumes pairwise physical policies. CPU↔SP remains serialized from measured evidence; PI↔SP may overlap with measured slowdown intervals; CPU↔PI remains conservatively serialized because it has not been measured.
 4. **CPU probe implementation fidelity is fixed (`8b64890`, `2192158`):** quantization and affine epilogue probes now mirror default runtime arithmetic/layout/cache ownership. Fresh rev4 physical measurements are still required before replacing rev3 calibration data.
+5. **Held-out validation now fails closed (`805d94b`):** a validation artifact must reproduce its claimed calibration from the exact fit records, reproduce its prediction from that calibration, and prove physical validation run IDs are disjoint from calibration input before reporting node/wall residuals. Real composed held-out physical schedules still need to be collected.
+6. **Candidate resource rooflines now have a timing-free artifact (`bebbb7c`):** every canonical Chakra plan can emit exact PI bytes, SP-DMA bytes by direction, RSP MACs/commands, explicit CPU byte-work classes, capacity/slack, and dependency/synchronization depth. Because today's plans are semantic-op plans rather than whole-model token schedules, token-normalized totals require an explicit model-level invocation multiplier rather than being guessed.
 
 Separately, the physical PI frontier is now strong evidence for a model-level cartridge-traffic roofline. The clean constrained frontier selected PI timing `LAT=5, PWD=7, PGS=15, RLS=1`, with sustained burn-ins around **11.982 MB/s decimal**. Any candidate architecture whose required cartridge traffic is known can therefore be rejected or bounded before full implementation.
 
@@ -349,8 +351,8 @@ This comparison should remain explicitly qualified by the repository's current c
 4. **DONE 2026-10-06:** replace the universal RDRAM contention mutex with measured pairwise policies and overlap-specific slowdown intervals (`3f80fb0`, `6dfa7ce`, `ac0e3ea`, `1d722d6`). CPU↔PI and higher-order interference measurements remain open, so candidate ranking still fails closed.
 5. Build piecewise/alignment-aware PI and SP-DMA calibration surfaces.
 6. Isolate RSP compute-only throughput and tile/tail behavior.
-7. Add held-out composed schedules specifically to validate simulator prediction error.
-8. Promote bytes/token, CPU work/token, RSP work/token, SP-DMA bytes/token, state footprint, and synchronization depth to per-candidate roofline outputs.
+7. **FOUNDATION DONE 2026-10-06 (`805d94b`):** strict held-out validation/reproducibility/leakage checks are implemented. Still collect composed physical schedules excluded from fitting and use them to measure prediction error.
+8. **FOUNDATION DONE 2026-10-06 (`bebbb7c`):** timing-free per-plan candidate rooflines now report exact resource work, memory capacity/slack, and synchronization depth. Whole-model candidate manifests still need to aggregate semantic-op invocations and persistent state before bytes/token and state/token claims are complete.
 9. Use candidate manifests to generate shape-faithful synthetic physical probes before checkpoints exist.
 10. Feed physical resource floors and training-quality results into the model Pareto frontier.
 
@@ -368,6 +370,8 @@ This comparison should remain explicitly qualified by the repository's current c
 - Source-confirmed the historical exclusive contention-group lock, then replaced it with pairwise physical policies. `3f80fb0` derives policies from physical overlap credit, `6dfa7ce` retains median/worst slowdown intervals, `ac0e3ea` schedules measured-concurrent pairs while serializing unmeasured pairs, and `1d722d6` charges slowdown only to actual overlap participants.
 - Quantified the existing schema-16 physical overlap capture: PI+SP overlaps strongly (>=658/659 of the shorter isolated task hidden), CPU-RDRAM+SP is effectively additive (<=49/2573 overlap credit), and CPU+RSP partially overlaps. CPU↔PI remains unmeasured.
 - Source-confirmed that the current Timeloop/mapping path is layout-aware but fixes Falcon group-64/T64F packing and primarily searches command-row tiling rather than general layout space.
+- Added strict held-out physical validation in `805d94b`: calibration and prediction artifacts must reproduce from their declared inputs, validation run IDs must be disjoint from fit records, complete plan-node coverage is required, and node/wall residuals retain uncertainty/domain status.
+- Added timing-free candidate resource rooflines in `bebbb7c`: exact PI/SP-DMA/RSP/CPU work, capacity/slack, and synchronization depth are now machine-readable. The artifact deliberately refuses implicit per-token normalization until a model-level manifest supplies an explicit invocation count.
 - Hardened the scheduler safeguard: validation status is derived from individual pair evidence, and candidate comparison remains unresolved until every required contention pair is physically modeled.
 - Source-audited the RSP GEMV structure and narrowed the claim: efficient DMA-overlapped tiling is established, but proximity to a pure RSP compute roofline is not.
 - Quantified the independent historical PI lower bound: 51,240,960 PI bytes at the ~11.982 MB/s physical frontier implies ~200.46M nominal Count ticks versus 216.23M observed, about 92.7% of wall time.
