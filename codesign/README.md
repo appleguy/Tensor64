@@ -311,6 +311,13 @@ event feature and duration semantics. Ares records, partial captures, and
 composed `LAYER_ARCHETYPE` timings do not become primitive fit samples; excluded
 record tags and counts remain in the calibration artifact.
 
+For the accepted schema-17 rev4 scoped capture set, `tensor64_codesign.rev4_evidence` rebuilds all five normalized scope files through the existing evidence adapter and then validates the exact 255-row union. The accepted capture paths live in `configs/evidence/rev4-accepted-scopes.json`; missing scopes, wrong event counts, duplicate stable samples, mixed profile IDs, mixed calibration revisions, or reused run IDs fail closed.
+
+```sh
+PYTHONPATH=codesign python3 -m tensor64_codesign.rev4_evidence \
+  --output-dir codesign/results/rev4-scoped-u03/evidence
+```
+
 `tensor64_codesign.profile_binding` converts the unbound physical resource
 template into a machine-readable runtime-bound manifest. It requires one exact
 run ID, complete physical records normalized from that template, matching
