@@ -11,6 +11,7 @@ from typing import Any
 from tensor64_codesign.ids import stable_id
 from tensor64_codesign.model_candidate import build_model_candidate_manifest
 from tensor64_codesign.model_roofline import build_model_resource_roofline
+from tensor64_codesign.synthetic_probe import build_synthetic_probe_plan
 
 
 STUDY = "docs/N64_NATIVE_ARCHITECTURE_DESIGN_STUDY_2026-10-03.md"
@@ -390,6 +391,7 @@ def build_library(output_dir: str | Path) -> dict[str, Any]:
         candidate_dir.mkdir(parents=True, exist_ok=True)
         manifest = build_model_candidate_manifest(definition["spec"]())
         roofline = build_model_resource_roofline(manifest, [])
+        probe_plan = build_synthetic_probe_plan(manifest)
         expected = definition["expected_pi_bytes_per_token"]
         observed = manifest["derived_accounting"]["steady_state_cartridge_bytes_per_token"]
         if observed != expected:
@@ -402,6 +404,9 @@ def build_library(output_dir: str | Path) -> dict[str, Any]:
         (candidate_dir / "resource_roofline.json").write_text(
             json.dumps(roofline, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
+        (candidate_dir / "synthetic_probe_plan.json").write_text(
+            json.dumps(probe_plan, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
         rows.append(
             {
                 "name": short_name,
@@ -409,6 +414,7 @@ def build_library(output_dir: str | Path) -> dict[str, Any]:
                 "family": manifest["architecture"]["family"],
                 "candidate_manifest": f"{short_name}/candidate.json",
                 "resource_roofline": f"{short_name}/resource_roofline.json",
+                "synthetic_probe_plan": f"{short_name}/synthetic_probe_plan.json",
                 "resource_coverage": roofline["coverage"]["status"],
                 "steady_state_cartridge_bytes_per_token": observed,
                 "reported_matrix_macs_per_token": definition[

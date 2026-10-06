@@ -11,7 +11,8 @@
       "reported_matrix_macs_per_token": 31490048,
       "resource_coverage": "partial",
       "resource_roofline": "f1/resource_roofline.json",
-      "steady_state_cartridge_bytes_per_token": 13861392
+      "steady_state_cartridge_bytes_per_token": 13861392,
+      "synthetic_probe_plan": "f1/synthetic_probe_plan.json"
     },
     {
       "candidate_id": "t64:model_candidate:v1:66d41ffe898b774a6a14930e",
@@ -23,7 +24,8 @@
       "reported_matrix_macs_per_token": 41353216,
       "resource_coverage": "partial",
       "resource_roofline": "f2/resource_roofline.json",
-      "steady_state_cartridge_bytes_per_token": 14489296
+      "steady_state_cartridge_bytes_per_token": 14489296,
+      "synthetic_probe_plan": "f2/synthetic_probe_plan.json"
     },
     {
       "candidate_id": "t64:model_candidate:v1:4bc8e7644ebbb5b7194810ea",
@@ -35,7 +37,8 @@
       "reported_matrix_macs_per_token": 29237248,
       "resource_coverage": "partial",
       "resource_roofline": "f3/resource_roofline.json",
-      "steady_state_cartridge_bytes_per_token": 12767952
+      "steady_state_cartridge_bytes_per_token": 12767952,
+      "synthetic_probe_plan": "f3/synthetic_probe_plan.json"
     }
   ],
   "library_version": 1,

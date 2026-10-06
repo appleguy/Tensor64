@@ -21,6 +21,10 @@ The library intentionally distinguishes two evidence levels:
 - **Still partial:** per-operation CPU/RSP/SP-DMA work and global schedule
   depth. Every operation is currently `shape_only`; `resource_roofline.json`
   therefore says `coverage.status=partial` and does not invent simulator timing.
+- **Probe-ready geometry:** `synthetic_probe_plan.json` deterministically expands
+  each candidate into isolated weight-movement, compute-shape, and state-capacity
+  cases with explicit staging/drain boundaries. These are software specifications,
+  not physical measurements or an assumed whole-token schedule.
 
 The three primary hypotheses are indexed in `index.json`:
 

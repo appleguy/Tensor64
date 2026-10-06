@@ -60,6 +60,20 @@ class N64NativeCandidateLibraryTests(unittest.TestCase):
                 expected_macs[row["name"]],
             )
             self.assertEqual(row["resource_coverage"], "partial")
+            self.assertTrue(row["synthetic_probe_plan"].endswith("synthetic_probe_plan.json"))
+            probe = json.loads(
+                (LIBRARY / row["synthetic_probe_plan"]).read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                probe["expected_accounting"]["steady_state_cartridge_bytes_per_token"],
+                expected_pi[row["name"]],
+            )
+            self.assertEqual(
+                probe["expected_accounting"]["matrix_cross_check"][
+                    "derived_matrix_macs_per_token"
+                ],
+                expected_macs[row["name"]],
+            )
             manifest = json.loads(
                 (LIBRARY / row["candidate_manifest"]).read_text(encoding="utf-8")
             )

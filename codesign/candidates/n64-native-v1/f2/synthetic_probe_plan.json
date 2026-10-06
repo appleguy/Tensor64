@@ -1,0 +1,510 @@
+{
+  "artifact_kind": "tensor64_synthetic_probe_plan",
+  "expected_accounting": {
+    "matrix_cross_check": {
+      "derived_matrix_macs_per_token": 41353216,
+      "manifest_active_parameter_count_per_token": 41353216,
+      "status": "matches_manifest_active_parameter_count"
+    },
+    "persistent_state_max_context_bytes": 432128,
+    "sequence_load_cartridge_bytes": 2444032,
+    "steady_state_cartridge_bytes_per_token": 14489296
+  },
+  "model_candidate_id": "t64:model_candidate:v1:66d41ffe898b774a6a14930e",
+  "model_revision_id": "t64:model_revision:v1:1de50cf1b38b6a65595baed2",
+  "operation_shape_cases": [
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 15,
+      "matrix_macs_per_invocation": 1179648,
+      "matrix_macs_per_token": 17694720,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:d7e6316ff1ea10203325ac70",
+      "resource_hypothesis": "rsp_vector_candidate",
+      "role": "recurrent_projection_bundle",
+      "semantic_op_id": "t64:semantic_op:v1:95eee7f05255f5051575fc5e",
+      "shape": {
+        "matrix_elements": 1179648
+      },
+      "synchronization": {
+        "after_sample": "compute_completion_drained",
+        "before_sample": "inputs_and_required_weights_staged",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "compute_only_after_inputs_and_weights_staged",
+      "weight_set_ids": [
+        "recurrent-projections"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 5,
+      "matrix_macs_per_invocation": 344064,
+      "matrix_macs_per_token": 1720320,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:89aa9fe14c94b7011284bdb0",
+      "resource_hypothesis": "rsp_vector_candidate",
+      "role": "attention_qkvo_projection",
+      "semantic_op_id": "t64:semantic_op:v1:db9c42d6cbc639bab9b62247",
+      "shape": {
+        "matrix_elements": 344064
+      },
+      "synchronization": {
+        "after_sample": "compute_completion_drained",
+        "before_sample": "inputs_and_required_weights_staged",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "compute_only_after_inputs_and_weights_staged",
+      "weight_set_ids": [
+        "attention-projections"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 20,
+      "matrix_macs_per_invocation": 589824,
+      "matrix_macs_per_token": 11796480,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:4cfcdf486d413a329e4282f3",
+      "resource_hypothesis": "rsp_vector_candidate",
+      "role": "ffn_gate_up_projection",
+      "semantic_op_id": "t64:semantic_op:v1:e730ffca76f36bc99771426f",
+      "shape": {
+        "columns": 384,
+        "rows": 1536
+      },
+      "synchronization": {
+        "after_sample": "compute_completion_drained",
+        "before_sample": "inputs_and_required_weights_staged",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "compute_only_after_inputs_and_weights_staged",
+      "weight_set_ids": [
+        "ffn-int2"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 20,
+      "matrix_macs_per_invocation": 294912,
+      "matrix_macs_per_token": 5898240,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:c9290cf4ae0d80276e7b18ee",
+      "resource_hypothesis": "rsp_vector_candidate",
+      "role": "ffn_down_projection",
+      "semantic_op_id": "t64:semantic_op:v1:65d5955dd5af18d2bc093f9f",
+      "shape": {
+        "columns": 768,
+        "rows": 384
+      },
+      "synchronization": {
+        "after_sample": "compute_completion_drained",
+        "before_sample": "inputs_and_required_weights_staged",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "compute_only_after_inputs_and_weights_staged",
+      "weight_set_ids": [
+        "ffn-int2"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 1,
+      "matrix_macs_per_invocation": 49152,
+      "matrix_macs_per_token": 49152,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:c89a32be6568103316e7b10e",
+      "resource_hypothesis": "rsp_vector_candidate",
+      "role": "head_u_projection",
+      "semantic_op_id": "t64:semantic_op:v1:3c54690c63f83cd7582cf946",
+      "shape": {
+        "columns": 384,
+        "rows": 128
+      },
+      "synchronization": {
+        "after_sample": "compute_completion_drained",
+        "before_sample": "inputs_and_required_weights_staged",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "compute_only_after_inputs_and_weights_staged",
+      "weight_set_ids": [
+        "head-u"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 1,
+      "matrix_macs_per_invocation": 4194304,
+      "matrix_macs_per_token": 4194304,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:52ccd9aed9fe56e9d1acf67b",
+      "resource_hypothesis": "rsp_vector_candidate",
+      "role": "head_v_projection",
+      "semantic_op_id": "t64:semantic_op:v1:1de487cc3978aa2fe14ede29",
+      "shape": {
+        "columns": 128,
+        "rows": 32768
+      },
+      "synchronization": {
+        "after_sample": "compute_completion_drained",
+        "before_sample": "inputs_and_required_weights_staged",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "compute_only_after_inputs_and_weights_staged",
+      "weight_set_ids": [
+        "head-v"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 1,
+      "matrix_macs_per_invocation": null,
+      "matrix_macs_per_token": null,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:e467d4770399d79cda5b034b",
+      "resource_hypothesis": "pi_dma_plus_cpu_lookup_candidate",
+      "role": "embedding_lookup",
+      "semantic_op_id": "t64:semantic_op:v1:a49ad150c143aabb7dbfe0a7",
+      "shape": {
+        "columns": 384,
+        "rows": 1
+      },
+      "synchronization": {
+        "after_sample": "case_specific",
+        "before_sample": "case_specific",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "operation_specific_boundary_unresolved",
+      "weight_set_ids": [
+        "embedding-table"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 1,
+      "matrix_macs_per_invocation": null,
+      "matrix_macs_per_token": null,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:6260ad8ee68288873e2300d4",
+      "resource_hypothesis": "unresolved",
+      "role": "resident_small_parameter_work",
+      "semantic_op_id": "t64:semantic_op:v1:65f657cb6572aca48100c6af",
+      "shape": {
+        "elements": 107904
+      },
+      "synchronization": {
+        "after_sample": "case_specific",
+        "before_sample": "case_specific",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "operation_specific_boundary_unresolved",
+      "weight_set_ids": [
+        "small-parameters"
+      ]
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 15,
+      "matrix_macs_per_invocation": null,
+      "matrix_macs_per_token": null,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:883367bb70c8e1e8035149aa",
+      "resource_hypothesis": "rsp_vector_or_cpu_candidate",
+      "role": "diagonal_recurrent_update",
+      "semantic_op_id": "t64:semantic_op:v1:d3cede20e695b68a4c7404fc",
+      "shape": {
+        "expanded_width": 768
+      },
+      "synchronization": {
+        "after_sample": "case_specific",
+        "before_sample": "case_specific",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "operation_specific_boundary_unresolved",
+      "weight_set_ids": []
+    },
+    {
+      "case_kind": "operation_shape",
+      "invocations_per_token": 5,
+      "matrix_macs_per_invocation": null,
+      "matrix_macs_per_token": null,
+      "plan_binding_status": "shape_only",
+      "probe_case_id": "t64:probe_case:v1:effbfb0a89ba41ed874f2800",
+      "resource_hypothesis": "mixed_rsp_cpu_candidate",
+      "role": "attention_context",
+      "semantic_op_id": "t64:semantic_op:v1:4547b7afde8c465e9cb6ddc4",
+      "shape": {
+        "head_dim": 64,
+        "positions": 512,
+        "query_heads": 6
+      },
+      "synchronization": {
+        "after_sample": "case_specific",
+        "before_sample": "case_specific",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "operation_specific_boundary_unresolved",
+      "weight_set_ids": []
+    }
+  ],
+  "probe_plan_id": "t64:probe_plan:v1:bccbc41dd6eaa59e8074acdf",
+  "schema_version": 1,
+  "scope": {
+    "cross_case_overlap_assumed": false,
+    "global_schedule": "not_encoded_standalone_cases_only",
+    "physical_execution": "not_performed",
+    "status": "software_probe_spec_only",
+    "timing_claims": false
+  },
+  "state_capacity_cases": [
+    {
+      "bytes_at_max_context": 23040,
+      "bytes_per_position": 0,
+      "case_kind": "state_capacity",
+      "fixed_bytes": 23040,
+      "max_positions": 512,
+      "name": "recurrent-state",
+      "probe_case_id": "t64:probe_case:v1:cd6ac8221e51198e8dca0dfa",
+      "state_kind": "recurrent",
+      "synchronization": {
+        "after_sample": "state_update_drained",
+        "before_sample": "state_initialized",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "state_access_pattern_unresolved"
+    },
+    {
+      "bytes_at_max_context": 69120,
+      "bytes_per_position": 0,
+      "case_kind": "state_capacity",
+      "fixed_bytes": 69120,
+      "max_positions": 512,
+      "name": "conv-history",
+      "probe_case_id": "t64:probe_case:v1:5824f0175177c34019599a0c",
+      "state_kind": "convolution",
+      "synchronization": {
+        "after_sample": "state_update_drained",
+        "before_sample": "state_initialized",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "state_access_pattern_unresolved"
+    },
+    {
+      "bytes_at_max_context": 337920,
+      "bytes_per_position": 660,
+      "case_kind": "state_capacity",
+      "fixed_bytes": 0,
+      "max_positions": 512,
+      "name": "kv-cache",
+      "probe_case_id": "t64:probe_case:v1:29b89a6d0c7b55270a93ca67",
+      "state_kind": "kv_cache",
+      "synchronization": {
+        "after_sample": "state_update_drained",
+        "before_sample": "state_initialized",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "state_access_pattern_unresolved"
+    },
+    {
+      "bytes_at_max_context": 2048,
+      "bytes_per_position": 0,
+      "case_kind": "state_capacity",
+      "fixed_bytes": 2048,
+      "max_positions": 512,
+      "name": "state-guard-ledger-reservation",
+      "probe_case_id": "t64:probe_case:v1:2907e87ee53c26cfc6810fe9",
+      "state_kind": "other",
+      "synchronization": {
+        "after_sample": "state_update_drained",
+        "before_sample": "state_initialized",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "state_access_pattern_unresolved"
+    }
+  ],
+  "weight_movement_cases": [
+    {
+      "cartridge_bytes_per_load": 9008640,
+      "case_kind": "weight_movement",
+      "load_policy": "per_token",
+      "probe_case_id": "t64:probe_case:v1:05042cb6a1f4edd7fa96d9d2",
+      "referenced_roles": [
+        "recurrent_projection_bundle"
+      ],
+      "runtime_residency": {
+        "cartridge_bytes": 9008640,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "sequence_load_cartridge_bytes": 0,
+      "sequence_loads": 0,
+      "steady_state_cartridge_bytes_per_token": 9008640,
+      "steady_state_loads_per_token": 1,
+      "synchronization": {
+        "after_sample": "drained",
+        "before_sample": "drained",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "pi_issue_to_observed_completion",
+      "total_unique_bytes": 9008640,
+      "weight_set_id": "recurrent-projections"
+    },
+    {
+      "cartridge_bytes_per_load": 878080,
+      "case_kind": "weight_movement",
+      "load_policy": "per_token",
+      "probe_case_id": "t64:probe_case:v1:4ebb3d73fd77afb5520d2d7f",
+      "referenced_roles": [
+        "attention_qkvo_projection"
+      ],
+      "runtime_residency": {
+        "cartridge_bytes": 878080,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "sequence_load_cartridge_bytes": 0,
+      "sequence_loads": 0,
+      "steady_state_cartridge_bytes_per_token": 878080,
+      "steady_state_loads_per_token": 1,
+      "synchronization": {
+        "after_sample": "drained",
+        "before_sample": "drained",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "pi_issue_to_observed_completion",
+      "total_unique_bytes": 878080,
+      "weight_set_id": "attention-projections"
+    },
+    {
+      "cartridge_bytes_per_load": 4577280,
+      "case_kind": "weight_movement",
+      "load_policy": "per_token",
+      "probe_case_id": "t64:probe_case:v1:e3b9c0f8c1e99b7f91d68658",
+      "referenced_roles": [
+        "ffn_down_projection",
+        "ffn_gate_up_projection"
+      ],
+      "runtime_residency": {
+        "cartridge_bytes": 4577280,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "sequence_load_cartridge_bytes": 0,
+      "sequence_loads": 0,
+      "steady_state_cartridge_bytes_per_token": 4577280,
+      "steady_state_loads_per_token": 1,
+      "synchronization": {
+        "after_sample": "drained",
+        "before_sample": "drained",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "pi_issue_to_observed_completion",
+      "total_unique_bytes": 4577280,
+      "weight_set_id": "ffn-int2"
+    },
+    {
+      "cartridge_bytes_per_load": 25088,
+      "case_kind": "weight_movement",
+      "load_policy": "per_token",
+      "probe_case_id": "t64:probe_case:v1:e8f40902767b8df13fd726cf",
+      "referenced_roles": [
+        "head_u_projection"
+      ],
+      "runtime_residency": {
+        "cartridge_bytes": 25088,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "sequence_load_cartridge_bytes": 0,
+      "sequence_loads": 0,
+      "steady_state_cartridge_bytes_per_token": 25088,
+      "steady_state_loads_per_token": 1,
+      "synchronization": {
+        "after_sample": "drained",
+        "before_sample": "drained",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "pi_issue_to_observed_completion",
+      "total_unique_bytes": 25088,
+      "weight_set_id": "head-u"
+    },
+    {
+      "cartridge_bytes_per_load": 2228224,
+      "case_kind": "weight_movement",
+      "load_policy": "sequence_resident",
+      "probe_case_id": "t64:probe_case:v1:731cb56d4c3684f4396b7ad3",
+      "referenced_roles": [
+        "head_v_projection"
+      ],
+      "runtime_residency": {
+        "cartridge_bytes": 0,
+        "rdram_pinned_bytes": 2228224,
+        "rdram_reusable_bytes": 0
+      },
+      "sequence_load_cartridge_bytes": 2228224,
+      "sequence_loads": 1,
+      "steady_state_cartridge_bytes_per_token": 0,
+      "steady_state_loads_per_token": 0,
+      "synchronization": {
+        "after_sample": "drained",
+        "before_sample": "drained",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "pi_issue_to_observed_completion",
+      "total_unique_bytes": 2228224,
+      "weight_set_id": "head-v"
+    },
+    {
+      "cartridge_bytes_per_load": 208,
+      "case_kind": "weight_movement",
+      "load_policy": "per_invocation",
+      "probe_case_id": "t64:probe_case:v1:847bbabdadbfc320816e0d26",
+      "referenced_roles": [
+        "embedding_lookup"
+      ],
+      "runtime_residency": {
+        "cartridge_bytes": 6815744,
+        "rdram_pinned_bytes": 0,
+        "rdram_reusable_bytes": 0
+      },
+      "sequence_load_cartridge_bytes": 0,
+      "sequence_loads": 0,
+      "steady_state_cartridge_bytes_per_token": 208,
+      "steady_state_loads_per_token": 1,
+      "synchronization": {
+        "after_sample": "drained",
+        "before_sample": "drained",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "pi_issue_to_observed_completion",
+      "total_unique_bytes": 6815744,
+      "weight_set_id": "embedding-table"
+    },
+    {
+      "cartridge_bytes_per_load": 215808,
+      "case_kind": "weight_movement",
+      "load_policy": "sequence_resident",
+      "probe_case_id": "t64:probe_case:v1:bb1dfeb20223e8af1e31f4b3",
+      "referenced_roles": [
+        "resident_small_parameter_work"
+      ],
+      "runtime_residency": {
+        "cartridge_bytes": 0,
+        "rdram_pinned_bytes": 215808,
+        "rdram_reusable_bytes": 0
+      },
+      "sequence_load_cartridge_bytes": 215808,
+      "sequence_loads": 1,
+      "steady_state_cartridge_bytes_per_token": 0,
+      "steady_state_loads_per_token": 0,
+      "synchronization": {
+        "after_sample": "drained",
+        "before_sample": "drained",
+        "cross_case_overlap": "disabled_for_isolation"
+      },
+      "timed_boundary": "pi_issue_to_observed_completion",
+      "total_unique_bytes": 215808,
+      "weight_set_id": "small-parameters"
+    }
+  ]
+}
