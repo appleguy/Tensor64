@@ -16,6 +16,24 @@ from f2_fake_quant import _ste
 from f2_quantization import WEIGHT_CODE_RANGES
 
 
+
+
+def fake_quantize_activation_observed(x: mx.array) -> mx.array:
+    """Select one power-of-two activation scale per final-dimension vector."""
+    if x.ndim < 1 or x.shape[-1] == 0:
+        raise ValueError("activation observer requires a non-empty final dimension")
+    max_abs = mx.max(mx.abs(x), axis=-1, keepdims=True)
+    desired_scale = mx.maximum(
+        max_abs / 8191.0,
+        mx.array(2.0 ** -30, dtype=x.dtype),
+    )
+    exponent = mx.ceil(mx.log2(desired_scale))
+    scale = mx.stop_gradient(mx.exp(exponent * math.log(2.0)))
+    codes = mx.floor(x / scale + 0.5)
+    codes = mx.clip(codes, -8191, 8191)
+    quantized = codes * scale
+    return _ste(x, quantized)
+
 def fake_quantize_weight_matrix_observed(
     weights: mx.array,
     bits: int,

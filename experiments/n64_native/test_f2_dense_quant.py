@@ -4,11 +4,33 @@ import unittest
 
 import mlx.core as mx
 
-from f2_dense_quant import fake_quantize_weight_matrix_observed
+from f2_dense_quant import (
+    fake_quantize_activation_observed,
+    fake_quantize_weight_matrix_observed,
+)
 from f2_tile_quantization import fake_quantize_tile_from_scales
 
 
 class F2DenseQuantTests(unittest.TestCase):
+
+
+    def test_activation_observer_chooses_smallest_fitting_power_of_two(self):
+        x = mx.array([[8191.0, -8191.0], [8192.0, -8192.0]], dtype=mx.float32)
+        actual = fake_quantize_activation_observed(x)
+        mx.eval(actual)
+        self.assertEqual(
+            actual.tolist(),
+            [[8191.0, -8191.0], [8192.0, -8192.0]],
+        )
+
+    def test_activation_observer_ste_gradient_is_identity(self):
+        def objective(value):
+            return mx.sum(fake_quantize_activation_observed(value))
+
+        grad = mx.grad(objective)(mx.array([[0.25, -0.25]], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertEqual(grad.tolist(), [[1.0, 1.0]])
+
     def test_observer_matches_exact_tile_metadata_for_known_scales(self):
         # INT4 rows span [-3.5, +3.0]. With code bounds [-8,+7], the
         # minimum non-saturating scale is max(3.5/8, 3.0/7) = 0.4375.
