@@ -198,13 +198,32 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
     denominator = sum(((x - x_mean) ** 2 for x in xs), Fraction())
     if denominator == 0:
         raise CalibrationError(f"{event_kind} has no feature variation")
-    slope = sum(
+    unconstrained_slope = sum(
         ((x - x_mean) * (y - y_mean) for x, y in zip(xs, ys, strict=True)),
         Fraction(),
     ) / denominator
-    intercept = y_mean - slope * x_mean
-    if slope <= 0 or intercept < 0:
-        raise CalibrationError(f"{event_kind} fit is nonphysical (slope/intercept)")
+
+    # Durations cannot become cheaper solely because a transfer/work feature grows.
+    # The least-squares solution under the physical slope >= 0 constraint is the
+    # ordinary fit when its slope is positive, otherwise the constant y-mean fit.
+    # A negative zero-feature intercept is allowed because predictions are strictly
+    # bounded to the measured feature interval; require the fitted duration itself
+    # to remain positive throughout that interval instead of extrapolating to x=0.
+    if unconstrained_slope < 0:
+        slope = Fraction()
+        intercept = y_mean
+        fit_method = "nonnegative_least_squares_constant_with_max_interval_residual"
+    else:
+        slope = unconstrained_slope
+        intercept = y_mean - slope * x_mean
+        fit_method = "nonnegative_least_squares_affine_with_max_interval_residual"
+
+    minimum_feature = min(feature_values)
+    maximum_feature = max(feature_values)
+    if min(intercept + slope * minimum_feature, intercept + slope * maximum_feature) <= 0:
+        raise CalibrationError(
+            f"{event_kind} fit is nonphysical within its measured feature range"
+        )
 
     worst_error = Fraction()
     for observation, x, y in zip(observations, xs, ys, strict=True):
@@ -217,7 +236,7 @@ def _fit_affine_model(event_kind: str, observations: list[dict[str, Any]]) -> di
 
     model: dict[str, Any] = {
         "feature_kind": feature_kind,
-        "fit_method": "ordinary_least_squares_with_max_interval_residual",
+        "fit_method": fit_method,
         "intercept_ticks": {
             "numerator": intercept.numerator,
             "denominator": intercept.denominator,
