@@ -446,6 +446,17 @@ _Last reconciled: 2026-10-05._
 - **Predictor-to-Perfetto export landed.** Scheduler predictions and evidence
   can be exported for timeline/critical-path analysis while preserving stable
   identities (`cf4ee26`).
+- **Research-constrained PI frontier completed a full physical reliability run.**
+  A pre-canonical ROM built from `3da143e` with tracked dirty provenance nevertheless
+  completed all six neighborhood burn-ins plus the final selected-tuple burn-in
+  with zero correctness failures. The material-gain policy selected PI 5/7/15/1;
+  LAT=0 remained clean but was slightly slower in the matched canary and was not
+  promoted. The exact 76 KiB capture bundle is preserved as
+  `20261005-230908-0700-pi-frontier-precanonical-3da143e-dirty`. Because the build
+  provenance is not clean, this is supporting reliability evidence rather than
+  the canonical frontier result. A clean `c6202d1` rebuild (ROM SHA-256
+  `5fcece79dec8026cbeb82ec3aa1f1605f623dda99b1f3a678299149fa25b2663`) has
+  independently completed the same frontier in Ares and is the next physical run.
 - **Stage-4 physical Case-18 failure was materially narrowed.** Crash capsules
   exposed an ABI-sensitive output-pointer/hidden-return failure in the
   streaming helper. The helper was reduced to a register-only call shape
@@ -639,13 +650,15 @@ negative results.
    small rev3 placement effect as a replication/model-fit candidate, but do not
    add a standalone 64 KiB decode penalty.
 
-6. **Physically run the research-constrained PI timing frontier.** The
-   frontier now incorporates destination-edge and SC64 source-placement
-   canaries from the physical research matrix, has a unique-target physical
-   builder, and is Ares-clean. Run it after revision 5 and external Count-clock
-   calibration, recording requested and observed LAT/PWD/PGS/RLS, raw Count,
-   correctness/guards, order, console/cart identity, and the accepted Count
-   calibration ID used for any seconds conversion.
+6. **Promote a clean-provenance physical PI frontier repeat.** The full
+   constrained frontier has now completed once on physical hardware with every
+   neighborhood and final burn-in clean, and it selected 5/7/15/1 because the
+   independently clean LAT=0 control produced no material canary improvement.
+   That run's ROM was built from `3da143e` with tracked dirty provenance, so do
+   not promote it as canonical. The clean current-main `c6202d1` ROM is
+   semantic-completion Ares-qualified; run that exact ROM next and require the
+   same correctness/guard, raw-Count, ordering, console/cart identity, and
+   accepted Count-calibration provenance before closing this item.
 
 7. **Finish a clean physical schema-15 Stage-4 38/38 run.** Use the bounded
    Case-18 FFN path and recent ABI/scratch fixes. Preserve any new failure as a
