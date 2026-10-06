@@ -74,8 +74,11 @@ class ModelRooflineTests(unittest.TestCase):
                     "weight_set_id": "projection",
                     "load_policy": "per_token",
                     "total_bytes": roofline["exact_work"]["cartridge_pi_bytes"],
-                    "storage": {
-                        "cartridge_streamed_bytes": roofline["exact_work"][
+                    "cartridge_bytes_per_load": roofline["exact_work"][
+                        "cartridge_pi_bytes"
+                    ],
+                    "runtime_residency": {
+                        "cartridge_bytes": roofline["exact_work"][
                             "cartridge_pi_bytes"
                         ],
                         "rdram_pinned_bytes": 0,
