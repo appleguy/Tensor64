@@ -35,3 +35,28 @@ def recurrent_update_q14_q15(state: int, candidate: int, gate: int) -> int:
     retain = Q15_ONE_MINUS_LSB - gate
     numerator = retain * state + gate * candidate
     return saturate_int16(round_div_ties_positive(numerator, 1 << 15))
+
+
+SIGMOID_Q8_8_MIN = -(8 << 8)
+SIGMOID_Q8_8_MAX = 8 << 8
+
+
+def sigmoid_q15_table() -> tuple[int, ...]:
+    """Return the architecture-contract Q15 sigmoid LUT for Q8.8 logits."""
+    import math
+
+    values = []
+    for code in range(SIGMOID_Q8_8_MIN, SIGMOID_Q8_8_MAX + 1):
+        probability = 1.0 / (1.0 + math.exp(-(code / 256.0)))
+        scaled = probability * Q15_ONE_MINUS_LSB
+        values.append(int(math.floor(scaled + 0.5)))
+    return tuple(values)
+
+
+_SIGMOID_Q15 = sigmoid_q15_table()
+
+
+def sigmoid_q15_from_q8_8(logit: int) -> int:
+    """Clamp a signed Q8.8 logit to [-8, 8] and return Q15 sigmoid."""
+    clipped = min(SIGMOID_Q8_8_MAX, max(SIGMOID_Q8_8_MIN, logit))
+    return _SIGMOID_Q15[clipped - SIGMOID_Q8_8_MIN]
