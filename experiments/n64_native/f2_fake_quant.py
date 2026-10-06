@@ -12,6 +12,11 @@ import math
 
 import mlx.core as mx
 
+from f2_numerics import (
+    SIGMOID_Q8_8_MAX,
+    SIGMOID_Q8_8_MIN,
+    sigmoid_q15_table,
+)
 from f2_quantization import ACTIVATION_CODE_MAX, WEIGHT_CODE_RANGES
 
 
@@ -79,3 +84,14 @@ def fake_quantize_weight_tile(
     codes = mx.clip(codes, q_min, q_max)
     quantized = codes * scales
     return _ste(weights, quantized)
+
+
+def fake_quantize_sigmoid_q15(logits: mx.array) -> mx.array:
+    """Use the exact Q8.8→Q15 sigmoid LUT in forward with sigmoid gradients."""
+    logit_codes = mx.floor(logits * 256.0 + 0.5)
+    logit_codes = mx.clip(logit_codes, SIGMOID_Q8_8_MIN, SIGMOID_Q8_8_MAX)
+    table = mx.array(sigmoid_q15_table(), dtype=mx.int32)
+    indices = logit_codes.astype(mx.int32) - SIGMOID_Q8_8_MIN
+    q15_codes = table[indices]
+    quantized = q15_codes.astype(logits.dtype) / 32767.0
+    return _ste(mx.sigmoid(logits), quantized)

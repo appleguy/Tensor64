@@ -6,9 +6,11 @@ import mlx.core as mx
 
 from f2_fake_quant import (
     fake_quantize_activation,
+    fake_quantize_sigmoid_q15,
     fake_quantize_weight,
     fake_quantize_weight_tile,
 )
+from f2_numerics import quantize_q8_8_logit, sigmoid_q15_from_q8_8
 from f2_quantization import (
     dequantize_activation_with_exponent,
     quantize_activation_with_exponent,
@@ -59,6 +61,27 @@ class F2FakeQuantTests(unittest.TestCase):
         grad = mx.grad(objective)(x)
         mx.eval(grad)
         self.assertEqual(grad.tolist(), [1.0, 1.0, 1.0])
+
+
+    def test_sigmoid_lut_forward_matches_integer_oracle(self):
+        values = (-9.0, -1.5, 0.0, 1.5, 9.0)
+        logits = mx.array(values, dtype=mx.float32)
+        actual = fake_quantize_sigmoid_q15(logits)
+        mx.eval(actual)
+        expected = [
+            sigmoid_q15_from_q8_8(quantize_q8_8_logit(value)) / 32767.0
+            for value in values
+        ]
+        for got, want in zip(actual.tolist(), expected, strict=True):
+            self.assertAlmostEqual(got, want, places=7)
+
+    def test_sigmoid_lut_ste_uses_smooth_sigmoid_gradient(self):
+        def objective(value):
+            return mx.sum(fake_quantize_sigmoid_q15(value))
+
+        grad = mx.grad(objective)(mx.array([0.0], dtype=mx.float32))
+        mx.eval(grad)
+        self.assertAlmostEqual(grad.item(), 0.25, places=7)
 
     def test_target_tile_forward_uses_q15_row_scales(self):
         weights = mx.array([[0.25, -0.25]] * 8, dtype=mx.float32)
