@@ -153,17 +153,20 @@ def _validate_cost_primitive(attributes, line_number, revision=1):
         raise ValueError(
             f"COST_PRIMITIVE line {line_number} duration lower bound disagrees with raw counters"
         )
-    if revision >= 4 and event_kind in SP_DMA_COST_EVENTS:
+    if revision >= 4 and (event_kind == "PI_SLAB_FETCH" or event_kind in SP_DMA_COST_EVENTS):
         rdram_mod16 = _uint32_field(attributes, "rdram_mod_16", line_number)
-        rsp_dmem_mod16 = _uint32_field(attributes, "rsp_dmem_mod_16", line_number)
         if rdram_mod16 not in {0, 8}:
             raise ValueError(
                 f"COST_PRIMITIVE line {line_number} has unsupported RDRAM alignment"
             )
-        if rsp_dmem_mod16 != 0:
-            raise ValueError(
-                f"COST_PRIMITIVE line {line_number} has unsupported RSP DMEM alignment"
+        if event_kind in SP_DMA_COST_EVENTS:
+            rsp_dmem_mod16 = _uint32_field(
+                attributes, "rsp_dmem_mod_16", line_number
             )
+            if rsp_dmem_mod16 != 0:
+                raise ValueError(
+                    f"COST_PRIMITIVE line {line_number} has unsupported RSP DMEM alignment"
+                )
     if event_kind == "RSP_GEMV_CHUNK":
         kernel_id = attributes.get("kernel_id", "")
         prefix = "t64:kernel:v1:"
@@ -357,6 +360,10 @@ def parse_payload(payload: bytes, marker: int):
                     match = int(attributes["match"], 0)
                     chunk_count = int(attributes["chunk_count"], 0)
                     guard_ok = int(attributes["guard_ok"], 0)
+                    rdram_mod16 = (
+                        int(attributes["rdram_mod_16"], 0)
+                        if "rdram_mod_16" in attributes else None
+                    )
                 except (KeyError, ValueError) as exc:
                     raise ValueError(
                         f"invalid COST_PRIMITIVE_VERIFY row at line {line_number}"
@@ -373,6 +380,7 @@ def parse_payload(payload: bytes, marker: int):
                     or chunk_count <= 0
                     or chunk_count > 0xFFFFFFFF
                     or guard_ok not in {0, 1}
+                    or (rdram_mod16 is not None and rdram_mod16 not in {0, 8})
                 ):
                     raise ValueError(
                         f"invalid COST_PRIMITIVE_VERIFY values at line {line_number}"
@@ -386,6 +394,7 @@ def parse_payload(payload: bytes, marker: int):
                         match,
                         chunk_count,
                         guard_ok,
+                        rdram_mod16,
                     )
                 )
                 continue
@@ -401,7 +410,7 @@ def parse_payload(payload: bytes, marker: int):
                     int(attributes["sample"], 0),
                     (
                         int(attributes["rdram_mod_16"], 0)
-                        if event_kind in SP_DMA_COST_EVENTS
+                        if (event_kind == "PI_SLAB_FETCH" or event_kind in SP_DMA_COST_EVENTS)
                         and "rdram_mod_16" in attributes
                         else None
                     ),
@@ -1104,9 +1113,14 @@ def parse_payload(payload: bytes, marker: int):
                 raise ValueError(
                     f"unsupported schema-17 cost primitive revision {revision}"
                 )
-            expected_pi_features = {
-                1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024,
-            }
+            expected_pi_features = (
+                {
+                    8, 16, 32, 64, 128, 256, 512, 1024, 2048,
+                    16 * 1024, 64 * 1024, 221184, 256 * 1024,
+                }
+                if revision >= 4
+                else {1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024}
+            )
             for event_kind, samples in cost_primitive_samples.items():
                 feature_counts = {}
                 samples_by_feature = {}
@@ -1147,13 +1161,33 @@ def parse_payload(payload: bytes, marker: int):
                 elif revision >= 2 and event_kind == "PI_SLAB_FETCH":
                     if set(feature_counts) != expected_pi_features:
                         raise ValueError(
-                            "complete schema-17 revision-2 PI_SLAB_FETCH feature set "
-                            f"is incomplete: {sorted(feature_counts)}"
+                            f"complete schema-17 revision-{revision} PI_SLAB_FETCH "
+                            f"feature set is incomplete: {sorted(feature_counts)}"
                         )
-                    if sorted(feature_counts.values()) != [3] * len(expected_pi_features):
+                    if revision >= 4:
+                        expected_cells = {
+                            (feature_value, alignment)
+                            for feature_value in expected_pi_features
+                            for alignment in (0, 8)
+                        }
+                        if set(samples_by_feature_alignment) != expected_cells:
+                            raise ValueError(
+                                "complete schema-17 revision-4 PI_SLAB_FETCH "
+                                "alignment grid is incomplete"
+                            )
+                        if any(
+                            sorted(observations) != [0, 1, 2]
+                            for observations in samples_by_feature_alignment.values()
+                        ):
+                            raise ValueError(
+                                "complete schema-17 revision-4 PI_SLAB_FETCH grid "
+                                "has duplicate/missing sample IDs"
+                            )
+                    elif sorted(feature_counts.values()) != [3] * len(expected_pi_features):
                         raise ValueError(
-                            "complete schema-17 revision-2 requires three observations "
-                            f"at every PI_SLAB_FETCH feature size; found {feature_counts}"
+                            f"complete schema-17 revision-{revision} requires three "
+                            "observations at every PI_SLAB_FETCH feature size; "
+                            f"found {feature_counts}"
                         )
                 elif revision >= 3:
                     expected_rev3_features = {
@@ -1193,7 +1227,10 @@ def parse_payload(payload: bytes, marker: int):
                             f"each of two {event_kind} feature sizes; found {feature_counts}"
                         )
 
-                if not (revision >= 4 and event_kind in SP_DMA_COST_EVENTS) and any(
+                if not (
+                    revision >= 4
+                    and (event_kind == "PI_SLAB_FETCH" or event_kind in SP_DMA_COST_EVENTS)
+                ) and any(
                     sorted(observations) != [0, 1, 2]
                     for observations in samples_by_feature.values()
                 ):
@@ -1203,14 +1240,17 @@ def parse_payload(payload: bytes, marker: int):
 
             if revision >= 2:
                 expected_verify_pairs = {
-                    (feature_value, sample)
+                    (feature_value, sample, alignment)
                     for feature_value in expected_pi_features
                     for sample in range(3)
+                    for alignment in ((0, 8) if revision >= 4 else (None,))
                 }
                 observed_verify_pairs = {
-                    (feature_value, sample)
-                    for feature_value, sample, _expected, _observed, _match, _chunks, _guards_ok
-                    in cost_primitive_verifications
+                    (feature_value, sample, alignment)
+                    for (
+                        feature_value, sample, _expected, _observed, _match,
+                        _chunks, _guards_ok, alignment
+                    ) in cost_primitive_verifications
                 }
                 if (
                     len(cost_primitive_verifications) != len(expected_verify_pairs)
@@ -1222,8 +1262,10 @@ def parse_payload(payload: bytes, marker: int):
                     )
                 failures = [
                     (feature_value, sample)
-                    for feature_value, sample, expected, observed, match, _chunks, guards_ok
-                    in cost_primitive_verifications
+                    for (
+                        feature_value, sample, expected, observed, match, _chunks,
+                        guards_ok, _alignment
+                    ) in cost_primitive_verifications
                     if not match or expected != observed or not guards_ok
                 ]
                 if failures:
@@ -1233,8 +1275,10 @@ def parse_payload(payload: bytes, marker: int):
                     )
                 invalid_chunk_counts = [
                     (feature_value, sample, chunks)
-                    for feature_value, sample, _expected, _observed, _match, chunks, _guards_ok
-                    in cost_primitive_verifications
+                    for (
+                        feature_value, sample, _expected, _observed, _match, chunks,
+                        _guards_ok, _alignment
+                    ) in cost_primitive_verifications
                     if not (
                         max(1, (feature_value + 0xFFFF) // 0x10000)
                         <= chunks

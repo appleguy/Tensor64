@@ -62,7 +62,12 @@ def schema17_payload(
     ):
         if cost_primitive_revision3 or cost_primitive_revision4:
             feature_values = {
-                "PI_SLAB_FETCH": (1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024),
+                "PI_SLAB_FETCH": (
+                    (8, 16, 32, 64, 128, 256, 512, 1024, 2048,
+                     16 * 1024, 64 * 1024, 221184, 256 * 1024)
+                    if cost_primitive_revision4
+                    else (1024, 2048, 16 * 1024, 64 * 1024, 221184, 256 * 1024)
+                ),
                 "CPU_ACTIVATION_QUANTIZATION": (388, 1552, 3104),
                 "SP_DMA_ACTIVATION_TO_DMEM": (
                     (32, 64, 128, 256, 512, 1024, 2048)
@@ -97,7 +102,7 @@ def schema17_payload(
         for feature_index, feature_value in enumerate(feature_values):
             alignments = (0, 8) if (
                 cost_primitive_revision4
-                and event_kind in EXTRACTOR.SP_DMA_COST_EVENTS
+                and (event_kind == "PI_SLAB_FETCH" or event_kind in EXTRACTOR.SP_DMA_COST_EVENTS)
             ) else (None,)
             for alignment_index, alignment in enumerate(alignments):
                 for sample in range(3):
@@ -138,10 +143,9 @@ def schema17_payload(
                         )
                         fields.append(f"work_boundary={work_boundary}")
                     if alignment is not None:
-                        fields.extend((
-                            f"rdram_mod_16={alignment}",
-                            "rsp_dmem_mod_16=0",
-                        ))
+                        fields.append(f"rdram_mod_16={alignment}")
+                        if event_kind in EXTRACTOR.SP_DMA_COST_EVENTS:
+                            fields.append("rsp_dmem_mod_16=0")
                     if event_kind == "RSP_GEMV_CHUNK":
                         fields.append(
                             "kernel_id=t64:kernel:v1:f97ef1e85e093a5253489204"
@@ -160,7 +164,8 @@ def schema17_payload(
                             "T64BENCH,COST_PRIMITIVE_VERIFY,"
                             "event_kind=PI_SLAB_FETCH,"
                             f"feature_value={feature_value},sample={sample},"
-                            "expected_signature=12345678,"
+                            + (f"rdram_mod_16={alignment}," if alignment is not None else "")
+                            + "expected_signature=12345678,"
                             f"observed_signature={'87654321' if mismatch else '12345678'},"
                             f"chunk_count={1 if unchunked_pi_verification and feature_value == 221184 else max(1, (feature_value + 65535) // 65536)},"
                             f"guard_ok={0 if mismatch else 1},match={0 if mismatch else 1}"
@@ -688,14 +693,26 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
             schema17_payload(cost_primitive_revision4=True), EXTRACTOR.DONE
         )
         self.assertEqual(schema, 17)
-        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 177)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE,"), 237)
         self.assertIn("work_boundary=gemv_command_including_internal_sp_dma", text)
         self.assertNotIn("work_boundary=pending_rsp_wait_plus_invalidate", text)
         self.assertIn("work_boundary=drained_rsp_wait_plus_invalidate", text)
+        self.assertIn("work_boundary=pi_dma_to_rdram,rdram_mod_16=0", text)
+        self.assertIn("work_boundary=pi_dma_to_rdram,rdram_mod_16=8", text)
+        self.assertEqual(text.count("T64BENCH,COST_PRIMITIVE_VERIFY,"), 78)
         self.assertIn("rdram_mod_16=0,rsp_dmem_mod_16=0", text)
         self.assertIn("rdram_mod_16=8,rsp_dmem_mod_16=0", text)
         self.assertIn("feature_value=388", text)
         self.assertIn("feature_value=772", text)
+
+    def test_cost_primitive_revision4_rejects_invalid_pi_alignment(self):
+        payload = schema17_payload(cost_primitive_revision4=True).replace(
+            b"work_boundary=pi_dma_to_rdram,rdram_mod_16=8",
+            b"work_boundary=pi_dma_to_rdram,rdram_mod_16=4",
+            1,
+        )
+        with self.assertRaisesRegex(ValueError, "unsupported RDRAM alignment"):
+            EXTRACTOR.parse_payload(payload, EXTRACTOR.DONE)
 
     def test_cost_primitive_revision4_rejects_invalid_sp_dma_alignment(self):
         payload = schema17_payload(cost_primitive_revision4=True).replace(
