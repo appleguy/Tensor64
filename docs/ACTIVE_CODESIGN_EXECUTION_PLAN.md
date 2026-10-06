@@ -17,7 +17,7 @@
 
 ## Current checkpoint
 
-At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest checkpoint from this lane is **a013e6c** (`codesign: add whole-model candidate manifests`), based on **185a254** (`bench: add PI size alignment grid`). U01 remains active in another lane with dirty `benchmarks/n64/Makefile`, `bench.c`, extractor, and extractor-test changes; a rev4 physical capture attempt exists under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/`, but U02 is not complete until that evidence is validated-complete and retained with final provenance.
+At plan creation, `main` was at **8f395c2** (`codesign: preserve PI destination alignment`). Latest checkpoint from this lane is **55686b3** (`codesign: add first N64-native candidate library`), following whole-model manifest/roofline foundations (`a013e6c`, `a46390b`) and schema refinements (`c0d24ef`, `dd74f4b`), based on **185a254** (`bench: add PI size alignment grid`). U01 remains active in another lane with dirty `benchmarks/n64/Makefile`, `bench.c`, extractor, and extractor-test changes; a rev4 physical capture attempt exists under `20261006-042147-0700-cost-primitives-schema17-rev4-pi-align-185a254/`, but U02 is not complete until that evidence is validated-complete and retained with final provenance.
 
 Already-landed foundations relevant to the remaining work include:
 
@@ -250,7 +250,7 @@ The manifest should carry:
 Implemented shape: `model_candidate_manifest.schema.json` plus `model_candidate.py` now provide deterministic model-candidate IDs, mapped-vs-shape-only operation bindings, explicit per-token operation multiplicity, unique weight-set residency/load policy, state growth, and mechanically derived cartridge/memory accounting. Plan/roofline bindings and training metadata do not perturb model-candidate identity.
 
 ### U21 — Aggregate whole-model resource/token rooflines
-**Status:** READY; U20 is landed in `a013e6c`.
+**Status:** DONE 2026-10-06 in `a46390b`.
 **Dependencies:** U20.
 **Goal:** extend the timing-free per-plan roofline into honest whole-model totals.
 
@@ -269,8 +269,8 @@ Physical lower-bound seconds/ticks should be a separate layer using independentl
 **Done when:** every model manifest can be rejected/bounded on resources before a checkpoint or full runtime exists.
 
 ### U22 — Build the first N64-native architecture candidate library
-**Status:** BLOCKED only on minimal U20 schema; design thinking can proceed now.
-**Dependencies:** U20 for persisted artifacts.
+**Status:** DONE 2026-10-06 in `55686b3`.
+**Dependencies:** U20/U21 for persisted manifests and resource aggregation.
 **Goal:** instantiate several genuinely different N64-native families rather than Falcon tiling variants.
 
 Candidates should vary meaningful structural choices such as recurrence/state-space vs attention/hybrid, sharing/reuse, active parameter set, FFN shape, vocabulary/output strategy, and state footprint.
@@ -278,7 +278,7 @@ Candidates should vary meaningful structural choices such as recurrence/state-sp
 **Done when:** a small candidate set has exact manifests, resource rooflines, and explicit hypotheses worth testing.
 
 ### U23 — Generate shape-faithful synthetic physical probes
-**Status:** BLOCKED on U20/U22 for general form.
+**Status:** READY for software generation; candidate library is landed in `55686b3`. Physical execution remains console-exclusive.
 **Dependencies:** U20 + candidate definitions from U22.
 **Software:** parallel.
 **Physical runs:** console-exclusive when executed.
@@ -287,7 +287,7 @@ Candidates should vary meaningful structural choices such as recurrence/state-sp
 **Done when:** a manifest can generate deterministic probe geometry, movement, synchronization, and expected accounting.
 
 ### U24 — Run controlled training/evaluation sweeps
-**Status:** BLOCKED on initial U22 candidates; independent of most physical work.
+**Status:** READY for initial cheap rejection sweeps; U22 candidate library is landed. Independent of most physical work.
 **Dependencies:** U22.
 **Goal:** establish quality as a co-equal axis in architecture selection.
 
