@@ -14,6 +14,7 @@ from tensor64_codesign.calibration import (
     EVENT_FEATURES,
     build_cost_calibration,
     _fit_affine_model,
+    _fit_transfer_surface,
     main as calibration_main,
     summarize_contention_evidence,
     observation_from_measurement,
@@ -24,6 +25,7 @@ from tensor64_codesign.ids import stable_id
 from tensor64_codesign.scheduler import (
     SchedulerError,
     _contention_calibration_status,
+    _event_duration_bounds,
     _schedule_once,
     _schedule_with_contention_slowdown,
     compare_predictions,
@@ -104,6 +106,47 @@ class CalibrationFitPolicyTests(unittest.TestCase):
         self.assertEqual(model["slope_ticks_per_unit"], {"numerator": 0, "denominator": 1})
         self.assertGreater(model["intercept_ticks"]["numerator"], 0)
         self.assertGreaterEqual(model["uncertainty_ticks"], 1)
+
+    def test_transfer_surface_projects_noisy_dma_points_to_monotone_cost(self):
+        rows = []
+        for index, (feature, ticks) in enumerate((
+            (128, 890), (128, 900), (128, 920),
+            (512, 810), (512, 820), (512, 840),
+        )):
+            rows.append(
+                self._observation("SP_DMA_GROUP_DOT_TO_RDRAM", feature, ticks, index)
+            )
+        model = _fit_transfer_surface("SP_DMA_GROUP_DOT_TO_RDRAM", rows)
+        self.assertEqual(model["model_kind"], "piecewise_monotone_transfer_surface_v1")
+        first, second = model["points"]
+        self.assertEqual(first["feature_value"], 128)
+        self.assertEqual(second["feature_value"], 512)
+        self.assertEqual(
+            second["raw_estimate_ticks"], {"numerator": 820, "denominator": 1}
+        )
+        self.assertEqual(
+            second["estimate_ticks"], {"numerator": 900, "denominator": 1}
+        )
+        self.assertGreaterEqual(second["lower_ticks"], first["lower_ticks"])
+        self.assertGreaterEqual(second["upper_ticks"], first["upper_ticks"])
+
+    def test_transfer_surface_interpolates_inside_support_and_refuses_extrapolation(self):
+        rows = []
+        for index, (feature, ticks) in enumerate((
+            (100, 100), (100, 100),
+            (300, 300), (300, 300),
+        )):
+            rows.append(self._observation("PI_SLAB_FETCH", feature, ticks, index))
+        model = _fit_transfer_surface("PI_SLAB_FETCH", rows)
+        node = {
+            "event_kind": "PI_SLAB_FETCH",
+            "plan_node_id": "pi",
+            "attributes": {"tensor64.bytes": 200},
+        }
+        self.assertEqual(_event_duration_bounds(node, model), (200, 200, 200))
+        node["attributes"]["tensor64.bytes"] = 50
+        with self.assertRaisesRegex(SchedulerError, "outside the physical calibration range"):
+            _event_duration_bounds(node, model)
 
     def test_mixed_work_boundaries_cannot_be_fit_as_one_primitive(self):
         rows = []
