@@ -1,0 +1,45 @@
+{
+  "artifact_kind": "tensor64_n64_native_candidate_library",
+  "candidates": [
+    {
+      "candidate_id": "t64:model_candidate:v1:a7fd9672c586e4f5c69f0849",
+      "candidate_manifest": "f1/candidate.json",
+      "failure_mode": "Twelve-layer recovery or rank-128 logits may lose too much knowledge despite preserved residual width.",
+      "family": "f1_falcon_derived_student",
+      "hypothesis": "Lowest recovery risk: retain width 512 and Falcon-derived structure while shrinking depth/state and pinning rank-128 output V.",
+      "name": "f1",
+      "reported_matrix_macs_per_token": 31490048,
+      "resource_coverage": "partial",
+      "resource_roofline": "f1/resource_roofline.json",
+      "steady_state_cartridge_bytes_per_token": 13861392
+    },
+    {
+      "candidate_id": "t64:model_candidate:v1:66d41ffe898b774a6a14930e",
+      "candidate_manifest": "f2/candidate.json",
+      "failure_mode": "INT2 FFNs and tiny diagonal state may damage knowledge, copying, entity binding, or long-form coherence.",
+      "family": "f2_native_dense_recurrent_hybrid",
+      "hypothesis": "Small diagonal recurrent state buys context/RDRAM headroom while a 15R/5A hybrid tests a more N64-native dense architecture.",
+      "name": "f2",
+      "reported_matrix_macs_per_token": 41353216,
+      "resource_coverage": "partial",
+      "resource_roofline": "f2/resource_roofline.json",
+      "steady_state_cartridge_bytes_per_token": 14489296
+    },
+    {
+      "candidate_id": "t64:model_candidate:v1:4bc8e7644ebbb5b7194810ea",
+      "candidate_manifest": "f3/candidate.json",
+      "failure_mode": "Router collapse, quantized score ties, or a need for top-two routing can erase the stream budget.",
+      "family": "f3_sparse_expert_hybrid",
+      "hypothesis": "Top-one routed experts trade cartridge capacity for lower active bytes/MACs while retaining an always-on shared expert.",
+      "name": "f3",
+      "reported_matrix_macs_per_token": 29237248,
+      "resource_coverage": "partial",
+      "resource_roofline": "f3/resource_roofline.json",
+      "steady_state_cartridge_bytes_per_token": 12767952
+    }
+  ],
+  "library_version": 1,
+  "schema_version": 1,
+  "source": "docs/N64_NATIVE_ARCHITECTURE_DESIGN_STUDY_2026-10-03.md",
+  "status": "prospective_untrained; manifest PI/memory accounting is exact to the source ledgers, while shape-only operation rooflines remain partial until mappings and physical cost models exist"
+}
