@@ -26,9 +26,10 @@ if git diff --quiet; then
 else
   GIT_DIRTY=1
 fi
+ROM_BUILD_ID="t64rom1:${GIT_HEAD[1,24]}"
 
 ./scripts/check_upstream_main_only.sh
-make -C "$ROOT_DIR/benchmarks/n64" -j4   ROM_TARGET="$ROM_TARGET"   BUILD_DIR="$BUILD_DIR"   MODEL_HARDWARE_TELEMETRY=1   MODEL_CODESIGN_PROBES=1   MODEL_CODESIGN_BURNIN=0   SC64_DEV_RELAUNCH=1   BENCH_PI_LAT=5   BENCH_PI_PWD=7   BENCH_PI_PGS=15   BENCH_PI_RLS=1
+make -C "$ROOT_DIR/benchmarks/n64" -j4   ROM_TARGET="$ROM_TARGET"   BUILD_DIR="$BUILD_DIR"   MODEL_HARDWARE_TELEMETRY=1   ROM_BUILD_ID="$ROM_BUILD_ID"   MODEL_CODESIGN_PROBES=1   MODEL_CODESIGN_BURNIN=0   SC64_DEV_RELAUNCH=1   BENCH_PI_LAT=5   BENCH_PI_PWD=7   BENCH_PI_PGS=15   BENCH_PI_RLS=1
 
 ./scripts/check_upstream_main_only.sh
 cp "$ROOT_DIR/benchmarks/n64/$ROM_TARGET.z64" "$OUT_DIR/$ROM_NAME"
@@ -39,7 +40,7 @@ cp "$BUILD_DIR/$ROM_TARGET.elf" "$OUT_DIR/$ELF_NAME"
 python3 "$ROOT_DIR/benchmarks/n64/patch_telemetry_rom_header.py" "$OUT_DIR/$ROM_NAME"
 
 ./scripts/check_upstream_main_only.sh
-python3 - "$OUT_DIR/$ROM_NAME" "$OUT_DIR/$ELF_NAME" "$OUT_DIR/manifest.txt"   "$GIT_HEAD" "$GIT_DIRTY" <<'PY'
+python3 - "$OUT_DIR/$ROM_NAME" "$OUT_DIR/$ELF_NAME" "$OUT_DIR/manifest.txt"   "$GIT_HEAD" "$GIT_DIRTY" "$ROM_BUILD_ID" <<'PY'
 import hashlib
 import pathlib
 import sys
@@ -49,6 +50,7 @@ elf = pathlib.Path(sys.argv[2])
 manifest = pathlib.Path(sys.argv[3])
 git_head = sys.argv[4]
 git_dirty = int(sys.argv[5])
+rom_build_id = sys.argv[6]
 
 with rom.open("r+b") as f:
     f.seek(0)
@@ -56,6 +58,7 @@ with rom.open("r+b") as f:
 
 data = rom.read_bytes()
 required = [
+    rom_build_id.encode(),
     b"schema=15",
     b"kind=codesign_probe",
     b"STATUS,codesign_probe_standard",
@@ -78,6 +81,7 @@ manifest.write_text(
     "Tensor64 physical Stage-4 co-design probe build\n"
     f"git_head={git_head}\n"
     f"working_tree_tracked_dirty={git_dirty}\n"
+    f"rom_build_id={rom_build_id}\n"
     "schema=15\n"
     "kind=codesign_probe\n"
     "standard_cases=38\n"
