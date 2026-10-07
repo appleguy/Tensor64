@@ -9,6 +9,7 @@ plan/calibration/prediction chain or reusing a run that participated in fitting.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Iterable
@@ -30,6 +31,8 @@ from .perfetto import (
 from .scheduler import SchedulerError, predict_plan
 
 
+FREEZE_KIND = "tensor64_heldout_prediction_freeze"
+FREEZE_SCHEMA_VERSION = 1
 VALIDATION_KIND = "tensor64_heldout_physical_validation"
 VALIDATION_SCHEMA_VERSION = 1
 
@@ -173,15 +176,106 @@ def _validate_artifact_chain(
     return lineage, predicted, predicted_by_node
 
 
+def _canonical_sha256(value: Any) -> str:
+    encoded = json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def build_heldout_freeze(
+    *,
+    plan: dict[str, Any],
+    prediction: dict[str, Any],
+    calibration: dict[str, Any],
+    calibration_records: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Bind the exact prediction chain before any held-out observation is supplied."""
+    lineage, _predicted, _predicted_by_node = _validate_artifact_chain(
+        plan, prediction, calibration, calibration_records
+    )
+    calibration_run_ids = sorted(
+        _stable_run_ids(calibration_records, label="calibration input")
+    )
+    fingerprints = {
+        "plan_sha256": _canonical_sha256(plan),
+        "prediction_sha256": _canonical_sha256(prediction),
+        "calibration_sha256": _canonical_sha256(calibration),
+        "calibration_records_sha256": _canonical_sha256(calibration_records),
+    }
+    freeze_id = stable_id(
+        "heldout_freeze",
+        plan["plan_id"],
+        prediction["prediction_id"],
+        fingerprints,
+        calibration_run_ids,
+    )
+    return {
+        "artifact_kind": FREEZE_KIND,
+        "schema_version": FREEZE_SCHEMA_VERSION,
+        "freeze_id": freeze_id,
+        "plan_id": plan["plan_id"],
+        "prediction_id": prediction["prediction_id"],
+        "candidate_id": lineage["candidate_id"],
+        "hardware_profile_id": lineage["hardware_profile_id"],
+        "calibration_revision": lineage["calibration_revision"],
+        "clock_domain": prediction["clock_domain"],
+        "ticks_per_second": prediction["ticks_per_second"],
+        "prediction_chain_fingerprints": fingerprints,
+        "calibration_input": {
+            "record_count": len(calibration_records),
+            "run_ids": calibration_run_ids,
+        },
+        "freeze_contract": {
+            "calibration_rebuilt_from_supplied_fit_records": True,
+            "prediction_recomputed_from_supplied_calibration": True,
+            "contains_heldout_observations": False,
+            "stage": "pre_observation_prediction_chain",
+        },
+    }
+
+
+def validate_heldout_freeze(
+    freeze: dict[str, Any],
+    *,
+    plan: dict[str, Any],
+    prediction: dict[str, Any],
+    calibration: dict[str, Any],
+    calibration_records: list[dict[str, Any]],
+) -> None:
+    expected = build_heldout_freeze(
+        plan=plan,
+        prediction=prediction,
+        calibration=calibration,
+        calibration_records=calibration_records,
+    )
+    if freeze != expected:
+        raise HeldoutValidationError(
+            "held-out freeze does not exactly bind the supplied pre-observation "
+            "prediction chain"
+        )
+
+
 def build_heldout_validation(
     *,
     plan: dict[str, Any],
     prediction: dict[str, Any],
     calibration: dict[str, Any],
     calibration_records: list[dict[str, Any]],
+    heldout_freeze: dict[str, Any],
     heldout_records: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Compare a reproducible prediction chain with disjoint physical runs."""
+    """Compare a frozen prediction chain with disjoint physical runs."""
+    validate_heldout_freeze(
+        heldout_freeze,
+        plan=plan,
+        prediction=prediction,
+        calibration=calibration,
+        calibration_records=calibration_records,
+    )
     lineage, _predicted, predicted_by_node = _validate_artifact_chain(
         plan, prediction, calibration, calibration_records
     )
@@ -367,7 +461,9 @@ def build_heldout_validation(
         "calibration_revision": lineage["calibration_revision"],
         "clock_domain": prediction["clock_domain"],
         "ticks_per_second": prediction_hz,
+        "heldout_freeze_id": heldout_freeze["freeze_id"],
         "heldout_contract": {
+            "pre_observation_prediction_freeze_verified": True,
             "calibration_rebuilt_from_supplied_fit_records": True,
             "prediction_recomputed_from_supplied_calibration": True,
             "physical_run_ids_disjoint_from_calibration_input": True,
@@ -401,6 +497,11 @@ def main(argv: list[str] | None = None) -> int:
         help="the exact normalized JSONL used to construct the calibration",
     )
     parser.add_argument(
+        "--freeze",
+        required=True,
+        help="pre-observation held-out prediction freeze JSON",
+    )
+    parser.add_argument(
         "--heldout-records",
         required=True,
         help="normalized plan-bound physical measurement JSONL excluded from fitting",
@@ -413,6 +514,7 @@ def main(argv: list[str] | None = None) -> int:
         prediction=load_json(args.prediction),
         calibration=load_json(args.calibration),
         calibration_records=_load_jsonl(args.fit_records),
+        heldout_freeze=load_json(args.freeze),
         heldout_records=_load_jsonl(args.heldout_records),
     )
     output = Path(args.output)

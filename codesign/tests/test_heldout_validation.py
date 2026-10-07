@@ -12,6 +12,7 @@ from tensor64_codesign.calibration import EVENT_FEATURES, build_cost_calibration
 from tensor64_codesign.chakra_plan import build_chakra_plan
 from tensor64_codesign.heldout_validation import (
     HeldoutValidationError,
+    build_heldout_freeze,
     build_heldout_validation,
     main as heldout_main,
 )
@@ -103,6 +104,12 @@ class HeldoutValidationTests(unittest.TestCase):
             plan=cls.plan, records=cls.fit_records
         )
         cls.prediction = predict_plan(cls.plan, cls.calibration)
+        cls.freeze = build_heldout_freeze(
+            plan=cls.plan,
+            prediction=cls.prediction,
+            calibration=cls.calibration,
+            calibration_records=cls.fit_records,
+        )
 
     @classmethod
     def tearDownClass(cls):
@@ -173,6 +180,7 @@ class HeldoutValidationTests(unittest.TestCase):
             prediction=self.prediction,
             calibration=self.calibration,
             calibration_records=self.fit_records,
+            heldout_freeze=self.freeze,
             heldout_records=self._heldout_records(),
         )
         self.assertEqual(
@@ -183,6 +191,12 @@ class HeldoutValidationTests(unittest.TestCase):
                 "physical_run_ids_disjoint_from_calibration_input"
             ]
         )
+        self.assertTrue(
+            artifact["heldout_contract"][
+                "pre_observation_prediction_freeze_verified"
+            ]
+        )
+        self.assertEqual(artifact["heldout_freeze_id"], self.freeze["freeze_id"])
         self.assertEqual(artifact["summary"]["physical_run_count"], 1)
         self.assertEqual(
             artifact["validations"][0][
@@ -208,6 +222,7 @@ class HeldoutValidationTests(unittest.TestCase):
                 prediction=self.prediction,
                 calibration=self.calibration,
                 calibration_records=self.fit_records,
+                heldout_freeze=self.freeze,
                 heldout_records=self._heldout_records(run_id=leaked_run_id),
             )
 
@@ -220,7 +235,21 @@ class HeldoutValidationTests(unittest.TestCase):
                 prediction=self.prediction,
                 calibration=self.calibration,
                 calibration_records=self.fit_records,
+                heldout_freeze=self.freeze,
                 heldout_records=rows,
+            )
+
+    def test_changed_freeze_is_rejected_before_physical_scoring(self):
+        freeze = copy.deepcopy(self.freeze)
+        freeze["prediction_chain_fingerprints"]["prediction_sha256"] = "0" * 64
+        with self.assertRaisesRegex(HeldoutValidationError, "held-out freeze"):
+            build_heldout_validation(
+                plan=self.plan,
+                prediction=self.prediction,
+                calibration=self.calibration,
+                calibration_records=self.fit_records,
+                heldout_freeze=freeze,
+                heldout_records=self._heldout_records(),
             )
 
     def test_nonreproducible_prediction_is_rejected(self):
@@ -234,6 +263,7 @@ class HeldoutValidationTests(unittest.TestCase):
                 prediction=prediction,
                 calibration=self.calibration,
                 calibration_records=self.fit_records,
+                heldout_freeze=self.freeze,
                 heldout_records=self._heldout_records(),
             )
 
@@ -251,6 +281,7 @@ class HeldoutValidationTests(unittest.TestCase):
             prediction=self.prediction,
             calibration=self.calibration,
             calibration_records=self.fit_records,
+            heldout_freeze=self.freeze,
             heldout_records=rows,
         )
         self.assertIn(
@@ -267,12 +298,14 @@ class HeldoutValidationTests(unittest.TestCase):
             plan_path = root / "plan.json"
             prediction_path = root / "prediction.json"
             calibration_path = root / "calibration.json"
+            freeze_path = root / "heldout-freeze.json"
             fit_path = root / "fit.jsonl"
             heldout_path = root / "heldout.jsonl"
             output_path = root / "validation.json"
             plan_path.write_text(json.dumps(self.plan), encoding="utf-8")
             prediction_path.write_text(json.dumps(self.prediction), encoding="utf-8")
             calibration_path.write_text(json.dumps(self.calibration), encoding="utf-8")
+            freeze_path.write_text(json.dumps(self.freeze), encoding="utf-8")
             fit_path.write_text(
                 "".join(json.dumps(row) + "\n" for row in self.fit_records),
                 encoding="utf-8",
@@ -292,6 +325,8 @@ class HeldoutValidationTests(unittest.TestCase):
                         str(calibration_path),
                         "--fit-records",
                         str(fit_path),
+                        "--freeze",
+                        str(freeze_path),
                         "--heldout-records",
                         str(heldout_path),
                         "--output",
