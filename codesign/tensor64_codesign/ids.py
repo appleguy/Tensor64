@@ -31,6 +31,7 @@ ID_KINDS = frozenset({
     "heldout_case",
     "heldout_case_set",
     "heldout_freeze",
+    "heldout_freeze_set",
     "heldout_validation",
     "training_experiment",
     "run",
