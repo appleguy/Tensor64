@@ -19,6 +19,15 @@ N64_INST="${N64_INST:-$HOME/.local/share/n64-toolchain}"
 export N64_INST
 export PATH="$N64_INST/bin:$PATH"
 
+U05_RSP_DIAGNOSTICS="${T64_U05_RSP_DIAGNOSTICS:-0}"
+case "$U05_RSP_DIAGNOSTICS" in
+  0|1) ;;
+  *)
+    print -u2 "T64_U05_RSP_DIAGNOSTICS must be 0 or 1"
+    exit 2
+    ;;
+esac
+
 OUT_DIR="${2:-$ROOT_DIR/dist/cost-primitives-rev4/$SCOPE}"
 BUILD_DIR="${T64_COST_REV4_BUILD_DIR:-$HOME/n64build_cost_primitives_rev4_$SCOPE}"
 ROM_TARGET="cost_primitives_rev4_$SCOPE"
@@ -50,6 +59,7 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   MODEL_HARDWARE_TELEMETRY=1 \
   MODEL_COST_PRIMITIVES=1 \
   MODEL_RESOURCE_OVERLAP=0 \
+  U05_RSP_DIAGNOSTICS="$U05_RSP_DIAGNOSTICS" \
   COST_PRIMITIVE_SCOPE="$SCOPE" \
   CALIBRATION_AUTORUN_DELAY_MS=1500 \
   ROM_BUILD_ID="$ROM_BUILD_ID" \
@@ -66,7 +76,7 @@ cp "$BUILD_DIR/$ROM_TARGET.elf" "$OUT_DIR/$ELF_NAME"
 python3 "$ROOT_DIR/benchmarks/n64/patch_telemetry_rom_header.py" "$OUT_DIR/$ROM_NAME"
 
 python3 - "$OUT_DIR/$ROM_NAME" "$OUT_DIR/$ELF_NAME" "$OUT_DIR/manifest.json" \
-  "$GIT_HEAD" "$ROM_BUILD_ID" "$SCOPE" <<'PY'
+  "$GIT_HEAD" "$ROM_BUILD_ID" "$SCOPE" "$U05_RSP_DIAGNOSTICS" <<'PY'
 import hashlib
 import json
 import pathlib
@@ -78,6 +88,7 @@ manifest = pathlib.Path(sys.argv[3])
 git_head = sys.argv[4]
 rom_build_id = sys.argv[5]
 scope = sys.argv[6]
+u05_rsp_diagnostics = int(sys.argv[7])
 
 data = rom.read_bytes()
 required = [
@@ -120,6 +131,8 @@ manifest.write_text(
             "source_commit": git_head,
             "tracked_source_dirty": False,
             "rom_build_id": rom_build_id,
+            "u05_rsp_diagnostics": bool(u05_rsp_diagnostics),
+            "calibration_eligible": not bool(u05_rsp_diagnostics),
             "pi_profile": {"lat": 5, "pwd": 7, "pgs": 15, "rls": 1},
             "autorun_delay_ms": 1500,
             "expected_capture_rows": expected,
@@ -147,6 +160,7 @@ print(manifest)
 PY
 
 print "scope=$SCOPE"
+print "u05_rsp_diagnostics=$U05_RSP_DIAGNOSTICS"
 print "rom=$OUT_DIR/$ROM_NAME"
 print "elf=$OUT_DIR/$ELF_NAME"
 print "manifest=$OUT_DIR/manifest.json"

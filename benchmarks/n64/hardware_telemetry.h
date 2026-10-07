@@ -32,6 +32,7 @@ typedef enum {
     T64_HW_STAGE_DECODE_HEAD = 22,
     T64_HW_STAGE_DECODE_DONE = 23,
     T64_HW_STAGE_CASE = 30,
+    T64_HW_STAGE_RSP_PROBE = 31,
     T64_HW_STAGE_ERROR = 255,
 } t64_hw_stage_t;
 
