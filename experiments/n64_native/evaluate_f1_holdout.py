@@ -88,7 +88,9 @@ def evaluate_model(
         predictions = mx.argmax(logits, axis=-1)
         mx.eval(losses, predictions)
 
-        losses_np = np.asarray(losses, dtype=np.float64).reshape(-1)
+        losses_np = np.asarray(
+            losses.astype(mx.float32), dtype=np.float64
+        ).reshape(-1)
         pred_np = np.asarray(predictions, dtype=np.int32).reshape(-1)
         target_np = row[1:]
 
