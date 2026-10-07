@@ -10,6 +10,7 @@ from pathlib import Path
 
 from tensor64_codesign.calibration import EVENT_FEATURES, build_cost_calibration
 from tensor64_codesign.chakra_plan import build_chakra_plan
+from tensor64_codesign.heldout_cases import build_heldout_case_set
 from tensor64_codesign.heldout_validation import (
     HeldoutValidationError,
     build_heldout_freeze,
@@ -104,7 +105,11 @@ class HeldoutValidationTests(unittest.TestCase):
             plan=cls.plan, records=cls.fit_records
         )
         cls.prediction = predict_plan(cls.plan, cls.calibration)
+        cls.case_set = build_heldout_case_set(
+            [cls.plan], expected_case_count=1
+        )
         cls.freeze = build_heldout_freeze(
+            case_set=cls.case_set,
             plan=cls.plan,
             prediction=cls.prediction,
             calibration=cls.calibration,
@@ -176,6 +181,7 @@ class HeldoutValidationTests(unittest.TestCase):
 
     def test_exact_replayed_schedule_produces_zero_wall_residual(self):
         artifact = build_heldout_validation(
+            case_set=self.case_set,
             plan=self.plan,
             prediction=self.prediction,
             calibration=self.calibration,
@@ -197,6 +203,16 @@ class HeldoutValidationTests(unittest.TestCase):
             ]
         )
         self.assertEqual(artifact["heldout_freeze_id"], self.freeze["freeze_id"])
+        self.assertEqual(artifact["case_set_id"], self.case_set["case_set_id"])
+        self.assertEqual(artifact["case_id"], self.freeze["case_id"])
+        self.assertTrue(
+            artifact["heldout_contract"]["preregistered_case_set_verified"]
+        )
+        self.assertTrue(
+            artifact["heldout_contract"][
+                "schedule_structure_matches_preregistered_case"
+            ]
+        )
         self.assertEqual(artifact["summary"]["physical_run_count"], 1)
         self.assertEqual(
             artifact["validations"][0][
@@ -218,6 +234,7 @@ class HeldoutValidationTests(unittest.TestCase):
         leaked_run_id = self.fit_records[0]["run_id"]
         with self.assertRaisesRegex(HeldoutValidationError, "leakage"):
             build_heldout_validation(
+                case_set=self.case_set,
                 plan=self.plan,
                 prediction=self.prediction,
                 calibration=self.calibration,
@@ -231,6 +248,7 @@ class HeldoutValidationTests(unittest.TestCase):
         rows.pop()
         with self.assertRaisesRegex(HeldoutValidationError, "does not cover every plan node"):
             build_heldout_validation(
+                case_set=self.case_set,
                 plan=self.plan,
                 prediction=self.prediction,
                 calibration=self.calibration,
@@ -244,11 +262,27 @@ class HeldoutValidationTests(unittest.TestCase):
         freeze["prediction_chain_fingerprints"]["prediction_sha256"] = "0" * 64
         with self.assertRaisesRegex(HeldoutValidationError, "held-out freeze"):
             build_heldout_validation(
+                case_set=self.case_set,
                 plan=self.plan,
                 prediction=self.prediction,
                 calibration=self.calibration,
                 calibration_records=self.fit_records,
                 heldout_freeze=freeze,
+                heldout_records=self._heldout_records(),
+            )
+
+    def test_changed_case_set_after_freeze_is_rejected(self):
+        changed = copy.deepcopy(self.case_set)
+        changed["cases"] = []
+        changed["case_count"] = 0
+        with self.assertRaises(HeldoutValidationError):
+            build_heldout_validation(
+                case_set=changed,
+                plan=self.plan,
+                prediction=self.prediction,
+                calibration=self.calibration,
+                calibration_records=self.fit_records,
+                heldout_freeze=self.freeze,
                 heldout_records=self._heldout_records(),
             )
 
@@ -259,6 +293,7 @@ class HeldoutValidationTests(unittest.TestCase):
             HeldoutValidationError, "prediction artifact does not reproduce"
         ):
             build_heldout_validation(
+                case_set=self.case_set,
                 plan=self.plan,
                 prediction=prediction,
                 calibration=self.calibration,
@@ -277,6 +312,7 @@ class HeldoutValidationTests(unittest.TestCase):
             int(target["raw_fields"]["raw_end_counter"]) + extra
         )
         artifact = build_heldout_validation(
+            case_set=self.case_set,
             plan=self.plan,
             prediction=self.prediction,
             calibration=self.calibration,
@@ -295,6 +331,7 @@ class HeldoutValidationTests(unittest.TestCase):
     def test_cli_writes_reproducible_validation_artifact(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
+            case_set_path = root / "case-set.json"
             plan_path = root / "plan.json"
             prediction_path = root / "prediction.json"
             calibration_path = root / "calibration.json"
@@ -302,6 +339,7 @@ class HeldoutValidationTests(unittest.TestCase):
             fit_path = root / "fit.jsonl"
             heldout_path = root / "heldout.jsonl"
             output_path = root / "validation.json"
+            case_set_path.write_text(json.dumps(self.case_set), encoding="utf-8")
             plan_path.write_text(json.dumps(self.plan), encoding="utf-8")
             prediction_path.write_text(json.dumps(self.prediction), encoding="utf-8")
             calibration_path.write_text(json.dumps(self.calibration), encoding="utf-8")
@@ -317,6 +355,8 @@ class HeldoutValidationTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 result = heldout_main(
                     [
+                        "--case-set",
+                        str(case_set_path),
                         "--plan",
                         str(plan_path),
                         "--prediction",

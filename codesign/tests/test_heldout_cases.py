@@ -13,6 +13,7 @@ from tensor64_codesign.heldout_cases import (
     HeldoutCaseError,
     build_heldout_case_set,
     main as heldout_cases_main,
+    match_plan_to_heldout_case,
 )
 from tensor64_codesign.ids import stable_id
 from tensor64_codesign.timeloop_adapter import write_timeloop_bundle
@@ -93,6 +94,36 @@ class HeldoutCaseSetTests(unittest.TestCase):
         original = build_heldout_case_set(self.plans)
         rebound_artifact = build_heldout_case_set(rebound)
         self.assertEqual(original, rebound_artifact)
+
+    def test_rebound_plan_matches_same_preregistered_case(self):
+        case_set = build_heldout_case_set(self.plans)
+        rebound = copy.deepcopy(self.plans[0])
+        hardware = stable_id("hardware_profile", "heldout-final-bind")
+        calibration = stable_id("calibration_revision", "heldout-final-bind")
+        rebound["lineage"]["hardware_profile_id"] = hardware
+        rebound["lineage"]["calibration_revision"] = calibration
+        for node in rebound["nodes"]:
+            node["attributes"]["tensor64.hardware_profile_id"] = hardware
+            node["attributes"]["tensor64.calibration_revision"] = calibration
+        original = match_plan_to_heldout_case(case_set, self.plans[0])
+        matched = match_plan_to_heldout_case(case_set, rebound)
+        self.assertEqual(original["case_id"], matched["case_id"])
+        self.assertEqual(
+            original["schedule_structure"]["sha256"],
+            matched["schedule_structure"]["sha256"],
+        )
+
+    def test_schedule_structure_change_fails_closed(self):
+        case_set = build_heldout_case_set(self.plans)
+        changed = copy.deepcopy(self.plans[0])
+        target = next(
+            node
+            for node in changed["nodes"]
+            if "tensor64.bytes" in node.get("attributes", {})
+        )
+        target["attributes"]["tensor64.bytes"] += 1
+        with self.assertRaises(HeldoutCaseError):
+            match_plan_to_heldout_case(case_set, changed)
 
     def test_wrong_case_count_fails_closed(self):
         with self.assertRaisesRegex(HeldoutCaseError, "exactly 5"):
