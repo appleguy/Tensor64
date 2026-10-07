@@ -214,7 +214,7 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
                         "validation": "validated-complete",
                     },
                     "git_head": self.SOURCE_COMMIT,
-                    "git_dirty": False,
+                    "git_dirty": True,
                     "build_flags": (
                         "MODEL_HARDWARE_TELEMETRY=1 MODEL_COST_PRIMITIVES=1 "
                         "U05_RSP_DIAGNOSTICS=0 COST_PRIMITIVE_SCOPE=rsp_compute "
@@ -224,6 +224,17 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
                     ),
                 }
             ),
+            encoding="utf-8",
+        )
+        (capture / "git-status.txt").write_text(
+            "$ git status --porcelain=v1 --branch\n"
+            "exit=0\n"
+            "\n"
+            "--- stdout ---\n"
+            "## agent/qwen38-mac-edit...origin/main\n"
+            "?? benchmarks/n64/results/physical-sc64/some-capture/\n"
+            "\n"
+            "--- stderr ---\n",
             encoding="utf-8",
         )
         return capture
@@ -244,6 +255,28 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
         self.assertFalse(result["calibration_eligible"])
         self.assertFalse(result["calibration_checks"]["numerical_verification"])
         self.assertIn("numerical_verification", result["reason"])
+
+    def test_tracked_dirt_at_capture_fails_provenance(self):
+        capture = self._capture()
+        status = capture / "git-status.txt"
+        status.write_text(
+            status.read_text(encoding="utf-8").replace(
+                "?? benchmarks/n64/results/physical-sc64/some-capture/",
+                " M scripts/u05_hardware_loop.py",
+            ),
+            encoding="utf-8",
+        )
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertEqual(result["state"], "calibration-acceptance-failed")
+        self.assertFalse(result["calibration_checks"]["capture_provenance"])
+        self.assertIn("capture_provenance", result["reason"])
+
+    def test_missing_capture_status_fails_provenance(self):
+        capture = self._capture()
+        (capture / "git-status.txt").unlink()
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertEqual(result["state"], "calibration-acceptance-failed")
+        self.assertFalse(result["calibration_checks"]["capture_provenance"])
 
     def test_calibration_classify_requires_staged_manifest(self):
         LOOP.MANIFEST = self.root / "missing-manifest.json"

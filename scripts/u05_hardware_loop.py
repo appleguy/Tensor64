@@ -227,12 +227,35 @@ def staged_manifest_integrity(manifest: dict[str, Any]) -> tuple[bool, str | Non
     return True, None
 
 
+def capture_tracked_dirty(git_status_text: str | None) -> bool | None:
+    """True when the capture-time porcelain status shows tracked changes.
+
+    Untracked entries are ignored: retained captures and dist artifacts are
+    untracked by policy. Returns None when no capture-time status was
+    preserved.
+    """
+    if git_status_text is None:
+        return None
+    stdout = git_status_text
+    if "--- stdout ---" in stdout:
+        stdout = stdout.split("--- stdout ---", 1)[1]
+        if "--- stderr ---" in stdout:
+            stdout = stdout.split("--- stderr ---", 1)[0]
+    for line in stdout.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("$ ", "exit=", "--- ", "#", "??")):
+            continue
+        return True
+    return False
+
+
 def calibration_acceptance(
     *,
     rows: list[str],
     telemetry: str,
     metadata: dict[str, Any],
     manifest: dict[str, Any] | None,
+    git_status_text: str | None,
 ) -> dict[str, bool]:
     """U05 calibration-grade acceptance criteria (mission section 16)."""
     flags = str(metadata.get("build_flags") or "")
@@ -241,6 +264,7 @@ def calibration_acceptance(
     staged_ok, _ = (
         staged_manifest_integrity(manifest) if manifest else (False, "no manifest")
     )
+    tracked_dirty = capture_tracked_dirty(git_status_text)
     return {
         "rows_exactly_15": len(rows) == 15,
         "boundary_rsp_vector_dot_compute_only": bool(rows)
@@ -267,7 +291,7 @@ def calibration_acceptance(
             manifest is not None
             and source_commit is not None
             and git_head == source_commit
-            and metadata.get("git_dirty") is False
+            and tracked_dirty is False
         ),
         "staged_artifact_hashes": staged_ok,
     }
@@ -377,6 +401,12 @@ def classify_capture(
         )
 
     if mode == "calibration":
+        status_path = capture_dir / "git-status.txt"
+        git_status_text = (
+            status_path.read_text(encoding="utf-8", errors="replace")
+            if status_path.is_file()
+            else None
+        )
         checks = {
             "strict_complete": complete,
             **calibration_acceptance(
@@ -384,6 +414,7 @@ def classify_capture(
                 telemetry=telemetry,
                 metadata=metadata,
                 manifest=manifest,
+                git_status_text=git_status_text,
             ),
         }
         if state == "complete-calibration":
