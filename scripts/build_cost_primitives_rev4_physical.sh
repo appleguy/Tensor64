@@ -21,7 +21,8 @@ export PATH="$N64_INST/bin:$PATH"
 
 U05_RSP_DIAGNOSTICS="${T64_U05_RSP_DIAGNOSTICS:-0}"
 case "$U05_RSP_DIAGNOSTICS" in
-  0|1) ;;
+  0) AUTORUN_DELAY_MS=1500 ;;
+  1) AUTORUN_DELAY_MS=250 ;;
   *)
     print -u2 "T64_U05_RSP_DIAGNOSTICS must be 0 or 1"
     exit 2
@@ -61,7 +62,7 @@ make -C "$ROOT_DIR/benchmarks/n64" -j4 \
   MODEL_RESOURCE_OVERLAP=0 \
   U05_RSP_DIAGNOSTICS="$U05_RSP_DIAGNOSTICS" \
   COST_PRIMITIVE_SCOPE="$SCOPE" \
-  CALIBRATION_AUTORUN_DELAY_MS=1500 \
+  CALIBRATION_AUTORUN_DELAY_MS="$AUTORUN_DELAY_MS" \
   ROM_BUILD_ID="$ROM_BUILD_ID" \
   SC64_DEV_RELAUNCH=1 \
   BENCH_PI_LAT=5 \
@@ -134,7 +135,7 @@ manifest.write_text(
             "u05_rsp_diagnostics": bool(u05_rsp_diagnostics),
             "calibration_eligible": not bool(u05_rsp_diagnostics),
             "pi_profile": {"lat": 5, "pwd": 7, "pgs": 15, "rls": 1},
-            "autorun_delay_ms": 1500,
+            "autorun_delay_ms": 250 if u05_rsp_diagnostics else 1500,
             "expected_capture_rows": expected,
             "rom": {
                 "file": rom.name,
