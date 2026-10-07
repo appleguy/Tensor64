@@ -30,9 +30,9 @@ For coarse agent ownership, first choose one portfolio lane from [`PORTFOLIO_LAN
 These units MUST execute in order on the single physical console unless a later dependency is explicitly proven irrelevant.
 
 ### P1 / U05-A — Recover console and capture compute-only RSP
-Status: BLOCKED on a real N64 reset/power-cycle.
+Status: READY immediately after the next real N64 power-cycle; currently blocked only on that physical action.
 
-After reset, rerun the already staged `rsp_compute` ROM. Do not rebuild or alter the artifact unless provenance proves that necessary.
+The exact accepted candidate remains staged from source commit `6b880597c1e4fb5c0aba0697f38e609699d2a11e`: ROM SHA-256 `faa10a7c27ce5fda53122a4cea0381e8cb053541aec8e614114a9bbff5653637`, ELF SHA-256 `f1af0eb6b2d742cf257a216b87cab971f239212ec3167caee4194bd1b653c10a`, embedded build ID `t64rom1:6b880597c1e4fb5c0aba0697`. `scripts/run_u05_rsp_compute_after_reset.py --verify-only` now proves those invariants without touching the SC64. After a real power-cycle, run the same wrapper with `--ack-physical-power-cycle`; it verifies the artifact, uploads/reboots it, enforces a >=10 s host-quiet window with no AUX/SRAM/debug access, archives the evidence bundle, then runs a second strict extractor pass. The wrapper exits success only for the complete accepted compute-only result. Do not rebuild or alter the artifact unless provenance proves that necessary.
 
 Acceptance:
 - strict complete capture;
