@@ -2773,10 +2773,19 @@ int main(void)
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
     sc64aux_init(NULL);
     t64_crash_recovery_install();
+#if !(T64_U05_RSP_DIAGNOSTICS && \
+      T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE)
     t64_crash_recovery_startup_gate();
+#endif
 #endif
 #if T64_MODEL_HARDWARE_TELEMETRY
     t64_hwtelemetry_init();
+#if T64_U05_RSP_DIAGNOSTICS && \
+    T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE
+    t64_hwtelemetry_logf(
+        "T64BENCH,U05_DIAGNOSTIC,skip_startup_recovery=1\n");
+    t64_hwtelemetry_flush(false);
+#endif
 #endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH && T64_CRASH_RECOVERY_SELFTEST
     if (t64_crash_recovery_previous_kind() == 0u) {
