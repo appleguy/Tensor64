@@ -85,8 +85,10 @@ GemvProbeCmd_Preload:
     nop
 
 GemvProbeCmd_Compute:
-    # a0: repeat count. Each repeat is exactly 32 rows * 64 columns = 2,048 MACs.
-    move s6, a0
+    # The RSPQ overlay+command ID occupies a0[31:24]. The first command
+    # argument shares this word, so extract only the low repeat-count bits.
+    # Each repeat is exactly 32 rows * 64 columns = 2,048 MACs.
+    andi s6, a0, 0xFFFF
     ctc2 zero, COP2_CTRL_VCO
     li   t0, GP_CONST
     lqv  $v24, 0, 0x00, t0
