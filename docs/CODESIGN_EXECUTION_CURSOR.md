@@ -137,9 +137,13 @@ Can proceed independently after a minimal shared training harness is stable.
 Require router/load-balance observability. A topology pilot must not imply that top-one routing quality or expert utilization is established.
 
 ### S6 / U11-PREP — Held-out case software preparation
-Can proceed before P5, but final freeze cannot.
+IN PROGRESS 2026-10-06. Can proceed before P5, but final case/prediction freeze cannot.
 
-Prepare candidate cases, correlation plumbing, acceptance metrics, and prediction-before-observation tooling. Do not freeze actual expected timings until P5 regenerates predictions from the complete calibration.
+U11 leakage-contract audit found that the existing held-out validator already rebuilds calibration from exact fit records, recomputes the prediction, rejects fit/validation run-ID overlap, requires complete plan-node coverage, checks dependency order, and reports wall/node residuals. The missing boundary was an immutable pre-observation artifact proving exactly which plan/prediction/calibration/fit-record chain was frozen before U12.
+
+Progress: `heldout_validation.py` now provides a deterministic `tensor64_heldout_prediction_freeze` artifact. It fingerprints the exact plan, prediction, calibration, and ordered calibration-record corpus, records calibration run IDs, contains no held-out observations, and receives stable `t64:heldout_freeze:v1:*` identity. Physical held-out validation now fails closed unless the supplied freeze exactly reproduces from the same prediction chain, and the resulting validation records the verified freeze ID. Focused held-out tests cover exact replay plus tampered-freeze rejection.
+
+Next U11-PREP unit: define the concrete held-out composed-case identity/metadata artifact without predicted timings or physical observations. Bind candidate/plan-node correlation and acceptance metrics now, but leave U10-generated prediction values and final P6/U11 freeze deferred until candidate-valid U09 calibration is complete.
 
 ### S7 / U23-PHYS-PREP — Candidate synthetic-probe execution prep
 Software-only preparation may proceed independently.
