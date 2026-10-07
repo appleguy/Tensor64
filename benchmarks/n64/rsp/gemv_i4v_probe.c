@@ -32,6 +32,8 @@ void gemv_i4v_probe_preload(const uint8_t *weights, const int16_t *activation)
 void gemv_i4v_probe_compute(uint32_t repeats)
 {
     assertf(repeats != 0, "gemv_i4v_probe_compute requires repeats > 0");
+    assertf(repeats <= 0xFFFFu,
+        "gemv_i4v_probe_compute repeat count must fit the RSP command payload");
     rspq_write(probe_id, GEMV_I4V_PROBE_CMD_COMPUTE, repeats, 0);
 }
 
