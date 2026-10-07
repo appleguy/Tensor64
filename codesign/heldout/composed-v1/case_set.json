@@ -1,0 +1,421 @@
+{
+  "acceptance_metrics": {
+    "gate_a_useful_codesign_predictor": {
+      "issued_pi_byte_prediction_must_be_exact": true,
+      "pairwise_ordering_accuracy_minimum": 0.9,
+      "pairwise_ordering_physical_separation_threshold_fraction": 0.03,
+      "physical_best_required_in_predicted_top_k": 3,
+      "predicted_winner_regret_maximum_fraction": 0.05,
+      "spearman_rank_correlation_minimum": 0.9,
+      "wall_latency_median_absolute_percentage_error_maximum": 15.0,
+      "wall_latency_p90_absolute_percentage_error_maximum": 25.0
+    },
+    "residual_reporting": {
+      "node_duration_residual_observed_minus_prediction": true,
+      "node_start_residual_observed_minus_prediction": true,
+      "prediction_interval_relation": true,
+      "systematic_error_classification_required_before_model_complexity": true,
+      "wall_residual_observed_minus_prediction": true
+    },
+    "source": "docs/ML_CODESIGN_ARCHITECTURE_SYNTHESIS_AND_IMPLEMENTATION_PLAN_2026-10-05.md#gate-a-useful-co-design-predictor"
+  },
+  "artifact_kind": "tensor64_heldout_composed_case_set",
+  "case_count": 5,
+  "case_set_id": "t64:heldout_case_set:v1:b94703a8b537e5e526c28290",
+  "cases": [
+    {
+      "case_id": "t64:heldout_case:v1:35e931e6e6225372a278e5f8",
+      "case_identity": {
+        "kernel_id": "t64:kernel:v1:f97ef1e85e093a5253489204",
+        "layout_id": "t64:layout:v1:bda32fc0c60d3fc80fd50d07",
+        "mapping_id": "t64:mapping:v1:9244e862b176b80e6b933bb8",
+        "model_revision_id": "t64:model_revision:v1:6cf898567df597f77d078ed3",
+        "schedule_structure_sha256": "0c11cef3413d177022b1b45237ede920071b5d3f1f4fff652ee3b11c50c21d2b",
+        "semantic_op_id": "t64:semantic_op:v1:147178e21a5e5ffe36a85ce0"
+      },
+      "correlation_contract": {
+        "all_plan_nodes_required": true,
+        "capture_requirements": {
+          "capture_state": "complete",
+          "fit_run_id_disjointness_required": true,
+          "source_kind": "physical"
+        },
+        "dependencies_must_be_observed_in_order": true,
+        "required_interval_measurements": [
+          "trace_start_ticks",
+          "trace_end_ticks",
+          "trace_uncertainty_ticks"
+        ],
+        "required_stable_identifiers": [
+          "run_id",
+          "plan_node_id",
+          "candidate_id",
+          "mapping_id",
+          "model_revision_id",
+          "semantic_op_id",
+          "layout_id",
+          "kernel_id",
+          "hardware_profile_id",
+          "calibration_revision"
+        ],
+        "terminal_node_must_end_schedule": true
+      },
+      "deferred_final_bindings": {
+        "fields": [
+          "candidate_id",
+          "plan_id",
+          "hardware_profile_id",
+          "calibration_revision",
+          "prediction_id",
+          "heldout_freeze_id"
+        ],
+        "require_schedule_structure_sha256_match": true,
+        "stage": "P6/U11-FINAL after U09/U10"
+      },
+      "preparation_source": {
+        "candidate_id": "t64:candidate:v1:5d10b9000ac1659a1975ff55",
+        "note": "Source plan used only to preregister schedule structure. Final U10/P6 lineage must rebind without changing structure.",
+        "plan_id": "t64:plan:v1:b17e56760ecaf2789d420725"
+      },
+      "schedule_structure": {
+        "event_kind_counts": {
+          "CPU_ACTIVATION_QUANTIZATION": 1,
+          "CPU_AFFINE_EPILOGUE": 1,
+          "CPU_RSP_WAIT_AND_INVALIDATE": 1,
+          "PI_SLAB_FETCH": 1,
+          "RSP_GEMV_CHUNK": 192,
+          "SP_DMA_ACTIVATION_TO_DMEM": 8,
+          "SP_DMA_GROUP_DOT_TO_RDRAM": 192,
+          "SP_DMA_WEIGHT_TO_DMEM": 192
+        },
+        "logical_key_sequence_sha256": "958652cf703a2b9ba6c9fece44c181b698ae82edeacaeda09d9676f70c175582",
+        "node_count": 588,
+        "resource_node_counts": {
+          "cpu": 3,
+          "pi_dma": 1,
+          "rsp": 192,
+          "sp_dma": 392
+        },
+        "sha256": "0c11cef3413d177022b1b45237ede920071b5d3f1f4fff652ee3b11c50c21d2b",
+        "terminal_logical_key": "cpu/affine-epilogue"
+      }
+    },
+    {
+      "case_id": "t64:heldout_case:v1:48ca8fee9757a131e828b1cb",
+      "case_identity": {
+        "kernel_id": "t64:kernel:v1:f97ef1e85e093a5253489204",
+        "layout_id": "t64:layout:v1:bda32fc0c60d3fc80fd50d07",
+        "mapping_id": "t64:mapping:v1:ca02a63a600071f81422e927",
+        "model_revision_id": "t64:model_revision:v1:6cf898567df597f77d078ed3",
+        "schedule_structure_sha256": "fdb10c7f4a01e2b4dd46a1e66de949b91e8493d79b2c0a1e15eebffa71351e25",
+        "semantic_op_id": "t64:semantic_op:v1:147178e21a5e5ffe36a85ce0"
+      },
+      "correlation_contract": {
+        "all_plan_nodes_required": true,
+        "capture_requirements": {
+          "capture_state": "complete",
+          "fit_run_id_disjointness_required": true,
+          "source_kind": "physical"
+        },
+        "dependencies_must_be_observed_in_order": true,
+        "required_interval_measurements": [
+          "trace_start_ticks",
+          "trace_end_ticks",
+          "trace_uncertainty_ticks"
+        ],
+        "required_stable_identifiers": [
+          "run_id",
+          "plan_node_id",
+          "candidate_id",
+          "mapping_id",
+          "model_revision_id",
+          "semantic_op_id",
+          "layout_id",
+          "kernel_id",
+          "hardware_profile_id",
+          "calibration_revision"
+        ],
+        "terminal_node_must_end_schedule": true
+      },
+      "deferred_final_bindings": {
+        "fields": [
+          "candidate_id",
+          "plan_id",
+          "hardware_profile_id",
+          "calibration_revision",
+          "prediction_id",
+          "heldout_freeze_id"
+        ],
+        "require_schedule_structure_sha256_match": true,
+        "stage": "P6/U11-FINAL after U09/U10"
+      },
+      "preparation_source": {
+        "candidate_id": "t64:candidate:v1:c18d3630c67125dc781c8130",
+        "note": "Source plan used only to preregister schedule structure. Final U10/P6 lineage must rebind without changing structure.",
+        "plan_id": "t64:plan:v1:3b30cb310bbe58986f53ee18"
+      },
+      "schedule_structure": {
+        "event_kind_counts": {
+          "CPU_ACTIVATION_QUANTIZATION": 1,
+          "CPU_AFFINE_EPILOGUE": 1,
+          "CPU_RSP_WAIT_AND_INVALIDATE": 1,
+          "PI_SLAB_FETCH": 1,
+          "RSP_GEMV_CHUNK": 192,
+          "SP_DMA_ACTIVATION_TO_DMEM": 192,
+          "SP_DMA_GROUP_DOT_TO_RDRAM": 192,
+          "SP_DMA_WEIGHT_TO_DMEM": 192
+        },
+        "logical_key_sequence_sha256": "dfec39b49a7a49a8c11429d30cd2b1b235f47542553843b86c0620b68f525536",
+        "node_count": 772,
+        "resource_node_counts": {
+          "cpu": 3,
+          "pi_dma": 1,
+          "rsp": 192,
+          "sp_dma": 576
+        },
+        "sha256": "fdb10c7f4a01e2b4dd46a1e66de949b91e8493d79b2c0a1e15eebffa71351e25",
+        "terminal_logical_key": "cpu/affine-epilogue"
+      }
+    },
+    {
+      "case_id": "t64:heldout_case:v1:7c62a93bfe4670620e06172b",
+      "case_identity": {
+        "kernel_id": "t64:kernel:v1:f97ef1e85e093a5253489204",
+        "layout_id": "t64:layout:v1:bda32fc0c60d3fc80fd50d07",
+        "mapping_id": "t64:mapping:v1:bedd64f4cfa2d4bfc05abbd8",
+        "model_revision_id": "t64:model_revision:v1:6cf898567df597f77d078ed3",
+        "schedule_structure_sha256": "a5b5f5b842e4400eac4c91f796e5e890afbc4b8a46ca596b0295a718dc05bf77",
+        "semantic_op_id": "t64:semantic_op:v1:147178e21a5e5ffe36a85ce0"
+      },
+      "correlation_contract": {
+        "all_plan_nodes_required": true,
+        "capture_requirements": {
+          "capture_state": "complete",
+          "fit_run_id_disjointness_required": true,
+          "source_kind": "physical"
+        },
+        "dependencies_must_be_observed_in_order": true,
+        "required_interval_measurements": [
+          "trace_start_ticks",
+          "trace_end_ticks",
+          "trace_uncertainty_ticks"
+        ],
+        "required_stable_identifiers": [
+          "run_id",
+          "plan_node_id",
+          "candidate_id",
+          "mapping_id",
+          "model_revision_id",
+          "semantic_op_id",
+          "layout_id",
+          "kernel_id",
+          "hardware_profile_id",
+          "calibration_revision"
+        ],
+        "terminal_node_must_end_schedule": true
+      },
+      "deferred_final_bindings": {
+        "fields": [
+          "candidate_id",
+          "plan_id",
+          "hardware_profile_id",
+          "calibration_revision",
+          "prediction_id",
+          "heldout_freeze_id"
+        ],
+        "require_schedule_structure_sha256_match": true,
+        "stage": "P6/U11-FINAL after U09/U10"
+      },
+      "preparation_source": {
+        "candidate_id": "t64:candidate:v1:13daee5d3198da8949712cc6",
+        "note": "Source plan used only to preregister schedule structure. Final U10/P6 lineage must rebind without changing structure.",
+        "plan_id": "t64:plan:v1:9a9f32cb68e4afd5baa66e6e"
+      },
+      "schedule_structure": {
+        "event_kind_counts": {
+          "CPU_ACTIVATION_QUANTIZATION": 1,
+          "CPU_AFFINE_EPILOGUE": 1,
+          "CPU_RSP_WAIT_AND_INVALIDATE": 1,
+          "PI_SLAB_FETCH": 1,
+          "RSP_GEMV_CHUNK": 192,
+          "SP_DMA_ACTIVATION_TO_DMEM": 48,
+          "SP_DMA_GROUP_DOT_TO_RDRAM": 192,
+          "SP_DMA_WEIGHT_TO_DMEM": 192
+        },
+        "logical_key_sequence_sha256": "ce2bbca1d806833a168bc2724ea2439d91970f12ac4ee7f5bdad8edb19bf00ea",
+        "node_count": 628,
+        "resource_node_counts": {
+          "cpu": 3,
+          "pi_dma": 1,
+          "rsp": 192,
+          "sp_dma": 432
+        },
+        "sha256": "a5b5f5b842e4400eac4c91f796e5e890afbc4b8a46ca596b0295a718dc05bf77",
+        "terminal_logical_key": "cpu/affine-epilogue"
+      }
+    },
+    {
+      "case_id": "t64:heldout_case:v1:ce6acfb1563c5cf9d761a981",
+      "case_identity": {
+        "kernel_id": "t64:kernel:v1:f97ef1e85e093a5253489204",
+        "layout_id": "t64:layout:v1:bda32fc0c60d3fc80fd50d07",
+        "mapping_id": "t64:mapping:v1:d6da64df9e1e4eb8fc391d96",
+        "model_revision_id": "t64:model_revision:v1:6cf898567df597f77d078ed3",
+        "schedule_structure_sha256": "61222763803ac55047f80413ba2bd64dd207f76f208c5b636e1a4f36621437c3",
+        "semantic_op_id": "t64:semantic_op:v1:147178e21a5e5ffe36a85ce0"
+      },
+      "correlation_contract": {
+        "all_plan_nodes_required": true,
+        "capture_requirements": {
+          "capture_state": "complete",
+          "fit_run_id_disjointness_required": true,
+          "source_kind": "physical"
+        },
+        "dependencies_must_be_observed_in_order": true,
+        "required_interval_measurements": [
+          "trace_start_ticks",
+          "trace_end_ticks",
+          "trace_uncertainty_ticks"
+        ],
+        "required_stable_identifiers": [
+          "run_id",
+          "plan_node_id",
+          "candidate_id",
+          "mapping_id",
+          "model_revision_id",
+          "semantic_op_id",
+          "layout_id",
+          "kernel_id",
+          "hardware_profile_id",
+          "calibration_revision"
+        ],
+        "terminal_node_must_end_schedule": true
+      },
+      "deferred_final_bindings": {
+        "fields": [
+          "candidate_id",
+          "plan_id",
+          "hardware_profile_id",
+          "calibration_revision",
+          "prediction_id",
+          "heldout_freeze_id"
+        ],
+        "require_schedule_structure_sha256_match": true,
+        "stage": "P6/U11-FINAL after U09/U10"
+      },
+      "preparation_source": {
+        "candidate_id": "t64:candidate:v1:5fc074301c0a2c6804a66c98",
+        "note": "Source plan used only to preregister schedule structure. Final U10/P6 lineage must rebind without changing structure.",
+        "plan_id": "t64:plan:v1:8aa54a096436c904b0468a25"
+      },
+      "schedule_structure": {
+        "event_kind_counts": {
+          "CPU_ACTIVATION_QUANTIZATION": 1,
+          "CPU_AFFINE_EPILOGUE": 1,
+          "CPU_RSP_WAIT_AND_INVALIDATE": 1,
+          "PI_SLAB_FETCH": 1,
+          "RSP_GEMV_CHUNK": 192,
+          "SP_DMA_ACTIVATION_TO_DMEM": 96,
+          "SP_DMA_GROUP_DOT_TO_RDRAM": 192,
+          "SP_DMA_WEIGHT_TO_DMEM": 192
+        },
+        "logical_key_sequence_sha256": "d1bc57f2903cda60fd690f951004c0d455e225a1f68e554d832b549d535b1ef3",
+        "node_count": 676,
+        "resource_node_counts": {
+          "cpu": 3,
+          "pi_dma": 1,
+          "rsp": 192,
+          "sp_dma": 480
+        },
+        "sha256": "61222763803ac55047f80413ba2bd64dd207f76f208c5b636e1a4f36621437c3",
+        "terminal_logical_key": "cpu/affine-epilogue"
+      }
+    },
+    {
+      "case_id": "t64:heldout_case:v1:ed14d32ff6e630beb4c726c5",
+      "case_identity": {
+        "kernel_id": "t64:kernel:v1:f97ef1e85e093a5253489204",
+        "layout_id": "t64:layout:v1:bda32fc0c60d3fc80fd50d07",
+        "mapping_id": "t64:mapping:v1:5b09981a8754a8e89e2000f9",
+        "model_revision_id": "t64:model_revision:v1:6cf898567df597f77d078ed3",
+        "schedule_structure_sha256": "c1903264d2e128bc8531facf3d18bb215b34f4908ef8d06cff56b22692d0a8f4",
+        "semantic_op_id": "t64:semantic_op:v1:147178e21a5e5ffe36a85ce0"
+      },
+      "correlation_contract": {
+        "all_plan_nodes_required": true,
+        "capture_requirements": {
+          "capture_state": "complete",
+          "fit_run_id_disjointness_required": true,
+          "source_kind": "physical"
+        },
+        "dependencies_must_be_observed_in_order": true,
+        "required_interval_measurements": [
+          "trace_start_ticks",
+          "trace_end_ticks",
+          "trace_uncertainty_ticks"
+        ],
+        "required_stable_identifiers": [
+          "run_id",
+          "plan_node_id",
+          "candidate_id",
+          "mapping_id",
+          "model_revision_id",
+          "semantic_op_id",
+          "layout_id",
+          "kernel_id",
+          "hardware_profile_id",
+          "calibration_revision"
+        ],
+        "terminal_node_must_end_schedule": true
+      },
+      "deferred_final_bindings": {
+        "fields": [
+          "candidate_id",
+          "plan_id",
+          "hardware_profile_id",
+          "calibration_revision",
+          "prediction_id",
+          "heldout_freeze_id"
+        ],
+        "require_schedule_structure_sha256_match": true,
+        "stage": "P6/U11-FINAL after U09/U10"
+      },
+      "preparation_source": {
+        "candidate_id": "t64:candidate:v1:f13bb8a4daf05b5aeae50167",
+        "note": "Source plan used only to preregister schedule structure. Final U10/P6 lineage must rebind without changing structure.",
+        "plan_id": "t64:plan:v1:0514714c669ab159828f9d21"
+      },
+      "schedule_structure": {
+        "event_kind_counts": {
+          "CPU_ACTIVATION_QUANTIZATION": 1,
+          "CPU_AFFINE_EPILOGUE": 1,
+          "CPU_RSP_WAIT_AND_INVALIDATE": 1,
+          "PI_SLAB_FETCH": 1,
+          "RSP_GEMV_CHUNK": 192,
+          "SP_DMA_ACTIVATION_TO_DMEM": 24,
+          "SP_DMA_GROUP_DOT_TO_RDRAM": 192,
+          "SP_DMA_WEIGHT_TO_DMEM": 192
+        },
+        "logical_key_sequence_sha256": "911cbda9a864325e21fc6cfd4a627a92ae2df61063b1fecbd639bac69562439b",
+        "node_count": 604,
+        "resource_node_counts": {
+          "cpu": 3,
+          "pi_dma": 1,
+          "rsp": 192,
+          "sp_dma": 408
+        },
+        "sha256": "c1903264d2e128bc8531facf3d18bb215b34f4908ef8d06cff56b22692d0a8f4",
+        "terminal_logical_key": "cpu/affine-epilogue"
+      }
+    }
+  ],
+  "schema_version": 1,
+  "selection_contract": {
+    "case_identity_excludes_hardware_profile_and_calibration_revision": true,
+    "contains_physical_heldout_observations": false,
+    "contains_predicted_timing_values": false,
+    "final_bindings_deferred_until_u10": true,
+    "selected_before_final_u10_predictions": true
+  },
+  "status": "prepared_pre_u10_not_finally_frozen"
+}

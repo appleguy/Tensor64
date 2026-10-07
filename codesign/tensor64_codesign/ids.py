@@ -28,6 +28,8 @@ ID_KINDS = frozenset({
     "probe_plan",
     "probe_case",
     "contention_experiment",
+    "heldout_case",
+    "heldout_case_set",
     "heldout_freeze",
     "heldout_validation",
     "training_experiment",
