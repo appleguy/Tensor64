@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Tight host loop for Tensor64 U05 RSP diagnostics.
+"""Tight host loop for Tensor64 U05 RSP diagnostics and calibration runs.
 
 Subcommands:
-  prepare   Build the current clean HEAD in diagnostic-only mode.
+  prepare   Build the current clean HEAD in diagnostic or calibration mode.
   classify  Diagnose a retained capture without touching hardware.
   run       Upload/reboot, remain host-quiet, capture SRAM, classify.
 
-Diagnostic runs are never calibration-eligible.
+Diagnostic runs are never calibration-eligible.  Calibration runs require
+--calibration on prepare/run/classify and a manifest built with diagnostics
+off; only a capture that satisfies every U05 calibration acceptance check is
+reported calibration-eligible.
 """
 
 from __future__ import annotations
@@ -25,14 +28,49 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ARTIFACT_DIR = ROOT / "dist/cost-primitives-rev4/rsp_compute_diag"
 ROM_NAME = "Cost-Primitives-Schema17-Rev4-rsp_compute-PI5-7-15-1.z64"
 ELF_NAME = "Cost-Primitives-Schema17-Rev4-rsp_compute-PI5-7-15-1.elf"
+DIAG_ARTIFACT_DIR = ROOT / "dist/cost-primitives-rev4/rsp_compute_diag"
+CALIB_ARTIFACT_DIR = ROOT / "dist/cost-primitives-rev4/rsp_compute"
+ARTIFACT_DIR = DIAG_ARTIFACT_DIR
 ROM = ARTIFACT_DIR / ROM_NAME
 ELF = ARTIFACT_DIR / ELF_NAME
 MANIFEST = ARTIFACT_DIR / "manifest.json"
 CAPTURE_ROOT = ROOT / "benchmarks/n64/results/physical-sc64"
 EXTRACTOR = ROOT / "benchmarks/n64/extract_hardware_telemetry.py"
+
+MODE_CONFIG: dict[str, dict[str, Any]] = {
+    "diagnostic": {
+        "artifact_dir": DIAG_ARTIFACT_DIR,
+        "rsp_diagnostics_env": "1",
+        "build_subdir": "n64build_u05_rsp_diag",
+        "autorun_delay_ms": 250,
+        "label_prefix": "u05-loop",
+        "min_quiet_seconds": 1.0,
+    },
+    "calibration": {
+        "artifact_dir": CALIB_ARTIFACT_DIR,
+        "rsp_diagnostics_env": "0",
+        "build_subdir": "n64build_u05_rsp_calib",
+        "autorun_delay_ms": 1500,
+        "label_prefix": "u05-calib",
+        "min_quiet_seconds": 10.0,
+    },
+}
+
+
+def mode_name(calibration: bool) -> str:
+    return "calibration" if calibration else "diagnostic"
+
+
+def select_mode(calibration: bool) -> str:
+    global ARTIFACT_DIR, ROM, ELF, MANIFEST
+    mode = mode_name(calibration)
+    ARTIFACT_DIR = MODE_CONFIG[mode]["artifact_dir"]
+    ROM = ARTIFACT_DIR / ROM_NAME
+    ELF = ARTIFACT_DIR / ELF_NAME
+    MANIFEST = ARTIFACT_DIR / "manifest.json"
+    return mode
 
 
 class LoopError(RuntimeError):
@@ -95,44 +133,60 @@ def load_extractor():
     return module
 
 
-def verify_manifest(*, require_current_head: bool = True) -> dict[str, Any]:
+def verify_manifest(
+    mode: str = "diagnostic", *, require_current_head: bool = True
+) -> dict[str, Any]:
     guard()
     if not MANIFEST.is_file() or not ROM.is_file() or not ELF.is_file():
-        raise LoopError("diagnostic artifact is missing; run 'prepare'")
+        raise LoopError(f"{mode} artifact is missing; run 'prepare --{mode}'")
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    mode_flags: dict[str, Any]
+    if mode == "calibration":
+        mode_flags = {
+            "u05_rsp_diagnostics": False,
+            "calibration_eligible": True,
+            "autorun_delay_ms": 1500,
+        }
+    else:
+        mode_flags = {
+            "u05_rsp_diagnostics": True,
+            "calibration_eligible": False,
+            "autorun_delay_ms": 250,
+        }
     required = {
         "artifact_kind": "tensor64_cost_primitives_rev4_physical_build",
         "schema": 17,
         "cost_primitive_revision": 4,
         "cost_primitive_scope": "rsp_compute",
-        "u05_rsp_diagnostics": True,
-        "calibration_eligible": False,
         "tracked_source_dirty": False,
-        "autorun_delay_ms": 250,
+        **mode_flags,
     }
     for key, expected in required.items():
         if manifest.get(key) != expected:
             raise LoopError(
-                f"diagnostic manifest {key}={manifest.get(key)!r}; expected {expected!r}"
+                f"{mode} manifest {key}={manifest.get(key)!r}; expected {expected!r}"
             )
     if sha256(ROM) != manifest["rom"]["sha256"]:
-        raise LoopError("diagnostic ROM hash differs from manifest")
+        raise LoopError(f"{mode} ROM hash differs from manifest")
     if sha256(ELF) != manifest["elf"]["sha256"]:
-        raise LoopError("diagnostic ELF hash differs from manifest")
+        raise LoopError(f"{mode} ELF hash differs from manifest")
     if require_current_head and manifest.get("source_commit") != head():
         raise LoopError(
-            "diagnostic artifact source_commit is not current HEAD; run 'prepare'"
+            f"{mode} artifact source_commit is not current HEAD; run 'prepare'"
         )
     return manifest
 
 
-def prepare() -> dict[str, Any]:
+def prepare(mode: str = "diagnostic") -> dict[str, Any]:
     guard()
     if not tracked_clean():
         raise LoopError("prepare requires a tracked-clean repository")
+    config = MODE_CONFIG[mode]
     env = os.environ.copy()
-    env["T64_U05_RSP_DIAGNOSTICS"] = "1"
-    env["T64_COST_REV4_BUILD_DIR"] = str(Path.home() / "n64build_u05_rsp_diag")
+    env["T64_U05_RSP_DIAGNOSTICS"] = config["rsp_diagnostics_env"]
+    env["T64_COST_REV4_BUILD_DIR"] = str(
+        Path.home() / config["build_subdir"]
+    )
     cp = run(
         [
             str(ROOT / "scripts/build_cost_primitives_rev4_physical.sh"),
@@ -144,21 +198,84 @@ def prepare() -> dict[str, Any]:
     sys.stdout.write(cp.stdout)
     sys.stderr.write(cp.stderr)
     if cp.returncode:
-        raise LoopError(f"diagnostic build failed with exit {cp.returncode}")
-    manifest = verify_manifest()
+        raise LoopError(f"{mode} build failed with exit {cp.returncode}")
+    manifest = verify_manifest(mode)
+    calibration = mode == "calibration"
     result = {
         "state": "prepared",
+        "mode": mode,
         "source_commit": manifest["source_commit"],
         "rom_build_id": manifest["rom_build_id"],
         "rom_sha256": manifest["rom"]["sha256"],
         "elf_sha256": manifest["elf"]["sha256"],
-        "calibration_eligible": False,
+        "calibration_eligible": calibration,
         "next_action": "power-on-or-run-if-console-already-on",
     }
     return result
 
 
-def classify_capture(capture_dir: Path) -> dict[str, Any]:
+def staged_manifest_integrity(manifest: dict[str, Any]) -> tuple[bool, str | None]:
+    """Check staged ROM/ELF still hash to the staged manifest (no guard)."""
+    rom_field = manifest.get("rom") or {}
+    elf_field = manifest.get("elf") or {}
+    if not ROM.is_file() or not ELF.is_file():
+        return False, "staged ROM/ELF missing"
+    if rom_field.get("sha256") and sha256(ROM) != rom_field["sha256"]:
+        return False, "staged ROM hash differs from manifest"
+    if elf_field.get("sha256") and sha256(ELF) != elf_field["sha256"]:
+        return False, "staged ELF hash differs from manifest"
+    return True, None
+
+
+def calibration_acceptance(
+    *,
+    rows: list[str],
+    telemetry: str,
+    metadata: dict[str, Any],
+    manifest: dict[str, Any] | None,
+) -> dict[str, bool]:
+    """U05 calibration-grade acceptance criteria (mission section 16)."""
+    flags = str(metadata.get("build_flags") or "")
+    git_head = metadata.get("git_head")
+    source_commit = manifest.get("source_commit") if manifest else None
+    staged_ok, _ = (
+        staged_manifest_integrity(manifest) if manifest else (False, "no manifest")
+    )
+    return {
+        "rows_exactly_15": len(rows) == 15,
+        "boundary_rsp_vector_dot_compute_only": bool(rows)
+        and all("work_boundary=rsp_vector_dot_compute_only" in row for row in rows),
+        "numerical_verification": bool(rows)
+        and all("verify_match=1" in row for row in rows),
+        "diagnostics_off_in_telemetry": (
+            "u05_rsp_diagnostics=0" in telemetry
+            and "T64BENCH,U05_DIAGNOSTIC" not in telemetry
+        ),
+        "diagnostics_off_in_build_flags": (
+            "U05_RSP_DIAGNOSTICS=1" not in flags
+            and "CALIBRATION_AUTORUN_DELAY_MS=1500" in flags
+        ),
+        "hardware_profile": (
+            "hardware_profile_capture=" in telemetry
+            and "PI_PROFILE,apply=passed" in telemetry
+            and "actual_lat=5," in telemetry
+            and "actual_pwd=7," in telemetry
+            and "actual_pgs=15," in telemetry
+            and "actual_rls=1" in telemetry
+        ),
+        "capture_provenance": (
+            manifest is not None
+            and source_commit is not None
+            and git_head == source_commit
+            and metadata.get("git_dirty") is False
+        ),
+        "staged_artifact_hashes": staged_ok,
+    }
+
+
+def classify_capture(
+    capture_dir: Path, *, mode: str = "diagnostic"
+) -> dict[str, Any]:
     capture_dir = capture_dir.resolve()
     metadata_path = capture_dir / "metadata.json"
     raw_path = capture_dir / "telemetry.sav"
@@ -189,14 +306,15 @@ def classify_capture(capture_dir: Path) -> dict[str, Any]:
 
     association = metadata.get("rom_telemetry_association", {})
     extraction = metadata.get("telemetry_extraction", {})
-    expected_build_id = None
+    manifest: dict[str, Any] | None = None
     if MANIFEST.is_file():
         try:
-            expected_build_id = json.loads(
-                MANIFEST.read_text(encoding="utf-8")
-            ).get("rom_build_id")
+            manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
-            pass
+            manifest = None
+    if mode == "calibration" and manifest is None:
+        raise LoopError("calibration classify requires a staged calibration manifest")
+    expected_build_id = manifest.get("rom_build_id") if manifest else None
 
     complete = (
         extraction.get("complete") is True
@@ -209,10 +327,20 @@ def classify_capture(capture_dir: Path) -> dict[str, Any]:
         and "T64BENCH,DONE" in telemetry
     )
 
+    calibration_eligible = False
+    checks: dict[str, bool] | None = None
     if complete:
-        state = "complete-diagnostic"
-        action = "remote-rerunnable"
-        reason = "all 15 diagnostic rows completed; rebuild diagnostics off before calibration"
+        if mode == "calibration":
+            state = "complete-calibration"
+            action = "remote-rerunnable"
+            reason = "all 15 calibration rows completed; awaiting acceptance checks"
+        else:
+            state = "complete-diagnostic"
+            action = "remote-rerunnable"
+            reason = (
+                "all 15 diagnostic rows completed; "
+                "rebuild diagnostics off before calibration"
+            )
     elif terminal_failed:
         state = "terminal-failed"
         action = "remote-rerunnable"
@@ -236,14 +364,47 @@ def classify_capture(capture_dir: Path) -> dict[str, Any]:
     if association.get("verified") is not True:
         state = "capture-association-failed"
         action = "manual-reset-needed"
-        reason = "capture cannot be proven to belong to the staged diagnostic ROM"
+        reason = (
+            "capture cannot be proven to belong to the staged "
+            f"{mode} ROM"
+        )
     elif not build_id_matches:
         state = "stale-rom-capture"
         action = "manual-reset-needed"
-        reason = "capture build ID does not match the staged diagnostic ROM"
+        reason = (
+            "capture build ID does not match the staged "
+            f"{mode} ROM"
+        )
+
+    if mode == "calibration":
+        checks = {
+            "strict_complete": complete,
+            **calibration_acceptance(
+                rows=rows,
+                telemetry=telemetry,
+                metadata=metadata,
+                manifest=manifest,
+            ),
+        }
+        if state == "complete-calibration":
+            failed = sorted(name for name, ok in checks.items() if not ok)
+            if failed:
+                state = "calibration-acceptance-failed"
+                action = "remote-rerunnable"
+                reason = (
+                    "calibration acceptance failed: " + ", ".join(failed)
+                )
+            else:
+                calibration_eligible = True
+                action = "remote-rerunnable"
+                reason = (
+                    "calibration-grade capture accepted: 15 verified rows, "
+                    "diagnostics off, provenance and profile checks passed"
+                )
 
     return {
         "state": state,
+        "mode": mode,
         "next_action": action,
         "reason": reason,
         "capture_dir": str(capture_dir),
@@ -253,13 +414,18 @@ def classify_capture(capture_dir: Path) -> dict[str, Any]:
         "cost_row_count": len(rows),
         "live_checkpoint": live,
         "live_phase": live_phase,
-        "calibration_eligible": False,
+        "calibration_eligible": calibration_eligible,
+        "calibration_checks": checks,
     }
 
 
 def latest_capture() -> Path:
     matches = sorted(
-        CAPTURE_ROOT.glob("*-u05-loop-*"),
+        [
+            path
+            for pattern in ("*-u05-loop-*", "*-u05-calib-*")
+            for path in CAPTURE_ROOT.glob(pattern)
+        ],
         key=lambda path: path.stat().st_mtime,
     )
     if not matches:
@@ -267,16 +433,21 @@ def latest_capture() -> Path:
     return matches[-1]
 
 
-def physical_run(*, quiet_seconds: float) -> dict[str, Any]:
+def physical_run(*, quiet_seconds: float, mode: str = "diagnostic") -> dict[str, Any]:
     guard()
     if not tracked_clean():
         raise LoopError("physical loop requires a tracked-clean repository")
-    manifest = verify_manifest()
-    if quiet_seconds < 1.0:
-        raise LoopError("quiet window must be at least 1 second")
+    config = MODE_CONFIG[mode]
+    manifest = verify_manifest(mode)
+    if quiet_seconds < config["min_quiet_seconds"]:
+        raise LoopError(
+            f"{mode} quiet window must be at least "
+            f"{config['min_quiet_seconds']} seconds"
+        )
+    calibration = mode == "calibration"
 
     stamp = dt.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
-    label = f"u05-loop-{manifest['source_commit'][:7]}-{stamp}"
+    label = f"{config['label_prefix']}-{manifest['source_commit'][:7]}-{stamp}"
 
     upload = run(
         [
@@ -296,6 +467,7 @@ def physical_run(*, quiet_seconds: float) -> dict[str, Any]:
     if upload.returncode:
         return {
             "state": "upload-failed",
+            "mode": mode,
             "next_action": "manual-reset-needed",
             "reason": f"SC64 upload/reboot exited {upload.returncode}",
             "calibration_eligible": False,
@@ -321,16 +493,21 @@ def physical_run(*, quiet_seconds: float) -> dict[str, Any]:
             "--build-flags",
             (
                 "MODEL_HARDWARE_TELEMETRY=1 MODEL_COST_PRIMITIVES=1 "
-                "U05_RSP_DIAGNOSTICS=1 COST_PRIMITIVE_SCOPE=rsp_compute "
-                "CALIBRATION_AUTORUN_DELAY_MS=250 "
+                f"U05_RSP_DIAGNOSTICS={config['rsp_diagnostics_env']} "
+                "COST_PRIMITIVE_SCOPE=rsp_compute "
+                f"CALIBRATION_AUTORUN_DELAY_MS={config['autorun_delay_ms']} "
                 "BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1"
             ),
             "--expansion-pak",
             "present",
             "--notes",
             (
-                "U05 tight-loop diagnostic only; not calibration eligible. "
-                f"Host remained quiet for {quiet_seconds:.1f}s after upload/reboot."
+                (
+                    "U05 calibration-grade candidate; diagnostics OFF. "
+                    if calibration
+                    else "U05 tight-loop diagnostic only; not calibration eligible. "
+                )
+                + f"Host remained quiet for {quiet_seconds:.1f}s after upload/reboot."
             ),
         ]
     )
@@ -339,6 +516,7 @@ def physical_run(*, quiet_seconds: float) -> dict[str, Any]:
     if capture.returncode:
         return {
             "state": "capture-failed",
+            "mode": mode,
             "next_action": "manual-reset-needed",
             "reason": f"physical capture exited {capture.returncode}",
             "calibration_eligible": False,
@@ -352,17 +530,27 @@ def physical_run(*, quiet_seconds: float) -> dict[str, Any]:
             break
     if capture_dir is None:
         capture_dir = latest_capture()
-    return classify_capture(capture_dir)
+    return classify_capture(capture_dir, mode=mode)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("prepare")
+    prepare_parser = sub.add_parser("prepare")
+    prepare_parser.add_argument(
+        "--calibration",
+        action="store_true",
+        help="build with diagnostics off (calibration-eligible manifest)",
+    )
 
     classify = sub.add_parser("classify")
     classify.add_argument("capture_dir", nargs="?", type=Path)
+    classify.add_argument(
+        "--calibration",
+        action="store_true",
+        help="classify against the staged calibration manifest",
+    )
 
     run_parser = sub.add_parser("run")
     run_parser.add_argument(
@@ -371,21 +559,33 @@ def main() -> int:
         help="required before any physical upload/capture",
     )
     run_parser.add_argument("--quiet-seconds", type=float, default=3.0)
+    run_parser.add_argument(
+        "--calibration",
+        action="store_true",
+        help="run the staged calibration build (diagnostics off)",
+    )
 
     args = parser.parse_args()
+    mode = select_mode(getattr(args, "calibration", False))
     if args.command == "prepare":
-        result = prepare()
+        result = prepare(mode)
     elif args.command == "classify":
-        result = classify_capture(args.capture_dir or latest_capture())
+        result = classify_capture(
+            args.capture_dir or latest_capture(), mode=mode
+        )
     else:
         if not args.ack_n64_powered_on:
             raise LoopError("refusing hardware run without --ack-n64-powered-on")
-        result = physical_run(quiet_seconds=args.quiet_seconds)
+        result = physical_run(quiet_seconds=args.quiet_seconds, mode=mode)
 
     print(json.dumps(result, indent=2, sort_keys=True))
     if result.get("next_action") == "manual-reset-needed":
         return 3
-    if result.get("state") in {"upload-failed", "capture-failed"}:
+    if result.get("state") in {
+        "upload-failed",
+        "capture-failed",
+        "calibration-acceptance-failed",
+    }:
         return 2
     return 0
 
