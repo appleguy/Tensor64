@@ -43,6 +43,14 @@ class RspComputeProbeTests(unittest.TestCase):
         for token in ("DMAIn", "DMAOut", "DMAWait"):
             self.assertNotIn(token, body)
 
+    def test_probe_compute_masks_rspq_command_header_from_first_argument(self):
+        text = PROBE_ASM.read_text()
+        body = text.split("GemvProbeCmd_Compute:", 1)[1].split(
+            ".Probe_repeat:", 1
+        )[0]
+        self.assertIn("andi s6, a0, 0xFFFF", body)
+        self.assertNotIn("move s6, a0", body)
+
 
 if __name__ == "__main__":
     unittest.main()
