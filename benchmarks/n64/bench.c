@@ -17,6 +17,9 @@
 #ifndef T64_COST_PRIMITIVE_SCOPE
 #define T64_COST_PRIMITIVE_SCOPE 0
 #endif
+#ifndef T64_U05_RSP_DIAGNOSTICS
+#define T64_U05_RSP_DIAGNOSTICS 0
+#endif
 #define T64_COST_SCOPE_ALL 0
 #define T64_COST_SCOPE_PI_SMALL 1
 #define T64_COST_SCOPE_PI_LARGE 2
@@ -1667,6 +1670,45 @@ static const char *t64_cost_primitive_scope_name(void)
 
 #define T64_COST_SAMPLES 3u
 #define T64_COST_MAX_ROWS 64u
+
+#if T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE
+enum {
+    T64_U05_STEP_BEFORE_VEC_INIT = 1,
+    T64_U05_STEP_AFTER_VEC_INIT = 2,
+    T64_U05_STEP_AFTER_ALLOC = 3,
+    T64_U05_STEP_BEFORE_PROD_INIT = 4,
+    T64_U05_STEP_AFTER_PROD_INIT = 5,
+    T64_U05_STEP_BEFORE_PROBE_INIT = 6,
+    T64_U05_STEP_AFTER_PROBE_INIT = 7,
+    T64_U05_STEP_BEFORE_REF_SUBMIT = 8,
+    T64_U05_STEP_AFTER_REF_SUBMIT = 9,
+    T64_U05_STEP_AFTER_REF_WAIT = 10,
+    T64_U05_STEP_BEFORE_PRELOAD_SUBMIT = 11,
+    T64_U05_STEP_AFTER_PRELOAD_SUBMIT = 12,
+    T64_U05_STEP_AFTER_PRELOAD_WAIT = 13,
+    T64_U05_STEP_BEFORE_COMPUTE_SUBMIT = 14,
+    T64_U05_STEP_AFTER_COMPUTE_SUBMIT = 15,
+    T64_U05_STEP_AFTER_COMPUTE_WAIT = 16,
+    T64_U05_STEP_BEFORE_STORE_SUBMIT = 17,
+    T64_U05_STEP_AFTER_STORE_SUBMIT = 18,
+    T64_U05_STEP_AFTER_STORE_WAIT = 19,
+    T64_U05_STEP_AFTER_ROW_LOG = 20,
+};
+
+static void t64_u05_rsp_checkpoint(uint32_t step, uint32_t repeat_index,
+    uint32_t sample)
+{
+#if T64_U05_RSP_DIAGNOSTICS
+    uint32_t detail = ((repeat_index & 0xFFFFu) << 16) | (sample & 0xFFFFu);
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_RSP_PROBE, step, 20u, detail);
+#else
+    (void)step;
+    (void)repeat_index;
+    (void)sample;
+#endif
+}
+#endif
+
 #define T64_COST_MAX_GEMV_ROWS 768u
 #define T64_COST_FALCON_ROWS 768u
 #define T64_COST_MAX_GROUPS 8u
@@ -2084,8 +2126,13 @@ static bool benchmark_cost_primitives(void)
                 "status=allocation_failed,scope=rsp_compute\n");
             ok = false;
         } else {
+            t64_u05_rsp_checkpoint(T64_U05_STEP_AFTER_ALLOC, 0u, 0u);
+            t64_u05_rsp_checkpoint(T64_U05_STEP_BEFORE_PROD_INIT, 0u, 0u);
             gemv_i4v_init();
+            t64_u05_rsp_checkpoint(T64_U05_STEP_AFTER_PROD_INIT, 0u, 0u);
+            t64_u05_rsp_checkpoint(T64_U05_STEP_BEFORE_PROBE_INIT, 0u, 0u);
             gemv_i4v_probe_init();
+            t64_u05_rsp_checkpoint(T64_U05_STEP_AFTER_PROBE_INIT, 0u, 0u);
             for (uint32_t i = 0; i < 64u; ++i)
                 activation[i] = (int16_t)((int32_t)(i * 29u % 255u) - 127);
             for (uint32_t i = 0; i < 32u * 32u; ++i)
@@ -2100,21 +2147,46 @@ static bool benchmark_cost_primitives(void)
                      * Build the reference with the deployed production kernel.
                      * Probe preload/store are explicitly outside the timed region.
                      */
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_BEFORE_REF_SUBMIT, ri, sample);
                     gemv_i4v_submit(weights, activation, reference, 32u);
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_REF_SUBMIT, ri, sample);
                     rspq_wait();
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_REF_WAIT, ri, sample);
                     data_cache_hit_invalidate(
                         CachedAddr(reference), sizeof(uint16_t) * 32u * 2u);
-                    gemv_i4v_probe_preload(weights, activation);
-                    rspq_wait();
 
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_BEFORE_PRELOAD_SUBMIT, ri, sample);
+                    gemv_i4v_probe_preload(weights, activation);
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_PRELOAD_SUBMIT, ri, sample);
+                    rspq_wait();
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_PRELOAD_WAIT, ri, sample);
+
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_BEFORE_COMPUTE_SUBMIT, ri, sample);
                     uint32_t start = TICKS_READ();
                     gemv_i4v_probe_compute(repeats);
                     uint32_t issue = TICKS_READ();
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_COMPUTE_SUBMIT, ri, sample);
                     rspq_wait();
                     uint32_t end = TICKS_READ();
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_COMPUTE_WAIT, ri, sample);
 
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_BEFORE_STORE_SUBMIT, ri, sample);
                     gemv_i4v_probe_store(probe_output);
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_STORE_SUBMIT, ri, sample);
                     rspq_wait();
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_STORE_WAIT, ri, sample);
                     data_cache_hit_invalidate(
                         CachedAddr(probe_output), sizeof(uint16_t) * 32u * 2u);
                     bool match = memcmp(
@@ -2130,6 +2202,8 @@ static bool benchmark_cost_primitives(void)
                         "rsp_vector_dot_compute_only",
                         start, issue, end, sample, T64_COST_KERNEL_ID,
                         probe_fields);
+                    t64_u05_rsp_checkpoint(
+                        T64_U05_STEP_AFTER_ROW_LOG, ri, sample);
                 }
             }
         }
@@ -2883,13 +2957,20 @@ int main(void)
     if (run_cost_primitives) {
 #if T64_MODEL_COST_PRIMITIVES
         t64_hwtelemetry_show_status("Direct cost primitive calibration", 0, 0);
+#if T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE
+        t64_u05_rsp_checkpoint(T64_U05_STEP_BEFORE_VEC_INIT, 0u, 0u);
+#endif
         vec_init();
+#if T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE
+        t64_u05_rsp_checkpoint(T64_U05_STEP_AFTER_VEC_INIT, 0u, 0u);
+#endif
         t64_hwtelemetry_logf(
             "META,schema=17,kind=cost_primitives,cost_primitive_revision=4,"
             "cost_primitive_scope=%s,resource_overlap=0,ticks_per_second=%" PRIu32
-            ",rdram_bytes=%d,compiler=%s,rsp_kernel_id=%s\n",
+            ",rdram_bytes=%d,compiler=%s,rsp_kernel_id=%s,u05_rsp_diagnostics=%u\n",
             t64_cost_primitive_scope_name(), (uint32_t)TICKS_PER_SECOND,
-            get_memory_size(), __VERSION__, T64_COST_KERNEL_ID);
+            get_memory_size(), __VERSION__, T64_COST_KERNEL_ID,
+            (unsigned)T64_U05_RSP_DIAGNOSTICS);
         bool cost_ok = benchmark_cost_primitives();
         debugf("T64BENCH,DONE\n");
         t64_hwtelemetry_flush(cost_ok);

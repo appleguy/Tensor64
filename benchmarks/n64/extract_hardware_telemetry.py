@@ -37,7 +37,31 @@ LIVE_STAGES = {
     22: "decode_head",
     23: "decode_done",
     30: "benchmark_case",
+    31: "rsp_probe",
     255: "error",
+}
+
+U05_RSP_PROBE_STEPS = {
+    1: "before_vec_init",
+    2: "after_vec_init",
+    3: "after_alloc",
+    4: "before_production_overlay_init",
+    5: "after_production_overlay_init",
+    6: "before_probe_overlay_init",
+    7: "after_probe_overlay_init",
+    8: "before_reference_submit",
+    9: "after_reference_submit",
+    10: "after_reference_wait",
+    11: "before_preload_submit",
+    12: "after_preload_submit",
+    13: "after_preload_wait",
+    14: "before_compute_submit",
+    15: "after_compute_submit",
+    16: "after_compute_wait",
+    17: "before_store_submit",
+    18: "after_store_submit",
+    19: "after_store_wait",
+    20: "after_row_log",
 }
 
 
@@ -1889,6 +1913,14 @@ def describe_live_checkpoint(live):
         return f"decode step complete (step={current}/{total}, position={detail})"
     if stage == 30:
         return f"benchmark case {current}/{total}"
+    if stage == 31:
+        step = U05_RSP_PROBE_STEPS.get(current, f"unknown_step_{current}")
+        repeat_index = (detail >> 16) & 0xFFFF
+        sample = detail & 0xFFFF
+        return (
+            f"u05 rsp probe {step} "
+            f"(step={current}/{total}, repeat_index={repeat_index}, sample={sample})"
+        )
     if stage == 255:
         return f"error checkpoint (current={current}, detail={detail})"
     return f"{live['stage_name']} current={current} total={total} detail={detail}"
