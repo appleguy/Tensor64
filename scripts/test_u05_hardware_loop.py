@@ -142,5 +142,121 @@ class U05HardwareLoopClassificationTests(unittest.TestCase):
         self.assertFalse(result["calibration_eligible"])
 
 
+class U05CalibrationAcceptanceTests(unittest.TestCase):
+    SOURCE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.rom = self.root / "staged.z64"
+        self.elf = self.root / "staged.elf"
+        self.rom.write_bytes(b"fake staged rom")
+        self.elf.write_bytes(b"fake staged elf")
+        self.manifest_path = self.root / "manifest.json"
+        self.manifest_path.write_text(
+            json.dumps(
+                {
+                    "rom_build_id": "t64rom1:testcalib",
+                    "source_commit": self.SOURCE_COMMIT,
+                    "u05_rsp_diagnostics": False,
+                    "calibration_eligible": True,
+                    "autorun_delay_ms": 1500,
+                    "rom": {"sha256": LOOP.sha256(self.rom)},
+                    "elf": {"sha256": LOOP.sha256(self.elf)},
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.original = (LOOP.MANIFEST, LOOP.ROM, LOOP.ELF)
+        LOOP.MANIFEST = self.manifest_path
+        LOOP.ROM = self.rom
+        LOOP.ELF = self.elf
+
+    def tearDown(self):
+        LOOP.MANIFEST, LOOP.ROM, LOOP.ELF = self.original
+        self.temp.cleanup()
+
+    def _capture(self, *, with_verify_match: bool = True) -> Path:
+        capture = self.root / "capture-calib"
+        capture.mkdir(exist_ok=True)
+        (capture / "telemetry.sav").write_bytes(
+            bytes(EXTRACTOR.IMAGE_SIZE)
+        )
+        lines = [
+            "META,rom_build_id=t64rom1:testcalib",
+            "META,schema=17,kind=cost_primitives,u05_rsp_diagnostics=0",
+            "META,hardware_profile_capture=runtime_registers_v2",
+            "T64BENCH,PI_PROFILE,apply=passed,actual_lat=5,actual_pwd=7,"
+            "actual_pgs=15,actual_rls=1",
+        ]
+        for index in range(15):
+            verify = "verify_match=1," if with_verify_match else ""
+            lines.append(
+                "T64BENCH,COST_PRIMITIVE,"
+                "event_kind=RSP_GEMV_CHUNK,"
+                "work_boundary=rsp_vector_dot_compute_only,"
+                f"{verify}sample={index % 3}"
+            )
+        lines += ["STATUS,cost_primitives,passed", "T64BENCH,DONE"]
+        (capture / "telemetry.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
+        (capture / "metadata.json").write_text(
+            json.dumps(
+                {
+                    "rom_telemetry_association": {
+                        "verified": True,
+                        "rom_build_id": "t64rom1:testcalib",
+                    },
+                    "telemetry_extraction": {
+                        "complete": True,
+                        "partial": False,
+                        "validation": "validated-complete",
+                    },
+                    "git_head": self.SOURCE_COMMIT,
+                    "git_dirty": False,
+                    "build_flags": (
+                        "MODEL_HARDWARE_TELEMETRY=1 MODEL_COST_PRIMITIVES=1 "
+                        "U05_RSP_DIAGNOSTICS=0 COST_PRIMITIVE_SCOPE=rsp_compute "
+                        "CALIBRATION_AUTORUN_DELAY_MS=1500 "
+                        "BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 "
+                        "BENCH_PI_RLS=1"
+                    ),
+                }
+            ),
+            encoding="utf-8",
+        )
+        return capture
+
+    def test_full_acceptance_makes_capture_calibration_eligible(self):
+        capture = self._capture()
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertEqual(result["state"], "complete-calibration")
+        self.assertEqual(result["next_action"], "remote-rerunnable")
+        self.assertTrue(result["calibration_eligible"])
+        self.assertEqual(result["cost_row_count"], 15)
+        self.assertTrue(all(result["calibration_checks"].values()))
+
+    def test_missing_numerical_verification_fails_acceptance(self):
+        capture = self._capture(with_verify_match=False)
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertEqual(result["state"], "calibration-acceptance-failed")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["numerical_verification"])
+        self.assertIn("numerical_verification", result["reason"])
+
+    def test_calibration_classify_requires_staged_manifest(self):
+        LOOP.MANIFEST = self.root / "missing-manifest.json"
+        with self.assertRaises(LOOP.LoopError):
+            LOOP.classify_capture(self._capture(), mode="calibration")
+
+    def test_diagnostic_mode_never_accepts_calibration_checks(self):
+        capture = self._capture()
+        result = LOOP.classify_capture(capture)
+        self.assertEqual(result["state"], "complete-diagnostic")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertIsNone(result["calibration_checks"])
+
+
 if __name__ == "__main__":
     unittest.main()
