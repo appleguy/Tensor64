@@ -104,21 +104,38 @@ def main() -> None:
     mx.eval(full_head)
 
     hidden_rows: list[np.ndarray] = []
+    init_hidden_rows: list[np.ndarray] = []
     records = []
     for prompt in prompts:
         ids = [int(x) for x in prompt["token_ids"]]
         hidden = final_hidden(recovered, ids)
-        mx.eval(hidden)
+        init_hidden = final_hidden(init, ids)
+        mx.eval(hidden, init_hidden)
         hidden_rows.append(np.asarray(hidden.astype(mx.float32)))
+        init_hidden_rows.append(np.asarray(init_hidden.astype(mx.float32)))
 
         recovered_logits = recovered.head_v(recovered.head_u(hidden))
         frozen_svd_logits = init.head_v(init.head_u(hidden))
         full_head_logits = mx.matmul(full_head, hidden)
-        mx.eval(recovered_logits, frozen_svd_logits, full_head_logits)
+        init_full_head_logits = mx.matmul(full_head, init_hidden)
+        mx.eval(
+            recovered_logits,
+            frozen_svd_logits,
+            full_head_logits,
+            init_full_head_logits,
+        )
 
         rec_top = topk(recovered_logits, tokenizer)
         svd_top = topk(frozen_svd_logits, tokenizer)
         full_top = topk(full_head_logits, tokenizer)
+        init_full_top = topk(init_full_head_logits, tokenizer)
+        hidden_cosine_init_to_recovered = float(
+            mx.sum(hidden * init_hidden).item()
+            / (
+                float(mx.linalg.norm(hidden).item())
+                * float(mx.linalg.norm(init_hidden).item())
+            )
+        )
         records.append({
             "prompt": prompt["label"],
             "prompt_token_ids": ids,
@@ -126,6 +143,12 @@ def main() -> None:
                 "l2": float(mx.linalg.norm(hidden).item()),
                 "mean": float(mx.mean(hidden).item()),
                 "std": float(mx.std(hidden).item()),
+                "cosine_to_transferred_init": hidden_cosine_init_to_recovered,
+            },
+            "transferred_init_hidden": {
+                "l2": float(mx.linalg.norm(init_hidden).item()),
+                "mean": float(mx.mean(init_hidden).item()),
+                "std": float(mx.std(init_hidden).item()),
             },
             "recovered_rank128_head": {
                 "top10": rec_top,
@@ -139,6 +162,10 @@ def main() -> None:
                 "top10": full_top,
                 "token731_logit": float(full_head_logits[731].item()),
             },
+            "full_falcon_head_on_transferred_init_hidden": {
+                "top10": init_full_top,
+                "token731_logit": float(init_full_head_logits[731].item()),
+            },
         })
 
     document = {
@@ -149,6 +176,7 @@ def main() -> None:
         "falcon_model_sha256": sha256(falcon_dir / "model.safetensors"),
         "pack_sha256": sha256(pack),
         "hidden_cosine_similarity": cosine_matrix(hidden_rows),
+        "transferred_init_hidden_cosine_similarity": cosine_matrix(init_hidden_rows),
         "results": records,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
