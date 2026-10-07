@@ -20,6 +20,7 @@ from .calibration import (
     validate_cost_calibration,
 )
 from .chakra_plan import validate_chakra_plan
+from .heldout_cases import HeldoutCaseError, match_plan_to_heldout_case
 from .ids import stable_id
 from .manifests import load_json
 from .perfetto import (
@@ -188,12 +189,17 @@ def _canonical_sha256(value: Any) -> str:
 
 def build_heldout_freeze(
     *,
+    case_set: dict[str, Any],
     plan: dict[str, Any],
     prediction: dict[str, Any],
     calibration: dict[str, Any],
     calibration_records: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Bind the exact prediction chain before any held-out observation is supplied."""
+    """Bind one preregistered case to its exact final prediction chain."""
+    try:
+        heldout_case = match_plan_to_heldout_case(case_set, plan)
+    except HeldoutCaseError as exc:
+        raise HeldoutValidationError(str(exc)) from exc
     lineage, _predicted, _predicted_by_node = _validate_artifact_chain(
         plan, prediction, calibration, calibration_records
     )
@@ -201,6 +207,7 @@ def build_heldout_freeze(
         _stable_run_ids(calibration_records, label="calibration input")
     )
     fingerprints = {
+        "case_set_sha256": _canonical_sha256(case_set),
         "plan_sha256": _canonical_sha256(plan),
         "prediction_sha256": _canonical_sha256(prediction),
         "calibration_sha256": _canonical_sha256(calibration),
@@ -208,6 +215,8 @@ def build_heldout_freeze(
     }
     freeze_id = stable_id(
         "heldout_freeze",
+        case_set["case_set_id"],
+        heldout_case["case_id"],
         plan["plan_id"],
         prediction["prediction_id"],
         fingerprints,
@@ -217,6 +226,9 @@ def build_heldout_freeze(
         "artifact_kind": FREEZE_KIND,
         "schema_version": FREEZE_SCHEMA_VERSION,
         "freeze_id": freeze_id,
+        "case_set_id": case_set["case_set_id"],
+        "case_id": heldout_case["case_id"],
+        "schedule_structure_sha256": heldout_case["schedule_structure"]["sha256"],
         "plan_id": plan["plan_id"],
         "prediction_id": prediction["prediction_id"],
         "candidate_id": lineage["candidate_id"],
@@ -233,6 +245,8 @@ def build_heldout_freeze(
             "calibration_rebuilt_from_supplied_fit_records": True,
             "prediction_recomputed_from_supplied_calibration": True,
             "contains_heldout_observations": False,
+            "preregistered_case_set_verified": True,
+            "schedule_structure_matches_preregistered_case": True,
             "stage": "pre_observation_prediction_chain",
         },
     }
@@ -241,12 +255,14 @@ def build_heldout_freeze(
 def validate_heldout_freeze(
     freeze: dict[str, Any],
     *,
+    case_set: dict[str, Any],
     plan: dict[str, Any],
     prediction: dict[str, Any],
     calibration: dict[str, Any],
     calibration_records: list[dict[str, Any]],
 ) -> None:
     expected = build_heldout_freeze(
+        case_set=case_set,
         plan=plan,
         prediction=prediction,
         calibration=calibration,
@@ -261,6 +277,7 @@ def validate_heldout_freeze(
 
 def build_heldout_validation(
     *,
+    case_set: dict[str, Any],
     plan: dict[str, Any],
     prediction: dict[str, Any],
     calibration: dict[str, Any],
@@ -268,9 +285,10 @@ def build_heldout_validation(
     heldout_freeze: dict[str, Any],
     heldout_records: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Compare a frozen prediction chain with disjoint physical runs."""
+    """Compare a frozen preregistered prediction chain with physical runs."""
     validate_heldout_freeze(
         heldout_freeze,
+        case_set=case_set,
         plan=plan,
         prediction=prediction,
         calibration=calibration,
@@ -461,9 +479,13 @@ def build_heldout_validation(
         "calibration_revision": lineage["calibration_revision"],
         "clock_domain": prediction["clock_domain"],
         "ticks_per_second": prediction_hz,
+        "case_set_id": heldout_freeze["case_set_id"],
+        "case_id": heldout_freeze["case_id"],
         "heldout_freeze_id": heldout_freeze["freeze_id"],
         "heldout_contract": {
             "pre_observation_prediction_freeze_verified": True,
+            "preregistered_case_set_verified": True,
+            "schedule_structure_matches_preregistered_case": True,
             "calibration_rebuilt_from_supplied_fit_records": True,
             "prediction_recomputed_from_supplied_calibration": True,
             "physical_run_ids_disjoint_from_calibration_input": True,
@@ -488,6 +510,11 @@ def build_heldout_validation(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--case-set",
+        required=True,
+        help="preregistered held-out composed case-set JSON",
+    )
     parser.add_argument("--plan", required=True, help="Tensor64 Chakra plan JSON")
     parser.add_argument("--prediction", required=True, help="scheduler prediction JSON")
     parser.add_argument("--calibration", required=True, help="physical cost calibration JSON")
@@ -510,6 +537,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     artifact = build_heldout_validation(
+        case_set=load_json(args.case_set),
         plan=load_json(args.plan),
         prediction=load_json(args.prediction),
         calibration=load_json(args.calibration),

@@ -191,6 +191,44 @@ def _build_case(plan: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def match_plan_to_heldout_case(
+    case_set: dict[str, Any],
+    plan: dict[str, Any],
+) -> dict[str, Any]:
+    """Return the preregistered case matching a final plan, or fail closed."""
+    if case_set.get("artifact_kind") != CASE_SET_KIND:
+        raise HeldoutCaseError("held-out case set has the wrong artifact_kind")
+    if case_set.get("schema_version") != CASE_SET_SCHEMA_VERSION:
+        raise HeldoutCaseError("held-out case set has an unsupported schema_version")
+    cases = case_set.get("cases")
+    if not isinstance(cases, list) or not cases:
+        raise HeldoutCaseError("held-out case set contains no cases")
+    if case_set.get("case_count") != len(cases):
+        raise HeldoutCaseError("held-out case set case_count disagrees with cases")
+
+    expected_case_set_id = stable_id(
+        "heldout_case_set",
+        sorted(case.get("case_id") for case in cases),
+        case_set.get("acceptance_metrics"),
+        CASE_SET_SCHEMA_VERSION,
+    )
+    if case_set.get("case_set_id") != expected_case_set_id:
+        raise HeldoutCaseError("held-out case set identity does not reproduce")
+
+    derived = _build_case(plan)
+    matches = [case for case in cases if case.get("case_id") == derived["case_id"]]
+    if len(matches) != 1:
+        raise HeldoutCaseError(
+            "final plan does not match exactly one preregistered held-out case"
+        )
+    matched = matches[0]
+    if matched.get("case_identity") != derived["case_identity"]:
+        raise HeldoutCaseError("preregistered held-out case identity changed")
+    if matched.get("schedule_structure") != derived["schedule_structure"]:
+        raise HeldoutCaseError("final plan schedule structure changed after preregistration")
+    return matched
+
+
 def build_heldout_case_set(
     plans: list[dict[str, Any]],
     *,

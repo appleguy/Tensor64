@@ -147,7 +147,9 @@ Held-out case preregistration progress: `codesign/heldout/composed-v1/case_set.j
 
 Acceptance is preregistered from the existing Gate A design targets: Spearman >=0.90; >=90% correct pairwise ordering when physical latency differs by >=3%; winner regret <=5%; physical best in predicted top 3; median wall APE <=15%; p90 wall APE <=25%; issued PI byte accounting exact. No predicted timing values or held-out observations are present in the case-set artifact.
 
-Next U11-PREP unit: bind this case-set identity into the pre-observation freeze and later validation path. P6 should refuse to freeze a prediction whose final plan does not match the preregistered schedule-structure hash, and U12/U13 validation should refuse case additions, removals, or identity changes after freeze.
+Case-set binding progress: the pre-observation freeze now requires the preregistered case-set artifact and resolves the final plan back to exactly one stable held-out case before accepting any prediction chain. The freeze fingerprints the entire case set, records `case_set_id`, `case_id`, and the matched schedule-structure SHA-256, and includes those values in its stable freeze identity. Physical held-out validation must be given the same case set; it reproduces the freeze and records that both the preregistered case set and schedule structure were verified. Tests reject a final plan whose execution structure changed, and reject case-set addition/removal/mutation after freeze even when plan/prediction/calibration are otherwise unchanged.
+
+Next U11-PREP unit: add a P6/U11-FINAL helper that consumes the preregistered five-case set plus final U10 plans/predictions and emits the complete set of per-case freezes atomically, rejecting missing/duplicate cases or any structural mismatch. This can be implemented and tested now with fixtures; actual production freezes remain blocked on U09/U10.
 
 ### S7 / U23-PHYS-PREP — Candidate synthetic-probe execution prep
 Software-only preparation may proceed independently.
