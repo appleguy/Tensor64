@@ -629,6 +629,159 @@ class SchedulerTests(unittest.TestCase):
         comparison = compare_predictions(physically_validated, physically_validated)
         self.assertEqual(comparison["status"], "unresolved_intervals_overlap")
 
+    def test_validation_requires_exact_accounting_for_excluded_observations(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = write_timeloop_bundle(pack_path=PACK, output_dir=Path(temporary) / "mapping")
+            candidate = next(
+                item for item in bundle["candidates"]
+                if item["mapping"]["command_rows"] == 768
+            )
+            plan = build_chakra_plan(bundle, candidate["candidate_id"])
+        plan["lineage"]["profile_binding_status"] = "runtime_captured"
+
+        records = []
+        index = 0
+        for event_kind, (feature_kind, duration_semantics) in EVENT_FEATURES.items():
+            node = next(
+                node for node in plan["nodes"] if node["event_kind"] == event_kind
+            )
+            attrs = node["attributes"]
+            if feature_kind == "bytes":
+                target = attrs["tensor64.bytes"]
+            elif feature_kind == "bytes_rw":
+                target = attrs.get("tensor64.bytes_read", 0) + attrs.get(
+                    "tensor64.bytes_written", 0
+                )
+            else:
+                target = attrs["tensor64.mac_count"]
+            for feature in (target // 2, target, target * 2):
+                index += 1
+                duration = 200 + feature // 16
+                run_id = stable_id("run", "exclusion-test", event_kind, index)
+                raw = {
+                    "event_kind": event_kind,
+                    "feature_kind": feature_kind,
+                    "duration_semantics": duration_semantics,
+                    "work_boundary": attrs["tensor64.work_boundary"],
+                }
+                if event_kind == "RSP_GEMV_CHUNK":
+                    raw["kernel_id"] = plan["lineage"]["kernel_id"]
+                records.append({
+                    "tag": "T64BENCH/COST_PRIMITIVE",
+                    "source_kind": "physical",
+                    "clock_domain": "physical_console_cp0_count",
+                    "ticks_per_second": 46_875_000,
+                    "run_id": run_id,
+                    "event_index": 0,
+                    "hardware_profile_id": plan["lineage"]["hardware_profile_id"],
+                    "calibration_revision": plan["lineage"]["calibration_revision"],
+                    "hardware_profile_dimensions": {"profile_binding_status": "runtime_captured"},
+                    "capture_provenance": {"capture_state": "complete"},
+                    "raw_fields": raw,
+                    "measurements": {
+                        "cost_feature_value": feature,
+                        "cost_duration_lower_ticks": duration - 2,
+                        "cost_duration_upper_ticks": duration + 2,
+                    },
+                })
+
+        excluded_record = copy.deepcopy(
+            next(
+                record for record in records
+                if record["raw_fields"]["event_kind"] == "RSP_GEMV_CHUNK"
+            )
+        )
+        excluded_record["run_id"] = stable_id("run", "exclusion-test", "excluded", 0)
+        excluded_record["raw_fields"]["work_boundary"] = (
+            "gemv_command_including_internal_sp_dma"
+        )
+        records.append(excluded_record)
+
+        calibration = build_cost_calibration(plan=plan, records=records)
+        self.assertEqual(calibration["status"], "calibrated")
+        self.assertEqual(
+            calibration["excluded_evidence"]["incompatible_work_boundary_counts"],
+            {"RSP_GEMV_CHUNK": 1},
+        )
+        validated = validate_cost_calibration(calibration, plan=plan)
+        self.assertEqual(set(validated), set(EVENT_FEATURES))
+        prediction = predict_plan(plan, calibration)
+        self.assertEqual(
+            prediction["prediction_status"], "provisional_physical_cost_prediction"
+        )
+
+        tampered = copy.deepcopy(calibration)
+        tampered["excluded_evidence"]["incompatible_work_boundary_counts"][
+            "RSP_GEMV_CHUNK"
+        ] = 42
+        tampered["excluded_evidence"]["record_count"] = 42
+        with self.assertRaisesRegex(
+            CalibrationError, "excluded observation accounting mismatch"
+        ):
+            validate_cost_calibration(tampered, plan=plan)
+
+        wrong_total = copy.deepcopy(calibration)
+        wrong_total["excluded_evidence"]["record_count"] += 1
+        with self.assertRaisesRegex(
+            CalibrationError, "excluded_evidence record_count"
+        ):
+            validate_cost_calibration(wrong_total, plan=plan)
+
+        malformed_count = copy.deepcopy(calibration)
+        malformed_count["excluded_evidence"]["incompatible_work_boundary_counts"][
+            "RSP_GEMV_CHUNK"
+        ] = True
+        with self.assertRaisesRegex(
+            CalibrationError, "excluded_evidence incompatible_work_boundary_counts"
+        ):
+            validate_cost_calibration(malformed_count, plan=plan)
+
+        missing_accounting = copy.deepcopy(calibration)
+        missing_accounting.pop("excluded_evidence")
+        with self.assertRaisesRegex(
+            CalibrationError, "excluded_evidence must be an object"
+        ):
+            validate_cost_calibration(missing_accounting, plan=plan)
+
+        policy_tampered = copy.deepcopy(calibration)
+        policy_tampered["excluded_evidence"]["fit_policy"] = "include_composite_rows"
+        with self.assertRaisesRegex(CalibrationError, "invalid fit policy"):
+            validate_cost_calibration(policy_tampered, plan=plan)
+
+        dropped = copy.deepcopy(calibration)
+        dropped["excluded_evidence"]["incompatible_work_boundary_counts"] = {}
+        dropped["excluded_evidence"]["record_count"] = 0
+        with self.assertRaisesRegex(
+            CalibrationError, "excluded observation accounting mismatch"
+        ):
+            validate_cost_calibration(dropped, plan=plan)
+
+        stripped = copy.deepcopy(calibration)
+        stripped["observations"] = [
+            item for item in stripped["observations"]
+            if item.get("work_boundary") != "gemv_command_including_internal_sp_dma"
+        ]
+        with self.assertRaisesRegex(
+            CalibrationError, "excluded observation accounting mismatch"
+        ):
+            validate_cost_calibration(stripped, plan=plan)
+
+        unaccounted = copy.deepcopy(calibration)
+        stray = observation_from_measurement(excluded_record)
+        stray["run_id"] = stable_id("run", "exclusion-test", "unaccounted", 1)
+        stray["sample_id"] = stable_id(
+            "run", "cost_primitive", stray["run_id"], stray["event_index"],
+            stray["event_kind"],
+        )
+        stray["work_boundary"] = next(
+            node for node in plan["nodes"] if node["event_kind"] == "RSP_GEMV_CHUNK"
+        )["attributes"]["tensor64.work_boundary"]
+        unaccounted["observations"].append(stray)
+        with self.assertRaisesRegex(
+            CalibrationError, "unused or omitted primitive observations"
+        ):
+            validate_cost_calibration(unaccounted, plan=plan)
+
     def test_prediction_refuses_incomplete_or_mismatched_calibration(self):
         with tempfile.TemporaryDirectory() as temporary:
             bundle = write_timeloop_bundle(pack_path=PACK, output_dir=Path(temporary) / "mapping")
