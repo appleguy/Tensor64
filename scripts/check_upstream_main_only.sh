@@ -8,9 +8,11 @@
 #   T64_ALLOW_ISOLATED_WORKTREE=1
 #   T64_EXPECTED_BRANCH=agent/<name>
 #
-# Isolated mode remains fail-closed: only main plus that exact branch may
-# exist locally/remotely, canonical main must match origin/main, origin/main
-# must be an ancestor of HEAD, and tracked source must be clean.
+# Explicit coexistence mode remains fail-closed: only main and the exact
+# authorized agent branch may exist locally/remotely. The canonical checkout
+# may advance (but never diverge) from origin/main during integration.
+# Agent worktrees require canonical main == origin/main. Tracked source must
+# be clean at each unit-start gate.
 set -euo pipefail
 
 refs="$(git ls-remote --heads origin)" || {
@@ -54,8 +56,8 @@ case "$expected_branch" in
     ;;
 esac
 
-if [ "$branch" != "$expected_branch" ]; then
-  echo "error: isolated worktree expected branch=$expected_branch; found branch=$branch" >&2
+if [ "$branch" != "$expected_branch" ] && [ "$branch" != "main" ]; then
+  echo "error: isolated worktree expected branch=$expected_branch or canonical main; found branch=$branch" >&2
   exit 1
 fi
 
@@ -65,9 +67,16 @@ case "$common_dir" in
   /*) common_abs="$common_dir" ;;
   *) common_abs="$(cd "$top/$common_dir" 2>/dev/null && pwd -P)" ;;
 esac
-if [ "$git_dir" = "$common_abs" ]; then
-  echo "error: isolated mode requires a linked Git worktree, not the canonical checkout" >&2
-  exit 1
+if [ "$branch" = "main" ]; then
+  if [ "$git_dir" != "$common_abs" ]; then
+    echo "error: main integration mode requires canonical checkout" >&2
+    exit 1
+  fi
+else
+  if [ "$git_dir" = "$common_abs" ]; then
+    echo "error: isolated mode requires a linked Git worktree, not the canonical checkout" >&2
+    exit 1
+  fi
 fi
 
 allowed_main="refs/heads/main"
@@ -99,14 +108,14 @@ fi
 
 remote_main_sha="$(printf '%s\n' "$refs" | awk '$2 == "refs/heads/main" { print $1 }')"
 local_main_sha="$(git rev-parse refs/heads/main)"
-if [ "$local_main_sha" != "$remote_main_sha" ]; then
+if [ "$branch" != "main" ] && [ "$local_main_sha" != "$remote_main_sha" ]; then
   echo "error: local main does not match origin/main; supervisor synchronization required" >&2
   echo "local_main=$local_main_sha origin_main=$remote_main_sha" >&2
   exit 1
 fi
 
 if ! git merge-base --is-ancestor "$remote_main_sha" HEAD; then
-  echo "error: origin/main is not an ancestor of isolated branch HEAD; supervisor synchronization required" >&2
+  echo "error: origin/main is not an ancestor of HEAD; supervisor synchronization required" >&2
   exit 1
 fi
 
@@ -115,4 +124,8 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
-echo "ok: isolated worktree branch=$expected_branch based on origin/main=$remote_main_sha"
+if [ "$branch" = "main" ]; then
+  echo "ok: canonical main integration with authorized branch=$expected_branch based on origin/main=$remote_main_sha"
+else
+  echo "ok: isolated worktree branch=$expected_branch based on origin/main=$remote_main_sha"
+fi
