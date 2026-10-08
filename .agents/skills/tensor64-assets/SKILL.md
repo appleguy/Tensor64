@@ -22,3 +22,14 @@ Do not delete originals after archiving. Record ROM SHA, physical vs simulated
 provenance, calibration, failed runs, manifest digests, and backup state.
 Compression alone is neither versioning nor a backup. Native WRX80 Windows
 models call Mac-hosted tools for repository and physical operations.
+
+## Implemented Mac pilot commands
+
+- `python3 scripts/assets/archive_pilot.py --help`: copy, compress zstd-19 and independently verify a finalized physical SC64 capture.
+- `python3 scripts/assets/private_catalog.py --help`: local-only Git metadata, revision ingest and blob audit. It MUST have no remote.
+- `python3 scripts/assets/hydrate_asset.py --help`: return a verified read-through directory for a catalog asset revision.
+- Tests live under `scripts/assets/test_*.py`; pilot stores remain under Mac private home paths, not GitHub.
+
+The catalog and hydration functionality is currently a controlled pilot. Never
+claim that Herdr routing, private reference search or independent backups are
+operational until they have been independently verified.

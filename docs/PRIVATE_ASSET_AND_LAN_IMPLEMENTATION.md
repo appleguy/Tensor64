@@ -160,3 +160,30 @@ asset service, read-through hydration cache or network-accessible catalog.
 The local-only catalog remains an intentionally constrained pilot until
 tested crash recovery, real separate-media backup, ACL enforcement, and
 long-lived hydration/lease policies are integrated.
+
+## Verified read-through hydration pilot (2026-10-08)
+
+`scripts/assets/hydrate_asset.py` resolves a private catalog asset ID and
+positive revision into a content-addressed, ordinary directory under the
+Mac private store. It verifies the stored zstd blob SHA, safely streams tar
+members, verifies every restored file hash, and atomically publishes the
+cache tree. Repeated access rehashes the cache before returning it.
+No automatic cache eviction or leases are enabled; requests exceeding quota
+or free-space checks fail closed.
+
+```sh
+python3 scripts/assets/hydrate_asset.py \
+  --store "$STORE" \
+  --asset-id physical/sc64/pi-frontier-f5852ae --revision 1
+python3 scripts/assets/test_hydrate_asset.py -q
+```
+
+A real 18-file physical capture returned a verified hydration path on the
+first call (`cache_hit=false`) and exactly the same path on the next call
+(`cache_hit=true`). Both invocations left the physical source and public
+repository unchanged. Six synthetic tests pass, including corruption
+detection, quota enforcement and unsafe-path rejection.
+
+Agents may consume the returned Mac path through a Mac-hosted tool call.
+Transparent Herdr tool routing, native-Windows UNC access, lease-aware eviction
+and multi-client synchronization remain pending.
