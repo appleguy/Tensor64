@@ -87,6 +87,35 @@ class RepositoryGuardTest(unittest.TestCase):
         self.assertEqual(cp.returncode, 0, cp.stderr)
         self.assertIn("isolated worktree branch=agent/qwen-test", cp.stdout)
 
+    def test_explicit_main_integration_accepts_only_expected_agent_branch(self):
+        self.make_agent_worktree()
+        cp = self.guard(self.primary, **self.isolated_env())
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+        self.assertIn("canonical main integration", cp.stdout)
+
+        (self.primary / "integration.txt").write_text("merge increment\n", encoding="utf-8")
+        run(["git", "add", "integration.txt"], self.primary)
+        run(["git", "commit", "-m", "integration increment"], self.primary)
+        cp = self.guard(self.primary, **self.isolated_env())
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+
+    def test_main_integration_rejects_wrong_agent_branch(self):
+        self.make_agent_worktree()
+        cp = self.guard(
+            self.primary,
+            T64_ALLOW_ISOLATED_WORKTREE="1",
+            T64_EXPECTED_BRANCH="agent/not-here",
+        )
+        self.assertNotEqual(cp.returncode, 0)
+        self.assertIn("unexpected local branch", cp.stderr)
+
+    def test_main_integration_rejects_dirty_tracked_tree(self):
+        self.make_agent_worktree()
+        (self.primary / "tracked.txt").write_text("dirty\n", encoding="utf-8")
+        cp = self.guard(self.primary, **self.isolated_env())
+        self.assertNotEqual(cp.returncode, 0)
+        self.assertIn("tracked source changes", cp.stderr)
+
     def test_isolated_mode_rejects_wrong_expected_branch(self):
         self.make_agent_worktree()
         cp = self.guard(
