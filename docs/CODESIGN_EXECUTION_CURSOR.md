@@ -1,6 +1,6 @@
 # Tensor64 co-design execution cursor
 
-Updated: 2026-10-06
+Updated: 2026-10-08
 
 This is the short operational cursor for the remaining Tensor64 physical N64 / SummerCart64 co-design program. `docs/ACTIVE_CODESIGN_EXECUTION_PLAN.md` remains the detailed source of truth; this file answers only: **what is left, what is blocked, what can run independently, and what should an interrupted agent do next?**
 
@@ -20,7 +20,7 @@ For coarse agent ownership, first choose one portfolio lane from [`PORTFOLIO_LAN
 
 - U01-U04, U06-U07, U20-U22 are complete.
 - U23 software probe-plan generation is complete.
-- U03 first-pass rev4 calibration is reproducible on canonical hardware profile `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc`; it is intentionally 7/8 because compute-only RSP evidence is absent.
+- U03 first-pass rev4 calibration is reproducible on canonical hardware profile `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc`. It remains 7/8 until P2 binds the now-captured compute-only RSP physical evidence; never represent the captured rows as fitted calibration.
 - Current PI/SP transfer surfaces cover all five current candidates without extrapolation.
 - F2 topology-faithful training is operational with matched multi-seed sweeps.
 - F2 candidate-exact numeric coverage is complete at 16/16 required contracts.
@@ -30,13 +30,15 @@ For coarse agent ownership, first choose one portfolio lane from [`PORTFOLIO_LAN
 These units MUST execute in order on the single physical console unless a later dependency is explicitly proven irrelevant.
 
 ### P1 / U05-A — Recover console and capture compute-only RSP
-Status: BLOCKED on a reproducible in-ROM startup/probe hang after a confirmed real N64 power-cycle.
+Status: **ACCEPTED 2026-10-07.** The fixed U05 probe completed on the real Nintendo 64. Diagnostic capture `20261007-104424--0700-u05-loop-c7a04ea-20261007-104400` is complete (15/15, verified output), but diagnostic timing is NOT calibration evidence. Calibration captures `20261007-110341--0700-u05-calib-e83c16d-20261007-110309` and `20261007-205711--0700-u05-calib-58ee165-20261007-205640` passed the intended diagnostics-off calibration checks. The latter was reclassified successfully using the hardened `main` classifier on 2026-10-08: complete 15-row feature/sample matrix, verified ROM/ELF hashes and association, no failed acceptance checks. Historical captures reside in the untracked `benchmarks/n64/results/physical-sc64/` directories of the **Qwen linked worktree**, not GitHub. See `docs/QWEN_SC64_TIGHT_LOOP_CURSOR.md` for archived session evidence.
 
-The exact accepted candidate remains staged from source commit `6b880597c1e4fb5c0aba0697f38e609699d2a11e`: ROM SHA-256 `faa10a7c27ce5fda53122a4cea0381e8cb053541aec8e614114a9bbff5653637`, ELF SHA-256 `f1af0eb6b2d742cf257a216b87cab971f239212ec3167caee4194bd1b653c10a`, embedded build ID `t64rom1:6b880597c1e4fb5c0aba0697`. `scripts/run_u05_rsp_compute_after_reset.py --verify-only` proves those invariants without touching the SC64; the physical path enforces an explicit power-cycle acknowledgement, a >=10 s host-quiet window, evidence archival, and a second strict extractor pass.
+Root cause: the first RSPQ argument includes an overlay/command high byte; an unmasked logical repeat-count of 1 was read as `0x31000001`, leading to an effectively infinite loop. Fixed in `43c6723` and `9605e68`, with `codesign/tests/test_rsp_compute_probe.py` regression coverage. Post-fix Ares proved control-flow completion, and subsequent physical captures confirmed execution. Never use Ares timing as physical evidence.
+
+**Superseded P1 failure history (2026-10-06):** The older candidate was staged from source commit `6b880597c1e4fb5c0aba0697f38e609699d2a11e`: ROM SHA-256 `faa10a7c27ce5fda53122a4cea0381e8cb053541aec8e614114a9bbff5653637`, ELF SHA-256 `f1af0eb6b2d742cf257a216b87cab971f239212ec3167caee4194bd1b653c10a`, embedded build ID `t64rom1:6b880597c1e4fb5c0aba0697`. `scripts/run_u05_rsp_compute_after_reset.py --verify-only` proves those invariants without touching the SC64; the physical path enforces an explicit power-cycle acknowledgement, a >=10 s host-quiet window, evidence archival, and a second strict extractor pass.
 
 Physical retry 2026-10-06 21:09 PDT: after the user performed a real power-cycle, the guarded runner uploaded the exact ROM and remained off AUX/SRAM/debug for 15 s. Capture `benchmarks/n64/results/physical-sc64/20261006-210955--0700-u05-rsp-compute-schema17-rev4-6b88059-after-power-cycle/` again produced a validated-partial 125-byte payload: build ID + `SC64_AUX_INIT,ready=1` + `RECOVERY_PREVIOUS,kind=1`, no schema/status/primitive rows. The live checkpoint is `stage=benchmark_case(30),current=0,total=0`, which is written by `t64_hwtelemetry_show_status("Direct cost primitive calibration", 0, 0)`; therefore the fresh boot reached the direct-cost suite after `rspq_init()` and the failure is now localized **after that checkpoint and before the first persisted compute row**, not to stale console state or lack of power-cycle. Do not request another reset yet.
 
-Next H unit: instrument/bisect the narrow path after that checkpoint: `vec_init()`, `gemv_i4v_init()`, `gemv_i4v_probe_init()`, production-reference submit/wait, probe preload/wait, then first probe compute/wait. Prefer persistent startup checkpoints before each risky step so one more physical run identifies the exact edge. A fresh-power-cycle-only U05 variant may bypass old-SRAM recovery if useful, but current evidence proves recovery is not the sole blocker.
+That pre-fix hang was resolved. **Do not run another diagnostic/reset loop to resolve P1.** The next H/C integration unit is P2, normalization and fit from calibration-grade evidence. Capture more physical evidence only if fitting exposes a specific gap or U08 needs its own instrumented experiment.
 
 Acceptance:
 - strict complete capture;
@@ -48,7 +50,7 @@ Acceptance:
 Reject partial/recovery-only captures.
 
 ### P2 / U05-B — Normalize, fit, and bind compute-only RSP
-Depends on P1.
+Status: **READY, NOT DONE** (P1 physical evidence accepted 2026-10-07). Depends on P1. Canonical host co-design dependencies were incomplete at Qwen handoff; confirm/install the pinned environment before fitting. A separate stashed experiment changes excluded-observation accounting; it has **not** been reviewed/merged and must not silently influence the fit.
 
 Normalize the accepted run under the canonical profile, fit the `RSP_GEMV_CHUNK` compute-only model, and verify that the rev4 primitive calibration becomes 8/8 without admitting composite-SP-DMA rows.
 
@@ -207,6 +209,6 @@ Independent branches:
 
 ## Immediate cursor
 
-Unless the console has just been physically reset, the next default unit is **S2 / U24-F2-INTEGRATE**, composing all 16 target numeric contracts through one candidate-exact F2 forward/training path while preserving fail-closed provenance.
+Priority H/C increment: **P2 / U05-B**, normalize and fit the preserved accepted diagnostics-off physical RSP capture. Verify full eight-primitive coverage, boundary semantics and run provenance before calling U05-B complete. P1 is accepted and does not need another diagnostic run.
 
-If the console has been reset, **P1 / U05-A preempts S1** long enough to obtain the strict compute-only RSP capture, then return to software work while normalization/fitting proceeds.
+While P2 fitting is blocked by host dependencies, continue independent held-out/software preparation rather than repeating U05 capture. The next physical experiment is P3 / U08, contingent on its separate guest/host coverage and a healthy console. Do not infer the console remains powered from historical notes.
