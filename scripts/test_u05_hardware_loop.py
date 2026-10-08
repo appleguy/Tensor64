@@ -329,6 +329,36 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
         self.assertFalse(result["calibration_eligible"])
         self.assertFalse(result["calibration_checks"]["calibration_manifest_mode"])
 
+    def test_extended_realistic_metadata_fields_remain_accepted(self):
+        capture = self._capture()
+        telemetry = capture / "telemetry.txt"
+        lines = telemetry.read_text(encoding="utf-8")
+        lines = lines.replace(
+            "META,schema=17,kind=cost_primitives,u05_rsp_diagnostics=0",
+            "META,schema=17,kind=cost_primitives,cost_primitive_revision=4,"
+            "cost_primitive_scope=rsp_compute,u05_rsp_diagnostics=0",
+        ).replace(
+            "META,hardware_profile_capture=runtime_registers_v2",
+            "META,hardware_profile_capture=runtime_registers_v2,dom1_lat=5,dom1_pwd=7",
+        )
+        telemetry.write_text(lines, encoding="utf-8")
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertTrue(result["calibration_eligible"], result["calibration_checks"])
+
+    def test_conflicting_duplicate_telemetry_key_fails_acceptance(self):
+        capture = self._capture()
+        telemetry = capture / "telemetry.txt"
+        telemetry.write_text(
+            telemetry.read_text(encoding="utf-8").replace(
+                "u05_rsp_diagnostics=0",
+                "u05_rsp_diagnostics=0,u05_rsp_diagnostics=1",
+            ),
+            encoding="utf-8",
+        )
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["diagnostics_off_in_telemetry"])
+
     def test_nonzero_diagnostics_flag_fails_acceptance(self):
         capture = self._capture()
         path = capture / "metadata.json"
