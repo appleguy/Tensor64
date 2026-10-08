@@ -125,3 +125,38 @@ capture refusal, metadata-ROM digest mismatch and immutable output path.
 Do not extrapolate the observed ROM-heavy 1.176:1 ratio to simulator datasets,
 reference PDFs, or other capture classes. Production still needs independent
 backup targets, long-lived catalog versioning and read-through hydration.
+
+## Local-only immutable catalog pilot (2026-10-08)
+
+`scripts/assets/private_catalog.py` maintains a separate, private Git
+metadata catalog with no configured remote plus SHA-256-addressed zstd object
+files. No payloads enter the public checkout or its Git index.
+
+```sh
+# Use a new external directory; init refuses to overwrite.
+python3 scripts/assets/private_catalog.py init --store "$STORE"
+python3 scripts/assets/private_catalog.py ingest \
+  --store "$STORE" --pilot "$VERIFIED_PILOT" --revision 1
+python3 scripts/assets/private_catalog.py audit --store "$STORE"
+python3 scripts/assets/test_private_catalog.py -q
+```
+
+The ingest step re-verifies every decompressed archive member against the
+pilot manifest before publication. Content-addressed objects are published
+with no-overwrite hardlinks, publisher operations use fcntl locks, and a
+revision path cannot be reused. Git only tracks revision JSON metadata.
+If a writer crashes after metadata publication but before the local Git commit,
+the next ingest fails closed until a future explicit recovery implementation.
+
+A real PI-frontier pilot was ingested under
+`~/Library/Application Support/Tensor64/private-catalog-pilot-20261008`.
+Revision 1 is in private catalog commit
+`99525ae55c0fef53f3c403000504a8f43049281c`; its blob hash matches the
+independently verified zstd archive. The local private Git remote list is
+empty, the metadata tree is clean, and object-hash audit succeeds. Six
+synthetic tests pass. This is **not yet an independent backup**, production
+asset service, read-through hydration cache or network-accessible catalog.
+
+The local-only catalog remains an intentionally constrained pilot until
+tested crash recovery, real separate-media backup, ACL enforcement, and
+long-lived hydration/lease policies are integrated.
