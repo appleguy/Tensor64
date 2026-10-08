@@ -158,9 +158,15 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
                 {
                     "rom_build_id": "t64rom1:testcalib",
                     "source_commit": self.SOURCE_COMMIT,
+                    "artifact_kind": "tensor64_cost_primitives_rev4_physical_build",
+                    "schema": 17,
+                    "cost_primitive_revision": 4,
+                    "cost_primitive_scope": "rsp_compute",
+                    "tracked_source_dirty": False,
                     "u05_rsp_diagnostics": False,
                     "calibration_eligible": True,
                     "autorun_delay_ms": 1500,
+                    "pi_profile": {"lat": 5, "pwd": 7, "pgs": 15, "rls": 1},
                     "rom": {"sha256": LOOP.sha256(self.rom)},
                     "elf": {"sha256": LOOP.sha256(self.elf)},
                 }
@@ -195,6 +201,7 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
                 "T64BENCH,COST_PRIMITIVE,"
                 "event_kind=RSP_GEMV_CHUNK,"
                 "work_boundary=rsp_vector_dot_compute_only,"
+                f"feature_value={LOOP.EXPECTED_U05_FEATURE_VALUES[index // 3]},"
                 f"{verify}sample={index % 3}"
             )
         lines += ["STATUS,cost_primitives,passed", "T64BENCH,DONE"]
@@ -204,13 +211,17 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
         (capture / "metadata.json").write_text(
             json.dumps(
                 {
+                    "capture_state": "archived",
                     "rom_telemetry_association": {
                         "verified": True,
                         "rom_build_id": "t64rom1:testcalib",
                     },
                     "telemetry_extraction": {
                         "complete": True,
+                        "validated": True,
                         "partial": False,
+                        "salvage_only": False,
+                        "exit": 0,
                         "validation": "validated-complete",
                     },
                     "git_head": self.SOURCE_COMMIT,
@@ -275,6 +286,60 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["state"], "calibration-acceptance-failed")
         self.assertFalse(result["calibration_checks"]["capture_provenance"])
         self.assertIn("capture_provenance", result["reason"])
+
+    def test_duplicate_feature_sample_fails_acceptance(self):
+        capture = self._capture()
+        telemetry = capture / "telemetry.txt"
+        rows = telemetry.read_text(encoding="utf-8").splitlines()
+        positions = [i for i, row in enumerate(rows) if row.startswith("T64BENCH,COST_PRIMITIVE,")]
+        rows[positions[1]] = rows[positions[0]]
+        telemetry.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["complete_feature_sample_matrix"])
+
+    def test_inconsistent_extraction_metadata_fails_acceptance(self):
+        capture = self._capture()
+        path = capture / "metadata.json"
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+        metadata["telemetry_extraction"]["partial"] = True
+        metadata["telemetry_extraction"]["validation"] = "validated-partial"
+        path.write_text(json.dumps(metadata), encoding="utf-8")
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["strict_complete"])
+
+    def test_missing_staged_hashes_fail_acceptance(self):
+        capture = self._capture()
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        manifest["rom"].pop("sha256")
+        manifest["elf"].pop("sha256")
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["staged_artifact_hashes"])
+
+    def test_diagnostic_manifest_cannot_be_calibration_eligible(self):
+        capture = self._capture()
+        manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        manifest["u05_rsp_diagnostics"] = True
+        manifest["calibration_eligible"] = False
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["calibration_manifest_mode"])
+
+    def test_nonzero_diagnostics_flag_fails_acceptance(self):
+        capture = self._capture()
+        path = capture / "metadata.json"
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+        metadata["build_flags"] = metadata["build_flags"].replace(
+            "U05_RSP_DIAGNOSTICS=0", "U05_RSP_DIAGNOSTICS=2"
+        )
+        path.write_text(json.dumps(metadata), encoding="utf-8")
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["diagnostics_off_in_build_flags"])
 
     def test_failed_git_status_command_fails_provenance(self):
         capture = self._capture()
