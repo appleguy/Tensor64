@@ -958,6 +958,94 @@ def build_cost_calibration(
     }
 
 
+def _validate_excluded_observation_accounting(
+    *,
+    calibration: dict[str, Any],
+    plan: dict[str, Any],
+    by_sample_id: dict[str, dict[str, Any]],
+    used_sample_ids: set[str],
+) -> None:
+    """Fail closed unless retained-but-excluded observations match their counts.
+
+    build_cost_calibration retains primitive observations whose event kind is
+    absent from the plan or whose work boundary matches no plan primitive and
+    records those rows under excluded_evidence. They are accepted here only when
+    excluded_evidence accounts for every unused observation with an exactly
+    matching count; any other unused or omitted observation is rejected.
+    """
+    required_boundaries = _required_plan_work_boundaries(plan)
+    observed_incompatible: dict[str, int] = {}
+    observed_not_in_plan: dict[str, int] = {}
+    for sample_id, observation in by_sample_id.items():
+        if sample_id in used_sample_ids:
+            continue
+        event_kind = observation["event_kind"]
+        if event_kind not in required_boundaries:
+            observed_not_in_plan[event_kind] = observed_not_in_plan.get(event_kind, 0) + 1
+        elif observation.get("work_boundary") != required_boundaries[event_kind]:
+            observed_incompatible[event_kind] = (
+                observed_incompatible.get(event_kind, 0) + 1
+            )
+        else:
+            raise CalibrationError(
+                "calibration contains unused or omitted primitive observations"
+            )
+    excluded = calibration.get("excluded_evidence")
+    if not isinstance(excluded, dict):
+        raise CalibrationError("calibration excluded_evidence must be an object")
+    expected_policy = (
+        "only_direct_physical_cost_primitives_with_exact_plan_work_boundaries_fit_node_costs"
+    )
+    if excluded.get("fit_policy") != expected_policy:
+        raise CalibrationError("calibration excluded_evidence has invalid fit policy")
+
+    count_groups: dict[str, dict[str, int]] = {}
+    for key in (
+        "tag_counts",
+        "incompatible_work_boundary_counts",
+        "event_not_in_plan_counts",
+    ):
+        counts = excluded.get(key)
+        if not isinstance(counts, dict):
+            raise CalibrationError(f"excluded_evidence {key} must be an object")
+        for label, count in counts.items():
+            if (
+                not isinstance(label, str)
+                or not label
+                or not isinstance(count, int)
+                or isinstance(count, bool)
+                or count <= 0
+            ):
+                raise CalibrationError(f"excluded_evidence {key} has invalid count")
+        count_groups[key] = counts
+
+    recorded_incompatible = count_groups["incompatible_work_boundary_counts"]
+    recorded_not_in_plan = count_groups["event_not_in_plan_counts"]
+    expected_total = sum(
+        count for group in count_groups.values() for count in group.values()
+    )
+    recorded_total = excluded.get("record_count")
+    if (
+        not isinstance(recorded_total, int)
+        or isinstance(recorded_total, bool)
+        or recorded_total != expected_total
+    ):
+        raise CalibrationError("excluded_evidence record_count does not match its counts")
+    for label, observed, recorded in (
+        ("incompatible_work_boundary", observed_incompatible, recorded_incompatible),
+        ("event_not_in_plan", observed_not_in_plan, recorded_not_in_plan),
+    ):
+        for event_kind in sorted(set(observed) | set(recorded)):
+            observed_count = observed.get(event_kind, 0)
+            recorded_count = recorded.get(event_kind, 0)
+            if observed_count != recorded_count:
+                raise CalibrationError(
+                    f"excluded observation accounting mismatch for {label} "
+                    f"'{event_kind}': observed {observed_count} unused rows, "
+                    f"excluded_evidence records {recorded_count}"
+                )
+
+
 def validate_cost_calibration(
     calibration: dict[str, Any], *, plan: dict[str, Any]
 ) -> dict[str, dict[str, Any]]:
@@ -1073,8 +1161,12 @@ def validate_cost_calibration(
         for model in models.values()
         for sample_id in model["sample_ids"]
     }
-    if used_sample_ids != set(by_sample_id):
-        raise CalibrationError("calibration contains unused or omitted primitive observations")
+    _validate_excluded_observation_accounting(
+        calibration=calibration,
+        plan=plan,
+        by_sample_id=by_sample_id,
+        used_sample_ids=used_sample_ids,
+    )
     return validated
 
 
