@@ -1,0 +1,235 @@
+{
+  "created_utc": "2026-10-08T14:19:57.559056+00:00",
+  "files": [
+    {
+      "bytes": 3860,
+      "path": "count-calibration-physical/count-calibration.json",
+      "sha256": "f9c6d0b758c0f0f02c12d416331fdd495d09cd021fd85e8899a9f8770b5383aa"
+    },
+    {
+      "bytes": 908,
+      "path": "rev4-scoped-u03/count-clock-binding.json",
+      "sha256": "496a721bc8a797543379237c71e66883ce398cf560f60949f74182fb98db4c2f"
+    },
+    {
+      "bytes": 283716,
+      "path": "rev4-scoped-u03/physical-cost-calibration-u05.json",
+      "sha256": "01f63b9bd9472bc775a802567feea47bd89c9efcd447a07414bfbcaf4fed50a3"
+    },
+    {
+      "bytes": 3415,
+      "path": "rev4-scoped-u03/physical-resource-manifest.json",
+      "sha256": "467042c96c768fadbcc31f125b986e672fc8c64ea71118db678cac499b563ab3"
+    },
+    {
+      "bytes": 3023,
+      "path": "rev4-scoped-u03/chakra/manifest.json",
+      "sha256": "527599d7f86f6df6e58e9c1f707f93e233587ea744850b47f0c62425afab9cc6"
+    },
+    {
+      "bytes": 890712,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:2b0b90374527b30cfb460025/plan.chakra.et",
+      "sha256": "6cd945f79d9a2d84ff3e185f82464e81f48774b10282e4600bfee40a781e3792"
+    },
+    {
+      "bytes": 1534293,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:2b0b90374527b30cfb460025/plan.json",
+      "sha256": "5df96ad8428234b32443315a805cedaea60ae557627dc7da5b04771631ceeca2"
+    },
+    {
+      "bytes": 128751,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:2b0b90374527b30cfb460025/plan.txt",
+      "sha256": "451efd530009271cec4b99bfda0a9ba92dff7f7a3e7a9e158670d6c7e69c9821"
+    },
+    {
+      "bytes": 914086,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:527145838945e46478a1f9b7/plan.chakra.et",
+      "sha256": "3beef51ff9b67a74d10ba31c34ca9e21f6b810ec0c21f7590d44725132d93b8c"
+    },
+    {
+      "bytes": 1573717,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:527145838945e46478a1f9b7/plan.json",
+      "sha256": "45f33f840febac5009e3733891ea3e64fec631a6b84165fe50794139ee0095b8"
+    },
+    {
+      "bytes": 131295,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:527145838945e46478a1f9b7/plan.txt",
+      "sha256": "4ba70bb860e700c160ceaf6e58304af0b11d9aed54b345df3cd5890e808fccf3"
+    },
+    {
+      "bytes": 949135,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:5cc2b13ff7cdcfefdfb19464/plan.chakra.et",
+      "sha256": "ab45b4092bfcb7cba334c283f67835c5fcaba68611110b8752e3df9f7ff09e9a"
+    },
+    {
+      "bytes": 1632517,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:5cc2b13ff7cdcfefdfb19464/plan.json",
+      "sha256": "595bf30f7057f8078536d0e3429626597596d71e7b4b950814d5a2e675fc6c9f"
+    },
+    {
+      "bytes": 135111,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:5cc2b13ff7cdcfefdfb19464/plan.txt",
+      "sha256": "acae6f16acabb18da8d35f9a4f741c581a0c0c939094fcca73f2999d4fa2e3e0"
+    },
+    {
+      "bytes": 1018924,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:d3193054229c7806f15c8cdf/plan.chakra.et",
+      "sha256": "6da55bbc5d95b424577cb4fdd171be351de7a1b98fec12379d0bd499bf64efe1"
+    },
+    {
+      "bytes": 1749281,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:d3193054229c7806f15c8cdf/plan.json",
+      "sha256": "c0eaee924aff96016348702f5f98e10e63a80623a0d48321452837a7102906cc"
+    },
+    {
+      "bytes": 142743,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:d3193054229c7806f15c8cdf/plan.txt",
+      "sha256": "ea6cf66c2cd213b525e1c589f442cdb0e33c0e102465ffa5cb9dc04d51d6671c"
+    },
+    {
+      "bytes": 1159228,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:f8a934ea24923f887398d598/plan.chakra.et",
+      "sha256": "56d54ff2898e17a07c896f709779da09fff45a3cd752af6e43c4c46571482cec"
+    },
+    {
+      "bytes": 1983497,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:f8a934ea24923f887398d598/plan.json",
+      "sha256": "c8b504d17614d080a1081f7563cf10c13e34c665e57010c18236d327ae1ef2cb"
+    },
+    {
+      "bytes": 158007,
+      "path": "rev4-scoped-u03/chakra/t64:candidate:v1:f8a934ea24923f887398d598/plan.txt",
+      "sha256": "b22b6d19ac660e78545e20cb6f05c1fc82b7971b624d01ed51e93dac34cb4581"
+    },
+    {
+      "bytes": 1581028,
+      "path": "rev4-scoped-u03/evidence/all.jsonl",
+      "sha256": "2f48a557c7b7ca8dd40f2bd7052f74c8dcfde21ce0fc8a7d8546a2563d6b9350"
+    },
+    {
+      "bytes": 314360,
+      "path": "rev4-scoped-u03/evidence/cpu_rsp.jsonl",
+      "sha256": "7df742a420f55dbf0bc9842eb0b3628af243287b7b949311486a579e886d96fe"
+    },
+    {
+      "bytes": 4565,
+      "path": "rev4-scoped-u03/evidence/manifest.json",
+      "sha256": "a3a96e00bed9f1654f0474f41c9dd019368d1c4bd681c8ace6040baac0b6ed29"
+    },
+    {
+      "bytes": 150938,
+      "path": "rev4-scoped-u03/evidence/pi_large.jsonl",
+      "sha256": "8f7e5b9f6d06628181c247ba6a0a202c23ed81a4bc5e2d830176af83e0bf6b11"
+    },
+    {
+      "bytes": 329996,
+      "path": "rev4-scoped-u03/evidence/pi_small.jsonl",
+      "sha256": "27319dcc53d58308547e908a39bb4602edbaf5d6ac9b75666f9457650fb1397d"
+    },
+    {
+      "bytes": 526796,
+      "path": "rev4-scoped-u03/evidence/sp_in.jsonl",
+      "sha256": "6718d4c3a195c893ca4a752f142d07e7c61c61a8cdf651643d978965a006624a"
+    },
+    {
+      "bytes": 258938,
+      "path": "rev4-scoped-u03/evidence/sp_out.jsonl",
+      "sha256": "9f55a5cdb431e9823de16bc642b063376482d15a5ef707653b1cc424b555a8d4"
+    },
+    {
+      "bytes": 1207,
+      "path": "rev4-scoped-u03/mapping/architecture.yaml",
+      "sha256": "ecff3d68963b03effe1f838081f766210f1c73c8e8c8a4f52a3f938baeb7aef6"
+    },
+    {
+      "bytes": 1093,
+      "path": "rev4-scoped-u03/mapping/layout_overlay.json",
+      "sha256": "c3fc7f42da08bbebc4faa508a6844e2f39b068199778c94ff684cb594b13c5e3"
+    },
+    {
+      "bytes": 20266,
+      "path": "rev4-scoped-u03/mapping/manifest.json",
+      "sha256": "fc2320321b059bbc51d83e4f28f0de081121188255c33371a14190c54b317ed5"
+    },
+    {
+      "bytes": 211,
+      "path": "rev4-scoped-u03/mapping/mapper.yaml",
+      "sha256": "6ef67d150b909120968bc9f2a116bd19f38066b474778cfe8f7e8846c96add84"
+    },
+    {
+      "bytes": 67,
+      "path": "rev4-scoped-u03/mapping/mapspace.yaml",
+      "sha256": "db921b7b8ee2b823ec1fd8da2c5c6c23beacf87d428e32894e79af0c840346a2"
+    },
+    {
+      "bytes": 1557,
+      "path": "rev4-scoped-u03/mapping/problem.yaml",
+      "sha256": "208801d0b48ae46c02e0265c1e7a1b81e2d2ec2132ce84499911e0c353638597"
+    },
+    {
+      "bytes": 444668,
+      "path": "rev4-scoped-u03/mapping/projection.onnx",
+      "sha256": "fdf4cc35a7e91c199cec4d114b15a8c8d9326c3d8bc59522ba337c03032990a3"
+    },
+    {
+      "bytes": 14540,
+      "path": "rev4-scoped-u03/mapping/rsp_gemv_i4v.elf",
+      "sha256": "e7da2b268950d293cf6e2a0c59fe156435879b909ce38d788d84b0d821fdb38d"
+    },
+    {
+      "bytes": 1589,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:2b0b90374527b30cfb460025/candidate.json",
+      "sha256": "2545dc23d44f57b5a8aadc748d897fd99a1e1956a7154f34de28698dacd6dc9d"
+    },
+    {
+      "bytes": 892,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:2b0b90374527b30cfb460025/constraints.yaml",
+      "sha256": "37a8f7aba9a872f454d73b12a98d2dd74a1a254a98b872be9c3989c9839a5a8e"
+    },
+    {
+      "bytes": 1589,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:527145838945e46478a1f9b7/candidate.json",
+      "sha256": "f241d4b3cd048f3e8fbcb3cf1c4def0ad4bd1cd14222af3ee52d9b8e9de555dd"
+    },
+    {
+      "bytes": 892,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:527145838945e46478a1f9b7/constraints.yaml",
+      "sha256": "37a8f7aba9a872f454d73b12a98d2dd74a1a254a98b872be9c3989c9839a5a8e"
+    },
+    {
+      "bytes": 1588,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:5cc2b13ff7cdcfefdfb19464/candidate.json",
+      "sha256": "e20d0ee2c54b533863e7545622d4c8bd59634d62558f036fe95f647b254da009"
+    },
+    {
+      "bytes": 892,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:5cc2b13ff7cdcfefdfb19464/constraints.yaml",
+      "sha256": "37a8f7aba9a872f454d73b12a98d2dd74a1a254a98b872be9c3989c9839a5a8e"
+    },
+    {
+      "bytes": 1586,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:d3193054229c7806f15c8cdf/candidate.json",
+      "sha256": "4537f208563443e68f85e12b3c701b8ad8411989c1517be2ae3ffac44335a1ad"
+    },
+    {
+      "bytes": 892,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:d3193054229c7806f15c8cdf/constraints.yaml",
+      "sha256": "37a8f7aba9a872f454d73b12a98d2dd74a1a254a98b872be9c3989c9839a5a8e"
+    },
+    {
+      "bytes": 1587,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:f8a934ea24923f887398d598/candidate.json",
+      "sha256": "66d326b47f3d40277a9137df537caf026eba28651d037c643dab8f479f7bae63"
+    },
+    {
+      "bytes": 892,
+      "path": "rev4-scoped-u03/mapping/candidates/t64:candidate:v1:f8a934ea24923f887398d598/constraints.yaml",
+      "sha256": "37a8f7aba9a872f454d73b12a98d2dd74a1a254a98b872be9c3989c9839a5a8e"
+    }
+  ],
+  "name": "retired-qwen-codesign-results",
+  "old_git_head": "27d3c26279b302eb3653aa02129d37a5beadac59",
+  "total_bytes": 18058848,
+  "tree_sha256": "7732257ad8f221861412274f7bd3c3b216522325539b9bbb0bbb7ee5a727d588",
+  "version": "tensor64-private-migration-v1"
+}
