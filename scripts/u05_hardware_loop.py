@@ -255,10 +255,10 @@ EXPECTED_U05_FEATURE_VALUES = ("2048", "4096", "8192", "16384", "49152")
 EXPECTED_U05_SAMPLES = ("0", "1", "2")
 
 
-def telemetry_fields(line: str) -> dict[str, str] | None:
+def telemetry_fields(line: str, *, prefix_columns: int = 2) -> dict[str, str] | None:
     """Parse comma-separated key/value telemetry; reject duplicate/malformed keys."""
     fields: dict[str, str] = {}
-    for token in line.split(",")[2:]:
+    for token in line.split(",")[prefix_columns:]:
         key, separator, value = token.partition("=")
         if not separator or not key or key in fields:
             return None
@@ -337,20 +337,41 @@ def calibration_extraction_complete(metadata: dict[str, Any]) -> bool:
 
 
 def calibration_hardware_profile(telemetry: str) -> bool:
+    lines = telemetry.splitlines()
     profile_rows = [
-        line for line in telemetry.splitlines()
-        if line.startswith("T64BENCH,PI_PROFILE,")
+        line for line in lines if line.startswith("T64BENCH,PI_PROFILE,")
     ]
-    if len(profile_rows) != 1:
+    profile_metadata = [
+        line for line in lines if line.startswith("META,hardware_profile_capture=")
+    ]
+    if len(profile_rows) != 1 or len(profile_metadata) != 1:
         return False
     fields = telemetry_fields(profile_rows[0])
-    return bool(fields and all((
+    meta = telemetry_fields(profile_metadata[0], prefix_columns=1)
+    return bool(fields and meta and all((
         fields.get("apply") == "passed",
         fields.get("actual_lat") == "5",
         fields.get("actual_pwd") == "7",
         fields.get("actual_pgs") == "15",
         fields.get("actual_rls") == "1",
-    )) and "META,hardware_profile_capture=runtime_registers_v2" in telemetry.splitlines())
+        meta.get("hardware_profile_capture") == "runtime_registers_v2",
+    )))
+
+
+def calibration_diagnostics_off(telemetry: str) -> bool:
+    lines = telemetry.splitlines()
+    metadata = [line for line in lines if line.startswith("META,schema=")]
+    if len(metadata) != 1:
+        return False
+    fields = telemetry_fields(metadata[0], prefix_columns=1)
+    return bool(fields and all((
+        fields.get("schema") == "17",
+        fields.get("kind") == "cost_primitives",
+        fields.get("u05_rsp_diagnostics") == "0",
+        fields.get("cost_primitive_scope") in (None, "rsp_compute"),
+    )) and not any(
+        line.startswith("T64BENCH,U05_DIAGNOSTIC") for line in lines
+    ))
 
 
 def calibration_acceptance(
@@ -389,11 +410,7 @@ def calibration_acceptance(
             (telemetry_fields(row) or {}).get("verify_match") == "1"
             for row in rows
         ),
-        "diagnostics_off_in_telemetry": (
-            "META,schema=17,kind=cost_primitives,u05_rsp_diagnostics=0"
-            in telemetry.splitlines()
-            and "T64BENCH,U05_DIAGNOSTIC" not in telemetry
-        ),
+        "diagnostics_off_in_telemetry": calibration_diagnostics_off(telemetry),
         "diagnostics_off_in_build_flags": calibration_build_flags(flags),
         "calibration_manifest_mode": calibration_manifest_semantics(manifest),
         "hardware_profile": calibration_hardware_profile(telemetry),
