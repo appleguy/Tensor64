@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tensor64 GitHub privacy gate and read-only asset inventory.
 
-Historical tracked physical captures are grandfathered, NOT considered private.
-All added/modified private-path payloads in future commits are rejected.
+All historical capture payloads have been removed from rewritten main.
+Reject new private payloads and old-history reintroduction.
 """
 from __future__ import annotations
 import argparse
@@ -21,7 +21,7 @@ PROTECTED = (
     "n64-reference/acquisition/private/",
     "Tensor64-Private/",
 )
-EXCEPTIONS = frozenset(("benchmarks/n64/results/physical-sc64/README.md",))
+EXCEPTIONS = frozenset()
 MAX_NEW_BLOB = 20 * 1024 * 1024
 
 def git(root, *args, check=True):
@@ -32,7 +32,7 @@ def git(root, *args, check=True):
 
 def prohibited(path):
     p = path.replace("\\", "/")
-    return (any(p.startswith(x) for x in PROTECTED) and p not in EXCEPTIONS)
+    return (any(p == x.rstrip("/") or p.startswith(x) for x in PROTECTED) and p not in EXCEPTIONS)
 
 def validate_blob(root, revision, path):
     if prohibited(path):
@@ -68,6 +68,19 @@ def verify_history(root, base, head):
                 errors.append(commit[:12] + " " + issue)
     return errors
 
+def verify_full_history(root):
+    """Reject protected paths anywhere in reachable main, including add-then-delete."""
+    errors = []
+    raw = git(root, "rev-list", "--objects", "HEAD")
+    for line in raw.splitlines():
+        if b" " not in line:
+            continue
+        sha, rawpath = line.split(b" ", 1)
+        path = rawpath.decode("utf-8", "surrogateescape")
+        if prohibited(path):
+            errors.append(f"reachable historical private asset: {path} ({sha.decode()[:12]})")
+    return errors
+
 def inventory(root):
     rows = {}
     tracked = set(changed_paths(root, ("ls-files", "-z")))
@@ -97,7 +110,7 @@ def inventory(root):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("inventory", "staged", "history"))
+    parser.add_argument("mode", choices=("inventory", "staged", "history", "full-history"))
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--base")
     parser.add_argument("--head")
@@ -109,7 +122,9 @@ def main():
     if args.mode == "inventory":
         print(json.dumps(inventory(root), indent=2, sort_keys=True))
         return 0
-    if args.mode == "history":
+    if args.mode == "full-history":
+        errors = verify_full_history(root)
+    elif args.mode == "history":
         if not args.base or not args.head:
             parser.error("history requires --base and --head")
         errors = verify_history(root, args.base, args.head)

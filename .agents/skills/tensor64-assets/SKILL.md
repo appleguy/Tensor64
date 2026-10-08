@@ -5,16 +5,18 @@ description: Use when inventorying, archiving, retrieving, or validating Tensor6
 # Tensor64 private asset workflow
 
 The public Tensor64 repo stores code, documentation, schemas and allowed metadata.
-Raw future physical captures, simulator output and restricted references belong
+Raw historical and future physical captures, simulator output and restricted references belong
 outside GitHub. Consult `docs/PRIVATE_ASSET_AND_LAN_IMPLEMENTATION.md`.
 
-Before EVERY repository read, build, edit, test, or Git operation on Mac Pro run
-`scripts/check_upstream_main_only.sh`. The only checkout is
-`/Volumes/NVM/AI Coding Projects/Tensor64`, on `main`.
+Before each repository unit on Mac Pro run the required policy preflight in
+`scripts/check_upstream_main_only.sh`. The canonical checkout is
+`/Volumes/NVM/AI Coding Projects/Tensor64`, on `main`; `AGENTS.md`
+defines the narrowly authorized isolated-worktree exception.
 
 Do not add private payloads under `benchmarks/n64/results/physical-sc64/`,
-`codesign/results/`, or `n64-reference/private/` to Git. Historical tracked
-physical measurements remain accessible; do not bulk-remove or rewrite history.
+`codesign/results/`, or `n64-reference/private/` to Git. Historical physical measurements have been migrated into the Mac private
+store and removed from reachable public Git history. Never reintroduce old
+commits or bulk-stage the compatibility symlinks.
 Use `python3 scripts/ci/private_asset_guard.py inventory --repo .` to report
 tracked and untracked bytes, and `... staged --repo .` before a commit.
 

@@ -1,189 +1,94 @@
-# Private asset and LAN integration
+# Tensor64 private asset store and rewritten history
 
-**Status (2026-10-08):** The Mac Pro is the only registered checkout. Native
-WRX80 Windows inference is authoritative; WSL is not a dependency. The Python
-privacy gate and CI are installed, but the separate staged asset store is not
-yet deployed to production. This document distinguishes completed work from
-the proposed runtime.
+**Effective 2026-10-08.** All historical Git objects under
+`benchmarks/n64/results/physical-sc64/`, `codesign/results/`,
+`n64-reference/private/`, `n64-reference/source-material/`,
+`n64-reference/acquisition/downloads/`, and
+`n64-reference/acquisition/private/` were removed from the reachable
+`appleguy/Tensor64` `main` history using `git-filter-repo`.
+The original public indexes and synthesized research in `n64-reference/`
+remain tracked. No source-material PDFs were present in that tree at migration.
 
-## Existing evidence is partially public
+## Authority and compatibility
 
-Read-only checkout inventory, without moving or deleting any files:
+- Public Git repository: `/Volumes/NVM/AI Coding Projects/Tensor64`.
+- Private owner: Mac Pro, `/Volumes/NVM/Tensor64-Private` (permissions 0700
+  on the root, no GitHub remote).
+- Physical working data: `/Volumes/NVM/Tensor64-Private/working/physical-sc64`.
+- Codesign working data: `/Volumes/NVM/Tensor64-Private/working/codesign-results`.
+- Existing repository-relative paths
+  `benchmarks/n64/results/physical-sc64` and `codesign/results` are
+  **ignored symlinks** to those private locations. Tools may read/write through
+  these paths on the Mac, but must never add the links or their content to Git.
+- Private local metadata Git catalog: `/Volumes/NVM/Tensor64-Private/catalog`.
+- Immutable compressed source sets: `/Volumes/NVM/Tensor64-Private/archives`.
+- Pre-rewrite Git history bundle and rewrite maps:
+  `/Volumes/NVM/Tensor64-Private/history` and
+  `/Volumes/NVM/Tensor64-Private/rewrite-bare-v2.git/filter-repo/commit-map`.
+- Independent-machine-disk copy: `/Volumes/HGST64/Tensor64-private-backups`.
+  This is independent of NVM but not an offsite or LTO backup.
 
-| Class | Tracked files | Tracked bytes | Other files | Other bytes |
-| --- | ---: | ---: | ---: | ---: |
-| Physical SC64 | 502 | 86,275,217 | 458 | 45,749,224 |
-| Codesign results | 0 | 0 | 209 | 72,348,553 |
-| N64 reference tree | 11 | 40,044 | 0 | 0 |
+## Preservation and verification
 
-Some physical ROMs, save files, and telemetry are **already committed to
-GitHub**. Adding .gitignore does not retract those objects or make past
-commits private. Do not rewrite history without explicit review of commit
-references, provenance, forks/clones, and existing research links.
+| Data | Files | Uncompressed bytes | Archive |
+| --- | ---: | ---: | --- |
+| Physical SC64 captures | 960 | 132,024,441 | `archives/physical-sc64.tar.zst` |
+| Codesign results | 209 | 72,348,553 | `archives/codesign-results.tar.zst` |
 
-## Compatibility / no-loss policy
+Both archives use `zstd -19 -T1`. SHA-256 file trees were compared before
+migration, against private working copies, after decompressing the archives
+into a fresh restoration directory, and after installing the symlinks.
+Checksums are in `manifests/{physical-sc64,codesign-results}.json`.
 
-- Existing tracked historical measurements remain tracked until a controlled
-  migration; do not rm --cached in bulk.
-- New private capture and simulator outputs are ignored by Git. The CI audit
-  rejects added/modified private paths in every new commit, even if deleted
-  again later in the same push. It also rejects newly changed blobs >20 MiB.
-- Metadata, reproducible derived observations, test scripts and public
-  benchmark interpretation belong in docs and source code, **not** in private
-  directories.
-- Keep historical measurements available to the physical-analysis pipeline;
-  any new asset lookup layer must offer a reversible compatible read path.
-- Before Git operations or repository access, run
-  scripts/check_upstream_main_only.sh. Never bulk-add generated outputs.
-- CI catches accidental uploads after a push. For a true pre-push block,
-  install a local pre-push guard and require the CI check in GitHub branch
-  protection. No hook or protection setting has been installed by this step.
+Old `main` tip before rewriting: `f6ebe459ee2f2ea3a9ff8268b862010febacdef0`.
+First rewritten `main`: `1487e14ae85e62991360763f8121535553ec5174`.
+All 1,331 unaffected files at the rewritten tip had byte-identical Git blob
+identities. The isolated rewrite removed 502 tracked physical files at the
+tip and their historic versions. The original full-history backup bundle was
+captured at `80e75465c3b030d23f09c2a0a737ee4e2c84690b`; subsequent
+code-only commits are preserved in the rewritten branch. The bundle was
+compressed with zstd-19, verified and copied to HGST64.
 
-## Intended storage layout (not yet provisioned)
+Untracked remaining directories after Git reset were preserved *again*
+under `/Volumes/NVM/Tensor64-Private/recovery`. Nothing in those original
+directories was deleted by the symlink transition.
 
-- Repository: /Volumes/NVM/AI Coding Projects/Tensor64
-- Private asset service: /Volumes/NVM/Tensor64-Private (outside Git)
-- Immutable objects: private-store/objects/sha256/xx/<digest>.tar.zst
-- Private catalog: private-store/catalog (local-only metadata Git)
-- Hydration cache: private-store/cache/trees/<logical-tree-hash>
-- Reference index: private-store/references/search.sqlite3
+**Important:** GitHub's old direct-hash URLs, cached views, pull references,
+forks, and third-party clones may retain access to old objects despite the
+force-push. Do not regard this as certified removal of sensitive content
+from all GitHub systems. If the content is sensitive, follow GitHub's
+formal cleanup guidance and coordinate any other clones.
 
-Future publishing uses immutable manifests, per-file SHA-256 and tree digests,
-zstd -19 packaging with post-decompression verification, atomic catalog
-publication, and explicit crash recovery. Never delete a source capture merely
-because an archive was created. A second independent backup is required
-before changing the primary location.
+## Git and CI protocol
 
-## Execution and permissions
+Before every Tensor64 repository unit, run
+`scripts/check_upstream_main_only.sh`. The default is main-only; any authorized
+isolated-worktree exception must follow `AGENTS.md` exactly. Do not recreate the old
+history by merging a pre-rewrite branch or by ordinary `git pull` from
+a stale clone. Existing old clones must be explicitly reset or recreated.
 
-Mac Pro runs Git, N64 physical control, private catalog writers, hydration,
-reference indexing, and official builds. Herdr presents logical
-/Volumes/NVM paths and sends these tools to the Mac. WRX80 runs inference and
-GPU jobs natively on Windows. Windows uses local scratch for computed outputs
-and read-only authenticated SMB or the Mac asset service for input bytes.
-Do not start WSL solely for path emulation or open Windows write access to .git.
+New captures, simulations and private source material are ignored in Git.
+`python3 scripts/ci/private_asset_guard.py full-history --repo .`
+rejects a private path introduced **anywhere** in the reachable branch,
+even if deleted in a later commit. The staged-file gate and Actions CI
+check offer additional layers. Public source, tests, aggregate analysis,
+safe manifests and agent SKILL.md instructions stay versioned on GitHub.
 
-Native Windows SMB TCP/445 connectivity is present but opening the existing
-\\10.0.1.100\NVM UNC share is not yet verified. Do not enable guest logons.
-An authenticated least-privilege read-only share must be validated with
-cross-host SHA-256, denied-write and disconnect tests before activation.
+## Windows-native inference and LAN agents
 
-Mac sharing configuration should be separately audited: the existing NVM SMB
-share was advertised with guest access enabled at inspection time. That is not
-proof that guest writes actually succeed; treat it as a security review gate.
+WRX80 runs inference and GPU jobs **natively in Windows**, not WSL. Herdr
+should dispatch canonical `/Volumes/NVM` Git, N64-control, asset catalog
+and hydration operations to Mac-hosted tools. Windows GPU jobs use local
+scratch and explicitly staged inputs, never shared `.git` writes.
+The native-Windows SMB share still requires authenticated read-only
+access validation; do not enable guest access just to make UNC paths work.
 
-## Integration next
+## Further integration
 
-1. Protect fresh history (done): ignore prefixes, staged gate, CI, tests.
-2. Install manifest and deterministic archive routines in narrow commits.
-3. Choose a copied, completed SC64 run, verify snapshot consistency, and
-   record an actual Mac APFS compression/decompression/hash proof.
-4. Initialize a Mac-only private catalog outside the checkout after testing
-   atomicity and preservation of existing files.
-5. Make hydrate, lease and private reference search available to Mac tools;
-   expose discoverable SKILL.md descriptions without committing source PDFs.
-6. Connect Herdr typed routing and validate a native-Windows inference turn
-   calling Mac-hosted tools. No shared Git writes from Windows.
-7. Restore real backed-up data from a physically independent storage target.
-
-The former Qwen worktree was moved intact into a dated retired-worktrees
-directory before cleaning stale branch refs. Its untracked captures have not
-been discarded or folded into Git.
-
-## Reproducible physical archive pilot (2026-10-08)
-
-A non-destructive `scripts/assets/archive_pilot.py` now exists for completed
-physical SC64 captures. This is a **pilot and verification harness**, not the
-versioned private catalog, hydration service or automatic deletion policy.
-
-Run from the sole Mac checkout after normal preflight:
-
-```sh
-python3 scripts/assets/test_archive_pilot.py -q
-python3 scripts/assets/archive_pilot.py \
-  --source benchmarks/n64/results/physical-sc64/20261006-004342--0700-pi-frontier-verified-f5852ae-self-contained \
-  --destination "$HOME/Library/Application Support/Tensor64/asset-pilots/NEW-UNIQUE-NAME" \
-  --asset-id physical/sc64/pi-frontier-f5852ae
-```
-
-On Mac Pro APFS: 18 files, 5,328,198 original payload bytes,
-4,532,531 compressed bytes using zstd -19 -T1 (1.176:1), 0.297 seconds.
-Payload SHA-256:
-`41f23dff083274beaa6513a8ffa7e7a7512ee229ce174ae758012b079ea7974f`.
-The reused ROM SHA-256 is recorded privately with the pilot manifest.
-All source files, copied files and restored files have matching SHA-256;
-the source tree is rehashed after archiving. A fresh CLI run produced the
-same deterministic archive digest as the earlier independent manual pilot.
-
-Pilot output remains outside Git in
-`~/Library/Application Support/Tensor64/asset-pilots/`. It includes source
-copy, manifest, tar, compressed tar, decompressed tar, restored tree and
-result.json. It deliberately leaves original physical data intact.
-Five synthetic safety tests pass: full round-trip, symlink rejection, running
-capture refusal, metadata-ROM digest mismatch and immutable output path.
-
-Do not extrapolate the observed ROM-heavy 1.176:1 ratio to simulator datasets,
-reference PDFs, or other capture classes. Production still needs independent
-backup targets, long-lived catalog versioning and read-through hydration.
-
-## Local-only immutable catalog pilot (2026-10-08)
-
-`scripts/assets/private_catalog.py` maintains a separate, private Git
-metadata catalog with no configured remote plus SHA-256-addressed zstd object
-files. No payloads enter the public checkout or its Git index.
-
-```sh
-# Use a new external directory; init refuses to overwrite.
-python3 scripts/assets/private_catalog.py init --store "$STORE"
-python3 scripts/assets/private_catalog.py ingest \
-  --store "$STORE" --pilot "$VERIFIED_PILOT" --revision 1
-python3 scripts/assets/private_catalog.py audit --store "$STORE"
-python3 scripts/assets/test_private_catalog.py -q
-```
-
-The ingest step re-verifies every decompressed archive member against the
-pilot manifest before publication. Content-addressed objects are published
-with no-overwrite hardlinks, publisher operations use fcntl locks, and a
-revision path cannot be reused. Git only tracks revision JSON metadata.
-If a writer crashes after metadata publication but before the local Git commit,
-the next ingest fails closed until a future explicit recovery implementation.
-
-A real PI-frontier pilot was ingested under
-`~/Library/Application Support/Tensor64/private-catalog-pilot-20261008`.
-Revision 1 is in private catalog commit
-`99525ae55c0fef53f3c403000504a8f43049281c`; its blob hash matches the
-independently verified zstd archive. The local private Git remote list is
-empty, the metadata tree is clean, and object-hash audit succeeds. Six
-synthetic tests pass. This is **not yet an independent backup**, production
-asset service, read-through hydration cache or network-accessible catalog.
-
-The local-only catalog remains an intentionally constrained pilot until
-tested crash recovery, real separate-media backup, ACL enforcement, and
-long-lived hydration/lease policies are integrated.
-
-## Verified read-through hydration pilot (2026-10-08)
-
-`scripts/assets/hydrate_asset.py` resolves a private catalog asset ID and
-positive revision into a content-addressed, ordinary directory under the
-Mac private store. It verifies the stored zstd blob SHA, safely streams tar
-members, verifies every restored file hash, and atomically publishes the
-cache tree. Repeated access rehashes the cache before returning it.
-No automatic cache eviction or leases are enabled; requests exceeding quota
-or free-space checks fail closed.
-
-```sh
-python3 scripts/assets/hydrate_asset.py \
-  --store "$STORE" \
-  --asset-id physical/sc64/pi-frontier-f5852ae --revision 1
-python3 scripts/assets/test_hydrate_asset.py -q
-```
-
-A real 18-file physical capture returned a verified hydration path on the
-first call (`cache_hit=false`) and exactly the same path on the next call
-(`cache_hit=true`). Both invocations left the physical source and public
-repository unchanged. Six synthetic tests pass, including corruption
-detection, quota enforcement and unsafe-path rejection.
-
-Agents may consume the returned Mac path through a Mac-hosted tool call.
-Transparent Herdr tool routing, native-Windows UNC access, lease-aware eviction
-and multi-client synchronization remain pending.
+- Implement automatically verified on-demand hydration against the local
+  metadata catalog, and add per-revision archival for new captures.
+- Promote private reference material indexing and agent skill discovery.
+- Validate Herdr-to-Mac tools from a Windows-hosted model.
+- Add a second off-machine/offsite recovery target (LTO if desired).
+- Once other active agents finish current work, recheck historical Git
+  metadata and ensure no old clone can reintroduce private history.

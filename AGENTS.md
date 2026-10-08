@@ -47,6 +47,17 @@ The historical Falcon exact-output / exact-pack checks are **deprecated as repos
 
 Do not require byte-identical or token-identical Falcon output before committing unrelated telemetry, simulator, architecture, training, or shared-kernel work. If a task explicitly intends to preserve Falcon behavior, run the Falcon regression utility as an additional task-local check and report that scope clearly.
 
+## Private asset storage after Git history rewrite
+
+Historical and new physical SC64 measurements and codesign results live
+outside Git at `/Volumes/NVM/Tensor64-Private`. The legacy
+`benchmarks/n64/results/physical-sc64` and `codesign/results` paths are
+ignored symlinks to Mac-owned private working trees. Never stage them or
+reintroduce old pre-rewrite commits. Read
+`docs/PRIVATE_ASSET_AND_LAN_IMPLEMENTATION.md` before changing asset paths,
+archiving, Git history, or cross-host access. WRX80 inference is Windows-native;
+Mac Pro owns repository and physical-console tools.
+
 ## Physical and simulator evidence discipline
 - Physical-console measurements are the authority for physical timing and hardware behavior.
 - Ares is useful for functional control-flow and emulator-counter studies but is not a calibrated substitute for physical N64 timing.

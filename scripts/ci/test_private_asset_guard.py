@@ -47,10 +47,10 @@ class PrivacyTests(unittest.TestCase):
         self.git("add", "scripts/benchmark.py")
         self.assertEqual(guard.verify_staged(self.root), [])
 
-    def test_readme_exception(self):
+    def test_readme_is_private(self):
         self.put("benchmarks/n64/results/physical-sc64/README.md")
         self.git("add", "benchmarks/n64/results/physical-sc64/README.md")
-        self.assertEqual(guard.verify_staged(self.root), [])
+        self.assertTrue(guard.verify_staged(self.root))
 
     def test_intermediate_commit_cannot_launder_private(self):
         path="codesign/results/private.bin"
@@ -61,6 +61,15 @@ class PrivacyTests(unittest.TestCase):
         self.git("commit", "-qm", "remove private file")
         head=self.git("rev-parse", "HEAD").strip()
         self.assertTrue(guard.verify_history(self.root, self.base, head))
+
+    def test_full_history_detects_add_then_delete(self):
+        path="codesign/results/ghost.bin"
+        self.put(path)
+        self.git("add", "-f", path)
+        self.git("commit", "-qm", "private data")
+        self.git("rm", "-q", path)
+        self.git("commit", "-qm", "delete private data")
+        self.assertTrue(guard.verify_full_history(self.root))
 
     def test_inventory_separates_tracked_and_untracked(self):
         self.put("codesign/results/tracked.bin")

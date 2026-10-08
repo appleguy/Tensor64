@@ -25,10 +25,10 @@
 # Generated SummerCart64 payloads (ROMs, tools, firmware, and menu image)
 /dist/
 
-# Future private asset payloads. Previously tracked historical captures stay
-# tracked until a separately reviewed migration; ignore rules do not rewrite Git.
-/benchmarks/n64/results/physical-sc64/
-/codesign/results/
+# All physical and simulator datasets are private, including legacy working paths.
+# Both directories and symlinks into the Mac private store must stay untracked.
+/benchmarks/n64/results/physical-sc64
+/codesign/results
 /n64-reference/private/
 /n64-reference/source-material/
 /n64-reference/acquisition/downloads/

@@ -16,15 +16,19 @@ jobs:
         run: ./scripts/check_upstream_main_only.sh
       - name: Privacy gate unit tests
         run: python3 scripts/ci/test_private_asset_guard.py
-      - name: Inspect all pushed commits, including intermediate blobs
+      - name: Inspect entire reachable main history
+        run: python3 scripts/ci/private_asset_guard.py full-history --repo .
+      - name: Inspect new commits when base remains reachable
         env:
           BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$BASE" || "$BASE" == "0000000000000000000000000000000000000000" ]]; then
-            echo 'No trustworthy push base; manual audit required' >&2
-            exit 1
+          if [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] &&
+             git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+             git merge-base --is-ancestor "$BASE" "$HEAD"; then
+            python3 scripts/ci/private_asset_guard.py history --repo . --base "$BASE" --head "$HEAD"
+          else
+            echo "Discontinuous push after history rewrite: full reachable history verified above."
           fi
-          python3 scripts/ci/private_asset_guard.py history --repo . --base "$BASE" --head "$HEAD"
