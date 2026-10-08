@@ -18,14 +18,20 @@ class N64NativeCandidateLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             generated = Path(temporary) / "library"
             build_library(generated)
-            expected_files = sorted(
+            # F1's Falcon transfer contract is independently hand-authored
+            # and is intentionally not emitted by the candidate library builder.
+            # All generator-owned files must still match byte-for-byte.
+            separately_maintained = {Path("f1/transfer_spec.json")}
+            checked_in = {
                 path.relative_to(LIBRARY)
                 for path in LIBRARY.rglob("*.json")
-            )
+            }
             generated_files = sorted(
                 path.relative_to(generated)
                 for path in generated.rglob("*.json")
             )
+            self.assertEqual(checked_in - set(generated_files), separately_maintained)
+            expected_files = sorted(checked_in - separately_maintained)
             self.assertEqual(expected_files, generated_files)
             for relative in expected_files:
                 self.assertEqual(
@@ -33,6 +39,14 @@ class N64NativeCandidateLibraryTests(unittest.TestCase):
                     (generated / relative).read_bytes(),
                     str(relative),
                 )
+
+    def test_f1_transfer_spec_is_separately_pinned(self):
+        spec = json.loads((LIBRARY / "f1/transfer_spec.json").read_text(encoding="utf-8"))
+        self.assertEqual(spec["artifact_kind"], "tensor64_f1_transfer_spec")
+        self.assertEqual(spec["schema_version"], 1)
+        self.assertEqual(spec["source"]["revision"], "e6389502a0b12cd8da894b395ba5bf7436873b16")
+        self.assertEqual(len(spec["layer_map"]), 12)
+        self.assertFalse(spec["quality_join_eligible"])
 
     def test_candidate_ledgers_match_architecture_study(self):
         index = json.loads((LIBRARY / "index.json").read_text(encoding="utf-8"))
