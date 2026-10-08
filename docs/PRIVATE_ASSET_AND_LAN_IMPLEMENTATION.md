@@ -35,7 +35,14 @@ remain tracked. No source-material PDFs were present in that tree at migration.
 | Physical SC64 captures | 960 | 132,024,441 | `archives/physical-sc64.tar.zst` |
 | Codesign results | 209 | 72,348,553 | `archives/codesign-results.tar.zst` |
 
-Both archives use `zstd -19 -T1`. SHA-256 file trees were compared before
+Additional retired-Qwen worktree evidence was copied read-only into
+`/Volumes/NVM/Tensor64-Private/working/retired-qwen/` and versioned separately:
+647 physical files (105,405,732 bytes) and 45 codesign files (18,058,848
+bytes). Their `retired-qwen-*.tar.zst` archives and manifests passed independent
+restore checks and were copied to HGST64. The original retired worktree was
+not modified. Counts across this and the primary snapshot may overlap.
+
+Both primary archives use `zstd -19 -T1`. SHA-256 file trees were compared before
 migration, against private working copies, after decompressing the archives
 into a fresh restoration directory, and after installing the symlinks.
 Checksums are in `manifests/{physical-sc64,codesign-results}.json`.
