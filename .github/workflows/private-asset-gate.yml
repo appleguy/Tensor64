@@ -1,0 +1,32 @@
+name: Private asset change detector
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  audit-new-commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Repository main-only policy
+        run: ./scripts/check_upstream_main_only.sh
+      - name: Privacy gate unit tests
+        run: python3 scripts/ci/test_private_asset_guard.py
+      - name: Inspect all pushed commits, including intermediate blobs
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$BASE" || "$BASE" == "0000000000000000000000000000000000000000" ]]; then
+            echo 'No trustworthy push base; manual audit required' >&2
+            exit 1
+          fi
+          python3 scripts/ci/private_asset_guard.py history --repo . --base "$BASE" --head "$HEAD"
