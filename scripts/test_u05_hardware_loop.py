@@ -215,6 +215,11 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
                     },
                     "git_head": self.SOURCE_COMMIT,
                     "git_dirty": True,
+                    "repository_provenance": {
+                        "valid": True,
+                        "git_head_exit": 0,
+                        "git_status_exit": 0,
+                    },
                     "build_flags": (
                         "MODEL_HARDWARE_TELEMETRY=1 MODEL_COST_PRIMITIVES=1 "
                         "U05_RSP_DIAGNOSTICS=0 COST_PRIMITIVE_SCOPE=rsp_compute "
@@ -270,6 +275,27 @@ class U05CalibrationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["state"], "calibration-acceptance-failed")
         self.assertFalse(result["calibration_checks"]["capture_provenance"])
         self.assertIn("capture_provenance", result["reason"])
+
+    def test_failed_git_status_command_fails_provenance(self):
+        capture = self._capture()
+        status = capture / "git-status.txt"
+        status.write_text(
+            status.read_text(encoding="utf-8").replace("exit=0", "exit=128"),
+            encoding="utf-8",
+        )
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["capture_provenance"])
+
+    def test_failed_metadata_provenance_fails_acceptance(self):
+        capture = self._capture()
+        metadata_path = capture / "metadata.json"
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        metadata["repository_provenance"]["git_status_exit"] = 128
+        metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+        result = LOOP.classify_capture(capture, mode="calibration")
+        self.assertFalse(result["calibration_eligible"])
+        self.assertFalse(result["calibration_checks"]["capture_provenance"])
 
     def test_missing_capture_status_fails_provenance(self):
         capture = self._capture()

@@ -236,14 +236,14 @@ def capture_tracked_dirty(git_status_text: str | None) -> bool | None:
     """
     if git_status_text is None:
         return None
-    stdout = git_status_text
-    if "--- stdout ---" in stdout:
-        stdout = stdout.split("--- stdout ---", 1)[1]
-        if "--- stderr ---" in stdout:
-            stdout = stdout.split("--- stderr ---", 1)[0]
+    header, separator, body = git_status_text.partition("--- stdout ---")
+    if not separator or "exit=0" not in header.splitlines():
+        return None
+    stdout, separator, stderr = body.partition("--- stderr ---")
+    if not separator or stderr.strip():
+        return None
     for line in stdout.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith(("$ ", "exit=", "--- ", "#", "??")):
+        if not line.strip() or line.startswith(("## ", "?? ")):
             continue
         return True
     return False
@@ -265,6 +265,12 @@ def calibration_acceptance(
         staged_manifest_integrity(manifest) if manifest else (False, "no manifest")
     )
     tracked_dirty = capture_tracked_dirty(git_status_text)
+    repository_provenance = metadata.get("repository_provenance") or {}
+    provenance_commands_succeeded = (
+        repository_provenance.get("valid") is True
+        and repository_provenance.get("git_head_exit") == 0
+        and repository_provenance.get("git_status_exit") == 0
+    )
     return {
         "rows_exactly_15": len(rows) == 15,
         "boundary_rsp_vector_dot_compute_only": bool(rows)
@@ -292,6 +298,7 @@ def calibration_acceptance(
             and source_commit is not None
             and git_head == source_commit
             and tracked_dirty is False
+            and provenance_commands_succeeded
         ),
         "staged_artifact_hashes": staged_ok,
     }
