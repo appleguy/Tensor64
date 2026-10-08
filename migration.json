@@ -1,0 +1,22 @@
+{
+  "github_history_rewritten": false,
+  "independent_backup": "/Volumes/HGST64/Tensor64-private-backups",
+  "object_archive_index": {
+    "archives/codesign-results.tar.zst": {
+      "bytes": 13005826,
+      "sha256": "384bfcb667e8ba1fa7e132b6bdcccfd2314ff3e4362d8631827273a2f231329b"
+    },
+    "archives/physical-sc64.tar.zst": {
+      "bytes": 73986196,
+      "sha256": "acf38a998474ebb121e325c150858e5ee55fe42f17fa02200da115c9d5273e29"
+    },
+    "history/tensor64-pre-rewrite.bundle.zst": {
+      "bytes": 461530141,
+      "sha256": "c38ccd77ba8eace0591fd6ae3f46c4d88c139f4df400c6beaa4f2ceb1f863ab4"
+    }
+  },
+  "old_git_head": "80e75465c3b030d23f09c2a0a737ee4e2c84690b",
+  "restore_verified": true,
+  "schema": "tensor64.private.migration.v1",
+  "sources_preserved": true
+}
