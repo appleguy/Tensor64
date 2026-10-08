@@ -220,10 +220,12 @@ def staged_manifest_integrity(manifest: dict[str, Any]) -> tuple[bool, str | Non
     elf_field = manifest.get("elf") or {}
     if not ROM.is_file() or not ELF.is_file():
         return False, "staged ROM/ELF missing"
-    if rom_field.get("sha256") and sha256(ROM) != rom_field["sha256"]:
-        return False, "staged ROM hash differs from manifest"
-    if elf_field.get("sha256") and sha256(ELF) != elf_field["sha256"]:
-        return False, "staged ELF hash differs from manifest"
+    for name, path, record in (("ROM", ROM, rom_field), ("ELF", ELF, elf_field)):
+        expected = record.get("sha256")
+        if not isinstance(expected, str) or len(expected) != 64:
+            return False, f"manifest missing valid {name} sha256"
+        if sha256(path) != expected:
+            return False, f"staged {name} hash differs from manifest"
     return True, None
 
 
@@ -247,6 +249,108 @@ def capture_tracked_dirty(git_status_text: str | None) -> bool | None:
             continue
         return True
     return False
+
+
+EXPECTED_U05_FEATURE_VALUES = ("2048", "4096", "8192", "16384", "49152")
+EXPECTED_U05_SAMPLES = ("0", "1", "2")
+
+
+def telemetry_fields(line: str) -> dict[str, str] | None:
+    """Parse comma-separated key/value telemetry; reject duplicate/malformed keys."""
+    fields: dict[str, str] = {}
+    for token in line.split(",")[2:]:
+        key, separator, value = token.partition("=")
+        if not separator or not key or key in fields:
+            return None
+        fields[key] = value
+    return fields
+
+
+def calibration_row_matrix(rows: list[str]) -> bool:
+    expected = {
+        (feature, sample)
+        for feature in EXPECTED_U05_FEATURE_VALUES
+        for sample in EXPECTED_U05_SAMPLES
+    }
+    observed: set[tuple[str, str]] = set()
+    if len(rows) != len(expected):
+        return False
+    for row in rows:
+        fields = telemetry_fields(row)
+        if fields is None or fields.get("event_kind") != "RSP_GEMV_CHUNK":
+            return False
+        key = (fields.get("feature_value", ""), fields.get("sample", ""))
+        if key not in expected or key in observed:
+            return False
+        observed.add(key)
+    return observed == expected
+
+
+def calibration_build_flags(flags: str) -> bool:
+    required = {
+        "MODEL_HARDWARE_TELEMETRY": "1",
+        "MODEL_COST_PRIMITIVES": "1",
+        "U05_RSP_DIAGNOSTICS": "0",
+        "COST_PRIMITIVE_SCOPE": "rsp_compute",
+        "CALIBRATION_AUTORUN_DELAY_MS": "1500",
+        "BENCH_PI_LAT": "5",
+        "BENCH_PI_PWD": "7",
+        "BENCH_PI_PGS": "15",
+        "BENCH_PI_RLS": "1",
+    }
+    parsed: dict[str, str] = {}
+    for token in flags.split():
+        key, sep, value = token.partition("=")
+        if not sep or key in parsed:
+            return False
+        parsed[key] = value
+    return all(parsed.get(key) == value for key, value in required.items())
+
+
+def calibration_manifest_semantics(manifest: dict[str, Any] | None) -> bool:
+    if manifest is None:
+        return False
+    return all((
+        manifest.get("artifact_kind") == "tensor64_cost_primitives_rev4_physical_build",
+        manifest.get("schema") == 17,
+        manifest.get("cost_primitive_revision") == 4,
+        manifest.get("cost_primitive_scope") == "rsp_compute",
+        manifest.get("tracked_source_dirty") is False,
+        manifest.get("u05_rsp_diagnostics") is False,
+        manifest.get("calibration_eligible") is True,
+        manifest.get("autorun_delay_ms") == 1500,
+        manifest.get("pi_profile") == {"lat": 5, "pwd": 7, "pgs": 15, "rls": 1},
+    ))
+
+
+def calibration_extraction_complete(metadata: dict[str, Any]) -> bool:
+    extraction = metadata.get("telemetry_extraction") or {}
+    return (
+        metadata.get("capture_state") == "archived"
+        and extraction.get("complete") is True
+        and extraction.get("validated") is True
+        and extraction.get("partial") is False
+        and extraction.get("salvage_only") is False
+        and extraction.get("validation") == "validated-complete"
+        and extraction.get("exit") == 0
+    )
+
+
+def calibration_hardware_profile(telemetry: str) -> bool:
+    profile_rows = [
+        line for line in telemetry.splitlines()
+        if line.startswith("T64BENCH,PI_PROFILE,")
+    ]
+    if len(profile_rows) != 1:
+        return False
+    fields = telemetry_fields(profile_rows[0])
+    return bool(fields and all((
+        fields.get("apply") == "passed",
+        fields.get("actual_lat") == "5",
+        fields.get("actual_pwd") == "7",
+        fields.get("actual_pgs") == "15",
+        fields.get("actual_rls") == "1",
+    )) and "META,hardware_profile_capture=runtime_registers_v2" in telemetry.splitlines())
 
 
 def calibration_acceptance(
@@ -273,26 +377,26 @@ def calibration_acceptance(
     )
     return {
         "rows_exactly_15": len(rows) == 15,
+        "complete_feature_sample_matrix": calibration_row_matrix(rows),
         "boundary_rsp_vector_dot_compute_only": bool(rows)
-        and all("work_boundary=rsp_vector_dot_compute_only" in row for row in rows),
+        and all(
+            (telemetry_fields(row) or {}).get("work_boundary")
+            == "rsp_vector_dot_compute_only"
+            for row in rows
+        ),
         "numerical_verification": bool(rows)
-        and all("verify_match=1" in row for row in rows),
+        and all(
+            (telemetry_fields(row) or {}).get("verify_match") == "1"
+            for row in rows
+        ),
         "diagnostics_off_in_telemetry": (
-            "u05_rsp_diagnostics=0" in telemetry
+            "META,schema=17,kind=cost_primitives,u05_rsp_diagnostics=0"
+            in telemetry.splitlines()
             and "T64BENCH,U05_DIAGNOSTIC" not in telemetry
         ),
-        "diagnostics_off_in_build_flags": (
-            "U05_RSP_DIAGNOSTICS=1" not in flags
-            and "CALIBRATION_AUTORUN_DELAY_MS=1500" in flags
-        ),
-        "hardware_profile": (
-            "hardware_profile_capture=" in telemetry
-            and "PI_PROFILE,apply=passed" in telemetry
-            and "actual_lat=5," in telemetry
-            and "actual_pwd=7," in telemetry
-            and "actual_pgs=15," in telemetry
-            and "actual_rls=1" in telemetry
-        ),
+        "diagnostics_off_in_build_flags": calibration_build_flags(flags),
+        "calibration_manifest_mode": calibration_manifest_semantics(manifest),
+        "hardware_profile": calibration_hardware_profile(telemetry),
         "capture_provenance": (
             manifest is not None
             and source_commit is not None
@@ -415,7 +519,7 @@ def classify_capture(
             else None
         )
         checks = {
-            "strict_complete": complete,
+            "strict_complete": complete and calibration_extraction_complete(metadata),
             **calibration_acceptance(
                 rows=rows,
                 telemetry=telemetry,
