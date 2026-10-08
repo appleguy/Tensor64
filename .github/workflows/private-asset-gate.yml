@@ -5,15 +5,13 @@ on:
   workflow_dispatch:
 jobs:
   audit-new-commits:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, macOS, ARM64, tensor64-ci-macos]
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           ref: main
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - name: Repository main-only policy
         run: ./scripts/check_upstream_main_only.sh
       - name: Privacy gate unit tests
