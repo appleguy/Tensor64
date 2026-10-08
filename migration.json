@@ -1,5 +1,7 @@
 {
-  "github_history_rewritten": false,
+  "first_post_migration_tip": "571f3460b23e69d087ffb0980bee83d575c6411a",
+  "github_history_rewritten": true,
+  "history_map_sha256": "e84fe346d12e231e0dd6d9ed9a6287c72f0b2a2ba6c54a7b3d6258e6bafcd5ee",
   "independent_backup": "/Volumes/HGST64/Tensor64-private-backups",
   "object_archive_index": {
     "archives/codesign-results.tar.zst": {
@@ -16,7 +18,11 @@
     }
   },
   "old_git_head": "80e75465c3b030d23f09c2a0a737ee4e2c84690b",
+  "path_compatibility": "symlinks into Mac private working sets",
+  "pre_rewrite_tip": "f6ebe459ee2f2ea3a9ff8268b862010febacdef0",
+  "preserved_untracked_recovery": "/Volumes/NVM/Tensor64-Private/recovery",
   "restore_verified": true,
+  "rewrite_push_tip": "1487e14ae85e62991360763f8121535553ec5174",
   "schema": "tensor64.private.migration.v1",
   "sources_preserved": true
 }
