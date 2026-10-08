@@ -89,3 +89,39 @@ proof that guest writes actually succeed; treat it as a security review gate.
 The former Qwen worktree was moved intact into a dated retired-worktrees
 directory before cleaning stale branch refs. Its untracked captures have not
 been discarded or folded into Git.
+
+## Reproducible physical archive pilot (2026-10-08)
+
+A non-destructive `scripts/assets/archive_pilot.py` now exists for completed
+physical SC64 captures. This is a **pilot and verification harness**, not the
+versioned private catalog, hydration service or automatic deletion policy.
+
+Run from the sole Mac checkout after normal preflight:
+
+```sh
+python3 scripts/assets/test_archive_pilot.py -q
+python3 scripts/assets/archive_pilot.py \
+  --source benchmarks/n64/results/physical-sc64/20261006-004342--0700-pi-frontier-verified-f5852ae-self-contained \
+  --destination "$HOME/Library/Application Support/Tensor64/asset-pilots/NEW-UNIQUE-NAME" \
+  --asset-id physical/sc64/pi-frontier-f5852ae
+```
+
+On Mac Pro APFS: 18 files, 5,328,198 original payload bytes,
+4,532,531 compressed bytes using zstd -19 -T1 (1.176:1), 0.297 seconds.
+Payload SHA-256:
+`41f23dff083274beaa6513a8ffa7e7a7512ee229ce174ae758012b079ea7974f`.
+The reused ROM SHA-256 is recorded privately with the pilot manifest.
+All source files, copied files and restored files have matching SHA-256;
+the source tree is rehashed after archiving. A fresh CLI run produced the
+same deterministic archive digest as the earlier independent manual pilot.
+
+Pilot output remains outside Git in
+`~/Library/Application Support/Tensor64/asset-pilots/`. It includes source
+copy, manifest, tar, compressed tar, decompressed tar, restored tree and
+result.json. It deliberately leaves original physical data intact.
+Five synthetic safety tests pass: full round-trip, symlink rejection, running
+capture refusal, metadata-ROM digest mismatch and immutable output path.
+
+Do not extrapolate the observed ROM-heavy 1.176:1 ratio to simulator datasets,
+reference PDFs, or other capture classes. Production still needs independent
+backup targets, long-lived catalog versioning and read-through hydration.
