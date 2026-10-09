@@ -75,3 +75,14 @@ These are leads and revision checks, not new acquisitions or hardware validation
 - Pursue manufacturer production datasheets/PCNs for exact photographed RDRAM/CPU markings, and original raw analyzer captures behind community timing reports. Their availability is unconfirmed. Do not convert part-family datasheet values or community bandwidth claims into simulator calibration.
 
 Prioritize sources that resolve an engineering uncertainty over exhaustive outbound crawling. Internet research did not establish public calibrated original-console PI/RI/SP-DMA traces. Physical collection remains the decisive missing evidence.
+
+
+## Implementation checkpoint following owner approval
+
+The local z-archive commit `d1ff75a` implements `catalog import-n64` and `catalog find-n64`. A fresh private pilot imported all 2,584 source records after verifying their hashes; a second import reverified them and wrote zero new records. Four exact-title metadata smoke queries found the expected references with provenance/rights/availability citations. This is lexical manifest-metadata retrieval, not semantic or source-passage retrieval. Matched record/author and original citation record IDs distinguish preferred human corrections from corpus source evidence.
+
+The corpus now has a linked `n64-corpus-retrieval` skill, a recorded metadata retrieval baseline, and a skill audit tool. The diagnostic-ROM skill's discovery frontmatter was repaired. Forty-one modules and 915 local links validate; six pre-existing recursive untracked aliases remain flagged and preserved.
+
+The owner explicitly requires complete local mirroring of `https://n64.dev` and `https://n64brew.dev/wiki/`; the exact instruction is retained in corpus GOALS.md. A Luna agent owns the resumable capture/verification script and current-site crawl. Exhaustive wiki coverage remains unproven because robots blocks the normal all-page/all-file enumeration endpoints; current ordinary pages, file descriptions, embedded assets and dependency closure are being captured with explicit exclusions. Do not describe an in-progress crawl or bounded sitemap/link closure as a complete all-history wiki mirror.
+
+Validation: the offline z-archive workspace tests passed; focused importer/preferred-record tests passed after the final changes. Strict Clippy was run and failed on existing unchanged native_receipt/tape_session warnings. Concurrent tape/simulation edits were excluded from the commit. No corpus publication, private-source transfer, vector implementation, or verified cross-host service was performed. Local pilot commands and evidence are in `/Volumes/NVM/AI Coding Projects/z-archive/docs/N64-CORPUS-PILOT-2026-10-08.md`.
