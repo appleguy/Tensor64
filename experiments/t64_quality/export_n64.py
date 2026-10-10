@@ -53,9 +53,8 @@ DEFAULT_RESIDENT_LAYERS = 2
 
 PROMPTS = [
     "Once upon a time, there was a little girl named Lily.",
-    "One day, a little boy named Tim found a lost puppy.",
-    "The sun was shining brightly over the big green forest.",
-    "In a small kingdom, there lived a kind and brave king.",
+    "The Earth orbits around the Sun because",
+    "User: How can I build a wooden toy box?\nAssistant:",
 ]
 
 # Layer matrix ordering for forward pass execution
@@ -164,6 +163,14 @@ def export_pack(
     output_path: Path,
     n_resident_layers: int = DEFAULT_RESIDENT_LAYERS,
 ) -> None:
+    import sys
+    exp_dir = Path(__file__).resolve().parent
+    if str(exp_dir) not in sys.path:
+        sys.path.insert(0, str(exp_dir))
+    repo_root = exp_dir.parent.parent
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+
     print(f"Loading checkpoint from {checkpoint_path}...")
     import torch
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
@@ -171,10 +178,6 @@ def export_pack(
     
     # 1. Tokenizer Asset
     print(f"Loading tokenizer from {tokenizer_path}...")
-    import sys
-    repo_root = Path(__file__).resolve().parents[2]
-    if str(repo_root) not in sys.path:
-        sys.path.insert(0, str(repo_root))
     
     asset_candidates = [
         tokenizer_path.with_name("tokenizer.asset"),

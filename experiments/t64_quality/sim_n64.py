@@ -22,9 +22,27 @@ from pathlib import Path
 import struct
 import numpy as np
 
+PROMPTS = {
+    "story": {
+        "text": "Once upon a time, there was a little girl named Lily.",
+        "tokens": [980, 922, 259, 556, 13, 564, 347, 259, 769, 1016, 1168, 745, 15],
+        "index": 0,
+    },
+    "factual": {
+        "text": "The Earth orbits around the Sun because",
+        "tokens": [441, 2449, 363, 4727, 888, 263, 4658, 918],
+        "index": 1,
+    },
+    "instruct": {
+        "text": "User: How can I build a wooden toy box?\nAssistant:",
+        "tokens": [917, 27, 1163, 401, 342, 1273, 259, 2588, 272, 2309, 2120, 32, 200, 919, 27],
+        "index": 2,
+    },
+}
+
 # Golden 64-step sequence from PyTorch SimN64 path with pilot QAT checkpoint
 # Prompt: "Once upon a time, there was a little girl named Lily."
-GOLDEN_PROMPT_TOKENS = [980, 922, 259, 556, 13, 564, 347, 259, 769, 1016, 1168, 745, 15]
+GOLDEN_PROMPT_TOKENS = PROMPTS["story"]["tokens"]
 GOLDEN_GENERATED_TOKENS = [
     1290, 646, 468, 282, 888, 263, 15, 571, 561, 285, 336, 3861, 282, 285, 350, 2229,
     7259, 1039, 15, 1065, 263, 282, 285, 1515, 468, 13, 561, 259, 347, 336, 904, 263,

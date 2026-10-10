@@ -36,11 +36,41 @@
     debugf(fmt, ##__VA_ARGS__); \
 } while (0)
 
-/* Fixed 13 prompt tokens: "Once upon a time, there was a little girl named Lily." */
-static const uint32_t Q1_DEFAULT_PROMPT[] = {
+#ifndef Q1_PROMPT_INDEX
+#ifdef T64_Q1_PROMPT
+#define Q1_PROMPT_INDEX T64_Q1_PROMPT
+#else
+#define Q1_PROMPT_INDEX 0
+#endif
+#endif
+
+/* 3 fixed evaluation prompts:
+ * 0: Story (13 tokens): "Once upon a time, there was a little girl named Lily."
+ * 1: Factual (8 tokens): "The Earth orbits around the Sun because"
+ * 2: Instruct (15 tokens): "User: How can I build a wooden toy box?\nAssistant:"
+ */
+static const uint32_t Q1_PROMPT_STORY[] = {
     980, 922, 259, 556, 13, 564, 347, 259, 769, 1016, 1168, 745, 15
 };
-#define Q1_DEFAULT_PROMPT_LEN (sizeof(Q1_DEFAULT_PROMPT) / sizeof(Q1_DEFAULT_PROMPT[0]))
+static const uint32_t Q1_PROMPT_FACTUAL[] = {
+    441, 2449, 363, 4727, 888, 263, 4658, 918
+};
+static const uint32_t Q1_PROMPT_INSTRUCT[] = {
+    917, 27, 1163, 401, 342, 1273, 259, 2588, 272, 2309, 2120, 32, 200, 919, 27
+};
+
+typedef struct {
+    const char *name;
+    const uint32_t *tokens;
+    uint32_t len;
+} q1_prompt_desc_t;
+
+static const q1_prompt_desc_t Q1_PROMPTS[3] = {
+    {"story", Q1_PROMPT_STORY, sizeof(Q1_PROMPT_STORY) / sizeof(Q1_PROMPT_STORY[0])},
+    {"factual", Q1_PROMPT_FACTUAL, sizeof(Q1_PROMPT_FACTUAL) / sizeof(Q1_PROMPT_FACTUAL[0])},
+    {"instruct", Q1_PROMPT_INSTRUCT, sizeof(Q1_PROMPT_INSTRUCT) / sizeof(Q1_PROMPT_INSTRUCT[0])},
+};
+#define Q1_NUM_PROMPTS 3u
 
 #define Q1_MAX_GEN_TOKENS 64u
 
@@ -907,10 +937,16 @@ static bool q1_engine_init(q1_engine_t *e)
 
 bool t64_q1_decoder_run(bool expansion_pak)
 {
+    uint32_t prompt_idx = (uint32_t)(Q1_PROMPT_INDEX);
+    if (prompt_idx >= Q1_NUM_PROMPTS) prompt_idx = 0;
+    const q1_prompt_desc_t *pdesc = &Q1_PROMPTS[prompt_idx];
+    const uint32_t *prompt_tokens = pdesc->tokens;
+    uint32_t prompt_len = pdesc->len;
+
     Q1_LOGF(
-        "META,schema=16,kind=t64_q1_decoder,ticks_per_second=%" PRIu32
+        "META,schema=16,kind=t64_q1_decoder,prompt=%s,prompt_id=%" PRIu32 ",ticks_per_second=%" PRIu32
         ",expansion_pak=%d,vocab=8192,d_model=512,layers=10\n",
-        UINT32_C(46875000), expansion_pak ? 1 : 0);
+        pdesc->name, prompt_idx, UINT32_C(46875000), expansion_pak ? 1 : 0);
 
     if (!expansion_pak) {
         Q1_LOGF("STATUS,expansion_pak,failed\n");
@@ -929,25 +965,24 @@ bool t64_q1_decoder_run(bool expansion_pak)
     q1_engine_t *e = &g_engine;
 
     /* 1. Prompt Prefill */
-    uint32_t prompt_len = Q1_DEFAULT_PROMPT_LEN;
-    Q1_LOGF("STATUS,prompt_prefill,tokens=%" PRIu32 "\n", prompt_len);
+    Q1_LOGF("STATUS,prompt_prefill,prompt=%s,tokens=%" PRIu32 "\n", pdesc->name, prompt_len);
 
     uint32_t t_prefill_start = TICKS_READ();
     for (uint32_t p = 0; p < prompt_len - 1; ++p) {
-        uint32_t tok = Q1_DEFAULT_PROMPT[p];
+        uint32_t tok = prompt_tokens[p];
         q1_forward_step(e, tok, p, false, NULL);
         t64_hwtelemetry_heartbeat();
     }
     uint32_t t_prefill_end = TICKS_READ();
     uint32_t prefill_ticks = t_prefill_end - t_prefill_start;
-    Q1_LOGF("T64BENCH,Q1_PREFILL,ticks=%" PRIu32 ",tokens=%" PRIu32 "\n",
-            prefill_ticks, prompt_len - 1);
+    Q1_LOGF("T64BENCH,Q1_PREFILL,prompt=%s,ticks=%" PRIu32 ",tokens=%" PRIu32 "\n",
+            pdesc->name, prefill_ticks, prompt_len - 1);
     t64_hwtelemetry_flush(false);
 
     /* 2. Autoregressive Greedy Generation */
     Q1_LOGF("STATUS,generation,max_tokens=%" PRIu32 "\n", (uint32_t)Q1_MAX_GEN_TOKENS);
 
-    uint32_t last_token = Q1_DEFAULT_PROMPT[prompt_len - 1];
+    uint32_t last_token = prompt_tokens[prompt_len - 1];
     uint32_t generated_tokens[Q1_MAX_GEN_TOKENS];
     uint32_t token_ticks[Q1_MAX_GEN_TOKENS];
     (void)generated_tokens;
