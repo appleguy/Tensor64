@@ -17,11 +17,36 @@ from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
 import numpy as np
-import torch
-from datasets import load_dataset
+
+try:
+    import torch
+    from torch.utils.data import Dataset
+except ImportError:
+    torch = None
+
+    class Dataset:  # type: ignore[no-redef]
+        pass
+
+try:
+    from datasets import load_dataset
+except ImportError:
+    load_dataset = None
+
 from tokenizers import Tokenizer, decoders, models, normalizers, pre_tokenizers, trainers
-from torch.utils.data import Dataset
 from transformers import PreTrainedTokenizerFast
+
+try:
+    from .retro_corpus import (
+        sample_retro_dialogue_corpus,
+        sample_retro_hardware_corpus,
+        sample_retro_lore_corpus,
+    )
+except ImportError:
+    from retro_corpus import (  # type: ignore[no-redef]
+        sample_retro_dialogue_corpus,
+        sample_retro_hardware_corpus,
+        sample_retro_lore_corpus,
+    )
 
 VOCAB_SIZE = 8192
 EOS_TOKEN = "<|endoftext|>"
@@ -341,9 +366,238 @@ class SingleMemmapValDataset(Dataset):
         return x, y
 
 
+class RetroMemmapDataset(Dataset):
+    """Memory-mapped dataset sampling exactly according to T64-RetroV1 target mixture:
+    - 15% Retro Hardware & Systems (train_retro_hw.bin)
+    - 15% Retro Gaming Lore & Speedrun History (train_retro_lore.bin)
+    - 35% Science & Factual QA (train_science.bin)
+    - 25% Narrative & Grammatical Anchor (train_narrative.bin)
+    - 10% Retro Assistant Dialogue (train_retro_dialogue.bin)
+    """
+
+    def __init__(self, data_dir: Path, seq_len: int = 512, epoch_length: int = 100000):
+        self.seq_len = seq_len
+        self.chunk_size = seq_len + 1
+        self.epoch_length = epoch_length
+
+        self.names = [
+            "retro_hw",
+            "retro_lore",
+            "science",
+            "narrative",
+            "retro_dialogue",
+        ]
+        self.paths = [
+            data_dir / "train_retro_hw.bin",
+            data_dir / "train_retro_lore.bin",
+            data_dir / "train_science.bin",
+            data_dir / "train_narrative.bin",
+            data_dir / "train_retro_dialogue.bin",
+        ]
+        self.memmaps = [np.memmap(p, dtype=np.uint16, mode="r") for p in self.paths]
+        self.max_indices = [len(m) - self.chunk_size for m in self.memmaps]
+        for idx, m_len in enumerate(self.max_indices):
+            assert m_len > 0, f"Memmap {self.paths[idx].name} too small ({len(self.memmaps[idx])} tokens)"
+
+        print(
+            "RetroMemmapDataset initialized (T64-RetroV1 mixture):\n"
+            + "\n".join(
+                f"  - {name}: {len(m):,} tokens"
+                for name, m in zip(self.names, self.memmaps)
+            )
+        )
+
+    def __len__(self) -> int:
+        return self.epoch_length
+
+    def __getitem__(self, idx: int) -> Tuple[Any, Any]:
+        # Exact cumulative probability distribution: 15 / 15 / 35 / 25 / 10
+        r = np.random.random()
+        if r < 0.15:
+            stream_idx = 0
+        elif r < 0.30:
+            stream_idx = 1
+        elif r < 0.65:
+            stream_idx = 2
+        elif r < 0.90:
+            stream_idx = 3
+        else:
+            stream_idx = 4
+
+        start = np.random.randint(0, self.max_indices[stream_idx])
+        chunk = self.memmaps[stream_idx][start : start + self.chunk_size]
+        if torch is not None:
+            tokens = torch.from_numpy(chunk.astype(np.int64))
+            x = tokens[:-1]
+            y = tokens[1:]
+            return x, y
+        tokens_np = chunk.astype(np.int64)
+        return tokens_np[:-1], tokens_np[1:]
+
+
+def build_retro_splits(
+    data_dir: Path,
+    tokenizer: PreTrainedTokenizerFast,
+    total_tokens: int = 100000000,
+    val_tokens_per_source: int = 50000,
+):
+    """Build train and validation memmaps for the T64-RetroV1 corpus mixture."""
+    print(f"\nBuilding T64-RetroV1 corpus splits (Total: {total_tokens:,} tokens)...")
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Retro Hardware & Systems (15%)
+    n_hw = int(total_tokens * 0.15)
+    train_hw_path = data_dir / "train_retro_hw.bin"
+    val_hw_path = data_dir / "val_retro_hw.bin"
+    if not val_hw_path.exists():
+        print("  Generating val_retro_hw.bin...")
+        encode_texts_to_file(
+            sample_retro_hardware_corpus(1000),
+            tokenizer,
+            val_hw_path,
+            target_tokens=val_tokens_per_source,
+        )
+    if not train_hw_path.exists() or train_hw_path.stat().st_size < n_hw * 2:
+        print(f"  Generating train_retro_hw.bin ({n_hw:,} tokens)...")
+        encode_texts_to_file(
+            sample_retro_hardware_corpus(50000),
+            tokenizer,
+            train_hw_path,
+            target_tokens=n_hw,
+        )
+
+    # 2. Retro Gaming Lore & Speedrun History (15%)
+    n_lore = int(total_tokens * 0.15)
+    train_lore_path = data_dir / "train_retro_lore.bin"
+    val_lore_path = data_dir / "val_retro_lore.bin"
+    if not val_lore_path.exists():
+        print("  Generating val_retro_lore.bin...")
+        encode_texts_to_file(
+            sample_retro_lore_corpus(1000),
+            tokenizer,
+            val_lore_path,
+            target_tokens=val_tokens_per_source,
+        )
+    if not train_lore_path.exists() or train_lore_path.stat().st_size < n_lore * 2:
+        print(f"  Generating train_retro_lore.bin ({n_lore:,} tokens)...")
+        encode_texts_to_file(
+            sample_retro_lore_corpus(50000),
+            tokenizer,
+            train_lore_path,
+            target_tokens=n_lore,
+        )
+
+    # 3. Science & Factual QA (35%)
+    n_sci = int(total_tokens * 0.35)
+    train_sci_path = data_dir / "train_science.bin"
+    val_sci_path = data_dir / "val_science.bin"
+    if load_dataset is not None:
+        if not val_sci_path.exists():
+            print("  Generating val_science.bin...")
+            fw_stream = load_dataset(
+                "HuggingFaceFW/fineweb-edu",
+                name="sample-10BT",
+                split="train",
+                streaming=True,
+            )
+
+            def sci_val_gen():
+                for ex in fw_stream:
+                    text = ex.get("text", "")
+                    if any(
+                        kw in text.lower()
+                        for kw in ["science", "physics", "biology", "chemistry", "mathematics", "computer"]
+                    ):
+                        yield text
+
+            encode_texts_to_file(
+                sci_val_gen(),
+                tokenizer,
+                val_sci_path,
+                target_tokens=val_tokens_per_source,
+            )
+        if not train_sci_path.exists() or train_sci_path.stat().st_size < n_sci * 2:
+            print(f"  Generating train_science.bin ({n_sci:,} tokens)...")
+            fw_stream = load_dataset(
+                "HuggingFaceFW/fineweb-edu",
+                name="sample-10BT",
+                split="train",
+                streaming=True,
+            )
+
+            def sci_train_gen():
+                for ex in fw_stream:
+                    yield ex.get("text", "")
+
+            encode_texts_to_file(
+                sci_train_gen(),
+                tokenizer,
+                train_sci_path,
+                target_tokens=n_sci,
+            )
+
+    # 4. Narrative & Grammatical Anchor (25%)
+    n_nar = int(total_tokens * 0.25)
+    train_nar_path = data_dir / "train_narrative.bin"
+    val_nar_path = data_dir / "val_narrative.bin"
+    if load_dataset is not None:
+        if not val_nar_path.exists():
+            print("  Generating val_narrative.bin...")
+            ts_val = load_dataset("roneneldan/TinyStories", split="validation")
+
+            def nar_val_gen():
+                for ex in ts_val:
+                    yield ex.get("text", "")
+
+            encode_texts_to_file(
+                nar_val_gen(),
+                tokenizer,
+                val_nar_path,
+                target_tokens=val_tokens_per_source,
+            )
+        if not train_nar_path.exists() or train_nar_path.stat().st_size < n_nar * 2:
+            print(f"  Generating train_narrative.bin ({n_nar:,} tokens)...")
+            ts_train = load_dataset("roneneldan/TinyStories", split="train")
+
+            def nar_train_gen():
+                for ex in ts_train:
+                    yield ex.get("text", "")
+
+            encode_texts_to_file(
+                nar_train_gen(),
+                tokenizer,
+                train_nar_path,
+                target_tokens=n_nar,
+            )
+
+    # 5. Retro Assistant Dialogue (10%)
+    n_dial = int(total_tokens * 0.10)
+    train_dial_path = data_dir / "train_retro_dialogue.bin"
+    val_dial_path = data_dir / "val_retro_dialogue.bin"
+    if not val_dial_path.exists():
+        print("  Generating val_retro_dialogue.bin...")
+        encode_texts_to_file(
+            sample_retro_dialogue_corpus(1000),
+            tokenizer,
+            val_dial_path,
+            target_tokens=val_tokens_per_source,
+        )
+    if not train_dial_path.exists() or train_dial_path.stat().st_size < n_dial * 2:
+        print(f"  Generating train_retro_dialogue.bin ({n_dial:,} tokens)...")
+        encode_texts_to_file(
+            sample_retro_dialogue_corpus(50000),
+            tokenizer,
+            train_dial_path,
+            target_tokens=n_dial,
+        )
+
+    print("T64-RetroV1 splits completed successfully!")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=Path, default=Path("data/t64q1"))
+    parser.add_argument("--mixture", choices=["q1_v1", "retro_v1"], default="q1_v1")
     parser.add_argument("--tokenizer-only", action="store_true")
     parser.add_argument("--val-only", action="store_true")
     parser.add_argument("--train-tokens", type=int, default=250000000)
@@ -359,6 +613,10 @@ if __name__ == "__main__":
     if args.tokenizer_only:
         exit(0)
 
-    build_validation_splits(args.data_dir, tok)
-    if not args.val_only:
-        build_training_splits(args.data_dir, tok, total_tokens=args.train_tokens)
+    if args.mixture == "retro_v1":
+        build_retro_splits(args.data_dir, tok, total_tokens=args.train_tokens)
+    else:
+        build_validation_splits(args.data_dir, tok)
+        if not args.val_only:
+            build_training_splits(args.data_dir, tok, total_tokens=args.train_tokens)
+

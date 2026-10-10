@@ -237,5 +237,17 @@ Status: **COMPLETE 2026-10-10.**
 Status: **COMPLETE & VERIFIED 2026-10-10.**
 - Automated pipeline in `scripts/t64_q1_final_run.py` / `scripts/t64_q1_final_run.sh`.
 - Handles checkpoint resolution from WRX80 via SCP (`wrx80:T:/z-scratch/...`), cart pack export (`t64_q1.pak`), golden token generation via `sim_n64.py`, ROM build and physical SummerCart64 upload, telemetry parsing, and bit-exact validation across 3 canonical prompts (Story, Factual, Instruct).
-- WRX80 training progress (as of 14:40 PDT): Step 90,000 / 195,000 (46.15%), 150.8k tok/s, Val NLL FW=3.138, TS=1.235, INS=2.080, SimN64=1.235, unique top-1=595/4096. ETA ~21:00 PDT. QAT starts at step 146,250 (~18:00 PDT).
+- WRX80 training progress: Step 100,000 / 195,000 (51.3%), 151.4k tok/s, Val NLL FW=3.129, TS=1.227, INS=2.076, SimN64=1.227, unique top-1=604/4096. ETA ~21:00 PDT. QAT starts at step 146,250 (~18:00 PDT).
+
+### U28-ARCH — High-Quality 1–2 Tok/s Architecture Simulations
+Status: **SIMULATION COMPLETE & DOCUMENTED 2026-10-10.**
+- **User Mandate**: Target **1.0 to 2.0 tok/s with high quality**, maximizing SummerCart64 cartridge capacity (64 MB flat, up to 512 MB banked). Defer faster cut-down versions until high-quality baseline is established. See `docs/USER_REQUIREMENTS.md`.
+- **Colibri Systems Inspiration**: Contiguous expert matrix packing in ROM for peak PI DMA streaming ($11.68\text{ MB/s}$), strict RDRAM double-buffer leasing, predictive lookahead I/O prefetch, and decoupling resident attention/routers from streamed expert FFNs.
+- **Simulation Harness**: Physics-calibrated simulator `codesign/simulate_architectures.py` (unit tests `codesign/tests/test_simulate_architectures.py`, 4/4 passing). Comprehensive report in `docs/FAST_VARIANTS_SIMULATION_REPORT.md` and `codesign/results/fast_variants_simulation.json`.
+- **Candidate Findings**:
+  - **T64-MoE-16Exp-Top2 (Concept B1)**: 110.1M total parameters, 53.3 MB ROM (fits 64MB cart), 4.59 MB RDRAM (1.96 MB headroom), 6.09 MB streamed/token $\to$ **1.915 tok/s**. Smooth Top-2 routing avoids argmax collapse while accessing 110M parameter capacity.
+  - **T64-MoE-32Exp-Top2 (Concept B-Ext)**: 210.8M total parameters, 102.1 MB ROM (SummerCart64 banked), 4.59 MB RDRAM, 6.09 MB streamed/token $\to$ **1.915 tok/s**. Over 200M effective parameters on physical N64!
+  - **T64-Engram-Hybrid-64M (Concept A1)**: 75.3M total parameters, 61.5 MB ROM, 5.48 MB RDRAM, 52k knowledge slots with non-blocking DMA $\to$ **2.70 tok/s**.
+  - **T64-Loop-Adapter-HQ (Concept C)**: 17.0M parameters, 4 resident layers looped 3x (eff depth 12) + dynamic LoRA rank-64 adapters $\to$ **3.84 tok/s**.
+  - **T64-Dense-Stream-10L (Concept D)**: 34.3M parameters, 10 layers, 1536 FFN, 13.14 MB streamed/token $\to$ **0.89 tok/s** (PI bus ceiling).
 

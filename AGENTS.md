@@ -15,7 +15,7 @@ The highest-priority work is now:
 5. train small candidate models and run common evaluations to measure quality, scaling behavior, and architecture tradeoffs;
 6. use the combined physical-performance and training-quality evidence to choose what Tensor64 should become.
 
-See `docs/CURRENT_PROGRAM_STATUS.md` for the authoritative current phase, evidence priorities, and near-term decision loop. See `docs/PHYSICAL_N64_BENCHMARK_LADDER.md` for the physical measurement program.
+See `docs/USER_REQUIREMENTS.md` for authoritative User and Owner Requirements (1-2 tok/s high-quality target, maximizing SummerCart64 cartridge capacity up to 64MB-512MB, exploring multiple architectures, and Colibri systems inspiration). See `docs/CURRENT_PROGRAM_STATUS.md` for the authoritative current phase, evidence priorities, and near-term decision loop. See `docs/PHYSICAL_N64_BENCHMARK_LADDER.md` for the physical measurement program.
 
 ## Pick a portfolio lane before starting
 
