@@ -25,6 +25,14 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
+# Ensure UTF-8 output on Windows
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
@@ -320,7 +328,7 @@ def train_loop(
                 "eta_hours": round(((total_steps - step) * avg_step_time) / 3600, 2),
                 "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
-            with open(progress_log_path, "w") as f:
+            with open(progress_log_path, "w", encoding="utf-8") as f:
                 json.dump(progress_data, f, indent=2)
 
             model.train()

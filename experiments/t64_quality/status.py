@@ -21,12 +21,18 @@ def main():
     )
     args = parser.parse_args()
 
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
     if not args.progress_file.exists():
         print(f"Status: Waiting for run to start or no progress file found at {args.progress_file}")
         sys.exit(0)
 
     try:
-        with open(args.progress_file, "r") as f:
+        with open(args.progress_file, "r", encoding="utf-8") as f:
             data = json.load(f)
     except Exception as e:
         print(f"Error reading progress file: {e}")
