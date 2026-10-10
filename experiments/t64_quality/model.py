@@ -328,10 +328,14 @@ class T64Q1LMHeadModel(nn.Module):
 
         loss = None
         if labels is not None:
-            # Shift tokens for next-token prediction
-            shift_logits = logits[..., :-1, :].contiguous()
-            shift_labels = labels[..., 1:].contiguous()
-            loss = F.cross_entropy(shift_logits.view(-1, self.config.vocab_size), shift_labels.view(-1))
+            if labels.shape == logits.shape[:2]:
+                # Labels are already target-aligned (e.g. y = tokens[1:])
+                loss = F.cross_entropy(logits.view(-1, self.config.vocab_size), labels.view(-1))
+            else:
+                # Labels need standard next-token shifting
+                shift_logits = logits[..., :-1, :].contiguous()
+                shift_labels = labels[..., 1:].contiguous()
+                loss = F.cross_entropy(shift_logits.view(-1, self.config.vocab_size), shift_labels.view(-1))
 
         return logits, loss
 
