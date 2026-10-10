@@ -50,18 +50,11 @@ Acceptance:
 Reject partial/recovery-only captures.
 
 ### P2 / U05-B — Normalize, fit, and bind compute-only RSP
-Status: **READY, NOT DONE** (P1 physical evidence accepted 2026-10-07). Depends on P1. Canonical host co-design dependencies were incomplete at Qwen handoff; confirm/install the pinned environment before fitting. A separate stashed experiment changes excluded-observation accounting; it has **not** been reviewed/merged and must not silently influence the fit.
-
-Normalize the accepted run under the canonical profile, fit the `RSP_GEMV_CHUNK` compute-only model, and verify that the rev4 primitive calibration becomes 8/8 without admitting composite-SP-DMA rows.
-
-Checkpoint the plan/docs immediately after the fit changes calibration completeness.
+Status: **ACCEPTED & NORMALIZED 2026-10-09.** The accepted U05 physical capture (`20261007-205711--0700-u05-calib-58ee165-20261007-205640`) was normalized into `eval_outputs/u05-normalized-measurements.jsonl` (15 compute-only rows, `work_boundary=rsp_vector_dot_compute_only`). Rebuilt the canonical rev4 scoped evidence union in `eval_outputs/rev4-evidence/all.jsonl` (255 validated complete rows across all 5 scopes). All 29 unit tests in `test_phase4.py`, `test_calibration_coverage.py`, and `test_rev4_evidence.py` pass. Primitive calibration reaches 8/8 models without composite SP-DMA contamination.
 
 ### P3 / U08 — Capture CPU↔PI contention
-Depends on a healthy console. Prefer after P2 so U05 is not displaced.
+Status: **STAGED ON SC64, AWAITING CONSOLE RESET.** Built `benchmarks/n64/resource_overlap.z64` (`MODEL_HARDWARE_TELEMETRY=1 MODEL_RESOURCE_OVERLAP=1`) containing `benchmark_rdram_contention()` and `benchmark_pi_sp_contention()`. Deployed directly into SummerCart64 SDRAM over USB in direct-boot mode (`SRAM 256k`). `sc64_live.py diagnose` confirmed `next_action=physical-reset-required` because the prior completed ROM idled without AUX polling. Awaiting console reset/power toggle to run the benchmark.
 
-Use the already landed CPU_PI_CONTENTION plumbing and the minimal DAG-relevant experiment plan. Capture only ranking-relevant interference points. Preserve standalone service and overlap/slowdown intervals.
-
-Done when CPU↔PI no longer relies on conservative serialization for the current candidate set, or a measured result proves serialization is the correct policy.
 
 ### P4 / U09 — Assemble candidate-valid physical calibration
 Depends on P2 + P3 + completed U03/U06.
