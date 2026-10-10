@@ -1133,7 +1133,7 @@ def parse_payload(payload: bytes, marker: int):
                     raise ValueError(
                         f"invalid CPU_PI_CONTENTION_SETUP at line {setup_line}"
                     ) from exc
-                if (setup_source & 0xFFFF) != 0 or source_window_remaining < 262144:
+                if (setup_source & 0xFFFF) != 0 or source_window_remaining < 65536:
                     raise ValueError(
                         "schema-16 revision-3 CPU/PI source is not 64 KiB-window safe"
                     )

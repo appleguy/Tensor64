@@ -57,10 +57,10 @@ Status: **ACCEPTED & NORMALIZED 2026-10-09.** Executed on physical Nintendo 64 +
 
 **P3 Follow-up (Lane H: CPU-PI Contention Benchmark):**
 - Implementation: added `benchmark_cpu_pi_contention()` to `benchmarks/n64/bench.c` (9 levels covering 16/64/256 KiB PI DMA against cached ALU loop, cached load loop, and uncached RDRAM stream; 3 repeats per mode; 81 records; schema 16 `overlap_revision=3`).
-- Verification: Ares emulator smoke test verified startup, memory layout, and control flow without faults.
-- Build & Staging: compiled `benchmarks/n64/resource_overlap.z64` (`t64rom1:a0f1e6f2658e272ccbac5ece`) with required flags (`SC64_DEV_RELAUNCH=1 BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1`) and staged into SummerCart64 SDRAM (`Boot mode: ROM (direct)`, save type SRAM 256k).
-- Telemetry & Normalizer: updated extractor `extract_hardware_telemetry.py`, calibration engine `calibration.py` (symmetric `cpu|pi_dma` contention policy fitting), and created `scripts/normalize_u08_contention.py`. Unit tests passing (226/226).
-- Console Status: N64 AUX is unresponsive (`sc64_live.py diagnose` reports `n64_aux=no-echo-or-unexpected-response`, `next_action=physical-reset-required`). Software reset via AUX cannot reboot the console. Staged ROM will boot immediately upon user power cycle / physical reset of the N64 console.
+- Verification & Execution: Ares emulator smoke verified control flow; executed on physical Nintendo 64 + SummerCart64 after power-cycle.
+- Capture: archived into `benchmarks/n64/results/physical-sc64/20261010-084832--0700-cpu-pi-contention/` (validated-complete: 31,786 bytes SRAM payload, CRC32 `e1d59481`, sequence 2, embedded build ID `t64rom1:a0f1e6f2658e272ccbac5ece` verified).
+- Normalization & Fit: normalized into `eval_outputs/u08b-cpu-pi-contention-normalized.jsonl` (164 records) and fitted policy `eval_outputs/u08b-cpu-pi-contention-policy.json`.
+- Hardware Discovery: `cpu|pi_dma` contention policy is `physical_concurrent_slowdown` (duration multipliers: CPU 1.00004 [1067149/1067107], PI DMA 1.00244 [64897/64739]; min overlap ratio 922514/932637 = 98.91%). Physically proves CPU execution and Cartridge PI DMA overlap concurrently with <0.25% bus arbitration penalty.
 
 ### P4 / U09 — Assemble candidate-valid physical calibration
 Status: **COMPLETE 2026-10-09.** Assembled canonical physical calibration artifact `eval_outputs/u09-calibration-package.json` covering all 8 direct cost primitives (including U05-B pure compute-only RSP GEMV fit: slope 0.31 ticks/MAC, intercept 402 ticks) bound to canonical hardware profile `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc` and calibration revision `t64:calibration_revision:v1:113660772c09725d52632dee`. Incorporates measured U08 contention policies and verified excluded-evidence accounting (98 records cleanly accounted). Validated via `validate_cost_calibration`.
