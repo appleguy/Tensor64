@@ -73,6 +73,7 @@ PI_FRONTIER_MIN_RLS ?= 0
 PI_FRONTIER_MIN_IMPROVEMENT_PPM ?= 1000
 MODEL_CODESIGN_PROBES ?= 0
 MODEL_CODESIGN_BURNIN ?= 0
+MODEL_U23_Q1_PROBE ?= 0
 MODEL_LAYER_ARCHETYPES ?= 0
 MODEL_RDRAM_TUNING ?= 0
 RDRAM_TUNING_DIRECTION ?= -1
@@ -253,6 +254,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_PI_FRONTIER_MIN_IMPROVEMENT_PPM=$(PI_FRONTIER_MIN_IMPROVEMENT_PPM) \
 	-DT64_MODEL_CODESIGN_PROBES=$(MODEL_CODESIGN_PROBES) \
 	-DT64_MODEL_CODESIGN_BURNIN=$(MODEL_CODESIGN_BURNIN) \
+	-DT64_MODEL_U23_Q1_PROBE=$(MODEL_U23_Q1_PROBE) \
 	-DT64_MODEL_LAYER_ARCHETYPES=$(MODEL_LAYER_ARCHETYPES) \
 	-DT64_MODEL_RDRAM_TUNING=$(MODEL_RDRAM_TUNING) \
 	-DT64_RDRAM_TUNING_DIRECTION=$(RDRAM_TUNING_DIRECTION) \
@@ -339,6 +341,9 @@ endif
 ifeq ($(MODEL_CODESIGN_PROBES),1)
 OBJS += $(BUILD_DIR)/codesign_probe.o
 endif
+ifeq ($(MODEL_U23_Q1_PROBE),1)
+OBJS += $(BUILD_DIR)/u23_q1_probe.o
+endif
 ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 OBJS += $(BUILD_DIR)/layer_archetype_probe.o
 endif
@@ -399,6 +404,12 @@ all: codesign_probe_rom
 codesign_probe_rom: $(ROM_TARGET).z64
 	cp "$<" codesign_probes.z64
 	python3 patch_telemetry_rom_header.py codesign_probes.z64
+else ifeq ($(MODEL_U23_Q1_PROBE),1)
+all: u23_q1_probe_rom
+.PHONY: u23_q1_probe_rom
+u23_q1_probe_rom: $(ROM_TARGET).z64
+	cp "$<" u23_q1_probe.z64
+	python3 patch_telemetry_rom_header.py u23_q1_probe.z64
 else ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 all: layer_archetype_rom
 .PHONY: layer_archetype_rom

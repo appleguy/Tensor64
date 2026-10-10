@@ -159,9 +159,11 @@ P6/U11-FINAL preparation progress: `heldout_finalize.py` now builds a single det
 U11-PREP software is now effectively ready. **Do not create the production freeze set yet.** P6/U11-FINAL remains serialized behind candidate-valid U09 calibration and refreshed U10 plans/predictions. Next C increment, if physical evidence is still blocked, is U12/U13 batch validation/scoring glue: require one physical validation per frozen case and compute the preregistered Gate A ranking/error metrics over the complete freeze set.
 
 ### S7 / U23-PHYS-PREP — Candidate synthetic-probe execution prep
-Software-only preparation may proceed independently.
-
-Do not consume the physical console ahead of P1/P3/P7 unless a synthetic probe is explicitly promoted because it can change a current architecture decision.
+Status: **ACCEPTED & PHYSICALLY MEASURED 2026-10-10 (U23-Q1 Streamed Layer Pipeline).** Staged and executed on physical Nintendo 64 over SummerCart64 via software relaunch (`benchmarks/n64/results/physical-sc64/20261010-085616--0700-u23-q1-probe/`, validated-complete).
+Empirical silicon findings:
+- **RSP INT4 GEMV kernel (`b1_q14`)**: 0.350 - 0.359 ticks/MAC across target shapes (512x512: 0.359, 128x512: 0.390, 512x128: 0.364, 512x1408: 0.358, 1408x512: 0.352, 8192x512: 0.350) vs the 0.31 16-bit baseline (~88% of 16-bit speed despite in-flight unpack). Numerical verification passed 100% against CPU reference (`verify=1`).
+- **Streamed-layer pipeline (PI DMA cart->RDRAM double-buffered with RSP compute)**: Full 2.82M-param layer (1.41 MB) takes 5.67M PI ticks vs 1.02M compute ticks; overlapped wall time 5.72M ticks (122.0 ms/layer). Full 10-layer pass (14.4 MB) takes 56.78M ticks (1.211 s / token -> 0.825 tok/s).
+- **Architecture Roofline Verdict**: **`PI_BOUND`** (Cartridge PI transfer is 5.5x slower than RSP INT4 compute; RSP compute is almost completely hidden by PI streaming). Confirming ~1 tok/s target for T64-Q1.
 
 ## Lane J: joins that remain serialized on evidence
 

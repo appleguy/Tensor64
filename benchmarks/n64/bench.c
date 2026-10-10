@@ -56,6 +56,7 @@
 #include "layer_archetype_probe.h"
 #include "rdram_integrated_probe.h"
 #include "pi_calibration.h"
+#include "u23_q1_probe.h"
 #if T64_SC64_DEV_RELAUNCH
 #include "sc64aux.h"
 #endif
@@ -97,6 +98,9 @@
 #endif
 #ifndef T64_MODEL_RDRAM_TUNING
 #define T64_MODEL_RDRAM_TUNING 0
+#endif
+#ifndef T64_MODEL_U23_Q1_PROBE
+#define T64_MODEL_U23_Q1_PROBE 0
 #endif
 #ifndef T64_MODEL_PI_CALIBRATION
 #define T64_MODEL_PI_CALIBRATION 0
@@ -3167,6 +3171,15 @@ int main(void)
     t64_hwtelemetry_logf("T64BENCH,RDRAM_TUNING_DONE,%d\n", rdram_ok);
     debugf(rdram_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(rdram_ok);
+    t64_terminal_idle_loop();
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_U23_Q1_PROBE
+    t64_hwtelemetry_show_status("U23-Q1 Streamed Layer Probe", 0, 0);
+    rspq_init();
+    gemv_i4v_init();
+    bool u23_ok = t64_u23_q1_probe_run(memory_expanded);
+    t64_hwtelemetry_logf("T64BENCH,U23_Q1_PROBES_DONE,%d\n", u23_ok);
+    debugf(u23_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
+    t64_hwtelemetry_flush(u23_ok);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_FALCON_DECODER
     t64_hwtelemetry_show_status("Falcon model benchmark", 0, 0);

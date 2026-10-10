@@ -1055,116 +1055,135 @@ def parse_payload(payload: bytes, marker: int):
                     "complete schema-15 capture lacks T64BENCH,CODESIGN_PROBES_DONE,1"
                 )
         elif schema == 16:
-            required = {("resource_overlap", "passed")}
-            missing = sorted(required - statuses)
-            if missing:
-                raise ValueError(
-                    f"complete schema-16 capture lacks passing statuses: {missing}"
-                )
-            if cpu_rsp_overlap_cases != 3:
-                raise ValueError(
-                    "complete schema-16 capture requires exactly three CPU/RSP "
-                    f"overlap samples; found {cpu_rsp_overlap_cases}"
-                )
-            if rdram_contention_cases != 45:
-                raise ValueError(
-                    "complete schema-16 capture requires exactly 45 RDRAM "
-                    f"contention samples; found {rdram_contention_cases}"
-                )
-            if pi_sp_contention_cases != 30:
-                raise ValueError(
-                    "complete schema-16 capture requires exactly 30 PI/SP "
-                    f"contention samples; found {pi_sp_contention_cases}"
-                )
-            if overlap_revision >= 2:
-                if len(pi_sp_setup_rows) != 1:
+            is_u23 = any(row.startswith("META,") and "kind=u23_q1_probe" in row for row in rows)
+            if is_u23:
+                required = {("u23_q1_probe", "passed")}
+                missing = sorted(required - statuses)
+                if missing:
                     raise ValueError(
-                        "complete schema-16 revision-2 capture requires exactly one "
-                        f"PI_SP_CONTENTION_SETUP row; found {len(pi_sp_setup_rows)}"
+                        f"complete schema-16 u23_q1_probe capture lacks passing statuses: {missing}"
                     )
-                setup_line, setup = pi_sp_setup_rows[0]
-                try:
-                    setup_source = int(setup["source"], 16)
-                    source_window_remaining = int(setup["source_window_remaining"], 0)
-                    buffer_alignment = int(setup["buffer_alignment"], 0)
-                except (KeyError, ValueError) as exc:
+                bench_events = {
+                    (fields[1], fields[2]) for fields in
+                    (row.split(",") for row in rows)
+                    if len(fields) >= 3 and fields[0] == "T64BENCH"
+                }
+                if ("U23_Q1_PROBES_DONE", "1") not in bench_events:
                     raise ValueError(
-                        f"invalid PI_SP_CONTENTION_SETUP at line {setup_line}"
-                    ) from exc
-                if (setup_source & 0xFFFF) != 0 or source_window_remaining < 16384:
-                    raise ValueError(
-                        "schema-16 revision-2 PI/SP source is not 64 KiB-window safe"
+                        "complete schema-16 u23_q1_probe capture lacks "
+                        "T64BENCH,U23_Q1_PROBES_DONE,1"
                     )
-                if buffer_alignment != 0:
+            else:
+                required = {("resource_overlap", "passed")}
+                missing = sorted(required - statuses)
+                if missing:
                     raise ValueError(
-                        "schema-16 revision-2 PI/SP destination is not 8-byte aligned"
+                        f"complete schema-16 capture lacks passing statuses: {missing}"
                     )
-                if pi_sp_guard_rows != 20:
+                if cpu_rsp_overlap_cases != 3:
                     raise ValueError(
-                        "complete schema-16 revision-2 capture requires 20 guarded "
-                        f"PI-active rows; found {pi_sp_guard_rows}"
+                        "complete schema-16 capture requires exactly three CPU/RSP "
+                        f"overlap samples; found {cpu_rsp_overlap_cases}"
                     )
-                if pi_sp_guard_failures:
+                if rdram_contention_cases != 45:
                     raise ValueError(
-                        "complete schema-16 revision-2 capture contains failing "
-                        "PI/SP destination guards"
+                        "complete schema-16 capture requires exactly 45 RDRAM "
+                        f"contention samples; found {rdram_contention_cases}"
                     )
-                if pi_sp_sources != {setup_source}:
+                if pi_sp_contention_cases != 30:
                     raise ValueError(
-                        "schema-16 revision-2 PI/SP rows do not match the setup source"
+                        "complete schema-16 capture requires exactly 30 PI/SP "
+                        f"contention samples; found {pi_sp_contention_cases}"
                     )
-            if overlap_revision >= 3:
-                if cpu_pi_contention_cases != 81:
+                if overlap_revision >= 2:
+                    if len(pi_sp_setup_rows) != 1:
+                        raise ValueError(
+                            "complete schema-16 revision-2 capture requires exactly one "
+                            f"PI_SP_CONTENTION_SETUP row; found {len(pi_sp_setup_rows)}"
+                        )
+                    setup_line, setup = pi_sp_setup_rows[0]
+                    try:
+                        setup_source = int(setup["source"], 16)
+                        source_window_remaining = int(setup["source_window_remaining"], 0)
+                        buffer_alignment = int(setup["buffer_alignment"], 0)
+                    except (KeyError, ValueError) as exc:
+                        raise ValueError(
+                            f"invalid PI_SP_CONTENTION_SETUP at line {setup_line}"
+                        ) from exc
+                    if (setup_source & 0xFFFF) != 0 or source_window_remaining < 16384:
+                        raise ValueError(
+                            "schema-16 revision-2 PI/SP source is not 64 KiB-window safe"
+                        )
+                    if buffer_alignment != 0:
+                        raise ValueError(
+                            "schema-16 revision-2 PI/SP destination is not 8-byte aligned"
+                        )
+                    if pi_sp_guard_rows != 20:
+                        raise ValueError(
+                            "complete schema-16 revision-2 capture requires 20 guarded "
+                            f"PI-active rows; found {pi_sp_guard_rows}"
+                        )
+                    if pi_sp_guard_failures:
+                        raise ValueError(
+                            "complete schema-16 revision-2 capture contains failing "
+                            "PI/SP destination guards"
+                        )
+                    if pi_sp_sources != {setup_source}:
+                        raise ValueError(
+                            "schema-16 revision-2 PI/SP rows do not match the setup source"
+                        )
+                if overlap_revision >= 3:
+                    if cpu_pi_contention_cases != 81:
+                        raise ValueError(
+                            "complete schema-16 revision-3 capture requires exactly 81 "
+                            f"CPU/PI contention samples; found {cpu_pi_contention_cases}"
+                        )
+                    if len(cpu_pi_setup_rows) != 1:
+                        raise ValueError(
+                            "complete schema-16 revision-3 capture requires exactly one "
+                            f"CPU_PI_CONTENTION_SETUP row; found {len(cpu_pi_setup_rows)}"
+                        )
+                    setup_line, setup = cpu_pi_setup_rows[0]
+                    try:
+                        setup_source = int(setup["source"], 16)
+                        source_window_remaining = int(setup["source_window_remaining"], 0)
+                        buffer_alignment = int(setup["buffer_alignment"], 0)
+                    except (KeyError, ValueError) as exc:
+                        raise ValueError(
+                            f"invalid CPU_PI_CONTENTION_SETUP at line {setup_line}"
+                        ) from exc
+                    if (setup_source & 0xFFFF) != 0 or source_window_remaining < 65536:
+                        raise ValueError(
+                            "schema-16 revision-3 CPU/PI source is not 64 KiB-window safe"
+                        )
+                    if buffer_alignment != 0:
+                        raise ValueError(
+                            "schema-16 revision-3 CPU/PI destination is not 8-byte aligned"
+                        )
+                    if cpu_pi_guard_rows != 54:
+                        raise ValueError(
+                            "complete schema-16 revision-3 capture requires 54 guarded "
+                            f"PI-active rows; found {cpu_pi_guard_rows}"
+                        )
+                    if cpu_pi_guard_failures:
+                        raise ValueError(
+                            "complete schema-16 revision-3 capture contains failing "
+                            "CPU/PI destination guards"
+                        )
+                    if cpu_pi_sources != {setup_source}:
+                        raise ValueError(
+                            "schema-16 revision-3 CPU/PI rows do not match the setup source"
+                        )
+                bench_events = {
+                    (fields[1], fields[2]) for fields in
+                    (row.split(",") for row in rows)
+                    if len(fields) >= 3 and fields[0] == "T64BENCH"
+                }
+                if ("RESOURCE_OVERLAP_DONE", "1") not in bench_events:
                     raise ValueError(
-                        "complete schema-16 revision-3 capture requires exactly 81 "
-                        f"CPU/PI contention samples; found {cpu_pi_contention_cases}"
+                        "complete schema-16 capture lacks "
+                        "T64BENCH,RESOURCE_OVERLAP_DONE,1"
                     )
-                if len(cpu_pi_setup_rows) != 1:
-                    raise ValueError(
-                        "complete schema-16 revision-3 capture requires exactly one "
-                        f"CPU_PI_CONTENTION_SETUP row; found {len(cpu_pi_setup_rows)}"
-                    )
-                setup_line, setup = cpu_pi_setup_rows[0]
-                try:
-                    setup_source = int(setup["source"], 16)
-                    source_window_remaining = int(setup["source_window_remaining"], 0)
-                    buffer_alignment = int(setup["buffer_alignment"], 0)
-                except (KeyError, ValueError) as exc:
-                    raise ValueError(
-                        f"invalid CPU_PI_CONTENTION_SETUP at line {setup_line}"
-                    ) from exc
-                if (setup_source & 0xFFFF) != 0 or source_window_remaining < 65536:
-                    raise ValueError(
-                        "schema-16 revision-3 CPU/PI source is not 64 KiB-window safe"
-                    )
-                if buffer_alignment != 0:
-                    raise ValueError(
-                        "schema-16 revision-3 CPU/PI destination is not 8-byte aligned"
-                    )
-                if cpu_pi_guard_rows != 54:
-                    raise ValueError(
-                        "complete schema-16 revision-3 capture requires 54 guarded "
-                        f"PI-active rows; found {cpu_pi_guard_rows}"
-                    )
-                if cpu_pi_guard_failures:
-                    raise ValueError(
-                        "complete schema-16 revision-3 capture contains failing "
-                        "CPU/PI destination guards"
-                    )
-                if cpu_pi_sources != {setup_source}:
-                    raise ValueError(
-                        "schema-16 revision-3 CPU/PI rows do not match the setup source"
-                    )
-            bench_events = {
-                (fields[1], fields[2]) for fields in
-                (row.split(",") for row in rows)
-                if len(fields) >= 3 and fields[0] == "T64BENCH"
-            }
-            if ("RESOURCE_OVERLAP_DONE", "1") not in bench_events:
-                raise ValueError(
-                    "complete schema-16 capture lacks "
-                    "T64BENCH,RESOURCE_OVERLAP_DONE,1"
-                )
         elif schema == 17:
             required = {("cost_primitives", "passed")}
             if resource_overlap_included:
