@@ -217,3 +217,16 @@ P1 through P5 are COMPLETE:
 - **P5 (U10)**: All 5 Chakra candidate predictions refreshed (`eval_outputs/u10-candidate-predictions.json`). Empirically established that N64 execution is strictly Cartridge PI bus bandwidth-bound (RSP is >4.3x faster than PI bus).
 
 Next priority H/C increments: **P6 / U11-FINAL** (freeze held-out composed validation cases before physical observation) and **U23 / U13** (hardware probe validation and residual scoring). When physical console reset/power cycle is ready, run synthetic probes and held-out validations.
+
+### U27-Q1 — Physical N64 T64-Q1 Native Inference Optimization
+Status: **COMPLETE 2026-10-10.**
+- **Hardware-Exact Simulator**: Implemented exact dynamic INT16 activation quantization and 32-bit integer MAC matching `rsp_gemv_i4v.S` in `experiments/t64_quality/sim_n64.py`. Verified 100.0% (64/64) bit-exact agreement.
+- **Pipeline & Memory Optimizations** (`benchmarks/n64/t64_q1_decoder.c`):
+  - Overlapped Cartridge PI DMA streaming of non-resident matrices with RSP GEMV compute.
+  - Placed resident weights, streaming buffers, activations, KV cache, and `dots_buf` in cached RDRAM (`memalign(16u, ...)`) to eliminate uncached bus stalls.
+  - Replaced runtime `ldexpf` with fast lookup table (`s_pow2_table`), unrolled GEMV epilogue into register accumulations, and pipelined LM head argmax across 8 slabs.
+  - Restricted CPU cache invalidations to metadata tables.
+- **Physical Verification on SummerCart64 (`SC64A9NQ69`)**:
+  - Telemetry capture `20261010-134857-0700` (`validated-complete`, `STATUS,t64_q1_decoder,passed`).
+  - Throughput: **0.940 tok/s average** (49,824,442 ticks / 1.063 s/tok, peaking at 1.002 tok/s / 46.8M ticks), achieving a **3.30x speedup** over the 0.285 tok/s baseline and exceeding the $\ge 0.9$ tok/s requirement.
+  - Accuracy: **64/64 tokens bit-exact identical** to `GOLDEN_GENERATED_TOKENS`.

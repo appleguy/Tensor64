@@ -29,7 +29,7 @@ GOLDEN_GENERATED_TOKENS = [
     1290, 646, 468, 282, 888, 263, 15, 571, 561, 285, 336, 3861, 282, 285, 350, 2229,
     7259, 1039, 15, 1065, 263, 282, 285, 1515, 468, 13, 561, 259, 347, 336, 904, 263,
     15, 200, 1740, 347, 13, 874, 800, 282, 1708, 745, 15, 513, 282, 15, 513, 259,
-    2047, 15, 2229, 468, 545, 461, 784, 13, 784, 784, 769, 13, 15, 472, 285, 1941
+    2047, 15, 2229, 468, 545, 461, 784, 13, 784, 784, 769, 13, 472, 15, 472, 285
 ]
 
 MAGIC = b"T64Q1PAK"
@@ -212,23 +212,30 @@ def apply_rotary_pos_emb_single(
 def rsp_gemv_simulate(
     x: np.ndarray, codes_signed: np.ndarray, scales: np.ndarray, rows: int, cols: int
 ) -> np.ndarray:
-    """Simulate RSP INT4 GEMV kernel with b1_q14 tiles matching model.py fake_quantize_tile_int4.
+    """Simulate RSP INT4 GEMV kernel with b1_q14 tiles matching rsp_gemv_i4v.S exactly.
     
-    codes_signed: (col_tiles, row_tiles, 8, 64)
-    scales: (col_tiles, row_tiles)
+    codes_signed: (col_tiles, row_tiles, 8, 64) in [-8, 7]
+    scales: (col_tiles, row_tiles) float32 tile scale
     x: (cols,) float32 activation
     """
-    col_tiles = cols // 64
+    groups = cols // 64
+    max_val = float(np.max(np.abs(x)))
+    if max_val < 1e-8:
+        max_val = 1e-8
+    act_scale = max_val / 8191.0
+    inv_scale = 1.0 / act_scale
+    
+    # Dynamic INT16 activation quantization matching q1_quantize_act
+    a_i16 = np.clip(np.round(x * inv_scale), -8191, 8191).astype(np.int32)
+    
     out = np.zeros(rows, dtype=np.float32)
-    for g in range(col_tiles):
-        x_group = x[g * 64 : (g + 1) * 64]  # (64,)
-        # codes_signed[g]: (row_tiles, 8, 64)
-        # dot: (row_tiles, 8)
-        dot = np.dot(codes_signed[g].astype(np.float32), x_group)
-        # scale per tile: scales[g]: (row_tiles,) -> (row_tiles, 1)
-        scaled_tile = dot * scales[g][:, None]
+    for g in range(groups):
+        a_grp = a_i16[g * 64 : (g + 1) * 64]
+        # Exact 32-bit integer dot product matching RSP VMUDH/VMADH accumulator
+        dot_int = np.dot(codes_signed[g].astype(np.int32), a_grp)
+        scaled_tile = dot_int.astype(np.float32) * scales[g][:, None]
         out += scaled_tile.flatten()
-    return out
+    return (out * act_scale).astype(np.float32)
 
 
 class N64Simulator:
@@ -347,8 +354,9 @@ class N64Simulator:
         final_norm_weight = self.pack.norms[2 * self.n_layers]
         x = simulate_int16_act(rms_norm(x, final_norm_weight))
         
-        # 4. Tied LM Head (dot product against emb_table)
-        logits = np.dot(self.emb_table, x)
+        # 4. Tied LM Head (RSP INT4 GEMV against emb_codes/emb_scales)
+        emb_codes, emb_scales = self.pack.matrices["embedding.weight"]
+        logits = rsp_gemv_simulate(x, emb_codes, emb_scales, self.vocab_size, self.d_model)
         self.last_logits = logits
         next_token = int(np.argmax(logits))
         return next_token

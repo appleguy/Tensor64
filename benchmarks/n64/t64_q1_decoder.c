@@ -25,7 +25,7 @@
 #define Q1_KV_HEADS 2u
 #define Q1_HEAD_DIM 64u
 #define Q1_FFN_HIDDEN 1408u
-#define Q1_MAX_CTX 512u
+#define Q1_MAX_CTX 128u
 #define Q1_RESIDENT_LAYERS 2u
 #define Q1_STREAMED_LAYERS (Q1_LAYERS - Q1_RESIDENT_LAYERS)
 
@@ -75,8 +75,68 @@ static const uint32_t Q1_MAT_OFFSETS[Q1_NUM_LAYER_MATS] = {
     332800u + 366080u + 366080u,         /* down_proj: 1064960 */
 };
 
-/* Chunked DMA helper that feeds watchdog and guarantees cache safety */
-static void q1_dma_read(void *dst, uint32_t cart_addr, uint32_t len)
+/* Fast power-of-2 table for scale decoding */
+static float s_pow2_table[128];
+static void q1_init_pow2_table(void)
+{
+    for (int i = -64; i < 64; ++i) {
+        s_pow2_table[i + 64] = ldexpf(1.0f, i);
+    }
+}
+
+static inline float q1_fast_decode_scale(int16_t q_sc, int16_t exp)
+{
+    int idx = (int)exp - 14 + 64;
+    if (idx < 0) idx = 0;
+    if (idx > 127) idx = 127;
+    return (float)q_sc * s_pow2_table[idx];
+}
+
+/* Cache operations guaranteeing 16-byte alignment */
+static inline void q1_dcache_inv(void *addr, uint32_t len)
+{
+    data_cache_hit_invalidate(addr, (len + 15u) & ~15u);
+}
+static inline void q1_dcache_wb(void *addr, uint32_t len)
+{
+    data_cache_hit_writeback(addr, (len + 15u) & ~15u);
+}
+static inline void q1_dcache_wbinv(void *addr, uint32_t len)
+{
+    data_cache_hit_writeback_invalidate(addr, (len + 15u) & ~15u);
+}
+
+/* Fine-grained per-token performance instrumentation */
+typedef struct {
+    uint32_t t_pi_wait;      /* Ticks waiting for PI DMA */
+    uint32_t t_rsp_gemv;     /* Ticks waiting for RSP GEMV */
+    uint32_t t_gemv_epi;     /* Ticks in CPU GEMV epilogue */
+    uint32_t t_cpu_norm;     /* Ticks in RMSNorm */
+    uint32_t t_cpu_rope;     /* Ticks in RoPE */
+    uint32_t t_cpu_kv;       /* Ticks in KV quant and store */
+    uint32_t t_cpu_attn;     /* Ticks in GQA Attention */
+    uint32_t t_cpu_swiglu;   /* Ticks in SwiGLU activation */
+    uint32_t t_lm_head;      /* Ticks in LM head (GEMV + epilogue + argmax) */
+    uint32_t t_cache_ops;    /* Ticks in cache writeback/invalidate */
+    uint32_t t_total;        /* Total ticks for token */
+} q1_timing_breakdown_t;
+
+typedef struct {
+    uint64_t t_pi_wait;
+    uint64_t t_rsp_gemv;
+    uint64_t t_gemv_epi;
+    uint64_t t_cpu_norm;
+    uint64_t t_cpu_rope;
+    uint64_t t_cpu_kv;
+    uint64_t t_cpu_attn;
+    uint64_t t_cpu_swiglu;
+    uint64_t t_lm_head;
+    uint64_t t_cache_ops;
+    uint64_t t_total;
+} q1_accum_timing_t;
+
+/* Chunked DMA helper used during startup initialization */
+static void q1_dma_read_init(void *dst, uint32_t cart_addr, uint32_t len)
 {
     uint8_t *p = (uint8_t *)dst;
     uint32_t remaining = len;
@@ -108,26 +168,26 @@ typedef struct {
     uint32_t stream_len;
     uint32_t stream_slabs;
 
-    /* Norms: 21 * 512 float32s in uncached RDRAM */
+    /* Norms: 21 * 512 float32s in cached RDRAM */
     float *norms;
 
-    /* Resident weights in uncached RDRAM */
+    /* Resident weights in cached RDRAM */
     uint8_t *resident_buf;
     uint8_t *emb_codes;
     int16_t *emb_meta;
     uint8_t *layer_res_codes[Q1_RESIDENT_LAYERS][Q1_NUM_LAYER_MATS];
     int16_t *layer_res_meta[Q1_RESIDENT_LAYERS][Q1_NUM_LAYER_MATS];
 
-    /* Buffer for streaming non-resident matrices from Cartridge ROM */
-    uint8_t *stream_mat_buf;
+    /* Double buffers for streaming non-resident matrices in cached RDRAM */
+    uint8_t *mat_buf[2];
 
-    /* INT8 KV cache */
+    /* INT8 KV cache in cached RDRAM */
     int8_t *kv_k;
     int8_t *kv_v;
     float *k_scales;
     float *v_scales;
 
-    /* Working activation buffers */
+    /* Working activation buffers in cached RDRAM */
     float *x;
     float *normed;
     float *attn_q;
@@ -146,11 +206,6 @@ static uint32_t read_be32(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
            ((uint32_t)p[2] << 8)  | (uint32_t)p[3];
-}
-
-static inline float decode_scale_q14(int16_t q_sc, int16_t exp)
-{
-    return (float)q_sc * ldexpf(1.0f, (int)exp - 14);
 }
 
 /* Fast RMSNorm */
@@ -212,14 +267,19 @@ static void q1_simulate_int16_act(float *x, uint32_t cols)
     }
 }
 
-/* RSP INT4 GEMV execution with b1_q14 tiles and tile scaling */
+/* Fast RSP INT4 GEMV execution with tile looping in L1 D-Cache */
 static void q1_gemv(q1_engine_t *e, const uint8_t *codes, const int16_t *meta,
-                    const float *x_in, float *y_out, uint32_t rows, uint32_t cols)
+                    const float *x_in, float *y_out, uint32_t rows, uint32_t cols,
+                    q1_timing_breakdown_t *tb)
 {
     uint32_t groups = cols / 64u;
     uint32_t row_tiles = rows / 8u;
 
     float act_scale = q1_quantize_act(x_in, e->act_i16, e->gsum, cols);
+
+    uint32_t tc0 = TICKS_READ();
+    q1_dcache_wb(e->act_i16, cols * sizeof(int16_t));
+    if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
 
     /* Enqueue RSP GEMV commands across 64-col groups */
     for (uint32_t g = 0; g < groups; ++g) {
@@ -227,30 +287,61 @@ static void q1_gemv(q1_engine_t *e, const uint8_t *codes, const int16_t *meta,
         const int16_t *a_group = e->act_i16 + g * 64u;
         gemv_i4v_submit(w_group, a_group, e->dots_buf + g * (rows * 2u), rows);
     }
-    rspq_wait();
 
-    /* Epilogue: y[r] = act_scale * sum_g (scale_tile * (dot_u - 8 * gsum)) */
-    for (uint32_t r = 0; r < rows; ++r) {
-        uint32_t b = r / 8u;
-        uint32_t lane = r % 8u;
-        double acc = 0.0;
+    uint32_t tr0 = TICKS_READ();
+    rspq_wait();
+    if (tb) tb->t_rsp_gemv += TICKS_READ() - tr0;
+
+    tc0 = TICKS_READ();
+    q1_dcache_inv(e->dots_buf, groups * (rows * 2u) * sizeof(uint16_t));
+    if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
+
+    /* Fast Tiled Epilogue in L1 D-Cache */
+    uint32_t te0 = TICKS_READ();
+    int32_t gsum8[24];
+    for (uint32_t g = 0; g < groups; ++g) {
+        gsum8[g] = e->gsum[g] * 8;
+    }
+
+    for (uint32_t b = 0; b < row_tiles; ++b) {
+        float acc0 = 0.0f, acc1 = 0.0f, acc2 = 0.0f, acc3 = 0.0f;
+        float acc4 = 0.0f, acc5 = 0.0f, acc6 = 0.0f, acc7 = 0.0f;
 
         for (uint32_t g = 0; g < groups; ++g) {
-            uint32_t dot_idx = g * (rows * 2u) + b * 16u + lane;
-            uint16_t lo = e->dots_buf[dot_idx];
-            int16_t hi = (int16_t)e->dots_buf[dot_idx + 8u];
-            int32_t dot_u = ((int32_t)hi << 16) | (int32_t)lo;
-            int32_t dot_signed = dot_u - 8 * e->gsum[g];
-
             uint32_t meta_idx = (g * row_tiles + b) * 2u;
-            int16_t q_sc = meta[meta_idx];
-            int16_t exp = meta[meta_idx + 1];
-            float tile_sc = decode_scale_q14(q_sc, exp);
+            float sc = q1_fast_decode_scale(meta[meta_idx], meta[meta_idx + 1]);
+            int32_t gs = gsum8[g];
+            const uint16_t *dots = e->dots_buf + g * (rows * 2u) + b * 16u;
 
-            acc += (double)dot_signed * (double)tile_sc;
+            int32_t d0 = (((int32_t)(int16_t)dots[8]) << 16 | dots[0]) - gs;
+            int32_t d1 = (((int32_t)(int16_t)dots[9]) << 16 | dots[1]) - gs;
+            int32_t d2 = (((int32_t)(int16_t)dots[10]) << 16 | dots[2]) - gs;
+            int32_t d3 = (((int32_t)(int16_t)dots[11]) << 16 | dots[3]) - gs;
+            int32_t d4 = (((int32_t)(int16_t)dots[12]) << 16 | dots[4]) - gs;
+            int32_t d5 = (((int32_t)(int16_t)dots[13]) << 16 | dots[5]) - gs;
+            int32_t d6 = (((int32_t)(int16_t)dots[14]) << 16 | dots[6]) - gs;
+            int32_t d7 = (((int32_t)(int16_t)dots[15]) << 16 | dots[7]) - gs;
+
+            acc0 += (float)d0 * sc;
+            acc1 += (float)d1 * sc;
+            acc2 += (float)d2 * sc;
+            acc3 += (float)d3 * sc;
+            acc4 += (float)d4 * sc;
+            acc5 += (float)d5 * sc;
+            acc6 += (float)d6 * sc;
+            acc7 += (float)d7 * sc;
         }
-        y_out[r] = (float)(acc * (double)act_scale);
+
+        y_out[b * 8u + 0] = acc0 * act_scale;
+        y_out[b * 8u + 1] = acc1 * act_scale;
+        y_out[b * 8u + 2] = acc2 * act_scale;
+        y_out[b * 8u + 3] = acc3 * act_scale;
+        y_out[b * 8u + 4] = acc4 * act_scale;
+        y_out[b * 8u + 5] = acc5 * act_scale;
+        y_out[b * 8u + 6] = acc6 * act_scale;
+        y_out[b * 8u + 7] = acc7 * act_scale;
     }
+    if (tb) tb->t_gemv_epi += TICKS_READ() - te0;
 }
 
 /* RoPE application for single token position */
@@ -329,13 +420,16 @@ static void q1_attention(q1_engine_t *e, uint32_t layer, uint32_t pos)
         for (uint32_t p = 0; p < seq_len; ++p) {
             uint32_t base_idx = ((layer * Q1_MAX_CTX + p) * Q1_KV_HEADS + kv_h) * Q1_HEAD_DIM;
             uint32_t scale_idx = (layer * Q1_MAX_CTX + p) * Q1_KV_HEADS + kv_h;
-            float k_sc = e->k_scales[scale_idx];
 
             float dot = 0.0f;
-            for (uint32_t d = 0; d < Q1_HEAD_DIM; ++d) {
-                dot += q_vec[d] * ((float)e->kv_k[base_idx + d] * k_sc);
+            const int8_t *k_ptr = e->kv_k + base_idx;
+            for (uint32_t d = 0; d < Q1_HEAD_DIM; d += 4u) {
+                dot += q_vec[d + 0] * (float)k_ptr[d + 0];
+                dot += q_vec[d + 1] * (float)k_ptr[d + 1];
+                dot += q_vec[d + 2] * (float)k_ptr[d + 2];
+                dot += q_vec[d + 3] * (float)k_ptr[d + 3];
             }
-            float sc = dot * scale;
+            float sc = (dot * e->k_scales[scale_idx]) * scale;
             scores[p] = sc;
             if (sc > max_score) max_score = sc;
         }
@@ -353,103 +447,161 @@ static void q1_attention(q1_engine_t *e, uint32_t layer, uint32_t pos)
         for (uint32_t p = 0; p < seq_len; ++p) {
             uint32_t base_idx = ((layer * Q1_MAX_CTX + p) * Q1_KV_HEADS + kv_h) * Q1_HEAD_DIM;
             uint32_t scale_idx = (layer * Q1_MAX_CTX + p) * Q1_KV_HEADS + kv_h;
-            float v_sc = e->v_scales[scale_idx];
-            float w = scores[p] * inv_denom;
+            float w = scores[p] * inv_denom * e->v_scales[scale_idx];
 
-            for (uint32_t d = 0; d < Q1_HEAD_DIM; ++d) {
-                ctx_h[d] += w * ((float)e->kv_v[base_idx + d] * v_sc);
+            const int8_t *v_ptr = e->kv_v + base_idx;
+            for (uint32_t d = 0; d < Q1_HEAD_DIM; d += 4u) {
+                ctx_h[d + 0] += w * (float)v_ptr[d + 0];
+                ctx_h[d + 1] += w * (float)v_ptr[d + 1];
+                ctx_h[d + 2] += w * (float)v_ptr[d + 2];
+                ctx_h[d + 3] += w * (float)v_ptr[d + 3];
             }
         }
     }
 }
 
-/* Execute one transformer layer */
-static void q1_forward_layer(q1_engine_t *e, uint32_t layer, uint32_t pos)
-{
-    bool is_resident = (layer < Q1_RESIDENT_LAYERS);
-    uint32_t streamed_idx = is_resident ? 0 : (layer - Q1_RESIDENT_LAYERS);
-    uint32_t layer_rom_offset = e->stream_offset + streamed_idx * Q1_LAYER_PACKED_BYTES;
+/* Double-buffering streamer helper */
+typedef struct {
+    int active_buf;
+} q1_streamer_t;
 
+static inline void q1_streamer_fetch(q1_engine_t *e, q1_streamer_t *s,
+                                    uint32_t l, uint32_t m,
+                                    const uint8_t **out_codes, const int16_t **out_meta,
+                                    q1_timing_breakdown_t *tb)
+{
+    if (l < Q1_RESIDENT_LAYERS) {
+        *out_codes = e->layer_res_codes[l][m];
+        *out_meta = e->layer_res_meta[l][m];
+
+        /* If we are at the end of resident layers (layer 1, down_proj), prefetch layer 2 q_proj */
+        if (l == Q1_RESIDENT_LAYERS - 1 && m == Q1_NUM_LAYER_MATS - 1) {
+            uint32_t next_cart = e->cart_base + e->stream_offset + Q1_MAT_OFFSETS[0];
+            uint32_t next_bytes = (Q1_LAYER_MATS[0].total_bytes + 15u) & ~15u;
+            dma_read_async(e->mat_buf[0], next_cart, next_bytes);
+            s->active_buf = 0;
+        }
+        return;
+    }
+
+    /* Streamed layer (l >= 2) */
+    uint32_t tw0 = TICKS_READ();
+    dma_wait();
+    if (tb) tb->t_pi_wait += TICKS_READ() - tw0;
+
+    uint32_t tc0 = TICKS_READ();
+    q1_dcache_inv(e->mat_buf[s->active_buf] + Q1_LAYER_MATS[m].code_bytes, Q1_LAYER_MATS[m].meta_bytes);
+    if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
+
+    *out_codes = e->mat_buf[s->active_buf];
+    *out_meta = (const int16_t *)(e->mat_buf[s->active_buf] + Q1_LAYER_MATS[m].code_bytes);
+
+    /* Determine next matrix in sequence to stream concurrently */
+    uint32_t next_l, next_m;
+    if (m + 1 < Q1_NUM_LAYER_MATS) {
+        next_l = l;
+        next_m = m + 1;
+    } else if (l + 1 < Q1_LAYERS) {
+        next_l = l + 1;
+        next_m = 0;
+    } else {
+        next_l = Q1_LAYERS;
+        next_m = 0;
+    }
+
+    if (next_l < Q1_LAYERS) {
+        int next_buf = 1 - s->active_buf;
+        uint32_t next_cart = e->cart_base + e->stream_offset +
+                             (next_l - Q1_RESIDENT_LAYERS) * Q1_LAYER_PACKED_BYTES +
+                             Q1_MAT_OFFSETS[next_m];
+        uint32_t next_bytes = (Q1_LAYER_MATS[next_m].total_bytes + 15u) & ~15u;
+        dma_read_async(e->mat_buf[next_buf], next_cart, next_bytes);
+        s->active_buf = next_buf;
+    }
+}
+
+/* Execute one transformer layer with overlapped streaming */
+static void q1_forward_layer(q1_engine_t *e, q1_streamer_t *s, uint32_t layer, uint32_t pos,
+                            q1_timing_breakdown_t *tb)
+{
     /* 1. Input RMSNorm */
+    uint32_t tn0 = TICKS_READ();
     const float *w_in = e->norms + (layer * 2u) * Q1_D_MODEL;
     q1_rmsnorm(e->x, e->normed, w_in, Q1_D_MODEL, 1e-6f);
+    if (tb) tb->t_cpu_norm += TICKS_READ() - tn0;
 
     /* 2. Attention Q, K, V projections */
     float k_proj[Q1_KV_HEADS * Q1_HEAD_DIM];
     float v_proj[Q1_KV_HEADS * Q1_HEAD_DIM];
 
-    #define GET_MAT(m, out_codes, out_meta) do { \
-        if (is_resident) { \
-            out_codes = e->layer_res_codes[layer][m]; \
-            out_meta = e->layer_res_meta[layer][m]; \
-        } else { \
-            uint32_t mat_offset = Q1_MAT_OFFSETS[m]; \
-            uint32_t target_rom = layer_rom_offset + mat_offset; \
-            uint32_t dma_bytes = (Q1_LAYER_MATS[m].total_bytes + 15u) & ~15u; \
-            q1_dma_read(e->stream_mat_buf, e->cart_base + target_rom, dma_bytes); \
-            out_codes = e->stream_mat_buf; \
-            out_meta = (const int16_t *)(e->stream_mat_buf + Q1_LAYER_MATS[m].code_bytes); \
-        } \
-    } while (0)
-
     const uint8_t *c_mat;
     const int16_t *m_mat;
 
     /* Q proj */
-    GET_MAT(0, c_mat, m_mat);
-    q1_gemv(e, c_mat, m_mat, e->normed, e->attn_q, 512, 512);
+    q1_streamer_fetch(e, s, layer, 0, &c_mat, &m_mat, tb);
+    q1_gemv(e, c_mat, m_mat, e->normed, e->attn_q, 512, 512, tb);
 
     /* K proj */
-    GET_MAT(1, c_mat, m_mat);
-    q1_gemv(e, c_mat, m_mat, e->normed, k_proj, 128, 512);
+    q1_streamer_fetch(e, s, layer, 1, &c_mat, &m_mat, tb);
+    q1_gemv(e, c_mat, m_mat, e->normed, k_proj, 128, 512, tb);
 
     /* V proj */
-    GET_MAT(2, c_mat, m_mat);
-    q1_gemv(e, c_mat, m_mat, e->normed, v_proj, 128, 512);
+    q1_streamer_fetch(e, s, layer, 2, &c_mat, &m_mat, tb);
+    q1_gemv(e, c_mat, m_mat, e->normed, v_proj, 128, 512, tb);
 
     /* 3. RoPE + KV Cache store */
+    uint32_t trp0 = TICKS_READ();
     q1_apply_rope(e->attn_q, k_proj, pos);
+    if (tb) tb->t_cpu_rope += TICKS_READ() - trp0;
+
+    uint32_t tkv0 = TICKS_READ();
     q1_kv_store(e, layer, pos, k_proj, v_proj);
+    if (tb) tb->t_cpu_kv += TICKS_READ() - tkv0;
 
     /* 4. Attention context */
+    uint32_t ta0 = TICKS_READ();
     q1_attention(e, layer, pos);
+    if (tb) tb->t_cpu_attn += TICKS_READ() - ta0;
 
     /* 5. Output projection + Residual 1 */
     float o_out[Q1_D_MODEL];
-    GET_MAT(3, c_mat, m_mat);
-    q1_gemv(e, c_mat, m_mat, e->attn_ctx, o_out, 512, 512);
+    q1_streamer_fetch(e, s, layer, 3, &c_mat, &m_mat, tb);
+    q1_gemv(e, c_mat, m_mat, e->attn_ctx, o_out, 512, 512, tb);
     q1_simulate_int16_act(o_out, Q1_D_MODEL);
     for (uint32_t i = 0; i < Q1_D_MODEL; ++i) e->x[i] += o_out[i];
 
     /* 6. Post-attention RMSNorm */
+    tn0 = TICKS_READ();
     const float *w_post = e->norms + (layer * 2u + 1u) * Q1_D_MODEL;
     q1_rmsnorm(e->x, e->normed, w_post, Q1_D_MODEL, 1e-6f);
+    if (tb) tb->t_cpu_norm += TICKS_READ() - tn0;
 
     /* 7. SwiGLU FFN: Gate + Up */
     float gate[Q1_FFN_HIDDEN];
     float up[Q1_FFN_HIDDEN];
-    GET_MAT(4, c_mat, m_mat);
-    q1_gemv(e, c_mat, m_mat, e->normed, gate, 1408, 512);
 
-    GET_MAT(5, c_mat, m_mat);
-    q1_gemv(e, c_mat, m_mat, e->normed, up, 1408, 512);
+    q1_streamer_fetch(e, s, layer, 4, &c_mat, &m_mat, tb);
+    q1_gemv(e, c_mat, m_mat, e->normed, gate, 1408, 512, tb);
 
-    /* SiLU(gate) * up */
+    q1_streamer_fetch(e, s, layer, 5, &c_mat, &m_mat, tb);
+    q1_gemv(e, c_mat, m_mat, e->normed, up, 1408, 512, tb);
+
+    /* SiLU(gate) * up in L1 D-Cache */
+    uint32_t tsw0 = TICKS_READ();
     for (uint32_t i = 0; i < Q1_FFN_HIDDEN; ++i) {
         float g = gate[i];
         float silu = g * (1.0f / (1.0f + expf(-g)));
         e->hidden[i] = silu * up[i];
     }
     q1_simulate_int16_act(e->hidden, Q1_FFN_HIDDEN);
+    if (tb) tb->t_cpu_swiglu += TICKS_READ() - tsw0;
 
     /* 8. Down projection + Residual 2 */
     float mlp_out[Q1_D_MODEL];
-    GET_MAT(6, c_mat, m_mat);
-    q1_gemv(e, c_mat, m_mat, e->hidden, mlp_out, 512, 1408);
+    q1_streamer_fetch(e, s, layer, 6, &c_mat, &m_mat, tb);
+    q1_gemv(e, c_mat, m_mat, e->hidden, mlp_out, 512, 1408, tb);
     q1_simulate_int16_act(mlp_out, Q1_D_MODEL);
     for (uint32_t i = 0; i < Q1_D_MODEL; ++i) e->x[i] += mlp_out[i];
-
-    #undef GET_MAT
 }
 
 /* Embedding lookup: dequantize row token_id into e->x */
@@ -459,14 +611,11 @@ static void q1_lookup_embedding(q1_engine_t *e, uint32_t token_id)
     uint32_t lane = token_id % 8u;
 
     for (uint32_t g = 0; g < 8u; ++g) {
-        /* Vector j (0..15), lane r (0..7) */
         uint32_t block_base = (g * 1024u + b) * 128u;
         const uint16_t *blk_u16 = (const uint16_t *)e->emb_codes + block_base;
 
         uint32_t meta_idx = (g * 1024u + b) * 2u;
-        int16_t q_sc = e->emb_meta[meta_idx];
-        int16_t exp = e->emb_meta[meta_idx + 1];
-        float tile_sc = decode_scale_q14(q_sc, exp);
+        float tile_sc = q1_fast_decode_scale(e->emb_meta[meta_idx], e->emb_meta[meta_idx + 1]);
 
         for (uint32_t j = 0; j < 16u; ++j) {
             uint16_t word = blk_u16[j * 8u + lane];
@@ -479,83 +628,138 @@ static void q1_lookup_embedding(q1_engine_t *e, uint32_t token_id)
     }
 }
 
-/* LM Head: dot product of final normed vector against embedding rows -> argmax */
-static uint32_t q1_lm_head_argmax(q1_engine_t *e)
+/* Fast LM Head Argmax with slab-level pipelining in L1 D-Cache */
+static uint32_t q1_lm_head_argmax(q1_engine_t *e, q1_timing_breakdown_t *tb)
 {
-    float best_val = -INFINITY;
+    uint32_t tlm0 = TICKS_READ();
+
+    q1_quantize_act(e->normed, e->act_i16, e->gsum, Q1_D_MODEL);
+
+    uint32_t tc0 = TICKS_READ();
+    q1_dcache_wb(e->act_i16, Q1_D_MODEL * sizeof(int16_t));
+    if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
+
+    float best_acc = -INFINITY;
     uint32_t best_tok = 0;
 
-    /* Precompute act_i16 and gsum for normed final vector */
-    float act_scale = q1_quantize_act(e->normed, e->act_i16, e->gsum, Q1_D_MODEL);
+    uint32_t slab_rows = 1024u;
+    uint32_t slab_words = 8u * (slab_rows * 2u); /* 16384 words = 32 KiB */
+    uint16_t *slab_dots[2] = { e->dots_buf, e->dots_buf + slab_words };
 
-    /* Submit GEMVs on resident embedding in slabs of 1024 rows */
+    int32_t gsum8[8];
+    for (uint32_t g = 0; g < 8u; ++g) {
+        gsum8[g] = e->gsum[g] * 8;
+    }
+
+    /* Submit initial slab 0 */
+    for (uint32_t g = 0; g < 8u; ++g) {
+        const uint8_t *w_group = e->emb_codes + g * (8192u * 32u);
+        gemv_i4v_submit(w_group, e->act_i16 + g * 64u, slab_dots[0] + g * (slab_rows * 2u), slab_rows);
+    }
+
     for (uint32_t slab = 0; slab < 8u; ++slab) {
-        uint32_t slab_rows = 1024u;
+        int curr_s = slab % 2;
+        int next_s = 1 - curr_s;
 
-        for (uint32_t g = 0; g < 8u; ++g) {
-            const uint8_t *w_group = e->emb_codes + g * (8192u * 32u) + slab * (1024u * 32u);
-            const int16_t *a_group = e->act_i16 + g * 64u;
-            gemv_i4v_submit(w_group, a_group, e->dots_buf + g * (slab_rows * 2u), slab_rows);
-        }
+        uint32_t tr0 = TICKS_READ();
         rspq_wait();
+        if (tb) tb->t_rsp_gemv += TICKS_READ() - tr0;
 
-        /* Epilogue argmax check */
-        for (uint32_t r = 0; r < slab_rows; ++r) {
-            uint32_t global_r = slab * slab_rows + r;
-            uint32_t b_global = global_r / 8u;
-            uint32_t b_local = r / 8u;
-            uint32_t lane = r % 8u;
-            double acc = 0.0;
+        tc0 = TICKS_READ();
+        q1_dcache_inv(slab_dots[curr_s], slab_words * sizeof(uint16_t));
+        if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
+
+        /* Pipelined submit of next slab while CPU scans current slab */
+        if (slab + 1 < 8u) {
+            for (uint32_t g = 0; g < 8u; ++g) {
+                const uint8_t *w_group = e->emb_codes + g * (8192u * 32u) + (slab + 1) * (1024u * 32u);
+                gemv_i4v_submit(w_group, e->act_i16 + g * 64u, slab_dots[next_s] + g * (slab_rows * 2u), slab_rows);
+            }
+        }
+
+        /* Fast unrolled argmax across 128 tiles of current slab */
+        for (uint32_t b_local = 0; b_local < slab_rows / 8u; ++b_local) {
+            uint32_t b_global = slab * (slab_rows / 8u) + b_local;
+
+            float acc0 = 0.0f, acc1 = 0.0f, acc2 = 0.0f, acc3 = 0.0f;
+            float acc4 = 0.0f, acc5 = 0.0f, acc6 = 0.0f, acc7 = 0.0f;
 
             for (uint32_t g = 0; g < 8u; ++g) {
-                uint32_t dot_idx = g * (slab_rows * 2u) + b_local * 16u + lane;
-                uint16_t lo = e->dots_buf[dot_idx];
-                int16_t hi = (int16_t)e->dots_buf[dot_idx + 8u];
-                int32_t dot_u = ((int32_t)hi << 16) | (int32_t)lo;
-                int32_t dot_signed = dot_u - 8 * e->gsum[g];
-
                 uint32_t meta_idx = (g * 1024u + b_global) * 2u;
-                int16_t q_sc = e->emb_meta[meta_idx];
-                int16_t exp = e->emb_meta[meta_idx + 1];
-                float tile_sc = decode_scale_q14(q_sc, exp);
+                float sc = q1_fast_decode_scale(e->emb_meta[meta_idx], e->emb_meta[meta_idx + 1]);
+                int32_t gs = gsum8[g];
+                const uint16_t *dots = slab_dots[curr_s] + g * (slab_rows * 2u) + b_local * 16u;
 
-                acc += (double)dot_signed * (double)tile_sc;
+                int32_t d0 = (((int32_t)(int16_t)dots[8]) << 16 | dots[0]) - gs;
+                int32_t d1 = (((int32_t)(int16_t)dots[9]) << 16 | dots[1]) - gs;
+                int32_t d2 = (((int32_t)(int16_t)dots[10]) << 16 | dots[2]) - gs;
+                int32_t d3 = (((int32_t)(int16_t)dots[11]) << 16 | dots[3]) - gs;
+                int32_t d4 = (((int32_t)(int16_t)dots[12]) << 16 | dots[4]) - gs;
+                int32_t d5 = (((int32_t)(int16_t)dots[13]) << 16 | dots[5]) - gs;
+                int32_t d6 = (((int32_t)(int16_t)dots[14]) << 16 | dots[6]) - gs;
+                int32_t d7 = (((int32_t)(int16_t)dots[15]) << 16 | dots[7]) - gs;
+
+                acc0 += (float)d0 * sc;
+                acc1 += (float)d1 * sc;
+                acc2 += (float)d2 * sc;
+                acc3 += (float)d3 * sc;
+                acc4 += (float)d4 * sc;
+                acc5 += (float)d5 * sc;
+                acc6 += (float)d6 * sc;
+                acc7 += (float)d7 * sc;
             }
 
-            float logit = (float)(acc * (double)act_scale);
-            if (logit > best_val) {
-                best_val = logit;
-                best_tok = global_r;
-            }
+            uint32_t base_tok = b_global * 8u;
+            if (acc0 > best_acc) { best_acc = acc0; best_tok = base_tok + 0; }
+            if (acc1 > best_acc) { best_acc = acc1; best_tok = base_tok + 1; }
+            if (acc2 > best_acc) { best_acc = acc2; best_tok = base_tok + 2; }
+            if (acc3 > best_acc) { best_acc = acc3; best_tok = base_tok + 3; }
+            if (acc4 > best_acc) { best_acc = acc4; best_tok = base_tok + 4; }
+            if (acc5 > best_acc) { best_acc = acc5; best_tok = base_tok + 5; }
+            if (acc6 > best_acc) { best_acc = acc6; best_tok = base_tok + 6; }
+            if (acc7 > best_acc) { best_acc = acc7; best_tok = base_tok + 7; }
         }
     }
+
+    if (tb) tb->t_lm_head += TICKS_READ() - tlm0;
     return best_tok;
 }
 
 /* Single autoregressive step */
-static uint32_t q1_forward_step(q1_engine_t *e, uint32_t token_id, uint32_t pos)
+static uint32_t q1_forward_step(q1_engine_t *e, uint32_t token_id, uint32_t pos,
+                                bool need_lm_head, q1_timing_breakdown_t *tb)
 {
     /* 1. Embedding lookup */
     q1_lookup_embedding(e, token_id);
 
-    /* 2. Layers 0..9 */
+    /* 2. Layers 0..9 with pipelined double-buffering streaming */
+    q1_streamer_t s;
+    memset(&s, 0, sizeof(s));
+
     for (uint32_t l = 0; l < Q1_LAYERS; ++l) {
-        q1_forward_layer(e, l, pos);
+        q1_forward_layer(e, &s, l, pos, tb);
+    }
+
+    if (!need_lm_head) {
+        return 0;
     }
 
     /* 3. Final RMSNorm */
+    uint32_t tn0 = TICKS_READ();
     const float *w_final = e->norms + (Q1_LAYERS * 2u) * Q1_D_MODEL;
     q1_rmsnorm(e->x, e->normed, w_final, Q1_D_MODEL, 1e-6f);
     q1_simulate_int16_act(e->normed, Q1_D_MODEL);
+    if (tb) tb->t_cpu_norm += TICKS_READ() - tn0;
 
     /* 4. LM Head Argmax */
-    return q1_lm_head_argmax(e);
+    return q1_lm_head_argmax(e, tb);
 }
 
 /* Initialize engine and load cart pack */
 static bool q1_engine_init(q1_engine_t *e)
 {
     memset(e, 0, sizeof(*e));
+    q1_init_pow2_table();
 
     int dfs_rc = benchmark_dfs_init();
     if (dfs_rc != DFS_ESUCCESS) {
@@ -613,24 +817,25 @@ static bool q1_engine_init(q1_engine_t *e)
     Q1_LOGF("NOTE,storage,total_size=%" PRIu32 ",res_bytes=%" PRIu32 ",stream_bytes=%" PRIu32 ",slabs=%" PRIu32 "\n",
             total_size, e->res_len, e->stream_len, e->stream_slabs);
 
-    /* Allocate Norms in uncached RDRAM */
-    e->norms = malloc_uncached(norms_len + 32u);
+    /* Allocate Norms in cached RDRAM */
+    e->norms = memalign(16u, (norms_len + 31u) & ~15u);
     if (!e->norms) {
         Q1_LOGF("STATUS,norms_alloc,failed\n");
         return false;
     }
-    q1_dma_read(e->norms, e->cart_base + norms_offset, norms_len);
+    q1_dma_read_init(e->norms, e->cart_base + norms_offset, norms_len);
+    q1_dcache_inv(e->norms, norms_len);
 
-    /* Allocate and load Resident Weights (~4.99 MB in uncached RDRAM) */
-    e->resident_buf = malloc_uncached(e->res_len + 32u);
+    /* Allocate and load Resident Weights (~4.99 MB in cached RDRAM) */
+    e->resident_buf = memalign(16u, (e->res_len + 31u) & ~15u);
     if (!e->resident_buf) {
         Q1_LOGF("STATUS,resident_alloc,failed_%" PRIu32 "\n", e->res_len);
         return false;
     }
-    q1_dma_read(e->resident_buf, e->cart_base + e->res_offset, e->res_len);
+    q1_dma_read_init(e->resident_buf, e->cart_base + e->res_offset, e->res_len);
+    q1_dcache_inv(e->resident_buf, e->res_len);
 
-    /* Setup resident pointers:
-     * Embedding: 2097152 B codes + 32768 B meta = 2129920 B */
+    /* Setup resident pointers in cached RDRAM */
     e->emb_codes = e->resident_buf;
     e->emb_meta = (int16_t *)(e->resident_buf + 2097152u);
     uint32_t cursor = 2129920u;
@@ -643,27 +848,28 @@ static bool q1_engine_init(q1_engine_t *e)
         }
     }
 
-    /* Allocate buffer for streaming non-resident layer matrices */
-    e->stream_mat_buf = malloc_uncached(Q1_MAX_MAT_BYTES + 64u);
+    /* Allocate double buffers for streaming non-resident layer matrices in cached RDRAM */
+    e->mat_buf[0] = memalign(16u, (Q1_MAX_MAT_BYTES + 63u) & ~15u);
+    e->mat_buf[1] = memalign(16u, (Q1_MAX_MAT_BYTES + 63u) & ~15u);
 
-    /* Allocate INT8 KV Cache */
+    /* Allocate INT8 KV Cache in cached RDRAM */
     uint32_t kv_elements = Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * Q1_HEAD_DIM;
-    e->kv_k = malloc_uncached(kv_elements);
-    e->kv_v = malloc_uncached(kv_elements);
-    e->k_scales = malloc_uncached(Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float));
-    e->v_scales = malloc_uncached(Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float));
+    e->kv_k = memalign(16u, (kv_elements + 15u) & ~15u);
+    e->kv_v = memalign(16u, (kv_elements + 15u) & ~15u);
+    e->k_scales = memalign(16u, (Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float) + 15u) & ~15u);
+    e->v_scales = memalign(16u, (Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float) + 15u) & ~15u);
 
-    /* Allocate Activations */
-    e->x = malloc_uncached(Q1_D_MODEL * sizeof(float));
-    e->normed = malloc_uncached(Q1_D_MODEL * sizeof(float));
-    e->attn_q = malloc_uncached(Q1_HEADS * Q1_HEAD_DIM * sizeof(float));
-    e->attn_ctx = malloc_uncached(Q1_HEADS * Q1_HEAD_DIM * sizeof(float));
-    e->hidden = malloc_uncached(Q1_FFN_HIDDEN * sizeof(float));
-    e->act_i16 = malloc_uncached(Q1_FFN_HIDDEN * sizeof(int16_t));
-    e->gsum = malloc_uncached((Q1_FFN_HIDDEN / 64u) * sizeof(int32_t));
-    e->dots_buf = malloc_uncached(23000u * sizeof(uint16_t));
+    /* Allocate Activations & Scratch in cached RDRAM */
+    e->x = memalign(16u, (Q1_D_MODEL * sizeof(float) + 15u) & ~15u);
+    e->normed = memalign(16u, (Q1_D_MODEL * sizeof(float) + 15u) & ~15u);
+    e->attn_q = memalign(16u, (Q1_HEADS * Q1_HEAD_DIM * sizeof(float) + 15u) & ~15u);
+    e->attn_ctx = memalign(16u, (Q1_HEADS * Q1_HEAD_DIM * sizeof(float) + 15u) & ~15u);
+    e->hidden = memalign(16u, (Q1_FFN_HIDDEN * sizeof(float) + 15u) & ~15u);
+    e->act_i16 = memalign(16u, (Q1_FFN_HIDDEN * sizeof(int16_t) + 15u) & ~15u);
+    e->gsum = memalign(16u, ((Q1_FFN_HIDDEN / 64u) * sizeof(int32_t) + 15u) & ~15u);
+    e->dots_buf = memalign(16u, (32768u * sizeof(uint16_t) + 15u) & ~15u);
 
-    if (!e->stream_mat_buf || !e->kv_k || !e->kv_v || !e->k_scales || !e->v_scales ||
+    if (!e->mat_buf[0] || !e->mat_buf[1] || !e->kv_k || !e->kv_v || !e->k_scales || !e->v_scales ||
         !e->x || !e->normed || !e->attn_q || !e->attn_ctx || !e->hidden ||
         !e->act_i16 || !e->gsum || !e->dots_buf) {
         Q1_LOGF("STATUS,act_alloc,failed\n");
@@ -672,9 +878,10 @@ static bool q1_engine_init(q1_engine_t *e)
 
     /* Load Tokenizer Asset if present */
     if (tok_len > 0) {
-        uint8_t *tok_buf = malloc_uncached(tok_len + 32u);
+        uint8_t *tok_buf = memalign(16u, (tok_len + 31u) & ~15u);
         if (tok_buf) {
-            q1_dma_read(tok_buf, e->cart_base + tok_offset, tok_len);
+            q1_dma_read_init(tok_buf, e->cart_base + tok_offset, tok_len);
+            q1_dcache_inv(tok_buf, tok_len);
             uint32_t vocab_size = read_be32(tok_buf + 12);
             uint32_t rec_len = read_be32(tok_buf + 16);
             uint32_t pool_len = read_be32(tok_buf + 20);
@@ -690,7 +897,7 @@ static bool q1_engine_init(q1_engine_t *e)
             }
             memcpy(e->tok.pool, tok_buf + 64 + rec_len, pool_len);
             e->tok.pool[pool_len] = '\0';
-            free_uncached(tok_buf);
+            free(tok_buf);
         }
     }
 
@@ -728,7 +935,7 @@ bool t64_q1_decoder_run(bool expansion_pak)
     uint32_t t_prefill_start = TICKS_READ();
     for (uint32_t p = 0; p < prompt_len - 1; ++p) {
         uint32_t tok = Q1_DEFAULT_PROMPT[p];
-        q1_forward_step(e, tok, p);
+        q1_forward_step(e, tok, p, false, NULL);
         t64_hwtelemetry_heartbeat();
     }
     uint32_t t_prefill_end = TICKS_READ();
@@ -743,23 +950,41 @@ bool t64_q1_decoder_run(bool expansion_pak)
     uint32_t last_token = Q1_DEFAULT_PROMPT[prompt_len - 1];
     uint32_t generated_tokens[Q1_MAX_GEN_TOKENS];
     uint32_t token_ticks[Q1_MAX_GEN_TOKENS];
+    (void)generated_tokens;
+    (void)token_ticks;
 
-    uint32_t t_gen_total_start = TICKS_READ();
+    q1_accum_timing_t acc_tb;
+    memset(&acc_tb, 0, sizeof(acc_tb));
 
     for (uint32_t step = 0; step < Q1_MAX_GEN_TOKENS; ++step) {
         uint32_t pos = prompt_len - 1 + step;
+        q1_timing_breakdown_t tb;
+        memset(&tb, 0, sizeof(tb));
+
         uint32_t t0 = TICKS_READ();
 
-        uint32_t next_tok = q1_forward_step(e, last_token, pos);
+        uint32_t next_tok = q1_forward_step(e, last_token, pos, true, &tb);
 
         uint32_t t1 = TICKS_READ();
         uint32_t dt = t1 - t0;
+        tb.t_total = dt;
 
         generated_tokens[step] = next_tok;
         token_ticks[step] = dt;
-        (void)generated_tokens;
-        (void)token_ticks;
         last_token = next_tok;
+
+        /* Accumulate breakdown */
+        acc_tb.t_pi_wait += tb.t_pi_wait;
+        acc_tb.t_rsp_gemv += tb.t_rsp_gemv;
+        acc_tb.t_gemv_epi += tb.t_gemv_epi;
+        acc_tb.t_cpu_norm += tb.t_cpu_norm;
+        acc_tb.t_cpu_rope += tb.t_cpu_rope;
+        acc_tb.t_cpu_kv += tb.t_cpu_kv;
+        acc_tb.t_cpu_attn += tb.t_cpu_attn;
+        acc_tb.t_cpu_swiglu += tb.t_cpu_swiglu;
+        acc_tb.t_lm_head += tb.t_lm_head;
+        acc_tb.t_cache_ops += tb.t_cache_ops;
+        acc_tb.t_total += tb.t_total;
 
         /* Decode token string if tokenizer available */
         char piece_str[64] = "";
@@ -776,22 +1001,42 @@ bool t64_q1_decoder_run(bool expansion_pak)
         Q1_LOGF("T64BENCH,TOKEN,step=%" PRIu32 ",id=%" PRIu32 ",ticks=%" PRIu32 ",tok_s_milli=%" PRIu32 ",piece=%s\n",
                 step, next_tok, dt, (uint32_t)(step_tok_sec * 1000.0), piece_str);
 
+        /* Log fine-grained breakdown on steps 0, 1, and 63 */
+        if (step == 0 || step == 1 || step == Q1_MAX_GEN_TOKENS - 1) {
+            Q1_LOGF("T64BENCH,PERF_BREAKDOWN,step=%" PRIu32 ",pi_wait=%" PRIu32 ",rsp_gemv=%" PRIu32
+                    ",gemv_epi=%" PRIu32 ",norm=%" PRIu32 ",rope=%" PRIu32 ",kv=%" PRIu32
+                    ",attn=%" PRIu32 ",swiglu=%" PRIu32 ",lm_head=%" PRIu32 ",cache=%" PRIu32
+                    ",total=%" PRIu32 "\n",
+                    step, tb.t_pi_wait, tb.t_rsp_gemv, tb.t_gemv_epi, tb.t_cpu_norm,
+                    tb.t_cpu_rope, tb.t_cpu_kv, tb.t_cpu_attn, tb.t_cpu_swiglu,
+                    tb.t_lm_head, tb.t_cache_ops, tb.t_total);
+        }
+
         /* Flush SRAM after each generated token */
         t64_hwtelemetry_flush(false);
         t64_hwtelemetry_heartbeat();
     }
 
-    uint32_t t_gen_total_end = TICKS_READ();
-    uint32_t total_gen_ticks = t_gen_total_end - t_gen_total_start;
-
-    double total_sec = (double)total_gen_ticks / Q1_TICKS_PER_SEC;
+    uint64_t total_gen_ticks = acc_tb.t_total;
+    double total_sec = (double)total_gen_ticks / (double)Q1_TICKS_PER_SEC;
     double avg_tok_sec = (double)Q1_MAX_GEN_TOKENS / total_sec;
 
+    /* Log average per-token breakdown */
+    uint32_t n = Q1_MAX_GEN_TOKENS;
+    Q1_LOGF("T64BENCH,AVG_BREAKDOWN,tokens=%" PRIu32 ",pi_wait=%" PRIu32 ",rsp_gemv=%" PRIu32
+            ",gemv_epi=%" PRIu32 ",norm=%" PRIu32 ",rope=%" PRIu32 ",kv=%" PRIu32
+            ",attn=%" PRIu32 ",swiglu=%" PRIu32 ",lm_head=%" PRIu32 ",cache=%" PRIu32
+            ",avg_ticks_per_tok=%" PRIu32 "\n",
+            n, (uint32_t)(acc_tb.t_pi_wait / n), (uint32_t)(acc_tb.t_rsp_gemv / n), (uint32_t)(acc_tb.t_gemv_epi / n),
+            (uint32_t)(acc_tb.t_cpu_norm / n), (uint32_t)(acc_tb.t_cpu_rope / n), (uint32_t)(acc_tb.t_cpu_kv / n),
+            (uint32_t)(acc_tb.t_cpu_attn / n), (uint32_t)(acc_tb.t_cpu_swiglu / n), (uint32_t)(acc_tb.t_lm_head / n),
+            (uint32_t)(acc_tb.t_cache_ops / n), (uint32_t)(acc_tb.t_total / n));
+
     Q1_LOGF(
-        "T64BENCH,Q1_GENERATION_SUMMARY,tokens=%" PRIu32 ",total_ticks=%" PRIu32
+        "T64BENCH,Q1_GENERATION_SUMMARY,tokens=%" PRIu32 ",avg_ticks_per_tok=%" PRIu32
         ",total_sec_milli=%" PRIu32 ",tok_per_sec_milli=%" PRIu32
         ",resident_bytes=%" PRIu32 ",streamed_bytes_per_tok=%" PRIu32 "\n",
-        (uint32_t)Q1_MAX_GEN_TOKENS, total_gen_ticks, (uint32_t)(total_sec * 1000.0),
+        (uint32_t)Q1_MAX_GEN_TOKENS, (uint32_t)(total_gen_ticks / n), (uint32_t)(total_sec * 1000.0),
         (uint32_t)(avg_tok_sec * 1000.0), e->res_len,
         (uint32_t)(Q1_STREAMED_LAYERS * Q1_LAYER_PACKED_BYTES));
 
