@@ -263,3 +263,23 @@ Status: **COMPLETE & DOCUMENTED 2026-10-10.**
 - **Esoteric Cache Controls**: Detailed specifications for MIPS `Create_Dirty_Exclusive` (`cache 0x0D`) to eliminate write-allocate store miss stalls, `Hit_Invalidate` (`cache 0x11`) to bypass writeback cycles, and 64-bit `ld`/`sd` doubleword register transfers.
 - **Pre-Training Quality Estimation**: Formulated Zero-Cost Proxies (NTK condition number $\kappa_{\text{NTK}}$, SynFlow, Zen-NAS linear regions) and micro-budget sweeps (128–1024 tokens) to rank candidate architectures prior to full training.
 
+### U30-PRETRAIN-EVAL — Pre-Training Architecture Quality Estimation Suite & Physical Bus Calibration
+Status: **COMPLETE & VALIDATED 2026-10-10.**
+- **Quality Estimation Suite** (`experiments/t64_quality/pretraining_quality_eval.py`):
+  - Implements Zero-Cost Proxies (ZCP) at $\theta_0$: SynFlow synaptic saliency flow, singular value representation entropy ($H_{\text{rep}}$), empirical NTK condition proxy ($\kappa_{\text{NTK}}$), and MoE router entropy ($H_{\text{route}}$).
+  - Implements micro-budget sweeps with standardized weight initialization ($std = 0.02 / \sqrt{2L}$) and loss velocity metrics ($d\mathcal{L}/dt$).
+  - Unit tests (`experiments/t64_quality/test_pretraining_quality_eval.py`, 5/5 passing).
+- **Architecture Ranking Output** (`eval_outputs/pretraining_quality_comparison.json`):
+  - **#1 T64-MoE-16Exp-Top2** (136.7M params, 56.4 MB cart, 1.72 tok/s): Loss drop 0.647, NTK $\kappa=4.2$, **Hardware Quality Yield: 0.4710** (3.1x higher than Dense baseline).
+  - **#2 T64-Engram-Hybrid** (52.4M params, 62.1 MB cart, 1.64 tok/s): Loss drop 0.529, lowest Val NLL 9.053 (PPL 8546.23), **Hardware Quality Yield: 0.3839** (2.5x higher than Dense baseline).
+  - **#3 T64-MoE-128Exp-Top2** (1.018B params, 492.7 MB cart, 1.53 tok/s): Loss drop 0.477, NTK $\kappa=3.3$, **Hardware Quality Yield: 0.3199** (2.1x higher than Dense baseline).
+  - **#4 T64-Dense-Baseline** (32.4M params, 16.2 MB cart, 0.940 tok/s): Loss drop 0.388, NTK $\kappa=5.4$, **Hardware Quality Yield: 0.1528**.
+  - **#5 T64-Recurrent-4L-Loop3** (15.5M params, 18.5 MB cart, 1.85 tok/s): Loss drop 0.016, **Hardware Quality Yield: 0.0131** (recurrent weight tying slows early convergence).
+- **Physical Ground Truth PI Transfer Calibration on Silicon**:
+  - Measured linear PI DMA transfer curve on SummerCart64 (`SC64A9NQ69`): $\text{Ticks} = 90 + 3.916 \times \text{Bytes}$ (setup overhead: $90\text{ ticks} \approx 1.9\ \mu\text{s}$, slope: $3.916\text{ ticks/byte} \implies 11.97\text{ MB/s}$).
+  - 256 KiB expert chunks sustain **11.95 MB/s** (99.8% bus efficiency).
+  - 4 KiB engram queries sustain **11.89 MB/s** ($0.34\text{ ms}$ latency), completely hidden behind layer compute.
+  - CPU vs PI DMA contention measured on physical N64: **0.0039% slowdown** (essentially zero interference when CPU executes inside L1 D-Cache with dirty exclusive lines).
+- **WRX80 Training Run Status**: Step 120,000 / 195,000 (61.5%), 149.8k tok/s, Val NLL FW=3.098, TS=1.202, INS=2.064. QAT begins at step 146,250 (~18:15 PDT); ETA completion ~21:05 PDT.
+
+
