@@ -74,6 +74,7 @@ PI_FRONTIER_MIN_IMPROVEMENT_PPM ?= 1000
 MODEL_CODESIGN_PROBES ?= 0
 MODEL_CODESIGN_BURNIN ?= 0
 MODEL_U23_Q1_PROBE ?= 0
+MODEL_T64_Q1_DECODER ?= 0
 MODEL_LAYER_ARCHETYPES ?= 0
 MODEL_RDRAM_TUNING ?= 0
 RDRAM_TUNING_DIRECTION ?= -1
@@ -255,6 +256,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_MODEL_CODESIGN_PROBES=$(MODEL_CODESIGN_PROBES) \
 	-DT64_MODEL_CODESIGN_BURNIN=$(MODEL_CODESIGN_BURNIN) \
 	-DT64_MODEL_U23_Q1_PROBE=$(MODEL_U23_Q1_PROBE) \
+	-DT64_MODEL_T64_Q1_DECODER=$(MODEL_T64_Q1_DECODER) \
 	-DT64_MODEL_LAYER_ARCHETYPES=$(MODEL_LAYER_ARCHETYPES) \
 	-DT64_MODEL_RDRAM_TUNING=$(MODEL_RDRAM_TUNING) \
 	-DT64_RDRAM_TUNING_DIRECTION=$(RDRAM_TUNING_DIRECTION) \
@@ -344,6 +346,9 @@ endif
 ifeq ($(MODEL_U23_Q1_PROBE),1)
 OBJS += $(BUILD_DIR)/u23_q1_probe.o
 endif
+ifeq ($(MODEL_T64_Q1_DECODER),1)
+OBJS += $(BUILD_DIR)/t64_q1_decoder.o
+endif
 ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 OBJS += $(BUILD_DIR)/layer_archetype_probe.o
 endif
@@ -410,6 +415,12 @@ all: u23_q1_probe_rom
 u23_q1_probe_rom: $(ROM_TARGET).z64
 	cp "$<" u23_q1_probe.z64
 	python3 patch_telemetry_rom_header.py u23_q1_probe.z64
+else ifeq ($(MODEL_T64_Q1_DECODER),1)
+all: t64_q1_decoder_rom
+.PHONY: t64_q1_decoder_rom
+t64_q1_decoder_rom: $(ROM_TARGET).z64
+	if [ "$<" != "t64_q1.z64" ]; then cp "$<" t64_q1.z64; fi
+	python3 patch_telemetry_rom_header.py t64_q1.z64
 else ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 all: layer_archetype_rom
 .PHONY: layer_archetype_rom
@@ -471,6 +482,9 @@ ifeq ($(MODEL_FALCON_DECODER),1)
 $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Falcon-H1 Decoder"
 endif
 
+ifeq ($(MODEL_T64_Q1_DECODER),1)
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64-Q1 Decoder"
+endif
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 HW Telemetry"
 endif

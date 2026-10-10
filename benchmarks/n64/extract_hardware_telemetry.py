@@ -1056,6 +1056,7 @@ def parse_payload(payload: bytes, marker: int):
                 )
         elif schema == 16:
             is_u23 = any(row.startswith("META,") and "kind=u23_q1_probe" in row for row in rows)
+            is_t64_q1 = any(row.startswith("META,") and "kind=t64_q1_decoder" in row for row in rows)
             if is_u23:
                 required = {("u23_q1_probe", "passed")}
                 missing = sorted(required - statuses)
@@ -1072,6 +1073,23 @@ def parse_payload(payload: bytes, marker: int):
                     raise ValueError(
                         "complete schema-16 u23_q1_probe capture lacks "
                         "T64BENCH,U23_Q1_PROBES_DONE,1"
+                    )
+            elif is_t64_q1:
+                required = {("t64_q1_decoder", "passed")}
+                missing = sorted(required - statuses)
+                if missing:
+                    raise ValueError(
+                        f"complete schema-16 t64_q1_decoder capture lacks passing statuses: {missing}"
+                    )
+                bench_events = {
+                    (fields[1], fields[2]) for fields in
+                    (row.split(",") for row in rows)
+                    if len(fields) >= 3 and fields[0] == "T64BENCH"
+                }
+                if ("T64_Q1_DECODER_DONE", "1") not in bench_events:
+                    raise ValueError(
+                        "complete schema-16 t64_q1_decoder capture lacks "
+                        "T64BENCH,T64_Q1_DECODER_DONE,1"
                     )
             else:
                 required = {("resource_overlap", "passed")}
