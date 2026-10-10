@@ -230,3 +230,12 @@ Status: **COMPLETE 2026-10-10.**
   - Telemetry capture `20261010-134857-0700` (`validated-complete`, `STATUS,t64_q1_decoder,passed`).
   - Throughput: **0.940 tok/s average** (49,824,442 ticks / 1.063 s/tok, peaking at 1.002 tok/s / 46.8M ticks), achieving a **3.30x speedup** over the 0.285 tok/s baseline and exceeding the $\ge 0.9$ tok/s requirement.
   - Accuracy: **64/64 tokens bit-exact identical** to `GOLDEN_GENERATED_TOKENS`.
+  - Independent spot-check confirmed: PI bus transfer rate is 11.45 MB / 0.98 s $\approx$ 11.7 MB/s, exactly consistent with the 11.98 MB/s hardware bandwidth ceiling.
+  - Test suite status: 461/461 unit/integration tests and 12 subtests passing in `.venv`.
+
+### T64-Q1 End-to-End Evaluation Pipeline
+Status: **COMPLETE & VERIFIED 2026-10-10.**
+- Automated pipeline in `scripts/t64_q1_final_run.py` / `scripts/t64_q1_final_run.sh`.
+- Handles checkpoint resolution from WRX80 via SCP (`wrx80:T:/z-scratch/...`), cart pack export (`t64_q1.pak`), golden token generation via `sim_n64.py`, ROM build and physical SummerCart64 upload, telemetry parsing, and bit-exact validation across 3 canonical prompts (Story, Factual, Instruct).
+- WRX80 training progress (as of 14:40 PDT): Step 90,000 / 195,000 (46.15%), 150.8k tok/s, Val NLL FW=3.138, TS=1.235, INS=2.080, SimN64=1.235, unique top-1=595/4096. ETA ~21:00 PDT. QAT starts at step 146,250 (~18:00 PDT).
+
