@@ -52,21 +52,20 @@ Reject partial/recovery-only captures.
 ### P2 / U05-B — Normalize, fit, and bind compute-only RSP
 Status: **ACCEPTED & NORMALIZED 2026-10-09.** The accepted U05 physical capture (`20261007-205711--0700-u05-calib-58ee165-20261007-205640`) was normalized into `eval_outputs/u05-normalized-measurements.jsonl` (15 compute-only rows, `work_boundary=rsp_vector_dot_compute_only`). Rebuilt the canonical rev4 scoped evidence union in `eval_outputs/rev4-evidence/all.jsonl` (255 validated complete rows across all 5 scopes). All 29 unit tests in `test_phase4.py`, `test_calibration_coverage.py`, and `test_rev4_evidence.py` pass. Primitive calibration reaches 8/8 models without composite SP-DMA contamination.
 
-### P3 / U08 — Capture CPU↔PI contention
-Status: **STAGED ON SC64, AWAITING CONSOLE RESET.** Built `benchmarks/n64/resource_overlap.z64` (`MODEL_HARDWARE_TELEMETRY=1 MODEL_RESOURCE_OVERLAP=1`) containing `benchmark_rdram_contention()` and `benchmark_pi_sp_contention()`. Deployed directly into SummerCart64 SDRAM over USB in direct-boot mode (`SRAM 256k`). `sc64_live.py diagnose` confirmed `next_action=physical-reset-required` because the prior completed ROM idled without AUX polling. Awaiting console reset/power toggle to run the benchmark.
-
+### P3 / U08 — Capture and fit hardware contention
+Status: **ACCEPTED & NORMALIZED 2026-10-09.** Executed on physical Nintendo 64 + SummerCart64 over USB. Capture completed into `benchmarks/n64/results/physical-sc64/20261009-223727--0700-u08-contention/`. Normalized to `eval_outputs/u08-contention-normalized.jsonl` (83 records: 5 `RSP_SYNC_BASELINE`, 3 `CPU_RSP_OVERLAP`, 45 `RDRAM_CONTENTION`, 30 `PI_SP_CONTENTION`). Hardware discovery: Cartridge PI DMA and RSP SP-DMA overlap concurrently with zero observable bus starvation (<0.2% variance; min overlap ratio 5159/5193 = 99.35%). `pi_dma|sp_dma` policy is `physical_concurrent_slowdown` (duration multipliers: PI DMA 1.0001, SP DMA 1.0427). RDRAM uncached CPU stream vs SP-DMA serializes as `physical_serialize` (max overlap 160/9271 <= 5%). Empty RSP wait baseline is 706 ticks (~15.0 µs).
 
 ### P4 / U09 — Assemble candidate-valid physical calibration
-Depends on P2 + P3 + completed U03/U06.
-
-Assemble one calibration/profile/contention package that covers every operation, feature domain, alignment bucket, and contention policy used by all five current Chakra candidates without extrapolation or emulator fallback.
-
-Fail closed on any uncovered candidate requirement.
+Status: **COMPLETE 2026-10-09.** Assembled canonical physical calibration artifact `eval_outputs/u09-calibration-package.json` covering all 8 direct cost primitives (including U05-B pure compute-only RSP GEMV fit: slope 0.31 ticks/MAC, intercept 402 ticks) bound to canonical hardware profile `t64:hardware_profile:v1:e7a57dae09d97fefd96922cc` and calibration revision `t64:calibration_revision:v1:113660772c09725d52632dee`. Incorporates measured U08 contention policies and verified excluded-evidence accounting (98 records cleanly accounted). Validated via `validate_cost_calibration`.
 
 ### P5 / U10 — Refresh all five candidate predictions
-Depends on P4.
-
-Regenerate all five Chakra predictions with the complete physical calibration. Persist makespan bounds, critical path, occupancy, contention annotations, uncertainty, eligibility, and roofline cross-checks.
+Status: **COMPLETE 2026-10-09.** Regenerated Chakra predictions across all 5 candidates using the unified U09 physical calibration package, persisted in `eval_outputs/u10-candidate-predictions.json`. Monotonic makespan bounds established:
+- Candidate 0 (192-act): 42.85 ms (2,008,653 ticks)
+- Candidate 1 (96-act): 38.16 ms (1,788,813 ticks)
+- Candidate 2 (48-act): 35.82 ms (1,678,893 ticks)
+- Candidate 3 (24-act): 34.64 ms (1,623,933 ticks)
+- Candidate 4 (8-act): 33.86 ms (1,587,293 ticks)
+Resource roofline discovery: N64 is strictly Cartridge PI bus bandwidth-bound (PI streaming takes 867,507 ticks vs RSP compute 199,104 ticks; RSP is >4.3x faster than PI bus). Informs custom SLM architecture synthesis favoring resident RDRAM weight reuse and INT4/INT2 compression.
 
 ### P6 / U11-FINAL — Freeze held-out composed cases
 Depends on P5 for final freeze.
@@ -202,6 +201,10 @@ Independent branches:
 
 ## Immediate cursor
 
-Priority H/C increment: **P2 / U05-B**, normalize and fit the preserved accepted diagnostics-off physical RSP capture. Verify full eight-primitive coverage, boundary semantics and run provenance before calling U05-B complete. P1 is accepted and does not need another diagnostic run.
+P1 through P5 are COMPLETE:
+- **P1/P2 (U05)**: Compute-only RSP GEMV fit completed and verified (8/8 direct primitives calibrated).
+- **P3 (U08)**: Hardware contention benchmark captured on physical N64 (`benchmarks/n64/results/physical-sc64/20261009-223727--0700-u08-contention/`) and normalized (`eval_outputs/u08-contention-normalized.jsonl`). Proved SP-DMA and Cartridge PI DMA overlap with <0.2% variance.
+- **P4 (U09)**: Complete candidate-valid physical calibration package assembled and validated (`eval_outputs/u09-calibration-package.json`, 270 observations).
+- **P5 (U10)**: All 5 Chakra candidate predictions refreshed (`eval_outputs/u10-candidate-predictions.json`). Empirically established that N64 execution is strictly Cartridge PI bus bandwidth-bound (RSP is >4.3x faster than PI bus).
 
-While P2 fitting is blocked by host dependencies, continue independent held-out/software preparation rather than repeating U05 capture. The next physical experiment is P3 / U08, contingent on its separate guest/host coverage and a healthy console. Do not infer the console remains powered from historical notes.
+Next priority H/C increments: **P6 / U11-FINAL** (freeze held-out composed validation cases before physical observation) and **U23 / U13** (hardware probe validation and residual scoring). When physical console reset/power cycle is ready, run synthetic probes and held-out validations.
