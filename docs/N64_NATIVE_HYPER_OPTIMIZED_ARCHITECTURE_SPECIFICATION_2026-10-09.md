@@ -90,3 +90,12 @@ The Nintendo 64 Expansion Pak provides exactly **8,388,608 bytes** of RDRAM. The
 4. **Next Operational Steps**:
    - Freeze held-out composed validation cases (`P6 / U11-FINAL`).
    - Package synthetic execution probe ROM (`U23`) with `SC64_DEV_RELAUNCH=1` to allow continuous software reset iterations over USB.
+
+---
+
+## 6. Audit Correction (2026-10-10)
+
+- **Parameter & Size Discrepancy**: The spec previously claimed 14.8M params in 3.85 MiB for `b1_q14`. 14.8M INT4 params = ~7.4 MB before scales, making 3.85 MiB inconsistent (3.85 MiB holds ~8M INT4 params).
+- **Core Block Uniqueness**: The described reused core block (512x512 mixer + 512x1024 and 1024x512 SwiGLU) is only ~1.18M unique params (a true SwiGLU needs 3 matrices = 1.57M).
+- **Fast Variant Status**: The 14.8M / 6.5-9.2 tok/s 'fast variant' is treated as unvalidated until U23 measures INT4 RSP GEMV throughput (0.31 ticks/MAC was measured on a 16-bit kernel; INT4 unpack cost unmeasured). The quality variant (`docs/T64_Q1_QUALITY_VARIANT_SPEC_2026-10-10.md`, ~1 tok/s) is adopted as the current baseline.
+
