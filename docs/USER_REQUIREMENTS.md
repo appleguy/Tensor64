@@ -54,9 +54,33 @@ Adopt the core systems architecture principles from the Colibri project (audited
    - Separate demand misses from prefetch hits in hardware telemetry.
    - Keep prefetch-only execution (preserving exact model mathematics and token sequence) strictly distinct from cache-preferred routing policies (which modify expert selection for latency).
 
+## 3. Constant Bus Saturation & Tri-Engine Hardware Concurrency
+
+1. **Keep the PI Cartridge Bus 100% Saturated**:
+   - The cartridge PI streaming interface ($11.68\text{ MB/s}$) must operate continuously throughout token generation without idle bubbles.
+   - Pipelined double-buffering in RDRAM ensures that while the RSP executes layer $L$, the PI DMA hardware is actively filling layer $L+1$ from SummerCart64 SDRAM.
+
+2. **Tri-Engine Pipeline (PI + RSP + CPU)**:
+   - Maximize compute on the RSP Vector Unit ($0.35\text{ ticks/MAC}$ on INT4 GEMV).
+   - Concurrently engage the CPU (VR4300) to perform intermediate non-linear operations (RoPE rotary embeddings, SwiGLU lookup activations, Top-2 router selection, and LM head shortlist reductions) in parallel with RSP matrix multiplication.
+
+3. **Esoteric CPU Cache Controls & Special Opcodes**:
+   - **`Create_Dirty_Exclusive` (`cache 0x0D`)**: Allocate intermediate activation and output scratchpad lines directly in the L1 Data Cache without reading stale lines from RDRAM, eliminating store-miss Rambus bus traffic.
+   - **`Hit_Invalidate` (`cache 0x11`)**: Discard ephemeral buffers without triggering writeback cycles to RDRAM.
+   - **64-bit Doubleword Operations (`ld`/`sd`/`dadd`)**: Move 8 bytes per instruction cycle in MIPS registers to accelerate activation scaling and argmax reductions.
+
+4. **Advanced Quantization & Bitpacking**:
+   - **INT2 Uniform Quantization**: 2 bits per weight (0.25 B/weight), packing 4 weights/byte for up to 2 Billion parameters in 512 MB.
+   - **1.58-bit Ternary Weights (BitNet b1.58)**: Weights in $\{-1, 0, +1\}$ packed 5 weights per byte (1.60 bits/weight) using purely additive RSP vector ALU instructions (`VADD`, `VSUB`, `VMRG`), doubling RSP compute throughput ($0.16\text{ ticks/OP}$).
+   - **Non-Uniform Codebooks**: 16-entry codebooks in an RSP vector register for fast vector-merge decoding.
+
+5. **Pre-Training Architecture Quality Estimation**:
+   - Compare prospective candidate topologies prior to full training via Zero-Cost Proxies (NTK condition numbers $\kappa_{\text{NTK}}$, SynFlow, Zen-NAS linear regions) and micro-budget matched sweeps (128–1,024 tokens).
+   - Monitor router entropy and load balance $CV$ for MoE candidates before launching full training runs.
+
 ---
 
-## 3. Physical Ground Truth & Reference Corpus
+## 4. Physical Ground Truth & Reference Corpus
 
 1. **Hardware Authority**:
    - The authoritative ground truth for all performance measurements, execution times, and numerical results is the physical Nintendo 64 console (`SC64A9NQ69`) over SummerCart64 USB.
@@ -72,3 +96,4 @@ Adopt the core systems architecture principles from the Colibri project (audited
 3. **Golden Rule & Git Workflow**:
    - Always run `./scripts/check_upstream_main_only.sh` before mutating the repository.
    - Target branch `main` only. Keep commits small, descriptive, and push frequently.
+

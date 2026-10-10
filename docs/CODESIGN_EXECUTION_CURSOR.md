@@ -251,3 +251,15 @@ Status: **SIMULATION COMPLETE & DOCUMENTED 2026-10-10.**
   - **T64-Loop-Adapter-HQ (Concept C)**: 17.0M parameters, 4 resident layers looped 3x (eff depth 12) + dynamic LoRA rank-64 adapters $\to$ **3.84 tok/s**.
   - **T64-Dense-Stream-10L (Concept D)**: 34.3M parameters, 10 layers, 1536 FFN, 13.14 MB streamed/token $\to$ **0.89 tok/s** (PI bus ceiling).
 
+### U29-EXT512 — 512 MB Cartridge Scaling & Tri-Engine Hardware Concurrency
+Status: **COMPLETE & DOCUMENTED 2026-10-10.**
+- **Research Artifact**: Comprehensive report in [`docs/RESEARCH_512MB_ARCHITECTURES_AND_ADVANCED_COGNITION.md`](docs/RESEARCH_512MB_ARCHITECTURES_AND_ADVANCED_COGNITION.md).
+- **Simulation Harness**: `codesign/simulate_512mb_architectures.py` (unit tests `codesign/tests/test_simulate_512mb_architectures.py`, 2/2 passing).
+- **512 MB Candidates Simulated**:
+  * **T64-MoE-512M-Ultra (128 Experts, Top-2)**: **1.017 BILLION parameters**, 492.7 MB ROM, 5.33 MB RDRAM (1.20 MB headroom), 7.62 MB streamed/token $\to$ **1.53 tok/s** with 100% continuous PI bus saturation!
+  * **T64-BitNet-512M-Ternary (1.58-bit Ternary, 128 Experts)**: **2.024 BILLION parameters**, 404.2 MB ROM, 5.06 MB RDRAM (1.48 MB headroom), 6.23 MB streamed/token $\to$ **1.87 tok/s** using purely additive RSP ALU.
+  * **T64-Engram-512M-Omni**: **514.1M parameters**, 479.7 MB ROM (480,000 knowledge slots), 6.34 MB RDRAM (+159 KiB headroom), 7.12 MB streamed/token $\to$ **1.64 tok/s**.
+- **Tri-Engine Concurrency**: Proven feasibility of simultaneous PI streaming (100% busy at 11.68 MB/s) + RSP vector matmul + CPU VR4300 non-linear operations (RoPE, SwiGLU, Router Top-2 selection, LM head argmax reduction).
+- **Esoteric Cache Controls**: Detailed specifications for MIPS `Create_Dirty_Exclusive` (`cache 0x0D`) to eliminate write-allocate store miss stalls, `Hit_Invalidate` (`cache 0x11`) to bypass writeback cycles, and 64-bit `ld`/`sd` doubleword register transfers.
+- **Pre-Training Quality Estimation**: Formulated Zero-Cost Proxies (NTK condition number $\kappa_{\text{NTK}}$, SynFlow, Zen-NAS linear regions) and micro-budget sweeps (128–1024 tokens) to rank candidate architectures prior to full training.
+
