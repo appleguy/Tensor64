@@ -174,6 +174,42 @@ static const pi_sp_contention_level_t pi_sp_contention_levels[PI_SP_CONTENTION_L
     {16u * 1024u, 32u},
 };
 
+#define CPU_PI_CONTENTION_LEVELS 9u
+#define CPU_PI_CONTENTION_SAMPLES 3u
+#define CPU_PI_CONTENTION_MAX_BYTES (256u * 1024u)
+
+typedef enum {
+    CPU_PI_WORKLOAD_ALU = 0,
+    CPU_PI_WORKLOAD_CACHED_LOAD = 1,
+    CPU_PI_WORKLOAD_UNCACHED_STREAM = 2,
+} cpu_pi_workload_t;
+
+typedef struct {
+    uint32_t pi_bytes;
+    cpu_pi_workload_t workload;
+    const char *workload_name;
+    const char *feature_kind;
+    uint32_t feature_value;
+    uint32_t param;
+} cpu_pi_contention_level_t;
+
+static const cpu_pi_contention_level_t cpu_pi_contention_levels[CPU_PI_CONTENTION_LEVELS] = {
+    /* 16 KiB PI DMA transfers (~1.36 ms / ~64,000 ticks) */
+    {16u * 1024u, CPU_PI_WORKLOAD_ALU, "alu", "iterations", 5000u, 5000u},
+    {16u * 1024u, CPU_PI_WORKLOAD_CACHED_LOAD, "cached_load", "bytes_read", 1024u * 4u * 30u, 30u},
+    {16u * 1024u, CPU_PI_WORKLOAD_UNCACHED_STREAM, "uncached_stream", "bytes_rw", 2048u * 4u * 2u, 2048u},
+
+    /* 64 KiB PI DMA transfers (~5.46 ms / ~256,000 ticks) */
+    {64u * 1024u, CPU_PI_WORKLOAD_ALU, "alu", "iterations", 20000u, 20000u},
+    {64u * 1024u, CPU_PI_WORKLOAD_CACHED_LOAD, "cached_load", "bytes_read", 1024u * 4u * 120u, 120u},
+    {64u * 1024u, CPU_PI_WORKLOAD_UNCACHED_STREAM, "uncached_stream", "bytes_rw", 8192u * 4u * 2u, 8192u},
+
+    /* 256 KiB PI DMA transfers (~21.8 ms / ~1,024,000 ticks) */
+    {256u * 1024u, CPU_PI_WORKLOAD_ALU, "alu", "iterations", 80000u, 80000u},
+    {256u * 1024u, CPU_PI_WORKLOAD_CACHED_LOAD, "cached_load", "bytes_read", 1024u * 4u * 480u, 480u},
+    {256u * 1024u, CPU_PI_WORKLOAD_UNCACHED_STREAM, "uncached_stream", "bytes_rw", 32768u * 4u * 2u, 32768u},
+};
+
 static void t64_terminal_idle_loop(void)
 {
     for (;;) {
@@ -1653,6 +1689,198 @@ static bool benchmark_pi_sp_contention(void)
     return ok;
 }
 
+static __attribute__((noinline)) uint32_t cpu_cached_alu_loop(uint32_t iterations)
+{
+    uint32_t a = 0x12345678u;
+    uint32_t b = 0x9ABCDEF0u;
+    for (uint32_t i = 0; i < iterations; ++i) {
+        a = (a ^ (i * 0x9E3779B1u)) + b;
+        b = (b << 5) | (b >> 27);
+        b ^= a;
+    }
+    return a ^ b;
+}
+
+static __attribute__((noinline)) uint32_t cpu_cached_load_loop(
+    const uint32_t *buffer, uint32_t words, uint32_t passes)
+{
+    uint32_t sum = 2166136261u;
+    for (uint32_t p = 0; p < passes; ++p) {
+        for (uint32_t i = 0; i < words; ++i) {
+            sum = (sum ^ buffer[i]) * 16777619u + i;
+        }
+    }
+    return sum;
+}
+
+static inline uint32_t run_cpu_workload(
+    const cpu_pi_contention_level_t *level,
+    const uint32_t *cached_load_buf,
+    volatile uint32_t *uncached_stream_buf)
+{
+    switch (level->workload) {
+    case CPU_PI_WORKLOAD_ALU:
+        return cpu_cached_alu_loop(level->param);
+    case CPU_PI_WORKLOAD_CACHED_LOAD:
+        return cpu_cached_load_loop(cached_load_buf, 1024u, level->param);
+    case CPU_PI_WORKLOAD_UNCACHED_STREAM:
+        return cpu_uncached_rdram_stream(uncached_stream_buf, level->param);
+    default:
+        return 0;
+    }
+}
+
+static bool benchmark_cpu_pi_contention(void)
+{
+    int ret = dfs_init(DFS_DEFAULT_LOCATION);
+    uint32_t base = ret == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
+    int asset_size = ret == DFS_ESUCCESS ? dfs_rom_size("pi_blob.bin") : 0;
+    if (!base || asset_size < (int)CPU_PI_CONTENTION_MAX_BYTES) {
+        t64_hwtelemetry_logf(
+            "CPU_PI_CONTENTION,status=asset_missing,dfs=%d,base=%08" PRIx32
+            ",bytes=%d\n", ret, base, asset_size);
+        return false;
+    }
+
+    uint32_t source_offset =
+        (UINT32_C(0x10000) - (base & UINT32_C(0xFFFF))) & UINT32_C(0xFFFF);
+    if (source_offset + CPU_PI_CONTENTION_MAX_BYTES > (uint32_t)asset_size) {
+        t64_hwtelemetry_logf(
+            "CPU_PI_CONTENTION,status=no_64k_safe_source,base=%08" PRIx32
+            ",asset_bytes=%d,required_offset=%" PRIu32 ",required_bytes=%u\n",
+            base, asset_size, source_offset, (unsigned)CPU_PI_CONTENTION_MAX_BYTES);
+        return false;
+    }
+    uint32_t source = base + source_offset;
+
+    uint8_t *pi_storage = malloc_uncached(CPU_PI_CONTENTION_MAX_BYTES + 16u);
+    uint8_t *pi_buffer = pi_storage ? pi_storage + 8u : NULL;
+    volatile uint32_t *uncached_stream_buffer =
+        malloc_uncached(32768u * sizeof(uint32_t));
+    uint32_t *cached_load_buffer = malloc(1024u * sizeof(uint32_t));
+
+    if (!pi_buffer || (((uintptr_t)pi_buffer) & 7u) != 0u ||
+        !uncached_stream_buffer || !cached_load_buffer) {
+        t64_hwtelemetry_logf(
+            "CPU_PI_CONTENTION,status=allocation_failed,pi_bytes=%u\n",
+            (unsigned)CPU_PI_CONTENTION_MAX_BYTES);
+        if (pi_storage)
+            free_uncached(pi_storage);
+        if (uncached_stream_buffer)
+            free_uncached((void *)uncached_stream_buffer);
+        if (cached_load_buffer)
+            free(cached_load_buffer);
+        return false;
+    }
+
+    for (uint32_t i = 0; i < 1024u; ++i)
+        cached_load_buffer[i] = i * 0x85EBCA6Bu + 0xC2B2AE35u;
+    for (uint32_t i = 0; i < 32768u; ++i)
+        uncached_stream_buffer[i] = i * 0x85EBCA6Bu + 0xC2B2AE35u;
+
+    cpu_cached_alu_loop(100u);
+    cpu_cached_load_loop(cached_load_buffer, 1024u, 2u);
+
+    bool ok = true;
+    t64_hwtelemetry_logf(
+        "CPU_PI_CONTENTION_SETUP,source=%08" PRIx32
+        ",source_offset=%" PRIu32 ",source_window_remaining=%" PRIu32
+        ",buffer_alignment=%" PRIu32 ",levels=%" PRIu32 ",samples=%" PRIu32 "\n",
+        source, source_offset, UINT32_C(0x10000) - (source & UINT32_C(0xFFFF)),
+        (uint32_t)((uintptr_t)pi_buffer & 7u),
+        CPU_PI_CONTENTION_LEVELS, CPU_PI_CONTENTION_SAMPLES);
+
+    for (uint32_t level = 0; level < CPU_PI_CONTENTION_LEVELS; ++level) {
+        const cpu_pi_contention_level_t *lvl = &cpu_pi_contention_levels[level];
+        const uint32_t pi_bytes = lvl->pi_bytes;
+
+        memset(pi_buffer - 8, 0xA5, 8u);
+        memset(pi_buffer + pi_bytes, 0xA5, 8u);
+        dma_read(pi_buffer, source, pi_bytes);
+
+        for (uint32_t sample = 0; sample < CPU_PI_CONTENTION_SAMPLES; ++sample) {
+            /* 1. CPU-only baseline */
+            uint32_t start = TICKS_READ();
+            uint32_t checksum = run_cpu_workload(
+                lvl, cached_load_buffer, uncached_stream_buffer);
+            uint32_t cpu_ticks = TICKS_READ() - start;
+            dot_sink = (int32_t)checksum;
+            t64_hwtelemetry_logf(
+                "CPU_PI_CONTENTION,mode=cpu_only,level=%" PRIu32
+                ",cpu_workload=%s,cpu_feature_kind=%s,cpu_feature_value=%" PRIu32
+                ",pi_bytes=%" PRIu32 ",sample=%" PRIu32
+                ",cpu_ticks=%" PRIu32 ",wall_ticks=%" PRIu32 "\n",
+                level, lvl->workload_name, lvl->feature_kind, lvl->feature_value,
+                pi_bytes, sample, cpu_ticks, cpu_ticks);
+
+            /* 2. PI-only baseline */
+            memset(pi_buffer - 8, 0xA5, 8u);
+            memset(pi_buffer + pi_bytes, 0xA5, 8u);
+            start = TICKS_READ();
+            dma_read_async(pi_buffer, source, pi_bytes);
+            dma_wait();
+            uint32_t pi_ticks = TICKS_READ() - start;
+            bool guard_ok = true;
+            for (uint32_t i = 0; i < 8u; ++i) {
+                if (pi_buffer[-8 + (int32_t)i] != 0xA5u ||
+                    pi_buffer[pi_bytes + i] != 0xA5u)
+                    guard_ok = false;
+            }
+            ok &= guard_ok;
+            uint32_t signature = sample_signature(pi_buffer, pi_bytes);
+            t64_hwtelemetry_logf(
+                "CPU_PI_CONTENTION,mode=pi_only,level=%" PRIu32
+                ",cpu_workload=%s,cpu_feature_kind=%s,cpu_feature_value=%" PRIu32
+                ",pi_bytes=%" PRIu32 ",sample=%" PRIu32
+                ",pi_ticks=%" PRIu32 ",wall_ticks=%" PRIu32
+                ",signature=%08" PRIx32 ",guard_ok=%u,source=%08" PRIx32 "\n",
+                level, lvl->workload_name, lvl->feature_kind, lvl->feature_value,
+                pi_bytes, sample, pi_ticks, pi_ticks,
+                signature, (unsigned)guard_ok, source);
+
+            /* 3. Overlapped CPU + PI DMA */
+            memset(pi_buffer - 8, 0xA5, 8u);
+            memset(pi_buffer + pi_bytes, 0xA5, 8u);
+            uint32_t wall_start = TICKS_READ();
+            dma_read_async(pi_buffer, source, pi_bytes);
+            uint32_t cpu_start = TICKS_READ();
+            checksum = run_cpu_workload(
+                lvl, cached_load_buffer, uncached_stream_buffer);
+            cpu_ticks = TICKS_READ() - cpu_start;
+            dot_sink = (int32_t)checksum;
+            uint32_t tail_start = TICKS_READ();
+            dma_wait();
+            uint32_t pi_tail_wait_ticks = TICKS_READ() - tail_start;
+            uint32_t wall_ticks = TICKS_READ() - wall_start;
+            pi_ticks = wall_ticks;
+            bool combined_guard_ok = true;
+            for (uint32_t i = 0; i < 8u; ++i) {
+                if (pi_buffer[-8 + (int32_t)i] != 0xA5u ||
+                    pi_buffer[pi_bytes + i] != 0xA5u)
+                    combined_guard_ok = false;
+            }
+            ok &= combined_guard_ok;
+            signature = sample_signature(pi_buffer, pi_bytes);
+            t64_hwtelemetry_logf(
+                "CPU_PI_CONTENTION,mode=cpu_plus_pi,level=%" PRIu32
+                ",cpu_workload=%s,cpu_feature_kind=%s,cpu_feature_value=%" PRIu32
+                ",pi_bytes=%" PRIu32 ",sample=%" PRIu32
+                ",cpu_ticks=%" PRIu32 ",pi_ticks=%" PRIu32
+                ",pi_tail_wait_ticks=%" PRIu32 ",wall_ticks=%" PRIu32
+                ",signature=%08" PRIx32 ",guard_ok=%u,source=%08" PRIx32 "\n",
+                level, lvl->workload_name, lvl->feature_kind, lvl->feature_value,
+                pi_bytes, sample, cpu_ticks, pi_ticks,
+                pi_tail_wait_ticks, wall_ticks,
+                signature, (unsigned)combined_guard_ok, source);
+        }
+    }
+
+    free_uncached(pi_storage);
+    free_uncached((void *)uncached_stream_buffer);
+    free(cached_load_buffer);
+    return ok;
+}
+
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_COST_PRIMITIVES
 static const char *t64_cost_primitive_scope_name(void)
 {
@@ -2987,23 +3215,23 @@ int main(void)
     } else {
 #if T64_MODEL_RESOURCE_OVERLAP
         t64_hwtelemetry_show_status("Resource overlap calibration", 0, 0);
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 0u, 14u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 0u, 15u, 0x4f564c50u);
         fprintf(stderr, "T64LIVE,OVERLAP_SETUP,0,before_vec_init\n");
         fflush(stderr);
         vec_init();
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 1u, 14u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 1u, 15u, 0x4f564c50u);
         fprintf(stderr, "T64LIVE,OVERLAP_SETUP,1,before_input_alloc\n");
         fflush(stderr);
         input_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 2u, 14u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 2u, 15u, 0x4f564c50u);
         fprintf(stderr, "T64LIVE,OVERLAP_SETUP,2,after_input_alloc\n");
         fflush(stderr);
         output_slots = malloc_uncached(sizeof(vec_slot_t) * RSP_SLOTS);
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 3u, 14u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 3u, 15u, 0x4f564c50u);
         fprintf(stderr, "T64LIVE,OVERLAP_SETUP,3,after_output_alloc\n");
         fflush(stderr);
         matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 4u, 14u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 4u, 15u, 0x4f564c50u);
         fprintf(stderr, "T64LIVE,OVERLAP_SETUP,4,after_matrix_alloc\n");
         fflush(stderr);
         if (!input_slots || !output_slots || !matrix_slots) {
@@ -3013,35 +3241,38 @@ int main(void)
         }
         for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
             initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 5u, 14u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 5u, 15u, 0x4f564c50u);
         fprintf(stderr, "T64LIVE,OVERLAP_SETUP,5,after_float_fixture\n");
         fflush(stderr);
         floats_to_vectors(input_slots, initial_vectors, RSP_VECTORS * 4u);
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 6u, 14u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 6u, 15u, 0x4f564c50u);
         fprintf(stderr, "T64LIVE,OVERLAP_SETUP,6,after_input_convert\n");
         fflush(stderr);
         floats_to_vectors(matrix_slots[0].c, matrix_values, 16);
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 7u, 14u, 0x4f564c50u);
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 8u, 14u, 0x4d455441u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 7u, 15u, 0x4f564c50u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 8u, 15u, 0x4d455441u);
         t64_hwtelemetry_logf(
-            "META,schema=16,kind=resource_overlap,overlap_revision=2,"
+            "META,schema=16,kind=resource_overlap,overlap_revision=3,"
             "ticks_per_second=%" PRIu32 ",rdram_bytes=%d,compiler=%s\n",
             (uint32_t)TICKS_PER_SECOND, get_memory_size(), __VERSION__);
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 9u, 14u, 0x4d455441u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 9u, 15u, 0x4d455441u);
         benchmark_rsp_sync_baseline();
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 10u, 14u, 0x52535053u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 10u, 15u, 0x52535053u);
         benchmark_cpu_rsp_overlap();
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 11u, 14u, 0x43525053u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 11u, 15u, 0x43525053u);
         benchmark_rdram_contention();
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 12u, 14u, 0x5244524du);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 12u, 15u, 0x5244524du);
         bool pi_sp_ok = benchmark_pi_sp_contention();
-        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 13u, 14u, 0x50495350u);
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 13u, 15u, 0x50495350u);
+        bool cpu_pi_ok = benchmark_cpu_pi_contention();
+        t64_hwtelemetry_checkpoint(T64_HW_STAGE_STARTUP, 14u, 15u, 0x43505550u);
+        bool overlap_ok = pi_sp_ok && cpu_pi_ok;
         t64_hwtelemetry_logf("STATUS,resource_overlap,%s\n",
-            pi_sp_ok ? "passed" : "incomplete");
+            overlap_ok ? "passed" : "incomplete");
         t64_hwtelemetry_logf("T64BENCH,RESOURCE_OVERLAP_DONE,%d\n",
-            pi_sp_ok ? 1 : 0);
-        debugf(pi_sp_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
-        t64_hwtelemetry_flush(pi_sp_ok);
+            overlap_ok ? 1 : 0);
+        debugf(overlap_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
+        t64_hwtelemetry_flush(overlap_ok);
 #endif
     }
     t64_terminal_idle_loop();
@@ -3067,6 +3298,7 @@ int main(void)
     benchmark_rsp_dma();
     benchmark_rdram_contention();
     benchmark_pi_sp_contention();
+    benchmark_cpu_pi_contention();
     benchmark_cpu_f32_matvec();
     benchmark_rsp_matvec();
     benchmark_cpu_i8_dot();

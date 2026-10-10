@@ -296,6 +296,85 @@ def schema16_payload(
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def schema16_revision3_payload(
+    *,
+    fail_guard: bool = False,
+    missing_setup: bool = False,
+    bad_source: bool = False,
+    missing_samples: bool = False,
+) -> bytes:
+    source = 0x1010000 if not bad_source else 0x1010004
+    rows = [
+        "META,schema=16,kind=resource_overlap,overlap_revision=3,"
+        "ticks_per_second=46875000,rdram_bytes=8388608,compiler=16.2.0",
+        "STATUS,resource_overlap,passed",
+    ]
+    rows.append(
+        "PI_SP_CONTENTION_SETUP,"
+        f"source={source:08x},source_offset=57344,"
+        "source_window_remaining=65536,buffer_alignment=0"
+    )
+    if not missing_setup:
+        rows.append(
+            "CPU_PI_CONTENTION_SETUP,"
+            f"source={source:08x},source_offset=57344,"
+            "source_window_remaining=1048576,buffer_alignment=0,levels=9,samples=3"
+        )
+    rows.extend("CPU_RSP_OVERLAP,0,1,1,1,1,2" for _ in range(3))
+    rows.extend(
+        "RDRAM_CONTENTION,mode=cpu_only,working_set_bytes=4096"
+        for _ in range(45)
+    )
+    for level, (pi_bytes, rsp_repeats) in enumerate(((4096, 8), (16384, 32))):
+        sp_bytes = rsp_repeats * 16 * 32
+        for sample in range(5):
+            rows.append(
+                "PI_SP_CONTENTION,mode=pi_only,"
+                f"level={level},pi_bytes={pi_bytes},rsp_repeats={rsp_repeats},"
+                f"sp_bytes={sp_bytes},sample={sample},pi_ticks=10,wall_ticks=10,"
+                f"signature=12345678,guard_ok=1,source={source:08x}"
+            )
+            rows.append(
+                "PI_SP_CONTENTION,mode=sp_dma_only,"
+                f"level={level},pi_bytes={pi_bytes},rsp_repeats={rsp_repeats},"
+                f"sp_bytes={sp_bytes},sample={sample},sp_ticks=7,wall_ticks=7"
+            )
+            rows.append(
+                "PI_SP_CONTENTION,mode=pi_plus_sp_dma,"
+                f"level={level},pi_bytes={pi_bytes},rsp_repeats={rsp_repeats},"
+                f"sp_bytes={sp_bytes},sample={sample},sp_drain_ticks=6,"
+                "pi_tail_wait_ticks=4,wall_ticks=10,signature=12345678,"
+                f"guard_ok=1,source={source:08x}"
+            )
+    row_index = 0
+    num_levels = 8 if missing_samples else 9
+    for level in range(num_levels):
+        pi_bytes = (16 * 1024) if (level % 3 == 0) else ((64 * 1024) if (level % 3 == 1) else (256 * 1024))
+        for sample in range(3):
+            guard = 0 if fail_guard and row_index == 0 else 1
+            rows.append(
+                "CPU_PI_CONTENTION,mode=cpu_only,"
+                f"level={level},cpu_workload=alu,cpu_feature_kind=iter,cpu_feature_value=5000,"
+                f"pi_bytes={pi_bytes},sample={sample},cpu_ticks=1000,wall_ticks=1000"
+            )
+            rows.append(
+                "CPU_PI_CONTENTION,mode=pi_only,"
+                f"level={level},cpu_workload=alu,cpu_feature_kind=iter,cpu_feature_value=5000,"
+                f"pi_bytes={pi_bytes},sample={sample},pi_ticks=2000,wall_ticks=2000,"
+                f"signature=12345678,guard_ok={guard},source={source:08x}"
+            )
+            rows.append(
+                "CPU_PI_CONTENTION,mode=cpu_plus_pi,"
+                f"level={level},cpu_workload=alu,cpu_feature_kind=iter,cpu_feature_value=5000,"
+                f"pi_bytes={pi_bytes},sample={sample},cpu_ticks=1000,pi_ticks=2000,"
+                f"pi_tail_wait_ticks=1000,wall_ticks=2000,signature=12345678,"
+                f"guard_ok=1,source={source:08x}"
+            )
+            row_index += 1
+    rows.extend(("T64BENCH,RESOURCE_OVERLAP_DONE,1", "T64BENCH,DONE"))
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
 def schema18_pi_research_payload(*, fail_case: bool = False) -> bytes:
     rows = [
         "META,schema=18,kind=pi_research,research_revision=1,"
@@ -718,6 +797,30 @@ class CostPrimitiveExtractorTests(unittest.TestCase):
     def test_schema16_revision2_rejects_unsafe_source(self):
         with self.assertRaisesRegex(ValueError, "64 KiB-window safe"):
             EXTRACTOR.parse_payload(schema16_payload(bad_source=True), EXTRACTOR.DONE)
+
+    def test_schema16_revision3_overlap_validates(self):
+        text, schema = EXTRACTOR.parse_payload(schema16_revision3_payload(), EXTRACTOR.DONE)
+        self.assertEqual(schema, 16)
+        self.assertEqual(text.count("PI_SP_CONTENTION,mode="), 30)
+        self.assertEqual(text.count("CPU_PI_CONTENTION,mode="), 81)
+
+    def test_schema16_revision3_rejects_missing_samples(self):
+        with self.assertRaisesRegex(ValueError, "81 CPU/PI contention samples"):
+            EXTRACTOR.parse_payload(
+                schema16_revision3_payload(missing_samples=True), EXTRACTOR.DONE
+            )
+
+    def test_schema16_revision3_rejects_guard_failure(self):
+        with self.assertRaisesRegex(ValueError, "failing CPU/PI destination guards"):
+            EXTRACTOR.parse_payload(
+                schema16_revision3_payload(fail_guard=True), EXTRACTOR.DONE
+            )
+
+    def test_schema16_revision3_requires_setup_row(self):
+        with self.assertRaisesRegex(ValueError, "CPU_PI_CONTENTION_SETUP"):
+            EXTRACTOR.parse_payload(
+                schema16_revision3_payload(missing_setup=True), EXTRACTOR.DONE
+            )
 
     def test_complete_cost_primitive_payload_validates(self):
         text, schema = EXTRACTOR.parse_payload(

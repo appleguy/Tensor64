@@ -923,6 +923,30 @@ class SchedulerTests(unittest.TestCase):
         )
         self.assertNotIn("duration_multiplier_estimate", pair)
 
+    def test_cpu_pi_serialize_when_overlap_is_near_zero(self):
+        def record(mode, measurements):
+            return {
+                "tag": "CPU_PI_CONTENTION",
+                "source_kind": "physical",
+                "capture_provenance": {"capture_state": "complete"},
+                "raw_fields": {"mode": mode, "level": "0"},
+                "measurements": measurements,
+            }
+
+        summary = summarize_contention_evidence([
+            record("cpu_only", {"cpu_compute_observed_ticks": 1000}),
+            record("pi_only", {"pi_issue_to_observed_completion_ticks": 2000}),
+            record("cpu_plus_pi", {
+                "cpu_compute_observed_ticks": 1000,
+                "pi_issue_to_observed_completion_ticks": 2000,
+                "wall_ticks": 2980,  # overlap = 1000 + 2000 - 2980 = 20 ticks <= 5% of 1000
+            }),
+        ])
+        pair = summary["scheduler_pair_models"]["pairs"]["cpu|pi_dma"]
+        self.assertEqual(pair["evidence_status"], "physical_measured")
+        self.assertEqual(pair["policy"], "physical_serialize")
+        self.assertEqual(pair["max_overlap_fraction_of_shorter"], {"numerator": 1, "denominator": 50})
+
     def test_contention_summary_pairs_complete_physical_levels_without_applying_policy(self):
         def record(tag, mode, measurements, *, level=1):
             return {
@@ -1051,6 +1075,42 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(artifact["profile_binding_status"], "not_established")
         self.assertEqual(artifact["observations"], [])
         self.assertEqual(artifact["excluded_evidence"]["tag_counts"], {"LAYER_ARCHETYPE": 2})
+
+    def test_normalize_and_fit_contention_pipeline(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "normalize_u08_contention",
+            ROOT / "scripts/normalize_u08_contention.py",
+        )
+        norm_mod = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(norm_mod)
+
+        capture_dir = (
+            ROOT / "benchmarks/n64/results/physical-sc64/20261009-223727--0700-u08-contention"
+        )
+        if not capture_dir.is_dir():
+            self.skipTest("Historical U08 capture directory not found")
+
+        with tempfile.TemporaryDirectory() as tempdir:
+            temp_root = Path(tempdir)
+            norm_out = temp_root / "test-normalized.jsonl"
+            policy_out = temp_root / "test-policy.json"
+
+            artifact = norm_mod.normalize_and_fit_contention(
+                capture_dir,
+                normalized_output=norm_out,
+                policy_output=policy_out,
+            )
+
+            self.assertEqual(artifact["total_records"], 83)
+            self.assertEqual(artifact["summary"]["rdram_levels_count"], 3)
+            self.assertEqual(artifact["summary"]["pi_sp_levels_count"], 2)
+            pairs = artifact["scheduler_pair_models"]["pairs"]
+            self.assertEqual(pairs["pi_dma|sp_dma"]["policy"], "physical_concurrent_slowdown")
+            self.assertEqual(pairs["cpu|sp_dma"]["policy"], "physical_serialize")
+            self.assertTrue(norm_out.is_file())
+            self.assertTrue(policy_out.is_file())
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@ RECORD_TAGS = {
     "PI_SOURCE_DECODE64K",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_CONSTRAINT_REFERENCE", "PI_FRONTIER_CONSTRAINT_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_NO_BENEFIT", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
-    "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION_SETUP", "PI_SP_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
+    "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION_SETUP", "PI_SP_CONTENTION", "CPU_PI_CONTENTION_SETUP", "CPU_PI_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
 }
 
 COST_PRIMITIVE_SEMANTICS = {
@@ -246,6 +246,11 @@ def parse_payload(payload: bytes, marker: int):
     pi_sp_guard_failures = 0
     pi_sp_sources = set()
     pi_sp_setup_rows = []
+    cpu_pi_contention_cases = 0
+    cpu_pi_guard_rows = 0
+    cpu_pi_guard_failures = 0
+    cpu_pi_sources = set()
+    cpu_pi_setup_rows = []
     overlap_revision = 1
     cost_primitive_samples = {kind: [] for kind in COST_PRIMITIVE_SEMANTICS}
     cost_primitive_revision = None
@@ -303,7 +308,7 @@ def parse_payload(payload: bytes, marker: int):
                         raise ValueError(
                             f"invalid META overlap_revision at line {line_number}"
                         ) from exc
-                    if overlap_revision not in {1, 2}:
+                    if overlap_revision not in {1, 2, 3}:
                         raise ValueError(
                             f"unsupported schema-16 overlap revision {overlap_revision}"
                         )
@@ -524,6 +529,41 @@ def parse_payload(payload: bytes, marker: int):
                     except ValueError as exc:
                         raise ValueError(
                             f"invalid PI/SP source at line {line_number}"
+                        ) from exc
+        elif tag == "CPU_PI_CONTENTION_SETUP":
+            attributes = {}
+            for field in fields[1:]:
+                key, separator, value = field.partition("=")
+                if not separator or not key or key in attributes:
+                    raise ValueError(
+                        f"invalid CPU_PI_CONTENTION_SETUP field at line {line_number}: {field!r}"
+                    )
+                attributes[key] = value
+            cpu_pi_setup_rows.append((line_number, attributes))
+        elif tag == "CPU_PI_CONTENTION" and "mode=" in row:
+            cpu_pi_contention_cases += 1
+            attributes = {}
+            for field in fields[1:]:
+                key, separator, value = field.partition("=")
+                if separator and key:
+                    attributes[key] = value
+            if attributes.get("mode") in {"pi_only", "cpu_plus_pi"}:
+                if "guard_ok" in attributes:
+                    cpu_pi_guard_rows += 1
+                    try:
+                        guard_ok = int(attributes["guard_ok"], 0)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"invalid CPU/PI guard_ok at line {line_number}"
+                        ) from exc
+                    if guard_ok != 1:
+                        cpu_pi_guard_failures += 1
+                if "source" in attributes:
+                    try:
+                        cpu_pi_sources.add(int(attributes["source"], 16))
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"invalid CPU/PI source at line {line_number}"
                         ) from exc
         elif tag == "PI_BLOCK" and len(fields) >= 3 and fields[1] != "ERROR":
             block_cases += 1
@@ -1072,6 +1112,48 @@ def parse_payload(payload: bytes, marker: int):
                 if pi_sp_sources != {setup_source}:
                     raise ValueError(
                         "schema-16 revision-2 PI/SP rows do not match the setup source"
+                    )
+            if overlap_revision >= 3:
+                if cpu_pi_contention_cases != 81:
+                    raise ValueError(
+                        "complete schema-16 revision-3 capture requires exactly 81 "
+                        f"CPU/PI contention samples; found {cpu_pi_contention_cases}"
+                    )
+                if len(cpu_pi_setup_rows) != 1:
+                    raise ValueError(
+                        "complete schema-16 revision-3 capture requires exactly one "
+                        f"CPU_PI_CONTENTION_SETUP row; found {len(cpu_pi_setup_rows)}"
+                    )
+                setup_line, setup = cpu_pi_setup_rows[0]
+                try:
+                    setup_source = int(setup["source"], 16)
+                    source_window_remaining = int(setup["source_window_remaining"], 0)
+                    buffer_alignment = int(setup["buffer_alignment"], 0)
+                except (KeyError, ValueError) as exc:
+                    raise ValueError(
+                        f"invalid CPU_PI_CONTENTION_SETUP at line {setup_line}"
+                    ) from exc
+                if (setup_source & 0xFFFF) != 0 or source_window_remaining < 262144:
+                    raise ValueError(
+                        "schema-16 revision-3 CPU/PI source is not 64 KiB-window safe"
+                    )
+                if buffer_alignment != 0:
+                    raise ValueError(
+                        "schema-16 revision-3 CPU/PI destination is not 8-byte aligned"
+                    )
+                if cpu_pi_guard_rows != 54:
+                    raise ValueError(
+                        "complete schema-16 revision-3 capture requires 54 guarded "
+                        f"PI-active rows; found {cpu_pi_guard_rows}"
+                    )
+                if cpu_pi_guard_failures:
+                    raise ValueError(
+                        "complete schema-16 revision-3 capture contains failing "
+                        "CPU/PI destination guards"
+                    )
+                if cpu_pi_sources != {setup_source}:
+                    raise ValueError(
+                        "schema-16 revision-3 CPU/PI rows do not match the setup source"
                     )
             bench_events = {
                 (fields[1], fields[2]) for fields in

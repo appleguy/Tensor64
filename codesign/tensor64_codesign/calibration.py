@@ -624,6 +624,18 @@ def _pairwise_contention_models(
                     "pi_dma": _ratio_pair(pi_upper.numerator, pi_upper.denominator),
                 },
             }
+        elif max(map(_ratio_fraction, cpu_pi_overlap)) <= Fraction(1, 20):
+            max_overlap = max(map(_ratio_fraction, cpu_pi_overlap))
+            models["cpu|pi_dma"] = {
+                "resources": ["cpu", "pi_dma"],
+                "evidence_status": "physical_measured",
+                "policy": "physical_serialize",
+                "level_count": len(cpu_pi_levels),
+                "overlap_fraction_of_shorter_by_level": cpu_pi_overlap,
+                "max_overlap_fraction_of_shorter": _ratio_pair(
+                    max_overlap.numerator, max_overlap.denominator
+                ),
+            }
         else:
             models["cpu|pi_dma"] = {
                 "resources": ["cpu", "pi_dma"],
