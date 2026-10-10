@@ -111,7 +111,7 @@ def check_diagnostics(data_dir: Path, checkpoint_path: Path):
     print("\n--- (d) Model Generation & SimN64 Non-zero Delta ---")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if checkpoint_path.exists():
-        ckpt = torch.load(checkpoint_path, map_location=device)
+        ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
         model = T64Q1LMHeadModel(ckpt.get("config", T64Q1Config(vocab_size=len(tokenizer))))
         model.load_state_dict(ckpt["model"])
         model.to(device).eval()
