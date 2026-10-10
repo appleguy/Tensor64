@@ -68,5 +68,5 @@ def investigate(data_dir: Path, checkpoint_path: Path):
 
 if __name__ == "__main__":
     data_dir = Path("T:/z-scratch/t64q1/data")
-    ckpt_path = Path("T:/z-scratch/t64q1/checkpoints/checkpoint_pilot.pt")
+    ckpt_path = Path("T:/z-scratch/t64q1/checkpoints/checkpoint_latest.pt")
     investigate(data_dir, ckpt_path)
