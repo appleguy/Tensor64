@@ -1,0 +1,21 @@
+{
+  "blocking_checks_before_launch": [
+    "Hash every train/validation .bin and tokenizer artifact on each host",
+    "Hash persona train corpus; do not rely on seed if generation differs",
+    "Confirm model forward consumes no sampler RNG",
+    "Freeze trainer git commit and CUDA/torch versions",
+    "Freeze evaluation IDs and scoring implementation",
+    "Verify resume restores sampler and optimizer state",
+    "Do not overlap active training or modify existing queues"
+  ],
+  "candidate_count": 6,
+  "matched_training_dimensions": {
+    "batch_size": 32,
+    "seed": 1996,
+    "seq_len": 256,
+    "steps": 10000,
+    "tokens": 81920000
+  },
+  "sampler_assumption": "MixtureSampler uses independent NumPy default_rng(seed); model init uses torch.manual_seed(seed); identical source memmaps, persona corpus and trainer version are REQUIRED but not verified here",
+  "status": "STATIC_PROTOCOL_AUDIT_ONLY"
+}
