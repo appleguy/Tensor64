@@ -8,6 +8,11 @@ Lane M (Models & Quality). Code: `experiments/t64_quality/t64cs_hybrid.py`,
 - **Run:** `T:\z-scratch\t64q1\runs\t64cs_hybrid_50k_20261011` on WRX80, launched 2026-10-11 ~09:05 PDT
   via `T:\z-scratch\t64q1\run_t64cs_50k.cmd` (detached, `wmic process call create`).
   Log: `T:\z-scratch\t64q1\runs\t64cs_hybrid_50k_20261011.log`. ~58k tok/s, 10.9 GB peak, ETA ~11:20 PDT.
+- **Queued matched ablations** (`experiments/t64_quality/run_t64cs_ablations.cmd`, waits for
+  "Training complete" in the main log, then runs sequentially, same data/steps/seed):
+  `t64cs_ablate_noengram_50k_20261011` (85.7M params) and
+  `t64cs_ablate_recurrent_only_50k_20261011` (15.48M; no MoE/engram, shared FFN 1408 = 10k-sweep
+  Recurrent-4L-Loop3). ~2 h each.
 - **Status poll:** `ssh wrx80 "type T:\z-scratch\t64q1\runs\t64cs_hybrid_50k_20261011\progress.json"`.
 - **Resume after interruption:** rerun the same `.cmd`; the trainer resumes from `latest.pt`
   (model, optimizer, sampler RNG) unless `--no-resume` is passed.
