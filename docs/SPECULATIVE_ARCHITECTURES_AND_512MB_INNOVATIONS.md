@@ -91,18 +91,23 @@ graph TD
     * 16 Experts/layer: $136.7\text{M parameters}$ in $56.4\text{ MB}$ (standard 64 MB flat ROM).
     * 128 Experts/layer: **$1.018\text{ BILLION parameters}$** in $492.7\text{ MB}$ (SummerCart64 banked).
 
-### Family 3: Engram Knowledge Retrieval & Speculative Drafting
+### Family 3: Engram Knowledge Retrieval on MicroSD (LEADING THEORY / PRIMARY P0)
 
-- **Non-Parametric Cartridge Knowledge Table**:
-  - Store $480,000$ factual/entity embedding vectors ($M=480,000$, $d=512$, INT4 packed: $480\text{ MB}$).
-  - RDRAM holds a compact centroid index ($128\text{ KiB}$).
-  - At intermediate layers (Layer 3 and Layer 7), hidden state queries the centroid index.
-  - A non-blocking PI DMA fetches the exact $4\text{ KiB}$ engram slice ($0.34\text{ ms}$, 16,000 ticks) into a double-buffered staging slot.
-  - **Bus Cost:** Only $8\text{ KiB}$ streamed per token! $100\%$ hidden behind RSP layer compute.
-- **ROM Speculative N-Gram Draft Bank**:
-  - Cartridge stores a 32–64 MB compressed n-gram transition trie generated from training corpora.
-  - While the neural decoder generates token $t$, the CPU queries the ROM draft bank via non-blocking DMA to fetch candidate tokens $t+1, t+2$.
-  - In speculative decoding passes, the RSP verifies all 3 tokens in a single parallel GEMV pass ($K=3$ batch), yielding up to **$2.5\times$ effective throughput**.
+> [!IMPORTANT]
+> **Leading Architectural Theory:** Formally designated as the project's primary architecture in [`docs/LEADING_THEORY_ENGRAM_SDCARD_ARCHITECTURE.md`](file:///Volumes/NVM/AI%20Coding%20Projects/Tensor64/docs/LEADING_THEORY_ENGRAM_SDCARD_ARCHITECTURE.md).
+> Decouples the **parametric neural reasoning core** (held on 64 MiB Cartridge SDRAM) from the **vast non-parametric factual knowledge bank** (held on 512 MB – 16 GB MicroSD).
+
+- **Two-Tier Storage Separation**:
+  - **Cartridge SDRAM (64 MiB):** Holds the active neural backbone weights (10M–24M parameters in INT4), streamed over the 11.68 MB/s PI bus into RDRAM double-buffers at the 1.0–2.0 tok/s target.
+  - **MicroSD Card (512 MB to 16 GB):** Holds millions of frozen, pre-computed $n$-gram associative memory vectors ("engrams"), accessed via 50 MHz 4-bit SDIO single-sector transfers.
+- **Zero-Stall Token $n$-Gram Overlap**:
+  - Because Engram addressing uses token $n$-gram hashes ($g_t = (x_{t-1}, x_t)$), the physical SD card sector LBA is known at **cycle 0 of step $t$**, immediately after the previous token is chosen.
+  - The CPU dispatches a non-blocking `CMD_ID_SD_READ` into a dedicated Cartridge SDRAM staging buffer.
+  - The SD card read takes $\approx 300\ \mu\text{s}$ ($0.06\%$ of a 500 ms step budget), executing in parallel while the CPU and RSP compute Layer 0 and Layer 1.
+  - At the fusion layer (Layer 2 or 3), an instant $44\ \mu\text{s}$ PI DMA transfers the 512-byte engram vector into RDRAM for gated residual fusion ($h'_t = h_t + g_t \odot W_V e_t$).
+  - **Zero latency stall on the critical path.**
+- **Capacity Scaling:**
+  - A 512 MB MicroSD slice holds **8,388,608 unique 64-byte knowledge vectors**—over **$100\times$ more factual capacity** than could ever fit into parametric weights alone!
 
 ### Family 4: Looped Recurrent Core with Dynamic Adapters
 
