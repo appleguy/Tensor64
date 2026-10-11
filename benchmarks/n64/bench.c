@@ -57,6 +57,7 @@
 #include "rdram_integrated_probe.h"
 #include "pi_calibration.h"
 #include "u23_q1_probe.h"
+#include "ternary_rsp_probe.h"
 #include "t64_q1_decoder.h"
 #if T64_SC64_DEV_RELAUNCH
 #include "sc64aux.h"
@@ -102,6 +103,9 @@
 #endif
 #ifndef T64_MODEL_U23_Q1_PROBE
 #define T64_MODEL_U23_Q1_PROBE 0
+#endif
+#ifndef T64_MODEL_TERNARY_RSP_PROBE
+#define T64_MODEL_TERNARY_RSP_PROBE 0
 #endif
 #ifndef T64_MODEL_PI_CALIBRATION
 #define T64_MODEL_PI_CALIBRATION 0
@@ -3172,6 +3176,14 @@ int main(void)
     t64_hwtelemetry_logf("T64BENCH,RDRAM_TUNING_DONE,%d\n", rdram_ok);
     debugf(rdram_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(rdram_ok);
+    t64_terminal_idle_loop();
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_TERNARY_RSP_PROBE
+    t64_hwtelemetry_show_status("RSP Packed Ternary Decode", 0, 0);
+    rspq_init();
+    t64_ternary_rsp_init();
+    bool ternary_ok = t64_ternary_rsp_probe_run();
+    t64_hwtelemetry_logf("T64BENCH,TERNARY_RSP_PROBE_DONE,%d\n", ternary_ok);
+    t64_hwtelemetry_flush(ternary_ok);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_U23_Q1_PROBE
     t64_hwtelemetry_show_status("U23-Q1 Streamed Layer Probe", 0, 0);

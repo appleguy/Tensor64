@@ -77,7 +77,7 @@ RECORD_TAGS = {
     "PI_SOURCE_DECODE64K",
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_CONSTRAINT_REFERENCE", "PI_FRONTIER_CONSTRAINT_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_NO_BENEFIT", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
-    "SP_DMA", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION_SETUP", "PI_SP_CONTENTION", "CPU_PI_CONTENTION_SETUP", "CPU_PI_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
+    "SP_DMA", "TERNARY_RSP", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION_SETUP", "PI_SP_CONTENTION", "CPU_PI_CONTENTION_SETUP", "CPU_PI_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
 }
 
 COST_PRIMITIVE_SEMANTICS = {
@@ -369,7 +369,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -1720,6 +1720,50 @@ def parse_payload(payload: bytes, marker: int):
                 raise ValueError(
                     "complete schema-18 capture lacks T64BENCH,PI_RESEARCH_DONE,1"
                 )
+        elif schema == 20:
+            required = {("ternary_rsp", "passed")}
+            if required - statuses:
+                raise ValueError("complete schema-20 capture lacks passing ternary_rsp status")
+            if ("TERNARY_RSP_PROBE_DONE", "1") not in bench_events:
+                raise ValueError("complete schema-20 capture lacks successful terminal event")
+            expected = {
+                (mode, sample)
+                for mode in ("base3_5trit", "bit2_4weight")
+                for sample in range(5)
+            }
+            observed = set()
+            checksums = set()
+            cases = [row for row in rows if row.startswith("TERNARY_RSP,")]
+            if len(cases) != 10:
+                raise ValueError(f"complete schema-20 requires 10 rows, found {len(cases)}")
+            for n, row in enumerate(cases, start=1):
+                attrs = _cost_row_attributes(row.split(",")[1:], n)
+                try:
+                    mode = attrs["mode"]
+                    sample = int(attrs["sample"])
+                    packed_bytes = int(attrs["packed_bytes"])
+                    preload = int(attrs["preload_ticks"])
+                    control = int(attrs["empty_command_ticks"])
+                    compute = int(attrs["compute_ticks_128"])
+                    errors = int(attrs["mismatches"])
+                    checksum = int(attrs["weighted_checksum"])
+                    row_count = int(attrs["rows"])
+                    k = int(attrs["k"])
+                except (ValueError, KeyError) as exc:
+                    raise ValueError("invalid schema-20 row numeric field") from exc
+                key = (mode, sample)
+                if key not in expected or key in observed:
+                    raise ValueError(f"unexpected or repeated schema-20 row {key}")
+                if packed_bytes != (64 if mode == "base3_5trit" else 80):
+                    raise ValueError("schema-20 row packed-byte mismatch")
+                if row_count != 8 or k != 40 or preload <= 0 or control <= 0:
+                    raise ValueError("schema-20 row shape/preload/control invalid")
+                if compute <= control or errors != 0:
+                    raise ValueError("schema-20 row compute or oracle failed")
+                checksums.add(checksum)
+                observed.add(key)
+            if observed != expected or checksums != {573}:
+                raise ValueError("schema-20 rows incomplete or weighted checksums disagree")
         elif schema == 19:
             required = {("count_calibration_control", "ready")}
             missing = sorted(required - statuses)
