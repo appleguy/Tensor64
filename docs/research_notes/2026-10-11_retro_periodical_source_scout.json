@@ -1,0 +1,209 @@
+{
+  "as_of": "2026-10-11",
+  "limitations": [
+    "Catalog files and OCR byte sizes are metadata; no download or OCR quality verification by this script.",
+    "Publication wide issue counts are NOT the number of issues before September 2002.",
+    "Public reading/scanning/preservation does not automatically authorize AI training or redistributing copyrighted text.",
+    "Non-allowed categories should not be bypassed.",
+    "Full source texts, session cookies and private archive IDs belong in user private workspace only."
+  ],
+  "nintendo_power_local_selection": {
+    "issues_flagged_weak_text": 7,
+    "missing_issue_numbers": [
+      13,
+      15,
+      17,
+      19
+    ],
+    "publication_rights": "copyright_review; private research collection does not itself grant model-training rights",
+    "scope": "Nintendo Power 1-160 through 2002-09",
+    "selected_issue_records": 156,
+    "selected_with_listed_ocr": 156,
+    "selection_coverage_fraction": 0.975,
+    "target_issues": 160,
+    "total_listed_ocr_bytes": 33966257
+  },
+  "owner_scope": "User-directed private research; retain source rights and repository nonredistribution checks",
+  "persona_cutoff": "2002-09-30",
+  "public_source_registry": [
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "285 preserved files; only issues 1-160 fit Sep 2002 cutoff",
+      "catalog_scope": "all_285_issues",
+      "id": "nintendo_power",
+      "priority": 1,
+      "rights": "research_review_only",
+      "source": "https://www.retromags.com/files/category/97-nintendo-power/",
+      "title": "Nintendo Power",
+      "why": "Native N64 and Nintendo guides, era dialogue, game secrets"
+    },
+    {
+      "acquisition": "publisher_archive_public_pdf",
+      "catalog_note": "Museum lists PDFs for complete run, including era cutoff",
+      "catalog_scope": "1981_2006_run",
+      "id": "computer_gaming_world",
+      "priority": 2,
+      "rights": "copyright_review",
+      "source": "https://www.cgwmuseum.org/galleries/index.php?id=500&pub=0&year=0",
+      "title": "Computer Gaming World",
+      "why": "PC game reviews, DOS/Windows performance, 1990s prose"
+    },
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "148 preserved plus 2 rescan needed across all years",
+      "catalog_scope": "150_issue_records",
+      "id": "tips_and_tricks",
+      "priority": 2,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/magazines/usa/tips-and-tricks/",
+      "title": "Tips & Tricks",
+      "why": "Console cheat codes and walkthroughs"
+    },
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "Preservation not limited to 2002; enforce cutoff",
+      "catalog_scope": "263_download_files",
+      "id": "electronic_gaming_monthly",
+      "priority": 2,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/files/category/99-electronic-gaming-monthly/",
+      "title": "Electronic Gaming Monthly",
+      "why": "Reviews, game culture, multi-writer style and 1996-2002 conversation"
+    },
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "Preserved file catalog all years, not era-filtered",
+      "catalog_scope": "269_download_files",
+      "id": "gamepro",
+      "priority": 2,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/files/category/100-gamepro/",
+      "title": "GamePro",
+      "why": "Play tips, lighthearted console persona, Nintendo + competitors"
+    },
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "56 preserved, later NextGen title includes 29 separate catalog issues",
+      "catalog_scope": "56_pre_rename_issues",
+      "id": "next_generation",
+      "priority": 2,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/magazines/usa/next-generation/",
+      "title": "Next Generation / NextGen",
+      "why": "Industry and technical editorial tone, strategic commentary"
+    },
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "28 preserved, 1 rescan needed",
+      "catalog_scope": "29_issues",
+      "id": "nextgen",
+      "priority": 3,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/magazines/usa/nextgen/",
+      "title": "NextGen",
+      "why": "1999-2001 technical gaming and industry discussions"
+    },
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "7 download files for 1987-88",
+      "catalog_scope": "seven_issues",
+      "id": "nintendo_fun_club",
+      "priority": 3,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/files/category/120-nintendo-fun-club-newsletter/",
+      "title": "Nintendo Fun Club News",
+      "why": "Original Nintendo period language preceding Nintendo Power"
+    },
+    {
+      "acquisition": "public_catalog_manual_file_access",
+      "catalog_note": "Catalog issue list; numbers are not verified by this scout",
+      "catalog_scope": "selected_1996_1998",
+      "id": "ultra_game_players",
+      "priority": 3,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/magazines/usa/ultra-game-players/",
+      "title": "Ultra Game Players",
+      "why": "N64-centric enthusiastic gamer voice"
+    },
+    {
+      "acquisition": "catalog_only_for_disallowed",
+      "catalog_note": "Mixed missing/preserved/not allowed statuses; respect restrictions",
+      "catalog_scope": "412_issues",
+      "id": "pc_gamer_us",
+      "priority": 3,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/magazines/usa/pc-gamer/",
+      "title": "PC Gamer US",
+      "why": "PC/DOS/Windows gaming know-how"
+    },
+    {
+      "acquisition": "secondary_preservation_search",
+      "catalog_note": "Only 2 preserved and 5 scanning in this catalog, most missing",
+      "catalog_scope": "59_issues",
+      "id": "n64_magazine_uk",
+      "priority": 3,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/magazines/uk/n64/",
+      "title": "N64 Magazine (UK)",
+      "why": "N64-specific British journalistic voice and strategy"
+    },
+    {
+      "acquisition": "permission_first",
+      "catalog_note": "Many not allowed; do not seek bypass copies",
+      "catalog_scope": "421_issues",
+      "id": "edge_uk",
+      "priority": 4,
+      "rights": "restricted_or_review",
+      "source": "https://www.retromags.com/magazines/uk/edge/",
+      "title": "Edge UK",
+      "why": "Analytical games writing"
+    },
+    {
+      "acquisition": "catalog_only",
+      "catalog_note": "24 missing on Retromags; seek rights-holder/preservation assistance",
+      "catalog_scope": "24_issues",
+      "id": "mean_machines_uk",
+      "priority": 4,
+      "rights": "copyright_review",
+      "source": "https://www.retromags.com/magazines/uk/mean-machines/",
+      "title": "Mean Machines UK",
+      "why": "Early console audience and 1990s voice"
+    }
+  ],
+  "research_portals": [
+    {
+      "bulk_download": "not_assumed",
+      "id": "vghf",
+      "name": "Video Game History Foundation Digital Archive",
+      "policy": "research_private_study_default",
+      "scope": "Full-text magazine search and library collection",
+      "url": "https://archive.gamehistory.org/"
+    },
+    {
+      "bulk_download": "not_assumed",
+      "id": "hit_save",
+      "name": "Hit Save! Nintendo Power collection",
+      "policy": "copyright_review",
+      "scope": "Independent issue list and preservation record",
+      "url": "https://archive.hitsave.org/nintendo-power"
+    },
+    {
+      "bulk_download": "not_assumed",
+      "id": "cgw_museum",
+      "name": "Computer Gaming World Museum",
+      "policy": "rights_review",
+      "scope": "Original public PDF magazine issues",
+      "url": "https://www.cgwmuseum.org/"
+    },
+    {
+      "bulk_download": "not_assumed",
+      "id": "reetroz",
+      "name": "Reetroz read-only magazine viewer",
+      "policy": "browser_reading_only",
+      "scope": "Visual browser-accessible discovery across 115 titles",
+      "url": "https://reetroz.com/"
+    }
+  ],
+  "schema_version": "t64-retro-periodical-source-scout-v1",
+  "steering_default": "Complete Nintendo Power OCR availability and four missing issues first; broaden CGW, EGM, GamePro, Tips & Tricks and Next Generation in parallel via metadata-only catalogs."
+}

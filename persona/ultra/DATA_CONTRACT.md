@@ -8,6 +8,7 @@ All files are UTF-8 JSON Lines under `persona/ultra/`. Run
 | Path | Producer | Content |
 | :--- | :--- | :--- |
 | `topics.jsonl` | Phase A | Topic registry with train/eval split |
+| `eval/ultra_female_style_eval_120_v1.jsonl` | Owner persona style | 120 frozen, prompt-only female voice/age/charm/technical tests; not in SFT |
 | `eval/ultra_eval_single.jsonl` | Phase A | ~400 single-turn prompts with gold answers and rubrics |
 | `eval/ultra_eval_mc.jsonl` | Phase A | ~300 four-option multiple-choice fact questions |
 | `eval/ultra_eval_sessions.jsonl` | Phase A | ~60 long sessions (8-20 turns) with memory probes |

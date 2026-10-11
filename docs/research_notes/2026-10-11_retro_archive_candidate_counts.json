@@ -1,0 +1,65 @@
+{
+  "catalog_date": "2026-10-11",
+  "copyright": "Reading/catalog presence does not establish redistribution or ML training license.",
+  "limits": "Advancedsearch title results may contain duplicate item versions, other years, loose title matches, inaccessible scans, or non-issue items; these counts are candidate identifiers, NOT preserved issues or download-validated magazines.",
+  "research_scope": "Nintendo64/retro magazines published through September 2002",
+  "schema_version": "t64-retro-archive-discovery-v1",
+  "sources": {
+    "computer_gaming_world": {
+      "archive_item_candidates": 473,
+      "availability": "not_verified",
+      "identifiers_sampled": 60,
+      "search_title": "Computer Gaming World",
+      "status": "metadata_query_success"
+    },
+    "electronic_gaming_monthly": {
+      "archive_item_candidates": 431,
+      "availability": "not_verified",
+      "identifiers_sampled": 60,
+      "search_title": "Electronic Gaming Monthly",
+      "status": "metadata_query_success"
+    },
+    "gamepro": {
+      "archive_item_candidates": 306,
+      "availability": "not_verified",
+      "identifiers_sampled": 60,
+      "search_title": "GamePro",
+      "status": "metadata_query_success"
+    },
+    "n64_magazine_uk": {
+      "archive_item_candidates": 3,
+      "availability": "not_verified",
+      "identifiers_sampled": 3,
+      "search_title": "N64 Magazine",
+      "status": "metadata_query_success"
+    },
+    "next_generation": {
+      "archive_item_candidates": 3073,
+      "availability": "not_verified",
+      "identifiers_sampled": 60,
+      "search_title": "Next Generation",
+      "status": "metadata_query_success"
+    },
+    "pc_gamer": {
+      "archive_item_candidates": 168,
+      "availability": "not_verified",
+      "identifiers_sampled": 60,
+      "search_title": "PC Gamer",
+      "status": "metadata_query_success"
+    },
+    "tips_and_tricks": {
+      "archive_item_candidates": 297,
+      "availability": "not_verified",
+      "identifiers_sampled": 60,
+      "search_title": "Tips and Tricks",
+      "status": "metadata_query_success"
+    },
+    "ultra_game_players": {
+      "archive_item_candidates": 45,
+      "availability": "not_verified",
+      "identifiers_sampled": 45,
+      "search_title": "Ultra Game Players",
+      "status": "metadata_query_success"
+    }
+  }
+}

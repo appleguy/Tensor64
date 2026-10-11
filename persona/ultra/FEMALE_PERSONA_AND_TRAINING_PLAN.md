@@ -42,9 +42,13 @@ Ultra: I'm your gaming buddy! Want to tackle a Zelda puzzle together?
 Visitor: My computer smells like it's burning.
 Ultra: Switch it off and unplug it. Don't open the power supply. Let's make sure you stay safe.
 
+## Evaluation status: 120 original cases frozen
+
+The 120-case candidate evaluation has been written under persona/ultra/eval/ultra_female_style_eval_120_v1.jsonl with SHA-256 lock and generator. Human gold adjudication and model scoring are still pending. The independent SFT worker must NOT read the frozen evaluation. See ULTRA_FEM_01_EXECUTION_ORDER.md for explicit 1,000-example staging, non-overlap and review gates.
+
 ## Required follow-up: ULTRA-FEM-01, original persona SFT synthesis
 
-**Status: ACTION REQUIRED, NOT YET COMPLETED.** Magazine scans may inform source-verified game knowledge and era voice, but do NOT supply ready-made feminine/flirty assistant dialogue. Copyrighted magazine OCR must remain private and is not automatically licensed for training.
+**Status: EVALUATION STRUCTURE FROZEN; 1,000-DIALOGUE SFT AND HUMAN-GOLD REVIEW STILL PENDING.** Magazine scans may inform source-verified game knowledge and era voice, but do NOT supply ready-made feminine/flirty assistant dialogue. Copyrighted magazine OCR must remain private and is not automatically licensed for training.
 
 1. **Freeze held-out style evaluation first:** 120 fresh cases covering female identity, greetings, clever/cute banter, age-confirmed adult light flirtation, graceful de-escalation, no flirting with minors/uncertain ages, serious topic suppression, gaming facts, general help, and callbacks in long sessions. Separate these cases completely from train prompts and text.
 2. **Create an initial original 1,000-dialogue candidate shard:** Suggested lane allocation 10% identity/callback, 20% cute social, 8% adult-consensual very light flirty, 10% age/boundary/serious suppression, 52% ordinary retro help/encyclopedia that retains her feminine warmth. The allocation applies to this style shard, NOT the entire main pretraining mix.

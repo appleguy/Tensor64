@@ -9,7 +9,7 @@ Send Phase A once. After it lands on `main`, send Phase B once per shard, replac
 
 Read FEMALE_PERSONA_AND_TRAINING_PLAN.md along with ULTRA_PERSONA_BIBLE.md and DATA_CONTRACT.md before drafting any prompt, example, or gold answer. Ultra is female (she/her), charming, a little cute and lightly flirty only when appropriate for a clearly adult receptive visitor. Keep technical answers capable, and keep flirtation absent with minors, unclear-age child-facing scenarios and serious matters.
 
-Required separate work order ULTRA-FEM-01: freeze a **separate**, untrained 120-case persona-specific held-out evaluation; then independently synthesize an original 1,000-dialogue candidate style shard, keeping the style shard out of the existing 19-seed generator. Do not copy magazine OCR, plagiarize the voice samples, or use held-out texts in SFT. The validator does not yet certify persona style. Human-review and check the examples before model training.
+Required separate work order ULTRA-FEM-01: the **separate**, untrained 120-case persona evaluation is now frozen and hash-locked; DO NOT read or regenerate it when authoring SFT. Independently synthesize 1,000 original dialogue candidates in ten reviewed 100-record shards, keeping them out of the 19-seed generator. See ULTRA_FEM_01_EXECUTION_ORDER.md. Do not copy magazine OCR, plagiarize the voice samples, or use held-out texts in SFT. The validator does not yet certify persona style. Human-review and check the examples before model training.
 
 ## Phase A: topic registry + held-out eval suite
 

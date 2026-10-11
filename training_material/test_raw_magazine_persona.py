@@ -19,7 +19,7 @@ class PersonaOwnerRequirementTests(unittest.TestCase):
         self.assertIn("ULTRA-FEM-01",(ROOT/"persona/ultra/FEMALE_PERSONA_AND_TRAINING_PLAN.md").read_text())
     def test_style_plan_clear_training_gap(self):
         plan=(ROOT/"persona/ultra/FEMALE_PERSONA_AND_TRAINING_PLAN.md").read_text()
-        self.assertIn("NOT YET COMPLETED",plan)
+        self.assertIn("1,000-DIALOGUE SFT AND HUMAN-GOLD REVIEW STILL PENDING",plan)
         self.assertIn("held-out",plan)
         self.assertIn("minors",plan)
         self.assertIn("September 2002",plan)
