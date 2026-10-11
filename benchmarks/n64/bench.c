@@ -3002,7 +3002,9 @@ int main(void)
      */
     timer_init();
 #endif
+#if !(T64_MODEL_T64_Q1_DECODER && T64_Q1_HEADLESS)
     console_init();
+#endif
     bool usb_log = false;
 #if T64_SC64_DEV_RELAUNCH
     usb_log = debug_init_usblog();
@@ -3091,11 +3093,13 @@ int main(void)
     }
     t64_terminal_idle_loop();
 #endif
+#if !(T64_MODEL_T64_Q1_DECODER && T64_Q1_HEADLESS)
 #if T64_MODEL_INTERACTIVE_UI
     console_set_debug(false);
     console_set_render_mode(RENDER_MANUAL);
 #else
     console_set_debug(true);
+#endif
 #endif
     bool memory_expanded = is_memory_expanded();
     debugf("T64BENCH,START,libdragon=e356bf3,gcc=%s,emulog=%d,ticks_per_sec=%" PRIu32 ","
@@ -3195,7 +3199,14 @@ int main(void)
     t64_hwtelemetry_flush(u23_ok);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_T64_Q1_DECODER
+#if T64_Q1_HEADLESS
+    /* Telemetry is written to cartridge SRAM without expensive video buffers.
+     * Q1 is a fixed-prompt decoder benchmark, not an interactive UI target. */
+    t64_hwtelemetry_logf("STATUS,q1_headless,enabled\n");
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_CASE, 0, 0, 0);
+#else
     t64_hwtelemetry_show_status("T64-Q1 Inference Decoder", 0, 0);
+#endif
     rspq_init();
     gemv_i4v_init();
     bool q1_ok = t64_q1_decoder_run(memory_expanded);

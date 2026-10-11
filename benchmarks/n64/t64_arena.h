@@ -7,7 +7,7 @@
 
 /* 16 bytes is the VR4300 data-cache line and the PI DMA destination alignment. */
 #define T64_ARENA_CACHE_LINE 16u
-#define T64_ARENA_LOCAL_BYTES (512u * 1024u)
+#define T64_ARENA_LOCAL_BYTES (384u * 1024u)
 #define T64_ARENA_DEVICE1_BEGIN UINT32_C(0x80400000)
 #define T64_ARENA_DEVICE1_END   UINT32_C(0x807C0000)
 /* Reserve the upper 256 KiB for libdragon's top-down stack and safety margin. */

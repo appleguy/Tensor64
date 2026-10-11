@@ -131,13 +131,13 @@ def main() -> None:
 
     # Exact local-slice accounting, cache-line aligned.
     # Both KV arrays and two scale arrays are separate arena slices.
-    sizes = [128, 43008, 32768, 256, 32, 163840, 163840, 10240, 10240,
+    sizes = [128, 43008, 32768, 256, 32, 102400, 102400, 6400, 6400,
              2048, 2048, 2048, 2048, 5632, 2816, 88, 65536]
     cursor = 0
     for size in sizes:
         cursor = (cursor + 15) & ~15
         cursor += size
-    assert cursor <= 512 * 1024, cursor
+    assert cursor <= 384 * 1024, cursor
 
     print(f"PASS,pack_bytes={len(pack)},test_token_ids={len(token_ids)},"
           f"rom_matrices={LAYERS * 7},lm_slabs=8,local_slice_bytes={cursor},"

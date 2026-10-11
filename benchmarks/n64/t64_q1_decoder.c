@@ -27,7 +27,7 @@ extern void *sbrk(int);
 #define Q1_KV_HEADS 2u
 #define Q1_HEAD_DIM 64u
 #define Q1_FFN_HIDDEN 1408u
-#define Q1_MAX_CTX 128u
+#define Q1_MAX_CTX 80u
 #define Q1_PACK_RESIDENT_LAYERS 2u
 #define Q1_EMB_CODE_BYTES 2097152u
 #define Q1_EMB_META_BYTES 32768u
@@ -1006,6 +1006,10 @@ bool t64_q1_decoder_run(bool expansion_pak)
     const q1_prompt_desc_t *pdesc = &Q1_PROMPTS[prompt_idx];
     const uint32_t *prompt_tokens = pdesc->tokens;
     uint32_t prompt_len = pdesc->len;
+    if (prompt_len + Q1_MAX_GEN_TOKENS - 1u > Q1_MAX_CTX) {
+        Q1_LOGF("STATUS,q1_context_capacity,failed\n");
+        return false;
+    }
 
     Q1_LOGF(
         "META,schema=16,kind=t64_q1_decoder,prompt=%s,prompt_id=%" PRIu32 ",ticks_per_second=%" PRIu32
