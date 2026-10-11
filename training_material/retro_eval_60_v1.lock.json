@@ -1,0 +1,7 @@
+{
+  "schema_version": "t64-eval-v1",
+  "rows": 60,
+  "sha256": "3511e45db3b13c67acf0da4da48357b56c9617ff76e4ba806d16e34a0df3e78c",
+  "frozen_on": "2026-10-11",
+  "review_note": "source-linked first pass; requires independent factual review before using as definitive gold"
+}

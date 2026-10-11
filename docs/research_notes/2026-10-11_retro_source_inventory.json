@@ -1,0 +1,75 @@
+{
+  "admission_policy": "UNVERIFIED: source presence does not grant permission for pretraining, SFT, retrieval or publication.",
+  "inventory_date": "2026-10-11",
+  "schema_version": "t64-source-inventory-v1",
+  "sources": {
+    "n64_reference": {
+      "bytes": 5419808037,
+      "categories": {
+        "archive": 271,
+        "code": 4319,
+        "document": 150,
+        "image": 1476,
+        "markup": 2710,
+        "other": 5391,
+        "structured": 782,
+        "text": 3350
+      },
+      "directories": 2665,
+      "exists": true,
+      "files": 18449,
+      "limitations": "Metadata-only; licenses, rights, extractability and unique token counts not established.",
+      "metadata_errors": 0,
+      "symlinks_skipped": 0,
+      "topics_from_paths": {
+        "amiga": 2,
+        "mac": 78,
+        "n64": 11003,
+        "nes": 28,
+        "nintendo": 1074,
+        "pc": 214,
+        "power": 2,
+        "windows": 48
+      },
+      "truncated": false
+    },
+    "private_acquisitions": {
+      "bytes": 8397945,
+      "categories": {
+        "code": 154,
+        "other": 177,
+        "structured": 4,
+        "text": 19
+      },
+      "directories": 56,
+      "exists": true,
+      "files": 354,
+      "limitations": "Metadata-only; licenses, rights, extractability and unique token counts not established.",
+      "metadata_errors": 0,
+      "symlinks_skipped": 4,
+      "topics_from_paths": {
+        "nintendo": 354,
+        "power": 354
+      },
+      "truncated": false
+    },
+    "repo_sources": {
+      "bytes": 18137,
+      "categories": {
+        "code": 3,
+        "text": 1
+      },
+      "directories": 1,
+      "exists": true,
+      "files": 4,
+      "limitations": "Metadata-only; licenses, rights, extractability and unique token counts not established.",
+      "metadata_errors": 0,
+      "symlinks_skipped": 0,
+      "topics_from_paths": {
+        "nintendo": 3,
+        "power": 3
+      },
+      "truncated": false
+    }
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "schema_version": "t64-seed-review-v1",
+  "review_date": "2026-10-11",
+  "scope": "All 19 bundled seed answers; review triage, not a claim of exhaustive verification.",
+  "policy": "No entry is admitted to training until evidence locators and claims are independently checked, corrected and signed off.",
+  "entries": [
+    {
+      "seed_id": "vintage_os_01",
+      "domain": "vintage_os",
+      "question_key": "dos_memory",
+      "review_status": "review_required",
+      "source_url": "https://www.computerhope.com/msdos.htm",
+      "review_notes": "Check DOS 6.22 exact CONFIG.SYS and MEMMAKER switch semantics; the upper-memory summary is plausible but not yet version-verified.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_02",
+      "domain": "vintage_os",
+      "question_key": "win98_bsod",
+      "review_status": "correction_required",
+      "source_url": "https://support.microsoft.com/",
+      "review_notes": "Avoid blanket CAS-3 recommendation, unfounded attribution of fatal 0E errors, and assumption that registry rollback is the universal remedy.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_03",
+      "domain": "vintage_os",
+      "question_key": "win98_boot_disk",
+      "review_status": "review_required",
+      "source_url": "https://support.microsoft.com/",
+      "review_notes": "Confirm the exact Windows 98 edition and boot disk drivers; drive D: is not guaranteed if other volumes exist.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_04",
+      "domain": "vintage_os",
+      "question_key": "win98_vs_win2000",
+      "review_status": "correction_required",
+      "source_url": "https://learn.microsoft.com/en-us/windows/",
+      "review_notes": "A hung user application does not guarantee Windows 2000 cannot crash. Replace categorical assertion with improved isolation and driver caveats.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_05",
+      "domain": "vintage_os",
+      "question_key": "dos_save_backup",
+      "review_status": "review_required",
+      "source_url": "https://www.computerhope.com/xcopyhlp.htm",
+      "review_notes": "Verify DOS version support for XCOPY flags and directory creation. Do not distribute this script without executing against DOS 6.22.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_01",
+      "domain": "pc_hardware",
+      "question_key": "voodoo2",
+      "review_status": "review_required",
+      "source_url": "https://groups.google.com/g/3dfx.products.voodoo2/c/5BFm3u-je6U",
+      "review_notes": "Single Voodoo2 normally supports 800x600; dual SLI can enable 1024x768. Mechanical-relay wording and per-title Glide support remain unverified.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_02",
+      "domain": "pc_hardware",
+      "question_key": "ide_jumpers",
+      "review_status": "correction_required",
+      "source_url": "https://allpinouts.org/pinouts/cables/data_storage/ide/",
+      "review_notes": "Black/gray/blue connector roles apply to the 80-conductor color-coded PATA cable, NOT necessarily an older 40-conductor cable. Master/slave jumpers govern device roles.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_03",
+      "domain": "pc_hardware",
+      "question_key": "socket7_slot1",
+      "review_status": "review_required",
+      "source_url": "https://www.cpu-world.com/",
+      "review_notes": "Broad descriptions are plausible, but clarify K6-III on-die L2 and exceptions to motherboard-vs-cartridge cache simplification.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_04",
+      "domain": "pc_hardware",
+      "question_key": "sb16_noise",
+      "review_status": "correction_required",
+      "source_url": "https://www.vogons.org/",
+      "review_notes": "Remove 'almost universally' diagnosis and unsupported DMA conflict attribution; diagnose by actual card revision, driver, IRQ/DMA assignments.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_01",
+      "domain": "classic_gaming",
+      "question_key": "mario64_stars",
+      "review_status": "correction_required",
+      "source_url": "https://en.wikipedia.org/wiki/Super_Mario_64",
+      "review_notes": "Collecting 120 stars unlocks exterior cannon/Yoshi; Bowser's final battle can be completed after 70, not necessarily with 120 stars.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_02",
+      "domain": "classic_gaming",
+      "question_key": "oot_iron_boots",
+      "review_status": "correction_required",
+      "source_url": "https://ocarinaoftimeremake.buzz/mechanics/",
+      "review_notes": "Original N64 Ocarina of Time requires pause/equipment menu for Iron Boots; cannot bind them to C-buttons. 3DS controls differ.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_03",
+      "domain": "classic_gaming",
+      "question_key": "goldeneye_facility",
+      "review_status": "partially_verified",
+      "source_url": "https://www.gamespot.com/articles/goldeneye-007-cheats-guide-for-xbox-and-switch/1100-6510941/",
+      "review_notes": "Facility on 00 Agent in under 2:05 for Invincibility corroborated. Route, Doak RNG and mine-placement advice still requires per-claim replay/source verification.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_04",
+      "domain": "classic_gaming",
+      "question_key": "doom_cheats",
+      "review_status": "correction_required",
+      "source_url": "https://doom.fandom.com/wiki/Doom_Cheat_Codes",
+      "review_notes": "IDSPISPOPD is original Doom no-clip; IDCLIP is Doom II or later/source ports, not interchangeable in original DOS Doom.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "dialup_culture_01",
+      "domain": "dialup_culture",
+      "question_key": "v90_handshake",
+      "review_status": "correction_required",
+      "source_url": "https://www.itu.int/rec/T-REC-V.90/en",
+      "review_notes": "56k refers to bit/s downstream, NOT 56k baud; ITU V.90 defines up to 56,000 downstream and 33,600 upstream. Avoid universal step-by-step audio claims.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "dialup_culture_02",
+      "domain": "dialup_culture",
+      "question_key": "irc_commands",
+      "review_status": "partially_verified",
+      "source_url": "https://www.rfc-editor.org/rfc/rfc1459",
+      "review_notes": "Basic NICK/JOIN/PART/QUIT/PRIVMSG commands are present in RFC1459. Slash syntax is client convention, not wire-level command requirement; channels may start with & as well as #.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "dialup_culture_03",
+      "domain": "dialup_culture",
+      "question_key": "html32_page",
+      "review_status": "review_required",
+      "source_url": "https://www.w3.org/TR/REC-html32",
+      "review_notes": "The example is plausible era HTML; validate actual HTML 3.2 compliance and browser compatibility rather than declaring it correct by inspection.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "encarta_facts_01",
+      "domain": "encarta_facts",
+      "question_key": "solar_planets",
+      "review_status": "period_qualified",
+      "source_url": "https://science.nasa.gov/solar-system/solar-system-facts/",
+      "review_notes": "Nine planets including Pluto is historically correct for September 2002 persona, but current NASA classification is eight planets plus dwarf planets. Preserve temporal perspective.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "encarta_facts_02",
+      "domain": "encarta_facts",
+      "question_key": "babbage_engine",
+      "review_status": "review_required",
+      "source_url": "https://www.computerhistory.org/babbage/",
+      "review_notes": "Broad account plausible; source-check historical details, Difference Engine 1822, Lovelace and store/mill descriptions before training.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    },
+    {
+      "seed_id": "encarta_facts_03",
+      "domain": "encarta_facts",
+      "question_key": "apollo_agc",
+      "review_status": "review_required",
+      "source_url": "https://www.nasa.gov/history/",
+      "review_notes": "AGC memory words are described as 16-bit including parity in some references; validate weight, power, ROM/RAM words and exact DSKY sequence.",
+      "original_generator_unchanged": true,
+      "eligible_for_training": false
+    }
+  ]
+}
