@@ -84,6 +84,47 @@ class TestT64CSHybrid(unittest.TestCase):
         self.assertEqual(fp["rdram"]["resident_weights_bytes"] < 100_000, True)
 
 
+class TestDepthVariants(unittest.TestCase):
+    def test_attention_matches_reference_module(self):
+        torch.manual_seed(0)
+        from experiments.t64_quality.t64cs_hybrid import attention
+        m = T64CSHybrid(T64CSConfig(**TINY)).eval()
+        blk = m.blocks[0]
+        x = torch.randn(2, 9, 64)
+        cos, sin = m.rope(9, x.device)
+        ref = blk.attn(x, cos, sin)
+        out, (k, v) = attention(blk.attn, x, cos, sin, qat=False)
+        self.assertTrue(torch.allclose(out, ref, atol=1e-6))
+        shared, _ = attention(blk.attn, x, cos, sin, qat=False, kv=(k, v))
+        self.assertTrue(torch.allclose(shared, ref, atol=1e-6))  # same input + own K/V == unshared
+
+    def test_variants_run_and_budget(self):
+        torch.manual_seed(0)
+        ids = torch.randint(0, 256, (2, 12))
+        variants = [
+            dict(route_mode="per_layer"),
+            dict(kv_share_loops=True),
+            dict(n_groups=2, core_resident=False, route_mode="per_layer"),
+            dict(loops=4, train_loops_min=1, route_mode="per_layer"),
+        ]
+        for v in variants:
+            cfg = T64CSConfig(**{**TINY, **v})
+            m = T64CSHybrid(cfg)
+            logits, aux = m(ids)
+            (logits.float().mean() + aux).backward()
+            self.assertEqual(len(m.routers), cfg.n_routers)
+            m.eval()
+            m.active_loops = 1
+            with torch.no_grad():
+                self.assertEqual(m(ids)[0].shape, (2, 12, 256))
+        base = footprint_report(T64CSConfig())
+        tied = footprint_report(T64CSConfig(route_mode="per_layer"))
+        shared = footprint_report(T64CSConfig(kv_share_loops=True))
+        self.assertEqual(tied["pi_stream"]["expert_loads_per_token"], base["pi_stream"]["expert_loads_per_token"] // 3)
+        self.assertEqual(shared["rdram"]["kv_bytes_per_token_int8"] * 3, base["rdram"]["kv_bytes_per_token_int8"])
+        self.assertGreater(base["compute"]["rsp_gemv_ms"], 0)
+
+
 class TestEvalCheckpointLoading(unittest.TestCase):
     def test_legacy_model_key_loads_strictly(self):
         cfg = T64Q1Config(vocab_size=256, d_model=64, n_layers=2, n_heads=2, n_kv_heads=1, head_dim=32, ffn_hidden=128, max_seq_len=64)

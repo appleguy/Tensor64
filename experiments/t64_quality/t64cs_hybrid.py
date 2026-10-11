@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+import random
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, Optional, Tuple
 
@@ -38,6 +39,7 @@ import torch.nn.functional as F
 
 from experiments.t64_quality.model import (
     RMSNorm,
+    apply_rotary_pos_emb,
     RotaryEmbedding,
     T64Q1Attention,
     T64Q1Config,
@@ -48,6 +50,10 @@ from experiments.t64_quality.model import (
 PI_BYTES_PER_SEC = 13.99e6
 SD_SLOT_READ_SEC = 793e-6
 MIN_DMA_SLAB_BYTES = 16 * 1024
+PI_BYTES_PER_SEC_PIPELINE = 11.7e6  # measured in the double-buffered T64-Q1 decoder (U23-Q1 / 20261010 run)
+RSP_TICKS_PER_MAC_INT4 = 0.355  # b1_q14 INT4 GEMV, physical (U23-Q1)
+COUNT_HZ = 46.875e6  # VR4300 COUNT register rate
+CPU_LAYER_OVERHEAD_SEC = 0.040  # T64-Q1 decoder epilogue + non-GEMV work per layer (current kernels, approximate)
 
 # uint32 multiplicative-xor hash constants (shared with the N64 runtime).
 _H2 = (0x9E3779B1, 0x85EBCA77)
@@ -77,11 +83,19 @@ class T64CSConfig:
     engram_after_step: int = 0  # inject after effective step 0
     use_moe: bool = True
     use_engram: bool = True
-    core_resident: bool = True  # False: attention/shared-FFN weights are PI-streamed every loop (dense baselines)
+    core_resident: bool = True  # False: each core group is PI-streamed once per token, then looped in RDRAM
+    n_groups: int = 1  # distinct core groups run in sequence, each looped `loops` times (streamed "ping-pong" cores)
+    route_mode: str = "per_step"  # "per_step": router every step; "per_layer": route at loop 0, reuse experts in later loops
+    kv_share_loops: bool = False  # loops > 0 attend over loop-0 K/V of the same block (KV memory / loops)
+    train_loops_min: int = 0  # > 0: sample loops uniformly in [train_loops_min, loops] per training batch (elastic depth)
 
     @property
     def n_steps(self) -> int:
-        return self.n_physical_layers * self.loops
+        return self.n_groups * self.n_physical_layers * self.loops
+
+    @property
+    def n_routers(self) -> int:
+        return self.n_steps if self.route_mode == "per_step" else self.n_groups * self.n_physical_layers
 
     def attention_config(self) -> T64Q1Config:
         return T64Q1Config(
@@ -231,6 +245,25 @@ class HashedEngram(nn.Module):
         return x + gate * v, gate.mean()
 
 
+def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, qat: bool,
+              kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+    """GQA attention with T64Q1Attention weights; optionally attend over externally supplied (roped) K/V."""
+    b, s, _ = x.shape
+    q_fn = fake_quantize_tile_int4 if qat else (lambda w: w)
+    q = F.linear(x, q_fn(attn.q_proj.weight)).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
+    if kv is None:
+        k = F.linear(x, q_fn(attn.k_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        v = F.linear(x, q_fn(attn.v_proj.weight)).view(b, s, attn.n_kv_heads, attn.head_dim).transpose(1, 2)
+        q, k = apply_rotary_pos_emb(q, k, cos, sin)
+    else:
+        k, v = kv
+        q, _ = apply_rotary_pos_emb(q, q[:, :1], cos, sin)
+    rep = attn.num_kv_groups
+    out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
+    out = F.linear(out.transpose(1, 2).contiguous().view(b, s, -1), q_fn(attn.o_proj.weight))
+    return out, (k, v)
+
+
 class CoreBlock(nn.Module):
     def __init__(self, cfg: T64CSConfig):
         super().__init__()
@@ -246,15 +279,17 @@ class T64CSHybrid(nn.Module):
 
     def __init__(self, cfg: T64CSConfig):
         super().__init__()
+        assert cfg.route_mode in ("per_step", "per_layer")
         self.cfg = cfg
         self.embedding = nn.Embedding(cfg.vocab_size, cfg.d_model)
         self.rope = RotaryEmbedding(cfg.head_dim, max_seq_len=cfg.max_seq_len, base=cfg.rope_base)
-        self.blocks = nn.ModuleList([CoreBlock(cfg) for _ in range(cfg.n_physical_layers)])
+        self.blocks = nn.ModuleList([CoreBlock(cfg) for _ in range(cfg.n_groups * cfg.n_physical_layers)])
         self.step_embed = nn.Embedding(cfg.n_steps, cfg.d_model)
-        self.routers = nn.ModuleList([nn.Linear(cfg.d_model, cfg.num_experts, bias=False) for _ in range(cfg.n_steps)]) if cfg.use_moe else None
+        self.routers = nn.ModuleList([nn.Linear(cfg.d_model, cfg.num_experts, bias=False) for _ in range(cfg.n_routers)]) if cfg.use_moe else None
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         self.qat_enabled = False
+        self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
         self.last_stats: Dict[str, float] = {}
         self._init_weights()
 
@@ -273,9 +308,9 @@ class T64CSHybrid(nn.Module):
     def enable_qat(self, enabled: bool = True) -> None:
         self.qat_enabled = enabled
 
-    def _route(self, step: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _route(self, router: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         with no_autocast(h.device):
-            logits = F.linear(h.float(), self.routers[step].weight.float())
+            logits = F.linear(h.float(), self.routers[router].weight.float())
         probs = logits.softmax(-1)
         w, idx = probs.topk(self.cfg.top_k, dim=-1)
         w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
@@ -284,6 +319,12 @@ class T64CSHybrid(nn.Module):
         balance = e * (frac * probs.mean(0)).sum()
         z = torch.logsumexp(logits, dim=-1).pow(2).mean()
         return idx, w, balance, z
+
+    def _loops(self) -> int:
+        cfg = self.cfg
+        if self.training and cfg.train_loops_min > 0:
+            return random.randint(cfg.train_loops_min, cfg.loops)
+        return self.active_loops
 
     def forward(
         self,
@@ -301,47 +342,64 @@ class T64CSHybrid(nn.Module):
         n = b * s
         capacity = max(1, math.ceil(cfg.capacity_factor * n * cfg.top_k / cfg.num_experts)) if self.training else n
         drops, balances, zs, reuse = [], [], [], []
-        prev_idx: Dict[int, torch.Tensor] = {}
         gate_mean = None
+        loops = self._loops()
+        P = cfg.n_physical_layers
+        t = 0  # executed-step counter (engram injection point)
 
-        for step in range(cfg.n_steps):
-            layer = step % cfg.n_physical_layers
-            blk = self.blocks[layer]
-            x = x + self.step_embed.weight[step]
-            h_attn = blk.attn_norm(x)
-            if cfg.use_moe:
-                idx, w, balance, z = self._route(step, h_attn.reshape(n, -1))
-                balances.append(balance)
-                zs.append(z)
-                with torch.no_grad():
-                    if layer in prev_idx:
-                        same = (idx.unsqueeze(-1) == prev_idx[layer].unsqueeze(-2)).any(-1).float().mean()
-                        reuse.append(same)
-                    prev_idx[layer] = idx
-            x = x + blk.attn(h_attn, cos, sin, qat_enabled=qat)
-            h = blk.ffn_norm(x)
-            ffn = blk.shared_ffn(h, qat=qat)
-            if cfg.use_moe:
-                routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat)
-                ffn = ffn + routed.view(b, s, -1)
-                drops.append(dropped)
-            x = x + ffn
-            if self.engram is not None and step == cfg.engram_after_step:
-                x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
+        for g in range(cfg.n_groups):
+            prev_idx: Dict[int, torch.Tensor] = {}
+            tied: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
+            kv_cache: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
+            for r in range(loops):
+                for layer in range(P):
+                    step = (g * cfg.loops + r) * P + layer
+                    blk = self.blocks[g * P + layer]
+                    x = x + self.step_embed.weight[step]
+                    h_attn = blk.attn_norm(x)
+                    if cfg.use_moe:
+                        if cfg.route_mode == "per_step" or r == 0:
+                            ridx = step if cfg.route_mode == "per_step" else g * P + layer
+                            idx, w, balance, z = self._route(ridx, h_attn.reshape(n, -1))
+                            balances.append(balance)
+                            zs.append(z)
+                            tied[layer] = (idx, w)
+                            with torch.no_grad():
+                                if layer in prev_idx:
+                                    reuse.append((idx.unsqueeze(-1) == prev_idx[layer].unsqueeze(-2)).any(-1).float().mean())
+                                prev_idx[layer] = idx
+                        else:
+                            idx, w = tied[layer]
+                    shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
+                    a, kv = attention(blk.attn, h_attn, cos, sin, qat, shared_kv)
+                    if cfg.kv_share_loops and r == 0:
+                        kv_cache[layer] = kv
+                    x = x + a
+                    h = blk.ffn_norm(x)
+                    ffn = blk.shared_ffn(h, qat=qat)
+                    if cfg.use_moe:
+                        routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat)
+                        ffn = ffn + routed.view(b, s, -1)
+                        drops.append(dropped)
+                    x = x + ffn
+                    if self.engram is not None and t == cfg.engram_after_step:
+                        x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
+                    t += 1
 
         x = self.final_norm(x)
         logits = F.linear(x, emb_w)
 
+        self.last_stats = {"loops": float(loops)}
         if cfg.use_moe:
             balance = torch.stack(balances).mean()
             zloss = torch.stack(zs).mean()
             aux = balance + 0.1 * zloss
-            self.last_stats = {
+            self.last_stats.update({
                 "router_balance": float(balance.detach()),
                 "router_z": float(zloss.detach()),
                 "expert_drop_frac": float(torch.stack(drops).mean().detach()),
-                "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 0.0,
-            }
+                "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
+            })
         if gate_mean is not None:
             self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
         return logits, aux
@@ -356,28 +414,46 @@ def _int4_bytes(params: int) -> int:
     return params // 2 + 2 * math.ceil(params / 512)
 
 
-def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5) -> Dict[str, Any]:
-    """Parameter / byte budget for RDRAM residency, PI streaming and MicroSD."""
+def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256) -> Dict[str, Any]:
+    """Parameter / byte / MAC budget for RDRAM residency, PI streaming, RSP compute and MicroSD.
+
+    Timing estimates use physical constants (PI pipeline 11.7 MB/s, PI peak 13.99 MB/s, RSP INT4 GEMV
+    0.355 ticks/MAC) and the current-kernel CPU overhead of ~40 ms per effective layer; they are
+    estimates, not console measurements of this architecture.
+    """
     d = cfg.d_model
-    attn = d * cfg.n_heads * cfg.head_dim * 2 + d * cfg.n_kv_heads * cfg.head_dim * 2
+    G, P, L = cfg.n_groups, cfg.n_physical_layers, cfg.loops
+    attn_q_o = 2 * d * cfg.n_heads * cfg.head_dim
+    attn_kv = 2 * d * cfg.n_kv_heads * cfg.head_dim
+    attn = attn_q_o + attn_kv
     shared = 3 * d * cfg.shared_ffn_hidden
     expert = 3 * d * cfg.expert_ffn_hidden
     router = d * cfg.num_experts if cfg.use_moe else 0
     embed = cfg.vocab_size * d
     eng_proj = 2 * (2 * cfg.engram_dim) * d if cfg.use_engram else 0
-    n_pool = cfg.n_physical_layers * cfg.num_experts if cfg.use_moe else 0
+    n_pool = G * P * cfg.num_experts if cfg.use_moe else 0
+    steps = G * P * L
 
-    core = cfg.n_physical_layers * (attn + shared)
-    resident_core = (core if cfg.core_resident else 0) + eng_proj
-    resident_bytes = _int4_bytes(resident_core) + 2 * (cfg.n_steps * (router + d) + 4 * d * cfg.n_physical_layers)
+    group_core = P * (attn + shared)
+    resident_core = (G * group_core if cfg.core_resident else 0) + eng_proj
+    resident_bytes = _int4_bytes(resident_core) + 2 * (cfg.n_routers * router + steps * d + 4 * d * G * P)
     expert_bytes = _int4_bytes(expert)
-    loads_per_token = cfg.n_steps * cfg.top_k if cfg.use_moe else 0
+    routed_steps = (steps if cfg.route_mode == "per_step" else G * P) if cfg.use_moe else 0
+    loads_per_token = routed_steps * cfg.top_k
     head_bytes = _int4_bytes(embed)
-    core_stream = 0 if cfg.core_resident else cfg.loops * _int4_bytes(core)
+    core_stream = 0 if cfg.core_resident else G * _int4_bytes(group_core)
     streamed = loads_per_token * expert_bytes + head_bytes + core_stream
-    kv_per_token = cfg.n_steps * cfg.n_kv_heads * cfg.head_dim * 2  # INT8 K and V
+    kv_layers = G * P * (1 if cfg.kv_share_loops else L)
+    kv_per_token = kv_layers * cfg.n_kv_heads * cfg.head_dim * 2  # INT8 K and V
     sd_slot_bytes = cfg.engram_dim * 2
     budget_bytes = PI_BYTES_PER_SEC / target_tok_s
+
+    kv_proj_steps = kv_layers
+    macs = (embed + eng_proj + steps * (attn_q_o + shared + (cfg.top_k * expert if cfg.use_moe else 0))
+            + kv_proj_steps * attn_kv + steps * 2 * cfg.n_heads * cfg.head_dim * ctx)
+    pi_ms = 1000.0 * streamed / PI_BYTES_PER_SEC_PIPELINE
+    rsp_ms = 1000.0 * macs * RSP_TICKS_PER_MAC_INT4 / COUNT_HZ
+    cpu_ms = 1000.0 * steps * CPU_LAYER_OVERHEAD_SEC
 
     return {
         "config": asdict(cfg),
@@ -386,14 +462,18 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5) -> Dict[str, A
             "resident_core": resident_core,
             "per_expert": expert,
             "expert_pool_total": n_pool * expert,
-            "routers": cfg.n_steps * router if cfg.use_moe else 0,
+            "routers": cfg.n_routers * router,
             "engram_tables_sd": 2 * cfg.engram_slots * cfg.engram_dim if cfg.use_engram else 0,
-            "active_per_token": embed + cfg.n_steps * (attn + shared + (cfg.top_k * expert if cfg.use_moe else 0)) + eng_proj,
+            "effective_layers": steps,
         },
         "rdram": {
             "resident_weights_bytes": resident_bytes,
+            # looped streamed groups must hold a whole group plus one prefetched layer; loops == 1 streams layer by layer
+            "core_stream_double_buffer_bytes": 0 if cfg.core_resident else (
+                _int4_bytes(group_core) + _int4_bytes(attn + shared) if L > 1 else 2 * _int4_bytes(attn + shared)),
             "kv_bytes_per_token_int8": kv_per_token,
             "kv_bytes_ctx256": 256 * kv_per_token,
+            "kv_bytes_ctx1024": 1024 * kv_per_token,
             "expert_double_buffer_bytes": 2 * cfg.top_k * expert_bytes if cfg.use_moe else 0,
         },
         "pi_stream": {
@@ -407,7 +487,16 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5) -> Dict[str, A
             "bus_bound_tok_s": PI_BYTES_PER_SEC / streamed,
             f"bus_duty_at_{target_tok_s}_tok_s": streamed / budget_bytes,
         },
-        "cart_sdram_bytes": n_pool * expert_bytes + head_bytes + resident_bytes,
+        "compute": {
+            "macs_per_token": macs,
+            "ctx": ctx,
+            "pi_ms_at_11p7MBps": pi_ms,
+            "rsp_gemv_ms": rsp_ms,
+            "cpu_overhead_ms_current_kernels": cpu_ms,
+            "est_tok_s_ideal_overlap": 1000.0 / max(pi_ms, rsp_ms),
+            "est_tok_s_current_kernels": 1000.0 / max(pi_ms, rsp_ms + cpu_ms),
+        },
+        "cart_sdram_bytes": n_pool * expert_bytes + head_bytes + resident_bytes + (core_stream if not cfg.core_resident else 0),
         "microsd": {
             "engram_bytes": 2 * cfg.engram_slots * sd_slot_bytes if cfg.use_engram else 0,
             "slot_bytes": sd_slot_bytes,
