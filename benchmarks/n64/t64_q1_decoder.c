@@ -234,6 +234,12 @@ typedef struct {
     int32_t *gsum;
     uint16_t *dots_buf;
 
+    /* Cumulative actual ROM payload bytes submitted to PI. Counters are
+     * separate from wait ticks because PI and RSP can overlap. */
+    uint32_t pi_embedding_bytes;
+    uint32_t pi_matrix_bytes;
+    uint32_t pi_lm_bytes;
+    uint32_t pi_tokenizer_bytes;
     q1_tokenizer_t tok;
 } q1_engine_t;
 
@@ -547,6 +553,7 @@ static inline void q1_streamer_fetch(q1_engine_t *e, q1_streamer_t *s,
         q1_dcache_wbinv(e->mat_buf[next_buf], next_bytes);
         dma_read_async(e->mat_buf[next_buf],
                        q1_matrix_rom(e, next_l, next_m), next_bytes);
+        e->pi_matrix_bytes += next_bytes;
         s->active_buf = next_buf;
     }
 }
@@ -649,6 +656,7 @@ static void q1_lookup_embedding(q1_engine_t *e, uint32_t token_id)
         q1_dcache_wbinv(e->emb_block, 256u);
         dma_read_async(e->emb_block,
                        e->cart_base + e->res_offset + tile * 256u, 256u);
+        e->pi_embedding_bytes += 256u;
         dma_wait();
         q1_dcache_inv(e->emb_block, 256u);
         const uint16_t *blk_u16 = (const uint16_t *)e->emb_block;
@@ -677,6 +685,7 @@ static void q1_lm_stage_slab(q1_engine_t *e, uint32_t slab, int buf)
         uint32_t off = g * (Q1_VOCAB * 32u) + slab * Q1_LM_GROUP_BYTES;
         dma_read_async(dest + g * Q1_LM_GROUP_BYTES,
                        e->cart_base + e->res_offset + off, Q1_LM_GROUP_BYTES);
+        e->pi_lm_bytes += Q1_LM_GROUP_BYTES;
         dma_wait();
     }
 }
@@ -767,6 +776,7 @@ static uint32_t q1_forward_step(q1_engine_t *e, uint32_t token_id, uint32_t pos,
     q1_dcache_wbinv(e->mat_buf[0], Q1_LAYER_MATS[0].total_bytes);
     dma_read_async(e->mat_buf[0], q1_matrix_rom(e, 0u, 0u),
                    Q1_LAYER_MATS[0].total_bytes);
+    e->pi_matrix_bytes += Q1_LAYER_MATS[0].total_bytes;
 
     for (uint32_t l = 0; l < Q1_LAYERS; ++l) {
         q1_forward_layer(e, &s, l, pos, tb);
@@ -812,6 +822,7 @@ static void q1_decode_piece(q1_engine_t *e, uint32_t token_id, char text[64])
     uint32_t rom = e->tok.rec_rom + token_id * 6u;
     uint32_t aligned_rom = rom & ~15u;
     q1_read_staging(e->tok_dma, aligned_rom, 32u);
+    e->pi_tokenizer_bytes += 32u;
     const uint8_t *rec = e->tok_dma + (rom - aligned_rom);
     uint32_t off = read_be32(rec);
     uint32_t len = ((uint32_t)rec[4] << 8) | rec[5];
@@ -823,6 +834,7 @@ static void q1_decode_piece(q1_engine_t *e, uint32_t token_id, char text[64])
     while (copied < len) {
         uint32_t skip = rom & 15u;
         q1_read_staging(e->tok_dma, rom & ~15u, 16u);
+        e->pi_tokenizer_bytes += 16u;
         uint32_t take = 16u - skip;
         if (take > len - copied) take = len - copied;
         memcpy(text + copied, e->tok_dma + skip, take);
@@ -1089,6 +1101,10 @@ bool t64_q1_decoder_run(bool expansion_pak)
         memset(&tb, 0, sizeof(tb));
 
         uint32_t t0 = TICKS_READ();
+        uint32_t pi_emb_before = e->pi_embedding_bytes;
+        uint32_t pi_mat_before = e->pi_matrix_bytes;
+        uint32_t pi_lm_before = e->pi_lm_bytes;
+        uint32_t pi_tok_before = e->pi_tokenizer_bytes;
 
         if (!t64_arena_heap_safe()) {
             Q1_LOGF("STATUS,rdram_arena,failed_heap_collision\n");
@@ -1124,6 +1140,18 @@ bool t64_q1_decoder_run(bool expansion_pak)
         double step_tok_sec = Q1_TICKS_PER_SEC / (double)dt;
         Q1_LOGF("T64BENCH,TOKEN,step=%" PRIu32 ",id=%" PRIu32 ",ticks=%" PRIu32 ",tok_s_milli=%" PRIu32 ",piece=%s\n",
                 step, next_tok, dt, (uint32_t)(step_tok_sec * 1000.0), piece_str);
+
+        /* Report actual submitted PI bytes, not ROM footprint guesses or
+         * time spent in dma_wait (which excludes overlapped transfers). */
+        if (step == 0 || step == 1 || step == Q1_MAX_GEN_TOKENS - 1) {
+            Q1_LOGF("T64BENCH,Q1_PI_TRAFFIC,step=%" PRIu32
+                    ",embedding=%" PRIu32 ",matrices=%" PRIu32
+                    ",lm_head=%" PRIu32 ",tokenizer=%" PRIu32 "\n",
+                    step, e->pi_embedding_bytes - pi_emb_before,
+                    e->pi_matrix_bytes - pi_mat_before,
+                    e->pi_lm_bytes - pi_lm_before,
+                    e->pi_tokenizer_bytes - pi_tok_before);
+        }
 
         /* Log fine-grained breakdown on steps 0, 1, and 63 */
         if (step == 0 || step == 1 || step == Q1_MAX_GEN_TOKENS - 1) {
