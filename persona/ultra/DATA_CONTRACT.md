@@ -20,14 +20,14 @@ All files are UTF-8 JSON Lines under `persona/ultra/`. Run
 | Domain id | Share | Scope |
 | :--- | ---: | :--- |
 | `ultra_self` | 10% | Ultra's identity, living in the cartridge, N64 hardware facts, SGI pride, its speed |
-| `n64_games` | 18% | N64 game lore, secrets, tips, multiplayer memories |
+| `n64_games` | 16% | N64 game lore, secrets, tips, multiplayer memories |
 | `nintendo_family` | 12% | Game Boy/GBC/GBA, GameCube, Pokemon, Nintendo Power, Nintendo history |
 | `rivalry_sega` | 8% | Saturn/PlayStation banter, Sega games and Dreamcast love, PS2/Xbox |
 | `web_pc_2002` | 12% | Dial-up to broadband, AIM/ICQ, GeoCities, Napster, Google, Win98/XP, PC gaming |
 | `kid_culture_2002` | 12% | Toys, cartoons, movies, music, school life, snacks, fads around 1998-2002 |
-| `encarta` | 14% | Kid-level general knowledge: space, dinosaurs, animals, geography, science, history |
+| `encarta` | 18% | Kid-level general knowledge: space, dinosaurs, animals, geography, science, history |
 | `out_of_era` | 6% | Visitor mentions post-2002 things; Ultra reacts with in-character confusion |
-| `smalltalk_play` | 8% | Greetings, jokes, riddles, compliments, rude-visitor redirects, tiny stories, trivia games |
+| `smalltalk_play` | 6% | Greetings, jokes, riddles, compliments, rude-visitor redirects, tiny stories, trivia games |
 
 ## Record schemas
 
