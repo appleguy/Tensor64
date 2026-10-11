@@ -239,3 +239,7 @@ With m codebooks and b-bit indices, nominal index payload is m*b/g bits/weight, 
 [7] **Silicon Graphics Computer Systems, Inc.** *Nintendo Ultra64 RSP Programmer’s Guide*, Version 1.1 (1996), especially vector-register organization (chapter 2), VU add instructions (chapter 3, pp. 67–69), VU select/VMRG/VCC (chapter 3, pp. 70–73), and opcode details (appendix A). https://ultra64.ca/files/documentation/silicon-graphics/SGI_Nintendo_64_RSP_Programmers_Guide.pdf
 
 **Evidence note:** Academic descriptions above are literature conclusions; five-trit layout, output-lane interleaving, 128-input tiles, fixed-point staging, and kernel pseudocode are **Tensor64 proposals** pending emulator functional checks and physical N64 timing.
+
+## Follow-up: native RSP decoder benchmark (2026-10-10)
+
+A standalone eight-lane GEMV comparison, with five-trit base3 versus two-bit packed ternary, has been implemented and verified for integer correctness in Ares. See [the RSP decode probe and measured emulator-only baseline](2026-10-10_ternary_rsp_decode_probe.md). Its emulated costs are **not physical N64 measurements** and must not be used to calibrate production speed claims; hardware capture remains queued behind the project's serialized console validation work.
