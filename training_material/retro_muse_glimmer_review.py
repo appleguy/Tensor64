@@ -68,32 +68,36 @@ def check_unloaded(device):
         raise ValueError("unapproved execution device")
 
 
-def selected(root, run_id, n=4):
-    if not 1 <= n <= 4:
-        raise ValueError("Muse visual canary batch must be 1..4")
+def selected(root, run_id, n=4, packet_run=None, offset=0):
+    if not 1 <= n <= 4 or offset < 0:
+        raise ValueError("Muse batch size must be 1..4 with nonnegative offset")
     audit = root / "derived_ocr" / "runs" / run_id
-    pilot = json.loads((audit / "pilot.json").read_text())["selected"]
     issues = {x["sha256"]: x for x in load_jsonl(audit / "issues.jsonl")}
-    candidates = [issues[p["sha256"]] for p in pilot if p["state"] in ("created", "reused")]
-    if len(candidates) < n:
+    if packet_run:
+        selected_pages = load_jsonl(root / "derived_ocr" / "runs" / packet_run / "interior_packet.jsonl")
+        candidates = [(issues[p["source_sha256"]], p["ordinal_1based"]) for p in selected_pages]
+    else:
+        pilot = json.loads((audit / "pilot.json").read_text())["selected"]
+        candidates = [(issues[p["sha256"]], 1) for p in pilot if p["state"] in ("created", "reused")]
+    if offset + n > len(candidates):
         raise ValueError("insufficient verified OCR source candidates")
-    return candidates[:n]
+    return candidates[offset:offset + n]
 
 
-def simulate(root, run_id, n):
-    rows = selected(root, run_id, n)
+def simulate(root, run_id, n, packet_run=None, offset=0):
+    rows = selected(root, run_id, n, packet_run, offset)
     return {
         "schema_version": VERSION, "mode": "dry-run-no-model-loaded",
         "model_name": "meta-models/Muse-Glimmer-30B",
         "model_perception_required": True, "vision_encoder_required": True,
         "prompt_sha256": prompt_hash(),
         "selected": [{"source_id": x["source_id"], "sha256": x["sha256"],
-                      "page_ordinal": 1} for x in rows],
+                      "page_ordinal": page} for x,page in rows],
         "source_training_rights": "not_cleared", "human_review": "pending",
     }
 
 
-def actual(root, run_id, n, model_path, revision, device, reasoning):
+def actual(root, run_id, n, model_path, revision, device, reasoning, packet_run=None, offset=0):
     check_unloaded(device)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("model-revision must be exact 40-character commit SHA")
@@ -102,7 +106,7 @@ def actual(root, run_id, n, model_path, revision, device, reasoning):
     import torch
     from transformers import AutoProcessor, MuseGlimmerForConditionalGeneration
     from PIL import Image
-    rows = selected(root, run_id, n)
+    rows = selected(root, run_id, n, packet_run, offset)
     model = MuseGlimmerForConditionalGeneration.from_pretrained(
         str(model_path), local_files_only=True, dtype=torch.bfloat16,
         low_cpu_mem_usage=True, device_map={"": device},
@@ -112,10 +116,10 @@ def actual(root, run_id, n, model_path, revision, device, reasoning):
     with tempfile.TemporaryDirectory(prefix="t64-muse-ocr-") as folder:
         parent = pathlib.Path(folder)
         images = []
-        for i, issue in enumerate(rows):
+        for i, (issue,page) in enumerate(rows):
             work = parent / letters[i]
             work.mkdir()
-            image_path = extract_image(root, issue, 1, work)
+            image_path = extract_image(root, issue, page, work)
             with Image.open(image_path) as image:
                 image.load()
                 image.thumbnail((1800, 1800))
@@ -143,13 +147,13 @@ def actual(root, run_id, n, model_path, revision, device, reasoning):
             generated[:, prompt_tokens:], skip_special_tokens=False,
             clean_up_tokenization_spaces=False)[0]
         parsed = parse_labeled_json(text, letters[:n])
-        for i, row in enumerate(rows):
+        for i, (row,page) in enumerate(rows):
             key = letters[i]
             artifact = {
                 "schema": VERSION, "source_id": row["source_id"],
                 "source_sha256": row["sha256"], "source_bytes": row["byte_length"],
-                "page_ordinal": 1,
-                "page_id": row["source_id"] + "@" + row["sha256"][:16] + ":p0001",
+                "page_ordinal": page,
+                "page_id": row["source_id"] + "@" + row["sha256"][:16] + ":p" + str(page).zfill(4),
                 "input_render_sha256": sha256(images[i]),
                 "render_version": "retro_ocr_pipeline.extract_image-1; thumbnail1800-RGB",
                 "producer": {
@@ -167,7 +171,7 @@ def actual(root, run_id, n, model_path, revision, device, reasoning):
                 "training_rights": "not_cleared",
             }
             save_json(root / "derived_ocr" / row["sha256"] / "vlm" /
-                      "p0001-muse-glimmer-v1.json", artifact)
+                      "p" + str(page).zfill(4) + "-muse-glimmer-v1.json", artifact)
 
 
 def main():
@@ -175,6 +179,8 @@ def main():
     ap.add_argument("--private-root", type=pathlib.Path)
     ap.add_argument("--run-id")
     ap.add_argument("--n", type=int, default=4)
+    ap.add_argument("--packet-run")
+    ap.add_argument("--offset", type=int, default=0)
     ap.add_argument("--model", type=pathlib.Path)
     ap.add_argument("--model-revision", default="")
     ap.add_argument("--device", default="mps")
@@ -192,12 +198,12 @@ def main():
         raise SystemExit("--private-root and --run-id are required")
     root = args.private_root.resolve()
     if not args.execute:
-        print(json.dumps(simulate(root, args.run_id, args.n), indent=2))
+        print(json.dumps(simulate(root, args.run_id, args.n, args.packet_run, args.offset), indent=2))
         return
     if not args.model:
         raise SystemExit("--model must be explicit for execution")
     actual(root, args.run_id, args.n, args.model.resolve(),
-           args.model_revision, args.device, args.reasoning_strength)
+           args.model_revision, args.device, args.reasoning_strength, args.packet_run, args.offset)
 
 
 if __name__ == "__main__":
