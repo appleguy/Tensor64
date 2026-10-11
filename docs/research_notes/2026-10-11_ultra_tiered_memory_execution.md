@@ -178,3 +178,30 @@ includes eight pre-existing Pareto and RDRAM-ledger regressions plus seven
 new tiered-memory/attention regressions. Tests use CPU NumPy; they neither
 mount nor access microSD, SC64 hardware, WRX80 GPUs or tape. Re-run after
 any changes to the files above.
+
+## Increment 5 addendum: measured host Engram replay (2026-10-11)
+
+See [Engram presence/cache replay](2026-10-11_engram_presence_cache_replay.md)
+and its [machine-readable trace evidence](2026-10-11_engram_presence_one_read_replay.json).
+
+Versioned 512-byte external sectors, deterministic two-/three-gram hashing
+compatible with T64-CS, CRC and fingerprint protection, bounded sector LRU,
+optional 32/64/128 KiB resident Bloom and strict one-read/token alternative
+are now implemented as **host-only prototypes**. 30 combined Python
+regressions pass and a second full replay was byte-identical.
+
+On distinct validation token streams, a 128 KiB Bloom plus 128 KiB sector
+cache reduces simulated cold reads to 0.376/0.793/0.455 sectors/token for
+FineWeb/TinyStories/instructions. A one-sector-per-token cap cuts p99
+logical sector loads from 2 to 1, retaining 88.9%/80.5%/86.1% of
+otherwise retrievable key matches. Quality impact is **not measured**.
+
+The records contain deterministic **dummy** 256-byte payloads, not
+learned INT8 Engrams; presence filtering this sparse factual store must
+not be assumed safe for a co-trained dense hashed Engram layer. No
+SD access, N64 run, model training, or physical latency measurement occurred.
+
+**Next:** train/score a small retrieval adapter using frozen identical
+data and matched quality metrics, or implement a safe N64 SD read-only
+pilot with a validated scratch-card LBA map and attributable build ID.
+Do not disturb active training or production tape.

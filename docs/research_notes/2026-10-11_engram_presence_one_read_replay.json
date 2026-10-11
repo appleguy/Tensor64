@@ -1,0 +1,1555 @@
+{
+  "build": {
+    "collisions": 10266,
+    "duplicates": 67844,
+    "input_ngrams": 196224,
+    "inserted": 118114
+  },
+  "classification": "HOST_TOKEN_TRACE_REPLAY_NO_PHYSICAL_SD_OR_MODEL_QUALITY",
+  "distinct_filled_slots": 118114,
+  "limitations": [
+    "Cache sector fetches are logical, not physical SD commands or measured latencies",
+    "No Engram quality or factual QA gain measured: vectors are dummy bytes",
+    "Cache hits count empty-sector and collided-record fetches too",
+    "A 64-bit digest is a probabilistic collision guard, not full exact-key equality",
+    "Cached sectors omit LRU metadata and allocator alignment",
+    "Bloom CPU hash/probe cost is not benchmarked on the N64",
+    "Training and validation are different memmaps but dedup/near-overlap not audited",
+    "PI-only latency floor excludes RSP, CPU, SD arbitration and prefetched overlap",
+    "No FlashAttention or actual hybrid N64 runtime was changed"
+  ],
+  "logical_store_bytes": 536870400,
+  "per_token_slack_after_pi_only_ms": {
+    "1.0": 228.1535893155259,
+    "1.5": -105.17974401780748,
+    "2.0": -271.8464106844741
+  },
+  "pi_only_floor_ms_per_token_shared_top2": 771.8464106844741,
+  "presence_index_design": "resident_5_hash_Bloom_full_fingerprint_keys_not_slot_ids",
+  "record_data_are_untrained_deterministic_test_bytes": true,
+  "results": {
+    "fineweb": {
+      "0": {
+        "cache_hit_fraction": 0.0,
+        "cache_hits": 0,
+        "cache_sectors": 0,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 2.0,
+        "nominal_cache_payload_bytes": 0,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 1024.0,
+        "sd_payload_bytes_proxy": 8372224,
+        "sd_sector_reads_proxy": 16352,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.5,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 2.0,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 40.0,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 10.0,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "16": {
+        "cache_hit_fraction": 0.008561643835616438,
+        "cache_hits": 140,
+        "cache_sectors": 16,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.9828767123287672,
+        "nominal_cache_payload_bytes": 8192,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 1015.2328767123288,
+        "sd_payload_bytes_proxy": 8300544,
+        "sd_sector_reads_proxy": 16212,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.4957191780821918,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.9828767123287672,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 39.657534246575345,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.914383561643836,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "256": {
+        "cache_hit_fraction": 0.09136497064579256,
+        "cache_hits": 1494,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.817270058708415,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 930.4422700587085,
+        "sd_payload_bytes_proxy": 7607296,
+        "sd_sector_reads_proxy": 14858,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.45431751467710374,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.817270058708415,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 36.3454011741683,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.086350293542075,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "64": {
+        "cache_hit_fraction": 0.044765166340508804,
+        "cache_hits": 732,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.9104696673189825,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 978.160469667319,
+        "sd_payload_bytes_proxy": 7997440,
+        "sd_sector_reads_proxy": 15620,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.4776174168297456,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.9104696673189825,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 38.20939334637965,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.552348336594912,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "one_read_prefer_bigram": {
+        "bloom_bytes": 131072,
+        "cache_sectors": 256,
+        "false_positive_empty_fetches": 170,
+        "known_matches_deferred_by_budget": 407,
+        "matched_record_retention_fraction": 0.889372111986953,
+        "mean_reads_per_token": 0.32289628180039137,
+        "p99_reads_per_token": 1,
+        "policy": "prefer_bigram",
+        "possible_matched_records": 3679,
+        "read_sector_proxy": 2640,
+        "served_matched_records": 3272,
+        "token_steps": 8176
+      },
+      "one_read_prefer_trigram": {
+        "bloom_bytes": 131072,
+        "cache_sectors": 256,
+        "false_positive_empty_fetches": 199,
+        "known_matches_deferred_by_budget": 442,
+        "matched_record_retention_fraction": 0.8798586572438163,
+        "mean_reads_per_token": 0.32693248532289626,
+        "p99_reads_per_token": 1,
+        "policy": "prefer_trigram",
+        "possible_matched_records": 3679,
+        "read_sector_proxy": 2673,
+        "served_matched_records": 3237,
+        "token_steps": 8176
+      },
+      "prefilter_128KiB_cache256": {
+        "cache_hit_fraction": 0.04922945205479452,
+        "cache_hits": 805,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.3758561643835616,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 0,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 131072,
+        "prefilter_positive_but_absent": 199,
+        "prefilter_skipped_sd_requests": 12474,
+        "sd_payload_bytes_per_token": 192.43835616438355,
+        "sd_payload_bytes_proxy": 1573376,
+        "sd_sector_reads_proxy": 3073,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.0939640410958904,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.3758561643835616,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 7.517123287671232,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 1.879280821917808,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_128KiB_cache64": {
+        "cache_hit_fraction": 0.0287426614481409,
+        "cache_hits": 470,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.41682974559686886,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 0,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 131072,
+        "prefilter_positive_but_absent": 199,
+        "prefilter_skipped_sd_requests": 12474,
+        "sd_payload_bytes_per_token": 213.41682974559686,
+        "sd_payload_bytes_proxy": 1744896,
+        "sd_sector_reads_proxy": 3408,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.10420743639921722,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.41682974559686886,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 8.336594911937377,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 2.0841487279843443,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_32KiB_cache256": {
+        "cache_hit_fraction": 0.075220156555773,
+        "cache_hits": 1230,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.191536203522505,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 32768,
+        "prefilter_positive_but_absent": 7293,
+        "prefilter_skipped_sd_requests": 5380,
+        "sd_payload_bytes_per_token": 610.0665362035226,
+        "sd_payload_bytes_proxy": 4987904,
+        "sd_sector_reads_proxy": 9742,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.29788405088062625,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.191536203522505,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 23.8307240704501,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 5.957681017612525,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_32KiB_cache64": {
+        "cache_hit_fraction": 0.041462818003913895,
+        "cache_hits": 678,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.259050880626223,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 32768,
+        "prefilter_positive_but_absent": 7293,
+        "prefilter_skipped_sd_requests": 5380,
+        "sd_payload_bytes_per_token": 644.6340508806262,
+        "sd_payload_bytes_proxy": 5270528,
+        "sd_sector_reads_proxy": 10294,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.31476272015655576,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.259050880626223,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 25.18101761252446,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 6.295254403131115,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_64KiB_cache256": {
+        "cache_hit_fraction": 0.05204256360078278,
+        "cache_hits": 851,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.5627446183953033,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 0,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 65536,
+        "prefilter_positive_but_absent": 1773,
+        "prefilter_skipped_sd_requests": 10900,
+        "sd_payload_bytes_per_token": 288.1252446183953,
+        "sd_payload_bytes_proxy": 2355712,
+        "sd_sector_reads_proxy": 4601,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.14068615459882583,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.5627446183953033,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 11.254892367906066,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 2.8137230919765166,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_64KiB_cache64": {
+        "cache_hit_fraction": 0.029598825831702542,
+        "cache_hits": 484,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 3679,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.6076320939334638,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 0,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 65536,
+        "prefilter_positive_but_absent": 1773,
+        "prefilter_skipped_sd_requests": 10900,
+        "sd_payload_bytes_per_token": 311.1076320939335,
+        "sd_payload_bytes_proxy": 2543616,
+        "sd_sector_reads_proxy": 4968,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.15190802348336596,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.6076320939334638,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 12.152641878669277,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 3.0381604696673192,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "warm_second_pass_64": {
+        "cache_hit_fraction": 0.044765166340508804,
+        "cache_hits": 1464,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.22498776908023482,
+        "engram_matches": 7358,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 32704,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.9104696673189825,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 2,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 978.160469667319,
+        "sd_payload_bytes_proxy": 15994880,
+        "sd_sector_reads_proxy": 31240,
+        "token_steps": 16352,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.4776174168297456,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.9104696673189825,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 38.20939334637965,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.552348336594912,
+            "p99_ms": 10.0
+          }
+        }
+      }
+    },
+    "instruct": {
+      "0": {
+        "cache_hit_fraction": 0.0,
+        "cache_hits": 0,
+        "cache_sectors": 0,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 2.0,
+        "nominal_cache_payload_bytes": 0,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 1024.0,
+        "sd_payload_bytes_proxy": 8372224,
+        "sd_sector_reads_proxy": 16352,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.5,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 2.0,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 40.0,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 10.0,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "16": {
+        "cache_hit_fraction": 0.006665851272015655,
+        "cache_hits": 109,
+        "cache_sectors": 16,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.9866682974559686,
+        "nominal_cache_payload_bytes": 8192,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 1017.1741682974559,
+        "sd_payload_bytes_proxy": 8316416,
+        "sd_sector_reads_proxy": 16243,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.49666707436399216,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.9866682974559686,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 39.733365949119374,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.933341487279844,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "256": {
+        "cache_hit_fraction": 0.19012964774951077,
+        "cache_hits": 3109,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.6197407045009784,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 829.3072407045009,
+        "sd_payload_bytes_proxy": 6780416,
+        "sd_sector_reads_proxy": 13243,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.4049351761252446,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.6197407045009784,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 32.394814090019565,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 8.098703522504891,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "64": {
+        "cache_hit_fraction": 0.06763698630136987,
+        "cache_hits": 1106,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.8647260273972603,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 954.7397260273973,
+        "sd_payload_bytes_proxy": 7805952,
+        "sd_sector_reads_proxy": 15246,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.4661815068493151,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.8647260273972603,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 37.294520547945204,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.323630136986301,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "one_read_prefer_bigram": {
+        "bloom_bytes": 131072,
+        "cache_sectors": 256,
+        "false_positive_empty_fetches": 150,
+        "known_matches_deferred_by_budget": 763,
+        "matched_record_retention_fraction": 0.860944049571715,
+        "mean_reads_per_token": 0.3639921722113503,
+        "p99_reads_per_token": 1,
+        "policy": "prefer_bigram",
+        "possible_matched_records": 5487,
+        "read_sector_proxy": 2976,
+        "served_matched_records": 4724,
+        "token_steps": 8176
+      },
+      "one_read_prefer_trigram": {
+        "bloom_bytes": 131072,
+        "cache_sectors": 256,
+        "false_positive_empty_fetches": 180,
+        "known_matches_deferred_by_budget": 808,
+        "matched_record_retention_fraction": 0.8527428467286313,
+        "mean_reads_per_token": 0.3690068493150685,
+        "p99_reads_per_token": 1,
+        "policy": "prefer_trigram",
+        "possible_matched_records": 5487,
+        "read_sector_proxy": 3017,
+        "served_matched_records": 4679,
+        "token_steps": 8176
+      },
+      "prefilter_128KiB_cache256": {
+        "cache_hit_fraction": 0.11919031311154599,
+        "cache_hits": 1949,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.45474559686888455,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 0,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 131072,
+        "prefilter_positive_but_absent": 180,
+        "prefilter_skipped_sd_requests": 10685,
+        "sd_payload_bytes_per_token": 232.8297455968689,
+        "sd_payload_bytes_proxy": 1903616,
+        "sd_sector_reads_proxy": 3718,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.11368639921722114,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.45474559686888455,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 9.094911937377692,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 2.273727984344423,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_128KiB_cache64": {
+        "cache_hit_fraction": 0.07986790606653621,
+        "cache_hits": 1306,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.5333904109589042,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 0,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 131072,
+        "prefilter_positive_but_absent": 180,
+        "prefilter_skipped_sd_requests": 10685,
+        "sd_payload_bytes_per_token": 273.09589041095893,
+        "sd_payload_bytes_proxy": 2232832,
+        "sd_sector_reads_proxy": 4361,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.13334760273972604,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.5333904109589042,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 10.667808219178083,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 2.6669520547945207,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_32KiB_cache256": {
+        "cache_hit_fraction": 0.15869618395303328,
+        "cache_hits": 2595,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.1136252446183954,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 32768,
+        "prefilter_positive_but_absent": 6213,
+        "prefilter_skipped_sd_requests": 4652,
+        "sd_payload_bytes_per_token": 570.1761252446184,
+        "sd_payload_bytes_proxy": 4661760,
+        "sd_sector_reads_proxy": 9105,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.27840631115459885,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.1136252446183954,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 22.27250489236791,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 5.568126223091977,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_32KiB_cache64": {
+        "cache_hit_fraction": 0.06451810176125244,
+        "cache_hits": 1055,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.301981409001957,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 32768,
+        "prefilter_positive_but_absent": 6213,
+        "prefilter_skipped_sd_requests": 4652,
+        "sd_payload_bytes_per_token": 666.614481409002,
+        "sd_payload_bytes_proxy": 5450240,
+        "sd_sector_reads_proxy": 10645,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.32549535225048926,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.301981409001957,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 26.03962818003914,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 6.509907045009785,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_64KiB_cache256": {
+        "cache_hit_fraction": 0.1271404109589041,
+        "cache_hits": 2079,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.6032289628180039,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 0,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 65536,
+        "prefilter_positive_but_absent": 1524,
+        "prefilter_skipped_sd_requests": 9341,
+        "sd_payload_bytes_per_token": 308.853228962818,
+        "sd_payload_bytes_proxy": 2525184,
+        "sd_sector_reads_proxy": 4932,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.15080724070450097,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.6032289628180039,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 12.064579256360076,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 3.016144814090019,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_64KiB_cache64": {
+        "cache_hit_fraction": 0.06977739726027397,
+        "cache_hits": 1141,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 5487,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.7179549902152642,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 65536,
+        "prefilter_positive_but_absent": 1524,
+        "prefilter_skipped_sd_requests": 9341,
+        "sd_payload_bytes_per_token": 367.5929549902153,
+        "sd_payload_bytes_proxy": 3005440,
+        "sd_sector_reads_proxy": 5870,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.17948874755381605,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.7179549902152642,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 14.359099804305284,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 3.589774951076321,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "warm_second_pass_64": {
+        "cache_hit_fraction": 0.06772871819960861,
+        "cache_hits": 2215,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.33555528375733856,
+        "engram_matches": 10974,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 32704,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.8645425636007829,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 2,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 954.6457925636008,
+        "sd_payload_bytes_proxy": 15610368,
+        "sd_sector_reads_proxy": 30489,
+        "token_steps": 16352,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.4661356409001957,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.8645425636007829,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 37.29085127201566,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.322712818003914,
+            "p99_ms": 10.0
+          }
+        }
+      }
+    },
+    "tinystories": {
+      "0": {
+        "cache_hit_fraction": 0.0,
+        "cache_hits": 0,
+        "cache_sectors": 0,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 2.0,
+        "nominal_cache_payload_bytes": 0,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 1024.0,
+        "sd_payload_bytes_proxy": 8372224,
+        "sd_sector_reads_proxy": 16352,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.5,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 2.0,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 40.0,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 10.0,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "16": {
+        "cache_hit_fraction": 0.0018957925636007827,
+        "cache_hits": 31,
+        "cache_sectors": 16,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.9962084148727985,
+        "nominal_cache_payload_bytes": 8192,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 1022.0587084148729,
+        "sd_payload_bytes_proxy": 8356352,
+        "sd_sector_reads_proxy": 16321,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.49905210371819964,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.9962084148727985,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 39.92416829745597,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.981042074363993,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "256": {
+        "cache_hit_fraction": 0.11937377690802348,
+        "cache_hits": 1952,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.761252446183953,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 901.7612524461839,
+        "sd_payload_bytes_proxy": 7372800,
+        "sd_sector_reads_proxy": 14400,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.44031311154598823,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.761252446183953,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 35.22504892367906,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 8.806262230919765,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "64": {
+        "cache_hit_fraction": 0.03828277886497065,
+        "cache_hits": 626,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.9234344422700587,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 984.79843444227,
+        "sd_payload_bytes_proxy": 8051712,
+        "sd_sector_reads_proxy": 15726,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.48085861056751467,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.9234344422700587,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 38.468688845401175,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.617172211350294,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "one_read_prefer_bigram": {
+        "bloom_bytes": 131072,
+        "cache_sectors": 256,
+        "false_positive_empty_fetches": 79,
+        "known_matches_deferred_by_budget": 1674,
+        "matched_record_retention_fraction": 0.8047585724282715,
+        "mean_reads_per_token": 0.5653131115459883,
+        "p99_reads_per_token": 1,
+        "policy": "prefer_bigram",
+        "possible_matched_records": 8574,
+        "read_sector_proxy": 4622,
+        "served_matched_records": 6900,
+        "token_steps": 8176
+      },
+      "one_read_prefer_trigram": {
+        "bloom_bytes": 131072,
+        "cache_sectors": 256,
+        "false_positive_empty_fetches": 112,
+        "known_matches_deferred_by_budget": 1833,
+        "matched_record_retention_fraction": 0.7862141357592722,
+        "mean_reads_per_token": 0.5834148727984344,
+        "p99_reads_per_token": 1,
+        "policy": "prefer_trigram",
+        "possible_matched_records": 8574,
+        "read_sector_proxy": 4770,
+        "served_matched_records": 6741,
+        "token_steps": 8176
+      },
+      "prefilter_128KiB_cache256": {
+        "cache_hit_fraction": 0.1346624266144814,
+        "cache_hits": 2202,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.7934197651663405,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 131072,
+        "prefilter_positive_but_absent": 115,
+        "prefilter_skipped_sd_requests": 7663,
+        "sd_payload_bytes_per_token": 406.23091976516633,
+        "sd_payload_bytes_proxy": 3321344,
+        "sd_sector_reads_proxy": 6487,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.19835494129158512,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.7934197651663405,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 15.86839530332681,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 3.9670988258317026,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_128KiB_cache64": {
+        "cache_hit_fraction": 0.05565068493150685,
+        "cache_hits": 910,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.9514432485322897,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 131072,
+        "prefilter_positive_but_absent": 115,
+        "prefilter_skipped_sd_requests": 7663,
+        "sd_payload_bytes_per_token": 487.1389432485323,
+        "sd_payload_bytes_proxy": 3982848,
+        "sd_sector_reads_proxy": 7779,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.23786081213307242,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.9514432485322897,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 19.02886497064579,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 4.757216242661448,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_32KiB_cache256": {
+        "cache_hit_fraction": 0.12561154598825833,
+        "cache_hits": 2054,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.3484589041095891,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 32768,
+        "prefilter_positive_but_absent": 4505,
+        "prefilter_skipped_sd_requests": 3273,
+        "sd_payload_bytes_per_token": 690.4109589041096,
+        "sd_payload_bytes_proxy": 5644800,
+        "sd_sector_reads_proxy": 11025,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.3371147260273973,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.3484589041095891,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 26.96917808219178,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 6.742294520547945,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_32KiB_cache64": {
+        "cache_hit_fraction": 0.04586594911937378,
+        "cache_hits": 750,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.5079500978473581,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 32768,
+        "prefilter_positive_but_absent": 4505,
+        "prefilter_skipped_sd_requests": 3273,
+        "sd_payload_bytes_per_token": 772.0704500978474,
+        "sd_payload_bytes_proxy": 6312448,
+        "sd_sector_reads_proxy": 12329,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.37698752446183953,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.5079500978473581,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 30.15900195694716,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 7.53975048923679,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_64KiB_cache256": {
+        "cache_hit_fraction": 0.13509050880626222,
+        "cache_hits": 2209,
+        "cache_sectors": 256,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 0.9215998043052838,
+        "nominal_cache_payload_bytes": 131072,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 65536,
+        "prefilter_positive_but_absent": 1170,
+        "prefilter_skipped_sd_requests": 6608,
+        "sd_payload_bytes_per_token": 471.8590998043053,
+        "sd_payload_bytes_proxy": 3857920,
+        "sd_sector_reads_proxy": 7535,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.23039995107632094,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 0.9215998043052838,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 18.431996086105677,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 4.607999021526419,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "prefilter_64KiB_cache64": {
+        "cache_hit_fraction": 0.053693737769080235,
+        "cache_hits": 878,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 8574,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 16352,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.0843933463796478,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 1,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 1,
+        "prefilter_bytes_resident": 65536,
+        "prefilter_positive_but_absent": 1170,
+        "prefilter_skipped_sd_requests": 6608,
+        "sd_payload_bytes_per_token": 555.2093933463797,
+        "sd_payload_bytes_proxy": 4539392,
+        "sd_sector_reads_proxy": 8866,
+        "token_steps": 8176,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.27109833659491195,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.0843933463796478,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 21.687866927592957,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 5.421966731898239,
+            "p99_ms": 10.0
+          }
+        }
+      },
+      "warm_second_pass_64": {
+        "cache_hit_fraction": 0.03828277886497065,
+        "cache_hits": 1252,
+        "cache_sectors": 64,
+        "engram_match_fraction": 0.524339530332681,
+        "engram_matches": 17148,
+        "false_matches": 0,
+        "hidden_or_corrupt_known_matches": 0,
+        "lookup_requests": 32704,
+        "max_reads_per_token": 2,
+        "mean_reads_per_token": 1.9234344422700587,
+        "nominal_cache_payload_bytes": 32768,
+        "p50_reads_per_token": 2,
+        "p95_reads_per_token": 2,
+        "p99_reads_per_token": 2,
+        "passes": 2,
+        "prefilter_bytes_resident": 0,
+        "prefilter_positive_but_absent": 0,
+        "prefilter_skipped_sd_requests": 0,
+        "sd_payload_bytes_per_token": 984.79843444227,
+        "sd_payload_bytes_proxy": 16103424,
+        "sd_sector_reads_proxy": 31452,
+        "token_steps": 16352,
+        "unmeasured_serial_sd_stall_scenarios_ms": {
+          "0.25": {
+            "mean_ms": 0.48085861056751467,
+            "p99_ms": 0.5
+          },
+          "1.0": {
+            "mean_ms": 1.9234344422700587,
+            "p99_ms": 2.0
+          },
+          "20.0": {
+            "mean_ms": 38.468688845401175,
+            "p99_ms": 40.0
+          },
+          "5.0": {
+            "mean_ms": 9.617172211350294,
+            "p99_ms": 10.0
+          }
+        }
+      }
+    }
+  },
+  "slots_per_head": 524287,
+  "source_kind": "read_only_true_t64cs_token_id_memmaps",
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "trace_provenance": {
+    "fineweb": {
+      "train": {
+        "sample_token_sha256": "b0040fbbb406bcf20c19680617307793ea6a33fa5b9ab961dc1ee18c2bfce80e",
+        "sample_tokens": 32768,
+        "sample_windows": 32,
+        "source_tokens": 138211316
+      },
+      "validation": {
+        "sample_token_sha256": "1eb4408312c75a7aa709a0cb521a43ce359500ee12c3b66ead3f7ae1bde06461",
+        "sample_tokens": 8192,
+        "sample_windows": 8,
+        "source_tokens": 1228368
+      }
+    },
+    "instruct": {
+      "train": {
+        "sample_token_sha256": "43d6398841f4193bc4e5fd5f7b5a80b5529652ea1780829ca68560b8216c7094",
+        "sample_tokens": 32768,
+        "sample_windows": 32,
+        "source_tokens": 25101044
+      },
+      "validation": {
+        "sample_token_sha256": "4abf6a4d7a7431ebf57223660416285ba1dd3c3dcf4d72128c2d287d97cb0f7d",
+        "sample_tokens": 8192,
+        "sample_windows": 8,
+        "source_tokens": 1272605
+      }
+    },
+    "tinystories": {
+      "train": {
+        "sample_token_sha256": "39b79ca12ec67f6eec53fd5e10ab3f6b1f2d88eaea9896c6d28876dd07ac534c",
+        "sample_tokens": 32768,
+        "sample_windows": 32,
+        "source_tokens": 87552452
+      },
+      "validation": {
+        "sample_token_sha256": "bb59e1bde84963c908eb19c8ccdcf34f0dd9bd0e33f0fc239002f73f191002be",
+        "sample_tokens": 8192,
+        "sample_windows": 8,
+        "source_tokens": 203430
+      }
+    }
+  }
+}
