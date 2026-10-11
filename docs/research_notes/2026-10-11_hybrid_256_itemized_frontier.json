@@ -1,0 +1,131 @@
+{
+  "candidates": {
+    "baseline_unshared_2kv_top2": {
+      "accounted_bytes": 6856704,
+      "cart_sdram_model_bytes_estimated": 43749376,
+      "fits_analytical_inventory": true,
+      "items_bytes": {
+        "activations_proxy": 125952,
+        "core_stream_buffer": 0,
+        "expert_double_buffer": 1188864,
+        "hot_kv_int8_256_tokens": 786432,
+        "rdram_dma_staging_hypothesis": 65536,
+        "rdram_sd_fallback_staging_hypothesis": 65536,
+        "resident_weights_4bit_hypothesis": 3592192,
+        "single_text_framebuffer_proxy": 153600,
+        "stack_and_heap_proxy": 131072,
+        "static_elf_proxy": 206848,
+        "tokenizer_index_proxy": 16384,
+        "unallocated_safety_headroom": 524288
+      },
+      "kv_bytes_per_token": 3072,
+      "physical_pi_frontier_only_tok_s_ceiling": 1.2955945459579181,
+      "pi_model_ideal_bus_tok_s_unverified": 1.51296892303433,
+      "pi_stream_bytes_per_token_estimated": 9246720,
+      "remaining_after_proxies_bytes": 1531904
+    },
+    "shared_2kv_top1": {
+      "accounted_bytes": 5737984,
+      "cart_sdram_model_bytes_estimated": 43749376,
+      "fits_analytical_inventory": true,
+      "items_bytes": {
+        "activations_proxy": 125952,
+        "core_stream_buffer": 0,
+        "expert_double_buffer": 594432,
+        "hot_kv_int8_256_tokens": 262144,
+        "rdram_dma_staging_hypothesis": 65536,
+        "rdram_sd_fallback_staging_hypothesis": 65536,
+        "resident_weights_4bit_hypothesis": 3592192,
+        "single_text_framebuffer_proxy": 153600,
+        "stack_and_heap_proxy": 131072,
+        "static_elf_proxy": 206848,
+        "tokenizer_index_proxy": 16384,
+        "unallocated_safety_headroom": 524288
+      },
+      "kv_bytes_per_token": 1024,
+      "physical_pi_frontier_only_tok_s_ceiling": 2.109107400396611,
+      "pi_model_ideal_bus_tok_s_unverified": 2.4629726654047235,
+      "pi_stream_bytes_per_token_estimated": 5680128,
+      "remaining_after_proxies_bytes": 2650624
+    },
+    "shared_2kv_top2": {
+      "accounted_bytes": 6332416,
+      "cart_sdram_model_bytes_estimated": 43749376,
+      "fits_analytical_inventory": true,
+      "items_bytes": {
+        "activations_proxy": 125952,
+        "core_stream_buffer": 0,
+        "expert_double_buffer": 1188864,
+        "hot_kv_int8_256_tokens": 262144,
+        "rdram_dma_staging_hypothesis": 65536,
+        "rdram_sd_fallback_staging_hypothesis": 65536,
+        "resident_weights_4bit_hypothesis": 3592192,
+        "single_text_framebuffer_proxy": 153600,
+        "stack_and_heap_proxy": 131072,
+        "static_elf_proxy": 206848,
+        "tokenizer_index_proxy": 16384,
+        "unallocated_safety_headroom": 524288
+      },
+      "kv_bytes_per_token": 1024,
+      "physical_pi_frontier_only_tok_s_ceiling": 1.2955945459579181,
+      "pi_model_ideal_bus_tok_s_unverified": 1.51296892303433,
+      "pi_stream_bytes_per_token_estimated": 9246720,
+      "remaining_after_proxies_bytes": 2056192
+    },
+    "shared_mqa_top2": {
+      "accounted_bytes": 6069248,
+      "cart_sdram_model_bytes_estimated": 43617280,
+      "fits_analytical_inventory": true,
+      "items_bytes": {
+        "activations_proxy": 125952,
+        "core_stream_buffer": 0,
+        "expert_double_buffer": 1188864,
+        "hot_kv_int8_256_tokens": 131072,
+        "rdram_dma_staging_hypothesis": 65536,
+        "rdram_sd_fallback_staging_hypothesis": 65536,
+        "resident_weights_4bit_hypothesis": 3460096,
+        "single_text_framebuffer_proxy": 153600,
+        "stack_and_heap_proxy": 131072,
+        "static_elf_proxy": 206848,
+        "tokenizer_index_proxy": 16384,
+        "unallocated_safety_headroom": 524288
+      },
+      "kv_bytes_per_token": 512,
+      "physical_pi_frontier_only_tok_s_ceiling": 1.2955945459579181,
+      "pi_model_ideal_bus_tok_s_unverified": 1.51296892303433,
+      "pi_stream_bytes_per_token_estimated": 9246720,
+      "remaining_after_proxies_bytes": 2319360
+    }
+  },
+  "classification": "ANALYTICAL_ONLY_NOT_HYBRID_BUILD_OR_PHYSICAL_MEASUREMENT",
+  "comparison_only_q1_linker_map": {
+    "bank0_remaining_after_static_bytes": 3591192,
+    "not_hybrid_allocation": true,
+    "static_end_hex": "0x800933e8",
+    "static_footprint_bytes": 603112
+  },
+  "hot_context_tokens": 256,
+  "not_counted_or_unverified": [
+    "Q1 static ELF proxy is not a T64-CS linker measurement",
+    "Static proxy may overlap resident arrays; no double-count proof",
+    "No T64-CS native compiled decoder or heap/stack high-water",
+    "INT4 weight format does not include verified packing/alignment/scales",
+    "INT8 KV excludes per-tensor/per-block scales and index overhead",
+    "SD staging could live in cart SDRAM, but ownership is unverified",
+    "Cart SRAM, cart staging and ROM partitions not audited together",
+    "No allocator-lifetime aliasing is assumed",
+    "Effective histories over configured max_seq_len=512 need position/quality validation",
+    "PI upper bound ignores RSP/CPU time, serialization and SD tail stalls"
+  ],
+  "rdram_total_bytes": 8388608,
+  "runtime_proxy_bytes": {
+    "activations_proxy": 125952,
+    "rdram_dma_staging_hypothesis": 65536,
+    "rdram_sd_fallback_staging_hypothesis": 65536,
+    "single_text_framebuffer_proxy": 153600,
+    "stack_and_heap_proxy": 131072,
+    "static_elf_proxy": 206848,
+    "tokenizer_index_proxy": 16384,
+    "unallocated_safety_headroom": 524288
+  }
+}

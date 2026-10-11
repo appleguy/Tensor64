@@ -11,6 +11,7 @@
 
 #include "hardware_telemetry.h"
 #include "sd_engram_probe.h"
+#include "sd_probe_stats.h"
 
 #define SD_TICKS_PER_SEC 46875000ULL
 
@@ -22,8 +23,24 @@
 /* Safe Cartridge SDRAM staging address (32 MB offset) */
 #define SD_CART_STAGING_ADDR 0x02000000u
 
-#define NUM_TRIALS_STD 100u
-#define NUM_TRIALS_TOP2 50u
+/* 1000 successful observations per profile provide a useful p99 rank. */
+#define NUM_TRIALS_STD 1000u
+#define NUM_TRIALS_TOP2 1000u
+
+/* libcart does not expose SD capacity. Unverified media is never probed. */
+#ifndef T64_SD_PROBE_VERIFIED_LAST_LBA
+#define T64_SD_PROBE_VERIFIED_LAST_LBA 0u
+#endif
+/* Cart-SDRAM staging may overwrite a model image. Separate scratch ROM only. */
+#ifndef T64_SD_PROBE_ENABLE_CART_STAGING
+#define T64_SD_PROBE_ENABLE_CART_STAGING 0
+#endif
+#ifndef T64_SD_PROBE_ENABLE_PI_STRESS
+#define T64_SD_PROBE_ENABLE_PI_STRESS 0
+#endif
+#if T64_SD_PROBE_ENABLE_PI_STRESS && !T64_SD_PROBE_ENABLE_CART_STAGING
+#error "PI stress requires explicitly authorized cart-SDRAM staging"
+#endif
 
 /* Simple LCG pseudo-random generator */
 static uint32_t prng_state = 0x5436F001u;
@@ -44,91 +61,45 @@ static uint32_t ticks_to_us(uint32_t ticks)
     return (uint32_t)(((uint64_t)ticks * 1000000ULL) / SD_TICKS_PER_SEC);
 }
 
-/* Simple in-place insertion sort for quantile calculation */
-static void sort_u32(uint32_t *arr, uint32_t n)
+/* UINT32_MAX represents a failed command, not an extreme latency.
+ * Bounded sample logs avoid silently overflowing the small SRAM journal. */
+static bool analyze_and_log(const char *name, uint32_t sectors,
+                            const uint32_t *samples, uint32_t count)
 {
-    for (uint32_t i = 1; i < n; ++i) {
-        uint32_t key = arr[i];
-        int32_t j = (int32_t)i - 1;
-        while (j >= 0 && arr[j] > key) {
-            arr[j + 1] = arr[j];
-            j--;
-        }
-        arr[j + 1] = key;
+    uint32_t scratch[NUM_TRIALS_STD];
+    t64_sd_stats_t st;
+    if (!t64_sd_stats(samples, count, scratch, &st)) {
+        t64_hwtelemetry_logf("ERROR,sd_no_successes,test=%s,attempts=%u\n",
+                            name, count);
+        return false;
     }
-}
-
-typedef struct {
-    const char *test_name;
-    uint32_t sectors;
-    uint32_t bytes;
-    uint32_t trials;
-    uint32_t min_ticks;
-    uint32_t avg_ticks;
-    uint32_t med_ticks;
-    uint32_t p90_ticks;
-    uint32_t p99_ticks;
-    uint32_t max_ticks;
-    uint32_t min_us;
-    uint32_t avg_us;
-    uint32_t med_us;
-    uint32_t p90_us;
-    uint32_t p99_us;
-    uint32_t max_us;
-} sd_test_result_t;
-
-static void analyze_and_log(const char *name, uint32_t sectors, uint32_t *samples, uint32_t count)
-{
-    uint64_t sum_ticks = 0;
-    for (uint32_t i = 0; i < count; ++i) {
-        sum_ticks += samples[i];
-    }
-    uint32_t avg_ticks = (uint32_t)(sum_ticks / count);
-
-    /* Sort copy for percentiles */
-    uint32_t sorted[NUM_TRIALS_STD];
-    memcpy(sorted, samples, count * sizeof(uint32_t));
-    sort_u32(sorted, count);
-
-    sd_test_result_t res;
-    res.test_name = name;
-    res.sectors = sectors;
-    res.bytes = sectors * 512u;
-    res.trials = count;
-    res.min_ticks = sorted[0];
-    res.avg_ticks = avg_ticks;
-    res.med_ticks = sorted[count / 2u];
-    res.p90_ticks = sorted[(count * 90u) / 100u];
-    res.p99_ticks = sorted[(count * 99u) / 100u];
-    res.max_ticks = sorted[count - 1u];
-
-    res.min_us = ticks_to_us(res.min_ticks);
-    res.avg_us = ticks_to_us(res.avg_ticks);
-    res.med_us = ticks_to_us(res.med_ticks);
-    res.p90_us = ticks_to_us(res.p90_ticks);
-    res.p99_us = ticks_to_us(res.p99_ticks);
-    res.max_us = ticks_to_us(res.max_ticks);
-
     t64_hwtelemetry_logf(
-        "T64BENCH,SD_ENGRAM_STAT,test=%s,sectors=%" PRIu32 ",bytes=%" PRIu32
-        ",trials=%" PRIu32 ",min_ticks=%" PRIu32 ",avg_ticks=%" PRIu32
-        ",med_ticks=%" PRIu32 ",p90_ticks=%" PRIu32 ",p99_ticks=%" PRIu32
-        ",max_ticks=%" PRIu32 ",min_us=%" PRIu32 ",avg_us=%" PRIu32
-        ",med_us=%" PRIu32 ",p90_us=%" PRIu32 ",p99_us=%" PRIu32
-        ",max_us=%" PRIu32 "\n",
-        res.test_name, res.sectors, res.bytes, res.trials,
-        res.min_ticks, res.avg_ticks, res.med_ticks, res.p90_ticks,
-        res.p99_ticks, res.max_ticks, res.min_us, res.avg_us,
-        res.med_us, res.p90_us, res.p99_us, res.max_us);
-
-    /* Also log a sample trace (every 10th sample) for variance inspection */
-    for (uint32_t s = 0; s < count; s += 10u) {
+        "T64BENCH,SD_ENGRAM_STAT,test=%s,sectors=%" PRIu32
+        ",bytes=%" PRIu32 ",trials=%" PRIu32
+        ",successes=%" PRIu32 ",failures=%" PRIu32
+        ",min_ticks=%" PRIu32 ",avg_ticks=%" PRIu32
+        ",med_ticks=%" PRIu32 ",p90_ticks=%" PRIu32
+        ",p95_ticks=%" PRIu32 ",p99_ticks=%" PRIu32
+        ",max_ticks=%" PRIu32
+        ",p50_us=%" PRIu32 ",p95_us=%" PRIu32
+        ",p99_us=%" PRIu32 "\n",
+        name, sectors, sectors * 512u, st.attempts,
+        st.successful, st.failures, st.min_ticks, st.mean_ticks,
+        st.p50_ticks, st.p90_ticks, st.p95_ticks, st.p99_ticks,
+        st.max_ticks, ticks_to_us(st.p50_ticks),
+        ticks_to_us(st.p95_ticks), ticks_to_us(st.p99_ticks));
+    uint32_t stride = count / 10u;
+    if (!stride) stride = 1u;
+    for (uint32_t i = 0; i < count; i += stride) {
         t64_hwtelemetry_logf(
-            "T64BENCH,SD_SAMPLE,test=%s,idx=%" PRIu32 ",ticks=%" PRIu32 ",us=%" PRIu32 "\n",
-            name, s, samples[s], ticks_to_us(samples[s]));
+            "T64BENCH,SD_SAMPLE,test=%s,idx=%" PRIu32
+            ",ticks=%" PRIu32 ",valid=%u\n",
+            name, i, samples[i], samples[i] != UINT32_MAX);
     }
+    return st.failures == 0;
 }
 
+#if T64_SD_PROBE_ENABLE_PI_STRESS
 #define PI_REG_STATUS   (*(volatile uint32_t *)0xA4600010u)
 #define PI_REG_DOM1_LAT (*(volatile uint32_t *)0xA4600014u)
 #define PI_REG_DOM1_PWD (*(volatile uint32_t *)0xA4600018u)
@@ -166,13 +137,23 @@ static void benchmark_pi_profile_sweep(const char *name, uint32_t lat, uint32_t 
             name, lat, pwd, chunk, total_bytes, dt, dt_us, mb_s_milli);
     }
 }
+#endif /* T64_SD_PROBE_ENABLE_PI_STRESS */
 
 bool t64_sd_engram_probe_run(bool expansion_pak)
 {
     t64_hwtelemetry_logf(
-        "META,schema=21,kind=sd_engram_probe,ticks_per_second=%" PRIu32
+        "META,schema=22,kind=sd_engram_probe,ticks_per_second=%" PRIu32
         ",expansion_pak=%d,trials_std=%u,trials_top2=%u\n",
         UINT32_C(46875000), expansion_pak ? 1 : 0, NUM_TRIALS_STD, NUM_TRIALS_TOP2);
+
+    /* Unknown card capacity must never be treated as a safe benchmark disk. */
+    if (T64_SD_PROBE_VERIFIED_LAST_LBA < SD_LBA_MAX + 256u) {
+        t64_hwtelemetry_logf(
+            "ERROR,sd_test_media_unverified,need_last_lba=%u,configured=%u\n",
+            SD_LBA_MAX + 256u, (unsigned)T64_SD_PROBE_VERIFIED_LAST_LBA);
+        return false;
+    }
+    bool all_tests_ok = true;
 
     /* 1. Detect cartridge hardware */
     int c_res = cart_init();
@@ -181,6 +162,10 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         return false;
     }
     t64_hwtelemetry_logf("T64BENCH,CART_INIT,cart_type=%d,cart_size=%" PRIu32 "\n", cart_type, cart_size);
+    if (cart_type != CART_SC) {
+        t64_hwtelemetry_logf("ERROR,sd_probe_requires_summercart,got=%d\n", cart_type);
+        return false;
+    }
 
     /* 2. Initialize SD Card controller */
     int sd_res = cart_card_init();
@@ -199,8 +184,12 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
 
     uint32_t samples[NUM_TRIALS_STD];
 
-    /* Warmup read */
-    cart_card_rd_dram(rdram_buf, SD_LBA_MIN, 1);
+    /* An error during warmup invalidates the entire measurement run. */
+    if (cart_card_rd_dram(rdram_buf, SD_LBA_MIN, 1) != 0) {
+        t64_hwtelemetry_logf("ERROR,sd_warmup_failed\n");
+        free_uncached(rdram_buf);
+        return false;
+    }
 
     /* -------------------------------------------------------------
      * TEST 1: Random 1-sector (512 B) reads to RDRAM
@@ -211,12 +200,12 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         uint32_t t0 = TICKS_READ();
         int err = cart_card_rd_dram(rdram_buf, lba, 1);
         uint32_t t1 = TICKS_READ();
-        if (err != 0) {
+        if (err != 0 && i < 4u) {
             t64_hwtelemetry_logf("STATUS,error_rdram_rnd_512b_fail,idx=%u,lba=%u,err=%d\n", i, lba, err);
         }
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    analyze_and_log("RDRAM_RND_512B", 1, samples, NUM_TRIALS_STD);
+    all_tests_ok = analyze_and_log("RDRAM_RND_512B", 1, samples, NUM_TRIALS_STD) && all_tests_ok;
 
     /* -------------------------------------------------------------
      * TEST 2: Random 2-sector (1024 B = 1 KiB) reads to RDRAM
@@ -227,12 +216,12 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         uint32_t t0 = TICKS_READ();
         int err = cart_card_rd_dram(rdram_buf, lba, 2);
         uint32_t t1 = TICKS_READ();
-        if (err != 0) {
+        if (err != 0 && i < 4u) {
             t64_hwtelemetry_logf("STATUS,error_rdram_rnd_1kb_fail,idx=%u,lba=%u,err=%d\n", i, lba, err);
         }
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    analyze_and_log("RDRAM_RND_1KB", 2, samples, NUM_TRIALS_STD);
+    all_tests_ok = analyze_and_log("RDRAM_RND_1KB", 2, samples, NUM_TRIALS_STD) && all_tests_ok;
 
     /* -------------------------------------------------------------
      * TEST 3: Random 4-sector (2048 B = 2 KiB) reads to RDRAM
@@ -243,12 +232,12 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         uint32_t t0 = TICKS_READ();
         int err = cart_card_rd_dram(rdram_buf, lba, 4);
         uint32_t t1 = TICKS_READ();
-        if (err != 0) {
+        if (err != 0 && i < 4u) {
             t64_hwtelemetry_logf("STATUS,error_rdram_rnd_2kb_fail,idx=%u,lba=%u,err=%d\n", i, lba, err);
         }
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    analyze_and_log("RDRAM_RND_2KB", 4, samples, NUM_TRIALS_STD);
+    all_tests_ok = analyze_and_log("RDRAM_RND_2KB", 4, samples, NUM_TRIALS_STD) && all_tests_ok;
 
     /* -------------------------------------------------------------
      * TEST 4: Random 8-sector (4096 B = 4 KiB) reads to RDRAM
@@ -259,13 +248,20 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         uint32_t t0 = TICKS_READ();
         int err = cart_card_rd_dram(rdram_buf, lba, 8);
         uint32_t t1 = TICKS_READ();
-        if (err != 0) {
+        if (err != 0 && i < 4u) {
             t64_hwtelemetry_logf("STATUS,error_rdram_rnd_4kb_fail,idx=%u,lba=%u,err=%d\n", i, lba, err);
         }
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    analyze_and_log("RDRAM_RND_4KB", 8, samples, NUM_TRIALS_STD);
+    all_tests_ok = analyze_and_log("RDRAM_RND_4KB", 8, samples, NUM_TRIALS_STD) && all_tests_ok;
 
+#if T64_SD_PROBE_ENABLE_CART_STAGING
+    /* No model may occupy cart offset 32 MiB or this probe is destructive. */
+    if (cart_size < SD_CART_STAGING_ADDR + 65536u) {
+        t64_hwtelemetry_logf("ERROR,cart_staging_out_of_bounds\n");
+        free_uncached(rdram_buf);
+        return false;
+    }
     /* -------------------------------------------------------------
      * TEST 5: Random 1-sector (512 B) reads to Cartridge SDRAM
      * ------------------------------------------------------------- */
@@ -279,12 +275,12 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         if (err != 0) {
             cart_fail_count++;
         }
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
     if (cart_fail_count > 0) {
         t64_hwtelemetry_logf("STATUS,cart_sdram_write_protected,fails=%d\n", cart_fail_count);
     }
-    analyze_and_log("CART_RND_512B", 1, samples, NUM_TRIALS_STD);
+    all_tests_ok = analyze_and_log("CART_RND_512B", 1, samples, NUM_TRIALS_STD) && all_tests_ok;
 
     /* -------------------------------------------------------------
      * TEST 6: Random 2-sector (1024 B = 1 KiB) reads to Cartridge SDRAM
@@ -293,12 +289,13 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
     for (uint32_t i = 0; i < NUM_TRIALS_STD; ++i) {
         uint32_t lba = get_random_lba();
         uint32_t t0 = TICKS_READ();
-        cart_card_rd_cart(SD_CART_STAGING_ADDR, lba, 2);
+        int err = cart_card_rd_cart(SD_CART_STAGING_ADDR, lba, 2);
         uint32_t t1 = TICKS_READ();
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    analyze_and_log("CART_RND_1KB", 2, samples, NUM_TRIALS_STD);
+    all_tests_ok = analyze_and_log("CART_RND_1KB", 2, samples, NUM_TRIALS_STD) && all_tests_ok;
 
+#endif /* T64_SD_PROBE_ENABLE_CART_STAGING */
     /* -------------------------------------------------------------
      * TEST 7: Sequential 1-sector (512 B) reads to RDRAM
      * ------------------------------------------------------------- */
@@ -308,12 +305,12 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         uint32_t t0 = TICKS_READ();
         int err = cart_card_rd_dram(rdram_buf, lba, 1);
         uint32_t t1 = TICKS_READ();
-        if (err != 0) {
+        if (err != 0 && i < 4u) {
             t64_hwtelemetry_logf("STATUS,error_rdram_seq_512b_fail,idx=%u,lba=%u,err=%d\n", i, lba, err);
         }
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    analyze_and_log("RDRAM_SEQ_512B", 1, samples, NUM_TRIALS_STD);
+    all_tests_ok = analyze_and_log("RDRAM_SEQ_512B", 1, samples, NUM_TRIALS_STD) && all_tests_ok;
 
     /* -------------------------------------------------------------
      * TEST 8: Simulated Top-2 Engram Dual Retrieval (Back-to-back)
@@ -323,13 +320,21 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         uint32_t lba1 = get_random_lba();
         uint32_t lba2 = get_random_lba();
         uint32_t t0 = TICKS_READ();
-        cart_card_rd_dram(rdram_buf, lba1, 1);
-        cart_card_rd_dram(rdram_buf + 512, lba2, 1);
+        int err1 = cart_card_rd_dram(rdram_buf, lba1, 1);
+        int err2 = cart_card_rd_dram(rdram_buf + 512, lba2, 1);
+        int err = err1 || err2;
         uint32_t t1 = TICKS_READ();
-        samples[i] = t1 - t0;
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    analyze_and_log("TOP2_ENGRAM_SIM_512B", 2, samples, NUM_TRIALS_TOP2);
+    all_tests_ok = analyze_and_log("TOP2_ENGRAM_SIM_512B", 2, samples, NUM_TRIALS_TOP2) && all_tests_ok;
 
+#if T64_SD_PROBE_ENABLE_PI_STRESS
+    /* Restore original PI timings even after the optional diagnostic sweep. */
+    uint32_t old_pi_lat = PI_REG_DOM1_LAT;
+    uint32_t old_pi_pwd = PI_REG_DOM1_PWD;
+    uint32_t old_pi_pgs = PI_REG_DOM1_PGS;
+    uint32_t old_pi_rls = PI_REG_DOM1_RLS;
+    /* Explicit scratch-ROM only: modifies PI timing and cart staging. */
     /* -------------------------------------------------------------
      * CONTENTION TEST 9: Comprehensive PI Bus Optimization Sprint Sweep
      * ------------------------------------------------------------- */
@@ -358,12 +363,12 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
             int err = cart_card_rd_cart(SD_CART_STAGING_ADDR, lba, 1);
             uint32_t t1 = TICKS_READ();
             dma_wait();
-            if (err != 0) {
+            if (err != 0 && i < 4u) {
                 t64_hwtelemetry_logf("STATUS,cart_rnd_contention_fail,idx=%u,lba=%u,err=%d\n", i, lba, err);
             }
-            samples[i] = t1 - t0;
+            samples[i] = err ? UINT32_MAX : (t1 - t0);
         }
-        analyze_and_log("CART_RND_512B_PI_CONTENTION", 1, samples, NUM_TRIALS_TOP2);
+        all_tests_ok = analyze_and_log("CART_RND_512B_PI_CONTENTION", 1, samples, NUM_TRIALS_TOP2) && all_tests_ok;
 
         /* -------------------------------------------------------------
          * CONTENTION TEST 11: Random 512B Read to RDRAM during Active PI DMA
@@ -378,17 +383,26 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
             int err = cart_card_rd_dram(rdram_buf, lba, 1);
             uint32_t t1 = TICKS_READ();
             dma_wait();
-            if (err != 0) {
+            if (err != 0 && i < 4u) {
                 t64_hwtelemetry_logf("STATUS,rdram_rnd_contention_fail,idx=%u,lba=%u,err=%d\n", i, lba, err);
             }
-            samples[i] = t1 - t0;
+            samples[i] = err ? UINT32_MAX : (t1 - t0);
         }
-        analyze_and_log("RDRAM_RND_512B_PI_CONTENTION", 1, samples, NUM_TRIALS_TOP2);
+        all_tests_ok = analyze_and_log("RDRAM_RND_512B_PI_CONTENTION", 1, samples, NUM_TRIALS_TOP2) && all_tests_ok;
 
         free_uncached(pi_dma_buf);
+    } else {
+        t64_hwtelemetry_logf("ERROR,pi_dma_buf_unavailable\n");
+        all_tests_ok = false;
     }
+    pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
+#endif /* T64_SD_PROBE_ENABLE_PI_STRESS */
 
     free_uncached(rdram_buf);
+    if (!all_tests_ok) {
+        t64_hwtelemetry_logf("STATUS,sd_engram_probe,failed\n");
+        return false;
+    }
     t64_hwtelemetry_logf("STATUS,sd_engram_probe,passed\n");
     return true;
 }

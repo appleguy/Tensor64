@@ -369,7 +369,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -1764,13 +1764,43 @@ def parse_payload(payload: bytes, marker: int):
                 observed.add(key)
             if observed != expected or checksums != {573}:
                 raise ValueError("schema-20 rows incomplete or weighted checksums disagree")
-        elif schema == 21:
+        elif schema in (21, 22):
             required = {("sd_engram_probe", "passed")}
             missing = sorted(required - statuses)
             if missing:
-                raise ValueError(f"complete schema-21 capture lacks passing status: {missing}")
+                raise ValueError(f"complete schema-{schema} capture lacks passing status: {missing}")
             if ("SD_ENGRAM_PROBES_DONE", "1") not in bench_events:
-                raise ValueError("complete schema-21 capture lacks T64BENCH,SD_ENGRAM_PROBES_DONE,1")
+                raise ValueError(f"complete schema-{schema} capture lacks T64BENCH,SD_ENGRAM_PROBES_DONE,1")
+            if schema == 22:
+                expected = {
+                    "RDRAM_RND_512B", "RDRAM_RND_1KB",
+                    "RDRAM_RND_2KB", "RDRAM_RND_4KB",
+                    "RDRAM_SEQ_512B", "TOP2_ENGRAM_SIM_512B",
+                }
+                observed = set()
+                for line_number, row in enumerate(rows, start=1):
+                    if not row.startswith("T64BENCH,SD_ENGRAM_STAT,"):
+                        continue
+                    attrs = _cost_row_attributes(row.split(",")[2:], line_number)
+                    name = attrs.get("test")
+                    if not name or name in observed:
+                        raise ValueError("schema-22 duplicate/unnamed SD profile")
+                    observed.add(name)
+                    try:
+                        count = int(attrs["trials"])
+                        success = int(attrs["successes"])
+                        failure = int(attrs["failures"])
+                        bounds = [int(attrs[k]) for k in (
+                            "min_ticks", "med_ticks", "p90_ticks",
+                            "p95_ticks", "p99_ticks", "max_ticks")]
+                    except (ValueError, KeyError) as exc:
+                        raise ValueError("schema-22 invalid SD statistics") from exc
+                    if count < 1000 or success != count or failure != 0:
+                        raise ValueError("schema-22 incomplete or failed SD reads")
+                    if bounds[0] <= 0 or bounds != sorted(bounds):
+                        raise ValueError("schema-22 SD percentile ordering invalid")
+                if not expected <= observed:
+                    raise ValueError(f"schema-22 missing SD profiles: {sorted(expected-observed)}")
         elif schema == 19:
             required = {("count_calibration_control", "ready")}
             missing = sorted(required - statuses)
