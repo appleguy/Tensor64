@@ -27,6 +27,7 @@ reproduce it exactly (see `ngram_slot_ids`).
 
 from __future__ import annotations
 
+import contextlib
 import math
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, Optional, Tuple
@@ -76,6 +77,7 @@ class T64CSConfig:
     engram_after_step: int = 0  # inject after effective step 0
     use_moe: bool = True
     use_engram: bool = True
+    core_resident: bool = True  # False: attention/shared-FFN weights are PI-streamed every loop (dense baselines)
 
     @property
     def n_steps(self) -> int:
@@ -94,6 +96,19 @@ class T64CSConfig:
             rope_base=self.rope_base,
             rms_norm_eps=self.rms_norm_eps,
         )
+
+
+def bf16_autocast(device: torch.device):
+    """bf16 autocast on CUDA; a no-op elsewhere (torch 2.3 MPS rejects autocast entirely)."""
+    if device.type == "cuda":
+        return torch.autocast(device_type="cuda", dtype=torch.bfloat16)
+    return contextlib.nullcontext()
+
+
+def no_autocast(device: torch.device):
+    if device.type == "cuda":
+        return torch.autocast(device_type="cuda", enabled=False)
+    return contextlib.nullcontext()
 
 
 def ngram_slot_ids(
@@ -259,7 +274,7 @@ class T64CSHybrid(nn.Module):
         self.qat_enabled = enabled
 
     def _route(self, step: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        with torch.autocast(device_type=h.device.type, enabled=False):
+        with no_autocast(h.device):
             logits = F.linear(h.float(), self.routers[step].weight.float())
         probs = logits.softmax(-1)
         w, idx = probs.topk(self.cfg.top_k, dim=-1)
@@ -347,17 +362,19 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5) -> Dict[str, A
     attn = d * cfg.n_heads * cfg.head_dim * 2 + d * cfg.n_kv_heads * cfg.head_dim * 2
     shared = 3 * d * cfg.shared_ffn_hidden
     expert = 3 * d * cfg.expert_ffn_hidden
-    router = d * cfg.num_experts
+    router = d * cfg.num_experts if cfg.use_moe else 0
     embed = cfg.vocab_size * d
     eng_proj = 2 * (2 * cfg.engram_dim) * d if cfg.use_engram else 0
     n_pool = cfg.n_physical_layers * cfg.num_experts if cfg.use_moe else 0
 
-    resident_core = cfg.n_physical_layers * (attn + shared) + eng_proj
+    core = cfg.n_physical_layers * (attn + shared)
+    resident_core = (core if cfg.core_resident else 0) + eng_proj
     resident_bytes = _int4_bytes(resident_core) + 2 * (cfg.n_steps * (router + d) + 4 * d * cfg.n_physical_layers)
     expert_bytes = _int4_bytes(expert)
     loads_per_token = cfg.n_steps * cfg.top_k if cfg.use_moe else 0
     head_bytes = _int4_bytes(embed)
-    streamed = loads_per_token * expert_bytes + head_bytes
+    core_stream = 0 if cfg.core_resident else cfg.loops * _int4_bytes(core)
+    streamed = loads_per_token * expert_bytes + head_bytes + core_stream
     kv_per_token = cfg.n_steps * cfg.n_kv_heads * cfg.head_dim * 2  # INT8 K and V
     sd_slot_bytes = cfg.engram_dim * 2
     budget_bytes = PI_BYTES_PER_SEC / target_tok_s
@@ -384,6 +401,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5) -> Dict[str, A
             "slab_ge_16KiB": expert_bytes >= MIN_DMA_SLAB_BYTES,
             "expert_loads_per_token": loads_per_token,
             "head_bytes_per_token": head_bytes,
+            "core_bytes_per_token": core_stream,
             "bytes_per_token": streamed,
             "pi_ms_per_token": 1000.0 * streamed / PI_BYTES_PER_SEC,
             "bus_bound_tok_s": PI_BYTES_PER_SEC / streamed,

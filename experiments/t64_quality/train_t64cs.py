@@ -40,7 +40,7 @@ from experiments.t64_quality.eval_persona_quality import (
     run_persona_eval,
     seen_item_ids,
 )
-from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, footprint_report
+from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast, footprint_report
 
 SOURCES = {
     "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
@@ -151,7 +151,7 @@ def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: in
     for name in sampler.val:
         tot, cnt = 0.0, 0
         for x, y, left in sampler.val_batches(name, n_seqs, batch_size, device):
-            with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            with bf16_autocast(device):
                 logits, _ = model(x, left_ctx=left)
             tot += F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1), reduction="sum").item()
             cnt += y.numel()
@@ -270,7 +270,7 @@ def main() -> None:
             g["lr"] = lr * g["lr_mult"]
 
         x, y, left = sampler.batch(args.batch_size, device)
-        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+        with bf16_autocast(device):
             logits, aux = model(x, left_ctx=left)
         nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
         loss = nll + args.aux_coef * aux

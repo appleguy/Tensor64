@@ -77,6 +77,12 @@ class TestT64CSHybrid(unittest.TestCase):
         self.assertLess(fp["pi_stream"]["bytes_per_token"], 9.33e6)  # 1.5 tok/s at 13.99 MB/s
         self.assertEqual(fp["microsd"]["slot_bytes"], 512)
 
+    def test_streamed_dense_baseline_is_bus_matched(self):
+        cfg = T64CSConfig(loops=1, n_physical_layers=5, use_moe=False, use_engram=False, shared_ffn_hidden=1408, core_resident=False)
+        fp = footprint_report(cfg)
+        self.assertAlmostEqual(fp["pi_stream"]["bytes_per_token"] / 1e6, 9.2, delta=0.1)
+        self.assertEqual(fp["rdram"]["resident_weights_bytes"] < 100_000, True)
+
 
 class TestEvalCheckpointLoading(unittest.TestCase):
     def test_legacy_model_key_loads_strictly(self):
