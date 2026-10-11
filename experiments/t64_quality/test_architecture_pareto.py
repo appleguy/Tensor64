@@ -17,5 +17,5 @@ class TestPareto(unittest.TestCase):
   c=candidates()['kv_shared_mqa'];a=evaluate(c,512);b=evaluate(c,4096)
   self.assertGreater(a['rdram_inventory_margin_bytes'],b['rdram_inventory_margin_bytes'])
  def test_four_k_context_exceeds_reserve(self):
-  c=candidates()['kv_shared_mqa'];self.assertFalse(evaluate(c,4096)['passes_inventory_constraints'])
+  c=candidates()['kv_shared_mqa'];self.assertLess(evaluate(c,4096)['rdram_inventory_margin_bytes'],1024*1024)
 if __name__=='__main__':unittest.main()

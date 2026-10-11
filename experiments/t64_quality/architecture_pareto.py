@@ -8,7 +8,9 @@ from experiments.t64_quality.t64cs_hybrid import T64CSConfig, footprint_report
 
 RDRAM_BYTES=8*1024*1024
 CART_BYTES=64*1024*1024
-RUNTIME_RESERVE_BYTES=2*1024*1024  # hypothesis, not a measured arena allocation
+RUNTIME_ITEMS_BYTES = dict(static_elf_proxy=202*1024, runtime_stacks_proxy=128*1024, text_framebuffer=320*240*2, activation_proxy=123*1024, tokenizer_index_proxy=16*1024)
+SAFETY_HEADROOM_BYTES=512*1024
+RUNTIME_RESERVE_BYTES=sum(RUNTIME_ITEMS_BYTES.values())+SAFETY_HEADROOM_BYTES
 
 def candidates():
     base=T64CSConfig()
@@ -39,7 +41,7 @@ def main():
     args=ap.parse_args()
     if args.ctx<1:ap.error('ctx must be positive')
     rows={name:evaluate(cfg,args.ctx) for name,cfg in candidates().items()}
-    report={'classification':'ANALYTIC_ONLY_NOT_N64_MEASURED','context_tokens':args.ctx,'rdram_bytes':RDRAM_BYTES,'cart_sdram_limit_bytes':CART_BYTES,'runtime_reserve_hypothesis_bytes':RUNTIME_RESERVE_BYTES,'caveats':['No tokenizer quality adjustment for reduced vocab','No trained quality estimates for variants','No framebuffer/arena map verification','Compute/PI overlap and actual DMA stalls unverified','Route-per-layer expert reuse may not reflect actual physical caching'],'candidates':rows}
+    report={'classification':'ANALYTIC_ONLY_NOT_N64_MEASURED','context_tokens':args.ctx,'rdram_bytes':RDRAM_BYTES,'cart_sdram_limit_bytes':CART_BYTES,'runtime_reserve_hypothesis_bytes':RUNTIME_RESERVE_BYTES,'runtime_items_hypothesis_bytes':RUNTIME_ITEMS_BYTES,'safety_headroom_bytes':SAFETY_HEADROOM_BYTES,'caveats':['No tokenizer quality adjustment for reduced vocab','No trained quality estimates for variants','No framebuffer/arena map verification','Compute/PI overlap and actual DMA stalls unverified','Route-per-layer expert reuse may not reflect actual physical caching'],'candidates':rows}
     output=json.dumps(report,indent=2,sort_keys=True)+'\n'
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True)
