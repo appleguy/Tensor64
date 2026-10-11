@@ -1,6 +1,6 @@
 # Precision as a Co-Design Variable: Pareto-Optimal Low-Bit Pretraining for 10M–100M Language Models on Tensor64
 
-**Research date:** 2026-10-10; **freshness/verification update:** 2026-10-11
+**Research date:** 2026-10-10
 **Portfolio lane:** M — Models & Quality, with H — Hardware & Execution constraints
 **Status:** Literature synthesis, quantitative storage/transfer analysis, and falsifiable experiment proposal. **No model-quality measurements or N64 ternary/INT2 kernel benchmarks were performed in this research task.**
 **Target:** 64,000,000-byte cartridge allocation (also show the alternative 64 MiB interpretation), 4,000,000-byte *nominal* resident weight window, and Nintendo 64 with Expansion Pak (8 MiB = 8,388,608 bytes of total RDRAM).
@@ -16,7 +16,7 @@ Tensor64 adds a decisive **residency discontinuity**. For full-per-token cartrid
 
 1. **Build the reference around 4-bit QAT / mixed precision**, including the existing Tensor64 INT4 tile format and compact/tied vocabulary; this is the conservative implementation and quality baseline, not a claim that 4 bits is globally optimal.
 2. **Run two challengers:** 2-bit 4-level weights (packing-friendly and likely the best first extreme-low-bit implementation), and native ternary BitLinear with both 2-bit fixed codes and five-trits-per-byte storage experiments. Include **3-bit QAT** as a crucial quality/control point near the reported 2-to-3-bit transition.
-3. **Make native-from-step-zero QAT the principal study**, with staged FP-to-QAT retained as a *separately labeled optimization comparator*. Staged training starts at random initialization but its initial FP phase means it is **not** native low-bit training throughout. Evaluate under matched compute and token budgets, and never merge staged results into the native Pareto cohort.
+3. **Use a staged FP-to-QAT recipe *and* native-from-start BitNet**, rather than labeling all low-bit models as “trained from scratch.” A staged model still originates from a randomly initialized network, but its *first training phase* is full precision. Evaluate under exactly matched compute and tokens.
 4. **For a 4 MB resident weight window, prioritize a tied, looped 6–12M-ish unique-parameter core at 4 bits**, versus perhaps 12–18M at 2/ternary bits *if* overhead and quality allow. Compare token throughput and accuracy to 20M–50M streamed alternatives. The resident-window upper bounds are mathematical maxima, not achievable whole-model counts.
 5. **Make the decision empirical:** jointly Pareto-filter held-out cross-entropy, syntactic acceptability, long-context robustness, model/metadata bytes, RAM high-water mark, physical tok/s, and training FLOPs. A model that is fewer bytes but slower on the RSP is not a hardware Pareto improvement.
 
@@ -102,23 +102,6 @@ $$
 These figures exclude metadata, embeddings, repeated reads, PI setup, SP DMA, RSP unpack/GEMV, attention/KV, and cache/prefetch. Parallelized CPU/RSP work can overlap PI transfers; **do not simply sum subsystem floors**, but total latency cannot be below the largest unhidden critical-path component. The project's U08 PI/SP and CPU/PI overlap results are encouraging for pipelining, yet do not constitute measured ternary decode throughput. Conversely, weights resident once in RDRAM have essentially **zero steady-state PI weight traffic per token**. RDRAM access and vector arithmetic still cost time.
 
 Relevant local provenance: [looped-core analysis](2026-10-10_looped_recurrent_transformers.md), [ternary RSP decoder](2026-10-10_bitnet_ternary_simd.md), [vocabulary/head accounting](2026-10-10_vocab_compression_and_lm_head.md), [current project status](../CURRENT_PROGRAM_STATUS.md), and [owner requirements](../USER_REQUIREMENTS.md). Their proposed model runtimes should be treated as *predictions* until physically measured.
-
-### 1.4 Stress test: 250M W2, 300M ternary, 125M W4, 64M W8
-
-The four examples in the research brief are **hypothetical storage points, not published head-to-head pretraining outcomes**. MB means 1,000,000 bytes. The times are pure PI-transfer lower bounds assuming the entire weight payload is read once per generated token at 11.982 MB/s; they exclude metadata, inference arithmetic and stalls.
-
-| Hypothetical dense network | Ideal packed weight payload | Space left in 64 MB ROM | PI-only floor if fully streamed | Matched QAT PPL/reasoning evidence |
-|---|---:|---:|---:|---|
-| 250M uniform INT2 (four levels) | 62.50 MB | 1.50 MB | 5.22 s/token | **None** |
-| 300M ternary (five trits/byte) | 60.00 MB | 4.00 MB | 5.01 s/token | **None** |
-| 125M uniform INT4 | 62.50 MB | 1.50 MB | 5.22 s/token | **None** |
-| 64M uniform INT8 | 64.00 MB | 0 MB | 5.34 s/token | **None** |
-
-For 300M ternary, naive fixed two-bit codes occupy **75 MB**, so this candidate requires efficient 1.6-bit trit packing (theoretical entropy is ~1.58496 bits/weight). The W2/W4 rows leave almost no room for scales, norms, embeddings/head, tokenizer or executable; the W8 row leaves none whatsoever. Keeping an optimistic 4 MB of weights resident in RDRAM still imposes ~4.67–5.01 s/token of remaining traffic if other weights must stream once/token. These models partly exceed the proposed **10M–100M** range, and extrapolating either 2B-scale BitNet or large staged-QAT results to their reasoning is unsupported.
-
-For intuition only, set effective parameter count `N_eff = N η_b`, where `η_b` is an *empirically measured* precision-specific capacity factor on the same data/topology. At matched packed weight bytes, INT2 beats INT4 on a monotonically decreasing capacity loss term only if `η_2/η_4 > 0.5`; five-trit ternary beats INT4 only if `η_tern/η_4 > 0.4`. These are necessary *toy-model* inequalities, **not validated loss predictions**. Data budget, architectural width/depth, quantizer stability, training compute, excluded full-precision tensors, and N64 execution can reverse any resulting ranking.
-
-**Answer:** there is no rigorous published demonstration that the 250M W2 or 300M ternary model beats the 125M W4 or 64M W8 model on perplexity *and* reasoning at this 64 MB budget. The dense variants are also too slow for Tensor64's desired interactive decode without dramatically changing the activated-weight set.
 
 ---
 
@@ -207,19 +190,6 @@ There is an empirical tension worth preserving rather than voting one study “c
 
 For Tensor64, **3- and 4-bit controls** help distinguish an expressivity or optimization collapse at very low bit widths from insufficient tokens, calibration mismatch, defective decoder packing, or training instability.
 
-### 2.7 2026 evidence refresh: optimize gradients, but do not mistake checkpoint QAT for native pretraining
-
-**Strict evidence boundary for this report:** The question is *pretraining with deployment quantizers active from initialization*. Full-precision initialization/shadow accumulators during STE training are legitimate; **an extended FP-trained checkpoint followed by brief low-bit fine-tuning is a different experiment**. No cited 2024–2026 paper establishes the entire 10M–100M, W1.58/W2/W3/W4, 64 MB, scratch-trained Pareto curve. QAT fine-tuning studies are useful for optimization hypotheses, **not direct measurements of native small-model capacity**. PTQ-only works are background counterexamples and are excluded from the evidence-ranked frontier.
-
-The newly verified studies deepen the *optimization* agenda:
-
-- **StableQAT** (Chen et al., 2026, arXiv:2601.19320) replaces identity STE with a smooth, bounded surrogate derived from the rounding operator's discrete Fourier analysis. The authors report more robust 2–4-bit QAT with low training overhead [27]. Public code is initially Llama-3.2-1B-oriented, **not a 10M scratch pretrained Tensor64 demonstration**. Its surrogate is a worthwhile ablation only after an STE baseline.
-- **WinQ** (Li et al., ICML 2026) diagnoses low-bit QAT plateaus via vanishing Hessian eigenvalue magnitudes near saddle regions; its interpolated quantized/full-precision weight resets plus noise injection reportedly accelerate QAT up to 4x across studied setups [28]. The released example expects a pretrained model path, so no claim that this reproduces 4x speedup in native scratch training.
-- **JacQuant** (Yi et al., 2026 preprint) learns diagonal/block-diagonal local Jacobian surrogates and reports stronger <=2-bit QAT than conventional STE [29]. Promising as an optional fallback; unverified for our sizes and in need of a parameter/compute overhead audit.
-- **High-Dimensional Learning Dynamics of Quantized Models with STE** (Ichikawa et al., ICML 2026) derives a limiting dynamical model where quantization range changes the length of a plateau before improvement [30]. This is a *stylized model*, not an LLM loss law, but supports logging saturation, threshold occupancy and time-to-first-improvement.
-- **LC-QAT** (Wang et al., ICML 2026) improves learned 2-bit **vector-codebook** QAT after strong PTQ initialization [31]. It does not justify copying its fidelity or speed to simple four-level N64 RSP integer weights, and its pretrained-checkpoint setting falls outside the strict primary cohort.
-
-**Evidence weighting:** treat Nielsen & Schneider-Kamp 6M–48M scratch runs [3] as the best directly small-scale evidence; BitNet/JMLR and 2B4T [1,2,14] as scratch feasibility at larger scale; and ParetoQ, Compute-Optimal QAT, StableQAT, WinQ, JacQuant and LC-QAT as *secondary optimization-transfer evidence*. Keep their incompatible protocols in separate rows rather than combining reported PPL into one invented fitted curve.
 
 ---
 
@@ -250,23 +220,6 @@ Be careful: a model that simply recognizes local n-gram distributions may score 
 Call it **precision-specific under-fitting** only if (i) loss plateaus after adequately tuned training and data; (ii) widened low-bit runs stay worse at *matched bytes* and *matched compute*; (iii) several seeds agree; (iv) the same training pipeline improves the 4-bit baseline; and (v) BLiMP/SyntaxGym gaps replicate, beyond held-out entropy differences. A 2-bit model with slow convergence is not automatically at its capacity limit. The smaller the dataset, the more important these tests become.
 
 A good first hypothesis to test is **“INT3 or 4-bit backbone learns syntax faster per training FLOP, while 2-bit/ternary wins at a large enough model-byte budget and training duration.”** This is a hypothesis derived from the divergent research observations, *not* an established law.
-
-### 3.4 Layer-depth/hidden-width minimum: what is and is not known
-
-**No experimentally demonstrated universal threshold exists** for the minimum width or depth at which a 1.58-bit/INT2 micro-Transformer acquires semantics. A model failing grammar at `d=128` need not fail because of ternary weights; it could fail because four layers, tiny attention head dimensions, context, undertraining or vocabulary consume its useful budget.
-
-The most relevant 6M/12M/24M/48M study [3] used **four-layer Mistral-like models** with hidden sizes **32/64/128/256**, respectively, **8,000-token BPE**, and **135M unique training tokens recycled for 10 epochs (1.35B token presentations)**. The parameter count there scales approximately linearly with its hidden-size sweep, **not the quadratic width law of an independently redesigned standard Transformer**. Consequently, its impressive small-model coverage **does not test eight or twelve deep layers at d=256–512**, does not isolate novel-token sample efficiency, and does not provide a critical threshold for BLiMP, long-range agreement or mathematical reasoning.
-
-For a conventional gated-FFN decoder with `f=4d` and conventional full projections, an approximate block count is `16 d²` weights, *before embeddings/norms/head*. A falsifiable first architecture grid is:
-
-| Unique physical depth L | Hidden d | Approximate block weights | Purpose |
-|---:|---:|---:|---|
-| 4 | 192 | 2.36M | low-capacity collapse diagnostic |
-| 8 | 256 | 8.39M | 10M–15M whole-model starting point |
-| 8 | 384 | 18.87M | ~20M–30M study point |
-| 12 | 512 | 50.33M | optional streamed ~50M–60M test |
-
-These are **engineering design candidates**, not experimentally discovered minima. GQA, narrower FFN, weight sharing, and tied/factorized embeddings change the counts. The scientific protocol should compare `L=4/8/12` and `d=192/256/384` only where the *exact full serialized image* fits the designated budget, sweeping one dimension at a time before a complete 2D search. A precision-specific semantic threshold must be established by reproducible held-out loss *and* grammar and reasoning probes over seed/token scaling, not by whether an individual sample sounds coherent.
 
 ---
 
@@ -460,19 +413,6 @@ For an MoE expert $e$ activated on $n_e$ *effective* training examples, its samp
 
 Per layer and selected steps record: zero/+/- ternary fractions; quantization threshold crossings per 1k updates; scale distribution and clipping fraction; batch-gradient variance versus bias/alignment; actual loss spikes; cosine between FP-reference and surrogate gradients; entropy and KL of token distributions; activation max/outlier rates; and, for loops, passwise hidden-state drift and gradient covariance. Use the same microbatch sizes to make variance comparisons meaningful. **Train FP shadow weights on the Mac Pro/WRX80**; the Nintendo 64 only needs quantized inference.
 
-### 5.7 Which estimator should actually run first?
-
-| Host-training rule (all with actual low-bit **forward** weights) | Strength | Micro-model failure mode | Decision |
-|---|---|---|---|
-| **Identity/clipped STE + statically calibrated AbsMean** | Fewest knobs; direct BitNet-style scratch reference | Weight-code freezing, sensitive clipping, early PPL gap | **P0 control**, including signed-zero occupancy |
-| **Clipped STE + trainable per-channel/per-group scale (LSQ-style)** | Adapts code spacing and saturated tails | Small groups/noisy scale gradients, runaway range, extra metadata | **P1** for W2/W3/W4 and ternary scale variants |
-| **Smooth bounded backward surrogate; hard forward quantizer** | Nonzero/graded threshold updates, potential stability improvement (StableQAT [27]) | Biased updates and vanishing tails as temperature tightens | **P2** after P0/P1 establish plateaus |
-| **WinQ-style periodic grid projection/noise [28]** | May escape flat low-bit optimization plateaus | Resets can perturb native learning from step zero | **Conditional rescue**, not a default |
-| **Learned Jacobian surrogate [29]** | Data-adaptive correction of local gradient mismatch | Calibration/optimizer state cost; unvalidated scratch transfer | **Research-only** unless simpler methods fail |
-
-For LSQ with `v=w/s`, `k=clip(round(v),q_min,q_max)`, and `q_s(w)=s k`, an illustrative STE approximation to the scale derivative is `∂q_s/∂s ≈ k-v` for unclipped values, and `q_min` or `q_max` at the corresponding clipped ends. The common scale-gradient normalization is proportional to `1/sqrt(n q_max)` (with a convention appropriate to signed ranges). This is **not** an unbiased derivative of rounding; log scale trends, clip rates and exact output-code histograms. Every candidate should retain BF16/FP32 shadow weights and optimizer state during *host* pretraining; the low bitwidth constraint is on the **quantized forward graph and final deployed image**, not the transient Adam state.
-
-To separate estimator quality from raw optimizer tuning, run matched-seed matched-token `P0: STE`, `P1: STE+learned-scale`, and `P2: smooth-surrogate+same-scale` tests at W2 and ternary; track (a) first 10% of training loss, (b) held-out final NLL, (c) seeds with irreversible plateaus, (d) optimization FLOPs/time, and (e) packed scale bytes. Promote P2 only on a measured improvement. In the presence of sparse experts repeat the analysis conditional on expert visit count; for recurrent cores, include correlated cross-pass gradients from §5.5.
 
 ---
 
@@ -566,11 +506,11 @@ This calculator does **not** count on-demand expert misses, memory-bank fetches,
 
 Choose one tokenizer (4,096 byte-fallback BPE as a primary candidate), one deduplicated train corpus, and a *separate untouched* validation/grammar test. Baseline setup: autoregressive causal loss, matched context, matched token sequence, FP32/BF16 shadow weights/optimizer on host, and deployment-accurate quantization in forward. Keep hidden-state/KV quantization separately configurable.
 
-**Track S0, full-precision scratch control only:** train FP16/BF16 to the target total compute, using exactly the shared tokenizer, corpus, topology, evaluation and held-out split. Report its learning curve and model-wide training FLOPs. **Do not include post-training-only quantized checkpoints as competitors in the precision frontier**: they answer a different question from this report's explicit native-discrete/QAT-from-initialization scope.
+**Track S0, PTQ:** train FP16/BF16 to the target total compute; apply INT4, INT3, INT2/ternary conversion and calibrate, with QuIP#/AQLM only as optionally expensive quality references. No gradients after conversion. This gives a PTQ floor but not the ceiling for a low-bit architecture.
 
-**Track S1, staged FP→QAT (separate transfer/optimization comparator, excluded from the native-only Pareto cohort):** start from the *same randomly initialized* model family as S0; perform FP training for fraction $1-f$, then QAT at the selected format for $f$. Sweep $f\in\{0.1,0.25,0.5\}$ first, extending to 0.75 where the best result pushes that boundary. Use WSD or documented warmup/cooldown schedules; hold *total token and FLOP budgets* fixed when comparing allocation fractions. Importantly, a 2025 ParetoQ result favors roughly 10% QAT for its studied settings [4], while the 2026 compute-optimal study finds $f^*$ **changes with tokens/parameter-byte** [5]. We should not assert either value is universally optimal.
+**Track S1, staged FP→QAT:** start from the *same randomly initialized* model family as S0; perform FP training for fraction $1-f$, then QAT at the selected format for $f$. Sweep $f\in\{0.1,0.25,0.5\}$ first, extending to 0.75 where the best result pushes that boundary. Use WSD or documented warmup/cooldown schedules; hold *total token and FLOP budgets* fixed when comparing allocation fractions. Importantly, a 2025 ParetoQ result favors roughly 10% QAT for its studied settings [4], while the 2026 compute-optimal study finds $f^*$ **changes with tokens/parameter-byte** [5]. We should not assert either value is universally optimal.
 
-**Track S2, native low-bit from step zero (PRIMARY experimental cohort):** random FP shadow initialization, low-bit forward quantizers throughout pretraining, with BitLinear's ternary recipe and improved learned range alternatives. Sweep group width, scale training, clipped STE vs smooth surrogate, and two or three learning rates; do not default to a learning rate borrowed from a 2B model. At 10M–50M, allocate explicit tuning budget, since Nielsen and Schneider-Kamp found different hyperparameter behavior from large-model recipes [3].
+**Track S2, native low-bit from step zero:** random FP shadow initialization, low-bit forward quantizers throughout pretraining, with BitLinear's ternary recipe and improved learned range alternatives. Sweep group width, scale training, clipped STE vs smooth surrogate, and two or three learning rates; do not default to a learning rate borrowed from a 2B model. At 10M–50M, allocate explicit tuning budget, since Nielsen and Schneider-Kamp found different hyperparameter behavior from large-model recipes [3].
 
 **Track S3, optional teacher-assisted:** FP teacher trained on the same allowed corpus provides soft-token KL or feature matching, combined with the ordinary causal objective. Label as **distilled**, not pure scratch training. This can be useful for a deployable final model but must not silently contaminate the scientific comparison of scratch QAT methods.
 
@@ -763,24 +703,14 @@ The numbered references below point to identifiable primary works, peer-reviewed
 
 [26] **Esser, S. K., McKinstry, J. L., Bablani, D., Appuswamy, R., and Modha, D. S.** (2020). *Learned Step Size Quantization*. **ICLR 2020**. https://openreview.net/forum?id=rkgO66VKDS
 
-[27] **Chen, T., Chen, S., Qu, X., Zhao, D., Yan, R., Ko, J., Liang, L., and Cameron, P.** (2026). *StableQAT: Stable Quantization-Aware Training at Ultra-Low Bitwidths*. arXiv:2601.19320. **Smooth bounded discrete-Fourier gradient surrogate; experiments are not 10M scratch pretraining.** https://arxiv.org/abs/2601.19320 ; code: https://github.com/microsoft/StableQAT
-
-[28] **Li, D., Liu, Z., Yi, K., Zhang, Z., Zhao, C., Krishnamoorthi, R., Khaitan, H., Zhang, H. R., and Li, S.** (2026). *WinQ: Accelerating Quantization-Aware Training of Language Models Around Saddle Points*. **ICML 2026**, PMLR 306, 68772–68794. **Optimization/convergence diagnostics and weight-reset/noise methods, primarily pretrained-model QAT.** https://proceedings.mlr.press/v306/li26dr.html ; https://arxiv.org/abs/2605.17471
-
-[29] **Yi, K., Vivekraja, V., Khaitan, H., and Li, S.** (2026). *JacQuant: STE-Free Quantization-Aware Training via Learned Jacobian Surrogates*. arXiv:2605.25469. **Learned local backward surrogate, not established for scratch-trained micro-SLMs.** https://arxiv.org/abs/2605.25469
-
-[30] **Ichikawa, Y., Kashiwamura, S., and Sakata, A.** (2026). *High-Dimensional Learning Dynamics of Quantized Models with Straight-Through Estimator*. **ICML 2026**, PMLR 306, 49452–49484. **Theoretical STE plateau sensitivity to quantizer range, not a trained-LLM precision scaling law.** https://proceedings.mlr.press/v306/ichikawa26a.html
-
-[31] **Wang, H., Yu, X., Zhao, H., Wang, F., and Han, X.** (2026). *LC-QAT: Data-Efficient 2-Bit QAT for LLMs via Linear-Constrained Vector Quantization*. **ICML 2026**, PMLR 306, 132007–132020. **Pretrained-init vector QAT, not native-from-step-zero uniform INT2 training.** https://proceedings.mlr.press/v306/wang26kc.html
-
 ### Source and limitations register
 
 - **Peer-reviewed direct small language experiments:** [3]. These do not include the required matched-byte INT2/INT3/INT4 N64 frontier or grammar tests.
 - **Large pretraining from scratch:** [1,2,14]. Do not infer exact small-scale thresholds.
 - **Primarily staged QAT / fine-tuning:** [4,5,15]; [5] was updated in 2026 and extends the earlier ~10% heuristic. These are not all from-zero low-bit studies.
-- **PTQ only or chiefly PTQ:** [7,12,13,16]. Historical context only; **excluded from the native-from-scratch frontier and proposed primary model-training experiments**.
+- **PTQ only or chiefly PTQ:** [7,12,13,16]. Use their loss scaling for PTQ baselines only.
 - **Different bit family:** [17] floating-point, **not** uniform fixed-point 2-bit weights.
-- **Other architecture / optimization sensitivity:** [10,11,22–26]. Recent 2026 gradient/plateau/low-bit QAT [27–31] are optimization-transfer evidence, not the missing from-zero micro-SLM frontier. External relevance is qualitative until a matched Tensor64 experiment is done.
+- **Other architecture / optimization sensitivity:** [10,11,22–26]. External relevance is qualitative until a matched Tensor64 experiment is done.
 - **Tensor64-specific physical numbers and architectural plans:** [9] and linked project notes. Clearly distinguish previously measured component bandwidth from untested runtime model/packing predictions.
 
 **Open empirical question:** What is the *measured* 10M–50M matched-byte, matched-compute frontier for Tensor64 on physically correct RSP code? Answering that, rather than adopting a 2B-parameter scaling curve by analogy, is the recommended next research stage.
