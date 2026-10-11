@@ -293,6 +293,7 @@ def main() -> None:
                 "tok_s": round((tokens_seen - tok0) / max(el, 1e-6)),
                 "tokens_seen": tokens_seen,
                 "qat": model.qat_enabled,
+                "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
                 **{k: round(v, 4) for k, v in model.last_stats.items()},
             }
         if done % args.val_every == 0 or done == args.steps:
