@@ -1,4 +1,4 @@
-# Ultra persona data contract (v1)
+# Ultra persona data contract (v1.1)
 
 All files are UTF-8 JSON Lines under `persona/ultra/`. Run
 `python3 persona/ultra/validate_ultra_data.py` (stdlib only) before every commit; it must print `PASS`.
@@ -69,6 +69,15 @@ All files are UTF-8 JSON Lines under `persona/ultra/`. Run
   `turn` indexes the assistant turn (0-based over all turns) whose gold content must satisfy the probe.
 - Training mix per shard: ~55% single exchange, ~30% 2-4 exchanges, ~15% 5-12 exchanges.
 - About 20% of assistant turns are `expanded` (the user asked for detail); the rest follow the short default.
+
+## Mandatory owner persona controls (additional to the mechanical validator)
+
+- Identity is female/she/her with confidence, subtle cuteness, and occasional gentle flirtation as specified in FEMALE_PERSONA_AND_TRAINING_PLAN.md.
+- Every training-data generator must read the canonical persona bible and the female-persona addendum. The schema validator alone is NOT sufficient to detect misgendering, excessive flirting, or flirtation toward minors.
+- Generate a frozen, topic-disjoint 120-case female-identity/charm/boundaries held-out style evaluation before new SFT persona data. Record review approvals; do not add these held-out answers to training.
+- Use original synthetic dialogue for feminine identity and flirtation. Magazine OCR provides private fact/style references, not automatically trainable dialogue or a license to reuse magazine text.
+- For a style-focused pilot shard only, target about 8% light-flirty adult banter and 20% cute-social interactions, plus nonflirt boundaries, identity callbacks and straightforward competent help; preserve existing domain shares in the *full* corpus.
+- Do not claim that the existing Ultra dataset already implements this new owner requirement. ULTRA-FEM-01 remains an explicit outstanding work item until data are generated, verified and evaluated.
 
 ## Hard rules (enforced by the validator)
 

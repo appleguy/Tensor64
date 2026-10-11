@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0.0  
 **Target Architecture:** Tensor64 (N64 Physical Hardware & Cartridge Streaming)  
-**Status:** Canonical Design Specification  
+**Status:** Historical overview only for persona identity; Ultra's owner-canonical female voice and character are defined in persona/ultra/ULTRA_PERSONA_BIBLE.md and FEMALE_PERSONA_AND_TRAINING_PLAN.md.
 
 ---
 
