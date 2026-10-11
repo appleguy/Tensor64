@@ -986,14 +986,15 @@ static bool q1_engine_init(q1_engine_t *e)
             ",local_capacity=%" PRIu32 ",device1_used=%" PRIu32
             ",device1_capacity=%" PRIu32
             ",slab0=0x%08" PRIx32 ",slab1=0x%08" PRIx32
-            ",heap_break=0x%08" PRIx32 "\n",
+            ",heap_break=0x%08" PRIx32 ",heap_limit=0x%08" PRIx32 "\n",
             (uint32_t)e->arena.peak[T64_ARENA_LOCAL],
             (uint32_t)e->arena.capacity[T64_ARENA_LOCAL],
             (uint32_t)e->arena.peak[T64_ARENA_DEVICE1],
             (uint32_t)e->arena.capacity[T64_ARENA_DEVICE1],
             (uint32_t)(uintptr_t)e->mat_buf[0],
             (uint32_t)(uintptr_t)e->mat_buf[1],
-            (uint32_t)(uintptr_t)sbrk(0));
+            (uint32_t)(uintptr_t)sbrk(0),
+            (uint32_t)t64_arena_heap_limit());
     Q1_LOGF("STATUS,t64_q1_engine_init,passed\n");
     return true;
 }

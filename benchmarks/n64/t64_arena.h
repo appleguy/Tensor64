@@ -30,5 +30,6 @@ bool t64_arena_init(t64_arena_t *arena);
 void *t64_arena_take(t64_arena_t *arena, t64_arena_bank_t bank, size_t bytes);
 size_t t64_arena_available(const t64_arena_t *arena, t64_arena_bank_t bank);
 bool t64_arena_heap_safe(void);
+uintptr_t t64_arena_heap_limit(void);
 
 #endif
