@@ -72,8 +72,10 @@ def get_lr(step: int, total_steps: int, warmup_steps: int, max_lr: float, min_lr
 def run_speculative_candidate_sweep(
     candidate_name: str,
     model: nn.Module,
-    train_tokens: torch.Tensor,
-    val_tokens: torch.Tensor,
+    train_tokens: Optional[torch.Tensor] = None,
+    val_tokens: Optional[torch.Tensor] = None,
+    train_mmap: Optional[Any] = None,
+    val_mmap: Optional[Any] = None,
     steps: int = 1000,
     lr: float = 4e-4,
     device: torch.device = torch.device("cpu"),
@@ -93,7 +95,8 @@ def run_speculative_candidate_sweep(
     val_checkpoints: List[Dict[str, Any]] = []
 
     t0 = time.time()
-    n_train_samples = train_tokens.shape[0]
+    n_train_samples = train_tokens.shape[0] if train_tokens is not None else 0
+    max_train_idx = len(train_mmap) - (seq_len + 1) if train_mmap is not None else 0
 
     for step in range(steps):
         # Update learning rate
@@ -102,9 +105,16 @@ def run_speculative_candidate_sweep(
             pg["lr"] = curr_lr
 
         # Mini-batch slice
-        batch_idx = (step * batch_size) % max(1, n_train_samples - batch_size)
-        x = train_tokens[batch_idx : batch_idx + batch_size, :seq_len]
-        y = train_tokens[batch_idx : batch_idx + batch_size, 1 : seq_len + 1]
+        if train_mmap is not None:
+            offsets = np.random.randint(0, max_train_idx, size=batch_size)
+            chunks = [train_mmap[o : o + seq_len + 1] for o in offsets]
+            batch = torch.from_numpy(np.stack(chunks).astype(np.int64)).to(device)
+            x = batch[:, :seq_len]
+            y = batch[:, 1 : seq_len + 1]
+        else:
+            batch_idx = (step * batch_size) % max(1, n_train_samples - batch_size)
+            x = train_tokens[batch_idx : batch_idx + batch_size, :seq_len]
+            y = train_tokens[batch_idx : batch_idx + batch_size, 1 : seq_len + 1]
 
         optimizer.zero_grad()
         out = model(x)
@@ -120,11 +130,19 @@ def run_speculative_candidate_sweep(
         losses.append(nll.item())
 
         # Periodic validation and logging
-        if (step + 1) % max(100, steps // 5) == 0 or step == steps - 1:
+        if (step + 1) % max(50, steps // 10) == 0 or step == steps - 1:
             model.eval()
             with torch.no_grad():
-                v_x = val_tokens[:, :seq_len]
-                v_y = val_tokens[:, 1 : seq_len + 1]
+                if val_mmap is not None:
+                    max_val_idx = len(val_mmap) - (seq_len + 1)
+                    val_offsets = np.linspace(0, max_val_idx, num=min(32, max_val_idx // (seq_len + 1)), dtype=int)
+                    val_chunks = [val_mmap[o : o + seq_len + 1] for o in val_offsets]
+                    val_batch = torch.from_numpy(np.stack(val_chunks).astype(np.int64)).to(device)
+                    v_x = val_batch[:, :seq_len]
+                    v_y = val_batch[:, 1 : seq_len + 1]
+                else:
+                    v_x = val_tokens[:, :seq_len]
+                    v_y = val_tokens[:, 1 : seq_len + 1]
                 v_out = model(v_x)
                 v_logits = v_out[0] if isinstance(v_out, tuple) else v_out
                 v_nll = F.cross_entropy(v_logits.view(-1, v_logits.shape[-1]), v_y.view(-1)).item()
@@ -166,9 +184,11 @@ def run_speculative_candidate_sweep(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Tensor64 Speculative Architecture Early-Read Experiment Suite")
     parser.add_argument("--steps", type=int, default=1000, help="Number of training steps per candidate (default: 1000)")
-    parser.add_argument("--batch-size", type=int, default=4, help="Batch size (default: 4)")
+    parser.add_argument("--batch-size", type=int, default=16, help="Batch size (default: 16)")
     parser.add_argument("--seq-len", type=int, default=128, help="Sequence length (default: 128)")
+    parser.add_argument("--lr", type=float, default=4e-4, help="Learning rate (default: 4e-4)")
     parser.add_argument("--device", type=str, default=None, help="Device to use (cpu, cuda, mps)")
+    parser.add_argument("--data-dir", type=str, default=None, help="Directory containing token binary memmaps")
     parser.add_argument(
         "--candidates",
         type=str,
@@ -189,17 +209,34 @@ def main() -> None:
         device_str = args.device
     device = torch.device(device_str)
 
-    print(f"[*] Initializing Speculative Early-Read Suite on device={device_str} (steps={args.steps})...")
+    print(f"[*] Initializing Speculative Early-Read Suite on device={device_str} (steps={args.steps}, batch_size={args.batch_size})...")
 
     # Shared base config
     cfg = T64Q1Config(vocab_size=8192, d_model=512, n_layers=10, max_seq_len=256)
 
-    # Calibration synthetic data
-    torch.manual_seed(42)
-    n_train = 64
-    n_val = 16
-    train_tokens = torch.randint(0, cfg.vocab_size, (n_train, args.seq_len + 1), device=device)
-    val_tokens = torch.randint(0, cfg.vocab_size, (n_val, args.seq_len + 1), device=device)
+    # Data loading
+    train_mmap = None
+    val_mmap = None
+    train_tokens = None
+    val_tokens = None
+
+    if args.data_dir and Path(args.data_dir).exists():
+        dpath = Path(args.data_dir)
+        t_file = dpath / "train_tinystories.bin" if (dpath / "train_tinystories.bin").exists() else (dpath / "train_fineweb.bin")
+        v_file = dpath / "val_tinystories.bin" if (dpath / "val_tinystories.bin").exists() else (dpath / "val_fineweb.bin")
+        if t_file.exists() and v_file.exists():
+            print(f"[*] Loading memmap datasets from {t_file} and {v_file}...")
+            train_mmap = np.memmap(t_file, dtype=np.uint16, mode="r")
+            val_mmap = np.memmap(v_file, dtype=np.uint16, mode="r")
+            print(f"    Train memmap: {len(train_mmap):,} tokens | Val memmap: {len(val_mmap):,} tokens")
+
+    if train_mmap is None:
+        # Calibration synthetic data
+        torch.manual_seed(42)
+        n_train = 64
+        n_val = 16
+        train_tokens = torch.randint(0, cfg.vocab_size, (n_train, args.seq_len + 1), device=device)
+        val_tokens = torch.randint(0, cfg.vocab_size, (n_val, args.seq_len + 1), device=device)
 
     # Candidate registry
     candidate_catalog = {
@@ -220,7 +257,10 @@ def main() -> None:
             model=model,
             train_tokens=train_tokens,
             val_tokens=val_tokens,
+            train_mmap=train_mmap,
+            val_mmap=val_mmap,
             steps=args.steps,
+            lr=args.lr,
             device=device,
             batch_size=args.batch_size,
             seq_len=args.seq_len,
