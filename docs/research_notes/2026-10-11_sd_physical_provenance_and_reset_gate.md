@@ -1,5 +1,7 @@
 # Tensor64 Ultra: Physical N64/SC64 SD probing, attribution audit, reset gate
 
+> **POST-RESET UPDATE (2026-10-11): RESOLVED.** The owner power-cycled the physical N64, and both uniquely build-ID-attributed SD schema-23 and PI-large schema-17 runs passed strict complete capture checks. The reset action described below was necessary *before* that event and **is no longer outstanding**. See [hardware acceptance and architecture analysis](2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md) for measured results, caveats and current guest state.
+
 **October 11, 2026 | Console lane I7 / host-only changes plus staged physical ROM**
 
 ## Owner permission and safety posture

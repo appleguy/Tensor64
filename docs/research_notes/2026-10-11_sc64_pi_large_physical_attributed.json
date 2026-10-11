@@ -1,0 +1,54 @@
+{
+  "capture_date": "2026-10-11T16:31:18.465621-07:00",
+  "classification": "PHYSICAL_PI_LARGE_VERIFIED_ROM_ATTRIBUTION_SEGMENTED_STREAMING_PRIMITIVE",
+  "limits": [
+    "This PI chunk-sequence primitive at this source alignment is not an optimized PI transfer frontier",
+    "The CPU/RSP model, all actual neural weights, Engram SD reads and contention are absent",
+    "One independent attributable physical capture; prior unattributed SRAM cannot corroborate ROM identity",
+    "No generated tokens/s can be inferred from PI-only transfer measurements"
+  ],
+  "profile": "physical_N64_Expansion_Pak_SC64v2.20.2",
+  "results": {
+    "16384": {
+      "max_ms_nominal_count_clock": 3.1236693333333334,
+      "median_ms_nominal_count_clock": 3.122656,
+      "median_ticks": 146374.5,
+      "min_ms_nominal_count_clock": 3.117653333333333,
+      "rate_decimal_MBps": 5.246815531393787,
+      "samples": 6,
+      "transfers_verified": 6
+    },
+    "221184": {
+      "max_ms_nominal_count_clock": 42.080128,
+      "median_ms_nominal_count_clock": 42.07047466666667,
+      "median_ticks": 1972053.5,
+      "min_ms_nominal_count_clock": 42.06961066666667,
+      "rate_decimal_MBps": 5.257463856837555,
+      "samples": 6,
+      "transfers_verified": 6
+    },
+    "262144": {
+      "max_ms_nominal_count_clock": 49.86269866666667,
+      "median_ms_nominal_count_clock": 49.856768,
+      "median_ticks": 2337036.0,
+      "min_ms_nominal_count_clock": 49.85403733333333,
+      "rate_decimal_MBps": 5.257942111289685,
+      "samples": 6,
+      "transfers_verified": 6
+    },
+    "65536": {
+      "max_ms_nominal_count_clock": 12.488021333333334,
+      "median_ms_nominal_count_clock": 12.482272,
+      "median_ticks": 585106.5,
+      "min_ms_nominal_count_clock": 12.481706666666666,
+      "rate_decimal_MBps": 5.250326222662028,
+      "samples": 6,
+      "transfers_verified": 6
+    }
+  },
+  "rom_build_id": "t64rom1:e5f8a7298296d079239e3bdb",
+  "rom_sha256": "33f6ad780f2cbbc68fcc2f7a9548e441fb89c6ce2bc090020f88fb9730e9823b",
+  "sram_sha256": "60011e36595e9abc4479928ab1f689db884e97a152cc529809bdc07fa6487118",
+  "telemetry_sha256": "f0c7738851c62d52c2429e6ab3d12707a9eab73d4ea132c7c1dd5eaf3facad8a",
+  "valid_matched_guard_signature_samples": 24
+}

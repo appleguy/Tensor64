@@ -184,6 +184,22 @@ native memory ownership proof, and full physical token timing remain
 required before accepting a cache architecture. No changes to
 active training or production tape were made.
 
+## Increment 7 physical continuation: verified SD and PI (2026-10-11)
+
+The owner power-cycled the physical N64. Subsequent **build-ID-verified**
+read-only SummerCart64 SD schema-23 telemetry measured random 512 B
+median 0.792 ms, p99 0.838 ms; back-to-back two-read median 1.596 ms,
+p99 1.676 ms (1000 successful trials/profile, 0 failures). The
+distinct cooperating AUX hot-relaunched PI-large ROM produced **24/24**
+signature/guard-verified transfers, ~5.258 MB/s at 256 KiB. That is a
+*segmented* primitive and distinct from the historical ~11.98 MB/s
+optimized physical PI frontier. This does not prove actual decode tokens/s.
+
+Full evidence and host replay projections:
+[2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md](2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md).
+Current console guest is the completed PI-large ROM with working AUX
+relaunch. No outstanding N64 reset request, SD write or tape change.
+
 ## Host test record (2026-10-11)
 
 Command: `/opt/anaconda3/bin/python3 -m unittest

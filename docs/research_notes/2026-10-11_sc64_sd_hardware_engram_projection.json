@@ -1,0 +1,262 @@
+{
+  "classification": "PHYSICAL_SD_MICROBENCH_PLUS_HOST_CACHE_REPLAY_NOT_NATIVE_INFERENCE",
+  "host_replay_sha256": "94be379005fb66fc328093e040b4f9a801f7644cd0314f982a7a61ba643aaecb",
+  "limits": [
+    "Physical SD latencies are real only for the defined 512B/1-8 sector operations on one card/firmware with 1000 attempts each",
+    "Replay misses were recorded on the host and not executed on the physical console",
+    "Multiplying host misses by measured mean SD cost assumes compatible access locality and demand-fetch semantics",
+    "Cannot combine marginal p99 of cache-read counts and SD duration to infer actual p99 generation latency",
+    "PI-only floor is a distinct historical primitive bound, not physically retested in this capture",
+    "Serial additive PI/SD scenario is illustrative, without CPU/RSP/overlap/SD-PI arbitration",
+    "Physical CSD capacity is not independently verified by on-media partition geometry",
+    "No trained Engram values, retrieval quality, learned MoE routes, or generated-token timing in this study",
+    "One capture/session, not a multi-run stability or temperature study"
+  ],
+  "model": {
+    "fineweb": {
+      "bloom128KiB_lru256": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.146037205022,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.29509179846309,
+        "conditional_serial_sd_mean_ms_per_token": 0.2996265205479452,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0004494397808219178,
+        "logical_sector_reads_per_token_host_replay": 0.3758561643835616,
+        "p99_number_of_sector_reads_per_token_host_replay": 2,
+        "stored_key_match_retention": 1.0
+      },
+      "bloom128KiB_one_read_bigram_first": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.1038184339849,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2951626143078068,
+        "conditional_serial_sd_mean_ms_per_token": 0.2574077495107632,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.00038611162426614476,
+        "logical_sector_reads_per_token_host_replay": 0.32289628180039137,
+        "p99_number_of_sector_reads_per_token_host_replay": 1,
+        "stored_key_match_retention": 0.889372111986953
+      },
+      "bloom128KiB_one_read_trigram_first": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.1070360308538,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2951572169846661,
+        "conditional_serial_sd_mean_ms_per_token": 0.26062534637964774,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0003909380195694716,
+        "logical_sector_reads_per_token_host_replay": 0.32693248532289626,
+        "p99_number_of_sector_reads_per_token_host_replay": 1,
+        "stored_key_match_retention": 0.8798586572438163
+      },
+      "uncached_lru256": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 773.2951092989555,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.293167366474835,
+        "conditional_serial_sd_mean_ms_per_token": 1.4486986144814091,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.002173047921722114,
+        "logical_sector_reads_per_token_host_replay": 1.817270058708415,
+        "p99_number_of_sector_reads_per_token_host_replay": 2,
+        "stored_key_match_retention": 1.0
+      }
+    },
+    "instruct": {
+      "bloom128KiB_lru256": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.2089265983684,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2949863250157783,
+        "conditional_serial_sd_mean_ms_per_token": 0.36251591389432486,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0005437738708414874,
+        "logical_sector_reads_per_token_host_replay": 0.45474559686888455,
+        "p99_number_of_sector_reads_per_token_host_replay": 2,
+        "stored_key_match_retention": 1.0
+      },
+      "bloom128KiB_one_read_bigram_first": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.1365794202862,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2951076618475863,
+        "conditional_serial_sd_mean_ms_per_token": 0.29016873581213304,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0004352531037181996,
+        "logical_sector_reads_per_token_host_replay": 0.3639921722113503,
+        "p99_number_of_sector_reads_per_token_host_replay": 1,
+        "stored_key_match_retention": 0.860944049571715
+      },
+      "bloom128KiB_one_read_trigram_first": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.1405770406385,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2951009566582705,
+        "conditional_serial_sd_mean_ms_per_token": 0.2941663561643836,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0004412495342465754,
+        "logical_sector_reads_per_token_host_replay": 0.3690068493150685,
+        "p99_number_of_sector_reads_per_token_host_replay": 1,
+        "stored_key_match_retention": 0.8527428467286313
+      },
+      "uncached_lru256": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 773.137642058251,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2934307497146238,
+        "conditional_serial_sd_mean_ms_per_token": 1.2912313737769079,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0019368470606653618,
+        "logical_sector_reads_per_token_host_replay": 1.6197407045009784,
+        "p99_number_of_sector_reads_per_token_host_replay": 2,
+        "stored_key_match_retention": 1.0
+      }
+    },
+    "tinystories": {
+      "bloom128KiB_lru256": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.4789122265485,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2945337201732252,
+        "conditional_serial_sd_mean_ms_per_token": 0.6325015420743639,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.000948752313111546,
+        "logical_sector_reads_per_token_host_replay": 0.7934197651663405,
+        "p99_number_of_sector_reads_per_token_host_replay": 2,
+        "stored_key_match_retention": 1.0
+      },
+      "bloom128KiB_one_read_bigram_first": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.2970692519888,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.294838527574051,
+        "conditional_serial_sd_mean_ms_per_token": 0.45065856751467714,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0006759878512720157,
+        "logical_sector_reads_per_token_host_replay": 0.5653131115459883,
+        "p99_number_of_sector_reads_per_token_host_replay": 1,
+        "stored_key_match_retention": 0.8047585724282715
+      },
+      "bloom128KiB_one_read_trigram_first": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 772.311499686431,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2948143338614193,
+        "conditional_serial_sd_mean_ms_per_token": 0.46508900195694713,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0006976335029354208,
+        "logical_sector_reads_per_token_host_replay": 0.5834148727984344,
+        "p99_number_of_sector_reads_per_token_host_replay": 1,
+        "stored_key_match_retention": 0.7862141357592722
+      },
+      "uncached_lru256": {
+        "conditional_serial_pi_plus_sd_mean_ms_per_token": 773.2504529545328,
+        "conditional_serial_pi_plus_sd_upper_tok_s": 1.2932420487813152,
+        "conditional_serial_sd_mean_ms_per_token": 1.4040422700587083,
+        "fraction_of_1_5_tok_s_budget_on_sd_mean": 0.0021060634050880625,
+        "logical_sector_reads_per_token_host_replay": 1.761252446183953,
+        "p99_number_of_sector_reads_per_token_host_replay": 2,
+        "stored_key_match_retention": 1.0
+      }
+    }
+  },
+  "model_pi_only_floor_ms_per_token": 771.8464106844741,
+  "observed_single_read_mean_ms": 0.797184,
+  "observed_single_read_p50_ms": 0.792,
+  "observed_single_read_p99_ms": 0.838,
+  "observed_two_read_pair_p50_ms": 1.596,
+  "observed_two_read_pair_p99_ms": 1.676,
+  "physical_capture": {
+    "captured_at": "2026-10-11T16:28:21.181090-07:00",
+    "filesystem_layout": {
+      "declared_sectors": 250345472,
+      "last_lba": 250347519,
+      "layout": 1,
+      "start_lba": 2048
+    },
+    "hardware": "physical_N64_Expansion_Pak_SummerCart64_v2.20.2",
+    "profiles": {
+      "RDRAM_RND_1KB": {
+        "avg_ticks": 43906,
+        "avg_us_exact_nominal": 936.6613333333333,
+        "bytes": 1024,
+        "failures": 0,
+        "max_ticks": 60269,
+        "med_ticks": 43496,
+        "min_ticks": 36035,
+        "p50_us": 927,
+        "p90_ticks": 45647,
+        "p95_ticks": 49459,
+        "p95_us": 1055,
+        "p99_ticks": 54288,
+        "p99_us": 1158,
+        "sectors": 2,
+        "successes": 1000,
+        "trials": 1000
+      },
+      "RDRAM_RND_2KB": {
+        "avg_ticks": 51628,
+        "avg_us_exact_nominal": 1101.3973333333333,
+        "bytes": 2048,
+        "failures": 0,
+        "max_ticks": 70188,
+        "med_ticks": 50617,
+        "min_ticks": 44086,
+        "p50_us": 1079,
+        "p90_ticks": 56000,
+        "p95_ticks": 57769,
+        "p95_us": 1232,
+        "p99_ticks": 65071,
+        "p99_us": 1388,
+        "sectors": 4,
+        "successes": 1000,
+        "trials": 1000
+      },
+      "RDRAM_RND_4KB": {
+        "avg_ticks": 71123,
+        "avg_us_exact_nominal": 1517.2906666666668,
+        "bytes": 4096,
+        "failures": 0,
+        "max_ticks": 92546,
+        "med_ticks": 69936,
+        "min_ticks": 63033,
+        "p50_us": 1491,
+        "p90_ticks": 75831,
+        "p95_ticks": 79207,
+        "p95_us": 1689,
+        "p99_ticks": 83988,
+        "p99_us": 1791,
+        "sectors": 8,
+        "successes": 1000,
+        "trials": 1000
+      },
+      "RDRAM_RND_512B": {
+        "avg_ticks": 37368,
+        "avg_us_exact_nominal": 797.184,
+        "bytes": 512,
+        "failures": 0,
+        "max_ticks": 55528,
+        "med_ticks": 37136,
+        "min_ticks": 31064,
+        "p50_us": 792,
+        "p90_ticks": 38738,
+        "p95_ticks": 39205,
+        "p95_us": 836,
+        "p99_ticks": 39297,
+        "p99_us": 838,
+        "sectors": 1,
+        "successes": 1000,
+        "trials": 1000
+      },
+      "RDRAM_SEQ_512B": {
+        "avg_ticks": 33402,
+        "avg_us_exact_nominal": 712.576,
+        "bytes": 512,
+        "failures": 0,
+        "max_ticks": 52454,
+        "med_ticks": 33397,
+        "min_ticks": 32702,
+        "p50_us": 712,
+        "p90_ticks": 33964,
+        "p95_ticks": 33977,
+        "p95_us": 724,
+        "p99_ticks": 34023,
+        "p99_us": 725,
+        "sectors": 1,
+        "successes": 1000,
+        "trials": 1000
+      },
+      "TOP2_ENGRAM_SIM_512B": {
+        "avg_ticks": 74909,
+        "avg_us_exact_nominal": 1598.0586666666666,
+        "bytes": 1024,
+        "failures": 0,
+        "max_ticks": 94455,
+        "med_ticks": 74852,
+        "min_ticks": 65702,
+        "p50_us": 1596,
+        "p90_ticks": 76775,
+        "p95_ticks": 77472,
+        "p95_us": 1652,
+        "p99_ticks": 78609,
+        "p99_us": 1676,
+        "sectors": 2,
+        "successes": 1000,
+        "trials": 1000
+      }
+    },
+    "rom_build_id": "t64rom1:85d0ebbce689b7753a03c8bb",
+    "rom_sha256": "5dad00fd4b0a9d986df9a2982f2ff58187d388b3fb8809b91535450d9155a588",
+    "sample_count_per_profile": 1000,
+    "save_sha256": "f16f6d10a935517bb8666476a2fe6fae8be746dc8a1f89296e88795587b825a2",
+    "telemetry_sha256": "13e36ccef0c90c57f42dc4caed2e9110e97945c58f314c45a2c62c3e6a5803e8"
+  }
+}
