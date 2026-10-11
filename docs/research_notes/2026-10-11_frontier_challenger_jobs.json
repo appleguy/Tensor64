@@ -1,0 +1,151 @@
+{
+  "execution": "NONE",
+  "jobs": [
+    {
+      "analytical_estimate": {
+        "bus_bound_tok_s": 1.51296892303433,
+        "bytes_per_token": 9246720,
+        "kv_bytes_per_token": 3072,
+        "rdram_inventory_margin_bytes": -4781056
+      },
+      "arch": {
+        "kv_share_loops": false,
+        "loops": 3,
+        "n_kv_heads": 2,
+        "route_mode": "per_step",
+        "top_k": 2
+      },
+      "batch_size": 32,
+      "eval_context_target": 2048,
+      "name": "baseline_hybrid",
+      "seed": 1996,
+      "seq_len": 256,
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "tokens": 81920000
+    },
+    {
+      "analytical_estimate": {
+        "bus_bound_tok_s": 1.51296892303433,
+        "bytes_per_token": 9246720,
+        "kv_bytes_per_token": 1024,
+        "rdram_inventory_margin_bytes": -586752
+      },
+      "arch": {
+        "kv_share_loops": true,
+        "loops": 3,
+        "n_kv_heads": 2,
+        "route_mode": "per_step",
+        "top_k": 2
+      },
+      "batch_size": 32,
+      "eval_context_target": 2048,
+      "name": "kv_shared",
+      "seed": 1996,
+      "seq_len": 256,
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "tokens": 81920000
+    },
+    {
+      "analytical_estimate": {
+        "bus_bound_tok_s": 1.51296892303433,
+        "bytes_per_token": 9246720,
+        "kv_bytes_per_token": 512,
+        "rdram_inventory_margin_bytes": 593920
+      },
+      "arch": {
+        "kv_share_loops": true,
+        "loops": 3,
+        "n_kv_heads": 1,
+        "route_mode": "per_step",
+        "top_k": 2
+      },
+      "batch_size": 32,
+      "eval_context_target": 2048,
+      "name": "kv_shared_mqa",
+      "seed": 1996,
+      "seq_len": 256,
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "tokens": 81920000
+    },
+    {
+      "analytical_estimate": {
+        "bus_bound_tok_s": 2.4629726654047235,
+        "bytes_per_token": 5680128,
+        "kv_bytes_per_token": 512,
+        "rdram_inventory_margin_bytes": 1188352
+      },
+      "arch": {
+        "kv_share_loops": true,
+        "loops": 3,
+        "n_kv_heads": 1,
+        "route_mode": "per_step",
+        "top_k": 1
+      },
+      "batch_size": 32,
+      "eval_context_target": 2048,
+      "name": "kv_shared_mqa_top1",
+      "seed": 1996,
+      "seq_len": 256,
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "tokens": 81920000
+    },
+    {
+      "analytical_estimate": {
+        "bus_bound_tok_s": 3.1149360180118557,
+        "bytes_per_token": 4491264,
+        "kv_bytes_per_token": 512,
+        "rdram_inventory_margin_bytes": 856064
+      },
+      "arch": {
+        "kv_share_loops": true,
+        "loops": 3,
+        "n_kv_heads": 1,
+        "route_mode": "per_layer",
+        "top_k": 2
+      },
+      "batch_size": 32,
+      "eval_context_target": 2048,
+      "name": "kv_shared_mqa_route_layer",
+      "seed": 1996,
+      "seq_len": 256,
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "tokens": 81920000
+    },
+    {
+      "analytical_estimate": {
+        "bus_bound_tok_s": 2.0366889348539057,
+        "bytes_per_token": 6868992,
+        "kv_bytes_per_token": 512,
+        "rdram_inventory_margin_bytes": 729088
+      },
+      "arch": {
+        "kv_share_loops": true,
+        "loops": 2,
+        "n_kv_heads": 1,
+        "route_mode": "per_step",
+        "top_k": 2
+      },
+      "batch_size": 32,
+      "eval_context_target": 2048,
+      "name": "kv_shared_mqa_loops2",
+      "seed": 1996,
+      "seq_len": 256,
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "tokens": 81920000
+    }
+  ],
+  "manifest_sha256": "6981737257384a6f6149e4c6ba2d7e40d53123e79ed090f7003b78cb3a8e3f70",
+  "preconditions": [
+    "Existing WRX80 and Mac Pro queues finished or separately scheduled resource available",
+    "Use same frozen training tokens and tokenizer across all runs",
+    "Compare checkpoint quality and hardware estimates, not pilot training loss alone",
+    "Never overwrite baseline or active run directories"
+  ],
+  "purpose": "MATCHED_ARCHITECTURE_PILOTS"
+}
