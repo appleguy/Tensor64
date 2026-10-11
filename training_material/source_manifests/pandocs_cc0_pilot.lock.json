@@ -1,0 +1,22 @@
+{
+  "schema_version": "t64-source-v1",
+  "manifest_sha256": "4c62e9281faa0305b6318a1b473d61e715bfc0aaf6ff478c7314d5b1bf2b7d94",
+  "sources": 3,
+  "identities": [
+    {
+      "source_id": "pan_oam",
+      "source_family": "pandocs_oam",
+      "artifact_sha256": "3c43350be4c7044b0123a3c8bab025b7394e89232aa03ea738d7dbdbcc37b6c6"
+    },
+    {
+      "source_id": "pan_palettes",
+      "source_family": "pandocs_palettes",
+      "artifact_sha256": "715479bd970dab1b0a7467a7f5f0d35a0313526dead6bf6614080abfe3108da8"
+    },
+    {
+      "source_id": "pan_tile_data",
+      "source_family": "pandocs_tile_data",
+      "artifact_sha256": "dcf22da84fd649801eceacb2728f6aa535e02e4ecf4d2c18cbe6f36dad47e847"
+    }
+  ]
+}

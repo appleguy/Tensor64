@@ -1,0 +1,39 @@
+{
+  "admission_note": "Verified local source bytes and manifest declarations; source license and claim verification remain human responsibility. Token counts need a pinned tokenizer.",
+  "by_family": {
+    "pandocs_oam": {
+      "duplicate_examples": 0,
+      "examples": 1,
+      "sources": 1,
+      "split": "train",
+      "unique_tokens": 2369,
+      "unique_utf8_bytes": 6464
+    },
+    "pandocs_palettes": {
+      "duplicate_examples": 0,
+      "examples": 1,
+      "sources": 1,
+      "split": "train",
+      "unique_tokens": 2430,
+      "unique_utf8_bytes": 6725
+    },
+    "pandocs_tile_data": {
+      "duplicate_examples": 0,
+      "examples": 1,
+      "sources": 1,
+      "split": "train",
+      "unique_tokens": 1833,
+      "unique_utf8_bytes": 4111
+    }
+  },
+  "duplicate_text_examples": 0,
+  "input_sources": 3,
+  "manifest_sha256": "4c62e9281faa0305b6318a1b473d61e715bfc0aaf6ff478c7314d5b1bf2b7d94",
+  "raw_source_bytes": 17300,
+  "schema_version": "t64-ingestion-summary-v1",
+  "text_examples": 3,
+  "token_count": 6632,
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "unique_text_examples": 3,
+  "unique_text_utf8_bytes": 17300
+}

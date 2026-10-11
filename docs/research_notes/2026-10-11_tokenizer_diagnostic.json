@@ -1,0 +1,104 @@
+{
+  "claims_allowed": "Fertility and embedding cost on this small diagnostic sample only. No perplexity or N64 decode speed claims.",
+  "diagnostic_warning": "This run is for tokenizer engineering only, uses locally selected text not necessarily approved for model pretraining and is too small to support an architecture decision.",
+  "eval_fixture_sha256": "3511e45db3b13c67acf0da4da48357b56c9617ff76e4ba806d16e34a0df3e78c",
+  "eval_surface": "v1 60 heldout prompts and concise gold short answers",
+  "production_assets_mutated": false,
+  "results": [
+    {
+      "actual_vocab": 2048,
+      "bytes_per_token": 2.4989,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 1822,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 166400,
+      "factorized_head_parameters": 327680,
+      "name": "fresh_2048",
+      "requested_vocab": 2048,
+      "tied_full_head_estimated_b1_q14_bytes": 532480,
+      "tied_full_head_parameters": 1048576,
+      "tokens_per_word": 2.324,
+      "vocab_complete": true
+    },
+    {
+      "actual_vocab": 2770,
+      "bytes_per_token": 2.7762,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 1640,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 213330,
+      "factorized_head_parameters": 420096,
+      "name": "fresh_4096",
+      "requested_vocab": 4096,
+      "tied_full_head_estimated_b1_q14_bytes": 720200,
+      "tied_full_head_parameters": 1418240,
+      "tokens_per_word": 2.0918,
+      "vocab_complete": false
+    },
+    {
+      "actual_vocab": 2770,
+      "bytes_per_token": 2.7762,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 1640,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 213330,
+      "factorized_head_parameters": 420096,
+      "name": "fresh_8192",
+      "requested_vocab": 8192,
+      "tied_full_head_estimated_b1_q14_bytes": 720200,
+      "tied_full_head_parameters": 1418240,
+      "tokens_per_word": 2.0918,
+      "vocab_complete": false
+    },
+    {
+      "actual_vocab": 8192,
+      "bytes_per_token": 3.0152,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 1510,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 565760,
+      "factorized_head_parameters": 1114112,
+      "name": "existing_8192",
+      "requested_vocab": 8192,
+      "tied_full_head_estimated_b1_q14_bytes": 2129920,
+      "tied_full_head_parameters": 4194304,
+      "tokens_per_word": 1.926,
+      "vocab_complete": true
+    }
+  ],
+  "schema_version": "t64-tokenizer-diagnostic-v1",
+  "training_documents": 5,
+  "training_rights_certified": false,
+  "training_sources": [
+    {
+      "name": "README.md",
+      "sha256": "abf70ec8ba17ca033fe903d8d87f507347c0b9e985a80e2dba27819783114e78",
+      "utf8_bytes": 2759
+    },
+    {
+      "name": "1990S_EARLY_2000S_ASSISTANT_SPEC.md",
+      "sha256": "0cde721ce9b17a805a7133240457571783d498dc4970e6c4cc0e51bbd4d70568",
+      "utf8_bytes": 7352
+    },
+    {
+      "name": "corrected_retro_seeds_v1.jsonl",
+      "sha256": "12c5f4ce4dcefd7a54d9f47c7555b20cd1c8b4888bb088f2779a8840bf959d9d",
+      "utf8_bytes": 14058
+    },
+    {
+      "name": "2026-10-11_slm_datasets_retro_corpus_plan.md",
+      "sha256": "0b1e865ac4e0084987e369e807133722943d90d8111970f7e7a41610b0972ee8",
+      "utf8_bytes": 11314
+    },
+    {
+      "name": "2026-10-11_retro_corpus_implementation_checkpoint.md",
+      "sha256": "e348f027d2eb0a3c13b6a794a5a950e000df00c46c97ed7539e63b39c6543f46",
+      "utf8_bytes": 7978
+    }
+  ],
+  "training_utf8_bytes": 43461
+}

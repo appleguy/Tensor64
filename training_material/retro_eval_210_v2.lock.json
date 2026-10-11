@@ -1,0 +1,8 @@
+{
+  "certification": "CANDIDATE NOT GOLD: factual sources and historical product dates await independent adjudication",
+  "generated_from": "retro_eval_60_v1.jsonl",
+  "purpose": "eval-only; not trainable",
+  "rows": 210,
+  "schema_version": "t64-eval-v2",
+  "sha256": "c0cae2cb925afcf5cb39b8a455b304e7adef7c26169bbfa1fe874ed67ab7e903"
+}

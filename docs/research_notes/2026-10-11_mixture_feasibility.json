@@ -1,0 +1,126 @@
+{
+  "evaluation_families_excluded": 37,
+  "global_blockers": [
+    "No locked, eligible source manifest/ingestion summary provided"
+  ],
+  "limitations": "Unique bytes from prevalidated ingestion are NOT a token-count, source legal certification or sufficient training quality measure.",
+  "next_gate": "Add independent license approval, token counts, duplicate/semantic checks, human factual verification and resource approval before any training.",
+  "scenarios": {
+    "E1_general_first": {
+      "available_unique_utf8_bytes": {
+        "educational": 0,
+        "retro_explanatory": 0,
+        "short_dialogue": 0,
+        "simple_narrative": 0
+      },
+      "deficit_unique_utf8_bytes": {
+        "educational": 7000000,
+        "retro_explanatory": 500000,
+        "short_dialogue": 500000,
+        "simple_narrative": 2000000
+      },
+      "feasible_for_unique_byte_budget": false,
+      "target_percent": {
+        "educational": 70,
+        "retro_explanatory": 5,
+        "short_dialogue": 5,
+        "simple_narrative": 20
+      },
+      "target_unique_utf8_bytes": {
+        "educational": 7000000,
+        "retro_explanatory": 500000,
+        "short_dialogue": 500000,
+        "simple_narrative": 2000000
+      },
+      "training_ready": false
+    },
+    "E2_balanced": {
+      "available_unique_utf8_bytes": {
+        "educational": 0,
+        "retro_explanatory": 0,
+        "short_dialogue": 0,
+        "simple_narrative": 0
+      },
+      "deficit_unique_utf8_bytes": {
+        "educational": 5500000,
+        "retro_explanatory": 1500000,
+        "short_dialogue": 1000000,
+        "simple_narrative": 2000000
+      },
+      "feasible_for_unique_byte_budget": false,
+      "target_percent": {
+        "educational": 55,
+        "retro_explanatory": 15,
+        "short_dialogue": 10,
+        "simple_narrative": 20
+      },
+      "target_unique_utf8_bytes": {
+        "educational": 5500000,
+        "retro_explanatory": 1500000,
+        "short_dialogue": 1000000,
+        "simple_narrative": 2000000
+      },
+      "training_ready": false
+    },
+    "E3_retro_heavy": {
+      "available_unique_utf8_bytes": {
+        "educational": 0,
+        "retro_explanatory": 0,
+        "short_dialogue": 0,
+        "simple_narrative": 0
+      },
+      "deficit_unique_utf8_bytes": {
+        "educational": 3500000,
+        "retro_explanatory": 3500000,
+        "short_dialogue": 1500000,
+        "simple_narrative": 1500000
+      },
+      "feasible_for_unique_byte_budget": false,
+      "target_percent": {
+        "educational": 35,
+        "retro_explanatory": 35,
+        "short_dialogue": 15,
+        "simple_narrative": 15
+      },
+      "target_unique_utf8_bytes": {
+        "educational": 3500000,
+        "retro_explanatory": 3500000,
+        "short_dialogue": 1500000,
+        "simple_narrative": 1500000
+      },
+      "training_ready": false
+    },
+    "E4_existing_approximation": {
+      "available_unique_utf8_bytes": {
+        "educational": 0,
+        "retro_explanatory": 0,
+        "short_dialogue": 0,
+        "simple_narrative": 0
+      },
+      "deficit_unique_utf8_bytes": {
+        "educational": 2000000,
+        "retro_explanatory": 4000000,
+        "short_dialogue": 1000000,
+        "simple_narrative": 3000000
+      },
+      "feasible_for_unique_byte_budget": false,
+      "target_percent": {
+        "educational": 20,
+        "retro_explanatory": 40,
+        "short_dialogue": 10,
+        "simple_narrative": 30
+      },
+      "target_unique_utf8_bytes": {
+        "educational": 2000000,
+        "retro_explanatory": 4000000,
+        "short_dialogue": 1000000,
+        "simple_narrative": 3000000
+      },
+      "training_ready": false
+    }
+  },
+  "schema_version": "t64-mix-dryrun-v1",
+  "source_family_classification": {},
+  "target_unique_utf8_bytes": 10000000,
+  "training_ready": false
+}
