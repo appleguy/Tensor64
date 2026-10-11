@@ -69,7 +69,7 @@ RECORD_TAGS = {
     "T64BENCH", "T64HW", "META", "NOTE", "CPU_FIELDS", "MEM_FIELDS",
     "PI_ALIGN_FIELDS", "CPU", "MEM", "CACHE", "CACHE_CURVE", "PI_ALIGN", "PI_OVERLAP", "OVERLAP",
     "PI_FIELDS", "PI_DECODE_FIELDS", "PI_CONFIG", "PI_BLOCK", "PI_DECODE_SLABS", "MODEL_PI",
-    "UI_STATUS", "UI_STATUS_SUMMARY", "STATUS", "RECURRENT", "PACKED", "MOE", "ATTENTION", "FOOTPRINT",
+    "UI_STATUS", "UI_STATUS_SUMMARY", "STATUS", "ERROR", "RECURRENT", "PACKED", "MOE", "ATTENTION", "FOOTPRINT",
     "FFN_TOPOLOGY", "LOOPED_DEPTH", "VOCAB_HEAD", "LOCAL_MIXER", "LINEAR_STATE", "MTP_VERIFY", "ARCH_MOTIF", "LAYER_ARCHETYPE", "RDRAM_TUNING", "RDRAM_TUNING_CANDIDATE", "RDRAM_TUNING_RESULT", "RDRAM_TUNING_FINAL", "RDRAM_TUNE_RAM", "RDRAM_TUNE_PI", "RDRAM_TUNE_OVERLAP", "RDRAM_TUNE_MODEL",
     "PI_RAW_SIZE", "PI_RAW_ALIGN_SUMMARY", "PI_RAW_ALIGN_SERIES", "PI_RAW_PATTERN",
     "PI_RDRAM_EDGE", "PI_RDRAM_EDGE_REFERENCE",
@@ -369,7 +369,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -1764,6 +1764,13 @@ def parse_payload(payload: bytes, marker: int):
                 observed.add(key)
             if observed != expected or checksums != {573}:
                 raise ValueError("schema-20 rows incomplete or weighted checksums disagree")
+        elif schema == 21:
+            required = {("sd_engram_probe", "passed")}
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(f"complete schema-21 capture lacks passing status: {missing}")
+            if ("SD_ENGRAM_PROBES_DONE", "1") not in bench_events:
+                raise ValueError("complete schema-21 capture lacks T64BENCH,SD_ENGRAM_PROBES_DONE,1")
         elif schema == 19:
             required = {("count_calibration_control", "ready")}
             missing = sorted(required - statuses)

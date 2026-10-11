@@ -74,6 +74,7 @@ PI_FRONTIER_MIN_IMPROVEMENT_PPM ?= 1000
 MODEL_CODESIGN_PROBES ?= 0
 MODEL_CODESIGN_BURNIN ?= 0
 MODEL_U23_Q1_PROBE ?= 0
+MODEL_SD_ENGRAM_PROBE ?= 0
 MODEL_TERNARY_RSP_PROBE ?= 0
 MODEL_T64_Q1_DECODER ?= 0
 Q1_HEADLESS ?= 1
@@ -271,6 +272,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_MODEL_CODESIGN_PROBES=$(MODEL_CODESIGN_PROBES) \
 	-DT64_MODEL_CODESIGN_BURNIN=$(MODEL_CODESIGN_BURNIN) \
 	-DT64_MODEL_U23_Q1_PROBE=$(MODEL_U23_Q1_PROBE) \
+	-DT64_MODEL_SD_ENGRAM_PROBE=$(MODEL_SD_ENGRAM_PROBE) \
 	-DT64_MODEL_TERNARY_RSP_PROBE=$(MODEL_TERNARY_RSP_PROBE) \
 	-DT64_MODEL_T64_Q1_DECODER=$(MODEL_T64_Q1_DECODER) \
 	-DT64_Q1_HEADLESS=$(Q1_HEADLESS) \
@@ -368,6 +370,9 @@ endif
 ifeq ($(MODEL_U23_Q1_PROBE),1)
 OBJS += $(BUILD_DIR)/u23_q1_probe.o
 endif
+ifeq ($(MODEL_SD_ENGRAM_PROBE),1)
+OBJS += $(BUILD_DIR)/sd_engram_probe.o
+endif
 ifeq ($(MODEL_T64_Q1_DECODER),1)
 OBJS += $(BUILD_DIR)/t64_q1_decoder.o $(BUILD_DIR)/t64_arena.o
 endif
@@ -437,6 +442,12 @@ all: u23_q1_probe_rom
 u23_q1_probe_rom: $(ROM_TARGET).z64
 	cp "$<" u23_q1_probe.z64
 	python3 patch_telemetry_rom_header.py u23_q1_probe.z64
+else ifeq ($(MODEL_SD_ENGRAM_PROBE),1)
+all: sd_engram_probe_rom
+.PHONY: sd_engram_probe_rom
+sd_engram_probe_rom: $(ROM_TARGET).z64
+	cp "$<" sd_engram_probe.z64
+	python3 patch_telemetry_rom_header.py sd_engram_probe.z64
 else ifeq ($(MODEL_T64_Q1_DECODER),1)
 all: t64_q1_decoder_rom
 .PHONY: t64_q1_decoder_rom

@@ -58,6 +58,7 @@
 #include "pi_calibration.h"
 #include "u23_q1_probe.h"
 #include "ternary_rsp_probe.h"
+#include "sd_engram_probe.h"
 #include "t64_q1_decoder.h"
 #if T64_SC64_DEV_RELAUNCH
 #include "sc64aux.h"
@@ -103,6 +104,9 @@
 #endif
 #ifndef T64_MODEL_U23_Q1_PROBE
 #define T64_MODEL_U23_Q1_PROBE 0
+#endif
+#ifndef T64_MODEL_SD_ENGRAM_PROBE
+#define T64_MODEL_SD_ENGRAM_PROBE 0
 #endif
 #ifndef T64_MODEL_TERNARY_RSP_PROBE
 #define T64_MODEL_TERNARY_RSP_PROBE 0
@@ -3197,6 +3201,13 @@ int main(void)
     t64_hwtelemetry_logf("T64BENCH,U23_Q1_PROBES_DONE,%d\n", u23_ok);
     debugf(u23_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(u23_ok);
+    t64_terminal_idle_loop();
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_SD_ENGRAM_PROBE
+    t64_hwtelemetry_show_status("SD Engram Latency Probe", 0, 0);
+    bool sd_ok = t64_sd_engram_probe_run(memory_expanded);
+    t64_hwtelemetry_logf("T64BENCH,SD_ENGRAM_PROBES_DONE,%d\n", sd_ok);
+    debugf(sd_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
+    t64_hwtelemetry_flush(sd_ok);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_T64_Q1_DECODER
 #if T64_Q1_HEADLESS

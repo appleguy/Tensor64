@@ -114,20 +114,35 @@ class SparseMoEMLP(nn.Module):
         flat_x = x.view(-1, d)
         topk_weights, topk_indices, aux_loss, entropy = self.gate(x)
 
-        out = torch.zeros_like(flat_x)
-        # Dispatch tokens to selected experts
-        for k in range(self.top_k):
-            indices_k = topk_indices[:, k]
-            weights_k = topk_weights[:, k].unsqueeze(-1)
-            for e_idx in range(self.num_experts):
-                token_mask = (indices_k == e_idx)
-                if token_mask.any():
-                    tokens = flat_x[token_mask]
-                    exp = self.experts[e_idx]
-                    g = F.silu(exp["gate_proj"](tokens))
-                    u = exp["up_proj"](tokens)
-                    expert_out = exp["down_proj"](g * u)
-                    out[token_mask] += weights_k[token_mask] * expert_out
+        N = flat_x.shape[0]
+        flat_indices = topk_indices.view(-1)
+        flat_weights = topk_weights.view(-1, 1)
+        flat_tokens = flat_x.unsqueeze(1).expand(-1, self.top_k, -1).reshape(N * self.top_k, d)
+
+        sort_idx = torch.argsort(flat_indices)
+        sorted_tokens = flat_tokens[sort_idx]
+        sorted_weights = flat_weights[sort_idx]
+        sorted_indices = flat_indices[sort_idx]
+
+        counts = torch.bincount(sorted_indices, minlength=self.num_experts).cpu().tolist()
+        sorted_out = torch.empty_like(sorted_tokens)
+
+        start = 0
+        for e_idx in range(self.num_experts):
+            cnt = counts[e_idx]
+            if cnt > 0:
+                end = start + cnt
+                t_e = sorted_tokens[start:end]
+                exp = self.experts[e_idx]
+                g = F.silu(exp["gate_proj"](t_e))
+                u = exp["up_proj"](t_e)
+                sorted_out[start:end] = exp["down_proj"](g * u) * sorted_weights[start:end]
+                start = end
+
+        inv_sort_idx = torch.empty_like(sort_idx)
+        inv_sort_idx[sort_idx] = torch.arange(sort_idx.size(0), device=x.device)
+        unsorted_out = sorted_out[inv_sort_idx]
+        out = unsorted_out.view(N, self.top_k, d).sum(dim=1)
 
         return out.view(b, s, d), aux_loss, entropy
 
