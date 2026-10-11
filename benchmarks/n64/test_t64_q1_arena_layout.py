@@ -61,6 +61,7 @@ def main() -> None:
     res_len = be32(pack, 80)
     stream_off = be32(pack, 84)
     stream_len = be32(pack, 88)
+    assert 0x10000000 <= 0x10000000 + len(pack) <= 0x14000000
     assert res_len == EMB_CODE_BYTES + EMB_META_BYTES + 2 * LAYER_BYTES
     assert 8 * LAYER_BYTES <= stream_len < 8 * LAYER_BYTES + 65536
 
@@ -104,9 +105,12 @@ def main() -> None:
                      res_off + g * (VOCAB * 32) + (slab + 1) * 32768]
             )
 
-    assert tok_len >= 56
+    assert tok_len >= 64
+    assert pack[tok_off:tok_off + 8] == b"T64TOK1\0"
+    assert be32(pack, tok_off + 8) == 1
     rec_len, pool_len = be32(pack, tok_off + 16), be32(pack, tok_off + 20)
     assert rec_len == VOCAB * 6 and 56 + rec_len + pool_len <= tok_len
+    assert tok_off + tok_len <= len(pack)
     rec_rom = tok_off + 56
     pool_rom = rec_rom + rec_len
     for token_id in range(VOCAB):
@@ -123,7 +127,8 @@ def main() -> None:
     assert bss_end < 0x80400000, hex(bss_end)
     assert 2 * LAYER_BYTES <= (0x807C0000 - 0x80400000)
     assert 0x80400000 + 2 * LAYER_BYTES <= 0x807C0000
-    # Remaining physically available bytes, before non-console heap overhead.
+    # Conservative report also accounts for video mode even when the
+    # default Q1 benchmark is headless; runtime must measure actual heap.
     available_after_console = ((0x80400000 - bss_end) +
                                (0x807C0000 - 0x80400000 - 2 * LAYER_BYTES) -
                                307200)

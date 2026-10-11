@@ -54,8 +54,8 @@ bool t64_arena_init(t64_arena_t *arena)
 
 void *t64_arena_take(t64_arena_t *arena, t64_arena_bank_t bank, size_t bytes)
 {
-    if (!arena || !arena->initialized || bank > T64_ARENA_DEVICE1 ||
-        !bytes) return NULL;
+    if (!arena || !arena->initialized || bank < T64_ARENA_LOCAL ||
+        bank > T64_ARENA_DEVICE1 || !bytes) return NULL;
     size_t aligned = (arena->cursor[bank] + T64_ARENA_CACHE_LINE - 1u) &
                      ~(size_t)(T64_ARENA_CACHE_LINE - 1u);
     if (aligned > arena->capacity[bank] ||
@@ -69,6 +69,7 @@ void *t64_arena_take(t64_arena_t *arena, t64_arena_bank_t bank, size_t bytes)
 
 size_t t64_arena_available(const t64_arena_t *arena, t64_arena_bank_t bank)
 {
-    if (!arena || !arena->initialized || bank > T64_ARENA_DEVICE1) return 0;
+    if (!arena || !arena->initialized || bank < T64_ARENA_LOCAL ||
+        bank > T64_ARENA_DEVICE1) return 0;
     return arena->capacity[bank] - arena->cursor[bank];
 }

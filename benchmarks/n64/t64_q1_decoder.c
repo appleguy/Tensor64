@@ -909,6 +909,13 @@ static bool q1_engine_init(q1_engine_t *e)
         return false;
     }
     uint32_t total_size = read_be32(hdr + 12);
+    /* The cartridge is a 64 MiB PI window, not an unbounded ROM pointer. */
+    if (e->cart_base < UINT32_C(0x10000000) ||
+        e->cart_base >= UINT32_C(0x14000000) ||
+        total_size > UINT32_C(0x14000000) - e->cart_base) {
+        Q1_LOGF("STATUS,q1_rom_address_range,failed\n");
+        return false;
+    }
     uint32_t vocab = read_be32(hdr + 16);
     uint32_t d_model = read_be32(hdr + 20);
     uint32_t layers = read_be32(hdr + 24);
@@ -960,9 +967,22 @@ static bool q1_engine_init(q1_engine_t *e)
     q1_dcache_inv(e->emb_meta, Q1_EMB_META_BYTES);
 
     /* Read tokenizer header only; all records/pieces remain in ROM. */
-    /* T64TOK1 header is 56 bytes (>8sIIII32s), not 64. */
-    if (tok_len >= 56u) {
+    /* T64TOK1 header is 56 bytes (>8sIIII32s), not 64. Check its
+     * signature/version before trusting index pointers into cartridge ROM.
+     * Header reads require 64 bytes of accessible ROM for 16-byte DMA.
+     */
+    if (tok_len > 0u) {
+        if (tok_len < 56u ||
+            !q1_section_valid(tok_offset, 64u, total_size)) {
+            Q1_LOGF("STATUS,tokenizer_header,failed\n");
+            return false;
+        }
         q1_read_staging(hdr, e->cart_base + tok_offset, 64u);
+        if (memcmp(hdr, "T64TOK1\0", 8u) != 0 ||
+            read_be32(hdr + 8) != 1u) {
+            Q1_LOGF("STATUS,tokenizer_magic_or_version,failed\n");
+            return false;
+        }
         uint32_t vocab_size = read_be32(hdr + 12);
         uint32_t rec_len = read_be32(hdr + 16);
         uint32_t pool_len = read_be32(hdr + 20);
