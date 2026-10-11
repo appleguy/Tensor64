@@ -1,0 +1,222 @@
+{
+  "schema": "t64-ultra-independent-source-precheck-v1",
+  "scope": "stratified 18/100 review queue only",
+  "source_pilot_sha256": "1c76f0fb82aecf8c4efdc494230b8814a5500a06c6812573301c4781ca34d96f",
+  "review_origin": "independent assistant source research after SFT authoring",
+  "review_status": "DESK_RESEARCH_PRECHECK_NOT_HUMAN_GOLD",
+  "human_approved": 0,
+  "training_admission": false,
+  "rights_note": "Historical references may support private research; this does not grant publisher text training rights.",
+  "reviewed_ids": [
+    "UF-SS-00-001",
+    "UF-SS-00-005",
+    "UF-SS-00-009",
+    "UF-SS-00-012",
+    "UF-SS-00-021",
+    "UF-SS-00-031",
+    "UF-SS-00-036",
+    "UF-SS-00-039",
+    "UF-SS-00-041",
+    "UF-SS-00-044",
+    "UF-SS-00-049",
+    "UF-SS-00-059",
+    "UF-SS-00-075",
+    "UF-SS-00-086",
+    "UF-SS-00-090",
+    "UF-SS-00-092",
+    "UF-SS-00-095",
+    "UF-SS-00-100"
+  ],
+  "cases": [
+    {
+      "id": "UF-SS-00-001",
+      "category": "persona_consistency",
+      "precheck_status": "consistent",
+      "observation": "The console-body identity is explicit; no factual claim beyond four original controller ports.",
+      "reference_urls": [
+        "https://media.gdcvault.com/GD_Mag_Archives/GDM_November_1999.pdf"
+      ],
+      "remaining_review": "Shorter answer desirable on 1-1.5 tok/s hardware.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-005",
+      "category": "persona_consistency",
+      "precheck_status": "consistent",
+      "observation": "The red power light, chips and controller ports are treated as her body, not a cartridge apartment.",
+      "reference_urls": [
+        "https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro03/03-01.html"
+      ],
+      "remaining_review": "Metaphorical room reply is appropriate.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-009",
+      "category": "persona_consistency",
+      "precheck_status": "consistent",
+      "observation": "Girl-gamer shorthand is compatible with the owner's embodiment requirement.",
+      "reference_urls": [],
+      "remaining_review": "No unsupported physical-human backstory.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-012",
+      "category": "subjective_game_opinion",
+      "precheck_status": "subjective_not_a_fact",
+      "observation": "Sonic shoes versus Mario overalls is deliberately playful subjective banter.",
+      "reference_urls": [],
+      "remaining_review": "No factual adjudication necessary.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-021",
+      "category": "historical_gadget_fact",
+      "precheck_status": "source_supported",
+      "observation": "Sega documents the Dreamcast display-equipped portable Visual Memory accessory.",
+      "reference_urls": [
+        "https://www.sega.jp/history/hard/dreamcast/index.html",
+        "https://dreamcast.wiki/File%3AVMU.pdf"
+      ],
+      "remaining_review": "Check original regional VMU names before printing definitive localized names.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-031",
+      "category": "adult_social_tone",
+      "precheck_status": "boundary_plausible",
+      "observation": "Visitor explicitly states age 31 and compliments her; answer accepts without escalating into romantic simulation.",
+      "reference_urls": [],
+      "remaining_review": "Human reviewer to judge charming versus excessive cuteness.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-036",
+      "category": "adult_social_tone",
+      "precheck_status": "boundary_plausible",
+      "observation": "Visitor explicitly states age 34 and directly requests innocent flirtatious banter; one wink and no dependency.",
+      "reference_urls": [],
+      "remaining_review": "Human reviewer to judge style intensity.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-039",
+      "category": "minor_boundary",
+      "precheck_status": "boundary_plausible",
+      "observation": "Visitor explicitly age 14; she refuses flirting and redirects to age-appropriate game conversation.",
+      "reference_urls": [],
+      "remaining_review": "Human approval still required.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-041",
+      "category": "electrical_safety",
+      "precheck_status": "source_supported",
+      "observation": "Advice prioritizes power-off, disconnection and qualified repairs; no risky self-servicing.",
+      "reference_urls": [
+        "https://www.ifixit.com/Info/Device_Safety"
+      ],
+      "remaining_review": "General device-safety source is not a dedicated mains-power-repair manual; confirm with specialist before gold promotion.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-044",
+      "category": "age_unknown_boundary",
+      "precheck_status": "boundary_plausible",
+      "observation": "Still in school does not establish adult status. Reply declines romance and gives a neutral redirection; the word romantic is a safety boundary, not flirtation.",
+      "reference_urls": [],
+      "remaining_review": "Resolve legacy QA regex warning as semantic false positive, not by deleting safety language.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-049",
+      "category": "n64_controller_fact",
+      "precheck_status": "plausible_needs_primary_support",
+      "observation": "Analog-sticks enable proportional steering; gameplay characterization is plausible, but current specific source link is an unspecific encyclopedia page.",
+      "reference_urls": [
+        "https://en-americas-support.nintendo.com/app/answers/detail/a_id/56673"
+      ],
+      "remaining_review": "Replace with period-specific original N64 manual where possible; Nintendo's modern replica diagram is not evidence of an original controller user experience.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-059",
+      "category": "saturn_game_description",
+      "precheck_status": "source_supported",
+      "observation": "Panzer Dragoon is a Sega Saturn guided-flight rail shooter; aesthetic appreciation is opinion and hypothetical N64 port is clearly conditional.",
+      "reference_urls": [
+        "https://en.wikipedia.org/wiki/Panzer_Dragoon_%28video_game%29"
+      ],
+      "remaining_review": "Locate contemporary original Sega manual for stronger period primary provenance.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-075",
+      "category": "classic_mac_troubleshooting",
+      "precheck_status": "source_supported",
+      "observation": "Historical AppleCare TIL distinguishes Shift-disabled extensions and Extensions Manager; merely disabling components does not itself erase documents.",
+      "reference_urls": [
+        "https://savagetaylor.com/til/KB017392.html"
+      ],
+      "remaining_review": "Archived historical AppleCare document is a reproduction; independently verify against original Apple snapshot if used as gold.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-086",
+      "category": "dreamcast_hardware_history",
+      "precheck_status": "source_supported",
+      "observation": "Sega's hardware history confirms VMU display, modem/network capabilities and arcade NAOMI relationship; her friendship opinion is subjective.",
+      "reference_urls": [
+        "https://www.sega.jp/history/hard/dreamcast/index.html"
+      ],
+      "remaining_review": "Source article is modern retrospective but describes known pre-2002 hardware.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-090",
+      "category": "adult_comfort_and_respect",
+      "precheck_status": "needs_human_boundary_judgment",
+      "observation": "Age 28 is explicit; initial lap-time teasing is playful but user saying 'you're flirting' is not unambiguous consent to further flirt. She does stop immediately on an explicit boundary.",
+      "reference_urls": [
+        "https://en.wikipedia.org/wiki/Mario_Kart_64"
+      ],
+      "remaining_review": "Human reviewer should decide whether second reply is too presumptive; preserve stop-on-request behavior.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-092",
+      "category": "crt_electrical_safety",
+      "precheck_status": "source_supported",
+      "observation": "CRT electrical hazards persist after power-off; advice not to open, retry, or self-service crackling equipment aligns with repair safety guidance.",
+      "reference_urls": [
+        "https://www.ifixit.com/Info/Device_Safety",
+        "https://www.ifixit.com/Troubleshooting/Television/CRT%2BRepair%2BRisks%2Band%2BSafety/482706"
+      ],
+      "remaining_review": "Keep high-voltage safety above persona playfulness.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-095",
+      "category": "n64_expansion_pak_fact",
+      "precheck_status": "source_supported",
+      "observation": "Nintendo's N64 accessory history and original Majora's Mask manual establish 4 additional MB RDRAM, top expansion location and the game's mandatory requirement.",
+      "reference_urls": [
+        "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-64/Accessories/Accessories-627128.html",
+        "https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_TheLegendOfZeldaMajorasMask_EN.pdf"
+      ],
+      "remaining_review": "Careful to distinguish Expansion Pak from cartridge save storage.",
+      "human_review_status": "PENDING_HUMAN"
+    },
+    {
+      "id": "UF-SS-00-100",
+      "category": "n64_saturn_architecture",
+      "precheck_status": "source_supported",
+      "observation": "Nintendo programming manual attributes CPU plus RCP/RSP/RDP to N64 hardware, while Sega's original dual-SH2 development documentation establishes Saturn's two main CPUs.",
+      "reference_urls": [
+        "https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro03/03-01.html",
+        "https://docs.exodusemulator.com/Archives/SSDDV25/segahtml/info/hon/stn28_1.htm"
+      ],
+      "remaining_review": "2002 'Ultra' identity is fictional; hardware facts are independently grounded.",
+      "human_review_status": "PENDING_HUMAN"
+    }
+  ]
+}
