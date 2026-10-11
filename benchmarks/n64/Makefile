@@ -210,6 +210,18 @@ ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_RDRAM_TUNING=1 requires MODEL_HARDWARE_TELEMETRY=1)
 endif
 endif
+# Q1 launches must be attributable to their actual pack and decoder binary.
+# Preserve explicitly supplied ROM_BUILD_ID for external HIL orchestration.
+ifeq ($(MODEL_T64_Q1_DECODER),1)
+ifeq ($(ROM_BUILD_ID),none)
+Q1_BUILD_ID_PACK = $(if $(strip $(MODEL_WEIGHTS_FILE)),$(MODEL_WEIGHTS_FILE),$(BUILD_DIR)/fsroot/model_weights.bin)
+ROM_BUILD_ID := $(shell python3 derive_q1_rom_build_id.py "$(Q1_BUILD_ID_PACK)" "prompt=$(Q1_PROMPT)" "headless=$(Q1_HEADLESS)" "pi=$(BENCH_PI_LAT),$(BENCH_PI_PWD),$(BENCH_PI_PGS),$(BENCH_PI_RLS)" 2>/dev/null)
+ifeq ($(strip $(ROM_BUILD_ID)),)
+$(error Q1 build identity needs a readable MODEL_WEIGHTS_FILE or existing build/fsroot/model_weights.bin)
+endif
+endif
+endif
+
 empty :=
 space := $(empty) $(empty)
 

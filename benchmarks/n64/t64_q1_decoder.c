@@ -1054,6 +1054,7 @@ bool t64_q1_decoder_run(bool expansion_pak)
     }
 
     Q1_LOGF("STATUS,t64_q1_decoder,starting\n");
+    Q1_LOGF("META,rom_build_id=%s\n", T64_ROM_BUILD_ID);
 
     if (!q1_engine_init(&g_engine)) {
         Q1_LOGF("STATUS,t64_q1_decoder,failed_init\n");
