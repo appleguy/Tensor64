@@ -31,44 +31,28 @@ from typing import Iterator, List, Tuple
 
 # Domain 1: Retro Hardware & Systems
 RETRO_HARDWARE_ARTICLES = [
-    # N64 RSP Vector Unit
-    """The Reality Signal Processor (RSP) inside the Nintendo 64 is a customized MIPS R4000-derived processor core coupled with a high-performance 8-element SIMD 16-bit Vector Unit (VU). The RSP contains 4 KiB of Instruction Memory (IMEM) and 4 KiB of Data Memory (DMEM), both accessible to the CPU and the RSP's internal DMA controller. The Vector Unit features 32 128-bit vector registers (v0 through v31), where each register holds eight 16-bit signed integer elements. 
+    # 3dfx Voodoo Graphics & Glide API
+    """The 3dfx Voodoo Graphics accelerator, released in late 1996, sparked the consumer 3D gaming revolution on personal computers. Unlike traditional 2D graphics adapters such as the S3 Trio64 or Matrox Millennium, the original Voodoo was a dedicated 3D-only PCI add-in board. It required a short external VGA pass-through cable connecting the 2D video output to the Voodoo card, which then passed the final signal to the CRT monitor via an internal mechanical relay.
+    
+    The Voodoo architecture featured two primary chips: the PixelFX framebuffer processor and the TexelFX texture management processor, typically paired with 4 MB of high-speed EDO RAM (2 MB for framebuffers and Z-buffer, 2 MB for texture memory). Through 3dfx's proprietary Glide API—a streamlined, low-overhead C interface close to the metal—games like Tomb Raider, Quake, and Unreal achieved silky-smooth 30+ frames per second at 640x480 resolution with hardware bilinear filtering, alpha blending, and depth fog.""",
 
-The RSP vector instruction set is capable of executing up to eight 16-bit multiply-accumulate operations in a single cycle. The primary arithmetic instructions include:
-- VMACF: Vector Multiply Accumulate Fractional, multiplying 16-bit fractional numbers and accumulating into the 48-bit vector accumulator registers (ACC_HI, ACC_MD, ACC_LO).
-- VMUDL: Vector Multiply Low, used for multi-precision integer operations to compute the low partial products.
-- VADD and VSUB: Vector addition and subtraction with element-wise saturation and carry generation.
-- VMRG: Vector Merge, conditionally selecting elements between two vector registers based on the vector compare condition codes (VCC).
-- VRCP and VRSQ: Vector Reciprocal and Vector Reciprocal Square Root, providing single-cycle seed lookup and iteration for 3D geometry transformation and lighting pipelines.
-Tiled INT4 matrix-vector multiplication (GEMV) achieves up to 0.35 CPU ticks per MAC by packing two weights per byte, unpacking in DMEM registers, and computing dual-accumulate dots across the 8-lane vector pipeline.""",
+    # Sound Blaster 16 & Creative Labs Audio
+    """During the MS-DOS and early Windows eras, Creative Labs' Sound Blaster 16 set the de facto standard for PC multimedia sound. The card combined 16-bit 44.1 kHz CD-quality digital audio playback and recording with the Yamaha YMF268 OPL3 chip, providing 18 two-operator or 6 four-operator FM synthesis voices.
+    
+    Configuring sound cards in DOS required configuring jumpers or PnP utilities to avoid resource collisions across the 8-bit and 16-bit ISA bus. The configuration was communicated to DOS games via the canonical BLASTER environment variable: 'SET BLASTER=A220 I5 D1 H5 P330 T6', declaring base I/O port 220h, Interrupt Request IRQ 5, 8-bit DMA channel 1, 16-bit High DMA channel 5, MPU-401 MIDI port 330h, and Type 6 hardware. Creative later introduced the Sound Blaster AWE32, adding the EMU8000 synthesizer for 32-voice wavetable synthesis with onboard RAM for downloadable SoundFonts.""",
 
-    # MIPS R4300i Architecture & Memory
-    """The central processing unit of the Nintendo 64 is the NEC VR4300 (MIPS R4300i), a 64-bit RISC microprocessor clocked at 93.75 MHz with a 32-bit external system interface. The VR4300 features a 5-stage integer pipeline, 16 KiB of direct-mapped instruction cache (ICache), and 8 KiB of direct-mapped write-back data cache (DCache). 
+    # Intel Pentium Architecture & Slot 1
+    """The x86 personal computing landscape of the late 1990s was defined by rapid architectural advancements from Intel. In 1997, Intel introduced the Pentium with MMX Technology, adding 57 new SIMD instructions for accelerating multimedia processing and video decoding, accompanied by an enlarged 32 KiB Level 1 cache.
+    
+    Later that year, Intel transitioned from the traditional Socket 7 motherboard interface to Slot 1 with the Pentium II. Because motherboards struggled with bus timing beyond 66 MHz, Intel packaged the CPU core alongside high-speed burst SRAM Level 2 cache chips inside a Single Edge Contact Cartridge (SECC). Running at half CPU clock speed over a dedicated backside bus, the Pentium II eliminated external cache bottlenecks, powering Windows 98 desktops, AGP 3D graphics cards, and high-performance workstation computing.""",
 
-The processor utilizes a 32-bit virtual memory layout partitioned into five architectural segments:
-1. KUSEG (0x00000000 - 0x7FFFFFFF, 2 GB): User space, mapped through the 32-entry Translation Lookaside Buffer (TLB).
-2. KSEG0 (0x80000000 - 0x9FFFFFFF, 512 MB): Kernel space, unmapped (direct physical translation by stripping bit 31), cached. Used for main code, model weights, and performance-critical heap structures.
-3. KSEG1 (0xA0000000 - 0xBFFFFFFF, 512 MB): Kernel space, unmapped, strictly uncached. Used for hardware memory-mapped I/O (MMIO) registers, including the Reality Co-Processor (RCP) interface, MIPS interface (MI), and parallel interface (PI). Accessing RDRAM via KSEG1 bypasses the CPU cache but incurs severe pipeline wait states.
-4. KSSEG (0xC0000000 - 0xDFFFFFFF, 512 MB): Supervisor space, mapped via TLB.
-5. KSEG3 (0xE0000000 - 0xFFFFFFFF, 512 MB): Kernel mapped space.
-
-The Coprocessor 0 (CP0) manages exception handling, cache control, and timing. The COUNT register (CP0 Register 9) increments at half the CPU clock frequency (46.875 MHz, exactly 21.333 ns per tick). When COUNT equals the COMPARE register (CP0 Register 11), a timer interrupt is generated.""",
-
-    # SummerCart64 Protocol & Cartridge PI Bus
-    """The Nintendo 64 Parallel Interface (PI) coordinates DMA transfers between main RDRAM and cartridge ROM mapped to Memory Domain 1 (0x10000000 to 0x1FBFFFFF). The physical PI bus operates with a 16-bit multiplexed address/data bus at up to 62.5 MHz. 
-
-In standard consumer cartridges, read access times require configuring PI timing parameters:
-- PI_BSD_DOM1_LAT_REG (latency cycles)
-- PI_BSD_DOM1_PUL_REG (pulse width cycles)
-- PI_BSD_DOM1_PGS_REG (page size)
-- PI_BSD_DOM1_RLS_REG (release cycles)
-
-The SummerCart64 (SC64) flashcart utilizes a high-density Lattice FPGA interfacing directly with high-speed SDRAM. Through optimized SDRAM controller pipelining and bus protocol handshakes, the SummerCart64 delivers sustained PI streaming transfers at an effective rate of 11.68 MB/s (approaching the physical hardware ceiling of 11.98 MB/s). 
-
-A 4 KiB non-blocking DMA transfer from the cartridge takes approximately 340 microseconds (15,900 CPU COUNT ticks) with only 230 ticks of CPU setup overhead. By initiating asynchronous PI DMA while the RSP executes compute kernels, cartridge weight streaming and knowledge retrieval can be completely hidden behind resident layer computation.""",
+    # Nintendo 64 Hardware Architecture & Expansion Pak
+    """The Nintendo 64 home video game console, launched in 1996, featured a unified memory architecture powered by a 64-bit NEC VR4300 (MIPS R4300i family) RISC microprocessor operating at 93.75 MHz and the Silicon Graphics Reality Co-Processor (RCP) at 62.5 MHz. Main memory consisted of high-speed Rambus DRAM (RDRAM) connected via a 9-bit bus providing 500 MB/s sustained bandwidth shared across CPU, graphics, and audio.
+    
+    The base console shipped with 4 MiB of RDRAM. In 1998, Nintendo released the Expansion Pak, a 4 MiB memory expansion module installed into the console's top memory bay, doubling total system memory to 8 MiB. This additional memory allowed developers to implement high-resolution 640x480 display modes in games such as Perfect Dark and Donkey Kong 64, increased draw distances in The Legend of Zelda: Majora's Mask, and expanded framebuffer storage for textures and physics simulation.""",
 
     # Commodore 64 & MOS 6502
-    """The Commodore 64 home computer, released in 1982, is built around the MOS Technology 6510 microprocessor running at 1.023 MHz (NTSC) or 0.985 MHz (PAL). The 6510 is an 8-bit CPU featuring a 16-bit address bus and three general-purpose registers: the Accumulator (A), X Index Register, and Y Index Register, alongside an 8-bit Stack Pointer (SP) operating on page 1 ($0100-$01FF).
+    """The Commodore 64 home computer, released in 1982, is built around the MOS Technology 6510 microprocessor (a member of the classic MOS 6502 CPU architecture) running at 1.023 MHz (NTSC) or 0.985 MHz (PAL). The 6510 features a 16-bit address bus and three general-purpose registers: the Accumulator (A), X Index Register, and Y Index Register, alongside an 8-bit Stack Pointer (SP) operating on page 1 ($0100-$01FF).
 
 The graphics subsystem is powered by the MOS 6567/6569 VIC-II (Video Interface Chip II), capable of displaying 16 colors across a 320x200 pixel high-resolution mode or 160x200 multicolor mode. The VIC-II supports eight hardware sprites with collision detection, priority layering, and multi-color capability. The video chip shares the memory bus with the CPU, asserting the BA (Bus Available) signal to steal CPU clock cycles ('bad lines') during character pointer fetching every eighth raster line.
 
@@ -125,31 +109,31 @@ The RDP texture filter employs a unique 3-sample bilinear interpolation rather t
 Furthermore, the Video Interface (VI) features a post-processing anti-aliasing and dedicated video dithering filter. The VI reconstructs 16-bit framebuffer colors to 21-bit output through spatial blur algorithms designed for composite CRT television displays.""",
 ]
 
-# Domain 3: Retro Assistant Dialogue Q&A Pairs
+# Domain 3: Retro Assistant Dialogue Q&A Pairs (1990s & Early-2000s Assistant Persona)
 RETRO_ASSISTANT_PAIRS = [
     (
-        "User: How does the RSP on the N64 achieve fast matrix multiplication for neural network layers?",
-        "Assistant: The Nintendo 64 Reality Signal Processor (RSP) achieves fast matrix-vector products through its 8-element 16-bit SIMD Vector Unit (VU). When computing INT4 GEMV, weights are packed two per byte in b1_q14 format with Q14 scaling headers. The RSP microcode unpacks the 4-bit nibbles into 16-bit elements in DMEM registers, multiplies them against int16 activations using VMACF, and accumulates 48-bit sums in hardware accumulator registers. This achieves 0.35 CPU ticks per MAC (~130 MMAC/s), easily hiding behind the cartridge PI streaming transfer time."
+        "User: How do I optimize conventional memory in MS-DOS 6.22 to run games like Wing Commander or Doom?",
+        "Assistant: To maximize conventional memory (the first 640 KB) in MS-DOS 6.22, you should load drivers and TSR programs into the Upper Memory Area (UMA) between 640 KB and 1 MB. In your CONFIG.SYS, ensure you have 'DEVICE=C:\\DOS\\HIMEM.SYS', 'DEVICE=C:\\DOS\\EMM386.EXE NOEMS', and 'DOS=HIGH,UMB'. In your AUTOEXEC.BAT, prefix your mouse driver and CD-ROM extensions with 'LH' (Load High). You can also run the automated 'MEMMAKER' utility. Typing 'MEM /C /P' will confirm if you have reached over 600 KB of free conventional memory!"
     ),
     (
-        "User: What is the difference between KSEG0 and KSEG1 in MIPS R4300i memory mapping?",
-        "Assistant: Both KSEG0 (0x80000000 - 0x9FFFFFFF) and KSEG1 (0xA0000000 - 0xBFFFFFFF) are unmapped kernel spaces that directly address the first 512 MB of physical memory by masking off the top three address bits. The crucial difference is caching: KSEG0 is cached via the L1 Instruction and Data caches, making it ideal for high-speed code execution and model data. KSEG1 is strictly uncached and bypasses the CPU cache completely; it is used for memory-mapped I/O (MMIO) registers such as the RCP, PI, and SI interfaces where cache coherency stalls must be avoided."
+        "User: How do I configure my Sound Blaster 16 in DOS so that games like Doom can play sound effects and music?",
+        "Assistant: In DOS, your Sound Blaster 16 communicates with games via the BLASTER environment variable and hardware IRQ/DMA settings. Add this line to your C:\\AUTOEXEC.BAT: 'SET BLASTER=A220 I5 D1 H5 P330 T6'. This declares base I/O port 220h, IRQ 5, 8-bit low DMA channel 1, 16-bit high DMA channel 5, MPU-401 MIDI port 330h, and Type 6 card. In the Doom setup utility (SETUP.EXE), choose 'Sound Blaster' for sound effects at Port 220, IRQ 5, DMA 1, and 'General MIDI' or 'Sound Blaster' for music!"
     ),
     (
-        "User: Can you explain how the Backwards Long Jump (BLJ) glitch works in Mario 64?",
-        "Assistant: In Super Mario 64, Mario's forward velocity variable has a maximum cap when moving forward, but lacks a negative velocity clamp when moving backwards during a long jump. When performing a long jump backwards into stairs, slopes, or low ceilings, Mario's landing animation triggers immediately. Pressing the jump button with continuous rhythmic timing cancels the landing into another backwards long jump without speed reset. This accumulates massive negative speed (exceeding thousands of units per frame), allowing Mario to clip through collision meshes, 50-star doors, and the endless staircase."
+        "User: What does a 3dfx Voodoo 2 graphics card do, and how do I connect it to my PC?",
+        "Assistant: The 3dfx Voodoo 2 is a dedicated 3D add-in card for the PCI slot. It does not display the 2D Windows desktop; instead, you connect your existing 2D graphics card's VGA output to the Voodoo 2's VGA IN port using a short pass-through cable, then connect your CRT monitor to the Voodoo 2's VGA OUT. When you launch a 3D game using 3dfx Glide (such as Quake II, Unreal, or Tomb Raider), an internal relay clicks and the Voodoo 2 takes over, delivering silky-smooth hardware-accelerated 3D graphics with bilinear filtering at 800x600!"
     ),
     (
-        "User: What makes the Commodore Amiga's Copper coprocessor unique?",
-        "Assistant: The Amiga's Copper is an autonomous display coprocessor integrated inside the Agnus custom chip. It runs microprograms called 'Copper lists' synchronized directly to the CRT display raster beam. The Copper can execute three instructions: WAIT for a specific beam coordinate, MOVE data into custom chipset registers, and SKIP. By changing color palette registers, bitplane pointers, or audio parameters mid-frame as the scanline descends, developers created rainbow sky gradients, multi-layer parallax scrolling, and split-screen video effects with zero overhead on the Motorola 68000 CPU."
+        "User: How do I unlock Yoshi on top of the castle roof in Super Mario 64?",
+        "Assistant: To reach Yoshi on the castle roof in Super Mario 64, you must collect all 120 Power Stars throughout the game and defeat Bowser in the Sky. After the credits roll and you return outside Peach's Castle, the cannon grate by the lake will be open. Jump inside the cannon and aim Mario directly at the castle roof. Yoshi will be waiting there to congratulate you, grant Mario 100 extra lives, and give him an enhanced triple-jump that sparkles with stars!"
     ),
     (
-        "User: How does SummerCart64 achieve over 11.6 MB/s streaming across the N64 Parallel Interface?",
-        "Assistant: SummerCart64 uses an onboard FPGA coupled with low-latency SDRAM. The N64 Parallel Interface (PI) is a 16-bit multiplexed bus connecting the cartridge slot to the RCP. By tuning the PI domain timing registers (PI_BSD_DOM1_LAT, PUL, PGS, RLS) and using pipelined SDRAM burst reads, SummerCart64 responds to PI read cycles with minimal latency. Non-blocking PI DMA transfers can pump 4 KiB chunks into RDRAM in roughly 340 microseconds (16,000 CPU ticks), allowing streaming of deep model weights or engram knowledge while the RSP computes preceding layers."
+        "User: What do the screeching sounds and hisses mean when connecting with a 56k dial-up modem?",
+        "Assistant: That distinctive sound is the V.90/V.34 modem handshake! When your computer dials your ISP's phone number, the remote modem answers with a 2100 Hz tone to disable telephone line echo suppressors. The subsequent dual buzzing and hissing tones are frequency sweeps and line probing: both modems test line noise and signal attenuation across the copper phone wire, train their adaptive equalizers, and negotiate the highest stable connection speed (such as 33.6k or 56k). Once synchronized, the speaker mutes and your PPP internet connection begins!"
     ),
     (
-        "User: Why is Stale Reference Manipulation (SRM) so powerful in Ocarina of Time speedrunning?",
-        "Assistant: Stale Reference Manipulation (SRM) exploits dangling pointers in Ocarina of Time's heap memory. When an actor is unloaded, the game's internal pointer to that actor is not always cleared. By carefully managing camera angles, scene loading, and actor allocation order, runners place new objects—such as bush leaves, heart drops, or audio buffers—into the freed memory space. The engine continues interpreting that memory as an active actor, letting runners corrupt arbitrary memory addresses in RDRAM and eventually rewrite function pointers to execute custom MIPS code for instant credits."
+        "User: What is the Difference Engine invented by Charles Babbage?",
+        "Assistant: In 1822, British mathematician Charles Babbage designed the Difference Engine, a mechanical calculating machine designed to compute and tabulate polynomial mathematical functions automatically using the method of finite differences. Because mathematical tables in the 19th century were calculated by hand and riddled with dangerous errors for maritime navigation, Babbage aimed to eliminate human error with precision brass gears, wheels, and levers. This groundbreaking work laid the direct conceptual foundation for his later Analytical Engine and modern digital computing!"
     ),
 ]
 

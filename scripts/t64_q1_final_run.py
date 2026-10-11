@@ -103,6 +103,9 @@ def build_decoder_rom(pak_path: Path, prompt_index: int) -> Path:
     
     # Invalidate objects that depend on prompt define or weights asset
     (BENCHMARKS_DIR / "build/t64_q1_decoder.o").unlink(missing_ok=True)
+    (BENCHMARKS_DIR / "build/bench.o").unlink(missing_ok=True)
+    (BENCHMARKS_DIR / "build/t64_q1.elf").unlink(missing_ok=True)
+    (BENCHMARKS_DIR / "build/t64_q1.dfs").unlink(missing_ok=True)
     (BENCHMARKS_DIR / "build/fsroot/model_weights.bin").unlink(missing_ok=True)
     (BENCHMARKS_DIR / "t64_q1.z64").unlink(missing_ok=True)
 
