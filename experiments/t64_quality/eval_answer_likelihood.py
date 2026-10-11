@@ -13,6 +13,19 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def verify_eval_lock(path):
+    lock_path = path.with_suffix('.lock.json')
+    if not lock_path.is_file():
+        raise ValueError(f'missing evaluation lock: {lock_path}')
+    lock = json.loads(lock_path.read_text())
+    if lock.get('sha256') != digest(path):
+        raise ValueError('evaluation lock SHA-256 mismatch')
+    count = sum(bool(line.strip()) for line in path.read_text().splitlines())
+    if lock.get('rows') != count:
+        raise ValueError('evaluation lock row count mismatch')
+    return lock
+
+
 def score_answer(model, tokenizer, prompt, answer, device, max_context=512):
     import torch
     import torch.nn.functional as F
@@ -45,6 +58,7 @@ def main():
     ap.add_argument('--output',type=Path,required=True)
     args=ap.parse_args()
     if args.limit<1: ap.error('limit must be positive')
+    verify_eval_lock(args.eval_set)
     import torch
     from experiments.t64_quality.eval_persona_quality import load_model_from_checkpoint,load_tokenizer
     tokenizer=load_tokenizer(args.tokenizer)
@@ -60,9 +74,9 @@ def main():
         except ValueError as exc:
             results.append({'id':row['id'],'error':str(exc)})
     good=[r for r in results if 'answer_nll' in r]
-    result={'status':'CANDIDATE_NOT_GOLD','checkpoint_sha256':digest(args.checkpoint),'eval_sha256':digest(args.eval_set),'checkpoint_meta':meta,'count':len(good),'mean_answer_nll':sum(r['answer_nll'] for r in good)/len(good) if good else None,'rows':results}
+    result={'status':'CANDIDATE_NOT_GOLD','checkpoint_sha256':digest(args.checkpoint),'eval_sha256':digest(args.eval_set),'checkpoint_meta':meta,'count':len(good),'mean_answer_nll':sum(r['answer_nll'] for r in good)/len(good) if good else None,'token_weighted_answer_nll':sum(r['answer_nll']*r['answer_tokens'] for r in good)/sum(r['answer_tokens'] for r in good) if good else None,'rows':results}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
-    print(json.dumps({'count':result['count'],'mean_answer_nll':result['mean_answer_nll'],'output':str(args.output)}))
+    print(json.dumps({'count':result['count'],'mean_answer_nll':result['mean_answer_nll'],'token_weighted_answer_nll':result['token_weighted_answer_nll'],'output':str(args.output)}))
 
 if __name__=='__main__':main()

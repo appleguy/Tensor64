@@ -1,5 +1,9 @@
+import hashlib
+import json
+import tempfile
 import unittest
-from experiments.t64_quality.eval_answer_likelihood import score_answer
+from pathlib import Path
+from experiments.t64_quality.eval_answer_likelihood import score_answer, verify_eval_lock
 
 class TestLikelihood(unittest.TestCase):
     def test_uniform_logits(self):
@@ -16,4 +20,12 @@ class TestLikelihood(unittest.TestCase):
         class Tok:
             def __call__(self,text,add_special_tokens=False):return {'input_ids':[ord(c)%16 for c in text]}
         with self.assertRaises(ValueError):score_answer(None,Tok(),'P','',torch.device('cpu'))
+    def test_lock_integrity(self):
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'sample.jsonl';p.write_text('{"id":"one"}\n')
+            lock=p.with_suffix('.lock.json')
+            lock.write_text(json.dumps({'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'rows':1}))
+            verify_eval_lock(p)
+            p.write_text('{"id":"two"}\n')
+            with self.assertRaises(ValueError):verify_eval_lock(p)
 if __name__=='__main__':unittest.main()
