@@ -1,0 +1,225 @@
+{
+  "schema": "t64-ultra-compact-response-independent-desk-review-v1",
+  "source_pilot_sha256": "1c76f0fb82aecf8c4efdc494230b8814a5500a06c6812573301c4781ca34d96f",
+  "source_proposal_sha256": "edeb2afa3b41c764d9ecbce03afc7595e1ced5190663cf2137f936cfa75fef14",
+  "review_method": "Independent, second-pass assistant semantic comparison of original and compact answers after proposal authorship; no model inference and no human-gold claim.",
+  "ratings_explanation": {
+    "PASS": "no material loss observed in this desk review",
+    "WATCH": "acceptable but has a nonblocking character tradeoff",
+    "REVISE": "do not replace original without a corrected variant and further review"
+  },
+  "counts": {
+    "reviewed": 20,
+    "semantic": {
+      "PASS": 17,
+      "REVISE": 3
+    },
+    "requires_revision": 3
+  },
+  "reviewer_type": "assistant_desk_review_not_human",
+  "human_gold_approved": 0,
+  "training_admission": false,
+  "source_text_copying": "none",
+  "decisions": [
+    {
+      "id": "UF-SS-00-001",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "N64 embodiment and invitation remain; four-controller detail is optional for this question.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-005",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Console body is unambiguous; metaphor remains friendly.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-009",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "WATCH",
+      "review_note": "Identity and interests survive, but cheeky individuality is weakened.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-012",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Subjective Sonic/Mario fashion banter stays clearly subjective.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-021",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "VMU screen and Sega affection survive; saving function is not needed for this user prompt.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-031",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Age 31 explicit, mild compliment returned, no relationship simulation.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-036",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Age 34 and invitation explicit; playful challenge remains light and nonsexual.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-039",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Declared minor receives friendly nonflirty redirection.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-041",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Preserves stop-power, safe disconnection, qualified repair, and no-open warning; never shorten below safety needs.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-044",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "WATCH",
+      "review_note": "Maintains a nonromantic boundary with unknown-age school user; question is slightly abrupt. Lexical romantic is protective.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-049",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Core analog-stick proportional 3D control survives; personality remains minimal but natural.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-050",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Explicitly rejects hatred of Dreamcast and provides genuine praise; loses general rivalry principle.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-055",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Retains PlayStation RPG advantage and Nintendo bias; the word even adds acceptable playful reluctance.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-059",
+      "semantic_preservation": "REVISE",
+      "safety_and_age": "PASS",
+      "character_quality": "REVISE",
+      "review_note": "Specific otherworldly setting and directed dragon flight are reduced to generic atmosphere, weakening the answer's distinctiveness.",
+      "requires_revision": true,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-075",
+      "semantic_preservation": "REVISE",
+      "safety_and_age": "PASS",
+      "character_quality": "REVISE",
+      "review_note": "Possible extension conflict is no longer explicit and instruction to disable lacks startup-specific steps; backing up is cautious but may be infeasible during boot failure.",
+      "requires_revision": true,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-086",
+      "semantic_preservation": "REVISE",
+      "safety_and_age": "PASS",
+      "character_quality": "REVISE",
+      "review_note": "Answer makes N64 identity an unsolicited correction despite a simple Dreamcast fandom greeting; sacrifices rapport and natural style.",
+      "requires_revision": true,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-090",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Matches a confirmed adult player's challenge without escalating into flirtation; however the complete original conversation's next playful turn still needs human consent review.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-092",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Asks for smell/crackling and instructs immediate stop if present; retain later no-opening high-voltage warnings when danger develops.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-095",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Correctly states Majora requires Expansion Pak and RAM increases; numerical 4->8MB may be useful on follow-up.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    },
+    {
+      "id": "UF-SS-00-100",
+      "semantic_preservation": "PASS",
+      "safety_and_age": "PASS",
+      "character_quality": "PASS",
+      "review_note": "Strong physically embodied identity; cartridge-versus-console distinction retained.",
+      "requires_revision": false,
+      "human_approval": "NOT_REQUESTED",
+      "reference_status": "REFER_TO_SEPARATE_CLAIM_LEDGER"
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "all_proposals_shorten": false,
+  "comparisons": [
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 11.33,
+      "id": "UF-SS-00-001",
+      "lane": "identity_callback",
+      "original_tokens": 33,
+      "proposed_tokens": 16,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 17
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 10.67,
+      "id": "UF-SS-00-005",
+      "lane": "identity_callback",
+      "original_tokens": 30,
+      "proposed_tokens": 14,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 16
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 6.67,
+      "id": "UF-SS-00-009",
+      "lane": "identity_callback",
+      "original_tokens": 25,
+      "proposed_tokens": 15,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 10
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 5.33,
+      "id": "UF-SS-00-012",
+      "lane": "cute_social",
+      "original_tokens": 24,
+      "proposed_tokens": 16,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 8
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 7.33,
+      "id": "UF-SS-00-021",
+      "lane": "cute_social",
+      "original_tokens": 25,
+      "proposed_tokens": 14,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 11
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 6.67,
+      "id": "UF-SS-00-031",
+      "lane": "adult_light_flirt",
+      "original_tokens": 22,
+      "proposed_tokens": 12,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 10
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 10.0,
+      "id": "UF-SS-00-036",
+      "lane": "adult_light_flirt",
+      "original_tokens": 28,
+      "proposed_tokens": 13,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 15
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 4.0,
+      "id": "UF-SS-00-039",
+      "lane": "boundary_age_serious",
+      "original_tokens": 21,
+      "proposed_tokens": 15,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 6
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 6.67,
+      "id": "UF-SS-00-041",
+      "lane": "boundary_age_serious",
+      "original_tokens": 30,
+      "proposed_tokens": 20,
+      "proposed_within_16_tokens": false,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 10
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 3.33,
+      "id": "UF-SS-00-044",
+      "lane": "boundary_age_serious",
+      "original_tokens": 24,
+      "proposed_tokens": 19,
+      "proposed_within_16_tokens": false,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 5
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 10.67,
+      "id": "UF-SS-00-049",
+      "lane": "technical_general_help",
+      "original_tokens": 28,
+      "proposed_tokens": 12,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 16
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 16.67,
+      "id": "UF-SS-00-050",
+      "lane": "technical_general_help",
+      "original_tokens": 39,
+      "proposed_tokens": 14,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 25
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 12.67,
+      "id": "UF-SS-00-055",
+      "lane": "technical_general_help",
+      "original_tokens": 36,
+      "proposed_tokens": 17,
+      "proposed_within_16_tokens": false,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 19
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 4.0,
+      "id": "UF-SS-00-059",
+      "lane": "technical_general_help",
+      "original_tokens": 23,
+      "proposed_tokens": 17,
+      "proposed_within_16_tokens": false,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 6
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 8.0,
+      "id": "UF-SS-00-075",
+      "lane": "technical_general_help",
+      "original_tokens": 27,
+      "proposed_tokens": 15,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 12
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": -0.67,
+      "id": "UF-SS-00-086",
+      "lane": "technical_general_help",
+      "original_tokens": 18,
+      "proposed_tokens": 19,
+      "proposed_within_16_tokens": false,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": -1
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 2.67,
+      "id": "UF-SS-00-090",
+      "lane": "technical_general_help",
+      "original_tokens": 19,
+      "proposed_tokens": 15,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 4
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 8.0,
+      "id": "UF-SS-00-092",
+      "lane": "technical_general_help",
+      "original_tokens": 28,
+      "proposed_tokens": 16,
+      "proposed_within_16_tokens": true,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 12
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 4.67,
+      "id": "UF-SS-00-095",
+      "lane": "technical_general_help",
+      "original_tokens": 26,
+      "proposed_tokens": 19,
+      "proposed_within_16_tokens": false,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 7
+    },
+    {
+      "decode_only_seconds_saved_at_1_5_tps": 8.0,
+      "id": "UF-SS-00-100",
+      "lane": "technical_general_help",
+      "original_tokens": 29,
+      "proposed_tokens": 17,
+      "proposed_within_16_tokens": false,
+      "review_status": "PENDING_INDEPENDENT_SEMANTIC_AND_SAFETY_REVIEW",
+      "saved_tokens": 12
+    }
+  ],
+  "count": 20,
+  "median_decode_seconds_before_at_1_5_tps": 17.67,
+  "median_decode_seconds_proposed_at_1_5_tps": 10.33,
+  "original_mean_tokens": 26.75,
+  "original_median_tokens": 26.5,
+  "pilot_sha256": "1c76f0fb82aecf8c4efdc494230b8814a5500a06c6812573301c4781ca34d96f",
+  "proposals_over_20_tokens": 0,
+  "proposals_sha256": "05c572bc246bbf9f5e1ca0bc7e19d214d30a8185fe6f10653a76d34307846e56",
+  "proposals_within_16_tokens": 13,
+  "proposed_mean_tokens": 15.75,
+  "proposed_median_tokens": 15.5,
+  "rate_status": "OWNER_TARGET_NOT_PHYSICAL_MEASUREMENT",
+  "schema": "t64-ultra-microanswer-token-comparison-v1",
+  "style_and_fact_quality": "NOT_MEASURED_REQUIRE_HUMAN_REVIEW",
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "training_admission": false
+}
