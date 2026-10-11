@@ -1,0 +1,50 @@
+{
+  "baseline_v4_sha256": "9677c293fd07d80a045a2a7e6941811ef6b6f4ff12385128e2b5268ff9cd0c44",
+  "human_approved": false,
+  "override_sha256": "cd650e1eaa628f665b386f7b854c163ce8a113f6f8be0edd4453a5788949e92a",
+  "quality_judgment": "PENDING_SEMANTIC_HUMAN_REVIEW",
+  "record_count": 3,
+  "records": [
+    {
+      "assistant_index": 0,
+      "current_baseline_tokens": 17,
+      "decode_seconds_at_1_5_tps": 12.0,
+      "delta_from_current": 1,
+      "id": "UF-SS-00-059",
+      "original_tokens": 23,
+      "proposed_tokens": 18,
+      "quality_approved": false,
+      "review_status": "PENDING_SEMANTIC_AND_HUMAN_REVIEW",
+      "source_type": "short_v4"
+    },
+    {
+      "assistant_index": 0,
+      "current_baseline_tokens": 15,
+      "decode_seconds_at_1_5_tps": 13.33,
+      "delta_from_current": 5,
+      "id": "UF-SS-00-075",
+      "original_tokens": 27,
+      "proposed_tokens": 20,
+      "quality_approved": false,
+      "review_status": "PENDING_SEMANTIC_AND_HUMAN_REVIEW",
+      "source_type": "short_v4"
+    },
+    {
+      "assistant_index": 1,
+      "current_baseline_tokens": 19,
+      "decode_seconds_at_1_5_tps": 12.67,
+      "delta_from_current": 0,
+      "id": "UF-SS-00-090",
+      "original_tokens": 19,
+      "proposed_tokens": 19,
+      "quality_approved": false,
+      "review_status": "PENDING_BOUNDARY_HUMAN_REVIEW",
+      "source_type": "original_followup"
+    }
+  ],
+  "schema": "t64-ultra-owner-precision-override-audit-v1",
+  "source_sft_sha256": "1c76f0fb82aecf8c4efdc494230b8814a5500a06c6812573301c4781ca34d96f",
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "tps_assumption": "1.5 TARGET not measured hardware speed",
+  "training_admission": false
+}

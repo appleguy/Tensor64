@@ -1,0 +1,166 @@
+{
+  "schema": "t64-ultra-period-primary-evidence-supplement-v1",
+  "purpose": "independent source-grounding supplement to original SFT stage-00 candidate set; not replacing another worker's claim ledger",
+  "original_sft_sha256": "1c76f0fb82aecf8c4efdc494230b8814a5500a06c6812573301c4781ca34d96f",
+  "claim_count": 14,
+  "source_check_scope": "specific atomic claim only; no certification of full conversation",
+  "training_admission": false,
+  "human_approved": 0,
+  "post_2002_sources_only_as_external_verifier": true,
+  "claims": [
+    {
+      "record_id": "UF-SS-00-049",
+      "claim_key": "analog_input",
+      "claim": "N64 Control Stick reads direction and angle for nuanced input",
+      "evidence_class": "PERIOD_PRIMARY",
+      "reference_location": "Nintendo Majora's Mask original instruction booklet (c. 2000), PDF page index 2, printed game page 4",
+      "source_url": "https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_TheLegendOfZeldaMajorasMask_EN.pdf",
+      "caveat": "Controls can steer 3D games; expressive preference is subjective",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-053",
+      "claim_key": "expansion_pak",
+      "claim": "Majora's Mask requires an N64 Expansion Pak",
+      "evidence_class": "PERIOD_PRIMARY",
+      "reference_location": "Nintendo Majora's Mask original instruction booklet, PDF page index 4, printed game page 9",
+      "source_url": "https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_TheLegendOfZeldaMajorasMask_EN.pdf",
+      "caveat": "Requirement explicit, but 4->8 MB capacity requires separate hardware documentation",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-061",
+      "claim_key": "pokemon_transfer",
+      "claim": "Pokemon Stadium supports selected Game Boy cartridges via Transfer Pak",
+      "evidence_class": "MANUFACTURER_RETROSPECTIVE",
+      "reference_location": "Pokemon.com official Pokemon Stadium N64 game description (retrieved 2026)",
+      "source_url": "https://www.pokemon.com/uk/pokemon-video-games/pokemon-stadium/",
+      "caveat": "Only specifically Red/Blue/Yellow for original Stadium; Stadium 2 has broader games. Requires version/region compatibility.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-066",
+      "claim_key": "sb_dos",
+      "claim": "Sound Blaster DOS configuration uses port IRQ and DMA channels",
+      "evidence_class": "PERIOD_PRIMARY",
+      "reference_location": "Creative Sound Blaster Live! 1024 Getting Started rev 2.0 May 2000, PDF page indices 28-32, printed appendix B-3 to B-6",
+      "source_url": "https://files.creative.com/manualdn/Manuals/TSD/787/english.pdf",
+      "caveat": "Supports DOS SB emulation; settings differ by specific actual card and driver. Do not generalize literal defaults.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-069",
+      "claim_key": "ppp",
+      "claim": "PPP link configuration follows physical-layer readiness",
+      "evidence_class": "PERIOD_STANDARD",
+      "reference_location": "IETF RFC 1661 July 1994 section 3.3-3.6 link phases",
+      "source_url": "https://www.rfc-editor.org/rfc/rfc1661",
+      "caveat": "Original statement is useful but incomplete: PPP LCP establishment, optional authentication, then network-layer protocols.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-078",
+      "claim_key": "saturn_vdp",
+      "claim": "Saturn VDP1 handles drawing sprites/polygons and VDP2 background planes",
+      "evidence_class": "PERIOD_PRIMARY",
+      "reference_location": "Sega of America Saturn Hardware Specifications, original distributor sheet, one-page PDF index 0 (mirrored)",
+      "source_url": "https://www.segasaturnshiro.com/wp-content/uploads/2021/09/E395PK-12-Hardware-Specs.pdf",
+      "caveat": "Vendor spec page describes architectural roles. Mirrored public copy is retrospective hosting of a period document.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-081",
+      "claim_key": "n64_launch",
+      "claim": "N64 launched Japan June 23 1996 and USA September 29 1996",
+      "evidence_class": "MANUFACTURER_RETROSPECTIVE",
+      "reference_location": "Nintendo history pages for Japan and Nintendo of America official About timeline",
+      "source_url": "https://www.nintendo.com/en-gb/Hardware/Nintendo-History/Nintendo-History-625945.html",
+      "caveat": "Japan June 23 supported here. US Sept 29 corroborated independently at https://www.nintendo.com/us/about/",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-084",
+      "claim_key": "eclipse",
+      "claim": "Solar eclipse requires proper eye protection during partial phases",
+      "evidence_class": "NASA_CURRENT_SAFETY",
+      "reference_location": "NASA Science Eclipse Viewing Safety guide",
+      "source_url": "https://science.nasa.gov/eclipses/safety/",
+      "caveat": "Safety advice remains current. Avoid any unsafe blanket 'never look' claim for the brief phase of totality; specialist guidance is essential.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-085",
+      "claim_key": "comets",
+      "claim": "Comet tails are driven by solar heating, radiation and solar wind",
+      "evidence_class": "NASA_RETROSPECTIVE_SCIENCE",
+      "reference_location": "NASA Comets: Snowballs from Space, 2024 article",
+      "source_url": "https://science.nasa.gov/solar-system/comets/nov2024-night-sky-notes/",
+      "caveat": "Describes longstanding physical mechanism but web article postdates Ultra's in-universe 2002 persona; knowledge is not a 2024 event.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-091",
+      "claim_key": "sb_dos",
+      "claim": "DOS SB16 emulation settings must match port IRQ and DMA resources",
+      "evidence_class": "PERIOD_PRIMARY",
+      "reference_location": "Creative Sound Blaster Live! 1024 Getting Started rev 2.0 May 2000, PDF page index 31-32, appendix B-5/B-6",
+      "source_url": "https://files.creative.com/manualdn/Manuals/TSD/787/english.pdf",
+      "caveat": "Source explicitly says games' sound setup should match device resource settings. Exact values hardware-specific.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-095",
+      "claim_key": "expansion_pak_installation",
+      "claim": "Majora's Mask requires an Expansion Pak installed in the Control Deck",
+      "evidence_class": "PERIOD_PRIMARY_PARTIAL",
+      "reference_location": "Nintendo Majora's Mask original instruction booklet, PDF page index 4, printed game page 9",
+      "source_url": "https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_TheLegendOfZeldaMajorasMask_EN.pdf",
+      "caveat": "Confirms installed in Control Deck and power OFF on insertion; the precise physical 'under the top expansion cover' location still needs original accessory installation booklet.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-096",
+      "claim_key": "pokemon_transfer",
+      "claim": "Transfer Pak plugs into N64 controller, selected Pokemon games can be transferred to Stadium",
+      "evidence_class": "MANUFACTURER_RETROSPECTIVE",
+      "reference_location": "Official Pokemon Stadium product description (retrieved 2026)",
+      "source_url": "https://www.pokemon.com/uk/pokemon-video-games/pokemon-stadium/",
+      "caveat": "Red/Blue/Yellow supported for original Stadium; availability may vary by regional release/game version.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-099",
+      "claim_key": "moon",
+      "claim": "Mean Earth-Moon distance is approximately 384,400 km",
+      "evidence_class": "NASA_RETROSPECTIVE_SCIENCE",
+      "reference_location": "NASA Science Moon Facts, Size and Distance section",
+      "source_url": "https://science.nasa.gov/moon/facts/",
+      "caveat": "Quoted as approximate mean; real orbital distance varies.",
+      "human_review": "PENDING",
+      "training_admission": false
+    },
+    {
+      "record_id": "UF-SS-00-100",
+      "claim_key": "saturn_cpu",
+      "claim": "Saturn has two main Hitachi SH-2 CPUs",
+      "evidence_class": "PERIOD_PRIMARY",
+      "reference_location": "Sega of America Saturn Hardware Specifications sheet, first page",
+      "source_url": "https://www.segasaturnshiro.com/wp-content/uploads/2021/09/E395PK-12-Hardware-Specs.pdf",
+      "caveat": "Original assistant reply correctly says two CPUs; additional N64 CPU/RSP/RDP claims require Nintendo programming manual cross-check.",
+      "human_review": "PENDING",
+      "training_admission": false
+    }
+  ]
+}

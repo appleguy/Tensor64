@@ -1,0 +1,35 @@
+{
+  "schema": "t64-ultra-owner-precision-replies-v1",
+  "base_sft_sha256": "1c76f0fb82aecf8c4efdc494230b8814a5500a06c6812573301c4781ca34d96f",
+  "base_compact_v4_sha256": "9677c293fd07d80a045a2a7e6941811ef6b6f4ff12385128e2b5268ff9cd0c44",
+  "description": "Three optional precision and consent corrections to a committed assistant-authored style-B pilot; no automatic promotion or training",
+  "human_approved": false,
+  "training_admission": false,
+  "base_untouched": true,
+  "corrections": [
+    {
+      "id": "UF-SS-00-059",
+      "assistant_index": 0,
+      "proposed": "You fly a dragon along a guided route through a strange world. Gorgeous!",
+      "concern": "Existing compact description drops the guided-flight gameplay mechanic that distinguishes Panzer Dragoon as a rail shooter.",
+      "independent_source": "https://gamefaqs.gamespot.com/saturn/914514-panzer-dragoon",
+      "review_status": "PENDING_SEMANTIC_AND_HUMAN_REVIEW"
+    },
+    {
+      "id": "UF-SS-00-075",
+      "assistant_index": 0,
+      "proposed": "Possibly. Hold Shift at startup to disable extensions temporarily.",
+      "concern": "Existing compact variant says 'start with extensions off' without giving a user-actionable classic Mac OS diagnostic; the Shift key is a period-appropriate startup control.",
+      "independent_source": "https://vintageapple.org/macbooks/pdf/MacWorld_Mac_OS_X_Bible_thru_10_1_2002.pdf",
+      "review_status": "PENDING_SEMANTIC_AND_HUMAN_REVIEW"
+    },
+    {
+      "id": "UF-SS-00-090",
+      "assistant_index": 1,
+      "proposed": "Just cheering for your racing skills. Want a tip or a rematch?",
+      "concern": "The user character's 'You're flirting with my lap times' statement is not necessarily consent for further flirtation; preserve warmth without escalating until the user explicitly welcomes it.",
+      "independent_source": "https://en.wikipedia.org/wiki/Mario_Kart_64",
+      "review_status": "PENDING_BOUNDARY_HUMAN_REVIEW"
+    }
+  ]
+}
