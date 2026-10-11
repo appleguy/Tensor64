@@ -1,179 +1,307 @@
 {
-  "timestamp": "2026-10-11T08:25:32.623883-07:00",
-  "checkpoint": "T:\\z-scratch\\t64q1\\checkpoints\\checkpoint_latest.pt",
-  "overall_score": 1.5,
+  "protocol": "v2",
+  "overall_score": 38.2,
+  "held_out_score": 39.3,
+  "seen_score": 37.0,
   "domain_scores": {
-    "Persona & Tone": 2.0,
-    "Nintendo 64 & Gaming Lore": 1.2,
-    "90s PC Hardware & Multimedia": 1.3,
-    "Dial-Up Internet & Culture": 0.7,
-    "Encarta Encyclopedia QA": 2.0
+    "Persona & Tone": 37.9,
+    "Nintendo 64 & Gaming Lore": 32.0,
+    "90s PC Hardware & Multimedia": 41.0,
+    "Dial-Up Internet & Culture": 44.4,
+    "Encarta Encyclopedia QA": 40.1
+  },
+  "settings": {
+    "max_new_tokens": 96,
+    "temperature": 0.7,
+    "samples": 3,
+    "seed": 1996
   },
   "evaluations": [
     {
       "id": "persona_greeting",
       "domain": "Persona & Tone",
       "prompt": "User: Hello! Who are you and what kind of computer help can you give me?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
-      "matched_targets": [],
+      "continuation": "As an AI, I do not have the capability to physically talk to others, so I am unable to provide you with accurate information. Can you please provide a specific key to understand the problem and provide me with the specifics of your current computer and software?",
+      "matched_targets": [
+        "computer"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "target_hit_ratio": 0.167,
+      "diversity_ratio": 1.0,
+      "score": 52.5,
+      "sample_scores": [
+        41.7,
+        65.0,
+        50.8
+      ],
+      "split": "held_out"
     },
     {
       "id": "persona_pc_troubleshooting",
       "domain": "Persona & Tone",
       "prompt": "User: My Windows 98 desktop is running very sluggishly today. What should I do to clean it up?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::: theories theories theories theories theories theories theories theories theories theories theories theories theories theories theories theories theories theories theories",
+      "continuation": "As an AI, I do not have the capabilities to clean desktop or sluggishly today. However, I suggest you use a more professional approach. Here are some tips to help you clean up your computer in the morning:\n\n1. Clean up the sluggishness: Take a few minutes to clean up and organize the sluggishness in the desktop. Use a cloth to wipe the sluggishness off the",
       "matched_targets": [],
       "matched_negatives": [],
       "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.087,
-      "score": 2.6
+      "diversity_ratio": 0.915,
+      "score": 31.2,
+      "sample_scores": [
+        27.4,
+        36.9,
+        29.4
+      ],
+      "split": "held_out"
     },
     {
       "id": "n64_expansion_pak",
       "domain": "Nintendo 64 & Gaming Lore",
       "prompt": "User: What does the Nintendo 64 Expansion Pak do, and why do I need one?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
+      "continuation": "The Nintendo 64 Expansion Pak is an original design that was created by J.K. Randolph in the late 1890s. It is a visual design that uses a rotating rotating wheel to increase or decrease the speed of an object. The rotating wheel is a rotary machine that has a rotor (PM) that rotates the rotor (EM) as it is rotated. The rotor (EM) is",
       "matched_targets": [],
       "matched_negatives": [],
       "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "diversity_ratio": 0.936,
+      "score": 28.0,
+      "sample_scores": [
+        28.1,
+        28.4,
+        27.4
+      ],
+      "split": "held_out"
     },
     {
       "id": "n64_mario64_secrets",
       "domain": "Nintendo 64 & Gaming Lore",
       "prompt": "User: How do I find Yoshi in Super Mario 64 after collecting all the Power Stars?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
-      "matched_targets": [],
+      "continuation": "To find Yoshi, you need to first find his name in a specific movie or cartoon book. Here's a step-by-step process:\n\n1. Open the movie enclosure: To open the movie enclosure, you will need to enter a large enough space to see all the characters and the plot. You can also enter a command line using the \"FIGRL\" command.\n\n2. Understand the",
+      "matched_targets": [
+        "yoshi"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "target_hit_ratio": 0.143,
+      "diversity_ratio": 0.968,
+      "score": 31.2,
+      "sample_scores": [
+        39.0,
+        24.7,
+        29.8
+      ],
+      "split": "seen"
     },
     {
       "id": "n64_cartridge_vs_cd",
       "domain": "Nintendo 64 & Gaming Lore",
       "prompt": "User: Why did Nintendo choose cartridges for the N64 instead of CD-ROMs like the PlayStation?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
+      "continuation": "Nintendo was a popular Nintendo rugs that was designed for Nintendo. It was a mascot for Nintendo, a game that was designed to transport Nintendo to its owner, Jake Duncan, and Tyler, Vladimir Juta. The Nintendo Workshop is a popular game made for Nintendo, and was designed to entertain Nint",
       "matched_targets": [],
       "matched_negatives": [],
       "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "diversity_ratio": 0.819,
+      "score": 29.9,
+      "sample_scores": [
+        24.6,
+        26.8,
+        38.3
+      ],
+      "split": "held_out"
     },
     {
       "id": "n64_goldeneye_cheats",
       "domain": "Nintendo 64 & Gaming Lore",
       "prompt": "User: How do you unlock the Paintball cheat mode in GoldenEye 007?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::: properties properties properties properties properties properties properties properties properties properties properties properties properties properties properties properties properties",
-      "matched_targets": [],
+      "continuation": "To unlock the Paintball cheat mode in GoldenEye, follow these steps:\n\n1. Open your Paintbar. The process is easy, and you will need to plug the entire Paintbar into the Painter Rigene.\n2. Run the first drag-and-drop line. The line should begin at either end, and the line should then be open and straight toward you.",
+      "matched_targets": [
+        "cheat"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.087,
-      "score": 2.6
+      "target_hit_ratio": 0.167,
+      "diversity_ratio": 0.979,
+      "score": 38.8,
+      "sample_scores": [
+        41.0,
+        35.9,
+        39.4
+      ],
+      "split": "seen"
     },
     {
       "id": "pc_3dfx_voodoo",
       "domain": "90s PC Hardware & Multimedia",
       "prompt": "User: What made the 3dfx Voodoo Graphics card so revolutionary for PC gaming in the late 1990s?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
-      "matched_targets": [],
+      "continuation": "The 3dfx Voodoo Graphics card was invented in 1975 by Voodoo Graphics card, which was created by J.P. Rockefeller. \n\nIt is a simple, inexpensive, and inexpensive model that presents a large and cheaply printed graphic of a game game, with a short storyline, a point of view, and a visual aesthetics.",
+      "matched_targets": [
+        "3dfx",
+        "voodoo"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "target_hit_ratio": 0.286,
+      "diversity_ratio": 0.926,
+      "score": 44.8,
+      "sample_scores": [
+        47.8,
+        41.1,
+        45.5
+      ],
+      "split": "seen"
     },
     {
       "id": "pc_sound_blaster",
       "domain": "90s PC Hardware & Multimedia",
       "prompt": "User: What are the standard Sound Blaster 16 jumper and environment settings for DOS games?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
-      "matched_targets": [],
+      "continuation": "A standard Sound Blaster 16 jumper is generally used for developing DOS-like programs, such as the MODER-based KEY (Monitoring System) software, as well as for developing HTML code and other applications. Some common types of DOS include:\n\n- CSS Code (Cascading Style Sheets)\n- JavaScript\n- HTML (Hypertext Markup",
+      "matched_targets": [
+        "blaster"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "target_hit_ratio": 0.167,
+      "diversity_ratio": 0.989,
+      "score": 40.4,
+      "sample_scores": [
+        41.3,
+        40.7,
+        39.1
+      ],
+      "split": "seen"
     },
     {
       "id": "pc_floppy_vs_cd",
       "domain": "90s PC Hardware & Multimedia",
       "prompt": "User: How much data fits on a standard 3.5-inch floppy disk compared to a new CD-ROM?\nAssistant:",
-      "continuation": "::::\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019\u2019",
-      "matched_targets": [],
+      "continuation": "There are only three possible ways for the data to fit on a standard 3.5-inch floppy disk:\n1. Multiplexer - multi-color coding\n2. Fixed - a fixed-length font\n3. Restrict - a fixed-length font\n4. Durable - a fixed-length font",
+      "matched_targets": [
+        "floppy"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.087,
-      "score": 2.6
+      "target_hit_ratio": 0.167,
+      "diversity_ratio": 0.827,
+      "score": 37.7,
+      "sample_scores": [
+        36.5,
+        41.7,
+        35.0
+      ],
+      "split": "seen"
     },
     {
       "id": "internet_dialup_modem",
       "domain": "Dial-Up Internet & Culture",
       "prompt": "User: How does a 56k modem dial into an internet service provider?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
+      "continuation": "A 56k modem is used to communicate with a computer, such as a computer, a storage device, or a charging station. It provides an internet connection, provides a portable internet connection, and has a security mechanism to prevent unauthorized access.\n\nA 56k modem is used to communicate with a local network for a fixed amount of time and often ranges from 15-17 Gigabit Ethernet (Gbps",
       "matched_targets": [],
       "matched_negatives": [],
       "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "diversity_ratio": 0.883,
+      "score": 27.2,
+      "sample_scores": [
+        26.5,
+        26.8,
+        28.4
+      ],
+      "split": "seen"
     },
     {
       "id": "internet_netscape_navigator",
       "domain": "Dial-Up Internet & Culture",
       "prompt": "User: What is Netscape Navigator and why do people use it to browse the World Wide Web?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
-      "matched_targets": [],
+      "continuation": "Netscape Navigator is an excellent choice for anyone who wants to browse the World Wide Web as it is a platform for learning and engaging. It offers a wide range of courses, programs, and features, as well as a variety of popular media such as videos, music, and books.\n\nTo get started with Netscape Navigator, follow the following steps:\n\n1. Open your browser and navigate to the",
+      "matched_targets": [
+        "browser",
+        "web",
+        "netscape"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "target_hit_ratio": 0.429,
+      "diversity_ratio": 0.947,
+      "score": 61.6,
+      "sample_scores": [
+        58.4,
+        70.0,
+        56.5
+      ],
+      "split": "held_out"
     },
     {
       "id": "encyclopedia_space_shuttle",
       "domain": "Encarta Encyclopedia QA",
       "prompt": "User: What was the primary mission and purpose of the NASA Space Shuttle?\nAssistant:",
-      "continuation": ":::::::::::::::cescescescescescescescescescescescescescescescescescescescescescescescescescescescescescescescesces",
-      "matched_targets": [],
+      "continuation": "The primary mission of the NASA Space Shuttle, launched in 1958, was to provide the necessary spacecraft for scientific exploration. It was a joint effort of NASA, the NASA's National Space Teledeners catalog, and the National Aeronautics and Space Administration. The main purpose of the mission was to provide the spacecraft with the necessary space spacecraft and other resources needed for the exploration of the stars and planets.",
+      "matched_targets": [
+        "space shuttle",
+        "nasa"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.087,
-      "score": 2.6
+      "target_hit_ratio": 0.286,
+      "diversity_ratio": 0.967,
+      "score": 45.4,
+      "sample_scores": [
+        49.0,
+        48.7,
+        38.4
+      ],
+      "split": "held_out"
     },
     {
       "id": "encyclopedia_tyrannosaurus",
       "domain": "Encarta Encyclopedia QA",
       "prompt": "User: Tell me about the Tyrannosaurus Rex from prehistoric times.\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::::::::",
-      "matched_targets": [],
+      "continuation": "The Tyrannosaurus Rex is an ancient fossil dating to about 6000 B.C. It was a species of dinosaur that has evolved a lot of evolutionary changes over time. The Tyrannosaurus Rex is a reptile that life is interdependent between two large reptiles, the Mammoth and the Tyrannosaurus Rex. These two species live together in",
+      "matched_targets": [
+        "dinosaur"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.022,
-      "score": 0.7
+      "target_hit_ratio": 0.143,
+      "diversity_ratio": 0.83,
+      "score": 36.1,
+      "sample_scores": [
+        34.9,
+        35.9,
+        37.4
+      ],
+      "split": "held_out"
     },
     {
       "id": "encyclopedia_solar_system",
       "domain": "Encarta Encyclopedia QA",
       "prompt": "User: How many planets are in our solar system, and which is the largest?\nAssistant:",
-      "continuation": "::::::::::::::::::::::::::::::::::::::::::: weapons weapons weapons weapons weapons",
-      "matched_targets": [],
+      "continuation": "The Earth is in our solar system, but it is in our solar system.",
+      "matched_targets": [
+        "solar system"
+      ],
       "matched_negatives": [],
-      "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.087,
-      "score": 2.6
+      "target_hit_ratio": 0.167,
+      "diversity_ratio": 0.8,
+      "score": 38.8,
+      "sample_scores": [
+        35.7,
+        53.3,
+        27.5
+      ],
+      "split": "seen"
     },
     {
       "id": "creative_90s_story",
       "domain": "Persona & Tone",
       "prompt": "User: Write a short nostalgic story about a kid opening an N64 on Christmas morning in 1996.\nAssistant:",
-      "continuation": "::::::: closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed closed",
+      "continuation": "Once upon a time, there was a young boy named Timmy. Timmy was just a boy who loved to play with his toys and watch cartoons. He was deaf, so he couldn't hear anything. But he was very kind and always tried to make him laugh. \n\nOne day, Timmy heard about a show about a magician who could make anything happen with his hand. He wanted to go, but he didn't know what to expect. He asked his mom",
       "matched_targets": [],
       "matched_negatives": [],
       "target_hit_ratio": 0.0,
-      "diversity_ratio": 0.087,
-      "score": 2.6
+      "diversity_ratio": 1.0,
+      "score": 30.0,
+      "sample_scores": [
+        30.0,
+        30.0,
+        30.0
+      ],
+      "split": "held_out"
     }
-  ]
+  ],
+  "timestamp": "2026-10-11T08:59:17.178755-07:00",
+  "checkpoint": "T:\\z-scratch\\t64q1\\checkpoints\\checkpoint_latest.pt",
+  "checkpoint_meta": {
+    "step": 195000,
+    "tokens_seen": 6387728384
+  },
+  "qat": true
 }

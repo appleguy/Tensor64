@@ -154,10 +154,14 @@ To objectively track persona adoption and prevent degeneration, we implemented a
 5. **Encarta Encyclopedia QA:** NASA Space Shuttle missions, T-Rex paleontology, Solar System planets.
 
 ### 5.2 Baseline Evaluation Results on Current Checkpoint (`checkpoint_latest.pt`):
-We executed the evaluation suite on the 195k-step checkpoint. **Overall Score: 1.5 / 100 (🔴 Untrained)**:
-- **Failure Mode Isolated:** When given `User: ... \nAssistant:`, the model collapsed into repeating `::::::::::::::::::::::::::::` because it had *never seen dialog format or retro assistant training data* (trained solely on raw narrative TinyStories / FineWeb).
+> **Correction (2026-10-11, protocol v2):** the originally published **1.5 / 100** score is void. The v1 harness looked for `model_state_dict`, but this checkpoint stores weights under `model`; with `strict=False` every weight was skipped and a *randomly initialized* network was scored (hence the `::::` output). The checkpoint *was* trained on 25M tokens of Alpaca data in `User:/Assistant:` format.
+
+Strict-loading re-evaluation (INT4 fake-quant on, 3 seeded samples/prompt, 96 new tokens):
+- **Overall 38.2 / 100**; held-out items 39.3; seen-topic items 37.0.
+- Observed failure mode: fluent dialog, but generic Alpaca voice ("As an AI, I do not have...") and factual errors (Space Shuttle "launched in 1958", T-Rex "6000 B.C.").
+- Metric caveat: ~30 points come from the trigram-diversity term alone; keyword hits do not check factual correctness.
 - **Report Location:** [`results/PERSONA_EVAL_REPORT.md`](file:///Volumes/NVM/AI%20Coding%20Projects/Tensor64/results/PERSONA_EVAL_REPORT.md).
-- **Target Goal for Incoming Agent:** Inject the synthesized persona dataset and bring the persona quality score to **$\ge 75 / 100$**.
+- **Target Goal:** persona score **$\ge 75 / 100$**, judged primarily on the *held-out* split (7 of 15 items overlap the 19-pair synthetic persona pool).
 
 ---
 
@@ -174,17 +178,19 @@ To preserve Opus 5.5's reasoning budget:
 ## 7. Immediate Next Steps: The Cursor Plan
 
 ### Phase 1: Review & Model Synthesis (Immediate)
-- [ ] Review `experiments/t64_quality/speculative_experiments.py` and `speculative_extended_reads.json`.
-- [ ] Synthesize the unified **T64-CS Hybrid** architecture topology in PyTorch:
+Status 2026-10-11: Phases 1-2 done; see [`docs/T64CS_HYBRID_DESIGN_AND_50K_STUDY_2026-10-11.md`](T64CS_HYBRID_DESIGN_AND_50K_STUDY_2026-10-11.md) for design, budget and live run cursor.
+
+- [x] Review `experiments/t64_quality/speculative_experiments.py` and `speculative_extended_reads.json`.
+- [x] Synthesize the unified **T64-CS Hybrid** architecture topology in PyTorch:
   - Base: 4 physical layers with 3 recurrence loops (12 effective depth).
   - FFN: 16-to-32 experts with Top-2 router.
   - Memory: MicroSD-backed Engram lookup layer.
-- [ ] Calculate the exact parameter footprint and INT4 memory budget for 64 MB Cart SDRAM.
+- [x] Calculate the exact parameter footprint and INT4 memory budget for 64 MB Cart SDRAM.
 
 ### Phase 2: Launch Extended WRX80 Training Runs
-- [ ] Script a 50,000-step training run for the synthesized T64-CS Hybrid model on `ssh wrx80`.
-- [ ] Add the 1990s assistant persona dataset into the data loader mixture.
-- [ ] Implement checkpoint saving (`.pt`) and evaluation prompt generation every 5,000 steps.
+- [x] Script a 50,000-step training run for the synthesized T64-CS Hybrid model on `ssh wrx80`.
+- [x] Add the 1990s assistant persona dataset into the data loader mixture.
+- [x] Implement checkpoint saving (`.pt`) and evaluation prompt generation every 5,000 steps.
 
 ### Phase 3: Hardware Pipeline Co-Design
 - [ ] Update `benchmarks/n64/t64_q1_decoder.c` to support the double-buffered streaming loop.
