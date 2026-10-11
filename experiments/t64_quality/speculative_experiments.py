@@ -71,6 +71,39 @@ def get_lr(step: int, total_steps: int, warmup_steps: int, max_lr: float, min_lr
     return min_lr + 0.5 * (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress))
 
 
+@torch.no_grad()
+def generate_samples_for_prompts(
+    model: nn.Module,
+    tokenizer: Any,
+    prompts: List[str],
+    device: torch.device,
+    max_new_tokens: int = 36,
+    temperature: float = 0.7,
+    top_k: int = 40,
+) -> List[Dict[str, str]]:
+    model.eval()
+    results = []
+    for p in prompts:
+        try:
+            ids = tokenizer(p, return_tensors="pt")["input_ids"].to(device)
+            curr = ids.clone()
+            for _ in range(max_new_tokens):
+                out = model(curr)
+                logits = out[0] if isinstance(out, tuple) else out
+                next_logits = logits[:, -1, :] / max(1e-5, temperature)
+                if top_k > 0:
+                    v, _ = torch.topk(next_logits, min(top_k, next_logits.size(-1)))
+                    next_logits[next_logits < v[:, [-1]]] = -float("Inf")
+                probs = F.softmax(next_logits, dim=-1)
+                next_tok = torch.multinomial(probs, num_samples=1)
+                curr = torch.cat([curr, next_tok], dim=1)
+            decoded = tokenizer.decode(curr[0].tolist(), skip_special_tokens=True)
+            results.append({"prompt": p, "completion": decoded})
+        except Exception as e:
+            results.append({"prompt": p, "completion": f"<generation error: {e}>"})
+    return results
+
+
 def run_speculative_candidate_sweep(
     candidate_name: str,
     model: nn.Module,
@@ -83,6 +116,8 @@ def run_speculative_candidate_sweep(
     device: torch.device = torch.device("cpu"),
     batch_size: int = 4,
     seq_len: int = 128,
+    save_dir: Optional[Path] = None,
+    tokenizer: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Execute early-read training sweep on a single speculative model candidate."""
     model.to(device)
@@ -162,12 +197,45 @@ def run_speculative_candidate_sweep(
                 "val_nll": round(v_nll, 4),
                 "val_ppl": round(v_ppl, 2),
             })
+            if save_dir is not None:
+                save_dir.mkdir(parents=True, exist_ok=True)
+                slug = candidate_name.lower().replace(" ", "_").replace("-", "_")
+                ckpt_file = save_dir / f"{slug}_step_{step + 1}.pt"
+                torch.save({
+                    "step": step + 1,
+                    "candidate": candidate_name,
+                    "model_state_dict": model.state_dict(),
+                    "val_nll": v_nll,
+                    "val_ppl": v_ppl,
+                }, ckpt_file)
             model.train()
 
     total_time = time.time() - t0
     final_val_nll = val_checkpoints[-1]["val_nll"] if val_checkpoints else losses[-1]
     final_val_ppl = val_checkpoints[-1]["val_ppl"] if val_checkpoints else math.exp(min(20.0, losses[-1]))
     loss_drop = losses[0] - losses[-1]
+
+    slug = candidate_name.lower().replace(" ", "_").replace("-", "_")
+    final_ckpt_path = None
+    if save_dir is not None:
+        save_dir.mkdir(parents=True, exist_ok=True)
+        final_ckpt_path = str(save_dir / f"{slug}_final.pt")
+        torch.save({
+            "step": steps,
+            "candidate": candidate_name,
+            "model_state_dict": model.state_dict(),
+            "val_nll": final_val_nll,
+            "val_ppl": final_val_ppl,
+        }, final_ckpt_path)
+        print(f"[+] Saved final checkpoint to {final_ckpt_path}")
+
+    sample_generations = []
+    if tokenizer is not None:
+        print(f"[*] Running generation samples for {candidate_name}...")
+        sample_generations = generate_samples_for_prompts(model, tokenizer, EVAL_PROMPTS, device)
+        for sg in sample_generations:
+            print(f"    PROMPT: {sg['prompt']}")
+            print(f"    OUTPUT: {sg['completion']}\n")
 
     return {
         "candidate": candidate_name,
@@ -180,6 +248,8 @@ def run_speculative_candidate_sweep(
         "final_val_nll": round(final_val_nll, 4),
         "final_val_ppl": round(final_val_ppl, 2),
         "checkpoints": val_checkpoints,
+        "final_checkpoint": final_ckpt_path,
+        "sample_generations": sample_generations,
     }
 
 
@@ -203,6 +273,12 @@ def main() -> None:
         default="experiments/t64_quality/results/speculative_early_reads.json",
         help="Path for summary report JSON",
     )
+    parser.add_argument(
+        "--save-dir",
+        type=str,
+        default="experiments/t64_quality/checkpoints/speculative",
+        help="Directory to save .pt checkpoints",
+    )
     args = parser.parse_args()
 
     if args.device is None:
@@ -212,6 +288,19 @@ def main() -> None:
     device = torch.device(device_str)
 
     print(f"[*] Initializing Speculative Early-Read Suite on device={device_str} (steps={args.steps}, batch_size={args.batch_size})...")
+
+    # Load Tokenizer if available
+    tokenizer = None
+    try:
+        from transformers import PreTrainedTokenizerFast
+        if args.data_dir and (Path(args.data_dir) / "tokenizer").exists():
+            tokenizer = PreTrainedTokenizerFast.from_pretrained(str(Path(args.data_dir) / "tokenizer"))
+        elif (REPO_ROOT / "experiments/t64_quality/tokenizer.json").exists():
+            tokenizer = PreTrainedTokenizerFast(tokenizer_file=str(REPO_ROOT / "experiments/t64_quality/tokenizer.json"))
+        if tokenizer is not None:
+            print(f"[*] Loaded tokenizer with vocab size {len(tokenizer)}")
+    except Exception as e:
+        print(f"[!] Warning: Tokenizer could not be loaded: {e}")
 
     # Shared base config
     cfg = T64Q1Config(vocab_size=8192, d_model=512, n_layers=10, max_seq_len=256)
@@ -250,6 +339,7 @@ def main() -> None:
 
     selected = [c.strip() for c in args.candidates.split(",") if c.strip() in candidate_catalog]
     all_results = []
+    save_dir_path = Path(args.save_dir) if args.save_dir else None
 
     for c_key in selected:
         display_name, c_factory = candidate_catalog[c_key]
@@ -266,6 +356,8 @@ def main() -> None:
             device=device,
             batch_size=args.batch_size,
             seq_len=args.seq_len,
+            save_dir=save_dir_path,
+            tokenizer=tokenizer,
         )
         all_results.append(res)
 

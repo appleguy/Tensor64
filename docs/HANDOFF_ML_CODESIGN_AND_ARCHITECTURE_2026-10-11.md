@@ -13,18 +13,21 @@
 You are pair programming as the Senior ML Modeling & Architecture Principal on the Tensor64 project.
 The target is a high-intelligence, 1990s-persona LLM running on physical Nintendo 64 (8 MB RDRAM) with SummerCart64 streaming at 1.0–2.0 tokens/second.
 
-AUTHORITATIVE STATE:
+AUTHORITATIVE STATE & ACTIVE SKILLS:
 - Branch: main only at /Volumes/NVM/AI Coding Projects/Tensor64. Always verify git status before mutating.
-- Full context and empirical measurements are documented in:
-  `docs/HANDOFF_ML_CODESIGN_AND_ARCHITECTURE_2026-10-11.md`
-- Session chat transcript preserved at:
-  `docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md`
+- Core Skills to Read First:
+  * `z-agent-tensor64-hil`: Hardware-in-the-loop co-design ground truth, 14.0 MB/s PI bus limit, MicroSD engrams, SRAM telemetry lifecycle.
+  * `z-agent-wrx80-inference`: Windows WRX80 compute rules, RTX 4090 training stack, and mandatory checkpoint persistence.
+  * `z-agent-delegate-efficiently`: Delegate mechanical scans to `flash_lite` / `flash` sub-agents.
+- Context & Reference Documents:
+  * Master Co-Design Handoff: `docs/HANDOFF_ML_CODESIGN_AND_ARCHITECTURE_2026-10-11.md`
+  * Complete Chat Transcript: `docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md`
 - Active Training Node: `ssh wrx80` with RTX 4090 and Python virtualenv at `T:\z-scratch\t64q1-venv\Scripts\python.exe`.
 
 OPERATING RULES FOR OPUS 5.5:
 1. Strict Context Control: Delegate heavy file grepping, research lookups, and log formatting to cheaper sub-agents (`flash_lite` or `flash`). Never dump multi-megabyte logs into context.
 2. Ground Truth Rule: Physical N64 SRAM telemetry captured over SC64 USB is the sole ground truth for execution timing. Ares emulator is strictly for control-flow sanity checks.
-3. Compute Priority: Keep the WRX80 RTX 4090 busy running training sweeps for our leading architecture candidates while you analyze model design.
+3. Compute Priority & Persistence: Keep the WRX80 RTX 4090 busy. All future training runs MUST pass `--save-dir` to `speculative_experiments.py` so periodic/final `.pt` checkpoints and evaluation generations are persistently saved to disk. Never run ephemeral training passes.
 
 CURSOR TASK:
 Resume at Phase 1 of the Cursor Plan in `docs/HANDOFF_ML_CODESIGN_AND_ARCHITECTURE_2026-10-11.md`: review the 10,000-step training data, synthesize the unified "T64-CS Hybrid" (Recurrent Core + Sparse MoE + MicroSD Engram) architecture, and launch the next training phase on WRX80.
@@ -138,9 +141,23 @@ Total streamed per token = **$9.3\text{ MB}$ ($100\%$ bus duty cycle)**.
 ## 5. Domain & Persona Specialization: 1990s Assistant
 
 Per user directive, we have eliminated dense SGI low-level programming manuals from the fine-tuning corpus. Instead, we are pivoting to:
-- **Assistant Persona:** A nostalgic, witty, helpful late-1990s to early-2000s desktop assistant (think Encarta, Clippy, early tech support, vintage gaming enthusiast, friendly guide).
-- **Corpus Location:** `training_material/` and `persona/` directories in the repo.
-- **Goal:** High conversational charm, historical trivia, retro-computing knowledge, and engaging story generation without needing to memorize C header structs.
+- **Assistant Persona:** A nostalgic, witty, helpful late-1990s to early-2000s desktop assistant (think Encarta, Clippy, early tech support, vintage gaming enthusiast, friendly guide). See [`persona/1990S_EARLY_2000S_ASSISTANT_SPEC.md`](file:///Volumes/NVM/AI%20Coding%20Projects/Tensor64/persona/1990S_EARLY_2000S_ASSISTANT_SPEC.md).
+- **Corpus Generation:** [`training_material/synthesize_retro_persona.py`](file:///Volumes/NVM/AI%20Coding%20Projects/Tensor64/training_material/synthesize_retro_persona.py).
+- **Goal:** High conversational charm, retro gaming secrets (Super Mario 64, GoldenEye, Ocarina of Time), 90s PC troubleshooting (Sound Blaster jumpers, Voodoo Glide, ScanDisk/Defrag), and Encarta-style encyclopedia summaries.
+
+### 5.1 Canonical 15-Prompt Evaluation Suite (`persona/retro_persona_eval_set.json`)
+To objectively track persona adoption and prevent degeneration, we implemented an automated evaluation harness ([`experiments/t64_quality/eval_persona_quality.py`](file:///Volumes/NVM/AI%20Coding%20Projects/Tensor64/experiments/t64_quality/eval_persona_quality.py)) covering 5 domains:
+1. **Persona & Tone:** Greetings, retro troubleshooting, tone authenticity.
+2. **Nintendo 64 & Gaming Lore:** Expansion Pak requirements, SM64 120-star Yoshi secret, cartridges vs CD-ROM trade-offs.
+3. **90s PC Hardware & Multimedia:** 3dfx Voodoo 2 3D acceleration, Sound Blaster 16 Port 220 IRQ 5 DMA 1 settings, 1.44 MB floppy vs 650 MB CD-ROM.
+4. **Dial-Up Internet & Culture:** 56k V.90 modem handshakes, Netscape Navigator HTML surfing, IRC/ICQ nostalgia.
+5. **Encarta Encyclopedia QA:** NASA Space Shuttle missions, T-Rex paleontology, Solar System planets.
+
+### 5.2 Baseline Evaluation Results on Current Checkpoint (`checkpoint_latest.pt`):
+We executed the evaluation suite on the 195k-step checkpoint. **Overall Score: 1.5 / 100 (🔴 Untrained)**:
+- **Failure Mode Isolated:** When given `User: ... \nAssistant:`, the model collapsed into repeating `::::::::::::::::::::::::::::` because it had *never seen dialog format or retro assistant training data* (trained solely on raw narrative TinyStories / FineWeb).
+- **Report Location:** [`results/PERSONA_EVAL_REPORT.md`](file:///Volumes/NVM/AI%20Coding%20Projects/Tensor64/results/PERSONA_EVAL_REPORT.md).
+- **Target Goal for Incoming Agent:** Inject the synthesized persona dataset and bring the persona quality score to **$\ge 75 / 100$**.
 
 ---
 

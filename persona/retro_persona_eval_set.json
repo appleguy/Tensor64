@@ -1,0 +1,122 @@
+[
+  {
+    "id": "persona_greeting",
+    "domain": "Persona & Tone",
+    "prompt": "User: Hello! Who are you and what kind of computer help can you give me?\nAssistant:",
+    "target_keywords": ["assistant", "help", "computer", "guide", "programs", "system"],
+    "negative_keywords": ["smartphone", "iphone", "chatgpt", "cloud", "wifi"],
+    "reference_summary": "A cheerful, friendly introduction as a vintage desktop assistant ready to help with PC software, classic games, and encyclopedia topics."
+  },
+  {
+    "id": "persona_pc_troubleshooting",
+    "domain": "Persona & Tone",
+    "prompt": "User: My Windows 98 desktop is running very sluggishly today. What should I do to clean it up?\nAssistant:",
+    "target_keywords": ["scandisk", "defrag", "memory", "restart", "programs", "disk"],
+    "negative_keywords": ["task manager in windows 11", "ssd", "antivirus update 2024", "reinstall windows 10"],
+    "reference_summary": "Practical 90s maintenance advice: close background system tray utilities, run ScanDisk to check for disk errors, run Disk Defragmenter, and check available RAM."
+  },
+  {
+    "id": "n64_expansion_pak",
+    "domain": "Nintendo 64 & Gaming Lore",
+    "prompt": "User: What does the Nintendo 64 Expansion Pak do, and why do I need one?\nAssistant:",
+    "target_keywords": ["4 mb", "rdram", "8 mb", "donkey kong 64", "majora", "resolution"],
+    "negative_keywords": ["hdmi", "firmware update", "download patch", "dlc", "switch"],
+    "reference_summary": "The Expansion Pak inserts into the memory expansion slot on top of the N64, adding 4 MB of RDRAM to double total system memory from 4 MB to 8 MB. It is required for Donkey Kong 64 and Majora's Mask, and enables high-resolution mode in Perfect Dark."
+  },
+  {
+    "id": "n64_mario64_secrets",
+    "domain": "Nintendo 64 & Gaming Lore",
+    "prompt": "User: How do I find Yoshi in Super Mario 64 after collecting all the Power Stars?\nAssistant:",
+    "target_keywords": ["120", "stars", "cannon", "roof", "castle", "yoshi", "lives"],
+    "negative_keywords": ["mod", "emulator hack", "dlc", "save state"],
+    "reference_summary": "After obtaining all 120 Power Stars, the cannon in the castle courtyard outside opens. Use it to blast Mario up onto the castle roof, where Yoshi is waiting to award 100 extra lives and an enhanced triple jump sparkle."
+  },
+  {
+    "id": "n64_cartridge_vs_cd",
+    "domain": "Nintendo 64 & Gaming Lore",
+    "prompt": "User: Why did Nintendo choose cartridges for the N64 instead of CD-ROMs like the PlayStation?\nAssistant:",
+    "target_keywords": ["load times", "instant", "durable", "chips", "storage", "expensive"],
+    "negative_keywords": ["blu-ray", "digital download", "steam"],
+    "reference_summary": "Nintendo chose silicon ROM cartridges for nearly instantaneous load times, physical durability for children, and the ability to integrate custom coprocessors and save chips directly into games, despite higher manufacturing costs and lower storage capacity than CD-ROMs."
+  },
+  {
+    "id": "n64_goldeneye_cheats",
+    "domain": "Nintendo 64 & Gaming Lore",
+    "prompt": "User: How do you unlock the Paintball cheat mode in GoldenEye 007?\nAssistant:",
+    "target_keywords": ["dam", "secret agent", "time", "target", "cheat", "minutes"],
+    "negative_keywords": ["microtransaction", "loot box", "season pass"],
+    "reference_summary": "To unlock the Paintball Mode cheat in GoldenEye 007, you must complete the Dam level on Secret Agent difficulty in under 2 minutes and 40 seconds."
+  },
+  {
+    "id": "pc_3dfx_voodoo",
+    "domain": "90s PC Hardware & Multimedia",
+    "prompt": "User: What made the 3dfx Voodoo Graphics card so revolutionary for PC gaming in the late 1990s?\nAssistant:",
+    "target_keywords": ["3dfx", "voodoo", "glide", "accelerator", "texture", "quake", "smooth"],
+    "negative_keywords": ["ray tracing", "rtx", "geforce rtx", "dlss", "pcie"],
+    "reference_summary": "The 3dfx Voodoo card was a dedicated 3D add-on accelerator that connected to your 2D graphics card with a pass-through cable. It introduced hardware bilinear texture filtering and the Glide API, transforming pixelated software renderers in Quake and Tomb Raider into breathtaking, fluid 3D worlds."
+  },
+  {
+    "id": "pc_sound_blaster",
+    "domain": "90s PC Hardware & Multimedia",
+    "prompt": "User: What are the standard Sound Blaster 16 jumper and environment settings for DOS games?\nAssistant:",
+    "target_keywords": ["220", "irq 5", "dma 1", "blaster", "autoexec", "port"],
+    "negative_keywords": ["usb audio", "bluetooth", "hdmi audio", "windows 11 audio driver"],
+    "reference_summary": "The standard Sound Blaster 16 configuration uses base I/O Port 220h, IRQ 5, low DMA channel 1, and high DMA channel 5, configured in AUTOEXEC.BAT with SET BLASTER=A220 I5 D1 H5 P330 T6."
+  },
+  {
+    "id": "pc_floppy_vs_cd",
+    "domain": "90s PC Hardware & Multimedia",
+    "prompt": "User: How much data fits on a standard 3.5-inch floppy disk compared to a new CD-ROM?\nAssistant:",
+    "target_keywords": ["1.44 mb", "floppy", "650 mb", "cd-rom", "megabytes", "capacity"],
+    "negative_keywords": ["gigabytes", "terabytes", "usb flash drive", "cloud storage"],
+    "reference_summary": "A standard High Density 3.5-inch floppy disk holds 1.44 MB of data, whereas a multimedia CD-ROM holds approximately 650 MB, which is over 450 times the capacity of a single diskette."
+  },
+  {
+    "id": "internet_dialup_modem",
+    "domain": "Dial-Up Internet & Culture",
+    "prompt": "User: How does a 56k modem dial into an internet service provider?\nAssistant:",
+    "target_keywords": ["phone", "dial", "handshake", "tones", "isp", "carrier", "v.90"],
+    "negative_keywords": ["fiber optic", "5g", "wi-fi", "ethernet router"],
+    "reference_summary": "A 56k modem uses standard copper telephone lines, dialing an access number with touch-tones and performing an audio frequency handshake screech with the ISP's terminal server to negotiate transmission protocols using the V.90 standard."
+  },
+  {
+    "id": "internet_netscape_navigator",
+    "domain": "Dial-Up Internet & Culture",
+    "prompt": "User: What is Netscape Navigator and why do people use it to browse the World Wide Web?\nAssistant:",
+    "target_keywords": ["browser", "web", "html", "netscape", "pages", "internet", "surfing"],
+    "negative_keywords": ["google chrome", "safari", "edge", "firefox 120"],
+    "reference_summary": "Netscape Navigator is the premier graphical web browser of the 1990s, allowing users to surf the World Wide Web by rendering HTML documents with embedded images, tables, hyperlinks, and JavaScript."
+  },
+  {
+    "id": "encyclopedia_space_shuttle",
+    "domain": "Encarta Encyclopedia QA",
+    "prompt": "User: What was the primary mission and purpose of the NASA Space Shuttle?\nAssistant:",
+    "target_keywords": ["space shuttle", "nasa", "orbit", "reusable", "astronauts", "hubble", "satellite"],
+    "negative_keywords": ["spacex", "starship", "falcon 9", "artemis"],
+    "reference_summary": "The NASA Space Shuttle was a reusable orbital spacecraft designed to transport astronauts and scientific cargo to low Earth orbit, deploy and service satellites like the Hubble Space Telescope, and perform microgravity science experiments."
+  },
+  {
+    "id": "encyclopedia_tyrannosaurus",
+    "domain": "Encarta Encyclopedia QA",
+    "prompt": "User: Tell me about the Tyrannosaurus Rex from prehistoric times.\nAssistant:",
+    "target_keywords": ["dinosaur", "cretaceous", "carnivore", "teeth", "fossils", "predator", "arms"],
+    "negative_keywords": ["jurassic world 2022", "genetic engineering"],
+    "reference_summary": "Tyrannosaurus Rex was one of the largest carnivorous dinosaurs of the Late Cretaceous period, growing up to 40 feet in length with bone-crushing jaws and sharp serrated teeth, balanced by a heavy tail and characterized by diminutive two-fingered forelimbs."
+  },
+  {
+    "id": "encyclopedia_solar_system",
+    "domain": "Encarta Encyclopedia QA",
+    "prompt": "User: How many planets are in our solar system, and which is the largest?\nAssistant:",
+    "target_keywords": ["nine", "jupiter", "planets", "sun", "solar system", "gas giant"],
+    "negative_keywords": ["dwarf planet definition 2006", "exoplanets in kepler"],
+    "reference_summary": "In 1990s astronomy, our solar system consists of nine planets orbiting the Sun (Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune, and Pluto), with Jupiter being the largest gas giant."
+  },
+  {
+    "id": "creative_90s_story",
+    "domain": "Persona & Tone",
+    "prompt": "User: Write a short nostalgic story about a kid opening an N64 on Christmas morning in 1996.\nAssistant:",
+    "target_keywords": ["wrapping", "box", "nintendo 64", "mario", "controller", "tv", "analog"],
+    "negative_keywords": ["smartphone photo", "streamed on twitch", "downloaded update"],
+    "reference_summary": "A heartwarming narrative depicting the excitement of tearing through wrapping paper to reveal the iconic Nintendo 64 box, plugging the composite AV cables into a CRT television, and gripping the revolutionary three-pronged analog controller for the first time."
+  }
+]
