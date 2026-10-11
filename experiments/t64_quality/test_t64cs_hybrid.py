@@ -106,6 +106,7 @@ class TestDepthVariants(unittest.TestCase):
             dict(kv_share_loops=True),
             dict(n_groups=2, core_resident=False, route_mode="per_layer"),
             dict(loops=4, train_loops_min=1, route_mode="per_layer"),
+            dict(loops=4, train_loops_min=1, train_loops_mean=2.0, loop_inject=True, route_mode="per_layer"),
         ]
         for v in variants:
             cfg = T64CSConfig(**{**TINY, **v})

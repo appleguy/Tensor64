@@ -87,7 +87,9 @@ class T64CSConfig:
     n_groups: int = 1  # distinct core groups run in sequence, each looped `loops` times (streamed "ping-pong" cores)
     route_mode: str = "per_step"  # "per_step": router every step; "per_layer": route at loop 0, reuse experts in later loops
     kv_share_loops: bool = False  # loops > 0 attend over loop-0 K/V of the same block (KV memory / loops)
-    train_loops_min: int = 0  # > 0: sample loops uniformly in [train_loops_min, loops] per training batch (elastic depth)
+    train_loops_min: int = 0  # > 0: sample loops in [train_loops_min, loops] per training batch (elastic depth)
+    train_loops_mean: float = 0.0  # > 0: Poisson(mean) loop sampling (clipped) instead of uniform
+    loop_inject: bool = False  # re-inject the token embedding at each later loop through a zero-init learned gate
 
     @property
     def n_steps(self) -> int:
@@ -287,6 +289,7 @@ class T64CSHybrid(nn.Module):
         self.step_embed = nn.Embedding(cfg.n_steps, cfg.d_model)
         self.routers = nn.ModuleList([nn.Linear(cfg.d_model, cfg.num_experts, bias=False) for _ in range(cfg.n_routers)]) if cfg.use_moe else None
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
+        self.loop_gate = nn.Parameter(torch.zeros(cfg.n_groups * cfg.loops)) if cfg.loop_inject else None
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         self.qat_enabled = False
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
@@ -323,6 +326,9 @@ class T64CSHybrid(nn.Module):
     def _loops(self) -> int:
         cfg = self.cfg
         if self.training and cfg.train_loops_min > 0:
+            if cfg.train_loops_mean > 0:
+                k = int(torch.poisson(torch.tensor(float(cfg.train_loops_mean))).item())
+                return max(cfg.train_loops_min, min(cfg.loops, k))
             return random.randint(cfg.train_loops_min, cfg.loops)
         return self.active_loops
 
@@ -336,6 +342,7 @@ class T64CSHybrid(nn.Module):
         qat = self.qat_enabled
         emb_w = fake_quantize_tile_int4(self.embedding.weight) if qat else self.embedding.weight
         x = F.embedding(input_ids, emb_w)
+        e0 = x
         cos, sin = self.rope(s, input_ids.device)
 
         aux = x.new_zeros((), dtype=torch.float32)
@@ -352,6 +359,8 @@ class T64CSHybrid(nn.Module):
             tied: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
             kv_cache: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
             for r in range(loops):
+                if self.loop_gate is not None and r > 0:
+                    x = x + self.loop_gate[g * cfg.loops + r] * e0
                 for layer in range(P):
                     step = (g * cfg.loops + r) * P + layer
                     blk = self.blocks[g * P + layer]

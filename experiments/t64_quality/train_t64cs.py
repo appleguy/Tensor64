@@ -174,6 +174,7 @@ def main() -> None:
     ap.add_argument("--steps", type=int, default=50000)
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--seq-len", type=int, default=256)
+    ap.add_argument("--grad-accum", type=int, default=1, help="Micro-batches per optimizer step (memory relief for deep loops)")
     ap.add_argument("--lr", type=float, default=6e-4)
     ap.add_argument("--min-lr-frac", type=float, default=0.1)
     ap.add_argument("--warmup", type=int, default=1000)
@@ -260,7 +261,7 @@ def main() -> None:
     qat_step = int(args.steps * args.qat_start_frac)
     model.train()
     t0, tok0 = time.time(), tokens_seen
-    tok_per_step = args.batch_size * args.seq_len
+    tok_per_step = args.batch_size * args.seq_len * args.grad_accum
     for step in range(start_step, args.steps):
         if step >= qat_step and not model.qat_enabled:
             model.enable_qat(True)
@@ -269,13 +270,14 @@ def main() -> None:
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 
-        x, y, left = sampler.batch(args.batch_size, device)
-        with bf16_autocast(device):
-            logits, aux = model(x, left_ctx=left)
-        nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
-        loss = nll + args.aux_coef * aux
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        for _ in range(args.grad_accum):
+            x, y, left = sampler.batch(args.batch_size, device)
+            with bf16_autocast(device):
+                logits, aux = model(x, left_ctx=left)
+            nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+            loss = (nll + args.aux_coef * aux) / args.grad_accum
+            loss.backward()
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         tokens_seen += tok_per_step
