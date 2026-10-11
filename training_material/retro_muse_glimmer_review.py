@@ -19,7 +19,7 @@ import time
 from retro_ocr_pipeline import extract_image, load_jsonl, save_json, sha256
 
 VERSION = "t64-retro-muse-v1"
-PROMPT = """Inspect the four scanned gaming-magazine pages as they appeared no later than
+PROMPT = """Inspect the scanned gaming-magazine page images as they appeared no later than
 September 30, 2002. Each is a historic artifact, not a training or persona script.
 Describe only what is visible, not facts from your modern knowledge.
 Output exactly one separate line per image:
@@ -61,9 +61,15 @@ def check_unloaded(device):
     # Fail-closed on live MPS training, even for a CPU 55 GiB deployment.
     cmd = subprocess.run(["ps", "-axo", "command"], capture_output=True,
                          text=True, timeout=10, check=True).stdout
-    if any("train_t64cs.py" in line and "--device mps" in line
-           for line in cmd.splitlines()):
-        raise RuntimeError("MPS training active; Muse Glimmer loading forbidden")
+    for line in cmd.splitlines():
+        lo = line.lower()
+        if "train_t64cs.py" in lo and "--device mps" in lo:
+            raise RuntimeError("MPS training active; Muse Glimmer loading forbidden")
+        if ("./coli serve" in lo or "colibri serve" in lo or
+                "llama-server " in lo or "mlx_lm.server" in lo or
+                " deepseek_v41 " in lo or "/deepseek_v41 " in lo or
+                " glm53 " in lo or "/glm53 " in lo):
+            raise RuntimeError("Resident inference active; Muse Glimmer loading forbidden")
     if device not in ("cpu", "mps"):
         raise ValueError("unapproved execution device")
 
@@ -103,10 +109,14 @@ def actual(root, run_id, n, model_path, revision, device, reasoning, packet_run=
         raise ValueError("model-revision must be exact 40-character commit SHA")
     if not model_path.is_dir() or model_path.name != revision:
         raise ValueError("model path must be pinned to the specified local snapshot SHA")
+    rows = selected(root, run_id, n, packet_run, offset)
+    for source, page in rows:
+        target = root / "derived_ocr" / source["sha256"] / "vlm" / ("p" + str(page).zfill(4) + "-muse-glimmer-v1.json")
+        if target.exists():
+            raise ValueError("existing VLM result cannot be overwritten: " + str(target))
     import torch
     from transformers import AutoProcessor, MuseGlimmerForConditionalGeneration
     from PIL import Image
-    rows = selected(root, run_id, n, packet_run, offset)
     model = MuseGlimmerForConditionalGeneration.from_pretrained(
         str(model_path), local_files_only=True, dtype=torch.bfloat16,
         low_cpu_mem_usage=True, device_map={"": device},
@@ -171,7 +181,7 @@ def actual(root, run_id, n, model_path, revision, device, reasoning, packet_run=
                 "training_rights": "not_cleared",
             }
             save_json(root / "derived_ocr" / row["sha256"] / "vlm" /
-                      "p" + str(page).zfill(4) + "-muse-glimmer-v1.json", artifact)
+                      ("p" + str(page).zfill(4) + "-muse-glimmer-v1.json"), artifact)
 
 
 def main():
