@@ -165,6 +165,25 @@ selective retrieval/summarization, which changes the semantics.
 No hardware reboot, SD mutation, model training start, running job
 interruption or tape interaction is authorized by this documentation.
 
+## Increment 6 update: cart-first experts, SD as a cold tier (2026-10-11)
+
+[Host routing/cache study](2026-10-11_expert_cache_sd_feasibility.md)
+and [machine-readable scenario sweep](2026-10-11_expert_routing_cache_frontier_final.json)
+are now available. The 4×3 Top-2 T64-CS candidate's estimated complete
+128-expert bank is 38.04 MB, with modeled cart allocations 43.75 MB,
+both below a 64 MiB capacity budget. Global five-slot expert LRU got
+zero hits in synthetic 12-step routing scenarios due to cross-layer
+evictions. Layer-pinned cache achieved up to ~21.6% under an explicitly
+synthetic four-hot-expert skew, but even that simulation exceeded
+667 ms/token at p99 for PI-only bytes. SD paging was more costly than
+full cartridge residency under the examined control scenarios.
+
+**I6 implementation is host-verified, NOT a trained-router or physical
+N64/SD result.** A genuine model checkpoint with trained MoE routers,
+native memory ownership proof, and full physical token timing remain
+required before accepting a cache architecture. No changes to
+active training or production tape were made.
+
 ## Host test record (2026-10-11)
 
 Command: `/opt/anaconda3/bin/python3 -m unittest
