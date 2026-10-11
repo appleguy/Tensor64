@@ -1,5 +1,7 @@
 # Ultra: owner decisions and architecture research charter (2026-10-11)
 
+> **Subsequent owner revision (2026-10-11):** See [canonical tiered-memory execution](2026-10-11_ultra_tiered_memory_execution.md). 256 resident fast-path tokens, tiered 512–4096 effective context, and 1.0–1.5 tok/s primary (2.0 stretch) supersede the 512-resident-context interpretation and earlier 2-seconds-per-token shorthand below. Historical decisions are retained for provenance.
+
 ## Canonical decisions
 
 1. Optimize balanced intelligence: reasoning, knowledge, instruction following, conversational fluency, and personality. Do not optimize one metric at the expense of a severe weakness.
