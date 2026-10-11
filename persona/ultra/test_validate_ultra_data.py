@@ -52,6 +52,15 @@ class TestValidator(unittest.TestCase):
     def test_clean_fixture_passes(self):
         self.assertEqual(run().errors, [])
 
+    def test_partial_shard_passes_basic_but_fails_eval_readiness(self):
+        basic = run()
+        self.assertEqual(basic.errors, [])
+        basic.eval_ready()
+        joined = " | ".join(basic.errors)
+        self.assertIn("eval_readiness", joined)
+        self.assertIn("eval_sessions", joined)
+        self.assertIn("JUDGE_RUBRIC.md", joined)
+
     def test_violations_are_caught(self):
         bad_train = dict(TRAIN, topic_ids=["T0001"], turns=[TRAIN["turns"][0], {
             "role": "assistant", "content": "As an AI, I think **Rainbow Road** is fun. My Wii is better."}])

@@ -150,6 +150,19 @@ class Checker:
         if not is_eval and "probes" in r:
             self.err(w, "probes only belong in eval sessions")
 
+    def eval_ready(self) -> None:
+        """Strict opt-in gate for Phase A, distinct from validating partial shards."""
+        required = {"topics": 720, "eval_single": 360, "eval_mc": 270, "eval_sessions": 54}
+        for key, lower_bound in required.items():
+            actual = self.stats.get(key, 0)
+            if actual < lower_bound:
+                self.err("eval_readiness", f"{key} has {actual} records; need at least {lower_bound}")
+        # Any required file absence must be flagged even if a stub reports counts.
+        for rel in ("topics.jsonl", "eval/ultra_eval_single.jsonl", "eval/ultra_eval_mc.jsonl",
+                    "eval/ultra_eval_sessions.jsonl", "eval/JUDGE_RUBRIC.md"):
+            if not (self.root / rel).is_file():
+                self.err("eval_readiness", f"missing {rel}")
+
     def run(self) -> None:
         self.check_topics()
         eval_allowed, train_allowed = {"eval", "shared"}, {"train", "shared"}
@@ -226,9 +239,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parent)
     ap.add_argument("--max-errors", type=int, default=60)
+    ap.add_argument("--require-eval-ready", action="store_true",
+                    help="Fail unless Phase A has substantial, validated held-out coverage and judge rubric")
     args = ap.parse_args()
     c = Checker(args.root)
     c.run()
+    if args.require_eval_ready:
+        c.eval_ready()
     print("stats:", json.dumps(dict(c.stats), sort_keys=True))
     for wmsg in c.warnings:
         print("WARN", wmsg)
