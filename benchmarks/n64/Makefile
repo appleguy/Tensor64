@@ -355,7 +355,7 @@ ifeq ($(MODEL_U23_Q1_PROBE),1)
 OBJS += $(BUILD_DIR)/u23_q1_probe.o
 endif
 ifeq ($(MODEL_T64_Q1_DECODER),1)
-OBJS += $(BUILD_DIR)/t64_q1_decoder.o
+OBJS += $(BUILD_DIR)/t64_q1_decoder.o $(BUILD_DIR)/t64_arena.o
 endif
 ifeq ($(MODEL_LAYER_ARCHETYPES),1)
 OBJS += $(BUILD_DIR)/layer_archetype_probe.o

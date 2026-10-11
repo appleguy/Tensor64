@@ -7,12 +7,14 @@
 #include <string.h>
 
 #include <libdragon.h>
-#include <malloc.h>
 
 #include "hardware_telemetry.h"
 #include "model_trace.h"
 #include "rsp/gemv_i4.h"
 #include "t64_q1_decoder.h"
+#include "t64_arena.h"
+
+extern void *sbrk(int);
 
 #define Q1_MAGIC "T64Q1PAK"
 #define Q1_FILE "model_weights.bin"
@@ -26,8 +28,12 @@
 #define Q1_HEAD_DIM 64u
 #define Q1_FFN_HIDDEN 1408u
 #define Q1_MAX_CTX 128u
-#define Q1_RESIDENT_LAYERS 2u
-#define Q1_STREAMED_LAYERS (Q1_LAYERS - Q1_RESIDENT_LAYERS)
+#define Q1_PACK_RESIDENT_LAYERS 2u
+#define Q1_EMB_CODE_BYTES 2097152u
+#define Q1_EMB_META_BYTES 32768u
+#define Q1_EMB_PACKED_BYTES (Q1_EMB_CODE_BYTES + Q1_EMB_META_BYTES)
+#define Q1_LM_SLAB_ROWS 1024u
+#define Q1_LM_GROUP_BYTES (Q1_LM_SLAB_ROWS * 32u)
 
 #define Q1_TICKS_PER_SEC 46875000.0
 
@@ -181,12 +187,12 @@ static void q1_dma_read_init(void *dst, uint32_t cart_addr, uint32_t len)
     }
 }
 
-/* Tokenizer in-memory representation */
+/* ROM-backed tokenizer, zero pinned token strings or index arrays. */
 typedef struct {
     uint32_t vocab_size;
-    uint32_t *offsets;
-    uint16_t *lengths;
-    char *pool;
+    uint32_t rec_rom;
+    uint32_t pool_rom;
+    uint32_t pool_len;
 } q1_tokenizer_t;
 
 /* Decoder engine state */
@@ -201,15 +207,16 @@ typedef struct {
     /* Norms: 21 * 512 float32s in cached RDRAM */
     float *norms;
 
-    /* Resident weights in cached RDRAM */
-    uint8_t *resident_buf;
-    uint8_t *emb_codes;
+    /* Only 32 KiB tied-embedding metadata remains pinned in Device 0. */
     int16_t *emb_meta;
-    uint8_t *layer_res_codes[Q1_RESIDENT_LAYERS][Q1_NUM_LAYER_MATS];
-    int16_t *layer_res_meta[Q1_RESIDENT_LAYERS][Q1_NUM_LAYER_MATS];
+    uint8_t *emb_block;       /* 256-byte staging buffer, 128-byte tiled block transfers */
 
-    /* Double buffers for streaming non-resident matrices in cached RDRAM */
+    /* Two entire packed transformer-layer slabs in RDRAM Device 1. */
     uint8_t *mat_buf[2];
+
+    /* Small cacheline-aligned ROM tokenizer read scratch. */
+    uint8_t *tok_dma;
+    t64_arena_t arena;
 
     /* INT8 KV cache in cached RDRAM */
     int8_t *kv_k;
@@ -490,7 +497,23 @@ static void q1_attention(q1_engine_t *e, uint32_t layer, uint32_t pos)
     }
 }
 
-/* Double-buffering streamer helper */
+/* The Q1 pack has layers 0..1 immediately after the embedding in its
+ * resident section, and layers 2..9 in the streaming section. The runtime
+ * streams all ten layers without modifying the on-cartridge representation.
+ */
+static uint32_t q1_matrix_rom(const q1_engine_t *e, uint32_t layer, uint32_t mat)
+{
+    uint32_t layer_off;
+    if (layer < Q1_PACK_RESIDENT_LAYERS) {
+        layer_off = e->res_offset + Q1_EMB_PACKED_BYTES +
+                    layer * Q1_LAYER_PACKED_BYTES;
+    } else {
+        layer_off = e->stream_offset +
+                    (layer - Q1_PACK_RESIDENT_LAYERS) * Q1_LAYER_PACKED_BYTES;
+    }
+    return e->cart_base + layer_off + Q1_MAT_OFFSETS[mat];
+}
+
 typedef struct {
     int active_buf;
 } q1_streamer_t;
@@ -500,52 +523,30 @@ static inline void q1_streamer_fetch(q1_engine_t *e, q1_streamer_t *s,
                                     const uint8_t **out_codes, const int16_t **out_meta,
                                     q1_timing_breakdown_t *tb)
 {
-    if (l < Q1_RESIDENT_LAYERS) {
-        *out_codes = e->layer_res_codes[l][m];
-        *out_meta = e->layer_res_meta[l][m];
-
-        /* If we are at the end of resident layers (layer 1, down_proj), prefetch layer 2 q_proj */
-        if (l == Q1_RESIDENT_LAYERS - 1 && m == Q1_NUM_LAYER_MATS - 1) {
-            uint32_t next_cart = e->cart_base + e->stream_offset + Q1_MAT_OFFSETS[0];
-            uint32_t next_bytes = (Q1_LAYER_MATS[0].total_bytes + 15u) & ~15u;
-            dma_read_async(e->mat_buf[0], next_cart, next_bytes);
-            s->active_buf = 0;
-        }
-        return;
-    }
-
-    /* Streamed layer (l >= 2) */
     uint32_t tw0 = TICKS_READ();
     dma_wait();
     if (tb) tb->t_pi_wait += TICKS_READ() - tw0;
 
     uint32_t tc0 = TICKS_READ();
-    q1_dcache_inv(e->mat_buf[s->active_buf] + Q1_LAYER_MATS[m].code_bytes, Q1_LAYER_MATS[m].meta_bytes);
+    q1_dcache_inv(e->mat_buf[s->active_buf] +
+                  Q1_LAYER_MATS[m].code_bytes, Q1_LAYER_MATS[m].meta_bytes);
     if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
 
     *out_codes = e->mat_buf[s->active_buf];
-    *out_meta = (const int16_t *)(e->mat_buf[s->active_buf] + Q1_LAYER_MATS[m].code_bytes);
+    *out_meta = (const int16_t *)(e->mat_buf[s->active_buf] +
+                                  Q1_LAYER_MATS[m].code_bytes);
 
-    /* Determine next matrix in sequence to stream concurrently */
-    uint32_t next_l, next_m;
-    if (m + 1 < Q1_NUM_LAYER_MATS) {
-        next_l = l;
-        next_m = m + 1;
-    } else if (l + 1 < Q1_LAYERS) {
-        next_l = l + 1;
-        next_m = 0;
-    } else {
-        next_l = Q1_LAYERS;
+    uint32_t next_l = l, next_m = m + 1u;
+    if (next_m >= Q1_NUM_LAYER_MATS) {
+        next_l++;
         next_m = 0;
     }
-
     if (next_l < Q1_LAYERS) {
         int next_buf = 1 - s->active_buf;
-        uint32_t next_cart = e->cart_base + e->stream_offset +
-                             (next_l - Q1_RESIDENT_LAYERS) * Q1_LAYER_PACKED_BYTES +
-                             Q1_MAT_OFFSETS[next_m];
-        uint32_t next_bytes = (Q1_LAYER_MATS[next_m].total_bytes + 15u) & ~15u;
-        dma_read_async(e->mat_buf[next_buf], next_cart, next_bytes);
+        uint32_t next_bytes = Q1_LAYER_MATS[next_m].total_bytes;
+        q1_dcache_wbinv(e->mat_buf[next_buf], next_bytes);
+        dma_read_async(e->mat_buf[next_buf],
+                       q1_matrix_rom(e, next_l, next_m), next_bytes);
         s->active_buf = next_buf;
     }
 }
@@ -634,123 +635,121 @@ static void q1_forward_layer(q1_engine_t *e, q1_streamer_t *s, uint32_t layer, u
     for (uint32_t i = 0; i < Q1_D_MODEL; ++i) e->x[i] += mlp_out[i];
 }
 
-/* Embedding lookup: dequantize row token_id into e->x */
+/* INT4 embeddings are grouped in 8 x 64-dimension chunks, each 8-token
+ * tile occupying 256 bytes. A logical token's 256 code bytes are NOT
+ * contiguous in the current cartridge pack. Reuse a single 256-byte staging
+ * window for eight 256-byte DMA fetches (2 KiB per lookup).
+ */
 static void q1_lookup_embedding(q1_engine_t *e, uint32_t token_id)
 {
     uint32_t b = token_id / 8u;
     uint32_t lane = token_id % 8u;
-
     for (uint32_t g = 0; g < 8u; ++g) {
-        uint32_t block_base = (g * 1024u + b) * 128u;
-        const uint16_t *blk_u16 = (const uint16_t *)e->emb_codes + block_base;
-
-        uint32_t meta_idx = (g * 1024u + b) * 2u;
-        float tile_sc = q1_fast_decode_scale(e->emb_meta[meta_idx], e->emb_meta[meta_idx + 1]);
-
+        uint32_t tile = g * 1024u + b;
+        q1_dcache_wbinv(e->emb_block, 256u);
+        dma_read_async(e->emb_block,
+                       e->cart_base + e->res_offset + tile * 256u, 256u);
+        dma_wait();
+        q1_dcache_inv(e->emb_block, 256u);
+        const uint16_t *blk_u16 = (const uint16_t *)e->emb_block;
+        uint32_t meta_idx = tile * 2u;
+        float tile_sc = q1_fast_decode_scale(e->emb_meta[meta_idx],
+                                             e->emb_meta[meta_idx + 1u]);
         for (uint32_t j = 0; j < 16u; ++j) {
             uint16_t word = blk_u16[j * 8u + lane];
             for (uint32_t k = 0; k < 4u; ++k) {
                 uint8_t nib = (word >> (k * 4u)) & 0x0Fu;
-                int8_t code = (int8_t)nib - 8;
-                e->x[g * 64u + j * 4u + k] = (float)code * tile_sc;
+                e->x[g * 64u + j * 4u + k] = (float)((int8_t)nib - 8) * tile_sc;
             }
         }
     }
 }
 
-/* Fast LM Head Argmax with slab-level pipelining in L1 D-Cache */
+/* An LM-head slab is 1024 rows x 8 groups x 32 bytes. The 8 groups are
+ * noncontiguous in ROM, but packed contiguously in a Device-1 ping-pong slab.
+ * The grouped row order is retained exactly for bit-identical argmax.
+ */
+static void q1_lm_stage_slab(q1_engine_t *e, uint32_t slab, int buf)
+{
+    uint8_t *dest = e->mat_buf[buf];
+    q1_dcache_wbinv(dest, 8u * Q1_LM_GROUP_BYTES);
+    for (uint32_t g = 0; g < 8u; ++g) {
+        uint32_t off = g * (Q1_VOCAB * 32u) + slab * Q1_LM_GROUP_BYTES;
+        dma_read_async(dest + g * Q1_LM_GROUP_BYTES,
+                       e->cart_base + e->res_offset + off, Q1_LM_GROUP_BYTES);
+        dma_wait();
+    }
+}
+
+static void q1_lm_submit(q1_engine_t *e, int buf, uint16_t *dots, uint32_t rows)
+{
+    for (uint32_t g = 0; g < 8u; ++g) {
+        const uint8_t *weights = e->mat_buf[buf] + g * Q1_LM_GROUP_BYTES;
+        gemv_i4v_submit(weights, e->act_i16 + g * 64u,
+                         dots + g * (rows * 2u), rows);
+    }
+}
+
 static uint32_t q1_lm_head_argmax(q1_engine_t *e, q1_timing_breakdown_t *tb)
 {
     uint32_t tlm0 = TICKS_READ();
-
     q1_quantize_act(e->normed, e->act_i16, e->gsum, Q1_D_MODEL);
-
     uint32_t tc0 = TICKS_READ();
     q1_dcache_wb(e->act_i16, Q1_D_MODEL * sizeof(int16_t));
     if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
 
     float best_acc = -INFINITY;
     uint32_t best_tok = 0;
-
-    uint32_t slab_rows = 1024u;
-    uint32_t slab_words = 8u * (slab_rows * 2u); /* 16384 words = 32 KiB */
+    const uint32_t slab_rows = Q1_LM_SLAB_ROWS;
+    const uint32_t slab_words = 8u * (Q1_LM_SLAB_ROWS * 2u);
     uint16_t *slab_dots[2] = { e->dots_buf, e->dots_buf + slab_words };
-
     int32_t gsum8[8];
-    for (uint32_t g = 0; g < 8u; ++g) {
-        gsum8[g] = e->gsum[g] * 8;
-    }
+    for (uint32_t g = 0; g < 8u; ++g) gsum8[g] = e->gsum[g] * 8;
 
-    /* Submit initial slab 0 */
-    for (uint32_t g = 0; g < 8u; ++g) {
-        const uint8_t *w_group = e->emb_codes + g * (8192u * 32u);
-        gemv_i4v_submit(w_group, e->act_i16 + g * 64u, slab_dots[0] + g * (slab_rows * 2u), slab_rows);
-    }
-
+    q1_lm_stage_slab(e, 0, 0);
+    q1_lm_submit(e, 0, slab_dots[0], slab_rows);
     for (uint32_t slab = 0; slab < 8u; ++slab) {
-        int curr_s = slab % 2;
-        int next_s = 1 - curr_s;
+        int curr_s = slab % 2u, next_s = 1 - curr_s;
+
+        /* PI can fetch alternate slab while RSP consumes the current slab. */
+        if (slab + 1u < 8u) {
+            q1_lm_stage_slab(e, slab + 1u, next_s);
+        }
 
         uint32_t tr0 = TICKS_READ();
         rspq_wait();
         if (tb) tb->t_rsp_gemv += TICKS_READ() - tr0;
-
         tc0 = TICKS_READ();
         q1_dcache_inv(slab_dots[curr_s], slab_words * sizeof(uint16_t));
         if (tb) tb->t_cache_ops += TICKS_READ() - tc0;
 
-        /* Pipelined submit of next slab while CPU scans current slab */
-        if (slab + 1 < 8u) {
-            for (uint32_t g = 0; g < 8u; ++g) {
-                const uint8_t *w_group = e->emb_codes + g * (8192u * 32u) + (slab + 1) * (1024u * 32u);
-                gemv_i4v_submit(w_group, e->act_i16 + g * 64u, slab_dots[next_s] + g * (slab_rows * 2u), slab_rows);
-            }
-        }
+        if (slab + 1u < 8u)
+            q1_lm_submit(e, next_s, slab_dots[next_s], slab_rows);
 
-        /* Fast unrolled argmax across 128 tiles of current slab */
         for (uint32_t b_local = 0; b_local < slab_rows / 8u; ++b_local) {
             uint32_t b_global = slab * (slab_rows / 8u) + b_local;
-
-            float acc0 = 0.0f, acc1 = 0.0f, acc2 = 0.0f, acc3 = 0.0f;
-            float acc4 = 0.0f, acc5 = 0.0f, acc6 = 0.0f, acc7 = 0.0f;
-
+            float acc[8] = {0};
             for (uint32_t g = 0; g < 8u; ++g) {
                 uint32_t meta_idx = (g * 1024u + b_global) * 2u;
-                float sc = q1_fast_decode_scale(e->emb_meta[meta_idx], e->emb_meta[meta_idx + 1]);
+                float sc = q1_fast_decode_scale(e->emb_meta[meta_idx],
+                                                e->emb_meta[meta_idx + 1u]);
                 int32_t gs = gsum8[g];
-                const uint16_t *dots = slab_dots[curr_s] + g * (slab_rows * 2u) + b_local * 16u;
-
-                int32_t d0 = (((int32_t)(int16_t)dots[8]) << 16 | dots[0]) - gs;
-                int32_t d1 = (((int32_t)(int16_t)dots[9]) << 16 | dots[1]) - gs;
-                int32_t d2 = (((int32_t)(int16_t)dots[10]) << 16 | dots[2]) - gs;
-                int32_t d3 = (((int32_t)(int16_t)dots[11]) << 16 | dots[3]) - gs;
-                int32_t d4 = (((int32_t)(int16_t)dots[12]) << 16 | dots[4]) - gs;
-                int32_t d5 = (((int32_t)(int16_t)dots[13]) << 16 | dots[5]) - gs;
-                int32_t d6 = (((int32_t)(int16_t)dots[14]) << 16 | dots[6]) - gs;
-                int32_t d7 = (((int32_t)(int16_t)dots[15]) << 16 | dots[7]) - gs;
-
-                acc0 += (float)d0 * sc;
-                acc1 += (float)d1 * sc;
-                acc2 += (float)d2 * sc;
-                acc3 += (float)d3 * sc;
-                acc4 += (float)d4 * sc;
-                acc5 += (float)d5 * sc;
-                acc6 += (float)d6 * sc;
-                acc7 += (float)d7 * sc;
+                const uint16_t *dots = slab_dots[curr_s] +
+                                       g * (slab_rows * 2u) + b_local * 16u;
+                for (uint32_t lane = 0; lane < 8u; ++lane) {
+                    int32_t dot = (int32_t)(((uint32_t)dots[8u + lane] << 16) |
+                                              (uint32_t)dots[lane]);
+                    acc[lane] += (float)(dot - gs) * sc;
+                }
             }
-
             uint32_t base_tok = b_global * 8u;
-            if (acc0 > best_acc) { best_acc = acc0; best_tok = base_tok + 0; }
-            if (acc1 > best_acc) { best_acc = acc1; best_tok = base_tok + 1; }
-            if (acc2 > best_acc) { best_acc = acc2; best_tok = base_tok + 2; }
-            if (acc3 > best_acc) { best_acc = acc3; best_tok = base_tok + 3; }
-            if (acc4 > best_acc) { best_acc = acc4; best_tok = base_tok + 4; }
-            if (acc5 > best_acc) { best_acc = acc5; best_tok = base_tok + 5; }
-            if (acc6 > best_acc) { best_acc = acc6; best_tok = base_tok + 6; }
-            if (acc7 > best_acc) { best_acc = acc7; best_tok = base_tok + 7; }
+            for (uint32_t lane = 0; lane < 8u; ++lane) {
+                if (acc[lane] > best_acc) {
+                    best_acc = acc[lane]; best_tok = base_tok + lane;
+                }
+            }
         }
     }
-
     if (tb) tb->t_lm_head += TICKS_READ() - tlm0;
     return best_tok;
 }
@@ -765,6 +764,9 @@ static uint32_t q1_forward_step(q1_engine_t *e, uint32_t token_id, uint32_t pos,
     /* 2. Layers 0..9 with pipelined double-buffering streaming */
     q1_streamer_t s;
     memset(&s, 0, sizeof(s));
+    q1_dcache_wbinv(e->mat_buf[0], Q1_LAYER_MATS[0].total_bytes);
+    dma_read_async(e->mat_buf[0], q1_matrix_rom(e, 0u, 0u),
+                   Q1_LAYER_MATS[0].total_bytes);
 
     for (uint32_t l = 0; l < Q1_LAYERS; ++l) {
         q1_forward_layer(e, &s, l, pos, tb);
@@ -785,52 +787,132 @@ static uint32_t q1_forward_step(q1_engine_t *e, uint32_t token_id, uint32_t pos,
     return q1_lm_head_argmax(e, tb);
 }
 
-/* Initialize engine and load cart pack */
+/* DMA into a reused cache-line-aligned cached staging buffer. */
+static void q1_read_staging(uint8_t *dst, uint32_t rom, uint32_t len)
+{
+    q1_dcache_wbinv(dst, len);
+    dma_read_async(dst, rom, len);
+    dma_wait();
+    q1_dcache_inv(dst, len);
+}
+
+/* Reject malformed or incompatible ROM packs before issuing any DMA. */
+static bool q1_section_valid(uint32_t off, uint32_t len, uint32_t total)
+{
+    return off <= total && len <= total - off;
+}
+
+/* Each index record is six bytes, big-endian offset/length, in cartridge ROM.
+ * DMA starts at a 16-byte boundary; two 16-byte chunks cover any record.
+ */
+static void q1_decode_piece(q1_engine_t *e, uint32_t token_id, char text[64])
+{
+    text[0] = '\0';
+    if (token_id >= e->tok.vocab_size) return;
+    uint32_t rom = e->tok.rec_rom + token_id * 6u;
+    uint32_t aligned_rom = rom & ~15u;
+    q1_read_staging(e->tok_dma, aligned_rom, 32u);
+    const uint8_t *rec = e->tok_dma + (rom - aligned_rom);
+    uint32_t off = read_be32(rec);
+    uint32_t len = ((uint32_t)rec[4] << 8) | rec[5];
+    if (len >= 64u || off > e->tok.pool_len ||
+        len > e->tok.pool_len - off) return;
+
+    rom = e->tok.pool_rom + off;
+    uint32_t copied = 0;
+    while (copied < len) {
+        uint32_t skip = rom & 15u;
+        q1_read_staging(e->tok_dma, rom & ~15u, 16u);
+        uint32_t take = 16u - skip;
+        if (take > len - copied) take = len - copied;
+        memcpy(text + copied, e->tok_dma + skip, take);
+        copied += take;
+        rom += take;
+    }
+    text[len] = '\0';
+}
+
+/* All decoder allocations are linear slices from the deterministic arena.
+ * Q1's whole-layer ping-pong buffers live in Device 1; KV, activation,
+ * metadata and ROM scratch live in statically linked Device-0 workspace.
+ */
+static bool q1_carve_arena(q1_engine_t *e, uint32_t norms_len)
+{
+#define Q1_LOCAL(bytes) t64_arena_take(&e->arena, T64_ARENA_LOCAL, (bytes))
+    e->norms = Q1_LOCAL(norms_len);
+    e->emb_meta = Q1_LOCAL(Q1_EMB_META_BYTES);
+    e->emb_block = Q1_LOCAL(256u);
+    e->tok_dma = Q1_LOCAL(32u);
+
+    e->mat_buf[0] = t64_arena_take(&e->arena, T64_ARENA_DEVICE1,
+                                  Q1_LAYER_PACKED_BYTES);
+    e->mat_buf[1] = t64_arena_take(&e->arena, T64_ARENA_DEVICE1,
+                                  Q1_LAYER_PACKED_BYTES);
+
+    uint32_t kv_elements = Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * Q1_HEAD_DIM;
+    e->kv_k = Q1_LOCAL(kv_elements);
+    e->kv_v = Q1_LOCAL(kv_elements);
+    e->k_scales = Q1_LOCAL(Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float));
+    e->v_scales = Q1_LOCAL(Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float));
+    e->x = Q1_LOCAL(Q1_D_MODEL * sizeof(float));
+    e->normed = Q1_LOCAL(Q1_D_MODEL * sizeof(float));
+    e->attn_q = Q1_LOCAL(Q1_HEADS * Q1_HEAD_DIM * sizeof(float));
+    e->attn_ctx = Q1_LOCAL(Q1_HEADS * Q1_HEAD_DIM * sizeof(float));
+    e->hidden = Q1_LOCAL(Q1_FFN_HIDDEN * sizeof(float));
+    e->act_i16 = Q1_LOCAL(Q1_FFN_HIDDEN * sizeof(int16_t));
+    e->gsum = Q1_LOCAL((Q1_FFN_HIDDEN / 64u) * sizeof(int32_t));
+    e->dots_buf = Q1_LOCAL(32768u * sizeof(uint16_t));
+#undef Q1_LOCAL
+
+    bool ok = e->norms && e->emb_meta && e->emb_block && e->tok_dma &&
+              e->mat_buf[0] && e->mat_buf[1] &&
+              e->kv_k && e->kv_v && e->k_scales && e->v_scales &&
+              e->x && e->normed && e->attn_q && e->attn_ctx &&
+              e->hidden && e->act_i16 && e->gsum && e->dots_buf;
+    if (ok) {
+        memset(e->kv_k, 0, kv_elements);
+        memset(e->kv_v, 0, kv_elements);
+        memset(e->k_scales, 0, Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float));
+        memset(e->v_scales, 0, Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float));
+    }
+    return ok;
+}
+
+/* Initialize engine and load cart pack. Do not allocate from libc's heap. */
 static bool q1_engine_init(q1_engine_t *e)
 {
     memset(e, 0, sizeof(*e));
     q1_init_pow2_table();
 
-    int dfs_rc = benchmark_dfs_init();
-    if (dfs_rc != DFS_ESUCCESS) {
-        Q1_LOGF("STATUS,dfs_init,failed_%d\n", dfs_rc);
+    if (benchmark_dfs_init() != DFS_ESUCCESS) {
+        Q1_LOGF("STATUS,dfs_init,failed\n");
         return false;
     }
+    if (!t64_arena_init(&e->arena)) {
+        Q1_LOGF("STATUS,rdram_arena,failed_heap_or_expansion\n");
+        return false;
+    }
+    uint8_t *hdr = t64_arena_take(&e->arena, T64_ARENA_LOCAL, 128u);
+    if (!hdr) return false;
 
     uint32_t cart_addr = dfs_rom_addr(Q1_FILE);
     if (!cart_addr) {
         cart_addr = dfs_rom_addr("pi_blob.bin");
-        if (!cart_addr) {
-            cart_addr = 0x100000u;
-        }
+        if (!cart_addr) cart_addr = 0x100000u;
     }
     e->cart_base = ((cart_addr & 0x0FFFFFFFu) | 0x10000000u) & ~15u;
-
-    /* Read 128 B header into uncached RDRAM to guarantee cache coherence with PI DMA */
-    uint8_t *hdr = malloc_uncached(128);
-    if (!hdr) {
-        Q1_LOGF("STATUS,hdr_alloc,failed\n");
-        return false;
-    }
-    dma_read_async(hdr, e->cart_base, 128);
-    dma_wait();
+    q1_read_staging(hdr, e->cart_base, 128u);
 
     Q1_LOGF("NOTE,cart_base,addr=0x%08" PRIx32 "\n", e->cart_base);
-    Q1_LOGF("NOTE,magic_read,%02x%02x%02x%02x%02x%02x%02x%02x\n",
-            hdr[0], hdr[1], hdr[2], hdr[3], hdr[4], hdr[5], hdr[6], hdr[7]);
-
     if (memcmp(hdr, Q1_MAGIC, 8) != 0) {
         Q1_LOGF("STATUS,bad_magic,failed\n");
-        free_uncached(hdr);
         return false;
     }
-
     uint32_t total_size = read_be32(hdr + 12);
     uint32_t vocab = read_be32(hdr + 16);
     uint32_t d_model = read_be32(hdr + 20);
     uint32_t layers = read_be32(hdr + 24);
     uint32_t resident_layers = read_be32(hdr + 48);
-
     uint32_t tok_offset = read_be32(hdr + 52);
     uint32_t tok_len = read_be32(hdr + 56);
     uint32_t norms_offset = read_be32(hdr + 68);
@@ -840,97 +922,78 @@ static bool q1_engine_init(q1_engine_t *e)
     e->stream_offset = read_be32(hdr + 84);
     e->stream_len = read_be32(hdr + 88);
     e->stream_slabs = read_be32(hdr + 92);
-    free_uncached(hdr);
 
-    Q1_LOGF("NOTE,t64_q1_decoder,vocab=%" PRIu32 ",d_model=%" PRIu32 ",layers=%" PRIu32 ",res_layers=%" PRIu32 "\n",
+    Q1_LOGF("NOTE,t64_q1_decoder,vocab=%" PRIu32 ",d_model=%" PRIu32
+            ",layers=%" PRIu32 ",res_layers=%" PRIu32 "\n",
             vocab, d_model, layers, resident_layers);
-    Q1_LOGF("NOTE,storage,total_size=%" PRIu32 ",res_bytes=%" PRIu32 ",stream_bytes=%" PRIu32 ",slabs=%" PRIu32 "\n",
+    Q1_LOGF("NOTE,storage,total_size=%" PRIu32 ",res_bytes=%" PRIu32
+            ",stream_bytes=%" PRIu32 ",slabs=%" PRIu32 "\n",
             total_size, e->res_len, e->stream_len, e->stream_slabs);
 
-    /* Allocate Norms in cached RDRAM */
-    e->norms = memalign(16u, (norms_len + 31u) & ~15u);
-    if (!e->norms) {
-        Q1_LOGF("STATUS,norms_alloc,failed\n");
+    if (vocab != Q1_VOCAB || d_model != Q1_D_MODEL ||
+        layers != Q1_LAYERS || resident_layers != Q1_PACK_RESIDENT_LAYERS ||
+        norms_len != (Q1_LAYERS * 2u + 1u) * Q1_D_MODEL * sizeof(float) ||
+        e->res_len != Q1_EMB_PACKED_BYTES +
+                      Q1_PACK_RESIDENT_LAYERS * Q1_LAYER_PACKED_BYTES ||
+        e->stream_len < (Q1_LAYERS - Q1_PACK_RESIDENT_LAYERS) *
+                        Q1_LAYER_PACKED_BYTES ||
+        e->stream_len - (Q1_LAYERS - Q1_PACK_RESIDENT_LAYERS) *
+                        Q1_LAYER_PACKED_BYTES >= Q1_SLAB_BYTES ||
+        !q1_section_valid(norms_offset, norms_len, total_size) ||
+        !q1_section_valid(e->res_offset, e->res_len, total_size) ||
+        !q1_section_valid(e->stream_offset, e->stream_len, total_size) ||
+        !q1_section_valid(tok_offset, tok_len, total_size)) {
+        Q1_LOGF("STATUS,q1_pack_layout,failed\n");
         return false;
     }
+    if (!q1_carve_arena(e, norms_len)) {
+        Q1_LOGF("STATUS,rdram_arena,failed_capacity\n");
+        return false;
+    }
+
+    q1_dcache_wbinv(e->norms, norms_len);
     q1_dma_read_init(e->norms, e->cart_base + norms_offset, norms_len);
     q1_dcache_inv(e->norms, norms_len);
+    q1_dcache_wbinv(e->emb_meta, Q1_EMB_META_BYTES);
+    q1_dma_read_init(e->emb_meta, e->cart_base + e->res_offset +
+                     Q1_EMB_CODE_BYTES, Q1_EMB_META_BYTES);
+    q1_dcache_inv(e->emb_meta, Q1_EMB_META_BYTES);
 
-    /* Allocate and load Resident Weights (~4.99 MB in cached RDRAM) */
-    e->resident_buf = memalign(16u, (e->res_len + 31u) & ~15u);
-    if (!e->resident_buf) {
-        Q1_LOGF("STATUS,resident_alloc,failed_%" PRIu32 "\n", e->res_len);
-        return false;
-    }
-    q1_dma_read_init(e->resident_buf, e->cart_base + e->res_offset, e->res_len);
-    q1_dcache_inv(e->resident_buf, e->res_len);
-
-    /* Setup resident pointers in cached RDRAM */
-    e->emb_codes = e->resident_buf;
-    e->emb_meta = (int16_t *)(e->resident_buf + 2097152u);
-    uint32_t cursor = 2129920u;
-
-    for (uint32_t l = 0; l < Q1_RESIDENT_LAYERS; ++l) {
-        for (uint32_t m = 0; m < Q1_NUM_LAYER_MATS; ++m) {
-            e->layer_res_codes[l][m] = e->resident_buf + cursor;
-            e->layer_res_meta[l][m] = (int16_t *)(e->resident_buf + cursor + Q1_LAYER_MATS[m].code_bytes);
-            cursor += Q1_LAYER_MATS[m].total_bytes;
-        }
-    }
-
-    /* Allocate double buffers for streaming non-resident layer matrices in cached RDRAM */
-    e->mat_buf[0] = memalign(16u, (Q1_MAX_MAT_BYTES + 63u) & ~15u);
-    e->mat_buf[1] = memalign(16u, (Q1_MAX_MAT_BYTES + 63u) & ~15u);
-
-    /* Allocate INT8 KV Cache in cached RDRAM */
-    uint32_t kv_elements = Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * Q1_HEAD_DIM;
-    e->kv_k = memalign(16u, (kv_elements + 15u) & ~15u);
-    e->kv_v = memalign(16u, (kv_elements + 15u) & ~15u);
-    e->k_scales = memalign(16u, (Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float) + 15u) & ~15u);
-    e->v_scales = memalign(16u, (Q1_LAYERS * Q1_MAX_CTX * Q1_KV_HEADS * sizeof(float) + 15u) & ~15u);
-
-    /* Allocate Activations & Scratch in cached RDRAM */
-    e->x = memalign(16u, (Q1_D_MODEL * sizeof(float) + 15u) & ~15u);
-    e->normed = memalign(16u, (Q1_D_MODEL * sizeof(float) + 15u) & ~15u);
-    e->attn_q = memalign(16u, (Q1_HEADS * Q1_HEAD_DIM * sizeof(float) + 15u) & ~15u);
-    e->attn_ctx = memalign(16u, (Q1_HEADS * Q1_HEAD_DIM * sizeof(float) + 15u) & ~15u);
-    e->hidden = memalign(16u, (Q1_FFN_HIDDEN * sizeof(float) + 15u) & ~15u);
-    e->act_i16 = memalign(16u, (Q1_FFN_HIDDEN * sizeof(int16_t) + 15u) & ~15u);
-    e->gsum = memalign(16u, ((Q1_FFN_HIDDEN / 64u) * sizeof(int32_t) + 15u) & ~15u);
-    e->dots_buf = memalign(16u, (32768u * sizeof(uint16_t) + 15u) & ~15u);
-
-    if (!e->mat_buf[0] || !e->mat_buf[1] || !e->kv_k || !e->kv_v || !e->k_scales || !e->v_scales ||
-        !e->x || !e->normed || !e->attn_q || !e->attn_ctx || !e->hidden ||
-        !e->act_i16 || !e->gsum || !e->dots_buf) {
-        Q1_LOGF("STATUS,act_alloc,failed\n");
-        return false;
-    }
-
-    /* Load Tokenizer Asset if present */
-    if (tok_len > 0) {
-        uint8_t *tok_buf = memalign(16u, (tok_len + 31u) & ~15u);
-        if (tok_buf) {
-            q1_dma_read_init(tok_buf, e->cart_base + tok_offset, tok_len);
-            q1_dcache_inv(tok_buf, tok_len);
-            uint32_t vocab_size = read_be32(tok_buf + 12);
-            uint32_t rec_len = read_be32(tok_buf + 16);
-            uint32_t pool_len = read_be32(tok_buf + 20);
+    /* Read tokenizer header only; all records/pieces remain in ROM. */
+    /* T64TOK1 header is 56 bytes (>8sIIII32s), not 64. */
+    if (tok_len >= 56u) {
+        q1_read_staging(hdr, e->cart_base + tok_offset, 64u);
+        uint32_t vocab_size = read_be32(hdr + 12);
+        uint32_t rec_len = read_be32(hdr + 16);
+        uint32_t pool_len = read_be32(hdr + 20);
+        if (vocab_size == Q1_VOCAB && rec_len == Q1_VOCAB * 6u &&
+            rec_len <= tok_len - 56u &&
+            pool_len <= tok_len - 56u - rec_len) {
             e->tok.vocab_size = vocab_size;
-            e->tok.offsets = malloc(vocab_size * sizeof(uint32_t));
-            e->tok.lengths = malloc(vocab_size * sizeof(uint16_t));
-            e->tok.pool = malloc(pool_len + 1);
-
-            const uint8_t *recs = tok_buf + 64;
-            for (uint32_t i = 0; i < vocab_size; ++i) {
-                e->tok.offsets[i] = read_be32(recs + i * 6u);
-                e->tok.lengths[i] = ((uint16_t)recs[i * 6u + 4] << 8) | recs[i * 6u + 5];
-            }
-            memcpy(e->tok.pool, tok_buf + 64 + rec_len, pool_len);
-            e->tok.pool[pool_len] = '\0';
-            free(tok_buf);
+            e->tok.rec_rom = e->cart_base + tok_offset + 56u;
+            e->tok.pool_rom = e->tok.rec_rom + rec_len;
+            e->tok.pool_len = pool_len;
+        } else {
+            Q1_LOGF("STATUS,tokenizer_layout,failed\n");
+            return false;
         }
     }
-
+    if (!t64_arena_heap_safe()) {
+        Q1_LOGF("STATUS,rdram_arena,failed_heap_collision\n");
+        return false;
+    }
+    Q1_LOGF("T64BENCH,RDRAM_ARENA,local_used=%" PRIu32
+            ",local_capacity=%" PRIu32 ",device1_used=%" PRIu32
+            ",device1_capacity=%" PRIu32
+            ",slab0=0x%08" PRIx32 ",slab1=0x%08" PRIx32
+            ",heap_break=0x%08" PRIx32 "\n",
+            (uint32_t)e->arena.peak[T64_ARENA_LOCAL],
+            (uint32_t)e->arena.capacity[T64_ARENA_LOCAL],
+            (uint32_t)e->arena.peak[T64_ARENA_DEVICE1],
+            (uint32_t)e->arena.capacity[T64_ARENA_DEVICE1],
+            (uint32_t)(uintptr_t)e->mat_buf[0],
+            (uint32_t)(uintptr_t)e->mat_buf[1],
+            (uint32_t)(uintptr_t)sbrk(0));
     Q1_LOGF("STATUS,t64_q1_engine_init,passed\n");
     return true;
 }
@@ -970,6 +1033,10 @@ bool t64_q1_decoder_run(bool expansion_pak)
     uint32_t t_prefill_start = TICKS_READ();
     for (uint32_t p = 0; p < prompt_len - 1; ++p) {
         uint32_t tok = prompt_tokens[p];
+        if (!t64_arena_heap_safe()) {
+            Q1_LOGF("STATUS,rdram_arena,failed_heap_collision\n");
+            return false;
+        }
         q1_forward_step(e, tok, p, false, NULL);
         t64_hwtelemetry_heartbeat();
     }
@@ -998,6 +1065,10 @@ bool t64_q1_decoder_run(bool expansion_pak)
 
         uint32_t t0 = TICKS_READ();
 
+        if (!t64_arena_heap_safe()) {
+            Q1_LOGF("STATUS,rdram_arena,failed_heap_collision\n");
+            return false;
+        }
         uint32_t next_tok = q1_forward_step(e, last_token, pos, true, &tb);
 
         uint32_t t1 = TICKS_READ();
@@ -1021,16 +1092,9 @@ bool t64_q1_decoder_run(bool expansion_pak)
         acc_tb.t_cache_ops += tb.t_cache_ops;
         acc_tb.t_total += tb.t_total;
 
-        /* Decode token string if tokenizer available */
-        char piece_str[64] = "";
-        if (e->tok.pool && next_tok < e->tok.vocab_size) {
-            uint32_t off = e->tok.offsets[next_tok];
-            uint16_t len = e->tok.lengths[next_tok];
-            if (len < 63) {
-                memcpy(piece_str, e->tok.pool + off, len);
-                piece_str[len] = '\0';
-            }
-        }
+        /* Read index and UTF-8 piece directly from ROM, 16-byte text DMAs. */
+        char piece_str[64];
+        q1_decode_piece(e, next_tok, piece_str);
 
         double step_tok_sec = Q1_TICKS_PER_SEC / (double)dt;
         Q1_LOGF("T64BENCH,TOKEN,step=%" PRIu32 ",id=%" PRIu32 ",ticks=%" PRIu32 ",tok_s_milli=%" PRIu32 ",piece=%s\n",
@@ -1072,8 +1136,8 @@ bool t64_q1_decoder_run(bool expansion_pak)
         ",total_sec_milli=%" PRIu32 ",tok_per_sec_milli=%" PRIu32
         ",resident_bytes=%" PRIu32 ",streamed_bytes_per_tok=%" PRIu32 "\n",
         (uint32_t)Q1_MAX_GEN_TOKENS, (uint32_t)(total_gen_ticks / n), (uint32_t)(total_sec * 1000.0),
-        (uint32_t)(avg_tok_sec * 1000.0), e->res_len,
-        (uint32_t)(Q1_STREAMED_LAYERS * Q1_LAYER_PACKED_BYTES));
+        (uint32_t)(avg_tok_sec * 1000.0), (uint32_t)Q1_EMB_META_BYTES,
+        (uint32_t)(Q1_LAYERS * Q1_LAYER_PACKED_BYTES + Q1_EMB_CODE_BYTES));
 
     Q1_LOGF("STATUS,t64_q1_decoder,passed\n");
     return true;
