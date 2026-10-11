@@ -1,8 +1,8 @@
 # VR4300 / VR4310 D-cache allocation, CACHE operations, and 64-bit scratchpad execution
 
-**Date:** 2026-10-10  
-**Portfolio lane:** H — Hardware & Execution  
-**Status:** Vendor-manual-backed architecture/timing model; exact per-op CACHE latencies and sustained scratchpad throughput are **not physically measured**.  
+**Date:** 2026-10-10
+**Portfolio lane:** H — Hardware & Execution
+**Status:** Vendor-manual-backed architecture/timing model; exact per-op CACHE latencies and sustained scratchpad throughput are **not physically measured**.
 **Scope:** Nintendo 64 CPU-NUS (VR4300/R4300i); VR4310 documentation consulted only where it covers the shared ISA and cache behavior. Not an RSP DMEM study.
 
 ## Decision summary
