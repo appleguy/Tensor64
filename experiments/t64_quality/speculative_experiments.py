@@ -123,7 +123,7 @@ def run_speculative_candidate_sweep(
         logits = out[0] if isinstance(out, tuple) else out
         aux_loss = out[1] if isinstance(out, tuple) and len(out) > 1 and out[1] is not None else torch.tensor(0.0, device=device)
 
-        nll = F.cross_entropy(logits.view(-1, logits.shape[-1]), y.view(-1))
+        nll = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1))
         total_loss = nll + 0.01 * aux_loss
         total_loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -147,7 +147,7 @@ def run_speculative_candidate_sweep(
                     v_y = val_tokens[:, 1 : seq_len + 1]
                 v_out = model(v_x)
                 v_logits = v_out[0] if isinstance(v_out, tuple) else v_out
-                v_nll = F.cross_entropy(v_logits.view(-1, v_logits.shape[-1]), v_y.view(-1)).item()
+                v_nll = F.cross_entropy(v_logits.reshape(-1, v_logits.shape[-1]), v_y.reshape(-1)).item()
                 v_ppl = math.exp(min(20.0, v_nll))
 
             elapsed = time.time() - t0
