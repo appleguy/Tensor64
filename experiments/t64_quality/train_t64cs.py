@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Extended training study for the T64-CS Hybrid with retro persona injection.
+
+Mixture sampling over token memmaps (FineWeb-Edu, TinyStories, Alpaca
+instruct) plus the synthesized 1990s assistant persona corpus, bf16 autocast,
+INT4 tile QAT for the final fraction of steps, and mandatory persistence:
+
+  <save-dir>/latest.pt              resumable (model + optimizer + rng), atomic
+  <save-dir>/ckpt_step_<N>.pt       model-only periodic checkpoints
+  <save-dir>/persona_eval_step_<N>.json  15-prompt persona benchmark (protocol v2)
+  <save-dir>/progress.jsonl         train/val log
+  <save-dir>/progress.json          latest snapshot for status polling
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+import os
+from pathlib import Path
+import random
+import sys
+import time
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from experiments.t64_quality.eval_persona_quality import (
+    load_eval_set,
+    load_synth_pool,
+    load_tokenizer,
+    run_persona_eval,
+    seen_item_ids,
+)
+from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, footprint_report
+
+SOURCES = {
+    "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
+    "tinystories": ("train_tinystories.bin", "val_tinystories.bin"),
+    "instruct": ("train_instruct.bin", "val_instruct.bin"),
+}
+LEFT = 2  # engram n-gram history
+
+
+def build_persona_bin(out_path: Path, tokenizer: Any, pairs: int = 10000) -> int:
+    """Tokenize the synthesized persona corpus into a uint16 memmap (EOS-separated)."""
+    spec_path = REPO_ROOT / "training_material/synthesize_retro_persona.py"
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("synthesize_retro_persona", spec_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    eos = tokenizer.eos_token_id
+    ids: List[int] = []
+    for _, q, a in mod.sample_retro_pairs(pairs):
+        ids.extend(tokenizer(f"User: {q}\nAssistant: {a}\n", add_special_tokens=False)["input_ids"])
+        ids.append(eos)
+    arr = np.asarray(ids, dtype=np.uint16)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    arr.tofile(out_path)
+    return int(arr.size)
+
+
+class MixtureSampler:
+    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int):
+        self.seq_len = seq_len
+        self.rng = np.random.default_rng(seed)
+        self.train: Dict[str, np.memmap] = {}
+        self.val: Dict[str, np.memmap] = {}
+        for name, (tr, va) in SOURCES.items():
+            if mix.get(name, 0) > 0:
+                self.train[name] = np.memmap(data_dir / tr, dtype=np.uint16, mode="r")
+            self.val[name] = np.memmap(data_dir / va, dtype=np.uint16, mode="r")
+        self.persona_starts = None
+        if mix.get("persona", 0) > 0:
+            p = np.memmap(persona_bin, dtype=np.uint16, mode="r")
+            self.train["persona"] = p
+            starts = np.nonzero(np.asarray(p) == eos_id)[0] + 1
+            self.persona_starts = starts[starts < len(p) - seq_len - 1]
+        self.names = list(self.train)
+        w = np.array([mix[n] for n in self.names], dtype=np.float64)
+        self.probs = w / w.sum()
+
+    def state(self) -> Dict[str, Any]:
+        return self.rng.bit_generator.state
+
+    def set_state(self, st: Dict[str, Any]) -> None:
+        self.rng.bit_generator.state = st
+
+    def batch(self, batch_size: int, device: torch.device):
+        L = self.seq_len + 1 + LEFT
+        src = self.rng.choice(len(self.names), size=batch_size, p=self.probs)
+        rows = []
+        for si in src:
+            name = self.names[si]
+            mm = self.train[name]
+            if name == "persona":
+                o = int(self.rng.choice(self.persona_starts)) - LEFT
+                o = max(0, o)
+            else:
+                o = int(self.rng.integers(0, len(mm) - L))
+            rows.append(np.asarray(mm[o : o + L], dtype=np.int64))
+        t = torch.from_numpy(np.stack(rows)).to(device, non_blocking=True)
+        return t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
+
+    def val_batches(self, name: str, n_seqs: int, batch_size: int, device: torch.device):
+        mm = self.val[name]
+        L = self.seq_len + 1 + LEFT
+        offs = np.linspace(0, len(mm) - L - 1, num=n_seqs, dtype=np.int64)
+        for i in range(0, n_seqs, batch_size):
+            rows = [np.asarray(mm[o : o + L], dtype=np.int64) for o in offs[i : i + batch_size]]
+            t = torch.from_numpy(np.stack(rows)).to(device)
+            yield t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
+
+
+def lr_at(step: int, total: int, warmup: int, peak: float, floor: float) -> float:
+    if step < warmup:
+        return peak * (step + 1) / warmup
+    p = (step - warmup) / max(1, total - warmup)
+    return floor + 0.5 * (peak - floor) * (1 + math.cos(math.pi * p))
+
+
+def param_groups(model: T64CSHybrid, wd: float, engram_lr_mult: float):
+    decay, no_decay, engram = [], [], []
+    for name, p in model.named_parameters():
+        if "engram.bigram" in name or "engram.trigram" in name:
+            engram.append(p)
+        elif p.dim() < 2 or "embedding" in name or "step_embed" in name:
+            no_decay.append(p)
+        else:
+            decay.append(p)
+    return [
+        {"params": decay, "weight_decay": wd, "lr_mult": 1.0},
+        {"params": no_decay, "weight_decay": 0.0, "lr_mult": 1.0},
+        {"params": engram, "weight_decay": 0.0, "lr_mult": engram_lr_mult},
+    ]
+
+
+@torch.no_grad()
+def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: int) -> Dict[str, float]:
+    model.eval()
+    out = {}
+    for name in sampler.val:
+        tot, cnt = 0.0, 0
+        for x, y, left in sampler.val_batches(name, n_seqs, batch_size, device):
+            with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+                logits, _ = model(x, left_ctx=left)
+            tot += F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1), reduction="sum").item()
+            cnt += y.numel()
+        out[f"val_nll_{name}"] = round(tot / cnt, 4)
+    model.train()
+    return out
+
+
+def atomic_save(obj: Any, path: Path) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
+    ap.add_argument("--data-dir", type=Path, required=True)
+    ap.add_argument("--save-dir", type=Path, required=True, help="Persistent output directory (mandatory)")
+    ap.add_argument("--tokenizer", type=str, default=None, help="Defaults to <data-dir>/tokenizer")
+    ap.add_argument("--steps", type=int, default=50000)
+    ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--seq-len", type=int, default=256)
+    ap.add_argument("--lr", type=float, default=6e-4)
+    ap.add_argument("--min-lr-frac", type=float, default=0.1)
+    ap.add_argument("--warmup", type=int, default=1000)
+    ap.add_argument("--weight-decay", type=float, default=0.1)
+    ap.add_argument("--engram-lr-mult", type=float, default=5.0)
+    ap.add_argument("--aux-coef", type=float, default=0.01)
+    ap.add_argument("--mix", type=str, default="fineweb=0.45,tinystories=0.20,instruct=0.33,persona=0.02")
+    ap.add_argument("--persona-pairs", type=int, default=10000)
+    ap.add_argument("--qat-start-frac", type=float, default=0.75)
+    ap.add_argument("--arch", type=str, default="{}", help="JSON overrides for T64CSConfig")
+    ap.add_argument("--log-every", type=int, default=100)
+    ap.add_argument("--val-every", type=int, default=1000)
+    ap.add_argument("--val-seqs", type=int, default=128)
+    ap.add_argument("--ckpt-every", type=int, default=5000)
+    ap.add_argument("--persona-samples", type=int, default=2)
+    ap.add_argument("--seed", type=int, default=1996)
+    ap.add_argument("--device", type=str, default="cuda")
+    ap.add_argument("--no-resume", action="store_true")
+    args = ap.parse_args()
+
+    device = torch.device(args.device)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+    save = args.save_dir
+    save.mkdir(parents=True, exist_ok=True)
+    tokenizer = load_tokenizer(args.tokenizer or str(args.data_dir / "tokenizer"))
+    mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
+
+    persona_bin = save / "train_persona.bin"
+    if mix.get("persona", 0) > 0 and not persona_bin.exists():
+        n = build_persona_bin(persona_bin, tokenizer, args.persona_pairs)
+        print(f"[*] Built persona corpus {persona_bin} ({n:,} tokens)")
+
+    cfg = T64CSConfig(vocab_size=len(tokenizer), max_seq_len=max(512, args.seq_len), **json.loads(args.arch))
+    torch.manual_seed(args.seed)
+    random.seed(args.seed)
+    model = T64CSHybrid(cfg).to(device)
+    groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
+    opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
+    sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len, tokenizer.eos_token_id, args.seed)
+    eval_items = load_eval_set(REPO_ROOT / "persona/retro_persona_eval_set.json")
+    seen = seen_item_ids(eval_items, load_synth_pool())
+
+    n_params = sum(p.numel() for p in model.parameters())
+    fp = footprint_report(cfg)
+    run_meta = {
+        "arch": T64CSHybrid.arch_name,
+        "arch_config": json.loads(json.dumps(fp["config"])),
+        "args": {k: str(v) for k, v in vars(args).items()},
+        "params_total": n_params,
+        "footprint": fp,
+        "persona_seen_ids": sorted(seen),
+        "started": dt.datetime.now().astimezone().isoformat(),
+    }
+    (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
+    print(f"[*] T64-CS Hybrid: {n_params / 1e6:.1f}M params (incl. {fp['params']['engram_tables_sd'] / 1e6:.1f}M engram), "
+          f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")
+
+    start_step, tokens_seen = 0, 0
+    latest = save / "latest.pt"
+    if latest.exists() and not args.no_resume:
+        ck = torch.load(latest, map_location=device, weights_only=False)
+        model.load_state_dict(ck["model_state_dict"], strict=True)
+        opt.load_state_dict(ck["optimizer"])
+        sampler.set_state(ck["sampler_state"])
+        torch.set_rng_state(ck["torch_rng"].cpu())
+        start_step, tokens_seen = ck["step"], ck["tokens_seen"]
+        print(f"[*] Resumed from {latest} at step {start_step}")
+
+    def checkpoint_payload(step: int, with_opt: bool) -> Dict[str, Any]:
+        d = {
+            "step": step,
+            "tokens_seen": tokens_seen,
+            "arch": T64CSHybrid.arch_name,
+            "arch_config": run_meta["arch_config"],
+            "qat_enabled": model.qat_enabled,
+            "model_state_dict": model.state_dict(),
+        }
+        if with_opt:
+            d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
+        return d
+
+    log_f = (save / "progress.jsonl").open("a", encoding="utf-8")
+    qat_step = int(args.steps * args.qat_start_frac)
+    model.train()
+    t0, tok0 = time.time(), tokens_seen
+    tok_per_step = args.batch_size * args.seq_len
+    for step in range(start_step, args.steps):
+        if step >= qat_step and not model.qat_enabled:
+            model.enable_qat(True)
+            print(f"[*] INT4 QAT enabled at step {step}")
+        lr = lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac)
+        for g in opt.param_groups:
+            g["lr"] = lr * g["lr_mult"]
+
+        x, y, left = sampler.batch(args.batch_size, device)
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            logits, aux = model(x, left_ctx=left)
+        nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+        loss = nll + args.aux_coef * aux
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        tokens_seen += tok_per_step
+        done = step + 1
+
+        rec: Optional[Dict[str, Any]] = None
+        if done % args.log_every == 0:
+            el = time.time() - t0
+            rec = {
+                "step": done,
+                "loss": round(nll.item(), 4),
+                "aux": round(float(aux), 4),
+                "lr": lr,
+                "grad_norm": round(float(gnorm), 3),
+                "tok_s": round((tokens_seen - tok0) / max(el, 1e-6)),
+                "tokens_seen": tokens_seen,
+                "qat": model.qat_enabled,
+                **{k: round(v, 4) for k, v in model.last_stats.items()},
+            }
+        if done % args.val_every == 0 or done == args.steps:
+            rec = rec or {"step": done, "tokens_seen": tokens_seen}
+            rec.update(validate(model, sampler, device, args.val_seqs, 16))
+        if done % args.ckpt_every == 0 or done == args.steps:
+            atomic_save(checkpoint_payload(done, with_opt=True), latest)
+            name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
+            atomic_save(checkpoint_payload(done, with_opt=False), save / name)
+            model.eval()
+            pe = run_persona_eval(model, tokenizer, eval_items, device, samples=args.persona_samples, seen_ids=seen)
+            model.train()
+            pe.update(step=done, checkpoint=str(save / name), qat=model.qat_enabled,
+                      timestamp=dt.datetime.now().astimezone().isoformat())
+            (save / f"persona_eval_step_{done}.json").write_text(json.dumps(pe, indent=2), encoding="utf-8")
+            rec = rec or {"step": done}
+            rec.update(persona_overall=pe["overall_score"], persona_held_out=pe["held_out_score"], persona_seen=pe["seen_score"],
+                       checkpoint=name)
+        if rec is not None:
+            rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+            line = json.dumps(rec)
+            log_f.write(line + "\n")
+            log_f.flush()
+            snap = dict(rec, total_steps=args.steps, eta_h=round((args.steps - done) * tok_per_step / max(1, rec.get("tok_s", 1) or 1) / 3600, 2))
+            (save / "progress.json").write_text(json.dumps(snap, indent=2), encoding="utf-8")
+            print(line, flush=True)
+
+    log_f.close()
+    print(f"[+] Training complete: {args.steps} steps, {tokens_seen:,} tokens. Outputs in {save}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""T64-CS Hybrid ("Continuous Streaming") candidate architecture.
+
+Topology (co-designed against the physical N64 + SC64 measurements in
+docs/HANDOFF_ML_CODESIGN_AND_ARCHITECTURE_2026-10-11.md):
+
+- RDRAM-resident looped core: 4 physical pre-norm blocks (GQA attention +
+  small shared SwiGLU FFN) iterated 3 times = 12 effective steps, with an
+  additive per-step embedding.
+- Cart-streamed routed experts: each physical layer owns a pool of E SwiGLU
+  experts kept in SC64 SDRAM.  The pool is shared across loops, but every
+  effective step has its own router, so loops can select different experts
+  (MoEUT-style sharing; Csordas et al., NeurIPS 2024).
+- Pre-attention gating: the router for step s reads the residual stream
+  *before* attention, so the PI DMA for the selected experts overlaps the
+  attention + shared-FFN compute of the same step (Pre-gated MoE idea;
+  Hwang et al., ISCA 2024).
+- MicroSD engram: two hashed n-gram tables (bigram, trigram).  Slot address
+  depends only on token ids, so both 512 B reads (256 x fp16 each) can be
+  issued as soon as the token is known and fully overlap the forward pass.
+  The retrieved vector is injected through a context-aware scalar gate
+  after the first effective step (Engram conditional memory; DeepSeek 2026).
+
+The hash is defined with uint32 wraparound arithmetic so the N64 runtime can
+reproduce it exactly (see `ngram_slot_ids`).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import asdict, dataclass
+from typing import Any, Dict, Optional, Tuple
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from experiments.t64_quality.model import (
+    RMSNorm,
+    RotaryEmbedding,
+    T64Q1Attention,
+    T64Q1Config,
+    fake_quantize_tile_int4,
+)
+
+# Physical constants (measured on SC64A9NQ69, see handoff section 2).
+PI_BYTES_PER_SEC = 13.99e6
+SD_SLOT_READ_SEC = 793e-6
+MIN_DMA_SLAB_BYTES = 16 * 1024
+
+# uint32 multiplicative-xor hash constants (shared with the N64 runtime).
+_H2 = (0x9E3779B1, 0x85EBCA77)
+_H3 = (0xC2B2AE3D, 0x27D4EB2F, 0x165667B1)
+_U32 = 0xFFFFFFFF
+
+
+@dataclass
+class T64CSConfig:
+    vocab_size: int = 8192
+    d_model: int = 512
+    n_heads: int = 8
+    n_kv_heads: int = 2
+    head_dim: int = 64
+    max_seq_len: int = 512
+    rope_base: float = 10000.0
+    rms_norm_eps: float = 1e-6
+    n_physical_layers: int = 4
+    loops: int = 3
+    shared_ffn_hidden: int = 512
+    num_experts: int = 32
+    expert_ffn_hidden: int = 384
+    top_k: int = 2
+    capacity_factor: float = 1.5
+    engram_slots: int = 524287  # Mersenne prime 2^19 - 1
+    engram_dim: int = 256  # per table; 256 x fp16 = one 512 B SD sector
+    engram_after_step: int = 0  # inject after effective step 0
+    use_moe: bool = True
+    use_engram: bool = True
+
+    @property
+    def n_steps(self) -> int:
+        return self.n_physical_layers * self.loops
+
+    def attention_config(self) -> T64Q1Config:
+        return T64Q1Config(
+            vocab_size=self.vocab_size,
+            d_model=self.d_model,
+            n_layers=self.n_steps,
+            n_heads=self.n_heads,
+            n_kv_heads=self.n_kv_heads,
+            head_dim=self.head_dim,
+            ffn_hidden=self.shared_ffn_hidden,
+            max_seq_len=self.max_seq_len,
+            rope_base=self.rope_base,
+            rms_norm_eps=self.rms_norm_eps,
+        )
+
+
+def ngram_slot_ids(
+    input_ids: torch.Tensor,
+    num_slots: int,
+    sentinel: int,
+    left_ctx: Optional[torch.Tensor] = None,
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Bigram/trigram slot ids for every position.
+
+    left_ctx: optional (b, 2) tokens preceding input_ids[:, 0]; missing history
+    uses `sentinel` (the N64 runtime does the same at context start).
+    """
+    b, _ = input_ids.shape
+    if left_ctx is None:
+        left_ctx = torch.full((b, 2), sentinel, dtype=input_ids.dtype, device=input_ids.device)
+    full = torch.cat([left_ctx.to(input_ids.dtype), input_ids], dim=1).long()
+    t0 = full[:, 2:]
+    t1 = full[:, 1:-1]
+    t2 = full[:, :-2]
+    h2 = ((t1 * _H2[0]) & _U32) ^ ((t0 * _H2[1]) & _U32)
+    h3 = ((t2 * _H3[0]) & _U32) ^ ((t1 * _H3[1]) & _U32) ^ ((t0 * _H3[2]) & _U32)
+    return h2 % num_slots, h3 % num_slots
+
+
+class SwiGLU(nn.Module):
+    def __init__(self, d_model: int, hidden: int):
+        super().__init__()
+        self.gate_proj = nn.Linear(d_model, hidden, bias=False)
+        self.up_proj = nn.Linear(d_model, hidden, bias=False)
+        self.down_proj = nn.Linear(hidden, d_model, bias=False)
+
+    def forward(self, x: torch.Tensor, qat: bool = False) -> torch.Tensor:
+        q = fake_quantize_tile_int4 if qat else (lambda w: w)
+        return F.linear(F.silu(F.linear(x, q(self.gate_proj.weight))) * F.linear(x, q(self.up_proj.weight)), q(self.down_proj.weight))
+
+
+def _fq_stacked(w: torch.Tensor) -> torch.Tensor:
+    """INT4 tile fake-quant on stacked (E, in, out) weights using (out, in) tiles per expert."""
+    e, din, dout = w.shape
+    wt = w.transpose(1, 2).reshape(e * dout, din)
+    return fake_quantize_tile_int4(wt).view(e, dout, din).transpose(1, 2)
+
+
+class StreamedExpertPool(nn.Module):
+    """E SwiGLU experts of one physical layer, dispatched with per-expert capacity."""
+
+    def __init__(self, d_model: int, hidden: int, num_experts: int):
+        super().__init__()
+        self.num_experts = num_experts
+        self.hidden = hidden
+        self.w_gate_up = nn.Parameter(torch.empty(num_experts, d_model, 2 * hidden))
+        self.w_down = nn.Parameter(torch.empty(num_experts, hidden, d_model))
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        idx: torch.Tensor,
+        weights: torch.Tensor,
+        capacity: int,
+        qat: bool = False,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """x: (N, d); idx/weights: (N, k).  Returns (N, d) output and dropped fraction."""
+        n, d = x.shape
+        k = idx.shape[1]
+        e = self.num_experts
+        flat_e = idx.reshape(-1)
+        flat_tok = torch.arange(n, device=x.device).repeat_interleave(k)
+        flat_w = weights.reshape(-1)
+        one_hot = F.one_hot(flat_e, e)
+        pos = (one_hot.cumsum(0) - 1).gather(1, flat_e.unsqueeze(1)).squeeze(1)
+        keep = pos < capacity
+        slot = flat_e * capacity + pos
+
+        buf = x.new_zeros(e * capacity, d)
+        buf[slot[keep]] = x[flat_tok[keep]]
+        w_gu = _fq_stacked(self.w_gate_up) if qat else self.w_gate_up
+        w_dn = _fq_stacked(self.w_down) if qat else self.w_down
+        h = torch.bmm(buf.view(e, capacity, d), w_gu.to(buf.dtype))
+        g, u = h.split(self.hidden, dim=-1)
+        out = torch.bmm(F.silu(g) * u, w_dn.to(buf.dtype)).view(e * capacity, d)
+
+        y = x.new_zeros(n, d)
+        contrib = out[slot[keep]] * flat_w[keep].unsqueeze(1).to(out.dtype)
+        y.index_add_(0, flat_tok[keep], contrib.to(y.dtype))
+        dropped = 1.0 - keep.float().mean()
+        return y, dropped
+
+
+class HashedEngram(nn.Module):
+    """Two hashed n-gram tables (MicroSD-resident) + resident gated projection."""
+
+    def __init__(self, cfg: T64CSConfig):
+        super().__init__()
+        self.num_slots = cfg.engram_slots
+        self.sentinel = cfg.vocab_size
+        self.bigram = nn.Embedding(cfg.engram_slots, cfg.engram_dim)
+        self.trigram = nn.Embedding(cfg.engram_slots, cfg.engram_dim)
+        mem_dim = 2 * cfg.engram_dim
+        self.mem_norm = RMSNorm(mem_dim, eps=cfg.rms_norm_eps)
+        self.k_proj = nn.Linear(mem_dim, cfg.d_model, bias=False)
+        self.v_proj = nn.Linear(mem_dim, cfg.d_model, bias=False)
+        self.h_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
+        self.k_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
+        self.scale = 1.0 / math.sqrt(cfg.d_model)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        input_ids: torch.Tensor,
+        left_ctx: Optional[torch.Tensor],
+        qat: bool = False,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        s2, s3 = ngram_slot_ids(input_ids, self.num_slots, self.sentinel, left_ctx)
+        mem = self.mem_norm(torch.cat([self.bigram(s2), self.trigram(s3)], dim=-1))
+        q = fake_quantize_tile_int4 if qat else (lambda w: w)
+        k = F.linear(mem, q(self.k_proj.weight))
+        v = F.linear(mem, q(self.v_proj.weight))
+        gate = torch.sigmoid((self.h_norm(x) * self.k_norm(k)).sum(-1, keepdim=True) * self.scale)
+        return x + gate * v, gate.mean()
+
+
+class CoreBlock(nn.Module):
+    def __init__(self, cfg: T64CSConfig):
+        super().__init__()
+        self.attn_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
+        self.attn = T64Q1Attention(cfg.attention_config())
+        self.ffn_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
+        self.shared_ffn = SwiGLU(cfg.d_model, cfg.shared_ffn_hidden)
+        self.experts = StreamedExpertPool(cfg.d_model, cfg.expert_ffn_hidden, cfg.num_experts) if cfg.use_moe else None
+
+
+class T64CSHybrid(nn.Module):
+    arch_name = "t64cs_hybrid"
+
+    def __init__(self, cfg: T64CSConfig):
+        super().__init__()
+        self.cfg = cfg
+        self.embedding = nn.Embedding(cfg.vocab_size, cfg.d_model)
+        self.rope = RotaryEmbedding(cfg.head_dim, max_seq_len=cfg.max_seq_len, base=cfg.rope_base)
+        self.blocks = nn.ModuleList([CoreBlock(cfg) for _ in range(cfg.n_physical_layers)])
+        self.step_embed = nn.Embedding(cfg.n_steps, cfg.d_model)
+        self.routers = nn.ModuleList([nn.Linear(cfg.d_model, cfg.num_experts, bias=False) for _ in range(cfg.n_steps)]) if cfg.use_moe else None
+        self.engram = HashedEngram(cfg) if cfg.use_engram else None
+        self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
+        self.qat_enabled = False
+        self.last_stats: Dict[str, float] = {}
+        self._init_weights()
+
+    def _init_weights(self) -> None:
+        proj_std = 0.02 / math.sqrt(2 * self.cfg.n_steps)
+        for name, p in self.named_parameters():
+            if p.dim() < 2:
+                continue
+            if any(t in name for t in ("embedding", "step_embed", "bigram", "trigram", "routers")):
+                nn.init.normal_(p, mean=0.0, std=0.02)
+            elif "o_proj" in name or "down" in name or "v_proj" in name and "engram" in name:
+                nn.init.normal_(p, mean=0.0, std=proj_std)
+            else:
+                nn.init.normal_(p, mean=0.0, std=0.02)
+
+    def enable_qat(self, enabled: bool = True) -> None:
+        self.qat_enabled = enabled
+
+    def _route(self, step: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        with torch.autocast(device_type=h.device.type, enabled=False):
+            logits = F.linear(h.float(), self.routers[step].weight.float())
+        probs = logits.softmax(-1)
+        w, idx = probs.topk(self.cfg.top_k, dim=-1)
+        w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
+        e = self.cfg.num_experts
+        frac = F.one_hot(idx, e).sum(1).float().mean(0) / self.cfg.top_k
+        balance = e * (frac * probs.mean(0)).sum()
+        z = torch.logsumexp(logits, dim=-1).pow(2).mean()
+        return idx, w, balance, z
+
+    def forward(
+        self,
+        input_ids: torch.Tensor,
+        left_ctx: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        cfg = self.cfg
+        b, s = input_ids.shape
+        qat = self.qat_enabled
+        emb_w = fake_quantize_tile_int4(self.embedding.weight) if qat else self.embedding.weight
+        x = F.embedding(input_ids, emb_w)
+        cos, sin = self.rope(s, input_ids.device)
+
+        aux = x.new_zeros((), dtype=torch.float32)
+        n = b * s
+        capacity = max(1, math.ceil(cfg.capacity_factor * n * cfg.top_k / cfg.num_experts)) if self.training else n
+        drops, balances, zs, reuse = [], [], [], []
+        prev_idx: Dict[int, torch.Tensor] = {}
+        gate_mean = None
+
+        for step in range(cfg.n_steps):
+            layer = step % cfg.n_physical_layers
+            blk = self.blocks[layer]
+            x = x + self.step_embed.weight[step]
+            h_attn = blk.attn_norm(x)
+            if cfg.use_moe:
+                idx, w, balance, z = self._route(step, h_attn.reshape(n, -1))
+                balances.append(balance)
+                zs.append(z)
+                with torch.no_grad():
+                    if layer in prev_idx:
+                        same = (idx.unsqueeze(-1) == prev_idx[layer].unsqueeze(-2)).any(-1).float().mean()
+                        reuse.append(same)
+                    prev_idx[layer] = idx
+            x = x + blk.attn(h_attn, cos, sin, qat_enabled=qat)
+            h = blk.ffn_norm(x)
+            ffn = blk.shared_ffn(h, qat=qat)
+            if cfg.use_moe:
+                routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat)
+                ffn = ffn + routed.view(b, s, -1)
+                drops.append(dropped)
+            x = x + ffn
+            if self.engram is not None and step == cfg.engram_after_step:
+                x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
+
+        x = self.final_norm(x)
+        logits = F.linear(x, emb_w)
+
+        if cfg.use_moe:
+            balance = torch.stack(balances).mean()
+            zloss = torch.stack(zs).mean()
+            aux = balance + 0.1 * zloss
+            self.last_stats = {
+                "router_balance": float(balance.detach()),
+                "router_z": float(zloss.detach()),
+                "expert_drop_frac": float(torch.stack(drops).mean().detach()),
+                "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 0.0,
+            }
+        if gate_mean is not None:
+            self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
+        return logits, aux
+
+
+def build_model(cfg_dict: Optional[Dict[str, Any]] = None) -> T64CSHybrid:
+    return T64CSHybrid(T64CSConfig(**(cfg_dict or {})))
+
+
+def _int4_bytes(params: int) -> int:
+    # 4-bit codes + one fp16 scale per 8x64 tile (matches fake_quantize_tile_int4)
+    return params // 2 + 2 * math.ceil(params / 512)
+
+
+def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5) -> Dict[str, Any]:
+    """Parameter / byte budget for RDRAM residency, PI streaming and MicroSD."""
+    d = cfg.d_model
+    attn = d * cfg.n_heads * cfg.head_dim * 2 + d * cfg.n_kv_heads * cfg.head_dim * 2
+    shared = 3 * d * cfg.shared_ffn_hidden
+    expert = 3 * d * cfg.expert_ffn_hidden
+    router = d * cfg.num_experts
+    embed = cfg.vocab_size * d
+    eng_proj = 2 * (2 * cfg.engram_dim) * d if cfg.use_engram else 0
+    n_pool = cfg.n_physical_layers * cfg.num_experts if cfg.use_moe else 0
+
+    resident_core = cfg.n_physical_layers * (attn + shared) + eng_proj
+    resident_bytes = _int4_bytes(resident_core) + 2 * (cfg.n_steps * (router + d) + 4 * d * cfg.n_physical_layers)
+    expert_bytes = _int4_bytes(expert)
+    loads_per_token = cfg.n_steps * cfg.top_k if cfg.use_moe else 0
+    head_bytes = _int4_bytes(embed)
+    streamed = loads_per_token * expert_bytes + head_bytes
+    kv_per_token = cfg.n_steps * cfg.n_kv_heads * cfg.head_dim * 2  # INT8 K and V
+    sd_slot_bytes = cfg.engram_dim * 2
+    budget_bytes = PI_BYTES_PER_SEC / target_tok_s
+
+    return {
+        "config": asdict(cfg),
+        "params": {
+            "embedding_tied_head": embed,
+            "resident_core": resident_core,
+            "per_expert": expert,
+            "expert_pool_total": n_pool * expert,
+            "routers": cfg.n_steps * router if cfg.use_moe else 0,
+            "engram_tables_sd": 2 * cfg.engram_slots * cfg.engram_dim if cfg.use_engram else 0,
+            "active_per_token": embed + cfg.n_steps * (attn + shared + (cfg.top_k * expert if cfg.use_moe else 0)) + eng_proj,
+        },
+        "rdram": {
+            "resident_weights_bytes": resident_bytes,
+            "kv_bytes_per_token_int8": kv_per_token,
+            "kv_bytes_ctx256": 256 * kv_per_token,
+            "expert_double_buffer_bytes": 2 * cfg.top_k * expert_bytes if cfg.use_moe else 0,
+        },
+        "pi_stream": {
+            "expert_slab_bytes": expert_bytes,
+            "slab_ge_16KiB": expert_bytes >= MIN_DMA_SLAB_BYTES,
+            "expert_loads_per_token": loads_per_token,
+            "head_bytes_per_token": head_bytes,
+            "bytes_per_token": streamed,
+            "pi_ms_per_token": 1000.0 * streamed / PI_BYTES_PER_SEC,
+            "bus_bound_tok_s": PI_BYTES_PER_SEC / streamed,
+            f"bus_duty_at_{target_tok_s}_tok_s": streamed / budget_bytes,
+        },
+        "cart_sdram_bytes": n_pool * expert_bytes + head_bytes + resident_bytes,
+        "microsd": {
+            "engram_bytes": 2 * cfg.engram_slots * sd_slot_bytes if cfg.use_engram else 0,
+            "slot_bytes": sd_slot_bytes,
+            "reads_per_token": 2 if cfg.use_engram else 0,
+            "read_ms_per_token_uncontended": 2 * SD_SLOT_READ_SEC * 1000 if cfg.use_engram else 0,
+        },
+    }
+
+
+if __name__ == "__main__":
+    import json
+
+    print(json.dumps(footprint_report(T64CSConfig()), indent=2))

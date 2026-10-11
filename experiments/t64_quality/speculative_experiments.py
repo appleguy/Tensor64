@@ -54,6 +54,7 @@ from experiments.t64_quality.pretraining_quality_eval import (
     RecurrentCandidateModel,
     init_model_weights,
 )
+from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
 
 EVAL_PROMPTS = [
     "Once upon a time, in a small village, there was a little girl named Mia.",
@@ -335,6 +336,7 @@ def main() -> None:
         "engram_hybrid": ("T64-Engram-Hybrid", lambda: EngramCandidateModel(cfg, num_slots=16384)),
         "recurrent_4l": ("T64-Recurrent-4L-Loop3", lambda: RecurrentCandidateModel(cfg, n_physical_layers=4, iterations=3)),
         "dense_baseline": ("T64-Dense-Baseline", lambda: DenseCandidateModel(cfg)),
+        "t64cs_hybrid": ("T64-CS-Hybrid", lambda: T64CSHybrid(T64CSConfig(vocab_size=cfg.vocab_size, max_seq_len=cfg.max_seq_len))),
     }
 
     selected = [c.strip() for c in args.candidates.split(",") if c.strip() in candidate_catalog]
