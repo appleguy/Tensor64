@@ -1,0 +1,73 @@
+{
+  "books": [
+    {
+      "clean_sha256": "41b46907a9c5fd674577e2cafe7cc0d4a3aa9c8f6742f90cdc14b4053cbd8d5f",
+      "clean_utf8_bytes": 150477,
+      "paragraphs": 818,
+      "raw_bytes": 174311,
+      "raw_sha256": "01b38ea4c710a84bc18d0bd41271a5a1a92b94e97b2812f4dece97d4a694725e",
+      "title_id": "pg11"
+    },
+    {
+      "clean_sha256": "c3beec8792f8c8de396e351241d655736d8326ac9e6839814a627bfb6e374b8d",
+      "clean_utf8_bytes": 371066,
+      "paragraphs": 1437,
+      "raw_bytes": 399873,
+      "raw_sha256": "5bc08275eacea8640b1aa185c645283bb8c564d7b23df6b03437d229b4fc6ebd",
+      "title_id": "pg120"
+    },
+    {
+      "clean_sha256": "5562fc33d814f17378959dd0fcc51ba77a47d4e679d6eb4194406ae94360de24",
+      "clean_utf8_bytes": 730199,
+      "paragraphs": 2510,
+      "raw_bytes": 772386,
+      "raw_sha256": "3f6bb9d6f78e0293b56acd4714dd68cb7d6d1d293402031ce9d5a216bcaf9d75",
+      "title_id": "pg1342"
+    },
+    {
+      "clean_sha256": "45ecd189a01cd679acf57bbafc475c23112b724f7a770acdbc3cf3ded9e2f53a",
+      "clean_utf8_bytes": 1233379,
+      "paragraphs": 2815,
+      "raw_bytes": 1276315,
+      "raw_sha256": "b5e88b71a1cda068e9ab1d94344c9d932338ba6da1a66def97a1aecd9cfcc87d",
+      "title_id": "pg2701"
+    },
+    {
+      "clean_sha256": "e2ef082d91acdb18234bf995bf67c732d7e1e52d55969b46d5aace5baec9d720",
+      "clean_utf8_bytes": 849732,
+      "paragraphs": 2191,
+      "raw_bytes": 890348,
+      "raw_sha256": "96cd16eacdbfebae8fdda5591f66e0cc8ee76be18e0cd1aca02bc00615782d28",
+      "title_id": "pg345"
+    },
+    {
+      "clean_sha256": "0841d5bc1040f4d0ef3b04b92f8ddcc1f8f427ec958fa4ee275e7928c0371bac",
+      "clean_utf8_bytes": 340346,
+      "paragraphs": 922,
+      "raw_bytes": 366624,
+      "raw_sha256": "8417469e3ab664749f7b36ebb85799075818207b0380b54c27d07d592a44117d",
+      "title_id": "pg36"
+    },
+    {
+      "clean_sha256": "9c39bf3878de4abd4fda48d862196f487b5f0ceb8845579c2fb33a739b0cde99",
+      "clean_utf8_bytes": 212585,
+      "paragraphs": 1141,
+      "raw_bytes": 237232,
+      "raw_sha256": "969bffab7740d4d8a0bac332d78bd0152ad4a40a2efc52f06c74a9bb6120be75",
+      "title_id": "pg55"
+    },
+    {
+      "clean_sha256": "4c07e9c0a5cba414e7b33902b86ccff9ff849f6c6fa6f3250b6e674eecc06289",
+      "clean_utf8_bytes": 770794,
+      "paragraphs": 3328,
+      "raw_bytes": 807197,
+      "raw_sha256": "d54c2b80d40a40b982cd88852c6180bb944d95acdb028af3d0e01a1750681784",
+      "title_id": "pg98"
+    }
+  ],
+  "notice": "Diagnostic only. US public-domain status and Project Gutenberg distribution conditions require individual review before any public model training or redistribution.",
+  "schema_version": "t64-pd-literature-diagnostic-v1",
+  "source": "Project Gutenberg historic public-domain originals",
+  "total_clean_utf8_bytes": 4658578,
+  "training_rights_certified": false
+}

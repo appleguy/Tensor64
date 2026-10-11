@@ -1,0 +1,12 @@
+{
+  "abstention": 30,
+  "derived_factual_paraphrases": 90,
+  "human_gold_certified": false,
+  "independent_factual_anchors": 150,
+  "multiturn": 30,
+  "review_note": "RFC-based facts are machine-grounded via code/line extraction, NOT second-reviewed or proof of full corpus legal reuse.",
+  "rows": 300,
+  "schema_version": "t64-eval-v3",
+  "sha256": "42ad8f5c1ebabd87d25eab2ea75817b96a02447ff0425e9077a31247ef0c1d6d",
+  "source_base": "retro_eval_210_v2.jsonl"
+}

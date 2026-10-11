@@ -1,0 +1,186 @@
+{
+  "claims_allowed": "Fertility and embedding cost on this small diagnostic sample only. No perplexity or N64 decode speed claims.",
+  "diagnostic_warning": "This run is for tokenizer engineering only, uses locally selected text not necessarily approved for model pretraining and is too small to support an architecture decision.",
+  "eval_fixture_sha256": "3511e45db3b13c67acf0da4da48357b56c9617ff76e4ba806d16e34a0df3e78c",
+  "eval_surface": "v1 60 heldout prompts and concise gold short answers",
+  "heldout_eval_bytes": 983379,
+  "heldout_sources": [
+    {
+      "name": "pg55.txt",
+      "sha256": "9c39bf3878de4abd4fda48d862196f487b5f0ceb8845579c2fb33a739b0cde99",
+      "utf8_bytes": 212585
+    },
+    {
+      "name": "pg98.txt",
+      "sha256": "4c07e9c0a5cba414e7b33902b86ccff9ff849f6c6fa6f3250b6e674eecc06289",
+      "utf8_bytes": 770794
+    }
+  ],
+  "production_assets_mutated": false,
+  "results": [
+    {
+      "actual_vocab": 2048,
+      "bytes_per_token": 2.1206,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 2147,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 166400,
+      "factorized_head_parameters": 327680,
+      "heldout_literature": {
+        "actual_vocab": 2048,
+        "bytes_per_token": 2.9992,
+        "estimated_head_bytes_are_not_total_memory": true,
+        "eval_tokens": 327876,
+        "eval_utf8_bytes": 983379,
+        "eval_words": 176868,
+        "factorized_head_estimated_b1_q14_bytes": 166400,
+        "factorized_head_parameters": 327680,
+        "name": "fresh_2048_heldout",
+        "requested_vocab": 2048,
+        "tied_full_head_estimated_b1_q14_bytes": 532480,
+        "tied_full_head_parameters": 1048576,
+        "tokens_per_word": 1.8538,
+        "vocab_complete": true
+      },
+      "name": "fresh_2048",
+      "requested_vocab": 2048,
+      "tied_full_head_estimated_b1_q14_bytes": 532480,
+      "tied_full_head_parameters": 1048576,
+      "tokens_per_word": 2.7385,
+      "vocab_complete": true
+    },
+    {
+      "actual_vocab": 4096,
+      "bytes_per_token": 2.3751,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 1917,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 299520,
+      "factorized_head_parameters": 589824,
+      "heldout_literature": {
+        "actual_vocab": 4096,
+        "bytes_per_token": 3.3052,
+        "estimated_head_bytes_are_not_total_memory": true,
+        "eval_tokens": 297526,
+        "eval_utf8_bytes": 983379,
+        "eval_words": 176868,
+        "factorized_head_estimated_b1_q14_bytes": 299520,
+        "factorized_head_parameters": 589824,
+        "name": "fresh_4096_heldout",
+        "requested_vocab": 4096,
+        "tied_full_head_estimated_b1_q14_bytes": 1064960,
+        "tied_full_head_parameters": 2097152,
+        "tokens_per_word": 1.6822,
+        "vocab_complete": true
+      },
+      "name": "fresh_4096",
+      "requested_vocab": 4096,
+      "tied_full_head_estimated_b1_q14_bytes": 1064960,
+      "tied_full_head_parameters": 2097152,
+      "tokens_per_word": 2.4452,
+      "vocab_complete": true
+    },
+    {
+      "actual_vocab": 8192,
+      "bytes_per_token": 2.6486,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 1719,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 565760,
+      "factorized_head_parameters": 1114112,
+      "heldout_literature": {
+        "actual_vocab": 8192,
+        "bytes_per_token": 3.579,
+        "estimated_head_bytes_are_not_total_memory": true,
+        "eval_tokens": 274767,
+        "eval_utf8_bytes": 983379,
+        "eval_words": 176868,
+        "factorized_head_estimated_b1_q14_bytes": 565760,
+        "factorized_head_parameters": 1114112,
+        "name": "fresh_8192_heldout",
+        "requested_vocab": 8192,
+        "tied_full_head_estimated_b1_q14_bytes": 2129920,
+        "tied_full_head_parameters": 4194304,
+        "tokens_per_word": 1.5535,
+        "vocab_complete": true
+      },
+      "name": "fresh_8192",
+      "requested_vocab": 8192,
+      "tied_full_head_estimated_b1_q14_bytes": 2129920,
+      "tied_full_head_parameters": 4194304,
+      "tokens_per_word": 2.1926,
+      "vocab_complete": true
+    },
+    {
+      "actual_vocab": 8192,
+      "bytes_per_token": 3.0152,
+      "estimated_head_bytes_are_not_total_memory": true,
+      "eval_tokens": 1510,
+      "eval_utf8_bytes": 4553,
+      "eval_words": 784,
+      "factorized_head_estimated_b1_q14_bytes": 565760,
+      "factorized_head_parameters": 1114112,
+      "heldout_literature": {
+        "actual_vocab": 8192,
+        "bytes_per_token": 3.3888,
+        "estimated_head_bytes_are_not_total_memory": true,
+        "eval_tokens": 290181,
+        "eval_utf8_bytes": 983379,
+        "eval_words": 176868,
+        "factorized_head_estimated_b1_q14_bytes": 565760,
+        "factorized_head_parameters": 1114112,
+        "name": "existing_8192_heldout",
+        "requested_vocab": 8192,
+        "tied_full_head_estimated_b1_q14_bytes": 2129920,
+        "tied_full_head_parameters": 4194304,
+        "tokens_per_word": 1.6407,
+        "vocab_complete": true
+      },
+      "name": "existing_8192",
+      "requested_vocab": 8192,
+      "tied_full_head_estimated_b1_q14_bytes": 2129920,
+      "tied_full_head_parameters": 4194304,
+      "tokens_per_word": 1.926,
+      "vocab_complete": true
+    }
+  ],
+  "schema_version": "t64-tokenizer-diagnostic-v1",
+  "training_documents": 6,
+  "training_rights_certified": false,
+  "training_sources": [
+    {
+      "name": "pg11.txt",
+      "sha256": "41b46907a9c5fd674577e2cafe7cc0d4a3aa9c8f6742f90cdc14b4053cbd8d5f",
+      "utf8_bytes": 150477
+    },
+    {
+      "name": "pg120.txt",
+      "sha256": "c3beec8792f8c8de396e351241d655736d8326ac9e6839814a627bfb6e374b8d",
+      "utf8_bytes": 371066
+    },
+    {
+      "name": "pg1342.txt",
+      "sha256": "5562fc33d814f17378959dd0fcc51ba77a47d4e679d6eb4194406ae94360de24",
+      "utf8_bytes": 730199
+    },
+    {
+      "name": "pg2701.txt",
+      "sha256": "45ecd189a01cd679acf57bbafc475c23112b724f7a770acdbc3cf3ded9e2f53a",
+      "utf8_bytes": 1233379
+    },
+    {
+      "name": "pg345.txt",
+      "sha256": "e2ef082d91acdb18234bf995bf67c732d7e1e52d55969b46d5aace5baec9d720",
+      "utf8_bytes": 849732
+    },
+    {
+      "name": "pg36.txt",
+      "sha256": "0841d5bc1040f4d0ef3b04b92f8ddcc1f8f427ec958fa4ee275e7928c0371bac",
+      "utf8_bytes": 340346
+    }
+  ],
+  "training_utf8_bytes": 3675199
+}

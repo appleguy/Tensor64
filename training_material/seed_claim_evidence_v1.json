@@ -1,0 +1,220 @@
+{
+  "schema": "t64-seed-evidence-adjudication-v1",
+  "scope": "Source-specific claim review of 19 corrected seeds, no training rights or gold certification conferred.",
+  "summary": {
+    "primary_corroborated": 4,
+    "secondary_corroborated": 3,
+    "requires_claim_level_primary_review": 12
+  },
+  "records": [
+    {
+      "seed_id": "vintage_os_01",
+      "question_key": "dos_memory",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_02",
+      "question_key": "win98_bsod",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_03",
+      "question_key": "win98_boot_disk",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_04",
+      "question_key": "win98_vs_win2000",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "vintage_os_05",
+      "question_key": "dos_save_backup",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_01",
+      "question_key": "voodoo2",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_02",
+      "question_key": "ide_jumpers",
+      "review_date": "2026-10-11",
+      "evidence_kind": "manufacturer_manual",
+      "evidence_url": "https://www.seagate.com/staticfiles/maxtor/en_us/documentation/manuals/dm_5120_ultra_ata_33_manual.pdf",
+      "locator": "Maxtor DiamondMax manual section 6, 80-conductor cable, blue/gray/black connectors",
+      "claim": "Color-coded connectors apply to 80-conductor ATA cable, with blue=host, black=Device0, gray=Device1",
+      "status": "primary_corroborated",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_03",
+      "question_key": "socket7_slot1",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "pc_hardware_04",
+      "question_key": "sb16_noise",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_01",
+      "question_key": "mario64_stars",
+      "review_date": "2026-10-11",
+      "evidence_kind": "secondary_game_reference",
+      "evidence_url": "https://en.wikipedia.org/wiki/Super_Mario_64",
+      "locator": "Gameplay: 70 Power Stars for final stairs; 120 to roof/Yoshi",
+      "claim": "70-star final clear is different from 120-star Yoshi bonus",
+      "status": "secondary_corroborated",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_02",
+      "question_key": "oot_iron_boots",
+      "review_date": "2026-10-11",
+      "evidence_kind": "platform_specific_game_guide",
+      "evidence_url": "https://gamefaqs.gamespot.com/n64/197771-the-legend-of-zelda-ocarina-of-time/faqs/3449",
+      "locator": "Controls: C-button items vs Start Equipment subscreen",
+      "claim": "Original N64 Iron Boots are chosen via Equipment subscreen, not assigned to C buttons",
+      "status": "secondary_corroborated",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_03",
+      "question_key": "goldeneye_facility",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "classic_gaming_04",
+      "question_key": "doom_cheats",
+      "review_date": "2026-10-11",
+      "evidence_kind": "secondary_version_specific_guide",
+      "evidence_url": "https://www.skulltag.com/doom/doom-2-cheat-codes/",
+      "locator": "Doom II cheat code differences: IDCLIP vs IDSPISPOPD",
+      "claim": "Doom and Doom II original DOS executable noclip differences",
+      "status": "secondary_corroborated",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "dialup_culture_01",
+      "question_key": "v90_handshake",
+      "review_date": "2026-10-11",
+      "evidence_kind": "technical_standard",
+      "evidence_url": "https://www.itu.int/rec/T-REC-V.90-199809-I",
+      "locator": "1998 Recommendation V.90 title and scope",
+      "claim": "Downstream maximum 56,000 bits/s; upstream maximum 33,600 bits/s",
+      "status": "primary_corroborated",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "dialup_culture_02",
+      "question_key": "irc_commands",
+      "review_date": "2026-10-11",
+      "evidence_kind": "rfc",
+      "evidence_url": "https://www.rfc-editor.org/rfc/rfc1459.txt",
+      "locator": "RFC 1459 sections 2.3, 4.1, 4.2, and 4.4",
+      "claim": "Channel prefix # or &, protocol commands NICK/JOIN/PART/PRIVMSG/QUIT",
+      "status": "primary_corroborated",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "dialup_culture_03",
+      "question_key": "html32_page",
+      "review_date": "2026-10-11",
+      "evidence_kind": "w3c_specification",
+      "evidence_url": "https://www.w3.org/TR/REC-html32",
+      "locator": "HTML 3.2 Recommendation, document structure, tables and BODY attributes",
+      "claim": "HTML 3.2 supports TABLE with BORDER and BODY BGCOLOR among era presentation methods",
+      "status": "primary_corroborated",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "encarta_facts_01",
+      "question_key": "solar_planets",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "encarta_facts_02",
+      "question_key": "babbage_engine",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    },
+    {
+      "seed_id": "encarta_facts_03",
+      "question_key": "apollo_agc",
+      "review_date": "2026-10-11",
+      "evidence_kind": "unreviewed",
+      "evidence_url": null,
+      "locator": null,
+      "claim": null,
+      "status": "requires_claim_level_primary_review",
+      "approved_for_training": false
+    }
+  ]
+}

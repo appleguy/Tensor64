@@ -1,0 +1,222 @@
+{
+  "candidates": [
+    {
+      "eval_domain": "game_boy_hardware",
+      "eval_id": "t64_eval_001",
+      "highest_risk_candidates": [
+        {
+          "containment": 0.2222,
+          "jaccard": 0.0054,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 2,
+          "source": "External_Connectors.md"
+        }
+      ],
+      "independent_fact_id": "t64_eval_001"
+    },
+    {
+      "eval_domain": "game_boy_hardware",
+      "eval_id": "t64_eval_003",
+      "highest_risk_candidates": [
+        {
+          "containment": 0.1333,
+          "jaccard": 0.0019,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 2,
+          "source": "Palettes.md"
+        }
+      ],
+      "independent_fact_id": "t64_eval_003"
+    },
+    {
+      "eval_domain": "nes_hardware",
+      "eval_id": "t64_eval_023",
+      "highest_risk_candidates": [
+        {
+          "containment": 0.2308,
+          "jaccard": 0.0041,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 3,
+          "source": "SGB_Command_Attribute.md"
+        },
+        {
+          "containment": 0.2308,
+          "jaccard": 0.0039,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 3,
+          "source": "SGB_Command_System.md"
+        },
+        {
+          "containment": 0.1538,
+          "jaccard": 0.0033,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 2,
+          "source": "Accessing_VRAM_and_OAM.md"
+        }
+      ],
+      "independent_fact_id": "t64_eval_023"
+    },
+    {
+      "eval_domain": "game_boy_hardware",
+      "eval_id": "t64_v2_paraphrase_001",
+      "highest_risk_candidates": [
+        {
+          "containment": 0.1667,
+          "jaccard": 0.0054,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 2,
+          "source": "External_Connectors.md"
+        }
+      ],
+      "independent_fact_id": "t64_eval_001"
+    },
+    {
+      "eval_domain": "nes_hardware",
+      "eval_id": "t64_v2_paraphrase_023",
+      "highest_risk_candidates": [
+        {
+          "containment": 0.1875,
+          "jaccard": 0.004,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 3,
+          "source": "SGB_Command_Attribute.md"
+        },
+        {
+          "containment": 0.1875,
+          "jaccard": 0.0039,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 3,
+          "source": "SGB_Command_System.md"
+        }
+      ],
+      "independent_fact_id": "t64_eval_023"
+    },
+    {
+      "eval_domain": "game_boy_hardware",
+      "eval_id": "t64_v2_paraphrase_061",
+      "highest_risk_candidates": [
+        {
+          "containment": 0.1429,
+          "jaccard": 0.0054,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 2,
+          "source": "External_Connectors.md"
+        }
+      ],
+      "independent_fact_id": "t64_eval_001"
+    },
+    {
+      "eval_domain": "nes_hardware",
+      "eval_id": "t64_v2_paraphrase_083",
+      "highest_risk_candidates": [
+        {
+          "containment": 0.1667,
+          "jaccard": 0.004,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 3,
+          "source": "SGB_Command_Attribute.md"
+        },
+        {
+          "containment": 0.1667,
+          "jaccard": 0.0039,
+          "level": "topic_review",
+          "shared_topic_entities": [
+            "game_boy"
+          ],
+          "shared_trigrams": 3,
+          "source": "SGB_Command_System.md"
+        }
+      ],
+      "independent_fact_id": "t64_eval_023"
+    }
+  ],
+  "eval_cases_with_candidate_overlap": 7,
+  "evaluation_cases": 300,
+  "hard_topic_holdout_count": 48,
+  "hard_topic_holdout_ids": [
+    "t64_eval_001",
+    "t64_eval_002",
+    "t64_eval_003",
+    "t64_eval_004",
+    "t64_eval_005",
+    "t64_eval_006",
+    "t64_eval_007",
+    "t64_eval_008",
+    "t64_eval_009",
+    "t64_eval_010",
+    "t64_eval_011",
+    "t64_eval_012",
+    "t64_v2_paraphrase_001",
+    "t64_v2_paraphrase_002",
+    "t64_v2_paraphrase_003",
+    "t64_v2_paraphrase_004",
+    "t64_v2_paraphrase_005",
+    "t64_v2_paraphrase_006",
+    "t64_v2_paraphrase_007",
+    "t64_v2_paraphrase_008",
+    "t64_v2_paraphrase_009",
+    "t64_v2_paraphrase_010",
+    "t64_v2_paraphrase_011",
+    "t64_v2_paraphrase_012",
+    "t64_v2_paraphrase_061",
+    "t64_v2_paraphrase_062",
+    "t64_v2_paraphrase_063",
+    "t64_v2_paraphrase_064",
+    "t64_v2_paraphrase_065",
+    "t64_v2_paraphrase_066",
+    "t64_v2_paraphrase_067",
+    "t64_v2_paraphrase_068",
+    "t64_v2_paraphrase_069",
+    "t64_v2_paraphrase_070",
+    "t64_v2_paraphrase_071",
+    "t64_v2_paraphrase_072",
+    "t64_v2_context_001",
+    "t64_v2_context_002",
+    "t64_v2_context_003",
+    "t64_v2_context_004",
+    "t64_v2_context_005",
+    "t64_v2_context_006",
+    "t64_v2_context_007",
+    "t64_v2_context_008",
+    "t64_v2_context_009",
+    "t64_v2_context_010",
+    "t64_v2_context_011",
+    "t64_v2_context_012"
+  ],
+  "qualification": "Human review leads, not certified semantic duplicates. A low overlap does NOT prove absence of factual leakage. Source-family exclusion required separately.",
+  "schema_version": "t64-contamination-screen-v1",
+  "top_level_counts": {
+    "topic_review": 7
+  },
+  "train_documents": 76
+}

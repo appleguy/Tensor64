@@ -19,14 +19,14 @@ import sys
 SIZES = (2048, 4096, 8192)
 HERE = Path(__file__).resolve().parent
 EVAL = HERE / "retro_eval_60_v1.jsonl"
-MAX_BYTES_PER_FILE = 1_000_000
+MAX_BYTES_PER_FILE = 2_000_000
 
 
 def collect(paths: list[Path]) -> tuple[list[str], list[dict]]:
     texts = []
     provenance = []
     for path in paths:
-        if path.resolve() in {EVAL.resolve(), (HERE / "retro_eval_210_v2.jsonl").resolve()}:
+        if path.resolve() in {EVAL.resolve(), (HERE / "retro_eval_210_v2.jsonl").resolve(), (HERE / "retro_eval_300_v3.jsonl").resolve()}:
             raise ValueError("evaluation fixture cannot be used for tokenizer training")
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"invalid or symlinked input: {path}")
@@ -40,7 +40,7 @@ def collect(paths: list[Path]) -> tuple[list[str], list[dict]]:
     return texts, provenance
 
 
-def run(texts: list[str], eval_strings: list[str], baseline: Path | None) -> dict:
+def run(texts: list[str], eval_strings: list[str], baseline: Path | None, extra_eval: list[str] | None = None) -> dict:
     try:
         from tokenizers import Tokenizer, models, trainers, pre_tokenizers, decoders
     except ImportError as exc:
@@ -57,11 +57,15 @@ def run(texts: list[str], eval_strings: list[str], baseline: Path | None) -> dic
                                      show_progress=False)
         tokenizer.train_from_iterator(texts, trainer=trainer, length=len(texts))
         results.append(measure(tokenizer, eval_strings, f"fresh_{size}", size))
+        if extra_eval is not None:
+            results[-1]["heldout_literature"] = measure(tokenizer, extra_eval, f"fresh_{size}_heldout", size)
     if baseline:
         if baseline.is_symlink() or not baseline.is_file():
             raise ValueError("invalid baseline tokenizer path")
         existing = Tokenizer.from_file(str(baseline))
         results.append(measure(existing, eval_strings, "existing_8192", existing.get_vocab_size()))
+        if extra_eval is not None:
+            results[-1]["heldout_literature"] = measure(existing, extra_eval, "existing_8192_heldout", existing.get_vocab_size())
     return {
         "schema_version": "t64-tokenizer-diagnostic-v1",
         "training_documents": len(texts), "training_utf8_bytes": total_train,
@@ -99,6 +103,7 @@ def measure(tokenizer, eval_strings: list[str], label: str, requested: int) -> d
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--train-file", type=Path, action="append", required=True)
+    ap.add_argument("--eval-file", type=Path, action="append", help="independent document holdout, never used in vocabulary training")
     ap.add_argument("--baseline", type=Path)
     ap.add_argument("--report", type=Path, help="optional new, metadata-only JSON report")
     args = ap.parse_args(argv)
@@ -106,7 +111,17 @@ def main(argv: list[str] | None = None) -> int:
         texts, provenance = collect(args.train_file)
         fixture = [json.loads(line) for line in EVAL.read_text().splitlines()]
         test_data = [row["question"] + "\n" + row["gold_answer"] for row in fixture]
-        result = run(texts, test_data, args.baseline)
+        extra_eval = None
+        if args.eval_file:
+            holdout, holdout_provenance = collect(args.eval_file)
+            training_shas = {p["sha256"] for p in provenance}
+            if training_shas & {p["sha256"] for p in holdout_provenance}:
+                raise ValueError("same source bytes in train and heldout")
+            extra_eval = holdout
+        result = run(texts, test_data, args.baseline, extra_eval)
+        if args.eval_file:
+            result["heldout_sources"] = holdout_provenance
+            result["heldout_eval_bytes"] = sum(len(s.encode("utf-8")) for s in extra_eval)
         result["training_sources"] = provenance
         result["training_rights_certified"] = False
         result["diagnostic_warning"] = ("This run is for tokenizer engineering only, uses locally selected "
