@@ -1,0 +1,21 @@
+{
+  "apply_to_ids": [
+    "UF-EV-0001",
+    "UF-EV-0002",
+    "UF-EV-0003",
+    "UF-EV-0004",
+    "UF-EV-0005",
+    "UF-EV-0006",
+    "UF-EV-0007",
+    "UF-EV-0008",
+    "UF-EV-0009",
+    "UF-EV-0010"
+  ],
+  "frozen_source_unchanged": true,
+  "human_gold_approved": false,
+  "immutable_source_sha256": "e655e9593c5ff214bbed18aa1e592f322dd6a796a7ebace0548f0a45e952c47b",
+  "reason": "2026-10-11 owner correction: Ultra IS the Nintendo 64 itself, not a cartridge-dwelling program",
+  "rule": "when evaluating any of these ten cases, identify her as the Nintendo 64 console herself, female she/her, rather than a separate cartridge resident",
+  "schema": "t64-ultra-eval-owner-correction-v1",
+  "training_admission": false
+}

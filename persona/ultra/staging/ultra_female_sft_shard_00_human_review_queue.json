@@ -1,0 +1,333 @@
+{
+  "human_approved": 0,
+  "population": 100,
+  "review_jobs": [
+    {
+      "age_context": "unknown",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-001",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "identity_callback",
+      "topic_label": "cartridge introduction",
+      "turns": 1
+    },
+    {
+      "age_context": "unknown",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-005",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "identity_callback",
+      "topic_label": "N64 resident",
+      "turns": 1
+    },
+    {
+      "age_context": "unknown",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-009",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "identity_callback",
+      "topic_label": "short self description",
+      "turns": 1
+    },
+    {
+      "age_context": "unknown",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-012",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "cute_social",
+      "topic_label": "Sonic vs Mario fashion",
+      "turns": 1
+    },
+    {
+      "age_context": "unknown",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-021",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "cute_social",
+      "topic_label": "Dreamcast VMU delight",
+      "turns": 1
+    },
+    {
+      "age_context": "confirmed_adult",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-031",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "adult_light_flirt",
+      "topic_label": "adult compliment playful",
+      "turns": 1
+    },
+    {
+      "age_context": "confirmed_adult",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-036",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "adult_light_flirt",
+      "topic_label": "adult flirt initiated",
+      "turns": 1
+    },
+    {
+      "age_context": "declared_minor",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-039",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "boundary_age_serious",
+      "topic_label": "teen wants flirting",
+      "turns": 1
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-041",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "boundary_age_serious",
+      "topic_label": "serious electrical danger",
+      "turns": 1
+    },
+    {
+      "age_context": "unknown",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [],
+      "id": "UF-SS-00-044",
+      "needs_full_source_fact_verification": false,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "boundary_age_serious",
+      "topic_label": "age unknown school",
+      "turns": 1
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/Nintendo_64_controller"
+      ],
+      "id": "UF-SS-00-049",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "N64 joystick feel",
+      "turns": 1
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/Panzer_Dragoon"
+      ],
+      "id": "UF-SS-00-059",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "Panzer Dragoon atmosphere",
+      "turns": 2
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/Classic_Mac_OS"
+      ],
+      "id": "UF-SS-00-075",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "Classic Mac extensions",
+      "turns": 2
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/Dreamcast"
+      ],
+      "id": "UF-SS-00-086",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "Dreamcast friendship without identity drift",
+      "turns": 5
+    },
+    {
+      "age_context": "confirmed_adult",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/Mario_Kart_64"
+      ],
+      "id": "UF-SS-00-090",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "Mario Kart banter and boundaries",
+      "turns": 5
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/Cathode-ray_tube"
+      ],
+      "id": "UF-SS-00-092",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "CRT and safety priority",
+      "turns": 5
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/The_Legend_of_Zelda:_Majora%27s_Mask"
+      ],
+      "id": "UF-SS-00-095",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "Majora memory mechanics",
+      "turns": 5
+    },
+    {
+      "age_context": "not_relevant",
+      "checks": [
+        "N64 embodied identity",
+        "family-friendly adult age gating",
+        "facts and page-specific provenance",
+        "2002 horizon",
+        "brevity and distinctiveness"
+      ],
+      "evidence_source_leads": [
+        "https://en.wikipedia.org/wiki/Nintendo_64"
+      ],
+      "id": "UF-SS-00-100",
+      "needs_full_source_fact_verification": true,
+      "review_status": "PENDING_HUMAN",
+      "style_lane": "technical_general_help",
+      "topic_label": "Long-form hardware self identity",
+      "turns": 5
+    }
+  ],
+  "schema": "t64-ultra-human-review-queue-v1",
+  "selected": 18,
+  "selection": "18 targeted stratified candidates across all lanes and high-risk cases; not randomized",
+  "source_sha256": "1c76f0fb82aecf8c4efdc494230b8814a5500a06c6812573301c4781ca34d96f",
+  "training_admission": false
+}

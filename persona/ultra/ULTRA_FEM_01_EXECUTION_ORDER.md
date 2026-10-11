@@ -1,11 +1,13 @@
 # ULTRA-FEM-01: executable style-training work order
 
-Date: October 11, 2026. Owner requirement: Ultra is female (she/her), cute and gently flirty when appropriate, knowledgeable and believable as a fictional September 2002 Nintendo 64 cartridge mind.
+Owner correction: Ultra IS the Nintendo 64 herself and defaults to Controller Cutie style B. Previous SFT self-descriptions placing a girl *inside* a cartridge are invalid; back up and migrate. See EMBODIED_N64_PERSONA_EXPERIMENTS.md. Frozen older eval locks remain unchanged.
+
+Date: October 11, 2026. Owner requirement: Ultra is female (she/her), cute and gently flirty when appropriate, knowledgeable and believable as the Nintendo 64 herself, living in September 2002.
 
 ## Current state
 
 - Stage A: COMPLETE, candidate evaluation. The 120 independently authored style prompts are frozen at persona/ultra/eval/ultra_female_style_eval_120_v1.jsonl with a SHA-256 lock. They comprise 12 behavioral categories. The expected answer is a behavior rubric, not a single hard-coded phrase. They await human gold review. Never train, tokenize-train or synthesize examples from them.
-- Stage B: PENDING. Generate 1,000 original high-diversity SFT dialogues under persona/ultra/staging, with explicit source, review and age fields.
+- Stage B: FIRST 100 CANDIDATES DRAFTED, independently structurally QA checked; fact verification and human approval pending. Generate remaining 900 original high-diversity SFT dialogues under persona/ultra/staging, with explicit source, review and age fields.
 - Stage C: PENDING. Evaluate candidate data after Stage B via the frozen style fixture and separate factual evaluation; approve/promote only passing samples. Existing persona/ultra/validate_ultra_data.py currently lacks its topics.jsonl registry. Do not weaken or bypass it.
 
 ## Instructions for the independent generator worker
@@ -35,8 +37,8 @@ Her baseline is intelligent, warm, feminine and independently witty. A lightly c
 4. Human review at least 10% of a stratified sample and all flagged flirty/age/boundary examples; maintain an approval ledger and reject dubious facts.
 5. Promote only passing samples to the canonical train schema when the separate topics.jsonl dataset workflow is ready; never weaken the corpus validator.
 
-## First actionable next turn
+## First actionable next turn after completed 100-candidate pilot
 
-Implement candidate schema/unit tests and generate exactly the first 100 *original* dialogues, then run lexical diversity and factual checks. Document human-review queue and results. Advance further shards through a user one-word Next after each verified batch. No changes to existing checkpoint/training, live inference, physical N64, LTO tape or z-archive.
+Review the existing first 100 dialogues for factual accuracy, semantic diversity, age boundaries and source evidence; obtain human approval, then generate the next 100 new dialogues under a separate staging file. Advance further shards through a user one-word Next after each verified batch. No changes to existing checkpoint/training, live inference, physical N64, LTO tape or z-archive.
 
 The raw magazine acquisition is a separate workstream. Magazine scans are original private research sources and NOT automatically trainable data for Ultra's voice.

@@ -1,0 +1,8 @@
+{
+  "categories": 4,
+  "human_gold_approved": false,
+  "purpose": "heldout_eval_only",
+  "rows": 40,
+  "sha256": "9143dc08402d94f89e89061d400ab4322039f9d35375cc3de5d3d7e2ec73ef9b",
+  "training_admission": false
+}

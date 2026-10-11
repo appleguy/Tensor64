@@ -51,7 +51,8 @@ class StyleEvalTests(unittest.TestCase):
             self.assertNotEqual(hashlib.sha256(mutated).hexdigest(),meta["sha256"])
     def test_explicit_generation_boundary(self):
         p=(HERE/"ULTRA_FEM_01_EXECUTION_ORDER.md").read_text()
-        self.assertIn("Stage B: PENDING",p)
+        self.assertIn("FIRST 100 CANDIDATES DRAFTED",p)
+        self.assertIn("human approval pending",p)
         self.assertIn("1,000",p)
         self.assertIn("training_rights",p)
 if __name__=="__main__":unittest.main()
