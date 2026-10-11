@@ -1,0 +1,19 @@
+{
+  "bank0_remaining_after_static_bytes": 3591192,
+  "caveats": [
+    "Linker map is a build artifact, not runtime heap high-water",
+    "Ares heap break comes from prior documented emulator run, not this execution",
+    "Physical SC64 reboot/capture for new arena is still unverified",
+    "T64-CS hybrid memory must be separately measured; Q1 arena is not the hybrid allocation"
+  ],
+  "classification": "LINKER_MAP_FACT_PLUS_PRIOR_EMULATOR_OBSERVATION",
+  "device1_bytes": 4194304,
+  "device1_guard_bytes": 262144,
+  "device1_remaining_after_slabs_and_guard_bytes": 1070080,
+  "device1_streaming_slabs_bytes": 2862080,
+  "physical_hardware_acceptance": false,
+  "previous_ares_free_after_slabs_bytes": 3765248,
+  "previous_ares_heap_break_hex": "0x8016e000",
+  "static_end_hex": "0x800933e8",
+  "static_footprint_bytes": 603112
+}
