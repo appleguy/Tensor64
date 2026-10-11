@@ -12,6 +12,7 @@
 #include "hardware_telemetry.h"
 #include "sd_engram_probe.h"
 #include "sd_probe_stats.h"
+#include "sd_probe_geometry.h"
 
 #define SD_TICKS_PER_SEC 46875000ULL
 
@@ -142,17 +143,12 @@ static void benchmark_pi_profile_sweep(const char *name, uint32_t lat, uint32_t 
 bool t64_sd_engram_probe_run(bool expansion_pak)
 {
     t64_hwtelemetry_logf(
-        "META,schema=22,kind=sd_engram_probe,ticks_per_second=%" PRIu32
+        "META,schema=23,kind=sd_engram_probe,ticks_per_second=%" PRIu32
         ",expansion_pak=%d,trials_std=%u,trials_top2=%u\n",
         UINT32_C(46875000), expansion_pak ? 1 : 0, NUM_TRIALS_STD, NUM_TRIALS_TOP2);
 
-    /* Unknown card capacity must never be treated as a safe benchmark disk. */
-    if (T64_SD_PROBE_VERIFIED_LAST_LBA < SD_LBA_MAX + 256u) {
-        t64_hwtelemetry_logf(
-            "ERROR,sd_test_media_unverified,need_last_lba=%u,configured=%u\n",
-            SD_LBA_MAX + 256u, (unsigned)T64_SD_PROBE_VERIFIED_LAST_LBA);
-        return false;
-    }
+    /* Only read from an on-media declared FAT/exFAT partition after
+     * validating LBA0. No arbitrary compiled-in capacity assumption. */
     bool all_tests_ok = true;
 
     /* 1. Detect cartridge hardware */
@@ -183,6 +179,57 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
     }
 
     uint32_t samples[NUM_TRIALS_STD];
+
+    /* Read metadata first, before touching arbitrary test-data sectors.
+     * Partition table claims are not a physical CSD capacity proof; the
+     * bounded reads themselves must all succeed or the test fails. */
+    if (cart_card_rd_dram(rdram_buf, 0u, 1u) != 0) {
+        t64_hwtelemetry_logf("ERROR,sd_lba0_read_failed\n");
+        free_uncached(rdram_buf);
+        return false;
+    }
+    t64_sd_geometry_t geometry;
+    if (!t64_sd_geometry_from_sector0(
+            rdram_buf, SD_LBA_MIN, SD_LBA_MAX + 256u, &geometry)) {
+        t64_hwtelemetry_logf(
+            "ERROR,sd_layout_not_verified,required_first=%u,required_last=%u\n",
+            SD_LBA_MIN, SD_LBA_MAX + 256u);
+        free_uncached(rdram_buf);
+        return false;
+    }
+    if (T64_SD_PROBE_VERIFIED_LAST_LBA &&
+        T64_SD_PROBE_VERIFIED_LAST_LBA < SD_LBA_MAX + 256u) {
+        t64_hwtelemetry_logf("ERROR,sd_compiled_capacity_bound_too_small\n");
+        free_uncached(rdram_buf);
+        return false;
+    }
+    t64_hwtelemetry_logf(
+        "T64BENCH,SD_GEOMETRY,layout=%u,start_lba=%u,last_lba=%u,declared_sectors=%u\n",
+        geometry.layout, geometry.partition_first_lba,
+        geometry.partition_last_lba, geometry.declared_sectors);
+    t64_hwtelemetry_logf("STATUS,sd_geometry,validated\n");
+
+    /* Independent byte-for-byte re-read. A matching pair verifies stable
+     * transfer only, not ground-truth filesystem correctness. */
+    uint8_t *verify = malloc_uncached(4096u);
+    if (!verify) {
+        t64_hwtelemetry_logf("ERROR,sd_integrity_buffer_unavailable\n");
+        free_uncached(rdram_buf);
+        return false;
+    }
+    int verify_first = cart_card_rd_dram(rdram_buf, SD_LBA_MIN, 8);
+    int verify_second = cart_card_rd_dram(verify, SD_LBA_MIN, 8);
+    bool verify_ok = verify_first == 0 && verify_second == 0 &&
+                     memcmp(rdram_buf, verify, 4096u) == 0;
+    free_uncached(verify);
+    if (!verify_ok) {
+        t64_hwtelemetry_logf(
+            "ERROR,sd_repeat_read_mismatch,first=%d,second=%d\n",
+            verify_first, verify_second);
+        free_uncached(rdram_buf);
+        return false;
+    }
+    t64_hwtelemetry_logf("STATUS,sd_repeat_read,passed\n");
 
     /* An error during warmup invalidates the entire measurement run. */
     if (cart_card_rd_dram(rdram_buf, SD_LBA_MIN, 1) != 0) {

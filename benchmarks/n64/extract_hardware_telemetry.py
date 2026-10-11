@@ -369,7 +369,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -1764,14 +1764,26 @@ def parse_payload(payload: bytes, marker: int):
                 observed.add(key)
             if observed != expected or checksums != {573}:
                 raise ValueError("schema-20 rows incomplete or weighted checksums disagree")
-        elif schema in (21, 22):
+        elif schema in (21, 22, 23):
             required = {("sd_engram_probe", "passed")}
             missing = sorted(required - statuses)
             if missing:
                 raise ValueError(f"complete schema-{schema} capture lacks passing status: {missing}")
             if ("SD_ENGRAM_PROBES_DONE", "1") not in bench_events:
                 raise ValueError(f"complete schema-{schema} capture lacks T64BENCH,SD_ENGRAM_PROBES_DONE,1")
-            if schema == 22:
+            if schema in (22, 23):
+                if schema == 23:
+                    required_physical_safety = {
+                        ("sd_geometry", "validated"),
+                        ("sd_repeat_read", "passed"),
+                    }
+                    if not required_physical_safety <= statuses:
+                        raise ValueError("schema-23 geometry/repeat-read safety statuses missing")
+                    if not any(
+                        row.startswith("T64BENCH,SD_GEOMETRY,")
+                        for row in rows
+                    ):
+                        raise ValueError("schema-23 SD geometry evidence missing")
                 expected = {
                     "RDRAM_RND_512B", "RDRAM_RND_1KB",
                     "RDRAM_RND_2KB", "RDRAM_RND_4KB",
