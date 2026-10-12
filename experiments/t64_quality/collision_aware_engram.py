@@ -122,9 +122,21 @@ class ExactKeyEngram(nn.Module):
     def forward(self,x:torch.Tensor,ids:torch.Tensor,left_ctx:torch.Tensor|None=None):
         if x.shape[:2]!=ids.shape:raise ValueError("embedding/token alignment mismatch")
         s2,s3=ngram_slot_ids(ids,self.slots,self.sentinel,left_ctx=left_ctx)
-        k2,k3=ngram_keys(ids,self.sentinel,left_ctx=left_ctx)
-        hit2=(self.key2[s2]==k2)
-        hit3=(self.key3[s3]==k3)
+        if ids.device.type == "mps":
+            # MPS rounds some int64 packed n-gram fingerprints, potentially
+            # creating false hits. Verify true keys on CPU before retrieving
+            # differentiable embeddings on MPS. The tags never need gradient.
+            with torch.no_grad():
+                cpu_ids=ids.detach().cpu()
+                cpu_left=None if left_ctx is None else left_ctx.detach().cpu()
+                k2,k3=ngram_keys(cpu_ids,self.sentinel,left_ctx=cpu_left)
+                s2cpu,s3cpu=ngram_slot_ids(cpu_ids,self.slots,self.sentinel,left_ctx=cpu_left)
+                hit2=(self.key2.detach().cpu()[s2cpu]==k2).to(ids.device)
+                hit3=(self.key3.detach().cpu()[s3cpu]==k3).to(ids.device)
+        else:
+            k2,k3=ngram_keys(ids,self.sentinel,left_ctx=left_ctx)
+            hit2=(self.key2[s2]==k2)
+            hit3=(self.key3[s3]==k3)
         v2=self.bigram(s2)*hit2.unsqueeze(-1)
         v3=self.trigram(s3)*hit3.unsqueeze(-1)
         both=torch.cat((v2,v3),dim=-1)

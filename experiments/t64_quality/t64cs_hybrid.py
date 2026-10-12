@@ -138,6 +138,17 @@ def ngram_slot_ids(
     left_ctx: optional (b, 2) tokens preceding input_ids[:, 0]; missing history
     uses `sentinel` (the N64 runtime does the same at context start).
     """
+    # MPS 64-bit multiplicative/bitwise arithmetic silently differs from
+    # CPU's exact uint32 wraparound. For hash slot identity, compute on CPU
+    # and transfer the small integer index tensors back to MPS; neither
+    # operation participates in autograd. All trained/inference backends
+    # must agree before Engram may be promoted.
+    if input_ids.device.type == "mps":
+        with torch.no_grad():
+            cpu2,cpu3 = ngram_slot_ids(input_ids.detach().cpu(), num_slots,
+                                      sentinel,
+                                      None if left_ctx is None else left_ctx.detach().cpu())
+        return cpu2.to(input_ids.device), cpu3.to(input_ids.device)
     b, _ = input_ids.shape
     if left_ctx is None:
         left_ctx = torch.full((b, 2), sentinel, dtype=input_ids.dtype, device=input_ids.device)

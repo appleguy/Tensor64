@@ -80,7 +80,7 @@ def as_uint(d:dict[str,str],key:str)->int:
     if value<0 or value>(1<<64)-1:raise ValueError("integer field out of bounds")
     return value
 
-def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False,required_rsp_compute:bool=False)->dict:
+def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False,required_rsp_compute:bool=False,required_full_int4:bool=False)->dict:
     rows=payload.splitlines()
     if rows.count("META,rom_build_id="+build_id)!=1:
         raise ValueError("ROM/guest unique build-ID association mismatch")
@@ -196,6 +196,29 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
             samples_seen.add(sample)
     elif any(row.startswith("T64BENCH,GROUP_RSP_COMPUTE_PI,") for row in rows):
         raise ValueError("unexpected Q16 compute in non-compute build")
+    if required_full_int4:
+        if not required_memory256:
+            raise ValueError("full INT4 grouped test requires 256 hot KV layout")
+        if rows.count("STATUS,g3_int4_pi,passed")!=1 or rows.count("T64BENCH,G3_INT4_PIPELINE_DONE,1")!=1:
+            raise ValueError("physical INT4 full-group pipeline missing PASS")
+        full=exactly(rows,"T64BENCH,G3_INT4_PI,",3)
+        seen=set()
+        for x in full:
+            sample=as_uint(x,"sample")
+            expected={"group_bytes":GROUP_BYTES,"int4_rows":32,"int4_k":64,
+                     "int4_repeats":2048,"rsp_int4_macs":4194304,
+                     "integrity":1,"within_256kv_layout":1}
+            if (sample>=3 or sample in seen or x.get("status")!="passed" or
+                any(as_uint(x,k)!=v for k,v in expected.items()) or
+                any(as_uint(x,k)<=0 for k in
+                     ("rsp_only_ticks","pi_only_wall_ticks","pi_only_dma_ticks",
+                      "concurrent_wall_ticks","concurrent_pi_dma_ticks")) or
+                x.get("solo_group_sig")!=x.get("concurrent_group_sig") or
+                x.get("solo_output_sig")!=x.get("concurrent_output_sig")):
+                raise ValueError("grouped production INT4 kernel overlap incomplete or invalid")
+            seen.add(sample)
+    elif any(r.startswith("T64BENCH,G3_INT4_PI,") for r in rows):
+        raise ValueError("unrequested full INT4 overlap records")
     group_rows=exactly(rows,"T64BENCH,GROUP_STREAM_GROUP,",GROUPS)
     group_seen=set()
     ticks=0
@@ -265,6 +288,7 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
         "256_token_hot_KV_plus_prefetch_simultaneously_allocated":required_memory256,
         "separate_physical_pi_sp_dma_contention_verified":required_pi_sp,
         "real_q16_rsp_vector_compute_concurrent_with_PI_verified":required_rsp_compute,
+        "production_INT4_RSP_kernel_concurrent_with_full_group_PI_verified":required_full_int4,
         "full_decoder_runtime_fit_verified":False,
         "physical_cpu_rsp_inference_verified":False,
         "native_generated_tokens_per_second_verified":False,
@@ -287,7 +311,8 @@ def verify(rom:Path,sram:Path,manifest:Path)->dict:
                           meta.get("requested_pi_dom1_profile"),
                           required_memory256=meta.get("grouped_memory256_test") is True,
                           required_pi_sp=meta.get("grouped_pi_sp_concurrent_test") is True,
-                          required_rsp_compute=meta.get("grouped_rsp_compute_pi_test") is True)
+                          required_rsp_compute=meta.get("grouped_rsp_compute_pi_test") is True,
+                          required_full_int4=meta.get("grouped_full_int4_pi_test") is True)
     return {
         "schema":"t64-strict-g3-physical-pi-acceptance-v1",
         "status":"accepted_strict_local_schema",

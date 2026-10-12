@@ -109,6 +109,9 @@
 #ifndef T64_GROUPED_RSP_COMPUTE
 #define T64_GROUPED_RSP_COMPUTE 0
 #endif
+#ifndef T64_GROUPED_I4_PI
+#define T64_GROUPED_I4_PI 0
+#endif
 #ifndef T64_MODEL_RDRAM_TUNING
 #define T64_MODEL_RDRAM_TUNING 0
 #endif
@@ -3285,6 +3288,12 @@ int main(void)
     for (;;) wait_ms(1000);
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_GROUPED_STREAM_PROBE
     t64_hwtelemetry_show_status("Grouped G3 ROM staging",0,0);
+#if T64_GROUPED_I4_PI
+    /* The deployed INT4 RSP overlay and its runtime buffers must be alive
+     * *before* the 256-token modeled allocation test. */
+    rspq_init();
+    gemv_i4v_init();
+#endif
     bool grouped_ok=t64_grouped_stream_probe_run(memory_expanded);
 #if T64_GROUPED_PI_SP
     bool grouped_sp_ok=false;

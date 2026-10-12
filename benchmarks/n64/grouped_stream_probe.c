@@ -20,6 +20,10 @@
 
 #include "grouped_stream_probe.h"
 #include "hardware_telemetry.h"
+#include "rsp/gemv_i4.h"
+#ifndef T64_GROUPED_I4_PI
+#define T64_GROUPED_I4_PI 0
+#endif
 
 #define GSP_ASSET "codesign_experts.bin"
 #define GSP_GROUPS 2u
@@ -74,6 +78,108 @@ static uint32_t gsp_signature(const uint8_t *p,uint32_t bytes,uint32_t h)
         h=(h ^ (uint32_t)p[off[i]]) * UINT32_C(16777619);
     return h;
 }
+
+#if T64_GROUPED_I4_PI
+#define GSP_I4_ROWS 32u
+#define GSP_I4_K 64u
+#define GSP_I4_REPEATS 2048u
+#define GSP_I4_SAMPLES 3u
+/* Real deployed RSP INT4 vectorized GEMV, overlapped with a complete
+ * 4,227,072-byte staged G3 group PI stream. Uses synthetic fixed inputs and
+ * separate output buffer: no RSP/PI data hazard. It is *not* a decoder pass.
+ * Keep the full G3 group + prefetch + 256KV allocations alive at all times. */
+static bool gsp_int4_concurrent(uint32_t group_cart,
+    uint8_t *resident_group, uint32_t expected_group_sig)
+{
+    uint8_t *weights=malloc_uncached(GSP_I4_ROWS*GSP_I4_K/2u);
+    int16_t *activation=malloc_uncached(GSP_I4_K*sizeof(int16_t));
+    uint16_t *output=malloc_uncached(GSP_I4_ROWS*4u);
+    if (!weights||!activation||!output) {
+        t64_hwtelemetry_logf("STATUS,g3_int4_pi,failed_fixture_allocation\n");
+        if(weights)free_uncached(weights);
+        if(activation)free_uncached(activation);
+        if(output)free_uncached(output);
+        return false;
+    }
+    for(uint32_t i=0;i<GSP_I4_ROWS*GSP_I4_K/2u;i++)
+        weights[i]=(uint8_t)(13u*i+7u);
+    for(uint32_t i=0;i<GSP_I4_K;i++)
+        activation[i]=(int16_t)((int32_t)((29u*i)%255u)-127);
+    /* Standalone production INT4 output, immutable oracle within trial. */
+    gemv_i4v_submit(weights,activation,output,GSP_I4_ROWS);
+    rspq_wait();
+    uint32_t ref_sig=gsp_signature((const uint8_t *)output,GSP_I4_ROWS*4u,UINT32_C(2166136261));
+    rspq_block_begin();
+    for(uint32_t i=0;i<GSP_I4_REPEATS;i++)
+        gemv_i4v_submit(weights,activation,output,GSP_I4_ROWS);
+    rspq_block_t *block=rspq_block_end();
+    if(!block) {
+        free_uncached(weights);free_uncached(activation);free_uncached(output);
+        t64_hwtelemetry_logf("STATUS,g3_int4_pi,failed_rsp_block\n");
+        return false;
+    }
+    bool ok=true;
+    for(uint32_t sample=0;sample<GSP_I4_SAMPLES && ok;sample++) {
+        /* Solo RSP, PI and concurrent runs have identical math/PI bytes. */
+        uint32_t start=TICKS_READ();
+        rspq_block_run(block);
+        rspq_wait();
+        uint32_t rsp_ticks=TICKS_READ()-start;
+        uint32_t output_sig=gsp_signature((const uint8_t *)output,GSP_I4_ROWS*4u,UINT32_C(2166136261));
+        ok &= output_sig==ref_sig && rsp_ticks>0u;
+        uint32_t pi_ticks_total=0u;
+        uint32_t pi_sig=UINT32_C(2166136261);
+        start=TICKS_READ();
+        for(uint32_t off=0;off<GSP_GROUP_BYTES && ok;off+=GSP_CHUNK) {
+            uint32_t n=GSP_GROUP_BYTES-off;
+            if(n>GSP_CHUNK)n=GSP_CHUNK;
+            uint32_t ticks=0;
+            ok &= gsp_read(resident_group+off,group_cart+off,n,&ticks);
+            pi_ticks_total+=ticks;
+            pi_sig=gsp_signature(resident_group+off,n,pi_sig);
+        }
+        uint32_t pi_wall=TICKS_READ()-start;
+        ok &= pi_sig==expected_group_sig && pi_ticks_total>0u;
+        uint32_t overlap_sig=UINT32_C(2166136261);
+        uint32_t overlap_pi_ticks=0u;
+        start=TICKS_READ();
+        rspq_block_run(block);
+        for(uint32_t off=0;off<GSP_GROUP_BYTES && ok;off+=GSP_CHUNK) {
+            uint32_t n=GSP_GROUP_BYTES-off;
+            if(n>GSP_CHUNK)n=GSP_CHUNK;
+            uint32_t ticks=0;
+            ok &= gsp_read(resident_group+off,group_cart+off,n,&ticks);
+            overlap_pi_ticks+=ticks;
+            overlap_sig=gsp_signature(resident_group+off,n,overlap_sig);
+        }
+        rspq_wait();
+        uint32_t concurrent_wall=TICKS_READ()-start;
+        uint32_t concurrent_output_sig=gsp_signature((const uint8_t *)output,GSP_I4_ROWS*4u,UINT32_C(2166136261));
+        bool integrity=pi_sig==overlap_sig && overlap_sig==expected_group_sig &&
+            output_sig==concurrent_output_sig && concurrent_output_sig==ref_sig;
+        ok &= integrity && concurrent_wall>0u && overlap_pi_ticks>0u;
+        t64_hwtelemetry_logf(
+            "T64BENCH,G3_INT4_PI,sample=%u,group_bytes=%u,"
+            "int4_rows=%u,int4_k=%u,int4_repeats=%u,"
+            "rsp_int4_macs=%u,rsp_only_ticks=%u,pi_only_wall_ticks=%u,"
+            "pi_only_dma_ticks=%u,concurrent_wall_ticks=%u,"
+            "concurrent_pi_dma_ticks=%u,solo_group_sig=%08" PRIx32
+            ",concurrent_group_sig=%08" PRIx32
+            ",solo_output_sig=%08" PRIx32
+            ",concurrent_output_sig=%08" PRIx32
+            ",integrity=%u,within_256kv_layout=1,status=%s\n",
+            sample,GSP_GROUP_BYTES,GSP_I4_ROWS,GSP_I4_K,GSP_I4_REPEATS,
+            (uint32_t)(GSP_I4_ROWS*GSP_I4_K*GSP_I4_REPEATS),
+            rsp_ticks,pi_wall,pi_ticks_total,concurrent_wall,overlap_pi_ticks,
+            pi_sig,overlap_sig,output_sig,concurrent_output_sig,
+            integrity?1u:0u,ok?"passed":"failed");
+    }
+    rspq_block_free(block);
+    free_uncached(weights);free_uncached(activation);free_uncached(output);
+    t64_hwtelemetry_logf("STATUS,g3_int4_pi,%s\n",ok?"passed":"failed");
+    return ok;
+}
+#endif
 
 bool t64_grouped_stream_probe_run(bool expanded)
 {
@@ -203,6 +309,12 @@ bool t64_grouped_stream_probe_run(bool expanded)
         t64_hwtelemetry_logf(
             "T64BENCH,GROUP_STREAM_FAIL,distinct_group_signatures_identical=1\n");
     }
+
+#if T64_GROUPED_I4_PI
+    if(ok && !gsp_int4_concurrent(base+GSP_GROUP_BYTES,group,group_hashes[1]))
+        ok=false;
+    t64_hwtelemetry_logf("T64BENCH,G3_INT4_PIPELINE_DONE,%u\n",ok?1u:0u);
+#endif
 
     /* Read first chunk of each group after the timed sweep to establish
      * repeatability. Never count this verification read in the PI result. */

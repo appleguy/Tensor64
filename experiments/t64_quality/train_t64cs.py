@@ -108,7 +108,13 @@ class MixtureSampler:
             else:
                 o = int(self.rng.integers(0, len(mm) - L))
             rows.append(np.asarray(mm[o : o + L], dtype=np.int64))
-        t = torch.from_numpy(np.stack(rows)).to(device, non_blocking=True)
+        # On Apple MPS, non_blocking=True on this short-lived NumPy-backed
+        # host tensor can return before its source storage is safely consumed.
+        # The ensuing freed/reused host memory produced occasional impossible
+        # token IDs in 2026-10-12 dual-backend training audits. Force a
+        # blocking transfer on MPS; preserve prior CUDA behavior.
+        t = torch.from_numpy(np.stack(rows)).to(device,
+                                                 non_blocking=(device.type == "cuda"))
         return t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
 
     def val_batches(self, name: str, n_seqs: int, batch_size: int, device: torch.device):
