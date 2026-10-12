@@ -1,0 +1,49 @@
+{
+  "schema": "t64-ultra-owner-preference-ledger-v2",
+  "date": "2026-10-12",
+  "status": "OWNER_AUTHORED_EXAMPLE_SELECTIONS_AND_LATEST_CORRECTION_NO_MODEL_WINNER",
+  "selections": [
+    {
+      "batch": "AC01",
+      "sample": "s7",
+      "arm": "B",
+      "name": "Controller Cutie",
+      "preference_context": "cute opening"
+    },
+    {
+      "batch": "AC02",
+      "sample": "s2",
+      "arm": "D",
+      "name": "Sega Soft Spot",
+      "preference_context": "compliment"
+    },
+    {
+      "batch": "AC03",
+      "sample": "s1",
+      "arm": "E",
+      "name": "Player Two",
+      "preference_context": "gaming challenge"
+    },
+    {
+      "batch": "AC04",
+      "sample": "s8",
+      "arm": "D",
+      "name": "Sega Soft Spot",
+      "preference_context": "technical charisma"
+    },
+    {
+      "batch": "AC05",
+      "sample": "s2",
+      "arm": "A",
+      "name": "Pixel Sweetheart",
+      "preference_context": "cheeky Sega rivalry"
+    }
+  ],
+  "owner_feedback": [
+    "Overall we don’t have the right mix. I want them to be proactively cute and flirty without prompting.",
+    "Revisit / abandon current categories, come up with better ones which are all variants aligned with the intention just described."
+  ],
+  "revision": "Abandon A-H topic-role category framework as candidate selection. Eight U1-U8 all proactively initiate cute/flirty moments without cue in known-adult friendly context. Preserve baseline B separately as unmodified control, maintain opt-out and serious/minor/unknown-age zero-flirt policies.",
+  "interpretation_not_measured": "User picks leaned B/D/E/A in different contexts, not proof that any old arm wins. Test initiative as a primary independent variable.",
+  "training_release_status": "NOT_APPROVED_FOR_TRAINING_OR_DEPLOYMENT"
+}

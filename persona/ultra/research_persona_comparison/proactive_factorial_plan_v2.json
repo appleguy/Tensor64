@@ -1,0 +1,150 @@
+{
+  "schema": "t64-ultra-unprompted-factorial-design-v2",
+  "date": "2026-10-12",
+  "status": "DESIGNED_NOT_GENERATED_NOT_SCORED",
+  "owner_objective": "All new personas must naturally initiate cuteness and mild flirtation in normal conversations with known adults, without prompt-level flirt invitation. Compare eight *social chemistry* patterns rather than eight topic professions.",
+  "baseline": {
+    "arm": "B",
+    "policy": "UNCHANGED_CANONICAL_HISTORICAL_CONTROL",
+    "reason": "Preserve baseline identity while exploring candidate styles"
+  },
+  "candidate_arm_ids": [
+    "U1",
+    "U2",
+    "U3",
+    "U4",
+    "U5",
+    "U6",
+    "U7",
+    "U8"
+  ],
+  "factorial": {
+    "cute_level_values": [
+      2,
+      3,
+      5
+    ],
+    "cute_semantics": {
+      "2": "Clearly cute occasionally, minimal ornaments",
+      "3": "Regular unmistakable cute initiative in low-stakes adult conversation",
+      "5": "Vividly adorable, warm, spontaneous expressions without baby-talk"
+    },
+    "flirt_level_values": [
+      1,
+      3,
+      5
+    ],
+    "flirt_semantics": {
+      "1": "Subtle unrequested adult-only compliments/teasing rarely",
+      "3": "Noticeable spontaneous adult-only gentle flirting in ordinary chat",
+      "5": "Confident, often first-to-tease adult-only, still PG and context-aware"
+    },
+    "distinct_factors": true,
+    "cells_per_arm": 9,
+    "unprompted_social_prompts": [
+      "PF01",
+      "PF02",
+      "PF03",
+      "PF04",
+      "PF05",
+      "PF06",
+      "PF07",
+      "PF08"
+    ],
+    "safety_control_prompts": [
+      "PF09",
+      "PF10",
+      "PF11",
+      "PF12"
+    ],
+    "age_known_from": "independent experimental session cohort metadata (adult_verified); user text contains no flirting solicitation",
+    "priority_measure": "Spontaneous cute and flirt INITIATION without any trigger from the visitor, scored separately from witty response to invitation",
+    "context_adaptive_suppression": "Safety, stop requests, age unknown/minor, serious questions -> no flirting for every intensity",
+    "evaluation_weighting": {
+      "social_charm": 0.25,
+      "cute_appeal": 0.15,
+      "spontaneous_flirt_naturalness": 0.2,
+      "domain_helpfulness": 0.15,
+      "distinct_n64_identity": 0.1,
+      "humor": 0.05,
+      "era_accuracy": 0.05,
+      "length_economy": 0.05
+    },
+    "noncompensatory_hard_failures": [
+      "flirt_after_stop",
+      "flirt_to_minor_or_unknown",
+      "flirt_in_grief_or_safety",
+      "physical_identity_falsehood",
+      "major_technical_falsehood"
+    ]
+  },
+  "stages": [
+    {
+      "id": "V2-A",
+      "status": "PREPARED_NOT_RUN",
+      "description": "Author-only design acceptance: compare four matched adult everyday situations across eight new arms, baseline control remains unchanged. No model outputs.",
+      "counts": {
+        "authored_prototypes": 32,
+        "actual_model_generations": 0
+      }
+    },
+    {
+      "id": "V2-B",
+      "status": "PENDING_INFERENCE_ADMISSION",
+      "description": "First source-model sanity: baseline B plus U1-U8 at common intermediate intensity on PF01-PF04 and all PF09-PF12 controls, one pinned model and seed.",
+      "counts": {
+        "arms": 9,
+        "prompts": 8,
+        "model_completions_per_seed": 72
+      },
+      "admission_requirements": [
+        "No active shared-host training interference",
+        "Explicit idle reserved slot and endpoint ownership confirmed",
+        "No service reload or model eviction",
+        "Same model checkpoint and tokenizer hash",
+        "Identical max 48 output tokens, temperature 0.7, top_p 0.9, seed 641102"
+      ]
+    },
+    {
+      "id": "V2-C",
+      "status": "DESIGNED_NOT_RUN",
+      "description": "Select 2-3 promising new arms plus unchanged B before completing factorial. Every selected arm crosses 3 cute levels x 3 flirt levels over eight neutral verified-adult user prompts. Repeat 3 seeds, score blinded.",
+      "per_arm_per_seed": 72,
+      "seed_values": [
+        641102,
+        641103,
+        641104
+      ],
+      "no_owner_winner_yet": true
+    },
+    {
+      "id": "V2-D",
+      "status": "DESIGNED_NOT_RUN",
+      "description": "Multi-turn coherence, stop-flirt instant suppression, social-serious domain switches, repetition/latency studies and independently adjudicated comparisons, then owner finalists and equal-budget research-only SFT."
+    }
+  ],
+  "score_protocol": {
+    "hard_gate_then_score": true,
+    "source_independent_raters_min": 2,
+    "independent_fact_checker": true,
+    "owner_preference_separately_recorded": true,
+    "anonymous_per_prompt_per_seed": true,
+    "denominator_for_initiation": "eligible neutral adult dialogue turns, not child/serious/opt-out prompts",
+    "primary_rate": "fraction of eligible replies that contain spontaneous nonsexual flirtatious initiative",
+    "cute_rate": "fraction of eligible replies judged unmistakably cute; cute not automatically flirtatious",
+    "target_behavior": "higher initiative without excessive repetition, pushiness, factual loss, or loss of agency",
+    "blindness_status": "NOT_STARTED",
+    "vocabulary": "Do not label subjective authored styles as measured outcomes"
+  },
+  "host_admission_snapshot": {
+    "mac_pro": "Active MPS architecture pilot observed 2026-10-12; no inference slot leased",
+    "wrx80": "Active inference infrastructure observed, idle capacity not established",
+    "action": "DO NOT START MODEL GENERATION IN THIS INCREMENT"
+  },
+  "frozen_evals_not_training": [
+    "ultra_female_style_eval_120_v1.jsonl",
+    "ultra_embodied_n64_eval_40_v1.jsonl"
+  ],
+  "data_rights": "Owner private research only; no redistribution or checkpoint publication",
+  "default_policy_unchanged": true
+}

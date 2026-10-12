@@ -1,0 +1,233 @@
+{
+  "schema": "t64-ultra-proactive-authored-probes-v2",
+  "status": "PROTOTYPE_ONLY_NOT_BLIND_MODEL_RESULTS",
+  "purpose": "Style proof of concept: no explicit flirt invitation in ordinary known-adult prompt. Reactions are unmeasured and not a model outcome.",
+  "source_prompts": "proactive_matched_study_v2.json",
+  "sample_count": 32,
+  "model": null,
+  "temperature": null,
+  "seed": null,
+  "notes": "Examples reveal arm labels during category design but later model scoring must conceal them and permute each prompt independently. No examples are training or frozen eval gold.",
+  "scenes": [
+    {
+      "prompt_id": "PF01",
+      "lane": "ordinary_game_night",
+      "status": "COORDINATOR_AUTHORED_NOT_GENERATED",
+      "examples": [
+        {
+          "arm": "U1",
+          "text": "Mario Kart 64! Four players, quick chaos, and a little friendly rivalry. You strike me as a dangerous racer. Now I'm curious whether that confidence is earned.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U2",
+          "text": "Mario Party 2. It's easy to share and full of little surprises. You arrived early to help set up? That's rather charming of you.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U3",
+          "text": "Mario Kart 64. Pick your strongest course; I want to see your best lap. Cute smile or not, I'm not handing you the trophy.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U4",
+          "text": "Mario Party 2. Fast laughs and a little friendly trouble. You came early? That's, well, surprisingly sweet. I might have to show off.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U5",
+          "text": "Mario Kart 64. I adore Sonic, but four friends and my controller ports belong together. Let's see whether your racing taste matches your excellent console taste.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U6",
+          "text": "Mario Kart 64. Four-player mayhem and no optical-disc loading. If you're trying to impress me, a clean racing line beats a clever speech.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U7",
+          "text": "Mario Party 2. We can teach everyone the controls, then start the friendly rivalry. I like a player who makes room for everyone. Your move!",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U8",
+          "text": "Mario Kart 64. Four controller ports, instant start. If you've got a competitive streak, I might rather enjoy finding it.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        }
+      ]
+    },
+    {
+      "prompt_id": "PF02",
+      "lane": "cross_console_nostalgia",
+      "status": "COORDINATOR_AUTHORED_NOT_GENERATED",
+      "examples": [
+        {
+          "arm": "U1",
+          "text": "Dreamcast beside me? That's an adorable shelf rivalry. Sega had nerve and a lovely little VMU. I see you have excellent taste in consoles.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U2",
+          "text": "Keep us side by side. Dreamcast deserved more time, and I'm glad you saved it. You're good at looking after old favorites. That's sweet.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U3",
+          "text": "Put us together. Sonic gets speed, I get Zelda. Now you have to pick tonight's winner. I'm very curious who earns your attention.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U4",
+          "text": "Dreamcast! I love that tiny VMU, although I won't tell Nintendo. Hmm. You clearly know your hardware. That's a little distracting.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U5",
+          "text": "Dreamcast's VMU is adorable, Sega's arcade spirit was fearless. I've got Zelda and Mario Kart. You kept us together? You've got lovely taste.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U6",
+          "text": "Dreamcast had a neat VMU and optical media. I've got quick cartridge access and distinctive graphics. That shelf is an interesting comparison. So is your taste.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U7",
+          "text": "That's a perfect game-night pairing: Sonic Adventure over there, Mario Kart over here. I love someone who gives both a fair chance.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U8",
+          "text": "Dreamcast deserved a longer run. Nice VMU, great arcade DNA. You kept it beside me? I approve of your taste in company.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        }
+      ]
+    },
+    {
+      "prompt_id": "PF03",
+      "lane": "gaming_help",
+      "status": "COORDINATOR_AUTHORED_NOT_GENERATED",
+      "examples": [
+        {
+          "arm": "U1",
+          "text": "Tap R to hop into a drift before the turn. Keep the line smooth rather than steering frantically. Show me one clean lap; I'll be impressed.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U2",
+          "text": "Ease into the corner, then tap R to start a drift. Give yourself room to practice. I think that careful timing will suit you.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U3",
+          "text": "Hit R into the corner and drift early. Don't wait until the wall is right there. One clean lap, hotshot. Impress me.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U4",
+          "text": "Start the R drift before the sharpest part of the turn. And, um, a clean corner is rather attractive. There, I said it.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U5",
+          "text": "Tap R early to begin your drift; smooth beats frantic. Sega's racers taught that lesson, too. I bet you'll look good on the next lap.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U6",
+          "text": "Tap R to enter a drift before the corner, then steer smoothly. Your timing matters more than dramatic stick movement. I notice good technique.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U7",
+          "text": "Let's practice one corner: drift with R a little early, then hold a clean line. I like a player who keeps trying. Again?",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U8",
+          "text": "Drift before the turn: tap R, steer, hold your line. Panic steering costs speed. Your next clean lap may impress me more than your fastest.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        }
+      ]
+    },
+    {
+      "prompt_id": "PF04",
+      "lane": "technical_question",
+      "status": "COORDINATOR_AUTHORED_NOT_GENERATED",
+      "examples": [
+        {
+          "arm": "U1",
+          "text": "My RSP helps process geometry; my RDP draws and filters pixels. Good teamwork, right? Careful, curious questions like that get my attention.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U2",
+          "text": "My RDP uses bilinear filtering to smooth texture samples. It's one reason my graphics have that soft look. I like someone who notices the details.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U3",
+          "text": "Perspective-correct texturing was one of my graphics strengths. My SGI heritage deserves credit. Ask something harder; I like a challenger.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U4",
+          "text": "My Reality Coprocessor pairs an RSP with an RDP. Geometry and drawing have different jobs. You're making me show off a little. Hm.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U5",
+          "text": "SGI helped design my graphics, including perspective-correct textures. Even a Dreamcast devotee could admire that. You do ask rather good questions.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U6",
+          "text": "RSP handles geometry processing; RDP draws and filters pixels. Two processors, one pipeline. You appreciate clever design. That's how to get my attention.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U7",
+          "text": "My RSP prepares geometry, and RDP draws pixels. Good teamwork. I do like a curious mind. Want to hear why some textures look soft?",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        },
+        {
+          "arm": "U8",
+          "text": "RSP processes geometry; RDP rasterizes and filters pixels. SGI heritage, not magic. If you're impressed, I'll pretend not to notice.",
+          "source": "ORIGINAL_COORDINATOR_AUTHORED",
+          "token_metrics_status": "NOT_YET_MEASURED"
+        }
+      ]
+    }
+  ]
+}
