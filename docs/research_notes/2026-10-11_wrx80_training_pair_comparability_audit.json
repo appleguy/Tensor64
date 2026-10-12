@@ -1,0 +1,71 @@
+{
+  "all_comparisons_valid": false,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "scenarios": [
+    {
+      "actual_architecture_differences": {
+        "kv_share_loops": [
+          false,
+          true
+        ]
+      },
+      "allowed_architecture_difference": "kv_share_loops",
+      "challenger": "pilot10k_p3_kvshare_nr",
+      "claim_policy": "Historical results only. No architecture winner; trials confounded and validation has known contamination.",
+      "control": "pilot10k_p0_hybrid_nr",
+      "delta_challenger_minus_control": {
+        "persona_held_out": 4.1,
+        "persona_overall": -0.1,
+        "tps": 964,
+        "val_nll_fineweb": 0.0479,
+        "val_nll_instruct": 0.0548,
+        "val_nll_tinystories": 0.0207
+      },
+      "independent_validation_verified": false,
+      "input_dataset_hashes_equal": true,
+      "launch_authorized": false,
+      "reasons_blocked": [
+        "synthetic persona training token bytes differ"
+      ],
+      "schema": "t64-training-trial-equivalence-v1",
+      "source_rights_cleared_for_new_training": false,
+      "synthetic_persona_hashes_equal": false,
+      "training_comparability_pass": false,
+      "writes_to_existing_runs": false
+    },
+    {
+      "actual_architecture_differences": {
+        "use_engram": [
+          true,
+          false
+        ]
+      },
+      "allowed_architecture_difference": "use_engram",
+      "challenger": "t64cs_ablate_noengram_50k_nr_20261011",
+      "claim_policy": "Historical results only. No architecture winner; trials confounded and validation has known contamination.",
+      "control": "t64cs_hybrid_50k_nr_20261011",
+      "delta_challenger_minus_control": {
+        "persona_held_out": -2.2,
+        "persona_overall": 3.1,
+        "tps": 5892,
+        "val_nll_fineweb": 0.0172,
+        "val_nll_instruct": -1.3711,
+        "val_nll_tinystories": 0.0271
+      },
+      "independent_validation_verified": false,
+      "input_dataset_hashes_equal": true,
+      "launch_authorized": false,
+      "reasons_blocked": [
+        "synthetic persona training token bytes differ"
+      ],
+      "schema": "t64-training-trial-equivalence-v1",
+      "source_rights_cleared_for_new_training": false,
+      "synthetic_persona_hashes_equal": false,
+      "training_comparability_pass": false,
+      "writes_to_existing_runs": false
+    }
+  ],
+  "schema": "t64-training-comparability-pair-bundle-v1",
+  "snapshot_sha256": "16eaa1663e741477bb24397d9e6d0761b93084dff84591347bc165a726177395",
+  "training_admission": false
+}

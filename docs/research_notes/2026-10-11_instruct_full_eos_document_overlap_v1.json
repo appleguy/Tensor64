@@ -1,0 +1,43 @@
+{
+  "eos_id": 0,
+  "matches": [
+    {
+      "tokens": 150,
+      "train_match_count": 3,
+      "train_matches": [
+        {
+          "train_doc_index": 5552,
+          "train_start": 1030254
+        },
+        {
+          "train_doc_index": 49073,
+          "train_start": 9569932
+        },
+        {
+          "train_doc_index": 92594,
+          "train_start": 18109610
+        }
+      ],
+      "validation_doc_index": 6474,
+      "validation_start": 1266452
+    }
+  ],
+  "min_document_tokens": 16,
+  "percent_checked_validation_documents_matching": 0.015,
+  "percent_checked_validation_tokens_matching": 0.012,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "read_only": true,
+  "schema": "t64-eos-document-split-overlap-v1",
+  "scope": "whole EOS-delimited documents only, no near-duplicates or partial overlaps",
+  "source_family": "instruct",
+  "train_documents_checked": 127991,
+  "train_sha256": "b3eb0e4a8b1373c6dac70f74ec9b1239e82c9fb7c35cd98ac2f2d2d4f3472c3a",
+  "train_tokens": 25101044,
+  "training_admission": false,
+  "val_sha256": "9d39a44a61764c58f11921ef10f6ed84a1de02f1666c49752f06529109817325",
+  "validation_disjointness_proven": false,
+  "validation_documents_checked": 6513,
+  "validation_documents_exactly_present_in_training": 1,
+  "validation_tokens": 1272605,
+  "validation_tokens_in_whole_doc_exact_matches": 150
+}

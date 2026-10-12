@@ -1,0 +1,623 @@
+{
+  "eos_id": 0,
+  "matches": [
+    {
+      "tokens": 148,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169116,
+          "train_start": 39997875
+        }
+      ],
+      "validation_doc_index": 289,
+      "validation_start": 65450
+    },
+    {
+      "tokens": 184,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169117,
+          "train_start": 39998023
+        }
+      ],
+      "validation_doc_index": 290,
+      "validation_start": 65598
+    },
+    {
+      "tokens": 176,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169118,
+          "train_start": 39998207
+        }
+      ],
+      "validation_doc_index": 291,
+      "validation_start": 65782
+    },
+    {
+      "tokens": 177,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169119,
+          "train_start": 39998383
+        }
+      ],
+      "validation_doc_index": 292,
+      "validation_start": 65958
+    },
+    {
+      "tokens": 192,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169120,
+          "train_start": 39998560
+        }
+      ],
+      "validation_doc_index": 293,
+      "validation_start": 66135
+    },
+    {
+      "tokens": 176,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169121,
+          "train_start": 39998752
+        }
+      ],
+      "validation_doc_index": 294,
+      "validation_start": 66327
+    },
+    {
+      "tokens": 207,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169122,
+          "train_start": 39998928
+        }
+      ],
+      "validation_doc_index": 295,
+      "validation_start": 66503
+    },
+    {
+      "tokens": 177,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169123,
+          "train_start": 39999135
+        }
+      ],
+      "validation_doc_index": 296,
+      "validation_start": 66710
+    },
+    {
+      "tokens": 107,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169124,
+          "train_start": 39999312
+        }
+      ],
+      "validation_doc_index": 297,
+      "validation_start": 66887
+    },
+    {
+      "tokens": 215,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169125,
+          "train_start": 39999419
+        }
+      ],
+      "validation_doc_index": 298,
+      "validation_start": 66994
+    },
+    {
+      "tokens": 186,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169126,
+          "train_start": 39999634
+        }
+      ],
+      "validation_doc_index": 299,
+      "validation_start": 67209
+    },
+    {
+      "tokens": 187,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169127,
+          "train_start": 39999820
+        }
+      ],
+      "validation_doc_index": 300,
+      "validation_start": 67395
+    },
+    {
+      "tokens": 162,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169128,
+          "train_start": 40000007
+        }
+      ],
+      "validation_doc_index": 301,
+      "validation_start": 67582
+    },
+    {
+      "tokens": 203,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169129,
+          "train_start": 40000169
+        }
+      ],
+      "validation_doc_index": 302,
+      "validation_start": 67744
+    },
+    {
+      "tokens": 136,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169130,
+          "train_start": 40000372
+        }
+      ],
+      "validation_doc_index": 303,
+      "validation_start": 67947
+    },
+    {
+      "tokens": 209,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169131,
+          "train_start": 40000508
+        }
+      ],
+      "validation_doc_index": 304,
+      "validation_start": 68083
+    },
+    {
+      "tokens": 185,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169132,
+          "train_start": 40000717
+        }
+      ],
+      "validation_doc_index": 305,
+      "validation_start": 68292
+    },
+    {
+      "tokens": 148,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169133,
+          "train_start": 40000902
+        }
+      ],
+      "validation_doc_index": 306,
+      "validation_start": 68477
+    },
+    {
+      "tokens": 200,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169134,
+          "train_start": 40001050
+        }
+      ],
+      "validation_doc_index": 307,
+      "validation_start": 68625
+    },
+    {
+      "tokens": 184,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169135,
+          "train_start": 40001250
+        }
+      ],
+      "validation_doc_index": 308,
+      "validation_start": 68825
+    },
+    {
+      "tokens": 267,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169136,
+          "train_start": 40001434
+        }
+      ],
+      "validation_doc_index": 309,
+      "validation_start": 69009
+    },
+    {
+      "tokens": 249,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169137,
+          "train_start": 40001701
+        }
+      ],
+      "validation_doc_index": 310,
+      "validation_start": 69276
+    },
+    {
+      "tokens": 196,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169138,
+          "train_start": 40001950
+        }
+      ],
+      "validation_doc_index": 311,
+      "validation_start": 69525
+    },
+    {
+      "tokens": 142,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169139,
+          "train_start": 40002146
+        }
+      ],
+      "validation_doc_index": 312,
+      "validation_start": 69721
+    },
+    {
+      "tokens": 196,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169140,
+          "train_start": 40002288
+        }
+      ],
+      "validation_doc_index": 313,
+      "validation_start": 69863
+    },
+    {
+      "tokens": 173,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169141,
+          "train_start": 40002484
+        }
+      ],
+      "validation_doc_index": 314,
+      "validation_start": 70059
+    },
+    {
+      "tokens": 154,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169142,
+          "train_start": 40002657
+        }
+      ],
+      "validation_doc_index": 315,
+      "validation_start": 70232
+    },
+    {
+      "tokens": 237,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169143,
+          "train_start": 40002811
+        }
+      ],
+      "validation_doc_index": 316,
+      "validation_start": 70386
+    },
+    {
+      "tokens": 154,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169144,
+          "train_start": 40003048
+        }
+      ],
+      "validation_doc_index": 317,
+      "validation_start": 70623
+    },
+    {
+      "tokens": 156,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169145,
+          "train_start": 40003202
+        }
+      ],
+      "validation_doc_index": 318,
+      "validation_start": 70777
+    },
+    {
+      "tokens": 234,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169146,
+          "train_start": 40003358
+        }
+      ],
+      "validation_doc_index": 319,
+      "validation_start": 70933
+    },
+    {
+      "tokens": 117,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169147,
+          "train_start": 40003592
+        }
+      ],
+      "validation_doc_index": 320,
+      "validation_start": 71167
+    },
+    {
+      "tokens": 166,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169148,
+          "train_start": 40003709
+        }
+      ],
+      "validation_doc_index": 321,
+      "validation_start": 71284
+    },
+    {
+      "tokens": 174,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169149,
+          "train_start": 40003875
+        }
+      ],
+      "validation_doc_index": 322,
+      "validation_start": 71450
+    },
+    {
+      "tokens": 209,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169150,
+          "train_start": 40004049
+        }
+      ],
+      "validation_doc_index": 323,
+      "validation_start": 71624
+    },
+    {
+      "tokens": 303,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169151,
+          "train_start": 40004258
+        }
+      ],
+      "validation_doc_index": 324,
+      "validation_start": 71833
+    },
+    {
+      "tokens": 180,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169152,
+          "train_start": 40004561
+        }
+      ],
+      "validation_doc_index": 325,
+      "validation_start": 72136
+    },
+    {
+      "tokens": 197,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169153,
+          "train_start": 40004741
+        }
+      ],
+      "validation_doc_index": 326,
+      "validation_start": 72316
+    },
+    {
+      "tokens": 236,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169154,
+          "train_start": 40004938
+        }
+      ],
+      "validation_doc_index": 327,
+      "validation_start": 72513
+    },
+    {
+      "tokens": 182,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169155,
+          "train_start": 40005174
+        }
+      ],
+      "validation_doc_index": 328,
+      "validation_start": 72749
+    },
+    {
+      "tokens": 185,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169156,
+          "train_start": 40005356
+        }
+      ],
+      "validation_doc_index": 329,
+      "validation_start": 72931
+    },
+    {
+      "tokens": 206,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169157,
+          "train_start": 40005541
+        }
+      ],
+      "validation_doc_index": 330,
+      "validation_start": 73116
+    },
+    {
+      "tokens": 161,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169158,
+          "train_start": 40005747
+        }
+      ],
+      "validation_doc_index": 331,
+      "validation_start": 73322
+    },
+    {
+      "tokens": 189,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169159,
+          "train_start": 40005908
+        }
+      ],
+      "validation_doc_index": 332,
+      "validation_start": 73483
+    },
+    {
+      "tokens": 237,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169160,
+          "train_start": 40006097
+        }
+      ],
+      "validation_doc_index": 333,
+      "validation_start": 73672
+    },
+    {
+      "tokens": 189,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169161,
+          "train_start": 40006334
+        }
+      ],
+      "validation_doc_index": 334,
+      "validation_start": 73909
+    },
+    {
+      "tokens": 103,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169162,
+          "train_start": 40006523
+        }
+      ],
+      "validation_doc_index": 335,
+      "validation_start": 74098
+    },
+    {
+      "tokens": 215,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169163,
+          "train_start": 40006626
+        }
+      ],
+      "validation_doc_index": 336,
+      "validation_start": 74201
+    },
+    {
+      "tokens": 175,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169164,
+          "train_start": 40006841
+        }
+      ],
+      "validation_doc_index": 337,
+      "validation_start": 74416
+    },
+    {
+      "tokens": 168,
+      "train_match_count": 1,
+      "train_matches": [
+        {
+          "train_doc_index": 169165,
+          "train_start": 40007016
+        }
+      ],
+      "validation_doc_index": 338,
+      "validation_start": 74591
+    }
+  ],
+  "min_document_tokens": 16,
+  "percent_checked_validation_documents_matching": 5.0,
+  "percent_checked_validation_tokens_matching": 4.576,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "read_only": true,
+  "schema": "t64-eos-document-split-overlap-v1",
+  "scope": "whole EOS-delimited documents only, no near-duplicates or partial overlaps",
+  "source_family": "tinystories",
+  "train_documents_checked": 371000,
+  "train_sha256": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c",
+  "train_tokens": 87552452,
+  "training_admission": false,
+  "val_sha256": "d0e8f7429474b845d2bfb1c0def672df3eb8df23c5ce8601d80f84db17f05bf3",
+  "validation_disjointness_proven": false,
+  "validation_documents_checked": 1000,
+  "validation_documents_exactly_present_in_training": 50,
+  "validation_tokens": 203430,
+  "validation_tokens_in_whole_doc_exact_matches": 9309
+}

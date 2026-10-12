@@ -1,0 +1,22 @@
+{
+  "eos_id": 0,
+  "matches": [],
+  "min_document_tokens": 16,
+  "percent_checked_validation_documents_matching": 0.0,
+  "percent_checked_validation_tokens_matching": 0.0,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "read_only": true,
+  "schema": "t64-eos-document-split-overlap-v1",
+  "scope": "whole EOS-delimited documents only, no near-duplicates or partial overlaps",
+  "source_family": "fineweb",
+  "train_documents_checked": 113000,
+  "train_sha256": "407dd6f9c3d0c986e1360ab712c48d12415a51b864b6aae56de48434880a7d5b",
+  "train_tokens": 138211316,
+  "training_admission": false,
+  "val_sha256": "498e5b3c5d99d5afe766a5cee5e5afa4a8bcfc752c71a0451989e10da2b6cfbb",
+  "validation_disjointness_proven": false,
+  "validation_documents_checked": 1000,
+  "validation_documents_exactly_present_in_training": 0,
+  "validation_tokens": 1228368,
+  "validation_tokens_in_whole_doc_exact_matches": 0
+}
