@@ -1,0 +1,100 @@
+{
+  "blockers": [
+    "Source-level copyright/rights, attribution, PII, and revision provenance lack independent approval.",
+    "Host resource admission must be checked immediately before scheduling; local inference has priority.",
+    "Human approval of SFT remains zero; frozen 120/40 eval sets must never enter training."
+  ],
+  "errors": [],
+  "launch_authorized": false,
+  "pins": {
+    "data/tokenizer/special_tokens_map.json": {
+      "bytes": 131,
+      "match": true,
+      "sha256": "14a445d00c348cf06ca865d390ecbe8b9e60978d24afec7a8f39350306153ada"
+    },
+    "data/tokenizer/tokenizer.json": {
+      "bytes": 549633,
+      "match": true,
+      "sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66"
+    },
+    "data/tokenizer/tokenizer_config.json": {
+      "bytes": 699,
+      "match": true,
+      "sha256": "2d4d43efe1c4a9707e5eaa44a703660777ae11c644781a5f6c8cc81d017eec2e"
+    },
+    "data/train_fineweb.bin": {
+      "bytes": 276422632,
+      "match": true,
+      "sha256": "407dd6f9c3d0c986e1360ab712c48d12415a51b864b6aae56de48434880a7d5b"
+    },
+    "data/train_instruct.bin": {
+      "bytes": 50202088,
+      "match": true,
+      "sha256": "b3eb0e4a8b1373c6dac70f74ec9b1239e82c9fb7c35cd98ac2f2d2d4f3472c3a"
+    },
+    "data/train_tinystories.bin": {
+      "bytes": 175104904,
+      "match": true,
+      "sha256": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c"
+    },
+    "data/val_fineweb.bin": {
+      "bytes": 2456736,
+      "match": true,
+      "sha256": "498e5b3c5d99d5afe766a5cee5e5afa4a8bcfc752c71a0451989e10da2b6cfbb"
+    },
+    "data/val_instruct.bin": {
+      "bytes": 2545210,
+      "match": true,
+      "sha256": "9d39a44a61764c58f11921ef10f6ed84a1de02f1666c49752f06529109817325"
+    },
+    "data/val_tinystories.bin": {
+      "bytes": 406860,
+      "match": true,
+      "sha256": "d0e8f7429474b845d2bfb1c0def672df3eb8df23c5ce8601d80f84db17f05bf3"
+    },
+    "final.pt": {
+      "bytes": 61924364,
+      "match": true,
+      "sha256": "aa8f590b196ba4b88bd8565a15801e619326d685f04ded72416b2e973a343d5d"
+    },
+    "persona/ultra/eval/ultra_embodied_n64_eval_40_v1.jsonl": {
+      "match": true,
+      "rows": 40,
+      "sha256": "9143dc08402d94f89e89061d400ab4322039f9d35375cc3de5d3d7e2ec73ef9b",
+      "trainable": false
+    },
+    "persona/ultra/eval/ultra_female_style_eval_120_v1.jsonl": {
+      "match": true,
+      "rows": 120,
+      "sha256": "e655e9593c5ff214bbed18aa1e592f322dd6a796a7ebace0548f0a45e952c47b",
+      "trainable": false
+    },
+    "run_meta.json": {
+      "bytes": 3992,
+      "match": true,
+      "sha256": "19fc214a685e7e59bcd687961d14eab5ff7a57880f6c531e2eb0d97bb42bf62d"
+    },
+    "train_persona.bin": {
+      "bytes": 6466074,
+      "match": true,
+      "sha256": "134dad303f9754b5a7ea89fb2c6e12c8d662163c56248d5d38a30cd084534392"
+    }
+  },
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "runtime_tokenizer": {
+    "error_tail": "",
+    "exit_code": 0,
+    "tested": true,
+    "working": true
+  },
+  "schema": "t64-kvmatched-admission-audit-v1",
+  "static_checks_pass": true,
+  "tokenizer_vocab": 8192,
+  "training_started": false,
+  "versions": {
+    "numpy": "1.26.4",
+    "tokenizers": "0.21.1",
+    "torch": "2.3.1",
+    "transformers": "4.50.3"
+  }
+}
