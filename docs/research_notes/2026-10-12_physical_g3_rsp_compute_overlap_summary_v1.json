@@ -1,0 +1,75 @@
+{
+  "actual_N64_generative_decoder_toks_per_second_verified": false,
+  "all_concurrent_faster_than_serial": true,
+  "matched_PI_reads_under_concurrency": true,
+  "median_concurrent_over_serial": 0.527224,
+  "median_concurrent_ticks": 71831,
+  "median_pi_only_ticks": 64664,
+  "median_rsp_only_ticks": 71611,
+  "not_simultaneously_G3_full_group_transfer": true,
+  "notes": "The Q16 RSP compute overlap test is separate from G3 full-group staging, but executes under the same optimized N64 ROM/PI configuration and strict SRAM DONE/CRC/ROM-ID verification.",
+  "oracle_passed": true,
+  "private_only": true,
+  "real_RSP_INT4_GEMV_probed": false,
+  "samples": [
+    {
+      "actual_rSP_vector_transform_ops": 1024,
+      "concurrent_wall_ticks": 71906,
+      "data_match": true,
+      "overlap_saved_ticks": 64480,
+      "pi_only_ticks": 64775,
+      "ratio_concurrent_to_serial": 0.527224,
+      "rsp_only_ticks": 71611,
+      "sample": 0,
+      "serialized_reference_ticks": 136386
+    },
+    {
+      "actual_rSP_vector_transform_ops": 1024,
+      "concurrent_wall_ticks": 72035,
+      "data_match": true,
+      "overlap_saved_ticks": 64268,
+      "pi_only_ticks": 64687,
+      "ratio_concurrent_to_serial": 0.528492,
+      "rsp_only_ticks": 71616,
+      "sample": 1,
+      "serialized_reference_ticks": 136303
+    },
+    {
+      "actual_rSP_vector_transform_ops": 1024,
+      "concurrent_wall_ticks": 71798,
+      "data_match": true,
+      "overlap_saved_ticks": 64123,
+      "pi_only_ticks": 64439,
+      "ratio_concurrent_to_serial": 0.528233,
+      "rsp_only_ticks": 71482,
+      "sample": 2,
+      "serialized_reference_ticks": 135921
+    },
+    {
+      "actual_rSP_vector_transform_ops": 1024,
+      "concurrent_wall_ticks": 71807,
+      "data_match": true,
+      "overlap_saved_ticks": 64420,
+      "pi_only_ticks": 64655,
+      "ratio_concurrent_to_serial": 0.527113,
+      "rsp_only_ticks": 71572,
+      "sample": 3,
+      "serialized_reference_ticks": 136227
+    },
+    {
+      "actual_rSP_vector_transform_ops": 1024,
+      "concurrent_wall_ticks": 71831,
+      "data_match": true,
+      "overlap_saved_ticks": 64465,
+      "pi_only_ticks": 64664,
+      "ratio_concurrent_to_serial": 0.527022,
+      "rsp_only_ticks": 71632,
+      "sample": 4,
+      "serialized_reference_ticks": 136296
+    }
+  ],
+  "samples_count": 5,
+  "schema": "t64-physical-g3-real-rsp-q16-compute-overlap-v1",
+  "simultaneous_workload": "16 KiB optimized PI DMA + 1024 real RSP Q16 vector transforms",
+  "source_capture_sha_verification_report": "docs/research_notes/2026-10-12_physical_g3_pi_rsp_compute_overlap_v1.json"
+}

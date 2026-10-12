@@ -1,0 +1,43 @@
+{
+  "era_warning": "modern Pan Docs markdown wording not individually certified pre-2002",
+  "evaluation_only": true,
+  "fully_independent_web_corpus_proven": false,
+  "heldout_provenance_note": "CC0 Pan Docs local pilot raw bytes SHA-pinned; not deliberately included in declared training mixture. FineWeb near duplicate/source contamination NOT excluded.",
+  "models": [
+    {
+      "checkpoint_sha256": "c9ce0c5737997b10df8d13d8ba2a252a673d8e24c479845ced97798637be5ef7",
+      "gain_1.0": {
+        "by_source": {
+          "pan_oam": {
+            "evaluated_tokens": 2304,
+            "nll": 4.37141,
+            "windows": 18
+          },
+          "pan_palettes": {
+            "evaluated_tokens": 2304,
+            "nll": 4.618063,
+            "windows": 18
+          },
+          "pan_tile_data": {
+            "evaluated_tokens": 1792,
+            "nll": 3.490716,
+            "windows": 14
+          }
+        },
+        "microaverage_nll": 4.213611
+      },
+      "name": "M3_12k",
+      "num_parameters": 91040256,
+      "trained_steps": 12000,
+      "training_tokens": 98304000,
+      "use_engram": false
+    }
+  ],
+  "private_only": true,
+  "release_authorized": false,
+  "schema": "t64-source-family-out-of-training-mixture-validation-v1",
+  "source_lock_sha256": "ee0f28a82405ceb0756b32d998f8a7e43f6b2a44fad1cb5e2b74d6c2ff3b2e1a",
+  "source_text_and_token_ids_redacted": true,
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "training_queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23"
+}

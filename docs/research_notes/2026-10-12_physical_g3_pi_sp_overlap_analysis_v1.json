@@ -1,0 +1,157 @@
+{
+  "RSP_workload": "SP-DMA repeated vector input transfers; NOT full RSP GEMV/decoder compute",
+  "full_decoder_footprint_measured": false,
+  "full_token_generation_rate_measured": false,
+  "same_hardware_G3_and_256KV_passed": true,
+  "samples": [
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 16344,
+      "level": 0,
+      "overlap_saved_ticks": 2821,
+      "pi_bytes": 4096,
+      "pi_only_ticks": 16396,
+      "rsp_sp_dma_bytes": 4096,
+      "sample": 0,
+      "serialized_reference_ticks": 19165,
+      "sp_only_ticks": 2769
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 16255,
+      "level": 0,
+      "overlap_saved_ticks": 2786,
+      "pi_bytes": 4096,
+      "pi_only_ticks": 16306,
+      "rsp_sp_dma_bytes": 4096,
+      "sample": 1,
+      "serialized_reference_ticks": 19041,
+      "sp_only_ticks": 2735
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 16286,
+      "level": 0,
+      "overlap_saved_ticks": 2846,
+      "pi_bytes": 4096,
+      "pi_only_ticks": 16320,
+      "rsp_sp_dma_bytes": 4096,
+      "sample": 2,
+      "serialized_reference_ticks": 19132,
+      "sp_only_ticks": 2812
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 16297,
+      "level": 0,
+      "overlap_saved_ticks": 2864,
+      "pi_bytes": 4096,
+      "pi_only_ticks": 16313,
+      "rsp_sp_dma_bytes": 4096,
+      "sample": 3,
+      "serialized_reference_ticks": 19161,
+      "sp_only_ticks": 2848
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 16291,
+      "level": 0,
+      "overlap_saved_ticks": 2693,
+      "pi_bytes": 4096,
+      "pi_only_ticks": 16322,
+      "rsp_sp_dma_bytes": 4096,
+      "sample": 4,
+      "serialized_reference_ticks": 18984,
+      "sp_only_ticks": 2662
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 64712,
+      "level": 1,
+      "overlap_saved_ticks": 5913,
+      "pi_bytes": 16384,
+      "pi_only_ticks": 64757,
+      "rsp_sp_dma_bytes": 16384,
+      "sample": 0,
+      "serialized_reference_ticks": 70625,
+      "sp_only_ticks": 5868
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 64684,
+      "level": 1,
+      "overlap_saved_ticks": 6046,
+      "pi_bytes": 16384,
+      "pi_only_ticks": 64730,
+      "rsp_sp_dma_bytes": 16384,
+      "sample": 1,
+      "serialized_reference_ticks": 70730,
+      "sp_only_ticks": 6000
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 64693,
+      "level": 1,
+      "overlap_saved_ticks": 5962,
+      "pi_bytes": 16384,
+      "pi_only_ticks": 64724,
+      "rsp_sp_dma_bytes": 16384,
+      "sample": 2,
+      "serialized_reference_ticks": 70655,
+      "sp_only_ticks": 5931
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 64762,
+      "level": 1,
+      "overlap_saved_ticks": 5799,
+      "pi_bytes": 16384,
+      "pi_only_ticks": 64713,
+      "rsp_sp_dma_bytes": 16384,
+      "sample": 3,
+      "serialized_reference_ticks": 70561,
+      "sp_only_ticks": 5848
+    },
+    {
+      "combined_faster_than_serial": true,
+      "combined_ticks": 64504,
+      "level": 1,
+      "overlap_saved_ticks": 5717,
+      "pi_bytes": 16384,
+      "pi_only_ticks": 64547,
+      "rsp_sp_dma_bytes": 16384,
+      "sample": 4,
+      "serialized_reference_ticks": 70221,
+      "sp_only_ticks": 5674
+    }
+  ],
+  "schema": "t64-g3-physical-pi-plus-rsp-spdma-overlap-v1",
+  "simultaneous_SP_DMA_and_PI_physically_verified": true,
+  "source_accepted_capture": "docs/research_notes/2026-10-12_physical_g3_256kv_pi_sp_overlap_v1.json",
+  "summaries": [
+    {
+      "faster_samples": 5,
+      "level": 0,
+      "median_combined_over_serial_ratio": 0.852805,
+      "median_concurrent_ticks": 16291,
+      "median_pi_only_ticks": 16320,
+      "median_saved_ticks": 2821,
+      "median_sp_only_ticks": 2769,
+      "pi_bytes": 4096,
+      "rsp_sp_dma_bytes": 4096,
+      "samples": 5
+    },
+    {
+      "faster_samples": 5,
+      "level": 1,
+      "median_combined_over_serial_ratio": 0.916276,
+      "median_concurrent_ticks": 64693,
+      "median_pi_only_ticks": 64724,
+      "median_saved_ticks": 5913,
+      "median_sp_only_ticks": 5868,
+      "pi_bytes": 16384,
+      "rsp_sp_dma_bytes": 16384,
+      "samples": 5
+    }
+  ]
+}

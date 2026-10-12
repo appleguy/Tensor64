@@ -1,0 +1,61 @@
+{
+  "fully_verified": true,
+  "jobs": [
+    {
+      "checkpoint_sha256_verified": true,
+      "engram_gate_mean": null,
+      "errors": [],
+      "expert_drop_fraction": null,
+      "family": "mac",
+      "fineweb_nll_exploratory": 4.1539,
+      "instruction_nll_contaminated": 2.7401,
+      "name": "study12k_A2_recur3_shared",
+      "params": 15477248,
+      "persona_legacy_score": 34.3,
+      "steps": 12000,
+      "tinystories_nll_contaminated": 2.163,
+      "tokens": 98304000,
+      "training_tokens_per_second": 38763,
+      "verified": true
+    },
+    {
+      "checkpoint_sha256_verified": true,
+      "engram_gate_mean": 0.4079,
+      "errors": [],
+      "expert_drop_fraction": null,
+      "family": "mac",
+      "fineweb_nll_exploratory": 3.8975,
+      "instruction_nll_contaminated": 2.4934,
+      "name": "study12k_E1_engram_shared",
+      "params": 284438016,
+      "persona_legacy_score": 33.7,
+      "steps": 12000,
+      "tinystories_nll_contaminated": 1.9742,
+      "tokens": 98304000,
+      "training_tokens_per_second": 29210,
+      "verified": true
+    },
+    {
+      "checkpoint_sha256_verified": true,
+      "engram_gate_mean": null,
+      "errors": [],
+      "expert_drop_fraction": 0.0058,
+      "family": "mac",
+      "fineweb_nll_exploratory": 3.731,
+      "instruction_nll_contaminated": 2.3309,
+      "name": "study12k_M3_moe_top2_routetied",
+      "params": 91040256,
+      "persona_legacy_score": 33.2,
+      "steps": 12000,
+      "tinystories_nll_contaminated": 1.842,
+      "tokens": 98304000,
+      "training_tokens_per_second": 13578,
+      "verified": true
+    }
+  ],
+  "legacy_contaminated_validation_not_gold": true,
+  "matched_budget_tokens": 98304000,
+  "private_only": true,
+  "schema": "t64-mac-matched12k-independent-checkpoint-hash-v1",
+  "weights_exported": false
+}
