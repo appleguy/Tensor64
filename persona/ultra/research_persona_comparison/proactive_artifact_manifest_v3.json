@@ -1,0 +1,93 @@
+{
+  "schema": "t64-ultra-proactive-experiment-manifest-v3",
+  "date": "2026-10-12",
+  "status": "PACKS_PREPARED_NO_MODEL_GENERATION",
+  "canonical_default": "Controller Cutie B UNCHANGED",
+  "authored_evaluation_dialogues": 12,
+  "prepared_requests_per_seed": 828,
+  "actual_model_generations": 0,
+  "independent_human_ratings": 0,
+  "actual_physical_n64_latency_samples": 0,
+  "private_request_directory": "/Volumes/NVM/Tensor64-Private/working/t64q1/persona_comparison_v3",
+  "request_stage_hashes": {
+    "sanity": {
+      "request_count": 72,
+      "sha256": "72c76e0039a47875255b1ad7239b47689274fccfaa9ce63678e1576f68787e9b"
+    },
+    "factorial": {
+      "request_count": 576,
+      "sha256": "e012f5aee862842c222c5681b65c902976eb2fe950e26f1cf302226f8658565c"
+    },
+    "compact": {
+      "request_count": 72,
+      "sha256": "280aafa75d2422f9b5cbf7105d8bbfcdfcc7a1fe9c82d799563d0df7203840ba"
+    },
+    "multiturn": {
+      "request_count": 108,
+      "sha256": "8f4545e239bcc0cba50bd8b9c2b2cbfe8b1315a19299f56716a775faa84b0e07"
+    }
+  },
+  "workload_admission": "NOT_GRANTED",
+  "files": [
+    {
+      "path": "proactive_multiturn_v3.json",
+      "bytes": 13489,
+      "sha256": "32a76eceba4b2de7378ab9e7062c90175fd5e653dcc0e95279cd2c573d5cb87f"
+    },
+    {
+      "path": "build_proactive_requests_v3.py",
+      "bytes": 9387,
+      "sha256": "b8f4d98332b35a11fabd89476c510d02fc490f670e968ecf24bb062df256b476"
+    },
+    {
+      "path": "build_blind_rater_pack_v3.py",
+      "bytes": 5764,
+      "sha256": "f84d30fcc42ae898b6447b8e1dc6dc3f82d8817e6a1648129a63bc666bd2e79e"
+    },
+    {
+      "path": "run_admitted_inference_v3.py",
+      "bytes": 6817,
+      "sha256": "0dfdafe66d9c77412e05f04328e433eca47dbfff50d9fb437b21cb55568753ed"
+    },
+    {
+      "path": "test_proactive_request_pack_v3.py",
+      "bytes": 6237,
+      "sha256": "1600aacf63b5b6463d3f843ba3c14d62b0cc98a311a776316a853c03aed6005d"
+    },
+    {
+      "path": "test_inference_admission_v3.py",
+      "bytes": 2685,
+      "sha256": "80184665e15d4a6578df8a60d5115a7c1ce4d26de27fe4f8f6d525f254000da3"
+    },
+    {
+      "path": "inference_lease_template_v3.json",
+      "bytes": 801,
+      "sha256": "c30e1df52a19e6ffa9112da84344b26d930f87950241a5f01503b6e804df3cc4"
+    },
+    {
+      "path": "proactive_v3_runbook.md",
+      "bytes": 5699,
+      "sha256": "443ded8a33dd399c63dce55301b28dda598002b4f549ca7e96f497418cd23827"
+    },
+    {
+      "path": "sanity_request_manifest_v3.json",
+      "bytes": 596,
+      "sha256": "0c2e2f2f7bfadec1eeed92278b363d48d77b3b25ea32f7bc3eb9b24c6b96505c"
+    },
+    {
+      "path": "factorial_request_manifest_v3.json",
+      "bytes": 591,
+      "sha256": "23afbaed6e9ce440e0c620ce9803c0e89b6f21ccedb8425fb7d93c7226f72266"
+    },
+    {
+      "path": "compact_request_manifest_v3.json",
+      "bytes": 596,
+      "sha256": "c5d640dba53a5d5ed311b9c6a846fd0759547ef45e6fee32b800bea821ced5a6"
+    },
+    {
+      "path": "multiturn_request_manifest_v3.json",
+      "bytes": 601,
+      "sha256": "2f175db025de74615fa382949d702e12f9a713a0d3fc4f976582eb72d8f66afe"
+    }
+  ]
+}

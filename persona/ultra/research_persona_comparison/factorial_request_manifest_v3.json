@@ -1,0 +1,25 @@
+{
+  "schema": "t64-proactive-request-pack-manifest-v3",
+  "status": "CPU_PREPARED_ONLY_NO_MODEL_GENERATION",
+  "stage": "factorial",
+  "seed": 641102,
+  "request_count": 576,
+  "arm_ids": [
+    "U1",
+    "U2",
+    "U3",
+    "U4",
+    "U5",
+    "U6",
+    "U7",
+    "U8"
+  ],
+  "distinct_source_prompts": 8,
+  "eligible_requests": 576,
+  "noneligible_requests": 0,
+  "max_new_tokens": 48,
+  "payload_sha256": "e012f5aee862842c222c5681b65c902976eb2fe950e26f1cf302226f8658565c",
+  "all_external_services_uncontacted": true,
+  "source_frozen_evals": "not accessed",
+  "model_response_count": 0
+}

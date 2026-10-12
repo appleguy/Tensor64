@@ -1,0 +1,14 @@
+{
+  "schema": "t64-local-inference-lease-template-v3",
+  "status": "NOT_ADMITTED",
+  "lease_owner": null,
+  "machine": null,
+  "model_id": null,
+  "checkpoint_sha256": null,
+  "lease_expires_utc": null,
+  "workloads_checked_utc": null,
+  "endpoint_url": null,
+  "max_requests": 1,
+  "preserve_existing_agents": true,
+  "notes": "This is deliberately inert. Check current host GPU/MPS/CUDA load, server queue, dedicated run ownership and all model identities before setting EXPLICIT_IDLE_LEASE_GRANTED. Keep this template unchanged; create a new private time-limited lease record outside Git. The runner requires literal 127.0.0.1, one existing endpoint, no model loading or reload, and accepts at most 72 sequential requests. Do not advertise raw output as scored until independent blinded rating."
+}
