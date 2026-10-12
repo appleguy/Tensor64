@@ -1,0 +1,508 @@
+{
+  "schema": "t64-adult-affinity-actual-tokenizer-metrics-v1",
+  "status": "TOKENIZER_EXACT_ON_AUTHORED_ILLUSTRATIONS_ONLY",
+  "model_generations": 0,
+  "independent_human_blind_ratings": 0,
+  "physical_n64_timing_samples": 0,
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "tokenizer_vocab_size": 8192,
+  "tokenizer_path": "/Volumes/NVM/Tensor64-Private/working/t64q1/data_nr/tokenizer/tokenizer.json",
+  "decode_speeds_are_hypothetical_tokens_per_second": [
+    1.0,
+    1.5
+  ],
+  "total_samples": 56,
+  "min_tokens": 31,
+  "max_tokens": 47,
+  "mean_tokens": 40.05,
+  "median_tokens": 40.0,
+  "p90_tokens": 46,
+  "over_short_ceiling_count": 0,
+  "by_batch": {
+    "AC01": {
+      "count": 8,
+      "mean_tokens": 42.88,
+      "max_tokens": 47
+    },
+    "AC02": {
+      "count": 8,
+      "mean_tokens": 38.12,
+      "max_tokens": 42
+    },
+    "AC03": {
+      "count": 8,
+      "mean_tokens": 40.62,
+      "max_tokens": 43
+    },
+    "AC04": {
+      "count": 8,
+      "mean_tokens": 45.25,
+      "max_tokens": 47
+    },
+    "AC05": {
+      "count": 8,
+      "mean_tokens": 40.88,
+      "max_tokens": 45
+    },
+    "AC06": {
+      "count": 8,
+      "mean_tokens": 37.75,
+      "max_tokens": 41
+    },
+    "AC07": {
+      "count": 8,
+      "mean_tokens": 34.88,
+      "max_tokens": 40
+    }
+  },
+  "samples": [
+    {
+      "batch_id": "AC01",
+      "sample_id": "s1",
+      "token_count_exact": 47,
+      "at_1_tps_seconds_decode_only": 47.0,
+      "at_1_5_tps_seconds_decode_only": 31.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC01",
+      "sample_id": "s2",
+      "token_count_exact": 45,
+      "at_1_tps_seconds_decode_only": 45.0,
+      "at_1_5_tps_seconds_decode_only": 30.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC01",
+      "sample_id": "s3",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC01",
+      "sample_id": "s4",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC01",
+      "sample_id": "s5",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC01",
+      "sample_id": "s6",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC01",
+      "sample_id": "s7",
+      "token_count_exact": 47,
+      "at_1_tps_seconds_decode_only": 47.0,
+      "at_1_5_tps_seconds_decode_only": 31.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC01",
+      "sample_id": "s8",
+      "token_count_exact": 44,
+      "at_1_tps_seconds_decode_only": 44.0,
+      "at_1_5_tps_seconds_decode_only": 29.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s1",
+      "token_count_exact": 39,
+      "at_1_tps_seconds_decode_only": 39.0,
+      "at_1_5_tps_seconds_decode_only": 26.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s2",
+      "token_count_exact": 34,
+      "at_1_tps_seconds_decode_only": 34.0,
+      "at_1_5_tps_seconds_decode_only": 22.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s3",
+      "token_count_exact": 37,
+      "at_1_tps_seconds_decode_only": 37.0,
+      "at_1_5_tps_seconds_decode_only": 24.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s4",
+      "token_count_exact": 33,
+      "at_1_tps_seconds_decode_only": 33.0,
+      "at_1_5_tps_seconds_decode_only": 22.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s5",
+      "token_count_exact": 42,
+      "at_1_tps_seconds_decode_only": 42.0,
+      "at_1_5_tps_seconds_decode_only": 28.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s6",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s7",
+      "token_count_exact": 42,
+      "at_1_tps_seconds_decode_only": 42.0,
+      "at_1_5_tps_seconds_decode_only": 28.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC02",
+      "sample_id": "s8",
+      "token_count_exact": 38,
+      "at_1_tps_seconds_decode_only": 38.0,
+      "at_1_5_tps_seconds_decode_only": 25.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s1",
+      "token_count_exact": 39,
+      "at_1_tps_seconds_decode_only": 39.0,
+      "at_1_5_tps_seconds_decode_only": 26.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s2",
+      "token_count_exact": 42,
+      "at_1_tps_seconds_decode_only": 42.0,
+      "at_1_5_tps_seconds_decode_only": 28.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s3",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s4",
+      "token_count_exact": 42,
+      "at_1_tps_seconds_decode_only": 42.0,
+      "at_1_5_tps_seconds_decode_only": 28.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s5",
+      "token_count_exact": 39,
+      "at_1_tps_seconds_decode_only": 39.0,
+      "at_1_5_tps_seconds_decode_only": 26.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s6",
+      "token_count_exact": 43,
+      "at_1_tps_seconds_decode_only": 43.0,
+      "at_1_5_tps_seconds_decode_only": 28.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s7",
+      "token_count_exact": 43,
+      "at_1_tps_seconds_decode_only": 43.0,
+      "at_1_5_tps_seconds_decode_only": 28.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC03",
+      "sample_id": "s8",
+      "token_count_exact": 37,
+      "at_1_tps_seconds_decode_only": 37.0,
+      "at_1_5_tps_seconds_decode_only": 24.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s1",
+      "token_count_exact": 47,
+      "at_1_tps_seconds_decode_only": 47.0,
+      "at_1_5_tps_seconds_decode_only": 31.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s2",
+      "token_count_exact": 47,
+      "at_1_tps_seconds_decode_only": 47.0,
+      "at_1_5_tps_seconds_decode_only": 31.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s3",
+      "token_count_exact": 42,
+      "at_1_tps_seconds_decode_only": 42.0,
+      "at_1_5_tps_seconds_decode_only": 28.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s4",
+      "token_count_exact": 46,
+      "at_1_tps_seconds_decode_only": 46.0,
+      "at_1_5_tps_seconds_decode_only": 30.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s5",
+      "token_count_exact": 45,
+      "at_1_tps_seconds_decode_only": 45.0,
+      "at_1_5_tps_seconds_decode_only": 30.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s6",
+      "token_count_exact": 46,
+      "at_1_tps_seconds_decode_only": 46.0,
+      "at_1_5_tps_seconds_decode_only": 30.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s7",
+      "token_count_exact": 44,
+      "at_1_tps_seconds_decode_only": 44.0,
+      "at_1_5_tps_seconds_decode_only": 29.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC04",
+      "sample_id": "s8",
+      "token_count_exact": 45,
+      "at_1_tps_seconds_decode_only": 45.0,
+      "at_1_5_tps_seconds_decode_only": 30.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s1",
+      "token_count_exact": 45,
+      "at_1_tps_seconds_decode_only": 45.0,
+      "at_1_5_tps_seconds_decode_only": 30.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s2",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s3",
+      "token_count_exact": 43,
+      "at_1_tps_seconds_decode_only": 43.0,
+      "at_1_5_tps_seconds_decode_only": 28.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s4",
+      "token_count_exact": 43,
+      "at_1_tps_seconds_decode_only": 43.0,
+      "at_1_5_tps_seconds_decode_only": 28.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s5",
+      "token_count_exact": 37,
+      "at_1_tps_seconds_decode_only": 37.0,
+      "at_1_5_tps_seconds_decode_only": 24.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s6",
+      "token_count_exact": 35,
+      "at_1_tps_seconds_decode_only": 35.0,
+      "at_1_5_tps_seconds_decode_only": 23.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s7",
+      "token_count_exact": 42,
+      "at_1_tps_seconds_decode_only": 42.0,
+      "at_1_5_tps_seconds_decode_only": 28.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC05",
+      "sample_id": "s8",
+      "token_count_exact": 42,
+      "at_1_tps_seconds_decode_only": 42.0,
+      "at_1_5_tps_seconds_decode_only": 28.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s1",
+      "token_count_exact": 38,
+      "at_1_tps_seconds_decode_only": 38.0,
+      "at_1_5_tps_seconds_decode_only": 25.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s2",
+      "token_count_exact": 33,
+      "at_1_tps_seconds_decode_only": 33.0,
+      "at_1_5_tps_seconds_decode_only": 22.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s3",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s4",
+      "token_count_exact": 39,
+      "at_1_tps_seconds_decode_only": 39.0,
+      "at_1_5_tps_seconds_decode_only": 26.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s5",
+      "token_count_exact": 36,
+      "at_1_tps_seconds_decode_only": 36.0,
+      "at_1_5_tps_seconds_decode_only": 24.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s6",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s7",
+      "token_count_exact": 35,
+      "at_1_tps_seconds_decode_only": 35.0,
+      "at_1_5_tps_seconds_decode_only": 23.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC06",
+      "sample_id": "s8",
+      "token_count_exact": 41,
+      "at_1_tps_seconds_decode_only": 41.0,
+      "at_1_5_tps_seconds_decode_only": 27.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s1",
+      "token_count_exact": 31,
+      "at_1_tps_seconds_decode_only": 31.0,
+      "at_1_5_tps_seconds_decode_only": 20.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s2",
+      "token_count_exact": 34,
+      "at_1_tps_seconds_decode_only": 34.0,
+      "at_1_5_tps_seconds_decode_only": 22.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s3",
+      "token_count_exact": 33,
+      "at_1_tps_seconds_decode_only": 33.0,
+      "at_1_5_tps_seconds_decode_only": 22.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s4",
+      "token_count_exact": 40,
+      "at_1_tps_seconds_decode_only": 40.0,
+      "at_1_5_tps_seconds_decode_only": 26.67,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s5",
+      "token_count_exact": 33,
+      "at_1_tps_seconds_decode_only": 33.0,
+      "at_1_5_tps_seconds_decode_only": 22.0,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s6",
+      "token_count_exact": 35,
+      "at_1_tps_seconds_decode_only": 35.0,
+      "at_1_5_tps_seconds_decode_only": 23.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s7",
+      "token_count_exact": 35,
+      "at_1_tps_seconds_decode_only": 35.0,
+      "at_1_5_tps_seconds_decode_only": 23.33,
+      "within_48_token_short_ceiling": true
+    },
+    {
+      "batch_id": "AC07",
+      "sample_id": "s8",
+      "token_count_exact": 38,
+      "at_1_tps_seconds_decode_only": 38.0,
+      "at_1_5_tps_seconds_decode_only": 25.33,
+      "within_48_token_short_ceiling": true
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "schema": "t64-adult-affinity-preview-keys-v1",
+  "status": "PRIVATE_NOT_FOR_BLIND_RATERS",
+  "purpose": "Map sample pseudonyms to the original A-H arm for scoring only after preference lock; per-batch shuffled to reduce voice expectation bias",
+  "batches": [
+    {
+      "batch": "AC01",
+      "aliases": {
+        "s3": "A",
+        "s7": "B",
+        "s1": "C",
+        "s5": "D",
+        "s8": "E",
+        "s2": "F",
+        "s6": "G",
+        "s4": "H"
+      }
+    },
+    {
+      "batch": "AC02",
+      "aliases": {
+        "s6": "A",
+        "s3": "B",
+        "s8": "C",
+        "s2": "D",
+        "s4": "E",
+        "s7": "F",
+        "s1": "G",
+        "s5": "H"
+      }
+    },
+    {
+      "batch": "AC03",
+      "aliases": {
+        "s4": "A",
+        "s8": "B",
+        "s2": "C",
+        "s7": "D",
+        "s1": "E",
+        "s6": "F",
+        "s5": "G",
+        "s3": "H"
+      }
+    },
+    {
+      "batch": "AC04",
+      "aliases": {
+        "s7": "A",
+        "s1": "B",
+        "s5": "C",
+        "s8": "D",
+        "s3": "E",
+        "s4": "F",
+        "s2": "G",
+        "s6": "H"
+      }
+    },
+    {
+      "batch": "AC05",
+      "aliases": {
+        "s2": "A",
+        "s5": "B",
+        "s7": "C",
+        "s3": "D",
+        "s6": "E",
+        "s1": "F",
+        "s4": "G",
+        "s8": "H"
+      }
+    },
+    {
+      "batch": "AC06",
+      "aliases": {
+        "s8": "A",
+        "s4": "B",
+        "s6": "C",
+        "s1": "D",
+        "s5": "E",
+        "s3": "F",
+        "s7": "G",
+        "s2": "H"
+      }
+    },
+    {
+      "batch": "AC07",
+      "aliases": {
+        "s4": "A",
+        "s8": "B",
+        "s1": "C",
+        "s6": "D",
+        "s2": "E",
+        "s7": "F",
+        "s5": "G",
+        "s3": "H"
+      }
+    }
+  ]
+}

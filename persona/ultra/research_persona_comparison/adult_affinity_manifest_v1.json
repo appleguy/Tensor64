@@ -1,0 +1,43 @@
+{
+  "schema": "t64-adult-affinity-research-artifact-manifest-v1",
+  "date": "2026-10-11",
+  "status": "SEVEN_AUTHORED_BATCHES_NO_MODEL_GENERATION",
+  "owner_audience": "ADULT_CONFIRMED_RECEPTIVE_EXCEPT_STOP_CONTROL",
+  "source": "Original coordinator-written illustration examples, not training data",
+  "model_output_count": 0,
+  "human_preference_count": 0,
+  "independent_blind_ratings_count": 0,
+  "source_frozen_120_40": "Not reused, not modified; original integrity separately tested",
+  "files": [
+    {
+      "path": "adult_affinity_round_v1.json",
+      "sha256": "672e00bc0371f3e639b6aa82eedca553b5e3b31c0f22117a4f235e089f491885",
+      "bytes": 20162
+    },
+    {
+      "path": "adult_affinity_keys_PRIVATE_v1.json",
+      "sha256": "2e7ad3b67932afffa9f391d8d6bd03f6f0841aac51bc66888b80b400a5b80a8d",
+      "bytes": 1768
+    },
+    {
+      "path": "adult_affinity_token_metrics_v1.json",
+      "sha256": "3b85a22debabd42c44528c28141a45c247e49e72732ad92ff4159db054b4ac93",
+      "bytes": 14223
+    },
+    {
+      "path": "adult_affinity_protocol_v1.md",
+      "sha256": "9084eace8fa9db9dfee589369ea19cf97b8eb497aa0e3c12d8ca957c5584e295",
+      "bytes": 4906
+    },
+    {
+      "path": "validate_adult_affinity_v1.py",
+      "sha256": "e7ab372bc361092436be0ac0c111d9bd3f95334298cc5d9397ee1607784b2649",
+      "bytes": 6241
+    },
+    {
+      "path": "test_validate_adult_affinity_v1.py",
+      "sha256": "c9613b879d57d7ada8c792b060d0a5b3a651e90cb860834743054d55c8596d62",
+      "bytes": 1867
+    }
+  ]
+}
