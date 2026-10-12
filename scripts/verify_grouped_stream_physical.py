@@ -80,7 +80,7 @@ def as_uint(d:dict[str,str],key:str)->int:
     if value<0 or value>(1<<64)-1:raise ValueError("integer field out of bounds")
     return value
 
-def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False,required_rsp_compute:bool=False,required_full_int4:bool=False)->dict:
+def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False,required_rsp_compute:bool=False,required_full_int4:bool=False,required_heap_samples:bool=False)->dict:
     rows=payload.splitlines()
     if rows.count("META,rom_build_id="+build_id)!=1:
         raise ValueError("ROM/guest unique build-ID association mismatch")
@@ -219,6 +219,28 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
             seen.add(sample)
     elif any(r.startswith("T64BENCH,G3_INT4_PI,") for r in rows):
         raise ValueError("unrequested full INT4 overlap records")
+    sampled_heap=None
+    if required_heap_samples:
+        points=exactly(rows,"T64BENCH,G3_HEAP,",4)
+        wanted={"startup_before_buffers","full_256kv_prefetch_and_group_alive",
+                "int4_fixture_and_rsp_block_alive","int4_pipeline_complete_before_release"}
+        observed={p["stage"] for p in points}
+        if observed!=wanted:
+            raise ValueError("physical heap sample checkpoint set incomplete")
+        for p in points:
+            total=as_uint(p,"heap_total_bytes")
+            used=as_uint(p,"heap_used_bytes")
+            rem=as_uint(p,"heap_remaining_bytes")
+            if (used>total or used+rem!=total or
+                as_uint(p,"malloc_inuse_bytes")>as_uint(p,"malloc_arena_bytes") or
+                p.get("decoder_live_peak_instrumented")!="0"):
+                raise ValueError("physical heap sample out of bounds")
+        sampled_heap={"observed_peak_used_bytes":max(as_uint(p,"heap_used_bytes") for p in points),
+                      "observed_min_remaining_bytes":min(as_uint(p,"heap_remaining_bytes") for p in points),
+                      "heap_total_bytes_at_last_sample":as_uint(points[-1],"heap_total_bytes"),
+                      "actual_complete_decoder_peak_verified":False}
+    elif any(row.startswith("T64BENCH,G3_HEAP,") for row in rows):
+        raise ValueError("unexpected heap sample in non-heap-audited ROM")
     group_rows=exactly(rows,"T64BENCH,GROUP_STREAM_GROUP,",GROUPS)
     group_seen=set()
     ticks=0
@@ -289,6 +311,7 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
         "separate_physical_pi_sp_dma_contention_verified":required_pi_sp,
         "real_q16_rsp_vector_compute_concurrent_with_PI_verified":required_rsp_compute,
         "production_INT4_RSP_kernel_concurrent_with_full_group_PI_verified":required_full_int4,
+        "physical_256kv_sampled_heap":sampled_heap,
         "full_decoder_runtime_fit_verified":False,
         "physical_cpu_rsp_inference_verified":False,
         "native_generated_tokens_per_second_verified":False,
@@ -312,7 +335,8 @@ def verify(rom:Path,sram:Path,manifest:Path)->dict:
                           required_memory256=meta.get("grouped_memory256_test") is True,
                           required_pi_sp=meta.get("grouped_pi_sp_concurrent_test") is True,
                           required_rsp_compute=meta.get("grouped_rsp_compute_pi_test") is True,
-                          required_full_int4=meta.get("grouped_full_int4_pi_test") is True)
+                          required_full_int4=meta.get("grouped_full_int4_pi_test") is True,
+                          required_heap_samples=meta.get("physical_heap_samples_required") is True)
     return {
         "schema":"t64-strict-g3-physical-pi-acceptance-v1",
         "status":"accepted_strict_local_schema",

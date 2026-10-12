@@ -96,6 +96,10 @@ class StrictAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"requires 256 hot KV"):
             verify_events("\n".join(synthetic_lines())+"\n",BUILD_ID,CLOCK_HZ,
                           required_full_int4=True)
+    def test_physical_heap_sampling_requires_all_four_checkpoints(self):
+        with self.assertRaisesRegex(ValueError,"exactly 4 records"):
+            verify_events("\n".join(synthetic_lines())+"\n",BUILD_ID,CLOCK_HZ,
+                          required_heap_samples=True)
     def test_requested_optimized_pi_must_be_proven(self):
         with self.assertRaisesRegex(ValueError,"DOM1 registers differ"):
             verify_events("\n".join(synthetic_lines())+"\n",BUILD_ID,CLOCK_HZ,expected_pi_profile="5/7/15/1")

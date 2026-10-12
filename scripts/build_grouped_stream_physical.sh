@@ -82,6 +82,7 @@ out={
     "grouped_pi_sp_concurrent_test":sys.argv[7]=="1",
     "grouped_rsp_compute_pi_test":sys.argv[8]=="1",
     "grouped_full_int4_pi_test":sys.argv[9]=="1",
+    "physical_heap_samples_required":sys.argv[9]=="1",
     "requested_pi_dom1_profile":"5/7/15/1",
     "single_variable_vs_first_control":"pi_dom1_configuration_only",
     "cpu_rsp_inference_and_real_weights_included":False,

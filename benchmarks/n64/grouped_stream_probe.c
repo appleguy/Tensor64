@@ -39,6 +39,22 @@
 #define GSP_RESIDENT_META_BYTES 28672u /* modeled resident norm/router metadata */
 #define GSP_ACTIVATION_BYTES 65536u /* scratch proxy, not measured production high-water */
 #define GSP_TIMEOUT_TICKS ((uint32_t)TICKS_PER_SECOND)
+#if T64_GROUPED_I4_PI
+static void gsp_heap_sample(const char *stage)
+{
+    heap_stats_t heap;
+    sys_get_heap_stats(&heap);
+    struct mallinfo chunks=mallinfo();
+    t64_hwtelemetry_logf(
+        "T64BENCH,G3_HEAP,stage=%s,heap_total_bytes=%d,heap_used_bytes=%d,"
+        "heap_remaining_bytes=%d,malloc_arena_bytes=%u,"
+        "malloc_inuse_bytes=%u,malloc_free_bytes=%u,"
+        "decoder_live_peak_instrumented=0\n",
+        stage,heap.total,heap.used,heap.total-heap.used,
+        (unsigned)chunks.arena,(unsigned)chunks.uordblks,
+        (unsigned)chunks.fordblks);
+}
+#endif
 #define GSP_DRAM (*(volatile uint32_t *)UINT32_C(0xA4600000))
 #define GSP_CART (*(volatile uint32_t *)UINT32_C(0xA4600004))
 #define GSP_LEN  (*(volatile uint32_t *)UINT32_C(0xA460000C))
@@ -118,6 +134,7 @@ static bool gsp_int4_concurrent(uint32_t group_cart,
         t64_hwtelemetry_logf("STATUS,g3_int4_pi,failed_rsp_block\n");
         return false;
     }
+    gsp_heap_sample("int4_fixture_and_rsp_block_alive");
     bool ok=true;
     for(uint32_t sample=0;sample<GSP_I4_SAMPLES && ok;sample++) {
         /* Solo RSP, PI and concurrent runs have identical math/PI bytes. */
@@ -178,6 +195,7 @@ static bool gsp_int4_concurrent(uint32_t group_cart,
             pi_sig,overlap_sig,output_sig,concurrent_output_sig,
             integrity?1u:0u,ok?"passed":"failed");
     }
+    gsp_heap_sample("int4_pipeline_complete_before_release");
     rspq_block_free(block);
     free_uncached(weights);free_uncached(activation);free_uncached(output);
     t64_hwtelemetry_logf("STATUS,g3_int4_pi,%s\n",ok?"passed":"failed");
@@ -203,6 +221,9 @@ bool t64_grouped_stream_probe_run(bool expanded)
         return false;
     }
 
+#if T64_GROUPED_I4_PI
+    gsp_heap_sample("startup_before_buffers");
+#endif
     /* Prove one full streamed group and two readback slabs can coexist.
      * This is NOT the complete decoder RAM footprint or full prefetch queue. */
     uint8_t *group=(uint8_t *)malloc_uncached(GSP_GROUP_BYTES+32u);
@@ -254,6 +275,9 @@ bool t64_grouped_stream_probe_run(bool expanded)
         return false;
     }
 
+#if T64_GROUPED_I4_PI
+    gsp_heap_sample("full_256kv_prefetch_and_group_alive");
+#endif
     uint64_t total_ticks=0;
     uint64_t total_bytes=0;
     uint32_t full_sig=UINT32_C(2166136261);
