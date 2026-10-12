@@ -1,0 +1,82 @@
+{
+  "errors": [],
+  "input_binding_valid": true,
+  "launch_authorized": false,
+  "schema": "t64-kv-source-rights-audit-v1",
+  "source_count": 4,
+  "training_rights_ready": false,
+  "unresolved": [
+    {
+      "missing": [
+        "chain_of_title_review",
+        "license_compatibility_review",
+        "pii_and_takedown_review",
+        "split_integrity_review",
+        "attribution_implementation",
+        "dataset_revision_at_acquisition",
+        "raw_artifact_ids_and_sha256",
+        "per_record_provenance_manifest",
+        "identifiable independent reviewer/timestamp",
+        "training_use_authorized"
+      ],
+      "source_id": "fineweb"
+    },
+    {
+      "missing": [
+        "chain_of_title_review",
+        "license_compatibility_review",
+        "pii_and_takedown_review",
+        "split_integrity_review",
+        "attribution_implementation",
+        "dataset_revision_at_acquisition",
+        "raw_artifact_ids_and_sha256",
+        "per_record_provenance_manifest",
+        "identifiable independent reviewer/timestamp",
+        "training_use_authorized"
+      ],
+      "source_id": "tinystories"
+    },
+    {
+      "missing": [
+        "chain_of_title_review",
+        "license_compatibility_review",
+        "pii_and_takedown_review",
+        "split_integrity_review",
+        "attribution_implementation",
+        "dataset_revision_at_acquisition",
+        "raw_artifact_ids_and_sha256",
+        "per_record_provenance_manifest",
+        "identifiable independent reviewer/timestamp",
+        "training_use_authorized"
+      ],
+      "source_id": "instruct"
+    },
+    {
+      "missing": [
+        "chain_of_title_review",
+        "license_compatibility_review",
+        "pii_and_takedown_review",
+        "split_integrity_review",
+        "attribution_implementation",
+        "dataset_revision_at_acquisition",
+        "raw_artifact_ids_and_sha256",
+        "per_record_provenance_manifest",
+        "identifiable independent reviewer/timestamp",
+        "training_use_authorized"
+      ],
+      "source_id": "retro_synthetic"
+    },
+    {
+      "missing": [
+        "owner_training_approval"
+      ],
+      "source_id": "owner_prelaunch"
+    },
+    {
+      "missing": [
+        "review_state"
+      ],
+      "source_id": "ledger_state"
+    }
+  ]
+}

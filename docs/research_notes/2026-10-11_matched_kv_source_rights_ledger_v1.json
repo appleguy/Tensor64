@@ -1,0 +1,168 @@
+{
+  "owner_training_approval": false,
+  "purpose": "training source admissibility research; does not confer authorization",
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "review_state": "BLOCKED_PENDING_INDEPENDENT_RIGHTS_REVIEW",
+  "schema": "t64-kv-source-rights-ledger-v1",
+  "source_records": [
+    {
+      "attribution_implementation": "PENDING",
+      "card_text_license": "ODC-By v1.0; Common Crawl terms apply",
+      "chain_of_title_review": "PENDING",
+      "config": "sample-10BT",
+      "dataset": "HuggingFaceFW/fineweb-edu",
+      "dataset_card": "https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu",
+      "dataset_revision_at_acquisition": null,
+      "human_review_timestamp": null,
+      "human_rights_reviewer": null,
+      "issues": [
+        "underlying web-page copyright/Terms of Use not adjudicated",
+        "source URLs, original crawl revisions and record-level attribution not retained",
+        "document-level dedup, safety, takedown and PII checks not proven"
+      ],
+      "license_compatibility_review": "PENDING",
+      "lineage": "tokenizer_data.py train stream skips first 60000 source records; validation skips first 50000 and stops on token target",
+      "metadata_license": "odc-by",
+      "per_record_provenance_manifest": null,
+      "pii_and_takedown_review": "PENDING",
+      "pinned_binary_artifacts": {
+        "train_fineweb.bin": {
+          "bytes": 276422632,
+          "sha256": "407dd6f9c3d0c986e1360ab712c48d12415a51b864b6aae56de48434880a7d5b"
+        },
+        "val_fineweb.bin": {
+          "bytes": 2456736,
+          "sha256": "498e5b3c5d99d5afe766a5cee5e5afa4a8bcfc752c71a0451989e10da2b6cfbb"
+        }
+      },
+      "raw_artifact_ids_and_sha256": [],
+      "source_id": "fineweb",
+      "split_integrity_review": "PENDING",
+      "training_files": [
+        "train_fineweb.bin"
+      ],
+      "training_use_authorized": false,
+      "validation_files": [
+        "val_fineweb.bin"
+      ]
+    },
+    {
+      "attribution_implementation": "PENDING",
+      "card_text_license": "not independently established by this audit",
+      "chain_of_title_review": "PENDING",
+      "config": "default",
+      "dataset": "roneneldan/TinyStories",
+      "dataset_card": "https://huggingface.co/datasets/roneneldan/TinyStories",
+      "dataset_revision_at_acquisition": null,
+      "human_review_timestamp": null,
+      "human_rights_reviewer": null,
+      "issues": [
+        "dataset commit/content revision not pinned at acquisition",
+        "data licensing and synthetic-origin permissions not independently signed off",
+        "record-level provenance, safety, PII and near-duplicate split audit absent"
+      ],
+      "license_compatibility_review": "PENDING",
+      "lineage": "tokenizer_data.py train split skips first 30000 stories, validation uses HF validation split",
+      "metadata_license": "cdla-sharing-1.0",
+      "per_record_provenance_manifest": null,
+      "pii_and_takedown_review": "PENDING",
+      "pinned_binary_artifacts": {
+        "train_tinystories.bin": {
+          "bytes": 175104904,
+          "sha256": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c"
+        },
+        "val_tinystories.bin": {
+          "bytes": 406860,
+          "sha256": "d0e8f7429474b845d2bfb1c0def672df3eb8df23c5ce8601d80f84db17f05bf3"
+        }
+      },
+      "raw_artifact_ids_and_sha256": [],
+      "source_id": "tinystories",
+      "split_integrity_review": "PENDING",
+      "training_files": [
+        "train_tinystories.bin"
+      ],
+      "training_use_authorized": false,
+      "validation_files": [
+        "val_tinystories.bin"
+      ]
+    },
+    {
+      "attribution_implementation": "PENDING",
+      "card_text_license": "CC BY-NC 4.0",
+      "chain_of_title_review": "PENDING",
+      "config": "default",
+      "dataset": "yahma/alpaca-cleaned",
+      "dataset_card": "https://huggingface.co/datasets/yahma/alpaca-cleaned",
+      "dataset_revision_at_acquisition": null,
+      "human_review_timestamp": null,
+      "human_rights_reviewer": null,
+      "issues": [
+        "MAJOR: metadata CC BY 4.0 conflicts with explicit card-body CC BY-NC 4.0",
+        "model-generated source lineage/usage restrictions and original contributor permissions unresolved",
+        "HF sampled PII scan reports potentially identifying emails in 0.1 percent of rows",
+        "source revision and per-example filtered row IDs not pinned; train corpus cycles source entries"
+      ],
+      "license_compatibility_review": "PENDING",
+      "lineage": "build_filtered_instruct.py: 45000 train rows and remaining val rows, filtering refusal patterns; cycles retained train entries to target size",
+      "metadata_license": "cc-by-4.0",
+      "per_record_provenance_manifest": null,
+      "pii_and_takedown_review": "PENDING",
+      "pinned_binary_artifacts": {
+        "train_instruct.bin": {
+          "bytes": 50202088,
+          "sha256": "b3eb0e4a8b1373c6dac70f74ec9b1239e82c9fb7c35cd98ac2f2d2d4f3472c3a"
+        },
+        "val_instruct.bin": {
+          "bytes": 2545210,
+          "sha256": "9d39a44a61764c58f11921ef10f6ed84a1de02f1666c49752f06529109817325"
+        }
+      },
+      "raw_artifact_ids_and_sha256": [],
+      "source_id": "instruct",
+      "split_integrity_review": "PENDING",
+      "training_files": [
+        "train_instruct.bin"
+      ],
+      "training_use_authorized": false,
+      "validation_files": [
+        "val_instruct.bin"
+      ]
+    },
+    {
+      "attribution_implementation": "PENDING",
+      "card_text_license": "not applicable",
+      "chain_of_title_review": "PENDING",
+      "config": "retro_persona_10000",
+      "dataset": "Tensor64/training_material/synthesize_retro_persona.py",
+      "dataset_card": null,
+      "dataset_revision_at_acquisition": null,
+      "human_review_timestamp": null,
+      "human_rights_reviewer": null,
+      "issues": [
+        "source technical claims unverified at full scale; original generator has known game-version factual error",
+        "historical corpus auditor reports only 19 seed Q&A answers and 99.1 percent exact duplicate pairs",
+        "insufficient distinct content; permission to train each external source influence not approved"
+      ],
+      "license_compatibility_review": "PENDING",
+      "lineage": "existing completed recurrent-only baseline generated train_persona.bin separately; A1/A2 must copy exact pinned bytes, never regenerate; independent of Ultra SFT Stage-00",
+      "metadata_license": "original synthetic, subject to evidence review",
+      "per_record_provenance_manifest": null,
+      "pii_and_takedown_review": "PENDING",
+      "pinned_binary_artifacts": {
+        "train_persona.bin": {
+          "bytes": 6466074,
+          "sha256": "134dad303f9754b5a7ea89fb2c6e12c8d662163c56248d5d38a30cd084534392"
+        }
+      },
+      "raw_artifact_ids_and_sha256": [],
+      "source_id": "retro_synthetic",
+      "split_integrity_review": "PENDING",
+      "training_files": [
+        "train_persona.bin"
+      ],
+      "training_use_authorized": false,
+      "validation_files": []
+    }
+  ]
+}
