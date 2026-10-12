@@ -1,0 +1,131 @@
+{
+  "changes_training": false,
+  "runs": [
+    {
+      "batch_size": 32,
+      "comparison_warning": "Different model shapes, MoE, batches, QAT or hardware cannot be ranked via raw tps alone",
+      "completed": true,
+      "first_step": 100,
+      "grad_accum": 1,
+      "last_cumulative_tps": 72660,
+      "last_step": 50000,
+      "last_time": "2026-10-11T10:56:41-07:00",
+      "metadata_sha256": "e0188ff600c01af277e591a738b57f771f1456159c66f340172aa4f4ab124e1e",
+      "model_config": {
+        "d_model": 512,
+        "kv_share_loops": null,
+        "loops": 1,
+        "n_physical_layers": 5,
+        "num_experts": 32,
+        "route_mode": null,
+        "shared_ffn_hidden": 1408,
+        "top_k": 2,
+        "use_engram": false,
+        "use_moe": false
+      },
+      "not_an_inference_benchmark": true,
+      "phase_rates": {
+        "post_qat": {
+          "inclusive_elapsed_seconds": 1681.0,
+          "inclusive_tokens_per_second": 60916.1,
+          "intervals": 125,
+          "steady_interval_count": 112,
+          "steady_interval_median_tps": 74472.7,
+          "steady_interval_p10_tps": 74472.7,
+          "steady_interval_p90_tps": 74472.7,
+          "tokens": 102400000
+        },
+        "pre_qat": {
+          "inclusive_elapsed_seconds": 4039.0,
+          "inclusive_tokens_per_second": 75652.8,
+          "intervals": 373,
+          "steady_interval_count": 336,
+          "steady_interval_median_tps": 81920.0,
+          "steady_interval_p10_tps": 81920.0,
+          "steady_interval_p90_tps": 81920.0,
+          "tokens": 305561600
+        },
+        "qat_transition": {
+          "inclusive_elapsed_seconds": 10.0,
+          "inclusive_tokens_per_second": 81920.0,
+          "intervals": 1,
+          "steady_interval_count": 1,
+          "steady_interval_median_tps": 81920.0,
+          "steady_interval_p10_tps": 81920.0,
+          "steady_interval_p90_tps": 81920.0,
+          "tokens": 819200
+        }
+      },
+      "progress_sha256": "d58d1ea898487ac2822464b31002c9289726ca72c91531703dd072292eb69b18",
+      "qat_start_step": 37500,
+      "run_name": "dense5l_busmatched_50k_nr_mps_20261011",
+      "schema": "t64-cross-host-training-speed-audit-v1",
+      "scope": "timestamped train progress, includes evaluation/checkpoint delays in inclusive rates",
+      "seq_len": 256
+    },
+    {
+      "batch_size": 32,
+      "comparison_warning": "Different model shapes, MoE, batches, QAT or hardware cannot be ranked via raw tps alone",
+      "completed": true,
+      "first_step": 100,
+      "grad_accum": 1,
+      "last_cumulative_tps": 34511,
+      "last_step": 50000,
+      "last_time": "2026-10-11T14:18:28-07:00",
+      "metadata_sha256": "19fc214a685e7e59bcd687961d14eab5ff7a57880f6c531e2eb0d97bb42bf62d",
+      "model_config": {
+        "d_model": 512,
+        "kv_share_loops": false,
+        "loops": 3,
+        "n_physical_layers": 4,
+        "num_experts": 32,
+        "route_mode": "per_step",
+        "shared_ffn_hidden": 1408,
+        "top_k": 2,
+        "use_engram": false,
+        "use_moe": false
+      },
+      "not_an_inference_benchmark": true,
+      "phase_rates": {
+        "post_qat": {
+          "inclusive_elapsed_seconds": 3590.0,
+          "inclusive_tokens_per_second": 28523.7,
+          "intervals": 125,
+          "steady_interval_count": 112,
+          "steady_interval_median_tps": 35617.4,
+          "steady_interval_p10_tps": 34133.3,
+          "steady_interval_p90_tps": 35617.4,
+          "tokens": 102400000
+        },
+        "pre_qat": {
+          "inclusive_elapsed_seconds": 8458.0,
+          "inclusive_tokens_per_second": 36126.9,
+          "intervals": 373,
+          "steady_interval_count": 336,
+          "steady_interval_median_tps": 39009.5,
+          "steady_interval_p10_tps": 37236.4,
+          "steady_interval_p90_tps": 39009.5,
+          "tokens": 305561600
+        },
+        "qat_transition": {
+          "inclusive_elapsed_seconds": 21.0,
+          "inclusive_tokens_per_second": 39009.5,
+          "intervals": 1,
+          "steady_interval_count": 1,
+          "steady_interval_median_tps": 39009.5,
+          "steady_interval_p10_tps": 39009.5,
+          "steady_interval_p90_tps": 39009.5,
+          "tokens": 819200
+        }
+      },
+      "progress_sha256": "4589b7b5e8a8540848c0ad0f512169ba691b36da6b395f62c89a927519dfe08b",
+      "qat_start_step": 37500,
+      "run_name": "t64cs_ablate_recurrent_only_50k_nr_mps_20261011",
+      "schema": "t64-cross-host-training-speed-audit-v1",
+      "scope": "timestamped train progress, includes evaluation/checkpoint delays in inclusive rates",
+      "seq_len": 256
+    }
+  ],
+  "schema": "t64-cross-host-training-throughput-bundle-v1",
+  "training_admission": false
+}

@@ -1,0 +1,213 @@
+{
+  "approval_gate": "verify no training/inference resource collisions on actual execution host",
+  "data_rights_gate": "PUBLIC DATASET LICENSES IDENTIFIED; item-level chain-of-title and source manifest not fully audited. Require operator prelaunch source admissibility review.",
+  "holdout_training_admission": false,
+  "jobs": [
+    {
+      "arch": {
+        "core_resident": true,
+        "d_model": 512,
+        "head_dim": 64,
+        "kv_share_loops": false,
+        "loops": 3,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "n_physical_layers": 4,
+        "shared_ffn_hidden": 1408,
+        "use_engram": false,
+        "use_moe": false
+      },
+      "checkpoint_dir_must_be_absent": true,
+      "effective_training_tokens": 81920000,
+      "name": "A1_unsharedKV",
+      "prelaunch_materialization": "create new run dir; copy frozen reference train_persona.bin exactly and verify its SHA256 BEFORE trainer launch; never regenerate it",
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "target_dir": "/Volumes/NVM/Tensor64-Private/working/t64q1/runs/t64cs_kvmatched_A1_unsharedKV_10000steps_20261011",
+      "trainer_argv": [
+        "/opt/anaconda3/bin/python3",
+        "-u",
+        "experiments/t64_quality/train_t64cs.py",
+        "--save-dir",
+        "/Volumes/NVM/Tensor64-Private/working/t64q1/runs/t64cs_kvmatched_A1_unsharedKV_10000steps_20261011",
+        "--arch",
+        "{\"core_resident\": true, \"d_model\": 512, \"head_dim\": 64, \"kv_share_loops\": false, \"loops\": 3, \"n_heads\": 8, \"n_kv_heads\": 2, \"n_physical_layers\": 4, \"shared_ffn_hidden\": 1408, \"use_engram\": false, \"use_moe\": false}",
+        "--data-dir",
+        "/Volumes/NVM/Tensor64-Private/working/t64q1/data_nr",
+        "--steps",
+        "10000",
+        "--batch-size",
+        "32",
+        "--seq-len",
+        "256",
+        "--grad-accum",
+        "1",
+        "--mix",
+        "fineweb=0.45,tinystories=0.20,instruct=0.33,persona=0.02",
+        "--seed",
+        "1996",
+        "--lr",
+        "0.0006",
+        "--min-lr-frac",
+        "0.1",
+        "--warmup",
+        "1000",
+        "--weight-decay",
+        "0.1",
+        "--engram-lr-mult",
+        "5.0",
+        "--aux-coef",
+        "0.01",
+        "--persona-pairs",
+        "10000",
+        "--qat-start-frac",
+        "0.75",
+        "--log-every",
+        "100",
+        "--val-every",
+        "1000",
+        "--val-seqs",
+        "128",
+        "--ckpt-every",
+        "5000",
+        "--persona-samples",
+        "2",
+        "--device",
+        "mps",
+        "--no-resume"
+      ]
+    },
+    {
+      "arch": {
+        "core_resident": true,
+        "d_model": 512,
+        "head_dim": 64,
+        "kv_share_loops": true,
+        "loops": 3,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "n_physical_layers": 4,
+        "shared_ffn_hidden": 1408,
+        "use_engram": false,
+        "use_moe": false
+      },
+      "checkpoint_dir_must_be_absent": true,
+      "effective_training_tokens": 81920000,
+      "name": "A2_sharedKV",
+      "prelaunch_materialization": "create new run dir; copy frozen reference train_persona.bin exactly and verify its SHA256 BEFORE trainer launch; never regenerate it",
+      "status": "PREPARED_NOT_LAUNCHED",
+      "steps": 10000,
+      "target_dir": "/Volumes/NVM/Tensor64-Private/working/t64q1/runs/t64cs_kvmatched_A2_sharedKV_10000steps_20261011",
+      "trainer_argv": [
+        "/opt/anaconda3/bin/python3",
+        "-u",
+        "experiments/t64_quality/train_t64cs.py",
+        "--save-dir",
+        "/Volumes/NVM/Tensor64-Private/working/t64q1/runs/t64cs_kvmatched_A2_sharedKV_10000steps_20261011",
+        "--arch",
+        "{\"core_resident\": true, \"d_model\": 512, \"head_dim\": 64, \"kv_share_loops\": true, \"loops\": 3, \"n_heads\": 8, \"n_kv_heads\": 2, \"n_physical_layers\": 4, \"shared_ffn_hidden\": 1408, \"use_engram\": false, \"use_moe\": false}",
+        "--data-dir",
+        "/Volumes/NVM/Tensor64-Private/working/t64q1/data_nr",
+        "--steps",
+        "10000",
+        "--batch-size",
+        "32",
+        "--seq-len",
+        "256",
+        "--grad-accum",
+        "1",
+        "--mix",
+        "fineweb=0.45,tinystories=0.20,instruct=0.33,persona=0.02",
+        "--seed",
+        "1996",
+        "--lr",
+        "0.0006",
+        "--min-lr-frac",
+        "0.1",
+        "--warmup",
+        "1000",
+        "--weight-decay",
+        "0.1",
+        "--engram-lr-mult",
+        "5.0",
+        "--aux-coef",
+        "0.01",
+        "--persona-pairs",
+        "10000",
+        "--qat-start-frac",
+        "0.75",
+        "--log-every",
+        "100",
+        "--val-every",
+        "1000",
+        "--val-seqs",
+        "128",
+        "--ckpt-every",
+        "5000",
+        "--persona-samples",
+        "2",
+        "--device",
+        "mps",
+        "--no-resume"
+      ]
+    }
+  ],
+  "new_ultra_persona_sft_admission": false,
+  "purpose": "matched shared-KV 10k-step GPU training",
+  "reference_baseline": "t64cs_ablate_recurrent_only_50k_nr_mps_20261011",
+  "reference_checkpoint_sha256": "aa8f590b196ba4b88bd8565a15801e619326d685f04ded72416b2e973a343d5d",
+  "reference_final_step": 50000,
+  "reference_persona_bin": {
+    "bytes": 6466074,
+    "file": "train_persona.bin",
+    "sha256": "134dad303f9754b5a7ea89fb2c6e12c8d662163c56248d5d38a30cd084534392"
+  },
+  "reference_run_meta_sha256": "19fc214a685e7e59bcd687961d14eab5ff7a57880f6c531e2eb0d97bb42bf62d",
+  "repo_reference": "main at verified current checkout; pin git SHA at execution",
+  "schema": "t64-kvmatched-queue-v1",
+  "source_data_pins": {
+    "tokenizer/special_tokens_map.json": {
+      "bytes": 131,
+      "sha256": "14a445d00c348cf06ca865d390ecbe8b9e60978d24afec7a8f39350306153ada"
+    },
+    "tokenizer/tokenizer.json": {
+      "bytes": 549633,
+      "sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66"
+    },
+    "tokenizer/tokenizer_config.json": {
+      "bytes": 699,
+      "sha256": "2d4d43efe1c4a9707e5eaa44a703660777ae11c644781a5f6c8cc81d017eec2e"
+    },
+    "train_fineweb.bin": {
+      "bytes": 276422632,
+      "sha256": "407dd6f9c3d0c986e1360ab712c48d12415a51b864b6aae56de48434880a7d5b"
+    },
+    "train_instruct.bin": {
+      "bytes": 50202088,
+      "sha256": "b3eb0e4a8b1373c6dac70f74ec9b1239e82c9fb7c35cd98ac2f2d2d4f3472c3a"
+    },
+    "train_tinystories.bin": {
+      "bytes": 175104904,
+      "sha256": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c"
+    },
+    "val_fineweb.bin": {
+      "bytes": 2456736,
+      "sha256": "498e5b3c5d99d5afe766a5cee5e5afa4a8bcfc752c71a0451989e10da2b6cfbb"
+    },
+    "val_instruct.bin": {
+      "bytes": 2545210,
+      "sha256": "9d39a44a61764c58f11921ef10f6ed84a1de02f1666c49752f06529109817325"
+    },
+    "val_tinystories.bin": {
+      "bytes": 406860,
+      "sha256": "d0e8f7429474b845d2bfb1c0def672df3eb8df23c5ce8601d80f84db17f05bf3"
+    }
+  },
+  "sources_declared": {
+    "fineweb": "ODC-BY v1.0, CommonCrawl terms",
+    "instruct": "CC-BY-4.0 dataset label; underlying generated examples require review",
+    "persona": "existing synthetic retro pairs, not new unapproved Ultra SFT",
+    "tinystories": "CDLA-Sharing-1.0"
+  },
+  "training_launched": false
+}
