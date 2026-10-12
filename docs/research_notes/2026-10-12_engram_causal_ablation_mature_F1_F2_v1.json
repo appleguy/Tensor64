@@ -1,0 +1,37 @@
+{
+  "QAT_mode": "as_saved_at_final_checkpoint",
+  "batch": 4,
+  "comparison": [
+    {
+      "QAT": true,
+      "arm": "F1_hybrid_top1_cap15_control",
+      "engram_benefit_nll_off_minus_on_positive_is_better": -0.09029293060302734,
+      "engram_gate_mean": 0.5004230737686157,
+      "mean_abs_logit_delta": 0.4075111746788025,
+      "private_checkpoints_unchanged": true,
+      "trained_steps": 12000,
+      "with_engram_nll": 4.386001110076904,
+      "without_engram_nll": 4.295708179473877
+    },
+    {
+      "QAT": true,
+      "arm": "F2_hybrid_top1_cap3",
+      "engram_benefit_nll_off_minus_on_positive_is_better": -0.11338949203491211,
+      "engram_gate_mean": 0.49804356694221497,
+      "mean_abs_logit_delta": 0.39038965106010437,
+      "private_checkpoints_unchanged": true,
+      "trained_steps": 12000,
+      "with_engram_nll": 4.449449062347412,
+      "without_engram_nll": 4.3360595703125
+    }
+  ],
+  "device": "cpu",
+  "model_release_authorized": false,
+  "phase": "study",
+  "private_research_only": true,
+  "quality_winner_certified": false,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "schema": "t64-engram-causal-ablation-v1",
+  "seq": 128,
+  "validation_type": "LEGACY_FINEWEB_NOT_INDEPENDENT_GOLD"
+}

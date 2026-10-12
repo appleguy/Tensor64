@@ -18,10 +18,11 @@ import torch.nn.functional as F
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
 from experiments.t64_quality.ultra_architecture_sweep import DEFAULT_QUEUE, DEFAULT_ROOT, sha
 
-ARMS = ("E1_engram_shared", "H1_engram_moe_top1")
+ARMS = ("E1_engram_shared", "H1_engram_moe_top1", "F1_hybrid_top1_cap15_control", "F2_hybrid_top1_cap3")
+DEFAULT_ARMS = ("E1_engram_shared", "H1_engram_moe_top1")
 
 
-def prepare_batch(queue: Path, *, batch: int, seq: int):
+def prepare_batch(queue: Path, *, batch: int, seq: int, seed: int = 1996):
     if batch < 1 or batch > 8 or seq < 16 or seq > 256:
         raise ValueError("bounded eval requires 1..8 batches and 16..256 seq")
     q = json.loads(queue.read_text())
@@ -31,7 +32,7 @@ def prepare_batch(queue: Path, *, batch: int, seq: int):
     if val.is_symlink() or not val.is_file() or sha(val) != pin["sha256"]:
         raise ValueError("original validation bytes do not match source pins")
     data = np.memmap(val, dtype=np.uint16, mode="r")
-    rng = np.random.default_rng(1996)
+    rng = np.random.default_rng(seed)
     starts = rng.integers(2, len(data) - seq - 1, size=batch)
     samples = np.stack([data[o-2:o+seq+1].astype(np.int64) for o in starts])
     x = torch.from_numpy(samples[:,2:-1].copy())
@@ -40,8 +41,8 @@ def prepare_batch(queue: Path, *, batch: int, seq: int):
     return x,y,left
 
 
-def evaluate_arm(root: Path, arm: str, x, y, left):
-    p = root / ("canary_" + arm)
+def evaluate_arm(root: Path, arm: str, x, y, left, *, phase="canary"):
+    p = root / (phase + "_" + arm)
     receipt = json.loads((p / "training_launch_receipt.json").read_text())
     if receipt.get("status") != "FINISHED_EXIT_0" or receipt.get("exit_code") != 0:
         raise ValueError("not a finished valid private canary")
@@ -88,25 +89,27 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--batch", type=int, default=2)
     ap.add_argument("--seq", type=int, default=128)
-    ap.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
+    ap.add_argument("--sample-seed", type=int, default=1996)
+    ap.add_argument("--arms", nargs="+", choices=ARMS, default=list(DEFAULT_ARMS))
+    ap.add_argument("--phase", choices=("canary", "study"), default="canary")
     args = ap.parse_args()
     if args.output.exists() or args.output.is_symlink():
         raise SystemExit("create-only output exists")
     torch.set_num_threads(4)
-    x,y,left = prepare_batch(args.queue, batch=args.batch, seq=args.seq)
+    x,y,left = prepare_batch(args.queue, batch=args.batch, seq=args.seq, seed=args.sample_seed)
     result = {
         "schema": "t64-engram-causal-ablation-v1",
         "queue_sha256": sha(args.queue),
-        "device": "cpu", "QAT_mode": "as_saved_at_final_checkpoint",
+        "device": "cpu", "QAT_mode": "as_saved_at_final_checkpoint", "phase":args.phase,
         "validation_type": "LEGACY_FINEWEB_NOT_INDEPENDENT_GOLD",
-        "batch": args.batch, "seq": args.seq,
+        "batch": args.batch, "seq": args.seq, "sample_seed": args.sample_seed,
         "model_release_authorized": False, "private_research_only": True,
         "quality_winner_certified": False, "comparison": []
     }
     for arm in args.arms:
         t0 = time.perf_counter()
         print("ENGRAM_ABLATE", arm, flush=True)
-        entry = evaluate_arm(args.root, arm, x, y, left)
+        entry = evaluate_arm(args.root, arm, x, y, left, phase=args.phase)
         result["comparison"].append(entry)
         print("DONE", arm, "on", round(entry["with_engram_nll"], 5),
               "off", round(entry["without_engram_nll"], 5),

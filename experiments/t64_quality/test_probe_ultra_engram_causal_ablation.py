@@ -5,7 +5,7 @@ import torch
 
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
 from experiments.t64_quality.probe_ultra_engram_causal_ablation import (
-    prepare_batch, ARMS
+    prepare_batch, ARMS, DEFAULT_ARMS
 )
 
 
@@ -39,7 +39,8 @@ class EngramCausalMechanics(unittest.TestCase):
             prepare_batch(None, batch=20, seq=128)
         with self.assertRaises(ValueError):
             prepare_batch(None, batch=2, seq=512)
-        self.assertEqual(len(ARMS), 2)
+        self.assertEqual(len(DEFAULT_ARMS), 2)
+        self.assertEqual(len(ARMS), 4)
 
 
 if __name__ == "__main__":
