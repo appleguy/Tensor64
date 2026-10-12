@@ -1,0 +1,168 @@
+{
+  "capture_contracts": {
+    "boot": {
+      "actual_pi_profile": [
+        64,
+        18,
+        7,
+        3
+      ],
+      "capture_date": "2026-10-11T17:08:45.731253-07:00",
+      "classification": "PHYSICAL_PI_LARGE_VERIFIED_ROM_ATTRIBUTION_SEGMENTED_STREAMING_PRIMITIVE",
+      "limits": [
+        "This PI chunk-sequence primitive at this source alignment is not an optimized PI transfer frontier",
+        "The CPU/RSP model, all actual neural weights, Engram SD reads and contention are absent",
+        "One independent attributable physical capture; prior unattributed SRAM cannot corroborate ROM identity",
+        "No generated tokens/s can be inferred from PI-only transfer measurements"
+      ],
+      "matched_source_mod64k": 16384,
+      "profile": "physical_N64_Expansion_Pak_SC64v2.20.2",
+      "results": {
+        "16384": {
+          "max_ms_nominal_count_clock": 3.1223253333333334,
+          "median_ms_nominal_count_clock": 3.121194666666667,
+          "median_ticks": 146306.0,
+          "min_ms_nominal_count_clock": 3.1170133333333334,
+          "rate_decimal_MBps": 5.249272073599169,
+          "samples": 6,
+          "transfers_verified": 6
+        },
+        "221184": {
+          "max_ms_nominal_count_clock": 42.07671466666667,
+          "median_ms_nominal_count_clock": 42.07402666666667,
+          "median_ticks": 1972220.0,
+          "min_ms_nominal_count_clock": 42.067904,
+          "rate_decimal_MBps": 5.257020007909868,
+          "samples": 6,
+          "transfers_verified": 6
+        },
+        "262144": {
+          "max_ms_nominal_count_clock": 49.86146133333333,
+          "median_ms_nominal_count_clock": 49.8584,
+          "median_ticks": 2337112.5,
+          "min_ms_nominal_count_clock": 49.85041066666667,
+          "rate_decimal_MBps": 5.257770004653178,
+          "samples": 6,
+          "transfers_verified": 6
+        },
+        "65536": {
+          "max_ms_nominal_count_clock": 12.485418666666666,
+          "median_ms_nominal_count_clock": 12.480501333333333,
+          "median_ticks": 585023.5,
+          "min_ms_nominal_count_clock": 12.479061333333334,
+          "rate_decimal_MBps": 5.251071110818625,
+          "samples": 6,
+          "transfers_verified": 6
+        }
+      },
+      "rom_build_id": "t64rom1:f0efedbe3f95bde5a649fe4d",
+      "rom_sha256": "020027928922c45b5d10d967b80f104758d3a76327c0d1a085673b0e8652aa92",
+      "sram_sha256": "ef383e75638b45012fc0f764d6a90344c030f9f643c6ecaf7d8d38a0e7b06b4d",
+      "telemetry_sha256": "88cd09ca9138ef154e362ffc8d49d0ff27dc1f0f7d0c73623316142944749700",
+      "valid_matched_guard_signature_samples": 24
+    },
+    "fast": {
+      "actual_pi_profile": [
+        5,
+        7,
+        15,
+        1
+      ],
+      "capture_date": "2026-10-11T17:09:25.254165-07:00",
+      "classification": "PHYSICAL_PI_LARGE_VERIFIED_ROM_ATTRIBUTION_SEGMENTED_STREAMING_PRIMITIVE",
+      "limits": [
+        "This PI chunk-sequence primitive at this source alignment is not an optimized PI transfer frontier",
+        "The CPU/RSP model, all actual neural weights, Engram SD reads and contention are absent",
+        "One independent attributable physical capture; prior unattributed SRAM cannot corroborate ROM identity",
+        "No generated tokens/s can be inferred from PI-only transfer measurements"
+      ],
+      "matched_source_mod64k": 16384,
+      "profile": "physical_N64_Expansion_Pak_SC64v2.20.2",
+      "results": {
+        "16384": {
+          "max_ms_nominal_count_clock": 1.3778346666666668,
+          "median_ms_nominal_count_clock": 1.3772586666666666,
+          "median_ticks": 64559.0,
+          "min_ms_nominal_count_clock": 1.3724373333333333,
+          "rate_decimal_MBps": 11.896095044842703,
+          "samples": 6,
+          "transfers_verified": 6
+        },
+        "221184": {
+          "max_ms_nominal_count_clock": 18.521066666666666,
+          "median_ms_nominal_count_clock": 18.511637333333333,
+          "median_ticks": 867733.0,
+          "min_ms_nominal_count_clock": 18.506773333333335,
+          "rate_decimal_MBps": 11.948375825282662,
+          "samples": 6,
+          "transfers_verified": 6
+        },
+        "262144": {
+          "max_ms_nominal_count_clock": 21.940842666666665,
+          "median_ms_nominal_count_clock": 21.938016,
+          "median_ticks": 1028344.5,
+          "min_ms_nominal_count_clock": 21.9376,
+          "rate_decimal_MBps": 11.94930298163699,
+          "samples": 6,
+          "transfers_verified": 6
+        },
+        "65536": {
+          "max_ms_nominal_count_clock": 5.510314666666667,
+          "median_ms_nominal_count_clock": 5.509098666666667,
+          "median_ticks": 258239.0,
+          "min_ms_nominal_count_clock": 5.498773333333333,
+          "rate_decimal_MBps": 11.895956846177379,
+          "samples": 6,
+          "transfers_verified": 6
+        }
+      },
+      "rom_build_id": "t64rom1:7c512c0526fbf9f4478afdb9",
+      "rom_sha256": "99be31b773b7a0ac80e3243f8811eec3c5666ab018627a60c0c719466a389ccb",
+      "sram_sha256": "d2263b8001d38f52dd193719eace24c2f18e91fbf6e19dcdc3e1506fe96d6578",
+      "telemetry_sha256": "bf2fe4deedb8d743f00534f014dcd4d8aff7603dca931028ffb86bc7fe2b86cc",
+      "valid_matched_guard_signature_samples": 24
+    }
+  },
+  "classification": "MATCHED_PHYSICAL_SC64_PI_PROFILE_COMPARISON",
+  "findings": [
+    "N64/SC64 PI register timing profile alone explains matched large-transfer discrepancy",
+    "Profile 5/7/15/1 restores approximately 11.95 decimal MB/s for this verified 256 KiB direct transfer",
+    "A full decoder may still suffer small-slab overhead, concurrent PI/RSP/CPU contention and scheduling",
+    "The PI-only speed does not prove end-to-end generated-token throughput"
+  ],
+  "physical_payload_signature_count": 24,
+  "physical_sample_count_per_profile": 24,
+  "results": {
+    "16384": {
+      "boot_decimal_MBps": 5.249272073599169,
+      "boot_median_ms": 3.121194666666667,
+      "fast_decimal_MBps": 11.896095044842703,
+      "fast_median_ms": 1.3772586666666666,
+      "observed_speedup": 2.266237085456714
+    },
+    "221184": {
+      "boot_decimal_MBps": 5.257020007909868,
+      "boot_median_ms": 42.07402666666667,
+      "fast_decimal_MBps": 11.948375825282662,
+      "fast_median_ms": 18.511637333333333,
+      "observed_speedup": 2.272841991718651
+    },
+    "262144": {
+      "boot_decimal_MBps": 5.257770004653178,
+      "boot_median_ms": 49.8584,
+      "fast_decimal_MBps": 11.94930298163699,
+      "fast_median_ms": 21.938016,
+      "observed_speedup": 2.2726941214738834
+    },
+    "65536": {
+      "boot_decimal_MBps": 5.251071110818625,
+      "boot_median_ms": 12.480501333333333,
+      "fast_decimal_MBps": 11.895956846177379,
+      "fast_median_ms": 5.509098666666667,
+      "observed_speedup": 2.265434345703012
+    }
+  },
+  "same_source_asset_offset": 57440,
+  "same_source_asset_sha256": "367571ca92565d95ab1a44ee609c633ee1098e1f20a30ae512895f4763555cdf",
+  "same_source_mod64k": 16384
+}

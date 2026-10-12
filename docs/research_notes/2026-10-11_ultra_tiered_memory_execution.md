@@ -197,8 +197,16 @@ optimized physical PI frontier. This does not prove actual decode tokens/s.
 
 Full evidence and host replay projections:
 [2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md](2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md).
-Current console guest is the completed PI-large ROM with working AUX
-relaunch. No outstanding N64 reset request, SD write or tape change.
+The earlier PI-large guest was subsequently replaced in the next
+hardware increment by a **matched, verified optimized PI profile**
+guest. See
+[2026-10-11_matched_pi_profiles_and_trained_router_capture.md](2026-10-11_matched_pi_profiles_and_trained_router_capture.md):
+fixed matched source payload, alignment, and checksums reproduced
+5.258 MB/s at 64/18/7/3 versus 11.949 MB/s at 5/7/15/1 on physical
+256 KiB DMA (**2.273x**). This isolates the register-profile cause
+of the original discrepancy; it does NOT establish native token/s.
+The last guest has cooperative AUX relaunch; no further power cycle,
+SD write, training change or tape operation was needed.
 
 ## Host test record (2026-10-11)
 

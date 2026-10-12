@@ -1909,6 +1909,12 @@ static const char *t64_cost_primitive_scope_name(void)
     }
 }
 
+#ifndef T64_COST_PI_MATCHED_SOURCE_MOD64K
+#define T64_COST_PI_MATCHED_SOURCE_MOD64K -1
+#endif
+#if T64_COST_PI_MATCHED_SOURCE_MOD64K >= 0 && (T64_COST_PI_MATCHED_SOURCE_MOD64K >= 65536 || (T64_COST_PI_MATCHED_SOURCE_MOD64K & 7))
+#error "Matched PI source must be 8-byte aligned and below 65536"
+#endif
 #define T64_COST_SAMPLES 3u
 #define T64_COST_MAX_ROWS 64u
 
@@ -2167,6 +2173,20 @@ static bool benchmark_cost_primitives(void)
     int dfs_status = dfs_init(DFS_DEFAULT_LOCATION);
     uint32_t pi_base = dfs_status == DFS_ESUCCESS ? dfs_rom_addr("pi_blob.bin") : 0u;
     int pi_asset_size = dfs_status == DFS_ESUCCESS ? dfs_rom_size("pi_blob.bin") : 0;
+#if T64_COST_PI_MATCHED_SOURCE_MOD64K >= 0
+    /* Normalize the on-cart source address across both measured ROMs.
+     * Advance within the same 4 MiB DFS asset, never outside it. */
+    uint32_t desired = (uint32_t)T64_COST_PI_MATCHED_SOURCE_MOD64K;
+    uint32_t offset = (desired - (pi_base & 0xFFFFu)) & 0xFFFFu;
+    if (pi_asset_size < 0 || (uint32_t)pi_asset_size < offset + 256u * 1024u) {
+        t64_hwtelemetry_logf("ERROR,pi_matched_source_out_of_asset\n");
+        return false;
+    }
+    pi_base += offset;
+    pi_asset_size -= (int)offset;
+    t64_hwtelemetry_logf("T64BENCH,PI_MATCHED_SOURCE,mod64k=%u,offset=%u\n",
+                         (unsigned)(pi_base & 0xFFFFu), (unsigned)offset);
+#endif
     const uint32_t pi_size_count =
         (uint32_t)(sizeof(pi_sizes) / sizeof(pi_sizes[0]));
     const uint32_t pi_max_bytes = pi_sizes[pi_size_count - 1u];
