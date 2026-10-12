@@ -1,0 +1,30 @@
+{
+  "backend_mismatches_detected": 0,
+  "bigram_plus_trigram_index_checks": 3145728,
+  "device": "Mac Pro M2 Ultra / torch MPS",
+  "frozen_persona_sha_verified": true,
+  "legacy_mac_checkpoints_revalidated_by_retraining": false,
+  "mps_nonblocking_host_to_device_enabled": false,
+  "real_frozen_source_files_sha_verified": true,
+  "schema": "t64-mps-CPU-token-and-Engram-hash-parity-three-seeds-v1",
+  "seeds": [
+    {
+      "matched_batches": 256,
+      "mismatch_batches": 0,
+      "seed": 1996
+    },
+    {
+      "matched_batches": 256,
+      "mismatch_batches": 0,
+      "seed": 2026
+    },
+    {
+      "matched_batches": 256,
+      "mismatch_batches": 0,
+      "seed": 4096
+    }
+  ],
+  "tokens_checked": 786432,
+  "training_or_inference_performed": false,
+  "vocab_upper_exclusive": 8192
+}

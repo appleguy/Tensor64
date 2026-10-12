@@ -1,0 +1,205 @@
+{
+  "all_captures_production_rsp_i4v_output_verified": true,
+  "best_concurrency_ratio": 0.893885,
+  "model_comparison_80k_studies": [
+    {
+      "arm": "G3",
+      "current_kernel_analytical_tok_s": 1.1003,
+      "fineweb_nll_exploratory": 3.7599,
+      "parameters": 21000000,
+      "physical_PI_only_bound_tok_s": 1.1337,
+      "physical_decoder_tokens_per_second_verified": false,
+      "resident_model_rdram_bytes": 6631424,
+      "streamed_bytes_per_token": 10567680
+    },
+    {
+      "arm": "G8",
+      "current_kernel_analytical_tok_s": 1.1942,
+      "fineweb_nll_exploratory": 3.7982,
+      "parameters": 17836544,
+      "physical_PI_only_bound_tok_s": 1.3338,
+      "physical_decoder_tokens_per_second_verified": false,
+      "resident_model_rdram_bytes": 5442560,
+      "streamed_bytes_per_token": 8982528
+    },
+    {
+      "arm": "G9",
+      "current_kernel_analytical_tok_s": 1.1454,
+      "fineweb_nll_exploratory": 3.7826,
+      "parameters": 19409408,
+      "physical_PI_only_bound_tok_s": 1.2257,
+      "physical_decoder_tokens_per_second_verified": false,
+      "resident_model_rdram_bytes": 6036992,
+      "streamed_bytes_per_token": 9775104
+    }
+  ],
+  "no_actual_G3_model_weights_used": true,
+  "no_flush_to_flush_median_ratio_difference": 0.106088,
+  "physical_captures": [
+    {
+      "all_integrity": true,
+      "build": "4a0c7b00dcd1",
+      "capture_sha256": "dcbe982fe341e816b6dd81bc6e092035aa9170f6f010be13cb80402aa6141331",
+      "median_ratio": 0.999973,
+      "rom_sha256": "02b1523b7f88e94876e8aa9721811cd5528ce8f1682b7180a3e202869b62b497",
+      "rspq_explicit_flush": false,
+      "samples": [
+        {
+          "concurrent_ticks": 18485927,
+          "pi_only_ticks": 16546079,
+          "ratio": 0.999926,
+          "rsp_only_ticks": 1941225,
+          "sample": 0,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18487304
+        },
+        {
+          "concurrent_ticks": 18486837,
+          "pi_only_ticks": 16545891,
+          "ratio": 1.000016,
+          "rsp_only_ticks": 1940652,
+          "sample": 1,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18486543
+        },
+        {
+          "concurrent_ticks": 18487202,
+          "pi_only_ticks": 16547256,
+          "ratio": 0.999973,
+          "rsp_only_ticks": 1940442,
+          "sample": 2,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18487698
+        }
+      ]
+    },
+    {
+      "all_integrity": true,
+      "build": "535af8ebfaba",
+      "capture_sha256": "663cb5df48e5f21ea8741bb6c786276348a3dab566cf1047ebe47c78237ea292",
+      "median_ratio": 0.893885,
+      "rom_sha256": "488c968b04fc95245e91fd07c0c3294fcba5bd2ba1d7af2ebc18ac4317cfd626",
+      "rspq_explicit_flush": true,
+      "samples": [
+        {
+          "concurrent_ticks": 16557451,
+          "pi_only_ticks": 16546219,
+          "ratio": 0.893885,
+          "rsp_only_ticks": 1976800,
+          "sample": 0,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18523019
+        },
+        {
+          "concurrent_ticks": 16557399,
+          "pi_only_ticks": 16546486,
+          "ratio": 0.893883,
+          "rsp_only_ticks": 1976520,
+          "sample": 1,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18523006
+        },
+        {
+          "concurrent_ticks": 16557866,
+          "pi_only_ticks": 16546472,
+          "ratio": 0.893903,
+          "rsp_only_ticks": 1976643,
+          "sample": 2,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18523115
+        }
+      ]
+    },
+    {
+      "all_integrity": true,
+      "build": "27b0ca79b878",
+      "capture_sha256": "acff47efcd3aa1a7014d48be641b6876a7fd32288b71de630c7b98f740529875",
+      "heap_stages": [
+        {
+          "decoder_live_peak_instrumented": "0",
+          "heap_remaining_bytes": "7352136",
+          "heap_total_bytes": "8106840",
+          "heap_used_bytes": "754704",
+          "malloc_arena_bytes": "766808",
+          "malloc_free_bytes": "12104",
+          "malloc_inuse_bytes": "754704",
+          "stage": "startup_before_buffers"
+        },
+        {
+          "decoder_live_peak_instrumented": "0",
+          "heap_remaining_bytes": "392752",
+          "heap_total_bytes": "8106840",
+          "heap_used_bytes": "7714088",
+          "malloc_arena_bytes": "7721816",
+          "malloc_free_bytes": "7728",
+          "malloc_inuse_bytes": "7714088",
+          "stage": "full_256kv_prefetch_and_group_alive"
+        },
+        {
+          "decoder_live_peak_instrumented": "0",
+          "heap_remaining_bytes": "326088",
+          "heap_total_bytes": "8106840",
+          "heap_used_bytes": "7780752",
+          "malloc_arena_bytes": "7799640",
+          "malloc_free_bytes": "18888",
+          "malloc_inuse_bytes": "7780752",
+          "stage": "int4_fixture_and_rsp_block_alive"
+        },
+        {
+          "decoder_live_peak_instrumented": "0",
+          "heap_remaining_bytes": "326088",
+          "heap_total_bytes": "8106840",
+          "heap_used_bytes": "7780752",
+          "malloc_arena_bytes": "7799640",
+          "malloc_free_bytes": "18888",
+          "malloc_inuse_bytes": "7780752",
+          "stage": "int4_pipeline_complete_before_release"
+        }
+      ],
+      "heap_total_bytes": 8106840,
+      "median_ratio": 0.894797,
+      "min_measured_free_heap_bytes": 326088,
+      "peak_sampled_heap_used_bytes": 7780752,
+      "rom_sha256": "3f8de6f7b176cf15a318ae8685e07604d95474255e87534d89cbf0c64985706a",
+      "rspq_explicit_flush": true,
+      "samples": [
+        {
+          "concurrent_ticks": 16556713,
+          "pi_only_ticks": 16546681,
+          "ratio": 0.894771,
+          "rsp_only_ticks": 1957177,
+          "sample": 0,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18503858
+        },
+        {
+          "concurrent_ticks": 16556254,
+          "pi_only_ticks": 16546915,
+          "ratio": 0.894797,
+          "rsp_only_ticks": 1955891,
+          "sample": 1,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18502806
+        },
+        {
+          "concurrent_ticks": 16557273,
+          "pi_only_ticks": 16547051,
+          "ratio": 0.894854,
+          "rsp_only_ticks": 1955706,
+          "sample": 2,
+          "sample_output_matches": true,
+          "serial_reference_ticks": 18502757
+        }
+      ]
+    }
+  ],
+  "physical_pi_mbps": 11.980892,
+  "physical_profile": "PI 5/7/15/1, SummerCart64 v2.20.2, 8MiB N64",
+  "private_only": true,
+  "real_decoder_memory_high_water_verified": false,
+  "real_native_generated_token_rate_verified": false,
+  "same_G3_group_4_2MB_and_INT4_fixture": true,
+  "schema": "t64-g3-native-int4-rspq-causality-and-physical-frontier-v1",
+  "source_payload_synthetic": true,
+  "strict_provenance_individual_captures_verified": true
+}

@@ -1,0 +1,145 @@
+{
+  "all_pilots_completed_safely": true,
+  "all_trainer_source_files_verifiably_pinned": true,
+  "independent_generalization_certified": false,
+  "private_only": true,
+  "release_authorized": false,
+  "results": [
+    {
+      "arch": {
+        "core_resident": false,
+        "d_model": 512,
+        "head_dim": 64,
+        "kv_share_loops": true,
+        "loops": 3,
+        "n_groups": 2,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "n_physical_layers": 2,
+        "shared_ffn_hidden": 1792,
+        "use_engram": false,
+        "use_moe": false
+      },
+      "arm": "study80k_G8_2groups2layers3passes_f1792",
+      "checkpoint_sha256": "bf3ef1bba498026beb464ff61a799bfcc520e33ddd566f557f4421a9e0b488c9",
+      "checks": {
+        "arch": true,
+        "exit_code": true,
+        "final.pt": true,
+        "latest.pt": true,
+        "persona_pin": true,
+        "qat": true,
+        "source_pins": true,
+        "steps": true,
+        "tokens": true
+      },
+      "fineweb_nll_exploratory": 3.7982,
+      "instruct_nll_exploratory": 2.5402,
+      "latest_sha256": "1a95d063d9684bf0864d3b88764cbe155244867031212242f4debcf80683e574",
+      "model_cartridge_bytes": 9011200,
+      "params": 17836544,
+      "persona_legacy_heldout_score": 34.2,
+      "pi_stream": {
+        "bus_bound_tok_s": 1.5574680090059279,
+        "bus_duty_at_1.5_tok_s": 0.9631016440314512,
+        "bytes_per_token": 8982528,
+        "core_bytes_per_token": 6868992,
+        "expert_loads_per_token": 0,
+        "expert_slab_bytes": 297216,
+        "head_bytes_per_token": 2113536,
+        "pi_ms_per_token": 642.0677626876341,
+        "slab_ge_16KiB": true
+      },
+      "rdram": {
+        "core_stream_double_buffer_bytes": 5151744,
+        "expert_double_buffer_bytes": 0,
+        "kv_bytes_ctx1024": 1048576,
+        "kv_bytes_ctx256": 262144,
+        "kv_bytes_per_token_int8": 1024,
+        "resident_weights_bytes": 28672
+      },
+      "step": 80000,
+      "tinystories_nll_exploratory": 1.8239,
+      "tokens": 655360000
+    },
+    {
+      "arch": {
+        "core_resident": false,
+        "d_model": 512,
+        "head_dim": 64,
+        "kv_share_loops": true,
+        "loops": 3,
+        "n_groups": 2,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "n_physical_layers": 2,
+        "shared_ffn_hidden": 2048,
+        "use_engram": false,
+        "use_moe": false
+      },
+      "arm": "study80k_G9_2groups2layers3passes_f2048",
+      "checkpoint_sha256": "92cdb940da5810d32d843a83ce1e30e669c91f266a0aeaae658287ac395e114c",
+      "checks": {
+        "arch": true,
+        "exit_code": true,
+        "final.pt": true,
+        "latest.pt": true,
+        "persona_pin": true,
+        "qat": true,
+        "source_pins": true,
+        "steps": true,
+        "tokens": true
+      },
+      "fineweb_nll_exploratory": 3.7826,
+      "instruct_nll_exploratory": 2.5244,
+      "latest_sha256": "1bd85068bd7c2764f125cd05aa8af781ae6fd1956e9e2c2dff27c7c3038fd549",
+      "model_cartridge_bytes": 9803776,
+      "params": 19409408,
+      "persona_legacy_heldout_score": 35.2,
+      "pi_stream": {
+        "bus_bound_tok_s": 1.4311868190865285,
+        "bus_duty_at_1.5_tok_s": 1.0480812008577556,
+        "bytes_per_token": 9775104,
+        "core_bytes_per_token": 7661568,
+        "expert_loads_per_token": 0,
+        "expert_slab_bytes": 297216,
+        "head_bytes_per_token": 2113536,
+        "pi_ms_per_token": 698.720800571837,
+        "slab_ge_16KiB": true
+      },
+      "rdram": {
+        "core_stream_double_buffer_bytes": 5746176,
+        "expert_double_buffer_bytes": 0,
+        "kv_bytes_ctx1024": 1048576,
+        "kv_bytes_ctx256": 262144,
+        "kv_bytes_per_token_int8": 1024,
+        "resident_weights_bytes": 28672
+      },
+      "step": 80000,
+      "tinystories_nll_exploratory": 1.794,
+      "tokens": 655360000
+    }
+  ],
+  "schema": "t64-wrx80-g8g9-fully-rehashed-source-and-checkpoint-v1",
+  "source_and_tokenizer_SHA256": {
+    "authorization_sha256": "fe0be6f5c95eba6092293668b9eaacfdc5a551d29ab465a6c36f2b8242a2ae1d",
+    "persona_sha256": "ea57fe24eca5c78ce7d9d6fc39407018e185e80e42f82693e14a88212d761217",
+    "queue_sha256": "9f5adc45e52143179166deef76d134f3279d05d0ce4fe68e654d5cc098f76c8f",
+    "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+    "train_fineweb.bin": "407dd6f9c3d0c986e1360ab712c48d12415a51b864b6aae56de48434880a7d5b",
+    "train_instruct.bin": "b3eb0e4a8b1373c6dac70f74ec9b1239e82c9fb7c35cd98ac2f2d2d4f3472c3a",
+    "train_tinystories.bin": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c",
+    "val_fineweb.bin": "498e5b3c5d99d5afe766a5cee5e5afa4a8bcfc752c71a0451989e10da2b6cfbb",
+    "val_instruct.bin": "9d39a44a61764c58f11921ef10f6ed84a1de02f1666c49752f06529109817325",
+    "val_tinystories.bin": "d0e8f7429474b845d2bfb1c0def672df3eb8df23c5ce8601d80f84db17f05bf3"
+  },
+  "source_file_checks": {
+    "tokenizer.json": true,
+    "train_fineweb.bin": true,
+    "train_instruct.bin": true,
+    "train_tinystories.bin": true,
+    "val_fineweb.bin": true,
+    "val_instruct.bin": true,
+    "val_tinystories.bin": true
+  }
+}

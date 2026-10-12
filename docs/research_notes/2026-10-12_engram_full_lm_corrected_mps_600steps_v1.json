@@ -1,0 +1,46 @@
+{
+  "not_gold_independent_validation": true,
+  "prior_failed_runs_preserved": true,
+  "private_only": true,
+  "promote_exact_key_engram_to_default": false,
+  "results": [
+    {
+      "arm": "none",
+      "exact_final_gain": null,
+      "fineweb_nll": 6.69527,
+      "pan_docs_nll": 6.667312,
+      "params": 1344640,
+      "sha256": "21ffe1fc0dfd3dd9c61aeec88ca7b33fd90404ebb0080874f0fcf7bed58c4aee",
+      "steps": 600,
+      "throughput": 31868.52,
+      "tokens": 614400
+    },
+    {
+      "arm": "hashed",
+      "exact_final_gain": null,
+      "fineweb_nll": 6.703983,
+      "pan_docs_nll": 6.701766,
+      "params": 1885568,
+      "sha256": "22076de6b87014e6634795a35a469952e346862f4842305795e863b8bd707ce3",
+      "steps": 600,
+      "throughput": 25453.59,
+      "tokens": 614400
+    },
+    {
+      "arm": "exact",
+      "exact_final_gain": -0.07544359564781189,
+      "fineweb_nll": 6.673601,
+      "pan_docs_nll": 6.694185,
+      "params": 1885569,
+      "sha256": "e348de8c34657247e18d8716716f453375b7db29cc31f9f6fa21928e2bb29720",
+      "steps": 600,
+      "throughput": 23442.65,
+      "tokens": 614400
+    }
+  ],
+  "same_QAT_schedule": true,
+  "same_train_seed": 1996,
+  "same_training_tokens": 614400,
+  "schema": "t64-engram-fixed-mps-hash-input-parity-matched-full-lm-results-v1",
+  "source_data_pin_checked": true
+}

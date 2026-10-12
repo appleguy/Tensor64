@@ -1,0 +1,58 @@
+{
+  "all_samples_better_than_serial": false,
+  "all_samples_output_integrity": true,
+  "full_G3_layer_kernel_measured": false,
+  "full_resident_256KV_and_prefetch": true,
+  "median_INT4_rsp_solo_ticks": 1940652,
+  "median_PI_solo_ticks": 16546079,
+  "median_concurrent_ticks": 18486837,
+  "median_concurrent_to_serial_ratio": 0.999973,
+  "median_serial_ticks": 18487304,
+  "notes": "Production deployed RSP gemv_i4v 32x64 tiny GEMV repeated 2048x, concurrently with one 4.2 MiB synthetic group PI stream; real model layers, attention, KV usage and decoding not executed.",
+  "physical_pi_Mbps": 11.980916,
+  "private_only": true,
+  "rdram_high_water_complete_decoder_measured": false,
+  "real_production_INT4_RSP_in_parallel": true,
+  "samples": [
+    {
+      "PI_solo_ticks": 16546079,
+      "RSP_int4_solo_ticks": 1941225,
+      "concurrent_ticks": 18485927,
+      "g3_group_bytes": 4227072,
+      "int4_mac": 4194304,
+      "output_matches": true,
+      "ratio": 0.999926,
+      "sample": 0,
+      "saved_ticks": 1377,
+      "serial_ticks": 18487304
+    },
+    {
+      "PI_solo_ticks": 16545891,
+      "RSP_int4_solo_ticks": 1940652,
+      "concurrent_ticks": 18486837,
+      "g3_group_bytes": 4227072,
+      "int4_mac": 4194304,
+      "output_matches": true,
+      "ratio": 1.000016,
+      "sample": 1,
+      "saved_ticks": -294,
+      "serial_ticks": 18486543
+    },
+    {
+      "PI_solo_ticks": 16547256,
+      "RSP_int4_solo_ticks": 1940442,
+      "concurrent_ticks": 18487202,
+      "g3_group_bytes": 4227072,
+      "int4_mac": 4194304,
+      "output_matches": true,
+      "ratio": 0.999973,
+      "sample": 2,
+      "saved_ticks": 496,
+      "serial_ticks": 18487698
+    }
+  ],
+  "schema": "t64-g3-actual-rsp-int4-full-group-pi-overlap-physical-v1",
+  "strict_ROM_SRAM_and_geometry_verified": true,
+  "total_G3_group_bytes": 4227072,
+  "true_decoder_token_rate_measured": false
+}

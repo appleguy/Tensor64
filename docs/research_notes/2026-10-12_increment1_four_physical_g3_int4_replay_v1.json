@@ -1,0 +1,157 @@
+{
+  "actual_tiled_prefetch_or_attention_decoder_measured": false,
+  "all_four_ROM_SRAM_payloads_independently_verified": true,
+  "free_heap_recovered_bytes": 1851392,
+  "full_int4_GEMV_4MiB_group_overlap_accepted": true,
+  "new_reserved_prefetch_bytes": 262144,
+  "no_flush_negative_control_concurrent_ratio": 0.99997317,
+  "old_full_prefetch_bytes": 2113536,
+  "physical_console": "N64 Expansion Pak / SC64 2.20.2",
+  "real_token_generation_rate_measured": false,
+  "samples_per_build": 3,
+  "schema": "t64-real-console-int4-and-prefetch-replay-four-builds-v1",
+  "source_replays": [
+    {
+      "ROM_SHA256": "02b1523b7f88e94876e8aa9721811cd5528ce8f1682b7180a3e202869b62b497",
+      "SRAM_SHA256": "dcbe982fe341e816b6dd81bc6e092035aa9170f6f010be13cb80402aa6141331",
+      "all_production_INT4_outputs_match": true,
+      "build_id": "t64rom1:4a0c7b00dcd1e8ba91965a7f",
+      "heap_min_free_bytes": null,
+      "heap_peak_used_bytes": null,
+      "measured_PI_MBps": 11.980916,
+      "median_concurrent_over_serial_ratio": 0.99997317,
+      "prefetch_reserved_bytes": 2113536,
+      "rspq_flush": false,
+      "samples": [
+        {
+          "concurrent_ticks": 18485927,
+          "int4_only_ticks": 1941225,
+          "overlap_ratio": 0.99992552,
+          "pi_only_ticks": 16546079,
+          "sample": 0
+        },
+        {
+          "concurrent_ticks": 18486837,
+          "int4_only_ticks": 1940652,
+          "overlap_ratio": 1.0000159,
+          "pi_only_ticks": 16545891,
+          "sample": 1
+        },
+        {
+          "concurrent_ticks": 18487202,
+          "int4_only_ticks": 1940442,
+          "overlap_ratio": 0.99997317,
+          "pi_only_ticks": 16547256,
+          "sample": 2
+        }
+      ]
+    },
+    {
+      "ROM_SHA256": "488c968b04fc95245e91fd07c0c3294fcba5bd2ba1d7af2ebc18ac4317cfd626",
+      "SRAM_SHA256": "663cb5df48e5f21ea8741bb6c786276348a3dab566cf1047ebe47c78237ea292",
+      "all_production_INT4_outputs_match": true,
+      "build_id": "t64rom1:535af8ebfaba927ee7539ac1",
+      "heap_min_free_bytes": null,
+      "heap_peak_used_bytes": null,
+      "measured_PI_MBps": 11.980765,
+      "median_concurrent_over_serial_ratio": 0.89388512,
+      "prefetch_reserved_bytes": 2113536,
+      "rspq_flush": true,
+      "samples": [
+        {
+          "concurrent_ticks": 16557451,
+          "int4_only_ticks": 1976800,
+          "overlap_ratio": 0.89388512,
+          "pi_only_ticks": 16546219,
+          "sample": 0
+        },
+        {
+          "concurrent_ticks": 16557399,
+          "int4_only_ticks": 1976520,
+          "overlap_ratio": 0.89388294,
+          "pi_only_ticks": 16546486,
+          "sample": 1
+        },
+        {
+          "concurrent_ticks": 16557866,
+          "int4_only_ticks": 1976643,
+          "overlap_ratio": 0.89390289,
+          "pi_only_ticks": 16546472,
+          "sample": 2
+        }
+      ]
+    },
+    {
+      "ROM_SHA256": "3f8de6f7b176cf15a318ae8685e07604d95474255e87534d89cbf0c64985706a",
+      "SRAM_SHA256": "acff47efcd3aa1a7014d48be641b6876a7fd32288b71de630c7b98f740529875",
+      "all_production_INT4_outputs_match": true,
+      "build_id": "t64rom1:27b0ca79b878fc295fe8c7f9",
+      "heap_min_free_bytes": 326088,
+      "heap_peak_used_bytes": 7780752,
+      "measured_PI_MBps": 11.980892,
+      "median_concurrent_over_serial_ratio": 0.89479693,
+      "prefetch_reserved_bytes": 2113536,
+      "rspq_flush": true,
+      "samples": [
+        {
+          "concurrent_ticks": 16556713,
+          "int4_only_ticks": 1957177,
+          "overlap_ratio": 0.89477086,
+          "pi_only_ticks": 16546681,
+          "sample": 0
+        },
+        {
+          "concurrent_ticks": 16556254,
+          "int4_only_ticks": 1955891,
+          "overlap_ratio": 0.89479693,
+          "pi_only_ticks": 16546915,
+          "sample": 1
+        },
+        {
+          "concurrent_ticks": 16557273,
+          "int4_only_ticks": 1955706,
+          "overlap_ratio": 0.89485437,
+          "pi_only_ticks": 16547051,
+          "sample": 2
+        }
+      ]
+    },
+    {
+      "ROM_SHA256": "03cb547c4ac72098bef873b3efae78ae67a7ac72f22144abf008f4b69fbc10bf",
+      "SRAM_SHA256": "9be0d1fa0d43a63200ed4500c6ca4775d86bb10ed1abee29fd9eaba08b187035",
+      "all_production_INT4_outputs_match": true,
+      "build_id": "t64rom1:84350145a63b9c3d311590e2",
+      "heap_min_free_bytes": 2177480,
+      "heap_peak_used_bytes": 5929360,
+      "measured_PI_MBps": 11.98089,
+      "median_concurrent_over_serial_ratio": 0.89483574,
+      "prefetch_reserved_bytes": 262144,
+      "rspq_flush": true,
+      "samples": [
+        {
+          "concurrent_ticks": 16557232,
+          "int4_only_ticks": 1957432,
+          "overlap_ratio": 0.89478774,
+          "pi_only_ticks": 16546657,
+          "sample": 0
+        },
+        {
+          "concurrent_ticks": 16557177,
+          "int4_only_ticks": 1955981,
+          "overlap_ratio": 0.89486282,
+          "pi_only_ticks": 16546494,
+          "sample": 1
+        },
+        {
+          "concurrent_ticks": 16557058,
+          "int4_only_ticks": 1956027,
+          "overlap_ratio": 0.89483574,
+          "pi_only_ticks": 16546875,
+          "sample": 2
+        }
+      ]
+    }
+  ],
+  "with_flush_full_prefetch_concurrent_ratio": 0.89479693,
+  "with_flush_small_reserve_concurrent_ratio": 0.89483574
+}
