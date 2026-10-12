@@ -7,6 +7,18 @@ This document records the authoritative user and owner requirements for the Tens
 
 ---
 
+## 0. 2026-10-12 owner CUDA-only training policy (superseding earlier dual-host training)
+
+**Authoritative latest instruction:** All **future Tensor64 / Ultra model training and training-validation compute** belongs on the **WRX80 RTX 4090, native Windows, CUDA**. **Do not launch or resume model training on the Mac Pro MPS backend.** The Mac Pro remains the repository/physical N64 research and inference-service host; lightweight no-training diagnostics, source preparation, and checkpoint auditing are allowed, but never interfere with serving processes. No WSL unless unavoidable and specifically justified; no simultaneous trainers contending for WRX80 CUDA/VRAM/inference. Protect unrelated agents, production tape, all checkpoints and raw/private corpora.
+
+**Training handoff:** On October 12, the Mac MPS `mature_MPS_fixed_20261012_v2` A2 arm finished and its E1 arm was safely halted after a durable 8,000-step checkpoint; M3 was **not** launched in that Mac sequence. No historical checkpoint is to be deleted. The Windows `overnight_streamed_group_sections_20261012_v4` G10/G11 matched grouping study was verified active at 500/80,000 G10 steps, with G11 queued, after safe CUDA preflight. Future Mac A2/E1/M3 studies should be re-run on CUDA using identical Windows-frozen train/validation source SHA pins, token budgets, model/training flags and held-out evaluation. Never directly claim cross-host scores matched if persona/source snapshots differ.
+
+**Architecture constraints retained and superseding older text where conflicting:** physical N64 + Expansion Pak + SummerCart64; **256-token resident hot KV**, larger 512/1024/2048/4096 effective history through tiered cartridge/SD summarization and retrieval; 1.0–1.5 *actual generated* tokens/sec (stretch 2.0); 8 MiB RDRAM, standard 64 MB flat ROM with banked SC64 possibilities as a separately measured frontier. September 30, 2002 is Ultra's nostalgic *point of view*, not a restriction on real-world factual knowledge. The console herself is female/she-her; adult-audience style research now seeks proactive, age/context-appropriate cute/flirty charm, not merely reactive banter. Competence, fluency, instruction following, factuality, emotional character and long-term memory should be balanced without a glaring failure. Locked 120 style and 40 embodiment evaluations are **never** training data. The user's private research data authorization remains valid; it is not release approval.
+
+**Evidence discipline:** all model selections need common CUDA code path, clean source-disjoint heldouts where possible, matched tokens and FLOPs (distinct labels), persona/factual/conversational/reasoning metrics, real physical N64 INT4/PI/RSP evidence, and actual memory high-water. Distinguish measured PI rate (~11.98 decimal MB/s optimized 5/7/15/1) from the unverified older 13.99/14 MB/s source constant and from end-to-end generated tokens/sec.
+
+---
+
 ## 1. Primary Operating Target: 1–2 Tok/s with High Quality
 
 1. **Target Throughput**:
