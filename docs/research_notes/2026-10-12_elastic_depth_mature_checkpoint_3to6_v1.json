@@ -1,0 +1,94 @@
+{
+  "batch": 2,
+  "dataset_note": "Legacy FineWeb validation; independent source-family heldout not certified",
+  "model_release_authorized": false,
+  "models": [
+    {
+      "arm": "F5_elastic6_train3to6",
+      "checkpoint_step": 12000,
+      "depths": [
+        {
+          "active_inference_loops": 3,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.0745,
+          "modelled_n64_current_kernel_tok_s_at_depth": 1.27591,
+          "sample_nll_exploratory": 3.968594
+        },
+        {
+          "active_inference_loops": 4,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.0937,
+          "modelled_n64_current_kernel_tok_s_at_depth": 0.96797,
+          "sample_nll_exploratory": 3.968911
+        },
+        {
+          "active_inference_loops": 5,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.12,
+          "modelled_n64_current_kernel_tok_s_at_depth": 0.77977,
+          "sample_nll_exploratory": 3.982265
+        },
+        {
+          "active_inference_loops": 6,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.1474,
+          "modelled_n64_current_kernel_tok_s_at_depth": 0.65284,
+          "sample_nll_exploratory": 4.000356
+        }
+      ],
+      "loop_injection_gates": null,
+      "qat_enabled": true,
+      "tokens_seen": 98304000
+    },
+    {
+      "arm": "F6_elastic6_inject_train3to6",
+      "checkpoint_step": 12000,
+      "depths": [
+        {
+          "active_inference_loops": 3,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.0714,
+          "modelled_n64_current_kernel_tok_s_at_depth": 1.27591,
+          "sample_nll_exploratory": 4.008852
+        },
+        {
+          "active_inference_loops": 4,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.0959,
+          "modelled_n64_current_kernel_tok_s_at_depth": 0.96797,
+          "sample_nll_exploratory": 3.997392
+        },
+        {
+          "active_inference_loops": 5,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.1228,
+          "modelled_n64_current_kernel_tok_s_at_depth": 0.77977,
+          "sample_nll_exploratory": 4.000987
+        },
+        {
+          "active_inference_loops": 6,
+          "actual_n64_benchmark": false,
+          "cpu_forward_seconds_not_n64_time": 0.1393,
+          "modelled_n64_current_kernel_tok_s_at_depth": 0.65284,
+          "sample_nll_exploratory": 4.010007
+        }
+      ],
+      "loop_injection_gates": [
+        0.0,
+        0.4689110219478607,
+        -0.060795411467552185,
+        0.12195494025945663,
+        -0.022125694900751114,
+        -0.0737663060426712
+      ],
+      "qat_enabled": true,
+      "tokens_seen": 98304000
+    }
+  ],
+  "private_only": true,
+  "same_input_batch": true,
+  "schema": "t64-elastic-depth-frozen-QAT-ablation-v1",
+  "seq": 96,
+  "source_queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "validation_quality_certified": false
+}
