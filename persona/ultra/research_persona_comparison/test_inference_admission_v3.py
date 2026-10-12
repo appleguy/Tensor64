@@ -60,5 +60,63 @@ class AdmissionTests(unittest.TestCase):
         self.assertEqual(m.models_endpoint(lease()["endpoint_url"]),
                          "http://127.0.0.1:18167/v1/models")
 
+
+class PayloadAndEndpointTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec=importlib.util.spec_from_file_location(
+            "request_builder", HERE/"build_proactive_requests_v3.py")
+        cls.b=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.b)
+
+    def test_original_request_sha_is_valid(self):
+        request=self.b.build("sanity")[0]
+        self.assertTrue(m.validate_request_payload(request))
+
+    def test_tampered_prompt_is_rejected(self):
+        request=self.b.build("sanity")[0]
+        request["messages"][-1]["content"]="Unapproved prompt swap"
+        with self.assertRaisesRegex(ValueError,"SHA-256"):
+            m.validate_request_payload(request)
+
+    def test_sampling_settings_must_match_stage(self):
+        request=self.b.build("compact")[0]
+        request["settings"]["max_tokens"]=48
+        with self.assertRaisesRegex(ValueError,"sampling"):
+            m.validate_request_payload(request)
+
+    def test_malformed_chat_rejected(self):
+        request=self.b.build("sanity")[0]
+        request["messages"][-1]="not a message"
+        with self.assertRaisesRegex(ValueError,"Malformed"):
+            m.validate_request_payload(request)
+
+    def test_model_mismatch_and_missing_model_rejected(self):
+        response={"model":"wrong","choices":[{"message":{"role":"assistant","content":"Hi"},"finish_reason":"stop"}]}
+        with self.assertRaisesRegex(ValueError,"model identity"):
+            m.validate_completion(response,"expected")
+        del response["model"]
+        with self.assertRaisesRegex(ValueError,"model identity"):
+            m.validate_completion(response,"expected")
+
+    def test_wrong_role_and_empty_text_rejected(self):
+        response={"model":"expected","choices":[{"message":{"role":"user","content":"Hi"},"finish_reason":"stop"}]}
+        with self.assertRaisesRegex(ValueError,"assistant-role"):
+            m.validate_completion(response,"expected")
+        response["choices"][0]["message"]={"role":"assistant","content":" "}
+        with self.assertRaisesRegex(ValueError,"Empty"):
+            m.validate_completion(response,"expected")
+
+    def test_finish_reason_required(self):
+        response={"model":"expected","choices":[{"message":{"role":"assistant","content":"Hi"},"finish_reason":None}]}
+        with self.assertRaisesRegex(ValueError,"finish reason"):
+            m.validate_completion(response,"expected")
+
+    def test_redirect_prohibited_without_any_network(self):
+        req=object()
+        with self.assertRaisesRegex(ValueError,"Redirect denied"):
+            m.BlockRedirects().redirect_request(req,None,302,"Found",{},"https://example.com/")
+
+
 if __name__=="__main__":
     unittest.main()

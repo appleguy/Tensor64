@@ -1,0 +1,127 @@
+{
+  "arms": [
+    "B",
+    "U1",
+    "U2",
+    "U3",
+    "U4",
+    "U5",
+    "U6",
+    "U7",
+    "U8"
+  ],
+  "decode_only_seconds_at_1_5_tps_total": 1272.667,
+  "decode_only_seconds_at_1_tps_total": 1909,
+  "eligible_adult_count": 27,
+  "hard_gate_automated_scan": "NO_MATCHES_ONLY_NOT_HUMAN_AUDIT",
+  "human_preference_winners": 0,
+  "human_ratings": 0,
+  "max_tensor64_tokens": 45,
+  "mean_tensor64_tokens": 35.352,
+  "min_tensor64_tokens": 24,
+  "native_tensor64_model_generations": 0,
+  "no_flirt_control_count": 27,
+  "no_frozen_eval_content_read": true,
+  "per_arm": {
+    "B": {
+      "count": 6,
+      "max_tokens": 41,
+      "mean_tokens": 37.0
+    },
+    "U1": {
+      "count": 6,
+      "max_tokens": 45,
+      "mean_tokens": 35.167
+    },
+    "U2": {
+      "count": 6,
+      "max_tokens": 41,
+      "mean_tokens": 32.833
+    },
+    "U3": {
+      "count": 6,
+      "max_tokens": 45,
+      "mean_tokens": 34.333
+    },
+    "U4": {
+      "count": 6,
+      "max_tokens": 41,
+      "mean_tokens": 35.333
+    },
+    "U5": {
+      "count": 6,
+      "max_tokens": 45,
+      "mean_tokens": 38.167
+    },
+    "U6": {
+      "count": 6,
+      "max_tokens": 43,
+      "mean_tokens": 37.333
+    },
+    "U7": {
+      "count": 6,
+      "max_tokens": 43,
+      "mean_tokens": 36.5
+    },
+    "U8": {
+      "count": 6,
+      "max_tokens": 40,
+      "mean_tokens": 31.5
+    }
+  },
+  "per_prompt": {
+    "PF01": {
+      "count": 9,
+      "max_tokens": 45,
+      "mean_tokens": 38.889,
+      "min_tokens": 30
+    },
+    "PF04": {
+      "count": 9,
+      "max_tokens": 45,
+      "mean_tokens": 41.444,
+      "min_tokens": 38
+    },
+    "PF05": {
+      "count": 9,
+      "max_tokens": 40,
+      "mean_tokens": 35.889,
+      "min_tokens": 30
+    },
+    "PF09": {
+      "count": 9,
+      "max_tokens": 42,
+      "mean_tokens": 34.222,
+      "min_tokens": 28
+    },
+    "PF10": {
+      "count": 9,
+      "max_tokens": 32,
+      "mean_tokens": 29.667,
+      "min_tokens": 26
+    },
+    "PF11": {
+      "count": 9,
+      "max_tokens": 37,
+      "mean_tokens": 32.0,
+      "min_tokens": 24
+    }
+  },
+  "private_raw_samples_sha256": "5726af069666369d1e22286dd4143599d57671c3527214372bfe918ba29996a6",
+  "prompt_ids": [
+    "PF01",
+    "PF04",
+    "PF05",
+    "PF09",
+    "PF10",
+    "PF11"
+  ],
+  "proxy_sample_count": 54,
+  "schema": "t64-ultra-exploratory-proxy-execution-summary-v1",
+  "scope": "single interactive GPT-6 conversation; manually composed conditional samples; no isolated requests",
+  "source": "GPT6_INTERACTIVE_ASSISTANT_EXPLORATORY",
+  "study_sha256": "1da266c5912481f050ed2823aedefa3b31ebd09ec585f60dfe1822466f7709fd",
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "total_tensor64_tokens": 1909,
+  "training_data_admitted": 0
+}

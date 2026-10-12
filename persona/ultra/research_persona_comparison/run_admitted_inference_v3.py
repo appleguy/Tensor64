@@ -7,6 +7,7 @@ OpenAI-compatible /v1/chat/completions on authorized loopback only.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import urllib.parse
@@ -15,6 +16,67 @@ from pathlib import Path
 
 def load_jsonl(path):
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+class BlockRedirects(urllib.request.HTTPRedirectHandler):
+    """An OpenAI-compatible loopback service must not redirect any request."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Redirect denied: local inference may not leave loopback")
+
+
+def local_open(req, timeout):
+    """No proxy environment usage or HTTP redirects for private prompt content."""
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),BlockRedirects())
+    return opener.open(req,timeout=timeout)
+
+
+def validate_request_payload(request):
+    """Rehash the complete V3 research request before any completion is sent."""
+    if request.get("schema")!="t64-proactive-generation-request-v3":
+        raise ValueError("Unexpected request schema")
+    if request.get("status")!="PREPARED_NOT_GENERATED":
+        raise ValueError("Not a prepared research request")
+    stage=request.get("stage")
+    if stage not in ("sanity","factorial","compact","multiturn"):
+        raise ValueError("Unknown V3 stage")
+    if type(request.get("seed")) is not int:
+        raise ValueError("Missing integer request seed")
+    settings=request.get("settings",{})
+    if (settings.get("temperature")!=0.7 or settings.get("top_p")!=0.9 or
+        settings.get("max_tokens")!=(24 if stage=="compact" else 48)):
+        raise ValueError("Unmatched V3 sampling settings")
+    messages=request.get("messages")
+    if (not isinstance(messages,list) or len(messages)<2 or
+        any(not isinstance(m,dict) for m in messages) or
+        messages[0].get("role")!="system" or messages[-1].get("role")!="user" or
+        any(m.get("role") not in ("system","user","assistant") or
+            not isinstance(m.get("content"),str) for m in messages)):
+        raise ValueError("Malformed chat message sequence")
+    content={k:v for k,v in request.items() if k!="request_sha256"}
+    expected=hashlib.sha256(json.dumps(content,sort_keys=True,ensure_ascii=False,
+                                    separators=(",",":")).encode("utf-8")).hexdigest()
+    if request.get("request_sha256")!=expected:
+        raise ValueError("Tampered generation request SHA-256")
+    return True
+
+
+def validate_completion(obj,model_id):
+    """Require positive model and assistant-role evidence, not HTTP 200 alone."""
+    if not isinstance(obj,dict) or obj.get("model")!=model_id:
+        raise ValueError("Completion model identity missing or different")
+    choices=obj.get("choices")
+    if not isinstance(choices,list) or not choices or not isinstance(choices[0],dict):
+        raise ValueError("No valid completion choices")
+    first=choices[0]
+    msg=first.get("message")
+    if not isinstance(msg,dict) or msg.get("role")!="assistant":
+        raise ValueError("No assistant-role model response")
+    content=msg.get("content")
+    if not isinstance(content,str) or not content.strip():
+        raise ValueError("Empty/nontext model output")
+    if first.get("finish_reason") not in ("stop","length"):
+        raise ValueError("Missing/unsupported completion finish reason")
+    return content
+
 
 def admit(record,when=None):
     now=when or datetime.datetime.now(datetime.timezone.utc)
@@ -49,7 +111,7 @@ def models_endpoint(chat_url):
 
 def preflight(record):
     req=urllib.request.Request(models_endpoint(record["endpoint_url"]),headers={"Accept":"application/json"})
-    with urllib.request.urlopen(req,timeout=5) as rsp:
+    with local_open(req,timeout=5) as rsp:
         models=json.loads(rsp.read(1024*1024))
     ids={m.get("id") for m in models.get("data",[]) if isinstance(m,dict)}
     if record["model_id"] not in ids:
@@ -61,8 +123,7 @@ def generate(record,requests,limit):
     if limit<1 or limit>record["max_requests"]:raise ValueError("Request count exceeds lease")
     for request in requests[:limit]:
         admit(record)
-        if request["status"]!="PREPARED_NOT_GENERATED":
-            raise ValueError("Not a prepared research request")
+        validate_request_payload(request)
         p={"model":record["model_id"],"messages":request["messages"],"seed":request["seed"],
            "temperature":request["settings"]["temperature"],
            "top_p":request["settings"]["top_p"],
@@ -71,15 +132,10 @@ def generate(record,requests,limit):
         http=urllib.request.Request(record["endpoint_url"],
                                     data=json.dumps(p).encode("utf-8"),
                                     headers={"Content-Type":"application/json"},method="POST")
-        with urllib.request.urlopen(http,timeout=480) as rsp:
+        with local_open(http,timeout=480) as rsp:
             obj=json.loads(rsp.read(8*1024*1024))
-        if obj.get("model") and obj["model"]!=record["model_id"]:
-            raise ValueError("Server returned a different model than the pinned identity")
-        choices=obj.get("choices") or []
-        if not choices or not isinstance(choices[0].get("message",{}).get("content"),str):
-            raise ValueError("Unexpected response; no model output recorded")
-        s=choices[0]["message"]["content"]
-        if not s.strip():raise ValueError("Empty generation")
+        s=validate_completion(obj,record["model_id"])
+        choices=obj["choices"]
         # Declaration, not verification: source checkpoint fingerprint must be audited separately.
         yield {
             "request_id":request["id"],"request_sha256":request["request_sha256"],
@@ -87,6 +143,8 @@ def generate(record,requests,limit):
             "model_id":record["model_id"],
             "checkpoint_sha256":record["checkpoint_sha256"],
             "checkpoint_pin_evidence":"LEASE_ATTESTED_NOT_BYTES_REHASHED",
+            "server_seed_honored":"NOT_VERIFIED",
+            "sampling_parameters_honored":"NOT_VERIFIED",
             "inference_lease_owner":record["lease_owner"],
             "response_text":s,"response_id":obj.get("id"),
             "response_model":obj.get("model"),
