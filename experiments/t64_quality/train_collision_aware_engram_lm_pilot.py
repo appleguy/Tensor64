@@ -93,7 +93,8 @@ def run_arm(args,arm,tokenizer,docs,source_hashes,grams):
     rng_seed=1996
     torch.manual_seed(rng_seed)
     mix={"fineweb":0.45,"tinystories":0.20,"instruct":0.33,"persona":0.02}
-    sampler=MixtureSampler(DATA_DIR,p/"train_persona.bin",mix,args.seq,tokenizer.eos_token_id,rng_seed)
+    sampler=MixtureSampler(DATA_DIR,p/"train_persona.bin",mix,args.seq,
+                           tokenizer.eos_token_id,rng_seed,vocab_size=len(tokenizer))
     opt=torch.optim.AdamW(model.parameters(),lr=args.lr,weight_decay=0.1)
     qat_at=int(args.steps*.75)
     report=dict(schema="t64-isolated-collision-aware-full-lm-pilot-v1",arm=arm,

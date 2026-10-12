@@ -84,6 +84,26 @@ class StrictAcceptance(unittest.TestCase):
         bad=[r.replace("prefetch_layer_bytes=2113536","prefetch_layer_bytes=2000000") for r in rows]
         with self.assertRaisesRegex(ValueError,"256-token"):
             verify_events("\n".join(bad)+"\n",BUILD_ID,CLOCK_HZ,required_memory256=True)
+    def test_reduced_prefetch_allocation_is_explicit_and_fail_closed(self):
+        rows=synthetic_lines()
+        rows=[r if not r.startswith("T64BENCH,GROUP_STREAM_MEM256,") else (
+            "T64BENCH,GROUP_STREAM_MEM256,ctx=256,hot_kv_bytes=262144,"
+            "prefetch_layer_bytes=262144,resident_meta_bytes=28672,"
+            "activation_scratch_bytes=65536,group_bytes=4227072,"
+            "small_prefetch_is_allocation_only=1,"
+            "two_dma_slabs_bytes=262144,simultaneous_allocations_success=1,"
+            "full_decoder_with_attention_verified=0,status=passed") for r in rows]
+        payload="\n".join(rows)+"\n"
+        report=verify_events(payload,BUILD_ID,CLOCK_HZ,
+                             required_memory256=True,required_prefetch_bytes=262144)
+        self.assertEqual(report["prefetch_reserved_bytes"],262144)
+        self.assertFalse(report["prefetch_actual_tiled_transfer_verified"])
+        with self.assertRaisesRegex(ValueError,"256-token grouped"):
+            verify_events(payload,BUILD_ID,CLOCK_HZ,
+                          required_memory256=True,required_prefetch_bytes=2113536)
+        with self.assertRaisesRegex(ValueError,"prefetch allocation profile"):
+            verify_events(payload,BUILD_ID,CLOCK_HZ,
+                          required_memory256=True,required_prefetch_bytes=333333)
     def test_group_PI_SP_requires_real_guarded_rows(self):
         with self.assertRaisesRegex(ValueError,"group-context physical PI\+SP"):
             verify_events("\n".join(synthetic_lines())+"\n",BUILD_ID,CLOCK_HZ,

@@ -70,8 +70,11 @@ def build_persona_bin(out_path: Path, tokenizer: Any, pairs: int = 10000) -> int
 
 
 class MixtureSampler:
-    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int):
+    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int, vocab_size: Optional[int] = None):
         self.seq_len = seq_len
+        if vocab_size is not None and not 1 <= vocab_size <= 65536:
+            raise ValueError("invalid tokenizer vocabulary bound")
+        self.vocab_size = vocab_size
         self.rng = np.random.default_rng(seed)
         self.train: Dict[str, np.memmap] = {}
         self.val: Dict[str, np.memmap] = {}
@@ -108,13 +111,16 @@ class MixtureSampler:
             else:
                 o = int(self.rng.integers(0, len(mm) - L))
             rows.append(np.asarray(mm[o : o + L], dtype=np.int64))
+        array = np.stack(rows)
+        if self.vocab_size is not None and int(array.max()) >= self.vocab_size:
+            raise ValueError("training source token exceeds tokenizer vocabulary: fail-closed")
         # On Apple MPS, non_blocking=True on this short-lived NumPy-backed
         # host tensor can return before its source storage is safely consumed.
         # The ensuing freed/reused host memory produced occasional impossible
         # token IDs in 2026-10-12 dual-backend training audits. Force a
         # blocking transfer on MPS; preserve prior CUDA behavior.
-        t = torch.from_numpy(np.stack(rows)).to(device,
-                                                 non_blocking=(device.type == "cuda"))
+        t = torch.from_numpy(array).to(device,
+                                       non_blocking=(device.type == "cuda"))
         return t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
 
     def val_batches(self, name: str, n_seqs: int, batch_size: int, device: torch.device):
@@ -123,7 +129,10 @@ class MixtureSampler:
         offs = np.linspace(0, len(mm) - L - 1, num=n_seqs, dtype=np.int64)
         for i in range(0, n_seqs, batch_size):
             rows = [np.asarray(mm[o : o + L], dtype=np.int64) for o in offs[i : i + batch_size]]
-            t = torch.from_numpy(np.stack(rows)).to(device)
+            array = np.stack(rows)
+            if self.vocab_size is not None and int(array.max()) >= self.vocab_size:
+                raise ValueError("validation source token exceeds tokenizer vocabulary: fail-closed")
+            t = torch.from_numpy(array).to(device)
             yield t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
 
 
@@ -223,7 +232,9 @@ def main() -> None:
     model = T64CSHybrid(cfg).to(device)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
-    sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len, tokenizer.eos_token_id, args.seed)
+    sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
+                             tokenizer.eos_token_id, args.seed,
+                             vocab_size=len(tokenizer))
     eval_items = load_eval_set(REPO_ROOT / "persona/retro_persona_eval_set.json")
     seen = seen_item_ids(eval_items, load_synth_pool())
 

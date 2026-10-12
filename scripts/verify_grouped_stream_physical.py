@@ -80,7 +80,7 @@ def as_uint(d:dict[str,str],key:str)->int:
     if value<0 or value>(1<<64)-1:raise ValueError("integer field out of bounds")
     return value
 
-def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False,required_rsp_compute:bool=False,required_full_int4:bool=False,required_heap_samples:bool=False)->dict:
+def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False,required_rsp_compute:bool=False,required_full_int4:bool=False,required_heap_samples:bool=False,required_prefetch_bytes:int=2113536)->dict:
     rows=payload.splitlines()
     if rows.count("META,rom_build_id="+build_id)!=1:
         raise ValueError("ROM/guest unique build-ID association mismatch")
@@ -119,11 +119,15 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
     mem256=mem256_rows[0]
     if required_memory256:
         expect={"ctx":256,"hot_kv_bytes":262144,
-                "prefetch_layer_bytes":2113536,"resident_meta_bytes":28672,
+                "prefetch_layer_bytes":required_prefetch_bytes,"resident_meta_bytes":28672,
                 "activation_scratch_bytes":65536,"group_bytes":GROUP_BYTES,
                 "two_dma_slabs_bytes":2*CHUNK_BYTES,
                 "simultaneous_allocations_success":1,
                 "full_decoder_with_attention_verified":0}
+        if (required_prefetch_bytes not in (131072,262144,524288,2113536) or
+            ("small_prefetch_is_allocation_only" in mem256 and
+             as_uint(mem256,"small_prefetch_is_allocation_only")!=1)):
+            raise ValueError("prefetch allocation profile invalid or overclaimed")
         if any(as_uint(mem256,k)!=v for k,v in expect.items()) or mem256.get("status")!="passed":
             raise ValueError("physical 256-token grouped allocation geometry/status mismatch")
     elif mem256.get("enabled")!="0":
@@ -203,6 +207,10 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
             raise ValueError("physical INT4 full-group pipeline missing PASS")
         full=exactly(rows,"T64BENCH,G3_INT4_PI,",3)
         seen=set()
+        flush_values={x.get("rsp_flush_before_pi") for x in full}
+        if len(flush_values)!=1 or flush_values not in ({None},{"1"}):
+            raise ValueError("ambiguous or invalid RSPQ flush status in full INT4 capture")
+        observed_flush=flush_values=={"1"}
         for x in full:
             sample=as_uint(x,"sample")
             expected={"group_bytes":GROUP_BYTES,"int4_rows":32,"int4_k":64,
@@ -241,6 +249,7 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
                       "actual_complete_decoder_peak_verified":False}
     elif any(row.startswith("T64BENCH,G3_HEAP,") for row in rows):
         raise ValueError("unexpected heap sample in non-heap-audited ROM")
+    if not required_full_int4:observed_flush=None
     group_rows=exactly(rows,"T64BENCH,GROUP_STREAM_GROUP,",GROUPS)
     group_seen=set()
     ticks=0
@@ -308,9 +317,12 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
         "three_passes_per_group_same_resident_bytes_verified":True,
         "two_readback_signatures_per_group_match":True,
         "256_token_hot_KV_plus_prefetch_simultaneously_allocated":required_memory256,
+        "prefetch_reserved_bytes":required_prefetch_bytes if required_memory256 else None,
+        "prefetch_actual_tiled_transfer_verified":False,
         "separate_physical_pi_sp_dma_contention_verified":required_pi_sp,
         "real_q16_rsp_vector_compute_concurrent_with_PI_verified":required_rsp_compute,
-        "production_INT4_RSP_kernel_concurrent_with_full_group_PI_verified":required_full_int4,
+        "production_INT4_RSP_kernel_with_full_group_PI_executed":required_full_int4,
+        "rspq_explicit_flush_verified":observed_flush,
         "physical_256kv_sampled_heap":sampled_heap,
         "full_decoder_runtime_fit_verified":False,
         "physical_cpu_rsp_inference_verified":False,
@@ -336,7 +348,8 @@ def verify(rom:Path,sram:Path,manifest:Path)->dict:
                           required_pi_sp=meta.get("grouped_pi_sp_concurrent_test") is True,
                           required_rsp_compute=meta.get("grouped_rsp_compute_pi_test") is True,
                           required_full_int4=meta.get("grouped_full_int4_pi_test") is True,
-                          required_heap_samples=meta.get("physical_heap_samples_required") is True)
+                          required_heap_samples=meta.get("physical_heap_samples_required") is True,
+                          required_prefetch_bytes=meta.get("prefetch_reservation_bytes",2113536))
     return {
         "schema":"t64-strict-g3-physical-pi-acceptance-v1",
         "status":"accepted_strict_local_schema",

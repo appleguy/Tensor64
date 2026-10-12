@@ -1,0 +1,65 @@
+{
+  "arms": [
+    {
+      "arm": "none",
+      "checkpoint_sha256": "21ffe1fc0dfd3dd9c61aeec88ca7b33fd90404ebb0080874f0fcf7bed58c4aee",
+      "fineweb_nll_exploratory": 6.69527,
+      "heldout_pandocs_nll": 6.667312,
+      "learning_tokens": 614400,
+      "parameter_count": 1344640
+    },
+    {
+      "arm": "hashed",
+      "checkpoint_sha256": "22076de6b87014e6634795a35a469952e346862f4842305795e863b8bd707ce3",
+      "fineweb_nll_exploratory": 6.703983,
+      "heldout_pandocs_nll": 6.701766,
+      "learning_tokens": 614400,
+      "parameter_count": 1885568
+    },
+    {
+      "arm": "exact",
+      "checkpoint_sha256": "e348de8c34657247e18d8716716f453375b7db29cc31f9f6fa21928e2bb29720",
+      "fineweb_nll_exploratory": 6.673601,
+      "heldout_pandocs_nll": 6.694185,
+      "learning_tokens": 614400,
+      "parameter_count": 1885569
+    }
+  ],
+  "exact_ablation": {
+    "actual_token_generation_tested": false,
+    "full_web_source_disjoint_proven": false,
+    "gain_zero_pandocs_nll": 6.701656,
+    "hit_rates_train_only": [
+      {
+        "bigram_hit_fraction": 0.187866,
+        "sample_positions": 8192,
+        "source_family": "fineweb",
+        "trigram_hit_fraction": 0.027832
+      },
+      {
+        "bigram_hit_fraction": 0.474487,
+        "sample_positions": 8192,
+        "source_family": "tinystories",
+        "trigram_hit_fraction": 0.181152
+      },
+      {
+        "bigram_hit_fraction": 0.266602,
+        "sample_positions": 8192,
+        "source_family": "instruct",
+        "trigram_hit_fraction": 0.077515
+      }
+    ],
+    "learned_tanh_gain": -0.07544359564781189,
+    "on_pandocs_nll": 6.694185,
+    "retrieval_on_minus_zero_NLL": -0.007471
+  },
+  "external_heldout_global_disjointness_unproven": true,
+  "fully_verified": true,
+  "historical_mps_results_untrusted_without_retrain": true,
+  "learning_tokens_per_arm": 614400,
+  "model_release_authorized": false,
+  "private": true,
+  "recommendation": "Do not promote retrieval. Validate multi-seed & source-disjoint tests.",
+  "schema": "t64-collaware-lm-three-arm-600-step-causal-audit-v1",
+  "steps_per_arm": 600
+}

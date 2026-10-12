@@ -36,6 +36,17 @@
 #endif
 #define GSP_HOT_KV_BYTES 262144u   /* 256 tokens x four shared-KV layers x 1024 bytes/token */
 #define GSP_NEXT_LAYER_BYTES 2113536u /* one prefetch physical layer, INT4 packed */
+#ifndef T64_GROUPED_PREFETCH_BYTES
+#define T64_GROUPED_PREFETCH_BYTES 2113536u
+#endif
+#if T64_GROUPED_PREFETCH_BYTES != 2113536u && \
+    T64_GROUPED_PREFETCH_BYTES != 524288u && \
+    T64_GROUPED_PREFETCH_BYTES != 262144u && \
+    T64_GROUPED_PREFETCH_BYTES != 131072u
+#error "prefetch staging allocation must be 128KiB, 256KiB, 512KiB or 2.1MiB control"
+#endif
+#define GSP_ACTIVE_PREFETCH_BYTES T64_GROUPED_PREFETCH_BYTES
+
 #define GSP_RESIDENT_META_BYTES 28672u /* modeled resident norm/router metadata */
 #define GSP_ACTIVATION_BYTES 65536u /* scratch proxy, not measured production high-water */
 #define GSP_TIMEOUT_TICKS ((uint32_t)TICKS_PER_SECOND)
@@ -230,7 +241,7 @@ bool t64_grouped_stream_probe_run(bool expanded)
     uint8_t *slab0=(uint8_t *)malloc_uncached(GSP_CHUNK+32u);
     uint8_t *slab1=(uint8_t *)malloc_uncached(GSP_CHUNK+32u);
 #if T64_GROUPED_MEM256
-    uint8_t *next_layer=(uint8_t *)malloc_uncached(GSP_NEXT_LAYER_BYTES+32u);
+    uint8_t *next_layer=(uint8_t *)malloc_uncached(GSP_ACTIVE_PREFETCH_BYTES+32u);
     uint8_t *hot_kv=(uint8_t *)malloc_uncached(GSP_HOT_KV_BYTES+32u);
     uint8_t *resident_meta=(uint8_t *)malloc_uncached(GSP_RESIDENT_META_BYTES+32u);
     uint8_t *scratch=(uint8_t *)malloc_uncached(GSP_ACTIVATION_BYTES+32u);
@@ -253,9 +264,10 @@ bool t64_grouped_stream_probe_run(bool expanded)
         "T64BENCH,GROUP_STREAM_MEM256,ctx=256,hot_kv_bytes=%u,"
         "prefetch_layer_bytes=%u,resident_meta_bytes=%u,"
         "activation_scratch_bytes=%u,group_bytes=%u,"
+        "small_prefetch_is_allocation_only=1,"
         "two_dma_slabs_bytes=%u,simultaneous_allocations_success=%u,"
         "full_decoder_with_attention_verified=0,status=%s\n",
-        GSP_HOT_KV_BYTES,GSP_NEXT_LAYER_BYTES,GSP_RESIDENT_META_BYTES,
+        GSP_HOT_KV_BYTES,GSP_ACTIVE_PREFETCH_BYTES,GSP_RESIDENT_META_BYTES,
         GSP_ACTIVATION_BYTES,GSP_GROUP_BYTES,2u*GSP_CHUNK,
         allocation_ok,allocation_ok?"passed":"failed");
 #else
