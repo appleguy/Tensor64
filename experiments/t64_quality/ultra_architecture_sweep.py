@@ -43,11 +43,11 @@ ARMS = {
 }
 PHASES = {
     "canary": dict(steps=48, batch=8, seq=256, warmup=10, val_every=48, val_seqs=8,
-                   ckpt_every=48, log_every=8, persona_samples=1),
+                   ckpt_every=48, log_every=8, persona_samples=1, persona_max_new_tokens=16),
     "pilot": dict(steps=1000, batch=32, seq=256, warmup=100, val_every=250,
-                  val_seqs=48, ckpt_every=500, log_every=50, persona_samples=1),
+                  val_seqs=48, ckpt_every=500, log_every=50, persona_samples=1, persona_max_new_tokens=48),
     "study": dict(steps=10000, batch=32, seq=256, warmup=1000, val_every=1000,
-                  val_seqs=128, ckpt_every=2500, log_every=100, persona_samples=2),
+                  val_seqs=128, ckpt_every=2500, log_every=100, persona_samples=2, persona_max_new_tokens=96),
 }
 
 
@@ -76,6 +76,7 @@ def job_specs(queue: dict, phase: str, root: Path) -> list[dict]:
         "--warmup", str(cfgs["warmup"]), "--val-every", str(cfgs["val_every"]),
         "--val-seqs", str(cfgs["val_seqs"]), "--ckpt-every", str(cfgs["ckpt_every"]),
         "--log-every", str(cfgs["log_every"]), "--persona-samples", str(cfgs["persona_samples"]),
+        "--persona-max-new-tokens", str(cfgs["persona_max_new_tokens"]),
         "--device", "mps", "--no-resume",
     ]
     out = []

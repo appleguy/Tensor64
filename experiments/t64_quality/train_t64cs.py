@@ -190,10 +190,13 @@ def main() -> None:
     ap.add_argument("--val-seqs", type=int, default=128)
     ap.add_argument("--ckpt-every", type=int, default=5000)
     ap.add_argument("--persona-samples", type=int, default=2)
+    ap.add_argument("--persona-max-new-tokens", type=int, default=96, help="Bound generation length for smoke canaries; default preserves historic eval protocol")
     ap.add_argument("--seed", type=int, default=1996)
     ap.add_argument("--device", type=str, default="cuda")
     ap.add_argument("--no-resume", action="store_true")
     args = ap.parse_args()
+    if not 1 <= args.persona_max_new_tokens <= 96:
+        ap.error("--persona-max-new-tokens must be in 1..96")
 
     device = torch.device(args.device)
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -306,7 +309,8 @@ def main() -> None:
             name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
             atomic_save(checkpoint_payload(done, with_opt=False), save / name)
             model.eval()
-            pe = run_persona_eval(model, tokenizer, eval_items, device, samples=args.persona_samples, seen_ids=seen)
+            pe = run_persona_eval(model, tokenizer, eval_items, device, samples=args.persona_samples,
+                                  max_new_tokens=args.persona_max_new_tokens, seen_ids=seen)
             model.train()
             pe.update(step=done, checkpoint=str(save / name), qat=model.qat_enabled,
                       timestamp=dt.datetime.now().astimezone().isoformat())
