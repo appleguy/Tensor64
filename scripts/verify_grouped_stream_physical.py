@@ -80,7 +80,7 @@ def as_uint(d:dict[str,str],key:str)->int:
     if value<0 or value>(1<<64)-1:raise ValueError("integer field out of bounds")
     return value
 
-def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None)->dict:
+def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False)->dict:
     rows=payload.splitlines()
     if rows.count("META,rom_build_id="+build_id)!=1:
         raise ValueError("ROM/guest unique build-ID association mismatch")
@@ -115,6 +115,19 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
         or as_uint(memory,"slab_bytes_each")!=CHUNK_BYTES
         or as_uint(memory,"deployed_group_plus_prefetch_layout_verified")!=0):
         raise ValueError("grouped memory allocation status unexpected")
+    mem256_rows=exactly(rows,"T64BENCH,GROUP_STREAM_MEM256,",1)
+    mem256=mem256_rows[0]
+    if required_memory256:
+        expect={"ctx":256,"hot_kv_bytes":262144,
+                "prefetch_layer_bytes":2113536,"resident_meta_bytes":28672,
+                "activation_scratch_bytes":65536,"group_bytes":GROUP_BYTES,
+                "two_dma_slabs_bytes":2*CHUNK_BYTES,
+                "simultaneous_allocations_success":1,
+                "full_decoder_with_attention_verified":0}
+        if any(as_uint(mem256,k)!=v for k,v in expect.items()) or mem256.get("status")!="passed":
+            raise ValueError("physical 256-token grouped allocation geometry/status mismatch")
+    elif mem256.get("enabled")!="0":
+        raise ValueError("non-MEM256 capture missing disabled control marker")
     group_rows=exactly(rows,"T64BENCH,GROUP_STREAM_GROUP,",GROUPS)
     group_seen=set()
     ticks=0
@@ -181,6 +194,7 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
         "both_distinct_groups_verified":True,
         "three_passes_per_group_same_resident_bytes_verified":True,
         "two_readback_signatures_per_group_match":True,
+        "256_token_hot_KV_plus_prefetch_simultaneously_allocated":required_memory256,
         "full_decoder_runtime_fit_verified":False,
         "physical_cpu_rsp_inference_verified":False,
         "native_generated_tokens_per_second_verified":False,
@@ -200,7 +214,8 @@ def verify(rom:Path,sram:Path,manifest:Path)->dict:
     data=sram.read_bytes()
     text,env=read_crc_checked_payload(data)
     results=verify_events(text,bid,env["ticks_per_second"],
-                          meta.get("requested_pi_dom1_profile"))
+                          meta.get("requested_pi_dom1_profile"),
+                          required_memory256=meta.get("grouped_memory256_test") is True)
     return {
         "schema":"t64-strict-g3-physical-pi-acceptance-v1",
         "status":"accepted_strict_local_schema",

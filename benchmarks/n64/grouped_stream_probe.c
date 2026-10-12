@@ -27,6 +27,13 @@
 #define GSP_RECURRENT_PASSES 3u
 #define GSP_GROUP_BYTES 4227072u
 #define GSP_CHUNK 131072u
+#ifndef T64_GROUPED_MEM256
+#define T64_GROUPED_MEM256 0
+#endif
+#define GSP_HOT_KV_BYTES 262144u   /* 256 tokens x four shared-KV layers x 1024 bytes/token */
+#define GSP_NEXT_LAYER_BYTES 2113536u /* one prefetch physical layer, INT4 packed */
+#define GSP_RESIDENT_META_BYTES 28672u /* modeled resident norm/router metadata */
+#define GSP_ACTIVATION_BYTES 65536u /* scratch proxy, not measured production high-water */
 #define GSP_TIMEOUT_TICKS ((uint32_t)TICKS_PER_SECOND)
 #define GSP_DRAM (*(volatile uint32_t *)UINT32_C(0xA4600000))
 #define GSP_CART (*(volatile uint32_t *)UINT32_C(0xA4600004))
@@ -91,7 +98,16 @@ bool t64_grouped_stream_probe_run(bool expanded)
     uint8_t *group=(uint8_t *)malloc_uncached(GSP_GROUP_BYTES+32u);
     uint8_t *slab0=(uint8_t *)malloc_uncached(GSP_CHUNK+32u);
     uint8_t *slab1=(uint8_t *)malloc_uncached(GSP_CHUNK+32u);
-    uint32_t allocation_ok=(group && slab0 && slab1)?1u:0u;
+#if T64_GROUPED_MEM256
+    uint8_t *next_layer=(uint8_t *)malloc_uncached(GSP_NEXT_LAYER_BYTES+32u);
+    uint8_t *hot_kv=(uint8_t *)malloc_uncached(GSP_HOT_KV_BYTES+32u);
+    uint8_t *resident_meta=(uint8_t *)malloc_uncached(GSP_RESIDENT_META_BYTES+32u);
+    uint8_t *scratch=(uint8_t *)malloc_uncached(GSP_ACTIVATION_BYTES+32u);
+    bool extra_ok=(next_layer && hot_kv && resident_meta && scratch);
+#else
+    bool extra_ok=true;
+#endif
+    uint32_t allocation_ok=(group && slab0 && slab1 && extra_ok)?1u:0u;
     t64_hwtelemetry_logf(
         "T64BENCH,GROUP_STREAM_MEMORY,requested_group_bytes=%u,"
         "contiguous_group_allocation_success=%u,"
@@ -99,7 +115,28 @@ bool t64_grouped_stream_probe_run(bool expanded)
         "combined_resident_group_plus_readback_slabs_fit=%u,"
         "deployed_group_plus_prefetch_layout_verified=0\n",
         GSP_GROUP_BYTES,group?1u:0u,GSP_CHUNK,allocation_ok);
+    /* Separately record the complete modeled 256-token hot-KV and
+     * prefetch allocations, without making any actual decoder-fit claim. */
+#if T64_GROUPED_MEM256
+    t64_hwtelemetry_logf(
+        "T64BENCH,GROUP_STREAM_MEM256,ctx=256,hot_kv_bytes=%u,"
+        "prefetch_layer_bytes=%u,resident_meta_bytes=%u,"
+        "activation_scratch_bytes=%u,group_bytes=%u,"
+        "two_dma_slabs_bytes=%u,simultaneous_allocations_success=%u,"
+        "full_decoder_with_attention_verified=0,status=%s\n",
+        GSP_HOT_KV_BYTES,GSP_NEXT_LAYER_BYTES,GSP_RESIDENT_META_BYTES,
+        GSP_ACTIVATION_BYTES,GSP_GROUP_BYTES,2u*GSP_CHUNK,
+        allocation_ok,allocation_ok?"passed":"failed");
+#else
+    t64_hwtelemetry_logf("T64BENCH,GROUP_STREAM_MEM256,enabled=0\n");
+#endif
     if (!allocation_ok) {
+#if T64_GROUPED_MEM256
+        if (next_layer)free_uncached(next_layer);
+        if (hot_kv)free_uncached(hot_kv);
+        if (resident_meta)free_uncached(resident_meta);
+        if (scratch)free_uncached(scratch);
+#endif
         if (group)free_uncached(group);
         if (slab0)free_uncached(slab0);
         if (slab1)free_uncached(slab1);
@@ -196,6 +233,12 @@ bool t64_grouped_stream_probe_run(bool expanded)
         GSP_GROUPS,GSP_RECURRENT_PASSES,total_bytes,total_ticks,transfers,
         milli_rate,full_sig,ok?"passed":"failed");
 
+#if T64_GROUPED_MEM256
+    free_uncached(next_layer);
+    free_uncached(hot_kv);
+    free_uncached(resident_meta);
+    free_uncached(scratch);
+#endif
     free_uncached(slab0);
     free_uncached(slab1);
     free_uncached(group);

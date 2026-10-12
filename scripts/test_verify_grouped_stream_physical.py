@@ -22,6 +22,7 @@ def synthetic_lines():
          "contiguous_group_allocation_success=1,slab_count=2,"
          "slab_bytes_each=131072,combined_resident_group_plus_readback_slabs_fit=1,"
          "deployed_group_plus_prefetch_layout_verified=0"),
+        "T64BENCH,GROUP_STREAM_MEM256,enabled=0",
     ]
     for g in range(2):
         h=("3f208935","39dda2b4")[g]
@@ -68,6 +69,21 @@ class StrictAcceptance(unittest.TestCase):
         lines=[r.replace("rate_millidecimalMBps=5262","rate_millidecimalMBps=20000") for r in synthetic_lines()]
         with self.assertRaisesRegex(ValueError,"MB/s arithmetic"):
             verify_events("\n".join(lines)+"\n",BUILD_ID,CLOCK_HZ)
+    def test_mem256_required_has_exact_geometry(self):
+        rows=synthetic_lines()
+        rows=[r if not r.startswith("T64BENCH,GROUP_STREAM_MEM256,") else (
+            "T64BENCH,GROUP_STREAM_MEM256,ctx=256,hot_kv_bytes=262144,"
+            "prefetch_layer_bytes=2113536,resident_meta_bytes=28672,"
+            "activation_scratch_bytes=65536,group_bytes=4227072,"
+            "two_dma_slabs_bytes=262144,simultaneous_allocations_success=1,"
+            "full_decoder_with_attention_verified=0,status=passed") for r in rows]
+        d=verify_events("\n".join(rows)+"\n",BUILD_ID,CLOCK_HZ,required_memory256=True)
+        self.assertTrue(d["256_token_hot_KV_plus_prefetch_simultaneously_allocated"])
+        with self.assertRaisesRegex(ValueError,"MEM256 capture"):
+            verify_events("\n".join(rows)+"\n",BUILD_ID,CLOCK_HZ,required_memory256=False)
+        bad=[r.replace("prefetch_layer_bytes=2113536","prefetch_layer_bytes=2000000") for r in rows]
+        with self.assertRaisesRegex(ValueError,"256-token"):
+            verify_events("\n".join(bad)+"\n",BUILD_ID,CLOCK_HZ,required_memory256=True)
     def test_requested_optimized_pi_must_be_proven(self):
         with self.assertRaisesRegex(ValueError,"DOM1 registers differ"):
             verify_events("\n".join(synthetic_lines())+"\n",BUILD_ID,CLOCK_HZ,expected_pi_profile="5/7/15/1")

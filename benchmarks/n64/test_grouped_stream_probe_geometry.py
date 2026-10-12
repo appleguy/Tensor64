@@ -41,5 +41,22 @@ class GroupedPhysicalGeometryTests(unittest.TestCase):
         self.assertIn("T64BENCH,GROUP_STREAM_REUSE",src)
         self.assertIn("extra_pi_reads=0",src)
         self.assertIn("distinct_group_signatures_identical=1",src)
+    def test_256_hot_kv_and_prefetch_geometry(self):
+        src=(N64/"grouped_stream_probe.c").read_text()
+        import re
+        def const(name):
+            hit=re.search(r"^#define\s+"+name+r"\s+(\d+)u",src,re.M)
+            self.assertIsNotNone(hit,name)
+            return int(hit.group(1))
+        cfg=T64CSConfig(n_groups=2,n_physical_layers=2,loops=3,
+                        d_model=512,n_heads=8,n_kv_heads=2,head_dim=64,
+                        shared_ffn_hidden=2304,core_resident=False,
+                        kv_share_loops=True,use_moe=False,use_engram=False)
+        f=footprint_report(cfg)
+        self.assertEqual(const("GSP_HOT_KV_BYTES"),f["rdram"]["kv_bytes_ctx256"])
+        self.assertEqual(const("GSP_NEXT_LAYER_BYTES"),
+                         f["rdram"]["core_stream_double_buffer_bytes"]-defines()["GSP_GROUP_BYTES"])
+        self.assertEqual(const("GSP_RESIDENT_META_BYTES"),f["rdram"]["resident_weights_bytes"])
+        self.assertEqual(const("GSP_ACTIVATION_BYTES"),65536)
 
 if __name__=="__main__": unittest.main()
