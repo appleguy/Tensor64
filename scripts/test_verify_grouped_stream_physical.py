@@ -84,6 +84,10 @@ class StrictAcceptance(unittest.TestCase):
         bad=[r.replace("prefetch_layer_bytes=2113536","prefetch_layer_bytes=2000000") for r in rows]
         with self.assertRaisesRegex(ValueError,"256-token"):
             verify_events("\n".join(bad)+"\n",BUILD_ID,CLOCK_HZ,required_memory256=True)
+    def test_group_PI_SP_requires_real_guarded_rows(self):
+        with self.assertRaisesRegex(ValueError,"group-context physical PI\+SP"):
+            verify_events("\n".join(synthetic_lines())+"\n",BUILD_ID,CLOCK_HZ,
+                          required_pi_sp=True)
     def test_requested_optimized_pi_must_be_proven(self):
         with self.assertRaisesRegex(ValueError,"DOM1 registers differ"):
             verify_events("\n".join(synthetic_lines())+"\n",BUILD_ID,CLOCK_HZ,expected_pi_profile="5/7/15/1")

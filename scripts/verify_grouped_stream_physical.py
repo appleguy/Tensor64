@@ -80,7 +80,7 @@ def as_uint(d:dict[str,str],key:str)->int:
     if value<0 or value>(1<<64)-1:raise ValueError("integer field out of bounds")
     return value
 
-def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False)->dict:
+def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False)->dict:
     rows=payload.splitlines()
     if rows.count("META,rom_build_id="+build_id)!=1:
         raise ValueError("ROM/guest unique build-ID association mismatch")
@@ -128,6 +128,50 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
             raise ValueError("physical 256-token grouped allocation geometry/status mismatch")
     elif mem256.get("enabled")!="0":
         raise ValueError("non-MEM256 capture missing disabled control marker")
+    if required_pi_sp:
+        if (rows.count("STATUS,grouped_pi_sp,passed")!=1
+            or rows.count("T64BENCH,GROUPED_PI_SP_DONE,1")!=1):
+            raise ValueError("missing group-context physical PI+SP success")
+        setup_sp=exactly(rows,"PI_SP_CONTENTION_SETUP,",1)[0]
+        if as_uint(setup_sp,"buffer_alignment")!=0:
+            raise ValueError("SP-DMA input not aligned")
+        overlap=exactly(rows,"PI_SP_CONTENTION,",30)
+        seen=set()
+        signatures={}
+        for row in overlap:
+            mode=row.get("mode")
+            level,sample=as_uint(row,"level"),as_uint(row,"sample")
+            if mode not in {"pi_only","sp_dma_only","pi_plus_sp_dma"}:
+                raise ValueError("invalid SP-DMA comparison mode")
+            if level not in (0,1) or sample>=5 or (level,sample,mode) in seen:
+                raise ValueError("missing or repeated SP-DMA evidence")
+            seen.add((level,sample,mode))
+            expect_bytes=(4096,16384)[level]
+            expect_repeats=(8,32)[level]
+            if (as_uint(row,"pi_bytes")!=expect_bytes or
+                as_uint(row,"rsp_repeats")!=expect_repeats or
+                as_uint(row,"sp_bytes")!=expect_repeats*16*32 or
+                as_uint(row,"wall_ticks")<=0):
+                raise ValueError("invalid PI+SP workload size or measured time")
+            if mode=="pi_only":
+                if as_uint(row,"pi_ticks")<=0 or as_uint(row,"guard_ok")!=1:
+                    raise ValueError("bad PI-only guard/timing")
+            elif mode=="sp_dma_only":
+                if as_uint(row,"sp_ticks")<=0:
+                    raise ValueError("bad SP-only timing")
+            else:
+                if (as_uint(row,"sp_drain_ticks")<=0 or
+                    as_uint(row,"guard_ok")!=1):
+                    raise ValueError("bad simultaneous PI+SP guard/timing")
+            if mode!="sp_dma_only":
+                signatures[(level,sample,mode)]=row["signature"]
+        for level in range(2):
+            for sample in range(5):
+                if (signatures.get((level,sample,"pi_only"))!=
+                    signatures.get((level,sample,"pi_plus_sp_dma"))):
+                    raise ValueError("simultaneous PI+SP DMA corrupted PI payload")
+    elif any(r.startswith("T64BENCH,GROUPED_PI_SP_DONE,") for r in rows):
+        raise ValueError("unexpected PI+SP test in non-overlap capture")
     group_rows=exactly(rows,"T64BENCH,GROUP_STREAM_GROUP,",GROUPS)
     group_seen=set()
     ticks=0
@@ -195,6 +239,7 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
         "three_passes_per_group_same_resident_bytes_verified":True,
         "two_readback_signatures_per_group_match":True,
         "256_token_hot_KV_plus_prefetch_simultaneously_allocated":required_memory256,
+        "separate_physical_pi_sp_dma_contention_verified":required_pi_sp,
         "full_decoder_runtime_fit_verified":False,
         "physical_cpu_rsp_inference_verified":False,
         "native_generated_tokens_per_second_verified":False,
@@ -215,7 +260,8 @@ def verify(rom:Path,sram:Path,manifest:Path)->dict:
     text,env=read_crc_checked_payload(data)
     results=verify_events(text,bid,env["ticks_per_second"],
                           meta.get("requested_pi_dom1_profile"),
-                          required_memory256=meta.get("grouped_memory256_test") is True)
+                          required_memory256=meta.get("grouped_memory256_test") is True,
+                          required_pi_sp=meta.get("grouped_pi_sp_concurrent_test") is True)
     return {
         "schema":"t64-strict-g3-physical-pi-acceptance-v1",
         "status":"accepted_strict_local_schema",

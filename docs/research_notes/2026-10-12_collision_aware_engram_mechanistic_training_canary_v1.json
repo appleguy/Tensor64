@@ -1,0 +1,125 @@
+{
+  "dataset_independent_of_training_sources": true,
+  "evaluation_key_family_overlap_with_synthetic_training": true,
+  "hash_slots": 17,
+  "heldout_synthetic_balanced_draws": 256,
+  "language_model_quality_evaluated": false,
+  "private": true,
+  "production_training_mutated": false,
+  "reason": "two distinct ngrams map to the same hashed bigram AND trigram slots",
+  "reports": [
+    {
+      "arm": "none",
+      "heldout_accuracy": 0.5,
+      "heldout_draws": 256,
+      "heldout_nll": 0.69371,
+      "learned_gain": null,
+      "seed": 1996,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "arm": "hashed",
+      "heldout_accuracy": 0.5,
+      "heldout_draws": 256,
+      "heldout_nll": 0.693631,
+      "learned_gain": null,
+      "seed": 1996,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "admitted_bigram_keys": 1,
+      "admitted_trigram_keys": 1,
+      "arm": "exact",
+      "heldout_accuracy": 1.0,
+      "heldout_draws": 256,
+      "heldout_nll": 0.00611,
+      "learned_gain": 0.4821370840072632,
+      "refused_alias_bigram_keys": 1,
+      "refused_alias_trigram_keys": 1,
+      "seed": 1996,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "arm": "none",
+      "heldout_accuracy": 0.5,
+      "heldout_draws": 256,
+      "heldout_nll": 0.694426,
+      "learned_gain": null,
+      "seed": 2026,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "arm": "hashed",
+      "heldout_accuracy": 0.5,
+      "heldout_draws": 256,
+      "heldout_nll": 0.694383,
+      "learned_gain": null,
+      "seed": 2026,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "admitted_bigram_keys": 1,
+      "admitted_trigram_keys": 1,
+      "arm": "exact",
+      "heldout_accuracy": 1.0,
+      "heldout_draws": 256,
+      "heldout_nll": 0.005671,
+      "learned_gain": 0.47925740480422974,
+      "refused_alias_bigram_keys": 1,
+      "refused_alias_trigram_keys": 1,
+      "seed": 2026,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "arm": "none",
+      "heldout_accuracy": 0.5,
+      "heldout_draws": 256,
+      "heldout_nll": 0.696952,
+      "learned_gain": null,
+      "seed": 4096,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "arm": "hashed",
+      "heldout_accuracy": 0.5,
+      "heldout_draws": 256,
+      "heldout_nll": 0.696015,
+      "learned_gain": null,
+      "seed": 4096,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    },
+    {
+      "admitted_bigram_keys": 1,
+      "admitted_trigram_keys": 1,
+      "arm": "exact",
+      "heldout_accuracy": 1.0,
+      "heldout_draws": 256,
+      "heldout_nll": 0.005021,
+      "learned_gain": 0.49230971932411194,
+      "refused_alias_bigram_keys": 1,
+      "refused_alias_trigram_keys": 1,
+      "seed": 4096,
+      "tokens_seen": 16000,
+      "training_steps": 250
+    }
+  ],
+  "same_frozen_zero_input_features_for_each_class": true,
+  "schema": "t64-engram-key-collision-mechanistic-controlled-canary-v1",
+  "seeds": [
+    1996,
+    2026,
+    4096
+  ],
+  "source_token_ids_not_exported": true,
+  "steps_per_arm": 250,
+  "synthetic_training_only": true,
+  "train_batch": 64
+}

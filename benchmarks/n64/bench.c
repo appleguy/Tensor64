@@ -103,6 +103,9 @@
 #ifndef T64_MODEL_GROUPED_STREAM_PROBE
 #define T64_MODEL_GROUPED_STREAM_PROBE 0
 #endif
+#ifndef T64_GROUPED_PI_SP
+#define T64_GROUPED_PI_SP 0
+#endif
 #ifndef T64_MODEL_RDRAM_TUNING
 #define T64_MODEL_RDRAM_TUNING 0
 #endif
@@ -3193,6 +3196,30 @@ int main(void)
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_GROUPED_STREAM_PROBE
     t64_hwtelemetry_show_status("Grouped G3 ROM staging",0,0);
     bool grouped_ok=t64_grouped_stream_probe_run(memory_expanded);
+#if T64_GROUPED_PI_SP
+    bool grouped_sp_ok=false;
+    if (grouped_ok) {
+        rspq_init();
+        vec_init();
+        input_slots=malloc_uncached(sizeof(vec_slot_t)*RSP_SLOTS);
+        if (input_slots) {
+            /* Independent 4/16 KiB PI + concurrent real RSP SP-DMA
+             * overlap calibration. NOT a full G3 PI+RSP GEMV. */
+            for (uint32_t i=0;i<RSP_SLOTS;++i)
+                for (uint32_t j=0;j<8u;++j) {
+                    input_slots[i].i[j]=(int16_t)(i+j);
+                    input_slots[i].f[j]=(uint16_t)(i*17u+j);
+                }
+            grouped_sp_ok=benchmark_pi_sp_contention();
+            free_uncached(input_slots);
+            input_slots=NULL;
+        }
+    }
+    t64_hwtelemetry_logf("T64BENCH,GROUPED_PI_SP_DONE,%d\n",grouped_sp_ok);
+    t64_hwtelemetry_logf("STATUS,grouped_pi_sp,%s\n",
+        grouped_sp_ok?"passed":"failed");
+    grouped_ok &= grouped_sp_ok;
+#endif
     t64_hwtelemetry_logf("T64BENCH,GROUPED_STREAM_DONE,%d\n",grouped_ok);
     t64_hwtelemetry_flush(grouped_ok);
     t64_terminal_idle_loop();
