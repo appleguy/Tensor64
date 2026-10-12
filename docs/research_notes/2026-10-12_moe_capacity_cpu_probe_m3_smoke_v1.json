@@ -1,0 +1,58 @@
+{
+  "batch": 2,
+  "checkpoint_files_modified": false,
+  "device": "cpu",
+  "inputs_private_token_only": true,
+  "jobs": [
+    {
+      "arm": "M3_moe_top2_routetied",
+      "capacity_results": [
+        {
+          "capacity_factor": 1.5,
+          "engram_gate_mean": null,
+          "forward_wall_s": 0.0784,
+          "router_balance": 1.2585790157318115,
+          "train_expert_capacity_per_layer": 12,
+          "training_expert_drop_fraction": 0.298828125
+        },
+        {
+          "capacity_factor": 2.0,
+          "engram_gate_mean": null,
+          "forward_wall_s": 0.078,
+          "router_balance": 1.2594962120056152,
+          "train_expert_capacity_per_layer": 16,
+          "training_expert_drop_fraction": 0.2236328125
+        },
+        {
+          "capacity_factor": 3.0,
+          "engram_gate_mean": null,
+          "forward_wall_s": 0.1066,
+          "router_balance": 1.2582933902740479,
+          "train_expert_capacity_per_layer": 24,
+          "training_expert_drop_fraction": 0.134765625
+        },
+        {
+          "capacity_factor": 4.0,
+          "engram_gate_mean": null,
+          "forward_wall_s": 0.1146,
+          "router_balance": 1.2589164972305298,
+          "train_expert_capacity_per_layer": 32,
+          "training_expert_drop_fraction": 0.099609375
+        }
+      ],
+      "checkpoint_step": 48,
+      "checkpoint_tokens_seen": 98304,
+      "engram": false,
+      "eval_mode_capacity_drop_fraction": 0.0,
+      "route_mode": "per_layer",
+      "top_k": 2,
+      "warning": "one minibatch, QAT disabled, no optimizer, dropout/capacity observations are not a quality comparison"
+    }
+  ],
+  "model_weights_modified": false,
+  "private_research_only": true,
+  "quality_winner_certified": false,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "schema": "t64-moe-capacity-frozen-canary-probe-v1",
+  "sequence_length": 64
+}
