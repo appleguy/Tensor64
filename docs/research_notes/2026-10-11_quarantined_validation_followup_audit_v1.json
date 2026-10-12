@@ -1,0 +1,42 @@
+{
+  "candidate_state": "QUARANTINED_NOT_INDEPENDENT_GOLD",
+  "files": {
+    "instruct": {
+      "candidate_documents": 6512,
+      "candidate_sha256": "36097136583eedcd79f12b0a89312993f4ef436cc5a65fc913c9e118cb7295b7",
+      "partial_or_whole_matches": [
+        {
+          "full_matching_train_start": 2856140,
+          "full_matching_val_start": 154279,
+          "matching_tokens": 284,
+          "train_token_offset": 2856241,
+          "val_token_offset": 154380
+        }
+      ],
+      "sampled_matches_count": 1,
+      "sampled_windows": 512,
+      "source_disjointness_proven": false,
+      "train_sha256": "b3eb0e4a8b1373c6dac70f74ec9b1239e82c9fb7c35cd98ac2f2d2d4f3472c3a",
+      "whole_doc_dupes_removed": 1,
+      "window_tokens": 64
+    },
+    "tinystories": {
+      "candidate_documents": 950,
+      "candidate_sha256": "3c4a66d07cb1e6d22d6c974ef733a2ba54196043edb6186552e0d4ac013e19ff",
+      "partial_or_whole_matches": [],
+      "sampled_matches_count": 0,
+      "sampled_windows": 512,
+      "source_disjointness_proven": false,
+      "train_sha256": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c",
+      "whole_doc_dupes_removed": 50,
+      "window_tokens": 64
+    }
+  },
+  "human_rights_approved": false,
+  "original_data_unchanged": true,
+  "private_manifest_sha256": "67d763aca2bcff6891a0926c66a3706467148db95318a1bad9ef922b599b861b",
+  "remark": "Samples of 64-token windows do not certify full-corpus near-duplicate freedom; instruct remains contaminated by a 284-token exact partial match.",
+  "schema": "t64-quarantine-validation-followup-audit-v1",
+  "source_disjointness_proven": false,
+  "training_admission": false
+}

@@ -1,0 +1,524 @@
+{
+  "all_upstream_pairs_text_identical_and_local_token_exact": true,
+  "dataset": "roneneldan/TinyStories",
+  "document_audit_sha256": "0bb7a5944c2e18c419ecaab2f5fa8d307ae667e27cb274da45983ea1f2b0b36b",
+  "hf_current_revision_verified": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+  "hf_original_acquisition_revision": "UNKNOWN_NOT_RECORDED",
+  "independent_validation_cleared": false,
+  "local_train_sha256": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c",
+  "local_validation_sha256": "d0e8f7429474b845d2bfb1c0def672df3eb8df23c5ce8601d80f84db17f05bf3",
+  "original_data_modified": false,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "records": [
+    {
+      "length_tokens": 148,
+      "local_train_doc_index": 169116,
+      "local_train_token_start": 39997875,
+      "local_val_doc_index": 289,
+      "local_val_token_start": 65450,
+      "source_text_sha256": "9fb757d9dcbfa4b2c16d6530377b7e99f1f3201f6ee902b7ae486f8f2e6138cf",
+      "source_train_row": 199161,
+      "source_val_row": 289
+    },
+    {
+      "length_tokens": 184,
+      "local_train_doc_index": 169117,
+      "local_train_token_start": 39998023,
+      "local_val_doc_index": 290,
+      "local_val_token_start": 65598,
+      "source_text_sha256": "4d29dfe1acbaaee7337f11918aa4b81e7298e40da191df6009136a58f219d68d",
+      "source_train_row": 199162,
+      "source_val_row": 290
+    },
+    {
+      "length_tokens": 176,
+      "local_train_doc_index": 169118,
+      "local_train_token_start": 39998207,
+      "local_val_doc_index": 291,
+      "local_val_token_start": 65782,
+      "source_text_sha256": "2b2d470c21006d5561a7ba91787a946c186987d9cab9c6974781c69619bc79c6",
+      "source_train_row": 199163,
+      "source_val_row": 291
+    },
+    {
+      "length_tokens": 177,
+      "local_train_doc_index": 169119,
+      "local_train_token_start": 39998383,
+      "local_val_doc_index": 292,
+      "local_val_token_start": 65958,
+      "source_text_sha256": "019db3189ccdff3412c8694d8583433b1c2ed8a0b6a5fd042e74338f14d5e68f",
+      "source_train_row": 199164,
+      "source_val_row": 292
+    },
+    {
+      "length_tokens": 192,
+      "local_train_doc_index": 169120,
+      "local_train_token_start": 39998560,
+      "local_val_doc_index": 293,
+      "local_val_token_start": 66135,
+      "source_text_sha256": "7b718ca40701254d5acfe6a5faa7134ba92f91b070b64c0117a8312ba4acd759",
+      "source_train_row": 199165,
+      "source_val_row": 293
+    },
+    {
+      "length_tokens": 176,
+      "local_train_doc_index": 169121,
+      "local_train_token_start": 39998752,
+      "local_val_doc_index": 294,
+      "local_val_token_start": 66327,
+      "source_text_sha256": "2f56ccff8b22c58de111062a54c44e016cc1b603fcf2939812da0c8af9dc5dfa",
+      "source_train_row": 199166,
+      "source_val_row": 294
+    },
+    {
+      "length_tokens": 207,
+      "local_train_doc_index": 169122,
+      "local_train_token_start": 39998928,
+      "local_val_doc_index": 295,
+      "local_val_token_start": 66503,
+      "source_text_sha256": "448fba86347376769e64cbaf52dfbaade9f841c2f68ae5f2fa49bc979402cbfc",
+      "source_train_row": 199167,
+      "source_val_row": 295
+    },
+    {
+      "length_tokens": 177,
+      "local_train_doc_index": 169123,
+      "local_train_token_start": 39999135,
+      "local_val_doc_index": 296,
+      "local_val_token_start": 66710,
+      "source_text_sha256": "d5beae454378fa4d411b4fd2b920e88b88d4712edc245d4a3a3a5792154d7eee",
+      "source_train_row": 199168,
+      "source_val_row": 296
+    },
+    {
+      "length_tokens": 107,
+      "local_train_doc_index": 169124,
+      "local_train_token_start": 39999312,
+      "local_val_doc_index": 297,
+      "local_val_token_start": 66887,
+      "source_text_sha256": "a6bb6f09beb97f204aff2c392f0b83d1e2a3af76708f4434b3947aac79eb4c16",
+      "source_train_row": 199169,
+      "source_val_row": 297
+    },
+    {
+      "length_tokens": 215,
+      "local_train_doc_index": 169125,
+      "local_train_token_start": 39999419,
+      "local_val_doc_index": 298,
+      "local_val_token_start": 66994,
+      "source_text_sha256": "4b96df15e08c51b40d13952a2887430230bcc0aca192ff98381ec7d565238360",
+      "source_train_row": 199170,
+      "source_val_row": 298
+    },
+    {
+      "length_tokens": 186,
+      "local_train_doc_index": 169126,
+      "local_train_token_start": 39999634,
+      "local_val_doc_index": 299,
+      "local_val_token_start": 67209,
+      "source_text_sha256": "73d0a8b77e9f02d03fc925369f19a40d8252d33c71c7952dc2fc02b8de6c2800",
+      "source_train_row": 199171,
+      "source_val_row": 299
+    },
+    {
+      "length_tokens": 187,
+      "local_train_doc_index": 169127,
+      "local_train_token_start": 39999820,
+      "local_val_doc_index": 300,
+      "local_val_token_start": 67395,
+      "source_text_sha256": "23de582bc2eb51579a955ff614d148080b5d8dc400114afb67ca275a6cb55fe9",
+      "source_train_row": 199172,
+      "source_val_row": 300
+    },
+    {
+      "length_tokens": 162,
+      "local_train_doc_index": 169128,
+      "local_train_token_start": 40000007,
+      "local_val_doc_index": 301,
+      "local_val_token_start": 67582,
+      "source_text_sha256": "5882fac8f0897a6f71438cbdccfdeda4e1823b24ccc4e2c745d241ab1523b6ab",
+      "source_train_row": 199173,
+      "source_val_row": 301
+    },
+    {
+      "length_tokens": 203,
+      "local_train_doc_index": 169129,
+      "local_train_token_start": 40000169,
+      "local_val_doc_index": 302,
+      "local_val_token_start": 67744,
+      "source_text_sha256": "38a39f6304706260fdd9ec7c6a4faff0c137b85f0f223006ca96b01d68989e59",
+      "source_train_row": 199174,
+      "source_val_row": 302
+    },
+    {
+      "length_tokens": 136,
+      "local_train_doc_index": 169130,
+      "local_train_token_start": 40000372,
+      "local_val_doc_index": 303,
+      "local_val_token_start": 67947,
+      "source_text_sha256": "9ebabbf2faae0e1bc057c92cc120fc261fd3ebab5d22531281e1e7815fae0abe",
+      "source_train_row": 199175,
+      "source_val_row": 303
+    },
+    {
+      "length_tokens": 209,
+      "local_train_doc_index": 169131,
+      "local_train_token_start": 40000508,
+      "local_val_doc_index": 304,
+      "local_val_token_start": 68083,
+      "source_text_sha256": "dfe778a9974afcb4d5864231c979e1433bfcffebe35abe18adbb5323306c4490",
+      "source_train_row": 199176,
+      "source_val_row": 304
+    },
+    {
+      "length_tokens": 185,
+      "local_train_doc_index": 169132,
+      "local_train_token_start": 40000717,
+      "local_val_doc_index": 305,
+      "local_val_token_start": 68292,
+      "source_text_sha256": "9db4983daa010955889e2ced4ee5be88acd994e30a18e6db76c58a80f44ecee7",
+      "source_train_row": 199177,
+      "source_val_row": 305
+    },
+    {
+      "length_tokens": 148,
+      "local_train_doc_index": 169133,
+      "local_train_token_start": 40000902,
+      "local_val_doc_index": 306,
+      "local_val_token_start": 68477,
+      "source_text_sha256": "32cb72b6d35d249f16c245d1b091acf94e00f8c554e14e858b05c0ce2eec2eac",
+      "source_train_row": 199178,
+      "source_val_row": 306
+    },
+    {
+      "length_tokens": 200,
+      "local_train_doc_index": 169134,
+      "local_train_token_start": 40001050,
+      "local_val_doc_index": 307,
+      "local_val_token_start": 68625,
+      "source_text_sha256": "0381a9992edad903e152aab5a54eaf1dd8f219fa8c691ad083f40e0cc648199c",
+      "source_train_row": 199179,
+      "source_val_row": 307
+    },
+    {
+      "length_tokens": 184,
+      "local_train_doc_index": 169135,
+      "local_train_token_start": 40001250,
+      "local_val_doc_index": 308,
+      "local_val_token_start": 68825,
+      "source_text_sha256": "cf23b7b4abedcef9b33b27774d291b990394138eadc54017ae901f7786569e68",
+      "source_train_row": 199180,
+      "source_val_row": 308
+    },
+    {
+      "length_tokens": 267,
+      "local_train_doc_index": 169136,
+      "local_train_token_start": 40001434,
+      "local_val_doc_index": 309,
+      "local_val_token_start": 69009,
+      "source_text_sha256": "8e628cbb64226e058e0dd093c6487975dcf12f7f61101c92e9ac7feafc872303",
+      "source_train_row": 199181,
+      "source_val_row": 309
+    },
+    {
+      "length_tokens": 249,
+      "local_train_doc_index": 169137,
+      "local_train_token_start": 40001701,
+      "local_val_doc_index": 310,
+      "local_val_token_start": 69276,
+      "source_text_sha256": "634abf159a863a2f765faa69224217c2ddc4376c50c5114f70bd86b21effcba0",
+      "source_train_row": 199182,
+      "source_val_row": 310
+    },
+    {
+      "length_tokens": 196,
+      "local_train_doc_index": 169138,
+      "local_train_token_start": 40001950,
+      "local_val_doc_index": 311,
+      "local_val_token_start": 69525,
+      "source_text_sha256": "3d31501d4626a9ead63ca35bb3a5bf0795ff5404214ce57fdd2e921cb13af921",
+      "source_train_row": 199183,
+      "source_val_row": 311
+    },
+    {
+      "length_tokens": 142,
+      "local_train_doc_index": 169139,
+      "local_train_token_start": 40002146,
+      "local_val_doc_index": 312,
+      "local_val_token_start": 69721,
+      "source_text_sha256": "d109cc762e96a8100530daa1922cc4600509ca61a6a845cb35eb17a8dcd66618",
+      "source_train_row": 199184,
+      "source_val_row": 312
+    },
+    {
+      "length_tokens": 196,
+      "local_train_doc_index": 169140,
+      "local_train_token_start": 40002288,
+      "local_val_doc_index": 313,
+      "local_val_token_start": 69863,
+      "source_text_sha256": "8f55321accadd6283a5019817f5ad67e42a6f9f321281ef53aadab6e107005bc",
+      "source_train_row": 199185,
+      "source_val_row": 313
+    },
+    {
+      "length_tokens": 173,
+      "local_train_doc_index": 169141,
+      "local_train_token_start": 40002484,
+      "local_val_doc_index": 314,
+      "local_val_token_start": 70059,
+      "source_text_sha256": "c47f93324987d663d32ee797d335123ad825efd241f3e1028b244aa1b3acad4c",
+      "source_train_row": 199186,
+      "source_val_row": 314
+    },
+    {
+      "length_tokens": 154,
+      "local_train_doc_index": 169142,
+      "local_train_token_start": 40002657,
+      "local_val_doc_index": 315,
+      "local_val_token_start": 70232,
+      "source_text_sha256": "7d728a8a35e5f749ca0f4f0d0249988ee987cac9958265d32da113acc90cfcf6",
+      "source_train_row": 199187,
+      "source_val_row": 315
+    },
+    {
+      "length_tokens": 237,
+      "local_train_doc_index": 169143,
+      "local_train_token_start": 40002811,
+      "local_val_doc_index": 316,
+      "local_val_token_start": 70386,
+      "source_text_sha256": "23895bf7c9fb4ba1b32ddd0631da89ad05297bcc10e562c19f5c8cddef028b89",
+      "source_train_row": 199188,
+      "source_val_row": 316
+    },
+    {
+      "length_tokens": 154,
+      "local_train_doc_index": 169144,
+      "local_train_token_start": 40003048,
+      "local_val_doc_index": 317,
+      "local_val_token_start": 70623,
+      "source_text_sha256": "0bae35af9b988a7f061b6795aeb7952ed62b15d1922bb104e25bb2bd7ab07a26",
+      "source_train_row": 199189,
+      "source_val_row": 317
+    },
+    {
+      "length_tokens": 156,
+      "local_train_doc_index": 169145,
+      "local_train_token_start": 40003202,
+      "local_val_doc_index": 318,
+      "local_val_token_start": 70777,
+      "source_text_sha256": "849f211b532d0806b3aa26f86442925e10152597e95f60112bef61f20fed91ff",
+      "source_train_row": 199190,
+      "source_val_row": 318
+    },
+    {
+      "length_tokens": 234,
+      "local_train_doc_index": 169146,
+      "local_train_token_start": 40003358,
+      "local_val_doc_index": 319,
+      "local_val_token_start": 70933,
+      "source_text_sha256": "74883e44d03fe9731bb4f30799c5529e15e941211adef3d687015aea2374c53a",
+      "source_train_row": 199191,
+      "source_val_row": 319
+    },
+    {
+      "length_tokens": 117,
+      "local_train_doc_index": 169147,
+      "local_train_token_start": 40003592,
+      "local_val_doc_index": 320,
+      "local_val_token_start": 71167,
+      "source_text_sha256": "db33b682d2f5ee51de4b1b6b2669341f566dbda79474573b5e5ccaa3bbf6bb2a",
+      "source_train_row": 199192,
+      "source_val_row": 320
+    },
+    {
+      "length_tokens": 166,
+      "local_train_doc_index": 169148,
+      "local_train_token_start": 40003709,
+      "local_val_doc_index": 321,
+      "local_val_token_start": 71284,
+      "source_text_sha256": "ac1167d9e4068f8481443542807d03404fa4acccda5419b495f4414aca6961cd",
+      "source_train_row": 199193,
+      "source_val_row": 321
+    },
+    {
+      "length_tokens": 174,
+      "local_train_doc_index": 169149,
+      "local_train_token_start": 40003875,
+      "local_val_doc_index": 322,
+      "local_val_token_start": 71450,
+      "source_text_sha256": "07893707c349fc1a9c154f84d0c8746274b08dfdd4558b80e0af74c04c77e6de",
+      "source_train_row": 199194,
+      "source_val_row": 322
+    },
+    {
+      "length_tokens": 209,
+      "local_train_doc_index": 169150,
+      "local_train_token_start": 40004049,
+      "local_val_doc_index": 323,
+      "local_val_token_start": 71624,
+      "source_text_sha256": "99639316be874be3c325524fbcc0d2aa0fa66b1a67d8d498b7d901c2f0d68c0b",
+      "source_train_row": 199195,
+      "source_val_row": 323
+    },
+    {
+      "length_tokens": 303,
+      "local_train_doc_index": 169151,
+      "local_train_token_start": 40004258,
+      "local_val_doc_index": 324,
+      "local_val_token_start": 71833,
+      "source_text_sha256": "2f4bf6b70b04feddfdcc970778c344df7df221fe0dd857107c9b5680b2dbf1b3",
+      "source_train_row": 199196,
+      "source_val_row": 324
+    },
+    {
+      "length_tokens": 180,
+      "local_train_doc_index": 169152,
+      "local_train_token_start": 40004561,
+      "local_val_doc_index": 325,
+      "local_val_token_start": 72136,
+      "source_text_sha256": "9e7da323bcbd08aed8b94c62567e82686c4eda396029a5fe81e36bbe4857aaab",
+      "source_train_row": 199197,
+      "source_val_row": 325
+    },
+    {
+      "length_tokens": 197,
+      "local_train_doc_index": 169153,
+      "local_train_token_start": 40004741,
+      "local_val_doc_index": 326,
+      "local_val_token_start": 72316,
+      "source_text_sha256": "f791c0616249640e717c2cad2400277dee15a47938c316a650f656e25afa772c",
+      "source_train_row": 199198,
+      "source_val_row": 326
+    },
+    {
+      "length_tokens": 236,
+      "local_train_doc_index": 169154,
+      "local_train_token_start": 40004938,
+      "local_val_doc_index": 327,
+      "local_val_token_start": 72513,
+      "source_text_sha256": "adaf7ba86dd3012ae03ce743b4919b6706cfa9b1b10daf0cb13b183c769fb1f4",
+      "source_train_row": 199199,
+      "source_val_row": 327
+    },
+    {
+      "length_tokens": 182,
+      "local_train_doc_index": 169155,
+      "local_train_token_start": 40005174,
+      "local_val_doc_index": 328,
+      "local_val_token_start": 72749,
+      "source_text_sha256": "f17f17e78bf4c8c46cb309fd6d8ceeb834b2228d4b18c428cfb167ad7d1e4eaf",
+      "source_train_row": 199200,
+      "source_val_row": 328
+    },
+    {
+      "length_tokens": 185,
+      "local_train_doc_index": 169156,
+      "local_train_token_start": 40005356,
+      "local_val_doc_index": 329,
+      "local_val_token_start": 72931,
+      "source_text_sha256": "c8d215988b41fb0393c7060d18f91b7c3cac08b35528802f24893fe14708f447",
+      "source_train_row": 199201,
+      "source_val_row": 329
+    },
+    {
+      "length_tokens": 206,
+      "local_train_doc_index": 169157,
+      "local_train_token_start": 40005541,
+      "local_val_doc_index": 330,
+      "local_val_token_start": 73116,
+      "source_text_sha256": "359be7b10202124da1ffab8f4156595bd8016616c17f6b4c7909794815246798",
+      "source_train_row": 199202,
+      "source_val_row": 330
+    },
+    {
+      "length_tokens": 161,
+      "local_train_doc_index": 169158,
+      "local_train_token_start": 40005747,
+      "local_val_doc_index": 331,
+      "local_val_token_start": 73322,
+      "source_text_sha256": "3b2603e72efe1aad6dc23b07777a97a4fd4c591fda39d43524c776d733398a74",
+      "source_train_row": 199203,
+      "source_val_row": 331
+    },
+    {
+      "length_tokens": 189,
+      "local_train_doc_index": 169159,
+      "local_train_token_start": 40005908,
+      "local_val_doc_index": 332,
+      "local_val_token_start": 73483,
+      "source_text_sha256": "249acde2bc9f147fab9ff25e057c840a5cb8ee813944f14a4de29bbc42bb4e8d",
+      "source_train_row": 199204,
+      "source_val_row": 332
+    },
+    {
+      "length_tokens": 237,
+      "local_train_doc_index": 169160,
+      "local_train_token_start": 40006097,
+      "local_val_doc_index": 333,
+      "local_val_token_start": 73672,
+      "source_text_sha256": "799e387be3d37b59ecf6b4b730c5f9e6fec09e7ee2ac1f551474a1265cc56624",
+      "source_train_row": 199205,
+      "source_val_row": 333
+    },
+    {
+      "length_tokens": 189,
+      "local_train_doc_index": 169161,
+      "local_train_token_start": 40006334,
+      "local_val_doc_index": 334,
+      "local_val_token_start": 73909,
+      "source_text_sha256": "4f9c12982076cc7d3f3412695d3043f23bc2b4cbd248bd00189ad5f04f4a9f72",
+      "source_train_row": 199206,
+      "source_val_row": 334
+    },
+    {
+      "length_tokens": 103,
+      "local_train_doc_index": 169162,
+      "local_train_token_start": 40006523,
+      "local_val_doc_index": 335,
+      "local_val_token_start": 74098,
+      "source_text_sha256": "29dfd91bc00bb7562869a60643f84a381d2288b039e7166d339817db3aacb967",
+      "source_train_row": 199207,
+      "source_val_row": 335
+    },
+    {
+      "length_tokens": 215,
+      "local_train_doc_index": 169163,
+      "local_train_token_start": 40006626,
+      "local_val_doc_index": 336,
+      "local_val_token_start": 74201,
+      "source_text_sha256": "68044b79559e25c482a868eb7d6520247044661f96427f39fa35b1ff6f95c7c4",
+      "source_train_row": 199208,
+      "source_val_row": 336
+    },
+    {
+      "length_tokens": 175,
+      "local_train_doc_index": 169164,
+      "local_train_token_start": 40006841,
+      "local_val_doc_index": 337,
+      "local_val_token_start": 74416,
+      "source_text_sha256": "86ed6e0b369683802b269fab568b554e8a4cdba1d264fc7695df556fc35779a4",
+      "source_train_row": 199209,
+      "source_val_row": 337
+    },
+    {
+      "length_tokens": 168,
+      "local_train_doc_index": 169165,
+      "local_train_token_start": 40007016,
+      "local_val_doc_index": 338,
+      "local_val_token_start": 74591,
+      "source_text_sha256": "0bfcf94c24845fd876c5b1fb1a149570571c85bb8536e6dfba46c8128a6b5e69",
+      "source_train_row": 199210,
+      "source_val_row": 338
+    }
+  ],
+  "schema": "t64-upstream-overlap-attribution-v1",
+  "source_urls": [
+    "https://datasets-server.huggingface.co/rows?dataset=roneneldan%2FTinyStories&config=default&split=validation&offset=289&length=50",
+    "https://datasets-server.huggingface.co/rows?dataset=roneneldan%2FTinyStories&config=default&split=train&offset=199161&length=50"
+  ],
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "total_matched_tokens": 9309,
+  "training_admission": false,
+  "verified_pairs": 50,
+  "view": "published HF dataset viewer; not necessarily same acquisition snapshot"
+}
