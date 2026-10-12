@@ -1,0 +1,204 @@
+/* Physical N64 / SC64 PI-only staging probe for Tensor64 grouped-streaming G3.
+ *
+ * G3: two distinct weight groups, two physical transformer layers per group,
+ * three recurrent passes. Each group of INT4 core weights is ~4,227,072 B.
+ * This probe does NOT execute attention/FFN and does not measure tokens/sec:
+ * it measures contiguous PI reads plus a provisional full-group RDRAM
+ * allocation, source address/bytes, sample signatures and event counts.
+ *
+ * The unique ROM/telemetry ID is injected by the existing build process.
+ * SRAM is read by the host only after terminal completed telemetry.
+ */
+#include <libdragon.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <inttypes.h>
+#include <stdlib.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "grouped_stream_probe.h"
+#include "hardware_telemetry.h"
+
+#define GSP_ASSET "codesign_experts.bin"
+#define GSP_GROUPS 2u
+#define GSP_LAYERS_PER_GROUP 2u
+#define GSP_RECURRENT_PASSES 3u
+#define GSP_GROUP_BYTES 4227072u
+#define GSP_CHUNK 131072u
+#define GSP_TIMEOUT_TICKS ((uint32_t)TICKS_PER_SECOND)
+#define GSP_DRAM (*(volatile uint32_t *)UINT32_C(0xA4600000))
+#define GSP_CART (*(volatile uint32_t *)UINT32_C(0xA4600004))
+#define GSP_LEN  (*(volatile uint32_t *)UINT32_C(0xA460000C))
+#define GSP_STATUS (*(volatile uint32_t *)UINT32_C(0xA4600010))
+
+static bool gsp_wait(void)
+{
+    uint32_t start = TICKS_READ();
+    while (GSP_STATUS & 3u) {
+        if ((uint32_t)(TICKS_READ()-start) >= GSP_TIMEOUT_TICKS)
+            return false; /* do not reset PI controller on failure */
+    }
+    return true;
+}
+
+static bool gsp_read(void *dst, uint32_t cart, uint32_t bytes,
+    uint32_t *ticks)
+{
+    if (!dst || bytes < 2u || (bytes & 1u) || (cart & 1u))
+        return false;
+    if (!gsp_wait())
+        return false;
+    GSP_DRAM = (uint32_t)(uintptr_t)dst & UINT32_C(0x1FFFFFFF);
+    GSP_CART = cart & UINT32_C(0x1FFFFFFF);
+    uint32_t start = TICKS_READ();
+    GSP_LEN = bytes-1u;
+    if (!gsp_wait())
+        return false;
+    if (ticks) *ticks=(uint32_t)(TICKS_READ()-start);
+    return true;
+}
+
+static uint32_t gsp_signature(const uint8_t *p,uint32_t bytes,uint32_t h)
+{
+    const uint32_t off[] = {0u,1u,31u,bytes/4u,bytes/2u,bytes-2u,bytes-1u};
+    for (uint32_t i=0;i<sizeof(off)/sizeof(off[0]);++i)
+        h=(h ^ (uint32_t)p[off[i]]) * UINT32_C(16777619);
+    return h;
+}
+
+bool t64_grouped_stream_probe_run(bool expanded)
+{
+    t64_hwtelemetry_show_status("Grouped G3 2x2x3 PI staging",0,2);
+    int dfs=dfs_init(DFS_DEFAULT_LOCATION);
+    uint32_t base=dfs == DFS_ESUCCESS? dfs_rom_addr(GSP_ASSET) : 0u;
+    int size=dfs == DFS_ESUCCESS? dfs_rom_size(GSP_ASSET) : -1;
+    t64_hwtelemetry_logf(
+        "T64BENCH,GROUP_STREAM_SETUP,model=G3,groups=%u,layers_per_group=%u,"
+        "recurrent_passes=%u,group_bytes=%u,asset_bytes=%d,base=%08" PRIx32
+        ",memory_expanded=%u,read_only=1\n",
+        GSP_GROUPS,GSP_LAYERS_PER_GROUP,GSP_RECURRENT_PASSES,
+        GSP_GROUP_BYTES,size,base,expanded?1u:0u);
+    if (!expanded || !base ||
+        size < (int)(GSP_GROUPS*GSP_GROUP_BYTES)) {
+        t64_hwtelemetry_logf("STATUS,grouped_stream_probe,failed_setup\n");
+        return false;
+    }
+
+    /* Prove one full streamed group and two readback slabs can coexist.
+     * This is NOT the complete decoder RAM footprint or full prefetch queue. */
+    uint8_t *group=(uint8_t *)malloc_uncached(GSP_GROUP_BYTES+32u);
+    uint8_t *slab0=(uint8_t *)malloc_uncached(GSP_CHUNK+32u);
+    uint8_t *slab1=(uint8_t *)malloc_uncached(GSP_CHUNK+32u);
+    uint32_t allocation_ok=(group && slab0 && slab1)?1u:0u;
+    t64_hwtelemetry_logf(
+        "T64BENCH,GROUP_STREAM_MEMORY,requested_group_bytes=%u,"
+        "contiguous_group_allocation_success=%u,"
+        "slab_count=2,slab_bytes_each=%u,"
+        "combined_resident_group_plus_readback_slabs_fit=%u,"
+        "deployed_group_plus_prefetch_layout_verified=0\n",
+        GSP_GROUP_BYTES,group?1u:0u,GSP_CHUNK,allocation_ok);
+    if (!allocation_ok) {
+        if (group)free_uncached(group);
+        if (slab0)free_uncached(slab0);
+        if (slab1)free_uncached(slab1);
+        t64_hwtelemetry_logf("STATUS,grouped_stream_probe,failed_resident_layout\n");
+        return false;
+    }
+
+    uint64_t total_ticks=0;
+    uint64_t total_bytes=0;
+    uint32_t full_sig=UINT32_C(2166136261);
+    uint32_t transfers=0;
+    bool ok=true;
+    uint32_t group_hashes[GSP_GROUPS]={0u};
+    for (uint32_t g=0;g<GSP_GROUPS && ok;++g) {
+        t64_hwtelemetry_show_status("Grouped SC64 PI streaming",g+1u,GSP_GROUPS);
+        uint64_t group_ticks=0;
+        uint32_t group_sig=UINT32_C(2166136261);
+        for (uint32_t off=0;off<GSP_GROUP_BYTES;off+=GSP_CHUNK) {
+            uint32_t chunk=GSP_GROUP_BYTES-off;
+            if(chunk>GSP_CHUNK)chunk=GSP_CHUNK;
+            uint8_t *dst=group+off; /* DMA retains complete group for reuse */
+            uint32_t ticks=0;
+            uint32_t address=base+g*GSP_GROUP_BYTES+off;
+            if(!gsp_read(dst,address,chunk,&ticks)){
+                ok=false;
+                t64_hwtelemetry_logf(
+                    "T64BENCH,GROUP_STREAM_FAIL,group=%u,offset=%u,"
+                    "chunk=%u,pi_timeout_or_invalid=1\n",g,off,chunk);
+                break;
+            }
+            group_ticks+=ticks;
+            total_ticks+=ticks;
+            total_bytes+=chunk;
+            transfers++;
+            group_sig=gsp_signature(dst,chunk,group_sig);
+        }
+        group_hashes[g]=group_sig;
+        /* CPU-only integrity validation of three recurrent passes over the
+         * same resident bytes. Does not exercise RSP kernels or issue PI. */
+        for (uint32_t pass=0;pass<GSP_RECURRENT_PASSES && ok;++pass) {
+            uint32_t reused=UINT32_C(2166136261);
+            for (uint32_t off=0;off<GSP_GROUP_BYTES;off+=GSP_CHUNK) {
+                uint32_t chunk=GSP_GROUP_BYTES-off;
+                if(chunk>GSP_CHUNK)chunk=GSP_CHUNK;
+                reused=gsp_signature(group+off,chunk,reused);
+            }
+            ok &= reused==group_sig;
+            t64_hwtelemetry_logf(
+                "T64BENCH,GROUP_STREAM_REUSE,group=%u,pass=%u,"
+                "resident_hash=%08" PRIx32 ",expected_hash=%08" PRIx32
+                ",extra_pi_reads=0,status=%s\n",
+                g,pass,reused,group_sig,ok?"passed":"failed");
+        }
+        full_sig=(full_sig ^ group_sig) * UINT32_C(16777619);
+        t64_hwtelemetry_logf(
+            "T64BENCH,GROUP_STREAM_GROUP,group=%u,bytes=%u,"
+            "pi_issue_completion_ticks=%" PRIu64 ",sample_checksum=%08" PRIx32
+            ",distinct_weight_group=1,status=%s\n",
+            g,GSP_GROUP_BYTES,group_ticks,group_sig,ok?"passed":"failed");
+    }
+
+    if (ok && group_hashes[0]==group_hashes[1]) {
+        ok=false;
+        t64_hwtelemetry_logf(
+            "T64BENCH,GROUP_STREAM_FAIL,distinct_group_signatures_identical=1\n");
+    }
+
+    /* Read first chunk of each group after the timed sweep to establish
+     * repeatability. Never count this verification read in the PI result. */
+    for (uint32_t g=0;g<GSP_GROUPS && ok;++g) {
+        uint32_t ticks=0;
+        uint32_t cart=base+g*GSP_GROUP_BYTES;
+        ok &= gsp_read(slab0,cart,GSP_CHUNK,&ticks);
+        if(ok) {
+            uint32_t first=gsp_signature(slab0,GSP_CHUNK,UINT32_C(2166136261));
+            ok &= gsp_read(slab1,cart,GSP_CHUNK,&ticks);
+            uint32_t second=gsp_signature(slab1,GSP_CHUNK,UINT32_C(2166136261));
+            ok &= first==second;
+            t64_hwtelemetry_logf(
+                "T64BENCH,GROUP_STREAM_REPEAT,group=%u,first=%08" PRIx32
+                ",second=%08" PRIx32 ",status=%s\n",
+                g,first,second,ok?"passed":"failed");
+        }
+    }
+    uint64_t milli_rate=total_ticks?
+        (total_bytes*(uint64_t)TICKS_PER_SECOND*1000u)/total_ticks/1000000u:0u;
+    t64_hwtelemetry_logf(
+        "T64BENCH,GROUP_STREAM_TOTAL,model=G3,distinct_groups=%u,"
+        "resident_recurrent_passes_only_modeled=%u,bytes=%" PRIu64
+        ",pi_ticks=%" PRIu64 ",reads=%u,rate_millidecimalMBps=%" PRIu64
+        ",signature=%08" PRIx32
+        ",physical_pi_only=1,no_attention_rsp_cpu_or_kv=1,"
+        "no_generated_tokens_per_second_claim=1,status=%s\n",
+        GSP_GROUPS,GSP_RECURRENT_PASSES,total_bytes,total_ticks,transfers,
+        milli_rate,full_sig,ok?"passed":"failed");
+
+    free_uncached(slab0);
+    free_uncached(slab1);
+    free_uncached(group);
+    t64_hwtelemetry_logf("STATUS,grouped_stream_probe,%s\n",ok?"passed":"failed");
+    return ok;
+}

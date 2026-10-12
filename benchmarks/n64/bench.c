@@ -54,6 +54,7 @@
 #include "falcon_decoder.h"
 #include "codesign_probe.h"
 #include "layer_archetype_probe.h"
+#include "grouped_stream_probe.h"
 #include "rdram_integrated_probe.h"
 #include "pi_calibration.h"
 #include "u23_q1_probe.h"
@@ -98,6 +99,9 @@
 #endif
 #ifndef T64_MODEL_LAYER_ARCHETYPES
 #define T64_MODEL_LAYER_ARCHETYPES 0
+#endif
+#ifndef T64_MODEL_GROUPED_STREAM_PROBE
+#define T64_MODEL_GROUPED_STREAM_PROBE 0
 #endif
 #ifndef T64_MODEL_RDRAM_TUNING
 #define T64_MODEL_RDRAM_TUNING 0
@@ -3186,6 +3190,12 @@ int main(void)
     debugf("T64BENCH,DONE\n");
     t64_hwtelemetry_flush(codesign_ok);
     for (;;) wait_ms(1000);
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_GROUPED_STREAM_PROBE
+    t64_hwtelemetry_show_status("Grouped G3 ROM staging",0,0);
+    bool grouped_ok=t64_grouped_stream_probe_run(memory_expanded);
+    t64_hwtelemetry_logf("T64BENCH,GROUPED_STREAM_DONE,%d\n",grouped_ok);
+    t64_hwtelemetry_flush(grouped_ok);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_LAYER_ARCHETYPES
     t64_hwtelemetry_show_status("Stage 5 layer archetypes", 0, 0);
     rspq_init();
