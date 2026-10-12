@@ -59,7 +59,7 @@ def job_info(root:Path, directory:Path, family:str, check_hash:bool=True) -> dic
         elif check_hash and digest(ck)!=expected:
             bad("checkpoint SHA-256 mismatch: "+name)
     persona=p/"train_persona.bin"
-    recorded=(rec.get("source_pins",{}).get("persona_sha256") if windows else
+    recorded=((rec.get("source_pins") or rec.get("input_hashes") or {}).get("persona_sha256") if windows else
               rec.get("frozen_persona_sha256"))
     if not persona.is_file() or persona.is_symlink() or not recorded or digest(persona)!=recorded:
         bad("persona digest mismatch")
