@@ -1,0 +1,49 @@
+{
+  "actual_decoder_token_rate_measured": false,
+  "analytical_G3_streamed_bytes_per_token": 10567680,
+  "bus_only_ceiling_tok_s_at_measured_optimized_rate": 1.133421,
+  "full_runtime_rdram_fit_measured": false,
+  "generic_extractor": "unsupported new G3 META schema; narrow independent strict DONE/CRC/build-ID verifier passed",
+  "notes": "One complete capture per profile, no confidence interval; ROM build differs in unique ID and compiled PI profile; payload identical by full source SHA.",
+  "physical_Pi_rate_ratio_optimized_over_baseline": 2.275965,
+  "physical_scope": "real SC64 PI DMA plus full resident group allocation/reuse, synthetic payload, no RSP or attention",
+  "private_source_artifacts_preserved": true,
+  "profiles": [
+    {
+      "asset_sha256": "ca7719ccd3ffddd8cc2d7e88214b25c42696c8ad5959179d937f35f467a9fdfd",
+      "bandwidth_MBps": 5.262661,
+      "build_id": "t64rom1:8cffeec8e38fc5355a056736",
+      "bytes": 8454144,
+      "full_decoder_speed_claim": false,
+      "pi_profile": "64/18/7/3",
+      "reused_passes_per_group": 3,
+      "rom_sha256": "977ef5a20d34a148ccde71d3aee532c2226ffbb1d8fa2f43b90962e8b50b02b8",
+      "sampled_group_checksum_pair": [
+        "3f208935",
+        "39dda2b4"
+      ],
+      "sram_sha256": "ab3855c33990d1882fb55f02c1f4c5aeb05e2a8c4ab9028b192ca9152777d6a9",
+      "ticks": 75301831
+    },
+    {
+      "asset_sha256": "ca7719ccd3ffddd8cc2d7e88214b25c42696c8ad5959179d937f35f467a9fdfd",
+      "bandwidth_MBps": 11.97763,
+      "build_id": "t64rom1:4547c94222d5d9d7006391fb",
+      "bytes": 8454144,
+      "full_decoder_speed_claim": false,
+      "pi_profile": "5/7/15/1",
+      "reused_passes_per_group": 3,
+      "rom_sha256": "129d83bfb4cce4c635fbfd0a08cc322853664fe8a2e143a72fc420823a3cbf01",
+      "sampled_group_checksum_pair": [
+        "3f208935",
+        "39dda2b4"
+      ],
+      "sram_sha256": "d8eb6adce1140a703dca2e62475f2b8fa8c7b53f3123c30d95c4a3c81b3bc11e",
+      "ticks": 33085677
+    }
+  ],
+  "same_16MiB_synthetic_asset_sha256": "ca7719ccd3ffddd8cc2d7e88214b25c42696c8ad5959179d937f35f467a9fdfd",
+  "same_group_signatures": true,
+  "schema": "t64-physical-g3-grouped-pi-matched-profile-comparison-v1",
+  "total_staged_bytes_each_capture": 8454144
+}
