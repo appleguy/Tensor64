@@ -1,0 +1,25 @@
+{
+  "authorization_sha256": "d08371c8b5b4bd0e8aa68e78aafea03a295194be959577a1a0f70dc4f8b623a1",
+  "caveat": "Private owner research authorization supersedes paperwork prelaunch gating for exploratory studies, but not data integrity, held-out separation, host safety, actual source licenses or release rules.",
+  "errors": [],
+  "holdout_locks_checked": true,
+  "independent_validation_proven": false,
+  "launch_authorized_by_this_audit": false,
+  "owner_scope": "PERSONAL_PRIVATE_RESEARCH_ONLY",
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "release_provenance_cleared": false,
+  "research_data_admitted": true,
+  "research_training_may_be_considered_if_resources_are_safe": true,
+  "schema": "t64-owner-private-research-admission-audit-v1",
+  "source_families": [
+    "HuggingFaceFW/fineweb-edu",
+    "Private acquired retro periodical research library",
+    "Tensor64 existing synthetic retro persona corpus",
+    "Tensor64 original Ultra SFT research candidates",
+    "roneneldan/TinyStories",
+    "yahma/alpaca-cleaned"
+  ],
+  "source_rights_ledger_status": "PENDING_NOT_CLEARED",
+  "static_inputs_verified": true,
+  "training_started": false
+}

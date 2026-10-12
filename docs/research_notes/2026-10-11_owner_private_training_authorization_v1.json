@@ -1,0 +1,50 @@
+{
+  "schema": "t64-owner-private-training-authorization-v1",
+  "date": "2026-10-11",
+  "basis": "Owner's explicit instruction in this conversation: 'Please approve the provenance of all training data. This is for personal testing only. Any model release would be retrained. Do not restrict data for this research.'",
+  "authorized_scope": "PERSONAL_PRIVATE_RESEARCH_ONLY",
+  "owner_research_use_authorized": true,
+  "data_use_policy": "Permits experimentation using existing Tensor64 training and persona research source families without requiring independent release-grade provenance/rights signoff as a prerequisite. This is risk acceptance for internal research, not a factual claim of perfect provenance or a grant of third-party rights.",
+  "permitted_source_families": [
+    "HuggingFaceFW/fineweb-edu",
+    "roneneldan/TinyStories",
+    "yahma/alpaca-cleaned",
+    "Tensor64 existing synthetic retro persona corpus",
+    "Tensor64 original Ultra SFT research candidates",
+    "Private acquired retro periodical research library"
+  ],
+  "allowed_operations": [
+    "private training and fine-tuning experiments",
+    "private offline evaluation",
+    "private data processing, deduplication and filtering",
+    "model comparisons on owner-controlled hardware"
+  ],
+  "release_policy": {
+    "publication_or_distribution_authorized": false,
+    "commercial_use_authorized": false,
+    "public_checkpoint_or_weights_authorized": false,
+    "release_training_requires": "new training round using separately reviewed data and explicit release authorization",
+    "source_text_redistribution_authorized": false
+  },
+  "safeguards_to_retain": [
+    "all training source paths and SHA-256 hashes remain logged",
+    "keep data and licensed source copies private; no exporting copyrighted raw prose",
+    "never train on the immutable 120-case or 40-case evaluation",
+    "never describe known contaminated validation as fully independent",
+    "never mix evaluation prompts/answers into SFT or pretraining",
+    "model release must be retrained and separately approved",
+    "do not interrupt ongoing inference or tape production",
+    "respect machine allocation and run-directory overwrite protections",
+    "record license conflicts and missing original acquisition revisions accurately"
+  ],
+  "verification_claims": {
+    "independent_copyright_or_chain_of_title_proven": false,
+    "record_level_provenance_complete": false,
+    "validation_disjointness_proven": false,
+    "human_gold_review_of_SFT_complete": false,
+    "legal_opinion_provided": false
+  },
+  "changes_existing_rights_ledger": false,
+  "approval_status": "OWNER_AUTHORIZED_PERSONAL_RESEARCH_NOT_SOURCE_RIGHTS_CERTIFICATION",
+  "training_started_by_this_record": false
+}
