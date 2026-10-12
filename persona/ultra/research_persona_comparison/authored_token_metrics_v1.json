@@ -1,0 +1,173 @@
+{
+  "status": "EXACT_TOKENIZER_MEASURED_AUTHORED_PROTOTYPES_ONLY",
+  "model_generation_status": "NOT_RUN",
+  "human_preference_status": "NOT_COLLECTED",
+  "source_tokenizer_path": "/Volumes/NVM/Tensor64-Private/working/t64q1/data_nr/tokenizer/tokenizer.json",
+  "source_tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "vocab_size": 8192,
+  "counts": [
+    {
+      "prompt_id": "PC013",
+      "blind_id": "1",
+      "arm_private": "G",
+      "tokens_exact": 47,
+      "seconds_at_1_tps": 47.0,
+      "seconds_at_1_5_tps": 31.33,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC013",
+      "blind_id": "2",
+      "arm_private": "A",
+      "tokens_exact": 48,
+      "seconds_at_1_tps": 48.0,
+      "seconds_at_1_5_tps": 32.0,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC013",
+      "blind_id": "3",
+      "arm_private": "F",
+      "tokens_exact": 48,
+      "seconds_at_1_tps": 48.0,
+      "seconds_at_1_5_tps": 32.0,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC013",
+      "blind_id": "4",
+      "arm_private": "E",
+      "tokens_exact": 43,
+      "seconds_at_1_tps": 43.0,
+      "seconds_at_1_5_tps": 28.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC013",
+      "blind_id": "5",
+      "arm_private": "C",
+      "tokens_exact": 46,
+      "seconds_at_1_tps": 46.0,
+      "seconds_at_1_5_tps": 30.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC013",
+      "blind_id": "6",
+      "arm_private": "H",
+      "tokens_exact": 46,
+      "seconds_at_1_tps": 46.0,
+      "seconds_at_1_5_tps": 30.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC013",
+      "blind_id": "7",
+      "arm_private": "D",
+      "tokens_exact": 47,
+      "seconds_at_1_tps": 47.0,
+      "seconds_at_1_5_tps": 31.33,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC013",
+      "blind_id": "8",
+      "arm_private": "B",
+      "tokens_exact": 46,
+      "seconds_at_1_tps": 46.0,
+      "seconds_at_1_5_tps": 30.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "1",
+      "arm_private": "G",
+      "tokens_exact": 46,
+      "seconds_at_1_tps": 46.0,
+      "seconds_at_1_5_tps": 30.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "2",
+      "arm_private": "A",
+      "tokens_exact": 46,
+      "seconds_at_1_tps": 46.0,
+      "seconds_at_1_5_tps": 30.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "3",
+      "arm_private": "F",
+      "tokens_exact": 46,
+      "seconds_at_1_tps": 46.0,
+      "seconds_at_1_5_tps": 30.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "4",
+      "arm_private": "E",
+      "tokens_exact": 43,
+      "seconds_at_1_tps": 43.0,
+      "seconds_at_1_5_tps": 28.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "5",
+      "arm_private": "C",
+      "tokens_exact": 41,
+      "seconds_at_1_tps": 41.0,
+      "seconds_at_1_5_tps": 27.33,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "6",
+      "arm_private": "H",
+      "tokens_exact": 46,
+      "seconds_at_1_tps": 46.0,
+      "seconds_at_1_5_tps": 30.67,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "7",
+      "arm_private": "D",
+      "tokens_exact": 47,
+      "seconds_at_1_tps": 47.0,
+      "seconds_at_1_5_tps": 31.33,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    },
+    {
+      "prompt_id": "PC017",
+      "blind_id": "8",
+      "arm_private": "B",
+      "tokens_exact": 48,
+      "seconds_at_1_tps": 48.0,
+      "seconds_at_1_5_tps": 32.0,
+      "short_budget_tokens": 48,
+      "over_short_budget": false
+    }
+  ],
+  "over_budget_count": 0,
+  "min_tokens": 41,
+  "max_tokens": 48
+}

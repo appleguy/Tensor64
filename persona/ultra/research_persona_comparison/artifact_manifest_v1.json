@@ -1,0 +1,61 @@
+{
+  "schema": "t64-persona-research-artifact-manifest-v1",
+  "status": "RESEARCH_DESIGN_COMPLETE_MODEL_EVALUATION_NOT_RUN",
+  "date": "2026-10-11",
+  "model_output_count": 0,
+  "human_blind_rating_count": 0,
+  "source_tokenizer_status": "EXACT_AVAILABLE",
+  "immutable_frozen_eval_check": "SHA256_ONLY_CONTENT_NOT_USED_FOR_STUDY",
+  "artifacts": [
+    {
+      "path": "README.md",
+      "bytes": 3195,
+      "sha256": "bcde22cc021f2e970d177109041efac831d2e4aac10e4c8749d73e57baf9f70c"
+    },
+    {
+      "path": "authored_prototypes_v1.json",
+      "bytes": 4465,
+      "sha256": "e51d5696da830c65040726c2a027a4a767d95cdaf716409c8fb2530e1608d116"
+    },
+    {
+      "path": "authored_token_metrics_v1.json",
+      "bytes": 4445,
+      "sha256": "c9f1a1d41485c4367ba19c3ef57d747f71bdc9692879d7c00b6c9723fbcb0ab8"
+    },
+    {
+      "path": "blind_scoring_rubric_v1.json",
+      "bytes": 3159,
+      "sha256": "ae8cca48fc3187cf1da052c76635449927a1f138024fd013fdcc3cdf9397841f"
+    },
+    {
+      "path": "matched_study_v1.json",
+      "bytes": 20995,
+      "sha256": "5162e9824b9a11766e64a631f36ad06649626e18230b73b9eae6a718c29a0fd6"
+    },
+    {
+      "path": "preview_key_PRIVATE_v1.json",
+      "bytes": 274,
+      "sha256": "71957cc4936fa809810400f74ac11d6e43fb8fed5a9ea29b1968986a1a361392"
+    },
+    {
+      "path": "study_protocol_v1.md",
+      "bytes": 4945,
+      "sha256": "68ed02dc208deffa6ae30c7a11b3ba78cea1be39e1256c86ed659a18edf10748"
+    },
+    {
+      "path": "test_validate_study_v1.py",
+      "bytes": 3004,
+      "sha256": "3e95fe49c4a7d8300d821979cedf68f32ab8bdc66b5bc52d5c4b4cdf00fe15a5"
+    },
+    {
+      "path": "validate_study_v1.py",
+      "bytes": 6417,
+      "sha256": "bcb720840a1f6ee3fc6fff158fe9a74547c7816cd6d01696f9af7f9b6f677286"
+    },
+    {
+      "path": "voice_cards_v1.json",
+      "bytes": 7888,
+      "sha256": "4b1f5cbc432741b513a81dfa1597fff8203afd6ce04f716572a5135fd60476a4"
+    }
+  ]
+}

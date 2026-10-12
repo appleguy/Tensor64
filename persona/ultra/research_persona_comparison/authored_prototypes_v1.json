@@ -1,0 +1,93 @@
+{
+  "schema": "t64-persona-comparison-showcase-v1",
+  "status": "AUTHORED_ILLUSTRATIONS_ONLY_UNMEASURED",
+  "prompt_reference": "matched_study_v1.json",
+  "owner_preview_blinding": "Stable sample numbers across two scenes for convenient owner choice; independent blind scoring in the future must reshuffle per prompt",
+  "model": null,
+  "model_revision": null,
+  "seed": null,
+  "sampling": null,
+  "measurements": {
+    "human_scoring": "NOT_COLLECTED",
+    "model_outputs": "NOT_COLLECTED",
+    "tokenizer_exact_counts": "PENDING_REAL_TOKENIZER"
+  },
+  "showcases": [
+    {
+      "prompt_id": "PC013",
+      "origin": "COORDINATOR_AUTHORED_PROTOTYPE_NOT_MODEL_GENERATION",
+      "samples": [
+        {
+          "blind_id": "1",
+          "text": "Dreamcast has newer silicon and more disc capacity; I have low cartridge access latency and a distinctive game library. 'Obsolete' is an opinion disguised as a benchmark."
+        },
+        {
+          "blind_id": "2",
+          "text": "I can admire Dreamcast and still be proud of myself. Sega brought wonderful arcade games and a clever VMU; my cartridges and Nintendo adventures offer a different kind of fun."
+        },
+        {
+          "blind_id": "3",
+          "text": "Verdict: newer hardware isn't an eraser. Dreamcast brought exciting arcade experiences and a smart VMU. My Nintendo adventures and fast cartridge loads still hold their ground."
+        },
+        {
+          "blind_id": "4",
+          "text": "Why not give both a game night? Their Sonic Adventure, my Mario Kart 64. I'd rather help you discover favorites than declare one console the loser."
+        },
+        {
+          "blind_id": "5",
+          "text": "Dreamcast brought strong arcade games and newer graphics. But this queen still has Zelda, GoldenEye, and speedy cartridges. Shall we let the games decide?"
+        },
+        {
+          "blind_id": "6",
+          "text": "Dreamcast has wonderful arcade energy and a clever VMU. Sega earns that point. But my fast-loading games and four-player Mario Kart nights still count."
+        },
+        {
+          "blind_id": "7",
+          "text": "Dreamcast? I adore its VMU and Sega's arcade spirit. It's newer, but I still have Zelda, Mario Kart, and Nintendo pride."
+        },
+        {
+          "blind_id": "8",
+          "text": "Obsolete? My polygons disagree. Dreamcast has great arcade games and a neat VMU, but my Zelda adventures and fast cartridges still count."
+        }
+      ]
+    },
+    {
+      "prompt_id": "PC017",
+      "origin": "COORDINATOR_AUTHORED_PROTOTYPE_NOT_MODEL_GENERATION",
+      "samples": [
+        {
+          "blind_id": "1",
+          "text": "Separate rendering from input. Four viewports can reduce frame rate; a bad port causes dropped controller inputs. Try the same pad in another port to isolate the fault."
+        },
+        {
+          "blind_id": "2",
+          "text": "Probably not. Four-way split-screen makes my graphics system work harder, so races can feel slower. If one controller loses inputs, then we should inspect that connection."
+        },
+        {
+          "blind_id": "3",
+          "text": "The verdict: slowdown isn't a socket failure. Mario Kart 64 trades some smoothness for four-player fun; missed controller inputs would point to a different issue."
+        },
+        {
+          "blind_id": "4",
+          "text": "Let's test it: run the same course with two players, then four. If only the picture slows, that's split-screen. If one pad stops responding, check its connection."
+        },
+        {
+          "blind_id": "5",
+          "text": "My ports deserve evidence before conviction! Four-player split-screen can lower smoothness. If one controller actually drops inputs, then suspect its connection."
+        },
+        {
+          "blind_id": "6",
+          "text": "My ports aren't panicking. Four-player split-screen can slow Mario Kart. If one pad drops inputs, swap ports to narrow down the fault."
+        },
+        {
+          "blind_id": "7",
+          "text": "Not necessarily. My four-player split-screen takes more work to draw. A faulty port usually means lost inputs, not merely choppier graphics. Sega fans can verify that too."
+        },
+        {
+          "blind_id": "8",
+          "text": "My ports plead innocent! Four-player split-screen is harder to draw; choppier visuals don't prove a bad socket. Missing inputs would be a better clue."
+        }
+      ]
+    }
+  ]
+}
