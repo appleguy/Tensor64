@@ -22,6 +22,7 @@ BUILD_DIR="/tmp/t64_g3_grouped_pi_build_${HEAD[1,12]}"
 make -C benchmarks/n64 -j4 \
     "ROM_TARGET=$ROM_TARGET" "BUILD_DIR=$BUILD_DIR" \
     MODEL_HARDWARE_TELEMETRY=1 MODEL_GROUPED_STREAM_PROBE=1 \
+    BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1 \
     SC64_DEV_RELAUNCH=1 "ROM_BUILD_ID=$ROM_BUILD_ID"
 ./scripts/check_upstream_main_only.sh
 mkdir -p "$OUT"
@@ -63,6 +64,8 @@ out={
     "physical_upload_performed":False,
     "physical_measurement_taken":False,
     "source_dfs_synthetic":True,
+    "requested_pi_dom1_profile":"5/7/15/1",
+    "single_variable_vs_first_control":"pi_dom1_configuration_only",
     "cpu_rsp_inference_and_real_weights_included":False,
     "known_guest_reset_required_for_attribution":True,
     "complete_8MiB_runtime_fit_established":False

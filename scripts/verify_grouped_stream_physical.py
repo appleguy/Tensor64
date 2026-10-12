@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Strict, separate schema-v1 verifier for physical Tensor64 G3 group streaming.
+
+It verifies original 32KiB SRAM T64HW02 header, DONE state, CRC32, reserved
+trailer exclusion, exact ROM SHA and unique guest/build-ID correspondence,
+then requires all expected PI transfer, RDRAM allocation and reuse events.
+
+The generic extractor intentionally does not support this new experiment's
+META schema. Do not treat its exit 2 as passing that generic schema.
+This verifier is independent and narrow; it does NOT establish full decoder
+RDRAM fit, ROM actual model bytes, RSP efficiency or generated tokens/sec.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import struct
+import zlib
+
+MAGIC=b"T64HW02\x00"
+DONE=0x444F4E45
+IMAGE_BYTES=32768
+PAYLOAD_START=32
+TRAILER_JOURNAL_START=IMAGE_BYTES-64-608-64-64
+TRAILER_LIVE_START=IMAGE_BYTES-64
+GROUPS=2
+PASSES=3
+GROUP_BYTES=4227072
+CHUNK_BYTES=131072
+TOTAL_BYTES=GROUPS*GROUP_BYTES
+TOTAL_READS=GROUPS*((GROUP_BYTES+CHUNK_BYTES-1)//CHUNK_BYTES)
+
+def sha(path:Path)->str:
+    h=hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda:f.read(4*1024*1024),b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def read_crc_checked_payload(image:bytes)->tuple[str,dict]:
+    if len(image)!=IMAGE_BYTES or image[:8]!=MAGIC:
+        raise ValueError("SRAM missing complete T64HW02 32KiB envelope")
+    length,crc,marker,seq,hz,reserved=struct.unpack(">6I",image[8:32])
+    if marker!=DONE or seq<=0 or hz<45000000 or hz>50000000:
+        raise ValueError("SRAM not complete DONE or clock/sequence invalid")
+    end=TRAILER_JOURNAL_START if reserved>=2 else TRAILER_LIVE_START
+    if length<=0 or PAYLOAD_START+length>end:
+        raise ValueError("SRAM payload overlaps trailer or empty")
+    b=image[PAYLOAD_START:PAYLOAD_START+length]
+    if zlib.crc32(b)&0xffffffff!=crc:
+        raise ValueError("SRAM payload CRC32 mismatch")
+    text=b.decode("utf-8")
+    if "\x00" in text or not text.endswith("\n"):
+        raise ValueError("telemetry payload includes null or partial final line")
+    return text,{"sram_state":"DONE","sram_payload_crc32":f"{crc:08x}",
+                 "sram_payload_bytes":length,"sram_sequence":seq,
+                 "ticks_per_second":hz,"trailer_layout":reserved}
+
+def attributes(row:str,prefix:str)->dict[str,str]:
+    if not row.startswith(prefix):
+        raise ValueError("unexpected telemetry record type")
+    out={}
+    for field in row[len(prefix):].split(","):
+        key,sep,value=field.partition("=")
+        if not sep or not key or key in out:
+            raise ValueError("invalid/duplicate telemetry attribute")
+        out[key]=value
+    return out
+
+def exactly(rows:list[str],prefix:str,count:int)->list[dict[str,str]]:
+    matches=[r for r in rows if r.startswith(prefix)]
+    if len(matches)!=count:
+        raise ValueError(f"expected exactly {count} records of {prefix}, found {len(matches)}")
+    return [attributes(row,prefix) for row in matches]
+
+def as_uint(d:dict[str,str],key:str)->int:
+    value=int(d[key],0)
+    if value<0 or value>(1<<64)-1:raise ValueError("integer field out of bounds")
+    return value
+
+def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None)->dict:
+    rows=payload.splitlines()
+    if rows.count("META,rom_build_id="+build_id)!=1:
+        raise ValueError("ROM/guest unique build-ID association mismatch")
+    if any(r.startswith(("ERROR,","T64BENCH,GROUP_STREAM_FAIL,")) for r in rows):
+        raise ValueError("guest explicitly reported a failure")
+    if rows.count("STATUS,grouped_stream_probe,passed")!=1 or rows.count("T64BENCH,GROUPED_STREAM_DONE,1")!=1:
+        raise ValueError("guest omitted terminal status and success event")
+    profile_rows=exactly(rows,"META,hardware_profile_capture=runtime_registers_v2,",1)
+    profile=profile_rows[0]
+    observed_pi="/".join(str(as_uint(profile,key)) for key in
+                        ("dom1_lat","dom1_pwd","dom1_pgs","dom1_rls"))
+    if expected_pi_profile is not None:
+        if observed_pi!=expected_pi_profile:
+            raise ValueError("physical DOM1 registers differ from compiled profile")
+        applied=exactly(rows,"T64BENCH,PI_PROFILE,",1)[0]
+        if applied.get("apply")!="passed":
+            raise ValueError("PI profile was not successfully applied")
+    setup=exactly(rows,"T64BENCH,GROUP_STREAM_SETUP,",1)[0]
+    if (setup.get("model")!="G3" or as_uint(setup,"groups")!=GROUPS
+        or as_uint(setup,"layers_per_group")!=2
+        or as_uint(setup,"recurrent_passes")!=PASSES
+        or as_uint(setup,"group_bytes")!=GROUP_BYTES
+        or as_uint(setup,"asset_bytes")<TOTAL_BYTES
+        or as_uint(setup,"memory_expanded")!=1
+        or as_uint(setup,"read_only")!=1):
+        raise ValueError("G3 group layout/asset geometry unexpected")
+    memory=exactly(rows,"T64BENCH,GROUP_STREAM_MEMORY,",1)[0]
+    if (as_uint(memory,"requested_group_bytes")!=GROUP_BYTES
+        or as_uint(memory,"contiguous_group_allocation_success")!=1
+        or as_uint(memory,"combined_resident_group_plus_readback_slabs_fit")!=1
+        or as_uint(memory,"slab_count")!=2
+        or as_uint(memory,"slab_bytes_each")!=CHUNK_BYTES
+        or as_uint(memory,"deployed_group_plus_prefetch_layout_verified")!=0):
+        raise ValueError("grouped memory allocation status unexpected")
+    group_rows=exactly(rows,"T64BENCH,GROUP_STREAM_GROUP,",GROUPS)
+    group_seen=set()
+    ticks=0
+    group_hashes={}
+    for row in group_rows:
+        g=as_uint(row,"group")
+        if (g>=GROUPS or g in group_seen or as_uint(row,"bytes")!=GROUP_BYTES
+            or row.get("status")!="passed"
+            or as_uint(row,"distinct_weight_group")!=1):
+            raise ValueError("group record geometry/identity invalid")
+        group_seen.add(g)
+        tick=as_uint(row,"pi_issue_completion_ticks")
+        if tick==0:raise ValueError("missing PI clock ticks")
+        ticks+=tick
+        group_hashes[g]=row["sample_checksum"]
+    if group_seen!=set(range(GROUPS)) or len(set(group_hashes.values()))!=GROUPS:
+        raise ValueError("group records missing or duplicate weight signatures")
+    reuse=exactly(rows,"T64BENCH,GROUP_STREAM_REUSE,",GROUPS*PASSES)
+    seen=set()
+    for row in reuse:
+        g,p=as_uint(row,"group"),as_uint(row,"pass")
+        if (g>=GROUPS or p>=PASSES or (g,p) in seen
+            or as_uint(row,"extra_pi_reads")!=0
+            or row.get("resident_hash")!=group_hashes.get(g)
+            or row.get("expected_hash")!=group_hashes.get(g)
+            or row.get("status")!="passed"):
+            raise ValueError("resident pass evidence missing/mismatched")
+        seen.add((g,p))
+    if len(seen)!=GROUPS*PASSES:
+        raise ValueError("not every resident reuse pass verified")
+    repeat=exactly(rows,"T64BENCH,GROUP_STREAM_REPEAT,",GROUPS)
+    seen=set()
+    for row in repeat:
+        g=as_uint(row,"group")
+        if (g>=GROUPS or g in seen
+            or row.get("first")!=row.get("second")
+            or row.get("status")!="passed"):
+            raise ValueError("readback repeat verification invalid")
+        seen.add(g)
+    if seen!=set(range(GROUPS)):
+        raise ValueError("not all groups have readback repeat checks")
+    total=exactly(rows,"T64BENCH,GROUP_STREAM_TOTAL,",1)[0]
+    if (total.get("model")!="G3" or total.get("status")!="passed"
+        or as_uint(total,"distinct_groups")!=GROUPS
+        or as_uint(total,"resident_recurrent_passes_only_modeled")!=PASSES
+        or as_uint(total,"bytes")!=TOTAL_BYTES
+        or as_uint(total,"reads")!=TOTAL_READS
+        or as_uint(total,"pi_ticks")!=ticks
+        or as_uint(total,"physical_pi_only")!=1
+        or as_uint(total,"no_attention_rsp_cpu_or_kv")!=1
+        or as_uint(total,"no_generated_tokens_per_second_claim")!=1):
+        raise ValueError("aggregate physical G3 PI counters invalid")
+    stated=as_uint(total,"rate_millidecimalMBps")
+    computed=(TOTAL_BYTES*clock_hz*1000)//ticks//1000000
+    if stated!=computed:
+        raise ValueError("guest MB/s arithmetic disagrees with measured PI ticks")
+    return {
+        "observed_dom1_pi_register_profile":observed_pi,
+        "physical_pi_bytes_total":TOTAL_BYTES,
+        "physical_pi_ticks_total":ticks,
+        "physical_pi_read_count":TOTAL_READS,
+        "physical_pi_transfer_rate_decimal_MBps":round(TOTAL_BYTES*clock_hz/ticks/1e6,6),
+        "resident_group_bytes":GROUP_BYTES,
+        "both_distinct_groups_verified":True,
+        "three_passes_per_group_same_resident_bytes_verified":True,
+        "two_readback_signatures_per_group_match":True,
+        "full_decoder_runtime_fit_verified":False,
+        "physical_cpu_rsp_inference_verified":False,
+        "native_generated_tokens_per_second_verified":False,
+    }
+
+def verify(rom:Path,sram:Path,manifest:Path)->dict:
+    meta=json.loads(manifest.read_text())
+    if meta.get("schema")!="t64-grouped-stream-physical-build-v1" or meta.get("physical_upload_performed")!=False:
+        raise ValueError("unexpected source manifest")
+    if sha(rom)!=meta.get("rom_sha256"):
+        raise ValueError("ROM SHA does not match build manifest")
+    bid=meta["rom_build_id"]
+    rombytes=rom.read_bytes()
+    if (bid.encode() not in rombytes or rombytes[:4]!=bytes.fromhex("801f0705")
+        or rombytes[0x3b:0x3e]!=b"NZL"):
+        raise ValueError("ROM header and build-ID integrity failure")
+    data=sram.read_bytes()
+    text,env=read_crc_checked_payload(data)
+    results=verify_events(text,bid,env["ticks_per_second"],
+                          meta.get("requested_pi_dom1_profile"))
+    return {
+        "schema":"t64-strict-g3-physical-pi-acceptance-v1",
+        "status":"accepted_strict_local_schema",
+        "generic_extractor_schema_supported":False,
+        "generic_extractor_failure_note":"new G3 mode emitted no META schema; generic extractor exit 2; independent narrow verifier checks SRAM DONE/CRC/unique ROM ID and all G3 records",
+        "rom_build_id":bid,
+        "rom_sha256":meta["rom_sha256"],
+        "sram_sha256":sha(sram),
+        "source_g3_synthetic_weights":True,
+        "sc64_serial":"SC64A9NQ69",
+        "controller_firmware":"v2.20.2",
+        "records_with_raw_text_or_token_ids_exported":False,
+        **env,**results,
+    }
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--rom",required=True,type=Path)
+    p.add_argument("--sram",required=True,type=Path)
+    p.add_argument("--manifest",required=True,type=Path)
+    p.add_argument("--output",type=Path,required=True)
+    args=p.parse_args()
+    if args.output.exists() or args.output.is_symlink():
+        raise SystemExit("create-only output exists")
+    res=verify(args.rom,args.sram,args.manifest)
+    with args.output.open("x") as f:
+        json.dump(res,f,indent=2,sort_keys=True);f.write("\n")
+    print("ACCEPTED_PHYSICAL_G3_PI",res["physical_pi_transfer_rate_decimal_MBps"],
+          "MB/s; full decoder tok/s unverified",flush=True)
+if __name__=="__main__":
+    main()
