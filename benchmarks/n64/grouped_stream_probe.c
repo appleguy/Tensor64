@@ -144,6 +144,10 @@ static bool gsp_int4_concurrent(uint32_t group_cart,
         uint32_t overlap_pi_ticks=0u;
         start=TICKS_READ();
         rspq_block_run(block);
+        /* libdragon documents that rspq_write/block_run is NOT a guarantee
+         * that sleeping RSP starts until rspq_flush(). Without flushing,
+         * a later rspq_wait may inadvertently serialize RSP after PI. */
+        rspq_flush();
         for(uint32_t off=0;off<GSP_GROUP_BYTES && ok;off+=GSP_CHUNK) {
             uint32_t n=GSP_GROUP_BYTES-off;
             if(n>GSP_CHUNK)n=GSP_CHUNK;
@@ -167,7 +171,7 @@ static bool gsp_int4_concurrent(uint32_t group_cart,
             ",concurrent_group_sig=%08" PRIx32
             ",solo_output_sig=%08" PRIx32
             ",concurrent_output_sig=%08" PRIx32
-            ",integrity=%u,within_256kv_layout=1,status=%s\n",
+            ",integrity=%u,rsp_flush_before_pi=1,within_256kv_layout=1,status=%s\n",
             sample,GSP_GROUP_BYTES,GSP_I4_ROWS,GSP_I4_K,GSP_I4_REPEATS,
             (uint32_t)(GSP_I4_ROWS*GSP_I4_K*GSP_I4_REPEATS),
             rsp_ticks,pi_wall,pi_ticks_total,concurrent_wall,overlap_pi_ticks,
