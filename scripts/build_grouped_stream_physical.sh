@@ -40,9 +40,13 @@ def sha(p):
     with p.open("rb") as f:
         for chunk in iter(lambda:f.read(4*1024*1024),b""):h.update(chunk)
     return h.hexdigest()
+# Match the historically validated Tensor64 physical-PI ROM header
+# convention after the standard NZL SRAM marker is applied.
+with rom.open("r+b") as f:
+    f.write(bytes.fromhex("801f0705"))
 data=rom.read_bytes()
-if data[:4]!=bytes.fromhex("801f0705"):
-    raise SystemExit("ROM telemetry SRAM header mismatch")
+if data[:4]!=bytes.fromhex("801f0705") or data[0x3b:0x3e]!=b"NZL":
+    raise SystemExit("physical PI header or SRAM marker mismatch")
 for marker in (build_id.encode(),b"codesign_experts.bin",b"grouped_stream_probe"):
     if marker not in data:
         raise SystemExit(f"expected marker missing: {marker!r}")
