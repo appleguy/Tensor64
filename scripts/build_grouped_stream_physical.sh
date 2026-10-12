@@ -9,6 +9,9 @@ git diff --quiet && git diff --cached --quiet || { print -u2 "tracked edits outs
 HEAD=$(git rev-parse HEAD)
 GROUPED_MEM256="${GROUPED_MEM256:-0}"
 GROUPED_PI_SP="${GROUPED_PI_SP:-0}"
+GROUPED_RSP_COMPUTE="${GROUPED_RSP_COMPUTE:-0}"
+[[ "$GROUPED_RSP_COMPUTE" == 0 || "$GROUPED_RSP_COMPUTE" == 1 ]] || { print -u2 "GROUPED_RSP_COMPUTE must be 0 or 1"; exit 4; }
+[[ "$GROUPED_RSP_COMPUTE" == 0 || "$GROUPED_PI_SP" == 1 ]] || { print -u2 "RSP_COMPUTE requires PI_SP"; exit 4; }
 [[ "$GROUPED_PI_SP" == 0 || "$GROUPED_PI_SP" == 1 ]] || { print -u2 "GROUPED_PI_SP must be 0 or 1"; exit 4; }
 [[ "$GROUPED_MEM256" == 0 || "$GROUPED_MEM256" == 1 ]] || { print -u2 "GROUPED_MEM256 must be 0 or 1"; exit 4; }
 ROM_BUILD_ID="t64rom1:${HEAD[1,24]}"
@@ -28,6 +31,7 @@ make -C benchmarks/n64 -j4 \
     MODEL_HARDWARE_TELEMETRY=1 MODEL_GROUPED_STREAM_PROBE=1 \
     "MODEL_GROUPED_MEM256=$GROUPED_MEM256" \
     "MODEL_GROUPED_PI_SP=$GROUPED_PI_SP" \
+    "MODEL_GROUPED_RSP_COMPUTE=$GROUPED_RSP_COMPUTE" \
     BENCH_PI_LAT=5 BENCH_PI_PWD=7 BENCH_PI_PGS=15 BENCH_PI_RLS=1 \
     SC64_DEV_RELAUNCH=1 "ROM_BUILD_ID=$ROM_BUILD_ID"
 ./scripts/check_upstream_main_only.sh
@@ -37,7 +41,7 @@ ELF="$OUT/G3-Grouped-PI-${HEAD[1,12]}.elf"
 cp "benchmarks/n64/$ROM_TARGET.z64" "$ROM"
 cp "$BUILD_DIR/$ROM_TARGET.elf" "$ELF"
 python3 benchmarks/n64/patch_telemetry_rom_header.py "$ROM"
-python3 - "$ROM" "$ELF" "$OUT/manifest.json" "$HEAD" "$ROM_BUILD_ID" "$GROUPED_MEM256" "$GROUPED_PI_SP" <<'PY'
+python3 - "$ROM" "$ELF" "$OUT/manifest.json" "$HEAD" "$ROM_BUILD_ID" "$GROUPED_MEM256" "$GROUPED_PI_SP" "$GROUPED_RSP_COMPUTE" <<'PY'
 import hashlib,json,sys
 from pathlib import Path
 rom,elf,manifest,commit,build_id=(
@@ -72,6 +76,7 @@ out={
     "source_dfs_synthetic":True,
     "grouped_memory256_test":sys.argv[6]=="1",
     "grouped_pi_sp_concurrent_test":sys.argv[7]=="1",
+    "grouped_rsp_compute_pi_test":sys.argv[8]=="1",
     "requested_pi_dom1_profile":"5/7/15/1",
     "single_variable_vs_first_control":"pi_dom1_configuration_only",
     "cpu_rsp_inference_and_real_weights_included":False,

@@ -80,7 +80,7 @@ def as_uint(d:dict[str,str],key:str)->int:
     if value<0 or value>(1<<64)-1:raise ValueError("integer field out of bounds")
     return value
 
-def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False)->dict:
+def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|None=None,required_memory256:bool=False,required_pi_sp:bool=False,required_rsp_compute:bool=False)->dict:
     rows=payload.splitlines()
     if rows.count("META,rom_build_id="+build_id)!=1:
         raise ValueError("ROM/guest unique build-ID association mismatch")
@@ -172,6 +172,30 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
                     raise ValueError("simultaneous PI+SP DMA corrupted PI payload")
     elif any(r.startswith("T64BENCH,GROUPED_PI_SP_DONE,") for r in rows):
         raise ValueError("unexpected PI+SP test in non-overlap capture")
+    if required_rsp_compute:
+        if not required_pi_sp:
+            raise ValueError("RSP compute requires grouped PI+SP admission")
+        oracle=exactly(rows,"T64BENCH,GROUP_RSP_COMPUTE_ORACLE,",1)[0]
+        if oracle.get("passed")!="1" or oracle.get("kernel")!="q16_matvec" or oracle.get("actual_INT4_decoder_compute")!="0":
+            raise ValueError("RSP compute missing CPU accuracy oracle")
+        if (rows.count("STATUS,grouped_rsp_compute_pi,passed")!=1 or
+            rows.count("T64BENCH,GROUPED_RSP_COMPUTE_PI_DONE,1")!=1):
+            raise ValueError("physical Q16 RSP+PI completion missing")
+        rows_q16=exactly(rows,"T64BENCH,GROUP_RSP_COMPUTE_PI,",5)
+        samples_seen=set()
+        for r in rows_q16:
+            sample=as_uint(r,"sample")
+            if (sample>=5 or sample in samples_seen or
+                as_uint(r,"pi_bytes")!=16384 or
+                as_uint(r,"rsp_q16_transforms")!=1024 or
+                any(as_uint(r,k)<=0 for k in
+                    ("pi_only_ticks","rsp_only_ticks","concurrent_ticks","rsp_drain_ticks")) or
+                r.get("source_sig")!=r.get("concurrent_sig") or
+                as_uint(r,"guard_ok")!=1 or as_uint(r,"match")!=1):
+                raise ValueError("Q16 RSP+PI sample invalid or missing")
+            samples_seen.add(sample)
+    elif any(row.startswith("T64BENCH,GROUP_RSP_COMPUTE_PI,") for row in rows):
+        raise ValueError("unexpected Q16 compute in non-compute build")
     group_rows=exactly(rows,"T64BENCH,GROUP_STREAM_GROUP,",GROUPS)
     group_seen=set()
     ticks=0
@@ -240,6 +264,7 @@ def verify_events(payload:str,build_id:str,clock_hz:int,expected_pi_profile:str|
         "two_readback_signatures_per_group_match":True,
         "256_token_hot_KV_plus_prefetch_simultaneously_allocated":required_memory256,
         "separate_physical_pi_sp_dma_contention_verified":required_pi_sp,
+        "real_q16_rsp_vector_compute_concurrent_with_PI_verified":required_rsp_compute,
         "full_decoder_runtime_fit_verified":False,
         "physical_cpu_rsp_inference_verified":False,
         "native_generated_tokens_per_second_verified":False,
@@ -261,7 +286,8 @@ def verify(rom:Path,sram:Path,manifest:Path)->dict:
     results=verify_events(text,bid,env["ticks_per_second"],
                           meta.get("requested_pi_dom1_profile"),
                           required_memory256=meta.get("grouped_memory256_test") is True,
-                          required_pi_sp=meta.get("grouped_pi_sp_concurrent_test") is True)
+                          required_pi_sp=meta.get("grouped_pi_sp_concurrent_test") is True,
+                          required_rsp_compute=meta.get("grouped_rsp_compute_pi_test") is True)
     return {
         "schema":"t64-strict-g3-physical-pi-acceptance-v1",
         "status":"accepted_strict_local_schema",

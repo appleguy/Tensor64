@@ -106,6 +106,9 @@
 #ifndef T64_GROUPED_PI_SP
 #define T64_GROUPED_PI_SP 0
 #endif
+#ifndef T64_GROUPED_RSP_COMPUTE
+#define T64_GROUPED_RSP_COMPUTE 0
+#endif
 #ifndef T64_MODEL_RDRAM_TUNING
 #define T64_MODEL_RDRAM_TUNING 0
 #endif
@@ -1709,6 +1712,93 @@ static bool benchmark_pi_sp_contention(void)
     return ok;
 }
 
+#if T64_GROUPED_RSP_COMPUTE
+static rspq_block_t *make_state_load_block(void);
+static rspq_block_t *make_transform_block(uint32_t repeats);
+static uint32_t rsp_matches_one_cpu_transform(void);
+/* Isolated 16 KiB physically concurrent PI and real Q16 RSP vector transform.
+ * Model intent: contention estimate only, NOT G3 INT4 GEMV/decoder speed.
+ * Runs after grouped 256-context allocation has been released. */
+static bool benchmark_grouped_rsp_compute_pi(void)
+{
+    int dfs=dfs_init(DFS_DEFAULT_LOCATION);
+    uint32_t base=dfs==DFS_ESUCCESS?dfs_rom_addr("pi_blob.bin"):0u;
+    int size=dfs==DFS_ESUCCESS?dfs_rom_size("pi_blob.bin"):0;
+    uint32_t offset=(UINT32_C(0x10000)-(base&UINT32_C(0xffff)))&UINT32_C(0xffff);
+    if(!base||size<(int)(offset+16384u)){
+        t64_hwtelemetry_logf("STATUS,grouped_rsp_compute_pi,failed_asset\n");
+        return false;
+    }
+    uint32_t source=base+offset;
+    uint8_t *storage=(uint8_t *)malloc_uncached(16384u+16u);
+    if(!storage){
+        t64_hwtelemetry_logf("STATUS,grouped_rsp_compute_pi,failed_alloc\n");
+        return false;
+    }
+    uint8_t *buf=storage+8u;
+    for(uint32_t i=0;i<RSP_VECTORS*4u;i++)
+        initial_vectors[i]=((int32_t)(i%19u)-9)*0.0625f;
+    floats_to_vectors(input_slots,initial_vectors,RSP_VECTORS*4u);
+    floats_to_vectors(matrix_slots[0].c,matrix_values,16u);
+    bool oracle_ok=rsp_matches_one_cpu_transform()!=0u;
+    t64_hwtelemetry_logf(
+        "T64BENCH,GROUP_RSP_COMPUTE_ORACLE,passed=%u,kernel=q16_matvec,"
+        "actual_INT4_decoder_compute=0\n",oracle_ok?1u:0u);
+    if(!oracle_ok){
+        free_uncached(storage);
+        t64_hwtelemetry_logf("STATUS,grouped_rsp_compute_pi,failed_oracle\n");
+        return false;
+    }
+    rspq_block_t *load=make_state_load_block();
+    rspq_block_t *compute=make_transform_block(64u);
+    bool ok=true;
+    for(uint32_t sample=0;sample<5u;sample++){
+        rspq_block_run(load);rspq_wait();
+        memset(storage,0xa5,8u);
+        memset(buf+16384u,0xa5,8u);
+        uint32_t start=TICKS_READ();
+        dma_read_async(buf,source,16384u);dma_wait();
+        uint32_t pi_only=TICKS_READ()-start;
+        uint32_t reference=sample_signature(buf,16384u);
+        rspq_block_run(load);rspq_wait();
+        start=TICKS_READ();
+        rspq_block_run(compute);rspq_wait();
+        uint32_t rsp_only=TICKS_READ()-start;
+        rspq_block_run(load);rspq_wait();
+        memset(buf,0,16384u);
+        start=TICKS_READ();
+        dma_read_async(buf,source,16384u);
+        rspq_block_run(compute);
+        rspq_wait();
+        uint32_t rsp_drain=TICKS_READ()-start;
+        uint32_t tail_start=TICKS_READ();
+        dma_wait();
+        uint32_t pi_tail=TICKS_READ()-tail_start;
+        uint32_t combined=TICKS_READ()-start;
+        bool guard_ok=true;
+        for(uint32_t i=0;i<8u;i++)
+            if(storage[i]!=0xa5u||buf[16384u+i]!=0xa5u)guard_ok=false;
+        uint32_t signature=sample_signature(buf,16384u);
+        bool match=guard_ok && signature==reference;
+        ok &= match && pi_only>0u && rsp_only>0u && combined>0u;
+        t64_hwtelemetry_logf(
+            "T64BENCH,GROUP_RSP_COMPUTE_PI,sample=%u,pi_bytes=16384,"
+            "rsp_q16_transforms=%u,pi_only_ticks=%u,rsp_only_ticks=%u,"
+            "concurrent_ticks=%u,rsp_drain_ticks=%u,pi_tail_ticks=%u,"
+            "source_sig=%08" PRIx32 ",concurrent_sig=%08" PRIx32
+            ",guard_ok=%u,match=%u\n",
+            sample,(uint32_t)(64u*RSP_SLOTS),pi_only,rsp_only,
+            combined,rsp_drain,pi_tail,reference,signature,
+            guard_ok?1u:0u,match?1u:0u);
+    }
+    rspq_block_free(compute);
+    rspq_block_free(load);
+    free_uncached(storage);
+    t64_hwtelemetry_logf("STATUS,grouped_rsp_compute_pi,%s\n",ok?"passed":"failed");
+    return ok;
+}
+#endif
+
 static __attribute__((noinline)) uint32_t cpu_cached_alu_loop(uint32_t iterations)
 {
     uint32_t a = 0x12345678u;
@@ -3211,6 +3301,18 @@ int main(void)
                     input_slots[i].f[j]=(uint16_t)(i*17u+j);
                 }
             grouped_sp_ok=benchmark_pi_sp_contention();
+#if T64_GROUPED_RSP_COMPUTE
+            output_slots=malloc_uncached(sizeof(vec_slot_t)*RSP_SLOTS);
+            matrix_slots=malloc_uncached(sizeof(vec_mtx_t));
+            bool compute_ok=(output_slots && matrix_slots) &&
+                benchmark_grouped_rsp_compute_pi();
+            t64_hwtelemetry_logf("T64BENCH,GROUPED_RSP_COMPUTE_PI_DONE,%d\n",compute_ok);
+            if(output_slots)free_uncached(output_slots);
+            if(matrix_slots)free_uncached(matrix_slots);
+            output_slots=NULL;
+            matrix_slots=NULL;
+            grouped_sp_ok &= compute_ok;
+#endif
             free_uncached(input_slots);
             input_slots=NULL;
         }
