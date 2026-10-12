@@ -1,0 +1,100 @@
+{
+  "families": [
+    {
+      "complete_interior_ngrams": 149656,
+      "eos_or_boundary_filtered": 344,
+      "file": "train_fineweb.bin",
+      "gram_stats": {
+        "2": {
+          "distinct_gram_keys_in_sample": 90841,
+          "distinct_keys_exceeding_first_per_slot": 7461,
+          "fraction_occupied_slots_overloaded": 0.084781,
+          "fraction_unique_keys_aliasing": 0.082133,
+          "hash_slots": 524287,
+          "max_distinct_keys_per_slot": 5,
+          "occupied_slots": 83380,
+          "sampled_interior_occurrences": 149656
+        },
+        "3": {
+          "distinct_gram_keys_in_sample": 137086,
+          "distinct_keys_exceeding_first_per_slot": 16447,
+          "fraction_occupied_slots_overloaded": 0.124984,
+          "fraction_unique_keys_aliasing": 0.119976,
+          "hash_slots": 524287,
+          "max_distinct_keys_per_slot": 5,
+          "occupied_slots": 120639,
+          "sampled_interior_occurrences": 149656
+        }
+      },
+      "input_sha256": "407dd6f9c3d0c986e1360ab712c48d12415a51b864b6aae56de48434880a7d5b",
+      "sampled_positions": 150000
+    },
+    {
+      "complete_interior_ngrams": 148066,
+      "eos_or_boundary_filtered": 1934,
+      "file": "train_tinystories.bin",
+      "gram_stats": {
+        "2": {
+          "distinct_gram_keys_in_sample": 38879,
+          "distinct_keys_exceeding_first_per_slot": 1456,
+          "fraction_occupied_slots_overloaded": 0.037891,
+          "fraction_unique_keys_aliasing": 0.03745,
+          "hash_slots": 524287,
+          "max_distinct_keys_per_slot": 4,
+          "occupied_slots": 37423,
+          "sampled_interior_occurrences": 148066
+        },
+        "3": {
+          "distinct_gram_keys_in_sample": 85851,
+          "distinct_keys_exceeding_first_per_slot": 6648,
+          "fraction_occupied_slots_overloaded": 0.079909,
+          "fraction_unique_keys_aliasing": 0.077436,
+          "hash_slots": 524287,
+          "max_distinct_keys_per_slot": 5,
+          "occupied_slots": 79203,
+          "sampled_interior_occurrences": 148066
+        }
+      },
+      "input_sha256": "9f07a308016d02811a5f6d4644399c66df58ec449ba7c36bbb4918b7ce30951c",
+      "sampled_positions": 150000
+    },
+    {
+      "complete_interior_ngrams": 147783,
+      "eos_or_boundary_filtered": 2217,
+      "file": "train_instruct.bin",
+      "gram_stats": {
+        "2": {
+          "distinct_gram_keys_in_sample": 71310,
+          "distinct_keys_exceeding_first_per_slot": 4609,
+          "fraction_occupied_slots_overloaded": 0.065996,
+          "fraction_unique_keys_aliasing": 0.064633,
+          "hash_slots": 524287,
+          "max_distinct_keys_per_slot": 5,
+          "occupied_slots": 66701,
+          "sampled_interior_occurrences": 147783
+        },
+        "3": {
+          "distinct_gram_keys_in_sample": 117728,
+          "distinct_keys_exceeding_first_per_slot": 12216,
+          "fraction_occupied_slots_overloaded": 0.107258,
+          "fraction_unique_keys_aliasing": 0.103765,
+          "hash_slots": 524287,
+          "max_distinct_keys_per_slot": 5,
+          "occupied_slots": 105512,
+          "sampled_interior_occurrences": 147783
+        }
+      },
+      "input_sha256": "b3eb0e4a8b1373c6dac70f74ec9b1239e82c9fb7c35cd98ac2f2d2d4f3472c3a",
+      "sampled_positions": 150000
+    }
+  ],
+  "hash_slots": 524287,
+  "no_checkpoint_or_training_mutation": true,
+  "not_a_proof_of_causal_quality_deficit": true,
+  "private": true,
+  "queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "raw_text_or_token_ids_exported": false,
+  "schema": "t64-private-engram-fixed-hash-alias-census-v1",
+  "scope": "sampled EOS-interior ngrams; deduplicated within each family; incomplete global collision counts",
+  "seed": 1996
+}

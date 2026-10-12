@@ -1,0 +1,139 @@
+{
+  "era_warning": "modern Pan Docs markdown wording not individually certified pre-2002",
+  "evaluation_only": true,
+  "fully_independent_web_corpus_proven": false,
+  "heldout_provenance_note": "CC0 Pan Docs local pilot raw bytes SHA-pinned; not deliberately included in declared training mixture. FineWeb near duplicate/source contamination NOT excluded.",
+  "models": [
+    {
+      "checkpoint_sha256": "730f590d0147462becbc4ec9af472bb61e5fd1a9474448b47ddb8a95dfa15c87",
+      "gain_1.0": {
+        "by_source": {
+          "pan_oam": {
+            "evaluated_tokens": 2304,
+            "nll": 4.613795,
+            "windows": 18
+          },
+          "pan_palettes": {
+            "evaluated_tokens": 2304,
+            "nll": 4.796798,
+            "windows": 18
+          },
+          "pan_tile_data": {
+            "evaluated_tokens": 1792,
+            "nll": 3.779388,
+            "windows": 14
+          }
+        },
+        "microaverage_nll": 4.446042
+      },
+      "name": "A2_12k",
+      "num_parameters": 15477248,
+      "trained_steps": 12000,
+      "training_tokens": 98304000,
+      "use_engram": false
+    },
+    {
+      "checkpoint_sha256": "bbac6d0d113dace7a43f30b6a8cd5ecc63196e8a687b06af8b336f0584dff469",
+      "gain_0.0": {
+        "by_source": {
+          "pan_oam": {
+            "evaluated_tokens": 2304,
+            "nll": 4.415932,
+            "windows": 18
+          },
+          "pan_palettes": {
+            "evaluated_tokens": 2304,
+            "nll": 4.5789,
+            "windows": 18
+          },
+          "pan_tile_data": {
+            "evaluated_tokens": 1792,
+            "nll": 3.610248,
+            "windows": 14
+          }
+        },
+        "microaverage_nll": 4.249009
+      },
+      "gain_1.0": {
+        "by_source": {
+          "pan_oam": {
+            "evaluated_tokens": 2304,
+            "nll": 4.526392,
+            "windows": 18
+          },
+          "pan_palettes": {
+            "evaluated_tokens": 2304,
+            "nll": 4.691548,
+            "windows": 18
+          },
+          "pan_tile_data": {
+            "evaluated_tokens": 1792,
+            "nll": 3.726114,
+            "windows": 14
+          }
+        },
+        "microaverage_nll": 4.36177
+      },
+      "name": "F1_hybrid_12k",
+      "num_parameters": 360001024,
+      "trained_steps": 12000,
+      "training_tokens": 98304000,
+      "use_engram": true
+    },
+    {
+      "checkpoint_sha256": "a729079fe3332953f7925c2a09fa4554651dffb411a0f1522e5453c0e868700e",
+      "gain_0.0": {
+        "by_source": {
+          "pan_oam": {
+            "evaluated_tokens": 2304,
+            "nll": 4.42826,
+            "windows": 18
+          },
+          "pan_palettes": {
+            "evaluated_tokens": 2304,
+            "nll": 4.576676,
+            "windows": 18
+          },
+          "pan_tile_data": {
+            "evaluated_tokens": 1792,
+            "nll": 3.648017,
+            "windows": 14
+          }
+        },
+        "microaverage_nll": 4.263222
+      },
+      "gain_1.0": {
+        "by_source": {
+          "pan_oam": {
+            "evaluated_tokens": 2304,
+            "nll": 4.512841,
+            "windows": 18
+          },
+          "pan_palettes": {
+            "evaluated_tokens": 2304,
+            "nll": 4.67756,
+            "windows": 18
+          },
+          "pan_tile_data": {
+            "evaluated_tokens": 1792,
+            "nll": 3.742314,
+            "windows": 14
+          }
+        },
+        "microaverage_nll": 4.356392
+      },
+      "name": "F2_hybrid_12k",
+      "num_parameters": 360001024,
+      "trained_steps": 12000,
+      "training_tokens": 98304000,
+      "use_engram": true
+    }
+  ],
+  "private_only": true,
+  "release_authorized": false,
+  "schema": "t64-source-family-out-of-training-mixture-validation-v1",
+  "source_lock_sha256": "ee0f28a82405ceb0756b32d998f8a7e43f6b2a44fad1cb5e2b74d6c2ff3b2e1a",
+  "source_text_and_token_ids_redacted": true,
+  "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "training_queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23"
+}

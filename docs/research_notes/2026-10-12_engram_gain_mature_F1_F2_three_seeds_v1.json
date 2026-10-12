@@ -1,0 +1,119 @@
+{
+  "batch": 4,
+  "gain_values": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "private": true,
+  "quality_winner_certified": false,
+  "release_authorized": false,
+  "results": [
+    {
+      "arm": "F1_hybrid_top1_cap15_control",
+      "checkpoint_final_sha256": "bbac6d0d113dace7a43f30b6a8cd5ecc63196e8a687b06af8b336f0584dff469",
+      "engram_gate_means_at_gain1": [
+        0.5004230737686157,
+        0.5392568707466125,
+        0.506138265132904
+      ],
+      "gain_profile": {
+        "0.0": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.0,
+          "mean_nll": 4.202012,
+          "paired_sequence_delta_stddev": 0.0,
+          "sampled_sequences": 12
+        },
+        "0.25": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.001993,
+          "mean_nll": 4.204005,
+          "paired_sequence_delta_stddev": 0.010132,
+          "sampled_sequences": 12
+        },
+        "0.5": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.014274,
+          "mean_nll": 4.216286,
+          "paired_sequence_delta_stddev": 0.019018,
+          "sampled_sequences": 12
+        },
+        "0.75": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.042438,
+          "mean_nll": 4.24445,
+          "paired_sequence_delta_stddev": 0.03354,
+          "sampled_sequences": 12
+        },
+        "1.0": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.083168,
+          "mean_nll": 4.28518,
+          "paired_sequence_delta_stddev": 0.048979,
+          "sampled_sequences": 12
+        }
+      },
+      "interpretation": "within-model causal sensitivity; setting gain changes evaluated model, does not retrain; legacy source not independent",
+      "minimum_sampled_nll_gain": 0.0,
+      "qat_as_saved": true,
+      "trained_entire_run_with_unscaled_engram": true,
+      "trained_steps": 12000,
+      "training_tokens_seen": 98304000
+    },
+    {
+      "arm": "F2_hybrid_top1_cap3",
+      "checkpoint_final_sha256": "a729079fe3332953f7925c2a09fa4554651dffb411a0f1522e5453c0e868700e",
+      "engram_gate_means_at_gain1": [
+        0.49804356694221497,
+        0.5358455777168274,
+        0.4949117600917816
+      ],
+      "gain_profile": {
+        "0.0": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.0,
+          "mean_nll": 4.216601,
+          "paired_sequence_delta_stddev": 0.0,
+          "sampled_sequences": 12
+        },
+        "0.25": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.012711,
+          "mean_nll": 4.229312,
+          "paired_sequence_delta_stddev": 0.01465,
+          "sampled_sequences": 12
+        },
+        "0.5": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.035994,
+          "mean_nll": 4.252595,
+          "paired_sequence_delta_stddev": 0.030535,
+          "sampled_sequences": 12
+        },
+        "0.75": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.064825,
+          "mean_nll": 4.281426,
+          "paired_sequence_delta_stddev": 0.043074,
+          "sampled_sequences": 12
+        },
+        "1.0": {
+          "delta_nll_vs_zero_gain_positive_is_worse": 0.118548,
+          "mean_nll": 4.335149,
+          "paired_sequence_delta_stddev": 0.05826,
+          "sampled_sequences": 12
+        }
+      },
+      "interpretation": "within-model causal sensitivity; setting gain changes evaluated model, does not retrain; legacy source not independent",
+      "minimum_sampled_nll_gain": 0.0,
+      "qat_as_saved": true,
+      "trained_entire_run_with_unscaled_engram": true,
+      "trained_steps": 12000,
+      "training_tokens_seen": 98304000
+    }
+  ],
+  "schema": "t64-private-engram-gain-ablation-v1",
+  "seeds": [
+    1996,
+    2026,
+    4096
+  ],
+  "seq": 128,
+  "source_queue_sha256": "b74da9b03305a1c77d526d3b0f2a5f5037153a4b5dcf1f0a192563c857c9ee23",
+  "training_data_or_checkpoints_mutated": false,
+  "validation_note": "frozen legacy FineWeb, not certified source-disjoint; no gold conclusion"
+}
