@@ -3,7 +3,7 @@
 
 No Transformers dependency, no training, no model modifications. Native
 WRX80 CUDA-only for 48-prompt evaluation; CPU permits a clearly labeled
-two-prompt short smoke test of checkpoint loading and tokenization.
+two-prompt 128-token baseline probe of checkpoint loading and tokenization.
 """
 from __future__ import annotations
 
@@ -68,8 +68,8 @@ def validate_mode(args, checkpoint: Path) -> None:
     if sha256(checkpoint) != args.checkpoint_sha256.lower():
         raise RuntimeError("Checkpoint SHA mismatch")
     if args.device == "cpu":
-        if not args.smoke or not (1 <= args.limit <= 2) or not (1 <= args.max_new_tokens <= 24):
-            raise RuntimeError("CPU is smoke-only (up to 2 prompts x 24 tokens)")
+        if not args.smoke or not (1 <= args.limit <= 2) or not (1 <= args.max_new_tokens <= 128):
+            raise RuntimeError("CPU is historical smoke-only (up to 2 prompts x 128 tokens)")
     elif args.device == "cuda":
         if args.smoke or args.limit != 48 or args.max_new_tokens != 128:
             raise RuntimeError("Full CUDA evaluation requires all 48 prompts x 128 tokens")
