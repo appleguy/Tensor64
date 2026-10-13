@@ -1,0 +1,114 @@
+{
+  "actual_1p5_generated_tok_s_verified": false,
+  "assumed_PI_bytes_sec": 11980890,
+  "assumed_core_I4_shared_KV": true,
+  "hardware_measured_18_step_decoder": false,
+  "max_traffic_for_1p5_tok_s_bytes_per_token": 7987260.0,
+  "model_training_run": false,
+  "notes": [
+    "Uses tokenizer vocab8192 and tied output-head scan; ignores changing quality/FFN degradation",
+    "Current-kernel model estimate includes assumed CPU overhead and is not physical measurement",
+    "Cannot infer memory high-water including full decoder runtime or true tiled 256 KiB PI prefetch",
+    "FFN1408 is a test candidate, not proven optimal"
+  ],
+  "rows": [
+    {
+      "PI_bus_only_at_least_1p5": true,
+      "PI_bytes_per_token": 6604800,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.81397,
+      "cart_sdram_modelled_bytes": 6639616,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.9282,
+      "ffn_hidden": 1024,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 3368448,
+      "unique_physical_layers": 4
+    },
+    {
+      "PI_bus_only_at_least_1p5": true,
+      "PI_bytes_per_token": 7001088,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.71129,
+      "cart_sdram_modelled_bytes": 7035904,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.90567,
+      "ffn_hidden": 1152,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 3665664,
+      "unique_physical_layers": 4
+    },
+    {
+      "PI_bus_only_at_least_1p5": true,
+      "PI_bytes_per_token": 7397376,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.61961,
+      "cart_sdram_modelled_bytes": 7432192,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.88421,
+      "ffn_hidden": 1280,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 3962880,
+      "unique_physical_layers": 4
+    },
+    {
+      "PI_bus_only_at_least_1p5": true,
+      "PI_bytes_per_token": 7793664,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.53726,
+      "cart_sdram_modelled_bytes": 7828480,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.86374,
+      "ffn_hidden": 1408,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 4260096,
+      "unique_physical_layers": 4
+    },
+    {
+      "PI_bus_only_at_least_1p5": false,
+      "PI_bytes_per_token": 7991808,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.49915,
+      "cart_sdram_modelled_bytes": 8026624,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.85385,
+      "ffn_hidden": 1472,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 4408704,
+      "unique_physical_layers": 4
+    },
+    {
+      "PI_bus_only_at_least_1p5": false,
+      "PI_bytes_per_token": 8189952,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.46288,
+      "cart_sdram_modelled_bytes": 8224768,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.84419,
+      "ffn_hidden": 1536,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 4557312,
+      "unique_physical_layers": 4
+    },
+    {
+      "PI_bus_only_at_least_1p5": false,
+      "PI_bytes_per_token": 8586240,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.39536,
+      "cart_sdram_modelled_bytes": 8621056,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.82552,
+      "ffn_hidden": 1664,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 4854528,
+      "unique_physical_layers": 4
+    },
+    {
+      "PI_bus_only_at_least_1p5": false,
+      "PI_bytes_per_token": 8982528,
+      "PI_only_ceiling_tok_s_at_11p98089MBps": 1.3338,
+      "cart_sdram_modelled_bytes": 9017344,
+      "effective_layers": 18,
+      "estimated_CPU_RSP_current_kernel_tok_s": 0.80765,
+      "ffn_hidden": 1792,
+      "hot_kv_ctx256_bytes": 262144,
+      "model_core_doublebuffer_bytes": 5151744,
+      "unique_physical_layers": 4
+    }
+  ],
+  "schema": "t64-asym-18-step-4physical-FFN-Pareto-v1",
+  "source": "T64CSConfig + footprint_report static math, physical PI baseline 11980890 bytes/s"
+}

@@ -39,3 +39,7 @@ These figures hold the current G8 core INT4 transfer traffic fixed, swap the tie
 3. Test causal Engram retrieval with a separate exact-key zero-residual native CUDA implementation and realistic off-cart sector-hit/bandwidth census; hashed Engram alone does not establish Engram effectiveness.
 4. Evaluate 4K vs 8K under matched retokenized CUDA LM pretraining and clean rights-admitted source documents, including instruction/persona and character throughput, without training on locked eval.
 5. Physically validate true 256KiB tiled group prefetch overlapped with production RSP INT4 GEMV, total N64 RDRAM high-water, and end-to-end decoder tokens/sec; measure CPU/RSP contention before claiming 18 effective steps meet speed target.
+
+## Optional FFN slimming for 1.5 tok/s PI gate (not trained)
+
+The static width512/4-unique-layer/[4,5]-pass FFN sweep at pinned 8k vocab found FFN1792 streams 8,982,528 bytes/token (PI-only ceiling 1.3338 tok/s), FFN1472 7,991,808 bytes/token (PI-only 1.4991, narrowly below 1.5), and **FFN1408 7,793,664 bytes/token (PI-only 1.5372)**. With FFN1408 the modeled CPU/RSP current-kernel ceiling remains just **0.864 tok/s** versus 0.808 FFN1792 due to 18 compute steps. Therefore FFN1408 is a valuable matched-quality training candidate and possible PI-budget admission, but NOT a demonstrated 1.5 tok/s decoder. Next test an 18-step [4,5] FFN1408 CUDA control alongside FFN1792, and optimize RSP/CPU scheduling, not merely transfer bandwidth. Full numeric report: 2026-10-12_asymmetric18_ffn_width_PI_compute_frontier_v1.json.
