@@ -7,6 +7,14 @@ This document records the authoritative user and owner requirements for the Tens
 
 ---
 
+## 0. 2026-10-13 owner priority: postpone Ultra persona training, use existing general-assistant examples
+
+This supersedes earlier TRAINING priorities only, not Ultra's desired eventual identity or locked persona evaluation. No new Tensor64/Ultra model-training run may mix the authored/synthesized Ultra persona corpus (train_persona.bin, persona=0.02, or other generated persona examples) into pretraining or SFT. Use persona=0. Preserve the character corpus and personality bible for a later stage. The general assistant first needs instruction adherence, fluent long answers, factual correctness and multi-turn competence. Older experiments using persona remain historically valid MIXED-SOURCE controls, never persona-free results. Prevent any already queued mixed-persona run from accidentally launching after the owner instruction.
+
+Prefer preexisting, provenance-pinned assistant conversations, not generating more persona/dialogue content. Filter refusal-style answers, AI-self-reference boilerplate, safety/policy-disclaimer text, poor quality and exact duplicates at example level with rejection receipts. A heuristic filter alone cannot guarantee decontamination, absence of sensitive data or adequate instruction quality. Use a true document-boundary-aware assistant-only masked loss in new native WRX80 CUDA training and preserve source-disjoint heldout. Do not silently substitute the old 25M-token instruction source for newly acquired SFT, change frozen 8K token IDs, trained checkpoints, locked 120/40 persona evaluations, serving, N64 or tape.
+
+Private acquisition: HuggingFaceTB/smol-smoltalk revision f73fe857d519ff6ac5af2ea67c4d3834da7b8bcc, five original SHA-256-pinned Parquet shards under T:/z-scratch/t64q1/external_assistant_source_20261013_v1. Its separate test split must never train. Track licensing and individual subset provenance. Training with these data requires completed, checked filtering and sampler admission first.
+
 ## 0. 2026-10-12 owner CUDA-only training policy (superseding earlier dual-host training)
 
 **Authoritative latest instruction:** All **future Tensor64 / Ultra model training and training-validation compute** belongs on the **WRX80 RTX 4090, native Windows, CUDA**. **Do not launch or resume model training on the Mac Pro MPS backend.** The Mac Pro remains the repository/physical N64 research and inference-service host; lightweight no-training diagnostics, source preparation, and checkpoint auditing are allowed, but never interfere with serving processes. No WSL unless unavoidable and specifically justified; no simultaneous trainers contending for WRX80 CUDA/VRAM/inference. Protect unrelated agents, production tape, all checkpoints and raw/private corpora.
