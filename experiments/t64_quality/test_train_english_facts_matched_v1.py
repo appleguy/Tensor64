@@ -56,7 +56,7 @@ class MatchedEnglishFactsCudaTests(unittest.TestCase):
         self.assertNotIn("import transformers", inspect.getsource(frozen_eos_token_id).lower())
 
     def test_train_code_equivalence_is_sha_pinned(self):
-        self.assertEqual(len(source_code_receipts()), 3)
+        self.assertEqual(len(source_code_receipts()), 4)
 
     def test_contract_change_invalidates_resume(self):
         with tempfile.TemporaryDirectory() as base:

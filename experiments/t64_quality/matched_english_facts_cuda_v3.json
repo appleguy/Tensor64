@@ -1,0 +1,132 @@
+{
+  "arms": {
+    "conservative": {
+      "data_dir": "english_facts_conservative_v1",
+      "locked_eval_audit_filename": "english_facts_compiled_conservative_v1_48prompt_subsequence_20261013_v1.json",
+      "locked_eval_audit_sha256": "f1a36bcaa63d869a2d936faaa28469f8c6398afbf5ce2a9b6175b4c48ce5c136",
+      "manifest_sha256": "3eba0e040a7dda108983bba79c18dd0fa8ddf84a9367d75be188c4d63001036b"
+    },
+    "refined": {
+      "data_dir": "english_facts_refined_v2",
+      "locked_eval_audit_filename": "english_facts_compiled_refined_v2_48prompt_subsequence_20261013_v1.json",
+      "locked_eval_audit_sha256": "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063",
+      "manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce"
+    }
+  },
+  "baseline_arch_source": "G11 native-Windows run_meta.json from overnight_streamed_group_sections_20261012_v4, 24,654,336 parameters",
+  "constraints": {
+    "exclusions_same_document_sha_across_matched_arms": true,
+    "independent_runs_not_resuming_prior_stage": true,
+    "mandatory_48prompt_compiled_eval_doc_exclusions": true,
+    "min_e_free_gib": 40,
+    "min_gpu_free_mib": 16384,
+    "native_windows_cuda_only": true,
+    "never_kill_inference": true,
+    "no_code_training": true,
+    "no_persona_training": true,
+    "no_unfiltered_v2_sampler_fallback": true,
+    "output_create_only": true,
+    "output_min_spare_gib": 5,
+    "output_reservation_gib": 8
+  },
+  "experiment": {
+    "aux_coef": 0.01,
+    "batch_size": 16,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "effective_tokens_per_step": 8192,
+    "eps": 1e-08,
+    "grad_accum": 2,
+    "grad_clip": 1,
+    "lr": 0.0006,
+    "min_lr_frac": 0.1,
+    "mixture": {
+      "general": 0.92,
+      "reasoning": 0.08
+    },
+    "optimizer": "AdamW",
+    "precision": "bf16_autocast",
+    "qat": "int4_fake_quantized_t64cs_hybrid",
+    "qat_start_frac": 0.75,
+    "seed": 1996,
+    "seq_len": 256,
+    "torch_tf32": true,
+    "val_sequences_per_family": 32,
+    "validation_seed_offset": 100001,
+    "weight_decay": 0.1
+  },
+  "fixture": {
+    "allow_automated_factual_grading": false,
+    "locked_file": "experiments/t64_quality/eval_english_facts_128_v1.jsonl",
+    "max_new_tokens": 128,
+    "sha256": "d13b3b5386e5444fdeba8918d9dfb0121d684ea7eeec1b147d28705dd798fde5"
+  },
+  "model": {
+    "capacity_factor": 1.5,
+    "core_resident": false,
+    "d_model": 512,
+    "engram_after_step": 0,
+    "engram_dim": 256,
+    "engram_slots": 524287,
+    "expert_ffn_hidden": 384,
+    "head_dim": 64,
+    "kv_share_loops": true,
+    "loop_inject": false,
+    "loops": 2,
+    "loops_per_group": null,
+    "max_seq_len": 512,
+    "n_groups": 2,
+    "n_heads": 8,
+    "n_kv_heads": 2,
+    "n_physical_layers": 3,
+    "num_experts": 32,
+    "rms_norm_eps": 1e-06,
+    "rope_base": 10000,
+    "route_mode": "per_step",
+    "shared_ffn_hidden": 1792,
+    "top_k": 2,
+    "train_loops_mean": 0,
+    "train_loops_min": 0,
+    "use_engram": false,
+    "use_moe": false,
+    "vocab_size": 8192
+  },
+  "purpose": "Strictly code-free, exact-48-eval-document excluded, matched fresh-init G11 architecture A/B; same nine document hashes banned in both arms",
+  "schema": "t64-english-facts-matched-wrx-cuda-recipe-v3",
+  "stages": {
+    "canary48": {
+      "ckpt_interval": 16,
+      "log_interval": 8,
+      "run_status": "prepared_no_cuda_launch",
+      "steps": 48,
+      "val_interval": 24,
+      "warmup": 8
+    },
+    "extended80000": {
+      "ckpt_interval": 10000,
+      "log_interval": 500,
+      "run_status": "requires_study_quality_promotion",
+      "steps": 80000,
+      "val_interval": 2000,
+      "warmup": 2000
+    },
+    "pilot2000": {
+      "ckpt_interval": 500,
+      "log_interval": 50,
+      "run_status": "requires_canary_quality_promotion",
+      "steps": 2000,
+      "val_interval": 500,
+      "warmup": 100
+    },
+    "study20000": {
+      "ckpt_interval": 2000,
+      "log_interval": 100,
+      "run_status": "requires_pilot_quality_promotion",
+      "steps": 20000,
+      "val_interval": 1000,
+      "warmup": 500
+    }
+  }
+}

@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-RECIPE = REPO / "experiments/t64_quality/matched_english_facts_cuda_v2.json"
+RECIPE = REPO / "experiments/t64_quality/matched_english_facts_cuda_v3.json"
 MODEL_MODULE_HASH = "bc0aaaab9cdf76e6a5418ef66217eab8949d8b07b14c1499c8265ca5ce226065"
 BASE_MODEL_HASH = "078c127e968dcd83e7c3501dc7cae355ea723b6ed69942d887d8ef45d9ea2679"
 SAMPLER_HASH = "d632a70e79be0a5eab3b0a05ff797e535253b2e18af47b853325432dbeb8152c"
@@ -43,7 +43,7 @@ def sha(path: Path, *, source_code: bool = False) -> str:
 
 def load_recipe(path: Path = RECIPE) -> dict:
     r = json.loads(path.read_text(encoding="utf-8"))
-    if r["schema"] != "t64-english-facts-matched-wrx-cuda-recipe-v2":
+    if r["schema"] != "t64-english-facts-matched-wrx-cuda-recipe-v3":
         raise ValueError("Invalid pinned matched recipe")
     p = r["experiment"]
     if (p["batch_size"] * p["seq_len"] * p["grad_accum"] != p["effective_tokens_per_step"]
@@ -54,6 +54,13 @@ def load_recipe(path: Path = RECIPE) -> dict:
         raise ValueError("Unexpected model/data/compute variation in matched recipe")
     if set(r["arms"]) != {"conservative", "refined"}:
         raise ValueError("Expected two code-scrubbed matched data arms")
+    if not r["constraints"].get("mandatory_48prompt_compiled_eval_doc_exclusions"):
+        raise ValueError("Refusing unfiltered compiled pretraining corpus")
+    if not r["constraints"].get("no_unfiltered_v2_sampler_fallback"):
+        raise ValueError("Refusing possible unfiltered document sampler fallback")
+    for arm in r["arms"].values():
+        if len(arm.get("locked_eval_audit_sha256", "")) != 64 or not arm.get("locked_eval_audit_filename"):
+            raise ValueError("Matched arm lacks SHA-pinned 48-question compiled audit")
     return r
 
 
@@ -62,6 +69,7 @@ def source_code_receipts() -> dict[str, str]:
         "t64cs_hybrid.py": (REPO / "experiments/t64_quality/t64cs_hybrid.py", MODEL_MODULE_HASH),
         "model.py": (REPO / "experiments/t64_quality/model.py", BASE_MODEL_HASH),
         "document_masked_sampler_v2.py": (REPO / "experiments/t64_quality/document_masked_sampler_v2.py", SAMPLER_HASH),
+        "locked_eval_exclusion_sampler_v1.py": (REPO / "experiments/t64_quality/locked_eval_exclusion_sampler_v1.py", "faebbb79720d0d8d88cb0ac7697689d0ecb8a98ac5fffc3d045edc0d95fcd404"),
     }
     result = {}
     for name, (path, expected) in paths.items():
@@ -99,6 +107,7 @@ def contract(recipe: dict, arm: str, stage: str, recipe_path: Path,
         "architecture": recipe["model"], "experiment": recipe["experiment"],
         "stage_spec": stage_spec(recipe, stage),
         "source_manifest_sha256": recipe["arms"][arm]["manifest_sha256"],
+        "locked_eval_audit_sha256": recipe["arms"][arm]["locked_eval_audit_sha256"],
         "source_dir": recipe["arms"][arm]["data_dir"],
         "recipe_sha256": sha(recipe_path),
         "tokenizer_sha256": sha(tokenizer_json),
@@ -170,6 +179,8 @@ def run(args) -> None:
         raise RuntimeError("Output root must already exist as a real directory")
     if not args.tokenizer_json.is_file() or args.tokenizer_json.is_symlink():
         raise RuntimeError("Missing tokenizer")
+    if not args.audit_root.is_dir() or args.audit_root.is_symlink():
+        raise RuntimeError("Missing pinned locked-question audit receipt directory")
     from experiments.t64_quality.preflight_english_facts_cuda_v1 import (
         TOKENIZER_SHA, ARMS, admission_reasons, competing_trainers,
         gpu_status, verify_receipt, GIB,
@@ -180,6 +191,24 @@ def run(args) -> None:
         raise RuntimeError("Preflight source/tokenizer pins diverge")
     source = args.cache_root / r["arms"][args.arm]["data_dir"]
     receipt = verify_receipt(source, args.tokenizer_json, args.arm)
+    from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import pinned_exclusion_groups
+    audited = {}
+    for name, source_meta in r["arms"].items():
+        audited[name] = pinned_exclusion_groups(
+            args.audit_root / source_meta["locked_eval_audit_filename"],
+            source_meta["locked_eval_audit_sha256"],
+            source_meta["manifest_sha256"],
+        )
+    def flattened(ex):
+        return {(split, fam, digest)
+                for split in ("train", "val")
+                for fam in ("general", "reasoning")
+                for digest in ex[split][fam]}
+    if flattened(audited["refined"]) != flattened(audited["conservative"]):
+        raise RuntimeError("Data arms have nonmatching heldout exclusions")
+    if len(flattened(audited["refined"])) != 9:
+        raise RuntimeError("Expected nine strictly excluded locked-question documents")
+    exclusions = audited[args.arm]
     available, used = gpu_status()
     disk_e = shutil.disk_usage(args.cache_root)
     disk_out = shutil.disk_usage(args.output_root)
@@ -204,7 +233,7 @@ def run(args) -> None:
     import numpy as np
     import torch
     import torch.nn.functional as F
-    from experiments.t64_quality.document_masked_sampler_v2 import DocumentMaskedSamplerV2
+    from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
     from experiments.t64_quality.t64cs_hybrid import (
         T64CSConfig, T64CSHybrid, bf16_autocast,
     )
@@ -227,16 +256,21 @@ def run(args) -> None:
         model.parameters(), lr=exp["lr"], betas=tuple(exp["betas"]), eps=exp["eps"],
         weight_decay=exp["weight_decay"], fused=True,
     )
-    train = DocumentMaskedSamplerV2(source, "train", exp["seq_len"], exp["mixture"],
-                                    eos_token_id=eos_token_id,
-                                    vocab_size=8192, seed=seed)
-    # Independently seeded validation; no validation on training spans.
-    validation = {
-        fam: DocumentMaskedSamplerV2(source, "val", exp["seq_len"], {fam: 1.0},
-                                    eos_token_id=eos_token_id,
-                                    vocab_size=8192, seed=seed + exp["validation_seed_offset"] + i)
-        for i, fam in enumerate(exp["mixture"])
-    }
+    train, filtered_train_stats = build_eval_disjoint_sampler(
+        source, "train", exp["seq_len"], exp["mixture"],
+        eos_token_id=eos_token_id, vocab_size=8192, seed=seed, exclusions=exclusions)
+    # Independently seeded validation, with the matching forbidden documents
+    # removed BEFORE drawing any tokens or measuring family NLL.
+    validation = {}
+    filtered_val_stats = {}
+    for i, fam in enumerate(exp["mixture"]):
+        sampler, filt = build_eval_disjoint_sampler(
+            source, "val", exp["seq_len"], {fam: 1.0},
+            eos_token_id=eos_token_id, vocab_size=8192,
+            seed=seed + exp["validation_seed_offset"] + i,
+            exclusions=exclusions)
+        validation[fam] = sampler
+        filtered_val_stats[fam] = filt[fam]
     # No writable run directory exists until imports, model geometry, and
     # both train/validation document samplers are successfully initialized.
     # This prevents poisoned empty dirs on a failed runtime/shape check.
@@ -293,6 +327,9 @@ def run(args) -> None:
     if step0 == 0:
         init = {"event": "INIT", "contract_sha256": digest,
                 "source_sha256": receipt["manifest_sha256"],
+                "locked_eval_audit_sha256": r["arms"][args.arm]["locked_eval_audit_sha256"],
+                "source_filter_stats": {"train": filtered_train_stats,
+                                        "val": filtered_val_stats},
                 "params": n_params, "step": 0, **validate()}
         with log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(init, sort_keys=True) + "\n")
@@ -371,6 +408,7 @@ def main() -> None:
     ap.add_argument("--stage", choices=["canary48", "pilot2000", "study20000", "extended80000"], default="canary48")
     ap.add_argument("--cache-root", type=Path, required=True)
     ap.add_argument("--tokenizer-json", type=Path, required=True)
+    ap.add_argument("--audit-root", type=Path, required=True)
     ap.add_argument("--output-root", type=Path, required=True)
     ap.add_argument("--recipe", type=Path, default=RECIPE)
     ap.add_argument("--resume", action="store_true")
