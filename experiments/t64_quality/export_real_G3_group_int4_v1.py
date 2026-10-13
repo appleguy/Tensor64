@@ -100,8 +100,10 @@ def validate_quant_tile(packed:bytes,src:np.ndarray,*,matrix_key:str)->dict:
         code=np.clip(np.round(float(src[r,c])/scale),-8.,7.)
         ideal=code*scale
         decoded=decode_cell(packed,rows,cols,r,c)
-        if not np.isfinite(decoded) or abs(decoded-ideal)>max(3.e-5,abs(ideal)*.00015):
-            raise RuntimeError(f"Q14 tile parity failed {matrix_key}[{r},{c}] {decoded} vs {ideal}")
+        # IEEE binary16 has <= 0.04883% rounding relative error for a
+        # normal scale; add 2e-6 for host intermediate fp32 rounding.
+        if not np.isfinite(decoded) or abs(decoded-ideal) > abs(ideal)*.00055+2e-6:
+            raise RuntimeError(f"G3 FP16 tile parity failed {matrix_key}[{r},{c}] {decoded} vs {ideal}")
         errors.append(abs(decoded-ideal))
     return dict(sample_count=len(errors),max_abs_decoding_minus_FP_fake_quant=round(max(errors),10))
 
