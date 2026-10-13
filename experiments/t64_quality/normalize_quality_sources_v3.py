@@ -84,14 +84,18 @@ def prepare(name,row,i):
   group="webdomain:"+host if host else name+":"+full_hash(t[:350])[:24]
   return {"text":t},t,group,{"host":host,"origin_url":url[:1024],"source_id":row.get("id")}
  return None
-def run(raw_manifest:Path,out_root:Path,nmax:int):
+def run(raw_manifest:Path,out_root:Path,nmax:int,selected:set[str]|None=None):
  j=json.loads(raw_manifest.read_text())
  if j.get("schema")!="t64-pinned-raw-acquisition-v3":raise ValueError("bad raw source manifest")
+ if selected is not None:
+  unknown=selected-{x["name"] for x in j["source_files"]}
+  if unknown:raise ValueError("unknown source selections: "+str(sorted(unknown)))
  out_root.mkdir(parents=True,exist_ok=False)
  counter=Counter();sha_seen=set();sim_bands=defaultdict(list)
  output=[]
  for src in j["source_files"]:
   name=src["name"]
+  if selected is not None and name not in selected:continue
   if name not in KNOWN:
    counter[name+":metadata_only_not_admitted"]+=1
    continue
@@ -150,7 +154,10 @@ def main():
  p.add_argument("--raw-manifest",type=Path,required=True)
  p.add_argument("--out",type=Path,required=True)
  p.add_argument("--max-documents-per-source",type=int,default=20000)
+ p.add_argument("--sources",nargs="+",choices=list(SOURCES),default=None,
+                help="Process only the selected pinned source IDs")
  a=p.parse_args()
  if a.max_documents_per_source<1:raise ValueError("max-documents must be positive")
- print("RESULT",json.dumps(run(a.raw_manifest,a.out,a.max_documents_per_source)["counts"],sort_keys=True))
+ print("RESULT",json.dumps(run(a.raw_manifest,a.out,a.max_documents_per_source,
+                               set(a.sources) if a.sources else None)["counts"],sort_keys=True))
 if __name__=="__main__":main()
