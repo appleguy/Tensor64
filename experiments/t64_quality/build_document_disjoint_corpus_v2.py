@@ -95,7 +95,7 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
    mask=(out/f"{split}_{family}.assistant_mask.bin").open("xb")
    spans[(family,split)]=(out/f"{split}_{family}.doc_spans.jsonl").open("x",encoding="utf8")
    streams[(family,split)]=(data,mask)
- counters=Counter(); tokens=Counter(); lengths=Counter(); hashes=set()
+ counters=Counter(); tokens=Counter(); lengths=Counter(); hashes=set(); group_splits={}
  offset=defaultdict(int)
  try:
   for source in entries:
@@ -110,7 +110,15 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
      if h in hashes:
       counters["duplicate_exact_removed"]+=1;continue
      hashes.add(h)
-     split="val" if hash_to_val(h,val_ppm,salt) else "train"
+     group=row.get("source_group")
+     if j.get("require_source_groups") and (not isinstance(group,str) or not group.strip()):
+      raise ValueError("missing required source_group")
+     if group is not None and (not isinstance(group,str) or not group.strip()):
+      raise ValueError("invalid source_group")
+     split="val" if hash_to_val(group if group is not None else h,val_ppm,salt) else "train"
+     if group is not None:
+      previous=group_splits.setdefault(group,split)
+      if previous!=split:raise AssertionError("source group leaked across splits")
      ids=[]; mask=[]
      for chunk,assistant in segments:
       x=toks.encode(chunk,add_special_tokens=False)
@@ -147,6 +155,8 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
          "files":files,"content_exported_in_git":False,
          "near_duplicate_or_source_family_overlap_certified":False,
          "training_sampler_document_boundary_aware_ready":False,
+         "source_group_split_verified":bool(j.get("require_source_groups")),
+         "source_group_count":len(group_splits),
          "training_tokenizer_changed":False}
  with (out/"build_manifest.json").open("x") as f:
   json.dump(report,f,sort_keys=True,indent=2);f.write("\n")

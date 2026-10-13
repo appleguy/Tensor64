@@ -41,6 +41,7 @@ from experiments.t64_quality.eval_persona_quality import (
     seen_item_ids,
 )
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast, footprint_report
+from experiments.t64_quality.v2_training_adapter import V2TrainerSamplerAdapter, verify_compiled_v2, sha256
 
 SOURCES = {
     "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
@@ -168,8 +169,9 @@ def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: in
         for x, y, left in sampler.val_batches(name, n_seqs, batch_size, device):
             with bf16_autocast(device):
                 logits, _ = model(x, left_ctx=left)
-            tot += F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1), reduction="sum").item()
-            cnt += y.numel()
+            tot += F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]),
+                                   y.reshape(-1), ignore_index=-100, reduction="sum").item()
+            cnt += int((y != -100).sum().item())
         out[f"val_nll_{name}"] = round(tot / cnt, 4)
     model.train()
     return out
@@ -184,6 +186,8 @@ def atomic_save(obj: Any, path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
     ap.add_argument("--data-dir", type=Path, required=True)
+    ap.add_argument("--v2-corpus-root", type=Path, default=None,
+                    help="Opt-in compiled document-disjoint masked v2 corpus; Windows CUDA only")
     ap.add_argument("--save-dir", type=Path, required=True, help="Persistent output directory (mandatory)")
     ap.add_argument("--tokenizer", type=str, default=None, help="Defaults to <data-dir>/tokenizer")
     ap.add_argument("--steps", type=int, default=50000)
@@ -210,16 +214,46 @@ def main() -> None:
     ap.add_argument("--device", type=str, default="cuda")
     ap.add_argument("--no-resume", action="store_true")
     args = ap.parse_args()
-    if not 1 <= args.persona_max_new_tokens <= 96:
-        ap.error("--persona-max-new-tokens must be in 1..96")
+    if not 1 <= args.persona_max_new_tokens <= 128:
+        ap.error("--persona-max-new-tokens must be in 1..128")
 
     device = torch.device(args.device)
+    if args.v2_corpus_root is not None:
+        if os.name != "nt" or device.type != "cuda" or not torch.cuda.is_available():
+            ap.error("v2 source training is restricted to native Windows CUDA")
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     save = args.save_dir
-    save.mkdir(parents=True, exist_ok=True)
-    tokenizer = load_tokenizer(args.tokenizer or str(args.data_dir / "tokenizer"))
+    tokenizer_path = Path(args.tokenizer or str(args.data_dir / "tokenizer"))
+    tokenizer = load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
+    if args.v2_corpus_root is not None:
+        if any(k not in ("general", "technical", "stories", "retro", "reasoning", "instruction", "dialogue") for k in mix):
+            ap.error("v2 mixture requires v2 family names; pass --mix general=1 or --mix dialogue=1")
+        receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
+        corpus = json.loads((args.v2_corpus_root / "build_manifest.json").read_text())
+        total_weight = sum(max(0.0, weight) for weight in mix.values())
+        if total_weight <= 0:ap.error("v2 family mixture must have positive weight")
+        for family, weight in mix.items():
+            if weight <= 0:continue
+            capacity = corpus["token_counts"].get(f"{family}:train", 0)
+            exposure = (args.steps * args.batch_size * args.seq_len * args.grad_accum * weight / total_weight)
+            limit = 5.0 if family == "dialogue" else 3.0
+            if not capacity or exposure > limit * capacity:
+                ap.error(f"v2 {family} capacity {capacity:,} tokens would be exposed ~{exposure/max(1,capacity):.1f}x; choose fewer steps or a larger corpus")
+        contract = {"v2_compiled_sha256": receipt_sha, "mix": mix, "seq_len": args.seq_len,
+                    "tokenizer_sha256": sha256(tokenizer_path / "tokenizer.json")}
+        save.mkdir(parents=True, exist_ok=True)
+        receipt = save / "v2_training_contract.json"
+        if receipt.exists():
+            if json.loads(receipt.read_text()) != contract:
+                raise ValueError("v2 data or schedule changed during checkpoint resume")
+        elif any(save.iterdir()):
+            raise FileExistsError("refusing v2 training in a nonempty unpinned save directory")
+        else:
+            receipt.write_text(json.dumps(contract, indent=2, sort_keys=True) + "\n")
+    else:
+        save.mkdir(parents=True, exist_ok=True)
 
     persona_bin = save / "train_persona.bin"
     if mix.get("persona", 0) > 0 and not persona_bin.exists():
@@ -232,9 +266,13 @@ def main() -> None:
     model = T64CSHybrid(cfg).to(device)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
-    sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
-                             tokenizer.eos_token_id, args.seed,
-                             vocab_size=len(tokenizer))
+    if args.v2_corpus_root is not None:
+        sampler = V2TrainerSamplerAdapter(args.v2_corpus_root, args.seq_len, mix,
+                                         tokenizer.eos_token_id, len(tokenizer), args.seed)
+    else:
+        sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
+                                 tokenizer.eos_token_id, args.seed,
+                                 vocab_size=len(tokenizer))
     eval_items = load_eval_set(REPO_ROOT / "persona/retro_persona_eval_set.json")
     seen = seen_item_ids(eval_items, load_synth_pool())
 
