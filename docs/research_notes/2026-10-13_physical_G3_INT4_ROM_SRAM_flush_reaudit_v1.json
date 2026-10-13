@@ -1,0 +1,156 @@
+{
+  "PI_rate_14MBps_verified": false,
+  "RSPQ_flush_important": true,
+  "actual_complete_decoder_generated_tokens_per_second_verified": false,
+  "actual_complete_decoder_heap_highwater_verified": false,
+  "all_three_guest_status_DONE_CRC_and_build_id_verified": true,
+  "all_three_raw_rom_and_sram_sources_sha_verified": true,
+  "original_console_hardware_accessed_by_this_audit": false,
+  "real_RSP_INT4_and_full_G3_synthetic_group_concurrent": true,
+  "records": [
+    {
+      "G3_model_weights_from_training_used": false,
+      "archived_accepted_receipt_match": true,
+      "complete_model_decoder_token_speed_measured": false,
+      "hot_KV256_and_prefetch_allocations_verified": true,
+      "median_concurrent_to_serial_ratio": 0.999973,
+      "median_overlapped_rsp_work_fraction": 0.000256,
+      "name": "no_flush",
+      "physical_256kv_sampled_heap": null,
+      "physical_PI_rate_MBps": 11.980916,
+      "production_INT4_GEMV_repeated_microkernel": true,
+      "raw_sram_sha256": "dcbe982fe341e816b6dd81bc6e092035aa9170f6f010be13cb80402aa6141331",
+      "rom_build_id": "t64rom1:4a0c7b00dcd1e8ba91965a7f",
+      "rom_sha256": "02b1523b7f88e94876e8aa9721811cd5528ce8f1682b7180a3e202869b62b497",
+      "rspq_explicit_flush": false,
+      "samples": [
+        {
+          "concurrent_ticks": 18485927,
+          "pi_only_ticks": 16546079,
+          "ratio_concurrent_to_serial": 0.9999255164517228,
+          "rsp_compute_overlap_fraction": 0.0007093459027160685,
+          "rsp_only_ticks": 1941225,
+          "sample": 0,
+          "serial_ticks": 18487304
+        },
+        {
+          "concurrent_ticks": 18486837,
+          "pi_only_ticks": 16545891,
+          "ratio_concurrent_to_serial": 1.0000159034601548,
+          "rsp_compute_overlap_fraction": -0.00015149547677790763,
+          "rsp_only_ticks": 1940652,
+          "sample": 1,
+          "serial_ticks": 18486543
+        },
+        {
+          "concurrent_ticks": 18487202,
+          "pi_only_ticks": 16547256,
+          "ratio_concurrent_to_serial": 0.9999731713488613,
+          "rsp_compute_overlap_fraction": 0.00025561186575017445,
+          "rsp_only_ticks": 1940442,
+          "sample": 2,
+          "serial_ticks": 18487698
+        }
+      ],
+      "synthetic_distinct_G3_groups": true
+    },
+    {
+      "G3_model_weights_from_training_used": false,
+      "archived_accepted_receipt_match": true,
+      "complete_model_decoder_token_speed_measured": false,
+      "hot_KV256_and_prefetch_allocations_verified": true,
+      "median_concurrent_to_serial_ratio": 0.893885,
+      "median_overlapped_rsp_work_fraction": 0.994318,
+      "name": "explicit_rspq_flush",
+      "physical_256kv_sampled_heap": null,
+      "physical_PI_rate_MBps": 11.980765,
+      "production_INT4_GEMV_repeated_microkernel": true,
+      "raw_sram_sha256": "663cb5df48e5f21ea8741bb6c786276348a3dab566cf1047ebe47c78237ea292",
+      "rom_build_id": "t64rom1:535af8ebfaba927ee7539ac1",
+      "rom_sha256": "488c968b04fc95245e91fd07c0c3294fcba5bd2ba1d7af2ebc18ac4317cfd626",
+      "rspq_explicit_flush": true,
+      "samples": [
+        {
+          "concurrent_ticks": 16557451,
+          "pi_only_ticks": 16546219,
+          "ratio_concurrent_to_serial": 0.8938851166756347,
+          "rsp_compute_overlap_fraction": 0.9943180898421692,
+          "rsp_only_ticks": 1976800,
+          "sample": 0,
+          "serial_ticks": 18523019
+        },
+        {
+          "concurrent_ticks": 16557399,
+          "pi_only_ticks": 16546486,
+          "ratio_concurrent_to_serial": 0.8938829367112444,
+          "rsp_compute_overlap_fraction": 0.9944786796996742,
+          "rsp_only_ticks": 1976520,
+          "sample": 1,
+          "serial_ticks": 18523006
+        },
+        {
+          "concurrent_ticks": 16557866,
+          "pi_only_ticks": 16546472,
+          "ratio_concurrent_to_serial": 0.8939028883640792,
+          "rsp_compute_overlap_fraction": 0.9942356814052917,
+          "rsp_only_ticks": 1976643,
+          "sample": 2,
+          "serial_ticks": 18523115
+        }
+      ],
+      "synthetic_distinct_G3_groups": true
+    },
+    {
+      "G3_model_weights_from_training_used": false,
+      "archived_accepted_receipt_match": true,
+      "complete_model_decoder_token_speed_measured": false,
+      "hot_KV256_and_prefetch_allocations_verified": true,
+      "median_concurrent_to_serial_ratio": 0.894797,
+      "median_overlapped_rsp_work_fraction": 0.994874,
+      "name": "sampled_heap_256KV",
+      "physical_256kv_sampled_heap": {
+        "actual_complete_decoder_peak_verified": false,
+        "heap_total_bytes_at_last_sample": 8106840,
+        "observed_min_remaining_bytes": 326088,
+        "observed_peak_used_bytes": 7780752
+      },
+      "physical_PI_rate_MBps": 11.980892,
+      "production_INT4_GEMV_repeated_microkernel": true,
+      "raw_sram_sha256": "acff47efcd3aa1a7014d48be641b6876a7fd32288b71de630c7b98f740529875",
+      "rom_build_id": "t64rom1:27b0ca79b878fc295fe8c7f9",
+      "rom_sha256": "3f8de6f7b176cf15a318ae8685e07604d95474255e87534d89cbf0c64985706a",
+      "rspq_explicit_flush": true,
+      "samples": [
+        {
+          "concurrent_ticks": 16556713,
+          "pi_only_ticks": 16546681,
+          "ratio_concurrent_to_serial": 0.8947708634599336,
+          "rsp_compute_overlap_fraction": 0.9948742500039598,
+          "rsp_only_ticks": 1957177,
+          "sample": 0,
+          "serial_ticks": 18503858
+        },
+        {
+          "concurrent_ticks": 16556254,
+          "pi_only_ticks": 16546915,
+          "ratio_concurrent_to_serial": 0.8947969297197409,
+          "rsp_compute_overlap_fraction": 0.9952251940419993,
+          "rsp_only_ticks": 1955891,
+          "sample": 1,
+          "serial_ticks": 18502806
+        },
+        {
+          "concurrent_ticks": 16557273,
+          "pi_only_ticks": 16547051,
+          "ratio_concurrent_to_serial": 0.8948543722430122,
+          "rsp_compute_overlap_fraction": 0.9947732430130091,
+          "rsp_only_ticks": 1955706,
+          "sample": 2,
+          "serial_ticks": 18502757
+        }
+      ],
+      "synthetic_distinct_G3_groups": true
+    }
+  ],
+  "schema": "t64-physical-G3-INT4-full-group-raw-rom-sram-reverification-v1"
+}
