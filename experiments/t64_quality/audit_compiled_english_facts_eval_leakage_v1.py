@@ -33,6 +33,7 @@ from experiments.t64_quality.eval_english_facts_checkpoint_v1 import (
 
 PINS = {
     "sft_v4": "a6f3c769fbbad19aa33ee77d3133d603df90b174f5f669a38a2c54a1dc407163",
+    "sft_v5": "807cd323a739988ed76ee2438bdf66eea0207b0a84166723bb2bb37f0b92ab70",
     "conservative_v1": "3eba0e040a7dda108983bba79c18dd0fa8ddf84a9367d75be188c4d63001036b",
     "refined_v2": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
 }
@@ -155,7 +156,7 @@ def run(args):
     eval_items = read_locked_fixture(REPO / "experiments/t64_quality/eval_english_facts_128_v1.jsonl")
     variants = patterns_for_prompts(eval_items, tok)
     splits = ["train", "val"] if args.split == "both" else [args.split]
-    families = ["dialogue"] if args.corpus_type == "sft_v4" else ["general", "reasoning"]
+    families = ["dialogue"] if args.corpus_type in ("sft_v4", "sft_v5") else ["general", "reasoning"]
     output = {
         "schema": "t64-compiled-english-facts-eval-exact-subsequence-audit-v1",
         "corpus_type": args.corpus_type,
