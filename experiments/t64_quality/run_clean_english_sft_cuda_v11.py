@@ -10,9 +10,11 @@ No model data or persona is generated or copied.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -118,6 +120,15 @@ def resource_audit() -> dict:
             "T_free_gib":round(shutil.disk_usage(R).free/GIB,3)}
 
 def main() -> None:
+    global DEST
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run-name", default="persona_free_english_sft_v4_cuda_20261013_v11",
+                        help="New create-only experiment name under the private WRX80 runs directory")
+    args = parser.parse_args()
+    if (not re.fullmatch(r"persona_free_english_sft_v4_cuda_20261013_v[0-9]{2}", args.run_name)
+        or args.run_name.endswith(("_v10", "_v11")) and args.run_name != DEST.name):
+        raise ValueError("run name must be a versioned clean SFT experiment identifier")
+    DEST = R / "runs" / args.run_name
     if DEST.exists() or DEST.is_symlink():
         raise RuntimeError("create-only output root occupied, never resume/replace")
     # Reject without allocating any CUDA memory, checkpoint, or disk before audit.
