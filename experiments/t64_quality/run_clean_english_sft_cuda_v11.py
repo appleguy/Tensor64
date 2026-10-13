@@ -23,7 +23,7 @@ R = Path(r"T:\z-scratch\t64q1")
 REPO = R / "repo"
 CORPUS = R / "data_sft_english_ef128_disjoint_v4"
 MODEL = R / "runs" / "overnight_streamed_group_sections_20261012_v4" / "study80k_G11_2groups3layers2passes_f1792" / "final.pt"
-DEST = R / "runs" / "persona_free_english_sft_v4_cuda_20261013_v10"
+DEST = R / "runs" / "persona_free_english_sft_v4_cuda_20261013_v11"
 MANIFEST_SHA = "a6f3c769fbbad19aa33ee77d3133d603df90b174f5f669a38a2c54a1dc407163"
 TOKENIZER_SHA = "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66"
 MODEL_SHA = "972e0eee7fd2e9eac2cf3ddb4a713c622bb542fbfa9b70973400ab0163406322"
@@ -78,8 +78,17 @@ def data_audit() -> dict:
         checked[name] = digest
     # Locked 48-prompt fixture and post-quarantine manifest remain immutable.
     fixture = REPO / "experiments" / "t64_quality" / "eval_english_facts_128_v1.jsonl"
-    if sha(fixture) != "d13b3b5386e5444fdeba8918d9dfb0121d684ea7eeec1b147d28705dd798fde5":
-        raise RuntimeError("frozen 48-item English/facts eval mutated")
+    # Git on native Windows core.autocrlf=true may materialize a byte-identical
+    # LF-pinned evaluation JSONL as CRLF. Verify only that exact reversible
+    # transformation; reject changed text, lone CR, unexpected line count.
+    fixture_bytes = fixture.read_bytes()
+    if b"\r" in fixture_bytes.replace(b"\r\n", b""):
+        raise RuntimeError("frozen eval has unexpected carriage returns")
+    normalized_fixture = fixture_bytes.replace(b"\r\n", b"\n")
+    if (hashlib.sha256(normalized_fixture).hexdigest() !=
+        "d13b3b5386e5444fdeba8918d9dfb0121d684ea7eeec1b147d28705dd798fde5"
+        or normalized_fixture.count(b"\n") != 48):
+        raise RuntimeError("frozen 48-item English/facts eval content mutated")
     return {"manifest_sha256": MANIFEST_SHA, "tokenizer_sha256": TOKENIZER_SHA,
             "checkpoint_sha256": MODEL_SHA, "verified_files": checked}
 
