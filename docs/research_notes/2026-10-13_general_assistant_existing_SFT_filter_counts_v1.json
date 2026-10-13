@@ -1,0 +1,43 @@
+{
+  "accepted_by_source": {
+    "everyday-conversations": 1968,
+    "explore-instruct-rewrite": 1493,
+    "longalign": 2,
+    "openhermes-50k": 26624,
+    "self-oss-instruct": 46461,
+    "smol-contraints": 34274,
+    "smol-magpie-ultra-short": 255333
+  },
+  "counts": {
+    "accepted_train_records": 366155,
+    "assistant_characters": 1215459459,
+    "assistant_turns": 882818,
+    "assistant_utf8_bytes": 1216156423,
+    "duplicate_exact_train_or_test": 127,
+    "excessive_message": 3563,
+    "invalid_dialogue_boundary": 256,
+    "original_test_records": 24229,
+    "possible_private_identifier": 17542,
+    "raw_train_records": 460341,
+    "refusal_or_AI_disclaimer": 553,
+    "short_assistant": 1661,
+    "system_or_role_persona": 70484,
+    "user_characters": 188602072
+  },
+  "filtered_jsonl_sha256": "af326a261a35135b5125c453abdc9ecef95481c4e72c4757f356c3ea32adfb2e",
+  "locked_Tensor64_eval_disjointness_not_proven": true,
+  "near_duplicate_or_PII_scrub_proven": false,
+  "no_assistant_content_generated": true,
+  "no_original_persona_bin_used": true,
+  "no_persona_examples_generated": true,
+  "raw_training_and_test_shards_immutable": true,
+  "refusal_filter_is_heuristic_not_complete": true,
+  "schema": "t64-preexisting-SFT-refusal-filtered-v1",
+  "separate_preexisting_test_split_never_train": true,
+  "source_manifest_path": "T:\\z-scratch\\t64q1\\external_assistant_filtered_20261013_v1\\source_manifest_v2.json",
+  "source_manifest_sha256": "947f69f88c6c56a4efa461551ce9938c34df970f5a44c17a3b8cffbce98532d0",
+  "source_repository": "HuggingFaceTB/smol-smoltalk",
+  "source_revision": "f73fe857d519ff6ac5af2ea67c4d3834da7b8bcc",
+  "source_snapshot_receipt_sha256": "b654ed43b394843b5969e8f66a5cb6bdfd71d9177687745d15e1db2f089aa4f0",
+  "train_jsonl": "T:\\z-scratch\\t64q1\\external_assistant_filtered_20261013_v1\\dialogue.jsonl"
+}
