@@ -195,7 +195,7 @@ def export(checkpoint:Path,receipt_path:Path,output_dir:Path)->dict:
            "tied_embedding_head_int4_fp16tile.bin":head,
            "norms_and_step_embeddings_fp32_be.bin":aux}
     hashes={name:hashlib.sha256(data).hexdigest() for name,data in files.items()}
-    manifest=dict(schema="t64-private-trained-G3-2x2x3-physical-INT4-b1q14-group-pack-v1",
+    manifest=dict(schema="t64-private-trained-G3-2x2x3-INT4-FP16tile-group-pack-v2",
       source_checkpoint_sha256=EXPECTED_CK_SHA,source_receipt_sha256=sha(receipt_path),
       tokenizer_sha256=EXPECTED_TOKENIZER_SHA,
       source_model="historical-80k-G3-655360000-token-study",
