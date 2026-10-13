@@ -6,7 +6,7 @@ import unittest
 
 from experiments.t64_quality.eval_english_facts_checkpoint_v2 import (
     G11_LEGACY_SHA, EXPECTED_EVAL_SHA, EXPECTED_TOK_SHA,
-    framing, prompt_token_ids, read_locked_fixture,
+    framing, prompt_token_ids, read_locked_fixture, checkpoint_format,
 )
 
 
@@ -30,6 +30,20 @@ class EnglishFactsBPEEvaluationTests(unittest.TestCase):
                          "972e0eee7fd2e9eac2cf3ddb4a713c622bb542fbfa9b70973400ab0163406322")
         self.assertEqual(len(EXPECTED_EVAL_SHA), 64)
         self.assertEqual(len(EXPECTED_TOK_SHA), 64)
+
+    def test_historical_sft_checkpoint_provenance_fail_closed(self):
+        self.assertEqual(checkpoint_format({"arch": "t64cs_hybrid"}), "t64cs_hybrid_pretraining")
+        self.assertEqual(
+            checkpoint_format({"base_checkpoint_sha256": G11_LEGACY_SHA,
+                               "steps": 2000, "supervised_tokens_seen": 20000}),
+            "historical_mixed_G11_initialized_v8_assistant_SFT")
+        for checkpoint in (
+            {"steps": 2000, "supervised_tokens_seen": 20000},
+            {"base_checkpoint_sha256": G11_LEGACY_SHA, "steps": 48, "supervised_tokens_seen": 20000},
+            {"arch": "unknown"},
+        ):
+            with self.assertRaises(RuntimeError):
+                checkpoint_format(checkpoint)
 
     def test_prompt_format_excludes_bos_and_spurious_tokens(self):
         stub = StubTokenizer()

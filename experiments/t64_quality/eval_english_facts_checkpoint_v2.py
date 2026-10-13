@@ -85,12 +85,25 @@ def validate_mode(args, checkpoint: Path) -> None:
         raise RuntimeError("Device must be cpu or cuda")
 
 
+def checkpoint_format(ck: dict) -> str:
+    """Only explicit Tensor64 production or verified historical v8 SFT shape."""
+    if ck.get("arch") == "t64cs_hybrid":
+        return "t64cs_hybrid_pretraining"
+    if (ck.get("arch") is None
+            and ck.get("base_checkpoint_sha256") == G11_LEGACY_SHA
+            and ck.get("steps") == 2000
+            and ck.get("supervised_tokens_seen", 0) > 0):
+        return "historical_mixed_G11_initialized_v8_assistant_SFT"
+    raise RuntimeError("Unknown checkpoint provenance; refuse to infer model family")
+
+
 def strict_checkpoint_model(checkpoint: Path, device):
     import torch
     from experiments.t64_quality.t64cs_hybrid import build_model
     ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    if ck.get("arch") != "t64cs_hybrid" or "model_state_dict" not in ck or "arch_config" not in ck:
-        raise RuntimeError("Expected Tensor64 CS Hybrid model-only checkpoint")
+    classification = checkpoint_format(ck)
+    if "model_state_dict" not in ck or "arch_config" not in ck:
+        raise RuntimeError("Missing Tensor64 CS Hybrid checkpoint weights or geometry")
     config = ck["arch_config"]
     if not isinstance(config, dict) or config.get("vocab_size") != 8192:
         raise RuntimeError("Unexpected checkpoint architecture")
@@ -98,8 +111,11 @@ def strict_checkpoint_model(checkpoint: Path, device):
     model.load_state_dict(ck["model_state_dict"], strict=True)
     model.enable_qat(bool(ck.get("qat_enabled", False)))
     return model.to(device).eval(), {
-        "arch": ck["arch"], "step": ck.get("step"),
+        "arch": "t64cs_hybrid", "checkpoint_class": classification,
+        "step": ck.get("step"), "sft_steps": ck.get("steps"),
         "tokens_seen": ck.get("tokens_seen"),
+        "supervised_tokens_seen": ck.get("supervised_tokens_seen"),
+        "historical_base_checkpoint_sha256": ck.get("base_checkpoint_sha256"),
         "qat_enabled": bool(ck.get("qat_enabled", False)),
         "architecture": config,
         "num_parameters": sum(p.numel() for p in model.parameters()),
