@@ -1,6 +1,7 @@
 """Offline safety and matched QAT contract tests, never launch CUDA."""
 import copy
 import json
+import sys
 import tempfile
 from pathlib import Path
 import unittest
@@ -98,7 +99,10 @@ class MoE32QATCanaryContractTest(unittest.TestCase):
  def test_mac_training_is_unconditionally_forbidden_before_disk_gpu(self):
   class Args: pass
   a=Args();a.stage="canary48";a.dense_promotion_receipt=Path("/nonexistent")
-  with self.assertRaisesRegex(RuntimeError,"Windows"):
+  # Both platforms must fail BEFORE any filesystem/GPU effects. Native
+  # Windows reaches the separately gated dense-promotion receipt instead.
+  pattern = "Windows" if sys.platform != "win32" else "Dense"
+  with self.assertRaisesRegex(RuntimeError,pattern):
    run(a)
  def test_future_long_stages_remain_blocked(self):
   class Args: pass

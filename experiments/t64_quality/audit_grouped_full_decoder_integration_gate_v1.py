@@ -17,10 +17,12 @@ FILES={
  "strict_verifier":"scripts/verify_grouped_stream_physical.py",
 }
 def sha(p):
- h=hashlib.sha256()
- with p.open("rb") as f:
-  for chunk in iter(lambda:f.read(4<<20),b""):h.update(chunk)
- return h.hexdigest()
+ # Compare immutable source *content* across native Windows Git CRLF
+ # checkouts and Mac LF checkouts. No ROM or SRAM data uses this path.
+ data=p.read_bytes()
+ if b"\r" in data.replace(b"\r\n",b""):
+  raise RuntimeError("Unexpected lone CR in source file")
+ return hashlib.sha256(data.replace(b"\r\n",b"\n")).hexdigest()
 def has_macro(s,name,value):
  return re.search(r"^#define\s+"+re.escape(name)+r"\s+"+re.escape(value),s,re.M) is not None
 def audit():
