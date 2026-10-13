@@ -1,0 +1,43 @@
+{
+  "data_modified": false,
+  "external_test_exact_prompt_disjoint": true,
+  "frozen_tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "full_content_license_release_certified": false,
+  "gpu_used": false,
+  "locked_48_question_external_prompt_leak_v4_removed": true,
+  "near_duplicate_semantic_disjoint_proven": false,
+  "programming_dialogue_quarantine": true,
+  "schema": "tensor64-clean-sft-v4-independent-label-doc-sha-audit-v1",
+  "source_binary_hashes_verified": {
+    "train_dialogue.assistant_mask.bin": true,
+    "train_dialogue.bin": true,
+    "train_dialogue.doc_spans.jsonl": true,
+    "val_dialogue.assistant_mask.bin": true,
+    "val_dialogue.bin": true,
+    "val_dialogue.doc_spans.jsonl": true
+  },
+  "source_group_split_verified": true,
+  "source_manifest_sha256": "a6f3c769fbbad19aa33ee77d3133d603df90b174f5f669a38a2c54a1dc407163",
+  "splits": {
+    "train": {
+      "assistant_target_ratio": 0.875493,
+      "assistant_targets": 236750963,
+      "docs": 252888,
+      "max_document_tokens": 8208,
+      "min_document_tokens": 26,
+      "token_positions": 270420253,
+      "user_or_other_masked_positions": 33669290
+    },
+    "val": {
+      "assistant_target_ratio": 0.877394,
+      "assistant_targets": 7368681,
+      "docs": 7797,
+      "max_document_tokens": 2316,
+      "min_document_tokens": 26,
+      "token_positions": 8398370,
+      "user_or_other_masked_positions": 1029689
+    }
+  },
+  "train_val_exact_document_overlap": 0,
+  "valid": true
+}

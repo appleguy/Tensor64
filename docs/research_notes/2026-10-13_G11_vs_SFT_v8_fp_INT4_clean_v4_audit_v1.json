@@ -1,0 +1,29 @@
+{
+  "GPU_used": false,
+  "batch_seed": 2026,
+  "checkpoints": {
+    "historical_G11": {
+      "checkpoint_sha256": "972e0eee7fd2e9eac2cf3ddb4a713c622bb542fbfa9b70973400ab0163406322",
+      "fp_master": 2.995849,
+      "int4_qat": 3.109866,
+      "qat_minus_fp": 0.114017
+    },
+    "persona_free_v8_SFT2000": {
+      "checkpoint_sha256": "14f71b3a26eb7adb78c7f6c0b97ee819c3bfec0017cb9c76518d21c246418c09",
+      "fp_master": 2.432654,
+      "int4_qat": 2.505044,
+      "qat_minus_fp": 0.07239
+    }
+  },
+  "historical_G11_pretraining_persona_share": 0.02,
+  "no_new_persona_training": true,
+  "reviewed_128token_generations_separate": true,
+  "schema": "tensor64-v4-clean-SFT-heldout-matched-fp-vs-QAT-CPU-v1",
+  "source_exact_train_val_doc_disjoint": true,
+  "source_manifest_sha256": "a6f3c769fbbad19aa33ee77d3133d603df90b174f5f669a38a2c54a1dc407163",
+  "source_semantic_near_duplicate_certified": false,
+  "training_performed": false,
+  "validation_assistant_target_tokens": 2036,
+  "validation_docs": 7797,
+  "validation_sampled_context_sequences": 16
+}
