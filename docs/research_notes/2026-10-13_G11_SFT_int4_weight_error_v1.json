@@ -1,0 +1,1068 @@
+{
+  "GPU_used": false,
+  "QAT_loss_penalty_heldout_measured_separately": true,
+  "all_results_weight_matrix_errors_only": true,
+  "code_modules_or_frozen_training_data_modified": false,
+  "no_persona_training_performed": true,
+  "not_a_full_native_N64_activation_or_KV_quantization_model": true,
+  "schema": "t64-historical-G11-INT4-tile-error-by-matrix-v1",
+  "source_checkpoints": {
+    "historical_G11": {
+      "architecture": {
+        "capacity_factor": 1.5,
+        "core_resident": false,
+        "d_model": 512,
+        "engram_after_step": 0,
+        "engram_dim": 256,
+        "engram_slots": 524287,
+        "expert_ffn_hidden": 384,
+        "head_dim": 64,
+        "kv_share_loops": true,
+        "loop_inject": false,
+        "loops": 2,
+        "max_seq_len": 512,
+        "n_groups": 2,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "n_physical_layers": 3,
+        "num_experts": 32,
+        "rms_norm_eps": 1e-06,
+        "rope_base": 10000.0,
+        "route_mode": "per_step",
+        "shared_ffn_hidden": 1792,
+        "top_k": 2,
+        "train_loops_mean": 0.0,
+        "train_loops_min": 0,
+        "use_engram": false,
+        "use_moe": false,
+        "vocab_size": 8192
+      },
+      "checkpoint_sha256": "972e0eee7fd2e9eac2cf3ddb4a713c622bb542fbfa9b70973400ab0163406322",
+      "quantized_categories": {
+        "attention_qkv_or_output": {
+          "RMS_relative_quant_error": 0.168619,
+          "normalized_MSE": 0.028432496,
+          "params": 3932160,
+          "tensors": 24
+        },
+        "shared_dense_ffn": {
+          "RMS_relative_quant_error": 0.165889,
+          "normalized_MSE": 0.027519324,
+          "params": 16515072,
+          "tensors": 18
+        },
+        "tied_input_embedding_and_output_head": {
+          "RMS_relative_quant_error": 0.270742,
+          "normalized_MSE": 0.073301069,
+          "params": 4194304,
+          "tensors": 1
+        }
+      },
+      "quantized_parameter_count": 24641536,
+      "tensors": [
+        {
+          "normalized_quantization_MSE": 0.0733010694,
+          "parameter_count": 4194304,
+          "quant_error_rms": 0.025997496,
+          "shape": [
+            8192,
+            512
+          ],
+          "tensor": "embedding.weight",
+          "weight_rms": 0.096023243
+        },
+        {
+          "normalized_quantization_MSE": 0.0249578792,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.009873482,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.0.attn.q_proj.weight",
+          "weight_rms": 0.062498052
+        },
+        {
+          "normalized_quantization_MSE": 0.0395198587,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.017011031,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.0.attn.k_proj.weight",
+          "weight_rms": 0.085570277
+        },
+        {
+          "normalized_quantization_MSE": 0.0294945744,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.005266944,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.0.attn.v_proj.weight",
+          "weight_rms": 0.030668153
+        },
+        {
+          "normalized_quantization_MSE": 0.0313859627,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.004677667,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.0.attn.o_proj.weight",
+          "weight_rms": 0.026403504
+        },
+        {
+          "normalized_quantization_MSE": 0.0244153198,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005823113,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.0.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.037266963
+        },
+        {
+          "normalized_quantization_MSE": 0.0248146178,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005589273,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.0.shared_ffn.up_proj.weight",
+          "weight_rms": 0.035481463
+        },
+        {
+          "normalized_quantization_MSE": 0.0300762253,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.006260245,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.0.shared_ffn.down_proj.weight",
+          "weight_rms": 0.036097714
+        },
+        {
+          "normalized_quantization_MSE": 0.0256732571,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006664498,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.1.attn.q_proj.weight",
+          "weight_rms": 0.041593641
+        },
+        {
+          "normalized_quantization_MSE": 0.0470878167,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.010487694,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.1.attn.k_proj.weight",
+          "weight_rms": 0.048330995
+        },
+        {
+          "normalized_quantization_MSE": 0.0253950264,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.004910319,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.1.attn.v_proj.weight",
+          "weight_rms": 0.0308131
+        },
+        {
+          "normalized_quantization_MSE": 0.0256689376,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.00523273,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.1.attn.o_proj.weight",
+          "weight_rms": 0.032660614
+        },
+        {
+          "normalized_quantization_MSE": 0.0231521678,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005846922,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.1.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.03842656
+        },
+        {
+          "normalized_quantization_MSE": 0.0225130442,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005315272,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.1.shared_ffn.up_proj.weight",
+          "weight_rms": 0.035424883
+        },
+        {
+          "normalized_quantization_MSE": 0.0287622348,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.006103108,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.1.shared_ffn.down_proj.weight",
+          "weight_rms": 0.035986508
+        },
+        {
+          "normalized_quantization_MSE": 0.027040916,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006349745,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.2.attn.q_proj.weight",
+          "weight_rms": 0.038614068
+        },
+        {
+          "normalized_quantization_MSE": 0.0498973035,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.009756594,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.2.attn.k_proj.weight",
+          "weight_rms": 0.043677695
+        },
+        {
+          "normalized_quantization_MSE": 0.0280544804,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.005350748,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.2.attn.v_proj.weight",
+          "weight_rms": 0.031945774
+        },
+        {
+          "normalized_quantization_MSE": 0.0261180244,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005280131,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.2.attn.o_proj.weight",
+          "weight_rms": 0.032671911
+        },
+        {
+          "normalized_quantization_MSE": 0.0238011767,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005877532,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.2.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.038097439
+        },
+        {
+          "normalized_quantization_MSE": 0.0227118064,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005403396,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.2.shared_ffn.up_proj.weight",
+          "weight_rms": 0.035854279
+        },
+        {
+          "normalized_quantization_MSE": 0.0325342165,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.006561647,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.2.shared_ffn.down_proj.weight",
+          "weight_rms": 0.036378326
+        },
+        {
+          "normalized_quantization_MSE": 0.0249882288,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005695794,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.3.attn.q_proj.weight",
+          "weight_rms": 0.036031848
+        },
+        {
+          "normalized_quantization_MSE": 0.0337110446,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.007037047,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.3.attn.k_proj.weight",
+          "weight_rms": 0.038326956
+        },
+        {
+          "normalized_quantization_MSE": 0.0304825375,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.007552015,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.3.attn.v_proj.weight",
+          "weight_rms": 0.043255096
+        },
+        {
+          "normalized_quantization_MSE": 0.0276651559,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006515418,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.3.attn.o_proj.weight",
+          "weight_rms": 0.039171998
+        },
+        {
+          "normalized_quantization_MSE": 0.0243770535,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005965214,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.3.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.038206336
+        },
+        {
+          "normalized_quantization_MSE": 0.0239048454,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005784201,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.3.shared_ffn.up_proj.weight",
+          "weight_rms": 0.037411094
+        },
+        {
+          "normalized_quantization_MSE": 0.0262024776,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.006070628,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.3.shared_ffn.down_proj.weight",
+          "weight_rms": 0.037502693
+        },
+        {
+          "normalized_quantization_MSE": 0.0242508046,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005809254,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.4.attn.q_proj.weight",
+          "weight_rms": 0.037304163
+        },
+        {
+          "normalized_quantization_MSE": 0.0416005506,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.008461017,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.4.attn.k_proj.weight",
+          "weight_rms": 0.041483272
+        },
+        {
+          "normalized_quantization_MSE": 0.0274563347,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.006786292,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.4.attn.v_proj.weight",
+          "weight_rms": 0.040955407
+        },
+        {
+          "normalized_quantization_MSE": 0.0252644782,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005940529,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.4.attn.o_proj.weight",
+          "weight_rms": 0.037374033
+        },
+        {
+          "normalized_quantization_MSE": 0.0247796773,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005988868,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.4.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.038044942
+        },
+        {
+          "normalized_quantization_MSE": 0.0240757308,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005902798,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.4.shared_ffn.up_proj.weight",
+          "weight_rms": 0.038042421
+        },
+        {
+          "normalized_quantization_MSE": 0.0360982115,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.007302901,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.4.shared_ffn.down_proj.weight",
+          "weight_rms": 0.038437274
+        },
+        {
+          "normalized_quantization_MSE": 0.0236643872,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005535285,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.5.attn.q_proj.weight",
+          "weight_rms": 0.035982583
+        },
+        {
+          "normalized_quantization_MSE": 0.0335982878,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.006914019,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.5.attn.k_proj.weight",
+          "weight_rms": 0.037720029
+        },
+        {
+          "normalized_quantization_MSE": 0.0285432083,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.00766832,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.5.attn.v_proj.weight",
+          "weight_rms": 0.045388811
+        },
+        {
+          "normalized_quantization_MSE": 0.0252941887,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006386608,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.5.attn.o_proj.weight",
+          "weight_rms": 0.04015687
+        },
+        {
+          "normalized_quantization_MSE": 0.0250279907,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005996399,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.5.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.037903345
+        },
+        {
+          "normalized_quantization_MSE": 0.0251720055,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.006142057,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.5.shared_ffn.up_proj.weight",
+          "weight_rms": 0.038712828
+        },
+        {
+          "normalized_quantization_MSE": 0.050216264,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.00883931,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.5.shared_ffn.down_proj.weight",
+          "weight_rms": 0.039445383
+        }
+      ]
+    },
+    "persona_free_v8_SFT2000": {
+      "architecture": {
+        "capacity_factor": 1.5,
+        "core_resident": false,
+        "d_model": 512,
+        "engram_after_step": 0,
+        "engram_dim": 256,
+        "engram_slots": 524287,
+        "expert_ffn_hidden": 384,
+        "head_dim": 64,
+        "kv_share_loops": true,
+        "loop_inject": false,
+        "loops": 2,
+        "max_seq_len": 512,
+        "n_groups": 2,
+        "n_heads": 8,
+        "n_kv_heads": 2,
+        "n_physical_layers": 3,
+        "num_experts": 32,
+        "rms_norm_eps": 1e-06,
+        "rope_base": 10000.0,
+        "route_mode": "per_step",
+        "shared_ffn_hidden": 1792,
+        "top_k": 2,
+        "train_loops_mean": 0.0,
+        "train_loops_min": 0,
+        "use_engram": false,
+        "use_moe": false,
+        "vocab_size": 8192
+      },
+      "checkpoint_sha256": "14f71b3a26eb7adb78c7f6c0b97ee819c3bfec0017cb9c76518d21c246418c09",
+      "quantized_categories": {
+        "attention_qkv_or_output": {
+          "RMS_relative_quant_error": 0.161448,
+          "normalized_MSE": 0.026065558,
+          "params": 3932160,
+          "tensors": 24
+        },
+        "shared_dense_ffn": {
+          "RMS_relative_quant_error": 0.156496,
+          "normalized_MSE": 0.024490888,
+          "params": 16515072,
+          "tensors": 18
+        },
+        "tied_input_embedding_and_output_head": {
+          "RMS_relative_quant_error": 0.25753,
+          "normalized_MSE": 0.066321878,
+          "params": 4194304,
+          "tensors": 1
+        }
+      },
+      "quantized_parameter_count": 24641536,
+      "tensors": [
+        {
+          "normalized_quantization_MSE": 0.0663218783,
+          "parameter_count": 4194304,
+          "quant_error_rms": 0.02483327,
+          "shape": [
+            8192,
+            512
+          ],
+          "tensor": "embedding.weight",
+          "weight_rms": 0.096428521
+        },
+        {
+          "normalized_quantization_MSE": 0.0246216444,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.009811559,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.0.attn.q_proj.weight",
+          "weight_rms": 0.062528715
+        },
+        {
+          "normalized_quantization_MSE": 0.0387846283,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.016868119,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.0.attn.k_proj.weight",
+          "weight_rms": 0.085651866
+        },
+        {
+          "normalized_quantization_MSE": 0.0239669889,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.004741443,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.0.attn.v_proj.weight",
+          "weight_rms": 0.030626952
+        },
+        {
+          "normalized_quantization_MSE": 0.0276654082,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.004397271,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.0.attn.o_proj.weight",
+          "weight_rms": 0.026437154
+        },
+        {
+          "normalized_quantization_MSE": 0.0218334773,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005519342,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.0.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.037353029
+        },
+        {
+          "normalized_quantization_MSE": 0.0221425811,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.00529175,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.0.shared_ffn.up_proj.weight",
+          "weight_rms": 0.035561921
+        },
+        {
+          "normalized_quantization_MSE": 0.0266955468,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005910861,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.0.shared_ffn.down_proj.weight",
+          "weight_rms": 0.036176898
+        },
+        {
+          "normalized_quantization_MSE": 0.0244012036,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006499998,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.1.attn.q_proj.weight",
+          "weight_rms": 0.041610944
+        },
+        {
+          "normalized_quantization_MSE": 0.0450899456,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.010246361,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.1.attn.k_proj.weight",
+          "weight_rms": 0.048253609
+        },
+        {
+          "normalized_quantization_MSE": 0.0216754452,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.004518084,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.1.attn.v_proj.weight",
+          "weight_rms": 0.03068812
+        },
+        {
+          "normalized_quantization_MSE": 0.0222375583,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.004868088,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.1.attn.o_proj.weight",
+          "weight_rms": 0.032644862
+        },
+        {
+          "normalized_quantization_MSE": 0.0209383418,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005572555,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.1.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.03851086
+        },
+        {
+          "normalized_quantization_MSE": 0.0204095496,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005074699,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.1.shared_ffn.up_proj.weight",
+          "weight_rms": 0.035521684
+        },
+        {
+          "normalized_quantization_MSE": 0.0258135249,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005796643,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.1.shared_ffn.down_proj.weight",
+          "weight_rms": 0.036078866
+        },
+        {
+          "normalized_quantization_MSE": 0.0249419941,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006103659,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.2.attn.q_proj.weight",
+          "weight_rms": 0.038647793
+        },
+        {
+          "normalized_quantization_MSE": 0.0456934344,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.009335687,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.2.attn.k_proj.weight",
+          "weight_rms": 0.043673637
+        },
+        {
+          "normalized_quantization_MSE": 0.0229349727,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.00483168,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.2.attn.v_proj.weight",
+          "weight_rms": 0.031904289
+        },
+        {
+          "normalized_quantization_MSE": 0.0222832535,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.004878486,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.2.attn.o_proj.weight",
+          "weight_rms": 0.032681031
+        },
+        {
+          "normalized_quantization_MSE": 0.0212714769,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005564335,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.2.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.038151751
+        },
+        {
+          "normalized_quantization_MSE": 0.0204117461,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005133398,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.2.shared_ffn.up_proj.weight",
+          "weight_rms": 0.035930633
+        },
+        {
+          "normalized_quantization_MSE": 0.0292306318,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.006232496,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.2.shared_ffn.down_proj.weight",
+          "weight_rms": 0.036453806
+        },
+        {
+          "normalized_quantization_MSE": 0.0227179711,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005433772,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.3.attn.q_proj.weight",
+          "weight_rms": 0.036050947
+        },
+        {
+          "normalized_quantization_MSE": 0.0293498228,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.006567946,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.3.attn.k_proj.weight",
+          "weight_rms": 0.038337767
+        },
+        {
+          "normalized_quantization_MSE": 0.0258293786,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.006991142,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.3.attn.v_proj.weight",
+          "weight_rms": 0.043500188
+        },
+        {
+          "normalized_quantization_MSE": 0.0240909859,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006103688,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.3.attn.o_proj.weight",
+          "weight_rms": 0.039324663
+        },
+        {
+          "normalized_quantization_MSE": 0.0212925083,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005578039,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.3.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.038226814
+        },
+        {
+          "normalized_quantization_MSE": 0.0211637199,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005449941,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.3.shared_ffn.up_proj.weight",
+          "weight_rms": 0.037462414
+        },
+        {
+          "normalized_quantization_MSE": 0.0228329151,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005675409,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.3.shared_ffn.down_proj.weight",
+          "weight_rms": 0.037559215
+        },
+        {
+          "normalized_quantization_MSE": 0.0223717679,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005566607,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.4.attn.q_proj.weight",
+          "weight_rms": 0.037216918
+        },
+        {
+          "normalized_quantization_MSE": 0.0379176128,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.008030922,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.4.attn.k_proj.weight",
+          "weight_rms": 0.041242494
+        },
+        {
+          "normalized_quantization_MSE": 0.0229129364,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.006228462,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.4.attn.v_proj.weight",
+          "weight_rms": 0.041147215
+        },
+        {
+          "normalized_quantization_MSE": 0.0222356859,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005590068,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.4.attn.o_proj.weight",
+          "weight_rms": 0.037487963
+        },
+        {
+          "normalized_quantization_MSE": 0.0215895652,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005589445,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.4.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.038040545
+        },
+        {
+          "normalized_quantization_MSE": 0.0212781595,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005554508,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.4.shared_ffn.up_proj.weight",
+          "weight_rms": 0.038078388
+        },
+        {
+          "normalized_quantization_MSE": 0.0320690944,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.006890969,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.4.shared_ffn.down_proj.weight",
+          "weight_rms": 0.03848017
+        },
+        {
+          "normalized_quantization_MSE": 0.0215614243,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.005279287,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.5.attn.q_proj.weight",
+          "weight_rms": 0.03595312
+        },
+        {
+          "normalized_quantization_MSE": 0.0297035012,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.006480087,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.5.attn.k_proj.weight",
+          "weight_rms": 0.03759906
+        },
+        {
+          "normalized_quantization_MSE": 0.0242621307,
+          "parameter_count": 65536,
+          "quant_error_rms": 0.007105841,
+          "shape": [
+            128,
+            512
+          ],
+          "tensor": "blocks.5.attn.v_proj.weight",
+          "weight_rms": 0.045619551
+        },
+        {
+          "normalized_quantization_MSE": 0.0225853183,
+          "parameter_count": 262144,
+          "quant_error_rms": 0.006058116,
+          "shape": [
+            512,
+            512
+          ],
+          "tensor": "blocks.5.attn.o_proj.weight",
+          "weight_rms": 0.040311083
+        },
+        {
+          "normalized_quantization_MSE": 0.0218708635,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005606559,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.5.shared_ffn.gate_proj.weight",
+          "weight_rms": 0.037910841
+        },
+        {
+          "normalized_quantization_MSE": 0.0222587431,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.005781393,
+          "shape": [
+            1792,
+            512
+          ],
+          "tensor": "blocks.5.shared_ffn.up_proj.weight",
+          "weight_rms": 0.038750937
+        },
+        {
+          "normalized_quantization_MSE": 0.0453845576,
+          "parameter_count": 917504,
+          "quant_error_rms": 0.008412166,
+          "shape": [
+            512,
+            1792
+          ],
+          "tensor": "blocks.5.shared_ffn.down_proj.weight",
+          "weight_rms": 0.039486966
+        }
+      ]
+    }
+  },
+  "training_performed": false
+}

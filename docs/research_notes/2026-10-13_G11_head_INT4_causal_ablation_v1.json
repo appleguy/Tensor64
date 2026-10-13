@@ -1,0 +1,40 @@
+{
+  "CPU_readonly": true,
+  "GPU_used": false,
+  "KV_INT8_and_activation_INT16_not_simulated": true,
+  "assistant_target_tokens": 3919,
+  "contexts": 32,
+  "exact_document_disjoint_v4": true,
+  "head_includes_tied_input_embedding_and_output_projection": true,
+  "results": {
+    "historical_G11": {
+      "checkpoint_sha256": "972e0eee7fd2e9eac2cf3ddb4a713c622bb542fbfa9b70973400ab0163406322",
+      "scores": {
+        "all_FP": 3.016332,
+        "all_INT4": 3.135311,
+        "core_INT4_alone_minus_FP": 0.081783,
+        "full_INT4_minus_FP": 0.118979,
+        "head_FP_core_INT4": 3.098115,
+        "head_INT4_core_FP": 3.052237,
+        "tied_head_INT4_alone_minus_FP": 0.035905
+      }
+    },
+    "persona_free_SFT2000": {
+      "checkpoint_sha256": "14f71b3a26eb7adb78c7f6c0b97ee819c3bfec0017cb9c76518d21c246418c09",
+      "scores": {
+        "all_FP": 2.446471,
+        "all_INT4": 2.494322,
+        "core_INT4_alone_minus_FP": 0.047176,
+        "full_INT4_minus_FP": 0.047851,
+        "head_FP_core_INT4": 2.493647,
+        "head_INT4_core_FP": 2.478406,
+        "tied_head_INT4_alone_minus_FP": 0.031935
+      }
+    }
+  },
+  "same_validation_batches": true,
+  "schema": "t64-head-core-INT4-frozen-checkpoint-causal-ablation-v1",
+  "semantic_near_duplicate_clearance": false,
+  "training_performed": false,
+  "validation_seed": 2026
+}
