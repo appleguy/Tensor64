@@ -1,0 +1,55 @@
+{
+  "schema": "t64-wrx80-moe32-refined-excluded-source-actual-native-win-cpu-smoke-v1",
+  "date": "2026-10-13",
+  "host": "WRX80 native Windows",
+  "training_performed": false,
+  "GPU_used": false,
+  "source_binary_modified": false,
+  "source_manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
+  "locked_compiled_48_prompt_audit_sha256": "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063",
+  "frozen_tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "pinned_exclusions_verified": true,
+  "source_disjoint_train_validation_groups_verified": true,
+  "semantic_near_duplicate_clearance_verified": false,
+  "assistant_or_persona_training_created": false,
+  "sample_size_sequences_each_split": 8,
+  "sample_seq_len": 128,
+  "splits": {
+    "train": {
+      "general": {
+        "documents_excluded": 5,
+        "eligible_start_positions_removed": 11036,
+        "remaining_documents": 833454,
+        "remaining_eligible_starts": 1018931293
+      },
+      "reasoning": {
+        "documents_excluded": 3,
+        "eligible_start_positions_removed": 6604,
+        "remaining_documents": 121851,
+        "remaining_eligible_starts": 200324955
+      },
+      "supervised_targets_in_fixed_CPU_sample": 1008
+    },
+    "val": {
+      "general": {
+        "documents_excluded": 0,
+        "eligible_start_positions_removed": 0,
+        "remaining_documents": 24991,
+        "remaining_eligible_starts": 30395600
+      },
+      "reasoning": {
+        "documents_excluded": 1,
+        "eligible_start_positions_removed": 1455,
+        "remaining_documents": 3912,
+        "remaining_eligible_starts": 6003391
+      },
+      "supervised_targets_in_fixed_CPU_sample": 876
+    }
+  },
+  "total_excluded_whole_docs": 9,
+  "total_removed_eligible_train_start_positions": 17640,
+  "total_removed_eligible_val_start_positions": 1455,
+  "exact_locked_48_question_hits_left_in_eligible_documents": 0,
+  "verification_note": "Used pinned_exclusion_groups() then build_eval_disjoint_sampler() on real E: English/facts refined corpus, train+val, native Windows CPU. Full source binaries were not rewritten. The zero remaining hits claim is bounded to patterns in the pinned exact-token scan and documents selected by the virtual view.",
+  "CUDA_training_admission_met": false
+}

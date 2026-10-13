@@ -32,6 +32,10 @@ Same expert-size pair differs **only in QAT onset**. Every 8 steps the runner ca
 
 Additional **fail-closed launch blockers**: (1) successful review of both dense conservative/refined canaries on *all 48 frozen 128-token outputs*, not merely loss, and (2) a SHA-pinned independent four-family train+val exact BPE-subsequence audit of the **refined** corpus against all 48 frozen prompts, proving that **exactly nine entire affected documents are excluded from both training and validation sampler views**. This shares the new dense v3 *virtual complete-document exclusion* mechanism without copying or changing the original binaries. Unrecognized/incomplete audit, changed source SHA, missing excluded document, or any unfiltered sampler fails closed. Semantic near-duplicate clearance remains a separate uncertainty. Tests verify missing, wrong-count or mis-scoped exclusions are rejected and no Mac training is possible. The dense training code/recipe are untouched.
 
+### Native Windows filtered source admission: verified
+
+After the independent data lane introduced the SHA-pinned nine-document virtual exclusion, the MoE source was exercised on native WRX80 **CPU** without training: 5 train/general, 3 train/reasoning, 1 validation/reasoning entire documents banned before any sample could be drawn. The immutable source remained untouched. This removed 11,036+6,604=**17,640** eligible train starts and 1,455 heldout starts. Actual deterministic 8×128 masked batches succeeded with 1,008 supervised training and 876 validation targets. Source, external 48-question compiled audit, tokenizer and exact document indices were pinned. Numeric receipt: `docs/research_notes/2026-10-13_moe32_refined_filtered_source_real_Windows_smoke_v1.json`. This is not proof of semantic near-duplicate freedom or an actual CUDA canary.
+
 ## Real N64 evidence and missing full Ultra integration
 
 Added read-only source/arch gate `experiments/t64_quality/audit_grouped_full_decoder_integration_gate_v1.py`, numerical report `docs/research_notes/2026-10-13_grouped_256KV_actual_decoder_admission_v1.json`, and its tests.
