@@ -113,7 +113,7 @@ def competing_trainers() -> list[str]:
     # free-memory threshold remains mandatory even if no CUDA PID is shown.
     command = ("Get-CimInstance Win32_Process | Where-Object {"
                "$_.CommandLine -match 'train_t64cs\\.py|train_existing_assistant_sft_v2\\.py|torchrun|"
-               "train_collision_aware_engram_lm_pilot\\.py' } | "
+               "train_collision_aware_engram_lm_pilot\\.py|train_english_facts_matched_v1\\.py' } | "
                "Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress")
     p = subprocess.run(["powershell", "-NoProfile", "-Command", command],
                        capture_output=True, text=True, check=True, timeout=20)

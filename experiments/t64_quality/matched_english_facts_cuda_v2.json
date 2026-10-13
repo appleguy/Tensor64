@@ -1,0 +1,125 @@
+{
+  "schema": "t64-english-facts-matched-wrx-cuda-recipe-v2",
+  "purpose": "Data-only, no programming, no authored persona; same G11-type model freshly initialized for matched A/B",
+  "baseline_arch_source": "G11 native-Windows run_meta.json from overnight_streamed_group_sections_20261012_v4, 24,654,336 parameters",
+  "model": {
+    "vocab_size": 8192,
+    "d_model": 512,
+    "n_heads": 8,
+    "n_kv_heads": 2,
+    "head_dim": 64,
+    "max_seq_len": 512,
+    "rope_base": 10000,
+    "rms_norm_eps": 0.000001,
+    "n_physical_layers": 3,
+    "loops": 2,
+    "shared_ffn_hidden": 1792,
+    "num_experts": 32,
+    "expert_ffn_hidden": 384,
+    "top_k": 2,
+    "capacity_factor": 1.5,
+    "engram_slots": 524287,
+    "engram_dim": 256,
+    "engram_after_step": 0,
+    "use_moe": false,
+    "use_engram": false,
+    "core_resident": false,
+    "n_groups": 2,
+    "route_mode": "per_step",
+    "kv_share_loops": true,
+    "train_loops_min": 0,
+    "train_loops_mean": 0,
+    "loop_inject": false,
+    "loops_per_group": null
+  },
+  "experiment": {
+    "seq_len": 256,
+    "batch_size": 16,
+    "grad_accum": 2,
+    "effective_tokens_per_step": 8192,
+    "seed": 1996,
+    "mixture": {
+      "general": 0.92,
+      "reasoning": 0.08
+    },
+    "optimizer": "AdamW",
+    "lr": 0.0006,
+    "min_lr_frac": 0.1,
+    "weight_decay": 0.1,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "eps": 1e-8,
+    "grad_clip": 1,
+    "aux_coef": 0.01,
+    "torch_tf32": true,
+    "precision": "bf16_autocast",
+    "qat": "int4_fake_quantized_t64cs_hybrid",
+    "qat_start_frac": 0.75,
+    "val_sequences_per_family": 32,
+    "validation_seed_offset": 100001
+  },
+  "stages": {
+    "canary48": {
+      "steps": 48,
+      "warmup": 8,
+      "ckpt_interval": 16,
+      "log_interval": 8,
+      "val_interval": 24,
+      "run_status": "prepared_no_cuda_launch"
+    },
+    "pilot2000": {
+      "steps": 2000,
+      "warmup": 100,
+      "ckpt_interval": 500,
+      "log_interval": 50,
+      "val_interval": 500,
+      "run_status": "requires_canary_quality_promotion"
+    },
+    "study20000": {
+      "steps": 20000,
+      "warmup": 500,
+      "ckpt_interval": 2000,
+      "log_interval": 100,
+      "val_interval": 1000,
+      "run_status": "requires_pilot_quality_promotion"
+    },
+    "extended80000": {
+      "steps": 80000,
+      "warmup": 2000,
+      "ckpt_interval": 10000,
+      "log_interval": 500,
+      "val_interval": 2000,
+      "run_status": "requires_study_quality_promotion"
+    }
+  },
+  "arms": {
+    "conservative": {
+      "data_dir": "english_facts_conservative_v1",
+      "manifest_sha256": "3eba0e040a7dda108983bba79c18dd0fa8ddf84a9367d75be188c4d63001036b"
+    },
+    "refined": {
+      "data_dir": "english_facts_refined_v2",
+      "manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce"
+    }
+  },
+  "fixture": {
+    "locked_file": "experiments/t64_quality/eval_english_facts_128_v1.jsonl",
+    "sha256": "d13b3b5386e5444fdeba8918d9dfb0121d684ea7eeec1b147d28705dd798fde5",
+    "max_new_tokens": 128,
+    "allow_automated_factual_grading": false
+  },
+  "constraints": {
+    "native_windows_cuda_only": true,
+    "independent_runs_not_resuming_prior_stage": true,
+    "output_create_only": true,
+    "no_persona_training": true,
+    "no_code_training": true,
+    "never_kill_inference": true,
+    "min_gpu_free_mib": 16384,
+    "min_e_free_gib": 40,
+    "output_reservation_gib": 8,
+    "output_min_spare_gib": 5
+  }
+}
