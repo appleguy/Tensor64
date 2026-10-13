@@ -6,6 +6,10 @@
 
 The current program is **not** primarily a Falcon-H1-90M optimization effort. Falcon remains a valuable calibrated workload, correctness oracle, and source of reusable runtime/kernels, but additional Falcon-specific latency optimization is **paused unless the user explicitly reactivates it**.
 
+## Mandatory N64 research skills for hardware and architecture audits
+
+When auditing PI/RDRAM/RSP/SummerCart64 performance, model co-design, memory systems or physical measurements, explicitly **load and follow** `.agents/skills/n64-reference-research/SKILL.md`, `.agents/skills/codesign-provenance/SKILL.md`, and `.agents/skills/physical-evidence/SKILL.md`. The local expanded source-of-truth research corpus is `/Volumes/NVM/n64-research` (not the smaller historical Tensor64 index). Read its `AGENTS.md`, `n64-reference/RESEARCH_MAP.md`, `skills/README.md`, and `skills/n64-corpus-navigation/SKILL.md` before trusting secondary summaries. Select and read only the pertinent specialized skills in `/Volumes/NVM/n64-research/skills/`, especially `n64-pi-dma-analysis`, `n64-rdram-and-ri`, `n64-cache-and-dma-coherency`, `n64-rsp-and-sp-dma`, `n64-summercart64`, `n64-physical-measurement`, `n64-cartridge-streaming-engram`, and `tensor64-codesign` for this red-team work. Record primary-source locators and distinguish physical-console measurements, simulations, emulator behavior, and projected performance. Do not upload, publish or copy private/restricted source files into this repository. These instructions apply immediately to any in-progress audit that reads AGENTS.md, without restarting inference or the agent.
+
 The highest-priority work is now:
 
 1. collect high-quality physical telemetry for CPU, RSP, PI, SP DMA, RDRAM/RI, caches, synchronization, contention, alignment, queueing, and overlap;
