@@ -5,6 +5,8 @@
       "data_dir": "english_facts_refined_v2",
       "expected_params": 34417152,
       "expert_ffn_hidden": 128,
+      "locked_eval_audit_filename": "english_facts_compiled_refined_v2_48prompt_subsequence_20261013_v1.json",
+      "locked_eval_audit_sha256": "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063",
       "manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
       "qat_start_frac": 0.75
     },
@@ -12,6 +14,8 @@
       "data_dir": "english_facts_refined_v2",
       "expected_params": 34417152,
       "expert_ffn_hidden": 128,
+      "locked_eval_audit_filename": "english_facts_compiled_refined_v2_48prompt_subsequence_20261013_v1.json",
+      "locked_eval_audit_sha256": "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063",
       "manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
       "qat_start_frac": 0.5
     },
@@ -19,6 +23,8 @@
       "data_dir": "english_facts_refined_v2",
       "expected_params": 59582976,
       "expert_ffn_hidden": 256,
+      "locked_eval_audit_filename": "english_facts_compiled_refined_v2_48prompt_subsequence_20261013_v1.json",
+      "locked_eval_audit_sha256": "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063",
       "manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
       "qat_start_frac": 0.75
     },
@@ -26,6 +32,8 @@
       "data_dir": "english_facts_refined_v2",
       "expected_params": 59582976,
       "expert_ffn_hidden": 256,
+      "locked_eval_audit_filename": "english_facts_compiled_refined_v2_48prompt_subsequence_20261013_v1.json",
+      "locked_eval_audit_sha256": "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063",
       "manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
       "qat_start_frac": 0.5
     }
@@ -34,8 +42,10 @@
   "constraints": {
     "QAT_frac_is_fraction_of_total_steps_before_quantization": true,
     "all_canaries_create_only": true,
+    "expected_excluded_eval_doc_count": 9,
     "independent_runs_not_resuming_prior_stage": true,
     "lock_dense_baseline_promotion_first": true,
+    "mandatory_48prompt_compiled_eval_doc_exclusions": true,
     "min_e_free_gib": 40,
     "min_gpu_free_mib": 16384,
     "native_windows_cuda_only": true,
@@ -43,10 +53,12 @@
     "no_any_automatic_long_study": true,
     "no_code_training": true,
     "no_persona_training": true,
+    "no_unfiltered_v2_sampler_fallback": true,
     "output_create_only": true,
     "output_min_spare_gib": 5,
     "output_reservation_gib": 8,
     "same_source_and_initial_seed_per_arch_within_qat_pair": true,
+    "sha_pinned_refined_audit_source": true,
     "trained_router_load_telemetry": true
   },
   "experiment": {

@@ -70,6 +70,14 @@ def load_recipe(path: Path = RECIPE) -> dict:
             raise ValueError("Unexpected expert/QAT/source experiment variation")
     if p["batch_size"] * p["seq_len"] * p["grad_accum"] != 8192:
         raise ValueError("Sparse candidate token budget differs")
+    if (not r["constraints"].get("mandatory_48prompt_compiled_eval_doc_exclusions")
+        or not r["constraints"].get("no_unfiltered_v2_sampler_fallback")
+        or r["constraints"].get("expected_excluded_eval_doc_count") != 9):
+        raise ValueError("MoE sparse training cannot sample raw locked-prompt documents")
+    if any(v.get("locked_eval_audit_sha256") !=
+         "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063"
+         for v in r["arms"].values()):
+        raise ValueError("Four MoE arms require same refined exact-token audit")
     return r
 
 
@@ -109,42 +117,31 @@ def verify_dense_promotion(path: Path) -> dict:
 
 
 def verify_refined_locked_prompt_scan(path: Path) -> dict:
-    """Only admit full exact 48-prompt scan on *both* train/val source families.
+    """Require the exact audited nine forbidden documents, then remove them.
 
-    This does not certify paraphrase or semantic disjointness. A positive match
-    requires new source cleaning, not bypassing the scan gate.
+    The immutable parent binary may contain frozen prompts, but no eligible
+    sample in train or heldout validation can include their whole documents.
     """
-    if not path.is_file() or path.is_symlink():
-        raise RuntimeError("Independent refined compiled-prompt scan missing")
-    j = json.loads(path.read_text(encoding="utf-8"))
-    expected_types = {("train", "general"), ("train", "reasoning"),
-                      ("val", "general"), ("val", "reasoning")}
-    targets = j.get("scan_targets", [])
-    coverage = {(t.get("split"), t.get("family")) for t in targets}
-    if (j.get("schema") != "t64-compiled-english-facts-eval-exact-subsequence-audit-v1"
-        or j.get("corpus_type") != "refined_v2"
-        or j.get("corpus_manifest_sha256") !=
-             "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce"
-        or j.get("tokenizer_sha256") !=
-             "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66"
-        or j.get("eval_fixture_sha256") !=
-             "d13b3b5386e5444fdeba8918d9dfb0121d684ea7eeec1b147d28705dd798fde5"
-        or j.get("prompt_count") != 48
-        or j.get("unique_encoded_variants", 0) < 48
-        or len(targets) != 4 or coverage != expected_types
-        or any(t.get("exact_hit_count") != 0 or t.get("positions_checked",0)<=0
-               or t.get("patterns_checked",0)<=0 for t in targets)
-        or j.get("total_exact_hits") != 0 or j.get("exact_hits") != []
-        or j.get("result") != "NO_EXACT_TOKEN_SUBSEQUENCE_MATCHES"):
-        raise RuntimeError("Refined English corpus has missing or positive locked evaluation prompt evidence")
-    return j
-
+    from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import pinned_exclusion_groups
+    groups = pinned_exclusion_groups(
+        path, "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063",
+        "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
+    )
+    family_keys = {"general", "reasoning"}
+    if set(groups) != {"train", "val"} or any(set(groups[sp]) != family_keys for sp in ("train", "val")):
+        raise RuntimeError("Locked evaluation exclusions missing a source family/split")
+    n = sum(len(groups[sp][family]) for sp in ("train", "val") for family in family_keys)
+    if (n != 9 or groups["val"]["general"] or len(groups["val"]["reasoning"]) != 1):
+        raise RuntimeError("Expected nine whole banned prompt documents including one reasoning validation")
+    return groups
 
 def source_code_receipts() -> dict[str, str]:
     paths = {
         "t64cs_hybrid.py": (REPO / "experiments/t64_quality/t64cs_hybrid.py", MODEL_MODULE_HASH),
         "model.py": (REPO / "experiments/t64_quality/model.py", BASE_MODEL_HASH),
         "document_masked_sampler_v2.py": (REPO / "experiments/t64_quality/document_masked_sampler_v2.py", SAMPLER_HASH),
+        "locked_eval_exclusion_sampler_v1.py": (REPO / "experiments/t64_quality/locked_eval_exclusion_sampler_v1.py",
+                                                 "faebbb79720d0d8d88cb0ac7697689d0ecb8a98ac5fffc3d045edc0d95fcd404"),
     }
     result = {}
     for name, (path, expected) in paths.items():
@@ -247,7 +244,7 @@ def run(args) -> None:
     if args.stage != "canary48":
         raise RuntimeError("MoE long stages blocked pending human-reviewed canary and expert telemetry")
     verify_dense_promotion(args.dense_promotion_receipt)
-    verify_refined_locked_prompt_scan(args.refined_eval_scan)
+    exclusions = verify_refined_locked_prompt_scan(args.refined_eval_scan)
     if not args.recipe.is_file() or args.recipe.is_symlink():
         raise RuntimeError("Missing pinned matching recipe")
     r = load_recipe(args.recipe)
@@ -295,7 +292,7 @@ def run(args) -> None:
     import torch.nn.functional as F
     from contextlib import nullcontext
     from experiments.t64_quality.moe_router_observer_v1 import RouterObserverV1
-    from experiments.t64_quality.document_masked_sampler_v2 import DocumentMaskedSamplerV2
+    from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
     from experiments.t64_quality.t64cs_hybrid import (
         T64CSConfig, T64CSHybrid, bf16_autocast,
     )
@@ -318,16 +315,20 @@ def run(args) -> None:
         model.parameters(), lr=exp["lr"], betas=tuple(exp["betas"]), eps=exp["eps"],
         weight_decay=exp["weight_decay"], fused=True,
     )
-    train = DocumentMaskedSamplerV2(source, "train", exp["seq_len"], exp["mixture"],
-                                    eos_token_id=eos_token_id,
-                                    vocab_size=8192, seed=seed)
-    # Independently seeded validation; no validation on training spans.
-    validation = {
-        fam: DocumentMaskedSamplerV2(source, "val", exp["seq_len"], {fam: 1.0},
-                                    eos_token_id=eos_token_id,
-                                    vocab_size=8192, seed=seed + exp["validation_seed_offset"] + i)
-        for i, fam in enumerate(exp["mixture"])
-    }
+    train, filtered_train_stats = build_eval_disjoint_sampler(
+        source, "train", exp["seq_len"], exp["mixture"],
+        eos_token_id=eos_token_id, vocab_size=8192, seed=seed, exclusions=exclusions)
+    # All excluded documents also forbidden in source-disjoint heldout batches.
+    validation = {}
+    filtered_val_stats = {}
+    for i, fam in enumerate(exp["mixture"]):
+        sampler, info = build_eval_disjoint_sampler(
+            source, "val", exp["seq_len"], {fam: 1.0},
+            eos_token_id=eos_token_id, vocab_size=8192,
+            seed=seed + exp["validation_seed_offset"] + i,
+            exclusions=exclusions)
+        validation[fam] = sampler
+        filtered_val_stats[fam] = info[fam]
     # No writable run directory exists until imports, model geometry, and
     # both train/validation document samplers are successfully initialized.
     # This prevents poisoned empty dirs on a failed runtime/shape check.
@@ -384,7 +385,11 @@ def run(args) -> None:
     if step0 == 0:
         init = {"event": "INIT", "contract_sha256": digest,
                 "source_sha256": receipt["manifest_sha256"],
-                "params": n_params, "step": 0, **validate()}
+                "params": n_params, "step": 0,
+                "locked_eval_nine_document_exclusions_enforced": True,
+                "excluded_train_document_stats": filtered_train_stats,
+                "excluded_validation_document_stats": filtered_val_stats,
+                **validate()}
         with log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(init, sort_keys=True) + "\n")
         print(json.dumps(init), flush=True)
@@ -481,7 +486,7 @@ def main() -> None:
     ap.add_argument("--dense-promotion-receipt", type=Path, required=True,
                     help="Explicit independently reviewed 48x128 dense English/facts paired quality gate")
     ap.add_argument("--refined-eval-scan", type=Path, required=True,
-                    help="Independent full train+val four-family zero exact 48-prompt token scan receipt")
+                    help="SHA-pinned four-family compiled exact 48-prompt scan; all nine affected docs excluded")
     args = ap.parse_args()
     run(args)
 

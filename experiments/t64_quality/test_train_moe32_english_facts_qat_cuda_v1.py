@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 import torch
 from experiments.t64_quality.train_moe32_english_facts_qat_cuda_v1 import (
     RECIPE,load_recipe,resolved_model,resolved_experiment,stage_spec,
@@ -52,7 +53,7 @@ class MoE32QATCanaryContractTest(unittest.TestCase):
    self.assertEqual(qat_start_step(2000,.75),1500)
    self.assertEqual(qat_start_step(2000,.5),1000)
  def test_code_source_checks_sha_pinned(self):
-  self.assertEqual(set(source_code_receipts()),{"t64cs_hybrid.py","model.py","document_masked_sampler_v2.py"})
+  self.assertEqual(set(source_code_receipts()),{"t64cs_hybrid.py","model.py","document_masked_sampler_v2.py","locked_eval_exclusion_sampler_v1.py"})
  def test_qat_arm_change_and_expert_change_invalidate_contract(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"fake_tokenizer.json";p.write_text("{}")
@@ -66,33 +67,28 @@ class MoE32QATCanaryContractTest(unittest.TestCase):
    with self.assertRaises(RuntimeError):verify_dense_promotion(path)
    path.write_text(json.dumps({"schema":"t64-english-facts-dense-paired-canary-human-promotion-v1"}))
    with self.assertRaises(RuntimeError):verify_dense_promotion(path)
- def test_exact_compiled_eval_scan_full_coverage_required_and_zero_leaks(self):
-  j=dict(schema="t64-compiled-english-facts-eval-exact-subsequence-audit-v1",
-    corpus_type="refined_v2",
-    corpus_manifest_sha256="8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
-    tokenizer_sha256="1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
-    eval_fixture_sha256="d13b3b5386e5444fdeba8918d9dfb0121d684ea7eeec1b147d28705dd798fde5",
-    prompt_count=48,unique_encoded_variants=192,
-    scan_targets=[dict(split=split,family=fam,exact_hit_count=0,
-      positions_checked=123,patterns_checked=192)
-       for split in ("train","val") for fam in ("general","reasoning")],
-    total_exact_hits=0,exact_hits=[],
-    result="NO_EXACT_TOKEN_SUBSEQUENCE_MATCHES")
-  with tempfile.TemporaryDirectory() as d:
-   path=Path(d)/"full_scan.json"
-   path.write_text(json.dumps(j))
-   self.assertEqual(verify_refined_locked_prompt_scan(path)["total_exact_hits"],0)
-   for change in (
-    lambda obj:obj.update(total_exact_hits=1),
-    lambda obj:obj.update(scan_targets=obj["scan_targets"][:-1]),
-    lambda obj:obj["scan_targets"][0].update(exact_hit_count=1),
-    lambda obj:obj.update(corpus_type="sft_v4"),
-   ):
-    altered=copy.deepcopy(j)
-    change(altered)
-    path.write_text(json.dumps(altered))
-    with self.assertRaises(RuntimeError):
-     verify_refined_locked_prompt_scan(path)
+ def test_pinned_nine_document_exclusion_required_and_validated(self):
+  groups={"train":{"general":{f"{i:064x}" for i in range(8)},"reasoning":set()},
+          "val":{"general":set(),"reasoning":{"f"*64}}}
+  from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import pinned_exclusion_groups
+  with patch("experiments.t64_quality.locked_eval_exclusion_sampler_v1.pinned_exclusion_groups",
+             return_value=groups) as stub:
+   result=verify_refined_locked_prompt_scan(Path("/private/full-audit.json"))
+   self.assertEqual(result,groups)
+   self.assertEqual(stub.call_args.args[1],
+      "d5e698b142c8781af00578ce1c7320f87370ba0fdb05427929c01324ed2c7063")
+   self.assertEqual(stub.call_args.args[2],
+      "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce")
+  with patch("experiments.t64_quality.locked_eval_exclusion_sampler_v1.pinned_exclusion_groups",
+             return_value={"train":{"general":set(),"reasoning":set()},
+                           "val":{"general":set(),"reasoning":{"f"*64}}}):
+   with self.assertRaises(RuntimeError):
+    verify_refined_locked_prompt_scan(Path("/private/full-audit.json"))
+  with patch("experiments.t64_quality.locked_eval_exclusion_sampler_v1.pinned_exclusion_groups",
+             return_value={"train":{"general":{f"{i:064x}" for i in range(9)},"reasoning":set()},
+                           "val":{"general":set(),"reasoning":{"f"*64}}}):
+   with self.assertRaises(RuntimeError):
+    verify_refined_locked_prompt_scan(Path("/private/full-audit.json"))
  def test_compiled_eval_scan_missing_fails_closed(self):
   with self.assertRaises(RuntimeError):
    verify_refined_locked_prompt_scan(Path("/does-not-exist-compiled-scan.json"))
