@@ -228,10 +228,14 @@ def main() -> None:
     tokenizer = load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if args.v2_corpus_root is not None:
-        if any(k not in ("general", "technical", "stories", "retro", "reasoning", "instruction", "dialogue") for k in mix):
-            ap.error("v2 mixture requires v2 family names; pass --mix general=1 or --mix dialogue=1")
+        if any(k not in ("general", "stories", "reasoning", "dialogue") for k in mix):
+            ap.error("English/facts curriculum excludes programming, technical, retro-reference, and instruction sources")
         receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
         corpus = json.loads((args.v2_corpus_root / "build_manifest.json").read_text())
+        if any(mix.get(k, 0) > 0 for k in ("general", "stories", "reasoning")) and not corpus.get("programming_document_quarantine_sha256"):
+            ap.error("v2 pretraining requires SHA-pinned programming-content quarantine")
+        if mix.get("dialogue", 0) > 0 and not corpus.get("programming_dialogue_quarantine", False):
+            ap.error("v2 SFT requires a code-scrubbed dialogue corpus")
         if any(mix.get(k, 0) > 0 for k in ("dialogue", "instruction")) and not corpus.get("external_test_disjointness_screened", False):
             ap.error("v2 SFT requires separately certified external-test disjointness; use the prefiltered existing-SFT coordinator instead")
         total_weight = sum(max(0.0, weight) for weight in mix.values())

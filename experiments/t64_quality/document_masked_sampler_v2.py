@@ -21,6 +21,7 @@ class DocumentMaskedSamplerV2:
   self.eos=eos_token_id;self.vocab=vocab_size;self.seq_len=seq_len
   self.rng=np.random.default_rng(seed)
   self.tokens={};self.mask={};self.docs={}
+  self.cumulative_starts={};self.total_starts={}
   self.names=[]
   for family,share in mix.items():
    if share<=0:continue
@@ -49,6 +50,11 @@ class DocumentMaskedSamplerV2:
    if not valid:
     raise ValueError("no trainable document spans: "+family)
    self.tokens[family]=a;self.mask[family]=m;self.docs[family]=valid
+   # Uniform over valid token start positions, not uniformly over documents.
+   # This prevents short documents being replayed as often as enormous documents.
+   lengths=np.asarray([hi-lo-1 for lo,hi in valid],dtype=np.int64)
+   self.cumulative_starts[family]=np.cumsum(lengths,dtype=np.int64)
+   self.total_starts[family]=int(self.cumulative_starts[family][-1])
    self.names.append(family)
   if not self.names:raise ValueError("empty training mixture")
   weight=np.array([mix[k] for k in self.names],dtype=np.float64)
@@ -68,9 +74,11 @@ class DocumentMaskedSamplerV2:
    spans=self.docs[family]
    found=False
    for attempt in range(64):
-    lo,hi=spans[int(self.rng.integers(0,len(spans)))]
-    # Start anywhere in the document, provided there are targets left.
-    start=int(self.rng.integers(lo,hi-1))
+    draw=int(self.rng.integers(0,self.total_starts[family]))
+    index=int(np.searchsorted(self.cumulative_starts[family],draw,side="right"))
+    lo,hi=spans[index]
+    previous=int(self.cumulative_starts[family][index-1]) if index else 0
+    start=lo+(draw-previous)
     stop=min(hi,start+L)
     positions=np.asarray(data[start:stop],dtype=np.int64)
     if len(positions)<2:continue
