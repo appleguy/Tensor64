@@ -1,0 +1,27 @@
+{
+  "QAT_quantizes_weights_not_INT8_KV_activations": true,
+  "device": "WRX80_CPU",
+  "qat_nll_minus_fp32": {
+    "fineweb": 0.049734,
+    "instruct": 0.118695,
+    "tinystories": 0.029002
+  },
+  "same_final_checkpoint_sha256": "972e0eee7fd2e9eac2cf3ddb4a713c622bb542fbfa9b70973400ab0163406322",
+  "schema": "t64-G11-matched-weight-cpu-q4-qat-versus-fp-v1",
+  "scores": {
+    "FP32_master": {
+      "fineweb": 3.623724,
+      "instruct": 2.805983,
+      "tinystories": 1.791538
+    },
+    "QAT_INT4": {
+      "fineweb": 3.673458,
+      "instruct": 2.924678,
+      "tinystories": 1.82054
+    }
+  },
+  "seq_len": 128,
+  "seqs_per_family": 16,
+  "source_val_split_exact_document_independence_verified": false,
+  "training_performed": false
+}

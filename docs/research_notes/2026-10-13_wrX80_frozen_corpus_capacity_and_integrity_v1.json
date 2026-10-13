@@ -1,0 +1,82 @@
+{
+  "dataset_bytes_modified": false,
+  "mix": {
+    "fineweb": 0.45,
+    "instruct": 0.33,
+    "persona": 0.02,
+    "tinystories": 0.2
+  },
+  "notes": [
+    "The sampler draws random 256-token windows with replacement and ignores explicit document boundaries for three main sources",
+    "An 80k-step mixed run has 655.36M exposures over only roughly 251M tokens from non-persona source files",
+    "High repetition of the Alpaca-like instruction family makes additional steps without new data susceptible to overfitting",
+    "Exact 64-token hash sampling cannot rule out semantic duplicates, adjacent splits or source-family overlap",
+    "Training windows may cross EOS/document boundaries; diagnose format and optimize packing separately"
+  ],
+  "private_only": true,
+  "results": [
+    {
+      "exact64_train_windows_matching_stride32_val_windows": 0,
+      "family": "fineweb",
+      "family_stream_pass_equivalent_20k": 0.5334,
+      "family_stream_pass_equivalent_80k": 2.1338,
+      "mean_eos_per_random_256tok_window": 0.2105,
+      "sampled_64tok_train_windows": 40000,
+      "sampled_train_64tok_hash_repeat_count": 6,
+      "train_256tok_random_windows_checked_for_EOS": 4000,
+      "train_256tok_windows_with_one_or_more_EOS": 828,
+      "train_256tok_windows_with_two_or_more_EOS": 14,
+      "train_tokens": 138211316,
+      "train_tokens_stored_bytes": 276422632,
+      "training_token_exposure_20k_steps": 73728000,
+      "training_token_exposure_80k_steps": 294912000,
+      "val_64tok_hashes_stride32": 38385,
+      "validation_tokens": 1228368
+    },
+    {
+      "exact64_train_windows_matching_stride32_val_windows": 0,
+      "family": "tinystories",
+      "family_stream_pass_equivalent_20k": 0.3743,
+      "family_stream_pass_equivalent_80k": 1.4971,
+      "mean_eos_per_random_256tok_window": 1.0795,
+      "sampled_64tok_train_windows": 40000,
+      "sampled_train_64tok_hash_repeat_count": 11,
+      "train_256tok_random_windows_checked_for_EOS": 4000,
+      "train_256tok_windows_with_one_or_more_EOS": 3464,
+      "train_256tok_windows_with_two_or_more_EOS": 853,
+      "train_tokens": 87552452,
+      "train_tokens_stored_bytes": 175104904,
+      "training_token_exposure_20k_steps": 32768000,
+      "training_token_exposure_80k_steps": 131072000,
+      "val_64tok_hashes_stride32": 6356,
+      "validation_tokens": 203430
+    },
+    {
+      "exact64_train_windows_matching_stride32_val_windows": 0,
+      "family": "instruct",
+      "family_stream_pass_equivalent_20k": 2.154,
+      "family_stream_pass_equivalent_80k": 8.6159,
+      "mean_eos_per_random_256tok_window": 1.30275,
+      "sampled_64tok_train_windows": 40000,
+      "sampled_train_64tok_hash_repeat_count": 91,
+      "train_256tok_random_windows_checked_for_EOS": 4000,
+      "train_256tok_windows_with_one_or_more_EOS": 3137,
+      "train_256tok_windows_with_two_or_more_EOS": 1354,
+      "train_tokens": 25101044,
+      "train_tokens_stored_bytes": 50202088,
+      "training_token_exposure_20k_steps": 54067200,
+      "training_token_exposure_80k_steps": 216268800,
+      "val_64tok_hashes_stride32": 39767,
+      "validation_tokens": 1272605
+    },
+    {
+      "eos_markers": 10000,
+      "family": "persona",
+      "family_stream_pass_equivalent_80k": 4.057,
+      "train_tokens": 3230791,
+      "training_token_exposure_80k_steps": 13107200
+    }
+  ],
+  "schema": "tensor64-native-WRX80-frozen-corpus-capacity-audit-v1",
+  "validation_proven_document_disjoint": false
+}
