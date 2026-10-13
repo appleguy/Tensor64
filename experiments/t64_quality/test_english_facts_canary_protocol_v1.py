@@ -18,6 +18,15 @@ class EnglishFactsCanaryProtocolTests(unittest.TestCase):
         self.assertEqual(len(EXPECTED_EVAL_SHA), 64)
         self.assertFalse(any("code" in r["category"] for r in prompts))
 
+    def test_windows_crlf_checkout_has_identical_locked_fixture(self):
+        import tempfile
+        from pathlib import Path
+        original = Path(__file__).resolve().parents[2] / EVAL_REL
+        with tempfile.TemporaryDirectory() as directory:
+            windows_copy = Path(directory) / "frozen_prompts.jsonl"
+            windows_copy.write_bytes(original.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            self.assertEqual(len(read_locked_fixture(windows_copy)), 48)
+
     def test_generation_record_requires_human_verification(self):
         row = {"id": "EF128-test", "prompt": "Capital of France?",
                "expected": "Paris", "category": "general_facts"}

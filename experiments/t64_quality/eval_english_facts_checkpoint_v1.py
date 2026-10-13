@@ -33,7 +33,11 @@ def sha256(path: Path) -> str:
 
 
 def read_locked_fixture(path: Path) -> list[dict]:
-    if not path.is_file() or path.is_symlink() or sha256(path) != EXPECTED_EVAL_SHA:
+    # Git may check out this text-only fixture as CRLF on native Windows.
+    # Hash its canonical LF bytes without changing the frozen source file.
+    if not path.is_file() or path.is_symlink() or hashlib.sha256(
+        path.read_bytes().replace(b"\r\n", b"\n")
+    ).hexdigest() != EXPECTED_EVAL_SHA:
         raise ValueError("Locked English/facts fixture missing or mutated")
     items = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
     if len(items) != 48 or len({i["id"] for i in items}) != 48:
