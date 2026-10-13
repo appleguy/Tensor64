@@ -122,8 +122,12 @@ def competing_trainers() -> list[str]:
     rows = json.loads(p.stdout)
     if isinstance(rows, dict):
         rows = [rows]
+    # Windows venv Python can launch a parent python.exe wrapper in addition to
+    # the active interpreter. Neither is an independent trainer; sibling
+    # Python processes still count as competing jobs.
+    own_pids = {os.getpid(), os.getppid()}
     return [str(r["ProcessId"]) + ":" + str(r["Name"]) for r in rows
-            if int(r["ProcessId"]) != os.getpid()
+            if int(r["ProcessId"]) not in own_pids
             and str(r["Name"]).lower() not in ("powershell.exe", "pwsh.exe")]
 
 

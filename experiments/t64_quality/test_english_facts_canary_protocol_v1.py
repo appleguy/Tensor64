@@ -61,6 +61,19 @@ class EnglishFactsCanaryProtocolTests(unittest.TestCase):
         self.assertTrue(any("checkpoint allowance" in x for x in failed), failed)
         self.assertTrue(any("Competing CUDA" in x for x in failed), failed)
 
+    def test_scanner_excludes_own_venv_python_wrapper_not_siblings(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        rows = [{"ProcessId": 100, "Name": "python.exe"},
+                {"ProcessId": 101, "Name": "python.exe"},
+                {"ProcessId": 102, "Name": "python.exe"},
+                {"ProcessId": 103, "Name": "powershell.exe"}]
+        with patch.object(guard.os, "getpid", return_value=100), \
+             patch.object(guard.os, "getppid", return_value=101), \
+             patch.object(guard.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(rows))):
+            self.assertEqual(guard.competing_trainers(), ["102:python.exe"])
+
     def test_admitted_happy_path_requires_true_headroom(self):
         self.assertFalse(guard.admission_reasons(
             gpu_free_mib=20000, e_free_bytes=45 * guard.GIB,
