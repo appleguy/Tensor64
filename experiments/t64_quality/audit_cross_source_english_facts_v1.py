@@ -40,12 +40,13 @@ def reservoir(paths:list[Path],quarantine:set[str],max_per_source:int,seed:int):
      split="val" if hash_to_val(group,30000,"t64-v2-1996") else "train"
      stats[name+":"+split]+=1
      count+=1
-     record={"source":name,"split":split,"hash":h,
-             "sim":nearhash(obj["text"]),"characters":len(obj["text"])}
-     if len(sample)<max_per_source:sample.append(record)
-     else:
-      i=rng.randrange(count)
-      if i<max_per_source:sample[i]=record
+     # Only fingerprint retained reservoir candidates, not every source row.
+     index=count-1 if len(sample)<max_per_source else rng.randrange(count)
+     if index<max_per_source:
+      record={"source":name,"split":split,"hash":h,
+              "sim":nearhash(obj["text"]),"characters":len(obj["text"])}
+      if len(sample)<max_per_source:sample.append(record)
+      else:sample[index]=record
    pools[name]=sample
  return pools,stats
 def compare(pools):
