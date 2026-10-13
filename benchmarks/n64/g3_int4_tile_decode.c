@@ -51,3 +51,46 @@ bool t64_g3_decode_cell(const uint8_t *packed, size_t packed_len,
     *out = (float)signed_code * scale;
     return true;
 }
+
+/* Verify every tile scale and a representative sample of original RSP lanes
+ * before treating a streamed PI group as trained G3. Existing synthetic
+ * group probe never calls this unless explicit trained-pack mode is enabled.
+ */
+bool t64_g3_validate_group(const uint8_t *group, size_t bytes,
+                           float *sample_abs_sum)
+{
+    if (!group || bytes != T64_G3_INT4_GROUP_BYTES || !sample_abs_sum)
+        return false;
+    static const uint16_t mat_rows[7] =
+        {512u, 128u, 128u, 512u, 2304u, 2304u, 512u};
+    static const uint16_t mat_cols[7] =
+        {512u, 512u, 512u, 512u, 512u, 512u, 2304u};
+    size_t off = 0;
+    float total = 0.0f;
+    for (uint32_t layer = 0; layer < 2u; layer++) {
+        for (uint32_t m = 0; m < 7u; m++) {
+            uint32_t rows = mat_rows[m], cols = mat_cols[m];
+            size_t len = t64_g3_int4_matrix_packed_bytes(rows, cols);
+            if (!len || off > bytes || len > bytes - off) return false;
+            const uint8_t *mat = group + off;
+            size_t code_len = (size_t)rows * cols / 2u;
+            size_t tiles = (size_t)rows * cols / 512u;
+            for (size_t i = 0; i < tiles; i++) {
+                float scale = t64_g3_fp16_be_to_float(mat + code_len + i * 2u);
+                if (!isfinite(scale) || scale <= 0.f) return false;
+            }
+            uint32_t rr[] = {0u, 7u, rows / 2u, rows - 1u};
+            uint32_t cc[] = {0u, 63u, cols / 2u, cols - 1u};
+            for (uint32_t i = 0; i < 4u; i++) {
+                float val = 0.f;
+                if (!t64_g3_decode_cell(mat, len, rows, cols, rr[i], cc[i], &val))
+                    return false;
+                total += fabsf(val);
+            }
+            off += len;
+        }
+    }
+    if (off != bytes || total == 0.0f || !isfinite(total)) return false;
+    *sample_abs_sum = total;
+    return true;
+}

@@ -20,4 +20,9 @@ float t64_g3_fp16_be_to_float(const uint8_t *be2);
 bool t64_g3_decode_cell(const uint8_t *packed, size_t packed_len,
                         uint32_t rows, uint32_t cols, uint32_t row,
                         uint32_t col, float *out);
+
+/* Source-order proof for one complete trained G3 PI group containing
+ * 2 physical layers x 7 matrix records. Does not execute LM inference. */
+bool t64_g3_validate_group(const uint8_t *group, size_t group_bytes,
+                           float *sample_abs_sum);
 #endif

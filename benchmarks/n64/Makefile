@@ -92,6 +92,11 @@ MODEL_GROUPED_PREFETCH_BYTES ?= 2113536
 MODEL_GROUPED_PI_SP ?= 0
 MODEL_GROUPED_RSP_COMPUTE ?= 0
 MODEL_GROUPED_I4_PI ?= 0
+# Explicit private trained G3 FP16tile staging, never default/synthetic.
+MODEL_GROUPED_TRAINED_I4 ?= 0
+MODEL_GROUPED_TRAINED_ASSET_PATH ?=
+MODEL_GROUPED_TRAINED_MANIFEST_PATH ?=
+MODEL_GROUPED_TRAINED_ASSET_SHA256 ?=
 MODEL_RDRAM_TUNING ?= 0
 RDRAM_TUNING_DIRECTION ?= -1
 RDRAM_TUNING_MAX_STEPS ?= 3
@@ -223,6 +228,26 @@ ifneq ($(MODEL_HARDWARE_TELEMETRY),1)
 $(error MODEL_GROUPED_STREAM_PROBE=1 requires MODEL_HARDWARE_TELEMETRY=1)
 endif
 endif
+ifeq ($(MODEL_GROUPED_TRAINED_I4),1)
+ifneq ($(MODEL_GROUPED_STREAM_PROBE),1)
+$(error TRAINED_G3 requires explicit grouped PI probe mode)
+endif
+ifneq ($(MODEL_GROUPED_MEM256),1)
+$(error TRAINED_G3 requires 256 hot KV layout instrumentation)
+endif
+ifneq ($(MODEL_GROUPED_I4_PI),1)
+$(error TRAINED_G3 requires production RSP INT4 overlap kernel)
+endif
+ifeq ($(strip $(MODEL_GROUPED_TRAINED_ASSET_PATH)),)
+$(error TRAINED_G3 requires private learned codesign_experts.bin path)
+endif
+ifeq ($(strip $(MODEL_GROUPED_TRAINED_MANIFEST_PATH)),)
+$(error TRAINED_G3 requires independent v2 private bundle manifest)
+endif
+ifeq ($(strip $(MODEL_GROUPED_TRAINED_ASSET_SHA256)),)
+$(error TRAINED_G3 requires explicit expected SHA-256)
+endif
+endif
 ifeq ($(MODEL_GROUPED_RSP_COMPUTE),1)
 ifneq ($(MODEL_GROUPED_PI_SP),1)
 $(error MODEL_GROUPED_RSP_COMPUTE=1 requires MODEL_GROUPED_PI_SP=1)
@@ -311,6 +336,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_GROUPED_PI_SP=$(MODEL_GROUPED_PI_SP) \
 	-DT64_GROUPED_RSP_COMPUTE=$(MODEL_GROUPED_RSP_COMPUTE) \
 	-DT64_GROUPED_I4_PI=$(MODEL_GROUPED_I4_PI) \
+	-DT64_GROUPED_TRAINED_I4=$(MODEL_GROUPED_TRAINED_I4) \
 	-DT64_MODEL_RDRAM_TUNING=$(MODEL_RDRAM_TUNING) \
 	-DT64_RDRAM_TUNING_DIRECTION=$(RDRAM_TUNING_DIRECTION) \
 	-DT64_RDRAM_TUNING_MAX_STEPS=$(RDRAM_TUNING_MAX_STEPS) \
@@ -413,6 +439,9 @@ OBJS += $(BUILD_DIR)/layer_archetype_probe.o
 endif
 ifeq ($(MODEL_GROUPED_STREAM_PROBE),1)
 OBJS += $(BUILD_DIR)/grouped_stream_probe.o
+ifeq ($(MODEL_GROUPED_TRAINED_I4),1)
+OBJS += $(BUILD_DIR)/g3_int4_tile_decode.o
+endif
 endif
 ifeq ($(MODEL_RDRAM_TUNING),1)
 OBJS += $(BUILD_DIR)/rdram_integrated_probe.o $(BUILD_DIR)/rdram_tuning.o
@@ -599,9 +628,19 @@ $(BUILD_DIR)/$(ROM_TARGET).dfs: $(BUILD_DIR)/fsroot/pi_blob.bin $(BUILD_CONFIG_S
 
 ifneq ($(filter 1,$(MODEL_CODESIGN_PROBES) $(MODEL_LAYER_ARCHETYPES) $(MODEL_GROUPED_STREAM_PROBE)),)
 CODESIGN_EXPERT_ASSET = $(BUILD_DIR)/fsroot/codesign_experts.bin
+ifeq ($(MODEL_GROUPED_TRAINED_I4),1)
+# A new private, SHA-verified group pack replaces synthetic bytes ONLY in
+# explicit trained mode. The default PI regression asset stays unchanged.
+TRAINED_G3_ASSET_DEP = $(subst $(space),\$(space),$(strip $(MODEL_GROUPED_TRAINED_ASSET_PATH)))
+TRAINED_G3_MANIFEST_DEP = $(subst $(space),\$(space),$(strip $(MODEL_GROUPED_TRAINED_MANIFEST_PATH)))
+$(CODESIGN_EXPERT_ASSET): $(TRAINED_G3_ASSET_DEP) $(TRAINED_G3_MANIFEST_DEP) ../../scripts/copy_real_g3_trained_asset.py $(BUILD_CONFIG_STAMP)
+	mkdir -p $(dir $@)
+	python3 ../../scripts/copy_real_g3_trained_asset.py --asset "$(MODEL_GROUPED_TRAINED_ASSET_PATH)" --manifest "$(MODEL_GROUPED_TRAINED_MANIFEST_PATH)" --expected-sha256 "$(MODEL_GROUPED_TRAINED_ASSET_SHA256)" --dest "$@"
+else
 $(CODESIGN_EXPERT_ASSET): gen_pi_payload.py $(BUILD_CONFIG_STAMP)
 	mkdir -p $(dir $@)
 	python3 $< $@ --size $(if $(filter 1,$(MODEL_GROUPED_STREAM_PROBE)),16777216,8388608)
+endif
 $(BUILD_DIR)/$(ROM_TARGET).dfs: $(CODESIGN_EXPERT_ASSET)
 endif
 

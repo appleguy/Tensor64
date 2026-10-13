@@ -32,6 +32,9 @@ class TestG3PackNativeCReadback(unittest.TestCase):
   cls.lib.t64_g3_decode_cell.restype=ctypes.c_bool
   cls.lib.t64_g3_decode_cell.argtypes=[ctypes.POINTER(ctypes.c_uint8),ctypes.c_size_t,
        ctypes.c_uint32,ctypes.c_uint32,ctypes.c_uint32,ctypes.c_uint32,ctypes.POINTER(ctypes.c_float)]
+  cls.lib.t64_g3_validate_group.restype=ctypes.c_bool
+  cls.lib.t64_g3_validate_group.argtypes=[
+    ctypes.POINTER(ctypes.c_uint8),ctypes.c_size_t,ctypes.POINTER(ctypes.c_float)]
  @classmethod
  def tearDownClass(cls):
   if hasattr(cls,"temp"):cls.temp.cleanup()
@@ -55,6 +58,27 @@ class TestG3PackNativeCReadback(unittest.TestCase):
    malformed=ctypes.c_float()
    self.assertFalse(self.lib.t64_g3_decode_cell(cbuf,len(packed)-1,*shape,0,0,ctypes.byref(malformed)))
    self.assertFalse(self.lib.t64_g3_decode_cell(cbuf,len(packed),*shape,*shape,ctypes.byref(malformed)))
+ def test_trained_group_full_2layer_record_validation(self):
+  # This fixture is synthetic only. Actual 80k trained weights are validated
+  # independently on WRX80; the host C validator must agree on byte layout.
+  from experiments.t64_quality.export_real_G3_group_int4_v1 import MATRIX_NAMES,dims
+  rng=np.random.default_rng(2026)
+  matrices=[]
+  for layer in range(2):
+   for name in MATRIX_NAMES:
+    a=(rng.standard_normal(dims(name))*.02).astype(np.float32)
+    matrices.append(pack_int4_f16_tiles(a))
+  joined=bytearray().join(matrices)
+  self.assertEqual(len(joined),GROUP_BYTES)
+  mem=(ctypes.c_uint8*len(joined)).from_buffer_copy(joined)
+  val=ctypes.c_float()
+  self.assertTrue(self.lib.t64_g3_validate_group(mem,len(joined),ctypes.byref(val)))
+  self.assertGreater(val.value,0.)
+  self.assertFalse(self.lib.t64_g3_validate_group(mem,len(joined)-2,ctypes.byref(val)))
+  # First matrix scale begins after its 512x512 INT4 code plane.
+  corrupt=bytearray(joined);corrupt[512*512//2:512*512//2+2]=b"\x7c\x00"
+  bad=(ctypes.c_uint8*len(corrupt)).from_buffer_copy(corrupt)
+  self.assertFalse(self.lib.t64_g3_validate_group(bad,len(corrupt),ctypes.byref(val)))
  def test_invalid_half_scale_rejected_not_trusted(self):
   src=np.ones((8,64),dtype=np.float32)
   packed=bytearray(pack_int4_f16_tiles(src))

@@ -21,6 +21,12 @@
 #include "grouped_stream_probe.h"
 #include "hardware_telemetry.h"
 #include "rsp/gemv_i4.h"
+#ifndef T64_GROUPED_TRAINED_I4
+#define T64_GROUPED_TRAINED_I4 0
+#endif
+#if T64_GROUPED_TRAINED_I4
+#include "g3_int4_tile_decode.h"
+#endif
 #ifndef T64_GROUPED_I4_PI
 #define T64_GROUPED_I4_PI 0
 #endif
@@ -320,6 +326,20 @@ bool t64_grouped_stream_probe_run(bool expanded)
             group_sig=gsp_signature(dst,chunk,group_sig);
         }
         group_hashes[g]=group_sig;
+#if T64_GROUPED_TRAINED_I4
+        /* Explicitly opt-in only with the SHA-pinned true 8.45MiB G3 pack.
+         * Independent endian/FP16 metadata validation is outside the timed
+         * PI interval. This is STILL NOT model inference or an INT4 decoder. */
+        float sample_abs_sum=0.f;
+        bool real_pack_ok=t64_g3_validate_group(group,GSP_GROUP_BYTES,&sample_abs_sum);
+        if (!real_pack_ok) ok=false;
+        t64_hwtelemetry_logf(
+            "T64BENCH,G3_TRAINED_GROUP,group=%u,bytes=%u,"
+            "scale_metadata=f16_be_per_8x64_tile,quant_codes=rsp_b1_int4,"
+            "validated=%u,real_model_forward=0,native_token_rate_verified=0,status=%s\n",
+            g,GSP_GROUP_BYTES,real_pack_ok?1u:0u,
+            real_pack_ok?"passed":"failed");
+#endif
         /* CPU-only integrity validation of three recurrent passes over the
          * same resident bytes. Does not exercise RSP kernels or issue PI. */
         for (uint32_t pass=0;pass<GSP_RECURRENT_PASSES && ok;++pass) {

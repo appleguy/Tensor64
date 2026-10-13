@@ -5,7 +5,7 @@ import unittest
 from experiments.t64_quality.audit_grouped_full_decoder_integration_gate_v1 import audit
 
 ROOT=Path(__file__).resolve().parents[2]
-REPORT=ROOT/"docs/research_notes/2026-10-13_grouped_256KV_actual_decoder_admission_v1.json"
+REPORT=ROOT/"docs/research_notes/2026-10-13_grouped_256KV_actual_decoder_admission_v2.json"
 class NativeGroupedDecoderAdmissionTest(unittest.TestCase):
  def test_proofs_explicitly_exclude_native_tps_claims(self):
   a=json.loads(REPORT.read_text())

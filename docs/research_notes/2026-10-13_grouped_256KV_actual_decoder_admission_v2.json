@@ -1,0 +1,38 @@
+{
+  "all_source_facts_verified": {
+    "g3_does_not_call_q1_decoder": true,
+    "g3_explicitly_no_full_attention_decoder": true,
+    "g3_uses_production_rsp_int4": true,
+    "legacy_context_limited_to_80": true,
+    "legacy_decoder_genuine_generative_loop": true,
+    "legacy_generation_cap_64": true,
+    "legacy_pack_magic": true,
+    "legacy_ten_physical_layers": true,
+    "n64_bench_has_separate_grouped_mode": true,
+    "strict_verifier_fails_to_claim_native_tokens": true
+  },
+  "existing_production_rsp_INT4_full_group_PI_overlap_physically_verified": true,
+  "grouped_stream_probe": "G3: synthetic groups + independent production RSP INT4, not full model decoding",
+  "legacy_generative_decoder": "Q1: 10 layers, 80-token context; not current grouped Ultra",
+  "measured_synthetic_heap_min_remaining_bytes": 326088,
+  "missing_requirements": [
+    "Versioned source/checkpoint SHA-verified real G3 grouped INT4 weight/export pack",
+    "Integrated G3 2x2x3 forward with attention, SwiGLU, 256 hot KV and tied 8k output head",
+    "Explicit rspq_flush PI/RSP prefetch overlap under per-token timing windows",
+    "Combined live 8MiB stack/activation/KV/group/prefetch high-water, no inferred memory fit",
+    "Strict physical ROM-SRAM DONE/CRC and actual generated token IDs/ticks/tokens-per-second",
+    "For MoE: loaded trained routers/experts, per-expert fetch/cache telemetry with no simulated hits"
+  ],
+  "native_full_grouped_decoder_complete_rdram_highwater_measured": false,
+  "native_full_grouped_decoder_toks_per_sec_measured": false,
+  "physical_console_accessed": false,
+  "schema": "t64-full-grouped-decoder-native-N64-admission-gate-v1",
+  "source_sha256": {
+    "g3_probe": "6401f165bc88d815e227ee83a1b4b9c7c6b9de45e3c96ef2d30475afae0a8034",
+    "legacy_q1_decoder": "a0277f29b7ed3699e1554775fdcc59f27941cf51099d9a68ce0520c731c30a92",
+    "n64_main": "a85b4749a96014e2d1d56f9037b76135f5a354dd04d3d7beef5cb912bf0bf59c",
+    "strict_verifier": "c91c66dcbc58ef64e657dcfe51c1744872311aea8fd335b350c583faf02dbb95"
+  },
+  "status": "NOT_ADMITTED_FOR_NATIVE_GROUPED_TOKEN_RATE_CLAIMS",
+  "training_performed": false
+}
