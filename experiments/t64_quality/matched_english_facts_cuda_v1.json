@@ -1,0 +1,124 @@
+{
+  "schema": "t64-english-facts-matched-cuda-design-v1",
+  "mission": "Measure English fluency, factual accuracy, explanations, arithmetic reasoning and conversational instruction quality. No programming training and no authored persona examples.",
+  "status": "prepared_no_training_launched",
+  "compute": {
+    "training_host": "WRX80",
+    "os": "native Windows",
+    "device": "CUDA RTX 4090",
+    "max_concurrent_heavy_trainers": 1,
+    "mac_role": "repository and immutable corpus acquisition only",
+    "requires_admission_from_running_queues": true
+  },
+  "frozen": {
+    "tokenizer_vocab_size": 8192,
+    "tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+    "style_eval_120": "e655e9593c5ff214bbed18aa1e592f322dd6a796a7ebace0548f0a45e952c47b",
+    "embodiment_eval_40": "9143dc08402d94f89e89061d400ab4322039f9d35375cc3de5d3d7e2ec73ef9b",
+    "english_facts_eval_sha256": "d13b3b5386e5444fdeba8918d9dfb0121d684ea7eeec1b147d28705dd798fde5",
+    "eval_path": "experiments/t64_quality/eval_english_facts_128_v1.jsonl"
+  },
+  "training_config": {
+    "architecture": "T64CSHybrid, matched architecture and parameter count from latest CUDA control; pin geometry before launch",
+    "initialization": "matched random initialization for new-data A/B; preserve all legacy checkpoint controls",
+    "seed": 1996,
+    "sequence_length": 256,
+    "effective_tokens_per_step": 8192,
+    "pretraining_target_families": [
+      "general",
+      "reasoning"
+    ],
+    "mixture": {
+      "general": 0.92,
+      "reasoning": 0.08
+    },
+    "training_loss": "causal next token, document-bounded, EOS sentinel, no cross-document windows",
+    "stages": [
+      {
+        "name": "canary",
+        "steps": 48
+      },
+      {
+        "name": "matched_pilot",
+        "steps": 2000
+      },
+      {
+        "name": "matched_long",
+        "steps": 20000
+      },
+      {
+        "name": "extended_requires_quality_promotion",
+        "steps": 80000
+      }
+    ],
+    "qat_schedule_start_fraction": 0.75,
+    "validation_interval_steps": 500,
+    "max_generation_tokens": 128
+  },
+  "arms": [
+    {
+      "name": "conservative_screen_control",
+      "path": "E:\\Tensor64\\corpus-cache\\compiled\\english_facts_conservative_v1",
+      "manifest_sha256": "3eba0e040a7dda108983bba79c18dd0fa8ddf84a9367d75be188c4d63001036b",
+      "train_tokens": 1107445087,
+      "train_docs": 924820,
+      "quarantine": "strict 95,464 programming documents",
+      "purpose": "conservative baseline; broad code quarantine, removes some useful facts"
+    },
+    {
+      "name": "refined_facts_candidate",
+      "path": "E:\\Tensor64\\corpus-cache\\compiled\\english_facts_refined_v2",
+      "manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
+      "train_tokens": 1220229201,
+      "train_docs": 955313,
+      "quarantine_sha256": "e3140119a9eaff3bfb38f648410498282fcea0dac1d23ced4f5a6ff657c4833e",
+      "purpose": "preferred fact-first, code-quarantined pretraining"
+    }
+  ],
+  "external_comparison": {
+    "legacy_v8_g11_frozen_read_only": true,
+    "legacy_retraining_on_code_or_persona": "prohibited",
+    "label": "historical, not matched-compute evidence"
+  },
+  "evaluation": {
+    "prompt_count": 48,
+    "completion_new_tokens": 128,
+    "full_instruction_adherence": true,
+    "categories": [
+      "general_facts",
+      "science_explain",
+      "historical_context",
+      "clear_english",
+      "reasoning",
+      "instruction_following",
+      "dialogue_continuity",
+      "uncertainty"
+    ],
+    "metrics": [
+      "human_reviewed_factual_accuracy",
+      "instruction_constraints_exact",
+      "supported_specificity",
+      "long_generation_coherence",
+      "reasoning_correctness",
+      "nll_general",
+      "nll_reasoning",
+      "hallucination_rate",
+      "completion_length",
+      "tokens_per_second_cuda",
+      "n64_end_to_end_physical_when_available"
+    ],
+    "persona_eval": "locked, test only, never training"
+  },
+  "admission": {
+    "no_active_competing_cuda_jobs": true,
+    "all_local_E_sha256_verified": true,
+    "min_E_free_gib": 40,
+    "exclude_code_and_programming_documents": true,
+    "source_and_val_document_hash_disjoint": true,
+    "semantic_near_duplicate_certification": "pending; do not claim complete",
+    "ensure_no_persona_training": true,
+    "sft_separate": true,
+    "require_48_full_128_token_samples_before_promotion": true
+  },
+  "next_action": "Do not auto-launch training. After existing queue admission, run matched same-initialization 48-step canaries first and inspect 128-token samples."
+}
