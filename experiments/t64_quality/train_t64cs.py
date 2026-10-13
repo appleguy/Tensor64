@@ -232,6 +232,8 @@ def main() -> None:
             ap.error("v2 mixture requires v2 family names; pass --mix general=1 or --mix dialogue=1")
         receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
         corpus = json.loads((args.v2_corpus_root / "build_manifest.json").read_text())
+        if any(mix.get(k, 0) > 0 for k in ("dialogue", "instruction")) and not corpus.get("external_test_disjointness_screened", False):
+            ap.error("v2 SFT requires separately certified external-test disjointness; use the prefiltered existing-SFT coordinator instead")
         total_weight = sum(max(0.0, weight) for weight in mix.values())
         if total_weight <= 0:ap.error("v2 family mixture must have positive weight")
         for family, weight in mix.items():
