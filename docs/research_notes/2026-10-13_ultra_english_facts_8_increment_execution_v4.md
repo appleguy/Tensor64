@@ -2,6 +2,8 @@
 
 **Date:** 2026-10-13. **Lane:** M, Models & Quality. **Policy update:** the owner explicitly removed programming-language and code-training material from Ultra's new data. Train for clear English, encyclopedic knowledge, explanations, factual reliability, basic mathematics and genuine conversation. The September 2002 character perspective is not a factual knowledge cutoff. Full authored persona tuning remains deferred.
 
+**October 13 supersession:** The original preferred SFT v3 was subsequently found to include two training documents matching locked evaluation question EF128-045. The verified, exact-prompt-disjoint successor is **SFT v4** at `T:\z-scratch\t64q1\data_sft_english_ef128_disjoint_v4`, train 252,888 documents / 270,420,253 tokens, validation unchanged. V3 is retained only as historical baseline. Full source-to-document trace, all six v4 file SHAs and WRX80 CUDA admission findings: [2026-10-13_ultra_english_facts_canary_admission_sft_v4.md](2026-10-13_ultra_english_facts_canary_admission_sft_v4.md). This later result supersedes the v3 “preferred” wording below.
+
 **Location:** Canonical Mac Pro `main`; all full text under private `/Volumes/NVM/Tensor64-Private/working/t64-corpus/acquisition_20261013/`. WRX80's preferred fast cache: `E:\Tensor64\corpus-cache\`. No new model training launched, and no running CUDA trainer, inference service, N64 hardware operation, tape job, or unrelated agent was intentionally disturbed.
 
 ## Eight increments and results
