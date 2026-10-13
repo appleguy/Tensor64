@@ -1,0 +1,242 @@
+{
+  "schema": "t64-private-bpe-retokenization-proxy-v1",
+  "no_architecture_model_training": true,
+  "run_location": "native WRX80 CPU",
+  "frozen_tokenizer_sha256": "1e2fcb265493ce7ae4231d4501e671123e0d946fdbeda24c87ed3b4968e3cb66",
+  "original_tokenizer_modified": false,
+  "source_training_only_not_heldout": true,
+  "input_is_losslessly_redecoded_frozen_token_windows_not_raw_documents": true,
+  "trained_new_candidate_models_in_private_new_files": true,
+  "quality_or_real_decoder_speed_predicted": false,
+  "model_PI_projection_is_analytical_only": true,
+  "training_sample_windows": 3400,
+  "head_width": 512,
+  "PI_measured_11980890_bytes_sec": "conditional throughput for analytical head-cost comparison only",
+  "results": [
+    {
+      "name": "frozen_8192",
+      "vocab_size": 8192,
+      "control_or_new_proxy": "frozen",
+      "source_training_bytes_reconstructed": 3400,
+      "header_stream_int4_bytes_per_token": 2113536,
+      "model_total_PI_bytes_per_token_idealized_G8_core_unchanged": 8982528,
+      "microbench_total_utf8_bytes": 1655,
+      "microbench_total_tokens": 694,
+      "microbench_bytes_per_token": 2.384726,
+      "idealized_PI_bytes_per_utf8_byte": 3766691.5,
+      "idealized_max_utf8_bytes_per_sec_at_11p98089_MBps": 3.18,
+      "domains": {
+        "n64": {
+          "sentences": 6,
+          "utf8_bytes": 485,
+          "tokens": 184,
+          "bytes_per_token": 2.63587
+        },
+        "dialogue": {
+          "sentences": 5,
+          "utf8_bytes": 405,
+          "tokens": 106,
+          "bytes_per_token": 3.82075
+        },
+        "technical": {
+          "sentences": 5,
+          "utf8_bytes": 384,
+          "tokens": 149,
+          "bytes_per_token": 2.57718
+        },
+        "multilingual": {
+          "sentences": 4,
+          "utf8_bytes": 185,
+          "tokens": 148,
+          "bytes_per_token": 1.25
+        },
+        "numbers": {
+          "sentences": 3,
+          "utf8_bytes": 196,
+          "tokens": 107,
+          "bytes_per_token": 1.83178
+        }
+      }
+    },
+    {
+      "name": "4096",
+      "vocab_size": 4096,
+      "control_or_new_proxy": "trained_on_redecoded_train_only_proxy",
+      "source_training_bytes_reconstructed": 3400,
+      "header_stream_int4_bytes_per_token": 1056768,
+      "model_total_PI_bytes_per_token_idealized_G8_core_unchanged": 7925760,
+      "microbench_total_utf8_bytes": 1655,
+      "microbench_total_tokens": 761,
+      "microbench_bytes_per_token": 2.17477,
+      "idealized_PI_bytes_per_utf8_byte": 3644412.906,
+      "idealized_max_utf8_bytes_per_sec_at_11p98089_MBps": 3.29,
+      "domains": {
+        "n64": {
+          "sentences": 6,
+          "utf8_bytes": 485,
+          "tokens": 208,
+          "bytes_per_token": 2.33173
+        },
+        "dialogue": {
+          "sentences": 5,
+          "utf8_bytes": 405,
+          "tokens": 110,
+          "bytes_per_token": 3.68182
+        },
+        "technical": {
+          "sentences": 5,
+          "utf8_bytes": 384,
+          "tokens": 170,
+          "bytes_per_token": 2.25882
+        },
+        "multilingual": {
+          "sentences": 4,
+          "utf8_bytes": 185,
+          "tokens": 154,
+          "bytes_per_token": 1.2013
+        },
+        "numbers": {
+          "sentences": 3,
+          "utf8_bytes": 196,
+          "tokens": 119,
+          "bytes_per_token": 1.64706
+        }
+      }
+    },
+    {
+      "name": "6144",
+      "vocab_size": 6144,
+      "control_or_new_proxy": "trained_on_redecoded_train_only_proxy",
+      "source_training_bytes_reconstructed": 3400,
+      "header_stream_int4_bytes_per_token": 1585152,
+      "model_total_PI_bytes_per_token_idealized_G8_core_unchanged": 8454144,
+      "microbench_total_utf8_bytes": 1655,
+      "microbench_total_tokens": 721,
+      "microbench_bytes_per_token": 2.295423,
+      "idealized_PI_bytes_per_utf8_byte": 3683044.002,
+      "idealized_max_utf8_bytes_per_sec_at_11p98089_MBps": 3.25,
+      "domains": {
+        "n64": {
+          "sentences": 6,
+          "utf8_bytes": 485,
+          "tokens": 198,
+          "bytes_per_token": 2.44949
+        },
+        "dialogue": {
+          "sentences": 5,
+          "utf8_bytes": 405,
+          "tokens": 104,
+          "bytes_per_token": 3.89423
+        },
+        "technical": {
+          "sentences": 5,
+          "utf8_bytes": 384,
+          "tokens": 159,
+          "bytes_per_token": 2.41509
+        },
+        "multilingual": {
+          "sentences": 4,
+          "utf8_bytes": 185,
+          "tokens": 148,
+          "bytes_per_token": 1.25
+        },
+        "numbers": {
+          "sentences": 3,
+          "utf8_bytes": 196,
+          "tokens": 112,
+          "bytes_per_token": 1.75
+        }
+      }
+    },
+    {
+      "name": "8192",
+      "vocab_size": 8192,
+      "control_or_new_proxy": "trained_on_redecoded_train_only_proxy",
+      "source_training_bytes_reconstructed": 3400,
+      "header_stream_int4_bytes_per_token": 2113536,
+      "model_total_PI_bytes_per_token_idealized_G8_core_unchanged": 8982528,
+      "microbench_total_utf8_bytes": 1655,
+      "microbench_total_tokens": 698,
+      "microbench_bytes_per_token": 2.37106,
+      "idealized_PI_bytes_per_utf8_byte": 3788401.537,
+      "idealized_max_utf8_bytes_per_sec_at_11p98089_MBps": 3.16,
+      "domains": {
+        "n64": {
+          "sentences": 6,
+          "utf8_bytes": 485,
+          "tokens": 190,
+          "bytes_per_token": 2.55263
+        },
+        "dialogue": {
+          "sentences": 5,
+          "utf8_bytes": 405,
+          "tokens": 104,
+          "bytes_per_token": 3.89423
+        },
+        "technical": {
+          "sentences": 5,
+          "utf8_bytes": 384,
+          "tokens": 150,
+          "bytes_per_token": 2.56
+        },
+        "multilingual": {
+          "sentences": 4,
+          "utf8_bytes": 185,
+          "tokens": 147,
+          "bytes_per_token": 1.2585
+        },
+        "numbers": {
+          "sentences": 3,
+          "utf8_bytes": 196,
+          "tokens": 107,
+          "bytes_per_token": 1.83178
+        }
+      }
+    },
+    {
+      "name": "12288",
+      "vocab_size": 12288,
+      "control_or_new_proxy": "trained_on_redecoded_train_only_proxy",
+      "source_training_bytes_reconstructed": 3400,
+      "header_stream_int4_bytes_per_token": 3170304,
+      "model_total_PI_bytes_per_token_idealized_G8_core_unchanged": 10039296,
+      "microbench_total_utf8_bytes": 1655,
+      "microbench_total_tokens": 652,
+      "microbench_bytes_per_token": 2.538344,
+      "idealized_PI_bytes_per_utf8_byte": 3955058.001,
+      "idealized_max_utf8_bytes_per_sec_at_11p98089_MBps": 3.03,
+      "domains": {
+        "n64": {
+          "sentences": 6,
+          "utf8_bytes": 485,
+          "tokens": 174,
+          "bytes_per_token": 2.78736
+        },
+        "dialogue": {
+          "sentences": 5,
+          "utf8_bytes": 405,
+          "tokens": 101,
+          "bytes_per_token": 4.0099
+        },
+        "technical": {
+          "sentences": 5,
+          "utf8_bytes": 384,
+          "tokens": 141,
+          "bytes_per_token": 2.7234
+        },
+        "multilingual": {
+          "sentences": 4,
+          "utf8_bytes": 185,
+          "tokens": 139,
+          "bytes_per_token": 1.33094
+        },
+        "numbers": {
+          "sentences": 3,
+          "utf8_bytes": 196,
+          "tokens": 97,
+          "bytes_per_token": 2.02062
+        }
+      }
+    }
+  ]
+}

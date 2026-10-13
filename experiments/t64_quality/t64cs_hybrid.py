@@ -90,10 +90,27 @@ class T64CSConfig:
     train_loops_min: int = 0  # > 0: sample loops in [train_loops_min, loops] per training batch (elastic depth)
     train_loops_mean: float = 0.0  # > 0: Poisson(mean) loop sampling (clipped) instead of uniform
     loop_inject: bool = False  # re-inject the token embedding at each later loop through a zero-init learned gate
+    # Optional group-specific recurrence. [4, 5] with two groups of two
+    # physical blocks is 18 effective steps, but only 4 unique core blocks.
+    # The legacy None path produces bit-identical weights/indices/outputs.
+    loops_per_group: Optional[Tuple[int, ...]] = None
+
+    @property
+    def group_loop_counts(self) -> Tuple[int, ...]:
+        if self.n_groups < 1 or self.n_physical_layers < 1 or self.loops < 1:
+            raise ValueError("invalid grouped recurrence geometry")
+        if self.loops_per_group is None:
+            return (self.loops,) * self.n_groups
+        counts = tuple(self.loops_per_group)
+        if (len(counts) != self.n_groups or
+            any(not isinstance(n, int) or isinstance(n, bool) or n < 1 or n > self.loops
+                for n in counts)):
+            raise ValueError("loops_per_group must contain per-group integers between 1 and loops")
+        return counts
 
     @property
     def n_steps(self) -> int:
-        return self.n_groups * self.n_physical_layers * self.loops
+        return sum(self.group_loop_counts) * self.n_physical_layers
 
     @property
     def n_routers(self) -> int:
@@ -300,7 +317,7 @@ class T64CSHybrid(nn.Module):
         self.step_embed = nn.Embedding(cfg.n_steps, cfg.d_model)
         self.routers = nn.ModuleList([nn.Linear(cfg.d_model, cfg.num_experts, bias=False) for _ in range(cfg.n_routers)]) if cfg.use_moe else None
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
-        self.loop_gate = nn.Parameter(torch.zeros(cfg.n_groups * cfg.loops)) if cfg.loop_inject else None
+        self.loop_gate = nn.Parameter(torch.zeros(sum(cfg.group_loop_counts))) if cfg.loop_inject else None
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         self.qat_enabled = False
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
@@ -364,16 +381,19 @@ class T64CSHybrid(nn.Module):
         loops = self._loops()
         P = cfg.n_physical_layers
         t = 0  # executed-step counter (engram injection point)
+        group_step_base = 0
+        group_gate_base = 0
+        group_counts = cfg.group_loop_counts
 
         for g in range(cfg.n_groups):
             prev_idx: Dict[int, torch.Tensor] = {}
             tied: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
             kv_cache: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
-            for r in range(loops):
+            for r in range(min(loops, group_counts[g])):
                 if self.loop_gate is not None and r > 0:
-                    x = x + self.loop_gate[g * cfg.loops + r] * e0
+                    x = x + self.loop_gate[group_gate_base + r] * e0
                 for layer in range(P):
-                    step = (g * cfg.loops + r) * P + layer
+                    step = group_step_base + r * P + layer
                     blk = self.blocks[g * P + layer]
                     x = x + self.step_embed.weight[step]
                     h_attn = blk.attn_norm(x)
@@ -405,11 +425,13 @@ class T64CSHybrid(nn.Module):
                     if self.engram is not None and t == cfg.engram_after_step:
                         x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
                     t += 1
+            group_step_base += group_counts[g] * P
+            group_gate_base += group_counts[g]
 
         x = self.final_norm(x)
         logits = F.linear(x, emb_w)
 
-        self.last_stats = {"loops": float(loops)}
+        self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}
         if cfg.use_moe:
             balance = torch.stack(balances).mean()
             zloss = torch.stack(zs).mean()
@@ -443,6 +465,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     """
     d = cfg.d_model
     G, P, L = cfg.n_groups, cfg.n_physical_layers, cfg.loops
+    counts = cfg.group_loop_counts
     attn_q_o = 2 * d * cfg.n_heads * cfg.head_dim
     attn_kv = 2 * d * cfg.n_kv_heads * cfg.head_dim
     attn = attn_q_o + attn_kv
@@ -452,7 +475,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     embed = cfg.vocab_size * d
     eng_proj = 2 * (2 * cfg.engram_dim) * d if cfg.use_engram else 0
     n_pool = G * P * cfg.num_experts if cfg.use_moe else 0
-    steps = G * P * L
+    steps = cfg.n_steps
 
     group_core = P * (attn + shared)
     resident_core = (G * group_core if cfg.core_resident else 0) + eng_proj
@@ -463,7 +486,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     head_bytes = _int4_bytes(embed)
     core_stream = 0 if cfg.core_resident else G * _int4_bytes(group_core)
     streamed = loads_per_token * expert_bytes + head_bytes + core_stream
-    kv_layers = G * P * (1 if cfg.kv_share_loops else L)
+    kv_layers = G * P if cfg.kv_share_loops else steps
     kv_per_token = kv_layers * cfg.n_kv_heads * cfg.head_dim * 2  # INT8 K and V
     sd_slot_bytes = cfg.engram_dim * 2
     budget_bytes = PI_BYTES_PER_SEC / target_tok_s
@@ -490,7 +513,8 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
             "resident_weights_bytes": resident_bytes,
             # looped streamed groups must hold a whole group plus one prefetched layer; loops == 1 streams layer by layer
             "core_stream_double_buffer_bytes": 0 if cfg.core_resident else (
-                _int4_bytes(group_core) + _int4_bytes(attn + shared) if L > 1 else 2 * _int4_bytes(attn + shared)),
+                _int4_bytes(group_core) + _int4_bytes(attn + shared)
+                if max(counts) > 1 else 2 * _int4_bytes(attn + shared)),
             "kv_bytes_per_token_int8": kv_per_token,
             "kv_bytes_ctx256": 256 * kv_per_token,
             "kv_bytes_ctx1024": 1024 * kv_per_token,
