@@ -44,3 +44,7 @@ Remaining before real trained Ultra tok/s:
 4. Only when the separate N64 lane has exclusive `sc64_lock`, execute a strict guest ROM-ID/SRAM DONE/CRC capture without interrupting production jobs or others' console experiments. Distinguish real tok/s from analytical speed.
 
 The new dense English/facts training recipe and matched MoE32 E128/E256, QAT25/50% recipes remain SHA-pinned and GPU-blocked. No files belonging to independent data/console agents were overwritten.
+
+## Final native-Windows staging proof (after gated build integration)
+
+Commit `e4ef2af` installed the guarded source/C/Makefile pipeline. Native WRX80 Windows ran **17 passing pack/source/MoE tests** after fast-forward to that commit. Then `scripts/copy_real_g3_trained_asset.py` created only a new private, isolated DFS source at `T:\z-scratch\t64q1\runs\real_G3_offline_DFS_staging_20261013_v1\codesign_experts.bin` from v2's independently verified bundle. SHA256 readback **`002a0955a9fc53ee900576b779e840c88cd2611aadd81473854224a41ee20b63`**; 8,454,144 bytes. The script confirms no ROM, no N64 access, no model release. This staging remains on WRX80; Mac Pro private source sync, N64 ROM build and physical launch are **not performed**. GPU remained at **20,644 MiB used, 3,499 MiB free**, so CUDA training did not start and Windows inference stayed intact.
