@@ -79,6 +79,13 @@ Fresh byte-level BPE on 200 MB refined train text, measured on 20 MB val_general
 - Data artifacts in outputs (`@bootgroup.net /etc/bin/…`, name-list loops) suggest residual code/path/boilerplate in the refined corpus → data audit in flight.
 - Resident core costs +0.28 NLL at half the params; G3 vs G11 ≈ equal (+0.04). This raises the value of Engram / streamed-knowledge capacity for the resident family.
 
+## Corpus audit (2026-10-14, MEAS-CPU; artifacts T:\z-scratch\t64q1\data_audit_20261014b\, spot-checked)
+(An earlier Haiku audit claiming "0% code, production-ready" had no artifacts and is discarded.)
+- 400 seeded windows: prose 84%, list/table 12%, code/markup 2%, paths/URLs/handles 1.3%, boilerplate 0.5%, garbled 0.5% (heuristic; 35/40 agree with a manual read, disagreements prose↔list only).
+- 50M-token scan: braces 2.1%, LaTeX 1.7%, URLs 1.6%, paths 2.2%, @handles 0.7% of windows. Worst source **finemath0** (206.5M tokens): braces 20%, LaTeX 17%, line repeats 4%. Sources: dclm_edu 359M, fineweb 291M, finemath 207M, cosmopedia 206M, wikipedia 194M.
+- "bootgroup" occurs **0** times in the corpus → the `@bootgroup.net` output is model hallucination (sub-word mashup), not data leakage. Corpus is mostly clean; not the cause of 0/9 answers.
+- **Decision:** keep refined_v2 for all matched architecture runs (data contract). Build a separate **refined_v3 data arm** later: cap finemath and drop windows with URLs/paths/handles/LaTeX-heavy markup, plus teacher-distilled simple-English facts; test as one matched data comparison on the winning architecture.
+
 ## Sol red-team integration (2026-10-14, `2026-10-13_sol_red_team_and_compute_model_v1.md`)
 - **MEAS-PHYS:** archived RSP INT4 dot fixtures imply **100–134 MMAC/s** incl. unpack/SP-DMA/dispatch, excl. trained scale application (CPU scale epilogue may cost comparable time — HYP).
 - **ANALYTIC @13.99 MB/s:** G3 + full head 10.57 MB/token → 756 ms PI floor; G11 + full head 12.42 MB → 888 ms. With ~54M MAC/token at ≤134 MMAC/s (≥400 ms compute), streamed G3/G11 cap near ~1 tok/s even with good overlap.
