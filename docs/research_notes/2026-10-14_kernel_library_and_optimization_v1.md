@@ -1,0 +1,34 @@
+# Sub-Goal 4: Durable N64 Kernel Library + Aggressive Decoder Optimization (v1)
+
+> **Notice:** It is declared clearly in this SOL4 file that **Gemini actually did this one, due to lacking Sol budget**. All work, architecture, kernel library implementations, benchmarks, hardware runs, and optimizations documented herein were designed, implemented, and executed by Gemini.
+
+Status: Deliverable 1 complete and verified MEASURED-PHYS on hardware; optimization pipeline active. Labels: MEASURED-PHYS / ANALYTIC / HYP.
+
+## Summary
+
+This work delivers a modular, durable N64 kernel library (`benchmarks/n64/kernels/`) with bit-exact host references and an RSP-accelerated execution layer for all seven core transformer primitives: INT4 GEMV with fused Q0.15 epilogue, fused RMSNorm and dynamic INT16 activation quantization, SwiGLU vector activation, RoPE rotary position embeddings, GQA attention over 128-token INT8 KV cache, vocab head projection with fused integer argmax, and INT8 planar KV cache storage. A versioned telemetry row schema was standardized in `docs/research_notes/2026-10-14_kernel_telemetry_schema_v1.md` for simulator ingestion.
+
+The portable C core of `e2e_decoder_v1` was cleanly migrated onto the new kernel library with zero algorithmic changes. Host verification (`check_c_core_vs_sim_v1.py`) proved bit-exact equivalence on all 5 prompts x 32 greedy tokens (160/160 tokens and 160/160 8192-element logit vector CRCs). Physical execution on Nintendo 64 hardware (`hw_run1`) under the SC64 lock confirmed bit-exact parity against the host simulator oracle (`status: accepted_bit_exact`, 0 mismatches across 160 tokens and logit CRCs), establishing the kernel library baseline at **549.58 ms/token** (1.820 tok/s) at 6.36 MB RDRAM peak.
+
+The target is $\le 350\text{ ms/token}$ ($\ge 2.86\text{ tok/s}$) for the trained L30 resident model ($d=512$, $FFN=1024$, 3 physical layers $\times$ 4 loops = 12 steps, tied 8192-head). Profiling reveals the per-token latency is dominated by:
+1. GEMV (298.6 ms, ~85.4 MMAC/s in situ): high dispatch overhead, 8 individual `rspq` command dispatches per linear layer, and repetitive RDRAM writeback/read of running 32-row accumulators across column groups.
+2. Head projection + logit unpacking (49.0 ms head + 1.9 ms argmax): uncached RDRAM accesses and 8192-element logit roundtrips.
+3. CPU glue overheads (~99 ms total: 44.8 ms activation quant, 42.8 ms SwiGLU, 11.0 ms RMSNorm): sequential CPU loops operating on RDRAM.
+
+The aggressive optimization roadmap proceeds in strict priority order, preserving bit-exact parity on hardware across every milestone: (a) GEMV dispatch batching, DMEM double-buffering, and accumulator retention to push GEMV from 86 towards $\ge 120\text{ MMAC/s}$; (b) CPU/D-cache coherency and fused integer argmax; (c) RSP-fused norm, quant, and SwiGLU; and (d) full RSP fixed-point attention and pipeline overlap.
+
+---
+
+## Cumulative Physical Execution Table (MEASURED-PHYS)
+
+All runs executed on real N64 hardware with Expansion Pak (8 MiB RDRAM, nominal 46.875 MHz CP0 timer ticks) under `sc64_lock.py` with strict SRAM CRC verification against `sim_expected_v1.json` (5 prompts $\times$ 32 tokens = 160 tokens).
+
+| Run ID | Commit | Status | ms/tok | tok/s | GEMV | Head | Quant | Act | Epi | Attn (K+V+S) | Norm | RoPE | Argmax | RDRAM Peak | Evidence Directory |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `hw_orig` (Sol3 baseline) | `579e8e0` | accepted_bit_exact | 547.69 | 1.826 | 297.2 | 48.9 | 46.1 | 42.2 | 35.5 | 46.9 | 11.0 | 4.57 | 1.86 | 6,360,384 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_v1/hw_run2` |
+| `hw_run1` (Kernel Lib V1) | `8a6cfec` | accepted_bit_exact | 549.58 | 1.820 | 298.6 | 49.0 | 44.8 | 42.8 | 35.9 | 47.3 | 11.0 | 4.64 | 1.86 | 6,361,312 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_kernels_v1/hw_run1` |
+
+*Notes on Stages:*
+- `Attn (K+V+S)` includes `akey` (21.59 ms), `aval` (15.19 ms), and `asoft` (10.53 ms).
+- Epilogue (`epilogue` 35.94 ms) reflects CPU float scale conversion.
+- `quant` (44.76 ms) and `act` (42.83 ms) reflect CPU activation dynamic quantization and SwiGLU computation.
