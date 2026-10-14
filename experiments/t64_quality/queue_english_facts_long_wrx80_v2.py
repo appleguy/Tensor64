@@ -575,6 +575,7 @@ def main():
     if a.status:
         s = inspect_state(Q / "state.json")
         merge_appended(s)  # in-memory view only; the next tick persists it
+        register_appended(s)  # so sidecar-only sft/eval_variant rows rank correctly in the view
         prio = read_priority()
         print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1))
         print("priority:", json.dumps(prio))
