@@ -1,0 +1,33 @@
+# Principal architecture thinking v2 — three-resource co-design (2026-10-14)
+
+Labels as in the v1 decision note. All latencies here are ANALYTIC/HYP unless marked.
+
+## 1. The N64 has three independent resources; current designs saturate one
+- **RDRAM** (~4.2 MB of weight space after code/KV/buffers; 128-token KV is now ~0.1 MB at INT8 shared-KV).
+- **PI** (13.99 MB/s planning rate, MEAS-PHYS benchmark).
+- **RSP** (100–134 MMAC/s INT4, MEAS-PHYS fixtures, excl. scale epilogue).
+
+Streamed G3/G11 saturate PI (756–888 ms/token) while the RSP idles ~40% of the time and RDRAM holds only a transient buffer. A pure resident core saturates RDRAM + RSP and leaves **PI completely idle**: wasting ~7–9 MB/token of free bandwidth at 1.5 tok/s. The best design should load all three.
+
+## 2. Corollary: in a resident core, depth is nearly free in bytes
+Once weights are resident, extra recurrent loops cost only RSP time. Resident d512/FFN1024 ×3 physical layers ≈ 6.7M MAC/pass. At ~120 MMAC/s and a 667 ms (1.5 tok/s) budget with ~40% for attention/scales/norm overhead, ≈ 48M matmul MAC/token → **up to ~6–7 loops** (18–21 effective layers) instead of 4. So the resident family should be sized: **max params that fit RDRAM, then max loops that fit the RSP budget.** Queue job L100 (loops 8, head128) tests depth 8 vs 4 at fixed resident bytes.
+
+## 3. Proposed lead candidate: Resident Core + Streamed Knowledge (RCSK)
+- **Resident reasoning core:** 1 group × 3 phys × 4–6 loops, d512, FFN1024, factorized head r128, INT4 (≈3.9 MB), shared-KV 128 tokens.
+- **Streamed knowledge FFN(s):** 1–2 *unshared, single-pass* wide SwiGLU layers (e.g. d512→4096, ≈6.3M params, 3.1 MB INT4 each) inserted mid-stack, stored on cartridge SDRAM, **streamed every token while the RSP runs the resident loops before them**.
+- Per token: PI ≈ 3.1–6.3 MB → 225–450 ms, fully overlappable with resident compute (~300–450 ms). Compute adds only 6–12M MAC. **Estimate 1.6–2.2 tok/s** (HYP), total params ≈ 17–23M, with facts stored in non-shared streamed weights where capacity matters most and recurrence stored in resident weights where reuse matters most.
+- Why dense-streamed beats MoE here: a dense streamed layer is **perfectly prefetchable** (the address is known before the token starts). MoE must route first and fetch second, which serializes PI behind compute unless routing is predicted a token ahead. **Prefetchability matters more than sparsity on the N64.** If MoE is revisited, route from the *previous* token's hidden state (lookahead routing) so expert fetch overlaps compute; measure the quality cost of that lag.
+- Falsifier: RCSK (L-job, needs a small `streamed_ffn_layers` arch option) vs L80 (same resident core, no streamed layer) vs L20 G3 at 1B tokens. RCSK must beat L80 on factual items of the 48×128 set; otherwise the PI bandwidth is better spent elsewhere (e.g. deeper loops only).
+
+## 4. Data is probably the second-largest lever after token count
+TinyStories-scale results show 10–30M models write coherent English when the data matches their capacity. Our corpus is general web/encyclopedic English. Propose a **teacher-distilled simple-English fact/explanation corpus** (local Qwen on the Mac Pro — now free after stopping the Gemma server; one large model per host) as a matched data arm: same model, 1B tokens, X% synthetic vs 0%. This is the cheapest test of "capacity-matched data" versus "more parameters".
+
+## 5. Smaller points
+- Factorized head r128 costs 1.1M MAC and 0.56 MB: always use it in N64 candidates unless L70/L80 show a quality loss.
+- Dense INT3 packing only pays off with an RSP unpack (Sol sub-goal 2); until then, INT3 QAT runs measure only quality tolerance.
+- Hold Engram until RCSK is measured; a hashed n-gram table is another prefetchable PI consumer and can compete for the same bandwidth later.
+
+## Decisions
+1. Lead hypothesis moves from "streamed G3" to **RCSK**; G3 remains the deployable fallback.
+2. Next code task after the L10 verdict: `streamed_ffn_layers` arch option + RCSK queue job; teacher-distilled data arm.
+3. Next physical task after PWD=5: Sol's resident-block ROM (measures the RSP budget that sets the loop count).
