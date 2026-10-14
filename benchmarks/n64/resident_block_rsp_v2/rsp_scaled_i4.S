@@ -391,6 +391,8 @@ ScaledGemv_Batch:
  move s2, zero
 
 .Lbatch_chunk_loop:
+ jal DMAWaitIdle
+ nop
  vxor $v00, $v00, $v00
  li t0, GV_OUT
  sqv $v00, 0, 0x00, t0
