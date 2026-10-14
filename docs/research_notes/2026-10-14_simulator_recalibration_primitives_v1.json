@@ -1,0 +1,228 @@
+{
+ "clock_basis": "raw CP0 Count at nominal 46,875,000 Hz",
+ "code_git_head": "2219d56ec8715ed66539a81b2d1441b1319339eb",
+ "coefficients": {
+  "act_ms_per_swiglu_elem": 0.0032989787215533624,
+  "act_resid_to_swiglu_elem_cost_ratio": 0.08327152266174412,
+  "afin_ms_per_call": 0.17105565555555557,
+  "akey_ms_per_call": 1.7895286444444445,
+  "aquant_ms_per_call": 0.670921188888889,
+  "argmax_ms": 1.858304,
+  "asoft_ms_per_call_alpha": 0.23416703115657883,
+  "asoft_ms_per_call_per_ctx_beta": 0.031062865935089366,
+  "aval_ms_per_call": 1.2528473777777778,
+  "embed_ms": 0.514738,
+  "epi_body_ms_per_row": 0.0005694926940035273,
+  "epi_head_ms_per_row": 0.0012882850863405264,
+  "gemv_head_ms_per_mac_only": 1.1646281846364339e-05,
+  "gemv_ms_per_mac_A": 1.148875486718285e-05,
+  "gemv_ms_per_mac_only": 1.1626893910465078e-05,
+  "gemv_ms_per_row_B": 8.065381334092699e-05,
+  "kvstore_ms": 1.0367166666666665,
+  "norm_final_ms": 0.3440204761904777,
+  "norm_ms_per_block": 0.4457289968253968,
+  "quant_ms_per_elem": 0.001140631732125899,
+  "rope_ms_per_head": 0.044825296732026135
+ },
+ "diagnostics": {
+  "asoft_fit": {
+   "max_abs_resid_ms_per_call": 0.00062607711910867,
+   "n_points": 10,
+   "points_n_vs_ms_per_call": [
+    [
+     20.5,
+     0.8704799444444444
+    ],
+    [
+     2.5,
+     0.3122417777777778
+    ],
+    [
+     25.5,
+     1.026246
+    ],
+    [
+     5.0,
+     0.3895494320987654
+    ],
+    [
+     26.5,
+     1.0579590555555556
+    ],
+    [
+     5.5,
+     0.4046305777777777
+    ],
+    [
+     23.5,
+     0.9640389444444444
+    ],
+    [
+     4.0,
+     0.35826488888888885
+    ],
+    [
+     22.5,
+     0.9329491666666666
+    ],
+    [
+     3.5,
+     0.3430488888888889
+    ]
+   ]
+  },
+  "e2e_act_ticks_per_swiglu_elem_incl_resid": 154.63962757281385,
+  "e2e_akey_ticks_per_attn_call": 83884.15520833332,
+  "e2e_quant_ticks_per_elem": 53.46711244340151,
+  "quant_head_check_ms": {
+   "decode_minus_prefill": 0.5913151458200971,
+   "predicted_head": 0.5840034468484603
+  },
+  "sol3_k_rsp_ticks_per_attn_call": 32941.5,
+  "sol3_v2_per_call_ticks": {
+   "down": 332275.75,
+   "gate": 333169.75,
+   "k": 70482.0,
+   "o": 183047.25,
+   "q": 182556.25,
+   "up": 333351.75,
+   "v": 70215.25
+  },
+  "sol3_v2_quant_ticks_per_elem": 52.83929443359375,
+  "sol3_v2_swiglu_ticks_per_elem": 175.1083984375,
+  "sol3_v2_ticks_per_mac": {
+   "down": 0.633765697479248,
+   "gate": 0.6354708671569824,
+   "k": 1.075469970703125,
+   "o": 0.6982698440551758,
+   "q": 0.6963968276977539,
+   "up": 0.6358180046081543,
+   "v": 1.0713996887207031
+  }
+ },
+ "in_sample_decode_stage_ms": {
+  "act": {
+   "meas_ms": 42.2256748,
+   "pred_ms": 42.2256748
+  },
+  "afin": {
+   "meas_ms": 2.052667866666667,
+   "pred_ms": 2.052667866666667
+  },
+  "akey": {
+   "meas_ms": 21.474343733333335,
+   "pred_ms": 21.474343733333335
+  },
+  "aquant": {
+   "meas_ms": 8.051054266666668,
+   "pred_ms": 8.051054266666668
+  },
+  "argmax": {
+   "meas_ms": 1.858304,
+   "pred_ms": 1.858304
+  },
+  "asoft": {
+   "meas_ms": 11.644015466666668,
+   "pred_ms": 11.64428344581836
+  },
+  "aval": {
+   "meas_ms": 15.034168533333332,
+   "pred_ms": 15.034168533333332
+  },
+  "embed": {
+   "meas_ms": 0.514738,
+   "pred_ms": 0.514738
+  },
+  "epilogue": {
+   "meas_ms": 35.483743600000004,
+   "pred_ms": 35.483743600000004
+  },
+  "gemv": {
+   "meas_ms": 297.17224653333335,
+   "pred_ms": 297.1722465333336
+  },
+  "head": {
+   "meas_ms": 48.84804653333333,
+   "pred_ms": 48.84804653333337
+  },
+  "kvstore": {
+   "meas_ms": 1.0367166666666665,
+   "pred_ms": 1.0367166666666665
+  },
+  "norm": {
+   "meas_ms": 11.0415164,
+   "pred_ms": 11.0415164
+  },
+  "quant": {
+   "meas_ms": 46.143584,
+   "pred_ms": 46.13627230102836
+  },
+  "rope": {
+   "meas_ms": 4.572180266666666,
+   "pred_ms": 4.572180266666666
+  }
+ },
+ "label": "SIM calibration from MEASURED-PHYS training telemetry",
+ "schema": "tensor64-e2e-stage-primitives-v1",
+ "training": {
+  "e2e_strict_json": "/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_v1/hw_run2/e2e_strict.json",
+  "e2e_strict_sha256": "f5f5bf1add4dc759825496631c6e5e4ce357d16e0223609a33dea8a482a7d0be",
+  "gen": 32,
+  "n_prompts": 5,
+  "prompt_lens": [
+   5,
+   10,
+   11,
+   8,
+   7
+  ],
+  "role": "TRAINING only",
+  "rom_sha256": "facb092f7e84ba7efe3f95c3bb17257c7ae6a69c1bb1f65bcf13e5540239b76e",
+  "shape": {
+   "d": 512,
+   "ffn": 1024,
+   "layers": 3,
+   "loops": 4,
+   "vocab": 8192
+  },
+  "sol3_rom_sha256": "0d42cd30de50f42f9ae843d3265c83520d8f3036b23c5a7fe8f1617bb3d2485a",
+  "sol3_v2_strict_json": "/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol3_resident_rsp_v2_20261014/run5_upload_run/resident_rsp_strict.json",
+  "sol3_v2_strict_sha256": "a2d48c1763a8ad715d51854d8beef84f10eac63094645d7b842e5788337a1c7a"
+ },
+ "validated_feature_range": {
+  "ctx_n": [
+   5,
+   42
+  ],
+  "ffn": [
+   1024,
+   1024
+  ],
+  "gemv_shapes_MxK": [
+   [
+    512,
+    512
+   ],
+   [
+    128,
+    512
+   ],
+   [
+    1024,
+    512
+   ],
+   [
+    512,
+    1024
+   ],
+   [
+    8192,
+    512
+   ]
+  ],
+  "loops": [
+   4,
+   4
+  ]
+ }
+}
