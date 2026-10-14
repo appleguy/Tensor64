@@ -18,6 +18,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <math.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -87,7 +88,25 @@ void t64_swiglu(const float *gate, const float *up, unsigned f_dim, float *ff_ou
 void t64_vec_add(float *x, const float *res, unsigned dim);
 
 /* Deterministic IEEE binary32 exponential matching simulation oracle */
-float t64_expf(float x);
+static inline float t64_expf(float x) {
+    if (x < -86.0f) return 0.0f;
+    if (x > 87.0f) x = 87.0f;
+    float y = x * 0x1.715476p+0f;
+    int n = (int)lrintf(y);
+    float r = (y - (float)n) * 0x1.62e43p-1f;
+    float p = 0x1.a01a02p-13f;
+    p = p * r + 0x1.6c16c2p-10f;
+    p = p * r + 0x1.111112p-7f;
+    p = p * r + 0x1.555556p-5f;
+    p = p * r + 0x1.555556p-3f;
+    p = p * r + 0x1.0p-1f;
+    p = p * r + 1.0f;
+    p = p * r + 1.0f;
+    uint32_t bits = (uint32_t)(n + 127) << 23;
+    union { uint32_t u; float f; } u;
+    u.u = bits;
+    return p * u.f;
+}
 
 /* -------------------------------------------------------------------------
  * Kernel 4: Rotary Position Embedding (RoPE)
