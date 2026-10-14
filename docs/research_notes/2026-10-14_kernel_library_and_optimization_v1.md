@@ -28,6 +28,7 @@ All runs executed on real N64 hardware with Expansion Pak (8 MiB RDRAM, nominal 
 | `hw_orig` (Sol3 baseline) | `579e8e0` | accepted_bit_exact | 547.69 | 1.826 | 297.2 | 48.9 | 46.1 | 42.2 | 35.5 | 46.9 | 11.0 | 4.57 | 1.86 | 6,360,384 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_v1/hw_run2` |
 | `hw_run1` (Kernel Lib V1) | `8a6cfec` | accepted_bit_exact | 549.58 | 1.820 | 298.6 | 49.0 | 44.8 | 42.8 | 35.9 | 47.3 | 11.0 | 4.64 | 1.86 | 6,361,312 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_kernels_v1/hw_run1` |
 | `hw_opt1` (D-cache Coherency + Epi) | `f93461f` | accepted_bit_exact | 498.63 | 2.005 | 270.3 | 43.9 | 44.9 | 43.2 | 30.3 | 35.1 | 10.9 | 4.63 | 1.87 | 6,361,152 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_opt1/hw_run1` |
+| `hw_opt2` (Quant Reuse + Fused Argmax) | `db43fd6` | accepted_bit_exact | 485.73 | 2.059 | 270.5 | 43.9 | 33.4 | 43.2 | 30.5 | 35.1 | 10.9 | 4.64 | 0.00 | 6,361,472 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_opt2/hw_run1` |
 
 *Notes on Stages:*
 - `Attn (K+V+S)` includes `akey` (21.59 ms), `aval` (15.19 ms), and `asoft` (10.53 ms).
