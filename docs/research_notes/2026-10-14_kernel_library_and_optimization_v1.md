@@ -32,6 +32,7 @@ All runs executed on real N64 hardware with Expansion Pak (8 MiB RDRAM, nominal 
 | `hw_opt3` (Inlined expf + Unroll SwiGLU) | `9647042` | accepted_bit_exact | 473.23 | 2.113 | 269.8 | 43.9 | 32.9 | 32.6 | 30.2 | 36.8 | 10.9 | 4.67 | 0.00 | 6,361,472 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_opt3/hw_run1` |
 | `hw_opt4` (Unroll Epi 8w + Head/Unpack) | `3025cf2` | accepted_bit_exact | 457.74 | 2.185 | 268.9 | 43.4 | 32.5 | 32.5 | 16.9 | 36.9 | 10.6 | 4.70 | 0.00 | 6,361,472 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_opt4/hw_run1` |
 | `hw_opt5` (ScaledGemv_Batch Cmd 1) | `4125c63` | accepted_bit_exact | 451.68 | 2.214 | 262.8 | 43.4 | 32.5 | 32.4 | 16.9 | 36.9 | 10.6 | 4.73 | 0.00 | 6,361,472 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_opt5/hw_run1` |
+| `hw_opt6` (Fused t64_norm_quant) | `8e73370` | accepted_bit_exact | 452.58 | 2.210 | 262.7 | 43.4 | 19.0 | 32.4 | 17.0 | 36.9 | 21.7 | 4.74 | 0.00 | 6,361,472 | `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L30_opt6/hw_run1` |
 
 *Notes on Stages:*
 - `Attn (K+V+S)` includes `akey` (21.59 ms), `aval` (15.19 ms), and `asoft` (10.53 ms).
