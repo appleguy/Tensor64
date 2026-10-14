@@ -1,0 +1,21 @@
+[
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 8,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false
+  },
+  "description": "once weights are resident, recurrence depth costs only RSP time; tests depth 8 vs 4 at fixed resident bytes",
+  "id": "L100_resident_core_deep8_head128"
+ }
+]
