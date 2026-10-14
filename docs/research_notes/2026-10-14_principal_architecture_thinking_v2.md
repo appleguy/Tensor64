@@ -31,3 +31,7 @@ TinyStories-scale results show 10–30M models write coherent English when the d
 1. Lead hypothesis moves from "streamed G3" to **RCSK**; G3 remains the deployable fallback.
 2. Next code task after the L10 verdict: `streamed_ffn_layers` arch option + RCSK queue job; teacher-distilled data arm.
 3. Next physical task after PWD=5: Sol's resident-block ROM (measures the RSP budget that sets the loop count).
+
+## Update 2026-10-14 (Sol sub-goal 2, `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md`)
+- Build-only resident-block ROM ready (SHA `8f99aeff…`): 1 phys d512 layer ×4, INT4 8x64+FP16, 128-token INT8 KV, factorized head, CPU-reference bit-exact on host. Uses independent per-pass KV (conservative vs shared-KV). **Physical run awaits owner approval** — it is the measurement that fixes the resident loop budget.
+- **Precision placement rule (ANALYTIC):** dense INT3 saves 24.8% bytes but the RSP unpack ceiling is ~40 MMAC/s vs 100–134 for INT4. So INT3 belongs only on **PI-bound streamed weights** (streamed FFN/experts, Engram rows), never on the **compute-bound resident core**, which stays INT4.
