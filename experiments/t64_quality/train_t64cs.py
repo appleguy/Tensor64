@@ -274,6 +274,7 @@ def main() -> None:
     ap.add_argument("--no-resume", action="store_true")
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
+    ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
     ap.add_argument("--keep-ckpts", type=int, default=0, help="Keep only the newest N ckpt_step_*.pt (0 = keep all)")
     ap.add_argument("--locked-eval-audit-root", type=Path, default=Path(r"T:\z-scratch\t64q1\evals"),
                     help="Directory with SHA-pinned locked-eval exclusion audits (v2 corpus only)")
@@ -312,7 +313,7 @@ def main() -> None:
             if weight <= 0:continue
             capacity = corpus["token_counts"].get(f"{family}:train", 0)
             exposure = (args.steps * args.batch_size * args.seq_len * args.grad_accum * weight / total_weight)
-            limit = 5.0 if family == "dialogue" else 3.0
+            limit = 5.0 if family == "dialogue" else args.max_exposure
             if not capacity or exposure > limit * capacity:
                 ap.error(f"v2 {family} capacity {capacity:,} tokens would be exposed ~{exposure/max(1,capacity):.1f}x; choose fewer steps or a larger corpus")
         contract = {"v2_compiled_sha256": receipt_sha, "mix": mix, "seq_len": args.seq_len,

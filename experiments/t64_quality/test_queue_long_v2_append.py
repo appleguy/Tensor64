@@ -45,11 +45,11 @@ class AppendJobs(unittest.TestCase):
         q.PRIORITY = q.Q / "priority.json"
         self.state_path = q.Q / "state.json"
         q.atomic_write(self.state_path, q.initial_state())
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear(); q.EXTRA_TRAIN.clear()
 
     def tearDown(self):
         q.Q, q.APPENDED, q.PRIORITY = self.old
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear(); q.EXTRA_TRAIN.clear()
         self.tmp.cleanup()
 
     def test_append_does_not_touch_state_and_merges(self):
@@ -114,6 +114,34 @@ class AppendJobs(unittest.TestCase):
         self.assertEqual(c150[c150.index("--keep-ckpts") + 1], "4")
         with self.assertRaises(ValueError):
             q.validate_append_entry({"id": "Zk", "arch": {}, "keep_ckpts": 9}, set())
+
+    def test_wave8_L200_5b_overrides_and_checkpoint_step_evals(self):
+        wave8 = Path(__file__).parent / "queue_long_v2_append_wave8_L200_lead_5b.json"
+        q.append_jobs(wave8)
+        st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)
+        st = q.inspect_state(self.state_path)
+        ids = [r["id"] for r in st["jobs"]]
+        self.assertEqual(len([i for i in ids if i.startswith("L200_lead_5b")]), 7)
+        c = q.command(next(r for r in st["jobs"] if r["id"] == "L200_lead_5b"))
+        g = lambda f: c[c.index(f) + 1]
+        self.assertEqual((g("--steps"), g("--warmup"), g("--qat-start-frac"), g("--ckpt-every"), g("--val-every"),
+                          g("--keep-ckpts"), g("--max-exposure"), g("--lr")),
+                         ("38150", "1000", "0.85", "7630", "1000", "4", "5.0", "1e-3"))
+        self.assertEqual(38150 * 131072, 5000396800)
+        # defaults for other jobs are unchanged
+        c0 = q.command(next(r for r in st["jobs"] if r["id"] == "L40_unique12"))
+        self.assertEqual((c0[c0.index("--steps") + 1], c0[c0.index("--max-exposure") + 1], c0[c0.index("--warmup") + 1]), ("7630", "3.0", "300"))
+        # checkpoint_step evals score ckpt_step_N.pt; final eval scores final.pt
+        run = q.RUNS / ("longq_L200_lead_5b_" + q.DATE)
+        self.assertEqual(q.eval_ckpt("L200_lead_5b_factual_s15260"), run / "ckpt_step_15260.pt")
+        self.assertEqual(q.eval_ckpt("L200_lead_5b_factual"), run / "final.pt")
+        self.assertNotEqual(q.eval_dir("L200_lead_5b_factual_s7630"), q.eval_dir("L200_lead_5b_factual"))
+        for bad in ({"of": "L10_g11", "checkpoint_step": 0}, {"of": "L10_g11", "checkpoint_step": "7"}, {"of": "L10_g11", "x": 1}):
+            with self.assertRaises(ValueError):
+                q.validate_append_entry({"id": "bad", "factual_eval": bad}, {"L10_g11"})
+        for bad in ({"steps": 0}, {"bogus": 1}, {"warmup": 1.5}):
+            with self.assertRaises(ValueError):
+                q.validate_append_entry({"id": "bad2", "arch": {}, "train": bad}, set())
 
     def test_command_has_head_rank_and_bits(self):
         q.append_jobs(WAVE2)

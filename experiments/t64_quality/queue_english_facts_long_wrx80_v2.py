@@ -74,7 +74,9 @@ EXTRA_KEEP_CKPTS: dict = {}            # jid -> --keep-ckpts override (disk-heav
 DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
 SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
-FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id}
+FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id, ["checkpoint_step": N]}
+EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides (steps/warmup/qat_start_frac/ckpt_every/val_every/max_exposure)
+TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float}
 SFT_DATA = ROOT / "data_sft_english_ef128_disjoint_v5"
 SFT_STEPS = 2336                       # ~1.00 epoch of SFT v5 real positions at 64x8x256 per step
 
@@ -83,9 +85,21 @@ def run_dir(jid: str) -> Path:
     return RUNS / f"longq_{jid}_{DATE}"
 
 
+def steps_of(jid: str) -> int:
+    return EXTRA_TRAIN.get(jid, {}).get("steps", STEPS)
+
+
+def eval_ckpt(jid: str) -> Path:
+    """Checkpoint a factual eval scores: final.pt, or ckpt_step_<checkpoint_step>.pt when that optional field is set."""
+    fe = FACTUAL_EVAL.get(jid)
+    cs = fe.get("checkpoint_step") if fe else None
+    return run_dir(fe["of"] if fe else _eval_of(jid) or jid) / ("final.pt" if cs is None else f"ckpt_step_{cs}.pt")
+
+
 def eval_dir(jid: str) -> Path:
     if jid in FACTUAL_EVAL:
-        return EVALS / f"longq_{FACTUAL_EVAL[jid]['of']}_factual_likelihood_v1_{DATE}"
+        cs = FACTUAL_EVAL[jid].get("checkpoint_step")
+        return EVALS / f"longq_{FACTUAL_EVAL[jid]['of']}_factual_likelihood_v1{'' if cs is None else f'_step{cs}'}_{DATE}"
     if jid in DEPTH_EVAL:
         return EVALS / f"longq_{DEPTH_EVAL[jid]['of']}_depth{DEPTH_EVAL[jid]['depth']}_48x128_{DATE}"
     if jid in VARIANT_EVAL:
@@ -224,6 +238,8 @@ def register_appended(state: dict) -> None:
             SFT_JOBS[jid] = ent["sft"]
             continue
         EXTRA_ARCH[jid] = ent["arch"]
+        if "train" in ent:
+            EXTRA_TRAIN[jid] = ent["train"]
         if "qat_bits" in ent:
             EXTRA_QAT_BITS[jid] = ent["qat_bits"]
         if "keep_ckpts" in ent:
@@ -257,8 +273,10 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         return
     if "factual_eval" in ent:  # likelihood-based factual eval (eval_factual_likelihood_v1.py) of a train/SFT job's final.pt
         fe = ent["factual_eval"]
-        if not isinstance(fe, dict) or set(fe) != {"of"} or not isinstance(fe["of"], str):
-            raise ValueError("factual_eval must be {of: str}")
+        cs = fe.get("checkpoint_step") if isinstance(fe, dict) else None
+        if (not isinstance(fe, dict) or not set(fe) <= {"of", "checkpoint_step"} or "of" not in fe or not isinstance(fe["of"], str)
+                or ("checkpoint_step" in fe and (not isinstance(cs, int) or isinstance(cs, bool) or cs < 1))):
+            raise ValueError("factual_eval must be {of: str, [checkpoint_step: positive int]}")
         if fe["of"] not in taken:
             raise ValueError("factual_eval target train job unknown: " + fe["of"])
         if set(ent) - {"id", "factual_eval", "description"}:
@@ -282,7 +300,13 @@ def validate_append_entry(ent: dict, taken: set) -> None:
     if "keep_ckpts" in ent and (not isinstance(ent["keep_ckpts"], int) or isinstance(ent["keep_ckpts"], bool)
                                 or not 1 <= ent["keep_ckpts"] <= 4):
         raise ValueError("keep_ckpts must be an int 1..4")
-    extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval", "keep_ckpts"}
+    if "train" in ent:
+        tr = ent["train"]
+        if (not isinstance(tr, dict) or set(tr) - set(TRAIN_KEYS)
+                or any(isinstance(v, bool) or not isinstance(v, (int, float) if t is float else int) for k, v in tr.items() for t in [TRAIN_KEYS[k]])
+                or any(v <= 0 for v in tr.values())):
+            raise ValueError("train must be a dict of positive numbers with keys in " + ",".join(sorted(TRAIN_KEYS)))
+    extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval", "keep_ckpts", "train"}
     if extra:
         raise ValueError("unknown keys: " + ",".join(sorted(extra)))
 
@@ -442,24 +466,26 @@ def command(row: dict) -> list:
     if row["kind"] == "train" and jid in SFT_JOBS:
         return sft_command(jid)
     if row["kind"] == "train":
+        tr = EXTRA_TRAIN.get(jid, {})
         return [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
                 "--data-dir", str(DATA_DIR), "--tokenizer", str(TOKENIZER_DIR),
                 "--v2-corpus-root", str(V2_ROOT), "--locked-eval-audit-root", str(EVALS),
                 "--locked-eval-arm", "refined", "--mix", "general=0.92,reasoning=0.08",
-                "--save-dir", str(run_dir(jid)), "--steps", str(STEPS),
+                "--save-dir", str(run_dir(jid)), "--steps", str(steps_of(jid)),
                 "--batch-size", str(BATCH), "--grad-accum", str(ACCUM), "--seq-len", str(SEQ),
-                "--lr", "1e-3", "--warmup", "300", "--min-lr-frac", "0.1", "--qat-start-frac", "0.75",
+                "--lr", "1e-3", "--warmup", str(tr.get("warmup", 300)), "--min-lr-frac", "0.1",
+                "--qat-start-frac", str(tr.get("qat_start_frac", 0.75)), "--max-exposure", str(tr.get("max_exposure", 3.0)),
                 "--arch", json.dumps(arch_of(jid), sort_keys=True),
-                "--log-every", "50", "--val-every", "500", "--val-seqs", "64",
-                "--ckpt-every", "1000", "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
+                "--log-every", "50", "--val-every", str(tr.get("val_every", 500)), "--val-seqs", "64",
+                "--ckpt-every", str(tr.get("ckpt_every", 1000)), "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
                 "--qat-bits", str(qat_bits_of(jid))]
     de = DEPTH_EVAL.get(jid)
-    cp = run_dir(_eval_of(jid) or jid) / "final.pt"
+    cp = eval_ckpt(jid)
     if not cp.is_file() or cp.is_symlink():
         raise RuntimeError("Missing final checkpoint " + str(cp))
     if jid in FACTUAL_EVAL:
         return [*base, str(REPO / "experiments/t64_quality/eval_factual_likelihood_v1.py"),
-                "--checkpoint", str(cp), "--tokenizer", str(TOKENIZER), "--device", "cuda", "--label", FACTUAL_EVAL[jid]["of"],
+                "--checkpoint", str(cp), "--tokenizer", str(TOKENIZER), "--device", "cuda", "--label", FACTUAL_EVAL[jid]["of"] + ("" if "checkpoint_step" not in FACTUAL_EVAL[jid] else "_step%d" % FACTUAL_EVAL[jid]["checkpoint_step"]),
                 "--out", str(eval_dir(jid) / "factual_likelihood_v1.json")]
     if jid in VARIANT_EVAL:
         return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_sampled_v1.py"),
@@ -503,9 +529,10 @@ def receipt(row: dict) -> dict:
         last = [json.loads(x) for x in (d / "progress.jsonl").read_text().splitlines() if x.strip()]
         vals = [x for x in last if "val_nll_general" in x]
         meta = json.loads((d / "run_meta.json").read_text())
-        if not last or last[-1]["step"] != STEPS or last[-1]["tokens_seen"] != STEPS * 131072:
-            raise RuntimeError("Final progress record is not the complete 1.0B-token schedule")
-        r = {"checkpoint_sha256": sha(final), "path": str(final), "steps": STEPS,
+        n_steps = steps_of(jid)
+        if not last or last[-1]["step"] != n_steps or last[-1]["tokens_seen"] != n_steps * 131072:
+            raise RuntimeError(f"Final progress record is not the complete {n_steps * 131072 / 1e9:.1f}B-token schedule")
+        r = {"checkpoint_sha256": sha(final), "path": str(final), "steps": n_steps,
              "tokens_seen": last[-1]["tokens_seen"], "params_total": meta["params_total"],
              "final_val": {k: v for k, v in vals[-1].items() if k.startswith("val_nll")},
              "locked_eval_exclusion": meta.get("locked_eval_exclusion"),
@@ -515,7 +542,7 @@ def receipt(row: dict) -> dict:
     if jid in FACTUAL_EVAL:
         p = eval_dir(jid) / "factual_likelihood_v1.json"
         r = json.loads(p.read_text(encoding="utf-8"))
-        ck = run_dir(FACTUAL_EVAL[jid]["of"]) / "final.pt"
+        ck = eval_ckpt(jid)
         if r.get("schema") != "t64-factual-likelihood-v1" or r["checkpoint_sha256"] != sha(ck) or r["mc"]["chat"]["all"]["n"] < 500:
             raise RuntimeError("Factual-likelihood result missing, partial or for another checkpoint")
         return {"result_sha256": sha(p), "eval_root": str(eval_dir(jid)), "checkpoint_sha256": r["checkpoint_sha256"],
