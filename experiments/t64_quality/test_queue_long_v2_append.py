@@ -11,6 +11,7 @@ if str(REPO) not in sys.path:
 from experiments.t64_quality import queue_english_facts_long_wrx80_v2 as q
 
 WAVE2 = Path(__file__).with_name("queue_long_v2_append_wave2.json")
+WAVE5 = Path(__file__).with_name("queue_long_v2_append_wave5_sft.json")
 
 
 class AppendJobs(unittest.TestCase):
@@ -22,11 +23,11 @@ class AppendJobs(unittest.TestCase):
         q.PRIORITY = q.Q / "priority.json"
         self.state_path = q.Q / "state.json"
         q.atomic_write(self.state_path, q.initial_state())
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear()
 
     def tearDown(self):
         q.Q, q.APPENDED, q.PRIORITY = self.old
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear()
         self.tmp.cleanup()
 
     def test_append_does_not_touch_state_and_merges(self):
@@ -112,6 +113,68 @@ class AppendJobs(unittest.TestCase):
         self.assertEqual(d, {"of": "L100_resident_core_deep8_head128", "depth": 6})
         with self.assertRaises(ValueError):
             q.validate_append_entry({"id": "bad", "depth_eval": {"of": "x", "depth": 0}}, set())
+
+
+class SftWave(unittest.TestCase):
+    def setUp(self):
+        AppendJobs.setUp(self)
+        for w in sorted(Path(__file__).parent.glob("queue_long_v2_append_wave[234]*.json")):
+            q.append_jobs(w)
+
+    def tearDown(self):
+        AppendJobs.tearDown(self)
+
+    def test_sft_and_variant_rows_command_and_priority(self):
+        self.assertEqual(q.append_jobs(WAVE5)["appended"], ["L90b_sft_v5_on_L10", "L90b_sft_v5_on_L10_eval_sampled"])
+        with self.assertRaises(ValueError):
+            q.append_jobs(WAVE5)
+        st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)
+        st = q.inspect_state(self.state_path)
+        rows = {r["id"]: r for r in st["jobs"]}
+        self.assertEqual(rows["L90b_sft_v5_on_L10_eval"]["dependencies"], ["L90b_sft_v5_on_L10"])
+        self.assertEqual(rows["L90b_sft_v5_on_L10_eval_sampled"]["dependencies"], ["L90b_sft_v5_on_L10"])
+        self.assertEqual(rows["L90b_sft_v5_on_L10_eval_sampled"]["kind"], "eval")
+        self.assertIn(q.SFT_JOBS["L90b_sft_v5_on_L10"]["base"], rows)
+        # ranks: train, standard eval, sampled eval stay together right after the training job
+        prio = ["L90b_sft_v5_on_L10", "L80_resident_core_head128"]
+        order = [r["id"] for r in q.effective_order(st, prio)]
+        self.assertEqual(order[:3], ["L90b_sft_v5_on_L10", "L90b_sft_v5_on_L10_eval", "L90b_sft_v5_on_L10_eval_sampled"])
+        self.assertEqual(order[3], "L80_resident_core_head128")
+        self.assertEqual(q.eval_dir("L90b_sft_v5_on_L10_eval_sampled").name, "longq_L90b_sft_v5_on_L10_48x128_sampled_20261013")
+        self.assertNotEqual(q.eval_dir("L90b_sft_v5_on_L10_eval"), q.eval_dir("L90b_sft_v5_on_L10_eval_sampled"))
+
+    def test_sft_command_pins_base_sha_from_receipt(self):
+        import hashlib, tempfile
+        q.append_jobs(WAVE5)
+        st = q.inspect_state(self.state_path); q.merge_appended(st); q.register_appended(st)
+        with tempfile.TemporaryDirectory() as t:
+            old = q.RUNS
+            q.RUNS = Path(t)
+            try:
+                bd = q.run_dir("L10_g11"); bd.mkdir(parents=True)
+                (bd / "final.pt").write_bytes(b"ckpt")
+                good = hashlib.sha256(b"ckpt").hexdigest()
+                (bd / "receipt.json").write_text(json.dumps({"checkpoint_sha256": "0" * 64}))
+                with self.assertRaises(RuntimeError):
+                    q.sft_command("L90b_sft_v5_on_L10")
+                (bd / "receipt.json").write_text(json.dumps({"checkpoint_sha256": good}))
+                cmd = q.sft_command("L90b_sft_v5_on_L10")
+                joined = " ".join(cmd)
+                for tok in ("train_sft_v5_from_base_v1.py", good, "--lr 3e-4", "--steps 2336", "--seq-len 256",
+                            "--keep-ckpts 3", "--qat-bits 4", "data_sft_english_ef128_disjoint_v5"):
+                    self.assertIn(tok, joined)
+                row = {"id": "L90b_sft_v5_on_L10", "run": "L90b_sft_v5_on_L10", "kind": "train"}
+                self.assertEqual(q.command(row), cmd)
+                # eval commands need the trained checkpoint
+                fd = q.run_dir("L90b_sft_v5_on_L10"); fd.mkdir(parents=True); (fd / "final.pt").write_bytes(b"sft")
+                er = {"id": "L90b_sft_v5_on_L10_eval_sampled", "run": "L90b_sft_v5_on_L10_eval_sampled", "kind": "eval"}
+                c = " ".join(q.command(er))
+                self.assertIn("eval_english_facts_sampled_v1.py", c)
+                self.assertIn("--top-p 0.9 --repetition-penalty 1.1", c)
+                c2 = " ".join(q.command({"id": "L90b_sft_v5_on_L10_eval", "run": "L90b_sft_v5_on_L10", "kind": "eval"}))
+                self.assertIn("eval_english_facts_checkpoint_v2.py", c2)
+            finally:
+                q.RUNS = old
 
 
 if __name__ == "__main__":

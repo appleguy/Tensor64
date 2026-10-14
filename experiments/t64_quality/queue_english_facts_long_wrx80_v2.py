@@ -71,6 +71,10 @@ PRIORITY = Q / "priority.json"        # sidecar written by --set-priority: order
 EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
 EXTRA_QAT_BITS: dict = {}
 DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
+SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
+VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
+SFT_DATA = ROOT / "data_sft_english_ef128_disjoint_v5"
+SFT_STEPS = 2336                       # ~1.00 epoch of SFT v5 real positions at 64x8x256 per step
 
 
 def run_dir(jid: str) -> Path:
@@ -80,6 +84,8 @@ def run_dir(jid: str) -> Path:
 def eval_dir(jid: str) -> Path:
     if jid in DEPTH_EVAL:
         return EVALS / f"longq_{DEPTH_EVAL[jid]['of']}_depth{DEPTH_EVAL[jid]['depth']}_48x128_{DATE}"
+    if jid in VARIANT_EVAL:
+        return EVALS / f"longq_{VARIANT_EVAL[jid]['of']}_48x128_{VARIANT_EVAL[jid]['decoding']}_{DATE}"
     return EVALS / f"longq_{jid}_48x128_{DATE}"
 
 
@@ -204,6 +210,12 @@ def register_appended(state: dict) -> None:
         if "depth_eval" in ent:
             DEPTH_EVAL[jid] = ent["depth_eval"]
             continue
+        if "eval_variant" in ent:
+            VARIANT_EVAL[jid] = ent["eval_variant"]
+            continue
+        if "sft" in ent:
+            SFT_JOBS[jid] = ent["sft"]
+            continue
         EXTRA_ARCH[jid] = ent["arch"]
         if "qat_bits" in ent:
             EXTRA_QAT_BITS[jid] = ent["qat_bits"]
@@ -224,6 +236,25 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         if set(ent) - {"id", "depth_eval", "description"}:
             raise ValueError("depth_eval entries take only id, depth_eval, description")
         return
+    if "eval_variant" in ent:  # extra eval of an appended/queued train job's final checkpoint with a decoding variant
+        ev = ent["eval_variant"]
+        if (not isinstance(ev, dict) or set(ev) != {"of", "decoding"} or not isinstance(ev["of"], str)
+                or ev["decoding"] != "sampled"):
+            raise ValueError("eval_variant must be {of: str, decoding: 'sampled'}")
+        if ev["of"] not in taken:
+            raise ValueError("eval_variant target train job unknown: " + ev["of"])
+        if set(ent) - {"id", "eval_variant", "description"}:
+            raise ValueError("eval_variant entries take only id, eval_variant, description")
+        return
+    if "sft" in ent:  # SFT v5 job initialised from the final checkpoint of an existing train job
+        sf = ent["sft"]
+        if not isinstance(sf, dict) or set(sf) != {"base"} or not isinstance(sf["base"], str):
+            raise ValueError("sft must be {base: <train job id>}")
+        if sf["base"] not in taken:
+            raise ValueError("sft base train job unknown: " + sf["base"])
+        if set(ent) - {"id", "sft", "description"}:
+            raise ValueError("sft entries take only id, sft, description")
+        return
     if not isinstance(ent.get("arch"), dict):
         raise ValueError("arch must be an object")
     if ent.get("qat_bits", 4) not in (3, 4):
@@ -240,8 +271,9 @@ def append_rows(state: dict, ent: dict) -> None:
     prev = state["jobs"][-1]["id"] if state["jobs"] else None
     jid = ent["id"]
     state.setdefault("appended", {})[jid] = {k: v for k, v in ent.items() if k != "id"}
-    if "depth_eval" in ent:  # eval-only row; waits on its training job, not on the chain tail
-        state["jobs"].append({"id": jid, "dependencies": [ent["depth_eval"]["of"]], "kind": "eval", "run": jid,
+    if "depth_eval" in ent or "eval_variant" in ent:  # eval-only row; waits on its training job, not on the chain tail
+        of = (ent.get("depth_eval") or ent.get("eval_variant"))["of"]
+        state["jobs"].append({"id": jid, "dependencies": [of], "kind": "eval", "run": jid,
                               "state": "queued", "attempts": 0})
         return
     if "blocked" in ent:  # placeholder: never eligible (tick only runs state == "queued")
@@ -309,13 +341,40 @@ def set_priority(path_or_json) -> dict:
     return {"priority": ids}
 
 
+def _eval_of(jid: str):
+    """Train job id an eval-only row (depth sweep / decoding variant) evaluates, else None."""
+    if jid in DEPTH_EVAL:
+        return DEPTH_EVAL[jid]["of"]
+    if jid in VARIANT_EVAL:
+        return VARIANT_EVAL[jid]["of"]
+    return None
+
+
+def sft_command(jid: str) -> list:
+    base_id = SFT_JOBS[jid]["base"]
+    base_dir = run_dir(base_id)
+    base_ck, base_rc = base_dir / "final.pt", base_dir / "receipt.json"
+    if not base_ck.is_file() or base_ck.is_symlink() or not base_rc.is_file():
+        raise RuntimeError("SFT base final.pt/receipt.json missing: " + str(base_dir))
+    want = json.loads(base_rc.read_text(encoding="utf-8"))["checkpoint_sha256"]
+    got = sha(base_ck)
+    if got != want:
+        raise RuntimeError(f"SFT base checkpoint SHA {got} != receipt {want}")
+    return [str(PYTHON), "-u", str(REPO / "experiments/t64_quality/train_sft_v5_from_base_v1.py"),
+            "--data-root", str(SFT_DATA), "--base-checkpoint", str(base_ck), "--base-sha256", want,
+            "--save-dir", str(run_dir(jid)), "--steps", str(SFT_STEPS), "--batch-size", str(BATCH),
+            "--grad-accum", str(ACCUM), "--seq-len", str(SEQ), "--lr", "3e-4", "--warmup", "100",
+            "--min-lr-frac", "0.1", "--weight-decay", "0.01", "--qat-bits", str(qat_bits_of(base_id)),
+            "--ckpt-every", "500", "--keep-ckpts", "3", "--seed", "1996"]
+
+
 def effective_order(state: dict, prio: list) -> list:
     """Job rows in scheduling order. Listed ids first (an eval row ranks with its training job, right after it);
     unlisted jobs keep their existing relative order after the listed ones. Empty priority = row order."""
     pos = {jid: i for i, jid in enumerate(prio)}
 
     def rank(r):
-        base = DEPTH_EVAL[r["id"]]["of"] if r["id"] in DEPTH_EVAL else r["run"]
+        base = _eval_of(r["id"]) or r["run"]
         return pos.get(base, len(pos))
 
     return [r for _, r in sorted(enumerate(state["jobs"]), key=lambda t: (rank(t[1]), t[0]))]
@@ -342,6 +401,8 @@ def pick_next(state: dict, path: Path):
 def command(row: dict) -> list:
     jid = row["run"]
     base = [str(PYTHON), "-u"]
+    if row["kind"] == "train" and jid in SFT_JOBS:
+        return sft_command(jid)
     if row["kind"] == "train":
         return [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
                 "--data-dir", str(DATA_DIR), "--tokenizer", str(TOKENIZER_DIR),
@@ -355,9 +416,14 @@ def command(row: dict) -> list:
                 "--ckpt-every", "1000", "--keep-ckpts", "4", "--no-persona-eval", "--seed", "1996",
                 "--qat-bits", str(qat_bits_of(jid))]
     de = DEPTH_EVAL.get(jid)
-    cp = run_dir(de["of"] if de else jid) / "final.pt"
+    cp = run_dir(_eval_of(jid) or jid) / "final.pt"
     if not cp.is_file() or cp.is_symlink():
         raise RuntimeError("Missing final checkpoint " + str(cp))
+    if jid in VARIANT_EVAL:
+        return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_sampled_v1.py"),
+                "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
+                "--outdir", str(eval_dir(jid)), "--device", "cuda", "--limit", "48", "--max-new-tokens", "128",
+                "--sample-temperature", "0.7", "--top-p", "0.9", "--repetition-penalty", "1.1", "--seed", "1996"]
     if de:
         return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_qat_bits_v1.py"),
                 "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
@@ -372,6 +438,21 @@ def command(row: dict) -> list:
 
 def receipt(row: dict) -> dict:
     jid = row["run"]
+    if row["kind"] == "train" and jid in SFT_JOBS:
+        d = run_dir(jid)
+        final = d / "final.pt"
+        s = json.loads((d / "sft_receipt.json").read_text(encoding="utf-8"))
+        if (not final.is_file() or s["steps"] != SFT_STEPS or s["final_checkpoint_sha256"] != sha(final)
+                or s["qat_on_throughout"] is not True or s["fresh_optimizer"] is not True):
+            raise RuntimeError("SFT run incomplete or receipt inconsistent")
+        r = {"checkpoint_sha256": sha(final), "path": str(final), "steps": s["steps"], "sft_base": SFT_JOBS[jid]["base"],
+             "base_checkpoint_sha256": s["base_checkpoint_sha256"], "sft_data_manifest_sha256": s["sft_data_manifest_sha256"],
+             "context_positions_seen": s["context_positions_seen"], "supervised_tokens_seen": s["supervised_tokens_seen"],
+             "baseline_heldout_assistant_nll": s["baseline_heldout_assistant_nll"],
+             "final_heldout_assistant_nll": s["final_heldout_assistant_nll"],
+             "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat()}
+        (d / "receipt.json").write_text(json.dumps(r, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return r
     if row["kind"] == "train":
         d = run_dir(jid)
         final = d / "final.pt"
@@ -395,7 +476,7 @@ def receipt(row: dict) -> dict:
     if r.get("locked_full_48x128_complete") is not True or r.get("n_prompts") != 48 or r.get("max_new_tokens") != 128:
         raise RuntimeError("Missing complete locked 48x128 output")
     return {"eval_receipt_sha256": sha(p), "eval_root": str(eval_dir(jid)),
-            "checkpoint_sha256": sha(run_dir(de["of"] if de else jid) / "final.pt"),
+            "checkpoint_sha256": sha(run_dir(_eval_of(jid) or jid) / "final.pt"),
             **({"depth_override": json.loads((eval_dir(jid) / "depth_override.json").read_text(encoding="utf-8"))} if de else {})}
 
 

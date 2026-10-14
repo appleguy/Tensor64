@@ -1,0 +1,12 @@
+[
+ {
+  "id": "L90b_sft_v5_on_L10",
+  "sft": {"base": "L10_g11"},
+  "description": "Principal decision 2026-10-14: SFT v5 (252,886 persona-free/code-free dialogues, 270M positions, exact-match screened vs the 48 locked prompts) on the L10_g11 final checkpoint (best val NLL 3.14). Assistant-only loss, chat format identical to the 48x128 eval framing, fresh AdamW, LR 3e-4 cosine (100-step warmup, floor 10%), 1 epoch (2336 steps x 64x8x256), seq 256, INT4 fake-quant ON from step 0, ckpt every 500 keep 3. Replaces blocked placeholder L90_sft_v5_continuation (left blocked)."
+ },
+ {
+  "id": "L90b_sft_v5_on_L10_eval_sampled",
+  "eval_variant": {"of": "L90b_sft_v5_on_L10", "decoding": "sampled"},
+  "description": "locked 48x128 of L90b final checkpoint with sampled decoding: temperature 0.7, top-p 0.9, repetition penalty 1.1, seed 1996+1000*i (the standard L90b_sft_v5_on_L10_eval uses the shared eval's temperature 0.7 / top-k 40 sampling)"
+ }
+]
