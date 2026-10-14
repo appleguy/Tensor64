@@ -22,6 +22,8 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 
 - 2026-10-14: Sonnet worker took the RSP **scale-epilogue** half of Sol sub-goal 3 (note → 2026-10-14_rsp_scale_epilogue_physical_v1.md). RSP attention remains for Sol/Gemini if dispatched — do not duplicate.
 
+- 2026-10-14 ~21:30Z: owner reset N64; Sol3 ROM resident_block_rsp_v2 build4 CRASHED (FPE, main.c:62, linear_rsp) — evidence sol3_resident_rsp_v2_20261014/run4_postreset_capture. Sol out of usage; e2e-decoder Sonnet worker owns the fix + physical rerun, then the first end-to-end trained-L30 decoder on N64 (note → 2026-10-14_e2e_decoder_L30_v1.md). Gemini owns Engram on-device (owner confirmed).
+
 ## On resume
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
 0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.
