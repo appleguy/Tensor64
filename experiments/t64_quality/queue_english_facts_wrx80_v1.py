@@ -23,6 +23,8 @@ import time
 
 ROOT = Path(r"T:\z-scratch\t64q1")
 REPO = ROOT / "repo"
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 Q = ROOT / "queue" / "english_facts_20261014"
 PYTHON = Path(r"E:\Tensor64\corpus-cache\tools\english_facts_venv\Scripts\python.exe")
 TOKENIZER = Path(r"E:\Tensor64\corpus-cache\frozen8k_tokenizer_with_metadata_v1\tokenizer.json")
