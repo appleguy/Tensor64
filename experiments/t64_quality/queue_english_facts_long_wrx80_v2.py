@@ -48,7 +48,7 @@ MAX_ATTEMPTS = 3        # includes automatic resume after interruption
 STEPS = 7630
 SEQ = 256
 BATCH = 64
-ACCUM = 2
+ACCUM = 8
 assert BATCH * ACCUM * SEQ == 131072
 
 _BASE = {"core_resident": False, "d_model": 512, "head_dim": 64, "n_heads": 8, "n_kv_heads": 2,
