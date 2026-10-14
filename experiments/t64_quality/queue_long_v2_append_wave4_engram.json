@@ -1,0 +1,30 @@
+[
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [2, 3],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [98304, 163840],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "description": "L80 resident core + Engram v2 (bigram+trigram x 4 hash heads, d_head 64 INT8 per-row QAT, ~67M table params = ~69 MB deployed, 528 B/token fetched, zero-init value proj, gate from hidden state, after first layer step). Matched baseline L80_resident_core_head128. Verdict = 48x128 factual items.",
+  "id": "L110_resident_core_engram"
+ }
+]

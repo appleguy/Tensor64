@@ -206,7 +206,7 @@ def lr_at(step: int, total: int, warmup: int, peak: float, floor: float) -> floa
 def param_groups(model: T64CSHybrid, wd: float, engram_lr_mult: float):
     decay, no_decay, engram = [], [], []
     for name, p in model.named_parameters():
-        if "engram.bigram" in name or "engram.trigram" in name:
+        if "engram.bigram" in name or "engram.trigram" in name or "engram.tables." in name:
             engram.append(p)
         elif p.dim() < 2 or "embedding" in name or "step_embed" in name:
             no_decay.append(p)

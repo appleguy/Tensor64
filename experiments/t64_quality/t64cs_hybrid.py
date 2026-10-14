@@ -97,6 +97,9 @@ class T64CSConfig:
     # Factorized output head: logits = (x @ head_a[d, r]) @ head_b[r, V], untied from the embedding.
     # None (default) keeps the tied-embedding head and a byte-identical state_dict/forward.
     head_rank: Optional[int] = None
+    # Engram v2 spec dict (see engram_v2.py: orders, heads, d_head, rows, table_bits, seed). None (default) =
+    # legacy behavior with identical state_dict/forward. Independent of use_engram (set use_engram=False).
+    engram_v2: Optional[dict] = None
 
     @property
     def group_loop_counts(self) -> Tuple[int, ...]:
@@ -320,6 +323,10 @@ class T64CSHybrid(nn.Module):
         self.step_embed = nn.Embedding(cfg.n_steps, cfg.d_model)
         self.routers = nn.ModuleList([nn.Linear(cfg.d_model, cfg.num_experts, bias=False) for _ in range(cfg.n_routers)]) if cfg.use_moe else None
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
+        if cfg.engram_v2 is not None:
+            from experiments.t64_quality.engram_v2 import EngramV2
+            assert not cfg.use_engram, "engram_v2 replaces the legacy engram; set use_engram=False"
+            self.engram = EngramV2(cfg.d_model, cfg.vocab_size, cfg.engram_v2, cfg.rms_norm_eps)
         self.loop_gate = nn.Parameter(torch.zeros(sum(cfg.group_loop_counts))) if cfg.loop_inject else None
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         if cfg.head_rank is not None:
@@ -331,6 +338,8 @@ class T64CSHybrid(nn.Module):
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
         self.last_stats: Dict[str, float] = {}
         self._init_weights()
+        if cfg.engram_v2 is not None:
+            self.engram.reset_parameters()  # zero-init value projection must survive the generic init
 
     def _init_weights(self) -> None:
         proj_std = 0.02 / math.sqrt(2 * self.cfg.n_steps)
@@ -460,6 +469,8 @@ class T64CSHybrid(nn.Module):
             })
         if gate_mean is not None:
             self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
+            if getattr(self.engram, "stats", None):
+                self.last_stats.update(self.engram.stats)
         return logits, aux
 
 
