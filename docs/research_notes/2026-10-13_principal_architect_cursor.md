@@ -20,6 +20,8 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 
 - Factual likelihood eval (c5f175d): all 7 models 0.26–0.29 MC vs chance 0.245 (SE≈0.018) → no factual knowledge yet; Engram NLL gain ≠ facts; SFT hurt free-form. Decision: L200_lead_5b (L150 config, 5B tokens, factual eval every ~1B) queued after L160→L150 (5c6278b). Teacher core-knowledge corpus still awaits owner go-ahead post-panic.
 
+- 2026-10-14: Sonnet worker took the RSP **scale-epilogue** half of Sol sub-goal 3 (note → 2026-10-14_rsp_scale_epilogue_physical_v1.md). RSP attention remains for Sol/Gemini if dispatched — do not duplicate.
+
 ## On resume
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
 0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.
