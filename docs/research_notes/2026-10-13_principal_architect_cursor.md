@@ -13,6 +13,8 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - SOL_DONE 2026-10-14T05:36:57Z — integrated into decision note 2026-10-14
 - SOL2_DONE 2026-10-14T06:26:15Z 3e8c15ddbbb3edbdbc3223c8ff07196eff55e5fc
 
+- 2026-10-14 ~19:00Z post Mac kernel panic (Mac up since ~16:27Z): owner said DO NOT restart the GLM/z-voice review or the teacher pilot automatically; teacher corpus (f2512f3) waits for owner direction. SOL/Luna GLM audit: z-agent docs/research/MAC_GLM_JOB_HEALTH_AND_TEACHER_SLOT_2026-10-14.md (uncommitted). WRX80 unaffected: L80, L110 (Engram), L90b SFT done; L100 running. In flight: L80-vs-L110 Engram extraction; likelihood factual eval finish.
+
 ## On resume
 0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.
 0b. [SOL2 integrated 2026-10-14 into thinking_v2] If a `SOL2_DONE` line exists: read `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md` summary, integrate, mark integrated; the resident-block ROM physical run still needs explicit owner approval.
