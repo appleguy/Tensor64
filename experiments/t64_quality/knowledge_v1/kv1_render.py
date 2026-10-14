@@ -54,7 +54,7 @@ VERB = {
     "P361": (["{s} is part of {o}.", "{o} includes {s} as a part.", "{s} belongs to {o}.",
               "{s} forms part of {o}.", "One part of {o} is {s}."],
              [("What is {s} a part of?", "{s} is part of {o}."), ("Of what larger whole is {s} a part?", "{o}.")]),
-    "P279": (["{s} is a kind of {o}.", "{s} is a subclass of {o}.", "Every {s} is a {o}.",
+    "P279": (["{s} is a kind of {o}.", "{s} is a subclass of {o}.", "Every {s} is {oa}.",
               "{o} is a broader category that includes {s}.", "In classification, {s} falls under {o}."],
              [("What broader category does {s} belong to?", "{o}."), ("{s} is a kind of what?", "{s} is a kind of {o}.")]),
     "P69": (["{s} was educated at {o}.", "{s} studied at {o}.", "{o} is where {s} was educated.",
@@ -79,27 +79,29 @@ VERB = {
               "The components of {s} include {o}.", "{s} has the parts {o}."],
              [("What are the parts of {s}?", "{o}."), ("Of what does {s} consist?", "{s} consists of {o}.")]),
 }
+MAXV = {"P31": 3, "P106": 4, "P47": 4, "P150": 4, "P527": 4, "P463": 3, "P166": 3, "P37": 3, "P69": 2, "P108": 2,
+        "P1412": 3, "P136": 3, "P641": 2, "P26": 2, "P27": 2, "P36": 2}  # list-valued properties; all others use one value
 ART = {"P31": "{s} {be} {oa}.", "P106": "{s} {be} {oa}."}
 P31_T = ["{s} {be} {oa}.", "{s} is an instance of {o}.", "What kind of thing is {s}? It {be} {oa}.",
          "In short, {s} {be} {oa}.", "{s} can be described as {oa}.", "{s} belongs to the class {o}."]
 P106_T = ["{s} {be} known as {oa}.", "The occupation of {s}: {o}.", "{s} works or worked as {oa}.",
           "{s}'s profession {be} {o}.", "By occupation, {s} {be} {oa}.", "{oa_cap} - that {be_it} {s}."]
 TIME_T = {  # property -> (statement templates, questions (q,a))
-    "P569": (["{s} was born on {d}.", "The date of birth of {s} is {d}.", "{d} is the birth date of {s}.",
-              "{s} was born in {d}.", "Birth date: {s}, {d}."],
-             [("When was {s} born?", "{s} was born on {d}."), ("What is the date of birth of {s}?", "{d}.")]),
-    "P570": (["{s} died on {d}.", "The date of death of {s} is {d}.", "{d} is the death date of {s}.",
-              "{s} passed away in {d}.", "Death date: {s}, {d}."],
-             [("When did {s} die?", "{s} died on {d}."), ("What is the date of death of {s}?", "{d}.")]),
-    "P571": (["{s} was founded in {d}.", "The inception of {s} was {d}.", "{d} is when {s} began.",
-              "{s} came into existence in {d}.", "Start: {s}, {d}."],
-             [("When was {s} founded?", "{s} was founded in {d}."), ("When did {s} begin?", "{d}.")]),
-    "P576": (["{s} was dissolved in {d}.", "{s} ended in {d}.", "{d} is when {s} ceased to exist.",
+    "P569": (["{s} was born {p} {d}.", "The date of birth of {s} is {d}.", "{d} is the birth date of {s}.",
+              "{s} was born {p} {d}.", "Birth date: {s}, {d}."],
+             [("When was {s} born?", "{s} was born {p} {d}."), ("What is the date of birth of {s}?", "{d}.")]),
+    "P570": (["{s} died {p} {d}.", "The date of death of {s} is {d}.", "{d} is the death date of {s}.",
+              "{s} passed away {p} {d}.", "Death date: {s}, {d}."],
+             [("When did {s} die?", "{s} died {p} {d}."), ("What is the date of death of {s}?", "{d}.")]),
+    "P571": (["{s} was founded {p} {d}.", "The inception of {s} was {d}.", "{d} is when {s} began.",
+              "{s} came into existence {p} {d}.", "Start: {s}, {d}."],
+             [("When was {s} founded?", "{s} was founded {p} {d}."), ("When did {s} begin?", "{d}.")]),
+    "P576": (["{s} was dissolved {p} {d}.", "{s} ended {p} {d}.", "{d} is when {s} ceased to exist.",
               "The dissolution of {s} was {d}.", "End: {s}, {d}."],
-             [("When did {s} end?", "{s} ended in {d}."), ("When was {s} dissolved?", "{d}.")]),
-    "P577": (["{s} was published in {d}.", "{s} was first released in {d}.", "The publication date of {s} is {d}.",
+             [("When did {s} end?", "{s} ended {p} {d}."), ("When was {s} dissolved?", "{d}.")]),
+    "P577": (["{s} was published {p} {d}.", "{s} was first released {p} {d}.", "The publication date of {s} is {d}.",
               "{d} is when {s} first came out.", "Release: {s}, {d}."],
-             [("When was {s} released?", "{s} was released in {d}."), ("When did {s} first come out?", "{d}.")]),
+             [("When was {s} released?", "{s} was released {p} {d}."), ("When did {s} first come out?", "{d}.")]),
 }
 QTY_T = {
     "P1082": (["The population of {s} is {v}.", "{s} has a population of {v}.", "About {v} people live in {s}.",
@@ -142,7 +144,7 @@ def fmt_time(v, rng):
 
 def fmt_amount(a):
     x = float(a)
-    return f"{int(x):,}" if x == int(x) else f"{x:,.2f}"
+    return f"{int(x):,}" if x == int(x) else f"{x:,.2f}".rstrip("0").rstrip(".")
 
 
 def entity_facts(ent, labels, rng):
@@ -152,13 +154,13 @@ def entity_facts(ent, labels, rng):
     be = "was" if dead else "is"
     out = []
     def L(v):
-        return labels.get(v["q"])
+        lab = labels.get(v["q"])
+        return None if lab is None or lab == s else lab  # drop self-referential values
     for pid, vals in cl.items():
         if pid in ("P31", "P106"):
-            ls = [L(v) for v in vals if L(v)]
+            ls = [L(v) for v in vals if L(v)][:MAXV[pid]]
             if not ls:
                 continue
-            ls = ls[:4]
             oa = join([a_an(x) for x in ls]); o = join(ls)
             T = P31_T if pid == "P31" else P106_T
             stm = [t.format(s=s, be=be, o=o, oa=oa, oa_cap=oa[0].upper() + oa[1:], be_it=be) for t in T]
@@ -171,8 +173,9 @@ def entity_facts(ent, labels, rng):
             if not d:
                 continue
             st, qa = TIME_T[pid]
-            out.append({"pid": pid, "stmts": [t.format(s=s, d=d) for t in st],
-                        "qas": [(q.format(s=s), a.format(s=s, d=d)) for q, a in qa]}); continue
+            p = "on" if re.match(r"\d{1,2} [A-Z]", d) or re.match(r"[A-Z][a-z]+ \d{1,2},", d) else "in"
+            out.append({"pid": pid, "stmts": [t.format(s=s, d=d, p=p) for t in st],
+                        "qas": [(q.format(s=s), a.format(s=s, d=d, p=p)) for q, a in qa]}); continue
         if pid in QTY_T:
             v = vals[0]
             if pid == "P1082":
@@ -189,7 +192,7 @@ def entity_facts(ent, labels, rng):
             st, qa = QTY_T[pid]
             out.append({"pid": pid, "stmts": [t.format(s=s, v=val) for t in st],
                         "qas": [(q.format(s=s), a.format(s=s, v=val)) for q, a in qa]}); continue
-        ls = [L(v) for v in vals if "q" in v and L(v)]
+        ls = [L(v) for v in vals if "q" in v and L(v)][:MAXV.get(pid, 1)]
         if not ls:
             continue
         o = join(ls)
@@ -200,8 +203,9 @@ def entity_facts(ent, labels, rng):
                         "qas": [(q, f"{o}."), (q, f"The {r} of {s} is {o}.")]}); continue
         if pid in VERB:
             st, qa = VERB[pid]
-            out.append({"pid": pid, "stmts": [t.format(s=s, o=o) for t in st],
-                        "qas": [(q.format(s=s, o=o), a.format(s=s, o=o)) for q, a in qa]})
+            oa = a_an(o)
+            out.append({"pid": pid, "stmts": [t.format(s=s, o=o, oa=oa) for t in st],
+                        "qas": [(q.format(s=s, o=o, oa=oa), a.format(s=s, o=o, oa=oa)) for q, a in qa]})
     return out
 
 
