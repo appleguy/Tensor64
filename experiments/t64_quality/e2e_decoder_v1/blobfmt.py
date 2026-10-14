@@ -1,0 +1,69 @@
+"""Shared constants/parsing for the e2e decoder v1 weight blob (T64E2E01).
+
+Layout (big-endian): 8-byte magic, u32 n_entries, u32 reserved, then n_entries
+x (u32 offset, u32 size) from byte 16; payload sections are 64-byte aligned.
+Entry order is fixed (see ENTRY_NAMES) so the N64 ROM needs no name lookup.
+Tile format is Sol's resident_block_rsp_v2 format: 8x64 tiles, tile index
+group*(rows/8)+row/8, 256 code bytes/tile (BE u16 words, 4 nibbles of
+code+8), one BE signed Q0.15 scale per tile.
+"""
+from __future__ import annotations
+import struct
+import numpy as np
+
+MAGIC = b"T64E2E01"
+D, F, NH, NKV, HD, CTX, VOCAB, LAYERS, LOOPS = 512, 1024, 8, 2, 64, 128, 8192, 3, 4
+STEPS = LAYERS * LOOPS
+MATS = ("wq", "wk", "wv", "wo", "wg", "wu", "wd")
+MAT_SHAPE = {"wq": (512, 512), "wk": (128, 512), "wv": (128, 512), "wo": (512, 512),
+             "wg": (1024, 512), "wu": (1024, 512), "wd": (512, 1024)}
+ENTRY_NAMES = ([f"L{l}.{m}.{part}" for l in range(LAYERS) for m in MATS for part in ("codes", "scales")]
+               + ["emb.codes", "emb.scales", "attn_norm", "ffn_norm", "final_norm", "step_embed",
+                  "rope_cos", "rope_sin"])
+HEADER_BYTES = 1024
+
+
+def code_bytes(r, c): return r * c // 2
+def scale_bytes(r, c): return r * c // 256
+
+
+def pack_tiles(codes: np.ndarray, scale_q15: np.ndarray):
+    """codes: int array [rows, cols] in [-8,7]; scale_q15: [rows//8, cols//64] ints 1..32767."""
+    rows, cols = codes.shape
+    nib = (codes.astype(np.int64) + 8).astype(np.uint16)
+    assert nib.min() >= 0 and nib.max() <= 15
+    g = cols // 64
+    # [r8, lane, G, j, k] -> word[G, r8, j, lane]
+    a = nib.reshape(rows // 8, 8, g, 16, 4)
+    word = np.zeros((g, rows // 8, 16, 8), dtype=np.uint16)
+    for k in range(4):
+        word |= (a[..., k].transpose(2, 0, 3, 1) << (4 * k)).astype(np.uint16)
+    code_blob = word.astype(">u2").tobytes()
+    sc = scale_q15.T.astype(">u2").tobytes()  # [G, r8]
+    assert len(code_blob) == code_bytes(rows, cols) and len(sc) == scale_bytes(rows, cols)
+    return code_blob, sc
+
+
+def unpack_tiles(code_blob: bytes, scale_blob: bytes, rows: int, cols: int):
+    """Inverse of pack_tiles -> (codes int8 [rows, cols], scale_q15 int64 [rows//8, G])."""
+    g = cols // 64
+    word = np.frombuffer(code_blob, dtype=">u2").reshape(g, rows // 8, 16, 8).astype(np.uint16)
+    codes = np.zeros((rows // 8, 8, g, 16, 4), dtype=np.int8)
+    for k in range(4):
+        n = ((word >> (4 * k)) & 15).astype(np.int8) - 8  # [G, r8, j, lane]
+        codes[..., k] = n.transpose(1, 3, 0, 2)
+    scales = np.frombuffer(scale_blob, dtype=">u2").reshape(g, rows // 8).T.astype(np.int64)
+    return codes.reshape(rows, cols), scales
+
+
+def parse_blob(blob: bytes):
+    if blob[:8] != MAGIC:
+        raise ValueError("bad magic")
+    n, _ = struct.unpack(">II", blob[8:16])
+    if n != len(ENTRY_NAMES):
+        raise ValueError("entry count mismatch")
+    out = {}
+    for i, name in enumerate(ENTRY_NAMES):
+        off, size = struct.unpack(">II", blob[16 + 8 * i:24 + 8 * i])
+        out[name] = (off, size)
+    return out
