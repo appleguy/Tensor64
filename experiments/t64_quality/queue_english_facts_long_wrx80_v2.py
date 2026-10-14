@@ -73,6 +73,7 @@ EXTRA_QAT_BITS: dict = {}
 DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
 SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
+FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id}
 SFT_DATA = ROOT / "data_sft_english_ef128_disjoint_v5"
 SFT_STEPS = 2336                       # ~1.00 epoch of SFT v5 real positions at 64x8x256 per step
 
@@ -82,6 +83,8 @@ def run_dir(jid: str) -> Path:
 
 
 def eval_dir(jid: str) -> Path:
+    if jid in FACTUAL_EVAL:
+        return EVALS / f"longq_{FACTUAL_EVAL[jid]['of']}_factual_likelihood_v1_{DATE}"
     if jid in DEPTH_EVAL:
         return EVALS / f"longq_{DEPTH_EVAL[jid]['of']}_depth{DEPTH_EVAL[jid]['depth']}_48x128_{DATE}"
     if jid in VARIANT_EVAL:
@@ -213,6 +216,9 @@ def register_appended(state: dict) -> None:
         if "eval_variant" in ent:
             VARIANT_EVAL[jid] = ent["eval_variant"]
             continue
+        if "factual_eval" in ent:
+            FACTUAL_EVAL[jid] = ent["factual_eval"]
+            continue
         if "sft" in ent:
             SFT_JOBS[jid] = ent["sft"]
             continue
@@ -246,6 +252,15 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         if set(ent) - {"id", "eval_variant", "description"}:
             raise ValueError("eval_variant entries take only id, eval_variant, description")
         return
+    if "factual_eval" in ent:  # likelihood-based factual eval (eval_factual_likelihood_v1.py) of a train/SFT job's final.pt
+        fe = ent["factual_eval"]
+        if not isinstance(fe, dict) or set(fe) != {"of"} or not isinstance(fe["of"], str):
+            raise ValueError("factual_eval must be {of: str}")
+        if fe["of"] not in taken:
+            raise ValueError("factual_eval target train job unknown: " + fe["of"])
+        if set(ent) - {"id", "factual_eval", "description"}:
+            raise ValueError("factual_eval entries take only id, factual_eval, description")
+        return
     if "sft" in ent:  # SFT v5 job initialised from the final checkpoint of an existing train job
         sf = ent["sft"]
         if not isinstance(sf, dict) or set(sf) != {"base"} or not isinstance(sf["base"], str):
@@ -271,8 +286,8 @@ def append_rows(state: dict, ent: dict) -> None:
     prev = state["jobs"][-1]["id"] if state["jobs"] else None
     jid = ent["id"]
     state.setdefault("appended", {})[jid] = {k: v for k, v in ent.items() if k != "id"}
-    if "depth_eval" in ent or "eval_variant" in ent:  # eval-only row; waits on its training job, not on the chain tail
-        of = (ent.get("depth_eval") or ent.get("eval_variant"))["of"]
+    if "depth_eval" in ent or "eval_variant" in ent or "factual_eval" in ent:  # eval-only row; waits on its training job
+        of = (ent.get("depth_eval") or ent.get("eval_variant") or ent.get("factual_eval"))["of"]
         state["jobs"].append({"id": jid, "dependencies": [of], "kind": "eval", "run": jid,
                               "state": "queued", "attempts": 0})
         return
@@ -301,12 +316,27 @@ def merge_appended(state: dict) -> bool:
     return changed
 
 
-def append_jobs(path: Path) -> dict:
+def with_factual_evals(entries: list) -> list:
+    """Follow every training / SFT entry (not blocked placeholders, not eval-only rows) with an explicit
+    '<id>_factual' factual_eval entry. Expansion happens at append time so the recorded entries stay explicit
+    (inspect_state replays them) and previously appended jobs are unaffected."""
+    out = []
+    for ent in entries:
+        out.append(ent)
+        if not any(k in ent for k in ("depth_eval", "eval_variant", "factual_eval", "blocked")):
+            out.append({"id": ent["id"] + "_factual", "factual_eval": {"of": ent["id"]},
+                        "description": "factual_likelihood_v1 likelihood eval of " + ent["id"] + " final.pt (auto-added)"})
+    return out
+
+
+def append_jobs(path: Path, with_factual: bool = False) -> dict:
     """Atomically record new jobs in the sidecar only. Never opens state.json or the worker lock,
     so it is safe while a job (or the running worker's end-of-job state write) is in flight."""
     new = json.loads(Path(path).read_text(encoding="utf-8"))
     if isinstance(new, dict):
         new = new.get("jobs", [])
+    if with_factual:
+        new = with_factual_evals(new)
     state = json.loads((Q / "state.json").read_text(encoding="utf-8"))
     taken = {r["id"] for r in state["jobs"]}
     side = json.loads(APPENDED.read_text(encoding="utf-8")) if APPENDED.is_file() else {"jobs": []}
@@ -347,6 +377,8 @@ def _eval_of(jid: str):
         return DEPTH_EVAL[jid]["of"]
     if jid in VARIANT_EVAL:
         return VARIANT_EVAL[jid]["of"]
+    if jid in FACTUAL_EVAL:
+        return FACTUAL_EVAL[jid]["of"]
     return None
 
 
@@ -419,6 +451,10 @@ def command(row: dict) -> list:
     cp = run_dir(_eval_of(jid) or jid) / "final.pt"
     if not cp.is_file() or cp.is_symlink():
         raise RuntimeError("Missing final checkpoint " + str(cp))
+    if jid in FACTUAL_EVAL:
+        return [*base, str(REPO / "experiments/t64_quality/eval_factual_likelihood_v1.py"),
+                "--checkpoint", str(cp), "--tokenizer", str(TOKENIZER), "--device", "cuda", "--label", FACTUAL_EVAL[jid]["of"],
+                "--out", str(eval_dir(jid) / "factual_likelihood_v1.json")]
     if jid in VARIANT_EVAL:
         return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_sampled_v1.py"),
                 "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
@@ -470,6 +506,15 @@ def receipt(row: dict) -> dict:
              "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat()}
         (d / "receipt.json").write_text(json.dumps(r, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return r
+    if jid in FACTUAL_EVAL:
+        p = eval_dir(jid) / "factual_likelihood_v1.json"
+        r = json.loads(p.read_text(encoding="utf-8"))
+        ck = run_dir(FACTUAL_EVAL[jid]["of"]) / "final.pt"
+        if r.get("schema") != "t64-factual-likelihood-v1" or r["checkpoint_sha256"] != sha(ck) or r["mc"]["chat"]["all"]["n"] < 500:
+            raise RuntimeError("Factual-likelihood result missing, partial or for another checkpoint")
+        return {"result_sha256": sha(p), "eval_root": str(eval_dir(jid)), "checkpoint_sha256": r["checkpoint_sha256"],
+                "chance": r["mc"]["chat"]["all"]["chance"],
+                **{f"{st}_{k}": r["mc"][st]["all"][k] for st in ("chat", "plain") for k in ("acc_norm", "mean_margin")}}
     p = eval_dir(jid) / "receipt.json"
     de = DEPTH_EVAL.get(jid)
     r = json.loads(p.read_text(encoding="utf-8"))
@@ -557,13 +602,15 @@ def main():
     g.add_argument("--append-jobs", type=Path, metavar="JSON",
                    help="append new queued jobs (list of {id, arch, [qat_bits], [blocked], [description]}); "
                         "writes only appended_jobs.json atomically, safe while a job runs")
+    ap.add_argument("--with-factual-eval", action="store_true",
+                    help="with --append-jobs: also append a '<id>_factual' factual_eval row after every train/SFT entry")
     g.add_argument("--set-priority", metavar="JSON",
                    help="ordered JSON list of job ids (or file) written to priority.json; read at tick time")
     a = ap.parse_args()
     if a.set_priority:
         print(json.dumps(set_priority(a.set_priority))); return
     if a.append_jobs:
-        print(json.dumps(append_jobs(a.append_jobs))); return
+        print(json.dumps(append_jobs(a.append_jobs, a.with_factual_eval))); return
     if sys.platform != "win32":
         raise RuntimeError("Native WRX80 Windows required")
     if a.initialize:

@@ -1,0 +1,113 @@
+{
+ "datasets": [
+  {
+   "local": "arc_easy_test.parquet",
+   "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/test-00000-of-00001.parquet",
+   "repo": "allenai/ai2_arc",
+   "revision": "210d026faf9955653af8916fad021475a3f00453",
+   "license": "CC-BY-SA-4.0",
+   "sha256": "4160597d618ae851c7eb04e281574f3f654776216ac6b6641588d64527b47177"
+  },
+  {
+   "local": "obqa_test.parquet",
+   "url": "https://huggingface.co/datasets/allenai/openbookqa/resolve/388097ea7776314e93a529163e0fea805b8a6454/main/test-00000-of-00001.parquet",
+   "repo": "allenai/openbookqa",
+   "revision": "388097ea7776314e93a529163e0fea805b8a6454",
+   "license": "Apache-2.0 (github.com/allenai/OpenBookQA; HF card says unknown)",
+   "sha256": "cd5483e366daa230c1c87bbdc512d8b7229f14f6dd04d19fc8b1a3855aaaa8a3"
+  },
+  {
+   "local": "csqa_val.parquet",
+   "url": "https://huggingface.co/datasets/tau/commonsense_qa/resolve/94630fe30dad47192a8546eb75f094926d47e155/data/validation-00000-of-00001.parquet",
+   "repo": "tau/commonsense_qa",
+   "revision": "94630fe30dad47192a8546eb75f094926d47e155",
+   "license": "MIT",
+   "sha256": "bdbd9bf9cc4d2349b24901038b2ab2f58e10e4e507ad2fd425dca55cd3cb6660"
+  },
+  {
+   "local": "mmlu_high_school_geography.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_geography/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "d083f0a37e9802ff70af8c0ccee95dc6836d80db74f45327519756327076a2c1"
+  },
+  {
+   "local": "mmlu_high_school_world_history.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_world_history/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "abc9b0182e7cdd19ef7b70ec9734f62436f99e76c740c67f41155611eccbcd7d"
+  },
+  {
+   "local": "mmlu_high_school_us_history.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_us_history/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "7e3c242fa3b087b918d30a5202948ed462363ca9de9e65a76970e2c58d5659b7"
+  },
+  {
+   "local": "mmlu_high_school_european_history.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_european_history/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "2bcf46d76656082263b22d871c6ba16f29f4abed600d07381018b843769620c1"
+  },
+  {
+   "local": "mmlu_high_school_biology.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_biology/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "73600cc5c8032ffd20115887ec4f2c868d75c403c70ac1d115295e72cb8d80e3"
+  },
+  {
+   "local": "mmlu_high_school_physics.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_physics/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "48fc84060e4cd032a407da09164e99dfdf81f3ce345bf6c1871bb539ba4ead6c"
+  },
+  {
+   "local": "mmlu_high_school_chemistry.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_chemistry/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "fde2345147be31d8df06ad66200521d7e47588490ab59c09fd78861c8a373ccb"
+  },
+  {
+   "local": "mmlu_elementary_mathematics.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/elementary_mathematics/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "9cb645300084d3b7ff8af98efef034068f8c8780f06017e2ebf21d33beb2fc61"
+  },
+  {
+   "local": "mmlu_high_school_government_and_politics.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/high_school_government_and_politics/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "54bb3fcc3987afc3ce0e605343752de94ca227bd4ae13c84b7b1ec9bc3998292"
+  },
+  {
+   "local": "mmlu_miscellaneous.parquet",
+   "url": "https://huggingface.co/datasets/cais/mmlu/resolve/c30699e8356da336a370243923dbaf21066bb9fe/miscellaneous/test-00000-of-00001.parquet",
+   "repo": "cais/mmlu",
+   "revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+   "license": "MIT",
+   "sha256": "5665dde94d34f04a0310bb2af2f8a27fc09a8a2629fe1e6e9248b11592dbd060"
+  }
+ ],
+ "excluded": {
+  "SciQ": "CC-BY-NC-3.0 (non-commercial) - not permissive",
+  "PIQA": "no hosted data files at pinned HF revision (script only), licence unstated - skipped"
+ },
+ "handwritten": "experiments/t64_quality/factual_likelihood_handwritten_v1.py (CC0, repo-authored)"
+}

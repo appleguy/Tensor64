@@ -1,0 +1,50 @@
+{
+ "counts": {
+  "science": {
+   "candidates": 260,
+   "dropped_contaminated": 2,
+   "kept": 100
+  },
+  "geography": {
+   "candidates": 212,
+   "dropped_contaminated": 2,
+   "kept": 100
+  },
+  "history": {
+   "candidates": 175,
+   "dropped_contaminated": 3,
+   "kept": 100
+  },
+  "everyday": {
+   "candidates": 260,
+   "dropped_contaminated": 1,
+   "kept": 100
+  },
+  "language": {
+   "candidates": 100,
+   "dropped_contaminated": 0,
+   "kept": 100
+  },
+  "arithmetic": {
+   "candidates": 179,
+   "dropped_contaminated": 1,
+   "kept": 100
+  }
+ },
+ "mc_items": 600,
+ "freeform_items": 100,
+ "chance_accuracy": 0.24516666666666695,
+ "dropped": {
+  "FL1-0059": "sft_v5",
+  "FL1-0236": "refined_v2",
+  "FL1-0260": "sft_v5",
+  "FL1-0286": "refined_v2;sft_v5",
+  "FL1-0472": "refined_v2;sft_v5",
+  "FL1-0477": "refined_v2;sft_v5",
+  "FL1-0478": "refined_v2",
+  "FL1-0694": "refined_v2",
+  "FL1-1109": "refined_v2"
+ },
+ "items_sha256": "870e92532de085e3c3cfe04e50d543b145b8e694194182363ff1033bbc12509a",
+ "freeform_sha256": "ab3f929af21f35dc6736cfe0a1c537d0996b833bcf7571889cc9a999fa97a288"
+}

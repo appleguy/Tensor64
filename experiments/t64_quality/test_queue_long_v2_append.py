@@ -12,6 +12,28 @@ from experiments.t64_quality import queue_english_facts_long_wrx80_v2 as q
 
 WAVE2 = Path(__file__).with_name("queue_long_v2_append_wave2.json")
 WAVE5 = Path(__file__).with_name("queue_long_v2_append_wave5_sft.json")
+WAVE6 = Path(__file__).with_name("queue_long_v2_append_wave6_factual_eval.json")
+
+
+class FactualEvalRows(unittest.TestCase):
+    def test_factual_entries_validate_expand_and_replay(self):
+        taken = {"L10_g11", "L10_g11_eval"}
+        q.validate_append_entry({"id": "L10_g11_factual", "factual_eval": {"of": "L10_g11"}}, taken)
+        with self.assertRaises(ValueError):
+            q.validate_append_entry({"id": "x_factual", "factual_eval": {"of": "nope"}}, taken)
+        with self.assertRaises(ValueError):
+            q.validate_append_entry({"id": "x_factual", "factual_eval": {"of": "L10_g11"}, "arch": {}}, taken)
+        out = q.with_factual_evals([{"id": "Z1", "arch": {}}, {"id": "Z2", "blocked": "blocked_x", "arch": {}},
+                                    {"id": "Z3", "sft": {"base": "Z1"}}])
+        self.assertEqual([e["id"] for e in out], ["Z1", "Z1_factual", "Z2", "Z3", "Z3_factual"])
+        st = {"jobs": [{"id": "A", "kind": "train"}], "appended": {}}
+        q.append_rows(st, out[1])
+        self.assertEqual(st["jobs"][-1]["dependencies"], ["Z1"])
+        self.assertEqual(st["jobs"][-1]["kind"], "eval")
+
+    def test_wave6_file(self):
+        jobs = json.loads(WAVE6.read_text())
+        self.assertTrue(all(j["id"] == j["factual_eval"]["of"] + "_factual" for j in jobs))
 
 
 class AppendJobs(unittest.TestCase):
@@ -23,11 +45,11 @@ class AppendJobs(unittest.TestCase):
         q.PRIORITY = q.Q / "priority.json"
         self.state_path = q.Q / "state.json"
         q.atomic_write(self.state_path, q.initial_state())
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear()
 
     def tearDown(self):
         q.Q, q.APPENDED, q.PRIORITY = self.old
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear()
         self.tmp.cleanup()
 
     def test_append_does_not_touch_state_and_merges(self):

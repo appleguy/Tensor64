@@ -1,0 +1,72 @@
+[
+ {
+  "id": "L40_unique12_factual",
+  "factual_eval": {
+   "of": "L40_unique12"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L40_unique12 final.pt"
+ },
+ {
+  "id": "L50_g11_noloop_factual",
+  "factual_eval": {
+   "of": "L50_g11_noloop"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L50_g11_noloop final.pt"
+ },
+ {
+  "id": "L60_g3_int3_factual",
+  "factual_eval": {
+   "of": "L60_g3_int3"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L60_g3_int3 final.pt"
+ },
+ {
+  "id": "L70_g3_head128_factual",
+  "factual_eval": {
+   "of": "L70_g3_head128"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L70_g3_head128 final.pt"
+ },
+ {
+  "id": "L80_resident_core_head128_factual",
+  "factual_eval": {
+   "of": "L80_resident_core_head128"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L80_resident_core_head128 final.pt"
+ },
+ {
+  "id": "L100_resident_core_deep8_head128_factual",
+  "factual_eval": {
+   "of": "L100_resident_core_deep8_head128"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L100_resident_core_deep8_head128 final.pt"
+ },
+ {
+  "id": "L110_resident_core_engram_factual",
+  "factual_eval": {
+   "of": "L110_resident_core_engram"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L110_resident_core_engram final.pt"
+ },
+ {
+  "id": "L120_rcsk_moe_prevtoken_early_factual",
+  "factual_eval": {
+   "of": "L120_rcsk_moe_prevtoken_early"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L120_rcsk_moe_prevtoken_early final.pt"
+ },
+ {
+  "id": "L130_rcsk_moe_current_factual",
+  "factual_eval": {
+   "of": "L130_rcsk_moe_current"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L130_rcsk_moe_current final.pt"
+ },
+ {
+  "id": "L140_resident_core_randdepth_head128_factual",
+  "factual_eval": {
+   "of": "L140_resident_core_randdepth_head128"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L140_resident_core_randdepth_head128 final.pt"
+ }
+]

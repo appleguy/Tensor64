@@ -1,0 +1,34 @@
+{
+ "schema": "t64-factual-likelihood-v1-contamination",
+ "screen_script": "experiments/t64_quality/screen_factual_items_contamination_v1.py",
+ "tokenizer": "frozen 8K (sha 1e2fcb26...)",
+ "tokens_scanned": {
+  "refined_v2": 1256658551,
+  "sft_v5": 278817819
+ },
+ "corpora": {
+  "refined_v2": "E:\\Tensor64\\corpus-cache\\compiled\\english_facts_refined_v2 (train/val general+reasoning)",
+  "sft_v5": "T:\\z-scratch\\t64q1\\data_sft_english_ef128_disjoint_v5 (train+val dialogue)"
+ },
+ "candidates": 1186,
+ "dropped_total_final_rule": 9,
+ "dropped_by_corpus_final_rule": {
+  "sft_v5": 5,
+  "refined_v2": 7
+ },
+ "dropped_locked48": 0,
+ "items_with_any_8gram_window_hit_not_dropped": 144,
+ "short_template_questions_with_exact_A_match_not_dropped": 29,
+ "rule": "drop if question+correct answer found (B); or full normalised question found and >=8 words (A); or >=50% of 8-word windows found and >=12 words; or >=6-word overlap with any of the 48 locked prompts. Draft run used a 8-word W rule without the 12-word floor (35 drops); it over-dropped templated language items so the floor was added and drops re-derived from recorded stats (9 drops).",
+ "dropped_ids": [
+  "FL1-0059",
+  "FL1-0236",
+  "FL1-0260",
+  "FL1-0286",
+  "FL1-0472",
+  "FL1-0477",
+  "FL1-0478",
+  "FL1-0694",
+  "FL1-1109"
+ ]
+}
