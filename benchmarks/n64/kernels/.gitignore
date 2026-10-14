@@ -1,0 +1,5 @@
+/obj/
+/build/
+*.z64
+*.elf
+test_kernels_host

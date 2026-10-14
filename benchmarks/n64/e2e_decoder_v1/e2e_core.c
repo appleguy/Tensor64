@@ -1,4 +1,13 @@
 #include "e2e_core.h"
+#include "../kernels/t64_kernels.h"
+#include "../kernels/gemv_i4.c"
+#include "../kernels/norm_quant.c"
+#include "../kernels/swiglu.c"
+#include "../kernels/rope.c"
+#include "../kernels/attn_gqa.c"
+#include "../kernels/head_argmax.c"
+#include "../kernels/kv_store.c"
+#include "../kernels/utils.c"
 #include <math.h>
 #include <string.h>
 
@@ -41,14 +50,10 @@ bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
 }
 
 int e_code(const e_mat *m, unsigned r, unsigned c) {
-    size_t t = (size_t)(c / 64) * (m->rows / 8) + r / 8;
-    size_t p = t * 256 + ((c % 64) / 4) * 16 + (r % 8) * 2;
-    unsigned word = ((unsigned)m->codes[p] << 8) | m->codes[p + 1];
-    return (int)((word >> (4 * (c % 4))) & 15u) - 8;
+    return t64_mat_get_code((const t64_mat *)m, r, c);
 }
 unsigned e_scale_q15(const e_mat *m, unsigned r, unsigned g) {
-    size_t t = (size_t)g * (m->rows / 8) + r / 8;
-    return ((unsigned)m->scales[2 * t] << 8) | m->scales[2 * t + 1];
+    return t64_mat_get_scale_q15((const t64_mat *)m, r, g);
 }
 
 void e_state_reset(e_state *s) {
@@ -59,18 +64,8 @@ void e_state_reset(e_state *s) {
 
 static bool cpu_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
-    for (unsigned r = 0; r < m->rows; r++) {
-        int64_t acc = 0;
-        for (unsigned g = 0; g < m->cols / 64; g++) {
-            int32_t dot = 0;
-            for (unsigned j = 0; j < 64; j++) dot += e_code(m, r, g * 64 + j) * (int32_t)q->act[g * 64 + j];
-            int64_t prod = (int64_t)dot * e_scale_q15(m, r, g);
-            acc += prod >= 0 ? prod / 512 : -((-prod + 511) / 512);
-        }
-        if (acc < INT32_MIN || acc > INT32_MAX) return false;
-        out[r] = (int32_t)acc;
-    }
-    return true;
+    t64_quant tq = {(int16_t *)q->act, (int32_t *)q->sums, q->scale, m->cols};
+    return t64_gemv_i4_q6((const t64_mat *)m, &tq, out);
 }
 /* CPU backend: ctx NULL means the e_state (it owns the KV banks). */
 static bool cpu_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
@@ -104,62 +99,28 @@ const e_backend e_cpu_backend = {NULL, cpu_gemv, cpu_key, cpu_val, NULL};
 
 /* ---- deterministic exp (mirrors sim exp_f32) ---- */
 float e_expf(float x) {
-    if (x < -86.0f) return 0.0f;
-    if (x > 87.0f) x = 87.0f;
-    float y = x * 0x1.715476p+0f;
-    int n = (int)lrintf(y);
-    float r = (y - (float)n) * 0x1.62e43p-1f;
-    float p = 0x1.a01a02p-13f;
-    p = p * r + 0x1.6c16c2p-10f;
-    p = p * r + 0x1.111112p-7f;
-    p = p * r + 0x1.555556p-5f;
-    p = p * r + 0x1.555556p-3f;
-    p = p * r + 0x1.0p-1f;
-    p = p * r + 1.0f;
-    p = p * r + 1.0f;
-    uint32_t bits = (uint32_t)(n + 127) << 23;
-    float sc; memcpy(&sc, &bits, 4);
-    return p * sc;
+    return t64_expf(x);
 }
 
 uint32_t e_crc32(uint32_t crc, const void *p, size_t n) {
-    const uint8_t *b = p; crc = ~crc;
-    for (size_t i = 0; i < n; i++) { crc ^= b[i]; for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xedb88320u & (uint32_t)-(int32_t)(crc & 1u)); }
-    return ~crc;
+    return t64_crc32(crc, p, n);
 }
 uint32_t e_crc32_be_floats(const float *x, unsigned n) {
-    uint32_t crc = 0;
-    for (unsigned i = 0; i < n; i++) {
-        uint32_t u; memcpy(&u, x + i, 4);
-        uint8_t b[4] = {(uint8_t)(u >> 24), (uint8_t)(u >> 16), (uint8_t)(u >> 8), (uint8_t)u};
-        crc = e_crc32(crc, b, 4);
-    }
-    return crc;
+    return t64_crc32_be_floats(x, n);
 }
 
 /* ---- decoder ---- */
 #define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)
 
 static void rms_norm(const float *x, const float *g, float *y) {
-    float s = 0.0f;
-    for (unsigned d = 0; d < E_D; d++) s += x[d] * x[d];
-    float inv = 1.0f / sqrtf(s / 512.0f + 1e-6f);
-    for (unsigned d = 0; d < E_D; d++) y[d] = (x[d] * inv) * g[d];
+    t64_rmsnorm(x, g, E_D, y);
 }
 
 static bool quantize(const float *x, unsigned cols, e_quant *q) {
-    float amax = 1e-8f;
-    for (unsigned c = 0; c < cols; c++) { if (!isfinite(x[c])) return false; float a = fabsf(x[c]); if (a > amax) amax = a; }
-    q->scale = amax / 8191.0f;
-    float inv = 1.0f / q->scale;
-    memset(q->sums, 0, sizeof(q->sums));
-    for (unsigned c = 0; c < cols; c++) {
-        long a = lrintf(x[c] * inv);
-        if (a > 8191) a = 8191;
-        if (a < -8191) a = -8191;
-        q->act[c] = (int16_t)a; q->sums[c / 64] += (int32_t)a;
-    }
-    return true;
+    t64_quant tq = {q->act, q->sums, 0.0f, cols};
+    bool ok = t64_quantize_act(x, cols, &tq);
+    q->scale = tq.scale;
+    return ok;
 }
 
 static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x, float *out) {
@@ -177,35 +138,14 @@ static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float 
 }
 
 static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
-    for (unsigned h = 0; h < heads; h++)
-        for (unsigned j = 0; j < 32; j++) {
-            float a = x[h * 64 + j], b = x[h * 64 + j + 32], c = m->rope_cos[pos][j], sn = m->rope_sin[pos][j];
-            x[h * 64 + j] = a * c - b * sn;
-            x[h * 64 + j + 32] = b * c + a * sn;
-        }
+    t64_rope(x, heads, pos, (const float (*)[32])m->rope_cos, (const float (*)[32])m->rope_sin);
 }
 
 static bool store_kv(e_state *s, const e_backend *be, unsigned l) {
-    unsigned p = s->pos;
-    for (unsigned h = 0; h < 2; h++) {
-        float km = 1e-8f, vm = 1e-8f;
-        for (unsigned d = 0; d < 64; d++) {
-            float k = fabsf(s->k[h * 64 + d]), v = fabsf(s->v[h * 64 + d]);
-            if (k > km) km = k;
-            if (v > vm) vm = v;
-        }
-        float ks = km / 127.0f, vs = vm / 127.0f;
-        s->ks[l][h][p] = ks; s->vs[l][h][p] = vs;
-        for (unsigned d = 0; d < 64; d++) {
-            long k = lrintf(s->k[h * 64 + d] / ks), v = lrintf(s->v[h * 64 + d] / vs);
-            if (k > 127) k = 127;
-            if (k < -127) k = -127;
-            if (v > 127) v = 127;
-            if (v < -127) v = -127;
-            s->kc[l][h][((p >> 3) * E_HD + d) * 8 + (p & 7)] = (int8_t)k;
-            s->vc[l][h][p * E_HD + d] = (int8_t)v;
-        }
-        if (be->sync_out) {
+    t64_kv_store(s->k, s->v, 2, 64, s->pos, (int8_t *)s->kc[l], (float *)s->ks[l], (int8_t *)s->vc[l], (float *)s->vs[l]);
+    if (be->sync_out) {
+        unsigned p = s->pos;
+        for (unsigned h = 0; h < 2; h++) {
             be->sync_out(be->ctx, &s->kc[l][h][(p >> 3) * E_HD * 8], E_HD * 8);
             be->sync_out(be->ctx, &s->vc[l][h][p * E_HD], E_HD);
         }
@@ -296,15 +236,10 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
             });
             if (!linear(s, be, &W[M_WG], s->n, s->gate) || !linear(s, be, &W[M_WU], s->n, s->up)) return -1;
             TICK(s, S_ACT, {
-                for (unsigned d = 0; d < E_F; d++) {
-                    float g = s->gate[d], na = -g;
-                    if (na > 87.0f) na = 87.0f;
-                    float e = e_expf(na);
-                    s->ff[d] = (g / (1.0f + e)) * s->up[d];
-                }
+                t64_swiglu(s->gate, s->up, E_F, s->ff);
             });
             if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;
-            TICK(s, S_ACT, for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->down[d]);
+            TICK(s, S_ACT, t64_vec_add(s->x, s->down, E_D));
         }
     s->pos++;
     if (!want_logits) return 0;
