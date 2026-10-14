@@ -11,6 +11,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - SOL_DONE 2026-10-14T05:36:57Z — integrated into decision note 2026-10-14
 
 ## On resume
+0b. If a `SOL2_DONE` line exists: read `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md` summary, integrate, mark integrated; the resident-block ROM physical run still needs explicit owner approval.
 0. If `docs/research_notes/2026-10-13_sol_red_team_and_compute_model_v1.md` exists (or a `SOL_DONE` line is in this file), read its summary section, fold verified points into the decision note, then mark it "integrated" here.
 1. `ssh WRX80`: check GPU utilization + long-queue state. If the queue is not running/registered, finish the runner (see note) — never duplicate GPU jobs.
 2. For finished L-jobs: read real 48×128 generations first, then metrics; verify checkpoint SHA; update the frontier table in the decision note.
