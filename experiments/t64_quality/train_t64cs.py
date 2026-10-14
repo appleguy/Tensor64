@@ -52,6 +52,21 @@ SOURCES = {
 LEFT = 2  # engram n-gram history
 
 
+class _LightTokenizer:
+    """tokenizers-only stand-in (len, eos id) for runs without persona eval / transformers."""
+
+    def __init__(self, path: Path):
+        from tokenizers import Tokenizer
+        f = path / "tokenizer.json" if path.is_dir() else path
+        self._t = Tokenizer.from_file(str(f))
+        self.eos_token_id = self._t.token_to_id("<|endoftext|>")
+        if self.eos_token_id is None:
+            raise RuntimeError("tokenizer lacks <|endoftext|>")
+
+    def __len__(self) -> int:
+        return self._t.get_vocab_size(with_added_tokens=True)
+
+
 def build_persona_bin(out_path: Path, tokenizer: Any, pairs: int = 10000) -> int:
     """Tokenize the synthesized persona corpus into a uint16 memmap (EOS-separated)."""
     spec_path = REPO_ROOT / "training_material/synthesize_retro_persona.py"
@@ -275,7 +290,7 @@ def main() -> None:
     torch.backends.cudnn.allow_tf32 = True
     save = args.save_dir
     tokenizer_path = Path(args.tokenizer or str(args.data_dir / "tokenizer"))
-    tokenizer = load_tokenizer(str(tokenizer_path))
+    tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if args.v2_corpus_root is not None:
         if any(k not in ("general", "stories", "reasoning", "dialogue") for k in mix):
