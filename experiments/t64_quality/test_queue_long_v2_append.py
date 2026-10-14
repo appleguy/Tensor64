@@ -21,11 +21,11 @@ class AppendJobs(unittest.TestCase):
         q.APPENDED = q.Q / "appended_jobs.json"
         self.state_path = q.Q / "state.json"
         q.atomic_write(self.state_path, q.initial_state())
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear()
 
     def tearDown(self):
         q.Q, q.APPENDED = self.old
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear()
         self.tmp.cleanup()
 
     def test_append_does_not_touch_state_and_merges(self):
@@ -70,6 +70,24 @@ class AppendJobs(unittest.TestCase):
         q.atomic_write(self.state_path, st)
         with self.assertRaises(RuntimeError):
             q.inspect_state(self.state_path)
+
+    def test_wave6_depth(self):
+        for w in ("wave2", "wave3", "wave6_depth"):
+            q.append_jobs(WAVE2.with_name(f"queue_long_v2_append_{w}.json" if w != "wave6_depth" else "wave6_depth.json"))
+        st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)
+        st = q.inspect_state(self.state_path)
+        rows = {r["id"]: r for r in st["jobs"]}
+        self.assertEqual(rows["L100_depth6"]["dependencies"], ["L100_resident_core_deep8_head128"])
+        self.assertEqual(rows["L100_depth6"]["kind"], "eval")
+        self.assertEqual(rows["L80_depth2"]["dependencies"], ["L80_resident_core_head128"])
+        self.assertEqual(rows["L140_depth8"]["dependencies"], ["L140_resident_core_randdepth_head128"])
+        self.assertEqual(sum(r["id"].startswith(("L80_depth", "L100_depth", "L140_depth")) for r in st["jobs"]), 12)
+        arch = q.arch_of("L140_resident_core_randdepth_head128")
+        self.assertEqual((arch["loops"], arch["loops_train_range"], arch["head_rank"]), (8, [2, 8], 128))
+        d = q.DEPTH_EVAL["L100_depth6"]
+        self.assertEqual(d, {"of": "L100_resident_core_deep8_head128", "depth": 6})
+        with self.assertRaises(ValueError):
+            q.validate_append_entry({"id": "bad", "depth_eval": {"of": "x", "depth": 0}}, set())
 
 
 if __name__ == "__main__":

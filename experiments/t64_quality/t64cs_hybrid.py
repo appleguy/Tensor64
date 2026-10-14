@@ -89,6 +89,10 @@ class T64CSConfig:
     kv_share_loops: bool = False  # loops > 0 attend over loop-0 K/V of the same block (KV memory / loops)
     train_loops_min: int = 0  # > 0: sample loops in [train_loops_min, loops] per training batch (elastic depth)
     train_loops_mean: float = 0.0  # > 0: Poisson(mean) loop sampling (clipped) instead of uniform
+    # Random-depth training: (lo, hi) samples loops per batch in [lo, hi]; hi must equal `loops` (eval default).
+    # loops_train_dist "uniform" or "geometric" (truncated, p=0.5, mass concentrated on shallow depths). None = unchanged.
+    loops_train_range: Optional[Tuple[int, int]] = None
+    loops_train_dist: str = "uniform"
     loop_inject: bool = False  # re-inject the token embedding at each later loop through a zero-init learned gate
     # Optional group-specific recurrence. [4, 5] with two groups of two
     # physical blocks is 18 effective steps, but only 4 unique core blocks.
@@ -370,6 +374,16 @@ class T64CSHybrid(nn.Module):
 
     def _loops(self) -> int:
         cfg = self.cfg
+        if self.training and cfg.loops_train_range is not None:
+            lo, hi = cfg.loops_train_range
+            if not 1 <= lo <= hi <= cfg.loops or cfg.loops_train_dist not in ("uniform", "geometric"):
+                raise ValueError("loops_train_range needs 1 <= lo <= hi <= loops and dist uniform|geometric")
+            if cfg.loops_train_dist == "uniform":
+                return random.randint(lo, hi)
+            k = lo
+            while k < hi and random.random() < 0.5:
+                k += 1
+            return k
         if self.training and cfg.train_loops_min > 0:
             if cfg.train_loops_mean > 0:
                 k = int(torch.poisson(torch.tensor(float(cfg.train_loops_mean))).item())

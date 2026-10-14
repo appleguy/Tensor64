@@ -69,6 +69,7 @@ TERMINAL = ("succeeded", "failed", "skipped")
 APPENDED = Q / "appended_jobs.json"   # sidecar written by --append-jobs; merged into state by the next tick
 EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
 EXTRA_QAT_BITS: dict = {}
+DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
 
 
 def run_dir(jid: str) -> Path:
@@ -76,6 +77,8 @@ def run_dir(jid: str) -> Path:
 
 
 def eval_dir(jid: str) -> Path:
+    if jid in DEPTH_EVAL:
+        return EVALS / f"longq_{DEPTH_EVAL[jid]['of']}_depth{DEPTH_EVAL[jid]['depth']}_48x128_{DATE}"
     return EVALS / f"longq_{jid}_48x128_{DATE}"
 
 
@@ -102,8 +105,10 @@ def inspect_state(path: Path) -> dict:
     if state.get("schema") != SCHEMA or [j["id"] for j in state["jobs"][:n]] != [j["id"] for j in exp["jobs"]]:
         raise RuntimeError("Queue identity/order changed")
     ext = {"jobs": [dict(j) for j in exp["jobs"]], "appended": {}}
-    for jid, ent in state.get("appended", {}).items():
-        append_rows(ext, dict(ent, id=jid))
+    # atomic_write uses sort_keys, so dict order is alphabetical (L100 < L70): replay in job-row order
+    app = state.get("appended", {})
+    for jid in sorted(app, key=lambda k: next((i for i, r in enumerate(state["jobs"]) if r["id"] == k), len(state["jobs"]))):
+        append_rows(ext, dict(app[jid], id=jid))
     ext_ids = [j["id"] for j in ext["jobs"][n:]]
     if [j["id"] for j in state["jobs"][n:]] != ext_ids:
         raise RuntimeError("Appended jobs do not match their recorded entries")
@@ -195,6 +200,9 @@ def qat_bits_of(jid: str) -> int:
 
 def register_appended(state: dict) -> None:
     for jid, ent in state.get("appended", {}).items():
+        if "depth_eval" in ent:
+            DEPTH_EVAL[jid] = ent["depth_eval"]
+            continue
         EXTRA_ARCH[jid] = ent["arch"]
         if "qat_bits" in ent:
             EXTRA_QAT_BITS[jid] = ent["qat_bits"]
@@ -205,13 +213,23 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         raise ValueError("each appended job needs an alphanumeric/underscore id")
     if ent["id"] in taken or ent["id"] + "_eval" in taken:
         raise ValueError("job id already exists: " + ent["id"])
+    if "depth_eval" in ent:  # eval-only job: {"of": <train job id>, "depth": int}; no arch/blocked
+        de = ent["depth_eval"]
+        if (not isinstance(de, dict) or set(de) != {"of", "depth"} or not isinstance(de["of"], str)
+                or not isinstance(de["depth"], int) or isinstance(de["depth"], bool) or not 1 <= de["depth"] <= 16):
+            raise ValueError("depth_eval must be {of: str, depth: 1..16}")
+        if de["of"] not in taken:
+            raise ValueError("depth_eval target train job unknown: " + de["of"])
+        if set(ent) - {"id", "depth_eval", "description"}:
+            raise ValueError("depth_eval entries take only id, depth_eval, description")
+        return
     if not isinstance(ent.get("arch"), dict):
         raise ValueError("arch must be an object")
     if ent.get("qat_bits", 4) not in (3, 4):
         raise ValueError("qat_bits must be 3 or 4")
     if "blocked" in ent and not (isinstance(ent["blocked"], str) and ent["blocked"].startswith("blocked_")):
         raise ValueError("blocked must be a state string starting with blocked_")
-    extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description"}
+    extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval"}
     if extra:
         raise ValueError("unknown keys: " + ",".join(sorted(extra)))
 
@@ -221,6 +239,10 @@ def append_rows(state: dict, ent: dict) -> None:
     prev = state["jobs"][-1]["id"] if state["jobs"] else None
     jid = ent["id"]
     state.setdefault("appended", {})[jid] = {k: v for k, v in ent.items() if k != "id"}
+    if "depth_eval" in ent:  # eval-only row; waits on its training job, not on the chain tail
+        state["jobs"].append({"id": jid, "dependencies": [ent["depth_eval"]["of"]], "kind": "eval", "run": jid,
+                              "state": "queued", "attempts": 0})
+        return
     if "blocked" in ent:  # placeholder: never eligible (tick only runs state == "queued")
         state["jobs"].append({"id": jid, "dependencies": [prev] if prev else [], "kind": "train", "run": jid,
                               "state": ent["blocked"], "attempts": 0, "note": ent.get("description", "")})
@@ -279,9 +301,16 @@ def command(row: dict) -> list:
                 "--log-every", "50", "--val-every", "500", "--val-seqs", "64",
                 "--ckpt-every", "1000", "--keep-ckpts", "4", "--no-persona-eval", "--seed", "1996",
                 "--qat-bits", str(qat_bits_of(jid))]
-    cp = run_dir(jid) / "final.pt"
+    de = DEPTH_EVAL.get(jid)
+    cp = run_dir(de["of"] if de else jid) / "final.pt"
     if not cp.is_file() or cp.is_symlink():
         raise RuntimeError("Missing final checkpoint " + str(cp))
+    if de:
+        return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_qat_bits_v1.py"),
+                "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
+                "--outdir", str(eval_dir(jid)), "--device", "cuda", "--limit", "48", "--max-new-tokens", "128",
+                "--loops", str(de["depth"]), "--depth-nll-v2-root", str(V2_ROOT),
+                "--depth-nll-audit-root", str(EVALS)]
     evaluator = ("eval_english_facts_qat_bits_v1.py" if qat_bits_of(jid) != 4 else "eval_english_facts_checkpoint_v2.py")
     return [*base, str(REPO / "experiments/t64_quality" / evaluator),
             "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
@@ -308,11 +337,13 @@ def receipt(row: dict) -> dict:
         (d / "receipt.json").write_text(json.dumps(r, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return r
     p = eval_dir(jid) / "receipt.json"
+    de = DEPTH_EVAL.get(jid)
     r = json.loads(p.read_text(encoding="utf-8"))
     if r.get("locked_full_48x128_complete") is not True or r.get("n_prompts") != 48 or r.get("max_new_tokens") != 128:
         raise RuntimeError("Missing complete locked 48x128 output")
     return {"eval_receipt_sha256": sha(p), "eval_root": str(eval_dir(jid)),
-            "checkpoint_sha256": sha(run_dir(jid) / "final.pt")}
+            "checkpoint_sha256": sha(run_dir(de["of"] if de else jid) / "final.pt"),
+            **({"depth_override": json.loads((eval_dir(jid) / "depth_override.json").read_text(encoding="utf-8"))} if de else {})}
 
 
 def now():

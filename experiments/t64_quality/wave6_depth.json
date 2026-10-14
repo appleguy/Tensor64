@@ -1,0 +1,122 @@
+[
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 8,
+   "loops_train_dist": "uniform",
+   "loops_train_range": [
+    2,
+    8
+   ],
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false
+  },
+  "description": "L80 config trained with per-step random recurrence depth 2-8 (uniform), evaluated at max 8; 1B tokens; tests whether one model is usable at variable depth",
+  "id": "L140_resident_core_randdepth_head128"
+ },
+ {
+  "depth_eval": {
+   "depth": 2,
+   "of": "L80_resident_core_head128"
+  },
+  "description": "depth sweep: L80_resident_core_head128 checkpoint evaluated at loops=2 (48x128 + val NLL)",
+  "id": "L80_depth2"
+ },
+ {
+  "depth_eval": {
+   "depth": 4,
+   "of": "L80_resident_core_head128"
+  },
+  "description": "depth sweep: L80_resident_core_head128 checkpoint evaluated at loops=4 (48x128 + val NLL)",
+  "id": "L80_depth4"
+ },
+ {
+  "depth_eval": {
+   "depth": 6,
+   "of": "L80_resident_core_head128"
+  },
+  "description": "depth sweep: L80_resident_core_head128 checkpoint evaluated at loops=6 (48x128 + val NLL)",
+  "id": "L80_depth6"
+ },
+ {
+  "depth_eval": {
+   "depth": 8,
+   "of": "L80_resident_core_head128"
+  },
+  "description": "depth sweep: L80_resident_core_head128 checkpoint evaluated at loops=8 (48x128 + val NLL)",
+  "id": "L80_depth8"
+ },
+ {
+  "depth_eval": {
+   "depth": 2,
+   "of": "L100_resident_core_deep8_head128"
+  },
+  "description": "depth sweep: L100_resident_core_deep8_head128 checkpoint evaluated at loops=2 (48x128 + val NLL)",
+  "id": "L100_depth2"
+ },
+ {
+  "depth_eval": {
+   "depth": 4,
+   "of": "L100_resident_core_deep8_head128"
+  },
+  "description": "depth sweep: L100_resident_core_deep8_head128 checkpoint evaluated at loops=4 (48x128 + val NLL)",
+  "id": "L100_depth4"
+ },
+ {
+  "depth_eval": {
+   "depth": 6,
+   "of": "L100_resident_core_deep8_head128"
+  },
+  "description": "depth sweep: L100_resident_core_deep8_head128 checkpoint evaluated at loops=6 (48x128 + val NLL)",
+  "id": "L100_depth6"
+ },
+ {
+  "depth_eval": {
+   "depth": 8,
+   "of": "L100_resident_core_deep8_head128"
+  },
+  "description": "depth sweep: L100_resident_core_deep8_head128 checkpoint evaluated at loops=8 (48x128 + val NLL)",
+  "id": "L100_depth8"
+ },
+ {
+  "depth_eval": {
+   "depth": 2,
+   "of": "L140_resident_core_randdepth_head128"
+  },
+  "description": "depth sweep: L140_resident_core_randdepth_head128 checkpoint evaluated at loops=2 (48x128 + val NLL)",
+  "id": "L140_depth2"
+ },
+ {
+  "depth_eval": {
+   "depth": 4,
+   "of": "L140_resident_core_randdepth_head128"
+  },
+  "description": "depth sweep: L140_resident_core_randdepth_head128 checkpoint evaluated at loops=4 (48x128 + val NLL)",
+  "id": "L140_depth4"
+ },
+ {
+  "depth_eval": {
+   "depth": 6,
+   "of": "L140_resident_core_randdepth_head128"
+  },
+  "description": "depth sweep: L140_resident_core_randdepth_head128 checkpoint evaluated at loops=6 (48x128 + val NLL)",
+  "id": "L140_depth6"
+ },
+ {
+  "depth_eval": {
+   "depth": 8,
+   "of": "L140_resident_core_randdepth_head128"
+  },
+  "description": "depth sweep: L140_resident_core_randdepth_head128 checkpoint evaluated at loops=8 (48x128 + val NLL)",
+  "id": "L140_depth8"
+ }
+]
