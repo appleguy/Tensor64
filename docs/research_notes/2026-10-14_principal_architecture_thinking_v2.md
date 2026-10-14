@@ -42,3 +42,16 @@ TinyStories-scale results show 10–30M models write coherent English when the d
 - **Diagnosis:** the 8×64 tile format is ideal for the RSP — one 8-lane vector holds the 8 row partial sums of a tile, so per-tile scaling is **one VMULF/VMACF per tile** if scales are exported as fixed-point (Q-format) instead of FP16 and applied on the RSP. Attention over a 128-token INT8 KV is ~131K MAC/pass and belongs on the RSP in fixed point.
 - **Projected after moving epilogue + attention to RSP (ANALYTIC, from measured RSP rate):** ≈30–35 ms per layer-pass (linear 17 + quant 5 + scale ~2 + attention ~2 + misc ~5) → 3 layers: 4 passes ≈0.40 s (~2.5 tok/s), 6 passes ≈0.60 s (~1.7), 8 passes ≈0.80 s (~1.25), head ≈10–15 ms.
 - **Implications:** (1) Every earlier streamed-G3 latency estimate also hid this CPU epilogue; all designs are currently CPU-bound. (2) Top engineering priority = RSP-side scale epilogue + RSP attention (ucode). (3) Export format change: fixed-point per-tile scales (keep FP16 for host parity tests). (4) Pass-count decision waits for the fixed kernel's measurement, but 6 passes at ~1.7 tok/s looks feasible.
+
+## Engram v2 verdict (2026-10-14, MEAS-TRAIN, SHAs verified; extract T:\z-scratch\t64q1\evals\L80_L110_extract_20261014.md)
+| Job | val NLL gen / reas | rep-3gram | on-topic 48×128 (pretrain-only) |
+|---|---|---|---|
+| L30 resident, tied full head | 3.417 / 3.109 | 0.41 | — |
+| L80 resident, head r128 | 3.518 / 3.184 | 0.45 | 13/48 (0 correct) |
+| L110 = L80 + Engram v2 | **3.305 / 3.031** | 0.30 | 22/48 (0 correct) |
+- **Engram v2 works:** −0.21 NLL at matched active compute; gap grows monotonically with tokens (−0.16 → −0.21); gate never collapses and ends U-shaped (selective). Costs ~528 B/token of prefetchable fetch and ~69 MB off-RDRAM storage — exactly the N64 trade we want. The old Engram failure was implementation (no zero-init, single head, junk-blind gate), not the idea.
+- Table telemetry saturated (all rows touched; bigram space ≫ rows) → capacity-limited → **L160 (rows ×4)** queued first; SD/cart tier makes large tables cheap.
+- **Factorized head r128 costs +0.10 NLL** (L80 vs L30). With a resident core PI is otherwise idle, so stream the full tied head (2.1 MB ≈142 ms @14.76 MB/s, overlappable) instead of factorizing → **L150 (L30 + Engram)** queued.
+- Depth extrapolation (L80 at 6/8 loops) is worse than trained depth 4; depth must be trained (L100, L140).
+- QAT start causes a ~0.07–0.09 NLL bump that only partly recovers by run end; revisit QAT schedule (earlier/gradual) later.
+- **Lead architecture now: resident INT4 core + streamed full head + Engram v2 (+ later streamed FFN/experts).**
