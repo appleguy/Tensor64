@@ -16,6 +16,10 @@ Labels: **MEAS-PHYS** physical N64 measurement; **MEAS-TRAIN** reproducible WRX8
 - G11 trains at ~111–124k tok/s on the 4090 (bf16, no compile, 8k tok/step underfills GPU at 2.5 GB) (MEAS-TRAIN, run `overnight_streamed_group_sections_20261012_v4`).
 - 48-step canaries (393K tokens, ≈0.03% of the 1.22B refined corpus) emit 79–86% repeated 3-grams; the historical 655M-token G11 emits fluent low-repetition English with wrong facts (MEAS-TRAIN).
 
+## PI PWD=5 production result (2026-10-14) — supersedes the planning rate below
+- **MEAS-PHYS, strict-verified:** trained-G3 ROM with PWD=5 (ROM `b3af7365…`) streams real trained groups at **14.76 MB/s** (median of 3; +23.3% vs PWD=7), RSP fully hidden (concurrent/serial 0.873), solo/concurrent output signatures equal, free heap 324,000 B. Evidence: `2026-10-14_trained_G3_PI_PWD5_physical_v1.md` + `_strict_v1.json`. **New planning rate 14.76 MB/s**: budgets 14.8 MB/token @1.0, 9.8 MB @1.5, 7.4 MB @2.0. G3 groups alone now 572 ms/token.
+- Bus notes (`2026-10-14_n64_concurrent_bus_capabilities_v1.md`): PI per-DMA setup ≈1.9 µs → coalesce Engram/expert rows into ≥1–4 KB reads; PI∥SP-DMA and PI∥CPU ≈99% concurrent (MEAS-PHYS); CPU uncached reads stall SP DMA. SD→SDRAM background paging concurrent with PI is **unverified (HYP)**.
+
 ## PI 13.99 MB/s reproduction pathway
 - 13.99 MB/s (MEAS-PHYS, isolated DMA benchmark 2026-10-11, SC64A9NQ69): PI DOM1 LAT=5 **PWD=5** PGS=15 RLS=1, 64 KiB DMA chunks (docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md ~L1913–1930).
 - 11.98 MB/s trained-G3 ROM: LAT=5 **PWD=7** PGS=15 RLS=1. PWD 7→5 = 10→8 cycles/word, matches the 16% gap. No CRC/corruption incident recorded at PWD=5; the revert was conservatism.
