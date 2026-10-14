@@ -77,6 +77,10 @@ VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": trai
 FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id, ["checkpoint_step": N]}
 EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides (steps/warmup/qat_start_frac/ckpt_every/val_every/max_exposure)
 TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float}
+# Optional non-numeric train overrides (default mix unchanged): data mix string, extra compiled roots, per-family exposure caps.
+TRAIN_STR_KEYS = {"mix", "family_max_exposure"}
+TRAIN_LIST_KEYS = {"extra_corpus_roots"}
+DEFAULT_MIX = "general=0.92,reasoning=0.08"
 SFT_DATA = ROOT / "data_sft_english_ef128_disjoint_v5"
 SFT_STEPS = 2336                       # ~1.00 epoch of SFT v5 real positions at 64x8x256 per step
 
@@ -302,10 +306,16 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         raise ValueError("keep_ckpts must be an int 1..4")
     if "train" in ent:
         tr = ent["train"]
-        if (not isinstance(tr, dict) or set(tr) - set(TRAIN_KEYS)
-                or any(isinstance(v, bool) or not isinstance(v, (int, float) if t is float else int) for k, v in tr.items() for t in [TRAIN_KEYS[k]])
-                or any(v <= 0 for v in tr.values())):
-            raise ValueError("train must be a dict of positive numbers with keys in " + ",".join(sorted(TRAIN_KEYS)))
+        if not isinstance(tr, dict):
+            raise ValueError("train must be a dict")
+        num = {k: v for k, v in tr.items() if k in TRAIN_KEYS}
+        if (set(tr) - set(TRAIN_KEYS) - TRAIN_STR_KEYS - TRAIN_LIST_KEYS
+                or any(isinstance(v, bool) or not isinstance(v, (int, float) if t is float else int) for k, v in num.items() for t in [TRAIN_KEYS[k]])
+                or any(v <= 0 for v in num.values())
+                or any(not isinstance(tr[k], str) or not tr[k] for k in TRAIN_STR_KEYS & set(tr))
+                or any(not isinstance(tr[k], list) or not tr[k] or not all(isinstance(x, str) and x for x in tr[k]) for k in TRAIN_LIST_KEYS & set(tr))):
+            raise ValueError("train must be a dict of positive numbers with keys in " + ",".join(sorted(TRAIN_KEYS))
+                             + " plus optional str " + ",".join(sorted(TRAIN_STR_KEYS)) + " / list " + ",".join(sorted(TRAIN_LIST_KEYS)))
     extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval", "keep_ckpts", "train"}
     if extra:
         raise ValueError("unknown keys: " + ",".join(sorted(extra)))
@@ -470,7 +480,7 @@ def command(row: dict) -> list:
         return [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
                 "--data-dir", str(DATA_DIR), "--tokenizer", str(TOKENIZER_DIR),
                 "--v2-corpus-root", str(V2_ROOT), "--locked-eval-audit-root", str(EVALS),
-                "--locked-eval-arm", "refined", "--mix", "general=0.92,reasoning=0.08",
+                "--locked-eval-arm", "refined", "--mix", tr.get("mix", DEFAULT_MIX),
                 "--save-dir", str(run_dir(jid)), "--steps", str(steps_of(jid)),
                 "--batch-size", str(BATCH), "--grad-accum", str(ACCUM), "--seq-len", str(SEQ),
                 "--lr", "1e-3", "--warmup", str(tr.get("warmup", 300)), "--min-lr-frac", "0.1",
@@ -478,7 +488,9 @@ def command(row: dict) -> list:
                 "--arch", json.dumps(arch_of(jid), sort_keys=True),
                 "--log-every", "50", "--val-every", str(tr.get("val_every", 500)), "--val-seqs", "64",
                 "--ckpt-every", str(tr.get("ckpt_every", 1000)), "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
-                "--qat-bits", str(qat_bits_of(jid))]
+                "--qat-bits", str(qat_bits_of(jid))] + \
+               [x for r in tr.get("extra_corpus_roots", []) for x in ("--extra-corpus-root", r)] + \
+               (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else [])
     de = DEPTH_EVAL.get(jid)
     cp = eval_ckpt(jid)
     if not cp.is_file() or cp.is_symlink():

@@ -22,9 +22,26 @@ from array import array
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
-from transformers import PreTrainedTokenizerFast
+try:
+ from transformers import PreTrainedTokenizerFast
+except ImportError:  # WRX80 build venv has `tokenizers` but not `transformers`
+ PreTrainedTokenizerFast=None
 
-FAMILIES={"general","stories","instruction","technical","retro","dialogue","reasoning"}
+FAMILIES={"general","stories","instruction","technical","retro","dialogue","reasoning",
+          "simplewiki","facts"}  # simplewiki/facts: knowledge_v1 plain-text families (kv1_compile.py)
+class _TokenizersFallback:
+ """Minimal PreTrainedTokenizerFast stand-in over `tokenizers` (same ids; eos = <|endoftext|>)."""
+ def __init__(self,d:Path):
+  from tokenizers import Tokenizer
+  self.t=Tokenizer.from_file(str(d/"tokenizer.json"))
+  self.eos_token_id=self.t.token_to_id("<|endoftext|>")
+ def __len__(self):return self.t.get_vocab_size()
+ def encode(self,text,add_special_tokens=False):return self.t.encode(text,add_special_tokens=add_special_tokens).ids
+def _load_tokenizer(d:Path):
+ if PreTrainedTokenizerFast is not None:
+  try:return PreTrainedTokenizerFast.from_pretrained(str(d))
+  except Exception:pass  # e.g. a bare tokenizer.json directory; ids are identical via `tokenizers`
+ return _TokenizersFallback(d)
 SCHEMA="t64-private-document-disjoint-corpus-v2"
 def sha_file(p:Path)->str:
  h=hashlib.sha256()
@@ -60,7 +77,8 @@ def hash_to_val(h:str,val_ppm:int,salt:str)->bool:
  k=hashlib.sha256((salt+":"+h).encode()).digest()
  return int.from_bytes(k[:8],"big")%1000000 < val_ppm
 def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
-          heldout_hashes:Path|None=None,val_ppm:int=30000,salt:str="t64-v2-1996"):
+          heldout_hashes:Path|None=None,val_ppm:int=30000,salt:str="t64-v2-1996",
+          extra_manifest:dict|None=None):
  if not 1<=val_ppm<=200000:raise ValueError("val_ppm must be 1..200000")
  if not source_manifest.is_file() or source_manifest.is_symlink():raise ValueError("invalid manifest")
  if not tokenizer_dir.is_dir() or tokenizer_dir.is_symlink():raise ValueError("invalid tokenizer directory")
@@ -69,7 +87,7 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
  if j.get("schema")!="t64-raw-document-source-list-v2":raise ValueError("invalid source manifest schema")
  entries=j.get("source_files",[])
  if not entries:raise ValueError("missing source files")
- toks=PreTrainedTokenizerFast.from_pretrained(str(tokenizer_dir))
+ toks=_load_tokenizer(tokenizer_dir)
  if len(toks)!=8192 or toks.eos_token_id is None:raise ValueError("expected original frozen 8192 tokenizer")
  tok_json=tokenizer_dir/"tokenizer.json"
  expected=j.get("tokenizer_sha256")
@@ -158,6 +176,10 @@ def build(source_manifest:Path,tokenizer_dir:Path,out:Path,
          "source_group_split_verified":bool(j.get("require_source_groups")),
          "source_group_count":len(group_splits),
          "training_tokenizer_changed":False}
+ if extra_manifest:
+  clash=set(extra_manifest)&set(report)
+  if clash:raise ValueError("extra manifest keys clash: "+",".join(sorted(clash)))
+  report.update(extra_manifest)
  with (out/"build_manifest.json").open("x") as f:
   json.dump(report,f,sort_keys=True,indent=2);f.write("\n")
  return report

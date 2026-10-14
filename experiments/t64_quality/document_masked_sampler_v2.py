@@ -14,7 +14,10 @@ import torch
 
 class DocumentMaskedSamplerV2:
  def __init__(self,root:Path,split:str,seq_len:int,mix:dict[str,float],
-              eos_token_id:int=0,vocab_size:int=8192,seed:int=1996):
+              eos_token_id:int=0,vocab_size:int=8192,seed:int=1996,
+              family_roots:dict[str,Path]|None=None):
+  # family_roots: optional {family: separate compiled root} so extra families (e.g. knowledge_v1
+  # simplewiki/facts) can be mixed with the main root. Default None keeps single-root behaviour.
   if split not in ("train","val") or seq_len<8 or seq_len>4096:
    raise ValueError("invalid split or sequence length")
   if root.is_symlink() or not root.is_dir():raise ValueError("invalid corpus root")
@@ -23,11 +26,14 @@ class DocumentMaskedSamplerV2:
   self.tokens={};self.mask={};self.docs={}
   self.cumulative_starts={};self.total_starts={}
   self.names=[]
+  self.family_roots=dict(family_roots or {})
   for family,share in mix.items():
    if share<=0:continue
-   b=root/f"{split}_{family}.bin"
-   mask=root/f"{split}_{family}.assistant_mask.bin"
-   spans=root/f"{split}_{family}.doc_spans.jsonl"
+   froot=self.family_roots.get(family,root)
+   if froot.is_symlink() or not froot.is_dir():raise ValueError("invalid corpus root")
+   b=froot/f"{split}_{family}.bin"
+   mask=froot/f"{split}_{family}.assistant_mask.bin"
+   spans=froot/f"{split}_{family}.doc_spans.jsonl"
    if (any(not p.is_file() or p.is_symlink() for p in (b,mask,spans))
        or b.stat().st_size!=mask.stat().st_size*2):
     raise ValueError("token/mask/span bytes mismatch: "+family)

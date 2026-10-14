@@ -38,7 +38,7 @@ def verify_compiled_v2(root:Path,tokenizer_json:Path)->str:
  return sha256(p)
 
 class V2TrainerSamplerAdapter:
- def __init__(self,root:Path,seq_len:int,mix:dict[str,float],eos_id:int,vocab_size:int,seed:int,exclusions=None):
+ def __init__(self,root:Path,seq_len:int,mix:dict[str,float],eos_id:int,vocab_size:int,seed:int,exclusions=None,family_roots=None):
   # Keep pretraining and instruction SFT in separate explicitly selected runs.
   enabled={k:v for k,v in mix.items() if v>0}
   if "dialogue" in enabled and len(enabled)>1:
@@ -46,10 +46,11 @@ class V2TrainerSamplerAdapter:
   self.root=root;self.seq_len=seq_len;self.mix=enabled;self.seed=seed
   self.eos_id=eos_id;self.vocab_size=vocab_size
   self.exclusions=exclusions;self.exclusion_stats={}
+  self.family_roots=dict(family_roots or {})
   if exclusions is not None:
    from .locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
    self.train,self.exclusion_stats["train"]=build_eval_disjoint_sampler(
-    root,"train",seq_len,enabled,eos_id,vocab_size,seed,exclusions)
+    root,"train",seq_len,enabled,eos_id,vocab_size,seed,exclusions,family_roots=self.family_roots)
    self.exclusion_stats["train"]={k:v for k,v in self.exclusion_stats["train"].items()}
   else:
    self.train=DocumentMaskedSamplerV2(root,"train",seq_len,enabled,eos_id,vocab_size,seed)
@@ -67,11 +68,29 @@ class V2TrainerSamplerAdapter:
   if self.exclusions is not None:
    from .locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
    val,vstats=build_eval_disjoint_sampler(self.root,"val",self.seq_len,{name:1.0},
-              self.eos_id,self.vocab_size,self.seed+salt,self.exclusions)
+              self.eos_id,self.vocab_size,self.seed+salt,self.exclusions,family_roots=self.family_roots)
    self.exclusion_stats.setdefault("val",{}).update(vstats)
   else:
    val=DocumentMaskedSamplerV2(self.root,"val",self.seq_len,{name:1.0},
-              self.eos_id,self.vocab_size,self.seed+salt)
+              self.eos_id,self.vocab_size,self.seed+salt,family_roots=self.family_roots)
   for i in range(0,n_seqs,batch_size):
    x,y,left,_=val.batch(min(batch_size,n_seqs-i),device)
    yield x,y,left
+
+def resolve_extra_roots(roots,tokenizer_json:Path,main_families=("general","stories","reasoning","dialogue")):
+ """Verify extra compiled roots (fail closed) and map family -> (root, manifest, receipt_sha).
+
+ Each extra root must be a t64 v2 compiled corpus whose manifest declares `english_only_no_code_screen: true`;
+ family names may not collide with the main families or with each other."""
+ out={}
+ for r in roots or []:
+  r=Path(r)
+  receipt_sha=verify_compiled_v2(r,tokenizer_json)
+  m=json.loads((r/"build_manifest.json").read_text())
+  if m.get("english_only_no_code_screen") is not True:
+   raise ValueError("extra corpus root lacks english_only_no_code_screen: "+str(r))
+  fams=sorted({k.split(":")[0] for k in m["token_counts"]})
+  for f in fams:
+   if f in main_families or f in out:raise ValueError("extra corpus family collides: "+f)
+   out[f]=(r,m,receipt_sha)
+ return out

@@ -42,7 +42,7 @@ from experiments.t64_quality.eval_persona_quality import (
     seen_item_ids,
 )
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast, footprint_report
-from experiments.t64_quality.v2_training_adapter import V2TrainerSamplerAdapter, verify_compiled_v2, sha256
+from experiments.t64_quality.v2_training_adapter import V2TrainerSamplerAdapter, verify_compiled_v2, sha256, resolve_extra_roots
 
 SOURCES = {
     "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
@@ -275,6 +275,11 @@ def main() -> None:
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
     ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
+    ap.add_argument("--extra-corpus-root", type=Path, action="append", default=None,
+                    help="Additional compiled v2 root(s) whose families (e.g. simplewiki, facts) can be used in --mix; "
+                         "repeatable; verified like --v2-corpus-root; default none (unchanged)")
+    ap.add_argument("--family-max-exposure", type=str, default="",
+                    help="Per-family epoch caps overriding --max-exposure, e.g. 'facts=9,simplewiki=12' (v2 only)")
     ap.add_argument("--keep-ckpts", type=int, default=0, help="Keep only the newest N ckpt_step_*.pt (0 = keep all)")
     ap.add_argument("--locked-eval-audit-root", type=Path, default=Path(r"T:\z-scratch\t64q1\evals"),
                     help="Directory with SHA-pinned locked-eval exclusion audits (v2 corpus only)")
@@ -293,9 +298,16 @@ def main() -> None:
     tokenizer_path = Path(args.tokenizer or str(args.data_dir / "tokenizer"))
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
+    extra = {}
+    if args.extra_corpus_root and args.v2_corpus_root is None:
+        ap.error("--extra-corpus-root requires --v2-corpus-root")
     if args.v2_corpus_root is not None:
-        if any(k not in ("general", "stories", "reasoning", "dialogue") for k in mix):
+        extra = resolve_extra_roots(args.extra_corpus_root, tokenizer_path / "tokenizer.json")
+        if any(k not in ("general", "stories", "reasoning", "dialogue") and k not in extra for k in mix):
             ap.error("English/facts curriculum excludes programming, technical, retro-reference, and instruction sources")
+        fam_cap = {k: float(v) for k, v in (kv.split("=") for kv in args.family_max_exposure.split(",") if kv)}
+        if set(fam_cap) - set(mix):
+            ap.error("--family-max-exposure names a family not in --mix")
         receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
         exclusions, pinned_manifest = load_locked_eval_exclusions(args.locked_eval_audit_root, args.locked_eval_arm)
         if sha256(args.v2_corpus_root / "build_manifest.json") != pinned_manifest:
@@ -311,15 +323,19 @@ def main() -> None:
         if total_weight <= 0:ap.error("v2 family mixture must have positive weight")
         for family, weight in mix.items():
             if weight <= 0:continue
-            capacity = corpus["token_counts"].get(f"{family}:train", 0)
+            capacity = (extra[family][1] if family in extra else corpus)["token_counts"].get(f"{family}:train", 0)
             exposure = (args.steps * args.batch_size * args.seq_len * args.grad_accum * weight / total_weight)
-            limit = 5.0 if family == "dialogue" else args.max_exposure
+            limit = fam_cap.get(family, 5.0 if family == "dialogue" else args.max_exposure)
+            print(f"[*] v2 family {family}: weight {weight / total_weight:.3f}, ~{exposure / max(1, capacity):.2f} epochs "
+                  f"of {capacity:,} train tokens (cap {limit})", flush=True)
             if not capacity or exposure > limit * capacity:
                 ap.error(f"v2 {family} capacity {capacity:,} tokens would be exposed ~{exposure/max(1,capacity):.1f}x; choose fewer steps or a larger corpus")
         contract = {"v2_compiled_sha256": receipt_sha, "mix": mix, "seq_len": args.seq_len,
                     "tokenizer_sha256": sha256(tokenizer_path / "tokenizer.json")}
         if args.qat_bits != 4:
             contract["qat_bits"] = args.qat_bits
+        if extra:  # only present when extra roots are used, so default contracts (and resumes) are unchanged
+            contract["extra_corpus_receipts"] = {f: extra[f][2] for f in sorted(extra)}
         save.mkdir(parents=True, exist_ok=True)
         receipt = save / "v2_training_contract.json"
         if receipt.exists():
@@ -348,7 +364,8 @@ def main() -> None:
     if args.v2_corpus_root is not None:
         sampler = V2TrainerSamplerAdapter(args.v2_corpus_root, args.seq_len, mix,
                                          tokenizer.eos_token_id, len(tokenizer), args.seed,
-                                         exclusions=exclusions)
+                                         exclusions=exclusions,
+                                         family_roots={f: v[0] for f, v in extra.items()} or None)
         excluded_docs = {f"{sp}:{fam}": st["documents_excluded"] for sp, d in sampler.exclusion_stats.items() for fam, st in d.items()}
         print(f"[*] Locked-eval exclusion: {sum(excluded_docs.values())} documents excluded {excluded_docs}", flush=True)
     else:

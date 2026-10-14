@@ -105,8 +105,9 @@ def filter_live_sampler(sampler, root: Path, split: str,
     stats = {}
     for family in sampler.names:
         wanted = set(banned_by_family[family])
+        froot = getattr(sampler, "family_roots", {}).get(family, root)
         found, banned_ranges = exclusion_ranges(
-            root / f"{split}_{family}.doc_spans.jsonl", wanted)
+            froot / f"{split}_{family}.doc_spans.jsonl", wanted)
         old = sampler.docs[family]
         allowed = [span for span in old if span not in banned_ranges]
         if not allowed:
@@ -130,12 +131,17 @@ def filter_live_sampler(sampler, root: Path, split: str,
 def build_eval_disjoint_sampler(root: Path, split: str, seq_len: int,
                                 mix: dict[str,float], eos_token_id: int,
                                 vocab_size: int, seed: int,
-                                exclusions: dict[str, dict[str, set[str]]]):
-    """Build the existing document-aware sampler, then enforce pinned skips."""
+                                exclusions: dict[str, dict[str, set[str]]],
+                                family_roots: dict[str, Path] | None = None):
+    """Build the existing document-aware sampler, then enforce pinned skips.
+
+    Families in `family_roots` (separate extra corpora, e.g. knowledge_v1) are screened against the locked
+    prompts at build time and carry no pinned exclusion list; the main-root families stay fail-closed."""
     from experiments.t64_quality.document_masked_sampler_v2 import DocumentMaskedSamplerV2
     sampler = DocumentMaskedSamplerV2(
         root, split, seq_len, mix,
-        eos_token_id=eos_token_id, vocab_size=vocab_size, seed=seed)
-    groups = {fam: exclusions[split][fam] for fam in sampler.names}
+        eos_token_id=eos_token_id, vocab_size=vocab_size, seed=seed,
+        **({"family_roots": family_roots} if family_roots else {}))  # kwarg only when used: stays compatible with already-loaded older sampler modules
+    groups = {fam: (set() if fam in (family_roots or {}) else exclusions[split][fam]) for fam in sampler.names}
     stats = filter_live_sampler(sampler, root, split, groups)
     return sampler, stats
