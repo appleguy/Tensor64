@@ -25,6 +25,8 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - 2026-10-14 ~21:30Z: owner reset N64; CORRECTION: the FPE crash captured in sol3_resident_rsp_v2_20261014/run4_postreset_capture is from **Gemini's engram_microbench ROM** (gp/META rom_build_id t64rom1:engram01; engram_reference.c:188 engram_dequantize_row fp16→fp32 scale mul.s, likely denormal/invalid scale → Unimplemented Op); Gemini's upload had replaced the staged Sol3 ROM, so Sol3 never ran. e2e worker is running Sol3 build4 unchanged. Sol out of usage; e2e-decoder Sonnet worker owns the fix + physical rerun, then the first end-to-end trained-L30 decoder on N64 (note → 2026-10-14_e2e_decoder_L30_v1.md). Gemini owns Engram on-device (owner confirmed).
 - GEMINI_ENGRAM_DONE 2026-10-14T21:43:28Z a12d70a
 
+- **MILESTONE 2026-10-14 21:5xZ:** trained L30 runs end-to-end on N64, bit-exact, 1.83 tok/s, 6.36 MB RDRAM (thinking_v2). e2e ROM honors AUX reboot. Gemini Engram on-device merged (a12d70a; hash/fetch timings are EMULATOR, SD 793 µs physical); Gemini next integrates Engram into e2e decoder — coordinate SC64 use.
+
 ## On resume
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
 0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.

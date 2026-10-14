@@ -55,3 +55,11 @@ TinyStories-scale results show 10–30M models write coherent English when the d
 - Depth extrapolation (L80 at 6/8 loops) is worse than trained depth 4; depth must be trained (L100, L140).
 - QAT start causes a ~0.07–0.09 NLL bump that only partly recovers by run end; revisit QAT schedule (earlier/gradual) later.
 - **Lead architecture now: resident INT4 core + streamed full head + Engram v2 (+ later streamed FFN/experts).**
+
+## MILESTONE 2026-10-14: first trained model end-to-end on a physical N64 (MEASURED-PHYS, strict-verified)
+- L30 resident core (3 phys × 4 loops, d512, FFN1024, INT4 8x64 + Q0.15 RSP tile scales, tied full 8192×512 head, 128-token KV), ROM `facb092f…`, SRAM `de76dbb7…`, evidence `Tensor64-Private/working/t64q1/e2e_L30_v1/hw_run2/`, note `2026-10-14_e2e_decoder_L30_v1.md`.
+- **5 prompts × 32 greedy tokens bit-exact vs host simulator (tokens + logit CRCs). 547.7 ms/token = 1.83 tok/s. RDRAM high-water 6.36 MB (2.03 MB free).**
+- Per-token ms: RSP INT4 GEMV 297, head 49, activation quant 46, act 42, epilogue 36, attention ≈47 (key 21.5 + val 15 + softmax 10.4), norm 11, rope 4.6, argmax 1.9.
+- Host parity vs PyTorch QAT: teacher-forced top-1 158/160; free-running 121/160 — divergence is from INT8 per-token KV quant (without it 160/160).
+- Text is fluent, non-factual (as GPU evals predicted): e.g. "The moon is a planet that is not a planet…".
+- **Implications:** the resident-core family meets the speed target with ~0.45 s/token headroom to the 1.0 tok/s floor; that headroom can buy Engram fetch (prefetchable), more passes, or a streamed knowledge layer. Next speed levers: GEMV (54%), activation quant + act (16%), head (9%). Quality is now the binding problem → knowledge data + longer training (L200) + SFT.
