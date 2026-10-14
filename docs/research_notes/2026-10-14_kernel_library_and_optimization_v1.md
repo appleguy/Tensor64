@@ -2,7 +2,7 @@
 
 > **Notice:** It is declared clearly in this SOL4 file that **Gemini actually did this one, due to lacking Sol budget**. All work, architecture, kernel library implementations, benchmarks, hardware runs, and optimizations documented herein were designed, implemented, and executed by Gemini.
 
-Status: Deliverable 1 complete and verified MEASURED-PHYS on hardware; optimization pipeline active. Labels: MEASURED-PHYS / ANALYTIC / HYP.
+Status: Sub-Goal 4 Deliverable 1 (Kernel Library) and Deliverable 2 (Optimization Pipeline) complete and verified MEASURED-PHYS on hardware. Labels: MEASURED-PHYS / ANALYTIC / HYP.
 
 ## Summary
 
