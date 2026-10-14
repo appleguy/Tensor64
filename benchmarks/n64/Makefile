@@ -77,6 +77,7 @@ MODEL_CODESIGN_PROBES ?= 0
 MODEL_CODESIGN_BURNIN ?= 0
 MODEL_U23_Q1_PROBE ?= 0
 MODEL_SD_ENGRAM_PROBE ?= 0
+MODEL_ENGRAM_MICROBENCH ?= 0
 # Fail closed unless explicit last-readable-LBA and scratch-ROM staging were verified.
 SD_PROBE_VERIFIED_LAST_LBA ?= 0
 SD_PROBE_ENABLE_CART_STAGING ?= 0
@@ -321,6 +322,7 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_MODEL_CODESIGN_BURNIN=$(MODEL_CODESIGN_BURNIN) \
 	-DT64_MODEL_U23_Q1_PROBE=$(MODEL_U23_Q1_PROBE) \
 	-DT64_MODEL_SD_ENGRAM_PROBE=$(MODEL_SD_ENGRAM_PROBE) \
+	-DT64_MODEL_ENGRAM_MICROBENCH=$(MODEL_ENGRAM_MICROBENCH) \
 	-DT64_SD_PROBE_VERIFIED_LAST_LBA=$(SD_PROBE_VERIFIED_LAST_LBA) \
 	-DT64_SD_PROBE_ENABLE_CART_STAGING=$(SD_PROBE_ENABLE_CART_STAGING) \
 	-DT64_SD_PROBE_ENABLE_PI_STRESS=$(SD_PROBE_ENABLE_PI_STRESS) \
@@ -431,6 +433,9 @@ endif
 ifeq ($(MODEL_SD_ENGRAM_PROBE),1)
 OBJS += $(BUILD_DIR)/sd_engram_probe.o
 endif
+ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
+OBJS += $(BUILD_DIR)/engram_microbench.o $(BUILD_DIR)/engram_reference.o
+endif
 ifeq ($(MODEL_T64_Q1_DECODER),1)
 OBJS += $(BUILD_DIR)/t64_q1_decoder.o $(BUILD_DIR)/t64_arena.o
 endif
@@ -512,6 +517,12 @@ all: sd_engram_probe_rom
 sd_engram_probe_rom: $(ROM_TARGET).z64
 	cp "$<" sd_engram_probe.z64
 	python3 patch_telemetry_rom_header.py sd_engram_probe.z64
+else ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
+all: engram_microbench_rom
+.PHONY: engram_microbench_rom
+engram_microbench_rom: $(ROM_TARGET).z64
+	if [ "$<" != "engram_microbench.z64" ]; then cp "$<" engram_microbench.z64; fi
+	python3 patch_telemetry_rom_header.py engram_microbench.z64
 else ifeq ($(MODEL_T64_Q1_DECODER),1)
 all: t64_q1_decoder_rom
 .PHONY: t64_q1_decoder_rom
@@ -611,6 +622,9 @@ $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Grouped PI G3"
 endif
 ifeq ($(MODEL_RDRAM_TUNING),1)
 $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 RI Latency"
+endif
+ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Engram Bench"
 endif
 
 ifeq ($(MODEL_RESOURCE_OVERLAP)$(MODEL_COST_PRIMITIVES),11)

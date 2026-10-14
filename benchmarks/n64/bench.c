@@ -60,6 +60,7 @@
 #include "u23_q1_probe.h"
 #include "ternary_rsp_probe.h"
 #include "sd_engram_probe.h"
+#include "engram_microbench.h"
 #include "t64_q1_decoder.h"
 #if T64_SC64_DEV_RELAUNCH
 #include "sc64aux.h"
@@ -120,6 +121,9 @@
 #endif
 #ifndef T64_MODEL_SD_ENGRAM_PROBE
 #define T64_MODEL_SD_ENGRAM_PROBE 0
+#endif
+#ifndef T64_MODEL_ENGRAM_MICROBENCH
+#define T64_MODEL_ENGRAM_MICROBENCH 0
 #endif
 #ifndef T64_MODEL_TERNARY_RSP_PROBE
 #define T64_MODEL_TERNARY_RSP_PROBE 0
@@ -3376,6 +3380,17 @@ int main(void)
     t64_hwtelemetry_logf("T64BENCH,SD_ENGRAM_PROBES_DONE,%d\n", sd_ok);
     debugf(sd_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(sd_ok);
+    t64_terminal_idle_loop();
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_ENGRAM_MICROBENCH
+    t64_hwtelemetry_show_status("Engram Microbench", 0, 0);
+    rspq_init();
+    gemv_i4v_init();
+    bool engram_ok = t64_engram_microbench_run(memory_expanded);
+    t64_hwtelemetry_logf("T64BENCH,ENGRAM_MICROBENCH_DONE,%d\n", engram_ok);
+    debugf(engram_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
+    t64_hwtelemetry_flush(engram_ok);
+    fprintf(stderr, "T64BENCH,SAVE_DMA_COMPLETE,DONE,engram=1\n");
+    fflush(stderr);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_T64_Q1_DECODER
 #if T64_Q1_HEADLESS
