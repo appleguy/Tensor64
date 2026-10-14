@@ -1,0 +1,73 @@
+{
+  "PI_rate_14MBps_verified": false,
+  "RSPQ_flush_verified": true,
+  "RSP_work_overlapped_fraction_median": 0.996299,
+  "actual_decoder_full_rdram_highwater_verified": false,
+  "actual_generated_tokens_per_second_verified": false,
+  "concurrent_to_serial_median": 0.873189,
+  "full_model_attention_and_sampling_executed": false,
+  "full_original_source_and_header_sha_check": true,
+  "generic_telemetry_extractor_failure": "unsupported META schema; independent direct raw DONE/CRC parser accepted",
+  "independent_raw_SRAM_check": true,
+  "min_remaining_heap_bytes": 324000,
+  "no_new_training_performed": true,
+  "original_raw_SRAM_payload_crc32": "b62931ed",
+  "physical_PI_group_bytes": 4227072,
+  "physical_PI_rate_MBps_max": 14.762969,
+  "physical_PI_rate_MBps_median": 14.762669,
+  "physical_PI_rate_MBps_min": 14.76258,
+  "physical_sample_count": 3,
+  "pi_rate_MB_per_second_samples": [
+    14.762969491919423,
+    14.762580125650013,
+    14.762669216119878
+  ],
+  "private_trained_group_pack_sha256": "002a0955a9fc53ee900576b779e840c88cd2611aadd81473854224a41ee20b63",
+  "production_RSP_INT4_concurrent_with_actual_trained_weight_groups": true,
+  "raw_SRAM_sha256": "936a2bc97cbe4e3ec3bd2229518b6c7f26c4de1179278735eaa0cb302fe0c27e",
+  "raw_SRAM_state": "DONE",
+  "real_weight_PI_groups_validated": 2,
+  "reserved_hot_KV_bytes": 262144,
+  "rom_and_guest_build_id": "t64rom1:8985567realg3",
+  "samples": [
+    {
+      "concurrent_ticks": 13428580,
+      "concurrent_to_serial": 0.8730997669103759,
+      "fraction_rsp_work_hidden": 0.996482288911807,
+      "output_signature": "bc3e7e76",
+      "pi_MB_per_second": 14.762969491919423,
+      "pi_only_ticks": 13421690,
+      "rsp_only_ticks": 1958660,
+      "sample": 0,
+      "solo_group_signature": "da1c4aef"
+    },
+    {
+      "concurrent_ticks": 13429637,
+      "concurrent_to_serial": 0.8732136267921926,
+      "fraction_rsp_work_hidden": 0.9961210945941045,
+      "output_signature": "bc3e7e76",
+      "pi_MB_per_second": 14.762580125650013,
+      "pi_only_ticks": 13422044,
+      "rsp_only_ticks": 1957511,
+      "sample": 1,
+      "solo_group_signature": "da1c4aef"
+    },
+    {
+      "concurrent_ticks": 13429208,
+      "concurrent_to_serial": 0.8731886849659576,
+      "fraction_rsp_work_hidden": 0.996298926203296,
+      "output_signature": "bc3e7e76",
+      "pi_MB_per_second": 14.762669216119878,
+      "pi_only_ticks": 13421963,
+      "rsp_only_ticks": 1957540,
+      "sample": 2,
+      "solo_group_signature": "da1c4aef"
+    }
+  ],
+  "schema": "t64-private-trained-G3-real-weights-physical-SRAM-strict-v1",
+  "simultaneous_hot_KV_reservation_tokens": 256,
+  "source_checkpoint_sha256": "13c532c851f14e82d7b1e96236f87b6ec91cf034c33186d926e1060a8657723c",
+  "source_training_historical_persona_included": true,
+  "trained_G3_rom_sha256": "b3af7365aa31a2905cec0ede9a4d4bd4d6c1a63019cd3f7bf91d24d92018e27e",
+  "trained_group_memory_peak_used_bytes": 7780744
+}
