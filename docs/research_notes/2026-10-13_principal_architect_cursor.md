@@ -7,9 +7,9 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - Wave 2 appended (b5448a0): L70 g3_head128, L80 resident_core_head128, L90 SFT placeholder (blocked_pending_principal: set base after evals). head_rank option + export_tile_bits_v1 (INT3 export parity ok, but nibble-aligned = no byte saving; dense 3-bit pack + RSP unpack needed for INT3 to pay off).
 - Tokenizer study done: keep frozen 8K; factorized head is the lever (decision note).
 - PWD=5 physical run DONE (owner-approved): strict-verified 14.76 MB/s = planning rate.
-- 2026-10-14 post-reset: L10/L20/L30 done, L35 running; priority.json set (L80→L110→L100→L120→L140→L130→…). Eval extraction + MoE prev_token_early finishing in flight. Resident-block ROM (8f99aeff) awaits owner approval for physical run.
+- 2026-10-14 post-reset: L10/L20/L30 done, L35 running; priority.json set (L80→L110→L100→L120→L140→L130→…). Eval extraction + MoE prev_token_early finishing in flight. Resident-block ROM (8f99aeff) RUN on hardware: bit-exact, CPU scale epilogue = bottleneck (thinking_v2); SOL3 handoff given to owner.
 - In flight 2026-10-14: Engram v2 (L110), prefetchable MoE (L120/L130), depth sweep + random-depth (L140). Next: RCSK `streamed_ffn_layers` option; teacher-distilled simple-English data arm (Mac Qwen).
-- Owner directives: planning PI 13.99 MB/s; hot KV 128; aggressive quantization over shrinking; English-only, no code/persona.
+- Owner directives: planning PI 14.76 MB/s (PWD=5, strict-verified); standing permission for physical N64 runs; hot KV 128; aggressive quantization over shrinking; English-only, no code/persona.
 - SOL_DONE 2026-10-14T05:36:57Z — integrated into decision note 2026-10-14
 - SOL2_DONE 2026-10-14T06:26:15Z 3e8c15ddbbb3edbdbc3223c8ff07196eff55e5fc
 
@@ -17,7 +17,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 
 ## On resume
 0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.
-0b. [SOL2 integrated 2026-10-14 into thinking_v2] If a `SOL2_DONE` line exists: read `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md` summary, integrate, mark integrated; the resident-block ROM physical run still needs explicit owner approval.
+0b. [SOL2 integrated 2026-10-14 into thinking_v2] If a `SOL2_DONE` line exists: read `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md` summary, integrate, mark integrated; resident-block ROM run done 2026-10-14.
 0. If `docs/research_notes/2026-10-13_sol_red_team_and_compute_model_v1.md` exists (or a `SOL_DONE` line is in this file), read its summary section, fold verified points into the decision note, then mark it "integrated" here.
 1. `ssh WRX80`: check GPU utilization + long-queue state. If the queue is not running/registered, finish the runner (see note) — never duplicate GPU jobs.
 2. For finished L-jobs: read real 48×128 generations first, then metrics; verify checkpoint SHA; update the frontier table in the decision note.
