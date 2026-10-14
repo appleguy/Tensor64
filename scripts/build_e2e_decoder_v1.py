@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Create-only native build of the e2e decoder v1 ROM. Never touches the console, SC64, GPU or WRX80."""
+from __future__ import annotations
+import argparse, hashlib, json, os, shutil, struct, subprocess, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "benchmarks/n64/e2e_decoder_v1"
+RSP = ROOT / "benchmarks/n64/resident_block_rsp_v2"
+N64 = ROOT / "benchmarks/n64"
+INPUTS = ([SRC / n for n in ("Makefile", "main.c", "e2e_core.c", "e2e_core.h")]
+          + [RSP / "rsp_scaled_i4.S", RSP / "rsp_attention_kv.S"]
+          + [N64 / "hardware_telemetry.c", N64 / "hardware_telemetry.h", N64 / "sc64aux.c", N64 / "sc64aux.h", N64 / "rsp/gemv_i4.h"])
+
+
+def sha(p: Path) -> str: return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def prompts_bin(prompts_json: Path, gen: int) -> bytes:
+    P = json.loads(prompts_json.read_text())["prompts"]
+    out = b"T64PRM01" + struct.pack(">II", len(P), gen)
+    for p in P:
+        ids = p["ids"]; assert len(ids) + gen <= 128
+        body = b"".join(struct.pack(">H", i) for i in ids)
+        out += struct.pack(">I", len(ids)) + body + b"\0" * ((-len(body)) % 4)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--export-dir", type=Path, required=True, help="dir with weights.bin and manifest.json")
+    ap.add_argument("--prompts", type=Path, required=True)
+    ap.add_argument("--gen", type=int, default=32)
+    ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--n64-inst", type=Path, default=Path.home() / ".local/share/n64-toolchain")
+    a = ap.parse_args()
+    subprocess.run([str(ROOT / "scripts/check_upstream_main_only.sh")], cwd=ROOT, check=True)
+    weights = (a.export_dir / "weights.bin").read_bytes()
+    wman = json.loads((a.export_dir / "manifest.json").read_text())
+    assert hashlib.sha256(weights).hexdigest() == wman["blob_sha256"]
+    pbin = prompts_bin(a.prompts, a.gen)
+    hashes = {str(f.relative_to(ROOT)): sha(f) for f in INPUTS}
+    hashes["weights.bin"] = hashlib.sha256(weights).hexdigest()
+    hashes["prompts.bin"] = hashlib.sha256(pbin).hexdigest()
+    fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+    build_id = "t64rom1:e2e" + fingerprint[:20]
+    out = a.output.expanduser().resolve(); out.mkdir(parents=True, exist_ok=False)
+    inst = a.n64_inst.expanduser().resolve()
+    if not (inst / "bin/n64tool").is_file(): raise RuntimeError("native toolchain absent")
+    env = dict(os.environ, N64_INST=str(inst)); env["PATH"] = str(inst / "bin") + os.pathsep + env.get("PATH", "")
+    rom, elf = out / "e2e_decoder_v1.z64", out / "e2e_decoder_v1.elf"
+    with tempfile.TemporaryDirectory(prefix="t64-e2e-v1-") as scratch:
+        staged = Path(scratch) / "source"; work = Path(scratch) / "work"; work.mkdir()
+        for f in INPUTS:
+            dest = staged / f.relative_to(ROOT)
+            if f.parent == RSP: dest = staged / "benchmarks/n64/e2e_decoder_v1" / f.name
+            dest.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(f, dest)
+        fsroot = work / "obj/fsroot"; fsroot.mkdir(parents=True)
+        (fsroot / "weights.bin").write_bytes(weights); (fsroot / "prompts.bin").write_bytes(pbin)
+        subprocess.run(["make", "-f", str(staged / "benchmarks/n64/e2e_decoder_v1/Makefile"), "-j4",
+                        f"PROJECT_ROOT={staged}", f"ROM_BUILD_ID={build_id}", "all"], cwd=work, env=env, check=True)
+        shutil.copyfile(work / rom.name, rom); shutil.copyfile(work / "obj" / elf.name, elf)
+        shutil.copytree(work, out / "build")
+    subprocess.run(["python3", str(N64 / "patch_telemetry_rom_header.py"), str(rom)], check=True)
+    data = bytearray(rom.read_bytes()); data[:4] = bytes.fromhex("801f0705"); rom.write_bytes(data)
+    if data[0x3b:0x3e] != b"NZL" or data.count(build_id.encode()) != 1: raise RuntimeError("ROM identity/header absent")
+    woff = data.find(weights[:1024])
+    if woff < 0 or data.find(weights[:1024], woff + 1) >= 0: raise RuntimeError("weights not found exactly once in ROM")
+    if woff % 16: raise RuntimeError(f"weights.bin ROM offset {woff:#x} not 16-byte aligned")
+    meta = {"schema": "tensor64-e2e-decoder-build-v1", "rom_build_id": build_id, "rom_sha256": sha(rom), "elf_sha256": sha(elf),
+            "rom_bytes": len(data), "weights_rom_offset": woff, "source_sha256": hashes, "source_fingerprint": fingerprint,
+            "weights_sha256": hashes["weights.bin"], "weights_crc32": f"{__import__('zlib').crc32(weights) & 0xffffffff:08x}",
+            "prompts_sha256": hashes["prompts.bin"], "prompts_crc32": f"{__import__('zlib').crc32(pbin) & 0xffffffff:08x}",
+            "n_prompts": len(json.loads(a.prompts.read_text())["prompts"]), "gen_tokens": a.gen,
+            "checkpoint_sha256": wman["checkpoint_sha256"],
+            "commit_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+            "gcc": subprocess.check_output([str(inst / "bin/mips64-elf-gcc"), "--version"], text=True).splitlines()[0],
+            "cflags": "-O2 -fno-fast-math -ffp-contract=off", "physical_upload_performed": False, "physical_measurement_taken": False,
+            "aux_policy": "sc64aux_init (CART IRQ) + sc64aux_poll between tokens and in the terminal idle loop; HALT/REBOOT honored"}
+    (out / "manifest.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n")
+    shutil.copyfile(a.prompts, out / "prompts.json")
+    print(json.dumps({"ROM": str(rom), "ELF": str(elf), "manifest": str(out / "manifest.json"), "ROM_SHA256": meta["rom_sha256"], "build_id": build_id}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

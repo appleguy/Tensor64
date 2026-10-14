@@ -19,7 +19,7 @@ typedef struct {
     float rope_cos[E_CTX][32], rope_sin[E_CTX][32];
 } e_model;
 
-typedef struct { int16_t act[E_MAXCOLS]; int32_t sums[E_MAXCOLS / 64]; float scale; } e_quant;
+typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[E_MAXCOLS / 64]; float scale; } e_quant;
 
 /* Profiling stages (ticks accumulated by e_step when clock != NULL). */
 enum { S_EMBED, S_NORM, S_QUANT, S_GEMV, S_EPI, S_ROPE, S_KVSTORE, S_AQUANT, S_AKEY, S_ASOFT, S_AVAL, S_AFIN,
@@ -42,10 +42,10 @@ typedef struct {
     float x[E_D], n[E_D], q[E_D], k[128], v[128], a[E_D], o[E_D], gate[E_F], up[E_F], ff[E_F], down[E_D];
     float logits[E_VOCAB];
     int32_t q6[E_VOCAB];
-    int16_t qcodes[E_NH * E_HD], wcodes[E_NH * E_CTX];
+    int16_t qcodes[E_NH * E_HD] __attribute__((aligned(16))), wcodes[E_NH * E_CTX] __attribute__((aligned(16)));
     float qscale[E_NH], wscale[E_NH];
     int32_t kdots[E_NH * E_CTX], vdots[E_NH * E_HD];
-    e_quant quant;
+    e_quant quant __attribute__((aligned(16)));
     /* K bank per (layer,kvh): [pos/8][dim64][pos%8]; V bank: [pos][dim64]. */
     int8_t kc[E_LAYERS][2][E_CTX * E_HD] __attribute__((aligned(16)));
     int8_t vc[E_LAYERS][2][E_CTX * E_HD] __attribute__((aligned(16)));
