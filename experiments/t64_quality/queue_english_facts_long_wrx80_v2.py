@@ -70,6 +70,7 @@ APPENDED = Q / "appended_jobs.json"   # sidecar written by --append-jobs; merged
 PRIORITY = Q / "priority.json"        # sidecar written by --set-priority: ordered list of job ids, read at tick time
 EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
 EXTRA_QAT_BITS: dict = {}
+EXTRA_KEEP_CKPTS: dict = {}            # jid -> --keep-ckpts override (disk-heavy appended jobs)
 DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
 SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
@@ -225,6 +226,8 @@ def register_appended(state: dict) -> None:
         EXTRA_ARCH[jid] = ent["arch"]
         if "qat_bits" in ent:
             EXTRA_QAT_BITS[jid] = ent["qat_bits"]
+        if "keep_ckpts" in ent:
+            EXTRA_KEEP_CKPTS[jid] = ent["keep_ckpts"]
 
 
 def validate_append_entry(ent: dict, taken: set) -> None:
@@ -276,7 +279,10 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         raise ValueError("qat_bits must be 3 or 4")
     if "blocked" in ent and not (isinstance(ent["blocked"], str) and ent["blocked"].startswith("blocked_")):
         raise ValueError("blocked must be a state string starting with blocked_")
-    extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval"}
+    if "keep_ckpts" in ent and (not isinstance(ent["keep_ckpts"], int) or isinstance(ent["keep_ckpts"], bool)
+                                or not 1 <= ent["keep_ckpts"] <= 4):
+        raise ValueError("keep_ckpts must be an int 1..4")
+    extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval", "keep_ckpts"}
     if extra:
         raise ValueError("unknown keys: " + ",".join(sorted(extra)))
 
@@ -445,7 +451,7 @@ def command(row: dict) -> list:
                 "--lr", "1e-3", "--warmup", "300", "--min-lr-frac", "0.1", "--qat-start-frac", "0.75",
                 "--arch", json.dumps(arch_of(jid), sort_keys=True),
                 "--log-every", "50", "--val-every", "500", "--val-seqs", "64",
-                "--ckpt-every", "1000", "--keep-ckpts", "4", "--no-persona-eval", "--seed", "1996",
+                "--ckpt-every", "1000", "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
                 "--qat-bits", str(qat_bits_of(jid))]
     de = DEPTH_EVAL.get(jid)
     cp = run_dir(_eval_of(jid) or jid) / "final.pt"

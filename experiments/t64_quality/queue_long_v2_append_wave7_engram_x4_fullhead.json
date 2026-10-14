@@ -1,0 +1,70 @@
+[
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     393216,
+     655360
+    ],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "description": "L110 with Engram v2 table rows x4 per head (orders 2/3, 4 heads, d_head 64, INT8 per-row QAT, table LR/WD as L110): rows 393216/655360, ~268M table params = ~273 MB deployed, 528 B/token fetched (unchanged). keep-ckpts 2 for T: disk (latest.pt ~3.2 GB). Verdict = 48x128 + factual-likelihood vs L110.",
+  "id": "L160_resident_core_engram_x4",
+  "keep_ckpts": 2
+ },
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "description": "L110 with head_rank None (tied full 8192x512 head like L30) = L30 + Engram v2 (bigram+trigram x 4 heads, d_head 64, INT8 row QAT). Verdict = 48x128 + factual-likelihood vs L30 and L110.",
+  "id": "L150_resident_core_engram_fullhead"
+ }
+]

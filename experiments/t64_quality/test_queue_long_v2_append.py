@@ -45,11 +45,11 @@ class AppendJobs(unittest.TestCase):
         q.PRIORITY = q.Q / "priority.json"
         self.state_path = q.Q / "state.json"
         q.atomic_write(self.state_path, q.initial_state())
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear()
 
     def tearDown(self):
         q.Q, q.APPENDED, q.PRIORITY = self.old
-        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear()
+        q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear()
         self.tmp.cleanup()
 
     def test_append_does_not_touch_state_and_merges(self):
@@ -95,6 +95,25 @@ class AppendJobs(unittest.TestCase):
         self.assertEqual(q.pick_next(st, self.state_path)["id"], "L80_resident_core_head128_eval")
         with self.assertRaises(ValueError):
             q.set_priority('["a","a"]')
+
+    def test_wave7_engram_x4_fullhead(self):
+        wave7 = Path(__file__).parent / "queue_long_v2_append_wave7_engram_x4_fullhead.json"
+        q.append_jobs(wave7, with_factual=True)
+        st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)
+        st = q.inspect_state(self.state_path)
+        ids = [r["id"] for r in st["jobs"]]
+        for j in ("L160_resident_core_engram_x4", "L150_resident_core_engram_fullhead"):
+            self.assertTrue({j, j + "_eval", j + "_factual"} <= set(ids))
+        c160 = q.command(next(r for r in st["jobs"] if r["id"] == "L160_resident_core_engram_x4"))
+        a160 = json.loads(c160[c160.index("--arch") + 1])
+        self.assertEqual(a160["engram_v2"]["rows"], [393216, 655360])
+        self.assertEqual(c160[c160.index("--keep-ckpts") + 1], "2")
+        c150 = q.command(next(r for r in st["jobs"] if r["id"] == "L150_resident_core_engram_fullhead"))
+        a150 = json.loads(c150[c150.index("--arch") + 1])
+        self.assertNotIn("head_rank", a150)
+        self.assertEqual(c150[c150.index("--keep-ckpts") + 1], "4")
+        with self.assertRaises(ValueError):
+            q.validate_append_entry({"id": "Zk", "arch": {}, "keep_ckpts": 9}, set())
 
     def test_command_has_head_rank_and_bits(self):
         q.append_jobs(WAVE2)
