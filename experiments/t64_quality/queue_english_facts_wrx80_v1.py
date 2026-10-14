@@ -293,7 +293,7 @@ def tick(*, dry_run: bool = False):
             return 2
         argv = commands(kind)
         print(json.dumps({"candidate": next_job["id"], "admitted": True,
-                          "command": argv, "resources": resources}, flush=True))
+                          "command": argv, "resources": resources}), flush=True)
         if dry_run:
             return 0
         if (Q/"logs"/(next_job["id"] + ".log")).exists():
