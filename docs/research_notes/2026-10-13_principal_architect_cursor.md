@@ -28,6 +28,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - **MILESTONE 2026-10-14 21:5xZ:** trained L30 runs end-to-end on N64, bit-exact, 1.83 tok/s, 6.36 MB RDRAM (thinking_v2). e2e ROM honors AUX reboot. Gemini Engram on-device merged (a12d70a; hash/fetch timings are EMULATOR, SD 793 µs physical); Gemini next integrates Engram into e2e decoder — coordinate SC64 use.
 
 ## On resume
+0e. If a `SOL4_DONE` line exists: read `2026-10-14_kernel_library_and_optimization_v1.md` summary; update ms/token + per-stage table in thinking_v2; feed new kernel telemetry to the simulator recalibration.
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
 0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.
 0b. [SOL2 integrated 2026-10-14 into thinking_v2] If a `SOL2_DONE` line exists: read `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md` summary, integrate, mark integrated; resident-block ROM run done 2026-10-14.
