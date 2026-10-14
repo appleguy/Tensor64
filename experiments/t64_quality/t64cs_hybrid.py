@@ -90,6 +90,10 @@ class T64CSConfig:
     kv_share_loops: bool = False  # loops > 0 attend over loop-0 K/V of the same block (KV memory / loops)
     train_loops_min: int = 0  # > 0: sample loops in [train_loops_min, loops] per training batch (elastic depth)
     train_loops_mean: float = 0.0  # > 0: Poisson(mean) loop sampling (clipped) instead of uniform
+    # Random-depth training: (lo, hi) samples loops per batch in [lo, hi]; hi must equal `loops` (eval default).
+    # loops_train_dist "uniform" or "geometric" (truncated, p=0.5, mass concentrated on shallow depths). None = unchanged.
+    loops_train_range: Optional[Tuple[int, int]] = None
+    loops_train_dist: str = "uniform"
     loop_inject: bool = False  # re-inject the token embedding at each later loop through a zero-init learned gate
     # Optional group-specific recurrence. [4, 5] with two groups of two
     # physical blocks is 18 effective steps, but only 4 unique core blocks.
@@ -98,6 +102,9 @@ class T64CSConfig:
     # Factorized output head: logits = (x @ head_a[d, r]) @ head_b[r, V], untied from the embedding.
     # None (default) keeps the tied-embedding head and a byte-identical state_dict/forward.
     head_rank: Optional[int] = None
+    # Engram v2 spec dict (see engram_v2.py: orders, heads, d_head, rows, table_bits, seed). None (default) =
+    # legacy behavior with identical state_dict/forward. Independent of use_engram (set use_engram=False).
+    engram_v2: Optional[dict] = None
     # Prefetchable MoE routing (experiments/t64_quality/moe_lookahead.py).  "current" = legacy behaviour
     # (no extra parameters, byte-identical forward).  "prev_token" / "early_layer": see that module.
     moe_route_source: str = "current"
@@ -330,6 +337,10 @@ class T64CSHybrid(nn.Module):
         self.lookahead = mla.LookaheadRouting(cfg) if cfg.moe_route_source != "current" else None
         self.moe_telemetry: Dict[str, object] = {}
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
+        if cfg.engram_v2 is not None:
+            from experiments.t64_quality.engram_v2 import EngramV2
+            assert not cfg.use_engram, "engram_v2 replaces the legacy engram; set use_engram=False"
+            self.engram = EngramV2(cfg.d_model, cfg.vocab_size, cfg.engram_v2, cfg.rms_norm_eps)
         self.loop_gate = nn.Parameter(torch.zeros(sum(cfg.group_loop_counts))) if cfg.loop_inject else None
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         if cfg.head_rank is not None:
@@ -341,6 +352,8 @@ class T64CSHybrid(nn.Module):
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
         self.last_stats: Dict[str, float] = {}
         self._init_weights()
+        if cfg.engram_v2 is not None:
+            self.engram.reset_parameters()  # zero-init value projection must survive the generic init
 
     def _init_weights(self) -> None:
         proj_std = 0.02 / math.sqrt(2 * self.cfg.n_steps)
@@ -371,6 +384,16 @@ class T64CSHybrid(nn.Module):
 
     def _loops(self) -> int:
         cfg = self.cfg
+        if self.training and cfg.loops_train_range is not None:
+            lo, hi = cfg.loops_train_range
+            if not 1 <= lo <= hi <= cfg.loops or cfg.loops_train_dist not in ("uniform", "geometric"):
+                raise ValueError("loops_train_range needs 1 <= lo <= hi <= loops and dist uniform|geometric")
+            if cfg.loops_train_dist == "uniform":
+                return random.randint(lo, hi)
+            k = lo
+            while k < hi and random.random() < 0.5:
+                k += 1
+            return k
         if self.training and cfg.train_loops_min > 0:
             if cfg.train_loops_mean > 0:
                 k = int(torch.poisson(torch.tensor(float(cfg.train_loops_mean))).item())
@@ -519,6 +542,8 @@ class T64CSHybrid(nn.Module):
             })
         if gate_mean is not None:
             self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
+            if getattr(self.engram, "stats", None):
+                self.last_stats.update(self.engram.stats)
         if cfg.use_moe and cfg.moe_telemetry and rctx is not None:
             self._record_moe_telemetry(rctx, b, s)
         return logits, aux, h_final
