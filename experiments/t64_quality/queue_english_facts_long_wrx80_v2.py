@@ -67,6 +67,7 @@ JOBS = [
 QAT_BITS = {"L35_resident_core_big_int3": 3, "L60_g3_int3": 3}
 TERMINAL = ("succeeded", "failed", "skipped")
 APPENDED = Q / "appended_jobs.json"   # sidecar written by --append-jobs; merged into state by the next tick
+PRIORITY = Q / "priority.json"        # sidecar written by --set-priority: ordered list of job ids, read at tick time
 EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
 EXTRA_QAT_BITS: dict = {}
 DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
@@ -286,6 +287,58 @@ def append_jobs(path: Path) -> dict:
     return {"appended": [e["id"] for e in new], "total_sidecar": len(side["jobs"])}
 
 
+def read_priority() -> list:
+    if not PRIORITY.is_file():
+        return []
+    ids = json.loads(PRIORITY.read_text(encoding="utf-8"))
+    if isinstance(ids, dict):
+        ids = ids.get("order", [])
+    return [i for i in ids if isinstance(i, str)]
+
+
+def set_priority(path_or_json) -> dict:
+    """Atomically write only priority.json (never state.json / lock); safe while a job runs.
+    Accepts a JSON file path or an inline JSON list. Unknown ids are kept and ignored until they exist."""
+    raw = str(path_or_json)
+    ids = json.loads(Path(raw).read_text(encoding="utf-8")) if Path(raw).is_file() else json.loads(raw)
+    if isinstance(ids, dict):
+        ids = ids.get("order", [])
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("priority must be a list of unique job id strings")
+    atomic_write(PRIORITY, {"order": ids})
+    return {"priority": ids}
+
+
+def effective_order(state: dict, prio: list) -> list:
+    """Job rows in scheduling order. Listed ids first (an eval row ranks with its training job, right after it);
+    unlisted jobs keep their existing relative order after the listed ones. Empty priority = row order."""
+    pos = {jid: i for i, jid in enumerate(prio)}
+
+    def rank(r):
+        base = DEPTH_EVAL[r["id"]]["of"] if r["id"] in DEPTH_EVAL else r["run"]
+        return pos.get(base, len(pos))
+
+    return [r for _, r in sorted(enumerate(state["jobs"]), key=lambda t: (rank(t[1]), t[0]))]
+
+
+def pick_next(state: dict, path: Path):
+    """First eligible queued row in effective order. Marks eval rows with failed deps skipped (persisting)."""
+    by_id = {r["id"]: r for r in state["jobs"]}
+    prio = read_priority()
+    for r in effective_order(state, prio):
+        if r["state"] != "queued":
+            continue
+        # With a priority list, a train job's chain dependency is only an ordering hint
+        # (the priority rank replaces it); eval dependencies on their training job always hold.
+        deps = r["dependencies"] if (r["kind"] == "eval" or not prio) else []
+        dep = [by_id[d]["state"] for d in deps]
+        if r["kind"] == "eval" and any(s in ("failed", "skipped") for s in dep):
+            r["state"] = "skipped"; atomic_write(path, state); continue
+        if all(s == "succeeded" or (r["kind"] == "train" and s in TERMINAL) for s in dep):
+            return r
+    return None
+
+
 def command(row: dict) -> list:
     jid = row["run"]
     base = [str(PYTHON), "-u"]
@@ -367,14 +420,7 @@ def tick(dry_run: bool = False) -> int:
         if resume:
             job = resume[0]  # we own the lock, so its worker is gone: interrupted
         else:
-            for r in state["jobs"]:
-                if r["state"] != "queued":
-                    continue
-                dep = [by_id[d]["state"] for d in r["dependencies"]]
-                if r["kind"] == "eval" and any(s in ("failed", "skipped") for s in dep):
-                    r["state"] = "skipped"; atomic_write(path, state); continue
-                if all(s == "succeeded" or (r["kind"] == "train" and s in TERMINAL) for s in dep):
-                    job = r; break
+            job = pick_next(state, path)
         if job is None:
             print("NO ELIGIBLE JOB"); return 0
         try:
@@ -430,7 +476,11 @@ def main():
     g.add_argument("--append-jobs", type=Path, metavar="JSON",
                    help="append new queued jobs (list of {id, arch, [qat_bits], [blocked], [description]}); "
                         "writes only appended_jobs.json atomically, safe while a job runs")
+    g.add_argument("--set-priority", metavar="JSON",
+                   help="ordered JSON list of job ids (or file) written to priority.json; read at tick time")
     a = ap.parse_args()
+    if a.set_priority:
+        print(json.dumps(set_priority(a.set_priority))); return
     if a.append_jobs:
         print(json.dumps(append_jobs(a.append_jobs))); return
     if sys.platform != "win32":
@@ -444,7 +494,11 @@ def main():
     if a.status:
         s = inspect_state(Q / "state.json")
         merge_appended(s)  # in-memory view only; the next tick persists it
-        print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1)); return
+        prio = read_priority()
+        print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1))
+        print("priority:", json.dumps(prio))
+        print("effective order (queued/running):", json.dumps(
+            [j["id"] for j in effective_order(s, prio) if j["state"] in ("queued", "running")])); return
     raise SystemExit(tick(dry_run=a.dry_run))
 
 

@@ -16,15 +16,16 @@ WAVE2 = Path(__file__).with_name("queue_long_v2_append_wave2.json")
 class AppendJobs(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.old = (q.Q, q.APPENDED)
+        self.old = (q.Q, q.APPENDED, q.PRIORITY)
         q.Q = Path(self.tmp.name)
         q.APPENDED = q.Q / "appended_jobs.json"
+        q.PRIORITY = q.Q / "priority.json"
         self.state_path = q.Q / "state.json"
         q.atomic_write(self.state_path, q.initial_state())
         q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear()
 
     def tearDown(self):
-        q.Q, q.APPENDED = self.old
+        q.Q, q.APPENDED, q.PRIORITY = self.old
         q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear()
         self.tmp.cleanup()
 
@@ -48,6 +49,29 @@ class AppendJobs(unittest.TestCase):
         self.assertEqual(rows["L70_g3_head128"]["state"], "queued")
         base_ids = [i for i, _ in q.JOBS]
         self.assertEqual([r["id"] for r in st["jobs"]][:2 * len(base_ids)], [x for i in base_ids for x in (i, i + "_eval")])
+
+    def test_priority_reorders_without_touching_state(self):
+        q.append_jobs(WAVE2)
+        st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)
+        st = q.inspect_state(self.state_path)
+        st["jobs"][0]["state"] = "succeeded"; st["jobs"][1]["state"] = "succeeded"  # L10 + eval done
+        q.atomic_write(self.state_path, st)
+        before = self.state_path.read_bytes()
+        self.assertEqual(q.pick_next(st, self.state_path)["id"], "L20_g3")  # no priority: chain order
+        q.set_priority(json.dumps(["L80_resident_core_head128", "NOPE_unknown", "L20_g3", "L70_g3_head128"]))
+        self.assertEqual(self.state_path.read_bytes(), before)
+        self.assertEqual(q.pick_next(st, self.state_path)["id"], "L80_resident_core_head128")
+        order = [r["id"] for r in q.effective_order(st, q.read_priority())]
+        self.assertEqual(order[0:5], ["L80_resident_core_head128", "L80_resident_core_head128_eval", "L20_g3",
+                                      "L20_g3_eval", "L70_g3_head128"])
+        rest = [i for i in order[5:] if i.startswith("L") and not i.startswith(("L70", "L80"))]
+        self.assertEqual(rest[2:5], ["L30_resident_core", "L30_resident_core_eval", "L35_resident_core_big_int3"])
+        for r in st["jobs"]:
+            if r["id"] == "L80_resident_core_head128":
+                r["state"] = "succeeded"
+        self.assertEqual(q.pick_next(st, self.state_path)["id"], "L80_resident_core_head128_eval")
+        with self.assertRaises(ValueError):
+            q.set_priority('["a","a"]')
 
     def test_command_has_head_rank_and_bits(self):
         q.append_jobs(WAVE2)
