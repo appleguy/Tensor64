@@ -261,6 +261,70 @@ def complete_receipt(kind):
     raise RuntimeError("Unexpected result type")
 
 
+def adopt_existing_dense_canaries() -> dict:
+    """No retraining: validate both exact pinned runs before marking successful.
+
+    An existing directory alone is NEVER evidence of success. Verify immutable
+    full training contracts, progress terminal hashes and checkpoint contents.
+    Operates under the same exclusive local queue lock as the worker.
+    """
+    from experiments.t64_quality.train_english_facts_matched_v1 import (
+        RECIPE, load_recipe, contract, contract_digest,
+    )
+    import torch
+    with exclusive_lock():
+        state_file = Q / "state.json"
+        state = inspect_state(state_file)
+        jobs = state["jobs"]
+        if jobs[0]["state"] not in ("failed", "queued") or jobs[1]["state"] != "queued":
+            raise RuntimeError("Cannot adopt: queue state no longer represents the two completed canaries")
+        recipe = load_recipe()
+        verified = {}
+        for arm in ("conservative", "refined"):
+            folder = RUNS / f"canary48_{arm}_seed1996"
+            if folder.is_symlink() or not folder.is_dir():
+                raise RuntimeError("Missing intact pre-existing canary run")
+            cfile, progress = folder/"training_contract.json", folder/"progress.jsonl"
+            latest, final = folder/"latest.pt", folder/"final.pt"
+            if any(not p.is_file() or p.is_symlink() for p in (cfile,progress,latest,final)):
+                raise RuntimeError("A prior canary is missing a required receipt or checkpoint")
+            saved = json.loads(cfile.read_text(encoding="utf-8"))
+            expected = contract(recipe,arm,"canary48",RECIPE,TOKENIZER)
+            if saved != expected:
+                raise RuntimeError("Prior completed canary does NOT match current source/geometry/runner")
+            last = json.loads(progress.read_text(encoding="utf-8").splitlines()[-1])
+            final_sha, latest_sha = sha(final), sha(latest)
+            if (last.get("event") != "TRAIN" or last.get("step") != 48
+                    or last.get("tokens_seen") != 48*8192
+                    or last.get("qat_enabled") is not True
+                    or last.get("final_sha256") != final_sha
+                    or last.get("latest_sha256") != latest_sha):
+                raise RuntimeError("Prior 48-step progress/checkpoint hashes failed")
+            ck = torch.load(final,map_location="cpu",weights_only=True)
+            if (ck.get("arch") != "t64cs_hybrid"
+                    or ck.get("arch_config") != recipe["model"]
+                    or ck.get("step") != 48 or ck.get("tokens_seen") != 48*8192
+                    or ck.get("qat_enabled") is not True
+                    or ck.get("contract_sha256") != contract_digest(expected)):
+                raise RuntimeError("Prior checkpoint architecture, QAT or run contract differs")
+            if not ck.get("model_state_dict"):
+                raise RuntimeError("Prior checkpoint has no trained model weights")
+            verified[arm] = {
+                "checkpoint_sha256":final_sha,
+                "latest_checkpoint_sha256":latest_sha,
+                "training_contract_sha256":sha(cfile),
+                "steps":48,"trained_before_queue_creation":True,
+            }
+        for row,arm in zip(jobs[:2],("conservative","refined")):
+            row["state"] = "succeeded"
+            row["receipt"] = verified[arm]
+            row["adopted_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+            row["failure_resolved"] = "Independent exact prior-completion verification; no overwrite"
+        atomic_write(state_file,state)
+        print(json.dumps(verified,indent=2,sort_keys=True))
+        return verified
+
+
 def tick(*, dry_run: bool = False):
     if not (Q/"state.json").is_file():
         raise RuntimeError("Queue not initialized; use --initialize")
@@ -332,6 +396,7 @@ def main():
     options.add_argument("--status", action="store_true")
     options.add_argument("--tick", action="store_true")
     options.add_argument("--dry-run", action="store_true")
+    options.add_argument("--adopt-verified-prior-canaries", action="store_true")
     args = parser.parse_args()
     if sys.platform != "win32" or os.name != "nt":
         raise RuntimeError("Native WRX80 Windows required")
@@ -344,6 +409,9 @@ def main():
         atomic_write(state, initial_state())
         print(json.dumps({"initialized": True, "path": str(state),
                           "jobs": len(initial_state()["jobs"])}, indent=2))
+        return
+    if args.adopt_verified_prior_canaries:
+        adopt_existing_dense_canaries()
         return
     if args.status:
         state = inspect_state(Q/"state.json")
