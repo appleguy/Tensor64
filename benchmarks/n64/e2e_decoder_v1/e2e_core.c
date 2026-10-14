@@ -129,7 +129,26 @@ static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, con
     if (!ok) return false;
     TICK(s, S_EPI, {
         float f = q->scale / 64.0f;
-        for (unsigned r = 0; r < m->rows; r++) out[r] = (float)s->q6[r] * f;
+        unsigned r = 0;
+        for (; r + 8 <= m->rows; r += 8) {
+            float v0 = (float)s->q6[r + 0] * f;
+            float v1 = (float)s->q6[r + 1] * f;
+            float v2 = (float)s->q6[r + 2] * f;
+            float v3 = (float)s->q6[r + 3] * f;
+            float v4 = (float)s->q6[r + 4] * f;
+            float v5 = (float)s->q6[r + 5] * f;
+            float v6 = (float)s->q6[r + 6] * f;
+            float v7 = (float)s->q6[r + 7] * f;
+            out[r + 0] = v0;
+            out[r + 1] = v1;
+            out[r + 2] = v2;
+            out[r + 3] = v3;
+            out[r + 4] = v4;
+            out[r + 5] = v5;
+            out[r + 6] = v6;
+            out[r + 7] = v7;
+        }
+        for (; r < m->rows; r++) out[r] = (float)s->q6[r] * f;
     });
     return ok;
 }
@@ -263,12 +282,20 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
         int best = 0;
         TICK(s, S_EPI, {
             float f = q->scale / 64.0f;
-            float best_val = (float)s->q6[0] * f;
-            s->logits[0] = best_val;
-            for (unsigned r = 1; r < E_VOCAB; r++) {
-                float val = (float)s->q6[r] * f;
-                s->logits[r] = val;
-                if (val > best_val) { best_val = val; best = (int)r; }
+            int best_q = s->q6[0];
+            for (unsigned r = 0; r < E_VOCAB; r += 4) {
+                int q0 = s->q6[r + 0];
+                int q1 = s->q6[r + 1];
+                int q2 = s->q6[r + 2];
+                int q3 = s->q6[r + 3];
+                s->logits[r + 0] = (float)q0 * f;
+                s->logits[r + 1] = (float)q1 * f;
+                s->logits[r + 2] = (float)q2 * f;
+                s->logits[r + 3] = (float)q3 * f;
+                if (q0 > best_q) { best_q = q0; best = (int)(r + 0); }
+                if (q1 > best_q) { best_q = q1; best = (int)(r + 1); }
+                if (q2 > best_q) { best_q = q2; best = (int)(r + 2); }
+                if (q3 > best_q) { best_q = q3; best = (int)(r + 3); }
             }
         });
         return best;
