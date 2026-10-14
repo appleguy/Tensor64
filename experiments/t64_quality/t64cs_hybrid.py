@@ -37,6 +37,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from experiments.t64_quality import moe_lookahead as mla
 from experiments.t64_quality.model import (
     RMSNorm,
     apply_rotary_pos_emb,
@@ -89,10 +90,6 @@ class T64CSConfig:
     kv_share_loops: bool = False  # loops > 0 attend over loop-0 K/V of the same block (KV memory / loops)
     train_loops_min: int = 0  # > 0: sample loops in [train_loops_min, loops] per training batch (elastic depth)
     train_loops_mean: float = 0.0  # > 0: Poisson(mean) loop sampling (clipped) instead of uniform
-    # Random-depth training: (lo, hi) samples loops per batch in [lo, hi]; hi must equal `loops` (eval default).
-    # loops_train_dist "uniform" or "geometric" (truncated, p=0.5, mass concentrated on shallow depths). None = unchanged.
-    loops_train_range: Optional[Tuple[int, int]] = None
-    loops_train_dist: str = "uniform"
     loop_inject: bool = False  # re-inject the token embedding at each later loop through a zero-init learned gate
     # Optional group-specific recurrence. [4, 5] with two groups of two
     # physical blocks is 18 effective steps, but only 4 unique core blocks.
@@ -101,9 +98,12 @@ class T64CSConfig:
     # Factorized output head: logits = (x @ head_a[d, r]) @ head_b[r, V], untied from the embedding.
     # None (default) keeps the tied-embedding head and a byte-identical state_dict/forward.
     head_rank: Optional[int] = None
-    # Engram v2 spec dict (see engram_v2.py: orders, heads, d_head, rows, table_bits, seed). None (default) =
-    # legacy behavior with identical state_dict/forward. Independent of use_engram (set use_engram=False).
-    engram_v2: Optional[dict] = None
+    # Prefetchable MoE routing (experiments/t64_quality/moe_lookahead.py).  "current" = legacy behaviour
+    # (no extra parameters, byte-identical forward).  "prev_token" / "early_layer": see that module.
+    moe_route_source: str = "current"
+    moe_route_detach: bool = True   # prev_token: earlier fixed-point passes run without grad
+    moe_prev_passes: int = 3        # prev_token: fixed-point passes (>= 2)
+    moe_telemetry: bool = False     # fill model.moe_telemetry + scalar last_stats (any route source)
 
     @property
     def group_loop_counts(self) -> Tuple[int, ...]:
@@ -326,11 +326,10 @@ class T64CSHybrid(nn.Module):
         self.blocks = nn.ModuleList([CoreBlock(cfg) for _ in range(cfg.n_groups * cfg.n_physical_layers)])
         self.step_embed = nn.Embedding(cfg.n_steps, cfg.d_model)
         self.routers = nn.ModuleList([nn.Linear(cfg.d_model, cfg.num_experts, bias=False) for _ in range(cfg.n_routers)]) if cfg.use_moe else None
+        mla.validate_cfg(cfg)
+        self.lookahead = mla.LookaheadRouting(cfg) if cfg.moe_route_source != "current" else None
+        self.moe_telemetry: Dict[str, object] = {}
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
-        if cfg.engram_v2 is not None:
-            from experiments.t64_quality.engram_v2 import EngramV2
-            assert not cfg.use_engram, "engram_v2 replaces the legacy engram; set use_engram=False"
-            self.engram = EngramV2(cfg.d_model, cfg.vocab_size, cfg.engram_v2, cfg.rms_norm_eps)
         self.loop_gate = nn.Parameter(torch.zeros(sum(cfg.group_loop_counts))) if cfg.loop_inject else None
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         if cfg.head_rank is not None:
@@ -342,8 +341,6 @@ class T64CSHybrid(nn.Module):
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
         self.last_stats: Dict[str, float] = {}
         self._init_weights()
-        if cfg.engram_v2 is not None:
-            self.engram.reset_parameters()  # zero-init value projection must survive the generic init
 
     def _init_weights(self) -> None:
         proj_std = 0.02 / math.sqrt(2 * self.cfg.n_steps)
@@ -374,16 +371,6 @@ class T64CSHybrid(nn.Module):
 
     def _loops(self) -> int:
         cfg = self.cfg
-        if self.training and cfg.loops_train_range is not None:
-            lo, hi = cfg.loops_train_range
-            if not 1 <= lo <= hi <= cfg.loops or cfg.loops_train_dist not in ("uniform", "geometric"):
-                raise ValueError("loops_train_range needs 1 <= lo <= hi <= loops and dist uniform|geometric")
-            if cfg.loops_train_dist == "uniform":
-                return random.randint(lo, hi)
-            k = lo
-            while k < hi and random.random() < 0.5:
-                k += 1
-            return k
         if self.training and cfg.train_loops_min > 0:
             if cfg.train_loops_mean > 0:
                 k = int(torch.poisson(torch.tensor(float(cfg.train_loops_mean))).item())
@@ -396,7 +383,34 @@ class T64CSHybrid(nn.Module):
         input_ids: torch.Tensor,
         left_ctx: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        if self.lookahead is None:
+            ctx0 = mla.RouteCtx() if (self.cfg.use_moe and self.cfg.moe_telemetry) else None
+            return self._forward_impl(input_ids, left_ctx, ctx0)[:2]
         cfg = self.cfg
+        b, s = input_ids.shape
+        ctx = mla.RouteCtx()
+        if cfg.moe_route_source == "prev_token":
+            h_prev = None  # pass 0: learned default route everywhere
+            for j in range(cfg.moe_prev_passes - 1):
+                ctx = mla.RouteCtx()
+                ctx.prev_h = self.lookahead.shifted(h_prev, b, s)
+                if cfg.moe_route_detach:
+                    with torch.no_grad():
+                        h_prev = self._forward_impl(input_ids, left_ctx, ctx)[2]
+                else:
+                    h_prev = self._forward_impl(input_ids, left_ctx, ctx)[2]
+            ctx = mla.RouteCtx()
+            ctx.prev_h = self.lookahead.shifted(h_prev.detach() if cfg.moe_route_detach else h_prev, b, s)
+        return self._forward_impl(input_ids, left_ctx, ctx)[:2]
+
+    def _forward_impl(
+        self,
+        input_ids: torch.Tensor,
+        left_ctx: Optional[torch.Tensor],
+        rctx: Optional["mla.RouteCtx"],
+    ):
+        cfg = self.cfg
+        la = self.lookahead
         b, s = input_ids.shape
         qat = self.qat_enabled
         emb_w = fake_quantize_tile_int4(self.embedding.weight) if qat else self.embedding.weight
@@ -428,17 +442,27 @@ class T64CSHybrid(nn.Module):
                     blk = self.blocks[g * P + layer]
                     x = x + self.step_embed.weight[step]
                     h_attn = blk.attn_norm(x)
+                    deferred = False
                     if cfg.use_moe:
                         if cfg.route_mode == "per_step" or r == 0:
                             ridx = step if cfg.route_mode == "per_step" else g * P + layer
-                            idx, w, balance, z = self._route(ridx, h_attn.reshape(n, -1))
-                            balances.append(balance)
-                            zs.append(z)
-                            tied[layer] = (idx, w)
-                            with torch.no_grad():
-                                if layer in prev_idx:
-                                    reuse.append((idx.unsqueeze(-1) == prev_idx[layer].unsqueeze(-2)).any(-1).float().mean())
-                                prev_idx[layer] = idx
+                            if la is None:
+                                idx, w, balance, z = self._route(ridx, h_attn.reshape(n, -1))
+                            elif la.mode == "prev_token":
+                                idx, w, balance, z = self._route(ridx, rctx.prev_h)
+                            elif rctx.source is not None:
+                                idx, w, balance, z = self._route(ridx, rctx.source)
+                            else:  # early_layer, step 0: route after the first resident pass below
+                                deferred = True
+                            if not deferred:
+                                balances.append(balance)
+                                zs.append(z)
+                                tied[layer] = (idx, w)
+                            if not deferred:
+                                with torch.no_grad():
+                                    if layer in prev_idx:
+                                        reuse.append((idx.unsqueeze(-1) == prev_idx[layer].unsqueeze(-2)).any(-1).float().mean())
+                                    prev_idx[layer] = idx
                         else:
                             idx, w = tied[layer]
                     shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
@@ -448,6 +472,17 @@ class T64CSHybrid(nn.Module):
                     x = x + a
                     h = blk.ffn_norm(x)
                     ffn = blk.shared_ffn(h, qat=qat)
+                    if deferred:
+                        la.set_source(rctx, x + ffn)
+                        ridx = step if cfg.route_mode == "per_step" else g * P + layer
+                        idx, w, balance, z = self._route(ridx, rctx.source)
+                        balances.append(balance)
+                        zs.append(z)
+                        tied[layer] = (idx, w)
+                        with torch.no_grad():
+                            prev_idx[layer] = idx
+                    if cfg.use_moe and (cfg.moe_telemetry and rctx is not None) and (cfg.route_mode == "per_step" or r == 0):
+                        rctx.tele.append(idx.detach())
                     if cfg.use_moe:
                         routed, dropped = blk.experts(h.reshape(n, -1), idx, w, capacity, qat=qat)
                         ffn = ffn + routed.view(b, s, -1)
@@ -460,6 +495,7 @@ class T64CSHybrid(nn.Module):
             group_gate_base += group_counts[g]
 
         x = self.final_norm(x)
+        h_final = x
         if cfg.head_rank is None:
             logits = F.linear(x, emb_w)
         else:
@@ -483,9 +519,22 @@ class T64CSHybrid(nn.Module):
             })
         if gate_mean is not None:
             self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
-            if getattr(self.engram, "stats", None):
-                self.last_stats.update(self.engram.stats)
-        return logits, aux
+        if cfg.use_moe and cfg.moe_telemetry and rctx is not None:
+            self._record_moe_telemetry(rctx, b, s)
+        return logits, aux, h_final
+
+    def _record_moe_telemetry(self, rctx, b: int, s: int) -> None:
+        cfg = self.cfg
+        tel = mla.route_telemetry(rctx.tele, b, s, cfg.num_experts, cfg.top_k, cfg.capacity_factor,
+                                  _int4_bytes(3 * cfg.d_model * cfg.expert_ffn_hidden))
+        self.moe_telemetry = tel
+        self.last_stats.update({
+            "moe_entropy_mean": tel["entropy_mean"], "moe_entropy_min": tel["entropy_min"],
+            "moe_overflow_mean": tel["overflow_mean"], "moe_consec_reuse": tel["consecutive_reuse_mean"],
+            "moe_bytes_tok_cache0": tel["bytes_per_token_cache0"],
+            "moe_bytes_tok_cache1": tel["bytes_per_token_cache1"],
+            "moe_bytes_tok_cache2": tel["bytes_per_token_cache2"],
+        })
 
 
 def build_model(cfg_dict: Optional[Dict[str, Any]] = None) -> T64CSHybrid:

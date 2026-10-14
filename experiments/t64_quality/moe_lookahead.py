@@ -1,0 +1,136 @@
+"""Prefetchable MoE routing for T64-CS Hybrid (new module; hooks live in t64cs_hybrid.py).
+
+On N64 the experts stream over PI (~14 MB/s).  A router evaluated at the layer that consumes the
+experts serialises the fetch behind compute.  Two route sources make the route known early while the
+executed expert stays the TRUE selected one (predictions only prefetch; there is no misprediction):
+
+  prev_token : routes for ALL MoE steps at token t come from per-step routers reading token t-1's final
+               (post final_norm, pre-head) hidden state.  Lead time = one full token of compute.
+               Position 0 of each row uses a learned default hidden vector.
+  early_layer: routes for ALL MoE steps at token t come from the output of the first resident pass
+               (attention + shared FFN of step 0) at token t (Pre-gated MoE style).  Lead time = the
+               remaining compute after step 0 (step 0's own experts get no lead).
+  current    : existing behaviour (route at the consuming step).  No parameters added.
+
+Training prev_token needs h_{t-1}, which itself depends on routes at t-1.  A single parallel pass cannot
+produce that, so the model iterates (fixed-point / Jacobi): pass 0 routes position t from the learned
+default, pass j routes from shift(H_{j-1}).  After j passes positions < j are exactly sequential-consistent;
+`moe_prev_passes` >= seq_len reproduces token-by-token inference exactly (tested on a tiny model).
+"""
+from __future__ import annotations
+
+import math
+from typing import Dict, List, Optional, Sequence
+
+import torch
+import torch.nn as nn
+
+from experiments.t64_quality.model import RMSNorm
+
+ROUTE_SOURCES = ("current", "prev_token", "early_layer")
+
+
+def validate_cfg(cfg) -> None:
+    if cfg.moe_route_source not in ROUTE_SOURCES:
+        raise ValueError("moe_route_source must be one of %s" % (ROUTE_SOURCES,))
+    if cfg.moe_route_source != "current" and not cfg.use_moe:
+        raise ValueError("moe_route_source != 'current' requires use_moe")
+    if cfg.moe_route_source == "prev_token" and cfg.moe_prev_passes < 2:
+        raise ValueError("moe_prev_passes must be >= 2 for prev_token (pass 0 only has the default route)")
+
+
+class RouteCtx:
+    """Per-forward mutable routing state (not a module)."""
+
+    def __init__(self) -> None:
+        self.prev_h: Optional[torch.Tensor] = None   # (n, d) shifted hidden, prev_token
+        self.source: Optional[torch.Tensor] = None   # (n, d) normed first-pass output, early_layer
+        self.tele: List[torch.Tensor] = []           # per routed step: idx (n, k)
+
+
+class LookaheadRouting(nn.Module):
+    """Parameters used only by non-default sources (never constructed for 'current')."""
+
+    def __init__(self, cfg) -> None:
+        super().__init__()
+        self.mode = cfg.moe_route_source
+        d = cfg.d_model
+        if self.mode == "prev_token":
+            self.default_h = nn.Parameter(torch.randn(d) * 0.02)  # learned route for position 0
+        else:
+            self.early_norm = RMSNorm(d, eps=cfg.rms_norm_eps)
+
+    # -- prev_token ---------------------------------------------------------------------------
+    def shifted(self, h_final: Optional[torch.Tensor], b: int, s: int) -> torch.Tensor:
+        """(b, s, d) post-final_norm hidden -> (b*s, d) route input for token t = h_{t-1}; None -> default."""
+        d = self.default_h.shape[0]
+        dflt = self.default_h.view(1, 1, d)
+        if h_final is None:
+            return dflt.expand(b, s, d).reshape(b * s, d)
+        return torch.cat([dflt.expand(b, 1, d).to(h_final.dtype), h_final[:, :-1]], dim=1).reshape(b * s, d)
+
+    # -- early_layer --------------------------------------------------------------------------
+    def set_source(self, ctx: RouteCtx, x_after_first_resident: torch.Tensor) -> None:
+        ctx.source = self.early_norm(x_after_first_resident).reshape(-1, x_after_first_resident.shape[-1])
+
+    def route_input(self, ctx: RouteCtx) -> torch.Tensor:
+        return ctx.prev_h if self.mode == "prev_token" else ctx.source
+
+
+def _window_hits(idx: torch.Tensor, m: int) -> torch.Tensor:
+    """idx (b, s, k): bool (b, s-1, k): selected expert at t is in the sets of tokens t-1..t-m."""
+    b, s, k = idx.shape
+    hit = torch.zeros(b, s - 1, k, dtype=torch.bool, device=idx.device)
+    for j in range(1, m + 1):
+        if s - j < 1:
+            break
+        prev = idx[:, : s - j]                      # token t-j for t in j..s-1
+        cur = idx[:, j:]
+        h = (cur.unsqueeze(-1) == prev.unsqueeze(-2)).any(-1)   # (b, s-j, k)
+        hit[:, j - 1:] |= h
+    return hit
+
+
+@torch.no_grad()
+def route_telemetry(idx_steps: Sequence[torch.Tensor], b: int, s: int, num_experts: int, top_k: int,
+                    capacity_factor: float, expert_bytes: int, cache_slots=(0, 1, 2)) -> Dict[str, object]:
+    """Per routed step: utilisation entropy (normalised by log E), would-overflow fraction at the training
+    capacity, consecutive-token reuse.  Cache model: a per-layer RDRAM cache of C expert slots keeps the
+    experts of the last floor(C/k) tokens (window lower bound of LRU).  Bytes/token = INT4 expert bytes
+    of cache misses summed over all routed steps (token positions >= 1)."""
+    n = b * s
+    cap = max(1, math.ceil(capacity_factor * n * top_k / num_experts))
+    ent, ovf, reuse = [], [], []
+    miss_bytes = {c: 0.0 for c in cache_slots}
+    for idx in idx_steps:
+        i3 = idx.view(b, s, top_k)
+        counts = torch.bincount(i3.reshape(-1), minlength=num_experts).float()
+        p = counts / counts.sum()
+        ent.append(float(-(p * torch.log(p.clamp_min(1e-12))).sum() / math.log(num_experts)))
+        ovf.append(float((counts - cap).clamp_min(0).sum() / counts.sum()))
+        if s > 1:
+            reuse.append(float(_window_hits(i3, 1).float().mean()))
+            for c in cache_slots:
+                m = c // top_k
+                hit = _window_hits(i3, m).float().mean() if m >= 1 else torch.zeros(())
+                miss_bytes[c] += top_k * (1.0 - float(hit)) * expert_bytes
+    out: Dict[str, object] = {
+        "entropy_per_step": ent, "overflow_per_step": ovf, "consecutive_reuse_per_step": reuse,
+        "entropy_mean": sum(ent) / max(1, len(ent)), "entropy_min": min(ent) if ent else 0.0,
+        "overflow_mean": sum(ovf) / max(1, len(ovf)),
+        "consecutive_reuse_mean": sum(reuse) / max(1, len(reuse)) if reuse else 0.0,
+        "routed_steps": len(idx_steps),
+    }
+    for c in cache_slots:
+        out["bytes_per_token_cache%d" % c] = miss_bytes[c]
+    return out
+
+
+def lookahead_footprint(cfg, expert_bytes: int, reuse_rate: float = 0.0) -> Dict[str, float]:
+    """ANALYTIC INT4 expert traffic per token; reuse_rate = measured consecutive reuse with a 1-token cache."""
+    steps = cfg.n_steps if cfg.route_mode == "per_step" else cfg.n_groups * cfg.n_physical_layers
+    loads = steps * cfg.top_k
+    return {"expert_bytes": expert_bytes, "expert_loads_per_token": loads,
+            "bytes_per_token_no_cache": loads * expert_bytes,
+            "bytes_per_token_with_reuse": loads * expert_bytes * (1.0 - reuse_rate),
+            "pi_ms_per_token_14MBps": 1000.0 * loads * expert_bytes / 14e6}

@@ -1,0 +1,52 @@
+[
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "expert_ffn_hidden": 320,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 4,
+   "moe_prev_passes": 3,
+   "moe_route_detach": true,
+   "moe_route_source": "prev_token",
+   "moe_telemetry": true,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "num_experts": 16,
+   "shared_ffn_hidden": 1024,
+   "top_k": 1,
+   "use_engram": false,
+   "use_moe": true
+  },
+  "description": "RCSK-MoE: L80 resident core + 16 streamed top-1 experts/layer (320 hidden, ~3.0 MB INT4 expert bytes/token), routes from previous token's final hidden state (fully prefetchable); 3 fixed-point training passes",
+  "id": "L120_rcsk_moe_prevtoken"
+ },
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "expert_ffn_hidden": 320,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 4,
+   "moe_route_source": "current",
+   "moe_telemetry": true,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "num_experts": 16,
+   "shared_ffn_hidden": 1024,
+   "top_k": 1,
+   "use_engram": false,
+   "use_moe": true
+  },
+  "description": "Control for L120: identical RCSK-MoE but routes at the consuming layer (not prefetchable); isolates the routing-lag quality cost",
+  "id": "L130_rcsk_moe_current"
+ }
+]
