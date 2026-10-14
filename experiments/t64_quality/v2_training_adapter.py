@@ -38,14 +38,21 @@ def verify_compiled_v2(root:Path,tokenizer_json:Path)->str:
  return sha256(p)
 
 class V2TrainerSamplerAdapter:
- def __init__(self,root:Path,seq_len:int,mix:dict[str,float],eos_id:int,vocab_size:int,seed:int):
+ def __init__(self,root:Path,seq_len:int,mix:dict[str,float],eos_id:int,vocab_size:int,seed:int,exclusions=None):
   # Keep pretraining and instruction SFT in separate explicitly selected runs.
   enabled={k:v for k,v in mix.items() if v>0}
   if "dialogue" in enabled and len(enabled)>1:
    raise ValueError("v2 dialogue SFT may not mix with pretraining families")
   self.root=root;self.seq_len=seq_len;self.mix=enabled;self.seed=seed
   self.eos_id=eos_id;self.vocab_size=vocab_size
-  self.train=DocumentMaskedSamplerV2(root,"train",seq_len,enabled,eos_id,vocab_size,seed)
+  self.exclusions=exclusions;self.exclusion_stats={}
+  if exclusions is not None:
+   from .locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
+   self.train,self.exclusion_stats["train"]=build_eval_disjoint_sampler(
+    root,"train",seq_len,enabled,eos_id,vocab_size,seed,exclusions)
+   self.exclusion_stats["train"]={k:v for k,v in self.exclusion_stats["train"].items()}
+  else:
+   self.train=DocumentMaskedSamplerV2(root,"train",seq_len,enabled,eos_id,vocab_size,seed)
   self.val={k:True for k in enabled}
  def batch(self,batch_size:int,device:torch.device):
   x,y,left,_=self.train.batch(batch_size,device)
@@ -57,7 +64,13 @@ class V2TrainerSamplerAdapter:
  def val_batches(self,name:str,n_seqs:int,batch_size:int,device:torch.device):
   if name not in self.val:raise ValueError("unknown val family")
   salt=sum((i+1)*v for i,v in enumerate(name.encode()))
-  val=DocumentMaskedSamplerV2(self.root,"val",self.seq_len,{name:1.0},
+  if self.exclusions is not None:
+   from .locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
+   val,vstats=build_eval_disjoint_sampler(self.root,"val",self.seq_len,{name:1.0},
+              self.eos_id,self.vocab_size,self.seed+salt,self.exclusions)
+   self.exclusion_stats.setdefault("val",{}).update(vstats)
+  else:
+   val=DocumentMaskedSamplerV2(self.root,"val",self.seq_len,{name:1.0},
               self.eos_id,self.vocab_size,self.seed+salt)
   for i in range(0,n_seqs,batch_size):
    x,y,left,_=val.batch(min(batch_size,n_seqs-i),device)

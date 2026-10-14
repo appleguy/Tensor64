@@ -21,6 +21,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import sys
 import time
 from typing import Any, Dict, List, Optional
@@ -137,6 +138,49 @@ class MixtureSampler:
             yield t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
 
 
+def load_locked_eval_exclusions(audit_root: Path, arm: str = "refined", recipe_path: Optional[Path] = None):
+    """Same SHA-pinned 9-document locked-eval exclusion the matched trainer applies.
+
+    Fails closed (raises) when any audit is missing, mutated, or inconsistent.
+    """
+    from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import pinned_exclusion_groups
+    recipe_path = recipe_path or (REPO_ROOT / "experiments/t64_quality/matched_english_facts_cuda_v3.json")
+    r = json.loads(recipe_path.read_text(encoding="utf-8"))
+    if arm not in r["arms"]:
+        raise RuntimeError("Unknown exclusion arm")
+    audited = {}
+    for name, meta in r["arms"].items():
+        audited[name] = pinned_exclusion_groups(
+            audit_root / meta["locked_eval_audit_filename"],
+            meta["locked_eval_audit_sha256"], meta["manifest_sha256"])
+
+    def flattened(ex):
+        return {(split, fam, d) for split in ("train", "val")
+                for fam in ("general", "reasoning") for d in ex[split][fam]}
+    if flattened(audited["refined"]) != flattened(audited["conservative"]):
+        raise RuntimeError("Data arms have nonmatching heldout exclusions")
+    if len(flattened(audited["refined"])) != 9:
+        raise RuntimeError("Expected nine strictly excluded locked-question documents")
+    return audited[arm], r["arms"][arm]["manifest_sha256"]
+
+
+def prune_checkpoints(save: Path, keep: int) -> List[str]:
+    """Delete oldest ckpt_step_*.pt beyond `keep`; never touches latest.pt/final.pt."""
+    if keep <= 0:
+        return []
+    found = []
+    for f in save.glob("ckpt_step_*.pt"):
+        m = re.fullmatch(r"ckpt_step_(\d+)\.pt", f.name)
+        if m:
+            found.append((int(m.group(1)), f))
+    found.sort()
+    removed = []
+    for _, f in found[:max(0, len(found) - keep)]:
+        f.unlink()
+        removed.append(f.name)
+    return removed
+
+
 def lr_at(step: int, total: int, warmup: int, peak: float, floor: float) -> float:
     if step < warmup:
         return peak * (step + 1) / warmup
@@ -213,6 +257,12 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1996)
     ap.add_argument("--device", type=str, default="cuda")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
+    ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
+    ap.add_argument("--keep-ckpts", type=int, default=0, help="Keep only the newest N ckpt_step_*.pt (0 = keep all)")
+    ap.add_argument("--locked-eval-audit-root", type=Path, default=Path(r"T:\z-scratch\t64q1\evals"),
+                    help="Directory with SHA-pinned locked-eval exclusion audits (v2 corpus only)")
+    ap.add_argument("--locked-eval-arm", choices=["conservative", "refined"], default="refined")
     args = ap.parse_args()
     if not 1 <= args.persona_max_new_tokens <= 128:
         ap.error("--persona-max-new-tokens must be in 1..128")
@@ -231,6 +281,9 @@ def main() -> None:
         if any(k not in ("general", "stories", "reasoning", "dialogue") for k in mix):
             ap.error("English/facts curriculum excludes programming, technical, retro-reference, and instruction sources")
         receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
+        exclusions, pinned_manifest = load_locked_eval_exclusions(args.locked_eval_audit_root, args.locked_eval_arm)
+        if sha256(args.v2_corpus_root / "build_manifest.json") != pinned_manifest:
+            ap.error("v2 corpus manifest does not match the arm pinned by the locked-eval audit")
         corpus = json.loads((args.v2_corpus_root / "build_manifest.json").read_text())
         if any(mix.get(k, 0) > 0 for k in ("general", "stories", "reasoning")) and not corpus.get("programming_document_quarantine_sha256"):
             ap.error("v2 pretraining requires SHA-pinned programming-content quarantine")
@@ -249,6 +302,8 @@ def main() -> None:
                 ap.error(f"v2 {family} capacity {capacity:,} tokens would be exposed ~{exposure/max(1,capacity):.1f}x; choose fewer steps or a larger corpus")
         contract = {"v2_compiled_sha256": receipt_sha, "mix": mix, "seq_len": args.seq_len,
                     "tokenizer_sha256": sha256(tokenizer_path / "tokenizer.json")}
+        if args.qat_bits != 4:
+            contract["qat_bits"] = args.qat_bits
         save.mkdir(parents=True, exist_ok=True)
         receipt = save / "v2_training_contract.json"
         if receipt.exists():
@@ -266,6 +321,8 @@ def main() -> None:
         n = build_persona_bin(persona_bin, tokenizer, args.persona_pairs)
         print(f"[*] Built persona corpus {persona_bin} ({n:,} tokens)")
 
+    from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
+    apply_qat_bits(args.qat_bits)
     cfg = T64CSConfig(vocab_size=len(tokenizer), max_seq_len=max(512, args.seq_len), **json.loads(args.arch))
     torch.manual_seed(args.seed)
     random.seed(args.seed)
@@ -274,13 +331,19 @@ def main() -> None:
     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
     if args.v2_corpus_root is not None:
         sampler = V2TrainerSamplerAdapter(args.v2_corpus_root, args.seq_len, mix,
-                                         tokenizer.eos_token_id, len(tokenizer), args.seed)
+                                         tokenizer.eos_token_id, len(tokenizer), args.seed,
+                                         exclusions=exclusions)
+        excluded_docs = {f"{sp}:{fam}": st["documents_excluded"] for sp, d in sampler.exclusion_stats.items() for fam, st in d.items()}
+        print(f"[*] Locked-eval exclusion: {sum(excluded_docs.values())} documents excluded {excluded_docs}", flush=True)
     else:
         sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
                                  tokenizer.eos_token_id, args.seed,
                                  vocab_size=len(tokenizer))
-    eval_items = load_eval_set(REPO_ROOT / "persona/retro_persona_eval_set.json")
-    seen = seen_item_ids(eval_items, load_synth_pool())
+    if args.no_persona_eval:
+        eval_items, seen = None, set()
+    else:
+        eval_items = load_eval_set(REPO_ROOT / "persona/retro_persona_eval_set.json")
+        seen = seen_item_ids(eval_items, load_synth_pool())
 
     n_params = sum(p.numel() for p in model.parameters())
     fp = footprint_report(cfg)
@@ -291,6 +354,7 @@ def main() -> None:
         "params_total": n_params,
         "footprint": fp,
         "persona_seen_ids": sorted(seen),
+        "locked_eval_exclusion": (sampler.exclusion_stats if args.v2_corpus_root is not None else None),
         "started": dt.datetime.now().astimezone().isoformat(),
     }
     (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
@@ -317,6 +381,8 @@ def main() -> None:
             "qat_enabled": model.qat_enabled,
             "model_state_dict": model.state_dict(),
         }
+        if args.qat_bits != 4:
+            d["qat_bits"] = args.qat_bits
         if with_opt:
             d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
         return d
@@ -369,16 +435,21 @@ def main() -> None:
             atomic_save(checkpoint_payload(done, with_opt=True), latest)
             name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
             atomic_save(checkpoint_payload(done, with_opt=False), save / name)
-            model.eval()
-            pe = run_persona_eval(model, tokenizer, eval_items, device, samples=args.persona_samples,
-                                  max_new_tokens=args.persona_max_new_tokens, seen_ids=seen)
-            model.train()
-            pe.update(step=done, checkpoint=str(save / name), qat=model.qat_enabled,
-                      timestamp=dt.datetime.now().astimezone().isoformat())
-            (save / f"persona_eval_step_{done}.json").write_text(json.dumps(pe, indent=2), encoding="utf-8")
             rec = rec or {"step": done}
-            rec.update(persona_overall=pe["overall_score"], persona_held_out=pe["held_out_score"], persona_seen=pe["seen_score"],
-                       checkpoint=name)
+            rec["checkpoint"] = name
+            if not args.no_persona_eval:
+                model.eval()
+                pe = run_persona_eval(model, tokenizer, eval_items, device, samples=args.persona_samples,
+                                      max_new_tokens=args.persona_max_new_tokens, seen_ids=seen)
+                model.train()
+                pe.update(step=done, checkpoint=str(save / name), qat=model.qat_enabled,
+                          timestamp=dt.datetime.now().astimezone().isoformat())
+                (save / f"persona_eval_step_{done}.json").write_text(json.dumps(pe, indent=2), encoding="utf-8")
+                rec.update(persona_overall=pe["overall_score"], persona_held_out=pe["held_out_score"], persona_seen=pe["seen_score"])
+            if args.keep_ckpts > 0:
+                removed = prune_checkpoints(save, args.keep_ckpts)
+                if removed:
+                    rec["pruned"] = removed
         if rec is not None:
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)

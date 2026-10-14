@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Durable serial native-Windows CUDA queue for long (1.0B-token) English/facts studies.
+
+Human promotion: owner session goal 2026-10-13 ("properly sized native-Windows CUDA
+experiments, >=0.5-1B tokens ... first a fully trained dense baseline").
+
+Reuses the v1 queue's SHA, atomic-write and heavy-process helpers. State is separate
+(never touches queue/english_facts_20261014). One GPU job at a time; each training
+job is followed by the locked 48x128 evaluation of its final checkpoint, and a receipt
+carrying the checkpoint SHA256. No persona or code data; refined v2 corpus with the
+SHA-pinned locked-eval document exclusion applied inside train_t64cs.py.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(r"T:\z-scratch\t64q1")
+REPO = ROOT / "repo"
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from experiments.t64_quality import queue_english_facts_wrx80_v1 as v1  # noqa: E402
+from experiments.t64_quality.queue_english_facts_wrx80_v1 import (  # noqa: E402
+    sha, atomic_write, exclusive_lock as _v1_lock_unused, HEAVY_PROCESSES, GIB, PYTHON, TOKENIZER, EVALS, RUNS,
+)
+
+Q = ROOT / "queue" / "english_facts_long_20261013"
+TOKENIZER_DIR = TOKENIZER.parent
+CORPUS = Path(r"E:\Tensor64\corpus-cache\compiled")
+V2_ROOT = CORPUS / "english_facts_refined_v2"
+DATA_DIR = ROOT / "data_nr"  # required by CLI; unused by the v2 sampler
+DATE = "20261013"
+SCHEMA = "t64-English-facts-WRX80-long-serial-queue-v2"
+
+GPU_FREE_MIN = 16384
+T_FREE_MIN = 5 * GIB
+E_FLOOR = 40 * GIB      # read-only guard; this queue never writes to E:
+MAX_ATTEMPTS = 3        # includes automatic resume after interruption
+
+# 7630 steps x 131072 tokens/step = 1.0B tokens. batch*accum*seq must stay 131072.
+STEPS = 7630
+SEQ = 256
+BATCH = 64
+ACCUM = 2
+assert BATCH * ACCUM * SEQ == 131072
+
+_BASE = {"core_resident": False, "d_model": 512, "head_dim": 64, "n_heads": 8, "n_kv_heads": 2,
+         "kv_share_loops": True, "use_engram": False, "use_moe": False}
+JOBS = [
+    ("L10_g11", dict(_BASE, n_groups=2, n_physical_layers=3, loops=2, shared_ffn_hidden=1792)),
+    ("L20_g3", dict(_BASE, n_groups=2, n_physical_layers=2, loops=3, shared_ffn_hidden=2304)),
+    ("L30_resident_core", dict(_BASE, n_groups=1, n_physical_layers=3, loops=4, shared_ffn_hidden=1024,
+                               core_resident=True)),
+    ("L35_resident_core_big_int3", dict(_BASE, n_groups=1, n_physical_layers=3, loops=4, shared_ffn_hidden=1792,
+                                        core_resident=True)),
+    ("L40_unique12", dict(_BASE, n_groups=2, n_physical_layers=6, loops=1, shared_ffn_hidden=1792)),
+    ("L50_g11_noloop", dict(_BASE, n_groups=2, n_physical_layers=3, loops=1, shared_ffn_hidden=1792)),
+    ("L60_g3_int3", dict(_BASE, n_groups=2, n_physical_layers=2, loops=3, shared_ffn_hidden=2304)),
+]
+QAT_BITS = {"L35_resident_core_big_int3": 3, "L60_g3_int3": 3}
+TERMINAL = ("succeeded", "failed", "skipped")
+
+
+def run_dir(jid: str) -> Path:
+    return RUNS / f"longq_{jid}_{DATE}"
+
+
+def eval_dir(jid: str) -> Path:
+    return EVALS / f"longq_{jid}_48x128_{DATE}"
+
+
+def initial_state() -> dict:
+    jobs, prev = [], None
+    for jid, arch in JOBS:
+        for kind, suffix in (("train", ""), ("eval", "_eval")):
+            name = jid + suffix
+            deps = [prev] if prev else []
+            if kind == "eval":
+                deps = [jid]
+            jobs.append({"id": name, "dependencies": deps, "kind": kind, "run": jid,
+                         "state": "queued", "attempts": 0})
+            prev = name
+    return {"schema": SCHEMA, "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "owner_rule": "Single CUDA job; no inference displacement; human-promoted long dense studies",
+            "tokens_per_job": STEPS * 131072, "jobs": jobs}
+
+
+def inspect_state(path: Path) -> dict:
+    state = json.loads(path.read_text(encoding="utf-8"))
+    exp = initial_state()
+    if state.get("schema") != SCHEMA or [j["id"] for j in state["jobs"]] != [j["id"] for j in exp["jobs"]]:
+        raise RuntimeError("Queue identity/order changed")
+    for row, base in zip(state["jobs"], exp["jobs"]):
+        if row["kind"] != base["kind"] or row["dependencies"] != base["dependencies"]:
+            raise RuntimeError("Queue dependencies or types changed")
+    return state
+
+
+def lock():
+    # v1's exclusive_lock is bound to v1's Q; replicate against this queue.
+    import contextlib, msvcrt
+
+    @contextlib.contextmanager
+    def cm():
+        with (Q / "worker.lock").open("a+b") as f:
+            f.seek(0, 2)
+            if f.tell() == 0:
+                f.write(b"1"); f.flush()
+            f.seek(0)
+            try:
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise RuntimeError("Another long-queue worker owns the singleton lock") from exc
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    return cm()
+
+
+def admission():
+    if os.name != "nt":
+        raise RuntimeError("Native Windows only")
+    if subprocess.check_output(["git", "-C", str(REPO), "branch", "--show-current"], text=True, timeout=20).strip() != "main":
+        raise RuntimeError("Non-main checkout")
+    for p in (PYTHON, TOKENIZER, V2_ROOT):
+        if not p.exists():
+            raise RuntimeError(f"Missing pinned path {p}")
+    t_free, e_free = shutil.disk_usage(ROOT).free, shutil.disk_usage(CORPUS).free
+    data = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.free,memory.used,utilization.gpu",
+                                    "--format=csv,noheader,nounits"], text=True, timeout=20).strip().splitlines()
+    if len(data) != 1:
+        raise RuntimeError("Expected exactly one CUDA device")
+    gpu_free, gpu_used, util = [int(x) for x in data[0].split(",")]
+    p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                        "Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"],
+                       text=True, capture_output=True, check=True, timeout=35)
+    procs = json.loads(p.stdout) if p.stdout.strip() else []
+    procs = [procs] if isinstance(procs, dict) else procs
+    own = {os.getpid(), os.getppid()}
+    active = []
+    for it in procs:
+        if int(it["ProcessId"]) in own:
+            continue
+        name, cmd = str(it.get("Name") or "").lower(), str(it.get("CommandLine") or "").lower()
+        if name in ("powershell.exe", "cmd.exe", "pwsh.exe"):
+            continue
+        if any(t in cmd + " " + name for t in HEAVY_PROCESSES):
+            active.append({"pid": int(it["ProcessId"]), "name": name})
+    reasons = []
+    if gpu_free < GPU_FREE_MIN:
+        reasons.append(f"GPU free {gpu_free} MiB < {GPU_FREE_MIN}")
+    if util >= 60:
+        reasons.append(f"GPU utilization {util}% >= 60%")
+    if e_free < E_FLOOR:
+        reasons.append("E: below protected 40 GiB floor")
+    if t_free < T_FREE_MIN:
+        reasons.append("T: free < 5 GiB")
+    if active:
+        reasons.append(f"Competing GPU/inference process: {active}")
+    return {"gpu_free_mib": gpu_free, "gpu_used_mib": gpu_used, "gpu_util_pct": util,
+            "e_free_gib": round(e_free / GIB, 2), "t_free_gib": round(t_free / GIB, 2),
+            "active_heavy_processes": active}, reasons
+
+
+def arch_of(jid: str) -> dict:
+    return dict(JOBS)[jid]
+
+
+def command(row: dict) -> list:
+    jid = row["run"]
+    base = [str(PYTHON), "-u"]
+    if row["kind"] == "train":
+        return [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
+                "--data-dir", str(DATA_DIR), "--tokenizer", str(TOKENIZER_DIR),
+                "--v2-corpus-root", str(V2_ROOT), "--locked-eval-audit-root", str(EVALS),
+                "--locked-eval-arm", "refined", "--mix", "general=0.92,reasoning=0.08",
+                "--save-dir", str(run_dir(jid)), "--steps", str(STEPS),
+                "--batch-size", str(BATCH), "--grad-accum", str(ACCUM), "--seq-len", str(SEQ),
+                "--lr", "1e-3", "--warmup", "300", "--min-lr-frac", "0.1", "--qat-start-frac", "0.75",
+                "--arch", json.dumps(arch_of(jid), sort_keys=True),
+                "--log-every", "50", "--val-every", "500", "--val-seqs", "64",
+                "--ckpt-every", "1000", "--keep-ckpts", "4", "--no-persona-eval", "--seed", "1996",
+                "--qat-bits", str(QAT_BITS.get(jid, 4))]
+    cp = run_dir(jid) / "final.pt"
+    if not cp.is_file() or cp.is_symlink():
+        raise RuntimeError("Missing final checkpoint " + str(cp))
+    evaluator = ("eval_english_facts_qat_bits_v1.py" if jid in QAT_BITS else "eval_english_facts_checkpoint_v2.py")
+    return [*base, str(REPO / "experiments/t64_quality" / evaluator),
+            "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
+            "--outdir", str(eval_dir(jid)), "--device", "cuda", "--limit", "48", "--max-new-tokens", "128"]
+
+
+def receipt(row: dict) -> dict:
+    jid = row["run"]
+    if row["kind"] == "train":
+        d = run_dir(jid)
+        final = d / "final.pt"
+        if not final.is_file():
+            raise RuntimeError("Training exited but final.pt missing")
+        last = [json.loads(x) for x in (d / "progress.jsonl").read_text().splitlines() if x.strip()]
+        vals = [x for x in last if "val_nll_general" in x]
+        meta = json.loads((d / "run_meta.json").read_text())
+        if not last or last[-1]["step"] != STEPS or last[-1]["tokens_seen"] != STEPS * 131072:
+            raise RuntimeError("Final progress record is not the complete 1.0B-token schedule")
+        r = {"checkpoint_sha256": sha(final), "path": str(final), "steps": STEPS,
+             "tokens_seen": last[-1]["tokens_seen"], "params_total": meta["params_total"],
+             "final_val": {k: v for k, v in vals[-1].items() if k.startswith("val_nll")},
+             "locked_eval_exclusion": meta.get("locked_eval_exclusion"),
+             "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat()}
+        (d / "receipt.json").write_text(json.dumps(r, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return r
+    p = eval_dir(jid) / "receipt.json"
+    r = json.loads(p.read_text(encoding="utf-8"))
+    if r.get("locked_full_48x128_complete") is not True or r.get("n_prompts") != 48 or r.get("max_new_tokens") != 128:
+        raise RuntimeError("Missing complete locked 48x128 output")
+    return {"eval_receipt_sha256": sha(p), "eval_root": str(eval_dir(jid)),
+            "checkpoint_sha256": sha(run_dir(jid) / "final.pt")}
+
+
+def now():
+    return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+def tick(dry_run: bool = False) -> int:
+    path = Q / "state.json"
+    if not path.is_file():
+        raise RuntimeError("Queue not initialized; use --initialize")
+    with lock():
+        state = inspect_state(path)
+        by_id = {r["id"]: r for r in state["jobs"]}
+        resume = [r for r in state["jobs"] if r["state"] == "running"]
+        if len(resume) > 1:
+            print("HALTED: multiple running jobs"); return 3
+        job = None
+        if resume:
+            job = resume[0]  # we own the lock, so its worker is gone: interrupted
+        else:
+            for r in state["jobs"]:
+                if r["state"] != "queued":
+                    continue
+                dep = [by_id[d]["state"] for d in r["dependencies"]]
+                if r["kind"] == "eval" and any(s in ("failed", "skipped") for s in dep):
+                    r["state"] = "skipped"; atomic_write(path, state); continue
+                if all(s == "succeeded" or (r["kind"] == "train" and s in TERMINAL) for s in dep):
+                    job = r; break
+        if job is None:
+            print("NO ELIGIBLE JOB"); return 0
+        try:
+            resources, blockers = admission()
+        except Exception as exc:
+            print(f"ADMISSION UNAVAILABLE: {exc}"); return 2
+        if blockers:
+            print(json.dumps({"admitted": False, "job": job["id"], "blockers": blockers, "resources": resources}))
+            return 2
+        if job["attempts"] >= MAX_ATTEMPTS:
+            job["state"] = "failed"; job["failure"] = "attempt limit"; atomic_write(path, state); return 4
+        argv = command(job)
+        fresh = job["attempts"] == 0
+        if fresh and job["kind"] == "train" and run_dir(job["run"]).exists():
+            raise RuntimeError("Refusing to overwrite existing run dir " + str(run_dir(job["run"])))
+        print(json.dumps({"candidate": job["id"], "admitted": True, "resume": not fresh,
+                          "command": argv, "resources": resources}), flush=True)
+        if dry_run:
+            return 0
+        job["state"] = "running"; job["attempts"] += 1
+        job.setdefault("started_utc", now()); job["last_start_utc"] = now()
+        job["admission_resources"] = resources
+        atomic_write(path, state)
+        os.environ.update(OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", TOKENIZERS_PARALLELISM="false", PYTHONPATH=str(REPO))
+        (Q / "logs").mkdir(exist_ok=True)
+        with (Q / "logs" / f"{job['id']}.log").open("a", encoding="utf-8") as log:
+            res = subprocess.run(argv, cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
+        job["exit_code"] = res.returncode
+        job["completed_utc"] = now()
+        try:
+            if res.returncode:
+                raise RuntimeError(f"Child exit code {res.returncode}")
+            job["receipt"] = receipt(job)
+            job["state"] = "succeeded"
+            print("SUCCEEDED", job["id"], json.dumps(job["receipt"]))
+        except Exception as exc:
+            # Non-clean exit may be an interruption: leave as running for auto-resume
+            # unless attempts are exhausted; eval jobs create-only dirs so never resume.
+            job["failure"] = repr(exc)
+            job["state"] = "failed"
+            if job["kind"] == "train" and res.returncode and job["attempts"] < MAX_ATTEMPTS and (run_dir(job["run"]) / "latest.pt").is_file():
+                job["state"] = "running"
+            print("FAILED/RETRY" if job["state"] == "running" else "FAILED", job["id"], repr(exc))
+        atomic_write(path, state)
+        return 0 if job["state"] == "succeeded" else 4
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    g = ap.add_mutually_exclusive_group(required=True)
+    for f in ("initialize", "status", "tick", "dry-run"):
+        g.add_argument("--" + f, action="store_true")
+    a = ap.parse_args()
+    if sys.platform != "win32":
+        raise RuntimeError("Native WRX80 Windows required")
+    if a.initialize:
+        Q.mkdir(parents=True, exist_ok=True); (Q / "logs").mkdir(exist_ok=True)
+        if (Q / "state.json").exists():
+            raise FileExistsError("Queue already registered: use --status")
+        atomic_write(Q / "state.json", initial_state())
+        print(json.dumps({"initialized": True, "jobs": len(initial_state()["jobs"])})); return
+    if a.status:
+        s = inspect_state(Q / "state.json")
+        print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1)); return
+    raise SystemExit(tick(dry_run=a.dry_run))
+
+
+if __name__ == "__main__":
+    main()
