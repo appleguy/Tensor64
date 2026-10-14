@@ -22,7 +22,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 
 - 2026-10-14: Sonnet worker took the RSP **scale-epilogue** half of Sol sub-goal 3 (note → 2026-10-14_rsp_scale_epilogue_physical_v1.md). RSP attention remains for Sol/Gemini if dispatched — do not duplicate.
 
-- 2026-10-14 ~21:30Z: owner reset N64; Sol3 ROM resident_block_rsp_v2 build4 CRASHED (FPE, main.c:62, linear_rsp) — evidence sol3_resident_rsp_v2_20261014/run4_postreset_capture. Sol out of usage; e2e-decoder Sonnet worker owns the fix + physical rerun, then the first end-to-end trained-L30 decoder on N64 (note → 2026-10-14_e2e_decoder_L30_v1.md). Gemini owns Engram on-device (owner confirmed).
+- 2026-10-14 ~21:30Z: owner reset N64; CORRECTION: the FPE crash captured in sol3_resident_rsp_v2_20261014/run4_postreset_capture is from **Gemini's engram_microbench ROM** (gp/META rom_build_id t64rom1:engram01; engram_reference.c:188 engram_dequantize_row fp16→fp32 scale mul.s, likely denormal/invalid scale → Unimplemented Op); Gemini's upload had replaced the staged Sol3 ROM, so Sol3 never ran. e2e worker is running Sol3 build4 unchanged. Sol out of usage; e2e-decoder Sonnet worker owns the fix + physical rerun, then the first end-to-end trained-L30 decoder on N64 (note → 2026-10-14_e2e_decoder_L30_v1.md). Gemini owns Engram on-device (owner confirmed).
 
 ## On resume
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
