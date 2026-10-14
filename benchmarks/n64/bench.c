@@ -3264,7 +3264,7 @@ int main(void)
     debugf("T64BENCH,EPILOGUE_B1_TEST_DONE,%d\n", epi_ok);
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_RESEARCH
     t64_hwtelemetry_show_status("PI hardware research", 0, 0);
     bool pi_research_ok = t64_pi_research_run(memory_expanded);
@@ -3289,7 +3289,7 @@ int main(void)
     t64_hwtelemetry_logf("T64BENCH,CODESIGN_PROBES_DONE,%d\n", codesign_ok);
     debugf("T64BENCH,DONE\n");
     t64_hwtelemetry_flush(codesign_ok);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_GROUPED_STREAM_PROBE
     t64_hwtelemetry_show_status("Grouped G3 ROM staging",0,0);
 #if T64_GROUPED_I4_PI
@@ -3525,7 +3525,7 @@ int main(void)
     if (!input_slots || !output_slots || !matrix_slots) {
         debugf("T64BENCH,ERROR,allocation_failed\n");
         t64_hwtelemetry_flush(false);
-        for (;;) wait_ms(1000);
+        t64_terminal_idle_loop();
     }
     for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
         initial_vectors[i] = ((int32_t)(i % 19u) - 9) * 0.0625f;
@@ -3548,37 +3548,37 @@ int main(void)
     debugf("T64BENCH,HARDWARE_TELEMETRY_DONE,%d\n", telemetry_ok);
     debugf(telemetry_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(telemetry_ok);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_FALCON_DECODER
     bool falcon_ok = benchmark_falcon_decoder();
     debugf("T64BENCH,FALCON_DECODER_DONE,%d\n", falcon_ok);
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_SMOL_DECODER
     bool smol_ok = benchmark_smol_decoder();
     debugf("T64BENCH,SMOL_DECODER_DONE,%d\n", smol_ok);
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_SMOL_BLOCK_PROBE
     bool block_ok = benchmark_smol_block_probe();
     debugf("T64BENCH,SMOL_BLOCK_PROBE_DONE,%d\n", block_ok);
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_SMOL_LAYER_PROBE
     bool layer_ok = benchmark_smol_layer_probe();
     debugf("T64BENCH,SMOL_LAYER_PROBE_DONE,%d\n", layer_ok);
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #elif T64_MODEL_SMOL_STREAM_PROBE
     bool stream_ok = benchmark_smol_rom_stream();
     debugf("T64BENCH,SMOL_ROM_STREAM_DONE,%d\n", stream_ok);
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #else
     if (T64_MODEL_TRACE_ONLY || T64_MODEL_INTERACTIVE_UI) {
 #if T64_MODEL_INTERACTIVE_UI
@@ -3591,7 +3591,7 @@ int main(void)
         matrix_slots = malloc_uncached(sizeof(vec_mtx_t));
         if (!input_slots || !output_slots || !matrix_slots) {
             debugf("T64BENCH,ERROR,allocation_failed\n");
-            for (;;) wait_ms(1000);
+            t64_terminal_idle_loop();
         }
 
         for (uint32_t i = 0; i < RSP_VECTORS * 4u; ++i)
@@ -3633,11 +3633,11 @@ int main(void)
     console_clear();
     printf("Model pack failed to load.\nCheck the Ares debug log.\n");
     console_render();
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #else
     debugf("T64BENCH,DONE\n");
     fflush(stderr);
-    for (;;) wait_ms(1000);
+    t64_terminal_idle_loop();
 #endif
 #endif
 }

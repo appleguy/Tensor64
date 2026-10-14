@@ -75,7 +75,7 @@ static void log_stats(const char *name, uint32_t bytes, const t64_sd_stats_t *st
 bool t64_engram_microbench_run(bool expansion_pak)
 {
     t64_hwtelemetry_logf(
-        "META,schema=23,kind=engram_microbench,ticks_per_second=%" PRIu32
+        "META,schema=24,kind=engram_microbench,ticks_per_second=%" PRIu32
         ",expansion_pak=%d,trials=%u,row_bytes=%u,total_rows=%u,useful_bytes=%u\n",
         UINT32_C(46875000), expansion_pak ? 1 : 0, ENGRAM_NUM_TRIALS,
         ENGRAM_ROW_BYTES, ENGRAM_TOTAL_ROWS, ENGRAM_TOTAL_BYTES

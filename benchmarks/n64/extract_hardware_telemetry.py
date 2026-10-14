@@ -369,7 +369,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23):
+                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -1813,6 +1813,47 @@ def parse_payload(payload: bytes, marker: int):
                         raise ValueError("schema-22 SD percentile ordering invalid")
                 if not expected <= observed:
                     raise ValueError(f"schema-22 missing SD profiles: {sorted(expected-observed)}")
+        elif schema == 24:
+            required = {("engram_microbench", "completed_successfully")}
+            missing = sorted(required - statuses)
+            if missing:
+                raise ValueError(f"complete schema-24 capture lacks passing status: {missing}")
+            if ("ENGRAM_MICROBENCH_DONE", "1") not in bench_events:
+                raise ValueError("complete schema-24 capture lacks T64BENCH,ENGRAM_MICROBENCH_DONE,1")
+            expected = {
+                "R4300_HASH_8HEADS",
+                "PI_FETCH_UNCOALESCED_8X66B",
+                "PI_FETCH_COALESCED_528B",
+                "RSP_WORKLOAD_SOLO",
+                "OVERLAPPED_PI_RSP",
+                "ENGRAM_E2E_STEP",
+            }
+            observed = set()
+            for line_number, row in enumerate(rows, start=1):
+                if not row.startswith("T64BENCH,ENGRAM_STAT,"):
+                    continue
+                attrs = _cost_row_attributes(row.split(",")[2:], line_number)
+                name = attrs.get("test")
+                if not name or name in observed:
+                    raise ValueError(f"schema-24 duplicate/unnamed engram profile: {name}")
+                observed.add(name)
+                try:
+                    count = int(attrs["trials"])
+                    success = int(attrs["successes"])
+                    failure = int(attrs["failures"])
+                    bounds = [int(attrs[k]) for k in (
+                        "min_ticks", "med_ticks", "p90_ticks",
+                        "p95_ticks", "p99_ticks", "max_ticks")]
+                except (ValueError, KeyError) as exc:
+                    raise ValueError("schema-24 invalid engram statistics") from exc
+                if count < 50 or success != count or failure != 0:
+                    raise ValueError(f"schema-24 incomplete or failed engram test {name}")
+                if bounds[0] <= 0 or bounds != sorted(bounds):
+                    raise ValueError(f"schema-24 percentile ordering invalid for {name}")
+            if not expected <= observed:
+                raise ValueError(f"schema-24 missing engram profiles: {sorted(expected - observed)}")
+            if not any(row.startswith("T64BENCH,ENGRAM_OVERLAP_ANALYSIS,") for row in rows):
+                raise ValueError("schema-24 missing engram overlap analysis")
         elif schema == 19:
             required = {("count_calibration_control", "ready")}
             missing = sorted(required - statuses)

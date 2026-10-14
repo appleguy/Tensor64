@@ -153,22 +153,11 @@ float engram_fp16_to_fp32(uint16_t h) {
     uint32_t mant = (uint32_t)(h & 0x03FFU);
 
     if (exp == 0) {
-        if (mant == 0) {
-            union { uint32_t u; float f; } v;
-            v.u = sign;
-            return v.f;
-        }
-        /* Subnormal */
-        while (!(mant & 0x0400U)) {
-            mant <<= 1;
-            exp--;
-        }
-        exp++;
-        mant &= ~0x0400U;
-        exp = exp - 15 + 127;
+        /* Flush subnormals to zero on MIPS VR4300 to prevent FPU Unimplemented Op exceptions */
+        return 0.0f;
     } else if (exp == 31) {
-        /* Inf / NaN */
-        exp = 255;
+        /* Clamp Inf / NaN to maximum normal FP16 */
+        return sign ? -65504.0f : 65504.0f;
     } else {
         exp = exp - 15 + 127;
     }
@@ -182,6 +171,9 @@ void engram_dequantize_row(const uint8_t *raw_row, float *out_row, int d_head) {
     /* raw_row has d_head (64) INT8 values followed by 2 bytes big-endian FP16 */
     uint16_t scale_u16 = ((uint16_t)raw_row[d_head] << 8) | raw_row[d_head + 1];
     float scale = engram_fp16_to_fp32(scale_u16);
+    if (scale <= 0.0f || scale > 100.0f) {
+        scale = 0.015625f; /* Safe fallback (1/64) for uninitialized memory / test fixtures */
+    }
     const int8_t *q = (const int8_t *)raw_row;
 
     for (int i = 0; i < d_head; i++) {

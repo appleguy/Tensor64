@@ -67,7 +67,7 @@ def wait_for_guest(proc, timeout, log):
         pending += text
         while "\n" in pending:
             line, pending = pending.split("\n", 1)
-            if "T64BENCH,SAVE_DMA_COMPLETE," in line:
+            if "T64BENCH,SAVE_DMA_COMPLETE,DONE" in line:
                 terminal = line.strip()
                 break
         if terminal is not None:
@@ -85,7 +85,7 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
         row = row.strip()
         if not row:
             continue
-        if row.startswith("META,schema=23,kind=engram_microbench"):
+        if row.startswith("META,schema=24,kind=engram_microbench"):
             schema_ok = True
         elif row.startswith("T64BENCH,ENGRAM_STAT,"):
             parts = dict(part.split("=", 1) for part in row.split(",")[2:])
@@ -123,7 +123,7 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
     }
     missing = required_tests - set(tests_found.keys())
     if not schema_ok:
-        raise ValueError("Telemetry missing schema=23 kind=engram_microbench")
+        raise ValueError("Telemetry missing schema=24 kind=engram_microbench")
     if missing:
         raise ValueError(f"Telemetry missing required tests: {missing}")
 
@@ -207,10 +207,12 @@ def main():
             str(save_path),
             "--allow-partial",
             "-o",
-            str(telemetry_path)
+            str(telemetry_path),
         ]
-        cp_ex = subprocess.run(ex_cmd, capture_output=True, text=True, check=True)
+        cp_ex = subprocess.run(ex_cmd, capture_output=True, text=True)
         (capture_dir / "extractor.log").write_text(cp_ex.stdout + cp_ex.stderr)
+        if cp_ex.returncode != 0:
+            raise RuntimeError(f"Telemetry extraction failed: {cp_ex.stderr}")
 
         telemetry_text = telemetry_path.read_text()
         report = parse_and_verify_telemetry(telemetry_text)
