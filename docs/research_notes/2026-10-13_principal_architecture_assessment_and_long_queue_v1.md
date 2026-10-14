@@ -1,0 +1,59 @@
+# Principal architecture assessment and long dense queue (2026-10-13)
+
+Labels: **MEAS-PHYS** physical N64 measurement; **MEAS-TRAIN** reproducible WRX80 training/eval; **ANALYTIC** calculation; **HYP** unvalidated hypothesis.
+
+## Owner directives folded in
+- Foundation model is English/facts/reasoning only: no code, no authored persona data.
+- Hot KV target is now **128 tokens** (reduced from 256); longer context goes through external memory.
+- WRX80 RTX 4090 must stay busy with properly sized (≥0.5–1B token) gated experiments; 48-step canaries are machinery checks only.
+- CPU training only where it adds throughput.
+- **Planning PI rate is 13.99 MB/s** (owner: achieved on real hardware with aggressive PI timing); 11.98 MB/s is the latest accepted G3 ROM rate. Budgets at 13.99: 14.0 MB/token @1.0 tok/s, 9.3 MB @1.5, 7.0 MB @2.0. Reproduce the 13.99 configuration in the production decoder path.
+- **Be aggressive on memory targets**: prefer squeezing via extra quantization (INT3 / mixed per-layer precision, quantized KV) over shrinking the model; validate quality cost with QAT + export parity.
+
+## Verified facts
+- PI sustained 11.98 MB/s; RSP/PI concurrent/serial 0.894 only with `rspq_flush()` (MEAS-PHYS, trained-G3 ROM `bdc9e46a…`).
+- G3 trained INT4 groups 8,454,144 B; high-water with one group + 256-token KV ≈7.78 MB, ≈0.33 MB headroom (MEAS-PHYS partial; not a full decoder).
+- G11 trains at ~111–124k tok/s on the 4090 (bf16, no compile, 8k tok/step underfills GPU at 2.5 GB) (MEAS-TRAIN, run `overnight_streamed_group_sections_20261012_v4`).
+- 48-step canaries (393K tokens, ≈0.03% of the 1.22B refined corpus) emit 79–86% repeated 3-grams; the historical 655M-token G11 emits fluent low-repetition English with wrong facts (MEAS-TRAIN).
+
+## PI 13.99 MB/s reproduction pathway
+- 13.99 MB/s (MEAS-PHYS, isolated DMA benchmark 2026-10-11, SC64A9NQ69): PI DOM1 LAT=5 **PWD=5** PGS=15 RLS=1, 64 KiB DMA chunks (docs/transcripts/2026-10-11-hil-codesign/TRANSCRIPT.md ~L1913–1930).
+- 11.98 MB/s trained-G3 ROM: LAT=5 **PWD=7** PGS=15 RLS=1. PWD 7→5 = 10→8 cycles/word, matches the 16% gap. No CRC/corruption incident recorded at PWD=5; the revert was conservatism.
+- Reproduction: build-time PWD option (default 7) in the decoder ROM (`benchmarks/n64/t64_q1_decoder.c`), create-only PWD=5 variant of the trained-G3 ROM, run under the SC64 exclusive lock, strict SRAM verifier (CRC, ROM identity, INT4 correctness during PI). Any CRC/correctness failure rejects PWD=5. **Physical run awaiting owner approval.**
+
+## Conclusions
+1. **The dominant failure is undertraining, not architecture or tokenizer.** All recent architecture comparisons were made on effectively untrained models and carry no information about mature quality. 1B tokens costs ≈2.5 h on the 4090.
+2. **G3 per-token bytes were understated.** The 8.45 MB figure excludes the tied 8192×512 head (2.11 MB INT4). It cannot also be resident at 0.33 MB headroom, so G3 needs ≈10.5 MB/token → ≈0.88 s PI-only (ANALYTIC at measured rate). A rank-128 factorized head is 0.56 MB.
+3. **A fully resident core is feasible (ANALYTIC).** d512/FFN1024 layer ≈1.11 MB INT4; 3 physical layers ≈3.3 MB + 0.56 MB factorized head fits in place of the G3 group buffer, making PI ≈0 and the decoder compute-bound. (A worker estimate of 3.05 MB/layer at FFN1792 was a 2× arithmetic error; correct ≈1.70 MB.)
+4. **The largest unmeasured quantity is RSP/CPU compute per token** (G3 ≈54M MAC/token ANALYTIC). Until measured, no tok/s claim is possible for any candidate.
+5. CPU training on the 5955WX is ~100× slower than the 4090; use CPU for tokenizer/data studies and eval, not model training.
+
+## Trainer defects found (train_t64cs.py / matched trainer)
+- HIGH: `--v2-corpus-root` path lacked the 9-document locked-eval exclusion → leakage risk.
+- HIGH: matched trainer hard-blocks any stage beyond canary48 at 8,192 tok/step.
+- MED: forced persona eval per checkpoint; matched trainer applies weight decay to norms/embeddings; no checkpoint retention; GPU underfilled.
+
+## Architecture frontier (ranked)
+| # | Candidate | Streamed B/token | PI s/token | Status |
+|---|---|---|---|---|
+| 1 | G3/G11 dense, fully trained, factorized head | 8.4–10.2 MB | 0.75–0.90 | near-term; ≤~1 tok/s ceiling |
+| 2 | Resident core 1×3 phys ×4 loops, d512, FFN1024, factorized head | ~0.6 MB | ~0.05 | N64-native; compute-bound; quality risk (HYP) |
+| 3 | Resident attention + streamed FFN/experts from SC64 SDRAM, overlapped | 4–8 MB | 0.35–0.70 | highest upside; after 1–2 |
+| 4 | MoE32 E128/E256 | — | — | hold until a trained dense baseline exists |
+| 5 | Engram | — | — | deprioritized (prior causal ablation negative) |
+
+## Long queue (owner-promoted 2026-10-13)
+Refined corpus, exclusion-aware, 1.0B tokens each, 131,072 tok/step, seq 256, QAT final 25%, locked 48×128 eval after each.
+- L10 G11 — undertraining go/no-go.
+- L20 G3 — physically staged architecture.
+- L30 resident core — quality cost of RDRAM residency.
+- L40 12 unique layers — compute-matched no-recurrence control.
+- L50 G11 one pass — half-compute control.
+
+**Go criteria (48×128, real decoded text first):** ≥70% coherent English answers, mean repeated-3-gram <20%; factual correctness reviewed per item.
+
+## Next increments
+1. SFT v5 on the best L-base; factorized-head ablation; staged QAT with INT4 export parity.
+2. Measure RSP INT4 GEMV + attention compute per token on hardware (needs SC64 lock).
+3. CPU tokenizer study: 4K/6K/8K/12K BPE compression on the refined corpus, with head-cost tradeoff.
+4. Synthetic simple-English factual data from local Qwen on the Mac Pro while WRX80 trains (one large model per host).

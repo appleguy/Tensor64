@@ -1,0 +1,16 @@
+# Principal architect cursor (live; overwrite in place)
+
+Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`.
+
+## State (2026-10-13)
+- WRX80 long queue LIVE (commits c4a9339/884091e/55c4a63; L10 started ~22:30 local 2026-10-13, 131072 tok/step = 64x accum8 x256, smoke ~162k tok/s; full queue ~13-15 h; params L10 24.65M, L20 20.98M, L30 10.89M, L35 14.43M INT3, L40 45.11M, L50 24.65M, L60 20.98M INT3; INT3 has no export path yet): runner `experiments/t64_quality/queue_english_facts_long_wrx80_v2.py`, state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json`, scheduled task "Tensor64 English Long CUDA Queue". Jobs L10 g11, L20 g3, L30 resident_core, L35 resident_core_big (INT3), L40 unique12, L50 g11_noloop, L60 g3_int3; 1.0B tokens each, locked 48×128 eval after each; runs `T:\z-scratch\t64q1\runs\longq_*_20261013`.
+- Pending worker reports (scratchpad): queue build, tokenizer CPU study (`T:\z-scratch\t64q1\tokenizer_study_20261013`), PI 13.99 MB/s reproduction pathway.
+- PI 13.99 pathway found (PWD 7→5; see decision note). Physical PWD=5 rerun of trained-G3 ROM was blocked by the permission classifier — needs explicit owner approval; do not retry without it.
+- Owner directives: planning PI 13.99 MB/s; hot KV 128; aggressive quantization over shrinking; English-only, no code/persona.
+
+## On resume
+0. If `docs/research_notes/2026-10-13_sol_red_team_and_compute_model_v1.md` exists (or a `SOL_DONE` line is in this file), read its summary section, fold verified points into the decision note, then mark it "integrated" here.
+1. `ssh WRX80`: check GPU utilization + long-queue state. If the queue is not running/registered, finish the runner (see note) — never duplicate GPU jobs.
+2. For finished L-jobs: read real 48×128 generations first, then metrics; verify checkpoint SHA; update the frontier table in the decision note.
+3. If the queue would drain within ~6 h, append the next ranked jobs (SFT v5 on best base, factorized head, INT3/mixed QAT, MoE at matched active bytes).
+4. Commit notes and code on main after `./scripts/check_upstream_main_only.sh`, staging only own files.
