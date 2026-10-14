@@ -94,6 +94,9 @@ class T64CSConfig:
     # physical blocks is 18 effective steps, but only 4 unique core blocks.
     # The legacy None path produces bit-identical weights/indices/outputs.
     loops_per_group: Optional[Tuple[int, ...]] = None
+    # Factorized output head: logits = (x @ head_a[d, r]) @ head_b[r, V], untied from the embedding.
+    # None (default) keeps the tied-embedding head and a byte-identical state_dict/forward.
+    head_rank: Optional[int] = None
 
     @property
     def group_loop_counts(self) -> Tuple[int, ...]:
@@ -319,6 +322,11 @@ class T64CSHybrid(nn.Module):
         self.engram = HashedEngram(cfg) if cfg.use_engram else None
         self.loop_gate = nn.Parameter(torch.zeros(sum(cfg.group_loop_counts))) if cfg.loop_inject else None
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
+        if cfg.head_rank is not None:
+            if not isinstance(cfg.head_rank, int) or isinstance(cfg.head_rank, bool) or cfg.head_rank < 1:
+                raise ValueError("head_rank must be a positive int or None")
+            self.head_a = nn.Parameter(torch.empty(cfg.d_model, cfg.head_rank))
+            self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
         self.qat_enabled = False
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
         self.last_stats: Dict[str, float] = {}
@@ -429,7 +437,15 @@ class T64CSHybrid(nn.Module):
             group_gate_base += group_counts[g]
 
         x = self.final_norm(x)
-        logits = F.linear(x, emb_w)
+        if cfg.head_rank is None:
+            logits = F.linear(x, emb_w)
+        else:
+            # Tiles are taken in deployed (out, in) orientation: A^T is (r, d), B^T is (V, r).
+            ha, hb = self.head_a, self.head_b
+            if qat:
+                ha = fake_quantize_tile_int4(ha.t()).t()
+                hb = fake_quantize_tile_int4(hb.t()).t()
+            logits = F.linear(F.linear(x, ha.t()), hb.t())
 
         self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}
         if cfg.use_moe:
@@ -483,7 +499,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     expert_bytes = _int4_bytes(expert)
     routed_steps = (steps if cfg.route_mode == "per_step" else G * P) if cfg.use_moe else 0
     loads_per_token = routed_steps * cfg.top_k
-    head_bytes = _int4_bytes(embed)
+    head_bytes = _int4_bytes(embed) if cfg.head_rank is None else _int4_bytes(cfg.head_rank * (d + cfg.vocab_size))
     core_stream = 0 if cfg.core_resident else G * _int4_bytes(group_core)
     streamed = loads_per_token * expert_bytes + head_bytes + core_stream
     kv_layers = G * P if cfg.kv_share_loops else steps
@@ -492,7 +508,8 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     budget_bytes = PI_BYTES_PER_SEC / target_tok_s
 
     kv_proj_steps = kv_layers
-    macs = (embed + eng_proj + steps * (attn_q_o + shared + (cfg.top_k * expert if cfg.use_moe else 0))
+    head_macs = embed if cfg.head_rank is None else cfg.head_rank * (d + cfg.vocab_size)
+    macs = (head_macs + eng_proj + steps * (attn_q_o + shared + (cfg.top_k * expert if cfg.use_moe else 0))
             + kv_proj_steps * attn_kv + steps * 2 * cfg.n_heads * cfg.head_dim * ctx)
     pi_ms = 1000.0 * streamed / PI_BYTES_PER_SEC_PIPELINE
     rsp_ms = 1000.0 * macs * RSP_TICKS_PER_MAC_INT4 / COUNT_HZ
@@ -502,6 +519,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
         "config": asdict(cfg),
         "params": {
             "embedding_tied_head": embed,
+            "factorized_head": 0 if cfg.head_rank is None else cfg.head_rank * (d + cfg.vocab_size),
             "resident_core": resident_core,
             "per_expert": expert,
             "expert_pool_total": n_pool * expert,

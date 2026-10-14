@@ -66,6 +66,9 @@ JOBS = [
 ]
 QAT_BITS = {"L35_resident_core_big_int3": 3, "L60_g3_int3": 3}
 TERMINAL = ("succeeded", "failed", "skipped")
+APPENDED = Q / "appended_jobs.json"   # sidecar written by --append-jobs; merged into state by the next tick
+EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
+EXTRA_QAT_BITS: dict = {}
 
 
 def run_dir(jid: str) -> Path:
@@ -95,9 +98,20 @@ def initial_state() -> dict:
 def inspect_state(path: Path) -> dict:
     state = json.loads(path.read_text(encoding="utf-8"))
     exp = initial_state()
-    if state.get("schema") != SCHEMA or [j["id"] for j in state["jobs"]] != [j["id"] for j in exp["jobs"]]:
+    n = len(exp["jobs"])
+    if state.get("schema") != SCHEMA or [j["id"] for j in state["jobs"][:n]] != [j["id"] for j in exp["jobs"]]:
         raise RuntimeError("Queue identity/order changed")
-    for row, base in zip(state["jobs"], exp["jobs"]):
+    ext = {"jobs": [dict(j) for j in exp["jobs"]], "appended": {}}
+    for jid, ent in state.get("appended", {}).items():
+        append_rows(ext, dict(ent, id=jid))
+    ext_ids = [j["id"] for j in ext["jobs"][n:]]
+    if [j["id"] for j in state["jobs"][n:]] != ext_ids:
+        raise RuntimeError("Appended jobs do not match their recorded entries")
+    for row, base in zip(state["jobs"][n:], ext["jobs"][n:]):
+        if row["kind"] != base["kind"] or row["dependencies"] != base["dependencies"]:
+            raise RuntimeError("Appended job dependencies or types changed")
+    register_appended(state)
+    for row, base in zip(state["jobs"][:n], exp["jobs"]):
         if row["kind"] != base["kind"] or row["dependencies"] != base["dependencies"]:
             raise RuntimeError("Queue dependencies or types changed")
     return state
@@ -172,7 +186,82 @@ def admission():
 
 
 def arch_of(jid: str) -> dict:
-    return dict(JOBS)[jid]
+    return EXTRA_ARCH[jid] if jid in EXTRA_ARCH else dict(JOBS)[jid]
+
+
+def qat_bits_of(jid: str) -> int:
+    return EXTRA_QAT_BITS.get(jid, QAT_BITS.get(jid, 4))
+
+
+def register_appended(state: dict) -> None:
+    for jid, ent in state.get("appended", {}).items():
+        EXTRA_ARCH[jid] = ent["arch"]
+        if "qat_bits" in ent:
+            EXTRA_QAT_BITS[jid] = ent["qat_bits"]
+
+
+def validate_append_entry(ent: dict, taken: set) -> None:
+    if not isinstance(ent, dict) or not isinstance(ent.get("id"), str) or not ent["id"].replace("_", "").isalnum():
+        raise ValueError("each appended job needs an alphanumeric/underscore id")
+    if ent["id"] in taken or ent["id"] + "_eval" in taken:
+        raise ValueError("job id already exists: " + ent["id"])
+    if not isinstance(ent.get("arch"), dict):
+        raise ValueError("arch must be an object")
+    if ent.get("qat_bits", 4) not in (3, 4):
+        raise ValueError("qat_bits must be 3 or 4")
+    if "blocked" in ent and not (isinstance(ent["blocked"], str) and ent["blocked"].startswith("blocked_")):
+        raise ValueError("blocked must be a state string starting with blocked_")
+    extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description"}
+    if extra:
+        raise ValueError("unknown keys: " + ",".join(sorted(extra)))
+
+
+def append_rows(state: dict, ent: dict) -> None:
+    """Add job rows for one appended entry (chained after the current last row). Mutates state."""
+    prev = state["jobs"][-1]["id"] if state["jobs"] else None
+    jid = ent["id"]
+    state.setdefault("appended", {})[jid] = {k: v for k, v in ent.items() if k != "id"}
+    if "blocked" in ent:  # placeholder: never eligible (tick only runs state == "queued")
+        state["jobs"].append({"id": jid, "dependencies": [prev] if prev else [], "kind": "train", "run": jid,
+                              "state": ent["blocked"], "attempts": 0, "note": ent.get("description", "")})
+        return
+    state["jobs"].append({"id": jid, "dependencies": [prev] if prev else [], "kind": "train", "run": jid,
+                          "state": "queued", "attempts": 0})
+    state["jobs"].append({"id": jid + "_eval", "dependencies": [jid], "kind": "eval", "run": jid,
+                          "state": "queued", "attempts": 0})
+
+
+def merge_appended(state: dict) -> bool:
+    """Merge sidecar entries not yet in state. Returns True if state changed."""
+    if not APPENDED.is_file():
+        return False
+    side = json.loads(APPENDED.read_text(encoding="utf-8"))
+    changed = False
+    for ent in side["jobs"]:
+        if ent["id"] in state.get("appended", {}):
+            continue
+        validate_append_entry(ent, {r["id"] for r in state["jobs"]})
+        append_rows(state, ent)
+        changed = True
+    return changed
+
+
+def append_jobs(path: Path) -> dict:
+    """Atomically record new jobs in the sidecar only. Never opens state.json or the worker lock,
+    so it is safe while a job (or the running worker's end-of-job state write) is in flight."""
+    new = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(new, dict):
+        new = new.get("jobs", [])
+    state = json.loads((Q / "state.json").read_text(encoding="utf-8"))
+    taken = {r["id"] for r in state["jobs"]}
+    side = json.loads(APPENDED.read_text(encoding="utf-8")) if APPENDED.is_file() else {"jobs": []}
+    taken |= {e["id"] for e in side["jobs"]} | {e["id"] + "_eval" for e in side["jobs"]}
+    for ent in new:
+        validate_append_entry(ent, taken)
+        taken |= {ent["id"], ent["id"] + "_eval"}
+        side["jobs"].append(ent)
+    atomic_write(APPENDED, side)
+    return {"appended": [e["id"] for e in new], "total_sidecar": len(side["jobs"])}
 
 
 def command(row: dict) -> list:
@@ -189,11 +278,11 @@ def command(row: dict) -> list:
                 "--arch", json.dumps(arch_of(jid), sort_keys=True),
                 "--log-every", "50", "--val-every", "500", "--val-seqs", "64",
                 "--ckpt-every", "1000", "--keep-ckpts", "4", "--no-persona-eval", "--seed", "1996",
-                "--qat-bits", str(QAT_BITS.get(jid, 4))]
+                "--qat-bits", str(qat_bits_of(jid))]
     cp = run_dir(jid) / "final.pt"
     if not cp.is_file() or cp.is_symlink():
         raise RuntimeError("Missing final checkpoint " + str(cp))
-    evaluator = ("eval_english_facts_qat_bits_v1.py" if jid in QAT_BITS else "eval_english_facts_checkpoint_v2.py")
+    evaluator = ("eval_english_facts_qat_bits_v1.py" if qat_bits_of(jid) != 4 else "eval_english_facts_checkpoint_v2.py")
     return [*base, str(REPO / "experiments/t64_quality" / evaluator),
             "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
             "--outdir", str(eval_dir(jid)), "--device", "cuda", "--limit", "48", "--max-new-tokens", "128"]
@@ -236,6 +325,9 @@ def tick(dry_run: bool = False) -> int:
         raise RuntimeError("Queue not initialized; use --initialize")
     with lock():
         state = inspect_state(path)
+        if merge_appended(state):
+            atomic_write(path, state)
+            state = inspect_state(path)
         by_id = {r["id"]: r for r in state["jobs"]}
         resume = [r for r in state["jobs"] if r["state"] == "running"]
         if len(resume) > 1:
@@ -304,7 +396,12 @@ def main():
     g = ap.add_mutually_exclusive_group(required=True)
     for f in ("initialize", "status", "tick", "dry-run"):
         g.add_argument("--" + f, action="store_true")
+    g.add_argument("--append-jobs", type=Path, metavar="JSON",
+                   help="append new queued jobs (list of {id, arch, [qat_bits], [blocked], [description]}); "
+                        "writes only appended_jobs.json atomically, safe while a job runs")
     a = ap.parse_args()
+    if a.append_jobs:
+        print(json.dumps(append_jobs(a.append_jobs))); return
     if sys.platform != "win32":
         raise RuntimeError("Native WRX80 Windows required")
     if a.initialize:
@@ -315,6 +412,7 @@ def main():
         print(json.dumps({"initialized": True, "jobs": len(initial_state()["jobs"])})); return
     if a.status:
         s = inspect_state(Q / "state.json")
+        merge_appended(s)  # in-memory view only; the next tick persists it
         print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1)); return
     raise SystemExit(tick(dry_run=a.dry_run))
 

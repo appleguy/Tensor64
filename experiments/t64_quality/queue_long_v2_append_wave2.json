@@ -1,0 +1,46 @@
+[
+ {
+  "arch": {
+   "core_resident": false,
+   "d_model": 512,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 3,
+   "n_groups": 2,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "shared_ffn_hidden": 2304,
+   "use_engram": false,
+   "use_moe": false
+  },
+  "description": "L20 config + factorized rank-128 head (head_rank=128), QAT int4",
+  "id": "L70_g3_head128"
+ },
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "head_rank": 128,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false
+  },
+  "description": "L30 config + factorized rank-128 head (head_rank=128), QAT int4",
+  "id": "L80_resident_core_head128"
+ },
+ {
+  "arch": {},
+  "blocked": "blocked_pending_principal",
+  "description": "PLACEHOLDER, disabled: SFT v5 continuation of the best L-base. The principal picks the base checkpoint after L10-L60/L70/L80 evals; replace by appending a real job and keep this row blocked. No training data/command defined yet.",
+  "id": "L90_sft_v5_continuation"
+ }
+]
