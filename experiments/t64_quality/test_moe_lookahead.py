@@ -143,6 +143,38 @@ class EarlyLayer(unittest.TestCase):
         self.assertIsNotNone(m.lookahead.early_norm.weight.grad)
 
 
+class PrevTokenEarly(unittest.TestCase):
+    def test_causal_single_pass_equals_prefix_inference(self):
+        for k in (1, 2):
+            m = make(moe_route_source="prev_token_early", top_k=k)
+            torch.manual_seed(2)
+            ids = torch.randint(0, 256, (2, 9))
+            with torch.no_grad():
+                full, _ = m(ids)
+                for t in range(9):
+                    pref, _ = m(ids[:, : t + 1])
+                    self.assertTrue(torch.allclose(full[:, t], pref[:, t], atol=1e-5), (k, t))
+            for j in range(1, 9):
+                ids2 = ids.clone(); ids2[:, j:] = torch.randint(0, 256, (2, 9 - j))
+                l1, c1 = record_routes(m, ids); l2, c2 = record_routes(m, ids2)
+                self.assertTrue(torch.allclose(l1[:, :j], l2[:, :j], atol=1e-5))
+                for (_, i1), (_, i2) in zip(c1, c2):  # route at t <= j depends on tokens <= t-1 only
+                    self.assertTrue(torch.equal(i1.view(2, 9, -1)[:, :j + 1], i2.view(2, 9, -1)[:, :j + 1]))
+            self.assertEqual(len(c1), 4)
+
+    def test_single_pass_and_grads(self):
+        m = make(moe_route_source="prev_token_early", top_k=2, moe_telemetry=True); m.train()
+        calls = []
+        orig = m._forward_impl
+        m._forward_impl = lambda *a, **kw: (calls.append(1), orig(*a, **kw))[1]
+        logits, aux = m(torch.randint(0, 256, (2, 8)))
+        self.assertEqual(len(calls), 1)
+        (logits.square().mean() + 0.01 * aux).backward()
+        self.assertIsNotNone(m.lookahead.default_h.grad)
+        self.assertIsNotNone(m.lookahead.early_norm.weight.grad)
+        self.assertTrue(all(r.weight.grad is not None for r in m.routers))
+
+
 class Misc(unittest.TestCase):
     def test_validation(self):
         with self.assertRaises(ValueError):
@@ -169,8 +201,8 @@ class Misc(unittest.TestCase):
         from experiments.t64_quality import queue_english_facts_long_wrx80_v2 as q
         path = Path(__file__).with_name("wave5_moe_lookahead.json")
         jobs = json.loads(path.read_text())
-        self.assertEqual([j["id"] for j in jobs], ["L120_rcsk_moe_prevtoken", "L130_rcsk_moe_current"])
-        self.assertEqual(jobs[0]["arch"]["moe_route_source"], "prev_token")
+        self.assertEqual([j["id"] for j in jobs], ["L120_rcsk_moe_prevtoken_early", "L130_rcsk_moe_current"])
+        self.assertEqual(jobs[0]["arch"]["moe_route_source"], "prev_token_early")
         self.assertEqual(jobs[1]["arch"]["moe_route_source"], "current")
         for j in jobs:
             cfg = T64CSConfig(vocab_size=8192, max_seq_len=512, **j["arch"])
@@ -189,7 +221,7 @@ class Misc(unittest.TestCase):
             finally:
                 q.Q, q.APPENDED = old
                 q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear()
-        self.assertEqual(r["appended"], ["L120_rcsk_moe_prevtoken", "L130_rcsk_moe_current"])
+        self.assertEqual(r["appended"], ["L120_rcsk_moe_prevtoken_early", "L130_rcsk_moe_current"])
 
 
 if __name__ == "__main__":

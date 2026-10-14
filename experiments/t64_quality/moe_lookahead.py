@@ -10,6 +10,10 @@ executed expert stays the TRUE selected one (predictions only prefetch; there is
   early_layer: routes for ALL MoE steps at token t come from the output of the first resident pass
                (attention + shared FFN of step 0) at token t (Pre-gated MoE style).  Lead time = the
                remaining compute after step 0 (step 0's own experts get no lead).
+  prev_token_early: routers for ALL MoE steps at token t read token t-1's hidden state taken after the
+               first resident pass (step-0 attention + shared FFN, before any MoE layer).  That state is
+               route-independent, so training is ONE exact parallel pass (shift by one position; position 0
+               uses the learned default) and ~one token of prefetch lead remains on N64.
   current    : existing behaviour (route at the consuming step).  No parameters added.
 
 Training prev_token needs h_{t-1}, which itself depends on routes at t-1.  A single parallel pass cannot
@@ -27,7 +31,7 @@ import torch.nn as nn
 
 from experiments.t64_quality.model import RMSNorm
 
-ROUTE_SOURCES = ("current", "prev_token", "early_layer")
+ROUTE_SOURCES = ("current", "prev_token", "early_layer", "prev_token_early")
 
 
 def validate_cfg(cfg) -> None:
@@ -55,9 +59,9 @@ class LookaheadRouting(nn.Module):
         super().__init__()
         self.mode = cfg.moe_route_source
         d = cfg.d_model
-        if self.mode == "prev_token":
-            self.default_h = nn.Parameter(torch.randn(d) * 0.02)  # learned route for position 0
-        else:
+        if self.mode in ("prev_token", "prev_token_early"):
+            self.default_h = nn.Parameter(torch.randn(d) * 0.02)  # learned route input for position 0
+        if self.mode != "prev_token":
             self.early_norm = RMSNorm(d, eps=cfg.rms_norm_eps)
 
     # -- prev_token ---------------------------------------------------------------------------
@@ -71,7 +75,12 @@ class LookaheadRouting(nn.Module):
 
     # -- early_layer --------------------------------------------------------------------------
     def set_source(self, ctx: RouteCtx, x_after_first_resident: torch.Tensor) -> None:
-        ctx.source = self.early_norm(x_after_first_resident).reshape(-1, x_after_first_resident.shape[-1])
+        z = self.early_norm(x_after_first_resident)
+        if self.mode == "prev_token_early":
+            b, s, d = z.shape
+            dflt = self.default_h.view(1, 1, d).expand(b, 1, d).to(z.dtype)
+            z = torch.cat([dflt, z[:, :-1]], dim=1)
+        ctx.source = z.reshape(-1, z.shape[-1])
 
     def route_input(self, ctx: RouteCtx) -> torch.Tensor:
         return ctx.prev_h if self.mode == "prev_token" else ctx.source

@@ -8,9 +8,7 @@
    "head_rank": 128,
    "kv_share_loops": true,
    "loops": 4,
-   "moe_prev_passes": 3,
-   "moe_route_detach": true,
-   "moe_route_source": "prev_token",
+   "moe_route_source": "prev_token_early",
    "moe_telemetry": true,
    "n_groups": 1,
    "n_heads": 8,
@@ -22,8 +20,8 @@
    "use_engram": false,
    "use_moe": true
   },
-  "description": "RCSK-MoE: L80 resident core + 16 streamed top-1 experts/layer (320 hidden, ~3.0 MB INT4 expert bytes/token), routes from previous token's final hidden state (fully prefetchable); 3 fixed-point training passes",
-  "id": "L120_rcsk_moe_prevtoken"
+  "description": "RCSK-MoE: L80 resident core + 16 streamed top-1 experts/layer (320 hidden, ~3.0 MB INT4 expert bytes/token); routes for all MoE layers read token t-1's route-independent step-0 resident output (exact single parallel pass, one token of prefetch lead)",
+  "id": "L120_rcsk_moe_prevtoken_early"
  },
  {
   "arch": {

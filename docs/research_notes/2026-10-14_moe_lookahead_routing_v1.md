@@ -26,7 +26,7 @@ Per routed step: expert-utilization entropy (normalized by log E), would-overflo
 
 ## Queue: wave5_moe_lookahead.json (format = wave2; validated by q.append_jobs in the test)
 Both: resident core (n_groups 1, phys 3, loops 4, d512, head_rank 128, shared FFN 1024, kv_share_loops), 16 experts/layer top-1, expert hidden 320, `moe_telemetry` on. Same 1B-token recipe and evals as every queued job (command comes from the runner).
-- L120_rcsk_moe_prevtoken: `prev_token`, 3 passes, detach.
+- L120_rcsk_moe_prevtoken_early: `prev_token_early` (supersedes the 3-pass `prev_token` job; see below).
 - L130_rcsk_moe_current: `current` (control for routing-lag cost; difference includes the 3-pass train/inference mismatch).
 
 State math (ANALYTIC, from footprint_report): expert = 3 x 512 x 320 = 491,520 params = 247,680 B INT4 (slab >= 16 KiB). per_step routing: 12 routed steps x top-1 = 12 loads/token = 2.97 MB; plus factorized head 0.56 MB = 3.53 MB streamed/token. PI time at 14 MB/s = 212 ms experts (253 ms with head); bus-bound ceiling ~4 tok/s at 14 MB/s. Cart SDRAM 16.0 MB (3 physical layers x 16 experts = 48 experts = 11.9 MB, plus head and resident). Resident INT4 weights 3.59 MB; double buffer 0.5 MB. Params 35.7 M total.
@@ -41,3 +41,7 @@ ssh WRX80, repo T:\z-scratch\t64q1\repo at 952d26d, clean working tree. `git pul
 1. If L120 loses badly to L130, test passes=5 / non-detach before concluding the lag itself costs quality.
 2. early_layer is implemented and tested but not queued (step-0 experts still serialize); queue it only if prev_token loses.
 3. Deploy side: the N64 runtime must implement the same default hidden vector at position 0 and the identical final_norm output as router input.
+
+## prev_token_early (added later 2026-10-14)
+
+`moe_route_source="prev_token_early"`: routers for ALL MoE steps at token t read token t-1's hidden state taken after step 0's attention + shared FFN (before any MoE layer), through `early_norm`, shifted by one position; position 0 uses the learned `default_h`. That state is route-independent, so training is ONE exact parallel pass (no fixed-point passes, no train/inference mismatch). MEASURED (tiny model, top-1 and top-2): single-pass logits equal prefix-by-prefix inference (atol 1e-5) at every position; changing tokens >= j leaves logits < j and routes at positions <= j unchanged; one `_forward_impl` call per forward; grads reach routers, `default_h`, `early_norm`. Default `current` behaviour, engram_v2 and depth tests unchanged (27 tests pass). Prefetch lead is ~one token of compute (step 0 no longer special). Quality vs L130 is HYP until evals land.
