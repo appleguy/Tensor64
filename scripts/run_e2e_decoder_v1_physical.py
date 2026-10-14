@@ -57,6 +57,25 @@ def wait_for_guest_save(proc, timeout, cancel_file, log, emit=print):
         if terminal is not None:break
     return terminal,cancelled
 
+def idle_count_calibrate(out, duration=20.0, samples=9):
+    """Calibrate guest CP0 Count vs host monotonic over AUX COUNT while the e2e ROM idles after completion (lock held).
+
+    No schema-19 control payload exists for this ROM family, so hardware_identity is not bound; the artifact records the
+    ROM it was taken against. A failure here never invalidates the already-captured measurement."""
+    import time
+    device=live.choose_serial_device(None);interval=duration/(samples-1);rows=[]
+    with live.RawSC64Serial(device,1.5) as link:
+        link.resync();t0=time.monotonic()
+        for i in range(samples):
+            rem=t0+interval*i-time.monotonic()
+            if rem>0:time.sleep(rem)
+            r=link.aux(live.AUX_COUNT,require_echo=False)
+            if not r['command_complete'] or r['echo'] is None:raise RuntimeError(f'AUX COUNT sample {i} failed')
+            rows.append({'count':int(r['echo']),'host_start_ns':int(r['host_start_ns']),'host_end_ns':int(r['host_end_ns'])})
+    art=live.count_calibration_artifact(rows,serial_device=device,hardware_identity={'source':'e2e decoder ROM idle after completion; not schema-19 bound'})
+    (out/'count_calibration.json').write_text(json.dumps(art,indent=2,sort_keys=True)+'\n')
+    return art['fit']
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--build',required=True,type=Path)
@@ -64,6 +83,7 @@ def main():
     p.add_argument('--port')
     p.add_argument('--expected',type=Path,required=True,help='simulator expected-output JSON')
     p.add_argument('--timeout',type=float,default=900)
+    p.add_argument('--count-calibrate',action='store_true',help='after capture, inside the same lock, run idle AUX Count calibration')
     p.add_argument('--capture-staged',action='store_true',help='listen after a physical console Reset; do not upload or send AUX')
     p.add_argument('--staged-upload-receipt',type=Path)
     p.add_argument('--cancel-file',type=Path,help='operator-wait cancellation sentinel; never resets console')
@@ -126,6 +146,12 @@ def main():
         receipt['status']=report['status'];receipt['sram_sha256']=report['sram_sha256']
         receipt['physical_measurement_taken']=True
         receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat();save()
+        if a.count_calibrate:
+            try:
+                fit=idle_count_calibrate(out);receipt['count_calibration']={k:fit[k] for k in ('ticks_per_second_estimate','ticks_per_second_lower_bound','ticks_per_second_upper_bound','estimate_ppm_from_nominal','accepted_for_seconds_conversion')};save()
+                print('count_calibration',json.dumps(receipt['count_calibration']),flush=True)
+            except Exception as e:
+                receipt['count_calibration_error']=str(e);save();print('count calibration failed (measurement unaffected): '+str(e),flush=True)
         print(json.dumps({'status':report['status'],'ROM_SHA256':rom_sha,'SRAM_SHA256':report['sram_sha256'],'tokens_per_s':report['tokens_per_s'],'evidence':str(out)},indent=2),flush=True)
     except Exception as e:
         if out.is_dir() and 'receipt' in locals():
