@@ -91,9 +91,11 @@ def checkpoint_format(ck: dict) -> str:
         return "t64cs_hybrid_pretraining"
     if (ck.get("arch") is None
             and ck.get("base_checkpoint_sha256") == G11_LEGACY_SHA
-            and ck.get("steps") == 2000
+            and ck.get("steps") in (48, 2000)
             and ck.get("supervised_tokens_seen", 0) > 0):
-        return "historical_mixed_G11_initialized_v8_assistant_SFT"
+        return ("historical_mixed_G11_initialized_SFT_canary48"
+                if ck["steps"] == 48 else
+                "historical_mixed_G11_initialized_v8_assistant_SFT")
     raise RuntimeError("Unknown checkpoint provenance; refuse to infer model family")
 
 

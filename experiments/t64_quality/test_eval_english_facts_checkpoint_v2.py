@@ -37,9 +37,13 @@ class EnglishFactsBPEEvaluationTests(unittest.TestCase):
             checkpoint_format({"base_checkpoint_sha256": G11_LEGACY_SHA,
                                "steps": 2000, "supervised_tokens_seen": 20000}),
             "historical_mixed_G11_initialized_v8_assistant_SFT")
+        self.assertEqual(
+            checkpoint_format({"base_checkpoint_sha256": G11_LEGACY_SHA,
+                               "steps": 48, "supervised_tokens_seen": 100}),
+            "historical_mixed_G11_initialized_SFT_canary48")
         for checkpoint in (
             {"steps": 2000, "supervised_tokens_seen": 20000},
-            {"base_checkpoint_sha256": G11_LEGACY_SHA, "steps": 48, "supervised_tokens_seen": 20000},
+            {"base_checkpoint_sha256": G11_LEGACY_SHA, "steps": 49, "supervised_tokens_seen": 20000},
             {"arch": "unknown"},
         ):
             with self.assertRaises(RuntimeError):
