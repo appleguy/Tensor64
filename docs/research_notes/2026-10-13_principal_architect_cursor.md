@@ -26,6 +26,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - GEMINI_ENGRAM_DONE 2026-10-14T21:43:28Z a12d70a
 
 - **MILESTONE 2026-10-14 21:5xZ:** trained L30 runs end-to-end on N64, bit-exact, 1.83 tok/s, 6.36 MB RDRAM (thinking_v2). e2e ROM honors AUX reboot. Gemini Engram on-device merged (a12d70a; hash/fetch timings are EMULATOR, SD 793 µs physical); Gemini next integrates Engram into e2e decoder — coordinate SC64 use.
+- SOL4_DONE 2026-10-14T23:40:41Z a985ca1084f970ac741bbfe09764a2e5a10fc044 451.68 ms/token
 
 ## On resume
 0e. If a `SOL4_DONE` line exists: read `2026-10-14_kernel_library_and_optimization_v1.md` summary; update ms/token + per-stage table in thinking_v2; feed new kernel telemetry to the simulator recalibration.
