@@ -10,6 +10,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - In flight 2026-10-14: Engram v2 (L110), prefetchable MoE (L120/L130), depth sweep + random-depth (L140). Next: RCSK `streamed_ffn_layers` option; teacher-distilled simple-English data arm (Mac Qwen).
 - Owner directives: planning PI 13.99 MB/s; hot KV 128; aggressive quantization over shrinking; English-only, no code/persona.
 - SOL_DONE 2026-10-14T05:36:57Z — integrated into decision note 2026-10-14
+- SOL2_DONE 2026-10-14T06:26:15Z 3e8c15ddbbb3edbdbc3223c8ff07196eff55e5fc
 
 ## On resume
 0b. If a `SOL2_DONE` line exists: read `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md` summary, integrate, mark integrated; the resident-block ROM physical run still needs explicit owner approval.
