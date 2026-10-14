@@ -41,7 +41,7 @@ SCHEMA = "t64-English-facts-WRX80-long-serial-queue-v2"
 
 GPU_FREE_MIN = 16384
 T_FREE_MIN = 5 * GIB
-E_FLOOR = 40 * GIB      # read-only guard; this queue never writes to E:
+E_FLOOR = 20 * GIB      # read-only guard; this queue never writes to E:. Owner 2026-10-14: lowered 40->20 GiB after a 16 GB inference model landed on E:
 MAX_ATTEMPTS = 3        # includes automatic resume after interruption
 
 # 7630 steps x 131072 tokens/step = 1.0B tokens. batch*accum*seq must stay 131072.
@@ -191,7 +191,7 @@ def admission():
     if util >= 60:
         reasons.append(f"GPU utilization {util}% >= 60%")
     if e_free < E_FLOOR:
-        reasons.append("E: below protected 40 GiB floor")
+        reasons.append(f"E: below protected {E_FLOOR // GIB} GiB floor")
     if t_free < T_FREE_MIN:
         reasons.append("T: free < 5 GiB")
     if active:
