@@ -67,6 +67,18 @@ Fresh byte-level BPE on 200 MB refined train text, measured on 20 MB val_general
 | 16384 | 4.23 | 0.896 | 4.19 / 1.08 | 539 |
 **Decision: keep frozen 8K.** Smaller V costs sequence length and hot-KV context for little head saving; factorizing the head (2.10→0.56 MB) is the real lever. 12K + factorized head is the only re-tokenization worth revisiting (≈7% gain; needs full retrain).
 
+## First 1B-token results (2026-10-14, MEAS-TRAIN; checkpoint SHAs re-verified)
+| Job | Params | Val NLL gen / reas | tok/s | mean rep-3gram | 128-cap |
+|---|---|---|---|---|---|
+| canary48 refined | 24.7M | 7.26 / 7.17 | — | 0.83 | 1.00 |
+| L10 G11 | 24.7M | **3.14** / 2.87 | 164k | 0.37 | 0.98 |
+| L20 G3 | 21.0M | 3.18 / 2.91 | 152k | 0.40 | 0.88 |
+| L30 resident core | 10.9M | 3.42 / 3.11 | 199k | 0.41 | 0.92 |
+- **Generations first (principal read):** L10 writes grammatical English sentences ("We're thinking about how climate change is impacting our environment…"); all three continue text rather than answer, often echoing "Assistant: <question>". **0/9 sampled answers correct** for every model.
+- **Verdict:** undertraining hypothesis CONFIRMED for fluency (NLL 7.3→3.1, prose replaces punctuation noise). Answering requires SFT; pretrain-only bases are not judgeable on the 48×128 QA set. Next: SFT v5 on L10 (queued next), then SFT on the resident-family winner.
+- Data artifacts in outputs (`@bootgroup.net /etc/bin/…`, name-list loops) suggest residual code/path/boilerplate in the refined corpus → data audit in flight.
+- Resident core costs +0.28 NLL at half the params; G3 vs G11 ≈ equal (+0.04). This raises the value of Engram / streamed-knowledge capacity for the resident family.
+
 ## Sol red-team integration (2026-10-14, `2026-10-13_sol_red_team_and_compute_model_v1.md`)
 - **MEAS-PHYS:** archived RSP INT4 dot fixtures imply **100–134 MMAC/s** incl. unpack/SP-DMA/dispatch, excl. trained scale application (CPU scale epilogue may cost comparable time — HYP).
 - **ANALYTIC @13.99 MB/s:** G3 + full head 10.57 MB/token → 756 ms PI floor; G11 + full head 12.42 MB → 888 ms. With ~54M MAC/token at ≤134 MMAC/s (≥400 ms compute), streamed G3/G11 cap near ~1 tok/s even with good overlap.
