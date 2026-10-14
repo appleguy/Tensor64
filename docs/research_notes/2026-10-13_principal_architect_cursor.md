@@ -14,6 +14,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - SOL2_DONE 2026-10-14T06:26:15Z 3e8c15ddbbb3edbdbc3223c8ff07196eff55e5fc
 
 ## On resume
+0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.
 0b. [SOL2 integrated 2026-10-14 into thinking_v2] If a `SOL2_DONE` line exists: read `2026-10-14_sol_resident_block_rom_and_int3_pack_v1.md` summary, integrate, mark integrated; the resident-block ROM physical run still needs explicit owner approval.
 0. If `docs/research_notes/2026-10-13_sol_red_team_and_compute_model_v1.md` exists (or a `SOL_DONE` line is in this file), read its summary section, fold verified points into the decision note, then mark it "integrated" here.
 1. `ssh WRX80`: check GPU utilization + long-queue state. If the queue is not running/registered, finish the runner (see note) — never duplicate GPU jobs.
