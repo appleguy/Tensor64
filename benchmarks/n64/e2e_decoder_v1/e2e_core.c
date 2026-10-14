@@ -241,13 +241,12 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
     for (unsigned r = 0; r < E_LOOPS; r++)
         for (unsigned l = 0; l < E_LAYERS; l++) {
             const e_mat *W = m->w[l];
-            TICK(s, S_NORM, {
-                const float *se = m->step_embed[r * 3 + l];
-                for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];
-                rms_norm(s->x, m->attn_norm[l], s->n);
-            });
+            const float *se = m->step_embed[r * 3 + l];
+            for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];
             bool ok = true;
-            TICK(s, S_QUANT, ok = quantize(s->n, E_D, &s->quant));
+            t64_quant tq_attn = {s->quant.act, s->quant.sums, 0.0f, E_D};
+            TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->attn_norm[l], E_D, &tq_attn, s->n));
+            s->quant.scale = tq_attn.scale;
             if (!ok) return -1;
             if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q)) return -1;
             if (r == 0) {
@@ -257,11 +256,10 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
             if (r == 0) TICK(s, S_KVSTORE, store_kv(s, be, l));
             if (!attention(s, be, l)) return -1;
             if (!linear(s, be, &W[M_WO], s->a, s->o)) return -1;
-            TICK(s, S_NORM, {
-                for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d];
-                rms_norm(s->x, m->ffn_norm[l], s->n);
-            });
-            TICK(s, S_QUANT, ok = quantize(s->n, E_D, &s->quant));
+            for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d];
+            t64_quant tq_ffn = {s->quant.act, s->quant.sums, 0.0f, E_D};
+            TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->ffn_norm[l], E_D, &tq_ffn, s->n));
+            s->quant.scale = tq_ffn.scale;
             if (!ok) return -1;
             if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate) || !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up)) return -1;
             TICK(s, S_ACT, {
@@ -272,10 +270,11 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
         }
     s->pos++;
     if (!want_logits) return 0;
-    TICK(s, S_NORM, rms_norm(s->x, m->final_norm, s->n));
     {
         e_quant *q = &s->quant; bool ok = true;
-        TICK(s, S_QUANT, ok = quantize(s->n, E_D, q));
+        t64_quant tq_final = {q->act, q->sums, 0.0f, E_D};
+        TICK(s, S_NORM, ok = t64_norm_quant(s->x, m->final_norm, E_D, &tq_final, s->n));
+        q->scale = tq_final.scale;
         if (!ok) return -1;
         TICK(s, S_HEAD, ok = be->gemv(be->ctx ? be->ctx : s, &m->emb, q, s->q6));
         if (!ok) return -1;
