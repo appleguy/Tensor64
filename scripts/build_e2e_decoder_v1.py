@@ -32,6 +32,8 @@ def main() -> None:
     ap.add_argument("--prompts", type=Path, required=True)
     ap.add_argument("--gen", type=int, default=32)
     ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--ffn", type=int, default=1024, help="FFN width (-DE_F_CFG); must match the weights blob")
+    ap.add_argument("--loops", type=int, default=4, help="recurrent loops (-DE_LOOPS_CFG); must match the weights blob")
     ap.add_argument("--n64-inst", type=Path, default=Path.home() / ".local/share/n64-toolchain")
     a = ap.parse_args()
     subprocess.run([str(ROOT / "scripts/check_upstream_main_only.sh")], cwd=ROOT, check=True)
@@ -42,6 +44,8 @@ def main() -> None:
     hashes = {str(f.relative_to(ROOT)): sha(f) for f in INPUTS}
     hashes["weights.bin"] = hashlib.sha256(weights).hexdigest()
     hashes["prompts.bin"] = hashlib.sha256(pbin).hexdigest()
+    shape_flags = f"-DE_F_CFG={a.ffn} -DE_LOOPS_CFG={a.loops}"
+    if (a.ffn, a.loops) != (1024, 4): hashes["shape_flags"] = shape_flags
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     build_id = "t64rom1:e2e" + fingerprint[:20]
     out = a.output.expanduser().resolve(); out.mkdir(parents=True, exist_ok=False)
@@ -58,7 +62,7 @@ def main() -> None:
         fsroot = work / "obj/fsroot"; fsroot.mkdir(parents=True)
         (fsroot / "weights.bin").write_bytes(weights); (fsroot / "prompts.bin").write_bytes(pbin)
         subprocess.run(["make", "-f", str(staged / "benchmarks/n64/e2e_decoder_v1/Makefile"), "-j4",
-                        f"PROJECT_ROOT={staged}", f"ROM_BUILD_ID={build_id}", "all"], cwd=work, env=env, check=True)
+                        f"PROJECT_ROOT={staged}", f"ROM_BUILD_ID={build_id}", f"E2E_SHAPE_CFLAGS={shape_flags}", "all"], cwd=work, env=env, check=True)
         shutil.copyfile(work / rom.name, rom); shutil.copyfile(work / "obj" / elf.name, elf)
         shutil.copytree(work, out / "build")
     subprocess.run(["python3", str(N64 / "patch_telemetry_rom_header.py"), str(rom)], check=True)
@@ -71,7 +75,7 @@ def main() -> None:
             "rom_bytes": len(data), "weights_rom_offset": woff, "source_sha256": hashes, "source_fingerprint": fingerprint,
             "weights_sha256": hashes["weights.bin"], "weights_crc32": f"{__import__('zlib').crc32(weights) & 0xffffffff:08x}",
             "prompts_sha256": hashes["prompts.bin"], "prompts_crc32": f"{__import__('zlib').crc32(pbin) & 0xffffffff:08x}",
-            "n_prompts": len(json.loads(a.prompts.read_text())["prompts"]), "gen_tokens": a.gen,
+            "n_prompts": len(json.loads(a.prompts.read_text())["prompts"]), "gen_tokens": a.gen, "ffn": a.ffn, "loops": a.loops,
             "checkpoint_sha256": wman["checkpoint_sha256"],
             "commit_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "gcc": subprocess.check_output([str(inst / "bin/mips64-elf-gcc"), "--version"], text=True).splitlines()[0],

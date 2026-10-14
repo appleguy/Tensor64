@@ -99,9 +99,9 @@ static bool load_asset(const char *name, void **out, size_t *bytes) {
     return true;
 }
 
-static void log_stages(unsigned p, const char *scope, unsigned tokens, const uint32_t *t) {
+static void log_stages(unsigned p, const char *scope, unsigned tokens, const uint64_t *t) {
     char line[320]; int n = snprintf(line, sizeof line, "p=%u,scope=%s,tokens=%u", p, scope, tokens);
-    for (unsigned i = 0; i < S_NSTAGE; i++) n += snprintf(line + n, sizeof line - n, ",%s=%u", e_stage_names[i], (unsigned)t[i]);
+    for (unsigned i = 0; i < S_NSTAGE; i++) n += snprintf(line + n, sizeof line - n, ",%s=%llu", e_stage_names[i], (unsigned long long)t[i]);
     t64_hwtelemetry_logf("T64BENCH,E2E_STAGES,%s\n", line);
 }
 
@@ -135,8 +135,8 @@ int main(void) {
     rspq_init();
     scaled_overlay = rspq_overlay_register(&rsp_scaled_i4);
     kv_overlay = rspq_overlay_register(&rsp_attention_kv);
-    t64_hwtelemetry_logf("T64BENCH,E2E_SETUP,d=512,q_heads=8,kv_heads=2,head_dim=64,ffn=1024,ctx=128,physical_layers=3,loops=4,steps=12,vocab=8192,kv_share_loops=1,kv_bits=8,scale_q=15,linear_output_q=6,act_qmax=8191,query_qmax=8191,prob_qmax=32767,backend=rsp_kv_cpu_softmax,weights_bytes=%u,weights_crc32=%08x,prompts_crc32=%08x,n_prompts=%u,gen_tokens=%u,load_ticks=%u\n",
-        (unsigned)blob_n, (unsigned)wcrc, (unsigned)pcrc, n_prompts, gen, (unsigned)t_load);
+    t64_hwtelemetry_logf("T64BENCH,E2E_SETUP,d=512,q_heads=8,kv_heads=2,head_dim=64,ffn=%u,ctx=128,physical_layers=3,loops=%u,steps=%u,vocab=8192,kv_share_loops=1,kv_bits=8,scale_q=15,linear_output_q=6,act_qmax=8191,query_qmax=8191,prob_qmax=32767,backend=rsp_kv_cpu_softmax,weights_bytes=%u,weights_crc32=%08x,prompts_crc32=%08x,n_prompts=%u,gen_tokens=%u,load_ticks=%u\n",
+        (unsigned)E_F, (unsigned)E_LOOPS, (unsigned)E_STEPS, (unsigned)blob_n, (unsigned)wcrc, (unsigned)pcrc, n_prompts, gen, (unsigned)t_load);
 
     /* Untimed canaries: RSP vs exact CPU integer reference on real weights / synthetic K,V. */
     wait_ms(5000);
@@ -173,23 +173,26 @@ int main(void) {
 
     st->clock = clock_read;
     sample_heap();
-    uint32_t run_start = TICKS_READ();
+    uint32_t run_start = TICKS_READ(); uint64_t run_total = 0;
     const uint8_t *cur = pb + 16;
     for (unsigned p = 0; p < n_prompts; p++) {
         unsigned len = rd32be(cur); const uint8_t *idp = cur + 4; cur += 4 + ((len * 2 + 3) & ~3u);
         if (!len || len + gen > E_CTX) { t64_hwtelemetry_logf("ERROR,e2e,prompt_length\n"); goto failed; }
         e_state_reset(st); st->clock = clock_read;
-        uint32_t p_start = TICKS_READ(), snap[S_NSTAGE];
+        data_cache_hit_writeback(st->kc, sizeof(st->kc)); data_cache_hit_writeback(st->vc, sizeof(st->vc));
+        uint32_t p_start = TICKS_READ(); uint64_t snap[S_NSTAGE], pre_total = 0, dec_total = 0;
         for (unsigned i = 0; i + 1 < len; i++) {
             unsigned tok = ((unsigned)idp[2 * i] << 8) | idp[2 * i + 1];
+            uint32_t s0 = TICKS_READ();
             if (e_step(model, st, &rsp_backend, tok, false) < 0) { t64_hwtelemetry_logf("ERROR,e2e,prefill_step,p=%u,i=%u\n", p, i); goto failed; }
+            pre_total += (uint32_t)(TICKS_READ() - s0);
             sample_heap();
         }
-        uint32_t pre_end = TICKS_READ();
         memcpy(snap, st->ticks, sizeof snap);
         log_stages(p, "prefill", len - 1, snap);
         memset(st->ticks, 0, sizeof st->ticks);
         unsigned tok = ((unsigned)idp[2 * (len - 1)] << 8) | idp[2 * (len - 1) + 1];
+        run_total += pre_total;
         for (unsigned j = 0; j < gen; j++) {
             uint32_t t0 = TICKS_READ();
             int id = e_step(model, st, &rsp_backend, tok, true);
@@ -197,6 +200,8 @@ int main(void) {
             if (id < 0) { t64_hwtelemetry_logf("ERROR,e2e,decode_step,p=%u,i=%u\n", p, j); goto failed; }
             t64_hwtelemetry_logf("T64BENCH,E2E_TOK,p=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u\n", p, j, id,
                 (unsigned)e_crc32_be_floats(st->logits, E_VOCAB), (unsigned)t0, (unsigned)t1, (unsigned)(t1 - t0));
+            dec_total += (uint32_t)(t1 - t0);
+            run_total += (uint32_t)(t1 - t0);
             sample_heap();
             tok = (unsigned)id;
             sc64aux_poll();
@@ -204,12 +209,12 @@ int main(void) {
         }
         uint32_t p_end = TICKS_READ();
         log_stages(p, "decode", gen, st->ticks);
-        t64_hwtelemetry_logf("T64BENCH,E2E_PROMPT,p=%u,len=%u,gen=%u,start=%u,prefill_end=%u,end=%u,prefill_ticks=%u,decode_ticks=%u\n",
-            p, len, gen, (unsigned)p_start, (unsigned)pre_end, (unsigned)p_end, (unsigned)(pre_end - p_start), (unsigned)(p_end - pre_end));
+        t64_hwtelemetry_logf("T64BENCH,E2E_PROMPT,p=%u,len=%u,gen=%u,prefill_ticks=%llu,decode_ticks=%llu,wall_start=%u,wall_end=%u\n",
+            p, len, gen, (unsigned long long)pre_total, (unsigned long long)dec_total, (unsigned)p_start, (unsigned)p_end);
     }
     uint32_t run_end = TICKS_READ();
     bool guarded = guards_ok();
-    t64_hwtelemetry_logf("T64BENCH,E2E_TOTAL,start=%u,end=%u,ticks=%u\n", (unsigned)run_start, (unsigned)run_end, (unsigned)(run_end - run_start));
+    t64_hwtelemetry_logf("T64BENCH,E2E_TOTAL,start=%u,end=%u,step_ticks_sum=%llu\n", (unsigned)run_start, (unsigned)run_end, (unsigned long long)run_total);
     t64_hwtelemetry_logf("T64BENCH,E2E_HEAP,heap_total_bytes=%u,heap_peak_used_bytes=%u,heap_min_remaining_bytes=%u,nonheap_reserved_bytes=%u,rdram_accounted_highwater_bytes=%u,samples=%u,instrumentation=post_token\n",
         heap_total, heap_peak, heap_total - heap_peak, (unsigned)get_memory_size() - heap_total, rdram_peak, heap_samples);
     t64_hwtelemetry_logf("T64BENCH,E2E_GUARDS,passed=%u\n", guarded);

@@ -7,8 +7,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { E_D = 512, E_F = 1024, E_NH = 8, E_NKV = 2, E_HD = 64, E_CTX = 128, E_VOCAB = 8192,
-       E_LAYERS = 3, E_LOOPS = 4, E_STEPS = 12, E_NMAT = 7, E_MAXCOLS = 1024 };
+/* Shape knobs (config-only retargeting; defaults are the trained L30 decoder). Must match the weights blob
+ * (experiments/t64_quality/e2e_decoder_v1/blobfmt.py reads T64_E2E_F / T64_E2E_LOOPS). */
+#ifndef E_F_CFG
+#define E_F_CFG 1024
+#endif
+#ifndef E_LOOPS_CFG
+#define E_LOOPS_CFG 4
+#endif
+enum { E_D = 512, E_F = E_F_CFG, E_NH = 8, E_NKV = 2, E_HD = 64, E_CTX = 128, E_VOCAB = 8192,
+       E_LAYERS = 3, E_LOOPS = E_LOOPS_CFG, E_STEPS = 3 * E_LOOPS_CFG, E_NMAT = 7,
+       E_MAXCOLS = (E_F_CFG > 512 ? E_F_CFG : 512) };
 enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
 
 typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; } e_mat;
@@ -52,7 +61,7 @@ typedef struct {
     float ks[E_LAYERS][2][E_CTX], vs[E_LAYERS][2][E_CTX];
     unsigned pos;
     uint32_t (*clock)(void);
-    uint32_t ticks[S_NSTAGE];
+    uint64_t ticks[S_NSTAGE]; /* accumulated wrap-safe deltas of the 32-bit clock */
 } e_state;
 
 bool e_model_load(e_model *m, const uint8_t *blob, size_t len);

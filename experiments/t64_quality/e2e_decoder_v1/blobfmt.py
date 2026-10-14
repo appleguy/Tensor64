@@ -8,15 +8,19 @@ group*(rows/8)+row/8, 256 code bytes/tile (BE u16 words, 4 nibbles of
 code+8), one BE signed Q0.15 scale per tile.
 """
 from __future__ import annotations
+import os
 import struct
 import numpy as np
 
 MAGIC = b"T64E2E01"
-D, F, NH, NKV, HD, CTX, VOCAB, LAYERS, LOOPS = 512, 1024, 8, 2, 64, 128, 8192, 3, 4
+# Shape knobs for config-only retargeting (must match -DE_F_CFG / -DE_LOOPS_CFG of the ROM build).
+F = int(os.environ.get("T64_E2E_F", "1024")); LOOPS = int(os.environ.get("T64_E2E_LOOPS", "4"))
+D, NH, NKV, HD, CTX, VOCAB, LAYERS = 512, 8, 2, 64, 128, 8192, 3
+assert F % 64 == 0 and F % 8 == 0 and LOOPS >= 1
 STEPS = LAYERS * LOOPS
 MATS = ("wq", "wk", "wv", "wo", "wg", "wu", "wd")
 MAT_SHAPE = {"wq": (512, 512), "wk": (128, 512), "wv": (128, 512), "wo": (512, 512),
-             "wg": (1024, 512), "wu": (1024, 512), "wd": (512, 1024)}
+             "wg": (F, 512), "wu": (F, 512), "wd": (512, F)}
 ENTRY_NAMES = ([f"L{l}.{m}.{part}" for l in range(LAYERS) for m in MATS for part in ("codes", "scales")]
                + ["emb.codes", "emb.scales", "attn_norm", "ffn_norm", "final_norm", "step_embed",
                   "rope_cos", "rope_sin"])

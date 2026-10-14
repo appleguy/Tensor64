@@ -4,6 +4,7 @@ import argparse, json, subprocess, sys, tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from experiments.t64_quality.e2e_decoder_v1 import blobfmt as B  # noqa: E402
 from experiments.t64_quality.e2e_decoder_v1.sim_e2e_v1 import Model, Decoder, generate  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -13,7 +14,7 @@ a = ap.parse_args()
 src = ROOT / "benchmarks/n64/e2e_decoder_v1"
 with tempfile.TemporaryDirectory() as d:
     exe = Path(d) / "host_test"
-    subprocess.run(["cc", "-O2", "-ffp-contract=off", "-fno-fast-math", "-o", str(exe), str(src / "host_test.c"), str(src / "e2e_core.c"), "-lm"], check=True)
+    subprocess.run(["cc", "-O2", "-ffp-contract=off", "-fno-fast-math", f"-DE_F_CFG={B.F}", f"-DE_LOOPS_CFG={B.LOOPS}", "-o", str(exe), str(src / "host_test.c"), str(src / "e2e_core.c"), "-lm"], check=True)
     dec = Decoder(Model(a.blob)); bad = 0
     for i, p in enumerate(json.loads(a.prompts.read_text())["prompts"]):
         if a.only is not None and i != a.only: continue

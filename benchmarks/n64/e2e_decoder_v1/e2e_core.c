@@ -9,8 +9,8 @@ static uint32_t rd32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | ((uint3
 static float rdf(const uint8_t *p) { uint32_t u = rd32(p); float f; memcpy(&f, &u, 4); return f; }
 
 enum { N_ENTRIES = E_LAYERS * E_NMAT * 2 + 8 };
-static const unsigned MROWS[E_NMAT] = {512, 128, 128, 512, 1024, 1024, 512};
-static const unsigned MCOLS[E_NMAT] = {512, 512, 512, 512, 512, 512, 1024};
+static const unsigned MROWS[E_NMAT] = {512, 128, 128, 512, E_F, E_F, 512};
+static const unsigned MCOLS[E_NMAT] = {512, 512, 512, 512, 512, 512, E_F};
 
 bool e_model_load(e_model *m, const uint8_t *b, size_t len) {
     if (len < 1024 || memcmp(b, "T64E2E01", 8) != 0 || rd32(b + 8) != N_ENTRIES) return false;
@@ -138,7 +138,7 @@ uint32_t e_crc32_be_floats(const float *x, unsigned n) {
 }
 
 /* ---- decoder ---- */
-#define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; if ((st)->clock) (st)->ticks[stage] += (st)->clock() - t0_; } while (0)
+#define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)
 
 static void rms_norm(const float *x, const float *g, float *y) {
     float s = 0.0f;

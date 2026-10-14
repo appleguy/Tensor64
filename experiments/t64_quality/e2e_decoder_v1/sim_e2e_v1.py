@@ -100,7 +100,7 @@ class Model:
         self.emb = Mat(sec("emb.codes"), sec("emb.scales"), B.VOCAB, B.D)
         fl = lambda n, shp: np.frombuffer(sec(n), dtype=">f4").astype(np.float32).reshape(shp)
         self.attn_norm = fl("attn_norm", (3, 512)); self.ffn_norm = fl("ffn_norm", (3, 512))
-        self.final_norm = fl("final_norm", (512,)); self.step_embed = fl("step_embed", (12, 512))
+        self.final_norm = fl("final_norm", (512,)); self.step_embed = fl("step_embed", (B.STEPS, 512))
         self.rope_cos = fl("rope_cos", (CTX, 32)); self.rope_sin = fl("rope_sin", (CTX, 32))
 
 
