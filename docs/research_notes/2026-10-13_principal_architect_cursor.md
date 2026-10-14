@@ -8,6 +8,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - Tokenizer study done: keep frozen 8K; factorized head is the lever (decision note).
 - PI 13.99 pathway found (PWD 7→5; see decision note). Physical PWD=5 rerun of trained-G3 ROM was blocked by the permission classifier — needs explicit owner approval; do not retry without it.
 - Owner directives: planning PI 13.99 MB/s; hot KV 128; aggressive quantization over shrinking; English-only, no code/persona.
+- SOL_DONE 2026-10-14T05:36:57Z — integrated into decision note 2026-10-14
 
 ## On resume
 0. If `docs/research_notes/2026-10-13_sol_red_team_and_compute_model_v1.md` exists (or a `SOL_DONE` line is in this file), read its summary section, fold verified points into the decision note, then mark it "integrated" here.

@@ -63,6 +63,14 @@ Fresh byte-level BPE on 200 MB refined train text, measured on 20 MB val_general
 | 16384 | 4.23 | 0.896 | 4.19 / 1.08 | 539 |
 **Decision: keep frozen 8K.** Smaller V costs sequence length and hot-KV context for little head saving; factorizing the head (2.10→0.56 MB) is the real lever. 12K + factorized head is the only re-tokenization worth revisiting (≈7% gain; needs full retrain).
 
+## Sol red-team integration (2026-10-14, `2026-10-13_sol_red_team_and_compute_model_v1.md`)
+- **MEAS-PHYS:** archived RSP INT4 dot fixtures imply **100–134 MMAC/s** incl. unpack/SP-DMA/dispatch, excl. trained scale application (CPU scale epilogue may cost comparable time — HYP).
+- **ANALYTIC @13.99 MB/s:** G3 + full head 10.57 MB/token → 756 ms PI floor; G11 + full head 12.42 MB → 888 ms. With ~54M MAC/token at ≤134 MMAC/s (≥400 ms compute), streamed G3/G11 cap near ~1 tok/s even with good overlap.
+- **HYP:** resident INT4/FFN1024 core + resident factorized head 364–783 ms/token (≈1.3–2.7 tok/s); mixed INT3 larger core 642–1407 ms. Only the resident family plausibly reaches 1.5 tok/s.
+- Halving G3 KV (256→128) frees 128 KiB — not enough to make G3's full head resident.
+- **Decisive next physical measurement:** one complete resident recurrent block (scales, attention, RMSNorm, RoPE, SwiGLU) timed on hardware. Requires owner approval for console use.
+- Sol agrees: keep current queue; then head/precision ablations from checkpoints, teacher/data controls, bounded MoE/Engram.
+
 ## Next increments
 1. SFT v5 on the best L-base; factorized-head ablation; staged QAT with INT4 export parity.
 2. Measure RSP INT4 GEMV + attention compute per token on hardware (needs SC64 lock).
