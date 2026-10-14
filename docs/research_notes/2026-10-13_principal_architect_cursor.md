@@ -4,7 +4,7 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 
 ## State (2026-10-13)
 - WRX80 long queue LIVE (commits c4a9339/884091e/55c4a63; L10 started ~22:30 local 2026-10-13, 131072 tok/step = 64x accum8 x256, smoke ~162k tok/s; full queue ~13-15 h; params L10 24.65M, L20 20.98M, L30 10.89M, L35 14.43M INT3, L40 45.11M, L50 24.65M, L60 20.98M INT3; INT3 has no export path yet): runner `experiments/t64_quality/queue_english_facts_long_wrx80_v2.py`, state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json`, scheduled task "Tensor64 English Long CUDA Queue". Jobs L10 g11, L20 g3, L30 resident_core, L35 resident_core_big (INT3), L40 unique12, L50 g11_noloop, L60 g3_int3; 1.0B tokens each, locked 48×128 eval after each; runs `T:\z-scratch\t64q1\runs\longq_*_20261013`.
-- Pending worker reports (scratchpad): queue build, tokenizer CPU study (`T:\z-scratch\t64q1\tokenizer_study_20261013`), PI 13.99 MB/s reproduction pathway.
+- Tokenizer study done: keep frozen 8K; factorized head is the lever (decision note).
 - PI 13.99 pathway found (PWD 7→5; see decision note). Physical PWD=5 rerun of trained-G3 ROM was blocked by the permission classifier — needs explicit owner approval; do not retry without it.
 - Owner directives: planning PI 13.99 MB/s; hot KV 128; aggressive quantization over shrinking; English-only, no code/persona.
 

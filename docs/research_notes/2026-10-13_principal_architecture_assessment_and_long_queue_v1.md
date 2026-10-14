@@ -52,6 +52,17 @@ Refined corpus, exclusion-aware, 1.0B tokens each, 131,072 tok/step, seq 256, QA
 
 **Go criteria (48×128, real decoded text first):** ≥70% coherent English answers, mean repeated-3-gram <20%; factual correctness reviewed per item.
 
+## Tokenizer study (MEAS-CPU, T:\z-scratch\t64q1\tokenizer_study_20261013)
+Fresh byte-level BPE on 200 MB refined train text, measured on 20 MB val_general:
+| V | bytes/tok | seq vs frozen8k | head INT4 MB full / rank-128 | chars in 128 hot-KV tokens |
+|---|---|---|---|---|
+| 4096 | 3.37 | 1.124 | 1.05 / 0.29 | 429 |
+| 6144 | 3.64 | 1.042 | 1.57 / 0.43 | 463 |
+| frozen 8192 | 3.79 | 1.000 | 2.10 / 0.56 | 483 |
+| 12288 | 4.07 | 0.931 | 3.15 / 0.82 | 519 |
+| 16384 | 4.23 | 0.896 | 4.19 / 1.08 | 539 |
+**Decision: keep frozen 8K.** Smaller V costs sequence length and hot-KV context for little head saving; factorizing the head (2.10→0.56 MB) is the real lever. 12K + factorized head is the only re-tokenization worth revisiting (≈7% gain; needs full retrain).
+
 ## Next increments
 1. SFT v5 on the best L-base; factorized-head ablation; staged QAT with INT4 export parity.
 2. Measure RSP INT4 GEMV + attention compute per token on hardware (needs SC64 lock).
