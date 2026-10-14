@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""One guarded resident-RSP ROM run, passive completion, and strict SRAM capture.
+
+Own the standard nonblocking SC64 lock through upload, execution and capture.
+Reuse sc64_live's transport/capture; never poll AUX or SRAM while guest runs.
+"""
+from __future__ import annotations
+import argparse
+import contextlib
+import datetime as dt
+import json
+import select
+import shutil
+import sys
+import time
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+import sc64_live as live
+from sc64_lock import acquire_sc64_lock,release_sc64_lock
+from experiments.t64_quality.verify_resident_rsp_block_physical_sram_v2 import (
+    _verify_manifest,verify,
+)
+
+class Tee:
+    def __init__(self,stream,file):self.stream,self.file=stream,file
+    def write(self,s):self.stream.write(s);self.file.write(s);self.flush();return len(s)
+    def flush(self):self.stream.flush();self.file.flush()
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--build',required=True,type=Path)
+    p.add_argument('--output',required=True,type=Path)
+    p.add_argument('--port')
+    p.add_argument('--timeout',type=float,default=60)
+    a=p.parse_args()
+    if not 0<a.timeout<=120:raise SystemExit('timeout must be positive and bounded')
+    live.guard()
+    build=a.build.resolve();out=a.output.resolve()
+    rom=build/'resident_block_rsp_v2.z64';elf=build/'resident_block_rsp_v2.elf'
+    manifest=build/'manifest.json';meta=json.loads(manifest.read_text())
+    build_id,rom_sha=_verify_manifest(meta,rom,elf)
+    if out.exists():raise SystemExit('Evidence directory is create-only')
+    lock=acquire_sc64_lock('resident-rsp-block-v2 upload/run/capture')
+    proc=None
+    try:
+        out.mkdir(parents=True,exist_ok=False)
+        for f in (rom,elf,manifest):shutil.copyfile(f,out/f.name)
+        receipt={'started_utc':dt.datetime.now(dt.timezone.utc).isoformat(),
+                 'rom_sha256':rom_sha,'rom_build_id':build_id,
+                 'sc64_lock':'/tmp/tensor64-sc64-supervisor.lock',
+                 'physical_upload_performed':False,'physical_measurement_taken':False,
+                 'passive_completion_observed':False,'status':'starting',
+                 'AUX_or_SRAM_polled_during_execution':False}
+        def save():
+            (out/'run_receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        save();port=live.choose_port(a.port);receipt['port']=port
+        print('ROM identity verified; SC64 lock held. Uploading '+build_id,flush=True)
+        cp=live.deployer_cmd(port,['upload','--reboot','--save-type','sram','--no-shadow',str(rom)],timeout=20)
+        (out/'upload.log').write_text(cp.stdout+cp.stderr);live.print_cp(cp)
+        receipt['upload_exit']=cp.returncode;receipt['physical_upload_performed']=cp.returncode==0;save()
+        if cp.returncode:raise RuntimeError('SC64 upload failed')
+        print('Listening passively for the guest durable-save completion; no AUX/SRAM polling.',flush=True)
+        proc=live.debug_process(port);deadline=time.monotonic()+a.timeout
+        terminal=None
+        with (out/'guest_usb.log').open('w') as log:
+            while time.monotonic()<deadline:
+                ready,_,_=select.select([proc.stdout.fileno()],[],[],max(0,min(0.25,deadline-time.monotonic())))
+                if not ready:
+                    if proc.poll() is not None:break
+                    continue
+                line=proc.stdout.readline()
+                if not line:
+                    if proc.poll() is not None:break
+                    continue
+                log.write(line);log.flush();print(line,end='',flush=True)
+                if 'T64BENCH,SAVE_DMA_COMPLETE,' in line:
+                    terminal=line.strip();break
+        live.terminate_child(proc);proc=None
+        receipt['terminal_usb_line']=terminal
+        receipt['passive_completion_observed']=terminal is not None;save()
+        if terminal is None:
+            receipt['status']='timeout_no_capture';save()
+            raise RuntimeError('No terminal guest signal; SRAM was NOT scraped and no automatic reset attempted')
+        print('Guest has left timed execution; capturing durable SRAM.',flush=True)
+        with (out/'capture.log').open('w') as log:
+            with contextlib.redirect_stdout(Tee(sys.stdout,log)),contextlib.redirect_stderr(Tee(sys.stderr,log)):
+                rc=live.capture(port,out/'capture',elf)
+        receipt['capture_exit']=rc;receipt['physical_capture_performed']=True;save()
+        report=verify(out/'capture/telemetry.sav',rom,manifest,elf)
+        (out/'resident_rsp_strict.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
+        receipt['status']=report['status'];receipt['sram_sha256']=report['sram_sha256']
+        receipt['physical_measurement_taken']=True
+        receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat();save()
+        totals=report['totals_raw_ticks_and_nominal_ms']
+        print(json.dumps({'status':report['status'],'ROM_SHA256':rom_sha,
+            'SRAM_SHA256':report['sram_sha256'],'variants':totals,'evidence':str(out)},indent=2),flush=True)
+    except Exception as e:
+        if out.is_dir() and 'receipt' in locals():
+            receipt['error']=str(e);receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat()
+            if receipt.get('status')=='starting':receipt['status']='failed'
+            save()
+        raise
+    finally:
+        live.terminate_child(proc);release_sc64_lock(lock)
+
+if __name__=='__main__':main()

@@ -39,8 +39,16 @@ def tile_scales_f32(src: np.ndarray, bits: int) -> np.ndarray:
     return np.maximum(np.abs(tiles).max(axis=(2, 3)) / np.float32(qmax), np.float32(1e-8)).astype(np.float32)
 
 
-def pack_tiles_f16(src: np.ndarray, bits: int = 4) -> bytes:
+def _scale_format_name(scale_format: str) -> str:
+    if not isinstance(scale_format, str) or scale_format not in ("fp16", "q15"):
+        raise ValueError("scale_format must be 'fp16' or 'q15'")
+    return scale_format
+
+
+def pack_tiles(src: np.ndarray, bits: int = 4, scale_format: str = "fp16") -> bytes:
+    """Pack RSP-laned codes with FP16 (default) or signed BE Q0.15 tile scales."""
     qmin, qmax = code_range(bits)
+    scale_format = _scale_format_name(scale_format)
     if src.ndim != 2 or not np.isfinite(src).all():
         raise ValueError("matrix must be finite and 2D")
     rows, cols = src.shape
@@ -55,14 +63,35 @@ def pack_tiles_f16(src: np.ndarray, bits: int = 4) -> bytes:
     words = (g[..., 0].astype(np.uint16) | (g[..., 1].astype(np.uint16) << 4) |
              (g[..., 2].astype(np.uint16) << 8) | (g[..., 3].astype(np.uint16) << 12))
     code_bytes = words.transpose(0, 1, 3, 2).astype(">u2").tobytes()
-    be_half = scale.T.astype(">f2")
-    if not np.isfinite(be_half.astype(np.float32)).all() or np.any(be_half == 0):
-        raise RuntimeError("FP16 tile scaling would saturate or underflow")
-    return code_bytes + be_half.tobytes()
+    if scale_format == "fp16":
+        be_scale = scale.T.astype(">f2")
+        if not np.isfinite(be_scale.astype(np.float32)).all() or np.any(be_scale == 0):
+            raise RuntimeError("FP16 tile scaling would saturate or underflow")
+    else:
+        # Codes above deliberately use the original FP32 QAT scale. Q0.15
+        # changes only the serialized scale; it does not alter code selection.
+        q15 = np.rint(scale.astype(np.float64) * 32768.0)
+        if not np.isfinite(q15).all() or np.any(q15 < 1) or np.any(q15 > 32767):
+            raise ValueError("Q0.15 tile scale must round to a positive signed16 value")
+        be_scale = q15.T.astype(">i2")
+    return code_bytes + be_scale.tobytes()
 
 
-def unpack_tiles_f16(blob: bytes, rows: int, cols: int) -> np.ndarray:
+def pack_tiles_f16(src: np.ndarray, bits: int = 4) -> bytes:
+    """Backward-compatible FP16-scale exporter; output remains byte-identical."""
+    return pack_tiles(src, bits, scale_format="fp16")
+
+
+def pack_tiles_q15(src: np.ndarray, bits: int = 4) -> bytes:
+    """Pack the same codes with signed BE Q0.15 scale metadata."""
+    return pack_tiles(src, bits, scale_format="q15")
+
+
+def unpack_tiles(blob: bytes, rows: int, cols: int, scale_format: str = "fp16") -> np.ndarray:
     """Vectorised inverse (independent of the packer's code path): float32 dequantised matrix."""
+    scale_format = _scale_format_name(scale_format)
+    if rows <= 0 or cols <= 0 or rows % 8 or cols % 64:
+        raise ValueError("tile dimensions must be positive multiples of 8x64")
     rt, ct = rows // 8, cols // 64
     n_code = rows * cols // 2
     if len(blob) != n_code + rt * ct * 2:
@@ -71,9 +100,27 @@ def unpack_tiles_f16(blob: bytes, rows: int, cols: int) -> np.ndarray:
     words = words.transpose(0, 1, 3, 2)  # grp, blk, r, j
     nib = np.stack([(words >> (4 * k)) & 15 for k in range(4)], axis=-1).astype(np.int16) - 8  # grp,blk,r,j,k
     codes = nib.reshape(ct, rt, 8, 64)  # grp, blk, r, col-in-tile
-    scale = np.frombuffer(blob[n_code:], dtype=">f2").astype(np.float32).reshape(ct, rt)
+    if scale_format == "fp16":
+        scale = np.frombuffer(blob[n_code:], dtype=">f2").astype(np.float32).reshape(ct, rt)
+        if not np.isfinite(scale).all() or np.any(scale <= 0):
+            raise ValueError("FP16 tile scales must be finite and positive")
+    else:
+        q15 = np.frombuffer(blob[n_code:], dtype=">i2").astype(np.int32).reshape(ct, rt)
+        if np.any(q15 <= 0):
+            raise ValueError("Q0.15 tile scales must be positive signed16 values")
+        scale = q15.astype(np.float32) / np.float32(32768.0)
     deq = codes.astype(np.float32) * scale[:, :, None, None]
     return deq.transpose(1, 2, 0, 3).reshape(rows, cols)  # blk, r, grp, c
+
+
+def unpack_tiles_f16(blob: bytes, rows: int, cols: int) -> np.ndarray:
+    """Backward-compatible FP16-scale decoder."""
+    return unpack_tiles(blob, rows, cols, scale_format="fp16")
+
+
+def unpack_tiles_q15(blob: bytes, rows: int, cols: int) -> np.ndarray:
+    """Decode signed BE Q0.15 scale metadata to float32 weights."""
+    return unpack_tiles(blob, rows, cols, scale_format="q15")
 
 
 def packed_bytes(rows: int, cols: int, bits: int = 4, dense3: bool = False) -> int:
@@ -94,10 +141,13 @@ def _w(t):  # torch param -> numpy float32 in deployed (out, in) orientation han
     return t.detach().cpu().float().numpy()
 
 
-def dequant_model_weights(model, bits: int, fp16_scale: bool = True) -> dict:
+def dequant_model_weights(model, bits: int, fp16_scale: bool = True, *, scale_format: str | None = None) -> dict:
     """Return {param_name: dequantised tensor in the param's own orientation} for every
     tile-quantised tensor the QAT forward touches (attn/ffn matrices, embedding, factorized head)."""
     import torch
+    fmt = scale_format if scale_format is not None else ("fp16" if fp16_scale else "fp32")
+    if not isinstance(fmt, str) or fmt not in ("fp16", "q15", "fp32"):
+        raise ValueError("scale_format must be 'fp16', 'q15', or 'fp32'")
     out = {}
     cfg = model.cfg
     for name, p in model.named_parameters():
@@ -112,8 +162,9 @@ def dequant_model_weights(model, bits: int, fp16_scale: bool = True) -> dict:
         w = _w(p)
         transposed = name in ("head_a", "head_b")  # stored (in, out); deployed tiles are (out, in)
         m = w.T if transposed else w
-        if fp16_scale:
-            d = unpack_tiles_f16(pack_tiles_f16(np.ascontiguousarray(m), bits), *m.shape)
+        if fmt in ("fp16", "q15"):
+            d = unpack_tiles(pack_tiles(np.ascontiguousarray(m), bits, scale_format=fmt), *m.shape,
+                             scale_format=fmt)
         else:
             qmin, qmax = code_range(bits)
             sc = tile_scales_f32(m, bits)
@@ -125,25 +176,26 @@ def dequant_model_weights(model, bits: int, fp16_scale: bool = True) -> dict:
 
 
 def parity_check(bits: int = 3, seed: int = 1996, cfg_overrides: dict | None = None, tokenizer: Path | None = None,
-                 weight_std: float = 0.05) -> dict:
+                 weight_std: float = 0.05, scale_format: str = "fp16") -> dict:
     """Random-init (seeded) model; QAT-on forward vs QAT-off forward of the dequantised export.
 
     Weights are re-drawn with std=weight_std so the quantiser is exercised away from toy scales.
-    Returns max abs logit diff for FP16-scale export and for the exact-FP32-scale export.
+    Returns max abs logit diff for the selected serialized-scale export and exact-FP32-scale export.
     """
     import torch
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
     from experiments.t64_quality import model as base_mod, t64cs_hybrid as hyb_mod
+    scale_format = _scale_format_name(scale_format)
     saved = (base_mod.fake_quantize_tile_int4, hyb_mod.fake_quantize_tile_int4)
     apply_qat_bits(bits)  # process-global rebinding (bits==4 no-op); restored in finally
     try:
-        return _parity_body(bits, seed, cfg_overrides, tokenizer, weight_std)
+        return _parity_body(bits, seed, cfg_overrides, tokenizer, weight_std, scale_format)
     finally:
         base_mod.fake_quantize_tile_int4, hyb_mod.fake_quantize_tile_int4 = saved
 
 
-def _parity_body(bits, seed, cfg_overrides, tokenizer, weight_std) -> dict:
+def _parity_body(bits, seed, cfg_overrides, tokenizer, weight_std, scale_format) -> dict:
     import torch
     from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
     cfg = dict(vocab_size=8192, d_model=512, n_heads=8, n_kv_heads=2, head_dim=64, n_physical_layers=2, loops=2,
@@ -166,13 +218,15 @@ def _parity_body(bits, seed, cfg_overrides, tokenizer, weight_std) -> dict:
         ids = (tok.encode("User: " + q + "\nAssistant:", add_special_tokens=False).ids
                if tok is not None else [(7 * i + len(q)) % cfg["vocab_size"] for i in range(20)])
         seqs.append([i % cfg["vocab_size"] for i in ids][: cfg["max_seq_len"]])
-    result = {"bits": bits, "head_rank": cfg.get("head_rank"), "n_prompts": len(seqs),
+    if scale_format not in ("fp16", "q15"):
+        raise ValueError("scale_format must be 'fp16' or 'q15'")
+    result = {"bits": bits, "scale_format": scale_format, "head_rank": cfg.get("head_rank"), "n_prompts": len(seqs),
               "tokenizer": str(tpath) if tok is not None else None}
     with torch.no_grad():
         m.enable_qat(True)
         ref = [m(torch.tensor([s]))[0] for s in seqs]
-        for label, fp16 in (("fp16_scale_export", True), ("fp32_scale_export", False)):
-            deq = dequant_model_weights(m, bits, fp16)
+        for label, fmt in ((f"{scale_format}_scale_export", scale_format), ("fp32_scale_export", "fp32")):
+            deq = dequant_model_weights(m, bits, scale_format=fmt)
             m2 = T64CSHybrid(T64CSConfig(**cfg)).eval()
             sd = {k: v.clone() for k, v in m.state_dict().items()}
             sd.update(deq)
@@ -189,9 +243,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--bits", type=int, default=3)
     ap.add_argument("--head-rank", type=int, default=None)
+    ap.add_argument("--scale-format", choices=("fp16", "q15"), default="fp16")
     ap.add_argument("--json", type=Path, default=None)
     a = ap.parse_args()
-    r = parity_check(a.bits, cfg_overrides={"head_rank": a.head_rank} if a.head_rank else None)
+    r = parity_check(a.bits, cfg_overrides={"head_rank": a.head_rank} if a.head_rank else None,
+                     scale_format=a.scale_format)
     print(json.dumps(r, indent=1))
     if a.json:
         a.json.write_text(json.dumps(r, indent=1) + "\n")
