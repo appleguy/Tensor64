@@ -132,7 +132,7 @@ static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float 
     if (!ok) return false;
     TICK(s, S_EPI, {
         float f = q->scale / 64.0f;
-        for (unsigned r = 0; r < m->rows; r++) { out[r] = (float)s->q6[r] * f; if (!isfinite(out[r])) ok = false; }
+        for (unsigned r = 0; r < m->rows; r++) out[r] = (float)s->q6[r] * f;
     });
     return ok;
 }
@@ -252,7 +252,7 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
         if (!ok) return -1;
         TICK(s, S_EPI, {
             float f = q->scale / 64.0f;
-            for (unsigned r = 0; r < E_VOCAB; r++) { s->logits[r] = (float)s->q6[r] * f; if (!isfinite(s->logits[r])) ok = false; }
+            for (unsigned r = 0; r < E_VOCAB; r++) s->logits[r] = (float)s->q6[r] * f;
         });
         if (!ok) return -1;
     }

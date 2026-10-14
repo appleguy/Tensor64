@@ -25,10 +25,14 @@ static void sample_heap(void) {
     if (accounted > rdram_peak) rdram_peak = accounted;
     heap_total = (unsigned)s.total;
 }
-static int32_t unpack_dot(const uint16_t *r, unsigned row) {
-    const uint16_t *d = r + (row / 8) * 16;
-    uint32_t u = ((uint32_t)d[8 + row % 8] << 16) | d[row % 8];
-    int32_t v; memcpy(&v, &u, 4); return v;
+static inline void unpack_dots(const uint16_t *r, unsigned rows, int32_t *out) {
+    for (unsigned i = 0; i < rows; i += 8) {
+        const uint16_t *d = r + (i / 8) * 16;
+        for (int k = 0; k < 8; k++) {
+            uint32_t u = ((uint32_t)d[8 + k] << 16) | d[k];
+            out[i + k] = (int32_t)u;
+        }
+    }
 }
 static bool guards_ok(void) {
     const uint8_t *p = UncachedAddr(guard_mem);
@@ -47,7 +51,8 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
                    phys24(raw), m->rows, phys24(m->scales + (size_t)g * (m->rows / 8) * 2),
                    (uint32_t)q->sums[g], g != 0, 0);
     rspq_flush(); rspq_wait();
-    for (unsigned r = 0; r < m->rows; r++) out[r] = unpack_dot(raw, r);
+    data_cache_hit_invalidate(raw, m->rows * 4u);
+    unpack_dots(raw, m->rows, out);
     return true;
 }
 static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
@@ -55,8 +60,9 @@ static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
     for (unsigned h = 0; h < E_NH; h++)
         rspq_write(kv_overlay, 0, phys24(s->kc[l][h / 4]), phys24(qc + h * E_HD), phys24(raw + h * E_CTX * 2), E_CTX);
     rspq_flush(); rspq_wait();
+    data_cache_hit_invalidate(raw, E_NH * E_CTX * 4u);
     for (unsigned h = 0; h < E_NH; h++)
-        for (unsigned p = 0; p < E_CTX; p++) dots[h * E_CTX + p] = unpack_dot(raw + h * E_CTX * 2, p);
+        unpack_dots(raw + h * E_CTX * 2, E_CTX, dots + h * E_CTX);
     return true;
 }
 static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
@@ -64,8 +70,9 @@ static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
     for (unsigned h = 0; h < E_NH; h++)
         rspq_write(kv_overlay, 1, phys24(s->vc[l][h / 4]), phys24(wc + h * E_CTX), phys24(raw + h * E_HD * 2), E_CTX);
     rspq_flush(); rspq_wait();
+    data_cache_hit_invalidate(raw, E_NH * E_HD * 4u);
     for (unsigned h = 0; h < E_NH; h++)
-        for (unsigned d = 0; d < E_HD; d++) dots[h * E_HD + d] = unpack_dot(raw + h * E_HD * 2, d);
+        unpack_dots(raw + h * E_HD * 2, E_HD, dots + h * E_HD);
     return true;
 }
 static void rsp_sync(void *ctx, const void *p, size_t n) { (void)ctx; data_cache_hit_writeback((void *)p, n); }
@@ -131,7 +138,7 @@ int main(void) {
     e_state *st = g_state;
     memset(guard_mem, 0xa5, DOT_BYTES + 2 * GUARD_BYTES);
     data_cache_hit_writeback_invalidate(guard_mem, DOT_BYTES + 2 * GUARD_BYTES);
-    raw = (uint16_t *)UncachedAddr(guard_mem + GUARD_BYTES);
+    raw = (uint16_t *)(guard_mem + GUARD_BYTES);
     rspq_init();
     scaled_overlay = rspq_overlay_register(&rsp_scaled_i4);
     kv_overlay = rspq_overlay_register(&rsp_attention_kv);
