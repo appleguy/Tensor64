@@ -123,11 +123,8 @@ static bool quantize(const float *x, unsigned cols, e_quant *q) {
     return ok;
 }
 
-static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x, float *out) {
-    e_quant *q = &s->quant;
+static bool gemv_with_quant(e_state *s, const e_backend *be, const e_mat *m, const e_quant *q, float *out) {
     bool ok = true;
-    TICK(s, S_QUANT, ok = quantize(x, m->cols, q));
-    if (!ok) return false;
     TICK(s, S_GEMV, ok = be->gemv(be->ctx ? be->ctx : s, m, q, s->q6));
     if (!ok) return false;
     TICK(s, S_EPI, {
@@ -135,6 +132,14 @@ static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float 
         for (unsigned r = 0; r < m->rows; r++) out[r] = (float)s->q6[r] * f;
     });
     return ok;
+}
+
+static bool linear(e_state *s, const e_backend *be, const e_mat *m, const float *x, float *out) {
+    e_quant *q = &s->quant;
+    bool ok = true;
+    TICK(s, S_QUANT, ok = quantize(x, m->cols, q));
+    if (!ok) return false;
+    return gemv_with_quant(s, be, m, q, out);
 }
 
 static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {
@@ -222,9 +227,12 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
                 for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];
                 rms_norm(s->x, m->attn_norm[l], s->n);
             });
-            if (!linear(s, be, &W[M_WQ], s->n, s->q)) return -1;
+            bool ok = true;
+            TICK(s, S_QUANT, ok = quantize(s->n, E_D, &s->quant));
+            if (!ok) return -1;
+            if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q)) return -1;
             if (r == 0) {
-                if (!linear(s, be, &W[M_WK], s->n, s->k) || !linear(s, be, &W[M_WV], s->n, s->v)) return -1;
+                if (!gemv_with_quant(s, be, &W[M_WK], &s->quant, s->k) || !gemv_with_quant(s, be, &W[M_WV], &s->quant, s->v)) return -1;
             }
             TICK(s, S_ROPE, { rope(m, s->pos, s->q, E_NH); if (r == 0) rope(m, s->pos, s->k, E_NKV); });
             if (r == 0) TICK(s, S_KVSTORE, store_kv(s, be, l));
@@ -234,7 +242,9 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
                 for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d];
                 rms_norm(s->x, m->ffn_norm[l], s->n);
             });
-            if (!linear(s, be, &W[M_WG], s->n, s->gate) || !linear(s, be, &W[M_WU], s->n, s->up)) return -1;
+            TICK(s, S_QUANT, ok = quantize(s->n, E_D, &s->quant));
+            if (!ok) return -1;
+            if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate) || !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up)) return -1;
             TICK(s, S_ACT, {
                 t64_swiglu(s->gate, s->up, E_F, s->ff);
             });
@@ -250,13 +260,17 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
         if (!ok) return -1;
         TICK(s, S_HEAD, ok = be->gemv(be->ctx ? be->ctx : s, &m->emb, q, s->q6));
         if (!ok) return -1;
+        int best = 0;
         TICK(s, S_EPI, {
             float f = q->scale / 64.0f;
-            for (unsigned r = 0; r < E_VOCAB; r++) s->logits[r] = (float)s->q6[r] * f;
+            float best_val = (float)s->q6[0] * f;
+            s->logits[0] = best_val;
+            for (unsigned r = 1; r < E_VOCAB; r++) {
+                float val = (float)s->q6[r] * f;
+                s->logits[r] = val;
+                if (val > best_val) { best_val = val; best = (int)r; }
+            }
         });
-        if (!ok) return -1;
+        return best;
     }
-    int best = 0;
-    TICK(s, S_ARGMAX, { for (unsigned r = 1; r < E_VOCAB; r++) if (s->logits[r] > s->logits[best]) best = (int)r; });
-    return best;
 }
