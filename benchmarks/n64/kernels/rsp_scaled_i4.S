@@ -12,16 +12,18 @@
 #define GV_M0   (%lo(GV_STATE)+0xA00)
 #define GV_M1   (%lo(GV_STATE)+0xA10)
 #define GV_PARAM (%lo(GV_STATE)+0xA20)
+#define GV_SUMS  (%lo(GV_STATE)+0xA40)
 #define GV_CONSTS (%lo(GV_CONST_DATA))
 .set noreorder
 .set at
 .data
 RSPQ_BeginOverlayHeader
  RSPQ_DefineCommand ScaledGemv_Run, 32
+ RSPQ_DefineCommand ScaledGemv_Batch, 32
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
  .align 4
-GV_STATE: .ds.b 0xA40
+GV_STATE: .ds.b 0xA80
 RSPQ_EndSavedState
 .align 4
 GV_CONST_DATA:
@@ -349,3 +351,323 @@ ScaledGemv_Run:
  move ra,s7
  jr ra
  nop
+
+ScaledGemv_Batch:
+ move s7, ra
+ lw v0, CMD_ADDR(16, 32)
+ lw t0, CMD_ADDR(20, 32)
+ lw t1, CMD_ADDR(24, 32)
+
+ sll t2, a3, 5
+ srl t3, a3, 2
+ srl s6, a3, 5
+
+ li t4, GV_PARAM
+ sw a0, 0(t4)
+ sw a1, 4(t4)
+ sw a2, 8(t4)
+ sw v0, 12(t4)
+ sw t2, 16(t4)
+ sw t3, 20(t4)
+ sw t1, 24(t4)
+ sw s6, 28(t4)
+
+ move s0, t0
+ li s4, GV_SUMS
+ sll t0, t1, 2
+ addi t0, -1
+ move t1, zero
+ jal DMAIn
+ nop
+
+ ctc2 zero, COP2_CTRL_VCO
+
+ li t0, GV_CONSTS
+ lqv $v24, 0, 0x00, t0
+ lqv $v25, 0, 0x10, t0
+ lqv $v26, 0, 0x20, t0
+ lqv $v27, 0, 0x30, t0
+
+ move s2, zero
+
+.Lbatch_chunk_loop:
+ vxor $v00, $v00, $v00
+ li t0, GV_OUT
+ sqv $v00, 0, 0x00, t0
+ sqv $v00, 0, 0x10, t0
+ sqv $v00, 0, 0x20, t0
+ sqv $v00, 0, 0x30, t0
+ sqv $v00, 0, 0x40, t0
+ sqv $v00, 0, 0x50, t0
+ sqv $v00, 0, 0x60, t0
+ sqv $v00, 0, 0x70, t0
+
+ li t4, GV_PARAM
+ lw a0, 0(t4)
+ sll t0, s2, 10
+ addu s5, a0, t0
+
+ lw v0, 12(t4)
+ sll t0, s2, 3
+ addu v0, v0, t0
+
+ lw a1, 4(t4)
+ li k1, GV_SUMS
+ lw s6, 24(t4)
+
+ move s0, s5
+ li s4, GV_W0
+ li t0, 1023
+ move t1, zero
+ jal DMAInAsync
+ nop
+
+ move s0, v0
+ li s4, GV_M0
+ li t0, 7
+ move t1, zero
+ jal DMAInAsync
+ nop
+
+ lw t2, 16(t4)
+ addu s5, s5, t2
+ lw t3, 20(t4)
+ addu v0, v0, t3
+
+ li s3, GV_W0
+ li k0, GV_W1
+ li v1, GV_M0
+
+.Lbatch_group_loop:
+ move s0, a1
+ li s4, GV_ACT
+ li t0, 127
+ move t1, zero
+ jal DMAIn
+ nop
+ addiu a1, 128
+
+ li t0, GV_ACT
+ lqv $v16, 0, 0x00, t0
+ lqv $v17, 0, 0x10, t0
+ lqv $v18, 0, 0x20, t0
+ lqv $v19, 0, 0x30, t0
+ lqv $v20, 0, 0x40, t0
+ lqv $v21, 0, 0x50, t0
+ lqv $v22, 0, 0x60, t0
+ lqv $v23, 0, 0x70, t0
+
+ jal DMAWaitIdle
+ nop
+
+ addiu t0, s6, -1
+ beqz t0, .Lbatch_no_prefetch
+ nop
+
+ move s0, s5
+ move s4, k0
+ li t0, 1023
+ move t1, zero
+ jal DMAInAsync
+ nop
+ li t4, GV_PARAM
+ lw t2, 16(t4)
+ addu s5, s5, t2
+
+ move s0, v0
+ li t0, GV_M0
+ bne v1, t0, .Lbatch_pref_meta_m0
+ li s4, GV_M0
+ li s4, GV_M1
+.Lbatch_pref_meta_m0:
+ li t0, 7
+ move t1, zero
+ jal DMAInAsync
+ nop
+ lw t3, 20(t4)
+ addu v0, v0, t3
+
+.Lbatch_no_prefetch:
+ lw t2, 0(k1)
+ addiu k1, 4
+ sll t2, t2, 3
+ sra t3, t2, 16
+
+ move t4, v1
+ li t5, GV_OUT
+ move t8, s3
+ li t9, GV_OUT
+ li t6, 4
+
+.Lbatch_inner_block:
+ unpack_4words 0x00, 0x10, 0x20, 0x30
+ vmudh $v28, $v00, $v16.e0
+ vmadh $v28, $v01, $v16.e1
+ vmadh $v28, $v02, $v16.e2
+ vmadh $v28, $v03, $v16.e3
+ vmadh $v28, $v04, $v16.e4
+ vmadh $v28, $v05, $v16.e5
+ vmadh $v28, $v06, $v16.e6
+ vmadh $v28, $v07, $v16.e7
+ vmadh $v28, $v08, $v17.e0
+ vmadh $v28, $v09, $v17.e1
+ vmadh $v28, $v10, $v17.e2
+ vmadh $v28, $v11, $v17.e3
+ vmadh $v28, $v12, $v17.e4
+ vmadh $v28, $v13, $v17.e5
+ vmadh $v28, $v14, $v17.e6
+ vmadh $v28, $v15, $v17.e7
+ vsar $v29, COP2_ACC_MD
+ vsar $v30, COP2_ACC_HI
+ unpack_4words 0x40, 0x50, 0x60, 0x70
+ vmudh $v28, $v00, $v18.e0
+ vmadh $v28, $v01, $v18.e1
+ vmadh $v28, $v02, $v18.e2
+ vmadh $v28, $v03, $v18.e3
+ vmadh $v28, $v04, $v18.e4
+ vmadh $v28, $v05, $v18.e5
+ vmadh $v28, $v06, $v18.e6
+ vmadh $v28, $v07, $v18.e7
+ vmadh $v28, $v08, $v19.e0
+ vmadh $v28, $v09, $v19.e1
+ vmadh $v28, $v10, $v19.e2
+ vmadh $v28, $v11, $v19.e3
+ vmadh $v28, $v12, $v19.e4
+ vmadh $v28, $v13, $v19.e5
+ vmadh $v28, $v14, $v19.e6
+ vmadh $v28, $v15, $v19.e7
+ vsar $v28, COP2_ACC_MD
+ vsar $v31, COP2_ACC_HI
+ vaddc $v29, $v29, $v28
+ vadd  $v30, $v30, $v31
+ unpack_4words 0x80, 0x90, 0xa0, 0xb0
+ vmudh $v28, $v00, $v20.e0
+ vmadh $v28, $v01, $v20.e1
+ vmadh $v28, $v02, $v20.e2
+ vmadh $v28, $v03, $v20.e3
+ vmadh $v28, $v04, $v20.e4
+ vmadh $v28, $v05, $v20.e5
+ vmadh $v28, $v06, $v20.e6
+ vmadh $v28, $v07, $v20.e7
+ vmadh $v28, $v08, $v21.e0
+ vmadh $v28, $v09, $v21.e1
+ vmadh $v28, $v10, $v21.e2
+ vmadh $v28, $v11, $v21.e3
+ vmadh $v28, $v12, $v21.e4
+ vmadh $v28, $v13, $v21.e5
+ vmadh $v28, $v14, $v21.e6
+ vmadh $v28, $v15, $v21.e7
+ vsar $v28, COP2_ACC_MD
+ vsar $v31, COP2_ACC_HI
+ vaddc $v29, $v29, $v28
+ vadd  $v30, $v30, $v31
+ unpack_4words 0xc0, 0xd0, 0xe0, 0xf0
+ vmudh $v28, $v00, $v22.e0
+ vmadh $v28, $v01, $v22.e1
+ vmadh $v28, $v02, $v22.e2
+ vmadh $v28, $v03, $v22.e3
+ vmadh $v28, $v04, $v22.e4
+ vmadh $v28, $v05, $v22.e5
+ vmadh $v28, $v06, $v22.e6
+ vmadh $v28, $v07, $v22.e7
+ vmadh $v28, $v08, $v23.e0
+ vmadh $v28, $v09, $v23.e1
+ vmadh $v28, $v10, $v23.e2
+ vmadh $v28, $v11, $v23.e3
+ vmadh $v28, $v12, $v23.e4
+ vmadh $v28, $v13, $v23.e5
+ vmadh $v28, $v14, $v23.e6
+ vmadh $v28, $v15, $v23.e7
+ vsar $v28, COP2_ACC_MD
+ vsar $v31, COP2_ACC_HI
+ vaddc $v29, $v29, $v28
+ vadd  $v30, $v30, $v31
+
+ vxor $v00, $v00, $v00
+ mtc2 t2, $v08.e0
+ mtc2 t3, $v09.e0
+ li t0, GV_CONSTS
+ lqv $v07, 0, 0x40, t0
+ lhu t7, 0(t4)
+ mtc2 t7, $v03.e0
+ vsubc $v29, $v29, $v08.e0
+ vsub $v30, $v30, $v09.e0
+ vor $v01, $v00, $v07.e1
+ vor $v02, $v00, $v07.e0
+ nop
+ nop
+ vlt $v06, $v29, $v00
+ vmrg $v02, $v02, $v00
+ ctc2 zero, COP2_CTRL_VCO
+ nop
+ nop
+ vadd $v30, $v30, $v02
+ lqv $v04, 0, 0x00, t5
+ lqv $v05, 0, 0x10, t5
+ nop
+ vmulf $v28, $v29, $v03.e0
+ vmacf $v28, $v01, $v07.e2
+ vmadh $v28, $v30, $v03.e0
+ vmadh $v28, $v30, $v03.e0
+ vsar $v08, COP2_ACC_LO
+ vsar $v09, COP2_ACC_MD
+ vsar $v10, COP2_ACC_HI
+ addiu t4, 2
+ addiu t8, 256
+ addiu t6, -1
+ vmudn $v11, $v09, $v07.e3
+ vmudl $v12, $v08, $v07.e3
+ vmudn $v13, $v10, $v07.e3
+ vmudl $v14, $v09, $v07.e3
+ nop
+ vor $v11, $v11, $v12
+ nop
+ vor $v13, $v13, $v14
+ nop
+ vaddc $v11, $v11, $v04
+ nop
+ vadd $v13, $v13, $v05
+ nop
+ sqv $v11, 0, 0x00, t9
+ nop
+ nop
+ sqv $v13, 0, 0x10, t9
+ addiu t5, 32
+ addiu t9, 32
+ bnez t6, .Lbatch_inner_block
+ nop
+
+ move t0, s3
+ move s3, k0
+ move k0, t0
+
+ li t0, GV_M0
+ bne v1, t0, .Lbatch_swap_meta
+ li v1, GV_M0
+ li v1, GV_M1
+.Lbatch_swap_meta:
+ addiu s6, -1
+ bnez s6, .Lbatch_group_loop
+ nop
+
+ li t4, GV_PARAM
+ lw a2, 8(t4)
+ sll t0, s2, 7
+ addu s0, a2, t0
+ li s4, GV_OUT
+ li t0, 127
+ move t1, zero
+ jal DMAOutAsync
+ nop
+
+ addiu s2, 1
+ lw t0, 28(t4)
+ bne s2, t0, .Lbatch_chunk_loop
+ nop
+
+ jal DMAWaitIdle
+ nop
+ move ra, s7
+ jr ra
+ nop
+
