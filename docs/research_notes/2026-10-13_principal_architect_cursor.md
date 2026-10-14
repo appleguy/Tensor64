@@ -18,6 +18,8 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - 2026-10-14 12:35 local: queue stalled 12:12–12:33 — orphan `python -i` (PID 30116, parent gone, from a rate-limited worker) held worker.lock; killed, queue resumed. If ticks return Last Result 2 with GPU idle, check for stray python holding T:\z-scratch\t64q1\queue\english_facts_long_20261013\worker.lock. E: floor now 20 GiB (owner, 7bcbc55); T: 46 GB free after Mac archive.
 - L100 (resident core, 8 loops, head r128): val NLL 3.486/3.151 vs L80 (4 loops) 3.518/3.184 → only −0.03 for 2× compute.
 
+- Factual likelihood eval (c5f175d): all 7 models 0.26–0.29 MC vs chance 0.245 (SE≈0.018) → no factual knowledge yet; Engram NLL gain ≠ facts; SFT hurt free-form. Decision: L200_lead_5b (L150 config, 5B tokens, factual eval every ~1B) queued after L160→L150 (5c6278b). Teacher core-knowledge corpus still awaits owner go-ahead post-panic.
+
 ## On resume
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
 0c. If a `SOL3_DONE` line exists: read `2026-10-14_sol_rsp_epilogue_attention_v1.md` summary; if a ROM is ready, run it physically (owner granted standing console permission) via a Sonnet worker with the HIL skill; integrate.
