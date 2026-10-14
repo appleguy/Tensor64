@@ -79,6 +79,12 @@ Fresh byte-level BPE on 200 MB refined train text, measured on 20 MB val_general
 - Data artifacts in outputs (`@bootgroup.net /etc/bin/…`, name-list loops) suggest residual code/path/boilerplate in the refined corpus → data audit in flight.
 - Resident core costs +0.28 NLL at half the params; G3 vs G11 ≈ equal (+0.04). This raises the value of Engram / streamed-knowledge capacity for the resident family.
 
+## SFT v5 on L10 + L35 (2026-10-14, MEAS-TRAIN; SHA verified)
+- L90b SFT (2336 steps, 249M supervised tokens, 32.5 min): held-out assistant NLL 2.71→**1.91**; rep-3gram 0.157 (top-k) / 0.072 (rep-penalty 1.1). Assistant style learned. **Strict grade 0/48 correct**, 3 partial, 18 wrong, 27 off-topic ("The largest prime number … is 2^2 = 1"; Berlin Wall "a significant architectural achievement"). Extract: T:\z-scratch\t64q1\evals\L90b_extract_20261014.md.
+- L35 resident INT3 (14.4M): val NLL **3.61** vs L30 INT4 10.9M 3.42 → INT3 QAT at 1B tokens costs >0.2 NLL despite +32% params. INT3 stays confined to streamed weights pending a better INT3 recipe.
+- **Diagnosis:** knowledge not stored, not format. Knowledge storage needs ~10²–10³ exposures per fact in varied phrasings (Allen-Zhu & Li, Physics of LMs 3.x); one-pass web text gives elementary facts only a few exposures.
+- **Decisions:** (1) teacher-distilled core-knowledge corpus (local Qwen on Mac Pro; ~10K vital topics, 15% topics held out; explanations + Q&A + paraphrases), trained multi-epoch mixed with web text; (2) 600-item likelihood-scored factual eval (discriminative when generation is weak) + 100 free-form; 48×128 stays the final gate; (3) knowledge capacity off-RDRAM (Engram, streamed layers) gains priority.
+
 ## Corpus audit (2026-10-14, MEAS-CPU; artifacts T:\z-scratch\t64q1\data_audit_20261014b\, spot-checked)
 (An earlier Haiku audit claiming "0% code, production-ready" had no artifacts and is discarded.)
 - 400 seeded windows: prose 84%, list/table 12%, code/markup 2%, paths/URLs/handles 1.3%, boilerplate 0.5%, garbled 0.5% (heuristic; 35/40 agree with a manual read, disagreements prose↔list only).
