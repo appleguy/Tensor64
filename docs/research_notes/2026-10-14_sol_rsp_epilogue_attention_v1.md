@@ -44,7 +44,18 @@ The strict verifier requires the original CRC envelope, exact ROM/ELF/source ide
 
 ## Physical results
 
-Pending. Do not infer MEASURED-PHYS latency from the native build or host tests. The prior baseline is `2026-10-14_resident_block_physical_v1.md`; source-level and arithmetic claims above are ANALYTIC.
+**Run by the e2e-decoder worker (Claude Opus 5.5), 2026-10-14 ~21:30 UTC, under the SC64 lock; evidence `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol3_resident_rsp_v2_20261014/run5_upload_run/`.** Unmodified build4 ROM (SHA256 `0d42cd30...485a`) was uploaded and run; passive completion, then strict SRAM verification: `accepted_strict_local_schema`.
+
+Correction to an earlier handoff: the FPE crash capsule (epc 0x8001309c, FCR31 0x01820e04) seen in `run4_postreset_capture` was NOT this ROM. Its gp (0x80030988) matches Gemini's `engram_microbench.elf`, its META row names `t64rom1:engram01...`, and the epc symbolizes to `engram_dequantize_row` (engram_reference.c:188, a `mul.s` on an fp16-derived scale; denormal/invalid operand with FS=1 raises Unimplemented Operation). The engram upload had overwritten the staged Sol3 ROM. No change to Sol3 code was needed.
+
+MEASURED-PHYS (guest CP0 Count at nominal 46.875 MHz; synthetic weights; one physical layer x 4 loops; untimed RSP-vs-CPU canaries passed; block and head outputs bit-exact vs the CPU fixed-contract reference in both variants; guards passed):
+
+| Variant | Block (4 passes) | Factorized head (rank 128) | RDRAM accounted high-water |
+|---|---|---|---|
+| independent KV | 9,134,284 ticks = 194.9 ms | 1,072,520 ticks = 22.9 ms | 2.59 MB |
+| shared KV | 9,142,509 ticks = 195.0 ms | 1,067,334 ticks = 22.8 ms | 2.59 MB |
+
+Block breakdown (independent, ticks): linear RSP 4.18M, attention softmax (CPU) 1.39M, finish 0.15M, K/V RSP dots 0.13M each, activation quantization 0.87M, epilogue conversion 0.94M. ANALYTIC extrapolation with the table above (3 resident layers, not measured): 3*B + H = about 607 ms/token, 1.65 tok/s (4 passes/layer); this ignores the tied 8192x512 head (larger than the factorized head) and the CPU-softmax cost growth with context. The decoder worker's end-to-end ROM supersedes this for real-model numbers (`2026-10-14_e2e_decoder_L30_v1.md`).
 
 ## Resident scaling model (ANALYTIC)
 
