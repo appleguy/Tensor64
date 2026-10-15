@@ -58,6 +58,12 @@ The original 768-token results changed by just **+1 prompt for IBM and +2 prompt
 
 Small category denominators, especially language and start/end, preclude strong per-category architectural conclusions. **Liquid's biggest observed strengths are structured format/content constraints**; IBM leads on punctuation and language constraints in this sample.
 
+## Critical Tensor64-specific axis: useful instructions per generated token
+
+The median captured completion was **78 tokens for IBM** and **153 for LiquidAI** at the host 768-token cap. At the owner's N64 physical decoding target of **1.0–1.5 tokens/sec**, these correspond to roughly **52–78 seconds** versus **102–153 seconds** for a single median-length reply, before prefill overhead. These are *hypothetical response-length implications*, not achieved physical hardware latency.
+
+Therefore, IFEval should be a **capability diagnostic, never Ultra's only optimization target**. Add an N64-oriented objective using **16/32/64-token answer budgets**: required factual content, complete formatting compliance, useful answer per token, early EOS/stop success, and abstention when uncertain. Ensure the same short-response fixtures remain excluded from training. Short-budget performance and original standard IFEval must be reported as separate scores.
+
 ## Interpretation and next steps
 
 1. LiquidAI's better instruction compliance is directionally consistent with its own published `IFEval` emphasis; IBM's better zero-shot factual choice-text likelihood in Tensor64's prior 600-item suite remains an independently supported signal. These tasks measure different capabilities, and **do not justify one blended score**.
