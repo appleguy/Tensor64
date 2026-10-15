@@ -202,6 +202,10 @@ def admission():
         if name in ("powershell.exe", "cmd.exe", "pwsh.exe"):
             continue
         if any(t in cmd + " " + name for t in HEAVY_PROCESSES):
+            # Owner 2026-10-14: CPU-only inference servers (e.g. WRX80 CPU Qwen) must not block the queue.
+            # An inference server counts only when the GPU actually holds memory (WDDM hides per-process VRAM).
+            if "llama" in name and gpu_used < 1024:
+                continue
             active.append({"pid": int(it["ProcessId"]), "name": name})
     reasons = []
     if gpu_free < GPU_FREE_MIN:
