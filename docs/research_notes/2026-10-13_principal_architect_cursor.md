@@ -27,6 +27,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- SOL5_CHECKPOINT 2026-10-15T19:01:55Z successor to d112a96; console idle/AUX rebooted, no staged ROM. Exact scheduled GEMV: 441.771 ms/token, 119.674 body / 120.737 head MMAC/s; wide gate passes. Complete activation candidate accepted at 636.118 ms/token; standalone quantization at 574.394. CPU element preparation/reconstruction/quantization loops moved to RSP; FP32 RDRAM staging and fences remain. Inline DMA-wait GEMV build ready but unmeasured; 120 body MMAC/s target, default promotion and dataflow fusion tuning remain. No SOL5_DONE. Resume the Current cursor in `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md`.
+
 - SOL5_PROGRESS 2026-10-15T18:35:00Z resumed f415a76: soft reciprocal, combined GEMV and vector norm physically accepted. Cached ACT GEMV passes wide/full decoder at449.070 ms/token,116.273 body/117.358 head MMAC/s; no default promotion. Q24 standalone quant native/host gates pass, hardware run active. Full activation fusion and120 target remain; no SOL5_DONE. See SOL5 Current cursor.
 
 - SOL5_HANDOFF 2026-10-15T17:52:09Z successor-to-92382d03cf40ef19baff7ad889e1032eb18757dd console idle/AUX rebooted; matched control 469.572, split scale 466.588, scale DMA 462.091 ms/token (110.897 body MMAC/s), all original-contract bit-exact. Norm reciprocal combined 659.159 ms/token. Remaining softmax/vector-norm/combined-GEMV physical gates and full activation fusion; no SOL5_DONE. Resume Current cursor in docs/research_notes/2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md; xhigh review recommended for accumulator-carry/fusion design.

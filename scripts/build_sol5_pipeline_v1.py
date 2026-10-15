@@ -123,6 +123,7 @@ def main():
     ap.add_argument('--batch-linears',action='store_true',help='QKV and gate/up share one dispatch fence; baseline arithmetic')
     ap.add_argument('--quant-code-align',action='store_true',help='layout-only 4 KiB alignment probe for quantizer/lrintf I-cache conflicts (pinned kernels)')
     ap.add_argument('--fixed-swiglu',action='store_true',help='prepared-input RSP SwiGLU; CPU conversion remains timed')
+    ap.add_argument('--direct-swiglu',action='store_true',help='RSP FP32 preparation and reconstruction, unchanged prepared SwiGLU numerical contract')
     ap.add_argument('--fixed-quant',action='store_true',help='standalone streamed RSP Q24 quantization; independent changed-contract oracle')
     ap.add_argument('--fixed-rope',action='store_true',help='Q14/Q15 RSP RoPE with restored FP32 output and local L1 gate')
     ap.add_argument('--fixed-norm',action='store_true',help='Q14/BFP RSP fused norm+quant with local restored-vector L1 gate')
@@ -137,6 +138,7 @@ def main():
     if a.quant_code_align and a.kernel_source=='working':ap.error('--quant-code-align uses pinned kernels')
     if a.softmax_overlay and not a.fixed_softmax:ap.error('--softmax-overlay requires --fixed-softmax')
     if a.norm_overlay and not a.fixed_norm:ap.error('--norm-overlay requires --fixed-norm')
+    if a.direct_swiglu and not a.fixed_swiglu:ap.error('--direct-swiglu requires --fixed-swiglu')
     subprocess.run([str(ROOT/'scripts/check_upstream_main_only.sh')],cwd=ROOT,check=True)
     ref=subprocess.check_output(['git','rev-parse',a.source_ref+'^{commit}'],cwd=ROOT,text=True).strip()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -192,10 +194,13 @@ def main():
     if a.fixed_swiglu:
         if a.oracle_cache:raise ValueError('fixed SwiGLU cannot reuse baseline oracle')
         swignames=['sol5_swiglu.h','sol5_swiglu_rsp.h','sol5_swiglu_ref.c','sol5_swiglu_rsp.c','rsp_sol5_swiglu.S','sol5_swiglu_lut.h','sol5_swiglu_lut_rsp.inc']
+        if a.direct_swiglu:swignames+=['sol5_swiglu_direct_rsp.h','sol5_swiglu_direct_rsp.c','rsp_sol5_swiglu_direct.S']
         for n in swignames:files['benchmarks/n64/sol5_swiglu/'+n]=(ROOT/'benchmarks/n64/sol5_swiglu'/n).read_bytes()
         for n in ['swiglu_adapter.c','swiglu_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
         mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/swiglu_adapter.o $(BUILD_DIR)/sol5_swiglu_ref.o $(BUILD_DIR)/sol5_swiglu_rsp.o $(BUILD_DIR)/rsp_sol5_swiglu.o $(BUILD_DIR)/e2e_core.o')
-        files[CORE+'Makefile']=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_SWIGLU_RSP=1',1).encode()
+        mk=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_SWIGLU_RSP=1',1)
+        if a.direct_swiglu:mk=mk.replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/sol5_swiglu_direct_rsp.o $(BUILD_DIR)/rsp_sol5_swiglu_direct.o $(BUILD_DIR)/e2e_core.o').replace('CFLAGS +=','CFLAGS += -DSOL5_SWIGLU_DIRECT_RSP=1',1)
+        files[CORE+'Makefile']=mk.encode()
         numerical_core=fixed_swiglu_core(numerical_core.decode()).encode();profiled_core=fixed_swiglu_core(profiled_core.decode()).encode()
         hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "swiglu_adapter.h"',1).replace('    return 0;','    sol5_swiglu_host_metrics();\n    return 0;')
         files[CORE+'host_test.c']=hosttest.encode()
@@ -234,6 +239,8 @@ def main():
     if a.fixed_quant:
         harness=harness.replace(b'#include "e2e_core.h"',b'#include "e2e_core.h"\n#include "quant_adapter.h"')
         harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_quant_canary()) { t64_hwtelemetry_logf("ERROR,sol5_quant_canary\\n"); goto failed; }\n    t64_hwtelemetry_logf("T64BENCH,SOL5_QUANT_CANARY,passed=1,contract=q24_standalone_v1,bound_local_relative_l1=0.006,tail_guards=1,invalid_rejected=1\\n");\n    st->clock = clock_read;',1)
+    if a.direct_swiglu:
+        harness=harness.replace(b'    st->clock = clock_read;',b'    t64_hwtelemetry_logf("T64BENCH,SOL5_SWIGLU_DIRECT_CANARY,passed=1,tail_guards=1,invalid_rejected=1\\n");\n    st->clock = clock_read;',1)
     files[CORE+'main.c']=harness
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
@@ -331,6 +338,7 @@ def main():
         'aux_policy':'IRQ and explicit polls between all prefill/decode tokens and in terminal idle',
         'commit_sha':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
     meta['quant_contract']='q24_standalone_v1' if a.fixed_quant else 'SOL4_FP32'
+    meta['swiglu_execution']='direct_fp32_rsp' if a.direct_swiglu else 'prepared_cpu'
     meta['gcc']=subprocess.check_output([str(inst/'bin/mips64-elf-gcc'),'--version'],text=True).splitlines()[0]
     meta['n64_mk_sha256']=sha((inst/'include/n64.mk').read_bytes())
     meta['libdragon_sha256']=sha((inst/'mips64-elf/lib/libdragon.a').read_bytes())

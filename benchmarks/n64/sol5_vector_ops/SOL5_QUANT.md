@@ -24,5 +24,7 @@ the trained-fixture bound is empirical, not a universal guarantee. Lower
 
 Native build7 links at 2,224 bytes text, 552 bytes data and 792 bytes BSS.
 Its startup target canaries pass for n=128..4096, tiny/zero vectors, sums,
-scale and guards. Full decoder physical acceptance and timing are recorded
-in the SOL5 research note when available. No default-library promotion.
+scale and guards. Full decoder physical acceptance is established at 574.394 ms/token, with
+quantization at 70.796 ms/token, slower than CPU. The integrated direct-activation
+candidate also passes its complete changed-contract oracle. Detailed source
+and measurement provenance are in the SOL5 research note. No default promotion.

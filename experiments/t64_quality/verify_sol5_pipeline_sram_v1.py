@@ -61,10 +61,16 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
         if exp.get('rope_contract')!='q14_q15_v1':raise ValueError('fixed-RoPE oracle contract')
         report['rope_contract']='q14_q15_v1; exact changed-contract CPU oracle, host local restored-vector relative-L1 gate 0.006'
     elif meta.get('rope_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown RoPE contract')
+    if meta.get('swiglu_execution') not in [None,'prepared_cpu','direct_fp32_rsp']:raise ValueError('unknown SwiGLU execution contract')
+    if meta.get('swiglu_execution')=='direct_fp32_rsp' and meta.get('swiglu_contract')!='prepared_q14_bf32_v2':raise ValueError('direct SwiGLU numerical contract')
     if meta.get('swiglu_contract','SOL4_FP32')=='prepared_q14_bf32_v2':
         canary=[attributes(x,'T64BENCH,SOL5_SWIGLU_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_SWIGLU_CANARY,')]
         if canary!=[{'passed':'1','contract':'prepared_q14_bf32_v2','bound_local_relative_l1':'0.006','tail_guards':'1'}]:raise ValueError('fixed-SwiGLU canary/guards')
         report['swiglu_contract']='prepared_q14_bf32_v2; exact changed-contract CPU oracle, host local relative-L1 gate 0.006; CPU preparation/reconstruction timed'
+        if meta.get('swiglu_execution')=='direct_fp32_rsp':
+            direct=[attributes(x,'T64BENCH,SOL5_SWIGLU_DIRECT_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_SWIGLU_DIRECT_CANARY,')]
+            if direct!=[{'passed':'1','tail_guards':'1','invalid_rejected':'1'}]:raise ValueError('direct SwiGLU canary/rejection')
+            report['swiglu_contract']='prepared_q14_bf32_v2; exact changed-contract CPU oracle; FP32 preparation/reconstruction on RSP'
     elif meta.get('swiglu_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown SwiGLU contract')
     if meta.get('quant_contract','SOL4_FP32')=='q24_standalone_v1':
         canary=[attributes(x,'T64BENCH,SOL5_QUANT_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_QUANT_CANARY,')]

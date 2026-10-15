@@ -102,6 +102,19 @@ class Sol5Verifier(unittest.TestCase):
 
     def test_accepts_declared_swiglu_contract(self):
         self.select_swiglu();self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
+    def test_accepts_direct_swiglu_execution(self):
+        self.select_swiglu();self.meta['swiglu_execution']='direct_fp32_rsp'
+        self.rows.append('T64BENCH,SOL5_SWIGLU_DIRECT_CANARY,passed=1,tail_guards=1,invalid_rejected=1')
+        self.save()
+        self.assertIn('on RSP',self.run_verify()['swiglu_contract'])
+    def test_rejects_direct_swiglu_without_target_canary(self):
+        self.select_swiglu();self.meta['swiglu_execution']='direct_fp32_rsp'
+        self.save()
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_unknown_swiglu_execution(self):
+        self.select_swiglu();self.meta['swiglu_execution']='unknown'
+        self.save()
+        with self.assertRaises(ValueError):self.run_verify()
     def test_rejects_swiglu_tail_guard_failure(self):
         self.select_swiglu();self.change('tail_guards=1','tail_guards=0')
         with self.assertRaises(ValueError):self.run_verify()
