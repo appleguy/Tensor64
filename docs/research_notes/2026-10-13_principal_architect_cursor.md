@@ -11,16 +11,22 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   4. *Sol Microcode Activation Fusion:* Eliminate the FP32 RDRAM intermediate staging buffer between SwiGLU and Q24 quantization to finalize activation fusion.
 - **Verification Commands to Reproduce:**
   - `python3 codesign/tools/recalibrated_simulator_v2.py` (prints multi-resource lifetime model and validation errors)
+  - `python3 codesign/tools/rdram_floorplan_visualizer.py --config all` (renders cycle-accurate RDRAM floorplans)
+  - `python3 -m unittest experiments/t64_quality/test_rdram_floorplan.py` (hardware alignment & non-overlap unit tests)
   - `python3 -m unittest experiments/t64_quality/test_sol5_activation_fusion_host_v1.py` (bit-exact activation fusion arithmetic tests)
   - `ssh wrx80 "powershell -Command \"(Get-Content T:\\z-scratch\\t64q1\\queue\\english_facts_long_20261013\\state.json | ConvertFrom-Json).jobs | Select-Object id, state, completed_utc\""` (WRX80 queue state)
-- **Committed Files in `0976200`:**
+- **Committed Files in `0976200` & Floorplan Updates:**
+  - Co-Design Skill: [`.agents/skills/n64-rdram-floorplan-codesign/SKILL.md`](.agents/skills/n64-rdram-floorplan-codesign/SKILL.md)
+  - Visualizer & Header: [`codesign/tools/rdram_floorplan_visualizer.py`](codesign/tools/rdram_floorplan_visualizer.py), [`codesign/include/rdram_memory_map.h`](codesign/include/rdram_memory_map.h)
   - Simulator: [`codesign/tools/recalibrated_simulator_v2.py`](codesign/tools/recalibrated_simulator_v2.py), [`docs/research_notes/2026-10-15_simulator_recalibration_telemetry_and_lifetime_v2.json`](docs/research_notes/2026-10-15_simulator_recalibration_telemetry_and_lifetime_v2.json)
+  - Floorplan Guide: [`docs/research_notes/2026-10-16_rdram_memory_floorplan_and_lifecycle_v1.md`](docs/research_notes/2026-10-16_rdram_memory_floorplan_and_lifecycle_v1.md), [`docs/research_notes/2026-10-16_rdram_floorplan_and_lifecycle_v1.json`](docs/research_notes/2026-10-16_rdram_floorplan_and_lifecycle_v1.json)
   - Engram Audit: [`experiments/t64_quality/audit_engram_v2_compaction_and_collisions.py`](experiments/t64_quality/audit_engram_v2_compaction_and_collisions.py), [`docs/research_notes/2026-10-15_engram_v2_compaction_and_collision_audit_v1.json`](docs/research_notes/2026-10-15_engram_v2_compaction_and_collision_audit_v1.json)
-  - Activation Tests: [`experiments/t64_quality/test_sol5_activation_fusion_host_v1.py`](experiments/t64_quality/test_sol5_activation_fusion_host_v1.py)
+  - Activation Tests: [`experiments/t64_quality/test_sol5_activation_fusion_host_v1.py`](experiments/t64_quality/test_sol5_activation_fusion_host_v1.py), [`experiments/t64_quality/test_rdram_floorplan.py`](experiments/t64_quality/test_rdram_floorplan.py)
   - Synthesis & Ledger: [`docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md`](docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md), [`docs/research_notes/ULTRA_DECISION_LEDGER.md`](docs/research_notes/ULTRA_DECISION_LEDGER.md)
 
 ## Current state (2026-10-16 Pre-Coordinator Resume)
 - Lead architecture: resident recurrent core L30 (d512, 10.9M INT4, 3 phys layers) + Engram v2 or full tied head. Engram v2 with factorized r128 head fits comfortably (7.23 MB RDRAM, 433.4 ms/token physical). Full tied head cannot be co-resident with Engram v2 or streamed FFN (exceeds 8 MiB limit).
+- RDRAM capacity maximizer frontiers solved: maximum context length is 1024 tokens (816 KB KV, +1.81 MB headroom in Config B); maximum dense FFN dimension is 2048 dims for resident core (6.62 MB peak, 1.41 tok/s); maximum streaming FFN slab is 4096 dims with phased reuse (6.78 MB peak). Production C memory map header with `_Static_assert` emitted to `codesign/include/rdram_memory_map.h`.
 - Best measured N64: trained L30 end-to-end, bit-exact, 460.673 ms/token (2.171 tok/s) at full 128 context (SOL5 exact pipeline, 6.37 MB RDRAM). PWD=5 streaming FFN achieves 96.9%–99.7% overlap (adds 56–238 ms compute, HWM 7,597,480 B at 7.60 MiB constraint). PI transfer planning rate 14.76 MB/s.
 - Simulator recalibrated (Lane C): multi-resource RDRAM buffer lifetime model achieves -0.009% error on L30, +1.51% on Engram v2, and -9.14% on Streamed FFN against physical fixtures (`codesign/tools/recalibrated_simulator_v2.py`).
 - Engram v2 audit (Lane M): 1,062-row active table compaction (~79 KB) collapses from 100% prompt hit rate to 1.79% on unseen FineWeb, degenerating into training memorization; INT4 table quantization compresses 8 tables to 35.65 MB, allowing the entire 1,048,632 uncompacted rows to fit within 64 MiB SDRAM (48.2 MB ROM, 18.0 MiB headroom). Zero joint 4-head collisions across 100K validation tokens.

@@ -1,0 +1,2030 @@
+{
+  "timestamp_utc": "2026-10-16T00:00:00Z",
+  "expansion_pak_bytes": 8388608,
+  "high_water_constraint_bytes": 7597480,
+  "kseg0_base_address": "0x80000000",
+  "architectures": [
+    {
+      "config_id": "CONFIG_A_RESIDENT_L30_FULL_TIED",
+      "config_name": "Resident Core L30 (Full Tied INT4 Head)",
+      "description": "Standard 10.9M recurrent core with tied 8192-vocab head resident in RDRAM.",
+      "peak_concurrent_bytes": 6124664,
+      "peak_concurrent_mib": 5.8409,
+      "total_arena_allocated_bytes": 6131840,
+      "physical_hwm_measured_bytes": 6679440,
+      "physical_hwm_measured_mib": 6.37,
+      "headroom_vs_7_60mib_bytes": 1472816,
+      "fits_8mib": true,
+      "fits_7_60mib": true,
+      "oom_scenario": null,
+      "buffers": [
+        {
+          "name": "Boot Vectors & Hardware Exception Tables",
+          "symbol": "g_boot_vectors",
+          "size_bytes": 1024,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "MIPS VR4300 exception vectors (TLB, XTLB, General, CacheError)",
+          "base_addr": 2147483648,
+          "end_addr": 2147484672,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Libultra / Libdragon Kernel Code & BSS",
+          "symbol": "g_kernel_text_bss",
+          "size_bytes": 327680,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "OS kernel text, data, dynamic heap structures, and RSP microcode overlays",
+          "base_addr": 2147484672,
+          "end_addr": 2147812352,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hardware Telemetry Ring Buffer & Crash Log",
+          "symbol": "g_telemetry_ring",
+          "size_bytes": 10168,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Durable in-memory telemetry, CP0 cycle counters, and crash capsule arena",
+          "base_addr": 2147812352,
+          "end_addr": 2147822520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_0_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2147822528,
+          "end_addr": 2148155328,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_0_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2148155328,
+          "end_addr": 2148954048,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_1_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2148954048,
+          "end_addr": 2149286848,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_1_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2149286848,
+          "end_addr": 2150085568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_2_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2150085568,
+          "end_addr": 2150418368,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_2_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2150418368,
+          "end_addr": 2151217088,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer Norm Weights & Step Embeddings",
+          "symbol": "g_layer_norms_and_step_emb",
+          "size_bytes": 38912,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "FP32 RMSNorm gamma vectors (7 total) and 12-pass recurrent step embeddings",
+          "base_addr": 2151217088,
+          "end_addr": 2151256000,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RoPE Rotary Embedding Sine/Cosine Tables",
+          "symbol": "g_rope_sincos_tables",
+          "size_bytes": 32768,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Precomputed FP32 Sine/Cosine table for 128 context positions and 64 rotary dims",
+          "base_addr": 2151256000,
+          "end_addr": 2151288768,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "KV Cache Arena (128 Context Positions)",
+          "symbol": "g_kv_cache_arena",
+          "size_bytes": 104448,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "3 physical layers x 2 heads x 128 context x 64 head_dim (INT8 + FP32 scales)",
+          "base_addr": 2151288768,
+          "end_addr": 2151393216,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hidden State Activation Vector (x)",
+          "symbol": "g_act_hidden_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD"
+          ],
+          "description": "Current 512-dim token hidden state vector in FP32",
+          "base_addr": 2151393216,
+          "end_addr": 2151395264,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Normalized Activation Vector (norm_x)",
+          "symbol": "g_act_normed_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RMSNorm output vector before GEMV projection in FP32",
+          "base_addr": 2151395264,
+          "end_addr": 2151397312,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Quantized Activation Inputs & Group Sums",
+          "symbol": "g_rsp_quant_act_and_sums",
+          "size_bytes": 1088,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "16-bit prepared activations and group sums for RSP scaled GEMV microcode",
+          "base_addr": 2151397312,
+          "end_addr": 2151398400,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "QKV Projection & Attention Workspace",
+          "symbol": "g_qkv_attn_workspace",
+          "size_bytes": 7168,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN"
+          ],
+          "description": "Q, K, V projection vectors and attention score matrix scratchpad",
+          "base_addr": 2151398400,
+          "end_addr": 2151405568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "SwiGLU Intermediate Workspace",
+          "symbol": "g_swiglu_workspace",
+          "size_bytes": 12288,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Intermediate FP32 buffers for SwiGLU elementwise multiply and reconstruction",
+          "base_addr": 2151405568,
+          "end_addr": 2151417856,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Dot Product Result Buffer & Guards (DOT_BYTES)",
+          "symbol": "g_rsp_raw_dots_with_guards",
+          "size_bytes": 65664,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RSP GEMV raw dot product output arena (16,384 INT32 dots) with memory protection canaries",
+          "base_addr": 2151417856,
+          "end_addr": 2151483520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Down Projection Output & Residual Scratch",
+          "symbol": "g_down_proj_residual",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Output of Down GEMV projection prior to residual addition",
+          "base_addr": 2151483520,
+          "end_addr": 2151485568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Full Tied INT4 Vocabulary Head Weights",
+          "symbol": "g_vocab_head_full_tied",
+          "size_bytes": 2129920,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "8192 x 512 INT4 matrix codes + scales (tied embedding and output head)",
+          "base_addr": 2151485568,
+          "end_addr": 2153615488,
+          "is_reusable": false,
+          "overlay_group": null
+        }
+      ]
+    },
+    {
+      "config_id": "CONFIG_B_RESIDENT_L30_ENGRAM_V2",
+      "config_name": "Resident L30 + Engram v2 (Factorized r128 Head)",
+      "description": "L30 recurrent core + Engram v2 1M-row INT4 SDRAM tables with factorized r128 head.",
+      "peak_concurrent_bytes": 4839336,
+      "peak_concurrent_mib": 4.6152,
+      "total_arena_allocated_bytes": 4847600,
+      "physical_hwm_measured_bytes": 7234816,
+      "physical_hwm_measured_mib": 6.8997,
+      "headroom_vs_7_60mib_bytes": 2758144,
+      "fits_8mib": true,
+      "fits_7_60mib": true,
+      "oom_scenario": null,
+      "buffers": [
+        {
+          "name": "Boot Vectors & Hardware Exception Tables",
+          "symbol": "g_boot_vectors",
+          "size_bytes": 1024,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "MIPS VR4300 exception vectors (TLB, XTLB, General, CacheError)",
+          "base_addr": 2147483648,
+          "end_addr": 2147484672,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Libultra / Libdragon Kernel Code & BSS",
+          "symbol": "g_kernel_text_bss",
+          "size_bytes": 327680,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "OS kernel text, data, dynamic heap structures, and RSP microcode overlays",
+          "base_addr": 2147484672,
+          "end_addr": 2147812352,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hardware Telemetry Ring Buffer & Crash Log",
+          "symbol": "g_telemetry_ring",
+          "size_bytes": 10168,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Durable in-memory telemetry, CP0 cycle counters, and crash capsule arena",
+          "base_addr": 2147812352,
+          "end_addr": 2147822520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_0_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2147822528,
+          "end_addr": 2148155328,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_0_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2148155328,
+          "end_addr": 2148954048,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_1_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2148954048,
+          "end_addr": 2149286848,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_1_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2149286848,
+          "end_addr": 2150085568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_2_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2150085568,
+          "end_addr": 2150418368,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_2_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2150418368,
+          "end_addr": 2151217088,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer Norm Weights & Step Embeddings",
+          "symbol": "g_layer_norms_and_step_emb",
+          "size_bytes": 38912,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "FP32 RMSNorm gamma vectors (7 total) and 12-pass recurrent step embeddings",
+          "base_addr": 2151217088,
+          "end_addr": 2151256000,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RoPE Rotary Embedding Sine/Cosine Tables",
+          "symbol": "g_rope_sincos_tables",
+          "size_bytes": 32768,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Precomputed FP32 Sine/Cosine table for 128 context positions and 64 rotary dims",
+          "base_addr": 2151256000,
+          "end_addr": 2151288768,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "KV Cache Arena (128 Context Positions)",
+          "symbol": "g_kv_cache_arena",
+          "size_bytes": 104448,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "3 physical layers x 2 heads x 128 context x 64 head_dim (INT8 + FP32 scales)",
+          "base_addr": 2151288768,
+          "end_addr": 2151393216,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hidden State Activation Vector (x)",
+          "symbol": "g_act_hidden_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD"
+          ],
+          "description": "Current 512-dim token hidden state vector in FP32",
+          "base_addr": 2151393216,
+          "end_addr": 2151395264,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Normalized Activation Vector (norm_x)",
+          "symbol": "g_act_normed_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RMSNorm output vector before GEMV projection in FP32",
+          "base_addr": 2151395264,
+          "end_addr": 2151397312,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Quantized Activation Inputs & Group Sums",
+          "symbol": "g_rsp_quant_act_and_sums",
+          "size_bytes": 1088,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "16-bit prepared activations and group sums for RSP scaled GEMV microcode",
+          "base_addr": 2151397312,
+          "end_addr": 2151398400,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "QKV Projection & Attention Workspace",
+          "symbol": "g_qkv_attn_workspace",
+          "size_bytes": 7168,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN"
+          ],
+          "description": "Q, K, V projection vectors and attention score matrix scratchpad",
+          "base_addr": 2151398400,
+          "end_addr": 2151405568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "SwiGLU Intermediate Workspace",
+          "symbol": "g_swiglu_workspace",
+          "size_bytes": 12288,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Intermediate FP32 buffers for SwiGLU elementwise multiply and reconstruction",
+          "base_addr": 2151405568,
+          "end_addr": 2151417856,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Dot Product Result Buffer & Guards (DOT_BYTES)",
+          "symbol": "g_rsp_raw_dots_with_guards",
+          "size_bytes": 65664,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RSP GEMV raw dot product output arena (16,384 INT32 dots) with memory protection canaries",
+          "base_addr": 2151417856,
+          "end_addr": 2151483520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Down Projection Output & Residual Scratch",
+          "symbol": "g_down_proj_residual",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Output of Down GEMV projection prior to residual addition",
+          "base_addr": 2151483520,
+          "end_addr": 2151485568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Factorized Vocabulary Head WA (128x512 INT4)",
+          "symbol": "g_vocab_head_wa",
+          "size_bytes": 33280,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Factorized low-rank projection WA: d512 -> r128 (INT4 + scales)",
+          "base_addr": 2151485568,
+          "end_addr": 2151518848,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Factorized Vocabulary Head WB (8192x128 INT4)",
+          "symbol": "g_vocab_head_wb",
+          "size_bytes": 532480,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Factorized expansion projection WB: r128 -> vocab 8192 (INT4 + scales)",
+          "base_addr": 2151518848,
+          "end_addr": 2152051328,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Engram v2 Pinned Projection Weights (WK, WV)",
+          "symbol": "g_engram_v2_projections",
+          "size_bytes": 270336,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Engram gating and value projection matrices (512x512 INT4 each) + norms",
+          "base_addr": 2152051328,
+          "end_addr": 2152321664,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Engram v2 PI DMA Double-Buffer Scratch",
+          "symbol": "g_engram_v2_dma_ping_pong",
+          "size_bytes": 1056,
+          "alignment": 64,
+          "active_phases": [
+            "P2C_EXT"
+          ],
+          "description": "Double-buffered PI DMA reception arena for 8 retrieved N-gram table vectors",
+          "base_addr": 2152321664,
+          "end_addr": 2152322720,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Engram v2 Table Routing Header / Active Index",
+          "symbol": "g_engram_v2_routing_index",
+          "size_bytes": 8496,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Base table offset headers and active row lookup index",
+          "base_addr": 2152322752,
+          "end_addr": 2152331248,
+          "is_reusable": false,
+          "overlay_group": null
+        }
+      ]
+    },
+    {
+      "config_id": "CONFIG_B_OOM_TIED_HEAD",
+      "config_name": "Resident L30 + Engram v2 [OOM Full Tied Head]",
+      "description": "L30 recurrent core + Engram v2 1M-row INT4 SDRAM tables with factorized r128 head.",
+      "peak_concurrent_bytes": 6403496,
+      "peak_concurrent_mib": 6.1068,
+      "total_arena_allocated_bytes": 6411760,
+      "physical_hwm_measured_bytes": 8818688,
+      "physical_hwm_measured_mib": 8.4102,
+      "headroom_vs_7_60mib_bytes": 1193984,
+      "fits_8mib": false,
+      "fits_7_60mib": false,
+      "oom_scenario": "Full tied head (2.16 MB) + Engram v2 triggers 8.41 MiB OOM crash (> 8 MiB Expansion Pak limit)",
+      "buffers": [
+        {
+          "name": "Boot Vectors & Hardware Exception Tables",
+          "symbol": "g_boot_vectors",
+          "size_bytes": 1024,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "MIPS VR4300 exception vectors (TLB, XTLB, General, CacheError)",
+          "base_addr": 2147483648,
+          "end_addr": 2147484672,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Libultra / Libdragon Kernel Code & BSS",
+          "symbol": "g_kernel_text_bss",
+          "size_bytes": 327680,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "OS kernel text, data, dynamic heap structures, and RSP microcode overlays",
+          "base_addr": 2147484672,
+          "end_addr": 2147812352,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hardware Telemetry Ring Buffer & Crash Log",
+          "symbol": "g_telemetry_ring",
+          "size_bytes": 10168,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Durable in-memory telemetry, CP0 cycle counters, and crash capsule arena",
+          "base_addr": 2147812352,
+          "end_addr": 2147822520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_0_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2147822528,
+          "end_addr": 2148155328,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_0_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2148155328,
+          "end_addr": 2148954048,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_1_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2148954048,
+          "end_addr": 2149286848,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_1_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2149286848,
+          "end_addr": 2150085568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_2_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2150085568,
+          "end_addr": 2150418368,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_2_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2150418368,
+          "end_addr": 2151217088,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer Norm Weights & Step Embeddings",
+          "symbol": "g_layer_norms_and_step_emb",
+          "size_bytes": 38912,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "FP32 RMSNorm gamma vectors (7 total) and 12-pass recurrent step embeddings",
+          "base_addr": 2151217088,
+          "end_addr": 2151256000,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RoPE Rotary Embedding Sine/Cosine Tables",
+          "symbol": "g_rope_sincos_tables",
+          "size_bytes": 32768,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Precomputed FP32 Sine/Cosine table for 128 context positions and 64 rotary dims",
+          "base_addr": 2151256000,
+          "end_addr": 2151288768,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "KV Cache Arena (128 Context Positions)",
+          "symbol": "g_kv_cache_arena",
+          "size_bytes": 104448,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "3 physical layers x 2 heads x 128 context x 64 head_dim (INT8 + FP32 scales)",
+          "base_addr": 2151288768,
+          "end_addr": 2151393216,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hidden State Activation Vector (x)",
+          "symbol": "g_act_hidden_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD"
+          ],
+          "description": "Current 512-dim token hidden state vector in FP32",
+          "base_addr": 2151393216,
+          "end_addr": 2151395264,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Normalized Activation Vector (norm_x)",
+          "symbol": "g_act_normed_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RMSNorm output vector before GEMV projection in FP32",
+          "base_addr": 2151395264,
+          "end_addr": 2151397312,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Quantized Activation Inputs & Group Sums",
+          "symbol": "g_rsp_quant_act_and_sums",
+          "size_bytes": 1088,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "16-bit prepared activations and group sums for RSP scaled GEMV microcode",
+          "base_addr": 2151397312,
+          "end_addr": 2151398400,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "QKV Projection & Attention Workspace",
+          "symbol": "g_qkv_attn_workspace",
+          "size_bytes": 7168,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN"
+          ],
+          "description": "Q, K, V projection vectors and attention score matrix scratchpad",
+          "base_addr": 2151398400,
+          "end_addr": 2151405568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "SwiGLU Intermediate Workspace",
+          "symbol": "g_swiglu_workspace",
+          "size_bytes": 12288,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Intermediate FP32 buffers for SwiGLU elementwise multiply and reconstruction",
+          "base_addr": 2151405568,
+          "end_addr": 2151417856,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Dot Product Result Buffer & Guards (DOT_BYTES)",
+          "symbol": "g_rsp_raw_dots_with_guards",
+          "size_bytes": 65664,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RSP GEMV raw dot product output arena (16,384 INT32 dots) with memory protection canaries",
+          "base_addr": 2151417856,
+          "end_addr": 2151483520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Down Projection Output & Residual Scratch",
+          "symbol": "g_down_proj_residual",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Output of Down GEMV projection prior to residual addition",
+          "base_addr": 2151483520,
+          "end_addr": 2151485568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Full Tied INT4 Vocabulary Head Weights [INVALID FOR ENGRAM]",
+          "symbol": "g_vocab_head_full_tied",
+          "size_bytes": 2129920,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "8192 x 512 INT4 full tied head (causes OOM with Engram)",
+          "base_addr": 2151485568,
+          "end_addr": 2153615488,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Engram v2 Pinned Projection Weights (WK, WV)",
+          "symbol": "g_engram_v2_projections",
+          "size_bytes": 270336,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Engram gating and value projection matrices (512x512 INT4 each) + norms",
+          "base_addr": 2153615488,
+          "end_addr": 2153885824,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Engram v2 PI DMA Double-Buffer Scratch",
+          "symbol": "g_engram_v2_dma_ping_pong",
+          "size_bytes": 1056,
+          "alignment": 64,
+          "active_phases": [
+            "P2C_EXT"
+          ],
+          "description": "Double-buffered PI DMA reception arena for 8 retrieved N-gram table vectors",
+          "base_addr": 2153885824,
+          "end_addr": 2153886880,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Engram v2 Table Routing Header / Active Index",
+          "symbol": "g_engram_v2_routing_index",
+          "size_bytes": 8496,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Base table offset headers and active row lookup index",
+          "base_addr": 2153886912,
+          "end_addr": 2153895408,
+          "is_reusable": false,
+          "overlay_group": null
+        }
+      ]
+    },
+    {
+      "config_id": "CONFIG_C_STREAMED_FFN_PHASED",
+      "config_name": "Resident L30 + Streamed Knowledge FFN (Phased Reuse)",
+      "description": "L30 core + 4096-dim streamed knowledge FFN with cycle-accurate phased buffer reuse.",
+      "peak_concurrent_bytes": 7106488,
+      "peak_concurrent_mib": 6.7773,
+      "total_arena_allocated_bytes": 7196800,
+      "physical_hwm_measured_bytes": 7597480,
+      "physical_hwm_measured_mib": 7.2455,
+      "headroom_vs_7_60mib_bytes": 490992,
+      "fits_8mib": true,
+      "fits_7_60mib": true,
+      "oom_scenario": null,
+      "buffers": [
+        {
+          "name": "Boot Vectors & Hardware Exception Tables",
+          "symbol": "g_boot_vectors",
+          "size_bytes": 1024,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "MIPS VR4300 exception vectors (TLB, XTLB, General, CacheError)",
+          "base_addr": 2147483648,
+          "end_addr": 2147484672,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Libultra / Libdragon Kernel Code & BSS",
+          "symbol": "g_kernel_text_bss",
+          "size_bytes": 327680,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "OS kernel text, data, dynamic heap structures, and RSP microcode overlays",
+          "base_addr": 2147484672,
+          "end_addr": 2147812352,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hardware Telemetry Ring Buffer & Crash Log",
+          "symbol": "g_telemetry_ring",
+          "size_bytes": 10168,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Durable in-memory telemetry, CP0 cycle counters, and crash capsule arena",
+          "base_addr": 2147812352,
+          "end_addr": 2147822520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_0_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2147822528,
+          "end_addr": 2148155328,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_0_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2148155328,
+          "end_addr": 2148954048,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_1_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2148954048,
+          "end_addr": 2149286848,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_1_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2149286848,
+          "end_addr": 2150085568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_2_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2150085568,
+          "end_addr": 2150418368,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_2_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2150418368,
+          "end_addr": 2151217088,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer Norm Weights & Step Embeddings",
+          "symbol": "g_layer_norms_and_step_emb",
+          "size_bytes": 38912,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "FP32 RMSNorm gamma vectors (7 total) and 12-pass recurrent step embeddings",
+          "base_addr": 2151217088,
+          "end_addr": 2151256000,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RoPE Rotary Embedding Sine/Cosine Tables",
+          "symbol": "g_rope_sincos_tables",
+          "size_bytes": 32768,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Precomputed FP32 Sine/Cosine table for 128 context positions and 64 rotary dims",
+          "base_addr": 2151256000,
+          "end_addr": 2151288768,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "KV Cache Arena (128 Context Positions)",
+          "symbol": "g_kv_cache_arena",
+          "size_bytes": 104448,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "3 physical layers x 2 heads x 128 context x 64 head_dim (INT8 + FP32 scales)",
+          "base_addr": 2151288768,
+          "end_addr": 2151393216,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hidden State Activation Vector (x)",
+          "symbol": "g_act_hidden_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD"
+          ],
+          "description": "Current 512-dim token hidden state vector in FP32",
+          "base_addr": 2151393216,
+          "end_addr": 2151395264,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Normalized Activation Vector (norm_x)",
+          "symbol": "g_act_normed_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RMSNorm output vector before GEMV projection in FP32",
+          "base_addr": 2151395264,
+          "end_addr": 2151397312,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Quantized Activation Inputs & Group Sums",
+          "symbol": "g_rsp_quant_act_and_sums",
+          "size_bytes": 1088,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "16-bit prepared activations and group sums for RSP scaled GEMV microcode",
+          "base_addr": 2151397312,
+          "end_addr": 2151398400,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "QKV Projection & Attention Workspace",
+          "symbol": "g_qkv_attn_workspace",
+          "size_bytes": 7168,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN"
+          ],
+          "description": "Q, K, V projection vectors and attention score matrix scratchpad",
+          "base_addr": 2151398400,
+          "end_addr": 2151405568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "SwiGLU Intermediate Workspace",
+          "symbol": "g_swiglu_workspace",
+          "size_bytes": 12288,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Intermediate FP32 buffers for SwiGLU elementwise multiply and reconstruction",
+          "base_addr": 2151405568,
+          "end_addr": 2151417856,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Dot Product Result Buffer & Guards (DOT_BYTES)",
+          "symbol": "g_rsp_raw_dots_with_guards",
+          "size_bytes": 65664,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RSP GEMV raw dot product output arena (16,384 INT32 dots) with memory protection canaries",
+          "base_addr": 2151417856,
+          "end_addr": 2151483520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Down Projection Output & Residual Scratch",
+          "symbol": "g_down_proj_residual",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Output of Down GEMV projection prior to residual addition",
+          "base_addr": 2151483520,
+          "end_addr": 2151485568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Streamed Knowledge FFN PI DMA Slab (4096-dim)",
+          "symbol": "g_streaming_ffn_slab_arena",
+          "size_bytes": 3194880,
+          "alignment": 64,
+          "active_phases": [
+            "P2C_EXT"
+          ],
+          "description": "Double-buffered PI DMA staging slab for 4096-dim knowledge FFN slabs",
+          "base_addr": 2151485568,
+          "end_addr": 2154680448,
+          "is_reusable": true,
+          "overlay_group": "KNOWLEDGE_HEAD_OVERLAY"
+        },
+        {
+          "name": "Factorized Head WA & WB [Phased Overlaid]",
+          "symbol": "g_vocab_head_phased_arena",
+          "size_bytes": 565760,
+          "alignment": 64,
+          "active_phases": [
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Factorized head loaded into arena after layer FFN execution completes",
+          "base_addr": 2151485568,
+          "end_addr": 2152051328,
+          "is_reusable": true,
+          "overlay_group": "KNOWLEDGE_HEAD_OVERLAY"
+        }
+      ]
+    },
+    {
+      "config_id": "CONFIG_C_STREAMED_FFN_UNPHASED_VIOLATION",
+      "config_name": "Resident L30 + Streamed FFN [Unphased Violation]",
+      "description": "L30 core + 4096-dim streamed knowledge FFN with cycle-accurate phased buffer reuse.",
+      "peak_concurrent_bytes": 7755384,
+      "peak_concurrent_mib": 7.3961,
+      "total_arena_allocated_bytes": 7762560,
+      "physical_hwm_measured_bytes": 8168000,
+      "physical_hwm_measured_mib": 7.7896,
+      "headroom_vs_7_60mib_bytes": -157904,
+      "fits_8mib": true,
+      "fits_7_60mib": false,
+      "oom_scenario": "Simultaneously pinning Streamed FFN (3.17 MB) + Factorized Head (0.57 MB) reaches 7.79 MiB, exceeding 7.60 MiB constraint",
+      "buffers": [
+        {
+          "name": "Boot Vectors & Hardware Exception Tables",
+          "symbol": "g_boot_vectors",
+          "size_bytes": 1024,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "MIPS VR4300 exception vectors (TLB, XTLB, General, CacheError)",
+          "base_addr": 2147483648,
+          "end_addr": 2147484672,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Libultra / Libdragon Kernel Code & BSS",
+          "symbol": "g_kernel_text_bss",
+          "size_bytes": 327680,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "OS kernel text, data, dynamic heap structures, and RSP microcode overlays",
+          "base_addr": 2147484672,
+          "end_addr": 2147812352,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hardware Telemetry Ring Buffer & Crash Log",
+          "symbol": "g_telemetry_ring",
+          "size_bytes": 10168,
+          "alignment": 64,
+          "active_phases": [
+            "P0_BOOT",
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Durable in-memory telemetry, CP0 cycle counters, and crash capsule arena",
+          "base_addr": 2147812352,
+          "end_addr": 2147822520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_0_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2147822528,
+          "end_addr": 2148155328,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 0 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_0_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 0 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2148155328,
+          "end_addr": 2148954048,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_1_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2148954048,
+          "end_addr": 2149286848,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 1 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_1_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 1 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2149286848,
+          "end_addr": 2150085568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned Attention Weights (Q, K, V, O)",
+          "symbol": "g_l30_layer_2_attn_weights",
+          "size_bytes": 332800,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Q(512x512), K(128x512), V(128x512), O(512x512) + Q15 scales",
+          "base_addr": 2150085568,
+          "end_addr": 2150418368,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer 2 Pinned SwiGLU Weights (Gate, Up, Down)",
+          "symbol": "g_l30_layer_2_swiglu_weights",
+          "size_bytes": 798720,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Layer 2 INT4 packed Gate(1024x512), Up(1024x512), Down(512x1024) + Q15 scales",
+          "base_addr": 2150418368,
+          "end_addr": 2151217088,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Layer Norm Weights & Step Embeddings",
+          "symbol": "g_layer_norms_and_step_emb",
+          "size_bytes": 38912,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "FP32 RMSNorm gamma vectors (7 total) and 12-pass recurrent step embeddings",
+          "base_addr": 2151217088,
+          "end_addr": 2151256000,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RoPE Rotary Embedding Sine/Cosine Tables",
+          "symbol": "g_rope_sincos_tables",
+          "size_bytes": 32768,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Precomputed FP32 Sine/Cosine table for 128 context positions and 64 rotary dims",
+          "base_addr": 2151256000,
+          "end_addr": 2151288768,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "KV Cache Arena (128 Context Positions)",
+          "symbol": "g_kv_cache_arena",
+          "size_bytes": 104448,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "3 physical layers x 2 heads x 128 context x 64 head_dim (INT8 + FP32 scales)",
+          "base_addr": 2151288768,
+          "end_addr": 2151393216,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Hidden State Activation Vector (x)",
+          "symbol": "g_act_hidden_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD"
+          ],
+          "description": "Current 512-dim token hidden state vector in FP32",
+          "base_addr": 2151393216,
+          "end_addr": 2151395264,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Normalized Activation Vector (norm_x)",
+          "symbol": "g_act_normed_state",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RMSNorm output vector before GEMV projection in FP32",
+          "base_addr": 2151395264,
+          "end_addr": 2151397312,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Quantized Activation Inputs & Group Sums",
+          "symbol": "g_rsp_quant_act_and_sums",
+          "size_bytes": 1088,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "16-bit prepared activations and group sums for RSP scaled GEMV microcode",
+          "base_addr": 2151397312,
+          "end_addr": 2151398400,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "QKV Projection & Attention Workspace",
+          "symbol": "g_qkv_attn_workspace",
+          "size_bytes": 7168,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN"
+          ],
+          "description": "Q, K, V projection vectors and attention score matrix scratchpad",
+          "base_addr": 2151398400,
+          "end_addr": 2151405568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "SwiGLU Intermediate Workspace",
+          "symbol": "g_swiglu_workspace",
+          "size_bytes": 12288,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Intermediate FP32 buffers for SwiGLU elementwise multiply and reconstruction",
+          "base_addr": 2151405568,
+          "end_addr": 2151417856,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "RSP Dot Product Result Buffer & Guards (DOT_BYTES)",
+          "symbol": "g_rsp_raw_dots_with_guards",
+          "size_bytes": 65664,
+          "alignment": 64,
+          "active_phases": [
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P3_NORM_HEAD"
+          ],
+          "description": "RSP GEMV raw dot product output arena (16,384 INT32 dots) with memory protection canaries",
+          "base_addr": 2151417856,
+          "end_addr": 2151483520,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Down Projection Output & Residual Scratch",
+          "symbol": "g_down_proj_residual",
+          "size_bytes": 2048,
+          "alignment": 64,
+          "active_phases": [
+            "P2B_SWIGLU"
+          ],
+          "description": "Output of Down GEMV projection prior to residual addition",
+          "base_addr": 2151483520,
+          "end_addr": 2151485568,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Streamed Knowledge FFN PI DMA Slab (4096-dim)",
+          "symbol": "g_streaming_ffn_slab_arena",
+          "size_bytes": 3194880,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Simultaneously pinned PI DMA streaming slab (causes HWM violation)",
+          "base_addr": 2151485568,
+          "end_addr": 2154680448,
+          "is_reusable": false,
+          "overlay_group": null
+        },
+        {
+          "name": "Factorized Head WA & WB (Simultaneously Pinned)",
+          "symbol": "g_vocab_head_pinned",
+          "size_bytes": 565760,
+          "alignment": 64,
+          "active_phases": [
+            "P1_EMBED",
+            "P2A_ATTN",
+            "P2B_SWIGLU",
+            "P2C_EXT",
+            "P3_NORM_HEAD",
+            "P4_SAMPLE"
+          ],
+          "description": "Simultaneously pinned vocabulary head",
+          "base_addr": 2154680448,
+          "end_addr": 2155246208,
+          "is_reusable": false,
+          "overlay_group": null
+        }
+      ]
+    }
+  ]
+}
