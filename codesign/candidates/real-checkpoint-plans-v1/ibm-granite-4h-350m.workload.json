@@ -1,0 +1,2139 @@
+{
+  "architecture": {
+    "family": "granitemoehybrid",
+    "hidden": 768,
+    "layer_counts": {
+      "attention": 4,
+      "mamba": 28
+    },
+    "layer_sequence": [
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "attention",
+      "mamba",
+      "mamba",
+      "attention",
+      "mamba",
+      "mamba",
+      "mamba",
+      "attention",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "attention",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba"
+    ],
+    "layers": 32,
+    "number_of_experts": 0,
+    "tied_head": true,
+    "vocab": 100352
+  },
+  "checkpoint_file_bytes": 680704864,
+  "checkpoint_header_sha256": "819d87fd5da52f6916120386e721d7961182a08b19e5777750105ad884f5b52e",
+  "checkpoint_parameters": 340332224,
+  "full_model_timing_prediction": null,
+  "group64_unconverted_hypothesis": {
+    "PI_only_floor_seconds": 12.9541,
+    "PI_rate_physical_decimal_bytes_per_second": 14763000,
+    "assumption": "all dense 2D tensor matrices streamed once per token; tied head streamed once; other tensors assumed resident",
+    "head_matrix_bytes_per_token": 43352064,
+    "matrix_input_not_multiple64": [],
+    "nonprojected_BF16_or_F32_bytes": 695680,
+    "projection_matrix_bytes_per_token": 147889152,
+    "projection_tensors": 136,
+    "quantization_status": "hypothetical_no_numeric_equivalence_or_kernel",
+    "total_dense_matrix_bytes_per_token": 191241216
+  },
+  "kind": "CHECKPOINT_GEOMETRY_AND_ANALYTIC_PI_ONLY_NOT_FULL_SIM",
+  "model": "ibm-granite/granite-4.0-h-350m",
+  "operator_mapping": {
+    "conv_weights": [
+      "model.layers.0.mamba.conv1d.bias",
+      "model.layers.0.mamba.conv1d.weight",
+      "model.layers.1.mamba.conv1d.bias",
+      "model.layers.1.mamba.conv1d.weight",
+      "model.layers.11.mamba.conv1d.bias",
+      "model.layers.11.mamba.conv1d.weight",
+      "model.layers.12.mamba.conv1d.bias",
+      "model.layers.12.mamba.conv1d.weight",
+      "model.layers.14.mamba.conv1d.bias",
+      "model.layers.14.mamba.conv1d.weight",
+      "model.layers.15.mamba.conv1d.bias",
+      "model.layers.15.mamba.conv1d.weight",
+      "model.layers.16.mamba.conv1d.bias",
+      "model.layers.16.mamba.conv1d.weight",
+      "model.layers.18.mamba.conv1d.bias",
+      "model.layers.18.mamba.conv1d.weight",
+      "model.layers.19.mamba.conv1d.bias",
+      "model.layers.19.mamba.conv1d.weight",
+      "model.layers.2.mamba.conv1d.bias",
+      "model.layers.2.mamba.conv1d.weight",
+      "model.layers.20.mamba.conv1d.bias",
+      "model.layers.20.mamba.conv1d.weight",
+      "model.layers.21.mamba.conv1d.bias",
+      "model.layers.21.mamba.conv1d.weight",
+      "model.layers.22.mamba.conv1d.bias",
+      "model.layers.22.mamba.conv1d.weight",
+      "model.layers.23.mamba.conv1d.bias",
+      "model.layers.23.mamba.conv1d.weight",
+      "model.layers.24.mamba.conv1d.bias",
+      "model.layers.24.mamba.conv1d.weight",
+      "model.layers.25.mamba.conv1d.bias",
+      "model.layers.25.mamba.conv1d.weight",
+      "model.layers.26.mamba.conv1d.bias",
+      "model.layers.26.mamba.conv1d.weight",
+      "model.layers.28.mamba.conv1d.bias",
+      "model.layers.28.mamba.conv1d.weight",
+      "model.layers.29.mamba.conv1d.bias",
+      "model.layers.29.mamba.conv1d.weight",
+      "model.layers.3.mamba.conv1d.bias",
+      "model.layers.3.mamba.conv1d.weight",
+      "model.layers.30.mamba.conv1d.bias",
+      "model.layers.30.mamba.conv1d.weight",
+      "model.layers.31.mamba.conv1d.bias",
+      "model.layers.31.mamba.conv1d.weight",
+      "model.layers.4.mamba.conv1d.bias",
+      "model.layers.4.mamba.conv1d.weight",
+      "model.layers.5.mamba.conv1d.bias",
+      "model.layers.5.mamba.conv1d.weight",
+      "model.layers.6.mamba.conv1d.bias",
+      "model.layers.6.mamba.conv1d.weight",
+      "model.layers.7.mamba.conv1d.bias",
+      "model.layers.7.mamba.conv1d.weight",
+      "model.layers.8.mamba.conv1d.bias",
+      "model.layers.8.mamba.conv1d.weight",
+      "model.layers.9.mamba.conv1d.bias",
+      "model.layers.9.mamba.conv1d.weight"
+    ],
+    "head": "model.embed_tokens.weight",
+    "linear": [
+      "model.layers.0.mamba.in_proj.weight",
+      "model.layers.0.mamba.out_proj.weight",
+      "model.layers.0.shared_mlp.input_linear.weight",
+      "model.layers.0.shared_mlp.output_linear.weight",
+      "model.layers.1.mamba.in_proj.weight",
+      "model.layers.1.mamba.out_proj.weight",
+      "model.layers.1.shared_mlp.input_linear.weight",
+      "model.layers.1.shared_mlp.output_linear.weight",
+      "model.layers.10.self_attn.k_proj.weight",
+      "model.layers.10.self_attn.o_proj.weight",
+      "model.layers.10.self_attn.q_proj.weight",
+      "model.layers.10.self_attn.v_proj.weight",
+      "model.layers.10.shared_mlp.input_linear.weight",
+      "model.layers.10.shared_mlp.output_linear.weight",
+      "model.layers.11.mamba.in_proj.weight",
+      "model.layers.11.mamba.out_proj.weight",
+      "model.layers.11.shared_mlp.input_linear.weight",
+      "model.layers.11.shared_mlp.output_linear.weight",
+      "model.layers.12.mamba.in_proj.weight",
+      "model.layers.12.mamba.out_proj.weight",
+      "model.layers.12.shared_mlp.input_linear.weight",
+      "model.layers.12.shared_mlp.output_linear.weight",
+      "model.layers.13.self_attn.k_proj.weight",
+      "model.layers.13.self_attn.o_proj.weight",
+      "model.layers.13.self_attn.q_proj.weight",
+      "model.layers.13.self_attn.v_proj.weight",
+      "model.layers.13.shared_mlp.input_linear.weight",
+      "model.layers.13.shared_mlp.output_linear.weight",
+      "model.layers.14.mamba.in_proj.weight",
+      "model.layers.14.mamba.out_proj.weight",
+      "model.layers.14.shared_mlp.input_linear.weight",
+      "model.layers.14.shared_mlp.output_linear.weight",
+      "model.layers.15.mamba.in_proj.weight",
+      "model.layers.15.mamba.out_proj.weight",
+      "model.layers.15.shared_mlp.input_linear.weight",
+      "model.layers.15.shared_mlp.output_linear.weight",
+      "model.layers.16.mamba.in_proj.weight",
+      "model.layers.16.mamba.out_proj.weight",
+      "model.layers.16.shared_mlp.input_linear.weight",
+      "model.layers.16.shared_mlp.output_linear.weight",
+      "model.layers.17.self_attn.k_proj.weight",
+      "model.layers.17.self_attn.o_proj.weight",
+      "model.layers.17.self_attn.q_proj.weight",
+      "model.layers.17.self_attn.v_proj.weight",
+      "model.layers.17.shared_mlp.input_linear.weight",
+      "model.layers.17.shared_mlp.output_linear.weight",
+      "model.layers.18.mamba.in_proj.weight",
+      "model.layers.18.mamba.out_proj.weight",
+      "model.layers.18.shared_mlp.input_linear.weight",
+      "model.layers.18.shared_mlp.output_linear.weight",
+      "model.layers.19.mamba.in_proj.weight",
+      "model.layers.19.mamba.out_proj.weight",
+      "model.layers.19.shared_mlp.input_linear.weight",
+      "model.layers.19.shared_mlp.output_linear.weight",
+      "model.layers.2.mamba.in_proj.weight",
+      "model.layers.2.mamba.out_proj.weight",
+      "model.layers.2.shared_mlp.input_linear.weight",
+      "model.layers.2.shared_mlp.output_linear.weight",
+      "model.layers.20.mamba.in_proj.weight",
+      "model.layers.20.mamba.out_proj.weight",
+      "model.layers.20.shared_mlp.input_linear.weight",
+      "model.layers.20.shared_mlp.output_linear.weight",
+      "model.layers.21.mamba.in_proj.weight",
+      "model.layers.21.mamba.out_proj.weight",
+      "model.layers.21.shared_mlp.input_linear.weight",
+      "model.layers.21.shared_mlp.output_linear.weight",
+      "model.layers.22.mamba.in_proj.weight",
+      "model.layers.22.mamba.out_proj.weight",
+      "model.layers.22.shared_mlp.input_linear.weight",
+      "model.layers.22.shared_mlp.output_linear.weight",
+      "model.layers.23.mamba.in_proj.weight",
+      "model.layers.23.mamba.out_proj.weight",
+      "model.layers.23.shared_mlp.input_linear.weight",
+      "model.layers.23.shared_mlp.output_linear.weight",
+      "model.layers.24.mamba.in_proj.weight",
+      "model.layers.24.mamba.out_proj.weight",
+      "model.layers.24.shared_mlp.input_linear.weight",
+      "model.layers.24.shared_mlp.output_linear.weight",
+      "model.layers.25.mamba.in_proj.weight",
+      "model.layers.25.mamba.out_proj.weight",
+      "model.layers.25.shared_mlp.input_linear.weight",
+      "model.layers.25.shared_mlp.output_linear.weight",
+      "model.layers.26.mamba.in_proj.weight",
+      "model.layers.26.mamba.out_proj.weight",
+      "model.layers.26.shared_mlp.input_linear.weight",
+      "model.layers.26.shared_mlp.output_linear.weight",
+      "model.layers.27.self_attn.k_proj.weight",
+      "model.layers.27.self_attn.o_proj.weight",
+      "model.layers.27.self_attn.q_proj.weight",
+      "model.layers.27.self_attn.v_proj.weight",
+      "model.layers.27.shared_mlp.input_linear.weight",
+      "model.layers.27.shared_mlp.output_linear.weight",
+      "model.layers.28.mamba.in_proj.weight",
+      "model.layers.28.mamba.out_proj.weight",
+      "model.layers.28.shared_mlp.input_linear.weight",
+      "model.layers.28.shared_mlp.output_linear.weight",
+      "model.layers.29.mamba.in_proj.weight",
+      "model.layers.29.mamba.out_proj.weight",
+      "model.layers.29.shared_mlp.input_linear.weight",
+      "model.layers.29.shared_mlp.output_linear.weight",
+      "model.layers.3.mamba.in_proj.weight",
+      "model.layers.3.mamba.out_proj.weight",
+      "model.layers.3.shared_mlp.input_linear.weight",
+      "model.layers.3.shared_mlp.output_linear.weight",
+      "model.layers.30.mamba.in_proj.weight",
+      "model.layers.30.mamba.out_proj.weight",
+      "model.layers.30.shared_mlp.input_linear.weight",
+      "model.layers.30.shared_mlp.output_linear.weight",
+      "model.layers.31.mamba.in_proj.weight",
+      "model.layers.31.mamba.out_proj.weight",
+      "model.layers.31.shared_mlp.input_linear.weight",
+      "model.layers.31.shared_mlp.output_linear.weight",
+      "model.layers.4.mamba.in_proj.weight",
+      "model.layers.4.mamba.out_proj.weight",
+      "model.layers.4.shared_mlp.input_linear.weight",
+      "model.layers.4.shared_mlp.output_linear.weight",
+      "model.layers.5.mamba.in_proj.weight",
+      "model.layers.5.mamba.out_proj.weight",
+      "model.layers.5.shared_mlp.input_linear.weight",
+      "model.layers.5.shared_mlp.output_linear.weight",
+      "model.layers.6.mamba.in_proj.weight",
+      "model.layers.6.mamba.out_proj.weight",
+      "model.layers.6.shared_mlp.input_linear.weight",
+      "model.layers.6.shared_mlp.output_linear.weight",
+      "model.layers.7.mamba.in_proj.weight",
+      "model.layers.7.mamba.out_proj.weight",
+      "model.layers.7.shared_mlp.input_linear.weight",
+      "model.layers.7.shared_mlp.output_linear.weight",
+      "model.layers.8.mamba.in_proj.weight",
+      "model.layers.8.mamba.out_proj.weight",
+      "model.layers.8.shared_mlp.input_linear.weight",
+      "model.layers.8.shared_mlp.output_linear.weight",
+      "model.layers.9.mamba.in_proj.weight",
+      "model.layers.9.mamba.out_proj.weight",
+      "model.layers.9.shared_mlp.input_linear.weight",
+      "model.layers.9.shared_mlp.output_linear.weight"
+    ],
+    "missing_calibration": [
+      "model-specific compressed linear kernel",
+      "Mamba state update",
+      "Liquid finite convolution kernel",
+      "GQA + softmax",
+      "CPU activation/norm",
+      "overlap/dispatch",
+      "memory highwater"
+    ],
+    "per_layer_unmapped_graph": [
+      {
+        "layer": 0,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.0.input_layernorm.weight",
+          "model.layers.0.mamba.A_log",
+          "model.layers.0.mamba.D",
+          "model.layers.0.mamba.conv1d.bias",
+          "model.layers.0.mamba.conv1d.weight",
+          "model.layers.0.mamba.dt_bias",
+          "model.layers.0.mamba.norm.weight",
+          "model.layers.0.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.0.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.0.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.0.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.0.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": null,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 1,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.1.input_layernorm.weight",
+          "model.layers.1.mamba.A_log",
+          "model.layers.1.mamba.D",
+          "model.layers.1.mamba.conv1d.bias",
+          "model.layers.1.mamba.conv1d.weight",
+          "model.layers.1.mamba.dt_bias",
+          "model.layers.1.mamba.norm.weight",
+          "model.layers.1.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.1.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.1.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.1.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.1.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 0,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 2,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.2.input_layernorm.weight",
+          "model.layers.2.mamba.A_log",
+          "model.layers.2.mamba.D",
+          "model.layers.2.mamba.conv1d.bias",
+          "model.layers.2.mamba.conv1d.weight",
+          "model.layers.2.mamba.dt_bias",
+          "model.layers.2.mamba.norm.weight",
+          "model.layers.2.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.2.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.2.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.2.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.2.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 1,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 3,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.3.input_layernorm.weight",
+          "model.layers.3.mamba.A_log",
+          "model.layers.3.mamba.D",
+          "model.layers.3.mamba.conv1d.bias",
+          "model.layers.3.mamba.conv1d.weight",
+          "model.layers.3.mamba.dt_bias",
+          "model.layers.3.mamba.norm.weight",
+          "model.layers.3.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.3.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.3.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.3.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.3.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 2,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 4,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.4.input_layernorm.weight",
+          "model.layers.4.mamba.A_log",
+          "model.layers.4.mamba.D",
+          "model.layers.4.mamba.conv1d.bias",
+          "model.layers.4.mamba.conv1d.weight",
+          "model.layers.4.mamba.dt_bias",
+          "model.layers.4.mamba.norm.weight",
+          "model.layers.4.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.4.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.4.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.4.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.4.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 3,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 5,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.5.input_layernorm.weight",
+          "model.layers.5.mamba.A_log",
+          "model.layers.5.mamba.D",
+          "model.layers.5.mamba.conv1d.bias",
+          "model.layers.5.mamba.conv1d.weight",
+          "model.layers.5.mamba.dt_bias",
+          "model.layers.5.mamba.norm.weight",
+          "model.layers.5.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.5.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.5.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.5.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.5.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 4,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 6,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.6.input_layernorm.weight",
+          "model.layers.6.mamba.A_log",
+          "model.layers.6.mamba.D",
+          "model.layers.6.mamba.conv1d.bias",
+          "model.layers.6.mamba.conv1d.weight",
+          "model.layers.6.mamba.dt_bias",
+          "model.layers.6.mamba.norm.weight",
+          "model.layers.6.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.6.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.6.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.6.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.6.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 5,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 7,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.7.input_layernorm.weight",
+          "model.layers.7.mamba.A_log",
+          "model.layers.7.mamba.D",
+          "model.layers.7.mamba.conv1d.bias",
+          "model.layers.7.mamba.conv1d.weight",
+          "model.layers.7.mamba.dt_bias",
+          "model.layers.7.mamba.norm.weight",
+          "model.layers.7.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.7.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.7.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.7.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.7.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 6,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 8,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.8.input_layernorm.weight",
+          "model.layers.8.mamba.A_log",
+          "model.layers.8.mamba.D",
+          "model.layers.8.mamba.conv1d.bias",
+          "model.layers.8.mamba.conv1d.weight",
+          "model.layers.8.mamba.dt_bias",
+          "model.layers.8.mamba.norm.weight",
+          "model.layers.8.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.8.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.8.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.8.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.8.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 7,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 9,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.9.input_layernorm.weight",
+          "model.layers.9.mamba.A_log",
+          "model.layers.9.mamba.D",
+          "model.layers.9.mamba.conv1d.bias",
+          "model.layers.9.mamba.conv1d.weight",
+          "model.layers.9.mamba.dt_bias",
+          "model.layers.9.mamba.norm.weight",
+          "model.layers.9.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.9.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.9.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.9.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.9.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 8,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 10,
+        "mixer": "attention",
+        "other_tensors": [
+          "model.layers.10.input_layernorm.weight",
+          "model.layers.10.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.10.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.10.self_attn.o_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.10.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.10.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.10.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.10.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 9,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 11,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.11.input_layernorm.weight",
+          "model.layers.11.mamba.A_log",
+          "model.layers.11.mamba.D",
+          "model.layers.11.mamba.conv1d.bias",
+          "model.layers.11.mamba.conv1d.weight",
+          "model.layers.11.mamba.dt_bias",
+          "model.layers.11.mamba.norm.weight",
+          "model.layers.11.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.11.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.11.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.11.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.11.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 10,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 12,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.12.input_layernorm.weight",
+          "model.layers.12.mamba.A_log",
+          "model.layers.12.mamba.D",
+          "model.layers.12.mamba.conv1d.bias",
+          "model.layers.12.mamba.conv1d.weight",
+          "model.layers.12.mamba.dt_bias",
+          "model.layers.12.mamba.norm.weight",
+          "model.layers.12.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.12.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.12.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.12.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.12.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 11,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 13,
+        "mixer": "attention",
+        "other_tensors": [
+          "model.layers.13.input_layernorm.weight",
+          "model.layers.13.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.13.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.13.self_attn.o_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.13.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.13.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.13.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.13.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 12,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 14,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.14.input_layernorm.weight",
+          "model.layers.14.mamba.A_log",
+          "model.layers.14.mamba.D",
+          "model.layers.14.mamba.conv1d.bias",
+          "model.layers.14.mamba.conv1d.weight",
+          "model.layers.14.mamba.dt_bias",
+          "model.layers.14.mamba.norm.weight",
+          "model.layers.14.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.14.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.14.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.14.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.14.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 13,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 15,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.15.input_layernorm.weight",
+          "model.layers.15.mamba.A_log",
+          "model.layers.15.mamba.D",
+          "model.layers.15.mamba.conv1d.bias",
+          "model.layers.15.mamba.conv1d.weight",
+          "model.layers.15.mamba.dt_bias",
+          "model.layers.15.mamba.norm.weight",
+          "model.layers.15.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.15.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.15.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.15.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.15.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 14,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 16,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.16.input_layernorm.weight",
+          "model.layers.16.mamba.A_log",
+          "model.layers.16.mamba.D",
+          "model.layers.16.mamba.conv1d.bias",
+          "model.layers.16.mamba.conv1d.weight",
+          "model.layers.16.mamba.dt_bias",
+          "model.layers.16.mamba.norm.weight",
+          "model.layers.16.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.16.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.16.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.16.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.16.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 15,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 17,
+        "mixer": "attention",
+        "other_tensors": [
+          "model.layers.17.input_layernorm.weight",
+          "model.layers.17.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.17.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.17.self_attn.o_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.17.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.17.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.17.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.17.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 16,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 18,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.18.input_layernorm.weight",
+          "model.layers.18.mamba.A_log",
+          "model.layers.18.mamba.D",
+          "model.layers.18.mamba.conv1d.bias",
+          "model.layers.18.mamba.conv1d.weight",
+          "model.layers.18.mamba.dt_bias",
+          "model.layers.18.mamba.norm.weight",
+          "model.layers.18.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.18.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.18.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.18.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.18.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 17,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 19,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.19.input_layernorm.weight",
+          "model.layers.19.mamba.A_log",
+          "model.layers.19.mamba.D",
+          "model.layers.19.mamba.conv1d.bias",
+          "model.layers.19.mamba.conv1d.weight",
+          "model.layers.19.mamba.dt_bias",
+          "model.layers.19.mamba.norm.weight",
+          "model.layers.19.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.19.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.19.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.19.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.19.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 18,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 20,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.20.input_layernorm.weight",
+          "model.layers.20.mamba.A_log",
+          "model.layers.20.mamba.D",
+          "model.layers.20.mamba.conv1d.bias",
+          "model.layers.20.mamba.conv1d.weight",
+          "model.layers.20.mamba.dt_bias",
+          "model.layers.20.mamba.norm.weight",
+          "model.layers.20.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.20.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.20.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.20.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.20.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 19,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 21,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.21.input_layernorm.weight",
+          "model.layers.21.mamba.A_log",
+          "model.layers.21.mamba.D",
+          "model.layers.21.mamba.conv1d.bias",
+          "model.layers.21.mamba.conv1d.weight",
+          "model.layers.21.mamba.dt_bias",
+          "model.layers.21.mamba.norm.weight",
+          "model.layers.21.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.21.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.21.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.21.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.21.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 20,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 22,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.22.input_layernorm.weight",
+          "model.layers.22.mamba.A_log",
+          "model.layers.22.mamba.D",
+          "model.layers.22.mamba.conv1d.bias",
+          "model.layers.22.mamba.conv1d.weight",
+          "model.layers.22.mamba.dt_bias",
+          "model.layers.22.mamba.norm.weight",
+          "model.layers.22.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.22.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.22.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.22.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.22.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 21,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 23,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.23.input_layernorm.weight",
+          "model.layers.23.mamba.A_log",
+          "model.layers.23.mamba.D",
+          "model.layers.23.mamba.conv1d.bias",
+          "model.layers.23.mamba.conv1d.weight",
+          "model.layers.23.mamba.dt_bias",
+          "model.layers.23.mamba.norm.weight",
+          "model.layers.23.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.23.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.23.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.23.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.23.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 22,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 24,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.24.input_layernorm.weight",
+          "model.layers.24.mamba.A_log",
+          "model.layers.24.mamba.D",
+          "model.layers.24.mamba.conv1d.bias",
+          "model.layers.24.mamba.conv1d.weight",
+          "model.layers.24.mamba.dt_bias",
+          "model.layers.24.mamba.norm.weight",
+          "model.layers.24.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.24.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.24.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.24.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.24.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 23,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 25,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.25.input_layernorm.weight",
+          "model.layers.25.mamba.A_log",
+          "model.layers.25.mamba.D",
+          "model.layers.25.mamba.conv1d.bias",
+          "model.layers.25.mamba.conv1d.weight",
+          "model.layers.25.mamba.dt_bias",
+          "model.layers.25.mamba.norm.weight",
+          "model.layers.25.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.25.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.25.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.25.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.25.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 24,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 26,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.26.input_layernorm.weight",
+          "model.layers.26.mamba.A_log",
+          "model.layers.26.mamba.D",
+          "model.layers.26.mamba.conv1d.bias",
+          "model.layers.26.mamba.conv1d.weight",
+          "model.layers.26.mamba.dt_bias",
+          "model.layers.26.mamba.norm.weight",
+          "model.layers.26.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.26.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.26.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.26.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.26.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 25,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 27,
+        "mixer": "attention",
+        "other_tensors": [
+          "model.layers.27.input_layernorm.weight",
+          "model.layers.27.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.27.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.27.self_attn.o_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 589824,
+            "name": "model.layers.27.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 331776,
+            "shape": [
+              768,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 196608,
+            "name": "model.layers.27.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 110592,
+            "shape": [
+              256,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.27.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.27.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 26,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 28,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.28.input_layernorm.weight",
+          "model.layers.28.mamba.A_log",
+          "model.layers.28.mamba.D",
+          "model.layers.28.mamba.conv1d.bias",
+          "model.layers.28.mamba.conv1d.weight",
+          "model.layers.28.mamba.dt_bias",
+          "model.layers.28.mamba.norm.weight",
+          "model.layers.28.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.28.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.28.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.28.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.28.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 27,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 29,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.29.input_layernorm.weight",
+          "model.layers.29.mamba.A_log",
+          "model.layers.29.mamba.D",
+          "model.layers.29.mamba.conv1d.bias",
+          "model.layers.29.mamba.conv1d.weight",
+          "model.layers.29.mamba.dt_bias",
+          "model.layers.29.mamba.norm.weight",
+          "model.layers.29.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.29.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.29.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.29.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.29.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 28,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 30,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.30.input_layernorm.weight",
+          "model.layers.30.mamba.A_log",
+          "model.layers.30.mamba.D",
+          "model.layers.30.mamba.conv1d.bias",
+          "model.layers.30.mamba.conv1d.weight",
+          "model.layers.30.mamba.dt_bias",
+          "model.layers.30.mamba.norm.weight",
+          "model.layers.30.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.30.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.30.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.30.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.30.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 29,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 31,
+        "mixer": "mamba",
+        "other_tensors": [
+          "model.layers.31.input_layernorm.weight",
+          "model.layers.31.mamba.A_log",
+          "model.layers.31.mamba.D",
+          "model.layers.31.mamba.conv1d.bias",
+          "model.layers.31.mamba.conv1d.weight",
+          "model.layers.31.mamba.dt_bias",
+          "model.layers.31.mamba.norm.weight",
+          "model.layers.31.post_attention_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2592768,
+            "name": "model.layers.31.mamba.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1458432,
+            "shape": [
+              3376,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "model.layers.31.mamba.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.31.shared_mlp.input_linear.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              4096,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1572864,
+            "name": "model.layers.31.shared_mlp.output_linear.weight",
+            "packed_g64_bytes_hypothetical": 884736,
+            "shape": [
+              768,
+              2048
+            ]
+          }
+        ],
+        "sequential_after": 30,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      }
+    ]
+  },
+  "physical_model_decode_measurement": null,
+  "resident_state_memory": {
+    "BF16_KV_bytes": 1048576,
+    "BF16_Mamba_state_bytes": 11010048,
+    "BF16_convolution_history_bytes": 301056,
+    "BF16_state_alone_exceeds_8MiB": true,
+    "BF16_total_before_scratch_bytes": 12359680,
+    "assumed_hot_kv_tokens": 256,
+    "state_compression_numeric_equivalence": "UNTESTED"
+  },
+  "revision": "3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+  "schema": "tensor64-published-checkpoint-header-roofline-v1",
+  "source": "https://huggingface.co/ibm-granite/granite-4.0-h-350m/tree/3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+  "tensor_count": 370,
+  "valid_for_general_simulator_accuracy_claims": false
+}

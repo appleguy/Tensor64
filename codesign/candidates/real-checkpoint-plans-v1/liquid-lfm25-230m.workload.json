@@ -1,0 +1,1137 @@
+{
+  "architecture": {
+    "family": "lfm2",
+    "hidden": 1024,
+    "layer_counts": {
+      "conv": 8,
+      "full_attention": 6
+    },
+    "layer_sequence": [
+      "conv",
+      "conv",
+      "full_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "full_attention",
+      "conv"
+    ],
+    "layers": 14,
+    "number_of_experts": 0,
+    "tied_head": true,
+    "vocab": 65536
+  },
+  "checkpoint_file_bytes": 459401112,
+  "checkpoint_header_sha256": "ce155a2b1430983aded4c8e18275bbd47376c0116ef189e7d1e11eaffb779921",
+  "checkpoint_parameters": 229693184,
+  "full_model_timing_prediction": null,
+  "group64_unconverted_hypothesis": {
+    "PI_only_floor_seconds": 8.7497,
+    "PI_rate_physical_decimal_bytes_per_second": 14763000,
+    "assumption": "all dense 2D tensor matrices streamed once per token; tied head streamed once; other tensors assumed resident",
+    "head_matrix_bytes_per_token": 37748736,
+    "matrix_input_not_multiple64": [],
+    "nonprojected_BF16_or_F32_bytes": 110080,
+    "projection_matrix_bytes_per_token": 91422720,
+    "projection_tensors": 82,
+    "quantization_status": "hypothetical_no_numeric_equivalence_or_kernel",
+    "total_dense_matrix_bytes_per_token": 129171456
+  },
+  "kind": "CHECKPOINT_GEOMETRY_AND_ANALYTIC_PI_ONLY_NOT_FULL_SIM",
+  "model": "LiquidAI/LFM2.5-230M",
+  "operator_mapping": {
+    "conv_weights": [
+      "model.layers.0.conv.conv.weight",
+      "model.layers.1.conv.conv.weight",
+      "model.layers.11.conv.conv.weight",
+      "model.layers.13.conv.conv.weight",
+      "model.layers.3.conv.conv.weight",
+      "model.layers.5.conv.conv.weight",
+      "model.layers.7.conv.conv.weight",
+      "model.layers.9.conv.conv.weight"
+    ],
+    "head": "model.embed_tokens.weight",
+    "linear": [
+      "model.layers.0.conv.in_proj.weight",
+      "model.layers.0.conv.out_proj.weight",
+      "model.layers.0.feed_forward.w1.weight",
+      "model.layers.0.feed_forward.w2.weight",
+      "model.layers.0.feed_forward.w3.weight",
+      "model.layers.1.conv.in_proj.weight",
+      "model.layers.1.conv.out_proj.weight",
+      "model.layers.1.feed_forward.w1.weight",
+      "model.layers.1.feed_forward.w2.weight",
+      "model.layers.1.feed_forward.w3.weight",
+      "model.layers.10.feed_forward.w1.weight",
+      "model.layers.10.feed_forward.w2.weight",
+      "model.layers.10.feed_forward.w3.weight",
+      "model.layers.10.self_attn.k_proj.weight",
+      "model.layers.10.self_attn.out_proj.weight",
+      "model.layers.10.self_attn.q_proj.weight",
+      "model.layers.10.self_attn.v_proj.weight",
+      "model.layers.11.conv.in_proj.weight",
+      "model.layers.11.conv.out_proj.weight",
+      "model.layers.11.feed_forward.w1.weight",
+      "model.layers.11.feed_forward.w2.weight",
+      "model.layers.11.feed_forward.w3.weight",
+      "model.layers.12.feed_forward.w1.weight",
+      "model.layers.12.feed_forward.w2.weight",
+      "model.layers.12.feed_forward.w3.weight",
+      "model.layers.12.self_attn.k_proj.weight",
+      "model.layers.12.self_attn.out_proj.weight",
+      "model.layers.12.self_attn.q_proj.weight",
+      "model.layers.12.self_attn.v_proj.weight",
+      "model.layers.13.conv.in_proj.weight",
+      "model.layers.13.conv.out_proj.weight",
+      "model.layers.13.feed_forward.w1.weight",
+      "model.layers.13.feed_forward.w2.weight",
+      "model.layers.13.feed_forward.w3.weight",
+      "model.layers.2.feed_forward.w1.weight",
+      "model.layers.2.feed_forward.w2.weight",
+      "model.layers.2.feed_forward.w3.weight",
+      "model.layers.2.self_attn.k_proj.weight",
+      "model.layers.2.self_attn.out_proj.weight",
+      "model.layers.2.self_attn.q_proj.weight",
+      "model.layers.2.self_attn.v_proj.weight",
+      "model.layers.3.conv.in_proj.weight",
+      "model.layers.3.conv.out_proj.weight",
+      "model.layers.3.feed_forward.w1.weight",
+      "model.layers.3.feed_forward.w2.weight",
+      "model.layers.3.feed_forward.w3.weight",
+      "model.layers.4.feed_forward.w1.weight",
+      "model.layers.4.feed_forward.w2.weight",
+      "model.layers.4.feed_forward.w3.weight",
+      "model.layers.4.self_attn.k_proj.weight",
+      "model.layers.4.self_attn.out_proj.weight",
+      "model.layers.4.self_attn.q_proj.weight",
+      "model.layers.4.self_attn.v_proj.weight",
+      "model.layers.5.conv.in_proj.weight",
+      "model.layers.5.conv.out_proj.weight",
+      "model.layers.5.feed_forward.w1.weight",
+      "model.layers.5.feed_forward.w2.weight",
+      "model.layers.5.feed_forward.w3.weight",
+      "model.layers.6.feed_forward.w1.weight",
+      "model.layers.6.feed_forward.w2.weight",
+      "model.layers.6.feed_forward.w3.weight",
+      "model.layers.6.self_attn.k_proj.weight",
+      "model.layers.6.self_attn.out_proj.weight",
+      "model.layers.6.self_attn.q_proj.weight",
+      "model.layers.6.self_attn.v_proj.weight",
+      "model.layers.7.conv.in_proj.weight",
+      "model.layers.7.conv.out_proj.weight",
+      "model.layers.7.feed_forward.w1.weight",
+      "model.layers.7.feed_forward.w2.weight",
+      "model.layers.7.feed_forward.w3.weight",
+      "model.layers.8.feed_forward.w1.weight",
+      "model.layers.8.feed_forward.w2.weight",
+      "model.layers.8.feed_forward.w3.weight",
+      "model.layers.8.self_attn.k_proj.weight",
+      "model.layers.8.self_attn.out_proj.weight",
+      "model.layers.8.self_attn.q_proj.weight",
+      "model.layers.8.self_attn.v_proj.weight",
+      "model.layers.9.conv.in_proj.weight",
+      "model.layers.9.conv.out_proj.weight",
+      "model.layers.9.feed_forward.w1.weight",
+      "model.layers.9.feed_forward.w2.weight",
+      "model.layers.9.feed_forward.w3.weight"
+    ],
+    "missing_calibration": [
+      "model-specific compressed linear kernel",
+      "Mamba state update",
+      "Liquid finite convolution kernel",
+      "GQA + softmax",
+      "CPU activation/norm",
+      "overlap/dispatch",
+      "memory highwater"
+    ],
+    "per_layer_unmapped_graph": [
+      {
+        "layer": 0,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.0.conv.conv.weight",
+          "model.layers.0.ffn_norm.weight",
+          "model.layers.0.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.0.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.0.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.0.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.0.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.0.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": null,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      },
+      {
+        "layer": 1,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.1.conv.conv.weight",
+          "model.layers.1.ffn_norm.weight",
+          "model.layers.1.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.1.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.1.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.1.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.1.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.1.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 0,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      },
+      {
+        "layer": 2,
+        "mixer": "full_attention",
+        "other_tensors": [
+          "model.layers.2.ffn_norm.weight",
+          "model.layers.2.operator_norm.weight",
+          "model.layers.2.self_attn.k_layernorm.weight",
+          "model.layers.2.self_attn.q_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.2.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.2.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.2.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.2.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.2.self_attn.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.2.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.2.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 1,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 3,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.3.conv.conv.weight",
+          "model.layers.3.ffn_norm.weight",
+          "model.layers.3.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.3.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.3.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.3.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.3.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.3.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 2,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      },
+      {
+        "layer": 4,
+        "mixer": "full_attention",
+        "other_tensors": [
+          "model.layers.4.ffn_norm.weight",
+          "model.layers.4.operator_norm.weight",
+          "model.layers.4.self_attn.k_layernorm.weight",
+          "model.layers.4.self_attn.q_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.4.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.4.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.4.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.4.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.4.self_attn.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.4.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.4.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 3,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 5,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.5.conv.conv.weight",
+          "model.layers.5.ffn_norm.weight",
+          "model.layers.5.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.5.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.5.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.5.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.5.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.5.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 4,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      },
+      {
+        "layer": 6,
+        "mixer": "full_attention",
+        "other_tensors": [
+          "model.layers.6.ffn_norm.weight",
+          "model.layers.6.operator_norm.weight",
+          "model.layers.6.self_attn.k_layernorm.weight",
+          "model.layers.6.self_attn.q_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.6.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.6.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.6.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.6.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.6.self_attn.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.6.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.6.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 5,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 7,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.7.conv.conv.weight",
+          "model.layers.7.ffn_norm.weight",
+          "model.layers.7.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.7.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.7.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.7.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.7.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.7.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 6,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      },
+      {
+        "layer": 8,
+        "mixer": "full_attention",
+        "other_tensors": [
+          "model.layers.8.ffn_norm.weight",
+          "model.layers.8.operator_norm.weight",
+          "model.layers.8.self_attn.k_layernorm.weight",
+          "model.layers.8.self_attn.q_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.8.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.8.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.8.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.8.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.8.self_attn.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.8.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.8.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 7,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 9,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.9.conv.conv.weight",
+          "model.layers.9.ffn_norm.weight",
+          "model.layers.9.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.9.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.9.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.9.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.9.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.9.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 8,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      },
+      {
+        "layer": 10,
+        "mixer": "full_attention",
+        "other_tensors": [
+          "model.layers.10.ffn_norm.weight",
+          "model.layers.10.operator_norm.weight",
+          "model.layers.10.self_attn.k_layernorm.weight",
+          "model.layers.10.self_attn.q_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.10.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.10.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.10.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.10.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.10.self_attn.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.10.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.10.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 9,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 11,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.11.conv.conv.weight",
+          "model.layers.11.ffn_norm.weight",
+          "model.layers.11.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.11.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.11.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.11.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.11.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.11.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 10,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      },
+      {
+        "layer": 12,
+        "mixer": "full_attention",
+        "other_tensors": [
+          "model.layers.12.ffn_norm.weight",
+          "model.layers.12.operator_norm.weight",
+          "model.layers.12.self_attn.k_layernorm.weight",
+          "model.layers.12.self_attn.q_layernorm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.12.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.12.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.12.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.12.self_attn.k_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.12.self_attn.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.12.self_attn.q_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 524288,
+            "name": "model.layers.12.self_attn.v_proj.weight",
+            "packed_g64_bytes_hypothetical": 294912,
+            "shape": [
+              512,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 11,
+        "unmapped_semantic_ops": [
+          "grouped_query_attention",
+          "softmax",
+          "kv_state"
+        ]
+      },
+      {
+        "layer": 13,
+        "mixer": "conv",
+        "other_tensors": [
+          "model.layers.13.conv.conv.weight",
+          "model.layers.13.ffn_norm.weight",
+          "model.layers.13.operator_norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 3145728,
+            "name": "model.layers.13.conv.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1769472,
+            "shape": [
+              3072,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 1048576,
+            "name": "model.layers.13.conv.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 589824,
+            "shape": [
+              1024,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.13.feed_forward.w1.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.13.feed_forward.w2.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              1024,
+              2560
+            ]
+          },
+          {
+            "MACs_per_token": 2621440,
+            "name": "model.layers.13.feed_forward.w3.weight",
+            "packed_g64_bytes_hypothetical": 1474560,
+            "shape": [
+              2560,
+              1024
+            ]
+          }
+        ],
+        "sequential_after": 12,
+        "unmapped_semantic_ops": [
+          "finite_causal_conv"
+        ]
+      }
+    ]
+  },
+  "physical_model_decode_measurement": null,
+  "resident_state_memory": {
+    "BF16_KV_bytes": 3145728,
+    "BF16_Mamba_state_bytes": 0,
+    "BF16_convolution_history_bytes": 49152,
+    "BF16_state_alone_exceeds_8MiB": false,
+    "BF16_total_before_scratch_bytes": 3194880,
+    "assumed_hot_kv_tokens": 256,
+    "state_compression_numeric_equivalence": "UNTESTED"
+  },
+  "revision": "40cb2ad3b3044d5a41eee083a6103c8b523afa45",
+  "schema": "tensor64-published-checkpoint-header-roofline-v1",
+  "source": "https://huggingface.co/LiquidAI/LFM2.5-230M/tree/40cb2ad3b3044d5a41eee083a6103c8b523afa45",
+  "tensor_count": 132,
+  "valid_for_general_simulator_accuracy_claims": false
+}

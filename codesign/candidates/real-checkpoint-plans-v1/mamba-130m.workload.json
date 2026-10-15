@@ -1,0 +1,1555 @@
+{
+  "architecture": {
+    "family": "mamba",
+    "hidden": 768,
+    "layer_counts": {
+      "mamba": 24
+    },
+    "layer_sequence": [
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba",
+      "mamba"
+    ],
+    "layers": 24,
+    "number_of_experts": 0,
+    "tied_head": true,
+    "vocab": 50280
+  },
+  "checkpoint_file_bytes": 516567560,
+  "checkpoint_header_sha256": "19f39188ecbba7e7d40e85b3709fa3e760e25981eb37f21a6a81dac87458bd85",
+  "checkpoint_parameters": 129135360,
+  "full_model_timing_prediction": null,
+  "group64_unconverted_hypothesis": {
+    "PI_only_floor_seconds": 4.9098,
+    "PI_rate_physical_decimal_bytes_per_second": 14763000,
+    "assumption": "all dense 2D tensor matrices streamed once per token; tied head streamed once; other tensors assumed resident",
+    "head_matrix_bytes_per_token": 21720960,
+    "matrix_input_not_multiple64": [
+      "backbone.layers.0.mixer.dt_proj.weight",
+      "backbone.layers.1.mixer.dt_proj.weight",
+      "backbone.layers.10.mixer.dt_proj.weight",
+      "backbone.layers.11.mixer.dt_proj.weight",
+      "backbone.layers.12.mixer.dt_proj.weight",
+      "backbone.layers.13.mixer.dt_proj.weight",
+      "backbone.layers.14.mixer.dt_proj.weight",
+      "backbone.layers.15.mixer.dt_proj.weight",
+      "backbone.layers.16.mixer.dt_proj.weight",
+      "backbone.layers.17.mixer.dt_proj.weight",
+      "backbone.layers.18.mixer.dt_proj.weight",
+      "backbone.layers.19.mixer.dt_proj.weight",
+      "backbone.layers.2.mixer.dt_proj.weight",
+      "backbone.layers.20.mixer.dt_proj.weight",
+      "backbone.layers.21.mixer.dt_proj.weight",
+      "backbone.layers.22.mixer.dt_proj.weight",
+      "backbone.layers.23.mixer.dt_proj.weight",
+      "backbone.layers.3.mixer.dt_proj.weight",
+      "backbone.layers.4.mixer.dt_proj.weight",
+      "backbone.layers.5.mixer.dt_proj.weight",
+      "backbone.layers.6.mixer.dt_proj.weight",
+      "backbone.layers.7.mixer.dt_proj.weight",
+      "backbone.layers.8.mixer.dt_proj.weight",
+      "backbone.layers.9.mixer.dt_proj.weight"
+    ],
+    "nonprojected_BF16_or_F32_bytes": 3468288,
+    "projection_matrix_bytes_per_token": 50761728,
+    "projection_tensors": 96,
+    "quantization_status": "hypothetical_no_numeric_equivalence_or_kernel",
+    "total_dense_matrix_bytes_per_token": 72482688
+  },
+  "kind": "CHECKPOINT_GEOMETRY_AND_ANALYTIC_PI_ONLY_NOT_FULL_SIM",
+  "model": "state-spaces/mamba-130m-hf",
+  "operator_mapping": {
+    "conv_weights": [
+      "backbone.layers.0.mixer.conv1d.bias",
+      "backbone.layers.0.mixer.conv1d.weight",
+      "backbone.layers.1.mixer.conv1d.bias",
+      "backbone.layers.1.mixer.conv1d.weight",
+      "backbone.layers.10.mixer.conv1d.bias",
+      "backbone.layers.10.mixer.conv1d.weight",
+      "backbone.layers.11.mixer.conv1d.bias",
+      "backbone.layers.11.mixer.conv1d.weight",
+      "backbone.layers.12.mixer.conv1d.bias",
+      "backbone.layers.12.mixer.conv1d.weight",
+      "backbone.layers.13.mixer.conv1d.bias",
+      "backbone.layers.13.mixer.conv1d.weight",
+      "backbone.layers.14.mixer.conv1d.bias",
+      "backbone.layers.14.mixer.conv1d.weight",
+      "backbone.layers.15.mixer.conv1d.bias",
+      "backbone.layers.15.mixer.conv1d.weight",
+      "backbone.layers.16.mixer.conv1d.bias",
+      "backbone.layers.16.mixer.conv1d.weight",
+      "backbone.layers.17.mixer.conv1d.bias",
+      "backbone.layers.17.mixer.conv1d.weight",
+      "backbone.layers.18.mixer.conv1d.bias",
+      "backbone.layers.18.mixer.conv1d.weight",
+      "backbone.layers.19.mixer.conv1d.bias",
+      "backbone.layers.19.mixer.conv1d.weight",
+      "backbone.layers.2.mixer.conv1d.bias",
+      "backbone.layers.2.mixer.conv1d.weight",
+      "backbone.layers.20.mixer.conv1d.bias",
+      "backbone.layers.20.mixer.conv1d.weight",
+      "backbone.layers.21.mixer.conv1d.bias",
+      "backbone.layers.21.mixer.conv1d.weight",
+      "backbone.layers.22.mixer.conv1d.bias",
+      "backbone.layers.22.mixer.conv1d.weight",
+      "backbone.layers.23.mixer.conv1d.bias",
+      "backbone.layers.23.mixer.conv1d.weight",
+      "backbone.layers.3.mixer.conv1d.bias",
+      "backbone.layers.3.mixer.conv1d.weight",
+      "backbone.layers.4.mixer.conv1d.bias",
+      "backbone.layers.4.mixer.conv1d.weight",
+      "backbone.layers.5.mixer.conv1d.bias",
+      "backbone.layers.5.mixer.conv1d.weight",
+      "backbone.layers.6.mixer.conv1d.bias",
+      "backbone.layers.6.mixer.conv1d.weight",
+      "backbone.layers.7.mixer.conv1d.bias",
+      "backbone.layers.7.mixer.conv1d.weight",
+      "backbone.layers.8.mixer.conv1d.bias",
+      "backbone.layers.8.mixer.conv1d.weight",
+      "backbone.layers.9.mixer.conv1d.bias",
+      "backbone.layers.9.mixer.conv1d.weight"
+    ],
+    "head": "backbone.embeddings.weight",
+    "linear": [
+      "backbone.layers.0.mixer.dt_proj.weight",
+      "backbone.layers.0.mixer.in_proj.weight",
+      "backbone.layers.0.mixer.out_proj.weight",
+      "backbone.layers.0.mixer.x_proj.weight",
+      "backbone.layers.1.mixer.dt_proj.weight",
+      "backbone.layers.1.mixer.in_proj.weight",
+      "backbone.layers.1.mixer.out_proj.weight",
+      "backbone.layers.1.mixer.x_proj.weight",
+      "backbone.layers.10.mixer.dt_proj.weight",
+      "backbone.layers.10.mixer.in_proj.weight",
+      "backbone.layers.10.mixer.out_proj.weight",
+      "backbone.layers.10.mixer.x_proj.weight",
+      "backbone.layers.11.mixer.dt_proj.weight",
+      "backbone.layers.11.mixer.in_proj.weight",
+      "backbone.layers.11.mixer.out_proj.weight",
+      "backbone.layers.11.mixer.x_proj.weight",
+      "backbone.layers.12.mixer.dt_proj.weight",
+      "backbone.layers.12.mixer.in_proj.weight",
+      "backbone.layers.12.mixer.out_proj.weight",
+      "backbone.layers.12.mixer.x_proj.weight",
+      "backbone.layers.13.mixer.dt_proj.weight",
+      "backbone.layers.13.mixer.in_proj.weight",
+      "backbone.layers.13.mixer.out_proj.weight",
+      "backbone.layers.13.mixer.x_proj.weight",
+      "backbone.layers.14.mixer.dt_proj.weight",
+      "backbone.layers.14.mixer.in_proj.weight",
+      "backbone.layers.14.mixer.out_proj.weight",
+      "backbone.layers.14.mixer.x_proj.weight",
+      "backbone.layers.15.mixer.dt_proj.weight",
+      "backbone.layers.15.mixer.in_proj.weight",
+      "backbone.layers.15.mixer.out_proj.weight",
+      "backbone.layers.15.mixer.x_proj.weight",
+      "backbone.layers.16.mixer.dt_proj.weight",
+      "backbone.layers.16.mixer.in_proj.weight",
+      "backbone.layers.16.mixer.out_proj.weight",
+      "backbone.layers.16.mixer.x_proj.weight",
+      "backbone.layers.17.mixer.dt_proj.weight",
+      "backbone.layers.17.mixer.in_proj.weight",
+      "backbone.layers.17.mixer.out_proj.weight",
+      "backbone.layers.17.mixer.x_proj.weight",
+      "backbone.layers.18.mixer.dt_proj.weight",
+      "backbone.layers.18.mixer.in_proj.weight",
+      "backbone.layers.18.mixer.out_proj.weight",
+      "backbone.layers.18.mixer.x_proj.weight",
+      "backbone.layers.19.mixer.dt_proj.weight",
+      "backbone.layers.19.mixer.in_proj.weight",
+      "backbone.layers.19.mixer.out_proj.weight",
+      "backbone.layers.19.mixer.x_proj.weight",
+      "backbone.layers.2.mixer.dt_proj.weight",
+      "backbone.layers.2.mixer.in_proj.weight",
+      "backbone.layers.2.mixer.out_proj.weight",
+      "backbone.layers.2.mixer.x_proj.weight",
+      "backbone.layers.20.mixer.dt_proj.weight",
+      "backbone.layers.20.mixer.in_proj.weight",
+      "backbone.layers.20.mixer.out_proj.weight",
+      "backbone.layers.20.mixer.x_proj.weight",
+      "backbone.layers.21.mixer.dt_proj.weight",
+      "backbone.layers.21.mixer.in_proj.weight",
+      "backbone.layers.21.mixer.out_proj.weight",
+      "backbone.layers.21.mixer.x_proj.weight",
+      "backbone.layers.22.mixer.dt_proj.weight",
+      "backbone.layers.22.mixer.in_proj.weight",
+      "backbone.layers.22.mixer.out_proj.weight",
+      "backbone.layers.22.mixer.x_proj.weight",
+      "backbone.layers.23.mixer.dt_proj.weight",
+      "backbone.layers.23.mixer.in_proj.weight",
+      "backbone.layers.23.mixer.out_proj.weight",
+      "backbone.layers.23.mixer.x_proj.weight",
+      "backbone.layers.3.mixer.dt_proj.weight",
+      "backbone.layers.3.mixer.in_proj.weight",
+      "backbone.layers.3.mixer.out_proj.weight",
+      "backbone.layers.3.mixer.x_proj.weight",
+      "backbone.layers.4.mixer.dt_proj.weight",
+      "backbone.layers.4.mixer.in_proj.weight",
+      "backbone.layers.4.mixer.out_proj.weight",
+      "backbone.layers.4.mixer.x_proj.weight",
+      "backbone.layers.5.mixer.dt_proj.weight",
+      "backbone.layers.5.mixer.in_proj.weight",
+      "backbone.layers.5.mixer.out_proj.weight",
+      "backbone.layers.5.mixer.x_proj.weight",
+      "backbone.layers.6.mixer.dt_proj.weight",
+      "backbone.layers.6.mixer.in_proj.weight",
+      "backbone.layers.6.mixer.out_proj.weight",
+      "backbone.layers.6.mixer.x_proj.weight",
+      "backbone.layers.7.mixer.dt_proj.weight",
+      "backbone.layers.7.mixer.in_proj.weight",
+      "backbone.layers.7.mixer.out_proj.weight",
+      "backbone.layers.7.mixer.x_proj.weight",
+      "backbone.layers.8.mixer.dt_proj.weight",
+      "backbone.layers.8.mixer.in_proj.weight",
+      "backbone.layers.8.mixer.out_proj.weight",
+      "backbone.layers.8.mixer.x_proj.weight",
+      "backbone.layers.9.mixer.dt_proj.weight",
+      "backbone.layers.9.mixer.in_proj.weight",
+      "backbone.layers.9.mixer.out_proj.weight",
+      "backbone.layers.9.mixer.x_proj.weight"
+    ],
+    "missing_calibration": [
+      "model-specific compressed linear kernel",
+      "Mamba state update",
+      "Liquid finite convolution kernel",
+      "GQA + softmax",
+      "CPU activation/norm",
+      "overlap/dispatch",
+      "memory highwater"
+    ],
+    "per_layer_unmapped_graph": [
+      {
+        "layer": 0,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.0.mixer.A_log",
+          "backbone.layers.0.mixer.D",
+          "backbone.layers.0.mixer.conv1d.bias",
+          "backbone.layers.0.mixer.conv1d.weight",
+          "backbone.layers.0.mixer.dt_proj.bias",
+          "backbone.layers.0.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.0.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.0.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.0.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.0.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": null,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 1,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.1.mixer.A_log",
+          "backbone.layers.1.mixer.D",
+          "backbone.layers.1.mixer.conv1d.bias",
+          "backbone.layers.1.mixer.conv1d.weight",
+          "backbone.layers.1.mixer.dt_proj.bias",
+          "backbone.layers.1.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.1.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.1.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.1.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.1.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 0,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 2,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.2.mixer.A_log",
+          "backbone.layers.2.mixer.D",
+          "backbone.layers.2.mixer.conv1d.bias",
+          "backbone.layers.2.mixer.conv1d.weight",
+          "backbone.layers.2.mixer.dt_proj.bias",
+          "backbone.layers.2.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.2.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.2.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.2.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.2.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 1,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 3,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.3.mixer.A_log",
+          "backbone.layers.3.mixer.D",
+          "backbone.layers.3.mixer.conv1d.bias",
+          "backbone.layers.3.mixer.conv1d.weight",
+          "backbone.layers.3.mixer.dt_proj.bias",
+          "backbone.layers.3.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.3.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.3.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.3.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.3.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 2,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 4,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.4.mixer.A_log",
+          "backbone.layers.4.mixer.D",
+          "backbone.layers.4.mixer.conv1d.bias",
+          "backbone.layers.4.mixer.conv1d.weight",
+          "backbone.layers.4.mixer.dt_proj.bias",
+          "backbone.layers.4.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.4.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.4.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.4.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.4.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 3,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 5,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.5.mixer.A_log",
+          "backbone.layers.5.mixer.D",
+          "backbone.layers.5.mixer.conv1d.bias",
+          "backbone.layers.5.mixer.conv1d.weight",
+          "backbone.layers.5.mixer.dt_proj.bias",
+          "backbone.layers.5.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.5.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.5.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.5.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.5.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 4,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 6,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.6.mixer.A_log",
+          "backbone.layers.6.mixer.D",
+          "backbone.layers.6.mixer.conv1d.bias",
+          "backbone.layers.6.mixer.conv1d.weight",
+          "backbone.layers.6.mixer.dt_proj.bias",
+          "backbone.layers.6.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.6.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.6.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.6.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.6.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 5,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 7,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.7.mixer.A_log",
+          "backbone.layers.7.mixer.D",
+          "backbone.layers.7.mixer.conv1d.bias",
+          "backbone.layers.7.mixer.conv1d.weight",
+          "backbone.layers.7.mixer.dt_proj.bias",
+          "backbone.layers.7.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.7.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.7.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.7.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.7.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 6,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 8,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.8.mixer.A_log",
+          "backbone.layers.8.mixer.D",
+          "backbone.layers.8.mixer.conv1d.bias",
+          "backbone.layers.8.mixer.conv1d.weight",
+          "backbone.layers.8.mixer.dt_proj.bias",
+          "backbone.layers.8.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.8.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.8.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.8.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.8.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 7,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 9,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.9.mixer.A_log",
+          "backbone.layers.9.mixer.D",
+          "backbone.layers.9.mixer.conv1d.bias",
+          "backbone.layers.9.mixer.conv1d.weight",
+          "backbone.layers.9.mixer.dt_proj.bias",
+          "backbone.layers.9.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.9.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.9.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.9.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.9.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 8,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 10,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.10.mixer.A_log",
+          "backbone.layers.10.mixer.D",
+          "backbone.layers.10.mixer.conv1d.bias",
+          "backbone.layers.10.mixer.conv1d.weight",
+          "backbone.layers.10.mixer.dt_proj.bias",
+          "backbone.layers.10.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.10.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.10.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.10.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.10.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 9,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 11,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.11.mixer.A_log",
+          "backbone.layers.11.mixer.D",
+          "backbone.layers.11.mixer.conv1d.bias",
+          "backbone.layers.11.mixer.conv1d.weight",
+          "backbone.layers.11.mixer.dt_proj.bias",
+          "backbone.layers.11.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.11.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.11.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.11.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.11.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 10,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 12,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.12.mixer.A_log",
+          "backbone.layers.12.mixer.D",
+          "backbone.layers.12.mixer.conv1d.bias",
+          "backbone.layers.12.mixer.conv1d.weight",
+          "backbone.layers.12.mixer.dt_proj.bias",
+          "backbone.layers.12.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.12.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.12.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.12.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.12.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 11,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 13,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.13.mixer.A_log",
+          "backbone.layers.13.mixer.D",
+          "backbone.layers.13.mixer.conv1d.bias",
+          "backbone.layers.13.mixer.conv1d.weight",
+          "backbone.layers.13.mixer.dt_proj.bias",
+          "backbone.layers.13.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.13.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.13.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.13.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.13.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 12,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 14,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.14.mixer.A_log",
+          "backbone.layers.14.mixer.D",
+          "backbone.layers.14.mixer.conv1d.bias",
+          "backbone.layers.14.mixer.conv1d.weight",
+          "backbone.layers.14.mixer.dt_proj.bias",
+          "backbone.layers.14.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.14.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.14.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.14.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.14.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 13,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 15,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.15.mixer.A_log",
+          "backbone.layers.15.mixer.D",
+          "backbone.layers.15.mixer.conv1d.bias",
+          "backbone.layers.15.mixer.conv1d.weight",
+          "backbone.layers.15.mixer.dt_proj.bias",
+          "backbone.layers.15.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.15.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.15.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.15.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.15.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 14,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 16,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.16.mixer.A_log",
+          "backbone.layers.16.mixer.D",
+          "backbone.layers.16.mixer.conv1d.bias",
+          "backbone.layers.16.mixer.conv1d.weight",
+          "backbone.layers.16.mixer.dt_proj.bias",
+          "backbone.layers.16.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.16.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.16.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.16.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.16.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 15,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 17,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.17.mixer.A_log",
+          "backbone.layers.17.mixer.D",
+          "backbone.layers.17.mixer.conv1d.bias",
+          "backbone.layers.17.mixer.conv1d.weight",
+          "backbone.layers.17.mixer.dt_proj.bias",
+          "backbone.layers.17.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.17.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.17.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.17.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.17.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 16,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 18,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.18.mixer.A_log",
+          "backbone.layers.18.mixer.D",
+          "backbone.layers.18.mixer.conv1d.bias",
+          "backbone.layers.18.mixer.conv1d.weight",
+          "backbone.layers.18.mixer.dt_proj.bias",
+          "backbone.layers.18.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.18.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.18.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.18.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.18.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 17,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 19,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.19.mixer.A_log",
+          "backbone.layers.19.mixer.D",
+          "backbone.layers.19.mixer.conv1d.bias",
+          "backbone.layers.19.mixer.conv1d.weight",
+          "backbone.layers.19.mixer.dt_proj.bias",
+          "backbone.layers.19.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.19.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.19.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.19.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.19.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 18,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 20,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.20.mixer.A_log",
+          "backbone.layers.20.mixer.D",
+          "backbone.layers.20.mixer.conv1d.bias",
+          "backbone.layers.20.mixer.conv1d.weight",
+          "backbone.layers.20.mixer.dt_proj.bias",
+          "backbone.layers.20.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.20.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.20.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.20.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.20.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 19,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 21,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.21.mixer.A_log",
+          "backbone.layers.21.mixer.D",
+          "backbone.layers.21.mixer.conv1d.bias",
+          "backbone.layers.21.mixer.conv1d.weight",
+          "backbone.layers.21.mixer.dt_proj.bias",
+          "backbone.layers.21.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.21.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.21.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.21.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.21.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 20,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 22,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.22.mixer.A_log",
+          "backbone.layers.22.mixer.D",
+          "backbone.layers.22.mixer.conv1d.bias",
+          "backbone.layers.22.mixer.conv1d.weight",
+          "backbone.layers.22.mixer.dt_proj.bias",
+          "backbone.layers.22.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.22.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.22.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.22.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.22.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 21,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      },
+      {
+        "layer": 23,
+        "mixer": "mamba",
+        "other_tensors": [
+          "backbone.layers.23.mixer.A_log",
+          "backbone.layers.23.mixer.D",
+          "backbone.layers.23.mixer.conv1d.bias",
+          "backbone.layers.23.mixer.conv1d.weight",
+          "backbone.layers.23.mixer.dt_proj.bias",
+          "backbone.layers.23.norm.weight"
+        ],
+        "projection_ops": [
+          {
+            "MACs_per_token": 73728,
+            "name": "backbone.layers.23.mixer.dt_proj.weight",
+            "packed_g64_bytes_hypothetical": 55296,
+            "shape": [
+              1536,
+              48
+            ]
+          },
+          {
+            "MACs_per_token": 2359296,
+            "name": "backbone.layers.23.mixer.in_proj.weight",
+            "packed_g64_bytes_hypothetical": 1327104,
+            "shape": [
+              3072,
+              768
+            ]
+          },
+          {
+            "MACs_per_token": 1179648,
+            "name": "backbone.layers.23.mixer.out_proj.weight",
+            "packed_g64_bytes_hypothetical": 663552,
+            "shape": [
+              768,
+              1536
+            ]
+          },
+          {
+            "MACs_per_token": 122880,
+            "name": "backbone.layers.23.mixer.x_proj.weight",
+            "packed_g64_bytes_hypothetical": 69120,
+            "shape": [
+              80,
+              1536
+            ]
+          }
+        ],
+        "sequential_after": 22,
+        "unmapped_semantic_ops": [
+          "selective_scan"
+        ]
+      }
+    ]
+  },
+  "physical_model_decode_measurement": null,
+  "resident_state_memory": {
+    "BF16_KV_bytes": 0,
+    "BF16_Mamba_state_bytes": 1179648,
+    "BF16_convolution_history_bytes": 221184,
+    "BF16_state_alone_exceeds_8MiB": false,
+    "BF16_total_before_scratch_bytes": 1400832,
+    "assumed_hot_kv_tokens": 256,
+    "state_compression_numeric_equivalence": "UNTESTED"
+  },
+  "revision": "1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+  "schema": "tensor64-published-checkpoint-header-roofline-v1",
+  "source": "https://huggingface.co/state-spaces/mamba-130m-hf/tree/1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+  "tensor_count": 242,
+  "valid_for_general_simulator_accuracy_claims": false
+}

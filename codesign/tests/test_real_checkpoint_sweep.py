@@ -22,8 +22,8 @@ def fake(repo="Example/Test", params=128, config=None):
 class RealCheckpointSweepTest(unittest.TestCase):
     def test_exact_group64_accounting(self):
         q = mod.evaluate(fake(params=65, config={"model_type": "llama", "tie_word_embeddings": True}))
-        self.assertEqual(q["readout"]["int4_code_plus_fp16_scale"]["packed_total_bytes_est"], 68)
-        self.assertEqual(q["readout"]["int2_code_plus_fp16_scale"]["packed_total_bytes_est"], 36)
+        self.assertEqual(q["readout"]["int4_affine_codes_scale_bias"]["packed_total_bytes_est"], 72)
+        self.assertEqual(q["readout"]["int2_affine_codes_scale_bias"]["packed_total_bytes_est"], 40)
 
     def test_untied_embedding_is_not_fully_streamed_per_token(self):
         q = mod.evaluate(fake(params=500, config={"model_type": "gpt_neox",
@@ -32,7 +32,7 @@ class RealCheckpointSweepTest(unittest.TestCase):
 
     def test_unavailable_config_never_claims_full_token_time(self):
         q = mod.evaluate(fake(config=None))
-        self.assertIsNone(q["readout"]["int4_code_plus_fp16_scale"]["PI_only_seconds_if_all_used"])
+        self.assertIsNone(q["readout"]["int4_affine_codes_scale_bias"]["PI_only_seconds_if_all_used"])
 
     def test_moe_never_confuses_total_with_active(self):
         for repo, config in [

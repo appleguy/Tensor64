@@ -30,7 +30,7 @@ ADDITIONAL = [
     "EleutherAI/pythia-160m",
 ]
 PI_MBPS = {"physical_PWD5": 14.763, "physical_older": 11.980}  # decimal MB/s
-G64_BYTES_PER_64_WEIGHTS = {"int4_code_plus_fp16_scale": 34, "int2_code_plus_fp16_scale": 18}
+G64_BYTES_PER_64_WEIGHTS = {"int4_affine_codes_scale_bias": 36, "int2_affine_codes_scale_bias": 20}
 FALCON_PACK = ROOT / "data" / "falcon-h1-tiny-90m-g64.t64f"
 SMOL_WEIGHTS = ROOT / "eval_outputs" / "open_checkpoints" / "smollm2-135m-instruct-12fd25f77366fa6b3b4b768ec3050bf629380bac" / "model.safetensors"
 
@@ -144,7 +144,7 @@ def make_report(rows: list[dict]) -> str:
         "|---|---:|---|---:|:---:|---:|---|",
     ]
     for r in sorted(rows, key=lambda r: r["parameters"]):
-        q = r["readout"]["int4_code_plus_fp16_scale"]
+        q = r["readout"]["int4_affine_codes_scale_bias"]
         sec = q["PI_only_seconds_if_all_used"]
         lines.append(
             f"| [{r['model_id']}]({r['source']}) | {r['parameters']/1e6:.1f}M | "
@@ -159,7 +159,7 @@ def make_report(rows: list[dict]) -> str:
             lines[-1] += f" | {r['status']} |"
     lines += [
         "",
-        "*INT4 G64 assumes 32 packed code bytes and 2 scale bytes per 64 parameters; real pack size can differ.",
+        "*INT4 affine G64 assumes 32 code bytes plus 2 BF16 scale and 2 BF16 bias bytes per 64 weights. Conversion and padded shapes can increase bytes.",
         "The 4MiB-residency optimistic counterfactual and INT2 scenarios are retained in results.json; neither is presented as tested.",
         "",
         "## Actual Falcon reference, separate from model-agnostic estimates",
@@ -215,7 +215,7 @@ def main() -> None:
     print(f"{len(scored)} checkpoint-sourced candidates; {len(rows)-len(scored)} unresolved")
     print("Wrote", args.out / "REPORT.md")
     for r in sorted(scored, key=lambda r: r["parameters"]):
-        q = r["readout"]["int4_code_plus_fp16_scale"]
+        q = r["readout"]["int4_affine_codes_scale_bias"]
         sec = q["PI_only_seconds_if_all_used"]
         print(f"{r['model_id']:<43} {r['parameters']/1e6:>6.1f}M   {sec['physical_PWD5'] if sec else 'n/a':>6} s PI-only (int4 scenario)")
 

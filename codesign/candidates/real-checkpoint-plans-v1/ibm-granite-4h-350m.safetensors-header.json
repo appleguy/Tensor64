@@ -1,0 +1,4644 @@
+{
+  "checkpoint_bytes": 680704864,
+  "header_bytes": 40408,
+  "header_sha256": "819d87fd5da52f6916120386e721d7961182a08b19e5777750105ad884f5b52e",
+  "parameter_count": 340332224,
+  "revision": "3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+  "tensor_count": 370,
+  "tensors": [
+    {
+      "data_offsets": [
+        0,
+        154140672
+      ],
+      "dtype": "BF16",
+      "name": "model.embed_tokens.weight",
+      "parameters": 77070336,
+      "shape": [
+        100352,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        154140672,
+        154142208
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        154142208,
+        154142304
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        154142304,
+        154142400
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        154142400,
+        154145984
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        154145984,
+        154160320
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        154160320,
+        154160416
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        154160416,
+        159345952
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        159345952,
+        159349024
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        159349024,
+        161708320
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        161708320,
+        161709856
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        161709856,
+        168001312
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        168001312,
+        171147040
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.0.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        171147040,
+        171148576
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        171148576,
+        171148672
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        171148672,
+        171148768
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        171148768,
+        171152352
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        171152352,
+        171166688
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        171166688,
+        171166784
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        171166784,
+        176352320
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        176352320,
+        176355392
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        176355392,
+        178714688
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        178714688,
+        178716224
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        178716224,
+        185007680
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        185007680,
+        188153408
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.1.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        188153408,
+        188154944
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        188154944,
+        188156480
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        188156480,
+        188549696
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.self_attn.k_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        188549696,
+        189729344
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.self_attn.o_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        189729344,
+        190908992
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.self_attn.q_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        190908992,
+        191302208
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.self_attn.v_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        191302208,
+        197593664
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        197593664,
+        200739392
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.10.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        200739392,
+        200740928
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        200740928,
+        200741024
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        200741024,
+        200741120
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        200741120,
+        200744704
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        200744704,
+        200759040
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        200759040,
+        200759136
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        200759136,
+        205944672
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        205944672,
+        205947744
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        205947744,
+        208307040
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        208307040,
+        208308576
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        208308576,
+        214600032
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        214600032,
+        217745760
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.11.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        217745760,
+        217747296
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        217747296,
+        217747392
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        217747392,
+        217747488
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        217747488,
+        217751072
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        217751072,
+        217765408
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        217765408,
+        217765504
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        217765504,
+        222951040
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        222951040,
+        222954112
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        222954112,
+        225313408
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        225313408,
+        225314944
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        225314944,
+        231606400
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        231606400,
+        234752128
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.12.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        234752128,
+        234753664
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        234753664,
+        234755200
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        234755200,
+        235148416
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.self_attn.k_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        235148416,
+        236328064
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.self_attn.o_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        236328064,
+        237507712
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.self_attn.q_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        237507712,
+        237900928
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.self_attn.v_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        237900928,
+        244192384
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        244192384,
+        247338112
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.13.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        247338112,
+        247339648
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        247339648,
+        247339744
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        247339744,
+        247339840
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        247339840,
+        247343424
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        247343424,
+        247357760
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        247357760,
+        247357856
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        247357856,
+        252543392
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        252543392,
+        252546464
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        252546464,
+        254905760
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        254905760,
+        254907296
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        254907296,
+        261198752
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        261198752,
+        264344480
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.14.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        264344480,
+        264346016
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        264346016,
+        264346112
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        264346112,
+        264346208
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        264346208,
+        264349792
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        264349792,
+        264364128
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        264364128,
+        264364224
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        264364224,
+        269549760
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        269549760,
+        269552832
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        269552832,
+        271912128
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        271912128,
+        271913664
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        271913664,
+        278205120
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        278205120,
+        281350848
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.15.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        281350848,
+        281352384
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        281352384,
+        281352480
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        281352480,
+        281352576
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        281352576,
+        281356160
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        281356160,
+        281370496
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        281370496,
+        281370592
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        281370592,
+        286556128
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        286556128,
+        286559200
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        286559200,
+        288918496
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        288918496,
+        288920032
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        288920032,
+        295211488
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        295211488,
+        298357216
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.16.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        298357216,
+        298358752
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        298358752,
+        298360288
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        298360288,
+        298753504
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.self_attn.k_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        298753504,
+        299933152
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.self_attn.o_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        299933152,
+        301112800
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.self_attn.q_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        301112800,
+        301506016
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.self_attn.v_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        301506016,
+        307797472
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        307797472,
+        310943200
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.17.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        310943200,
+        310944736
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        310944736,
+        310944832
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        310944832,
+        310944928
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        310944928,
+        310948512
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        310948512,
+        310962848
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        310962848,
+        310962944
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        310962944,
+        316148480
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        316148480,
+        316151552
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        316151552,
+        318510848
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        318510848,
+        318512384
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        318512384,
+        324803840
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        324803840,
+        327949568
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.18.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        327949568,
+        327951104
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        327951104,
+        327951200
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        327951200,
+        327951296
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        327951296,
+        327954880
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        327954880,
+        327969216
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        327969216,
+        327969312
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        327969312,
+        333154848
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        333154848,
+        333157920
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        333157920,
+        335517216
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        335517216,
+        335518752
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        335518752,
+        341810208
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        341810208,
+        344955936
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.19.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        344955936,
+        344957472
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        344957472,
+        344957568
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        344957568,
+        344957664
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        344957664,
+        344961248
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        344961248,
+        344975584
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        344975584,
+        344975680
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        344975680,
+        350161216
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        350161216,
+        350164288
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        350164288,
+        352523584
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        352523584,
+        352525120
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        352525120,
+        358816576
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        358816576,
+        361962304
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.2.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        361962304,
+        361963840
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        361963840,
+        361963936
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        361963936,
+        361964032
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        361964032,
+        361967616
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        361967616,
+        361981952
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        361981952,
+        361982048
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        361982048,
+        367167584
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        367167584,
+        367170656
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        367170656,
+        369529952
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        369529952,
+        369531488
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        369531488,
+        375822944
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        375822944,
+        378968672
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.20.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        378968672,
+        378970208
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        378970208,
+        378970304
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        378970304,
+        378970400
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        378970400,
+        378973984
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        378973984,
+        378988320
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        378988320,
+        378988416
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        378988416,
+        384173952
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        384173952,
+        384177024
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        384177024,
+        386536320
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        386536320,
+        386537856
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        386537856,
+        392829312
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        392829312,
+        395975040
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.21.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        395975040,
+        395976576
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        395976576,
+        395976672
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        395976672,
+        395976768
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        395976768,
+        395980352
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        395980352,
+        395994688
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        395994688,
+        395994784
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        395994784,
+        401180320
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        401180320,
+        401183392
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        401183392,
+        403542688
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        403542688,
+        403544224
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        403544224,
+        409835680
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        409835680,
+        412981408
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.22.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        412981408,
+        412982944
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        412982944,
+        412983040
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        412983040,
+        412983136
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        412983136,
+        412986720
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        412986720,
+        413001056
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        413001056,
+        413001152
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        413001152,
+        418186688
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        418186688,
+        418189760
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        418189760,
+        420549056
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        420549056,
+        420550592
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        420550592,
+        426842048
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        426842048,
+        429987776
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.23.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        429987776,
+        429989312
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        429989312,
+        429989408
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        429989408,
+        429989504
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        429989504,
+        429993088
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        429993088,
+        430007424
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        430007424,
+        430007520
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        430007520,
+        435193056
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        435193056,
+        435196128
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        435196128,
+        437555424
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        437555424,
+        437556960
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        437556960,
+        443848416
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        443848416,
+        446994144
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.24.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        446994144,
+        446995680
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        446995680,
+        446995776
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        446995776,
+        446995872
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        446995872,
+        446999456
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        446999456,
+        447013792
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        447013792,
+        447013888
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        447013888,
+        452199424
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        452199424,
+        452202496
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        452202496,
+        454561792
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        454561792,
+        454563328
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        454563328,
+        460854784
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        460854784,
+        464000512
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.25.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        464000512,
+        464002048
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        464002048,
+        464002144
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        464002144,
+        464002240
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        464002240,
+        464005824
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        464005824,
+        464020160
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        464020160,
+        464020256
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        464020256,
+        469205792
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        469205792,
+        469208864
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        469208864,
+        471568160
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        471568160,
+        471569696
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        471569696,
+        477861152
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        477861152,
+        481006880
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.26.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        481006880,
+        481008416
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        481008416,
+        481009952
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        481009952,
+        481403168
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.self_attn.k_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        481403168,
+        482582816
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.self_attn.o_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        482582816,
+        483762464
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.self_attn.q_proj.weight",
+      "parameters": 589824,
+      "shape": [
+        768,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        483762464,
+        484155680
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.self_attn.v_proj.weight",
+      "parameters": 196608,
+      "shape": [
+        256,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        484155680,
+        490447136
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        490447136,
+        493592864
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.27.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        493592864,
+        493594400
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        493594400,
+        493594496
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        493594496,
+        493594592
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        493594592,
+        493598176
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        493598176,
+        493612512
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        493612512,
+        493612608
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        493612608,
+        498798144
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        498798144,
+        498801216
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        498801216,
+        501160512
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        501160512,
+        501162048
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        501162048,
+        507453504
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        507453504,
+        510599232
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.28.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        510599232,
+        510600768
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        510600768,
+        510600864
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        510600864,
+        510600960
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        510600960,
+        510604544
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        510604544,
+        510618880
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        510618880,
+        510618976
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        510618976,
+        515804512
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        515804512,
+        515807584
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        515807584,
+        518166880
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        518166880,
+        518168416
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        518168416,
+        524459872
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        524459872,
+        527605600
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.29.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        527605600,
+        527607136
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        527607136,
+        527607232
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        527607232,
+        527607328
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        527607328,
+        527610912
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        527610912,
+        527625248
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        527625248,
+        527625344
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        527625344,
+        532810880
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        532810880,
+        532813952
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        532813952,
+        535173248
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        535173248,
+        535174784
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        535174784,
+        541466240
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        541466240,
+        544611968
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.3.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        544611968,
+        544613504
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        544613504,
+        544613600
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        544613600,
+        544613696
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        544613696,
+        544617280
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        544617280,
+        544631616
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        544631616,
+        544631712
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        544631712,
+        549817248
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        549817248,
+        549820320
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        549820320,
+        552179616
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        552179616,
+        552181152
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        552181152,
+        558472608
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        558472608,
+        561618336
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.30.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        561618336,
+        561619872
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        561619872,
+        561619968
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        561619968,
+        561620064
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        561620064,
+        561623648
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        561623648,
+        561637984
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        561637984,
+        561638080
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        561638080,
+        566823616
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        566823616,
+        566826688
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        566826688,
+        569185984
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        569185984,
+        569187520
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        569187520,
+        575478976
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        575478976,
+        578624704
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.31.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        578624704,
+        578626240
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        578626240,
+        578626336
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        578626336,
+        578626432
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        578626432,
+        578630016
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        578630016,
+        578644352
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        578644352,
+        578644448
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        578644448,
+        583829984
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        583829984,
+        583833056
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        583833056,
+        586192352
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        586192352,
+        586193888
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        586193888,
+        592485344
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        592485344,
+        595631072
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.4.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        595631072,
+        595632608
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        595632608,
+        595632704
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        595632704,
+        595632800
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        595632800,
+        595636384
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        595636384,
+        595650720
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        595650720,
+        595650816
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        595650816,
+        600836352
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        600836352,
+        600839424
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        600839424,
+        603198720
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        603198720,
+        603200256
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        603200256,
+        609491712
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        609491712,
+        612637440
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.5.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        612637440,
+        612638976
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        612638976,
+        612639072
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        612639072,
+        612639168
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        612639168,
+        612642752
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        612642752,
+        612657088
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        612657088,
+        612657184
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        612657184,
+        617842720
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        617842720,
+        617845792
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        617845792,
+        620205088
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        620205088,
+        620206624
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        620206624,
+        626498080
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        626498080,
+        629643808
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.6.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        629643808,
+        629645344
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        629645344,
+        629645440
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        629645440,
+        629645536
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        629645536,
+        629649120
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        629649120,
+        629663456
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        629663456,
+        629663552
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        629663552,
+        634849088
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        634849088,
+        634852160
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        634852160,
+        637211456
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        637211456,
+        637212992
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        637212992,
+        643504448
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        643504448,
+        646650176
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.7.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        646650176,
+        646651712
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        646651712,
+        646651808
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        646651808,
+        646651904
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        646651904,
+        646655488
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        646655488,
+        646669824
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        646669824,
+        646669920
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        646669920,
+        651855456
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        651855456,
+        651858528
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        651858528,
+        654217824
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        654217824,
+        654219360
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        654219360,
+        660510816
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        660510816,
+        663656544
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.8.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        663656544,
+        663658080
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.input_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        663658080,
+        663658176
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.A_log",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        663658176,
+        663658272
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.D",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        663658272,
+        663661856
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.conv1d.bias",
+      "parameters": 1792,
+      "shape": [
+        1792
+      ]
+    },
+    {
+      "data_offsets": [
+        663661856,
+        663676192
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.conv1d.weight",
+      "parameters": 7168,
+      "shape": [
+        1792,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        663676192,
+        663676288
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.dt_bias",
+      "parameters": 48,
+      "shape": [
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        663676288,
+        668861824
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.in_proj.weight",
+      "parameters": 2592768,
+      "shape": [
+        3376,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        668861824,
+        668864896
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.norm.weight",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        668864896,
+        671224192
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.mamba.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        671224192,
+        671225728
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.post_attention_layernorm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        671225728,
+        677517184
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.shared_mlp.input_linear.weight",
+      "parameters": 3145728,
+      "shape": [
+        4096,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        677517184,
+        680662912
+      ],
+      "dtype": "BF16",
+      "name": "model.layers.9.shared_mlp.output_linear.weight",
+      "parameters": 1572864,
+      "shape": [
+        768,
+        2048
+      ]
+    },
+    {
+      "data_offsets": [
+        680662912,
+        680664448
+      ],
+      "dtype": "BF16",
+      "name": "model.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    }
+  ],
+  "url": "https://huggingface.co/ibm-granite/granite-4.0-h-350m/resolve/3b17b717b8f2f5d305b0a92c1491e239aeda19c8/model.safetensors"
+}

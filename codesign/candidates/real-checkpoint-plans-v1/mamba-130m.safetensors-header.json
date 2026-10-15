@@ -1,0 +1,3084 @@
+{
+  "checkpoint_bytes": 516567560,
+  "header_bytes": 26112,
+  "header_sha256": "19f39188ecbba7e7d40e85b3709fa3e760e25981eb37f21a6a81dac87458bd85",
+  "parameter_count": 129135360,
+  "revision": "1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+  "tensor_count": 242,
+  "tensors": [
+    {
+      "data_offsets": [
+        0,
+        154460160
+      ],
+      "dtype": "F32",
+      "name": "backbone.embeddings.weight",
+      "parameters": 38615040,
+      "shape": [
+        50280,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        154460160,
+        154558464
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        154558464,
+        154564608
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        154564608,
+        154570752
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        154570752,
+        154595328
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        154595328,
+        154601472
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        154601472,
+        154896384
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        154896384,
+        164333568
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        164333568,
+        169052160
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        169052160,
+        169543680
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        169543680,
+        169546752
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.0.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        169546752,
+        169645056
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        169645056,
+        169651200
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        169651200,
+        169657344
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        169657344,
+        169681920
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        169681920,
+        169688064
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        169688064,
+        169982976
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        169982976,
+        179420160
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        179420160,
+        184138752
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        184138752,
+        184630272
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        184630272,
+        184633344
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.1.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        184633344,
+        184731648
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        184731648,
+        184737792
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        184737792,
+        184743936
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        184743936,
+        184768512
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        184768512,
+        184774656
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        184774656,
+        185069568
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        185069568,
+        194506752
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        194506752,
+        199225344
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        199225344,
+        199716864
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        199716864,
+        199719936
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.10.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        199719936,
+        199818240
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        199818240,
+        199824384
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        199824384,
+        199830528
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        199830528,
+        199855104
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        199855104,
+        199861248
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        199861248,
+        200156160
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        200156160,
+        209593344
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        209593344,
+        214311936
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        214311936,
+        214803456
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        214803456,
+        214806528
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.11.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        214806528,
+        214904832
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        214904832,
+        214910976
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        214910976,
+        214917120
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        214917120,
+        214941696
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        214941696,
+        214947840
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        214947840,
+        215242752
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        215242752,
+        224679936
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        224679936,
+        229398528
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        229398528,
+        229890048
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        229890048,
+        229893120
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.12.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        229893120,
+        229991424
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        229991424,
+        229997568
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        229997568,
+        230003712
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        230003712,
+        230028288
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        230028288,
+        230034432
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        230034432,
+        230329344
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        230329344,
+        239766528
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        239766528,
+        244485120
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        244485120,
+        244976640
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        244976640,
+        244979712
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.13.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        244979712,
+        245078016
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        245078016,
+        245084160
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        245084160,
+        245090304
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        245090304,
+        245114880
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        245114880,
+        245121024
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        245121024,
+        245415936
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        245415936,
+        254853120
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        254853120,
+        259571712
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        259571712,
+        260063232
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        260063232,
+        260066304
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.14.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        260066304,
+        260164608
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        260164608,
+        260170752
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        260170752,
+        260176896
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        260176896,
+        260201472
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        260201472,
+        260207616
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        260207616,
+        260502528
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        260502528,
+        269939712
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        269939712,
+        274658304
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        274658304,
+        275149824
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        275149824,
+        275152896
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.15.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        275152896,
+        275251200
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        275251200,
+        275257344
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        275257344,
+        275263488
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        275263488,
+        275288064
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        275288064,
+        275294208
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        275294208,
+        275589120
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        275589120,
+        285026304
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        285026304,
+        289744896
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        289744896,
+        290236416
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        290236416,
+        290239488
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.16.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        290239488,
+        290337792
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        290337792,
+        290343936
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        290343936,
+        290350080
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        290350080,
+        290374656
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        290374656,
+        290380800
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        290380800,
+        290675712
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        290675712,
+        300112896
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        300112896,
+        304831488
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        304831488,
+        305323008
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        305323008,
+        305326080
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.17.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        305326080,
+        305424384
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        305424384,
+        305430528
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        305430528,
+        305436672
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        305436672,
+        305461248
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        305461248,
+        305467392
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        305467392,
+        305762304
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        305762304,
+        315199488
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        315199488,
+        319918080
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        319918080,
+        320409600
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        320409600,
+        320412672
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.18.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        320412672,
+        320510976
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        320510976,
+        320517120
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        320517120,
+        320523264
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        320523264,
+        320547840
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        320547840,
+        320553984
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        320553984,
+        320848896
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        320848896,
+        330286080
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        330286080,
+        335004672
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        335004672,
+        335496192
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        335496192,
+        335499264
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.19.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        335499264,
+        335597568
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        335597568,
+        335603712
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        335603712,
+        335609856
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        335609856,
+        335634432
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        335634432,
+        335640576
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        335640576,
+        335935488
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        335935488,
+        345372672
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        345372672,
+        350091264
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        350091264,
+        350582784
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        350582784,
+        350585856
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.2.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        350585856,
+        350684160
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        350684160,
+        350690304
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        350690304,
+        350696448
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        350696448,
+        350721024
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        350721024,
+        350727168
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        350727168,
+        351022080
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        351022080,
+        360459264
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        360459264,
+        365177856
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        365177856,
+        365669376
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        365669376,
+        365672448
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.20.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        365672448,
+        365770752
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        365770752,
+        365776896
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        365776896,
+        365783040
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        365783040,
+        365807616
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        365807616,
+        365813760
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        365813760,
+        366108672
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        366108672,
+        375545856
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        375545856,
+        380264448
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        380264448,
+        380755968
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        380755968,
+        380759040
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.21.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        380759040,
+        380857344
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        380857344,
+        380863488
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        380863488,
+        380869632
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        380869632,
+        380894208
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        380894208,
+        380900352
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        380900352,
+        381195264
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        381195264,
+        390632448
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        390632448,
+        395351040
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        395351040,
+        395842560
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        395842560,
+        395845632
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.22.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        395845632,
+        395943936
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        395943936,
+        395950080
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        395950080,
+        395956224
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        395956224,
+        395980800
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        395980800,
+        395986944
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        395986944,
+        396281856
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        396281856,
+        405719040
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        405719040,
+        410437632
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        410437632,
+        410929152
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        410929152,
+        410932224
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.23.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        410932224,
+        411030528
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        411030528,
+        411036672
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        411036672,
+        411042816
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        411042816,
+        411067392
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        411067392,
+        411073536
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        411073536,
+        411368448
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        411368448,
+        420805632
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        420805632,
+        425524224
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        425524224,
+        426015744
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        426015744,
+        426018816
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.3.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        426018816,
+        426117120
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        426117120,
+        426123264
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        426123264,
+        426129408
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        426129408,
+        426153984
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        426153984,
+        426160128
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        426160128,
+        426455040
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        426455040,
+        435892224
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        435892224,
+        440610816
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        440610816,
+        441102336
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        441102336,
+        441105408
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.4.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        441105408,
+        441203712
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        441203712,
+        441209856
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        441209856,
+        441216000
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        441216000,
+        441240576
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        441240576,
+        441246720
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        441246720,
+        441541632
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        441541632,
+        450978816
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        450978816,
+        455697408
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        455697408,
+        456188928
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        456188928,
+        456192000
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.5.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        456192000,
+        456290304
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        456290304,
+        456296448
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        456296448,
+        456302592
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        456302592,
+        456327168
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        456327168,
+        456333312
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        456333312,
+        456628224
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        456628224,
+        466065408
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        466065408,
+        470784000
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        470784000,
+        471275520
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        471275520,
+        471278592
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.6.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        471278592,
+        471376896
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        471376896,
+        471383040
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        471383040,
+        471389184
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        471389184,
+        471413760
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        471413760,
+        471419904
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        471419904,
+        471714816
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        471714816,
+        481152000
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        481152000,
+        485870592
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        485870592,
+        486362112
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        486362112,
+        486365184
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.7.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        486365184,
+        486463488
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        486463488,
+        486469632
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        486469632,
+        486475776
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        486475776,
+        486500352
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        486500352,
+        486506496
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        486506496,
+        486801408
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        486801408,
+        496238592
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        496238592,
+        500957184
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        500957184,
+        501448704
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        501448704,
+        501451776
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.8.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        501451776,
+        501550080
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.A_log",
+      "parameters": 24576,
+      "shape": [
+        1536,
+        16
+      ]
+    },
+    {
+      "data_offsets": [
+        501550080,
+        501556224
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.D",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        501556224,
+        501562368
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.conv1d.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        501562368,
+        501586944
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.conv1d.weight",
+      "parameters": 6144,
+      "shape": [
+        1536,
+        1,
+        4
+      ]
+    },
+    {
+      "data_offsets": [
+        501586944,
+        501593088
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.dt_proj.bias",
+      "parameters": 1536,
+      "shape": [
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        501593088,
+        501888000
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.dt_proj.weight",
+      "parameters": 73728,
+      "shape": [
+        1536,
+        48
+      ]
+    },
+    {
+      "data_offsets": [
+        501888000,
+        511325184
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.in_proj.weight",
+      "parameters": 2359296,
+      "shape": [
+        3072,
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        511325184,
+        516043776
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.out_proj.weight",
+      "parameters": 1179648,
+      "shape": [
+        768,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        516043776,
+        516535296
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.mixer.x_proj.weight",
+      "parameters": 122880,
+      "shape": [
+        80,
+        1536
+      ]
+    },
+    {
+      "data_offsets": [
+        516535296,
+        516538368
+      ],
+      "dtype": "F32",
+      "name": "backbone.layers.9.norm.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    },
+    {
+      "data_offsets": [
+        516538368,
+        516541440
+      ],
+      "dtype": "F32",
+      "name": "backbone.norm_f.weight",
+      "parameters": 768,
+      "shape": [
+        768
+      ]
+    }
+  ],
+  "url": "https://huggingface.co/state-spaces/mamba-130m-hf/resolve/1e76775f628fbf1350fbe4dbb3d971ba64af25a1/model.safetensors"
+}
