@@ -1,6 +1,8 @@
 {
   "schema": "tensor64-open-slm-recipe-ablation-v1",
-  "status": "staged_not_enqueued",
+  "status": "superseded_blocked_no_math_code_nonenglish_policy",
+  "superseded_by": "training_material/instruct/README.md",
+  "admission_block_reason": "Old reasoning mixture not certified to exclude mathematics, code and non-English text; never enqueue these v1 arms under the new owner requirements.",
   "owner_lane": "M",
   "purpose": "Matched low-cost data-mixture adaptation inspired by published SLM recipes, not exact reproduction of any upstream checkpoint",
   "requires": "Native Windows CUDA, admission by existing serial queue coordinator, no simultaneous heavy inference or training, no writes to E:; verify immutable build manifests before start",

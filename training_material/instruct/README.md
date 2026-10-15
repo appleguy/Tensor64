@@ -1,0 +1,36 @@
+# Tensor64 English-only Instruction SFT (2026-10-15)
+
+**Lane M. Owner requirement (superseding mixed-domain proposals): NO code, mathematical training material, or non-English text may be admitted to new training.** Applies to prompts, targets, system messages, data augmentation/teacher examples, SFT, DPO and any new pretraining corpus. Do not reinterpret "English-only" as "English-labelled". Favor false rejection over allowing suspect samples. This is an intentionally **research-only**, unreleased corpus.
+
+## Current implementation and boundaries
+
+- `acquire_instruct_sources.py` downloads a bounded set of raw Hugging Face assets with pinned full repository SHAs, exact file SHA256 and upstream declared licenses under **Mac-private** `/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/raw`. Never point a trainer at raw archives.
+- `filter_english_sft.py` constructs user/assistant conversations, OASST rank/review-filtered message chains, rejects code/math/non-English/uncertain language/PII, imposes conversation length limits, and splits by full upstream OASST tree or normalized prompt group. Exact conversation duplication is removed; source-level train/test boundaries are preserved. Every turn with sufficient text must pass an English detector, and the aggregate must pass; non-ASCII alphabetic text is rejected. The implementation is **conservative heuristic**, not a perfect non-English/code/math classifier.
+- `verify_clean_sft.py` independently loads SHA-pinned candidate outputs, checks conversation layout, deterministic policy and train/heldout group isolation, and scans all accepted text again. A report of this stage is **necessary but insufficient** for training approval; evaluate semantic contamination and sample quality before trainer ingestion.
+- `test_english_sft.py` exercises the important negative-case filtering behavior. Run with private isolated Python installed with `pyarrow==26.0.0` and `lingua-language-detector==2.2.0`; do not alter system or resident Python.
+
+New sources with pinned private manifests: Databricks Dolly 15k (CC BY-SA 3.0), OpenAssistant OASST1 (Apache-2.0), HuggingFaceH4/no_robots (CC BY-NC 4.0), and Ai2 Tulu3 personas instruction-following (ODC-BY with upstream usage caveats). **Model/dataset repo-license is not a grant covering all third-party or synthetic examples.** For private noncommercial Tensor64 research, these sources are candidates; do not release model or redistribute text without separate per-source rights clearance.
+
+Existing **8.20 GB** pinned corpus includes SmolTalk (Apache-2.0) and UltraChat (MIT) raw data. These are valuable additional SFT candidates but are NOT clean by virtue of their licenses and must pass the same independent filter. Pythia/OLMo/SmolLM2 full pretraining mixes can contain code/math/non-English and must NEVER be copied whole into this admission path. The older Python-Edu shard holds metadata, not program text; exclude it regardless.
+
+## New mandatory admission steps (no autonomous heavy job)
+
+1. Finish acquisition with raw SHA receipts. Strictly separate archives from normalized candidates. Check every record's user/system/assistant text, not only user prompts.
+2. Run negative tests. Freeze script SHA, detector language list, sampling fraction, language/topic exclusions, dataset/source revisions and output SHA. Independently validate all accepted examples (not just a sample); review a stratified batch with the owner/coordinator.
+3. Construct a **new dialogue-only** v2 document-disjoint corpus with the repository's `build_document_disjoint_corpus_v2.py`, pinned original 8192 BPE tokenizer, source-group split, assistant-only loss masks, and independent heldout exclusions. Reject a corpus missing the explicit clean-policy receipt at training time.
+4. Train only after admission to the existing Windows-native **one-GPU** WRX80 queue, respecting live work and all disk free-space thresholds. No raw dataset transfer to E: currently: E: was ~25 GiB free. Keep saved checkpoint copy/hash and original training/eval records.
+5. Matched small SFT pilots: (A) curated natural dialogue only; (B) same tokens but add human-written Dolly/No Robots/OASST; (C) add Tulu IF. Fix seed/tokenizer/model/optimizer/sampling epochs, compare common English-only heldout NLL plus full 48×128 responses, instruction-following accuracy, coherence, repetition, and style. Compare at multiple seeds for survivors. Stop/reject any run that does not preserve zero code/math/non-English filter contract.
+
+**Priority:** New user instruction supersedes `experiments/t64_quality/open_slm_repro_pilot_specs_v1.json`, now explicitly blocked. That R0/R1 92/8 and 70/30 reasoning pilot cannot be used: the reasoning corpus is not certified math-free. Existing WRX80 long CUDA queue is currently running on legacy English/facts data that has NOT passed this stricter policy. Do not describe older training as clean; coordinating/preserving the active checkpoint is required before changing the autonomous queue schedule. No active GPU job was interrupted by this work. This report does NOT claim current historical jobs conform.
+
+## Training knowledge gained from reproducible open SLMs
+
+1. **Pythia** and **OLMo** have unusually explicit checkpoint/data-order reproducibility. Replicate their deterministic training sanity checks locally; don't ingest the original Pile or OLMo general mixture under this clean-data policy.
+2. **SmolLM2** teaches staged data quality and mixing, while its Nanotron final/pre-decay states preserve optimizer context; the existing pinned source repo includes the 135M training config. Use the optimizer/seed/logging disciplines, not unfiltered math/code data.
+3. **MobileLLM-R1** provides stage-specific pretrain, midtrain and SFT mixes. The blend is a control variable; better curricula require matched budgets and independent evaluation. Do NOT confuse public source percentages with exact original data order.
+4. **Tulu 3** discloses post-training datasets and recipes but its full SFT mix includes substantial math, code, multilingual and potentially restricted synthetic material; use only vetted instructional subsets plus row-level gates.
+5. **Anthropic HH-RLHF** dataset authors warn explicitly against using the preference corpus directly for dialogue SFT. Do not ingest it as instruction targets. **WildChat-1M** contains many languages and de-identified user conversations: low-priority until PII, consent, language and content review.
+
+## Immediate coordinator message
+
+On principal coordinator resumption, read this document before queuing new training. Do not enqueue superseded reasoning pilot or use unscreened data in any new research training. Do not change active L-series job state mid-run. Block future noncompliant admissions, then prioritize already-trained L200/L210b clean English SFT in serial order once filters and heldout gates pass. Avoid new schedulers/daemons. For N64 quality, evaluate character, helpfulness and recall, not math/code ability.
