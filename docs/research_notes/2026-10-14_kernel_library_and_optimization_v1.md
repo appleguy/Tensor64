@@ -38,3 +38,15 @@ All runs executed on real N64 hardware with Expansion Pak (8 MiB RDRAM, nominal 
 - `Attn (K+V+S)` includes `akey` (21.59 ms), `aval` (15.19 ms), and `asoft` (10.53 ms).
 - Epilogue (`epilogue` 35.94 ms) reflects CPU float scale conversion.
 - `quant` (44.76 ms) and `act` (42.83 ms) reflect CPU activation dynamic quantization and SwiGLU computation.
+
+## SOL5 full-context extension — 2026-10-15
+
+These MEASURED-PHYS rows use five full-128-context prompts with one decoded token each. They are separate from the short-context table above; full token/logit CRC parity is preserved. Detailed evidence, accounting review, bounded-contract prototypes and continuation state: `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md`.
+
+| Run | ms/token | tok/s | Body GEMV MMAC/s | Head MMAC/s | RDRAM high-water bytes | Status |
+|---|---:|---:|---:|---:|---:|---|
+| SOL4 opt6 full128 control | 490.144 | 2.040 | 97.398 | 96.935 | 6,369,328 | accepted bit-exact |
+| SOL5 exact pipeline | 460.673 | 2.171 | 107.823 | 107.192 | 6,369,472 | accepted bit-exact |
+| SOL5 pipeline + layer batching | 464.075 | 2.155 | 107.744 | 107.148 | 6,388,224 | accepted bit-exact |
+
+The accepted pipeline is promoted into `benchmarks/n64/kernels/rsp_scaled_i4.S`; executable RSP code matches the physical artifact. Command ABI and the CPU reference contract are unchanged; command 1 now supports up to 4096 columns. Batching remains optional because it regresses total time. Fixed-point activation/softmax contracts and additional prefetch schedules remain experimental until their own physical gates pass. New owner-requested video/heartbeat builds form a separate measurement condition.

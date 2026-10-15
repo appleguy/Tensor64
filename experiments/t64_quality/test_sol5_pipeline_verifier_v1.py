@@ -113,6 +113,13 @@ class Sol5Verifier(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_verify()
 
     def test_accepts_complete_fixture(self):self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
+    def test_requires_declared_video_heartbeat_evidence(self):
+        self.meta['video_heartbeat_hz']=1;self.save()
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_accepts_video_heartbeat_evidence(self):
+        self.meta['video_heartbeat_hz']=1
+        self.rows.append('T64BENCH,SOL5_VIDEO,hz=1,width=256,height=240,framebuffer_bytes=122880,beats=3,irq_ticks=1200');self.save()
+        self.assertEqual(self.run_verify()['video']['beats'],'3')
     def test_rejects_wrong_context(self):
         self.change('ticks=10,ctx=128','ticks=10,ctx=127')
         with self.assertRaises(ValueError):self.run_verify()

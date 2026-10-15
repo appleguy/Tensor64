@@ -47,6 +47,7 @@ def main():
     files={p:git_bytes(ref,p) for p in PINNED};files[CORE+'e2e_core.c']=hooked_core(files[CORE+'e2e_core.c'])
     files[KERNEL+'rsp_scaled_i4.S']=a.gemv_overlay.read_bytes()
     for name in ['main.c','stream_contract.c','stream_contract.h','host_reference.c']:files[CORE+name]=(STREAM/name).read_bytes()
+    files[CORE+'sol5_video.h']=(ROOT/'benchmarks/n64/sol5_pipeline_v1/sol5_video.h').read_bytes()
     mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/main.o $(BUILD_DIR)/stream_contract.o $(BUILD_DIR)/e2e_core.o')
     mk=mk.replace('$(BUILD_DIR)/fsroot/weights.bin $(BUILD_DIR)/fsroot/prompts.bin',' '.join('$(BUILD_DIR)/fsroot/'+n for n in assets))
     files[CORE+'Makefile']=mk.encode()
@@ -81,7 +82,7 @@ def main():
     subprocess.run(['python3',str(ROOT/'benchmarks/n64/patch_telemetry_rom_header.py'),str(rom)],check=True)
     data=bytearray(rom.read_bytes());data[:4]=bytes.fromhex('801f0705');rom.write_bytes(data)
     meta={'schema':'tensor64-sol5-stream-ffn-build-v1','rom_build_id':bid,'rom_sha256':sha(data),'elf_sha256':sha(elf.read_bytes()),'rom_bytes':len(data),'expected_sha256':sha(expected_bytes),
-        'baseline_source_commit':ref,'trained_weights_sha256':sha(b),'source_sha256':hashes,'source_fingerprint':fp,
+        'baseline_source_commit':ref,'trained_weights_sha256':sha(b),'source_sha256':hashes,'source_fingerprint':fp,'video_heartbeat_hz':1,
         'assets':{n:{'bytes':len(v),'sha256':sha(v),'crc':f'{zlib.crc32(v)&0xffffffff:08x}'} for n,v in assets.items()},
         'contract':'full128_synthetic_KV_trained_resident_core_unit_gamma_synthetic_knowledge_no_head','passes':12,'insertion_passes':[6,12],
         'bank_widths':[2048,4096,4096],'case_bank_indices':[[],[0],[1],[1,2]],'repetitions':3,'pi':{'lat':5,'pwd':5,'pgs':15,'rls':1},

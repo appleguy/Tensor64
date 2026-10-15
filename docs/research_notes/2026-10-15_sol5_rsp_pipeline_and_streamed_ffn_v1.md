@@ -2,27 +2,29 @@
 
 ## Summary
 
-**MEASURED-PHYS:** the source-pinned SOL4 opt6 baseline at full 128-token context passes exact token and full-logit CRC checks across all five prompts: **490.144 ms/token, 2.040 tok/s**, RDRAM high-water **6,369,328 bytes**. Unattributed time is **0.624 ms/token** after the accounting fixes. The existing short-context baseline was approximately 452 ms/token; the new result validates the earlier full-context estimate, not an optimization speedup.
+**MEASURED-PHYS:** at full 128-token context, the exact GEMV pipeline reduces the source-pinned SOL4 decoder from **490.144 to 460.673 ms/token** (**2.040 to 2.171 tok/s**), passing every token and full-logit CRC. Body GEMV rises from **97.398 to 107.823 MMAC/s**; head throughput from **96.935 to 107.192 MMAC/s**. This is a real gain, below the requested throughput target. QKV/gate-up batching is slower overall at **464.075 ms/token** and remains optional.
 
-The opt6 anomaly largely moves quantization work into norm: the old quant improvement was 13.509 ms while norm rose 11.077 ms (MEASURED-PHYS). SOL5 also attributes fused-call setup/scale handoff, step embeddings and attention residual loops. These were real operations outside their stage timers.
+The measured pipeline has been promoted into the durable library's RSP source; executable microcode bytes match the accepted physical artifact exactly. Portable library tests pass. The accounting review attributes fused-call setup, scale handoff, step embeddings and attention residual loops; baseline unattributed time is **0.624 ms/token** (MEASURED-PHYS).
 
-GEMV/head pipeline and batching, fixed-point softmax, RSP norm/quant and RoPE, full-width prepared-input SwiGLU, and the streamed-FFN probe now build. **HOST-CHECK:** 33 narrow tests pass; standalone and combined decoder candidates stay within the local error gates. The fixed candidates use exact changed-contract CPU oracles; original SOL4 logit identity is retained only for the exact pipeline/batching variants. Physical candidate comparisons are in progress.
+**HOST-CHECK:** bounded RSP softmax, norm/quant, RoPE and prepared-input full-width SwiGLU have individual/combined decoder builds with local error gates and exact changed-contract CPU oracles. They are not original-SOL4 logit-identical. CPU preparation/reconstruction remains in SwiGLU; standalone activation quantization remains CPU work. Full activation fusion is incomplete.
 
-**ANALYTIC configuration:** the streamed probe transfers 1,585,152 / 3,170,304 / 6,340,608 bytes/token, with synthetic unique INT4 FFNs and trained resident layers. It omits the tied head to fit the prefetch layout, so full-token/head contention remains outside its claim.
+The owner requested visible liveness. New ROMs show status/step text and a one-second interrupt-driven heartbeat. The first display build asserted on an unsupported filter; its USB traceback is preserved. The corrected filter boots and the owner confirms the display works. Video-on controls are being measured separately because VI traffic changes the setup.
 
-The owner-present Reset recovered the console. Upload, completion, capture and strict verification remain in one locked session per ROM. No GPU, queue changes or Mac-model restart occurred. SOL5 remains incomplete until the optimization and overlap measurements finish.
+**ANALYTIC:** the streamed probe transfers 1,585,152 / 3,170,304 / 6,340,608 bytes/token using synthetic unshared INT4 FFNs and trained resident layers. Its head is omitted. Softmax/stream timing and activation-candidate parity remain pending. No GPU, queue changes or Mac-model restart occurred.
 
 ## Current cursor
 
-- Updated UTC: 2026-10-15T08:38Z. Lane H; canonical main, baseline `8e73370`, checkpoint HEAD `0da39b2`. Existing implementation commits `d9c82f5`, `32b73a2`, `1132269`, `4e965e2`. Guard passed natively on resume. This root-owned checkout needs process-local Git `safe.directory` configuration; do not use the guard's offline bypass.
-- Own only SOL5-specific files and this note. Dirty shared Engram/decoder/exporter/guard files belong to another worker. No worktree or extra checkout.
-- Evidence root: `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`. `full128_run3/strict.json` is accepted; `pipeline_run1` is currently executing after successful AUX warm upload. Do not access SRAM during its timed work or request another Reset.
-- Original failed AUX attempts `full128_run1/2` remain preserved. They stopped before upload; the successful third session included owner Reset while the listener and lock remained active.
-- Refreshed artifacts: `pipeline_build12`, `batch_build13`, `softmax_build4`, `swiglu_build3`, `stream_build6`, `combined_build1`. Every artifact binds its CPU oracle digest into the ROM identity. Fixed softmax/norm/RoPE/SwiGLU use declared changed contracts and local host gates.
-- Product extraction now reads ACC_LO explicitly after VMUDN. Computational `.e0` is confirmed broadcast lane zero by installed libdragon encoding; no undefined `.e8` change was made. Scalar product tests and native builds pass; target parity remains the gate.
-- All five SwiGLU next-token IDs match baseline; full-width product max local relative L1 is 0.1306% (HOST-CHECK). The LUT include, tail-guard cache visibility and strict-verifier precision/canary gaps are fixed. CPU preparation/reconstruction remain timed, so full activation fusion is incomplete.
-- Immutable pause recovery packet remains `checkpoint_20261015T055621Z/CONTINUE.md`, with verified owned-source archive, manifest and patches. It is historical; prefer this cursor and current live evidence on resume.
-- Next: finish exact GEMV comparison, batching, fixed softmax, then streamed FFN physical measurements; evaluate the combined norm/RoPE/SwiGLU candidate afterward. Never add `SOL5_DONE` without actual timing/overlap evidence.
+- Updated UTC: 2026-10-15T08:59Z. Lane H; canonical main, HEAD `b5acb92` pushed. Numerical baseline `8e73370`; main-only guard passes natively with process-local `safe.directory` for this root-owned checkout. Never use an offline bypass.
+- Own only SOL5 paths, the promoted `kernels/rsp_scaled_i4.S`, its API documentation and this note. Shared dirty Engram/decoder/exporter/guard files belong to another worker. No worktree/clone.
+- Evidence root: `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`. Accepted: `full128_run3`, `pipeline_run1`, `batch_run1`. Current locked session: `video_batch_run3`, then queued `video_softmax_run1`, `video_stream_run1`, each upload/capture under its own lock and deadline. Read host USB logs only during timing; no SRAM/SC64 polling.
+- Live job wrapper: `20261015T085638Z-56338`, `/tmp/sol5_video_corrected_sessions.sh`. The owner reset and confirms the corrected visible display works; prompt progress is advancing. Recheck actual processes/lock before any new operation. Another agent used the console between our runs; do not disturb or bypass its lease.
+- Corrected visible artifacts: `video_batch_build3`, `video_softmax_build2`, `video_stream_build2`, `video_actprefetch_build2`, `video_combined_build1`. Older visible build names contain the failed FILTERS_DISABLED setup; never upload them. All artifacts bind their CPU oracle into ROM identity.
+- Durable GEMV promotion is currently uncommitted; its executable `.text` SHA256 `e59aec8780457afb9671c8a3a70c4a04b910a7297074337cb775bea2828e1ae7` matches measured `pipeline_build12`. Host kernel suite passes. Batching remains opt-in; fixed approximations and activation-prefetch remain isolated probes.
+- New experimental `rsp_gemv_pipeline_actprefetch.S` overlaps the next activation DMA after the first row tile. Read-only review found no lifetime/queue defect; it restores helper-clobbered t2. Performance remains HYPOTHESIS. No physical result yet; never promote without exact parity and timing.
+- Failed attempts: initial AUX run1/2 before upload; `video_batch_run1` before upload on absent AUX; `video_batch_run2` boot assertion, own capture interrupted without SRAM scrape; traceback/receipt retained. Corrected video run3 is distinct. A lock-rejected launch created no run directory.
+- Current source changes: HUD header/hooks in both harnesses, builder source/manifest binding, strict HUD evidence gates/tests, runner rejection of video-off uploads and fatal-assert cancellation, promoted GEMV/API comment, new prefetch candidate, this report. Narrow suite 35 passed; library CPU suite and native builds pass. GPU/WRX80/GLM untouched.
+- Next: finish visible control → softmax → streamed FFN; measure combined activation kernels and the activation-prefetch candidate afterward. Commit only owned files; update cumulative library table and coordinator cursor. Full activation fusion still has CPU preparation/standalone-quant gaps; do not claim it complete or append SOL5_DONE prematurely.
+- Historical pause backup: `checkpoint_20261015T055621Z/CONTINUE.md` with 73-source archive, patches and manifest. Prefer this live cursor over that historical snapshot.
 
 ## Bounded SOL4 review — ANALYTIC interpretation of physical counters
 
@@ -87,6 +89,8 @@ Once the owner confirms availability, launch the baseline with `scripts/run_sol5
 | Run / numerical scope | ms/token | tok/s | Body GEMV MMAC/s | Head MMAC/s | RDRAM high-water bytes | Strict status |
 |---|---:|---:|---:|---:|---:|---|
 | `full128_run3`, original SOL4 arithmetic | 490.144 | 2.040 | 97.398 | 96.935 | 6,369,328 | accepted bit-exact |
+| `pipeline_run1`, exact GEMV pipeline | 460.673 | 2.171 | 107.823 | 107.192 | 6,369,472 | accepted bit-exact |
+| `batch_run1`, pipeline + QKV/gate-up batching | 464.075 | 2.155 | 107.744 | 107.148 | 6,388,224 | accepted bit-exact |
 
 **MEASURED-PHYS**, baseline stage means in ms/token: GEMV 262.419; head 43.269; softmax 49.709; activation plus residuals 33.809; norm 22.388; standalone quant 18.980; CPU GEMV materialization 16.835; attention key/value 13.283/10.823; attention quant/finalize 8.204/2.055; RoPE 4.650; embedding 2.220; KV store 0.875; unattributed 0.624. The full tied head is resident in this decoder; its row does not include cartridge transfer.
 
@@ -109,3 +113,11 @@ ISA review: SGI *Ultra64 RSP Programmer’s Guide*, internal Rev. 1.0, scalar/ve
 ## Development log — 2026-10-15T08:38Z
 
 Resumed with the owner at the console. The single-session manual Reset recovered execution; `full128_run3` passed exact token/logit CRCs, guards and accounting at full context. Narrow host suite: 33 passed. SwiGLU now preserves the full product, resolves its assembler include relative to the source, exposes DMA overruns through uncached-visible guard checks and requires its declared precision contract/canary in the strict verifier. Combined bounded-kernel host references and native build passed. These code checks are not physical acceptance of the candidate kernels.
+
+## Development log — 2026-10-15T08:59Z
+
+**MEASURED-PHYS:** the exact pipeline saves 29.471 ms/token against the full-context baseline. Batching adds 3.401 ms/token relative to pipeline alone; CPU materialization rises from 16.837 to 19.499 ms/token, so the extra adapter is not promoted by default. The accepted pipeline is now copied into the durable RSP library source, with native executable-byte parity established.
+
+The owner requested on-screen status. The new diagnostic uses one 256×240 16-bit framebuffer (122,880 bytes, ANALYTIC allocation) with VI resampling, CPU timer heartbeat and explicit prompt/case progress. Timer IRQ work is included in token timing and counted in telemetry; status rendering occurs between measured steps. Display traffic persists during every timed stage. Strict verification requires heartbeat counters for declared video-on builds. An unsupported-filter assertion was preserved and corrected; the owner confirms the corrected display works. Compare video-on variants against video-on controls.
+
+The next deeper kernel experiment is activation-DMA prefetch: ACT DMEM is dead after loading v16–v23; queue its next block after one row tile while current vector values remain live. A DMA helper destroys t2, so the candidate reloads the centered sum. The FIFO can still stall, and no ≥10% gain is established. Keep the candidate isolated until the existing numerical canary and full-context physical parity/timing pass.

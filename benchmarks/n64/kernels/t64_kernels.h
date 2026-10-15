@@ -57,6 +57,16 @@ bool t64_gemv_i4_q6(const t64_mat *m, const t64_quant *q, int32_t *out_q6);
  * out_f32[r] = out_q6[r] * (q->scale / 64.0f) */
 bool t64_gemv_i4_f32(const t64_mat *m, const t64_quant *q, float *out_f32);
 
+/* RSP overlay ABI (rsp_scaled_i4.S), command 1:
+ *   codes, act, output, rows, scales, group_sums, cols/64, reserved=0.
+ * rows is a multiple of 32; cols is a multiple of 64, at most 4096.
+ * Inputs retain the Q6 floor contract above. Each 32-row output chunk is
+ * planar low/high uint16 halves, grouped by eight rows (32 bytes per group).
+ * Callers own input writeback, completion fence and output invalidation.
+ * Weight tiles use ping-pong SP DMA; sums stay in DMEM across column groups.
+ * Command 0 and the portable C references retain their original interfaces.
+ * Physical evidence and optional candidates: SOL5 research note. */
+
 /* Helper to unpack a single code from tiled INT4 storage */
 int t64_mat_get_code(const t64_mat *m, unsigned r, unsigned c);
 unsigned t64_mat_get_scale_q15(const t64_mat *m, unsigned r, unsigned g);

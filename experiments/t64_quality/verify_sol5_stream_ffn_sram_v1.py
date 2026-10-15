@@ -29,6 +29,10 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
     if any(x.startswith('ERROR,') or 'TRUNCATED' in x for x in lines):raise ValueError('guest error/truncation')
     if lines.count('META,schema=sol5_stream_ffn_v1')!=1 or lines.count('META,rom_build_id='+bid)!=1:raise ValueError('SRAM identity')
     start=one('T64BENCH,START,')
+    video=None
+    if m.get('video_heartbeat_hz')==1:
+        video=one('T64BENCH,SOL5_VIDEO,')
+        if any(video.get(k)!=v for k,v in {'hz':'1','width':'256','height':'240','framebuffer_bytes':'122880'}.items()) or int(video.get('beats','0'))<1 or int(video.get('irq_ticks','0'))<=0:raise ValueError('video heartbeat evidence')
     if int(start['rdram_bytes'])!=8388608 or int(start['ticks_per_sec'])!=46875000:raise ValueError('hardware clock/RDRAM')
     contract=one('T64BENCH,SOL5_STREAM_CONTRACT,')
     if contract!={'context':'128','passes':'12','head':'omitted','embedding_rows':'8','kv':'synthetic_full128','insert_passes':'6_12','gamma':'unit','scale_q':'15','repetitions':'3'}:raise ValueError('architecture contract')
@@ -82,6 +86,6 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
     return {'schema':'t64-sol5-stream-ffn-physical-sram-v1','status':'accepted_bit_exact',
         'rom_sha256':sha(r),'sram_sha256':sha(save),'rdram_accounted_highwater_bytes':highwater,
         'resident_control_ms':statistics.mean(int(seen[rep,0,'serial']['total_ticks']) for rep in range(3))*factor,
-        'cases':results,'contract':contract,'samples':samples,'envelope':env,
+        'cases':results,'contract':contract,'samples':samples,'envelope':env,'video':video,
         'overlap_definition':'(serial total - overlapped total) / serial DMA wait; includes contention; negative values retained',
         'limitation':'Synthetic full128 KV, trained resident core, synthetic unshared FFN banks, tiny embedding, head omitted; no head PI contention measurement.'}

@@ -32,6 +32,8 @@ def main():
     p.add_argument('--manual-reset-in-session',action='store_true',help='operator is present; upload without reboot, then Reset while this lock/listener remain active')
     a=p.parse_args();live.guard()
     b=a.build.resolve();out=a.output.resolve();meta=validate_build(b)
+    if meta.get('video_heartbeat_hz')!=1:
+        raise ValueError('Owner requested visible status: rebuild with the one-second video heartbeat before uploading')
     if out.exists():raise ValueError('evidence is create-only')
     lock=acquire_sc64_lock('SOL5 single-session upload/passive-capture; <=20min; no staged ROM')
     proc=None;receipt={};start=time.monotonic()
@@ -64,7 +66,14 @@ def main():
         proc=live.debug_process(port)
         if a.manual_reset_in_session:print('SOL5_LISTENER_READY: operator may press N64 Reset now; upload and capture stay in this same locked session.',flush=True)
         budget=max(1,1120-(time.monotonic()-start))
-        with (out/'guest_usb.log').open('w') as log:terminal,cancelled=wait_for_guest_save(proc,budget,None,log)
+        guest_tail=''
+        def guest_output(chunk,**kwargs):
+            nonlocal guest_tail
+            print(chunk,**kwargs)
+            guest_tail=(guest_tail+chunk)[-512:]
+            if 'ASSERTION FAILED:' in guest_tail:
+                raise RuntimeError('guest assertion observed; USB evidence retained, no SRAM scrape')
+        with (out/'guest_usb.log').open('w') as log:terminal,cancelled=wait_for_guest_save(proc,budget,None,log,emit=guest_output)
         live.terminate_child(proc);proc=None
         receipt['terminal_usb_line']=terminal;receipt['passive_completion_observed']=terminal is not None;save()
         if terminal is None:raise RuntimeError('guest did not complete: no SRAM scrape or staged continuation')
@@ -77,8 +86,8 @@ def main():
         (out/'strict.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
         receipt.update(status=report['status'],physical_measurement_taken=True,sram_sha256=report['sram_sha256'])
         print(json.dumps({'status':report['status'],'ms_per_token':report.get('mean_ms_per_decoded_token'),'tokens_per_s':report.get('tokens_per_s'),'streamed_ffn_cases':report.get('cases'),'evidence':str(out)},indent=2),flush=True)
-    except Exception as e:
-        receipt.update(status='failed',error=str(e));raise
+    except BaseException as e:
+        receipt.update(status='failed',error=f'{type(e).__name__}: {e}');raise
     finally:
         live.terminate_child(proc)
         receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat();receipt['locked_session_seconds']=time.monotonic()-start

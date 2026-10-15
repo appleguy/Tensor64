@@ -8,6 +8,7 @@
 #include "e2e_core.h"
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
+#include "sol5_video.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
@@ -130,6 +131,7 @@ int main(void) {
     debug_init_usblog();
     sc64aux_init(NULL); /* AUX HALT/REBOOT/PING are honored by IRQ and by explicit polls below. */
     t64_hwtelemetry_init();
+    sol5_video_init();
     t64_hwtelemetry_logf("META,schema=e2e_decoder_v1\n");
     t64_hwtelemetry_logf("T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128,embed=token_plus_step,act=swiglu_plus_both_residuals\n");
     t64_hwtelemetry_logf("T64BENCH,START,rdram_bytes=%u,expansion_pak=%u,ticks_per_sec=%u\n",
@@ -199,6 +201,7 @@ int main(void) {
     uint32_t run_start = TICKS_READ(); uint64_t run_total = 0;
     const uint8_t *cur = pb + 16;
     for (unsigned p = 0; p < n_prompts; p++) {
+        sol5_video_progress(p+1,0,127);
         unsigned len = rd32be(cur); const uint8_t *idp = cur + 4; cur += 4 + ((len * 2 + 3) & ~3u);
         if (!len || len + gen - 1 > E_CTX) { t64_hwtelemetry_logf("ERROR,e2e,prompt_length\n"); goto failed; }
         e_state_reset(st); st->clock = clock_read;
@@ -210,6 +213,7 @@ int main(void) {
             if (e_step(model, st, &rsp_backend, tok, false) < 0) { t64_hwtelemetry_logf("ERROR,e2e,prefill_step,p=%u,i=%u\n", p, i); goto failed; }
             pre_total += (uint32_t)(TICKS_READ() - s0);
             sample_heap();
+            sol5_video_progress(p+1,i+1,127);
             sc64aux_poll();
             if (sc64aux_halted()) { t64_hwtelemetry_logf("ERROR,e2e,halted_by_host\n"); goto failed; }
             if ((i & 15u) == 15u) debugf("SOL5,p=%u,prefill=%u/%u\n",p,i+1,len-1);
@@ -246,11 +250,13 @@ int main(void) {
     t64_hwtelemetry_logf("T64BENCH,E2E_GUARDS,passed=%u\n", guarded);
     t64_hwtelemetry_logf("T64BENCH,E2E_AUX_FINAL,ready=%d,irq_count=%u,last_message=%08x\n", sc64aux_ready(), (unsigned)sc64aux_irq_count(), (unsigned)sc64aux_last_message());
     if (!guarded) goto failed;
+    sol5_video_log();sol5_video_finish(true);
     t64_hwtelemetry_logf("STATUS,e2e_decoder,passed\n");
     t64_hwtelemetry_logf("T64BENCH,E2E_DECODER_DONE,1\n");
     t64_hwtelemetry_flush(true);
     idle_forever(true);
 failed:
+    sol5_video_finish(false);
     t64_hwtelemetry_logf("ERROR,e2e_decoder,failure\n");
     t64_hwtelemetry_flush(false);
     idle_forever(false);

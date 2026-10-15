@@ -1,3 +1,5 @@
+/* Durable INT4 GEMV: physically accepted SOL5 pipeline (pipeline_run1).
+ * ABI and Q6 per-tile floor are unchanged. Original Run remains available. */
 #include <rsp_queue.inc>
 /* INT4 K64 full-width dots with Q0.15 tile scales and in-RSP Q6 accumulation.
  * Kernel contract: scalar signed dot D, S>0 signed Q15; tile=floor(D*S/512).
@@ -23,7 +25,7 @@ RSPQ_BeginOverlayHeader
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
  .align 4
-GV_STATE: .ds.b 0xA80
+GV_STATE: .ds.b 0xB40
 RSPQ_EndSavedState
 .align 4
 GV_CONST_DATA:
@@ -31,7 +33,7 @@ GV_CONST_DATA:
  .half 4096,4096,4096,4096,4096,4096,4096,4096
  .half 256,256,256,256,256,256,256,256
  .half 16,16,16,16,16,16,16,16
- .half 1,-1,16384,64,0,0,0,0
+ .half 1,-1,16384,64,128,0,0,0
 .text
 .macro unpack_4words off0, off1, off2, off3
     # Stage 4 vector loads to hide the 3-cycle load-use hazard
@@ -40,6 +42,44 @@ GV_CONST_DATA:
     lqv  $v11, 0, \off2, t8
     lqv  $v15, 0, \off3, t8
 
+    # Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)
+    vand  $v00, $v03, $v24
+    vand  $v04, $v07, $v24
+    vand  $v08, $v11, $v24
+    vand  $v12, $v15, $v24
+
+    # Nibble 1 (bits 4..7): issue multiply shifts
+    vmudl $v01, $v03, $v25
+    vmudl $v05, $v07, $v25
+    vmudl $v09, $v11, $v25
+    vmudl $v13, $v15, $v25
+
+    # Mask Nibble 1: $v01 ready (4 cycles since vmudl)
+    vand  $v01, $v01, $v24
+    vand  $v05, $v05, $v24
+    vand  $v09, $v09, $v24
+    vand  $v13, $v13, $v24
+
+    # Nibble 2 (bits 8..11): issue multiply shifts
+    vmudl $v02, $v03, $v26
+    vmudl $v06, $v07, $v26
+    vmudl $v10, $v11, $v26
+    vmudl $v14, $v15, $v26
+
+    # Mask Nibble 2: $v02 ready (4 cycles since vmudl)
+    vand  $v02, $v02, $v24
+    vand  $v06, $v06, $v24
+    vand  $v10, $v10, $v24
+    vand  $v14, $v14, $v24
+
+    # Nibble 3 (bits 12..15): final multiply shift
+    vmudl $v03, $v03, $v27
+    vmudl $v07, $v07, $v27
+    vmudl $v11, $v11, $v27
+    vmudl $v15, $v15, $v27
+.endm
+
+.macro unpack_preloaded
     # Nibble 0 (bits 0..3): $v03 is ready (4 cycles since load)
     vand  $v00, $v03, $v24
     vand  $v04, $v07, $v24
@@ -500,142 +540,153 @@ ScaledGemv_Batch:
  move t8, s3
  li t9, GV_OUT
  li t6, 4
-
+ lqv $v03, 0, 0x00, t8
+ lqv $v07, 0, 0x10, t8
+ lqv $v11, 0, 0x20, t8
+ lqv $v15, 0, 0x30, t8
+ .align 3
 .Lbatch_inner_block:
- unpack_4words 0x00, 0x10, 0x20, 0x30
+ unpack_preloaded
  vmudh $v28, $v00, $v16.e0
  vmadh $v28, $v01, $v16.e1
  vmadh $v28, $v02, $v16.e2
  vmadh $v28, $v03, $v16.e3
+ lqv $v03, 0, 0x40, t8
  vmadh $v28, $v04, $v16.e4
  vmadh $v28, $v05, $v16.e5
  vmadh $v28, $v06, $v16.e6
  vmadh $v28, $v07, $v16.e7
+ lqv $v07, 0, 0x50, t8
  vmadh $v28, $v08, $v17.e0
  vmadh $v28, $v09, $v17.e1
  vmadh $v28, $v10, $v17.e2
  vmadh $v28, $v11, $v17.e3
+ lqv $v11, 0, 0x60, t8
  vmadh $v28, $v12, $v17.e4
  vmadh $v28, $v13, $v17.e5
  vmadh $v28, $v14, $v17.e6
  vmadh $v28, $v15, $v17.e7
+ lqv $v15, 0, 0x70, t8
  vsar $v29, COP2_ACC_MD
  vsar $v30, COP2_ACC_HI
- unpack_4words 0x40, 0x50, 0x60, 0x70
+ unpack_preloaded
  vmudh $v28, $v00, $v18.e0
  vmadh $v28, $v01, $v18.e1
  vmadh $v28, $v02, $v18.e2
  vmadh $v28, $v03, $v18.e3
+ lqv $v03, 0, 0x80, t8
  vmadh $v28, $v04, $v18.e4
  vmadh $v28, $v05, $v18.e5
  vmadh $v28, $v06, $v18.e6
  vmadh $v28, $v07, $v18.e7
+ lqv $v07, 0, 0x90, t8
  vmadh $v28, $v08, $v19.e0
  vmadh $v28, $v09, $v19.e1
  vmadh $v28, $v10, $v19.e2
  vmadh $v28, $v11, $v19.e3
+ lqv $v11, 0, 0xa0, t8
  vmadh $v28, $v12, $v19.e4
  vmadh $v28, $v13, $v19.e5
  vmadh $v28, $v14, $v19.e6
  vmadh $v28, $v15, $v19.e7
+ lqv $v15, 0, 0xb0, t8
  vsar $v28, COP2_ACC_MD
  vsar $v31, COP2_ACC_HI
  vaddc $v29, $v29, $v28
  vadd  $v30, $v30, $v31
- unpack_4words 0x80, 0x90, 0xa0, 0xb0
+ unpack_preloaded
  vmudh $v28, $v00, $v20.e0
  vmadh $v28, $v01, $v20.e1
  vmadh $v28, $v02, $v20.e2
  vmadh $v28, $v03, $v20.e3
+ lqv $v03, 0, 0xc0, t8
  vmadh $v28, $v04, $v20.e4
  vmadh $v28, $v05, $v20.e5
  vmadh $v28, $v06, $v20.e6
  vmadh $v28, $v07, $v20.e7
+ lqv $v07, 0, 0xd0, t8
  vmadh $v28, $v08, $v21.e0
  vmadh $v28, $v09, $v21.e1
  vmadh $v28, $v10, $v21.e2
  vmadh $v28, $v11, $v21.e3
+ lqv $v11, 0, 0xe0, t8
  vmadh $v28, $v12, $v21.e4
  vmadh $v28, $v13, $v21.e5
  vmadh $v28, $v14, $v21.e6
  vmadh $v28, $v15, $v21.e7
+ lqv $v15, 0, 0xf0, t8
  vsar $v28, COP2_ACC_MD
  vsar $v31, COP2_ACC_HI
  vaddc $v29, $v29, $v28
  vadd  $v30, $v30, $v31
- unpack_4words 0xc0, 0xd0, 0xe0, 0xf0
+ unpack_preloaded
  vmudh $v28, $v00, $v22.e0
  vmadh $v28, $v01, $v22.e1
  vmadh $v28, $v02, $v22.e2
  vmadh $v28, $v03, $v22.e3
+ lqv $v03, 0, 0x100, t8
  vmadh $v28, $v04, $v22.e4
  vmadh $v28, $v05, $v22.e5
  vmadh $v28, $v06, $v22.e6
  vmadh $v28, $v07, $v22.e7
+ lqv $v07, 0, 0x110, t8
  vmadh $v28, $v08, $v23.e0
  vmadh $v28, $v09, $v23.e1
  vmadh $v28, $v10, $v23.e2
  vmadh $v28, $v11, $v23.e3
+ lqv $v11, 0, 0x120, t8
  vmadh $v28, $v12, $v23.e4
  vmadh $v28, $v13, $v23.e5
  vmadh $v28, $v14, $v23.e6
  vmadh $v28, $v15, $v23.e7
+ lqv $v15, 0, 0x130, t8
  vsar $v28, COP2_ACC_MD
  vsar $v31, COP2_ACC_HI
  vaddc $v29, $v29, $v28
  vadd  $v30, $v30, $v31
 
- vxor $v00, $v00, $v00
+ # Center nibble dots, preserving next tile's preloaded v03/v07/v11/v15.
  mtc2 t2, $v08.e0
  mtc2 t3, $v09.e0
- li t0, GV_CONSTS
- lqv $v07, 0, 0x40, t0
  lhu t7, 0(t4)
- mtc2 t7, $v03.e0
+ li t0, GV_CONSTS
+ lqv $v02, 0, 0x40, t0
+ mtc2 t7, $v01.e0
  vsubc $v29, $v29, $v08.e0
  vsub $v30, $v30, $v09.e0
- vor $v01, $v00, $v07.e1
- vor $v02, $v00, $v07.e0
- nop
- nop
- vlt $v06, $v29, $v00
- vmrg $v02, $v02, $v00
- ctc2 zero, COP2_CTRL_VCO
- nop
- nop
- vadd $v30, $v30, $v02
  lqv $v04, 0, 0x00, t5
  lqv $v05, 0, 0x10, t5
- nop
- vmulf $v28, $v29, $v03.e0
- vmacf $v28, $v01, $v07.e2
- vmadh $v28, $v30, $v03.e0
- vmadh $v28, $v30, $v03.e0
+ # VMUDN uses unsigned low D and signed scale. VMADH adds signed high D.
+ # ACC = (uint16(D)*S) + (int16(D>>16)*S << 16) = D*S exactly.
+ vmudn $v28, $v29, $v01.e0
+ vmadh $v28, $v30, $v01.e0
  vsar $v08, COP2_ACC_LO
  vsar $v09, COP2_ACC_MD
  vsar $v10, COP2_ACC_HI
  addiu t4, 2
  addiu t8, 256
  addiu t6, -1
- vmudn $v11, $v09, $v07.e3
- vmudl $v12, $v08, $v07.e3
- vmudn $v13, $v10, $v07.e3
- vmudl $v14, $v09, $v07.e3
- nop
- vor $v11, $v11, $v12
- nop
- vor $v13, $v13, $v14
- nop
- vaddc $v11, $v11, $v04
- nop
- vadd $v13, $v13, $v05
- nop
- sqv $v11, 0, 0x00, t9
- nop
- nop
- sqv $v13, 0, 0x10, t9
+ # Extract product>>9, instead of the former doubled product>>10.
+ # Read modular low halves explicitly; do not rely on multiply VD clamping.
+ vmudn $v12, $v09, $v02.e4
+ vsar $v12, COP2_ACC_LO
+ vmudl $v13, $v08, $v02.e4
+ vmudn $v14, $v10, $v02.e4
+ vsar $v14, COP2_ACC_LO
+ vmudl $v06, $v09, $v02.e4
  addiu t5, 32
+ vor $v12, $v12, $v13
  addiu t9, 32
+ vor $v14, $v14, $v06
+ nop
+ vaddc $v12, $v12, $v04
+ nop
+ vadd $v14, $v14, $v05
+ nop
+ sqv $v12, 0, -0x20, t9
+ nop
+ nop
+ sqv $v14, 0, -0x10, t9
  bnez t6, .Lbatch_inner_block
  nop
 
@@ -672,4 +723,3 @@ ScaledGemv_Batch:
  move ra, s7
  jr ra
  nop
-

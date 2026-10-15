@@ -177,6 +177,7 @@ def main():
         hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "swiglu_adapter.h"',1).replace('    return 0;','    sol5_swiglu_host_metrics();\n    return 0;')
         files[CORE+'host_test.c']=hosttest.encode()
     files[CORE+'e2e_core.c']=profiled_core
+    files[CORE+'sol5_video.h']=(HARNESS.parent/'sol5_video.h').read_bytes()
     original_harness=HARNESS.read_bytes();harness=original_harness
     if a.batch_linears:
         harness=harness.replace(b'#include \"e2e_core.h\"',b'#include \"e2e_core.h\"\n#include \"batch_adapter.h\"')
@@ -276,6 +277,7 @@ def main():
         'prompts_sha256':sha(pbin),'prompts_crc32':f'{zlib.crc32(pbin)&0xffffffff:08x}',
         'n_prompts':len(prompts['prompts']),'gen_tokens':1,'ffn':1024,'loops':4,
         'checkpoint_sha256':wm['checkpoint_sha256'],'source_sha256':hashes,'source_fingerprint':fingerprint,
+        'video_heartbeat_hz':1,
         'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32','batch_linears':a.batch_linears,'swiglu_contract':'prepared_q14_bf32_v2' if a.fixed_swiglu else 'SOL4_FP32','rope_contract':'q14_q15_v1' if a.fixed_rope else 'SOL4_FP32','norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32',
         'gemv_overlay_origin':str(a.gemv_overlay.resolve()) if a.gemv_overlay else KERNEL+'rsp_scaled_i4.S@'+ref,
         'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only',

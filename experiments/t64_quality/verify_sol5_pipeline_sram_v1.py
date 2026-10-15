@@ -22,6 +22,10 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
     report=base_verify(sram,rom,manifest,elf,expected)
     if report['status']!='accepted_bit_exact':raise ValueError('SOL5 token/logit parity failed')
     text,_=read_crc_checked_payload(sram.read_bytes());rows=text.splitlines()
+    if meta.get('video_heartbeat_hz')==1:
+        video=[attributes(x,'T64BENCH,SOL5_VIDEO,') for x in rows if x.startswith('T64BENCH,SOL5_VIDEO,')]
+        if len(video)!=1 or any(video[0].get(k)!=v for k,v in {'hz':'1','width':'256','height':'240','framebuffer_bytes':'122880'}.items()) or int(video[0].get('beats','0'))<1 or int(video[0].get('irq_ticks','0'))<=0:raise ValueError('video heartbeat evidence')
+        report['video']=video[0]
     contracts=[attributes(x,'T64BENCH,SOL5_CONTRACT,') for x in rows if x.startswith('T64BENCH,SOL5_CONTRACT,')]
     if contracts!=[{'norm':'fused_rmsnorm_quant','quant':'standalone_only','profile':'complete_fused_call','context':'128',
                    'embed':'token_plus_step','act':'swiglu_plus_both_residuals'}]:raise ValueError('profile contract')

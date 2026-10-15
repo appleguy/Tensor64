@@ -10,6 +10,7 @@
 #include "e2e_core.h"
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
+#include "sol5_video.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
@@ -143,6 +144,7 @@ static bool load_asset(const char *name,void **out,size_t *n){
 static void idle(void){for(;;){sc64aux_poll();wait_ms(10);}}
 int main(void){
     debug_init_usblog();sc64aux_init(NULL);t64_hwtelemetry_init();
+    sol5_video_init();
     t64_hwtelemetry_logf("META,schema=sol5_stream_ffn_v1\n");
     t64_hwtelemetry_logf("T64BENCH,START,rdram_bytes=%u,ticks_per_sec=%u\n",(unsigned)get_memory_size(),(unsigned)TICKS_PER_SECOND);
     t64_hwtelemetry_logf("T64BENCH,SOL5_STREAM_CONTRACT,context=128,passes=12,head=omitted,embedding_rows=8,kv=synthetic_full128,insert_passes=6_12,gamma=unit,scale_q=15,repetitions=3\n");
@@ -187,6 +189,7 @@ int main(void){
     }
     sample_heap();
     for(unsigned rep=0;rep<3;rep++)for(unsigned c=0;c<4;c++)for(unsigned mode=0;mode<(c?2u:1u);mode++){
+        sol5_video_progress(c,rep*2+mode+1,6);
         active_case=c;overlap=mode;pending=false;dma_wait_ticks=knowledge_ticks=prefetch_window_ticks=0;
         memset(wide,0,sizeof(*wide));sol5_initial_state(g_state);g_state->clock=clock_read;
         data_cache_hit_writeback(g_state->kc,sizeof(g_state->kc));data_cache_hit_writeback(g_state->vc,sizeof(g_state->vc));
@@ -208,8 +211,10 @@ int main(void){
     }
     t64_hwtelemetry_logf("T64BENCH,SOL5_STREAM_HEAP,rdram_accounted_highwater_bytes=%u,heap_peak_used_bytes=%u,heap_total_bytes=%u\n",rdram_peak,heap_peak,heap_total);
     t64_hwtelemetry_logf("T64BENCH,SOL5_STREAM_END,guards=%u,aux=%u\n",guards_ok(),sc64aux_ready());
+    sol5_video_log();sol5_video_finish(true);
     t64_hwtelemetry_logf("STATUS,sol5_stream_ffn,passed\n");t64_hwtelemetry_flush(true);idle();
 failed:
+    sol5_video_finish(false);
     if(pending) { dma_wait(); }
     t64_hwtelemetry_logf("STATUS,sol5_stream_ffn,failed\n");t64_hwtelemetry_flush(true);idle();return 1;
 }
