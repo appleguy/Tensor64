@@ -63,3 +63,7 @@ TinyStories-scale results show 10–30M models write coherent English when the d
 - Host parity vs PyTorch QAT: teacher-forced top-1 158/160; free-running 121/160 — divergence is from INT8 per-token KV quant (without it 160/160).
 - Text is fluent, non-factual (as GPU evals predicted): e.g. "The moon is a planet that is not a planet…".
 - **Implications:** the resident-core family meets the speed target with ~0.45 s/token headroom to the 1.0 tok/s floor; that headroom can buy Engram fetch (prefetchable), more passes, or a streamed knowledge layer. Next speed levers: GEMV (54%), activation quant + act (16%), head (9%). Quality is now the binding problem → knowledge data + longer training (L200) + SFT.
+
+## Context-length caveat (2026-10-15, Sol follow-up `ecd1c79`)
+- All decoder physical timings so far (e2e L30 547.7 → kernel-lib opt5 451.7 ms/token; simulator held-out 971.5 ms) used short prompts averaging **23.7 active KV positions**. RSP K/V dots already process all 128 padded slots, but CPU softmax scales with context: ~11.6 ms/token now, ~50 ms/token extrapolated at 128 positions (HYP, outside calibration domain). Realistic full-context rate ≈ 490 ms/token (~2.0 tok/s) until a full-context physical run exists — **required next measurement (SOL5 item 1).**
+- Frozen loop-0 KV saves ≈5.5% per layer-pass (48.7→46.0 ms, ANALYTIC) and is already in the e2e numbers. DMEM double-buffering already exists. Largest remaining lever: GEMV+head inclusive throughput 97→105–120 MMAC/s (≈23–58 ms/token, target scenario).
