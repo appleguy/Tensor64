@@ -1,6 +1,6 @@
 # Principal architect cursor (live; overwrite in place; history in ULTRA_DECISION_LEDGER.md)
 
-Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`.
+Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`.
 
 ## Current state (2026-10-15)
 - Lead architecture: resident recurrent core L30 (d512, 10.9M INT4, 3 phys layers) + full streamed tied head; L150 = L30 + Engram v2 (-0.21 NLL, prefetchable). Streamed G3/G11 capped ~1 tok/s; INT3 costs >0.2 NLL (streamed weights only); factorized head costs +0.10.
@@ -8,6 +8,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - Bottleneck: GEMV ~97 MMAC/s; CPU scale epilogue/attention (Sol3 RSP epilogue 195 ms/4-pass).
 - Quality: fluent English after 1B tokens; SFT fluent but 0/48 factual; factual MC at chance (0.26-0.29 vs 0.245). Knowledge is the gap: L200_lead_5b, then L210b_lead_5b_knowledge (knowledge_v1 mix).
 - Owner directives: English-only, no code/persona; hot KV 128; aggressive quantization over shrinking; standing permission for physical N64 runs (HIL lock + strict verifier); E: floor 20 GiB.
+- Hardware boundary: SC64 SDRAM is fixed 64 MiB; deployed ROMs/Engrams must stay <=64 MiB (active rows compacted to ~79 KB) to prevent physical address wrap.
 
 ## Active owners
 | Area | Owner | Status |
@@ -48,7 +49,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 ## On resume
 1. SOL_DONE: integrated. SOL2_DONE: integrated (thinking_v2). SOL3_DONE and SOL4_DONE: integrated 2026-10-15. GEMINI_ENGRAM_DONE: merged a12d70a; integrated in latency model.
 2. If a `SOL5_DONE` line exists: read its note summary, integrate into thinking_v2, mark integrated.
-3. If a `GEMINI_ENGRAM2_DONE` line exists: read its note (Engram in e2e decoder), integrate, rerun physical via Sonnet worker with HIL skill.
+3. If a `GEMINI_ENGRAM2_DONE` line exists: read its note (Engram in e2e decoder), read WRX80 recommendation notes (`2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-15_engram_training_next8_v2.md`) and red-team synthesis (`2026-10-15_redteam_synthesis_colibri_flash_gemma.md`); integrate constraints (<=64 MiB SDRAM ROM, factual QA gate, sparse-LR sweep) before enqueuing next pilots; rerun physical via Sonnet worker with HIL skill.
 4. `ssh WRX80`: check GPU utilization and queue state; never duplicate GPU jobs.
 5. For finished L-jobs: read real 48x128 generations first, then metrics; verify checkpoint SHA; update frontier table.
 6. Commit notes/code on main after `./scripts/check_upstream_main_only.sh`, staging only own files; pull --rebase first.

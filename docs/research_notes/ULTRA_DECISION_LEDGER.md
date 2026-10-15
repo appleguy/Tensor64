@@ -32,3 +32,5 @@ Format: date | decision or result | ref. Cursor: `2026-10-13_principal_architect
 2026-10-15 | knowledge_v1 corpus built (simplewiki 57M + facts 138M); L210b_lead_5b_knowledge queued, supersedes L210 | 522c201, 46ef924
 2026-10-15 | Queue incident 2: CPU-only llama-server blocked admission; fixed (llama blocks only if GPU mem >=1 GiB) | 1c07268
 2026-10-15 | Runner --skip sidecar added (skip.json) to drop stale L210 | 293c784, 38e0b81
+2026-10-15 | Hardware boundary: SC64 SDRAM is fixed 64 MiB; 79.7 MB ROM wraps address space. All deployed ROMs/Engrams must stay <=64 MiB; compact active rows (~79 KB) | 2026-10-15_wrx80_engram_training_recommendation.md
+2026-10-15 | Red-team synthesis: Flash/Gemma consensus confirms 'no winner'; CPU scale/attention is measured critical path (83%); streaming overlap (97-99%) still adds 56-238 ms compute | 2026-10-15_redteam_synthesis_colibri_flash_gemma.md

@@ -1,0 +1,26 @@
+# WRX80 Engram training recommendation for principal coordinator (2026-10-15)
+
+Status: PROPOSAL ONLY; no GPU jobs launched, no production queue changed. Author: independent architecture review. Read alongside `2026-10-13_principal_architect_cursor.md` and `2026-10-15_engram_e2e_integration_v1.md`.
+
+## Current grounded frontier
+- L110 trained Engram v2 reports ~0.21 held-out NLL improvement over its matched baseline. Engram v2 has physical e2e integration: 433.4 ms/token, 6.89 MiB RDRAM, 160/160 generated tokens bit-exact across five prompts. Do NOT interpret 433.4 vs L30 451.7 as a controlled speedup: different experimental runs/context.
+- Eight hashed tables (four 2-gram, four 3-gram), learned key/value projections, gate, prefetch; 1,062 active rows packed into ~79 KB, ROM 8.1 MB. SC64 SDRAM is 64 MiB; full 79.7 MB ROM caused address wrap. Preserve this physical constraint.
+- Principal paused until Friday 04:00 local; WRX80 English CUDA queue L160 -> L150 -> L200 -> L210b is autonomous. DO NOT interrupt, duplicate, or reorder it; E: free floor 20 GiB.
+
+## Research-based recommendation
+1. Strongest immediate bet: improve **jointly trained** Engram v2 before implementing exotic learned-address routing. The DeepSeek Engram approach uses deterministic normalized n-gram hashes, multiple embedding heads, early fusion, learned gates, and specialized sparse-embedding optimization. Test token-normalization choices, gate saturation, collision occupancy, and memory ablation first.
+2. Teacher-grafted engrams are a separate, **hypothesis-driven** arm: offline teacher hidden-state prototypes keyed by n-gram, projection into student's memory width, trainable fusion gate. Do not claim it is proven on our tiny N64 recurrent architecture. Prefer frozen teacher table + trained projection initially; optionally fine-tune only frequently accessed rows later. Teacher access and data provenance must be recorded; no need to run teacher alongside CUDA training.
+3. Quantization and physical access matter: compare FP16 training table -> INT8 and INT4 post-training export, then quantization-aware fine-tune only if quality regresses. Penalize deployed table bytes, active-row occupancy, random fetch count, and physical miss latency. For now avoid mandatory per-token microSD random I/O; stage hot rows in SC64 SDRAM and prefetch.
+
+## Concrete matched WRX80 pilot after queue admission
+- P0 read-only: inspect actual L110/L150 configs, data split, tokenizer, training scripts, queue status, checkpoint hashes, active GPU/VRAM, and free E:; do not assume specific script names or model widths. Extract reproducible L110-vs-baseline metrics and per-task generations before selecting arms.
+- A: exact current Engram v2 checkpoint continuation/control, unchanged tokenizer/data/optimizer.
+- B: same architecture and training-token budget, sparse-row learning-rate sweep (1x vs 3x vs 5x), zero embedding weight decay; monitor per-row updates and collisions. Change ONE variable per run.
+- C: teacher-grafted frozen table (same 2/3-gram keys, equal **deployed bytes** and active lookup count); use offline teacher hidden-state aggregation from the identical permitted training split, train projection+gate. If teacher features unavailable, skip rather than synthesize results.
+- D: optional hybrid only if C beats B: initialized teacher vectors plus trainable frequent-row residuals. Do not expand the matrix prematurely.
+- Suggested cheap smoke gate: 2k optimizer steps or <=10M tokens per arm (whichever smaller); then 50-100M token matched pilot only for survivors, subject to measured WRX80 throughput, free VRAM and existing queue. These are **proposed** budgets, not validated runtimes. Fix seed and evaluate a second seed for finalists.
+- Metrics: independent held-out NLL/perplexity; real 48x128 generations read before metrics; factual multiple-choice vs chance, unseen names, memorization vs generalization, knowledge QA, ablation with table disabled/shuffled, hit-rate, table entropy, gate activations, INT8/INT4 degradation, exported size, physical 128-context tokens/s. Track equal student active MACs, train tokens, and deployed bytes; report extra offline teacher cost separately.
+- Acceptance to promote: statistically meaningful held-out NLL and factual gains over matched Engram v2 control, no unacceptable generation regressions, <=8 MiB RDRAM, SC64 ROM <=64 MiB, sustained >=1.5 tok/s physical at 128 context (stretch 2), and verified bit-exact host/console output. Reject if gains disappear when independently evaluated or depend on slow random microSD reads.
+
+## Coordinator handoff / action
+At next authorized coordinator resume: incorporate this note into the architecture decision ledger, delegate read-only WRX80 queue/config audit to inexpensive worker, and only enqueue a small pilot after existing English long CUDA queue admission rules permit. Keep owner hold on teacher-corpus/GLM work; teacher-grafting pilot requires explicit reconciliation with that hold. Favor simplicity and reuse of L110 code. Do not add new daemons, schedulers, formal approval gates, or parallel heavyweight inference. Do not touch N64 console or unrelated dirty working tree for this note.
