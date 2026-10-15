@@ -25,12 +25,12 @@ See `docs/USER_REQUIREMENTS.md` for authoritative User and Owner Requirements (1
 
 Before taking an unassigned task, read [`docs/PORTFOLIO_LANES.md`](docs/PORTFOLIO_LANES.md) and choose one primary lane for the working session:
 
-- **H — Hardware & Execution**
-- **C — Co-design & Validation**
-- **M — Models & Quality**
-- **X — Agent & Project Systems**
+- **H — Hardware & Execution** (Physical N64 console, SummerCart64, RSP microcode, kernels)
+- **C — Co-design & Validation** (Simulator fidelity, telemetry binding, held-out validation)
+- **M — Models & Quality** (Model geometry, tokenizer, WRX80 training, evaluations)
+- **X — Agent & Project Systems** (Routing, handoffs, contract tests, CI, documentation)
 
-The portfolio lane is a coarse ownership/routing choice; the Uxx work units in `docs/CODESIGN_EXECUTION_CURSOR.md` remain the dependency and serialization authority. Report the chosen lane in the first user-visible work update and avoid opportunistic lane-hopping unless a small cross-lane edit is required to finish the current increment.
+The portfolio lane is a coarse ownership/routing choice. For active steering, active owners, live GPU queues, and recent hardware progress, consult the authoritative live cursor in [`docs/research_notes/2026-10-13_principal_architect_cursor.md`](docs/research_notes/2026-10-13_principal_architect_cursor.md) and [`docs/research_notes/ULTRA_DECISION_LEDGER.md`](docs/research_notes/ULTRA_DECISION_LEDGER.md) alongside the foundational dependency graph in `docs/CODESIGN_EXECUTION_CURSOR.md`. Always check active ownership boundaries before touching shared resources: physical console access requires the SC64 lock, and WRX80 training requires queue admission and respecting the 20 GiB E: reserve floor.
 
 Falcon-H1-90M historical work and optimization ideas are retained as reference evidence. Do not interpret old Falcon handoffs or the former ~1.0 s/token Falcon target as the current project objective.
 
@@ -50,6 +50,13 @@ Use verification appropriate to the files and subsystem changed. Run the narrowe
 The historical Falcon exact-output / exact-pack checks are **deprecated as repository-wide gates**. They remain available under `scripts/ci/` only for explicitly requested Falcon regression work. New model architectures, quantization contracts, layouts, kernels, and training experiments are allowed to differ intentionally from Falcon and must be judged by their own numerical contract, model-quality evaluations, and physical-performance evidence.
 
 Do not require byte-identical or token-identical Falcon output before committing unrelated telemetry, simulator, architecture, training, or shared-kernel work. If a task explicitly intends to preserve Falcon behavior, run the Falcon regression utility as an additional task-local check and report that scope clearly.
+
+## SC64 hardware locking & reliable software reset protocol
+
+Shared physical N64 hardware operations (SummerCart64 over USB/FTDI) MUST adhere to [`docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`](docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md):
+1. **Unified Session Manager (`scripts/sc64_lock.py`):** Wrap all console operations in `with sc64_session(...):`. This acquires the shared lock with bounded queueing (`wait_timeout`), verifies serial port accessibility and cart responsiveness, enforces a watchdog `hold_timeout`, and guarantees an AUX reboot on exit, exception, or signal so no benchmark ROM remains staged in Cartridge SDRAM.
+2. **Guest Crash Resiliency (`benchmarks/n64/crash_recovery.c`):** Every benchmark ROM entrypoint (`main()`) must invoke `t64_crash_recovery_install();` as its very first executable line and link `crash_recovery.o` + `sc64aux.o`. If an unhandled CPU exception occurs, the handler logs diagnostic output over USB, enters a bounded 8-second AUX polling window, and automatically executes `sc64aux_reboot()`, preventing the console from ever deadlocking on an unserviced crash loop.
+3. **Console Reset Utility (`scripts/sc64_console_reset.py`):** When recovering a console or verifying responsiveness, use `python3 scripts/sc64_console_reset.py` to acquire the lock, issue an AUX reboot, verify cart recovery, and exit cleanly without physical button presses.
 
 ## Private asset storage after Git history rewrite
 

@@ -1,10 +1,10 @@
 # Tensor64 portfolio lanes
 
-**Status:** active agent-routing layer
-**Updated:** 2026-10-06
-**Read with:** `AGENTS.md`, `docs/CURRENT_PROGRAM_STATUS.md`, and `docs/CODESIGN_EXECUTION_CURSOR.md`
+**Status:** active agent-routing layer  
+**Updated:** 2026-10-15  
+**Read with:** `AGENTS.md`, `docs/CURRENT_PROGRAM_STATUS.md`, `docs/CODESIGN_EXECUTION_CURSOR.md`, and the live steering cursor [`docs/research_notes/2026-10-13_principal_architect_cursor.md`](research_notes/2026-10-13_principal_architect_cursor.md) alongside [`docs/research_notes/ULTRA_DECISION_LEDGER.md`](research_notes/ULTRA_DECISION_LEDGER.md).
 
-Tensor64 now has enough independent work that agents should not all chase the same locally convenient next task. This document is the coarse portfolio view above the detailed Uxx execution graph.
+Tensor64 now has enough independent work that agents should not all chase the same locally convenient next task. This document is the coarse portfolio view above the detailed Uxx execution graph and active owner table.
 
 A **lane is an ownership/routing choice, not a replacement for dependencies**. Each agent should pick one primary lane for a working session, then take the highest-value ready work unit inside that lane without violating the detailed cursor, console serialization, evidence rules, or another agent's tracked work.
 
