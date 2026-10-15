@@ -29,6 +29,8 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 - SOL4_DONE 2026-10-14T23:40:41Z a985ca1084f970ac741bbfe09764a2e5a10fc044 451.68 ms/token
 - SOL3_DONE 2026-10-14T23:43:46Z 1a7526b53a3923a17b7c0180ac42d664b198daf9
 
+- 2026-10-15 00:2xZ: SOL3_DONE + SOL4_DONE integrated (kernel lib: 547.7→451.7 ms/token, 2.21 tok/s, bit-exact; GEMV still ~97 MMAC/s). knowledge_v1 built (simplewiki 57M + facts 138M tokens; 4cc commits); **L210b_lead_5b_knowledge** queued after L200 (mix 0.70/0.08/0.06/0.16). TODO before queue end: add a runner `--skip` sidecar and skip stale `L210_lead_5b_knowledge` (+evals) — superseded by L210b. SOL5 + Gemini Engram-integration handoffs given to owner.
+
 ## On resume
 0e. If a `SOL4_DONE` line exists: read `2026-10-14_kernel_library_and_optimization_v1.md` summary; update ms/token + per-stage table in thinking_v2; feed new kernel telemetry to the simulator recalibration.
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
