@@ -153,7 +153,9 @@ SG_Lut_Normalize:
     b SG_Lut_Normalize
     nop
 SG_Lut_High_Check:
-    slti t2, t7, 32768
+    # SLTI sign-extends its immediate: literal 32768 would mean -32768.
+    li t2, 32768
+    sltu t2, t7, t2
     bnez t2, SG_Lut_Ready
     nop
     srl t7, t7, 1
@@ -182,7 +184,8 @@ SG_Positive_Normalize:
     b SG_Positive_Normalize
     nop
 SG_Positive_High_Check:
-    slti t2, t7, 32768
+    li t2, 32768
+    sltu t2, t7, t2
     bnez t2, SG_Store_Sigmoid
     nop
     srl t7, t7, 1

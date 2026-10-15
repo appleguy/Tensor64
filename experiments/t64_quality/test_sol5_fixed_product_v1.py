@@ -1,5 +1,7 @@
 """Independent scalar floor contract vs SOL5's unsigned-low 48-bit product."""
 import random
+import re
+from pathlib import Path
 import unittest
 
 def split_product(d,s):
@@ -25,6 +27,18 @@ def split_scale_accumulator(d,s):
     return acc-(1<<48) if acc&(1<<47) else acc
 
 class FixedProduct(unittest.TestCase):
+    def test_rsp_compare_literals_fit_signed_immediate(self):
+        # Both SLTI variants sign-extend their 16-bit immediate. An intended
+        # positive threshold of 32768 must be materialized in a register.
+        root=Path(__file__).resolve().parents[2]
+        pattern=re.compile(r'^\s*sltiu?\s+[^,]+,\s*[^,]+,\s*(-?(?:0x[0-9a-f]+|[0-9]+))\b',re.I)
+        for source in (root/'benchmarks/n64').glob('sol5_*/rsp*.S'):
+            for lineno,line in enumerate(source.read_text().splitlines(),1):
+                match=pattern.match(line)
+                if match:
+                    value=int(match.group(1),0)
+                    self.assertTrue(-32768<=value<=32767,f'{source.name}:{lineno}: signed immediate {value}')
+
     def test_norm_28_bit_restoring_division(self):
         # Model 32-bit scalar shifts and one consumed source bit per cycle.
         # Checking both quotient and remainder matters for the later RNE tie.

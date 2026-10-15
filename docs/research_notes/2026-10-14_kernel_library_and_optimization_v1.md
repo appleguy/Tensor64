@@ -41,13 +41,18 @@ All runs executed on real N64 hardware with Expansion Pak (8 MiB RDRAM, nominal 
 
 ## SOL5 full-context extension — 2026-10-15
 
-These MEASURED-PHYS rows use five full-128-context prompts with one decoded token each. They are separate from the short-context table above; full token/logit CRC parity is preserved. Detailed evidence, accounting review, bounded-contract prototypes and continuation state: `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md`.
+These MEASURED-PHYS rows use five full-128-context prompts with one decoded token each. They are separate from the short-context table above; each row preserves its declared CPU-oracle token/logit CRC contract. Fixed-point rows use a bounded changed contract, rather than the original SOL4 arithmetic. Detailed evidence, accounting review, bounded-contract prototypes and continuation state: `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md`.
 
 | Run | ms/token | tok/s | Body GEMV MMAC/s | Head MMAC/s | RDRAM high-water bytes | Status |
 |---|---:|---:|---:|---:|---:|---|
 | SOL4 opt6 full128 control | 490.144 | 2.040 | 97.398 | 96.935 | 6,369,328 | accepted bit-exact |
 | SOL5 exact pipeline | 460.673 | 2.171 | 107.823 | 107.192 | 6,369,472 | accepted bit-exact |
 | SOL5 pipeline + layer batching | 464.075 | 2.155 | 107.744 | 107.148 | 6,388,224 | accepted bit-exact |
+| SOL5 visible batching control | 464.175 | 2.154 | — | — | 6,513,536 | original contract, exact |
+| SOL5 visible fixed softmax | 580.053 | 1.724 | — | — | 6,536,704 | changed contract, exact; slower |
+| SOL5 next-ACT DMA prefetch | 470.918 | 2.124 | — | — | 6,516,640 | original contract, exact; slower |
+| SOL5 combined bounded activation kernels | 740.227 | 1.351 | 108.376 | 107.957 | 6,698,896 | changed contract, exact; slower |
+| SOL5 combined + exact reciprocal norm | 659.159 | 1.517 | 108.369 | 107.881 | 6,699,088 | same changed contract, exact; slower than default |
 
 The accepted pipeline is promoted into `benchmarks/n64/kernels/rsp_scaled_i4.S`; executable RSP code matches the physical artifact. Command ABI and the CPU reference contract are unchanged; command 1 now supports up to 4096 columns. Batching remains optional because it regresses total time. Fixed-point activation/softmax contracts and additional prefetch schedules remain experimental until their own physical gates pass. New owner-requested video/heartbeat builds form a separate measurement condition.
 

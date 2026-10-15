@@ -56,7 +56,7 @@ make native
 ```
 
 `make native` uses `~/.local/share/n64-toolchain` by default and creates a
-build-only ROM. The compiled RSP image has 2,552 bytes of IMEM text and 2,768
+build-only ROM. The corrected base RSP image has 2,560 bytes of IMEM text and 2,768
 bytes of DMEM data+BSS (668 bytes of data and 2,100 bytes of BSS); the linked
 data includes the RSPQ shared DMEM structures from `rsp_queue.inc`. Both stay
 below the 4 KiB RSP limit. The ROM is not evidence of RSP runtime parity or a
@@ -68,3 +68,12 @@ add/clamp semantics (printed p. 67), and the RSPQ/SP-DMA interface in the pinned
 libdragon `rsp_queue.inc` and `rsp_dma.inc` supplied by the native toolchain.
 Corpus provenance and the guide's edition/rights notes are in
 `/Volumes/NVM/n64-research/n64-reference/manuals/sgi/RSP_PROGRAMMERS_GUIDE_SOURCE_NOTES.md`.
+
+The experimental rsp_sol5_normq_recip.S preserves the integer contract while
+replacing each element's restoring division with a shared exact reciprocal,
+vector products, one quotient correction and the original ties-to-even round.
+HOST-CHECK: host_quant_reciprocal_test.c exhaustively checks 536,887,295 pairs
+with 0 <= numerator magnitude <= maximum <= 32767, including maximum one.
+Build its host test with clang -std=c17 -O2. Select the overlay with the SOL5
+builder's --fixed-norm --norm-overlay options. Native compilation and the host
+proof do not establish physical parity or a speedup; those gates are pending.
