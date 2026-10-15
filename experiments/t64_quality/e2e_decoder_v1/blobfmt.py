@@ -13,17 +13,27 @@ import struct
 import numpy as np
 
 MAGIC = b"T64E2E01"
+MAGIC_V1 = b"T64E2E01"
+MAGIC_V2 = b"T64E2E02"
 # Shape knobs for config-only retargeting (must match -DE_F_CFG / -DE_LOOPS_CFG of the ROM build).
 F = int(os.environ.get("T64_E2E_F", "1024")); LOOPS = int(os.environ.get("T64_E2E_LOOPS", "4"))
 D, NH, NKV, HD, CTX, VOCAB, LAYERS = 512, 8, 2, 64, 128, 8192, 3
+HEAD_RANK = 128
 assert F % 64 == 0 and F % 8 == 0 and LOOPS >= 1
 STEPS = LAYERS * LOOPS
 MATS = ("wq", "wk", "wv", "wo", "wg", "wu", "wd")
 MAT_SHAPE = {"wq": (512, 512), "wk": (128, 512), "wv": (128, 512), "wo": (512, 512),
              "wg": (F, 512), "wu": (F, 512), "wd": (512, F)}
-ENTRY_NAMES = ([f"L{l}.{m}.{part}" for l in range(LAYERS) for m in MATS for part in ("codes", "scales")]
-               + ["emb.codes", "emb.scales", "attn_norm", "ffn_norm", "final_norm", "step_embed",
-                  "rope_cos", "rope_sin"])
+ENTRY_NAMES_V1 = ([f"L{l}.{m}.{part}" for l in range(LAYERS) for m in MATS for part in ("codes", "scales")]
+                  + ["emb.codes", "emb.scales", "attn_norm", "ffn_norm", "final_norm", "step_embed",
+                     "rope_cos", "rope_sin"])
+ENTRY_NAMES = ENTRY_NAMES_V1
+
+ENTRY_NAMES_V2 = ([f"L{l}.{m}.{part}" for l in range(LAYERS) for m in MATS for part in ("codes", "scales")]
+                  + ["emb.codes", "emb.scales", "head_a.codes", "head_a.scales", "head_b.codes", "head_b.scales",
+                     "engram_k_proj.codes", "engram_k_proj.scales", "engram_v_proj.codes", "engram_v_proj.scales",
+                     "attn_norm", "ffn_norm", "final_norm", "step_embed", "rope_cos", "rope_sin",
+                     "engram_h_norm", "engram_k_norm"])
 HEADER_BYTES = 1024
 
 
@@ -61,13 +71,18 @@ def unpack_tiles(code_blob: bytes, scale_blob: bytes, rows: int, cols: int):
 
 
 def parse_blob(blob: bytes):
-    if blob[:8] != MAGIC:
-        raise ValueError("bad magic")
+    magic = blob[:8]
+    if magic == MAGIC_V1:
+        names = ENTRY_NAMES_V1
+    elif magic == MAGIC_V2:
+        names = ENTRY_NAMES_V2
+    else:
+        raise ValueError(f"bad magic: {magic}")
     n, _ = struct.unpack(">II", blob[8:16])
-    if n != len(ENTRY_NAMES):
-        raise ValueError("entry count mismatch")
+    if n != len(names):
+        raise ValueError(f"entry count mismatch: {n} != {len(names)}")
     out = {}
-    for i, name in enumerate(ENTRY_NAMES):
+    for i, name in enumerate(names):
         off, size = struct.unpack(">II", blob[16 + 8 * i:24 + 8 * i])
         out[name] = (off, size)
     return out

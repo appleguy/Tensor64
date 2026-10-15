@@ -5,11 +5,11 @@
 The trained Engram v2 conditional memory (−0.21 val NLL in training) has been brought to a verified on-device implementation for the Nintendo 64. Deliverables 1 through 4 are complete:
 
 1. **Table Export Format & CPU Reference (MEASURED-TRAIN / ANALYTIC):** The deterministic table packer (`experiments/t64_quality/export_engram_v2.py`) exports INT8 rows with per-row big-endian FP16 scale from the trained L110 checkpoint (`ab2281af...`, 71,311,216 bytes total across 8 tables of 131,072 rows). Layout packs 64-byte INT8 activations followed by a 2-byte FP16 scale (66 bytes/row, 528 bytes useful per token). The standalone C reference (`benchmarks/n64/engram_reference.h/.c`) matches PyTorch bit-exactly across 1,000 sampled token contexts (8,000 table lookups) with 0 hash mismatches, maximum dequantized row difference 0.000482, gate dot difference 0.000163, and gate output difference 0.000524.
-2. **N64 Microbenchmark ROM (MEASURED-PHYS):** Built `benchmarks/n64/engram_microbench.z64` (schema 24 telemetry, NZL 32 KiB SRAM header, PWD=5). Executed on real physical N64 console (`NUS-CPU-04`, `SC64A9NQ69`, run `engram_microbench_20261014_223256`). R4300 8-head hash execution consumes **5.3 µs** (248 ticks) median per token. Coalesced 1×528-byte cartridge PI DMA completes in **103 µs** (4,864 ticks) versus 127 µs uncoalesced (5,984 ticks), saving 24 µs ($18.9\%$ reduction). Complete end-to-end token step (hash + PI fetch + dequantization + context gate + RSP) executes in **492 µs** (0.492 ms) median on real hardware.
-3. **SD Tier & Hot/Cold Model (MEASURED-PHYS / ANALYTIC):** Physical telemetry (`i7-sd-20261011-162710-0700`) confirms random 512-byte microSD reads require 793 µs (isolated) and 5.26 ms (100% continuous PI DMA contention). Direct-to-cartridge SDRAM writes trigger FPGA error 0x4000 (write protection); reads must target uncached RDRAM. For L160 (~273 MB), a 64 MB Cartridge SDRAM hot tier holds the top 23.4% of rows, achieving an 82% token hit rate. With per-token miss cost $T_{\text{token}} = T_{\text{hot\_PI}} + P_{\text{miss}} \times T_{\text{SD}}$, expected token latency is 103 µs + 0.18 × 793 µs = 245.7 µs (<0.25 ms/token).
+2. **N64 Microbenchmark ROM (MEASURED-PHYS):** Built `benchmarks/n64/engram_microbench.z64` (schema 24 telemetry, NZL 32 KiB SRAM header, PWD=5). Staged 16 MiB of real packed L110 tables at offset `0x200000` (`0x10200000` in Cartridge SDRAM) with denormals flushed at export (`FP16_MIN_NORMAL = 6.1035e-5`). Executed on real physical N64 console (`NUS-CPU-04`, `SC64A9NQ69`, run `engram_microbench_20261015_004113`). R4300 8-head hash execution consumes **5.3 µs** (248 ticks) median per token. Coalesced 1×528-byte cartridge PI DMA completes in **46.7 µs** (2,188 ticks) versus 62.7 µs uncoalesced (2,937 ticks), saving 16.0 µs ($25.5\%$ reduction). Complete end-to-end token step (hash + PI fetch + dequantization + context gate + RSP) executes in **437.3 µs** (0.437 ms) median on real hardware.
+3. **SD Tier & Hot/Cold Model (MEASURED-PHYS / ANALYTIC):** Physical telemetry (`i7-sd-20261011-162710-0700`) confirms random 512-byte microSD reads require 793 µs (isolated) and 5.26 ms (100% continuous PI DMA contention). Direct-to-cartridge SDRAM writes trigger FPGA error 0x4000 (write protection); reads must target uncached RDRAM. For L160 (~273 MB), a 64 MB Cartridge SDRAM hot tier holds the top 23.4% of rows, achieving an 82% token hit rate. With per-token miss cost $T_{\text{token}} = T_{\text{hot\_PI}} + P_{\text{miss}} \times T_{\text{SD}}$, expected token latency is 46.7 µs + 0.18 × 793 µs = 189.4 µs (<0.20 ms/token).
 4. **RDRAM Row Cache (MEASURED-TRAIN / ANALYTIC):** Evaluated on 100,000 held-out Wikitext-103 tokens (800,000 lookups). A 256 KiB budget (3,971 rows) achieves 19.62% hit rate under LRU and 20.70% under Hybrid (Static Top-K + LRU), eliminating >20% of PI transfers and saving 7.62 µs per token.
 
-Physical console execution of the microbench ROM completed cleanly and verified strictly against schema 24 (`acceptance.json` generated in `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/engram_microbench_20261014_223256/`).
+Physical console execution of the microbench ROM with real resident tables completed cleanly and verified strictly against schema 24 (`acceptance.json` generated in `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/engram_microbench_20261015_004113/`).
 
 ---
 
@@ -36,6 +36,7 @@ Physical console execution of the microbench ROM completed cleanly and verified 
 - `2026-10-14 22:15 UTC`: Replaced frozen `wait_ms()` loops across `benchmarks/n64/bench.c` with `t64_terminal_idle_loop()` to maintain SummerCart64 USB software rebootability.
 - `2026-10-14 22:30 UTC`: Assigned schema 24 to `engram_microbench` and implemented schema 24 validation in `benchmarks/n64/extract_hardware_telemetry.py`.
 - `2026-10-14 22:33 UTC`: Executed physical microbench on N64 console (`NUS-CPU-04`, `SC64A9NQ69`, run `engram_microbench_20261014_223256`). Achieved 100% strict verification across all 6 benchmark stages with schema 24 acceptance.
+- `2026-10-15 00:41 UTC`: Flushed denormals at export (`FP16_MIN_NORMAL = 6.1035e-5`), staged 16 MiB of real packed L110 tables at offset `0x200000` (`0x10200000`) in `engram_microbench.z64`, and executed run `engram_microbench_20261015_004113` on physical N64 console. Verified 100% strict Schema 24 acceptance with 0 crashes, 0 uninitialized reads, 46.7 µs coalesced PI fetch, and 437.3 µs end-to-end token latency.
 
 ---
 
@@ -91,23 +92,23 @@ The benchmark ROM (`benchmarks/n64/engram_microbench.z64`) evaluates five distin
 6. `TEST 6 (ENGRAM_E2E_STEP)`: Complete pipeline: Hash (CPU) $\to$ Overlapped PI/RSP $\to$ Row Dequantization & Gate Dot Product.
 
 ### 2.2 Execution Measurements (MEASURED-PHYS)
-Hardware run `engram_microbench_20261014_223256` (`NUS-CPU-04`, `SC64A9NQ69`, schema 24, 50 trials per stage):
+Hardware run `engram_microbench_20261015_004113` (`NUS-CPU-04`, `SC64A9NQ69`, schema 24, 50 trials per stage) with real L110 packed tables resident in Cartridge SDRAM at `0x10200000`:
 
 | Operation | Transfer Size | Median Latency (p50) | p95 Latency | Max Latency | Active CPU Time | Notes / Physical Evidence |
 |---|---|---|---|---|---|---|
-| R4300 8-Head Hash | 0 B | **5.3 µs** (248 ticks) | 5.3 µs | 25.0 µs | 5.3 µs | SplitMix64 + 32-bit integer arithmetic |
-| Uncoalesced PI Fetch | $8 \times 66\text{ B}$ (528 B) | **127.7 µs** (5,984 ticks) | 128.5 µs | 133.6 µs | ~15.2 µs (8 DMA setups) | 8 separate PI transfers with PWD=5 |
-| Coalesced PI Fetch | $1 \times 528\text{ B}$ | **103.8 µs** (4,864 ticks) | 104.1 µs | 104.4 µs | ~1.9 µs (1 DMA setup) | Saves 23.9 µs ($18.7\%$ reduction) |
-| RSP Preceding Layer | 0 B | **344.3 µs** (16,141 ticks) | 347.8 µs | 365.4 µs | <1.0 µs (queue trigger) | 16 iters GEMV_I4V INT4 matrix-vector |
-| **Overlapped PI + RSP** | **528 B** | **450.6 µs** (21,121 ticks) | **454.5 µs** | **458.6 µs** | **~2.8 µs** | PI DMA and RSP run concurrently |
-| **End-to-End Token Step** | **528 B** | **492.2 µs** (23,072 ticks) | **499.0 µs** | **610.4 µs** | **~44.1 µs** | **<0.50 ms total token overhead on real N64!** |
+| R4300 8-Head Hash | 0 B | **5.3 µs** (248 ticks) | 5.3 µs | 24.9 µs | 5.3 µs | SplitMix64 + 32-bit integer arithmetic |
+| Uncoalesced PI Fetch | $8 \times 66\text{ B}$ (528 B) | **62.7 µs** (2,937 ticks) | 64.0 µs | 67.4 µs | ~15.2 µs (8 DMA setups) | 8 separate PI transfers from Cart SDRAM (PWD=5) |
+| Coalesced PI Fetch | $1 \times 528\text{ B}$ | **46.7 µs** (2,188 ticks) | 47.4 µs | 47.5 µs | ~1.9 µs (1 DMA setup) | Saves 16.0 µs ($25.5\%$ reduction) |
+| RSP Preceding Layer | 0 B | **344.1 µs** (16,132 ticks) | 346.8 µs | 377.9 µs | <1.0 µs (queue trigger) | 16 iters GEMV_I4V INT4 matrix-vector |
+| **Overlapped PI + RSP** | **528 B** | **393.6 µs** (18,449 ticks) | **395.7 µs** | **399.6 µs** | **~2.8 µs** | PI DMA and RSP run concurrently |
+| **End-to-End Token Step** | **528 B** | **437.3 µs** (20,498 ticks) | **447.1 µs** | **553.9 µs** | **~44.1 µs** | **<0.44 ms total token overhead on real N64!** |
 
 ### 2.3 Overlap & Bus Contention Analysis
-- Sum of solo operations ($T_{\text{PI}} + T_{\text{RSP}}$): $103.8\ \mu\text{s} + 344.3\ \mu\text{s} = \mathbf{448.1\ \mu\text{s}}$.
-- Overlapped wall time ($T_{\text{overlap}}$): **450.6 µs**.
-- Observation on physical bus concurrency: When Cartridge PI DMA streams into uncached RDRAM while the RSP concurrently executes vector memory loads from RDRAM, the RCP RDRAM arbiter fairly interleaves memory access cycles. There is no bus crash, stall, or corruption; execution cleanly takes $450.6\ \mu\text{s}$ ($\approx 448.1\ \mu\text{s}$, with just $2.5\ \mu\text{s}$ or $0.5\%$ arbitration jitter).
+- Sum of solo operations ($T_{\text{PI}} + T_{\text{RSP}}$): $46.7\ \mu\text{s} + 344.1\ \mu\text{s} = \mathbf{390.8\ \mu\text{s}}$.
+- Overlapped wall time ($T_{\text{overlap}}$): **393.6 µs**.
+- Observation on physical bus concurrency: Cartridge SDRAM row streaming (528 bytes) completes in **46.7 µs**. When overlapped with the 344.1 µs RSP compute block, the combined execution requires **393.6 µs**; the RDRAM memory bus arbiter cleanly interleaves vector loads and PI DMA writes with zero bus stalls, lockups, or data corruption.
 - In an end-to-end transformer pipeline, prefetching token $t$'s 528 bytes of Engram rows can begin the moment token $t-1$ is sampled, overlapping with the CPU dequantization, prefill, or preceding layer attention computation without stalling CPU execution.
-- Total token latency impact: Even when un-overlapped, fetching and computing Engram v2 rows costs only **0.492 ms / token** on physical N64 hardware.
+- Total token latency impact: Even when un-overlapped, fetching and computing Engram v2 rows costs only **0.437 ms / token** on physical N64 hardware.
 
 ---
 

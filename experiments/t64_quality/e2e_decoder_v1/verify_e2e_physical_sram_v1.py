@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.verify_grouped_stream_physical import attributes, read_crc_checked_payload  # noqa: E402
 
 HZ = 46_875_000
-STAGES = ["embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore", "aquant", "akey", "asoft", "aval", "afin", "act", "head", "argmax"]
+STAGES = ["embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore", "aquant", "akey", "asoft", "aval", "afin", "act", "head", "argmax", "engram"]
 
 
 def sha(p: Path) -> str: return hashlib.sha256(p.read_bytes()).hexdigest()

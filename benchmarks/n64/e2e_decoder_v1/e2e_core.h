@@ -22,17 +22,23 @@ enum { M_WQ, M_WK, M_WV, M_WO, M_WG, M_WU, M_WD };
 
 typedef struct { unsigned rows, cols; const uint8_t *codes, *scales; } e_mat;
 typedef struct {
+    bool is_v2;
     e_mat w[E_LAYERS][E_NMAT];
     e_mat emb;
+    e_mat head_a, head_b;
+    e_mat engram_k_proj, engram_v_proj;
     float attn_norm[E_LAYERS][E_D], ffn_norm[E_LAYERS][E_D], final_norm[E_D], step_embed[E_STEPS][E_D];
     float rope_cos[E_CTX][32], rope_sin[E_CTX][32];
+    float engram_h_norm[E_D], engram_k_norm[E_D];
+    const uint8_t *engram_tables[8];
+    uint32_t engram_cart_addr[8];
 } e_model;
 
 typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[E_MAXCOLS / 64]; float scale; } e_quant;
 
 /* Profiling stages (ticks accumulated by e_step when clock != NULL). */
 enum { S_EMBED, S_NORM, S_QUANT, S_GEMV, S_EPI, S_ROPE, S_KVSTORE, S_AQUANT, S_AKEY, S_ASOFT, S_AVAL, S_AFIN,
-       S_ACT, S_HEAD, S_ARGMAX, S_NSTAGE };
+       S_ACT, S_HEAD, S_ARGMAX, S_ENGRAM, S_NSTAGE };
 extern const char *const e_stage_names[S_NSTAGE];
 
 typedef struct e_backend {
@@ -45,6 +51,8 @@ typedef struct e_backend {
     bool (*value_dots)(void *ctx, unsigned layer, const int16_t *wcodes, int32_t *dots);
     /* Called after the CPU wrote RSP-visible memory (cache writeback on N64; NULL on host). */
     void (*sync_out)(void *ctx, const void *ptr, size_t bytes);
+    /* Optional DMA read from cartridge for Engram rows: NULL on host */
+    void (*cart_read)(void *ctx, void *dst, uint32_t cart_addr, size_t bytes);
 } e_backend;
 
 typedef struct {
@@ -62,13 +70,25 @@ typedef struct {
     unsigned pos;
     uint32_t (*clock)(void);
     uint64_t ticks[S_NSTAGE]; /* accumulated wrap-safe deltas of the 32-bit clock */
+    /* V2 Engram and factorized head state */
+    uint32_t tokens[E_CTX];
+    bool engram_prefetched;
+    uint8_t engram_prefetch_buf[8 * 80] __attribute__((aligned(16)));
+    float engram_mem[E_D] __attribute__((aligned(16)));
+    float engram_k[E_D] __attribute__((aligned(16)));
+    float engram_v[E_D] __attribute__((aligned(16)));
+    float h_mid[128] __attribute__((aligned(16)));
+    int32_t q6_mid[128] __attribute__((aligned(16)));
 } e_state;
 
 bool e_model_load(e_model *m, const uint8_t *blob, size_t len);
+void e_model_set_engram_tables(e_model *m, const uint8_t *blob, uint32_t cart_base);
 void e_state_reset(e_state *s);
 int e_code(const e_mat *m, unsigned r, unsigned c);
 unsigned e_scale_q15(const e_mat *m, unsigned r, unsigned g);
 extern const e_backend e_cpu_backend;
+/* Issue asynchronous prefetch of Engram rows for next_token. Overlaps compute until next e_step. */
+void e_engram_prefetch(const e_model *m, e_state *s, unsigned next_token, const e_backend *be);
 /* Returns argmax token (>=0) when want_logits, 0 when not, -1 on numeric/range error. */
 int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bool want_logits);
 uint32_t e_crc32_be_floats(const float *x, unsigned n);

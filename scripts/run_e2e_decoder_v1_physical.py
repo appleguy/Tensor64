@@ -87,6 +87,7 @@ def main():
     p.add_argument('--capture-staged',action='store_true',help='listen after a physical console Reset; do not upload or send AUX')
     p.add_argument('--staged-upload-receipt',type=Path)
     p.add_argument('--cancel-file',type=Path,help='operator-wait cancellation sentinel; never resets console')
+    p.add_argument('--wait-lock',type=float,default=0,help='seconds to wait for lock if held')
     a=p.parse_args()
     if not 0<a.timeout<=1800:raise SystemExit('timeout must be positive and bounded')
     live.guard()
@@ -97,7 +98,17 @@ def main():
     import hashlib
     if hashlib.sha256(rom.read_bytes()).hexdigest()!=rom_sha:raise SystemExit('ROM SHA mismatch')
     if out.exists():raise SystemExit('Evidence directory is create-only')
-    lock=acquire_sc64_lock('e2e-decoder-v1 upload/run/capture')
+    if a.wait_lock>0:
+        t0=time.monotonic()
+        while True:
+            try:
+                lock=acquire_sc64_lock('e2e-decoder-v1 upload/run/capture')
+                break
+            except Exception:
+                if time.monotonic()-t0>a.wait_lock:raise
+                time.sleep(1.0)
+    else:
+        lock=acquire_sc64_lock('e2e-decoder-v1 upload/run/capture')
     proc=None
     try:
         out.mkdir(parents=True,exist_ok=False)

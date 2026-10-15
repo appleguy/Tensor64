@@ -90,9 +90,10 @@ class Mat:
 
 
 class Model:
-    def __init__(self, blob_path: Path):
+    def __init__(self, blob_path: Path, tables_path: Path | None = None):
         blob = Path(blob_path).read_bytes()
         self.blob_sha256 = hashlib.sha256(blob).hexdigest()
+        self.is_v2 = blob[:8] == B.MAGIC_V2
         t = B.parse_blob(blob)
         sec = lambda n: blob[t[n][0]:t[n][0] + t[n][1]]
         self.w = [{m: Mat(sec(f"L{l}.{m}.codes"), sec(f"L{l}.{m}.scales"), *B.MAT_SHAPE[m]) for m in B.MATS}
@@ -102,6 +103,22 @@ class Model:
         self.attn_norm = fl("attn_norm", (3, 512)); self.ffn_norm = fl("ffn_norm", (3, 512))
         self.final_norm = fl("final_norm", (512,)); self.step_embed = fl("step_embed", (B.STEPS, 512))
         self.rope_cos = fl("rope_cos", (CTX, 32)); self.rope_sin = fl("rope_sin", (CTX, 32))
+        if self.is_v2:
+            self.head_a = Mat(sec("head_a.codes"), sec("head_a.scales"), 128, 512)
+            self.head_b = Mat(sec("head_b.codes"), sec("head_b.scales"), 8192, 128)
+            self.engram_k_proj = Mat(sec("engram_k_proj.codes"), sec("engram_k_proj.scales"), 512, 512)
+            self.engram_v_proj = Mat(sec("engram_v_proj.codes"), sec("engram_v_proj.scales"), 512, 512)
+            self.engram_h_norm = fl("engram_h_norm", (512,))
+            self.engram_k_norm = fl("engram_k_norm", (512,))
+            tp = Path(tables_path) if tables_path else Path("/Volumes/NVM/Tensor64-Private/working/t64q1/engram_tables_l110.bin")
+            t_data = tp.read_bytes()
+            t_rows = [98317] * 4 + [163841] * 4
+            self.engram_tables = []
+            off = 256
+            for r in t_rows:
+                size = r * 66
+                self.engram_tables.append(np.frombuffer(t_data[off:off + size], dtype=np.uint8).reshape(r, 66))
+                off += size
 
 
 def rope(x, heads, cos, sin):
@@ -124,6 +141,7 @@ class Decoder:
 
     def reset(self):
         self.pos = 0
+        self.tokens = []
         self.kc = np.zeros((3, 2, CTX, 64), np.int8); self.vc = np.zeros((3, 2, CTX, 64), np.int8)
         self.ks = np.zeros((3, 2, CTX), np.float32); self.vs = np.zeros((3, 2, CTX), np.float32)
 
@@ -134,8 +152,10 @@ class Decoder:
             ks = np.maximum(f32(1e-8), np.abs(kh).max()) / f32(127.0)
             vs = np.maximum(f32(1e-8), np.abs(vh).max()) / f32(127.0)
             self.ks[l, h, p], self.vs[l, h, p] = ks, vs
-            self.kc[l, h, p] = np.clip(np.rint(kh / ks), -127, 127).astype(np.int8)
-            self.vc[l, h, p] = np.clip(np.rint(vh / vs), -127, 127).astype(np.int8)
+            inv_ks = f32(1.0) / ks
+            inv_vs = f32(1.0) / vs
+            self.kc[l, h, p] = np.clip(np.rint(kh * inv_ks), -127, 127).astype(np.int8)
+            self.vc[l, h, p] = np.clip(np.rint(vh * inv_vs), -127, 127).astype(np.int8)
 
     def _attention(self, l, q):
         n = self.pos + 1
@@ -161,7 +181,9 @@ class Decoder:
         return out
 
     def step(self, token: int, want_logits: bool):
+        from experiments.t64_quality.export_engram_v2 import engram_v2_hash
         m = self.m
+        self.tokens.append(token)
         x = m.emb.row_dequant(token)
         cos, sin = m.rope_cos[self.pos], m.rope_sin[self.pos]
         for r in range(B.LOOPS):
@@ -179,9 +201,37 @@ class Decoder:
                 n = rms_norm(x, m.ffn_norm[l])
                 g, u = W["wg"].linear(n), W["wu"].linear(n)
                 x = (x + W["wd"].linear(silu_mul(g, u))).astype(np.float32)
+                if m.is_v2 and r == 0 and l == 0:
+                    toks2 = [self.tokens[-2] if len(self.tokens) >= 2 else B.VOCAB, self.tokens[-1]]
+                    toks3 = [
+                        self.tokens[-3] if len(self.tokens) >= 3 else B.VOCAB,
+                        self.tokens[-2] if len(self.tokens) >= 2 else B.VOCAB,
+                        self.tokens[-1]
+                    ]
+                    idx = [engram_v2_hash(2, k, toks2, 98317, seed=0) for k in range(4)] + \
+                          [engram_v2_hash(3, k, toks3, 163841, seed=0) for k in range(4)]
+                    rows = []
+                    for ti, row_idx in enumerate(idx):
+                        raw = m.engram_tables[ti][row_idx]
+                        sc = np.frombuffer(raw[64:66].tobytes(), dtype=">f2").astype(np.float32)[0]
+                        codes = raw[:64].view(np.int8).astype(np.float32)
+                        rows.append(codes * sc)
+                    mem = np.concatenate(rows, axis=0).astype(np.float32)
+                    ek = m.engram_k_proj.linear(mem)
+                    ev = m.engram_v_proj.linear(mem)
+                    hn = rms_norm(x, m.engram_h_norm)
+                    kn = rms_norm(ek, m.engram_k_norm)
+                    dot = seq_sum(hn * kn)
+                    scaled = dot / f32(np.sqrt(512.0))
+                    gate = f32(1.0) / (f32(1.0) + exp_f32(np.array([-scaled], dtype=np.float32))[0])
+                    x = (x + gate * ev).astype(np.float32)
         self.pos += 1
         if not want_logits:
             return None
+        if m.is_v2:
+            x_norm = rms_norm(x, m.final_norm)
+            mid = m.head_a.linear(x_norm)
+            return m.head_b.linear(mid)
         return m.emb.linear(rms_norm(x, m.final_norm))
 
 

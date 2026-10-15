@@ -27,6 +27,7 @@
 #include "engram_microbench.h"
 #include "engram_reference.h"
 #include "hardware_telemetry.h"
+#include "crash_recovery.h"
 #include "sd_probe_stats.h"
 #include "rsp/gemv_i4.h"
 
@@ -36,7 +37,7 @@
 #define ENGRAM_ROW_STRIDE 72u /* 8-byte aligned for PI DMA controller */
 #define ENGRAM_TOTAL_ROWS 8u
 #define ENGRAM_TOTAL_BYTES (ENGRAM_ROW_BYTES * ENGRAM_TOTAL_ROWS) /* 528 B */
-#define ENGRAM_CART_STAGING_BASE 0x10040000u
+#define ENGRAM_CART_STAGING_BASE 0x10200000u /* Staged at 2 MiB offset in cartridge SDRAM */
 
 static inline uint32_t ticks_to_us(uint32_t ticks)
 {
@@ -74,6 +75,7 @@ static void log_stats(const char *name, uint32_t bytes, const t64_sd_stats_t *st
 
 bool t64_engram_microbench_run(bool expansion_pak)
 {
+    t64_crash_recovery_install();
     t64_hwtelemetry_logf(
         "META,schema=24,kind=engram_microbench,ticks_per_second=%" PRIu32
         ",expansion_pak=%d,trials=%u,row_bytes=%u,total_rows=%u,useful_bytes=%u\n",

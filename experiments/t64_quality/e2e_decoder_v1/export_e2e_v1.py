@@ -50,7 +50,9 @@ def main():
     sd = ck["model_state_dict"]
     cfg = ck["arch_config"]
     assert cfg["n_groups"] == 1 and cfg["n_physical_layers"] == 3 and cfg["loops"] == 4 and cfg["kv_share_loops"]
-    assert not cfg["use_moe"] and not cfg["use_engram"] and cfg.get("head_rank") is None
+    is_v2 = (cfg.get("head_rank") == 128) and ("engram_v2" in cfg)
+    if not is_v2:
+        assert not cfg["use_moe"] and not cfg["use_engram"] and cfg.get("head_rank") is None
     names = {"wq": "attn.q_proj", "wk": "attn.k_proj", "wv": "attn.v_proj", "wo": "attn.o_proj",
              "wg": "shared_ffn.gate_proj", "wu": "shared_ffn.up_proj", "wd": "shared_ffn.down_proj"}
     sections, stats = {}, {}
@@ -79,22 +81,56 @@ def main():
     sections["rope_cos"] = f32be(rope.cos_cached[:B.CTX, :32])
     sections["rope_sin"] = f32be(rope.sin_cached[:B.CTX, :32])
 
+    if is_v2:
+        # Factorized head: head_a [512, 128] -> [128, 512], head_b [128, 8192] -> [8192, 128]
+        ha = sd["head_a"].t().float()
+        codes, sc = quantize_tiles(ha)
+        qs, err = q15(sc, "head_a")
+        sections["head_a.codes"], sections["head_a.scales"] = B.pack_tiles(codes, qs)
+        stats["head_a"] = {"max_q15_rel_err": err, "scale_min": float(sc.min()), "scale_max": float(sc.max())}
+
+        hb = sd["head_b"].t().float()
+        codes, sc = quantize_tiles(hb)
+        qs, err = q15(sc, "head_b")
+        sections["head_b.codes"], sections["head_b.scales"] = B.pack_tiles(codes, qs)
+        stats["head_b"] = {"max_q15_rel_err": err, "scale_min": float(sc.min()), "scale_max": float(sc.max())}
+
+        # Engram v2 matrices & norms
+        kp = sd["engram.k_proj.weight"].float()
+        codes, sc = quantize_tiles(kp)
+        qs, err = q15(sc, "engram_k_proj")
+        sections["engram_k_proj.codes"], sections["engram_k_proj.scales"] = B.pack_tiles(codes, qs)
+        stats["engram_k_proj"] = {"max_q15_rel_err": err, "scale_min": float(sc.min()), "scale_max": float(sc.max())}
+
+        vp = sd["engram.v_proj.weight"].float()
+        codes, sc = quantize_tiles(vp)
+        qs, err = q15(sc, "engram_v_proj")
+        sections["engram_v_proj.codes"], sections["engram_v_proj.scales"] = B.pack_tiles(codes, qs)
+        stats["engram_v_proj"] = {"max_q15_rel_err": err, "scale_min": float(sc.min()), "scale_max": float(sc.max())}
+
+        sections["engram_h_norm"] = f32be(sd["engram.h_norm.weight"])
+        sections["engram_k_norm"] = f32be(sd["engram.k_norm.weight"])
+
+    magic = B.MAGIC_V2 if is_v2 else B.MAGIC_V1
+    entry_names = B.ENTRY_NAMES_V2 if is_v2 else B.ENTRY_NAMES_V1
+
     table, payload, off = [], bytearray(), B.HEADER_BYTES
-    for name in B.ENTRY_NAMES:
+    for name in entry_names:
         data = sections[name]
         pad = (-off) % 64
         payload += b"\0" * pad; off += pad
         table.append((off, len(data))); payload += data; off += len(data)
-    head = bytearray(B.MAGIC + struct.pack(">II", len(table), 0))
+    head = bytearray(magic + struct.pack(">II", len(table), 0))
     for o, s in table: head += struct.pack(">II", o, s)
     head += b"\0" * (B.HEADER_BYTES - len(head))
     blob = bytes(head) + bytes(payload)
     out = a.output
     out.mkdir(parents=True, exist_ok=False)
     (out / "weights.bin").write_bytes(blob)
-    manifest = {"schema": "tensor64-e2e-decoder-weights-v1", "blob_sha256": sha256(blob), "blob_bytes": len(blob),
+    manifest = {"schema": "tensor64-e2e-decoder-weights-v2" if is_v2 else "tensor64-e2e-decoder-weights-v1",
+                "blob_sha256": sha256(blob), "blob_bytes": len(blob),
                 "checkpoint_sha256": a.receipt_sha256, "checkpoint_step": ck["step"], "arch_config": cfg,
-                "entries": {n: {"offset": o, "bytes": s, "sha256": sha256(sections[n])} for n, (o, s) in zip(B.ENTRY_NAMES, table)},
+                "entries": {n: {"offset": o, "bytes": s, "sha256": sha256(sections[n])} for n, (o, s) in zip(entry_names, table)},
                 "q15_stats": stats, "scale_format": "BE signed Q0.15 = round(fp32_scale*32768)",
                 "float_tables": "big-endian float32 (norm gammas, step embeddings, RoPE cos/sin[128][32] from torch RotaryEmbedding)"}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")

@@ -12,7 +12,7 @@ N64 = ROOT / "benchmarks/n64"
 INPUTS = ([SRC / n for n in ("Makefile", "main.c", "e2e_core.c", "e2e_core.h")]
           + [KERNELS / n for n in ("t64_kernels.h", "gemv_i4.c", "norm_quant.c", "swiglu.c", "rope.c", "attn_gqa.c", "head_argmax.c", "kv_store.c", "utils.c")]
           + [RSP / "rsp_scaled_i4.S", RSP / "rsp_attention_kv.S"]
-          + [N64 / "hardware_telemetry.c", N64 / "hardware_telemetry.h", N64 / "sc64aux.c", N64 / "sc64aux.h", N64 / "rsp/gemv_i4.h"])
+          + [N64 / "hardware_telemetry.c", N64 / "hardware_telemetry.h", N64 / "sc64aux.c", N64 / "sc64aux.h", N64 / "crash_recovery.c", N64 / "crash_recovery.h", N64 / "rsp/gemv_i4.h"])
 
 
 def sha(p: Path) -> str: return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -36,6 +36,7 @@ def main() -> None:
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--ffn", type=int, default=1024, help="FFN width (-DE_F_CFG); must match the weights blob")
     ap.add_argument("--loops", type=int, default=4, help="recurrent loops (-DE_LOOPS_CFG); must match the weights blob")
+    ap.add_argument("--engram-tables", type=Path, help="optional path to packed Engram tables blob to stage at 8 MiB (0x800000)")
     ap.add_argument("--n64-inst", type=Path, default=Path.home() / ".local/share/n64-toolchain")
     a = ap.parse_args()
     subprocess.run([str(ROOT / "scripts/check_upstream_main_only.sh")], cwd=ROOT, check=True)
@@ -73,6 +74,16 @@ def main() -> None:
     woff = data.find(weights[:1024])
     if woff < 0 or data.find(weights[:1024], woff + 1) >= 0: raise RuntimeError("weights not found exactly once in ROM")
     if woff % 16: raise RuntimeError(f"weights.bin ROM offset {woff:#x} not 16-byte aligned")
+    if a.engram_tables:
+        tables = a.engram_tables.expanduser().resolve().read_bytes()
+        t_sha = hashlib.sha256(tables).hexdigest()
+        t_crc = f"{__import__('zlib').crc32(tables) & 0xffffffff:08x}"
+        STAGING_OFFSET = 0x800000  # 8 MiB (Cartridge address 0x10800000)
+        if len(data) > STAGING_OFFSET:
+            raise RuntimeError(f"base ROM size {len(data)} exceeds staging offset {STAGING_OFFSET:#x}")
+        data += b"\0" * (STAGING_OFFSET - len(data))
+        data += tables
+        rom.write_bytes(data)
     meta = {"schema": "tensor64-e2e-decoder-build-v1", "rom_build_id": build_id, "rom_sha256": sha(rom), "elf_sha256": sha(elf),
             "rom_bytes": len(data), "weights_rom_offset": woff, "source_sha256": hashes, "source_fingerprint": fingerprint,
             "weights_sha256": hashes["weights.bin"], "weights_crc32": f"{__import__('zlib').crc32(weights) & 0xffffffff:08x}",
@@ -83,6 +94,11 @@ def main() -> None:
             "gcc": subprocess.check_output([str(inst / "bin/mips64-elf-gcc"), "--version"], text=True).splitlines()[0],
             "cflags": "-O2 -fno-fast-math -ffp-contract=off", "physical_upload_performed": False, "physical_measurement_taken": False,
             "aux_policy": "sc64aux_init (CART IRQ) + sc64aux_poll between tokens and in the terminal idle loop; HALT/REBOOT honored"}
+    if a.engram_tables:
+        meta["engram_tables_sha256"] = t_sha
+        meta["engram_tables_crc32"] = t_crc
+        meta["engram_tables_rom_offset"] = STAGING_OFFSET
+        meta["engram_tables_bytes"] = len(tables)
     (out / "manifest.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n")
     shutil.copyfile(a.prompts, out / "prompts.json")
     print(json.dumps({"ROM": str(rom), "ELF": str(elf), "manifest": str(out / "manifest.json"), "ROM_SHA256": meta["rom_sha256"], "build_id": build_id}, indent=2))

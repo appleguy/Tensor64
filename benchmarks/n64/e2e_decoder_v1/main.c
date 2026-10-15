@@ -7,6 +7,7 @@
 #include "e2e_core.h"
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
+#include "../crash_recovery.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
@@ -85,8 +86,53 @@ static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
         unpack_dots(raw + h * E_HD * 2, E_HD, dots + h * E_HD);
     return true;
 }
+typedef struct {
+    uint32_t virt_addr;
+    uint32_t phys_addr;
+} engram_map_entry_t;
+
+static uint32_t g_engram_map_count = 0;
+static engram_map_entry_t *g_engram_map = NULL;
+
+static void engram_map_init(uint32_t cart_base) {
+    uint32_t hdr[64];
+    dma_read(hdr, cart_base, 256);
+    data_cache_hit_invalidate(hdr, 256);
+    if (memcmp(hdr, "T64ENG02", 8) != 0) return;
+    uint32_t count = 0;
+    dma_read(&count, cart_base + 256, 4);
+    data_cache_hit_invalidate(&count, 16);
+    if (!count || count > 16384) return;
+    g_engram_map = memalign(16, count * sizeof(engram_map_entry_t));
+    if (!g_engram_map) return;
+    dma_read(g_engram_map, cart_base + 260, count * sizeof(engram_map_entry_t));
+    data_cache_hit_invalidate(g_engram_map, (count * sizeof(engram_map_entry_t) + 15) & ~15u);
+    g_engram_map_count = count;
+}
+
+static inline uint32_t engram_map_lookup(uint32_t virt_addr) {
+    if (!g_engram_map || !g_engram_map_count) return virt_addr;
+    int lo = 0, hi = (int)g_engram_map_count - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) >> 1;
+        uint32_t v = g_engram_map[mid].virt_addr;
+        if (v == virt_addr) return g_engram_map[mid].phys_addr;
+        if (v < virt_addr) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return virt_addr;
+}
+
 static void rsp_sync(void *ctx, const void *p, size_t n) { (void)ctx; data_cache_hit_writeback((void *)p, n); }
-static const e_backend rsp_backend = {NULL, rsp_gemv, rsp_key, rsp_val, rsp_sync};
+static void n64_cart_read(void *ctx, void *dst, uint32_t cart_addr, size_t bytes) {
+    (void)ctx;
+    uint32_t target_addr = engram_map_lookup(cart_addr);
+    data_cache_hit_writeback_invalidate(dst, (bytes + 15) & ~15u);
+    dma_read_async(dst, target_addr & ~1u, (bytes + 1) & ~1u);
+    dma_wait();
+    data_cache_hit_invalidate(dst, (bytes + 15) & ~15u);
+}
+static const e_backend rsp_backend = {NULL, rsp_gemv, rsp_key, rsp_val, rsp_sync, n64_cart_read};
 
 static uint32_t lcg(uint32_t *s) { *s = *s * 1664525u + 1013904223u; return *s >> 8; }
 
@@ -123,6 +169,7 @@ static void log_stages(unsigned p, const char *scope, unsigned tokens, const uin
 }
 
 int main(void) {
+    t64_crash_recovery_install();
     debug_init_usblog();
     sc64aux_init(NULL); /* AUX HALT/REBOOT/PING are honored by IRQ and by explicit polls below. */
     t64_hwtelemetry_init();
@@ -145,6 +192,10 @@ int main(void) {
     g_state = memalign(64, sizeof(*g_state));
     guard_mem = memalign(64, DOT_BYTES + 2 * GUARD_BYTES);
     if (!model || !g_state || !guard_mem || !e_model_load(model, blob, blob_n)) { t64_hwtelemetry_logf("ERROR,e2e,model_load\n"); goto failed; }
+    if (model->is_v2) {
+        engram_map_init(0x10800000);
+        e_model_set_engram_tables(model, NULL, 0x10800000);
+    }
     e_state *st = g_state;
     memset(guard_mem, 0xa5, DOT_BYTES + 2 * GUARD_BYTES);
     data_cache_hit_writeback_invalidate(guard_mem, DOT_BYTES + 2 * GUARD_BYTES);
@@ -162,8 +213,9 @@ int main(void) {
         uint32_t seed = 0x1234567u;
         static int32_t ref_q6[E_VOCAB];
         unsigned bad_g = 0, bad_k = 0, bad_v = 0;
-        const e_mat *mats[3] = {&model->w[0][M_WQ], &model->w[1][M_WD], &model->emb};
-        for (unsigned i = 0; i < 3; i++) {
+        const e_mat *mats[4] = {&model->w[0][M_WQ], &model->w[1][M_WD], &model->emb, model->is_v2 ? &model->head_b : &model->emb};
+        unsigned n_canary_mats = model->is_v2 ? 4 : 3;
+        for (unsigned i = 0; i < n_canary_mats; i++) {
             e_quant *q = &st->quant; memset(q, 0, sizeof(*q)); q->scale = 1.0f;
             for (unsigned c = 0; c < mats[i]->cols; c++) { int a = (int)(lcg(&seed) % 16383u) - 8191; q->act[c] = (int16_t)a; q->sums[c / 64] += a; }
             if (!e_cpu_backend.gemv(NULL, mats[i], q, ref_q6) || !rsp_gemv(NULL, mats[i], q, st->q6)) goto failed;
@@ -210,6 +262,9 @@ int main(void) {
         memset(st->ticks, 0, sizeof st->ticks);
         unsigned tok = ((unsigned)idp[2 * (len - 1)] << 8) | idp[2 * (len - 1) + 1];
         run_total += pre_total;
+        if (model->is_v2) {
+            e_engram_prefetch(model, st, tok, &rsp_backend);
+        }
         for (unsigned j = 0; j < gen; j++) {
             uint32_t t0 = TICKS_READ();
             int id = e_step(model, st, &rsp_backend, tok, true);
@@ -221,6 +276,9 @@ int main(void) {
             run_total += (uint32_t)(t1 - t0);
             sample_heap();
             tok = (unsigned)id;
+            if (model->is_v2 && j + 1 < gen) {
+                e_engram_prefetch(model, st, tok, &rsp_backend);
+            }
             sc64aux_poll();
             if (sc64aux_halted()) { t64_hwtelemetry_logf("ERROR,e2e,halted_by_host\n"); t64_hwtelemetry_flush(false); idle_forever(false); }
         }

@@ -102,9 +102,9 @@ def quantize_table_int8(table_weights: np.ndarray) -> Tuple[bytes, np.ndarray, n
         raise ValueError(f"Expected shape (N, {D_HEAD}), got {table_weights.shape}")
     num_rows = table_weights.shape[0]
     w = table_weights.astype(np.float32)
-
+    FP16_MIN_NORMAL = 6.103515625e-5
     absmax = np.abs(w).max(axis=-1)
-    scales = np.maximum(absmax / 127.0, 1e-8).astype(np.float32)
+    scales = np.maximum(absmax / 127.0, FP16_MIN_NORMAL).astype(np.float32)
     q_int8 = np.clip(np.round(w / scales[:, None]), -128, 127).astype(np.int8)
 
     row_buf = np.empty((num_rows, ROW_BYTES), dtype=np.uint8)
