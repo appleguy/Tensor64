@@ -14,7 +14,31 @@ def split_product(d,s):
     out=outlo|(outhi<<16)
     return out-(1<<32) if out&(1<<31) else out
 
+def split_scale_accumulator(d,s):
+    """48-bit accumulator model; VSAR reads limbs, ignoring clamped VD."""
+    low=d&65535;high=d>>16;q=s>>9;r=(s&511)<<7
+    mask=(1<<48)-1
+    acc=((low*r)>>16)&mask                 # VMUDL unsigned * unsigned
+    acc=(acc+high*r)&mask                  # VMADM signed * unsigned
+    acc=(acc+low*q)&mask                   # VMADN unsigned * signed
+    acc=(acc+(high*q<<16))&mask            # VMADH signed * signed
+    return acc-(1<<48) if acc&(1<<47) else acc
+
 class FixedProduct(unittest.TestCase):
+    def test_split_scale_all_low_words_and_full_signed_high_boundaries(self):
+        for high in [-32768,-64,-1,0,1,63,32767]:
+            for scale in [1,511,512,513,3503,32767]:
+                for low in range(65536):
+                    d=high*65536+low
+                    self.assertEqual(split_scale_accumulator(d,scale),(d*scale)//512)
+
+    def test_split_scale_all_q15_scales_at_dot_boundaries(self):
+        for d in [-4193792,-65537,-1,0,65535,65536,4193792]:
+            for scale in range(1,32768):
+                got=split_scale_accumulator(d,scale)
+                self.assertEqual(got,(d*scale)//512)
+                self.assertLessEqual(abs(got),2147483647)
+
     def test_swiglu_full_product_arithmetic_shift(self):
         # Reconstruct the RSP's 48-bit limbs independently of the C quotient.
         rng=random.Random(0x5347)

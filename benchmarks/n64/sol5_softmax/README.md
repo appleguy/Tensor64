@@ -83,3 +83,24 @@ includes `rsp_queue.inc`, these totals include its queue engine/state as well
 as this overlay's LUT and input/output scratch: IMEM text is 1,864/4,096 bytes
 and DMEM data+BSS is 3,400/4,096 bytes. These are static link sizes, not
 physical timing evidence.
+
+`rsp_sol5_softmax_recip.S` is an isolated implementation of the same integer
+contract. It computes `R=floor(2^31/d)` once per head, then uses two vector
+products for `q0=floor(n*R/65536)`. For `n<32768` and `16384<=d<32768`, q0
+underestimates the true quotient by at most one. The residual is less than
+`1.5*d<65536`, so a low-word product recovers it exactly; one correction and
+the original half-up round finish the division. It preserves the exponent
+delta and the maximum across helper calls. This is not a VRCP approximation.
+
+Reproduce the exhaustive host arithmetic check with:
+
+```
+clang -std=c17 -O2 host_reciprocal_ratio_test.c -o /tmp/sol5-ratio-test
+/tmp/sol5-ratio-test
+```
+
+This checks every normalized denominator and every numerator below 32768.
+It does not validate vector instruction behavior or timing. Select the
+candidate with the SOL5 builder's `--fixed-softmax --softmax-overlay` option;
+the ordinary C oracle and full-context physical CRC gate remain mandatory.
+The candidate is not promoted without those physical checks.
