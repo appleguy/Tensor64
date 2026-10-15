@@ -25,6 +25,18 @@ def split_scale_accumulator(d,s):
     return acc-(1<<48) if acc&(1<<47) else acc
 
 class FixedProduct(unittest.TestCase):
+    def test_norm_28_bit_restoring_division(self):
+        # Model 32-bit scalar shifts and one consumed source bit per cycle.
+        # Checking both quotient and remainder matters for the later RNE tie.
+        for denominator in [127,255,8191,16000,32767]:
+            for magnitude in range(denominator+1):
+                numerator=magnitude*8191;stream=numerator;q=rem=0
+                for _ in range(28):
+                    bit=(stream>>27)&1;stream=(stream<<1)&0xffffffff
+                    rem=(rem<<1)|bit;q<<=1
+                    if rem>=denominator:rem-=denominator;q|=1
+                self.assertEqual((q,rem),divmod(numerator,denominator))
+
     def test_split_scale_all_low_words_and_full_signed_high_boundaries(self):
         for high in [-32768,-64,-1,0,1,63,32767]:
             for scale in [1,511,512,513,3503,32767]:

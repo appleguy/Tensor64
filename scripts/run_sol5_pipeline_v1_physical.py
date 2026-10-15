@@ -74,8 +74,8 @@ def main():
             nonlocal guest_tail
             print(chunk,**kwargs)
             guest_tail=(guest_tail+chunk)[-512:]
-            if not receipt.get('guest_fatal') and ('ASSERTION FAILED:' in guest_tail or 'RSP CRASH |' in guest_tail):
-                receipt['guest_fatal']='guest assertion/RSP crash observed';save()
+            if not receipt.get('guest_fatal') and ('ASSERTION FAILED:' in guest_tail or 'RSP CRASH |' in guest_tail or 'SOL5,GUEST_FAILED_IDLE,1' in guest_tail):
+                receipt['guest_fatal']='guest assertion/RSP crash/failed-idle observed';save()
                 # Drain the diagnostic register dump before ending the failed session.
                 signal.setitimer(signal.ITIMER_REAL,1.0)
         with (out/'guest_usb.log').open('w') as log:terminal,cancelled=wait_for_guest_save(proc,budget,None,log,emit=guest_output)

@@ -5,6 +5,7 @@
 #include <string.h>
 #ifdef SOL5_SWIGLU_RSP
 #include <libdragon.h>
+#include <libdragon.h>
 #include "../sol5_swiglu/sol5_swiglu_rsp.h"
 #else
 #include <stdio.h>
@@ -54,12 +55,15 @@ bool sol5_swiglu_canary(void){
         /* Publish poison and evict it so a DMA overrun cannot hide in cached tails. */
         data_cache_hit_writeback_invalidate(result+n,16);
         data_cache_hit_writeback_invalidate(exponent+n,16);
-        if(!sol5_swiglu_rsp_run(g8,g14,u14,n,&meta,result,exponent))return false;
+        if(!sol5_swiglu_rsp_run(g8,g14,u14,n,&meta,result,exponent)){debugf("SOL5,SWIGLU_CANARY_CALL_FAILED,n=%u\n",n);return false;}
         data_cache_hit_invalidate(result+n,16);
         data_cache_hit_invalidate(exponent+n,16);
-        for(unsigned i=0;i<n;i++)if(result[i]!=reference[i].mantissa_q28||exponent[i]!=reference[i].exponent2)return false;
-        for(unsigned i=0;i<4;i++)if(result[n+i]!=0x5a5a5a5a)return false;
-        for(unsigned i=0;i<16;i++)if(exponent[n+i]!=0x5a)return false;
+        unsigned bad=0,first=n,guards=0;
+        for(unsigned i=0;i<n;i++)if(result[i]!=reference[i].mantissa_q28||exponent[i]!=reference[i].exponent2){bad++;if(first==n)first=i;}
+        for(unsigned i=0;i<4;i++)guards+=result[n+i]!=0x5a5a5a5a;
+        for(unsigned i=0;i<16;i++)guards+=exponent[n+i]!=0x5a;
+        debugf("SOL5,SWIGLU_CANARY,n=%u,bad=%u,first=%u,got=%d,ref=%d,ge=%d,re=%d,guard_bad=%u\n",n,bad,first,first<n?(int)result[first]:0,first<n?(int)reference[first].mantissa_q28:0,first<n?exponent[first]:0,first<n?reference[first].exponent2:0,guards);
+        if(bad||guards)return false;
     }
 #endif
     return true;

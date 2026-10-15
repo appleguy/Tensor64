@@ -10,6 +10,7 @@ import contextlib
 import datetime as dt
 import json
 import os
+import re
 import select
 import shutil
 import sys
@@ -52,7 +53,9 @@ def wait_for_guest_save(proc, timeout, cancel_file, log, emit=print):
         pending+=text
         while '\n' in pending:
             line,pending=pending.split('\n',1)
-            if 'T64BENCH,SAVE_DMA_COMPLETE,' in line:
+            # An incomplete evidence flush emits RUN; it does not authorize
+            # a host SRAM read. Only the final complete-DONE save may do so.
+            if re.fullmatch(r'T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=[1-9][0-9]*',line.strip()):
                 terminal=line.strip();break
         if terminal is not None:break
     return terminal,cancelled

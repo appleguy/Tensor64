@@ -487,6 +487,7 @@ NQ_Encode_Abs:
     li t6, 28
 NQ_Encode_Divide:
     srl t5, t1, 27
+    andi t5, t5, 1             # consume one bit, never the shifted-out prefix
     sll t1, t1, 1
     sll t4, t4, 1
     or t4, t4, t5

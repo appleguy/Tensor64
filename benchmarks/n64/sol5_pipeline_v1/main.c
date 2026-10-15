@@ -259,6 +259,7 @@ failed:
     sol5_video_finish(false);
     t64_hwtelemetry_logf("ERROR,e2e_decoder,failure\n");
     t64_hwtelemetry_flush(false);
+    debugf("SOL5,GUEST_FAILED_IDLE,1\n");
     idle_forever(false);
     return 1;
 }
