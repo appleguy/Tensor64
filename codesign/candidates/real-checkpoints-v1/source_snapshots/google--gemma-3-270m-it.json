@@ -1,0 +1,12 @@
+{
+  "config": null,
+  "config_error": "HTTP Error 401: Unauthorized",
+  "dtype_parameter_breakdown": {
+    "BF16": 268098176
+  },
+  "license": "gemma",
+  "parameters_from_checkpoint_safetensors": 268098176,
+  "repo": "google/gemma-3-270m-it",
+  "revision": "ac82b4e820549b854eebf28ce6dedaf9fdfa17b3",
+  "source": "https://huggingface.co/google/gemma-3-270m-it/tree/ac82b4e820549b854eebf28ce6dedaf9fdfa17b3"
+}

@@ -1,0 +1,12 @@
+{
+  "config": null,
+  "config_error": "HTTP Error 401: Unauthorized",
+  "dtype_parameter_breakdown": {
+    "BF16": 1263374256
+  },
+  "license": "fair-noncommercial-research-license",
+  "parameters_from_checkpoint_safetensors": 1263374256,
+  "repo": "facebook/MobileMoE-S-Base",
+  "revision": "23b6f610d688b3448705d2027ae716da0bb40d72",
+  "source": "https://huggingface.co/facebook/MobileMoE-S-Base/tree/23b6f610d688b3448705d2027ae716da0bb40d72"
+}

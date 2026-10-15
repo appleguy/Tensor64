@@ -1,0 +1,15 @@
+{
+  "config": null,
+  "config_error": "HTTP Error 401: Unauthorized",
+  "dtype_parameter_breakdown": {
+    "BF16": 32688,
+    "F16": 39450624,
+    "F32": 921600,
+    "U8": 631209984
+  },
+  "license": "fair-noncommercial-research-license",
+  "parameters_from_checkpoint_safetensors": 671614896,
+  "repo": "facebook/MobileMoE-S-QAT",
+  "revision": "afda132cad380ac47da5ef055f186884d1c12f65",
+  "source": "https://huggingface.co/facebook/MobileMoE-S-QAT/tree/afda132cad380ac47da5ef055f186884d1c12f65"
+}

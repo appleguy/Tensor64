@@ -1,0 +1,1142 @@
+{
+  "candidates": [
+    {
+      "checkpoint_config_sha256": "9d508c1b9106fd4d70ea9f9414f09b21d024b384a867e0f121e4d1071c5fdbe5",
+      "family": "gpt_neox",
+      "hidden_size": 768,
+      "layer_count": 12,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "EleutherAI/pythia-160m",
+      "moe": false,
+      "parameters": 212654688,
+      "params_excluding_input_only_embedding": 174021984,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 3.031,
+            "physical_older": 3.735
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 3.315,
+            "physical_older": 4.085
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 59809140,
+          "streamed_bytes_if_all_used_est": 48943692
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 5.978,
+            "physical_older": 7.367
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 6.262,
+            "physical_older": 7.717
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 112972820,
+          "streamed_bytes_if_all_used_est": 92449196
+        }
+      },
+      "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+      "source": "https://huggingface.co/EleutherAI/pythia-160m/tree/50f5173d932e8e61f858120bcb800b97af589f46",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": false,
+      "vocabulary_size": 50304
+    },
+    {
+      "checkpoint_config_sha256": "eebba4439cbe4006d4b19b6515afd3bef0803ba7f8e14cfa0528c864c7052ff4",
+      "family": "gpt_neox",
+      "hidden_size": 512,
+      "layer_count": 6,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "EleutherAI/pythia-70m",
+      "moe": false,
+      "parameters": 95592496,
+      "params_excluding_input_only_embedding": 69837360,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 1.046,
+            "physical_older": 1.289
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 1.33,
+            "physical_older": 1.64
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 26885394,
+          "streamed_bytes_if_all_used_est": 19641762
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 2.229,
+            "physical_older": 2.747
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 2.513,
+            "physical_older": 3.097
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 50783522,
+          "streamed_bytes_if_all_used_est": 37101106
+        }
+      },
+      "revision": "a39f36b100fe8a5377810d56c3f4789b9c53ac42",
+      "source": "https://huggingface.co/EleutherAI/pythia-70m/tree/a39f36b100fe8a5377810d56c3f4789b9c53ac42",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": false,
+      "vocabulary_size": 50304
+    },
+    {
+      "checkpoint_config_sha256": "751e4f1215bfcf2b078afff2df942944ccac28aac1617b809497de99bdf72d45",
+      "family": "llama",
+      "hidden_size": 576,
+      "layer_count": 30,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "HuggingFaceTB/SmolLM2-135M",
+      "moe": false,
+      "parameters": 134515008,
+      "params_excluding_input_only_embedding": 134515008,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 2.279,
+            "physical_older": 2.808
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 2.563,
+            "physical_older": 3.158
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 37832346,
+          "streamed_bytes_if_all_used_est": 37832346
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 4.556,
+            "physical_older": 5.615
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 4.841,
+            "physical_older": 5.965
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 71461098,
+          "streamed_bytes_if_all_used_est": 71461098
+        }
+      },
+      "revision": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+      "source": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/tree/93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 49152
+    },
+    {
+      "checkpoint_config_sha256": "1d4ea893998717d5a3c9751b23e190e1d666ecde58b94037932542963a720ced",
+      "family": "llama",
+      "hidden_size": 576,
+      "layer_count": 30,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+      "moe": false,
+      "parameters": 134515008,
+      "params_excluding_input_only_embedding": 134515008,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 2.279,
+            "physical_older": 2.808
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 2.563,
+            "physical_older": 3.158
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 37832346,
+          "streamed_bytes_if_all_used_est": 37832346
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 4.556,
+            "physical_older": 5.615
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 4.841,
+            "physical_older": 5.965
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 71461098,
+          "streamed_bytes_if_all_used_est": 71461098
+        }
+      },
+      "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+      "source": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 49152
+    },
+    {
+      "checkpoint_config_sha256": "684179ca4acf08d69c0d7f6480da5e7a1de95140369f9cb5848ebc3149187434",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "layer_count": 14,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-230M",
+      "moe": false,
+      "parameters": 229693184,
+      "params_excluding_input_only_embedding": 229693184,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 4.092,
+            "physical_older": 5.042
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 4.376,
+            "physical_older": 5.392
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 64601208,
+          "streamed_bytes_if_all_used_est": 64601208
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 7.981,
+            "physical_older": 9.836
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 8.266,
+            "physical_older": 10.186
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 122024504,
+          "streamed_bytes_if_all_used_est": 122024504
+        }
+      },
+      "revision": "40cb2ad3b3044d5a41eee083a6103c8b523afa45",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-230M/tree/40cb2ad3b3044d5a41eee083a6103c8b523afa45",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "checkpoint_config_sha256": "684179ca4acf08d69c0d7f6480da5e7a1de95140369f9cb5848ebc3149187434",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "layer_count": 14,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-230M-Base",
+      "moe": false,
+      "parameters": 229693184,
+      "params_excluding_input_only_embedding": 229693184,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 4.092,
+            "physical_older": 5.042
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 4.376,
+            "physical_older": 5.392
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 64601208,
+          "streamed_bytes_if_all_used_est": 64601208
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 7.981,
+            "physical_older": 9.836
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 8.266,
+            "physical_older": 10.186
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 122024504,
+          "streamed_bytes_if_all_used_est": 122024504
+        }
+      },
+      "revision": "9d2be5519834990d30996f878b6771cccbd24f2c",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-230M-Base/tree/9d2be5519834990d30996f878b6771cccbd24f2c",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "checkpoint_config_sha256": "d0934646a810aa9f32bcebaf8fa0a818f9e374b0a1639e1f7af5c07d83c7efd7",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "layer_count": 16,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-350M",
+      "moe": false,
+      "parameters": 354483968,
+      "params_excluding_input_only_embedding": 354483968,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 6.469,
+            "physical_older": 7.972
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 6.753,
+            "physical_older": 8.322
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 99698616,
+          "streamed_bytes_if_all_used_est": 99698616
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 12.472,
+            "physical_older": 15.369
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 12.756,
+            "physical_older": 15.719
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 188319608,
+          "streamed_bytes_if_all_used_est": 188319608
+        }
+      },
+      "revision": "9e6c6ccf47cd318696e137d381a7ded8fe4df09f",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-350M/tree/9e6c6ccf47cd318696e137d381a7ded8fe4df09f",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "checkpoint_config_sha256": "d0934646a810aa9f32bcebaf8fa0a818f9e374b0a1639e1f7af5c07d83c7efd7",
+      "family": "lfm2",
+      "hidden_size": 1024,
+      "layer_count": 16,
+      "layer_types": [
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv",
+        "full_attention",
+        "conv"
+      ],
+      "model_config_available": true,
+      "model_id": "LiquidAI/LFM2.5-350M-Base",
+      "moe": false,
+      "parameters": 354483968,
+      "params_excluding_input_only_embedding": 354483968,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 6.469,
+            "physical_older": 7.972
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 6.753,
+            "physical_older": 8.322
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 99698616,
+          "streamed_bytes_if_all_used_est": 99698616
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 12.472,
+            "physical_older": 15.369
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 12.756,
+            "physical_older": 15.719
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 188319608,
+          "streamed_bytes_if_all_used_est": 188319608
+        }
+      },
+      "revision": "9960764e30892e01f29a6dc23df2533fcd8bd5ae",
+      "source": "https://huggingface.co/LiquidAI/LFM2.5-350M-Base/tree/9960764e30892e01f29a6dc23df2533fcd8bd5ae",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 65536
+    },
+    {
+      "checkpoint_config_sha256": "be8e62ef3fcac5fb56dc193b416d77ca862ec1594958ada22bd5c002f6a065de",
+      "family": "qwen3",
+      "hidden_size": 1024,
+      "layer_count": 28,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "Qwen/Qwen3-0.6B",
+      "moe": false,
+      "parameters": 751632384,
+      "params_excluding_input_only_embedding": 751632384,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 14.035,
+            "physical_older": 17.296
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 14.319,
+            "physical_older": 17.646
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 211396608,
+          "streamed_bytes_if_all_used_est": 211396608
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 26.764,
+            "physical_older": 32.981
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 27.048,
+            "physical_older": 33.331
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 399304704,
+          "streamed_bytes_if_all_used_est": 399304704
+        }
+      },
+      "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "source": "https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 151936
+    },
+    {
+      "checkpoint_config_sha256": "cd18965600d26a6f3415d965b757ad77a63023ec6b028211be4e253af59a3f63",
+      "family": "qwen3_5",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "Qwen/Qwen3.5-0.8B",
+      "moe": false,
+      "parameters": 873438784,
+      "params_excluding_input_only_embedding": 873438784,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 16.356,
+            "physical_older": 20.155
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 16.64,
+            "physical_older": 20.505
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 245654658,
+          "streamed_bytes_if_all_used_est": 245654658
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 31.147,
+            "physical_older": 38.382
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 31.431,
+            "physical_older": 38.732
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 464014354,
+          "streamed_bytes_if_all_used_est": 464014354
+        }
+      },
+      "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+      "source": "https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": "cd18965600d26a6f3415d965b757ad77a63023ec6b028211be4e253af59a3f63",
+      "family": "qwen3_5",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "Qwen/Qwen3.5-0.8B-Base",
+      "moe": false,
+      "parameters": 873438784,
+      "params_excluding_input_only_embedding": 873438784,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 16.356,
+            "physical_older": 20.155
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 16.64,
+            "physical_older": 20.505
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 245654658,
+          "streamed_bytes_if_all_used_est": 245654658
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 31.147,
+            "physical_older": 38.382
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 31.431,
+            "physical_older": 38.732
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 464014354,
+          "streamed_bytes_if_all_used_est": 464014354
+        }
+      },
+      "revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68",
+      "source": "https://huggingface.co/Qwen/Qwen3.5-0.8B-Base/tree/dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": "2023e8839ce7689e8545ff98cad77c7599c8bd1fb61230a35e8840013fc32c58",
+      "family": "openelm",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "apple/OpenELM-270M",
+      "moe": false,
+      "parameters": 271527168,
+      "params_excluding_input_only_embedding": 271527168,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 4.889,
+            "physical_older": 6.024
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 5.173,
+            "physical_older": 6.375
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 76367016,
+          "streamed_bytes_if_all_used_est": 76367016
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 9.487,
+            "physical_older": 11.691
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 9.771,
+            "physical_older": 12.041
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 144248808,
+          "streamed_bytes_if_all_used_est": 144248808
+        }
+      },
+      "revision": "e2b9003235d55a404567faf06e74883081c65e65",
+      "source": "https://huggingface.co/apple/OpenELM-270M/tree/e2b9003235d55a404567faf06e74883081c65e65",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": null,
+      "vocabulary_size": 32000
+    },
+    {
+      "error": "checkpoint lacks immutable commit and verified parameter count: facebook/MobileLLM-125M",
+      "model_id": "facebook/MobileLLM-125M"
+    },
+    {
+      "checkpoint_config_sha256": null,
+      "family": "restricted_config",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "facebook/MobileLLM-R1.5-140M",
+      "moe": false,
+      "parameters": 140248512,
+      "params_excluding_input_only_embedding": null,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 39444894,
+          "streamed_bytes_if_all_used_est": null
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 74507022,
+          "streamed_bytes_if_all_used_est": null
+        }
+      },
+      "revision": "b3fcd0d55336c709a0a68142fa35905bda79af94",
+      "source": "https://huggingface.co/facebook/MobileLLM-R1.5-140M/tree/b3fcd0d55336c709a0a68142fa35905bda79af94",
+      "status": "pinned_metadata_only_no_per_token_prediction",
+      "tie_word_embeddings": null,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": null,
+      "family": "restricted_config",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "facebook/MobileLLM-R1.5-360M",
+      "moe": false,
+      "parameters": 359431168,
+      "params_excluding_input_only_embedding": null,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 101090016,
+          "streamed_bytes_if_all_used_est": null
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 190947808,
+          "streamed_bytes_if_all_used_est": null
+        }
+      },
+      "revision": "b8a298b98305a657651dc2d9f5899fd18b86abd3",
+      "source": "https://huggingface.co/facebook/MobileLLM-R1.5-360M/tree/b8a298b98305a657651dc2d9f5899fd18b86abd3",
+      "status": "pinned_metadata_only_no_per_token_prediction",
+      "tie_word_embeddings": null,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": null,
+      "family": "restricted_config",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "facebook/MobileMoE-S-Base",
+      "moe": true,
+      "parameters": 1263374256,
+      "params_excluding_input_only_embedding": null,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 355324014,
+          "streamed_bytes_if_all_used_est": null
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": false,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 671167582,
+          "streamed_bytes_if_all_used_est": null
+        }
+      },
+      "revision": "23b6f610d688b3448705d2027ae716da0bb40d72",
+      "source": "https://huggingface.co/facebook/MobileMoE-S-Base/tree/23b6f610d688b3448705d2027ae716da0bb40d72",
+      "status": "unresolved_sparse_experts",
+      "tie_word_embeddings": null,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": null,
+      "family": "restricted_config",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "facebook/MobileMoE-S-QAT",
+      "moe": true,
+      "parameters": 671614896,
+      "params_excluding_input_only_embedding": null,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 188891694,
+          "streamed_bytes_if_all_used_est": null
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 356795422,
+          "streamed_bytes_if_all_used_est": null
+        }
+      },
+      "revision": "afda132cad380ac47da5ef055f186884d1c12f65",
+      "source": "https://huggingface.co/facebook/MobileMoE-S-QAT/tree/afda132cad380ac47da5ef055f186884d1c12f65",
+      "status": "unresolved_sparse_experts",
+      "tie_word_embeddings": null,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": null,
+      "family": "restricted_config",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "facebook/MobileMoE-S-SFT",
+      "moe": true,
+      "parameters": 1263374256,
+      "params_excluding_input_only_embedding": null,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 355324014,
+          "streamed_bytes_if_all_used_est": null
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": false,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 671167582,
+          "streamed_bytes_if_all_used_est": null
+        }
+      },
+      "revision": "4decae01abfeaf46046b8774fdc4404b3e33a3a4",
+      "source": "https://huggingface.co/facebook/MobileMoE-S-SFT/tree/4decae01abfeaf46046b8774fdc4404b3e33a3a4",
+      "status": "unresolved_sparse_experts",
+      "tie_word_embeddings": null,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": null,
+      "family": "restricted_config",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "google/gemma-3-270m",
+      "moe": false,
+      "parameters": 268098176,
+      "params_excluding_input_only_embedding": null,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 75402612,
+          "streamed_bytes_if_all_used_est": null
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 142427156,
+          "streamed_bytes_if_all_used_est": null
+        }
+      },
+      "revision": "9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1",
+      "source": "https://huggingface.co/google/gemma-3-270m/tree/9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1",
+      "status": "pinned_metadata_only_no_per_token_prediction",
+      "tie_word_embeddings": null,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": null,
+      "family": "restricted_config",
+      "hidden_size": null,
+      "layer_count": null,
+      "layer_types": [],
+      "model_config_available": false,
+      "model_id": "google/gemma-3-270m-it",
+      "moe": false,
+      "parameters": 268098176,
+      "params_excluding_input_only_embedding": null,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 75402612,
+          "streamed_bytes_if_all_used_est": null
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": null,
+          "PI_only_seconds_if_all_used": null,
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 142427156,
+          "streamed_bytes_if_all_used_est": null
+        }
+      },
+      "revision": "ac82b4e820549b854eebf28ce6dedaf9fdfa17b3",
+      "source": "https://huggingface.co/google/gemma-3-270m-it/tree/ac82b4e820549b854eebf28ce6dedaf9fdfa17b3",
+      "status": "pinned_metadata_only_no_per_token_prediction",
+      "tie_word_embeddings": null,
+      "vocabulary_size": null
+    },
+    {
+      "checkpoint_config_sha256": "2534f4c623ce13876c2967cc87b67b63b1fb6e2af0d53501a529d1e0f3fd6414",
+      "family": "granitemoehybrid",
+      "hidden_size": 1024,
+      "layer_count": 28,
+      "layer_types": [
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention",
+        "attention"
+      ],
+      "model_config_available": true,
+      "model_id": "ibm-granite/granite-4.0-350m",
+      "moe": false,
+      "parameters": 352379904,
+      "params_excluding_input_only_embedding": 352379904,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 6.429,
+            "physical_older": 7.923
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 6.713,
+            "physical_older": 8.273
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 99106848,
+          "streamed_bytes_if_all_used_est": 99106848
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 12.396,
+            "physical_older": 15.276
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 12.68,
+            "physical_older": 15.626
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 187201824,
+          "streamed_bytes_if_all_used_est": 187201824
+        }
+      },
+      "revision": "bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2",
+      "source": "https://huggingface.co/ibm-granite/granite-4.0-350m/tree/bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 100352
+    },
+    {
+      "checkpoint_config_sha256": "67bfa9feeb67620518a5e9e78ed27e034cc5d88fd72649163f3b4ca9e8374297",
+      "family": "granitemoehybrid",
+      "hidden_size": 768,
+      "layer_count": 32,
+      "layer_types": [
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba",
+        "attention",
+        "mamba",
+        "mamba",
+        "mamba",
+        "mamba"
+      ],
+      "model_config_available": true,
+      "model_id": "ibm-granite/granite-4.0-h-350m",
+      "moe": false,
+      "parameters": 340332224,
+      "params_excluding_input_only_embedding": 340332224,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 6.2,
+            "physical_older": 7.64
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 6.484,
+            "physical_older": 7.99
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 95718438,
+          "streamed_bytes_if_all_used_est": 95718438
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 11.963,
+            "physical_older": 14.742
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 12.247,
+            "physical_older": 15.092
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 180801494,
+          "streamed_bytes_if_all_used_est": 180801494
+        }
+      },
+      "revision": "3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+      "source": "https://huggingface.co/ibm-granite/granite-4.0-h-350m/tree/3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 100352
+    },
+    {
+      "checkpoint_config_sha256": "15712344f2496dc7843f240407db5429b6e8eb50e43fddca9fd75865d5bae7c4",
+      "family": "mamba",
+      "hidden_size": 768,
+      "layer_count": 24,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "state-spaces/mamba-130m-hf",
+      "moe": false,
+      "parameters": 129135360,
+      "params_excluding_input_only_embedding": 129135360,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 2.176,
+            "physical_older": 2.682
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 2.46,
+            "physical_older": 3.032
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 36319320,
+          "streamed_bytes_if_all_used_est": 36319320
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 4.363,
+            "physical_older": 5.376
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 4.647,
+            "physical_older": 5.726
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": false,
+          "packed_total_bytes_est": 68603160,
+          "streamed_bytes_if_all_used_est": 68603160
+        }
+      },
+      "revision": "1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+      "source": "https://huggingface.co/state-spaces/mamba-130m-hf/tree/1e76775f628fbf1350fbe4dbb3d971ba64af25a1",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": null,
+      "vocabulary_size": 50280
+    },
+    {
+      "checkpoint_config_sha256": "ee9715c91b7aad6be59d21fe658d4c261d75fceaf6b5242ffe16eb2e7e3d7dc2",
+      "family": "falcon_h1",
+      "hidden_size": 512,
+      "layer_count": 24,
+      "layer_types": [],
+      "model_config_available": true,
+      "model_id": "tiiuae/Falcon-H1-Tiny-90M-Instruct",
+      "moe": false,
+      "parameters": 91131072,
+      "params_excluding_input_only_embedding": 91131072,
+      "readout": {
+        "int2_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 1.452,
+            "physical_older": 1.789
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 1.736,
+            "physical_older": 2.139
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 25630614,
+          "streamed_bytes_if_all_used_est": 25630614
+        },
+        "int4_code_plus_fp16_scale": {
+          "PI_only_seconds_best_case_4MiB_pinned_weights": {
+            "physical_PWD5": 2.995,
+            "physical_older": 3.691
+          },
+          "PI_only_seconds_if_all_used": {
+            "physical_PWD5": 3.279,
+            "physical_older": 4.041
+          },
+          "fits_extended_512MiB_by_weights_alone": true,
+          "fits_flat_64MiB_by_weights_alone": true,
+          "packed_total_bytes_est": 48413382,
+          "streamed_bytes_if_all_used_est": 48413382
+        }
+      },
+      "revision": "e6389502a0b12cd8da894b395ba5bf7436873b16",
+      "source": "https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/tree/e6389502a0b12cd8da894b395ba5bf7436873b16",
+      "status": "checkpoint_config_screened",
+      "tie_word_embeddings": true,
+      "vocabulary_size": 32768
+    }
+  ],
+  "existing_local_packed_falcon_bytes": 52104960,
+  "existing_local_real_smollm2_safetensors_bytes": 269060552,
+  "falcon_ares_k21_step10_issued_bytes": 47999008,
+  "is_full_model_simulation": false,
+  "is_physical_falcon_validation": false,
+  "method": "pinned real safetensors metadata -> hypothetical group64 packed bytes -> physically measured PI-transfer-only bound",
+  "physical_pi_decimal_MB_s": {
+    "physical_PWD5": 14.763,
+    "physical_older": 11.98
+  },
+  "schema": "tensor64-real-checkpoint-transfer-screen-v1"
+}

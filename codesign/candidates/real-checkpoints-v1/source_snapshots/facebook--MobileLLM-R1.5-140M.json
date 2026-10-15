@@ -1,0 +1,12 @@
+{
+  "config": null,
+  "config_error": "HTTP Error 401: Unauthorized",
+  "dtype_parameter_breakdown": {
+    "BF16": 140248512
+  },
+  "license": "other",
+  "parameters_from_checkpoint_safetensors": 140248512,
+  "repo": "facebook/MobileLLM-R1.5-140M",
+  "revision": "b3fcd0d55336c709a0a68142fa35905bda79af94",
+  "source": "https://huggingface.co/facebook/MobileLLM-R1.5-140M/tree/b3fcd0d55336c709a0a68142fa35905bda79af94"
+}
