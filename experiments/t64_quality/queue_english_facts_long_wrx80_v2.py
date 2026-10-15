@@ -68,6 +68,7 @@ QAT_BITS = {"L35_resident_core_big_int3": 3, "L60_g3_int3": 3}
 TERMINAL = ("succeeded", "failed", "skipped")
 APPENDED = Q / "appended_jobs.json"   # sidecar written by --append-jobs; merged into state by the next tick
 PRIORITY = Q / "priority.json"        # sidecar written by --set-priority: ordered list of job ids, read at tick time
+SKIP = Q / "skip.json"                # sidecar written by --skip: job ids to skip; applied to still-queued rows at tick time
 EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
 EXTRA_QAT_BITS: dict = {}
 EXTRA_KEEP_CKPTS: dict = {}            # jid -> --keep-ckpts override (disk-heavy appended jobs)
@@ -415,6 +416,50 @@ def set_priority(path_or_json) -> dict:
     return {"priority": ids}
 
 
+def read_skip() -> list:
+    if not SKIP.is_file():
+        return []
+    ids = json.loads(SKIP.read_text(encoding="utf-8"))
+    if isinstance(ids, dict):
+        ids = ids.get("skip", [])
+    return [i for i in ids if isinstance(i, str)]
+
+
+def set_skip(path_or_json) -> dict:
+    """Atomically write only skip.json (never state.json / lock); safe while a job runs. Unions with existing ids."""
+    raw = str(path_or_json)
+    ids = json.loads(Path(raw).read_text(encoding="utf-8")) if Path(raw).is_file() else json.loads(raw)
+    if isinstance(ids, dict):
+        ids = ids.get("skip", [])
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        raise ValueError("skip must be a list of job id strings")
+    merged = list(dict.fromkeys(read_skip() + ids))
+    atomic_write(SKIP, {"skip": merged})
+    return {"skip": merged}
+
+
+def apply_skips(state: dict) -> bool:
+    """Under the tick lock: queued rows listed in skip.json (or eval/SFT rows whose dependency is skipped) become
+    'skipped' with a reason. Running/terminal rows are never touched. Returns True if state changed."""
+    ids = set(read_skip())
+    changed = False
+    by_id = {r["id"]: r for r in state["jobs"]}
+    again = True
+    while again:
+        again = False
+        for r in state["jobs"]:
+            if r["state"] != "queued":
+                continue
+            dep_skipped = (r["kind"] == "eval" or r["id"] in SFT_JOBS) and \
+                any(by_id[d]["state"] == "skipped" for d in r.get("dependencies", []) if d in by_id)
+            if r["id"] in ids or dep_skipped:
+                r["state"] = "skipped"
+                r["skip_reason"] = "listed in skip.json" if r["id"] in ids else "dependency skipped"
+                r["skipped_utc"] = now()
+                changed = again = True
+    return changed
+
+
 def _eval_of(jid: str):
     """Train job id an eval-only row (depth sweep / decoding variant) evaluates, else None."""
     if jid in DEPTH_EVAL:
@@ -460,8 +505,9 @@ def pick_next(state: dict, path: Path):
     """First eligible queued row in effective order. Marks eval rows with failed deps skipped (persisting)."""
     by_id = {r["id"]: r for r in state["jobs"]}
     prio = read_priority()
+    skipped = set(read_skip())
     for r in effective_order(state, prio):
-        if r["state"] != "queued":
+        if r["state"] != "queued" or r["id"] in skipped:
             continue
         # With a priority list, a train job's chain dependency is only an ordering hint
         # (the priority rank replaces it); eval dependencies on their training job always hold.
@@ -587,6 +633,8 @@ def tick(dry_run: bool = False) -> int:
         if merge_appended(state):
             atomic_write(path, state)
             state = inspect_state(path)
+        if apply_skips(state):
+            atomic_write(path, state)
         by_id = {r["id"]: r for r in state["jobs"]}
         resume = [r for r in state["jobs"] if r["state"] == "running"]
         if len(resume) > 1:
@@ -655,7 +703,11 @@ def main():
                     help="with --append-jobs: also append a '<id>_factual' factual_eval row after every train/SFT entry")
     g.add_argument("--set-priority", metavar="JSON",
                    help="ordered JSON list of job ids (or file) written to priority.json; read at tick time")
+    g.add_argument("--skip", metavar="JSON",
+                   help="JSON list of job ids (or file) written to skip.json; at tick time still-queued ones become skipped")
     a = ap.parse_args()
+    if a.skip:
+        print(json.dumps(set_skip(a.skip))); return
     if a.set_priority:
         print(json.dumps(set_priority(a.set_priority))); return
     if a.append_jobs:
@@ -675,6 +727,9 @@ def main():
         prio = read_priority()
         print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1))
         print("priority:", json.dumps(prio))
+        sk = set(read_skip())
+        print("skipped:", json.dumps([j["id"] for j in s["jobs"] if j["state"] == "skipped"]),
+              "| pending skip.json ids:", json.dumps(sorted(sk - {j["id"] for j in s["jobs"] if j["state"] == "skipped"})))
         print("effective order (queued/running):", json.dumps(
             [j["id"] for j in effective_order(s, prio) if j["state"] in ("queued", "running")])); return
     raise SystemExit(tick(dry_run=a.dry_run))

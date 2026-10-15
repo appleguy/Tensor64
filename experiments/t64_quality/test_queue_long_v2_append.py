@@ -39,16 +39,17 @@ class FactualEvalRows(unittest.TestCase):
 class AppendJobs(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.old = (q.Q, q.APPENDED, q.PRIORITY)
+        self.old = (q.Q, q.APPENDED, q.PRIORITY, q.SKIP)
         q.Q = Path(self.tmp.name)
         q.APPENDED = q.Q / "appended_jobs.json"
         q.PRIORITY = q.Q / "priority.json"
+        q.SKIP = q.Q / "skip.json"
         self.state_path = q.Q / "state.json"
         q.atomic_write(self.state_path, q.initial_state())
         q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear(); q.EXTRA_TRAIN.clear()
 
     def tearDown(self):
-        q.Q, q.APPENDED, q.PRIORITY = self.old
+        q.Q, q.APPENDED, q.PRIORITY, q.SKIP = self.old
         q.EXTRA_ARCH.clear(); q.EXTRA_QAT_BITS.clear(); q.DEPTH_EVAL.clear(); q.SFT_JOBS.clear(); q.VARIANT_EVAL.clear(); q.FACTUAL_EVAL.clear(); q.EXTRA_KEEP_CKPTS.clear(); q.EXTRA_TRAIN.clear()
         self.tmp.cleanup()
 
@@ -72,6 +73,26 @@ class AppendJobs(unittest.TestCase):
         self.assertEqual(rows["L70_g3_head128"]["state"], "queued")
         base_ids = [i for i, _ in q.JOBS]
         self.assertEqual([r["id"] for r in st["jobs"]][:2 * len(base_ids)], [x for i in base_ids for x in (i, i + "_eval")])
+
+    def test_skip_sidecar_marks_queued_and_dependents(self):
+        before = self.state_path.read_text()
+        q.set_skip('["L10_g11"]')
+        self.assertEqual(self.state_path.read_text(), before)  # sidecar only
+        st = json.loads(before)
+        ids = [r["id"] for r in st["jobs"]]
+        self.assertIn("L10_g11", ids)
+        ev = [r for r in st["jobs"] if r["kind"] == "eval" and "L10_g11" in r["dependencies"]]
+        st["jobs"][ids.index("L20_g3")]["state"] = "running"
+        q.set_skip('["L20_g3"]')  # running: untouched
+        self.assertEqual(q.read_skip(), ["L10_g11", "L20_g3"])
+        self.assertTrue(q.apply_skips(st))
+        by = {r["id"]: r for r in st["jobs"]}
+        self.assertEqual(by["L10_g11"]["state"], "skipped")
+        self.assertIn("skip.json", by["L10_g11"]["skip_reason"])
+        self.assertEqual(by["L20_g3"]["state"], "running")
+        for e in ev:
+            self.assertEqual(by[e["id"]]["state"], "skipped")
+        self.assertNotIn(q.pick_next(st, self.state_path) or {"id": None}, [by["L10_g11"]])
 
     def test_priority_reorders_without_touching_state(self):
         q.append_jobs(WAVE2)
