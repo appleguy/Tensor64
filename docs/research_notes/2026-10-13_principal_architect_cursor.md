@@ -31,6 +31,8 @@ Decision note: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.m
 
 - 2026-10-15 00:2xZ: SOL3_DONE + SOL4_DONE integrated (kernel lib: 547.7→451.7 ms/token, 2.21 tok/s, bit-exact; GEMV still ~97 MMAC/s). knowledge_v1 built (simplewiki 57M + facts 138M tokens; 4cc commits); **L210b_lead_5b_knowledge** queued after L200 (mix 0.70/0.08/0.06/0.16). TODO before queue end: add a runner `--skip` sidecar and skip stale `L210_lead_5b_knowledge` (+evals) — superseded by L210b. SOL5 + Gemini Engram-integration handoffs given to owner.
 
+- 2026-10-15 ~01:45Z: queue stalled after L150 training — CPU-only Qwen llama-server counted as "competing GPU process". Fixed (1c07268): llama processes block only if GPU memory ≥1 GiB. Queue resumed with L150 eval. If ticks return 2 with GPU idle: run `--tick` manually to read the blocker.
+
 ## On resume
 0e. If a `SOL4_DONE` line exists: read `2026-10-14_kernel_library_and_optimization_v1.md` summary; update ms/token + per-stage table in thinking_v2; feed new kernel telemetry to the simulator recalibration.
 0d. If a `GEMINI_ENGRAM_DONE` line exists: read `2026-10-14_engram_on_device_v1.md` summary (on-device Engram fetch µs/token, SD tier, exporter parity); integrate into thinking_v2 + latency model.
