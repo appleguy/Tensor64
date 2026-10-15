@@ -1,0 +1,74 @@
+{
+  "schema": "tensor64-open-slm-recipe-ablation-v1",
+  "status": "staged_not_enqueued",
+  "owner_lane": "M",
+  "purpose": "Matched low-cost data-mixture adaptation inspired by published SLM recipes, not exact reproduction of any upstream checkpoint",
+  "requires": "Native Windows CUDA, admission by existing serial queue coordinator, no simultaneous heavy inference or training, no writes to E:; verify immutable build manifests before start",
+  "data_dir": "T:\\z-scratch\\t64q1\\data_nr",
+  "repo": "T:\\z-scratch\\t64q1\\repo",
+  "python": "E:\\Tensor64\\corpus-cache\\tools\\english_facts_venv\\Scripts\\python.exe",
+  "tokenizer_directory": "E:\\Tensor64\\corpus-cache\\frozen8k_tokenizer_with_metadata_v1",
+  "v2_corpus_root": "E:\\Tensor64\\corpus-cache\\compiled\\english_facts_refined_v2",
+  "output_root": "T:\\z-scratch\\t64q1\\runs",
+  "global_options": {
+    "steps": 128,
+    "batch_size": 16,
+    "seq_len": 128,
+    "grad_accum": 4,
+    "warmup": 8,
+    "lr": 0.0006,
+    "seed": 1996,
+    "val_every": 32,
+    "val_seqs": 64,
+    "ckpt_every": 64,
+    "keep_ckpts": 1,
+    "qat_bits": 4,
+    "no_persona_eval": true,
+    "locked_eval_arm": "refined",
+    "device": "cuda",
+    "max_exposure": 3
+  },
+  "architecture": {
+    "core_resident": true,
+    "d_model": 512,
+    "head_dim": 64,
+    "n_heads": 8,
+    "n_kv_heads": 2,
+    "n_groups": 1,
+    "n_physical_layers": 3,
+    "loops": 4,
+    "shared_ffn_hidden": 1024,
+    "kv_share_loops": true,
+    "use_engram": false,
+    "use_moe": false
+  },
+  "arms": [
+    {
+      "id": "R0_reference_mix",
+      "mix": "general=0.92,reasoning=0.08",
+      "description": "Reference general-first mixture adapted from existing English/facts queue"
+    },
+    {
+      "id": "R1_reasoning_enriched",
+      "mix": "general=0.70,reasoning=0.30",
+      "description": "One-variable reasoning-data fraction test, inspired by small-SLM curriculum research"
+    }
+  ],
+  "expected_tokens_per_arm": 1048576,
+  "disclaimers": [
+    "Do not compare raw training loss between arms without common independent heldout evaluation",
+    "These are Ultra-native architecture experiments rather than retrainings of Pythia/SmolLM2/OLMo",
+    "No checkpoint comparison is valid until both runs succeed under matched tokenizer/split/seed/budget and evaluation"
+  ],
+  "outputs_expected": [
+    "training loss trace",
+    "locked heldout NLL",
+    "48x128 generations",
+    "immutable checkpoint SHA",
+    "observed tokens/sec and peak VRAM",
+    "N64 mapped bytes/token prediction"
+  ],
+  "references": [
+    "docs/research_notes/2026-10-15_open_slm_repro_audit_v1.md"
+  ]
+}
