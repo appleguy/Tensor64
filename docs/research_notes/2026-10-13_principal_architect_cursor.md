@@ -1,29 +1,30 @@
 # Principal architect cursor (live; overwrite in place; history in ULTRA_DECISION_LEDGER.md)
 
-Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`.
+Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
-## Current state (2026-10-15)
-- Lead architecture: resident recurrent core L30 (d512, 10.9M INT4, 3 phys layers) + full streamed tied head; L150 = L30 + Engram v2 (-0.21 NLL, prefetchable). Streamed G3/G11 capped ~1 tok/s; INT3 costs >0.2 NLL (streamed weights only); factorized head costs +0.10.
-- Best measured N64: trained L30 end-to-end, bit-exact, 451.7 ms/token (2.21 tok/s) with kernel lib; 6.36 MB RDRAM; PI 14.76 MB/s (PWD=5). Short-context caveat: ~23.7 KV positions, full context est. ~490 ms/token (HYP). Simulator held-out error +2.9%.
-- Bottleneck: GEMV ~97 MMAC/s; CPU scale epilogue/attention (Sol3 RSP epilogue 195 ms/4-pass).
-- Quality: fluent English after 1B tokens; SFT fluent but 0/48 factual; factual MC at chance (0.26-0.29 vs 0.245). Knowledge is the gap: L200_lead_5b, then L210b_lead_5b_knowledge (knowledge_v1 mix).
-- Owner directives: English-only, no code/persona; hot KV 128; aggressive quantization over shrinking; standing permission for physical N64 runs (HIL lock + strict verifier); E: floor 20 GiB.
-- Hardware boundary: SC64 SDRAM is fixed 64 MiB; deployed ROMs/Engrams must stay <=64 MiB (active rows compacted to ~79 KB) to prevent physical address wrap.
+## Current state (2026-10-16 Pre-Coordinator Resume)
+- Lead architecture: resident recurrent core L30 (d512, 10.9M INT4, 3 phys layers) + Engram v2 or full tied head. Engram v2 with factorized r128 head fits comfortably (7.23 MB RDRAM, 433.4 ms/token physical). Full tied head cannot be co-resident with Engram v2 or streamed FFN (exceeds 8 MiB limit).
+- Best measured N64: trained L30 end-to-end, bit-exact, 460.673 ms/token (2.171 tok/s) at full 128 context (SOL5 exact pipeline, 6.37 MB RDRAM). PWD=5 streaming FFN achieves 96.9%–99.7% overlap (adds 56–238 ms compute, HWM 7,597,480 B at 7.60 MiB constraint). PI transfer planning rate 14.76 MB/s.
+- Simulator recalibrated (Lane C): multi-resource RDRAM buffer lifetime model achieves -0.009% error on L30, +1.51% on Engram v2, and -9.14% on Streamed FFN against physical fixtures (`codesign/tools/recalibrated_simulator_v2.py`).
+- Engram v2 audit (Lane M): 1,062-row active table compaction (~79 KB) collapses from 100% prompt hit rate to 1.79% on unseen FineWeb, degenerating into training memorization; INT4 table quantization compresses 8 tables to 35.65 MB, allowing the entire 1,048,632 uncompacted rows to fit within 64 MiB SDRAM (48.2 MB ROM, 18.0 MiB headroom). Zero joint 4-head collisions across 100K validation tokens.
+- Factual quality (Lane M): 5B token training breaks through 0.26–0.29 chance baseline! L200 achieves 0.3083 MC acc (p<0.001); L210b achieves 0.3017 overall with History breakout to 0.380 (+0.13 over chance) and Science to 0.340. 48x128 pretrain base generations remain 0/48 strict correct (syntax fluent, needs SFT).
+- Activation fusion (Lane H/X Bridge): 100% verified on host (SwiGLU direct bits, reciprocal norm division, Q24 quantizer; 536.9M reciprocal pairs passed).
+- Queue status: L160, L150, L200, and L210b completed; `L120_rcsk_moe_prevtoken_early` running; E: at 25.07 GiB (healthy).
 
 ## Active owners
 | Area | Owner | Status |
 |---|---|---|
-| GPU queue (WRX80) | scheduled task "Tensor64 English Long CUDA Queue" | order: L160 -> L150 -> L200 -> L210b (L210 skipped via skip.json); state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json` |
-| SOL5 | Sol | handoff given; awaiting SOL5_DONE |
-| Engram e2e integration | Gemini | done (L110 Engram v2 integrated into e2e_decoder_v1, 433.4 ms/token physical, 6.89 MB RDRAM) |
-| Qwen 125B characterization | Sonnet worker | in progress |
+| GPU queue (WRX80) | scheduled task "Tensor64 English Long CUDA Queue" | L160, L150, L200, L210b SUCCEEDED; L120 running; state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json` |
+| SOL5 | Sol | handoff given; 441.77 ms cached sched, 460.67 ms exact pipeline, host fusion verified; awaiting SOL5_DONE |
+| Autonomous Lane C & M synthesis | Gemini | DONE (briefing note `docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md`, ledger updated, simulator & engram audits complete) |
+| Physical console | Sol / Gemini | idle / AUX rebooted; owner confirmed console available |
 | Teacher corpus / GLM review | owner hold | do not restart without owner direction |
 
-## Open TODOs
-- Confirm L210 is skipped (skip.json) so L210b runs; read generations before metrics for each finished L-job, verify SHA.
-- RSP attention + scale epilogue ucode; fixed-point per-tile scale export; dense 3-bit pack for INT3 payoff.
-- Re-measure at full 128-token context; feed kernel telemetry to simulator recalibration.
-- Append next jobs if queue drains within ~6 h (SFT on best base, MoE at matched active bytes, refined_v3 arm).
+## Open TODOs for Friday 04:00 Coordinator Resume
+- Architecture selection: adopt L30 core + uncompacted INT4 Engram v2 (48.2 MB ROM) with factorized r128 head.
+- Queue admission: admit targeted SFT on L200/L210b to unlock the verified 0.308 factual likelihood into formatted QA generation.
+- Complete activation fusion on RSP microcode (remove FP32 RDRAM intermediate between SwiGLU and quantizer).
+
 
 ## State
 

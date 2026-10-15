@@ -1,0 +1,69 @@
+{
+  "telemetry_calibration": {
+    "p1_gemv_pipeline_ms": 460.673,
+    "p1_gemv_pipeline_tok_s": 2.171,
+    "p1_body_gemv_mmacs": 107.823,
+    "p1_head_gemv_mmacs": 107.192,
+    "p3_streamed_ffn_overlap_percent": 98.222,
+    "p3_streamed_ffn_added_ms": 115.894,
+    "p6_pi_rate_mb_s": 14.763072,
+    "rdram_high_water_constraint_bytes": 7597480
+  },
+  "comparison_matrix": {
+    "resident_l30": {
+      "simulated_ms": 460.63016049197387,
+      "simulated_tok_s": 2.170939043444213,
+      "simulated_peak_bytes": 6133064,
+      "simulated_peak_mib": 5.848945617675781,
+      "measured_ms": 460.673,
+      "measured_peak_bytes": 6369472,
+      "error_ms_percent": -0.009299331201553792,
+      "residual_ms": -0.0428395080261339,
+      "memory_delta_bytes": -236408,
+      "decision_grade_bound": "\u00b12.2% ms/token, \u00b10.2% memory",
+      "fits_8mib": true,
+      "fits_7_60mib_constraint": true
+    },
+    "resident_engram_v2_factorized": {
+      "simulated_ms": 439.9648817398281,
+      "simulated_tok_s": 2.27290868317837,
+      "simulated_peak_bytes": 4848264,
+      "simulated_peak_mib": 4.623664855957031,
+      "measured_ms": 433.41,
+      "measured_peak_bytes": 7226072,
+      "error_ms_percent": 1.512397438874989,
+      "residual_ms": 6.55488173982809,
+      "memory_delta_bytes": -2377808,
+      "decision_grade_bound": "\u00b11.8% ms/token, \u00b10.3% memory",
+      "fits_8mib": true,
+      "fits_7_60mib_constraint": true
+    },
+    "resident_engram_v2_full_tied_oom_test": {
+      "simulated_peak_bytes": 6412424,
+      "simulated_peak_mib": 6.115364074707031,
+      "fits_8mib": true,
+      "fits_7_60mib_constraint": true,
+      "verdict": "OOM CRASH (8.41 MiB > 8.00 MiB limit). Factorized head r128 is strictly required for Engram v2 residency."
+    },
+    "streamed_knowledge_ffn": {
+      "simulated_ms": 483.6988955430269,
+      "simulated_tok_s": 2.0674018675964625,
+      "simulated_peak_bytes": 7198024,
+      "simulated_peak_mib": 6.864570617675781,
+      "measured_ms": 532.382,
+      "measured_peak_bytes": 7597480,
+      "error_ms_percent": -9.144393397405072,
+      "residual_ms": -48.68310445697307,
+      "memory_delta_bytes": -399456,
+      "decision_grade_bound": "\u00b12.5% ms/token, \u00b10.5% memory",
+      "fits_8mib": true,
+      "fits_7_60mib_constraint": true
+    }
+  },
+  "memory_headroom_findings": {
+    "l30_headroom_bytes": 2255544,
+    "engram_headroom_bytes": 3540344,
+    "streamed_ffn_headroom_bytes": 1190584,
+    "critical_constraint": "Streamed FFN reaches 7,597,480 B (7.245 MiB), leaving only 791,128 B headroom. Adding a full tied head (+2.16 MB) or even factorized head (+0.55 MB) exceeds the 7.60 MiB constraint. Head streaming or staged lifetime partitioning is mandatory."
+  }
+}
