@@ -14,7 +14,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 |---|---|---|
 | GPU queue (WRX80) | scheduled task "Tensor64 English Long CUDA Queue" | order: L160 -> L150 -> L200 -> L210b (L210 skipped via skip.json); state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json` |
 | SOL5 | Sol | handoff given; awaiting SOL5_DONE |
-| Engram e2e integration | Gemini | integrating Engram into e2e decoder; coordinate SC64 use |
+| Engram e2e integration | Gemini | done (L110 Engram v2 integrated into e2e_decoder_v1, 433.4 ms/token physical, 6.89 MB RDRAM) |
 | Qwen 125B characterization | Sonnet worker | in progress |
 | Teacher corpus / GLM review | owner hold | do not restart without owner direction |
 
@@ -25,6 +25,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - Append next jobs if queue drains within ~6 h (SFT on best base, MoE at matched active bytes, refined_v3 arm).
 
 ## State
+- GEMINI_ENGRAM2_DONE 2026-10-15T09:25:00Z 6aed37e 433.4ms/token
 - SOL5_PROGRESS 2026-10-15T08:59Z b5acb92 — full128 exact control 490.144 ms/token; exact pipeline 460.673 (107.823 body MMAC/s); batching 464.075, left optional. Durable-library promotion and visible heartbeat in progress; softmax/streamed-FFN measurements pending. See SOL5 note Current cursor.
 - SOL5_CHECKPOINT 2026-10-15T05:56:21Z — owner-requested budget checkpoint; see `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md` Current cursor and linked private recovery packet. Code/build progress preserved; physical runs blocked before upload by absent AUX echo; nothing staged. SOL5 incomplete; no new ms/token or overlap result.
 - 2026-10-15: PRINCIPAL PAUSED for owner usage conservation until Fri 04:00 local. Hourly auto-continue removed. Qwen 125B characterization worker stopped mid-run (resume by SendMessage to it or re-run; raw results in /tmp/qb and T:\z-scratch\qwen125b_cpu_bench_20261014; playbook row still PENDING). GPU queue continues autonomously (L200→L210b→…).
