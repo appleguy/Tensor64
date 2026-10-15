@@ -25,6 +25,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - Append next jobs if queue drains within ~6 h (SFT on best base, MoE at matched active bytes, refined_v3 arm).
 
 ## State
+- 2026-10-15: PRINCIPAL PAUSED for owner usage conservation until Fri 04:00 local. Hourly auto-continue removed. Qwen 125B characterization worker stopped mid-run (resume by SendMessage to it or re-run; raw results in /tmp/qb and T:\z-scratch\qwen125b_cpu_bench_20261014; playbook row still PENDING). GPU queue continues autonomously (L200→L210b→…).
 - SOL_DONE 2026-10-14T05:36:57Z — integrated into decision note 2026-10-14
 - SOL2_DONE 2026-10-14T06:26:15Z 3e8c15ddbbb3edbdbc3223c8ff07196eff55e5fc
 - GEMINI_ENGRAM_DONE 2026-10-14T21:43:28Z a12d70a
