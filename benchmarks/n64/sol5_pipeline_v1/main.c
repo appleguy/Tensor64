@@ -151,6 +151,7 @@ int main(void) {
     guard_mem = memalign(64, DOT_BYTES + 2 * GUARD_BYTES);
     if (!model || !g_state || !guard_mem || !e_model_load(model, blob, blob_n)) { t64_hwtelemetry_logf("ERROR,e2e,model_load\n"); goto failed; }
     e_state *st = g_state;
+    memset(st, 0, sizeof(*st)); /* e_state_reset preserves clock; initialize it first. */
     memset(guard_mem, 0xa5, DOT_BYTES + 2 * GUARD_BYTES);
     data_cache_hit_writeback_invalidate(guard_mem, DOT_BYTES + 2 * GUARD_BYTES);
     raw = (uint16_t *)(guard_mem + GUARD_BYTES);

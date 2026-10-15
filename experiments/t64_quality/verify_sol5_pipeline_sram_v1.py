@@ -15,6 +15,8 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
     pbin=b'T64PRM01'+struct.pack('>II',len(exp['results']),1)
     for p in exp['results']:pbin+=struct.pack('>I',128)+b''.join(struct.pack('>H',x) for x in p['ids'])
     if hashlib.sha256(pbin).hexdigest()!=meta['prompts_sha256']:raise ValueError('oracle prompt identity')
+    oracle_sha=hashlib.sha256(expected.read_bytes()).hexdigest()
+    if meta.get('expected_sha256')!=oracle_sha or meta['source_sha256'].get('expected.json')!=oracle_sha:raise ValueError('CPU oracle digest/ROM binding')
     fp=hashlib.sha256(json.dumps(meta['source_sha256'],sort_keys=True).encode()).hexdigest()
     if fp!=meta['source_fingerprint'] or meta['rom_build_id']!='t64rom1:e2e'+fp[:20]:raise ValueError('source identity')
     report=base_verify(sram,rom,manifest,elf,expected)
@@ -39,6 +41,24 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
         total=int(a['total_ticks']);reported=report['prompts'][key[0]][key[1]+'_ticks']
         if total!=reported or stage_sum!=int(a['stage_ticks']) or total<stage_sum or total-stage_sum!=int(a['unattributed_ticks']):raise ValueError('accounting arithmetic')
         if int(a['tokens'])!=(127 if key[1]=='prefill' else 1) or int(st['tokens'])!=int(a['tokens']):raise ValueError('accounting token count')
+    if meta.get('batch_linears',False):
+        canary=[attributes(x,'T64BENCH,SOL5_BATCH_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_BATCH_CANARY,')]
+        if canary!=[{'passed':'1','contract':'qkv_gate_up_v1'}]:raise ValueError('batched-linear canary')
+        report['batch_linears']='QKV_loop0_and_gate_up_single_fence'
+    if meta.get('norm_contract','SOL4_FP32')=='q14_bfp_v1':
+        canary=[attributes(x,'T64BENCH,SOL5_NORM_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_NORM_CANARY,')]
+        if canary!=[{'passed':'1','contract':'q14_bfp_v1','bound_local_relative_l1':'0.006'}]:raise ValueError('fixed-norm canary')
+        if exp.get('norm_contract')!='q14_bfp_v1':raise ValueError('fixed-norm oracle contract')
+        report['norm_contract']='q14_bfp_v1; exact changed-contract CPU oracle, host local restored-vector relative-L1 gate 0.006'
+    elif meta.get('norm_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown norm contract')
+    if any(exp.get(k,'SOL4_FP32')!=meta.get(k,'SOL4_FP32') for k in ['norm_contract','softmax_contract']):raise ValueError('CPU oracle precision contract differs')
+    if meta.get('norm_contract','SOL4_FP32')=='SOL4_FP32' and meta.get('softmax_contract','SOL4_FP32')=='SOL4_FP32' and exp.get('oracle')!='unmodified_committed_SOL4_C_CPU_backend':raise ValueError('baseline oracle contract')
+    if meta.get('softmax_contract','SOL4_FP32')=='q8_bf_v1':
+        canary=[attributes(x,'T64BENCH,SOL5_SOFTMAX_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_SOFTMAX_CANARY,')]
+        if canary!=[{'passed':'1','contract':'q8_bf_v1','bound_local_relative_l1':'0.006'}]:raise ValueError('fixed-softmax canary')
+        if exp.get('oracle')!='SOL5_fixed_softmax_contract_CPU_with_local_relative_L1_gate_0.006':raise ValueError('fixed-softmax oracle contract')
+        report['softmax_contract']='q8_bf_v1; exact changed-contract CPU oracle, host local coefficient relative-L1 gate 0.006'
+    elif meta.get('softmax_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown softmax contract')
     if report['aux_final']['ready']!='1':raise ValueError('AUX not ready')
     report['schema']='t64-sol5-full-context-physical-sram-v1'
     report['profile_contract']=meta['profile_contract'];report['accounting']=accounts

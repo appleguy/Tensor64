@@ -50,12 +50,52 @@ def profile_core(src):
         src=src.replace(old,new)
     return src
 
+
+def fixed_softmax_core(src):
+    src=src.replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "softmax_adapter.h"',1)
+    begin=src.index('    TICK(s, S_ASOFT, {')
+    end=src.index('    TICK(s, S_AVAL,',begin)
+    return (src[:begin]+'    TICK(s, S_ASOFT, {\n'
+        '        ok = sol5_softmax_attention(s, l);\n'
+        '        if (ok && be->sync_out) be->sync_out(be->ctx, s->wcodes, sizeof(s->wcodes));\n'
+        '    });\n    if (!ok) return false;\n'+src[end:])
+
+
+def batch_core(src):
+    src=src.replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "batch_adapter.h"',1)
+    old='            if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q)) return -1;\n            if (r == 0) {\n                if (!gemv_with_quant(s, be, &W[M_WK], &s->quant, s->k) || !gemv_with_quant(s, be, &W[M_WV], &s->quant, s->v)) return -1;\n            }'
+    new='            if (r == 0) {\n                const e_mat *ms[3]={&W[M_WQ],&W[M_WK],&W[M_WV]};\n                float *ys[3]={s->q,s->k,s->v};\n                if (!sol5_batch_linears(s,be,ms,3,&s->quant,ys)) return -1;\n            } else if (!gemv_with_quant(s, be, &W[M_WQ], &s->quant, s->q)) return -1;'
+    if src.count(old)!=1:raise ValueError('QKV batching boundary')
+    src=src.replace(old,new)
+    old='            if (!gemv_with_quant(s, be, &W[M_WG], &s->quant, s->gate) || !gemv_with_quant(s, be, &W[M_WU], &s->quant, s->up)) return -1;'
+    new='            {\n                const e_mat *ms[2]={&W[M_WG],&W[M_WU]};float *ys[2]={s->gate,s->up};\n                if (!sol5_batch_linears(s,be,ms,2,&s->quant,ys)) return -1;\n            }'
+    if src.count(old)!=1:raise ValueError('gate/up batching boundary')
+    return src.replace(old,new)
+
+
+def fixed_norm_core(src):
+    # The adapter intentionally omits y_out; fail closed if this pinned core starts consuming it.
+    if src.count('s->n')!=3 or src.count('t64_norm_quant(')!=3:raise ValueError('normalized vector has a new consumer')
+    return src.replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "norm_adapter.h"',1).replace('t64_norm_quant(','sol5_norm_adapter(')
+
+
+def validate_oracle_cache(cached,requested,ids):
+    if (cached['blob_sha256']!=requested['blob_sha256'] or cached['source_commit']!=requested['source_commit']
+        or cached.get('oracle')!=requested['oracle'] or [p['ids'] for p in cached['results']]!=ids
+        or any(cached.get(k,'SOL4_FP32')!=requested.get(k,'SOL4_FP32') for k in ['norm_contract','softmax_contract'])):
+        raise ValueError('CPU oracle cache input/contract mismatch')
+    if any(len(p.get('tokens',[]))!=1 or len(p.get('logit_crc32',[]))!=1 for p in cached['results']):
+        raise ValueError('CPU oracle cache output shape mismatch')
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--output',type=Path,required=True)
     ap.add_argument('--source-ref',default='8e73370')
     ap.add_argument('--kernel-source',choices=['pinned','working'],default='pinned')
     ap.add_argument('--gemv-overlay',type=Path,help='explicit alternate library-ABI GEMV overlay')
+    ap.add_argument('--batch-linears',action='store_true',help='QKV and gate/up share one dispatch fence; baseline arithmetic')
+    ap.add_argument('--fixed-norm',action='store_true',help='Q14/BFP RSP fused norm+quant with local restored-vector L1 gate')
+    ap.add_argument('--fixed-softmax',action='store_true',help='Q8.8/BF RSP softmax; exact changed-contract CPU oracle and local coefficient gate')
     ap.add_argument('--oracle-cache',type=Path,help='reuse exact same committed-core/weights/prompt CPU results')
     ap.add_argument('--export-dir',type=Path,default=PRIVATE/'e2e_L30_v1/export_v1')
     ap.add_argument('--prompts',type=Path,default=PRIVATE/'e2e_L30_v1/prompts_v1.json')
@@ -66,8 +106,49 @@ def main():
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
     original={p:git_bytes(ref,p) for p in PINNED};files=dict(original)
     original_core=files[CORE+'e2e_core.c']
-    files[CORE+'e2e_core.c']=profile_core(original_core.decode()).encode()
-    files[CORE+'main.c']=HARNESS.read_bytes()
+    numerical_core=original_core
+    if a.batch_linears:
+        for n in ['batch_adapter.c','batch_adapter.h','batch_backend.inc']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
+        numerical_core=batch_core(numerical_core.decode()).encode()
+        mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/main.o $(BUILD_DIR)/batch_adapter.o $(BUILD_DIR)/e2e_core.o')
+        files[CORE+'Makefile']=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_BATCH_RSP=1',1).encode()
+    if a.fixed_softmax:
+        if a.oracle_cache:raise ValueError('softmax changed contract cannot use the baseline oracle cache')
+        numerical_core=fixed_softmax_core(numerical_core.decode()).encode()
+        softnames=['sol5_softmax.h','sol5_softmax_rsp.h','sol5_softmax_ref.c','sol5_softmax_convert.c','sol5_softmax_rsp.c','rsp_sol5_softmax.S','sol5_softmax_lut.h','sol5_softmax_lut_rsp.inc']
+        for n in softnames:files['benchmarks/n64/sol5_softmax/'+n]=(ROOT/'benchmarks/n64/sol5_softmax'/n).read_bytes()
+        for n in ['softmax_adapter.c','softmax_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
+        mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/softmax_adapter.o $(BUILD_DIR)/sol5_softmax_ref.o $(BUILD_DIR)/sol5_softmax_convert.o $(BUILD_DIR)/sol5_softmax_rsp.o $(BUILD_DIR)/rsp_sol5_softmax.o $(BUILD_DIR)/e2e_core.o')
+        mk=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_SOFTMAX_RSP=1',1);files[CORE+'Makefile']=mk.encode()
+        hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "softmax_adapter.h"',1).replace('    return 0;','    sol5_softmax_host_metrics();\n    return 0;')
+        files[CORE+'host_test.c']=hosttest.encode()
+    profiled_core=profile_core(numerical_core.decode()).encode()
+    if a.fixed_norm:
+        if a.oracle_cache:raise ValueError('fixed norm cannot reuse baseline oracle')
+        normnames=['sol5_normq.h','sol5_normq_rsp.h','sol5_normq_ref.c','sol5_normq_rspq.c','rsp_sol5_normq.S']
+        for n in normnames:files['benchmarks/n64/sol5_vector_ops/'+n]=(ROOT/'benchmarks/n64/sol5_vector_ops'/n).read_bytes()
+        for n in ['norm_adapter.c','norm_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
+        mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/norm_adapter.o $(BUILD_DIR)/sol5_normq_ref.o $(BUILD_DIR)/sol5_normq_rspq.o $(BUILD_DIR)/rsp_sol5_normq.o $(BUILD_DIR)/e2e_core.o')
+        files[CORE+'Makefile']=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_NORM_RSP=1',1).encode()
+        numerical_core=fixed_norm_core(numerical_core.decode()).encode();profiled_core=fixed_norm_core(profiled_core.decode()).encode()
+        hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "norm_adapter.h"',1).replace('    return 0;','    sol5_norm_host_metrics();\n    return 0;')
+        files[CORE+'host_test.c']=hosttest.encode()
+    files[CORE+'e2e_core.c']=profiled_core
+    original_harness=HARNESS.read_bytes();harness=original_harness
+    if a.batch_linears:
+        harness=harness.replace(b'#include \"e2e_core.h\"',b'#include \"e2e_core.h\"\n#include \"batch_adapter.h\"')
+        harness=harness.replace(b'static uint32_t lcg',b'#include \"batch_backend.inc\"\n\nstatic uint32_t lcg')
+        harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_batch_canary(model,st)) { t64_hwtelemetry_logf(\"ERROR,sol5_batch_canary\\n\"); goto failed; }\n    t64_hwtelemetry_logf(\"T64BENCH,SOL5_BATCH_CANARY,passed=1,contract=qkv_gate_up_v1\\n\");\n    st->clock = clock_read;',1)
+    if a.fixed_softmax:
+        harness=harness.replace(b'backend=rsp_kv_cpu_softmax',b'backend=rsp_kv_fixed_softmax_q8_bf')
+        harness=harness.replace(b'#include "e2e_core.h"',b'#include "e2e_core.h"\n#include "softmax_adapter.h"')
+        harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_softmax_canary()) { t64_hwtelemetry_logf("ERROR,sol5_softmax_canary\\n"); goto failed; }\n    t64_hwtelemetry_logf("T64BENCH,SOL5_SOFTMAX_CANARY,passed=1,contract=q8_bf_v1,bound_local_relative_l1=0.006\\n");\n    st->clock = clock_read;',1)
+    if a.fixed_norm:
+        harness=harness.replace(b'backend=rsp_kv_cpu_softmax',b'backend=rsp_norm_q14_kv_cpu_softmax')
+        harness=harness.replace(b'backend=rsp_kv_fixed_softmax_q8_bf',b'backend=rsp_norm_q14_kv_fixed_softmax_q8_bf')
+        harness=harness.replace(b'#include \"e2e_core.h\"',b'#include \"e2e_core.h\"\n#include \"norm_adapter.h\"')
+        harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_norm_canary(model)) { t64_hwtelemetry_logf(\"ERROR,sol5_norm_canary\\n\"); goto failed; }\n    t64_hwtelemetry_logf(\"T64BENCH,SOL5_NORM_CANARY,passed=1,contract=q14_bfp_v1,bound_local_relative_l1=0.006\\n\");\n    st->clock = clock_read;',1)
+    files[CORE+'main.c']=harness
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
     if a.gemv_overlay:files[KERNEL+'rsp_scaled_i4.S']=a.gemv_overlay.read_bytes()
@@ -82,15 +163,44 @@ def main():
     for p in prompts['prompts']:
         body=b''.join(struct.pack('>H',x) for x in p['ids'])
         pbin+=struct.pack('>I',128)+body
-    hashes={p:sha(b) for p,b in files.items()}
-    hashes['weights.bin']=sha(weights);hashes['prompts.bin']=sha(pbin)
-    fingerprint=sha(json.dumps(hashes,sort_keys=True).encode());bid='t64rom1:e2e'+fingerprint[:20]
     inst=a.n64_inst.resolve();env=dict(os.environ,N64_INST=str(inst));env['PATH']=str(inst/'bin')+os.pathsep+env.get('PATH','')
     source=out/'source';source.mkdir()
     for p,b in files.items():
         dest=source/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(b)
+    if a.fixed_softmax:
+        for n in softnames:shutil.copyfile(source/'benchmarks/n64/sol5_softmax'/n,source/CORE/n)
+    if a.fixed_norm:
+        for n in normnames:shutil.copyfile(source/'benchmarks/n64/sol5_vector_ops'/n,source/CORE/n)
     # Use library overlays, staged beside the harness as required by n64.mk.
     for n in ['rsp_scaled_i4.S','rsp_attention_kv.S']:shutil.copyfile(source/KERNEL/n,source/CORE/n)
+    # Independent CPU oracle has no timing patch; baseline uses unmodified SOL4,
+    # fixed softmax uses its exact changed-contract reference and local error gate.
+    hostsrc=source/CORE/'reference_core.c';hostsrc.write_bytes(numerical_core)
+    host=out/'host_reference'
+    hostextra=([str(source/CORE/'softmax_adapter.c'),str(source/'benchmarks/n64/sol5_softmax/sol5_softmax_ref.c'),str(source/'benchmarks/n64/sol5_softmax/sol5_softmax_convert.c')] if a.fixed_softmax else [])
+    if a.batch_linears:hostextra.append(str(source/CORE/'batch_adapter.c'))
+    if a.fixed_norm:hostextra += [str(source/CORE/'norm_adapter.c'),str(source/'benchmarks/n64/sol5_vector_ops/sol5_normq_ref.c')]
+    subprocess.run(['clang','-std=c17','-O2','-fno-fast-math','-ffp-contract=off',str(hostsrc),str(source/CORE/'host_test.c')]+hostextra+['-lm','-o',str(host)],check=True)
+    expected={'blob_sha256':sha(weights),'results':[],'oracle':('SOL5_fixed_softmax_contract_CPU_with_local_relative_L1_gate_0.006' if a.fixed_softmax else 'SOL5_fixed_norm_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_norm else 'unmodified_committed_SOL4_C_CPU_backend'),'source_commit':ref,'norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32'}
+    cached=json.loads(a.oracle_cache.read_text()) if a.oracle_cache else None
+    if cached is not None:
+        validate_oracle_cache(cached,expected,[p['ids'] for p in prompts['prompts']])
+    for i,p in enumerate(prompts['prompts']):
+        if cached is not None:
+            expected['results'].append(cached['results'][i]);continue
+        ids=out/f'prompt_{i}.txt';ids.write_text(' '.join(map(str,p['ids']))+'\n')
+        print(f'Host full-context reference {i+1}/{len(prompts["prompts"])}: {p["name"]}',flush=True)
+        cp=subprocess.run([str(host),str(a.export_dir/'weights.bin'),str(ids),'1'],text=True,capture_output=True)
+        (out/f'host_reference_{i}.log').write_text(cp.stdout+cp.stderr)
+        cp.check_returncode()
+        rows=[line.split() for line in cp.stdout.splitlines()]
+        if len(rows)!=1:raise ValueError('host oracle output count')
+        expected['results'].append({'name':p['name'],'ids':p['ids'],'tokens':[int(rows[0][0])],'logit_crc32':[rows[0][1]]})
+    (out/'expected.json').write_text(json.dumps(expected,indent=2)+'\n')
+    hashes={p:sha(b) for p,b in files.items()}
+    hashes['weights.bin']=sha(weights);hashes['prompts.bin']=sha(pbin)
+    hashes['expected.json']=sha((out/'expected.json').read_bytes())
+    fingerprint=sha(json.dumps(hashes,sort_keys=True).encode());bid='t64rom1:e2e'+fingerprint[:20]
     work=out/'native';work.mkdir()
     fs=work/'obj/fsroot';fs.mkdir(parents=True);(fs/'weights.bin').write_bytes(weights);(fs/'prompts.bin').write_bytes(pbin)
     # Native make cannot parse SOURCE_DIR paths containing spaces.
@@ -106,12 +216,12 @@ def main():
     woff=data.find(weights[:1024])
     if woff<0 or data.find(weights[:1024],woff+1)>=0:raise ValueError('nonunique weights ROM offset')
     meta={'schema':'tensor64-e2e-decoder-build-v1','rom_build_id':bid,'rom_sha256':sha(data),
-        'elf_sha256':sha(elf.read_bytes()),'rom_bytes':len(data),'weights_rom_offset':woff,
+        'elf_sha256':sha(elf.read_bytes()),'rom_bytes':len(data),'expected_sha256':hashes['expected.json'],'weights_rom_offset':woff,
         'weights_sha256':sha(weights),'weights_crc32':f'{zlib.crc32(weights)&0xffffffff:08x}',
         'prompts_sha256':sha(pbin),'prompts_crc32':f'{zlib.crc32(pbin)&0xffffffff:08x}',
         'n_prompts':len(prompts['prompts']),'gen_tokens':1,'ffn':1024,'loops':4,
         'checkpoint_sha256':wm['checkpoint_sha256'],'source_sha256':hashes,'source_fingerprint':fingerprint,
-        'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1',
+        'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32','batch_linears':a.batch_linears,'norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32',
         'gemv_overlay_origin':str(a.gemv_overlay.resolve()) if a.gemv_overlay else KERNEL+'rsp_scaled_i4.S@'+ref,
         'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only',
             'embed':'token_plus_step_embeddings','act':'swiglu_plus_both_residuals'},
@@ -124,28 +234,11 @@ def main():
     meta['cflags']='-O2 -fno-fast-math -ffp-contract=off'
     (out/'manifest.json').write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')
     (out/'prompts.json').write_text(json.dumps(prompts,indent=2)+'\n')
-    # Independent CPU oracle uses the unmodified committed core, not the timing patch.
-    hostsrc=source/CORE/'reference_core.c';hostsrc.write_bytes(original_core)
-    host=out/'host_reference'
-    subprocess.run(['clang','-std=c17','-O2','-fno-fast-math','-ffp-contract=off',str(hostsrc),str(source/CORE/'host_test.c'),'-lm','-o',str(host)],check=True)
-    expected={'blob_sha256':sha(weights),'results':[],'oracle':'unmodified_committed_SOL4_C_CPU_backend','source_commit':ref}
-    cached=json.loads(a.oracle_cache.read_text()) if a.oracle_cache else None
-    if cached is not None:
-        if cached['blob_sha256']!=sha(weights) or cached['source_commit']!=ref or [p['ids'] for p in cached['results']]!=[p['ids'] for p in prompts['prompts']]:
-            raise ValueError('CPU oracle cache input/contract mismatch')
-    for i,p in enumerate(prompts['prompts']):
-        if cached is not None:
-            expected['results'].append(cached['results'][i]);continue
-        ids=out/f'prompt_{i}.txt';ids.write_text(' '.join(map(str,p['ids']))+'\n')
-        print(f'Host full-context reference {i+1}/{len(prompts["prompts"])}: {p["name"]}',flush=True)
-        cp=subprocess.run([str(host),str(a.export_dir/'weights.bin'),str(ids),'1'],text=True,capture_output=True,check=True)
-        (out/f'host_reference_{i}.log').write_text(cp.stdout+cp.stderr)
-        rows=[line.split() for line in cp.stdout.splitlines()]
-        if len(rows)!=1:raise ValueError('host oracle output count')
-        expected['results'].append({'name':p['name'],'ids':p['ids'],'tokens':[int(rows[0][0])],'logit_crc32':[rows[0][1]]})
-    (out/'expected.json').write_text(json.dumps(expected,indent=2)+'\n')
-    if HARNESS.read_bytes()!=files[CORE+'main.c']:raise ValueError('harness changed while building')
+    if HARNESS.read_bytes()!=original_harness:raise ValueError('harness changed while building')
     if a.gemv_overlay and a.gemv_overlay.read_bytes()!=files[KERNEL+'rsp_scaled_i4.S']:raise ValueError('GEMV overlay changed while building')
+    if a.fixed_softmax and (any((ROOT/'benchmarks/n64/sol5_softmax'/n).read_bytes()!=files['benchmarks/n64/sol5_softmax/'+n] for n in softnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['softmax_adapter.c','softmax_adapter.h'])):raise ValueError('softmax input changed during build')
+    if a.fixed_norm and (any((ROOT/'benchmarks/n64/sol5_vector_ops'/n).read_bytes()!=files['benchmarks/n64/sol5_vector_ops/'+n] for n in normnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['norm_adapter.c','norm_adapter.h'])):raise ValueError('norm input changed during build')
+    if a.batch_linears and any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['batch_adapter.c','batch_adapter.h','batch_backend.inc']):raise ValueError('batch input changed during build')
     if a.kernel_source=='working' and any((ROOT/KERNEL/n).read_bytes()!=files[KERNEL+n] for n in KERNEL_NAMES):raise ValueError('working kernels changed during build')
     print(json.dumps({'build':str(out),'rom_sha256':meta['rom_sha256'],'build_id':bid,'expected':str(out/'expected.json')},indent=2),flush=True)
 

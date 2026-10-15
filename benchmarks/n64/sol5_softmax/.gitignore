@@ -1,0 +1,5 @@
+build/
+obj/
+*.z64
+*.elf
+*.map
