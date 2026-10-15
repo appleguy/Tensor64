@@ -143,3 +143,24 @@ python3 -u scripts/run_resident_rsp_block_v2_physical.py \
 If the active guest cannot honor AUX reboot, arrange a physical Reset only after the capture listener is ready. A timeout never authorizes automatic reset or SRAM scraping. The passive-reader follow-up handles burst/split log lines and cancellation.
 
 The optional PWD=5 PI-streamed FFN remains unimplemented. Follow-on optimization belongs to the active decoder/kernel workstream; this report adds no competing console run, training job or queue edit. The requested `SOL3_DONE` marker points to the final report commit so the principal's existing resume rule discovers these results.
+
+## Follow-up: frozen KV and remaining optimization value
+
+The measured layer-pass average does **not** carry over unchanged. The decoder's `e_step` gates K/V projections, K RoPE and KV storage on `r==0` (`benchmarks/n64/e2e_decoder_v1/e2e_core.c`). Query projection, q·K, softmax and ·V still run on every pass. Frozen KV changes their values, but does not reduce their dense RSP operation counts at the same shape/context.
+
+**ANALYTIC KV-only correction:** the probe spends 12.006 ms on K/V projections and 2.399 ms on KV storage across four passes. Skipping these in the later three passes saves 10.804 ms per four-pass layer, reducing the average from 48.716 to **46.015 ms**; later passes are approximately **45.115 ms**. Skipping K RoPE adds a small further saving. This is subtraction from measured stages, not a new physical result. It does not correct for the decoder's different norm/step-embedding code, cache behavior, exp implementation, head, or active context. The original 607.475 ms/token projection deliberately retained all repeated-KV work.
+
+**MEASURED-PHYS decoder reference:** use the accepted `e2e_L30_opt5/hw_run1` run, 451.684 ms/token. Averaging all five equal-length decode runs gives core GEMV **262.810 ms**, tied-head backend **43.363 ms**, and softmax/weight conversion (`asoft`) **11.586 ms/token**. The short prompts plus generation exercise an average of **23.7 active positions** (ANALYTIC workload count); RSP K/V dot kernels still process their padded 128 slots. Some summary-note stage values came from individual prompts; these figures average all prompts.
+
+| Opportunity | Present evidence / ANALYTIC limit | HYPOTHESIS, unmeasured saving |
+|---|---|---|
+| Fused fixed-point RSP score scaling, LUT softmax, normalization and weight conversion, current short contexts | `asoft` costs 11.586 ms/token; eliminating the entire stage cannot save more than that stage without also changing adjacent work | New stage cost 2–5 ms/token; net saving **6.6–9.6 ms/token** |
+| Same softmax work at full 128-position context | Descriptive fit across the five prompts predicts about 50 ms/token for the present CPU stage; this extrapolates far beyond the observed context domain and has no held-out validation | New stage cost 8–15 ms/token; net saving **about 35–42 ms/token** |
+| DMEM weight double buffering | Already implemented: asynchronous `GV_W0/GV_W1` prefetch. Batch dispatch plus in-DMEM accumulation is also present; opt4→opt5 observed total reduction **6.053 ms/token** (MEASURED-PHYS) | No additional gain should be credited merely for adding two buffers again |
+| Further GEMV scheduling/unpack/dispatch optimization | Combined core+head interval 306.172 ms/token for 29.753 million MACs, about 97.2 effective MMAC/s (ANALYTIC rate) | If inclusive throughput reaches 105–120 MMAC/s, save **22.8–58.2 ms/token**; this is a target scenario, not evidence that double buffering alone can deliver it |
+
+The softmax ranges are engineering budgets, not calibrated cycle predictions or confidence intervals. They assume fusion with the attention path, reusable DMEM scratch/LUT storage and block-floating scale metadata; scalar table gathers, normalization, dispatch and conversion costs still need measurement. Fixed-point softmax changes the current numerical contract and requires an independent reference, explicit error bounds and trained-logit/quality checks.
+
+Both optimizations shorten the same serial token dependency path: GEMV → q·K → softmax → ·V → O projection → FFN → next pass. Current backend calls flush/wait before their consumers. Consequently distinct stage savings approximately add; moving softmax to the RSP does not make it concurrent with GEMV on that same RSP. DMEM ping-pong instead overlaps **SP DMA with arithmetic inside GEMV**. Any future CPU/RSP head pipeline would need a new schedule and should not reuse this additive estimate blindly.
+
+Priority at the measured short contexts: improve the much larger GEMV/head interval first; fixed-point softmax has a larger payoff at full hot-KV context. Evidence and reproducible calculations: private `sol3_resident_rsp_v2_20261014/validation/followup_kv_softmax_gemv_20261015.json`, which pins the source strict-report hashes. This follow-up ran no GPU or console job.
