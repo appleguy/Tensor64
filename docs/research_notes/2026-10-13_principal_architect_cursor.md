@@ -26,6 +26,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- SOL5_HANDOFF 2026-10-15T17:52:09Z successor-to-92382d03cf40ef19baff7ad889e1032eb18757dd console idle/AUX rebooted; matched control 469.572, split scale 466.588, scale DMA 462.091 ms/token (110.897 body MMAC/s), all original-contract bit-exact. Norm reciprocal combined 659.159 ms/token. Remaining softmax/vector-norm/combined-GEMV physical gates and full activation fusion; no SOL5_DONE. Resume Current cursor in docs/research_notes/2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md; xhigh review recommended for accumulator-carry/fusion design.
+
 - SOL5_PROGRESS 2026-10-15T17:36:35Z b3bc0e8a87796a7c9f32de3b8d17c759f2bfdda3 combined bounded kernels accepted 740.227 ms/token; exact reciprocal norm accepted 659.159 ms/token (norm 52.265). Strided scale DMA passes wide physical CRC gate; matched decoder control active. See SOL5 report. No SOL5_DONE; full activation fusion and throughput target remain.
 - SOL5_PROGRESS 2026-10-15T17:24Z b3bc0e8 — console recovered by owner Reset; norm/RoPE/SwiGLU startup canaries now exact after divider/ISA-immediate fixes. Combined full-context run5 active; timing not yet accepted. Listener now requires final DONE, never RUN. Exact norm reciprocal passes 536,887,295 host pairs and native build; physical gate pending. No SOL5_DONE.
 - SOL5_CHECKPOINT 2026-10-15T13:30Z a432d37 — all new SOL5 code/progress pushed; strict streaming measurement complete. Corrected activation ROM plus two exact kernel candidates are build-ready; physical retry needs operator Reset availability, no ROM staged. SOL5 Current cursor records source/ROM SHAs, failures, host gates and next sessions; full activation fusion remains incomplete.

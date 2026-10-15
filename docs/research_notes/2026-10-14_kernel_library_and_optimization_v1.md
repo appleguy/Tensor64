@@ -53,6 +53,9 @@ These MEASURED-PHYS rows use five full-128-context prompts with one decoded toke
 | SOL5 next-ACT DMA prefetch | 470.918 | 2.124 | — | — | 6,516,640 | original contract, exact; slower |
 | SOL5 combined bounded activation kernels | 740.227 | 1.351 | 108.376 | 107.957 | 6,698,896 | changed contract, exact; slower |
 | SOL5 combined + exact reciprocal norm | 659.159 | 1.517 | 108.369 | 107.881 | 6,699,088 | same changed contract, exact; slower than default |
+| SOL5 matched HUD pipeline control | 469.572 | 2.130 | 107.878 | 107.192 | 6,497,888 | original contract, exact |
+| SOL5 exact split-scale epilogue | 466.588 | 2.143 | 109.039 | 108.411 | 6,497,872 | original contract, exact |
+| SOL5 strided scale DMA | 462.091 | 2.164 | 110.897 | 110.132 | 6,498,320 | original contract, exact |
 
 The accepted pipeline is promoted into `benchmarks/n64/kernels/rsp_scaled_i4.S`; executable RSP code matches the physical artifact. Command ABI and the CPU reference contract are unchanged; command 1 now supports up to 4096 columns. Batching remains optional because it regresses total time. Fixed-point activation/softmax contracts and additional prefetch schedules remain experimental until their own physical gates pass. New owner-requested video/heartbeat builds form a separate measurement condition.
 

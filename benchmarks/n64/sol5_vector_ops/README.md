@@ -76,4 +76,15 @@ HOST-CHECK: host_quant_reciprocal_test.c exhaustively checks 536,887,295 pairs
 with 0 <= numerator magnitude <= maximum <= 32767, including maximum one.
 Build its host test with clang -std=c17 -O2. Select the overlay with the SOL5
 builder's --fixed-norm --norm-overlay options. Native compilation and the host
-proof do not establish physical parity or a speedup; those gates are pending.
+proof do not establish physical parity or a speedup by themselves.
+MEASURED-PHYS: the combined full-context decoder passes this overlay's exact
+CPU oracle at 659.159 ms/token; its norm stage is 52.265 ms/token, compared
+with 133.511 ms/token for the scalar restoring-divider overlay. Both are
+experimental and slower overall than the accepted CPU-activation decoder.
+Evidence: SOL5 report, video_norm_recip_run1.
+
+The further experimental rsp_sol5_normq_vector.S processes eight quotients
+and signed32 lane sums per iteration, preserving the reciprocal, clipping,
+residual correction and ties-to-even contract. Its native text is 3,064 bytes,
+with the same DMEM footprint. It has build-only status until the existing
+canaries and full decoder CPU oracle pass physical verification.
