@@ -82,10 +82,29 @@ def fixed_norm_core(src):
 def validate_oracle_cache(cached,requested,ids):
     if (cached['blob_sha256']!=requested['blob_sha256'] or cached['source_commit']!=requested['source_commit']
         or cached.get('oracle')!=requested['oracle'] or [p['ids'] for p in cached['results']]!=ids
-        or any(cached.get(k,'SOL4_FP32')!=requested.get(k,'SOL4_FP32') for k in ['norm_contract','softmax_contract'])):
+        or any(cached.get(k,'SOL4_FP32')!=requested.get(k,'SOL4_FP32') for k in ['norm_contract','softmax_contract','rope_contract','swiglu_contract'])):
         raise ValueError('CPU oracle cache input/contract mismatch')
     if any(len(p.get('tokens',[]))!=1 or len(p.get('logit_crc32',[]))!=1 for p in cached['results']):
         raise ValueError('CPU oracle cache output shape mismatch')
+
+
+def fixed_rope_core(src):
+    old='static void rope(const e_model *m, unsigned pos, float *x, unsigned heads) {\n    t64_rope(x, heads, pos, (const float (*)[32])m->rope_cos, (const float (*)[32])m->rope_sin);\n}'
+    new='static bool rope(const e_model *m, unsigned pos, float *x, unsigned heads) {\n    return sol5_rope_adapter(m, pos, x, heads);\n}'
+    if src.count(old)!=1:raise ValueError('RoPE function boundary')
+    src=src.replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "rope_adapter.h"',1).replace(old,new)
+    old='            TICK(s, S_ROPE, { rope(m, s->pos, s->q, E_NH); if (r == 0) rope(m, s->pos, s->k, E_NKV); });'
+    new='            TICK(s, S_ROPE, { ok=rope(m,s->pos,s->q,E_NH); if(r==0&&ok)ok=rope(m,s->pos,s->k,E_NKV); });\n            if(!ok)return -1;'
+    if src.count(old)!=1:raise ValueError('RoPE call boundary')
+    return src.replace(old,new)
+
+
+def fixed_swiglu_core(src):
+    src=src.replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "swiglu_adapter.h"',1)
+    old='            TICK(s, S_ACT, {\n                t64_swiglu(s->gate, s->up, E_F, s->ff);\n            });'
+    new='            TICK(s, S_ACT, {\n                ok=sol5_swiglu_adapter(s->gate,s->up,E_F,s->ff);\n            });\n            if(!ok)return -1;'
+    if src.count(old)!=1:raise ValueError('SwiGLU call boundary')
+    return src.replace(old,new)
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -94,6 +113,8 @@ def main():
     ap.add_argument('--kernel-source',choices=['pinned','working'],default='pinned')
     ap.add_argument('--gemv-overlay',type=Path,help='explicit alternate library-ABI GEMV overlay')
     ap.add_argument('--batch-linears',action='store_true',help='QKV and gate/up share one dispatch fence; baseline arithmetic')
+    ap.add_argument('--fixed-swiglu',action='store_true',help='prepared-input RSP SwiGLU; CPU conversion remains timed')
+    ap.add_argument('--fixed-rope',action='store_true',help='Q14/Q15 RSP RoPE with restored FP32 output and local L1 gate')
     ap.add_argument('--fixed-norm',action='store_true',help='Q14/BFP RSP fused norm+quant with local restored-vector L1 gate')
     ap.add_argument('--fixed-softmax',action='store_true',help='Q8.8/BF RSP softmax; exact changed-contract CPU oracle and local coefficient gate')
     ap.add_argument('--oracle-cache',type=Path,help='reuse exact same committed-core/weights/prompt CPU results')
@@ -133,6 +154,28 @@ def main():
         numerical_core=fixed_norm_core(numerical_core.decode()).encode();profiled_core=fixed_norm_core(profiled_core.decode()).encode()
         hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "norm_adapter.h"',1).replace('    return 0;','    sol5_norm_host_metrics();\n    return 0;')
         files[CORE+'host_test.c']=hosttest.encode()
+    if a.fixed_rope:
+        if a.oracle_cache:raise ValueError('fixed RoPE cannot reuse baseline oracle')
+        ropenames=['sol5_rope.h','sol5_rope_rsp.h','sol5_rope_ref.c','sol5_rope_rspq.c','rsp_sol5_rope.S']
+        for n in ropenames:files['benchmarks/n64/sol5_rope/'+n]=(ROOT/'benchmarks/n64/sol5_rope'/n).read_bytes()
+        for n in ['rope_adapter.c','rope_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
+        mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/rope_adapter.o $(BUILD_DIR)/sol5_rope_ref.o $(BUILD_DIR)/sol5_rope_rspq.o $(BUILD_DIR)/rsp_sol5_rope.o $(BUILD_DIR)/e2e_core.o')
+        files[CORE+'Makefile']=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_ROPE_RSP=1',1).encode()
+        numerical_core=fixed_rope_core(numerical_core.decode()).encode();profiled_core=fixed_rope_core(profiled_core.decode()).encode()
+        hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "rope_adapter.h"',1).replace('    return 0;','    sol5_rope_host_metrics();\n    return 0;')
+        old='    if (!e_model_load(&m, blob, n)) { puts("load failed"); return 1; }'
+        if hosttest.count(old)!=1:raise ValueError('host table preparation boundary')
+        files[CORE+'host_test.c']=hosttest.replace(old,old+'\n    if(!sol5_rope_prepare(&m))return 1;').encode()
+    if a.fixed_swiglu:
+        if a.oracle_cache:raise ValueError('fixed SwiGLU cannot reuse baseline oracle')
+        swignames=['sol5_swiglu.h','sol5_swiglu_rsp.h','sol5_swiglu_ref.c','sol5_swiglu_rsp.c','rsp_sol5_swiglu.S','sol5_swiglu_lut.h','sol5_swiglu_lut_rsp.inc']
+        for n in swignames:files['benchmarks/n64/sol5_swiglu/'+n]=(ROOT/'benchmarks/n64/sol5_swiglu'/n).read_bytes()
+        for n in ['swiglu_adapter.c','swiglu_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
+        mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/swiglu_adapter.o $(BUILD_DIR)/sol5_swiglu_ref.o $(BUILD_DIR)/sol5_swiglu_rsp.o $(BUILD_DIR)/rsp_sol5_swiglu.o $(BUILD_DIR)/e2e_core.o')
+        files[CORE+'Makefile']=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_SWIGLU_RSP=1',1).encode()
+        numerical_core=fixed_swiglu_core(numerical_core.decode()).encode();profiled_core=fixed_swiglu_core(profiled_core.decode()).encode()
+        hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "swiglu_adapter.h"',1).replace('    return 0;','    sol5_swiglu_host_metrics();\n    return 0;')
+        files[CORE+'host_test.c']=hosttest.encode()
     files[CORE+'e2e_core.c']=profiled_core
     original_harness=HARNESS.read_bytes();harness=original_harness
     if a.batch_linears:
@@ -148,6 +191,12 @@ def main():
         harness=harness.replace(b'backend=rsp_kv_fixed_softmax_q8_bf',b'backend=rsp_norm_q14_kv_fixed_softmax_q8_bf')
         harness=harness.replace(b'#include \"e2e_core.h\"',b'#include \"e2e_core.h\"\n#include \"norm_adapter.h\"')
         harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_norm_canary(model)) { t64_hwtelemetry_logf(\"ERROR,sol5_norm_canary\\n\"); goto failed; }\n    t64_hwtelemetry_logf(\"T64BENCH,SOL5_NORM_CANARY,passed=1,contract=q14_bfp_v1,bound_local_relative_l1=0.006\\n\");\n    st->clock = clock_read;',1)
+    if a.fixed_rope:
+        harness=harness.replace(b'#include \"e2e_core.h\"',b'#include \"e2e_core.h\"\n#include \"rope_adapter.h\"')
+        harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_rope_canary(model)) { t64_hwtelemetry_logf(\"ERROR,sol5_rope_canary\\n\"); goto failed; }\n    t64_hwtelemetry_logf(\"T64BENCH,SOL5_ROPE_CANARY,passed=1,contract=q14_q15_v1,bound_local_relative_l1=0.006,invalid_rejected=1\\n\");\n    st->clock = clock_read;',1)
+    if a.fixed_swiglu:
+        harness=harness.replace(b'#include \"e2e_core.h\"',b'#include \"e2e_core.h\"\n#include \"swiglu_adapter.h\"')
+        harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_swiglu_canary()) { t64_hwtelemetry_logf(\"ERROR,sol5_swiglu_canary\\n\"); goto failed; }\n    t64_hwtelemetry_logf(\"T64BENCH,SOL5_SWIGLU_CANARY,passed=1,contract=prepared_q14_bf32_v2,bound_local_relative_l1=0.006,tail_guards=1\\n\");\n    st->clock = clock_read;',1)
     files[CORE+'main.c']=harness
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
@@ -171,6 +220,10 @@ def main():
         for n in softnames:shutil.copyfile(source/'benchmarks/n64/sol5_softmax'/n,source/CORE/n)
     if a.fixed_norm:
         for n in normnames:shutil.copyfile(source/'benchmarks/n64/sol5_vector_ops'/n,source/CORE/n)
+    if a.fixed_rope:
+        for n in ropenames:shutil.copyfile(source/'benchmarks/n64/sol5_rope'/n,source/CORE/n)
+    if a.fixed_swiglu:
+        for n in swignames:shutil.copyfile(source/'benchmarks/n64/sol5_swiglu'/n,source/CORE/n)
     # Use library overlays, staged beside the harness as required by n64.mk.
     for n in ['rsp_scaled_i4.S','rsp_attention_kv.S']:shutil.copyfile(source/KERNEL/n,source/CORE/n)
     # Independent CPU oracle has no timing patch; baseline uses unmodified SOL4,
@@ -180,8 +233,10 @@ def main():
     hostextra=([str(source/CORE/'softmax_adapter.c'),str(source/'benchmarks/n64/sol5_softmax/sol5_softmax_ref.c'),str(source/'benchmarks/n64/sol5_softmax/sol5_softmax_convert.c')] if a.fixed_softmax else [])
     if a.batch_linears:hostextra.append(str(source/CORE/'batch_adapter.c'))
     if a.fixed_norm:hostextra += [str(source/CORE/'norm_adapter.c'),str(source/'benchmarks/n64/sol5_vector_ops/sol5_normq_ref.c')]
+    if a.fixed_rope:hostextra += [str(source/CORE/'rope_adapter.c'),str(source/'benchmarks/n64/sol5_rope/sol5_rope_ref.c')]
+    if a.fixed_swiglu:hostextra += [str(source/CORE/'swiglu_adapter.c'),str(source/'benchmarks/n64/sol5_swiglu/sol5_swiglu_ref.c')]
     subprocess.run(['clang','-std=c17','-O2','-fno-fast-math','-ffp-contract=off',str(hostsrc),str(source/CORE/'host_test.c')]+hostextra+['-lm','-o',str(host)],check=True)
-    expected={'blob_sha256':sha(weights),'results':[],'oracle':('SOL5_fixed_softmax_contract_CPU_with_local_relative_L1_gate_0.006' if a.fixed_softmax else 'SOL5_fixed_norm_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_norm else 'unmodified_committed_SOL4_C_CPU_backend'),'source_commit':ref,'norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32'}
+    expected={'blob_sha256':sha(weights),'results':[],'oracle':('SOL5_fixed_softmax_contract_CPU_with_local_relative_L1_gate_0.006' if a.fixed_softmax else 'SOL5_fixed_norm_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_norm else 'SOL5_fixed_rope_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_rope else 'SOL5_fixed_swiglu_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_swiglu else 'unmodified_committed_SOL4_C_CPU_backend'),'source_commit':ref,'swiglu_contract':'prepared_q14_bf32_v2' if a.fixed_swiglu else 'SOL4_FP32','rope_contract':'q14_q15_v1' if a.fixed_rope else 'SOL4_FP32','norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32'}
     cached=json.loads(a.oracle_cache.read_text()) if a.oracle_cache else None
     if cached is not None:
         validate_oracle_cache(cached,expected,[p['ids'] for p in prompts['prompts']])
@@ -221,7 +276,7 @@ def main():
         'prompts_sha256':sha(pbin),'prompts_crc32':f'{zlib.crc32(pbin)&0xffffffff:08x}',
         'n_prompts':len(prompts['prompts']),'gen_tokens':1,'ffn':1024,'loops':4,
         'checkpoint_sha256':wm['checkpoint_sha256'],'source_sha256':hashes,'source_fingerprint':fingerprint,
-        'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32','batch_linears':a.batch_linears,'norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32',
+        'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32','batch_linears':a.batch_linears,'swiglu_contract':'prepared_q14_bf32_v2' if a.fixed_swiglu else 'SOL4_FP32','rope_contract':'q14_q15_v1' if a.fixed_rope else 'SOL4_FP32','norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32',
         'gemv_overlay_origin':str(a.gemv_overlay.resolve()) if a.gemv_overlay else KERNEL+'rsp_scaled_i4.S@'+ref,
         'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only',
             'embed':'token_plus_step_embeddings','act':'swiglu_plus_both_residuals'},
@@ -237,6 +292,8 @@ def main():
     if HARNESS.read_bytes()!=original_harness:raise ValueError('harness changed while building')
     if a.gemv_overlay and a.gemv_overlay.read_bytes()!=files[KERNEL+'rsp_scaled_i4.S']:raise ValueError('GEMV overlay changed while building')
     if a.fixed_softmax and (any((ROOT/'benchmarks/n64/sol5_softmax'/n).read_bytes()!=files['benchmarks/n64/sol5_softmax/'+n] for n in softnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['softmax_adapter.c','softmax_adapter.h'])):raise ValueError('softmax input changed during build')
+    if a.fixed_swiglu and (any((ROOT/'benchmarks/n64/sol5_swiglu'/n).read_bytes()!=files['benchmarks/n64/sol5_swiglu/'+n] for n in swignames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['swiglu_adapter.c','swiglu_adapter.h'])):raise ValueError('SwiGLU input changed during build')
+    if a.fixed_rope and (any((ROOT/'benchmarks/n64/sol5_rope'/n).read_bytes()!=files['benchmarks/n64/sol5_rope/'+n] for n in ropenames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['rope_adapter.c','rope_adapter.h'])):raise ValueError('RoPE input changed during build')
     if a.fixed_norm and (any((ROOT/'benchmarks/n64/sol5_vector_ops'/n).read_bytes()!=files['benchmarks/n64/sol5_vector_ops/'+n] for n in normnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['norm_adapter.c','norm_adapter.h'])):raise ValueError('norm input changed during build')
     if a.batch_linears and any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['batch_adapter.c','batch_adapter.h','batch_backend.inc']):raise ValueError('batch input changed during build')
     if a.kernel_source=='working' and any((ROOT/KERNEL/n).read_bytes()!=files[KERNEL+n] for n in KERNEL_NAMES):raise ValueError('working kernels changed during build')

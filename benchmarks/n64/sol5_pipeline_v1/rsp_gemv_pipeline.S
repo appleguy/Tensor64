@@ -667,9 +667,12 @@ ScaledGemv_Batch:
  addiu t8, 256
  addiu t6, -1
  # Extract product>>9, instead of the former doubled product>>10.
+ # Read modular low halves explicitly; do not rely on multiply VD clamping.
  vmudn $v12, $v09, $v02.e4
+ vsar $v12, COP2_ACC_LO
  vmudl $v13, $v08, $v02.e4
  vmudn $v14, $v10, $v02.e4
+ vsar $v14, COP2_ACC_LO
  vmudl $v06, $v09, $v02.e4
  addiu t5, 32
  vor $v12, $v12, $v13
@@ -720,4 +723,3 @@ ScaledGemv_Batch:
  move ra, s7
  jr ra
  nop
-

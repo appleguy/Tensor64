@@ -51,8 +51,20 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
         if exp.get('norm_contract')!='q14_bfp_v1':raise ValueError('fixed-norm oracle contract')
         report['norm_contract']='q14_bfp_v1; exact changed-contract CPU oracle, host local restored-vector relative-L1 gate 0.006'
     elif meta.get('norm_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown norm contract')
-    if any(exp.get(k,'SOL4_FP32')!=meta.get(k,'SOL4_FP32') for k in ['norm_contract','softmax_contract']):raise ValueError('CPU oracle precision contract differs')
-    if meta.get('norm_contract','SOL4_FP32')=='SOL4_FP32' and meta.get('softmax_contract','SOL4_FP32')=='SOL4_FP32' and exp.get('oracle')!='unmodified_committed_SOL4_C_CPU_backend':raise ValueError('baseline oracle contract')
+    if meta.get('rope_contract','SOL4_FP32')=='q14_q15_v1':
+        canary=[attributes(x,'T64BENCH,SOL5_ROPE_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_ROPE_CANARY,')]
+        if canary!=[{'passed':'1','contract':'q14_q15_v1','bound_local_relative_l1':'0.006','invalid_rejected':'1'}]:raise ValueError('fixed-RoPE canary/rejection')
+        if exp.get('rope_contract')!='q14_q15_v1':raise ValueError('fixed-RoPE oracle contract')
+        report['rope_contract']='q14_q15_v1; exact changed-contract CPU oracle, host local restored-vector relative-L1 gate 0.006'
+    elif meta.get('rope_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown RoPE contract')
+    if meta.get('swiglu_contract','SOL4_FP32')=='prepared_q14_bf32_v2':
+        canary=[attributes(x,'T64BENCH,SOL5_SWIGLU_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_SWIGLU_CANARY,')]
+        if canary!=[{'passed':'1','contract':'prepared_q14_bf32_v2','bound_local_relative_l1':'0.006','tail_guards':'1'}]:raise ValueError('fixed-SwiGLU canary/guards')
+        report['swiglu_contract']='prepared_q14_bf32_v2; exact changed-contract CPU oracle, host local relative-L1 gate 0.006; CPU preparation/reconstruction timed'
+    elif meta.get('swiglu_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown SwiGLU contract')
+    precision_keys=['norm_contract','softmax_contract','rope_contract','swiglu_contract']
+    if any(exp.get(k,'SOL4_FP32')!=meta.get(k,'SOL4_FP32') for k in precision_keys):raise ValueError('CPU oracle precision contract differs')
+    if all(meta.get(k,'SOL4_FP32')=='SOL4_FP32' for k in precision_keys) and exp.get('oracle')!='unmodified_committed_SOL4_C_CPU_backend':raise ValueError('baseline oracle contract')
     if meta.get('softmax_contract','SOL4_FP32')=='q8_bf_v1':
         canary=[attributes(x,'T64BENCH,SOL5_SOFTMAX_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_SOFTMAX_CANARY,')]
         if canary!=[{'passed':'1','contract':'q8_bf_v1','bound_local_relative_l1':'0.006'}]:raise ValueError('fixed-softmax canary')

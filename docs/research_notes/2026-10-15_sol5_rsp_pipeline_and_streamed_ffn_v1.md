@@ -2,28 +2,27 @@
 
 ## Summary
 
-**Checkpointed at owner request; physical gate pending.** Gemini's SOL4 opt6 kernels remain the source-pinned baseline. The full-context probe, exact GEMV pipeline, QKV/gate-up batching, bounded fixed-point RSP softmax/norm-quant/RoPE, and streamed-FFN architecture probe now build. SwiGLU remains incomplete. Existing dirty Engram work is preserved. No new physical latency or overlap percentage is claimed.
+**MEASURED-PHYS:** the source-pinned SOL4 opt6 baseline at full 128-token context passes exact token and full-logit CRC checks across all five prompts: **490.144 ms/token, 2.040 tok/s**, RDRAM high-water **6,369,328 bytes**. Unattributed time is **0.624 ms/token** after the accounting fixes. The existing short-context baseline was approximately 452 ms/token; the new result validates the earlier full-context estimate, not an optimization speedup.
 
-**MEASURED-PHYS, existing SOL4 evidence:** opt5/opt6 total latency is 451.684/452.582 ms/token. Quant decreases 13.509 ms while fused norm increases 11.077 ms; unattributed time increases 3.130 ms. SOL5 fixes attribution for fused-call setup, scale handoff, step embeddings and the attention residual, without changing baseline arithmetic. This does not establish a real speedup.
+The opt6 anomaly largely moves quantization work into norm: the old quant improvement was 13.509 ms while norm rose 11.077 ms (MEASURED-PHYS). SOL5 also attributes fused-call setup/scale handoff, step embeddings and attention residual loops. These were real operations outside their stage timers.
 
-**HOST-CHECK:** the fixed-point softmax initially failed on trained activations, exposing insufficient block-floating normalization. The corrected C/RSP implementation passes 2,306 coefficient fixtures plus 61,440 trained-decoder attention-head comparisons across five full-context prompts. Maximum local relative coefficient error is 0.217% against a 0.6% gate; all five next-token IDs match baseline. Its full logit vectors intentionally differ; the exact changed-contract CPU oracle is the hardware parity target. These are correctness fixtures, not language-quality evidence.
+GEMV/head pipeline and batching, fixed-point softmax, RSP norm/quant and RoPE, full-width prepared-input SwiGLU, and the streamed-FFN probe now build. **HOST-CHECK:** 33 narrow tests pass; standalone and combined decoder candidates stay within the local error gates. The fixed candidates use exact changed-contract CPU oracles; original SOL4 logit identity is retained only for the exact pipeline/batching variants. Physical candidate comparisons are in progress.
 
-**ANALYTIC configuration:** the stream probe uses unshared widths 2048, 4096, and two distinct width-4096 banks: 1,585,152 / 3,170,304 / 6,340,608 bytes/token. It compares resident-only, serial and overlapped execution with full-vector CRC oracles. The tied head is omitted explicitly to make the prefetch layout fit; head-transfer contention remains unmeasured.
+**ANALYTIC configuration:** the streamed probe transfers 1,585,152 / 3,170,304 / 6,340,608 bytes/token, with synthetic unique INT4 FFNs and trained resident layers. It omits the tied head to fit the prefetch layout, so full-token/head contention remains outside its claim.
 
-Both console attempts stopped before upload because the guest did not echo AUX. Locks were released and nothing was staged. Next: owner-present Reset during one locked upload/listener/capture session, then the amended full-context → GEMV/head → softmax → streamed-FFN measurements. No GPU, queue changes or Mac-model restart occurred.
+The owner-present Reset recovered the console. Upload, completion, capture and strict verification remain in one locked session per ROM. No GPU, queue changes or Mac-model restart occurred. SOL5 remains incomplete until the optimization and overlap measurements finish.
 
 ## Current cursor
 
-- Saved UTC: 2026-10-15T05:56:21Z; owner requested a durable checkpoint before further budget use. Lane H, canonical main. Guard passed at 05:56:38Z through native Moshi. Numerical baseline is `8e73370`; implementation commits are `d9c82f5`, `32b73a2`, `1132269` and `4e965e2`. At checkpoint these four were local above fetched `origin/main` `ac69bef`; recheck before integration.
-- Ownership: only SOL5-specific source/scripts/tests and this note. Shared dirty Engram decoder/exporter/guard paths belong to another worker. No additional checkout or worktree exists.
-- Host builds/checks are visible in Moshi. Raw immutable artifacts and failed-session receipts are under `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`.
-- `full128_run1` and `full128_run2` aborted before upload: SC64 command completion arrived, but AUX echo did not. Session durations were 4.49 / 4.56 seconds (HOST session accounting, not console timings). No physical job remains active. Operator availability for a manual Reset inside the next session is pending.
-- The full-context oracle repeats each locked prompt prefix to context 128 and generates one token (ANALYTIC fixture shape). It uses the committed CPU core without timing changes. The probe explicitly polls AUX during prefill, decode and terminal idle.
-- Exact pipeline candidate: accumulators retained across column groups, SP-DMA ping-pong buffers, packed-vector lookahead loads after last uses, and unsigned-low/signed-high scale products. Scalar arithmetic tests pass. A late review raised a VMUDN destination/clamping question affecting product extraction; resolve against primary ISA semantics before adopting the candidate. No target execution has established its parity. The final unused lookahead loads may contend with DMA; speedup remains HYPOTHESIS.
-- Layer batching queues loop-0 Q/K/V and each gate/up pair before one fence; recurrent KV remains frozen from loop zero. It does not change the independent projection arithmetic. A separate canary checks batch output.
-- Softmax, norm/quant and RoPE decoder variants pass host gates. RoPE is built but uncommitted; SwiGLU's full-width CPU variant passes its local gate but native integration fails to find its LUT include. The prepared-input SwiGLU path retains timed CPU conversion/reconstruction; full fusion is incomplete. All Luna workers are complete; no SC64/build job was active at checkpoint.
-- Durable recovery packet: `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/checkpoint_20261015T055621Z/CONTINUE.md`. It records exact next steps, caveats, Git ownership, evidence paths and console protocol. Beside it: verified `owned_sources.tar.gz`, source-SHA manifest, tracked WIP patch, four-commit patch and relevant visible-run logs. Restore only individually verified missing owned paths; never unpack over another agent's changes.
-- Next: revalidate live state; resolve the SwiGLU include/product/guard/verifier gaps documented in the packet and rerun narrow tests. Then, when owner availability is confirmed, execute the full-context baseline followed by GEMV/head, softmax and streamed-FFN hardware measurements. Do not append `SOL5_DONE` or add physical table rows until strict physical evidence exists.
+- Updated UTC: 2026-10-15T08:38Z. Lane H; canonical main, baseline `8e73370`, checkpoint HEAD `0da39b2`. Existing implementation commits `d9c82f5`, `32b73a2`, `1132269`, `4e965e2`. Guard passed natively on resume. This root-owned checkout needs process-local Git `safe.directory` configuration; do not use the guard's offline bypass.
+- Own only SOL5-specific files and this note. Dirty shared Engram/decoder/exporter/guard files belong to another worker. No worktree or extra checkout.
+- Evidence root: `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`. `full128_run3/strict.json` is accepted; `pipeline_run1` is currently executing after successful AUX warm upload. Do not access SRAM during its timed work or request another Reset.
+- Original failed AUX attempts `full128_run1/2` remain preserved. They stopped before upload; the successful third session included owner Reset while the listener and lock remained active.
+- Refreshed artifacts: `pipeline_build12`, `batch_build13`, `softmax_build4`, `swiglu_build3`, `stream_build6`, `combined_build1`. Every artifact binds its CPU oracle digest into the ROM identity. Fixed softmax/norm/RoPE/SwiGLU use declared changed contracts and local host gates.
+- Product extraction now reads ACC_LO explicitly after VMUDN. Computational `.e0` is confirmed broadcast lane zero by installed libdragon encoding; no undefined `.e8` change was made. Scalar product tests and native builds pass; target parity remains the gate.
+- All five SwiGLU next-token IDs match baseline; full-width product max local relative L1 is 0.1306% (HOST-CHECK). The LUT include, tail-guard cache visibility and strict-verifier precision/canary gaps are fixed. CPU preparation/reconstruction remain timed, so full activation fusion is incomplete.
+- Immutable pause recovery packet remains `checkpoint_20261015T055621Z/CONTINUE.md`, with verified owned-source archive, manifest and patches. It is historical; prefer this cursor and current live evidence on resume.
+- Next: finish exact GEMV comparison, batching, fixed softmax, then streamed FFN physical measurements; evaluate the combined norm/RoPE/SwiGLU candidate afterward. Never add `SOL5_DONE` without actual timing/overlap evidence.
 
 ## Bounded SOL4 review — ANALYTIC interpretation of physical counters
 
@@ -63,17 +62,19 @@ PI readback must be LAT/PWD/PGS/RLS = 5/5/15/1 (ANALYTIC requested profile). The
 
 ## Build-only artifacts and physical continuation
 
-All entries below are **BUILD-ONLY**, not MEASURED-PHYS. Earlier numbered builds are superseded; preserve them as development evidence.
+The table identifies immutable builds. Physical acceptance is reported separately below; a successful build alone is not MEASURED-PHYS. Earlier numbered builds are superseded and retained as evidence.
 
 | Artifact | Numerical scope | ROM SHA256 |
 |---|---|---|
 | `full128_build9` | SOL4 exact baseline, corrected accounting | `5e51b0328589dd5b850c956f4a12c579babd789a4775af9e556f377551fe9936` |
-| `pipeline_build10` | Exact GEMV pipeline | `0b5cf466936fe0f524ccb715c01d3b862f83c043e879968e1f2f375f25e0b75f` |
-| `batch_build11` | Exact GEMV + QKV/gate-up batching | `29eb427fc3a6c80ecea77964577fc85afb3f8fbf930cb2b915615ebb5e29f899` |
-| `softmax_build3` | Fixed softmax + GEMV, exact changed-contract oracle | `ea68361497f7a6589d37ba50ae6d0022627f1ab98e0f12d3e4f4ce8c35f597a5` |
+| `pipeline_build12` | Exact GEMV pipeline | `1d5712d75cc6f4c4de45c6661bd92337aec72aefa22ebc114af6c76b4ba836ad` |
+| `batch_build13` | Exact GEMV + QKV/gate-up batching | `35b982fa9ec5e66730b3cbd73cdcb529c0bb423c4bde74ad70a96cc8fe042127` |
+| `softmax_build4` | Fixed softmax + GEMV, exact changed-contract oracle | `d55084a7810a4088e0ab2d50476f90c35901c2a83db22e770fa6aec42d81738f` |
 | `norm_build2` | Fixed norm/quant + GEMV/batching, exact changed-contract oracle | `3ca4cfb0fd447ccfc5d50b6a94eb2085331ef0ae10f295dbb707e74a76e6a4ed` |
-| `stream_build5` | Synthetic streamed FFN + trained resident core; no head | `c9cd10d4256f5ef35c7330db1ec34a36fc7d5d7ec55f644cf31279d1621dfd0d` |
+| `stream_build6` | Synthetic streamed FFN + trained resident core; no head | `145d16da3eb3adc9ca1ee28fe39bbd63cde2334829457a453231574021df8d0b` |
 | `rope_build3` | Fixed RoPE + GEMV/batching, exact changed-contract oracle | `01d30412433cd3536cc8ce1400788d54cc21f7b8ec8974836586694bbbe8bf24` |
+| `swiglu_build3` | Prepared-input full-width SwiGLU + GEMV/batching | `3f062228d2b196f24d64b45f35bd1418a86ea7bcad3d2bf74dd2ac4cb16db0c2` |
+| `combined_build1` | All four bounded kernels + GEMV/batching | `109b31111226a3d3a21a257dd9c40c7120afe6b7987779ab00b13786b92cf923` |
 
 The upload runner accepts both full-decoder and streamed-probe manifests and dispatches to strict offline verifier siblings. It holds the shared SC64 lock through upload, passive USB completion, SRAM capture and verification, with a session deadline below twenty minutes. It never polls SRAM during timed work. A nonresponsive guest aborts before upload unless an operator is present for manual Reset in that same session.
 
@@ -81,7 +82,17 @@ Once the owner confirms availability, launch the baseline with `scripts/run_sol5
 
 ## Physical results
 
-Pending. Existing short-context SOL4 results are not full hot-KV measurements. No new cumulative physical row or `SOL5_DONE` marker has been written. Remaining deliverables: strict full-context timing/accounting replay; GEMV/head throughput measurements; RSP softmax measurement; streamed-FFN added latency, realized overlap and RDRAM high-water; any activation kernels still required after the amended priorities.
+**MEASURED-PHYS:** each row uses the same full-context fixture and nominal 46,875,000 Count ticks/s conversion; raw start/end/deltas and payload CRCs are preserved. These five repeated-prefix correctness prompts are not a language-quality evaluation.
+
+| Run / numerical scope | ms/token | tok/s | Body GEMV MMAC/s | Head MMAC/s | RDRAM high-water bytes | Strict status |
+|---|---:|---:|---:|---:|---:|---|
+| `full128_run3`, original SOL4 arithmetic | 490.144 | 2.040 | 97.398 | 96.935 | 6,369,328 | accepted bit-exact |
+
+**MEASURED-PHYS**, baseline stage means in ms/token: GEMV 262.419; head 43.269; softmax 49.709; activation plus residuals 33.809; norm 22.388; standalone quant 18.980; CPU GEMV materialization 16.835; attention key/value 13.283/10.823; attention quant/finalize 8.204/2.055; RoPE 4.650; embedding 2.220; KV store 0.875; unattributed 0.624. The full tied head is resident in this decoder; its row does not include cartridge transfer.
+
+**ANALYTIC MAC counts:** resident body 25.559040 million, full head 4.194304 million per token. Reported effective rates divide these counts by the corresponding physical stage time, including dispatch/cache work. The original short-context opt5/opt6 results above remain separate controls; context-sensitive stages cannot be compared as isolated kernel speedups.
+
+Evidence: `full128_run3/strict.json`, SRAM SHA256 `a37d09ad879e17c0ce39e0f5fffb570bc6c57d715400351a7cae38d6aef6002a`; ROM identity is in the artifact table. Remaining: candidate timings, streamed added latency/overlap/high-water and target parity for bounded activation contracts. No `SOL5_DONE` marker yet.
 
 ## Development checkpoint — 2026-10-15T05:56:21Z
 
@@ -94,3 +105,7 @@ A reviewer alleged both a broadcast-selector defect and a VMUDN destination-clam
 ## Primary source locators
 
 ISA review: SGI *Ultra64 RSP Programmer’s Guide*, internal Rev. 1.0, scalar/vector pipeline rules and VMUDN/VMADH/VMULF descriptions; provenance in the corpus `RSP_PROGRAMMERS_GUIDE_SOURCE_NOTES.md`. Private source text is not copied into the repo. Native SDK references are `include/rsp_queue.inc` (overlay ABI/saved state), `include/rsp_dma.inc` (DMA wait modes), `include/dma.h` (`dma_read_async` alignment and completion), and `include/rspq.h` (idempotent init and syncpoints); SDK/archive hashes are recorded per build. Original physical evidence is opt5/opt6 `hw_run1/e2e_strict.json` under the private working root.
+
+## Development log — 2026-10-15T08:38Z
+
+Resumed with the owner at the console. The single-session manual Reset recovered execution; `full128_run3` passed exact token/logit CRCs, guards and accounting at full context. Narrow host suite: 33 passed. SwiGLU now preserves the full product, resolves its assembler include relative to the source, exposes DMA overruns through uncached-visible guard checks and requires its declared precision contract/canary in the strict verifier. Combined bounded-kernel host references and native build passed. These code checks are not physical acceptance of the candidate kernels.

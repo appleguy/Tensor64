@@ -15,6 +15,24 @@ def split_product(d,s):
     return out-(1<<32) if out&(1<<31) else out
 
 class FixedProduct(unittest.TestCase):
+    def test_swiglu_full_product_arithmetic_shift(self):
+        # Reconstruct the RSP's 48-bit limbs independently of the C quotient.
+        rng=random.Random(0x5347)
+        pairs=[(g,u) for g in [-16384,-16383,-1,0,1,16383,16384]
+               for u in [-16384,-1,0,1,16384]]
+        pairs += [(rng.randrange(-16384,16385),rng.randrange(-16384,16385)) for _ in range(10000)]
+        for g,u in pairs:
+            for sigmoid in [16384,16385,24575,32767]:
+                p=g*u*sigmoid
+                bits=p&((1<<48)-1)
+                lo=bits&65535;mid=(bits>>16)&65535;hi=(bits>>32)&65535
+                # VSAR ACC_LO after each multiply gives the modular half.
+                qlo=((mid*2)&65535)|((lo*2)>>16)
+                qhi=((hi*2)&65535)|((mid*2)>>16)
+                q=qlo|(qhi<<16)
+                if q&(1<<31):q-=1<<32
+                self.assertEqual(q,p//32768)
+
     def test_all_low_words_and_signed_high_boundaries(self):
         for high in [-64,-1,0,1,63]:
             for s in [1,255,5616,32767]:

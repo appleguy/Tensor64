@@ -70,6 +70,31 @@ class Sol5Verifier(unittest.TestCase):
         self.exp['oracle']='SOL5_fixed_norm_C_CPU_backend_with_local_relative_L1_gate_0.006'
         self.rows.append('T64BENCH,SOL5_NORM_CANARY,passed=1,contract=q14_bfp_v1,bound_local_relative_l1=0.006');self.rebind_oracle()
 
+    def select_rope(self):
+        self.meta['rope_contract']='q14_q15_v1';self.exp['rope_contract']='q14_q15_v1'
+        self.exp['oracle']='SOL5_fixed_rope_C_CPU_backend_with_local_relative_L1_gate_0.006'
+        self.rows.append('T64BENCH,SOL5_ROPE_CANARY,passed=1,contract=q14_q15_v1,bound_local_relative_l1=0.006,invalid_rejected=1');self.rebind_oracle()
+
+    def test_accepts_declared_rope_contract(self):
+        self.select_rope();self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
+    def test_rejects_missing_rope_invalid_case(self):
+        self.select_rope();self.change('invalid_rejected=1','invalid_rejected=0')
+        with self.assertRaises(ValueError):self.run_verify()
+
+    def select_swiglu(self):
+        self.meta['swiglu_contract']='prepared_q14_bf32_v2';self.exp['swiglu_contract']='prepared_q14_bf32_v2'
+        self.exp['oracle']='SOL5_fixed_swiglu_C_CPU_backend_with_local_relative_L1_gate_0.006'
+        self.rows.append('T64BENCH,SOL5_SWIGLU_CANARY,passed=1,contract=prepared_q14_bf32_v2,bound_local_relative_l1=0.006,tail_guards=1');self.rebind_oracle()
+
+    def test_accepts_declared_swiglu_contract(self):
+        self.select_swiglu();self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
+    def test_rejects_swiglu_tail_guard_failure(self):
+        self.select_swiglu();self.change('tail_guards=1','tail_guards=0')
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_swiglu_oracle_precision_mismatch(self):
+        self.select_swiglu();self.exp['swiglu_contract']='SOL4_FP32';self.rebind_oracle()
+        with self.assertRaises(ValueError):self.run_verify()
+
     def test_accepts_declared_softmax_contract(self):
         self.select_softmax();self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
     def test_rejects_missing_softmax_canary(self):

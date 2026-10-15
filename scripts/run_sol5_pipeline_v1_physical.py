@@ -10,13 +10,28 @@ from run_e2e_decoder_v1_physical import Tee,wait_for_guest_save
 from experiments.t64_quality.verify_sol5_pipeline_sram_v1 import verify
 from experiments.t64_quality.verify_sol5_stream_ffn_sram_v1 import verify as verify_stream
 
+
+def validate_build(b:Path)->dict:
+    """Reject corrupt or obsolete numerical-oracle bindings before touching SC64."""
+    meta=json.loads((b/'manifest.json').read_text())
+    schema=meta.get('schema');prefix={'tensor64-e2e-decoder-build-v1':'t64rom1:e2e','tensor64-sol5-stream-ffn-build-v1':'t64rom1:sol5kn'}.get(schema)
+    if prefix is None:raise ValueError('unsupported SOL5 build schema')
+    for name,key in [('e2e_decoder_v1.z64','rom_sha256'),('e2e_decoder_v1.elf','elf_sha256'),('expected.json','expected_sha256')]:
+        if hashlib.sha256((b/name).read_bytes()).hexdigest()!=meta.get(key):raise ValueError('build file digest mismatch: '+name)
+    if meta['source_sha256'].get('expected.json')!=meta['expected_sha256']:raise ValueError('oracle not bound to ROM source identity')
+    fp=hashlib.sha256(json.dumps(meta['source_sha256'],sort_keys=True).encode()).hexdigest()
+    if fp!=meta.get('source_fingerprint') or meta['rom_build_id']!=prefix+fp[:20]:raise ValueError('build source fingerprint mismatch')
+    rom=(b/'e2e_decoder_v1.z64').read_bytes()
+    if len(rom)!=meta['rom_bytes'] or rom[:4]!=bytes.fromhex('801f0705') or rom[0x3b:0x3e]!=b'NZL' or meta['rom_build_id'].encode() not in rom:raise ValueError('ROM identity/header mismatch')
+    if meta.get('physical_upload_performed') is not False or meta.get('physical_measurement_taken') is not False:raise ValueError('not a build-only manifest')
+    if schema=='tensor64-e2e-decoder-build-v1' and (meta.get('harness')!='sol5_full_context_v1' or meta.get('full_context')!=128):raise ValueError('not the full-context SOL5 probe')
+    return meta
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--build',required=True,type=Path);p.add_argument('--output',required=True,type=Path)
     p.add_argument('--manual-reset-in-session',action='store_true',help='operator is present; upload without reboot, then Reset while this lock/listener remain active')
     a=p.parse_args();live.guard()
-    b=a.build.resolve();out=a.output.resolve();meta=json.loads((b/'manifest.json').read_text())
-    for name,key in [('e2e_decoder_v1.z64','rom_sha256'),('e2e_decoder_v1.elf','elf_sha256')]:
-        if hashlib.sha256((b/name).read_bytes()).hexdigest()!=meta[key]:raise ValueError('build file digest mismatch')
+    b=a.build.resolve();out=a.output.resolve();meta=validate_build(b)
     if out.exists():raise ValueError('evidence is create-only')
     lock=acquire_sc64_lock('SOL5 single-session upload/passive-capture; <=20min; no staged ROM')
     proc=None;receipt={};start=time.monotonic()
