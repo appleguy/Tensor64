@@ -16,6 +16,9 @@ class OracleCache(unittest.TestCase):
         with self.assertRaises(ValueError):validate_oracle_cache(self.cache,self.request,[[1,2]])
     def test_rejects_wrong_ids(self):
         with self.assertRaises(ValueError):validate_oracle_cache(self.cache,self.request,[[1,4]])
+    def test_rejects_quant_precision_mismatch(self):
+        self.cache['quant_contract']='q24_standalone_v1'
+        with self.assertRaises(ValueError):validate_oracle_cache(self.cache,self.request,[[1,2]])
     def test_rejects_wrong_output_shape(self):
         self.cache['results'][0]['tokens']=[]
         with self.assertRaises(ValueError):validate_oracle_cache(self.cache,self.request,[[1,2]])

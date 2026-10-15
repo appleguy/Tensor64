@@ -66,7 +66,12 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
         if canary!=[{'passed':'1','contract':'prepared_q14_bf32_v2','bound_local_relative_l1':'0.006','tail_guards':'1'}]:raise ValueError('fixed-SwiGLU canary/guards')
         report['swiglu_contract']='prepared_q14_bf32_v2; exact changed-contract CPU oracle, host local relative-L1 gate 0.006; CPU preparation/reconstruction timed'
     elif meta.get('swiglu_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown SwiGLU contract')
-    precision_keys=['norm_contract','softmax_contract','rope_contract','swiglu_contract']
+    if meta.get('quant_contract','SOL4_FP32')=='q24_standalone_v1':
+        canary=[attributes(x,'T64BENCH,SOL5_QUANT_CANARY,') for x in rows if x.startswith('T64BENCH,SOL5_QUANT_CANARY,')]
+        if canary!=[{'passed':'1','contract':'q24_standalone_v1','bound_local_relative_l1':'0.006','tail_guards':'1','invalid_rejected':'1'}]:raise ValueError('standalone quant canary/rejection')
+        report['quant_contract']='q24_standalone_v1; exact changed-contract CPU oracle; all conversions/quotients/sums on RSP, scalar scale materialization on CPU'
+    elif meta.get('quant_contract','SOL4_FP32')!='SOL4_FP32':raise ValueError('unknown quant contract')
+    precision_keys=['norm_contract','softmax_contract','rope_contract','swiglu_contract','quant_contract']
     if any(exp.get(k,'SOL4_FP32')!=meta.get(k,'SOL4_FP32') for k in precision_keys):raise ValueError('CPU oracle precision contract differs')
     if all(meta.get(k,'SOL4_FP32')=='SOL4_FP32' for k in precision_keys) and exp.get('oracle')!='unmodified_committed_SOL4_C_CPU_backend':raise ValueError('baseline oracle contract')
     if meta.get('softmax_contract','SOL4_FP32')=='q8_bf_v1':

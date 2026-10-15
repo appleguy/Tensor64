@@ -86,6 +86,20 @@ class Sol5Verifier(unittest.TestCase):
         self.exp['oracle']='SOL5_fixed_swiglu_C_CPU_backend_with_local_relative_L1_gate_0.006'
         self.rows.append('T64BENCH,SOL5_SWIGLU_CANARY,passed=1,contract=prepared_q14_bf32_v2,bound_local_relative_l1=0.006,tail_guards=1');self.rebind_oracle()
 
+    def select_quant(self):
+        self.meta['quant_contract']='q24_standalone_v1';self.exp['quant_contract']='q24_standalone_v1'
+        self.exp['oracle']='SOL5_fixed_quant_C_CPU_backend_with_local_relative_L1_gate_0.006'
+        self.rows.append('T64BENCH,SOL5_QUANT_CANARY,passed=1,contract=q24_standalone_v1,bound_local_relative_l1=0.006,tail_guards=1,invalid_rejected=1');self.rebind_oracle()
+
+    def test_accepts_declared_quant_contract(self):
+        self.select_quant();self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
+    def test_rejects_missing_quant_invalid_case(self):
+        self.select_quant();self.change('invalid_rejected=1','invalid_rejected=0')
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_quant_oracle_precision_mismatch(self):
+        self.select_quant();self.exp['quant_contract']='SOL4_FP32';self.rebind_oracle()
+        with self.assertRaises(ValueError):self.run_verify()
+
     def test_accepts_declared_swiglu_contract(self):
         self.select_swiglu();self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
     def test_rejects_swiglu_tail_guard_failure(self):

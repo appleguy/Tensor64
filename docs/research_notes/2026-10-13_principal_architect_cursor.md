@@ -26,6 +26,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- SOL5_PROGRESS 2026-10-15T18:35:00Z resumed f415a76: soft reciprocal, combined GEMV and vector norm physically accepted. Cached ACT GEMV passes wide/full decoder at449.070 ms/token,116.273 body/117.358 head MMAC/s; no default promotion. Q24 standalone quant native/host gates pass, hardware run active. Full activation fusion and120 target remain; no SOL5_DONE. See SOL5 Current cursor.
+
 - SOL5_HANDOFF 2026-10-15T17:52:09Z successor-to-92382d03cf40ef19baff7ad889e1032eb18757dd console idle/AUX rebooted; matched control 469.572, split scale 466.588, scale DMA 462.091 ms/token (110.897 body MMAC/s), all original-contract bit-exact. Norm reciprocal combined 659.159 ms/token. Remaining softmax/vector-norm/combined-GEMV physical gates and full activation fusion; no SOL5_DONE. Resume Current cursor in docs/research_notes/2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md; xhigh review recommended for accumulator-carry/fusion design.
 
 - SOL5_PROGRESS 2026-10-15T17:36:35Z b3bc0e8a87796a7c9f32de3b8d17c759f2bfdda3 combined bounded kernels accepted 740.227 ms/token; exact reciprocal norm accepted 659.159 ms/token (norm 52.265). Strided scale DMA passes wide physical CRC gate; matched decoder control active. See SOL5 report. No SOL5_DONE; full activation fusion and throughput target remain.
