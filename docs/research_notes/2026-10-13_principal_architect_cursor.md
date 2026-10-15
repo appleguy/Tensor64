@@ -25,6 +25,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - Append next jobs if queue drains within ~6 h (SFT on best base, MoE at matched active bytes, refined_v3 arm).
 
 ## State
+- SOL5_CHECKPOINT 2026-10-15T13:30Z a432d37 — all new SOL5 code/progress pushed; strict streaming measurement complete. Corrected activation ROM plus two exact kernel candidates are build-ready; physical retry needs operator Reset availability, no ROM staged. SOL5 Current cursor records source/ROM SHAs, failures, host gates and next sessions; full activation fusion remains incomplete.
 - SOL5_PROGRESS 2026-10-15T13:26Z f82edd9 — streamed results saved in b2a94bd; activation-prefetch exact but slower (470.918 ms/token). Combined activation canary hit SDK cache-line assertion; wrappers fixed, rebuilt, physical retry pending operator Reset availability. Exact split-scale GEMV and shared-reciprocal softmax pass host arithmetic/native builds, not yet hardware. No staged ROM; no SOL5_DONE.
 - SOL5_PROGRESS 2026-10-15T13:10Z 97f61e7 — MEASURED-PHYS: streamed FFN strict pass at PWD=5, added 56.745/115.894/237.524 ms for 1.585/3.170/6.341 MB/token, overlap 99.681/98.222/96.907%, HWM 7,597,480 B; synthetic FFN/KV, head omitted. Exact GEMV promoted; fixed softmax passes but slower. SOL5 incomplete; see SOL5 Current cursor.
 - GEMINI_ENGRAM2_DONE 2026-10-15T09:25:00Z 6aed37e 433.4ms/token
