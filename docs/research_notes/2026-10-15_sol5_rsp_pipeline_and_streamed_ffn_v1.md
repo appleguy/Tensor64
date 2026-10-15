@@ -8,23 +8,23 @@ The measured pipeline has been promoted into the durable library's RSP source; e
 
 **HOST-CHECK:** bounded RSP softmax, norm/quant, RoPE and prepared-input full-width SwiGLU have individual/combined decoder builds with local error gates and exact changed-contract CPU oracles. They are not original-SOL4 logit-identical. CPU preparation/reconstruction remains in SwiGLU; standalone activation quantization remains CPU work. Full activation fusion is incomplete.
 
-The owner requested visible liveness. New ROMs show status/step text and a one-second interrupt-driven heartbeat. The first display build asserted on an unsupported filter; its USB traceback is preserved. The corrected filter boots and the owner confirms the display works. Video-on controls are being measured separately because VI traffic changes the setup.
+**MEASURED-PHYS:** the corrected visible control passes at **464.175 ms/token**, with status text and a one-second heartbeat. Fixed-point softmax passes its changed-contract oracle but regresses to **580.053 ms/token**: softmax takes **118.877 ms** and unrelated CPU quantization rises to **65.790 ms**. It stays experimental; that CPU regression is under investigation. An initial RSP command-length/argument ABI defect was fixed before this accepted run; the failed dump is preserved.
 
-**ANALYTIC:** the streamed probe transfers 1,585,152 / 3,170,304 / 6,340,608 bytes/token using synthetic unshared INT4 FFNs and trained resident layers. Its head is omitted. Softmax/stream timing and activation-candidate parity remain pending. No GPU, queue changes or Mac-model restart occurred.
+**MEASURED-PHYS:** the streamed probe now passes every bank CRC and full output-vector check at PWD=5. For **1,585,152 / 3,170,304 / 6,340,608 bytes/token**, added latency is **56.745 / 115.894 / 237.524 ms/token**, with **99.681 / 98.222 / 96.907%** realized overlap. RDRAM high-water is **7,597,480 bytes**. The synthetic unshared FFNs and synthetic full-context KV measure architecture feasibility; the head is omitted. Initial CRC failures were a corrected CPU-alias/physical-DMA-address bug, not PWD instability. Other activation-candidate physical parity remains pending. No GPU, queue changes or Mac-model restart occurred.
 
 ## Current cursor
 
-- Updated UTC: 2026-10-15T08:59Z. Lane H; canonical main, HEAD `b5acb92` pushed. Numerical baseline `8e73370`; main-only guard passes natively with process-local `safe.directory` for this root-owned checkout. Never use an offline bypass.
-- Own only SOL5 paths, the promoted `kernels/rsp_scaled_i4.S`, its API documentation and this note. Shared dirty Engram/decoder/exporter/guard files belong to another worker. No worktree/clone.
-- Evidence root: `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`. Accepted: `full128_run3`, `pipeline_run1`, `batch_run1`. Current locked session: `video_batch_run3`, then queued `video_softmax_run1`, `video_stream_run1`, each upload/capture under its own lock and deadline. Read host USB logs only during timing; no SRAM/SC64 polling.
-- Live job wrapper: `20261015T085638Z-56338`, `/tmp/sol5_video_corrected_sessions.sh`. The owner reset and confirms the corrected visible display works; prompt progress is advancing. Recheck actual processes/lock before any new operation. Another agent used the console between our runs; do not disturb or bypass its lease.
-- Corrected visible artifacts: `video_batch_build3`, `video_softmax_build2`, `video_stream_build2`, `video_actprefetch_build2`, `video_combined_build1`. Older visible build names contain the failed FILTERS_DISABLED setup; never upload them. All artifacts bind their CPU oracle into ROM identity.
-- Durable GEMV promotion is currently uncommitted; its executable `.text` SHA256 `e59aec8780457afb9671c8a3a70c4a04b910a7297074337cb775bea2828e1ae7` matches measured `pipeline_build12`. Host kernel suite passes. Batching remains opt-in; fixed approximations and activation-prefetch remain isolated probes.
-- New experimental `rsp_gemv_pipeline_actprefetch.S` overlaps the next activation DMA after the first row tile. Read-only review found no lifetime/queue defect; it restores helper-clobbered t2. Performance remains HYPOTHESIS. No physical result yet; never promote without exact parity and timing.
-- Failed attempts: initial AUX run1/2 before upload; `video_batch_run1` before upload on absent AUX; `video_batch_run2` boot assertion, own capture interrupted without SRAM scrape; traceback/receipt retained. Corrected video run3 is distinct. A lock-rejected launch created no run directory.
-- Current source changes: HUD header/hooks in both harnesses, builder source/manifest binding, strict HUD evidence gates/tests, runner rejection of video-off uploads and fatal-assert cancellation, promoted GEMV/API comment, new prefetch candidate, this report. Narrow suite 35 passed; library CPU suite and native builds pass. GPU/WRX80/GLM untouched.
-- Next: finish visible control → softmax → streamed FFN; measure combined activation kernels and the activation-prefetch candidate afterward. Commit only owned files; update cumulative library table and coordinator cursor. Full activation fusion still has CPU preparation/standalone-quant gaps; do not claim it complete or append SOL5_DONE prematurely.
-- Historical pause backup: `checkpoint_20261015T055621Z/CONTINUE.md` with 73-source archive, patches and manifest. Prefer this live cursor over that historical snapshot.
+- Updated UTC: 2026-10-15T13:11Z. Lane H, canonical main. Our last pushed commit is `97f61e7`; concurrent main has advanced. Guard passed natively for the current builds. Use process-local `safe.directory`; no offline bypass, worktree or clone.
+- Evidence root: `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`. Accepted decoder runs: `full128_run3`, `pipeline_run1`, `batch_run1`, `video_batch_run3`, `video_softmax_run2`. The last is exact only to its changed fixed-point oracle and slower; never promote it by default.
+- Durable GEMV promotion is committed in `97f61e7`. Executable `.text` SHA256 `e59aec8780457afb9671c8a3a70c4a04b910a7297074337cb775bea2828e1ae7` matches the accepted physical pipeline. Batching and approximate activations remain optional probes. No measured throughput reaches the requested 120 MMAC/s yet.
+- Softmax ABI correction in `sol5_softmax/rsp_sol5_softmax.S` is uncommitted: two arguments require an eight-byte command and a0/a1. `video_softmax_build3` / run2 is corrected; build2 and `video_combined_build1` have the bad ABI. `video_combined_build2` has the fix but no physical run.
+- `video_stream_run3` / build4 is accepted with all bank/output CRCs and the wide GEMV canary. Results appear in the streamed table. Runs1/2 retain the untimed KSEG1 alias defect and diagnostic evidence; do not confuse their rejected counters with accepted timing.
+- Live physical job: `video_actprefetch_run1`, wrapper `20261015T130646Z-61376`; owner-requested video and AUX active, passive USB progress. Candidate builds `video_combined_build3` and `video_actprefetch_build3` include current recovery source; paired softmax layout builds are in wrapper `20261015T130822Z-63283`. Always recheck actual lock/process state before starting another physical session.
+- Shared recovery/session infrastructure is being edited by another agent. Preserve its dirty crash-recovery, sc64aux, Makefile, runner, guard and builder hunks. Our stream harness/runner also contain their hunks: stage only our changes. Stream builder snapshots recovery source and links it without editing that source. Use `--wait-lock 0` to respect nonblocking HIL exclusivity; upload/capture in one bounded session, never stage ROMs or read SRAM during timing.
+- Current own uncommitted work: softmax ABI fix, stream diagnostic/physical-address fix and generated CRC tables, early strict failure diagnosis/test, runner fatal-dump capture, recovery-aware builders, layout-only quantizer alignment probe, this report. Narrow host suite passes 36 checks; stream build4 and recovery-enabled activation builds pass native build and CPU oracles.
+- Luna audit confirms static 16 KiB direct-mapped I-cache aliasing between the slow-build quantizer's call/return instructions and lrintf. Causality remains HYPOTHESIS. Paired otherwise-identical softmax builds relocate the quantizer to a 4 KiB boundary; compare actual ELF indices and physical counters before drawing a conclusion. Full activation fusion still has CPU SwiGLU preparation/reconstruction and standalone quantization gaps.
+- Next: strict streamed FFN validation and overlap timings; then activation-prefetch and combined activation parity/timing. Update the cumulative library table and coordinator State progress line. Do not append `SOL5_DONE` until required work is complete or explicitly scoped by the owner.
+- Historical pause backup: `checkpoint_20261015T055621Z/CONTINUE.md`, 73-source archive plus patches/manifest. This cursor supersedes that snapshot. GPU/WRX80/GLM untouched.
 
 ## Bounded SOL4 review — ANALYTIC interpretation of physical counters
 
@@ -58,6 +58,18 @@ The compact trained core occupies 3,443,264 bytes (ANALYTIC file layout), includ
 
 Synthetic INT4/Q15 banks are unique, with complete untimed transfer CRCs. One reusable 3,170,304-byte RDRAM bank receives each PI transfer; the two-bank case does not pretend both banks fit simultaneously (ANALYTIC allocation). Knowledge layers perform unit-gamma RMSNorm, gate/up projections, SwiGLU, down projection and residual. The first is inserted after resident pass six; a second after pass twelve. Prefetch begins before the preceding six passes; the second begins after the first bank is consumed. All configurations use twelve resident passes (ANALYTIC schedule).
 
+**MEASURED-PHYS**, accepted `video_stream_run3`, three repetitions per configuration:
+
+| Bytes/token | Unshared FFNs (ANALYTIC shapes) | Serial ms/token | Overlapped ms/token | Added ms/token | Serial DMA wait ms | Residual wait ms | Realized overlap |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1,585,152 | one 512→2048→512 SwiGLU | 580.187 | 473.233 | 56.745 | 107.297 | 0.001 | 99.681% |
+| 3,170,304 | one 512→4096→512 SwiGLU | 743.140 | 532.382 | 115.894 | 214.573 | 3.079 | 98.222% |
+| 6,340,608 | two independent 512→4096→512 SwiGLUs | 1,069.894 | 654.012 | 237.524 | 429.157 | 11.988 | 96.907% |
+
+The resident-only control is **416.488 ms/token** and high-water **7,597,480 bytes** (MEASURED-PHYS). The overlap metric below includes contention and compute variation; high overlap does not remove FFN compute cost. The largest case adds approximately **238 ms/token** despite hiding most DMA. ROM SHA `445adf10b9b51aa16631ae205c2c6f1dc4e8ab712c84d4dbfdf13b1f36eb948d`; SRAM SHA `84216d40a0cae4853e089ab41e1a188c1082a1689e5be29d7f11104e4e3e5d51`; complete per-stage rows are in `video_stream_run3/strict.json` and the retained SRAM.
+
+**ANALYTIC limitation:** high-water leaves 791,128 bytes before the 8 MiB limit. The full resident INT4 vocab head cannot simply be added to this allocation. A rank-128 head's approximate 0.56 MB weights may fit with runtime scratch, or the bank/head lifetimes must be scheduled differently; neither head arrangement is measured here. Do not add a head time and call the sum an established complete decoder result.
+
 Serial and overlapped modes execute identical arithmetic and must match full output-vector CRCs from the independent CPU backend. Three repetitions cover resident control and each serial/overlap case (ANALYTIC sampling plan). A 4096-column down-projection canary checks exact RSP dots, outer scratch guards and the active output-boundary poison. Every case includes DMA setup/cache work, residual wait and knowledge compute in total time. Canonical v1 `E2E_STAGES` rows cover resident plus knowledge work; custom case rows bind output CRC, transfer/wait counters and placement. All ROMs poll AUX between cases and remain serviceable afterward.
 
 PI readback must be LAT/PWD/PGS/RLS = 5/5/15/1 (ANALYTIC requested profile). The verifier reports added latency relative to the resident control and realized overlap as `(serial_total − overlap_total) / serial_DMA_wait`. Negative overlap is retained. This metric includes contention; it is not a timestamp of the exact PI completion interrupt. Residual wait is reported separately. Head transfer and head/FFN PI competition are outside this probe and must be measured before claiming a full RCSK token rate.
@@ -80,7 +92,7 @@ The table identifies immutable builds. Physical acceptance is reported separatel
 
 The upload runner accepts both full-decoder and streamed-probe manifests and dispatches to strict offline verifier siblings. It holds the shared SC64 lock through upload, passive USB completion, SRAM capture and verification, with a session deadline below twenty minutes. It never polls SRAM during timed work. A nonresponsive guest aborts before upload unless an operator is present for manual Reset in that same session.
 
-Once the owner confirms availability, launch the baseline with `scripts/run_sol5_pipeline_v1_physical.py --build <private-root>/full128_build9 --output <fresh-evidence-dir> --manual-reset-in-session` via the native Moshi-visible wrapper. **Only after `SOL5_LISTENER_READY` appears should the operator press Reset.** Do not upload now and capture in a later session. Subsequent AUX-responsive guests can use ordinary warm upload/capture.
+Use `scripts/run_sol5_pipeline_v1_physical.py --wait-lock 0 --build <fresh-video-build> --output <fresh-evidence-dir>` via the native Moshi-visible wrapper. Video-off historical controls are retained for offline verification but rejected for new uploads. If AUX is unavailable and the owner confirms console availability, add `--manual-reset-in-session`. **Only after `SOL5_LISTENER_READY` appears should the operator press Reset.** Do not upload now and capture in a later session.
 
 ## Physical results
 
@@ -91,6 +103,8 @@ Once the owner confirms availability, launch the baseline with `scripts/run_sol5
 | `full128_run3`, original SOL4 arithmetic | 490.144 | 2.040 | 97.398 | 96.935 | 6,369,328 | accepted bit-exact |
 | `pipeline_run1`, exact GEMV pipeline | 460.673 | 2.171 | 107.823 | 107.192 | 6,369,472 | accepted bit-exact |
 | `batch_run1`, pipeline + QKV/gate-up batching | 464.075 | 2.155 | 107.744 | 107.148 | 6,388,224 | accepted bit-exact |
+| `video_batch_run3`, matching batching + visible HUD | 464.175 | 2.154 | — | — | 6,513,536 | accepted original-SOL4 bit-exact |
+| `video_softmax_run2`, HUD + bounded fixed softmax | 580.053 | 1.724 | — | — | 6,536,704 | accepted changed-contract bit-exact; slower |
 
 **MEASURED-PHYS**, baseline stage means in ms/token: GEMV 262.419; head 43.269; softmax 49.709; activation plus residuals 33.809; norm 22.388; standalone quant 18.980; CPU GEMV materialization 16.835; attention key/value 13.283/10.823; attention quant/finalize 8.204/2.055; RoPE 4.650; embedding 2.220; KV store 0.875; unattributed 0.624. The full tied head is resident in this decoder; its row does not include cartridge transfer.
 
@@ -98,7 +112,13 @@ Once the owner confirms availability, launch the baseline with `scripts/run_sol5
 
 Evidence: `full128_run3/strict.json`, SRAM SHA256 `a37d09ad879e17c0ce39e0f5fffb570bc6c57d715400351a7cae38d6aef6002a`; ROM identity is in the artifact table. Remaining: candidate timings, streamed added latency/overlap/high-water and target parity for bounded activation contracts. No `SOL5_DONE` marker yet.
 
+**MEASURED-PHYS:** visible softmax-run stage means are GEMV 237.260, head 39.071, softmax 118.877, standalone quant 65.790, norm 21.962, activation 35.362 and CPU materialization 19.320 ms/token; unattributed time is 0.645 ms/token. The slow scalar restoring-division implementation is not a speedup. The separate quantization regression requires a discriminating experiment before a causal claim. `video_softmax_run2/strict.json` binds ROM SHA `19c64ded934de3c972f3c450d39c11243b2d9828753ca5724592055a52a28ab1` and SRAM SHA `8c3f84afda980eae7739c28ac0be9e8fdea3f7fc8894a0197f63f9a63460f294`.
+
+**MEASURED-PHYS:** the visible batching control differs by +0.101 ms/token from its video-off counterpart in this single comparison. This does not isolate a general VI/IRQ overhead. Its heartbeat advanced 267 times, with 226,439 interrupt-handler ticks across the complete run. ROM SHA `21ff8c25606bd3d3bddc028418dc54d015c108948fa274acf6ac79df984339a9`.
+
 ## Development checkpoint — 2026-10-15T05:56:21Z
+
+Historical checkpoint; the Current cursor and later development entries supersede its incomplete build/review status.
 
 **HOST-CHECK:** the new RoPE contract passed 9,600 trained calls across the full-context fixtures, with maximum local relative L1 0.0363% against the 0.6% gate and unchanged next-token IDs. Root fixed a big-endian status check and accepted the legitimate Q14 endpoint 16384. The strict gate also requires transactional rejection of a NaN in the last input. No physical parity or timing is established.
 
@@ -121,3 +141,9 @@ Resumed with the owner at the console. The single-session manual Reset recovered
 The owner requested on-screen status. The new diagnostic uses one 256×240 16-bit framebuffer (122,880 bytes, ANALYTIC allocation) with VI resampling, CPU timer heartbeat and explicit prompt/case progress. Timer IRQ work is included in token timing and counted in telemetry; status rendering occurs between measured steps. Display traffic persists during every timed stage. Strict verification requires heartbeat counters for declared video-on builds. An unsupported-filter assertion was preserved and corrected; the owner confirms the corrected display works. Compare video-on variants against video-on controls.
 
 The next deeper kernel experiment is activation-DMA prefetch: ACT DMEM is dead after loading v16–v23; queue its next block after one row tile while current vector values remain live. A DMA helper destroys t2, so the candidate reloads the centered sum. The FIFO can still stall, and no ≥10% gain is established. Keep the candidate isolated until the existing numerical canary and full-context physical parity/timing pass.
+
+## Development log — 2026-10-15T13:05Z
+
+The exact GEMV promotion and visible heartbeat were committed in `97f61e7`. Softmax's initial command ABI overran rspq: two arguments occupy eight command bytes, with the first in a0. Correcting the length and argument registers makes startup canaries and the complete changed-contract token/logit-CRC gate pass on hardware. The measured regression above prevents default promotion.
+
+The streamed probe's initial checksum failures are retained as failed experiments. Diagnostic run2 compares full and 65,536-byte transfers at PWD=7 and PWD=5 (ANALYTIC diagnostic design). Every mode failed, while CPU cart reads returned the expected first words. Telemetry exposes a KSEG1 source address passed unmodified to async DMA. The installed SDK's `dma.h` explicitly documents that legacy blocking `dma_read` forces addresses into the physical ROM window; asynchronous `dma_read_async` accepts the full peripheral address. The probe now converts DragonFS's alias to a checked physical ROM address. Timing stays rejected until a fresh build passes all banks, the wide canary and the complete output-vector checks. This failure does not invalidate the owner's measured PWD=5 planning rate.

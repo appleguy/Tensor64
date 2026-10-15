@@ -1,6 +1,7 @@
 /* Synthetic knowledge-layer insertion into the source-pinned trained resident core. */
 #include "stream_contract.h"
 #include "stream_expected.h"
+#include "stream_dma_expected.h"
 #include <libdragon.h>
 #include <malloc.h>
 #include <math.h>
@@ -141,6 +142,37 @@ static bool load_asset(const char *name,void **out,size_t *n){
     void *p=memalign(64,((unsigned)z+63)&~63u);if(!p)return false;
     dma_read(p,addr,z);data_cache_hit_invalidate(p,((unsigned)z+63)&~63u);*out=p;*n=z;return true;
 }
+/* Untimed failure discriminator. Never substitutes a PWD=7 result for PWD=5. */
+static void diagnose_bank(unsigned b,unsigned bytes){
+    for(unsigned profile=0;profile<2;profile++)for(unsigned chunked=0;chunked<2;chunked++){
+        unsigned pwd=profile?5:7;PI_PWD=pwd;
+        data_cache_hit_writeback_invalidate(bank,(bytes+63)&~63u);
+        uint32_t start=TICKS_READ();
+        unsigned block=chunked?65536:bytes;
+        for(unsigned off=0;off<bytes;off+=block){
+            unsigned n=bytes-off;if(n>block)n=block;
+            dma_read_async(bank+off,bank_rom[b]+off,n);dma_wait();
+        }
+        uint32_t ticks=TICKS_READ()-start;
+        data_cache_hit_invalidate(bank,bytes);
+        unsigned crc=e_crc32(0,bank,bytes),first_bad=bytes;
+        for(unsigned off=0;off<bytes;off+=65536){
+            unsigned n=bytes-off;if(n>65536)n=65536;
+            if(e_crc32(0,bank+off,n)!=sol5_bank_chunk_crc[b][off/65536]){first_bad=off;break;}
+        }
+        t64_hwtelemetry_logf("T64BENCH,SOL5_DMA_DIAG,b=%u,pwd=%u,chunk_bytes=%u,bytes=%u,src=%08x,dst=%08x,crc=%08x,expected=%08x,first_bad_chunk=%u,ticks=%u\n",b,pwd,block,bytes,bank_rom[b],phys24(bank),crc,sol5_bank_crc[b],first_bad,ticks);
+        if(first_bad<bytes){
+            for(unsigned j=0;j<4;j++){
+                unsigned off=first_bad+j*4;
+                uint32_t got;memcpy(&got,bank+off,4);
+                uint32_t cart=io_read(bank_rom[b]+off);
+                t64_hwtelemetry_logf("T64BENCH,SOL5_DMA_WORD,off=%u,ram=%08x,cart=%08x\n",off,got,cart);
+            }
+        }
+        sc64aux_poll();
+    }
+    PI_PWD=5;
+}
 static void idle(void){for(;;){sc64aux_poll();wait_ms(10);}}
 int main(void){
     debug_init_usblog();sc64aux_init(NULL);t64_hwtelemetry_init();
@@ -162,13 +194,17 @@ int main(void){
     t64_hwtelemetry_logf("T64BENCH,SOL5_CORE,bytes=%u,crc=%08x\n",(unsigned)n,e_crc32(0,core,n));
     /* Full-bank transfer CRCs and wide GEMV canaries are outside every measured case. */
     for(unsigned b=0;b<3;b++){
-        char name[32];snprintf(name,sizeof(name),"bank%u.bin",b);bank_rom[b]=dfs_rom_addr(name);
+        char name[32];snprintf(name,sizeof(name),"bank%u.bin",b);
+        /* DragonFS returns a KSEG1 CPU alias. Unlike dma_read(), async DMA
+         * does not force it into the physical ROM window. */
+        uint32_t rom_alias=dfs_rom_addr(name);
+        bank_rom[b]=rom_alias&0x1fffffffu;
         unsigned bytes=b?SOL5_BANK_MAX:SOL5_BANK_SMALL;
-        if(!bank_rom[b]||dfs_rom_size(name)!=(int)bytes)goto failed;
+        if(!rom_alias||bank_rom[b]<0x10000000u||bank_rom[b]>=0x20000000u||dfs_rom_size(name)!=(int)bytes)goto failed;
         prefetch(b);dma_wait();pending=false;data_cache_hit_invalidate(bank,bytes);
         unsigned crc=e_crc32(0,bank,bytes);
         t64_hwtelemetry_logf("T64BENCH,SOL5_BANK,b=%u,bytes=%u,crc=%08x,expected=%08x\n",b,bytes,crc,sol5_bank_crc[b]);
-        if(crc!=sol5_bank_crc[b])goto failed;
+        if(crc!=sol5_bank_crc[b]){diagnose_bank(b,bytes);goto failed;}
         sc64aux_poll();
     }
     /* Validate the 4096-column down projection, beyond the old 1024-column ABI limit. */
@@ -216,5 +252,6 @@ int main(void){
 failed:
     sol5_video_finish(false);
     if(pending) { dma_wait(); }
+    sol5_video_log();
     t64_hwtelemetry_logf("STATUS,sol5_stream_ffn,failed\n");t64_hwtelemetry_flush(true);idle();return 1;
 }

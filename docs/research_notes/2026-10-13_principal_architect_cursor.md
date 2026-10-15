@@ -25,6 +25,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - Append next jobs if queue drains within ~6 h (SFT on best base, MoE at matched active bytes, refined_v3 arm).
 
 ## State
+- SOL5_PROGRESS 2026-10-15T13:10Z 97f61e7 — MEASURED-PHYS: streamed FFN strict pass at PWD=5, added 56.745/115.894/237.524 ms for 1.585/3.170/6.341 MB/token, overlap 99.681/98.222/96.907%, HWM 7,597,480 B; synthetic FFN/KV, head omitted. Exact GEMV promoted; fixed softmax passes but slower. SOL5 incomplete; see SOL5 Current cursor.
 - GEMINI_ENGRAM2_DONE 2026-10-15T09:25:00Z 6aed37e 433.4ms/token
 - SOL5_PROGRESS 2026-10-15T08:59Z b5acb92 — full128 exact control 490.144 ms/token; exact pipeline 460.673 (107.823 body MMAC/s); batching 464.075, left optional. Durable-library promotion and visible heartbeat in progress; softmax/streamed-FFN measurements pending. See SOL5 note Current cursor.
 - SOL5_CHECKPOINT 2026-10-15T05:56:21Z — owner-requested budget checkpoint; see `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md` Current cursor and linked private recovery packet. Code/build progress preserved; physical runs blocked before upload by absent AUX echo; nothing staged. SOL5 incomplete; no new ms/token or overlap result.

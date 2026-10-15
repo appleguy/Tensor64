@@ -27,6 +27,7 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
         if len(a)!=1:raise ValueError('missing/duplicate '+tag)
         return a[0]
     if any(x.startswith('ERROR,') or 'TRUNCATED' in x for x in lines):raise ValueError('guest error/truncation')
+    if any(x.endswith(',failed') for x in lines):raise ValueError('guest reported failure; inspect retained SRAM diagnostic rows')
     if lines.count('META,schema=sol5_stream_ffn_v1')!=1 or lines.count('META,rom_build_id='+bid)!=1:raise ValueError('SRAM identity')
     start=one('T64BENCH,START,')
     video=None

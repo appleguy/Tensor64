@@ -37,7 +37,10 @@ def main():
     if out.exists():raise ValueError('evidence is create-only')
     lock=acquire_sc64_lock('SOL5 single-session upload/passive-capture; <=20min; no staged ROM')
     proc=None;receipt={};start=time.monotonic()
-    def expired(*_):raise TimeoutError('SOL5 session deadline: no staged continuation')
+    def expired(*_):
+        if receipt.get('guest_fatal'):
+            raise RuntimeError(receipt['guest_fatal']+'; USB dump retained, no SRAM scrape')
+        raise TimeoutError('SOL5 session deadline: no staged continuation')
     old_handler=signal.signal(signal.SIGALRM,expired);signal.alarm(1180)
     try:
         out.mkdir(parents=True,exist_ok=False)
@@ -71,8 +74,10 @@ def main():
             nonlocal guest_tail
             print(chunk,**kwargs)
             guest_tail=(guest_tail+chunk)[-512:]
-            if 'ASSERTION FAILED:' in guest_tail:
-                raise RuntimeError('guest assertion observed; USB evidence retained, no SRAM scrape')
+            if not receipt.get('guest_fatal') and ('ASSERTION FAILED:' in guest_tail or 'RSP CRASH |' in guest_tail):
+                receipt['guest_fatal']='guest assertion/RSP crash observed';save()
+                # Drain the diagnostic register dump before ending the failed session.
+                signal.setitimer(signal.ITIMER_REAL,1.0)
         with (out/'guest_usb.log').open('w') as log:terminal,cancelled=wait_for_guest_save(proc,budget,None,log,emit=guest_output)
         live.terminate_child(proc);proc=None
         receipt['terminal_usb_line']=terminal;receipt['passive_completion_observed']=terminal is not None;save()

@@ -48,6 +48,10 @@ class StreamVerifier(unittest.TestCase):
     def test_rejects_wrong_pwd(self):
         self.change('pwd=5','pwd=7')
         with self.assertRaises(ValueError):self.verify()
+    def test_reports_early_guest_failure_before_missing_video(self):
+        self.meta['video_heartbeat_hz']=1
+        self.rows=self.rows[:7]+['STATUS,sol5_stream_ffn,failed'];self.save()
+        with self.assertRaisesRegex(ValueError,'guest reported failure'):self.verify()
     def test_rejects_missing_sample(self):
         self.rows=[r for r in self.rows if not 'rep=2,case=3,mode=overlap' in r];self.save()
         with self.assertRaises(ValueError):self.verify()

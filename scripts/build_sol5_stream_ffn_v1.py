@@ -45,16 +45,26 @@ def main():
     assets={'core.bin':compact_core(b),'bank0.bin':bank(2048,0x5015),'bank1.bin':bank(4096,0x5016),'bank2.bin':bank(4096,0x5017)}
     for n,v in assets.items():(out/n).write_bytes(v)
     files={p:git_bytes(ref,p) for p in PINNED};files[CORE+'e2e_core.c']=hooked_core(files[CORE+'e2e_core.c'])
+    # Snapshot the shared recovery implementation without changing its working files.
+    recovery_names=['crash_recovery.c','crash_recovery.h','sc64aux.c','sc64aux.h']
+    for name in recovery_names:files['benchmarks/n64/'+name]=(ROOT/'benchmarks/n64'/name).read_bytes()
     files[KERNEL+'rsp_scaled_i4.S']=a.gemv_overlay.read_bytes()
     for name in ['main.c','stream_contract.c','stream_contract.h','host_reference.c']:files[CORE+name]=(STREAM/name).read_bytes()
     files[CORE+'sol5_video.h']=(ROOT/'benchmarks/n64/sol5_pipeline_v1/sol5_video.h').read_bytes()
     mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/main.o $(BUILD_DIR)/stream_contract.o $(BUILD_DIR)/e2e_core.o')
     mk=mk.replace('$(BUILD_DIR)/fsroot/weights.bin $(BUILD_DIR)/fsroot/prompts.bin',' '.join('$(BUILD_DIR)/fsroot/'+n for n in assets))
+    mk=mk.replace('$(BUILD_DIR)/main.o','$(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o',1)
+    mk+='\n$(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
     files[CORE+'Makefile']=mk.encode()
     source=out/'source';source.mkdir()
     for p,v in files.items():
         dest=source/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(v)
     for n in ['rsp_scaled_i4.S','rsp_attention_kv.S']:shutil.copyfile(source/KERNEL/n,source/CORE/n)
+    chunks=[]
+    for i in range(3):
+        a_bank=assets[f'bank{i}.bin'];chunks.append([zlib.crc32(a_bank[j:j+65536])&0xffffffff for j in range(0,len(a_bank),65536)])
+    diag=('static const unsigned sol5_bank_chunk_crc[3][49]={'+','.join('{'+','.join(hex(v)+'u' for v in c)+'}' for c in chunks)+'};\n').encode()
+    files[CORE+'stream_dma_expected.h']=diag;(source/CORE/'stream_dma_expected.h').write_bytes(diag)
     host=out/'host_reference';subprocess.run(['clang','-std=c17','-O2','-fno-fast-math','-ffp-contract=off',
         str(source/CORE/'e2e_core.c'),str(source/CORE/'stream_contract.c'),str(source/CORE/'host_reference.c'),'-lm','-o',str(host)],check=True)
     print('Independent host CPU references: resident control and three inserted knowledge-layer cases',flush=True)
@@ -93,5 +103,6 @@ def main():
     for name in ['main.c','stream_contract.c','stream_contract.h','host_reference.c']:
         if (STREAM/name).read_bytes()!=files[CORE+name]:raise ValueError('input changed during build')
     if a.gemv_overlay.read_bytes()!=files[KERNEL+'rsp_scaled_i4.S']:raise ValueError('overlay changed during build')
+    if any((ROOT/'benchmarks/n64'/n).read_bytes()!=files['benchmarks/n64/'+n] for n in recovery_names):raise ValueError('recovery implementation changed during build')
     print(json.dumps({'build':str(out),'rom_sha256':meta['rom_sha256'],'core_bytes':len(assets['core.bin']),'bank_bytes':[len(assets[f'bank{i}.bin']) for i in range(3)]},indent=2),flush=True)
 if __name__=='__main__':main()

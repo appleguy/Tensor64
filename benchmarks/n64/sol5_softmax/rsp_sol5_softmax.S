@@ -11,7 +11,7 @@
 
     .data
 RSPQ_BeginOverlayHeader
-    RSPQ_DefineCommand Sol5Cmd_Run, 12
+    RSPQ_DefineCommand Sol5Cmd_Run, 8
 RSPQ_EndOverlayHeader
 
 #include "sol5_softmax_lut_rsp.inc"
@@ -30,8 +30,9 @@ Sol5OutputBuffer:
     .func Sol5Cmd_Run
 Sol5Cmd_Run:
     move s7, ra
-    move s0, a1
-    move s1, a2
+    # rspq packs the first argument into the command word: two args = 8 bytes.
+    move s0, a0
+    move s1, a1
 
     # Clear all result fields so error, empty and padded cases are zero-filled.
     la a0, Sol5OutputBuffer

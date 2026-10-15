@@ -113,6 +113,7 @@ def main():
     ap.add_argument('--kernel-source',choices=['pinned','working'],default='pinned')
     ap.add_argument('--gemv-overlay',type=Path,help='explicit alternate library-ABI GEMV overlay')
     ap.add_argument('--batch-linears',action='store_true',help='QKV and gate/up share one dispatch fence; baseline arithmetic')
+    ap.add_argument('--quant-code-align',action='store_true',help='layout-only 4 KiB alignment probe for quantizer/lrintf I-cache conflicts (pinned kernels)')
     ap.add_argument('--fixed-swiglu',action='store_true',help='prepared-input RSP SwiGLU; CPU conversion remains timed')
     ap.add_argument('--fixed-rope',action='store_true',help='Q14/Q15 RSP RoPE with restored FP32 output and local L1 gate')
     ap.add_argument('--fixed-norm',action='store_true',help='Q14/BFP RSP fused norm+quant with local restored-vector L1 gate')
@@ -122,10 +123,17 @@ def main():
     ap.add_argument('--prompts',type=Path,default=PRIVATE/'e2e_L30_v1/prompts_v1.json')
     ap.add_argument('--n64-inst',type=Path,default=Path.home()/'.local/share/n64-toolchain')
     a=ap.parse_args()
+    if a.quant_code_align and a.kernel_source=='working':ap.error('--quant-code-align uses pinned kernels')
     subprocess.run([str(ROOT/'scripts/check_upstream_main_only.sh')],cwd=ROOT,check=True)
     ref=subprocess.check_output(['git','rev-parse',a.source_ref+'^{commit}'],cwd=ROOT,text=True).strip()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
     original={p:git_bytes(ref,p) for p in PINNED};files=dict(original)
+    # Match the working harness's shared crash/AUX hook in a source-bound copy.
+    recovery_names=['crash_recovery.c','crash_recovery.h','sc64aux.c','sc64aux.h']
+    for name in recovery_names:files[N64+name]=(ROOT/N64/name).read_bytes()
+    mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o','$(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o',1)
+    mk+='\n$(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+    files[CORE+'Makefile']=mk.encode()
     original_core=files[CORE+'e2e_core.c']
     numerical_core=original_core
     if a.batch_linears:
@@ -202,6 +210,10 @@ def main():
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
     if a.gemv_overlay:files[KERNEL+'rsp_scaled_i4.S']=a.gemv_overlay.read_bytes()
+    if a.quant_code_align:
+        key=KERNEL+'norm_quant.c';old=b'bool t64_quantize_act('
+        if files[key].count(old)!=1:raise ValueError('quantizer alignment boundary')
+        files[key]=files[key].replace(old,b'__attribute__((aligned(4096))) '+old)
     weights=(a.export_dir/'weights.bin').read_bytes()
     wm=json.loads((a.export_dir/'manifest.json').read_text())
     if sha(weights)!=wm['blob_sha256']:raise ValueError('weights digest differs')
@@ -277,7 +289,7 @@ def main():
         'prompts_sha256':sha(pbin),'prompts_crc32':f'{zlib.crc32(pbin)&0xffffffff:08x}',
         'n_prompts':len(prompts['prompts']),'gen_tokens':1,'ffn':1024,'loops':4,
         'checkpoint_sha256':wm['checkpoint_sha256'],'source_sha256':hashes,'source_fingerprint':fingerprint,
-        'video_heartbeat_hz':1,
+        'video_heartbeat_hz':1,'quant_code_alignment_bytes':4096 if a.quant_code_align else 0,
         'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32','batch_linears':a.batch_linears,'swiglu_contract':'prepared_q14_bf32_v2' if a.fixed_swiglu else 'SOL4_FP32','rope_contract':'q14_q15_v1' if a.fixed_rope else 'SOL4_FP32','norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32',
         'gemv_overlay_origin':str(a.gemv_overlay.resolve()) if a.gemv_overlay else KERNEL+'rsp_scaled_i4.S@'+ref,
         'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only',
@@ -292,6 +304,7 @@ def main():
     (out/'manifest.json').write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')
     (out/'prompts.json').write_text(json.dumps(prompts,indent=2)+'\n')
     if HARNESS.read_bytes()!=original_harness:raise ValueError('harness changed while building')
+    if any((ROOT/N64/n).read_bytes()!=files[N64+n] for n in recovery_names):raise ValueError('recovery implementation changed during build')
     if a.gemv_overlay and a.gemv_overlay.read_bytes()!=files[KERNEL+'rsp_scaled_i4.S']:raise ValueError('GEMV overlay changed while building')
     if a.fixed_softmax and (any((ROOT/'benchmarks/n64/sol5_softmax'/n).read_bytes()!=files['benchmarks/n64/sol5_softmax/'+n] for n in softnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['softmax_adapter.c','softmax_adapter.h'])):raise ValueError('softmax input changed during build')
     if a.fixed_swiglu and (any((ROOT/'benchmarks/n64/sol5_swiglu'/n).read_bytes()!=files['benchmarks/n64/sol5_swiglu/'+n] for n in swignames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['swiglu_adapter.c','swiglu_adapter.h'])):raise ValueError('SwiGLU input changed during build')
