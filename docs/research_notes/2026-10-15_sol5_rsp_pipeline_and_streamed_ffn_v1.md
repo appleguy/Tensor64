@@ -2,27 +2,27 @@
 
 ## Summary
 
-**In progress.** The baseline is Gemini's committed SOL4 library, opt5/opt6; its kernels and bit-exact arithmetic are reused. No new physical measurement is claimed yet. Active Engram changes in the shared decoder are preserved; the SOL5 measurement harness uses explicitly pinned committed inputs.
+**In progress; physical gate pending.** Gemini's SOL4 opt6 kernels remain the source-pinned baseline. The full-context probe, exact GEMV pipeline, QKV/gate-up batching, bounded fixed-point RSP softmax/norm-quant, and streamed-FFN architecture probe now build. Existing dirty Engram work is preserved. No new physical latency or overlap percentage is claimed.
 
-**MEASURED-PHYS, existing evidence:** opt5/opt6 totals are 451.684/452.582 ms/token. The apparent activation-quantization saving mostly moves into the fused `norm` stage: quant falls 13.509 ms while norm rises 11.077 ms. Unattributed time grows from 0.680 to 3.810 ms/token. Fused-call setup, scale handoff, step-embedding addition and attention residuals are now included in explicit timer scopes. These attribution changes preserve the numerical arithmetic. The previous quant column cannot be interpreted as a standalone speedup.
+**MEASURED-PHYS, existing SOL4 evidence:** opt5/opt6 total latency is 451.684/452.582 ms/token. Quant decreases 13.509 ms while fused norm increases 11.077 ms; unattributed time increases 3.130 ms. SOL5 fixes attribution for fused-call setup, scale handoff, step embeddings and the attention residual, without changing baseline arithmetic. This does not establish a real speedup.
 
-Next: full-context physical baseline, GEMV/head throughput, fixed-point RSP softmax, then the streamed-FFN overlap experiment. Full-context results must retain exact host token/logit-CRC parity. Approximate kernels require a separate bounded contract and parity gate.
+**HOST-CHECK:** the fixed-point softmax initially failed on trained activations, exposing insufficient block-floating normalization. The corrected C/RSP implementation passes 2,306 coefficient fixtures plus 61,440 trained-decoder attention-head comparisons across five full-context prompts. Maximum local relative coefficient error is 0.217% against a 0.6% gate; all five next-token IDs match baseline. Its full logit vectors intentionally differ; the exact changed-contract CPU oracle is the hardware parity target. These are correctness fixtures, not language-quality evidence.
 
-The streamed cases will use one FFN of width 2048, one of width 4096, and two unshared FFNs of width 4096, respectively, to cover the requested approximate byte budgets while respecting the specified width range (ANALYTIC configuration). Each console session must upload and capture under one lock, remain within 20 minutes, poll AUX, and leave no staged-ROM handoff. No GPU, training queue or Mac inference run is part of this task.
+**ANALYTIC configuration:** the stream probe uses unshared widths 2048, 4096, and two distinct width-4096 banks: 1,585,152 / 3,170,304 / 6,340,608 bytes/token. It compares resident-only, serial and overlapped execution with full-vector CRC oracles. The tied head is omitted explicitly to make the prefetch layout fit; head-transfer contention remains unmeasured.
+
+Both console attempts stopped before upload because the guest did not echo AUX. Locks were released and nothing was staged. Next: owner-present Reset during one locked upload/listener/capture session, then the amended full-context → GEMV/head → softmax → streamed-FFN measurements. No GPU, queue changes or Mac-model restart occurred.
 
 ## Current cursor
 
-- Lane H. Main-only upstream guard passed through native Moshi. Base reviewed: committed `8e73370` (SOL4 opt6); unit began at `902132a`.
-- Luna xhigh workers initially hit the usage limit. After the reset, a read-only GEMV ISA reviewer and separate softmax/norm-quant workers resumed; root owns the critical pipeline code and all integration/physical operations.
-- Owned paths: `benchmarks/n64/sol5_pipeline_v1/`, SOL5-specific scripts/experiment files and this note. Existing dirty Engram decoder/exporter/guard paths belong to another worker; do not stage or overwrite them.
-- Existing E2E builder selects the duplicated resident-block overlays rather than the library paths. They are byte-identical at the pinned baseline, but SOL5 must select `benchmarks/n64/kernels/` explicitly so later library changes are actually measured.
-- New full-context harness polls AUX during prefill as well as decode/idle, corrects the conservative context-length check, and emits explicit stage-sum/unattributed accounting alongside the v1 E2E stage rows.
-- Implementation checkpoint `d9c82f5`: full-context harness, builder and strict verifier. Five 128-token host oracle cases passed, using the unmodified committed CPU core. Inputs repeat the locked prompt prefixes; this is a timing/correctness fixture, not a language-quality evaluation.
-- Ready full-context artifact: private `hardware/sol5_pipeline_20261015/full128_build4/`, ROM SHA256 `9ac43c86168a146abc72f7df8fb1e36c07422a37f6991baf7e0e812515c48f5f`. This supersedes the earlier build with incomplete vector-loop accounting.
-- First physical session `full128_run1` ended before upload: SC64 returned command completion but no AUX echo; nothing was staged. Lock released after 4.49 seconds (host session receipt, not N64 timing). Operator availability for a Reset inside the next upload/capture session is pending. Do not run a staged-capture continuation.
-- Pipeline candidate built privately at `pipeline_build5/`: IMEM 3648 / DMEM 3504 bytes (ANALYTIC linker sizes); preserves original command ABI and Q6 tile-floor contract. Scalar tests exhaust low words at signed-high boundaries and sample real INT4 tile accumulation. Independent SGI-ISA review found no arithmetic defect; physical canaries remain pending. ROM SHA256 `bee1182dd3eb36b778682a285fa1cbbcd2f1eb0fc402b979f0e1234877de3b6e`.
-- Host verification: two fixed-product arithmetic tests and seven strict-verifier mutation tests pass (HOST checks, not physical measurements). The new pipeline retains integer accumulators across column groups, double-buffers SP DMA, preloads the next packed vectors after their last uses, and uses an exact two-instruction scale product. In-order dual-issue benefit remains a physical question.
-- Next: operator-present full-context baseline upload/Reset/capture under one lock, then pipeline measurement, fixed softmax and streamed FFN in the amended order. Continue independent code/host checks while the console step is pending.
+- Lane H, canonical main. Main-only upstream guard passed through native Moshi. Numerical baseline is committed `8e73370`; implementation checkpoints `d9c82f5` and `32b73a2` preserve the earlier full-context/accounting and GEMV work.
+- Ownership: only SOL5-specific source/scripts/tests and this note. Shared dirty Engram decoder/exporter/guard paths belong to another worker. No additional checkout or worktree exists.
+- Host builds/checks are visible in Moshi. Raw immutable artifacts and failed-session receipts are under `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`.
+- `full128_run1` and `full128_run2` aborted before upload: SC64 command completion arrived, but AUX echo did not. Session durations were 4.49 / 4.56 seconds (HOST session accounting, not console timings). No physical job remains active. Operator availability for a manual Reset inside the next session is pending.
+- The full-context oracle repeats each locked prompt prefix to context 128 and generates one token (ANALYTIC fixture shape). It uses the committed CPU core without timing changes. The probe explicitly polls AUX during prefill, decode and terminal idle.
+- Exact pipeline: accumulators retained across column groups, SP-DMA ping-pong buffers, packed-vector lookahead loads after last uses, and exact two-instruction scale products. Independent SGI-ISA review found no arithmetic defect. The final unused lookahead loads may contend with DMA; speedup remains HYPOTHESIS until physical measurement.
+- Layer batching queues loop-0 Q/K/V and each gate/up pair before one fence; recurrent KV remains frozen from loop zero. It does not change the independent projection arithmetic. A separate canary checks batch output.
+- Softmax is integrated and host-gated. Norm/quant standalone and decoder host integration pass; SwiGLU/RoPE still use the source-pinned CPU implementation; standalone Luna prototypes are in progress below the amended physical priorities. Do not claim all activation kernels moved to RSP.
+- Next safe actions: finish/check remaining host jobs, commit only owned files, then obtain an owner-present Reset inside a single upload/capture lock. Do not append `SOL5_DONE` or add physical table rows until strict physical evidence exists.
 
 ## Bounded SOL4 review — ANALYTIC interpretation of physical counters
 
@@ -40,6 +40,47 @@ Moving fused-call setup and scale handoff inside `norm` fixes attribution withou
 
 The fused implementation still writes and rereads `y_out`; its nullable-scratch path recomputes the normalized values. Fusion removes a max-scan pass, not every intermediate store. Any later RSP fusion must measure conversions, metadata handling, cache maintenance and dispatch inside the declared scope.
 
+## Numerical and API contracts
+
+The original E2E builder selected duplicated resident-block overlays rather than library overlays. SOL5 explicitly selects the committed library sources and records each source digest, native GCC/SDK hashes, ROM/ELF SHA and CPU-oracle inputs. The exact oracle digest is included in the ROM source fingerprint. Cache reuse requires the same numerical contract; a fixed-precision oracle cannot be relabeled as baseline. The batch canary covers both QKV and full-width gate/up. Optional candidates patch only a private, source-pinned build copy of the core; concurrent shared decoder changes are untouched.
+
+Exact GEMV preserves signed per-tile `floor(dot × Q15 / 512)` and signed accumulation. The product reconstruction uses unsigned-low/signed-high multiplication; independent arithmetic checks cover every low word at signed-high boundaries and random centered INT4 accumulations (HOST-CHECK). DMEM sums grow to support 4096-column projections (ANALYTIC shape).
+
+Softmax queues all eight query heads before one fence. CPU score scaling, Q8.8 conversion, V-scale metadata conversion, cache maintenance and one output-scale materialization per head remain inside `asoft`. There is no hidden preparation outside the timer. The RSP performs max, block-floating exponential LUT, denominator accumulation and Q15 weight quantization. Input range errors reject; logits are not silently clamped. An untimed C/RSP canary plus exact full-context token/logit-CRC comparison gate every physical candidate. The local error bound is empirical on tested inputs, not a proof or a quality result.
+
+The norm/quant primitive consumes FP32 inputs directly on the RSP, applies a Q14/block-floating contract and returns activation codes, group sums and scalar scale metadata. A mean-square precision defect was found by exponent/epsilon stress cases and fixed in C and RSP. Standalone HOST-CHECK: maximum restored-vector relative L1 0.0551%, code difference one, over the tested stress vectors. It rejects unsupported ranges; Decoder HOST-CHECK now covers 15,365 norm calls over the five full-context fixtures, with maximum restored-vector relative L1 0.3086% against a 0.6% gate and unchanged next-token IDs. Physical parity remains a separate gate.
+
+## Streamed knowledge-layer probe
+
+The compact trained core occupies 3,443,264 bytes (ANALYTIC file layout), including an eight-row embedding stub containing the original token-zero row and the original norm/step/RoPE tables. The loader checks every section and shape explicitly; it never passes a shortened allocation to the full decoder loader. KV starts as deterministic synthetic full context. This is an architecture timing probe, not a full trained-token decoder.
+
+Synthetic INT4/Q15 banks are unique, with complete untimed transfer CRCs. One reusable 3,170,304-byte RDRAM bank receives each PI transfer; the two-bank case does not pretend both banks fit simultaneously (ANALYTIC allocation). Knowledge layers perform unit-gamma RMSNorm, gate/up projections, SwiGLU, down projection and residual. The first is inserted after resident pass six; a second after pass twelve. Prefetch begins before the preceding six passes; the second begins after the first bank is consumed. All configurations use twelve resident passes (ANALYTIC schedule).
+
+Serial and overlapped modes execute identical arithmetic and must match full output-vector CRCs from the independent CPU backend. Three repetitions cover resident control and each serial/overlap case (ANALYTIC sampling plan). A 4096-column down-projection canary checks exact RSP dots, outer scratch guards and the active output-boundary poison. Every case includes DMA setup/cache work, residual wait and knowledge compute in total time. Canonical v1 `E2E_STAGES` rows cover resident plus knowledge work; custom case rows bind output CRC, transfer/wait counters and placement. All ROMs poll AUX between cases and remain serviceable afterward.
+
+PI readback must be LAT/PWD/PGS/RLS = 5/5/15/1 (ANALYTIC requested profile). The verifier reports added latency relative to the resident control and realized overlap as `(serial_total − overlap_total) / serial_DMA_wait`. Negative overlap is retained. This metric includes contention; it is not a timestamp of the exact PI completion interrupt. Residual wait is reported separately. Head transfer and head/FFN PI competition are outside this probe and must be measured before claiming a full RCSK token rate.
+
+## Build-only artifacts and physical continuation
+
+All entries below are **BUILD-ONLY**, not MEASURED-PHYS. Earlier numbered builds are superseded; preserve them as development evidence.
+
+| Artifact | Numerical scope | ROM SHA256 |
+|---|---|---|
+| `full128_build9` | SOL4 exact baseline, corrected accounting | `5e51b0328589dd5b850c956f4a12c579babd789a4775af9e556f377551fe9936` |
+| `pipeline_build10` | Exact GEMV pipeline | `0b5cf466936fe0f524ccb715c01d3b862f83c043e879968e1f2f375f25e0b75f` |
+| `batch_build11` | Exact GEMV + QKV/gate-up batching | `29eb427fc3a6c80ecea77964577fc85afb3f8fbf930cb2b915615ebb5e29f899` |
+| `softmax_build3` | Fixed softmax + GEMV, exact changed-contract oracle | `ea68361497f7a6589d37ba50ae6d0022627f1ab98e0f12d3e4f4ce8c35f597a5` |
+| `norm_build2` | Fixed norm/quant + GEMV/batching, exact changed-contract oracle | `3ca4cfb0fd447ccfc5d50b6a94eb2085331ef0ae10f295dbb707e74a76e6a4ed` |
+| `stream_build5` | Synthetic streamed FFN + trained resident core; no head | `c9cd10d4256f5ef35c7330db1ec34a36fc7d5d7ec55f644cf31279d1621dfd0d` |
+
+The upload runner accepts both full-decoder and streamed-probe manifests and dispatches to strict offline verifier siblings. It holds the shared SC64 lock through upload, passive USB completion, SRAM capture and verification, with a session deadline below twenty minutes. It never polls SRAM during timed work. A nonresponsive guest aborts before upload unless an operator is present for manual Reset in that same session.
+
+Once the owner confirms availability, launch the baseline with `scripts/run_sol5_pipeline_v1_physical.py --build <private-root>/full128_build9 --output <fresh-evidence-dir> --manual-reset-in-session` via the native Moshi-visible wrapper. **Only after `SOL5_LISTENER_READY` appears should the operator press Reset.** Do not upload now and capture in a later session. Subsequent AUX-responsive guests can use ordinary warm upload/capture.
+
 ## Physical results
 
-Pending. Do not substitute the existing short-context measurements for a full hot-KV run. No `SOL5_DONE` marker exists until the requested implementation, validation and physical measurements are complete.
+Pending. Existing short-context SOL4 results are not full hot-KV measurements. No new cumulative physical row or `SOL5_DONE` marker has been written. Remaining deliverables: strict full-context timing/accounting replay; GEMV/head throughput measurements; RSP softmax measurement; streamed-FFN added latency, realized overlap and RDRAM high-water; any activation kernels still required after the amended priorities.
+
+## Primary source locators
+
+ISA review: SGI *Ultra64 RSP Programmer’s Guide*, internal Rev. 1.0, scalar/vector pipeline rules and VMUDN/VMADH/VMULF descriptions; provenance in the corpus `RSP_PROGRAMMERS_GUIDE_SOURCE_NOTES.md`. Private source text is not copied into the repo. Native SDK references are `include/rsp_queue.inc` (overlay ABI/saved state), `include/rsp_dma.inc` (DMA wait modes), `include/dma.h` (`dma_read_async` alignment and completion), and `include/rspq.h` (idempotent init and syncpoints); SDK/archive hashes are recorded per build. Original physical evidence is opt5/opt6 `hw_run1/e2e_strict.json` under the private working root.

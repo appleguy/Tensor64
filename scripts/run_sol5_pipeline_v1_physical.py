@@ -8,6 +8,7 @@ import sc64_live as live
 from sc64_lock import acquire_sc64_lock,release_sc64_lock
 from run_e2e_decoder_v1_physical import Tee,wait_for_guest_save
 from experiments.t64_quality.verify_sol5_pipeline_sram_v1 import verify
+from experiments.t64_quality.verify_sol5_stream_ffn_sram_v1 import verify as verify_stream
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--build',required=True,type=Path);p.add_argument('--output',required=True,type=Path)
@@ -56,10 +57,11 @@ def main():
             with contextlib.redirect_stdout(Tee(sys.stdout,log)),contextlib.redirect_stderr(Tee(sys.stderr,log)):
                 rc=live.capture(port,out/'capture',b/'e2e_decoder_v1.elf')
         if rc:raise RuntimeError('capture failed')
-        report=verify(out/'capture/telemetry.sav',out/'e2e_decoder_v1.z64',out/'manifest.json',out/'e2e_decoder_v1.elf',out/'expected.json')
+        verify_fn=verify_stream if meta['schema']=='tensor64-sol5-stream-ffn-build-v1' else verify
+        report=verify_fn(out/'capture/telemetry.sav',out/'e2e_decoder_v1.z64',out/'manifest.json',out/'e2e_decoder_v1.elf',out/'expected.json')
         (out/'strict.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
         receipt.update(status=report['status'],physical_measurement_taken=True,sram_sha256=report['sram_sha256'])
-        print(json.dumps({'status':report['status'],'ms_per_token':report['mean_ms_per_decoded_token'],'tokens_per_s':report['tokens_per_s'],'evidence':str(out)},indent=2),flush=True)
+        print(json.dumps({'status':report['status'],'ms_per_token':report.get('mean_ms_per_decoded_token'),'tokens_per_s':report.get('tokens_per_s'),'streamed_ffn_cases':report.get('cases'),'evidence':str(out)},indent=2),flush=True)
     except Exception as e:
         receipt.update(status='failed',error=str(e));raise
     finally:
