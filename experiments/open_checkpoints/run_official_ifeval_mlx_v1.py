@@ -183,6 +183,11 @@ def main():
         present=[json.loads(z) for z in input_path.read_text().splitlines() if z.strip()]
         if [z["key"] for z in present]!=[z["key"] for z in selected]:
             raise RuntimeError("score-only selection differs from captured source")
+    previous={}
+    if args.score_only and (out/"manifest.json").is_file():
+        previous=json.loads((out/"manifest.json").read_text())
+        if previous["selection_file_sha256"]!=sha(input_path) or previous["max_tokens"]!=args.max_tokens:
+            raise RuntimeError("score-only provenance differs from existing manifest")
     manifest={"schema":"tensor64-official-ifeval-pinned-scorer-v1",
               "upstream_commit":UPSTREAM_SHA,"upstream_sha256":SOURCE_SHA,
               "upstream_prompt_count":len(allrows),"selected_count":len(selected),
@@ -192,7 +197,7 @@ def main():
               "score":"Unmodified Google Research IFEval exact evaluation_main, strict AND loose",
               "benchmark_status":"FULL_OFFICIAL_DATA_PUBLISHER_PROTOCOL_NOT_GUARANTEED"
                if len(selected)==541 else "OFFICIAL_SCORER_SUBSET_NOT_COMPARABLE_TO_VENDOR",
-              "models":{}}
+              "models":dict(previous.get("models",{}))}
     for key in args.models.split(","):
         if key=="mamba": raise ValueError("mamba base has no official chat template")
         if key not in MODEL_PATHS: raise ValueError(key)
@@ -204,7 +209,7 @@ def main():
                 raise ValueError("response file mismatch on keys")
             model_sha=sha(MODEL_PATHS[key]/"model.safetensors")
             capped=sum(r.get("finish_reason")=="length" for r in response_rows)
-            duration=None
+            duration=previous.get("models",{}).get(key,{}).get("generation_seconds")
         else:
             f,model_sha,capped,duration=generate_model(key,selected,out,args.max_tokens)
         score=score_with_official_google(input_path,f,out/(key+".official"))

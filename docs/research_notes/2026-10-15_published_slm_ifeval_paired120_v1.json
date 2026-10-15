@@ -1,0 +1,208 @@
+{
+  "baseline_768": {
+    "count": 120,
+    "decoding": "greedy temp=0, model native chat template, no sampling",
+    "evidence": "OFFICIAL_GOOGLE_2026_SCORER_PINNED_SUBSET_NOT_FULL_VENDOR_RESULT",
+    "input_dataset_sha256": "67ffeee0fcb87c317c5b08a2de85557b4a7e96ada6178aa645b4954fe4b53d49",
+    "max_tokens": 768,
+    "models": {
+      "ibm": {
+        "capped_generation_count": 10,
+        "checkpoint_sha256": "5e8e1b9957216467f080a186b13ef8886f23a6da273f55b8287f41de54faafc7",
+        "generation_seconds": 218.06,
+        "loose": {
+          "instruction_strict": 0.6358974358974359,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.5
+        },
+        "median_generated_tokens": 78,
+        "n_outputs": 120,
+        "strict": {
+          "instruction_strict": 0.6102564102564103,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.4583333333333333
+        }
+      },
+      "liquid": {
+        "capped_generation_count": 20,
+        "checkpoint_sha256": "f630da86651136c9aee893b04b7542007e90fdd718355358e57e7ecc31517cfd",
+        "generation_seconds": 145.08,
+        "loose": {
+          "instruction_strict": 0.7128205128205128,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.5833333333333334
+        },
+        "median_generated_tokens": 153,
+        "n_outputs": 120,
+        "strict": {
+          "instruction_strict": 0.6820512820512821,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.5416666666666666
+        }
+      }
+    },
+    "pair_order": [
+      "liquid",
+      "ibm"
+    ],
+    "paired_comparisons": {
+      "loose": {
+        "instruction_strict": {
+          "bootstrap_ci95": [
+            0.004878048780487809,
+            0.14948453608247425
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.07692307692307698,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        },
+        "prompt_strict": {
+          "bootstrap_ci95": [
+            -0.025000000000000022,
+            0.1833333333333334
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.08333333333333337,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        }
+      },
+      "strict": {
+        "instruction_strict": {
+          "bootstrap_ci95": [
+            0.00497512437810943,
+            0.13829787234042556
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.07179487179487176,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        },
+        "prompt_strict": {
+          "bootstrap_ci95": [
+            -0.008333333333333415,
+            0.17500000000000004
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.08333333333333331,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        }
+      }
+    },
+    "schema": "tensor64-ifeval-subset-aggregate-v1",
+    "seed": 1996,
+    "selected_input_sha256": "5ea672d016dfed39e8c6c5509799fa0921c20eea9b799c4ee6cfd6d217a4059a",
+    "upstream_commit": "e6890f85757dd84e27ca6df2dd30651dafad28e0"
+  },
+  "evidence": "REAL_CHECKPOINT_HOST_OFFICIAL_SCORER_SUBSET_NOT_VENDOR_FULL_BENCHMARK",
+  "interpretation": "Strict and loose metrics must not be conflated; 120 prompt sample is not the full 541 and cached outputs never enter training.",
+  "schema": "tensor64-ifeval-subset-matched-comparison-v1",
+  "sensitivity_1536_only_previously_capped": {
+    "count": 120,
+    "decoding": "greedy temp=0, model native chat template, no sampling",
+    "evidence": "OFFICIAL_GOOGLE_2026_SCORER_PINNED_SUBSET_NOT_FULL_VENDOR_RESULT",
+    "input_dataset_sha256": "67ffeee0fcb87c317c5b08a2de85557b4a7e96ada6178aa645b4954fe4b53d49",
+    "max_tokens": 1536,
+    "models": {
+      "ibm": {
+        "capped_generation_count": 7,
+        "checkpoint_sha256": "5e8e1b9957216467f080a186b13ef8886f23a6da273f55b8287f41de54faafc7",
+        "generation_seconds": 335.25,
+        "loose": {
+          "instruction_strict": 0.6410256410256411,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.5083333333333333
+        },
+        "median_generated_tokens": 78,
+        "n_outputs": 120,
+        "strict": {
+          "instruction_strict": 0.6153846153846154,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.4666666666666667
+        }
+      },
+      "liquid": {
+        "capped_generation_count": 9,
+        "checkpoint_sha256": "f630da86651136c9aee893b04b7542007e90fdd718355358e57e7ecc31517cfd",
+        "generation_seconds": 243.69,
+        "loose": {
+          "instruction_strict": 0.7282051282051282,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.6
+        },
+        "median_generated_tokens": 153,
+        "n_outputs": 120,
+        "strict": {
+          "instruction_strict": 0.6974358974358974,
+          "n_instructions": 195,
+          "n_prompts": 120,
+          "prompt_strict": 0.5583333333333333
+        }
+      }
+    },
+    "pair_order": [
+      "liquid",
+      "ibm"
+    ],
+    "paired_comparisons": {
+      "loose": {
+        "instruction_strict": {
+          "bootstrap_ci95": [
+            0.015075376884422065,
+            0.15873015873015872
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.08717948717948709,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        },
+        "prompt_strict": {
+          "bootstrap_ci95": [
+            -0.016666666666666607,
+            0.19999999999999996
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.09166666666666667,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        }
+      },
+      "strict": {
+        "instruction_strict": {
+          "bootstrap_ci95": [
+            0.015625,
+            0.14646464646464652
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.08205128205128198,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        },
+        "prompt_strict": {
+          "bootstrap_ci95": [
+            0.0,
+            0.1833333333333334
+          ],
+          "bootstrap_seed": 1996,
+          "difference_a_minus_b": 0.09166666666666667,
+          "n_paired_prompts": 120,
+          "replicates": 5000
+        }
+      }
+    },
+    "schema": "tensor64-ifeval-subset-aggregate-v1",
+    "seed": 1996,
+    "selected_input_sha256": "5ea672d016dfed39e8c6c5509799fa0921c20eea9b799c4ee6cfd6d217a4059a",
+    "upstream_commit": "e6890f85757dd84e27ca6df2dd30651dafad28e0"
+  },
+  "source_dataset": "Google Research IFEval 541 prompts, pinned external scorer"
+}
