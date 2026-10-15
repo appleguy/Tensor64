@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""SOL5 upload+passive completion+strict capture, one SC64 lock, no staging."""
+from __future__ import annotations
+import argparse,contextlib,datetime as dt,hashlib,json,shutil,signal,sys,time
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
+import sc64_live as live
+from sc64_lock import acquire_sc64_lock,release_sc64_lock
+from run_e2e_decoder_v1_physical import Tee,wait_for_guest_save
+from experiments.t64_quality.verify_sol5_pipeline_sram_v1 import verify
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--build',required=True,type=Path);p.add_argument('--output',required=True,type=Path)
+    a=p.parse_args();live.guard()
+    b=a.build.resolve();out=a.output.resolve();meta=json.loads((b/'manifest.json').read_text())
+    for name,key in [('e2e_decoder_v1.z64','rom_sha256'),('e2e_decoder_v1.elf','elf_sha256')]:
+        if hashlib.sha256((b/name).read_bytes()).hexdigest()!=meta[key]:raise ValueError('build file digest mismatch')
+    if out.exists():raise ValueError('evidence is create-only')
+    lock=acquire_sc64_lock('SOL5 single-session upload/passive-capture; <=20min; no staged ROM')
+    proc=None;receipt={};start=time.monotonic()
+    def expired(*_):raise TimeoutError('SOL5 session deadline: no staged continuation')
+    old_handler=signal.signal(signal.SIGALRM,expired);signal.alarm(1180)
+    try:
+        out.mkdir(parents=True,exist_ok=False)
+        for n in ['manifest.json','e2e_decoder_v1.z64','e2e_decoder_v1.elf','expected.json']:shutil.copyfile(b/n,out/n)
+        receipt={'started_utc':dt.datetime.now(dt.timezone.utc).isoformat(),'rom_sha256':meta['rom_sha256'],
+            'physical_upload_performed':False,'physical_measurement_taken':False,'status':'starting',
+            'SC64_lock':'/tmp/tensor64-sc64-supervisor.lock','staged_mode':False,'session_limit_seconds':1180,
+            'AUX_or_SRAM_polled_during_execution':False}
+        def save(): (out/'run_receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        save()
+        # Do not replace SDRAM until the current guest proves warm-reboot control.
+        device=live.choose_serial_device(None)
+        with live.RawSC64Serial(device,2.0) as link:
+            link.resync();ping=link.aux(live.AUX_PING)
+        receipt['pre_upload_aux_ping']=ping;save()
+        if not ping['command_complete'] or ping['echo']!=live.AUX_PING:raise RuntimeError('current guest AUX unresponsive; no ROM uploaded')
+        port=live.choose_port();receipt['port']=port;save()
+        print('SC64 locked; current guest AUX responds. Uploading and capturing in this session.',flush=True)
+        cp=live.deployer_cmd(port,['upload','--reboot','--save-type','sram','--no-shadow',str(b/'e2e_decoder_v1.z64')],timeout=120)
+        (out/'upload.log').write_text(cp.stdout+cp.stderr);live.print_cp(cp)
+        receipt['physical_upload_performed']=cp.returncode==0;save()
+        if cp.returncode:raise RuntimeError('upload failed')
+        proc=live.debug_process(port)
+        budget=max(1,1120-(time.monotonic()-start))
+        with (out/'guest_usb.log').open('w') as log:terminal,cancelled=wait_for_guest_save(proc,budget,None,log)
+        live.terminate_child(proc);proc=None
+        receipt['terminal_usb_line']=terminal;receipt['passive_completion_observed']=terminal is not None;save()
+        if terminal is None:raise RuntimeError('guest did not complete: no SRAM scrape or staged continuation')
+        with (out/'capture.log').open('w') as log:
+            with contextlib.redirect_stdout(Tee(sys.stdout,log)),contextlib.redirect_stderr(Tee(sys.stderr,log)):
+                rc=live.capture(port,out/'capture',b/'e2e_decoder_v1.elf')
+        if rc:raise RuntimeError('capture failed')
+        report=verify(out/'capture/telemetry.sav',out/'e2e_decoder_v1.z64',out/'manifest.json',out/'e2e_decoder_v1.elf',out/'expected.json')
+        (out/'strict.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
+        receipt.update(status=report['status'],physical_measurement_taken=True,sram_sha256=report['sram_sha256'])
+        print(json.dumps({'status':report['status'],'ms_per_token':report['mean_ms_per_decoded_token'],'tokens_per_s':report['tokens_per_s'],'evidence':str(out)},indent=2),flush=True)
+    except Exception as e:
+        receipt.update(status='failed',error=str(e));raise
+    finally:
+        live.terminate_child(proc)
+        receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat();receipt['locked_session_seconds']=time.monotonic()-start
+        if out.exists():(out/'run_receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+        signal.alarm(0);signal.signal(signal.SIGALRM,old_handler);release_sc64_lock(lock)
+
+if __name__=='__main__':main()

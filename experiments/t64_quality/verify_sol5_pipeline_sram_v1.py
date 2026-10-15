@@ -1,0 +1,42 @@
+"""SOL5 full-context/profile checks layered on the existing E2E strict verifier."""
+from __future__ import annotations
+import hashlib,json,struct
+from pathlib import Path
+from experiments.t64_quality.e2e_decoder_v1.verify_e2e_physical_sram_v1 import verify as base_verify
+from scripts.verify_grouped_stream_physical import attributes,read_crc_checked_payload
+
+def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
+    meta=json.loads(manifest.read_text());exp=json.loads(expected.read_text())
+    if meta.get('harness')!='sol5_full_context_v1' or meta.get('full_context')!=128:raise ValueError('SOL5 scope')
+    if meta['gen_tokens']!=1 or any(len(p['ids'])!=128 for p in exp['results']):raise ValueError('not full context')
+    pbin=b'T64PRM01'+struct.pack('>II',len(exp['results']),1)
+    for p in exp['results']:pbin+=struct.pack('>I',128)+b''.join(struct.pack('>H',x) for x in p['ids'])
+    if hashlib.sha256(pbin).hexdigest()!=meta['prompts_sha256']:raise ValueError('oracle prompt identity')
+    fp=hashlib.sha256(json.dumps(meta['source_sha256'],sort_keys=True).encode()).hexdigest()
+    if fp!=meta['source_fingerprint'] or meta['rom_build_id']!='t64rom1:e2e'+fp[:20]:raise ValueError('source identity')
+    report=base_verify(sram,rom,manifest,elf,expected)
+    if report['status']!='accepted_bit_exact':raise ValueError('SOL5 token/logit parity failed')
+    text,_=read_crc_checked_payload(sram.read_bytes());rows=text.splitlines()
+    contracts=[attributes(x,'T64BENCH,SOL5_CONTRACT,') for x in rows if x.startswith('T64BENCH,SOL5_CONTRACT,')]
+    if contracts!=[{'norm':'fused_rmsnorm_quant','quant':'standalone_only','profile':'complete_fused_call','context':'128'}]:raise ValueError('profile contract')
+    toks=[attributes(x,'T64BENCH,E2E_TOK,') for x in rows if x.startswith('T64BENCH,E2E_TOK,')]
+    for t in toks:
+        if int(t['ctx'])!=128 or (int(t['end'])-int(t['start']))&0xffffffff!=int(t['ticks']):raise ValueError('token timing/context')
+    accounts=[attributes(x,'T64BENCH,SOL5_ACCOUNT,') for x in rows if x.startswith('T64BENCH,SOL5_ACCOUNT,')]
+    if len(accounts)!=meta['n_prompts']*2:raise ValueError('accounting count')
+    seen=set()
+    for a in accounts:
+        key=(int(a['p']),a['scope'])
+        if key in seen or key[0]>=meta['n_prompts'] or key[1] not in ['prefill','decode']:raise ValueError('accounting duplicate/scope')
+        seen.add(key)
+        stages=[attributes(x,'T64BENCH,E2E_STAGES,') for x in rows if x.startswith('T64BENCH,E2E_STAGES,') and f'p={key[0]},scope={key[1]},' in x]
+        if len(stages)!=1:raise ValueError('missing stages')
+        st=stages[0];stage_sum=sum(int(v) for k,v in st.items() if k not in ['p','scope','tokens'])
+        total=int(a['total_ticks']);reported=report['prompts'][key[0]][key[1]+'_ticks']
+        if total!=reported or stage_sum!=int(a['stage_ticks']) or total<stage_sum or total-stage_sum!=int(a['unattributed_ticks']):raise ValueError('accounting arithmetic')
+        if int(a['tokens'])!=(127 if key[1]=='prefill' else 1):raise ValueError('accounting token count')
+    if report['aux_final']['ready']!='1':raise ValueError('AUX not ready')
+    report['schema']='t64-sol5-full-context-physical-sram-v1'
+    report['profile_contract']=meta['profile_contract'];report['accounting']=accounts
+    report['full_context']=128
+    return report
