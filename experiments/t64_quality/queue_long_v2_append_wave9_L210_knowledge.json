@@ -1,0 +1,88 @@
+[
+ {
+  "id": "L210_lead_5b_knowledge",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 4,
+  "train": {
+   "steps": 38150,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 7630,
+   "val_every": 1000,
+   "max_exposure": 5.0,
+   "mix": "general=0.62,reasoning=0.08,simplewiki=0.18,facts=0.12",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=16,facts=4.5"
+  },
+  "description": "L200_lead_5b identical (arch, 38150 steps x 131072 = 5.0004B tokens, LR/warmup/QAT/ckpts) except the data mix: refined general 0.62 / reasoning 0.08 / simplewiki 0.18 / facts 0.12 (knowledge_v1, teacher-free). Expected epochs: general 3.04, reasoning 2.0, simplewiki 15.7 (57.2M train tokens), facts 4.34 (138.1M train tokens); caps via --max-exposure 5.0 plus --family-max-exposure simplewiki=16,facts=4.5. Per-checkpoint factual evals + final 48x128."
+ },
+ {
+  "id": "L210_lead_5b_knowledge_factual_s7630",
+  "factual_eval": {
+   "of": "L210_lead_5b_knowledge",
+   "checkpoint_step": 7630
+  },
+  "description": "factual_likelihood_v1 of L210 ckpt_step_7630.pt"
+ },
+ {
+  "id": "L210_lead_5b_knowledge_factual_s15260",
+  "factual_eval": {
+   "of": "L210_lead_5b_knowledge",
+   "checkpoint_step": 15260
+  },
+  "description": "factual_likelihood_v1 of L210 ckpt_step_15260.pt"
+ },
+ {
+  "id": "L210_lead_5b_knowledge_factual_s22890",
+  "factual_eval": {
+   "of": "L210_lead_5b_knowledge",
+   "checkpoint_step": 22890
+  },
+  "description": "factual_likelihood_v1 of L210 ckpt_step_22890.pt"
+ },
+ {
+  "id": "L210_lead_5b_knowledge_factual_s30520",
+  "factual_eval": {
+   "of": "L210_lead_5b_knowledge",
+   "checkpoint_step": 30520
+  },
+  "description": "factual_likelihood_v1 of L210 ckpt_step_30520.pt"
+ },
+ {
+  "id": "L210_lead_5b_knowledge_factual",
+  "factual_eval": {
+   "of": "L210_lead_5b_knowledge"
+  },
+  "description": "factual_likelihood_v1 of L210 final.pt (step 38150)"
+ }
+]
