@@ -2,7 +2,7 @@
 
 ## Summary
 
-**In progress; physical gate pending.** Gemini's SOL4 opt6 kernels remain the source-pinned baseline. The full-context probe, exact GEMV pipeline, QKV/gate-up batching, bounded fixed-point RSP softmax/norm-quant, and streamed-FFN architecture probe now build. Existing dirty Engram work is preserved. No new physical latency or overlap percentage is claimed.
+**Checkpointed at owner request; physical gate pending.** Gemini's SOL4 opt6 kernels remain the source-pinned baseline. The full-context probe, exact GEMV pipeline, QKV/gate-up batching, bounded fixed-point RSP softmax/norm-quant/RoPE, and streamed-FFN architecture probe now build. SwiGLU remains incomplete. Existing dirty Engram work is preserved. No new physical latency or overlap percentage is claimed.
 
 **MEASURED-PHYS, existing SOL4 evidence:** opt5/opt6 total latency is 451.684/452.582 ms/token. Quant decreases 13.509 ms while fused norm increases 11.077 ms; unattributed time increases 3.130 ms. SOL5 fixes attribution for fused-call setup, scale handoff, step embeddings and the attention residual, without changing baseline arithmetic. This does not establish a real speedup.
 
@@ -14,15 +14,16 @@ Both console attempts stopped before upload because the guest did not echo AUX. 
 
 ## Current cursor
 
-- Lane H, canonical main. Main-only upstream guard passed through native Moshi. Numerical baseline is committed `8e73370`; implementation checkpoints `d9c82f5` and `32b73a2` preserve the earlier full-context/accounting and GEMV work.
+- Saved UTC: 2026-10-15T05:56:21Z; owner requested a durable checkpoint before further budget use. Lane H, canonical main. Guard passed at 05:56:38Z through native Moshi. Numerical baseline is `8e73370`; implementation commits are `d9c82f5`, `32b73a2`, `1132269` and `4e965e2`. At checkpoint these four were local above fetched `origin/main` `ac69bef`; recheck before integration.
 - Ownership: only SOL5-specific source/scripts/tests and this note. Shared dirty Engram decoder/exporter/guard paths belong to another worker. No additional checkout or worktree exists.
 - Host builds/checks are visible in Moshi. Raw immutable artifacts and failed-session receipts are under `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/`.
 - `full128_run1` and `full128_run2` aborted before upload: SC64 command completion arrived, but AUX echo did not. Session durations were 4.49 / 4.56 seconds (HOST session accounting, not console timings). No physical job remains active. Operator availability for a manual Reset inside the next session is pending.
 - The full-context oracle repeats each locked prompt prefix to context 128 and generates one token (ANALYTIC fixture shape). It uses the committed CPU core without timing changes. The probe explicitly polls AUX during prefill, decode and terminal idle.
-- Exact pipeline: accumulators retained across column groups, SP-DMA ping-pong buffers, packed-vector lookahead loads after last uses, and exact two-instruction scale products. Independent SGI-ISA review found no arithmetic defect. The final unused lookahead loads may contend with DMA; speedup remains HYPOTHESIS until physical measurement.
+- Exact pipeline candidate: accumulators retained across column groups, SP-DMA ping-pong buffers, packed-vector lookahead loads after last uses, and unsigned-low/signed-high scale products. Scalar arithmetic tests pass. A late review raised a VMUDN destination/clamping question affecting product extraction; resolve against primary ISA semantics before adopting the candidate. No target execution has established its parity. The final unused lookahead loads may contend with DMA; speedup remains HYPOTHESIS.
 - Layer batching queues loop-0 Q/K/V and each gate/up pair before one fence; recurrent KV remains frozen from loop zero. It does not change the independent projection arithmetic. A separate canary checks batch output.
-- Softmax is integrated and host-gated. Norm/quant standalone and decoder host integration pass; SwiGLU/RoPE still use the source-pinned CPU implementation; standalone Luna prototypes are in progress below the amended physical priorities. Do not claim all activation kernels moved to RSP.
-- Next safe actions: finish/check remaining host jobs, commit only owned files, then obtain an owner-present Reset inside a single upload/capture lock. Do not append `SOL5_DONE` or add physical table rows until strict physical evidence exists.
+- Softmax, norm/quant and RoPE decoder variants pass host gates. RoPE is built but uncommitted; SwiGLU's full-width CPU variant passes its local gate but native integration fails to find its LUT include. The prepared-input SwiGLU path retains timed CPU conversion/reconstruction; full fusion is incomplete. All Luna workers are complete; no SC64/build job was active at checkpoint.
+- Durable recovery packet: `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/checkpoint_20261015T055621Z/CONTINUE.md`. It records exact next steps, caveats, Git ownership, evidence paths and console protocol. Beside it: verified `owned_sources.tar.gz`, source-SHA manifest, tracked WIP patch, four-commit patch and relevant visible-run logs. Restore only individually verified missing owned paths; never unpack over another agent's changes.
+- Next: revalidate live state; resolve the SwiGLU include/product/guard/verifier gaps documented in the packet and rerun narrow tests. Then, when owner availability is confirmed, execute the full-context baseline followed by GEMV/head, softmax and streamed-FFN hardware measurements. Do not append `SOL5_DONE` or add physical table rows until strict physical evidence exists.
 
 ## Bounded SOL4 review — ANALYTIC interpretation of physical counters
 
@@ -72,6 +73,7 @@ All entries below are **BUILD-ONLY**, not MEASURED-PHYS. Earlier numbered builds
 | `softmax_build3` | Fixed softmax + GEMV, exact changed-contract oracle | `ea68361497f7a6589d37ba50ae6d0022627f1ab98e0f12d3e4f4ce8c35f597a5` |
 | `norm_build2` | Fixed norm/quant + GEMV/batching, exact changed-contract oracle | `3ca4cfb0fd447ccfc5d50b6a94eb2085331ef0ae10f295dbb707e74a76e6a4ed` |
 | `stream_build5` | Synthetic streamed FFN + trained resident core; no head | `c9cd10d4256f5ef35c7330db1ec34a36fc7d5d7ec55f644cf31279d1621dfd0d` |
+| `rope_build3` | Fixed RoPE + GEMV/batching, exact changed-contract oracle | `01d30412433cd3536cc8ce1400788d54cc21f7b8ec8974836586694bbbe8bf24` |
 
 The upload runner accepts both full-decoder and streamed-probe manifests and dispatches to strict offline verifier siblings. It holds the shared SC64 lock through upload, passive USB completion, SRAM capture and verification, with a session deadline below twenty minutes. It never polls SRAM during timed work. A nonresponsive guest aborts before upload unless an operator is present for manual Reset in that same session.
 
@@ -80,6 +82,14 @@ Once the owner confirms availability, launch the baseline with `scripts/run_sol5
 ## Physical results
 
 Pending. Existing short-context SOL4 results are not full hot-KV measurements. No new cumulative physical row or `SOL5_DONE` marker has been written. Remaining deliverables: strict full-context timing/accounting replay; GEMV/head throughput measurements; RSP softmax measurement; streamed-FFN added latency, realized overlap and RDRAM high-water; any activation kernels still required after the amended priorities.
+
+## Development checkpoint — 2026-10-15T05:56:21Z
+
+**HOST-CHECK:** the new RoPE contract passed 9,600 trained calls across the full-context fixtures, with maximum local relative L1 0.0363% against the 0.6% gate and unchanged next-token IDs. Root fixed a big-endian status check and accepted the legitimate Q14 endpoint 16384. The strict gate also requires transactional rejection of a NaN in the last input. No physical parity or timing is established.
+
+**INCOMPLETE:** prepared-input SwiGLU's original two-stage rounding failed a trained fixture at 4.72% local relative L1. Preserving the full product reduced the maximum over 7,680 host calls to 0.1306%, within the unchanged 0.6% gate. However, `swiglu_build2` failed native assembly because `sol5_swiglu_lut_rsp.inc` could not be found. There is no completed ROM for this variant. Its README, DMA tail-guard cache handling and strict-verifier contract still require updates; the recovery packet lists the exact changes.
+
+A reviewer alleged both a broadcast-selector defect and a VMUDN destination-clamp defect. The installed libdragon `rsp.inc` explicitly maps computational `.e0` to raw selector 8 (broadcast lane zero), contradicting the selector allegation; do not replace it with an undefined `.e8` accessor. The VMUDN concern remains open and must be resolved before target adoption. These review findings are not physical failures.
 
 ## Primary source locators
 
