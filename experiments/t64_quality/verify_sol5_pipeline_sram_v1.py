@@ -7,6 +7,9 @@ from scripts.verify_grouped_stream_physical import attributes,read_crc_checked_p
 
 def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
     meta=json.loads(manifest.read_text());exp=json.loads(expected.read_text())
+    rom_data=rom.read_bytes()
+    if len(rom_data)!=meta['rom_bytes'] or rom_data[:4]!=bytes.fromhex('801f0705') or rom_data[0x3b:0x3e]!=b'NZL':raise ValueError('ROM header/size')
+    if meta.get('physical_upload_performed') is not False or meta.get('physical_measurement_taken') is not False:raise ValueError('build manifest scope')
     if meta.get('harness')!='sol5_full_context_v1' or meta.get('full_context')!=128:raise ValueError('SOL5 scope')
     if meta['gen_tokens']!=1 or any(len(p['ids'])!=128 for p in exp['results']):raise ValueError('not full context')
     pbin=b'T64PRM01'+struct.pack('>II',len(exp['results']),1)
@@ -18,7 +21,8 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
     if report['status']!='accepted_bit_exact':raise ValueError('SOL5 token/logit parity failed')
     text,_=read_crc_checked_payload(sram.read_bytes());rows=text.splitlines()
     contracts=[attributes(x,'T64BENCH,SOL5_CONTRACT,') for x in rows if x.startswith('T64BENCH,SOL5_CONTRACT,')]
-    if contracts!=[{'norm':'fused_rmsnorm_quant','quant':'standalone_only','profile':'complete_fused_call','context':'128'}]:raise ValueError('profile contract')
+    if contracts!=[{'norm':'fused_rmsnorm_quant','quant':'standalone_only','profile':'complete_fused_call','context':'128',
+                   'embed':'token_plus_step','act':'swiglu_plus_both_residuals'}]:raise ValueError('profile contract')
     toks=[attributes(x,'T64BENCH,E2E_TOK,') for x in rows if x.startswith('T64BENCH,E2E_TOK,')]
     for t in toks:
         if int(t['ctx'])!=128 or (int(t['end'])-int(t['start']))&0xffffffff!=int(t['ticks']):raise ValueError('token timing/context')
@@ -34,7 +38,7 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
         st=stages[0];stage_sum=sum(int(v) for k,v in st.items() if k not in ['p','scope','tokens'])
         total=int(a['total_ticks']);reported=report['prompts'][key[0]][key[1]+'_ticks']
         if total!=reported or stage_sum!=int(a['stage_ticks']) or total<stage_sum or total-stage_sum!=int(a['unattributed_ticks']):raise ValueError('accounting arithmetic')
-        if int(a['tokens'])!=(127 if key[1]=='prefill' else 1):raise ValueError('accounting token count')
+        if int(a['tokens'])!=(127 if key[1]=='prefill' else 1) or int(st['tokens'])!=int(a['tokens']):raise ValueError('accounting token count')
     if report['aux_final']['ready']!='1':raise ValueError('AUX not ready')
     report['schema']='t64-sol5-full-context-physical-sram-v1'
     report['profile_contract']=meta['profile_contract'];report['accounting']=accounts

@@ -131,7 +131,7 @@ int main(void) {
     sc64aux_init(NULL); /* AUX HALT/REBOOT/PING are honored by IRQ and by explicit polls below. */
     t64_hwtelemetry_init();
     t64_hwtelemetry_logf("META,schema=e2e_decoder_v1\n");
-    t64_hwtelemetry_logf("T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128\n");
+    t64_hwtelemetry_logf("T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128,embed=token_plus_step,act=swiglu_plus_both_residuals\n");
     t64_hwtelemetry_logf("T64BENCH,START,rdram_bytes=%u,expansion_pak=%u,ticks_per_sec=%u\n",
         (unsigned)get_memory_size(), get_memory_size() == 8388608, (unsigned)TICKS_PER_SECOND);
     t64_hwtelemetry_logf("T64BENCH,E2E_AUX,ready=%d\n", sc64aux_ready());

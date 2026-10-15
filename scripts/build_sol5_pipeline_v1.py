@@ -40,13 +40,22 @@ def profile_core(src):
          '            q->scale = tq_final.scale;\n'
          '        });')
     if src.count(old)!=1:raise ValueError('pinned final norm scope differs')
-    return src.replace(old,new)
+    src=src.replace(old,new)
+    for old,new in [
+        ('            for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];',
+         '            TICK(s, S_EMBED, for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d]);'),
+        ('            for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d];',
+         '            TICK(s, S_ACT, for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + s->o[d]);')]:
+        if src.count(old)!=1:raise ValueError('pinned untimed vector loop differs')
+        src=src.replace(old,new)
+    return src
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--output',type=Path,required=True)
     ap.add_argument('--source-ref',default='8e73370')
     ap.add_argument('--kernel-source',choices=['pinned','working'],default='pinned')
+    ap.add_argument('--gemv-overlay',type=Path,help='explicit alternate library-ABI GEMV overlay')
     ap.add_argument('--oracle-cache',type=Path,help='reuse exact same committed-core/weights/prompt CPU results')
     ap.add_argument('--export-dir',type=Path,default=PRIVATE/'e2e_L30_v1/export_v1')
     ap.add_argument('--prompts',type=Path,default=PRIVATE/'e2e_L30_v1/prompts_v1.json')
@@ -61,6 +70,7 @@ def main():
     files[CORE+'main.c']=HARNESS.read_bytes()
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
+    if a.gemv_overlay:files[KERNEL+'rsp_scaled_i4.S']=a.gemv_overlay.read_bytes()
     weights=(a.export_dir/'weights.bin').read_bytes()
     wm=json.loads((a.export_dir/'manifest.json').read_text())
     if sha(weights)!=wm['blob_sha256']:raise ValueError('weights digest differs')
@@ -102,10 +112,16 @@ def main():
         'n_prompts':len(prompts['prompts']),'gen_tokens':1,'ffn':1024,'loops':4,
         'checkpoint_sha256':wm['checkpoint_sha256'],'source_sha256':hashes,'source_fingerprint':fingerprint,
         'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1',
-        'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only'},
+        'gemv_overlay_origin':str(a.gemv_overlay.resolve()) if a.gemv_overlay else KERNEL+'rsp_scaled_i4.S@'+ref,
+        'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only',
+            'embed':'token_plus_step_embeddings','act':'swiglu_plus_both_residuals'},
         'physical_upload_performed':False,'physical_measurement_taken':False,'full_context':128,
         'aux_policy':'IRQ and explicit polls between all prefill/decode tokens and in terminal idle',
         'commit_sha':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
+    meta['gcc']=subprocess.check_output([str(inst/'bin/mips64-elf-gcc'),'--version'],text=True).splitlines()[0]
+    meta['n64_mk_sha256']=sha((inst/'include/n64.mk').read_bytes())
+    meta['libdragon_sha256']=sha((inst/'mips64-elf/lib/libdragon.a').read_bytes())
+    meta['cflags']='-O2 -fno-fast-math -ffp-contract=off'
     (out/'manifest.json').write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')
     (out/'prompts.json').write_text(json.dumps(prompts,indent=2)+'\n')
     # Independent CPU oracle uses the unmodified committed core, not the timing patch.
@@ -129,6 +145,7 @@ def main():
         expected['results'].append({'name':p['name'],'ids':p['ids'],'tokens':[int(rows[0][0])],'logit_crc32':[rows[0][1]]})
     (out/'expected.json').write_text(json.dumps(expected,indent=2)+'\n')
     if HARNESS.read_bytes()!=files[CORE+'main.c']:raise ValueError('harness changed while building')
+    if a.gemv_overlay and a.gemv_overlay.read_bytes()!=files[KERNEL+'rsp_scaled_i4.S']:raise ValueError('GEMV overlay changed while building')
     if a.kernel_source=='working' and any((ROOT/KERNEL/n).read_bytes()!=files[KERNEL+n] for n in KERNEL_NAMES):raise ValueError('working kernels changed during build')
     print(json.dumps({'build':str(out),'rom_sha256':meta['rom_sha256'],'build_id':bid,'expected':str(out/'expected.json')},indent=2),flush=True)
 

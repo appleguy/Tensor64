@@ -1,0 +1,72 @@
+"""Host-only mutations of a CRC-valid full-context/accounting SRAM fixture."""
+import hashlib,json,struct,tempfile,unittest,zlib
+from pathlib import Path
+from experiments.t64_quality.verify_sol5_pipeline_sram_v1 import verify
+
+STAGES='embed norm quant gemv epilogue rope kvstore aquant akey asoft aval afin act head argmax engram'.split()
+def sha(b):return hashlib.sha256(b).hexdigest()
+
+class Sol5Verifier(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.p=Path(self.tmp.name)
+        self.files={n:self.p/n for n in ['sram','rom','manifest','elf','expected']}
+        sources={'test_fixture.c':'a'*64};fp=sha(json.dumps(sources,sort_keys=True).encode());bid='t64rom1:e2e'+fp[:20]
+        rom=bytearray(4096);rom[:4]=bytes.fromhex('801f0705');rom[0x3b:0x3e]=b'NZL';rom[256:256+len(bid)]=bid.encode()
+        elf=b'host-test-elf';self.files['rom'].write_bytes(rom);self.files['elf'].write_bytes(elf)
+        ids=list(range(128));pbin=b'T64PRM01'+struct.pack('>III',1,1,128)+b''.join(struct.pack('>H',x) for x in ids)
+        self.meta={'schema':'tensor64-e2e-decoder-build-v1','rom_build_id':bid,'rom_sha256':sha(rom),'rom_bytes':len(rom),
+            'elf_sha256':sha(elf),'harness':'sol5_full_context_v1','full_context':128,'gen_tokens':1,'n_prompts':1,
+            'weights_sha256':'b'*64,'weights_crc32':'12345678','prompts_sha256':sha(pbin),'prompts_crc32':f'{zlib.crc32(pbin)&0xffffffff:08x}',
+            'source_sha256':sources,'source_fingerprint':fp,'physical_upload_performed':False,'physical_measurement_taken':False,
+            'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only','embed':'token_plus_step_embeddings','act':'swiglu_plus_both_residuals'}}
+        self.exp={'blob_sha256':'b'*64,'results':[{'name':'fixture','ids':ids,'tokens':[23],'logit_crc32':['1234abcd']}]}
+        self.rows=['META,rom_build_id='+bid,'META,schema=e2e_decoder_v1',
+            'T64BENCH,START,rdram_bytes=8388608,expansion_pak=1,ticks_per_sec=46875000',
+            f'T64BENCH,E2E_SETUP,weights_crc32=12345678,prompts_crc32={self.meta["prompts_crc32"]},n_prompts=1,gen_tokens=1,load_ticks=1',
+            'T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128,embed=token_plus_step,act=swiglu_plus_both_residuals',
+            'T64BENCH,E2E_CANARY,gemv_bad=0,key_bad=0,value_bad=0,guards=1',
+            'T64BENCH,E2E_TOK,p=0,i=0,id=23,crc=1234abcd,start=100,end=110,ticks=10,ctx=128',
+            'T64BENCH,E2E_PROMPT,p=0,len=128,gen=1,prefill_ticks=1000,decode_ticks=10',
+            'T64BENCH,E2E_STAGES,p=0,scope=prefill,tokens=127,'+','.join(f'{s}={2 if s!="engram" else 0}' for s in STAGES),
+            'T64BENCH,E2E_STAGES,p=0,scope=decode,tokens=1,'+','.join(f'{s}={5 if s=="gemv" else 0}' for s in STAGES),
+            'T64BENCH,SOL5_ACCOUNT,p=0,scope=prefill,tokens=127,total_ticks=1000,stage_ticks=30,unattributed_ticks=970',
+            'T64BENCH,SOL5_ACCOUNT,p=0,scope=decode,tokens=1,total_ticks=10,stage_ticks=5,unattributed_ticks=5',
+            'T64BENCH,E2E_HEAP,rdram_accounted_highwater_bytes=6000000',
+            'T64BENCH,E2E_GUARDS,passed=1','T64BENCH,E2E_AUX_FINAL,ready=1,irq_count=1,last_message=00000000',
+            'STATUS,e2e_decoder,passed','T64BENCH,E2E_DECODER_DONE,1']
+        self.save()
+
+    def save(self):
+        body=('\n'.join(self.rows)+'\n').encode()
+        envelope=b'T64HW02\x00'+struct.pack('>6I',len(body),zlib.crc32(body)&0xffffffff,0x444f4e45,2,46875000,2)
+        self.files['sram'].write_bytes((envelope+body).ljust(32768,b'\x00'))
+        self.files['manifest'].write_text(json.dumps(self.meta));self.files['expected'].write_text(json.dumps(self.exp))
+
+    def run_verify(self):
+        f=self.files;return verify(f['sram'],f['rom'],f['manifest'],f['elf'],f['expected'])
+
+    def change(self,old,new):
+        self.rows=[r.replace(old,new) for r in self.rows];self.save()
+
+    def test_accepts_complete_fixture(self):self.assertEqual(self.run_verify()['status'],'accepted_bit_exact')
+    def test_rejects_wrong_context(self):
+        self.change('ticks=10,ctx=128','ticks=10,ctx=127')
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_crc_valid_accounting_error(self):
+        self.change('stage_ticks=5,unattributed_ticks=5','stage_ticks=6,unattributed_ticks=4')
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_token_mismatch(self):
+        self.change('id=23,crc=','id=24,crc=')
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_wrong_profile_scope(self):
+        self.change('act=swiglu_plus_both_residuals','act=swiglu_only')
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_wrong_prompt_binding(self):
+        self.exp['results'][0]['ids'][0]=4;self.save()
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_wrong_stage_token_count(self):
+        self.change('E2E_STAGES,p=0,scope=prefill,tokens=127','E2E_STAGES,p=0,scope=prefill,tokens=126')
+        with self.assertRaises(ValueError):self.run_verify()
+
+if __name__=='__main__':unittest.main()
