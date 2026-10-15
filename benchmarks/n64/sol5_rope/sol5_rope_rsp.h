@@ -16,6 +16,7 @@ void sol5_rope_rsp_init(void);
  * any input. The wrapper validates shape/alignment, performs cache maintenance,
  * queues/waits for one command, then invalidates the output. It returns false
  * on unsupported exponent, table, or Q14 range.
+ * No CPU writer may modify cache lines intersecting out until return.
  */
 bool sol5_rope_rsp_run(const float *x, const int16_t *cos_q15,
                        const int16_t *sin_q15, unsigned heads, float *out);

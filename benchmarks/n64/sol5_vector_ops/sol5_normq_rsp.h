@@ -13,6 +13,8 @@ void sol5_normq_rsp_init(void);
 /*
  * Runs the RSP overlay. x, gamma, act, sums, and scale must be 8-byte aligned;
  * `n` must be 128, 256, or 512. The sums storage must hold n/64 int32 values.
+ * The caller gives the synchronous command exclusive ownership of every
+ * cache line intersecting the outputs until this function returns.
  * Returns false for invalid shape/range or a rejected binary32/gamma input.
  */
 bool sol5_normq_rsp_run(const float *x, const float *gamma, unsigned n,

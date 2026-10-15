@@ -8,7 +8,8 @@ DEFINE_RSP_UCODE(rsp_sol5_rope);
 enum { SOL5_ROPE_COMMAND = 0 };
 static uint32_t sol5_rope_overlay;
 static bool sol5_rope_registered;
-static uint64_t sol5_rope_status __attribute__((aligned(8)));
+/* DMA writes eight bytes; reserve a complete cache line for status. */
+static uint64_t sol5_rope_status[2] __attribute__((aligned(16)));
 
 static uint32_t physical24(const void *ptr) {
     return (uint32_t)PhysicalAddr(ptr) & 0x00ffffffu;
@@ -51,7 +52,7 @@ bool sol5_rope_rsp_run(const float *x, const int16_t *cos_q15,
         return false;
 
     sol5_rope_rsp_init();
-    sol5_rope_status = UINT64_MAX;
+    sol5_rope_status[0] = UINT64_MAX;
     data_cache_hit_writeback((void *)x, vector_bytes);
     data_cache_hit_writeback((void *)cos_q15, table_bytes);
     data_cache_hit_writeback((void *)sin_q15, table_bytes);
@@ -64,8 +65,12 @@ bool sol5_rope_rsp_run(const float *x, const int16_t *cos_q15,
                physical24(out), heads, physical24(&sol5_rope_status));
     rspq_flush();
     rspq_wait();
-    data_cache_hit_invalidate(out, vector_bytes);
+    /* Pre-DMA writeback/invalidate preserved any partial edge lines. No CPU
+     * writer may modify them while this synchronous command is in flight. */
+    uintptr_t begin=(uintptr_t)out&~(uintptr_t)15;
+    uintptr_t end=((uintptr_t)out+vector_bytes+15)&~(uintptr_t)15;
+    data_cache_hit_invalidate((void *)begin,end-begin);
     data_cache_hit_invalidate(&sol5_rope_status, sizeof(sol5_rope_status));
     /* Invalid is BE words {1,0}; truncation to low32 would falsely accept it. */
-    return sol5_rope_status == 0u;
+    return sol5_rope_status[0] == 0u;
 }

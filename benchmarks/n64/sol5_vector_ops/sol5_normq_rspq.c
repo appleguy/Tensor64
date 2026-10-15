@@ -17,6 +17,15 @@ static bool aligned8(const void *ptr) {
     return (((uintptr_t)ptr) & 7u) == 0u;
 }
 
+static void invalidate_output(void *ptr, unsigned bytes) {
+    /* Outputs are SP-DMA aligned, which is weaker than the CPU's 16-byte
+     * cache-line contract. Pre-DMA writeback/invalidate preserves edge bytes;
+     * no CPU writer may touch either edge line until the synchronous fence. */
+    uintptr_t begin=(uintptr_t)ptr&~(uintptr_t)15;
+    uintptr_t end=((uintptr_t)ptr+bytes+15)&~(uintptr_t)15;
+    data_cache_hit_invalidate((void *)begin,end-begin);
+}
+
 void sol5_normq_rsp_init(void) {
     if (!sol5_normq_registered) {
         sol5_normq_overlay = rspq_overlay_register(&rsp_sol5_normq);
@@ -47,9 +56,9 @@ bool sol5_normq_rsp_run(const float *x, const float *gamma, unsigned n,
                physical24(sums), n, physical24(scale), 0u, 0u);
     rspq_flush();
     rspq_wait();
-    data_cache_hit_invalidate(act, code_bytes);
-    data_cache_hit_invalidate(sums, sum_bytes);
-    data_cache_hit_invalidate(scale, sizeof(*scale));
+    invalidate_output(act, code_bytes);
+    invalidate_output(sums, sum_bytes);
+    invalidate_output(scale, sizeof(*scale));
     return scale->status == SOL5_NORMQ_STATUS_OK ||
            scale->status == SOL5_NORMQ_STATUS_EMPTY;
 }
