@@ -160,6 +160,15 @@ class AppendJobs(unittest.TestCase):
             with self.assertRaises(ValueError):
                 q.validate_append_entry({"id": "bad3", "arch": {}, "train": bad}, set())
 
+    def test_wave10_L210b_rebalanced_mix(self):
+        q.append_jobs(Path(__file__).parent / "queue_long_v2_append_wave10_L210b_knowledge.json")
+        st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)
+        st = q.inspect_state(self.state_path)
+        c = q.command(next(r for r in st["jobs"] if r["id"] == "L210b_lead_5b_knowledge"))
+        g = lambda f: c[c.index(f) + 1]
+        self.assertEqual(g("--mix"), "general=0.70,reasoning=0.08,simplewiki=0.06,facts=0.16")
+        self.assertEqual((g("--family-max-exposure"), g("--max-exposure")), ("simplewiki=6,facts=6.5", "5.0"))
+
     def test_command_has_head_rank_and_bits(self):
         q.append_jobs(WAVE2)
         st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)
