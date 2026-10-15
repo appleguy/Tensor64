@@ -13,6 +13,15 @@ New sources with pinned private manifests: Databricks Dolly 15k (CC BY-SA 3.0), 
 
 Existing **8.20 GB** pinned corpus includes SmolTalk (Apache-2.0) and UltraChat (MIT) raw data. These are valuable additional SFT candidates but are NOT clean by virtue of their licenses and must pass the same independent filter. Pythia/OLMo/SmolLM2 full pretraining mixes can contain code/math/non-English and must NEVER be copied whole into this admission path. The older Python-Edu shard holds metadata, not program text; exclude it regardless.
 
+## Completed small private reproducibility pilot
+
+- Six new raw data files from four families: **104,899,277 bytes** downloaded and individually SHA verified.
+- Full 20% source-wide deterministic sample (v1) admitted 8,513 training + 592 heldout conversations; second-stage **v2** conservatively excluded a further 514 examples, leaving **8,036 training + 555 external heldout**.
+- `clean_v4_strict` was independently verified: **all 8,591 retained conversations re-scanned**, no detected code/math/non-English violations under the frozen v2 heuristic, no exact conversation duplicates, no train/heldout group overlap.
+- A private compiled dialogue-only document-disjoint corpus was successfully built from the retained training split, preserving the original frozen 8192-token tokenizer: **2,658,088 train tokens + 79,220 builder-validation tokens; 2,137,165 assistant-target tokens**. The six generated token, mask and document-span files all passed independent SHA/length and mask-byte verification. Compiled `build_manifest.json` SHA-256: `e6db675692cb09bbbbc58d6bb9747457e1499abf87883914a0b9d3582ccf91bd`.
+- Raw, filtered, QA receipt, source manifests and compiled output all live privately in `/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/`. **No GPU job launched; no E: transfer.** Full report: `docs/research_notes/2026-10-15_english_only_sft_acquisition_and_training.md`.
+- These are **heuristically screened private research candidates**, not guaranteed completely free of subtle math/code/non-English content, not semantically decontaminated against all locked evals, not rights-cleared for public distribution and not admitted to GPU training.
+
 ## New mandatory admission steps (no autonomous heavy job)
 
 1. Finish acquisition with raw SHA receipts. Strictly separate archives from normalized candidates. Check every record's user/system/assistant text, not only user prompts.
