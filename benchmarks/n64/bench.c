@@ -3122,6 +3122,7 @@ static bool t64_choose_cost_primitive_mode(void)
 
 int main(void)
 {
+    t64_crash_recovery_install();
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_PI_CALIBRATION
     /*
      * pi_calibration's independent DMA watchdog uses libdragon timers.
@@ -3139,7 +3140,6 @@ int main(void)
 #endif
 #if T64_MODEL_HARDWARE_TELEMETRY && T64_SC64_DEV_RELAUNCH
     sc64aux_init(NULL);
-    t64_crash_recovery_install();
 #if !(T64_U05_RSP_DIAGNOSTICS && \
       T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE)
     t64_crash_recovery_startup_gate();

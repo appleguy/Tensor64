@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -93,6 +94,161 @@ class SharedSC64LockTests(unittest.TestCase):
                     os.environ.pop("T64_SC64_LOCK_PATH", None)
                 else:
                     os.environ["T64_SC64_LOCK_PATH"] = old
+
+    def test_is_pid_alive(self) -> None:
+        import sc64_lock
+        self.assertTrue(sc64_lock.is_pid_alive(os.getpid()))
+        self.assertFalse(sc64_lock.is_pid_alive(-1))
+        self.assertFalse(sc64_lock.is_pid_alive(9999999))
+
+    def test_bounded_wait_times_out_with_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            lock_path = Path(temp) / "sc64.lock"
+            env = os.environ.copy()
+            env["T64_SC64_LOCK_PATH"] = str(lock_path)
+            holder = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import sys,time; "
+                        f"sys.path.insert(0, {str(SCRIPTS)!r}); "
+                        "from sc64_lock import acquire_sc64_lock; "
+                        "lock=acquire_sc64_lock('fixture-holder'); "
+                        "print('READY', flush=True); time.sleep(10)"
+                    ),
+                ],
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                self.assertEqual(holder.stdout.readline().strip(), "READY")
+                import importlib, sc64_lock
+                old = os.environ.get("T64_SC64_LOCK_PATH")
+                os.environ["T64_SC64_LOCK_PATH"] = str(lock_path)
+                importlib.reload(sc64_lock)
+                t0 = time.monotonic()
+                with self.assertRaises(sc64_lock.SC64LockError) as ctx:
+                    sc64_lock.acquire_sc64_lock("wait-caller", wait_timeout=1.5)
+                elapsed = time.monotonic() - t0
+                self.assertGreaterEqual(elapsed, 1.0)
+                self.assertIn("Timed out after 1.5s", str(ctx.exception))
+                self.assertIn("fixture-holder", str(ctx.exception))
+            finally:
+                if old is None:
+                    os.environ.pop("T64_SC64_LOCK_PATH", None)
+                else:
+                    os.environ["T64_SC64_LOCK_PATH"] = old
+                holder.terminate()
+                try:
+                    holder.communicate(timeout=2)
+                except subprocess.TimeoutExpired:
+                    holder.kill()
+                    holder.communicate()
+
+    def test_sc64_session_reentrancy_and_teardown(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            lock_path = Path(temp) / "sc64.lock"
+            old = os.environ.get("T64_SC64_LOCK_PATH")
+            os.environ["T64_SC64_LOCK_PATH"] = str(lock_path)
+            try:
+                import importlib, sc64_lock
+                importlib.reload(sc64_lock)
+
+                # Enter session with preflight_ping=False, teardown_reboot=False to test without hardware
+                with sc64_lock.sc64_session("outer", preflight_ping=False, teardown_reboot=False) as s1:
+                    self.assertEqual(json.loads(lock_path.read_text())["action"], "outer")
+                    self.assertEqual(sc64_lock._active_session_depth, 1)
+
+                    # Reentrant entry
+                    with sc64_lock.sc64_session("nested", preflight_ping=False, teardown_reboot=False) as s2:
+                        self.assertEqual(sc64_lock._active_session_depth, 2)
+                        self.assertIs(s1, s2)
+
+                    # After nested exit, depth should be 1 and lock still held
+                    self.assertEqual(sc64_lock._active_session_depth, 1)
+
+                # After outer exit, lock should be completely released and depth 0
+                self.assertEqual(sc64_lock._active_session_depth, 0)
+                self.assertEqual(lock_path.read_text(), "")
+            finally:
+                if old is None:
+                    os.environ.pop("T64_SC64_LOCK_PATH", None)
+                else:
+                    os.environ["T64_SC64_LOCK_PATH"] = old
+
+    def test_sc64_session_exception_releases_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            lock_path = Path(temp) / "sc64.lock"
+            old = os.environ.get("T64_SC64_LOCK_PATH")
+            os.environ["T64_SC64_LOCK_PATH"] = str(lock_path)
+            try:
+                import importlib, sc64_lock
+                importlib.reload(sc64_lock)
+
+                teardown_called = []
+                def mock_teardown(port=None, timeout=3.0):
+                    teardown_called.append(port)
+
+                sc64_lock.teardown_console = mock_teardown
+
+                with self.assertRaises(ValueError):
+                    with sc64_lock.sc64_session("fail-op", preflight_ping=False, teardown_reboot=True):
+                        self.assertEqual(json.loads(lock_path.read_text())["action"], "fail-op")
+                        raise ValueError("intentional error")
+
+                # Verify teardown was called, depth reset to 0, and lock released
+                self.assertEqual(len(teardown_called), 1)
+                self.assertEqual(sc64_lock._active_session_depth, 0)
+                self.assertEqual(lock_path.read_text(), "")
+            finally:
+                if old is None:
+                    os.environ.pop("T64_SC64_LOCK_PATH", None)
+                else:
+                    os.environ["T64_SC64_LOCK_PATH"] = old
+
+    def test_sc64_console_reset_refuses_when_lock_held(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            lock_path = Path(temp) / "sc64.lock"
+            env = os.environ.copy()
+            env["T64_SC64_LOCK_PATH"] = str(lock_path)
+            holder = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import sys,time; "
+                        f"sys.path.insert(0, {str(SCRIPTS)!r}); "
+                        "from sc64_lock import acquire_sc64_lock; "
+                        "lock=acquire_sc64_lock('fixture-holder'); "
+                        "print('READY', flush=True); time.sleep(10)"
+                    ),
+                ],
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                self.assertEqual(holder.stdout.readline().strip(), "READY")
+                cp = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "sc64_console_reset.py"), "--wait-timeout", "0.2"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                self.assertEqual(cp.returncode, 2)
+                self.assertIn("Lock error", cp.stderr)
+            finally:
+                holder.terminate()
+                try:
+                    holder.communicate(timeout=2)
+                except subprocess.TimeoutExpired:
+                    holder.kill()
+                    holder.communicate()
 
 
 if __name__ == "__main__":

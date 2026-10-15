@@ -414,12 +414,7 @@ endif
 ifeq ($(MODEL_FALCON_DECODER),1)
 OBJS += $(BUILD_DIR)/falcon_decoder.o
 endif
-ifeq ($(SC64_DEV_RELAUNCH),1)
-OBJS += $(BUILD_DIR)/sc64aux.o
-ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
-OBJS += $(BUILD_DIR)/crash_recovery.o
-endif
-endif
+OBJS += $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
 ifeq ($(MODEL_HARDWARE_TELEMETRY),1)
 OBJS += $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/pi_calibration.o
 ifeq ($(MODEL_COST_PRIMITIVES),1)

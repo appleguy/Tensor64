@@ -5,7 +5,7 @@ N64_ROM_TITLE = SOL5 softmax probe
 BUILD_DIR = build
 SOURCE_DIR = .
 TARGET = sol5_softmax_probe
-OBJECTS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/probe_main.o \
+OBJECTS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/probe_main.o \
 	$(BUILD_DIR)/sol5_softmax_rsp.o \
 	$(BUILD_DIR)/rsp_sol5_softmax.o
 
@@ -38,5 +38,9 @@ clean:
 	rm -rf $(BUILD_DIR) $(TARGET).z64
 
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@

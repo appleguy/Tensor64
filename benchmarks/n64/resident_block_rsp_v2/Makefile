@@ -13,12 +13,18 @@ include $(N64_INST)/include/n64.mk
 # default so finite checks and the ordered scalar/RSP FP32 epilogue survive.
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 N64_ROM_TITLE = "T64 RSP Block v2"
-OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/rb_math.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/attention_ref.o $(BUILD_DIR)/rsp_scaled_i4.o $(BUILD_DIR)/rsp_attention_kv.o
+OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/rb_math.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/attention_ref.o $(BUILD_DIR)/rsp_scaled_i4.o $(BUILD_DIR)/rsp_attention_kv.o
 .PHONY: all
 all: resident_block_rsp_v2.z64
 resident_block_rsp_v2.z64: $(BUILD_DIR)/resident_block_rsp_v2.elf
 $(BUILD_DIR)/resident_block_rsp_v2.elf: $(OBJS)
 $(BUILD_DIR)/hardware_telemetry.o: $(PROJECT_ROOT)/benchmarks/n64/hardware_telemetry.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 -include $(wildcard $(BUILD_DIR)/*.d)

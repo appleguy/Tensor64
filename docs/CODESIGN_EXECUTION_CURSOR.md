@@ -24,6 +24,7 @@ For coarse agent ownership, first choose one portfolio lane from [`PORTFOLIO_LAN
 - Current PI/SP transfer surfaces cover all five current candidates without extrapolation.
 - F2 topology-faithful training is operational with matched multi-seed sweeps.
 - F2 candidate-exact numeric coverage is complete at 16/16 required contracts.
+- Unified SC64 hardware locking and software reset infrastructure is operational and physically verified (2026-10-15). Host runners use reentrant `sc64_session` with queueing and guaranteed teardown reboot. All active N64 benchmark ROMs install `t64_crash_recovery_install()` with bounded 8s auto-reboot to eliminate manual button-press deadlocks. See [`docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`](infra/SC64_DEVICE_SHARING_PROTOCOL.md) and [`scripts/sc64_console_reset.py`](../scripts/sc64_console_reset.py).
 
 ## Lane P: serialized physical-console critical path
 

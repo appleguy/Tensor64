@@ -6,6 +6,7 @@
 #include <string.h>
 #include "rb_math.h"
 #include "../hardware_telemetry.h"
+#include "../crash_recovery.h"
 
 DEFINE_RSP_UCODE(rsp_gemv_i4v);
 static uint32_t overlay;
@@ -70,6 +71,7 @@ static void write_atoms(const char *scope,const rsp_context *c) {
         scope,c->calls,c->macs,c->quant_ticks,c->cache_ticks,c->rsp_ticks,c->scale_ticks);
 }
 int main(void) {
+    t64_crash_recovery_install();
     /* No VI/RDP, USB, AUX polling, PI weight traffic or save write in timed windows. */
     t64_hwtelemetry_init();
     t64_hwtelemetry_logf("META,schema=resident_recurrent_block_v1\n");

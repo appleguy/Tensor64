@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import acquire_sc64_lock, release_sc64_lock
+from sc64_lock import sc64_session
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 EXTRACTOR = ROOT / "benchmarks/n64/extract_hardware_telemetry.py"
@@ -137,6 +137,7 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--timeout", type=float, default=60.0)
+    p.add_argument("--wait-lock", type=float, default=300.0, help="seconds to wait for lock if held")
     args = p.parse_args()
 
     ts = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -149,94 +150,92 @@ def main():
     if not rom_path.is_file() or not elf_path.is_file():
         raise SystemExit("ROM/ELF missing. Run make first.")
 
-    lock = acquire_sc64_lock("engram-microbench physical run")
-    proc = None
-    try:
-        shutil.copyfile(rom_path, out_dir / rom_path.name)
-        shutil.copyfile(elf_path, out_dir / elf_path.name)
-
-        ftdi_port, serial_port = discover_ports()
-        print(f"Acquired SC64 lock.\n  Bulk port: {ftdi_port}\n  Debug port: {serial_port}", flush=True)
-
-        print(f"Uploading {rom_path.name} via libftdi...", flush=True)
-        upload_cmd = [str(DEPLOYER), "-p", ftdi_port, "upload", "--reboot", "--save-type", "sram", "--no-shadow", str(rom_path)]
-        cp = subprocess.run(upload_cmd, capture_output=True, text=True, timeout=25)
-        (out_dir / "upload.log").write_text(cp.stdout + cp.stderr)
-        if cp.returncode != 0:
-            raise RuntimeError(f"SC64 upload failed: {cp.stderr}")
-
-        print("ROM uploaded and booting. Passively listening for guest completion...", flush=True)
-        proc = subprocess.Popen(
-            [str(DEPLOYER), "-p", serial_port, "debug", "--no-writeback"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1
-        )
-
-        with (out_dir / "guest_usb.log").open("w") as log:
-            terminal = wait_for_guest(proc, args.timeout, log)
-
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+    with sc64_session("engram-microbench physical run", wait_timeout=args.wait_lock, hold_timeout=args.timeout + 120.0):
         proc = None
+        try:
+            shutil.copyfile(rom_path, out_dir / rom_path.name)
+            shutil.copyfile(elf_path, out_dir / elf_path.name)
 
-        if not terminal:
-            raise RuntimeError("Timed out waiting for guest completion signal")
+            ftdi_port, serial_port = discover_ports()
+            print(f"Acquired SC64 lock.\n  Bulk port: {ftdi_port}\n  Debug port: {serial_port}", flush=True)
 
-        print(f"\nGuest finished with: {terminal}. Capturing durable SRAM...", flush=True)
-        capture_dir = out_dir / "capture"
-        capture_dir.mkdir(parents=True, exist_ok=True)
-        save_path = capture_dir / "telemetry.sav"
+            print(f"Uploading {rom_path.name} via libftdi...", flush=True)
+            upload_cmd = [str(DEPLOYER), "-p", ftdi_port, "upload", "--reboot", "--save-type", "sram", "--no-shadow", str(rom_path)]
+            cp = subprocess.run(upload_cmd, capture_output=True, text=True, timeout=25)
+            (out_dir / "upload.log").write_text(cp.stdout + cp.stderr)
+            if cp.returncode != 0:
+                raise RuntimeError(f"SC64 upload failed: {cp.stderr}")
 
-        dl_cmd = [str(DEPLOYER), "-p", ftdi_port, "download", "save", str(save_path)]
-        cp_dl = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=10)
-        (capture_dir / "download.log").write_text(cp_dl.stdout + cp_dl.stderr)
-        if cp_dl.returncode != 0:
-            raise RuntimeError(f"SRAM download failed: {cp_dl.stderr}")
+            print("ROM uploaded and booting. Passively listening for guest completion...", flush=True)
+            proc = subprocess.Popen(
+                [str(DEPLOYER), "-p", serial_port, "debug", "--no-writeback"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1
+            )
 
-        print("Extracting hardware telemetry from SRAM...", flush=True)
-        telemetry_path = capture_dir / "telemetry.txt"
-        ex_cmd = [
-            sys.executable,
-            str(EXTRACTOR),
-            str(save_path),
-            "--allow-partial",
-            "-o",
-            str(telemetry_path),
-        ]
-        cp_ex = subprocess.run(ex_cmd, capture_output=True, text=True)
-        (capture_dir / "extractor.log").write_text(cp_ex.stdout + cp_ex.stderr)
-        if cp_ex.returncode != 0:
-            raise RuntimeError(f"Telemetry extraction failed: {cp_ex.stderr}")
+            with (out_dir / "guest_usb.log").open("w") as log:
+                terminal = wait_for_guest(proc, args.timeout, log)
 
-        telemetry_text = telemetry_path.read_text()
-        report = parse_and_verify_telemetry(telemetry_text)
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+            proc = None
 
-        acceptance = {
-            "classification": "MEASURED-PHYS",
-            "benchmark": "engram_v2_on_device_microbench",
-            "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
-            "evidence_dir": str(out_dir),
-            "rom_sha256": subprocess.check_output(["shasum", "-a", "256", str(rom_path)]).decode().split()[0],
-            "results": report,
-        }
+            if not terminal:
+                raise RuntimeError("Timed out waiting for guest completion signal")
 
-        acc_path = out_dir / "acceptance.json"
-        acc_path.write_text(json.dumps(acceptance, indent=2) + "\n")
-        print("\n=== PHYSICAL ACCEPTANCE REPORT ===")
-        print(json.dumps(acceptance, indent=2))
-        print(f"\nEvidence written to: {acc_path}")
+            print(f"\nGuest finished with: {terminal}. Capturing durable SRAM...", flush=True)
+            capture_dir = out_dir / "capture"
+            capture_dir.mkdir(parents=True, exist_ok=True)
+            save_path = capture_dir / "telemetry.sav"
 
-    finally:
-        if proc is not None and proc.poll() is None:
-            proc.terminate()
-        release_sc64_lock(lock)
-        print("SC64 lock released.", flush=True)
+            dl_cmd = [str(DEPLOYER), "-p", ftdi_port, "download", "save", str(save_path)]
+            cp_dl = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=10)
+            (capture_dir / "download.log").write_text(cp_dl.stdout + cp_dl.stderr)
+            if cp_dl.returncode != 0:
+                raise RuntimeError(f"SRAM download failed: {cp_dl.stderr}")
+
+            print("Extracting hardware telemetry from SRAM...", flush=True)
+            telemetry_path = capture_dir / "telemetry.txt"
+            ex_cmd = [
+                sys.executable,
+                str(EXTRACTOR),
+                str(save_path),
+                "--allow-partial",
+                "-o",
+                str(telemetry_path),
+            ]
+            cp_ex = subprocess.run(ex_cmd, capture_output=True, text=True)
+            (capture_dir / "extractor.log").write_text(cp_ex.stdout + cp_ex.stderr)
+            if cp_ex.returncode != 0:
+                raise RuntimeError(f"Telemetry extraction failed: {cp_ex.stderr}")
+
+            telemetry_text = telemetry_path.read_text()
+            report = parse_and_verify_telemetry(telemetry_text)
+
+            acceptance = {
+                "classification": "MEASURED-PHYS",
+                "benchmark": "engram_v2_on_device_microbench",
+                "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "evidence_dir": str(out_dir),
+                "rom_sha256": subprocess.check_output(["shasum", "-a", "256", str(rom_path)]).decode().split()[0],
+                "results": report,
+            }
+
+            acc_path = out_dir / "acceptance.json"
+            acc_path.write_text(json.dumps(acceptance, indent=2) + "\n")
+            print("\n=== PHYSICAL ACCEPTANCE REPORT ===")
+            print(json.dumps(acceptance, indent=2))
+            print(f"\nEvidence written to: {acc_path}")
+
+        finally:
+            if proc is not None and proc.poll() is None:
+                proc.terminate()
 
 
 if __name__ == "__main__":

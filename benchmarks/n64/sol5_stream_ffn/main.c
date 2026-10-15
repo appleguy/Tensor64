@@ -11,6 +11,7 @@
 #include "e2e_core.h"
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
+#include "../crash_recovery.h"
 #include "sol5_video.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
@@ -175,6 +176,7 @@ static void diagnose_bank(unsigned b,unsigned bytes){
 }
 static void idle(void){for(;;){sc64aux_poll();wait_ms(10);}}
 int main(void){
+    t64_crash_recovery_install();
     debug_init_usblog();sc64aux_init(NULL);t64_hwtelemetry_init();
     sol5_video_init();
     t64_hwtelemetry_logf("META,schema=sol5_stream_ffn_v1\n");

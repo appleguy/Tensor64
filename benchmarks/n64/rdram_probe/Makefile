@@ -34,7 +34,12 @@ CFLAGS += -I.. \
 
 include $(N64_INST)/include/n64.mk
 
-OBJS = 	$(BUILD_DIR)/main.o 	$(BUILD_DIR)/probe_journal.o 	$(BUILD_DIR)/rdram_tuning.o 	$(BUILD_DIR)/sc64aux.o
+OBJS = 	$(BUILD_DIR)/main.o 	$(BUILD_DIR)/probe_journal.o 	$(BUILD_DIR)/rdram_tuning.o 	$(BUILD_DIR)/sc64aux.o 	$(BUILD_DIR)/crash_recovery.o
+
+$(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
+	@mkdir -p $(dir $@)
+	@echo "    [CC] $<"
+	$(CC) -c $(CFLAGS) -o $@ $<
 
 .PHONY: all clean readonly error_diagnostic latency_sweep
 

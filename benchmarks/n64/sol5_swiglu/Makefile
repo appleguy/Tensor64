@@ -13,7 +13,7 @@ CFLAGS += -I. -O2 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
-OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/probe_main.o \
+OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/probe_main.o \
 	$(BUILD_DIR)/sol5_swiglu_rsp.o $(BUILD_DIR)/rsp_sol5_swiglu.o
 
 .PHONY: all generate-lut host-test native clean
@@ -38,6 +38,10 @@ $(BUILD_DIR):
 	mkdir -p $@
 
 $(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 

@@ -123,7 +123,7 @@ static void sc64aux_halted_control_loop(void)
             io_write(SC64_AUX, TICKS_READ());
         else
             io_write(SC64_AUX, message);
-        if (message == SC64_AUX_REBOOT)
+        if (message == SC64_AUX_REBOOT || message == T64_AUX_REBOOT_ALT)
             sc64aux_reboot();
     }
 }
@@ -147,6 +147,7 @@ static void sc64aux_handle_message(uint32_t message, int from_interrupt)
         io_write(SC64_AUX, message);
         break;
     case SC64_AUX_REBOOT:
+    case T64_AUX_REBOOT_ALT:
         io_write(SC64_AUX, message);
         sc64aux_reboot();
         break;

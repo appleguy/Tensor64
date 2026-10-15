@@ -8,6 +8,7 @@
 #include "e2e_core.h"
 #include "../hardware_telemetry.h"
 #include "../sc64aux.h"
+#include "../crash_recovery.h"
 #include "sol5_video.h"
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
@@ -128,6 +129,7 @@ static void log_stages(unsigned p, const char *scope, unsigned tokens, const uin
 }
 
 int main(void) {
+    t64_crash_recovery_install();
     debug_init_usblog();
     sc64aux_init(NULL); /* AUX HALT/REBOOT/PING are honored by IRQ and by explicit polls below. */
     t64_hwtelemetry_init();

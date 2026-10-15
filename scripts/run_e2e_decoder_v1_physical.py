@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import sc64_live as live
-from sc64_lock import acquire_sc64_lock,release_sc64_lock
+from sc64_lock import sc64_session
 from experiments.t64_quality.e2e_decoder_v1.verify_e2e_physical_sram_v1 import verify
 
 class Tee:
@@ -101,79 +101,75 @@ def main():
     import hashlib
     if hashlib.sha256(rom.read_bytes()).hexdigest()!=rom_sha:raise SystemExit('ROM SHA mismatch')
     if out.exists():raise SystemExit('Evidence directory is create-only')
-    if a.wait_lock>0:
-        t0=time.monotonic()
-        while True:
-            try:
-                lock=acquire_sc64_lock('e2e-decoder-v1 upload/run/capture')
-                break
-            except Exception:
-                if time.monotonic()-t0>a.wait_lock:raise
-                time.sleep(1.0)
-    else:
-        lock=acquire_sc64_lock('e2e-decoder-v1 upload/run/capture')
-    proc=None
-    try:
-        out.mkdir(parents=True,exist_ok=False)
-        for f in (rom,elf,manifest):shutil.copyfile(f,out/f.name)
-        receipt={'started_utc':dt.datetime.now(dt.timezone.utc).isoformat(),
-                 'rom_sha256':rom_sha,'rom_build_id':build_id,
-                 'sc64_lock':'/tmp/tensor64-sc64-supervisor.lock',
-                 'physical_upload_performed':False,'physical_measurement_taken':False,
-                 'passive_completion_observed':False,'status':'starting',
-                 'AUX_or_SRAM_polled_during_execution':False}
-        def save():
-            (out/'run_receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
-        save();port=live.choose_port(a.port);receipt['port']=port
-        if a.capture_staged:
-            if a.staged_upload_receipt is None:raise RuntimeError('staged mode requires the earlier upload receipt')
-            earlier=json.loads(a.staged_upload_receipt.read_text())
-            if (earlier.get('physical_upload_performed') is not True or earlier.get('rom_sha256')!=rom_sha
-                    or earlier.get('port')!=port):raise RuntimeError('staged upload identity/device differs')
-            receipt['staged_upload_receipt']=str(a.staged_upload_receipt.resolve());save()
-            print('Expected ROM already uploaded; SC64 lock held. Waiting for physical console Reset/power-on.',flush=True)
-        else:
-            print('ROM identity verified; SC64 lock held. Uploading '+build_id,flush=True)
-            cp=live.deployer_cmd(port,['upload','--reboot','--save-type','sram','--no-shadow',str(rom)],timeout=180)
-            (out/'upload.log').write_text(cp.stdout+cp.stderr);live.print_cp(cp)
-            receipt['upload_exit']=cp.returncode;receipt['physical_upload_performed']=cp.returncode==0;save()
-            if cp.returncode:raise RuntimeError('SC64 upload failed')
-        print('Listening passively for the guest durable-save completion; no AUX/SRAM polling.',flush=True)
-        proc=live.debug_process(port)
-        with (out/'guest_usb.log').open('w') as log:
-            terminal,cancelled=wait_for_guest_save(proc,a.timeout,a.cancel_file,log)
-        if cancelled:receipt['status']='operator_wait_cancelled_no_capture'
-        live.terminate_child(proc);proc=None
-        receipt['terminal_usb_line']=terminal
-        receipt['passive_completion_observed']=terminal is not None;save()
-        if terminal is None:
-            if receipt.get('status')!='operator_wait_cancelled_no_capture':receipt['status']='timeout_no_capture'
-            save()
-            raise RuntimeError('No terminal guest signal; SRAM was NOT scraped and no automatic reset attempted')
-        print('Guest has left timed execution; capturing durable SRAM.',flush=True)
-        with (out/'capture.log').open('w') as log:
-            with contextlib.redirect_stdout(Tee(sys.stdout,log)),contextlib.redirect_stderr(Tee(sys.stderr,log)):
-                rc=live.capture(port,out/'capture',elf)
-        receipt['capture_exit']=rc;receipt['physical_capture_performed']=True;save()
-        report=verify(out/'capture/telemetry.sav',rom,manifest,elf,a.expected)
-        (out/'e2e_strict.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
-        receipt['status']=report['status'];receipt['sram_sha256']=report['sram_sha256']
-        receipt['physical_measurement_taken']=True
-        receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat();save()
-        if a.count_calibrate:
-            try:
-                fit=idle_count_calibrate(out);receipt['count_calibration']={k:fit[k] for k in ('ticks_per_second_estimate','ticks_per_second_lower_bound','ticks_per_second_upper_bound','estimate_ppm_from_nominal','accepted_for_seconds_conversion')};save()
-                print('count_calibration',json.dumps(receipt['count_calibration']),flush=True)
-            except Exception as e:
-                receipt['count_calibration_error']=str(e);save();print('count calibration failed (measurement unaffected): '+str(e),flush=True)
-        print(json.dumps({'status':report['status'],'ROM_SHA256':rom_sha,'SRAM_SHA256':report['sram_sha256'],'tokens_per_s':report['tokens_per_s'],'evidence':str(out)},indent=2),flush=True)
-    except Exception as e:
-        if out.is_dir() and 'receipt' in locals():
-            receipt['error']=str(e);receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat()
-            if receipt.get('status')=='starting':receipt['status']='failed'
-            save()
-        raise
-    finally:
-        live.terminate_child(proc);release_sc64_lock(lock)
+    with sc64_session(
+        'e2e-decoder-v1 upload/run/capture',
+        wait_timeout=a.wait_lock,
+        hold_timeout=a.timeout + 300.0,
+        preflight_ping=not a.capture_staged,
+        teardown_reboot=not a.capture_staged,
+    ) as session:
+        proc=None
+        try:
+            out.mkdir(parents=True,exist_ok=False)
+            for f in (rom,elf,manifest):shutil.copyfile(f,out/f.name)
+            receipt={'started_utc':dt.datetime.now(dt.timezone.utc).isoformat(),
+                     'rom_sha256':rom_sha,'rom_build_id':build_id,
+                     'sc64_lock':'/tmp/tensor64-sc64-supervisor.lock',
+                     'physical_upload_performed':False,'physical_measurement_taken':False,
+                     'passive_completion_observed':False,'status':'starting',
+                     'AUX_or_SRAM_polled_during_execution':False}
+            def save():
+                (out/'run_receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+            save();port=live.choose_port(a.port);receipt['port']=port
+            if a.capture_staged:
+                if a.staged_upload_receipt is None:raise RuntimeError('staged mode requires the earlier upload receipt')
+                earlier=json.loads(a.staged_upload_receipt.read_text())
+                if (earlier.get('physical_upload_performed') is not True or earlier.get('rom_sha256')!=rom_sha
+                        or earlier.get('port')!=port):raise RuntimeError('staged upload identity/device differs')
+                receipt['staged_upload_receipt']=str(a.staged_upload_receipt.resolve());save()
+                print('Expected ROM already uploaded; SC64 lock held. Waiting for physical console Reset/power-on.',flush=True)
+            else:
+                print('ROM identity verified; SC64 lock held. Uploading '+build_id,flush=True)
+                cp=live.deployer_cmd(port,['upload','--reboot','--save-type','sram','--no-shadow',str(rom)],timeout=180)
+                (out/'upload.log').write_text(cp.stdout+cp.stderr);live.print_cp(cp)
+                receipt['upload_exit']=cp.returncode;receipt['physical_upload_performed']=cp.returncode==0;save()
+                if cp.returncode:raise RuntimeError('SC64 upload failed')
+            print('Listening passively for the guest durable-save completion; no AUX/SRAM polling.',flush=True)
+            proc=live.debug_process(port)
+            with (out/'guest_usb.log').open('w') as log:
+                terminal,cancelled=wait_for_guest_save(proc,a.timeout,a.cancel_file,log)
+            if cancelled:receipt['status']='operator_wait_cancelled_no_capture'
+            live.terminate_child(proc);proc=None
+            receipt['terminal_usb_line']=terminal
+            receipt['passive_completion_observed']=terminal is not None;save()
+            if terminal is None:
+                if receipt.get('status')!='operator_wait_cancelled_no_capture':receipt['status']='timeout_no_capture'
+                save()
+                raise RuntimeError('No terminal guest signal; SRAM was NOT scraped and no automatic reset attempted')
+            print('Guest has left timed execution; capturing durable SRAM.',flush=True)
+            with (out/'capture.log').open('w') as log:
+                with contextlib.redirect_stdout(Tee(sys.stdout,log)),contextlib.redirect_stderr(Tee(sys.stderr,log)):
+                    rc=live.capture(port,out/'capture',elf)
+            receipt['capture_exit']=rc;receipt['physical_capture_performed']=True;save()
+            report=verify(out/'capture/telemetry.sav',rom,manifest,elf,a.expected)
+            (out/'e2e_strict.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
+            receipt['status']=report['status'];receipt['sram_sha256']=report['sram_sha256']
+            receipt['physical_measurement_taken']=True
+            receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat();save()
+            if a.count_calibrate:
+                try:
+                    fit=idle_count_calibrate(out);receipt['count_calibration']={k:fit[k] for k in ('ticks_per_second_estimate','ticks_per_second_lower_bound','ticks_per_second_upper_bound','estimate_ppm_from_nominal','accepted_for_seconds_conversion')};save()
+                    print('count_calibration',json.dumps(receipt['count_calibration']),flush=True)
+                except Exception as e:
+                    receipt['count_calibration_error']=str(e);save();print('count calibration failed (measurement unaffected): '+str(e),flush=True)
+            print(json.dumps({'status':report['status'],'ROM_SHA256':rom_sha,'SRAM_SHA256':report['sram_sha256'],'tokens_per_s':report['tokens_per_s'],'evidence':str(out)},indent=2),flush=True)
+        except Exception as e:
+            if out.is_dir() and 'receipt' in locals():
+                receipt['error']=str(e);receipt['completed_utc']=dt.datetime.now(dt.timezone.utc).isoformat()
+                if receipt.get('status')=='starting':receipt['status']='failed'
+                save()
+            raise
+        finally:
+            live.terminate_child(proc)
 
 if __name__=='__main__':main()

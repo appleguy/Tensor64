@@ -1,37 +1,226 @@
 #!/usr/bin/env python3
-"""Shared cross-process ownership lock for SummerCart64 operations."""
+"""Shared cross-process ownership lock and session infrastructure for SummerCart64 operations."""
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import datetime as dt
 import fcntl
+import glob
 import json
 import os
 from pathlib import Path
-from typing import TextIO
+import signal
+import subprocess
+import sys
+import threading
+import time
+from typing import Generator, TextIO
 
 LOCK_PATH = Path(os.environ.get(
     "T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"
 ))
+SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
 class SC64LockError(RuntimeError):
     """Raised when another process already owns the shared SC64 lock."""
 
 
-def acquire_sc64_lock(action: str) -> TextIO:
-    """Acquire the shared SC64 lock without waiting and record owner metadata."""
+class SC64DeviceError(RuntimeError):
+    """Raised when the SummerCart64 device is inaccessible or non-responsive."""
+
+
+def is_pid_alive(pid: int) -> bool:
+    """Check if a process with the given PID is currently alive on the system."""
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def sc64_serial_port() -> str:
+    """Find the single connected SummerCart64 USB serial port."""
+    ports = sorted(glob.glob("/dev/cu.usbserial-SC64*"))
+    if not ports:
+        raise SC64DeviceError("No SC64 serial port found matching /dev/cu.usbserial-SC64*")
+    if len(ports) != 1:
+        raise SC64DeviceError(f"Expected exactly one SC64 serial port; found: {ports}")
+    return ports[0]
+
+
+def check_sc64_device(skip_ping: bool = False, timeout: float = 2.0) -> str:
+    """Pre-flight check: verify serial port is accessible and ping console."""
+    port = sc64_serial_port()
+
+    # Check if port is held by an external process
+    try:
+        cp = subprocess.run(
+            ["lsof", "-n", "-P", port],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        lines = cp.stdout.strip().splitlines()
+        if len(lines) > 1:
+            my_pid_str = str(os.getpid())
+            foreign = [l for l in lines[1:] if my_pid_str not in l.split()]
+            if foreign:
+                raise SC64DeviceError(
+                    f"SC64 port {port} is currently held by external process:\n" + "\n".join(foreign)
+                )
+    except FileNotFoundError:
+        pass
+
+    if not skip_ping:
+        aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
+        env = dict(os.environ, T64_SC64_LOCK_HELD="1")
+        res = subprocess.run(
+            [sys.executable, str(aux_ctrl), "ping", "--no-lock", "--timeout", str(timeout)],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        if res.returncode != 0:
+            # Check identify in case guest hasn't loaded but cart firmware is ready
+            res_id = subprocess.run(
+                [sys.executable, str(aux_ctrl), "identify", "--no-lock", "--timeout", str(timeout)],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            if res_id.returncode != 0:
+                raise SC64DeviceError(
+                    f"SC64 on {port} unresponsive to AUX ping and identify: {res.stderr.strip() or res.stdout.strip()}"
+                )
+            print(f"[sc64_session] Pre-flight: SC64 hardware responded to identify ({res_id.stdout.strip()}), guest AUX not yet active", file=sys.stderr, flush=True)
+        else:
+            print(f"[sc64_session] Pre-flight: SC64 AUX ping responsive on {port}", file=sys.stderr, flush=True)
+
+    return port
+
+
+def teardown_console(port: str | None = None, timeout: float = 3.0) -> None:
+    """Issue an AUX reboot to ensure console is in a clean idle/reboot state."""
+    aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
+    env = dict(os.environ, T64_SC64_LOCK_HELD="1")
+    cmd = [sys.executable, str(aux_ctrl), "reboot", "--no-lock", "--timeout", str(timeout)]
+    if port:
+        cmd.extend(["--port", port])
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout + 2.0)
+        if res.returncode == 0:
+            print("[sc64_session] Teardown: Console AUX reboot issued successfully", file=sys.stderr, flush=True)
+        else:
+            print(f"[sc64_session] Teardown: Console AUX reboot returned {res.returncode}: {res.stderr.strip() or res.stdout.strip()}", file=sys.stderr, flush=True)
+    except Exception as exc:
+        print(f"[sc64_session] Teardown: Warning during AUX reboot: {exc}", file=sys.stderr, flush=True)
+
+
+class SC64Session:
+    """Represents an active, locked SummerCart64 session."""
+
+    def __init__(self, action: str, port: str, lock_fp: TextIO):
+        self.action = action
+        self.port = port
+        self.lock_fp = lock_fp
+        self.start_time = time.monotonic()
+
+    def ping(self, timeout: float = 2.0) -> bool:
+        aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
+        res = subprocess.run(
+            [sys.executable, str(aux_ctrl), "ping", "--no-lock", "--timeout", str(timeout)],
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+        )
+        return res.returncode == 0
+
+    def reboot(self, timeout: float = 3.0) -> bool:
+        aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
+        res = subprocess.run(
+            [sys.executable, str(aux_ctrl), "reboot", "--no-lock", "--timeout", str(timeout)],
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+        )
+        return res.returncode == 0
+
+    def identify(self, timeout: float = 2.0) -> str:
+        aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
+        res = subprocess.run(
+            [sys.executable, str(aux_ctrl), "identify", "--no-lock", "--timeout", str(timeout)],
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, T64_SC64_LOCK_HELD="1"),
+        )
+        if res.returncode != 0:
+            raise SC64DeviceError(f"Identify failed: {res.stderr.strip()}")
+        return res.stdout.strip()
+
+
+_session_state_lock = threading.RLock()
+_active_session_depth: int = 0
+_active_session_obj: SC64Session | None = None
+
+
+def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
+    """Acquire the shared SC64 lock with optional bounded waiting and record owner metadata."""
     LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     fp = LOCK_PATH.open("a+", encoding="utf-8")
-    try:
-        fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError as exc:
-        fp.seek(0)
-        owner = fp.read().strip()
-        fp.close()
-        raise SC64LockError(
-            "SC64 supervisor lock is held" + (f": {owner}" if owner else "")
-        ) from exc
+    start = time.monotonic()
+    last_report = 0.0
+    report_interval = 5.0
+
+    while True:
+        try:
+            fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError as exc:
+            fp.seek(0)
+            content = fp.read().strip()
+            owner = {}
+            if content:
+                try:
+                    owner = json.loads(content)
+                except Exception:
+                    owner = {"raw": content}
+
+            owner_pid = owner.get("pid")
+            owner_action = owner.get("action", "unknown")
+
+            # If no wait requested, fail immediately
+            if wait_timeout <= 0.0:
+                fp.close()
+                msg = "SC64 supervisor lock is held" + (f": {content}" if content else "")
+                raise SC64LockError(msg) from exc
+
+            elapsed = time.monotonic() - start
+            if elapsed >= wait_timeout:
+                fp.close()
+                msg = f"Timed out after {wait_timeout:.1f}s waiting for SC64 lock"
+                if owner:
+                    msg += f" (held by PID {owner_pid}: {owner_action})"
+                raise SC64LockError(msg) from exc
+
+            now = time.monotonic()
+            if now - last_report >= report_interval:
+                last_report = now
+                pid_status = "alive" if (isinstance(owner_pid, int) and is_pid_alive(owner_pid)) else "unknown/stale"
+                print(
+                    f"[sc64_lock] Waiting for SC64 lock... held by PID {owner_pid} ({pid_status}, '{owner_action}') "
+                    f"[{elapsed:.1f}s / {wait_timeout:.1f}s]",
+                    file=sys.stderr,
+                    flush=True,
+                )
+
+            time.sleep(1.0)
+
     fp.seek(0)
     fp.truncate()
     fp.write(json.dumps({
@@ -52,3 +241,99 @@ def release_sc64_lock(fp: TextIO) -> None:
         fcntl.flock(fp.fileno(), fcntl.LOCK_UN)
     finally:
         fp.close()
+
+
+@contextmanager
+def sc64_session(
+    action: str,
+    wait_timeout: float = 300.0,
+    hold_timeout: float = 1200.0,
+    preflight_ping: bool = True,
+    teardown_reboot: bool = True,
+) -> Generator[SC64Session, None, None]:
+    """Robust, reentrant-safe context manager for SummerCart64 hardware sessions."""
+    global _active_session_depth, _active_session_obj
+
+    nested = False
+    session = None
+    with _session_state_lock:
+        if _active_session_depth > 0 and _active_session_obj is not None:
+            # Reentrant nested session within the same process
+            _active_session_depth += 1
+            session = _active_session_obj
+            nested = True
+            print(f"[sc64_session] Nested session entered (depth={_active_session_depth}, action='{action}')", file=sys.stderr, flush=True)
+
+    if nested and session is not None:
+        try:
+            yield session
+        finally:
+            with _session_state_lock:
+                _active_session_depth -= 1
+                print(f"[sc64_session] Nested session exited (depth={_active_session_depth})", file=sys.stderr, flush=True)
+        return
+
+    # Outermost session acquisition
+    fp = acquire_sc64_lock(action, wait_timeout=wait_timeout)
+    os.environ["T64_SC64_LOCK_HELD"] = "1"
+    os.environ["T64_SC64_SESSION_ACTIVE"] = str(os.getpid())
+
+    # Pre-flight check
+    port = check_sc64_device(skip_ping=not preflight_ping)
+    session = SC64Session(action=action, port=port, lock_fp=fp)
+
+    with _session_state_lock:
+        _active_session_depth = 1
+        _active_session_obj = session
+
+    # Setup watchdog for hold_timeout
+    watchdog_timer = None
+    if hold_timeout > 0:
+        def _hold_timeout_fired():
+            print(f"\n[sc64_session] ERROR: Session exceeded hold_timeout ({hold_timeout:.1f}s); aborting!", file=sys.stderr, flush=True)
+            os.kill(os.getpid(), signal.SIGTERM)
+
+        watchdog_timer = threading.Timer(hold_timeout, _hold_timeout_fired)
+        watchdog_timer.daemon = True
+        watchdog_timer.start()
+
+    # Install signal handlers for guaranteed teardown on SIGINT/SIGTERM
+    orig_sigint = signal.getsignal(signal.SIGINT)
+    orig_sigterm = signal.getsignal(signal.SIGTERM)
+
+    def _signal_handler(signum, frame):
+        print(f"\n[sc64_session] Signal {signum} received; initiating guaranteed console teardown...", file=sys.stderr, flush=True)
+        if signum == signal.SIGINT:
+            raise KeyboardInterrupt()
+        else:
+            raise SystemExit(128 + signum)
+
+    try:
+        signal.signal(signal.SIGINT, _signal_handler)
+        signal.signal(signal.SIGTERM, _signal_handler)
+    except (ValueError, AttributeError):
+        pass
+
+    try:
+        yield session
+    finally:
+        if watchdog_timer is not None:
+            watchdog_timer.cancel()
+
+        try:
+            signal.signal(signal.SIGINT, orig_sigint)
+            signal.signal(signal.SIGTERM, orig_sigterm)
+        except (ValueError, AttributeError):
+            pass
+
+        try:
+            if teardown_reboot:
+                teardown_console(port=port)
+        finally:
+            with _session_state_lock:
+                _active_session_depth = 0
+                _active_session_obj = None
+
+            os.environ.pop("T64_SC64_LOCK_HELD", None)
+            os.environ.pop("T64_SC64_SESSION_ACTIVE", None)
+            release_sc64_lock(fp)

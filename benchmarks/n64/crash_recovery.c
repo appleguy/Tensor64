@@ -30,6 +30,12 @@
 #define N64_PI_CLR_INTR 0x00000002u
 #define RECOVERY_PI_TIMEOUT_TICKS ((uint32_t)TICKS_PER_SECOND / 4u)
 
+__attribute__((weak)) bool t64_hwtelemetry_crash_record(const exception_t *ex)
+{
+    (void)ex;
+    return false;
+}
+
 static volatile uint32_t crash_depth;
 static uint32_t startup_recovery_kind;
 static uint32_t startup_recovery_held;
@@ -333,19 +339,30 @@ void t64_crash_recovery_startup_gate(void)
     fflush(stderr);
 }
 
-static void crash_poll_sc64_forever(void) __attribute__((noreturn));
-static void crash_poll_sc64_forever(void)
+#ifndef CRASH_POLL_WINDOW_MS
+#define CRASH_POLL_WINDOW_MS 8000u
+#endif
+
+static void crash_poll_sc64_bounded(uint32_t window_ms) __attribute__((noreturn));
+static void crash_poll_sc64_bounded(uint32_t window_ms)
 {
     io_write(SC64_IRQ, IRQ_AUX_IRQ_ENABLE);
-    for (;;) {
-        if (!(io_read(SC64_SCR) & SCR_AUX_IRQ_PENDING))
-            continue;
-        uint32_t message = io_read(SC64_AUX);
-        io_write(SC64_IRQ, IRQ_AUX_CLEAR);
-        io_write(SC64_AUX, message);
-        if (message == SC64_AUX_REBOOT)
-            sc64aux_reboot();
+    uint32_t start = TICKS_READ();
+    uint32_t ticks_window = (uint32_t)(((uint64_t)TICKS_PER_SECOND * window_ms) / 1000u);
+
+    while ((uint32_t)(TICKS_READ() - start) < ticks_window) {
+        if (io_read(SC64_SCR) & SCR_AUX_IRQ_PENDING) {
+            uint32_t message = io_read(SC64_AUX);
+            io_write(SC64_IRQ, IRQ_AUX_CLEAR);
+            io_write(SC64_AUX, message);
+            if (message == SC64_AUX_REBOOT || message == T64_AUX_REBOOT_ALT)
+                sc64aux_reboot();
+        }
     }
+
+    debugf("T64BENCH,CRASH_AUTO_REBOOT,window_ms=%" PRIu32 "\n", window_ms);
+    fflush(stderr);
+    sc64aux_reboot();
 }
 
 static void t64_reset_handler(void)
@@ -364,36 +381,37 @@ static void t64_exception_handler(exception_t *ex)
     ++crash_depth;
     if (crash_depth == 1u) {
         /*
-         * Exception context must stay brutally small.  In particular, do not
-         * call console/display/RSP, malloc, stdio, filesystem, or backtrace
-         * helpers here: any of them can fault recursively when the machine is
-         * already compromised.  Persist the complete frame first; host tooling
-         * can symbolize it later.
+         * Persist the complete register frame to SRAM first before any
+         * debug output.
          */
         bool capsule_saved = t64_hwtelemetry_crash_record(ex);
-#if T64_CRASH_RECOVERY_SELFTEST
-        /*
-         * Test-only proof of the actual bounded SRAM write result. Production
-         * builds deliberately never invoke stdio/debug transports in exception
-         * context.
-         */
-        debugf("T64BENCH,CRASH_SELFTEST,capsule_saved=%u\n",
+        debugf("CRASH: CPU Exception: type=%ld, code=%d (%s), epc=0x%08lx, badvaddr=0x%08lx\n",
+            (long)(ex ? ex->type : -1),
+            (int)(ex ? ex->code : -1),
+            (ex && ex->info) ? ex->info : "unknown",
+            (unsigned long)(ex && ex->regs ? ex->regs->epc : 0),
+            (unsigned long)C0_BADVADDR());
+        debugf("T64BENCH,CRASH,type=%ld,code=%d,epc=0x%08lx,capsule_saved=%u\n",
+            (long)(ex ? ex->type : -1),
+            (int)(ex ? ex->code : -1),
+            (unsigned long)(ex && ex->regs ? ex->regs->epc : 0),
             (unsigned)capsule_saved);
-#else
-        (void)capsule_saved;
-#endif
+        fflush(stderr);
+    } else {
+        debugf("CRASH: Recursive exception depth=%" PRIu32 "\n", crash_depth);
+        fflush(stderr);
     }
 
     /*
-     * CART/AUX interrupt handling is already installed, but keep the polling
-     * loop as an independent fallback.  REBOOT is the only state-changing
-     * command accepted after a crash.
+     * Hold bounded polling window for host capture, then auto-reboot
+     * if no host command arrives.
      */
-    crash_poll_sc64_forever();
+    crash_poll_sc64_bounded(CRASH_POLL_WINDOW_MS);
 }
 
 void t64_crash_recovery_install(void)
 {
+    sc64aux_init(NULL);
     register_exception_handler(t64_exception_handler);
     register_RESET_handler(t64_reset_handler);
     set_RESET_interrupt(1);

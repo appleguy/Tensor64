@@ -8,6 +8,7 @@
 
 #include "../rdram_tuning.h"
 #include "../sc64aux.h"
+#include "../crash_recovery.h"
 #include "probe_journal.h"
 
 #ifndef T64_PROBE_ENABLE_RI_LATENCY_SWEEP
@@ -579,6 +580,7 @@ static bool run_latency_sweep(volatile uint32_t *buffer, size_t words,
 
 int main(void)
 {
+    t64_crash_recovery_install();
     console_init();
     console_set_render_mode(RENDER_MANUAL);
     console_set_debug(false);

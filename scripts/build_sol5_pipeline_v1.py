@@ -13,7 +13,7 @@ HARNESS=ROOT/'benchmarks/n64/sol5_pipeline_v1/main.c'
 KERNEL_NAMES=['t64_kernels.h','gemv_i4.c','norm_quant.c','swiglu.c','rope.c','attn_gqa.c',
               'head_argmax.c','kv_store.c','utils.c','rsp_scaled_i4.S','rsp_attention_kv.S']
 PINNED=[CORE+n for n in ['Makefile','e2e_core.c','e2e_core.h','host_test.c']]+[
-    KERNEL+n for n in KERNEL_NAMES]+[N64+n for n in ['hardware_telemetry.c','hardware_telemetry.h','sc64aux.c','sc64aux.h','rsp/gemv_i4.h']]
+    KERNEL+n for n in KERNEL_NAMES]+[N64+n for n in ['hardware_telemetry.c','hardware_telemetry.h','sc64aux.c','sc64aux.h','crash_recovery.c','crash_recovery.h','rsp/gemv_i4.h']]
 
 def sha(b):return hashlib.sha256(b).hexdigest()
 def git_bytes(ref,path):return subprocess.check_output(['git','show',ref+':'+path],cwd=ROOT)

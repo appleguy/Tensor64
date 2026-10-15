@@ -13,7 +13,7 @@ CFLAGS += -I. -O2 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
-OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/main.o $(BUILD_DIR)/sol5_normq_rspq.o \
+OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o $(BUILD_DIR)/sol5_normq_rspq.o \
        $(BUILD_DIR)/sol5_normq_ref.o $(BUILD_DIR)/rsp_sol5_normq.o
 
 .PHONY: all native host-test clean
@@ -24,6 +24,14 @@ sol5_normq.z64: $(BUILD_DIR)/sol5_normq.elf
 $(BUILD_DIR)/sol5_normq.elf: $(OBJS)
 
 $(BUILD_DIR)/main.o: main.c sol5_normq_rsp.h sol5_normq.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -46,7 +54,3 @@ clean:
 	rm -rf $(BUILD_DIR) sol5_normq.z64 sol5_normq.elf sol5_normq.map
 
 -include $(wildcard $(BUILD_DIR)/*.d)
-
-$(BUILD_DIR)/sc64aux.o: ../sc64aux.c ../sc64aux.h
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@

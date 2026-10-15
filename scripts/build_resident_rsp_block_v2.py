@@ -7,7 +7,9 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/"benchmarks/n64/resident_block_rsp_v2"
 INPUTS=[SRC/n for n in ("Makefile","main.c","rb_math.c","rb_math.h","attention_ref.c","attention_ref.h","rsp_scaled_i4.S","rsp_attention_kv.S")]+[
-        ROOT/"benchmarks/n64/hardware_telemetry.c",ROOT/"benchmarks/n64/hardware_telemetry.h",ROOT/"benchmarks/n64/rsp/gemv_i4.h"]
+        ROOT/"benchmarks/n64/hardware_telemetry.c",ROOT/"benchmarks/n64/hardware_telemetry.h",ROOT/"benchmarks/n64/rsp/gemv_i4.h",
+        ROOT/"benchmarks/n64/crash_recovery.c",ROOT/"benchmarks/n64/crash_recovery.h",
+        ROOT/"benchmarks/n64/sc64aux.c",ROOT/"benchmarks/n64/sc64aux.h"]
 def sha(p:Path)->str:return hashlib.sha256(p.read_bytes()).hexdigest()
 def main()->None:
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--output",type=Path,required=True)

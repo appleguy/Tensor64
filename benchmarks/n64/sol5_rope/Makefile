@@ -16,6 +16,7 @@ N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contra
 
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sol5_rope_rspq.o \
        $(BUILD_DIR)/sol5_rope_ref.o $(BUILD_DIR)/sc64aux.o \
+       $(BUILD_DIR)/crash_recovery.o \
        $(BUILD_DIR)/rsp_sol5_rope.o
 
 .PHONY: all native host-test clean
@@ -25,7 +26,7 @@ native: sol5_rope_link_probe.z64
 sol5_rope_link_probe.z64: $(BUILD_DIR)/sol5_rope_link_probe.elf
 $(BUILD_DIR)/sol5_rope_link_probe.elf: $(OBJS)
 
-$(BUILD_DIR)/main.o: main.c sol5_rope_rsp.h sol5_rope.h ../sc64aux.h
+$(BUILD_DIR)/main.o: main.c sol5_rope_rsp.h sol5_rope.h ../sc64aux.h ../crash_recovery.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -38,6 +39,10 @@ $(BUILD_DIR)/sol5_rope_ref.o: sol5_rope_ref.c sol5_rope.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/sc64aux.o: $(PROJECT_ROOT)/benchmarks/n64/sc64aux.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 

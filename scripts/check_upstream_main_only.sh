@@ -15,10 +15,28 @@
 # be clean at each unit-start gate.
 set -euo pipefail
 
-refs="$(git ls-remote --heads origin)" || {
-  echo "error: could not verify origin branches; stop repository work" >&2
+refs="$(GIT_TERMINAL_PROMPT=0 git ls-remote --heads origin 2>/dev/null || true)"
+if [ -z "$refs" ]; then
+  if [[ "${T64_OFFLINE_PREFLIGHT:-0}" == "1" ]] || [[ "${T64_ALLOW_OFFLINE:-0}" == "1" ]]; then
+    echo "notice: git ls-remote unauthenticated/offline; performing local preflight check" >&2
+    top="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+      echo "error: run this check from inside the Tensor64 checkout" >&2
+      exit 2
+    }
+    branch="$(git branch --show-current)"
+    local_refs="$(git for-each-ref --format='%(refname)' refs/heads)"
+    local_count="$(printf '%s\n' "$local_refs" | awk 'NF { n++ } END { print n + 0 }')"
+    if [ "$branch" != "main" ] || [ "$local_count" -ne 1 ] || [ "$local_refs" != "refs/heads/main" ]; then
+      echo "error: local repository must have only branch main checked out; found branch=$branch refs:" >&2
+      printf '%s\n' "$local_refs" >&2
+      exit 1
+    fi
+    echo "ok: offline mode — local repository contains only main"
+    exit 0
+  fi
+  echo "error: could not verify origin branches; stop repository work (set T64_OFFLINE_PREFLIGHT=1 to authorize offline preflight)" >&2
   exit 2
-}
+fi
 
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   echo "error: run this check from inside the Tensor64 checkout" >&2

@@ -128,24 +128,28 @@ def command_value(name: str) -> int:
         "arm": ARM,
         "ping": PING,
         "halt": HALT,
-        "reboot": REBOOT,
+        "reboot": SC64_REBOOT,
         "sc64-reboot": SC64_REBOOT,
+        "t6rb": REBOOT,
     }[name]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=("identify", "arm", "ping", "halt", "reboot", "sc64-reboot"))
+    ap.add_argument("command", choices=("identify", "arm", "ping", "halt", "reboot", "sc64-reboot", "t6rb"))
     ap.add_argument("--port")
     ap.add_argument("--timeout", type=float, default=2.0)
     ap.add_argument("--no-reset-link", action="store_true")
+    ap.add_argument("--no-lock", action="store_true", help="Bypass lock acquisition if already held by caller")
     args = ap.parse_args()
 
-    try:
-        lock = acquire_sc64_lock(f"aux-{args.command}")
-    except SC64LockError as exc:
-        print(f"sc64_aux_control: {exc}", file=sys.stderr)
-        return 2
+    lock = None
+    if not args.no_lock and os.environ.get("T64_SC64_LOCK_HELD") != "1":
+        try:
+            lock = acquire_sc64_lock(f"aux-{args.command}")
+        except SC64LockError as exc:
+            print(f"sc64_aux_control: {exc}", file=sys.stderr)
+            return 2
 
     try:
         port = find_port(args.port)
@@ -177,7 +181,8 @@ def main() -> int:
         finally:
             os.close(fd)
     finally:
-        release_sc64_lock(lock)
+        if lock is not None:
+            release_sc64_lock(lock)
 
 
 if __name__ == "__main__":
