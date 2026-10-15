@@ -2,6 +2,23 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## Coordinator 2-Minute Review Index (Friday 04:00 Resume)
+- **Primary Briefing Document:** [`docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md`](docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md) (comprehensive synthesis of simulator recalibration, engram audit, factual evaluations, and activation fusion).
+- **Core Architecture Decisions Pending Approval:**
+  1. *Adopt L30 Resident Core + Uncompacted INT4 Engram v2:* Compressing the 8 tables to INT4 (35.65 MB) allows all 1,048,632 uncompacted rows to fit within the 64 MiB SummerCart64 SDRAM (48.2 MB total ROM), eliminating address wrap and avoiding destructive compaction (which collapses to a 1.79% hit rate on unseen text).
+  2. *Mandate Factorized r128 Head ($W_A, W_B$, 0.55 MB):* Full tied INT4 head (2.16 MB) causes an 8.41 MiB OOM crash when paired with Engram v2. Factorized head keeps peak RDRAM at 7.23 MB (< 7.60 MB limit).
+  3. *Admit Targeted SFT on WRX80:* 5B pretraining checkpoints (`L200`, `L210b`) broke out on factual likelihood (0.308 MC acc, 64% preference), but base models score 0/48 on generative QA due to formatting. Admit an SFT pilot (`L90c`) once `L120` completes.
+  4. *Sol Microcode Activation Fusion:* Eliminate the FP32 RDRAM intermediate staging buffer between SwiGLU and Q24 quantization to finalize activation fusion.
+- **Verification Commands to Reproduce:**
+  - `python3 codesign/tools/recalibrated_simulator_v2.py` (prints multi-resource lifetime model and validation errors)
+  - `python3 -m unittest experiments/t64_quality/test_sol5_activation_fusion_host_v1.py` (bit-exact activation fusion arithmetic tests)
+  - `ssh wrx80 "powershell -Command \"(Get-Content T:\\z-scratch\\t64q1\\queue\\english_facts_long_20261013\\state.json | ConvertFrom-Json).jobs | Select-Object id, state, completed_utc\""` (WRX80 queue state)
+- **Committed Files in `0976200`:**
+  - Simulator: [`codesign/tools/recalibrated_simulator_v2.py`](codesign/tools/recalibrated_simulator_v2.py), [`docs/research_notes/2026-10-15_simulator_recalibration_telemetry_and_lifetime_v2.json`](docs/research_notes/2026-10-15_simulator_recalibration_telemetry_and_lifetime_v2.json)
+  - Engram Audit: [`experiments/t64_quality/audit_engram_v2_compaction_and_collisions.py`](experiments/t64_quality/audit_engram_v2_compaction_and_collisions.py), [`docs/research_notes/2026-10-15_engram_v2_compaction_and_collision_audit_v1.json`](docs/research_notes/2026-10-15_engram_v2_compaction_and_collision_audit_v1.json)
+  - Activation Tests: [`experiments/t64_quality/test_sol5_activation_fusion_host_v1.py`](experiments/t64_quality/test_sol5_activation_fusion_host_v1.py)
+  - Synthesis & Ledger: [`docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md`](docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md), [`docs/research_notes/ULTRA_DECISION_LEDGER.md`](docs/research_notes/ULTRA_DECISION_LEDGER.md)
+
 ## Current state (2026-10-16 Pre-Coordinator Resume)
 - Lead architecture: resident recurrent core L30 (d512, 10.9M INT4, 3 phys layers) + Engram v2 or full tied head. Engram v2 with factorized r128 head fits comfortably (7.23 MB RDRAM, 433.4 ms/token physical). Full tied head cannot be co-resident with Engram v2 or streamed FFN (exceeds 8 MiB limit).
 - Best measured N64: trained L30 end-to-end, bit-exact, 460.673 ms/token (2.171 tok/s) at full 128 context (SOL5 exact pipeline, 6.37 MB RDRAM). PWD=5 streaming FFN achieves 96.9%–99.7% overlap (adds 56–238 ms compute, HWM 7,597,480 B at 7.60 MiB constraint). PI transfer planning rate 14.76 MB/s.
