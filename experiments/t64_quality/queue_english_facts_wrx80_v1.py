@@ -93,7 +93,17 @@ def atomic_write(path: Path, value: dict):
         f.write("\n")
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, path)
+    # Windows: os.replace raises PermissionError while ANY other process (an agent polling state.json, a backup scan) has the
+    # target open. Retry instead of abandoning a fully written .new (that left the queue wedged on 2026-10-16 09:34).
+    last = None
+    for _ in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as exc:
+            last = exc
+            time.sleep(0.5)
+    raise last
 
 
 def initial_state():
