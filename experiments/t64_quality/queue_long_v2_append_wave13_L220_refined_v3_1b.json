@@ -1,0 +1,39 @@
+[
+ {
+  "id": "L220_refined_v3_1b_matched_L150",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "train": {
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Lane M policy-clean pretraining control: EXACT L150 config (L30 resident core + tied full head + Engram v2, 7630 steps x 131072 = 1.0B tokens, default LR/warmup/QAT) trained on the English-only refined_v3 VIEW of refined_v2: reasoning family (100% FineMath) dropped (mix general=1.0) and 35,378 train docs (58.1M tokens, 5.7% of general; math/code-markup/non-English by policy_screen_pretrain_v1) removed through the SHA-pinned exclusion list on top of the 9 locked-eval docs. Verdict = 48x128 + factual-likelihood + response efficiency vs L150 (same arch/tokens, policy-violating data): the cost of policy-clean data. View verified on WRX80 (refined_v3_view_verification_20261016.json)."
+ }
+]
