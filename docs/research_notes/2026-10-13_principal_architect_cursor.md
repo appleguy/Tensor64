@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-16T21:31:57Z 2298881 — Flash native parity/phase/seed qualified; UTF8fixed first-pass resumedMoshiw8:p26;230GBtotal/190GBexpertbudget and15.06GiBhotGPUtier; Eread-only,full32K+4Kreserves; T1–T5scorespending.
+
 - GLM_EVAL_PROGRESS 2026-10-16T21:12:12Z ac8c02d — native Colibri selected by owner; both E models available read-only; WRX80 original/candidate qualification live Moshiw8:p1Y, GPU pause until2026-10-17T20:40:49Z; Qwenrestart onlyownerasks; T1–T5scorespending.
 
 - GEMINI_ENGRAM3_DONE 2026-10-16T17:38:00Z 328e88c — physical N64 hardware 100% bit-exact across all 5 prompts (160/160 tokens); root-caused NUMERIC_MISMATCH to stale expected fixture division vs reciprocal multiplication; host regression test added and passing; ROM candidate build_v3 built (c396abe)
