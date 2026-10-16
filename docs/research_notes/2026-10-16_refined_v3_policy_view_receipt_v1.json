@@ -1,0 +1,394 @@
+{
+ "builder_sha256": "3fe19e41541f7178f4067c176fca750247b45ecb03246dd58636dfa758d28f90",
+ "doc_span_file_sha256": {
+  "train_general": "b6cc870e2c773b674f2a940200f064425bb11948886b673c1437a15404f9cdee",
+  "train_reasoning": "bcf86bd3fec6f987b68ea50ed40206e91ec28449c4ea8590701e7bc9c2f7fa57",
+  "val_general": "be286c931d60d78392d7c44a9a1aff25d4cde377372c8affa5048c103be3a261",
+  "val_reasoning": "666d5fc231ecdc4449ac92e4e6e4e591be738b8f485a21cf9f9491d68f718635"
+ },
+ "excluded_by_reason_any_match": {
+  "train_general|cosmopedia0|code_or_markup": {
+   "docs": 650,
+   "tokens": 953464
+  },
+  "train_general|cosmopedia0|code_topic_lexicon": {
+   "docs": 140,
+   "tokens": 164452
+  },
+  "train_general|cosmopedia0|low_english_function_words": {
+   "docs": 25,
+   "tokens": 41923
+  },
+  "train_general|cosmopedia0|math_arithmetic_expressions": {
+   "docs": 1531,
+   "tokens": 1472942
+  },
+  "train_general|cosmopedia0|math_latex_or_symbols": {
+   "docs": 914,
+   "tokens": 1288230
+  },
+  "train_general|cosmopedia0|math_lexicon_broad": {
+   "docs": 40,
+   "tokens": 43816
+  },
+  "train_general|cosmopedia0|math_lexicon_strict": {
+   "docs": 5781,
+   "tokens": 5265777
+  },
+  "train_general|cosmopedia0|non_english": {
+   "docs": 32,
+   "tokens": 53713
+  },
+  "train_general|cosmopedia0|non_english_accent_density": {
+   "docs": 10,
+   "tokens": 15719
+  },
+  "train_general|dclm_edu0|code_or_markup": {
+   "docs": 4404,
+   "tokens": 12118427
+  },
+  "train_general|dclm_edu0|code_topic_lexicon": {
+   "docs": 940,
+   "tokens": 1497572
+  },
+  "train_general|dclm_edu0|low_english_function_words": {
+   "docs": 234,
+   "tokens": 344916
+  },
+  "train_general|dclm_edu0|math_arithmetic_expressions": {
+   "docs": 3592,
+   "tokens": 8661082
+  },
+  "train_general|dclm_edu0|math_latex_or_symbols": {
+   "docs": 2725,
+   "tokens": 8559140
+  },
+  "train_general|dclm_edu0|math_lexicon_broad": {
+   "docs": 42,
+   "tokens": 96146
+  },
+  "train_general|dclm_edu0|math_lexicon_strict": {
+   "docs": 5177,
+   "tokens": 6605566
+  },
+  "train_general|dclm_edu0|non_english": {
+   "docs": 307,
+   "tokens": 1092199
+  },
+  "train_general|dclm_edu0|non_english_accent_density": {
+   "docs": 124,
+   "tokens": 400920
+  },
+  "train_general|fineweb_dedup0|code_or_markup": {
+   "docs": 644,
+   "tokens": 2397250
+  },
+  "train_general|fineweb_dedup0|code_topic_lexicon": {
+   "docs": 537,
+   "tokens": 746261
+  },
+  "train_general|fineweb_dedup0|low_english_function_words": {
+   "docs": 75,
+   "tokens": 57509
+  },
+  "train_general|fineweb_dedup0|math_arithmetic_expressions": {
+   "docs": 2459,
+   "tokens": 4360167
+  },
+  "train_general|fineweb_dedup0|math_latex_or_symbols": {
+   "docs": 566,
+   "tokens": 2850423
+  },
+  "train_general|fineweb_dedup0|math_lexicon_broad": {
+   "docs": 39,
+   "tokens": 50012
+  },
+  "train_general|fineweb_dedup0|math_lexicon_strict": {
+   "docs": 6567,
+   "tokens": 5626416
+  },
+  "train_general|fineweb_dedup0|non_english": {
+   "docs": 62,
+   "tokens": 255436
+  },
+  "train_general|fineweb_dedup0|non_english_accent_density": {
+   "docs": 32,
+   "tokens": 66484
+  },
+  "train_general|wikipedia_en0|code_or_markup": {
+   "docs": 248,
+   "tokens": 1475514
+  },
+  "train_general|wikipedia_en0|code_topic_lexicon": {
+   "docs": 152,
+   "tokens": 279767
+  },
+  "train_general|wikipedia_en0|low_english_function_words": {
+   "docs": 2689,
+   "tokens": 4431043
+  },
+  "train_general|wikipedia_en0|math_arithmetic_expressions": {
+   "docs": 902,
+   "tokens": 1613556
+  },
+  "train_general|wikipedia_en0|math_latex_or_symbols": {
+   "docs": 210,
+   "tokens": 1097465
+  },
+  "train_general|wikipedia_en0|math_lexicon_broad": {
+   "docs": 13,
+   "tokens": 37845
+  },
+  "train_general|wikipedia_en0|math_lexicon_strict": {
+   "docs": 1753,
+   "tokens": 2052754
+  },
+  "train_general|wikipedia_en0|non_english": {
+   "docs": 194,
+   "tokens": 364107
+  },
+  "train_general|wikipedia_en0|non_english_accent_density": {
+   "docs": 113,
+   "tokens": 140359
+  },
+  "val_general|cosmopedia0|code_or_markup": {
+   "docs": 22,
+   "tokens": 32696
+  },
+  "val_general|cosmopedia0|code_topic_lexicon": {
+   "docs": 4,
+   "tokens": 3806
+  },
+  "val_general|cosmopedia0|math_arithmetic_expressions": {
+   "docs": 36,
+   "tokens": 35219
+  },
+  "val_general|cosmopedia0|math_latex_or_symbols": {
+   "docs": 26,
+   "tokens": 34382
+  },
+  "val_general|cosmopedia0|math_lexicon_broad": {
+   "docs": 2,
+   "tokens": 2442
+  },
+  "val_general|cosmopedia0|math_lexicon_strict": {
+   "docs": 164,
+   "tokens": 142768
+  },
+  "val_general|cosmopedia0|non_english": {
+   "docs": 1,
+   "tokens": 637
+  },
+  "val_general|dclm_edu0|code_or_markup": {
+   "docs": 282,
+   "tokens": 695136
+  },
+  "val_general|dclm_edu0|code_topic_lexicon": {
+   "docs": 29,
+   "tokens": 46304
+  },
+  "val_general|dclm_edu0|low_english_function_words": {
+   "docs": 5,
+   "tokens": 8766
+  },
+  "val_general|dclm_edu0|math_arithmetic_expressions": {
+   "docs": 149,
+   "tokens": 365117
+  },
+  "val_general|dclm_edu0|math_latex_or_symbols": {
+   "docs": 319,
+   "tokens": 685549
+  },
+  "val_general|dclm_edu0|math_lexicon_broad": {
+   "docs": 2,
+   "tokens": 3961
+  },
+  "val_general|dclm_edu0|math_lexicon_strict": {
+   "docs": 302,
+   "tokens": 598944
+  },
+  "val_general|dclm_edu0|non_english": {
+   "docs": 7,
+   "tokens": 12274
+  },
+  "val_general|dclm_edu0|non_english_accent_density": {
+   "docs": 10,
+   "tokens": 13946
+  },
+  "val_general|fineweb_dedup0|code_or_markup": {
+   "docs": 15,
+   "tokens": 74003
+  },
+  "val_general|fineweb_dedup0|code_topic_lexicon": {
+   "docs": 18,
+   "tokens": 26663
+  },
+  "val_general|fineweb_dedup0|low_english_function_words": {
+   "docs": 2,
+   "tokens": 4503
+  },
+  "val_general|fineweb_dedup0|math_arithmetic_expressions": {
+   "docs": 47,
+   "tokens": 101096
+  },
+  "val_general|fineweb_dedup0|math_latex_or_symbols": {
+   "docs": 18,
+   "tokens": 68315
+  },
+  "val_general|fineweb_dedup0|math_lexicon_broad": {
+   "docs": 2,
+   "tokens": 6046
+  },
+  "val_general|fineweb_dedup0|math_lexicon_strict": {
+   "docs": 186,
+   "tokens": 132351
+  },
+  "val_general|fineweb_dedup0|non_english": {
+   "docs": 3,
+   "tokens": 14567
+  },
+  "val_general|fineweb_dedup0|non_english_accent_density": {
+   "docs": 1,
+   "tokens": 554
+  },
+  "val_general|wikipedia_en0|code_or_markup": {
+   "docs": 8,
+   "tokens": 53245
+  },
+  "val_general|wikipedia_en0|code_topic_lexicon": {
+   "docs": 6,
+   "tokens": 12283
+  },
+  "val_general|wikipedia_en0|low_english_function_words": {
+   "docs": 74,
+   "tokens": 140399
+  },
+  "val_general|wikipedia_en0|math_arithmetic_expressions": {
+   "docs": 39,
+   "tokens": 87819
+  },
+  "val_general|wikipedia_en0|math_latex_or_symbols": {
+   "docs": 6,
+   "tokens": 13964
+  },
+  "val_general|wikipedia_en0|math_lexicon_broad": {
+   "docs": 2,
+   "tokens": 3464
+  },
+  "val_general|wikipedia_en0|math_lexicon_strict": {
+   "docs": 53,
+   "tokens": 64761
+  },
+  "val_general|wikipedia_en0|non_english": {
+   "docs": 4,
+   "tokens": 5984
+  },
+  "val_general|wikipedia_en0|non_english_accent_density": {
+   "docs": 5,
+   "tokens": 8519
+  }
+ },
+ "exclusion_list_private_path": "/Volumes/NVM/Tensor64-Private/working/t64q1/refined_v3/policy_exclusions_refined_v3_v1.json",
+ "exclusion_list_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+ "general_by_dataset": {
+  "train_general|cosmopedia0": {
+   "docs": 228169,
+   "excl_docs": 6719,
+   "excl_tokens": 6337386,
+   "tokens": 200026218
+  },
+  "train_general|dclm_edu0": {
+   "docs": 228938,
+   "excl_docs": 13118,
+   "excl_tokens": 27981897,
+   "tokens": 348411664
+  },
+  "train_general|fineweb_dedup0": {
+   "docs": 237122,
+   "excl_docs": 9654,
+   "excl_tokens": 13648095,
+   "tokens": 283274979
+  },
+  "train_general|wikipedia_en0": {
+   "docs": 139230,
+   "excl_docs": 5887,
+   "excl_tokens": 10169249,
+   "tokens": 188062927
+  },
+  "val_general|cosmopedia0": {
+   "docs": 6988,
+   "excl_docs": 190,
+   "excl_tokens": 173187,
+   "tokens": 6129775
+  },
+  "val_general|dclm_edu0": {
+   "docs": 6858,
+   "excl_docs": 610,
+   "excl_tokens": 1234350,
+   "tokens": 10513581
+  },
+  "val_general|fineweb_dedup0": {
+   "docs": 6872,
+   "excl_docs": 256,
+   "excl_tokens": 346105,
+   "tokens": 8036747
+  },
+  "val_general|wikipedia_en0": {
+   "docs": 4273,
+   "excl_docs": 182,
+   "excl_tokens": 340599,
+   "tokens": 5740488
+  }
+ },
+ "general_family": {
+  "train_general": {
+   "docs": 833459,
+   "excluded_docs": 35378,
+   "excluded_tokens": 58136627,
+   "kept_docs": 798081,
+   "kept_tokens": 961639161,
+   "tokens": 1019775788
+  },
+  "val_general": {
+   "docs": 24991,
+   "excluded_docs": 1238,
+   "excluded_tokens": 2094241,
+   "kept_docs": 23753,
+   "kept_tokens": 28326350,
+   "tokens": 30420591
+  }
+ },
+ "heuristic_not_a_guarantee": true,
+ "parent_corpus": "english_facts_refined_v2",
+ "parent_manifest_sha256": "8057f157bff7cba2a1c30b9ba3864b20abfc4baf31e1e172db8bf76e8caca7ce",
+ "policy": "owner 2026-10-15: no code / mathematics / non-English in newly admitted training data",
+ "reasoning_family_dropped": {
+  "train_reasoning": {
+   "docs": 121854,
+   "tokens": 200453413
+  },
+  "val_reasoning": {
+   "docs": 3913,
+   "tokens": 6008759
+  }
+ },
+ "rule_version": "policy-screen-pretrain-v1",
+ "schema": "t64-refined-v3-policy-view-receipt-v1",
+ "screen_module_sha256": "b2fbb3f18118e834414c74a0c7ecdf5c5f1b2de0fc410ccb734ffba8e8c7128c",
+ "source_file_sha256": {
+  "cosmopedia0": "9bb79297cd586503d9d18099fd75358db1459ef0425180b9551a7c10fbd42891",
+  "dclm_edu0": "8b5bdcafac367a086c52de27b3ac542376b38c94bee5ec9b75015a0b5071ae46",
+  "finemath0": "ef9d02eb4acc30a303e96a965bab5249e338e6d1c81d0c22627b31b60e794e36",
+  "fineweb_dedup0": "edbea5fefaf0aa320056a099a8f96a23e7c2d675b78fefd3e3a7ef7eb8152822",
+  "wikipedia_en0": "f4d1e5193a8a5216b8f9e2469a1ffb150abae3957fadf29f0eb2a1106e37be8b"
+ },
+ "unmapped_source_docs": {
+  "cosmopedia0": 14843,
+  "dclm_edu0": 14204,
+  "finemath0": 24233,
+  "fineweb_dedup0": 6006,
+  "wikipedia_en0": 5087
+ },
+ "view_definition": "mix general=1.0 (reasoning family = FineMath dropped whole) + exclusion list removed from general train/val",
+ "wall_seconds": 4055
+}
