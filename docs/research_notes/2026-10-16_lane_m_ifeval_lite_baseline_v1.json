@@ -1,0 +1,11 @@
+{"schema":"t64-ifeval-lite-120-baseline-v1","generated":"2026-10-16","fixture":"experiments/t64_quality/ifeval_en_lite_120_v1.jsonl (120 prompts, official IFEval subset, English, no code/math, stdlib checkers; decoding T=0.7 top-k 40, <=128 tokens, seed 1996+1000*i)",
+"chance_note":"prompt_strict = all constraints of a prompt satisfied; instruction_* = per-constraint accuracy. These tiny models are at 3-7% prompt level; SFT v5 (800 steps) lifts instruction-level strict from ~0.16-0.18 to ~0.25-0.26.",
+"results":{
+"L150_resident_core_engram_fullhead (1B, pre-policy)":{"prompt_strict":0.0417,"prompt_loose":0.05,"instruction_strict":0.1807,"instruction_loose":0.2017},
+"L220_refined_v3_1b_matched_L150 (1B, policy-clean)":{"prompt_strict":0.0583,"prompt_loose":0.0583,"instruction_strict":0.1723,"instruction_loose":0.1975},
+"L200_lead_5b (5B, pre-policy)":{"prompt_strict":0.0667,"prompt_loose":0.0667,"instruction_strict":0.1807,"instruction_loose":0.2185},
+"L210b_lead_5b_knowledge":{"prompt_strict":0.0333,"prompt_loose":0.0417,"instruction_strict":0.1597,"instruction_loose":0.2059},
+"L90b_sft_v5_on_L10":{"prompt_strict":0.0583,"prompt_loose":0.075,"instruction_strict":0.2479,"instruction_loose":0.2899},
+"L90c_sft_v5_on_L200":{"prompt_strict":0.0667,"prompt_loose":0.075,"instruction_strict":0.2605,"instruction_loose":0.3067},
+"L90d_sft_v5_on_L210b":{"prompt_strict":0.0667,"prompt_loose":0.0917,"instruction_strict":0.2479,"instruction_loose":0.2899}},
+"pending":"L90e, L91*/L92* arms and L231 IFEval-lite rows are queued (wave18); receipts land in T:\\z-scratch\\t64q1\\evals\\longq_<job>_ifeval_lite_v1_20261013\\receipt.json and are picked up by scorecard_report_v1.py"}
