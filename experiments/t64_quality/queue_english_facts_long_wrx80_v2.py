@@ -79,9 +79,10 @@ FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> 
 EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides (steps/warmup/qat_start_frac/ckpt_every/val_every/max_exposure)
 TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float}
 # Optional non-numeric train overrides (default mix unchanged): data mix string, extra compiled roots, per-family exposure caps.
-TRAIN_STR_KEYS = {"mix", "family_max_exposure"}
+TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
 DEFAULT_MIX = "general=0.92,reasoning=0.08"
+POLICY_EXCLUSION_LIST = ROOT / "policy" / "policy_exclusions_refined_v3_v1.json"  # refined_v3 view: SHA-pinned per job (T:, never E:)
 SFT_DATA = ROOT / "data_sft_english_ef128_disjoint_v5"
 SFT_STEPS = 2336                       # ~1.00 epoch of SFT v5 real positions at 64x8x256 per step
 
@@ -293,8 +294,15 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         return
     if "sft" in ent:  # SFT v5 job initialised from the final checkpoint of an existing train job
         sf = ent["sft"]
-        if not isinstance(sf, dict) or set(sf) != {"base"} or not isinstance(sf["base"], str):
-            raise ValueError("sft must be {base: <train job id>}")
+        if (not isinstance(sf, dict) or "base" not in sf or not isinstance(sf["base"], str)
+                or not set(sf) <= {"base", "data_dir", "data_manifest_sha256", "steps"}
+                or ("data_dir" in sf) != ("data_manifest_sha256" in sf)
+                or ("data_dir" in sf and (not isinstance(sf["data_dir"], str) or not sf["data_dir"].replace("_", "").isalnum()
+                                          or not isinstance(sf["data_manifest_sha256"], str)
+                                          or len(sf["data_manifest_sha256"]) != 64
+                                          or any(c not in "0123456789abcdef" for c in sf["data_manifest_sha256"])))
+                or ("steps" in sf and (not isinstance(sf["steps"], int) or isinstance(sf["steps"], bool) or not 1 <= sf["steps"] <= 20000))):
+            raise ValueError("sft must be {base: <train job id>, [data_dir + data_manifest_sha256 (pinned SFT corpus under T:\\z-scratch\\t64q1)], [steps]}")
         if sf["base"] not in taken:
             raise ValueError("sft base train job unknown: " + sf["base"])
         if set(ent) - {"id", "sft", "description"}:
@@ -481,9 +489,12 @@ def sft_command(jid: str) -> list:
     got = sha(base_ck)
     if got != want:
         raise RuntimeError(f"SFT base checkpoint SHA {got} != receipt {want}")
+    sf = SFT_JOBS[jid]
+    data_root = (ROOT / sf["data_dir"]) if "data_dir" in sf else SFT_DATA
+    pin = ["--pinned-data-manifest-sha256", sf["data_manifest_sha256"]] if "data_dir" in sf else []
     return [str(PYTHON), "-u", str(REPO / "experiments/t64_quality/train_sft_v5_from_base_v1.py"),
-            "--data-root", str(SFT_DATA), "--base-checkpoint", str(base_ck), "--base-sha256", want,
-            "--save-dir", str(run_dir(jid)), "--steps", str(SFT_STEPS), "--batch-size", str(BATCH),
+            "--data-root", str(data_root), "--base-checkpoint", str(base_ck), "--base-sha256", want, *pin,
+            "--save-dir", str(run_dir(jid)), "--steps", str(sf.get("steps", SFT_STEPS)), "--batch-size", str(BATCH),
             "--grad-accum", str(ACCUM), "--seq-len", str(SEQ), "--lr", "3e-4", "--warmup", "100",
             "--min-lr-frac", "0.1", "--weight-decay", "0.01", "--qat-bits", str(qat_bits_of(base_id)),
             "--ckpt-every", "500", "--keep-ckpts", "3", "--seed", "1996"]
@@ -540,7 +551,9 @@ def command(row: dict) -> list:
                 "--ckpt-every", str(tr.get("ckpt_every", 1000)), "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
                 "--qat-bits", str(qat_bits_of(jid))] + \
                [x for r in tr.get("extra_corpus_roots", []) for x in ("--extra-corpus-root", r)] + \
-               (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else [])
+               (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else []) + \
+               (["--policy-exclusion-list", str(POLICY_EXCLUSION_LIST), "--policy-exclusion-sha256", tr["policy_exclusion_sha256"]]
+                if "policy_exclusion_sha256" in tr else [])
     de = DEPTH_EVAL.get(jid)
     cp = eval_ckpt(jid)
     if not cp.is_file() or cp.is_symlink():
@@ -572,7 +585,7 @@ def receipt(row: dict) -> dict:
         d = run_dir(jid)
         final = d / "final.pt"
         s = json.loads((d / "sft_receipt.json").read_text(encoding="utf-8"))
-        if (not final.is_file() or s["steps"] != SFT_STEPS or s["final_checkpoint_sha256"] != sha(final)
+        if (not final.is_file() or s["steps"] != SFT_JOBS[jid].get("steps", SFT_STEPS) or s["final_checkpoint_sha256"] != sha(final)
                 or s["qat_on_throughout"] is not True or s["fresh_optimizer"] is not True):
             raise RuntimeError("SFT run incomplete or receipt inconsistent")
         r = {"checkpoint_sha256": sha(final), "path": str(final), "steps": s["steps"], "sft_base": SFT_JOBS[jid]["base"],

@@ -145,3 +145,24 @@ def build_eval_disjoint_sampler(root: Path, split: str, seq_len: int,
     groups = {fam: (set() if fam in (family_roots or {}) else exclusions[split][fam]) for fam in sampler.names}
     stats = filter_live_sampler(sampler, root, split, groups)
     return sampler, stats
+
+
+def merge_policy_exclusions(exclusions: dict, list_path: Path, expected_sha: str,
+                            expected_corpus_manifest: str) -> dict:
+    """Union a SHA-pinned whole-document POLICY exclusion list (no code / math / non-English; see
+    build_refined_v3_policy_view_v1.py) into the locked-eval exclusion groups. Fail-closed on any mismatch.
+    Only `general` train/val lists are accepted; the reasoning (FineMath) family is removed through the mix."""
+    if not list_path.is_file() or list_path.is_symlink() or sha(list_path) != expected_sha:
+        raise RuntimeError("Policy exclusion list SHA mismatch")
+    data = json.loads(list_path.read_text(encoding="utf-8"))
+    if (data.get("schema") != "t64-policy-exclusion-list-v1" or
+            data.get("corpus_manifest_sha256") != expected_corpus_manifest or
+            set(data.get("train", {})) != {"general"} or set(data.get("val", {})) != {"general"}):
+        raise RuntimeError("Policy exclusion list does not match the pinned corpus/protocol")
+    merged = {split: {fam: set(s) for fam, s in fams.items()} for split, fams in exclusions.items()}
+    for split in ("train", "val"):
+        add = data[split]["general"]
+        if len(add) != len(set(add)) or any(len(h) != 64 for h in add):
+            raise RuntimeError("Invalid policy exclusion SHAs")
+        merged[split]["general"] |= set(add)
+    return merged

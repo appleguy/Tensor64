@@ -284,6 +284,10 @@ def main() -> None:
     ap.add_argument("--locked-eval-audit-root", type=Path, default=Path(r"T:\z-scratch\t64q1\evals"),
                     help="Directory with SHA-pinned locked-eval exclusion audits (v2 corpus only)")
     ap.add_argument("--locked-eval-arm", choices=["conservative", "refined"], default="refined")
+    ap.add_argument("--policy-exclusion-list", type=Path, default=None,
+                    help="SHA-pinned whole-document no-code/no-math/no-non-English exclusion list for the general family "
+                         "(refined_v3 view); default none (unchanged)")
+    ap.add_argument("--policy-exclusion-sha256", type=str, default="")
     args = ap.parse_args()
     if not 1 <= args.persona_max_new_tokens <= 128:
         ap.error("--persona-max-new-tokens must be in 1..128")
@@ -312,6 +316,13 @@ def main() -> None:
         exclusions, pinned_manifest = load_locked_eval_exclusions(args.locked_eval_audit_root, args.locked_eval_arm)
         if sha256(args.v2_corpus_root / "build_manifest.json") != pinned_manifest:
             ap.error("v2 corpus manifest does not match the arm pinned by the locked-eval audit")
+        if args.policy_exclusion_list is not None:
+            from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import merge_policy_exclusions
+            if not args.policy_exclusion_sha256:
+                ap.error("--policy-exclusion-list requires --policy-exclusion-sha256")
+            exclusions = merge_policy_exclusions(exclusions, args.policy_exclusion_list, args.policy_exclusion_sha256, pinned_manifest)
+            if mix.get("reasoning", 0) > 0:
+                ap.error("refined_v3 policy view forbids the reasoning (FineMath) family")
         corpus = json.loads((args.v2_corpus_root / "build_manifest.json").read_text())
         if any(mix.get(k, 0) > 0 for k in ("general", "stories", "reasoning")) and not corpus.get("programming_document_quarantine_sha256"):
             ap.error("v2 pretraining requires SHA-pinned programming-content quarantine")
@@ -334,6 +345,8 @@ def main() -> None:
                     "tokenizer_sha256": sha256(tokenizer_path / "tokenizer.json")}
         if args.qat_bits != 4:
             contract["qat_bits"] = args.qat_bits
+        if args.policy_exclusion_list is not None:  # only present for the refined_v3 view: default contracts unchanged
+            contract["policy_exclusion_list_sha256"] = args.policy_exclusion_sha256
         if extra:  # only present when extra roots are used, so default contracts (and resumes) are unchanged
             contract["extra_corpus_receipts"] = {f: extra[f][2] for f in sorted(extra)}
         save.mkdir(parents=True, exist_ok=True)

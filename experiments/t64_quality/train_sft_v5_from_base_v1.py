@@ -51,14 +51,27 @@ def sha256(p: Path) -> str:
     return h.hexdigest()
 
 
-def verify_data(root: Path, *, pinned: bool = True) -> str:
-    """Return the manifest SHA after re-hashing every compiled file. pinned=False only for unit tests."""
+POLICY_FLAGS = ("english_only_no_code_screen", "math_exclusion_screen", "refusal_safety_persona_screen",
+                "locked_eval_and_factual_items_screened")
+
+
+def verify_data(root: Path, *, pinned: bool = True, manifest_pin: str = "") -> str:
+    """Return the manifest SHA after re-hashing every compiled file. pinned=False only for unit tests.
+
+    manifest_pin: an alternative explicit SHA pin for a NEW screened SFT corpus (matched-data experiments); it replaces
+    the v5-specific count pins but still requires the frozen tokenizer and the English-only/no-code/no-math/no-refusal
+    policy flags in the manifest."""
     mf = root / "build_manifest.json"
     if not mf.is_file() or mf.is_symlink():
         raise RuntimeError("SFT manifest missing")
     msha = sha256(mf)
     manifest = json.loads(mf.read_text(encoding="utf-8"))
-    if pinned:
+    if manifest_pin:
+        if msha != manifest_pin or manifest.get("tokenizer_sha256") != TOKENIZER_SHA:
+            raise RuntimeError("SFT manifest SHA/tokenizer differ from the pinned values")
+        if any(manifest.get(f) is not True for f in POLICY_FLAGS):
+            raise RuntimeError("SFT manifest lacks the required policy screen flags: " + ",".join(POLICY_FLAGS))
+    elif pinned:
         if msha != MANIFEST_SHA or manifest.get("docs_by_family_split") != EXPECTED_TRAIN \
                 or manifest.get("token_counts") != EXPECTED_TOKENS or manifest.get("tokenizer_sha256") != TOKENIZER_SHA:
             raise RuntimeError("SFT v5 manifest/counts/tokenizer differ from the pinned values")
@@ -94,7 +107,7 @@ def train(args, device) -> dict:
     base = args.base_checkpoint
     if base.is_symlink() or not base.is_file() or sha256(base) != args.base_sha256.lower():
         raise RuntimeError("Base checkpoint missing or SHA mismatch")
-    msha = verify_data(args.data_root, pinned=not args.unpinned_data_for_tests)
+    msha = verify_data(args.data_root, pinned=not args.unpinned_data_for_tests, manifest_pin=args.pinned_data_manifest_sha256.lower())
 
     contract = {"schema": SCHEMA, "base_sha256": args.base_sha256.lower(), "data_manifest_sha256": msha,
                 "steps": args.steps, "batch_size": args.batch_size, "grad_accum": args.grad_accum,
@@ -247,6 +260,8 @@ def parse(argv=None):
     ap.add_argument("--keep-ckpts", type=int, default=3)
     ap.add_argument("--seed", type=int, default=1996)
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--pinned-data-manifest-sha256", default="",
+                    help="SHA pin for a new screened SFT corpus (replaces the SFT-v5 pins; policy flags still required)")
     ap.add_argument("--unpinned-data-for-tests", action="store_true", help=argparse.SUPPRESS)
     return ap.parse_args(argv)
 
