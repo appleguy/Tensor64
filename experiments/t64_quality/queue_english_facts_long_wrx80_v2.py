@@ -110,6 +110,8 @@ def eval_dir(jid: str) -> Path:
     if jid in DEPTH_EVAL:
         return EVALS / f"longq_{DEPTH_EVAL[jid]['of']}_depth{DEPTH_EVAL[jid]['depth']}_48x128_{DATE}"
     if jid in VARIANT_EVAL:
+        if VARIANT_EVAL[jid]["decoding"] == "ifeval_lite":
+            return EVALS / f"longq_{VARIANT_EVAL[jid]['of']}_ifeval_lite_v1_{DATE}"
         return EVALS / f"longq_{VARIANT_EVAL[jid]['of']}_48x128_{VARIANT_EVAL[jid]['decoding']}_{DATE}"
     return EVALS / f"longq_{jid}_48x128_{DATE}"
 
@@ -275,8 +277,8 @@ def validate_append_entry(ent: dict, taken: set) -> None:
     if "eval_variant" in ent:  # extra eval of an appended/queued train job's final checkpoint with a decoding variant
         ev = ent["eval_variant"]
         if (not isinstance(ev, dict) or set(ev) != {"of", "decoding"} or not isinstance(ev["of"], str)
-                or ev["decoding"] != "sampled"):
-            raise ValueError("eval_variant must be {of: str, decoding: 'sampled'}")
+                or ev["decoding"] not in ("sampled", "ifeval_lite")):
+            raise ValueError("eval_variant must be {of: str, decoding: 'sampled' | 'ifeval_lite'}")
         if ev["of"] not in taken:
             raise ValueError("eval_variant target train job unknown: " + ev["of"])
         if set(ent) - {"id", "eval_variant", "description"}:
@@ -565,6 +567,10 @@ def command(row: dict) -> list:
         return [*base, str(REPO / "experiments/t64_quality/eval_factual_likelihood_v1.py"),
                 "--checkpoint", str(cp), "--tokenizer", str(TOKENIZER), "--device", "cuda", "--label", FACTUAL_EVAL[jid]["of"] + ("" if "checkpoint_step" not in FACTUAL_EVAL[jid] else "_step%d" % FACTUAL_EVAL[jid]["checkpoint_step"]),
                 "--out", str(eval_dir(jid) / "factual_likelihood_v1.json")]
+    if jid in VARIANT_EVAL and VARIANT_EVAL[jid]["decoding"] == "ifeval_lite":
+        return [*base, str(REPO / "experiments/t64_quality/eval_ifeval_lite_v1.py"),
+                "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
+                "--outdir", str(eval_dir(jid)), "--device", "cuda", "--max-new-tokens", "128", "--seed", "1996"]
     if jid in VARIANT_EVAL:
         return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_sampled_v1.py"),
                 "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
@@ -626,6 +632,12 @@ def receipt(row: dict) -> dict:
         return {"result_sha256": sha(p), "eval_root": str(eval_dir(jid)), "checkpoint_sha256": r["checkpoint_sha256"],
                 "chance": r["mc"]["chat"]["all"]["chance"],
                 **{f"{st}_{k}": r["mc"][st]["all"][k] for st in ("chat", "plain") for k in ("acc_norm", "mean_margin")}}
+    if jid in VARIANT_EVAL and VARIANT_EVAL[jid]["decoding"] == "ifeval_lite":
+        p = eval_dir(jid) / "receipt.json"
+        r = json.loads(p.read_text(encoding="utf-8"))
+        if r.get("schema") != "t64-ifeval-lite-v1" or r.get("n_prompts") != 120 or r["checkpoint_sha256"] != sha(eval_ckpt(jid)):
+            raise RuntimeError("IFEval-lite result missing, partial or for another checkpoint")
+        return {"eval_receipt_sha256": sha(p), "eval_root": str(eval_dir(jid)), "checkpoint_sha256": r["checkpoint_sha256"], "prompt_strict": r["result"]["prompt_strict"], "instruction_strict": r["result"]["instruction_strict"]}
     p = eval_dir(jid) / "receipt.json"
     de = DEPTH_EVAL.get(jid)
     r = json.loads(p.read_text(encoding="utf-8"))

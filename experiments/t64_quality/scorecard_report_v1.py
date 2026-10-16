@@ -3,8 +3,8 @@
 (/ N64 performance is measured separately on the console and is NOT computed here).
 
 Reads, for each queue job id, T:\\z-scratch\\t64q1\\evals\\longq_<id>_48x128_20261013 (standard), ..._48x128_sampled_..., the
-factual_likelihood_v1 json, and runs\\longq_<id>_20261013\\receipt.json.  Instruction following here = deterministic checks of the 6
-locked `instruction_following` items (EF128-031..036), n=6 so INDICATIVE ONLY (the 120-prompt IFEval subset is a follow-up).
+factual_likelihood_v1 json, and runs\\longq_<id>_20261013\\receipt.json.  Instruction following = (a) IFEval-lite-120 (eval_ifeval_lite_v1.py; strict/loose, prompt/instruction level) and (b) deterministic checks of the 6
+locked `instruction_following` items (EF128-031..036), n=6 INDICATIVE ONLY.
 """
 from __future__ import annotations
 
@@ -61,6 +61,11 @@ def run(job: str, root: Path = ROOT) -> dict:
                                                          "early_eos_le_16", "early_eos_le_32", "early_eos_le_64")},
                         "instruction_following_6items": {"passed": sum(v for _, v in chk), "of": len(chk)},
                         "mean_three_gram_repetition": round(sum(r.get("three_gram_repetition_fraction", 0) for r in rows) / len(rows), 4)}
+    ife = root / "evals" / f"longq_{job}_ifeval_lite_v1_{DATE}" / "receipt.json"
+    if ife.is_file():
+        r = json.loads(ife.read_text())
+        out["instruction_following_ifeval_lite_120"] = {k: r["result"][k] for k in ("prompt_strict", "prompt_loose", "instruction_strict", "instruction_loose")}
+        out["instruction_following_ifeval_lite_120"]["efficiency"] = r["efficiency"]
     for f in (root / "evals").glob(f"longq_{job}_factual_likelihood_v1_{DATE}/factual_likelihood_v1.json"):
         d = json.loads(f.read_text())
         if "mc" not in d:

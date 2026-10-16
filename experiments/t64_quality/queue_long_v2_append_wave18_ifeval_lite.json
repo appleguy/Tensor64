@@ -1,0 +1,130 @@
+[
+ {
+  "id": "L150_resident_core_engram_fullhead_ifeval",
+  "eval_variant": {
+   "of": "L150_resident_core_engram_fullhead",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L150_resident_core_engram_fullhead final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L220_refined_v3_1b_matched_L150_ifeval",
+  "eval_variant": {
+   "of": "L220_refined_v3_1b_matched_L150",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L220_refined_v3_1b_matched_L150 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L200_lead_5b_ifeval",
+  "eval_variant": {
+   "of": "L200_lead_5b",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L200_lead_5b final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L210b_lead_5b_knowledge_ifeval",
+  "eval_variant": {
+   "of": "L210b_lead_5b_knowledge",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L210b_lead_5b_knowledge final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L90b_sft_v5_on_L10_ifeval",
+  "eval_variant": {
+   "of": "L90b_sft_v5_on_L10",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L90b_sft_v5_on_L10 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L90c_sft_v5_on_L200_ifeval",
+  "eval_variant": {
+   "of": "L90c_sft_v5_on_L200",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L90c_sft_v5_on_L200 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L90d_sft_v5_on_L210b_ifeval",
+  "eval_variant": {
+   "of": "L90d_sft_v5_on_L210b",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L90d_sft_v5_on_L210b final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L90e_sft_v5_on_L220_ifeval",
+  "eval_variant": {
+   "of": "L90e_sft_v5_on_L220",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L90e_sft_v5_on_L220 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L91_s1a_on_L200_ifeval",
+  "eval_variant": {
+   "of": "L91_s1a_on_L200",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L91_s1a_on_L200 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L91s_s1a_200_on_L200_ifeval",
+  "eval_variant": {
+   "of": "L91s_s1a_200_on_L200",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L91s_s1a_200_on_L200 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L92_s1ac96_200_on_L200_ifeval",
+  "eval_variant": {
+   "of": "L92_s1ac96_200_on_L200",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L92_s1ac96_200_on_L200 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L92l_s1ac96_800_on_L200_ifeval",
+  "eval_variant": {
+   "of": "L92l_s1ac96_800_on_L200",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L92l_s1ac96_800_on_L200 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L91e_s1a_on_L220_ifeval",
+  "eval_variant": {
+   "of": "L91e_s1a_on_L220",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L91e_s1a_on_L220 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L91se_s1a_200_on_L220_ifeval",
+  "eval_variant": {
+   "of": "L91se_s1a_200_on_L220",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L91se_s1a_200_on_L220 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L92e_s1ac96_200_on_L220_ifeval",
+  "eval_variant": {
+   "of": "L92e_s1ac96_200_on_L220",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L92e_s1ac96_200_on_L220 final.pt: strict/loose prompt+instruction accuracy"
+ },
+ {
+  "id": "L231_lead_3p5b_refined_v3_ifeval",
+  "eval_variant": {
+   "of": "L231_lead_3p5b_refined_v3",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 (English, no code/math, verifiable constraints; official IFEval subset) of L231_lead_3p5b_refined_v3 final.pt: strict/loose prompt+instruction accuracy"
+ }
+]
