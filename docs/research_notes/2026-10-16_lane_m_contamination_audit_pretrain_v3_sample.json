@@ -1,0 +1,24 @@
+{
+ "caveat": "candidates for manual review; lexical methods cannot certify semantic disjointness",
+ "eval_items": {
+  "fl100free": 100,
+  "fl600": 600,
+  "locked48": 48
+ },
+ "flag_rows": 47,
+ "flags_file_sha256": "e63e5ec5c95db01b34fcb35d206998ee1ade567e89c2e94b67bc34ece8e0e7ef",
+ "methods": [
+  "M1 13-gram/whole-unit",
+  "M2 MinHash LSH + Jaccard>=0.5",
+  "M3 content-word containment>=0.8 (+answer in window for pretraining)"
+ ],
+ "policy_exclusions_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+ "pretrain_frac": 0.03,
+ "pretrain_sample_refined_v3": {
+  "M3_paraphrase_containment+answer|fl100free": 13,
+  "M3_paraphrase_containment+answer|fl600": 34,
+  "docs_scanned": 25741,
+  "words_scanned": 19670497
+ },
+ "schema": "t64-independent-contamination-audit-v1"
+}

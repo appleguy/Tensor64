@@ -1,0 +1,30 @@
+{
+ "caveat": "candidates for manual review; lexical methods cannot certify semantic disjointness",
+ "eval_items": {
+  "fl100free": 100,
+  "fl600": 600,
+  "locked48": 48
+ },
+ "flag_rows": 570,
+ "flags_file_sha256": "aad3c7e48c307ce4abf6dcb736bf9e009b95d511c7be5f790f368ab521b19dd5",
+ "methods": [
+  "M1 13-gram/whole-unit",
+  "M2 MinHash LSH + Jaccard>=0.5",
+  "M3 content-word containment>=0.8 (+answer in window for pretraining)"
+ ],
+ "schema": "t64-independent-contamination-audit-v1",
+ "sft": {
+  "M2_minhash_jaccard>=0.5|fl100free": 3,
+  "M2_minhash_jaccard>=0.5|fl600": 11,
+  "M3_paraphrase_containment+answer|fl100free": 6,
+  "M3_paraphrase_containment+answer|fl600": 28,
+  "M3_paraphrase_containment|fl100free": 92,
+  "M3_paraphrase_containment|fl600": 403,
+  "M3_paraphrase_containment|locked48": 27,
+  "dialogues_scanned": 55730
+ },
+ "sft_files_sha256": {
+  "heldout_clean_sft.jsonl": "fce193ff16f863ef1e839ec68e24a71f21845712d7e26f0fe7d29c15e40e565e",
+  "train_clean_sft.jsonl": "ca912ed60f0dd882d90f461c5c5066f3653b6f91714133a65a0add5c364a3dec"
+ }
+}
