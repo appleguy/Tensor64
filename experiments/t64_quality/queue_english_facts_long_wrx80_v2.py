@@ -68,6 +68,7 @@ QAT_BITS = {"L35_resident_core_big_int3": 3, "L60_g3_int3": 3}
 TERMINAL = ("succeeded", "failed", "skipped")
 APPENDED = Q / "appended_jobs.json"   # sidecar written by --append-jobs; merged into state by the next tick
 PRIORITY = Q / "priority.json"        # sidecar written by --set-priority: ordered list of job ids, read at tick time
+PAUSE = Q / "pause.json"              # sidecar: {"owner": str, "until": ISO time, ["reason": str]}; while until is in the future tick admits NO new job (a running worker is never touched)
 SKIP = Q / "skip.json"                # sidecar written by --skip: job ids to skip; applied to still-queued rows at tick time
 EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
 EXTRA_QAT_BITS: dict = {}
@@ -637,6 +638,37 @@ def now():
     return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
+def pause_status(at=None):
+    """Return "paused: <owner> until <until>" while Q/pause.json exists and its `until` (ISO time; naive = UTC) is in the future, else None.
+    A malformed pause file fails OPEN (no pause) so the queue can never be wedged by a bad sidecar."""
+    if not PAUSE.is_file():
+        return None
+    try:
+        d = json.loads(PAUSE.read_text(encoding="utf-8"))
+        until = dt.datetime.fromisoformat(str(d["until"]).replace("Z", "+00:00"))
+        if until.tzinfo is None:
+            until = until.replace(tzinfo=dt.timezone.utc)
+        if until > (at or dt.datetime.now(dt.timezone.utc)):
+            return f"paused: {d.get('owner', 'unknown')} until {d['until']}"
+    except (ValueError, KeyError, TypeError, OSError):
+        return None
+    return None
+
+
+def set_pause(owner: str, until_iso: str, reason: str = "") -> dict:
+    """Atomically write only pause.json (never state.json / lock); safe while a job runs."""
+    dt.datetime.fromisoformat(until_iso.replace("Z", "+00:00"))  # validate
+    rec = {"owner": owner, "until": until_iso, "reason": reason, "set_utc": now()}
+    atomic_write(PAUSE, rec)
+    return rec
+
+
+def clear_pause() -> dict:
+    if PAUSE.is_file():
+        PAUSE.unlink()
+    return {"cleared": True}
+
+
 def tick(dry_run: bool = False) -> int:
     path = Q / "state.json"
     if not path.is_file():
@@ -648,6 +680,9 @@ def tick(dry_run: bool = False) -> int:
             state = inspect_state(path)
         if apply_skips(state):
             atomic_write(path, state)
+        paused = pause_status()
+        if paused:  # owner pause: admit nothing new (fresh or resume); any running worker already holds its own process
+            print(json.dumps({"admitted": False, "paused": paused})); return 0
         by_id = {r["id"]: r for r in state["jobs"]}
         resume = [r for r in state["jobs"] if r["state"] == "running"]
         if len(resume) > 1:
@@ -718,7 +753,15 @@ def main():
                    help="ordered JSON list of job ids (or file) written to priority.json; read at tick time")
     g.add_argument("--skip", metavar="JSON",
                    help="JSON list of job ids (or file) written to skip.json; at tick time still-queued ones become skipped")
+    g.add_argument("--set-pause", nargs=2, metavar=("OWNER", "UNTIL_ISO"),
+                   help="write pause.json: tick admits no new job until the ISO time (e.g. 2026-10-16T20:00:00-07:00)")
+    g.add_argument("--clear-pause", action="store_true")
+    ap.add_argument("--pause-reason", default="")
     a = ap.parse_args()
+    if a.set_pause:
+        print(json.dumps(set_pause(a.set_pause[0], a.set_pause[1], a.pause_reason))); return
+    if a.clear_pause:
+        print(json.dumps(clear_pause())); return
     if a.skip:
         print(json.dumps(set_skip(a.skip))); return
     if a.set_priority:
@@ -741,6 +784,7 @@ def main():
         prio = read_priority()
         print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1))
         print("priority:", json.dumps(prio))
+        print("pause:", pause_status() or "none")
         sk = set(read_skip())
         print("skipped:", json.dumps([j["id"] for j in s["jobs"] if j["state"] == "skipped"]),
               "| pending skip.json ids:", json.dumps(sorted(sk - {j["id"] for j in s["jobs"] if j["state"] == "skipped"})))

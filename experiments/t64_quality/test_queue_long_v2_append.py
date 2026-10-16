@@ -295,3 +295,29 @@ class SftWave(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PauseSidecar(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.td = tempfile.TemporaryDirectory()
+        self.old = q.PAUSE
+        q.PAUSE = Path(self.td.name) / "pause.json"
+
+    def tearDown(self):
+        q.PAUSE = self.old
+        self.td.cleanup()
+
+    def test_pause_future_past_malformed(self):
+        import datetime as dt
+        self.assertIsNone(q.pause_status())
+        fut = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat()
+        q.set_pause("GLM-eval", fut, "eval slot")
+        self.assertTrue(q.pause_status().startswith("paused: GLM-eval until "))
+        q.set_pause("GLM-eval", (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=1)).isoformat())
+        self.assertIsNone(q.pause_status())
+        q.PAUSE.write_text("{not json")
+        self.assertIsNone(q.pause_status())  # fails open
+        q.set_pause("x", fut)
+        self.assertEqual(q.clear_pause(), {"cleared": True})
+        self.assertIsNone(q.pause_status())

@@ -1,0 +1,69 @@
+[
+ {
+  "id": "L231_lead_3p5b_refined_v3",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 4,
+  "train": {
+   "steps": 26700,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Lane M policy-clean base sized to the owner's <=6 h job rule (replaces L230's 5B/7.75 h): L200 arch/recipe (L150 arch, LR 1e-3, warmup 1000, QAT from 85%) on the English-only refined_v3 VIEW (FineMath dropped; 35,378 math/code-markup/non-English train docs removed + 9 locked-eval docs), 26700 steps x 131072 = 3.4997B tokens (~3.64 epochs of the 961.6M kept general tokens), ckpt every 5340. ~5.3 h at 182k tok/s."
+ },
+ {
+  "id": "L231_lead_3p5b_refined_v3_factual_s10680",
+  "factual_eval": {
+   "of": "L231_lead_3p5b_refined_v3",
+   "checkpoint_step": 10680
+  },
+  "description": "factual_likelihood_v1 of L231 ckpt_step_10680.pt"
+ },
+ {
+  "id": "L231_lead_3p5b_refined_v3_factual_s21360",
+  "factual_eval": {
+   "of": "L231_lead_3p5b_refined_v3",
+   "checkpoint_step": 21360
+  },
+  "description": "factual_likelihood_v1 of L231 ckpt_step_21360.pt"
+ },
+ {
+  "id": "L231_lead_3p5b_refined_v3_factual",
+  "factual_eval": {
+   "of": "L231_lead_3p5b_refined_v3"
+  },
+  "description": "factual_likelihood_v1 of L231 final.pt"
+ }
+]
