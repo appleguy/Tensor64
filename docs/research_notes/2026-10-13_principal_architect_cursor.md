@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-16T21:12:12Z ac8c02d — native Colibri selected by owner; both E models available read-only; WRX80 original/candidate qualification live Moshiw8:p1Y, GPU pause until2026-10-17T20:40:49Z; Qwenrestart onlyownerasks; T1–T5scorespending.
+
 - GEMINI_ENGRAM3_DONE 2026-10-16T17:38:00Z 328e88c — physical N64 hardware 100% bit-exact across all 5 prompts (160/160 tokens); root-caused NUMERIC_MISMATCH to stale expected fixture division vs reciprocal multiplication; host regression test added and passing; ROM candidate build_v3 built (c396abe)
 
 - SOL5_DONE 2026-10-16T16:30:47Z afdf02259cca07b8a1037ab36bc22f8d6abbaf9e — default439.814810 ms/token,120.661903 body/121.865833 head MMAC/s; durable library promoted with native byte parity and wide4096 gate. Final optional RSP activation fusion638.806562 ms/token,121.082495 body/121.769100 head,6,897,040 B; integer BFP24 staging, one fence, down GEMV consumes codes directly. All7 required captures strictly reverified,43 focused tests and six library groups pass; console idle/AUX rebooted, lock free. Streaming evidence reused; no SOL5 GPU/queue changes. See SOL5 completion audit.
