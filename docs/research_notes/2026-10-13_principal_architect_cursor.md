@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-16T22:07:30Z 9f1bef0 — owner lets Mac Flash continue; global restart hold blocks new managed Mac loads; live stream fleetw8:p2B, estimated1.11texttok/s/25,758tokens (native rate pending); WRX80 Flash T3 live, no completed score; SSH disconnect survival unresolved before reboot.
+
 - GLM_EVAL_PROGRESS 2026-10-16T21:31:57Z 2298881 — Flash native parity/phase/seed qualified; UTF8fixed first-pass resumedMoshiw8:p26;230GBtotal/190GBexpertbudget and15.06GiBhotGPUtier; Eread-only,full32K+4Kreserves; T1–T5scorespending.
 
 - GLM_EVAL_PROGRESS 2026-10-16T21:12:12Z ac8c02d — native Colibri selected by owner; both E models available read-only; WRX80 original/candidate qualification live Moshiw8:p1Y, GPU pause until2026-10-17T20:40:49Z; Qwenrestart onlyownerasks; T1–T5scorespending.
