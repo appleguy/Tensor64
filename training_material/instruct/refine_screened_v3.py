@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE.parents[1] / "experiments" / "t64_quality"))
 sys.path.insert(0, str(HERE))
 import policy_screen_pretrain_v1 as P  # noqa: E402
 from filter_english_sft import digest_file  # noqa: E402
+import refusal_filter as RF  # noqa: E402
 
 EXTRA = re.compile(r"(?i)\b(topolog\w*|compactness|compact set|manifold|homomorph\w*|isomorph\w*|eigen\w*|vector space|matrix|matrices|theorem|lemma|corollary|"
                    r"polynomial|derivative|integral|differential equation|logarithm\w*|trigonometr\w*|permutation|combinatori\w*|cardinality|subset|"
@@ -28,6 +29,7 @@ def reasons(messages):
     r = ["policy_screen:" + x for x in P.reasons(P.features(t))]
     if len(EXTRA.findall(t)) >= 2:
         r.append("extra_math_vocabulary>=2")
+    r += ["refusal_filter_current:" + x for x in RF.dialogue_reasons(messages)]  # patterns added after the v2 screen (e.g. 'Assume the personality of')
     return r
 
 
