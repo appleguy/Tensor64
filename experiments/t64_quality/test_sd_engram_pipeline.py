@@ -48,6 +48,8 @@ from codesign.tools.build_sd_engram_bank import (
     unpack_entry_128,
     pack_sector_512,
     unpack_sector_512,
+    build_mbr_sector,
+    validate_mbr_sector,
     EngramBankBuilder,
 )
 
@@ -356,6 +358,47 @@ class TestSDEngramPipeline(unittest.TestCase):
         retrieval_overhead_fraction = SD_RETRIEVAL_LATENCY_US / token_step_budget_us
 
         self.assertLess(retrieval_overhead_fraction, 0.001, "SDIO overhead must be < 0.1% of step budget")
+
+    # -------------------------------------------------------------
+    # 6. MBR Partition Table & Raw Disk Image Tests
+    # -------------------------------------------------------------
+    def test_09_mbr_partition_table_and_raw_image(self):
+        """Verify MBR partition table synthesis and sd_probe_geometry.h compliance."""
+        start_lba = 2048
+        total_sectors = 1048576  # 512 MB
+
+        mbr = build_mbr_sector(start_lba, total_sectors)
+        self.assertEqual(len(mbr), 512)
+        self.assertEqual(mbr[510], 0x55)
+        self.assertEqual(mbr[511], 0xAA)
+
+        # Validate geometry parser compliance
+        geo = validate_mbr_sector(mbr, start_lba, start_lba + total_sectors - 1)
+        self.assertTrue(geo["valid"])
+        self.assertEqual(geo["layout"], 1)  # MBR
+        self.assertEqual(geo["partition_type"], 0x0C)  # FAT32 LBA
+        self.assertEqual(geo["partition_first_lba"], 2048)
+        self.assertEqual(geo["declared_sectors"], total_sectors)
+
+        # Test small synthetic disk image generation
+        with tempfile.TemporaryDirectory() as tmpdir:
+            img_path = Path(tmpdir) / "test_bank.img"
+            builder = EngramBankBuilder(
+                size_mb=1,
+                start_lba=2048,
+                entry_size=ENTRY_SIZE_128,
+                d_engram=64,
+                write_mbr=True,
+            )
+            meta = builder.generate_synthetic_bank(img_path, num_populated=500)
+            self.assertTrue(img_path.exists())
+            self.assertGreater(img_path.stat().st_size, 1024 * 1024)
+
+            # Check that LBA 0 has valid MBR
+            with open(img_path, "rb") as f:
+                first_sector = f.read(512)
+            parsed_geo = validate_mbr_sector(first_sector, 2048, 2048 + 2048 - 1)
+            self.assertEqual(parsed_geo["partition_first_lba"], 2048)
 
 
 if __name__ == "__main__":

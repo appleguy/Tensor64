@@ -90,6 +90,57 @@ FLAG_ORDER3 = 0x0004
 FLAG_FROZEN = 0x0008
 
 
+def build_mbr_sector(partition_start_lba: int = 2048, partition_sector_count: int = 1048576) -> bytes:
+    """Build a standard MBR sector (LBA 0) with a single FAT32 LBA partition."""
+    mbr = bytearray(SECTOR_SIZE)
+    # Partition entry 1 at offset 446 (0x1BE)
+    p_offset = 446
+    mbr[p_offset] = 0x80  # Bootable
+    mbr[p_offset + 1] = 0x20  # CHS start
+    mbr[p_offset + 2] = 0x21
+    mbr[p_offset + 3] = 0x00
+    mbr[p_offset + 4] = 0x0C  # Partition Type: FAT32 LBA
+    mbr[p_offset + 5] = 0xFE  # CHS end
+    mbr[p_offset + 6] = 0xFF
+    mbr[p_offset + 7] = 0xFF
+    # LBA Start (little endian 32-bit)
+    struct.pack_into("<I", mbr, p_offset + 8, partition_start_lba)
+    # LBA Length (little endian 32-bit)
+    struct.pack_into("<I", mbr, p_offset + 12, partition_sector_count)
+    # Boot signature at 510..511
+    mbr[510] = 0x55
+    mbr[511] = 0xAA
+    return bytes(mbr)
+
+
+def validate_mbr_sector(sector: bytes, first_requested: int, last_requested: int) -> Dict[str, Any]:
+    """Validate MBR sector according to sd_probe_geometry.h rules."""
+    if len(sector) != SECTOR_SIZE:
+        raise ValueError(f"Invalid sector size {len(sector)}")
+    if sector[510] != 0x55 or sector[511] != 0xAA:
+        raise ValueError("Invalid MBR boot signature (missing 0x55 0xAA)")
+
+    for i in range(4):
+        p_offset = 446 + 16 * i
+        p_type = sector[p_offset + 4]
+        if p_type in (0x06, 0x07, 0x0B, 0x0C, 0x0E):
+            start = struct.unpack_from("<I", sector, p_offset + 8)[0]
+            length = struct.unpack_from("<I", sector, p_offset + 12)[0]
+            if start and length:
+                end = start + length - 1
+                if start <= first_requested and end >= last_requested:
+                    return {
+                        "layout": 1,
+                        "partition_index": i,
+                        "partition_type": p_type,
+                        "partition_first_lba": start,
+                        "partition_last_lba": end,
+                        "declared_sectors": length,
+                        "valid": True,
+                    }
+    raise ValueError("No matching valid FAT/MBR partition found spanning requested range")
+
+
 def float_to_fp16_bytes(val: float) -> bytes:
     """Pack Python float to 2-byte IEEE 754 half-precision float (big-endian)."""
     return np.float16(val).tobytes()
@@ -322,6 +373,7 @@ class EngramBankBuilder:
         entry_size: int = ENTRY_SIZE_128,
         d_engram: int = 64,
         seed: int = DEFAULT_HASH_SEED,
+        write_mbr: bool = False,
     ):
         self.size_mb = size_mb
         self.total_bytes = size_mb * 1024 * 1024
@@ -330,6 +382,7 @@ class EngramBankBuilder:
         self.entry_size = entry_size
         self.d_engram = d_engram
         self.seed = seed
+        self.write_mbr = write_mbr
 
         if entry_size not in (ENTRY_SIZE_128, ENTRY_SIZE_512):
             raise ValueError(f"Unsupported entry_size {entry_size}, must be 128 or 512")
@@ -390,6 +443,17 @@ class EngramBankBuilder:
         hasher = hashlib.sha256()
 
         with open(out_file, "wb") as f:
+            # Prepend MBR if requested
+            if self.write_mbr and self.start_lba > 0:
+                print(f"[*] Writing MBR sector (LBA 0) with partition starting at LBA {self.start_lba}...")
+                mbr = build_mbr_sector(self.start_lba, self.total_sectors)
+                f.write(mbr)
+                hasher.update(mbr)
+                pad_sectors = self.start_lba - 1
+                if pad_sectors > 0:
+                    pad_bytes = bytearray(pad_sectors * SECTOR_SIZE)
+                    f.write(pad_bytes)
+                    hasher.update(pad_bytes)
             for chunk_start in range(0, self.total_sectors, chunk_sectors):
                 chunk_len = min(chunk_sectors, self.total_sectors - chunk_start)
                 buffer = bytearray(chunk_len * SECTOR_SIZE)
@@ -585,6 +649,7 @@ def main():
     parser.add_argument("--start-lba", type=int, default=DEFAULT_START_LBA, help=f"Starting LBA offset (default: {DEFAULT_START_LBA})")
     parser.add_argument("--entry-size", type=int, default=ENTRY_SIZE_128, choices=[128, 512], help="Entry size in bytes (128 or 512, default: 128)")
     parser.add_argument("--d-engram", type=int, default=64, help="Engram vector dimension (default: 64)")
+    parser.add_argument("--mbr", action="store_true", help="Prepend standard MBR partition table at LBA 0")
     parser.add_argument("--synthetic", action="store_true", help="Generate synthetic factual bank")
     parser.add_argument("--inspect-lba", type=int, help="Inspect specific LBA sector")
     parser.add_argument("--verify", action="store_true", help="Verify bank image against metadata")
@@ -606,11 +671,13 @@ def main():
     if args.synthetic:
         if not args.output:
             parser.error("--output is required to generate synthetic bank")
+        write_mbr = args.mbr or (args.output.suffix.lower() == ".img" and args.start_lba > 0)
         builder = EngramBankBuilder(
             size_mb=args.size_mb,
             start_lba=args.start_lba,
             entry_size=args.entry_size,
             d_engram=args.d_engram,
+            write_mbr=write_mbr,
         )
         builder.generate_synthetic_bank(args.output)
         return

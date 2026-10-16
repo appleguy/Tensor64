@@ -173,7 +173,7 @@ entry_index_in_sector = slot_index % entries_per_sector
 
 ## 5. Verification Test Suite Summary
 
-The test harness [`experiments/t64_quality/test_sd_engram_pipeline.py`](../../experiments/t64_quality/test_sd_engram_pipeline.py) compiles the C driver natively and runs exhaustive verification across 8 test suites:
+The test harness [`experiments/t64_quality/test_sd_engram_pipeline.py`](../../experiments/t64_quality/test_sd_engram_pipeline.py) compiles the C driver natively and runs exhaustive verification across 9 test suites:
 
 | Test ID | Suite Name | Description | Result |
 |---|---|---|---|
@@ -185,6 +185,7 @@ The test harness [`experiments/t64_quality/test_sd_engram_pipeline.py`](../../ex
 | `test_06` | `pack_unpack_roundtrip_512` | Serialization and deserialization round-trip (512-byte layout) | **PASS** |
 | `test_07` | `memory_arbiter_rx_fifo_contention_model` | Cycle-accurate simulation of 8 KiB SD RX FIFO & 327 µs stall limit | **PASS** |
 | `test_08` | `zero_wait_pipeline_schedule` | Verification that 455 µs SDIO latency is 100% hidden behind compute | **PASS** |
+| `test_09` | `mbr_partition_table_and_raw_image` | MBR partition table synthesis (LBA 2048) and `sd_probe_geometry.h` parser compliance | **PASS** |
 
 ---
 
