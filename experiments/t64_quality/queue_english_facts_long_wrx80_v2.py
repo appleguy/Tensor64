@@ -459,8 +459,10 @@ def apply_skips(state: dict) -> bool:
         for r in state["jobs"]:
             if r["state"] != "queued":
                 continue
+            # an SFT row depends on its BASE job; its chain dependency (previous appended row) is only an ordering hint
+            deps = [SFT_JOBS[r["id"]]["base"]] if r["id"] in SFT_JOBS else r.get("dependencies", [])
             dep_skipped = (r["kind"] == "eval" or r["id"] in SFT_JOBS) and \
-                any(by_id[d]["state"] == "skipped" for d in r.get("dependencies", []) if d in by_id)
+                any(by_id[d]["state"] == "skipped" for d in deps if d in by_id)
             if r["id"] in ids or dep_skipped:
                 r["state"] = "skipped"
                 r["skip_reason"] = "listed in skip.json" if r["id"] in ids else "dependency skipped"
