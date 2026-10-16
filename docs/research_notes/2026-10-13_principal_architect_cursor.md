@@ -53,6 +53,13 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - Complete activation fusion on RSP microcode (remove FP32 RDRAM intermediate between SwiGLU and quantizer).
 
 
+## 04:00 coordinator start brief (written 2026-10-15 22:35 local)
+1. **WRX80 unreachable from Mac at 22:32 ("No route to host").** First: check host/network; then queue `--status` (expected L200 done/running → L210b). If stalled, run `--tick` manually and read the blocker. Do not restart services blindly.
+2. Integrate pending results: GEMINI_ENGRAM2_DONE (6aed37e, 433.4 ms/token with Engram — verify physical evidence + bit-exact parity, and what baseline it built on); SOL5 checkpoints (best exact 441.77 ms/token scheduled GEMV; not yet SOL5_DONE; check whether a full-context 128-position measurement exists).
+3. Review other agents' new Tensor64 work since 14:00 (instruction-SFT sources/compile c7f0a0e/5ff9d6c, IFEval notes 0c6fcd9/a4d4286, SC64 unified lock + crash auto-reboot a14a619, microSD Engram bank pipeline fbd3f18/2a65fa0): check for overlap with L90b/SFT v5 plans and the console protocol.
+4. When L200 (and later L210b) finish: read 48×128 generations first, then the per-1B factual-likelihood curve; decide SFT base (L200 vs L210b) and queue SFT; then N64 port with Engram.
+5. Open: Qwen 125B characterization stopped before the needle test (raw: /tmp/qb, T:\z-scratch\qwen125b_cpu_bench_20261014); resume or close out its PENDING playbook row. Re-create hourly auto-continue only if budget allows.
+
 ## State
 
 - SOL5_CHECKPOINT 2026-10-15T19:01:55Z successor to d112a96; console idle/AUX rebooted, no staged ROM. Exact scheduled GEMV: 441.771 ms/token, 119.674 body / 120.737 head MMAC/s; wide gate passes. Complete activation candidate accepted at 636.118 ms/token; standalone quantization at 574.394. CPU element preparation/reconstruction/quantization loops moved to RSP; FP32 RDRAM staging and fences remain. Inline DMA-wait GEMV build ready but unmeasured; 120 body MMAC/s target, default promotion and dataflow fusion tuning remain. No SOL5_DONE. Resume the Current cursor in `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md`.
