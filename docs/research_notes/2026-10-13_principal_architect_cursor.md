@@ -89,6 +89,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - GEMINI_ENGRAM_DONE 2026-10-14T21:43:28Z a12d70a
 - SOL4_DONE 2026-10-14T23:40:41Z a985ca1084f970ac741bbfe09764a2e5a10fc044 451.68 ms/token
 - SOL3_DONE 2026-10-14T23:43:46Z 1a7526b53a3923a17b7c0180ac42d664b198daf9
+- GLM_EVAL_PROGRESS 2026-10-16T16:43:12Z 96acfbc — eval report/explicit131K+32Kthinking+4Kfinal staged; T1expanded62497tokens at pinned9cccb784;C11.4GB/T17.6GB insufficient forGGUFs;Qwenstoprestoreauthorized butnotstopped;trainingpreserved.
 
 ## On resume
 1. SOL_DONE: integrated. SOL2_DONE: integrated (thinking_v2). SOL3_DONE and SOL4_DONE: integrated 2026-10-15. GEMINI_ENGRAM_DONE: merged a12d70a; integrated in latency model.
