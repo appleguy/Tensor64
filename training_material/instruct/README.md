@@ -43,3 +43,24 @@ Existing **8.20 GB** pinned corpus includes SmolTalk (Apache-2.0) and UltraChat 
 ## Immediate coordinator message
 
 On principal coordinator resumption, read this document before queuing new training. Do not enqueue superseded reasoning pilot or use unscreened data in any new research training. Do not change active L-series job state mid-run. Block future noncompliant admissions, then prioritize already-trained L200/L210b clean English SFT in serial order once filters and heldout gates pass. Avoid new schedulers/daemons. For N64 quality, evaluate character, helpfulness and recall, not math/code ability.
+
+## Owner rule 2026-10-16: no refusal / safety-behaviour dialogues (applies to every newly admitted SFT set)
+
+Drop the WHOLE dialogue if any assistant turn refuses, deflects or moralises, or if the dialogue exists to elicit refusals / red-team:
+"I can't/cannot/won't help with ...", "I'm sorry, but ...", "I must decline", "As an AI (language model) ...", AI-limitation disclaimers
+("I don't have personal opinions", "I can't browse"), policy/guideline mentions, unsolicited safety warnings and disclaimer boilerplate
+("it is important to note/remember/be aware ...", "not a substitute for professional advice"), "consult a professional" boilerplate,
+crisis-line/emergency redirects, "I'd rather not", deflect/redirect phrases, assistant identity/vendor claims, role-play persona
+instructions, and user-side jailbreak / harmful-request / refusal-elicitation / "who made you" prompts.
+Genuine factual uncertainty ("I'm not sure", "I don't know", "it is unclear") is deliberately NOT matched (the eval has an uncertainty category).
+Implementation: `refusal_filter.py` (named patterns -> countable drop reasons; extends the REFUSAL_PATTERNS of
+`experiments/t64_quality/filter_existing_assistant_sft.py`), applied by `screen_existing_sft_v1.py` to SmolTalk, UltraChat and the
+previously accepted `clean_v4_strict` rows. Counts by pattern, 30-kept / 30-dropped manual spot checks and false-positive findings are in
+the Lane M note `docs/research_notes/2026-10-16_lane_m_models_quality.md`.
+
+## Existing-download expansion (Lane M, 2026-10-16)
+`screen_existing_sft_v1.py` screens the EXISTING SmolTalk shard 0 (115,057 dialogues) and UltraChat shard 0 (69,289) without re-downloading:
+structure -> code/math subsource exclusion (self-oss-instruct) -> system turns -> length (<= 9000 chars, <= 8 turns) -> refusal rule above ->
+`filter_english_sft.filter_text` (English-only ASCII, code, math, PII, per-turn lingua) -> contamination vs the 48 locked prompts and the
+700 factual-likelihood items (exact normalised phrase + 8-gram) and the external SmolTalk test first-prompt SHA lock -> exact + normalised-first-prompt dedup.
+Verify with `verify_clean_sft.py` (also rescans refusal rules), then `compile_clean_sft.py`.

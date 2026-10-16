@@ -54,6 +54,8 @@ def compile_approved_sample(candidate_dir:Path, qa:Path, tokenizer:Path, out:Pat
   "admission_rule":POLICY,
   "source_data_filter_manifest_sha256":sha_file(filtered_path),
   "independent_qa_receipt_sha256":sha_file(qa),
+  "refusal_safety_persona_screen":bool(filtered.get("refusal_rule_version")),
+  "locked_eval_and_factual_items_screened":bool(filtered.get("screen_script_sha256")),
   "owner_approval_for_gpu_training":False,
   "raw_source_rights_unreviewed":True,
   "locked_eval_semantic_overlap_verified":False,

@@ -13,6 +13,10 @@ from pathlib import Path
 
 from lingua import Language, LanguageDetectorBuilder
 try:
+ from . import refusal_filter as RF
+except ImportError:
+ import refusal_filter as RF
+try:
  from .filter_english_sft import RULE_VERSION,filter_text,digest_file,messages_from_standard
 except ImportError:
  from filter_english_sft import RULE_VERSION,filter_text,digest_file,messages_from_standard
@@ -46,6 +50,10 @@ def verify(directory:Path, sample_limit:int=0):
     if other!=split:raise ValueError("source group split leakage")
     messages=messages_from_standard(r)
     if not messages:raise ValueError("malformed messages")
+    if meta.get("refusal_rule_version"):  # owner rule 2026-10-16: rescan EVERY accepted dialogue for refusal/safety/persona patterns
+     if meta["refusal_rule_version"]!=RF.RULE_VERSION:raise ValueError("refusal rule version mismatch")
+     rr=RF.dialogue_reasons(messages)
+     if rr:raise ValueError(f"refusal/safety pattern {rr[0]} {split} row {i}")
     combined="\n\n".join(x["content"] for x in messages)
     fail=filter_text(combined,D)
     if fail:raise ValueError(f"forbidden {fail} {split} row {i}")
@@ -60,6 +68,7 @@ def verify(directory:Path, sample_limit:int=0):
          "filter_report_sha256":digest_file(manifest_path),
          "samples_checked":sum(seen.values()),"sample_limit":sample_limit,
          "independent_content_rescan_passed":True,
+         "refusal_rescan_passed":bool(meta.get("refusal_rule_version")),
          "all_accepted_rows_scanned":sample_limit==0,
          "raw_source_rights_unreviewed":True,
          "semantic_near_duplicate_exclusion_unverified":True,
