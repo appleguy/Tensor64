@@ -1,0 +1,128 @@
+[
+ {
+  "id": "L91_s1a_on_L200",
+  "sft": {
+   "base": "L200_lead_5b",
+   "steps": 800,
+   "data_dir": "data_sft_english_screened_s1a",
+   "data_manifest_sha256": "657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+  },
+  "description": "Lane M matched SFT (corpus S1a = policy+refusal-screened SmolTalk subset, 22,838 dialogues / 19.76M tokens; c96 = same prompts, assistant turns cut at <=96 tokens, 14,163 dialogues / 3.35M tokens) | arm L91_s1a_on_L200: base L200_lead_5b, 800 steps x 131072 positions, corpus data_sft_english_screened_s1a:657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+ },
+ {
+  "id": "L91_s1a_on_L200_eval_sampled",
+  "eval_variant": {
+   "of": "L91_s1a_on_L200",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L91_s1a_on_L200 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L91s_s1a_200_on_L200",
+  "sft": {
+   "base": "L200_lead_5b",
+   "steps": 200,
+   "data_dir": "data_sft_english_screened_s1a",
+   "data_manifest_sha256": "657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+  },
+  "description": "Lane M matched SFT (corpus S1a = policy+refusal-screened SmolTalk subset, 22,838 dialogues / 19.76M tokens; c96 = same prompts, assistant turns cut at <=96 tokens, 14,163 dialogues / 3.35M tokens) | 200-step matched pair (c96 has 5.9x fewer tokens) | arm L91s_s1a_200_on_L200: base L200_lead_5b, 200 steps x 131072 positions, corpus data_sft_english_screened_s1a:657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+ },
+ {
+  "id": "L91s_s1a_200_on_L200_eval_sampled",
+  "eval_variant": {
+   "of": "L91s_s1a_200_on_L200",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L91s_s1a_200_on_L200 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L92_s1ac96_200_on_L200",
+  "sft": {
+   "base": "L200_lead_5b",
+   "steps": 200,
+   "data_dir": "data_sft_english_screened_s1a_c96",
+   "data_manifest_sha256": "17fc6288377b59204d47050dfb1c6cf1847d1267e9f0716377dc2884df39dbe5"
+  },
+  "description": "Lane M matched SFT (corpus S1a = policy+refusal-screened SmolTalk subset, 22,838 dialogues / 19.76M tokens; c96 = same prompts, assistant turns cut at <=96 tokens, 14,163 dialogues / 3.35M tokens) | 200-step matched pair (c96 has 5.9x fewer tokens) | arm L92_s1ac96_200_on_L200: base L200_lead_5b, 200 steps x 131072 positions, corpus data_sft_english_screened_s1a_c96:17fc6288377b59204d47050dfb1c6cf1847d1267e9f0716377dc2884df39dbe5"
+ },
+ {
+  "id": "L92_s1ac96_200_on_L200_eval_sampled",
+  "eval_variant": {
+   "of": "L92_s1ac96_200_on_L200",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L92_s1ac96_200_on_L200 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L92l_s1ac96_800_on_L200",
+  "sft": {
+   "base": "L200_lead_5b",
+   "steps": 800,
+   "data_dir": "data_sft_english_screened_s1a_c96",
+   "data_manifest_sha256": "17fc6288377b59204d47050dfb1c6cf1847d1267e9f0716377dc2884df39dbe5"
+  },
+  "description": "Lane M matched SFT (corpus S1a = policy+refusal-screened SmolTalk subset, 22,838 dialogues / 19.76M tokens; c96 = same prompts, assistant turns cut at <=96 tokens, 14,163 dialogues / 3.35M tokens) | 800 steps = ~31 epochs of c96: overfit probe | arm L92l_s1ac96_800_on_L200: base L200_lead_5b, 800 steps x 131072 positions, corpus data_sft_english_screened_s1a_c96:17fc6288377b59204d47050dfb1c6cf1847d1267e9f0716377dc2884df39dbe5"
+ },
+ {
+  "id": "L92l_s1ac96_800_on_L200_eval_sampled",
+  "eval_variant": {
+   "of": "L92l_s1ac96_800_on_L200",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L92l_s1ac96_800_on_L200 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L91e_s1a_on_L220",
+  "sft": {
+   "base": "L220_refined_v3_1b_matched_L150",
+   "steps": 800,
+   "data_dir": "data_sft_english_screened_s1a",
+   "data_manifest_sha256": "657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+  },
+  "description": "Lane M matched SFT (corpus S1a = policy+refusal-screened SmolTalk subset, 22,838 dialogues / 19.76M tokens; c96 = same prompts, assistant turns cut at <=96 tokens, 14,163 dialogues / 3.35M tokens) | arm L91e_s1a_on_L220: base L220_refined_v3_1b_matched_L150, 800 steps x 131072 positions, corpus data_sft_english_screened_s1a:657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+ },
+ {
+  "id": "L91e_s1a_on_L220_eval_sampled",
+  "eval_variant": {
+   "of": "L91e_s1a_on_L220",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L91e_s1a_on_L220 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L91se_s1a_200_on_L220",
+  "sft": {
+   "base": "L220_refined_v3_1b_matched_L150",
+   "steps": 200,
+   "data_dir": "data_sft_english_screened_s1a",
+   "data_manifest_sha256": "657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+  },
+  "description": "Lane M matched SFT (corpus S1a = policy+refusal-screened SmolTalk subset, 22,838 dialogues / 19.76M tokens; c96 = same prompts, assistant turns cut at <=96 tokens, 14,163 dialogues / 3.35M tokens) | 200-step matched pair | arm L91se_s1a_200_on_L220: base L220_refined_v3_1b_matched_L150, 200 steps x 131072 positions, corpus data_sft_english_screened_s1a:657052d0419ccd71c7f1a9508486b7da67e1cb5faa8b83a98479baabeac7862e"
+ },
+ {
+  "id": "L91se_s1a_200_on_L220_eval_sampled",
+  "eval_variant": {
+   "of": "L91se_s1a_200_on_L220",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L91se_s1a_200_on_L220 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L92e_s1ac96_200_on_L220",
+  "sft": {
+   "base": "L220_refined_v3_1b_matched_L150",
+   "steps": 200,
+   "data_dir": "data_sft_english_screened_s1a_c96",
+   "data_manifest_sha256": "17fc6288377b59204d47050dfb1c6cf1847d1267e9f0716377dc2884df39dbe5"
+  },
+  "description": "Lane M matched SFT (corpus S1a = policy+refusal-screened SmolTalk subset, 22,838 dialogues / 19.76M tokens; c96 = same prompts, assistant turns cut at <=96 tokens, 14,163 dialogues / 3.35M tokens) | 200-step matched pair | arm L92e_s1ac96_200_on_L220: base L220_refined_v3_1b_matched_L150, 200 steps x 131072 positions, corpus data_sft_english_screened_s1a_c96:17fc6288377b59204d47050dfb1c6cf1847d1267e9f0716377dc2884df39dbe5"
+ },
+ {
+  "id": "L92e_s1ac96_200_on_L220_eval_sampled",
+  "eval_variant": {
+   "of": "L92e_s1ac96_200_on_L220",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L92e_s1ac96_200_on_L220 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ }
+]
