@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GEMINI_ENGRAM3_DONE 2026-10-16T17:38:00Z 328e88c — physical N64 hardware 100% bit-exact across all 5 prompts (160/160 tokens); root-caused NUMERIC_MISMATCH to stale expected fixture division vs reciprocal multiplication; host regression test added and passing; ROM candidate build_v3 built (c396abe)
+
 - SOL5_DONE 2026-10-16T16:30:47Z afdf02259cca07b8a1037ab36bc22f8d6abbaf9e — default439.814810 ms/token,120.661903 body/121.865833 head MMAC/s; durable library promoted with native byte parity and wide4096 gate. Final optional RSP activation fusion638.806562 ms/token,121.082495 body/121.769100 head,6,897,040 B; integer BFP24 staging, one fence, down GEMV consumes codes directly. All7 required captures strictly reverified,43 focused tests and six library groups pass; console idle/AUX rebooted, lock free. Streaming evidence reused; no SOL5 GPU/queue changes. See SOL5 completion audit.
 
 - SOL5_PROGRESS 2026-10-16T16:13:07Z — inline-wait GEMV physically accepted at 439.814810 ms/token, 120.661903 body / 121.865833 head MMAC/s; matching 4096-column wide gate passes. Durable library promoted with native text/data byte parity and six host groups. One-fence integer BFP24 SwiGLU/quant candidate native/host accepted, physical capture active. Reuse streaming evidence. No SOL5_DONE yet; see SOL5 Current cursor.
