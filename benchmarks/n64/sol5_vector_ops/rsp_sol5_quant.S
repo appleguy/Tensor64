@@ -22,7 +22,10 @@ Q_TBUF: .space 128
 Q_CBUF: .space 128
 Q_SBUF: .space 256
 Q_MBUF: .space 8
-Q_PARAMS: .space 16
+Q_PARAMS: .space 32
+#ifdef SOL5_QUANT_BFP_INPUT
+Q_EBUF: .space 64
+#endif
 .text
 /* RNE(mantissa / 2^shift), preserving the IEEE sign bit in `bits`. */
 .macro RNE_SIGNED bits, shift, result
@@ -76,16 +79,35 @@ Sol5Quant_Run:
  sw a0, 0(t0)
  sw zero, 4(t0)
  sw zero, 8(t0)
+#ifdef SOL5_QUANT_BFP_INPUT
+ /* Producer status is consumed on RSP before publishing codes or sums. */
+ lw s0, CMD_ADDR(20,32)
+ li s4, %lo(Q_EBUF)
+ li t0, 7
+ move t1, zero
+ jal DMAIn
+ nop
+ li t0, %lo(Q_EBUF)
+ lw t1, 0(t0)
+ bnez t1, NQ_Invalid
+ nop
+#endif
  li k0, 0x322bcc77             # binary32 1e-8 floor
  srl a3, s5, 6
 Q_Analyze_Block:
  move s0, t8
+#ifdef SOL5_QUANT_BFP_INPUT
+ jal Q_Load_Bfp
+ nop
+ addiu t8, t8, 320
+#else
  li s4, NQ_XBUF
  li t0, 255
  move t1, zero
  jal DMAIn
  nop
  addiu t8, t8, 256
+#endif
  li s0, NQ_XBUF
  li a2, 64
 Q_Analyze_Lane:
@@ -198,14 +220,23 @@ NQ_Encode:
 NQ_Encode_Group:
  li t0, Q_PARAM
  lw s0, 0(t0)
+#ifdef SOL5_QUANT_BFP_INPUT
+ jal Q_Load_Bfp
+ nop
+#else
  li s4, NQ_XBUF
  li t0, 255
  move t1, zero
  jal DMAIn
  nop
+#endif
  li t0, Q_PARAM
  lw t1, 0(t0)
+#ifdef SOL5_QUANT_BFP_INPUT
+ addiu t1, t1, 320
+#else
  addiu t1, t1, 256
+#endif
  sw t1, 0(t0)
  lw t1, 4(t0)
  sll t2, t1, 2
@@ -420,6 +451,69 @@ Q_Floor_Store:
  nop
  b Q_Group_Sum_Ready
  nop
+
+#ifdef SOL5_QUANT_BFP_INPUT
+/* Pack the normalized integer BFP24 as binary32 in DMEM only, preserving the existing Q24 numerical contract.
+ * Clobbers the same scratch registers as DMAIn, plus s1/s4/k1; callers set
+ * their lane pointers afterwards. t8/t9 and the nested return are saved. */
+Q_Load_Bfp:
+ li t0, Q_PARAM
+ sw ra, 16(t0)
+ sw t8, 20(t0)
+ sw t9, 24(t0)
+ sw s0, 12(t0)
+ li s4, NQ_XBUF
+ li t0, 255
+ move t1, zero
+ jal DMAIn
+ nop
+ li t0, Q_PARAM
+ lw s0, 12(t0)
+ addiu s0, s0, 256
+ li s4, %lo(Q_EBUF)
+ li t0, 63
+ move t1, zero
+ jal DMAIn
+ nop
+ li s0, NQ_XBUF
+ li s1, %lo(Q_EBUF)
+ li k1, 64
+Q_Bfp_Restore:
+ lw t0, 0(s0)
+ lb t9, 0(s1)
+ bgez t0, Q_Bfp_Magnitude
+ move t3, t0
+ subu t3, zero, t0
+Q_Bfp_Magnitude:
+ beqz t3, Q_Bfp_Zero
+ nop
+ move v0, t3
+ addiu t8, t9, 127
+ sll t8, t8, 23
+ li t4, 0x7fffff
+ and v0, v0, t4
+ or v0, v0, t8
+ li t4, 0x80000000
+ and t0, t0, t4
+ or v0, v0, t0
+ b Q_Bfp_Store
+ nop
+Q_Bfp_Zero:
+ move v0, zero
+Q_Bfp_Store:
+ sw v0, 0(s0)
+ addiu s0, s0, 4
+ addiu s1, s1, 1
+ addiu k1, k1, -1
+ bnez k1, Q_Bfp_Restore
+ nop
+ li t0, Q_PARAM
+ lw ra, 16(t0)
+ lw t8, 20(t0)
+ lw t9, 24(t0)
+ jr ra
+ nop
+#endif
 
 NQ_Invalid:
     # Validation precedes all result writes; report a stable invalid status.

@@ -516,6 +516,22 @@ SGD_Restore_Round:
  addiu t8, t8, 1
 SGD_Restore_Normalized:
  addu t8, t8, t9
+#ifdef SOL5_SWIGLU_BFP_OUTPUT
+ /* RNE-normalized integer BFP24: signed significand, unbiased exponent.
+  * Normalize once here; both quantizer passes reuse these integer values. */
+ bgez t0, SGD_Bfp_Signed
+ nop
+ subu v0, zero, v0
+SGD_Bfp_Signed:
+ li t4, SG_OUTE
+ li t5, SG_OUTQ
+ subu t5, s0, t5
+ srl t5, t5, 2
+ addu t4, t4, t5
+ sb t8, 0(t4)
+ b SGD_Restore_Store
+ nop
+#else
  addiu t8, t8, 127
  sll t8, t8, 23
  li t4, 0x7fffff
@@ -526,7 +542,16 @@ SGD_Restore_Normalized:
  or v0, v0, t0
  b SGD_Restore_Store
  nop
+#endif
 SGD_Restore_Zero:
+#ifdef SOL5_SWIGLU_BFP_OUTPUT
+ li t4, SG_OUTE
+ li t5, SG_OUTQ
+ subu t5, s0, t5
+ srl t5, t5, 2
+ addu t4, t4, t5
+ sb zero, 0(t4)
+#endif
  move v0, zero
 SGD_Restore_Store:
  sw v0, 0(s0)
@@ -542,9 +567,23 @@ SGD_Restore_Store:
  move t1, zero
  jal DMAOut
  nop
+#ifdef SOL5_SWIGLU_BFP_OUTPUT
+ li t0, SG_P
+ lw s0, 8(t0)
+ addiu s0, s0, 256
+ li s4, SG_OUTE
+ li t0, 63
+ move t1, zero
+ jal DMAOut
+ nop
+#endif
  li t0, SG_P
  lw t1, 8(t0)
+#ifdef SOL5_SWIGLU_BFP_OUTPUT
+ addiu t1, t1, 320
+#else
  addiu t1, t1, 256
+#endif
  sw t1, 8(t0)
  b SG_Block
  nop

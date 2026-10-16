@@ -114,6 +114,19 @@ def fixed_quant_core(src):
     if src.count(old)!=1:raise ValueError('standalone quant call boundary')
     return src.replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "quant_adapter.h"',1).replace(old,'    return sol5_quant_adapter(x,cols,q);')
 
+def fused_swiglu_quant_core(src):
+    # Only the down projection consumes the SwiGLU vector in this pinned core.
+    old='''            TICK(s, S_ACT, {
+                ok=sol5_swiglu_adapter(s->gate,s->up,E_F,s->ff);
+            });
+            if(!ok)return -1;
+            if (!linear(s, be, &W[M_WD], s->ff, s->down)) return -1;'''
+    new='''            TICK(s, S_ACT, ok=sol5_fusion_adapter(s->gate,s->up,E_F,&s->quant));
+            if(!ok)return -1;
+            if (!gemv_with_quant(s, be, &W[M_WD], &s->quant, s->down)) return -1;'''
+    if src.count(old)!=1 or src.count('s->ff')!=2:raise ValueError('SwiGLU/down dataflow has a new consumer')
+    return src.replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "fusion_adapter.h"',1).replace(old,new)
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--output',type=Path,required=True)
@@ -124,6 +137,7 @@ def main():
     ap.add_argument('--quant-code-align',action='store_true',help='layout-only 4 KiB alignment probe for quantizer/lrintf I-cache conflicts (pinned kernels)')
     ap.add_argument('--fixed-swiglu',action='store_true',help='prepared-input RSP SwiGLU; CPU conversion remains timed')
     ap.add_argument('--direct-swiglu',action='store_true',help='RSP FP32 preparation and reconstruction, unchanged prepared SwiGLU numerical contract')
+    ap.add_argument('--fused-swiglu-quant',action='store_true',help='integer SwiGLU staging to Q24 codes, two overlays and one fence; down GEMV reuses codes')
     ap.add_argument('--fixed-quant',action='store_true',help='standalone streamed RSP Q24 quantization; independent changed-contract oracle')
     ap.add_argument('--fixed-rope',action='store_true',help='Q14/Q15 RSP RoPE with restored FP32 output and local L1 gate')
     ap.add_argument('--fixed-norm',action='store_true',help='Q14/BFP RSP fused norm+quant with local restored-vector L1 gate')
@@ -139,6 +153,7 @@ def main():
     if a.softmax_overlay and not a.fixed_softmax:ap.error('--softmax-overlay requires --fixed-softmax')
     if a.norm_overlay and not a.fixed_norm:ap.error('--norm-overlay requires --fixed-norm')
     if a.direct_swiglu and not a.fixed_swiglu:ap.error('--direct-swiglu requires --fixed-swiglu')
+    if a.fused_swiglu_quant and not (a.direct_swiglu and a.fixed_quant):ap.error('--fused-swiglu-quant requires --direct-swiglu --fixed-quant')
     subprocess.run([str(ROOT/'scripts/check_upstream_main_only.sh')],cwd=ROOT,check=True)
     ref=subprocess.check_output(['git','rev-parse',a.source_ref+'^{commit}'],cwd=ROOT,text=True).strip()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -195,6 +210,7 @@ def main():
         if a.oracle_cache:raise ValueError('fixed SwiGLU cannot reuse baseline oracle')
         swignames=['sol5_swiglu.h','sol5_swiglu_rsp.h','sol5_swiglu_ref.c','sol5_swiglu_rsp.c','rsp_sol5_swiglu.S','sol5_swiglu_lut.h','sol5_swiglu_lut_rsp.inc']
         if a.direct_swiglu:swignames+=['sol5_swiglu_direct_rsp.h','sol5_swiglu_direct_rsp.c','rsp_sol5_swiglu_direct.S']
+        if a.fused_swiglu_quant:swignames+=['rsp_sol5_swiglu_bfp.S']
         for n in swignames:files['benchmarks/n64/sol5_swiglu/'+n]=(ROOT/'benchmarks/n64/sol5_swiglu'/n).read_bytes()
         for n in ['swiglu_adapter.c','swiglu_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
         mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/swiglu_adapter.o $(BUILD_DIR)/sol5_swiglu_ref.o $(BUILD_DIR)/sol5_swiglu_rsp.o $(BUILD_DIR)/rsp_sol5_swiglu.o $(BUILD_DIR)/e2e_core.o')
@@ -207,6 +223,7 @@ def main():
     if a.fixed_quant:
         if a.oracle_cache:raise ValueError('fixed quant cannot reuse baseline oracle')
         quantnames=['sol5_quant.h','sol5_normq.h','sol5_quant_ref.c','sol5_quant_rsp.c','rsp_sol5_quant.S']
+        if a.fused_swiglu_quant:quantnames+=['rsp_sol5_quant_bfp.S']
         for n in quantnames:files['benchmarks/n64/sol5_vector_ops/'+n]=(ROOT/'benchmarks/n64/sol5_vector_ops'/n).read_bytes()
         for n in ['quant_adapter.c','quant_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
         mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/quant_adapter.o $(BUILD_DIR)/sol5_quant_ref.o $(BUILD_DIR)/sol5_quant_rsp.o $(BUILD_DIR)/rsp_sol5_quant.o $(BUILD_DIR)/e2e_core.o')
@@ -214,6 +231,11 @@ def main():
         numerical_core=fixed_quant_core(numerical_core.decode()).encode();profiled_core=fixed_quant_core(profiled_core.decode()).encode()
         hosttest=files[CORE+'host_test.c'].decode().replace('#include "e2e_core.h"','#include "e2e_core.h"\n#include "quant_adapter.h"',1).replace('    return 0;','    sol5_quant_host_metrics();\n    return 0;')
         files[CORE+'host_test.c']=hosttest.encode()
+    if a.fused_swiglu_quant:
+        for n in ['fusion_adapter.c','fusion_adapter.h']:files[CORE+n]=(HARNESS.parent/n).read_bytes()
+        mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/fusion_adapter.o $(BUILD_DIR)/rsp_sol5_swiglu_bfp.o $(BUILD_DIR)/rsp_sol5_quant_bfp.o $(BUILD_DIR)/e2e_core.o')
+        files[CORE+'Makefile']=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_FUSION_RSP=1',1).encode()
+        numerical_core=fused_swiglu_quant_core(numerical_core.decode()).encode();profiled_core=fused_swiglu_quant_core(profiled_core.decode()).encode()
     files[CORE+'e2e_core.c']=profiled_core
     files[CORE+'sol5_video.h']=(HARNESS.parent/'sol5_video.h').read_bytes()
     original_harness=HARNESS.read_bytes();harness=original_harness
@@ -241,6 +263,10 @@ def main():
         harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_quant_canary()) { t64_hwtelemetry_logf("ERROR,sol5_quant_canary\\n"); goto failed; }\n    t64_hwtelemetry_logf("T64BENCH,SOL5_QUANT_CANARY,passed=1,contract=q24_standalone_v1,bound_local_relative_l1=0.006,tail_guards=1,invalid_rejected=1\\n");\n    st->clock = clock_read;',1)
     if a.direct_swiglu:
         harness=harness.replace(b'    st->clock = clock_read;',b'    t64_hwtelemetry_logf("T64BENCH,SOL5_SWIGLU_DIRECT_CANARY,passed=1,tail_guards=1,invalid_rejected=1\\n");\n    st->clock = clock_read;',1)
+    if a.fused_swiglu_quant:
+        harness=harness.replace(b'act=swiglu_plus_both_residuals',b'act=swiglu_plus_both_residuals_and_ffn_quant')
+        harness=harness.replace(b'#include "e2e_core.h"',b'#include "e2e_core.h"\n#include "fusion_adapter.h"')
+        harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_fusion_canary()) { t64_hwtelemetry_logf("ERROR,sol5_fusion_canary\\n"); goto failed; }\n    t64_hwtelemetry_logf("T64BENCH,SOL5_FUSION_CANARY,passed=1,staging=integer_bfp24,fences=1,stage_bits=1,tail_guards=1,invalid_rejected=1\\n");\n    st->clock = clock_read;',1)
     files[CORE+'main.c']=harness
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
@@ -286,6 +312,7 @@ def main():
     if a.fixed_rope:hostextra += [str(source/CORE/'rope_adapter.c'),str(source/'benchmarks/n64/sol5_rope/sol5_rope_ref.c')]
     if a.fixed_swiglu:hostextra += [str(source/CORE/'swiglu_adapter.c'),str(source/'benchmarks/n64/sol5_swiglu/sol5_swiglu_ref.c')]
     if a.fixed_quant:hostextra += [str(source/CORE/'quant_adapter.c'),str(source/'benchmarks/n64/sol5_vector_ops/sol5_quant_ref.c')]
+    if a.fused_swiglu_quant:hostextra += [str(source/CORE/'fusion_adapter.c')]
     subprocess.run(['clang','-std=c17','-O2','-fno-fast-math','-ffp-contract=off',str(hostsrc),str(source/CORE/'host_test.c')]+hostextra+['-lm','-o',str(host)],check=True)
     expected={'blob_sha256':sha(weights),'results':[],'oracle':('SOL5_fixed_softmax_contract_CPU_with_local_relative_L1_gate_0.006' if a.fixed_softmax else 'SOL5_fixed_norm_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_norm else 'SOL5_fixed_rope_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_rope else 'SOL5_fixed_swiglu_C_CPU_backend_with_local_relative_L1_gate_0.006' if a.fixed_swiglu else 'unmodified_committed_SOL4_C_CPU_backend'),'source_commit':ref,'swiglu_contract':'prepared_q14_bf32_v2' if a.fixed_swiglu else 'SOL4_FP32','rope_contract':'q14_q15_v1' if a.fixed_rope else 'SOL4_FP32','norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32'}
     expected['quant_contract']='q24_standalone_v1' if a.fixed_quant else 'SOL4_FP32'
@@ -338,7 +365,8 @@ def main():
         'aux_policy':'IRQ and explicit polls between all prefill/decode tokens and in terminal idle',
         'commit_sha':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
     meta['quant_contract']='q24_standalone_v1' if a.fixed_quant else 'SOL4_FP32'
-    meta['swiglu_execution']='direct_fp32_rsp' if a.direct_swiglu else 'prepared_cpu'
+    meta['swiglu_execution']='integer_bfp24_quant_one_fence' if a.fused_swiglu_quant else 'direct_fp32_rsp' if a.direct_swiglu else 'prepared_cpu'
+    if a.fused_swiglu_quant:meta['profile_contract']['act']='swiglu_plus_both_residuals_and_ffn_quant'
     meta['gcc']=subprocess.check_output([str(inst/'bin/mips64-elf-gcc'),'--version'],text=True).splitlines()[0]
     meta['n64_mk_sha256']=sha((inst/'include/n64.mk').read_bytes())
     meta['libdragon_sha256']=sha((inst/'mips64-elf/lib/libdragon.a').read_bytes())
@@ -351,6 +379,7 @@ def main():
     if a.fixed_softmax and (any((a.softmax_overlay if n=='rsp_sol5_softmax.S' and a.softmax_overlay else ROOT/'benchmarks/n64/sol5_softmax'/n).read_bytes()!=files['benchmarks/n64/sol5_softmax/'+n] for n in softnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['softmax_adapter.c','softmax_adapter.h'])):raise ValueError('softmax input changed during build')
     if a.fixed_swiglu and (any((ROOT/'benchmarks/n64/sol5_swiglu'/n).read_bytes()!=files['benchmarks/n64/sol5_swiglu/'+n] for n in swignames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['swiglu_adapter.c','swiglu_adapter.h'])):raise ValueError('SwiGLU input changed during build')
     if a.fixed_quant and (any((ROOT/'benchmarks/n64/sol5_vector_ops'/n).read_bytes()!=files['benchmarks/n64/sol5_vector_ops/'+n] for n in quantnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['quant_adapter.c','quant_adapter.h'])):raise ValueError('quant input changed during build')
+    if a.fused_swiglu_quant and any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['fusion_adapter.c','fusion_adapter.h']):raise ValueError('fusion input changed during build')
     if a.fixed_rope and (any((ROOT/'benchmarks/n64/sol5_rope'/n).read_bytes()!=files['benchmarks/n64/sol5_rope/'+n] for n in ropenames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['rope_adapter.c','rope_adapter.h'])):raise ValueError('RoPE input changed during build')
     if a.fixed_norm and (any((a.norm_overlay if n=='rsp_sol5_normq.S' and a.norm_overlay else ROOT/'benchmarks/n64/sol5_vector_ops'/n).read_bytes()!=files['benchmarks/n64/sol5_vector_ops/'+n] for n in normnames) or any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['norm_adapter.c','norm_adapter.h'])):raise ValueError('norm input changed during build')
     if a.batch_linears and any((HARNESS.parent/n).read_bytes()!=files[CORE+n] for n in ['batch_adapter.c','batch_adapter.h','batch_backend.inc']):raise ValueError('batch input changed during build')

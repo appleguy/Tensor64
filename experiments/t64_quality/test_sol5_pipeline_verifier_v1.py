@@ -111,6 +111,23 @@ class Sol5Verifier(unittest.TestCase):
         self.select_swiglu();self.meta['swiglu_execution']='direct_fp32_rsp'
         self.save()
         with self.assertRaises(ValueError):self.run_verify()
+    def select_fusion(self):
+        self.select_swiglu();self.select_quant()
+        self.meta['swiglu_execution']='integer_bfp24_quant_one_fence'
+        self.meta['profile_contract']['act']='swiglu_plus_both_residuals_and_ffn_quant'
+        self.rows=[r.replace('act=swiglu_plus_both_residuals','act=swiglu_plus_both_residuals_and_ffn_quant') for r in self.rows]
+        self.rows.append('T64BENCH,SOL5_SWIGLU_DIRECT_CANARY,passed=1,tail_guards=1,invalid_rejected=1')
+        self.rows.append('T64BENCH,SOL5_FUSION_CANARY,passed=1,staging=integer_bfp24,fences=1,stage_bits=1,tail_guards=1,invalid_rejected=1')
+        self.save()
+    def test_accepts_fused_integer_dataflow(self):
+        self.select_fusion();self.assertIn('down GEMV consumes codes directly',self.run_verify()['swiglu_contract'])
+    def test_rejects_missing_fusion_canary(self):
+        self.select_fusion();self.rows=[r for r in self.rows if not r.startswith('T64BENCH,SOL5_FUSION_CANARY,')]
+        self.save()
+        with self.assertRaises(ValueError):self.run_verify()
+    def test_rejects_fusion_without_q24_contract(self):
+        self.select_fusion();self.meta['quant_contract']='SOL4_FP32';self.save()
+        with self.assertRaises(ValueError):self.run_verify()
     def test_rejects_unknown_swiglu_execution(self):
         self.select_swiglu();self.meta['swiglu_execution']='unknown'
         self.save()
