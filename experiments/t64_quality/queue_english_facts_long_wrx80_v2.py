@@ -683,6 +683,22 @@ def clear_pause() -> dict:
     return {"cleared": True}
 
 
+_JOB_FINISHED = [False]   # set by tick() when it ran a job to success; lets --tick chain the next job without waiting for the next 5-min trigger
+MAX_CHAINED_JOBS = 24      # per --tick process; T64_QUEUE_SINGLE_TICK=1 restores one-job-per-trigger
+
+
+def tick_chain() -> int:
+    """Run tick() repeatedly while each call finished a job successfully (pause.json, priority and admission are re-evaluated every iteration);
+    stops on 'no eligible job', pause, blocked admission or any failure. Removes the idle GPU gap between the many short eval rows."""
+    rc = tick()
+    n = 1
+    while rc == 0 and _JOB_FINISHED[0] and n < MAX_CHAINED_JOBS and not os.environ.get("T64_QUEUE_SINGLE_TICK"):
+        _JOB_FINISHED[0] = False
+        rc = tick()
+        n += 1
+    return rc
+
+
 def tick(dry_run: bool = False) -> int:
     path = Q / "state.json"
     if not path.is_file():
@@ -750,6 +766,8 @@ def tick(dry_run: bool = False) -> int:
                 job["state"] = "running"
             print("FAILED/RETRY" if job["state"] == "running" else "FAILED", job["id"], repr(exc))
         atomic_write(path, state)
+        if job["state"] == "succeeded":
+            _JOB_FINISHED[0] = True
         return 0 if job["state"] == "succeeded" else 4
 
 
@@ -804,7 +822,7 @@ def main():
               "| pending skip.json ids:", json.dumps(sorted(sk - {j["id"] for j in s["jobs"] if j["state"] == "skipped"})))
         print("effective order (queued/running):", json.dumps(
             [j["id"] for j in effective_order(s, prio) if j["state"] in ("queued", "running")])); return
-    raise SystemExit(tick(dry_run=a.dry_run))
+    raise SystemExit(tick(dry_run=True) if a.dry_run else tick_chain())
 
 
 if __name__ == "__main__":
