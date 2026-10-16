@@ -1,0 +1,85 @@
+[
+ {
+  "id": "L230_lead_5b_refined_v3",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 4,
+  "train": {
+   "steps": 38150,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 7630,
+   "val_every": 1000,
+   "max_exposure": 5.5,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Lane M policy-clean 5B base: EXACT L200_lead_5b config (L150 arch, 38150 steps x 131072 = 5.0004B tokens, LR 1e-3, warmup 1000, QAT from 85%, ckpt every 7630) on the English-only refined_v3 VIEW (reasoning/FineMath family dropped; 35,378 train docs of math/code-markup/non-English removed by the SHA-pinned policy list + 9 locked-eval docs). ~5.2 epochs of the 961.6M kept general tokens (--max-exposure 5.5; trainer capacity check uses the unfiltered 1.0198B). Intended SFT base for policy-clean experiments; compare with L200 for the cost of policy-clean data at 5B."
+ },
+ {
+  "id": "L230_lead_5b_refined_v3_factual_s7630",
+  "factual_eval": {
+   "of": "L230_lead_5b_refined_v3",
+   "checkpoint_step": 7630
+  },
+  "description": "factual_likelihood_v1 of L230_lead_5b_refined_v3 ckpt_step_7630.pt"
+ },
+ {
+  "id": "L230_lead_5b_refined_v3_factual_s15260",
+  "factual_eval": {
+   "of": "L230_lead_5b_refined_v3",
+   "checkpoint_step": 15260
+  },
+  "description": "factual_likelihood_v1 of L230_lead_5b_refined_v3 ckpt_step_15260.pt"
+ },
+ {
+  "id": "L230_lead_5b_refined_v3_factual_s22890",
+  "factual_eval": {
+   "of": "L230_lead_5b_refined_v3",
+   "checkpoint_step": 22890
+  },
+  "description": "factual_likelihood_v1 of L230_lead_5b_refined_v3 ckpt_step_22890.pt"
+ },
+ {
+  "id": "L230_lead_5b_refined_v3_factual_s30520",
+  "factual_eval": {
+   "of": "L230_lead_5b_refined_v3",
+   "checkpoint_step": 30520
+  },
+  "description": "factual_likelihood_v1 of L230_lead_5b_refined_v3 ckpt_step_30520.pt"
+ },
+ {
+  "id": "L230_lead_5b_refined_v3_factual",
+  "factual_eval": {
+   "of": "L230_lead_5b_refined_v3"
+  },
+  "description": "factual_likelihood_v1 of L230_lead_5b_refined_v3 final.pt (step 38150)"
+ }
+]
