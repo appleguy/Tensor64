@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-16T23:21:18.438751+00:00 db19971 — Owner-requested Mac restart: reasoning/request/logs checkpointed; Mac and SSH-dependent WRX GLM chains stopped, queue pause released, both Mac holds retained. CompletedT3 saved; T1 replay and full comparison pending.
+
 - GLM_EVAL_PROGRESS 2026-10-16T23:04:46Z 17a0ce4 — WRXFlashT3r1 normalstop103/8950tokens,74.5min/2.003completiontok/s overall; arithmeticpartial with primaryunit/compute flags;T1prefillrunning. MacFlash~29,268texttokens,capcase01:40–02:15PDT;restart also requires SSH-ownedWRXcompletion/handoff. No newMacmodel until confirmedrestart.
 
 - GLM_EVAL_PROGRESS 2026-10-16T22:20:00Z 5def1d6 — T4 full60-dialogue packet prepared onlyWRX80, both native tokenizers50826tokens/fullreserves pass; native Herdr CPU worker survives SSH exit, disposable foreground writer dies. Existing live eval untouched; Mac reboot requires Windows completion/boundary handoff; T4generation/repeats/scores pending.
