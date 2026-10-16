@@ -46,12 +46,13 @@ CONSTRAINT = re.compile(r"(?i)\b(your (response|answer|reply) (should|must|needs
 FORM_TASK = re.compile(r"(?i)^\s*(generate|create|write|list|outline|design|compose|draft|make|develop|produce|assume|pretend|act )|\b(plan|checklist|outline|itinerary|schedule|table|recipe|poem|story|script|persona|personality)\b")
 
 
-def load(src: Path, tok, n: int, max_orig_chars: int):
+def load(src: Path, tok, n: int, max_orig_chars: int, form_filter: bool = False):
     rows = []
     for line in src.open(encoding="utf-8"):
         r = json.loads(line)
         m = r["messages"]
-        if len(m) != 2 or len(m[1]["content"]) > max_orig_chars or len(tok.encode(m[1]["content"]).ids) <= 64 or CONSTRAINT.search(m[0]["content"]):
+        if len(m) != 2 or len(m[1]["content"]) > max_orig_chars or len(tok.encode(m[1]["content"]).ids) <= 64 or CONSTRAINT.search(m[0]["content"]) \
+                or (form_filter and FORM_TASK.search(m[0]["content"])):
             continue
         rows.append((hashlib.sha256(r["id"].encode()).hexdigest(), r))
     rows.sort(key=lambda x: x[0])
@@ -102,6 +103,7 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--max-orig-chars", type=int, default=900)
     ap.add_argument("--bench-items", type=int, default=6)
+    ap.add_argument("--form-filter", action="store_true", help="v1.1: also drop artifact-generating tasks (FORM_TASK) so the task form is kept")
     a = ap.parse_args()
     from tokenizers import Tokenizer
     tok = Tokenizer.from_file(str(a.tokenizer))
@@ -138,7 +140,7 @@ def main():
     done = set()
     if a.out.exists():
         done = {json.loads(l)["id"] for l in a.out.open(encoding="utf-8")}
-    rows = [r for r in load(a.src, tok, a.n, a.max_orig_chars) if r["id"] not in done]
+    rows = [r for r in load(a.src, tok, a.n, a.max_orig_chars, a.form_filter) if r["id"] not in done]
     t0 = time.time(); k = 0
 
     def work(r):
