@@ -54,7 +54,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - Complete activation fusion on RSP microcode (remove FP32 RDRAM intermediate between SwiGLU and quantizer).
 
 
-## 04:00 coordinator start brief (written 2026-10-15 22:35 local)
+## 04:00 coordinator start brief
+0. **First:** implement `2026-10-16_coordination_strategy_v1.md` first increment (coordinator inbox, routing table, owner check-in on priorities/teacher services/ping cadence). Review the SFT agent's work (`2026-10-15_english_only_sft_acquisition_and_training.md`) as the first inbox item. (written 2026-10-15 22:35 local)
 1. **WRX80 unreachable from Mac via SSH (one-way: WRX80→Mac ping works, Mac gets no ARP for 10.0.0.100; gateway OK). WRX80 itself is up (sshd running, GPU busy on L120). Use Desktop Commander device WRX80 (id 42de1787-a0f4-47ad-abc7-ac9f4c7bc7f1) until fixed; likely switch/NIC 'Ethernet 3' or Mac neighbor-cache issue post-panic.** First: check host/network; then queue `--status` (expected L200 done/running → L210b). If stalled, run `--tick` manually and read the blocker. Do not restart services blindly.
 2. GEMINI_ENGRAM2 reviewed (see ledger): speed OK (Engram +8.1 ms/token) but strict verifier NUMERIC_MISMATCH (logit CRC fails on 2/5 prompts) — dispatch Gemini/Sonnet to root-cause before building on it; SOL5 checkpoints (best exact 441.77 ms/token scheduled GEMV; not yet SOL5_DONE; check whether a full-context 128-position measurement exists).
 3. Review other agents' new Tensor64 work since 14:00 (instruction-SFT sources/compile c7f0a0e/5ff9d6c, IFEval notes 0c6fcd9/a4d4286, SC64 unified lock + crash auto-reboot a14a619, microSD Engram bank pipeline fbd3f18/2a65fa0): check for overlap with L90b/SFT v5 plans and the console protocol.
