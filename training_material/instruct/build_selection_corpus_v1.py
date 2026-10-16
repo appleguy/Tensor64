@@ -39,6 +39,34 @@ def sha_file(p: Path) -> str:
     return h.hexdigest()
 
 
+SENT = re.compile(r"(?<=[.!?])\s+")
+
+
+def truncate(text: str, tk, limit: int):
+    """Return (text, was_cut) cut at a paragraph (preferred) or sentence boundary within `limit` tokens; (None, _) if < 8 tokens fit."""
+    if len(tk.encode(text).ids) <= limit:
+        return text, False
+    units = []
+    for para in text.split("\n\n"):
+        units.append((para, "\n\n"))
+    out, used = "", False
+    for u, sep in units:
+        cand = (out + sep + u) if out else u
+        if len(tk.encode(cand).ids) <= limit:
+            out = cand; continue
+        if not out:  # first paragraph alone too long: fall back to sentences
+            for sn in SENT.split(u):
+                cand = (out + " " + sn) if out else sn
+                if len(tk.encode(cand).ids) <= limit:
+                    out = cand
+                else:
+                    break
+        break
+    if len(tk.encode(out).ids) < 8 or not re.search(r"[.!?)\"']$", out.strip()):
+        return None, True
+    return out, True
+
+
 def rows(parquet_dir: Path):
     for f in sorted(parquet_dir.glob("train-*.parquet")):
         for batch in pq.ParquetFile(f).iter_batches(batch_size=2048):
@@ -59,7 +87,9 @@ def main():
     ap.add_argument("--work-dir", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--no-compile", action="store_true")
-    ap.add_argument("--max-final-assistant-chars", type=int, default=0, help="optional concise subset: keep dialogues whose every assistant turn <= N chars")
+    ap.add_argument("--truncate-assistant-tokens", type=int, default=0,
+                    help="concise arm: cut every assistant turn at the last complete paragraph/sentence within N tokens (frozen tokenizer); "
+                         "dialogues whose first unit alone exceeds N or leaves < 8 tokens are dropped. Pure truncation: no new text generated.")
     a = ap.parse_args()
     sel = json.loads(a.selection.read_text())
     want = {"train": set(sel["train"]), "heldout": set(sel["heldout"])}
@@ -67,7 +97,11 @@ def main():
         raise SystemExit("work dir exists (create-only)")
     a.work_dir.mkdir(parents=True)
     found = {"train": set(), "heldout": set()}
-    n = {"train": 0, "heldout": 0, "concise_dropped": 0}
+    n = {"train": 0, "heldout": 0, "concise_dropped": 0, "turns_truncated": 0}
+    tk = None
+    if a.truncate_assistant_tokens:
+        from tokenizers import Tokenizer
+        tk = Tokenizer.from_file(str(a.tokenizer_dir / "tokenizer.json"))
     files = {s: (a.work_dir / f"{s}_clean_sft.jsonl").open("x", encoding="utf8") for s in ("train", "heldout")}
     for fname, sub, msgs in rows(a.parquet_dir):
         d = digest24(msgs)
@@ -75,11 +109,21 @@ def main():
             if d in want[split]:
                 if d in found[split]:
                     raise SystemExit("duplicate digest in source: " + d)
-                if a.max_final_assistant_chars and any(m["role"] == "assistant" and len(m["content"]) > a.max_final_assistant_chars for m in msgs):
-                    n["concise_dropped"] += 1
-                    found[split].add(d)
-                    continue
                 found[split].add(d)
+                if tk is not None:
+                    new, ok = [], True
+                    for m in msgs:
+                        if m["role"] != "assistant":
+                            new.append(m); continue
+                        t, cut = truncate(m["content"], tk, a.truncate_assistant_tokens)
+                        if t is None:
+                            ok = False; break
+                        n["turns_truncated"] += int(cut)
+                        new.append({"role": "assistant", "content": t})
+                    if not ok:
+                        n["concise_dropped"] += 1
+                        continue
+                    msgs = new
                 first = next(m["content"] for m in msgs if m["role"] == "user")
                 key = hashlib.sha256(" ".join(NONW.sub(" ", first.lower()).split()).encode()).hexdigest()
                 files[split].write(json.dumps({"id": "smoltalk_train0:" + d, "source": "smoltalk_train0/" + sub, "source_group": key,
@@ -108,7 +152,7 @@ def main():
              "selection_sha256": sha_file(a.selection), "screen_report_sha256": sel["screen_report_sha256"],
              "owner_approval_for_gpu_training": False, "raw_source_rights_unreviewed": True,
              "locked_eval_semantic_overlap_verified": False,
-             "concise_subset_max_assistant_chars": a.max_final_assistant_chars or None,
+             "truncate_assistant_tokens": a.truncate_assistant_tokens or None,
              "note": "rebuilt from content-hash selection over the pinned local smol-smoltalk parquet"}
     rep = build(mp, a.tokenizer_dir, a.out, extra_manifest=extra)
     print(json.dumps({"train_tokens": rep["token_counts"].get("dialogue:train"), "val_tokens": rep["token_counts"].get("dialogue:val"),
