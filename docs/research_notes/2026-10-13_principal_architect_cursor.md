@@ -14,9 +14,11 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   - `python3 codesign/tools/recalibrated_simulator_v2.py` (prints multi-resource lifetime model and validation errors)
   - `python3 codesign/tools/rdram_floorplan_visualizer.py --config all` (renders cycle-accurate RDRAM floorplans)
   - `python3 -m unittest experiments/t64_quality/test_rdram_floorplan.py` (hardware alignment & non-overlap unit tests)
+  - `python3 -m unittest experiments/t64_quality/test_sd_engram_pipeline.py` (MicroSD engram pipeline & 8 KiB RX FIFO contention simulation)
   - `python3 -m unittest experiments/t64_quality/test_sol5_activation_fusion_host_v1.py` (bit-exact activation fusion arithmetic tests)
   - `ssh wrx80 "powershell -Command \"(Get-Content T:\\z-scratch\\t64q1\\queue\\english_facts_long_20261013\\state.json | ConvertFrom-Json).jobs | Select-Object id, state, completed_utc\""` (WRX80 queue state)
-- **Committed Files in `0976200` & Floorplan Updates:**
+- **Committed Files in `0976200` & Floorplan / MicroSD Engram Updates:**
+  - MicroSD Engram Pipeline: [`codesign/tools/build_sd_engram_bank.py`](codesign/tools/build_sd_engram_bank.py), [`benchmarks/n64/sc64_sd_engram.h`](benchmarks/n64/sc64_sd_engram.h), [`benchmarks/n64/sc64_sd_engram.c`](benchmarks/n64/sc64_sd_engram.c), [`experiments/t64_quality/test_sd_engram_pipeline.py`](experiments/t64_quality/test_sd_engram_pipeline.py), [`docs/research_notes/2026-10-16_microsd_engram_architecture_v1.md`](docs/research_notes/2026-10-16_microsd_engram_architecture_v1.md)
   - Co-Design Skill: [`.agents/skills/n64-rdram-floorplan-codesign/SKILL.md`](.agents/skills/n64-rdram-floorplan-codesign/SKILL.md)
   - Visualizer & Header: [`codesign/tools/rdram_floorplan_visualizer.py`](codesign/tools/rdram_floorplan_visualizer.py), [`codesign/include/rdram_memory_map.h`](codesign/include/rdram_memory_map.h)
   - Simulator: [`codesign/tools/recalibrated_simulator_v2.py`](codesign/tools/recalibrated_simulator_v2.py), [`docs/research_notes/2026-10-15_simulator_recalibration_telemetry_and_lifetime_v2.json`](docs/research_notes/2026-10-15_simulator_recalibration_telemetry_and_lifetime_v2.json)
@@ -26,6 +28,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   - Synthesis & Ledger: [`docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md`](docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md), [`docs/research_notes/ULTRA_DECISION_LEDGER.md`](docs/research_notes/ULTRA_DECISION_LEDGER.md)
 
 ## Current state (2026-10-16 Pre-Coordinator Resume)
+- MicroSD Engram Bank & Zero-Stall Pipeline (T64-Engram-SD): Ground-truth storage tiering resolved. Non-parametric engrams reside on MicroSD (512 MB to 16 GB, 4.19M entries), not Cartridge SDRAM (fixed 64 MiB chip). Zero-wait prefetch issued at Cycle 0 hides 350 µs SDIO latency behind Layer 0-2 compute (>149 ms margin). 4 KiB clamped PI DMA bursts prevent SD RX FIFO overrun (memory_arbiter.sv 327.68 µs stall threshold). All 8/8 pipeline tests passed.
 - Lead architecture: resident recurrent core L30 (d512, 10.9M INT4, 3 phys layers) + Engram v2 or full tied head. Engram v2 with factorized r128 head fits comfortably (7.23 MB RDRAM, 433.4 ms/token physical). Full tied head cannot be co-resident with Engram v2 or streamed FFN (exceeds 8 MiB limit).
 - RDRAM capacity maximizer frontiers solved: maximum context length is 1024 tokens (816 KB KV, +1.81 MB headroom in Config B); maximum dense FFN dimension is 2048 dims for resident core (6.62 MB peak, 1.41 tok/s); maximum streaming FFN slab is 4096 dims with phased reuse (6.78 MB peak). Production C memory map header with `_Static_assert` emitted to `codesign/include/rdram_memory_map.h`.
 - Best measured N64: trained L30 end-to-end, bit-exact, 460.673 ms/token (2.171 tok/s) at full 128 context (SOL5 exact pipeline, 6.37 MB RDRAM). PWD=5 streaming FFN achieves 96.9%–99.7% overlap (adds 56–238 ms compute, HWM 7,597,480 B at 7.60 MiB constraint). PI transfer planning rate 14.76 MB/s.
