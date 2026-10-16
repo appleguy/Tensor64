@@ -1,4 +1,4 @@
-/* Durable INT4 GEMV: physically accepted SOL5 pipeline (pipeline_run1).
+/* SOL5 cached ACT candidate: retain fixed cache mode in Batch a3.
  * ABI and Q6 per-tile floor are unchanged. Original Run remains available. */
 #include <rsp_queue.inc>
 /* INT4 K64 full-width dots with Q0.15 tile scales and in-RSP Q6 accumulation.
@@ -6,15 +6,21 @@
  * VMULF/VMACF + two VMADH reconstruct exact 48-bit 2*D*S, not a narrowed dot.
  * Output is BE planar low/high halves of signed32 Q6. Model startup checks an
  * absolute-sum bound so the signed high-word VADD can never saturate. */
+/* Small commands cache <=512 activation columns. Wide commands reuse the
+ * unused activation-cache tail for scales and group sums. The command-local
+ * union is safe because its mode is fixed until the final DMA fence.
+ * Legacy command 0 uses only the first 128 activation bytes. */
 #define GV_ACT  (%lo(GV_STATE)+0x000)
-#define GV_W0   (%lo(GV_STATE)+0x100)
-#define GV_W1   (%lo(GV_STATE)+0x500)
-#define GV_OUT  (%lo(GV_STATE)+0x900)
-#define GV_SUM  (%lo(GV_STATE)+0x980)
-#define GV_M0   (%lo(GV_STATE)+0xA00)
-#define GV_M1   (%lo(GV_STATE)+0xA10)
-#define GV_PARAM (%lo(GV_STATE)+0xA20)
-#define GV_SUMS  (%lo(GV_STATE)+0xA40)
+#define GV_W0   (%lo(GV_STATE)+0x400)
+#define GV_W1   (%lo(GV_STATE)+0x800)
+#define GV_OUT  (%lo(GV_STATE)+0xC00)
+#define GV_SUM  (%lo(GV_STATE)+0x0A0)
+#define GV_M0   (%lo(GV_STATE)+0x080)
+#define GV_M1   (%lo(GV_STATE)+0x090)
+#define GV_CACHE_META (%lo(GV_STATE)+0xC80)
+#define GV_CACHE_SUMS (%lo(GV_STATE)+0xCC0)
+#define GV_PARAM (%lo(GV_STATE)+0xCE0)
+#define GV_SUMS  (%lo(GV_STATE)+0x280)
 #define GV_CONSTS (%lo(GV_CONST_DATA))
 .set noreorder
 .set at
@@ -25,7 +31,7 @@ RSPQ_BeginOverlayHeader
 RSPQ_EndOverlayHeader
 RSPQ_BeginSavedState
  .align 4
-GV_STATE: .ds.b 0xB40
+GV_STATE: .ds.b 0xD10
 RSPQ_EndSavedState
 .align 4
 GV_CONST_DATA:
@@ -411,15 +417,31 @@ ScaledGemv_Batch:
  sw t3, 20(t4)
  sw t1, 24(t4)
  sw s6, 28(t4)
-
- move s0, t0
+ sltiu a3, t1, 9             # a3 is dead after saving row geometry
+ sw a3, 32(t4)
+ beqz a3, .Lcache_sums_wide
  li s4, GV_SUMS
+ li s4, GV_CACHE_SUMS
+.Lcache_sums_wide:
+ move s0, t0
  sll t0, t1, 2
  addi t0, -1
  move t1, zero
  jal DMAIn
  nop
 
+ li t4, GV_PARAM
+ beqz a3, .Lcache_input_ready
+ nop
+ lw s0, 4(t4)
+ li s4, GV_ACT
+ lw t0, 24(t4)
+ sll t0, t0, 7
+ addiu t0, t0, -1
+ move t1, zero
+ jal DMAIn
+ nop
+.Lcache_input_ready:
  ctc2 zero, COP2_CTRL_VCO
 
  li t0, GV_CONSTS
@@ -431,7 +453,11 @@ ScaledGemv_Batch:
  move s2, zero
 
 .Lbatch_chunk_loop:
- jal DMAWaitIdle
+ # Same DMA_BUSY|DMA_FULL completion predicate as SDK DMAWaitIdle.
+.Lbatch_chunk_wait_idle:
+ mfc0 t2, COP0_SP_STATUS
+ andi t2, t2, (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)
+ bnez t2, .Lbatch_chunk_wait_idle
  nop
  vxor $v00, $v00, $v00
  li t0, GV_OUT
@@ -455,6 +481,12 @@ ScaledGemv_Batch:
 
  lw a1, 4(t4)
  li k1, GV_SUMS
+ beqz a3, .Lcache_chunk_ready
+ li v1, GV_M0
+ li a1, GV_ACT
+ li k1, GV_CACHE_SUMS
+ li v1, GV_CACHE_META
+.Lcache_chunk_ready:
  lw s6, 24(t4)
 
  move s0, s5
@@ -464,32 +496,36 @@ ScaledGemv_Batch:
  jal DMAInAsync
  nop
 
+ # One 2D DMA fetches four row scales for every K group.
+ # SDK t1 is RDRAM pitch (rows/4 bytes), not hardware skip.
  move s0, v0
- li s4, GV_M0
- li t0, 7
- move t1, zero
+ move s4, v1
+ lw t1, 20(t4)
+ lw t0, 24(t4)
+ addiu t0, t0, -1
+ sll t0, t0, 12
+ ori t0, t0, 7                # width 8, height = K groups
  jal DMAInAsync
  nop
 
  lw t2, 16(t4)
  addu s5, s5, t2
- lw t3, 20(t4)
- addu v0, v0, t3
 
  li s3, GV_W0
  li k0, GV_W1
- li v1, GV_M0
 
 .Lbatch_group_loop:
+ bnez a3, .Lcache_group_load
+ move t0, a1
  move s0, a1
  li s4, GV_ACT
  li t0, 127
  move t1, zero
  jal DMAIn
  nop
- addiu a1, 128
-
  li t0, GV_ACT
+.Lcache_group_load:
+ addiu a1, 128
  lqv $v16, 0, 0x00, t0
  lqv $v17, 0, 0x10, t0
  lqv $v18, 0, 0x20, t0
@@ -499,14 +535,15 @@ ScaledGemv_Batch:
  lqv $v22, 0, 0x60, t0
  lqv $v23, 0, 0x70, t0
 
- jal DMAWaitIdle
- nop
-
+ # Fill the scalar status-load latency with next-transfer setup.
+.Lbatch_group_wait_idle:
+ mfc0 t2, COP0_SP_STATUS
  addiu t0, s6, -1
- beqz t0, .Lbatch_no_prefetch
- nop
-
  move s0, s5
+ andi t2, t2, (SP_STATUS_DMA_BUSY | SP_STATUS_DMA_FULL)
+ bnez t2, .Lbatch_group_wait_idle
+ nop
+ beqz t0, .Lbatch_no_prefetch
  move s4, k0
  li t0, 1023
  move t1, zero
@@ -516,18 +553,6 @@ ScaledGemv_Batch:
  lw t2, 16(t4)
  addu s5, s5, t2
 
- move s0, v0
- li t0, GV_M0
- bne v1, t0, .Lbatch_pref_meta_m0
- li s4, GV_M0
- li s4, GV_M1
-.Lbatch_pref_meta_m0:
- li t0, 7
- move t1, zero
- jal DMAInAsync
- nop
- lw t3, 20(t4)
- addu v0, v0, t3
 
 .Lbatch_no_prefetch:
  lw t2, 0(k1)
@@ -540,6 +565,7 @@ ScaledGemv_Batch:
  move t8, s3
  li t9, GV_OUT
  li t6, 4
+ lhu t7, 0(t4)              # first scale; later scales arrive in the store tail
  lqv $v03, 0, 0x00, t8
  lqv $v07, 0, 0x10, t8
  lqv $v11, 0, 0x20, t8
@@ -645,60 +671,47 @@ ScaledGemv_Batch:
  vaddc $v29, $v29, $v28
  vadd  $v30, $v30, $v31
 
- # Center nibble dots, preserving next tile's preloaded v03/v07/v11/v15.
+ # Exact scale split: S=512*q+u, r=128*u (unsigned16).
+ # VMUDL initializes floor(Dlo*r/65536); the three signed mixed
+ # accumulates add Dhi*r + Dlo*q + (Dhi*q<<16).
+ # Thus ACC=floor(D*S/512), without reconstructing/shifting D*S.
+ # Preserve next tile's v03/v07/v11/v15 throughout.
  mtc2 t2, $v08.e0
  mtc2 t3, $v09.e0
- lhu t7, 0(t4)
- li t0, GV_CONSTS
- lqv $v02, 0, 0x40, t0
- mtc2 t7, $v01.e0
+ andi t0, t7, 511
+ sll t0, t0, 7
+ mtc2 t0, $v01.e0
+ srl t7, t7, 9
+ mtc2 t7, $v02.e0
  vsubc $v29, $v29, $v08.e0
  vsub $v30, $v30, $v09.e0
  lqv $v04, 0, 0x00, t5
  lqv $v05, 0, 0x10, t5
- # VMUDN uses unsigned low D and signed scale. VMADH adds signed high D.
- # ACC = (uint16(D)*S) + (int16(D>>16)*S << 16) = D*S exactly.
- vmudn $v28, $v29, $v01.e0
- vmadh $v28, $v30, $v01.e0
- vsar $v08, COP2_ACC_LO
- vsar $v09, COP2_ACC_MD
- vsar $v10, COP2_ACC_HI
+ vmudl $v28, $v29, $v01.e0
+ vmadm $v28, $v30, $v01.e0
+ vmadn $v28, $v29, $v02.e0
+ vmadh $v28, $v30, $v02.e0
+ vsar $v12, COP2_ACC_LO
+ vsar $v14, COP2_ACC_MD
+ # SGI guide Rev1.0 pp39/43: preserve 4-cycle VU dependencies,
+ # fill their issue gaps with pointer work and the next scale load.
  addiu t4, 2
  addiu t8, 256
  addiu t6, -1
- # Extract product>>9, instead of the former doubled product>>10.
- # Read modular low halves explicitly; do not rely on multiply VD clamping.
- vmudn $v12, $v09, $v02.e4
- vsar $v12, COP2_ACC_LO
- vmudl $v13, $v08, $v02.e4
- vmudn $v14, $v10, $v02.e4
- vsar $v14, COP2_ACC_LO
- vmudl $v06, $v09, $v02.e4
- addiu t5, 32
- vor $v12, $v12, $v13
- addiu t9, 32
- vor $v14, $v14, $v06
- nop
  vaddc $v12, $v12, $v04
- nop
+ addiu t5, 32
  vadd $v14, $v14, $v05
- nop
+ addiu t9, 32
+ lhu t7, 0(t4)              # last iteration reads an unused in-DMEM word
  sqv $v12, 0, -0x20, t9
- nop
- nop
- sqv $v14, 0, -0x10, t9
  bnez t6, .Lbatch_inner_block
- nop
+ sqv $v14, 0, -0x10, t9    # safe on both branch outcomes
 
  move t0, s3
  move s3, k0
  move k0, t0
 
- li t0, GV_M0
- bne v1, t0, .Lbatch_swap_meta
- li v1, GV_M0
- li v1, GV_M1
-.Lbatch_swap_meta:
+ addiu v1, v1, 8             # next K group in the strided-DMA slab
  addiu s6, -1
  bnez s6, .Lbatch_group_loop
  nop

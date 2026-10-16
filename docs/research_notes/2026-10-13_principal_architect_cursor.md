@@ -44,7 +44,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 | Area | Owner | Status |
 |---|---|---|
 | GPU queue (WRX80) | scheduled task "Tensor64 English Long CUDA Queue" | L160, L150, L200, L210b SUCCEEDED; L120 running; state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json` |
-| SOL5 | Sol | handoff given; 441.77 ms cached sched, 460.67 ms exact pipeline, host fusion verified; awaiting SOL5_DONE |
+| SOL5 | Sol | 439.815 ms exact pipeline; 120.662 body / 121.866 head MMAC/s; wide gate passed, library promoted; integer fusion physical gate active |
 | Autonomous Lane C & M synthesis | Gemini | DONE (briefing note `docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md`, ledger updated, simulator & engram audits complete) |
 | Physical console | Sol / Gemini | idle / AUX rebooted; owner confirmed console available |
 | Teacher corpus / GLM review | owner hold | do not restart without owner direction |
@@ -64,6 +64,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 5. Open: Qwen 125B characterization stopped before the needle test (raw: /tmp/qb, T:\z-scratch\qwen125b_cpu_bench_20261014); resume or close out its PENDING playbook row. Re-create hourly auto-continue only if budget allows.
 
 ## State
+
+- SOL5_PROGRESS 2026-10-16T16:13:07Z — inline-wait GEMV physically accepted at 439.814810 ms/token, 120.661903 body / 121.865833 head MMAC/s; matching 4096-column wide gate passes. Durable library promoted with native text/data byte parity and six host groups. One-fence integer BFP24 SwiGLU/quant candidate native/host accepted, physical capture active. Reuse streaming evidence. No SOL5_DONE yet; see SOL5 Current cursor.
 
 - SOL5_CHECKPOINT 2026-10-15T19:01:55Z successor to d112a96; console idle/AUX rebooted, no staged ROM. Exact scheduled GEMV: 441.771 ms/token, 119.674 body / 120.737 head MMAC/s; wide gate passes. Complete activation candidate accepted at 636.118 ms/token; standalone quantization at 574.394. CPU element preparation/reconstruction/quantization loops moved to RSP; FP32 RDRAM staging and fences remain. Inline DMA-wait GEMV build ready but unmeasured; 120 body MMAC/s target, default promotion and dataflow fusion tuning remain. No SOL5_DONE. Resume the Current cursor in `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md`.
 
