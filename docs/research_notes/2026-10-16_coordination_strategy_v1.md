@@ -26,3 +26,8 @@ Agents (Claude principal + Sonnet workers, Codex/Sol, Gemini, local Qwen/OpenCod
 
 ## First increment (04:00)
 Create the inbox file + one-line protocol in AGENTS.md/handoff template; seed it with known pending items (SFT agent's English-only SFT sets + L90c proposal; Engram parity mismatch; data-policy conflict; SOL5 status); add routing table + budget columns to the playbook; then ask the owner the open questions in one check-in.
+
+## Addendum 2026-10-16 17:40Z — verified delegation channels (Mac Pro)
+- Herdr: `herdr agent list|read|prompt|start --kind <agy|codex|gemini|...> --pane <id> -- <args>` works; owner added allow rules for `herdr agent/pane/tab/workspace` to Claude settings. Example: agy launched in `w4:p2` with `--dangerously-skip-permissions --remote-control`.
+- Codex threads: not Herdr panes. Read-only status comes from `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (first line = session meta incl. id/cwd). Message a thread with `codex queue --thread <uuid|name> --message <text>` (queued for its next turn). Spends the owner's Codex usage → owner OK per message class.
+- Prefer launching new Codex workers inside Herdr (`--kind codex`) so the coordinator can read/prompt them and Moshi can mirror them.
