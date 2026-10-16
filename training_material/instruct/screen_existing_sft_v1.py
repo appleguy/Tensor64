@@ -166,6 +166,9 @@ def main():
     ap.add_argument("--input", action="append", required=True, help="kind:path with kind in smoltalk|ultrachat|clean_v4 (jsonl)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--external-test-hashes", type=Path, required=True)
+    ap.add_argument("--exclude-jsonl", type=Path, action="append", default=[],
+                    help="held-out candidate JSONL (e.g. clean_v4 heldout): its exact dialogues and normalised first prompts are "
+                         "pre-seeded as duplicates so nothing from it can enter the new training split")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
@@ -177,6 +180,11 @@ def main():
     refusal_any_counts = collections.Counter()
     seen_exact, seen_first = set(), set()
     tok = collections.Counter()
+    for ex in a.exclude_jsonl:
+        for l in ex.open(encoding="utf-8"):
+            rr = json.loads(l)
+            seen_exact.add(sha(json.dumps(rr["messages"], sort_keys=True, ensure_ascii=False)))
+            seen_first.add(norm(next(m["content"] for m in rr["messages"] if m["role"] == "user")))
     out_f = {"train": (a.out / "train_clean_sft.jsonl").open("x", encoding="utf8"),
              "heldout": (a.out / "heldout_clean_sft.jsonl").open("x", encoding="utf8")}
     dropped_samples = collections.defaultdict(list)
@@ -239,6 +247,7 @@ def main():
     rep = {"schema": "tensor64-english-sft-admission-report-v1", "policy": FE.RULE_VERSION,
            "refusal_rule_version": RF.RULE_VERSION, "training_admission": "candidate_only_not_certified",
            "inputs": [{"kind": k, "path": str(p), "sha256": FE.digest_file(p)} for k, p in inputs],
+           "exclude_jsonl_sha256": {str(x): FE.digest_file(x) for x in a.exclude_jsonl},
            "external_test_prompt_hashes_sha256": FE.digest_file(a.external_test_hashes),
            "screen_script_sha256": FE.digest_file(Path(__file__)),
            "refusal_filter_sha256": FE.digest_file(HERE / "refusal_filter.py"),
