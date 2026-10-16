@@ -102,4 +102,5 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 ## Troubleshooting
 - Queue tick returns 2 with GPU idle: run `--tick` manually to read the blocker.
 - Orphan lock holder: look for a stray python holding `worker.lock` in the queue dir; kill it.
+- "Stale atomic queue state" / `state.json.new` left behind: a leaked handle on `state.json` (2026-10-16: Desktop Commander `read_file` in node PID 25348). Find it with `T:\z-scratch\tools\sysinternals\handle64.exe -nobanner english_facts_long_20261013`, close only that handle (`-c <h> -p <pid> -y`), and move `.new` over `state.json` after diffing. Never read queue files with DC `read_file`; use PowerShell `[IO.File]::ReadAllText`.
 - Console hung: reset needed only if the ROM ignores AUX reboot.
