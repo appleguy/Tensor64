@@ -98,6 +98,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - SOL4_DONE 2026-10-14T23:40:41Z a985ca1084f970ac741bbfe09764a2e5a10fc044 451.68 ms/token
 - SOL3_DONE 2026-10-14T23:43:46Z 1a7526b53a3923a17b7c0180ac42d664b198daf9
 - GLM_EVAL_PROGRESS 2026-10-16T16:43:12Z 96acfbc — eval report/explicit131K+32Kthinking+4Kfinal staged; T1expanded62497tokens at pinned9cccb784;C11.4GB/T17.6GB insufficient forGGUFs;Qwenstoprestoreauthorized butnotstopped;trainingpreserved.
+- ARGON_ENGRAM_CAPACITY_DONE 2026-10-16T22:18:30Z 031ee13 — adopt INT4 1.0x–1.5x Engram tables (35.65–54.53 MB, 1.05M–1.60M rows) resident in 64 MiB SC64 Cartridge SDRAM at 2.13–2.31 tok/s (x4 L160 is not significant over x1 at 1B tokens, z=-0.20; multi-epoch 3.5B exposure + knowledge_v1 + 2/3/4-gram orders are the primary levers; MicroSD supports up to 4 GiB vertically at 1.96–2.10 tok/s or 142.6–276.8 MB horizontally at 1.51 tok/s; 9-arm v3 sweep staged in experiments/t64_quality/engram_v3_sweep_jobs_v1.json).
 
 ## On resume
 1. SOL_DONE: integrated. SOL2_DONE: integrated (thinking_v2). SOL3_DONE and SOL4_DONE: integrated 2026-10-15. GEMINI_ENGRAM_DONE: merged a12d70a; integrated in latency model.
