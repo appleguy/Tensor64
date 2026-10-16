@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-16T23:04:46Z 17a0ce4 — WRXFlashT3r1 normalstop103/8950tokens,74.5min/2.003completiontok/s overall; arithmeticpartial with primaryunit/compute flags;T1prefillrunning. MacFlash~29,268texttokens,capcase01:40–02:15PDT;restart also requires SSH-ownedWRXcompletion/handoff. No newMacmodel until confirmedrestart.
+
 - GLM_EVAL_PROGRESS 2026-10-16T22:20:00Z 5def1d6 — T4 full60-dialogue packet prepared onlyWRX80, both native tokenizers50826tokens/fullreserves pass; native Herdr CPU worker survives SSH exit, disposable foreground writer dies. Existing live eval untouched; Mac reboot requires Windows completion/boundary handoff; T4generation/repeats/scores pending.
 
 - GLM_EVAL_PROGRESS 2026-10-16T22:07:30Z 9f1bef0 — owner lets Mac Flash continue; global restart hold blocks new managed Mac loads; live stream fleetw8:p2B, estimated1.11texttok/s/25,758tokens (native rate pending); WRX80 Flash T3 live, no completed score; SSH disconnect survival unresolved before reboot.

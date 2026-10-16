@@ -15,7 +15,7 @@ Input revision: `9cccb784d554d100011961cd8ead78d54327bc43` (current main at stag
 | Compaction | None for single-shot; agentic trigger earlier than80% when needed to retain full reserves |
 | 100K input | Owner approved **prefill-only timing**; no silently reduced thinking/output reserves |
 | Repeats | Flash3/task, Full2/task, time permitting; fixed seed20261016 |
-| Sampling | Thinking model-card settings; exact common sampling profile still to qualify |
+| Sampling | temperature1.0/top_p0.95, seed20261016; actual checkpoint configs agree; xhigh renders Max |
 | Concurrency | Flash1/2/4slots; verify actual context in every live slot, not just global CLI context |
 
 The original four T1 files produced only13,455rendered tokens. The owner authorized relevant additional pinned repository documents. The frozen supplemented packet is218,444bytes and **62,497rendered tokens** under both Mac checkpoint tokenizers, with31,679tokens remaining after full thinking/final reserves and margin. No source repetition or silent truncation. The original packet/counts are preserved; supplementary paths/hashes are in the manifest. Exact GGUF rendering/tokenization must be rechecked before Windows prefill.
@@ -44,7 +44,7 @@ Every measured4K/32K generation row will include prompt-processing tok/s, genera
 | --- | --- | --- | --- | --- | --- |
 | Mac Pro M2Ultra / Flash | Pending | Pending | Pending | Pending matched suite | 0 |
 | Mac Pro M2Ultra / Full | Pending | Pending | Pending | Pending | 0 |
-| WRX80 / Flash | Native Colibri qualification running | Pending | Pending | Pending | 0 |
+| WRX80 / Flash | Pending4K timing;T3(103input) completed | Pending | Pending | T3:165.645GB peakreported working set;20,957MiB peaksampledGPU | 1(T3);T1running |
 | WRX80 / Full | Native Colibri qualification running | Pending | Pending | Pending | 0 |
 
 Earlier Mac strategic-prompt results are **different tasks/settings**, retained only as operational references:
@@ -64,7 +64,7 @@ No fair completed-answer Flash/Full speed ratio or WRX80/Mac ratio has been esta
 | --- | --- | --- | --- | --- | --- |
 | T1 retrieval | Eight owner reference answers; exact match, source conflicts recorded separately;62,497token supplemented packet staged (owner authorized) | Pending | Pending | Pending | Pending |
 | T2 queue reasoning | Every admission condition, sidecars, demonstrated bug/race with line numbers;Claude coordinator review | Pending | Pending | Pending | Pending |
-| T3 arithmetic | Deterministic three-matrix/tile-scale calculation with assumptions | Pending | Pending | Pending | Pending |
+| T3 arithmetic | Deterministic three-matrix/tile-scale calculation with assumptions | Pending | Pending | Partial: bytes/scales/decimal12 correct;primary13binary/unsupportedcompute flags | Pending |
 | T4 screening | 60WRX80-only full dialogues prepared:20kept/40dropped;agreement plus disagreements;labels hidden from model | Not run: data staysWRX80 | Not run: data staysWRX80 | Packet qualified; generation pending | Packet qualified; generation pending |
 | T5 teacher | 30fixed factual items;median length,clean-stop rate,cross-model error flags and coordinator spotcheck | Pending | Pending | Pending | Pending |
 
@@ -111,3 +111,19 @@ Both Flash and Full checkpoint renderers/native C tokenizers produce **50,826tok
 A disposable CPU-only SSH writer **died after its own Mac client disconnected**. The active Windows controller/API/model are also native job members, and their parent chain leads to the Mac's foreground SSH session. Current WRX80 work must therefore finish or hand off at a completed-request boundary before Mac reboot; it is not qualified to survive that disconnect. The real eval connection/model were never signalled by the test. A separate CPU worker launched through the existing native Windows Herdr`agents` server, pane`w1:p5`, survived the invoking SSH exit and completed normally. Its parent chain leads to Windows services, with no sshd ancestor. Subsequent model runs should use that native session after fresh resource checks. This proves the CPU launch lifetime, not cold reboot or live KV migration.
 
 The partial forward5244 profile shows substantial CPU FFN work despite171.2GBexpert-cache capacity. Source review establishes that`COLI_CUDA_EXPERT_MIN_ROWS=32` gates host-streamed grouped experts; resident GPU experts have a separate path. Lowering it may add transfer cost and is an A/B candidate, not a proven fix. Preserve the live preset and working reserves until matched first-pass evidence is complete. Detailed source/metadata receipts are saved in z-agent`docs/research/colibri-strategic-20261015/wrx80-session-t4/`; no private dialogues or labels are published. No completed T1–T5score is claimed.
+
+## 16:05 PDT first completed task and restart planning
+
+WRX80FlashT3 repeat1 completed normally:103prompt/8,950completion tokens,4,469.046seconds wall (74.5minutes),35.796seconds to first visible text. Completion tokens divided by total wall =2.003tokens/s. Dividing by the post-first-text interval gives an approximate2.019tokens/s; this includes the first token in the numerator and is not an exact decode-only counter. **Do not directly compare nativeSTAT rates:** Flash's timer spans prefill, whereas Full's serve request timer starts after prefill. A matched comparison needs consistent phase boundaries.
+
+| Completed task | Wall | TTFT(first visible text) | Completion/total wall | Peak reported working set | Peak sampled GPU | Peak sampled power |
+| --- | --- | --- | --- | --- | --- | --- |
+| WRX80FlashT3r1,103input tokens | 4469.046s | 35.796s | 2.003tokens/s | 165.645decimalGB | 20957MiB | 77.42W |
+
+430telemetry samples recorded peak private commit192.377GB and minimum host free RAM56.994GB; these are distinct from working set. NativeT3 phase counters: expert matmul2025.689s,attention1884.742s,disk30.244s,head16.828s. They are native phase measurements, not a purchase-speedup forecast. This103-token task does not substitute for the required4K/32K/100K measurements.
+
+Arithmetic review:786432weight bytes+6144scale bytes=792576bytes is correct, and the answer explicitly computes the correct12-layer decimal bound. However, its primary answer switches the given14.76MB/s toMiB/s and calls13layers almost certainly intended; that conclusion is unsupported by the prompt's units. It also asserts unprovided Cortex-M compute throughput and a categorical bandwidth-only bottleneck. Retain these quality flags rather than a clean pass. Raw answer/result/telemetry remain onT and are copied for review under the Mac benchmark root`tensor64-glm-eval/wrx80-results/flash-T3-r1-attempt3/`. Full's matching task is pending. Windows has moved on toT1prefill.
+
+At23:04:46UTC, MacFlash was still reasoning, about29,268retokenized emitted tokens, no final answer. Recent text rate was0.992tokens/s(15min) or1.049(5min). Consuming the entire65,536completion allowance implies roughly01:40–02:15PDT October17; natural completion may be earlier, and this is not a guaranteed finish time. Restart readiness now has immediate priority: retain both Mac admission holds, let current Flash finish under the owner's choice, and require current SSH-owned Windows work to finish or safely hand off before Mac reboot. Do not start MacFull, optimization inference or another Mac model before actual restart confirmation.
+
+The common sampling profile is now explicitly backed by both local/Windows generation-config hashes and the publishers' HLE settings: [Full card](https://huggingface.co/zai-org/GLM-5.3/raw/main/README.md), [Flash card](https://huggingface.co/zai-org/GLM-5.3-Flash/raw/main/README.md). Those cards use1.0/0.95 for that evaluation; other published benchmarks differ. The owner-specific32K+4Kcaps and seed remain unchanged. `resolved-sampling.json` records provenance without rewriting the frozen budget profile. The staged future driver now uses the architecture renderer directly; nativeT4capacity remains50,826for both checkpoints, driver SHA`40b6fd61cd5ecd2f62281a934e7fa467a052ed07681b524cccccc87b7b704629`. The live controller remains unchanged.
