@@ -27,10 +27,18 @@ import refusal_filter as RF  # noqa: E402
 
 URL = "http://127.0.0.1:19300/v1/chat/completions"
 SYSTEM = ("You rewrite answers for a tiny assistant. Rewrite the given answer to the question as a short, plain-English reply of at most "
-          "50 words (two or three short sentences, no lists, no markdown, no headings). Keep ONLY facts that appear in the original answer; "
+          "40 words (two or three short sentences, no lists, no markdown, no headings). Keep ONLY facts that appear in the original answer; "
           "never add new facts, names, numbers or examples. Do not refuse, do not add warnings, disclaimers, advice to consult anyone, or any "
           "mention of being an AI. If the original answer itself says it is unsure, say \"I'm not sure\" briefly; otherwise never say it. "
           "The reply must be complete and end with a full stop. Output only the reply text.")
+
+
+import re
+# Prompts that carry explicit output-format constraints (bullets, titles, placeholders, word/sentence counts, casing, keywords ...) need
+# format fidelity: rewriting them into a plain short paragraph would teach the model to IGNORE the instruction, so they are excluded from the pool.
+CONSTRAINT = re.compile(r"(?i)\b(your (response|answer|reply) (should|must|needs)|(response|answer|reply) (should|must) |at least \d+|at most \d+|exactly \d+|less than \d+|"
+                        r"bullet|placeholder|wrapped in|angular|highlight|markdown|keywords?|p\.s\.|postscript|title|lowercase|uppercase|capital|"
+                        r"no commas?|do not (include|use|mention)|separated by|paragraphs?|sentences?|\d+ words|word limit|one word|in a single|format)\b")
 
 
 def load(src: Path, tok, n: int, max_orig_chars: int):
@@ -38,7 +46,7 @@ def load(src: Path, tok, n: int, max_orig_chars: int):
     for line in src.open(encoding="utf-8"):
         r = json.loads(line)
         m = r["messages"]
-        if len(m) != 2 or len(m[1]["content"]) > max_orig_chars or len(tok.encode(m[1]["content"]).ids) <= 64:
+        if len(m) != 2 or len(m[1]["content"]) > max_orig_chars or len(tok.encode(m[1]["content"]).ids) <= 64 or CONSTRAINT.search(m[0]["content"]):
             continue
         rows.append((hashlib.sha256(r["id"].encode()).hexdigest(), r))
     rows.sort(key=lambda x: x[0])
