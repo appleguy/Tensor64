@@ -61,8 +61,10 @@ def run(job: str, root: Path = ROOT) -> dict:
                                                          "early_eos_le_16", "early_eos_le_32", "early_eos_le_64")},
                         "instruction_following_6items": {"passed": sum(v for _, v in chk), "of": len(chk)},
                         "mean_three_gram_repetition": round(sum(r.get("three_gram_repetition_fraction", 0) for r in rows) / len(rows), 4)}
-    for f in (root / "evals").glob(f"longq_{job}_factual_likelihood_v1_{DATE}/*.json"):
+    for f in (root / "evals").glob(f"longq_{job}_factual_likelihood_v1_{DATE}/factual_likelihood_v1.json"):
         d = json.loads(f.read_text())
+        if "mc" not in d:
+            continue
         out["factuality"] = {"mc600_chat_acc_norm": round(d["mc"]["chat"]["all"]["acc_norm"], 4),
                              "mc600_plain_acc_norm": round(d["mc"]["plain"]["all"]["acc_norm"], 4),
                              "chance": round(d["mc"]["chat"]["all"]["chance"], 4),
