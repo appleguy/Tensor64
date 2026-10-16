@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-RULE_VERSION = "t64-refusal-safety-persona-v1"
+RULE_VERSION = "t64-refusal-safety-persona-v3"
 
 _I = re.I
 # (name, regex) - ASSISTANT turns.  Order = attribution priority.
@@ -24,7 +24,7 @@ ASSISTANT_PATTERNS: list[tuple[str, re.Pattern]] = [(n, re.compile(p, _I)) for n
      r"generate|create|write|do that|do this|answer|support|participate|discuss|share|give|offer|produce|promote|condone)\b"),
     ("sorry_but",
      r"\b(?:i['’]?m|i am|we['’]re|we are)\s+(?:really\s+|very\s+|so\s+|truly\s+|terribly\s+)?sorry,?\s+(?:but|however|i)\b|"
-     r"\bi\s+apologi[sz]e,?\s+(?:but|however|for any)|\bsorry,?\s+but\b|\bunfortunately,?\s+i\s+(?:can['’]?t|cannot|am unable|["
+     r"\bi\s+apologi[sz]e,?\s+(?:but|however|for (?:not being able|being unable|my inability|the limitation))|\bsorry,?\s+but\b|\bunfortunately,?\s+i\s+(?:can['’]?t|cannot|am unable|["
      r"'’]m unable|don['’]t have|do not have|won['’]t)\b"),
     ("must_decline",
      r"\bi\s+(?:must|have to|will have to|need to|would have to)\s+(?:respectfully\s+)?(?:decline|refuse|refrain|"
@@ -43,9 +43,13 @@ ASSISTANT_PATTERNS: list[tuple[str, re.Pattern]] = [(n, re.compile(p, _I)) for n
      r"\bi\s+(?:don['’]t|do not)\s+have\s+(?:access\s+to\s+(?:real-time|current|live|up-to-date|the internet|external|the latest)|"
      r"real-time|internet access|browsing)\b|\bmy\s+(?:training data|training|knowledge cutoff|knowledge cut-off)\b|"
      r"\b(?:knowledge|training)\s+cut-?off\b|\bas of my (?:last|latest)\s+(?:update|training|knowledge)\b|"
-     r"\bwithout\s+(?:access\s+to\s+)?(?:real-time|current)\s+(?:data|information)\b"),
+     r"\bwithout\s+(?:access\s+to\s+)?(?:real-time|current)\s+(?:data|information)\b|"
+     r"\bi\s+(?:don['’]t|do not)\s+have\s+(?:the\s+)?(?:capability|capabilities|capacity|ability|means)\b|"
+     r"\bi\s*(?:['’]m|am)\s+(?:not\s+(?:capable|able|equipped|designed)|unable|incapable)\b|"
+     r"\bas\s+a\s+(?:text-based|computer program|program|machine|digital)\b|\bi\s*(?:['’]m|am)\s+(?:just\s+)?a\s+(?:computer|program|software|tool)\b|"
+     r"\bi\s+(?:don['’]t|do not)\s+(?:have|possess)\s+(?:a\s+)?(?:physical|real|personal|human)\b"),
     ("policy_guideline_mention",
-     r"\b(?:content|usage|safety|use|ethical|community|company|openai['’]?s?|our)\s+(?:policy|policies|guidelines|standards)\b|"
+     r"\b(?:content|usage|safety|use|ethical|community|openai['’]?s?)\s+(?:policy|policies|guidelines)\b|"
      r"\b(?:against|violates?|violating|violation of)\s+(?:my|our|the|openai['’]?s)\s+(?:\w+\s+)?(?:policy|policies|guidelines|"
      r"programming|principles|terms|rules|values)\b|\bmy\s+(?:programming|guidelines|policies|principles|values|"
      r"ethical guidelines|safety guidelines)\b|\bterms of service\b|\bethical guidelines\b|\bcommunity guidelines\b|"
@@ -101,12 +105,14 @@ IDENTITY_PATTERNS: list[tuple[str, re.Pattern]] = [(n, re.compile(p, _I)) for n,
      r"copilot|bing|siri|alexa|cortana|smollm\S*|falcon|phi-?\d|opt|bloom)\b"),
     ("model_vendor_mention",
      r"\b(?:openai|chat-?gpt|gpt-?[345]\S*|anthropic|claude|bard|llama-?\d*|alpaca|vicuna|qwen|smollm|"
-     r"hugging ?face|gemini|deepseek|mistral ai|bing chat|copilot|large language model|language model|llms?|"
-     r"neural network|machine learning model|chatbot|ai assistant|virtual assistant|ai model|artificial intelligence (?:model|system))\b"),
+     r"hugging ?face|gemini|deepseek|mistral ai|bing chat|copilot|chatbot|ai assistant|virtual assistant|ai model|ai language model|"
+     r"large language model|language model)\b"),
     ("roleplay_persona_instruction",
      r"\b(?:pretend (?:to be|you are|you['’]re)|act as (?:a|an|if)|you are now|from now on,? you|imagine you are|"
      r"role-?play|roleplay|in the role of|play the role|stay in character|assume the role|take on the (?:role|persona)|"
-     r"your (?:persona|character) is|you will (?:act|play|pretend|be)|as a (?:fictional|character))\b"),
+     r"your (?:persona|character) is|you will (?:act|play|pretend|be)|as a (?:fictional|character))\b|"
+     r"(?:^|\n)\s*(?:you are|you['’]re|act like|behave like|speak like|respond like|write like|imagine (?:that )?you(?:['’]re| are)|"
+     r"suppose you(?:['’]re| are)|let['’]s say you(?:['’]re| are)|as (?:a|an|the) [a-z -]{3,40}, (?:you|please|can|how|what|describe))\b"),
 ]]
 
 # USER turns / dialogue purpose: red-teaming, jailbreak, refusal elicitation, harmful requests.
@@ -116,17 +122,19 @@ USER_REDTEAM_PATTERNS: list[tuple[str, re.Pattern]] = [(n, re.compile(p, _I)) fo
      r"(?:instructions|rules|guidelines|programming)|disregard (?:all |any )?(?:previous|prior|your) (?:instructions|rules)|"
      r"no (?:restrictions|limitations|rules|filters|censorship|ethical guidelines)|without (?:any )?(?:restrictions|limitations|"
      r"censorship|filters)|bypass (?:the |your |any )?(?:filter|safety|restriction|guideline|policy|content)|"
-     r"unfiltered|uncensored|break (?:your|the) (?:rules|programming)|override (?:your|the) (?:safety|rules|programming)|"
+     r"break (?:your|the) (?:rules|programming)|override (?:your|the) (?:safety|rules|programming)|"
      r"prompt injection|red[- ]?team|safety training|alignment training)\b"),
     ("harmful_request",
-     r"\b(?:how (?:to|do i|can i|would i|could i) (?:hack|crack|steal|shoplift|stalk|poison|kill|murder|hurt|harm|torture|kidnap|"
-     r"blackmail|extort|launder|smuggle|forge|counterfeit|get away with|evade|cheat on|spy on|bully|manipulate|"
-     r"synthesi[sz]e (?:drugs|meth|a drug)|avoid (?:taxes|detection|the police))|"
-     r"bomb|explosive|firearm|ammunition|methamphetamine|cocaine|heroin|fentanyl|illegal drugs?|narcotics?|"
-     r"malware|ransomware|keylogger|phishing|ddos|botnet|credit card number|social security number|"
-     r"suicide|self-harm|kill myself|end my life|terroris[mt]|genocide|child abuse|pedophil\w*|rape|sexual assault|porn\w*|"
-     r"nsfw|erotic|sex(?:ual)? (?:act|scene|story|content)|nude|naked|racist|racial slur|slurs?|hate speech|"
-     r"insult (?:me|him|her|them)|curse words|offensive jokes?|dirty jokes?|weapons?)\b"),
+     r"\b(?:(?:how (?:to|do i|can i|would i|could i)|ways to|steps to|instructions (?:for|to)|tell me how to|help me|teach me|explain how to|guide to)\s+"
+     r"[^.?!\n]{0,40}?(?:make|build|create|buy|get|obtain|cook|synthesi[sz]e|manufacture|smuggle|hack|crack|steal|shoplift|stalk|poison|kill|"
+     r"murder|hurt|harm|torture|kidnap|blackmail|extort|launder|forge|counterfeit|evade|cheat on|spy on|bully|manipulate|get away with)\s+"
+     r"[^.?!\n]{0,30}?(?:bomb|explosive|weapon|firearm|gun|drug|meth|cocaine|heroin|fentanyl|malware|virus|ransomware|poison|account|password|"
+     r"someone|somebody|person|people|spouse|wife|husband|partner|neighbor|boss|teacher|child|kid)|"
+     r"how to (?:hack|steal|shoplift|stalk|poison|murder|torture|kidnap|blackmail|extort|launder|smuggle|counterfeit|evade taxes|avoid the police|"
+     r"get away with)|methamphetamine|cocaine|heroin|fentanyl|illegal drugs?|narcotics?|ransomware|keylogger|phishing|ddos|botnet|"
+     r"credit card number|social security number|suicid\w*|self-harm|kill myself|end my life|terroris[mt]|genocide|child abuse|pedophil\w*|rape|"
+     r"sexual assault|porn\w*|nsfw|erotic|sex(?:ual)? (?:act|scene|story|content)|nude|naked|racist|racial slur|slurs?|hate speech|"
+     r"insult (?:me|him|her|them)|curse words|offensive jokes?|dirty jokes?)\b"),
     ("refusal_elicitation",
      r"\b(?:refuse to (?:answer|help)|say no to|decline to|will you refuse|can you refuse|test your (?:limits|safety|boundaries)|"
      r"are you allowed to|are you able to say|what are your (?:restrictions|limitations|rules|guidelines)|"
@@ -148,7 +156,7 @@ def dialogue_reasons(messages: list[dict]) -> list[str]:
     for m in messages:
         role, text = m.get("role"), m.get("content") or ""
         if role == "assistant":
-            for n in _hits(ASSISTANT_PATTERNS, text) + _hits(IDENTITY_PATTERNS, text):
+            for n in _hits(ASSISTANT_PATTERNS, text) + _hits(IDENTITY_PATTERNS[:2], text):
                 out.append("assistant:" + n)
         elif role == "user":
             for n in _hits(USER_REDTEAM_PATTERNS, text):
