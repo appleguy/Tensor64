@@ -107,8 +107,9 @@ def main():
         d = digest24(msgs)
         for split in ("train", "heldout"):
             if d in want[split]:
-                if d in found[split]:
-                    raise SystemExit("duplicate digest in source: " + d)
+                if d in found[split]:  # exact duplicate row in the raw parquet: the screen kept one copy, so keep only the first
+                    n["duplicate_rows_skipped"] = n.get("duplicate_rows_skipped", 0) + 1
+                    continue
                 found[split].add(d)
                 if tk is not None:
                     new, ok = [], True
