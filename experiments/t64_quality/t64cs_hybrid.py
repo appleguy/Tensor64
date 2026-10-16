@@ -614,6 +614,11 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
     rsp_ms = 1000.0 * macs * RSP_TICKS_PER_MAC_INT4 / COUNT_HZ
     cpu_ms = 1000.0 * steps * CPU_LAYER_OVERHEAD_SEC
 
+    v2_rep = None
+    if cfg.engram_v2 is not None:
+        from experiments.t64_quality.engram_v2 import byte_report
+        v2_rep = byte_report(cfg.engram_v2, d_model=d)
+
     return {
         "config": asdict(cfg),
         "params": {
@@ -623,7 +628,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
             "per_expert": expert,
             "expert_pool_total": n_pool * expert,
             "routers": cfg.n_routers * router,
-            "engram_tables_sd": 2 * cfg.engram_slots * cfg.engram_dim if cfg.use_engram else 0,
+            "engram_tables_sd": 2 * cfg.engram_slots * cfg.engram_dim if cfg.use_engram else (int(v2_rep["table_params"]) if v2_rep else 0),
             "effective_layers": steps,
         },
         "rdram": {
@@ -659,11 +664,12 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
         },
         "cart_sdram_bytes": n_pool * expert_bytes + head_bytes + resident_bytes + (core_stream if not cfg.core_resident else 0),
         "microsd": {
-            "engram_bytes": 2 * cfg.engram_slots * sd_slot_bytes if cfg.use_engram else 0,
+            "engram_bytes": 2 * cfg.engram_slots * sd_slot_bytes if cfg.use_engram else (int(v2_rep["table_bytes_deployed"]) if v2_rep else 0),
             "slot_bytes": sd_slot_bytes,
-            "reads_per_token": 2 if cfg.use_engram else 0,
-            "read_ms_per_token_uncontended": 2 * SD_SLOT_READ_SEC * 1000 if cfg.use_engram else 0,
+            "reads_per_token": 2 if cfg.use_engram else (int(v2_rep["lookups_per_token"]) if v2_rep else 0),
+            "read_ms_per_token_uncontended": (2 if cfg.use_engram else (int(v2_rep["lookups_per_token"]) if v2_rep else 0)) * SD_SLOT_READ_SEC * 1000,
         },
+        **({"engram_v2": v2_rep} if v2_rep is not None else {}),
     }
 
 

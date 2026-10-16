@@ -132,7 +132,8 @@ def build_eval_disjoint_sampler(root: Path, split: str, seq_len: int,
                                 mix: dict[str,float], eos_token_id: int,
                                 vocab_size: int, seed: int,
                                 exclusions: dict[str, dict[str, set[str]]],
-                                family_roots: dict[str, Path] | None = None):
+                                family_roots: dict[str, Path] | None = None,
+                                left_ctx_len: int = 2):
     """Build the existing document-aware sampler, then enforce pinned skips.
 
     Families in `family_roots` (separate extra corpora, e.g. knowledge_v1) are screened against the locked
@@ -141,7 +142,8 @@ def build_eval_disjoint_sampler(root: Path, split: str, seq_len: int,
     sampler = DocumentMaskedSamplerV2(
         root, split, seq_len, mix,
         eos_token_id=eos_token_id, vocab_size=vocab_size, seed=seed,
-        **({"family_roots": family_roots} if family_roots else {}))  # kwarg only when used: stays compatible with already-loaded older sampler modules
+        **({"family_roots": family_roots} if family_roots else {}),
+        **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}))  # kwarg only when used: stays compatible with already-loaded older sampler modules
     groups = {fam: (set() if fam in (family_roots or {}) else exclusions[split][fam]) for fam in sampler.names}
     stats = filter_live_sampler(sampler, root, split, groups)
     return sampler, stats

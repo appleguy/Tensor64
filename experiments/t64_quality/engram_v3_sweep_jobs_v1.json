@@ -1,0 +1,582 @@
+[
+ {
+  "id": "L240_ev3_1b_int4_1x_cartfit",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.5,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 1a (INT4 1x Cartridge-fit, matched to L220 1.0B refined_v3): orders=[2,3], heads=4, d_head=64, rows=[98304,163840] (1,048,632 total rows), table_bits=4 (35.65 MB / 34.00 MiB deployed; fits 100% in 64 MiB SC64 Cartridge SDRAM with 18.00 MiB headroom), qat_start_frac=0.50. ~1.56 h on RTX 4090."
+ },
+ {
+  "id": "L240_ev3_1b_int4_1x_cartfit_factual",
+  "factual_eval": {
+   "of": "L240_ev3_1b_int4_1x_cartfit"
+  },
+  "description": "factual_likelihood_v1 eval of L240_ev3_1b_int4_1x_cartfit final.pt"
+ },
+ {
+  "id": "L240_ev3_1b_int4_1x_cartfit_ifeval",
+  "eval_variant": {
+   "of": "L240_ev3_1b_int4_1x_cartfit",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L240_ev3_1b_int4_1x_cartfit final.pt"
+ },
+ {
+  "id": "L241_ev3_1b_int4_1p5x_cartmax",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.5,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 1b (INT4 1.5x max Cartridge-SDRAM capacity, matched to L220 1.0B refined_v3): orders=[2,3], heads=4, d_head=64, rows=[147456,245760] (1,572,912 total rows), table_bits=4 (53.48 MB / 51.00 MiB deployed <= 52.00 MiB Cart SDRAM ceiling). ~1.58 h on RTX 4090."
+ },
+ {
+  "id": "L241_ev3_1b_int4_1p5x_cartmax_factual",
+  "factual_eval": {
+   "of": "L241_ev3_1b_int4_1p5x_cartmax"
+  },
+  "description": "factual_likelihood_v1 eval of L241_ev3_1b_int4_1p5x_cartmax final.pt"
+ },
+ {
+  "id": "L241_ev3_1b_int4_1p5x_cartmax_ifeval",
+  "eval_variant": {
+   "of": "L241_ev3_1b_int4_1p5x_cartmax",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L241_ev3_1b_int4_1p5x_cartmax final.pt"
+ },
+ {
+  "id": "L242_ev3_1b_int8_0p5x_half",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     49152,
+     81920
+    ],
+    "table_bits": 8,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 1c (INT8 0.5x iso-byte Cartridge control vs L240, matched to L220 1.0B refined_v3): orders=[2,3], heads=4, d_head=64, rows=[49152,81920] (524,336 total rows), table_bits=8 (34.61 MB / 33.00 MiB deployed). Tests 0.5x rows INT8 vs 1.0x rows INT4 at ~35 MB Cart SDRAM footprint. ~1.54 h on RTX 4090."
+ },
+ {
+  "id": "L242_ev3_1b_int8_0p5x_half_factual",
+  "factual_eval": {
+   "of": "L242_ev3_1b_int8_0p5x_half"
+  },
+  "description": "factual_likelihood_v1 eval of L242_ev3_1b_int8_0p5x_half final.pt"
+ },
+ {
+  "id": "L242_ev3_1b_int8_0p5x_half_ifeval",
+  "eval_variant": {
+   "of": "L242_ev3_1b_int8_0p5x_half",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L242_ev3_1b_int8_0p5x_half final.pt"
+ },
+ {
+  "id": "L243_ev3_1b_orders234_int4",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3,
+     4
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     65536,
+     98304,
+     98304
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.5,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 2 (2/3/4-gram orders at iso-rows and iso-bytes vs L240, matched to L220 1.0B refined_v3): orders=[2,3,4], heads=4, d_head=64, rows=[65536,98304,98304] (1,048,620 total rows, H=12 lookups, d_mem=768), table_bits=4 (35.66 MB / 34.00 MiB deployed). Tests whether 4-gram keys improve multi-word factual recall. ~1.68 h on RTX 4090."
+ },
+ {
+  "id": "L243_ev3_1b_orders234_int4_factual",
+  "factual_eval": {
+   "of": "L243_ev3_1b_orders234_int4"
+  },
+  "description": "factual_likelihood_v1 eval of L243_ev3_1b_orders234_int4 final.pt"
+ },
+ {
+  "id": "L243_ev3_1b_orders234_int4_ifeval",
+  "eval_variant": {
+   "of": "L243_ev3_1b_orders234_int4",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L243_ev3_1b_orders234_int4 final.pt"
+ },
+ {
+  "id": "L244_ev3_1b_heads2_dh128_int4",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 2,
+    "d_head": 128,
+    "rows": [
+     196608,
+     327680
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.5,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 3a (2 heads x d_head=128 at fixed d_mem=512 and 67.1M table params, matched to L220 1.0B refined_v3): orders=[2,3], heads=2, d_head=128, rows=[196608,327680], table_bits=4 (34.60 MB / 33.00 MiB deployed, H=4 lookups/tok). Halves per-token SD sector reads while doubling per-table row count. ~1.52 h on RTX 4090."
+ },
+ {
+  "id": "L244_ev3_1b_heads2_dh128_int4_factual",
+  "factual_eval": {
+   "of": "L244_ev3_1b_heads2_dh128_int4"
+  },
+  "description": "factual_likelihood_v1 eval of L244_ev3_1b_heads2_dh128_int4 final.pt"
+ },
+ {
+  "id": "L244_ev3_1b_heads2_dh128_int4_ifeval",
+  "eval_variant": {
+   "of": "L244_ev3_1b_heads2_dh128_int4",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L244_ev3_1b_heads2_dh128_int4 final.pt"
+ },
+ {
+  "id": "L245_ev3_1b_heads8_dh32_int4",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 8,
+    "d_head": 32,
+    "rows": [
+     49152,
+     81920
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.5,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 3b (8 heads x d_head=32 at fixed d_mem=512 and 67.1M table params, matched to L220 1.0B refined_v3): orders=[2,3], heads=8, d_head=32, rows=[49152,81920], table_bits=4 (37.75 MB / 36.00 MiB deployed, H=16 lookups/tok). Tests 8-way multi-head hash collision suppression. ~1.72 h on RTX 4090."
+ },
+ {
+  "id": "L245_ev3_1b_heads8_dh32_int4_factual",
+  "factual_eval": {
+   "of": "L245_ev3_1b_heads8_dh32_int4"
+  },
+  "description": "factual_likelihood_v1 eval of L245_ev3_1b_heads8_dh32_int4 final.pt"
+ },
+ {
+  "id": "L245_ev3_1b_heads8_dh32_int4_ifeval",
+  "eval_variant": {
+   "of": "L245_ev3_1b_heads8_dh32_int4",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L245_ev3_1b_heads8_dh32_int4 final.pt"
+ },
+ {
+  "id": "L246_ev3_1b_refined_v3_knowledge_int4",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.5,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 4a (Knowledge-corpus mix on policy-clean refined_v3 at 1.0B tokens, matched to L240/L220): mix general=0.78,simplewiki=0.06,facts=0.16 (FineMath dropped; 35,378 policy-excluded general docs + 9 locked-eval docs removed), INT4 1x table (35.65 MB). ~1.56 h on RTX 4090."
+ },
+ {
+  "id": "L246_ev3_1b_refined_v3_knowledge_int4_factual",
+  "factual_eval": {
+   "of": "L246_ev3_1b_refined_v3_knowledge_int4"
+  },
+  "description": "factual_likelihood_v1 eval of L246_ev3_1b_refined_v3_knowledge_int4 final.pt"
+ },
+ {
+  "id": "L246_ev3_1b_refined_v3_knowledge_int4_ifeval",
+  "eval_variant": {
+   "of": "L246_ev3_1b_refined_v3_knowledge_int4",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L246_ev3_1b_refined_v3_knowledge_int4 final.pt"
+ },
+ {
+  "id": "L247_ev3_3p5b_refined_v3_knowledge_int4",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 4,
+  "train": {
+   "steps": 26700,
+   "warmup": 1000,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 4b (3.5B tokens matched to L231_lead_3p5b_refined_v3 with knowledge_v1 mix and Cartridge-fit INT4 1x table): 26,700 steps = 3.50B tokens (~2.84 epochs of kept general, ~3.67 epochs of simplewiki, ~4.05 epochs of facts), table_bits=4 (35.65 MB / 34.00 MiB). ~5.30 h on RTX 4090 (<=6 h rule)."
+ },
+ {
+  "id": "L247_ev3_3p5b_refined_v3_knowledge_int4_factual_s10680",
+  "factual_eval": {
+   "of": "L247_ev3_3p5b_refined_v3_knowledge_int4",
+   "checkpoint_step": 10680
+  },
+  "description": "factual_likelihood_v1 eval of L247 ckpt_step_10680.pt"
+ },
+ {
+  "id": "L247_ev3_3p5b_refined_v3_knowledge_int4_factual_s21360",
+  "factual_eval": {
+   "of": "L247_ev3_3p5b_refined_v3_knowledge_int4",
+   "checkpoint_step": 21360
+  },
+  "description": "factual_likelihood_v1 eval of L247 ckpt_step_21360.pt"
+ },
+ {
+  "id": "L247_ev3_3p5b_refined_v3_knowledge_int4_factual",
+  "factual_eval": {
+   "of": "L247_ev3_3p5b_refined_v3_knowledge_int4"
+  },
+  "description": "factual_likelihood_v1 eval of L247 final.pt"
+ },
+ {
+  "id": "L247_ev3_3p5b_refined_v3_knowledge_int4_ifeval",
+  "eval_variant": {
+   "of": "L247_ev3_3p5b_refined_v3_knowledge_int4",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L247 final.pt"
+ },
+ {
+  "id": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3,
+     4
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     131072,
+     196608,
+     196608
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 4,
+  "train": {
+   "steps": 25000,
+   "warmup": 1000,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 5000,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "engram_lr_mult": 8.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Engram v3 sweep Arm 4c (3.28B tokens multi-epoch scaling test: orders=[2,3,4], 2x rows=2,097,204 total rows = 71.31 MB / 68.00 MiB INT4, engram_lr_mult=8.0 on refined_v3 + knowledge_v1): tests whether 2x table capacity + 4-gram keys beats 1x L247 once given >3B tokens of dense factual exposure. 25,000 steps (~5.45 h at 167k tok/s <= 6 h rule)."
+ },
+ {
+  "id": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4_factual_s10000",
+  "factual_eval": {
+   "of": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4",
+   "checkpoint_step": 10000
+  },
+  "description": "factual_likelihood_v1 eval of L248 ckpt_step_10000.pt"
+ },
+ {
+  "id": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4_factual_s20000",
+  "factual_eval": {
+   "of": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4",
+   "checkpoint_step": 20000
+  },
+  "description": "factual_likelihood_v1 eval of L248 ckpt_step_20000.pt"
+ },
+ {
+  "id": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4_factual",
+  "factual_eval": {
+   "of": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4"
+  },
+  "description": "factual_likelihood_v1 eval of L248 final.pt"
+ },
+ {
+  "id": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4_ifeval",
+  "eval_variant": {
+   "of": "L248_ev3_3p5b_refined_v3_o234_2x_knowledge_int4",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L248 final.pt"
+ }
+]

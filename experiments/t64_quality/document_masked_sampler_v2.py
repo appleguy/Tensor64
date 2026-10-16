@@ -15,13 +15,15 @@ import torch
 class DocumentMaskedSamplerV2:
  def __init__(self,root:Path,split:str,seq_len:int,mix:dict[str,float],
               eos_token_id:int=0,vocab_size:int=8192,seed:int=1996,
-              family_roots:dict[str,Path]|None=None):
+              family_roots:dict[str,Path]|None=None,left_ctx_len:int=2):
   # family_roots: optional {family: separate compiled root} so extra families (e.g. knowledge_v1
   # simplewiki/facts) can be mixed with the main root. Default None keeps single-root behaviour.
   if split not in ("train","val") or seq_len<8 or seq_len>4096:
    raise ValueError("invalid split or sequence length")
+  if isinstance(left_ctx_len,bool) or not isinstance(left_ctx_len,int) or not 1<=left_ctx_len<=16:
+   raise ValueError("invalid left_ctx_len")
   if root.is_symlink() or not root.is_dir():raise ValueError("invalid corpus root")
-  self.eos=eos_token_id;self.vocab=vocab_size;self.seq_len=seq_len
+  self.eos=eos_token_id;self.vocab=vocab_size;self.seq_len=seq_len;self.left_ctx_len=left_ctx_len
   self.rng=np.random.default_rng(seed)
   self.tokens={};self.mask={};self.docs={}
   self.cumulative_starts={};self.total_starts={}
@@ -70,7 +72,7 @@ class DocumentMaskedSamplerV2:
   if batch_size<1:raise ValueError("invalid batch size")
   L=self.seq_len+1
   tokens=np.full((batch_size,L),self.eos,dtype=np.int64)
-  left=np.full((batch_size,2),self.vocab,dtype=np.int64)
+  left=np.full((batch_size,self.left_ctx_len),self.vocab,dtype=np.int64)
   targets=np.full((batch_size,self.seq_len),-100,dtype=np.int64)
   valid_count=0
   source=self.rng.choice(len(self.names),size=batch_size,p=self.probs)
@@ -91,8 +93,8 @@ class DocumentMaskedSamplerV2:
     label_mask=np.asarray(m[start+1:stop],dtype=bool)
     if not np.any(label_mask):continue
     tokens[ix,:len(positions)]=positions
-    if start-lo>=2:left[ix,:]=data[start-2:start].astype(np.int64)
-    elif start-lo==1:left[ix,1]=int(data[start-1])
+    avail=min(self.left_ctx_len,start-lo)
+    if avail>0:left[ix,self.left_ctx_len-avail:]=data[start-avail:start].astype(np.int64)
     # Left-padded by vocab_size sentinel so Engram never crosses documents.
     raw=np.asarray(data[start+1:stop],dtype=np.int64)
     targets[ix,:len(raw)]=np.where(label_mask,raw,-100)

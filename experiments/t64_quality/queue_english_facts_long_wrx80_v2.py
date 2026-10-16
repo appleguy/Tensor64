@@ -77,8 +77,8 @@ DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": 
 SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
 FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id, ["checkpoint_step": N]}
-EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides (steps/warmup/qat_start_frac/ckpt_every/val_every/max_exposure)
-TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float}
+EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides (steps/warmup/qat_start_frac/ckpt_every/val_every/max_exposure/engram_lr_mult)
+TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float, "engram_lr_mult": float}
 # Optional non-numeric train overrides (default mix unchanged): data mix string, extra compiled roots, per-family exposure caps.
 TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
@@ -555,6 +555,7 @@ def command(row: dict) -> list:
                 "--log-every", "50", "--val-every", str(tr.get("val_every", 500)), "--val-seqs", "64",
                 "--ckpt-every", str(tr.get("ckpt_every", 1000)), "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
                 "--qat-bits", str(qat_bits_of(jid))] + \
+               (["--engram-lr-mult", str(tr["engram_lr_mult"])] if "engram_lr_mult" in tr else []) + \
                [x for r in tr.get("extra_corpus_roots", []) for x in ("--extra-corpus-root", r)] + \
                (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else []) + \
                (["--policy-exclusion-list", str(POLICY_EXCLUSION_LIST), "--policy-exclusion-sha256", tr["policy_exclusion_sha256"]]

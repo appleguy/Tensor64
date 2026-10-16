@@ -374,11 +374,13 @@ def main() -> None:
     model = T64CSHybrid(cfg).to(device)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
+    left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
     if args.v2_corpus_root is not None:
         sampler = V2TrainerSamplerAdapter(args.v2_corpus_root, args.seq_len, mix,
                                          tokenizer.eos_token_id, len(tokenizer), args.seed,
                                          exclusions=exclusions,
-                                         family_roots={f: v[0] for f, v in extra.items()} or None)
+                                         family_roots={f: v[0] for f, v in extra.items()} or None,
+                                         **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}))
         excluded_docs = {f"{sp}:{fam}": st["documents_excluded"] for sp, d in sampler.exclusion_stats.items() for fam, st in d.items()}
         print(f"[*] Locked-eval exclusion: {sum(excluded_docs.values())} documents excluded {excluded_docs}", flush=True)
     else:
