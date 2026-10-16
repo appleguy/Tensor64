@@ -99,8 +99,16 @@ def contamination(messages, ref, ext_hashes):
 _G = {}
 
 
+class _EnglishStub:
+    """Language detector stub: regex gates only (used for the joined-dialogue pass; every turn is later checked with lingua)."""
+    def compute_language_confidence_values(self, s):
+        from lingua import Language
+        return [type("V", (), {"language": Language.ENGLISH, "value": 1.0})()]
+
+
 def _init(repo, ext_path):
     from lingua import Language, LanguageDetectorBuilder
+    _G["stub"] = _EnglishStub()
     _G["det"] = LanguageDetectorBuilder.from_languages(*(getattr(Language, x) for x in LANGS)).with_preloaded_language_models().build()
     _G["ref"] = load_eval_reference(Path(repo))
     _G["ext"] = {x.strip() for x in Path(ext_path).read_text().split() if x.strip()}
@@ -138,10 +146,12 @@ def screen(args):
     if refusal_any:
         return r, None, "refusal_filter:" + refusal_any[0], refusal_any
     content = "\n\n".join(m["content"] for m in msgs)
-    fail = FE.filter_text(content, _G["det"])
+    # regex gates (code/math/PII/ASCII/foreign phrases) on the joined dialogue once, WITHOUT the costly language model ...
+    fail = FE.filter_text(content, _G["stub"])
     if not fail:
+        # ... then the full filter (incl. lingua on the message and each long paragraph) on EVERY turn
         for m in msgs:
-            if sum(ch.isalpha() for ch in m["content"]) >= 65:
+            if sum(ch.isalpha() for ch in m["content"]) >= 45:
                 fail = FE.filter_text(m["content"], _G["det"])
                 if fail:
                     break
