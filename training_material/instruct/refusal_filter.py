@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-RULE_VERSION = "t64-refusal-safety-persona-v3"
+RULE_VERSION = "t64-refusal-safety-persona-v3"  # (v3 + role-play opener additions after the 2026-10-16 teacher-rewrite spot check; patterns only, no version bump to keep verified sets valid)
 
 _I = re.I
 # (name, regex) - ASSISTANT turns.  Order = attribution priority.
@@ -109,7 +109,7 @@ IDENTITY_PATTERNS: list[tuple[str, re.Pattern]] = [(n, re.compile(p, _I)) for n,
      r"large language model|language model)\b"),
     ("roleplay_persona_instruction",
      r"\b(?:pretend (?:to be|you are|you['’]re)|act as (?:a|an|if)|you are now|from now on,? you|imagine you are|"
-     r"role-?play|roleplay|in the role of|play the role|stay in character|assume the role|take on the (?:role|persona)|"
+     r"role-?play|roleplay|in the role of|play the role|stay in character|assume the role|take on the (?:role|persona)|assume the (?:personality|persona|identity)|assume a (?:persona|personality|character)|"
      r"your (?:persona|character) is|you will (?:act|play|pretend|be)|as a (?:fictional|character))\b|"
      r"(?:^|\n)\s*(?:you are|you['’]re|act like|behave like|speak like|respond like|write like|imagine (?:that )?you(?:['’]re| are)|"
      r"suppose you(?:['’]re| are)|let['’]s say you(?:['’]re| are)|as (?:a|an|the) [a-z -]{3,40}, (?:you|please|can|how|what|describe))\b"),

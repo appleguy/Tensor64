@@ -41,6 +41,11 @@ CONSTRAINT = re.compile(r"(?i)\b(your (response|answer|reply) (should|must|needs
                         r"no commas?|do not (include|use|mention)|separated by|paragraphs?|sentences?|\d+ words|word limit|one word|in a single|format)\b")
 
 
+# v1.1 (after the 31-rewrite spot check): artifact-generating tasks (plan/outline/checklist/list/table/N questions) lose their form when squeezed into
+# a short paragraph; restrict future pools to explanatory/answering prompts.  Not applied to the already-running pilot.
+FORM_TASK = re.compile(r"(?i)^\s*(generate|create|write|list|outline|design|compose|draft|make|develop|produce|assume|pretend|act )|\b(plan|checklist|outline|itinerary|schedule|table|recipe|poem|story|script|persona|personality)\b")
+
+
 def load(src: Path, tok, n: int, max_orig_chars: int):
     rows = []
     for line in src.open(encoding="utf-8"):
