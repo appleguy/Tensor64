@@ -11,14 +11,13 @@ Writes one JSON audit file.
 """
 from __future__ import annotations
 
+import array
 import argparse
 import collections
 import json
 import statistics
 import sys
 from pathlib import Path
-
-import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -49,6 +48,8 @@ def main():
     eos = tk.token_to_id("<|endoftext|>")
 
     ife, n = S2.load_ifeval(a.ifeval)
+    lite_keys = {json.loads(l)["key"] for l in a.ifeval_lite.open()}
+    ife_all = {json.loads(l)["key"] for l in a.ifeval.open()}
     ref = SC.load_eval_reference(REPO)
     ext = {x.strip() for x in a.ext_hashes.read_text().split() if x.strip()}
 
@@ -108,15 +109,19 @@ def main():
     # Compiled bins: clean EOS per doc, token totals
     eos_ok = collections.Counter()
     for split in ("train", "val"):
-        toks = np.fromfile(a.compiled / f"{split}_dialogue.bin", dtype=np.uint16)
-        mask = np.fromfile(a.compiled / f"{split}_dialogue.assistant_mask.bin", dtype=np.uint8)
+        toks = array.array("H")
+        with (a.compiled / f"{split}_dialogue.bin").open("rb") as f:
+            toks.frombytes(f.read())
+        mask = array.array("B")
+        with (a.compiled / f"{split}_dialogue.assistant_mask.bin").open("rb") as f:
+            mask.frombytes(f.read())
         spans = [json.loads(l) for l in (a.compiled / f"{split}_dialogue.doc_spans.jsonl").open()]
         for sp in spans:
             eos_ok[split + ":docs"] += 1
             eos_ok[split + ":ends_with_eos"] += int(toks[sp["end"] - 1] == eos)
             eos_ok[split + ":eos_is_loss_target"] += int(mask[sp["end"] - 1] == 1)
         eos_ok[split + ":tokens"] = int(len(toks))
-        eos_ok[split + ":assistant_target_tokens"] = int(mask.sum())
+        eos_ok[split + ":assistant_target_tokens"] = int(mask.count(1))
     res.update({k: v for k, v in eos_ok.items()})
 
     stats = {}
