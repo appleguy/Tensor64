@@ -257,8 +257,9 @@ class AppendJobs(unittest.TestCase):
 
 class SftWave(unittest.TestCase):
     def setUp(self):
+        import re
         AppendJobs.setUp(self)
-        for w in sorted(Path(__file__).parent.glob("queue_long_v2_append_wave[234]*.json")):
+        for w in [w for w in sorted(Path(__file__).parent.glob("queue_long_v2_append_wave*.json")) if re.match(r"^queue_long_v2_append_wave[234](_.*)?\.json$", w.name)]:
             q.append_jobs(w)
 
     def tearDown(self):

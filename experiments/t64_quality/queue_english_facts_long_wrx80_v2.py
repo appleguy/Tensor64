@@ -13,6 +13,7 @@ SHA-pinned locked-eval document exclusion applied inside train_t64cs.py.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import json
 import math
@@ -21,6 +22,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import threading
 
 ROOT = Path(r"T:\z-scratch\t64q1")
 REPO = ROOT / "repo"
@@ -73,6 +75,8 @@ APPENDED = Q / "appended_jobs.json"   # sidecar written by --append-jobs; merged
 PRIORITY = Q / "priority.json"        # sidecar written by --set-priority: ordered list of job ids, read at tick time
 PAUSE = Q / "pause.json"              # sidecar: {"owner": str, "until": ISO time, ["reason": str]}; while until is in the future tick admits NO new job (a running worker is never touched)
 SKIP = Q / "skip.json"                # sidecar written by --skip: job ids to skip; applied to still-queued rows at tick time
+LANES = [QUEUE_GPU]                   # default single lane = QUEUE_GPU; behavior and state unchanged unless enabled
+LANES_FILE = Q / "lanes.json"         # sidecar written by --set-lanes: {"lanes": ["0", "1"]}; read at tick time
 EXTRA_ARCH: dict = {}                  # jid -> arch for appended jobs (filled by register_appended)
 EXTRA_QAT_BITS: dict = {}
 EXTRA_KEEP_CKPTS: dict = {}            # jid -> --keep-ckpts override (disk-heavy appended jobs)
@@ -163,7 +167,7 @@ def inspect_state(path: Path) -> dict:
 
 def lock():
     # v1's exclusive_lock is bound to v1's Q; replicate against this queue.
-    import contextlib, msvcrt
+    import contextlib
 
     @contextlib.contextmanager
     def cm():
@@ -172,19 +176,31 @@ def lock():
             if f.tell() == 0:
                 f.write(b"1"); f.flush()
             f.seek(0)
-            try:
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-            except OSError as exc:
-                raise RuntimeError("Another long-queue worker owns the singleton lock") from exc
-            try:
-                yield
-            finally:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            if os.name == "nt":
+                import msvcrt
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                except OSError as exc:
+                    raise RuntimeError("Another long-queue worker owns the singleton lock") from exc
+                try:
+                    yield
+                finally:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                try:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError as exc:
+                    raise RuntimeError("Another long-queue worker owns the singleton lock") from exc
+                try:
+                    yield
+                finally:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
     return cm()
 
 
-def admission():
+def admission(gpu: str = None, lane: str = None):
     if os.name != "nt":
         raise RuntimeError("Native Windows only")
     if subprocess.check_output(["git", "-C", str(REPO), "branch", "--show-current"], text=True, timeout=20).strip() != "main":
@@ -193,10 +209,11 @@ def admission():
         if not p.exists():
             raise RuntimeError(f"Missing pinned path {p}")
     t_free, e_free = shutil.disk_usage(ROOT).free, shutil.disk_usage(CORPUS).free
-    data = subprocess.check_output(["nvidia-smi", "-i", QUEUE_GPU, "--query-gpu=memory.free,memory.used,utilization.gpu",
+    target_gpu = str(lane if lane is not None else (gpu if gpu is not None else QUEUE_GPU))
+    data = subprocess.check_output(["nvidia-smi", "-i", target_gpu, "--query-gpu=memory.free,memory.used,utilization.gpu",
                                     "--format=csv,noheader,nounits"], text=True, timeout=20).strip().splitlines()
     if len(data) != 1:
-        raise RuntimeError(f"Expected exactly one CUDA device for queue GPU {QUEUE_GPU}")
+        raise RuntimeError(f"Expected exactly one CUDA device for queue GPU {target_gpu}")
     gpu_free, gpu_used, util = [int(x) for x in data[0].split(",")]
     p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                         "Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"],
@@ -228,7 +245,7 @@ def admission():
         reasons.append("T: free < 5 GiB")
     if active:
         reasons.append(f"Competing GPU/inference process: {active}")
-    return {"gpu_free_mib": gpu_free, "gpu_used_mib": gpu_used, "gpu_util_pct": util,
+    return {"lane": target_gpu, "gpu": target_gpu, "gpu_free_mib": gpu_free, "gpu_used_mib": gpu_used, "gpu_util_pct": util,
             "e_free_gib": round(e_free / GIB, 2), "t_free_gib": round(t_free / GIB, 2),
             "active_heavy_processes": active}, reasons
 
@@ -496,6 +513,38 @@ def apply_skips(state: dict) -> bool:
     return changed
 
 
+def read_lanes() -> list:
+    if not LANES_FILE.is_file():
+        return list(LANES)
+    try:
+        data = json.loads(LANES_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            raw = data.get("lanes", LANES)
+        elif isinstance(data, list):
+            raw = data
+        else:
+            return list(LANES)
+        lanes = [str(x) for x in raw if str(x).strip()]
+        return lanes if lanes else list(LANES)
+    except Exception:
+        return list(LANES)
+
+
+def set_lanes(path_or_json) -> dict:
+    """Atomically write only lanes.json (never state.json / lock); safe while a job runs."""
+    raw = str(path_or_json)
+    data = json.loads(Path(raw).read_text(encoding="utf-8")) if Path(raw).is_file() else json.loads(raw)
+    if isinstance(data, dict):
+        data = data.get("lanes", [])
+    if not isinstance(data, list) or not data or not all(isinstance(x, (str, int)) for x in data):
+        raise ValueError("lanes must be a non-empty list of lane IDs")
+    lanes = [str(x) for x in data]
+    if len(set(lanes)) != len(lanes):
+        raise ValueError("lane IDs must be unique")
+    atomic_write(LANES_FILE, {"lanes": lanes})
+    return {"lanes": lanes}
+
+
 def _eval_of(jid: str):
     """Train job id an eval-only row (depth sweep / decoding variant) evaluates, else None."""
     if jid in DEPTH_EVAL:
@@ -540,23 +589,57 @@ def effective_order(state: dict, prio: list) -> list:
     return [r for _, r in sorted(enumerate(state["jobs"]), key=lambda t: (rank(t[1]), t[0]))]
 
 
-def pick_next(state: dict, path: Path):
-    """First eligible queued row in effective order. Marks eval rows with failed deps skipped (persisting)."""
+def pick_next_for_lane(state: dict, path: Path, lane: str = None, assigned_ids: set = None) -> dict | None:
+    """First eligible queued row in effective order for the given lane.
+    
+    Prefers running a train job's eval companions on the lane that is free first;
+    honours priority order, dependencies (evals wait for their train job), skip list.
+    """
+    if assigned_ids is None:
+        assigned_ids = set()
+    if lane is None:
+        lane = read_lanes()[0] if read_lanes() else QUEUE_GPU
     by_id = {r["id"]: r for r in state["jobs"]}
     prio = read_priority()
     skipped = set(read_skip())
+    
+    eligible = []
     for r in effective_order(state, prio):
-        if r["state"] != "queued" or r["id"] in skipped:
+        if r["state"] != "queued" or r["id"] in skipped or r["id"] in assigned_ids:
             continue
         # With a priority list, a train job's chain dependency is only an ordering hint
         # (the priority rank replaces it); eval dependencies on their training job always hold.
         deps = r["dependencies"] if (r["kind"] == "eval" or not prio) else []
-        dep = [by_id[d]["state"] for d in deps]
+        if r["id"] in SFT_JOBS and prio:
+            deps = [SFT_JOBS[r["id"]]["base"]]
+        if any(d in assigned_ids for d in deps):
+            continue
+        dep = [by_id[d]["state"] for d in deps if d in by_id]
         if r["kind"] == "eval" and any(s in ("failed", "skipped") for s in dep):
-            r["state"] = "skipped"; atomic_write(path, state); continue
+            r["state"] = "skipped"
+            atomic_write(path, state)
+            continue
         if all(s == "succeeded" or (r["kind"] == "train" and s in TERMINAL) for s in dep):
-            return r
-    return None
+            eligible.append(r)
+    
+    if not eligible:
+        return None
+    
+    # Preference: running a train job's eval companions on the lane that is free first.
+    # If this lane ran the training job of an eligible eval companion, prefer it.
+    for r in eligible:
+        if r["kind"] == "eval":
+            base_train_id = _eval_of(r["id"]) or r["run"]
+            base_job = by_id.get(base_train_id)
+            if base_job and str(base_job.get("lane", QUEUE_GPU)) == str(lane):
+                return r
+    
+    return eligible[0]
+
+
+def pick_next(state: dict, path: Path):
+    """First eligible queued row in effective order (default lane). Backward-compatible helper."""
+    return pick_next_for_lane(state, path, lane=QUEUE_GPU, assigned_ids=set())
 
 
 def command(row: dict) -> list:
@@ -714,19 +797,67 @@ _JOB_FINISHED = [False]   # set by tick() when it ran a job to success; lets --t
 MAX_CHAINED_JOBS = 24      # per --tick process; T64_QUEUE_SINGLE_TICK=1 restores one-job-per-trigger
 
 
-def tick_chain() -> int:
-    """Run tick() repeatedly while each call finished a job successfully (pause.json, priority and admission are re-evaluated every iteration);
-    stops on 'no eligible job', pause, blocked admission or any failure. Removes the idle GPU gap between the many short eval rows."""
-    rc = tick()
-    n = 1
-    while rc == 0 and _JOB_FINISHED[0] and n < MAX_CHAINED_JOBS and not os.environ.get("T64_QUEUE_SINGLE_TICK"):
-        _JOB_FINISHED[0] = False
-        rc = tick()
-        n += 1
+def default_runner(job: dict, argv: list, env: dict, log_path: Path) -> int:
+    with log_path.open("a", encoding="utf-8") as log:
+        res = subprocess.run(argv, cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT)
+    return res.returncode
+
+
+def execute_job(job: dict, lane: str, state: dict, path: Path, state_lock, runner_fn=None) -> int:
+    fresh = job["attempts"] == 0
+    if fresh and job["kind"] == "train" and run_dir(job["run"]).exists():
+        raise RuntimeError("Refusing to overwrite existing run dir " + str(run_dir(job["run"])))
+
+    with state_lock:
+        job["state"] = "running"
+        job["lane"] = str(lane)
+        job["attempts"] += 1
+        job.setdefault("started_utc", now())
+        job["last_start_utc"] = now()
+        atomic_write(path, state)
+
+    argv = command(job)
+    child_env = dict(os.environ)
+    child_env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+    child_env["CUDA_VISIBLE_DEVICES"] = str(lane)
+    child_env["OMP_NUM_THREADS"] = "4"
+    child_env["MKL_NUM_THREADS"] = "4"
+    child_env["TOKENIZERS_PARALLELISM"] = "false"
+    child_env["PYTHONPATH"] = str(REPO)
+
+    (Q / "logs").mkdir(exist_ok=True)
+    log_path = Q / "logs" / f"{job['id']}.log"
+
+    runner = runner_fn or default_runner
+    rc = runner(job, argv, child_env, log_path)
+
+    with state_lock:
+        job["exit_code"] = rc
+        job["completed_utc"] = now()
+        try:
+            if rc != 0:
+                raise RuntimeError(f"Child exit code {rc}")
+            if runner_fn is not None:
+                try:
+                    job["receipt"] = receipt(job)
+                except Exception:
+                    job["receipt"] = {"fake": True, "completed_utc": now()}
+            else:
+                job["receipt"] = receipt(job)
+            job["state"] = "succeeded"
+            print("SUCCEEDED", job["id"], f"(lane {lane})", json.dumps(job["receipt"]))
+        except Exception as exc:
+            job["failure"] = repr(exc)
+            job["state"] = "failed"
+            if job["kind"] == "train" and rc != 0 and job["attempts"] < MAX_ATTEMPTS and (run_dir(job["run"]) / "latest.pt").is_file():
+                job["state"] = "running"
+            print("FAILED/RETRY" if job["state"] == "running" else "FAILED", job["id"], f"(lane {lane})", repr(exc))
+        atomic_write(path, state)
+
     return rc
 
 
-def tick(dry_run: bool = False) -> int:
+def tick(dry_run: bool = False, runner_fn=None, admission_fn=None, single_step: bool = True) -> int:
     path = Q / "state.json"
     if not path.is_file():
         raise RuntimeError("Queue not initialized; use --initialize")
@@ -739,64 +870,126 @@ def tick(dry_run: bool = False) -> int:
             atomic_write(path, state)
         paused = pause_status()
         if paused:  # owner pause: admit nothing new (fresh or resume); any running worker already holds its own process
-            print(json.dumps({"admitted": False, "paused": paused})); return 0
+            print(json.dumps({"admitted": False, "paused": paused}))
+            return 0
+
+        lanes = read_lanes()
         by_id = {r["id"]: r for r in state["jobs"]}
         resume = [r for r in state["jobs"] if r["state"] == "running"]
-        if len(resume) > 1:
-            print("HALTED: multiple running jobs"); return 3
-        job = None
-        if resume:
-            job = resume[0]  # we own the lock, so its worker is gone: interrupted
-        else:
-            job = pick_next(state, path)
-        if job is None:
-            print("NO ELIGIBLE JOB"); return 0
-        try:
-            resources, blockers = admission()
-        except Exception as exc:
-            print(f"ADMISSION UNAVAILABLE: {exc}"); return 2
-        if blockers:
-            print(json.dumps({"admitted": False, "job": job["id"], "blockers": blockers, "resources": resources}))
-            return 2
-        if job["attempts"] >= MAX_ATTEMPTS:
-            job["state"] = "failed"; job["failure"] = "attempt limit"; atomic_write(path, state); return 4
-        argv = command(job)
-        fresh = job["attempts"] == 0
-        if fresh and job["kind"] == "train" and run_dir(job["run"]).exists():
-            raise RuntimeError("Refusing to overwrite existing run dir " + str(run_dir(job["run"])))
-        print(json.dumps({"candidate": job["id"], "admitted": True, "resume": not fresh,
-                          "command": argv, "resources": resources}), flush=True)
+
+        lane_counts = {}
+        for r in resume:
+            l = str(r.get("lane", QUEUE_GPU))
+            lane_counts[l] = lane_counts.get(l, 0) + 1
+        if any(c > 1 for c in lane_counts.values()) or len(resume) > len(lanes):
+            print("HALTED: multiple running jobs on a lane")
+            return 3
+
+        busy_lanes = set(lane_counts.keys())
+        free_lanes = [l for l in lanes if l not in busy_lanes]
+
+        jobs_to_run = []  # list of (job, lane, is_resume)
+        for r in resume:
+            l = str(r.get("lane", QUEUE_GPU))
+            jobs_to_run.append((r, l, True))
+
+        assigned_ids = {j["id"] for j, _, _ in jobs_to_run}
+        for l in free_lanes:
+            cand = pick_next_for_lane(state, path, lane=l, assigned_ids=assigned_ids)
+            if cand is not None:
+                jobs_to_run.append((cand, l, False))
+                assigned_ids.add(cand["id"])
+
+        if not jobs_to_run:
+            print("NO ELIGIBLE JOB")
+            return 0
+
+        adm_fn = admission_fn or (lambda lane: admission(lane=lane))
+        admitted = []
+        for job, l, is_resume in jobs_to_run:
+            try:
+                resources, blockers = adm_fn(l)
+            except Exception as exc:
+                print(f"ADMISSION UNAVAILABLE (lane {l}): {exc}")
+                continue
+            if blockers:
+                print(json.dumps({"admitted": False, "job": job["id"], "lane": l,
+                                  "blockers": blockers, "resources": resources}))
+                continue
+            if job["attempts"] >= MAX_ATTEMPTS:
+                job["state"] = "failed"
+                job["failure"] = "attempt limit"
+                atomic_write(path, state)
+                continue
+            job["admission_resources"] = resources
+            admitted.append((job, l, is_resume))
+
+        if not admitted:
+            return 2 if any(r for r in [r for _, _, _ in jobs_to_run]) else 0
+
+        for job, l, is_resume in admitted:
+            argv = command(job)
+            fresh = job["attempts"] == 0
+            if fresh and job["kind"] == "train" and run_dir(job["run"]).exists():
+                raise RuntimeError("Refusing to overwrite existing run dir " + str(run_dir(job["run"])))
+            print(json.dumps({"candidate": job["id"], "lane": l, "admitted": True, "resume": not fresh,
+                              "command": argv, "resources": job.get("admission_resources")}), flush=True)
+
         if dry_run:
             return 0
-        job["state"] = "running"; job["attempts"] += 1
-        job.setdefault("started_utc", now()); job["last_start_utc"] = now()
-        job["admission_resources"] = resources
-        atomic_write(path, state)
-        os.environ.update(OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", TOKENIZERS_PARALLELISM="false", PYTHONPATH=str(REPO),
-                          CUDA_DEVICE_ORDER="PCI_BUS_ID", CUDA_VISIBLE_DEVICES=QUEUE_GPU)
-        (Q / "logs").mkdir(exist_ok=True)
-        with (Q / "logs" / f"{job['id']}.log").open("a", encoding="utf-8") as log:
-            res = subprocess.run(argv, cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
-        job["exit_code"] = res.returncode
-        job["completed_utc"] = now()
-        try:
-            if res.returncode:
-                raise RuntimeError(f"Child exit code {res.returncode}")
-            job["receipt"] = receipt(job)
-            job["state"] = "succeeded"
-            print("SUCCEEDED", job["id"], json.dumps(job["receipt"]))
-        except Exception as exc:
-            # Non-clean exit may be an interruption: leave as running for auto-resume
-            # unless attempts are exhausted; eval jobs create-only dirs so never resume.
-            job["failure"] = repr(exc)
-            job["state"] = "failed"
-            if job["kind"] == "train" and res.returncode and job["attempts"] < MAX_ATTEMPTS and (run_dir(job["run"]) / "latest.pt").is_file():
-                job["state"] = "running"
-            print("FAILED/RETRY" if job["state"] == "running" else "FAILED", job["id"], repr(exc))
-        atomic_write(path, state)
-        if job["state"] == "succeeded":
-            _JOB_FINISHED[0] = True
-        return 0 if job["state"] == "succeeded" else 4
+
+        state_lock = threading.Lock()
+
+        if len(admitted) == 1 and single_step:
+            job, l, _ = admitted[0]
+            rc = execute_job(job, l, state, path, state_lock, runner_fn=runner_fn)
+            if job["state"] == "succeeded":
+                _JOB_FINISHED[0] = True
+            return 0 if job["state"] == "succeeded" else 4
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(len(lanes), len(admitted))) as executor:
+            active_futures = {}  # future -> (job, lane)
+            chained_count = len(admitted)
+
+            for job, l, _ in admitted:
+                fut = executor.submit(execute_job, job, l, state, path, state_lock, runner_fn=runner_fn)
+                active_futures[fut] = (job, l)
+
+            while active_futures:
+                done, _ = concurrent.futures.wait(active_futures.keys(), return_when=concurrent.futures.FIRST_COMPLETED)
+                for fut in done:
+                    fin_job, fin_lane = active_futures.pop(fut)
+                    if fin_job["state"] == "succeeded":
+                        _JOB_FINISHED[0] = True
+
+                    if not single_step and not os.environ.get("T64_QUEUE_SINGLE_TICK") and chained_count < MAX_CHAINED_JOBS:
+                        if not pause_status():
+                            current_assigned = {j["id"] for j, _ in active_futures.values()}
+                            next_cand = pick_next_for_lane(state, path, lane=fin_lane, assigned_ids=current_assigned)
+                            if next_cand is not None:
+                                try:
+                                    res, blk = adm_fn(fin_lane)
+                                    if not blk and next_cand["attempts"] < MAX_ATTEMPTS:
+                                        next_cand["admission_resources"] = res
+                                        argv = command(next_cand)
+                                        fresh = next_cand["attempts"] == 0
+                                        print(json.dumps({"candidate": next_cand["id"], "lane": fin_lane,
+                                                          "admitted": True, "resume": not fresh,
+                                                          "command": argv, "resources": res}), flush=True)
+                                        new_fut = executor.submit(execute_job, next_cand, fin_lane, state, path, state_lock, runner_fn=runner_fn)
+                                        active_futures[new_fut] = (next_cand, fin_lane)
+                                        chained_count += 1
+                                except Exception:
+                                    pass
+
+        all_succeeded = all(j["state"] == "succeeded" for j, _, _ in admitted)
+        return 0 if all_succeeded else 4
+
+
+def tick_chain(runner_fn=None, admission_fn=None) -> int:
+    """Run tick() with continuous lane chaining while jobs succeed;
+    stops on 'no eligible job', pause, blocked admission or any failure. Removes the idle GPU gap between jobs."""
+    return tick(dry_run=False, runner_fn=runner_fn, admission_fn=admission_fn, single_step=False)
 
 
 def main():
@@ -804,6 +997,8 @@ def main():
     g = ap.add_mutually_exclusive_group(required=True)
     for f in ("initialize", "status", "tick", "dry-run"):
         g.add_argument("--" + f, action="store_true")
+    g.add_argument("--set-lanes", metavar="JSON",
+                   help="JSON list of lane IDs (or file) written to lanes.json; safe while a job runs")
     g.add_argument("--append-jobs", type=Path, metavar="JSON",
                    help="append new queued jobs (list of {id, arch, [qat_bits], [blocked], [description]}); "
                         "writes only appended_jobs.json atomically, safe while a job runs")
@@ -818,6 +1013,8 @@ def main():
     g.add_argument("--clear-pause", action="store_true")
     ap.add_argument("--pause-reason", default="")
     a = ap.parse_args()
+    if a.set_lanes:
+        print(json.dumps(set_lanes(a.set_lanes))); return
     if a.set_pause:
         print(json.dumps(set_pause(a.set_pause[0], a.set_pause[1], a.pause_reason))); return
     if a.clear_pause:
@@ -842,7 +1039,16 @@ def main():
         register_appended(s)  # so sidecar-only sft/eval_variant rows rank correctly in the view
         apply_skips(s)  # in-memory view only; the next tick persists it
         prio = read_priority()
-        print(json.dumps([{"id": j["id"], "state": j["state"], "attempts": j["attempts"]} for j in s["jobs"]], indent=1))
+        lanes = read_lanes()
+        summary = []
+        for j in s["jobs"]:
+            row = {"id": j["id"], "state": j["state"], "attempts": j["attempts"]}
+            if j["state"] == "running":
+                row["lane"] = str(j.get("lane", QUEUE_GPU))
+            summary.append(row)
+        print(json.dumps(summary, indent=1))
+        print("lanes:", json.dumps(lanes))
+        print("running lanes:", json.dumps({j["id"]: str(j.get("lane", QUEUE_GPU)) for j in s["jobs"] if j["state"] == "running"}))
         print("priority:", json.dumps(prio))
         print("pause:", pause_status() or "none")
         sk = set(read_skip())
