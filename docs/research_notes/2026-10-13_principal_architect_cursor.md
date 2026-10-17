@@ -134,6 +134,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - FLASH_SD_V1_1_DONE 2026-10-17T03:07:00Z 6ab8e71 — physical SD v1.1: 793 us p50 reproduces 2026-10-11 baseline; truly concurrent PI DMA+SD issue measured at 5290 us (0% overlap, 5288 us CPU stall during DMA); unbatched random across 35.65 MB adds 83.1 ms (H=101), 30.5 ms (H=37), 26.4 ms (H=32) vs 1.41 ms for clustered layout.
 - FLASH_RSP_AUDIT_V1_1_DONE 2026-10-17T03:07:00Z 2a94604 — RSP audit v1.1: retracted Opp 3 (DMEM collision at 0xC80), Opp 4 ($v07 weight clobber), and Opp 6 (not in SOL5); documented pinned vs HEAD; corrected Opp 1 line numbers; recomputed savings to ~167k cycles/token (~2.68 ms/token); added per-item hazard analysis.
 - FLASH_IF_RECIPE_DONE 2026-10-17T06:27:00Z d577420 — surveyed 8 compact model families from primary sources; ranked verifiable constraint datasets (smol-constraints, tulu-3-personas) and designed 2-stage SFT+DPO recipe fitting 1x4090 in <30 min with strict IFEval decontamination
+- FLASH_IF_RECIPE_V1_1_DONE 2026-10-17T06:44:28Z 30d2f5b — IF recipe v1.1: fixed Tulu 19.2pp drop attribution to all persona data; corrected 8B DPO mix (271k) and final score (82.4); cited Granite card directly (61.63 strict); marked keep-rates, Tulu IF decontam and teacher as unstated; disambiguated <30 min GPU training from 50-100h CPU generation; added DPO pair construction, <=96-token clean-EOS truncation, and universal zero n-gram IFEval contamination guard
 
 
 ## On resume
