@@ -43,6 +43,7 @@ from experiments.t64_quality.eval_persona_quality import (
 )
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast, footprint_report
 from experiments.t64_quality.v2_training_adapter import V2TrainerSamplerAdapter, verify_compiled_v2, sha256, resolve_extra_roots
+from experiments.t64_quality.lr_schedule import lr_at
 
 SOURCES = {
     "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
@@ -196,13 +197,6 @@ def prune_checkpoints(save: Path, keep: int) -> List[str]:
     return removed
 
 
-def lr_at(step: int, total: int, warmup: int, peak: float, floor: float) -> float:
-    if step < warmup:
-        return peak * (step + 1) / warmup
-    p = (step - warmup) / max(1, total - warmup)
-    return floor + 0.5 * (peak - floor) * (1 + math.cos(math.pi * p))
-
-
 def param_groups(model: T64CSHybrid, wd: float, engram_lr_mult: float):
     decay, no_decay, engram = [], [], []
     for name, p in model.named_parameters():
@@ -255,6 +249,9 @@ def main() -> None:
     ap.add_argument("--grad-accum", type=int, default=1, help="Micro-batches per optimizer step (memory relief for deep loops)")
     ap.add_argument("--lr", type=float, default=6e-4)
     ap.add_argument("--min-lr-frac", type=float, default=0.1)
+    ap.add_argument("--lr-schedule", choices=("cosine", "wsd"), default="cosine")
+    ap.add_argument("--wsd-cooldown-frac", type=float, default=0.10,
+                    help="Final fraction of training steps used for WSD linear cooldown")
     ap.add_argument("--warmup", type=int, default=1000)
     ap.add_argument("--weight-decay", type=float, default=0.1)
     ap.add_argument("--engram-lr-mult", type=float, default=5.0)
@@ -291,6 +288,8 @@ def main() -> None:
     args = ap.parse_args()
     if not 1 <= args.persona_max_new_tokens <= 128:
         ap.error("--persona-max-new-tokens must be in 1..128")
+    if not math.isfinite(args.wsd_cooldown_frac) or not 0.0 < args.wsd_cooldown_frac <= 1.0:
+        ap.error("--wsd-cooldown-frac must be in (0, 1]")
 
     device = torch.device(args.device)
     if args.v2_corpus_root is not None:
@@ -345,6 +344,9 @@ def main() -> None:
                     "tokenizer_sha256": sha256(tokenizer_path / "tokenizer.json")}
         if args.qat_bits != 4:
             contract["qat_bits"] = args.qat_bits
+        if args.lr_schedule == "wsd":
+            contract["lr_schedule"] = args.lr_schedule
+            contract["wsd_cooldown_frac"] = args.wsd_cooldown_frac
         if args.policy_exclusion_list is not None:  # only present for the refined_v3 view: default contracts unchanged
             contract["policy_exclusion_list_sha256"] = args.policy_exclusion_sha256
         if extra:  # only present when extra roots are used, so default contracts (and resumes) are unchanged
@@ -395,10 +397,15 @@ def main() -> None:
 
     n_params = sum(p.numel() for p in model.parameters())
     fp = footprint_report(cfg)
+    meta_args = vars(args).copy()
+    if args.lr_schedule == "cosine" and args.wsd_cooldown_frac == 0.10:
+        # Preserve the argument manifest for historical default-cosine runs.
+        meta_args.pop("lr_schedule")
+        meta_args.pop("wsd_cooldown_frac")
     run_meta = {
         "arch": T64CSHybrid.arch_name,
         "arch_config": json.loads(json.dumps(fp["config"])),
-        "args": {k: str(v) for k, v in vars(args).items()},
+        "args": {k: str(v) for k, v in meta_args.items()},
         "params_total": n_params,
         "footprint": fp,
         "persona_seen_ids": sorted(seen),
@@ -413,6 +420,10 @@ def main() -> None:
     latest = save / "latest.pt"
     if latest.exists() and not args.no_resume:
         ck = torch.load(latest, map_location=device, weights_only=False)
+        saved_schedule = ck.get("lr_schedule", "cosine")
+        saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
+        if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
+            raise ValueError("checkpoint LR schedule differs from requested run")
         model.load_state_dict(ck["model_state_dict"], strict=True)
         opt.load_state_dict(ck["optimizer"])
         sampler.set_state(ck["sampler_state"])
@@ -431,6 +442,9 @@ def main() -> None:
         }
         if args.qat_bits != 4:
             d["qat_bits"] = args.qat_bits
+        if args.lr_schedule == "wsd":
+            d["lr_schedule"] = args.lr_schedule
+            d["wsd_cooldown_frac"] = args.wsd_cooldown_frac
         if with_opt:
             d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
         return d
@@ -444,7 +458,8 @@ def main() -> None:
         if step >= qat_step and not model.qat_enabled:
             model.enable_qat(True)
             print(f"[*] INT4 QAT enabled at step {step}")
-        lr = lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac)
+        lr = lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac,
+                   args.lr_schedule, args.wsd_cooldown_frac)
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 

@@ -77,10 +77,10 @@ DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": 
 SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
 FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id, ["checkpoint_step": N]}
-EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides (steps/warmup/qat_start_frac/ckpt_every/val_every/max_exposure/engram_lr_mult)
-TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float, "engram_lr_mult": float}
+EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides, including optional LR schedule
+TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float, "engram_lr_mult": float, "wsd_cooldown_frac": float}
 # Optional non-numeric train overrides (default mix unchanged): data mix string, extra compiled roots, per-family exposure caps.
-TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256"}
+TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "lr_schedule"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
 DEFAULT_MIX = "general=0.92,reasoning=0.08"
 POLICY_EXCLUSION_LIST = ROOT / "policy" / "policy_exclusions_refined_v3_v1.json"  # refined_v3 view: SHA-pinned per job (T:, never E:)
@@ -332,6 +332,12 @@ def validate_append_entry(ent: dict, taken: set) -> None:
                 or any(not isinstance(tr[k], list) or not tr[k] or not all(isinstance(x, str) and x for x in tr[k]) for k in TRAIN_LIST_KEYS & set(tr))):
             raise ValueError("train must be a dict of positive numbers with keys in " + ",".join(sorted(TRAIN_KEYS))
                              + " plus optional str " + ",".join(sorted(TRAIN_STR_KEYS)) + " / list " + ",".join(sorted(TRAIN_LIST_KEYS)))
+        if "lr_schedule" in tr and tr["lr_schedule"] not in ("cosine", "wsd"):
+            raise ValueError("lr_schedule must be cosine or wsd")
+        if "wsd_cooldown_frac" in tr and (
+                tr.get("lr_schedule", "cosine") != "wsd"
+                or not 0.0 < tr["wsd_cooldown_frac"] <= 1.0):
+            raise ValueError("wsd_cooldown_frac requires lr_schedule=wsd and must be in (0, 1]")
     extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval", "keep_ckpts", "train"}
     if extra:
         raise ValueError("unknown keys: " + ",".join(sorted(extra)))
@@ -555,6 +561,8 @@ def command(row: dict) -> list:
                 "--log-every", "50", "--val-every", str(tr.get("val_every", 500)), "--val-seqs", "64",
                 "--ckpt-every", str(tr.get("ckpt_every", 1000)), "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
                 "--qat-bits", str(qat_bits_of(jid))] + \
+               (["--lr-schedule", tr["lr_schedule"]] if "lr_schedule" in tr else []) + \
+               (["--wsd-cooldown-frac", str(tr["wsd_cooldown_frac"])] if "wsd_cooldown_frac" in tr else []) + \
                (["--engram-lr-mult", str(tr["engram_lr_mult"])] if "engram_lr_mult" in tr else []) + \
                [x for r in tr.get("extra_corpus_roots", []) for x in ("--extra-corpus-root", r)] + \
                (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else []) + \
