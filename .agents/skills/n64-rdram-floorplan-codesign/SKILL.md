@@ -1,6 +1,6 @@
 ---
 name: n64-rdram-floorplan-codesign
-description: Use when budgeting, optimizing, simulating, or packing N64 RDRAM memory layouts, evaluating prospective model architectures against the 8 MiB Expansion Pak limit and 7.60 MiB safety constraint, maximizing memory density, or generating C memory map headers.
+description: Use when budgeting, optimizing, simulating, or packing N64 RDRAM memory layouts, evaluating prospective model architectures against the 8 MiB Expansion Pak limit and 7.245 MiB (7,597,480 B) safety constraint, maximizing memory density, or generating C memory map headers.
 ---
 
 # N64 RDRAM Floorplan & Co-Design Maximization
@@ -58,8 +58,8 @@ To pack the largest possible neural network into 8 MiB, follow these density rul
   - 1024 context: **835,584 B (816 KiB)** (leaves +1.81 MB headroom in Config B!)
 
 ### D. Phased Arena Overlays (Knowledge FFN Squeeze)
-- **Problem:** A 4096-dim streaming FFN slab requires **3,170,304 B (3.02 MiB)**. Pinning it concurrently with the vocabulary head (0.55 MB) reaches **7.79 MiB**, violating the 7.60 MiB constraint.
-- **Solution:** Phased overlaying. The FFN streaming buffer is only needed during layer computation (`P2C_EXT`). The vocabulary head is only needed during token projection (`P3_NORM_HEAD`, `P4_SAMPLE`). Overlaying them in the same physical arena brings the peak down to **7,106,488 B (6.78 MiB)**, safely below the 7.60 MiB constraint!
+- **Problem:** A 4096-dim streaming FFN slab requires **3,170,304 B (3.02 MiB)**. Pinning it concurrently with the vocabulary head (0.55 MB) reaches **7.79 MiB**, violating the 7.245 MiB (7,597,480 B) constraint.
+- **Solution:** Phased overlaying. The FFN streaming buffer is only needed during layer computation (`P2C_EXT`). The vocabulary head is only needed during token projection (`P3_NORM_HEAD`, `P4_SAMPLE`). Overlaying them in the same physical arena brings the peak down to **7,106,488 B (6.78 MiB)**, safely below the 7.245 MiB (7,597,480 B) constraint!
 
 ---
 
@@ -88,7 +88,7 @@ python3 codesign/tools/rdram_floorplan_visualizer.py --custom \
 The tool reports exact byte allocations, headroom, and calibrated simulated latency (ms/token and tok/s).
 
 ### Solve Maximum Capacity Parameters
-Find the exact hardware limits before violating 7.60 MiB:
+Find the exact hardware limits before violating 7.245 MiB (7,597,480 B):
 ```bash
 # What is the maximum context length that fits?
 python3 codesign/tools/rdram_floorplan_visualizer.py --solve max-context
@@ -134,4 +134,4 @@ Every buffer in RDRAM must adhere to strict hardware alignment rules:
 | **Quadruple Context (128 -> 512)** | Safe under Config B | Adds **306 KB** to KV cache | +4.8 ms attention |
 | **Scale Dense FFN (1024 -> 1536)**| Safe under Config B / A | Adds **1.14 MB** weights | -0.27 tok/s (1.88 -> 1.61) |
 | **Scale Dense FFN (1024 -> 2048)**| Maximum limit for Resident | Adds **2.28 MB** weights | -0.47 tok/s (1.88 -> 1.41) |
-| **Scale Dense FFN (> 2048)** | **REJECTED** | Exceeds 7.60 MiB constraint | OOM |
+| **Scale Dense FFN (> 2048)** | **REJECTED** | Exceeds 7.245 MiB (7,597,480 B) constraint | OOM |

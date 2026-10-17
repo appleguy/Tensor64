@@ -316,6 +316,9 @@ int sc64_sd_engram_poll_ready(void)
 
 int sc64_sd_engram_wait_ready(uint32_t timeout_cycles)
 {
+    if (timeout_cycles == 0) {
+        timeout_cycles = SC64_SD_ENGRAM_DEFAULT_TIMEOUT_CYCLES;
+    }
     uint32_t t0 = sc64_read_timer();
     uint32_t spins = 0;
 
@@ -338,7 +341,7 @@ int sc64_sd_engram_wait_ready(uint32_t timeout_cycles)
         }
 
         spins++;
-        if (timeout_cycles && (sc64_read_timer() - t0 > timeout_cycles)) {
+        if (sc64_read_timer() - t0 > timeout_cycles) {
             g_stats.hardware_errors++;
             return -1; /* Timeout */
         }
@@ -406,7 +409,7 @@ bool sc64_sd_engram_verify_fingerprint(const t64_engram_entry_128_t *entry, uint
 
     /* Check validity bit */
     if (!(flags & SC64_SD_FLAG_VALID)) {
-        g_stats.collision_rejections++;
+        g_stats.empty_slot_misses++;
         return false;
     }
 

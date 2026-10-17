@@ -31,6 +31,7 @@ extern "C" {
 #define SC64_SD_SECTOR_SIZE              512u
 #define SC64_SD_ENTRY_SIZE_128           128u
 #define SC64_SD_ENTRY_SIZE_512           512u
+#define SC64_SD_ENGRAM_DEFAULT_TIMEOUT_CYCLES 1000000u
 
 #define SC64_SD_FLAG_VALID               0x0001u
 #define SC64_SD_FLAG_ORDER2              0x0002u
@@ -71,7 +72,8 @@ typedef struct {
     uint32_t poll_ready_checks;       /* Total poll checks issued */
     uint32_t immediate_ready_count;   /* Number of times retrieval was ready on first poll (0 wait) */
     uint64_t total_wait_cycles;       /* Total CP0 cycles spent waiting for SD completion */
-    uint32_t collision_rejections;    /* Number of fingerprint mismatches rejected */
+    uint32_t empty_slot_misses;       /* Entries rejected because the valid flag is clear */
+    uint32_t collision_rejections;    /* Valid entries rejected by fingerprint/key mismatch */
     uint32_t valid_retrievals;        /* Number of verified engram hits */
     uint32_t hardware_errors;         /* Number of SDIO timeout / CRC errors */
     uint32_t last_dispatch_lba;       /* LBA of most recent prefetch */
@@ -128,7 +130,7 @@ int sc64_sd_engram_poll_ready(void);
  * Called at Layer 3 fusion. Typically completes in 0 spins because
  * SD latency (~300 µs) is much shorter than Layer 0-2 execution (~50-150 ms).
  *
- * @param timeout_cycles Max CP0 ticks to wait
+ * @param timeout_cycles Max CP0 ticks to wait; zero selects the finite default
  * @return 0 on success, -1 on timeout, -2 on hardware error.
  */
 int sc64_sd_engram_wait_ready(uint32_t timeout_cycles);

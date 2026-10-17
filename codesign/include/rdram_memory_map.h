@@ -138,7 +138,7 @@
 #define T64_ALIGN_G_ENGRAM_V2_ROUTING_INDEX (64u)
 
 /* Compile-time Hardware Constraint Static Assertions */
-_Static_assert(T64_PEAK_CONCURRENT_BYTES <= T64_RDRAM_HIGH_WATER_MARK_BYTES, "RDRAM footprint violates 7.60 MiB constraint");
+_Static_assert(T64_PEAK_CONCURRENT_BYTES <= T64_RDRAM_HIGH_WATER_MARK_BYTES, "RDRAM footprint violates 7.245 MiB (7,597,480 B) constraint");
 _Static_assert(T64_TOTAL_ARENA_ALLOCATED_BYTES <= T64_RDRAM_EXPANSION_PAK_BYTES, "RDRAM footprint overflows 8 MiB Expansion Pak");
 
 _Static_assert((T64_ADDR_G_BOOT_VECTORS % T64_ALIGN_G_BOOT_VECTORS) == 0, "g_boot_vectors violates hardware alignment");

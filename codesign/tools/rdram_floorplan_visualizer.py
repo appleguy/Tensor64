@@ -10,7 +10,7 @@ Provides tool-assisted co-design capabilities:
      maximizing remaining RDRAM headroom without manual address calculation.
   3. Capacity Maximizer:
      Solves the exact boundary for model dimensions (max context length, max FFN dim,
-     max streaming slab) before violating the 7.60 MiB (7,597,480 B) constraint.
+     max streaming slab) before violating the 7.245 MiB (7,597,480 B) constraint.
   4. Latency & Bandwidth Integration:
      Combines cycle-accurate memory residency with calibrated SOL5/PWD=5 physical telemetry.
   5. C Header Generator:
@@ -23,7 +23,7 @@ Usage:
   # Interactive exploration of custom prospective architecture
   python3 codesign/tools/rdram_floorplan_visualizer.py --custom --context-len 256 --ffn 1536 --head factorized_r128
 
-  # Solve maximum capacity parameter before hitting 7.60 MiB constraint
+  # Solve maximum capacity parameter before hitting 7.245 MiB (7,597,480 B) constraint
   python3 codesign/tools/rdram_floorplan_visualizer.py --solve max-context
   python3 codesign/tools/rdram_floorplan_visualizer.py --solve max-ffn
   python3 codesign/tools/rdram_floorplan_visualizer.py --solve max-streaming-slab
@@ -43,7 +43,7 @@ import sys
 from typing import Dict, List, Optional, Set, Tuple
 
 RDRAM_TOTAL_BYTES = 8 * 1024 * 1024       # 8,388,608 B (8.00 MiB)
-RDRAM_HIGH_WATER_BYTES = 7_597_480       # 7.245 MiB (7.60 MB physical constraint)
+RDRAM_HIGH_WATER_BYTES = 7_597_480       # 7.245 MiB (7,597,480 B) safety limit
 RDRAM_BASE_ADDR = 0x80000000              # MIPS KSEG0 cached base
 
 # Calibrated physical performance rates from SOL5 and SummerCart64 runs
@@ -583,7 +583,7 @@ class RDRAMFloorplanEngine:
             layout.config_name = "Resident L30 + Streamed FFN [Unphased Violation]"
             layout.description = "Streamed FFN with simultaneous unphased head pinning."
             layout.physical_hwm_measured_bytes = 8_168_000
-            layout.oom_scenario = "Simultaneously pinning Streamed FFN (3.17 MB) + Factorized Head (0.57 MB) reaches 7.79 MiB, exceeding 7.60 MiB constraint"
+            layout.oom_scenario = "Simultaneously pinning Streamed FFN (3.17 MB) + Factorized Head (0.57 MB) reaches 7.79 MiB, exceeding 7.245 MiB (7,597,480 B) constraint"
             layout.fits_7_60mib = False
         layout.physical_hwm_measured_mib = layout.physical_hwm_measured_bytes / (1024 * 1024)
         return layout
@@ -662,10 +662,10 @@ class RDRAMFloorplanEngine:
 
 
 def solve_max_parameter(target: str) -> None:
-    """Explores the maximum allowable parameter value before breaching the 7.60 MiB constraint."""
+    """Explores the maximum allowable parameter value before breaching the 7.245 MiB (7,597,480 B) constraint."""
     print("=" * 88)
     print(f"  TENSOR64 RDRAM CAPACITY MAXIMIZER: Solving for '{target}'")
-    print(f"  Safety Constraint High-Water Mark: {RDRAM_HIGH_WATER_BYTES:,} B (7.245 MiB / 7.60 MB)")
+    print(f"  Safety Constraint High-Water Mark: 7.245 MiB ({RDRAM_HIGH_WATER_BYTES:,} B)")
     print("=" * 88)
 
     if target == "max-context":
@@ -683,7 +683,7 @@ def solve_max_parameter(target: str) -> None:
             if layout.fits_7_60mib:
                 best_ctx = ctx
         print("-" * 88)
-        print(f"-> Maximum safe context length under 7.60 MiB constraint: {best_ctx} tokens")
+        print(f"-> Maximum safe context length under 7.245 MiB (7,597,480 B) constraint: {best_ctx} tokens")
 
     elif target == "max-ffn":
         # Given Resident L30 core with factorized head, sweep dense FFN dimension
@@ -717,7 +717,7 @@ def solve_max_parameter(target: str) -> None:
             if layout.fits_7_60mib:
                 best_slab = s_dim
         print("-" * 88)
-        print(f"-> Maximum safe streaming FFN dimension: {best_slab} dims (at {best_slab} dims, fits within 7.60 MiB)")
+        print(f"-> Maximum safe streaming FFN dimension: {best_slab} dims (at {best_slab} dims, fits within 7.245 MiB (7,597,480 B))")
     print("=" * 88)
 
 
@@ -755,7 +755,7 @@ def emit_c_header(layout: FloorplanLayout, output_path: Path) -> None:
 
     lines.extend([
         "/* Compile-time Hardware Constraint Static Assertions */",
-        f"_Static_assert(T64_PEAK_CONCURRENT_BYTES <= T64_RDRAM_HIGH_WATER_MARK_BYTES, \"RDRAM footprint violates 7.60 MiB constraint\");",
+        f"_Static_assert(T64_PEAK_CONCURRENT_BYTES <= T64_RDRAM_HIGH_WATER_MARK_BYTES, \"RDRAM footprint violates 7.245 MiB (7,597,480 B) constraint\");",
         f"_Static_assert(T64_TOTAL_ARENA_ALLOCATED_BYTES <= T64_RDRAM_EXPANSION_PAK_BYTES, \"RDRAM footprint overflows 8 MiB Expansion Pak\");",
         "",
     ])
@@ -789,7 +789,7 @@ def render_ascii_floorplan(layout: FloorplanLayout, block_size_kb: int = 128) ->
         lines.append(f"  Physical Benchmark Peak: {layout.physical_hwm_measured_bytes:,} B ({layout.physical_hwm_measured_mib:.3f} MiB)")
     if layout.simulated_tok_s > 0:
         lines.append(f"  Simulated Latency:       {layout.simulated_latency_ms:.2f} ms/token ({layout.simulated_tok_s:.2f} tok/s)")
-    lines.append(f"  Safety Constraint HWM:   {RDRAM_HIGH_WATER_BYTES:,} B (7.245 MiB / 7.60 MB)")
+    lines.append(f"  Safety Constraint HWM:   7.245 MiB ({RDRAM_HIGH_WATER_BYTES:,} B)")
     lines.append(f"  Physical RDRAM Limit:    {RDRAM_TOTAL_BYTES:,} B (8.000 MiB)")
     lines.append(f"  Headroom vs 7.60 MB:     {layout.headroom_vs_7_60mib_bytes:,} B ({layout.headroom_vs_7_60mib_bytes / 1024:.1f} KiB)")
     lines.append(f"  Headroom vs 8.00 MB:     {layout.headroom_vs_8mib_bytes:,} B ({layout.headroom_vs_8mib_bytes / 1024:.1f} KiB)")
