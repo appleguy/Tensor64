@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-17T06:20:17Z 10f643bf — fresh Full automatic qualification/long-run queued after Flash (Moshiw8:p3G); Flash~1.13retokenizedtok/s, optional token+prefill buffer-reuse candidate built/offlinechecked; matched model-freeGPUtrials queued afterFull (w8:p3N), no speedup/model qualification claim.
+
 - GLM_EVAL_PROGRESS 2026-10-17T05:42:01Z 10f643bf — Mac-only optimized Full codebase built; 33 CPU oracle +17 budget/protocol/timing tests pass, exact9313-token strategic input retained; GPU/model/memory qualification pending after FlashR4, legacyFull held.
 
 - GLM_EVAL_PROGRESS 2026-10-17T05:13:05.996662+00:00 6c1a898 — Owner scope now Mac-only; WRX excluded. Root soleintegration owner from730f356c, latest GLMchat acknowledged/parked. PreserveFlashR4+authorizedGemma+legacyFullhold; updatedFullR5 realGPU/model/memory/strictbudget gates pending.
