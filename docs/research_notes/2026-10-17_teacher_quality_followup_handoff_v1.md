@@ -23,3 +23,12 @@ Deliver `docs/research_notes/2026-10-17_teacher_quality_survey_v2.md`: ranked to
 placement (VRAM/RAM split), engine (llama.cpp or Colibri), tok/s estimate and wall-clock for the 5M-token constraint set,
 and a recommendation of quality teacher for constraints + judge vs bulk rewriter. No downloads, no GPU jobs. Stage only
 that file; commit (trailer `Co-Authored-By: GPT-6-Luna (Codex) <noreply@openai.com>`), push, stop.
+
+## Scope change (owner, 2026-10-17 ~15:50 PDT): mid-size modern models only
+"Not that big, can we use Gemma 4 31B or another modern model like Qwen3.8?" Restrict the ranking to modern ~20-35B
+models (dense or MoE): Gemma 4 31B and 26B-A4B, Qwen3.8 27B (dense) and any Qwen3.8 mid-size MoE, Qwen3.5-35B-A3B
+(baseline), Mistral Small/Medium current, OLMo 3.1 32B, any newer peer. Drop >100B models. Placement: llama.cpp GGUF on
+the single 24 GB RTX 3090 now (Q4_K_M/Q5_K_M; note KV/context headroom for ~512-token prompts, parallel slots) and Q8 on
+the 3090 pair later. Note: WRX80 has no mid-size Qwen3.8/Gemma 4 base GGUF yet (only Qwen3.8-Flash-Next 125B and two
+31B roleplay fine-tunes), so name the exact GGUF repo + file and size to download. Rank primarily by instruction-following
+and concise English writing quality; report tok/s on a 3090 where measured.
