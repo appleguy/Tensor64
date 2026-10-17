@@ -41,6 +41,8 @@ DATE = "20261013"
 SCHEMA = "t64-English-facts-WRX80-long-serial-queue-v2"
 
 GPU_FREE_MIN = 16384
+# WRX80 has several GPUs since 2026-10-17; the queue owns one (nvidia-smi index, default 0) and pins children to it.
+QUEUE_GPU = os.environ.get("T64_QUEUE_GPU", "0")
 T_FREE_MIN = 5 * GIB
 E_FLOOR = 20 * GIB      # read-only guard; this queue never writes to E:. Owner 2026-10-14: lowered 40->20 GiB after a 16 GB inference model landed on E:
 MAX_ATTEMPTS = 3        # includes automatic resume after interruption
@@ -191,10 +193,10 @@ def admission():
         if not p.exists():
             raise RuntimeError(f"Missing pinned path {p}")
     t_free, e_free = shutil.disk_usage(ROOT).free, shutil.disk_usage(CORPUS).free
-    data = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.free,memory.used,utilization.gpu",
+    data = subprocess.check_output(["nvidia-smi", "-i", QUEUE_GPU, "--query-gpu=memory.free,memory.used,utilization.gpu",
                                     "--format=csv,noheader,nounits"], text=True, timeout=20).strip().splitlines()
     if len(data) != 1:
-        raise RuntimeError("Expected exactly one CUDA device")
+        raise RuntimeError(f"Expected exactly one CUDA device for queue GPU {QUEUE_GPU}")
     gpu_free, gpu_used, util = [int(x) for x in data[0].split(",")]
     p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                         "Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"],
@@ -770,7 +772,8 @@ def tick(dry_run: bool = False) -> int:
         job.setdefault("started_utc", now()); job["last_start_utc"] = now()
         job["admission_resources"] = resources
         atomic_write(path, state)
-        os.environ.update(OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", TOKENIZERS_PARALLELISM="false", PYTHONPATH=str(REPO))
+        os.environ.update(OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", TOKENIZERS_PARALLELISM="false", PYTHONPATH=str(REPO),
+                          CUDA_DEVICE_ORDER="PCI_BUS_ID", CUDA_VISIBLE_DEVICES=QUEUE_GPU)
         (Q / "logs").mkdir(exist_ok=True)
         with (Q / "logs" / f"{job['id']}.log").open("a", encoding="utf-8") as log:
             res = subprocess.run(argv, cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
