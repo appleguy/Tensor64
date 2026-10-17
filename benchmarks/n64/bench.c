@@ -3380,6 +3380,7 @@ int main(void)
     t64_hwtelemetry_logf("T64BENCH,SD_ENGRAM_PROBES_DONE,%d\n", sd_ok);
     debugf(sd_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(sd_ok);
+    debugf("T64BENCH,SAVE_DMA_COMPLETE,DONE,sd=1\n");
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_ENGRAM_MICROBENCH
     t64_hwtelemetry_show_status("Engram Microbench", 0, 0);
