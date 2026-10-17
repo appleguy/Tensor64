@@ -28,3 +28,11 @@ Commit messages end with `Co-Authored-By: GPT-6-Luna (Codex) <noreply@openai.com
 
 Finish: append a short results section to this file (commits, test commands + pass output, anything skipped),
 commit, push, then stop.
+
+## Results (2026-10-17)
+
+- **T2 — `f94f1e8`:** `python3 experiments/t64_quality/test_engram_v3_c_parity_v1.py` — PASS, 1,000,000 seeded token triples matched all 8 C hashes in 91.30 s; 1,024 random INT8 and 1,024 random INT4 rows matched bit for bit. Covered L240 v3: orders `[2, 3]`, 4 heads, `d_head=64`, prime table sizes `[98317, 163841]`, `table_bits=4`. The INT4 parity format is a host reference format; deployed T64ENG02 remains INT8.
+- **T3 — `f99d23b`:** `python3 -m unittest experiments.t64_quality.e2e_decoder_v1.test_sim_source_fingerprint_v1 -v` — PASS, 5 tests; `python3 -m unittest experiments.t64_quality.test_sim_expected_freshness_guard -v` — PASS, 3 tests. Python compilation and `git diff --check` passed. The existing private `sim_expected_v1.json` has no source fingerprint and will be refused by default until regenerated; `--allow-legacy-fixture` records the exception in verifier output.
+- **T4 — `1c29122`:** `python3 -m unittest experiments.t64_quality.test_scorecard_report_v1 -v` — PASS, 3 tests. Python compilation and `git diff --check` passed. Wilson 95% intervals cover MC accuracy, freeform win rate, IFEval prompt/instruction rates, and response-efficiency rates.
+- **T1 — `3b20a9f`:** `cc -std=c11 -Wall -Wextra -Werror -c benchmarks/n64/sc64_sd_engram.c -o /tmp/sc64_sd_engram.host.o` — PASS. `python3 -m py_compile codesign/tools/rdram_floorplan_visualizer.py` and `git diff --check` passed; label check confirmed no `7.60 MiB` references remain in the three requested files. Zero timeout now uses a finite 1,000,000-cycle default; invalid-flag entries increment `empty_slot_misses` separately from collisions.
+- **Skipped:** Simulator fixture regeneration and physical SRAM verification were not run. The existing fixture is private and legacy, this Python environment lacks PyTorch, and the task forbids N64 hardware work.
