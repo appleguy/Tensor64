@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-17T08:52:00Z 10f643bf — Mac Flash ~0.993 text tok/s, 34.5K tokens, no final; repaired transient JSON read race (15 CPU tests), fresh Full rearmed w9:p4 and downstream model-free Flash GPU trials w9:p5. Full remains GPU/model unqualified; legacy hold preserved, WRX excluded.
+
 - GLM_EVAL_PROGRESS 2026-10-17T06:20:17Z 10f643bf — fresh Full automatic qualification/long-run queued after Flash (Moshiw8:p3G); Flash~1.13retokenizedtok/s, optional token+prefill buffer-reuse candidate built/offlinechecked; matched model-freeGPUtrials queued afterFull (w8:p3N), no speedup/model qualification claim.
 
 - GLM_EVAL_PROGRESS 2026-10-17T05:42:01Z 10f643bf — Mac-only optimized Full codebase built; 33 CPU oracle +17 budget/protocol/timing tests pass, exact9313-token strategic input retained; GPU/model/memory qualification pending after FlashR4, legacyFull held.

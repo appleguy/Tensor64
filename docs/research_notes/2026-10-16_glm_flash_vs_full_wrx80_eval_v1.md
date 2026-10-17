@@ -2,6 +2,18 @@
 
 **Status: GLM_EVAL_PROGRESS. Active scope is Mac Pro only; owner priority is the optimized Full codebase and test readiness.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
 
+## Latest Mac status — 2026-10-17T08:52:00Z
+
+Flash R4 remains active and untouched: 34,528 retokenized emitted tokens at 08:50 UTC, about 0.993 text tokens/s over the last 15 minutes, no final answer. At a constant rate, reaching its shared 65,536-token cap takes another 8.68 hours (roughly 10:30 AM Pacific); natural completion could occur sooner. This is emitted-text retokenization, not the native sampled-ID counter. Original prefill remains 9,313 tokens / 2,604.931 seconds = 3.575 tokens/s.
+
+The first automatic Full controller failed at 06:40 UTC while reading an empty `result.json` during R4's non-atomic rewrite. No GPU qualification or model load had started. Its failed receipt and the correctly withheld downstream Flash queue receipt are preserved. The existing continuation now retries transient JSON parse errors up to ten reads with 0.1-second delays, and still fails closed on persistent corruption or missing required files. All 15 CPU-only continuation tests pass, including transient and persistent read cases and admission/retirement invariants.
+
+The repaired fresh Full queue is alive in **Moshi fleet / Background Jobs / w9:p4**, PID 33607, waiting for Flash. Source `10f643bf`, binary `954e3469…`, saved 262,144-context / 65,536 shared reasoning-plus-final / xhigh settings are unchanged. Real Metal parity, two exact short outputs and actual budget/memory checks still precede the useful Tensor64 strategic request. Legacy Full remains held. The downstream model-free Flash GPU trials are rearmed in **w9:p5**, PID 33820, waiting for successful fresh Full completion. No measured optimization speedup or completed Full comparison is claimed.
+
+At 08:50 UTC, Flash RSS was approximately 120.45 GiB; its applied cache budget is 151 decimal GB / 216 expert slots per layer. Swap was 7,966.5 MiB, with an earlier rise during 06:11–07:11 UTC. Swap-outs remained unchanged from 07:11 through 08:50, and `memory_pressure -Q` reported 30% free/reclaimable. The cause of the earlier pressure burst is unproven. Full must recompute its existing memory guard after admission, preserve at least 24 GiB reclaimable headroom, and check swap growth during its own load. No live Flash memory parameters were changed.
+
+Evidence stays in the existing Mac benchmark root: `CURSOR.md`, `DEVELOPMENT_LOG.md`, `optimization-staging/full-upstream-v2-r5/automatic-full-r5/state.json`, and `optimization-staging/flash-r4-live-profile-20261017/text-rate-20261017T0851Z.json`. WRX80 remains outside this work stream.
+
 ## Frozen inputs and exact budgets
 
 Input revision: `9cccb784d554d100011961cd8ead78d54327bc43` (current main at staging). Mac artifacts: `/Volumes/NVM/AI Agent Runtime/benchmarks/colibri-optimization-20261014/tensor64-glm-eval/`. WRX80 destination: `T:\z-scratch\glm_eval_20261016\`. Four named T1 documents and T2 queue source are frozen with hashes in `manifest.json`; T3 and30T5questions plus hidden grading references are staged. LaneM T4 data stays on WRX80 and has not been sampled yet.
