@@ -1,6 +1,37 @@
 # Tensor64 × GLM Flash/Full — WRX80 and Mac Pro eval v1
 
-**Status: GLM_EVAL_PROGRESS. Active scope is Mac Pro only; owner priority is the optimized Full codebase and test readiness.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
+**Status: GLM_EVAL_PROGRESS. Mac Pro only: optimized Full passed bounded native parity/throughput checks and its useful owner-bounded review is running; Flash R4 is complete.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
+
+## Qualified native Full pair and useful review — 2026-10-17T21:51:43Z
+
+The actual owner prompt was tested in two fresh native servers, **1,209 input /32 generated tokens**, high thinking with greedy qualification sampling. Server capacities stayed32,768 context /12,288 completion. Final and reasoning bytes matched exactly; the32-token trace is a qualification prefix, not a completed capability answer. Both variants used135 decimal GB ceilings, cache55, fixed0.5GB history pin, residency sets, PIPE/6, direct reads, chunk1536 and the same R6 binary; only the single-row decode flag differed.
+
+| Actual-prompt qualification | Baseline flag0 | Optimized flag1 |
+| --- | ---: | ---: |
+| Native prefill seconds | 216.659 | 227.100 |
+| Native prefill tokens/s | 5.580 | 5.324 |
+| Native decode seconds,32 tokens | 214.939 | 36.850 |
+| Native decode tokens/s | 0.149 | 0.868 |
+| Native total seconds | 431.597 | 263.949 |
+| Sampled peak process RSS GiB | 95.39 | 95.18 |
+
+Decode was about**5.8× faster in this bounded pair**; no general Full/Flash ratio follows. Prefill was4.8% slower in this pair; its source/chunk path is unchanged by the decode flag, and no prefill gain is claimed. Swap did not grow; the post-context short return also matched all63 completion tokens, in78.177 seconds. The measured results and reviewed proof are under `full-upstream-v2-r6-single-row/owner1209-pair-r1/` and the real admission check completed successfully.
+
+One fresh useful Full run is live in**Moshi fleet w9:p1X**, controller6688/native7004. Source `fb120792`, binary `764add62368d…`; all prior R5 holds remain. It sends the exact two-message bounded prompt@402c235, with **12,288 combined completion /high /saved final≤3,500 /24h /no compaction /partial retention**. Native32K/12K capacities and actual135GB/cache55/pin0.5/residency1 were verified before the request. Useful sampling istemperature1.0/top_p0.95; FlashR4 wasgreedytemperature0/xhigh with a different prompt and65,536 cap. Per-request fixed-seed control is not claimed for the current Full engine. Raw outputs are in `strategic-review/full-bounded-r1/request/`; no completed useful Full answer is claimed yet.
+
+**Attention compatibility scope:** Full’s converted checkpoint has no indexer tensors in any of its141 safetensors headers, and the native engine reportsDSAoff. The loader disables DSA when required indexer keys are absent (`colibri.c:2693–2700`). Qualification above establishes parity with the current C engine, not original-model sparse-attention equivalence beyond its configured2,048-token threshold. The completed source audit confirms deliberate dense causal fallback: through2,048 keys the selected set is the same; beyond that it attends the full prefix, so reference-equivalent logits are not guaranteed. Quality/speed effects remain unmeasured. The local converter defaults to skipping indexers, and its optional `--indexer` mode would quantize `indexer.k_norm.bias` even though the engine requires a float tensor. A converter correction and key/dtype checks are therefore prerequisites for restoring indexers; no new engine path is indicated by the audit. The run is preserved and labeled with this fallback. No checkpoint or live dependency was changed. Evidence: `LUNA-FULL-DSA-COMPATIBILITY-20261017.md` in the R6 stage, with source locators and official upstream links.
+
+| Memory / storage observation | Completed FlashR4 | Current Full configuration / qualification |
+| --- | ---: | ---: |
+| Safetensors files /bytes | 62 /194,727,335,256 | 141 /419,296,541,560 |
+| Applied RAM ceiling, decimal GB | 151 | 135 |
+| Expert LRU slots per layer /capacity decimal GB | 216 /128.4 | 55 /87.6 |
+| Sampled peak RSS GiB | 131.22 | 95.18, optimized qualification |
+| Completed native prefill /decode tokens/s | 3.575 /1.129 | Useful-run counters pending |
+
+Both use native Colibri converted packed INT4/group64 experts withF32 scales; dense/auxiliary tensors may differ. The copied upstream config’sFP8 hint is not the converted expert format. File sizes exclude metadata and Full’s preserved3,578,325,316-byte `.coli_kv` cache. RSS and Metal shared-memory counters overlap and must not be added; sampled peaks are not lifetime peaks. The Flash native rates describe9,313 input /43,352 completion tokens, whereas Full’s useful task is different. Inventory and exact native counters are preserved in `strategic-review/model-file-size-inventory.json` and Flash’s `memory-manifest.json`/server log.
+
+The existing Flash model-free qualifier now has a distinct owner-bounded completion gate; **seven CPU-only checks passed**. A cheaper agent built an isolated fixture reusing the frozen test helpers, adding borrowed-allocation swaps and selected-KV-NaN atomic failure cases. Original binaries/source were hash-preserved. The new fixture has not executed. Its GPU A/B queue is waiting in**w9:p1Y**, PID9143, and can run only after exact successful Full completion and native admission; partial/failed Full is withheld pending review. No second model or competing GPU work was launched. WRX80 remains excluded.
 
 ## Current owner-bounded Full qualification — 2026-10-17T21:24:28Z
 

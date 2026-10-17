@@ -69,6 +69,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-17T21:51:43Z fb120792 — Exact1209/32 native pair passed: decode0.149→0.868tok/s (~5.8x),95.18GiB sampled optimizedRSS/no swapgrowth. Useful Full bounded@402c235 live w9:p1X/6688 (32Kctx,12K/high,3500savedfinal,24h). Full checkpoint DSAoff/no indexertensors; dense fallback confirmed; converter bias dtype must be corrected before restoring DSA, quality/speed effects untested. Flash model-free queue waits w9:p1Y, seven CPU gate tests; WRX excluded.
+
 - GLM_EVAL_PROGRESS 2026-10-17T21:24:28Z fb120792 — Next Full uses owner bounded prompt@402c235 (1209input,32Kctx/12Kcombined/high/3500savedfinal/24h/no compaction); seven client tests pass. Recent throughput screens fail; fixed0.5GB pin/cache55 also failed despite94.59GiB peakRSS; residency-on control live w9:p1J, useful Full held. FlashR4 preserved, WRX excluded.
 
 - GLM_EVAL_PROGRESS 2026-10-17T18:22:36Z fb120792 — Owner performance-first: slow Full R5 stopped/preserved, long held; R6 single-row KV/position dispatch built, CPU+sanitizers pass. Both exact 63-token probes passed:0.839/0.776 native decode tok/s vs R5 0.029; w9:pQ exited/model released. Long-context qualification pending; long held. WRX excluded.
