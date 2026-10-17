@@ -98,7 +98,8 @@ def verify_receipt(data_root: Path, tokenizer_json: Path, arm: str) -> dict:
 
 def gpu_status() -> tuple[int, int]:
     result = subprocess.run(
-        ["nvidia-smi", "--query-gpu=memory.free,memory.used", "--format=csv,noheader,nounits"],
+        ["nvidia-smi", "-i", os.environ.get("T64_QUEUE_GPU") or os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0],
+         "--query-gpu=memory.free,memory.used", "--format=csv,noheader,nounits"],
         capture_output=True, text=True, check=True, timeout=15,
     )
     rows = [line.strip() for line in result.stdout.splitlines() if line.strip()]
