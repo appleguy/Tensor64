@@ -2,6 +2,31 @@
 
 **Status: GLM_EVAL_PROGRESS. Active scope is Mac Pro only; owner priority is the optimized Full codebase and test readiness.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
 
+## Owner performance-first correction and R6 — 2026-10-17T18:22:36Z
+
+Owner directed that Full be optimized before another long run. Slow R5 was stopped after preserving partial reasoning/request/events/logs/hashes under `full-upstream-v2-r5/owner-stop-for-optimization-20261017T180122Z/`. Its controller/native engine and downstream Flash queue exited. Flash's completed final answer remains saved. R5 is interrupted work, not a completed Full capability result.
+
+The missing admission check was throughput. Long Full is now explicitly held by `full-upstream-v2-r5/full-performance-qualification.json`. The existing controller bounds each exact short request to 159.462 seconds independently of SSE keepalives, rejects the actual 37-minute R5 replies, and requires matching representative prefill/native-decode evidence before any long launch. Twenty-one CPU admission tests pass. Screening thresholds are agent-selected, not numeric owner mandates.
+
+Completed native profiles give stronger sustained evidence than the brief stack sample: R5 short decode measured 0.029 tokens/s, with attention 49–50%, expert matmul 42–43%, and exposed I/O wait about 3%. A residency-disabled diagnostic timed out during startup and cleaned up; it is not accepted. The raw shard I/O probe is not a model-speedup result or a controlled cold-cache measurement.
+
+Source review found that one-slot API decode still passes ragged KV arrays, disabling fused Metal attention/layer paths through their safety guard. Current [upstream source](https://raw.githubusercontent.com/JustVugg/colibri/main/c/colibri.c) retains the same guard; [upstream #492](https://github.com/JustVugg/colibri/issues/492) also documents the need for correct non-ragged single-slot handling. Isolated opt-in R6 binds the validated row's actual KV state and position, uses the existing contiguous forward, and restores the prior state. Multi-row and quantized-KV paths retain ragged dispatch. No shader or speculation change was made.
+
+Local source commit **fb1207921f25ba0316f8741d9f7917c0e9330b83**, parent `10f643bf`; native SHA **764add62368dc3bb14a5cf567642aeac65f57188b0b59eaed8e417b3f5aa803a**. `COLI_METAL_SINGLE_ROW_DECODE=1` is opt-in, default off. Actual C binding/position/restoration, multi-row/quant guards, toy logits and invalid-input tests pass normally and under ASan/UBSan; native Metal build passes. All 970 tracked C files match the local commit; the original dirty checkout/index is preserved. Metal backend source/object are byte-identical to the previously fixture-qualified backend.
+
+Both bounded real-model short responses passed exact byte parity (63 native completion tokens, 309 bytes each) and the time screen:
+
+| Same short fixture | R5 first | R6 first | R5 repeat | R6 repeat |
+|---|---:|---:|---:|---:|
+| Request wall seconds | 2222.290 | 108.848 | 2187.357 | 82.833 |
+| Native decode seconds | 2161.562 | 75.096 | 2165.996 | 81.174 |
+| Native decode tokens/s | 0.029 | 0.839 | 0.029 | 0.776 |
+| Final bytes match reference | yes | yes | yes | yes |
+
+This is an observed short-fixture improvement (~27–29x native decode), not a long-context forecast. Runs are from separate time windows; external cache/system state is not controlled. Both use 155 decimal GB RAM ceilings and 262,144 context / 65,536 server output capacity; the deliberate fixture request remains 64-token, low effort, no thinking. It cannot replace the saved long xhigh profile. Both trials completed in **Moshi fleet w9:pQ** (exit0), `full-upstream-v2-r6-single-row/short-flag1-r1/result.json`. Post-request reserve/swap checks passed, the owned model exited and admission was verified idle. Actual RSS was observed around94.6GiB; peak was not captured in this short runner and remains required for the representative fixture. The runner has no long-run launch path; no model is queued now.
+
+Next: matched representative prefill/decode and the costly 94-token prefill tail at ~9K context before admitting one useful optimized Full long evaluation. WRX80 remains excluded.
+
 ## Current Mac result and Full slowdown — 2026-10-17T17:57:12Z
 
 Flash R4 completed naturally at approximately 04:35 Pacific: **9,313 prompt tokens, 43,352 completion tokens, 41,004.755 seconds request wall time**, `finish_reason=stop`. Saved final answer is 18,181 bytes; reasoning is 136,424 bytes. Both are under the existing Mac benchmark root at `strategic-review/flash-cache-on-r4/long/`. No compaction or output-cap exhaustion occurred. The final answer is ungraded model analysis; its hardware claims are not independently verified results.
