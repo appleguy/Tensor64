@@ -123,6 +123,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   4. Pinned-appendix updates: SOL5 default 439.815 ms/token (accepted); Engram v2 hardware bit-exact at 433.41 ms/token (+8.1 ms), with the parity issue traced to a stale fixture (328e88c/2298881); Engram capacity memo v1.1 eef580e (INT4 cart-resident tables 35.65-54.53 MB, SD contention UNMEASURED); concise SFT (98-100% EOS, no factual loss); refined_v3 bases L220/L231.
   5. Queue-code audit target: experiments/t64_quality/queue_english_facts_long_wrx80_v2.py at 9b6ca6b. Focus on pause/boundary handling, --tick chaining, and --with-factual id collisions with explicit _factual jobs.
 - ARGON_HANDOFF_DONE 2026-10-17T02:04:46Z b056920 — clean wrap-up: handoff memo written in 2026-10-17_argon_engram_handoff_v1.md with SD/PI contention analysis and sweep priorities; SD measurement and RSP audit tasks transitioned to Flash agent (pane wD:p3).
+- FLASH_SD_MEASURED_DONE 2026-10-17T02:34:06Z 46b536c — real SD latency 793 us p50 (contended 799 us); sector-aligned batching delivers 51x speedup (<1.6 ms/tok added for H=101) with ~0% overlap on single PI engine
+- FLASH_RSP_AUDIT_DONE 2026-10-17T02:34:23Z 4cc58d8 — read-only audit of promoted SOL5 RSP assembly identified 8 opportunities saving ~6.5 ms/tok with zero bit-exactness risk; proposed 2 patch sketches
 
 ## On resume
 1. SOL_DONE: integrated. SOL2_DONE: integrated (thinking_v2). SOL3_DONE and SOL4_DONE: integrated 2026-10-15. GEMINI_ENGRAM_DONE: merged a12d70a; integrated in latency model.
