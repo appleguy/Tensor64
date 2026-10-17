@@ -27,6 +27,7 @@
 #define T64_ENGRAM_D_HEAD 64
 #define T64_ENGRAM_TABLE_BITS 8
 #define T64_ENGRAM_ROW_BYTES 66
+#define T64_ENGRAM_INT4_ROW_BYTES 34
 #define T64_ENGRAM_TOTAL_TABLES 8
 #define T64_ENGRAM_D_MODEL 512
 #define T64_ENGRAM_D_MEM 512
@@ -106,6 +107,9 @@ void engram_compute_all_indices(
 /* --- Lookup & FP16 Dequantization --- */
 float engram_fp16_to_fp32(uint16_t h);
 void engram_dequantize_row(const uint8_t *raw_row, float *out_row, int d_head);
+/* Host/reference v3 row format: low nibble is even dim, high nibble odd dim,
+ * signed two's-complement codes, followed by a big-endian FP16 scale. */
+void engram_dequantize_row_int4(const uint8_t *raw_row, float *out_row, int d_head);
 void engram_fetch_and_dequantize_all(
     const engram_model_t *model,
     const uint32_t indices[T64_ENGRAM_TOTAL_TABLES],

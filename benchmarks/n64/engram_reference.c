@@ -181,6 +181,25 @@ void engram_dequantize_row(const uint8_t *raw_row, float *out_row, int d_head) {
     }
 }
 
+void engram_dequantize_row_int4(const uint8_t *raw_row, float *out_row, int d_head) {
+    /* v3 host reference format: 2 signed two's-complement nibbles per byte,
+     * lower nibble first, then a big-endian FP16 scale. For d_head=64 this is
+     * 32 packed bytes + 2 scale bytes. The T64ENG02 binary loader remains INT8. */
+    const size_t packed_bytes = ((size_t)d_head + 1U) / 2U;
+    uint16_t scale_u16 = ((uint16_t)raw_row[packed_bytes] << 8) | raw_row[packed_bytes + 1U];
+    float scale = engram_fp16_to_fp32(scale_u16);
+    if (scale <= 0.0f || scale > 100.0f) {
+        scale = 0.015625f; /* Match the INT8 reference fallback. */
+    }
+
+    for (int i = 0; i < d_head; i++) {
+        const uint8_t packed = raw_row[(size_t)i / 2U];
+        int q = (i & 1) ? (int)(packed >> 4) : (int)(packed & 0x0FU);
+        if (q & 0x08) q -= 16;
+        out_row[i] = (float)q * scale;
+    }
+}
+
 void engram_fetch_and_dequantize_all(
     const engram_model_t *model,
     const uint32_t indices[T64_ENGRAM_TOTAL_TABLES],
