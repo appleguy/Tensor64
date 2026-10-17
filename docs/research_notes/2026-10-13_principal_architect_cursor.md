@@ -65,6 +65,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-17T05:42:01Z 10f643bf — Mac-only optimized Full codebase built; 33 CPU oracle +17 budget/protocol/timing tests pass, exact9313-token strategic input retained; GPU/model/memory qualification pending after FlashR4, legacyFull held.
+
 - GLM_EVAL_PROGRESS 2026-10-17T05:13:05.996662+00:00 6c1a898 — Owner scope now Mac-only; WRX excluded. Root soleintegration owner from730f356c, latest GLMchat acknowledged/parked. PreserveFlashR4+authorizedGemma+legacyFullhold; updatedFullR5 realGPU/model/memory/strictbudget gates pending.
 
 - GLM_EVAL_PROGRESS 2026-10-17T02:29:56.737603+00:00 a1a0bed — R4 sole MacFlash→Full151GB,3.575prefilltok/s; Root owns detachedMetalstage integration after BOTHmodels complete;9hashes verified,noGPUtest. WRXmaintenance requested,currentSSH/DCoffline; no newGLMload, confirm queuecheckpoint/idle before maintenance/resume.

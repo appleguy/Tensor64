@@ -1,6 +1,6 @@
 # Tensor64 × GLM Flash/Full — WRX80 and Mac Pro eval v1
 
-**Status: GLM_EVAL_PROGRESS, October16. No completed matched T1–T5 results yet.** LaneX evaluation orchestration, supporting LaneM. The active Colibri goal now includes the owner's explicit capability/performance suite, overnight delegation choice and hardware-upgrade decision. Do not infer success from staged inputs or a running model.
+**Status: GLM_EVAL_PROGRESS. Active scope is Mac Pro only; owner priority is the optimized Full codebase and test readiness.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
 
 ## Frozen inputs and exact budgets
 
@@ -153,3 +153,15 @@ Owner explicitly removed WRX80, its maintenance/training/evaluation and cross-ho
 Root coordinated directly with the latest z-agent chat, **GLM Flash completion**, which acknowledged soleRoot integration/qualification ownership and parked its implementation. Continue from localColibri commit730f356c9a5abb2fbae95157ff2a2454f6d838c1, upstreamv2 baselinebf244291. Reuse the existing M2UltraGEMM/fusion/profile/cache/PIPE/direct-I/O/residency implementation and tests. Five source files match the canonicalcommit and detachedbinarySHAa108c9f49059693c9b59ca512221667907aa1014be7ab6a73e16d4825659dea0 matches its handoff; this is provenance only. GPU/failure/model/memory/strictbudget qualification is outstanding.
 
 The newer owner-directed Full-only hold supersedes earlier automaticR4Full notes. Preserve FlashR4 and authorizedGemma. Keep legacyFullheld; after Flashterminal and actualresourceadmission, qualify updatedFullR5, preserveFlashresults and safely retireonlywaitinglegacyFulladmission before ONEdistinctR5 attempt. No new/duplicateFull or livebinaryreplacement. No upstreamPR/contribution work. Exactstrategicrequest and recoveredlongprofile remain pinned. Currentcursor and fourfull-upstream-v2-r5 handoffs are sufficient; no newchat is required.
+
+## Optimized Full codebase prepared — 2026-10-17T05:42:01Z
+
+Local Colibri commit `10f643bf29239c96c73bf41f3e9c723b5cbb17ab` (parent `fc89462b`, upstream v2 `bf244291`) is built at `/Volumes/NVM/AI Agent Runtime/benchmarks/colibri-optimization-20261014/optimization-staging/full-upstream-v2-r5/candidate-v2/c/colibri`. Binary SHA-256: `954e3469fe9770e567ed81c7532e91f518b29a92c3ee2f2c18de1441ecdcec66`. All 969 tracked `c/` source files match the local commit; historical dirty checkout/index are preserved. No Colibri upstream push or contribution.
+
+The candidate retains M2 batch-4/8 vector GEMM, gate/up fusion, PIPE/6, direct I/O, residency and measured crossover settings. Strict budget admission rejects silent reductions before prefill and requires matching native CAPS. Restored `COLI_TIMING` records actual prefill/replay and decode separately. Passed: 33 compiled CPU nonfinite-oracle cases, 17 budget/protocol/timing tests, syntax and native Metal-enabled build. Forty registered-GEMM GPU fixtures are prepared, **not run**. GPU/model parity and peak-memory qualification remain outstanding; this is an offline-prepared build, not a qualified result or speedup claim.
+
+New v2 rendering is byte-identical to R4 for the saved strategic request: **9,313 input tokens, 262,144 context, 65,536 shared reasoning/final tokens, xhigh; no single-shot compaction**. These are the recovered strategic-run settings, distinct from the historical T1–T5 131K/32K+4K profile. Stage `full-test-prepared-plan.json` pins the request, profile, renderer and checkpoint metadata.
+
+The prospective ceiling is 160 decimal GB, with the existing host memory policy recomputed after resource admission and at least 24 GiB reclaimable reserve. `CAP_RAISE=1` is an explicit evaluation override to use safe cache headroom; the tuned profile default remains fixed cap28. Actual applied RAM and peak are still unknown. The read-only preparation correctly refused admission with only 37.7 GiB reclaimable while Flash R4 was active. The new v2 CLI lacks the previous custom host guard, so its saved `--ram160` command must not be executed blindly; apply the pinned existing memory policy and matching CLI/env budget first.
+
+Flash R4 and its dependencies remain untouched. Legacy Full is held. After durable Flash completion and safe retirement of only the waiting old Full controller, the next work is bounded Metal qualification, two exact short-response comparisons and real memory admission, then one distinct optimized Full R5 strategic test. Root is the sole integration owner; the other GLM chat remains parked. Moshi evidence: fleet `w8:p36`–`w8:p39`, all exit0.
