@@ -1,0 +1,68 @@
+[
+ {
+  "id": "L97f_s2if_c96_200_on_L231",
+  "sft": {
+   "base": "L231_lead_3p5b_refined_v3",
+   "steps": 200,
+   "data_dir": "data_sft_english_screened_s2if_c96",
+   "data_manifest_sha256": "a1b4c44e32c77d897fdfb0969026f9eaf40977690d78c5d2e5ea44fe41384a66"
+  },
+  "description": "Lane M matched SFT, S2-IF constraint-following mix (2,449 smol-constraints/Tulu-IF dialogues cut at <=96 tokens + 2,449 S1 v3 c96 dialogues, 1:1; 1.06M train tokens; IFEval-541 8-gram hard-dropped, refusal/persona/English/no-code/no-math screened) vs the S1 v3 c96 200-step arm | arm L97f_s2if_c96_200_on_L231: base L231_lead_3p5b_refined_v3, 200 steps x 131072 positions, corpus data_sft_english_screened_s2if_c96:a1b4c44e32c77d897fdfb0969026f9eaf40977690d78c5d2e5ea44fe41384a66"
+ },
+ {
+  "id": "L97f_s2if_c96_200_on_L231_eval_sampled",
+  "eval_variant": {
+   "of": "L97f_s2if_c96_200_on_L231",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L97f_s2if_c96_200_on_L231 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L97f_s2if_c96_200_on_L231_factual",
+  "factual_eval": {
+   "of": "L97f_s2if_c96_200_on_L231"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L97f_s2if_c96_200_on_L231 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L97f_s2if_c96_200_on_L231_ifeval",
+  "eval_variant": {
+   "of": "L97f_s2if_c96_200_on_L231",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L97f_s2if_c96_200_on_L231"
+ },
+ {
+  "id": "L97e_s2if_c96_200_on_L220",
+  "sft": {
+   "base": "L220_refined_v3_1b_matched_L150",
+   "steps": 200,
+   "data_dir": "data_sft_english_screened_s2if_c96",
+   "data_manifest_sha256": "a1b4c44e32c77d897fdfb0969026f9eaf40977690d78c5d2e5ea44fe41384a66"
+  },
+  "description": "Lane M matched SFT, S2-IF constraint-following mix (2,449 smol-constraints/Tulu-IF dialogues cut at <=96 tokens + 2,449 S1 v3 c96 dialogues, 1:1; 1.06M train tokens; IFEval-541 8-gram hard-dropped, refusal/persona/English/no-code/no-math screened) vs the S1 v3 c96 200-step arm | arm L97e_s2if_c96_200_on_L220: base L220_refined_v3_1b_matched_L150, 200 steps x 131072 positions, corpus data_sft_english_screened_s2if_c96:a1b4c44e32c77d897fdfb0969026f9eaf40977690d78c5d2e5ea44fe41384a66"
+ },
+ {
+  "id": "L97e_s2if_c96_200_on_L220_eval_sampled",
+  "eval_variant": {
+   "of": "L97e_s2if_c96_200_on_L220",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L97e_s2if_c96_200_on_L220 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L97e_s2if_c96_200_on_L220_factual",
+  "factual_eval": {
+   "of": "L97e_s2if_c96_200_on_L220"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L97e_s2if_c96_200_on_L220 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L97e_s2if_c96_200_on_L220_ifeval",
+  "eval_variant": {
+   "of": "L97e_s2if_c96_200_on_L220",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L97e_s2if_c96_200_on_L220"
+ }
+]
