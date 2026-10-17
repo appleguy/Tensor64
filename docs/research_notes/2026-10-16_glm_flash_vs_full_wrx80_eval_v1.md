@@ -2,6 +2,18 @@
 
 **Status: GLM_EVAL_PROGRESS. Active scope is Mac Pro only; owner priority is the optimized Full codebase and test readiness.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
 
+## Current Mac result and Full slowdown — 2026-10-17T17:57:12Z
+
+Flash R4 completed naturally at approximately 04:35 Pacific: **9,313 prompt tokens, 43,352 completion tokens, 41,004.755 seconds request wall time**, `finish_reason=stop`. Saved final answer is 18,181 bytes; reasoning is 136,424 bytes. Both are under the existing Mac benchmark root at `strategic-review/flash-cache-on-r4/long/`. No compaction or output-cap exhaustion occurred. The final answer is ungraded model analysis; its hardware claims are not independently verified results.
+
+The fresh Full candidate (`10f643bf`, binary `954e3469…`) automatically passed all eight bounded Metal fixture configurations, native budget verification, load/short memory checks and two byte-exact short responses, then started the same strategic request around 06:00 Pacific. It uses 262,144 context and 65,536 shared reasoning-plus-final tokens, xhigh, no compaction. Native PID 49495 and controller 33607 remain live in Moshi **fleet / Background Jobs / w9:p4**. Legacy Full remains held; only one large model is loaded.
+
+**Full performance is currently poor.** At 17:55:56 UTC it had only 408 retokenized emitted-text tokens, including three in the last 15 minutes (~0.00336 text tokens/s) and 55 in the last hour (~0.0153 text tokens/s). Empty SSE keepalives are excluded. No final answer or reliable completion ETA exists. First reasoning arrived after 6,405.096 seconds; that is time to first reasoning, not a pure prefill timing. A three-second read-only stack sample captured 48 main-thread samples: 38 in MoE pipeline yield, seven waiting for Metal MoE completion, and three elsewhere. Several pipeline workers were in `expert_load` → `pread`. This points to expert-read waits during the sampled interval; sustained bottleneck attribution and remedies remain open. The active run has not been restarted or retuned.
+
+Full's applied RAM ceiling is 155 decimal GB; native cache capacity rose from 38 to 55 expert slots per layer (up to 87.6 GB). `sample` reports physical footprint 100.2G and peak 101.4G in its own units; RSS is approximately 65 GiB. These measures are distinct from the configured ceiling. Host swap was 7,053.94 MiB (~6.89 GiB), with `memory_pressure -Q` reporting 36% free/reclaimable. Long-run peak and completed phase timings remain pending.
+
+Evidence: `automatic-full-r5/gpu-qualification.json`, `automatic-full-r5/qualification/qualification.json`, `strategic-review/full-r5/live-text-status.json`, and `strategic-review/full-r5/native-status-sample-20261017T1756Z.txt` under the existing benchmark/staging paths. Flash's model-free GPU trials remain queued after Full (PID 33820, w9:p5); no Flash optimization speedup is claimed. WRX80 stays excluded.
+
 ## Latest Mac status — 2026-10-17T08:52:00Z
 
 Flash R4 remains active and untouched: 34,528 retokenized emitted tokens at 08:50 UTC, about 0.993 text tokens/s over the last 15 minutes, no final answer. At a constant rate, reaching its shared 65,536-token cap takes another 8.68 hours (roughly 10:30 AM Pacific); natural completion could occur sooner. This is emitted-text retokenization, not the native sampled-ID counter. Original prefill remains 9,313 tokens / 2,604.931 seconds = 3.575 tokens/s.
