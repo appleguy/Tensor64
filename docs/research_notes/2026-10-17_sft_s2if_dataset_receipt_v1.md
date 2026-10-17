@@ -162,3 +162,56 @@ Truncation stage totals (both sources): 4,786 in; 264 no clean cut; 2,073 trunca
 - Raw logs (Private, not in git): `/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/s2if_logs/` (prep_drops.jsonl and finish_drops.jsonl list every dropped row with reason; screen/refine logs; audit.json; type stats; the 541-prompt IFEval copy).
 - Queue specs: `experiments/t64_quality/queue_long_v2_append_wave21_s2if.json` (L97f on L231, L97e on L220, each 200 steps, with eval_sampled, factual and ifeval companions; validated with validate_append_entry; not appended). Explicit `_factual` rows are included, so append WITHOUT `--with-factual-eval`.
 - Environment: Python 3.12 venv with lingua-language-detector 2.2.0; the same data is byte-identical across two full rebuilds (langdetect seeded).
+
+
+---
+
+# v2 decontamination build (coordinator decision, 2026-10-17)
+
+Rule: overlap with IFEval *prompts* is forbidden, overlap of constraint *types* is allowed. v1 above is kept as is. Dir \`data_sft_english_screened_s2if_v2_c96\`.
+
+## Decontam v2 method
+Template spans = (a) every 8-gram of every string constant in the official \`instruction_following_eval/instructions.py\` (instruction descriptions, with \`{placeholders}\` as split points) at the pinned commit, plus (b) every 8-gram occurring in >=5 distinct IFEval prompts. Template tokens are removed on both sides (rows and IFEval prompts); any remaining 8-gram shared inside the surviving runs, in any turn, hard-drops the row. Near-duplicates are also dropped: 5-gram-shingle Jaccard >= 0.5 of the normalized user prompt against any of the 541 prompts. Everything else is unchanged (same screens, 96-token clean-EOS truncation, constraint-survival rule, Tulu allowlist, 1:1 S1 c96 mix, S1 pool also v2-decontaminated). Code: \`Decon\` in \`build_s2if_candidate_v1.py\`.
+
+## Hits under both rules (rows entering decontam, before parse)
+| source | v1 hit and v2 hit | v1 hit, v2 clear | both clear |
+|---|---|---|---|
+| smol-constraints (36,236 minus nothing) | 18,910 | 10,681 | 6,645 |
+| Tulu IF (27,004 after role-framing drop) | 1,313 | 522 | 25,169 |
+Under v2 the drops are 18,897 topic-8-gram + 13 Jaccard (smol) and 1,299 + 14 (Tulu); the residual smol hits are mostly instruction-style sentences longer than the masked template spans (the IFEval prompts contain many task sentences such as "Write a response to the following user query ..."). Final v2 corpus: **0 rows hit under the v2 rule** (audit). 1,657 final rows still share a raw 8-gram with an IFEval prompt (the v1 rule), by design. Locked-48, factual-700 and SmolTalk test hashes: 0 hits (unchanged screen, re-audited).
+
+## Boundary sample: 10 rows kept by v2 (at decontam) but dropped by v1 (400 saved in \`s2if2_logs/prep/boundary_kept_v2_dropped_v1.json\`; some are lost later by parse/truncation)
+- shared v1 8-gram: `must contain a title, wrapped in double angular`
+  - U: Your answer must contain a title, wrapped in double angular brackets, such as <<poem of joy>>. Your response should contain at least 3 sentences. The response must contain at least 2 placeholders repr
+- shared v1 8-gram: `must contain a title, wrapped in double angular`
+  - U: Your response should contain at least 4 sentences. Your ENTIRE response should be in lowercase letters. no capital letters are allowed. in your response, the word "i" should appear at least 3 times. i
+- shared v1 8-gram: `must contain a title, wrapped in double angular`
+  - U: Your ENTIRE response should be in English, and in all lowercase letters. no capital letters are allowed. your response should contain at least 150 words. answer with at least 10 sentences. your answer
+- shared v1 8-gram: `must contain a title, wrapped in double angular`
+  - U: Your response should contain at least 3 sentences. Include keywords [nature], [travel], and [adventure] in the response. In your response, the word [travel] should appear at least 2 times. Your answer
+- shared v1 8-gram: `is there anything else i can help with?`
+  - U: Write a response to the following user query, adhering to the specified constraints: /  / What are the top 5 most visited tourist attractions in [city]? Please provide the names and a brief descriptio
+- shared v1 8-gram: `should be in english, and in all lowercase`
+  - U: Your response should contain at least 3 sentences. At the end of your response, please explicitly add a postscript starting with "P.S." Your answer must contain a title, wrapped in double angular brac
+- shared v1 8-gram: `must contain a title, wrapped in double angular`
+  - U: Your response should contain at least 3 sentences. Include keywords [coffee, morning, ritual]. In your response, the word "coffee" should appear at least 2 times. Your answer must contain a title, wra
+- shared v1 8-gram: `should be in english, and in all lowercase`
+  - U: I need help organizing my study schedule for the upcoming exams. Can you provide some tips on how to manage time effectively while studying?  /  / Your response should contain at least 3 sentences. Yo
+- shared v1 8-gram: `at least 2 placeholders represented by square brackets,`
+  - U: Your response should contain at least 3 sentences. The response must contain at least 2 placeholders represented by square brackets, such as [address]. Provide a detailed explanation of how to [verb] 
+- shared v1 8-gram: `must contain a title, wrapped in double angular`
+  - U: Your response should contain at least 4 sentences. It should contain at least 2 placeholders represented by square brackets, such as [address]. Your answer must contain a title, wrapped in double angu
+
+## Counts
+Funnel after decontam: smol-constraints 6,645 + 10,681 = 17,326 pass; parse drops 4,889 (residual cue 3,734, unfilled slot 735, unrecognised 180, bad keywords 164, bad quantity 76); original-violates 768; 11,669 enter the Lane M screen. Tulu: 27,004 - 1,313 = 25,691; tags not truncation-safe 23,404; text cue 649; 1,638 enter the screen. Truncation stage: 9,961 in, 1,740 no clean cut, 4,116 truncation breaks a constraint, **4,105 kept** (3,166 smol-constraints + 939 Tulu; 3,260 unchanged, 845 truncated). Mix 4,105 constraint : 4,105 S1 v3 c96 (S1 pool 20,207 after removing 2,956 v2 hits and 9,371 length/format-cue prompts) = 1:1. Per-type tables: \`s2if2_logs/prep/prep_type_stats.json\`, \`s2if2_logs/finish/finish_type_stats.json\`.
+
+Compiled: 7,783 train + 398 validation documents (4.9% validation, split by prompt group, overlap 0; the builder removed 22 exact duplicates); train 1,853,528 tokens (960,150 assistant-target), validation 92,927 (48,124); clean EOS 8,181 / 8,181 (100%); assistant tokens median 80 / mean 73.5 / max 96 (smol-constraints), median 48 / mean 46.1 (Tulu), median 71 / mean 66.6 (S1 half), none over 96.
+
+**Held-out split (separately):** validation = 147 smol-constraints (template-style) + 48 Tulu IF (non-template) + 204 S1 c96 = 399 rows -> 398 documents; train = 3,019 + 891 + 3,901. **Non-template (Tulu-style) rows:** 939 total (891 train, 48 validation). These rows carry no IFEval template wording (only case/comma/exclude-words/title constraints), so any lift attributable to them is not template familiarity; report IFEval-lite for the arm together with the factual and sampled evals, and treat validation NLL per source (smol vs Tulu vs S1) rather than pooled.
+
+## Eval caveat
+v2 trains on IFEval-style wording (instruction templates are allowed overlap), so IFEval-lite gains partly measure template familiarity, not only constraint-following in general. The 541 IFEval prompts themselves (topic/task content) are excluded.
+
+## Location, SHA, jobs
+- Mac: \`/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/compiled_s2if_v2_c96\`; WRX80: \`T:\z-scratch\t64q1\data_sft_english_screened_s2if_v2_c96\` (SHA-identical, v1 untouched). \`build_manifest.json\` SHA256 \`aae0e8b986883def7e60ed8e9a673bce62c4a4b1de81089d63d3562ef784ad67\`; train_dialogue.bin \`43d0be0f1feda915...\`, val_dialogue.bin \`dca3be13f5e57d79...\` (all in \`s2if2_logs/mac_sha256.txt\`). Raw logs: \`/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/s2if2_logs/\`.
+- Queue: \`experiments/t64_quality/queue_long_v2_append_wave21b_s2if_v2.json\`: L97g_s2if_v2_c96_on_L231 and L97h_s2if_v2_c96_on_L220, 43 steps each (3 x 1.85M tokens / 131,072 positions per step = 42.4, rounded up; far below the 800 cap, a few minutes each) with eval_sampled, factual and ifeval companions; validated, not appended; append without \`--with-factual-eval\`.

@@ -55,6 +55,80 @@ def load_ifeval(path):
     return g, n
 
 
+class Decon:
+    """IFEval decontamination. mode 'strict' = any shared 8-gram (v1). mode 'v2' = remove IFEval instruction-template spans on both sides
+    (official instruction description strings + any 8-gram occurring in >=5 distinct IFEval prompts), then hard-drop any remaining shared 8-gram
+    inside the surviving runs, and near-duplicates (5-gram-shingle Jaccard >= 0.5 vs any IFEval prompt)."""
+
+    def __init__(self, ifeval_path, ifeval_dir, mode):
+        import ast
+        self.mode = mode
+        self.prompts = [json.loads(l)["prompt"] for l in Path(ifeval_path).open(encoding="utf-8")]
+        self.strict = {}
+        for i, p in enumerate(self.prompts):
+            for g in grams(p.lower().split()):
+                self.strict.setdefault(g, i)
+        cnt = collections.defaultdict(set)
+        for i, p in enumerate(self.prompts):
+            for g in grams(p.lower().split()):
+                cnt[g].add(i)
+        self.template = {g for g, v in cnt.items() if len(v) >= 5}
+        self.n_data_template = len(self.template)
+        src = Path(ifeval_dir, "instruction_following_eval", "instructions.py").read_text()
+        for node in ast.walk(ast.parse(src)):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                for piece in re.split(r"\{[^}]*\}", node.value):
+                    self.template |= grams(piece.lower().split())
+        # also the option lists in the registry (e.g. 'My answer is yes.')
+        self.n_template = len(self.template)
+        self.ref = {}
+        for i, p in enumerate(self.prompts):
+            for run in self.runs(p.lower().split()):
+                for g in grams(run):
+                    self.ref.setdefault(g, i)
+        self.shingles = [self.sh(p) for p in self.prompts]
+
+    @staticmethod
+    def sh(text, n=5):
+        w = re.sub(r"[^a-z0-9]+", " ", text.lower()).split()
+        return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
+
+    def runs(self, toks):
+        mark = [False] * len(toks)
+        for i in range(len(toks) - 7):
+            if " ".join(toks[i:i + 8]) in self.template:
+                for j in range(i, i + 8):
+                    mark[j] = True
+        out, cur = [], []
+        for t, m in zip(toks, mark):
+            if m:
+                if cur:
+                    out.append(cur); cur = []
+            else:
+                cur.append(t)
+        if cur:
+            out.append(cur)
+        return out
+
+    def strict_hit(self, text):
+        h = next((g for g in grams(text.lower().split()) if g in self.strict), None)
+        return (self.strict[h], h) if h else None
+
+    def v2_hit(self, user, texts):
+        """texts: all turns. returns (kind, key, detail) or None"""
+        for t in texts:
+            for run in self.runs(t.lower().split()):
+                h = next((g for g in grams(run) if g in self.ref), None)
+                if h:
+                    return ("topic_8gram", self.ref[h], h)
+        s = self.sh(user)
+        if s:
+            for i, o in enumerate(self.shingles):
+                if o and len(s & o) / len(s | o) >= 0.5:
+                    return ("near_dup_jaccard", i, "")
+        return None
+
+
 def prep(a):
     import pyarrow.parquet as pq
     out = a.out
@@ -62,6 +136,8 @@ def prep(a):
     ife, n_ife = load_ifeval(a.ifeval)
     if n_ife != 541:
         raise SystemExit("IFEval input must have 541 prompts")
+    dec = Decon(a.ifeval, a.ifeval_dir, a.decontam)
+    v1v2 = collections.Counter()
     rows = []
     for split in ("train", "test"):
         for i, r in enumerate(pq.read_table(a.smol_dir / f"{split}-00000-of-00001.parquet").to_pylist()):
@@ -73,6 +149,7 @@ def prep(a):
     drops = (out / "prep_drops.jsonl").open("w", encoding="utf-8")
     kept = (out / "candidates_smoltalk_format.jsonl").open("w", encoding="utf-8")
     meta = {}
+    boundary = []
     type_stats = collections.defaultdict(collections.Counter)  # type -> stage-outcome counts (rows with that type)
 
     def drop(r, stage, reason, types=()):
@@ -94,10 +171,15 @@ def prep(a):
         # IFEval 8-gram hard drop over every turn
         hit = None
         for role, txt in (("user", u), ("assistant", asst)):
-            gs = grams(txt.lower().split())
-            h = next((x for x in gs if x in ife), None)
-            if h:
-                hit = (role, ife[h], h); break
+            h1 = dec.strict_hit(txt)
+            if h1:
+                hit = (role, h1[0], h1[1]); break
+        h2 = dec.v2_hit(u, [u, asst])
+        v1v2[(r["src"], "v1_hit" if hit else "v1_clear", "v2_hit" if h2 else "v2_clear")] += 1
+        if hit and not h2 and len(boundary) < 400:
+            boundary.append({"id": r["id"], "v1": hit[2], "user": u[:400], "assistant": asst[:300]})
+        if a.decontam == "v2":
+            hit = ("v2", h2[1], h2[0] + ":" + h2[2]) if h2 else None
         if hit:
             drop(r, "3_ifeval_8gram", f"{hit[0]}_turn_shares_8gram_with_ifeval_key_{hit[1]}:{hit[2]}"); continue
         if r["src"] == "smol_constraints":
@@ -122,6 +204,8 @@ def prep(a):
         cnt[(r["src"], "6_prep_kept", "rows")] += 1
         kept.write(json.dumps({"id": r["id"], "source_id": r["src"], "provenance": {"subsource": r["src"]}, "messages": m}, ensure_ascii=False) + "\n")
     kept.close(); drops.close()
+    (out / "decontam_v1_vs_v2.json").write_text(json.dumps({"|".join(k): v for k, v in sorted(v1v2.items())}, indent=1))
+    (out / "boundary_kept_v2_dropped_v1.json").write_text(json.dumps(boundary, indent=1, ensure_ascii=False))
     (out / "prep_meta_types.json").write_text(json.dumps(meta, sort_keys=True))
     (out / "prep_counts.json").write_text(json.dumps({"|".join(k): v for k, v in sorted(cnt.items())}, indent=1, sort_keys=True))
     (out / "prep_type_stats.json").write_text(json.dumps({"|".join(k): dict(v) for k, v in sorted(type_stats.items())}, indent=1, sort_keys=True))
@@ -140,6 +224,7 @@ def finish(a):
     tk = Tokenizer.from_file(str(a.tokenizer_dir / "tokenizer.json"))
     meta = json.loads(a.prep_meta.read_text())
     ife, _ = load_ifeval(a.ifeval)
+    dec = Decon(a.ifeval, a.ifeval_dir, a.decontam)
     a.work_dir.mkdir(parents=True)
     cnt = collections.Counter()
     type_stats = collections.defaultdict(collections.Counter)
@@ -196,7 +281,8 @@ def finish(a):
             if t is None:
                 ok = False; break
             new.append({"role": "assistant", "content": t})
-        if ok and any(g in ife for t in new for g in grams(t["content"].lower().split())):
+        if ok and ((a.decontam == "strict" and any(g in ife for t in new for g in grams(t["content"].lower().split())))
+                   or (a.decontam == "v2" and dec.v2_hit(new[0]["content"], [t["content"] for t in new]))):
             cnt["s1v3_c96_dropped_ifeval_8gram"] += 1
         elif ok and any(S1_CUE.search(t["content"]) for t in new if t["role"] == "user"):
             cnt["s1v3_c96_dropped_length_or_format_cue_in_prompt"] += 1  # a 96-token cut would contradict an explicit length/format request
@@ -240,6 +326,8 @@ def main():
     p.add_argument("--tulu", type=Path)
     p.add_argument("--ifeval", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--decontam", choices=["strict", "v2"], default="strict")
+    p.add_argument("--ifeval-dir", type=Path, default=Path("/Volumes/NVM/Tensor64-Private/working/t64q1/ifeval_official_20261015"))
     f = sub.add_parser("finish")
     f.add_argument("--screened-dir", type=Path, required=True)
     f.add_argument("--prep-meta", type=Path, required=True)
@@ -248,6 +336,8 @@ def main():
     f.add_argument("--work-dir", type=Path, required=True)
     f.add_argument("--out", type=Path, required=True)
     f.add_argument("--ifeval", type=Path, required=True)
+    f.add_argument("--decontam", choices=["strict", "v2"], default="strict")
+    f.add_argument("--ifeval-dir", type=Path, default=Path("/Volumes/NVM/Tensor64-Private/working/t64q1/ifeval_official_20261015"))
     f.add_argument("--max-tokens", type=int, default=96)
     f.add_argument("--s1-ratio", type=float, default=1.0)
     f.add_argument("--val-ppm", type=int, default=50000)

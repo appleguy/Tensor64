@@ -34,7 +34,9 @@ def main():
     ap.add_argument("--ext-hashes", type=Path, required=True)
     ap.add_argument("--tokenizer-dir", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--ifeval-dir", type=Path, default=Path("/Volumes/NVM/Tensor64-Private/working/t64q1/ifeval_official_20261015"))
     a = ap.parse_args()
+    dec = B.Decon(a.ifeval, a.ifeval_dir, "v2")
     from tokenizers import Tokenizer
     tk = Tokenizer.from_file(str(a.tokenizer_dir / "tokenizer.json"))
     eos = tk.token_to_id("<|endoftext|>")
@@ -52,7 +54,9 @@ def main():
         res["rows:" + src] += 1
         for t in m:
             if any(g in ife for g in B.grams(t["content"].lower().split())):
-                res["ifeval541_8gram_hits"] += 1
+                res["ifeval541_strict_8gram_row_turn_hits(v1 rule)"] += 1
+        if dec.v2_hit(m[0]["content"], [t["content"] for t in m]):
+            res["ifeval541_v2_rule_hits(topic_8gram_or_jaccard)"] += 1
         if SC.contamination(m, ref, ext):
             res["locked48_fl700_or_external_hash_hits"] += 1
         if not all(ch.isascii() for t in m for ch in t["content"]):

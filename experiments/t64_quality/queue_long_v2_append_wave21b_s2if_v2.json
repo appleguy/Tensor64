@@ -1,0 +1,68 @@
+[
+ {
+  "id": "L97g_s2if_v2_c96_on_L231",
+  "sft": {
+   "base": "L231_lead_3p5b_refined_v3",
+   "steps": 43,
+   "data_dir": "data_sft_english_screened_s2if_v2_c96",
+   "data_manifest_sha256": "aae0e8b986883def7e60ed8e9a673bce62c4a4b1de81089d63d3562ef784ad67"
+  },
+  "description": "Lane M matched SFT, S2-IF v2 (IFEval template-span-masked decontam: 4,105 smol-constraints/Tulu-IF dialogues cut at <=96 tokens + 4,105 S1 v3 c96, 1:1; 1.85M train tokens; 43 steps x 131072 positions = ~3 epochs; wording overlaps IFEval templates so IFEval-lite gains partly measure template familiarity) | arm L97g_s2if_v2_c96_on_L231: base L231_lead_3p5b_refined_v3, 43 steps, corpus data_sft_english_screened_s2if_v2_c96:aae0e8b986883def7e60ed8e9a673bce62c4a4b1de81089d63d3562ef784ad67"
+ },
+ {
+  "id": "L97g_s2if_v2_c96_on_L231_eval_sampled",
+  "eval_variant": {
+   "of": "L97g_s2if_v2_c96_on_L231",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L97g_s2if_v2_c96_on_L231 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L97g_s2if_v2_c96_on_L231_factual",
+  "factual_eval": {
+   "of": "L97g_s2if_v2_c96_on_L231"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L97g_s2if_v2_c96_on_L231 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L97g_s2if_v2_c96_on_L231_ifeval",
+  "eval_variant": {
+   "of": "L97g_s2if_v2_c96_on_L231",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L97g_s2if_v2_c96_on_L231"
+ },
+ {
+  "id": "L97h_s2if_v2_c96_on_L220",
+  "sft": {
+   "base": "L220_refined_v3_1b_matched_L150",
+   "steps": 43,
+   "data_dir": "data_sft_english_screened_s2if_v2_c96",
+   "data_manifest_sha256": "aae0e8b986883def7e60ed8e9a673bce62c4a4b1de81089d63d3562ef784ad67"
+  },
+  "description": "Lane M matched SFT, S2-IF v2 (IFEval template-span-masked decontam: 4,105 smol-constraints/Tulu-IF dialogues cut at <=96 tokens + 4,105 S1 v3 c96, 1:1; 1.85M train tokens; 43 steps x 131072 positions = ~3 epochs; wording overlaps IFEval templates so IFEval-lite gains partly measure template familiarity) | arm L97h_s2if_v2_c96_on_L220: base L220_refined_v3_1b_matched_L150, 43 steps, corpus data_sft_english_screened_s2if_v2_c96:aae0e8b986883def7e60ed8e9a673bce62c4a4b1de81089d63d3562ef784ad67"
+ },
+ {
+  "id": "L97h_s2if_v2_c96_on_L220_eval_sampled",
+  "eval_variant": {
+   "of": "L97h_s2if_v2_c96_on_L220",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L97h_s2if_v2_c96_on_L220 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L97h_s2if_v2_c96_on_L220_factual",
+  "factual_eval": {
+   "of": "L97h_s2if_v2_c96_on_L220"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L97h_s2if_v2_c96_on_L220 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L97h_s2if_v2_c96_on_L220_ifeval",
+  "eval_variant": {
+   "of": "L97h_s2if_v2_c96_on_L220",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L97h_s2if_v2_c96_on_L220"
+ }
+]
