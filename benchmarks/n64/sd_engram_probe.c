@@ -21,10 +21,14 @@
 #define SD_LBA_MAX 524288u
 #define SD_LBA_SPAN (SD_LBA_MAX - SD_LBA_MIN + 1u)
 
-/* 1000 successful observations per profile provide a useful p99 rank. */
+/* Engram table: 35.65 MB = 37,381,632 B = 73,011 sectors of 512B */
+#define ENGRAM_TABLE_SECTORS 73011u
+
+/* Standard profile trial counts */
 #define NUM_TRIALS_STD 1000u
 #define NUM_TRIALS_TOP2 1000u
-#define NUM_TRIALS_TOKEN_STEP 25u
+#define NUM_TRIALS_CONTENTION 1000u
+#define NUM_TRIALS_TOKEN_STEP 15u
 
 #define STREAM_FFN_SMALL_BYTES 1585152u /* 1.51 MiB, one 512->2048->512 SwiGLU bank */
 #define STREAM_FFN_LARGE_BYTES 3170304u /* 3.02 MiB, one 512->4096->512 SwiGLU bank */
@@ -53,6 +57,11 @@ static uint32_t prng_next(void)
 static uint32_t get_random_lba(void)
 {
     return SD_LBA_MIN + (prng_next() % SD_LBA_SPAN);
+}
+
+static uint32_t get_random_engram_lba(void)
+{
+    return SD_LBA_MIN + (prng_next() % ENGRAM_TABLE_SECTORS);
 }
 
 static uint32_t ticks_to_us(uint32_t ticks)
@@ -124,30 +133,48 @@ static uint32_t measure_streamed_ffn_alone(uint8_t *pi_buf, uint32_t total_bytes
     return TICKS_READ() - t0;
 }
 
-/* Measure H random independent 512 B sector reads to RDRAM */
-static uint32_t measure_sd_rnd_alone(uint8_t *rdram_buf, uint32_t H)
+/* Measure H random independent 512 B sector reads across the 35.65 MB Engram table */
+static uint32_t measure_sd_rnd_engram_alone(uint8_t *rdram_buf, uint32_t H)
 {
     uint32_t t0 = TICKS_READ();
     for (uint32_t h = 0; h < H; ++h) {
-        uint32_t lba = get_random_lba();
+        uint32_t lba = get_random_engram_lba();
         uint32_t buf_off = (h % 120u) * 512u;
         cart_card_rd_dram(rdram_buf + buf_off, lba, 1);
     }
     return TICKS_READ() - t0;
 }
 
-/* Measure contiguous sector-aligned batch read of 'sectors' count */
-static uint32_t measure_sd_batch_alone(uint8_t *rdram_buf, uint32_t sectors)
+/* Measure contiguous cluster read of 'sectors' count across 35.65 MB Engram table */
+static uint32_t measure_sd_cluster_alone(uint8_t *rdram_buf, uint32_t sectors)
 {
-    uint32_t lba = get_random_lba();
+    uint32_t lba = get_random_engram_lba();
+    if (lba + sectors > SD_LBA_MIN + ENGRAM_TABLE_SECTORS) {
+        lba = SD_LBA_MIN + ENGRAM_TABLE_SECTORS - sectors;
+    }
     uint32_t t0 = TICKS_READ();
     cart_card_rd_dram(rdram_buf, lba, sectors);
     return TICKS_READ() - t0;
 }
 
-/* Overlapped / Interleaved FFN PI DMA with H random SD sector reads */
-static uint32_t measure_ffn_sd_interleaved_rnd(uint8_t *pi_buf, uint32_t total_bytes,
-                                               uint8_t *rdram_buf, uint32_t H)
+/* Measure multi-cluster / binned layout: num_bins reads of sec_per_bin across 35.65 MB table */
+static uint32_t measure_sd_binned_alone(uint8_t *rdram_buf, uint32_t num_bins, uint32_t sec_per_bin)
+{
+    uint32_t t0 = TICKS_READ();
+    for (uint32_t b = 0; b < num_bins; ++b) {
+        uint32_t lba = get_random_engram_lba();
+        if (lba + sec_per_bin > SD_LBA_MIN + ENGRAM_TABLE_SECTORS) {
+            lba = SD_LBA_MIN + ENGRAM_TABLE_SECTORS - sec_per_bin;
+        }
+        uint32_t buf_off = (b % 60u) * 1024u;
+        cart_card_rd_dram(rdram_buf + buf_off, lba, sec_per_bin);
+    }
+    return TICKS_READ() - t0;
+}
+
+/* Sequential Interleaved FFN PI DMA with H random SD sector reads */
+static uint32_t measure_ffn_sd_seq_rnd(uint8_t *pi_buf, uint32_t total_bytes,
+                                       uint8_t *rdram_buf, uint32_t H)
 {
     uint32_t num_chunks = (total_bytes + PI_CHUNK_SIZE - 1u) / PI_CHUNK_SIZE;
     uint32_t t0 = TICKS_READ();
@@ -161,17 +188,17 @@ static uint32_t measure_ffn_sd_interleaved_rnd(uint8_t *pi_buf, uint32_t total_b
         dma_wait();
         transferred += chunk;
 
-        /* Issue proportionate SD reads for this chunk */
+        /* Issue proportionate SD reads for this chunk sequentially */
         uint32_t h_target = ((c + 1u) * H) / num_chunks;
         while (h_done < h_target) {
-            uint32_t lba = get_random_lba();
+            uint32_t lba = get_random_engram_lba();
             uint32_t buf_off = (h_done % 120u) * 512u;
             cart_card_rd_dram(rdram_buf + buf_off, lba, 1);
             h_done++;
         }
     }
     while (h_done < H) {
-        uint32_t lba = get_random_lba();
+        uint32_t lba = get_random_engram_lba();
         uint32_t buf_off = (h_done % 120u) * 512u;
         cart_card_rd_dram(rdram_buf + buf_off, lba, 1);
         h_done++;
@@ -179,9 +206,46 @@ static uint32_t measure_ffn_sd_interleaved_rnd(uint8_t *pi_buf, uint32_t total_b
     return TICKS_READ() - t0;
 }
 
-/* Overlapped / Interleaved FFN PI DMA with batched sector read */
-static uint32_t measure_ffn_sd_interleaved_batch(uint8_t *pi_buf, uint32_t total_bytes,
-                                                 uint8_t *rdram_buf, uint32_t sectors)
+/* Truly Concurrent Interleaved FFN PI DMA with H random SD sector reads */
+static uint32_t measure_ffn_sd_conc_rnd(uint8_t *pi_buf, uint32_t total_bytes,
+                                        uint8_t *rdram_buf, uint32_t H)
+{
+    uint32_t num_chunks = (total_bytes + PI_CHUNK_SIZE - 1u) / PI_CHUNK_SIZE;
+    uint32_t t0 = TICKS_READ();
+    uint32_t transferred = 0;
+    uint32_t h_done = 0;
+
+    for (uint32_t c = 0; c < num_chunks; ++c) {
+        uint32_t chunk = total_bytes - transferred;
+        if (chunk > PI_CHUNK_SIZE) chunk = PI_CHUNK_SIZE;
+        /* Start PI DMA chunk asynchronously */
+        dma_read_async(pi_buf, 0x10000000u + (transferred % 0x00100000u), chunk);
+
+        /* Immediately issue SD reads concurrently without waiting */
+        uint32_t h_target = ((c + 1u) * H) / num_chunks;
+        while (h_done < h_target) {
+            uint32_t lba = get_random_engram_lba();
+            uint32_t buf_off = (h_done % 120u) * 512u;
+            cart_card_rd_dram(rdram_buf + buf_off, lba, 1);
+            h_done++;
+        }
+
+        /* Wait for PI DMA chunk completion */
+        dma_wait();
+        transferred += chunk;
+    }
+    while (h_done < H) {
+        uint32_t lba = get_random_engram_lba();
+        uint32_t buf_off = (h_done % 120u) * 512u;
+        cart_card_rd_dram(rdram_buf + buf_off, lba, 1);
+        h_done++;
+    }
+    return TICKS_READ() - t0;
+}
+
+/* Sequential Interleaved FFN PI DMA with clustered sector read */
+static uint32_t measure_ffn_sd_seq_cluster(uint8_t *pi_buf, uint32_t total_bytes,
+                                           uint8_t *rdram_buf, uint32_t sectors)
 {
     uint32_t num_chunks = (total_bytes + PI_CHUNK_SIZE - 1u) / PI_CHUNK_SIZE;
     uint32_t t0 = TICKS_READ();
@@ -196,13 +260,57 @@ static uint32_t measure_ffn_sd_interleaved_batch(uint8_t *pi_buf, uint32_t total
         transferred += chunk;
 
         if (!sd_done && c == (num_chunks / 2u)) {
-            uint32_t lba = get_random_lba();
+            uint32_t lba = get_random_engram_lba();
+            if (lba + sectors > SD_LBA_MIN + ENGRAM_TABLE_SECTORS) {
+                lba = SD_LBA_MIN + ENGRAM_TABLE_SECTORS - sectors;
+            }
             cart_card_rd_dram(rdram_buf, lba, sectors);
             sd_done = true;
         }
     }
     if (!sd_done) {
-        uint32_t lba = get_random_lba();
+        uint32_t lba = get_random_engram_lba();
+        if (lba + sectors > SD_LBA_MIN + ENGRAM_TABLE_SECTORS) {
+            lba = SD_LBA_MIN + ENGRAM_TABLE_SECTORS - sectors;
+        }
+        cart_card_rd_dram(rdram_buf, lba, sectors);
+    }
+    return TICKS_READ() - t0;
+}
+
+/* Truly Concurrent Interleaved FFN PI DMA with clustered sector read */
+static uint32_t measure_ffn_sd_conc_cluster(uint8_t *pi_buf, uint32_t total_bytes,
+                                            uint8_t *rdram_buf, uint32_t sectors)
+{
+    uint32_t num_chunks = (total_bytes + PI_CHUNK_SIZE - 1u) / PI_CHUNK_SIZE;
+    uint32_t t0 = TICKS_READ();
+    uint32_t transferred = 0;
+    bool sd_done = false;
+
+    for (uint32_t c = 0; c < num_chunks; ++c) {
+        uint32_t chunk = total_bytes - transferred;
+        if (chunk > PI_CHUNK_SIZE) chunk = PI_CHUNK_SIZE;
+        /* Start PI DMA chunk asynchronously */
+        dma_read_async(pi_buf, 0x10000000u + (transferred % 0x00100000u), chunk);
+
+        /* Concurrently issue clustered SD read at midway chunk */
+        if (!sd_done && c == (num_chunks / 2u)) {
+            uint32_t lba = get_random_engram_lba();
+            if (lba + sectors > SD_LBA_MIN + ENGRAM_TABLE_SECTORS) {
+                lba = SD_LBA_MIN + ENGRAM_TABLE_SECTORS - sectors;
+            }
+            cart_card_rd_dram(rdram_buf, lba, sectors);
+            sd_done = true;
+        }
+
+        dma_wait();
+        transferred += chunk;
+    }
+    if (!sd_done) {
+        uint32_t lba = get_random_engram_lba();
+        if (lba + sectors > SD_LBA_MIN + ENGRAM_TABLE_SECTORS) {
+            lba = SD_LBA_MIN + ENGRAM_TABLE_SECTORS - sectors;
+        }
         cart_card_rd_dram(rdram_buf, lba, sectors);
     }
     return TICKS_READ() - t0;
@@ -237,6 +345,15 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
     }
     t64_hwtelemetry_logf("T64BENCH,SD_CARD_INIT,status=ok\n");
 
+    /* Save boot PI timing and set uniform PWD=5 timing for ALL benchmark sections */
+    uint32_t old_pi_lat = PI_REG_DOM1_LAT;
+    uint32_t old_pi_pwd = PI_REG_DOM1_PWD;
+    uint32_t old_pi_pgs = PI_REG_DOM1_PGS;
+    uint32_t old_pi_rls = PI_REG_DOM1_RLS;
+    pi_set_timing(5, 5, 15, 1);
+    t64_hwtelemetry_logf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
+    debugf("PI timing configured: lat=5, pwd=5, pgs=15, rls=1 for all sections\n");
+
     /* Allocate uncached 64 KiB RDRAM transfer buffer & 64 KiB PI DMA buffer */
     uint8_t *rdram_buf = malloc_uncached(65536u);
     uint8_t *pi_dma_buf = malloc_uncached(65536u);
@@ -247,6 +364,7 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         if (rdram_buf) free_uncached(rdram_buf);
         if (pi_dma_buf) free_uncached(pi_dma_buf);
         if (samples) free(samples);
+        pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
         return false;
     }
 
@@ -256,6 +374,7 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         free_uncached(rdram_buf);
         free_uncached(pi_dma_buf);
         free(samples);
+        pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
         return false;
     }
     t64_sd_geometry_t geometry;
@@ -267,6 +386,7 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         free_uncached(rdram_buf);
         free_uncached(pi_dma_buf);
         free(samples);
+        pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
         return false;
     }
     if (T64_SD_PROBE_VERIFIED_LAST_LBA &&
@@ -275,6 +395,7 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         free_uncached(rdram_buf);
         free_uncached(pi_dma_buf);
         free(samples);
+        pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
         return false;
     }
     t64_hwtelemetry_logf(
@@ -290,6 +411,7 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         free_uncached(rdram_buf);
         free_uncached(pi_dma_buf);
         free(samples);
+        pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
         return false;
     }
     int verify_first = cart_card_rd_dram(rdram_buf, SD_LBA_MIN, 8);
@@ -304,6 +426,7 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         free_uncached(rdram_buf);
         free_uncached(pi_dma_buf);
         free(samples);
+        pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
         return false;
     }
     t64_hwtelemetry_logf("STATUS,sd_repeat_read,passed\n");
@@ -314,13 +437,14 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
         free_uncached(rdram_buf);
         free_uncached(pi_dma_buf);
         free(samples);
+        pi_set_timing(old_pi_lat, old_pi_pwd, old_pi_pgs, old_pi_rls);
         return false;
     }
 
     /* -------------------------------------------------------------
-     * SECTION 1: Standard Schema-23 Uncontended Profiles (1000 trials each)
+     * SECTION 1: Standard Schema-23 Uncontended Profiles at PWD=5 (1000 trials each)
      * ------------------------------------------------------------- */
-    debugf("\n--- SECTION 1: UNCONTENDED SD BENCHMARK (1000 trials each) ---\n");
+    debugf("\n--- SECTION 1: UNCONTENDED SD BENCHMARK AT PWD=5 (1000 trials each) ---\n");
 
     /* TEST 1: Random 1-sector (512 B) reads */
     prng_state = 0x12345678u;
@@ -392,9 +516,9 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
     all_tests_ok = analyze_and_log("TOP2_ENGRAM_SIM_512B", 2, samples, NUM_TRIALS_TOP2) && all_tests_ok;
 
     /* -------------------------------------------------------------
-     * SECTION 2: Sector-Aligned Batches Covering 34 B INT4 Rows (1000 trials each)
+     * SECTION 2: Sector-Aligned Batches Covering 34 B INT4 Rows at PWD=5 (1000 trials each)
      * ------------------------------------------------------------- */
-    debugf("\n--- SECTION 2: SECTOR-ALIGNED BATCHES (34B INT4 ROWS) ---\n");
+    debugf("\n--- SECTION 2: SECTOR-ALIGNED BATCHES AT PWD=5 (34B INT4 ROWS) ---\n");
 
     /* TEST 7: Random 3-sector (1536 B, holds 45 rows, covering H=32 & H=37) */
     prng_state = 0x56789ABCu;
@@ -430,69 +554,126 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
     all_tests_ok = analyze_and_log("RDRAM_RND_16KB", 32, samples, NUM_TRIALS_STD) && all_tests_ok;
 
     /* -------------------------------------------------------------
-     * SECTION 3: Microsecond-Resolution Contention Tests at PWD=5 (1000 trials each)
+     * SECTION 3: Microsecond-Resolution Contention & Concurrency Tests at PWD=5
      * ------------------------------------------------------------- */
-    debugf("\n--- SECTION 3: PI DMA CONTENTION TESTS (PWD=5) ---\n");
-    uint32_t old_pi_lat = PI_REG_DOM1_LAT;
-    uint32_t old_pi_pwd = PI_REG_DOM1_PWD;
-    uint32_t old_pi_pgs = PI_REG_DOM1_PGS;
-    uint32_t old_pi_rls = PI_REG_DOM1_RLS;
-    pi_set_timing(5, 5, 15, 1);
-    t64_hwtelemetry_logf("STATUS,pi_timing_set,lat=5,pwd=5,pgs=15,rls=1\n");
+    debugf("\n--- SECTION 3: PI DMA CONTENTION & CONCURRENCY TESTS (PWD=5) ---\n");
 
-    /* TEST 10: 512B SD read immediately preceded by 64 KiB PI DMA saturation */
-    prng_state = 0x9ABCDEF0u;
-    for (uint32_t i = 0; i < NUM_TRIALS_STD; ++i) {
-        uint32_t lba = get_random_lba();
-        /* Saturate PI bus with 64 KiB transfer from Cartridge SDRAM at PWD=5 */
+    /* TEST 10: 64 KiB PI DMA from Cartridge SDRAM alone */
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t t0 = TICKS_READ();
         dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
         dma_wait();
+        uint32_t t1 = TICKS_READ();
+        samples[i] = t1 - t0;
+    }
+    all_tests_ok = analyze_and_log("PI_DMA_64KB_ALONE", 128, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
+
+    /* TEST 11: Sequential 64 KiB PI DMA then 512B SD read */
+    prng_state = 0x9ABCDEF0u;
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t lba = get_random_engram_lba();
         uint32_t t0 = TICKS_READ();
+        dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
+        dma_wait();
         int err = cart_card_rd_dram(rdram_buf, lba, 1);
         uint32_t t1 = TICKS_READ();
         samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    all_tests_ok = analyze_and_log("RDRAM_RND_512B_PI_CONTENTION", 1, samples, NUM_TRIALS_STD) && all_tests_ok;
+    all_tests_ok = analyze_and_log("RDRAM_SEQ_DMA_SD_512B", 1, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
 
-    /* TEST 11: 1024B (2 sectors) SD read following 64 KiB PI DMA saturation */
+    /* TEST 12: Truly Concurrent Issue: 64 KiB PI DMA + 512B SD read (Total Duration) */
+    prng_state = 0x9ABCDEF1u;
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t lba = get_random_engram_lba();
+        uint32_t t0 = TICKS_READ();
+        dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
+        int err = cart_card_rd_dram(rdram_buf, lba, 1);
+        dma_wait();
+        uint32_t t1 = TICKS_READ();
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
+    }
+    all_tests_ok = analyze_and_log("RDRAM_CONC_DMA_SD_512B", 1, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
+
+    /* TEST 13: SD read latency measured while 64 KiB PI DMA was launched in-flight */
+    prng_state = 0x9ABCDEF2u;
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t lba = get_random_engram_lba();
+        dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
+        uint32_t tsd0 = TICKS_READ();
+        int err = cart_card_rd_dram(rdram_buf, lba, 1);
+        uint32_t tsd1 = TICKS_READ();
+        dma_wait();
+        samples[i] = err ? UINT32_MAX : (tsd1 - tsd0);
+    }
+    all_tests_ok = analyze_and_log("RDRAM_SD_DURING_DMA_512B", 1, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
+
+    /* TEST 14: Sequential 64 KiB PI DMA then 1024B (2 sectors) SD read */
     prng_state = 0xABCDEF01u;
-    for (uint32_t i = 0; i < NUM_TRIALS_STD; ++i) {
-        uint32_t lba = get_random_lba();
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t lba = get_random_engram_lba();
+        uint32_t t0 = TICKS_READ();
         dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
         dma_wait();
-        uint32_t t0 = TICKS_READ();
         int err = cart_card_rd_dram(rdram_buf, lba, 2);
         uint32_t t1 = TICKS_READ();
         samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    all_tests_ok = analyze_and_log("RDRAM_RND_1KB_PI_CONTENTION", 2, samples, NUM_TRIALS_STD) && all_tests_ok;
+    all_tests_ok = analyze_and_log("RDRAM_SEQ_DMA_SD_1KB", 2, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
 
-    /* TEST 12: 4096B (8 sectors) SD read following 64 KiB PI DMA saturation */
+    /* TEST 15: Truly Concurrent Issue: 64 KiB PI DMA + 1024B SD read (Total Duration) */
+    prng_state = 0xABCDEF02u;
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t lba = get_random_engram_lba();
+        uint32_t t0 = TICKS_READ();
+        dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
+        int err = cart_card_rd_dram(rdram_buf, lba, 2);
+        dma_wait();
+        uint32_t t1 = TICKS_READ();
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
+    }
+    all_tests_ok = analyze_and_log("RDRAM_CONC_DMA_SD_1KB", 2, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
+
+    /* TEST 16: Sequential 64 KiB PI DMA then 4096B (8 sectors) SD read */
     prng_state = 0xBCDEF012u;
-    for (uint32_t i = 0; i < NUM_TRIALS_STD; ++i) {
-        uint32_t lba = get_random_lba();
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t lba = get_random_engram_lba();
+        uint32_t t0 = TICKS_READ();
         dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
         dma_wait();
-        uint32_t t0 = TICKS_READ();
         int err = cart_card_rd_dram(rdram_buf, lba, 8);
         uint32_t t1 = TICKS_READ();
         samples[i] = err ? UINT32_MAX : (t1 - t0);
     }
-    all_tests_ok = analyze_and_log("RDRAM_RND_4KB_PI_CONTENTION", 8, samples, NUM_TRIALS_STD) && all_tests_ok;
+    all_tests_ok = analyze_and_log("RDRAM_SEQ_DMA_SD_4KB", 8, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
+
+    /* TEST 17: Truly Concurrent Issue: 64 KiB PI DMA + 4096B SD read (Total Duration) */
+    prng_state = 0xBCDEF013u;
+    for (uint32_t i = 0; i < NUM_TRIALS_CONTENTION; ++i) {
+        uint32_t lba = get_random_engram_lba();
+        uint32_t t0 = TICKS_READ();
+        dma_read_async(pi_dma_buf, 0x10000000u, 65536u);
+        int err = cart_card_rd_dram(rdram_buf, lba, 8);
+        dma_wait();
+        uint32_t t1 = TICKS_READ();
+        samples[i] = err ? UINT32_MAX : (t1 - t0);
+    }
+    all_tests_ok = analyze_and_log("RDRAM_CONC_DMA_SD_4KB", 8, samples, NUM_TRIALS_CONTENTION) && all_tests_ok;
 
     /* -------------------------------------------------------------
-     * SECTION 4: Token-Step Streamed-FFN PI DMA Overlap Benchmark
+     * SECTION 4: Token-Step Streamed-FFN PI DMA Overlap Benchmark across >=35.65 MB Table
      * ------------------------------------------------------------- */
-    debugf("\n--- SECTION 4: TOKEN-STEP STREAMED-FFN OVERLAP BENCHMARK ---\n");
+    debugf("\n--- SECTION 4: TOKEN-STEP STREAMED-FFN OVERLAP BENCHMARK (>=35.65 MB TABLE) ---\n");
 
     const uint32_t FFN_SIZES[2] = {STREAM_FFN_SMALL_BYTES, STREAM_FFN_LARGE_BYTES};
     const uint32_t LOOKUP_COUNTS[4] = {8u, 32u, 37u, 101u};
-    const uint32_t BATCH_SECTORS[4] = {1u, 3u, 3u, 7u}; /* S sectors covering H 34B rows */
+    const uint32_t CLUSTER_SECTORS[4] = {1u, 3u, 3u, 7u}; /* 1 cluster covering H rows */
+    const uint32_t BINNED_COUNTS[4] = {2u, 4u, 4u, 4u};    /* Bins for multi-cluster layout */
+    const uint32_t BINNED_SECTORS[4] = {1u, 1u, 1u, 2u};   /* Sectors per bin */
 
     for (int f_idx = 0; f_idx < 2; ++f_idx) {
         uint32_t ffn_bytes = FFN_SIZES[f_idx];
 
-        /* Measure FFN alone baseline (50 trials) */
+        /* Measure pure FFN PI DMA alone baseline */
         uint64_t ffn_alone_sum = 0;
         uint32_t ffn_alone_min = UINT32_MAX;
         uint32_t ffn_alone_max = 0;
@@ -516,70 +697,107 @@ bool t64_sd_engram_probe_run(bool expansion_pak)
 
         for (int h_idx = 0; h_idx < 4; ++h_idx) {
             uint32_t H = LOOKUP_COUNTS[h_idx];
-            uint32_t batch_sec = BATCH_SECTORS[h_idx];
+            uint32_t cluster_sec = CLUSTER_SECTORS[h_idx];
+            uint32_t binned_bins = BINNED_COUNTS[h_idx];
+            uint32_t binned_sec = BINNED_SECTORS[h_idx];
 
-            uint64_t sd_rnd_sum = 0, sd_batch_sum = 0;
-            uint64_t step_rnd_sum = 0, step_batch_sum = 0;
+            uint64_t sd_rnd_sum = 0, sd_cluster_sum = 0, sd_binned_sum = 0;
+            uint64_t step_seq_rnd_sum = 0, step_conc_rnd_sum = 0;
+            uint64_t step_seq_cluster_sum = 0, step_conc_cluster_sum = 0;
 
             for (uint32_t tr = 0; tr < NUM_TRIALS_TOKEN_STEP; ++tr) {
-                uint32_t t_sd_rnd = measure_sd_rnd_alone(rdram_buf, H);
-                uint32_t t_sd_batch = measure_sd_batch_alone(rdram_buf, batch_sec);
-                uint32_t t_step_rnd = measure_ffn_sd_interleaved_rnd(pi_dma_buf, ffn_bytes, rdram_buf, H);
-                uint32_t t_step_batch = measure_ffn_sd_interleaved_batch(pi_dma_buf, ffn_bytes, rdram_buf, batch_sec);
+                uint32_t t_sd_rnd = measure_sd_rnd_engram_alone(rdram_buf, H);
+                uint32_t t_sd_cluster = measure_sd_cluster_alone(rdram_buf, cluster_sec);
+                uint32_t t_sd_binned = measure_sd_binned_alone(rdram_buf, binned_bins, binned_sec);
+
+                uint32_t t_seq_rnd = measure_ffn_sd_seq_rnd(pi_dma_buf, ffn_bytes, rdram_buf, H);
+                uint32_t t_conc_rnd = measure_ffn_sd_conc_rnd(pi_dma_buf, ffn_bytes, rdram_buf, H);
+                uint32_t t_seq_cluster = measure_ffn_sd_seq_cluster(pi_dma_buf, ffn_bytes, rdram_buf, cluster_sec);
+                uint32_t t_conc_cluster = measure_ffn_sd_conc_cluster(pi_dma_buf, ffn_bytes, rdram_buf, cluster_sec);
 
                 sd_rnd_sum += t_sd_rnd;
-                sd_batch_sum += t_sd_batch;
-                step_rnd_sum += t_step_rnd;
-                step_batch_sum += t_step_batch;
+                sd_cluster_sum += t_sd_cluster;
+                sd_binned_sum += t_sd_binned;
+                step_seq_rnd_sum += t_seq_rnd;
+                step_conc_rnd_sum += t_conc_rnd;
+                step_seq_cluster_sum += t_seq_cluster;
+                step_conc_cluster_sum += t_conc_cluster;
             }
 
             uint32_t sd_rnd_avg = (uint32_t)(sd_rnd_sum / NUM_TRIALS_TOKEN_STEP);
-            uint32_t sd_batch_avg = (uint32_t)(sd_batch_sum / NUM_TRIALS_TOKEN_STEP);
-            uint32_t step_rnd_avg = (uint32_t)(step_rnd_sum / NUM_TRIALS_TOKEN_STEP);
-            uint32_t step_batch_avg = (uint32_t)(step_batch_sum / NUM_TRIALS_TOKEN_STEP);
+            uint32_t sd_cluster_avg = (uint32_t)(sd_cluster_sum / NUM_TRIALS_TOKEN_STEP);
+            uint32_t sd_binned_avg = (uint32_t)(sd_binned_sum / NUM_TRIALS_TOKEN_STEP);
+            uint32_t step_seq_rnd_avg = (uint32_t)(step_seq_rnd_sum / NUM_TRIALS_TOKEN_STEP);
+            uint32_t step_conc_rnd_avg = (uint32_t)(step_conc_rnd_sum / NUM_TRIALS_TOKEN_STEP);
+            uint32_t step_seq_cluster_avg = (uint32_t)(step_seq_cluster_sum / NUM_TRIALS_TOKEN_STEP);
+            uint32_t step_conc_cluster_avg = (uint32_t)(step_conc_cluster_sum / NUM_TRIALS_TOKEN_STEP);
 
-            uint32_t added_rnd_ticks = (step_rnd_avg > ffn_alone_avg) ? (step_rnd_avg - ffn_alone_avg) : 0;
-            uint32_t added_batch_ticks = (step_batch_avg > ffn_alone_avg) ? (step_batch_avg - ffn_alone_avg) : 0;
+            uint32_t added_seq_rnd_ticks = (step_seq_rnd_avg > ffn_alone_avg) ? (step_seq_rnd_avg - ffn_alone_avg) : 0;
+            uint32_t added_conc_rnd_ticks = (step_conc_rnd_avg > ffn_alone_avg) ? (step_conc_rnd_avg - ffn_alone_avg) : 0;
+            uint32_t added_seq_cluster_ticks = (step_seq_cluster_avg > ffn_alone_avg) ? (step_seq_cluster_avg - ffn_alone_avg) : 0;
+            uint32_t added_conc_cluster_ticks = (step_conc_cluster_avg > ffn_alone_avg) ? (step_conc_cluster_avg - ffn_alone_avg) : 0;
 
             uint32_t ffn_us = ticks_to_us(ffn_alone_avg);
             uint32_t sd_rnd_us = ticks_to_us(sd_rnd_avg);
-            uint32_t sd_batch_us = ticks_to_us(sd_batch_avg);
-            uint32_t step_rnd_us = ticks_to_us(step_rnd_avg);
-            uint32_t step_batch_us = ticks_to_us(step_batch_avg);
-            uint32_t added_rnd_us = ticks_to_us(added_rnd_ticks);
-            uint32_t added_batch_us = ticks_to_us(added_batch_ticks);
+            uint32_t sd_cluster_us = ticks_to_us(sd_cluster_avg);
+            uint32_t sd_binned_us = ticks_to_us(sd_binned_avg);
+
+            uint32_t step_seq_rnd_us = ticks_to_us(step_seq_rnd_avg);
+            uint32_t step_conc_rnd_us = ticks_to_us(step_conc_rnd_avg);
+            uint32_t step_seq_cluster_us = ticks_to_us(step_seq_cluster_avg);
+            uint32_t step_conc_cluster_us = ticks_to_us(step_conc_cluster_avg);
+
+            uint32_t added_seq_rnd_us = ticks_to_us(added_seq_rnd_ticks);
+            uint32_t added_conc_rnd_us = ticks_to_us(added_conc_rnd_ticks);
+            uint32_t added_seq_cluster_us = ticks_to_us(added_seq_cluster_ticks);
+            uint32_t added_conc_cluster_us = ticks_to_us(added_conc_cluster_ticks);
 
             /* Realized overlap % = ((T_ffn + T_sd) - T_step) / T_sd * 100 */
-            int32_t overlap_rnd_pct = 0;
+            int32_t overlap_seq_rnd_pct = 0, overlap_conc_rnd_pct = 0;
             if (sd_rnd_avg > 0) {
-                int64_t saved_ticks = (int64_t)ffn_alone_avg + (int64_t)sd_rnd_avg - (int64_t)step_rnd_avg;
-                overlap_rnd_pct = (int32_t)((saved_ticks * 100LL) / (int64_t)sd_rnd_avg);
+                int64_t saved_seq = (int64_t)ffn_alone_avg + (int64_t)sd_rnd_avg - (int64_t)step_seq_rnd_avg;
+                overlap_seq_rnd_pct = (int32_t)((saved_seq * 100LL) / (int64_t)sd_rnd_avg);
+                int64_t saved_conc = (int64_t)ffn_alone_avg + (int64_t)sd_rnd_avg - (int64_t)step_conc_rnd_avg;
+                overlap_conc_rnd_pct = (int32_t)((saved_conc * 100LL) / (int64_t)sd_rnd_avg);
             }
-            int32_t overlap_batch_pct = 0;
-            if (sd_batch_avg > 0) {
-                int64_t saved_ticks = (int64_t)ffn_alone_avg + (int64_t)sd_batch_avg - (int64_t)step_batch_avg;
-                overlap_batch_pct = (int32_t)((saved_ticks * 100LL) / (int64_t)sd_batch_avg);
+            int32_t overlap_seq_cluster_pct = 0, overlap_conc_cluster_pct = 0;
+            if (sd_cluster_avg > 0) {
+                int64_t saved_seq = (int64_t)ffn_alone_avg + (int64_t)sd_cluster_avg - (int64_t)step_seq_cluster_avg;
+                overlap_seq_cluster_pct = (int32_t)((saved_seq * 100LL) / (int64_t)sd_cluster_avg);
+                int64_t saved_conc = (int64_t)ffn_alone_avg + (int64_t)sd_cluster_avg - (int64_t)step_conc_cluster_avg;
+                overlap_conc_cluster_pct = (int32_t)((saved_conc * 100LL) / (int64_t)sd_cluster_avg);
             }
 
             t64_hwtelemetry_logf(
-                "T64BENCH,SD_OVERLAP_TOKEN_STEP,H=%" PRIu32 ",batch_sec=%" PRIu32
+                "T64BENCH,SD_OVERLAP_TOKEN_STEP,H=%" PRIu32 ",cluster_sec=%" PRIu32
                 ",ffn_bytes=%" PRIu32 ",trials=%u,ffn_alone_us=%" PRIu32
-                ",sd_rnd_us=%" PRIu32 ",sd_batch_us=%" PRIu32
-                ",step_rnd_us=%" PRIu32 ",step_batch_us=%" PRIu32
-                ",added_rnd_us=%" PRIu32 ",added_batch_us=%" PRIu32
-                ",added_rnd_ms=%.3f,added_batch_ms=%.3f"
-                ",overlap_rnd_pct=%" PRId32 ",overlap_batch_pct=%" PRId32 "\n",
-                H, batch_sec, ffn_bytes, NUM_TRIALS_TOKEN_STEP, ffn_us,
-                sd_rnd_us, sd_batch_us, step_rnd_us, step_batch_us,
-                added_rnd_us, added_batch_us,
-                added_rnd_us / 1000.0f, added_batch_us / 1000.0f,
-                overlap_rnd_pct, overlap_batch_pct
+                ",sd_rnd_us=%" PRIu32 ",sd_cluster_us=%" PRIu32 ",sd_binned_us=%" PRIu32
+                ",step_seq_rnd_us=%" PRIu32 ",step_conc_rnd_us=%" PRIu32
+                ",step_seq_cluster_us=%" PRIu32 ",step_conc_cluster_us=%" PRIu32
+                ",added_seq_rnd_ms=%.3f,added_conc_rnd_ms=%.3f"
+                ",added_seq_cluster_ms=%.3f,added_conc_cluster_ms=%.3f"
+                ",overlap_seq_rnd_pct=%" PRId32 ",overlap_conc_rnd_pct=%" PRId32
+                ",overlap_seq_cluster_pct=%" PRId32 ",overlap_conc_cluster_pct=%" PRId32 "\n",
+                H, cluster_sec, ffn_bytes, NUM_TRIALS_TOKEN_STEP, ffn_us,
+                sd_rnd_us, sd_cluster_us, sd_binned_us,
+                step_seq_rnd_us, step_conc_rnd_us,
+                step_seq_cluster_us, step_conc_cluster_us,
+                added_seq_rnd_us / 1000.0f, added_conc_rnd_us / 1000.0f,
+                added_seq_cluster_us / 1000.0f, added_conc_cluster_us / 1000.0f,
+                overlap_seq_rnd_pct, overlap_conc_rnd_pct,
+                overlap_seq_cluster_pct, overlap_conc_cluster_pct
             );
 
-            debugf("OVERLAP H=%" PRIu32 " (FFN %" PRIu32 " B): SD_rnd=%" PRIu32 " us, Interleaved=%" PRIu32 " us, Added=%.3f ms, Overlap=%" PRId32 "%%\n",
-                   H, ffn_bytes, sd_rnd_us, step_rnd_us, added_rnd_us / 1000.0f, overlap_rnd_pct);
-            debugf("  -> Batched (%" PRIu32 " sect): SD_batch=%" PRIu32 " us, Interleaved=%" PRIu32 " us, Added=%.3f ms, Overlap=%" PRId32 "%%\n",
-                   batch_sec, sd_batch_us, step_batch_us, added_batch_us / 1000.0f, overlap_batch_pct);
+            debugf("OVERLAP H=%" PRIu32 " (FFN %" PRIu32 " B):\n"
+                   "  Unbatched Rnd: SD=%.2f ms | Seq Step=%.2f ms (+%.2f ms, %" PRId32 "%%) | Conc Step=%.2f ms (+%.2f ms, %" PRId32 "%%)\n"
+                   "  Clustered (%" PRIu32 " sect): SD=%.2f ms | Seq Step=%.2f ms (+%.2f ms, %" PRId32 "%%) | Conc Step=%.2f ms (+%.2f ms, %" PRId32 "%%)\n"
+                   "  Binned (%" PRIu32 " x %" PRIu32 " sect): SD=%.2f ms\n",
+                   H, ffn_bytes,
+                   sd_rnd_us / 1000.0f, step_seq_rnd_us / 1000.0f, added_seq_rnd_us / 1000.0f, overlap_seq_rnd_pct,
+                   step_conc_rnd_us / 1000.0f, added_conc_rnd_us / 1000.0f, overlap_conc_rnd_pct,
+                   cluster_sec, sd_cluster_us / 1000.0f, step_seq_cluster_us / 1000.0f, added_seq_cluster_us / 1000.0f, overlap_seq_cluster_pct,
+                   step_conc_cluster_us / 1000.0f, added_conc_cluster_us / 1000.0f, overlap_conc_cluster_pct,
+                   binned_bins, binned_sec, sd_binned_us / 1000.0f);
         }
     }
 

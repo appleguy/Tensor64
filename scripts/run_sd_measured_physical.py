@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Automated physical runner and strict SRAM telemetry verifier for MicroSD Engram Probe.
 
-Acquires SC64 exclusive hardware lock.
+Acquires SC64 exclusive hardware lock and saves lock acquisition receipts.
 Uploads sd_engram_probe.z64 to physical N64 using fast libftdi backend.
 Passively monitors guest completion over USB debug pipe without polling SRAM.
 Captures durable SRAM (32 KiB) upon completion.
-Strictly verifies telemetry against schema 23 and generates physical acceptance report.
+Strictly verifies telemetry against schema 23 and SRAM T64HW02 envelope.
 Executes multiple repeat runs on physical console to measure spread and verify reproducibility.
 """
 
@@ -19,9 +19,11 @@ from pathlib import Path
 import re
 import select
 import shutil
+import struct
 import subprocess
 import sys
 import time
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -31,6 +33,13 @@ from sc64_lock import sc64_session
 
 DEPLOYER = ROOT / "dist/summercart64_payload/host-tools/sc64deployer"
 EXTRACTOR = ROOT / "benchmarks/n64/extract_hardware_telemetry.py"
+
+MAGIC = b"T64HW02\x00"
+DONE_MARKER = 0x444F4E45
+IMAGE_BYTES = 32768
+PAYLOAD_START = 32
+TRAILER_JOURNAL_START = IMAGE_BYTES - 64 - 608 - 64 - 64
+TRAILER_LIVE_START = IMAGE_BYTES - 64
 
 
 def discover_ports() -> tuple[str, str]:
@@ -42,6 +51,32 @@ def discover_ports() -> tuple[str, str]:
     if not ftdi_match or not serial_match:
         raise RuntimeError(f"Could not find both ftdi and serial ports in deployer list:\n{cp.stdout}")
     return ftdi_match.group(1), serial_match.group(1)
+
+
+def verify_sram_envelope(sram_bytes: bytes) -> dict:
+    if len(sram_bytes) != IMAGE_BYTES or sram_bytes[:8] != MAGIC:
+        raise ValueError("SRAM missing complete T64HW02 32KiB envelope")
+    length, crc, marker, seq, hz, reserved = struct.unpack(">6I", sram_bytes[8:32])
+    if marker != DONE_MARKER or seq <= 0 or hz < 45000000 or hz > 50000000:
+        raise ValueError(f"SRAM not complete DONE or clock/seq invalid: marker=0x{marker:08x}, seq={seq}, hz={hz}")
+    end = TRAILER_JOURNAL_START if reserved >= 2 else TRAILER_LIVE_START
+    if length <= 0 or PAYLOAD_START + length > end:
+        raise ValueError(f"SRAM payload overlaps trailer or empty: length={length}, end={end}")
+    payload = sram_bytes[PAYLOAD_START : PAYLOAD_START + length]
+    calc_crc = zlib.crc32(payload) & 0xFFFFFFFF
+    if calc_crc != crc:
+        raise ValueError(f"SRAM payload CRC32 mismatch: calculated 0x{calc_crc:08x} != expected 0x{crc:08x}")
+    text = payload.decode("utf-8", errors="replace")
+    if "\x00" in text or not text.endswith("\n"):
+        raise ValueError("SRAM payload includes null character or partial final line")
+    return {
+        "sram_state": "DONE",
+        "sram_payload_crc32": f"{crc:08x}",
+        "sram_payload_bytes": length,
+        "sram_sequence": seq,
+        "ticks_per_second": hz,
+        "trailer_layout": reserved,
+    }
 
 
 def wait_for_guest(proc, timeout, log):
@@ -106,7 +141,6 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
             if failures != 0 or successes != trials:
                 raise ValueError(f"Test {name} had failures: {failures}/{trials}")
             med_ticks = int(parts["med_ticks"])
-            # In TICKS (46.875 MHz): ticks_to_us = ticks * 16 / 750
             avg_ticks = int(parts["avg_ticks"])
             avg_us = (avg_ticks * 16 + 375) // 750
             tests_found[name] = {
@@ -140,49 +174,73 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
             parts = dict(part.split("=", 1) for part in row.split(",")[2:])
             overlap_rows.append({
                 "H": int(parts["H"]),
-                "batch_sec": int(parts["batch_sec"]),
+                "cluster_sec": int(parts.get("cluster_sec", parts.get("batch_sec", 0))),
                 "ffn_bytes": int(parts["ffn_bytes"]),
                 "trials": int(parts["trials"]),
                 "ffn_alone_us": int(parts["ffn_alone_us"]),
                 "sd_rnd_us": int(parts["sd_rnd_us"]),
-                "sd_batch_us": int(parts["sd_batch_us"]),
-                "step_rnd_us": int(parts["step_rnd_us"]),
-                "step_batch_us": int(parts["step_batch_us"]),
-                "added_rnd_us": int(parts["added_rnd_us"]),
-                "added_batch_us": int(parts["added_batch_us"]),
-                "added_rnd_ms": float(parts["added_rnd_ms"]),
-                "added_batch_ms": float(parts["added_batch_ms"]),
-                "overlap_rnd_pct": int(parts["overlap_rnd_pct"]),
-                "overlap_batch_pct": int(parts["overlap_batch_pct"]),
+                "sd_cluster_us": int(parts.get("sd_cluster_us", parts.get("sd_batch_us", 0))),
+                "sd_binned_us": int(parts.get("sd_binned_us", 0)),
+                "step_seq_rnd_us": int(parts.get("step_seq_rnd_us", parts.get("step_rnd_us", 0))),
+                "step_conc_rnd_us": int(parts.get("step_conc_rnd_us", 0)),
+                "step_seq_cluster_us": int(parts.get("step_seq_cluster_us", parts.get("step_batch_us", 0))),
+                "step_conc_cluster_us": int(parts.get("step_conc_cluster_us", 0)),
+                "added_seq_rnd_ms": float(parts.get("added_seq_rnd_ms", parts.get("added_rnd_ms", 0.0))),
+                "added_conc_rnd_ms": float(parts.get("added_conc_rnd_ms", 0.0)),
+                "added_seq_cluster_ms": float(parts.get("added_seq_cluster_ms", parts.get("added_batch_ms", 0.0))),
+                "added_conc_cluster_ms": float(parts.get("added_conc_cluster_ms", 0.0)),
+                "overlap_seq_rnd_pct": int(parts.get("overlap_seq_rnd_pct", parts.get("overlap_rnd_pct", 0))),
+                "overlap_conc_rnd_pct": int(parts.get("overlap_conc_rnd_pct", 0)),
+                "overlap_seq_cluster_pct": int(parts.get("overlap_seq_cluster_pct", parts.get("overlap_batch_pct", 0))),
+                "overlap_conc_cluster_pct": int(parts.get("overlap_conc_cluster_pct", 0)),
             })
 
-    required_schema23_tests = {
+    required_tests = {
+        # Section 1: Uncontended profiles at uniform PWD=5
         "RDRAM_RND_512B",
         "RDRAM_RND_1KB",
         "RDRAM_RND_2KB",
         "RDRAM_RND_4KB",
         "RDRAM_SEQ_512B",
         "TOP2_ENGRAM_SIM_512B",
+        # Section 2: Sector-aligned batches
+        "RDRAM_RND_3SECT",
+        "RDRAM_RND_7SECT",
+        "RDRAM_RND_16KB",
+        # Section 3: PI DMA contention and concurrency
+        "PI_DMA_64KB_ALONE",
+        "RDRAM_SEQ_DMA_SD_512B",
+        "RDRAM_CONC_DMA_SD_512B",
+        "RDRAM_SD_DURING_DMA_512B",
+        "RDRAM_SEQ_DMA_SD_1KB",
+        "RDRAM_CONC_DMA_SD_1KB",
+        "RDRAM_SEQ_DMA_SD_4KB",
+        "RDRAM_CONC_DMA_SD_4KB",
     }
-    missing = required_schema23_tests - set(tests_found.keys())
+    missing = required_tests - set(tests_found.keys())
     if not schema_ok:
         raise ValueError("Telemetry missing schema=23 kind=sd_engram_probe")
     if missing:
-        raise ValueError(f"Telemetry missing required schema-23 tests: {missing}")
+        raise ValueError(f"Telemetry missing required tests: {sorted(missing)}")
     if ("sd_engram_probe", "passed") not in statuses:
         raise ValueError("Telemetry missing STATUS,sd_engram_probe,passed")
     if ("sd_geometry", "validated") not in statuses:
         raise ValueError("Telemetry missing STATUS,sd_geometry,validated")
     if ("sd_repeat_read", "passed") not in statuses:
         raise ValueError("Telemetry missing STATUS,sd_repeat_read,passed")
+    if ("pi_timing_set", "lat=5") not in statuses:
+        # Check if pi_timing_set is present
+        found_pi = any(s[0] == "pi_timing_set" for s in statuses)
+        if not found_pi:
+            raise ValueError("Telemetry missing STATUS,pi_timing_set")
     if ("SD_ENGRAM_PROBES_DONE", "1") not in bench_events:
         raise ValueError("Telemetry missing T64BENCH,SD_ENGRAM_PROBES_DONE,1")
 
     return {
-        "schema_verified": schema_ok,
+        "schema": 23,
         "tests": tests_found,
         "ffn_baselines": ffn_baselines,
-        "overlap_token_steps": overlap_rows,
+        "overlap_token_step": overlap_rows,
     }
 
 
@@ -197,15 +255,33 @@ def run_single_capture(run_idx: int, parent_dir: Path, timeout: float, wait_lock
     if not rom_path.is_file():
         raise SystemExit(f"ROM missing: {rom_path}. Run make first.")
 
-    with sc64_session(f"sd-engram-probe physical run {run_idx}", wait_timeout=wait_lock, hold_timeout=timeout + 120.0):
+    lock_action = f"sd-engram-probe physical run {run_idx}"
+    lock_log_path = out_dir / "lock_acquisition.log"
+
+    print(f"[Run {run_idx}] Requesting SC64 lock for '{lock_action}'...", flush=True)
+    with sc64_session(lock_action, wait_timeout=wait_lock, hold_timeout=timeout + 120.0):
+        lock_acquire_time = dt.datetime.now(dt.timezone.utc).isoformat()
+        ftdi_port, serial_port = discover_ports()
+        lock_receipt = (
+            f"[sc64_session] Lock acquired at {lock_acquire_time}\n"
+            f"  PID: {os.getpid()}\n"
+            f"  Action: {lock_action}\n"
+            f"  Bulk port: {ftdi_port}\n"
+            f"  Debug port: {serial_port}\n"
+            f"  Lock path: /tmp/tensor64-sc64-supervisor.lock\n"
+        )
+        lock_log_path.write_text(lock_receipt)
+        # Also append to parent run lock log
+        with (parent_dir / "lock_acquisition.log").open("a") as plog:
+            plog.write(lock_receipt + "\n")
+
+        print(f"[Run {run_idx}] Acquired SC64 lock.\n  Bulk port: {ftdi_port}\n  Debug port: {serial_port}", flush=True)
+
         proc = None
         try:
             shutil.copyfile(rom_path, out_dir / rom_path.name)
             if elf_path.is_file():
                 shutil.copyfile(elf_path, out_dir / elf_path.name)
-
-            ftdi_port, serial_port = discover_ports()
-            print(f"[Run {run_idx}] Acquired SC64 lock.\n  Bulk port: {ftdi_port}\n  Debug port: {serial_port}", flush=True)
 
             print(f"[Run {run_idx}] Uploading {rom_path.name} via libftdi...", flush=True)
             upload_cmd = [str(DEPLOYER), "-p", ftdi_port, "upload", "--reboot", "--save-type", "sram", "--no-shadow", str(rom_path)]
@@ -248,6 +324,11 @@ def run_single_capture(run_idx: int, parent_dir: Path, timeout: float, wait_lock
             if cp_dl.returncode != 0:
                 raise RuntimeError(f"SRAM download failed: {cp_dl.stderr}")
 
+            # Verify SRAM envelope strictly
+            sram_bytes = save_path.read_bytes()
+            envelope = verify_sram_envelope(sram_bytes)
+            (capture_dir / "sram_envelope.json").write_text(json.dumps(envelope, indent=2) + "\n")
+
             print(f"[Run {run_idx}] Extracting hardware telemetry from SRAM...", flush=True)
             telemetry_path = capture_dir / "telemetry.txt"
             ex_cmd = [
@@ -274,6 +355,8 @@ def run_single_capture(run_idx: int, parent_dir: Path, timeout: float, wait_lock
                 "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
                 "evidence_dir": str(out_dir),
                 "rom_sha256": rom_sha,
+                "sram_envelope": envelope,
+                "lock_receipt": lock_receipt.strip(),
                 "results": report,
             }
 

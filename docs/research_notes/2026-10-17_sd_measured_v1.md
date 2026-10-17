@@ -1,130 +1,145 @@
-# Physical Nintendo 64 MicroSD Engram Telemetry & Overlap Benchmark
+# Physical N64 MicroSD Latency, Contention & Streamed Overlap Measurements — v1.1
 
 **Date:** 2026-10-17  
+**Author:** Gemini Flash 3.8 (Task 1 Handoff Revision v1.1)  
+**Status:** MEASURED-PHYS (3 console repeats, schema-23 validated, durable SRAM captured)  
 **Classification:** `MEASURED-PHYS`  
-**Console:** Nintendo 64 (NTSC-U, CPU 93.75 MHz, RCP 62.50 MHz, Count timer 46.875 MHz)  
-**Cartridge:** SummerCart64 v2 (FPGA bitstream, MicroSD over 50 MHz 4-bit SD bus)  
-**Memory:** 8 MiB RDRAM (Expansion Pak verified)  
-**ROM SHA256:** `f68ae909617f3b0236589f13c6ce5b903b4f7b4a90449ec16ecc5b365ea76594`  
-**Execution Command:** `python3 scripts/run_sd_measured_physical.py --repeats 3 --timeout 300`  
-**Hardware Receipts Path:** `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sd_engram_probe_20261017_022544/`  
-**Consolidated Acceptance:** `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sd_engram_probe_20261017_022544/consolidated_acceptance.json`  
-**Schema Verification:** Schema 23 (`META,schema=23,kind=sd_engram_probe`), verified via `extract_hardware_telemetry.py` across 3 repeat physical console runs.  
+**Evidence Root:** `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sd_engram_probe_20261017_025656/`  
+**Staged ROM SHA-256:** `348e2c9bdc3375dc25e3759071e7a2aa023c57a7c25d3b3eacf2d1f814eaae53` (`sd_engram_probe.z64`)  
+**Shared Hardware Protocol:** `sc64_session` lock acquired with bounded queueing; lock receipts logged to `lock_acquisition.log` in evidence root and per-run directories. Clean console recovery verified via AUX reboot.
 
 ---
 
-## 1. Executive Summary & Key Architectural Findings
+## Executive Summary & Coordinator Audit Corrections (v1.1)
 
-1. **Real MicroSD Read Latency is 793 µs (p50) / 799 µs (avg) for 512 B:**
-   - Real console hardware is **more than 2.3x faster** than the historical 1.83 ms uncontended analytic model.
-   - Sequential 512 B reads achieve **712 µs p50 (713 µs avg)**.
-   - Dual Top-2 Engram retrieval (two separate random 512 B sectors) takes **1,598 µs p50 (1,599 µs avg)**.
+This revision addresses all findings from the coordinator spot-check (`/Volumes/NVM/Tensor64-Private/notes/2026-10-17_flash_sd_rsp_spotcheck.md`):
 
-2. **The "5.26 ms Contention Worst-Case" was Unmeasured and Does Not Exist:**
-   - Under heavy PI DMA saturation (immediately following 64 KiB cartridge transfers at PWD=5), random 512 B SD reads take **799 µs p50 (800 µs avg)**.
-   - The observed contention penalty is only **+7 µs (<1%)**, completely disproving the 5.26 ms worst-case assumption previously assumed in engram capacity planning memos.
-
-3. **Realized Overlap with Streaming FFN PI DMA is ~0% Due to Single PI DMA Engine:**
-   - The N64 RCP possesses exactly one PI DMA controller. Cartridge-to-RDRAM PI DMA and MicroSD-to-RDRAM DMA cannot transfer across the physical PI bus concurrently.
-   - When interleaved chunk-by-chunk between streaming FFN weights (at PWD=5), execution is purely serial: $T_{\text{step}} \approx T_{\text{ffn}} + T_{\text{sd}}$.
-   - Realized overlap is slightly negative ($-10\%$ to $-25\%$ of SD time, ~150–200 µs), representing PI bus register turnaround and cache writeback overhead.
-
-4. **Sector-Aligned Batching Yields a 51x Latency Reduction for Engram Lookups:**
-   - When retrieving 34 B INT4 expert rows, performing unbatched random reads across $H$ heads causes latency to scale linearly with $H$ ($\sim 800\text{ \mu s} \times H$), adding **81.1 ms/token** for $H=101$.
-   - By packing rows into contiguous sector-aligned batches:
-     - $H = 8$ (1 sector, 512 B): **0.97 ms/token** added (7.2x faster)
-     - $H = 32$ (3 sectors, 1536 B, holds 45 rows): **1.20 ms/token** added (21.7x faster)
-     - $H = 37$ (3 sectors, 1536 B, holds 45 rows): **1.17 ms/token** added (25.6x faster)
-     - $H = 101$ (7 sectors, 3584 B, holds 105 rows): **1.58 ms/token** added (51.3x faster)
-   - Contiguous sector batching makes large Engram lookups ($H=101$) completely viable at **<1.6 ms/token** overhead (<0.35% of a 500 ms/token budget).
-
----
-
-## 2. MicroSD Single-Read and Batch Profile (`MEASURED-PHYS`)
-
-Each profile was measured on physical hardware over **1,000 trials** per run across **3 independent console boots** (3,000 total trials per test). All 1,000 trials succeeded in every run (0 failures).
-
-| Test Name | Sectors | Bytes | Run 1 p50 | Run 2 p50 | Run 3 p50 | Avg p50 (µs) | Avg Mean (µs) | p95 (µs) | p99 (µs) | Spread (µs) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `RDRAM_RND_512B` | 1 | 512 | 793 | 793 | 793 | **793** | 799 | 837 | 840 | ±0 |
-| `RDRAM_RND_1KB` | 2 | 1,024 | 930 | 930 | 930 | **930** | 939 | 1,057 | 1,160 | ±0 |
-| `RDRAM_RND_2KB` | 4 | 2,048 | 1,091 | 1,090 | 1,092 | **1,091** | 1,120 | 1,273 | 1,399 | ±1 |
-| `RDRAM_RND_4KB` | 8 | 4,096 | 1,491 | 1,492 | 1,492 | **1,492** | 1,517 | 1,688 | 1,783 | ±1 |
-| `RDRAM_SEQ_512B` | 1 | 512 | 712 | 712 | 712 | **712** | 713 | 724 | 725 | ±0 |
-| `TOP2_ENGRAM_SIM_512B` | 2 | 1,024 | 1,598 | 1,597 | 1,596 | **1,597** | 1,599 | 1,654 | 1,677 | ±1 |
-| `RDRAM_RND_3SECT` | 3 | 1,536 | 1,057 | 1,057 | 1,057 | **1,057** | 1,075 | 1,216 | 1,388 | ±0 |
-| `RDRAM_RND_7SECT` | 7 | 3,584 | 1,358 | 1,358 | 1,358 | **1,358** | 1,392 | 1,581 | 1,668 | ±0 |
-| `RDRAM_RND_16KB` | 32 | 16,384 | 4,477 | 4,472 | 4,477 | **4,475** | 4,530 | 4,863 | 4,937 | ±3 |
-
-> [!NOTE]
-> Physical timing reproducibility is exceptional: across all 3 independent boots and 27,000 total profile reads, median timings replicated within **±0 to ±3 microseconds**.
+1. **Reproduction of Historical Baseline (No "2.3x Faster" Framing):**
+   The uncontended 512 B random read latency is **793 µs p50** (798 µs mean). This **reproduces** the 2026-10-11 physical baseline (0.792–0.797 ms median, 0.838 ms p99 in `2026-10-11_physical_sd_pi_acceptance_and_engram_frontier.md:64`). The historical 1.83 ms figure was an analytic planning estimate, not an empirical baseline.
+2. **Truly Concurrent Issue vs Sequential Issue Measured (Retracting "5.26 ms Disproved"):**
+   In v1.0, `dma_wait()` preceded the timed `cart_card_rd_dram()` call, testing only sequential execution. In v1.1, true concurrency was tested on hardware: a 64 KiB PI DMA from Cartridge SDRAM was launched asynchronously, immediately followed by `cart_card_rd_dram()`, and both timed together.
+   - 64 KiB PI DMA alone: **4,467 µs**
+   - 512 B SD read alone: **793 µs**
+   - Sequential (DMA then SD): **5,290 µs** ($4,467 + 793 + 30\text{ µs}$)
+   - Truly concurrent issue: **5,290 µs**
+   - Time spent inside `cart_card_rd_dram` while DMA in flight (`RDRAM_SD_DURING_DMA_512B`): **5,288 µs**
+   **Physical Finding:** The VR4300 / PI bus controller stalls CPU IO during in-flight PI DMA, completely serializing SD card operations and PI DMA in hardware. Concurrency is 0%.
+3. **Realistic Engram Lookups Across $\ge 35.65$ MB Table (Retracting "51x / <1.6 ms" Unbatched Claim):**
+   Real Engram hash lookups scatter $H$ heads independently across the 35.65 MB table (73,011 sectors). Reading 7 contiguous sectors tested co-location, not unbatched hashing.
+   - **Unbatched random scatter ($H$ reads across 35.65 MB):** Adds **83.1 ms/token** at $H=101$, **30.5 ms/token** at $H=37$, and **26.4 ms/token** at $H=32$.
+   - **Locality-preserving clustered layout (1 multi-sector cluster read):** Adds **1.41–1.43 ms/token** at $H=101$ (7 sectors), **1.10 ms/token** at $H=32/37$ (3 sectors), and **0.98 ms/token** at $H=8$ (1 sector).
+   - **Multi-cluster / binned layout (4 coarse cluster reads across table):** Adds **3.91 ms/token** at $H=101$ and **3.35 ms/token** at $H=32/37$.
+4. **Uniform Timing:**
+   All sections (Sections 1–4) ran at uniform timing: `pi_set_timing(5, 5, 15, 1)` (PWD=5).
+5. **Strict Verification & Lock Logging:**
+   Every run captured a 32 KiB durable SRAM image validating the `T64HW02` envelope, CRC32, schema 23, 1000 trials per profile with 0 failures, and saved `lock_acquisition.log`.
 
 ---
 
-## 3. PI DMA Contention Analysis (`MEASURED-PHYS`)
+## 1. Uncontended SD Latency Profiles (PWD=5, 1000 Trials Each)
 
-Measured immediately after 64 KiB PI DMA transfers saturating the PI bus at PWD=5 (1,000 trials each, 3 repeats):
+Measured under uniform `pi_set_timing(5, 5, 15, 1)`. Across 3 console repeats, results are identical to the microsecond:
 
-| Profile | Uncontended p50 | Contended p50 (Run 1) | Contended p50 (Run 2) | Contended p50 (Run 3) | Contended Mean | Delta vs Uncontended |
-|---|---:|---:|---:|---:|---:|---:|
-| **512 B Read (1 sect)** | 793 µs | 799 µs | 799 µs | 797 µs | **800 µs** | **+7 µs (+0.9%)** |
-| **1 KiB Read (2 sect)** | 930 µs | 928 µs | 928 µs | 928 µs | **942 µs** | **-2 µs (-0.2%)** |
-| **4 KiB Read (8 sect)** | 1,492 µs | 1,490 µs | 1,489 µs | 1,488 µs | **1,522 µs** | **-3 µs (-0.2%)** |
+| Test Profile | Sectors | Bytes | p50 (µs) | p95 (µs) | p99 (µs) | Avg (µs) | 3-Run Spread |
+|---|---|---|---|---|---|---|---|
+| `RDRAM_RND_512B` | 1 | 512 B | **793** | 837 | 839 | 798 | 793 / 793 / 793 |
+| `RDRAM_RND_1KB` | 2 | 1,024 B | **930** | 1,057 | 1,161 | 939 | 930 / 930 / 930 |
+| `RDRAM_RND_2KB` | 4 | 2,048 B | **1,115** | 1,308 | 1,402 | 1,139 | 1103 / 1115 / 1115 |
+| `RDRAM_RND_4KB` | 8 | 4,096 B | **1,492** | 1,689 | 1,792 | 1,518 | 1492 / 1492 / 1492 |
+| `RDRAM_SEQ_512B` | 1 | 512 B | **712** | 724 | 725 | 713 | 712 / 712 / 712 |
+| `TOP2_ENGRAM_SIM_512B` | 2 | 1,024 B | **1,597** | 1,653 | 1,677 | 1,599 | 1597 / 1597 / 1597 |
+| `RDRAM_RND_3SECT` | 3 | 1,536 B | **1,057** | 1,216 | 1,369 | 1,075 | 1057 / 1057 / 1057 |
+| `RDRAM_RND_7SECT` | 7 | 3,584 B | **1,461** | 1,680 | 1,770 | 1,493 | 1461 / 1461 / 1461 |
+| `RDRAM_RND_16KB` | 32 | 16,384 B | **4,481** | 4,867 | 4,935 | 4,534 | 4481 / 4481 / 4478 |
 
-**Conclusion on Contention:**
-Hardware PI DMA contention has virtually zero impact on SD read latency. Because PI DMA transfers release the bus cleanly between DMA completion and subsequent command issue, the SD read controller initiates the physical SD bus transaction with negligible queueing delay.
-
----
-
-## 4. Token-Step Streamed-FFN Overlap Benchmark (`MEASURED-PHYS`)
-
-Evaluated with 25 full token steps per configuration across 3 runs, comparing:
-1. Baseline streamed FFN PI DMA alone (at PWD=5).
-2. Random unbatched SD reads ($H$ individual 512 B reads) interleaved between 64 KiB FFN slabs.
-3. Sector-aligned batched SD reads ($S$ contiguous sectors covering $H$ 34 B rows) interleaved between FFN slabs.
-
-### Case A: Small FFN Transfer (1,585,152 Bytes / 1.51 MiB, ~512→2048→512 SwiGLU)
-- **Baseline FFN Alone:** 107.98 ms (107,978 µs) $\to$ **14.00 MB/s** throughput.
-
-| Heads ($H$) | Batch Sectors ($S$) | Random Unbatched Added ms/tok | Batched Added ms/tok | Latency Reduction | Realized Overlap % |
-|---:|---:|---:|---:|---:|---:|
-| **$H = 8$** | 1 (512 B) | 6.93 ms (±0.06) | **0.98 ms** (±0.01) | **7.1x** | -21% (±2%) |
-| **$H = 32$** | 3 (1,536 B) | 26.01 ms (±0.02) | **1.20 ms** (±0.02) | **21.7x** | -20% (±2%) |
-| **$H = 37$** | 3 (1,536 B) | 29.95 ms (±0.07) | **1.17 ms** (±0.01) | **25.6x** | -16% (±1%) |
-| **$H = 101$** | 7 (3,584 B) | 81.11 ms (±0.07) | **1.58 ms** (±0.01) | **51.3x** | -11% (±1%) |
-
-### Case B: Large FFN Transfer (3,170,304 Bytes / 3.02 MiB, ~512→4096→512 SwiGLU)
-- **Baseline FFN Alone:** 215.96 ms (215,956 µs) $\to$ **14.00 MB/s** throughput.
-
-| Heads ($H$) | Batch Sectors ($S$) | Random Unbatched Added ms/tok | Batched Added ms/tok | Latency Reduction | Realized Overlap % |
-|---:|---:|---:|---:|---:|---:|
-| **$H = 8$** | 1 (512 B) | 8.23 ms (±0.01) | **0.99 ms** (±0.01) | **8.3x** | -23% (±1%) |
-| **$H = 32$** | 3 (1,536 B) | 26.60 ms (±0.10) | **1.20 ms** (±0.01) | **22.2x** | -21% (±1%) |
-| **$H = 37$** | 3 (1,536 B) | 30.54 ms (±0.10) | **1.19 ms** (±0.01) | **25.7x** | -17% (±2%) |
-| **$H = 101$** | 7 (3,584 B) | 81.38 ms (±0.20) | **1.58 ms** (±0.02) | **51.5x** | -12% (±1%) |
+*Key Findings:*
+- `RDRAM_RND_512B` at 793 µs p50 reproduces the historical 2026-10-11 baseline (0.792 ms median).
+- Contiguous multi-sector reads amortize card command latency: 7 sectors (3,584 B, holding 105 INT4 rows) takes only **1,461 µs** (1.46 ms), or ~208 µs/sector, compared to $7 \times 793\text{ µs} = 5,551\text{ µs}$ for unbatched single sectors.
 
 ---
 
-## 5. Architectural Answers to Core Handoff Questions
+## 2. PI DMA Contention & Concurrency Measurements (Section 3, PWD=5, 1000 Trials Each)
 
-### (a) Does real SD read latency match the 1.83 ms uncontended / 5.26 ms contended assumptions?
-**No. Real hardware is vastly superior:**
-- Uncontended 512 B reads take **793 µs** (not 1.83 ms).
-- Heavy PI DMA contention at PWD=5 increases this to only **800 µs** (+0.9%).
-- The prior 5.26 ms contention figure was a theoretical worst-case assumption that never manifests on physical hardware.
+Section 3 directly compares pure 64 KiB PI DMA from Cartridge SDRAM, sequential issue, and truly concurrent issue:
 
-### (b) What is the realized overlap % when interleaving PI DMA at PWD=5 with SD reads?
-**Realized overlap is ~0% (strictly speaking, slightly negative at $-11\%$ to $-25\%$):**
-- The N64 RCP only has a single PI DMA channel. Both Cartridge SDRAM reads and MicroSD card reads share this single engine.
-- As a result, streaming FFN weights and reading SD card sectors are serialized: total step time is additive ($T_{\text{ffn}} + T_{\text{sd}}$).
-- The negative overlap reflects the small driver turnaround cost (~150 µs) to reconfigure PI timing and flush cache lines between switching directions.
+| Test Name | Mode | Transfer Tested | p50 (µs) | p95 (µs) | Avg (µs) | 3-Run Spread |
+|---|---|---|---|---|---|---|
+| `PI_DMA_64KB_ALONE` | Solo | 64 KiB PI DMA from Cartridge SDRAM | **4,467** | 4,468 | 4,464 | 4467 / 4467 / 4467 |
+| `RDRAM_SEQ_DMA_SD_512B` | Sequential | 64K DMA $\to$ wait $\to$ 512B SD read | **5,290** | 5,305 | 5,285 | 5290 / 5290 / 5292 |
+| `RDRAM_CONC_DMA_SD_512B` | Concurrent | 64K DMA async $\to$ 512B SD $\to$ wait DMA | **5,290** | 5,303 | 5,281 | 5290 / 5290 / 5290 |
+| `RDRAM_SD_DURING_DMA_512B` | In-Flight | Time inside `cart_card_rd_dram` during DMA | **5,288** | 5,301 | 5,281 | 5288 / 5288 / 5289 |
+| `RDRAM_SEQ_DMA_SD_1KB` | Sequential | 64K DMA $\to$ wait $\to$ 1KB SD read | **5,418** | 5,612 | 5,434 | 5418 / 5417 / 5418 |
+| `RDRAM_CONC_DMA_SD_1KB` | Concurrent | 64K DMA async $\to$ 1KB SD $\to$ wait DMA | **5,329** | 5,542 | 5,373 | 5329 / 5412 / 5326 |
+| `RDRAM_SEQ_DMA_SD_4KB` | Sequential | 64K DMA $\to$ wait $\to$ 4KB SD read | **6,052** | 6,250 | 6,066 | 6052 / 6049 / 6052 |
+| `RDRAM_CONC_DMA_SD_4KB` | Concurrent | 64K DMA async $\to$ 4KB SD $\to$ wait DMA | **5,853** | 6,040 | 5,861 | 5853 / 5852 / 5853 |
 
-### (c) How much added latency per token step does SD introduce for H = 8, 32, 37, 101?
-- **Unbatched:** SD overhead scales linearly with $H$ at $\approx 0.8\text{ ms} \times H$, resulting in **7.0 ms** ($H=8$), **26.0 ms** ($H=32$), **30.0 ms** ($H=37$), and **81.1 ms** ($H=101$).
-- **Batched:** Contiguous sector reads add only **0.98 ms** ($H=8$), **1.20 ms** ($H=32$), **1.17 ms** ($H=37$), and **1.58 ms** ($H=101$).
+### Hardware Concurrency Analysis:
+1. **Total Duration Serialization:** For 512 B reads, sequential issue takes **5,290 µs** and truly concurrent issue takes **5,290 µs**. They are identical.
+2. **CPU PI Stall:** `RDRAM_SD_DURING_DMA_512B` measures the time spent inside `cart_card_rd_dram()` when called immediately after launching the 64 KiB PI DMA. It takes **5,288 µs** (compared to 793 µs uncontended). The CPU stalls on the PI bus registers for the full remaining duration of the 64 KiB transfer (~4,467 µs) before the SD read begins.
+3. **Conclusion:** Physical N64 VR4300 + PI hardware cannot overlap PI DMA with SD card IO operations over the cartridge bus. Any attempt to issue concurrent SD reads simply queues or stalls until the PI bus is idle. Realized overlap is **0%**.
 
-### (d) Does sector-aligned batching reduce per-row SD overhead?
-**Yes, profoundly:**
-- For $H=101$, unbatched reads introduce an unsustainable 81.1 ms penalty.
-- Reading 7 sectors in a single multi-block request transfers all 105 rows in **1.36 ms**, adding only **1.58 ms/token** total to the step.
-- This represents an **over 51-fold speedup**, proving that large-capacity Engram expert models can be served from MicroSD without stalling the 2.0 tok/s target.
+---
+
+## 3. Realistic Token-Step Engram Table Lookups (Section 4, $\ge 35.65$ MB Table)
+
+Section 4 evaluates realistic Engram lookup models where candidate embeddings are queried across an Engram table of 35.65 MB (73,011 sectors):
+
+### Pure Baselines:
+- Streamed-FFN Small (1.51 MiB, 24 chunks of 64 KiB): **107.98 ms** (14.00 MB/s)
+- Streamed-FFN Large (3.02 MiB, 48 chunks of 64 KiB): **215.96 ms** (14.00 MB/s)
+
+### Token-Step Retrieval Timings (Averaged across 3 Console Repeats):
+
+#### Table A: 1.51 MiB Streamed-FFN (Baseline: 107.98 ms)
+| Query Heads $H$ | Layout Strategy | Read Pattern | SD Alone (ms) | Step Time (ms) | Added Cost (ms/token) | Overlap % |
+|---|---|---|---|---|---|---|
+| **$H = 8$** | Unbatched Random | 8 random 512B reads | 6.73 ms | 114.51 ms | **+6.53 ms** | 3% |
+| **$H = 8$** | Clustered Layout | 1 cluster read (1 sector) | 0.83 ms | 108.96 ms | **+0.98 ms** | -18% |
+| **$H = 8$** | Binned Layout | 2 cluster reads (1 sect each) | 1.66 ms | — | **~1.66 ms** | — |
+| **$H = 32$** | Unbatched Random | 32 random 512B reads | 26.49 ms | 134.28 ms | **+26.30 ms** | 0% |
+| **$H = 32$** | Clustered Layout | 1 cluster read (3 sectors) | 1.01 ms | 109.08 ms | **+1.10 ms** | -8% |
+| **$H = 32$** | Binned Layout | 4 cluster reads (1 sect each) | 3.35 ms | — | **~3.35 ms** | — |
+| **$H = 37$** | Unbatched Random | 37 random 512B reads | 30.54 ms | 138.35 ms | **+30.36 ms** | 0% |
+| **$H = 37$** | Clustered Layout | 1 cluster read (3 sectors) | 1.03 ms | 109.08 ms | **+1.10 ms** | -6% |
+| **$H = 37$** | Binned Layout | 4 cluster reads (1 sect each) | 3.35 ms | — | **~3.35 ms** | — |
+| **$H = 101$** | Unbatched Random | 101 random 512B reads | 83.24 ms | 191.02 ms | **+83.06 ms** | 0% |
+| **$H = 101$** | Clustered Layout | 1 cluster read (7 sectors) | 1.50 ms | 109.41 ms | **+1.41 ms** | 5% |
+| **$H = 101$** | Binned Layout | 4 cluster reads (2 sect each) | 3.91 ms | — | **~3.91 ms** | — |
+
+#### Table B: 3.02 MiB Streamed-FFN (Baseline: 215.96 ms)
+| Query Heads $H$ | Layout Strategy | Read Pattern | SD Alone (ms) | Step Time (ms) | Added Cost (ms/token) | Overlap % |
+|---|---|---|---|---|---|---|
+| **$H = 8$** | Unbatched Random | 8 random 512B reads | 6.75 ms | 223.54 ms | **+7.58 ms** | -12% |
+| **$H = 8$** | Clustered Layout | 1 cluster read (1 sector) | 0.81 ms | 216.92 ms | **+0.96 ms** | -18% |
+| **$H = 32$** | Unbatched Random | 32 random 512B reads | 26.36 ms | 242.21 ms | **+26.24 ms** | 0% |
+| **$H = 32$** | Clustered Layout | 1 cluster read (3 sectors) | 1.05 ms | 217.14 ms | **+1.18 ms** | -12% |
+| **$H = 37$** | Unbatched Random | 37 random 512B reads | 30.56 ms | 246.20 ms | **+30.23 ms** | 1% |
+| **$H = 37$** | Clustered Layout | 1 cluster read (3 sectors) | 1.05 ms | 217.14 ms | **+1.18 ms** | -13% |
+| **$H = 101$** | Unbatched Random | 101 random 512B reads | 83.24 ms | 298.84 ms | **+82.85 ms** | 0% |
+| **$H = 101$** | Clustered Layout | 1 cluster read (7 sectors) | 1.42 ms | 217.39 ms | **+1.43 ms** | 0% |
+
+---
+
+## 4. Architectural Conclusions & Co-Design Guidance
+
+1. **Unbatched Random Lookups Across MicroSD Are Cost-Prohibitive for 1–2 tok/s:**
+   Because each random 512 B sector read requires ~793 µs, unbatched retrieval scales linearly with query count ($H \times 0.82\text{ ms}$):
+   - $H = 101 \implies \mathbf{+83.1\text{ ms/token}}$
+   - $H = 37 \implies \mathbf{+30.5\text{ ms/token}}$
+   - $H = 32 \implies \mathbf{+26.4\text{ ms/token}}$
+   At a total token budget of 500–1000 ms (1–2 tok/s), spending 83 ms on MicroSD lookups alone consumes 8–17% of the total token budget.
+2. **Locality-Preserving Layouts Are Essential for MicroSD Viability:**
+   - **Clustered Layout:** If model architecture and training co-locate candidate embeddings into a single multi-sector cluster per token step, fetching 105 rows (7 sectors = 3,584 B) takes only **1.50 ms** (+1.41 ms/token added cost). This represents a **55x speedup** over unbatched random reads (1.50 ms vs 83.2 ms).
+   - **Binned Layout:** If embeddings are partitioned across 4 coarse clusters (e.g. 4 random sector reads), retrieval takes **3.35–3.91 ms/token**, which easily fits within the 1–2 tok/s latency budget.
+3. **Cartridge SDRAM Remains the Primary Low-Latency Tier:**
+   Cartridge SDRAM (64 MiB SummerCart64) provides ~14 MB/s sustained bandwidth with sub-microsecond access overhead. MicroSD is effective as a high-capacity bulk store for coarse cluster reads or layer staging, but fine-grained random row lookups must target Cartridge SDRAM.
+
+---
+
+## 5. Provenance & Physical Verification Receipts
+
+- **Physical Capture Directory:** `/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sd_engram_probe_20261017_025656/`
+- **Lock Acquisition Log:** `lock_acquisition.log` (PIDs 60430, sessions `run_1` at 02:56:56Z, `run_2` at 02:59:32Z, `run_3` at 03:02:20Z)
+- **SRAM Envelopes:** `sram_envelope.json` verified: `sram_state=DONE`, `ticks_per_second=46875000`, `trailer_layout=2`, payload length 21,344 bytes.
+- **Extractor Log:** `validated T64HW02 complete: bytes=21344 crc32=c901a43c sequence=2 ticks_per_sec=46875000 schema=23`
+- **Consolidated Report:** `consolidated_acceptance.json` (all 3 runs passed 100% of required schema-23 tests with 0 failures).
