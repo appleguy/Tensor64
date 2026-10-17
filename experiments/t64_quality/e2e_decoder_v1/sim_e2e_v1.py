@@ -17,6 +17,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from experiments.t64_quality.e2e_decoder_v1 import blobfmt as B  # noqa: E402
+from experiments.t64_quality.e2e_decoder_v1.sim_source_fingerprint_v1 import sim_source_sha256  # noqa: E402
 
 f32 = np.float32
 EPS = f32(1e-6)
@@ -271,4 +272,6 @@ if __name__ == "__main__":
         res.append({"name": p["name"], "ids": p["ids"], "tokens": toks, "logit_crc32": [f"{c:08x}" for c in crcs]})
         print(p["name"], toks, flush=True)
     if a.out:
-        a.out.write_text(json.dumps({"blob_sha256": d.m.blob_sha256, "results": res}, indent=1) + "\n")
+        a.out.write_text(json.dumps({"blob_sha256": d.m.blob_sha256,
+                                     "sim_source_sha256": sim_source_sha256(),
+                                     "results": res}, indent=1) + "\n")

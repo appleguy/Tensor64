@@ -14,14 +14,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SIM_DEPS = [
-    ROOT / "experiments/t64_quality/e2e_decoder_v1/sim_e2e_v1.py",
-    ROOT / "experiments/t64_quality/e2e_decoder_v1/blobfmt.py",
-    ROOT / "experiments/t64_quality/export_engram_v2.py",
-]
+sys.path.insert(0, str(ROOT))
+from experiments.t64_quality.e2e_decoder_v1.sim_source_fingerprint_v1 import SIM_DEPS  # noqa: E402
 FIXTURE_PATH = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/sim_expected_v1.json")
 
 

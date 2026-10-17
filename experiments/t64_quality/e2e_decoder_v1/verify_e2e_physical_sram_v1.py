@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from scripts.verify_grouped_stream_physical import attributes, read_crc_checked_payload  # noqa: E402
+from experiments.t64_quality.e2e_decoder_v1.sim_source_fingerprint_v1 import validate_fixture_source  # noqa: E402
 
 HZ = 46_875_000
 STAGES = ["embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore", "aquant", "akey", "asoft", "aval", "afin", "act", "head", "argmax", "engram"]
@@ -19,14 +20,16 @@ STAGES = ["embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore", "aqua
 def sha(p: Path) -> str: return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Path, decode=None) -> dict:
+def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Path,
+           decode=None, allow_legacy_fixture: bool = False) -> dict:
+    exp = json.loads(expected.read_text())
+    freshness = validate_fixture_source(exp.get("sim_source_sha256"), allow_legacy_fixture)
     meta = json.loads(manifest.read_text())
     if meta.get("schema") != "tensor64-e2e-decoder-build-v1": raise ValueError("manifest schema")
     if sha(rom) != meta["rom_sha256"]: raise ValueError("ROM SHA mismatch")
     if elf is not None and sha(elf) != meta["elf_sha256"]: raise ValueError("ELF SHA mismatch")
     bid = meta["rom_build_id"]
     if not re.fullmatch(r"t64rom1:e2e[0-9a-f]{20}", bid) or rom.read_bytes().count(bid.encode()) != 1: raise ValueError("build id")
-    exp = json.loads(expected.read_text())
     if exp["blob_sha256"] != meta["weights_sha256"]: raise ValueError("simulator expected output is for different weights")
     text, env = read_crc_checked_payload(sram.read_bytes())
     rows = text.splitlines()
@@ -76,6 +79,7 @@ def verify(sram: Path, rom: Path, manifest: Path, elf: Path | None, expected: Pa
     all_ticks = [t for e in per_prompt for t in e["decode_ticks_per_token"]]
     mean_ms = sum(all_ticks) / len(all_ticks) * 1000 / HZ
     return {"schema": "t64-e2e-decoder-physical-sram-strict-v1", "status": "accepted_bit_exact" if mism == 0 else "NUMERIC_MISMATCH_vs_simulator",
+            "sim_source_freshness": freshness,
             "rom_build_id": bid, "rom_sha256": meta["rom_sha256"], "sram_sha256": hashlib.sha256(sram.read_bytes()).hexdigest(),
             "envelope": env, "mean_ms_per_decoded_token": mean_ms, "tokens_per_s": 1000 / mean_ms,
             "prompts": per_prompt, "heap": heap, "aux_final": aux, "load_ticks": int(setup["load_ticks"]),
@@ -86,10 +90,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--sram", type=Path, required=True); ap.add_argument("--build", type=Path, required=True)
     ap.add_argument("--expected", type=Path, required=True); ap.add_argument("--out", type=Path)
+    ap.add_argument("--allow-legacy-fixture", action="store_true",
+                    help="allow a simulator fixture without a matching sim_source_sha256 (reported in output)")
     a = ap.parse_args()
     from tokenizers import Tokenizer
     tk = Tokenizer.from_file(str(ROOT / "experiments/t64_quality/tokenizer.json"))
-    r = verify(a.sram, a.build / "e2e_decoder_v1.z64", a.build / "manifest.json", a.build / "e2e_decoder_v1.elf", a.expected, tk.decode)
+    r = verify(a.sram, a.build / "e2e_decoder_v1.z64", a.build / "manifest.json", a.build / "e2e_decoder_v1.elf", a.expected,
+               tk.decode, allow_legacy_fixture=a.allow_legacy_fixture)
     s = json.dumps(r, indent=1)
     if a.out: a.out.write_text(s + "\n")
     print(s[:3000]); sys.exit(0 if r["status"] == "accepted_bit_exact" else 1)
