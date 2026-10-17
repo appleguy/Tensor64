@@ -44,6 +44,7 @@ from experiments.t64_quality.eval_persona_quality import (
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast, footprint_report
 from experiments.t64_quality.v2_training_adapter import V2TrainerSamplerAdapter, verify_compiled_v2, sha256, resolve_extra_roots
 from experiments.t64_quality.lr_schedule import lr_at
+from experiments.t64_quality.training_mix import apply_fact_exposure_multiplier
 
 SOURCES = {
     "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
@@ -257,6 +258,8 @@ def main() -> None:
     ap.add_argument("--engram-lr-mult", type=float, default=5.0)
     ap.add_argument("--aux-coef", type=float, default=0.01)
     ap.add_argument("--mix", type=str, default="fineweb=0.45,tinystories=0.20,instruct=0.33,persona=0.02")
+    ap.add_argument("--fact-exposure-mult", type=float, default=1.0,
+                    help="Multiply the normalized v2 facts-family token share; other family ratios stay fixed")
     ap.add_argument("--persona-pairs", type=int, default=10000)
     ap.add_argument("--qat-start-frac", type=float, default=0.75)
     ap.add_argument("--arch", type=str, default="{}", help="JSON overrides for T64CSConfig")
@@ -290,6 +293,8 @@ def main() -> None:
         ap.error("--persona-max-new-tokens must be in 1..128")
     if not math.isfinite(args.wsd_cooldown_frac) or not 0.0 < args.wsd_cooldown_frac <= 1.0:
         ap.error("--wsd-cooldown-frac must be in (0, 1]")
+    if not math.isfinite(args.fact_exposure_mult) or args.fact_exposure_mult <= 0:
+        ap.error("--fact-exposure-mult must be finite and positive")
 
     device = torch.device(args.device)
     if args.v2_corpus_root is not None:
@@ -301,6 +306,15 @@ def main() -> None:
     tokenizer_path = Path(args.tokenizer or str(args.data_dir / "tokenizer"))
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
+    fact_exposure_profile = None
+    if args.fact_exposure_mult != 1.0:
+        if args.v2_corpus_root is None:
+            ap.error("--fact-exposure-mult requires --v2-corpus-root and a facts family in --mix")
+        try:
+            mix, fact_exposure_profile = apply_fact_exposure_multiplier(mix, args.fact_exposure_mult)
+        except ValueError as exc:
+            ap.error(str(exc))
+        print("[*] fact exposure shares: " + json.dumps(fact_exposure_profile, sort_keys=True), flush=True)
     extra = {}
     if args.extra_corpus_root and args.v2_corpus_root is None:
         ap.error("--extra-corpus-root requires --v2-corpus-root")
@@ -347,6 +361,8 @@ def main() -> None:
         if args.lr_schedule == "wsd":
             contract["lr_schedule"] = args.lr_schedule
             contract["wsd_cooldown_frac"] = args.wsd_cooldown_frac
+        if args.fact_exposure_mult != 1.0:
+            contract["fact_exposure_mult"] = args.fact_exposure_mult
         if args.policy_exclusion_list is not None:  # only present for the refined_v3 view: default contracts unchanged
             contract["policy_exclusion_list_sha256"] = args.policy_exclusion_sha256
         if extra:  # only present when extra roots are used, so default contracts (and resumes) are unchanged
@@ -402,6 +418,8 @@ def main() -> None:
         # Preserve the argument manifest for historical default-cosine runs.
         meta_args.pop("lr_schedule")
         meta_args.pop("wsd_cooldown_frac")
+    if args.fact_exposure_mult == 1.0:
+        meta_args.pop("fact_exposure_mult")
     run_meta = {
         "arch": T64CSHybrid.arch_name,
         "arch_config": json.loads(json.dumps(fp["config"])),
@@ -412,6 +430,8 @@ def main() -> None:
         "locked_eval_exclusion": (sampler.exclusion_stats if args.v2_corpus_root is not None else None),
         "started": dt.datetime.now().astimezone().isoformat(),
     }
+    if fact_exposure_profile is not None:
+        run_meta["fact_exposure"] = fact_exposure_profile
     (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
     print(f"[*] T64-CS Hybrid: {n_params / 1e6:.1f}M params (incl. {fp['params']['engram_tables_sd'] / 1e6:.1f}M engram), "
           f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")

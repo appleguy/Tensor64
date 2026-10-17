@@ -165,7 +165,9 @@ class AppendJobs(unittest.TestCase):
                 q.validate_append_entry({"id": "bad2", "arch": {}, "train": bad}, set())
 
     def test_wsd_train_override_validation_and_command(self):
-        entry = {"id": "L_WSD", "arch": {}, "train": {"lr_schedule": "wsd", "wsd_cooldown_frac": 0.12}}
+        entry = {"id": "L_WSD", "arch": {}, "train": {
+            "lr_schedule": "wsd", "wsd_cooldown_frac": 0.12,
+            "fact_exposure_mult": 3.0, "mix": "general=0.78,simplewiki=0.06,facts=0.16"}}
         spec = Path(self.tmp.name) / "wsd.json"
         spec.write_text(json.dumps({"jobs": [entry]}))
         q.append_jobs(spec)
@@ -173,13 +175,16 @@ class AppendJobs(unittest.TestCase):
         st = q.inspect_state(self.state_path); q.register_appended(st)
         c = q.command(next(r for r in st["jobs"] if r["id"] == "L_WSD"))
         self.assertEqual((c[c.index("--lr-schedule") + 1], c[c.index("--wsd-cooldown-frac") + 1]), ("wsd", "0.12"))
+        self.assertEqual(c[c.index("--fact-exposure-mult") + 1], "3.0")
         default = q.command(next(r for r in st["jobs"] if r["id"] == "L10_g11"))
         self.assertNotIn("--lr-schedule", default)
         self.assertNotIn("--wsd-cooldown-frac", default)
         for bad in (
                 {"lr_schedule": "linear"},
                 {"lr_schedule": "wsd", "wsd_cooldown_frac": 1.1},
-                {"wsd_cooldown_frac": 0.1}):
+                {"wsd_cooldown_frac": 0.1},
+                {"fact_exposure_mult": 3.0},
+                {"fact_exposure_mult": float("nan"), "mix": "general=0.84,facts=0.16"}):
             with self.assertRaises(ValueError):
                 q.validate_append_entry({"id": "bad_wsd", "arch": {}, "train": bad}, set())
 

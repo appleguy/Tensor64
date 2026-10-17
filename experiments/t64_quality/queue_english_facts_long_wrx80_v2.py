@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -78,8 +79,10 @@ SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": t
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
 FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id, ["checkpoint_step": N]}
 EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides, including optional LR schedule
-TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int, "max_exposure": float, "engram_lr_mult": float, "wsd_cooldown_frac": float}
-# Optional non-numeric train overrides (default mix unchanged): data mix string, extra compiled roots, per-family exposure caps.
+TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int,
+              "max_exposure": float, "engram_lr_mult": float, "wsd_cooldown_frac": float,
+              "fact_exposure_mult": float}
+# Optional non-numeric train overrides: data mix, schedule choice, extra roots, per-family exposure caps.
 TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "lr_schedule"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
 DEFAULT_MIX = "general=0.92,reasoning=0.08"
@@ -338,6 +341,18 @@ def validate_append_entry(ent: dict, taken: set) -> None:
                 tr.get("lr_schedule", "cosine") != "wsd"
                 or not 0.0 < tr["wsd_cooldown_frac"] <= 1.0):
             raise ValueError("wsd_cooldown_frac requires lr_schedule=wsd and must be in (0, 1]")
+        if "fact_exposure_mult" in tr and not math.isfinite(tr["fact_exposure_mult"]):
+            raise ValueError("fact_exposure_mult must be finite")
+        if tr.get("fact_exposure_mult", 1.0) != 1.0:
+            try:
+                family_weights = {name: float(value) for name, value in
+                                  (part.split("=") for part in tr.get("mix", DEFAULT_MIX).split(","))}
+            except (TypeError, ValueError) as exc:
+                raise ValueError("fact_exposure_mult requires a valid mix containing facts") from exc
+            if (any(not math.isfinite(weight) for weight in family_weights.values())
+                    or family_weights.get("facts", 0.0) <= 0
+                    or not any(name != "facts" and weight > 0 for name, weight in family_weights.items())):
+                raise ValueError("fact_exposure_mult requires positive facts and non-facts families in mix")
     extra = set(ent) - {"id", "arch", "qat_bits", "blocked", "description", "depth_eval", "keep_ckpts", "train"}
     if extra:
         raise ValueError("unknown keys: " + ",".join(sorted(extra)))
@@ -563,6 +578,7 @@ def command(row: dict) -> list:
                 "--qat-bits", str(qat_bits_of(jid))] + \
                (["--lr-schedule", tr["lr_schedule"]] if "lr_schedule" in tr else []) + \
                (["--wsd-cooldown-frac", str(tr["wsd_cooldown_frac"])] if "wsd_cooldown_frac" in tr else []) + \
+               (["--fact-exposure-mult", str(tr["fact_exposure_mult"])] if "fact_exposure_mult" in tr else []) + \
                (["--engram-lr-mult", str(tr["engram_lr_mult"])] if "engram_lr_mult" in tr else []) + \
                [x for r in tr.get("extra_corpus_roots", []) for x in ("--extra-corpus-root", r)] + \
                (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else []) + \
