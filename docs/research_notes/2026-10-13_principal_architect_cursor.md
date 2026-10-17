@@ -125,6 +125,9 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - ARGON_HANDOFF_DONE 2026-10-17T02:04:46Z b056920 — clean wrap-up: handoff memo written in 2026-10-17_argon_engram_handoff_v1.md with SD/PI contention analysis and sweep priorities; SD measurement and RSP audit tasks transitioned to Flash agent (pane wD:p3).
 - FLASH_SD_MEASURED_DONE 2026-10-17T02:34:06Z 46b536c — real SD latency 793 us p50 (contended 799 us); sector-aligned batching delivers 51x speedup (<1.6 ms/tok added for H=101) with ~0% overlap on single PI engine
 - FLASH_RSP_AUDIT_DONE 2026-10-17T02:34:23Z 4cc58d8 — read-only audit of promoted SOL5 RSP assembly identified 8 opportunities saving ~6.5 ms/tok with zero bit-exactness risk; proposed 2 patch sketches
+- FLASH_SD_V1_1_DONE 2026-10-17T03:07:00Z 6ab8e71 — physical SD v1.1: 793 us p50 reproduces 2026-10-11 baseline; truly concurrent PI DMA+SD issue measured at 5290 us (0% overlap, 5288 us CPU stall during DMA); unbatched random across 35.65 MB adds 83.1 ms (H=101), 30.5 ms (H=37), 26.4 ms (H=32) vs 1.41 ms for clustered layout.
+- FLASH_RSP_AUDIT_V1_1_DONE 2026-10-17T03:07:00Z 2a94604 — RSP audit v1.1: retracted Opp 3 (DMEM collision at 0xC80), Opp 4 ($v07 weight clobber), and Opp 6 (not in SOL5); documented pinned vs HEAD; corrected Opp 1 line numbers; recomputed savings to ~167k cycles/token (~2.68 ms/token); added per-item hazard analysis.
+
 
 ## On resume
 1. SOL_DONE: integrated. SOL2_DONE: integrated (thinking_v2). SOL3_DONE and SOL4_DONE: integrated 2026-10-15. GEMINI_ENGRAM_DONE: merged a12d70a; integrated in latency model.
