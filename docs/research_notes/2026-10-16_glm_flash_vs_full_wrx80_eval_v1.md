@@ -2,6 +2,29 @@
 
 **Status: GLM_EVAL_PROGRESS. Active scope is Mac Pro only; owner priority is the optimized Full codebase and test readiness.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
 
+## Current owner-bounded Full qualification — 2026-10-17T21:24:28Z
+
+This section supersedes the old strategic-request and 9K-tail next-run plans below; dated older sections remain historical. The next useful Full run uses only the System/User blocks of `2026-10-17_glm_full_bounded_prompt_v1.md` at **402c235**, with **1,209 rendered input tokens**, no source appendix. The owner accepts a changed-task comparison with completed Flash R4. Limits: **32,768 context, 12,288 combined completion, high effort, saved final ≤3,500 tokens, 24-hour wall, no compaction, preserve partial text**. The owner’s 24-hour override replaces the coordinator’s six-hour suggestion. This distinct bounded-task profile preserves the previous long-context defaults.
+
+The isolated client passed seven model-free contract tests, including final clipping, wall expiry and partial retention. Native separate thinking/final counters are unsupported: the saved final-text limit is enforced by checkpoint tokenization in the client, while raw SSE is retained. Live native context/output verification remains mandatory. Profile SHA: `755522c292bf6167cb95589543447f86751aba160f53dd24515d57984fc61345`; evidence: `strategic-review/full-bounded-prepared-v1/` in the existing Mac benchmark root.
+
+Recent current-host checks have not reproduced the earlier R6 short throughput. The 159.462-second per-response screen remains unchanged; timed-out outputs are partial, with no completed native decode rate. No useful Full run has been admitted.
+
+| Short-check configuration | First content seconds | Sampled peak RSS GiB | Outcome |
+| --- | ---: | ---: | --- |
+| Residency off, automatic cache/pin | 29.652 | 119.66 | Response-time gate failed |
+| Same, existing GPU keep-alive on | 81.501 | 122.42 | Gate failed; keep-alive rejected |
+| Residency off, cache55, automatic pin | 29.427 | 121.64 | Gate failed; pin rose to29.5GB |
+| Residency off, cache55, fixed0.5GB pin | 25.564 | 94.59 | Response-time gate failed |
+
+Swap did not grow in those completed probes. Complete model-free backend tests passed with residency on/off in56.179/51.492 seconds; these do not qualify the model. Live stack evidence shows Metal command-completion waits and MoE pipeline yield, without proving a root cause for the current regression.
+
+A source audit found a coupled memory policy: reducing LRU capacity permits more automatic history pinning, so a smaller cache can retain a similar footprint. The earlier successful R6 run pinned about**0.5GB**. The fixed-pin check held `PIN=auto`, `PIN_GB=0.5`, `AUTOPIN=0`, cache55 with raising disabled, residency off and keep-alive off. Native admission applied142 decimal GB; projected peak112.9GB; sampled peak RSS94.59GiB. It still failed the response-time gate and exited safely. Lowering the footprint alone was insufficient. The next sole short check restores residency sets with that fixed cache/pin policy, matching the earlier successful run’s cache/pin/residency choices while retaining the explicit bounded context/output profile. It is diagnostic, not promotion or a forecast that less memory is generally faster.
+
+Next gate: two exact63-token short replies, then an actual1,209-input/32-native-completion CPU-versus-optimized comparison with identical settings, exact output parity, native phase timings and measured memory. The prepared qualifier cannot launch the useful run. Flash DSA GPU/model qualification follows Full; no Flash speedup is claimed. WRX80 remains excluded.
+
+Evidence: `optimization-staging/full-upstream-v2-r6-single-row/current-host-diagnostics.json`, per-probe result/log/telemetry files and `LUNA-CACHE-PIN-COUPLING-20261017.md`. The coordinator resolved the archival-ref guard failure without losing its commits; Tensor64 main-only guard passed before this update.
+
 ## Owner performance-first correction and R6 — 2026-10-17T18:22:36Z
 
 Owner directed that Full be optimized before another long run. Slow R5 was stopped after preserving partial reasoning/request/events/logs/hashes under `full-upstream-v2-r5/owner-stop-for-optimization-20261017T180122Z/`. Its controller/native engine and downstream Flash queue exited. Flash's completed final answer remains saved. R5 is interrupted work, not a completed Full capability result.

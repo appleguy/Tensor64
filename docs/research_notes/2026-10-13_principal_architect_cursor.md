@@ -69,6 +69,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 
 ## State
 
+- GLM_EVAL_PROGRESS 2026-10-17T21:24:28Z fb120792 — Next Full uses owner bounded prompt@402c235 (1209input,32Kctx/12Kcombined/high/3500savedfinal/24h/no compaction); seven client tests pass. Recent throughput screens fail; fixed0.5GB pin/cache55 also failed despite94.59GiB peakRSS; residency-on control live w9:p1J, useful Full held. FlashR4 preserved, WRX excluded.
+
 - GLM_EVAL_PROGRESS 2026-10-17T18:22:36Z fb120792 — Owner performance-first: slow Full R5 stopped/preserved, long held; R6 single-row KV/position dispatch built, CPU+sanitizers pass. Both exact 63-token probes passed:0.839/0.776 native decode tok/s vs R5 0.029; w9:pQ exited/model released. Long-context qualification pending; long held. WRX excluded.
 
 - GLM_EVAL_PROGRESS 2026-10-17T17:57:12Z 10f643bf — Mac Flash finished naturally:43,352 completion tokens/final saved. Fresh Full passed eight GPU variants and two exact shorts, long live w9:p4; decode severely slow (3 text tokens/15min), read-only sample points to expert I/O waits. No restart/retune; downstream Flash fixtures wait, WRX excluded.
