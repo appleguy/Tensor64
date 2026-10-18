@@ -249,15 +249,19 @@ static uint32_t t64_run_rsp_block(rspq_block_t *block)
     return TICKS_READ() - start;
 }
 
-static uint32_t t64_crc32(const uint8_t *bytes, uint32_t count)
+static uint32_t t64_crc32_update(uint32_t crc, const uint8_t *bytes, uint32_t count)
 {
-    uint32_t crc = 0xFFFFFFFFu;
     for (uint32_t i = 0; i < count; ++i) {
         crc ^= bytes[i];
         for (uint32_t bit = 0; bit < 8; ++bit)
             crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)-(int32_t)(crc & 1u));
     }
-    return ~crc;
+    return crc;
+}
+
+static uint32_t t64_crc32(const uint8_t *bytes, uint32_t count)
+{
+    return ~t64_crc32_update(0xFFFFFFFFu, bytes, count);
 }
 
 static bool t64_probe_cleanup(uint32_t old_pi[4], bool pi_saved,
@@ -956,6 +960,12 @@ static bool t64_pc_verify_last_buffers(uint8_t *buffers[2],
                                       uint32_t crc_source[2],
                                       uint32_t crc_buffer[2])
 {
+    enum { T64_PC_VERIFY_CHUNK_BYTES = 64u * 1024u };
+    uint8_t *scratch = malloc_uncached(T64_PC_VERIFY_CHUNK_BYTES);
+    if (!scratch) {
+        t64_hwtelemetry_logf("ERROR,pc_verify_scratch_alloc_failed\n");
+        return false;
+    }
     bool ok = true;
     for (uint32_t i = 0; i < 2u; ++i) {
         if (!bytes[i]) {
@@ -963,11 +973,24 @@ static bool t64_pc_verify_last_buffers(uint8_t *buffers[2],
             crc_buffer[i] = 0u;
             continue;
         }
-        const uint8_t *source = (const uint8_t *)(uintptr_t)source_addr[i];
-        crc_source[i] = t64_crc32(source, bytes[i]);
         crc_buffer[i] = t64_crc32(buffers[i], bytes[i]);
-        ok &= crc_source[i] == crc_buffer[i];
+        uint32_t crc_accum = 0xFFFFFFFFu;
+        uint32_t checked = 0;
+        bool buffer_match = true;
+        while (checked < bytes[i]) {
+            uint32_t chunk = bytes[i] - checked;
+            if (chunk > T64_PC_VERIFY_CHUNK_BYTES)
+                chunk = T64_PC_VERIFY_CHUNK_BYTES;
+            dma_read(scratch, source_addr[i] + checked, chunk);
+            crc_accum = t64_crc32_update(crc_accum, scratch, chunk);
+            if (memcmp(buffers[i] + checked, scratch, chunk) != 0)
+                buffer_match = false;
+            checked += chunk;
+        }
+        crc_source[i] = ~crc_accum;
+        ok &= buffer_match && (crc_source[i] == crc_buffer[i]);
     }
+    free_uncached(scratch);
     return ok;
 }
 
@@ -1109,8 +1132,6 @@ static bool t64_run_pc_probe(bool memory_expanded)
                     bytes = T64_PC_BUFFER_BYTES;
                 uint32_t dest = current ^ 1u;
                 uint32_t source = asset.aligned_base + source_offset + offset;
-                uint32_t source_alias = asset.aligned_alias +
-                    source_offset + offset;
                 dma_read_async(buffers[dest], source, bytes);
                 uint32_t rsp_start = TICKS_READ();
                 rspq_block_run(blocks[current]);
@@ -1119,7 +1140,7 @@ static bool t64_run_pc_probe(bool memory_expanded)
                 rsp_overlap_ticks += rsp_end - rsp_start;
                 dma_wait();
                 current = dest;
-                last_source[dest] = source_alias;
+                last_source[dest] = source;
                 last_bytes[dest] = bytes;
                 offset += bytes;
             }

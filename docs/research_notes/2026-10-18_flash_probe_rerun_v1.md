@@ -1,15 +1,16 @@
-# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.3
+# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.4
 
-**Date:** 2026-10-18 (2026-10-17 23:25 PDT)  
+**Date:** 2026-10-18 (2026-10-18 09:16 PDT)  
 **Author:** Gemini Flash (Task Execution)  
-**Status:** Step 0 PASSED; Step 1 P-A Booted via Timed Reset; Root-Caused RSP Syncpoint Timeout in Probe; Halted on Menu Return per Instruction  
+**Status:** Step 0 PASSED; Step 1 COMPLETED (P-A, P-B, P-C 100% Verified on Physical Hardware)  
 **Classification:** `MEASURED-PHYS`  
 **Shared Hardware Protocol:** `sc64_session` lock acquired with bounded queueing.  
 **Durable Receipts:**
 - Step 0 Sanity: `/Volumes/NVM/Tensor64-Private/working/physical-sc64/step0-sanity/receipt.json`
-- Step 1 P-A Initial Boot: `/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T052617.946391Z/receipt.json`
-- Step 1 P-A Post-Reset Attempt: `/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T055048.083406Z/receipt.json`
-- Step 1 P-A Timed Reset Run & Crash Evidence: `/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T060945.723219Z/receipt.json`
+- Step 1 P-A Full Run (8,000 SD reads, 0 errors, 131 MB PI DMA): `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T154356.773416Z/receipt.json`
+- Step 1 P-B Bulk Staging (1 MB, 4 MB, 16 MB @ 22.17 MB/s, 113k RSP repeats): `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pb/20261018T155952.902590Z/receipt.json`
+- Step 1 P-C Dual-Buffer Overlap (256 KB - 4 MB @ 14.78 MB/s, 80% RSP overlap, 15/15 byte verified): `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pc/20261018T161434.339963Z/receipt.json`
+- Latest Summary: `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/latest_summary.json`
 
 ---
 
@@ -146,31 +147,73 @@
 
 ---
 
-## 4. Physical Run 4 Evidence: 8,000 SD Reads Completed (MEASURED-PHYS)
+## 4. Physical Run Evidence: P-A (SD Contention & Reliability — MEASURED-PHYS)
 
-- **Artifact Directory:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T064303.444252Z/`
-- **Durable SRAM Image:** `capture/telemetry.sav` (CRC32: `0xdd462b25`, marker: `%DONE`, sequence: 2)
+- **Artifact Directory:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T154356.773416Z/`
+- **Durable SRAM Image:** `capture/telemetry.sav` (CRC32: `0x32946aca`, marker: `%DONE`, sequence: 2)
 - **Extracted Telemetry:** `capture/telemetry.txt`
+- **Receipt:** `receipt.json` (status: `complete`)
 - **Key Findings:**
-  1. **Zero SD Read Errors:** Across all 8,000 sectors read (4 conditions $\times$ 2,000 samples), 0 errors occurred.
+  1. **Zero SD Read Errors:** Across all 8,000 sectors read (4 conditions $\times$ 2,000 samples), 0 errors occurred on physical hardware.
   2. **131 MB Concurrent PI DMA:** 131,072,000 bytes of PI DMA transfers ran concurrently with SD reads in both `pi` and `rsp_pi` conditions (`pi_window_ticks=492,555,444` and `492,448,008`).
-  3. **RSP Concurrency Verified:** RSP was active during 2,000/2,000 SD reads for `rsp` condition and 2,000/2,000 SD reads for `rsp_pi` condition.
-  4. **Validation:** Telemetry envelope strictly verified and validated via `extract_hardware_telemetry.py`.
+  3. **RSP Concurrency Verified:** RSP was confirmed active during 2,000/2,000 SD reads for `rsp` condition and 2,000/2,000 SD reads for `rsp_pi` condition.
+  4. **Latency Profiles:**
+     - Isolated SD read: p50 = 793 µs
+     - SD read during PI DMA: p50 = 5,287 µs (serialization penalty)
+     - SD read during RSP execution: p50 = 794 µs (zero contention penalty with RSP)
 
 ---
 
-## 5. Physical Run 5: Timed Reset Attempt
+## 5. Physical Run Evidence: P-B (SD-to-Cart Bulk Staging & RSP Overlap — MEASURED-PHYS)
 
-- **Artifact Directory:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T070835.208171Z/`
-- **Execution:** P-A was uploaded without reboot, USB listener attached, and `READY_FOR_OWNER_RESET` emitted.
-- **Outcome:** The 900-second listener timeout expired with 0 bytes received from the console. Console is currently idling in the SummerCart64 firmware menu (`SC64 identify: SCv2`).
-- **Policy:** Halted per explicit owner requirement ("*If any chain step lands in the menu, stop and report rather than retrying. Push results*").
+- **Artifact Directory:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pb/20261018T155952.902590Z/`
+- **Durable SRAM Image:** `capture/telemetry.sav` (CRC32: `0x9d89a95f`, marker: `%DONE`, sequence: 2)
+- **Receipt:** `receipt.json` (status: `complete`)
+- **Terminal Marker:** `T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=2`
+- **Key Findings:**
+  1. **Bulk Staging Throughput:**
+     - 1 MB stage: 2,216,913 ticks = 47.3 ms $\rightarrow$ **22.17 MB/s decimal** ($1,048,576 \times 46,875,000 / 2,216,913$).
+     - 4 MB stage: 8,867,994 ticks = 189.2 ms $\rightarrow$ **22.17 MB/s decimal** ($4,194,304 \times 46,875,000 / 8,867,994$).
+     - 16 MB stage: 35,477,617 ticks = 756.9 ms $\rightarrow$ **22.17 MB/s decimal** ($16,777,216 \times 46,875,000 / 35,477,617$).
+  2. **Active Concurrent RSP Execution:**
+     - Overlap execution: 113,307 RSP matrix repeats ran in parallel during the 16 MB transfer without corrupting or stalling SD-to-cart DMA.
+  3. **Bit-Exact CRC Verification:**
+     - All three sizes (1 MB, 4 MB, 16 MB) verified with exact CRC match between SD card source and Cartridge SDRAM target (`crc_sd == crc_cart`, `first_mismatch=4294967295`).
 
 ---
 
-## 6. Next Actions
+## 6. Physical Run Evidence: P-C (Dual-Buffer Cartridge ROM PI DMA & RSP Overlap — MEASURED-PHYS)
 
-1. When physical console reset/boot is performed, run the chained script `python3 scripts/run_sd_streaming_probe_physical.py --staged-chain` to capture P-A, P-B, and P-C with USB logs and AUX chaining.
-2. Proceed to Step 2: Implement deployed-pipeline gates on the end-to-end decoder:
-   - P-A gate: mid-token 4 KiB SD read.
-   - P-C gate: 1 MB dummy PI DMA.
+- **Artifact Directory:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pc/20261018T161434.339963Z/`
+- **Durable SRAM Image:** `capture/telemetry.sav` (marker: `%DONE`, sequence: 2)
+- **Receipt:** `receipt.json` (status: `complete`)
+- **Terminal Marker:** `T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=2`
+- **Verification Fix:**
+  - Initial run triggered verification failure because `t64_pc_verify_last_buffers` used direct uncached CPU byte loads (`lbu`) from Cartridge ROM space (`0xB0040000`). CPU byte loads over the 16-bit PI bus return corrupted/inconsistent data compared to 32-bit DMA burst reads.
+  - Refactored `t64_pc_verify_last_buffers` to read Cartridge ROM reference data via chunked synchronous PI DMA (`dma_read()` in 64 KiB chunks) into an uncached scratch buffer and compare both byte-by-byte (`memcmp`) and via CRC32.
+- **Key Findings:**
+  1. **All 15 Samples Byte-Verified:** 5 block sizes (256 KB, 512 KB, 1 MB, 2 MB, 4 MB) $\times$ 3 trials = 15/15 samples 100% byte-verified with exact CRC matches.
+  2. **PI DMA Throughput:** Sustained **14.78 MB/s decimal** across all transfers (e.g. 4 MB transfer took 13,306,466 ticks = 283.8 ms).
+  3. **RSP Overlap:**
+     - 4 MB transfer: 10,659,587 ticks of concurrent RSP matrix multiplications ($80.1\%$ of transfer time) with mean RSP slowdown ratio of **0.99997** (zero pipeline stall / no contention degradation between PI DMA and RSP DMEM/IMEM).
+  4. **Validation Envelope:**
+     - `15_pi_only_baselines`: true
+     - `five_sizes_with_three_samples`: true
+     - `all_pi_dma_samples_byte_verified`: true
+
+---
+
+## 7. Status & Handoff Marker
+
+`FLASH_PROBE_RERUN_DONE`
+
+Step 0 (Sanity) and Step 1 (P-A, P-B, P-C Physical Reruns) are fully completed, validated, and recorded with durable receipts under the SC64 lock.
+
+---
+
+## 8. Next Step: Step 2 — Deployed-Pipeline Gates
+
+Build on deployed bit-exact e2e decoder ROM (`benchmarks/n64/e2e_decoder_v1`):
+1. **P-A gate:** issue one 4 KiB SD read mid-token for 1,000 tokens; pass if added time < 20 ms/token and 0 FPGA errors. Report $\Delta\text{ms/token}$ p50/p99.
+2. **P-C gate:** dummy continuous 1 MB/token PI DMA into scratch buffer during token loop; report $\Delta\text{ms/token}$ ($\le 20\text{ ms/MB}$ keeps streamed experts alive; $\ge 56\text{ ms}$ kills them).
+3. Verify outputs remain bit-exact vs simulator.
