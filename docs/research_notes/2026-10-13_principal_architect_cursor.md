@@ -2,6 +2,27 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## HANDOFF 2026-10-18 13:45 PDT (O-046; read this first, then the block below)
+Live state: L254 (2.8B knowledge, 1.5x rows, cosine) training on cuda:0 via the pre-fix 09:48 tick chain, ends ~14:35. Queue
+PAUSED (t64-lead) on purpose so that chain exits after L254. cuda:1 free (GLM released 13:40). 3090: Artemis ifc1 (20K
+constraint answers, ETA ~15:45) + z-voice slot 4. Background watcher bzga4zkl3 (this session) fires when both 4090s are idle.
+Next actions, in order:
+1. When both 4090s are idle and no 09:48 tick process remains: herdr --session codex agent prompt w2:pY "GO smoke" (Luna DDP
+   15-min plan, receipt 2026-10-18_ddp_two_4090_receipt_v1.md). Nothing else may run on WRX80 during it.
+2. After the smoke: --clear-pause (lanes ["0","1"]); new chain (d46f532 lane refresh) admits L255 (L254+WSD) + L254 evals +
+   wave25 s2028. Score L254/L255 with val_rescore_v1 (fixed 1024-seq set), never receipt final_val.
+3. ~15:45 ifc1 done: score with the IF checkers, build teacher SFT arm (gate: prompt-strict >= .15, instr-strict >= .24,
+   MC600 >= .28, EOS >= 98%, median <= 80); time the 3090 for training (owner Q7).
+4. ~19:00-20:00 Data Lead G1 receipt (~5B unique) -> queue the 10B WSD run (spec in the 13:55 note below).
+Agents: Data Lead (claude w1:p2 "ai-coding-projects-e6", Sonnet; G1 5B then 150B superset with views); Research Lead
+(codex w2:p0 Luna; /Volumes/NVM/t64-ml-research local library, ASSUMPTIONS_REGISTER, audit packets every 1-2 days, auditors
+Sol xhigh + GLM Full); luna-ddp (codex w2:pY; DDP 855c229, sampler/views 843b907/ee92da7); sol-strategy (codex w2:p9; reviews
+a807693, 77ccb8a); GLM-Mac Lead runs GLM Full strategy review ~17:00 (Mac; answer Mon AM) then Qwen labeling.
+Owner question log: 2026-10-18_owner_questions_and_org_plan_v1.md. Owner page: Claude Doc "Tensor64 Progress"
+(https://claude.ai/code/artifact/4ecf5e5d-aea9-438a-aa63-bb687d5a196d) - update at milestones (O-045).
+Owner rules today: data target 150B superset (50B first) with views; persona allowed; no licence gating (private phase);
+math/code/non-English/refusals excluded; cloud deferred. O-046: compact at ~250-300k, blocking waits only, batch peer msgs.
+
 ## RESTART CURSOR - T64 Lead (2026-10-17 22:00 PDT; overwrite this block, history in ULTRA_DECISION_LEDGER.md)
 
 Session: "T64 Lead: research, co-design, training queue" (Herdr claude w1:p5, 68af8292). Lanes registry: z-agent
