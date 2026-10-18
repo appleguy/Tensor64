@@ -34,6 +34,9 @@ AskUserQuestion selector. Pacific time.
    11:05 QUEUE PAUSED ON PURPOSE (t64-lead) to drain the pre-fix 09:48 tick chain after L254 (~14:30). When L254 train is
    'succeeded' and no tick process from 09:48 remains: --clear-pause with lanes ["0","1"]. GLM Vulkan A/B is on cuda:1 until <=14:15
    (no cuda:0 slot needed at 15:00); confirm its release note before lane 1 admits.
+   11:30 DDP built (Luna 855c229; spot-check: 18 CPU tests pass on Mac). Smoke window = between L254 end (~14:30) and clearing
+   the pause: follow the 15-min plan in 2026-10-18_ddp_two_4090_receipt_v1.md on cuda:0+1 (3-min single ref, <=10-min torchrun gloo),
+   analyze with training_speed_audit.py, then --clear-pause. Delegate the run to luna-ddp (codex w2:pY) once I give the window.
    11:15 STRATEGY: data growth is TOP PRIORITY (owner). Agents: T64 Data Lead (claude w1:p2, Sonnet, brief 362f4db) -> >=5B unique
    tokens, then the 10B WSD run (branch at 2.7B); Luna DDP (codex w2:pY) -> CPU tests, then I allocate a 15-min 2x4090 smoke window;
    Sol review a807693 adopted (see ledger); GLM Full strategy run on Mac ~17:00 (answer Mon AM); later compare Opus 5.5.
