@@ -38,7 +38,7 @@ MODE_IDS = {
     "pc": "t64rom1:sdstream-pc-20261017v2",
 }
 TERMINAL_RE = re.compile(
-    r"^T64BENCH,SAVE_DMA_COMPLETE,(DONE|RUN|INCOMPLETE_TRUNCATED)(?:,.*)?$"
+    r"^T64BENCH,SAVE_DMA_COMPLETE,(DONE|INCOMPLETE_TRUNCATED)(?:,.*)?$"
 )
 
 

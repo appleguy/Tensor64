@@ -78,7 +78,7 @@ IQ4_XS and Luna all 29/30 constraint, 20/20 factual. Pre-registered: first 50M K
 |---|---|---|
 | GPU queue (WRX80) | scheduled task "Tensor64 English Long CUDA Queue" | L160, L150, L200, L210b SUCCEEDED; L120 running; state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json` |
 | SOL5 | Sol | DONE afdf022; default439.815 ms/token,120.662 body/121.866 head; integer fusion638.807, strict full128/wide/precision gates pass; ready for coordinator integration |
-| Physical console | Flash (agy) | BLOCKED (Step 0 sanity failed: N64 CPU unresponsive, AUX no response; lock free; ref: 2026-10-18_flash_probe_rerun_v1.md) |
+| Physical console | Flash (agy) | Step 0 sanity PASSED; Step 1 runner RUN bug fixed; console idle in menu with AUX silent; lock free; ref: 2026-10-18_flash_probe_rerun_v1.md |
 | Teacher corpus / GLM review | owner hold | do not restart without owner direction |
 
 ## Open TODOs for Friday 04:00 Coordinator Resume
