@@ -74,12 +74,13 @@ def validate_mode(args, checkpoint: Path) -> None:
         if args.smoke or args.limit != 48 or args.max_new_tokens != 128:
             raise RuntimeError("Full CUDA evaluation requires all 48 prompts x 128 tokens")
         free_mib, used_mib = gpu_status()
-        if free_mib < CUDA_MIN_FREE_MIB:
+        shared = os.environ.get("T64_EVAL_ALLOW_SHARED_GPU") == "1"  # manual coordinator override: eval needs ~3 GB
+        if free_mib < (4096 if shared else CUDA_MIN_FREE_MIB):
             raise RuntimeError(f"CUDA full evaluation blocked: {free_mib} MiB free, need {CUDA_MIN_FREE_MIB}")
         running = competing_trainers()
         # Multi-GPU WRX80 (2026-10-17): trainers on other GPUs are fine; gpu_status() reports only this eval's
         # pinned GPU, so refuse only when that GPU is itself occupied.
-        if running and used_mib >= 1024 and os.environ.get("T64_EVAL_ALLOW_SHARED_GPU") != "1":  # manual coordinator override
+        if running and used_mib >= 1024 and not shared:
             raise RuntimeError("CUDA training in progress: " + repr(running))
         if shutil.disk_usage(args.outdir.parent).free < 5 * 1024**3:
             raise RuntimeError("Refusing output volume below 5 GiB reserve")
