@@ -174,10 +174,10 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 
 ## A-025 — A high DCLM education-score cutoff is optimal for Tensor64
 
-- **Current position:** This is unproven. The owner has adopted a 10–20% policy-clean score-2 view against a high-score control to test style/domain diversity; the proposal has no outcome yet. The pinned DCLM-Edu card gives a reason to test the view, but its score-2 membership and `>3` versus `>=3` threshold wording is internally ambiguous, and its 360M gains are not uniform across tasks.
-- **Evidence:** The 2026-10-18 Sol review plus the [pinned DCLM-Edu card note](/Volumes/NVM/t64-ml-research/library/notes/2025-dclm-edu-card.md) and its preserved card/figures. The score-2 comparison should preserve the same token budget, source-disjoint evaluation, and relevant domain accounting; verify the pinned dataset schema before building views.
+- **Current position:** This is unproven. The owner has adopted a 10–20% policy-clean score-2 view against a high-score control to test style/domain diversity; the proposal has no outcome yet. The pinned viewer preview confirms score-2 rows are present (779,950 of 1,135,674 exposed rows), but the response is partial and does not establish the full-corpus distribution. The card's 360M gains are not uniform across tasks, and its 360M threshold still differs between `>3` prose and a `>=3` example.
+- **Evidence:** The 2026-10-18 Sol review plus the [pinned DCLM-Edu card note](/Volumes/NVM/t64-ml-research/library/notes/2025-dclm-edu-card.md), preserved card/figures, and viewer metadata/statistics. The score-2 comparison should preserve the same token budget, source-disjoint evaluation, and relevant domain accounting; do not treat preview proportions as the full corpus.
 - **Status:** Challenged as an established optimum; active experiment proposal.
-- **Would change if:** The pinned schema resolves threshold membership and a matched view comparison shows that score-2 material consistently improves or harms held-out language quality and assistant usefulness.
+- **Would change if:** A matched view comparison shows that score-2 material consistently improves or harms held-out language quality and assistant usefulness; keep score-3 inclusion as a data-construction detail to verify from the exact pinned pipeline.
 
 ## Seed sources
 

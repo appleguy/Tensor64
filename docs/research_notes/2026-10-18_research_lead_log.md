@@ -54,3 +54,11 @@ Append a short entry after meaningful milestones. The current resume point is in
 - The pinned DCLM-Edu card contradicts itself about score-2 inclusion and score-3 thresholding. Its figures show task-specific outcomes; the 1.7B mid-training gains are described as inconsistent. Updated A-021 and A-025 to retain these limits.
 - Tensor64 commit 8495af6 was pushed to origin/main before this update; current edits are decision-register/cursor/log only. No training, inference, GPU, or hardware work was performed.
 - Host clock reads 13:31 PDT; the latest provided ledger entry is labeled 14:20 PDT and is retained as its source timestamp.
+
+## 2026-10-18 13:37 PDT — DCLM-Edu schema and preview check
+
+- Saved the pinned Hub file tree, current main tree, and Hugging Face Dataset Viewer info/statistics responses. All 47 Parquet file IDs match between the pinned dataset-card revision and current main; their Hub metadata totals 136,653,959,652 bytes.
+- The Dataset Viewer response is explicitly partial: 1,135,674 visible rows. Its `edu_int_score` histogram contains 779,950 score-2 rows, 296,519 score-3 rows, 58,859 score-4 rows, and 346 score-5 rows. This confirms score-2 presence in the preview, not the full dataset distribution.
+- Updated the DCLM-Edu note and A-025 to distinguish confirmed score-2 availability from the unknown full-corpus proportions and the remaining `>3` / `>=3` card wording mismatch. Corpus commit b3b1aa5 is local-only, clean, and remote-free with 38 artifacts and 17 notes.
+- A concurrent unstaged G1 screening-code edit appeared after Tensor64 preflight. It was left untouched; this documentation update was not pushed pending a safe sync window. No training, GPU, inference, or hardware work was performed.
+- Host clock reads 13:37 PDT; ledger entries retain the later source timestamps as supplied.
