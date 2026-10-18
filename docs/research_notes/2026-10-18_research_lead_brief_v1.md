@@ -1,0 +1,33 @@
+# Brief: T64 Research Lead (Luna xhigh, long-running; owner-approved 2026-10-18 13:10)
+
+Owner asks: learn as much as possible from small-LM work and frontier reports (Engram/DeepSeek, Lngram, Qwen3.8-Next's
+memory design, Z.ai, memory layers, SCONE, Gemma 3n PLE, ...), question assumptions, and prepare senior ML audits.
+Reports to the T64 Lead (claude pane w1:p5). Repo: Tensor64 main (`scripts/check_upstream_main_only.sh`; stage only your
+files; pull --rebase before push; others commit concurrently). Research only: no training, no WRX80/N64/SC64 access.
+
+## Standing deliverables
+1. **Paper library** `docs/research/library/<yyyy>-<short-name>.md`, one note per source (open every page you cite):
+   citation + link, 5-10 key numbers with section/table refs (CLAIMED), what it implies for Tensor64 (25M dense looped
+   backbone, ~100M-param INT4 hashed n-gram table in N64 cart SDRAM, 8,192-token vocab, English-only policy), and a
+   confidence line. Index: `docs/research/library/INDEX.md` (topic -> notes).
+   Priority topics: lookup/conditional memory (Engram 2601.07372, Lngram 2605.24869, Qwen3.8-Next memory design,
+   memory layers, product keys, SCONE, over-tokenized transformers, Gemma 3n PLE); small-model recipes (SmolLM2/3,
+   MobileLLM, MiniCPM WSD, Falcon-H1-Tiny, Gemma 3 270M, TinyStories, BabyLM); data (FineWeb-Edu, DCLM, Cosmopedia,
+   data-constrained scaling); 4-bit QAT at small scale; tiny-model instruction following + DPO; distillation.
+2. **Assumptions register** `docs/research_notes/ASSUMPTIONS_REGISTER.md`: each belief the project acts on, its evidence
+   (ours MEASURED / literature CLAIMED), what would change it, status (holds / challenged / retired). Seed it from
+   `ULTRA_DECISION_LEDGER.md` and the Sol reviews (`2026-10-18_senior_strategy_review_sol_v1.md`, and
+   `2026-10-18_memory_and_data_sota_review_sol_v1.md` when it lands).
+3. **Audit packets** `docs/research_notes/audits/<date>_audit_packet_vN.md` when the T64 Lead asks: current facts (from the
+   ledger), 3-5 open decisions, the relevant library excerpts, and bounded pre-registered questions with word caps. Must be
+   self-contained (one auditor, GLM Full, has no web); keep under ~6K tokens.
+4. **Experiment proposals** ranked by expected value per GPU-hour, each tied to a register entry it would confirm or retire.
+
+## Cadence (owner)
+Frequent audits early while research builds up (target: a packet every 1-2 days), tapering later to training checkpoints.
+Auditors: Sol 6.1 xhigh and GLM-5.3 Full (same packet, independent). The T64 Lead grades and reconciles.
+
+## Rules
+Ask the owner only via the T64 Lead (no direct questions). Pacific time. Never fabricate: if you cannot open a source, say
+so. Commit small and often; keep a cursor at `docs/research_notes/2026-10-18_research_lead_cursor.md`.
+First milestone (today): INDEX + notes for the 6 memory sources + register seeded, then report.

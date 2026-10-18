@@ -7,9 +7,10 @@ Status: OPEN, ANSWERED (with where), or IN PROGRESS (owner of the work).
 
 | # | Question (owner's words, condensed) | Status |
 |---|---|---|
+| Q16 | Qwen3.8-Next (largest) may have an Engram-like concept; include related concepts like Lngram | IN PROGRESS: added to Sol review + Research Lead priority list |
 | Q15 | How do we build experience with which models are best at each role (mechanical, research, senior ML, senior RSP, ...)? | IN PROGRESS: role scorecard below |
 | Q14 | How do we fully use cheap, persistent research agents (Luna) while preparing senior ML architecture audits by stronger models (Argon, Opus Extra, Sol xhigh, GLM Full, maybe Fable)? | IN PROGRESS: plan below |
-| Q13 | Should model research be a separate agent, or inline with the T64 Lead? | PROPOSED: separate Research Lead (below), owner to confirm |
+| Q13 | Should model research be a separate agent, or inline with the T64 Lead? | DONE 13:15: owner chose a Luna xhigh Research Lead (brief `2026-10-18_research_lead_brief_v1.md`) |
 | Q12 | Should we set a new long-running Tensor64 goal that represents these questions? | DONE: goal memory updated 2026-10-18 13:05; this doc |
 | Q11 | Question assumptions; be deep in SOTA research, incl. Engram-style releases from DeepSeek, Qwen, Z.ai; is this one of the first SLMs with engrams? | IN PROGRESS: Sol review `2026-10-18_memory_and_data_sota_review_sol_v1.md` (requested 12:50) |
 | Q10 | Do we need a much bigger training machine; what would cloud cost? | ANSWERED 12:55: not yet (owner chose); revisit when a run > ~2 days. H100 ~$3.99/GPU-h, B200 $6.69-7.99 (Oct 2026) |
@@ -55,3 +56,8 @@ architecture, senior RSP/N64 systems, console HIL, teacher/judge. Seeded with to
 - Luna xhigh, DDP build: tests pass on spot-check; GPU speed unmeasured.
 - Sonnet (Data Lead): survey + sizing sound so far; caught a sampler scale limit.
 - Haiku (earlier): fabricated a corpus audit (memory: require artifacts).
+
+## Owner decisions 13:10
+- Research Lead: Luna xhigh (long-running).
+- Auditors per packet: Sol 6.1 xhigh + GLM-5.3 Full.
+- Cadence: frequent early (packet every 1-2 days while research builds), then taper to training checkpoints with new research passes there.
