@@ -71,7 +71,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("parquet", type=Path); ap.add_argument("out", type=Path)
     ap.add_argument("--skip-sha", type=Path); ap.add_argument("--min-edu", type=int, default=0); ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--start-row", type=int, default=0); ap.add_argument("--end-row", type=int, default=0)
-    ap.add_argument("--tag", default=""); ap.add_argument("--only-persona", action="store_true")
+    ap.add_argument("--tag", default=""); ap.add_argument("--only-persona", action="store_true"); ap.add_argument("--only-edu", type=int, default=0)
     a = ap.parse_args()
     if a.skip_sha: SKIP = set(a.skip_sha.read_text().split())
     a.out.mkdir(parents=True, exist_ok=True)
@@ -87,6 +87,7 @@ def main():
                 i += 1
                 if i <= a.start_row: continue
                 if a.end_row and i > a.end_row: return
+                if a.only_edu and (r.get("edu_int_score") or 0) != a.only_edu: tot["not_selected_edu"] += 1; continue
                 if a.min_edu and (r.get("edu_int_score") or 0) < a.min_edu: tot["below_edu_threshold"] += 1; continue
                 yield i, r
     def chunks():
@@ -101,7 +102,7 @@ def main():
             for l in out: f.write(l + "\n")
             if tot["examined"] % 30000 < 300: print(stem, dict(tot), round(time.time() - t0), flush=True)
     dest.with_suffix(".tmp").replace(dest)
-    cj.write_text(json.dumps({"parquet": str(a.parquet), "min_edu": a.min_edu, "screen_variant": SCREEN_VARIANT, "only_persona": a.only_persona, "start_row": a.start_row, "end_row": a.end_row, "counts": dict(tot), "seconds": time.time() - t0}, indent=1, sort_keys=True))
+    cj.write_text(json.dumps({"parquet": str(a.parquet), "min_edu": a.min_edu, "only_edu": a.only_edu, "screen_variant": SCREEN_VARIANT, "only_persona": a.only_persona, "start_row": a.start_row, "end_row": a.end_row, "counts": dict(tot), "seconds": time.time() - t0}, indent=1, sort_keys=True))
 def _init(s, shard, op):
     global SKIP, SHARD, ONLY_PERSONA; SKIP = s; SHARD = shard; ONLY_PERSONA = op
 if __name__ == "__main__": main()
