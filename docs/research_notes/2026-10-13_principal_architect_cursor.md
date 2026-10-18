@@ -3,6 +3,12 @@
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
 ## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
+UPDATE 16:05: copy done 15:36; pause cleared 15:46; chain admitted 15:48: L255 train cuda:1, L254 evals cuda:0 (then L255
+evals, wave25 s2028). ifc1 graded: 16,958/20,000 pass IF checkers (verified/ in Tensor64-Private/working/if-constraints-v1/
+ifc1_artemis_v1, SHA256SUMS). Sonnet worker building SFT corpus data_sft_english_screened_ifc1_c96 + wave27 append (L97i e1,
+L97j e2 on L231; NOT appended yet; Lead reviews diff, then appends). ifc2 (remaining 40K, sha b7d93105) requested from WRX80
+Lead for the 3090 (~11.5 h). Owner chose: no WSL2/NCCL now. NEXT: review worker output -> append wave27 -> score L254/L255
+(val_rescore_v1) when evals land -> 19-20:00 Data Lead G1 receipt -> 10B WSD run.
 UPDATE 14:58: DDP smoke DONE (Luna; GPUs released 14:56). Single L254 recipe 187,246 tok/s median; native-Windows Gloo
 2-rank 33,608 aggregate (18%) -> REJECTED for production; 4090s stay 2 independent lanes. Static rendezvous needed (c10d
 standalone = access violation). Copy window OPEN (sent WRX80 Lead via SendMessage + herdr 14:57). NEXT: wait for WRX80
