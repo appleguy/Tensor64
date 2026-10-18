@@ -1,6 +1,6 @@
 # GLM Mac prompt queue v3 (2026-10-18, from ~16:30 PDT) - for the GLM-Mac Lead
 
-Owner direction (~09:45 selectors, relayed): prioritise the Flash-vs-Full comparison and useful work; T64 Lead directs more
+Owner direction (~09:15 selectors, relayed; first relayed as 09:45, corrected): prioritise the Flash-vs-Full comparison and useful work; T64 Lead directs more
 varied prompts; machine speed is incidental (no matched same-prompt-on-both-machines runs).
 
 Budgets for every item: 32K context, completion <= 12,288 tokens, final answer <= 3,500 tokens, effort high, partial output
