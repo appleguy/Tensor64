@@ -146,10 +146,10 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 
 ## A-021 — Tensor64 is the first small language model with lookup memory
 
-- **Current position:** Do not claim this. The parallel Sol review identifies small lookup-memory precedents; the primary-source scope is still being audited. The specific N64 cartridge-resident INT4 memory path may be distinctive, but that does not establish a first-model claim.
-- **Evidence:** The 2026-10-18 14:20 PDT ledger summary of the Sol memory/data review. Follow-up primary-source notes are queued for Over-Tokenized Transformers and product-key memory.
+- **Current position:** Do not claim this. Over-Tokenized Transformer reports modulo-hashed hierarchical n-gram input embeddings, and product-key memory predates Tensor64 as a learned-addressing design. These are different lookup mechanisms and scales, so novelty claims need a narrower, evidence-defined scope. The combination of a small looped model, INT4 memory, and a real N64 cartridge path remains a potentially distinctive system property, not a verified first claim.
+- **Evidence:** The 2026-10-18 Sol review and primary-source notes for [Over-Tokenized Transformer](/Volumes/NVM/t64-ml-research/library/notes/2025-over-tokenized-transformer.md), [Product Key Memory](/Volumes/NVM/t64-ml-research/library/notes/2019-product-key-memory.md), and [PKM for pretrained LMs](/Volumes/NVM/t64-ml-research/library/notes/2020-large-product-key-memory-plms.md). The former reports a 2.4M-parameter synthetic CFG case plus large hashed-input tables; the PKM papers study learned query/key retrieval.
 - **Status:** Challenged.
-- **Would change if:** A primary-source comparison defines a narrower claim and verifies that no earlier work meets it.
+- **Would change if:** A scoped primary-source comparison defines “small,” “lookup memory,” model scale, precision, and hardware requirements, then verifies that no earlier work meets that exact scope.
 
 ## A-022 — Falcon-H1-Tiny's short DPO gain predicts the Tensor64 DPO result
 
@@ -174,10 +174,10 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 
 ## A-025 — A high DCLM education-score cutoff is optimal for Tensor64
 
-- **Current position:** This is unproven. The owner has adopted a 10–20% policy-clean score-2 view against a high-score control to test style/domain diversity; the proposal has no outcome yet.
-- **Evidence:** The 2026-10-18 14:20 PDT ledger entry and Sol memory/data review. The score-2 comparison should preserve the same token budget, source-disjoint evaluation, and relevant domain accounting.
+- **Current position:** This is unproven. The owner has adopted a 10–20% policy-clean score-2 view against a high-score control to test style/domain diversity; the proposal has no outcome yet. The pinned DCLM-Edu card gives a reason to test the view, but its score-2 membership and `>3` versus `>=3` threshold wording is internally ambiguous, and its 360M gains are not uniform across tasks.
+- **Evidence:** The 2026-10-18 Sol review plus the [pinned DCLM-Edu card note](/Volumes/NVM/t64-ml-research/library/notes/2025-dclm-edu-card.md) and its preserved card/figures. The score-2 comparison should preserve the same token budget, source-disjoint evaluation, and relevant domain accounting; verify the pinned dataset schema before building views.
 - **Status:** Challenged as an established optimum; active experiment proposal.
-- **Would change if:** The matched view comparison shows that score-2 material consistently improves or harms held-out language quality and assistant usefulness.
+- **Would change if:** The pinned schema resolves threshold membership and a matched view comparison shows that score-2 material consistently improves or harms held-out language quality and assistant usefulness.
 
 ## Seed sources
 
@@ -188,3 +188,7 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 - [BabyLM second-challenge note](/Volumes/NVM/t64-ml-research/library/notes/2024-babylm-second-challenge.md).
 - [Falcon-H1-Tiny note](/Volumes/NVM/t64-ml-research/library/notes/2026-falcon-h1-tiny.md).
 - [Gemma 3 270M note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma3-270m.md).
+- [Over-Tokenized Transformer note](/Volumes/NVM/t64-ml-research/library/notes/2025-over-tokenized-transformer.md).
+- [Product Key Memory note](/Volumes/NVM/t64-ml-research/library/notes/2019-product-key-memory.md).
+- [PKM for pretrained LMs note](/Volumes/NVM/t64-ml-research/library/notes/2020-large-product-key-memory-plms.md).
+- [DCLM-Edu card note](/Volumes/NVM/t64-ml-research/library/notes/2025-dclm-edu-card.md).

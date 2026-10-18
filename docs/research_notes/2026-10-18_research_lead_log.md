@@ -45,3 +45,12 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Read the latest 14:20 PDT research entry in ULTRA_DECISION_LEDGER.md and integrated its lookup-memory experiments, DCLM score-2 comparison, and transfer cautions into the assumptions register. Added explicit limits for small-model DPO, memorization-window scaling, and Gemma 270M QAT claims.
 - Host clock reads 13:27 PDT while the latest supplied ledger entry is labeled 14:20 PDT; both timestamps are kept explicit.
 - Tensor64 main was clean and aligned at ee92da7 at the last check. No training, inference, or hardware work was performed.
+
+## 2026-10-18 13:31 PDT — hashed n-gram, product-key, and DCLM-Edu audit
+
+- Preserved the exact arXiv v2 Over-Tokenized Transformer paper, arXiv v2 PKM paper, and arXiv v1 PKM-for-pretrained-LMs paper, plus the DCLM-Edu card pinned to commit dbad8ad7 and its two referenced figures.
+- Wrote four focused notes; updated INDEX, RESEARCH_MAP, COVERAGE, UNANSWERED_QUESTIONS, and SOURCES.json. The corpus now has 34 hashed artifacts and 17 notes and is committed locally as 3f57c73 with no Git remote.
+- The Over-Tokenized Transformer work is a concrete modulo-hashed n-gram input precedent; PKM is learned hidden-state key/value routing. Neither proves a Tensor64/N64 result. The PKM pretrained-LM study reports low top-1 slot usage under plain insertion and better utilization with initialization plus residual memory.
+- The pinned DCLM-Edu card contradicts itself about score-2 inclusion and score-3 thresholding. Its figures show task-specific outcomes; the 1.7B mid-training gains are described as inconsistent. Updated A-021 and A-025 to retain these limits.
+- Tensor64 commit 8495af6 was pushed to origin/main before this update; current edits are decision-register/cursor/log only. No training, inference, GPU, or hardware work was performed.
+- Host clock reads 13:31 PDT; the latest provided ledger entry is labeled 14:20 PDT and is retained as its source timestamp.
