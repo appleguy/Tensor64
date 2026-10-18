@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-18 PDT
 
-**Status:** DDP implementation and Mac CPU correctness checks complete. WRX80 and its GPUs were not accessed; Windows Gloo throughput remains unmeasured and needs the Lead's allocated window.
+**Status:** DDP implementation and Mac CPU correctness checks complete. The WRX80 two-4090 smoke ran under the Lead's allocated window on 2026-10-18; measured results are below.
 
 ## Implementation
 
@@ -128,3 +128,16 @@ CPU verification on 2026-10-18: 20 focused sampler, view, locked-eval, boundary,
 ### Upstream format check
 
 NumPy's current I/O API directly supports memory-mapped `.npy` arrays with `numpy.load(mmap_mode="r", allow_pickle=False)`, matching the existing runtime dependency and fixed-width index access pattern ([NumPy `load`](https://numpy.org/doc/stable/reference/generated/numpy.load.html), [NumPy file I/O guide](https://numpy.org/doc/stable/user/how-to-io.html)). Apache Arrow also supports memory-mapped Arrow IPC files, but its Parquet documentation explains that compressed Parquet cannot be directly memory-mapped as an array ([Arrow memory maps](https://arrow.apache.org/docs/python/generated/pyarrow.MemoryMappedFile.html), [Arrow Parquet](https://arrow.apache.org/docs/python/parquet/parquet.html)). Decision: keep source parquet decoding in the data builder and use NPY for the compiled numeric index; adding a second runtime index dependency gives no useful benefit for this fixed-width sampler.
+
+## WRX80 smoke results (2026-10-18 PDT)
+
+The run used the read-only L254 recipe from `T:\z-scratch\t64q1\runs\longq_L254_ev3_2p8b_knowledge_int4_1p5x_20261013\run_meta.json`, deployed code at `c6a2523`, the queue Python environment (`E:\Tensor64\corpus-cache\tools\english_facts_venv\Scripts\python.exe`, PyTorch `2.3.1+cu121`, NumPy `1.26.4`), and the same L254 tokenizer, refined-v2 corpus, knowledge root, policy exclusion, model shape, data mix, seed, and optimizer settings. Persona evaluation was disabled as required. Both legs kept global batch at 131,072 tokens/step, warmup at 1,000 steps, and `qat_start_frac=1.0` so this short smoke stayed outside QAT in both legs. The single-GPU leg used 150 steps at batch 64; DDP used 50 steps at batch 32/rank, sequence length 256, accumulation 8, two ranks, Gloo, a 25 MiB bucket cap, gradient-as-bucket-view, and no compression. The successful DDP leg used stock `python -m torch.distributed.run` with its static rendezvous mode because the venv did not contain the advertised `torchrun.exe` and `--standalone` crashed in Windows c10d rendezvous before launching workers.
+
+| Run | Steps / tokens | Steady aggregate throughput | Device observations |
+|---|---:|---:|---|
+| Single `cuda:0` (`ddp_smoke_single_20261018_1449_l254`) | 150 / 19.66M | median **187,245.7** tok/s; p10 **163,840.0**; p90 **187,245.7** (11 steady intervals). Final logged cumulative rate: 169,472 tok/s. | `nvidia-smi` sample: 9,816 MiB, 93% utilization. Trainer-reported peak: 8.77 GiB. |
+| Two-GPU Gloo (`ddp_smoke_pair_static_20261018_1452_l254`) | 50 / 6.55M | aggregate median **33,608.2** tok/s; p10 **33,608.2**; p90 **34,492.6** (3 steady intervals). Final logged cumulative rate: 32,280 tok/s. | `nvidia-smi` samples: `cuda:0` 7,018 MiB and `cuda:1` 6,829 MiB; active utilization samples ranged 80–85% on `cuda:0` and 8–82% on `cuda:1`. Trainer-reported rank peak: 5.75 GiB. |
+
+Rates and percentiles come from `training_speed_audit.py` in `T:\z-scratch\t64q1\runs\ddp_smoke_pair_static_20261018_1452_l254\speed_audit.json`; checkpoint-ending intervals were excluded. The 3- and 11-interval sample sizes are short-run estimates. The two-GPU median is about **18%** of the matched one-GPU median, so native Windows Gloo is not a useful production-throughput path for this workload. WSL2+NCCL is a candidate for the WRX80 Lead to evaluate; no WSL install or host configuration change was made.
+
+The `--standalone` attempt exited with a Windows access violation in `c10d_rendezvous_backend` before worker startup. Static rendezvous started both Gloo ranks and made progress, with transient socket warnings for the `WRX80` host name. After the complete step-50 checkpoint, Ctrl+C stopped the run; the launcher reported an unsupported-signal `ValueError` during shutdown, but its worker PIDs exited and both allocated GPUs were verified idle at 14:56 PDT (`cuda:0` 0 MiB/0%, `cuda:1` 149 MiB/0%). No training or queue process remained, the 3090 was not queried or used, and all new run/audit output was under `T:\z-scratch\t64q1\runs\ddp_smoke_*`.
