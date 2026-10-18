@@ -2,7 +2,12 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
-## HANDOFF 2026-10-18 13:45 PDT (O-046; read this first, then the block below)
+## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
+UPDATE 14:40: L254 train DONE (21,360 steps); old 09:48 chain exited; both 4090s idle; GO smoke sent to luna-ddp (codex
+w2:pY) at 14:38, hard stop 15:00. NEXT: wait for Luna's smoke report (herdr prompt to w1:p5) -> grade it (single vs 2-GPU
+tok/s) -> step 1b copy window -> step 2. GLM needs no more GPU today. Upstream Vulkan engine is the WRX Flash default
+(graded d52496c); Full stays on the current engine.
+(13:45 block follows)
 Live state: L254 (2.8B knowledge, 1.5x rows, cosine) training on cuda:0 via the pre-fix 09:48 tick chain, ends ~14:35. Queue
 PAUSED (t64-lead) on purpose so that chain exits after L254. cuda:1 free (GLM released 13:40). 3090: Artemis ifc1 (20K
 constraint answers, ETA ~15:45) + z-voice slot 4. Background watcher bzga4zkl3 (this session) fires when both 4090s are idle.
