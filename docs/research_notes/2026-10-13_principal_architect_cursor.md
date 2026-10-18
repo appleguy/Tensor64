@@ -31,6 +31,10 @@ AskUserQuestion selector. Pacific time.
    and wave26 L254 (consider a WSD variant), verify seeds, and score with val_rescore_v1 (NOT receipt final_val). Queue L251 (Muon) when Luna A ships it.
    Mac GLM (from ~16:30): GLM-Mac Lead asks "launching Mac <Flash|Full> in ~10 min, which prompt?" per launch (owner rule);
    answer with doc path + commit reflecting the latest state. Current intent = queue v3 (480bb9c): Full P1, Flash P3, Full P4, Flash P5.
+   11:15 STRATEGY: data growth is TOP PRIORITY (owner). Agents: T64 Data Lead (claude w1:p2, Sonnet, brief 362f4db) -> >=5B unique
+   tokens, then the 10B WSD run (branch at 2.7B); Luna DDP (codex w2:pY) -> CPU tests, then I allocate a 15-min 2x4090 smoke window;
+   Sol review a807693 adopted (see ledger); GLM Full strategy run on Mac ~17:00 (answer Mon AM); later compare Opus 5.5.
+   cuda:0 -> GLM Vulkan A/B ~2 h after L254+evals (~15:00; pause lane 0 then). Lanes ["0","1"]; L255 (L254+WSD) next.
    OWNER PROGRESS PAGE (owner ask 10:20): Claude Doc "Tensor64 Progress" https://claude.ai/code/artifact/4ecf5e5d-aea9-438a-aa63-bb687d5a196d
    - update at milestones (not on a timer), plain names, no codenames; end each update with a steering selector in-session.
    Owner 10:15: cuda:1 must NOT be dedicated to z-voice; z = 1 of 4 Artemis slots. Asked WRX80 Lead to move z to the 3090 server
