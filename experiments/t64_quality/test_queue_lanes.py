@@ -294,3 +294,14 @@ class QueueLanesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_own_process_tree_excludes_own_lane_children():
+    from experiments.t64_quality.queue_english_facts_long_wrx80_v2 import own_process_tree
+    procs = [
+        {"ProcessId": 100, "ParentProcessId": 1},   # tick process
+        {"ProcessId": 101, "ParentProcessId": 100},  # venv launcher for lane-0 trainer
+        {"ProcessId": 102, "ParentProcessId": 101},  # real trainer
+        {"ProcessId": 200, "ParentProcessId": 1},    # unrelated heavy process
+    ]
+    assert own_process_tree(procs, 100) == {100, 101, 102}

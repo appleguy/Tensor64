@@ -200,6 +200,22 @@ def lock():
     return cm()
 
 
+def own_process_tree(procs: list, root: int) -> set:
+    """PIDs of `root` and all its descendants. With lanes, jobs this tick process launched on other lanes are its own
+    children (venv launcher -> python -> trainer), not competing GPU work, so admission must not count them."""
+    children = {}
+    for it in procs:
+        children.setdefault(int(it.get("ParentProcessId") or 0), []).append(int(it["ProcessId"]))
+    seen, stack = set(), [int(root)]
+    while stack:
+        pid = stack.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        stack.extend(children.get(pid, []))
+    return seen
+
+
 def admission(gpu: str = None, lane: str = None):
     if os.name != "nt":
         raise RuntimeError("Native Windows only")
@@ -216,11 +232,11 @@ def admission(gpu: str = None, lane: str = None):
         raise RuntimeError(f"Expected exactly one CUDA device for queue GPU {target_gpu}")
     gpu_free, gpu_used, util = [int(x) for x in data[0].split(",")]
     p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
-                        "Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"],
+                        "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress"],
                        text=True, capture_output=True, check=True, timeout=35)
     procs = json.loads(p.stdout) if p.stdout.strip() else []
     procs = [procs] if isinstance(procs, dict) else procs
-    own = {os.getpid(), os.getppid()}
+    own = own_process_tree(procs, os.getpid()) | {os.getppid()}
     active = []
     for it in procs:
         if int(it["ProcessId"]) in own:
