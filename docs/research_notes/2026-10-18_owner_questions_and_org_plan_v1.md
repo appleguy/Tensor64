@@ -7,6 +7,7 @@ Status: OPEN, ANSWERED (with where), or IN PROGRESS (owner of the work).
 
 | # | Question (owner's words, condensed) | Status |
 |---|---|---|
+| Q17 | Plan one much larger corpus and select subsets per run instead of rebuilding; store it on the 990 stripe; which sources/trade-offs? | DONE 13:25: 150B superset + views; F: stripe; persona allowed (revisit regularly); + conversational, reference/how-to, Gutenberg if not too old |
 | Q16 | Qwen3.8-Next (largest) may have an Engram-like concept; include related concepts like Lngram | IN PROGRESS: added to Sol review + Research Lead priority list |
 | Q15 | How do we build experience with which models are best at each role (mechanical, research, senior ML, senior RSP, ...)? | IN PROGRESS: role scorecard below |
 | Q14 | How do we fully use cheap, persistent research agents (Luna) while preparing senior ML architecture audits by stronger models (Argon, Opus Extra, Sol xhigh, GLM Full, maybe Fable)? | IN PROGRESS: plan below |
@@ -61,3 +62,7 @@ architecture, senior RSP/N64 systems, console HIL, teacher/judge. Seeded with to
 - Research Lead: Luna xhigh (long-running).
 - Auditors per packet: Sol 6.1 xhigh + GLM-5.3 Full.
 - Cadence: frequent early (packet every 1-2 days while research builds), then taper to training checkpoints with new research passes there.
+
+## Review regularly (owner)
+- Persona/roleplay text policy (allowed since 2026-10-18 13:25).
+- Source mix and quality thresholds of the superset views.
