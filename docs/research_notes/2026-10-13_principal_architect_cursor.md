@@ -31,6 +31,8 @@ AskUserQuestion selector. Pacific time.
    and wave26 L254 (consider a WSD variant), verify seeds, and score with val_rescore_v1 (NOT receipt final_val). Queue L251 (Muon) when Luna A ships it.
    Mac GLM (from ~16:30): GLM-Mac Lead asks "launching Mac <Flash|Full> in ~10 min, which prompt?" per launch (owner rule);
    answer with doc path + commit reflecting the latest state. Current intent = queue v3 (480bb9c): Full P1, Flash P3, Full P4, Flash P5.
+   13:05 OWNER QUESTIONS LOG (keep answering until all ANSWERED): docs/research_notes/2026-10-18_owner_questions_and_org_plan_v1.md
+   (Q2-Q15: data target, cloud, dual 4090, 4090 vs 3090, SOTA/Engram depth, research-agent org, senior audit cycle, role scorecard).
    11:05 QUEUE PAUSED ON PURPOSE (t64-lead) to drain the pre-fix 09:48 tick chain after L254 (~14:30). When L254 train is
    'succeeded' and no tick process from 09:48 remains: --clear-pause with lanes ["0","1"]. GLM Vulkan A/B is on cuda:1 until <=14:15
    (no cuda:0 slot needed at 15:00); confirm its release note before lane 1 admits.
