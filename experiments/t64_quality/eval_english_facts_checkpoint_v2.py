@@ -79,7 +79,7 @@ def validate_mode(args, checkpoint: Path) -> None:
         running = competing_trainers()
         # Multi-GPU WRX80 (2026-10-17): trainers on other GPUs are fine; gpu_status() reports only this eval's
         # pinned GPU, so refuse only when that GPU is itself occupied.
-        if running and used_mib >= 1024:
+        if running and used_mib >= 1024 and os.environ.get("T64_EVAL_ALLOW_SHARED_GPU") != "1":  # manual coordinator override
             raise RuntimeError("CUDA training in progress: " + repr(running))
         if shutil.disk_usage(args.outdir.parent).free < 5 * 1024**3:
             raise RuntimeError("Refusing output volume below 5 GiB reserve")
