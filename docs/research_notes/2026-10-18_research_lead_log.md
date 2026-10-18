@@ -17,3 +17,10 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Committed the local corpus as 1de9b33; the repository is clean and still has no remote.
 - Committed only the Tensor64 register, cursor/log, and pointer skill. Concurrent DDP/data work remains unstaged and untouched.
 - Both commits are local. No push or upload.
+
+## 2026-10-18 13:12 PDT — small-model recipe literature
+
+- Added pinned papers and notes for MobileLLM v2, MiniCPM v3, SmolLM2 v1, and TinyStories v2.
+- Expanded the local library to 16 hashed artifacts and 10 source notes; committed the new research unit locally as 73949a8.
+- Updated the assumptions register to distinguish the local WSD result from MiniCPM's 10% and SmolLM2's 20% CLAIMED decay settings, and to keep TinyStories' constrained story-domain results separate from open-domain ability.
+- Herdr rejected the first milestone report because the T64 Lead pane is blocked waiting for interactive input; retry after this progress checkpoint.

@@ -42,8 +42,8 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 ## A-006 — WSD with a 10% linear cooldown is a useful default
 
 - **Current position:** Adopt WSD and preserve stable pre-decay checkpoints for new arms.
-- **Evidence:** MEASURED fixed-set NLL 3.1499 for L249c versus 3.1766 for L240, with cooldown as the schedule change; see ledger lines 119 and 122. Sol's review also cites MiniCPM's CLAIMED small-model decay-branch results.
-- **Status:** Holds as a default, not a universal optimum.
+- **Evidence:** MEASURED fixed-set NLL 3.1499 for L249c versus 3.1766 for L240, with cooldown as the schedule change; see ledger lines 119 and 122. MiniCPM v3 reports a CLAIMED 10% decay for its 36M setup; SmolLM2 v1 uses CLAIMED 20% decay in its 135M/360M recipe. See the [MiniCPM note](/Volumes/NVM/t64-ml-research/library/notes/2024-minicpm-wsd.md) and [SmolLM2 note](/Volumes/NVM/t64-ml-research/library/notes/2025-smollm2.md).
+- **Status:** Holds as a Tensor64 default; Challenged as a universal optimum.
 - **Would change if:** A paired schedule replication or a different target endpoint materially reverses the gain.
 
 ## A-007 — Repeating the same factual examples is an effective way to increase factual capacity
@@ -122,6 +122,13 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 - **Evidence:** CLAIMED in two preserved model materials; source comparison is documented in the [Gemma PLE note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma-3n-ple.md).
 - **Status:** Challenged.
 - **Would change if:** A primary model configuration or an explanatory erratum reconciles the counts and defines which components each includes.
+
+## A-018 — TinyStories results establish open-domain factuality and assistant ability near 25M parameters
+
+- **Current position:** They do not. TinyStories evaluates a narrow synthetic story domain with a GPT-4 grader; its own paper reports that a 1M model fails tested factual prompts while larger models perform better on that constrained distribution.
+- **Evidence:** CLAIMED in TinyStories v2; see the [TinyStories note](/Volumes/NVM/t64-ml-research/library/notes/2023-tinystories.md).
+- **Status:** Challenged.
+- **Would change if:** A 25M Tensor64 model performs on frozen source-disjoint open-domain factual and assistant evaluations.
 
 ## Seed sources
 
