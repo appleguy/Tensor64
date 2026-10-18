@@ -32,7 +32,8 @@ AskUserQuestion selector. Pacific time.
    Mac GLM (from ~16:30): GLM-Mac Lead asks "launching Mac <Flash|Full> in ~10 min, which prompt?" per launch (owner rule);
    answer with doc path + commit reflecting the latest state. Current intent = queue v3 (480bb9c): Full P1, Flash P3, Full P4, Flash P5.
    11:05 QUEUE PAUSED ON PURPOSE (t64-lead) to drain the pre-fix 09:48 tick chain after L254 (~14:30). When L254 train is
-   'succeeded' and no tick process from 09:48 remains: --clear-pause (lanes: ["1"] if GLM takes cuda:0 at 15:00, else ["0","1"]).
+   'succeeded' and no tick process from 09:48 remains: --clear-pause with lanes ["0","1"]. GLM Vulkan A/B is on cuda:1 until <=14:15
+   (no cuda:0 slot needed at 15:00); confirm its release note before lane 1 admits.
    11:15 STRATEGY: data growth is TOP PRIORITY (owner). Agents: T64 Data Lead (claude w1:p2, Sonnet, brief 362f4db) -> >=5B unique
    tokens, then the 10B WSD run (branch at 2.7B); Luna DDP (codex w2:pY) -> CPU tests, then I allocate a 15-min 2x4090 smoke window;
    Sol review a807693 adopted (see ledger); GLM Full strategy run on Mac ~17:00 (answer Mon AM); later compare Opus 5.5.
