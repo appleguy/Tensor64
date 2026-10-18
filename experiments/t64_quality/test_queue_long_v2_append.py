@@ -346,3 +346,63 @@ class PauseSidecar(unittest.TestCase):
         q.set_pause("x", fut)
         self.assertEqual(q.clear_pause(), {"cleared": True})
         self.assertIsNone(q.pause_status())
+
+
+class Wave23SpecsAndEvalDiagnostics(unittest.TestCase):
+    def test_wave23_entries_validate_and_keep_requested_companions(self):
+        root = Path(__file__).parent
+        exposure = json.loads((root / "queue_long_v2_append_wave23_exposure.json").read_text())
+        diag = json.loads((root / "queue_long_v2_append_wave23_diagnostics.json").read_text())
+        base_ids = {row["id"] for row in q.initial_state()["jobs"]}
+        taken = set(base_ids)
+        for entry in exposure:
+            q.validate_append_entry(entry, taken)
+            taken.update((entry["id"], entry["id"] + "_eval"))
+        parents = [e for e in exposure if "arch" in e]
+        self.assertEqual([e["id"] for e in parents], ["L249a_fact_up3", "L249b_fact_token", "L249c_wsd10"])
+        self.assertEqual(sum("factual_eval" in e for e in exposure), 3)
+        self.assertEqual(sum("eval_variant" in e and e["eval_variant"]["decoding"] == "ifeval_lite" for e in exposure), 3)
+        self.assertEqual(sum("eval_variant" in e and e["eval_variant"]["decoding"] == "sampled" for e in exposure), 3)
+        self.assertEqual(parents[1]["blocked"], "blocked_no_free_vocab_id")
+        self.assertEqual(parents[0]["train"]["fact_exposure_mult"], 3.0)
+        self.assertEqual((parents[2]["train"]["lr_schedule"], parents[2]["train"]["wsd_cooldown_frac"]), ("wsd", 0.1))
+        diag_taken = base_ids | {"L98b_s3_c96_207_on_L231"}
+        for entry in diag:
+            q.validate_append_entry(entry, diag_taken)
+            diag_taken.update((entry["id"], entry["id"] + "_eval"))
+
+    def test_diagnostic_flags_route_to_unique_eval_outputs(self):
+        import tempfile
+        td = tempfile.TemporaryDirectory()
+        base = Path(td.name)
+        old = (q.RUNS, q.EVALS, q.PYTHON, q.TOKENIZER,
+               dict(q.VARIANT_EVAL), dict(q.FACTUAL_EVAL))
+        try:
+            q.RUNS, q.EVALS = base / "runs", base / "evals"
+            q.PYTHON, q.TOKENIZER = Path("python.exe"), base / "tokenizer.json"
+            cp_dir = q.run_dir("L98b_s3_c96_207_on_L231")
+            cp_dir.mkdir(parents=True)
+            (cp_dir / "final.pt").write_bytes(b"cpu queue test checkpoint")
+            q.FACTUAL_EVAL.update({
+                "L250d1_factual": {"of": "L98b_s3_c96_207_on_L231", "engram_mute": True},
+                "L250d2_factual": {"of": "L98b_s3_c96_207_on_L231", "head_fp16": True},
+            })
+            q.VARIANT_EVAL.update({
+                "L250d1_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "engram_mute": True},
+                "L250d2_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "head_fp16": True},
+            })
+            d1 = q.command({"id": "L250d1_ifeval", "run": "L250d1_ifeval", "kind": "eval"})
+            d2 = q.command({"id": "L250d2_ifeval", "run": "L250d2_ifeval", "kind": "eval"})
+            f1 = q.command({"id": "L250d1_factual", "run": "L250d1_factual", "kind": "eval"})
+            f2 = q.command({"id": "L250d2_factual", "run": "L250d2_factual", "kind": "eval"})
+            self.assertIn("--engram-mute", d1); self.assertNotIn("--head-fp16", d1)
+            self.assertIn("--head-fp16", d2); self.assertNotIn("--engram-mute", d2)
+            self.assertIn("--engram-mute", f1); self.assertNotIn("--head-fp16", f1)
+            self.assertIn("--head-fp16", f2); self.assertNotIn("--engram-mute", f2)
+            self.assertNotEqual(q.eval_dir("L250d1_ifeval"), q.eval_dir("L250d2_ifeval"))
+            self.assertNotEqual(q.eval_dir("L250d1_factual"), q.eval_dir("L250d2_factual"))
+        finally:
+            q.RUNS, q.EVALS, q.PYTHON, q.TOKENIZER = old[:4]
+            q.VARIANT_EVAL.clear(); q.VARIANT_EVAL.update(old[4])
+            q.FACTUAL_EVAL.clear(); q.FACTUAL_EVAL.update(old[5])
+            td.cleanup()

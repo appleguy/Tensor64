@@ -106,14 +106,16 @@ def eval_free(sc, ff, style, log):
             "ref_beats_borrowed_answer": wins / pairs, "chance": 0.5, "pairs": pairs}
 
 
-def load_model(checkpoint, device, loops=None):
+def load_model(checkpoint, device, loops=None, *, engram_mute=False, head_fp16=False):
     import torch
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
     apply_qat_bits(int(ck.get("qat_bits", 4)))
     del ck
     from experiments.t64_quality.eval_english_facts_checkpoint_v2 import strict_checkpoint_model
-    model, meta = strict_checkpoint_model(Path(checkpoint), device)
+    model, meta = strict_checkpoint_model(
+        Path(checkpoint), device, engram_mute=engram_mute, head_fp16=head_fp16,
+    )
     if loops is not None:
         from experiments.t64_quality.depth_override_v1 import set_depth
         meta["depth_override"] = str(set_depth(model, loops))
@@ -126,7 +128,12 @@ def main():
     ap.add_argument("--tokenizer", default=TOK_DEFAULT); ap.add_argument("--items", default=str(DATA / "items_v1.jsonl"))
     ap.add_argument("--freeform", default=str(DATA / "freeform_v1.jsonl")); ap.add_argument("--device", default="cpu")
     ap.add_argument("--threads", type=int, default=4); ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--loops", type=int, default=None, help="optional recurrence depth override"); ap.add_argument("--label", default="")
+    ap.add_argument("--loops", type=int, default=None, help="optional recurrence depth override")
+    ap.add_argument("--label", default="")
+    ap.add_argument("--engram-mute", action="store_true",
+                    help="bypass the checkpoint's Engram branch for this evaluation only")
+    ap.add_argument("--head-fp16", action="store_true",
+                    help="use an FP16 output-head copy while retaining fake-quant input embeddings")
     a = ap.parse_args()
     import torch
     torch.set_num_threads(a.threads)
@@ -137,7 +144,10 @@ def main():
     log = lambda m: print(m, flush=True)
     from experiments.t64_quality.eval_english_facts_checkpoint_v2 import locked_tokenizer
     tok = locked_tokenizer(Path(a.tokenizer))
-    model, meta = load_model(a.checkpoint, a.device, a.loops)
+    model, meta = load_model(
+        a.checkpoint, a.device, a.loops,
+        engram_mute=a.engram_mute, head_fp16=a.head_fp16,
+    )
     items = [json.loads(l) for l in open(a.items)]
     ff = [json.loads(l) for l in open(a.freeform)]
     if a.limit:
@@ -147,6 +157,8 @@ def main():
     res = {"schema": SCHEMA, "label": a.label, "checkpoint": str(a.checkpoint), "checkpoint_sha256": sha256(a.checkpoint),
            "items_sha256": sha256(a.items), "freeform_sha256": sha256(a.freeform), "model": {k: meta[k] for k in
            ("step", "sft_steps", "qat_enabled", "num_parameters", "checkpoint_class") if k in meta}, "mc": {}, "freeform": {}}
+    res["model"]["engram_muted"] = meta.get("engram_muted", False)
+    res["model"]["output_head_mode"] = meta.get("output_head_mode")
     res["model"]["arch"] = meta.get("architecture")
     per_item = {}
     for style in ("chat", "plain"):

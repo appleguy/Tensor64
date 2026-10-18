@@ -1,0 +1,36 @@
+[
+ {
+  "id": "L250d1_factual",
+  "factual_eval": {
+   "of": "L98b_s3_c96_207_on_L231",
+   "engram_mute": true
+  },
+  "description": "D1 Engram-muted factual likelihood eval of L98b_s3_c96_207_on_L231 final.pt; bypass Engram branch only."
+ },
+ {
+  "id": "L250d1_ifeval",
+  "eval_variant": {
+   "of": "L98b_s3_c96_207_on_L231",
+   "decoding": "ifeval_lite",
+   "engram_mute": true
+  },
+  "description": "D1 Engram-muted IFEval-lite-120 eval of L98b_s3_c96_207_on_L231 final.pt; bypass Engram branch only."
+ },
+ {
+  "id": "L250d2_factual",
+  "factual_eval": {
+   "of": "L98b_s3_c96_207_on_L231",
+   "head_fp16": true
+  },
+  "description": "D2 FP16 output-head factual likelihood eval of L98b_s3_c96_207_on_L231 final.pt; retain fake-INT4 input embedding and all other QAT paths."
+ },
+ {
+  "id": "L250d2_ifeval",
+  "eval_variant": {
+   "of": "L98b_s3_c96_207_on_L231",
+   "decoding": "ifeval_lite",
+   "head_fp16": true
+  },
+  "description": "D2 FP16 output-head IFEval-lite-120 eval of L98b_s3_c96_207_on_L231 final.pt; retain fake-INT4 input embedding and all other QAT paths."
+ }
+]

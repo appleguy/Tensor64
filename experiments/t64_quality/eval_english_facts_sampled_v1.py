@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sampled-decoding variant of the locked 48x128 English/facts evaluation (wrapper).
 
-The shared eval (eval_english_facts_checkpoint_v2.py) is NOT edited. Its decoding is SAMPLED, not greedy:
+The shared eval (eval_english_facts_checkpoint_v2.py) supplies fixture, tokenizer, checkpoint, and receipt machinery. Decoding is SAMPLED, not greedy:
 temperature 0.7, top-k 40, no top-p, no repetition penalty, per-prompt seed 1996+1000*i.
 This wrapper reuses the shared fixture/tokenizer/checkpoint/receipt machinery and swaps only the
 token-selection step: temperature 0.7, top-p 0.9, repetition penalty 1.1 (CTRL/HF style, applied to
@@ -88,6 +88,10 @@ def main() -> None:
     ap.add_argument("--sample-temperature", type=float, default=0.7)
     ap.add_argument("--top-p", type=float, default=0.9)
     ap.add_argument("--repetition-penalty", type=float, default=1.1)
+    ap.add_argument("--engram-mute", action="store_true",
+                    help="bypass the checkpoint's Engram branch for this evaluation only")
+    ap.add_argument("--head-fp16", action="store_true",
+                    help="use an FP16 output-head copy while retaining fake-quant input embeddings")
     a = ap.parse_args()
     # the shared validate_mode freezes temperature/top_k; pass its frozen values, then override generation
     a.temperature, a.top_k = 0.7, 40

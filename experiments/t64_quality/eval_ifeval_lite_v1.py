@@ -33,13 +33,19 @@ def main():
     ap.add_argument("--max-new-tokens", type=int, default=128)
     ap.add_argument("--seed", type=int, default=1996)
     ap.add_argument("--limit", type=int, default=120)
+    ap.add_argument("--engram-mute", action="store_true",
+                    help="bypass the checkpoint's Engram branch for this evaluation only")
+    ap.add_argument("--head-fp16", action="store_true",
+                    help="use an FP16 output-head copy while retaining fake-quant input embeddings")
     a = ap.parse_args()
     if ev.sha256(a.checkpoint) != a.checkpoint_sha256.lower():
         raise SystemExit("checkpoint SHA mismatch")
     tok = ev.locked_tokenizer(a.tokenizer)
     import torch
     dev = torch.device(a.device)
-    model, meta = ev.strict_checkpoint_model(a.checkpoint, dev)
+    model, meta = ev.strict_checkpoint_model(
+        a.checkpoint, dev, engram_mute=a.engram_mute, head_fp16=a.head_fp16,
+    )
     items = [json.loads(l) for l in FIXTURE.open()][:a.limit]
     a.outdir.mkdir(parents=False, exist_ok=False)
     recs, resp = [], []
@@ -59,7 +65,9 @@ def main():
                "checkpoint_path": str(a.checkpoint), "fixture_sha256": ev.sha256(FIXTURE), "tokenizer_sha256": ev.EXPECTED_TOK_SHA,
                "max_new_tokens": a.max_new_tokens, "seed": a.seed, "temperature": 0.7, "top_k": 40, "result": summ,
                "efficiency": {"median_tokens": statistics.median(toks), "clean_eos_rate": round(sum(r["stop_reason"] == "eos" for r in recs) / len(recs), 4)},
-               "model_meta": {k: meta.get(k) for k in ("step", "num_parameters", "checkpoint_class")},
+               "model_meta": {k: meta.get(k) for k in (
+                   "step", "num_parameters", "checkpoint_class", "engram_muted", "output_head_mode",
+               )},
                "elapsed_seconds": round(time.monotonic() - t0, 1), "created_utc": dt.datetime.now(dt.timezone.utc).isoformat()}
     (a.outdir / "receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(summ))

@@ -114,15 +114,30 @@ def eval_ckpt(jid: str) -> Path:
 
 def eval_dir(jid: str) -> Path:
     if jid in FACTUAL_EVAL:
-        cs = FACTUAL_EVAL[jid].get("checkpoint_step")
-        return EVALS / f"longq_{FACTUAL_EVAL[jid]['of']}_factual_likelihood_v1{'' if cs is None else f'_step{cs}'}_{DATE}"
+        spec = FACTUAL_EVAL[jid]
+        cs = spec.get("checkpoint_step")
+        step_suffix = "" if cs is None else f"_step{cs}"
+        diag_suffix = eval_diagnostic_suffix(spec)
+        return EVALS / f"longq_{spec['of']}_factual_likelihood_v1{step_suffix}{diag_suffix}_{DATE}"
     if jid in DEPTH_EVAL:
         return EVALS / f"longq_{DEPTH_EVAL[jid]['of']}_depth{DEPTH_EVAL[jid]['depth']}_48x128_{DATE}"
     if jid in VARIANT_EVAL:
-        if VARIANT_EVAL[jid]["decoding"] == "ifeval_lite":
-            return EVALS / f"longq_{VARIANT_EVAL[jid]['of']}_ifeval_lite_v1_{DATE}"
-        return EVALS / f"longq_{VARIANT_EVAL[jid]['of']}_48x128_{VARIANT_EVAL[jid]['decoding']}_{DATE}"
+        spec = VARIANT_EVAL[jid]
+        diag_suffix = eval_diagnostic_suffix(spec)
+        if spec["decoding"] == "ifeval_lite":
+            return EVALS / f"longq_{spec['of']}_ifeval_lite_v1{diag_suffix}_{DATE}"
+        return EVALS / f"longq_{spec['of']}_48x128_{spec['decoding']}{diag_suffix}_{DATE}"
     return EVALS / f"longq_{jid}_48x128_{DATE}"
+
+
+def eval_diagnostic_suffix(spec: dict) -> str:
+    """Stable output-directory suffix for non-default eval-only model variants."""
+    parts = []
+    if spec.get("engram_mute"):
+        parts.append("engram_muted")
+    if spec.get("head_fp16"):
+        parts.append("head_fp16")
+    return "" if not parts else "_" + "_".join(parts)
 
 
 def initial_state() -> dict:
@@ -314,9 +329,13 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         return
     if "eval_variant" in ent:  # extra eval of an appended/queued train job's final checkpoint with a decoding variant
         ev = ent["eval_variant"]
-        if (not isinstance(ev, dict) or set(ev) != {"of", "decoding"} or not isinstance(ev["of"], str)
+        if (not isinstance(ev, dict) or not {"of", "decoding"} <= set(ev)
+                or set(ev) - {"of", "decoding", "engram_mute", "head_fp16"} or not isinstance(ev["of"], str)
                 or ev["decoding"] not in ("sampled", "ifeval_lite")):
             raise ValueError("eval_variant must be {of: str, decoding: 'sampled' | 'ifeval_lite'}")
+        if (any(k in ev and not isinstance(ev[k], bool) for k in ("engram_mute", "head_fp16"))
+                or ev.get("engram_mute", False) and ev.get("head_fp16", False)):
+            raise ValueError("eval_variant diagnostic flags must be bool and may change only one eval variable")
         if ev["of"] not in taken:
             raise ValueError("eval_variant target train job unknown: " + ev["of"])
         if set(ent) - {"id", "eval_variant", "description"}:
@@ -325,9 +344,12 @@ def validate_append_entry(ent: dict, taken: set) -> None:
     if "factual_eval" in ent:  # likelihood-based factual eval (eval_factual_likelihood_v1.py) of a train/SFT job's final.pt
         fe = ent["factual_eval"]
         cs = fe.get("checkpoint_step") if isinstance(fe, dict) else None
-        if (not isinstance(fe, dict) or not set(fe) <= {"of", "checkpoint_step"} or "of" not in fe or not isinstance(fe["of"], str)
+        if (not isinstance(fe, dict) or not set(fe) <= {"of", "checkpoint_step", "engram_mute", "head_fp16"} or "of" not in fe or not isinstance(fe["of"], str)
                 or ("checkpoint_step" in fe and (not isinstance(cs, int) or isinstance(cs, bool) or cs < 1))):
             raise ValueError("factual_eval must be {of: str, [checkpoint_step: positive int]}")
+        if (any(k in fe and not isinstance(fe[k], bool) for k in ("engram_mute", "head_fp16"))
+                or fe.get("engram_mute", False) and fe.get("head_fp16", False)):
+            raise ValueError("factual_eval diagnostic flags must be bool and may change only one eval variable")
         if fe["of"] not in taken:
             raise ValueError("factual_eval target train job unknown: " + fe["of"])
         if set(ent) - {"id", "factual_eval", "description"}:
@@ -690,18 +712,36 @@ def command(row: dict) -> list:
     if not cp.is_file() or cp.is_symlink():
         raise RuntimeError("Missing final checkpoint " + str(cp))
     if jid in FACTUAL_EVAL:
-        return [*base, str(REPO / "experiments/t64_quality/eval_factual_likelihood_v1.py"),
-                "--checkpoint", str(cp), "--tokenizer", str(TOKENIZER), "--device", "cuda", "--label", FACTUAL_EVAL[jid]["of"] + ("" if "checkpoint_step" not in FACTUAL_EVAL[jid] else "_step%d" % FACTUAL_EVAL[jid]["checkpoint_step"]),
-                "--out", str(eval_dir(jid) / "factual_likelihood_v1.json")]
+        spec = FACTUAL_EVAL[jid]
+        cmd = [*base, str(REPO / "experiments/t64_quality/eval_factual_likelihood_v1.py"),
+               "--checkpoint", str(cp), "--tokenizer", str(TOKENIZER), "--device", "cuda", "--label", spec["of"] + ("" if "checkpoint_step" not in spec else "_step%d" % spec["checkpoint_step"]),
+               "--out", str(eval_dir(jid) / "factual_likelihood_v1.json")]
+        if spec.get("engram_mute"):
+            cmd.append("--engram-mute")
+        if spec.get("head_fp16"):
+            cmd.append("--head-fp16")
+        return cmd
     if jid in VARIANT_EVAL and VARIANT_EVAL[jid]["decoding"] == "ifeval_lite":
-        return [*base, str(REPO / "experiments/t64_quality/eval_ifeval_lite_v1.py"),
-                "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
-                "--outdir", str(eval_dir(jid)), "--device", "cuda", "--max-new-tokens", "128", "--seed", "1996"]
+        spec = VARIANT_EVAL[jid]
+        cmd = [*base, str(REPO / "experiments/t64_quality/eval_ifeval_lite_v1.py"),
+               "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
+               "--outdir", str(eval_dir(jid)), "--device", "cuda", "--max-new-tokens", "128", "--seed", "1996"]
+        if spec.get("engram_mute"):
+            cmd.append("--engram-mute")
+        if spec.get("head_fp16"):
+            cmd.append("--head-fp16")
+        return cmd
     if jid in VARIANT_EVAL:
-        return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_sampled_v1.py"),
-                "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
-                "--outdir", str(eval_dir(jid)), "--device", "cuda", "--limit", "48", "--max-new-tokens", "128",
-                "--sample-temperature", "0.7", "--top-p", "0.9", "--repetition-penalty", "1.1", "--seed", "1996"]
+        spec = VARIANT_EVAL[jid]
+        cmd = [*base, str(REPO / "experiments/t64_quality/eval_english_facts_sampled_v1.py"),
+               "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
+               "--outdir", str(eval_dir(jid)), "--device", "cuda", "--limit", "48", "--max-new-tokens", "128",
+               "--sample-temperature", "0.7", "--top-p", "0.9", "--repetition-penalty", "1.1", "--seed", "1996"]
+        if spec.get("engram_mute"):
+            cmd.append("--engram-mute")
+        if spec.get("head_fp16"):
+            cmd.append("--head-fp16")
+        return cmd
     if de:
         return [*base, str(REPO / "experiments/t64_quality/eval_english_facts_qat_bits_v1.py"),
                 "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),

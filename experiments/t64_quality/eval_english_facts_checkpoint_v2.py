@@ -99,7 +99,8 @@ def checkpoint_format(ck: dict) -> str:
     raise RuntimeError("Unknown checkpoint provenance; refuse to infer model family")
 
 
-def strict_checkpoint_model(checkpoint: Path, device):
+def strict_checkpoint_model(checkpoint: Path, device, *, engram_mute: bool = False,
+                            head_fp16: bool = False):
     import torch
     from experiments.t64_quality.t64cs_hybrid import build_model
     ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
@@ -111,14 +112,26 @@ def strict_checkpoint_model(checkpoint: Path, device):
         raise RuntimeError("Unexpected checkpoint architecture")
     model = build_model(config)
     model.load_state_dict(ck["model_state_dict"], strict=True)
-    model.enable_qat(bool(ck.get("qat_enabled", False)))
-    return model.to(device).eval(), {
+    qat_enabled = bool(ck.get("qat_enabled", False))
+    qat_bits = int(ck.get("qat_bits", 4))
+    model.enable_qat(qat_enabled)
+    model = model.to(device).eval()
+    if engram_mute:
+        if model.engram is None:
+            raise RuntimeError("--engram-mute requested for a checkpoint without an Engram branch")
+        model.engram_muted = True
+    if head_fp16:
+        model.set_eval_head_fp16(True)
+    return model, {
         "arch": "t64cs_hybrid", "checkpoint_class": classification,
         "step": ck.get("step"), "sft_steps": ck.get("steps"),
         "tokens_seen": ck.get("tokens_seen"),
         "supervised_tokens_seen": ck.get("supervised_tokens_seen"),
         "historical_base_checkpoint_sha256": ck.get("base_checkpoint_sha256"),
-        "qat_enabled": bool(ck.get("qat_enabled", False)),
+        "qat_enabled": qat_enabled,
+        "qat_bits": qat_bits,
+        "engram_muted": bool(engram_mute),
+        "output_head_mode": "fp16" if head_fp16 else (f"fake_int{qat_bits}" if qat_enabled else "checkpoint_precision"),
         "architecture": config,
         "num_parameters": sum(p.numel() for p in model.parameters()),
     }
@@ -173,7 +186,11 @@ def run(args) -> dict:
         torch.set_num_threads(min(8, os.cpu_count() or 8))
     device = torch.device(args.device)
     cp_hash_before = sha256(checkpoint)
-    model, metadata = strict_checkpoint_model(checkpoint, device)
+    model, metadata = strict_checkpoint_model(
+        checkpoint, device,
+        engram_mute=bool(getattr(args, "engram_mute", False)),
+        head_fp16=bool(getattr(args, "head_fp16", False)),
+    )
     args.outdir.mkdir(parents=False, exist_ok=False)
     path = args.outdir / "full_generations.jsonl"
     tally = []
@@ -237,6 +254,10 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=1996)
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--top-k", type=int, default=40)
+    parser.add_argument("--engram-mute", action="store_true",
+                        help="bypass the checkpoint's Engram branch for this evaluation only")
+    parser.add_argument("--head-fp16", action="store_true",
+                        help="use an FP16 output-head copy while retaining fake-quant input embeddings")
     args = parser.parse_args()
     print(json.dumps(run(args), indent=2), flush=True)
 

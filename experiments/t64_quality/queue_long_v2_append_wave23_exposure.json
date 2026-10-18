@@ -1,0 +1,212 @@
+[
+ {
+  "id": "L249a_fact_up3",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "fact_exposure_mult": 3.0
+  },
+  "description": "1B-token fact-exposure arm, single variable vs L246: fact_exposure_mult=3 on L246 mix general=0.78,simplewiki=0.06,facts=0.16; normalized target shares general=48.286%, simplewiki=3.714%, facts=48.000%, fixed token budget. Training estimate ~1.54 RTX 4090 GPU-hours at 180k tok/s; eval time excluded."
+ },
+ {
+  "id": "L249a_fact_up3_factual",
+  "factual_eval": {
+   "of": "L249a_fact_up3"
+  },
+  "description": "factual_likelihood_v1 eval of L249a_fact_up3 final.pt"
+ },
+ {
+  "id": "L249a_fact_up3_ifeval",
+  "eval_variant": {
+   "of": "L249a_fact_up3",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L249a_fact_up3 final.pt"
+ },
+ {
+  "id": "L249a_fact_up3_eval_sampled",
+  "eval_variant": {
+   "of": "L249a_fact_up3",
+   "decoding": "sampled"
+  },
+  "description": "locked sampled 48x128 eval of L249a_fact_up3 final.pt (T=0.7, top-p=0.9, repetition penalty=1.1)"
+ },
+ {
+  "id": "L249b_fact_token",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "Blocked placeholder for the one-variable <|fact|> arm vs L246. The frozen tokenizer has no free ID; item 3 requires stopping this arm until an authorized tokenizer/vocabulary path exists. Companion rows are present but depend on this blocked parent and cannot run. No GPU-hours until unblocked.",
+  "blocked": "blocked_no_free_vocab_id"
+ },
+ {
+  "id": "L249b_fact_token_factual",
+  "factual_eval": {
+   "of": "L249b_fact_token"
+  },
+  "description": "factual_likelihood_v1 eval of L249b_fact_token final.pt"
+ },
+ {
+  "id": "L249b_fact_token_ifeval",
+  "eval_variant": {
+   "of": "L249b_fact_token",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L249b_fact_token final.pt"
+ },
+ {
+  "id": "L249b_fact_token_eval_sampled",
+  "eval_variant": {
+   "of": "L249b_fact_token",
+   "decoding": "sampled"
+  },
+  "description": "locked sampled 48x128 eval of L249b_fact_token final.pt (T=0.7, top-p=0.9, repetition penalty=1.1)"
+ },
+ {
+  "id": "L249c_wsd10",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "1B-token WSD arm, single schedule variable vs L240 cosine control: 10% linear cooldown to the same final LR. Training estimate ~1.54 RTX 4090 GPU-hours at 180k tok/s; eval time excluded."
+ },
+ {
+  "id": "L249c_wsd10_factual",
+  "factual_eval": {
+   "of": "L249c_wsd10"
+  },
+  "description": "factual_likelihood_v1 eval of L249c_wsd10 final.pt"
+ },
+ {
+  "id": "L249c_wsd10_ifeval",
+  "eval_variant": {
+   "of": "L249c_wsd10",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L249c_wsd10 final.pt"
+ },
+ {
+  "id": "L249c_wsd10_eval_sampled",
+  "eval_variant": {
+   "of": "L249c_wsd10",
+   "decoding": "sampled"
+  },
+  "description": "locked sampled 48x128 eval of L249c_wsd10 final.pt (T=0.7, top-p=0.9, repetition penalty=1.1)"
+ }
+]

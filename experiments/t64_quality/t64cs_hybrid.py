@@ -349,6 +349,11 @@ class T64CSHybrid(nn.Module):
             self.head_a = nn.Parameter(torch.empty(cfg.d_model, cfg.head_rank))
             self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
         self.qat_enabled = False
+        # Evaluation-only ablations. These are plain attributes, not checkpoint
+        # parameters, so the saved model shape and the default forward stay fixed.
+        self.engram_muted = False
+        self.eval_head_fp16 = False
+        self._eval_head_fp16_weights = None
         self.active_loops = cfg.loops  # inference-time depth (elastic models may run fewer or equal loops)
         self.last_stats: Dict[str, float] = {}
         self._init_weights()
@@ -369,6 +374,22 @@ class T64CSHybrid(nn.Module):
 
     def enable_qat(self, enabled: bool = True) -> None:
         self.qat_enabled = enabled
+
+    def set_eval_head_fp16(self, enabled: bool = True) -> None:
+        """Use an FP16 output-head copy during eval while keeping QAT input embeddings."""
+        enabled = bool(enabled)
+        if enabled and self.training:
+            raise RuntimeError("FP16 output-head override is evaluation-only")
+        self.eval_head_fp16 = enabled
+        if not enabled:
+            self._eval_head_fp16_weights = None
+        elif self.cfg.head_rank is None:
+            self._eval_head_fp16_weights = (self.embedding.weight.detach().to(dtype=torch.float16),)
+        else:
+            self._eval_head_fp16_weights = (
+                self.head_a.detach().to(dtype=torch.float16),
+                self.head_b.detach().to(dtype=torch.float16),
+            )
 
     def _route(self, router: int, h: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         with no_autocast(h.device):
@@ -511,7 +532,7 @@ class T64CSHybrid(nn.Module):
                         ffn = ffn + routed.view(b, s, -1)
                         drops.append(dropped)
                     x = x + ffn
-                    if self.engram is not None and t == cfg.engram_after_step:
+                    if self.engram is not None and not self.engram_muted and t == cfg.engram_after_step:
                         x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
                     t += 1
             group_step_base += group_counts[g] * P
@@ -520,14 +541,27 @@ class T64CSHybrid(nn.Module):
         x = self.final_norm(x)
         h_final = x
         if cfg.head_rank is None:
-            logits = F.linear(x, emb_w)
+            if self.eval_head_fp16:
+                if self.training or self._eval_head_fp16_weights is None:
+                    raise RuntimeError("FP16 output-head override was not configured for eval")
+                (head_w,) = self._eval_head_fp16_weights
+                logits = F.linear(x.to(dtype=torch.float16), head_w).to(dtype=x.dtype)
+            else:
+                logits = F.linear(x, emb_w)
         else:
             # Tiles are taken in deployed (out, in) orientation: A^T is (r, d), B^T is (V, r).
             ha, hb = self.head_a, self.head_b
-            if qat:
-                ha = fake_quantize_tile_int4(ha.t()).t()
-                hb = fake_quantize_tile_int4(hb.t()).t()
-            logits = F.linear(F.linear(x, ha.t()), hb.t())
+            if self.eval_head_fp16:
+                if self.training or self._eval_head_fp16_weights is None:
+                    raise RuntimeError("FP16 output-head override was not configured for eval")
+                ha, hb = self._eval_head_fp16_weights
+                x = x.to(dtype=torch.float16)
+                logits = F.linear(F.linear(x, ha.t()), hb.t()).to(dtype=h_final.dtype)
+            else:
+                if qat:
+                    ha = fake_quantize_tile_int4(ha.t()).t()
+                    hb = fake_quantize_tile_int4(hb.t()).t()
+                logits = F.linear(F.linear(x, ha.t()), hb.t())
 
         self.last_stats = {"loops": float(loops), "effective_steps_executed": float(t)}
         if cfg.use_moe:
