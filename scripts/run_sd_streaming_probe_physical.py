@@ -563,14 +563,8 @@ def run_mode(mode: str, args) -> dict:
             guest_path.stat().st_size if guest_path.exists() else 0
         )
 
-    if acquired and receipt["run_status"] != "complete":
-        try:
-            receipt["recovery"] = reset_console(args.wait_lock)
-            if receipt["recovery"]["returncode"] != 0:
-                receipt["errors"].append("sc64_console_reset.py recovery failed.")
-        except Exception as exc:
-            receipt["recovery"] = {"error": f"{type(exc).__name__}: {exc}"}
-            receipt["errors"].append("sc64_console_reset.py recovery raised an error.")
+    # Do not invoke reset_console: leave guest in its terminal idle loop so
+    # the next ROM upload can warm-reboot via AUX without returning to the menu.
     receipt_path = run_dir / "receipt.json"
     receipt["artifacts"]["receipt"] = str(receipt_path.relative_to(ROOT))
     receipt_path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")

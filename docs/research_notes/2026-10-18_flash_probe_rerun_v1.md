@@ -1,24 +1,23 @@
-# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.1
+# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.2
 
-**Date:** 2026-10-18 (2026-10-17 22:35 PDT)  
+**Date:** 2026-10-18 (2026-10-17 22:52 PDT)  
 **Author:** Gemini Flash (Task Execution)  
-**Status:** Step 0 PASSED; Step 1 Investigated & Halted (Host runner checkpoint bug identified; console in bootloader menu with AUX silent)  
+**Status:** Step 0 PASSED; Step 1 Runner Patched; Halted on Menu State (AUX unserviced in firmware menu)  
 **Classification:** `MEASURED-PHYS`  
 **Shared Hardware Protocol:** `sc64_session` lock acquired with bounded queueing.  
 **Durable Receipts:**
 - Step 0 Sanity: `/Volumes/NVM/Tensor64-Private/working/physical-sc64/step0-sanity/receipt.json`
-- Step 1 P-A Rerun: `/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T052617.946391Z/receipt.json`
+- Step 1 P-A Initial Boot: `/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T052617.946391Z/receipt.json`
+- Step 1 P-A Post-Reset Attempt: `/Volumes/NVM/AI Coding Projects/Tensor64/benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T055048.083406Z/receipt.json`
 
 ---
 
 ## 1. Executive Summary
 
-Following the owner's physical power-cycle and reseating of the SummerCart64 cartridge and Expansion Pak:
-
 1. **Step 0 Console Sanity Check: PASSED (MEASURED-PHYS)**
-   - Upload of `sd_engram_probe.z64` (SHA-256 `348e2c9b...`) succeeded with zero upload warnings.
-   - 69 lines of live guest USB output captured across all four benchmark sections.
-   - Exactly reproduced the 2026-10-16 physical numbers to the microsecond:
+   - Following owner power-cycle and hardware reseating, `sd_engram_probe.z64` (SHA-256 `348e2c9b...`) booted cleanly with zero upload warnings.
+   - Emitted 69 lines of live guest USB output across all four benchmark sections.
+   - Reproduced 2026-10-16 physical numbers to the microsecond:
      - Uncontended 512 B random read: **793 µs p50** (798 µs mean).
      - Sequential 512 B read: **712 µs p50**.
      - 4 KiB random read: **1,492 µs p50**.
@@ -27,35 +26,32 @@ Following the owner's physical power-cycle and reseating of the SummerCart64 car
      - Token-step streamed-FFN overlap: verified across $H=8, 32, 37, 101$ over 1.51 MB and 3.02 MB slabs.
    - Guest AUX ping acknowledged: `SC64 AUX ping: acknowledged 0xff000000`.
 
-2. **Step 1: Probe P-A Rerun & Runner Bug Root-Causation**
-   - Probe P-A (`sd_streaming_probe_pa.z64`, SHA-256 `15263a73...`) was deployed.
-   - The probe **successfully booted** and began emitting telemetry over USB:
-     ```
-     [Debug]: Started
-     T64LIVE,RECOVERY_SCAN,head=5436344857303200,header=1,marker=52554e21,crash2=0,crash1=0,legacy_journal=0,live=1,kind=1,ack=0
-     T64LIVE,RECOVERY_WAIT,kind=1,window_ms=10000,aux_ready=1
-     Tensor64 recovery boot
-     Prior incomplete/crash SRAM detected (kind=1).
-     Holding evidence for host capture for 10 seconds.
-     SC64 AUX ready: 1
-     After the window Tensor64 will warm-relaunch automatically.
-     T64LIVE,RECOVERY_AUTO_REBOOT,kind=1
-     T64LIVE,RECOVERY_SCAN,head=5436344857303200,header=1,marker=52554e21,crash2=0,crash1=0,legacy_journal=0,live=1,kind=1,ack=1
-     T64BENCH,SAVE_DMA_COMPLETE,RUN,seq=1
-     ```
-   - **Root Cause of Truncated Run:** `scripts/run_sd_streaming_probe_physical.py` had a critical regex bug:
+2. **Runner Bug Fixes Applied to `scripts/run_sd_streaming_probe_physical.py`:**
+   - **Terminal Regex Bug:** Removed `RUN` from `TERMINAL_RE`:
      ```python
-     TERMINAL_RE = re.compile(r"^T64BENCH,SAVE_DMA_COMPLETE,(DONE|RUN|INCOMPLETE_TRUNCATED)(?:,.*)?$")
+     TERMINAL_RE = re.compile(r"^T64BENCH,SAVE_DMA_COMPLETE,(DONE|INCOMPLETE_TRUNCATED)(?:,.*)?$")
      ```
-     `RUN` was included as a terminal marker. The initial startup checkpoint emits `SAVE_DMA_COMPLETE,RUN,seq=1` to record that execution is in progress. The runner treated this as completion, terminated the debug stream, declared `run_status = "partial"`, and immediately invoked `reset_console()`, killing the probe 14 seconds into execution.
-   - **Console State:** `reset_console()` rebooted the console back to the SummerCart64 firmware menu. In menu mode, the N64 mainboard firmware does not run an AUX command listener, leaving AUX silent (`no matching N64 acknowledgement within 2.0s`).
-   - `TERMINAL_RE` in `scripts/run_sd_streaming_probe_physical.py` has been fixed to match only `DONE|INCOMPLETE_TRUNCATED`.
+     Previously, the startup checkpoint `SAVE_DMA_COMPLETE,RUN,seq=1` was mistaken for terminal completion, cutting off runs 14 seconds in.
+   - **End-of-Run Teardown Bug:** Removed the invocation of `reset_console()` from `run_mode()`. When a benchmark finishes and flushes telemetry, the guest remains in `t64_terminal_idle_loop()` polling AUX, allowing the next ROM upload to use warm AUX reboot without dropping to the SummerCart64 menu.
 
-3. **Current State:** Per user instructions ("*If AUX is still silent, stop and report, and don't retry again*"), execution is halted. The hardware is confirmed operational (both ROMs booted and emitted live telemetry), but launching from the menu requires either an N64 physical button reset / power-cycle or an operator-directed menu selection.
+3. **Step 1 Post-Reset Attempt & Menu State Halt:**
+   - The owner pressed the N64 physical reset button.
+   - On the SummerCart64, the console's physical reset button resets execution into the cartridge firmware menu (`SC64 identify: SCv2`).
+   - In the firmware menu, no N64 guest software is running to handle AUX registers.
+   - When `run_sd_streaming_probe_physical.py` deployed Probe P-A (`sd_streaming_probe_pa.z64`), the uploader logged:
+     ```
+     Warning: no response for [Halt] AUX message
+     Uploading ROM [sd_streaming_probe_pa.z64]... done
+     Save type set to [SRAM 256k]
+     Boot mode set to [Bootloader -> ROM]
+     Warning: no response for [Reboot] AUX message
+     ```
+   - Because the firmware menu ignores AUX Reboot messages, the N64 mainboard remained in the menu and never booted the uploaded ROM (`[Debug]: Started`, 0 guest lines emitted).
+   - Per explicit owner instruction ("*If the console ends up in the menu anyway, stop and report rather than retrying. Push the results*"), execution was halted immediately without retrying in a loop.
 
 ---
 
-## 2. Telemetry and Run Trace
+## 2. Telemetry Summary
 
 ### 2.1 Step 0 Telemetry (sd_engram_probe.z64)
 - **Log lines emitted:** 69 lines
@@ -78,7 +74,6 @@ Following the owner's physical power-cycle and reseating of the SummerCart64 car
   AUX ping stdout: SC64 AUX ping: acknowledged 0xff000000
   ```
 
-### 2.2 Step 1 Telemetry (sd_streaming_probe_pa.z64)
-- **Receipt:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T052617.946391Z/receipt.json`
-- **Output:** 14 lines received over USB debug before premature reset. Confirms that `sd_streaming_probe_pa.z64` boots and executes on physical hardware without exception.
-- **Fixed:** `scripts/run_sd_streaming_probe_physical.py` now waits for `T64BENCH,SAVE_DMA_COMPLETE,(DONE|INCOMPLETE_TRUNCATED)`.
+### 2.2 Step 1 P-A Artifacts
+- **Initial Boot Run:** `20261018T052617.946391Z` — 14 guest lines captured, validating that `sd_streaming_probe_pa.z64` boots and executes cleanly on hardware.
+- **Post-Reset Run:** `20261018T055048.083406Z` — 17 bytes captured (`[Debug]: Started`); console in SC64 firmware menu where AUX is unserviced.
