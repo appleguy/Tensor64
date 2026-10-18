@@ -6,8 +6,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 UPDATE 16:05: copy done 15:36; pause cleared 15:46; chain admitted 15:48: L255 train cuda:1, L254 evals cuda:0 (then L255
 evals, wave25 s2028). ifc1 graded: 16,958/20,000 pass IF checkers (verified/ in Tensor64-Private/working/if-constraints-v1/
 ifc1_artemis_v1, SHA256SUMS). Sonnet worker building SFT corpus data_sft_english_screened_ifc1_c96 + wave27 append (L97i e1,
-L97j e2 on L231; NOT appended yet; Lead reviews diff, then appends). ifc2 (remaining 40K, sha b7d93105) requested from WRX80
-Lead for the 3090 (~11.5 h). Owner chose: no WSL2/NCCL now. NEXT: review worker output -> append wave27 -> score L254/L255
+L97j e2 on L231; NOT appended yet; Lead reviews diff, then appends). ifc2 (remaining 40K, sha b7d93105) RUNNING on the 3090 since
+15:54 (WRX80 Lead; ETA 04:00-04:30 10-19; receipt to T:\z-scratch\teacher_batches\ifc2-artemis-v1). Owner chose: no WSL2/NCCL now. NEXT: review worker output -> append wave27 -> score L254/L255
 (val_rescore_v1) when evals land -> 19-20:00 Data Lead G1 receipt -> 10B WSD run.
 UPDATE 14:58: DDP smoke DONE (Luna; GPUs released 14:56). Single L254 recipe 187,246 tok/s median; native-Windows Gloo
 2-rank 33,608 aggregate (18%) -> REJECTED for production; 4090s stay 2 independent lanes. Static rendezvous needed (c10d
