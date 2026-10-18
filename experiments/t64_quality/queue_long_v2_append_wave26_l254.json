@@ -1,0 +1,73 @@
+[
+ {
+  "id": "L254_ev3_2p8b_knowledge_int4_1p5x",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 4,
+  "train": {
+   "steps": 21360,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac"
+  },
+  "description": "GLM Flash P1 (bca62a9) confirmatory: L247 (2.8B knowledge mix) with L241's 1.5x INT4 rows; compare vs L247 val_nll_general 3.1612 (switch if <= 3.151 and free-form >= .625)"
+ },
+ {
+  "id": "L254_ev3_2p8b_knowledge_int4_1p5x_factual_s10680",
+  "factual_eval": {
+   "of": "L254_ev3_2p8b_knowledge_int4_1p5x",
+   "checkpoint_step": 10680
+  },
+  "description": "factual_likelihood_v1 eval of L247 ckpt_step_10680.pt"
+ },
+ {
+  "id": "L254_ev3_2p8b_knowledge_int4_1p5x_factual",
+  "factual_eval": {
+   "of": "L254_ev3_2p8b_knowledge_int4_1p5x"
+  },
+  "description": "factual_likelihood_v1 eval of L247 final.pt (step 21360 = 2.80B tokens, directly matched to L231_lead_3p5b_refined_v3_factual_s21360)"
+ },
+ {
+  "id": "L254_ev3_2p8b_knowledge_int4_1p5x_ifeval",
+  "eval_variant": {
+   "of": "L254_ev3_2p8b_knowledge_int4_1p5x",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 eval of L247 final.pt"
+ }
+]
