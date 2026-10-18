@@ -68,8 +68,9 @@ class DocumentMaskedSamplerV2:
   weight=np.array([mix[k] for k in self.names],dtype=np.float64)
   self.probs=weight/weight.sum()
 
- def batch(self,batch_size:int,device:torch.device):
+ def batch(self,batch_size:int,device:torch.device,rank:int=0,world_size:int=1):
   if batch_size<1:raise ValueError("invalid batch size")
+  if world_size<1 or not 0<=rank<world_size:raise ValueError("invalid distributed sampler rank/world size")
   L=self.seq_len+1
   tokens=np.full((batch_size,L),self.eos,dtype=np.int64)
   left=np.full((batch_size,self.left_ctx_len),self.vocab,dtype=np.int64)
@@ -82,7 +83,12 @@ class DocumentMaskedSamplerV2:
    spans=self.docs[family]
    found=False
    for attempt in range(64):
-    draw=int(self.rng.integers(0,self.total_starts[family]))
+    if world_size==1:
+     draw=int(self.rng.integers(0,self.total_starts[family]))
+    else:
+     n_rank_starts=max(0,(self.total_starts[family]+world_size-1-rank)//world_size)
+     if not n_rank_starts:raise RuntimeError("family has no eligible sample starts for this DDP rank: "+family)
+     draw=rank+world_size*int(self.rng.integers(0,n_rank_starts))
     index=int(np.searchsorted(self.cumulative_starts[family],draw,side="right"))
     lo,hi=spans[index]
     previous=int(self.cumulative_starts[family][index-1]) if index else 0

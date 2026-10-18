@@ -56,8 +56,8 @@ class V2TrainerSamplerAdapter:
   else:
    self.train=DocumentMaskedSamplerV2(root,"train",seq_len,enabled,eos_id,vocab_size,seed,**lkw)
   self.val={k:True for k in enabled}
- def batch(self,batch_size:int,device:torch.device):
-  x,y,left,_=self.train.batch(batch_size,device)
+ def batch(self,batch_size:int,device:torch.device,rank:int=0,world_size:int=1):
+  x,y,left,_=self.train.batch(batch_size,device,rank=rank,world_size=world_size)
   return x,y,left
  def state(self):
   return self.train.rng.bit_generator.state

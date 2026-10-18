@@ -37,9 +37,12 @@ def load_records(path: Path):
 def summarize(records, metadata):
     args=metadata.get("args",{})
     cfg=metadata.get("arch_config",{})
+    distributed=metadata.get("distributed",{})
+    world_size=int(distributed.get("world_size",1))
+    if world_size<1: raise ValueError("invalid distributed world size in training metadata")
     steps=int(args["steps"]); qat_step=int(float(args.get("qat_start_frac",0.75))*steps)
     b=int(args["batch_size"]); seq=int(args["seq_len"]); accum=int(args.get("grad_accum",1))
-    sample_step=b*seq*accum
+    sample_step=b*seq*accum*world_size
     if any(now["tokens_seen"]-last["tokens_seen"] != (now["step"]-last["step"])*sample_step
            for last,now in zip(records,records[1:])):
         raise ValueError("token accounting differs from batch*seq*gradient accum")
@@ -75,7 +78,8 @@ def summarize(records, metadata):
     return {"schema":"t64-cross-host-training-speed-audit-v1",
             "model_config":{k:cfg.get(k) for k in ("d_model","n_physical_layers","loops","use_moe","use_engram",
                          "shared_ffn_hidden","num_experts","top_k","kv_share_loops","route_mode")},
-            "batch_size":b,"seq_len":seq,"grad_accum":accum,"qat_start_step":qat_step,
+            "batch_size":b,"seq_len":seq,"grad_accum":accum,"world_size":world_size,
+            "global_batch_tokens_per_step":sample_step,"qat_start_step":qat_step,
             "first_step":records[0]["step"],"last_step":records[-1]["step"],
             "completed":records[-1]["step"]>=steps,
             "last_cumulative_tps":records[-1].get("tok_s"),

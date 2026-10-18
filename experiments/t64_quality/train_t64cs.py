@@ -15,6 +15,7 @@ INT4 tile QAT for the final fraction of steps, and mandatory persistence:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import math
@@ -52,6 +53,98 @@ SOURCES = {
     "instruct": ("train_instruct.bin", "val_instruct.bin"),
 }
 LEFT = 2  # engram n-gram history
+DDP_SAMPLER_SCHEMA = "rank-residue-step-seeded-v1"
+
+
+def init_distributed(args):
+    """Initialize the torchrun process group only when WORLD_SIZE > 1."""
+    world_size = int(os.environ.get("WORLD_SIZE", "1"))
+    rank = int(os.environ.get("RANK", "0"))
+    local_rank = int(os.environ.get("LOCAL_RANK", "0"))
+    if world_size < 1 or not 0 <= rank < world_size:
+        raise RuntimeError("invalid torchrun rank/world-size environment")
+    requested = torch.device(args.device)
+    if world_size == 1:
+        return {
+            "enabled": False, "rank": 0, "local_rank": 0, "world_size": 1,
+            "backend": None, "device": requested,
+        }
+    if not torch.distributed.is_available():
+        raise RuntimeError("torch.distributed is unavailable in this PyTorch build")
+
+    device = requested
+    if requested.type == "cuda":
+        if local_rank >= torch.cuda.device_count():
+            raise RuntimeError(f"LOCAL_RANK={local_rank} has no visible CUDA device")
+        torch.cuda.set_device(local_rank)
+        device = torch.device("cuda", local_rank)
+
+    backend = args.ddp_backend
+    if backend == "auto":
+        if os.name == "nt":
+            backend = "gloo"
+        elif device.type == "cuda" and torch.distributed.is_nccl_available():
+            backend = "nccl"
+        else:
+            backend = "gloo"
+    if os.name == "nt" and backend != "gloo":
+        raise RuntimeError("native Windows PyTorch DDP requires --ddp-backend gloo (NCCL is unavailable)")
+    if backend == "nccl" and not torch.distributed.is_nccl_available():
+        raise RuntimeError("NCCL was requested but is unavailable in this PyTorch build")
+    if backend == "gloo" and not torch.distributed.is_gloo_available():
+        raise RuntimeError("Gloo was requested but is unavailable in this PyTorch build")
+    if args.ddp_grad_compression == "bf16" and backend != "nccl":
+        raise RuntimeError("PyTorch 2.9 documents bf16_compress_hook as experimental and NCCL-dependent; "
+                           "use it only with NCCL after validating numerical parity")
+    torch.distributed.init_process_group(backend=backend, init_method="env://")
+    return {
+        "enabled": True, "rank": rank, "local_rank": local_rank,
+        "world_size": world_size, "backend": backend, "device": device,
+    }
+
+
+def ddp_checkpoint_contract(args, world_size: int, mix: Dict[str, float],
+                            tokenizer_path: Path, arch_config: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "world_size": world_size,
+        "global_batch_tokens": args.global_batch_tokens,
+        "local_batch_size": args.batch_size,
+        "seq_len": args.seq_len,
+        "grad_accum": args.grad_accum,
+        "seed": args.seed,
+        "sampler_schema": DDP_SAMPLER_SCHEMA,
+        "grad_compression": args.ddp_grad_compression,
+        "steps": args.steps,
+        "warmup": args.warmup,
+        "lr": args.lr,
+        "min_lr_frac": args.min_lr_frac,
+        "lr_schedule": args.lr_schedule,
+        "wsd_cooldown_frac": args.wsd_cooldown_frac,
+        "qat_start_frac": args.qat_start_frac,
+        "qat_bits": args.qat_bits,
+        "weight_decay": args.weight_decay,
+        "engram_lr_mult": args.engram_lr_mult,
+        "aux_coef": args.aux_coef,
+        "mix": mix,
+        "data_dir": str(args.data_dir),
+        "v2_corpus_root": str(args.v2_corpus_root) if args.v2_corpus_root is not None else None,
+        "extra_corpus_roots": [str(p) for p in (args.extra_corpus_root or [])],
+        "tokenizer": str(tokenizer_path),
+        "policy_exclusion_sha256": args.policy_exclusion_sha256,
+        "arch_config": arch_config,
+    }
+
+
+def seed_ddp_step(args, sampler, rank: int, step: int, micro: int, device: torch.device) -> None:
+    """Make each rank/microbatch reproducible and reconstructible from step alone."""
+    seed = (args.seed + rank * 1_000_003 + step * 97 + micro) % (2**63 - 1)
+    random.seed(seed)
+    torch.manual_seed(seed)
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(seed)
+    sampler_seed = args.seed % (2**32)
+    sampler_rng = np.random.default_rng(np.random.SeedSequence([sampler_seed, rank, step, micro]))
+    sampler.set_state(sampler_rng.bit_generator.state)
 
 
 class _LightTokenizer:
@@ -117,7 +210,9 @@ class MixtureSampler:
     def set_state(self, st: Dict[str, Any]) -> None:
         self.rng.bit_generator.state = st
 
-    def batch(self, batch_size: int, device: torch.device):
+    def batch(self, batch_size: int, device: torch.device, rank: int = 0, world_size: int = 1):
+        if not 0 <= rank < world_size:
+            raise ValueError("invalid distributed sampler rank/world size")
         L = self.seq_len + 1 + LEFT
         src = self.rng.choice(len(self.names), size=batch_size, p=self.probs)
         rows = []
@@ -125,10 +220,24 @@ class MixtureSampler:
             name = self.names[si]
             mm = self.train[name]
             if name == "persona":
-                o = int(self.rng.choice(self.persona_starts)) - LEFT
-                o = max(0, o)
+                if world_size == 1:
+                    o = int(self.rng.choice(self.persona_starts)) - LEFT
+                    o = max(0, o)
+                else:
+                    offsets = np.unique(np.maximum(self.persona_starts - LEFT, 0))
+                    offsets = offsets[offsets % world_size == rank]
+                    if not len(offsets):
+                        raise RuntimeError("persona corpus has no sample starts for this DDP rank")
+                    o = int(self.rng.choice(offsets))
             else:
-                o = int(self.rng.integers(0, len(mm) - L))
+                if world_size == 1:
+                    o = int(self.rng.integers(0, len(mm) - L))
+                else:
+                    n_starts = len(mm) - L
+                    n_rank_starts = max(0, (n_starts + world_size - 1 - rank) // world_size)
+                    if not n_rank_starts:
+                        raise RuntimeError(f"{name} corpus has no sample starts for this DDP rank")
+                    o = rank + world_size * int(self.rng.integers(0, n_rank_starts))
             rows.append(np.asarray(mm[o : o + L], dtype=np.int64))
         array = np.stack(rows)
         if self.vocab_size is not None and int(array.max()) >= self.vocab_size:
@@ -271,6 +380,18 @@ def main() -> None:
     ap.add_argument("--persona-max-new-tokens", type=int, default=96, help="Bound generation length for smoke canaries; default preserves historic eval protocol")
     ap.add_argument("--seed", type=int, default=1996)
     ap.add_argument("--device", type=str, default="cuda")
+    ap.add_argument("--global-batch-tokens", type=int, default=131072,
+                    help="Required global positions per optimizer step for torchrun/DDP; ignored by the single-process path")
+    ap.add_argument("--ddp-backend", choices=("auto", "gloo", "nccl"), default="auto",
+                    help="auto selects Gloo on Windows and NCCL for CUDA elsewhere when available")
+    ap.add_argument("--ddp-bucket-cap-mb", type=float, default=25.0,
+                    help="DDP gradient bucket cap in MiB; PyTorch default is 25 MiB")
+    ap.add_argument("--ddp-grad-compression", choices=("none", "bf16"), default="none",
+                    help="Optional experimental PyTorch BF16 communication hook")
+    ap.add_argument("--ddp-no-gradient-as-bucket-view", action="store_true",
+                    help="Disable DDP gradient_as_bucket_view (enabled by default in multi-process runs)")
+    ap.add_argument("--ddp-find-unused-parameters", action="store_true",
+                    help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
     ap.add_argument("--no-resume", action="store_true")
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
@@ -296,16 +417,38 @@ def main() -> None:
     if not math.isfinite(args.fact_exposure_mult) or args.fact_exposure_mult <= 0:
         ap.error("--fact-exposure-mult must be finite and positive")
 
-    device = torch.device(args.device)
+    requested_world_size = int(os.environ.get("WORLD_SIZE", "1"))
+    if requested_world_size > 1:
+        if args.global_batch_tokens < 1:
+            ap.error("--global-batch-tokens must be positive for DDP")
+        if not math.isfinite(args.ddp_bucket_cap_mb) or args.ddp_bucket_cap_mb <= 0:
+            ap.error("--ddp-bucket-cap-mb must be finite and positive")
+        actual_global_batch = args.batch_size * args.seq_len * args.grad_accum * requested_world_size
+        if actual_global_batch != args.global_batch_tokens:
+            ap.error(f"DDP global batch is {actual_global_batch:,} positions/step, expected "
+                     f"--global-batch-tokens {args.global_batch_tokens:,}; adjust local batch/sequence/accumulation")
+    dist_ctx = init_distributed(args)
+    is_distributed = dist_ctx["enabled"]
+    rank, world_size = dist_ctx["rank"], dist_ctx["world_size"]
+    is_main = rank == 0
+    device = dist_ctx["device"]
     if args.v2_corpus_root is not None:
         if os.name != "nt" or device.type != "cuda" or not torch.cuda.is_available():
             ap.error("v2 source training is restricted to native Windows CUDA")
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     save = args.save_dir
+    if is_main:
+        save.mkdir(parents=True, exist_ok=True)
+    if is_distributed:
+        torch.distributed.barrier()
+    elif not save.exists():
+        save.mkdir(parents=True, exist_ok=True)
     tokenizer_path = Path(args.tokenizer or str(args.data_dir / "tokenizer"))
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
+    if is_distributed and mix.get("persona", 0) > 0:
+        ap.error("new DDP training must use persona=0 under the current owner training-data policy")
     fact_exposure_profile = None
     if args.fact_exposure_mult != 1.0:
         if args.v2_corpus_root is None:
@@ -314,7 +457,8 @@ def main() -> None:
             mix, fact_exposure_profile = apply_fact_exposure_multiplier(mix, args.fact_exposure_mult)
         except ValueError as exc:
             ap.error(str(exc))
-        print("[*] fact exposure shares: " + json.dumps(fact_exposure_profile, sort_keys=True), flush=True)
+        if is_main:
+            print("[*] fact exposure shares: " + json.dumps(fact_exposure_profile, sort_keys=True), flush=True)
     extra = {}
     if args.extra_corpus_root and args.v2_corpus_root is None:
         ap.error("--extra-corpus-root requires --v2-corpus-root")
@@ -348,10 +492,11 @@ def main() -> None:
         for family, weight in mix.items():
             if weight <= 0:continue
             capacity = (extra[family][1] if family in extra else corpus)["token_counts"].get(f"{family}:train", 0)
-            exposure = (args.steps * args.batch_size * args.seq_len * args.grad_accum * weight / total_weight)
+            exposure = (args.steps * args.batch_size * args.seq_len * args.grad_accum * world_size * weight / total_weight)
             limit = fam_cap.get(family, 5.0 if family == "dialogue" else args.max_exposure)
-            print(f"[*] v2 family {family}: weight {weight / total_weight:.3f}, ~{exposure / max(1, capacity):.2f} epochs "
-                  f"of {capacity:,} train tokens (cap {limit})", flush=True)
+            if is_main:
+                print(f"[*] v2 family {family}: weight {weight / total_weight:.3f}, ~{exposure / max(1, capacity):.2f} epochs "
+                      f"of {capacity:,} train tokens (cap {limit})", flush=True)
             if not capacity or exposure > limit * capacity:
                 ap.error(f"v2 {family} capacity {capacity:,} tokens would be exposed ~{exposure/max(1,capacity):.1f}x; choose fewer steps or a larger corpus")
         contract = {"v2_compiled_sha256": receipt_sha, "mix": mix, "seq_len": args.seq_len,
@@ -367,22 +512,28 @@ def main() -> None:
             contract["policy_exclusion_list_sha256"] = args.policy_exclusion_sha256
         if extra:  # only present when extra roots are used, so default contracts (and resumes) are unchanged
             contract["extra_corpus_receipts"] = {f: extra[f][2] for f in sorted(extra)}
-        save.mkdir(parents=True, exist_ok=True)
         receipt = save / "v2_training_contract.json"
         if receipt.exists():
             if json.loads(receipt.read_text()) != contract:
                 raise ValueError("v2 data or schedule changed during checkpoint resume")
         elif any(save.iterdir()):
             raise FileExistsError("refusing v2 training in a nonempty unpinned save directory")
-        else:
+        elif is_main:
             receipt.write_text(json.dumps(contract, indent=2, sort_keys=True) + "\n")
-    else:
-        save.mkdir(parents=True, exist_ok=True)
+        if is_distributed:
+            torch.distributed.barrier()
+        if not receipt.exists() or json.loads(receipt.read_text()) != contract:
+            raise ValueError("rank-zero v2 training contract write did not complete")
 
     persona_bin = save / "train_persona.bin"
     if mix.get("persona", 0) > 0 and not persona_bin.exists():
-        n = build_persona_bin(persona_bin, tokenizer, args.persona_pairs)
-        print(f"[*] Built persona corpus {persona_bin} ({n:,} tokens)")
+        if is_main:
+            n = build_persona_bin(persona_bin, tokenizer, args.persona_pairs)
+            print(f"[*] Built persona corpus {persona_bin} ({n:,} tokens)")
+        if is_distributed:
+            torch.distributed.barrier()
+        if not persona_bin.exists():
+            raise RuntimeError("rank-zero persona corpus build did not complete")
 
     from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
     apply_qat_bits(args.qat_bits)
@@ -390,6 +541,25 @@ def main() -> None:
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
+    ddp_model = None
+    ddp_find_unused = bool(args.ddp_find_unused_parameters or cfg.loops_train_range is not None or cfg.train_loops_min > 0)
+    if is_distributed:
+        ddp_model = torch.nn.parallel.DistributedDataParallel(
+            model,
+            device_ids=[device.index] if device.type == "cuda" else None,
+            output_device=device.index if device.type == "cuda" else None,
+            bucket_cap_mb=args.ddp_bucket_cap_mb,
+            find_unused_parameters=ddp_find_unused,
+            gradient_as_bucket_view=not args.ddp_no_gradient_as_bucket_view,
+        )
+        if args.ddp_grad_compression == "bf16":
+            from torch.distributed.algorithms.ddp_comm_hooks.default_hooks import bf16_compress_hook
+            ddp_model.register_comm_hook(torch.distributed.group.WORLD, bf16_compress_hook)
+        if is_main:
+            print(f"[*] DDP: backend={dist_ctx['backend']} world={world_size} "
+                  f"bucket_cap_mb={args.ddp_bucket_cap_mb:g} "
+                  f"gradient_as_bucket_view={not args.ddp_no_gradient_as_bucket_view} "
+                  f"grad_compression={args.ddp_grad_compression}", flush=True)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
@@ -400,7 +570,8 @@ def main() -> None:
                                          family_roots={f: v[0] for f, v in extra.items()} or None,
                                          **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}))
         excluded_docs = {f"{sp}:{fam}": st["documents_excluded"] for sp, d in sampler.exclusion_stats.items() for fam, st in d.items()}
-        print(f"[*] Locked-eval exclusion: {sum(excluded_docs.values())} documents excluded {excluded_docs}", flush=True)
+        if is_main:
+            print(f"[*] Locked-eval exclusion: {sum(excluded_docs.values())} documents excluded {excluded_docs}", flush=True)
     else:
         sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
                                  tokenizer.eos_token_id, args.seed,
@@ -414,6 +585,11 @@ def main() -> None:
     n_params = sum(p.numel() for p in model.parameters())
     fp = footprint_report(cfg)
     meta_args = vars(args).copy()
+    if not is_distributed:
+        for key in ("global_batch_tokens", "ddp_backend", "ddp_bucket_cap_mb",
+                    "ddp_grad_compression", "ddp_no_gradient_as_bucket_view",
+                    "ddp_find_unused_parameters"):
+            meta_args.pop(key, None)
     if args.lr_schedule == "cosine" and args.wsd_cooldown_frac == 0.10:
         # Preserve the argument manifest for historical default-cosine runs.
         meta_args.pop("lr_schedule")
@@ -432,24 +608,45 @@ def main() -> None:
     }
     if fact_exposure_profile is not None:
         run_meta["fact_exposure"] = fact_exposure_profile
-    (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
-    print(f"[*] T64-CS Hybrid: {n_params / 1e6:.1f}M params (incl. {fp['params']['engram_tables_sd'] / 1e6:.1f}M engram), "
-          f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")
+    if is_distributed:
+        run_meta["distributed"] = {
+            "backend": dist_ctx["backend"],
+            "world_size": world_size,
+            "global_batch_tokens": args.global_batch_tokens,
+            "bucket_cap_mb": args.ddp_bucket_cap_mb,
+            "gradient_as_bucket_view": not args.ddp_no_gradient_as_bucket_view,
+            "find_unused_parameters": ddp_find_unused,
+            "grad_compression": args.ddp_grad_compression,
+            "sampler_schema": DDP_SAMPLER_SCHEMA,
+        }
+    if is_main:
+        (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
+        print(f"[*] T64-CS Hybrid: {n_params / 1e6:.1f}M params (incl. {fp['params']['engram_tables_sd'] / 1e6:.1f}M engram), "
+              f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")
 
     start_step, tokens_seen = 0, 0
     latest = save / "latest.pt"
     if latest.exists() and not args.no_resume:
         ck = torch.load(latest, map_location=device, weights_only=False)
+        saved_ddp = ck.get("distributed")
+        if is_distributed:
+            expected_ddp = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
+            if saved_ddp != expected_ddp:
+                raise ValueError("DDP checkpoint world/batch/seed/sampler/compression contract differs from this run")
+        elif saved_ddp is not None:
+            raise ValueError("refusing to resume a DDP checkpoint in the single-process path")
         saved_schedule = ck.get("lr_schedule", "cosine")
         saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
         if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
             raise ValueError("checkpoint LR schedule differs from requested run")
         model.load_state_dict(ck["model_state_dict"], strict=True)
         opt.load_state_dict(ck["optimizer"])
-        sampler.set_state(ck["sampler_state"])
-        torch.set_rng_state(ck["torch_rng"].cpu())
+        if not is_distributed:
+            sampler.set_state(ck["sampler_state"])
+            torch.set_rng_state(ck["torch_rng"].cpu())
         start_step, tokens_seen = ck["step"], ck["tokens_seen"]
-        print(f"[*] Resumed from {latest} at step {start_step}")
+        if is_main:
+            print(f"[*] Resumed from {latest} at step {start_step}")
 
     def checkpoint_payload(step: int, with_opt: bool) -> Dict[str, Any]:
         d = {
@@ -460,44 +657,59 @@ def main() -> None:
             "qat_enabled": model.qat_enabled,
             "model_state_dict": model.state_dict(),
         }
+        if is_distributed:
+            d["distributed"] = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
         if args.qat_bits != 4:
             d["qat_bits"] = args.qat_bits
         if args.lr_schedule == "wsd":
             d["lr_schedule"] = args.lr_schedule
             d["wsd_cooldown_frac"] = args.wsd_cooldown_frac
         if with_opt:
-            d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
+            if is_distributed:
+                d.update(optimizer=opt.state_dict(), torch_rng=torch.get_rng_state())
+            else:
+                # Preserve historical field order and serialization for the single-GPU checkpoint path.
+                d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
         return d
 
-    log_f = (save / "progress.jsonl").open("a", encoding="utf-8")
+    log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
     qat_step = int(args.steps * args.qat_start_frac)
     model.train()
     t0, tok0 = time.time(), tokens_seen
-    tok_per_step = args.batch_size * args.seq_len * args.grad_accum
+    tok_per_step = args.batch_size * args.seq_len * args.grad_accum * world_size
     for step in range(start_step, args.steps):
         if step >= qat_step and not model.qat_enabled:
             model.enable_qat(True)
-            print(f"[*] INT4 QAT enabled at step {step}")
+            if is_main:
+                print(f"[*] INT4 QAT enabled at step {step}")
         lr = lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac,
                    args.lr_schedule, args.wsd_cooldown_frac)
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 
         opt.zero_grad(set_to_none=True)
-        for _ in range(args.grad_accum):
-            x, y, left = sampler.batch(args.batch_size, device)
-            with bf16_autocast(device):
-                logits, aux = model(x, left_ctx=left)
-            nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
-            loss = (nll + args.aux_coef * aux) / args.grad_accum
-            loss.backward()
+        for micro in range(args.grad_accum):
+            if is_distributed:
+                seed_ddp_step(args, sampler, rank, step, micro, device)
+                x, y, left = sampler.batch(args.batch_size, device, rank=rank, world_size=world_size)
+            else:
+                x, y, left = sampler.batch(args.batch_size, device)
+            sync_context = (ddp_model.no_sync()
+                            if ddp_model is not None and micro < args.grad_accum - 1
+                            else contextlib.nullcontext())
+            with sync_context:
+                with bf16_autocast(device):
+                    logits, aux = (ddp_model if ddp_model is not None else model)(x, left_ctx=left)
+                nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+                loss = (nll + args.aux_coef * aux) / args.grad_accum
+                loss.backward()
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         tokens_seen += tok_per_step
         done = step + 1
 
         rec: Optional[Dict[str, Any]] = None
-        if done % args.log_every == 0:
+        if is_main and done % args.log_every == 0:
             el = time.time() - t0
             rec = {
                 "step": done,
@@ -508,13 +720,14 @@ def main() -> None:
                 "tok_s": round((tokens_seen - tok0) / max(el, 1e-6)),
                 "tokens_seen": tokens_seen,
                 "qat": model.qat_enabled,
+                **({"loss_scope": "rank0_local_microbatch"} if is_distributed else {}),
                 "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
                 **{k: round(v, 4) for k, v in model.last_stats.items()},
             }
-        if done % args.val_every == 0 or done == args.steps:
+        if is_main and (done % args.val_every == 0 or done == args.steps):
             rec = rec or {"step": done, "tokens_seen": tokens_seen}
             rec.update(validate(model, sampler, device, args.val_seqs, 16))
-        if done % args.ckpt_every == 0 or done == args.steps:
+        if is_main and (done % args.ckpt_every == 0 or done == args.steps):
             atomic_save(checkpoint_payload(done, with_opt=True), latest)
             name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
             atomic_save(checkpoint_payload(done, with_opt=False), save / name)
@@ -533,7 +746,7 @@ def main() -> None:
                 removed = prune_checkpoints(save, args.keep_ckpts)
                 if removed:
                     rec["pruned"] = removed
-        if rec is not None:
+        if is_main and rec is not None:
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)
             log_f.write(line + "\n")
@@ -542,8 +755,12 @@ def main() -> None:
             (save / "progress.json").write_text(json.dumps(snap, indent=2), encoding="utf-8")
             print(line, flush=True)
 
-    log_f.close()
-    print(f"[+] Training complete: {args.steps} steps, {tokens_seen:,} tokens. Outputs in {save}")
+    if log_f is not None:
+        log_f.close()
+    if is_main:
+        print(f"[+] Training complete: {args.steps} steps, {tokens_seen:,} tokens. Outputs in {save}")
+    if is_distributed:
+        torch.distributed.destroy_process_group()
 
 
 if __name__ == "__main__":

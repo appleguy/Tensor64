@@ -41,6 +41,14 @@ class SpeedAuditTests(unittest.TestCase):
         a=make_records();a[4]["tokens_seen"]+=1
         with self.assertRaisesRegex(ValueError,"token accounting"):
             t.summarize(a,make_meta())
+    def test_distributed_token_accounting_uses_global_batch(self):
+        meta=make_meta();meta["distributed"]={"world_size":2}
+        records=make_records()
+        for row in records:
+            row["tokens_seen"] *= 2
+        result=t.summarize(records,meta)
+        self.assertEqual(result["world_size"],2)
+        self.assertEqual(result["global_batch_tokens_per_step"],32)
     def test_create_only_and_hash_preservation(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);run=root/"run1";run.mkdir()
