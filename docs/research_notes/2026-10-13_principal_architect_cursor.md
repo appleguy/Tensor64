@@ -2,6 +2,35 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## RESTART CURSOR - T64 Lead (2026-10-17 22:00 PDT; overwrite this block, history in ULTRA_DECISION_LEDGER.md)
+
+Session: "T64 Lead: research, co-design, training queue" (Herdr claude w1:p5, 68af8292). Lanes registry: z-agent
+`docs/AGENT_LANES.md`. Peers: "WRX80 Lead: GPUs, llama-swap, z-voice, disks" [b58681, WRX80-native], "GLM-WRX80 Lead:
+GLM-5.3 Flash/Full eval" [129b92, WRX80-native], "Mac Lead: Herdr/Moshi platform, agent behaviour". Ask the owner only via
+AskUserQuestion selector. Pacific time.
+
+**In flight (check each on resume):**
+1. WRX80 GPUs: cuda:0 = GLM window (Flash 402c235 since 21:29; then Full, P1, P2) until <=09:10 PDT; queue lanes are ["1"].
+   On GLM release: `--set-lanes ["0","1"]`. cuda:1 = L247 (2.8B) until ~00:30, then its evals; then rerun L246 `_eval`
+   manually on cuda:1 (eval fix 1c36814; command shape in ledger 2026-10-17 15:2x L98a rerun) and message WRX80 Lead "L246
+   eval done" so z-voice (`artemis-31b-iq4xs-zvoice`) can load on cuda:1 (its gate also opens at 01:15). cuda:2 = Artemis
+   IQ4_XS teacher (3 slots) + z-voice slot.
+2. Condense batch `T:\z-scratch\teacher_batches\condense-s4-artemis-v1` (5,000 single-turn S4 rows), ETA ~00:15 PDT:
+   score a sample (length <= 60 words, faithfulness, refusals) when WRX80 Lead sends the receipt.
+3. After L247: score L246/L247 (scorecard + val_nll_general from queue state receipts), fill the pending rows in
+   `2026-10-18_glm_bounded_prompts_v2.md` P1, commit, send commit to GLM-WRX80 Lead. Grade each GLM answer it sends.
+4. Flash (agy wD:p4, `flash-sd2`): `2026-10-18_flash_probe_rerun_and_rsp_patch_handoff_v1.md` - console sanity, rerun
+   Luna D's probes, deployed-pipeline gates, then RSP patches. Console was powered on by the owner 21:00.
+5. Luna agents (codex w2): A pW exposure arms items 3-5 (fact token, wave23 job spec, diagnostics D1-D3); C pX teacher
+   survey v2; luna-if-gen pZ constraint generator; luna-teacher-6mo p0 landscape survey; pilot pV finishing 200 condense
+   rows. D pY done (probes report d6a0f82). Resume with `codex resume <id> --remote unix://` (no permission flags).
+6. Sol 6.1 xhigh (owner-approved): tomorrow after L247 + GLM P1, launch the INT4 Engram v3 N64 runtime port with pinned
+   geometry (bit-exact vs simulator on console, HIL skill).
+
+**Key results today:** S3/S4 open SFT (13.5M/41.4M tokens) give no IF gain (prompt-strict 0.8-7.5%) -> teacher constraint
+data + DPO. Engram 1B val NLL: 1.5x INT4 rows 3.1858 vs 1x 3.2103 (-0.76%), 8x32 heads 3.1905. Teacher pilots: Artemis Q8 /
+IQ4_XS and Luna all 29/30 constraint, 20/20 factual. Pre-registered: first 50M KD arm -> prompt-strict 22-30%.
+
 ## Coordinator 2-Minute Review Index (Friday 04:00 Resume)
 
 - **WAVE21B_SCORED (2026-10-17):** constraint SFT v2 did not move IFEval (L97g 3.3% prompt-strict). The next IF lever is SFT scale: build an S3 corpus of about 460k screened smol-smoltalk rows at c96, then checkpoint-mining DPO. The owner approved the delegated build; Flash High (agy pane wD:p3 "flash-sd") is building S3 → receipt 2026-10-17_sft_s3_dataset_receipt_v1.md + wave22 spec (not appended; spot-check first). The Engram v3 sweep is running (L240 →L248).
