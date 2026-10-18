@@ -87,7 +87,7 @@ FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> 
 EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides, including optional LR schedule
 TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int,
               "max_exposure": float, "engram_lr_mult": float, "wsd_cooldown_frac": float,
-              "fact_exposure_mult": float}
+              "fact_exposure_mult": float, "seed": int}
 # Optional non-numeric train overrides: data mix, schedule choice, extra roots, per-family exposure caps.
 TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "lr_schedule"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
@@ -697,7 +697,7 @@ def command(row: dict) -> list:
                 "--qat-start-frac", str(tr.get("qat_start_frac", 0.75)), "--max-exposure", str(tr.get("max_exposure", 3.0)),
                 "--arch", json.dumps(arch_of(jid), sort_keys=True),
                 "--log-every", "50", "--val-every", str(tr.get("val_every", 500)), "--val-seqs", "64",
-                "--ckpt-every", str(tr.get("ckpt_every", 1000)), "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", "1996",
+                "--ckpt-every", str(tr.get("ckpt_every", 1000)), "--keep-ckpts", str(EXTRA_KEEP_CKPTS.get(jid, 4)), "--no-persona-eval", "--seed", str(tr.get("seed", 1996)),
                 "--qat-bits", str(qat_bits_of(jid))] + \
                (["--lr-schedule", tr["lr_schedule"]] if "lr_schedule" in tr else []) + \
                (["--wsd-cooldown-frac", str(tr["wsd_cooldown_frac"])] if "wsd_cooldown_frac" in tr else []) + \

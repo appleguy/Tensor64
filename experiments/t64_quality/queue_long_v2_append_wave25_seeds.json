@@ -1,0 +1,242 @@
+[
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "seed": 2027
+  },
+  "id": "L252_ev3_1b_int4_1x_cartfit_s2027",
+  "description": "seed replicate (seed 2027) of L240_ev3_1b_int4_1x_cartfit; GLM P1 confirmatory experiment"
+ },
+ {
+  "id": "L252_ev3_1b_int4_1x_cartfit_s2027_factual",
+  "description": "factual of L252_ev3_1b_int4_1x_cartfit_s2027",
+  "factual_eval": {
+   "of": "L252_ev3_1b_int4_1x_cartfit_s2027"
+  }
+ },
+ {
+  "id": "L252_ev3_1b_int4_1x_cartfit_s2027_ifeval",
+  "description": "ifeval of L252_ev3_1b_int4_1x_cartfit_s2027",
+  "eval_variant": {
+   "of": "L252_ev3_1b_int4_1x_cartfit_s2027",
+   "decoding": "ifeval_lite"
+  }
+ },
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     98304,
+     163840
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "seed": 2028
+  },
+  "id": "L252_ev3_1b_int4_1x_cartfit_s2028",
+  "description": "seed replicate (seed 2028) of L240_ev3_1b_int4_1x_cartfit; GLM P1 confirmatory experiment"
+ },
+ {
+  "id": "L252_ev3_1b_int4_1x_cartfit_s2028_factual",
+  "description": "factual of L252_ev3_1b_int4_1x_cartfit_s2028",
+  "factual_eval": {
+   "of": "L252_ev3_1b_int4_1x_cartfit_s2028"
+  }
+ },
+ {
+  "id": "L252_ev3_1b_int4_1x_cartfit_s2028_ifeval",
+  "description": "ifeval of L252_ev3_1b_int4_1x_cartfit_s2028",
+  "eval_variant": {
+   "of": "L252_ev3_1b_int4_1x_cartfit_s2028",
+   "decoding": "ifeval_lite"
+  }
+ },
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "seed": 2027
+  },
+  "id": "L253_ev3_1b_int4_1p5x_cartmax_s2027",
+  "description": "seed replicate (seed 2027) of L241_ev3_1b_int4_1p5x_cartmax; GLM P1 confirmatory experiment"
+ },
+ {
+  "id": "L253_ev3_1b_int4_1p5x_cartmax_s2027_factual",
+  "description": "factual of L253_ev3_1b_int4_1p5x_cartmax_s2027",
+  "factual_eval": {
+   "of": "L253_ev3_1b_int4_1p5x_cartmax_s2027"
+  }
+ },
+ {
+  "id": "L253_ev3_1b_int4_1p5x_cartmax_s2027_ifeval",
+  "description": "ifeval of L253_ev3_1b_int4_1p5x_cartmax_s2027",
+  "eval_variant": {
+   "of": "L253_ev3_1b_int4_1p5x_cartmax_s2027",
+   "decoding": "ifeval_lite"
+  }
+ },
+ {
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 2,
+  "train": {
+   "steps": 7630,
+   "warmup": 300,
+   "qat_start_frac": 0.75,
+   "ckpt_every": 1000,
+   "val_every": 500,
+   "max_exposure": 3.0,
+   "mix": "general=1.0",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "seed": 2028
+  },
+  "id": "L253_ev3_1b_int4_1p5x_cartmax_s2028",
+  "description": "seed replicate (seed 2028) of L241_ev3_1b_int4_1p5x_cartmax; GLM P1 confirmatory experiment"
+ },
+ {
+  "id": "L253_ev3_1b_int4_1p5x_cartmax_s2028_factual",
+  "description": "factual of L253_ev3_1b_int4_1p5x_cartmax_s2028",
+  "factual_eval": {
+   "of": "L253_ev3_1b_int4_1p5x_cartmax_s2028"
+  }
+ },
+ {
+  "id": "L253_ev3_1b_int4_1p5x_cartmax_s2028_ifeval",
+  "description": "ifeval of L253_ev3_1b_int4_1p5x_cartmax_s2028",
+  "eval_variant": {
+   "of": "L253_ev3_1b_int4_1p5x_cartmax_s2028",
+   "decoding": "ifeval_lite"
+  }
+ }
+]
