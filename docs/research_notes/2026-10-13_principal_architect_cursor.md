@@ -31,6 +31,10 @@ AskUserQuestion selector. Pacific time.
    and wave26 L254 (consider a WSD variant), verify seeds, and score with val_rescore_v1 (NOT receipt final_val). Queue L251 (Muon) when Luna A ships it.
    Mac GLM (from ~16:30): GLM-Mac Lead asks "launching Mac <Flash|Full> in ~10 min, which prompt?" per launch (owner rule);
    answer with doc path + commit reflecting the latest state. Current intent = queue v3 (480bb9c): Full P1, Flash P3, Full P4, Flash P5.
+   13:55 NEXT CRITICAL PATH: when the Data Lead's G1 receipt lands (~17:00-19:00), queue the 10B run: L255 config (1.5x INT4 rows,
+   knowledge+G1 mix) + WSD 10% cooldown, steps 76,294 (10B/131,072), ckpt_every ~5,000 incl. a kept pre-decay ckpt near 20,600
+   (2.7B, for a later decay branch - branch/cooldown-continuation support still to build), keep_ckpts large, 2-GPU DDP if the smoke
+   passes else one 4090 (~15 h; owner approved >6 h). Score with val_rescore_v1 + a G1-holdout val set.
    13:05 OWNER QUESTIONS LOG (keep answering until all ANSWERED): docs/research_notes/2026-10-18_owner_questions_and_org_plan_v1.md
    (Q2-Q15: data target, cloud, dual 4090, 4090 vs 3090, SOTA/Engram depth, research-agent org, senior audit cycle, role scorecard).
    11:05 QUEUE PAUSED ON PURPOSE (t64-lead) to drain the pre-fix 09:48 tick chain after L254 (~14:30). When L254 train is
