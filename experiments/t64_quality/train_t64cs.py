@@ -448,7 +448,7 @@ def main() -> None:
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if is_distributed and mix.get("persona", 0) > 0:
-        ap.error("new DDP training must use persona=0 under the current owner training-data policy")
+        ap.error("DDP persona mix requires bit-2-marked view data; the legacy synthetic persona source is not view-backed")
     fact_exposure_profile = None
     if args.fact_exposure_mult != 1.0:
         if args.v2_corpus_root is None:
