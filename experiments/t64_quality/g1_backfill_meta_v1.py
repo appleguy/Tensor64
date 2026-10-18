@@ -9,14 +9,14 @@ import pyarrow.parquet as pq
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import policy_screen_pretrain_v1 as PS
 src, pqf, name = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-cols = [c for c in ("id", "edu_score", "edu_int_score", "fasttext_score", "language_score", "url", "metadata") if c in pq.ParquetFile(pqf).schema_arrow.names]
+cols = [c for c in ("id", "edu_score", "edu_int_score", "fasttext_score", "language_score", "url", "metadata", "token_length", "audience", "format") if c in pq.ParquetFile(pqf).schema_arrow.names]
 info = {}; i = 0
 for b in pq.ParquetFile(pqf).iter_batches(batch_size=20000, columns=cols):
     d = b.to_pydict(); n = len(d.get(cols[0], []))
     for k in range(n):
         i += 1; rid = d["id"][k] if "id" in d and d["id"][k] else i
         e = {"row": i}
-        for c in ("edu_score", "edu_int_score", "fasttext_score", "language_score"):
+        for c in ("edu_score", "edu_int_score", "fasttext_score", "language_score", "token_length", "audience", "format"):
             if c in d and d[c][k] is not None: e[c] = d[c][k]
         url = d["url"][k] if "url" in d else None
         if not url and "metadata" in d and d["metadata"][k]:
