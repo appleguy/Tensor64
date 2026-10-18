@@ -78,6 +78,7 @@ RECORD_TAGS = {
     "PI_OVERFETCH", "PI_POSTSTATE", "PI_WATCHDOG", "PI_FRONTIER", "PI_FRONTIER_BURNIN", "PI_FRONTIER_BEST",
     "PI_FRONTIER_REFERENCE", "PI_FRONTIER_REFERENCE_FAIL", "PI_FRONTIER_CONSTRAINT_REFERENCE", "PI_FRONTIER_CONSTRAINT_FAIL", "PI_FRONTIER_COMBO_START", "PI_FRONTIER_NO_BENEFIT", "PI_FRONTIER_HEARTBEAT", "PI_FRONTIER_NEIGHBORHOOD", "PI_WATCHDOG",
     "SP_DMA", "TERNARY_RSP", "RSP_COMPUTE", "RSP_SYNC_BASELINE", "CPU_RSP_OVERLAP_FIELDS", "CPU_RSP_OVERLAP", "RDRAM_CONTENTION", "PI_SP_CONTENTION_SETUP", "PI_SP_CONTENTION", "CPU_PI_CONTENTION_SETUP", "CPU_PI_CONTENTION", "MOE_DMA_ALIGNMENT", "BURNIN_BEGIN", "BURNIN_PROGRESS", "BURNIN_RECURRENCE",
+    "PA_SUMMARY", "PB_PILOT", "PB_STAGE", "PC_SAMPLE", "PC_PI_BASE",
 }
 
 COST_PRIMITIVE_SEMANTICS = {
@@ -369,7 +370,7 @@ def parse_payload(payload: bytes, marker: int):
                         candidate = int(field.partition("=")[2])
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
-                    if candidate not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24):
+                    if candidate not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24):
                         raise ValueError(f"unsupported telemetry schema {candidate}")
                     if schema is not None and schema != candidate:
                         raise ValueError("payload contains conflicting META schemas")
@@ -738,7 +739,9 @@ def parse_payload(payload: bytes, marker: int):
                 )
         elif schema is None:
             raise ValueError("complete payload has no supported META schema")
-        if schema == 2:
+        if schema == 1:
+            pass
+        elif schema == 2:
             required = {
                 ("overall", "passed"), ("memory_suite", "passed"),
                 ("pi_overlap_suite", "passed"), ("pi_alignment_suite", "passed"),

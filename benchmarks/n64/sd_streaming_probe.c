@@ -192,10 +192,11 @@ static bool t64_init_pi_asset(uint32_t minimum_bytes, t64_pi_asset_t *asset)
 static void t64_rsp_drain(uint32_t timeout_ms)
 {
     rspq_syncpoint_t sync = rspq_syncpoint_new();
+    rspq_flush();
     uint32_t start = TICKS_READ();
-    uint64_t limit = (uint64_t)timeout_ms * T64_PROBE_TICKS_PER_SECOND / 1000u;
+    uint32_t limit_ticks = (uint32_t)((uint64_t)timeout_ms * T64_PROBE_TICKS_PER_SECOND / 1000u);
     while (!rspq_syncpoint_check(sync)) {
-        if ((uint64_t)(TICKS_READ() - start) > limit) {
+        if ((uint32_t)(TICKS_READ() - start) > limit_ticks) {
             t64_hwtelemetry_logf("ERROR,rsp_drain_timed_out,ms=%" PRIu32 "\n", timeout_ms);
             break;
         }
@@ -263,10 +264,10 @@ static bool t64_probe_cleanup(uint32_t old_pi[4], bool pi_saved,
                               bool cart_open)
 {
     bool ok = true;
-    if (cart_open && cart_exit() != 0) {
-        t64_hwtelemetry_logf("ERROR,cart_exit_failed\n");
-        ok = false;
-    }
+    (void)cart_open;
+    /* Do NOT call cart_exit(): libdragon's sc_exit() writes SC_KEY_LOCK,
+     * which locks SummerCart64 extended registers, permanently breaking
+     * subsequent USB logging (stderr/debugf) and AUX relaunch listeners. */
     if (pi_saved && !t64_set_pi_timing(old_pi[0], old_pi[1],
                                        old_pi[2], old_pi[3])) {
         t64_hwtelemetry_logf("ERROR,pi_timing_restore_failed\n");
