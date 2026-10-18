@@ -50,12 +50,17 @@ def work(args):
         sig = signature(text)
         if not sig: c["too_short_for_sig"] += 1; continue
         c["kept"] += 1
-        out.append(json.dumps({"text": text, "id": f"{name}:{row.get('id') or i}", "source_group": group, "sig": sig, "n_chars": len(text)}, ensure_ascii=False))
+        md = {"shard": SHARD, "row": i, "policy_version": PS.RULE_VERSION}
+        for k in ("edu_int_score", "edu_score", "fasttext_score", "language_score", "token_length", "audience", "format"):
+            if row.get(k) is not None: md[k] = row[k]
+        md.update({k: v for k, v in meta.items() if k in ("host", "origin_url", "title") and v})
+        out.append(json.dumps({"text": text, "id": f"{name}:{row.get('id') or i}", "source_group": group, "sig": sig, "n_chars": len(text), "meta": md}, ensure_ascii=False))
     return out, c
 
 SKIP = set()
+SHARD = ""
 def main():
-    global SKIP
+    global SKIP, SHARD
     ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("parquet", type=Path); ap.add_argument("out", type=Path)
     ap.add_argument("--skip-sha", type=Path); ap.add_argument("--min-edu", type=int, default=0); ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--start-row", type=int, default=0); ap.add_argument("--end-row", type=int, default=0)
@@ -63,7 +68,7 @@ def main():
     a = ap.parse_args()
     if a.skip_sha: SKIP = set(a.skip_sha.read_text().split())
     a.out.mkdir(parents=True, exist_ok=True)
-    stem = a.parquet.stem + a.tag
+    stem = a.parquet.stem + a.tag; SHARD = a.parquet.name
     dest = a.out / f"{stem}.jsonl"; cj = a.out / f"{stem}.counts.json"
     if cj.exists(): print("done already", stem); return
     pf = pq.ParquetFile(a.parquet); tot = collections.Counter(); t0 = time.time()
@@ -83,13 +88,13 @@ def main():
             buf.append(x)
             if len(buf) == 300: yield (a.name, buf); buf = []
         if buf: yield (a.name, buf)
-    with mp.Pool(a.workers, initializer=_init, initargs=(SKIP,)) as pool, dest.with_suffix(".tmp").open("w", encoding="utf8") as f:
+    with mp.Pool(a.workers, initializer=_init, initargs=(SKIP, SHARD)) as pool, dest.with_suffix(".tmp").open("w", encoding="utf8") as f:
         for out, c in pool.imap(work, chunks(), chunksize=1):
             tot.update(c)
             for l in out: f.write(l + "\n")
             if tot["examined"] % 30000 < 300: print(stem, dict(tot), round(time.time() - t0), flush=True)
     dest.with_suffix(".tmp").replace(dest)
     cj.write_text(json.dumps({"parquet": str(a.parquet), "min_edu": a.min_edu, "start_row": a.start_row, "end_row": a.end_row, "counts": dict(tot), "seconds": time.time() - t0}, indent=1, sort_keys=True))
-def _init(s):
-    global SKIP; SKIP = s
+def _init(s, shard):
+    global SKIP, SHARD; SKIP = s; SHARD = shard
 if __name__ == "__main__": main()
