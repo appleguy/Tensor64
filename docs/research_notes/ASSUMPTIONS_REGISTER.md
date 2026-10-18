@@ -105,7 +105,7 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 ## A-015 — Cross-tokenizer logit KD is ready for the current student
 
 - **Current position:** Keep it out of the current run until vocabulary alignment, scoring cost, and cache requirements are established.
-- **Evidence:** Sol's senior review: the 8,192-token student vocabulary is not established as compatible with the teacher; truncating logits by index is invalid. The review recommends a bounded compatibility/cost audit before a pilot.
+- **Evidence:** Sol's senior review: the 8,192-token student vocabulary is not established as compatible with the teacher; truncating logits by index is invalid. MobileLLM-Pro reports a CLAIMED +4.4-point average from FLOP-aligned full-logit KD, but its student and Llama 4-Scout teacher share a 202,048-token vocabulary; this does not resolve Tensor64's cross-vocabulary mapping/cost. See the [MobileLLM-Pro note](/Volumes/NVM/t64-ml-research/library/notes/2025-mobilellm-pro.md). The review recommends a bounded compatibility/cost audit before a pilot.
 - **Status:** Challenged.
 - **Would change if:** A validated alignment method and teacher-forced cost estimate show that a small pilot is feasible.
 
@@ -167,8 +167,8 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 
 ## A-024 — Gemma 3 270M QAT establishes INT4 quality for Tensor64
 
-- **Current position:** It does not. The QAT material makes qualitative BF16/INT4 claims for a 270M model with 170M embedding parameters and a 256K vocabulary; the released QAT checkpoint is unquantized and requires a separate Q4_0 conversion step. It supplies no N64 result or paired Tensor64 comparison.
-- **Evidence:** CLAIMED in the [Gemma 3 270M note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma3-270m.md).
+- **Current position:** It does not. Gemma 3 270M makes qualitative BF16/INT4 claims for an embedding-heavy 270M model and its released QAT checkpoint needs a separate Q4_0 conversion. MobileLLM-Pro reports large 1B mobile-model QAT-vs-PTQ aggregate differences, but its CPU/accelerator quantizers, training budget, and lookup path do not match Tensor64. Neither source establishes N64 behavior or a paired Tensor64 comparison.
+- **Evidence:** CLAIMED in the [Gemma 3 270M note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma3-270m.md) and [MobileLLM-Pro note](/Volumes/NVM/t64-ml-research/library/notes/2025-mobilellm-pro.md).
 - **Status:** Challenged as a transfer claim.
 - **Would change if:** A paired test on Tensor64's dense weights and table uses the target quantizer and measures both quality and deployment behavior.
 

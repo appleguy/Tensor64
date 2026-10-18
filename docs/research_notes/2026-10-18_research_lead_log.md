@@ -70,3 +70,9 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Added A-026/A-027 to the Tensor64 assumptions register for limits on transferring SmolLM3 quality results and the small GPT-2 DPO study. No audit packet was requested.
 - Current Tensor64 main and origin/main were both `63e1853`; `experiments/t64_quality/g1_screen_v1.py` remains dirty work owned by another lane. Only this lane's scoped research docs are staged/committed locally; no push was attempted.
 - Integrity check verified all 41 corpus files against SOURCES.json, including byte lengths and SHA-256. Authored Markdown/JSON passed `git diff --check`; preserved card/HTML source bytes were not normalized. No tests, training, GPU, inference, cloud, or hardware operations were run.
+
+## 2026-10-18 13:55 PDT — MobileLLM-Pro distillation and QAT
+
+- Added `MobileLLM-Pro Technical Report`, arXiv:2511.06719v1, to the local-only corpus as a saved PDF, focused note, and indexed source. Local commit `78919fd`; 42 artifacts / 20 source notes. Provenance and artifact hashes were verified.
+- Updated A-015: MobileLLM-Pro's full-logit KD improvement uses matching 202,048-token teacher/student vocabularies and does not resolve Tensor64's 8,192-token mapping question. Updated A-024: its CPU/accelerator 4-bit QAT-vs-PTQ results do not establish quality for Tensor64's hashed table or N64 path.
+- Tensor64's only unrelated dirty path remains `experiments/t64_quality/g1_screen_v1.py`. The scoped decision-doc changes are local and will not be pushed until a safe sync window; no test, training, GPU, inference, cloud, or hardware operation was run.
