@@ -21,11 +21,14 @@ def main():
         sigs.append(np.array(s, dtype=np.uint64)); owner += [fi] * len(s)
         print("sigs", name, len(s), flush=True)
     S = np.concatenate(sigs); del sigs; n = len(S); owner = np.array(owner)
-    dup = np.zeros(n, bool)
+    dup = np.zeros(n, bool); canon = np.full(n, -1, np.int64)  # canon[i]: first doc sharing any band with i (for cluster ids)
     for b in range(S.shape[1]):
-        _, first = np.unique(S[:, b], return_index=True)
+        u, first, inv = np.unique(S[:, b], return_index=True, return_inverse=True)
         mask = np.ones(n, bool); mask[first] = False
         dup |= mask
+        rep = first[inv]  # first occurrence in this band for every doc
+        m = mask & ((canon < 0) | (rep < canon)); canon[m] = rep[m]
+    has_dups = np.zeros(n, bool); has_dups[canon[canon >= 0]] = True
     print("near-duplicates", int(dup.sum()), "of", n, flush=True)
     counts = {}; pos = 0
     for fi, name in enumerate(files):
@@ -35,9 +38,9 @@ def main():
             for l in f:
                 if dup[pos]: dropped += 1
                 else:
-                    r = json.loads(l); out.write(json.dumps({"text": r["text"], "id": r["id"], "source_group": r["source_group"]}, ensure_ascii=False) + "\n"); kept += 1; chars += r["n_chars"]
+                    r = json.loads(l); out.write(json.dumps({"text": r["text"], "id": r["id"], "source_group": r["source_group"], "meta": r.get("meta", {}), "pos": int(pos), "cluster": (int(pos) + 1) if has_dups[pos] else 0}, ensure_ascii=False) + "\n"); kept += 1; chars += r["n_chars"]
                 pos += 1
         out.close(); counts[name] = {"kept": kept, "near_dup_dropped": dropped, "chars": chars}
-    (dst / "dedup_counts.json").write_text(json.dumps({"method": "MinHash 112 perms (xxh64 5-word shingles), 14 bands x 8 rows, first occurrence kept", "total": int(n), "files": counts}, indent=1))
+    (dst / "dedup_counts.json").write_text(json.dumps({"method": "cluster id = global pre-dedup ordinal+1 of kept docs that had dropped near-duplicates; MinHash 112 perms (xxh64 5-word shingles), 14 bands x 8 rows, first occurrence kept", "total": int(n), "files": counts}, indent=1))
     print(json.dumps(counts, indent=1))
 if __name__ == "__main__": main()
