@@ -2,6 +2,40 @@
 
 **Status: GLM_EVAL_PROGRESS. Both useful Mac answers are complete and coordinator-reviewed. Flash optimization GPU/model qualification remains pending; WRX80 is a separate newly coordinated handoff.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
 
+## WRX80 4090 window results — 2026-10-18 (GLM-WRX80 Lead)
+
+One RTX 4090 (cuda:0) plus CPU/RAM/NVMe on WRX80, colibri 5d02dd9 (sm_89), through llama-swap eval entries. Window: 2026-10-17 21:17 → 2026-10-18 08:47 PDT, plus a T64-granted Full slot 08:55–09:46 PDT. Request settings match Mac Full r1: max_tokens 12288, thinking, effort high, T 1.0 / top_p 0.95, client-side final-answer cap (3500 for 402c235, 3000 for P1/P2).
+
+### Completed runs
+
+| Model | Prompt (doc@commit) | Prompt / completion / final tok | TTFT s | Decode tok/s | Wall s | Peak WS | Stop | T64 grade |
+|---|---|---|---|---|---|---|---|---|
+| Flash | bounded 402c235 | 1209 / 5801 / 2043 | 556 | 1.55 | 4288 | 145 GB | stop | useful, on par with Mac Full r1 at ~3× lower wall |
+| Flash | P1 bounded_prompts_v2@2c4374f | 858 / 7268 / 1563 | 532 | 1.57 | 5159 | 166 GB | stop | useful (superseded) |
+| Flash | P2 bounded_prompts_v2@bca62a9 | 681 / 2396 / 1005 | 296 | 1.76 | 1659 | 141 GB | stop | useful |
+| Flash | P1 bounded_prompts_v2@bca62a9 | 989 / 3644 / 1436 | 431 | 1.74 | 2530 | 141 GB | stop | useful (supersedes old P1) |
+| Full | P2 bounded_prompts_v2@bca62a9 | 681 / 1724 / 1061 | 545 | 0.72 | 2952 | 176 GB | stop | useful, slightly below Flash P2 (scale error; MC guard adopted) - `2026-10-18_glm_full_wrx80_p2_grade_v1.md` |
+
+Mac reference (Full r1, bounded 402c235): 1209 / 5768 / 2264 saved final, 12487 s, decode 0.47 tok/s. Answers: NVM `benchmarks/colibri-optimization-20261014/wrx80-owner/wrx-results-20261018/`. Grades: Tensor64 5df9fba `docs/research_notes/2026-10-18_glm_flash_wrx80_*_grade_v1.md`.
+
+### Performance findings
+
+- **Flash fits entirely in memory at the default settings.** It has 42 MoE layers × 288 experts = 12,096 experts: 10,954 in the RAM cache (155.1 GB) plus 1,142 in the 4090 hot tier. Disk reads were 19 s of a 4288 s run. Raising the RAM budget (expert 180 GB, ram 205 GB) changed nothing.
+- **Flash is latency-bound, not compute- or I/O-bound.** During decode the engine kept ~3.3 CPU cores busy (OMP 10 allowed) and the GPU averaged ~11%. Time splits into CPU expert matmul (~52%) and "attention" (~34%). Only ~10% of the attention time is the GPU MLA kernel: Flash is hybrid (34 KDA linear-attention layers, 11 full MLA layers). The rest is roughly 1,000 small GPU matrix calls per token, each with Windows driver launch/sync latency, plus the KDA recurrence on CPU.
+- **Flash A/B tests** (1209-token prefill + decode probe; same-config run-to-run spread ~7%):
+  - KDA projections batched per prefill chunk (isolated build copy, `GLM53_KDA_BATCH=1`): prefill −4.6% versus the same rebuilt binary without it, greedy output byte-identical, decode unchanged.
+  - `OMP_WAIT_POLICY=ACTIVE`: slower. `COLI_CUDA_GLM53_CHAIN=1`: slower (decode 1.58 vs 1.89). `GLM53_PREFILL_CHUNK=512`: slower, and greedy output changed.
+  - Next lever is engine work: fuse or graph the per-token GPU calls, and a chunked KDA kernel.
+- **Full is disk-read-sensitive.** The 23:21 qualification measured 0.204 tok/s decode while expert reads ran at only 0.84 GB/s; that cancelled the long run. On an idle disk, short tests gave 0.64–0.68 tok/s with reads at 4.2 GB/s, and the P2 run averaged 0.72 tok/s. `PIPE_WORKERS=16` and `DIRECT=1` made no difference. The RAM cache holds 102 experts per layer (162 GB) plus 1,122 pinned; the 4090 holds 1,006 hot experts (21.4 GB).
+
+### Caveats
+
+- Request seed is discarded by 5d02dd9; there are no native phase caps, so the final cap is enforced client-side as on the Mac.
+- WRX Full has no indexer keys in its checkpoint, so it runs a dense fallback; Flash has 12 DSA layers.
+- Prefill tok/s and decode tok/s come from client TTFT and token timing, not native counters.
+- Full launches with `--gpu 0`: its planner ignores `CUDA_VISIBLE_DEVICES` and otherwise plans across both 4090s.
+- Flash and Full did not run the same prompts except P2. Mac Full r1 and WRX Flash used 402c235, and the long WRX Full run was P2 only.
+
 ## Completed useful Mac runs and WRX80 handoff — 2026-10-18T02:12:53Z
 
 Full completed naturally at2026-10-18T01:11:09Z, before the Mac reboot at01:17:42Z. Saved final: `strategic-review/full-bounded-r1/request/answer.md`; reasoning, raw events, result, native log and `completion-summary.json` remain alongside it. The answer uses2,264 saved final tokens, below3,500; all three question word caps passed a whitespace-count check (585/379/319 words).
