@@ -37,3 +37,11 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Refreshed the Tensor64 assumptions register from the latest ledger entry (labeled 13:55 PDT): 50B unique-data milestone plus the first 10B G1 run on an estimated 5B unique tokens; quality metadata labels; Gutenberg PG-19 flagged-family defaults. G1 estimates and view quality remain pending validation.
 - Current host clock is 13:15 PDT, earlier than the latest supplied ledger timestamp; retained both timestamps explicitly rather than silently reconciling them.
 - Shared Tensor64 index and worktree contain active staged changes from other lanes. Left them untouched and did not commit or push.
+
+## 2026-10-18 13:27 PDT — small-model and data-efficiency sources
+
+- Added local copies and notes for BabyLM second challenge, Falcon-H1-Tiny, and Gemma 3 270M. This adds 12 artifacts across the paper, pinned Falcon report chapters/model card, Gemma model cards, and Google release documentation; the corpus is clean at f94faca with no remote.
+- Verified 28 source records against saved paths, URLs, versions, retrieval dates, byte lengths, and SHA-256 values. The Falcon Space's pinned top-level README is a generic template; the actual report is preserved from its pinned article and chapter MDX sources.
+- Read the latest 14:20 PDT research entry in ULTRA_DECISION_LEDGER.md and integrated its lookup-memory experiments, DCLM score-2 comparison, and transfer cautions into the assumptions register. Added explicit limits for small-model DPO, memorization-window scaling, and Gemma 270M QAT claims.
+- Host clock reads 13:27 PDT while the latest supplied ledger entry is labeled 14:20 PDT; both timestamps are kept explicit.
+- Tensor64 main was clean and aligned at ee92da7 at the last check. No training, inference, or hardware work was performed.

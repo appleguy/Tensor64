@@ -62,14 +62,14 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 
 ## A-009 — Build one 150B-token screened superset and select deterministic run views
 
-- **Current position:** The owner selected a 150B-token superset, with 50B first, per-document metadata, and deterministic run views. The current label plan records education quality (0–5), assistant-likeness (0–3), persona/refusal flags, and an old-language score for later view selection.
-- **Evidence:** Owner decisions in the 2026-10-18 13:25 and 13:55 PDT ledger entries. This is a data-system direction, not yet a verified corpus yield or validated classifier.
+- **Current position:** The owner selected a 150B-token superset, with 50B first, per-document metadata, and deterministic run views. The current label plan records education quality (0–5), assistant-likeness (0–3), persona/refusal flags, and an old-language score for later view selection. A 10–20% DCLM score-2 view versus a high-score control is an adopted experiment proposal, not an established mix.
+- **Evidence:** Owner decisions in the 2026-10-18 13:25 and 13:55 PDT entries and the 14:20 PDT research update. This is a data-system direction, not yet a verified corpus yield or validated classifier.
 - **Status:** Holds as owner direction.
 - **Would change if:** Admission receipts show source coverage, quality, or storage constraints that require a revised plan, or the owner changes scope.
 
 ## A-010 — Current English data policy excludes code, math, non-English, and refusal text, while retaining persona material
 
-- **Current position:** Keep persona/roleplay text with a persona marker; add conversational English and reference/how-to sources. Exclude code, math, non-English, and refusal text. This supersedes earlier persona-exclusion proposals in the Sol review.
+- **Current position:** Keep persona/roleplay text with a persona marker; add conversational English and reference/how-to sources. Exclude code, math, non-English, and refusal text. The Sol review flags a likely reasoning cost from excluding code and math, but it is unmeasured on Tensor64 and does not change the owner's policy.
 - **Evidence:** Owner decisions in the 2026-10-18 13:25 and 13:40 PDT ledger entries.
 - **Status:** Holds as current data policy.
 - **Would change if:** The owner changes policy after repeated audits or measured quality regressions.
@@ -77,13 +77,13 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 ## A-011 — Engram's reported gains predict a similar gain for Tensor64
 
 - **Current position:** Engram supports the mechanism, but its large-model results do not establish transfer to Tensor64's 25M backbone or INT4 table.
-- **Evidence:** CLAIMED in Engram's paper; reviewed in Sol's memory/data review and preserved in the [Engram note](/Volumes/NVM/t64-ml-research/library/notes/2026-engram.md). Tensor64 evidence is separate and specific to its fixed-set row comparison.
+- **Evidence:** CLAIMED in Engram's paper; reviewed in Sol's memory/data review and preserved in the [Engram note](/Volumes/NVM/t64-ml-research/library/notes/2026-engram.md). Tensor64 evidence is separate and specific to its fixed-set row comparison. The 2026-10-18 14:20 PDT ledger adopts three candidate checks: injection location at fixed lookup count; a same-fresh-data, same-SFT core-only control plus memory-muting evaluation; and a reduced-route Lngram-style pilot under a fixed cartridge byte/read budget.
 - **Status:** Challenged as a direct transfer claim.
 - **Would change if:** A pre-registered Tensor64 experiment reproduces the gain on held-out data and the intended memory path.
 
 ## A-012 — Qwen3.8-Next confirms that an Engram-like n-gram table is used in a released model
 
-- **Current position:** The exact released name is Qwen3.8-Flash-Next; its official report and model card describe offloaded n-gram embedding tables at layer 2. This is a mechanism-level analogue, not evidence of identical internals or Tensor64-scale transfer.
+- **Current position:** The exact released name is Qwen3.8-Flash-Next. Official materials report a 20M-entry bigram/trigram embedding table at layer 2, with 51B table parameters stored off accelerator beside 6B active model parameters; the placement sweep selects layer 2. The report says table optimization uses Adam without weight decay, while K/V projections use Muon. This is a mechanism-level analogue, not evidence of identical internals or Tensor64-scale transfer.
 - **Evidence:** CLAIMED by the official Qwen report/model card; see the [Qwen source note](/Volumes/NVM/t64-ml-research/library/notes/2026-qwen38-flash-next.md).
 - **Status:** Holds for the existence of the mechanism; transfer is unproven.
 - **Would change if:** A report or pinned release artifact contradicts the n-gram memory description.
@@ -112,7 +112,7 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 ## A-016 — Current prompt-strict and factual metrics are forecasts of general assistant ability
 
 - **Current position:** Treat the MC600 >=0.28 gate and the 15% first-arm prompt-strict target as operational screening criteria, not literature-derived guarantees or significance tests.
-- **Evidence:** Sol's senior strategy review and the current ledger. The same review recommends paired examples, multiple seeds for finalists, and an untouched confirmation set.
+- **Evidence:** Sol's senior strategy review, the current ledger, and the [BabyLM note](/Volumes/NVM/t64-ml-research/library/notes/2024-babylm-second-challenge.md), which reports at most 58.4% on hidden EWoK world knowledge for the 100M-word challenge. The same review recommends paired examples, multiple seeds for finalists, and an untouched confirmation set.
 - **Status:** Challenged as a generalization claim.
 - **Would change if:** Larger source-disjoint evaluations with paired uncertainty establish predictive validity.
 
@@ -144,9 +144,47 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 - **Status:** Holds as current run plan; exact data exposure remains pending receipt.
 - **Would change if:** The G1 receipt reports a materially different unique-token count or the owner changes the run plan.
 
+## A-021 — Tensor64 is the first small language model with lookup memory
+
+- **Current position:** Do not claim this. The parallel Sol review identifies small lookup-memory precedents; the primary-source scope is still being audited. The specific N64 cartridge-resident INT4 memory path may be distinctive, but that does not establish a first-model claim.
+- **Evidence:** The 2026-10-18 14:20 PDT ledger summary of the Sol memory/data review. Follow-up primary-source notes are queued for Over-Tokenized Transformers and product-key memory.
+- **Status:** Challenged.
+- **Would change if:** A primary-source comparison defines a narrower claim and verifies that no earlier work meets it.
+
+## A-022 — Falcon-H1-Tiny's short DPO gain predicts the Tensor64 DPO result
+
+- **Current position:** Falcon-H1-Tiny reports IFEval 50.11 before DPO and 66.08 after DPO for its SFT-pretraining English model, while more than one DPO epoch degraded other results. This supports a one-epoch comparison, not a Tensor64 outcome forecast.
+- **Evidence:** CLAIMED in the [Falcon-H1-Tiny note](/Volumes/NVM/t64-ml-research/library/notes/2026-falcon-h1-tiny.md); the Tensor64 teacher-SFT-to-one-epoch-DPO plan is separate.
+- **Status:** Challenged as a transfer claim.
+- **Would change if:** A paired, source-disjoint Tensor64 pre/post-DPO study reproduces instruction-following gains while preserving factuality and other quality measures.
+
+## A-023 — Falcon-H1's memorization-window estimate establishes a safe repetition rule for Tensor64
+
+- **Current position:** It does not. The report estimates 100–500 GT for FalconMamba-7B and linearly projects about 5 GT for a 100M model; the authors characterize the method as early-stage. It does not validate the exposure pattern in Tensor64's first G1 run.
+- **Evidence:** CLAIMED in the [Falcon-H1-Tiny note](/Volumes/NVM/t64-ml-research/library/notes/2026-falcon-h1-tiny.md), “Data Strategy.”
+- **Status:** Challenged.
+- **Would change if:** A matched Tensor64 study separates repeat exposure from unique-data growth and measures held-out loss, factuality, and memorization effects.
+
+## A-024 — Gemma 3 270M QAT establishes INT4 quality for Tensor64
+
+- **Current position:** It does not. The QAT material makes qualitative BF16/INT4 claims for a 270M model with 170M embedding parameters and a 256K vocabulary; the released QAT checkpoint is unquantized and requires a separate Q4_0 conversion step. It supplies no N64 result or paired Tensor64 comparison.
+- **Evidence:** CLAIMED in the [Gemma 3 270M note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma3-270m.md).
+- **Status:** Challenged as a transfer claim.
+- **Would change if:** A paired test on Tensor64's dense weights and table uses the target quantizer and measures both quality and deployment behavior.
+
+## A-025 — A high DCLM education-score cutoff is optimal for Tensor64
+
+- **Current position:** This is unproven. The owner has adopted a 10–20% policy-clean score-2 view against a high-score control to test style/domain diversity; the proposal has no outcome yet.
+- **Evidence:** The 2026-10-18 14:20 PDT ledger entry and Sol memory/data review. The score-2 comparison should preserve the same token budget, source-disjoint evaluation, and relevant domain accounting.
+- **Status:** Challenged as an established optimum; active experiment proposal.
+- **Would change if:** The matched view comparison shows that score-2 material consistently improves or harms held-out language quality and assistant usefulness.
+
 ## Seed sources
 
-- [Current decision ledger](ULTRA_DECISION_LEDGER.md), especially the 2026-10-18 entries through 13:55 PDT.
+- [Current decision ledger](ULTRA_DECISION_LEDGER.md), especially the 2026-10-18 entries through 14:20 PDT.
 - [Sol senior strategy review](2026-10-18_senior_strategy_review_sol_v1.md).
 - [Sol conditional memory/data review](2026-10-18_memory_and_data_sota_review_sol_v1.md).
 - [Preserved local ML research index](/Volumes/NVM/t64-ml-research/INDEX.md).
+- [BabyLM second-challenge note](/Volumes/NVM/t64-ml-research/library/notes/2024-babylm-second-challenge.md).
+- [Falcon-H1-Tiny note](/Volumes/NVM/t64-ml-research/library/notes/2026-falcon-h1-tiny.md).
+- [Gemma 3 270M note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma3-270m.md).
