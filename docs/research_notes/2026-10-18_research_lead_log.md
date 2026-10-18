@@ -76,3 +76,8 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Added `MobileLLM-Pro Technical Report`, arXiv:2511.06719v1, to the local-only corpus as a saved PDF, focused note, and indexed source. Local commit `78919fd`; 42 artifacts / 20 source notes. Provenance and artifact hashes were verified.
 - Updated A-015: MobileLLM-Pro's full-logit KD improvement uses matching 202,048-token teacher/student vocabularies and does not resolve Tensor64's 8,192-token mapping question. Updated A-024: its CPU/accelerator 4-bit QAT-vs-PTQ results do not establish quality for Tensor64's hashed table or N64 path.
 - Tensor64's only unrelated dirty path remains `experiments/t64_quality/g1_screen_v1.py`. The scoped decision-doc changes are local and will not be pushed until a safe sync window; no test, training, GPU, inference, cloud, or hardware operation was run.
+
+## 2026-10-18 13:57 PDT — Shared-main state recheck
+
+- Rechecked through the repository main-only guard. Local Tensor64 `main` and `origin/main` now both point at `aa98bba`, which includes the two research-doc commits reported above; this lane did not push them.
+- The unrelated G1 screening edit remains the only Tensor64 working-tree change. Local corpus source commit is `78919fd` with cursor/log checkpoint `ecfee29`, 42 artifacts / 20 notes, no remote; `.DS_Store` metadata files remain untracked and untouched.

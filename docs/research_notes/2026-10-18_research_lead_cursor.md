@@ -1,6 +1,6 @@
 # T64 Research Lead Cursor
 
-Updated: 2026-10-18 13:55 PDT (host clock; latest ledger timestamp reviewed remains 14:20 PDT)
+Updated: 2026-10-18 13:57 PDT (host clock; latest ledger timestamp reviewed remains 14:20 PDT)
 
 ## Goal and milestone
 
@@ -8,7 +8,7 @@ Long-running T64 ML research lead. Three corpus milestones completed: six initia
 
 ## Repository state
 
-- Tensor64 local `main` and `origin/main` both point at `63e1853` at the latest check. A concurrent uncommitted edit to `experiments/t64_quality/g1_screen_v1.py` remains; it is not owned by this lane and was left untouched. Keep this lane's research commits local until the checkout has a safe sync window.
+- Tensor64 local `main` and `origin/main` both point at `aa98bba` at the latest check. This lane did not push; the prior two research-doc commits are now present on origin. A concurrent uncommitted edit to `experiments/t64_quality/g1_screen_v1.py` remains; it is not owned by this lane and was left untouched. Keep any new commits local until the checkout has a safe sync window.
 - The local corpus is `/Volumes/NVM/t64-ml-research`, branch `main`, latest source commit `78919fd` (MobileLLM-Pro), with no Git remote. It contains 42 hashed artifacts and 20 source notes. Never push or upload it.
 - Source papers/reports/cards and notes live only in the local corpus. Tensor64 contains decision-facing assumptions and this pointer skill.
 
@@ -32,10 +32,11 @@ Long-running T64 ML research lead. Three corpus milestones completed: six initia
 - Do not disturb other active agents or jobs. Live training/runtime state was not inspected in this milestone.
 - The owner addendum says the project is private, keep URL/version/SHA provenance, and do not add licensing notes or licensing gates at this stage.
 - Refreshed the register for the 13:40 provenance-only research policy, ledger through 14:20, and today's primary-source audit: 50B unique-data milestone, first 10B G1 run on about 5B unique tokens, label plan, flagged Gutenberg rules, lookup-memory controls, DCLM score-2 view comparison, and SOTA transfer limits. Added A-026/A-027 for SmolLM3 and the small SFT-DPO study and extended A-015/A-024 with MobileLLM-Pro's compatibility/quantizer limits. The partial-preview score-2 count and remaining threshold ambiguity are explicit.
+- At the 13:56 PDT recheck, `origin/main` had advanced and now matches local `aa98bba`; this lane made no push. The G1 screen edit is still the only Tensor64 working-tree change.
 - No audit packet was requested for this milestone.
 
 ## Next actions
 
 1. Continue the brief's remaining small-model coverage, checking the review queue before overlapping research.
 2. Determine whether full DCLM-Edu score-distribution metadata or an exact pinned filtering pipeline is available; the partial preview already confirms score-2 presence.
-3. Prepare audit packets when the T64 Lead asks; leave the current G1 edit untouched and refresh repo state before any sync or push.
+3. Prepare audit packets when the T64 Lead asks; leave the current G1 edit untouched and refresh repo state before any further sync or push.
