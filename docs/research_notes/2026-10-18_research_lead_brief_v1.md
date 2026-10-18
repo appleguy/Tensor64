@@ -43,3 +43,4 @@ First milestone (today): INDEX + notes for the 6 memory sources + register seede
 - Tensor64 keeps decision-facing docs (assumptions register, audit packets, experiment proposals) and a small skill
   `Tensor64/.agents/skills/t64-ml-research/SKILL.md` pointing agents at the library (mirror `n64-reference-research`).
 - Private: never upload papers or the repo anywhere.
+- Owner 13:40: private project - no licence notes or licence gating at this stage (provenance only).
