@@ -1,6 +1,6 @@
 # Tensor64 Assumptions Register
 
-Seeded 2026-10-18 from the current decision ledger and the two Sol reviews. This is a decision-facing index, not a second research library. External source notes and preserved papers live in the local-only repository at /Volumes/NVM/t64-ml-research.
+Seeded 2026-10-18 from the decision ledger and the two Sol reviews; refreshed against the latest owner decisions recorded in the ledger. This is a decision-facing index, not a second research library. External source notes and preserved papers live in the local-only repository at /Volumes/NVM/t64-ml-research.
 
 Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAIMED = external paper, report, or model-card result; DERIVED = arithmetic from stated inputs; HYPOTHESIS = proposed transfer or setting. Owner direction is labeled separately from evidence. Status values are Holds, Challenged, or Retired.
 
@@ -56,21 +56,21 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 ## A-008 — The clean-data milestone is 50B unique tokens
 
 - **Current position:** Build toward 50B unique screened tokens before treating a 10B-token run as representative of fresh-data training.
-- **Evidence:** Owner decision recorded in ledger line 129; the earlier 5B initial target in Sol's recommendation is superseded.
+- **Evidence:** Owner decision recorded in the 2026-10-18 12:55 PDT ledger entry; the earlier 5B initial target in Sol's recommendation is superseded.
 - **Status:** Holds as owner direction.
 - **Would change if:** The owner updates the target after measured source yield or training results.
 
 ## A-009 — Build one 150B-token screened superset and select deterministic run views
 
-- **Current position:** The owner selected a 150B-token superset, with 50B first, per-document metadata, and deterministic run views.
-- **Evidence:** Owner decision in ledger line 130. This is a data-system direction, not yet a verified corpus yield.
+- **Current position:** The owner selected a 150B-token superset, with 50B first, per-document metadata, and deterministic run views. The current label plan records education quality (0–5), assistant-likeness (0–3), persona/refusal flags, and an old-language score for later view selection.
+- **Evidence:** Owner decisions in the 2026-10-18 13:25 and 13:55 PDT ledger entries. This is a data-system direction, not yet a verified corpus yield or validated classifier.
 - **Status:** Holds as owner direction.
 - **Would change if:** Admission receipts show source coverage, quality, or storage constraints that require a revised plan, or the owner changes scope.
 
 ## A-010 — Current English data policy excludes code, math, non-English, and refusal text, while retaining persona material
 
-- **Current position:** Keep persona/roleplay text with a persona marker; add conversational English and reference/how-to sources; use Gutenberg only after a modern-language check.
-- **Evidence:** Owner decision in ledger lines 130–131. This supersedes earlier persona-exclusion proposals in the Sol review.
+- **Current position:** Keep persona/roleplay text with a persona marker; add conversational English and reference/how-to sources. Exclude code, math, non-English, and refusal text. This supersedes earlier persona-exclusion proposals in the Sol review.
+- **Evidence:** Owner decisions in the 2026-10-18 13:25 and 13:40 PDT ledger entries.
 - **Status:** Holds as current data policy.
 - **Would change if:** The owner changes policy after repeated audits or measured quality regressions.
 
@@ -130,9 +130,23 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 - **Status:** Challenged.
 - **Would change if:** A 25M Tensor64 model performs on frozen source-disjoint open-domain factual and assistant evaluations.
 
+## A-019 — Gutenberg should be admitted as a flagged family with view-level modernity filters
+
+- **Current position:** Admit PG-19 as a separate flagged family (1612–1918). The default view rule is publication year >=1850 and archaic-word score <3 per 1,000 words, with a <=4% cap per view; the ledger reports this keeps 71% of words. A stricter LLM archaic-language threshold may be tried later.
+- **Evidence:** Owner decision in the 2026-10-18 13:55 PDT ledger entry. These are operational view rules, not measured evidence that the retained text matches modern English quality or assistant use.
+- **Status:** Holds as current owner direction; quality transfer remains unverified.
+- **Would change if:** Sample review or later labeling shows the filter retains unsuitable material, corpus statistics change, or the owner revises the view rule.
+
+## A-020 — Current first 10B training run is not a fresh 10B-token corpus test
+
+- **Current position:** Start the owner-directed first 10B-token run on G1 when its receipt lands; the current plan contains about 5B unique tokens, so the run is expected to revisit data. Interpret results with that exposure in mind.
+- **Evidence:** Owner decision in the 2026-10-18 13:55 PDT ledger entry; the unique-token estimate is recorded there as a planning figure pending the G1 receipt.
+- **Status:** Holds as current run plan; exact data exposure remains pending receipt.
+- **Would change if:** The G1 receipt reports a materially different unique-token count or the owner changes the run plan.
+
 ## Seed sources
 
-- [Current decision ledger](ULTRA_DECISION_LEDGER.md), especially lines 117–131.
+- [Current decision ledger](ULTRA_DECISION_LEDGER.md), especially the 2026-10-18 entries through 13:55 PDT.
 - [Sol senior strategy review](2026-10-18_senior_strategy_review_sol_v1.md).
 - [Sol conditional memory/data review](2026-10-18_memory_and_data_sota_review_sol_v1.md).
 - [Preserved local ML research index](/Volumes/NVM/t64-ml-research/INDEX.md).

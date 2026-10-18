@@ -30,3 +30,10 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Tensor64 main advanced to 783268e and origin/main aligned. The Data Lead cursor commit included this lane's staged register/cursor/log updates along with Data Lead's own cursor change; no history rewrite was made.
 - Current Tensor64 data/DDP worktree changes remain untouched. The local paper library remains clean at 73949a8 with no remote.
 - This lane did not push the local-only corpus.
+
+## 2026-10-18 13:15 PDT — owner policy and data-plan reconciliation
+
+- Confirmed the 13:40 owner addendum is reflected in the local corpus rules: URL/version/retrieval-date/SHA-256 provenance only; no license-note field or research gate. The library remains local-only, clean, and remote-free at 73949a8.
+- Refreshed the Tensor64 assumptions register from the latest ledger entry (labeled 13:55 PDT): 50B unique-data milestone plus the first 10B G1 run on an estimated 5B unique tokens; quality metadata labels; Gutenberg PG-19 flagged-family defaults. G1 estimates and view quality remain pending validation.
+- Current host clock is 13:15 PDT, earlier than the latest supplied ledger timestamp; retained both timestamps explicitly rather than silently reconciling them.
+- Shared Tensor64 index and worktree contain active staged changes from other lanes. Left them untouched and did not commit or push.
