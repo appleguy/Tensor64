@@ -124,6 +124,11 @@ def make_view_fixture(root: Path):
     for suffix in ("start.npy", "length.npy", "cumulative_starts.npy", "metadata.npy", "sha256.bin"):
         path = Path(str(stem) + "." + suffix)
         file_hashes[path.name] = file_record(path)
+    locked_sha_values = sorted({doc_hashes[4].hex()})
+    locked_hits_path = root / "locked_eval_hits.json"
+    locked_hits_path.write_text(json.dumps({"doc_ordinals": [4], "doc_sha256": locked_sha_values},
+                                           sort_keys=True), encoding="utf8")
+    file_hashes[locked_hits_path.name] = file_record(locked_hits_path)
     manifest = {
         "schema": "t64-document-superset-root-v1",
         "pretrain_only": True,
@@ -144,6 +149,13 @@ def make_view_fixture(root: Path):
                  "marker_list_sha256": "2" * 64},
             ],
             "source_groups": {"path": "groups.tsv", "sha256": file_hashes["groups.tsv"]["sha256"]},
+        },
+        "locked_eval": {
+            "schema": "t64-locked-eval-scan-v1",
+            "exclusion_set_sha256": hashlib.sha256("\n".join(locked_sha_values).encode()).hexdigest(),
+            "split_hit_counts": {"train": 1, "val": 0},
+            "total_hit_count": 1,
+            "hits_file": "locked_eval_hits.json",
         },
     }
     (root / "build_manifest.json").write_text(json.dumps(manifest, sort_keys=True), encoding="utf8")
@@ -288,6 +300,11 @@ class DocumentMaskedSamplerScaleTests(unittest.TestCase):
             sampler = DocumentMaskedSamplerV2(
                 root, "train", 8, {"general": 1.0}, seed=75,
                 view_indices={"general": second["index"]})
+            _locked_sampler, locked_stats = build_eval_disjoint_sampler(
+                root, "train", 8, {"general": 1.0}, 0, 8192, 75,
+                {"train": {"general": {hashes[4].hex()}}, "val": {"general": set()}},
+                view_indices={"general": second["index"]})
+            self.assertEqual(locked_stats["general"]["documents_excluded"], 1)
             allowed = set(ordinals.tolist())
             for _ in range(10):
                 x, y, _left, _valid = sampler.batch(32, torch.device("cpu"))
@@ -313,7 +330,7 @@ class DocumentMaskedSamplerScaleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "root"
             root.mkdir()
-            make_view_fixture(root)
+            hashes = make_view_fixture(root)
             spec = {
                 "schema": "t64-document-view-spec-v1", "split": "val",
                 "sources": [{"source_id": 0, "weight": 1, "min_policy_screen_version": 1},
@@ -324,6 +341,36 @@ class DocumentMaskedSamplerScaleTests(unittest.TestCase):
             result = build_document_view(root, "val", "general", spec, Path(td) / "view")
             ordinals = np.load(result["index"], mmap_mode="r", allow_pickle=False)
             self.assertEqual(ordinals.tolist(), [6])
+
+    def test_view_requires_scanner_contract_and_checks_per_split_counts(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "root"
+            root.mkdir()
+            hashes = make_view_fixture(root)
+            spec = {
+                "schema": "t64-document-view-spec-v1", "split": "train",
+                "sources": [{"source_id": 0, "weight": 1, "min_policy_screen_version": 1},
+                            {"source_id": 1, "weight": 1, "min_policy_screen_version": 1}],
+                "quality_thresholds": {}, "token_budget": 100, "seed": 9,
+                "persona_marker": "exclude", "exclusions": {},
+            }
+            manifest_path = root / "build_manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf8"))
+            del manifest["locked_eval"]
+            manifest_path.write_text(json.dumps(manifest, sort_keys=True), encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "missing the locked-eval scan contract"):
+                build_document_view(root, "train", "general", spec, Path(td) / "view-missing")
+
+            manifest["locked_eval"] = {
+                "schema": "t64-locked-eval-scan-v1",
+                "exclusion_set_sha256": hashlib.sha256("\n".join(sorted({hashes[4].hex()})).encode()).hexdigest(),
+                "split_hit_counts": {"train": 0, "val": 1},
+                "total_hit_count": 1,
+                "hits_file": "locked_eval_hits.json",
+            }
+            manifest_path.write_text(json.dumps(manifest, sort_keys=True), encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "manifest counts disagree with metadata"):
+                build_document_view(root, "train", "general", spec, Path(td) / "view-mismatch")
 
     def test_view_locked_eval_uses_mandatory_bit_when_sha_sidecar_is_absent(self):
         with tempfile.TemporaryDirectory() as td:

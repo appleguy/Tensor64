@@ -58,6 +58,56 @@ def _manifest_file_sha(files: dict[str, Any], name: str) -> str | None:
     return None
 
 
+def _locked_eval_ordinals(root: Path, manifest: dict[str, Any], doc_count: int) -> np.ndarray:
+    contract = manifest["locked_eval"]
+    hits_name = contract.get("hits_file")
+    if not isinstance(hits_name, str) or not hits_name:
+        raise ValueError("locked-eval contract must name its hit sidecar")
+    relative = Path(hits_name)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError("locked-eval hit sidecar path must stay inside the corpus root")
+    hits_path = root / relative
+    if not hits_path.is_file() or hits_path.is_symlink():
+        raise ValueError("locked-eval hit sidecar is missing or invalid")
+    files = manifest.get("files")
+    if not isinstance(files, dict):
+        raise ValueError("manifest files must map paths to SHA-256 values")
+    expected_sha = _manifest_file_sha(files, relative.as_posix())
+    if not isinstance(expected_sha, str) or _sha256(hits_path) != expected_sha:
+        raise ValueError("locked-eval hit sidecar hash disagrees with the root manifest")
+    try:
+        hit_rows = json.loads(hits_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError("invalid locked-eval hit sidecar") from exc
+    if not isinstance(hit_rows, dict):
+        raise ValueError("locked-eval hit sidecar must contain an object")
+    raw_ordinals = hit_rows.get("doc_ordinals")
+    if not isinstance(raw_ordinals, list):
+        raise ValueError("locked-eval hit sidecar must list document ordinals")
+    previous = -1
+    for value in raw_ordinals:
+        if (isinstance(value, bool) or not isinstance(value, int) or
+                value <= previous or value >= doc_count):
+            raise ValueError("locked-eval document ordinals must be sorted, unique, and in range")
+        previous = value
+    if len(raw_ordinals) != contract["total_hit_count"]:
+        raise ValueError("locked-eval hit sidecar count disagrees with the root manifest")
+    raw_shas = hit_rows.get("doc_sha256")
+    if (not isinstance(raw_shas, list) or any(not isinstance(value, str) or len(value) != 64
+                                              for value in raw_shas) or
+            raw_shas != sorted(set(raw_shas))):
+        raise ValueError("locked-eval hit sidecar SHA list must be sorted and unique")
+    try:
+        for value in raw_shas:
+            bytes.fromhex(value)
+    except ValueError as exc:
+        raise ValueError("locked-eval hit sidecar contains a non-hex SHA-256") from exc
+    digest = hashlib.sha256("\n".join(raw_shas).encode("utf-8")).hexdigest()
+    if digest != contract["exclusion_set_sha256"]:
+        raise ValueError("locked-eval exclusion-set SHA disagrees with the hit sidecar")
+    return np.asarray(raw_ordinals, dtype="<i8")
+
+
 def _binary_paths(root: Path, split: str, family: str) -> dict[str, Path]:
     prefix = family if (root / f"{family}.bin").is_file() else f"{split}_{family}"
     stem = root / f"{prefix}.doc_spans"
@@ -99,6 +149,25 @@ def _load_root(root: Path) -> tuple[dict[str, Any], Path, str]:
     for key in ("sources", "shards", "policy_screens", "source_groups"):
         if key not in registries:
             raise ValueError("manifest registry missing: " + key)
+    locked_eval = manifest.get("locked_eval")
+    if not isinstance(locked_eval, dict) or locked_eval.get("schema") != "t64-locked-eval-scan-v1":
+        raise ValueError("superset root is missing the locked-eval scan contract")
+    exclusion_sha = locked_eval.get("exclusion_set_sha256")
+    if not isinstance(exclusion_sha, str) or len(exclusion_sha) != 64:
+        raise ValueError("locked-eval contract needs an exclusion-set SHA-256")
+    try:
+        bytes.fromhex(exclusion_sha)
+    except ValueError as exc:
+        raise ValueError("locked-eval exclusion-set SHA-256 is not hexadecimal") from exc
+    split_hits = locked_eval.get("split_hit_counts")
+    if (not isinstance(split_hits, dict) or set(split_hits) != {"train", "val"} or
+            any(isinstance(split_hits[name], bool) or not isinstance(split_hits[name], int) or
+                split_hits[name] < 0 for name in ("train", "val"))):
+        raise ValueError("locked-eval split_hit_counts must contain nonnegative train and val counts")
+    total_hits = locked_eval.get("total_hit_count")
+    if (isinstance(total_hits, bool) or not isinstance(total_hits, int) or total_hits < 0 or
+            total_hits != split_hits["train"] + split_hits["val"]):
+        raise ValueError("locked-eval total_hit_count disagrees with split_hit_counts")
     return manifest, manifest_path, hashlib.sha256(manifest_bytes).hexdigest()
 
 
@@ -513,6 +582,11 @@ def build_document_view(root: Path, split: str, family: str, spec: dict[str, Any
     expected_start = 0
     expected_samples = 0
     locked_eval_hit_count = 0
+    observed_locked_eval_counts = {"train": 0, "val": 0}
+    hit_ordinals = _locked_eval_ordinals(root, manifest, len(starts))
+    if len(hit_ordinals) and (int(hit_ordinals[0]) < 0 or int(hit_ordinals[-1]) >= len(starts)):
+        raise ValueError("locked-eval sidecar ordinal is outside the document index")
+    hit_cursor = 0
     seed = normalized["seed"]
     for first in range(0, len(starts), chunk_rows):
         end = min(len(starts), first + chunk_rows)
@@ -534,7 +608,14 @@ def build_document_view(root: Path, split: str, family: str, spec: dict[str, Any
         rows = metadata[first:end]
         locked_hits = (rows["holdout_flag"] & np.uint8(0b10)) != 0
         val_hits = (rows["holdout_flag"] & np.uint8(0b01)) != 0
-        locked_eval_hit_count += int(np.count_nonzero(locked_hits & (val_hits if split == "val" else ~val_hits)))
+        flagged_ordinals = first + np.flatnonzero(locked_hits)
+        expected_hit_block = hit_ordinals[hit_cursor:hit_cursor + len(flagged_ordinals)]
+        if not np.array_equal(flagged_ordinals, expected_hit_block):
+            raise ValueError("locked-eval hit ordinals disagree with metadata holdout bits")
+        hit_cursor += len(flagged_ordinals)
+        observed_locked_eval_counts["train"] += int(np.count_nonzero(locked_hits & ~val_hits))
+        observed_locked_eval_counts["val"] += int(np.count_nonzero(locked_hits & val_hits))
+        locked_eval_hit_count = observed_locked_eval_counts[split]
         ordinals = np.arange(first, end, dtype=np.uint64)
         priorities = _hash_priorities(ordinals, rows["source_id"], seed)
         for source_id in source_ids:
@@ -552,6 +633,13 @@ def build_document_view(root: Path, split: str, family: str, spec: dict[str, Any
                 shortest[source_id] = candidate
     if expected_start != token_count:
         raise ValueError("binary document spans do not cover the token file")
+    contract = manifest["locked_eval"]
+    if observed_locked_eval_counts != contract["split_hit_counts"]:
+        raise ValueError("locked-eval manifest counts disagree with metadata holdout bits")
+    if sum(observed_locked_eval_counts.values()) != contract["total_hit_count"]:
+        raise ValueError("locked-eval total count disagrees with metadata holdout bits")
+    if hit_cursor != len(hit_ordinals):
+        raise ValueError("locked-eval hit sidecar contains unflagged documents")
     quotas = _waterfill_quotas(token_mass, source_rows, normalized["token_budget"])
     fallback_rows = {}
     for source_id in source_ids:

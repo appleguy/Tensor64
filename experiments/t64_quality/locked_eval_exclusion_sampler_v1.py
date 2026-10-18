@@ -151,11 +151,35 @@ def filter_live_sampler(sampler, root: Path, split: str,
             receipt_path = sampler.view_indices[family].with_name(
                 sampler.view_indices[family].name[:-len("_doc_ordinals.npy")] + "_receipt.json")
             receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-            if receipt.get("locked_eval_hit_count") != len(wanted):
-                raise RuntimeError("View holdout-bit count disagrees with pinned locked-eval exclusions")
             metadata_prefix = family if (froot / f"{family}.bin").is_file() else f"{split}_{family}"
             metadata_path = froot / f"{metadata_prefix}.doc_spans.metadata.npy"
             metadata = np.load(metadata_path, mmap_mode="r", allow_pickle=False)
+            root_manifest_path = froot / "build_manifest.json"
+            manifest = json.loads(root_manifest_path.read_text(encoding="utf-8"))
+            locked = manifest.get("locked_eval", {})
+            manifest_sha = sha(root_manifest_path)
+            if receipt.get("root_manifest_sha256") != manifest_sha:
+                raise RuntimeError("View receipt refers to a different root manifest")
+            if (locked.get("schema") != "t64-locked-eval-scan-v1" or
+                    locked.get("split_hit_counts", {}).get(split) != len(wanted) or
+                    receipt.get("locked_eval_hit_count") != len(wanted)):
+                raise RuntimeError("View holdout-bit count disagrees with pinned locked-eval exclusions")
+            hits_path = froot / locked.get("hits_file", "")
+            hits = json.loads(hits_path.read_text(encoding="utf-8"))
+            hit_ordinals = np.asarray(hits.get("doc_ordinals", []), dtype=np.int64)
+            hit_flags = np.asarray(metadata["holdout_flag"][hit_ordinals], dtype=np.uint8)
+            hit_in_split = ((hit_flags & np.uint8(1)) != 0) if split == "val" else ((hit_flags & np.uint8(1)) == 0)
+            split_hit_ordinals = hit_ordinals[hit_in_split]
+            sha_path = froot / f"{metadata_prefix}.doc_spans.sha256.bin"
+            if sha_path.is_file() and not sha_path.is_symlink():
+                if sha_path.stat().st_size != len(metadata) * 32:
+                    raise RuntimeError("Locked-eval document SHA sidecar geometry is invalid")
+                sha_rows = np.memmap(sha_path, dtype="V32", mode="r", shape=(len(metadata),))
+                split_sha = {bytes(sha_rows[int(row)]).hex() for row in split_hit_ordinals}
+                all_sha = {bytes(sha_rows[int(row)]).hex() for row in hit_ordinals}
+                exclusion_sha = hashlib.sha256("\n".join(sorted(all_sha)).encode("utf-8")).hexdigest()
+                if split_sha != wanted or exclusion_sha != locked.get("exclusion_set_sha256"):
+                    raise RuntimeError("G2 locked-eval hits disagree with the pinned SHA exclusions")
             ordinals = view_index.ordinals
             for first in range(0, len(ordinals), 262144):
                 rows = np.asarray(ordinals[first:first + 262144], dtype=np.int64)
