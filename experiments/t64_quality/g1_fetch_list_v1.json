@@ -1,0 +1,122 @@
+{
+ "schema": "t64-g1-fetch-list-v1",
+ "files": [
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00001-of-00234.parquet",
+   "size": 2409781018,
+   "sha256": "042c3142b34e287b9e010f0caec83a0e5325a7332559de26229a4e83da9c3eea",
+   "license": "odc-by"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00002-of-00234.parquet",
+   "size": 2361762002,
+   "sha256": "6852af18f8f2441e68b37fe70794ceaebab6cf83ba3e9e842e7eec7fd34aafd9",
+   "license": "odc-by"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00001-of-00104.parquet",
+   "size": 1175620980,
+   "sha256": "6d7662f05a7652ce0075e5986bd69161943baf640c15b6ef720cfaef11c4ae60",
+   "license": "odc-by"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/000_00001.parquet",
+   "size": 2910354461,
+   "sha256": "51a2e8b413a1c4d6930c505eb9d57e032475396b465ee4d0a6bc8a701bbc1554",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/000_00002.parquet",
+   "size": 2911343022,
+   "sha256": "2cd896fcea19d71487f85d3aa94408841acea4a66095ab089c6ed02d331f05eb",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/000_00003.parquet",
+   "size": 2903191795,
+   "sha256": "e3f3690dd00610be37af0e3758219b23d0e506e8f8b0c7aa24e44515b9eb45ff",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/000_00004.parquet",
+   "size": 2906710032,
+   "sha256": "bb18f4a39b947954744f133615f02b58a5d318e823b529d74c972250c52a8850",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/000_00005.parquet",
+   "size": 2916537787,
+   "sha256": "308a69c6a04cc06f4767ff47b3628a65d1605a7df6d24913a4d00a2d5d443639",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/000_00006.parquet",
+   "size": 2911322504,
+   "sha256": "774b74d06fe86026b72b4708a372c7edd833a5883e249d698623eaa4df2a09ed",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "wikipedia_en",
+   "repo": "wikimedia/wikipedia",
+   "rev": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+   "path": "20231101.en/train-00001-of-00041.parquet",
+   "size": 351448367,
+   "sha256": "6cd57a5825312ca966313d4a1b614690b5c4fb53cee9b124bc0e999977eb36cf",
+   "license": "cc-by-sa-3.0+gfdl"
+  },
+  {
+   "name": "wikipedia_en",
+   "repo": "wikimedia/wikipedia",
+   "rev": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+   "path": "20231101.en/train-00002-of-00041.parquet",
+   "size": 329024669,
+   "sha256": "b18674f163d4f106e43396fd58412a79b80a418c72bb728c20af439e7ca4d5b7",
+   "license": "cc-by-sa-3.0+gfdl"
+  },
+  {
+   "name": "wikipedia_en",
+   "repo": "wikimedia/wikipedia",
+   "rev": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+   "path": "20231101.en/train-00003-of-00041.parquet",
+   "size": 330779424,
+   "sha256": "0b8a6f452f5ef59d0986a067f70110feb16d7c1d281ba2db0b3df32933618fcc",
+   "license": "cc-by-sa-3.0+gfdl"
+  },
+  {
+   "name": "wikipedia_en",
+   "repo": "wikimedia/wikipedia",
+   "rev": "b04c8d1ceb2f5cd4588862100d08de323dccfbaa",
+   "path": "20231101.en/train-00004-of-00041.parquet",
+   "size": 306945391,
+   "sha256": "1424300f113c13ee022b7929185fa4f7e20c6195ba563d728e8a3dc47c8e9aba",
+   "license": "cc-by-sa-3.0+gfdl"
+  }
+ ]
+}
