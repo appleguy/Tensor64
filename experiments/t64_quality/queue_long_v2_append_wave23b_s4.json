@@ -1,0 +1,68 @@
+[
+ {
+  "id": "L99a_s4_c96_300_on_L231",
+  "sft": {
+   "base": "L231_lead_3p5b_refined_v3",
+   "steps": 300,
+   "data_dir": "data_sft_english_screened_s4_c96",
+   "data_manifest_sha256": "cca5872b41482f07707bb681479966d77f527159d27e65eb08ccfa81d0cc848a"
+  },
+  "description": "Lane M matched SFT, S4 relaxed-filter corpus (~1 epoch / 300 steps x 131072 on 39.36M train positions; 121,080 train dialogues: smol-smoltalk c96 + S1 v3 c96 + S2-IF v2 + 200 self-identity; owner-relaxed persona/system/disclaimer rules) | arm L99a_s4_c96_300_on_L231: base L231_lead_3p5b_refined_v3, 300 steps, corpus data_sft_english_screened_s4_c96:cca5872b41482f07707bb681479966d77f527159d27e65eb08ccfa81d0cc848a"
+ },
+ {
+  "id": "L99a_s4_c96_300_on_L231_eval_sampled",
+  "eval_variant": {
+   "of": "L99a_s4_c96_300_on_L231",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L99a_s4_c96_300_on_L231 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L99a_s4_c96_300_on_L231_factual",
+  "factual_eval": {
+   "of": "L99a_s4_c96_300_on_L231"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L99a_s4_c96_300_on_L231 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L99a_s4_c96_300_on_L231_ifeval",
+  "eval_variant": {
+   "of": "L99a_s4_c96_300_on_L231",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L99a_s4_c96_300_on_L231 final"
+ },
+ {
+  "id": "L99b_s4_c96_600_on_L231",
+  "sft": {
+   "base": "L231_lead_3p5b_refined_v3",
+   "steps": 600,
+   "data_dir": "data_sft_english_screened_s4_c96",
+   "data_manifest_sha256": "cca5872b41482f07707bb681479966d77f527159d27e65eb08ccfa81d0cc848a"
+  },
+  "description": "Lane M matched SFT, S4 relaxed-filter corpus (~2 epochs / 600 steps x 131072 on 39.36M train positions; 121,080 train dialogues: smol-smoltalk c96 + S1 v3 c96 + S2-IF v2 + 200 self-identity; owner-relaxed persona/system/disclaimer rules) | arm L99b_s4_c96_600_on_L231: base L231_lead_3p5b_refined_v3, 600 steps, corpus data_sft_english_screened_s4_c96:cca5872b41482f07707bb681479966d77f527159d27e65eb08ccfa81d0cc848a"
+ },
+ {
+  "id": "L99b_s4_c96_600_on_L231_eval_sampled",
+  "eval_variant": {
+   "of": "L99b_s4_c96_600_on_L231",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L99b_s4_c96_600_on_L231 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L99b_s4_c96_600_on_L231_factual",
+  "factual_eval": {
+   "of": "L99b_s4_c96_600_on_L231"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L99b_s4_c96_600_on_L231 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L99b_s4_c96_600_on_L231_ifeval",
+  "eval_variant": {
+   "of": "L99b_s4_c96_600_on_L231",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L99b_s4_c96_600_on_L231 final"
+ }
+]
