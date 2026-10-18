@@ -31,6 +31,10 @@ AskUserQuestion selector. Pacific time.
    and wave26 L254 (consider a WSD variant), verify seeds, and score with val_rescore_v1 (NOT receipt final_val). Queue L251 (Muon) when Luna A ships it.
    Mac GLM (from ~16:30): GLM-Mac Lead asks "launching Mac <Flash|Full> in ~10 min, which prompt?" per launch (owner rule);
    answer with doc path + commit reflecting the latest state. Current intent = queue v3 (480bb9c): Full P1, Flash P3, Full P4, Flash P5.
+   OWNER PROGRESS PAGE (owner ask 10:20): Claude Doc "Tensor64 Progress" https://claude.ai/code/artifact/4ecf5e5d-aea9-438a-aa63-bb687d5a196d
+   - update at milestones (not on a timer), plain names, no codenames; end each update with a steering selector in-session.
+   Owner 10:15: cuda:1 must NOT be dedicated to z-voice; z = 1 of 4 Artemis slots. Asked WRX80 Lead to move z to the 3090 server
+   (:19190) and free cuda:1 -> GLM Vulkan A/B (<=2 h) -> training lane 1 (lanes ["0","1"]).
 
 **Key results today:** S3/S4 open SFT (13.5M/41.4M tokens) give no IF gain (prompt-strict 0.8-7.5%) -> teacher constraint
 data + DPO. Engram 1B val NLL: 1.5x INT4 rows 3.1858 vs 1x 3.2103 (-0.76%), 8x32 heads 3.1905. Teacher pilots: Artemis Q8 /
