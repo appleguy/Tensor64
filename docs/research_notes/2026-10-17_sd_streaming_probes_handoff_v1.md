@@ -25,3 +25,9 @@ Finish: write `docs/research_notes/2026-10-17_sd_streaming_probes_v1.md` (table 
 tok/s budget for: two-tier Engram, streamed experts, topic bank swaps) and stage only your files; commit
 (end with `Co-Authored-By: GPT-6-Luna (Codex) <noreply@openai.com>`), push, stop. If a probe is blocked,
 record the exact blocker and continue with the next.
+
+## Addendum (2026-10-17 19:25, from GLM Full r1 triage)
+- P-C should include Full's cheapest decision probe for streamed experts: a dummy continuous 1 MB/token PI DMA into a scratch
+  buffer on the *deployed* 433 ms/token pipeline, measuring Δms/token. Δ <= 20 ms/MB keeps streamed experts alive; Δ >= 56 ms
+  (the old slab-streaming result) kills them.
+- P-A gating form: one 4 KiB SD read mid-token for 1,000 tokens of the deployed pipeline; pass if Δ < 20 ms and 0 FPGA errors.
