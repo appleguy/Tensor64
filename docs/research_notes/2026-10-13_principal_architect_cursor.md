@@ -29,6 +29,8 @@ AskUserQuestion selector. Pacific time.
    (verbatim prompt). Queue lanes ["0"], PAUSED until 12:50 (glm-full-window). Lane 1 = z-voice from 09:15; 3090 = ifc1 Artemis from ~09:30.
    After the GLM release note (~12:45): grade Full P2 vs Flash P2, then append the s2028 rows of `queue_long_v2_append_wave25_seeds.json`
    and wave26 L254 (consider a WSD variant), verify seeds, and score with val_rescore_v1 (NOT receipt final_val). Queue L251 (Muon) when Luna A ships it.
+   Mac GLM (from ~16:30): GLM-Mac Lead asks "launching Mac <Flash|Full> in ~10 min, which prompt?" per launch (owner rule);
+   answer with doc path + commit reflecting the latest state. Current intent = queue v3 (480bb9c): Full P1, Flash P3, Full P4, Flash P5.
 
 **Key results today:** S3/S4 open SFT (13.5M/41.4M tokens) give no IF gain (prompt-strict 0.8-7.5%) -> teacher constraint
 data + DPO. Engram 1B val NLL: 1.5x INT4 rows 3.1858 vs 1x 3.2103 (-0.76%), 8x32 heads 3.1905. Teacher pilots: Artemis Q8 /
