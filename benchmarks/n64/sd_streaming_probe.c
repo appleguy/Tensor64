@@ -34,7 +34,7 @@
 #define T64_PI_DOM1_RLS (*(volatile uint32_t *)0xA4600020u)
 #define T64_SP_STATUS (*(volatile uint32_t *)0xA4040010u)
 #define T64_SP_STATUS_HALT 0x00000001u
-#define T64_RSP_MAX_REPEAT 65535u
+#define T64_RSP_MAX_REPEAT 8192u
 #define T64_RSP_CAL_REPEAT 4096u
 #define T64_RSP_OUTPUT_HALFWORDS 64u
 
@@ -189,6 +189,19 @@ static bool t64_init_pi_asset(uint32_t minimum_bytes, t64_pi_asset_t *asset)
     return true;
 }
 
+static void t64_rsp_drain(uint32_t timeout_ms)
+{
+    rspq_syncpoint_t sync = rspq_syncpoint_new();
+    uint32_t start = TICKS_READ();
+    uint64_t limit = (uint64_t)timeout_ms * T64_PROBE_TICKS_PER_SECOND / 1000u;
+    while (!rspq_syncpoint_check(sync)) {
+        if ((uint64_t)(TICKS_READ() - start) > limit) {
+            t64_hwtelemetry_logf("ERROR,rsp_drain_timed_out,ms=%" PRIu32 "\n", timeout_ms);
+            break;
+        }
+    }
+}
+
 static void t64_init_rsp_fixture(void)
 {
     for (uint32_t i = 0; i < sizeof(t64_rsp_weights); ++i)
@@ -197,9 +210,9 @@ static void t64_init_rsp_fixture(void)
         t64_rsp_activation[i] = (int16_t)((int32_t)(i * 7u) - 64);
     memset(t64_rsp_output, 0, sizeof(t64_rsp_output));
     gemv_i4v_probe_preload(t64_rsp_weights, t64_rsp_activation);
-    rspq_wait();
+    t64_rsp_drain(2000);
     gemv_i4v_probe_store(t64_rsp_output);
-    rspq_wait();
+    t64_rsp_drain(2000);
 }
 
 static bool t64_rsp_is_running(void)
@@ -231,7 +244,7 @@ static uint32_t t64_run_rsp_block(rspq_block_t *block)
 {
     uint32_t start = TICKS_READ();
     rspq_block_run(block);
-    rspq_wait();
+    t64_rsp_drain(2000);
     return TICKS_READ() - start;
 }
 
@@ -454,7 +467,7 @@ static bool t64_run_pa_probe(bool memory_expanded)
             }
             if (use_rsp) {
                 gemv_i4v_probe_store(t64_rsp_output);
-                rspq_wait();
+                t64_rsp_drain(5000);
             }
         }
     }
@@ -475,7 +488,7 @@ static bool t64_run_pa_probe(bool memory_expanded)
         }
         if (use_rsp) {
             gemv_i4v_probe_store(t64_rsp_output);
-            rspq_wait();
+            t64_rsp_drain(5000);
         }
     }
 
@@ -715,7 +728,7 @@ static bool t64_run_pb_probe(bool memory_expanded)
         return false;
     }
     rspq_block_run(cal);
-    rspq_wait();
+    t64_rsp_drain(2000);
     uint32_t rsp_cal_ticks = TICKS_READ() - rsp_cal_start;
     rspq_block_free(cal);
     uint32_t ticks_per_repeat = rsp_cal_ticks / T64_RSP_CAL_REPEAT;
@@ -771,7 +784,7 @@ static bool t64_run_pb_probe(bool memory_expanded)
                                          &stage_ticks, &commands);
             bool rsp_active_end = t64_rsp_is_running();
             gemv_i4v_probe_store(t64_rsp_output);
-            rspq_wait();
+            t64_rsp_drain(10000);
             uint32_t rsp_ticks = TICKS_READ() - rsp_start;
             uint32_t crc_sd = 0, crc_cart = 0, mismatch = UINT32_MAX;
             bool verify_ok = stage_ok && t64_pb_verify(
@@ -1100,7 +1113,7 @@ static bool t64_run_pc_probe(bool memory_expanded)
                 dma_read_async(buffers[dest], source, bytes);
                 uint32_t rsp_start = TICKS_READ();
                 rspq_block_run(blocks[current]);
-                rspq_wait();
+                t64_rsp_drain(2000);
                 uint32_t rsp_end = TICKS_READ();
                 rsp_overlap_ticks += rsp_end - rsp_start;
                 dma_wait();
