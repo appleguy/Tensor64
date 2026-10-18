@@ -25,11 +25,10 @@ AskUserQuestion selector. Pacific time.
    rows. D pY done (probes report d6a0f82). Resume with `codex resume <id> --remote unix://` (no permission flags).
 6. Sol 6.1 xhigh (owner-approved): tomorrow after L247 + GLM P1, launch the INT4 Engram v3 N64 runtime port with pinned
    geometry (bit-exact vs simulator on console, HIL skill).
-7. 04:45 PDT: L249c (WSD) POSITIVE (ledger). Seed-2027 replicates (L252 s2027, L253 s2027 + evals; spec copy T:\z-scratch\t64q1\wave25_s2027.json)
-   appended on lane 1 (WRX80 at 911f9f9, no old tick running). ~2 h per arm incl. evals -> expect done ~08:45. Lane 1 MUST be idle by 09:15 for
-   z-voice: if L253 s2027 is still training at ~08:45, tell WRX80 Lead (do not kill). At ~09:10 when GLM releases cuda:0: `--set-lanes ["0"]`,
-   append the s2028 rows of `queue_long_v2_append_wave25_seeds.json` (filter ids with s2028), verify each receipt's seed, then wave26 L254.
-   06:55: score arms with val_rescore_v1 (fixed 1024-seq set), NOT receipt final_val (seed-dependent 64-seq). Also queue L251 (Muon) once Luna A ships it. Consider WSD as default for new (non-replicate) arms incl. L254 variant.
+7. 08:55 PDT: GLM released cuda:0 (08:47); owner asked (via GLM Lead) for a Full run, so cuda:0 is lent to GLM Full ~09:15-12:45 on P2
+   (verbatim prompt). Queue lanes ["0"], PAUSED until 12:50 (glm-full-window). Lane 1 = z-voice from 09:15; 3090 = ifc1 Artemis from ~09:30.
+   After the GLM release note (~12:45): grade Full P2 vs Flash P2, then append the s2028 rows of `queue_long_v2_append_wave25_seeds.json`
+   and wave26 L254 (consider a WSD variant), verify seeds, and score with val_rescore_v1 (NOT receipt final_val). Queue L251 (Muon) when Luna A ships it.
 
 **Key results today:** S3/S4 open SFT (13.5M/41.4M tokens) give no IF gain (prompt-strict 0.8-7.5%) -> teacher constraint
 data + DPO. Engram 1B val NLL: 1.5x INT4 rows 3.1858 vs 1x 3.2103 (-0.76%), 8x32 heads 3.1905. Teacher pilots: Artemis Q8 /
