@@ -31,3 +31,15 @@ Auditors: Sol 6.1 xhigh and GLM-5.3 Full (same packet, independent). The T64 Lea
 Ask the owner only via the T64 Lead (no direct questions). Pacific time. Never fabricate: if you cannot open a source, say
 so. Commit small and often; keep a cursor at `docs/research_notes/2026-10-18_research_lead_cursor.md`.
 First milestone (today): INDEX + notes for the 6 memory sources + register seeded, then report.
+
+## Addendum 13:35 (owner): local paper library repo `t64-ml-research`
+- Create `/Volumes/NVM/t64-ml-research`, a standalone LOCAL-ONLY git repo (no remote, never pushed), modelled on
+  `/Volumes/NVM/n64-research` (read its README, GOALS, AGENTS first and mirror the layout): `GOALS.md` (owner intent),
+  `AGENTS.md` (evidence/acquisition rules), `library/` with preserved source files (PDF/HTML of each paper, report, model
+  card; exact arXiv version or URL + retrieval date), `SOURCES.json` (one record per artifact: URL, version, SHA-256, licence
+  note, retrieved_at), `INDEX.md` (topic map), `RESEARCH_MAP.md`, `COVERAGE.md` (what is covered, evidence strength, gaps),
+  `UNANSWERED_QUESTIONS.md`, and per-source notes (the notes described above move here from Tensor64 `docs/research/library/`).
+- Purpose: a durable local copy so future passes can verify nothing was missed; check new passes against SOURCES.json.
+- Tensor64 keeps decision-facing docs (assumptions register, audit packets, experiment proposals) and a small skill
+  `Tensor64/.agents/skills/t64-ml-research/SKILL.md` pointing agents at the library (mirror `n64-reference-research`).
+- Private: never upload papers or the repo anywhere.
