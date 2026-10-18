@@ -8,9 +8,9 @@ def sha(p):
         for b in iter(lambda: f.read(8 << 20), b""): h.update(b)
     return h.hexdigest()
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("root", type=Path); ap.add_argument("--min-free-gib", type=float, default=200)
+    ap = argparse.ArgumentParser(); ap.add_argument("root", type=Path); ap.add_argument("--list", default="g1_fetch_list_v1.json"); ap.add_argument("--min-free-gib", type=float, default=200)
     a = ap.parse_args()
-    lst = json.loads((Path(__file__).parent / "g1_fetch_list_v1.json").read_text())["files"]
+    lst = json.loads((Path(__file__).parent / a.list).read_text())["files"]
     for w in lst:
         dest = a.root / w["name"] / Path(w["path"]).name
         dest.parent.mkdir(parents=True, exist_ok=True)
