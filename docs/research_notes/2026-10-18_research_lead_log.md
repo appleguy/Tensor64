@@ -62,3 +62,11 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Updated the DCLM-Edu note and A-025 to distinguish confirmed score-2 availability from the unknown full-corpus proportions and the remaining `>3` / `>=3` card wording mismatch. Corpus commit b3b1aa5 is local-only, clean, and remote-free with 38 artifacts and 17 notes.
 - A concurrent unstaged G1 screening-code edit appeared after Tensor64 preflight. It was left untouched; this documentation update was not pushed pending a safe sync window. No training, GPU, inference, or hardware work was performed.
 - Host clock reads 13:37 PDT; ledger entries retain the later source timestamps as supplied.
+
+## 2026-10-18 13:50 PDT — SmolLM3 and small SFT-DPO source unit
+
+- Added preserved SmolLM3 official card/blog and arXiv:2603.20100v1 to the local-only corpus with URL/version/retrieval-date/SHA records; wrote two source notes and updated the local index, map, coverage, and open questions. Local source commit `f300d19`, cursor refresh `42fa156`; 41 artifacts / 19 notes, clean, no remote.
+- Read the complete Sol conditional-memory/data review after it landed. Did not repeat its Engram V4.1 or data-scaling synthesis; recorded its SmolLM3 accounting caution and preserved the unresolved 11.2T/context-extension boundary.
+- Added A-026/A-027 to the Tensor64 assumptions register for limits on transferring SmolLM3 quality results and the small GPT-2 DPO study. No audit packet was requested.
+- Current Tensor64 main and origin/main were both `63e1853`; `experiments/t64_quality/g1_screen_v1.py` remains dirty work owned by another lane. Only this lane's scoped research docs are staged/committed locally; no push was attempted.
+- Integrity check verified all 41 corpus files against SOURCES.json, including byte lengths and SHA-256. Authored Markdown/JSON passed `git diff --check`; preserved card/HTML source bytes were not normalized. No tests, training, GPU, inference, cloud, or hardware operations were run.

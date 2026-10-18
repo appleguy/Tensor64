@@ -179,6 +179,20 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 - **Status:** Challenged as an established optimum; active experiment proposal.
 - **Would change if:** A matched view comparison shows that score-2 material consistently improves or harms held-out language quality and assistant usefulness; keep score-3 inclusion as a data-construction detail to verify from the exact pinned pipeline.
 
+## A-026 — SmolLM3's reported instruction-following and reasoning results predict Tensor64 quality
+
+- **Current position:** Do not assume transfer. SmolLM3 is a 3B model with a reported 11.2T-token multi-stage recipe, reasoning/context mid-training, SFT, and APO. Its IFEval values are author-reported; the material does not isolate the contributions of scale, data, or post-training, and its training mixture differs from Tensor64's policy.
+- **Evidence:** CLAIMED in the pinned SmolLM3 card and official report; see the [SmolLM3 note](/Volumes/NVM/t64-ml-research/library/notes/2025-smollm3.md). The source's 11.2T headline and separately described 100B context phase have an unresolved accounting boundary; do not add the phase twice.
+- **Status:** Challenged as a transfer claim.
+- **Would change if:** A controlled Tensor64-scale evaluation establishes instruction-following and reasoning outcomes under its own tokenizer, data policy, and held-out evaluation, with post-training stages compared on matched checkpoints.
+
+## A-027 — The small GPT-2 SFT-DPO study establishes a broad DPO benefit for tiny assistants
+
+- **Current position:** Do not assume this. The 124M GPT-2 study uses label-derived correct/incorrect preferences for paraphrase classification and Shakespeare sonnet continuation. Its best classification difference is small, and each configuration was run once; neither task is a broad assistant instruction-following evaluation.
+- **Evidence:** CLAIMED in the paper's Tables 5–8 and §5.4.4; see the [small SFT-DPO note](/Volumes/NVM/t64-ml-research/library/notes/2026-small-sft-dpo-study.md). The separate [Falcon-H1-Tiny note](/Volumes/NVM/t64-ml-research/library/notes/2026-falcon-h1-tiny.md) provides another model-specific, unreproduced DPO result, not a transferable effect size.
+- **Status:** Challenged as a general DPO claim.
+- **Would change if:** A paired, repeated Tensor64 SFT/DPO comparison on source-disjoint assistant prompts shows reproducible gains without degrading factuality or other target quality dimensions.
+
 ## Seed sources
 
 - [Current decision ledger](ULTRA_DECISION_LEDGER.md), especially the 2026-10-18 entries through 14:20 PDT.
@@ -192,3 +206,5 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 - [Product Key Memory note](/Volumes/NVM/t64-ml-research/library/notes/2019-product-key-memory.md).
 - [PKM for pretrained LMs note](/Volumes/NVM/t64-ml-research/library/notes/2020-large-product-key-memory-plms.md).
 - [DCLM-Edu card note](/Volumes/NVM/t64-ml-research/library/notes/2025-dclm-edu-card.md).
+- [SmolLM3 note](/Volumes/NVM/t64-ml-research/library/notes/2025-smollm3.md).
+- [Small SFT-DPO study note](/Volumes/NVM/t64-ml-research/library/notes/2026-small-sft-dpo-study.md).
