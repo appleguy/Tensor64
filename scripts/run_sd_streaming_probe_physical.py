@@ -122,7 +122,7 @@ def stop_debug(proc: subprocess.Popen | None) -> None:
 
 def download_and_extract(ftdi_port: str, run_dir: Path) -> dict:
     capture_dir = run_dir / "capture"
-    capture_dir.mkdir()
+    capture_dir.mkdir(parents=True, exist_ok=True)
     save_path = capture_dir / "telemetry.sav"
     dl = subprocess.run(
         [str(DEPLOYER), "-p", ftdi_port, "download", "save", str(save_path)],
@@ -441,7 +441,24 @@ def reset_console(timeout: float) -> dict:
     }
 
 
-def run_mode(mode: str, args) -> dict:
+def save_summary(receipts: list[dict]) -> Path:
+    summary = {
+        "evidence_class": "MEASURED-PHYS",
+        "updated_utc": utc_now(),
+        "modes": receipts,
+    }
+    summary_path = RESULTS / "latest_summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+    return summary_path
+
+
+def run_mode(
+    mode: str,
+    args,
+    reboot: bool = True,
+    ports: tuple[str, str] | None = None,
+    ready_prompt: bool = False,
+) -> dict:
     rom = ROM_DIR / f"sd_streaming_probe_{mode}.z64"
     if not rom.is_file():
         raise FileNotFoundError(f"Required mode ROM is missing: {rom}")
@@ -487,36 +504,44 @@ def run_mode(mode: str, args) -> dict:
             f"sd-streaming-probe-{mode}",
             wait_timeout=args.wait_lock,
             hold_timeout=args.timeout + 180.0,
+            preflight_ping=False,
             teardown_reboot=False,
         ):
             acquired = True
-            ftdi_port, serial_port = discover_ports()
+            if ports:
+                ftdi_port, serial_port = ports
+            else:
+                ftdi_port, serial_port = discover_ports()
             receipt["ports_discovered"] = True
+            upload_cmd = [
+                str(DEPLOYER),
+                "-p",
+                ftdi_port,
+                "upload",
+                "--save-type",
+                "sram",
+                "--no-shadow",
+            ]
+            if reboot:
+                upload_cmd.append("--reboot")
+            upload_cmd.append(str(rom))
             upload = subprocess.run(
-                [
-                    str(DEPLOYER),
-                    "-p",
-                    ftdi_port,
-                    "upload",
-                    "--reboot",
-                    "--save-type",
-                    "sram",
-                    "--no-shadow",
-                    str(rom),
-                ],
+                upload_cmd,
                 capture_output=True,
                 text=True,
                 timeout=60,
             )
             (run_dir / "upload.log").write_text(upload.stdout + upload.stderr)
             if upload.returncode:
-                raise RuntimeError(f"ROM upload failed ({upload.returncode})")
+                raise RuntimeError(f"ROM upload failed ({upload.returncode}): {upload.stderr or upload.stdout}")
             debug = subprocess.Popen(
                 [str(DEPLOYER), "-p", serial_port, "debug", "--no-writeback"],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 bufsize=0,
             )
+            if ready_prompt:
+                print("READY_FOR_OWNER_RESET", flush=True)
             try:
                 with guest_path.open("w") as log:
                     terminal = wait_for_guest(debug, args.timeout, log)
@@ -582,6 +607,16 @@ def main() -> int:
     parser.add_argument("--mode", choices=["pa", "pb", "pc", "all"], default="all")
     parser.add_argument("--timeout", type=float, default=900.0)
     parser.add_argument("--wait-lock", type=float, default=300.0)
+    parser.add_argument(
+        "--staged-chain",
+        action="store_true",
+        help="Stage P-A without reboot, prompt for owner reset, then chain P-B and P-C via AUX reboot",
+    )
+    parser.add_argument(
+        "--no-reboot",
+        action="store_true",
+        help="Do not send reboot command on upload (wait for physical reset)",
+    )
     args = parser.parse_args()
     if not 0 < args.timeout <= 1800:
         raise SystemExit("--timeout must be between 0 and 1800 seconds")
@@ -589,11 +624,57 @@ def main() -> int:
         raise SystemExit("--wait-lock must be between 0 and 1800 seconds")
 
     RESULTS.mkdir(parents=True, exist_ok=True)
+
+    if args.staged_chain:
+        receipts = []
+        with sc64_session(
+            "sd-streaming-staged-chain",
+            wait_timeout=args.wait_lock,
+            hold_timeout=args.timeout * 3 + 600.0,
+            preflight_ping=False,
+            teardown_reboot=False,
+        ):
+            ftdi_port, serial_port = discover_ports()
+
+            # Step 1: P-A without reboot, prompt owner reset
+            print("=== Step 1A: Deploying P-A (waiting for owner physical reset) ===", flush=True)
+            r_pa = run_mode("pa", args, reboot=False, ports=(ftdi_port, serial_port), ready_prompt=True)
+            receipts.append(r_pa)
+            if r_pa.get("run_status") != "complete":
+                print(f"P-A did not complete successfully (status={r_pa.get('run_status')}); halting chain.", file=sys.stderr, flush=True)
+                save_summary(receipts)
+                return 1
+
+            print("=== P-A complete! Chaining P-B via AUX reboot ===", flush=True)
+
+            # Step 2: P-B with upload + AUX reboot
+            r_pb = run_mode("pb", args, reboot=True, ports=(ftdi_port, serial_port), ready_prompt=False)
+            receipts.append(r_pb)
+            if r_pb.get("run_status") != "complete":
+                print(f"P-B did not complete successfully (status={r_pb.get('run_status')}); halting chain.", file=sys.stderr, flush=True)
+                save_summary(receipts)
+                return 1
+
+            print("=== P-B complete! Chaining P-C via AUX reboot ===", flush=True)
+
+            # Step 3: P-C with upload + AUX reboot
+            r_pc = run_mode("pc", args, reboot=True, ports=(ftdi_port, serial_port), ready_prompt=False)
+            receipts.append(r_pc)
+            if r_pc.get("run_status") != "complete":
+                print(f"P-C did not complete successfully (status={r_pc.get('run_status')}); halting chain.", file=sys.stderr, flush=True)
+                save_summary(receipts)
+                return 1
+
+            print("=== All three probes (P-A, P-B, P-C) complete successfully! ===", flush=True)
+            save_summary(receipts)
+            return 0
+
     modes = ["pa", "pb", "pc"] if args.mode == "all" else [args.mode]
     receipts = []
+    reboot = not args.no_reboot
     for mode in modes:
         try:
-            receipts.append(run_mode(mode, args))
+            receipts.append(run_mode(mode, args, reboot=reboot, ready_prompt=args.no_reboot))
         except Exception as exc:
             print(f"{mode}: blocked before device run: {type(exc).__name__}: {exc}",
                   file=sys.stderr, flush=True)
@@ -605,14 +686,7 @@ def main() -> int:
                     "errors": [f"{type(exc).__name__}: {exc}"],
                 }
             )
-    summary = {
-        "evidence_class": "MEASURED-PHYS",
-        "updated_utc": utc_now(),
-        "modes": receipts,
-    }
-    (RESULTS / "latest_summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True) + "\n"
-    )
+    save_summary(receipts)
     return 0 if all(r.get("run_status") == "complete" for r in receipts) else 1
 
 

@@ -19,8 +19,7 @@ AskUserQuestion selector. Pacific time.
    score a sample (length <= 60 words, faithfulness, refusals) when WRX80 Lead sends the receipt.
 3. After L247: score L246/L247 (scorecard + val_nll_general from queue state receipts), fill the pending rows in
    `2026-10-18_glm_bounded_prompts_v2.md` P1, commit, send commit to GLM-WRX80 Lead. Grade each GLM answer it sends.
-4. Flash (agy wD:p4, `flash-sd2`): `2026-10-18_flash_probe_rerun_and_rsp_patch_handoff_v1.md` - console sanity, rerun
-   Luna D's probes, deployed-pipeline gates, then RSP patches. Console was powered on by the owner 21:00.
+4. Flash (agy wD:p4, `flash-sd2`): `2026-10-18_flash_probe_rerun_and_rsp_patch_handoff_v1.md` - Step 0 sanity passed; Step 1 P-A booted via timed reset (119 lines output) and crashed in probe at sd_streaming_probe.c:457 (rspq_wait 200 ms timeout from T64_RSP_MAX_REPEAT=65535, ~420 ms workload; s6=0x538A, 67% complete); crash recovery rebooted to menu; halted per protocol. Fix: reduce repeat to 8192 (~52 ms). Ref: 2026-10-18_flash_probe_rerun_v1.md.
 5. Luna agents (codex w2): A pW exposure arms items 3-5 (fact token, wave23 job spec, diagnostics D1-D3); C pX teacher
    survey v2; luna-if-gen pZ constraint generator; luna-teacher-6mo p0 landscape survey; pilot pV finishing 200 condense
    rows. D pY done (probes report d6a0f82). Resume with `codex resume <id> --remote unix://` (no permission flags).
