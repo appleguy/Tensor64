@@ -25,6 +25,9 @@ AskUserQuestion selector. Pacific time.
    rows. D pY done (probes report d6a0f82). Resume with `codex resume <id> --remote unix://` (no permission flags).
 6. Sol 6.1 xhigh (owner-approved): tomorrow after L247 + GLM P1, launch the INT4 Engram v3 N64 runtime port with pinned
    geometry (bit-exact vs simulator on console, HIL skill).
+7. At ~09:10 when GLM releases cuda:0: `--set-lanes ["0","1"]`, confirm no tick process older than 911f9f9 is running, then
+   append `queue_long_v2_append_wave25_seeds.json` (L252/L253 seed replicates of L240/L241) and verify each receipt's seed. Lane 1 must be
+   idle by 09:15 for z-voice (WRX80 Lead gate) - so after 09:15 training lanes are ["0"] only. Also queue L251 (Muon) once Luna A ships it.
 
 **Key results today:** S3/S4 open SFT (13.5M/41.4M tokens) give no IF gain (prompt-strict 0.8-7.5%) -> teacher constraint
 data + DPO. Engram 1B val NLL: 1.5x INT4 rows 3.1858 vs 1x 3.2103 (-0.76%), 8x32 heads 3.1905. Teacher pilots: Artemis Q8 /
