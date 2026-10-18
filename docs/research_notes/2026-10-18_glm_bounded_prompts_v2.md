@@ -8,8 +8,8 @@ Run AFTER the 402c235 prompt (Flash, then Full). Priority order: P1 then P2. Sam
 falsifiable decision with thresholds that the coordinator can act on next week; (3) no restating the brief; (4) stays within the
 word caps. Graded by the coordinator against these four.
 
-P1 data note: L246/L247 rows will be filled in by the coordinator (new commit) once L247 lands (~08:00Z). If the file still
-says "pending" when you reach P1, run it as is.
+P1 data note: L246/L247 rows filled 2026-10-18 00:45 PDT. Note val NLL for L246/L247 is not directly comparable to the
+general-mix arms (their training mix differs; the held-out general set is the same).
 
 ---
 
@@ -39,11 +39,12 @@ win-rate vs reference, n=300; IFEval-lite prompt-strict, n=120):
 | L242 | v3 INT8 0.5x rows | 3.2132 | .277 | .620 | .075 |
 | L244 | v3 INT4 1x, 2 heads x 128 | 3.2085 | .283 | .600 | .033 |
 | L245 | v3 INT4 1x, 8 heads x 32 | 3.1905 | .275 | .597 | .042 |
-| L246 | v3 INT4 1x, knowledge-heavy data mix | pending | | | |
-| L247 | v3 INT4 1x, knowledge mix, 2.8B tokens | pending | | | |
+| L246 | v3 INT4 1x, knowledge-heavy data mix (general 78% / simplewiki 6% / facts 16%) | 3.2298 (facts-set NLL 0.682) | .282 | .603 | .042 |
+| L247 | v3 INT4 1x, knowledge mix, 2.8B tokens | 3.1612 (facts-set NLL 0.681) | .297 | .573 | .050 |
 
 Also MEASURED: at 1B tokens an earlier 4x-rows arm did not help, while longer training on the 1x table did. The 2.8B-token
-L247 is the only arm past 1B.
+L247 is the only arm past 1B. Eval-time diagnostics on the best SFT model (L98b): zeroing the Engram branch drops MC600 .290 ->
+.265 with IFEval unchanged (.075 -> .067); an FP16 output head instead of INT4 changes nothing measurable (MC .297, IFps .083).
 
 Q1 (<= 500 words). Which differences above are likely real versus single-seed noise? Give your estimate of the run-to-run SE
 of val NLL at this scale and which comparisons survive it. Is "1.5x rows" or "8 heads x 32" the better use of the INT4 budget,
