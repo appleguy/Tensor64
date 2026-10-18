@@ -383,7 +383,11 @@ _Last reconciled: 2026-10-06._
 - Stage 3: **substantial**. Packed INT2/ternary/INT4, MoE access,
   streaming/layout, reuse, cache, and PI-sensitive execution-form probes are
   implemented. Boundary-sensitive and host-condition variants remain future
-  Stage-1/3 calibration work rather than assumptions.
+  Stage-1/3 calibration work rather than assumptions. The SD/PI streaming ROM
+  set was attempted on 2026-10-17/18, but P-A, P-B, and P-C all stopped before
+  guest telemetry appeared; no new contention, staging, or overlap rates were
+  measured. The run receipts and exact blockers are summarized in
+  [the SD streaming probe report](research_notes/2026-10-17_sd_streaming_probes_v1.md).
 - Stage 4: **active through schema 15**. The 38-case architecture-motif ROM
   covers recurrent state, packed formats, MoE access, GQA attention, FFN
   topology, vocabulary-head topology, looped/shared depth, local convolution,
@@ -429,6 +433,19 @@ _Last reconciled: 2026-10-06._
   feedback combining quality with calibrated physical efficiency remain ahead.
 
 ## Recent accomplishments archive
+
+### 2026-10-17
+
+- **SD, cart-SDRAM, and PI-streaming attempts preserved as blocked runs.**
+  P-A, P-B, and P-C ROMs were uploaded on the physical SC64, but each guest
+  stream contained only the initial 17-byte debug line and no probe rows or
+  terminal marker. The uploader reported no AUX response for Halt/Reboot;
+  the bounded runner reset succeeded after each timeout. Receipts, ROMs, empty
+  raw telemetry files, and upload logs remain under the ignored
+  benchmarks/n64/results/physical-sc64/sd-streaming-20261017/ tree. These
+  attempts add no performance calibration. The report records the previous
+  0x4000 ROM-write-enable source finding and the follow-up pipeline probes
+  still needed.
 
 ### 2026-10-05
 

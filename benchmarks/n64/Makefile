@@ -77,8 +77,13 @@ MODEL_CODESIGN_PROBES ?= 0
 MODEL_CODESIGN_BURNIN ?= 0
 MODEL_U23_Q1_PROBE ?= 0
 MODEL_SD_ENGRAM_PROBE ?= 0
+MODEL_SD_STREAMING_PROBE ?= 0
+SD_STREAMING_PROBE_MODE ?= 1
 MODEL_ENGRAM_MICROBENCH ?= 0
 ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
+MODEL_HARDWARE_TELEMETRY := 1
+endif
+ifeq ($(MODEL_SD_STREAMING_PROBE),1)
 MODEL_HARDWARE_TELEMETRY := 1
 endif
 # Fail closed unless explicit last-readable-LBA and scratch-ROM staging were verified.
@@ -110,6 +115,9 @@ FALCON_STALL_DIAGNOSTICS ?= 0
 FALCON_DEV_RELAUNCH ?= 0
 SC64_DEV_RELAUNCH ?= $(FALCON_DEV_RELAUNCH)
 ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
+SC64_DEV_RELAUNCH = 1
+endif
+ifeq ($(MODEL_SD_STREAMING_PROBE),1)
 SC64_DEV_RELAUNCH = 1
 endif
 CRASH_RECOVERY_SELFTEST ?= 0
@@ -328,6 +336,8 @@ CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_MODEL_CODESIGN_BURNIN=$(MODEL_CODESIGN_BURNIN) \
 	-DT64_MODEL_U23_Q1_PROBE=$(MODEL_U23_Q1_PROBE) \
 	-DT64_MODEL_SD_ENGRAM_PROBE=$(MODEL_SD_ENGRAM_PROBE) \
+	-DT64_MODEL_SD_STREAMING_PROBE=$(MODEL_SD_STREAMING_PROBE) \
+	-DT64_SD_STREAMING_PROBE_MODE=$(SD_STREAMING_PROBE_MODE) \
 	-DT64_MODEL_ENGRAM_MICROBENCH=$(MODEL_ENGRAM_MICROBENCH) \
 	-DT64_SD_PROBE_VERIFIED_LAST_LBA=$(SD_PROBE_VERIFIED_LAST_LBA) \
 	-DT64_SD_PROBE_ENABLE_CART_STAGING=$(SD_PROBE_ENABLE_CART_STAGING) \
@@ -434,6 +444,9 @@ endif
 ifeq ($(MODEL_SD_ENGRAM_PROBE),1)
 OBJS += $(BUILD_DIR)/sd_engram_probe.o
 endif
+ifeq ($(MODEL_SD_STREAMING_PROBE),1)
+OBJS += $(BUILD_DIR)/sd_streaming_probe.o $(BUILD_DIR)/rsp/gemv_i4v_probe.o $(BUILD_DIR)/rsp/rsp_gemv_i4v_probe.o
+endif
 ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
 OBJS += $(BUILD_DIR)/engram_microbench.o $(BUILD_DIR)/engram_reference.o
 endif
@@ -518,6 +531,12 @@ all: sd_engram_probe_rom
 sd_engram_probe_rom: $(ROM_TARGET).z64
 	cp "$<" sd_engram_probe.z64
 	python3 patch_telemetry_rom_header.py sd_engram_probe.z64
+else ifeq ($(MODEL_SD_STREAMING_PROBE),1)
+all: sd_streaming_probe_rom
+.PHONY: sd_streaming_probe_rom
+sd_streaming_probe_rom: $(ROM_TARGET).z64
+	cp "$<" sd_streaming_probe.z64
+	python3 patch_telemetry_rom_header.py sd_streaming_probe.z64
 else ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
 all: engram_microbench_rom
 .PHONY: engram_microbench_rom
@@ -627,6 +646,9 @@ endif
 ifeq ($(MODEL_ENGRAM_MICROBENCH),1)
 $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 Engram Bench"
 endif
+ifeq ($(MODEL_SD_STREAMING_PROBE),1)
+$(ROM_TARGET).z64: N64_ROM_TITLE = "T64 SD Stream Probe"
+endif
 
 ifeq ($(MODEL_RESOURCE_OVERLAP)$(MODEL_COST_PRIMITIVES),11)
 $(ROM_TARGET).z64: N64_ROM_TITLE = "T64 CoDesign Cal"
@@ -637,6 +659,9 @@ $(BUILD_DIR)/$(ROM_TARGET).elf: $(OBJS) $(BUILD_CONFIG_STAMP)
 PI_BLOB_BYTES ?= 1048576
 ifeq ($(MODEL_PI_CALIBRATION),1)
 PI_BLOB_BYTES := 4194304
+endif
+ifeq ($(MODEL_SD_STREAMING_PROBE),1)
+PI_BLOB_BYTES := 4259840
 endif
 
 $(BUILD_DIR)/$(ROM_TARGET).dfs: $(BUILD_DIR)/fsroot/pi_blob.bin $(BUILD_CONFIG_STAMP)

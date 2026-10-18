@@ -40,9 +40,7 @@
 #include "rsp/vec.h"
 #include "rsp/gemv.h"
 #include "rsp/gemv_i4.h"
-#if T64_COST_PRIMITIVE_SCOPE == T64_COST_SCOPE_RSP_COMPUTE
 #include "rsp/gemv_i4v_probe.h"
-#endif
 #include "rsp/mamba_scan.h"
 #include "model_trace.h"
 #include "model_residency.h"
@@ -60,6 +58,7 @@
 #include "u23_q1_probe.h"
 #include "ternary_rsp_probe.h"
 #include "sd_engram_probe.h"
+#include "sd_streaming_probe.h"
 #include "engram_microbench.h"
 #include "t64_q1_decoder.h"
 #if T64_SC64_DEV_RELAUNCH
@@ -121,6 +120,9 @@
 #endif
 #ifndef T64_MODEL_SD_ENGRAM_PROBE
 #define T64_MODEL_SD_ENGRAM_PROBE 0
+#endif
+#ifndef T64_MODEL_SD_STREAMING_PROBE
+#define T64_MODEL_SD_STREAMING_PROBE 0
 #endif
 #ifndef T64_MODEL_ENGRAM_MICROBENCH
 #define T64_MODEL_ENGRAM_MICROBENCH 0
@@ -3381,6 +3383,15 @@ int main(void)
     debugf(sd_ok ? "T64BENCH,DONE\n" : "T64BENCH,INCOMPLETE\n");
     t64_hwtelemetry_flush(sd_ok);
     debugf("T64BENCH,SAVE_DMA_COMPLETE,DONE,sd=1\n");
+    t64_terminal_idle_loop();
+#elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_SD_STREAMING_PROBE
+    t64_hwtelemetry_show_status("SD / PI Streaming Probes", 0, 0);
+    rspq_init();
+    gemv_i4v_probe_init();
+    bool sd_streaming_ok = t64_sd_streaming_probe_run(memory_expanded);
+    t64_hwtelemetry_logf("T64BENCH,SD_STREAMING_PROBE_DONE,%d\n",
+        sd_streaming_ok ? 1 : 0);
+    t64_hwtelemetry_flush(sd_streaming_ok);
     t64_terminal_idle_loop();
 #elif T64_MODEL_HARDWARE_TELEMETRY && T64_MODEL_ENGRAM_MICROBENCH
     t64_hwtelemetry_show_status("Engram Microbench", 0, 0);
