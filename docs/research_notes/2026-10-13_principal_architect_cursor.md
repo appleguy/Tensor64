@@ -3,6 +3,10 @@
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
 ## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
+UPDATE 16:20: wave27 APPENDED (L97i e1 24 steps, L97j e2 47 steps on L231; corpus data_sft_english_screened_ifc1_c96, manifest
+63e365f0 verified on WRX80; receipt 2026-10-18_sft_ifc1_dataset_receipt_v1.md, 0a9927d): 16,017 constraint + 4,004 general rows,
+3.06M train tokens, answer median 53 / p90 80. L254 evals done; lane 0 now L252 s2028 -> L253 -> L97i/L97j. NEXT: when L255
+finishes, val_rescore_v1 L254 vs L255; grade L97i/j vs gate; ifc2 receipt ~04:00.
 UPDATE 16:05: copy done 15:36; pause cleared 15:46; chain admitted 15:48: L255 train cuda:1, L254 evals cuda:0 (then L255
 evals, wave25 s2028). ifc1 graded: 16,958/20,000 pass IF checkers (verified/ in Tensor64-Private/working/if-constraints-v1/
 ifc1_artemis_v1, SHA256SUMS). Sonnet worker building SFT corpus data_sft_english_screened_ifc1_c96 + wave27 append (L97i e1,
