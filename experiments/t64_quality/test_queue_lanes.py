@@ -163,6 +163,34 @@ class QueueLanesTest(unittest.TestCase):
         self.assertEqual(by_id["L20_g3"]["state"], "succeeded")
         self.assertEqual(by_id["L20_g3"]["lane"], "1")
 
+    def test_chain_admits_onto_lane_added_mid_chain(self):
+        # The chain starts with one lane; --set-lanes adds lane 1 while job 1 runs.
+        q.set_lanes('["0"]')
+        q.set_priority('["L10_g11", "L20_g3"]')
+        old_refresh, old_max = q.LANE_REFRESH_S, q.MAX_CHAINED_JOBS
+        q.LANE_REFRESH_S, q.MAX_CHAINED_JOBS = 0.05, 2  # stop after the two train jobs (fake runs write no checkpoints)
+        import threading, time
+        started = []
+        release = threading.Event()
+
+        def fake_runner(job, argv, env, log_path):
+            started.append((job["id"], env.get("CUDA_VISIBLE_DEVICES")))
+            if len(started) == 1:
+                q.set_lanes('["0", "1"]')
+                deadline = time.time() + 5
+                while len(started) < 2 and time.time() < deadline:
+                    time.sleep(0.02)
+            return 0
+
+        try:
+            os.environ.pop("T64_QUEUE_SINGLE_TICK", None)
+            rc = q.tick(runner_fn=fake_runner, admission_fn=fake_admission, single_step=False)
+        finally:
+            q.LANE_REFRESH_S, q.MAX_CHAINED_JOBS = old_refresh, old_max
+        self.assertEqual(rc, 0)
+        self.assertEqual(started[0], ("L10_g11", "0"))
+        self.assertEqual(started[1], ("L20_g3", "1"))  # admitted on the new lane while job 1 still ran
+
     def test_dependency_respected(self):
         # Set two lanes: "0" and "1"
         q.set_lanes('["0", "1"]')

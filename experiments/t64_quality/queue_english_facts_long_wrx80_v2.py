@@ -850,6 +850,7 @@ def clear_pause() -> dict:
 
 
 _JOB_FINISHED = [False]   # set by tick() when it ran a job to success; lets --tick chain the next job without waiting for the next 5-min trigger
+LANE_REFRESH_S = 60.0     # chain loop re-reads lanes.json this often
 MAX_CHAINED_JOBS = 24      # per --tick process; T64_QUEUE_SINGLE_TICK=1 restores one-job-per-trigger
 
 
@@ -1012,7 +1013,32 @@ def tick(dry_run: bool = False, runner_fn=None, admission_fn=None, single_step: 
                 active_futures[fut] = (job, l)
 
             while active_futures:
-                done, _ = concurrent.futures.wait(active_futures.keys(), return_when=concurrent.futures.FIRST_COMPLETED)
+                done, _ = concurrent.futures.wait(active_futures.keys(), timeout=LANE_REFRESH_S,
+                                                  return_when=concurrent.futures.FIRST_COMPLETED)
+                # Lanes added with --set-lanes while this chain runs: admit onto them too (the chain owns the lock).
+                if not single_step and not os.environ.get("T64_QUEUE_SINGLE_TICK") and chained_count < MAX_CHAINED_JOBS \
+                        and not pause_status():
+                    active_lanes = {ln for _, ln in active_futures.values()}
+                    for new_lane in [ln for ln in read_lanes() if ln not in active_lanes]:
+                        current_assigned = {j["id"] for j, _ in active_futures.values()}
+                        cand = pick_next_for_lane(state, path, lane=new_lane, assigned_ids=current_assigned)
+                        if cand is None:
+                            continue
+                        try:
+                            res, blk = adm_fn(new_lane)
+                        except Exception:
+                            continue
+                        if blk or cand["attempts"] >= MAX_ATTEMPTS:
+                            continue
+                        if cand["attempts"] == 0 and cand["kind"] == "train" and run_dir(cand["run"]).exists():
+                            continue
+                        cand["admission_resources"] = res
+                        print(json.dumps({"candidate": cand["id"], "lane": new_lane, "admitted": True,
+                                          "resume": cand["attempts"] != 0, "command": command(cand),
+                                          "resources": res, "via": "lane_refresh"}), flush=True)
+                        active_futures[executor.submit(execute_job, cand, new_lane, state, path, state_lock,
+                                                       runner_fn=runner_fn)] = (cand, new_lane)
+                        chained_count += 1
                 for fut in done:
                     fin_job, fin_lane = active_futures.pop(fut)
                     if fin_job["state"] == "succeeded":
