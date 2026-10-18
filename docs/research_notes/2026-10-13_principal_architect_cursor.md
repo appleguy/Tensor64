@@ -49,8 +49,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 |---|---|---|
 | GPU queue (WRX80) | scheduled task "Tensor64 English Long CUDA Queue" | L160, L150, L200, L210b SUCCEEDED; L120 running; state `T:\z-scratch\t64q1\queue\english_facts_long_20261013\state.json` |
 | SOL5 | Sol | DONE afdf022; default439.815 ms/token,120.662 body/121.866 head; integer fusion638.807, strict full128/wide/precision gates pass; ready for coordinator integration |
-| Autonomous Lane C & M synthesis | Gemini | DONE (briefing note `docs/research_notes/2026-10-16_pre_coordinator_resume_synthesis.md`, ledger updated, simulator & engram audits complete) |
-| Physical console | Sol / Gemini | idle / AUX rebooted 2026-10-16T16:30:47Z; final SOL5 capture accepted, lock free, no staged ROM |
+| Physical console | Flash (agy) | BLOCKED (Step 0 sanity failed: N64 CPU unresponsive, AUX no response; lock free; ref: 2026-10-18_flash_probe_rerun_v1.md) |
 | Teacher corpus / GLM review | owner hold | do not restart without owner direction |
 
 ## Open TODOs for Friday 04:00 Coordinator Resume
