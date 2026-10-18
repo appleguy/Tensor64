@@ -24,5 +24,6 @@ Source: `/Volumes/NVM/AI Agent Runtime/benchmarks/colibri-optimization-20261014/
 - 40/40/20 single/two/three-constraint mix, verifier filtering, low-temperature teacher: same as the IF generator handoff.
 
 ## Caveats
-- Full r1 ran with the indexer absent (dense fallback; DSA off) - quality effect unmeasured. The answer is short-context (1.2K
-  prompt) so DSA is unlikely to matter here.
+- Full r1 ran with the indexer absent (dense fallback; DSA off) - quality effect unmeasured. Correction (Root, 2026-10-17):
+  total sequence reached 6,977 tokens (1,209 prompt + 5,768 generated), so the >2,048-token sparse-reference equivalence gap
+  applies to most of the generation; treat r1 as a dense-fallback answer, not a verified-DSA reference.
