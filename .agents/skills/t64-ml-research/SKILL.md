@@ -1,0 +1,22 @@
+---
+name: t64-ml-research
+description: Route Tensor64 machine-learning research, source checks, and memory-design comparisons to the private local T64 research library.
+---
+
+# T64 ML Research Library
+
+Use when a Tensor64 task needs machine-learning papers, model reports/cards, memory mechanisms, small-model recipes, data scaling, quantization, instruction following, or distillation research.
+
+## Start here
+
+1. Open /Volumes/NVM/t64-ml-research/README.md and GOALS.md.
+2. Use /Volumes/NVM/t64-ml-research/INDEX.md and RESEARCH_MAP.md to find focused notes.
+3. Check SOURCES.json for exact source URLs, versions, retrieval dates, and SHA-256 values.
+4. Read COVERAGE.md and UNANSWERED_QUESTIONS.md before extending a topic.
+5. For Tensor64 decisions, also read this checkout's docs/research_notes/ASSUMPTIONS_REGISTER.md, ULTRA_DECISION_LEDGER.md, and current research-lead cursor.
+
+## Evidence and limits
+
+Keep paper/model-card results labeled CLAIMED, Tensor64 runs MEASURED, arithmetic DERIVED, and proposed transfer HYPOTHESIS. The source notes preserve papers and reports in the private local library; do not copy the corpus into Tensor64. Do not upload or configure a remote for the local library.
+
+The library records URL, version/revision, retrieval date, and SHA-256 provenance. This project is private research; a separately cleaned dataset is planned before any release.

@@ -1,0 +1,19 @@
+# T64 Research Lead Development Log
+
+Append a short entry after meaningful milestones. The current resume point is in [the cursor](2026-10-18_research_lead_cursor.md).
+
+## 2026-10-18 13:05 PDT — memory library and assumptions seed
+
+- Initialized /Volumes/NVM/t64-ml-research as a standalone main-branch Git repository with no remote.
+- Preserved 12 artifacts from arXiv, the official Qwen release, Google Gemma documentation, and pinned implementation sources; generated SHA-256 records.
+- Wrote six source notes and the library index, research map, coverage, and unanswered questions.
+- Seeded the Tensor64 assumptions register from the current ledger and both Sol reviews.
+- Added the t64-ml-research pointer skill. No source notes were added to Tensor64's research/library directory.
+- No training, hardware access, upload, or audit packet.
+
+## 2026-10-18 13:07 PDT — local integrity and commit checkpoint
+
+- Verified that the 12 local artifact paths exactly match SOURCES.json and that all recorded SHA-256 values match the saved bytes.
+- Committed the local corpus as 1de9b33; the repository is clean and still has no remote.
+- Committed only the Tensor64 register, cursor/log, and pointer skill. Concurrent DDP/data work remains unstaged and untouched.
+- Both commits are local. No push or upload.

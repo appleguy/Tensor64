@@ -1,0 +1,131 @@
+# Tensor64 Assumptions Register
+
+Seeded 2026-10-18 from the current decision ledger and the two Sol reviews. This is a decision-facing index, not a second research library. External source notes and preserved papers live in the local-only repository at /Volumes/NVM/t64-ml-research.
+
+Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAIMED = external paper, report, or model-card result; DERIVED = arithmetic from stated inputs; HYPOTHESIS = proposed transfer or setting. Owner direction is labeled separately from evidence. Status values are Holds, Challenged, or Retired.
+
+## A-001 — The working target is a 25M dense looped backbone with a large hashed n-gram table
+
+- **Current position:** The research brief's target is about 25M dense parameters plus an approximately 100M-parameter INT4 hashed n-gram table, intended for N64 cartridge SDRAM execution.
+- **Evidence:** Owner-provided project constraint; not a literature result or completed end-to-end hardware result.
+- **Status:** Holds as the research target.
+- **Would change if:** The owner changes the target or a measured quality/latency/memory frontier shows the design cannot meet its goals.
+
+## A-002 — Keep the 8,192-token vocabulary fixed during the current architecture freeze
+
+- **Current position:** Use the frozen student tokenizer while comparing data and training changes.
+- **Evidence:** Owner/project constraint in the research brief and Sol's senior strategy review.
+- **Status:** Holds.
+- **Would change if:** A separately scoped tokenizer comparison shows an evaluated improvement large enough to justify retraining and deployment changes.
+
+## A-003 — Keep the current lookup geometry for the v3 N64 port
+
+- **Current position:** INT4 values, 1.5x rows, 4x64 heads, and n-gram orders 2+3 remain frozen; WSD is now the default schedule.
+- **Evidence:** Decision ledger lines 122–123 and 126. The fixed-set 1.5x-row result replicated; head-geometry sweeps did not establish a better option.
+- **Status:** Holds as the current implementation choice.
+- **Would change if:** A pre-registered, paired comparison on fixed validation and deployment measurements reverses the result or identifies a material failure.
+
+## A-004 — The 1.5x INT4 row result generalizes beyond fixed-set likelihood
+
+- **Current position:** Do not assume this. Fixed-set general NLL improved in two paired seed comparisons, but free-form gains did not replicate.
+- **Evidence:** MEASURED. Ledger lines 122–123: mean fixed-set gain about 0.017 NLL; free-form scores moved in opposite directions across the two pairs.
+- **Status:** Challenged.
+- **Would change if:** A source-disjoint evaluation with paired seeds shows consistent improvement on factuality, free-form quality, and deployment cost.
+
+## A-005 — INT4 table values are quality-equivalent to INT8 values
+
+- **Current position:** The fixed-set INT4-versus-INT8 difference is about +0.005 NLL, comparable to the current 0.006 two-run spread; this does not establish broad quality parity.
+- **Evidence:** MEASURED, ledger line 122; Sol senior strategy review also cautions that good perplexity alone does not establish knowledge retention.
+- **Status:** Challenged.
+- **Would change if:** Paired factual and general evaluations with a stable noise estimate establish parity or a meaningful gap.
+
+## A-006 — WSD with a 10% linear cooldown is a useful default
+
+- **Current position:** Adopt WSD and preserve stable pre-decay checkpoints for new arms.
+- **Evidence:** MEASURED fixed-set NLL 3.1499 for L249c versus 3.1766 for L240, with cooldown as the schedule change; see ledger lines 119 and 122. Sol's review also cites MiniCPM's CLAIMED small-model decay-branch results.
+- **Status:** Holds as a default, not a universal optimum.
+- **Would change if:** A paired schedule replication or a different target endpoint materially reverses the gain.
+
+## A-007 — Repeating the same factual examples is an effective way to increase factual capacity
+
+- **Current position:** Do not increase the facts share by simple repetition; broader exposure should use diverse, grounded views if tested.
+- **Evidence:** MEASURED L249a: tripling the facts share from 16% to 48% worsened general and held-out factual loss. Sol's strategy review says controlled knowledge-capacity literature motivates signal/exposure studies, not blind repetition.
+- **Status:** Retired for the tested repetition method.
+- **Would change if:** A matched experiment with fact-set diversity and fixed exposure shows improved held-out factual retrieval.
+
+## A-008 — The clean-data milestone is 50B unique tokens
+
+- **Current position:** Build toward 50B unique screened tokens before treating a 10B-token run as representative of fresh-data training.
+- **Evidence:** Owner decision recorded in ledger line 129; the earlier 5B initial target in Sol's recommendation is superseded.
+- **Status:** Holds as owner direction.
+- **Would change if:** The owner updates the target after measured source yield or training results.
+
+## A-009 — Build one 150B-token screened superset and select deterministic run views
+
+- **Current position:** The owner selected a 150B-token superset, with 50B first, per-document metadata, and deterministic run views.
+- **Evidence:** Owner decision in ledger line 130. This is a data-system direction, not yet a verified corpus yield.
+- **Status:** Holds as owner direction.
+- **Would change if:** Admission receipts show source coverage, quality, or storage constraints that require a revised plan, or the owner changes scope.
+
+## A-010 — Current English data policy excludes code, math, non-English, and refusal text, while retaining persona material
+
+- **Current position:** Keep persona/roleplay text with a persona marker; add conversational English and reference/how-to sources; use Gutenberg only after a modern-language check.
+- **Evidence:** Owner decision in ledger lines 130–131. This supersedes earlier persona-exclusion proposals in the Sol review.
+- **Status:** Holds as current data policy.
+- **Would change if:** The owner changes policy after repeated audits or measured quality regressions.
+
+## A-011 — Engram's reported gains predict a similar gain for Tensor64
+
+- **Current position:** Engram supports the mechanism, but its large-model results do not establish transfer to Tensor64's 25M backbone or INT4 table.
+- **Evidence:** CLAIMED in Engram's paper; reviewed in Sol's memory/data review and preserved in the [Engram note](/Volumes/NVM/t64-ml-research/library/notes/2026-engram.md). Tensor64 evidence is separate and specific to its fixed-set row comparison.
+- **Status:** Challenged as a direct transfer claim.
+- **Would change if:** A pre-registered Tensor64 experiment reproduces the gain on held-out data and the intended memory path.
+
+## A-012 — Qwen3.8-Next confirms that an Engram-like n-gram table is used in a released model
+
+- **Current position:** The exact released name is Qwen3.8-Flash-Next; its official report and model card describe offloaded n-gram embedding tables at layer 2. This is a mechanism-level analogue, not evidence of identical internals or Tensor64-scale transfer.
+- **Evidence:** CLAIMED by the official Qwen report/model card; see the [Qwen source note](/Volumes/NVM/t64-ml-research/library/notes/2026-qwen38-flash-next.md).
+- **Status:** Holds for the existence of the mechanism; transfer is unproven.
+- **Would change if:** A report or pinned release artifact contradicts the n-gram memory description.
+
+## A-013 — Gemma 3n PLE is another token-indexed capacity mechanism, not lexical n-gram retrieval
+
+- **Current position:** PLE indexes per-layer embeddings by token identity and gates them with hidden state. It is relevant to auxiliary capacity and offload, but differs from Engram-style contextual n-gram keys.
+- **Evidence:** Source-derived behavior from pinned Gemma code and CLAIMED Google documentation; see the [Gemma PLE note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma-3n-ple.md).
+- **Status:** Holds.
+- **Would change if:** The implementation or a later primary source shows n-gram-conditioned addressing in Gemma 3n PLE.
+
+## A-014 — Large-model memory results establish an N64 memory/latency outcome
+
+- **Current position:** They do not. Host-memory offload measurements and large-model training results do not establish SC64 PI timing, N64 cartridge behavior, or end-to-end Tensor64 quality.
+- **Evidence:** CLAIMED primary-source results in the local library; MEASURED N64 evidence is tracked separately in assigned hardware records.
+- **Status:** Retired as an inference rule.
+- **Would change if:** A reproducible Tensor64 end-to-end measurement connects the exact model/table implementation to the physical memory path.
+
+## A-015 — Cross-tokenizer logit KD is ready for the current student
+
+- **Current position:** Keep it out of the current run until vocabulary alignment, scoring cost, and cache requirements are established.
+- **Evidence:** Sol's senior review: the 8,192-token student vocabulary is not established as compatible with the teacher; truncating logits by index is invalid. The review recommends a bounded compatibility/cost audit before a pilot.
+- **Status:** Challenged.
+- **Would change if:** A validated alignment method and teacher-forced cost estimate show that a small pilot is feasible.
+
+## A-016 — Current prompt-strict and factual metrics are forecasts of general assistant ability
+
+- **Current position:** Treat the MC600 >=0.28 gate and the 15% first-arm prompt-strict target as operational screening criteria, not literature-derived guarantees or significance tests.
+- **Evidence:** Sol's senior strategy review and the current ledger. The same review recommends paired examples, multiple seeds for finalists, and an untouched confirmation set.
+- **Status:** Challenged as a generalization claim.
+- **Would change if:** Larger source-disjoint evaluations with paired uncertainty establish predictive validity.
+
+## A-017 — Gemma 3n E2B has an unambiguous published raw-parameter count
+
+- **Current position:** The saved Google developer guide says 5B total parameters, while the saved Hugging Face model card says 6B.
+- **Evidence:** CLAIMED in two preserved model materials; source comparison is documented in the [Gemma PLE note](/Volumes/NVM/t64-ml-research/library/notes/2025-gemma-3n-ple.md).
+- **Status:** Challenged.
+- **Would change if:** A primary model configuration or an explanatory erratum reconciles the counts and defines which components each includes.
+
+## Seed sources
+
+- [Current decision ledger](ULTRA_DECISION_LEDGER.md), especially lines 117–131.
+- [Sol senior strategy review](2026-10-18_senior_strategy_review_sol_v1.md).
+- [Sol conditional memory/data review](2026-10-18_memory_and_data_sota_review_sol_v1.md).
+- [Preserved local ML research index](/Volumes/NVM/t64-ml-research/INDEX.md).
