@@ -24,3 +24,9 @@ Append a short entry after meaningful milestones. The current resume point is in
 - Expanded the local library to 16 hashed artifacts and 10 source notes; committed the new research unit locally as 73949a8.
 - Updated the assumptions register to distinguish the local WSD result from MiniCPM's 10% and SmolLM2's 20% CLAIMED decay settings, and to keep TinyStories' constrained story-domain results separate from open-domain ability.
 - Herdr rejected the first milestone report because the T64 Lead pane is blocked waiting for interactive input; retry after this progress checkpoint.
+
+## 2026-10-18 13:13 PDT — shared-main checkpoint
+
+- Tensor64 main advanced to 783268e and origin/main aligned. The Data Lead cursor commit included this lane's staged register/cursor/log updates along with Data Lead's own cursor change; no history rewrite was made.
+- Current Tensor64 data/DDP worktree changes remain untouched. The local paper library remains clean at 73949a8 with no remote.
+- This lane did not push the local-only corpus.

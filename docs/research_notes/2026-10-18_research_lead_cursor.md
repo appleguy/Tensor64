@@ -1,15 +1,15 @@
 # T64 Research Lead Cursor
 
-Updated: 2026-10-18 13:12 PDT
+Updated: 2026-10-18 13:13 PDT
 
 ## Goal and milestone
 
-Long-running T64 ML research lead. First milestone completed: initialize the standalone local-only corpus, preserve and hash the memory-source artifacts, write six focused source notes and an index/map/coverage/questions set, seed the assumptions register, and add a Tensor64 pointer skill.
+Long-running T64 ML research lead. Two research milestones completed: initialize the standalone local-only corpus with six memory-source notes, then add four small-model recipe papers and notes. The assumptions register, index/map/coverage/questions, and Tensor64 pointer skill are in place.
 
 ## Repository state
 
-- Tensor64: main includes this lane's local research documentation commit and is one commit ahead of origin; baseline before that commit was 1c7732d. The main-only guard passed before the changes.
-- Existing concurrent worktree changes left untouched: data-lead cursor, DDP receipt, document-masked sampler, G1 dedup/label runs, G2 build root, locked-eval sampler, document corpus view, and sampler-scale test. Do not stage or overwrite them.
+- Tensor64: main at 783268e, aligned with origin/main at the latest check. This lane's seed documentation commit a3b9d3f is in its history. The main-only guard passed before this lane's follow-up documentation changes.
+- Existing concurrent worktree changes left untouched: DDP receipt, document-masked sampler, locked-eval sampler, train_t64cs, document corpus view, and sampler-scale test. Do not stage or overwrite them.
 - The local corpus is /Volumes/NVM/t64-ml-research, branch main at commit 73949a8, clean and initialized without a Git remote. It contains 16 hashed artifacts and 10 source notes. Never push or upload it.
 - Source papers/reports/cards and notes live only in the local corpus. Tensor64 contains decision-facing assumptions and this pointer skill.
 

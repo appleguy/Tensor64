@@ -27,29 +27,37 @@ def main():
     if toks.get_vocab_size() != 8192: sys.exit("expected frozen 8192 tokenizer")
     eos = toks.token_to_id("<|endoftext|>"); fam = a.family
     src_ids = {s["name"]: i for i, s in enumerate(reg["sources"])}
-    shard_ids = {}; groups = {}; starts = []; lengths = []; meta = []; shas = bytearray(); pos2ord = {}; cl_pending = []
+    total_pos = int(json.loads((a.final / "dedup_counts.json").read_text())["total"])
+    shard_ids = {}; groups = {}
+    # streamed sidecars: raw little-endian temp files, converted to .npy in chunks at the end
+    rS = (tmp / "start.raw").open("wb"); rL = (tmp / "length.raw").open("wb"); rM = (tmp / "meta.raw").open("wb"); rC = (tmp / "cluster.raw").open("wb")
+    shaf = (tmp / f"{fam}.doc_spans.sha256.bin").open("wb")
+    pos2ord = np.lib.format.open_memmap(tmp / "pos2ord.npy", mode="w+", dtype="<i8", shape=(total_pos,)); pos2ord[:] = -1
     binf = (tmp / f"{fam}.bin").open("wb"); dm = (tmp / "docmeta.jsonl").open("w", encoding="utf8"); off = 0; nd = 0
     def flush(batch):
         nonlocal off, nd
         enc = toks.encode_batch([b["text"] for b in batch], add_special_tokens=False)
-        for b, e in zip(batch, enc):
+        rows = np.zeros(len(batch), dtype=META); st = np.zeros(len(batch), "<i8"); ln = np.zeros(len(batch), "<i8"); cl = np.zeros(len(batch), "<u8")
+        for k, (b, e) in enumerate(zip(batch, enc)):
             ids = e.ids + [eos]
             if max(ids) >= 8192: sys.exit("token outside vocab")
             m = b["meta"]; srcname = b["id"].split(":")[0]; shard = m.get("shard", "unknown")
+            if shard == "unknown": sys.exit("document without shard metadata (backfill first): " + b["id"])
             sid = shard_ids.setdefault((srcname, shard), len(shard_ids))
-            g = b["source_group"]; gid = groups.setdefault(g, len(groups) + 1)
+            g = b["source_group"]; gid = groups.setdefault(g, len(groups) + 1) if g else 0
             qs = float(m["edu_score"]) if m.get("edu_score") is not None else NAN
             qi = int(m["edu_int_score"]) if m.get("edu_int_score") is not None else 255
-            hold = (1 if hash_to_val(g, a.val_ppm, a.salt) else 0) | (4 if m.get("persona_marker") else 0)
-            row = (src_ids[srcname], sid, gid, qs, qi, 1, 0, len(ids), hold,
-                   float(m["fasttext_score"]) if m.get("fasttext_score") is not None else NAN,
-                   float(m["language_score"]) if m.get("language_score") is not None else NAN)
-            meta.append(row); starts.append(off); lengths.append(len(ids)); off += len(ids)
+            hold = (1 if hash_to_val(g or b["id"], a.val_ppm, a.salt) else 0) | (4 if m.get("persona_marker") else 0)  # bit1 (locked eval) set by g2_locked_eval pass
+            rows[k] = (src_ids[srcname], sid, gid, qs, qi, 1, 0, len(ids), hold,
+                       float(m["fasttext_score"]) if m.get("fasttext_score") is not None else NAN,
+                       float(m["language_score"]) if m.get("language_score") is not None else NAN)
+            st[k] = off; ln[k] = len(ids); off += len(ids); cl[k] = b["cluster"]
             binf.write(np.asarray(ids, dtype="<u2").tobytes())
-            shas.extend(hashlib.sha256(canonical(b["text"]).encode("utf8")).digest())
-            pos2ord[b["pos"]] = nd; cl_pending.append((nd, b["cluster"]))
+            shaf.write(hashlib.sha256(canonical(b["text"]).encode("utf8")).digest())
+            pos2ord[b["pos"]] = nd
             dm.write(json.dumps({"doc_ordinal": nd, "id": b["id"], "source_group": g, "shard": shard, "row": m.get("row"), "url": m.get("origin_url"), "host": m.get("host"), "title": m.get("title")}, ensure_ascii=False) + "\n")
             nd += 1
+        rS.write(st.tobytes()); rL.write(ln.tobytes()); rM.write(rows.tobytes()); rC.write(cl.tobytes())
     batch = []
     for name in a.files:
         with (a.final / name).open(encoding="utf8") as f:
@@ -57,19 +65,32 @@ def main():
                 batch.append(json.loads(l))
                 if len(batch) == 4000: flush(batch); batch = []
     if batch: flush(batch)
-    binf.close(); dm.close()
-    M = np.zeros(nd, dtype=META)
-    for i, r in enumerate(meta): M[i] = r
-    for o, c in cl_pending:
-        if c: M["near_dup_cluster_id"][o] = pos2ord.get(c - 1, o) + 1
-    S = np.asarray(starts, dtype="<i8"); L = np.asarray(lengths, dtype="<i8"); C = np.cumsum(np.maximum(L - 1, 0), dtype="<i8")
-    for nm, arr in (("start", S), ("length", L), ("cumulative_starts", C), ("metadata", M)): np.save(tmp / f"{fam}.doc_spans.{nm}.npy", arr)
-    (tmp / f"{fam}.doc_spans.sha256.bin").write_bytes(bytes(shas))
+    for f_ in (binf, dm, rS, rL, rM, rC, shaf): f_.close()
+    pos2ord.flush()
+    CH = 1 << 22
+    def to_npy(raw, dtype, name):
+        src = np.memmap(tmp / raw, dtype=dtype, mode="r"); out = np.lib.format.open_memmap(tmp / name, mode="w+", dtype=dtype, shape=(nd,))
+        for i in range(0, nd, CH): out[i:i + CH] = src[i:i + CH]
+        out.flush(); return src
+    Lsrc = to_npy("length.raw", "<i8", f"{fam}.doc_spans.length.npy"); to_npy("start.raw", "<i8", f"{fam}.doc_spans.start.npy")
+    C = np.lib.format.open_memmap(tmp / f"{fam}.doc_spans.cumulative_starts.npy", mode="w+", dtype="<i8", shape=(nd,)); run = 0
+    for i in range(0, nd, CH):
+        c = np.cumsum(np.maximum(np.asarray(Lsrc[i:i + CH]) - 1, 0), dtype="<i8") + run; C[i:i + CH] = c; run = int(c[-1]) if len(c) else run
+    C.flush()
+    Msrc = np.memmap(tmp / "meta.raw", dtype=META, mode="r"); Csrc = np.memmap(tmp / "cluster.raw", dtype="<u8", mode="r")
+    M = np.lib.format.open_memmap(tmp / f"{fam}.doc_spans.metadata.npy", mode="w+", dtype=META, shape=(nd,))
+    for i in range(0, nd, CH):
+        blk = np.array(Msrc[i:i + CH]); cl = np.asarray(Csrc[i:i + CH]); nz = cl > 0
+        if nz.any(): blk["near_dup_cluster_id"][nz] = pos2ord[(cl[nz] - 1).astype(np.int64)] + 1
+        M[i:i + CH] = blk
+    M.flush(); del M, C, Msrc, Csrc, Lsrc, pos2ord
+    for t_ in ("start.raw", "length.raw", "meta.raw", "cluster.raw", "pos2ord.npy"): (tmp / t_).unlink()
     with (tmp / "groups.tsv").open("w", encoding="utf8") as f:
         f.write("source_group_id\tgroup_string\n")
         for g, i in groups.items(): f.write(f"{i}\t{g}\n")
     srcs = [{"source_id": i, **s} for i, s in enumerate(reg["sources"])]
-    shards = [{"shard_id": i, "source_id": src_ids[k[0]], "filename": k[1], "lfs_sha256": reg["shards"].get(k[1], {}).get("lfs_sha256")} for k, i in shard_ids.items()]
+    shards = [{"shard_id": i, "source_id": src_ids[k[0]], "filename": k[1], "lfs_sha256": reg["shards"].get(k[0] + "/" + k[1], reg["shards"].get(k[1], {})).get("lfs_sha256")} for k, i in shard_ids.items()]
+    if any(not x["lfs_sha256"] for x in shards): sys.exit("shard without pinned LFS sha256: " + str([x["filename"] for x in shards if not x["lfs_sha256"]][:5]))
     for p in tmp.iterdir(): p.rename(a.out / p.name)
     tmp.rmdir()
     files = {p.name: sha_file(p) for p in sorted(a.out.iterdir())}
