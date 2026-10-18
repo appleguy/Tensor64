@@ -1,0 +1,68 @@
+[
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231",
+  "sft": {
+   "base": "L231_lead_3p5b_refined_v3",
+   "steps": 24,
+   "data_dir": "data_sft_english_screened_ifc1_c96",
+   "data_manifest_sha256": "63e365f066c820d188fcf2d9a42e0d7f3ea26ef7563b6b6339ec1a6d79271f5c"
+  },
+  "description": "Lane M matched SFT, IFC1 teacher-IF (Artemis checker-passing constraint answers, system prompt dropped, hard 96-token cap by dropping not truncating, IFEval-541 v2 template-masked decontam: 16,017 constraint dialogues + 4,004 S1 v3 c96 general dialogues = 80:20 by rows, seed 1996; 3.06M train tokens; 24 steps x 131072 positions = 1 epoch; gate: IFEval-lite prompt-strict >= .15, instr-strict >= .24, MC600 >= .28, EOS >= 98%, median <= 80) | arm L97i_ifc1_c96_e1_on_L231: base L231_lead_3p5b_refined_v3, 24 steps, corpus data_sft_english_screened_ifc1_c96:63e365f066c820d188fcf2d9a42e0d7f3ea26ef7563b6b6339ec1a6d79271f5c"
+ },
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231_eval_sampled",
+  "eval_variant": {
+   "of": "L97i_ifc1_c96_e1_on_L231",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L97i_ifc1_c96_e1_on_L231 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231_factual",
+  "factual_eval": {
+   "of": "L97i_ifc1_c96_e1_on_L231"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L97i_ifc1_c96_e1_on_L231 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231_ifeval",
+  "eval_variant": {
+   "of": "L97i_ifc1_c96_e1_on_L231",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L97i_ifc1_c96_e1_on_L231; gate: IFEval-lite prompt-strict >= .15, instr-strict >= .24, MC600 >= .28, EOS >= 98%, median <= 80"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231",
+  "sft": {
+   "base": "L231_lead_3p5b_refined_v3",
+   "steps": 47,
+   "data_dir": "data_sft_english_screened_ifc1_c96",
+   "data_manifest_sha256": "63e365f066c820d188fcf2d9a42e0d7f3ea26ef7563b6b6339ec1a6d79271f5c"
+  },
+  "description": "Lane M matched SFT, IFC1 teacher-IF (Artemis checker-passing constraint answers, system prompt dropped, hard 96-token cap by dropping not truncating, IFEval-541 v2 template-masked decontam: 16,017 constraint dialogues + 4,004 S1 v3 c96 general dialogues = 80:20 by rows, seed 1996; 3.06M train tokens; 47 steps x 131072 positions = 2 epochs; gate: IFEval-lite prompt-strict >= .15, instr-strict >= .24, MC600 >= .28, EOS >= 98%, median <= 80) | arm L97j_ifc1_c96_e2_on_L231: base L231_lead_3p5b_refined_v3, 47 steps, corpus data_sft_english_screened_ifc1_c96:63e365f066c820d188fcf2d9a42e0d7f3ea26ef7563b6b6339ec1a6d79271f5c"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231_eval_sampled",
+  "eval_variant": {
+   "of": "L97j_ifc1_c96_e2_on_L231",
+   "decoding": "sampled"
+  },
+  "description": "locked 48x128 of L97j_ifc1_c96_e2_on_L231 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231_factual",
+  "factual_eval": {
+   "of": "L97j_ifc1_c96_e2_on_L231"
+  },
+  "description": "factual_likelihood_v1 likelihood eval of L97j_ifc1_c96_e2_on_L231 final.pt (explicit; append WITHOUT --with-factual-eval)"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231_ifeval",
+  "eval_variant": {
+   "of": "L97j_ifc1_c96_e2_on_L231",
+   "decoding": "ifeval_lite"
+  },
+  "description": "IFEval-lite-120 of L97j_ifc1_c96_e2_on_L231; gate: IFEval-lite prompt-strict >= .15, instr-strict >= .24, MC600 >= .28, EOS >= 98%, median <= 80"
+ }
+]
