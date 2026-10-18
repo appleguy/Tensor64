@@ -29,7 +29,7 @@ AskUserQuestion selector. Pacific time.
    appended on lane 1 (WRX80 at 911f9f9, no old tick running). ~2 h per arm incl. evals -> expect done ~08:45. Lane 1 MUST be idle by 09:15 for
    z-voice: if L253 s2027 is still training at ~08:45, tell WRX80 Lead (do not kill). At ~09:10 when GLM releases cuda:0: `--set-lanes ["0"]`,
    append the s2028 rows of `queue_long_v2_append_wave25_seeds.json` (filter ids with s2028), verify each receipt's seed, then wave26 L254.
-   Also queue L251 (Muon) once Luna A ships it. Consider WSD as default for new (non-replicate) arms incl. L254 variant.
+   06:55: score arms with val_rescore_v1 (fixed 1024-seq set), NOT receipt final_val (seed-dependent 64-seq). Also queue L251 (Muon) once Luna A ships it. Consider WSD as default for new (non-replicate) arms incl. L254 variant.
 
 **Key results today:** S3/S4 open SFT (13.5M/41.4M tokens) give no IF gain (prompt-strict 0.8-7.5%) -> teacher constraint
 data + DPO. Engram 1B val NLL: 1.5x INT4 rows 3.1858 vs 1x 3.2103 (-0.76%), 8x32 heads 3.1905. Teacher pilots: Artemis Q8 /
