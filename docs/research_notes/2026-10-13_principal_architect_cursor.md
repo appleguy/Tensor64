@@ -3,6 +3,10 @@
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
 ## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
+UPDATE 14:58: DDP smoke DONE (Luna; GPUs released 14:56). Single L254 recipe 187,246 tok/s median; native-Windows Gloo
+2-rank 33,608 aggregate (18%) -> REJECTED for production; 4090s stay 2 independent lanes. Static rendezvous needed (c10d
+standalone = access violation). Copy window OPEN (sent WRX80 Lead via SendMessage + herdr 14:57). NEXT: wait for WRX80
+Lead "copy done" -> step 2 (--clear-pause). Owner selector pending: WSL2+NCCL eval (default: not now). Luna appending receipt.
 UPDATE 14:40: L254 train DONE (21,360 steps); old 09:48 chain exited; both 4090s idle; GO smoke sent to luna-ddp (codex
 w2:pY) at 14:38, hard stop 15:00. NEXT: wait for Luna's smoke report (herdr prompt to w1:p5) -> grade it (single vs 2-GPU
 tok/s) -> step 1b copy window -> step 2. GLM needs no more GPU today. Upstream Vulkan engine is the WRX Flash default

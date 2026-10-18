@@ -16,7 +16,7 @@ Status: OPEN, ANSWERED (with where), or IN PROGRESS (owner of the work).
 | Q11 | Question assumptions; be deep in SOTA research, incl. Engram-style releases from DeepSeek, Qwen, Z.ai; is this one of the first SLMs with engrams? | IN PROGRESS: Sol review `2026-10-18_memory_and_data_sota_review_sol_v1.md` (requested 12:50) |
 | Q10 | Do we need a much bigger training machine; what would cloud cost? | ANSWERED 12:55: not yet (owner chose); revisit when a run > ~2 days. H100 ~$3.99/GPU-h, B200 $6.69-7.99 (Oct 2026) |
 | Q9 | Is the data strategy right; are we filtering too much; is the total-data target high enough? | ANSWERED: filters keep 91-95% of edu sources; target raised to 50B unique (owner 12:50); Data Lead running G1 5B + G2 50B |
-| Q8 | Can we train effectively on dual 4090s? | IN PROGRESS: DDP built (855c229); gloo smoke ~14:30-14:50 (Luna) |
+| Q8 | Can we train effectively on dual 4090s? | ANSWERED 14:56: not with native Windows DDP. Gloo 2-GPU = 33.6K tok/s aggregate vs 187K single (18%). Use the two 4090s as 2 independent runs (2x experiments). The only remaining route is WSL2+NCCL, which is a host change (owner decision pending) |
 | Q7 | How much faster is a 4090 than a 3090 for training? | OPEN: needs a clean 3090 timing when ifc1 frees it (~15:00) |
 | Q6 | Use all GPUs well when z-voice needs only 1 slot of N | DONE 10:35: z = 4th Artemis slot on 3090; both 4090s train |
 | Q5 | Senior review? Learn from publications; larger runs + deep research on training/data best practice | DONE (Sol a807693, adopted); GLM Full run on Mac tonight; later compare Opus 5.5 Extra |
