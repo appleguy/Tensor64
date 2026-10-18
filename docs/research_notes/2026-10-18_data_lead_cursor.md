@@ -1,3 +1,6 @@
 # Data Lead cursor (Pacific time)
 - 2026-10-18 11:10 PDT: survey v1 committed (3c1b5cb). Next: stage unused rows from local shards (FW 812k docs, DCLM 776k, Cosmo 376k) into a new normalize->screen pipeline under /Volumes/NVM/Tensor64-Private/working/t64-corpus/g1_20261018/, DCLM edu_int_score>=3 only; then download further shards (pinned revs in acquire_quality_sources_v3.py).
 - Log: (append below)
+- 11:08 PDT: T64 Lead approved plan (G1 counts existing 0.96B; continue to G2 15-20B after G1 receipt; record Cosmopedia generator terms in licence column: Mixtral-8x7B-Instruct output, corpus ODC-BY).
+- 11:08 PDT: shards fetched (g1_fetch_v1.py, 24.7 GB, SHA pinned) into /Volumes/NVM/Tensor64-Private/working/t64-corpus/g1_20261018/raw; stage A running via run_screen.sh (screen.log), then run_screen_existing.sh re-screens the refined_v3 portions with the same filters (DCLM >=3). Next: g1_dedup_v1.py -> manifest -> build_document_disjoint_corpus_v2 -> locked-eval audit -> receipt.
+- G2 plan seed: FW-Edu-dedup has 234 shards (~0.9B tok each post-screen) and DCLM-Edu>=3 gives ~0.35B/shard; 15-20B needs ~10 more FW shards + ~25 DCLM shards (~100 GB raw), plus more Wikipedia/Cosmopedia caps. Need WRX80 Lead disk decision (corpus bins ~2 bytes/token = ~40 GB at 20B).
