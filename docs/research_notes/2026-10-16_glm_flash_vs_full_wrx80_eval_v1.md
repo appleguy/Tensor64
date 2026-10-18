@@ -1,6 +1,28 @@
 # Tensor64 × GLM Flash/Full — WRX80 and Mac Pro eval v1
 
-**Status: GLM_EVAL_PROGRESS. Mac Pro only: optimized Full passed bounded native parity/throughput checks and its useful owner-bounded review is running; Flash R4 is complete.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
+**Status: GLM_EVAL_PROGRESS. Both useful Mac answers are complete and coordinator-reviewed. Flash optimization GPU/model qualification remains pending; WRX80 is a separate newly coordinated handoff.** WRX80 sections below are historical evidence. No completed matched T1–T5 suite or Full/Flash performance ratio is claimed.
+
+## Completed useful Mac runs and WRX80 handoff — 2026-10-18T02:12:53Z
+
+Full completed naturally at2026-10-18T01:11:09Z, before the Mac reboot at01:17:42Z. Saved final: `strategic-review/full-bounded-r1/request/answer.md`; reasoning, raw events, result, native log and `completion-summary.json` remain alongside it. The answer uses2,264 saved final tokens, below3,500; all three question word caps passed a whitespace-count check (585/379/319 words).
+
+| Descriptive completed-run metric | Flash R4 | Optimized Full bounded r1 |
+| --- | ---: | ---: |
+| Native input /completion tokens | 9,313 /43,352 | 1,209 /5,768 |
+| Request wall hours | 11.39 | 3.47 |
+| Native prefill tokens/s | 3.575 | 5.226 |
+| Native decode tokens/s | 1.129 | 0.471 |
+| Applied RAM ceiling /expert cache, decimal GB | 151 /128.4 | 135 /87.6 |
+| Sampled peak RSS GiB | 131.22 | 95.18 |
+| Coordinator usefulness review | Moderate | High |
+
+These are different prompts, lengths, sampling, effort and completion budgets; the table does **not** establish a controlled model speed or quality ratio. Full native phases were231.361s prefill and12,255.291s decode, total12,486.652s; client wall12,486.794s. Its earlier32-token qualification rate0.868tok/s is not its sustained useful-run average. Swap decreased from1.987 to1.643decimalGB. Full’s checkpoint still lacks DSA indexers: the complete prompt-plus-generation reaches6,977 tokens, so a short1,209-token prompt does not establish sparse-reference equivalence throughout generation.
+
+The Tensor64 coordinator reviewed both outputs in `2026-10-17_glm_flash_r4_review_triage_v1.md` and `2026-10-17_glm_full_bounded_r1_triage_v1.md`. Full’s bounded review was judged more useful, with streaming probes, Engram-sweep metrics and falsifiable KD targets accepted into existing work. This is a qualitative, changed-task review; N64 claims require the coordinator’s physical evidence checks. No model rerun is needed to review these answers.
+
+After reboot, Full and Flash queue process handles are absent and native Mac admission is idle. Flash’s saved queue JSON is stale; its GPU output directory is absent. No Flash GPU qualification is claimed. The new native-budget-proof stage contains copied source and hashes only: its worker hit quota before implementation/build/tests. Preserve the stale queue and explicitly reconcile a fresh attempt before launching.
+
+The owner requested a separate WRX80 GLM optimization agent. Current coordinator/serving-owner allocation: both4090s remain training-only; native Colibri GLM must use the existing llama-swap serving lane on3090/cuda:2 after a coordinated idle window. Windows build is `C:\src\colibri-overnight-optimized\c` at5d02dd9; native models under `E:\z-models\`. E: is now writable for model/build work with a50GB free floor; T: small logs, F:/second990EVO read-only pending inventory, Disk2/P5800X untouched for owner recovery. These are coordinator-verified handoff facts, not Root-run WRX benchmarks. Recheck live ownership and exact sizes/quantization before loading. The current Mac optimization goal remains Mac-only.
 
 ## Qualified native Full pair and useful review — 2026-10-17T21:51:43Z
 
