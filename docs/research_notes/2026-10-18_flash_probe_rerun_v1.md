@@ -132,8 +132,45 @@
    - Out of 65,535 repeats, $65,535 - 21,386 = 44,149$ repeats had successfully executed ($67.4\%$).
    - The RSP was fully functional, running without faults (`STATUS: 0x7000`, `PC: 0x3c0`), but libdragon's 200 ms CPU watchdog aborted the run.
 
-### 3.2 Required Fix for Probe ROMs
-- Change `T64_RSP_MAX_REPEAT` in `sd_streaming_probe.c` from `65535u` to `8192u` (or `4096u`):
+### 3.2 Applied Fixes for Probe ROMs
+- Changed `T64_RSP_MAX_REPEAT` in `sd_streaming_probe.c` from `65535u` to `8192u`:
   - 8,192 repeats $\approx 3.28\text{ M cycles} \approx 52.4\text{ ms}$.
-  - Well under the 200 ms libdragon threshold.
-  - Since `t64_pa_ensure_rsp()` re-checks `t64_rsp_is_running()` and queues more chunks as needed during the 500-sector loop, RSP overlap during SD reads remains 100% active, but each chunk drains in $\approx 52\text{ ms}$, ensuring `rspq_wait()` completes in $< 55\text{ ms}$ without timing out.
+  - Replaced `rspq_wait()` with `t64_rsp_drain(timeout_ms)` using non-crashing `rspq_syncpoint_check()` loop.
+  - Added `rspq_flush()` to `t64_rsp_drain()` to ensure queued commands and syncpoints are immediately kicked to the RSP hardware.
+  - Used modular 32-bit tick delta comparison `(uint32_t)(TICKS_READ() - start) > limit_ticks` to prevent 64-bit overflow panics.
+- Removed `cart_exit()` from `t64_probe_cleanup()`:
+  - In libdragon, `sc_exit()` writes `SC_KEY_LOCK` to `SC_KEY_REG`, locking SummerCart64 hardware registers. This silenced all subsequent USB logging (`debugf`/`stderr`) and disabled AUX packet reception.
+  - Keeping the cart unlocked preserves USB debug streaming and enables the guest terminal idle loop to respond to AUX relaunch commands.
+- Updated `benchmarks/n64/extract_hardware_telemetry.py`:
+  - Added `schema=1` support and record tags `PA_SUMMARY`, `PB_PILOT`, `PB_STAGE`, `PC_SAMPLE`, `PC_PI_BASE`.
+
+---
+
+## 4. Physical Run 4 Evidence: 8,000 SD Reads Completed (MEASURED-PHYS)
+
+- **Artifact Directory:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T064303.444252Z/`
+- **Durable SRAM Image:** `capture/telemetry.sav` (CRC32: `0xdd462b25`, marker: `%DONE`, sequence: 2)
+- **Extracted Telemetry:** `capture/telemetry.txt`
+- **Key Findings:**
+  1. **Zero SD Read Errors:** Across all 8,000 sectors read (4 conditions $\times$ 2,000 samples), 0 errors occurred.
+  2. **131 MB Concurrent PI DMA:** 131,072,000 bytes of PI DMA transfers ran concurrently with SD reads in both `pi` and `rsp_pi` conditions (`pi_window_ticks=492,555,444` and `492,448,008`).
+  3. **RSP Concurrency Verified:** RSP was active during 2,000/2,000 SD reads for `rsp` condition and 2,000/2,000 SD reads for `rsp_pi` condition.
+  4. **Validation:** Telemetry envelope strictly verified and validated via `extract_hardware_telemetry.py`.
+
+---
+
+## 5. Physical Run 5: Timed Reset Attempt
+
+- **Artifact Directory:** `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T070835.208171Z/`
+- **Execution:** P-A was uploaded without reboot, USB listener attached, and `READY_FOR_OWNER_RESET` emitted.
+- **Outcome:** The 900-second listener timeout expired with 0 bytes received from the console. Console is currently idling in the SummerCart64 firmware menu (`SC64 identify: SCv2`).
+- **Policy:** Halted per explicit owner requirement ("*If any chain step lands in the menu, stop and report rather than retrying. Push results*").
+
+---
+
+## 6. Next Actions
+
+1. When physical console reset/boot is performed, run the chained script `python3 scripts/run_sd_streaming_probe_physical.py --staged-chain` to capture P-A, P-B, and P-C with USB logs and AUX chaining.
+2. Proceed to Step 2: Implement deployed-pipeline gates on the end-to-end decoder:
+   - P-A gate: mid-token 4 KiB SD read.
+   - P-C gate: 1 MB dummy PI DMA.
