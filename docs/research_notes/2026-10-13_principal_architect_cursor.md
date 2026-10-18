@@ -9,7 +9,9 @@ constraint answers, ETA ~15:45) + z-voice slot 4. Background watcher bzga4zkl3 (
 Next actions, in order:
 1. When both 4090s are idle and no 09:48 tick process remains: herdr --session codex agent prompt w2:pY "GO smoke" (Luna DDP
    15-min plan, receipt 2026-10-18_ddp_two_4090_receipt_v1.md). Nothing else may run on WRX80 during it.
-2. After the smoke: --clear-pause (lanes ["0","1"]); new chain (d46f532 lane refresh) admits L255 (L254+WSD) + L254 evals +
+1b. After the smoke: message WRX80 Lead "copy window open" (F: copy-back of ~1.15 TB; ~45 min, queue stays paused); wait
+   for its done note. F: (990 stripe, F:\Tensor64\) is live for the Data Lead's superset.
+2. After the copy window: --clear-pause (lanes ["0","1"]); new chain (d46f532 lane refresh) admits L255 (L254+WSD) + L254 evals +
    wave25 s2028. Score L254/L255 with val_rescore_v1 (fixed 1024-seq set), never receipt final_val.
 3. ~15:45 ifc1 done: score with the IF checkers, build teacher SFT arm (gate: prompt-strict >= .15, instr-strict >= .24,
    MC600 >= .28, EOS >= 98%, median <= 80); time the 3090 for training (owner Q7).
