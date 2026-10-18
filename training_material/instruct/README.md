@@ -58,6 +58,15 @@ Implementation: `refusal_filter.py` (named patterns -> countable drop reasons; e
 previously accepted `clean_v4_strict` rows. Counts by pattern, 30-kept / 30-dropped manual spot checks and false-positive findings are in
 the Lane M note `docs/research_notes/2026-10-16_lane_m_models_quality.md`.
 
+## Owner persona policy change 2026-10-18 (pretraining corpus; review regularly)
+
+Owner selector 2026-10-18 (relayed by the T64 Lead): "Please don't filter out persona." Persona / roleplay-style text is no longer excluded from the
+**pretraining** corpus screen (G1/G2, `g1_screen_v1.py`, screen variant `persona-flag-v2`); such documents are admitted and carry a per-document
+`persona_marker` flag so a training view can include or exclude them. Refusal text, code, mathematics and non-English stay excluded. The earlier
+persona exclusion in the pretrain marker scan (928 FineWeb-Edu + 126 Cosmopedia G1 rejects) is re-admitted when a document passes every other rule
+(refusal-rejected documents stay out). The SFT rules above are unchanged unless the owner extends this change. **Review item:** "persona policy"
+row on the owner review list; revisit regularly.
+
 ## Existing-download expansion (Lane M, 2026-10-16)
 `screen_existing_sft_v1.py` screens the EXISTING SmolTalk shard 0 (115,057 dialogues) and UltraChat shard 0 (69,289) without re-downloading:
 structure -> code/math subsource exclusion (self-oss-instruct) -> system turns -> length (<= 9000 chars, <= 8 turns) -> refusal rule above ->
