@@ -52,8 +52,9 @@ DONE since 15:55: Co-design Lead LAUNCHED (t64-codesign, claude w1:pJ, Opus xhig
 DPO base = L97n. Queue --tick chain hit MAX_CHAINED_JOBS=24 at 15:17 (cuda:1 idle): fixed in repo 7de33f2 (cap 500), deploys at
 chain exit. RUNNING DIRECT on cuda:1: L97o evals (PID 13140, ~16:05) -> waiter PID 38932 -> DPO-off L97n x2 lrs + evals (ledger
 15:56 grade rule; log T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log; ~2-3 h).
-NEXT: (1) ~16:05 grade L97o vs L97m per ledger 14:46 rule (L257 adoption; L97o eval results are in evals\longq_L97o_*; queue will
-mark them "skipped") -> ledger. (2) DPO-off grade when launcher.log says finished (pooled lite+ext x5 vs L97n ext x5 + lite; tools
+UPDATE 16:10: L97o evals done (8/8); L257 NOT ADOPTED (ledger 16:10: IF +.025 vs L97m, knowledge equal, EOS .957 fails .98
+guard); told t64-codesign. DPO launcher started 16:05 (SHAs ok); background wait on its 'finished' line.
+NEXT: (2) DPO-off grade when launcher.log says finished (pooled lite+ext x5 vs L97n ext x5 + lite; tools
 ifeval_bootstrap_ci_v1.py --pool-ext, mc600_paired_v1.py; copy files with sequential scp, parallel scp drops). (3) ~19:30 L258
 direct evals on the 3090 + grade + Q3-L258; ~20:15 L256 ends -> chain exits -> deploy main on WRX80 (git pull in
 T:\z-scratch\t64q1\repo), new tick runs L256 evals. (4) Q8 spot-check now belongs to t64-codesign (charter item 6).
