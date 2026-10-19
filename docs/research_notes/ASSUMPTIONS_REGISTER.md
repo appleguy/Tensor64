@@ -4,9 +4,9 @@ Seeded 2026-10-18 from the decision ledger and the two Sol reviews; refreshed ag
 
 Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAIMED = external paper, report, or model-card result; DERIVED = arithmetic from stated inputs; HYPOTHESIS = proposed transfer or setting. Owner direction is labeled separately from evidence. Status values are Holds, Challenged, or Retired.
 
-## A-001 — The working target is a 25M dense looped backbone with a large hashed n-gram table
+## A-001 — The working target is a small dense looped backbone (measured 11.4M unique params) with a large hashed n-gram table
 
-- **Current position:** The research brief's target is about 25M dense parameters plus an approximately 100M-parameter INT4 hashed n-gram table, intended for N64 cartridge SDRAM execution.
+- **Current position:** The research brief's target is about 25M dense parameters plus an approximately 100M-parameter INT4 hashed n-gram table, intended for N64 cartridge SDRAM execution. Correction 2026-10-19 (ledger, brief 068f2eb): the current recipe (L255) measures 11.4M unique dense params; '25M' counted the 3 physical layers once per loop (x4). Engram table 67.1M (1x rows) / 100.7M (1.5x rows).
 - **Evidence:** Owner-provided project constraint; not a literature result or completed end-to-end hardware result.
 - **Status:** Holds as the research target.
 - **Would change if:** The owner changes the target or a measured quality/latency/memory frontier shows the design cannot meet its goals.
@@ -76,7 +76,7 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 
 ## A-011 — Engram's reported gains predict a similar gain for Tensor64
 
-- **Current position:** Engram supports the mechanism, but its large-model results do not establish transfer to Tensor64's 25M backbone or INT4 table.
+- **Current position:** Engram supports the mechanism, but its large-model results do not establish transfer to Tensor64's 11.4M-unique-param looped backbone or INT4 table.
 - **Evidence:** CLAIMED in Engram's paper; reviewed in Sol's memory/data review and preserved in the [Engram note](/Volumes/NVM/t64-ml-research/library/notes/2026-engram.md). Tensor64 evidence is separate and specific to its fixed-set row comparison. The 2026-10-18 14:20 PDT ledger adopts three candidate checks: injection location at fixed lookup count; a same-fresh-data, same-SFT core-only control plus memory-muting evaluation; and a reduced-route Lngram-style pilot under a fixed cartridge byte/read budget.
 - **Status:** Challenged as a direct transfer claim.
 - **Would change if:** A pre-registered Tensor64 experiment reproduces the gain on held-out data and the intended memory path.
@@ -128,7 +128,7 @@ Evidence labels follow the research brief: MEASURED = Tensor64 observation; CLAI
 - **Current position:** They do not. TinyStories evaluates a narrow synthetic story domain with a GPT-4 grader; its own paper reports that a 1M model fails tested factual prompts while larger models perform better on that constrained distribution.
 - **Evidence:** CLAIMED in TinyStories v2; see the [TinyStories note](/Volumes/NVM/t64-ml-research/library/notes/2023-tinystories.md).
 - **Status:** Challenged.
-- **Would change if:** A 25M Tensor64 model performs on frozen source-disjoint open-domain factual and assistant evaluations.
+- **Would change if:** An 11.4M-unique-param (looped) Tensor64 model performs on frozen source-disjoint open-domain factual and assistant evaluations.
 
 ## A-019 — Gutenberg should be admitted as a flagged family with view-level modernity filters
 

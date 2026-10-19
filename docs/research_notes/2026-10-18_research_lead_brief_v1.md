@@ -7,7 +7,7 @@ files; pull --rebase before push; others commit concurrently). Research only: no
 
 ## Standing deliverables
 1. **Paper library** `docs/research/library/<yyyy>-<short-name>.md`, one note per source (open every page you cite):
-   citation + link, 5-10 key numbers with section/table refs (CLAIMED), what it implies for Tensor64 (25M dense looped
+   citation + link, 5-10 key numbers with section/table refs (CLAIMED), what it implies for Tensor64 (11.4M unique dense params, looped x4,
    backbone, ~100M-param INT4 hashed n-gram table in N64 cart SDRAM, 8,192-token vocab, English-only policy), and a
    confidence line. Index: `docs/research/library/INDEX.md` (topic -> notes).
    Priority topics: lookup/conditional memory (Engram 2601.07372, Lngram 2605.24869, Qwen3.8-Next memory design,
