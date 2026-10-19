@@ -8,6 +8,16 @@ which files go in, thresholds). Stop and report on anything unexpected.
 - `final/dedup_counts.json` exists in the work dir (G1 dedup finished; it is currently paused/running under the Data Lead, so do NOT touch it).
 - The Data Lead has sent you "go". Until then read-only.
 
+GATE MET 2026-10-18 23:50 PDT (T64 Lead): dedup_counts.json exists (5,266,357 docs), the Data Lead sent "go", physical14/15 done.
+Mac Host Lead cleared the load at 23:58 PDT with these conditions (binding):
+- At most 6 workers, `nice -n 10`, `taskpolicy -a -c utility`. Before each step, read `cap` in
+  `/Volumes/NVM/AI Agent Runtime/mac-host/batch-cap.json`; if `cap - 16` (Data Lead's share) is below 6, use that lower number,
+  or 0 = wait and report.
+- Keep total RSS of everything you start under 8 GB (GLM-Mac is ballooning to 143 GB). Check with `ps -o rss=` during step 2; if a
+  script needs more, stop and report instead of running it.
+- Write the PID of every long-running script you start to `W/luna_g1_pids.txt` (one per line) as soon as it starts, so the
+  T64 Lead can SIGSTOP/SIGCONT it for a GLM quiet window or a tape write. A pause is expected and is not an error: wait it out.
+
 ## Inputs (Mac; all under NVM)
 - Work dir `W=/Volumes/NVM/Tensor64-Private/working/t64-corpus/g1_20261018`
 - Deduped corpus `W/final/*.jsonl` (+ `W/final/dedup_counts.json`), screened inputs and per-shard `W/screened/*.counts.json`.
