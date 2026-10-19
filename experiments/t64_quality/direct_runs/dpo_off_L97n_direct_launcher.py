@@ -93,7 +93,7 @@ def main():
         save = ROOT / "runs" / f"direct_{arm}"
         if not run(f"{arm}_train", [PY, "-u", HERE / "pkg" / "experiments" / "t64_quality" / "train_dpo_v1_from_sft_v1.py",
                    "--base-checkpoint", base_ck, "--base-sha256", base_sha, "--base-receipt", base_rc, "--pairs", PAIRS,
-                   "--pairs-sha256", PAIRS_SHA, "--save-dir", save, "--tokenizer", T64 / "tokenizer.json", "--beta", "0.1",
+                   "--pairs-sha256", PAIRS_SHA, "--save-dir", save, "--tokenizer", TOK, "--beta", "0.1",
                    "--lr", lr, "--epochs", "1.0", "--batch-size", "8", "--warmup", "100", "--device", "cuda"],
                    save / "receipt.json"):
             ok = False; continue
