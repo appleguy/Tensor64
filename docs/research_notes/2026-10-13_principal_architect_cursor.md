@@ -2,6 +2,37 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## HANDOFF 2026-10-19 04:05 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
+Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
+evidence first. Delegate bounded work to Codex gpt-6-luna (herdr codex tab, recipe below); agy Opus 5.5 high for T64 only when it
+clearly helps (tell z-agent Lead first). Batch peer messages, end with "no reply needed", no acks, one background wait per batch.
+Messaging: WRX80 Lead = `herdr --machine WRX80 agent prompt wrx80-lead` (my bridge SendMessages do not reach it); z-voice =
+`herdr --session z-voice agent prompt w1:p8`; Mac peers = `herdr agent prompt <name>` (t64-data, mac-host-lead, glm-mac-lead,
+z-agent-lead; if blocked use SendMessage).
+STATE 04:05: both 4090s IDLE (nothing queued). 3090 = ifc2 (WRX80 Lead runs it on Artemis :19191, wrapper
+T:\z-scratch\ifc2_resume_19191.ps1; ~05:00 receipt from WRX80 Lead; do NOT launch a runner). Mac: GLM Full r3 running (~18 h from
+02:32) on the senior strategy review. luna-g1 DONE and closed (receipt 40c861a; SHA list verified 10/10 by me; 24 locked-eval docs).
+DONE TONIGHT (ledger): wave27/28/29 graded (teacher IF lift real but small: best PS .092 pooled vs .053; gate .15 not met; 5-seed
+IFEval reseed is now the default for IF arms; queue eval_variant seed 45b4591). PARAM CORRECTION: 11.4M unique dense + 67.1M/100.7M
+Engram table (the old "25M" counted looped blocks); brief fixed 068f2eb.
+NEXT ACTIONS, in order:
+1. Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
+   `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
+   document_masked_sampler_v2 (supports shared superset + pretrain_only + view_indices; trainer CLI does NOT pass them yet), with
+   tests; (b) compute knowledge-family shares (exposure = L255's absolute facts/simplewiki tokens); (c) copy G1 root + views to WRX80
+   (drive: ask WRX80 Lead; E:/T: preferred), verify with SHA lists; (d) 200-step GPU smoke on one idle 4090 vs old-format tok/s
+   (within 5%), then STOP and report; the Lead reviews the diff and appends the L256 job (76,294 steps, kept ckpts 20,600 + 68,665).
+   Launch it in a herdr codex tab (recipe below). Tell WRX80 Lead about the copy and the smoke GPU use in one message.
+2. Data Lead (t64-data) owes the G1 VAL view (path + index sha) -> add to spec + Luna task.
+3. ~05:00 ifc2 receipt (WRX80 Lead) -> Luna task: ifc2 verify (IF checkers) + ifc1+ifc2 combined corpus (same builder as ifc1
+   0a9927d) -> 1-epoch arm on L255 WITH 4 ifeval reseed rows (seeds 1997-2000) -> grade on the 5-seed pool vs .15; if < .12, switch the
+   IF lever to checkpoint-mining DPO (10-17 note).
+4. GLM-Mac Lead: asked at 03:10 to re-pin GLM Full r3 to brief 068f2eb (param fix); no answer yet. If it can't, grade its f7b690a
+   output with the correction. Sol review (`2026-10-18_senior_strategy_review_sol_v1.md`) used "25M": re-check its tiny-model
+   comparisons when grading both.
+5. Rigor backlog: (a) IF eval with prompt-level variance (IFEval-541 minus the lite-120, if decontam allows, with checker coverage)
+   -> Luna task; (b) sweep docs for "25M".
+
 ## HANDOFF 2026-10-18 21:00 PDT (O-046 self-clear; read this first)
 State: T64 queue running L97i (cuda:0) + L97j (cuda:1), admitted 20:39 (teacher IF SFT arms on L231, wave27); queue empty
 after their evals (~21:45). Queue fix dd1ba62 deployed (chain merges later appends). 3090 = ifc2 (40K, ETA 04:00-04:30).
