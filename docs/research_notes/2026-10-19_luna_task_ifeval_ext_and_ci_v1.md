@@ -32,7 +32,7 @@ IFEval-lite-120 x 5 seeds; reseeding does not shrink prompt sampling error (SE ~
 4. Run the grader on the copied wave27-29 data: arms L97g, L97i, L97j, L97k, L97l (5 seeds each) and the bases (L231, L255; seeds
    available). Also give: the minimum true prompt-strict an arm needs for its 5-seed lower CI bound to clear .15 at n=120, and at
    n=120+ext (assuming the same per-prompt variance).
-5. Tests: `python3 -I -m pytest` on the touched tests. Commit only your files (`git pull --rebase --autostash`, commit, push).
+5. Tests: `/opt/anaconda3/bin/python3 -I -m pytest` (Homebrew python3 has no pytest) on the touched tests. Commit only your files (`git pull --rebase --autostash`, commit, push).
    Never commit anything under Tensor64-Private.
 
 ## Never touch
