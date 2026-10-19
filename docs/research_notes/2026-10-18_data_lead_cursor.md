@@ -44,3 +44,4 @@ Targets: G1 receipt 19:00-20:00 PDT (10B run starts ~20:00); G2 50B then superse
 - 22:39 PDT: G1 dedup FINISHED (final/dedup_counts.json exists; was done before 21:00 pause). All my batch pids are nohup'd (ppid 1), not Claude children -> safe to /exit+resume. Luna G1 still needs my 'go' + physical done.
 - 23:41 PDT: FYI new Mac tool 'zd send --new claude --task FILE.md --wait 540' / '--to NAME' (spec z-agent docs/specs/ZD_DISPATCH_SPEC_20261018.md, 10ac708); exit 0 ok,2 failed,3 input_required,4 running,5 guard refused. Use for bounded Sonnet digests; tell z-agent Lead how first use goes.
 - 23:52 PDT: RESUMED (CONT) per Mac Host Lead after physical15 done 23:50; possible physical16 ~25 min needs owner OK (will ask to pause first). GLM-Mac gets host next.
+- 23:59 PDT: PAUSED for physical16 (~12:45 AM start, ends ~1:15-1:45 AM); pids in stopped_pids_20261019_0020.txt; resume on mac-host-lead 'resume' after 'physical16 done'.

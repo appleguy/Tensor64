@@ -21,7 +21,8 @@ Next actions, in order:
    Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
 2. ~02:30 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + ifc1+ifc2 combined corpus, same as ifc1 0a9927d; then 1-epoch arm on L255) -> launch in
    Herdr codex tab per the recipe below.
-3. luna-g1 RUNNING since 00:03 10-19 (codex tab w2:t19 pane w2:p19, task 7612470). Mac Host Lead OK 23:58 with conditions:
+3. luna-g1 HOLDING since 00:05 (physical16 ~00:45-01:45; registry written, no builder started). On Mac Host Lead 'resume':
+   herdr --session codex agent prompt luna-g1 'resume' . Started 00:03 10-19 (codex tab w2:t19 pane w2:p19, task 7612470). Mac Host Lead OK 23:58 with conditions:
    <=6 workers within batch-cap, RSS <8 GB, SIGSTOP pids in W/luna_g1_pids.txt at once if GLM-Mac asks for quiet or before a
    physical16 tape write (Mac Host Lead asks); SIGCONT on their word. On Luna's receipt: review, send mac-host-lead 'luna-g1 done',
    close the tab, then the 10B WSD run spec (step 4).
