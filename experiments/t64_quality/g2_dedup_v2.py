@@ -108,7 +108,7 @@ def peak_rss_gb():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src"); ap.add_argument("dst"); ap.add_argument("scratch")
-    ap.add_argument("--workers", type=int, default=6); ap.add_argument("--limit-rows", type=int, default=0); ap.add_argument("--pairs", type=int, default=50)
+    ap.add_argument("--workers", type=int, default=6); ap.add_argument("--limit-rows", type=int, default=0); ap.add_argument("--pairs", type=int, default=50); ap.add_argument("--verify-jaccard", type=float, default=0.7)
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
     src, dst, scratch = Path(a.src), Path(a.dst), Path(a.scratch)
@@ -145,6 +145,22 @@ def main():
         m = mask & ((canon < 0) | (rep < canon)); canon[m] = rep[m]
     near_dup = np.zeros(n, bool); near_dup[sv[dup]] = True
     canon_near = np.full(n, -1, np.int64); canon_near[sv[dup]] = sv[canon[dup]]
+    names_for = np.searchsorted(base, np.arange(n), side="right") - 1
+    offs = {x: np.load(scratch / (x + ".npz"))["off"] for x in a.files}
+    def row(pos):
+        fi_ = int(names_for[pos]); name = a.files[fi_]; loc = pos - int(base[fi_])
+        with (src / name).open("rb") as f:
+            f.seek(int(offs[name][loc])); return json.loads(f.readline())
+    # exact-Jaccard verification of LSH candidates (T64 rule: FP>5% in pilot): un-drop pairs below the threshold
+    verified_out = 0
+    if a.verify_jaccard > 0:
+        for p in np.nonzero(near_dup)[0]:
+            c = int(canon_near[p])
+            sa, sb = shingles(row(int(p))["text"]), shingles(row(c)["text"])
+            if len(sa & sb) / max(1, len(sa | sb)) < a.verify_jaccard:
+                near_dup[p] = False; canon_near[p] = -1; verified_out += 1
+        print("near duplicates after exact-Jaccard>=%.2f verify" % a.verify_jaccard, int(near_dup.sum()), "unflagged", verified_out, flush=True)
+    T["verify_s"] = round(time.time() - t2)
     drop = exact_dup | near_dup
     print("near duplicates", int(near_dup.sum()), "total dropped", int(drop.sum()), flush=True)
     T["lsh_s"] = round(time.time() - t2)
@@ -159,13 +175,6 @@ def main():
 
     # manifest + FP sample
     t3 = time.time()
-    names_for = np.searchsorted(base, np.arange(n), side="right") - 1
-    offs = {x: np.load(scratch / (x + ".npz"))["off"] for x in a.files}
-    ids = {}
-    def row(pos):
-        fi_ = int(names_for[pos]); name = a.files[fi_]; loc = pos - int(base[fi_])
-        with (src / name).open("rb") as f:
-            f.seek(int(offs[name][loc])); return json.loads(f.readline())
     near_idx = np.nonzero(near_dup)[0]
     rng = random.Random(1996)
     sample = rng.sample(list(near_idx), min(a.pairs, len(near_idx))) if len(near_idx) else []
@@ -195,7 +204,7 @@ def main():
         "method": "exact normalized-text xxh64 first-occurrence, then MinHash 112 perms (xxh64 5-word shingles), 14 bands x 8 rows, first occurrence kept; keep rule = file (source-priority) order then lowest ordinal; cluster id = pre-dedup global ordinal+1 of kept docs that absorbed drops",
         "total": int(n), "exact_dropped": int(exact_dup.sum()), "minhash_dropped": int(near_dup.sum()), "kept": int((~drop).sum()),
         "files": counts, "timings": T, "peak_rss_gb": peak_rss_gb(), "scratch_bytes": scratch_bytes, "limit_rows": a.limit_rows,
-        "fp_sample": {"n": len(pairs), "below_0.7": fp}}, indent=1))
+        "verify_jaccard": a.verify_jaccard, "unflagged_by_verify": verified_out, "fp_sample": {"n": len(pairs), "below_0.7": fp}}, indent=1))
     print(json.dumps({"timings": T, "peak_rss_gb": peak_rss_gb(), "scratch_bytes": scratch_bytes, "kept": int((~drop).sum()), "fp": [fp, len(pairs)]}))
 
 
