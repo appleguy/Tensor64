@@ -36,6 +36,9 @@ only, nothing adopted; Sol review re-checked with 11.4M, stands. Told glm-mac-le
 owner order. (c) L258 NOT started: WRX80 Lead's auto-mode blocked the launch on a peer's word; it is asking the OWNER in its own
 selector (3090 idle). Do not bypass; check `herdr --machine WRX80 agent read wrx80-lead` / launcher.log later.
 NEXT: (1) luna-ifc12 receipt -> wave31 (+L97n). (2) ~14:25 L257. (3) L258 once owner answers WRX80 Lead. (4) ~20:15 L256.
+UPDATE 09:35: owner KEEPS L258 (selector); WRX80 Lead still needs the owner's answer in its own selector. GLM Full next run =
+brief be3e1df (request json beside it); sent to GLM-Mac Lead via SendMessage (herdr rejects prompts while a pane is blocked); it
+launches only on the owner's go (Full alongside tape). Grade its answer when the paths arrive; Q3 = pre-registration for L257/L258.
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
