@@ -10,6 +10,7 @@ from codesign.tools.capacity_candidates_v1 import (
     q2_bytes,
     q4_bytes,
     q8_bytes,
+    _stream_counts,
 )
 
 
@@ -131,3 +132,61 @@ def test_sd_random_read_primitive_is_charged_synchronously():
     assert abs(one_read["compute"]["ms_per_token"] - without_reads["compute"]["ms_per_token"] - 0.793) < 1e-9
     assert one_read["memory"]["sd_random_read_bytes_per_token"] == 512
     assert one_read["compute"]["stage_ms_per_token"]["sd_random_read"]["evidence_label"].startswith("MEASURED-PHYS")
+
+
+def test_family_a_sd_engram_capacity_and_measured_read_profiles():
+    result_dir = ROOT / "codesign/results/capacity-candidates-v1"
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    candidates = generate_candidates()
+    random_row = _candidate(candidates, "A_engram_sd_14x")
+    clustered = _candidate(candidates, "A_engram_sd_14x_clustered")
+    table_params = sum(random_row["config"]["engram_v2"]["rows"]) * 4 * 64
+    table_bytes = table_params * .53125
+    assert table_bytes == 499_122_176
+    assert table_bytes <= 512_000_000
+
+    random_eval = evaluate_candidate(random_row, calibration, stream_fit)
+    cluster_eval = evaluate_candidate(clustered, calibration, stream_fit)
+    assert random_eval["memory"]["sd_engram_table_bytes"] == table_bytes
+    assert random_eval["memory"]["engram_storage"] == "sd"
+    assert random_eval["memory"]["sd_bytes"] == table_bytes
+    assert random_eval["memory"]["sc64_payload_bytes"] < 8_000_000
+    assert random_eval["compute"]["pi_bytes_per_token"] == 0
+    assert random_eval["memory"]["sd_random_read_ms_per_token"] == 7.58
+    assert random_eval["compute"]["stage_ms_per_token"]["engram"]["ms"] == 8.070
+    assert cluster_eval["memory"]["sd_random_read_ms_per_token"] == .98
+    assert clustered["scenario"].startswith("ANALYTIC-SCENARIO")
+    assert "locality-preserving Engram hashing" in clustered["needs_trainer_work"]
+    assert not cluster_eval["trainer_ready"]
+
+
+def test_moe_uses_fitted_stream_cost_and_route_specific_rdram_banks():
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    candidates = generate_candidates()
+    prev = evaluate_candidate(_candidate(candidates, "C_moe_e4_f512_s512_prev_token_engram_6x_sd"), calibration, stream_fit)
+    at_layer = evaluate_candidate(_candidate(candidates, "C_moe_e4_f512_s512_at_layer_engram_6x_sd"), calibration, stream_fit)
+    assert prev["expert_stream_model"]["n_calls"] == 3 * 4
+    assert prev["expert_stream_model"]["params"] == 3 * 4 * 3 * 512 * 512
+    assert prev["compute"]["stage_ms_per_token"]["expert_stream_cpu"]["evidence_label"].startswith("SIM-EXTRAP")
+    assert prev["memory"]["expert_rdram_bank_bytes"] == 2 * at_layer["memory"]["expert_rdram_bank_bytes"]
+    assert prev["compute"]["pi_bytes_per_token"] == at_layer["compute"]["pi_bytes_per_token"]
+    assert prev["expert_stream_model"]["sd_pi_occupancy_ms"] == 8 * .82
+
+    refetch_candidate = copy.deepcopy(_candidate(candidates, "moe_e8_f512_k1_prev_token_held_int4"))
+    refetch_candidate["extensions"]["expert_held_across_loops"] = False
+    refetch = evaluate_candidate(refetch_candidate, calibration, stream_fit)
+    one = 3 * 512 * 512 * .53125
+    assert refetch["memory"]["expert_rdram_bank_bytes"] == 2 * one
+
+
+def test_stream_generalization_and_negative_setup_are_clamped_for_predictions():
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    assert _stream_counts(512, 2, d=256)["gemv"] == 2 * 3 * 256 * 512
+    candidate = _candidate(generate_candidates(), "stream_f512_per_pass_int4_pingpong")
+    row = evaluate_candidate(candidate, calibration, stream_fit)
+    assert stream_fit["per_transfer_setup_ms_fit"] < 0
+    assert row["stream_model"]["setup_ms_used_for_prediction"] == 0
+    assert row["stream_model"]["fitted_setup_ms_clamped"] is True
