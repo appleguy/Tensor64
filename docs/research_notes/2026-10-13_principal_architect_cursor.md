@@ -21,6 +21,9 @@ Next actions, in order:
    Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
 2. ~02:30 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + ifc1+ifc2 combined corpus, same as ifc1 0a9927d; then 1-epoch arm on L255) -> launch in
    Herdr codex tab per the recipe below.
+2a. ifc2 PAUSED 00:11 (owner via claude-z-voice herdr session z-voice w1:p8: 3090 for z-voice persona tests until 02:00). Stopped only
+   runner PID 35488 (29,336/40,000 saved, resumable); llama-server 25836 Artemis :19190 untouched (z-voice uses it). WRX80 Lead asked
+   to relaunch the same runner cmd at 02:00 (--max-slots 3 --reasoning off --no-gate); I check at 02:05. New ifc2 ETA ~04:15.
 3. luna-g1 HOLDING since 00:05 (physical16 ~00:45-01:45; registry written, no builder started). On Mac Host Lead 'resume':
    herdr --session codex agent prompt luna-g1 'resume' . Started 00:03 10-19 (codex tab w2:t19 pane w2:p19, task 7612470). Mac Host Lead OK 23:58 with conditions:
    <=6 workers within batch-cap, RSS <8 GB, SIGSTOP pids in W/luna_g1_pids.txt at once if GLM-Mac asks for quiet or before a
