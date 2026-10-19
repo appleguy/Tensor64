@@ -100,6 +100,108 @@
   "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Matched control: L255 recipe exactly (1.5x INT4 Engram, FFN 1024, 3x4 loops). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
  },
  {
+  "id": "W5P_X0_ctrl_L255recipe_50m_s1997",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1,
+   "seed": 1997
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Matched control, second seed 1997 (noise floor at proxy budgets; T64 Lead 16:5x): L255 recipe exactly (1.5x INT4 Engram, FFN 1024, 3x4 loops). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X0_ctrl_L255recipe_200m_s1997",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1,
+   "seed": 1997
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Matched control, second seed 1997 (noise floor at proxy budgets; T64 Lead 16:5x): L255 recipe exactly (1.5x INT4 Engram, FFN 1024, 3x4 loops). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
   "id": "W5P_X1_engram4x_sd_50m",
   "arch": {
    "core_resident": true,
