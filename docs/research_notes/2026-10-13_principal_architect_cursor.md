@@ -55,6 +55,7 @@ and needs it now, `--set-lanes ["0"]` and tell wrx80-lead to start the GPU llama
 UPDATE 12:10: checkout cleanup (z-agent Lead ask; owner selectors): n64-research, t64-ml-research (both at NVM root) and
 Tensor64-Private/catalog stay LOCAL, no origin, allowlisted (z-agent 9a32fe4, review 2027-01-19). /Volumes/NVM/tmp-t64 (Oct 2 native_*
 logs, 17 files) quarantined to /Volumes/NVM/AI Agent Runtime/recovery/tmp-t64-20261019 (owner deletes after review).
+n64-toolchain now lives at /Volumes/NVM/AI Agent Runtime/tools/n64-toolchain (symlink at ~/.local/share/n64-toolchain; O-050).
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
