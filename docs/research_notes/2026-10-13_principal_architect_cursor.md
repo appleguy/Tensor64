@@ -37,6 +37,8 @@ in T:\z-scratch\t64q1\repo, now at 2867c78) = only after the running chain exits
 NEXT: (2) L257 grade + Q3s when its evals finish; (2b) wave31 grade (gate lite PS>=.15, pooled ranking) -> pick DPO base -> cuda:1 to
 Qwen; (3) ~19:30 L258 direct evals on 3090, ~20:15 L256; (4) ~21:00 chain exits: deploy main on WRX80 (dpo + ext fixture), append
 DPO-off x2 + ext rows; on-policy mining on a free GPU from the DPO base.
+UPDATE 14:10: t64-data: G2 copy VERIFIED on WRX80 F:\Tensor64\g2\in (284/284, ~238 GB); now building the dedup (exact-hash +
+MinHash, keep rule, cluster manifest) + 1% pilot; G3a fetch/screen and Qwen CPU label pilot running. Next from it: dedup-done.
 ## HANDOFF 2026-10-19 09:20 PDT (O-046 self-clear at ~250k; read this first; Lead on OPUS HIGH, owner)
 Owner priority unchanged (Tensor64 = AI-job bid; rigor first). Messaging/recipes as in the 03:35 block below. Luna task files must
 state: tests `/opt/anaconda3/bin/python3 -m pytest -q` from repo root (no -I); IF/instruct pipeline uses the instruct venv
