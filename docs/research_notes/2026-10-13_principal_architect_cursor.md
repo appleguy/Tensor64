@@ -46,6 +46,12 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   one scoped Fable 5 reviews; specs+appends its proxy jobs, T64 Lead keeps lane priority) -> DONE 15:45: LAUNCHED t64-codesign
   (claude w1:pJ, charter 2026-10-19_codesign_lead_charter_v1.md 0e9d7e1); z-agent Lead told.
 
+- OWNER ~16:20 10-19 (verbatim): "Do we have enough information to discern the value of GLM flash compared to GLM full? Relatedly,
+  how do their performance compare in terms of runtime, etc?" -> answered in chat (NO: 2 matched pairs, single samples, non-blind;
+  runtime Flash ~2.4x faster/token on WRX80). Selector ~16:25 (verbatim): "Add Flash to review (Recommended)" = blind Flash on the
+  capacity W4 brief with Full/Sol/Fable, graded per question + checked predictions -> sent to t64-codesign (owns W4) with the owner's
+  words -> PENDING (its W4), then model_fit.json rows via z-agent Lead.
+
 ## HANDOFF 2026-10-19 15:58 PDT (live state; older blocks below are history)
 DONE since 15:55: Co-design Lead LAUNCHED (t64-codesign, claude w1:pJ, Opus xhigh; owns capacity W1/W2/W4 + reviews + arch pick).
 4 capacity Luna tabs closed. wave31 GRADED (ledger 15:53): teacher IF lever saturated (ifc12 = nothing on L231, worse on L255);
