@@ -28,7 +28,13 @@ Next actions, in order:
    (history) 2a. ifc2 PAUSED 00:11 (owner via claude-z-voice herdr session z-voice w1:p8: 3090 for z-voice persona tests until 02:00). Stopped only
    runner PID 35488 (29,336/40,000 saved, resumable); llama-server 25836 Artemis :19190 untouched (z-voice uses it). WRX80 Lead asked
    to relaunch the same runner cmd at 02:00 (--max-slots 3 --reasoning off --no-gate); WRX80 Lead ARMED relaunch 02:00 (T:\z-scratch\ifc2_run.ps1, detached); I check at 02:05. ifc2 ETA ~05:00 (63/min).
-3. luna-g1 RESUMED ~02:20 (physical16 done, Tape 4 complete; same conditions; GLM-Mac may ask for a pause). On Mac Host Lead 'resume':
+3. luna-g1 HELD 02:17 for the GLM Full launch on the Mac (no processes ran). On GLM-Mac 'launched', send resume with this ruling:
+   steps 2-4 continue (private paths only); step 5: write the receipt doc, re-run scripts/check_upstream_main_only.sh, and commit
+   only if it passes, else leave it uncommitted and report the path. origin has archive/Tensor64-n64-clone-seed-20261018 and
+   archive/Tensor64-qwen38-mac-edit-20261019 (checkout consolidation; never modify), so the gate fails for every commit;
+   flagged to z-agent Lead 02:20.
+   GLM retest 02:15: F: ~31% slower than E: even after 3 h idle -> GLM Full stays on E:; both 4090s free.
+   (history) 3. luna-g1 RESUMED ~02:20 (physical16 done, Tape 4 complete; same conditions; GLM-Mac may ask for a pause). On Mac Host Lead 'resume':
    herdr --session codex agent prompt luna-g1 'resume' . Started 00:03 10-19 (codex tab w2:t19 pane w2:p19, task 7612470). Mac Host Lead OK 23:58 with conditions:
    <=6 workers within batch-cap, RSS <8 GB, SIGSTOP pids in W/luna_g1_pids.txt at once if GLM-Mac asks for quiet or before a
    physical16 tape write (Mac Host Lead asks); SIGCONT on their word. On Luna's receipt: review, send mac-host-lead 'luna-g1 done',
