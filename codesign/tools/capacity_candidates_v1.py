@@ -1,0 +1,1220 @@
+#!/usr/bin/env python3
+"""SOL5-calibrated capacity and latency screen for prospective T64-CS candidates.
+
+Outputs are simulator/scenario results, not physical candidate runs. The only
+physical calibration used here is the accepted SOL5 L30 decode and the
+three-size SOL5 streamed-FFN probe. The table is deliberately labeled
+"SIM, SOL5-calibrated, no held-out yet" until W2 physical cases are scored.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Any, Iterable
+
+ROOT = Path(__file__).resolve().parents[2]
+LABEL = "SIM, SOL5-calibrated, no held-out yet"
+RDRAM_LIMIT = 7_597_480
+SC64_BYTES = 64 * 1024 * 1024
+SC64_RESERVE = 8 * 1024 * 1024
+SC64_PAYLOAD_LIMIT = SC64_BYTES - SC64_RESERVE
+SD_TARGET_BYTES = 512_000_000
+PWD5_B_PER_MS = 14_763.072
+SD_BULK_B_PER_MS = 22_170.0
+SD_RANDOM_512_MS = 0.793
+ENGRAM_E2E_MS = 8.070
+ENGRAM_PI_B = 528
+ENGRAM_RDRAM_B = 281_408
+BASE_HW_B = 6_498_368
+BASE_BLOB_B = 5_554_688
+CTX = 128
+VOCAB = 8192
+D0, NH0, NHKV0, L0, LOOPS0, F0 = 512, 8, 2, 3, 4, 1024
+BASE_STAGE_KEYS = ["embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore",
+                   "aquant", "akey", "asoft", "aval", "afin", "act", "head", "argmax"]
+Z80 = 1.2815515655446004
+FLOOR_REL = {"embed": .03, "norm": .05, "quant": .05, "gemv": .04, "epilogue": .05,
+             "rope": .05, "kvstore": .03, "aquant": .05, "akey": .04, "asoft": .05,
+             "aval": .04, "afin": .05, "act": .08, "head": .03, "argmax": .03}
+COMMON_REL = .02
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def q4_bytes(params: int) -> int:
+    """Task-budget convention: packed nibbles plus 2 B per 64 weights."""
+    return math.ceil(params / 2) + 2 * math.ceil(params / 64)
+
+
+def q8_bytes(params: int) -> int:
+    return params + 2 * math.ceil(params / 64)
+
+
+def q2_bytes(params: int) -> int:
+    return math.ceil(params / 4) + 2 * math.ceil(params / 64)
+
+
+def bytes_per_param(fmt: str) -> float:
+    return {"INT4": .5 + 2 / 64, "INT4_ROW_SCALE": .5 + 2 / 64,
+            "INT8": 1 + 2 / 64, "INT2": .25 + 2 / 64}[fmt]
+
+
+KERNEL_RATES = {
+    "INT4": {"median": 120.7, "lo80": 108.0, "hi80": 134.0, "label": "MEASURED-PHYS baseline + frozen interval", "source": "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"},
+    "INT4_ROW_SCALE": {"median": 150.0, "lo80": 115.0, "hi80": 185.0, "label": "ANALYTIC-FROZEN-PREDICTION", "source": "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"},
+    "INT8": {"median": 65.0, "lo80": 40.0, "hi80": 105.0, "label": "ANALYTIC-FROZEN-PREDICTION", "source": "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"},
+    "INT2": {"median": 145.0, "lo80": 80.0, "hi80": 230.0, "label": "ANALYTIC-FROZEN-PREDICTION", "source": "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"},
+}
+
+
+def _mean(xs: Iterable[float]) -> float:
+    vals = list(xs)
+    return sum(vals) / len(vals) if vals else 0.0
+
+
+def _linear_fit(xs: list[float], ys: list[float]) -> tuple[float, float]:
+    mx, my = _mean(xs), _mean(ys)
+    den = sum((x - mx) ** 2 for x in xs)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den if den else 0.0
+    return my - slope * mx, slope
+
+
+def base_counts(ffn: int = F0, loops: int = LOOPS0) -> dict[str, Any]:
+    """Original e2e-stage-model counts for the measured 3x4 SOL5 geometry."""
+    passes = L0 * loops
+    mats = [(D0, D0)] * 2 + [(ffn, D0)] * 2 + [(D0, ffn)]
+    kv = [(NHKV0 * (D0 // NH0), D0)] * (2 * L0)
+    all_mats = mats * passes + kv
+    return {
+        "passes": passes,
+        "attn_calls": passes,
+        "mac": sum(r * c for r, c in all_mats),
+        "rows": sum(r for r, _ in all_mats),
+        "quant_elems": sum(c for _, c in all_mats),
+        "norm_blocks": 2 * passes,
+        "rope_heads": NH0 * passes + 2 * NHKV0 * L0,
+        "act_swiglu_elems": ffn * passes,
+        "act_resid_elems": D0 * passes,
+        "head": {"mac": VOCAB * D0, "rows": VOCAB, "quant_elems": D0},
+    }
+
+
+def calibrate_sol5(strict_path: Path, resume_path: Path, old_cal_path: Path, stream_path: Path) -> dict[str, Any]:
+    """Re-fit the v1 per-stage coefficient form on the SOL5 default physical build."""
+    strict = json.loads(strict_path.read_text())
+    resume = json.loads(resume_path.read_text())
+    old = json.loads(old_cal_path.read_text())
+    stream_control = json.loads(stream_path.read_text())
+    run = next((r for r in resume if r.get("run") == "video_cached_wait_run2"), None)
+    if run is None:
+        raise ValueError("SOL5 decoder summary has no video_cached_wait_run2 row")
+    prompts = strict["prompts"]
+    dec = {s: _mean(p["stage_ms_per_decode_token"].get(s, 0.0) for p in prompts) for s in BASE_STAGE_KEYS}
+    pre = {s: _mean(p["stage_ms_per_prefill_token"].get(s, 0.0) for p in prompts) for s in BASE_STAGE_KEYS}
+    c = base_counts()
+    h = c["head"]
+    q_el = pre["quant"] / c["quant_elems"]
+    a1, b1, y1 = c["mac"], c["rows"], dec["gemv"]
+    a2, b2, y2 = h["mac"], h["rows"], dec["head"]
+    det = a1 * b2 - a2 * b1
+    A = (y1 * b2 - y2 * b1) / det
+    B = (a1 * y2 - a2 * y1) / det
+    ratio = old["coefficients"]["act_resid_to_swiglu_elem_cost_ratio"]
+    coeff = {
+        "quant_ms_per_elem": q_el,
+        "gemv_ms_per_mac_A": A,
+        "gemv_ms_per_row_B": B,
+        "gemv_ms_per_mac_only": dec["gemv"] / c["mac"],
+        "gemv_head_ms_per_mac_only": dec["head"] / h["mac"],
+        "epi_body_ms_per_row": pre["epilogue"] / c["rows"],
+        "epi_head_ms_per_row": (dec["epilogue"] - pre["epilogue"]) / h["rows"],
+        "norm_ms_per_block": pre["norm"] / c["norm_blocks"],
+        "norm_final_ms": dec["norm"] - pre["norm"],
+        "rope_ms_per_head": dec["rope"] / c["rope_heads"],
+        "embed_ms_per_pass": dec["embed"] / c["passes"],
+        "kvstore_ms_per_layer": dec["kvstore"] / L0,
+        "aquant_ms_per_call": dec["aquant"] / c["attn_calls"],
+        "akey_ms_per_call": dec["akey"] / c["attn_calls"],
+        "aval_ms_per_call": dec["aval"] / c["attn_calls"],
+        "afin_ms_per_call": dec["afin"] / c["attn_calls"],
+        "asoft_ms_per_call_alpha": 0.0,
+        "asoft_ms_per_call_per_ctx_beta": 0.0,
+        "act_ms_per_swiglu_elem": dec["act"] / (c["act_swiglu_elems"] + ratio * c["act_resid_elems"]),
+        "act_resid_to_swiglu_elem_cost_ratio": ratio,
+        "argmax_ms": dec["argmax"],
+    }
+    # Prefill means are 127-position runs (mean key prefix 64); decode is at context 128.
+    points = []
+    for p in prompts:
+        points.append((64.0, p["stage_ms_per_prefill_token"]["asoft"] / c["attn_calls"]))
+        points.append((128.0, p["stage_ms_per_decode_token"]["asoft"] / c["attn_calls"]))
+    alpha, beta = _linear_fit([p[0] for p in points], [p[1] for p in points])
+    coeff["asoft_ms_per_call_alpha"] = alpha
+    coeff["asoft_ms_per_call_per_ctx_beta"] = beta
+    pred = predict_stages(coeff, {"d_model": D0, "n_heads": NH0, "n_kv_heads": NHKV0,
+                                  "n_physical_layers": L0, "loops": LOOPS0,
+                                  "shared_ffn_hidden": F0, "head_rank": None}, CTX)
+    stage_means = {s: dec[s] for s in BASE_STAGE_KEYS}
+    measured_total = float(strict["mean_ms_per_decoded_token"])
+    stage_sum = sum(stage_means.values())
+    no_head = sum(v for k,v in pred["stage_ms"].items() if k != "head") + measured_total - stage_sum
+    cross_measured = float(stream_control["resident_control_ms"])
+    cross_build_adjustment = 10.349
+    cross_predicted = no_head + cross_build_adjustment
+    return {
+        "schema": "tensor64-e2e-stage-primitives-sol5-v1",
+        "label": LABEL,
+        "code_git_head": __import__("subprocess").check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+        "clock_basis": "raw CP0 Count at nominal 46,875,000 Hz, stage conversion from accepted strict record",
+        "training_role": "MEASURED-PHYS calibration source; not held out",
+        "sources": {
+            "sol5_strict_json": str(strict_path), "sol5_strict_sha256": sha256(strict_path),
+            "decoder_analysis_json": str(resume_path), "decoder_analysis_sha256": sha256(resume_path),
+            "legacy_sol3_ratio_source": str(old_cal_path), "legacy_sol3_ratio_sha256": sha256(old_cal_path),
+            "rom_sha256": strict["rom_sha256"], "sram_sha256": strict["sram_sha256"],
+        },
+        "training_shape": {"d_model": D0, "n_heads": NH0, "n_kv_heads": NHKV0, "layers": L0,
+                           "loops": LOOPS0, "ffn": F0, "context": CTX, "vocab": VOCAB,
+                           "prompts": len(prompts), "status": strict["status"]},
+        "coefficients": coeff,
+        "measured_decode_stage_ms": stage_means,
+        "stage_sum_ms": stage_sum,
+        "unattributed_ms": measured_total - stage_sum,
+        "in_sample_reproduction": {
+            "measured_ms": measured_total,
+            "stage_predicted_ms": sum(pred["stage_ms"].values()),
+            "unattributed_ms": measured_total - stage_sum,
+            "predicted_total_ms": sum(pred["stage_ms"].values()) + measured_total - stage_sum,
+            "residual_ms": sum(pred["stage_ms"].values()) + measured_total - stage_sum - measured_total,
+            "residual_pct": 100 * (sum(pred["stage_ms"].values()) + measured_total - stage_sum - measured_total) / measured_total,
+            "within_1pct": abs(sum(pred["stage_ms"].values()) + measured_total - stage_sum - measured_total) <= measured_total * .01,
+        },
+        "cross_build_consistency": {
+            "comparison": "video_stream_run3 resident-only control; no head, older build without cached-ACT overlay",
+            "measured_ms": cross_measured,
+            "sol5_no_head_ms": no_head,
+            "older_build_act_adjustment_ms": cross_build_adjustment,
+            "older_build_act_adjustment_source": "docs/research_notes/2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md",
+            "predicted_adjusted_ms": cross_predicted,
+            "residual_ms": cross_predicted - cross_measured,
+            "residual_pct": 100 * (cross_predicted - cross_measured) / cross_measured,
+            "stop_gate": False,
+            "source": str(stream_path),
+            "source_sha256": sha256(stream_path),
+        },
+        "validated_feature_range": {"ffn": [1024, 1024], "loops": [4, 4], "ctx_n": [64, 128],
+                                    "d_model": [512, 512], "layers": [3, 3],
+                                    "n_heads": [8, 8], "n_kv_heads": [2, 2]},
+        "held_out": "none; future held-out scoring is reserved for W2 physical runs",
+    }
+
+
+def stage_counts(cfg: dict[str, Any], vocab: int = VOCAB) -> dict[str, Any]:
+    d = int(cfg["d_model"])
+    nh = int(cfg["n_heads"])
+    nkv = int(cfg["n_kv_heads"])
+    if d % nh:
+        raise ValueError("d_model must be divisible by n_heads")
+    hd = d // nh
+    layers = int(cfg["n_physical_layers"])
+    group_loops = cfg.get("loops_per_group")
+    groups = int(cfg.get("n_groups", 1))
+    loops = int(cfg["loops"])
+    if group_loops is None:
+        loop_sum = groups * loops
+    else:
+        if len(group_loops) != groups or any(int(x) < 1 or int(x) > loops for x in group_loops):
+            raise ValueError("loops_per_group must contain n_groups integers in [1, loops]")
+        loop_sum = sum(map(int, group_loops))
+    passes = layers * loop_sum
+    f = int(cfg["shared_ffn_hidden"])
+    per_pass_mats = [(d, d)] * 2 + [(f, d)] * 2 + [(d, f)]
+    group_count = groups
+    kv_layers = layers * group_count
+    kv_mats = [(nkv * hd, d)] * (2 * kv_layers)
+    mats = per_pass_mats * passes + kv_mats
+    rank = cfg.get("head_rank")
+    head_mats = [(vocab, d)] if rank is None else [(int(rank), d), (vocab, int(rank))]
+    headmac = sum(r * c for r, c in head_mats)
+    return {
+        "passes": passes, "groups": groups, "layers": layers, "attn_calls": passes,
+        "mac": sum(r * c for r, c in mats), "rows": sum(r for r, _ in mats),
+        "quant_elems": sum(c for _, c in mats),
+        "norm_blocks": 2 * passes, "rope_heads": nh * passes + 2 * nkv * kv_layers,
+        "act_swiglu_elems": f * passes, "act_resid_elems": d * passes,
+        "head": {"mac": headmac, "rows": sum(r for r, _ in head_mats),
+                 "quant_elems": d if rank is None else d + int(rank)},
+        "kv_units": kv_layers * nkv * hd,
+    }
+
+
+def predict_stages(co: dict[str, float], cfg: dict[str, Any], context: int = CTX) -> dict[str, Any]:
+    c = stage_counts(cfg)
+    h = c["head"]
+    d, nh, nkv = int(cfg["d_model"]), int(cfg["n_heads"]), int(cfg["n_kv_heads"])
+    hd = d // nh
+    layers = int(cfg["n_physical_layers"])
+    stage = {
+        "embed": co["embed_ms_per_pass"] * c["passes"] * d / D0,
+        "norm": co["norm_ms_per_block"] * c["norm_blocks"] + co["norm_final_ms"] * d / D0,
+        "quant": co["quant_ms_per_elem"] * (c["quant_elems"] + h["quant_elems"]),
+        "gemv": co["gemv_ms_per_mac_A"] * c["mac"] + co["gemv_ms_per_row_B"] * c["rows"],
+        "epilogue": co["epi_body_ms_per_row"] * c["rows"] + co["epi_head_ms_per_row"] * h["rows"],
+        "rope": co["rope_ms_per_head"] * c["rope_heads"],
+        "kvstore": co["kvstore_ms_per_layer"] * c["kv_units"] / (NHKV0 * (D0 // NH0) * L0),
+        "aquant": co["aquant_ms_per_call"] * c["attn_calls"] * d / D0,
+        "akey": co["akey_ms_per_call"] * c["attn_calls"] * d / D0,
+        "asoft": (co["asoft_ms_per_call_alpha"] + co["asoft_ms_per_call_per_ctx_beta"] * context)
+                 * c["attn_calls"] * nh / NH0,
+        "aval": co["aval_ms_per_call"] * c["attn_calls"] * d / D0,
+        "afin": co["afin_ms_per_call"] * c["attn_calls"] * nh / NH0,
+        "act": co["act_ms_per_swiglu_elem"] * (c["act_swiglu_elems"]
+             + co["act_resid_to_swiglu_elem_cost_ratio"] * c["act_resid_elems"]),
+        "head": co["gemv_ms_per_mac_A"] * h["mac"] + co["gemv_ms_per_row_B"] * h["rows"],
+        "argmax": co["argmax_ms"],
+    }
+    return {"stage_ms": stage, "counts": c}
+
+
+def _stage_intervals(stage_ms: dict[str, float], extrapolated: bool) -> tuple[dict[str, Any], float, float]:
+    rel_factor = 1.35 if extrapolated else 1.0
+    details = {}
+    rss2 = 0.0
+    total = sum(stage_ms.values())
+    for name, value in stage_ms.items():
+        rel = FLOOR_REL.get(name, .12) * rel_factor
+        half = Z80 * rel * value
+        rss2 += half * half
+        details[name] = {"ms": value, "lo80_ms": max(0.0, value - half), "hi80_ms": value + half,
+                         "label": LABEL, "evidence_label": LABEL,
+                         "source": "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json",
+                         "uncertainty_basis": "SOL5 stage judgment floor; extrapolation widens 35%" if extrapolated else "SOL5 stage judgment floor"}
+    half_total = math.sqrt(rss2 + (Z80 * COMMON_REL * total) ** 2)
+    return details, max(0.0, total - half_total), total + half_total
+
+
+def _group_loops(cfg: dict[str, Any]) -> list[int]:
+    groups, loops = int(cfg.get("n_groups", 1)), int(cfg["loops"])
+    return [loops] * groups if cfg.get("loops_per_group") is None else list(map(int, cfg["loops_per_group"]))
+
+
+def _stream_core_group_params(cfg: dict[str, Any], geom: dict[str, Any]) -> list[int]:
+    """Unique matrix, norm, and loop-embedding parameters in each ping-pong core group."""
+    d, layers = geom["d"], geom["layers"]
+    matrix_params = (2*d*d + 2*geom["n_kv_heads"]*geom["head_dim"]*d
+                     + 3*d*geom["shared_ffn"])
+    router_params = d*int(cfg.get("num_experts", 0)) if cfg.get("use_moe") else 0
+    return [layers*(matrix_params + router_params + 2*d + loops*d) for loops in _group_loops(cfg)]
+
+
+def candidate_geometry(candidate: dict[str, Any]) -> dict[str, Any]:
+    cfg = candidate["config"]
+    d = int(cfg["d_model"]); nh = int(cfg["n_heads"]); nkv = int(cfg["n_kv_heads"])
+    hd = d // nh; layers = int(cfg["n_physical_layers"]); loops = int(cfg["loops"])
+    groups = int(cfg.get("n_groups", 1)); loop_counts = _group_loops(cfg)
+    total_loops = sum(loop_counts)
+    f = int(cfg["shared_ffn_hidden"])
+    kvdim = nkv * hd
+    # Unique resident core weights are per physical group; recurrent loops reuse them.
+    attention_per_layer = 2 * d * d + 2 * kvdim * d
+    shared_per_layer = 3 * d * f
+    norm_and_step = groups * layers * 2 * d + layers * total_loops * d
+    core_unique = groups * layers * (attention_per_layer + shared_per_layer) + norm_and_step
+    embed = VOCAB * d
+    head_rank = cfg.get("head_rank")
+    head_extra = 0 if head_rank is None else int(head_rank) * (d + VOCAB)
+    router_calls = layers * total_loops if cfg.get("route_mode") == "per_step" else layers * groups
+    router_unique = layers * groups * d * int(cfg.get("num_experts", 0)) if cfg.get("use_moe") else 0
+    eng = cfg.get("engram_v2")
+    eng_table_params = 0 if not eng else sum(map(int, eng["rows"])) * int(eng["heads"]) * int(eng["d_head"])
+    eng_proj_params = 0 if not eng else 2 * len(eng["orders"]) * int(eng["heads"]) * int(eng["d_head"]) * d + 2 * d
+    extra = candidate.get("extensions", {})
+    per_layer_embedding_params = int(extra.get("per_layer_embedding_dim", 0)) * VOCAB * layers
+    per_layer_embedding_projection_params = int(extra.get("per_layer_embedding_dim", 0)) * d * layers
+    lora_rank = int(extra.get("per_loop_lora_rank", 0))
+    lora_per_loop = layers * lora_rank * (7 * d + 3 * f)
+    lora_params = lora_per_loop * total_loops
+    stream = extra.get("streamed_ffn")
+    streamed_params = 0
+    if stream:
+        banks = layers * total_loops if stream["frequency"] == "per_pass" else layers
+        streamed_params = banks * 3 * d * int(stream["hidden"])
+    moe_params = 0
+    moe_active = 0
+    if cfg.get("use_moe"):
+        moe_params = layers * groups * int(cfg["num_experts"]) * 3 * d * int(cfg["expert_ffn_hidden"])
+        moe_active = layers * total_loops * int(cfg["top_k"]) * 3 * d * int(cfg["expert_ffn_hidden"])
+    dense_params = core_unique + embed + head_extra + router_unique + lora_params
+    lookup_params = eng_table_params + per_layer_embedding_params + per_layer_embedding_projection_params
+    router_active = (router_calls * d * int(cfg.get("num_experts", 0)) if cfg.get("use_moe") else 0)
+    stream_active = 0
+    if stream:
+        stream_active = (layers * total_loops if stream["frequency"] == "per_layer" else layers * total_loops) * 3 * d * int(stream["hidden"])
+    return {
+        "d": d, "n_heads": nh, "n_kv_heads": nkv, "head_dim": hd, "layers": layers,
+        "groups": groups, "total_loops": total_loops, "shared_ffn": f,
+        "kv_units": groups * layers * nkv * hd,
+        "resident_dense_params": dense_params, "streamed_dense_params": streamed_params,
+        "expert_total_params": moe_params, "lookup_table_params": lookup_params,
+        "engram_table_params": eng_table_params, "engram_projection_params": eng_proj_params,
+        "per_layer_embedding_params": per_layer_embedding_params,
+        "per_layer_embedding_projection_params": per_layer_embedding_projection_params,
+        "router_calls": router_calls,
+        "lora_params": lora_params, "lora_params_per_loop": lora_per_loop,
+        "lora_macs_per_loop": lora_per_loop,
+        "expert_active_params": moe_active,
+        "unique_params": dense_params + streamed_params + moe_params + lookup_params + eng_proj_params,
+        "active_params_per_token": ((attention_per_layer + shared_per_layer) * layers * total_loops
+                                     + embed + head_extra + router_active + moe_active + lora_params
+                                     + stream_active + eng_proj_params + (len(eng["orders"])*int(eng["heads"])*int(eng["d_head"]) if eng else 0)
+                                     + (layers * int(extra.get("per_layer_embedding_dim", 0))
+                                        + layers * d * int(extra.get("per_layer_embedding_dim", 0)))),
+    }
+
+
+def _int4_kernel_rate(fmt: str) -> float:
+    return float(KERNEL_RATES[fmt]["median"])
+
+
+def _stage_for_candidate(candidate: dict[str, Any], calibration: dict[str, Any], context: int) -> tuple[dict[str, float], dict[str, Any]]:
+    cfg = candidate["config"]
+    co = calibration["coefficients"]
+    pred = predict_stages(co, cfg, context)
+    stage = dict(pred["stage_ms"])
+    geom = candidate_geometry(candidate)
+    fmt = candidate.get("weight_formats", {}).get("resident", "INT4")
+    rate = _int4_kernel_rate(fmt)
+    if fmt != "INT4":
+        scale = 120.7 / rate
+        stage["gemv"] *= scale
+        stage["head"] *= scale
+    extensions = candidate.get("extensions", {})
+    if candidate["config"].get("engram_v2"):
+        stage["engram"] = ENGRAM_E2E_MS
+    # Per-layer token embeddings: row fetch is modeled separately as PI and hidden by the token window.
+    if extensions.get("per_layer_embedding_dim"):
+        e = int(extensions["per_layer_embedding_dim"])
+        projection_macs = geom["layers"] * geom["d"] * e
+        stage["embedding_projection"] = projection_macs / (120.7 * 1000.0)
+    # Per-loop LoRA additions are low-rank GEMVs; stage-model uses the scenario kernel rate.
+    if geom["lora_macs_per_loop"]:
+        lora_macs = geom["lora_macs_per_loop"] * geom["total_loops"]
+        stage["lora_gemv"] = lora_macs / (rate * 1000.0)
+    stream = extensions.get("streamed_ffn")
+    if stream:
+        fmt_s = candidate.get("weight_formats", {}).get("streamed", "INT4")
+        f = int(stream["hidden"]); d = geom["d"]
+        n_banks = geom["layers"] * geom["total_loops"] if stream["frequency"] == "per_pass" else geom["layers"]
+        macs = n_banks * 3 * d * f
+        base_rate = _int4_kernel_rate(fmt_s)
+        stage["streamed_gemv_lower_bound"] = macs / (base_rate * 1000.0)
+    return stage, {"base_counts": pred["counts"], "geometry": geom}
+
+
+def calibrate_stream(strict_path: Path) -> dict[str, Any]:
+    """Fit stage-count and PI/overlap terms to the accepted three-size stream probe."""
+    data = json.loads(strict_path.read_text())
+    cases = []
+    for case in data["cases"]:
+        rows = [r for r in data["samples"] if int(r["case"]) == int(case["case"])]
+        overlap = [r for r in rows if r["mode"] == "overlap"]
+        serial = [r for r in rows if r["mode"] == "serial"]
+        avg = lambda rs, key: _mean([int(x[key]) * 1000 / 46_875_000 for x in rs])
+        n_ffn = 2 if int(case["case"]) == 3 else 1
+        hidden = 4096 if int(case["case"]) in (2, 3) else 2048
+        st = {k: avg(overlap, f"kn_{k}_ticks") for k in ("norm", "quant", "gemv", "epilogue", "act")}
+        cases.append({
+            "case": int(case["case"]), "bytes": int(case["bytes_per_token"]), "hidden": hidden,
+            "n_ffn": n_ffn, "params": n_ffn * 3 * D0 * hidden,
+            "stage_ms_measured": st, "stage_ms_sum": sum(st.values()),
+            "added_ms": float(case["added_ms_per_token"]),
+            "resident_slowdown_ms": avg(overlap, "resident_stage_ticks") - avg(serial, "resident_stage_ticks"),
+            "prefetch_window_ms": avg(overlap, "prefetch_window_ticks"),
+            "serial_dma_ms": float(case["serial_dma_wait_ms"]),
+            "residual_wait_ms": float(case["residual_wait_ms"]),
+        })
+    # Work counts are matched to each instrumented stage. They are distinct from a claim about all CPU cycles.
+    def counts(row: dict[str, Any]) -> dict[str, float]:
+        f, n = row["hidden"], row["n_ffn"]
+        return {"norm": float(n), "quant": float(n * 3 * D0 * f), "gemv": float(n * 3 * D0 * f),
+                "epilogue": float(n * (2 * f + D0)), "act": float(n * (f + D0))}
+    stage_coeff = {}
+    for name in ("norm", "quant", "gemv", "epilogue", "act"):
+        x = [counts(c)[name] for c in cases]
+        y = [c["stage_ms_measured"][name] for c in cases]
+        stage_coeff[name] = {"ms_per_count": sum(a*b for a,b in zip(x,y)) / sum(a*a for a in x),
+                             "count_definition": name}
+    # CPU per-row/per-element work absent from the five named stream stages.
+    for c in cases:
+        c["stage_ms_fit"] = {name: stage_coeff[name]["ms_per_count"] * counts(c)[name] for name in stage_coeff}
+        c["stage_model_ms"] = sum(c["stage_ms_fit"].values())
+        c["other_cpu_ms"] = c["added_ms"] - c["stage_ms_sum"] - c["residual_wait_ms"] - c["resident_slowdown_ms"]
+    overhead_slope = sum(c["params"] * c["other_cpu_ms"] for c in cases) / sum(c["params"] ** 2 for c in cases)
+    # Fit a PI service rate and setup term from serial wait and observed transfer multiplicity.
+    x_bytes, x_transfers, ys = [], [], []
+    for c in cases:
+        x_bytes.append(c["bytes"]); x_transfers.append(2 if c["case"] == 3 else 1); ys.append(c["serial_dma_ms"])
+    # Fixed PWD5 rate is measured independently; the transfer setup is the least-squares intercept at that rate.
+    setup = _mean([y - b / PWD5_B_PER_MS for y,b in zip(ys,x_bytes)])
+    setup_per_transfer = setup / _mean(x_transfers)
+    # Fitted extra resident service time while PI is active, from serial vs overlap stage rows.
+    resident_slowdown = sum(c["bytes"] * c["resident_slowdown_ms"] for c in cases) / sum(c["bytes"] ** 2 for c in cases)
+    # Residual wait is overrun against the measured prefetch window, with a small fitted arbitration factor.
+    overrun = [max(0.0, c["serial_dma_ms"] - c["prefetch_window_ms"]) for c in cases]
+    wait_factor = sum(o*c["residual_wait_ms"] for o,c in zip(overrun,cases)) / sum(o*o for o in overrun) if sum(o*o for o in overrun) else 1.0
+    loo = []
+    for held in cases:
+        train = [c for c in cases if c is not held]
+        pred_stages = {}
+        for name in stage_coeff:
+            x = [counts(c)[name] for c in train]; y = [c["stage_ms_measured"][name] for c in train]
+            slope = sum(a*b for a,b in zip(x,y)) / sum(a*a for a in x)
+            pred_stages[name] = slope * counts(held)[name]
+        s_overhead = sum(c["params"] * c["other_cpu_ms"] for c in train) / sum(c["params"]**2 for c in train)
+        setup_train = _mean([c["serial_dma_ms"] - c["bytes"] / PWD5_B_PER_MS for c in train]) / _mean(
+            [2 if c["case"] == 3 else 1 for c in train])
+        train_overrun = [max(0.0, c["bytes"] / PWD5_B_PER_MS
+                             + (2 if c["case"] == 3 else 1) * setup_train - c["prefetch_window_ms"]) for c in train]
+        wf = (sum(o*c["residual_wait_ms"] for o,c in zip(train_overrun,train)) / sum(o*o for o in train_overrun)
+              if sum(o*o for o in train_overrun) else 1.0)
+        slowdown_fit = sum(c["bytes"]*c["resident_slowdown_ms"] for c in train) / sum(c["bytes"]**2 for c in train)
+        dma = held["bytes"] / PWD5_B_PER_MS + setup_train * (2 if held["case"] == 3 else 1)
+        wait = max(0.0, dma - held["prefetch_window_ms"]) * wf
+        resident = slowdown_fit * held["bytes"]
+        predicted = sum(pred_stages.values()) + s_overhead * held["params"] + wait + resident
+        loo.append({"held_out_case": held["case"], "measured_added_ms": held["added_ms"],
+                    "predicted_added_ms": predicted, "residual_ms": predicted-held["added_ms"],
+                    "residual_pct": 100*(predicted-held["added_ms"])/held["added_ms"],
+                    "stage_ms_pred": pred_stages, "cpu_row_element_ms_pred": s_overhead*held["params"],
+                    "pi_ms_pred": dma, "residual_wait_ms_pred": wait,
+                    "resident_slowdown_ms_pred": resident, "fit_cases": [c["case"] for c in train]})
+    return {
+        "schema": "tensor64-streamed-ffn-primitives-sol5-v1", "label": LABEL,
+        "source": str(strict_path), "source_sha256": sha256(strict_path), "rom_sha256": data["rom_sha256"],
+        "rdram_highwater_bytes": data["rdram_accounted_highwater_bytes"],
+        "physical_pi_pwd5_bytes_per_ms": PWD5_B_PER_MS,
+        "per_transfer_setup_ms_fit": setup_per_transfer,
+        "stage_coefficients": stage_coeff,
+        "cpu_row_element_overhead_ms_per_weight_param": overhead_slope,
+        "resident_slowdown_ms_per_byte": resident_slowdown,
+        "residual_wait_overrun_multiplier": wait_factor,
+        "physical_cases": cases, "leave_one_out": loo,
+        "interpretation": "The 2.07x legacy case-2 miss is an omitted CPU row/element cost plus measured stream stages and residual wait; it is not an RSP GEMV-rate correction. The legacy frozen output is preserved.",
+    }
+
+
+def _engram_spec(mult: float = 1.0) -> dict[str, Any]:
+    return {"orders": [2, 3], "heads": 4, "d_head": 64,
+            "rows": [round(98_304 * mult), round(163_840 * mult)], "table_bits": 4, "seed": 0}
+
+
+def _config(**kw: Any) -> dict[str, Any]:
+    cfg = {"d_model": D0, "n_heads": NH0, "n_kv_heads": NHKV0,
+           "n_physical_layers": L0, "loops": LOOPS0,
+           "loops_per_group": None, "shared_ffn_hidden": F0, "use_moe": False,
+           "num_experts": 32, "expert_ffn_hidden": 384, "top_k": 1, "route_mode": "per_step",
+           "moe_route_source": "current", "core_resident": True, "n_groups": 1,
+           "engram_v2": None, "head_rank": None}
+    cfg.update(kw)
+    return cfg
+
+
+def make_candidate(name: str, family: str, config: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    obj = {"id": name, "family": family, "config": config,
+           "weight_formats": {"resident": "INT4", "streamed": "INT4", "experts": "INT4", "lookup": "INT4"},
+           "extensions": {}, "trainer_support": "T64CSConfig fields represented directly"}
+    obj.update(extra)
+    return obj
+
+
+def generate_candidates() -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    r0 = make_candidate("R0", "anchor", _config())
+    out.append(r0)
+    r0e = make_candidate("R0_engram_1x", "anchor", _config(engram_v2=_engram_spec(1.0)))
+    out.append(r0e)
+    out.append(make_candidate("R0_engram_1p5x", "lookup", _config(engram_v2=_engram_spec(1.5))))
+    # L257 and L258 both inherit the actual L255 1.5x Engram architecture.
+    out.append(make_candidate("R1_ffn2048", "anchor", _config(shared_ffn_hidden=2048, engram_v2=_engram_spec(1.5))))
+    out.append(make_candidate("R1_ffn2048_dense_only", "anchor", _config(shared_ffn_hidden=2048)))
+    out.append(make_candidate("R2_loops6", "anchor", _config(loops=6, engram_v2=_engram_spec(1.5))))
+    out.append(make_candidate("R2_loops6_dense_only", "anchor", _config(loops=6)))
+    # Resident dense grid; format variants apply frozen kernel-rate scenario predictions.
+    for d in (512, 640, 768):
+        nh = {512: 8, 640: 10, 768: 12}[d]
+        nkv = {512: 2, 640: 2, 768: 3}[d]
+        for layers in (3, 4, 6):
+            for f in (1024, 1536, 2048):
+                for loops in (1, 2, 3, 4):
+                    stem = f"dense_d{d}_l{layers}_f{f}_x{loops}"
+                    base = _config(d_model=d, n_heads=nh, n_kv_heads=nkv,
+                                   n_physical_layers=layers, shared_ffn_hidden=f, loops=loops)
+                    for fmt in ("INT4", "INT2"):
+                        c = make_candidate(stem+"_"+fmt.lower(), "resident_dense", dict(base),
+                                           weight_formats={"resident": fmt, "streamed": fmt, "experts": fmt, "lookup": "INT4"},
+                                           scenario="ANALYTIC-FROZEN-PREDICTION" if fmt != "INT4" else LABEL,
+                                           needs_trainer_work=["INT2 QAT/runtime/kernel"] if fmt == "INT2" else [])
+                        out.append(c)
+    # Extra resident INT8 anchors cover the frozen 65 MMAC/s kernel case.
+    for anchor in (r0, r1 := out[3], out[5]):
+        c = json.loads(json.dumps(anchor)); c["id"] += "_INT8"; c["weight_formats"]["resident"] = "INT8"
+        c["scenario"] = "ANALYTIC-FROZEN-PREDICTION"; out.append(c)
+    for anchor in (r0, r1, out[5]):
+        c = json.loads(json.dumps(anchor)); c["id"] += "_INT4_ROW_SCALE"
+        c["weight_formats"]["resident"] = "INT4_ROW_SCALE"
+        c["scenario"] = "ANALYTIC-FROZEN-PREDICTION"
+        c["needs_trainer_work"] = ["per-row-scale INT4 kernel and exporter"]
+        out.append(c)
+    # Streamed unshared FFN shapes: trainer ping-pong core plus external streamed banks.
+    for f in (512, 1024, 2048):
+        for frequency in ("per_layer", "per_pass"):
+            for fmt in ("INT4", "INT2"):
+                for core_mode in ("resident", "pingpong"):
+                    cfg = (_config(shared_ffn_hidden=512, n_groups=1, core_resident=True, loops=3)
+                           if core_mode == "resident" else
+                           _config(shared_ffn_hidden=512, n_groups=2, core_resident=False,
+                                   loops=3, loops_per_group=[3, 3]))
+                    out.append(make_candidate(f"stream_f{f}_{frequency}_{fmt.lower()}_{core_mode}", "streamed_ffn", cfg,
+                        weight_formats={"resident": "INT4", "streamed": fmt, "experts": fmt, "lookup": "INT4"},
+                        extensions={"streamed_ffn": {"hidden": f, "frequency": frequency,
+                        "start": "before_layer" if frequency == "per_layer" else "before_previous_pass",
+                                                      "reuse_count": sum(_group_loops(cfg)) if frequency == "per_layer" else 1}},
+                        needs_trainer_work=["streamed unshared FFN runtime/kernel", "INT2 QAT/runtime/kernel"] if fmt == "INT2" else ["streamed unshared FFN runtime/kernel"]))
+    # MoE expert pools share the 56 MiB payload budget with Engram tables.
+    sources = ("token_id_hash", "prev_token", "early_layer", "at_layer")
+    for experts in (8, 16, 32, 64, 128):
+        for ef in (512, 1024):
+            for topk in (1, 2):
+                for source in sources:
+                    for held in (True, False):
+                        cfg = _config(shared_ffn_hidden=512, use_moe=True, num_experts=experts,
+                                      expert_ffn_hidden=ef, top_k=topk, route_mode="per_layer",
+                                      moe_route_source="current" if source in {"at_layer", "token_id_hash"} else source)
+                        for fmt in ("INT4", "INT2"):
+                            out.append(make_candidate(f"moe_e{experts}_f{ef}_k{topk}_{source}_{'held' if held else 'refetch'}_{fmt.lower()}",
+                                "streamed_moe", cfg,
+                                weight_formats={"resident": "INT4", "streamed": "INT4", "experts": fmt, "lookup": "INT4"},
+                                extensions={"expert_held_across_loops": held, "moe_source_semantics": source},
+                                scenario="ANALYTIC-FROZEN-PREDICTION" if fmt == "INT2" or source == "token_id_hash" else LABEL,
+                                needs_trainer_work=(((["token_id_hash router implementation"] if source == "token_id_hash" else [])
+                                    + (["INT2 QAT/runtime/kernel"] if fmt == "INT2" else [])
+                                    + ["physical streamed expert scheduler / load distribution"]))))
+    # Lookup-memory alternatives.
+    for mult, label in ((1.0, "1x"), (1.5, "1p5x")):
+        out.append(make_candidate("lookup_engram_"+label, "lookup", _config(engram_v2=_engram_spec(mult))))
+    for layers in (3, 4, 6):
+        for edim in (128, 256, 512):
+            cfg = _config(n_physical_layers=layers)
+            out.append(make_candidate(f"per_layer_embedding_l{layers}_d{edim}", "lookup", cfg,
+                extensions={"per_layer_embedding_dim": edim,
+                            "lookup_row_bytes_per_token": layers * q4_bytes(edim)},
+                needs_trainer_work=["per-layer embeddings", "lookup projection/runtime kernel"]))
+    # Stream one whole bank from the 512 MB SD catalog at prompt/topic switch; no per-token SD read is assumed.
+    cfg = _config(use_moe=True, num_experts=128, expert_ffn_hidden=512, top_k=1, route_mode="per_layer",
+                  moe_route_source="prev_token")
+    out.append(make_candidate("sd_topic_bank_512mb_catalog", "sd_staged_bank", cfg,
+        extensions={"sd_catalog_bytes": SD_TARGET_BYTES, "sd_stage_bytes_per_switch": 16*1024*1024,
+                    "active_bank_bytes": 16*1024*1024, "expert_held_across_loops": False},
+        needs_trainer_work=["SD prompt/topic bank selection and staging runtime", "physical SD/PI staging schedule"]))
+    # Per-loop low-rank deltas on q/o/gate/up/down; config remains the shared core.
+    for rank in (2, 4, 8):
+        out.append(make_candidate(f"shared_core_loop_lora_r{rank}", "per_loop_lora", _config(),
+                                  extensions={"per_loop_lora_rank": rank},
+                                  needs_trainer_work=["per-loop LoRA deltas"]))
+    return out
+
+
+def _stream_counts(f: int, n_ffn: int) -> dict[str, float]:
+    return {"norm": float(n_ffn), "quant": float(n_ffn * 3 * D0 * f),
+            "gemv": float(n_ffn * 3 * D0 * f), "epilogue": float(n_ffn * (2 * f + D0)),
+            "act": float(n_ffn * (f + D0))}
+
+
+def _stream_cost(candidate: dict[str, Any], stream_fit: dict[str, Any], baseline_window: float) -> dict[str, Any]:
+    ext = candidate["extensions"]["streamed_ffn"]
+    geom = candidate_geometry(candidate)
+    f = int(ext["hidden"]); layers = geom["layers"]
+    n_banks = layers * geom["total_loops"] if ext["frequency"] == "per_pass" else layers
+    formats = candidate["weight_formats"]
+    fmt = formats.get("streamed", "INT4")
+    bank_params = n_banks * 3 * geom["d"] * f
+    ffn_calls = layers * geom["total_loops"]
+    compute_params = ffn_calls * 3 * geom["d"] * f
+    bpp = bytes_per_param(fmt)
+    pi_bytes = math.ceil(bank_params * bpp)
+    transfer_count = n_banks
+    pi_ms = pi_bytes / PWD5_B_PER_MS + transfer_count * stream_fit["per_transfer_setup_ms_fit"]
+    # Each transfer overlaps the preceding physical-layer or recurrent-pass window.
+    window_divisor = layers if ext["frequency"] == "per_layer" else layers * geom["total_loops"]
+    window = baseline_window / max(1, window_divisor)
+    per_bank_ms = (pi_bytes / max(1, n_banks)) / PWD5_B_PER_MS + stream_fit["per_transfer_setup_ms_fit"]
+    residual = n_banks * max(0.0, per_bank_ms-window) * stream_fit["residual_wait_overrun_multiplier"]
+    base_stage = stream_fit["stage_coefficients"]
+    counts = _stream_counts(f, ffn_calls)
+    stage = {name: base_stage[name]["ms_per_count"] * counts[name] for name in counts}
+    if fmt != "INT4":
+        stage["gemv"] *= 120.7 / _int4_kernel_rate(fmt)
+    stage_sum = sum(stage.values())
+    # The stream fixture shows extra CPU row/element bookkeeping beyond its five named stage counters.
+    cpu_extra = compute_params * stream_fit["cpu_row_element_overhead_ms_per_weight_param"]
+    # PI+resident slowdown is measured separately from the knowledge-layer work.
+    resident_slowdown = pi_bytes * stream_fit["resident_slowdown_ms_per_byte"]
+    return {"n_banks": n_banks, "bytes_per_token": pi_bytes, "pi_ms": pi_ms, "prefetch_window_ms": window,
+            "macs_per_token": compute_params,
+            "unique_bank_params": bank_params,
+            "residual_wait_ms": residual, "stage_ms": stage, "stage_compute_ms": stage_sum,
+            "cpu_row_element_ms": cpu_extra, "resident_slowdown_ms": resident_slowdown,
+            "added_ms": stage_sum + cpu_extra + resident_slowdown + residual,
+            "label": LABEL, "scenario_label": "SIM-EXTRAP: streamed-FFN shapes beyond the three measured banks"}
+
+
+def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], stream_fit: dict[str, Any],
+                       context: int = CTX, kernel_override: dict[str, Any] | None = None) -> dict[str, Any]:
+    cfg = candidate["config"]
+    extrap = (int(cfg["d_model"]) != D0 or int(cfg["n_physical_layers"]) != L0
+              or int(cfg["loops"]) != LOOPS0 or int(cfg["shared_ffn_hidden"]) != F0
+              or bool(candidate.get("scenario")))
+    stage, counts_info = _stage_for_candidate(candidate, calibration, context)
+    geom = counts_info["geometry"]
+    formats = candidate.get("weight_formats", {})
+    ext = candidate.get("extensions", {})
+    if kernel_override:
+        rate = float(kernel_override["rate_mmac_s"])
+        base_rate = 120.7
+        stage["gemv"] *= base_rate / rate
+        stage["head"] *= base_rate / rate
+    # Remove the stream lower-bound placeholder: the calibrated stream model replaces it.
+    stage.pop("streamed_gemv_lower_bound", None)
+    stream = candidate.get("extensions", {}).get("streamed_ffn")
+    stream_cost = None
+    pi_bytes = 0
+    if stream:
+        base_window = max(1.0, sum(stage.values()) - stage.get("head", 0))
+        stream_cost = _stream_cost(candidate, stream_fit, base_window)
+        stage["streamed_ffn_compute"] = stream_cost["stage_compute_ms"] + stream_cost["cpu_row_element_ms"]
+        stage["streamed_resident_slowdown"] = stream_cost["resident_slowdown_ms"]
+        stage["pi_wait"] = stream_cost["residual_wait_ms"]
+        pi_bytes += stream_cost["bytes_per_token"]
+    expert_macs = 0
+    if cfg.get("use_moe"):
+        topk, n_experts = int(cfg["top_k"]), int(cfg["num_experts"])
+        expert_params_per_layer = topk * 3 * geom["d"] * int(cfg["expert_ffn_hidden"])
+        held = candidate.get("extensions", {}).get("expert_held_across_loops", True)
+        passes = geom["layers"] if held else geom["layers"] * geom["total_loops"]
+        pi_expert_params = passes * expert_params_per_layer
+        pi_bytes += math.ceil(pi_expert_params * bytes_per_param(formats.get("experts", "INT4")))
+        expert_rate = _int4_kernel_rate(formats.get("experts", "INT4"))
+        expert_macs = geom["layers"] * geom["total_loops"] * topk * 3 * geom["d"] * int(cfg["expert_ffn_hidden"])
+        stage["expert_gemv"] = expert_macs / (expert_rate * 1000.0)
+        source = ext.get("moe_source_semantics", cfg.get("moe_route_source", "current"))
+        if source == "at_layer" or source == "current":
+            route_window = 0.0
+        elif source == "early_layer":
+            route_window = max(1.0, sum(stage.values()) - stage.get("head", 0)) * max(
+                0.0, 1.0 - 1.0 / max(1, geom["layers"] * geom["total_loops"]))
+        else:
+            route_window = max(1.0, sum(stage.values()) - stage.get("head", 0))
+        pi_ms = pi_bytes / PWD5_B_PER_MS
+        stage["pi_wait"] = stage.get("pi_wait", 0.0) + max(0.0, pi_ms-route_window)
+        router_calls = geom["router_calls"]
+        cpu_ops_per_ms = 11.0 * 1000.0
+        stage["router_cpu_gemv"] = router_calls * geom["d"] * n_experts / cpu_ops_per_ms
+        stage["router_topk_cpu"] = router_calls * n_experts * topk / cpu_ops_per_ms
+    # Per-layer embedding row fetches use the same PWD5 bus and are assumed to prefetch at token start.
+    if ext.get("per_layer_embedding_dim"):
+        pi_bytes += int(ext["lookup_row_bytes_per_token"])
+        lookup_wait = max(0.0, pi_bytes/PWD5_B_PER_MS - max(stage.values()))
+        stage["pi_wait"] = stage.get("pi_wait", 0.0)+lookup_wait
+    engram = cfg.get("engram_v2")
+    if engram:
+        pi_bytes += ENGRAM_PI_B
+        stage["pi_wait"] = stage.get("pi_wait", 0.0)
+    # SD catalog is staged in bulk on prompt/topic changes, never treated as per-token random I/O.
+    sd_bytes = int(ext.get("sd_catalog_bytes", 0))
+    sd_switch_bytes = int(ext.get("sd_stage_bytes_per_switch", 0))
+    sd_switch_ms = sd_switch_bytes / SD_BULK_B_PER_MS if sd_switch_bytes else 0.0
+    sd_random_reads = int(ext.get("sd_random_reads_per_token", 0))
+    if sd_random_reads:
+        # The measured p50 is a synchronous 512 B lookup; conservatively serialize it on the token path.
+        stage["sd_random_read"] = sd_random_reads * SD_RANDOM_512_MS
+    if engram:
+        # E2E lookup cost was physically measured on L110; applying it here is an extrapolated proxy.
+        stage["engram"] = ENGRAM_E2E_MS
+    geom = candidate_geometry(candidate)
+    stream_macs = stream_cost["macs_per_token"] if stream_cost else 0
+    lora_macs = geom["lora_macs_per_loop"] * geom["total_loops"]
+    embedding_projection_macs = geom["per_layer_embedding_projection_params"]
+    resident_body_macs = counts_info["base_counts"]["mac"]
+    head_macs = counts_info["base_counts"]["head"]["mac"]
+    rsp_gemv_macs = resident_body_macs + head_macs + stream_macs + expert_macs + lora_macs + embedding_projection_macs
+    stage_details, lo_stage, hi_stage = _stage_intervals(stage, extrap)
+    for key, detail in stage_details.items():
+        if key in {"streamed_ffn_compute", "streamed_resident_slowdown", "pi_wait"} and stream_cost:
+            detail["evidence_label"] = ("SIM-EXTRAP / ANALYTIC-FROZEN-PREDICTION; fitted stream plus INT2 rate"
+                                         if formats.get("streamed") == "INT2" else
+                                         "SIM-EXTRAP; fitted to three MEASURED-PHYS streamed banks")
+            detail["source"] = "video_stream_run3/strict.json"
+        elif key == "expert_gemv" and formats.get("experts") in {"INT2", "INT8", "INT4_ROW_SCALE"}:
+            detail["evidence_label"] = "ANALYTIC-FROZEN-PREDICTION"
+            detail["source"] = "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"
+        elif key in {"router_cpu_gemv", "router_topk_cpu", "expert_route_cpu", "expert_gemv", "embedding_projection", "lora_gemv"}:
+            detail["evidence_label"] = "SIM-EXTRAP / ANALYTIC-SCENARIO"
+            detail["source"] = "candidate geometry and frozen source rates; no held-out physical case"
+        elif formats.get("resident") in {"INT8", "INT2", "INT4_ROW_SCALE"} and key in {"gemv", "head"}:
+            detail["evidence_label"] = "ANALYTIC-FROZEN-PREDICTION"
+            detail["source"] = "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"
+        elif kernel_override and key in {"gemv", "head"}:
+            detail["evidence_label"] = "ANALYTIC-FROZEN-PREDICTION"
+            detail["source"] = "docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"
+        elif key == "engram":
+            detail["evidence_label"] = "SIM-EXTRAP from MEASURED-PHYS L110 Engram E2E"
+            detail["source"] = "docs/research_notes/2026-10-15_engram_e2e_integration_v1.md"
+        elif key == "sd_random_read":
+            detail["evidence_label"] = "MEASURED-PHYS 512 B p50 latency; synchronous scenario count"
+            detail["source"] = "docs/research_notes/2026-10-17_sd_measured_v1.md"
+    total = sum(stage.values()) + calibration.get("unattributed_ms", 0.0)
+    # Extra non-stage timing is carried as an explicit calibrated residual, not assigned to a CPU resource.
+    interval_extra = Z80 * .02 * total
+    lo, hi = max(0.0, lo_stage + calibration.get("unattributed_ms", 0.0)-interval_extra), hi_stage+calibration.get("unattributed_ms", 0.0)+interval_extra
+    rate_specs = {k: KERNEL_RATES.get(v, KERNEL_RATES["INT4"]) for k,v in formats.items() if k in {"resident","streamed","experts"}}
+    if kernel_override:
+        rate_specs["resident"] = {"median":float(kernel_override["rate_mmac_s"]),
+                                   "lo80":float(kernel_override.get("lo80_mmac_s",kernel_override["rate_mmac_s"])),
+                                   "hi80":float(kernel_override.get("hi80_mmac_s",kernel_override["rate_mmac_s"])),
+                                   "label":"ANALYTIC-FROZEN-PREDICTION",
+                                   "source":"docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md"}
+    # Frozen kernel-rate endpoints are propagated through the GEMV portions of the schedule.
+    med_rate = rate_specs.get("resident", KERNEL_RATES["INT4"])
+    resident_gemv = stage.get("gemv",0)+stage.get("head",0)
+    low_time = total - resident_gemv + resident_gemv * med_rate["median"] / med_rate["hi80"]
+    high_time = total - resident_gemv + resident_gemv * med_rate["median"] / med_rate["lo80"]
+    if stream_cost:
+        stream_spec=rate_specs.get("streamed",KERNEL_RATES["INT4"])
+        stream_gemv=stream_cost["stage_ms"].get("gemv",0.0)
+        low_time += stream_gemv * (stream_spec["median"]/stream_spec["hi80"]-1)
+        high_time += stream_gemv * (stream_spec["median"]/stream_spec["lo80"]-1)
+    if cfg.get("use_moe") and "expert_gemv" in stage:
+        expert_spec=rate_specs.get("experts",KERNEL_RATES["INT4"])
+        low_time += stage["expert_gemv"] * (expert_spec["median"]/expert_spec["hi80"]-1)
+        high_time += stage["expert_gemv"] * (expert_spec["median"]/expert_spec["lo80"]-1)
+    lo=min(lo,low_time); hi=max(hi,high_time)
+    # Model compute resource partition for Amdahl shares.
+    streamed_gemv_time = stream_cost["stage_ms"].get("gemv", 0.0) if stream_cost else 0.0
+    rsp_gemv_head = (stage.get("gemv", 0)+stage.get("head", 0)+stage.get("expert_gemv", 0)
+                     + stage.get("lora_gemv", 0) + streamed_gemv_time)
+    rsp_attention = stage.get("akey", 0)+stage.get("aval", 0)
+    pi_wait = stage.get("pi_wait", 0)+stage.get("streamed_resident_slowdown", 0.0)
+    cpu = total - rsp_gemv_head - rsp_attention - pi_wait
+    # Memory accounting is anchored to the measured SOL5 high-water; deltas are analytic.
+    baseline_dense_params = candidate_geometry(make_candidate("base", "x", _config()))["resident_dense_params"]
+    current_dense_params = geom["resident_dense_params"]
+    resident_fmt = formats.get("resident", "INT4")
+    new_weight_bytes = current_dense_params * bytes_per_param(resident_fmt)
+    base_param_bytes = baseline_dense_params * bytes_per_param("INT4")
+    rdram_rest = BASE_HW_B - BASE_BLOB_B
+    scratch_delta = max(0, geom["d"]*max(0, geom["d"]-D0)//8) + max(0, (int(cfg["shared_ffn_hidden"])-F0)*12*geom["layers"])
+    kv_delta = max(0, geom["kv_units"]*CTX*2 - L0*NHKV0*(D0//NH0)*CTX*2)
+    core_bank_bytes = 0
+    if not cfg.get("core_resident", True):
+        # One current core group plus one prefetch group if the safety limit permits.
+        group_params = _stream_core_group_params(cfg, geom)
+        core_bank_bytes = math.ceil(max(group_params) * bytes_per_param(resident_fmt))
+        # Streaming groups replace the all-groups resident core portion.
+        head_params = VOCAB*geom["d"] + (int(cfg["head_rank"])*(geom["d"]+VOCAB) if cfg.get("head_rank") else 0)
+        head_bytes = math.ceil(head_params*bytes_per_param(resident_fmt))
+        base_without_weights = rdram_rest + scratch_delta + kv_delta
+        double_fits = (base_without_weights + 2*core_bank_bytes + head_bytes
+                       + (ENGRAM_RDRAM_B if cfg.get("engram_v2") else 0)) <= RDRAM_LIMIT
+        buffers = 2 if double_fits else 1
+        weight_bytes_rdram = buffers*core_bank_bytes + head_bytes
+    else:
+        double_fits = True; buffers = 0; weight_bytes_rdram = math.ceil(new_weight_bytes)
+    stream_buffers = 0
+    if stream:
+        stream_buffers = math.ceil(3*geom["d"]*int(stream["hidden"])*bytes_per_param(formats.get("streamed", "INT4")))
+    expert_bank = 0
+    if cfg.get("use_moe"):
+        eper = int(cfg["top_k"])*3*geom["d"]*int(cfg["expert_ffn_hidden"])
+        held = candidate.get("extensions", {}).get("expert_held_across_loops", True)
+        expert_bank = (geom["layers"]*eper if held else 2*eper) * bytes_per_param(formats.get("experts", "INT4"))
+    if cfg.get("core_resident", True):
+        # Preserve the measured SOL5 serialized-image anchor; scale only shape deltas.
+        weight_bytes_rdram = BASE_BLOB_B + math.ceil(new_weight_bytes - base_param_bytes)
+    rdram = (rdram_rest + weight_bytes_rdram + scratch_delta + kv_delta
+             + (ENGRAM_RDRAM_B if engram else 0) + stream_buffers + math.ceil(expert_bank))
+    # Entire model payload competes with the 8 MiB code/ROM reserve.
+    payload = (geom["resident_dense_params"]*bytes_per_param(resident_fmt)
+               + geom["streamed_dense_params"]*bytes_per_param(formats.get("streamed", "INT4"))
+               + geom["expert_total_params"]*bytes_per_param(formats.get("experts", "INT4"))
+               + geom["lookup_table_params"]*bytes_per_param(formats.get("lookup", "INT4"))
+               + geom["engram_projection_params"]*bytes_per_param("INT4"))
+    if ext.get("sd_catalog_bytes") and sd_switch_bytes:
+        # The full expert catalog lives on SD; only the configured topic bank is staged in cartridge SDRAM.
+        payload -= geom["expert_total_params"] * bytes_per_param(formats.get("experts", "INT4"))
+        payload += int(ext.get("active_bank_bytes", sd_switch_bytes))
+    if ext.get("sd_catalog_bytes"):
+        sd_bytes = max(sd_bytes, int(ext["sd_catalog_bytes"]))
+        # Active topic bank remains on SDRAM. Catalog capacity is not a per-token SD read.
+    sdram_total = math.ceil(payload) + SC64_RESERVE
+    # Actual PI traffic for streamed cores: each distinct core group is read once/token.
+    if not cfg.get("core_resident", True):
+        group_params = _stream_core_group_params(cfg, geom)
+        pi_bytes += math.ceil(sum(group_params) * bytes_per_param(resident_fmt))
+    # Amdahl shares are fractions of the model's predicted per-token time.
+    shares = {"rsp_gemv_head": rsp_gemv_head/total if total else 0.0,
+              "attention_rsp": rsp_attention/total if total else 0.0,
+              "cpu_stages": cpu/total if total else 0.0,
+              "pi_wait": pi_wait/total if total else 0.0}
+    result = {
+        "id": candidate["id"], "family": candidate["family"], "model_label": LABEL,
+        "scenario_label": candidate.get("scenario", LABEL), "config": cfg,
+        "extensions": ext, "weight_formats": formats,
+        "parameters": {"resident_dense": geom["resident_dense_params"], "streamed_dense": geom["streamed_dense_params"],
+                       "experts_total": geom["expert_total_params"], "lookup_tables": geom["lookup_table_params"],
+                       "engram_projection": geom["engram_projection_params"], "unique_total": geom["unique_params"],
+                       "active_per_token": geom["active_params_per_token"],
+                       "expert_active_per_token": geom["expert_active_params"],
+                       "lora_params_per_loop": geom["lora_params_per_loop"], "lora_macs_per_loop": geom["lora_macs_per_loop"]},
+        "compute": {"body_macs_per_token": resident_body_macs,
+                    "head_macs_per_token": head_macs,
+                    "streamed_ffn_macs_per_token": stream_macs,
+                    "expert_gemv_macs_per_token": expert_macs,
+                    "lora_macs_per_token": lora_macs,
+                    "embedding_projection_macs_per_token": embedding_projection_macs,
+                    "rsp_gemv_macs_per_token": rsp_gemv_macs,
+                    "attention_macs_per_token": geom["layers"]*geom["total_loops"]*2*geom["n_heads"]*context*geom["head_dim"],
+                    "macs_per_token": rsp_gemv_macs
+                        + geom["layers"]*geom["total_loops"]*2*geom["n_heads"]*context*geom["head_dim"],
+                    "pi_bytes_per_token": pi_bytes, "stage_ms_per_token": stage_details,
+                    "unattributed_baseline_ms": calibration.get("unattributed_ms", 0.0),
+                    "ms_per_token": total, "lo80_ms": lo, "hi80_ms": hi, "amdahl_shares": shares,
+                    "kernel_rate_scenarios_mmac_s": rate_specs,
+                    "kernel_rate_interval_ms_per_token": {"low_time_at_high_rate":low_time,"high_time_at_low_rate":high_time},
+                    "resource_ms": {"rsp_gemv_head": rsp_gemv_head, "attention_rsp": rsp_attention,
+                                    "cpu_stages": cpu, "pi_wait": pi_wait}},
+        "memory": {"rdram_highwater_bytes": int(rdram), "rdram_safety_limit_bytes": RDRAM_LIMIT,
+                   "rdram_feasible": rdram <= RDRAM_LIMIT, "stream_core_bank_bytes": int(core_bank_bytes),
+                   "stream_active_bank_count": 1 if not cfg.get("core_resident", True) else 0,
+                   "stream_prefetch_bank_count": max(0, buffers-1) if not cfg.get("core_resident", True) else 0,
+                   "stream_buffer_bank_count": buffers if not cfg.get("core_resident", True) else 0,
+                   "stream_double_buffer_fits": bool(double_fits) if not cfg.get("core_resident", True) else None,
+                   "sc64_payload_bytes": int(math.ceil(payload)), "sc64_total_with_8mib_reserve_bytes": int(sdram_total),
+                   "sc64_capacity_bytes": SC64_BYTES, "sc64_payload_budget_bytes": SC64_PAYLOAD_LIMIT,
+                   "sc64_feasible": sdram_total <= SC64_BYTES, "sd_bytes": int(sd_bytes),
+                   "sd_random_reads_per_token": sd_random_reads,
+                   "sd_random_read_bytes_per_token": sd_random_reads*512,
+                   "sd_random_read_ms_per_token": sd_random_reads*SD_RANDOM_512_MS,
+                   "sd_random_read_primitive_ms_per_512b": SD_RANDOM_512_MS,
+                   "sd_stage_bytes_per_switch": sd_switch_bytes, "sd_stage_ms_per_switch": sd_switch_ms,
+                   "sd_timing_label": "MEASURED-PHYS bulk 22.17 MB/s; charged per topic switch" if sd_switch_bytes else None},
+        "feasibility": {"rdram": rdram <= RDRAM_LIMIT, "sc64_sdram": sdram_total <= SC64_BYTES,
+                        "ms_le_1000": total <= 1000.0, "ms_le_667": total <= 667.0,
+                        "feasible": rdram <= RDRAM_LIMIT and sdram_total <= SC64_BYTES},
+        "stream_model": stream_cost,
+        "trainer_support": candidate.get("trainer_support", "T64CSConfig fields represented directly"),
+        "needs_trainer_work": candidate.get("needs_trainer_work", []),
+        "evidence": {"stage_model": LABEL, "int4_kernel_rate": "MEASURED-PHYS SOL5 120.662 body / 121.866 head MMAC/s",
+                     "scenario_rates": "ANALYTIC-FROZEN-PREDICTION where applicable",
+                     "stream_model": "MEASURED-PHYS fitted to video_stream_run3; extrapolated for new shapes",
+                     "memory": "ANALYTIC from measured SOL5 high-water and stated 8 MiB SC64 reserve"},
+    }
+    return result
+
+
+def add_scenario_rows(base: dict[str, Any], calibration: dict[str, Any], stream_fit: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for rate, lo, hi, label in ((125,100,145,"cpu_rsp_1_16"),):
+        r = evaluate_candidate(base, calibration, stream_fit,
+                               kernel_override={"rate_mmac_s": rate, "lo80_mmac_s": lo, "hi80_mmac_s": hi})
+        r["id"] = base["id"]+"_"+label
+        r["scenario_label"] = "ANALYTIC-FROZEN-PREDICTION 1/16 CPU + RSP split"
+        r["compute"]["scenario_rate_mmac_s"] = {"median":rate,"lo80":lo,"hi80":hi,"cpu_gemv_mmac_s_prior":[9,13]}
+        rows.append(r)
+    return rows
+
+
+def speculative_table(base: dict[str, Any], calibration: dict[str, Any], stream_fit: dict[str, Any]) -> list[dict[str, Any]]:
+    """Batch-k verify cost per accepted token, with draft and acceptance explicit."""
+    ordinary = evaluate_candidate(base, calibration, stream_fit)
+    stages = {k: v["ms"] for k,v in ordinary["compute"]["stage_ms_per_token"].items()}
+    body_mac = ordinary["compute"]["body_macs_per_token"]
+    head_mac = ordinary["compute"]["head_macs_per_token"]
+    cpu_keys = set(stages)-{"gemv","head","akey","aval"}
+    attention_keys = {"akey","aval"}
+    out=[]
+    for draft in ("prompt_lookup", "ngram_table_lookup", "early_loop_self_draft"):
+        for k, rate, rate_lo, rate_hi in ((2,160,125,205),(4,205,150,270),(8,245,165,330)):
+            for acceptance in (.3,.5,.7,.9):
+                verify_gemv = (body_mac+head_mac)*k/(rate*1000.0)
+                cpu_and_attention = sum(stages[x] for x in cpu_keys|attention_keys)*k
+                if draft == "prompt_lookup": draft_ms=0.0
+                elif draft == "ngram_table_lookup": draft_ms=0.0467
+                else: draft_ms=sum(v for name,v in stages.items() if name not in {"head","argmax"})/4.0
+                expected = sum(acceptance**i for i in range(k))
+                ms = (verify_gemv+cpu_and_attention+draft_ms)/expected
+                verify_slow=(body_mac+head_mac)*k/(rate_lo*1000.0)
+                verify_fast=(body_mac+head_mac)*k/(rate_hi*1000.0)
+                ms_lo=(verify_fast+cpu_and_attention+draft_ms)/expected
+                ms_hi=(verify_slow+cpu_and_attention+draft_ms)/expected
+                out.append({"draft":draft,"k":k,"kernel_rate_mmac_s":rate,"acceptance_rate":acceptance,
+                            "evidence_label":"ANALYTIC-FROZEN-PREDICTION",
+                            "source":"docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md",
+                            "kernel_rate_interval_mmac_s":{"lo80":rate_lo,"median":rate,"hi80":rate_hi},
+                            "expected_accepted_tokens_per_verify":expected,"draft_ms":draft_ms,
+                            "verify_gemv_head_ms":verify_gemv,"scaled_cpu_and_attention_ms":cpu_and_attention,
+                            "ms_per_accepted_token":ms,"lo80_ms_per_accepted_token":ms_lo,
+                            "hi80_ms_per_accepted_token":ms_hi,
+                            "baseline_ms_per_token":ordinary["compute"]["ms_per_token"],
+                            "break_even":ms < ordinary["compute"]["ms_per_token"],
+                            "label":"ANALYTIC-FROZEN-PREDICTION; acceptance measured separately"})
+    return out
+
+
+def pareto(rows: list[dict[str, Any]], max_ms: float) -> list[dict[str, Any]]:
+    candidates = [r for r in rows if r["memory"]["rdram_feasible"] and r["memory"]["sc64_feasible"]
+                  and r["compute"]["ms_per_token"] <= max_ms]
+    frontier=[]
+    for r in candidates:
+        p, t = r["parameters"]["unique_total"], r["compute"]["ms_per_token"]
+        dominated = any((q["parameters"]["unique_total"] >= p and q["compute"]["ms_per_token"] <= t
+                         and (q["parameters"]["unique_total"] > p or q["compute"]["ms_per_token"] < t)) for q in candidates)
+        if not dominated:
+            frontier.append(r)
+    return sorted(frontier, key=lambda x:(x["compute"]["ms_per_token"],-x["parameters"]["unique_total"]))
+
+
+def _fmt_m(n: float) -> str:
+    return f"{n/1e6:.2f}M"
+
+
+def write_candidate_table(path: Path, rows: list[dict[str, Any]]) -> None:
+    lines=["# Capacity candidate output rows", "",
+           f"Evidence model: {LABEL}. Stage evidence labels: SIM-SOL5 = {LABEL}; SIM-EXTRAP and ANALYTIC-FROZEN-PREDICTION are spelled out where used. The JSON includes each stage source path, interval, and full label.",
+           "", "| ID | Unique params by class (resident / streamed / experts / lookup / Engram projections) | Active params/token | RSP GEMV MACs | Attention MACs | PI B/token | SC64 payload B | SD B | RDRAM high-water B | Core bank B | Active / prefetch banks | Double-buffer fits | ms/token [80%] | Per-stage ms | Per-stage evidence | Flags | Feasible |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|"]
+    for r in rows:
+        p=r["parameters"]; c=r["compute"]; m=r["memory"]
+        classes=" / ".join(_fmt_m(p[k]) for k in ("resident_dense","streamed_dense","experts_total","lookup_tables","engram_projection"))
+        flags=r.get("scenario_label",LABEL)
+        if r.get("needs_trainer_work"):
+            flags += "; needs-trainer-work"
+        feas="RDRAM+SC64" if r["feasibility"]["feasible"] else "; ".join(k for k,v in r["feasibility"].items() if k in ("rdram","sc64_sdram") and not v)+" infeasible"
+        terms=c["stage_ms_per_token"]
+        stage_ms="; ".join(f"{k}={v['ms']:.2f}" for k,v in terms.items())
+        stage_labels="; ".join(f"{k}={('SIM-SOL5' if v.get('evidence_label')==LABEL else v.get('evidence_label'))}" for k,v in terms.items())
+        bank_count=f"{m['stream_active_bank_count']} / {m['stream_prefetch_bank_count']}"
+        double_fit="n/a" if m["stream_double_buffer_fits"] is None else str(m["stream_double_buffer_fits"])
+        lines.append(f"| {r['id']} | {classes} | {_fmt_m(p['active_per_token'])} | {c['rsp_gemv_macs_per_token']:,} | {c['attention_macs_per_token']:,} | {c['pi_bytes_per_token']:,} | {m['sc64_payload_bytes']:,} | {m['sd_bytes']:,} | {m['rdram_highwater_bytes']:,} | {m['stream_core_bank_bytes']:,} | {bank_count} | {double_fit} | {c['ms_per_token']:.2f} [{c['lo80_ms']:.2f}, {c['hi80_ms']:.2f}] | {stage_ms} | {stage_labels} | {flags} | {feas} |")
+    path.write_text("\n".join(lines)+"\n")
+
+
+def write_report(path: Path, rows: list[dict[str, Any]], calibration: dict[str, Any], stream_fit: dict[str, Any],
+                 scenarios: list[dict[str, Any]], speculative: list[dict[str, Any]]) -> None:
+    byid={r["id"]:r for r in rows}
+    p1=pareto(rows,1000); p2=pareto(rows,667)
+    # Select ten review points: anchors, best feasible density, MoE/stream/lookup/LoRA exemplars.
+    picks=[]
+    for key in ("R0","R0_engram_1x","R0_engram_1p5x","R1_ffn2048","R1_ffn2048_dense_only","R2_loops6"):
+        if key in byid: picks.append(byid[key])
+    for family in ("streamed_ffn","streamed_moe","per_loop_lora","sd_staged_bank"):
+        eligible=[r for r in rows if r["family"]==family and r["feasibility"]["feasible"]
+                  and r["compute"]["ms_per_token"]<=1000]
+        if eligible:
+            picks.append(max(eligible,key=lambda r:r["parameters"]["unique_total"]))
+    unique=[]
+    seen=set()
+    for r in picks:
+        if r["id"] not in seen: unique.append(r); seen.add(r["id"])
+    picks=unique[:10]
+    dense_payload = candidate_geometry(make_candidate("budget_base", "x", _config()))["resident_dense_params"] * bytes_per_param("INT4")
+    engram_1 = sum(_engram_spec(1.0)["rows"]) * _engram_spec(1.0)["heads"] * _engram_spec(1.0)["d_head"] * bytes_per_param("INT4")
+    engram_15 = sum(_engram_spec(1.5)["rows"]) * _engram_spec(1.5)["heads"] * _engram_spec(1.5)["d_head"] * bytes_per_param("INT4")
+    engram_projection_bytes = candidate_geometry(make_candidate("budget_engram", "x", _config(engram_v2=_engram_spec())))["engram_projection_params"] * bytes_per_param("INT4")
+    expert_bank_bytes = 3 * 3 * D0 * 512 * bytes_per_param("INT4")
+    def residual_experts(engram_bytes: float) -> tuple[float, float]:
+        remaining = SC64_PAYLOAD_LIMIT - dense_payload - engram_bytes - engram_projection_bytes
+        return remaining, remaining/expert_bank_bytes
+    lines=["# Capacity candidates: SOL5-calibrated simulator screen",
+           "", f"**Evidence label:** {LABEL}. All latency points are simulator predictions or explicitly labeled frozen scenarios; no candidate architecture has a physical end-to-end result.",
+           "", "## Part 1 — MoE line history", "",
+           "| Run | Total / active params | Tokens | Results vs matched dense | Decision |",
+           "|---|---:|---:|---|---|",
+           "| A2 shared-KV dense | 15.477M / 15.477M | 98.304M | FineWeb NLL 4.1539; Pan Docs 4.446042 | Matched 12k control. |",
+           "| M3 route-tied top-2 MoE | 91.040M / ~20.261M (derived) | 98.304M | FineWeb 3.7310 (-0.4229); Pan Docs 4.213611 (-0.232431); expert-drop 0.0058; MC600 absent | Best small matched-token series result, not size/compute matched; no park/promote decision found. |",
+           "| MoE32 INT4-QAT | E128 34.417M; E256 59.583M | none | Four canaries prepared; no CUDA training or quality receipt | Not a trained/parked model; admission gates remained unmet. |",
+           "| L120 / L130 | 35.695M / 35.694M; active unscored | 1.000079B each | 48x128 generation receipts, no scored validation NLL or MC result found | No park/promote decision found. |",
+           "", "Sources: `docs/research_notes/2026-10-12_ultra_g3_physical_rsp_and_mature_moe_checkpoint.md`, `2026-10-12_mac_mature_A2_E1_M3_verified_sha256_v1.json`, `2026-10-12_pandocs_M3_12k_external_holdout_v1.json`, `2026-10-13_moe32_qat_cuda_and_native_decoder_admission_checkpoint.md`, and WRX80 L120/L130 generation receipts noted in the recovered baseline gate. These facts are copied from the recovered task artifact; no WRX80 jobs were touched.",
+           "", "## Part 2 — calibration and R0 gate", "",
+           f"The resident stage coefficients were re-fit on accepted SOL5 `video_cached_wait_run2` (`{calibration['sources']['sol5_strict_sha256']}`) using its five decode/prefill rows. The model's measured feature point is d=512, 8 query heads, 2 KV heads, 3 physical layers, 4 loops, FFN=1024, context=128, full 8192x512 head. The new table is separate from the pre-SOL5 table; the old calibration was not edited.",
+           "", f"Measured SOL5 stage rows sum to {calibration['stage_sum_ms']:.3f} ms; the recalibrated coefficient model predicts {calibration['in_sample_reproduction']['stage_predicted_ms']:.3f} ms. Adding the measured {calibration['unattributed_ms']:.3f} ms residual gives {calibration['in_sample_reproduction']['predicted_total_ms']:.3f} ms versus {calibration['in_sample_reproduction']['measured_ms']:.3f} ms MEASURED-PHYS ({calibration['in_sample_reproduction']['residual_pct']:+.3f}%). Gate: **{'PASS' if calibration['in_sample_reproduction']['within_1pct'] else 'FAIL'}** at 1%.",
+           f"R0 plus the separate L110 Engram E2E proxy is {calibration['in_sample_reproduction']['predicted_total_ms']+ENGRAM_E2E_MS:.3f} ms. This is an ANALYTIC proxy, not a physical L255 run. Its 528 B row fetch and 8.070 ms E2E came from `docs/research_notes/2026-10-15_engram_e2e_integration_v1.md` / `2026-10-16_engram_capacity_recommendation_v1.md`.",
+           "", f"Cross-build check: no-head R0 is {calibration['cross_build_consistency']['sol5_no_head_ms']:.3f} ms; adding the documented {calibration['cross_build_consistency']['older_build_act_adjustment_ms']:.3f} ms cached-ACT build difference from `2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md` predicts {calibration['cross_build_consistency']['predicted_adjusted_ms']:.3f} ms versus `video_stream_run3`'s {calibration['cross_build_consistency']['measured_ms']:.3f} ms resident control. Residual {calibration['cross_build_consistency']['residual_ms']:+.3f} ms ({calibration['cross_build_consistency']['residual_pct']:+.3f}%). This cross-build residual is reported and does not stop W1.",
+           "", "The stream primitive uses physical stage rows for norm, quant, GEMV, epilogue and act, with shape counts; it separately fits CPU row/element work missing from those five stage counters, PI PWD=5 transfer time/setup, residual wait from transfer-window overrun, and resident-stage slowdown during PI. The legacy `recalibrated_simulator_v2.py` output remains frozen and is explicitly deprecated for candidate ranking: its 4.194M comment is wrong (the expression is 6.291M MAC), and its ~55.96 ms case-2 estimate misses the 115.894 ms measured added cost by ~2.07x. The new stream model does not rewrite that historical result.",
+           "", "### Stream leave-one-out", "", "| Held-out case | Measured added ms | Predicted ms | Residual |", "|---:|---:|---:|---:|"]
+    for c in stream_fit["leave_one_out"]:
+        lines.append(f"| {c['held_out_case']} | {c['measured_added_ms']:.3f} | {c['predicted_added_ms']:.3f} | {c['residual_pct']:+.2f}% |")
+    lines += ["", "The five named stage counters are measured physical values; fitted slopes are based on only three sizes (2 distinct shapes, with the largest case two copies of the 4096-wide FFN). New widths, layer placements, expert routing, CPU/RSP split, INT8/INT2, and batch-k are `SIM-EXTRAP` or analytic frozen scenarios. The hold-out residuals are internal leave-one-size-out checks on the same physical capture, not independent held-out validation.",
+              "", "## Part 3 — candidate set and Pareto", "",
+              "The JSON candidate `config` uses the requested `T64CSConfig` fields directly: d_model, n_heads, n_kv_heads, n_physical_layers, loops, loops_per_group, shared_ffn_hidden, use_moe, num_experts, expert_ffn_hidden, top_k, route_mode, moe_route_source, core_resident, n_groups, engram_v2 and head_rank. The stage model keeps K/V projection counts once per physical layer, as in the SOL5 calibration; this is an explicit schedule assumption, not a claim about another loop-sharing configuration.",
+              "", "Anchor mapping: R0 is the SOL5 resident feature shape without an Engram E2E stage; R0_engram_1p5x matches L255's 1.5x rows from `experiments/t64_quality/queue_long_v2_append_wave27_l255_wsd.json`; R1 and R2 carry that same table to match L257 and L258. The older ledger's L257 615 ms / +0.32 MiB estimate (`docs/research_notes/ULTRA_DECISION_LEDGER.md:148`) used a factorized-head assumption, while the L257 training config (`experiments/t64_quality/queue_long_v2_append_wave32_l257_ffn2048.json`) has no `head_rank`; this report uses the full tied head. The refreshed R1 time and RDRAM screen therefore are not a direct replacement for the older configuration's number.",
+              "", "INT4/INT8/INT2 storage uses the W1 task convention of packed codes plus 2 B per 64 weights. The trainer's present fake-INT4 tile exporter instead records one FP16 scale per 8x64 tile; these are different byte contracts, so storage bytes below are planning estimates and require an exporter binding before ROM build.",
+              "MoE routing separates router GEMV from CPU top-k. Both use an 11 MMAC/s-equivalent CPU midpoint for the analytical screen; top-k is approximated as `n_experts × top_k` comparisons per routing call. No physical CPU router/top-k timing exists, so both are scenario terms.",
+              "", "Streamed core family uses `core_resident=false`, `n_groups>1`: each distinct group is read once/token and looped in RDRAM. The memory rows count one active group plus zero or one prefetch group. Double buffering is true only when the two-bank high-water fits 7,597,480 B; a one-bank schedule can still fit and is reported separately.",
+              "", "### Engram versus expert capacity at the fixed 56 MiB payload budget", "",
+              "The comparison includes the baseline resident dense model payload and Engram projections, and applies the W1 INT4 byte convention. One 512-wide expert bank here means one expert in each of the three physical layers.",
+              "", "| Engram table | Table bytes | Projection bytes | Dense core/head bytes | Remaining for experts | 512-wide one-expert/layer banks |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for label,ebytes in (("none",0.0),("1x",engram_1),("1.5x",engram_15)):
+        rem, banks=residual_experts(ebytes)
+        proj=engram_projection_bytes if ebytes else 0
+        lines.append(f"| {label} | {ebytes:,.0f} | {proj:,.0f} | {dense_payload:,.0f} | {rem:,.0f} | {banks:.1f} |")
+    lines += [
+              "", "### Pareto at ≤1,000 ms/token", "", "| Candidate | Unique params | Active params/token | ms/token | Binding resource | Scenario flags |",
+              "|---|---:|---:|---:|---|---|"]
+    for r in p1:
+        flags=r.get("scenario_label",LABEL)
+        if r.get("needs_trainer_work"): flags += "; needs-trainer-work"
+        lines.append(f"| {r['id']} | {_fmt_m(r['parameters']['unique_total'])} | {_fmt_m(r['parameters']['active_per_token'])} | {r['compute']['ms_per_token']:.1f} [{r['compute']['lo80_ms']:.1f}, {r['compute']['hi80_ms']:.1f}] | {binding_resource(r)} | {flags} |")
+    lines += ["", "### Pareto at ≤667 ms/token", "", "| Candidate | Unique params | Active params/token | ms/token | Binding resource | Scenario flags |", "|---|---:|---:|---:|---|---|"]
+    for r in p2:
+        flags=r.get("scenario_label",LABEL)
+        if r.get("needs_trainer_work"): flags += "; needs-trainer-work"
+        lines.append(f"| {r['id']} | {_fmt_m(r['parameters']['unique_total'])} | {_fmt_m(r['parameters']['active_per_token'])} | {r['compute']['ms_per_token']:.1f} [{r['compute']['lo80_ms']:.1f}, {r['compute']['hi80_ms']:.1f}] | {binding_resource(r)} | {flags} |")
+    lines += ["", "Frontiers are Pareto filters over unique stored parameters (maximize) and median ms/token (minimize), after RDRAM/SC64 feasibility. Active params/token is shown as a separate column; it is not an optimization objective. Multiple equal-point rows can remain when geometry/scenario provenance differs. Full per-candidate Markdown rows, including resource terms and flags, are in `codesign/results/capacity-candidates-v1/candidate_rows.md`.",
+              "", "### Amdahl shares for R0 and frontier points", "",
+              "| Candidate | RSP GEMV + head | Attention RSP | CPU stages | PI wait | Binding |", "|---|---:|---:|---:|---:|---|"]
+    amdahl={"R0":byid["R0"]}
+    for r in p1+p2: amdahl[r["id"]]=r
+    cpu_limited=[]
+    for r in amdahl.values():
+        s=r["compute"]["amdahl_shares"]
+        if s["cpu_stages"]>=s["rsp_gemv_head"]: cpu_limited.append(r["id"])
+        lines.append(f"| {r['id']} | {100*s['rsp_gemv_head']:.1f}% | {100*s['attention_rsp']:.1f}% | {100*s['cpu_stages']:.1f}% | {100*s['pi_wait']:.1f}% | {binding_resource(r)} |")
+    if cpu_limited:
+        lines.append("")
+        lines.append("CPU stages are at least as large as the RSP GEMV+head slice for: " + ", ".join(cpu_limited) + ". On those points, CPU-stage work should be tested before additional GEMV-only tuning.")
+    else:
+        lines.append("")
+        r0_int2=byid.get("dense_d512_l3_f1024_x4_int2")
+        if r0_int2:
+            lines.append("CPU stages do not exceed RSP GEMV+head on these single-token frontiers. In the same R0 geometry with the frozen INT2 rate, the CPU share is {:.1f}% versus {:.1f}% RSP GEMV+head.".format(
+                100*r0_int2["compute"]["amdahl_shares"]["cpu_stages"],
+                100*r0_int2["compute"]["amdahl_shares"]["rsp_gemv_head"]))
+            r0_stages={k:v["ms"] for k,v in byid["R0"]["compute"]["stage_ms_per_token"].items()}
+            cpu_only=sum(v for k,v in r0_stages.items() if k not in {"gemv","head","akey","aval"})
+            k4=next(x for x in speculative if x["draft"]=="prompt_lookup" and x["k"]==4 and x["acceptance_rate"]==.9)
+            k8=next(x for x in speculative if x["draft"]=="prompt_lookup" and x["k"]==8 and x["acceptance_rate"]==.9)
+            lines.append("After batch-k GEMV acceleration, CPU stages are the bottleneck for larger verification batches: CPU-only work is {:.1f} ms at k=4 and {:.1f} ms at k=8, versus GEMV+head verify {:.1f} / {:.1f} ms. These verify costs scale with k before division by accepted tokens, so CPU-stage work must be included when evaluating k≥4.".format(
+                cpu_only*4, cpu_only*8, k4["verify_gemv_head_ms"], k8["verify_gemv_head_ms"]))
+        else:
+            lines.append("CPU stages do not exceed RSP GEMV+head on these single-token frontiers; speculative batch-k still scales CPU work with k, so CPU-stage work must remain in those comparisons.")
+    lines += ["", "### Frozen kernel-rate inputs", "", "| Kernel scenario | Median MMAC/s | Frozen 80% interval | Evidence |", "|---|---:|---:|---|"]
+    for key,title in (("INT4","current INT4"),("INT4_ROW_SCALE","per-row-scale INT4"),("INT8","INT8"),("INT2","signed INT2")):
+        x=KERNEL_RATES[key]
+        lines.append(f"| {title} | {x['median']:.0f} | [{x['lo80']:.0f}, {x['hi80']:.0f}] | {x['label']} |")
+    lines += [
+              "", "### Review points", "", "| Candidate | Unique / active params | ms/token | RDRAM / SC64 payload | Why it is useful |", "|---|---:|---:|---:|---|"]
+    reasons={"R0":"SOL5 in-sample anchor; Engram-free physical decoder shape.",
+             "R0_engram_1x":"Base L255-scale table proxy; tests the memory/time premium.",
+             "R0_engram_1p5x":"1.5x rows matches the current knowledge-table scale.",
+             "R1_ffn2048":"Exact L257 width and 1.5x Engram config; current full-head RDRAM estimate exceeds the safety ceiling.",
+             "R1_ffn2048_dense_only":"Separates FFN-width cost from the 1.5x Engram table.",
+             "R2_loops6":"L258 loop-depth anchor with L255's 1.5x Engram table.",
+             "stream_f2048_per_layer_int4":"Measures the value of one unshared FFN bank per physical layer.",
+             "moe_e128_f512_k1_prev_token_held":"Largest expert pool in the grid with one expert/layer and loop reuse.",
+             "shared_core_loop_lora_r8":"Adds recurrence specialization; needs trainer implementation.",
+             "sd_topic_bank_512mb_catalog":"Shows SD as a topic-switch bulk store; no random SD reads are charged per token."}
+    for r in picks:
+        family_why={"streamed_ffn":"Compares one-use versus reused FFN banks under measured PI/overlap primitives.",
+                    "streamed_moe":"Separates expert-pool capacity, top-k active work, route lead, and expert INT2 scenario.",
+                    "per_loop_lora":"Measures per-loop specialization capacity and work; needs trainer support.",
+                    "sd_staged_bank":"Shows SD as topic-switch bulk storage; no random SD reads are charged per token."}
+        why=reasons.get(r["id"],family_why.get(r["family"],"Architecture-family comparison; see JSON for assumptions and flags."))
+        lines.append(f"| {r['id']} | {_fmt_m(r['parameters']['unique_total'])} / {_fmt_m(r['parameters']['active_per_token'])} | {r['compute']['ms_per_token']:.1f} | {r['memory']['rdram_highwater_bytes']:,} / {r['memory']['sc64_payload_bytes']:,} B | {why} |")
+    lines += ["", "### Analytic kernel scenarios", "", "Frozen rate rows from `2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md` replace the old generic 0.5x/1.0x/1.5x knobs: current INT4 121 MMAC/s; row-scale INT4 150 [115,185]; INT8 65; signed INT2 145 [80,230]; batch-k INT4 k=2/4/8 at 160/205/245 MMAC/s. Only current INT4 is MEASURED-PHYS. CPU GEMV is an ANALYTIC frozen prior of 9–13 MMAC/s; the 1/16 CPU/RSP row uses the source's 125 [100,145] MMAC/s total split estimate.",
+              "", f"The baseline Amdahl partition is RSP GEMV+head {100*byid['R0']['compute']['amdahl_shares']['rsp_gemv_head']:.1f}%, attention RSP {100*byid['R0']['compute']['amdahl_shares']['attention_rsp']:.1f}%, CPU stages {100*byid['R0']['compute']['amdahl_shares']['cpu_stages']:.1f}%, PI wait {100*byid['R0']['compute']['amdahl_shares']['pi_wait']:.1f}%. After a kernel-rate scenario raises GEMV throughput, the remaining norm/quant/epilogue/activation/softmax CPU stages stay large; if CPU stages exceed the GEMV+head slice at a candidate point, CPU-stage work becomes the next target.",
+              "", "Batch-k is only a speculative/multi-token verification scenario. Each row pays draft cost + one k-column verify pass, scales per-token CPU/attention stages and the head by k without amortization, and divides by `1 + p + … + p^(k−1)` expected accepted tokens. No acceptance rate is asserted. Prompt lookup cost is zero only as an optimistic upper bound; n-gram lookup uses the measured coalesced PI-row latency proxy; early-loop self-draft costs one quarter of the base body GEMV at the default four-loop anchor.",
+              "", "| Draft | k | p=.3 | p=.5 | p=.7 | p=.9 |", "|---|---:|---:|---:|---:|---:|"]
+    for draft in ("prompt_lookup","ngram_table_lookup","early_loop_self_draft"):
+        for k in (2,4,8):
+            vals=[next(x for x in speculative if x["draft"]==draft and x["k"]==k and x["acceptance_rate"]==p) for p in (.3,.5,.7,.9)]
+            lines.append(f"| {draft} | {k} | " + " | ".join(f"{v['ms_per_accepted_token']:.1f}{'*' if v['break_even'] else ''} [{v['lo80_ms_per_accepted_token']:.1f}, {v['hi80_ms_per_accepted_token']:.1f}]" for v in vals) + " |")
+    lines += ["", "A trailing asterisk marks a speculative point below the single-token R0 estimate at that acceptance rate."]
+    lines += ["", "### Unmodeled trainer work and limits", "",
+              "Per-layer embeddings (8K × 128/256/512 × layers), INT2 QAT/runtime, per-loop LoRA deltas (ranks 2/4/8 on q/o/gate/up/down), external streamed-FFN runtime, token-hash routing and SD topic-bank staging are marked `needs-trainer-work` in the candidate JSON. LoRA entries report unique parameters and MACs per loop. The SD row stores a 512 MB catalog on card and stages a 16 MiB topic bank to SDRAM at 22.17 MB/s (about {:.1f} ms/switch); it charges no per-token random reads. Custom inputs can specify `sd_random_reads_per_token`, priced at the MEASURED-PHYS 0.793 ms p50 per 512 B from `2026-10-17_sd_measured_v1.md`.".format(16*1024*1024/SD_BULK_B_PER_MS),
+              "", "No candidate is selected here. The result is a resource/latency screen for W2 probe selection, not a quality estimate or training recommendation."]
+    path.write_text("\n".join(lines)+"\n")
+
+
+def binding_resource(row: dict[str, Any]) -> str:
+    c=row["compute"]; m=row["memory"]
+    vals={"RSP GEMV+head":c["resource_ms"]["rsp_gemv_head"],"attention RSP":c["resource_ms"]["attention_rsp"],
+          "CPU stages":c["resource_ms"]["cpu_stages"],"PI wait":c["resource_ms"]["pi_wait"]}
+    b=max(vals,key=vals.get)
+    if not m["rdram_feasible"]: return "RDRAM infeasible"
+    if not m["sc64_feasible"]: return "SC64 SDRAM infeasible"
+    return b
+
+
+def run(out_dir: Path, candidate_input: Path | None = None) -> dict[str, Any]:
+    strict = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/video_cached_wait_run2/strict.json")
+    resume = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/decoder_analysis_resume_20261016_v2.json")
+    stream_path = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/video_stream_run3/strict.json")
+    old_cal = ROOT / "codesign/results/e2e-stage-primitives-v1/calibration.json"
+    calibration=calibrate_sol5(strict,resume,old_cal,stream_path)
+    stream_fit=calibrate_stream(stream_path)
+    out_dir.mkdir(parents=True,exist_ok=True)
+    (out_dir.parent/"e2e-stage-primitives-sol5-v1").mkdir(parents=True,exist_ok=True)
+    (out_dir.parent/"e2e-stage-primitives-sol5-v1"/"calibration.json").write_text(json.dumps(calibration,indent=2,sort_keys=True)+"\n")
+    (out_dir.parent/"e2e-stage-primitives-sol5-v1"/"stream-fit.json").write_text(json.dumps(stream_fit,indent=2,sort_keys=True)+"\n")
+    if candidate_input is None:
+        candidates=generate_candidates()
+    else:
+        loaded=json.loads(candidate_input.read_text())
+        candidates=loaded if isinstance(loaded,list) else loaded.get("candidates")
+        if not isinstance(candidates,list):
+            raise ValueError("candidate input must be a JSON list or an object with a candidates list")
+        candidates=json.loads(json.dumps(candidates))
+        for i,candidate in enumerate(candidates):
+            candidate.setdefault("id",f"input_{i:04d}")
+            candidate.setdefault("family","custom")
+            candidate.setdefault("weight_formats",{"resident":"INT4","streamed":"INT4","experts":"INT4","lookup":"INT4"})
+            candidate.setdefault("extensions",{})
+            candidate["config"]={**_config(),**candidate["config"]}
+    (out_dir/"candidates.json").write_text(json.dumps({"schema":"tensor64-capacity-candidates-v1","label":LABEL,"candidates":candidates},indent=2,sort_keys=True)+"\n")
+    results=[evaluate_candidate(c,calibration,stream_fit) for c in candidates]
+    base=next((c for c in candidates if c["id"]=="R0"),None)
+    scenarios=add_scenario_rows(base,calibration,stream_fit) if base else []
+    results.extend(scenarios)
+    speculative=speculative_table(base,calibration,stream_fit) if base else []
+    output={"schema":"tensor64-capacity-candidate-results-v1","label":LABEL,
+            "calibration_path":"codesign/results/e2e-stage-primitives-sol5-v1/calibration.json",
+            "stream_fit_path":"codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json",
+            "candidate_count":len(candidates),"results":results,
+            "kernel_rate_inputs":KERNEL_RATES,
+            "speculative_batch_k":speculative,"pareto_1000_ids":[r["id"] for r in pareto(results,1000)],
+            "pareto_667_ids":[r["id"] for r in pareto(results,667)]}
+    (out_dir/"predictions.json").write_text(json.dumps(output,indent=2,sort_keys=True)+"\n")
+    write_candidate_table(out_dir/"candidate_rows.md",results)
+    if base:
+        write_report(ROOT/"docs/research_notes/2026-10-19_capacity_candidates_pareto_v1.md",results,calibration,stream_fit,scenarios,speculative)
+    return {"r0":calibration["in_sample_reproduction"],"stream_loo":stream_fit["leave_one_out"],
+            "candidate_count":len(candidates),"pareto_1000":len(output["pareto_1000_ids"]),
+            "pareto_667":len(output["pareto_667_ids"]),
+            "artifacts":[str(out_dir/"candidates.json"),str(out_dir/"predictions.json"),str(out_dir/"candidate_rows.md")]}
+
+
+def main() -> None:
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out-dir",type=Path,default=ROOT/"codesign/results/capacity-candidates-v1")
+    ap.add_argument("--candidates",type=Path,help="custom candidate JSON list; omit to generate the W1 sweep")
+    a=ap.parse_args()
+    print(json.dumps(run(a.out_dir,a.candidates),indent=2))
+
+
+if __name__=="__main__": main()

@@ -20,6 +20,15 @@ Produces validated simulation comparison against physical console fixtures:
 1. Resident L30 (pipeline_run1 / full128_run3)
 2. Resident + Engram v2 (hw_run_engram_v2)
 3. Streamed Knowledge FFN (video_stream_run3)
+
+DEPRECATION (2026-10-19): keep this script's historical frozen outputs intact,
+but do not use its hand-written streamed-FFN latency term for new candidate
+ranking. The old expression/comment disagree on MAC count (expression: 6.291M
+for one 512->4096->512 SwiGLU; comment: 4.194M) and its case-2 estimate is
+about 2.07x optimistic against the accepted 115.894 ms added physical cost.
+Use capacity_candidates_v1.py plus the separate
+codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json table; that fit
+is still SIM with no independent held-out stream case.
 """
 from __future__ import annotations
 
@@ -257,7 +266,7 @@ def simulate_latency(cfg: ArchitectureConfig) -> LatencyBreakdown:
     else:
         engram_ms = 0.0
 
-    # 11. Streaming FFN Overlap
+    # 11. Streaming FFN Overlap (legacy frozen calculation; deprecated for new ranking per note above)
     if cfg.use_streaming_ffn:
         s_ffn = cfg.streaming_ffn_dim
         # Transfer bytes for 512->4096->512: 3,170,304 bytes
