@@ -210,9 +210,64 @@ def build(src: Path, out: Path, n=120, seed=20261016):
     print({"candidates": len(cands), "chosen": len(chosen), "instruction_counts": dict(sorted(cnt.items()))})
 
 
+def build_ext(src: Path, out: Path | None = None, lite_fixture: Path | None = None):
+    """Write all eligible official prompts not already present in the lite-120 fixture."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "training_material" / "instruct"))
+    import filter_english_sft as FE
+    from lingua import Language
+
+    if hashlib.sha256(src.read_bytes()).hexdigest() != OFFICIAL_SHA:
+        raise SystemExit("not the pinned official IFEval input_data.jsonl")
+    if lite_fixture is None:
+        lite_fixture = Path(__file__).with_name("ifeval_en_lite_120_v1.jsonl")
+    if out is None:
+        out = Path(__file__).with_name("ifeval_en_ext_v1.jsonl")
+
+    class Stub:
+        def compute_language_confidence_values(self, s):
+            return [type("V", (), {"language": Language.ENGLISH, "value": 1.0})()]
+
+    lite = [json.loads(line) for line in lite_fixture.open()]
+    lite_keys = {item["key"] for item in lite}
+    pre_english = []
+    cands = []
+    for line in src.open():
+        it = json.loads(line)
+        p = it["prompt"]
+        if (any(i not in SUPPORTED for i in it["instruction_id_list"]) or len(p.split()) > 70 or "http" in p or any(ord(c) > 127 for c in p)
+                or not all(feasible(i, k) for i, k in zip(it["instruction_id_list"], it["kwargs"]))):
+            continue
+        pre_english.append(it)
+        if FE.filter_text(p, Stub()):
+            continue
+        cands.append(it)
+
+    chosen = [it for it in cands if it["key"] not in lite_keys]
+    pre_english_ext = [it for it in pre_english if it["key"] not in lite_keys]
+    chosen.sort(key=lambda it: it["key"])
+    with out.open("w", encoding="utf-8") as f:
+        for it in chosen:
+            f.write(json.dumps({"id": f"IFX-{it['key']}", **it,
+                                "source": "google-research/instruction_following_eval input_data.jsonl (Apache-2.0)"}) + "\n")
+
+    def instruction_counts(items):
+        counts = {}
+        for item in items:
+            for iid in item["instruction_id_list"]:
+                counts[iid] = counts.get(iid, 0) + 1
+        return dict(sorted(counts.items()))
+
+    print({"eligible_before_english_code_math": len(pre_english), "ext_before_english_code_math": len(pre_english_ext),
+           "eligible_after_all_gates": len(cands), "lite_rows": len(lite), "ext_rows": len(chosen),
+           "lite_instruction_counts": instruction_counts(lite), "ext_instruction_counts": instruction_counts(chosen)})
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", nargs=2, metavar=("INPUT_DATA_JSONL", "OUT_JSONL"))
+    ap.add_argument("--build-ext", metavar="INPUT_DATA_JSONL")
     a = ap.parse_args()
     if a.build:
         build(Path(a.build[0]), Path(a.build[1]))
+    if a.build_ext:
+        build_ext(Path(a.build_ext))

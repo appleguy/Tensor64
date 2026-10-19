@@ -23,6 +23,11 @@ from experiments.t64_quality import ifeval_lite_v1 as L  # noqa: E402
 FIXTURE = REPO / "experiments/t64_quality/ifeval_en_lite_120_v1.jsonl"
 
 
+def _load_fixture(fixture: Path, limit: int | None):
+    items = [json.loads(line) for line in fixture.open()]
+    return items if limit is None else items[:limit]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoint", type=Path, required=True)
@@ -32,7 +37,8 @@ def main():
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--max-new-tokens", type=int, default=128)
     ap.add_argument("--seed", type=int, default=1996)
-    ap.add_argument("--limit", type=int, default=120)
+    ap.add_argument("--fixture", type=Path, default=None)
+    ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--engram-mute", action="store_true",
                     help="bypass the checkpoint's Engram branch for this evaluation only")
     ap.add_argument("--head-fp16", action="store_true",
@@ -46,7 +52,11 @@ def main():
     model, meta = ev.strict_checkpoint_model(
         a.checkpoint, dev, engram_mute=a.engram_mute, head_fp16=a.head_fp16,
     )
-    items = [json.loads(l) for l in FIXTURE.open()][:a.limit]
+    fixture = a.fixture or FIXTURE
+    limit = a.limit
+    if limit is None and a.fixture is None:
+        limit = 120
+    items = _load_fixture(fixture, limit)
     a.outdir.mkdir(parents=False, exist_ok=False)
     recs, resp = [], []
     t0 = time.monotonic()
@@ -62,7 +72,7 @@ def main():
     summ = L.summarize(items, resp)
     toks = [r["tokens_generated"] for r in recs]
     receipt = {"schema": "t64-ifeval-lite-v1", "n_prompts": len(items), "checkpoint_sha256": a.checkpoint_sha256.lower(),
-               "checkpoint_path": str(a.checkpoint), "fixture_sha256": ev.sha256(FIXTURE), "tokenizer_sha256": ev.EXPECTED_TOK_SHA,
+               "checkpoint_path": str(a.checkpoint), "fixture_path": str(fixture.resolve()), "fixture_sha256": ev.sha256(fixture), "tokenizer_sha256": ev.EXPECTED_TOK_SHA,
                "max_new_tokens": a.max_new_tokens, "seed": a.seed, "temperature": 0.7, "top_k": 40, "result": summ,
                "efficiency": {"median_tokens": statistics.median(toks), "clean_eos_rate": round(sum(r["stop_reason"] == "eos" for r in recs) / len(recs), 4)},
                "model_meta": {k: meta.get(k) for k in (
