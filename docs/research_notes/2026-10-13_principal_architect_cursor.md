@@ -41,6 +41,8 @@ Sol xhigh + GLM Full); luna-ddp (codex w2:pY; DDP 855c229, sampler/views 843b907
 a807693, 77ccb8a); GLM-Mac Lead runs GLM Full strategy review ~17:00 (Mac; answer Mon AM) then Qwen labeling.
 Owner question log: 2026-10-18_owner_questions_and_org_plan_v1.md. Owner page: Claude Doc "Tensor64 Progress"
 (https://claude.ai/code/artifact/4ecf5e5d-aea9-438a-aa63-bb687d5a196d) - update at milestones (O-045).
+DOC BOOKMARK (z-agent-doc-delta): Tensor64 Progress rev 23, last comment seq none (0 comments), 2026-10-18 18:10. At each
+milestone/restart: query afterSeq + read sinceRev, log one line, then update this bookmark. via:frame = owner; via:mcp = a session.
 Owner rules today: data target 150B superset (50B first) with views; persona allowed; no licence gating (private phase);
 math/code/non-English/refusals excluded; cloud deferred. O-046: compact at ~250-300k, blocking waits only, batch peer msgs.
 
