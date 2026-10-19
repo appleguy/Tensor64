@@ -112,4 +112,4 @@ Facts for picks (kept):
 - 16:47 W5 draft e2c1429: `experiments/t64_quality/w5_codesign_proxy_ladder_v1.json` (X0 ctrl, X1/X2 Engram 4x/12x SD, X3/X4 MoE
   8/32 x512 compute-matched prev_token, X5 ping-pong 2x2, X6 FFN 1344; 50M+200M), predictions frozen in
   `2026-10-19_w5_codesign_proxy_specs_v1.md`. SIM fit column waits for 7c39. W4 brief fixed facts + C1-C5 inserted (Pareto placeholder).
-- 16:57 ROM 2 physical run timed out (no DONE; 872 s; AUX reboot on exit). Hang task dispatched to Luna. W5 final 2a7828f sent; W4 frozen 0898b3e (not sent). Self-clear #2.
+- 16:57 ROM 2 physical run timed out (no DONE; 872 s; AUX reboot on exit). Hang task dispatched to Luna (zd 20261019-165703-c5b4, pane w2:p2V; ROM 1a v2 = ca61, pane w2:p2S). W5 final 2a7828f sent; W4 frozen 0898b3e (not sent). Self-clear #2.
