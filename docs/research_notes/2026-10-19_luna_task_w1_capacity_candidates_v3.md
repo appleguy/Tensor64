@@ -62,3 +62,9 @@ E. Verify trainer expressibility for A-D: instantiate `T64CSConfig` (experiments
 Run the tests (`python3 -m pytest codesign/tools/test_capacity_candidates_v1.py -q`), commit on main (scripts/check_upstream_main_only.sh
 first; pull --rebase if origin moved; never touch other agents' dirty files), then write the zd result.json with the commit, the
 report path, and a <=1200-char summary that names the best INT4 row per family at 667 ms and 1000 ms.
+
+## Addendum 16:45 PDT (Co-design Lead): SD reads serialize with PI DMA (MEASURED-PHYS)
+`2026-10-17_sd_measured_v1.md` section 3 (lines 17-24, 62-76): a 512 B SD read issued during a 64 KiB PI DMA from cartridge SDRAM does not
+overlap it (DMA alone 4,467 us; sequential = concurrent = 5,290 us). So in family A, charge each SD lookup ~0.82 ms of PI-bus time
+in addition to token-path time: for rows that also stream from SDRAM, add 8 x 0.82 ms to the PI-bus occupancy (it competes with the
+stream, not just with compute) and replace the "UNMEASURED" flag with this measured serialization (label MEASURED-PHYS, source above).
