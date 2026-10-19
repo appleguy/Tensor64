@@ -42,6 +42,9 @@ RUNNING (task commit 2d02247): luna-ifc12 (pane w2:p1D; Mac only: reproduce ifc1
 copy to WRX80, write wave31 spec L97m e1 on L255 + 5 lite seeds, NOT appended) and luna-ifxrun (pane w2:p1E; 3090 only, direct
 launcher: ext x5 for L97g/i/j/k/l + bases L231/L255, lite reseeds for bases, then lite+ext CIs). On luna-ifc12 receipt: review,
 append wave31 (old-chain-safe: no fixture key) -> L97m on cuda:1; then ext x5 for L97m on the 3090. Grade per ledger 04:25 rules.
+UPDATE 08:35: luna-ifxrun DONE (eae2d48; ledger 08:35): ext is easier (1.10 instr/prompt) -> gate stays on lite; pooled 317 for
+ranking; best IF arm L97j (ifc1 e2 on L231) .170 pooled; L231-based arms transfer better than L255-based. wave31 must add L97n =
+ifc12 e1 on L231 (2x2 with L97i/L97k) when luna-ifc12 reports. Tab closed.
 NEXT ACTIONS, in order:
 1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
