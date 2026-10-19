@@ -22,8 +22,13 @@ GLM Full with a large budget; later compare with Opus 5.5.
   1.5x table 3.1575 (replicated on a 2nd seed: -0.016); INT8 vs INT4 table +0.005 (noise); head layout ~0; knowledge mix at 1B
   3.1974, at 2.8B 3.1275; facts upsampled 3x (same fact set) 3.2782 (worse, and held-out fact NLL worse). MC600 factual
   (chance .245) flat at .27-.30 across all arms; free-form factual win-rate .57-.64 with no replicated differences.
-- SFT: open chat SFT 5M -> 41M tokens left IFEval-lite prompt-strict at 3-8% (instruction-strict .16-.24). In progress: 20K
-  verifier-checked constraint answers from the 31B teacher; first teacher SFT arm gate prompt-strict >= .15.
+- SFT: open chat SFT 5M -> 41M tokens left IFEval-lite prompt-strict at 3-8% (instruction-strict .16-.24).
+- UPDATE 2026-10-19 00:10 PDT: 2.8B runs: 1.5x table confirmed on 3 seeds (-0.014 to -0.017); WSD at 2.8B -0.022; best base
+  L255 (2.8B knowledge, 1.5x INT4, WSD) val 3.0917. Teacher IF SFT (ifc1: 16K verifier-passing 31B-teacher constraint answers +
+  4K general, 3.06M tokens, <=96 tokens) on L231 and L255, 1 and 2 epochs: IFEval-lite prompt-strict pooled over 5 sampling
+  seeds x 120 prompts = .063-.092 vs .053 for the prior constraint SFT (best arms CI just disjoint), instruction-strict .22-.26;
+  epoch and base effects inconsistent; gate .15 not met. Next: ifc1+ifc2 (60K teacher rows) 1 epoch on L255; fallback DPO by
+  checkpoint mining. Teacher throughput ~4.9K answers/h on the 3090.
 - Prior literature work: three ChatGPT Deep Research reports (tiny instruction following; knowledge capacity; hashed n-gram
   memory) and a synthesis (`2026-10-17_dr_reports_synthesis_v1.md`), plus `2026-10-17_gap_D_open_data_v1.md`. WSD came from
   them and was confirmed; "fewer facts, more exposures" was tried as plain repetition and failed.
