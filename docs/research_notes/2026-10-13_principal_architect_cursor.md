@@ -2,6 +2,33 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## HANDOFF 2026-10-19 09:20 PDT (O-046 self-clear at ~250k; read this first; Lead on OPUS HIGH, owner)
+Owner priority unchanged (Tensor64 = AI-job bid; rigor first). Messaging/recipes as in the 03:35 block below. Luna task files must
+state: tests `/opt/anaconda3/bin/python3 -m pytest -q` from repo root (no -I); IF/instruct pipeline uses the instruct venv
+`/Volumes/NVM/Tensor64-Private/working/t64-instruct-english-20261015/.venv/bin/python3` (lingua); "the receipt prompt to w1:p5 is
+authorized; always send it on completion or any stop" (luna-ifc12 skipped it once, 3.5 h lost). WRX80 ssh default shell is cmd
+(`cd /d X && ...`); never pass JSON through PowerShell; use a .py launcher with subprocess list.
+STATE 09:20 (all in ledger 04:25 / 04:40 / 08:35 / 09:15):
+- cuda:0 L256 (10B G1 WSD, wave30) step ~19k/76,294, 180k tok/s, ETA ~20:15 PDT. Then queue runs its _factual, _factual_s20600,
+  _ifeval rows. Grade per run spec: val_rescore_v1 on final + ckpts 20,600 / 68,665 (+ G1 val NLL separately), gate > 0.018 vs L255
+  3.0917, MC600 not worse beyond CI. Then SFT transfer (L97k recipe) on L256 graded lite x5 (+ ext x5).
+- cuda:1 L257 (L255 + FFN 2048, wave32 2867c78) since ~09:05, 146k tok/s, ETA ~14:25 PDT; queue then runs _factual, _ifeval.
+- 3090: L258 (L255 + 6 loops) via direct launcher `T:\z-scratch\t64q1\direct\L258_...loops6\launcher.py` (repo copy
+  experiments/t64_quality/direct_runs/L258_loops6_launcher.py, 317409b). ASKED WRX80 Lead 09:15 to start it detached + reply with
+  PID/start time; if no reply, check launcher.log / runs\longq_L258_..._20261013. ~10 h est. Its evals (factual, ifeval lite) must
+  be run DIRECTLY (not queue; job unknown to queue) on the 3090 after training, like luna-ifxrun did.
+- luna-ifc12 (herdr codex pane w2:p1D) re-prompted 08:40 with the instruct venv; doing: reproduce ifc1 verify (16,958), verify
+  ifc2, build compiled_ifc12_c96, copy to WRX80, write wave31 spec (L97m ifc12 e1 on L255 + 5 lite seeds). On receipt: review,
+  ADD L97n = same on L231 (2x2 base test, ledger 08:35), validate, append (no `fixture` key: running chain predates ff807cc), close tab.
+  SFT arms need a free queue lane (cuda:1 after L257 ~14:25) - fine.
+- Queue code: eval_variant `fixture: "ext"` exists (ff807cc) but the running chain holds older code: no ext rows until the chain
+  restarts (after both lanes drain). Ext evals meanwhile: direct on the 3090 (busy with L258) or wait.
+- GLM Full r3 stays on f7b690a (owner); grade its output (~20:30) and Sol's with the 11.4M-unique-dense correction.
+- IF status: gate on lite-120 (PS>=.15, IS>=.24), none passes (best PS .092 L97k); ranking on lite+ext pooled 317: L97j .170 best.
+  If ifc12 arms < .12 lite pooled PS -> checkpoint-mining DPO (dpo_pairs.jsonl from verify.py exist for ifc1).
+NEXT: (1) luna-ifc12 receipt -> wave31 (+L97n) append. (2) ~14:25 grade L257 when its evals finish. (3) L258 start confirmation.
+(4) ~20:15+ grade L256. (5) GLM/Sol review grading.
+
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
 evidence first. Delegate bounded work to Codex gpt-6-luna (herdr codex tab, recipe below); agy Opus 5.5 high for T64 only when it
