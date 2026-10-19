@@ -74,6 +74,11 @@ UPDATE 14:50: L257 base grade = CONDITIONAL (ledger 14:46): MC600 acc_norm paire
 Pre-registered rule: adopt iff L97o vs L97m passes (pooled lite PS not worse, post-SFT MC600 CI not all below 0, EOS/median guards).
 Tool: experiments/t64_quality/mc600_paired_v1.py. Background wait by0cogoat = all L97m/n/o rows; then grade wave31/31b (pooled lite x5
 PS/IS with prompt-bootstrap CIs, MC600 paired vs bases), pick the DPO base, then tell wrx80-lead cuda:1 is free for Qwen.
+UPDATE 15:25: OWNER P0 capacity ask (OWNER ASKS block) -> plan 2026-10-19_capacity_maximization_plan_v1.md (Q1-Q10 tracker; READ
+IT FIRST). Dispatched 4 Luna via zd (867dd69 tasks): W0 budget sheet 20261019-152255-b72f (w2:p28), W3a arch prior art -b680 (w2:p29),
+W3b data prior art 20261019-152256-057c (w2:p2A), W5 compute audit -7a70 (w2:p2B). ONE background wait bbg4boe5z (exits 3 on
+input_required: read the pane). On results: review each, update Q tracker, then W1 Pareto draft + W2 sim coverage, then W4 brief.
+W6 gate: no new big training spend on the current arch before the W1/W4 decision (owner selector asked 15:25).
 ## HANDOFF 2026-10-19 09:20 PDT (O-046 self-clear at ~250k; read this first; Lead on OPUS HIGH, owner)
 Owner priority unchanged (Tensor64 = AI-job bid; rigor first). Messaging/recipes as in the 03:35 block below. Luna task files must
 state: tests `/opt/anaconda3/bin/python3 -m pytest -q` from repo root (no -I); IF/instruct pipeline uses the instruct venv
