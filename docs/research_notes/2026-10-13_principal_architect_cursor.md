@@ -39,7 +39,10 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   Lead for ~20 threads; tell Data Lead: classifier-score labels, Qwen calibration only; Luna workers G3/root/locked-eval/receipt/50B
   trainer support; start 150B superset fetch now).
 - OWNER ~15:47 (verbatim, interrupt): "For the new capacity worker, I suppose it is effectively the ML Model Researcher / Co-design lead,
-  no? Should they run at Opus Extra and manage the coordination with Sol 6.1 xhigh and GLM?" -> confirm via selector -> PENDING.
+  no? Should they run at Opus Extra and manage the coordination with Sol 6.1 xhigh and GLM?" -> selector ~15:50 (verbatim): charter
+  "Yes, as described (Recommended)"; effort "Opus xhigh (Recommended)" -> LAUNCH "T64 Co-design Lead: model research + N64 co-design"
+  (Opus xhigh; owns capacity study W1/W2/W4, simulator, RSP/PI/SD kernels, N64 probes, architecture choice, GLM Full + Sol 6.1 xhigh +
+  one scoped Fable 5 reviews; specs+appends its proxy jobs, T64 Lead keeps lane priority) -> TO DO first thing after restart.
 
 ## HANDOFF 2026-10-19 14:00 PDT (O-046 self-clear at ~252k; read this first; Lead on OPUS HIGH, owner)
 Read the 09:20 block below + its UPDATEs only for detail; this block is the live state. Ledger entries 09:25-13:58 hold all grades.
