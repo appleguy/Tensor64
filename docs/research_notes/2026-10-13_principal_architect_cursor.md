@@ -21,7 +21,11 @@ Next actions, in order:
    Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
 2. ~02:30 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + ifc1+ifc2 combined corpus, same as ifc1 0a9927d; then 1-epoch arm on L255) -> launch in
    Herdr codex tab per the recipe below.
-3. luna-g1: GATE MET 23:50 (Data Lead go, physical14/15 done, dedup_counts 5,266,357 docs); WAITING on mac-host-lead load OK
+3. luna-g1 RUNNING since 00:03 10-19 (codex tab w2:t19 pane w2:p19, task 7612470). Mac Host Lead OK 23:58 with conditions:
+   <=6 workers within batch-cap, RSS <8 GB, SIGSTOP pids in W/luna_g1_pids.txt at once if GLM-Mac asks for quiet or before a
+   physical16 tape write (Mac Host Lead asks); SIGCONT on their word. On Luna's receipt: review, send mac-host-lead 'luna-g1 done',
+   close the tab, then the 10B WSD run spec (step 4).
+   (history) GATE MET 23:50 (Data Lead go, physical14/15 done, dedup_counts 5,266,357 docs); WAITING on mac-host-lead load OK
    (asked via herdr 23:50; task file already <=6 workers, nice 10, utility). Then launch per recipe. Was: launch ONLY on Data Lead 'go' + 'physical14 done' + final/dedup_counts.json (task file reviewed OK).
 4. Data Lead G1 receipt -> 10B WSD run spec (13:55 note).
 Luna launch recipe: herdr --session codex tab create --workspace w2 --cwd <repo> --label <task> --no-focus; agent start
