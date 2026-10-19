@@ -1015,6 +1015,22 @@ def tick(dry_run: bool = False, runner_fn=None, admission_fn=None, single_step: 
             while active_futures:
                 done, _ = concurrent.futures.wait(active_futures.keys(), timeout=LANE_REFRESH_S,
                                                   return_when=concurrent.futures.FIRST_COMPLETED)
+                # Jobs appended (--append-jobs sidecar) after this chain started: merge into the in-memory state the
+                # chain owns, so an idle lane can admit them. Merging admits nothing, so it also runs while paused.
+                if not single_step and not os.environ.get("T64_QUEUE_SINGLE_TICK"):
+                    with state_lock:
+                        before = set(state.get("appended", {}))
+                        try:
+                            merged = merge_appended(state)
+                        except Exception as exc:
+                            merged = False
+                            print(json.dumps({"merge_appended_error": repr(exc), "via": "chain_refresh"}), flush=True)
+                        if merged:
+                            register_appended(state)
+                            apply_skips(state)
+                            atomic_write(path, state)
+                            print(json.dumps({"merged_appended": sorted(set(state["appended"]) - before),
+                                              "via": "chain_refresh"}), flush=True)
                 # Lanes added with --set-lanes while this chain runs: admit onto them too (the chain owns the lock).
                 if not single_step and not os.environ.get("T64_QUEUE_SINGLE_TICK") and chained_count < MAX_CHAINED_JOBS \
                         and not pause_status():

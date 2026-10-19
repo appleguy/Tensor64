@@ -191,6 +191,83 @@ class QueueLanesTest(unittest.TestCase):
         self.assertEqual(started[0], ("L10_g11", "0"))
         self.assertEqual(started[1], ("L20_g3", "1"))  # admitted on the new lane while job 1 still ran
 
+    def _running_on_lane1_state(self):
+        """Every base job succeeded except L10_g11, running on lane 1; lanes 0 and 1 configured, lane 0 idle."""
+        q.set_lanes('["0", "1"]')
+        st = q.inspect_state(self.state_path)
+        for j in st["jobs"]:
+            j["state"] = "succeeded"
+        run = next(j for j in st["jobs"] if j["id"] == "L10_g11")
+        run.update(state="running", lane="1", attempts=1)
+        q.atomic_write(self.state_path, st)
+
+    def _run_chain(self, runner):
+        old_refresh, old_max = q.LANE_REFRESH_S, q.MAX_CHAINED_JOBS
+        q.LANE_REFRESH_S, q.MAX_CHAINED_JOBS = 0.05, 2
+        try:
+            os.environ.pop("T64_QUEUE_SINGLE_TICK", None)
+            return q.tick(runner_fn=runner, admission_fn=fake_admission, single_step=False)
+        finally:
+            q.LANE_REFRESH_S, q.MAX_CHAINED_JOBS = old_refresh, old_max
+
+    def test_chain_merges_job_appended_mid_chain_and_admits_on_idle_lane(self):
+        self._running_on_lane1_state()
+        import time
+        started, snap = [], {}
+        cp = q.eval_ckpt("L20_g3")
+        cp.parent.mkdir(parents=True, exist_ok=True)
+        cp.write_bytes(b"x")  # eval-job command() requires the target's final checkpoint
+        spec = Path(self.tmp.name) / "spec.json"
+        spec.write_text(json.dumps([{"id": "Z_late_depth", "depth_eval": {"of": "L20_g3", "depth": 2}}]))
+
+        def fake_runner(job, argv, env, log_path):
+            started.append((job["id"], env.get("CUDA_VISIBLE_DEVICES")))
+            if job["id"] == "L10_g11":
+                q.append_jobs(spec)  # lands in the sidecar only, after the chain started
+                deadline = time.time() + 5
+                while len(started) < 2 and time.time() < deadline:
+                    time.sleep(0.02)
+                snap["state"] = json.loads(self.state_path.read_text())
+            return 0
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = self._run_chain(fake_runner)
+        self.assertEqual(rc, 0)
+        self.assertEqual(started[0], ("L10_g11", "1"))
+        self.assertEqual(started[1], ("Z_late_depth", "0"))  # admitted on idle lane 0 via the refresh path
+        self.assertIn("Z_late_depth", snap["state"]["appended"])  # persisted to state.json mid-chain
+        self.assertEqual(q.DEPTH_EVAL["Z_late_depth"], {"of": "L20_g3", "depth": 2})  # registered
+        self.assertIn('"merged_appended": ["Z_late_depth"]', out.getvalue())
+        self.assertIn('"via": "lane_refresh"', out.getvalue())
+
+    def test_chain_unchanged_sidecar_causes_no_write(self):
+        self._running_on_lane1_state()
+        import time
+        writes = []
+        real_write = q.atomic_write
+        started = []
+
+        def counting_write(path, state):
+            writes.append(1)
+            return real_write(path, state)
+
+        def fake_runner(job, argv, env, log_path):
+            started.append(job["id"])
+            n0 = len(writes)
+            time.sleep(0.4)  # several refresh iterations (LANE_REFRESH_S = 0.05) with no sidecar
+            self.assertEqual(len(writes), n0)
+            return 0
+
+        q.atomic_write = counting_write
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rc = self._run_chain(fake_runner)
+        finally:
+            q.atomic_write = real_write
+        self.assertEqual(rc, 0)
+        self.assertNotIn("merged_appended", out.getvalue())
+
     def test_dependency_respected(self):
         # Set two lanes: "0" and "1"
         q.set_lanes('["0", "1"]')
