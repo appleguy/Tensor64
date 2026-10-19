@@ -15,8 +15,11 @@ T:\z-scratch\ifc2_resume_19191.ps1; ~05:00 receipt from WRX80 Lead; do NOT launc
 DONE TONIGHT (ledger): wave27/28/29 graded (teacher IF lift real but small: best PS .092 pooled vs .053; gate .15 not met; 5-seed
 IFEval reseed is now the default for IF arms; queue eval_variant seed 45b4591). PARAM CORRECTION: 11.4M unique dense + 67.1M/100.7M
 Engram table (the old "25M" counted looped blocks); brief fixed 068f2eb.
+UPDATE 03:45: action 1 DONE: task 66cca3f, luna-10b RUNNING (herdr session codex, tab w2:t1B pane w2:p1B; replies to w1:p5 with
+receipt doc 2026-10-19_10b_integration_receipt_v1.md). WRX80 Lead told (drive+GPU go straight to luna-10b). On receipt: review diff
+(trainer/adapter/queue + tests), check Part B shares + smoke tok/s, then write+append the L256 wave JSON, close the tab.
 NEXT ACTIONS, in order:
-1. Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
+1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
    document_masked_sampler_v2 (supports shared superset + pretrain_only + view_indices; trainer CLI does NOT pass them yet), with
    tests; (b) compute knowledge-family shares (exposure = L255's absolute facts/simplewiki tokens); (c) copy G1 root + views to WRX80
