@@ -19,6 +19,10 @@ OWNER 22:40 approved relaunching this session with --dangerously-skip-permission
 UPDATE 02:25 10-19: relaunching this pane on Sonnet high (owner via z-agent Lead ~03:10 note: quota; Opus only when the owner asks;
 delegate bounded work to Codex gpt-6-luna high/xhigh as much as possible). No background tasks. Repo gate fixed 02:2x (archive
 branches -> tags; check_upstream_main_only.sh exits 0). GLM Full on the Mac NOT yet launched (waits for the Mac Host Lead's memory OK).
+ROUTING (owner 2026-10-19 ~02:55 via z-agent Lead; Claude Max at 31% weekly): bounded work -> Codex gpt-6-luna high/xhigh first, else agy
+(herdr --session agy agent prompt agy-flash|agy-sonnet; task file with exact paths, never-touch list, result file; Flash = log triage,
+doc condensing, research scans; agy Opus only after asking z-agent Lead). Batch peer messages, no acks, no non-urgent wakeups.
+Plan: z-agent docs/plans/AGY_BUDGET_PLAN_20261019.md.
 Next actions, in order:
 1. (done 22:30) wave29 graded (ledger): teacher IF lift real but small (best PS .09 pooled vs .053 L97g); all arms ~.06 below gate.
    Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
