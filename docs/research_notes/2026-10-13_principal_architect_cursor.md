@@ -47,6 +47,11 @@ empty_response because ifc1 used ifc1_artemis_v1/resp_v.jsonl = {id, response: t
 and ifc2 has only raw response.jsonl ('text' field). AFTER 'Full loaded': prompt w2:p1D to build ifc2_artemis_v1/resp_v.jsonl the
 same way, rerun verify with req_sel + resp_v, expect a funnel like ifc1 (~85% pass), then continue. Luna again skipped the receipt
 (waits on an owner selector despite explicit authorization): read its pane instead of waiting for a receipt.
+UPDATE 10:05: G2 corpus build MOVED to WRX80 (owner; ledger dded265): t64-data copies NVM -> F: now (owner 10:00: NVM is never a
+blocker; copies always run), then dedup/root/locked-eval on WRX80 CPU. Qwen3.8-Flash-Next label pilot CPU-only on WRX80 now (owner).
+OWNER 10:05: when a GPU frees, give it to Qwen labeling. ACTION: when L257's queued evals finish (~14:30-15:00), unless wave31 is ready
+and needs it now, `--set-lanes ["0"]` and tell wrx80-lead to start the GPU llama-server on cuda:1 (profile pre-planned); same for the
+3090 after L258's direct evals and cuda:0 after L256's evals. IF arms still outrank labeling; return GPUs to the queue when wave31 is ready.
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
