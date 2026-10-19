@@ -89,8 +89,10 @@ TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every"
               "max_exposure": float, "engram_lr_mult": float, "wsd_cooldown_frac": float,
               "fact_exposure_mult": float, "seed": int}
 # Optional non-numeric train overrides: data mix, schedule choice, extra roots, per-family exposure caps.
-TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "lr_schedule"}
+TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "lr_schedule",
+                  "general_root", "general_view_train", "general_view_val"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
+TRAIN_INT_LIST_KEYS = {"extra_ckpt_steps"}
 DEFAULT_MIX = "general=0.92,reasoning=0.08"
 POLICY_EXCLUSION_LIST = ROOT / "policy" / "policy_exclusions_refined_v3_v1.json"  # refined_v3 view: SHA-pinned per job (T:, never E:)
 SFT_DATA = ROOT / "data_sft_english_ef128_disjoint_v5"
@@ -381,20 +383,30 @@ def validate_append_entry(ent: dict, taken: set) -> None:
     if "blocked" in ent and not (isinstance(ent["blocked"], str) and ent["blocked"].startswith("blocked_")):
         raise ValueError("blocked must be a state string starting with blocked_")
     if "keep_ckpts" in ent and (not isinstance(ent["keep_ckpts"], int) or isinstance(ent["keep_ckpts"], bool)
-                                or not 1 <= ent["keep_ckpts"] <= 4):
-        raise ValueError("keep_ckpts must be an int 1..4")
+                                or not 0 <= ent["keep_ckpts"] <= 4):
+        raise ValueError("keep_ckpts must be an int 0..4")
     if "train" in ent:
         tr = ent["train"]
         if not isinstance(tr, dict):
             raise ValueError("train must be a dict")
         num = {k: v for k, v in tr.items() if k in TRAIN_KEYS}
-        if (set(tr) - set(TRAIN_KEYS) - TRAIN_STR_KEYS - TRAIN_LIST_KEYS
+        if (set(tr) - set(TRAIN_KEYS) - TRAIN_STR_KEYS - TRAIN_LIST_KEYS - TRAIN_INT_LIST_KEYS
                 or any(isinstance(v, bool) or not isinstance(v, (int, float) if t is float else int) for k, v in num.items() for t in [TRAIN_KEYS[k]])
                 or any(v <= 0 for v in num.values())
                 or any(not isinstance(tr[k], str) or not tr[k] for k in TRAIN_STR_KEYS & set(tr))
                 or any(not isinstance(tr[k], list) or not tr[k] or not all(isinstance(x, str) and x for x in tr[k]) for k in TRAIN_LIST_KEYS & set(tr))):
             raise ValueError("train must be a dict of positive numbers with keys in " + ",".join(sorted(TRAIN_KEYS))
-                             + " plus optional str " + ",".join(sorted(TRAIN_STR_KEYS)) + " / list " + ",".join(sorted(TRAIN_LIST_KEYS)))
+                             + " plus optional str " + ",".join(sorted(TRAIN_STR_KEYS)) + " / list " + ",".join(sorted(TRAIN_LIST_KEYS | TRAIN_INT_LIST_KEYS)))
+        view_keys={"general_root","general_view_train","general_view_val"}
+        if bool(view_keys & set(tr)) and not view_keys <= set(tr):
+            raise ValueError("general_root, general_view_train, and general_view_val must be provided together")
+        if "extra_ckpt_steps" in tr:
+            extra_steps=tr["extra_ckpt_steps"]
+            run_steps=tr.get("steps",STEPS)
+            if (not isinstance(extra_steps,list) or
+                    any(not isinstance(x,int) or isinstance(x,bool) or not 1<=x<run_steps for x in extra_steps) or
+                    len(extra_steps)!=len(set(extra_steps))):
+                raise ValueError("extra_ckpt_steps must be unique integers in 1..steps-1")
         if "lr_schedule" in tr and tr["lr_schedule"] not in ("cosine", "wsd"):
             raise ValueError("lr_schedule must be cosine or wsd")
         if "wsd_cooldown_frac" in tr and (
@@ -709,7 +721,11 @@ def command(row: dict) -> list:
                [x for r in tr.get("extra_corpus_roots", []) for x in ("--extra-corpus-root", r)] + \
                (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else []) + \
                (["--policy-exclusion-list", str(POLICY_EXCLUSION_LIST), "--policy-exclusion-sha256", tr["policy_exclusion_sha256"]]
-                if "policy_exclusion_sha256" in tr else [])
+                if "policy_exclusion_sha256" in tr else []) + \
+               (["--general-root", tr["general_root"], "--general-view-train", tr["general_view_train"],
+                 "--general-view-val", tr["general_view_val"]] if "general_root" in tr else []) + \
+               (["--extra-ckpt-steps", ",".join(str(x) for x in tr["extra_ckpt_steps"])]
+                if "extra_ckpt_steps" in tr and tr["extra_ckpt_steps"] else [])
     de = DEPTH_EVAL.get(jid)
     cp = eval_ckpt(jid)
     if not cp.is_file() or cp.is_symlink():

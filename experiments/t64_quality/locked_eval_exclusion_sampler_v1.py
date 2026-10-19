@@ -160,10 +160,11 @@ def filter_live_sampler(sampler, root: Path, split: str,
             manifest_sha = sha(root_manifest_path)
             if receipt.get("root_manifest_sha256") != manifest_sha:
                 raise RuntimeError("View receipt refers to a different root manifest")
+            locked_count = locked.get("split_hit_counts", {}).get(split)
             if (locked.get("schema") != "t64-locked-eval-scan-v1" or
-                    locked.get("split_hit_counts", {}).get(split) != len(wanted) or
-                    receipt.get("locked_eval_hit_count") != len(wanted)):
-                raise RuntimeError("View holdout-bit count disagrees with pinned locked-eval exclusions")
+                    isinstance(locked_count, bool) or not isinstance(locked_count, int) or locked_count < 0 or
+                    receipt.get("locked_eval_hit_count") != locked_count):
+                raise RuntimeError("View holdout-bit count disagrees with its root manifest")
             hits_path = froot / locked.get("hits_file", "")
             hits = json.loads(hits_path.read_text(encoding="utf-8"))
             hit_ordinals = np.asarray(hits.get("doc_ordinals", []), dtype=np.int64)
@@ -178,7 +179,7 @@ def filter_live_sampler(sampler, root: Path, split: str,
                 split_sha = {bytes(sha_rows[int(row)]).hex() for row in split_hit_ordinals}
                 all_sha = {bytes(sha_rows[int(row)]).hex() for row in hit_ordinals}
                 exclusion_sha = hashlib.sha256("\n".join(sorted(all_sha)).encode("utf-8")).hexdigest()
-                if split_sha != wanted or exclusion_sha != locked.get("exclusion_set_sha256"):
+                if (wanted and split_sha != wanted) or exclusion_sha != locked.get("exclusion_set_sha256"):
                     raise RuntimeError("G2 locked-eval hits disagree with the pinned SHA exclusions")
             ordinals = view_index.ordinals
             for first in range(0, len(ordinals), 262144):
@@ -186,7 +187,7 @@ def filter_live_sampler(sampler, root: Path, split: str,
                 if np.any(np.asarray(metadata["holdout_flag"][rows], dtype=np.uint8) & np.uint8(0b10)):
                     raise RuntimeError("View includes a mandatory locked-eval exclusion")
             stats[family] = {
-                "documents_excluded": len(wanted),
+                "documents_excluded": locked_count,
                 "eligible_start_positions_removed": 0,
                 "remaining_documents": sampler.trainable_docs[family],
                 "remaining_eligible_starts": sampler.total_starts[family],

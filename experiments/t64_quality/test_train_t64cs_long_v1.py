@@ -70,6 +70,20 @@ class Tests(unittest.TestCase):
             self.assertIn("ckpt_step_10000.pt", left)  # numeric, not lexicographic, ordering
             self.assertEqual(T.prune_checkpoints(p, 0), [])
 
+    def test_retention_keeps_explicit_extra_checkpoints(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            for n in (1000, 2000, 3000, 4000, 5000, 10000, 20600, 68665):
+                (p / f"ckpt_step_{n}.pt").write_bytes(b"x")
+            removed = T.prune_checkpoints(p, 2, (20600, 68665))
+            left = sorted(f.name for f in p.iterdir())
+            self.assertEqual(len(removed), 4)
+            self.assertIn("ckpt_step_20600.pt", left)
+            self.assertIn("ckpt_step_68665.pt", left)
+            self.assertIn("ckpt_step_5000.pt", left)
+            self.assertIn("ckpt_step_10000.pt", left)
+            self.assertEqual(len([f for f in left if f.startswith("ckpt_step_")]), 4)
+
     def test_qat_bits(self):
         from experiments.t64_quality.qat_bits_v1 import fake_quantize_tile_bits
         from experiments.t64_quality.model import fake_quantize_tile_int4

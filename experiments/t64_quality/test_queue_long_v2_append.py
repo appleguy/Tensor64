@@ -188,6 +188,40 @@ class AppendJobs(unittest.TestCase):
             with self.assertRaises(ValueError):
                 q.validate_append_entry({"id": "bad_wsd", "arch": {}, "train": bad}, set())
 
+    def test_general_view_and_extra_checkpoint_train_keys(self):
+        train = {
+            "steps": 76294,
+            "general_root": r"E:\Tensor64\corpus-cache\g1\g1_root_20261018",
+            "general_view_train": r"E:\Tensor64\corpus-cache\g1\g1_view_capped_20261018\train\train_general.view_doc_ordinals.npy",
+            "general_view_val": r"E:\Tensor64\corpus-cache\g1\g1_view_capped_20261018\val\val_general.view_doc_ordinals.npy",
+            "extra_ckpt_steps": [20600, 68665],
+        }
+        entry = {"id": "L256_test", "arch": {}, "keep_ckpts": 0, "train": train}
+        q.validate_append_entry(entry, set())
+        q.EXTRA_ARCH[entry["id"]] = entry["arch"]
+        q.EXTRA_TRAIN[entry["id"]] = train
+        q.EXTRA_KEEP_CKPTS[entry["id"]] = 0
+        cmd = q.command({"kind": "train", "run": entry["id"]})
+        get = lambda flag: cmd[cmd.index(flag) + 1]
+        self.assertEqual(get("--steps"), "76294")
+        self.assertEqual(get("--keep-ckpts"), "0")
+        self.assertEqual(get("--general-root"), train["general_root"])
+        self.assertEqual(get("--general-view-train"), train["general_view_train"])
+        self.assertEqual(get("--general-view-val"), train["general_view_val"])
+        self.assertEqual(get("--extra-ckpt-steps"), "20600,68665")
+        self.assertEqual(get("--locked-eval-arm"), "refined")
+        for bad in (
+                {"general_root": train["general_root"]},
+                {"steps": 76294, "extra_ckpt_steps": [76294]},
+                {"steps": 100, "extra_ckpt_steps": [1, 1]},
+                {"steps": 100, "extra_ckpt_steps": [True]},
+        ):
+            with self.assertRaises(ValueError):
+                q.validate_append_entry({"id": "L256_bad", "arch": {}, "train": bad}, set())
+        with self.assertRaises(ValueError):
+            q.validate_append_entry({"id": "L256_keep_all", "arch": {}, "keep_ckpts": -1}, set())
+        self.assertEqual(q.EXTRA_KEEP_CKPTS[entry["id"]], 0)
+
     def test_wave9_L210_knowledge_mix_and_extra_root(self):
         q.append_jobs(Path(__file__).parent / "queue_long_v2_append_wave9_L210_knowledge.json")
         st = q.inspect_state(self.state_path); q.merge_appended(st); q.atomic_write(self.state_path, st)

@@ -37,8 +37,51 @@ def verify_compiled_v2(root:Path,tokenizer_json:Path)->str:
    raise ValueError("v2 corpus corrupt: "+name)
  return sha256(p)
 
+def verify_superset_root(root:Path,tokenizer_json:Path)->str:
+ """Fail closed on an immutable, pretrain-only document superset root."""
+ root=Path(root)
+ if root.is_symlink() or not root.is_dir():raise ValueError("invalid superset corpus root")
+ p=root/"build_manifest.json"
+ if not p.is_file() or p.is_symlink():raise ValueError("missing immutable superset root manifest")
+ try:m=json.loads(p.read_text(encoding="utf-8"))
+ except Exception as exc:raise ValueError("invalid superset root manifest") from exc
+ if not isinstance(m,dict) or m.get("schema")!="t64-document-superset-root-v1":
+  raise ValueError("bad superset root schema")
+ if m.get("pretrain_only") is not True:raise ValueError("superset root is not certified pretrain_only")
+ tokenizer=m.get("tokenizer")
+ if not isinstance(tokenizer,dict) or tokenizer.get("sha256")!=sha256(tokenizer_json):
+  raise ValueError("superset root tokenizer SHA mismatch")
+ files=m.get("files")
+ if not isinstance(files,dict) or not files:raise ValueError("superset root manifest has no files")
+ root_real=root.resolve()
+ for name,metadata in files.items():
+  if not isinstance(name,str) or not name or "\\" in name:
+   raise ValueError("unsafe superset root file name")
+  relative=Path(name)
+  if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+   raise ValueError("unsafe superset root file name")
+  f=root/relative
+  cursor=root
+  for part in relative.parts:
+   cursor=cursor/part
+   if cursor.is_symlink():raise ValueError("symlink in superset root file path: "+name)
+  if not f.is_file() or not f.resolve().is_relative_to(root_real):
+   raise ValueError("missing or escaped superset root file: "+name)
+  if isinstance(metadata,str):
+   expected_sha=metadata;expected_bytes=None
+  elif isinstance(metadata,dict):
+   expected_sha=metadata.get("sha256");expected_bytes=metadata.get("bytes")
+  else:
+   raise ValueError("invalid superset root file receipt: "+name)
+  if (not isinstance(expected_sha,str) or len(expected_sha)!=64 or
+      any(c not in "0123456789abcdef" for c in expected_sha) or
+      expected_bytes is not None and (isinstance(expected_bytes,bool) or not isinstance(expected_bytes,int) or expected_bytes<0) or
+      expected_bytes is not None and f.stat().st_size!=expected_bytes or sha256(f)!=expected_sha):
+   raise ValueError("superset root file corrupt: "+name)
+ return sha256(p)
+
 class V2TrainerSamplerAdapter:
- def __init__(self,root:Path,seq_len:int,mix:dict[str,float],eos_id:int,vocab_size:int,seed:int,exclusions=None,family_roots=None,left_ctx_len:int=2):
+ def __init__(self,root:Path,seq_len:int,mix:dict[str,float],eos_id:int,vocab_size:int,seed:int,exclusions=None,family_roots=None,left_ctx_len:int=2,view_indices_train=None,view_indices_val=None):
   # Keep pretraining and instruction SFT in separate explicitly selected runs.
   enabled={k:v for k,v in mix.items() if v>0}
   if "dialogue" in enabled and len(enabled)>1:
@@ -47,14 +90,18 @@ class V2TrainerSamplerAdapter:
   self.eos_id=eos_id;self.vocab_size=vocab_size;self.left_ctx_len=left_ctx_len
   self.exclusions=exclusions;self.exclusion_stats={}
   self.family_roots=dict(family_roots or {})
+  self.view_indices_train={name:Path(path) for name,path in (view_indices_train or {}).items()}
+  self.view_indices_val={name:Path(path) for name,path in (view_indices_val or {}).items()}
   lkw={"left_ctx_len":left_ctx_len} if left_ctx_len!=2 else {}
   if exclusions is not None:
    from .locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
    self.train,self.exclusion_stats["train"]=build_eval_disjoint_sampler(
-    root,"train",seq_len,enabled,eos_id,vocab_size,seed,exclusions,family_roots=self.family_roots,**lkw)
+    root,"train",seq_len,enabled,eos_id,vocab_size,seed,exclusions,family_roots=self.family_roots,
+    view_indices=self.view_indices_train or None,**lkw)
    self.exclusion_stats["train"]={k:v for k,v in self.exclusion_stats["train"].items()}
   else:
-   self.train=DocumentMaskedSamplerV2(root,"train",seq_len,enabled,eos_id,vocab_size,seed,**lkw)
+   self.train=DocumentMaskedSamplerV2(root,"train",seq_len,enabled,eos_id,vocab_size,seed,
+                                      **({"view_indices":self.view_indices_train} if self.view_indices_train else {}),**lkw)
   self.val={k:True for k in enabled}
  def batch(self,batch_size:int,device:torch.device,rank:int=0,world_size:int=1):
   x,y,left,_=self.train.batch(batch_size,device,rank=rank,world_size=world_size)
@@ -70,11 +117,13 @@ class V2TrainerSamplerAdapter:
   if self.exclusions is not None:
    from .locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
    val,vstats=build_eval_disjoint_sampler(self.root,"val",self.seq_len,{name:1.0},
-              self.eos_id,self.vocab_size,self.seed+salt,self.exclusions,family_roots=self.family_roots,**lkw)
+              self.eos_id,self.vocab_size,self.seed+salt,self.exclusions,family_roots=self.family_roots,
+              view_indices=({name:self.view_indices_val[name]} if name in self.view_indices_val else None),**lkw)
    self.exclusion_stats.setdefault("val",{}).update(vstats)
   else:
    val=DocumentMaskedSamplerV2(self.root,"val",self.seq_len,{name:1.0},
-              self.eos_id,self.vocab_size,self.seed+salt,family_roots=self.family_roots,**lkw)
+              self.eos_id,self.vocab_size,self.seed+salt,family_roots=self.family_roots,
+              **({"view_indices":{name:self.view_indices_val[name]}} if name in self.view_indices_val else {}),**lkw)
   for i in range(0,n_seqs,batch_size):
    x,y,left,_=val.batch(min(batch_size,n_seqs-i),device)
    yield x,y,left

@@ -43,7 +43,8 @@ from experiments.t64_quality.eval_persona_quality import (
     seen_item_ids,
 )
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast, footprint_report
-from experiments.t64_quality.v2_training_adapter import V2TrainerSamplerAdapter, verify_compiled_v2, sha256, resolve_extra_roots
+from experiments.t64_quality.v2_training_adapter import (V2TrainerSamplerAdapter, verify_compiled_v2,
+                                                         verify_superset_root, sha256, resolve_extra_roots)
 from experiments.t64_quality.lr_schedule import lr_at
 from experiments.t64_quality.training_mix import apply_fact_exposure_multiplier
 
@@ -290,8 +291,32 @@ def load_locked_eval_exclusions(audit_root: Path, arm: str = "refined", recipe_p
     return audited[arm], r["arms"][arm]["manifest_sha256"]
 
 
-def prune_checkpoints(save: Path, keep: int) -> List[str]:
-    """Delete oldest ckpt_step_*.pt beyond `keep`; never touches latest.pt/final.pt."""
+def parse_int_csv(raw: str) -> Tuple[int, ...]:
+    try:
+        values=tuple(int(part.strip()) for part in raw.split(","))
+    except (TypeError,ValueError) as exc:
+        raise argparse.ArgumentTypeError("expected comma-separated integers") from exc
+    if not values or len(values)!=len(set(values)):
+        raise argparse.ArgumentTypeError("expected a nonempty list of unique integers")
+    return values
+
+
+def validate_general_view_options(args) -> None:
+    opts=(args.general_root,args.general_view_train,args.general_view_val)
+    if any(value is not None for value in opts) and not all(value is not None for value in opts):
+        raise ValueError("--general-root, --general-view-train, and --general-view-val must be used together")
+    if args.general_root is not None and args.v2_corpus_root is None:
+        raise ValueError("general superset views require --v2-corpus-root for the knowledge curriculum")
+    if args.general_root is not None and args.policy_exclusion_list is not None:
+        raise ValueError("--policy-exclusion-list cannot be combined with --general-root; G1 is policy-screened at build")
+
+
+def checkpoint_due(step: int, total_steps: int, every: int, extra_steps=()) -> bool:
+    return step % every == 0 or step == total_steps or step in extra_steps
+
+
+def prune_checkpoints(save: Path, keep: int, preserve_steps=()) -> List[str]:
+    """Delete oldest ckpt_step_*.pt beyond `keep`, retaining requested steps."""
     if keep <= 0:
         return []
     found = []
@@ -301,7 +326,9 @@ def prune_checkpoints(save: Path, keep: int) -> List[str]:
             found.append((int(m.group(1)), f))
     found.sort()
     removed = []
-    for _, f in found[:max(0, len(found) - keep)]:
+    preserve={int(step) for step in preserve_steps}
+    removable=[(step,f) for step,f in found if step not in preserve]
+    for _, f in removable[:max(0, len(removable) - keep)]:
         f.unlink()
         removed.append(f.name)
     return removed
@@ -351,6 +378,12 @@ def main() -> None:
     ap.add_argument("--data-dir", type=Path, required=True)
     ap.add_argument("--v2-corpus-root", type=Path, default=None,
                     help="Opt-in compiled document-disjoint masked v2 corpus; Windows CUDA only")
+    ap.add_argument("--general-root", type=Path, default=None,
+                    help="Optional pretrain-only superset root supplying general through split-specific view indices")
+    ap.add_argument("--general-view-train", type=Path, default=None,
+                    help="Train split general view *_doc_ordinals.npy index")
+    ap.add_argument("--general-view-val", type=Path, default=None,
+                    help="Validation split general view *_doc_ordinals.npy index")
     ap.add_argument("--save-dir", type=Path, required=True, help="Persistent output directory (mandatory)")
     ap.add_argument("--tokenizer", type=str, default=None, help="Defaults to <data-dir>/tokenizer")
     ap.add_argument("--steps", type=int, default=50000)
@@ -376,6 +409,8 @@ def main() -> None:
     ap.add_argument("--val-every", type=int, default=1000)
     ap.add_argument("--val-seqs", type=int, default=128)
     ap.add_argument("--ckpt-every", type=int, default=5000)
+    ap.add_argument("--extra-ckpt-steps", type=parse_int_csv, default=(),
+                    help="Comma-separated optimizer steps to checkpoint in addition to --ckpt-every")
     ap.add_argument("--persona-samples", type=int, default=2)
     ap.add_argument("--persona-max-new-tokens", type=int, default=96, help="Bound generation length for smoke canaries; default preserves historic eval protocol")
     ap.add_argument("--seed", type=int, default=1996)
@@ -410,6 +445,12 @@ def main() -> None:
                          "(refined_v3 view); default none (unchanged)")
     ap.add_argument("--policy-exclusion-sha256", type=str, default="")
     args = ap.parse_args()
+    try:
+        validate_general_view_options(args)
+    except ValueError as exc:
+        ap.error(str(exc))
+    if any(step < 1 or step >= args.steps for step in args.extra_ckpt_steps):
+        ap.error("--extra-ckpt-steps values must be in 1..steps-1")
     if not 1 <= args.persona_max_new_tokens <= 128:
         ap.error("--persona-max-new-tokens must be in 1..128")
     if not math.isfinite(args.wsd_cooldown_frac) or not 0.0 < args.wsd_cooldown_frac <= 1.0:
@@ -460,10 +501,27 @@ def main() -> None:
         if is_main:
             print("[*] fact exposure shares: " + json.dumps(fact_exposure_profile, sort_keys=True), flush=True)
     extra = {}
+    general_root_manifest_sha = None
+    general_view_train_sha = None
+    general_view_val_sha = None
+    general_view_train_tokens = None
     if args.extra_corpus_root and args.v2_corpus_root is None:
         ap.error("--extra-corpus-root requires --v2-corpus-root")
     if args.v2_corpus_root is not None:
         extra = resolve_extra_roots(args.extra_corpus_root, tokenizer_path / "tokenizer.json")
+        if args.general_root is not None:
+            try:
+                general_root_manifest_sha = verify_superset_root(args.general_root, tokenizer_path / "tokenizer.json")
+                general_view_train_sha = sha256(args.general_view_train)
+                general_view_val_sha = sha256(args.general_view_val)
+                train_receipt = args.general_view_train.with_name(
+                    args.general_view_train.name.removesuffix("_doc_ordinals.npy") + "_receipt.json")
+                view_receipt = json.loads(train_receipt.read_text(encoding="utf-8"))
+                general_view_train_tokens = view_receipt.get("selected_token_count")
+                if isinstance(general_view_train_tokens, bool) or not isinstance(general_view_train_tokens, int) or general_view_train_tokens <= 0:
+                    raise ValueError("train general view receipt lacks a positive selected_token_count")
+            except Exception as exc:
+                ap.error("invalid general superset root or train view: " + str(exc))
         if any(k not in ("general", "stories", "reasoning", "dialogue") and k not in extra for k in mix):
             ap.error("English/facts curriculum excludes programming, technical, retro-reference, and instruction sources")
         fam_cap = {k: float(v) for k, v in (kv.split("=") for kv in args.family_max_exposure.split(",") if kv)}
@@ -491,7 +549,8 @@ def main() -> None:
         if total_weight <= 0:ap.error("v2 family mixture must have positive weight")
         for family, weight in mix.items():
             if weight <= 0:continue
-            capacity = (extra[family][1] if family in extra else corpus)["token_counts"].get(f"{family}:train", 0)
+            capacity = (general_view_train_tokens if family == "general" and general_view_train_tokens is not None else
+                        (extra[family][1] if family in extra else corpus)["token_counts"].get(f"{family}:train", 0))
             exposure = (args.steps * args.batch_size * args.seq_len * args.grad_accum * world_size * weight / total_weight)
             limit = fam_cap.get(family, 5.0 if family == "dialogue" else args.max_exposure)
             if is_main:
@@ -512,6 +571,10 @@ def main() -> None:
             contract["policy_exclusion_list_sha256"] = args.policy_exclusion_sha256
         if extra:  # only present when extra roots are used, so default contracts (and resumes) are unchanged
             contract["extra_corpus_receipts"] = {f: extra[f][2] for f in sorted(extra)}
+        if general_root_manifest_sha is not None:
+            contract["general_root_manifest_sha256"] = general_root_manifest_sha
+            contract["general_view_train_index_sha256"] = general_view_train_sha
+            contract["general_view_val_index_sha256"] = general_view_val_sha
         receipt = save / "v2_training_contract.json"
         if receipt.exists():
             if json.loads(receipt.read_text()) != contract:
@@ -564,10 +627,17 @@ def main() -> None:
     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
     if args.v2_corpus_root is not None:
+        family_roots = {f: v[0] for f, v in extra.items()}
+        if args.general_root is not None:
+            family_roots["general"] = args.general_root
+        view_indices_train = ({"general": args.general_view_train} if args.general_root is not None else None)
+        view_indices_val = ({"general": args.general_view_val} if args.general_root is not None else None)
         sampler = V2TrainerSamplerAdapter(args.v2_corpus_root, args.seq_len, mix,
                                          tokenizer.eos_token_id, len(tokenizer), args.seed,
                                          exclusions=exclusions,
-                                         family_roots={f: v[0] for f, v in extra.items()} or None,
+                                         family_roots=family_roots or None,
+                                         view_indices_train=view_indices_train,
+                                         view_indices_val=view_indices_val,
                                          **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}))
         excluded_docs = {f"{sp}:{fam}": st["documents_excluded"] for sp, d in sampler.exclusion_stats.items() for fam, st in d.items()}
         if is_main:
@@ -585,6 +655,11 @@ def main() -> None:
     n_params = sum(p.numel() for p in model.parameters())
     fp = footprint_report(cfg)
     meta_args = vars(args).copy()
+    if args.general_root is None:
+        for key in ("general_root", "general_view_train", "general_view_val"):
+            meta_args.pop(key, None)
+    if not args.extra_ckpt_steps:
+        meta_args.pop("extra_ckpt_steps", None)
     if not is_distributed:
         for key in ("global_batch_tokens", "ddp_backend", "ddp_bucket_cap_mb",
                     "ddp_grad_compression", "ddp_no_gradient_as_bucket_view",
@@ -608,6 +683,10 @@ def main() -> None:
     }
     if fact_exposure_profile is not None:
         run_meta["fact_exposure"] = fact_exposure_profile
+    if general_root_manifest_sha is not None:
+        run_meta["general_root_manifest_sha256"] = general_root_manifest_sha
+        run_meta["general_view_train_index_sha256"] = general_view_train_sha
+        run_meta["general_view_val_index_sha256"] = general_view_val_sha
     if is_distributed:
         run_meta["distributed"] = {
             "backend": dist_ctx["backend"],
@@ -727,7 +806,7 @@ def main() -> None:
         if is_main and (done % args.val_every == 0 or done == args.steps):
             rec = rec or {"step": done, "tokens_seen": tokens_seen}
             rec.update(validate(model, sampler, device, args.val_seqs, 16))
-        if is_main and (done % args.ckpt_every == 0 or done == args.steps):
+        if is_main and checkpoint_due(done, args.steps, args.ckpt_every, args.extra_ckpt_steps):
             atomic_save(checkpoint_payload(done, with_opt=True), latest)
             name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
             atomic_save(checkpoint_payload(done, with_opt=False), save / name)
@@ -743,7 +822,7 @@ def main() -> None:
                 (save / f"persona_eval_step_{done}.json").write_text(json.dumps(pe, indent=2), encoding="utf-8")
                 rec.update(persona_overall=pe["overall_score"], persona_held_out=pe["held_out_score"], persona_seen=pe["seen_score"])
             if args.keep_ckpts > 0:
-                removed = prune_checkpoints(save, args.keep_ckpts)
+                removed = prune_checkpoints(save, args.keep_ckpts, args.extra_ckpt_steps)
                 if removed:
                     rec["pruned"] = removed
         if is_main and rec is not None:

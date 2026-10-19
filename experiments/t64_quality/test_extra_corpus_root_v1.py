@@ -8,7 +8,8 @@ from pathlib import Path
 from experiments.t64_quality.build_document_disjoint_corpus_v2 import build, sha_file
 from experiments.t64_quality.document_masked_sampler_v2 import DocumentMaskedSamplerV2
 from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
-from experiments.t64_quality.v2_training_adapter import resolve_extra_roots, verify_compiled_v2
+from experiments.t64_quality.v2_training_adapter import (resolve_extra_roots, verify_compiled_v2,
+                                                         verify_superset_root, sha256)
 
 TOK_JSON = Path(__file__).resolve().parent / "tokenizer.json"
 
@@ -84,6 +85,33 @@ class ExtraRootTests(unittest.TestCase):
             f.write(b"\xff\xff")
         with self.assertRaises(ValueError):
             resolve_extra_roots([self.extra], self.tokjson)
+
+    def test_superset_root_verifier_checks_schema_tokenizer_size_and_hashes(self):
+        root = self.td / "superset"
+        root.mkdir()
+        payload = root / "payload.bin"
+        payload.write_bytes(b"immutable training bytes")
+        manifest = {"schema": "t64-document-superset-root-v1", "pretrain_only": True,
+                    "tokenizer": {"sha256": sha256(self.tokjson)},
+                    "files": {"payload.bin": {"bytes": payload.stat().st_size,
+                                                "sha256": sha256(payload)}}}
+        (root / "build_manifest.json").write_text(json.dumps(manifest))
+        receipt = verify_superset_root(root, self.tokjson)
+        self.assertEqual(receipt, sha256(root / "build_manifest.json"))
+        manifest["pretrain_only"] = False
+        (root / "build_manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "pretrain_only"):
+            verify_superset_root(root, self.tokjson)
+        manifest["pretrain_only"] = True
+        manifest["tokenizer"]["sha256"] = "0" * 64
+        (root / "build_manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "tokenizer"):
+            verify_superset_root(root, self.tokjson)
+        manifest["tokenizer"]["sha256"] = sha256(self.tokjson)
+        (root / "build_manifest.json").write_text(json.dumps(manifest))
+        payload.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "corrupt"):
+            verify_superset_root(root, self.tokjson)
 
 
 if __name__ == "__main__":
