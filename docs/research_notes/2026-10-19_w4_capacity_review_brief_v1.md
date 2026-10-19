@@ -1,4 +1,4 @@
-# W4 senior capacity review brief v1 (2026-10-19; DRAFT, not frozen)
+# W4 senior capacity review brief v1 (2026-10-19; FROZEN, see sha256 in the ledger)
 
 Owner-authorized reviewers (selector 15:3x 10-19): GLM-5.3 Full on the Mac (slot tentatively 7:30-11:00 PM PDT via GLM-Mac Lead),
 Codex Sol 6.1 xhigh (`gpt-6.1-sol`, web), ONE scoped Cloud Fable 5 run (paid; one run only; cost recorded in the ledger).
@@ -7,8 +7,8 @@ inference). All FOUR get the byte-identical text (same sha256), blind to each ot
 the Flash-vs-Full graded comparison also goes to the z-agent Lead for `ops/fleet/model_fit.json`.
 Pre-registered predictions (Q2, Q4, Q5c) are graded later against proxy runs and physical probes; reviewers never see results.
 
-STATUS: questions drafted 16:0x PDT; fixed facts + W1 Pareto table + candidate list C1-C5 are inserted after the W1 calculator
-(`2026-10-19_luna_task_w1_capacity_candidates_v1.md`) and the RSP ceiling plan land. Freeze = commit + sha256, then send.
+STATUS: frozen 2026-10-19 ~17:00 PDT. Only the System and User sections below are sent (extracted byte-identically into
+`2026-10-19_w4_capacity_review_request_v1.json` and `2026-10-19_w4_capacity_review_prompt_v1.txt`).
 
 ## System
 
@@ -51,7 +51,7 @@ ANALYTIC = arithmetic.
 - L257 = L255 with FFN 2048 (16.1M unique dense): NLL -0.068, but MC600 acc_norm paired -0.030 [95% -0.060, +0.002]; after the
   same IF SFT: prompt-strict +.025 [+.002, +.048], MC600 +.003 [-.027, +.033], clean-EOS .957 (failed the .98 guard). As trained
   (tied head) it needs ~9.0-9.3 MB RDRAM: does NOT fit the N64 (SIM). L258 = L255 with 6 loops: result pending.
-- MoE history (1.0B tokens, d512, 3 layers, no Engram, not compute-matched; val NLL): Engram 4-loop 3.170 / 3.286; MoE 16 experts
+- MoE history (1.0B tokens, d512, 3 layers, no Engram, not compute-matched; val NLL): Engram + full tied head 3.170, Engram + rank-128 head 3.286; MoE 16 experts
   top-1 (expert 320 + shared 1024) at-layer route 3.422, previous-token route 3.434; dense 12.0M 8 loops 3.460.
 - GPU: one RTX 4090 runs ~146k tok/s at L257 size (2.8B tokens ~5.3 h). Proxy ladder: screen at 50M (~6 min), rank at 200M (~23 min),
   confirm at 650M (~1.2 h); rank transfer from 200M/650M to 2.8B is unvalidated.
@@ -70,7 +70,24 @@ CPU+RSP overlap terms are extrapolations.
 - C5 L258 (6 loops: +50% compute, 0 new params).
 - Not yet trainable: INT2 weights (kernel being measured), per-layer embeddings, per-loop low-rank deltas, SD prompt-time topic banks.
 
-W1_PARETO_TABLE_PLACEHOLDER
+**W1 simulator screen of the candidates (all SIM: SOL5-calibrated stage model + streamed-FFN fit; no held-out physical run of
+any candidate yet; Engram table on SD unless noted).**
+
+| Model | Unique params dense / table / experts | ms/token [80%] | RDRAM MB (limit 7.60) | SC64 SDRAM MB (budget 58.7) | SD MB | PI MB/token | Binding |
+|---|---|---|---|---|---|---|---|
+| L255 as-is (table in SDRAM) | 11.4M / 100.7M / 0 | 447.5 [419, 477] | 6.78 | 59.5 (over) | 0 | 0.0005 | RSP GEMV |
+| L255 recipe, table on SD | 11.4M / 100.7M / 0 | 455.1 [426, 484] | 6.50 | 6.1 | 53 | 0 | RSP GEMV |
+| C1 Engram 4x / 12x on SD | 11.4M / 268M or 805M / 0 | 455.1 [426, 484] | 6.50 | 6.1 | 143 / 428 | 0 | RSP GEMV |
+| C2a MoE 8x512 (+shared 512) | 9.1M / 100.7M / 18.9M | 535.4 [489, 582] | 7.76 (6.5 with 3 reused slots) | 14.8 | 53 | 1.25 | CPU stages |
+| C2b MoE 32x512 (+shared 512) | 9.1M / 100.7M / 75.5M | 538.7 [492, 585] | as C2a | 44.9 | 53 | 1.25 | CPU stages |
+| C3 ping-pong 2 groups x 2 loops | 18.1M / 100.7M / 0 | 526.9 [488, 566] | 6.82 (single core buffer) | 9.6 | 53 | 7.11 | RSP GEMV; 66 ms exposed PI wait |
+| C4 FFN 1344 | 12.9M / 100.7M / 0 | 521.9 [484, 560] | 7.29 | 6.8 | 53 | 0 | RSP GEMV |
+| C5 L258 (6 loops), table in SDRAM | 11.4M / 100.7M / 0 | 644.7 [598, 691] | 6.78 | 59.5 (over) | 0 | 0.0005 | RSP GEMV |
+| L257 as trained (FFN 2048) | 16.1M / 100.7M / 0 | 661.3 [611, 712] | 9.32 (does not fit) | 62.0 | 0 | 0.0005 | RDRAM |
+
+C2 RDRAM: holding the next token's experts as a second full set exceeds the limit by 0.16 MB; reusing each layer's slot after its last
+use in the final loop (prefetch window ~100 ms vs ~28 ms per 0.42 MB expert) fits. A combined design (C1 table on SD + C2 experts in
+SDRAM + C3 streamed cores) would share the PI bus: ~8.4 MB/token, i.e. PI-bound near ~570 ms (SIM arithmetic, not run).
 
 ### Questions (total cap 2,500 words)
 
