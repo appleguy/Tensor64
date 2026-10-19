@@ -2,6 +2,22 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## OWNER ASKS (O-052: read at restart and before ending a turn; owner words -> where recorded -> status)
+- "Tensor64 = primary AI-job bid; top lane, rigor and evidence first; Lead on Opus high" (10-19 via z-agent Lead) -> memory
+  user-tensor64-career-bid, cursor 03:35 -> STANDING.
+- Delegate bounded work to Codex gpt-6-luna; Claude quota is the constraint (10-19) -> CLAUDE.md -> STANDING.
+- Selector 09:35 KEEP L258 (6 trained loops) -> ledger 09:35 -> RUNNING on 3090, ETA ~19:30, then direct evals + grade.
+- 10:00 "NVM is never a blocker; copies always run" (except measured profiles; keep physical17 clean) -> memory
+  feedback-nvm-never-a-blocker -> G2 copy DONE (verified 284/284).
+- 10:05 G2 build moves to WRX80; Qwen3.8-Flash-Next label pilot CPU-only now; free GPUs go to Qwen labeling, IF arms outrank it
+  -> ledger dded265, cursor 10:05 -> pilot RUNNING (t64-data); cuda:1 to Qwen AFTER wave31 evals (PENDING, tell wrx80-lead).
+- GLM Full r3 stays on f7b690a; next GLM Full run = brief be3e1df alongside tape (owner go) -> ledger 09:15/13:30 -> DONE, graded.
+- 12:10 checkout selectors: n64-research, t64-ml-research, Tensor64-Private/catalog stay local (allowlist); tmp-t64 quarantined,
+  owner deletes after review -> z-agent 9a32fe4 -> DONE (owner review of recovery/tmp-t64-20261019 PENDING, owner's).
+- 13:20 research topics picked: IF-lever GLM shadow + dedup card -> ledger 13:25/13:30 -> DONE.
+- Selector 13:46:57 "Authorize Mac CPU smoke (Recommended)" for luna-dpo -> receipt 7ecf5ab (miner + 2 trainer smokes on CPU)
+  -> DONE.
+
 ## HANDOFF 2026-10-19 14:00 PDT (O-046 self-clear at ~252k; read this first; Lead on OPUS HIGH, owner)
 Read the 09:20 block below + its UPDATEs only for detail; this block is the live state. Ledger entries 09:25-13:58 hold all grades.
 Messaging: herdr prompts are REJECTED while a pane is blocked; then use SendMessage (names from ListAgents, e.g. "Tensor64 data lead
