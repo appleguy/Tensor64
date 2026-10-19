@@ -48,6 +48,9 @@ Owner question log: 2026-10-18_owner_questions_and_org_plan_v1.md. Owner page: C
 (https://claude.ai/code/artifact/4ecf5e5d-aea9-438a-aa63-bb687d5a196d) - update at milestones (O-045).
 DOC BOOKMARK (z-agent-doc-delta): Tensor64 Progress rev 23, last comment seq none (0 comments), 2026-10-18 18:10. At each
 milestone/restart: query afterSeq + read sinceRev, log one line, then update this bookmark. via:frame = owner; via:mcp = a session.
+OWNER RULES 2026-10-18 ~19:35-20:00 (via z-agent Lead): progress doc ONLY when the owner asks (O-045 amended); no new hidden-dir
+state (O-050); Opus share target 80% -> delegate to Sonnet/Luna, one background wait per batch, long waits via a Sonnet
+subagent. Offered Luna: ifc2 verify+corpus build, scorecard rescoring, Data Lead shard steps.
 DELEGATE (owner offer 2026-10-18 19:25): agy Gemini 3.8 Flash High for bounded mechanical work (searches, digests,
 inventories, spec edits); Herdr only: agy tab create --workspace wD -> agent start --kind agy -- --remote-control
 --dangerously-skip-permissions -> prompt with task file -> wait/read -> review -> tab close. Never tape/original data.
