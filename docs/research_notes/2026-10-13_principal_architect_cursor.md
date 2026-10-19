@@ -62,7 +62,11 @@ LIVE:
   v2 launcher (a0bd74d, ledger 16:34) RUNNING on cuda:1 since 16:33: arms RPOoff_L97n_a1_lr5e-6 (--sft-alpha 1.0, 1 epoch) and
   DPOoff_L97n_lr5e-6_s100 (max-steps 100); ~0.2 s/step; done ~18:30. Check runs\direct_RPOoff_L97n_a1_lr5e-6\progress.jsonl:
   chosen_log_probability must stay near -100 (collapse = falling below ~-200). Launch detached with Invoke-CimMethod
-  Win32_Process Create (survives ssh exit). Use the frozen E: tokenizer (WRX80 repo tokenizer.json bytes differ from the lock). Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
+  Win32_Process Create (survives ssh exit). Use the frozen E: tokenizer (WRX80 repo tokenizer.json bytes differ from the lock).
+  16:45: RPO stable through step 2590 (chosen logp -65..-98, rejected -130..-178). Grader ready: session scratchpad dpo2/grade.sh
+  <arms> (sequential scp, pooled lite+ext x5 bootstrap, MC600 paired, EOS/median); L97n pooled PS .172 [.141,.203], EOS .985,
+  median 50. Background job bwh4jxa71 waits for the 2nd "finished ok=" line, then grades both arms (if lost after a clear, rerun
+  grade.sh RPOoff_L97n_a1_lr5e-6 DPOoff_L97n_lr5e-6_s100). Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
   (evals\direct_L97n_ifc12_c96_e1_on_L231_ifeval_ext_v1_seed*). GRADE per ledger 15:56 rule: pooled lite+ext x5 PS vs L97n
   (ifeval_bootstrap_ci_v1.py --pool-ext; arms = lite gens (L97n: evals\longq_L97n_*ifeval_lite_v1*; DPO: evals\direct_<arm>_ifeval_lite_v1_seed*)
   + ext gens), MC600 paired (mc600_paired_v1.py; DPO: evals\direct_<arm>_factual_likelihood_v1), EOS>=.98/median<=80 pooled 5 seeds.
