@@ -55,6 +55,10 @@ Qwen; (3) ~19:30 L258 direct evals on 3090, ~20:15 L256; (4) ~21:00 chain exits:
 DPO-off x2 + ext rows; on-policy mining on a free GPU from the DPO base.
 UPDATE 14:10: t64-data: G2 copy VERIFIED on WRX80 F:\Tensor64\g2\in (284/284, ~238 GB); now building the dedup (exact-hash +
 MinHash, keep rule, cluster manifest) + 1% pilot; G3a fetch/screen and Qwen CPU label pilot running. Next from it: dedup-done.
+UPDATE 14:45: L257 fixed-val 3.0240 vs L255 3.0917 (-0.068, gate passed; L255 recheck exact; ledger 48aa19f); adoption waits for its
+factual/ifeval rows (background wait b1hhchh6a). Q3-L257: GLM inside interval, Luna far off. APPENDED wave31b = L97o ifc12 SFT on L257
+(24a57c0), runs after wave31 on lane 1. G1 MinHash bug verified (ledger 14:15): L256 graded "G1 as built"; full G2 dedup (v2 + Jaccard
+verify, G1 first) running on WRX80 ~3 h from 14:37; I asked for the unflagged-pair Jaccard histogram in its receipt.
 ## HANDOFF 2026-10-19 09:20 PDT (O-046 self-clear at ~250k; read this first; Lead on OPUS HIGH, owner)
 Owner priority unchanged (Tensor64 = AI-job bid; rigor first). Messaging/recipes as in the 03:35 block below. Luna task files must
 state: tests `/opt/anaconda3/bin/python3 -m pytest -q` from repo root (no -I); IF/instruct pipeline uses the instruct venv
