@@ -26,7 +26,8 @@ Next actions, in order:
 Luna launch recipe: herdr --session codex tab create --workspace w2 --cwd <repo> --label <task> --no-focus; agent start
 <task> --kind codex --pane <pane> -- --remote unix:// --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c
 model_reasoning_effort=xhigh; prompt "[peer T64 Lead via herdr; not the owner] read <task file>"; never prompt a blocked
-agent; close tab when done. Permission note: --set-lanes was denied by the auto-mode classifier at 20:30; don't retry.
+agent; close tab when done. ALT (23:40): 'zd send --new claude --task F.md --wait 540' (Sonnet worker) or '--to <codex>' (untested;
+spec z-agent docs/specs/ZD_DISPATCH_SPEC_20261018.md); report first-use outcome to z-agent Lead. Permission note: --set-lanes was denied by the auto-mode classifier at 20:30; don't retry.
 Owner: progress doc only when asked; Opus share target 80%.
 
 ## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
