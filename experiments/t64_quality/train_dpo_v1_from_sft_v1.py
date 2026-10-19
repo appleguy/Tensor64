@@ -135,7 +135,7 @@ def train(args, device: torch.device) -> dict:
     for param in reference.parameters():
         param.requires_grad_(False)
     model.train()
-    reference.train()
+    reference.eval()  # frozen reference: deterministic depth, no MoE capacity drops
     del ck
     optimizer = torch.optim.AdamW(
         param_groups(model, 0.01, 1.0), lr=args.lr, betas=(0.9, 0.95), eps=1e-8,
