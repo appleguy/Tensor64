@@ -2,6 +2,32 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## HANDOFF 2026-10-19 14:00 PDT (O-046 self-clear at ~252k; read this first; Lead on OPUS HIGH, owner)
+Read the 09:20 block below + its UPDATEs only for detail; this block is the live state. Ledger entries 09:25-13:58 hold all grades.
+Messaging: herdr prompts are REJECTED while a pane is blocked; then use SendMessage (names from ListAgents, e.g. "Tensor64 data lead
+[105725]", "GLM-Mac Lead: Colibri GLM-5.3 Metal tuning [f60251]", "z-agent Lead: Herdr, Moshi, agents, usage"). For Luna work use
+`zd send --new codex --session codex --model gpt-6-luna --effort xhigh --from t64-lead --task FILE`, then ONE background
+`zd wait ID --timeout 14400`; if it returns input_required (Codex selector), read the pane, ask the owner, and answer with
+`herdr --session codex pane send-keys <pane> shift+left` / `down` / `enter` (owner's choice only).
+STATE 14:00 (machine clock):
+- WRX80: cuda:0 L256 (10B G1) ETA ~20:15; cuda:1 L257 (FFN 2048) ETA ~14:25, then queue runs its _factual/_ifeval; 3090 L258
+  (6 loops, owner kept it) started 09:23, ETA ~19:30, evals DIRECT afterwards. Grade L257/L258 vs L255 3.0917 (adopt if > 0.018
+  better) AND grade the pre-registered Q3s (ledger 13:30: GLM L257 -0.045 [-0.09,-0.01], L258 -0.018; Luna L257 -0.008, L258 -0.020).
+- OWNER: free GPUs go to Qwen3.8-Flash-Next labeling (WRX80 Lead has a GPU server profile ready). When L257's evals finish, unless
+  wave31/DPO needs cuda:1 right then, `--set-lanes ["0"]` and tell wrx80-lead to start Qwen on cuda:1. IF arms outrank labeling.
+- luna-ifc12 (codex w2:p1D) released 13:30 with the resp_v fix; uncommitted in the tree: 2026-10-19_sft_ifc12_dataset_receipt_v1.md +
+  queue_long_v2_append_wave31_ifc12_on_L255.json (it is still working; it reports by herdr to w1:p5 or read its pane). On receipt:
+  review, make sure wave31 has L97m (L255) AND L97n (L231), validate, append (no `fixture` key while the old chain runs), close tab.
+- DPO path LANDED (ledger 13:58): next = follow-ups (a)-(d) there, then append DPO-off (14,320 teacher pairs, 2 lrs) on the best
+  wave31 checkpoint, mine on-policy pairs on a GPU (10K prompts x k=8), DPO-on matched; grade lite+ext x5 with guards. Close tab w2:p1V.
+- Data: G2 copy NVM -> WRX80 F: after physical17 (owner: keep that profile clean; NVM is otherwise never a blocker). t64-data runs
+  dedup on WRX80 (in-house MinHash, G1 params + exact-hash pass + keep rule + FP check), then root/locked-eval/receipt; Qwen CPU
+  label pilot on WRX80. It messages me at copy-verified and dedup-done.
+- GLM-Mac: nothing queued from T64; it asks at launch. Candidates: research topics 2 (IF in WSD decay) / 5 (cross-tokenizer KD).
+- Done today: checkout cleanup (allowlist z-agent 9a32fe4, tmp-t64 quarantined), n64-toolchain moved to NVM (symlink).
+NEXT: (1) luna-ifc12 receipt -> wave31. (2) ~14:30 L257 grade + Q3 grading + cuda:1 to Qwen. (3) DPO follow-ups + DPO-off arms.
+(4) ~19:30 L258, ~20:15 L256 grades.
+
 ## HANDOFF 2026-10-19 09:20 PDT (O-046 self-clear at ~250k; read this first; Lead on OPUS HIGH, owner)
 Owner priority unchanged (Tensor64 = AI-job bid; rigor first). Messaging/recipes as in the 03:35 block below. Luna task files must
 state: tests `/opt/anaconda3/bin/python3 -m pytest -q` from repo root (no -I); IF/instruct pipeline uses the instruct venv
