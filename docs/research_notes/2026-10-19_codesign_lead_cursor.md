@@ -7,16 +7,16 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 ## GOAL BLOCK (from charter 2026-10-19 ~15:50; edited only by the z-agent/T64 Lead on priority change, lane completion or weekly review)
 - **Outcome:** answer the owner's capacity question with evidence: the largest, most capable N64-native model inside 1.0-1.5 tok/s
   (667-1000 ms/token), using CPU, RSP, RDRAM, PI, SC64 SDRAM (64 MiB) and SD (512 MB) as fully as is valuable.
-- **Finish line:** (1) W1 Pareto table params vs ms/token at 1.0 and 1.5 tok/s, 3-5 candidates picked for GPU proxy training;
-  (2) W2 each chosen family has a held-out physical residual <= 10%; (3) W4 GLM Full + Sol 6.1 xhigh + ONE scoped Cloud Fable 5
-  blind reviews merged and graded in the ledger; (4) architecture pick (target ~2026-10-21) lifting the W6 training gate;
-  (5) Q8 primary-source spot-check of W3a/W3b done.
+- **Evidence:** a Pareto table of params vs ms/token at 1.0 and 1.5 tok/s with the candidates picked for GPU proxy training; a held-out
+  physical residual <= 10% for each chosen family; the blind reviews (GLM Full, Sol 6.1 xhigh, ONE scoped Cloud Fable 5) merged and graded
+  in the ledger; a primary-source spot-check of the hardware assumptions; an architecture pick backed by these that lifts the training gate.
 - **Constraints:** label every number MEASURED-PHYS / SIM / ANALYTIC with a path; freeze predictions before physical runs; console via
   `z-agent-tensor64-hil` (HIL lock, strict verifier), ask owner (selector) for reset/AUX; Fable = one paid run only, record cost;
   not mine: queue/lanes, evals of running arms, IF/SFT/DPO, data (T64 Lead / Data Lead).
 - **Model/budget:** Opus xhigh for me; bounded coding/research to Codex gpt-6-luna xhigh via `zd send --new codex`; one background
   `zd wait` per batch; review every diff. Self-clear at ~250-300k context.
-- **Review trigger:** architecture pick landed, owner priority change, or weekly review 2026-10-26.
+- **Review trigger:** architecture pick landed, owner priority change, or the weekly fleet review.
+- **Framing (owner 2026-10-19):** outcome and proof, not wall-clock dates or named milestones (the ~2026-10-21 target date was dropped); reworded by the z-agent Lead 17:0x PDT, same outcome.
 
 ## OWNER ASKS (O-052; every owner input -> where recorded -> status)
 | When | Owner words (verbatim or exact pointer) | Recorded in | Status |

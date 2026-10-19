@@ -1,11 +1,12 @@
 # Data Lead cursor (Pacific time)
 
-## GOAL BLOCK (owner-approved 2026-10-19 11:30 PDT; edited only by the z-agent Lead on priority change, lane completion or weekly review; read at restart)
-- **Outcome:** A much larger clean English pretraining corpus for Tensor64 (owner: "top priority").
-- **Finish line:** G1 (at least 5B unique tokens) received; G2 50B unique tokens built on WRX80 (`F:\Tensor64\g2\out`) with a receipt listing sources, licences, filter counts, token counts, SHA manifests and locked-eval disjointness; superset target 150B.
+## GOAL BLOCK (owner-approved 2026-10-19 11:30 PDT, outcome-led wording 17:0x; edited only by the z-agent Lead on priority change, lane completion or weekly review; read at restart)
+- **Outcome:** A much larger clean English pretraining corpus for Tensor64 (owner: "top priority"). Current scale reference: 50B unique tokens (owner selection); a 150B superset is a reported opportunity, not a required phase.
+- **Evidence:** each delivered corpus has a receipt listing sources, licences, filter counts, token counts, SHA manifests and locked-eval disjointness, and sits where training reads it (WRX80 `F:\Tensor64\g2\out`).
 - **Constraints:** English only, no code, math, non-English, persona or refusal text; per-doc provenance recorded, no licence gating (owner); never stage `nintendo_power`; Mac work runs only inside the Mac Host Lead's windows (batch cap, RSS at or below 8 GB while GLM Full runs); WRX80 copies at or below 200 MB/s, BelowNormal, never `T:`; wait out a measured tape profile.
 - **Model/budget:** Sonnet high (owner left it there when T64 went back to Opus). Spec-driven scripts via Sonnet subagents with Opus review; Qwen labeling is CPU-only on WRX80 now.
-- **Review trigger:** priority change, G2 receipt delivered or blocked, or weekly review 2026-10-26.
+- **Review trigger:** priority change, a corpus receipt delivered or blocked, or the weekly fleet review.
+- **Framing (owner 2026-10-19):** outcome and proof, not wall-clock dates or named milestones; reworded by the z-agent Lead 2026-10-19 17:0x PDT, same outcome.
 - **Status:** 10:14 PDT: G2 fetch and screening done (236 GB); NVM-to-WRX80 copy waits for "tape done" (~12:30 PM PDT); G3a screening running on WRX80.
 
 - 2026-10-18 11:10 PDT: survey v1 committed (3c1b5cb). Next: stage unused rows from local shards (FW 812k docs, DCLM 776k, Cosmo 376k) into a new normalize->screen pipeline under /Volumes/NVM/Tensor64-Private/working/t64-corpus/g1_20261018/, DCLM edu_int_score>=3 only; then download further shards (pinned revs in acquire_quality_sources_v3.py).
