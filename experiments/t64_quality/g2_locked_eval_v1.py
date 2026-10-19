@@ -16,7 +16,7 @@ from experiments.t64_quality.audit_compiled_english_facts_eval_leakage_v1 import
 def key3(a, b, c): return (a.astype(np.uint64) << np.uint64(26)) | (b.astype(np.uint64) << np.uint64(13)) | c.astype(np.uint64)
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("root", type=Path); ap.add_argument("tokenizer", type=Path); ap.add_argument("--family", default="general"); ap.add_argument("--chunk", type=int, default=1 << 26)
+    ap = argparse.ArgumentParser(); ap.add_argument("root", type=Path); ap.add_argument("tokenizer", type=Path); ap.add_argument("--family", default="general"); ap.add_argument("--chunk", type=int, default=1 << 22)
     a = ap.parse_args(); fam = a.family; root = a.root
     man = json.loads((root / "build_manifest.json").read_text())
     if man.get("schema") != "t64-document-superset-root-v1": sys.exit("not a superset root")
@@ -27,13 +27,13 @@ def main():
     k3 = np.unique(np.array([key3(n[:1], n[1:2], n[2:3])[0] for n in needles], dtype=np.uint64))
     bytok = {}
     for n in needles: bytok.setdefault(int(key3(n[:1], n[1:2], n[2:3])[0]), []).append(n)
-    toks = np.memmap(root / f"{fam}.bin", dtype="<u2", mode="r")
+    binf = root / f"{fam}.bin"; ntok = binf.stat().st_size // 2  # plain reads, not mmap: keeps RSS flat
     S = np.load(root / f"{fam}.doc_spans.start.npy", mmap_mode="r"); L = np.load(root / f"{fam}.doc_spans.length.npy", mmap_mode="r")
     M = np.load(root / f"{fam}.doc_spans.metadata.npy", mmap_mode="r+")
-    n = len(toks); hits = set(); t0 = time.time(); occ = 0; cross = 0
+    n = ntok; hits = set(); t0 = time.time(); occ = 0; cross = 0
     for lo in range(0, n - 2, a.chunk):
         hi = min(n, lo + a.chunk + 600)  # overlap so a needle starting in-chunk can be verified
-        x = np.asarray(toks[lo:hi]).astype(np.int64); m = len(x) - 2
+        with binf.open("rb") as fh: x = np.fromfile(fh, dtype="<u2", count=hi - lo, offset=lo * 2).astype(np.int64); m = len(x) - 2
         if m <= 0: break
         k = key3(x[:m], x[1:m + 1], x[2:m + 2]); cand = np.nonzero(np.isin(k, k3))[0]
         cand = cand[cand < min(a.chunk, n - lo)]
