@@ -47,6 +47,7 @@ from experiments.t64_quality.v2_training_adapter import (V2TrainerSamplerAdapter
                                                          verify_superset_root, sha256, resolve_extra_roots)
 from experiments.t64_quality.lr_schedule import lr_at
 from experiments.t64_quality.training_mix import apply_fact_exposure_multiplier
+from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import FIXTURE_SHA as LOCKED_EVAL_FIXTURE_SHA256
 
 SOURCES = {
     "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
@@ -311,6 +312,19 @@ def validate_general_view_options(args) -> None:
         raise ValueError("--policy-exclusion-list cannot be combined with --general-root; G1 is policy-screened at build")
 
 
+def sampler_exclusions_for_general_root(exclusions, general_root):
+    """Use G1's own locked-eval bit for general; preserve V2 SHA bans elsewhere."""
+    if general_root is None:
+        return exclusions
+    return {
+        split: {
+            family: (set() if family == "general" else set(document_shas))
+            for family, document_shas in families.items()
+        }
+        for split, families in exclusions.items()
+    }
+
+
 def checkpoint_due(step: int, total_steps: int, every: int, extra_steps=()) -> bool:
     return step % every == 0 or step == total_steps or step in extra_steps
 
@@ -505,13 +519,17 @@ def main() -> None:
     general_view_train_sha = None
     general_view_val_sha = None
     general_view_train_tokens = None
+    general_root_locked_eval_fixture_sha = None
     if args.extra_corpus_root and args.v2_corpus_root is None:
         ap.error("--extra-corpus-root requires --v2-corpus-root")
     if args.v2_corpus_root is not None:
         extra = resolve_extra_roots(args.extra_corpus_root, tokenizer_path / "tokenizer.json")
         if args.general_root is not None:
             try:
-                general_root_manifest_sha = verify_superset_root(args.general_root, tokenizer_path / "tokenizer.json")
+                general_root_manifest_sha = verify_superset_root(
+                    args.general_root, tokenizer_path / "tokenizer.json",
+                    expected_locked_eval_fixture_sha256=LOCKED_EVAL_FIXTURE_SHA256)
+                general_root_locked_eval_fixture_sha = LOCKED_EVAL_FIXTURE_SHA256
                 general_view_train_sha = sha256(args.general_view_train)
                 general_view_val_sha = sha256(args.general_view_val)
                 train_receipt = args.general_view_train.with_name(
@@ -529,6 +547,7 @@ def main() -> None:
             ap.error("--family-max-exposure names a family not in --mix")
         receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
         exclusions, pinned_manifest = load_locked_eval_exclusions(args.locked_eval_audit_root, args.locked_eval_arm)
+        exclusions = sampler_exclusions_for_general_root(exclusions, args.general_root)
         if sha256(args.v2_corpus_root / "build_manifest.json") != pinned_manifest:
             ap.error("v2 corpus manifest does not match the arm pinned by the locked-eval audit")
         if args.policy_exclusion_list is not None:
@@ -685,6 +704,7 @@ def main() -> None:
         run_meta["fact_exposure"] = fact_exposure_profile
     if general_root_manifest_sha is not None:
         run_meta["general_root_manifest_sha256"] = general_root_manifest_sha
+        run_meta["general_root_locked_eval_fixture_sha256"] = general_root_locked_eval_fixture_sha
         run_meta["general_view_train_index_sha256"] = general_view_train_sha
         run_meta["general_view_val_index_sha256"] = general_view_val_sha
     if is_distributed:

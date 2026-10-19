@@ -179,6 +179,10 @@ def filter_live_sampler(sampler, root: Path, split: str,
                 split_sha = {bytes(sha_rows[int(row)]).hex() for row in split_hit_ordinals}
                 all_sha = {bytes(sha_rows[int(row)]).hex() for row in hit_ordinals}
                 exclusion_sha = hashlib.sha256("\n".join(sorted(all_sha)).encode("utf-8")).hexdigest()
+                # When trainer.py supplies a G1 general view, it explicitly clears
+                # the V2 general SHA set: those SHAs name different documents.
+                # The trainer verifies the G1 fixture SHA and this root's own
+                # manifest bit/exclusion set certifies the G1 view instead.
                 if (wanted and split_sha != wanted) or exclusion_sha != locked.get("exclusion_set_sha256"):
                     raise RuntimeError("G2 locked-eval hits disagree with the pinned SHA exclusions")
             ordinals = view_index.ordinals
@@ -267,8 +271,9 @@ def build_eval_disjoint_sampler(root: Path, split: str, seq_len: int,
                                 view_indices: dict[str, Path] | None = None):
     """Build the existing document-aware sampler, then enforce pinned skips.
 
-    Families in `family_roots` (separate extra corpora, e.g. knowledge_v1) are screened against the locked
-    prompts at build time and carry no pinned exclusion list; the main-root families stay fail-closed."""
+    Extra family roots can lack a family entry in the V2 audit. Use an empty
+    exclusion set only for those absent families; preserve every audit group
+    that is present, including groups for families with separate roots."""
     from experiments.t64_quality.document_masked_sampler_v2 import DocumentMaskedSamplerV2
     sampler = DocumentMaskedSamplerV2(
         root, split, seq_len, mix,
@@ -276,7 +281,11 @@ def build_eval_disjoint_sampler(root: Path, split: str, seq_len: int,
         **({"family_roots": family_roots} if family_roots else {}),
         **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}),
         **({"view_indices": view_indices} if view_indices else {}))  # kwarg only when used: stays compatible with already-loaded older sampler modules
-    groups = {fam: (set() if fam in (family_roots or {}) else exclusions[split][fam]) for fam in sampler.names}
+    audit_groups = exclusions.get(split, {})
+    missing = {fam for fam in sampler.names if fam not in audit_groups and fam not in (family_roots or {})}
+    if missing:
+        raise RuntimeError("Pinned locked-eval audit lacks enabled family groups: " + ", ".join(sorted(missing)))
+    groups = {fam: set(audit_groups.get(fam, set())) for fam in sampler.names}
     stats = filter_live_sampler(sampler, root, split, groups)
     return sampler, stats
 

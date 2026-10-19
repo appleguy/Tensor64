@@ -37,7 +37,8 @@ def verify_compiled_v2(root:Path,tokenizer_json:Path)->str:
    raise ValueError("v2 corpus corrupt: "+name)
  return sha256(p)
 
-def verify_superset_root(root:Path,tokenizer_json:Path)->str:
+def verify_superset_root(root:Path,tokenizer_json:Path,
+                        expected_locked_eval_fixture_sha256:str|None=None)->str:
  """Fail closed on an immutable, pretrain-only document superset root."""
  root=Path(root)
  if root.is_symlink() or not root.is_dir():raise ValueError("invalid superset corpus root")
@@ -48,6 +49,11 @@ def verify_superset_root(root:Path,tokenizer_json:Path)->str:
  if not isinstance(m,dict) or m.get("schema")!="t64-document-superset-root-v1":
   raise ValueError("bad superset root schema")
  if m.get("pretrain_only") is not True:raise ValueError("superset root is not certified pretrain_only")
+ if expected_locked_eval_fixture_sha256 is not None:
+  locked=m.get("locked_eval")
+  if (not isinstance(locked,dict) or
+      locked.get("eval_fixture_sha256")!=expected_locked_eval_fixture_sha256):
+   raise ValueError("superset root locked-eval fixture SHA mismatch")
  tokenizer=m.get("tokenizer")
  if not isinstance(tokenizer,dict) or tokenizer.get("sha256")!=sha256(tokenizer_json):
   raise ValueError("superset root tokenizer SHA mismatch")

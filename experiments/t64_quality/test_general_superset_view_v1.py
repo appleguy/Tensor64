@@ -9,7 +9,10 @@ import numpy as np
 import torch
 
 from experiments.t64_quality.document_corpus_view_v1 import METADATA_DTYPE
-from experiments.t64_quality.train_t64cs import checkpoint_due, validate_general_view_options
+from experiments.t64_quality.train_t64cs import (
+    LOCKED_EVAL_FIXTURE_SHA256, checkpoint_due, sampler_exclusions_for_general_root,
+    validate_general_view_options,
+)
 from experiments.t64_quality.v2_training_adapter import V2TrainerSamplerAdapter, sha256, verify_superset_root
 
 
@@ -63,6 +66,7 @@ def _write_view_root(root: Path, tokenizer_json: Path):
         "files": files,
         "locked_eval": {
             "schema": "t64-locked-eval-scan-v1",
+            "eval_fixture_sha256": LOCKED_EVAL_FIXTURE_SHA256,
             "hits_file": "locked_eval_hits.json",
             "split_hit_counts": {"train": 1, "val": 1},
             "total_hit_count": 2,
@@ -118,10 +122,16 @@ class GeneralSupersetViewTests(unittest.TestCase):
             excluded = {split: _write_masked_family(v2, split, "reasoning") for split in ("train", "val")}
             superset = td / "g1_root_20261018"
             views = _write_view_root(superset, tokenizer)
-            exclusions = {
-                "train": {"general": set(), "reasoning": {excluded["train"]}},
-                "val": {"general": set(), "reasoning": {excluded["val"]}},
+            audit_exclusions = {
+                "train": {"general": {"v2-general-doc-sha"}, "reasoning": {excluded["train"]}},
+                "val": {"general": {"v2-general-val-doc-sha"}, "reasoning": {excluded["val"]}},
             }
+            exclusions = sampler_exclusions_for_general_root(audit_exclusions, superset)
+            self.assertEqual(exclusions["train"]["general"], set())
+            self.assertEqual(exclusions["val"]["general"], set())
+            self.assertEqual(exclusions["train"]["reasoning"], {excluded["train"]})
+            self.assertEqual(exclusions["val"]["reasoning"], {excluded["val"]})
+            self.assertEqual(audit_exclusions["train"]["general"], {"v2-general-doc-sha"})
             adapter = V2TrainerSamplerAdapter(
                 v2, 8, {"general": 0.5, "reasoning": 0.5}, 0, 128, 7,
                 exclusions=exclusions,
@@ -144,6 +154,32 @@ class GeneralSupersetViewTests(unittest.TestCase):
             list(adapter.val_batches("reasoning", 4, 4, torch.device("cpu")))
             self.assertEqual(adapter.exclusion_stats["val"]["general"]["documents_excluded"], 1)
             self.assertEqual(adapter.exclusion_stats["val"]["reasoning"]["documents_excluded"], 1)
+
+    def test_general_view_requires_v2_audit_fixture_sha(self):
+        with tempfile.TemporaryDirectory() as temp:
+            td = Path(temp)
+            tokenizer = Path(__file__).with_name("tokenizer.json")
+            superset = td / "g1_root_20261018"
+            _write_view_root(superset, tokenizer)
+            self.assertEqual(verify_superset_root(
+                superset, tokenizer, expected_locked_eval_fixture_sha256=LOCKED_EVAL_FIXTURE_SHA256),
+                _sha(superset / "build_manifest.json"))
+
+            manifest_path = superset / "build_manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["locked_eval"]["eval_fixture_sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "fixture SHA mismatch"):
+                verify_superset_root(
+                    superset, tokenizer,
+                    expected_locked_eval_fixture_sha256=LOCKED_EVAL_FIXTURE_SHA256)
+
+    def test_general_v2_sha_exclusions_are_unchanged_without_general_root(self):
+        exclusions = {"train": {"general": {"v2-general-doc-sha"}, "facts": {"fact-sha"}}}
+        self.assertIs(sampler_exclusions_for_general_root(exclusions, None), exclusions)
+        configured = sampler_exclusions_for_general_root(exclusions, Path("g1"))
+        self.assertEqual(configured["train"]["general"], set())
+        self.assertEqual(configured["train"]["facts"], {"fact-sha"})
 
     def test_general_view_options_are_all_or_none_and_reject_policy_list(self):
         from types import SimpleNamespace
