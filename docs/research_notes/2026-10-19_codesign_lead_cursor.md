@@ -48,6 +48,12 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
   predictions; (4) record cost of Fable run.
 - Facts for W1 picks: L257 FFN 2048 live candidate (T64 Lead 16:10: IF +.025 at equal MC600, EOS guard miss SFT-side; not adopted
   as base). Trainer T64CSConfig expresses MoE/route sources/ping-pong cores/engram_v2/head_rank; not PLE, INT2 QAT, per-loop LoRA.
+- MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
+  L150 Engram fullhead 4 loops 78.5M 3.1695 | L110 Engram 79.6M 3.2858 | L130 MoE 16x top-1 current-route (expert 320 + shared 1024,
+  4 loops, 35.7M) 3.4215 | L120 MoE prev-token route 3.4338 | L100 dense 12.0M 8 loops 3.4598 | L140 dense randdepth 3.4944. MC600
+  acc_norm: L150 .277, L130 .257, L120 .248 (chance ~.245). => MoE > dense by .03-.04 (not compute-matched); Engram > MoE by .14-.26;
+  prev-token (prefetchable) routing costs only ~.012 vs at-layer routing. Family (c) live only as MoE ON TOP OF Engram (needs proxy).
+  Caveat: L120/L130 reasoning-slice NLL identical 3.1724 (check before use). Raw T:\z-scratch\t64q1\direct\moe_L120_L130_score\*.json.
 - GLM Full slot TENTATIVE 19:30-23:00 PDT via GLM-Mac Lead (ask only them). Sol = Codex `gpt-6.1-sol` xhigh. Fable = ONE paid run.
 - Analytic notes: streamed FFN ~18.4 ns/MAC vs 8.3 GEMV-only; CPU stages 169 ms/token are the Amdahl limit for kernel speedups and
   for batch-k speculative verify; prefetchable routing; SDRAM Engram-vs-experts split.
