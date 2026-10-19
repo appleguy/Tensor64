@@ -102,3 +102,15 @@ Facts for picks (kept):
 - 16:3x PDT owner decision relayed by T64 Lead: add GLM Flash as 4th blind W4 reviewer (byte-identical brief); graded comparison -> z-agent Lead (model_fit.json).
 - 16:4x PDT GLM-Mac Lead: Mac can run Flash only after Full and beside Tape 5 (~1.1 tok/s, may overrun); chose Flash on 3090 -> asked WRX80 Lead. GLM leads may merge into one Opus-high lead (then send requests there).
 - 16:34 W1 v2 done; 16:2x ROM 2 built; ROM 1a + spec-decode blocked (see HANDOFF). 16:5x L257 correction sent + ledger 493e5f9. 16:55 handoff written for O-046 self-clear.
+- 16:36 PDT (machine clock; earlier "16:5x" labels in this cursor ran ~20 min fast) restart after O-046 self-clear. Reviewed W1 v2 code e1c174b:
+  (1) MoE expert compute charged at pure MAC rate; measured stream bank costs ~2.18x pure MAC -> MoE rows ~90 ms optimistic;
+  (2) prefetched held experts need 2x RDRAM (or a 3-slot reuse schedule); (3) LoRA/PLE also pure-MAC (lower bounds); (4) negative
+  per-transfer setup fit (-0.146 ms). (5) Missing family: Engram on SD (8 random reads/token = +6.5-7.6 ms MEASURED-PHYS,
+  2026-10-17_sd_measured_v1.md; SD reads serialize with PI DMA) -> W0/Q4 "SD not viable per-token" is too pessimistic at H=8.
+- 16:41 dispatched Luna 7c39 (W1 v2.1: fixes + families A-E, task v3 8e30271 + addendum) and ca61 (ROM 1a v2: toolchain read-only
+  at ~/.local/share/n64-toolchain like ROM 2, + signed INT2 case). Spec-decode a15a CLOSED (break-even only at acceptance >= 0.9;
+  not worth the L255 checkpoint copy now). ROM 2 reviewed (Ares smoke incomplete; two z64 files, receipt hash = build/ one);
+  runner scripts/run_probe_rom2_physical.py 676025a; physical run started 16:42 under sc64_session (900 s limit).
+- 16:47 W5 draft e2c1429: `experiments/t64_quality/w5_codesign_proxy_ladder_v1.json` (X0 ctrl, X1/X2 Engram 4x/12x SD, X3/X4 MoE
+  8/32 x512 compute-matched prev_token, X5 ping-pong 2x2, X6 FFN 1344; 50M+200M), predictions frozen in
+  `2026-10-19_w5_codesign_proxy_specs_v1.md`. SIM fit column waits for 7c39. W4 brief fixed facts + C1-C5 inserted (Pareto placeholder).
