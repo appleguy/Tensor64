@@ -56,6 +56,11 @@ UPDATE 12:10: checkout cleanup (z-agent Lead ask; owner selectors): n64-research
 Tensor64-Private/catalog stay LOCAL, no origin, allowlisted (z-agent 9a32fe4, review 2027-01-19). /Volumes/NVM/tmp-t64 (Oct 2 native_*
 logs, 17 files) quarantined to /Volumes/NVM/AI Agent Runtime/recovery/tmp-t64-20261019 (owner deletes after review).
 n64-toolchain now lives at /Volumes/NVM/AI Agent Runtime/tools/n64-toolchain (symlink at ~/.local/share/n64-toolchain; O-050).
+UPDATE 13:20: owner picked 2 research topics (z-agent Lead, Codex Luna; z-agent research-shadow dir
+/Volumes/NVM/AI Agent Runtime/state/z-agent/research-shadow/): (1) t64-if-lever-20261019/luna.md = blind shadow of GLM Full on brief
+be3e1df. When GLM's answer lands: MERGE both, grade each per question in the ledger (points only one found, wrong claims, which I act
+on); z-agent Lead copies the grade to its model-fit ledger. Grade both Q3s vs L257/L258 later. (2) t64-dedup-20261019/luna.md =
+dedup research card (primary only): on arrival review and forward to t64-data before its WRX80 dedup starts (~12:30-13:00 copy).
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
