@@ -16,7 +16,7 @@ Lead). 23:29 UPDATE: the Defender exclusion did NOT help (E: 5.6 vs F: 2.0 GB/s;
 maybe SLC folding after the 637 GB write). Training impact is small: 187k tok/s x 2 B is ~0.4 MB/s of token reads per 4090 (a few
 hundred random 2 KB reads/s), far below F: limits. Still check the first F:-backed run's tok/s against the E: baseline.
 OWNER 22:40 approved relaunching this session with --dangerously-skip-permissions (z-agent Lead request); replied READY.
-UPDATE 02:25 10-19: relaunching this pane on Sonnet high (owner via z-agent Lead ~03:10 note: quota; Opus only when the owner asks;
+UPDATE: back on Opus high (owner 2026-10-19). Earlier 02:25 10-19: relaunched this pane on Sonnet high (owner via z-agent Lead ~03:10 note: quota; Opus only when the owner asks;
 delegate bounded work to Codex gpt-6-luna high/xhigh as much as possible). No background tasks. Repo gate fixed 02:2x (archive
 branches -> tags; check_upstream_main_only.sh exits 0). GLM Full on the Mac NOT yet launched (waits for the Mac Host Lead's memory OK).
 ROUTING (soft, softened ~03:15: owner has a Claude Full Reset credit, Max refills in ~1-2 days, so use the best-fit tool, Claude is fine; was: Max 31% weekly): bounded work -> Codex gpt-6-luna high/xhigh first, else agy
