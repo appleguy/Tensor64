@@ -59,6 +59,10 @@ UPDATE 14:45: L257 fixed-val 3.0240 vs L255 3.0917 (-0.068, gate passed; L255 re
 factual/ifeval rows (background wait b1hhchh6a). Q3-L257: GLM inside interval, Luna far off. APPENDED wave31b = L97o ifc12 SFT on L257
 (24a57c0), runs after wave31 on lane 1. G1 MinHash bug verified (ledger 14:15): L256 graded "G1 as built"; full G2 dedup (v2 + Jaccard
 verify, G1 first) running on WRX80 ~3 h from 14:37; I asked for the unflagged-pair Jaccard histogram in its receipt.
+UPDATE 14:50: L257 base grade = CONDITIONAL (ledger 14:46): MC600 acc_norm paired -0.030 [-0.060,+0.002], chat free-form NLL worse.
+Pre-registered rule: adopt iff L97o vs L97m passes (pooled lite PS not worse, post-SFT MC600 CI not all below 0, EOS/median guards).
+Tool: experiments/t64_quality/mc600_paired_v1.py. Background wait by0cogoat = all L97m/n/o rows; then grade wave31/31b (pooled lite x5
+PS/IS with prompt-bootstrap CIs, MC600 paired vs bases), pick the DPO base, then tell wrx80-lead cuda:1 is free for Qwen.
 ## HANDOFF 2026-10-19 09:20 PDT (O-046 self-clear at ~250k; read this first; Lead on OPUS HIGH, owner)
 Owner priority unchanged (Tensor64 = AI-job bid; rigor first). Messaging/recipes as in the 03:35 block below. Luna task files must
 state: tests `/opt/anaconda3/bin/python3 -m pytest -q` from repo root (no -I); IF/instruct pipeline uses the instruct venv
