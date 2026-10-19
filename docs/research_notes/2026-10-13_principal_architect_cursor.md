@@ -28,6 +28,12 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   I'm concerned that we are missing upstream insights. Make a plan to address all of these questions systematically without forgetting
   any of them, including across your self-handoff and clear window."
   -> plan doc docs/research_notes/2026-10-19_capacity_maximization_plan_v1.md (Q1-Q9 tracker) -> IN PROGRESS.
+- OWNER SELECTORS 15:3x 10-19 (verbatim): (a) reviewers = "GLM Full + Sol 6.1 xhigh (Recommended), Add one scoped Cloud Fable 5
+  run" -> AUTHORIZED all three (Fable = one scoped paid run) -> plan W4 -> PENDING brief. (b) training gate: "I think it makes sense to
+  keep some training running, but most important of all, put the pedal to the metal for maximizing the size and quality of our
+  training data set. That work seems to have been moving much too slowly. How can you make that go as fast as possible?" -> NEW P0
+  data acceleration (plan W7) -> answer owner + act -> IN PROGRESS. (c) coordinator: "Describe to me what the capacity study is and
+  we will decide" -> describe in chat + selector -> PENDING owner decision.
 
 ## HANDOFF 2026-10-19 14:00 PDT (O-046 self-clear at ~252k; read this first; Lead on OPUS HIGH, owner)
 Read the 09:20 block below + its UPDATEs only for detail; this block is the live state. Ledger entries 09:25-13:58 hold all grades.
