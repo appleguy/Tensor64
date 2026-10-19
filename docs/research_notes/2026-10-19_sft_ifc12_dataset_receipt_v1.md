@@ -72,7 +72,7 @@ The local seven-file hash list is in `ifc12_logs/mac_sha256.txt`. Hashes:
 | `val_dialogue.bin` | `b35a2f669ffd0779668f68e8ed6df0f06bdc3c822438967463e0899c1a22f9da` |
 | `val_dialogue.doc_spans.jsonl` | `3fd62fb259089d8695e70e44e3e752977b4700aec29dbc846257f6cf82cb2835` |
 
-WRX80 destination: `T:\z-scratch\t64q1\data_sft_english_screened_ifc12_c96`. Lead update 2026-10-19 14:05 PDT: the T64 Lead copied the seven files (scp) and remote `Get-FileHash` matched all 7 hashes above. Wave31 was appended to the long-v2 queue at 14:06 (16 rows, old-chain-safe, no `fixture` key).
+WRX80 destination: `T:\z-scratch\t64q1\data_sft_english_screened_ifc12_c96`. Lead update 2026-10-19 13:57 PDT: the T64 Lead copied the seven files (scp) and remote `Get-FileHash` matched all 7 hashes above. Wave31 was appended to the long-v2 queue at 13:57 (16 rows, old-chain-safe, no `fixture` key).
 
 ## Wave31 specification
 
