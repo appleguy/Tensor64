@@ -6,7 +6,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 UPDATE 19:50: cuda:0 IDLE ~16:00-20:20 (queue bug: the 15:48 chain never merges jobs appended later; wave27 appended
 16:02 sits in the sidecar). L255 ~step 18,800/21,360, ends ~20:17; chain puts L255 evals on both lanes, exits ~20:45; next
 5-min tick admits L97i/L97j. Told WRX80 Lead (owner asked via it). Sonnet worker fixing: chain merges sidecar each refresh
-(+test); deploy only after this chain exits. NEXT: review the fix diff, deploy ff-only when no chain runs.
+(+test) DONE dd1ba62 (reviewed, 33 tests pass), deployed to WRX80 19:55 (running chain keeps old code; next chain
+uses the fix). NEXT: ~20:50 confirm L97i admitted on a lane.
 UPDATE 16:20: wave27 APPENDED (L97i e1 24 steps, L97j e2 47 steps on L231; corpus data_sft_english_screened_ifc1_c96, manifest
 63e365f0 verified on WRX80; receipt 2026-10-18_sft_ifc1_dataset_receipt_v1.md, 0a9927d): 16,017 constraint + 4,004 general rows,
 3.06M train tokens, answer median 53 / p90 80. L254 evals done; lane 0 now L252 s2028 -> L253 -> L97i/L97j. NEXT: when L255
