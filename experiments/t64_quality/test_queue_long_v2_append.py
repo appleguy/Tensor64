@@ -390,11 +390,16 @@ class Wave23SpecsAndEvalDiagnostics(unittest.TestCase):
             q.VARIANT_EVAL.update({
                 "L250d1_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "engram_mute": True},
                 "L250d2_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "head_fp16": True},
+                "L250s_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "seed": 1997},
             })
+            s1 = q.command({"id": "L250s_ifeval", "run": "L250s_ifeval", "kind": "eval"})
+            self.assertEqual(s1[s1.index("--seed") + 1], "1997")
+            self.assertTrue(str(q.eval_dir("L250s_ifeval")).endswith("_ifeval_lite_v1_seed1997_" + q.DATE))
             d1 = q.command({"id": "L250d1_ifeval", "run": "L250d1_ifeval", "kind": "eval"})
             d2 = q.command({"id": "L250d2_ifeval", "run": "L250d2_ifeval", "kind": "eval"})
             f1 = q.command({"id": "L250d1_factual", "run": "L250d1_factual", "kind": "eval"})
             f2 = q.command({"id": "L250d2_factual", "run": "L250d2_factual", "kind": "eval"})
+            self.assertEqual(d1[d1.index("--seed") + 1], "1996")
             self.assertIn("--engram-mute", d1); self.assertNotIn("--head-fp16", d1)
             self.assertIn("--head-fp16", d2); self.assertNotIn("--engram-mute", d2)
             self.assertIn("--engram-mute", f1); self.assertNotIn("--head-fp16", f1)

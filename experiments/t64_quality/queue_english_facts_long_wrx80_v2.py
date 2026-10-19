@@ -125,7 +125,8 @@ def eval_dir(jid: str) -> Path:
         spec = VARIANT_EVAL[jid]
         diag_suffix = eval_diagnostic_suffix(spec)
         if spec["decoding"] == "ifeval_lite":
-            return EVALS / f"longq_{spec['of']}_ifeval_lite_v1{diag_suffix}_{DATE}"
+            seed_suffix = "" if spec.get("seed", 1996) == 1996 else f"_seed{spec['seed']}"
+            return EVALS / f"longq_{spec['of']}_ifeval_lite_v1{diag_suffix}{seed_suffix}_{DATE}"
         return EVALS / f"longq_{spec['of']}_48x128_{spec['decoding']}{diag_suffix}_{DATE}"
     return EVALS / f"longq_{jid}_48x128_{DATE}"
 
@@ -330,12 +331,14 @@ def validate_append_entry(ent: dict, taken: set) -> None:
     if "eval_variant" in ent:  # extra eval of an appended/queued train job's final checkpoint with a decoding variant
         ev = ent["eval_variant"]
         if (not isinstance(ev, dict) or not {"of", "decoding"} <= set(ev)
-                or set(ev) - {"of", "decoding", "engram_mute", "head_fp16"} or not isinstance(ev["of"], str)
+                or set(ev) - {"of", "decoding", "engram_mute", "head_fp16", "seed"} or not isinstance(ev["of"], str)
                 or ev["decoding"] not in ("sampled", "ifeval_lite")):
             raise ValueError("eval_variant must be {of: str, decoding: 'sampled' | 'ifeval_lite'}")
         if (any(k in ev and not isinstance(ev[k], bool) for k in ("engram_mute", "head_fp16"))
                 or ev.get("engram_mute", False) and ev.get("head_fp16", False)):
             raise ValueError("eval_variant diagnostic flags must be bool and may change only one eval variable")
+        if "seed" in ev and (ev["decoding"] != "ifeval_lite" or type(ev["seed"]) is not int):
+            raise ValueError("eval_variant seed (int) applies only to decoding 'ifeval_lite'")
         if ev["of"] not in taken:
             raise ValueError("eval_variant target train job unknown: " + ev["of"])
         if set(ent) - {"id", "eval_variant", "description"}:
@@ -725,7 +728,8 @@ def command(row: dict) -> list:
         spec = VARIANT_EVAL[jid]
         cmd = [*base, str(REPO / "experiments/t64_quality/eval_ifeval_lite_v1.py"),
                "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
-               "--outdir", str(eval_dir(jid)), "--device", "cuda", "--max-new-tokens", "128", "--seed", "1996"]
+               "--outdir", str(eval_dir(jid)), "--device", "cuda", "--max-new-tokens", "128",
+               "--seed", str(spec.get("seed", 1996))]
         if spec.get("engram_mute"):
             cmd.append("--engram-mute")
         if spec.get("head_fp16"):

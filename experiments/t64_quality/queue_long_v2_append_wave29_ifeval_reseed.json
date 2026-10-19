@@ -1,0 +1,182 @@
+[
+ {
+  "id": "L97g_s2if_v2_c96_on_L231_ifeval_seed1997",
+  "eval_variant": {
+   "of": "L97g_s2if_v2_c96_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1997
+  },
+  "description": "IFEval-lite-120 reseed 1997 of L97g_s2if_v2_c96_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231_ifeval_seed1997",
+  "eval_variant": {
+   "of": "L97i_ifc1_c96_e1_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1997
+  },
+  "description": "IFEval-lite-120 reseed 1997 of L97i_ifc1_c96_e1_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231_ifeval_seed1997",
+  "eval_variant": {
+   "of": "L97j_ifc1_c96_e2_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1997
+  },
+  "description": "IFEval-lite-120 reseed 1997 of L97j_ifc1_c96_e2_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97k_ifc1_c96_e1_on_L255_ifeval_seed1997",
+  "eval_variant": {
+   "of": "L97k_ifc1_c96_e1_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 1997
+  },
+  "description": "IFEval-lite-120 reseed 1997 of L97k_ifc1_c96_e1_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97l_ifc1_c96_e2_on_L255_ifeval_seed1997",
+  "eval_variant": {
+   "of": "L97l_ifc1_c96_e2_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 1997
+  },
+  "description": "IFEval-lite-120 reseed 1997 of L97l_ifc1_c96_e2_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97g_s2if_v2_c96_on_L231_ifeval_seed1998",
+  "eval_variant": {
+   "of": "L97g_s2if_v2_c96_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1998
+  },
+  "description": "IFEval-lite-120 reseed 1998 of L97g_s2if_v2_c96_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231_ifeval_seed1998",
+  "eval_variant": {
+   "of": "L97i_ifc1_c96_e1_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1998
+  },
+  "description": "IFEval-lite-120 reseed 1998 of L97i_ifc1_c96_e1_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231_ifeval_seed1998",
+  "eval_variant": {
+   "of": "L97j_ifc1_c96_e2_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1998
+  },
+  "description": "IFEval-lite-120 reseed 1998 of L97j_ifc1_c96_e2_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97k_ifc1_c96_e1_on_L255_ifeval_seed1998",
+  "eval_variant": {
+   "of": "L97k_ifc1_c96_e1_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 1998
+  },
+  "description": "IFEval-lite-120 reseed 1998 of L97k_ifc1_c96_e1_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97l_ifc1_c96_e2_on_L255_ifeval_seed1998",
+  "eval_variant": {
+   "of": "L97l_ifc1_c96_e2_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 1998
+  },
+  "description": "IFEval-lite-120 reseed 1998 of L97l_ifc1_c96_e2_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97g_s2if_v2_c96_on_L231_ifeval_seed1999",
+  "eval_variant": {
+   "of": "L97g_s2if_v2_c96_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1999
+  },
+  "description": "IFEval-lite-120 reseed 1999 of L97g_s2if_v2_c96_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231_ifeval_seed1999",
+  "eval_variant": {
+   "of": "L97i_ifc1_c96_e1_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1999
+  },
+  "description": "IFEval-lite-120 reseed 1999 of L97i_ifc1_c96_e1_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231_ifeval_seed1999",
+  "eval_variant": {
+   "of": "L97j_ifc1_c96_e2_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 1999
+  },
+  "description": "IFEval-lite-120 reseed 1999 of L97j_ifc1_c96_e2_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97k_ifc1_c96_e1_on_L255_ifeval_seed1999",
+  "eval_variant": {
+   "of": "L97k_ifc1_c96_e1_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 1999
+  },
+  "description": "IFEval-lite-120 reseed 1999 of L97k_ifc1_c96_e1_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97l_ifc1_c96_e2_on_L255_ifeval_seed1999",
+  "eval_variant": {
+   "of": "L97l_ifc1_c96_e2_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 1999
+  },
+  "description": "IFEval-lite-120 reseed 1999 of L97l_ifc1_c96_e2_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97g_s2if_v2_c96_on_L231_ifeval_seed2000",
+  "eval_variant": {
+   "of": "L97g_s2if_v2_c96_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 2000
+  },
+  "description": "IFEval-lite-120 reseed 2000 of L97g_s2if_v2_c96_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97i_ifc1_c96_e1_on_L231_ifeval_seed2000",
+  "eval_variant": {
+   "of": "L97i_ifc1_c96_e1_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 2000
+  },
+  "description": "IFEval-lite-120 reseed 2000 of L97i_ifc1_c96_e1_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97j_ifc1_c96_e2_on_L231_ifeval_seed2000",
+  "eval_variant": {
+   "of": "L97j_ifc1_c96_e2_on_L231",
+   "decoding": "ifeval_lite",
+   "seed": 2000
+  },
+  "description": "IFEval-lite-120 reseed 2000 of L97j_ifc1_c96_e2_on_L231 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97k_ifc1_c96_e1_on_L255_ifeval_seed2000",
+  "eval_variant": {
+   "of": "L97k_ifc1_c96_e1_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 2000
+  },
+  "description": "IFEval-lite-120 reseed 2000 of L97k_ifc1_c96_e1_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ },
+ {
+  "id": "L97l_ifc1_c96_e2_on_L255_ifeval_seed2000",
+  "eval_variant": {
+   "of": "L97l_ifc1_c96_e2_on_L255",
+   "decoding": "ifeval_lite",
+   "seed": 2000
+  },
+  "description": "IFEval-lite-120 reseed 2000 of L97l_ifc1_c96_e2_on_L255 (wave29 noise study: 5 seeds x 120 prompts per arm, so the four ifc1 arms and the L97g baseline can be ranked; grading only, no gate)"
+ }
+]
