@@ -61,6 +61,13 @@ UPDATE 13:20: owner picked 2 research topics (z-agent Lead, Codex Luna; z-agent 
 be3e1df. When GLM's answer lands: MERGE both, grade each per question in the ledger (points only one found, wrong claims, which I act
 on); z-agent Lead copies the grade to its model-fit ledger. Grade both Q3s vs L257/L258 later. (2) t64-dedup-20261019/luna.md =
 dedup research card (primary only): on arrival review and forward to t64-data before its WRX80 dedup starts (~12:30-13:00 copy).
+UPDATE 13:32 (machine clock; my 13:40/13:55 ledger stamps fixed to 13:25/13:30): BOTH research items DONE. Dedup card graded +
+decisions sent to t64-data (keep in-house MinHash with G1 params, add exact-hash pass, deterministic keep rule, FP check on the pilot;
+suffix-array deferred). IF-lever MERGED + graded (ledger 13:30): DPO path adopted, runs after wave31 whatever its result.
+luna-ifc12 released 13:30 (GLM Full unloaded 13:07; resp_v fix; add L97n). NEW luna-dpo via zd: task 1f683c1, zd task_id
+20261019-133134-f3ad (pane w2:p1V); result = `zd wait 20261019-133134-f3ad` (no herdr receipt). On result: review diff/tests,
+read the pass@k table, deploy the queue `dpo` kind only while no chain is mid-run, then schedule on-policy mining on a free GPU
+(L257's cuda:1 is promised to Qwen labeling: split the time, or mine on the 3090 after L258) and append the matched DPO-off/DPO-on arms.
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
