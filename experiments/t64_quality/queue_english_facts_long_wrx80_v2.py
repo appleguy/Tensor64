@@ -82,6 +82,7 @@ EXTRA_QAT_BITS: dict = {}
 EXTRA_KEEP_CKPTS: dict = {}            # jid -> --keep-ckpts override (disk-heavy appended jobs)
 DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
 SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
+DPO_JOBS: dict = {}                    # appended DPO train job id -> pinned SFT base + pair run config
 IFEVAL_EXT_FIXTURE = REPO / "experiments/t64_quality/ifeval_en_ext_v1.jsonl"   # 197 held-out official prompts (077bf7a)
 IFEVAL_EXT_PROMPTS = 197
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
@@ -309,6 +310,9 @@ def register_appended(state: dict) -> None:
         if "sft" in ent:
             SFT_JOBS[jid] = ent["sft"]
             continue
+        if "dpo" in ent:
+            DPO_JOBS[jid] = ent["dpo"]
+            continue
         EXTRA_ARCH[jid] = ent["arch"]
         if "train" in ent:
             EXTRA_TRAIN[jid] = ent["train"]
@@ -380,6 +384,27 @@ def validate_append_entry(ent: dict, taken: set) -> None:
             raise ValueError("sft base train job unknown: " + sf["base"])
         if set(ent) - {"id", "sft", "description"}:
             raise ValueError("sft entries take only id, sft, description")
+        return
+    if "dpo" in ent:
+        dpo = ent["dpo"]
+        allowed = {"base", "pairs", "pairs_sha256", "beta", "lr", "epochs", "batch_size", "warmup"}
+        if (not isinstance(dpo, dict) or not {"base", "pairs", "pairs_sha256", "beta", "lr", "epochs"} <= set(dpo)
+                or set(dpo) - allowed or not isinstance(dpo["base"], str) or not dpo["base"]
+                or not isinstance(dpo["pairs"], str) or not dpo["pairs"]
+                or not isinstance(dpo["pairs_sha256"], str) or len(dpo["pairs_sha256"]) != 64
+                or any(c not in "0123456789abcdef" for c in dpo["pairs_sha256"])
+                or isinstance(dpo["beta"], bool) or not isinstance(dpo["beta"], (int, float)) or not math.isfinite(dpo["beta"]) or dpo["beta"] <= 0
+                or isinstance(dpo["lr"], bool) or not isinstance(dpo["lr"], (int, float)) or not math.isfinite(dpo["lr"]) or dpo["lr"] <= 0
+                or isinstance(dpo["epochs"], bool) or not isinstance(dpo["epochs"], (int, float)) or not math.isfinite(dpo["epochs"]) or not 0 < dpo["epochs"] <= 1
+                or ("batch_size" in dpo and (type(dpo["batch_size"]) is not int or dpo["batch_size"] < 1))
+                or ("warmup" in dpo and (type(dpo["warmup"]) is not int or dpo["warmup"] < 0))):
+            raise ValueError("dpo must pin base, pairs SHA, beta, lr, epochs in (0, 1], [batch_size], [warmup]")
+        if dpo["base"] not in taken:
+            raise ValueError("dpo base job unknown: " + dpo["base"])
+        if dpo["base"] not in SFT_JOBS:
+            raise ValueError("dpo base must be a registered SFT job: " + dpo["base"])
+        if set(ent) - {"id", "dpo", "description"}:
+            raise ValueError("dpo entries take only id, dpo, description")
         return
     if not isinstance(ent.get("arch"), dict):
         raise ValueError("arch must be an object")
@@ -560,8 +585,9 @@ def apply_skips(state: dict) -> bool:
             if r["state"] != "queued":
                 continue
             # an SFT row depends on its BASE job; its chain dependency (previous appended row) is only an ordering hint
-            deps = [SFT_JOBS[r["id"]]["base"]] if r["id"] in SFT_JOBS else r.get("dependencies", [])
-            dep_skipped = (r["kind"] == "eval" or r["id"] in SFT_JOBS) and \
+            deps = ([SFT_JOBS[r["id"]]["base"]] if r["id"] in SFT_JOBS else
+                    [DPO_JOBS[r["id"]]["base"]] if r["id"] in DPO_JOBS else r.get("dependencies", []))
+            dep_skipped = (r["kind"] == "eval" or r["id"] in SFT_JOBS or r["id"] in DPO_JOBS) and \
                 any(by_id[d]["state"] == "skipped" for d in deps if d in by_id)
             if r["id"] in ids or dep_skipped:
                 r["state"] = "skipped"
@@ -635,6 +661,24 @@ def sft_command(jid: str) -> list:
             "--ckpt-every", "500", "--keep-ckpts", "3", "--seed", "1996"]
 
 
+def dpo_command(jid: str) -> list:
+    spec = DPO_JOBS[jid]
+    base_dir = run_dir(spec["base"])
+    base_ck, base_rc = base_dir / "final.pt", base_dir / "receipt.json"
+    if not base_ck.is_file() or base_ck.is_symlink() or not base_rc.is_file():
+        raise RuntimeError("DPO SFT base final.pt/receipt.json missing: " + str(base_dir))
+    base_receipt = json.loads(base_rc.read_text(encoding="utf-8"))
+    want = base_receipt.get("checkpoint_sha256")
+    if not want or sha(base_ck) != want:
+        raise RuntimeError("DPO SFT base checkpoint SHA differs from receipt")
+    return [str(PYTHON), "-u", str(REPO / "experiments/t64_quality/train_dpo_v1_from_sft_v1.py"),
+            "--base-checkpoint", str(base_ck), "--base-sha256", want, "--base-receipt", str(base_rc),
+            "--pairs", spec["pairs"], "--pairs-sha256", spec["pairs_sha256"],
+            "--save-dir", str(run_dir(jid)), "--beta", str(spec["beta"]), "--lr", str(spec["lr"]),
+            "--epochs", str(spec["epochs"]), "--batch-size", str(spec.get("batch_size", 8)),
+            "--warmup", str(spec.get("warmup", 100)), "--device", "cuda"]
+
+
 def effective_order(state: dict, prio: list) -> list:
     """Job rows in scheduling order. Listed ids first (an eval row ranks with its training job, right after it);
     unlisted jobs keep their existing relative order after the listed ones. Empty priority = row order."""
@@ -670,6 +714,8 @@ def pick_next_for_lane(state: dict, path: Path, lane: str = None, assigned_ids: 
         deps = r["dependencies"] if (r["kind"] == "eval" or not prio) else []
         if r["id"] in SFT_JOBS and prio:
             deps = [SFT_JOBS[r["id"]]["base"]]
+        if r["id"] in DPO_JOBS and prio:
+            deps = [DPO_JOBS[r["id"]]["base"]]
         if any(d in assigned_ids for d in deps):
             continue
         dep = [by_id[d]["state"] for d in deps if d in by_id]
@@ -705,6 +751,8 @@ def command(row: dict) -> list:
     base = [str(PYTHON), "-u"]
     if row["kind"] == "train" and jid in SFT_JOBS:
         return sft_command(jid)
+    if row["kind"] == "train" and jid in DPO_JOBS:
+        return dpo_command(jid)
     if row["kind"] == "train":
         tr = EXTRA_TRAIN.get(jid, {})
         return [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
@@ -783,6 +831,24 @@ def command(row: dict) -> list:
 
 def receipt(row: dict) -> dict:
     jid = row["run"]
+    if row["kind"] == "train" and jid in DPO_JOBS:
+        d = run_dir(jid)
+        final = d / "final.pt"
+        training_receipt = d / "dpo_receipt.json"
+        if not final.is_file() or not training_receipt.is_file():
+            raise RuntimeError("DPO run incomplete: final.pt or dpo_receipt.json missing")
+        data = json.loads(training_receipt.read_text(encoding="utf-8"))
+        if (data.get("checkpoint_sha256") != sha(final) or data.get("base_checkpoint_sha256") is None
+                or data.get("pairs_sha256") != DPO_JOBS[jid]["pairs_sha256"]
+                or data.get("qat_on_throughout") is not True):
+            raise RuntimeError("DPO run receipt/checkpoint integrity mismatch")
+        result = {"checkpoint_sha256": sha(final), "path": str(final), "steps": data["steps"],
+                  "dpo_base": DPO_JOBS[jid]["base"], "base_checkpoint_sha256": data["base_checkpoint_sha256"],
+                  "pairs_sha256": data["pairs_sha256"], "beta": data["beta"], "lr": data["lr"],
+                  "epochs": data["epochs"], "qat_bits": data["qat_bits"],
+                  "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat()}
+        (d / "receipt.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return result
     if row["kind"] == "train" and jid in SFT_JOBS:
         d = run_dir(jid)
         final = d / "final.pt"
