@@ -18,6 +18,10 @@ Engram table (the old "25M" counted looped blocks); brief fixed 068f2eb.
 UPDATE 03:45: action 1 DONE: task 66cca3f, luna-10b RUNNING (herdr session codex, tab w2:t1B pane w2:p1B; replies to w1:p5 with
 receipt doc 2026-10-19_10b_integration_receipt_v1.md). WRX80 Lead told (drive+GPU go straight to luna-10b). On receipt: review diff
 (trainer/adapter/queue + tests), check Part B shares + smoke tok/s, then write+append the L256 wave JSON, close the tab.
+UPDATE 03:55: 5a launched: luna-ifx (codex tab, pane w2:p1C; task 31c2473: IFEval-ext ~180-218 held-out prompts + prompt-bootstrap
+CI grader, retro-grades wave27-29; Mac-only, no queue edits). On receipt: review; queue key 'fixture' for eval_variant AFTER luna-10b
+lands, then add ext rows to future IF arms. 5b DONE 630ee35 (live docs fixed; dated notes left as records). GLM-Mac Lead pane is
+'blocked' (permission prompt?) - don't prompt it; grade r3 output whenever it arrives (brief 068f2eb correction applies).
 NEXT ACTIONS, in order:
 1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
