@@ -41,7 +41,7 @@ Next actions, in order:
    (history) 2a. ifc2 PAUSED 00:11 (owner via claude-z-voice herdr session z-voice w1:p8: 3090 for z-voice persona tests until 02:00). Stopped only
    runner PID 35488 (29,336/40,000 saved, resumable); llama-server 25836 Artemis :19190 untouched (z-voice uses it). WRX80 Lead asked
    to relaunch the same runner cmd at 02:00 (--max-slots 3 --reasoning off --no-gate); WRX80 Lead ARMED relaunch 02:00 (T:\z-scratch\ifc2_run.ps1, detached); I check at 02:05. ifc2 ETA ~05:00 (63/min).
-3. luna-g1 STOPPED at step 3 (03:2x): root built (4,001,395 docs, 4.59B tok < 5B target; Data Lead ruling asked). Locked eval hit RSS 7.4 GB at 67% (memmap); Data Lead has an uncommitted fromfile fix (reviewed OK); on its commit, resume luna for steps 3-5. Earlier: RESUMED 02:35. Was: HELD 02:17. On GLM-Mac 'launched', send resume with this ruling:
+3. luna-g1 STOPPED at step 3 (03:2x): root built (4,001,395 docs, 4.59B tok < 5B target; Data Lead ruling asked). Locked eval hit RSS 7.4 GB at 67% (memmap); Data Lead has an uncommitted fromfile fix (reviewed OK); fix committed; Data Lead is running step 3 ITSELF (~8 min). On its "locked eval done", resume luna at STEP 4 (zhash) + step 5; never rerun step 3. Earlier: RESUMED 02:35. Was: HELD 02:17. On GLM-Mac 'launched', send resume with this ruling:
    re-run the gate (now passes), continue steps 2-5 as written (step 5 commit OK if the gate passes; else leave the doc uncommitted
    and report the path). origin has archive/Tensor64-n64-clone-seed-20261018 and
    archive/Tensor64-qwen38-mac-edit-20261019 (checkout consolidation; never modify), so the gate fails for every commit;
