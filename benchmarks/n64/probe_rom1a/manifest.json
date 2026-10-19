@@ -1,15 +1,16 @@
 {
   "artifact_kind": "tensor64_probe_rom1a_run_manifest",
   "schema": "tensor64-probe-rom1a-manifest-v1",
-  "task_id": "20261019-160634-bb6e",
+  "task_id": "20261019-164056-ca61",
   "status": "predictions_frozen_before_build_or_run",
   "scope": {
     "included": [
       "promoted grouped INT4 ScaledGemv_Batch control",
       "symmetric signed INT4 with one Q15 scale per output row",
+      "signed two's-complement INT2 in [-2,1] with one Q15 scale per 8-row by 64-column tile",
       "grouped INT4 batch-k at k=2,4,8 with one weight unpack shared across k activations"
     ],
-    "excluded": ["INT8", "INT2", "ternary", "console or SummerCart64 access"],
+    "excluded": ["INT8", "ternary", "console or SummerCart64 access"],
     "shapes": [
       {"rows": 32, "cols": 64, "groups": 1},
       {"rows": 512, "cols": 512, "groups": 8}
@@ -24,20 +25,24 @@
     "activation": "int16 values in [-8191,8191]; all formats use the same seeded activation columns",
     "grouped_weight": "unsigned nibble 0..15 interpreted as q-8; Q15 scale 512 per 8-row by 64-column tile; output adds floor(dot*scale/512) per 64-column group",
     "symmetric_weight": "two's-complement INT4 in [-8,7]; Q15 scale 4096+(row mod 5)*2048 once after the full dot; output=floor(dot*row_scale/512)",
+    "int2_weight": "two's-complement 2-bit codes in [-2,1], packed four weights per byte with the lowest column in the least-significant two bits; Q15 scale 512 per 8-row by 64-column tile; output adds floor(dot*tile_scale/512) per 64-column group",
     "batch_k": "grouped INT4 contract independently applied to each activation column; one decoded weight tile feeds k=2,4,8 activation vectors",
-    "oracle": "int64 scalar accumulation and mathematical floor division by 512; final values must fit signed int32"
+    "oracle": "int64 scalar accumulation and mathematical floor division by 512; final values must fit signed int32",
+    "tick_conversion": "rate-equivalent CP0 Count ticks = MACs * 46.875 / rate_MMAC_s, rounded to nearest integer; nominal CP0 Count frequency is 46.875 MHz (CPU_FREQUENCY/2); excludes DMA, queue, command-boundary, and CPU epilogue overhead"
   },
   "predictions": [
-    {"case_id": "control_grouped_32x64", "median_mmac_s": 121, "interval80_mmac_s": [108, 134], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state 32x64 tile"},
-    {"case_id": "control_grouped_512x512", "median_mmac_s": 121, "interval80_mmac_s": [108, 134], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile prediction; full-matrix queue and DMA effects remain unmodeled"},
-    {"case_id": "row_scale_32x64", "median_mmac_s": 150, "interval80_mmac_s": [115, 185], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state 32x64 tile"},
-    {"case_id": "row_scale_512x512", "median_mmac_s": 150, "interval80_mmac_s": [115, 185], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile prediction; full-matrix queue and DMA effects remain unmodeled"},
-    {"case_id": "batchk2_32x64", "median_mmac_s": 160, "interval80_mmac_s": [125, 205], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=2"},
-    {"case_id": "batchk2_512x512", "median_mmac_s": 160, "interval80_mmac_s": [125, 205], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=2; full-matrix queue and DMA effects remain unmodeled"},
-    {"case_id": "batchk4_32x64", "median_mmac_s": 205, "interval80_mmac_s": [150, 270], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=4"},
-    {"case_id": "batchk4_512x512", "median_mmac_s": 205, "interval80_mmac_s": [150, 270], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=4; full-matrix queue and DMA effects remain unmodeled"},
-    {"case_id": "batchk8_32x64", "median_mmac_s": 245, "interval80_mmac_s": [165, 330], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=8"},
-    {"case_id": "batchk8_512x512", "median_mmac_s": 245, "interval80_mmac_s": [165, 330], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=8; full-matrix queue and DMA effects remain unmodeled"}
+    {"case_id": "control_grouped_32x64", "median_mmac_s": 121, "interval80_mmac_s": [108, 134], "predicted_cp0_ticks_median": 793, "predicted_cp0_ticks_interval80": [716, 889], "resident_compute_ticks_median": 198, "resident_compute_ticks_interval80": [179, 222], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; CP0 tick estimates exclude DMA and command overhead"},
+    {"case_id": "row_scale_32x64", "median_mmac_s": 150, "interval80_mmac_s": [115, 185], "predicted_cp0_ticks_median": 640, "predicted_cp0_ticks_interval80": [519, 835], "resident_compute_ticks_median": 160, "resident_compute_ticks_interval80": [130, 209], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; CP0 tick estimates exclude DMA and command overhead"},
+    {"case_id": "int2_signed_32x64", "median_mmac_s": 145, "interval80_mmac_s": [80, 230], "predicted_cp0_ticks_median": 662, "predicted_cp0_ticks_interval80": [417, 1200], "resident_compute_ticks_median": 166, "resident_compute_ticks_interval80": [104, 300], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "signed INT2; rate-equivalent CP0 Count ticks exclude DMA and command overhead"},
+    {"case_id": "batchk2_32x64", "median_mmac_s": 160, "interval80_mmac_s": [125, 205], "predicted_cp0_ticks_median": 1200, "predicted_cp0_ticks_interval80": [937, 1536], "resident_compute_ticks_median": 300, "resident_compute_ticks_interval80": [234, 384], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; k=2; CP0 tick estimates exclude DMA and command overhead"},
+    {"case_id": "batchk4_32x64", "median_mmac_s": 205, "interval80_mmac_s": [150, 270], "predicted_cp0_ticks_median": 1873, "predicted_cp0_ticks_interval80": [1422, 2560], "resident_compute_ticks_median": 468, "resident_compute_ticks_interval80": [356, 640], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; k=4; CP0 tick estimates exclude DMA and command overhead"},
+    {"case_id": "batchk8_32x64", "median_mmac_s": 245, "interval80_mmac_s": [165, 330], "predicted_cp0_ticks_median": 3135, "predicted_cp0_ticks_interval80": [2327, 4655], "resident_compute_ticks_median": 784, "resident_compute_ticks_interval80": [582, 1164], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; k=8; CP0 tick estimates exclude DMA and command overhead"},
+    {"case_id": "control_grouped_512x512", "median_mmac_s": 121, "interval80_mmac_s": [108, 134], "predicted_cp0_ticks_median": 101554, "predicted_cp0_ticks_interval80": [91701, 113778], "resident_compute_ticks_median": 198, "resident_compute_ticks_interval80": [179, 222], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; full-shape ticks are rate-equivalent and exclude DMA, queue, and command overhead"},
+    {"case_id": "row_scale_512x512", "median_mmac_s": 150, "interval80_mmac_s": [115, 185], "predicted_cp0_ticks_median": 81920, "predicted_cp0_ticks_interval80": [66422, 106852], "resident_compute_ticks_median": 160, "resident_compute_ticks_interval80": [130, 209], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; full-shape ticks are rate-equivalent and exclude DMA, queue, and command overhead"},
+    {"case_id": "int2_signed_512x512", "median_mmac_s": 145, "interval80_mmac_s": [80, 230], "predicted_cp0_ticks_median": 84745, "predicted_cp0_ticks_interval80": [53426, 153600], "resident_compute_ticks_median": 166, "resident_compute_ticks_interval80": [104, 300], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "signed INT2; full-shape ticks are rate-equivalent and exclude DMA, queue, and command overhead"},
+    {"case_id": "batchk2_512x512", "median_mmac_s": 160, "interval80_mmac_s": [125, 205], "predicted_cp0_ticks_median": 153600, "predicted_cp0_ticks_interval80": [119883, 196608], "resident_compute_ticks_median": 300, "resident_compute_ticks_interval80": [234, 384], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; k=2; full-shape ticks are rate-equivalent and exclude DMA, queue, and command overhead"},
+    {"case_id": "batchk4_512x512", "median_mmac_s": 205, "interval80_mmac_s": [150, 270], "predicted_cp0_ticks_median": 239766, "predicted_cp0_ticks_interval80": [182044, 327680], "resident_compute_ticks_median": 468, "resident_compute_ticks_interval80": [356, 640], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; k=4; full-shape ticks are rate-equivalent and exclude DMA, queue, and command overhead"},
+    {"case_id": "batchk8_512x512", "median_mmac_s": 245, "interval80_mmac_s": [165, 330], "predicted_cp0_ticks_median": 401241, "predicted_cp0_ticks_interval80": [297891, 595782], "resident_compute_ticks_median": 784, "resident_compute_ticks_interval80": [582, 1164], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state rate; k=8; full-shape ticks are rate-equivalent and exclude DMA, queue, and command overhead"}
   ],
   "repetitions": {
     "warmup_per_case": 1,
