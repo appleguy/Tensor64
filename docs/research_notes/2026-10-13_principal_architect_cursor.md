@@ -9,9 +9,11 @@ Scorecard graded 20:55 (ledger): 1.5x rows confirmed (3 seeds), WSD -0.022 at 2.
 UPDATE 21:00: L97i/L97j GRADED (ledger): both fail prompt-strict (.075/.108 vs .15); wave28 spec
 experiments/t64_quality/queue_long_v2_append_wave28_ifc1_on_L255.json (L97k e1, L97l e2 on L255) committed; APPENDED 21:35 (GLM pilot done 21:30, GPU 1 free; GLM now copying E:->F:, disk only). ifc2 ETA ~02:30.
 UPDATE 21:55: wave28 GRADED (ledger): L97k PS .108 / MC .312, L97l PS .042; all four ifc1 arms fail and are inside IFEval-lite-120 noise.
-Queue EMPTY, both 4090s idle (nothing queued until ifc2).
+UPDATE 22:15: wave29 APPENDED (20 IFEval reseed evals, seeds 1997-2000 x L97g/i/j/k/l; queue seed support 45b4591 deployed).
+G1 blocked: Data Lead SIGSTOPped through physical15 (~00:45).
 Next actions, in order:
-1. (done) wave27/wave28 graded.
+1. When wave29 is done (~22:45): pool 5 seeds per arm (600 gens) from evals\longq_<arm>_ifeval_lite_v1[_seed<N>]_20261013\receipt.json
+   and rank prompt-strict/instr-strict with CI; ledger the verdict (does teacher IF data move IF?); that sets the ifc2 plan.
 2. ~02:30 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + ifc1+ifc2 combined corpus, same as ifc1 0a9927d; then 1-epoch arm on L255) -> launch in
    Herdr codex tab per the recipe below.
 3. luna-g1: launch ONLY on Data Lead 'go' + 'physical14 done' + final/dedup_counts.json (task file reviewed OK).
