@@ -63,7 +63,7 @@ LIVE:
   DPOoff_L97n_lr5e-6_s100 (max-steps 100); ~0.2 s/step; done ~18:30. Check runs\direct_RPOoff_L97n_a1_lr5e-6\progress.jsonl:
   chosen_log_probability must stay near -100 (collapse = falling below ~-200). Launch detached with Invoke-CimMethod
   Win32_Process Create (survives ssh exit). Use the frozen E: tokenizer (WRX80 repo tokenizer.json bytes differ from the lock).
-  16:45: RPO stable through step 2590 (chosen logp -65..-98, rejected -130..-178). Grader ready: session scratchpad dpo2/grade.sh
+  16:45: RPO stable through step 2590 (chosen logp -65..-98, rejected -130..-178). Grader ready: /private/tmp/claude-501/-Volumes-NVM-AI-Coding-Projects/a9992499-2cd2-4e85-954a-84f6772766b1/scratchpad/dpo2/grade.sh
   <arms> (sequential scp, pooled lite+ext x5 bootstrap, MC600 paired, EOS/median); L97n pooled PS .172 [.141,.203], EOS .985,
   median 50. Background job bwh4jxa71 waits for the 2nd "finished ok=" line, then grades both arms (if lost after a clear, rerun
   grade.sh RPOoff_L97n_a1_lr5e-6 DPOoff_L97n_lr5e-6_s100). Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
