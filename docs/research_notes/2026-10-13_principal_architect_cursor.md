@@ -11,6 +11,7 @@ experiments/t64_quality/queue_long_v2_append_wave28_ifc1_on_L255.json (L97k e1, 
 UPDATE 21:55: wave28 GRADED (ledger): L97k PS .108 / MC .312, L97l PS .042; all four ifc1 arms fail and are inside IFEval-lite-120 noise.
 UPDATE 22:15: wave29 APPENDED (20 IFEval reseed evals, seeds 1997-2000 x L97g/i/j/k/l; queue seed support 45b4591 deployed).
 G1 blocked: Data Lead SIGSTOPped through physical15 (~00:45).
+GPU 1 HOLD ~22:40-23:10: GLM Full E: vs F: A/B (WRX80 Lead); no T64 jobs on GPU 1 until its done note; Full ~176 GB host RAM.
 Next actions, in order:
 1. When wave29 is done (~22:45): pool 5 seeds per arm (600 gens) from evals\longq_<arm>_ifeval_lite_v1[_seed<N>]_20261013\receipt.json
    and rank prompt-strict/instr-strict with CI; ledger the verdict (does teacher IF data move IF?); that sets the ifc2 plan.
