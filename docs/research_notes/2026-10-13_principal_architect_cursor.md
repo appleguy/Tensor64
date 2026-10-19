@@ -27,6 +27,8 @@ Next actions, in order:
    close the tab, then the 10B WSD run spec (step 4).
    (history) GATE MET 23:50 (Data Lead go, physical14/15 done, dedup_counts 5,266,357 docs); WAITING on mac-host-lead load OK
    (asked via herdr 23:50; task file already <=6 workers, nice 10, utility). Then launch per recipe. Was: launch ONLY on Data Lead 'go' + 'physical14 done' + final/dedup_counts.json (task file reviewed OK).
+3b. GLM Full senior strategy review on the Mac: pinned full-senior-review-f7b690a (request sha 3ab24d14), launched ~00:00 10-19,
+   5-18 h; GLM-Mac Lead sends the output; no luna-g1 pause needed. Grade it with the Sol review when both are in.
 4. Data Lead G1 receipt -> 10B WSD run spec (13:55 note).
 Luna launch recipe: herdr --session codex tab create --workspace w2 --cwd <repo> --label <task> --no-focus; agent start
 <task> --kind codex --pane <pane> -- --remote unix:// --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c
