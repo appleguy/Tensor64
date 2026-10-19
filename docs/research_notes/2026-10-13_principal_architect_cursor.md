@@ -28,6 +28,14 @@ STATE 09:20 (all in ledger 04:25 / 04:40 / 08:35 / 09:15):
   If ifc12 arms < .12 lite pooled PS -> checkpoint-mining DPO (dpo_pairs.jsonl from verify.py exist for ifc1).
 NEXT: (1) luna-ifc12 receipt -> wave31 (+L97n) append. (2) ~14:25 grade L257 when its evals finish. (3) L258 start confirmation.
 (4) ~20:15+ grade L256. (5) GLM/Sol review grading.
+UPDATE 09:15 (machine clock; earlier block times ran ~10 min ahead): (a) luna-ifc12 had stopped ~08:27 on ifc2 verify KeyError
+'system' (verify.py needs teacher_requests format; ifc1 used ifc1_artemis_v1/req_sel.jsonl = teacher_requests rows for ifc1 ids).
+I checked ifc2: 40,000/40,000 ids in teacher_requests.jsonl, user text identical, 0 overlap with ifc1. Re-prompted w2:p1D: build
+ifc2_artemis_v1/req_sel.jsonl the same way, verify, continue; receipt authorized. (b) GLM Full r3 GRADED (ledger fb6d539): confirmation
+only, nothing adopted; Sol review re-checked with 11.4M, stands. Told glm-mac-lead next Mac model = Qwen3.8-Next labeling (t64-data),
+owner order. (c) L258 NOT started: WRX80 Lead's auto-mode blocked the launch on a peer's word; it is asking the OWNER in its own
+selector (3090 idle). Do not bypass; check `herdr --machine WRX80 agent read wrx80-lead` / launcher.log later.
+NEXT: (1) luna-ifc12 receipt -> wave31 (+L97n). (2) ~14:25 L257. (3) L258 once owner answers WRX80 Lead. (4) ~20:15 L256.
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
