@@ -947,7 +947,7 @@ def clear_pause() -> dict:
 
 _JOB_FINISHED = [False]   # set by tick() when it ran a job to success; lets --tick chain the next job without waiting for the next 5-min trigger
 LANE_REFRESH_S = 60.0     # chain loop re-reads lanes.json this often
-MAX_CHAINED_JOBS = 24      # per --tick process; T64_QUEUE_SINGLE_TICK=1 restores one-job-per-trigger
+MAX_CHAINED_JOBS = 500     # per --tick process (24 stranded lane 1 for 5 h on 10-19 while lane 0 ran a 10 h job); T64_QUEUE_SINGLE_TICK=1 restores one-job-per-trigger
 
 
 def default_runner(job: dict, argv: list, env: dict, log_path: Path) -> int:
