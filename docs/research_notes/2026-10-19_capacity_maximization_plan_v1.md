@@ -1,0 +1,93 @@
+# Capacity maximization plan v1 (2026-10-19 15:21 PDT; owner P0)
+
+Owner ask (verbatim in the principal cursor OWNER ASKS block, 14:5x 10-19). This doc is the tracker; the cursor points here.
+Restart rule: read the Q tracker first, then the workstream rows whose status is not DONE.
+
+## Why now (what we already know, all MEASURED-PHYS unless marked)
+
+- Time budget: target 1.0-1.5 tok/s = 667-1000 ms/token. Measured decoder: 439.8 ms/token (SOL5 default GEMV, FFN 1024,
+  3 layers x 4 loops). L257 (FFN 2048) SIM 615 ms. So 1.1-2.3x of the per-token time budget is unused.
+- RSP: exact INT4 GEMV at ~121 MMAC/s. RSP vector peak is 8 lanes x 62.5 MHz = 500 M 16-bit MAC/s (ANALYTIC), so we run at
+  ~24% of peak; INT4 unpack sets a lower but unknown practical ceiling. Audit 10-17 found only ~2.7 ms/token of safe savings in the
+  current kernels, so a bigger gain needs a different kernel design, not tuning.
+- VR4300 CPU: does orchestration, quantization, epilogues, and waits on the RSP (CPU_RSP_WAIT stage). No CPU/RSP split of the GEMV
+  work exists.
+- PI bus: 14.76 MB/s at PWD 5. A streamed-weights probe (SOL5) moved 1.6 / 3.2 / 6.3 MB/token at 97-99.7% overlap (+57 / +116
+  / +238 ms/token). Today's models stream almost nothing per token; at 1 tok/s the PI could carry ~10-14 MB/token
+  (= 20-29M INT4 params read once per token) on top of the resident model.
+- RDRAM: 7.60 MB high-water rule; L257 leaves +0.32 MiB, so resident growth is nearly over. Streaming is the only path to more
+  unique parameters.
+- SC64 SDRAM: 64 MiB, no bank switching. The INT4 Engram table (67-101M params, ~34-50 MB) lives there today; whatever is left is
+  free for streamed dense/expert weights.
+- MicroSD: an SD Engram tier is designed (10-16 doc, 8/8 host tests) but not measured on hardware for throughput/latency at
+  production row sizes. 512 MB could hold ~1B INT4 lookup params.
+- Simulator: the e2e stage model predicts ms/token within 3% and RDRAM within 32 B on one held-out config (6 loops, FFN 1536).
+  Validated only for resident dense, FFN 1024-1536, loops 4-6. Streamed weights, MoE routing, SD lookups, lower-bit weights and a
+  CPU/RSP split are NOT validated.
+- Prior senior review (Sol, 10-18) recommended freezing the architecture. It used the wrong 25M param count and did not analyze
+  hardware headroom, so that recommendation is reopened here.
+- L257 (2x FFN) gave val NLL -0.068 but MC600 acc_norm -0.030 [-0.060, +0.002] paired: capacity helps text modeling, but where
+  capacity goes matters for knowledge/IF. The design question is which params, not just how many.
+
+## Q tracker (one row per owner question; never drop a row)
+
+| Q | Owner question | Workstream | Status |
+|---|---|---|---|
+| Q1 | Make the model larger/more capable before much more detailed training? | W1 + W6 | OPEN |
+| Q2 | Fully using VR4300 CPU and RSP compute? | W0 (measure) + W1 (CPU/RSP split, kernel ceiling) | OPEN |
+| Q3 | Pegging RDRAM and PI bus bandwidth? | W0 + W1 (streamed families) | OPEN |
+| Q4 | Using all 64 MiB SC64 SDRAM and SD up to 512 MB? | W0 + W1 (SDRAM/SD placement) + W2 (SD measurement) | OPEN |
+| Q5 | Need Sol 6.1 xhigh / scoped Cloud Fable 5 / more GLM Full runs on max size within 1-1.5 tok/s? | W4 | OPEN (owner selector for paid runs) |
+| Q6 | Does the simulator allow accurate iteration on more design concepts? | W2 | OPEN |
+| Q7 | N64 reset needed? | W2 (physical validation) | NOT YET: needed when W2 physical runs start; ask then |
+| Q8 | Researching broadly enough: prior art on architecture AND training data? | W3 | OPEN |
+| Q9 | Using available compute effectively for experiments? | W5 | OPEN |
+| Q10 | Plan must survive handoff/clear | cursor OWNER ASKS + this doc + memory pointer | DONE (this doc) |
+
+## Workstreams
+
+W0 Budget sheet (Codex Luna xhigh; Mac only; ~1-2 h). One table per resource (CPU, RSP, RDRAM capacity, RDRAM bandwidth, PI,
+SC64 SDRAM, SD capacity/bandwidth/latency): measured use per token today (L255 shape at 439.8 ms; L257 SIM), ceiling (measured or
+analytic, labeled), headroom at 1.0 and 1.5 tok/s, and the source artifact for every number. Plus per-stage time split and which
+units idle in each stage. Finish line: every cell has a label (MEASURED-PHYS / SIM / ANALYTIC) and a file path.
+
+W1 Design space (Lead + Luna after W0/W3; simulator). Candidate families, each with params, MAC/token, bytes/token per bus, RDRAM
+peak and SIM ms/token: (a) wider/deeper resident dense up to the time budget; (b) streamed unshared FFNs from SDRAM over PI;
+(c) MoE with streamed experts (top-k per token; experts fetched once per token, reused across loops); (d) per-layer embedding /
+memory-layer / Engram lookups in SDRAM or SD (params with ~0 MACs); (e) 2-bit or ternary weights (2x params per byte on PI and in
+RDRAM; RSP unpack cost); (f) CPU+RSP concurrent GEMV split; (g) RSP kernel ceiling study (what blocks 500 MMAC/s). Finish line:
+a Pareto table params-vs-ms/token at 1.0 and 1.5 tok/s, and 3-5 candidates picked for GPU proxy training.
+
+W2 Simulator fidelity (Lead + Luna; then physical). (i) coverage audit: which W1 families the stage model can predict, and where
+it extrapolates; (ii) extend the stage model with streamed-PI, MoE gather and SD-read primitives from the existing SOL5 stream
+probe and SD harness; (iii) FROZEN held-out predictions for 2 new candidates, then physical runs (needs the console: Q7, ask the
+owner for a reset/AUX then). Finish line: each chosen family has a held-out residual <= 10%.
+
+W3 Prior art (Codex Luna xhigh, 2 parallel cards, primary sources only, dated, opened links). (a) Architecture for tiny/
+edge LMs under memory/bandwidth limits: streamed and flash-resident weights, MoE at small scale, memory layers / product keys /
+per-layer embeddings / n-gram Engram-style memory, looped/recurrent depth, low-bit (ternary/2-bit) QAT, tokenizer size for tiny
+models; what each claims at our scale and what transfers to N64 constraints. (b) Training data and recipes for 10-100M models:
+pretraining corpora and filters, synthetic textbook/story data, distillation from large teachers, data repetition limits,
+tokens-per-param at this scale, curriculum/annealing. Finish line: ranked list of ideas with expected effect, evidence label, cost,
+and a "what we already do / tested" column checked against the ledger.
+
+W4 Senior analysis (after W0+W3; blind parallel reviewers, merged and graded per question like 10-19 13:30). Brief = budget sheet
++ W1 draft + prior-art cards + ledger facts (11.4M dense, L257 result). Reviewers: GLM Full on the Mac (local, free; needs the
+Mac model window) + Codex Sol 6.1 xhigh (owner selector) + optionally one scoped Cloud Fable 5 run as adjudicator/red team
+(paid; owner selector). Each pre-registers predictions on the W1 candidates so we can grade them later.
+
+W5 Compute effectiveness (Codex Luna high; read-only on WRX80). Last 7 days of queue state/progress logs: per-lane busy/idle
+hours, gaps between jobs, tok/s and MFU estimates, evals that block training lanes, failed/rerun waste, Mac and 3090 use.
+Then a proposal: proxy-scale ladder (short runs at 2-3 sizes to rank W1 candidates before full 2.8B runs), eval offload,
+lane plan with the Qwen labeling claim. Finish line: numbers per lane + a ranked list of changes with hours saved.
+
+W6 Gate on "much more detailed training". The 10B line (L256) continues as running. Before any new 10B decay branch, big SFT/DPO
+sweep or corpus-scale spend on the current architecture, the W1/W4 decision lands (target: within ~2 days). Small IF/DPO arms
+already queued continue (they test the post-training lever, which transfers to any base).
+
+## Execution
+
+- Dispatch now: W0, W3a, W3b, W5 as four Codex Luna tasks via zd (Luna is the owner's preferred worker; Claude quota is the
+  constraint). One background wait for the batch. The Lead reviews each output and updates this tracker.
+- Then: W1 draft + W2 coverage audit (Lead with one Luna), then W4 brief and reviewers.
+- Records: decisions in the ledger; this doc's Q tracker updated on every status change; cursor OWNER ASKS row points here.
