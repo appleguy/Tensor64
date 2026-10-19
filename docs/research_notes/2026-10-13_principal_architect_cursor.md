@@ -62,6 +62,9 @@ NEXT, in order:
    cuda:1 free (owner: free GPUs to Qwen labeling; note Qwen is now off the data critical path).
 3. Data P0 (W7): wrx80-lead was asked 15:5x for ~20 data threads (reply goes to the Data Lead, cc me); Data Lead got all four levers
    (SendMessage 15:5x) and owes an ETA table. Queue its candidate data-view proxy runs (50-200M tokens) on request.
+   wrx80-lead GRANTED (16:00, told Data Lead): <=20 threads total for WRX80 data jobs, BelowNormal; <=55 GB RSS with >=32 GB free;
+   HF fetch to F: only, <=8 streams, ~600 MB/s; never T:/E:. Idle CPU Qwen :19192 stops after the Data Lead confirms the pilot is done
+   (frees 157 GB RAM + 8 threads).
 4. Close Luna tabs for zd 20261019-152255-b72f/-b680/20261019-152256-057c/-7a70 (panes w2:p28..w2:p2B; `herdr --session codex tab list`).
 5. ~19:30 L258 direct evals on the 3090 + grade vs L255/L257 (+ Q3 L258); ~20:15 L256 grade ("G1 as built"); ~21:00 chain exit ->
    deploy main on WRX80 (git pull in T:\z-scratch\t64q1\repo; dpo + ext fixture), append DPO-off + ext rows.
