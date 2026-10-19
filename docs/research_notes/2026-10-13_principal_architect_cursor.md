@@ -34,6 +34,12 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   training data set. That work seems to have been moving much too slowly. How can you make that go as fast as possible?" -> NEW P0
   data acceleration (plan W7) -> answer owner + act -> IN PROGRESS. (c) coordinator: "Describe to me what the capacity study is and
   we will decide" -> describe in chat + selector -> PENDING owner decision.
+- OWNER SELECTORS ~15:45 (verbatim): capacity = "Dedicated Capacity Lead, Opus high (Recommended)"; data speed = "All four below
+  (Recommended),More WRX80 CPU for data,Labels from existing scores,Parallel Luna workers + early fetch" -> plan W7 -> TO DO (ask WRX80
+  Lead for ~20 threads; tell Data Lead: classifier-score labels, Qwen calibration only; Luna workers G3/root/locked-eval/receipt/50B
+  trainer support; start 150B superset fetch now).
+- OWNER ~15:47 (verbatim, interrupt): "For the new capacity worker, I suppose it is effectively the ML Model Researcher / Co-design lead,
+  no? Should they run at Opus Extra and manage the coordination with Sol 6.1 xhigh and GLM?" -> confirm via selector -> PENDING.
 
 ## HANDOFF 2026-10-19 14:00 PDT (O-046 self-clear at ~252k; read this first; Lead on OPUS HIGH, owner)
 Read the 09:20 block below + its UPDATEs only for detail; this block is the live state. Ledger entries 09:25-13:58 hold all grades.
