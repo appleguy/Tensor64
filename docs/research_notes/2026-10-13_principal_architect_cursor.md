@@ -34,6 +34,9 @@ UPDATE 04:40: L256 RUNNING on WRX80 cuda:0 since ~04:33 (wave30 2643327; ledger 
 luna-10b done + tab closed (smoke 22c3881 +0.9% tok/s). WRX80 Lead told. Then: val_rescore_v1 on final/20600/68665 + G1 val NLL,
 factual rows are queued; SFT transfer (L97k recipe) on L256 after it finishes, graded on lite+ext x5 (needs queue `fixture` key:
 write that small change next, Sonnet/Luna, tests, deploy while no eval is mid-run).
+UPDATE 04:55: queue eval_variant `fixture: "ext"` DONE ff807cc (33 tests), on WRX80 disk. RULE: do NOT append ext rows while the
+current chain runs (it holds pre-ff807cc code in memory and would run them as lite-120 or choke); first ext rows go in after L256's
+chain exits (~21:00). Interim IF arms: lite x5 via the queue; ext x5 via a direct launcher on the free 4090 if needed.
 NEXT ACTIONS, in order:
 1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
