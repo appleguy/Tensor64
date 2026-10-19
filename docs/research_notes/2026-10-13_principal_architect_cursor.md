@@ -7,7 +7,7 @@ State: T64 queue running L97i (cuda:0) + L97j (cuda:1), admitted 20:39 (teacher 
 after their evals (~21:45). Queue fix dd1ba62 deployed (chain merges later appends). 3090 = ifc2 (40K, ETA 04:00-04:30).
 Scorecard graded 20:55 (ledger): 1.5x rows confirmed (3 seeds), WSD -0.022 at 2.8B, L255 = best base (3.0917).
 UPDATE 21:00: L97i/L97j GRADED (ledger): both fail prompt-strict (.075/.108 vs .15); wave28 spec
-experiments/t64_quality/queue_long_v2_append_wave28_ifc1_on_L255.json (L97k e1, L97l e2 on L255) committed, NOT appended.
+experiments/t64_quality/queue_long_v2_append_wave28_ifc1_on_L255.json (L97k e1, L97l e2 on L255) committed; APPENDED 21:35 (GLM pilot done 21:30, GPU 1 free; GLM now copying E:->F:, disk only). ifc2 ETA ~02:30.
 Next actions, in order:
 1. At/after 00:30 10-19 (GLM slot over; confirm cuda:1 free): on WRX80 `git -C T:\z-scratch\t64q1\repo pull --ff-only`,
    then `<python> ...queue_english_facts_long_wrx80_v2.py --append-jobs experiments/t64_quality/queue_long_v2_append_wave28_ifc1_on_L255.json`
