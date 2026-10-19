@@ -34,8 +34,22 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:5x | "Make a plan to address all of these questions systematically without forgetting any of them, including across your self-handoff and clear window." | this block + plan Q tracker | ongoing |
 | ~15:47 / ~15:50 | "it is effectively the ML Model Researcher / Co-design lead ... Should they run at Opus Extra and manage the coordination with Sol 6.1 xhigh and GLM?" -> "Yes, as described"; "Opus xhigh" | charter | DONE (this lane) |
 
-## STATE
-- 15:45 PDT: launched; read charter, plan, W0 budget sheet, ledger 14:38/14:46/15:43.
+## STATE (update in place)
+- In flight (zd, one background wait): W1 calculator + MoE history 20261019-154939-1f93 (pane w2:p2C, addendum sent: map 1:1 to
+  T64CSConfig, model n_groups ping-pong cores); RSP/CPU ceiling + RDRAM probe plan 20261019-154939-6fc9 (w2:p2D); Q8 verify + widen
+  20261019-154939-d5d0 (w2:p2E). Task files `2026-10-19_luna_task_{w1_capacity_candidates,w1g_rsp_ceiling_probe_plan,q8_prior_art_verify_widen}_v1.md`.
+- W4: brief draft `2026-10-19_w4_capacity_review_brief_v1.md` (questions only). GLM Full slot TENTATIVE 19:30-23:00 PDT (GLM-Mac Lead
+  coordinates Mac Host + Tape Leads; send them request JSON path + commit + sha256 when frozen; ask only GLM-Mac Lead). Sol = Codex
+  `gpt-6.1-sol` xhigh (web), output file in repo. Fable = ONE paid scoped cloud run (Agent model fable, isolation remote) - record cost.
+- Trainer `experiments/t64_quality/t64cs_hybrid.py` T64CSConfig already expresses: MoE (num_experts, expert_ffn_hidden, top_k,
+  route_mode per_layer, moe_route_source prev_token/early_layer), streamed ping-pong cores (core_resident=False, n_groups),
+  loops_per_group, engram_v2, head_rank. NOT yet: per-layer embeddings, INT2 QAT (check), per-loop LoRA.
+- Prior MoE history (M3 91M best NLL 10-12 Mac arms; L120 rcsk_moe_prevtoken_early; L130) has no recorded decision: W1 Part 1 recovers it.
+- My analytic notes: SOL5 streamed FFN costs ~18.4 ns/MAC (115.9 ms / 6.29M MAC) vs 8.3 ns/MAC GEMV-only -> CPU per-row/element work
+  ~doubles it; at 1.0 tok/s PI (14.76 MB/s) and compute balance near ~29M one-use INT4 params. Biggest frontier movers to test:
+  kernel rate (per-row-scale INT4, batch-k), CPU stages (169 ms) overlap/move to RSP, prefetchable routing, SDRAM Engram-vs-experts split.
 
 ## LOG (append)
 - 15:45 PDT cursor created.
+- 15:49 PDT dispatched 3 Luna xhigh tasks (commit 1293541); 15:5x GLM-Mac Lead request -> tentative slot 19:30-23:00.
+- 16:0x PDT W4 brief questions drafted.
