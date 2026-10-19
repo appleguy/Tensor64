@@ -54,6 +54,11 @@ chain exit. RUNNING DIRECT on cuda:1: L97o evals (PID 13140, ~16:05) -> waiter P
 15:56 grade rule; log T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log; ~2-3 h).
 UPDATE 16:10: L97o evals done (8/8); L257 NOT ADOPTED (ledger 16:10: IF +.025 vs L97m, knowledge equal, EOS .957 fails .98
 guard); told t64-codesign. DPO launcher started 16:05 (SHAs ok); background wait on its 'finished' line.
+UPDATE 16:09 (t64-codesign batch, ledger 16:08 4a8a3c8): (a) it sends W5 proxy-run specs (3-5 W1 candidates + controls,
+50M/200M ladder) by ~19:30 -> APPEND them in the first new chain after L256 (deploy main first). (b) SIM: '615 ms' for L257 is a
+pre-SOL5 table (+32.7% vs measured L255 439.8) -> L257 likely ~460-480 ms real; recalibrated table comes with its W1 v2. (c) MoE
+L120/L130 (1B tokens, never scored) now scoring on cuda:1 next to DPO (direct\moe_L120_L130_score: fixed val seed1996 n1024 with
+L255 ref + MC600 factual) -> send results to t64-codesign. (d) DCLM-Edu card correction forwarded to t64-data.
 NEXT: (2) DPO-off grade when launcher.log says finished (pooled lite+ext x5 vs L97n ext x5 + lite; tools
 ifeval_bootstrap_ci_v1.py --pool-ext, mc600_paired_v1.py; copy files with sequential scp, parallel scp drops). (3) ~19:30 L258
 direct evals on the 3090 + grade + Q3-L258; ~20:15 L256 ends -> chain exits -> deploy main on WRX80 (git pull in
