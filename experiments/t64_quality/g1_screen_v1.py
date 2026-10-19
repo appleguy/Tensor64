@@ -30,7 +30,7 @@ WORD = re.compile(r"\w+")
 def signature(text: str) -> list[int]:
     w = WORD.findall(text.lower())
     if len(w) < 5: return []
-    hs = np.array([xxhash.xxh64_intdigest(" ".join(w[i:i + 5])) & 0x7FFFFFFF for i in range(len(w) - 4)], dtype=np.uint64)
+    hs = np.array([xxhash.xxh64_intdigest(" ".join(w[i:i + 5]).encode("utf-8")) & 0x7FFFFFFF for i in range(len(w) - 4)], dtype=np.uint64)
     mins = ((hs[:, None] * _A[None, :] + _B[None, :]) % _P).min(axis=0)
     r = NPERM // BANDS
     return [int(xxhash.xxh64_intdigest(mins[b * r:(b + 1) * r].tobytes())) for b in range(BANDS)]
