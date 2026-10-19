@@ -17,6 +17,17 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - 13:20 research topics picked: IF-lever GLM shadow + dedup card -> ledger 13:25/13:30 -> DONE.
 - Selector 13:46:57 "Authorize Mac CPU smoke (Recommended)" for luna-dpo -> receipt 7ecf5ab (miner + 2 trainer smokes on CPU)
   -> DONE.
+- OWNER 14:5x 10-19 (P0, verbatim): "Is there anything we can do to make the model larger and more capable before we invest in much
+  more highly detailed training? Are we fully utilizing the compute of both CPU and RSP to the extent it could be conceivably valuable,
+  pegging the data transfer busses (both RDRAM and PI Bus), using the full space of SC64 SDRAM and ideally SD Card space up to 512MB,
+  etc? Do we need a more senior analysis from Sol 6.1 xhigh or potentially even a scoped Cloud Fable 5 run, or more GLM Full runs
+  focused on this question of maximizing model size and capability within the 1-1.5 tok/s target? Does our simulator allow us to
+  iterate on more model design concepts accurately? Let me know if you need an N64 reset. Are we researching broadly enough in terms
+  of prior art on both model architecture and training data? Are we using the available compute effectively for experiments? Feel free
+  to aggressively deploy sub-agents or even launch long-running peer agents to coordinate. Tensor64 is my highest priority project and
+  I'm concerned that we are missing upstream insights. Make a plan to address all of these questions systematically without forgetting
+  any of them, including across your self-handoff and clear window."
+  -> plan doc docs/research_notes/2026-10-19_capacity_maximization_plan_v1.md (Q1-Q9 tracker) -> IN PROGRESS.
 
 ## HANDOFF 2026-10-19 14:00 PDT (O-046 self-clear at ~252k; read this first; Lead on OPUS HIGH, owner)
 Read the 09:20 block below + its UPDATEs only for detail; this block is the live state. Ledger entries 09:25-13:58 hold all grades.
