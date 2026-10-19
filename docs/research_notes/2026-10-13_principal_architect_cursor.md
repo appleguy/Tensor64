@@ -12,7 +12,9 @@ UPDATE 21:55: wave28 GRADED (ledger): L97k PS .108 / MC .312, L97l PS .042; all 
 UPDATE 22:15: wave29 APPENDED (20 IFEval reseed evals, seeds 1997-2000 x L97g/i/j/k/l; queue seed support 45b4591 deployed).
 G1 blocked: Data Lead SIGSTOPped through physical15 (~00:45).
 GLM DONE 22:37: both 4090s free. F: reads ~30% slower than E: (Defender real-time scan not excluded on F:\; owner asked by WRX80
-Lead). Before training from F:\Tensor64 (G2 50B), confirm the F:\ exclusion or measure the loader rate.
+Lead). 23:29 UPDATE: the Defender exclusion did NOT help (E: 5.6 vs F: 2.0 GB/s; F: = 2x 990 EVO Plus QLC DRAM-less;
+maybe SLC folding after the 637 GB write). Training impact is small: 187k tok/s x 2 B is ~0.4 MB/s of token reads per 4090 (a few
+hundred random 2 KB reads/s), far below F: limits. Still check the first F:-backed run's tok/s against the E: baseline.
 OWNER 22:40 approved relaunching this session with --dangerously-skip-permissions (z-agent Lead request); replied READY.
 Next actions, in order:
 1. (done 22:30) wave29 graded (ledger): teacher IF lift real but small (best PS .09 pooled vs .053 L97g); all arms ~.06 below gate.

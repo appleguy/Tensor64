@@ -41,3 +41,4 @@ Targets: G1 receipt 19:00-20:00 PDT (10B run starts ~20:00); G2 50B then superse
 - 20:51 PDT: RESUMED (SIGCONT all) per Mac Host Lead 20:50.
 - 20:52 PDT: PAUSED again (SIGSTOP) for Mac Host Lead memory test ~10 min; pids in stopped_pids_20261018_2100.txt; resume on their 'resume'.
 - 20:56 PDT: Mac Host Lead: STAY PAUSED through physical15 (starts ~9:35 PM PDT, ~3 h, done ~12:45 AM PDT). They send 'resume' after 'physical15 done'. Resume = kill -CONT (zsh: use ${=$(cat file)}) every pid in stopped_pids_20261018_2100.txt, and also stopped_pids_20261018_1750.txt remnants if still T. Then dedup finishes -> tell T64 Lead 'go' for Luna G1 task (needs final/dedup_counts.json + physical14/15 done).
+- 22:39 PDT: G1 dedup FINISHED (final/dedup_counts.json exists; was done before 21:00 pause). All my batch pids are nohup'd (ppid 1), not Claude children -> safe to /exit+resume. Luna G1 still needs my 'go' + physical done.
