@@ -44,6 +44,29 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   (Opus xhigh; owns capacity study W1/W2/W4, simulator, RSP/PI/SD kernels, N64 probes, architecture choice, GLM Full + Sol 6.1 xhigh +
   one scoped Fable 5 reviews; specs+appends its proxy jobs, T64 Lead keeps lane priority) -> TO DO first thing after restart.
 
+## HANDOFF 2026-10-19 15:55 PDT (O-046 self-clear at ~255k; READ OWNER ASKS ABOVE + the capacity plan Q tracker FIRST; Opus high)
+Live: plan docs/research_notes/2026-10-19_capacity_maximization_plan_v1.md (Q1-Q12 tracker, W0-W7); memory
+goal-tensor64-capacity-maximization-20261019. Ledger 15:5x has the W0/W3/W5 results + owner decisions.
+NEXT, in order:
+1. LAUNCH "T64 Co-design Lead: model research + N64 co-design" (owner: Opus xhigh). Write its charter
+   docs/research_notes/2026-10-19_codesign_lead_charter_v1.md: owner's verbatim words (OWNER ASKS 14:5x + ~15:47 + selectors), scope
+   (capacity plan W1/W2/W4 + Q1-Q8 rows: simulator fixes, streamed/MoE/SD/INT2/CPU-RSP primitives, Pareto, proxy-ladder specs it
+   appends itself, 2 physical N64 validations with HIL lock + ask owner for reset/AUX, GLM Full + Sol 6.1 xhigh + ONE scoped Fable 5 run,
+   then the architecture pick), inputs (W0 budget sheet, W3a/W3b cards, W5 audit, sim docs 10-14/10-15, SOL5), rules (bounded work to
+   Codex Luna; T64 Lead keeps lane priority; ledger entries; own cursor + OWNER ASKS block; O-052). Launch via the z-agent-herdr skill
+   (native Herdr Claude session, Opus, effort xhigh, --dangerously-skip-permissions like the other Leads), then tell z-agent Lead
+   (SendMessage) about the new lead in one message (no reply needed).
+2. wave31/31b: background wait by0cogoat may be gone after the clear; check queue status for L97m/n/o rows. Grade per ledger 14:46
+   (pooled lite x5 PS/IS with prompt-bootstrap CIs, MC600 via experiments/t64_quality/mc600_paired_v1.py vs bases, EOS/median) ->
+   L257 adoption decision -> DPO base (DPO-off 2 lrs on 40,651 pairs, T:\z-scratch\t64q1\dpo_ifc12_20261019) -> tell wrx80-lead
+   cuda:1 free (owner: free GPUs to Qwen labeling; note Qwen is now off the data critical path).
+3. Data P0 (W7): wrx80-lead was asked 15:5x for ~20 data threads (reply goes to the Data Lead, cc me); Data Lead got all four levers
+   (SendMessage 15:5x) and owes an ETA table. Queue its candidate data-view proxy runs (50-200M tokens) on request.
+4. Close Luna tabs for zd 20261019-152255-b72f/-b680/20261019-152256-057c/-7a70 (panes w2:p28..w2:p2B; `herdr --session codex tab list`).
+5. ~19:30 L258 direct evals on the 3090 + grade vs L255/L257 (+ Q3 L258); ~20:15 L256 grade ("G1 as built"); ~21:00 chain exit ->
+   deploy main on WRX80 (git pull in T:\z-scratch\t64q1\repo; dpo + ext fixture), append DPO-off + ext rows.
+6. Q8: spot-check 3-4 primary sources in the W3a/W3b cards (open links) and note it in the plan tracker.
+
 ## HANDOFF 2026-10-19 14:00 PDT (O-046 self-clear at ~252k; read this first; Lead on OPUS HIGH, owner)
 Read the 09:20 block below + its UPDATEs only for detail; this block is the live state. Ledger entries 09:25-13:58 hold all grades.
 Messaging: herdr prompts are REJECTED while a pane is blocked; then use SendMessage (names from ListAgents, e.g. "Tensor64 data lead
