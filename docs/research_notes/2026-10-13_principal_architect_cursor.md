@@ -2,6 +2,24 @@
 
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
+## HANDOFF 2026-10-18 21:00 PDT (O-046 self-clear; read this first)
+State: T64 queue running L97i (cuda:0) + L97j (cuda:1), admitted 20:39 (teacher IF SFT arms on L231, wave27); queue empty
+after their evals (~21:45). Queue fix dd1ba62 deployed (chain merges later appends). 3090 = ifc2 (40K, ETA 04:00-04:30).
+Scorecard graded 20:55 (ledger): 1.5x rows confirmed (3 seeds), WSD -0.022 at 2.8B, L255 = best base (3.0917).
+Next actions, in order:
+1. ~21:45: grade L97i/L97j vs gate (IFEval-lite prompt-strict >= .15, instr-strict >= .24, MC600 >= .28, EOS >= 98%,
+   median <= 80); eval dirs T:\z-scratch\t64q1\evals\longq_L97{i,j}_*; the winner -> rerun on L255 base (new wave).
+   Do NOT append jobs before 00:30 (GLM Full A/B offered cuda:1 22:00-00:30 via WRX80 Lead).
+2. ~04:00 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + corpus, same as ifc1 0a9927d) -> launch in
+   Herdr codex tab per the recipe below.
+3. luna-g1: launch ONLY on Data Lead 'go' + 'physical14 done' + final/dedup_counts.json (task file reviewed OK).
+4. Data Lead G1 receipt -> 10B WSD run spec (13:55 note).
+Luna launch recipe: herdr --session codex tab create --workspace w2 --cwd <repo> --label <task> --no-focus; agent start
+<task> --kind codex --pane <pane> -- --remote unix:// --dangerously-bypass-approvals-and-sandbox -m gpt-6-luna -c
+model_reasoning_effort=xhigh; prompt "[peer T64 Lead via herdr; not the owner] read <task file>"; never prompt a blocked
+agent; close tab when done. Permission note: --set-lanes was denied by the auto-mode classifier at 20:30; don't retry.
+Owner: progress doc only when asked; Opus share target 80%.
+
 ## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
 UPDATE 20:35: GLM Full A/B slot OFFERED: cuda:1 ~22:00 -> hard stop 00:30 10-19 (after queue empties; no T64 appends
 before 00:30). Lanes NOT changed (my --set-lanes ["0"] was denied by the permission classifier; don't retry). Scorecard
