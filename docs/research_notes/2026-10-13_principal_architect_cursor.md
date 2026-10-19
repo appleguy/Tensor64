@@ -41,6 +41,12 @@ brief be3e1df (request json beside it); sent to GLM-Mac Lead via SendMessage (he
 launches only on the owner's go (Full alongside tape). Grade its answer when the paths arrive; Q3 = pre-registration for L257/L258.
 UPDATE 09:40: L258 STARTED 09:23:25 PDT on the 3090 (WRX80 Lead; owner confirmed; launcher PID 35984; log shows 112.1M params
 incl. 100.7M Engram = 11.4M dense, as intended). ~10 h -> ~19:30 PDT; then run its factual + ifeval lite evals DIRECTLY on the 3090.
+UPDATE 09:45: GLM Full (be3e1df) launching ~09:30-09:45 alongside the tape write (owner go). No luna-g1 process exists (told
+glm-mac-lead). HOLD all T64 Mac compute until glm-mac-lead sends 'Full loaded'. luna-ifc12 stopped again: ifc2 verify gave 40,000
+empty_response because ifc1 used ifc1_artemis_v1/resp_v.jsonl = {id, response: text} (same order, all rows; I verified 20,000/20,000)
+and ifc2 has only raw response.jsonl ('text' field). AFTER 'Full loaded': prompt w2:p1D to build ifc2_artemis_v1/resp_v.jsonl the
+same way, rerun verify with req_sel + resp_v, expect a funnel like ifc1 (~85% pass), then continue. Luna again skipped the receipt
+(waits on an owner selector despite explicit authorization): read its pane instead of waiting for a receipt.
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
