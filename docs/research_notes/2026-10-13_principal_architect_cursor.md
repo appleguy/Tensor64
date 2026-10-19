@@ -28,6 +28,15 @@ STATE 14:00 (machine clock):
 NEXT: (1) luna-ifc12 receipt -> wave31. (2) ~14:30 L257 grade + Q3 grading + cuda:1 to Qwen. (3) DPO follow-ups + DPO-off arms.
 (4) ~19:30 L258, ~20:15 L256 grades.
 
+UPDATE 13:59 (machine clock; the 14:00 stamp above ran ahead): (1) DONE luna-ifc12 -> wave31: Lead copied the corpus to WRX80
+(7/7 SHA), APPENDED wave31 (16 rows, L97m on L255 + L97n on L231); runs on lane 1 after L257's evals. Tabs w2:t1D/w2:t1V closed.
+wrx80-lead told: cuda:1 goes to Qwen only AFTER wave31 evals (I message it then). (3) DPO: reference.eval() done; new pair set
+ifc1+ifc2 restricted to SFT train ids = 40,651 pairs sha 7598b5bf.., at T:\z-scratch\t64q1\dpo_ifc12_20261019\
+teacher_pairs_ifc12_train.jsonl. DPO-off arms (lr 5e-6 + 5e-5, base = best wave31 arm) need the queue `dpo` code deployed (git pull
+in T:\z-scratch\t64q1\repo, now at 2867c78) = only after the running chain exits (~21:00). Ledger 13:59; pushed 95739df.
+NEXT: (2) L257 grade + Q3s when its evals finish; (2b) wave31 grade (gate lite PS>=.15, pooled ranking) -> pick DPO base -> cuda:1 to
+Qwen; (3) ~19:30 L258 direct evals on 3090, ~20:15 L256; (4) ~21:00 chain exits: deploy main on WRX80 (dpo + ext fixture), append
+DPO-off x2 + ext rows; on-policy mining on a free GPU from the DPO base.
 ## HANDOFF 2026-10-19 09:20 PDT (O-046 self-clear at ~250k; read this first; Lead on OPUS HIGH, owner)
 Owner priority unchanged (Tensor64 = AI-job bid; rigor first). Messaging/recipes as in the 03:35 block below. Luna task files must
 state: tests `/opt/anaconda3/bin/python3 -m pytest -q` from repo root (no -I); IF/instruct pipeline uses the instruct venv
