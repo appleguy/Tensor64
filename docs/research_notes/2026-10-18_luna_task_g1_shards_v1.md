@@ -44,6 +44,6 @@ which files go in, thresholds). Stop and report on anything unexpected.
 - Policy: do not change source lists, exclusions, thresholds, licences or the ordered file list.
 
 ## Receipt and stop
-Reply to the Data Lead and the Lead: `herdr --session claude agent prompt w1:p5 "[peer luna-g1 via herdr; not the owner] ..."` with
+Reply to the Lead (w1:p5) AND the Data Lead (w1:p2): `herdr --session claude agent prompt w1:p5 "[peer luna-g1 via herdr; not the owner] ..."` and the same to `w1:p2`, with
 commit hash, root path, SHA list path, locked-eval hit count, and anything that failed or looked inconsistent. Then stop.
 On any script error, missing value, or mismatched count: stop and report; do not guess or work around it.
