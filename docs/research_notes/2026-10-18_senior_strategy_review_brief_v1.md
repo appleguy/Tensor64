@@ -8,7 +8,9 @@ GLM Full with a large budget; later compare with Opus 5.5.
 ## Fixed facts (all reviewers)
 - Goal: Tensor64 Ultra v1, the most capable English-only assistant that runs bit-exact on a real N64 (8 MiB RDRAM, 64 MiB cart
   SDRAM, RSP vector unit) at >= 1.0 tok/s (stretch 1.5), 128-token hot KV. Deployed today: 433 ms/token with an INT8 table.
-- Model: ~25M-param dense backbone (d_model 512, 3 physical layers looped 4x, GQA 8/2 heads, shared FFN 1024), INT4 QAT, plus a
+- Model (param counts MEASURED from the L255 checkpoint 2026-10-19; an earlier "~25M" counted looped block applications): 11.4M
+  unique dense params = 3 physical blocks 6.69M (each applied 4x, so ~27M block-param applications per token) + tied 8192x512
+  embedding/head 4.19M + 0.53M Engram projections/norms (d_model 512, GQA 8/2 heads, shared FFN 1024), INT4 QAT, plus a
   hashed n-gram "Engram" table (orders 2+3, 4 heads x 64, ~100M INT4 params at 1.5x rows, fits cart SDRAM) with a learned gate.
 - Policy (owner, fixed): English text only; no code, no math, no non-English; no refusals (keep genuine "I'm not sure");
   clean licences; nothing private uploaded.
@@ -43,7 +45,7 @@ Q2. Data: how do we reach 5-20B unique policy-clean English tokens (sources, lic
     the local teacher), and what unique-token target is worth it for this model size?
 Q3. Larger runs: given the data cap, what is the next big run (tokens, epochs, mix, schedule, distillation or not), and is
     DDP across the two 4090s (PCIe only) worth building versus running two independent arms?
-Q4. Instruction-following and factuality at 25M params: what do published tiny-model results say is achievable, and what is
+Q4. Instruction-following and factuality at 11M unique dense params (4x looped) plus a 67-100M-param sparse table: what do published tiny-model results say is achievable, and what is
     the most efficient path (teacher SFT, DPO, KD, curriculum)?
 Q5. Evaluation: what minimal suite and seed count would let us rank arms reliably?
 Q6. A ranked 2-week plan with GPU-hours per item, and which current plans to drop.
