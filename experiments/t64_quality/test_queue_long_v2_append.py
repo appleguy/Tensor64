@@ -405,6 +405,17 @@ class Wave23SpecsAndEvalDiagnostics(unittest.TestCase):
             q.validate_append_entry(entry, diag_taken)
             diag_taken.update((entry["id"], entry["id"] + "_eval"))
 
+    def test_ifeval_ext_fixture_validation(self):
+        taken = {"L98b_s3_c96_207_on_L231"}
+        ok = {"id": "X_ext", "eval_variant": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "fixture": "ext"}}
+        q.validate_append_entry(ok, set(taken))
+        for ev in ({"of": "L98b_s3_c96_207_on_L231", "decoding": "sampled", "fixture": "ext"},
+                   {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "fixture": "lite"}):
+            with self.assertRaises(ValueError):
+                q.validate_append_entry({"id": "X_bad", "eval_variant": ev}, set(taken))
+        rows = [l for l in (Path(__file__).resolve().parent / q.IFEVAL_EXT_FIXTURE.name).read_text(encoding="utf-8").splitlines() if l.strip()]
+        self.assertEqual(len(rows), q.IFEVAL_EXT_PROMPTS)
+
     def test_diagnostic_flags_route_to_unique_eval_outputs(self):
         import tempfile
         td = tempfile.TemporaryDirectory()
@@ -425,7 +436,12 @@ class Wave23SpecsAndEvalDiagnostics(unittest.TestCase):
                 "L250d1_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "engram_mute": True},
                 "L250d2_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "head_fp16": True},
                 "L250s_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "seed": 1997},
+                "L250x_ifeval": {"of": "L98b_s3_c96_207_on_L231", "decoding": "ifeval_lite", "seed": 1997, "fixture": "ext"},
             })
+            x1 = q.command({"id": "L250x_ifeval", "run": "L250x_ifeval", "kind": "eval"})
+            self.assertEqual(x1[x1.index("--fixture") + 1], str(q.IFEVAL_EXT_FIXTURE))
+            self.assertTrue(str(q.eval_dir("L250x_ifeval")).endswith("_ifeval_ext_v1_seed1997_" + q.DATE))
+            self.assertNotIn("--fixture", q.command({"id": "L250s_ifeval", "run": "L250s_ifeval", "kind": "eval"}))
             s1 = q.command({"id": "L250s_ifeval", "run": "L250s_ifeval", "kind": "eval"})
             self.assertEqual(s1[s1.index("--seed") + 1], "1997")
             self.assertTrue(str(q.eval_dir("L250s_ifeval")).endswith("_ifeval_lite_v1_seed1997_" + q.DATE))

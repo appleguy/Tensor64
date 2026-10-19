@@ -82,6 +82,8 @@ EXTRA_QAT_BITS: dict = {}
 EXTRA_KEEP_CKPTS: dict = {}            # jid -> --keep-ckpts override (disk-heavy appended jobs)
 DEPTH_EVAL: dict = {}                  # appended depth-sweep eval id -> {"of": train job id, "depth": int}
 SFT_JOBS: dict = {}                    # appended SFT train job id -> {"base": train job id}
+IFEVAL_EXT_FIXTURE = REPO / "experiments/t64_quality/ifeval_en_ext_v1.jsonl"   # 197 held-out official prompts (077bf7a)
+IFEVAL_EXT_PROMPTS = 197
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
 FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id, ["checkpoint_step": N]}
 EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides, including optional LR schedule
@@ -128,7 +130,8 @@ def eval_dir(jid: str) -> Path:
         diag_suffix = eval_diagnostic_suffix(spec)
         if spec["decoding"] == "ifeval_lite":
             seed_suffix = "" if spec.get("seed", 1996) == 1996 else f"_seed{spec['seed']}"
-            return EVALS / f"longq_{spec['of']}_ifeval_lite_v1{diag_suffix}{seed_suffix}_{DATE}"
+            fixture_name = "ifeval_ext_v1" if spec.get("fixture") == "ext" else "ifeval_lite_v1"
+            return EVALS / f"longq_{spec['of']}_{fixture_name}{diag_suffix}{seed_suffix}_{DATE}"
         return EVALS / f"longq_{spec['of']}_48x128_{spec['decoding']}{diag_suffix}_{DATE}"
     return EVALS / f"longq_{jid}_48x128_{DATE}"
 
@@ -333,7 +336,7 @@ def validate_append_entry(ent: dict, taken: set) -> None:
     if "eval_variant" in ent:  # extra eval of an appended/queued train job's final checkpoint with a decoding variant
         ev = ent["eval_variant"]
         if (not isinstance(ev, dict) or not {"of", "decoding"} <= set(ev)
-                or set(ev) - {"of", "decoding", "engram_mute", "head_fp16", "seed"} or not isinstance(ev["of"], str)
+                or set(ev) - {"of", "decoding", "engram_mute", "head_fp16", "seed", "fixture"} or not isinstance(ev["of"], str)
                 or ev["decoding"] not in ("sampled", "ifeval_lite")):
             raise ValueError("eval_variant must be {of: str, decoding: 'sampled' | 'ifeval_lite'}")
         if (any(k in ev and not isinstance(ev[k], bool) for k in ("engram_mute", "head_fp16"))
@@ -341,6 +344,8 @@ def validate_append_entry(ent: dict, taken: set) -> None:
             raise ValueError("eval_variant diagnostic flags must be bool and may change only one eval variable")
         if "seed" in ev and (ev["decoding"] != "ifeval_lite" or type(ev["seed"]) is not int):
             raise ValueError("eval_variant seed (int) applies only to decoding 'ifeval_lite'")
+        if "fixture" in ev and (ev["decoding"] != "ifeval_lite" or ev["fixture"] != "ext"):
+            raise ValueError("eval_variant fixture applies only to decoding 'ifeval_lite' and must be 'ext'")
         if ev["of"] not in taken:
             raise ValueError("eval_variant target train job unknown: " + ev["of"])
         if set(ent) - {"id", "eval_variant", "description"}:
@@ -746,6 +751,8 @@ def command(row: dict) -> list:
                "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
                "--outdir", str(eval_dir(jid)), "--device", "cuda", "--max-new-tokens", "128",
                "--seed", str(spec.get("seed", 1996))]
+        if spec.get("fixture") == "ext":
+            cmd += ["--fixture", str(IFEVAL_EXT_FIXTURE)]
         if spec.get("engram_mute"):
             cmd.append("--engram-mute")
         if spec.get("head_fp16"):
@@ -821,7 +828,10 @@ def receipt(row: dict) -> dict:
     if jid in VARIANT_EVAL and VARIANT_EVAL[jid]["decoding"] == "ifeval_lite":
         p = eval_dir(jid) / "receipt.json"
         r = json.loads(p.read_text(encoding="utf-8"))
-        if r.get("schema") != "t64-ifeval-lite-v1" or r.get("n_prompts") != 120 or r["checkpoint_sha256"] != sha(eval_ckpt(jid)):
+        ext = VARIANT_EVAL[jid].get("fixture") == "ext"
+        if (r.get("schema") != "t64-ifeval-lite-v1" or r.get("n_prompts") != (IFEVAL_EXT_PROMPTS if ext else 120)
+                or r["checkpoint_sha256"] != sha(eval_ckpt(jid))
+                or ext and r.get("fixture_sha256") != sha(IFEVAL_EXT_FIXTURE)):
             raise RuntimeError("IFEval-lite result missing, partial or for another checkpoint")
         return {"eval_receipt_sha256": sha(p), "eval_root": str(eval_dir(jid)), "checkpoint_sha256": r["checkpoint_sha256"], "prompt_strict": r["result"]["prompt_strict"], "instruction_strict": r["result"]["instruction_strict"]}
     p = eval_dir(jid) / "receipt.json"
