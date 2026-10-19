@@ -37,7 +37,7 @@ Stop and report on anything unexpected; never guess or work around a failed chec
    (= keep all) in addition to 1..4. If the queue has any step-count or duration cap that rejects 76,294 steps, add an explicit
    per-job key `long_run_exception: "owner-2026-10-19-10b"` that is the only way past it (owner-approved single exception).
    Tests in `test_queue_long_v2_append.py` for each new key, including rejects (partial view keys, extra step >= steps).
-4. Run all `experiments/t64_quality/test_*.py` that touch these files with `/opt/anaconda3/bin/python3 -I -m pytest` (Homebrew python3 has no pytest) on the Mac. Commit
+4. Run all `experiments/t64_quality/test_*.py` that touch these files with `/opt/anaconda3/bin/python3 -m pytest` from the repo root, no -I (Homebrew python3 has no pytest; -I drops the repo root) on the Mac. Commit
    (`git pull --rebase --autostash`, commit only your files, push). Do not commit anything under Tensor64-Private.
 
 ## Part B: knowledge-family shares (numbers only, into your report)
