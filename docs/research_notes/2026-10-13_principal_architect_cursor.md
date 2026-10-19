@@ -13,8 +13,8 @@ UPDATE 22:15: wave29 APPENDED (20 IFEval reseed evals, seeds 1997-2000 x L97g/i/
 G1 blocked: Data Lead SIGSTOPped through physical15 (~00:45).
 GPU 1 HOLD ~22:40-23:10: GLM Full E: vs F: A/B (WRX80 Lead); no T64 jobs on GPU 1 until its done note; Full ~176 GB host RAM.
 Next actions, in order:
-1. When wave29 is done (~22:45): pool 5 seeds per arm (600 gens) from evals\longq_<arm>_ifeval_lite_v1[_seed<N>]_20261013\receipt.json
-   and rank prompt-strict/instr-strict with CI; ledger the verdict (does teacher IF data move IF?); that sets the ifc2 plan.
+1. (done 22:30) wave29 graded (ledger): teacher IF lift real but small (best PS .09 pooled vs .053 L97g); all arms ~.06 below gate.
+   Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
 2. ~02:30 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + ifc1+ifc2 combined corpus, same as ifc1 0a9927d; then 1-epoch arm on L255) -> launch in
    Herdr codex tab per the recipe below.
 3. luna-g1: launch ONLY on Data Lead 'go' + 'physical14 done' + final/dedup_counts.json (task file reviewed OK).
