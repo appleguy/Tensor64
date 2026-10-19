@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import struct
@@ -1017,7 +1018,8 @@ def run_timeloop_search(bundle_dir: str | Path, *, docker_executable: str = "doc
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     run_dir = bundle / "timeloop-search" / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
-    stage_parent = Path.home()
+    stage_parent = Path(os.environ.get("T64_WORK", "/Volumes/NVM/AI Coding Projects/Tensor64-work")) / "tl"
+    stage_parent.mkdir(parents=True, exist_ok=True)
     if not stage_parent.is_dir():
         raise TimeloopAdapterError("Docker shared-volume staging directory is unavailable")
 

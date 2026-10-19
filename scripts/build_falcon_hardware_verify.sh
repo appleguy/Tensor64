@@ -10,7 +10,8 @@ export N64_INST
 export PATH="$N64_INST/bin:$PATH"
 
 OUT_DIR="${1:-$ROOT_DIR/dist/falcon-hardware-verify}"
-BUILD_DIR="${T64_FALCON_BUILD_DIR:-$HOME/n64build_falcon_hardware_verify_24}"
+T64_WORK="${T64_WORK:-/Volumes/NVM/AI Coding Projects/Tensor64-work}"
+BUILD_DIR="${T64_FALCON_BUILD_DIR:-$T64_WORK/n64build/n64build_falcon_hardware_verify_24}"
 ROM_NAME="Falcon-H1-24tok-Hardware-Verify.z64"
 MODEL_PACK="$ROOT_DIR/data/falcon-h1-tiny-90m-g64.t64f"
 

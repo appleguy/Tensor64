@@ -10,7 +10,8 @@ export N64_INST
 export PATH="$N64_INST/bin:$PATH"
 
 OUT_DIR="${1:-$ROOT_DIR/dist/pi-frontier-physical}"
-BUILD_DIR="${T64_PI_FRONTIER_BUILD_DIR:-$HOME/n64build_pi_frontier_physical}"
+T64_WORK="${T64_WORK:-/Volumes/NVM/AI Coding Projects/Tensor64-work}"
+BUILD_DIR="${T64_PI_FRONTIER_BUILD_DIR:-$T64_WORK/n64build/n64build_pi_frontier_physical}"
 ROM_TARGET="pi_frontier_physical"
 ROM_NAME="PI-Frontier-Constrained-PI5-7-15-1.z64"
 ELF_NAME="PI-Frontier-Constrained-PI5-7-15-1.elf"

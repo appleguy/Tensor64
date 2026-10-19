@@ -15,6 +15,7 @@ import argparse
 from datetime import datetime
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -26,7 +27,7 @@ ROM = ROOT / "benchmarks/n64/t64_i7_sd_attributed.z64"
 ELF = ROOT / "benchmarks/n64/build_i7_sd_attributed_20261011/t64_i7_sd_attributed.elf"
 HARNESS = ROOT / "scripts/sc64_physical_harness.py"
 GUARD = ROOT / "scripts/check_upstream_main_only.sh"
-OUT = Path.home() / "Tensor64-physical-captures"
+OUT = Path(os.environ.get("T64_WORK", "/Volumes/NVM/AI Coding Projects/Tensor64-work")) / "physical-captures"
 BUILD_ID_PATTERN = re.compile(rb"t64rom1:[0-9a-f]{24}")
 REQUIRED_PROFILES = frozenset({
     "RDRAM_RND_512B", "RDRAM_RND_1KB", "RDRAM_RND_2KB",

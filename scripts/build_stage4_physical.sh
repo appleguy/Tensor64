@@ -10,7 +10,8 @@ export N64_INST
 export PATH="$N64_INST/bin:$PATH"
 
 OUT_DIR="${1:-$ROOT_DIR/dist/stage4-physical}"
-BUILD_DIR="${T64_STAGE4_BUILD_DIR:-$HOME/n64build_stage4_physical}"
+T64_WORK="${T64_WORK:-/Volumes/NVM/AI Coding Projects/Tensor64-work}"
+BUILD_DIR="${T64_STAGE4_BUILD_DIR:-$T64_WORK/n64build/n64build_stage4_physical}"
 ROM_TARGET="stage4_codesign_physical"
 ROM_NAME="Stage4-CoDesign-Schema15-PI5-7-15-1.z64"
 ELF_NAME="Stage4-CoDesign-Schema15-PI5-7-15-1.elf"

@@ -32,7 +32,8 @@ DIST = ROOT / "dist" / "summercart64_payload"
 DEPLOYER = DIST / "host-tools" / "sc64deployer"
 EXTRACTOR = BENCH / "extract_hardware_telemetry.py"
 GUARD = ROOT / "scripts" / "check_upstream_main_only.sh"
-CAPTURE_ROOT = Path.home() / "Tensor64-physical-captures"
+T64_WORK = Path(os.environ.get("T64_WORK", "/Volumes/NVM/AI Coding Projects/Tensor64-work"))
+CAPTURE_ROOT = T64_WORK / "physical-captures"
 TICKS_PER_SECOND = 46_875_000
 ARES = Path("/Applications/ares.app/Contents/MacOS/ares")
 ARES_ROOT = Path("/tmp/ares_runs")
@@ -374,7 +375,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     env["N64_INST"] = str(n64_inst)
     env["PATH"] = str(n64_inst / "bin") + os.pathsep + env.get("PATH", "")
     stamp = dt.datetime.now().strftime("%Y%m%d%H%M%S")
-    build_dir = Path.home() / f"n64build_tensor64_sc64_{args.kind}_{stamp}"
+    build_dir = T64_WORK / "n64build" / f"n64build_tensor64_sc64_{args.kind}_{stamp}"
 
     if args.kind == "production":
         make_args = [

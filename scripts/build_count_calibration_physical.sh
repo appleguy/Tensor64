@@ -10,7 +10,8 @@ export N64_INST
 export PATH="$N64_INST/bin:$PATH"
 
 OUT_DIR="${1:-$ROOT_DIR/dist/count-calibration-physical}"
-BUILD_DIR="${T64_COUNT_CAL_BUILD_DIR:-$HOME/n64build_count_calibration_control_physical}"
+T64_WORK="${T64_WORK:-/Volumes/NVM/AI Coding Projects/Tensor64-work}"
+BUILD_DIR="${T64_COUNT_CAL_BUILD_DIR:-$T64_WORK/n64build/n64build_count_calibration_control_physical}"
 ROM_TARGET="count_calibration_control_physical"
 ROM_NAME="Count-Calibration-Control-PI5-7-15-1.z64"
 ELF_NAME="Count-Calibration-Control-PI5-7-15-1.elf"

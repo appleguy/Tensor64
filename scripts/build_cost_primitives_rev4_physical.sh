@@ -30,7 +30,8 @@ case "$U05_RSP_DIAGNOSTICS" in
 esac
 
 OUT_DIR="${2:-$ROOT_DIR/dist/cost-primitives-rev4/$SCOPE}"
-BUILD_DIR="${T64_COST_REV4_BUILD_DIR:-$HOME/n64build_cost_primitives_rev4_$SCOPE}"
+T64_WORK="${T64_WORK:-/Volumes/NVM/AI Coding Projects/Tensor64-work}"
+BUILD_DIR="${T64_COST_REV4_BUILD_DIR:-$T64_WORK/n64build/n64build_cost_primitives_rev4_$SCOPE}"
 ROM_TARGET="cost_primitives_rev4_$SCOPE"
 ROM_NAME="Cost-Primitives-Schema17-Rev4-$SCOPE-PI5-7-15-1.z64"
 ELF_NAME="Cost-Primitives-Schema17-Rev4-$SCOPE-PI5-7-15-1.elf"

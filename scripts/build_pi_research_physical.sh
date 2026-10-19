@@ -39,7 +39,8 @@ export N64_INST
 export PATH="$N64_INST/bin:$PATH"
 
 OUT_DIR="${2:-$ROOT_DIR/dist/pi-research-physical/rev$REVISION}"
-BUILD_DIR="${T64_PI_RESEARCH_BUILD_DIR:-$HOME/n64build_pi_research_rev${REVISION}_physical}"
+T64_WORK="${T64_WORK:-/Volumes/NVM/AI Coding Projects/Tensor64-work}"
+BUILD_DIR="${T64_PI_RESEARCH_BUILD_DIR:-$T64_WORK/n64build/n64build_pi_research_rev${REVISION}_physical}"
 ROM_TARGET="pi_research_rev${REVISION}_physical"
 ROM_NAME="PI-Research-Rev${REVISION}-PI5-7-15-1.z64"
 ELF_NAME="PI-Research-Rev${REVISION}-PI5-7-15-1.elf"

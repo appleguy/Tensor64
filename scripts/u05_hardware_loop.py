@@ -185,7 +185,8 @@ def prepare(mode: str = "diagnostic") -> dict[str, Any]:
     env = os.environ.copy()
     env["T64_U05_RSP_DIAGNOSTICS"] = config["rsp_diagnostics_env"]
     env["T64_COST_REV4_BUILD_DIR"] = str(
-        Path.home() / config["build_subdir"]
+        Path(os.environ.get("T64_WORK", "/Volumes/NVM/AI Coding Projects/Tensor64-work"))
+        / "n64build" / config["build_subdir"]
     )
     cp = run(
         [

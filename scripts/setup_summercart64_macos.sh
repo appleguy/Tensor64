@@ -172,7 +172,8 @@ prepare_payload() {
     [ -x "$N64_INST/bin/n64tool" ] || die "N64 toolchain not found at $N64_INST. Set N64_INST to the libdragon toolchain directory."
     export N64_INST
     export PATH="$N64_INST/bin:$PATH"
-    build_dir="$HOME/n64build_sc64_setup_$(date +%Y%m%d%H%M%S)_$$"
+    T64_WORK="${T64_WORK:-/Volumes/NVM/AI Coding Projects/Tensor64-work}"
+    build_dir="$T64_WORK/n64build/n64build_sc64_setup_$(date +%Y%m%d%H%M%S)_$$"
 
     printf 'Building the 8 MiB Expansion Pak Falcon telemetry ROM...\n'
     require_main_only_checkout
