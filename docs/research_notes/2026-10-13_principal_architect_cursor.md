@@ -48,6 +48,8 @@ ifc12 e1 on L231 (2x2 with L97i/L97k) when luna-ifc12 reports. Tab closed.
 UPDATE 08:45: L256 step 18,850/76,294 (2.47B tok), train loss 3.05, 180k tok/s, ETA ~20:15 PDT. luna-ifc12 had STOPPED 04:40
 (anaconda lacks lingua) and skipped its receipt (read paid-inference rule as forbidding a wake): re-prompted 08:40 with the instruct
 venv .../t64-instruct-english-20261015/.venv/bin/python3 + explicit receipt authorization. Future task files: say the receipt is authorized.
+UPDATE 08:50: GLM-Mac Lead: re-pin DECLINED (owner kept GLM Full r3 on f7b690a; reload needs memory). Grade its output (and Sol's)
+with the 11.4M-unique-dense correction (ledger 03:10) when it arrives (~20:30 PDT).
 NEXT ACTIONS, in order:
 1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
