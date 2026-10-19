@@ -23,6 +23,12 @@ ROUTING (soft, softened ~03:15: owner has a Claude Full Reset credit, Max refill
 (herdr --session agy agent prompt agy-flash|agy-sonnet; task file with exact paths, never-touch list, result file; Flash = log triage,
 doc condensing, research scans; agy Opus only after asking z-agent Lead). Batch peer messages, no acks, no non-urgent wakeups.
 Plan: z-agent docs/plans/AGY_BUDGET_PLAN_20261019.md.
+OWNER 2026-10-19 (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance); top lane,
+rigor and evidence first; Lead on Opus high; agy Opus 5.5 high allowed for T64 when it clearly helps (tell z-agent Lead first).
+03:10 PARAM CORRECTION (ledger): 11.4M unique dense + 67.1M/100.7M Engram table; '25M' counted looped blocks. Brief fixed 068f2eb;
+asked GLM-Mac Lead to re-pin GLM Full r3 to 068f2eb. Sol review (…_sol_v1.md) used 25M: re-check its comparisons when grading.
+RIGOR BACKLOG: (a) IF eval with prompt-level variance: 120 prompts reseeded understates the CI. Build a larger held-out IF set (IFEval-541
+minus the 120 lite prompts, if the template-masked decontam allows it, with checker coverage) -> Luna task; (b) sweep docs for '25M'.
 Next actions, in order:
 1. (done 22:30) wave29 graded (ledger): teacher IF lift real but small (best PS .09 pooled vs .053 L97g); all arms ~.06 below gate.
    Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
