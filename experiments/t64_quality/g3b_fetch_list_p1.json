@@ -1,0 +1,366 @@
+{
+ "schema": "t64-g1-fetch-list-v1",
+ "note": "G3b tranche part 1/4 (FW sorted 66-110, DCLM 110-189, Cosmo 25-60)",
+ "files": [
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/016_00000.parquet",
+   "size": 2915207788,
+   "sha256": "61f6656a546effba2410036d5cb673848895356b7962f1f8632fa34d9778340f",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/017_00000.parquet",
+   "size": 2911864034,
+   "sha256": "b74cfd7506bb49c0e86edad2bc0d479d8f39c55d32efbc43f29304d09db147ce",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/018_00002.parquet",
+   "size": 2911483625,
+   "sha256": "80bcf4fac6d16a4a5e73e6a175892bbe5878bf13c7054e8161b78c15cbe2e5bc",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/015_00009.parquet",
+   "size": 2911213263,
+   "sha256": "92bbcc2747cba1e2f9e5a7f1483219d704513691fbd189109806d0809b585b23",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/013_00004.parquet",
+   "size": 2909624712,
+   "sha256": "02d278b63f6beadead43d46909bbb1f16acc9891119a53e1dde4531e59bbf572",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/014_00004.parquet",
+   "size": 2908841585,
+   "sha256": "182219bbdecdd0b6c4f58d388cc6e339c424e868b8103ce0b7a6558666906680",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/011_00000.parquet",
+   "size": 2908200707,
+   "sha256": "d5290faf9075d09695a9430c9036e06fbc44e8b13c5c48705478dd4828a831f5",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/015_00006.parquet",
+   "size": 2907799675,
+   "sha256": "01960b3b09b300ec1ba838fad4ebbecd7e32740ab9e0401be7f9a42e945ed490",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/013_00000.parquet",
+   "size": 2907185710,
+   "sha256": "98b4fb014dd1c7a88e72703cdb60c06cfee2e14f85cf5e373fc85bfd8767a853",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/014_00000.parquet",
+   "size": 2906738228,
+   "sha256": "52c4c715a5456739e9c0de20ee7881e2023b2aba7fd94ff2bc85da0a97b15efd",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/012_00006.parquet",
+   "size": 2906529196,
+   "sha256": "75cfb9262c07cbbb84c620db9b22ab3cc062a534c0b74b818b9aec9aedf1981b",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/018_00004.parquet",
+   "size": 2905880759,
+   "sha256": "74172992d79bb3e2d93996f01728c99390c6e8ce105d5bb18e7a6738f19e5f8e",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/015_00005.parquet",
+   "size": 2905735513,
+   "sha256": "f9b423436c84ca53196300997da3c2b4a8259f362d0b84ee5e52ac6fc323fe96",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/013_00001.parquet",
+   "size": 2905295810,
+   "sha256": "5f4bba548250f1c2433332f915da025926b0d01f33c87960931ad63f121df76e",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/018_00007.parquet",
+   "size": 2905054825,
+   "sha256": "a1d3b86d925e6a6f4c24cec3b6159885beaeb448635dc6a986e1a7b73f873379",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/017_00001.parquet",
+   "size": 2904726153,
+   "sha256": "115624a5bae5ff5075b67a1b52a2758b79b6f6672ac5cddd64c9f4c4fc63b20a",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/011_00007.parquet",
+   "size": 2903832786,
+   "sha256": "86e66d0845e879f121c67f39dfe1fa3049e7c8e7b3162752eadba84fd8e58563",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/012_00004.parquet",
+   "size": 2902503628,
+   "sha256": "dcfe219caf5d39b6bc53560c1a02d94376570c5eaa519e8f9bf923e598203a46",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/017_00002.parquet",
+   "size": 2902133304,
+   "sha256": "485cd79395c3c5405012cc7de719b4a6f556aeec90c1d64375fcf7cc84464dcf",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "dclm_edu",
+   "repo": "HuggingFaceTB/dclm-edu",
+   "rev": "dbad8ad71224482740cd9c9d353591adbf62fe04",
+   "path": "data/013_00002.parquet",
+   "size": 2900428840,
+   "sha256": "3dcd67ff2e633c2298e0a05c970cdb9a8b55415aad0befe01bcab64a3508d8b3",
+   "license": "cc-by-4.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00107-of-00234.parquet",
+   "size": 2321640683,
+   "sha256": "20fc36cb93798c7edf43a1a69891a329cfb7a6e0db325828a98cf679a77e768f",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00067-of-00234.parquet",
+   "size": 2314525391,
+   "sha256": "f78d04096f289ae5efef315e8d2a9f4799ad5b27ba9a6a13c952d5bb228252eb",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00074-of-00234.parquet",
+   "size": 2301756708,
+   "sha256": "6369fcd56d94e17ce90e6360f9608d6de17402c481114fd3e62fa22898663bb5",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00081-of-00234.parquet",
+   "size": 2295636298,
+   "sha256": "02d188d2c0b3eb29450bb89ec2614bb6209bd8d5521a3bafc4ac36b4a4a62540",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00084-of-00234.parquet",
+   "size": 2293341554,
+   "sha256": "c20c462ebc4458dd12ca2a0393ec1971c90506a3ad81a89d5f1ec2984d993165",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00082-of-00234.parquet",
+   "size": 2291042350,
+   "sha256": "54b19f880cc233478cc74457b4c7511e22680240df9548784c342abc655f6c3c",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00087-of-00234.parquet",
+   "size": 2287900401,
+   "sha256": "0cb38cada9ae3b57ca55044caa6482bab62285a635a01b1f383fd9abd36b1367",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00094-of-00234.parquet",
+   "size": 2283744961,
+   "sha256": "cd832abaae6d10894fda1904505c1bcfe8cfa87370a628f2bd578ee19a2a6d4f",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00098-of-00234.parquet",
+   "size": 2277988317,
+   "sha256": "1f3547ddfc81a754e4f6329137df0c03967bdd764880641a087bec0f2779d0bc",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00078-of-00234.parquet",
+   "size": 2272451110,
+   "sha256": "789476603129e4744c0fcf58ea3ae62510a73b7422227c8ada7488a2e92ebe14",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "fineweb_dedup",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "fineweb-edu-dedup/train-00075-of-00234.parquet",
+   "size": 2262647059,
+   "sha256": "b697f41a070a9e77a60c222d5473f3f18de0f913580053ba8ffe40ed3197ad08",
+   "license": "odc-by-1.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00054-of-00104.parquet",
+   "size": 1178553736,
+   "sha256": "c1d844f528d89ca72391f5f91f6d5732080c6b41e75354c6825311636246613f",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00036-of-00104.parquet",
+   "size": 1177786572,
+   "sha256": "bd6a5e66892a2184b081d5f09547035910f3672880f3252d001a32af3683b3b7",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00028-of-00104.parquet",
+   "size": 1177381687,
+   "sha256": "d9439beaed1e5e1c6a66d7600efedcc26cbbc50831a8ac1b1d2f3e885f070b4b",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00057-of-00104.parquet",
+   "size": 1177030306,
+   "sha256": "0ac9a4c2b9faaa5368f8a93b1247ea1af025f33ce6e97b8f43953363b3751a7f",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00044-of-00104.parquet",
+   "size": 1176607232,
+   "sha256": "9a010690923fcd1eb4ee57715568d079ffc4e9eb59b5754dbaaefc6d67ca5f77",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00027-of-00104.parquet",
+   "size": 1176468135,
+   "sha256": "813cbf7ec1283c61b311b69c82a4e4ef012facf8a76ee139a92a8a097e8b51b2",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00031-of-00104.parquet",
+   "size": 1176200164,
+   "sha256": "53d027d0aecc9a896b2d201608fa675d36b84844c5f4b4459b876e9397fdd76b",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00042-of-00104.parquet",
+   "size": 1175785060,
+   "sha256": "54cebcd5035e892a032d45b2f78f4cd897bc2eb1c5ad98a1cf5ce707b16590e8",
+   "license": "apache-2.0"
+  },
+  {
+   "name": "cosmopedia",
+   "repo": "HuggingFaceTB/smollm-corpus",
+   "rev": "3ba9d605774198c5868892d7a8deda78031a781f",
+   "path": "cosmopedia-v2/train-00034-of-00104.parquet",
+   "size": 1175159100,
+   "sha256": "f592e2be64396ee86cb7a2b7505d8ea68ac8f00eea82f623750f4ec6fa0e246e",
+   "license": "apache-2.0"
+  }
+ ]
+}
