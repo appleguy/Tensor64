@@ -58,9 +58,11 @@ Since 15:58 (all in ledger 15:53 / 15:56 / 16:06 / 16:35): wave31 graded (teache
 owner GLM question answered + selector "Add Flash to review" passed to t64-codesign (its W4). Queue cap fix 7de33f2 (500) in repo.
 COMMIT HYGIENE: other agents stage files in this checkout; always `git commit -m ... -- <paths>` (d0d7e6b swept a Luna file).
 LIVE:
-- cuda:1 DPO-off launcher (relaunched 16:30 after a tokenizer fix dc0f42a; WRX80 repo tokenizer.json bytes differ from the lock, use
-  E:\Tensor64\corpus-cache\frozen8k_tokenizer_with_metadata_v1\tokenizer.json). lr5e-6 training ~11 min, then evals, then lr5e-5;
-  done ~18:15. Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
+- UPDATE 16:34 (machine clock; stamps above ran ahead): DPO v1 COLLAPSED (chosen logp -107 -> -558 by step 580), killed;
+  v2 launcher (a0bd74d, ledger 16:34) RUNNING on cuda:1 since 16:33: arms RPOoff_L97n_a1_lr5e-6 (--sft-alpha 1.0, 1 epoch) and
+  DPOoff_L97n_lr5e-6_s100 (max-steps 100); ~0.2 s/step; done ~18:30. Check runs\direct_RPOoff_L97n_a1_lr5e-6\progress.jsonl:
+  chosen_log_probability must stay near -100 (collapse = falling below ~-200). Launch detached with Invoke-CimMethod
+  Win32_Process Create (survives ssh exit). Use the frozen E: tokenizer (WRX80 repo tokenizer.json bytes differ from the lock). Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
   (evals\direct_L97n_ifc12_c96_e1_on_L231_ifeval_ext_v1_seed*). GRADE per ledger 15:56 rule: pooled lite+ext x5 PS vs L97n
   (ifeval_bootstrap_ci_v1.py --pool-ext; arms = lite gens (L97n: evals\longq_L97n_*ifeval_lite_v1*; DPO: evals\direct_<arm>_ifeval_lite_v1_seed*)
   + ext gens), MC600 paired (mc600_paired_v1.py; DPO: evals\direct_<arm>_factual_likelihood_v1), EOS>=.98/median<=80 pooled 5 seeds.
