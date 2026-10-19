@@ -39,6 +39,8 @@ NEXT: (1) luna-ifc12 receipt -> wave31 (+L97n). (2) ~14:25 L257. (3) L258 once o
 UPDATE 09:35: owner KEEPS L258 (selector); WRX80 Lead still needs the owner's answer in its own selector. GLM Full next run =
 brief be3e1df (request json beside it); sent to GLM-Mac Lead via SendMessage (herdr rejects prompts while a pane is blocked); it
 launches only on the owner's go (Full alongside tape). Grade its answer when the paths arrive; Q3 = pre-registration for L257/L258.
+UPDATE 09:40: L258 STARTED 09:23:25 PDT on the 3090 (WRX80 Lead; owner confirmed; launcher PID 35984; log shows 112.1M params
+incl. 100.7M Engram = 11.4M dense, as intended). ~10 h -> ~19:30 PDT; then run its factual + ifeval lite evals DIRECTLY on the 3090.
 
 ## HANDOFF 2026-10-19 03:35 PDT (O-046 self-clear at 253k; read this first; Lead on OPUS HIGH, owner)
 Owner (via z-agent Lead): Tensor64 = owner's primary bid for an AI job (ex-Google Director of ML Performance): top lane, rigor and
