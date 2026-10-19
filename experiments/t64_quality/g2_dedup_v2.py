@@ -152,15 +152,20 @@ def main():
         with (src / name).open("rb") as f:
             f.seek(int(offs[name][loc])); return json.loads(f.readline())
     # exact-Jaccard verification of LSH candidates (T64 rule: FP>5% in pilot): un-drop pairs below the threshold
-    verified_out = 0
+    verified_out = 0; vj = []
     if a.verify_jaccard > 0:
         for p in np.nonzero(near_dup)[0]:
             c = int(canon_near[p])
             sa, sb = shingles(row(int(p))["text"]), shingles(row(c)["text"])
-            if len(sa & sb) / max(1, len(sa | sb)) < a.verify_jaccard:
+            j = len(sa & sb) / max(1, len(sa | sb)); vj.append(j)
+            if j < a.verify_jaccard:
                 near_dup[p] = False; canon_near[p] = -1; verified_out += 1
         print("near duplicates after exact-Jaccard>=%.2f verify" % a.verify_jaccard, int(near_dup.sum()), "unflagged", verified_out, flush=True)
     T["verify_s"] = round(time.time() - t2)
+    edges = [0, .1, .3, .5, .6, .7, 1.01]
+    hist_all = np.histogram(vj, bins=edges)[0].tolist() if vj else []
+    hist_unflagged = np.histogram([x for x in vj if x < a.verify_jaccard], bins=edges)[0].tolist() if vj else []
+    print("verify jaccard hist bins", edges, "all", hist_all, "unflagged", hist_unflagged, flush=True)
     drop = exact_dup | near_dup
     print("near duplicates", int(near_dup.sum()), "total dropped", int(drop.sum()), flush=True)
     T["lsh_s"] = round(time.time() - t2)
@@ -204,7 +209,7 @@ def main():
         "method": "exact normalized-text xxh64 first-occurrence, then MinHash 112 perms (xxh64 5-word shingles), 14 bands x 8 rows, first occurrence kept; keep rule = file (source-priority) order then lowest ordinal; cluster id = pre-dedup global ordinal+1 of kept docs that absorbed drops",
         "total": int(n), "exact_dropped": int(exact_dup.sum()), "minhash_dropped": int(near_dup.sum()), "kept": int((~drop).sum()),
         "files": counts, "timings": T, "peak_rss_gb": peak_rss_gb(), "scratch_bytes": scratch_bytes, "limit_rows": a.limit_rows,
-        "verify_jaccard": a.verify_jaccard, "unflagged_by_verify": verified_out, "fp_sample": {"n": len(pairs), "below_0.7": fp}}, indent=1))
+        "verify_jaccard": a.verify_jaccard, "unflagged_by_verify": verified_out, "verify_hist_bins": edges, "verify_hist_all": hist_all, "verify_hist_unflagged": hist_unflagged, "fp_sample": {"n": len(pairs), "below_0.7": fp}}, indent=1))
     print(json.dumps({"timings": T, "peak_rss_gb": peak_rss_gb(), "scratch_bytes": scratch_bytes, "kept": int((~drop).sum()), "fp": [fp, len(pairs)]}))
 
 
