@@ -1,0 +1,70 @@
+{
+  "artifact_kind": "tensor64_probe_rom1a_run_manifest",
+  "schema": "tensor64-probe-rom1a-manifest-v1",
+  "task_id": "20261019-160634-bb6e",
+  "status": "predictions_frozen_before_build_or_run",
+  "scope": {
+    "included": [
+      "promoted grouped INT4 ScaledGemv_Batch control",
+      "symmetric signed INT4 with one Q15 scale per output row",
+      "grouped INT4 batch-k at k=2,4,8 with one weight unpack shared across k activations"
+    ],
+    "excluded": ["INT8", "INT2", "ternary", "console or SummerCart64 access"],
+    "shapes": [
+      {"rows": 32, "cols": 64, "groups": 1},
+      {"rows": 512, "cols": 512, "groups": 8}
+    ],
+    "optional_shapes_skipped": [
+      {"rows": 1024, "cols": 512},
+      {"rows": 512, "cols": 1024}
+    ],
+    "optional_shape_reason": "The ROM repeats a 512x512 matrix across five formats and five repetitions; wider additions are not cheap for the physical run budget."
+  },
+  "numerical_contract": {
+    "activation": "int16 values in [-8191,8191]; all formats use the same seeded activation columns",
+    "grouped_weight": "unsigned nibble 0..15 interpreted as q-8; Q15 scale 512 per 8-row by 64-column tile; output adds floor(dot*scale/512) per 64-column group",
+    "symmetric_weight": "two's-complement INT4 in [-8,7]; Q15 scale 4096+(row mod 5)*2048 once after the full dot; output=floor(dot*row_scale/512)",
+    "batch_k": "grouped INT4 contract independently applied to each activation column; one decoded weight tile feeds k=2,4,8 activation vectors",
+    "oracle": "int64 scalar accumulation and mathematical floor division by 512; final values must fit signed int32"
+  },
+  "predictions": [
+    {"case_id": "control_grouped_32x64", "median_mmac_s": 121, "interval80_mmac_s": [108, 134], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state 32x64 tile"},
+    {"case_id": "control_grouped_512x512", "median_mmac_s": 121, "interval80_mmac_s": [108, 134], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile prediction; full-matrix queue and DMA effects remain unmodeled"},
+    {"case_id": "row_scale_32x64", "median_mmac_s": 150, "interval80_mmac_s": [115, 185], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state 32x64 tile"},
+    {"case_id": "row_scale_512x512", "median_mmac_s": 150, "interval80_mmac_s": [115, 185], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile prediction; full-matrix queue and DMA effects remain unmodeled"},
+    {"case_id": "batchk2_32x64", "median_mmac_s": 160, "interval80_mmac_s": [125, 205], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=2"},
+    {"case_id": "batchk2_512x512", "median_mmac_s": 160, "interval80_mmac_s": [125, 205], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=2; full-matrix queue and DMA effects remain unmodeled"},
+    {"case_id": "batchk4_32x64", "median_mmac_s": 205, "interval80_mmac_s": [150, 270], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=4"},
+    {"case_id": "batchk4_512x512", "median_mmac_s": 205, "interval80_mmac_s": [150, 270], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=4; full-matrix queue and DMA effects remain unmodeled"},
+    {"case_id": "batchk8_32x64", "median_mmac_s": 245, "interval80_mmac_s": [165, 330], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=8"},
+    {"case_id": "batchk8_512x512", "median_mmac_s": 245, "interval80_mmac_s": [165, 330], "source": "2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md §3/§5", "scope": "steady-state tile; k=8; full-matrix queue and DMA effects remain unmodeled"}
+  ],
+  "repetitions": {
+    "warmup_per_case": 1,
+    "measured_samples_per_case": 5,
+    "order": "even sample numbers traverse forward case order; odd sample numbers traverse reverse case order",
+    "timer": "raw CP0 Count start/issue/end; no physical timing result is present in this build manifest"
+  },
+  "compute_only_control": {
+    "source": "new probe overlay Probe_Preload/Probe_Compute/Probe_Store commands",
+    "resident_feature": "one 8x64 weight tile and k activation vectors in RSP DMEM",
+    "timed_boundary": "resident nibble unpack plus dot product; no SP DMA inside the compute interval",
+    "reported_separately_from": "DMA-inclusive full-shape run"
+  },
+  "expected_sram_layout": {
+    "total_bytes": 32768,
+    "header": {"offset": 0, "bytes": 32},
+    "csv_payload": {"offset": 32, "end_offset_exclusive": 31968},
+    "journal": {"offset": 31968, "bytes": 64},
+    "recovery": {"offset": 32032, "bytes": 64},
+    "crash_record": {"offset": 32096, "bytes": 608},
+    "live_record": {"offset": 32704, "bytes": 64}
+  },
+  "physical": {
+    "console_access_performed": false,
+    "console_identity": "to be captured by HIL operator",
+    "sc64_identity_firmware": "to be captured by HIL operator",
+    "pwd": "record dom1_pwd from the runtime register profile; ROM does not select or change it",
+    "results_class": "physical-hardware observation only after the separate HIL capture"
+  }
+}

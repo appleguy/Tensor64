@@ -1,0 +1,350 @@
+#include <rsp_queue.inc>
+
+/* ROM 1a experimental INT4 probe overlay.
+ *
+ * A command handles one 8-row x 64-column tile.  Packed input is the same
+ * tiled nibble layout used by rsp_scaled_i4.S.  The decoded tile is expanded
+ * once into DMEM as 64 vectors of eight rows, then reused for k activations.
+ * k<=8 needs 1024 bytes of activation DMEM and 256 bytes of output DMEM.
+ *
+ * Mode 0 leaves nibbles unsigned for the grouped-INT4 oracle to apply its
+ * per-column activation-sum correction and tile scale on the CPU.  Mode 1
+ * sign-extends two's-complement INT4 before the dot; one row scale is applied
+ * after all 64-column groups by the CPU harness.  These candidate boundaries
+ * are explicit in ROM1A_SAMPLE records; this is not the promoted kernel.
+ */
+
+#define P_ACT   (%lo(P_STATE) + 0x000)
+#define P_PACK  (%lo(P_STATE) + 0x400)
+#define P_DENSE (%lo(P_STATE) + 0x500)
+#define P_OUT   (%lo(P_STATE) + 0x900)
+#define P_CANARY (%lo(P_STATE) + 0xA10)
+#define P_CONST (%lo(P_CONST_DATA))
+
+.set noreorder
+.set at
+.data
+RSPQ_BeginOverlayHeader
+    RSPQ_DefineCommand Probe_Run, 32
+    RSPQ_DefineCommand Probe_Preload, 16
+    RSPQ_DefineCommand Probe_Compute, 8
+    RSPQ_DefineCommand Probe_Store, 8
+RSPQ_EndOverlayHeader
+
+RSPQ_BeginSavedState
+    .align 4
+P_STATE: .ds.b 0xA20
+RSPQ_EndSavedState
+
+.align 4
+P_CONST_DATA:
+    .half 15,15,15,15,15,15,15,15
+    .half 4096,4096,4096,4096,4096,4096,4096,4096
+    .half 256,256,256,256,256,256,256,256
+    .half 16,16,16,16,16,16,16,16
+    .half 8,8,8,8,8,8,8,8
+
+.text
+.macro unpack_4words off0, off1, off2, off3
+    lqv  $v03, 0, \off0, t8
+    lqv  $v07, 0, \off1, t8
+    lqv  $v11, 0, \off2, t8
+    lqv  $v15, 0, \off3, t8
+    vand  $v00, $v03, $v24
+    vand  $v04, $v07, $v24
+    vand  $v08, $v11, $v24
+    vand  $v12, $v15, $v24
+    vmudl $v01, $v03, $v25
+    vmudl $v05, $v07, $v25
+    vmudl $v09, $v11, $v25
+    vmudl $v13, $v15, $v25
+    vand  $v01, $v01, $v24
+    vand  $v05, $v05, $v24
+    vand  $v09, $v09, $v24
+    vand  $v13, $v13, $v24
+    vmudl $v02, $v03, $v26
+    vmudl $v06, $v07, $v26
+    vmudl $v10, $v11, $v26
+    vmudl $v14, $v15, $v26
+    vand  $v02, $v02, $v24
+    vand  $v06, $v06, $v24
+    vand  $v10, $v10, $v24
+    vand  $v14, $v14, $v24
+    vmudl $v03, $v03, $v27
+    vmudl $v07, $v07, $v27
+    vmudl $v11, $v11, $v27
+    vmudl $v15, $v15, $v27
+.endm
+
+.macro signedify
+    /* For signed mode v31=8; for unsigned mode v31=0.  x^8-8 sign-extends
+       a two's-complement nibble without an activation-sum correction. */
+    vxor $v00,$v00,$v31
+    vsub $v00,$v00,$v31
+    vxor $v01,$v01,$v31
+    vsub $v01,$v01,$v31
+    vxor $v02,$v02,$v31
+    vsub $v02,$v02,$v31
+    vxor $v03,$v03,$v31
+    vsub $v03,$v03,$v31
+    vxor $v04,$v04,$v31
+    vsub $v04,$v04,$v31
+    vxor $v05,$v05,$v31
+    vsub $v05,$v05,$v31
+    vxor $v06,$v06,$v31
+    vsub $v06,$v06,$v31
+    vxor $v07,$v07,$v31
+    vsub $v07,$v07,$v31
+    vxor $v08,$v08,$v31
+    vsub $v08,$v08,$v31
+    vxor $v09,$v09,$v31
+    vsub $v09,$v09,$v31
+    vxor $v10,$v10,$v31
+    vsub $v10,$v10,$v31
+    vxor $v11,$v11,$v31
+    vsub $v11,$v11,$v31
+    vxor $v12,$v12,$v31
+    vsub $v12,$v12,$v31
+    vxor $v13,$v13,$v31
+    vsub $v13,$v13,$v31
+    vxor $v14,$v14,$v31
+    vsub $v14,$v14,$v31
+    vxor $v15,$v15,$v31
+    vsub $v15,$v15,$v31
+.endm
+
+.macro store_16 base
+    sqv $v00, 0, 0x00, \base
+    sqv $v01, 0, 0x10, \base
+    sqv $v02, 0, 0x20, \base
+    sqv $v03, 0, 0x30, \base
+    sqv $v04, 0, 0x40, \base
+    sqv $v05, 0, 0x50, \base
+    sqv $v06, 0, 0x60, \base
+    sqv $v07, 0, 0x70, \base
+    sqv $v08, 0, 0x80, \base
+    sqv $v09, 0, 0x90, \base
+    sqv $v10, 0, 0xa0, \base
+    sqv $v11, 0, 0xb0, \base
+    sqv $v12, 0, 0xc0, \base
+    sqv $v13, 0, 0xd0, \base
+    sqv $v14, 0, 0xe0, \base
+    sqv $v15, 0, 0xf0, \base
+.endm
+
+Probe_Run:
+    /* a0 packed tile, a1 [k][64] int16 activations, a2 [k][8] int32 output,
+       a3 k, extra arg mode at command byte 16. */
+    move s7, ra
+    move s5, a0
+    move s3, a1
+    move s2, a2
+    move s6, a3
+    lw   s1, CMD_ADDR(16,32)
+    move s0, s3
+    li   s4, P_ACT
+    sll  t0, s6, 7
+    addiu t0, -1
+    move t1, zero
+    jal  DMAIn
+    nop
+    move s0, s5
+    li   s4, P_PACK
+    li   t0, 255
+    move t1, zero
+    jal  DMAIn
+    nop
+    jal  .Lcompute
+    nop
+    move s0, s2
+    li   s4, P_OUT
+    sll  t0, s6, 5
+    addiu t0, 7
+    move t1, zero
+    jal  DMAOut
+    nop
+    move ra, s7
+    jr   ra
+    nop
+
+Probe_Preload:
+    /* a0 packed tile, a1 [k][64] activations, a2 k. */
+    move s7, ra
+    move s5, a0
+    move s3, a1
+    move s6, a2
+    move s0, s3
+    li   s4, P_ACT
+    sll  t0, s6, 7
+    addiu t0, -1
+    move t1, zero
+    jal  DMAIn
+    nop
+    move s0, s5
+    li   s4, P_PACK
+    li   t0, 255
+    move t1, zero
+    jal  DMAIn
+    nop
+    move ra, s7
+    jr   ra
+    nop
+
+Probe_Compute:
+    /* a0 k, a1 mode; inputs remain resident from Probe_Preload. */
+    move s7, ra
+    move s6, a0
+    move s1, a1
+    jal  .Lcompute
+    nop
+    move ra, s7
+    jr   ra
+    nop
+
+Probe_Store:
+    /* a0 output RDRAM address, a1 k; stores the resident compute result. */
+    move s7, ra
+    move s2, a0
+    move s6, a1
+    move s0, s2
+    li   s4, P_OUT
+    sll  t0, s6, 5
+    addiu t0, 7
+    move t1, zero
+    jal  DMAOut
+    nop
+    move ra, s7
+    jr   ra
+    nop
+
+.Lcompute:
+    /* Decode once, then run one dot per activation against the resident tile. */
+    li   t0, P_CANARY
+    li   t1, 0x13579bdf
+    sw   t1, 0(t0)
+    sw   t1, 4(t0)
+    sw   t1, 8(t0)
+    sw   t1, 12(t0)
+    li   t0, P_CONST
+    lqv  $v24, 0, 0x00, t0
+    lqv  $v25, 0, 0x10, t0
+    lqv  $v26, 0, 0x20, t0
+    lqv  $v27, 0, 0x30, t0
+    vxor $v30, $v30, $v30
+    beqz s1, .Lunsigned_mode
+    nop
+    li   t0, 8
+    mtc2 t0, $v31.e0
+    vor  $v31, $v30, $v31.e0
+    b    .Lmode_ready
+    nop
+.Lunsigned_mode:
+    vxor $v31, $v31, $v31
+.Lmode_ready:
+    ctc2 zero, COP2_CTRL_VCO
+    li   t8, P_PACK
+    li   t9, P_DENSE
+
+    unpack_4words 0x00,0x10,0x20,0x30
+    signedify
+    store_16 t9
+    addiu t9, 0x100
+    unpack_4words 0x40,0x50,0x60,0x70
+    signedify
+    store_16 t9
+    addiu t9, 0x100
+    unpack_4words 0x80,0x90,0xa0,0xb0
+    signedify
+    store_16 t9
+    addiu t9, 0x100
+    unpack_4words 0xc0,0xd0,0xe0,0xf0
+    signedify
+    store_16 t9
+
+    move t4, zero
+.Lk_loop:
+    li   t0, P_DENSE
+    li   t1, P_ACT
+    sll  t2, t4, 7
+    addu t1, t1, t2
+    lqv  $v20, 0, 0x00, t1
+    lqv  $v16, 0, 0x00, t0
+    lqv  $v17, 0, 0x10, t0
+    lqv  $v18, 0, 0x20, t0
+    lqv  $v19, 0, 0x30, t0
+    vmudh $v28, $v16, $v20.e0
+    vmadh $v28, $v17, $v20.e1
+    vmadh $v28, $v18, $v20.e2
+    vmadh $v28, $v19, $v20.e3
+    lqv  $v16, 0, 0x40, t0
+    lqv  $v17, 0, 0x50, t0
+    lqv  $v18, 0, 0x60, t0
+    lqv  $v19, 0, 0x70, t0
+    vmadh $v28, $v16, $v20.e4
+    vmadh $v28, $v17, $v20.e5
+    vmadh $v28, $v18, $v20.e6
+    vmadh $v28, $v19, $v20.e7
+    addiu t0, 0x80
+    addiu t1, 0x10
+    li   t5, 7
+.Ldot_chunk:
+    lqv  $v20, 0, 0x00, t1
+    lqv  $v16, 0, 0x00, t0
+    lqv  $v17, 0, 0x10, t0
+    lqv  $v18, 0, 0x20, t0
+    lqv  $v19, 0, 0x30, t0
+    vmadh $v28, $v16, $v20.e0
+    vmadh $v28, $v17, $v20.e1
+    vmadh $v28, $v18, $v20.e2
+    vmadh $v28, $v19, $v20.e3
+    lqv  $v16, 0, 0x40, t0
+    lqv  $v17, 0, 0x50, t0
+    lqv  $v18, 0, 0x60, t0
+    lqv  $v19, 0, 0x70, t0
+    vmadh $v28, $v16, $v20.e4
+    vmadh $v28, $v17, $v20.e5
+    vmadh $v28, $v18, $v20.e6
+    vmadh $v28, $v19, $v20.e7
+    addiu t0, 0x80
+    addiu t1, 0x10
+    addiu t5, -1
+    bnez t5, .Ldot_chunk
+    nop
+    vsar $v29, COP2_ACC_MD
+    vsar $v30, COP2_ACC_HI
+    sll  t1, t4, 5
+    li   t0, P_OUT
+    addu t0, t0, t1
+    sqv  $v29, 0, 0x00, t0
+    sqv  $v30, 0, 0x10, t0
+    addiu t4, 1
+    sltu t2, t4, s6
+    bnez t2, .Lk_loop
+    nop
+    li   t0, P_CANARY
+    li   t1, 0x13579bdf
+    lw   t2, 0(t0)
+    bne  t2, t1, .Lcanary_bad
+    nop
+    lw   t2, 4(t0)
+    bne  t2, t1, .Lcanary_bad
+    nop
+    lw   t2, 8(t0)
+    bne  t2, t1, .Lcanary_bad
+    nop
+    lw   t2, 12(t0)
+    bne  t2, t1, .Lcanary_bad
+    nop
+    move t2, zero
+    b    .Lcanary_status
+    nop
+.Lcanary_bad:
+    li   t2, 1
+.Lcanary_status:
+    sll  t3, s6, 5
+    li   t0, P_OUT
+    addu t0, t0, t3
+    sw   t2, 0(t0)
+    sw   t2, 4(t0)
+    jr   ra
+    nop

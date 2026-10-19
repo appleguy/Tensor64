@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Host tests for ROM 1a's strict telemetry verifier."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HERE = Path(__file__).resolve().parent
+SPEC = importlib.util.spec_from_file_location(
+    "verify_probe_rom1a", HERE / "verify_probe_rom1a.py"
+)
+verify_probe_rom1a = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(verify_probe_rom1a)
+MANIFEST = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
+
+
+def capture(*, corrupt_crc: bool = False, break_order: bool = False) -> bytes:
+    cases = [entry["case_id"] for entry in MANIFEST["predictions"]]
+    lines = [
+        "META,schema=1,kind=probe_rom1a,probe_revision=1",
+        "META,rom_build_id=t64rom1:test-build",
+    ]
+    repetitions = MANIFEST["repetitions"]["measured_samples_per_case"]
+    for sample in range(repetitions):
+        order = cases if sample % 2 == 0 else list(reversed(cases))
+        if break_order and sample == 0:
+            order = list(reversed(order))
+        for pos, case_id in enumerate(order):
+            rows, cols = (int(part) for part in case_id.rsplit("_", 1)[1].split("x"))
+            k = (int(case_id.split("batchk", 1)[1].split("_", 1)[0])
+                 if "batchk" in case_id else 1)
+            start = 1000 + sample * 1000 + pos * 10
+            crc = "0123abcd"
+            output_crc = "ffffffff" if corrupt_crc and sample == 0 and pos == 0 else crc
+            attrs = {
+                "case_id": case_id,
+                "sample": str(sample),
+                "order_index": str(pos),
+                "rows": str(rows),
+                "cols": str(cols),
+                "k": str(k),
+                "macs": str(rows * cols * k),
+                "compute_only_macs": str(8 * 64 * k),
+                "input_crc": "89abcdef",
+                "output_crc": output_crc,
+                "oracle_crc": crc,
+                "mismatches": "0",
+                "output_guard_ok": "1",
+                "dmem_canary_ok": "1",
+                "dma_raw_start": str(start),
+                "dma_raw_issue": str(start + 2),
+                "dma_raw_end": str(start + 8),
+                "dma_ticks": "8",
+                "compute_raw_start": str(start + 20),
+                "compute_raw_issue": str(start + 22),
+                "compute_raw_end": str(start + 28),
+                "compute_ticks": "8",
+                "cpu_epilogue_ticks": "1",
+            }
+            fields = ",".join(f"{key}={value}" for key, value in attrs.items())
+            lines.append(f"T64BENCH,ROM1A_SAMPLE,{fields}")
+    lines.extend([
+        "T64BENCH,ROM1A_DONE,1",
+        "STATUS,probe_rom1a,passed",
+    ])
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+class ProbeRom1aVerifierTests(unittest.TestCase):
+    def test_shared_c_int64_oracle_contract(self):
+        compiler = shutil.which("cc") or shutil.which("clang")
+        if compiler is None:
+            self.skipTest("host C compiler is unavailable")
+        with tempfile.TemporaryDirectory(prefix="probe-rom1a-oracle-") as temp_dir:
+            executable = Path(temp_dir) / "oracle_contract"
+            subprocess.run([
+                compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                "-I", str(HERE), str(HERE / "test_oracle_contract.c"),
+                "-o", str(executable),
+            ], check=True)
+            subprocess.run([str(executable)], check=True)
+
+    def test_complete_capture(self):
+        result = verify_probe_rom1a.verify_capture(capture(), MANIFEST)
+        self.assertEqual(result["status"], "validated_complete")
+        self.assertEqual(result["sample_rows"], 50)
+        self.assertEqual(result["cases"], 10)
+
+    def test_output_crc_mismatch_rejected(self):
+        with self.assertRaisesRegex(ValueError, "output/oracle CRC mismatch"):
+            verify_probe_rom1a.verify_capture(capture(corrupt_crc=True), MANIFEST)
+
+    def test_alternating_order_violation_rejected(self):
+        with self.assertRaisesRegex(ValueError, "frozen alternating case order"):
+            verify_probe_rom1a.verify_capture(capture(break_order=True), MANIFEST)
+
+
+if __name__ == "__main__":
+    unittest.main()
