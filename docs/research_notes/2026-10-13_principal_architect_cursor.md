@@ -45,6 +45,9 @@ append wave31 (old-chain-safe: no fixture key) -> L97m on cuda:1; then ext x5 fo
 UPDATE 08:35: luna-ifxrun DONE (eae2d48; ledger 08:35): ext is easier (1.10 instr/prompt) -> gate stays on lite; pooled 317 for
 ranking; best IF arm L97j (ifc1 e2 on L231) .170 pooled; L231-based arms transfer better than L255-based. wave31 must add L97n =
 ifc12 e1 on L231 (2x2 with L97i/L97k) when luna-ifc12 reports. Tab closed.
+UPDATE 08:45: L256 step 18,850/76,294 (2.47B tok), train loss 3.05, 180k tok/s, ETA ~20:15 PDT. luna-ifc12 had STOPPED 04:40
+(anaconda lacks lingua) and skipped its receipt (read paid-inference rule as forbidding a wake): re-prompted 08:40 with the instruct
+venv .../t64-instruct-english-20261015/.venv/bin/python3 + explicit receipt authorization. Future task files: say the receipt is authorized.
 NEXT ACTIONS, in order:
 1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
