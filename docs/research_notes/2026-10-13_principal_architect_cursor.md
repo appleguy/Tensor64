@@ -3,6 +3,11 @@
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
 ## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
+UPDATE 20:30: O-050 home move DONE (56c1875; Tensor64-work/, map MOVED_FROM_HOME_20261018.md; sources removed after zhash).
+Luna tasks (owner-approved 20:20): (1) luna-scorecard RUNNING (codex tab w2:t16, task 2026-10-18_luna_task_scorecard_v1.md;
+reply to w1:p5) -> review, tell z-agent Lead outcome in one line, close tab. (2) luna-g1 task file reviewed OK
+(2026-10-18_luna_task_g1_shards_v1.md); LAUNCH ONLY when final/dedup_counts.json exists AND Data Lead says go AND
+'physical14 done'. (3) ifc2 verify + corpus: write task file after the ifc2 receipt (~04:00).
 UPDATE 19:50: cuda:0 IDLE ~16:00-20:20 (queue bug: the 15:48 chain never merges jobs appended later; wave27 appended
 16:02 sits in the sidecar). L255 ~step 18,800/21,360, ends ~20:17; chain puts L255 evals on both lanes, exits ~20:45; next
 5-min tick admits L97i/L97j. Told WRX80 Lead (owner asked via it). Sonnet worker fixing: chain merges sidecar each refresh
