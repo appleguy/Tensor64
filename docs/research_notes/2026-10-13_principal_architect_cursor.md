@@ -52,6 +52,28 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   capacity W4 brief with Full/Sol/Fable, graded per question + checked predictions -> sent to t64-codesign (owns W4) with the owner's
   words -> PENDING (its W4), then model_fit.json rows via z-agent Lead.
 
+## HANDOFF 2026-10-19 16:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS + this block; Lead on Opus high)
+Since 15:58 (all in ledger 15:53 / 15:56 / 16:06 / 16:35): wave31 graded (teacher IF saturated, DPO base L97n); L257 NOT adopted
+(IF +.025 vs L97m but EOS .957 < .98); MoE L120/L130 scored (Engram >> MoE > dense at 1B; rescore reasoning-slice anomaly open);
+owner GLM question answered + selector "Add Flash to review" passed to t64-codesign (its W4). Queue cap fix 7de33f2 (500) in repo.
+COMMIT HYGIENE: other agents stage files in this checkout; always `git commit -m ... -- <paths>` (d0d7e6b swept a Luna file).
+LIVE:
+- cuda:1 DPO-off launcher (relaunched 16:30 after a tokenizer fix dc0f42a; WRX80 repo tokenizer.json bytes differ from the lock, use
+  E:\Tensor64\corpus-cache\frozen8k_tokenizer_with_metadata_v1\tokenizer.json). lr5e-6 training ~11 min, then evals, then lr5e-5;
+  done ~18:15. Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
+  (evals\direct_L97n_ifc12_c96_e1_on_L231_ifeval_ext_v1_seed*). GRADE per ledger 15:56 rule: pooled lite+ext x5 PS vs L97n
+  (ifeval_bootstrap_ci_v1.py --pool-ext; arms = lite gens (L97n: evals\longq_L97n_*ifeval_lite_v1*; DPO: evals\direct_<arm>_ifeval_lite_v1_seed*)
+  + ext gens), MC600 paired (mc600_paired_v1.py; DPO: evals\direct_<arm>_factual_likelihood_v1), EOS>=.98/median<=80 pooled 5 seeds.
+  Copy files with SEQUENTIAL scp (parallel scp drops). Scratch grading helpers: scratchpad wave31/ (mc_pairs.py pattern).
+  If neither lr wins -> on-policy mining 10K prompts x k=8 from L97n (dpo_onpolicy_mine_v1.py) on a free GPU.
+- cuda:0 L256 (10B G1) ends ~20:15; 3090 L258 ends ~19:30 (direct evals: factual + ifeval lite x5 + val rescore, then grade vs L255
+  and Q3-L258 (GLM -0.018, Luna -0.020 pre-registered)).
+- ~20:15 chain exits -> deploy main on WRX80 (`cd /d T:\z-scratch\t64q1\repo && git pull`; check tokenizer.json CRLF drift:
+  `git status`), next tick runs L256 evals; APPEND t64-codesign proxy specs (arrive ~19:30) in that first new chain.
+- t64-data: dedup relaunched 16:05 (died silently once), ETA 19:30, G2 receipt ~21:30; G3b fetch ~17:00. If it dies silently again,
+  ask it for a liveness check. Luna tooling reviewed OK (9603458, 8df586a, sampler report).
+NEXT: (1) DPO grade ~18:15 -> ledger. (2) ~19:30 L258 evals+grade. (3) ~20:15 deploy + L256 evals + proxy rows. (4) wave/IF next step.
+
 ## HANDOFF 2026-10-19 15:58 PDT (live state; older blocks below are history)
 DONE since 15:55: Co-design Lead LAUNCHED (t64-codesign, claude w1:pJ, Opus xhigh; owns capacity W1/W2/W4 + reviews + arch pick).
 4 capacity Luna tabs closed. wave31 GRADED (ledger 15:53): teacher IF lever saturated (ifc12 = nothing on L231, worse on L255);
