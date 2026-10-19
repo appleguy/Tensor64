@@ -8,11 +8,11 @@ after their evals (~21:45). Queue fix dd1ba62 deployed (chain merges later appen
 Scorecard graded 20:55 (ledger): 1.5x rows confirmed (3 seeds), WSD -0.022 at 2.8B, L255 = best base (3.0917).
 UPDATE 21:00: L97i/L97j GRADED (ledger): both fail prompt-strict (.075/.108 vs .15); wave28 spec
 experiments/t64_quality/queue_long_v2_append_wave28_ifc1_on_L255.json (L97k e1, L97l e2 on L255) committed; APPENDED 21:35 (GLM pilot done 21:30, GPU 1 free; GLM now copying E:->F:, disk only). ifc2 ETA ~02:30.
+UPDATE 21:55: wave28 GRADED (ledger): L97k PS .108 / MC .312, L97l PS .042; all four ifc1 arms fail and are inside IFEval-lite-120 noise.
+Queue EMPTY, both 4090s idle (nothing queued until ifc2).
 Next actions, in order:
-1. At/after 00:30 10-19 (GLM slot over; confirm cuda:1 free): on WRX80 `git -C T:\z-scratch\t64q1\repo pull --ff-only`,
-   then `<python> ...queue_english_facts_long_wrx80_v2.py --append-jobs experiments/t64_quality/queue_long_v2_append_wave28_ifc1_on_L255.json`
-   (WITHOUT --with-factual-eval); grade with scorecard_report_v1 --job L97k... --job L97l... vs the same gate.
-2. ~04:00 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + corpus, same as ifc1 0a9927d) -> launch in
+1. (done) wave27/wave28 graded.
+2. ~02:30 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + ifc1+ifc2 combined corpus, same as ifc1 0a9927d; then 1-epoch arm on L255) -> launch in
    Herdr codex tab per the recipe below.
 3. luna-g1: launch ONLY on Data Lead 'go' + 'physical14 done' + final/dedup_counts.json (task file reviewed OK).
 4. Data Lead G1 receipt -> 10B WSD run spec (13:55 note).
