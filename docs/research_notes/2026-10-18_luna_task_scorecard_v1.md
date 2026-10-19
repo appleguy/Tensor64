@@ -9,6 +9,7 @@ you measure and tabulate; the Lead grades and decides. Stop and report on anythi
 - WRX80 shell: `ssh wrx80` (Windows OpenSSH, cmd.exe). Python: `E:\Tensor64\corpus-cache\tools\english_facts_venv\Scripts\python.exe`.
 - Runs root: `T:\z-scratch\t64q1\runs\longq_<id>_20261013\` (run_meta.json, final.pt, receipt.json; eval outputs in the
   matching `longq_<id>_eval*`, `_factual*`, `_ifeval` dirs; find their result JSONs by listing them).
+  Read ONLY the target run dirs and their eval dirs; never glob the whole runs root (old dirs lack run_meta.json by design).
 - Queue status: `<python> T:\z-scratch\t64q1\repo\experiments\t64_quality\queue_english_facts_long_wrx80_v2.py --status`.
 - Tool: `experiments/t64_quality/val_rescore_v1.py --run-dir <run> --val-seed 1996 --val-seqs 1024 --out <json> --device cuda`
   (method and prior results: ULTRA_DECISION_LEDGER.md 2026-10-18 06:55 entry). ~15 s per run on a 4090.
