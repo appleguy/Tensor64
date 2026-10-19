@@ -10,7 +10,8 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 - 10:00 "NVM is never a blocker; copies always run" (except measured profiles; keep physical17 clean) -> memory
   feedback-nvm-never-a-blocker -> G2 copy DONE (verified 284/284).
 - 10:05 G2 build moves to WRX80; Qwen3.8-Flash-Next label pilot CPU-only now; free GPUs go to Qwen labeling, IF arms outrank it
-  -> ledger dded265, cursor 10:05 -> pilot RUNNING (t64-data); cuda:1 to Qwen AFTER wave31 evals (PENDING, tell wrx80-lead).
+  -> ledger dded265, cursor 10:05 -> pilot DONE 976/976; SUPERSEDED by owner 15:45 "Labels from existing scores" (Qwen calibration
+  only): cuda:1 now runs T64 DPO; wrx80-lead told 15:57.
 - GLM Full r3 stays on f7b690a; next GLM Full run = brief be3e1df alongside tape (owner go) -> ledger 09:15/13:30 -> DONE, graded.
 - 12:10 checkout selectors: n64-research, t64-ml-research, Tensor64-Private/catalog stay local (allowlist); tmp-t64 quarantined,
   owner deletes after review -> z-agent 9a32fe4 -> DONE (owner review of recovery/tmp-t64-20261019 PENDING, owner's).
@@ -42,7 +43,21 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   no? Should they run at Opus Extra and manage the coordination with Sol 6.1 xhigh and GLM?" -> selector ~15:50 (verbatim): charter
   "Yes, as described (Recommended)"; effort "Opus xhigh (Recommended)" -> LAUNCH "T64 Co-design Lead: model research + N64 co-design"
   (Opus xhigh; owns capacity study W1/W2/W4, simulator, RSP/PI/SD kernels, N64 probes, architecture choice, GLM Full + Sol 6.1 xhigh +
-  one scoped Fable 5 reviews; specs+appends its proxy jobs, T64 Lead keeps lane priority) -> TO DO first thing after restart.
+  one scoped Fable 5 reviews; specs+appends its proxy jobs, T64 Lead keeps lane priority) -> DONE 15:45: LAUNCHED t64-codesign
+  (claude w1:pJ, charter 2026-10-19_codesign_lead_charter_v1.md 0e9d7e1); z-agent Lead told.
+
+## HANDOFF 2026-10-19 15:58 PDT (live state; older blocks below are history)
+DONE since 15:55: Co-design Lead LAUNCHED (t64-codesign, claude w1:pJ, Opus xhigh; owns capacity W1/W2/W4 + reviews + arch pick).
+4 capacity Luna tabs closed. wave31 GRADED (ledger 15:53): teacher IF lever saturated (ifc12 = nothing on L231, worse on L255);
+DPO base = L97n. Queue --tick chain hit MAX_CHAINED_JOBS=24 at 15:17 (cuda:1 idle): fixed in repo 7de33f2 (cap 500), deploys at
+chain exit. RUNNING DIRECT on cuda:1: L97o evals (PID 13140, ~16:05) -> waiter PID 38932 -> DPO-off L97n x2 lrs + evals (ledger
+15:56 grade rule; log T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log; ~2-3 h).
+NEXT: (1) ~16:05 grade L97o vs L97m per ledger 14:46 rule (L257 adoption; L97o eval results are in evals\longq_L97o_*; queue will
+mark them "skipped") -> ledger. (2) DPO-off grade when launcher.log says finished (pooled lite+ext x5 vs L97n ext x5 + lite; tools
+ifeval_bootstrap_ci_v1.py --pool-ext, mc600_paired_v1.py; copy files with sequential scp, parallel scp drops). (3) ~19:30 L258
+direct evals on the 3090 + grade + Q3-L258; ~20:15 L256 ends -> chain exits -> deploy main on WRX80 (git pull in
+T:\z-scratch\t64q1\repo), new tick runs L256 evals. (4) Q8 spot-check now belongs to t64-codesign (charter item 6).
+(5) Data Lead got 2 speedups (Luna tooling now, 8 fetch streams); its ETAs: dedup ~19:00, root+locked-eval ~21:00.
 
 ## HANDOFF 2026-10-19 15:55 PDT (O-046 self-clear at ~255k; READ OWNER ASKS ABOVE + the capacity plan Q tracker FIRST; Opus high)
 Live: plan docs/research_notes/2026-10-19_capacity_maximization_plan_v1.md (Q1-Q12 tracker, W0-W7); memory

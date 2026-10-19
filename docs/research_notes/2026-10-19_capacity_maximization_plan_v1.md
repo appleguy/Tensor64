@@ -43,7 +43,7 @@ Restart rule: read the Q tracker first, then the workstream rows whose status is
 | Q8 | Researching broadly enough: prior art on architecture AND training data? | W3 | FIRST PASS DONE (552ac33 + data card): top-10s each. 15:49: Co-design Lead dispatched source verification of both cards + 9 gap topics (Luna d5d0) |
 | Q9 | Using available compute effectively for experiments? | W5 | ANSWERED (d631c78): no lane history kept; 2.8B runs = 5.3 GPU-h each; adopt proxy ladder 50M/200M/650M; add scheduler receipts |
 | Q11 | OWNER 15:3x: "put the pedal to the metal for maximizing the size and quality of our training data set ... How can you make that go as fast as possible?" | W7 | IN PROGRESS |
-| Q12 | OWNER 15:3x: "Describe to me what the capacity study is and we will decide" (coordinator) | chat + selector | IN PROGRESS |
+| Q12 | OWNER 15:3x: "Describe to me what the capacity study is and we will decide" (coordinator) | chat + selector | DONE: owner chose a dedicated lead; t64-codesign launched 15:45 (charter 2026-10-19_codesign_lead_charter_v1.md); it now owns Q1-Q8 + W1/W2/W4 |
 | Q10 | Plan must survive handoff/clear | cursor OWNER ASKS + this doc + memory pointer | DONE (this doc) |
 
 ## Workstreams
