@@ -22,7 +22,9 @@ the data effect from the token-count effect.
   (splitmix64 PPS by source, seed 20261018; receipt train_general.view_receipt.json; index sha256 796d1fe8...c23b9, spec sha256
   b1fa9247...baf55a3): 4,261,668,118 tokens = FW 42.11% / DCLM 39.87% / Cosmopedia 8.03% / Wikipedia 9.99%, persona included.
   The caps bind because the train split has only 3.49B FW+DCLM. Cosmopedia 8.03% is a nominal PPS overshoot of the 8% cap
-  (0.03 pp, accepted, stated here). A val view over the same root is still needed (asked of the Data Lead).
+  (0.03 pp, accepted, stated here). VAL view: `.../g1_view_capped_20261018/val/` (receipt val_general.view_receipt.json, index
+  val_general.view_doc_ordinals.npy, index sha256 7cd311ad...36f2fb9, spec sha256 03434de6...520f8228): 99,941,136 tokens,
+  88,087 docs, same mix (FW 42.17 / DCLM 39.92 / Cosmo 7.96 / Wiki 9.95%), holdout bit 0 only, 0 locked-eval hits.
   Train and val are split views over the same root (holdout bit 0 = val). Locked-eval hits (holdout bit 1, 24 docs) are excluded
   from both.
 - Knowledge families (simplewiki, facts from knowledge_v1): per-family EXPOSURE must not exceed L255's (repeated facts hurt:
