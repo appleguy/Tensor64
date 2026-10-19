@@ -20,8 +20,57 @@ word caps. Prefer rejecting an idea with a reason over listing many. Cite a pape
 ## User
 
 ### Fixed facts
-(TO INSERT: model L255; L257/L258 results; hardware budget table from W0 with labels; stage split; simulator coverage; W1 Pareto
-table; candidate definitions C1-C5; training compute and proxy ladder.)
+Labels: MEASURED-PHYS = real N64 + SummerCart64 (SC64); MEASURED-GPU = training/eval on our GPUs; SIM = our calibrated simulator;
+ANALYTIC = arithmetic.
+
+**Hardware (NTSC N64, 8 MiB RDRAM, SC64 cart with 64 MiB SDRAM + 512 MB microSD).**
+- Target 1.0-1.5 tok/s = 1000-667 ms/token. RDRAM safety rule 7,597,480 B (MEASURED-PHYS high-water rule).
+- Closest physical decoder (SOL5, L30-shaped: d512, 3 blocks x 4 loops, FFN 1024, tied 8192x512 head, ctx 128): 439.8 ms/token,
+  6,498,368 B RDRAM (MEASURED-PHYS). Stage split ms: RSP GEMV 211.8, head 34.4, attention key/value dots 13.3/10.9; CPU (VR4300):
+  softmax 50.3, SwiGLU+residual 43.1, norm 21.8, act-quant 18.9, epilogue 16.8, attn-quant 8.1, RoPE 4.7, other 3.1. CPU and RSP
+  run serially today (CPU waits during RSP calls): 270 ms RSP-call wall + 169 ms CPU stages (MEASURED-PHYS).
+- RSP INT4 GEMV 120.7 MMAC/s = 24% of the 500 MMAC/s vector issue peak (MEASURED-PHYS); INT2 / per-row-scale INT4 / batch-k kernels
+  are being measured now (frozen predictions not shown to you).
+- PI cart bus 14.76 MB/s sustained at PWD=5 (MEASURED-PHYS). Streamed FFN banks overlapped with compute: 1.59 / 3.17 / 6.34 MB per
+  token added 56.7 / 115.9 / 237.5 ms (MEASURED-PHYS); i.e. a streamed weight costs ~2.2x its pure RSP MAC time once CPU quant /
+  epilogue / activation work is included.
+- Engram v2 lookup (hashed 2-/3-gram tables, 4 heads x 64 dims, 8 lookups/token) end-to-end on N64: 8.07 ms/token with a compact
+  table in cart SDRAM (MEASURED-PHYS). SD card: random 512 B read 793 us p50; 8 unbatched random reads/token add +6.5 ms
+  (uncontended) / +7.6 ms (contended profile); an SD read issued during a PI DMA does not overlap it (serializes); bulk SD->SDRAM
+  22.2 MB/s (all MEASURED-PHYS).
+- SC64 SDRAM budget: 64 MiB minus 8 MiB code reserve = 56 MiB for model data (ANALYTIC). The INT4 Engram table is 35.65 MB at 1x
+  rows, 53.5 MB at 1.5x (ANALYTIC), so 1.5x fills SDRAM; a 512 MB SD holds ~14x rows.
+
+**Model and training (all MEASURED-GPU unless noted).**
+- L255 (current best base): d512, 8 heads / 2 KV heads, 3 physical blocks looped 4x (12 passes), FFN 1024, tied head, vocab 8192,
+  INT4 QAT, Engram 1.5x rows; 11.4M unique dense params (3 blocks 6.69M + embedding/head 4.19M + Engram projections 0.53M) +
+  100.7M Engram table params; 2.8B tokens English (78% general, 6% simplewiki, 16% facts), WSD schedule. Fixed-set val NLL
+  3.0917; MC600 acc_norm .308 (chance ~.25).
+- Replicated deltas: Engram rows 1x -> 1.5x: -0.017 NLL (3 seeds; seed spread 0.006); 0.5x -> 1x: -0.018; WSD vs cosine -0.022.
+  Factorized head rank 128 (to save RDRAM): +0.10 NLL (worse).
+- L257 = L255 with FFN 2048 (16.1M unique dense): NLL -0.068, but MC600 acc_norm paired -0.030 [95% -0.060, +0.002]; after the
+  same IF SFT: prompt-strict +.025 [+.002, +.048], MC600 +.003 [-.027, +.033], clean-EOS .957 (failed the .98 guard). As trained
+  (tied head) it needs ~9.0-9.3 MB RDRAM: does NOT fit the N64 (SIM). L258 = L255 with 6 loops: result pending.
+- MoE history (1.0B tokens, d512, 3 layers, no Engram, not compute-matched; val NLL): Engram 4-loop 3.170 / 3.286; MoE 16 experts
+  top-1 (expert 320 + shared 1024) at-layer route 3.422, previous-token route 3.434; dense 12.0M 8 loops 3.460.
+- GPU: one RTX 4090 runs ~146k tok/s at L257 size (2.8B tokens ~5.3 h). Proxy ladder: screen at 50M (~6 min), rank at 200M (~23 min),
+  confirm at 650M (~1.2 h); rank transfer from 200M/650M to 2.8B is unvalidated.
+
+**Simulator.** Per-stage model recalibrated on SOL5 (in-sample -0.08%); one earlier held-out shape (FFN 1536 / 6 loops) scored
++2.9% time / +32 B RDRAM. Streamed-FFN term fitted to the three physical banks (leave-one-out within 1%). MoE, SD lookup, INT2 and
+CPU+RSP overlap terms are extrapolations.
+
+**Candidates (each changes ONE thing vs L255 at matched data; configs are trainer-ready unless noted).**
+- C1 Engram rows 4x (142.6 MB) and 12x (~428 MB), tables on the SD card (8 random SD reads/token).
+- C2 MoE on top of Engram, compute-matched: shared FFN 512 + top-1 of 8 (C2a) or 32 (C2b) experts x FFN 512, previous-token routing
+  (prefetchable), experts chosen once per layer and reused across loops; experts streamed from SDRAM over PI.
+- C3 Streamed "ping-pong" cores: 2 distinct 3-block groups x 2 loops (still 12 passes = compute-matched), both groups streamed over
+  PI each token (2x unique core params).
+- C4 FFN 1344: the widest FFN that keeps the tied head inside RDRAM.
+- C5 L258 (6 loops: +50% compute, 0 new params).
+- Not yet trainable: INT2 weights (kernel being measured), per-layer embeddings, per-loop low-rank deltas, SD prompt-time topic banks.
+
+W1_PARETO_TABLE_PLACEHOLDER
 
 ### Questions (total cap 2,500 words)
 
@@ -47,8 +96,8 @@ Q5 (300 words). Streaming and SDRAM: (a) routing source for streamed experts (to
 given that PI fetch must hide behind compute; (b) split of the ~56 MiB free SC64 SDRAM between Engram rows and experts;
 (c) pre-registration: does top-1 MoE with a shared expert beat the equal-active-MAC dense control at 2.8B tokens (probability)?
 
-Q6 (150 words). The 512 MB SD card: random 512 B read 793 us p50 and it serializes with PI DMA; bulk SD -> SDRAM 22 MB/s. Is any
-use worth building (e.g. prompt-time staged expert/topic banks), or should SD stay out of the model?
+Q6 (150 words). The 512 MB SD card (facts above). Which use, if any, is worth building: per-token lookup tables (as C1), prompt-time
+staged expert/topic banks, or none? Give the main failure mode of your choice and a cheap test for it.
 
 Q7 (200 words). Simulator: which two frozen-prediction physical experiments give the most decision value for choosing among C1-C5?
 

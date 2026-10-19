@@ -1,0 +1,726 @@
+[
+ {
+  "id": "W5P_X0_ctrl_L255recipe_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Matched control: L255 recipe exactly (1.5x INT4 Engram, FFN 1024, 3x4 loops). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X0_ctrl_L255recipe_200m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Matched control: L255 recipe exactly (1.5x INT4 Engram, FFN 1024, 3x4 loops). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X1_engram4x_sd_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     393216,
+     655360
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Engram rows 4x (142.6 MB INT4: does not fit 64 MiB SC64 SDRAM -> SD-resident table, 8 random 512 B SD reads/token, MEASURED-PHYS +6.5-7.6 ms/token). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X1_engram4x_sd_200m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     393216,
+     655360
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Engram rows 4x (142.6 MB INT4: does not fit 64 MiB SC64 SDRAM -> SD-resident table, 8 random 512 B SD reads/token, MEASURED-PHYS +6.5-7.6 ms/token). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X2_engram12x_sd_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Engram rows 12x (~428 MB INT4, SD-resident; owner ask: use SD up to 512 MB). ~805M table params: check GPU memory (fp32 + Adam ~13 GB). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X2_engram12x_sd_200m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Engram rows 12x (~428 MB INT4, SD-resident; owner ask: use SD up to 512 MB). ~805M table params: check GPU memory (fp32 + Adam ~13 GB). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X3_moe8x512_prevtoken_matched_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 512,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "moe_telemetry": true
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). MoE on Engram, compute-matched to control (shared FFN 512 + one 512 expert = 1024 active), prefetchable prev_token route, experts held across loops. Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X3_moe8x512_prevtoken_matched_200m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 512,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "moe_telemetry": true
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). MoE on Engram, compute-matched to control (shared FFN 512 + one 512 expert = 1024 active), prefetchable prev_token route, experts held across loops. Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X4_moe32x512_prevtoken_matched_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 512,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 32,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "moe_telemetry": true
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). As X3 with 32 experts (~40 MB INT4 experts: needs the Engram table on SD to fit SC64 SDRAM). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X4_moe32x512_prevtoken_matched_200m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 512,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 32,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "moe_telemetry": true
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). As X3 with 32 experts (~40 MB INT4 experts: needs the Engram table on SD to fit SC64 SDRAM). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X5_pingpong_2groups_x2loops_50m",
+  "arch": {
+   "core_resident": false,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 2,
+   "n_groups": 2,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Streamed ping-pong cores: 2 distinct 3-layer groups x 2 loops = 12 passes (compute-matched), 2x unique core params streamed over PI each token. Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X5_pingpong_2groups_x2loops_200m",
+  "arch": {
+   "core_resident": false,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 2,
+   "n_groups": 2,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Streamed ping-pong cores: 2 distinct 3-layer groups x 2 loops = 12 passes (compute-matched), 2x unique core params streamed over PI each token. Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X6_ffn1344_tiedhead_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1344,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (50m tokens, 381 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Largest resident width that keeps the tied head inside the 7.6 MB RDRAM rule (W1 screen). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ },
+ {
+  "id": "W5P_X6_ffn1344_tiedhead_200m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1344,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 1526,
+   "warmup": 76,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 1526,
+   "val_every": 250,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 proxy (200m tokens, 1526 steps at 131072 tok/step; seed/data/mix/WSD/QAT as L255). Largest resident width that keeps the tied head inside the 7.6 MB RDRAM rule (W1 screen). Grade: val_rescore_v1 fixed set (n1024, seed 1996) general/simplewiki/facts vs X0 at the same budget."
+ }
+]
