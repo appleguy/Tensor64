@@ -135,7 +135,12 @@ class GeneralSupersetViewTests(unittest.TestCase):
             np.testing.assert_array_equal(train_general, np.asarray([0], dtype=np.int64))
             val_batches = list(adapter.val_batches("general", 4, 4, torch.device("cpu")))
             self.assertTrue(val_batches)
-            self.assertTrue(torch.all(val_batches[0][0] == 60))
+            val_tokens = val_batches[0][0]
+            # A view-selected document may be shorter than seq_len after a random
+            # start, so the sampler right-pads with EOS. Every non-padding token
+            # must still come from the val-only document at ordinal 2.
+            self.assertTrue(torch.all((val_tokens == 60) | (val_tokens == 0)))
+            self.assertTrue(torch.all(torch.any(val_tokens == 60, dim=1)))
             list(adapter.val_batches("reasoning", 4, 4, torch.device("cpu")))
             self.assertEqual(adapter.exclusion_stats["val"]["general"]["documents_excluded"], 1)
             self.assertEqual(adapter.exclusion_stats["val"]["reasoning"]["documents_excluded"], 1)
