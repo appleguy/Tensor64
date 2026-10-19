@@ -37,6 +37,11 @@ write that small change next, Sonnet/Luna, tests, deploy while no eval is mid-ru
 UPDATE 04:55: queue eval_variant `fixture: "ext"` DONE ff807cc (33 tests), on WRX80 disk. RULE: do NOT append ext rows while the
 current chain runs (it holds pre-ff807cc code in memory and would run them as lite-120 or choke); first ext rows go in after L256's
 chain exits (~21:00). Interim IF arms: lite x5 via the queue; ext x5 via a direct launcher on the free 4090 if needed.
+UPDATE 05:05: ifc2 RECEIPT (WRX80 Lead, done 04:35): 40,000/40,000 ok, response.jsonl sha 1f884d98..; 3090 free -> T64.
+RUNNING (task commit 2d02247): luna-ifc12 (pane w2:p1D; Mac only: reproduce ifc1 verify 16,958, verify ifc2, build compiled_ifc12_c96,
+copy to WRX80, write wave31 spec L97m e1 on L255 + 5 lite seeds, NOT appended) and luna-ifxrun (pane w2:p1E; 3090 only, direct
+launcher: ext x5 for L97g/i/j/k/l + bases L231/L255, lite reseeds for bases, then lite+ext CIs). On luna-ifc12 receipt: review,
+append wave31 (old-chain-safe: no fixture key) -> L97m on cuda:1; then ext x5 for L97m on the 3090. Grade per ledger 04:25 rules.
 NEXT ACTIONS, in order:
 1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
