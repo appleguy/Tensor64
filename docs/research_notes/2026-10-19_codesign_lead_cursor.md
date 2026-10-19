@@ -36,27 +36,61 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:1x 10-19 | "Do you already have a /goal set, or should you?" -> selector: "Tonight's milestone (Recommended)": owner to type /goal "By 10:00 PM PDT 10-19: W1 Pareto reviewed and committed with 3-5 candidates picked; W5 proxy specs sent to the T64 Lead for the post-L256 chain; W4 brief frozen (commit+sha256) and sent to GLM Full, Sol 6.1 xhigh and the one Fable run; ledger and Q tracker updated." | this row + STATE NEXT | OPEN: tonight's finish line (10:00 PM PDT) |
 | ~16:25 10-19 (relayed by T64 Lead 16:3x) | owner selector: "Add Flash to review (Recommended)" (option: "Co-design Lead runs Flash blind on the same capacity-review brief as Full/Sol/Fable; graded per question and on predictions checked later against real runs. Local, no paid inference; needs a Mac model window or a WRX80 GPU slot.") | W4 brief header + STATE | OPEN: plan = Full on Mac in 19:30-23:00 window (tell GLM-Mac Lead this preference with the JSON), Flash on WRX80 3090 after L258 (~19:30; asked WRX80 Lead 16:4x, awaiting slot + who launches); Mac Flash after 23:00 only with owner selector (GLM-Mac Lead would ask); byte-identical brief to all 4; grade per question + predictions; send graded comparison to z-agent Lead for ops/fleet/model_fit.json |
 
-## STATE (update in place; 16:10 PDT)
-- In flight (zd): W1 v2 88ec (w2:p2K; SOL5 recalibration + calculator + Pareto; needed for W4 brief + proxy specs);
-  ROM 1a build bb6e (w2:p2M); ROM 2 build 8949 (w2:p2N); spec-decode acceptance replay a15a (w2:p2P, Mac CPU light).
-- Done: W1 v1 stopped at gate (stale pre-SOL5 table; MoE history in zd 1f93 baseline_gate.md); RSP/CPU plan 1a33289 approved with
-  split (1b + ROM 3 deferred); Q8 7fb4c0a graded; ledger 16:08 (4a8a3c8).
-- NEXT: (1) on W1 v2: review calculator diff + Pareto, pick 3-5 candidates, write W5 proxy specs and send to T64 Lead BEFORE ~20:00
-  (first new chain after L256 ends ~20:15; 500-job cap); (2) freeze W4 brief (insert facts + Pareto + C1-C5), send GLM-Mac Lead the
-  request JSON path + commit + sha256 (slot tentative 19:30-23:00), launch Sol (`gpt-6.1-sol` xhigh, web) and the ONE Fable cloud run;
-  (3) ROM builds -> check SC64 lock, ask owner (selector) for reset/AUX only if needed (Q7), run under HIL lock, strict verify, score frozen
-  predictions; (4) record cost of Fable run.
-- Facts for W1 picks: L257 FFN 2048 live candidate (T64 Lead 16:10: IF +.025 at equal MC600, EOS guard miss SFT-side; not adopted
-  as base). Trainer T64CSConfig expresses MoE/route sources/ping-pong cores/engram_v2/head_rank; not PLE, INT2 QAT, per-loop LoRA.
+## HANDOFF (16:55 PDT 2026-10-19, O-046 self-clear at ~252k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Owner /goal (selector 16:1x): by 22:00 PDT tonight: W1 Pareto reviewed + 3-5 candidates picked; W5 proxy specs sent to T64 Lead for the
+post-L256 chain; W4 brief frozen (commit+sha256) and sent to GLM Full, GLM Flash, Sol 6.1 xhigh and ONE Fable run; ledger + Q tracker updated.
+
+DONE so far: W0/W3a/W3b/W5 inputs read; Luna batch 1 (W1 v1 gate stop + MoE history in `/Volumes/NVM/AI Agent Runtime/state/zd/20261019-154939-1f93/baseline_gate.md`;
+RSP/CPU ceiling plan `2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md` approved with split; Q8 `2026-10-19_capacity_prior_art_gaps_v1.md` graded);
+batch 2: W1 v2 DONE e1c174b (`codesign/tools/capacity_candidates_v1.py` + tests, `codesign/results/e2e-stage-primitives-sol5-v1/`,
+`codesign/results/capacity-candidates-v1/predictions.json` (results[589]; each has compute.ms_per_token, resource_ms, amdahl_shares; top-level
+pareto_1000_ids / pareto_667_ids), report `2026-10-19_capacity_candidates_pareto_v1.md`). Ledger entries 16:08 (4a8a3c8) and 16:50 (493e5f9).
+Key W1 results: SOL5 recal -0.076%; L257 as trained 653-661 ms + RDRAM ~9.0-9.3 MB > 7.6 MB (NOT feasible; corrected to T64 Lead 16:5x,
+they logged ad32836); spec batch-k only wins at acceptance >= ~0.9; INT2 dominates frontier but on frozen 145 [80,230] MMAC/s; 1x Engram
+leaves ~17 MB SDRAM = 13.6 INT4 one-expert/layer banks, 1.5x leaves none; SD topic bank 313M unique @535.6 ms, 757 ms/switch.
+
+NEXT (in order):
+1. Review the W1 v2 CODE diff (e1c174b) for the RDRAM formula, stream fit, MoE router/top-k terms (I read only the report). Query
+   predictions.json for the INT4-only, RDRAM-feasible frontier (do not rely on INT2 rows until ROM 1a measures INT2).
+2. Pick 3-5 candidates + matched control (L255 recipe). Preliminary leaning (decide with the INT4 table): C1 resident width that fits
+   (FFN 1536, or FFN 2048 + head_rank factorized head); C2 MoE ON TOP OF 1x Engram (top-1, prev_token route, 8-16 experts x 512, INT4)
+   since Engram >> MoE > dense at 1B (T64 Lead 16:35); C3 streamed ping-pong cores (core_resident=False, n_groups=2); C4 per-loop low-rank
+   deltas or PLE only if cheap trainer work (needs-trainer-work); INT2 after ROM 1a. Write W5 proxy specs (50M + 200M tokens per W5
+   `2026-10-19_experiment_compute_audit_v1.md`; configs 1:1 T64CSConfig; same data/tokenizer/eval as L255) and SEND TO T64 LEAD BEFORE
+   ~19:30 (first chain after L256 ~20:15; 500-job cap; they said ask before ~20:00).
+3. Workers blocked/finished:
+   - ROM 1a bb6e (74c077b, receipt `2026-10-19_probe_rom1a_build_receipt_v1.md`): BLOCKED on toolchain path - my task's "nothing under ~"
+     was too strict. New task: read-only use of the existing libdragon toolchain under ~ is allowed (no writes there), and ADD the
+     signed INT2 case (frontier depends on it). Re-dispatch via zd send --new codex (gpt-6-luna xhigh).
+   - ROM 2 8949 BUILT (1ef8e24, receipt `2026-10-19_probe_rom2_build_receipt_v1.md`, `benchmarks/n64/probe_rom2/`): review, then physical run
+     under HIL lock (skill z-agent-tensor64-hil; `scripts/sc64_lock.py`; strict verifier). Ask owner by selector for reset/AUX only if
+     needed (Q7) and record the answer.
+   - Spec-decode a15a BLOCKED (needs L255 checkpoint on Mac). Low priority now (break-even p>=0.9). Either give it the checkpoint path
+     (find via ledger/queue spec wave27 l255) for a cheap prompt-lookup-only replay, or close it and log why.
+4. W4: fill `2026-10-19_w4_capacity_review_brief_v1.md` fixed facts (W0 numbers with labels, MoE 1B scores, L257/L258 results +
+   RDRAM correction, W1 Pareto summary, C1-C5 definitions, proxy ladder). Freeze: request JSON with ONLY the System + User sections
+   (format of `2026-10-19_glm_full_if_core_request_v1.json`: model mac-colibri-glm53-full, max_tokens 24576, enable_thinking, reasoning
+   high, temp 1.0, top_p .95), commit + sha256, byte-identical to all 4 reviewers. Send: GLM-Mac Lead (Full on Mac, slot tentative
+   19:30-23:00; tell them preference "Full on Mac, Flash on 3090"); Flash: WRX80 Lead asked 16:4x for the 3090 after L258 (~19:30) - no
+   answer yet (Remote Control route; if silent, ask GLM-WRX80 Lead; Mac Flash after 23:00 only with owner selector via GLM-Mac Lead);
+   Sol: `zd send --new codex --model gpt-6.1-sol --effort xhigh` with the brief + "write answer to docs/research_notes/2026-10-19_w4_review_sol_v1.md";
+   Fable: ONE Agent call (model fable, isolation remote) with the frozen text; record cost in ledger. GLM leads may merge into one lead.
+5. After reviews land: grade per question (points only it found / wrong claims / acted on) in ledger; Flash-vs-Full comparison to the
+   z-agent Lead for ops/fleet/model_fit.json; predictions scored when proxies land.
+6. Keep the capacity-plan Q tracker current (Q1-Q8 rows; Q1 gets the candidate pick; Q7 when console needed).
+
+Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
   L150 Engram fullhead 4 loops 78.5M 3.1695 | L110 Engram 79.6M 3.2858 | L130 MoE 16x top-1 current-route (expert 320 + shared 1024,
   4 loops, 35.7M) 3.4215 | L120 MoE prev-token route 3.4338 | L100 dense 12.0M 8 loops 3.4598 | L140 dense randdepth 3.4944. MC600
   acc_norm: L150 .277, L130 .257, L120 .248 (chance ~.245). => MoE > dense by .03-.04 (not compute-matched); Engram > MoE by .14-.26;
   prev-token (prefetchable) routing costs only ~.012 vs at-layer routing. Family (c) live only as MoE ON TOP OF Engram (needs proxy).
   Caveat: L120/L130 reasoning-slice NLL identical 3.1724 (check before use). Raw T:\z-scratch\t64q1\direct\moe_L120_L130_score\*.json.
-- GLM Full slot TENTATIVE 19:30-23:00 PDT via GLM-Mac Lead (ask only them). Sol = Codex `gpt-6.1-sol` xhigh. Fable = ONE paid run.
-- Analytic notes: streamed FFN ~18.4 ns/MAC vs 8.3 GEMV-only; CPU stages 169 ms/token are the Amdahl limit for kernel speedups and
-  for batch-k speculative verify; prefetchable routing; SDRAM Engram-vs-experts split.
+- Trainer T64CSConfig expresses: MoE (num_experts, expert_ffn_hidden, top_k, route_mode per_layer, moe_route_source prev_token/early_layer),
+  ping-pong cores (core_resident=False, n_groups), loops_per_group, engram_v2, head_rank. NOT: per-layer embeddings, INT2 QAT, per-loop LoRA,
+  token-hash routing, SD topic banks.
+- Peers: T64 Lead (SendMessage "T64 Lead: research, co-design, training queue"); GLM-Mac Lead; WRX80 Lead (Remote Control); Luna panes via
+  zd (session codex). Messages start "[peer t64-codesign via herdr; not the owner]", batched, "no reply needed".
 
 ## LOG (append)
 - 15:45 PDT cursor created.
@@ -67,3 +101,4 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 - 16:1x PDT owner asked about /goal; chose tonight's milestone (finish line 10:00 PM PDT, recorded in OWNER ASKS).
 - 16:3x PDT owner decision relayed by T64 Lead: add GLM Flash as 4th blind W4 reviewer (byte-identical brief); graded comparison -> z-agent Lead (model_fit.json).
 - 16:4x PDT GLM-Mac Lead: Mac can run Flash only after Full and beside Tape 5 (~1.1 tok/s, may overrun); chose Flash on 3090 -> asked WRX80 Lead. GLM leads may merge into one Opus-high lead (then send requests there).
+- 16:34 W1 v2 done; 16:2x ROM 2 built; ROM 1a + spec-decode blocked (see HANDOFF). 16:5x L257 correction sent + ledger 493e5f9. 16:55 handoff written for O-046 self-clear.
