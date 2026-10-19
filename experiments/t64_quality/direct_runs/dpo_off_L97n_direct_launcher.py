@@ -4,7 +4,9 @@
 packages merge with the deployed repo on PYTHONPATH); every other module is the deployed repo's (unchanged since 2867c78).
 Then evals per arm with the queue's argv shapes: 48x128 greedy + sampled, MC600 factual, IFEval lite x5, ext x5; plus
 ext x5 for L97n itself (no ext rows exist). Outputs: runs\\direct_<arm>, evals\\direct_<arm>_*. Resumable: finished
-steps (receipt.json present) are skipped. Log: HERE\\launcher.log."""
+steps (receipt.json present) are skipped. Log: HERE\\launcher.log.
+v2 (16:45, ledger): pure DPO at lr 5e-6 collapsed (chosen log-prob -107 -> -558 nats by step 580/5082, loss ~0) and was
+killed. Arms now: RPO (DPO + 1.0 x chosen NLL/token) at lr 5e-6 for 1 epoch, and pure DPO stopped at step 100 (pre-collapse)."""
 from __future__ import annotations
 import datetime, hashlib, json, os, subprocess, sys
 from pathlib import Path
@@ -18,7 +20,8 @@ BASE_ID = "L97n_ifc12_c96_e1_on_L231"
 BASE_DIR = ROOT / "runs" / f"longq_{BASE_ID}_20261013"
 PAIRS = ROOT / "dpo_ifc12_20261019" / "teacher_pairs_ifc12_train.jsonl"
 PAIRS_SHA = "7598b5bf0e3a7de9d3b2ef6f09fec073310c8aa71dc325589b0ec4a714d89b28"
-ARMS = {"DPOoff_L97n_lr5e-6": "5e-6", "DPOoff_L97n_lr5e-5": "5e-5"}
+ARMS = {"RPOoff_L97n_a1_lr5e-6": ["--lr", "5e-6", "--sft-alpha", "1.0"],
+        "DPOoff_L97n_lr5e-6_s100": ["--lr", "5e-6", "--max-steps", "100"]}
 SEEDS = [1996, 1997, 1998, 1999, 2000]
 EXT = T64 / "ifeval_en_ext_v1.jsonl"
 
@@ -89,12 +92,12 @@ def main():
         raise SystemExit("pairs SHA mismatch")
     say(f"base {BASE_ID} sha {base_sha}; pairs ok; arms {json.dumps(ARMS)}")
     ok = evals(BASE_ID, base_ck, base_sha, ext_only=True)
-    for arm, lr in ARMS.items():
+    for arm, extra in ARMS.items():
         save = ROOT / "runs" / f"direct_{arm}"
         if not run(f"{arm}_train", [PY, "-u", HERE / "pkg" / "experiments" / "t64_quality" / "train_dpo_v1_from_sft_v1.py",
                    "--base-checkpoint", base_ck, "--base-sha256", base_sha, "--base-receipt", base_rc, "--pairs", PAIRS,
                    "--pairs-sha256", PAIRS_SHA, "--save-dir", save, "--tokenizer", TOK, "--beta", "0.1",
-                   "--lr", lr, "--epochs", "1.0", "--batch-size", "8", "--warmup", "100", "--device", "cuda"],
+                   *extra, "--epochs", "1.0", "--batch-size", "8", "--warmup", "100", "--device", "cuda"],
                    save / "receipt.json"):
             ok = False; continue
         r = json.loads((save / "receipt.json").read_text(encoding="utf-8"))

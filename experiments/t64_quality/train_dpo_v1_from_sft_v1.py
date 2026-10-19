@@ -58,7 +58,8 @@ def _logps(model, rows: list[dict], tokenizer, device, max_new: int, max_context
         output = model(ids)
         logits = output[0] if isinstance(output, tuple) else output
         values = sequence_logps(logits, ids, lengths, prompt_lengths)
-    return values
+    counts = torch.tensor([n - p for n, p in zip(lengths, prompt_lengths)], dtype=torch.float32, device=device)
+    return values, counts
 
 
 def _payload(model, args, step: int, steps: int, base_sha: str, pairs_sha: str, bits: int):
@@ -66,7 +67,7 @@ def _payload(model, args, step: int, steps: int, base_sha: str, pairs_sha: str, 
         "step": step, "steps": steps, "arch": "t64cs_hybrid", "arch_config": model.cfg.__dict__,
         "model_state_dict": model.state_dict(), "qat_enabled": True, "qat_bits": bits,
         "base_checkpoint_sha256": base_sha, "dpo_pairs_sha256": pairs_sha,
-        "dpo_schema": SCHEMA, "beta": args.beta, "lr": args.lr, "epochs": args.epochs,
+        "dpo_schema": SCHEMA, "beta": args.beta, "lr": args.lr, "epochs": args.epochs, "sft_alpha": args.sft_alpha,
     }
 
 
@@ -156,13 +157,17 @@ def train(args, device: torch.device) -> dict:
             for group in optimizer.param_groups:
                 group["lr"] = lr
             optimizer.zero_grad(set_to_none=True)
-            policy_logp = _logps(model, batch, tokenizer, device, args.max_new, max_context, True)
+            policy_logp, counts = _logps(model, batch, tokenizer, device, args.max_new, max_context, True)
             with torch.no_grad():
-                ref_logp = _logps(reference, batch, tokenizer, device, args.max_new, max_context, False)
+                ref_logp, _ = _logps(reference, batch, tokenizer, device, args.max_new, max_context, False)
             policy_pair = policy_logp.view(len(batch), 2)
             ref_pair = ref_logp.view(len(batch), 2)
             metrics = dpo_loss(policy_pair[:, 0], policy_pair[:, 1], ref_pair[:, 0], ref_pair[:, 1], args.beta)
-            metrics["loss"].backward()
+            # RPO (Pang et al. 2024): length-normalized NLL on the chosen response keeps its likelihood from collapsing.
+            chosen_nll = -(policy_pair[:, 0] / counts.view(len(batch), 2)[:, 0]).mean()
+            metrics["chosen_nll_per_token"] = chosen_nll.detach()
+            total = metrics["loss"] + args.sft_alpha * chosen_nll if args.sft_alpha > 0 else metrics["loss"]
+            total.backward()
             grad_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
             final_metrics = {key: float(value.detach().cpu()) for key, value in metrics.items()}
@@ -182,7 +187,7 @@ def train(args, device: torch.device) -> dict:
         "schema": SCHEMA, "checkpoint_sha256": sha256(final), "path": str(final),
         "base_checkpoint_sha256": base_sha, "pairs_sha256": pairs_sha,
         "pairs": len(rows), "epochs": args.epochs, "examples_seen": len(order),
-        "steps": total_steps, "beta": args.beta, "lr": args.lr, "warmup": args.warmup,
+        "steps": total_steps, "beta": args.beta, "lr": args.lr, "warmup": args.warmup, "sft_alpha": args.sft_alpha,
         "qat_on_throughout": True, "qat_bits": bits,
         "final_metrics": final_metrics, "created_unix": time.time(),
     }
@@ -206,6 +211,7 @@ def parse(argv=None):
     ap.add_argument("--epochs", type=float, default=1.0)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--warmup", type=int, default=100)
+    ap.add_argument("--sft-alpha", type=float, default=0.0, help="RPO weight on chosen NLL per token (0 = pure DPO)")
     ap.add_argument("--ckpt-every-frac", type=float, default=0.25)
     ap.add_argument("--seed", type=int, default=1996)
     ap.add_argument("--max-new", type=int, default=96)
@@ -218,6 +224,8 @@ def parse(argv=None):
         ap.error("--epochs must be in (0, 1]")
     if not 0 < args.ckpt_every_frac <= 0.5 or args.batch_size < 1 or args.warmup < 0 or args.log_every < 1:
         ap.error("invalid batch, warmup, logging, or checkpoint fraction")
+    if args.sft_alpha < 0:
+        ap.error("--sft-alpha must be >= 0")
     if not 0 < args.beta or not 0 < args.lr or not 1 <= args.max_new <= 96:
         ap.error("beta/lr must be positive and max-new must be in 1..96")
     return args
