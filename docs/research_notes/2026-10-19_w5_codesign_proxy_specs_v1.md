@@ -14,15 +14,22 @@ params get grads); total params X0 112.1M, X1 279.9M, X2 816.7M, X3 128.6M, X4 1
 CPU (MoE arms slower); X2 GPU memory ~21 of 24 GB (T64 Lead runs a 20-step cuda:1 smoke).
 
 ## Arms
-| Arm | One change vs L255 | Unique params (dense / table / experts) | N64 fit (SIM, W1 v2.1) | Trainer |
+| Arm | One change vs L255 | Unique params (dense / table / experts) | N64 fit (SIM, W1 v2.1 9ce99fd, SOL5-calibrated, no held-out; Engram table on SD unless noted) | Trainer |
 |---|---|---|---|---|
-| X0 | none (matched control) | 11.4M / 100.7M / 0 | 447.5 ms, RDRAM 6.78 MB, fits | ready |
-| X1 | Engram rows 4x, table on SD | 11.4M / 268M / 0 | SIM_PENDING | ready (rows field) |
-| X2 | Engram rows 12x, table on SD | 11.4M / ~805M / 0 | SIM_PENDING | ready; GPU memory check |
-| X3 | shared FFN 512 + MoE 8x512 top-1, prev_token route, per_layer | ~9.1M / 100.7M / 18.9M | SIM_PENDING | ready if engram_v2+MoE compose (W1 v2.1 task E) |
-| X4 | as X3 with 32 experts | ~9.1M / 100.7M / 75.5M | SIM_PENDING | as X3 |
-| X5 | ping-pong cores: n_groups 2, loops 2, core_resident False | ~18.1M / 100.7M / 0 | SIM_PENDING | ready (fields exist) |
-| X6 | FFN 1344 | ~12.9M / 100.7M / 0 | SIM_PENDING | ready |
+| X0 | none (matched control) | 11.4M / 100.7M / 0 | 455.1 [426, 484] ms, RDRAM 6.50 MB, table on SD (53 MB); as-is on SDRAM 447.5 ms but SC64 payload 59.5 MB > 58.7 MB budget | ready |
+| X1 | Engram rows 4x, table on SD | 11.4M / 268M / 0 | 455.1 [426, 484] ms, RDRAM 6.50 MB, SD 143 MB | ready (rows field) |
+| X2 | Engram rows 12x, table on SD | 11.4M / ~805M / 0 | 455.1 [426, 484] ms, RDRAM 6.50 MB, SD 428 MB | ready; GPU memory check |
+| X3 | shared FFN 512 + MoE 8x512 top-1, prev_token route, per_layer | ~9.1M / 100.7M / 18.9M | 535.4 [489, 582] ms (CPU-stage bound), PI 1.25 MB/token; RDRAM 7.76 MB with a full next-token expert set (over by 0.16 MB) -> ~6.5 MB with the 3-slot reuse schedule (ANALYTIC, see note) | ready (smoke passed) |
+| X4 | as X3 with 32 experts | ~9.1M / 100.7M / 75.5M | 538.7 [492, 585] ms; SC64 44.9 MB with the table on SD; RDRAM as X3 | ready (smoke passed) |
+| X5 | ping-pong cores: n_groups 2, loops 2, core_resident False | ~18.1M / 100.7M / 0 | 526.9 [488, 566] ms, PI 7.11 MB/token (~91% PI busy), 66 ms exposed PI wait, RDRAM 6.82 MB (single core buffer) | ready (smoke passed) |
+| X6 | FFN 1344 | ~12.9M / 100.7M / 0 | 521.9 [484, 560] ms, RDRAM 7.29 MB (SD table) / 7.57 MB (SDRAM table) | ready |
+
+N64 fit notes. All arms are <= 667 ms/token (1.5 tok/s) at the SIM median and inside RDRAM except as noted. Source: exact arm
+configs: `python3 codesign/tools/capacity_candidates_v1.py --candidates codesign/tools/w5_arms_candidates_v1.json --out-dir codesign/results/w5-arms-sim-v1` (private results dir).
+MoE 3-slot schedule (ANALYTIC, not in the tool): keep one held expert per layer (3 slots); after layer l's last use in the final loop,
+prefetch the next token's layer-l expert into that slot (window >= head + 2 passes ~ 100 ms vs ~28 ms per 0.42 MB expert at
+14.76 MB/s). This removes the second expert set the tool charges, at the cost of routing the next token before its layer-l first use.
+Every number is SIM; a held-out physical case per chosen family is W2.
 
 ## Pre-registered predictions (frozen in this commit; Co-design Lead priors, graded at 200M and, where run, 650M)
 Fixed-set val_rescore_v1 general NLL delta vs X0 at the same token budget (negative = better), 80% interval:

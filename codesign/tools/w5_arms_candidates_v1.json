@@ -1,0 +1,343 @@
+[
+ {
+  "id": "W5X0_engram1.5x_sd",
+  "family": "w5_arm",
+  "config": {
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  }
+ },
+ {
+  "id": "W5X0_engram1.5x_sdram",
+  "family": "w5_arm",
+  "config": {
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sdram"
+  }
+ },
+ {
+  "id": "W5X1_engram4x_sd",
+  "family": "w5_arm",
+  "config": {
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     393216,
+     655360
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  }
+ },
+ {
+  "id": "W5X2_engram12x_sd",
+  "family": "w5_arm",
+  "config": {
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  }
+ },
+ {
+  "id": "W5X3_engram1.5x_sd",
+  "family": "w5_arm",
+  "config": {
+   "shared_ffn_hidden": 512,
+   "use_moe": true,
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token"
+  }
+ },
+ {
+  "id": "W5X3_engram1.5x_sdram",
+  "family": "w5_arm",
+  "config": {
+   "shared_ffn_hidden": 512,
+   "use_moe": true,
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sdram",
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token"
+  }
+ },
+ {
+  "id": "W5X4_engram1.5x_sd",
+  "family": "w5_arm",
+  "config": {
+   "shared_ffn_hidden": 512,
+   "use_moe": true,
+   "num_experts": 32,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token"
+  }
+ },
+ {
+  "id": "W5X4_engram1.5x_sdram",
+  "family": "w5_arm",
+  "config": {
+   "shared_ffn_hidden": 512,
+   "use_moe": true,
+   "num_experts": 32,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sdram",
+   "expert_held_across_loops": true,
+   "moe_source_semantics": "prev_token"
+  }
+ },
+ {
+  "id": "W5X5_engram1.5x_sd",
+  "family": "w5_arm",
+  "config": {
+   "n_groups": 2,
+   "loops": 2,
+   "core_resident": false,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  }
+ },
+ {
+  "id": "W5X5_engram1.5x_sdram",
+  "family": "w5_arm",
+  "config": {
+   "n_groups": 2,
+   "loops": 2,
+   "core_resident": false,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sdram"
+  }
+ },
+ {
+  "id": "W5X6_engram1.5x_sd",
+  "family": "w5_arm",
+  "config": {
+   "shared_ffn_hidden": 1344,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  }
+ },
+ {
+  "id": "W5X6_engram1.5x_sdram",
+  "family": "w5_arm",
+  "config": {
+   "shared_ffn_hidden": 1344,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "extensions": {
+   "engram_storage": "sdram"
+  }
+ }
+]
