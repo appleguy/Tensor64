@@ -66,7 +66,13 @@ LIVE:
   16:45: RPO stable through step 2590 (chosen logp -65..-98, rejected -130..-178). Grader ready: /private/tmp/claude-501/-Volumes-NVM-AI-Coding-Projects/a9992499-2cd2-4e85-954a-84f6772766b1/scratchpad/dpo2/grade.sh
   <arms> (sequential scp, pooled lite+ext x5 bootstrap, MC600 paired, EOS/median); L97n pooled PS .172 [.141,.203], EOS .985,
   median 50. Background job bwh4jxa71 waits for the 2nd "finished ok=" line, then grades both arms (if lost after a clear, rerun
-  grade.sh RPOoff_L97n_a1_lr5e-6 DPOoff_L97n_lr5e-6_s100). Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
+  grade.sh RPOoff_L97n_a1_lr5e-6 DPOoff_L97n_lr5e-6_s100).
+- W5 PROXY LADDER (t64-codesign draft e2c1429: experiments/t64_quality/w5_codesign_proxy_ladder_v1.json, 14 jobs = X0-X6 x
+  {50M,200M}, train only; final JSON + SIM column still coming). Lead answered 16:5x: base OK (=L255 131k tok/step), Engram+MoE
+  compose (Mac CPU smoke all 7 archs OK; params X0 112M .. X2 817M), slot = first chain after L256 + deploy (<=500 cap); asked for
+  X0 seed 1997 at both budgets and slope-based advancement for X1/X2. MY TODO: after DPO evals (~18:45) run a 20-step X2 GPU
+  smoke on cuda:1 (peak mem, tok/s; ~21/24 GB predicted) and send it; optionally run X0/X1 50M directly on cuda:1 until 20:15;
+  then val_rescore_v1 rows for every proxy. Check `ssh wrx80 "type T:\z-scratch\t64q1\direct\DPO_off_L97n\launcher.log"` for "finished ok=". L97n ext x5 done
   (evals\direct_L97n_ifc12_c96_e1_on_L231_ifeval_ext_v1_seed*). GRADE per ledger 15:56 rule: pooled lite+ext x5 PS vs L97n
   (ifeval_bootstrap_ci_v1.py --pool-ext; arms = lite gens (L97n: evals\longq_L97n_*ifeval_lite_v1*; DPO: evals\direct_<arm>_ifeval_lite_v1_seed*)
   + ext gens), MC600 paired (mc600_paired_v1.py; DPO: evals\direct_<arm>_factual_likelihood_v1), EOS>=.98/median<=80 pooled 5 seeds.
