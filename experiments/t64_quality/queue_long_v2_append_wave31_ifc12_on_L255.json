@@ -1,0 +1,142 @@
+[
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255",
+    "sft": {
+      "base": "L255_ev3_2p8b_knowledge_int4_1p5x_wsd",
+      "steps": 70,
+      "data_dir": "data_sft_english_screened_ifc12_c96",
+      "data_manifest_sha256": "c72c94c1bc72f01ceb8edcaabadc7c8e364fb9634f640c90ea6c62a7c01fadf4"
+    },
+    "description": "Wave31 IFC1+IFC2 teacher-IF SFT, one rounded epoch (70 x 131072-token steps): 48,055 checker-passing constraint rows + 12,014 S1 v3 c96 general rows, system prompt dropped, IFEval-541 v2 template-masked decontam, hard 96-token cap by dropping, 9.16M train tokens, general sample seed 1996. L97m on L255; corpus manifest c72c94c1bc72f01ceb8edcaabadc7c8e364fb9634f640c90ea6c62a7c01fadf4"
+  },
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255_eval_sampled",
+    "eval_variant": {
+      "of": "L97m_ifc12_c96_e1_on_L255",
+      "decoding": "sampled"
+    },
+    "description": "locked 48x128 evaluation of L97m_ifc12_c96_e1_on_L255 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+  },
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255_factual",
+    "factual_eval": {
+      "of": "L97m_ifc12_c96_e1_on_L255"
+    },
+    "description": "factual_likelihood_v1 evaluation of L97m_ifc12_c96_e1_on_L255 final.pt (explicit; append WITHOUT --with-factual-eval)"
+  },
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255_ifeval",
+    "eval_variant": {
+      "of": "L97m_ifc12_c96_e1_on_L255",
+      "decoding": "ifeval_lite",
+      "seed": 1996
+    },
+    "description": "IFEval-lite-120 of L97m_ifc12_c96_e1_on_L255 final, seed 1996"
+  },
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255_ifeval_seed1997",
+    "eval_variant": {
+      "of": "L97m_ifc12_c96_e1_on_L255",
+      "decoding": "ifeval_lite",
+      "seed": 1997
+    },
+    "description": "IFEval-lite-120 reseed 1997 of L97m_ifc12_c96_e1_on_L255 final"
+  },
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255_ifeval_seed1998",
+    "eval_variant": {
+      "of": "L97m_ifc12_c96_e1_on_L255",
+      "decoding": "ifeval_lite",
+      "seed": 1998
+    },
+    "description": "IFEval-lite-120 reseed 1998 of L97m_ifc12_c96_e1_on_L255 final"
+  },
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255_ifeval_seed1999",
+    "eval_variant": {
+      "of": "L97m_ifc12_c96_e1_on_L255",
+      "decoding": "ifeval_lite",
+      "seed": 1999
+    },
+    "description": "IFEval-lite-120 reseed 1999 of L97m_ifc12_c96_e1_on_L255 final"
+  },
+  {
+    "id": "L97m_ifc12_c96_e1_on_L255_ifeval_seed2000",
+    "eval_variant": {
+      "of": "L97m_ifc12_c96_e1_on_L255",
+      "decoding": "ifeval_lite",
+      "seed": 2000
+    },
+    "description": "IFEval-lite-120 reseed 2000 of L97m_ifc12_c96_e1_on_L255 final"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231",
+    "sft": {
+      "base": "L231_lead_3p5b_refined_v3",
+      "steps": 70,
+      "data_dir": "data_sft_english_screened_ifc12_c96",
+      "data_manifest_sha256": "c72c94c1bc72f01ceb8edcaabadc7c8e364fb9634f640c90ea6c62a7c01fadf4"
+    },
+    "description": "Wave31 IFC1+IFC2 teacher-IF SFT, same one-rounded-epoch recipe as L97m on L255, trained from L231: 48,055 checker-passing constraint rows + 12,014 S1 v3 c96 general rows, system prompt dropped, IFEval-541 v2 template-masked decontam, hard 96-token cap by dropping, 9.16M train tokens, general sample seed 1996. Corpus manifest c72c94c1bc72f01ceb8edcaabadc7c8e364fb9634f640c90ea6c62a7c01fadf4"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231_eval_sampled",
+    "eval_variant": {
+      "of": "L97n_ifc12_c96_e1_on_L231",
+      "decoding": "sampled"
+    },
+    "description": "locked 48x128 evaluation of L97n_ifc12_c96_e1_on_L231 final, sampled decoding (temperature 0.7, top-p 0.9, repetition penalty 1.1)"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231_factual",
+    "factual_eval": {
+      "of": "L97n_ifc12_c96_e1_on_L231"
+    },
+    "description": "factual_likelihood_v1 evaluation of L97n_ifc12_c96_e1_on_L231 final.pt (explicit; append WITHOUT --with-factual-eval)"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231_ifeval",
+    "eval_variant": {
+      "of": "L97n_ifc12_c96_e1_on_L231",
+      "decoding": "ifeval_lite",
+      "seed": 1996
+    },
+    "description": "IFEval-lite-120 of L97n_ifc12_c96_e1_on_L231 final, seed 1996"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231_ifeval_seed1997",
+    "eval_variant": {
+      "of": "L97n_ifc12_c96_e1_on_L231",
+      "decoding": "ifeval_lite",
+      "seed": 1997
+    },
+    "description": "IFEval-lite-120 reseed 1997 of L97n_ifc12_c96_e1_on_L231 final"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231_ifeval_seed1998",
+    "eval_variant": {
+      "of": "L97n_ifc12_c96_e1_on_L231",
+      "decoding": "ifeval_lite",
+      "seed": 1998
+    },
+    "description": "IFEval-lite-120 reseed 1998 of L97n_ifc12_c96_e1_on_L231 final"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231_ifeval_seed1999",
+    "eval_variant": {
+      "of": "L97n_ifc12_c96_e1_on_L231",
+      "decoding": "ifeval_lite",
+      "seed": 1999
+    },
+    "description": "IFEval-lite-120 reseed 1999 of L97n_ifc12_c96_e1_on_L231 final"
+  },
+  {
+    "id": "L97n_ifc12_c96_e1_on_L231_ifeval_seed2000",
+    "eval_variant": {
+      "of": "L97n_ifc12_c96_e1_on_L231",
+      "decoding": "ifeval_lite",
+      "seed": 2000
+    },
+    "description": "IFEval-lite-120 reseed 2000 of L97n_ifc12_c96_e1_on_L231 final"
+  }
+]
