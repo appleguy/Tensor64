@@ -25,6 +25,11 @@ lands, then add ext rows to future IF arms. 5b DONE 630ee35 (live docs fixed; da
 UPDATE 04:25: luna-ifx DONE (077bf7a, fd9211f; ledger 04:25): ext=197, CIs show teacher lift real (+4 pp) but .15 out of reach.
 Close its tab. TODO after luna-10b lands: queue `fixture` key for eval_variant ifeval_lite (ext fixture) + rows for future IF arms.
 luna-10b: redirected 04:15 to pytest without -I (51 pass, 1 fail in its new test_general_superset_view_v1; fixing).
+UPDATE 04:40: luna-10b receipt 89d63af: A 52/52 (test fix d3a9668), B shares from deterministic L255 replay: simplewiki 0.016790,
+facts 0.044754, general 0.938456 (2.20 epochs; caps don't bind), C copied to E:\Tensor64\corpus-cache\g1\ (10/10 + 6/6 verified).
+D failed on PowerShell JSON quoting -> told to launch via a .py launcher (subprocess list). Diff 1424d83 REVIEWED OK except: make the
+G1 locked-eval exclusion source explicit (empty V2 banned set for general only with --general-root + fixture-sha check) - sent.
+Pre-existing unrelated: test_train_moe32_english_facts_qat_cuda_v1 pins an old t64cs_hybrid.py hash (2 fails).
 NEXT ACTIONS, in order:
 1. (DONE 03:45, see UPDATE) Write Luna task `docs/research_notes/2026-10-19_luna_task_10b_integration_v1.md` for the 10B run (spec
    `2026-10-19_10b_wsd_run_spec_v1.md`, read it): (a) train_t64cs.py + queue spec keys to pass family root + train/val view indices to
