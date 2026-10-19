@@ -3,6 +3,9 @@
 Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.md`, `2026-10-14_principal_architecture_thinking_v2.md`, `2026-10-15_redteam_synthesis_colibri_flash_gemma.md`, `2026-10-15_wrx80_engram_training_recommendation.md`, `2026-10-16_pre_coordinator_resume_synthesis.md`.
 
 ## HANDOFF 2026-10-18 14:40 PDT (O-046; read this first, then the block below)
+UPDATE 20:35: GLM Full A/B slot OFFERED: cuda:1 ~22:00 -> hard stop 00:30 10-19 (after queue empties; no T64 appends
+before 00:30). Lanes NOT changed (my --set-lanes ["0"] was denied by the permission classifier; don't retry). Scorecard
+task file fixed twice (eval paths in T:\...\evals); Luna continuing.
 UPDATE 20:30: O-050 home move DONE (56c1875; Tensor64-work/, map MOVED_FROM_HOME_20261018.md; sources removed after zhash).
 Luna tasks (owner-approved 20:20): (1) luna-scorecard RUNNING (codex tab w2:t16, task 2026-10-18_luna_task_scorecard_v1.md;
 reply to w1:p5) -> review, tell z-agent Lead outcome in one line, close tab. (2) luna-g1 task file reviewed OK
