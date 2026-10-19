@@ -21,7 +21,11 @@ Next actions, in order:
    Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
 2. ~02:30 ifc2 receipt (WRX80 Lead) -> write Luna task file (ifc2 verify + ifc1+ifc2 combined corpus, same as ifc1 0a9927d; then 1-epoch arm on L255) -> launch in
    Herdr codex tab per the recipe below.
-2a. ifc2 PAUSED 00:11 (owner via claude-z-voice herdr session z-voice w1:p8: 3090 for z-voice persona tests until 02:00). Stopped only
+2a. ifc2 RESUMED 02:02 by WRX80 Lead (owner evicted z-voice early): Artemis :19191 (4 slots, NOT persistent), wrapper
+   T:\z-scratch\ifc2_resume_19191.ps1; 10,664 left, ETA ~05:00; the WRX80 Lead runs it and sends receipt.json. Do NOT launch a runner.
+   GLM E:/F: retest granted ~12 min on GPU 1 (any time); keep T64 off GPU 1 until its done note. Mac->WRX80: herdr --machine WRX80
+   agent prompt wrx80-lead (bridge SendMessage to it does not arrive).
+   (history) 2a. ifc2 PAUSED 00:11 (owner via claude-z-voice herdr session z-voice w1:p8: 3090 for z-voice persona tests until 02:00). Stopped only
    runner PID 35488 (29,336/40,000 saved, resumable); llama-server 25836 Artemis :19190 untouched (z-voice uses it). WRX80 Lead asked
    to relaunch the same runner cmd at 02:00 (--max-slots 3 --reasoning off --no-gate); WRX80 Lead ARMED relaunch 02:00 (T:\z-scratch\ifc2_run.ps1, detached); I check at 02:05. ifc2 ETA ~05:00 (63/min).
 3. luna-g1 HOLDING since 00:05 (physical16 ~00:45-01:45; registry written, no builder started). On Mac Host Lead 'resume':
