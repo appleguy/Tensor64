@@ -75,3 +75,12 @@
 | result | documents_flagged | train_documents_flagged | val_documents_flagged | exact_occurrences | distinct_hit_sha256 | prompt_count | unique_encoded_variants |
 |---|---|---|---|---|---|---|---|
 | HITS_FLAGGED | 24 | 24 | 0 | 27 | 24 | 48 | 288 |
+
+## Counter definitions and capped training view (Data Lead, 2026-10-19 03:32 PDT)
+- `below_edu_threshold` is counted in g1_screen_v1.py BEFORE a row is "examined" (rows under the DCLM edu_int_score>=3 cut are skipped
+  without entering the text filters). Rows scanned = examined + below_edu_threshold (dclm_edu0 regular: 1,707,367 + 3,725,633 = 5,433,000),
+  so below_edu_threshold may exceed examined; all other reason counters are subsets of examined.
+- Capped training view (default per T64 Lead): `/Volumes/NVM/Tensor64-Private/working/t64-corpus/g1_view_capped_20261018/train/` (spec `/Volumes/NVM/Tensor64-Private/working/t64-corpus/g1_view_capped_20261018/view_spec_train_v1.json`, seed 20261018, budget 4.262B, persona included).
+  Selected 4,261,668,118 tokens: fineweb 42.11%, dclm 39.87%, cosmopedia 8.03%, wikipedia 9.99%; 24 locked-eval docs excluded.
+  Index sha256 796d1fe80cad3d0ba1e796218943cdef5a7f41e11bd3b32e65b96b813f6c23b9; canonical spec sha256 b1fa9247970c01e2ed019a6fe7f16a7c771f787d389a996be8cf1f1d7baf55a3.
+  (The train split holds 3.49B FW+DCLM tokens, so the 8%/10% caps bound the view at ~4.26B, not 4.38B.)
