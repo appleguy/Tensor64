@@ -35,6 +35,13 @@ def load_fixture(path: Path):
     return items, by_id
 
 
+def fixture_sha256_variants(path: Path):
+    raw = path.read_bytes()
+    lf = raw.replace(b"\r\n", b"\n")
+    crlf = lf.replace(b"\n", b"\r\n")
+    return {hashlib.sha256(data).hexdigest() for data in (raw, lf, crlf)}
+
+
 @dataclass
 class SeedScores:
     seed: int
@@ -43,7 +50,7 @@ class SeedScores:
     instruction_total: dict[str, int]
 
 
-def score_seed(generations_path: Path, fixture_by_id: dict[str, dict]):
+def score_seed(generations_path: Path, fixture_by_id: dict[str, dict], fixture_sha_by_id=None):
     receipt_path = generations_path.with_name("receipt.json")
     if not receipt_path.is_file():
         raise ValueError(f"missing receipt: {receipt_path}")
@@ -57,6 +64,14 @@ def score_seed(generations_path: Path, fixture_by_id: dict[str, dict]):
     unknown = sorted(set(ids) - set(fixture_by_id))
     if unknown:
         raise ValueError(f"generation ids missing from fixture {generations_path}: {unknown[:5]}")
+    if fixture_sha_by_id is not None:
+        expected_variants = {tuple(sorted(fixture_sha_by_id[row_id])) for row_id in ids}
+        if len(expected_variants) != 1:
+            raise ValueError(f"generations span multiple fixture files: {generations_path}")
+        expected_shas = set(next(iter(expected_variants)))
+        actual_sha = receipt.get("fixture_sha256", "").lower()
+        if actual_sha not in expected_shas:
+            raise ValueError(f"fixture SHA mismatch for {generations_path}: {actual_sha} not in {sorted(expected_shas)}")
 
     prompt_strict, instruction_pass, instruction_total = {}, {}, {}
     items, responses = [], []
@@ -124,10 +139,24 @@ def _bootstrap_arm(prompt_ids, prompt_means, instruction_pass, instruction_total
     return _ci(prompt_draws), _ci(instruction_draws)
 
 
-def analyze_arm(name: str, paths: list[Path], fixture_by_id: dict[str, dict], reps=10_000, rng=None):
+def analyze_arm(name: str, paths: list[Path], fixture_by_id: dict[str, dict], reps=10_000, rng=None,
+                fixture_sha_by_id=None):
     if not paths:
         raise ValueError(f"arm {name} has no generation files")
-    seeds = sorted((score_seed(path, fixture_by_id) for path in paths), key=lambda x: x.seed)
+    by_seed = {}
+    for path in paths:
+        part = score_seed(path, fixture_by_id, fixture_sha_by_id)
+        current = by_seed.get(part.seed)
+        if current is None:
+            by_seed[part.seed] = part
+            continue
+        overlap = set(current.prompt_strict) & set(part.prompt_strict)
+        if overlap:
+            raise ValueError(f"arm {name} seed {part.seed} has duplicate prompts: {sorted(overlap)[:5]}")
+        current.prompt_strict.update(part.prompt_strict)
+        current.instruction_pass.update(part.instruction_pass)
+        current.instruction_total.update(part.instruction_total)
+    seeds = sorted(by_seed.values(), key=lambda x: x.seed)
     seed_ids = [item.seed for item in seeds]
     if len(set(seed_ids)) != len(seed_ids):
         raise ValueError(f"arm {name} has duplicate seed receipts: {seed_ids}")
@@ -238,18 +267,40 @@ def _arm_arg(value: str):
     return name, paths
 
 
-def run(groups, fixture_path: Path, ext_fixture_path: Path, output_path: Path, reps=10_000, rng_seed=20261019):
+def run(groups, fixture_path: Path, ext_fixture_path: Path, output_path: Path, reps=10_000,
+        rng_seed=20261019, pool_ext=False):
     fixture, fixture_by_id = load_fixture(fixture_path)
+    fixture_shas = fixture_sha256_variants(fixture_path)
+    fixture_sha = hashlib.sha256(fixture_path.read_bytes()).hexdigest()
+    fixture_sha_by_id = {item_id: fixture_shas for item_id in fixture_by_id}
+    fixtures = [{"path": str(fixture_path.resolve()), "sha256": fixture_sha,
+                 "sha256_lf": hashlib.sha256(fixture_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+                 "sha256_crlf": hashlib.sha256(fixture_path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")).hexdigest()}]
+    if pool_ext:
+        ext_fixture, ext_by_id = load_fixture(ext_fixture_path)
+        overlap = set(fixture_by_id) & set(ext_by_id)
+        if overlap:
+            raise ValueError(f"fixture ids overlap: {sorted(overlap)[:5]}")
+        ext_sha = hashlib.sha256(ext_fixture_path.read_bytes()).hexdigest()
+        ext_shas = fixture_sha256_variants(ext_fixture_path)
+        fixture_by_id.update(ext_by_id)
+        fixture_sha_by_id.update({item_id: ext_shas for item_id in ext_by_id})
+        ext_raw = ext_fixture_path.read_bytes()
+        ext_lf = ext_raw.replace(b"\r\n", b"\n")
+        fixtures.append({"path": str(ext_fixture_path.resolve()), "sha256": ext_sha,
+                         "sha256_lf": hashlib.sha256(ext_lf).hexdigest(),
+                         "sha256_crlf": hashlib.sha256(ext_lf.replace(b"\n", b"\r\n")).hexdigest()})
     rng = random.Random(rng_seed)
-    arms = [analyze_arm(name, paths, fixture_by_id, reps, rng) for name, paths in groups]
+    arms = [analyze_arm(name, paths, fixture_by_id, reps, rng, fixture_sha_by_id) for name, paths in groups]
     pairs = [analyze_pair(a, b, reps, rng) for a, b in itertools.combinations(arms, 2)]
     ext_count = len(read_jsonl(ext_fixture_path)) if ext_fixture_path.is_file() else 0
+    lite_count = len(read_jsonl(DEFAULT_FIXTURE)) if DEFAULT_FIXTURE.is_file() else 0
     result = {
         "schema": "t64-ifeval-prompt-bootstrap-ci-v1", "fixture_path": str(fixture_path.resolve()),
-        "fixture_sha256": hashlib.sha256(fixture_path.read_bytes()).hexdigest(),
+        "fixture_sha256": fixture_sha, "fixtures": fixtures, "pool_ext": pool_ext,
         "bootstrap_resamples": reps, "rng_seed": rng_seed,
         "arms": {arm.name: arm.report for arm in arms}, "paired_differences": pairs,
-        "gate_thresholds": gate_thresholds(arms, len(fixture), ext_count),
+        "gate_thresholds": gate_thresholds(arms, lite_count, ext_count),
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -266,13 +317,16 @@ def to_markdown(result):
     lines = [
         "# IFEval prompt-bootstrap results",
         "",
-        f"Fixture: `{result['fixture_path']}`  ",
-        f"Fixture SHA-256: `{result['fixture_sha256']}`  ",
+        "Fixtures:",
+    ]
+    for fixture in result.get("fixtures", [{"path": result["fixture_path"], "sha256": result["fixture_sha256"]}]):
+        lines.append(f"- `{fixture['path']}` (SHA-256 `{fixture['sha256']}`)")
+    lines.extend([
         f"Bootstrap: {result['bootstrap_resamples']:,} prompt resamples; RNG seed {result['rng_seed']}",
         "",
         "| Arm | Seeds | Prompts | Prompt-strict mean (95% CI) | Instruction-strict mean (95% CI) | Seed prompt-strict min–max | Seed instruction-strict min–max |",
         "|---|---:|---:|---:|---:|---:|---:|",
-    ]
+    ])
     for name, arm in result["arms"].items():
         ps, ins, spread = arm["prompt_strict"], arm["instruction_strict"], arm["seed_spread"]
         lines.append(
@@ -315,6 +369,7 @@ def main():
                     metavar="ARM=GENERATIONS.jsonl[,GENERATIONS.jsonl...]")
     ap.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE)
     ap.add_argument("--ext-fixture", type=Path, default=DEFAULT_EXT_FIXTURE)
+    ap.add_argument("--pool-ext", action="store_true", help="pool --fixture prompts with --ext-fixture prompts")
     ap.add_argument("--output", type=Path, required=True,
                     help="JSON output path; a Markdown table is written beside it")
     ap.add_argument("--bootstrap-resamples", type=int, default=10_000)
@@ -329,7 +384,7 @@ def main():
         seen.add(name)
         groups.append((name, paths))
     result, markdown_path = run(groups, args.fixture, args.ext_fixture, args.output,
-                                args.bootstrap_resamples, args.rng_seed)
+                                args.bootstrap_resamples, args.rng_seed, pool_ext=args.pool_ext)
     print(json.dumps({"arms": list(result["arms"]), "paired_comparisons": len(result["paired_differences"]),
                       "json": str(args.output), "markdown": str(markdown_path)}))
 
