@@ -43,6 +43,9 @@ Owner question log: 2026-10-18_owner_questions_and_org_plan_v1.md. Owner page: C
 (https://claude.ai/code/artifact/4ecf5e5d-aea9-438a-aa63-bb687d5a196d) - update at milestones (O-045).
 DOC BOOKMARK (z-agent-doc-delta): Tensor64 Progress rev 23, last comment seq none (0 comments), 2026-10-18 18:10. At each
 milestone/restart: query afterSeq + read sinceRev, log one line, then update this bookmark. via:frame = owner; via:mcp = a session.
+DELEGATE (owner offer 2026-10-18 19:25): agy Gemini 3.8 Flash High for bounded mechanical work (searches, digests,
+inventories, spec edits); Herdr only: agy tab create --workspace wD -> agent start --kind agy -- --remote-control
+--dangerously-skip-permissions -> prompt with task file -> wait/read -> review -> tab close. Never tape/original data.
 Owner rules today: data target 150B superset (50B first) with views; persona allowed; no licence gating (private phase);
 math/code/non-English/refusals excluded; cloud deferred. O-046: compact at ~250-300k, blocking waits only, batch peer msgs.
 
