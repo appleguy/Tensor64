@@ -46,3 +46,4 @@ Targets: G1 receipt 19:00-20:00 PDT (10B run starts ~20:00); G2 50B then superse
 - 23:52 PDT: RESUMED (CONT) per Mac Host Lead after physical15 done 23:50; possible physical16 ~25 min needs owner OK (will ask to pause first). GLM-Mac gets host next.
 - 23:59 PDT: PAUSED for physical16 (~12:45 AM start, ends ~1:15-1:45 AM); pids in stopped_pids_20261019_0020.txt; resume on mac-host-lead 'resume' after 'physical16 done'.
 - 02:12 PDT: RESUMED after physical16 done; Tape 4 complete, no tape writes tonight (Mac Host Lead).
+- 02:25 PDT: ENDED (TERM) all screen/g2d/fetch procs for GLM Full memory (Mac Host Lead). Restart ONLY after glm-mac-lead says GLM Full loaded; then <=8 GB total RSS (~6 workers). Restart: nohup ./run_fetch_g2_retry.sh and ./run_screen_g2d.sh (edit --workers). Partial .tmp shards rerun automatically; .part fetch resumes.

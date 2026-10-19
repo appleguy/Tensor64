@@ -16,6 +16,9 @@ Lead). 23:29 UPDATE: the Defender exclusion did NOT help (E: 5.6 vs F: 2.0 GB/s;
 maybe SLC folding after the 637 GB write). Training impact is small: 187k tok/s x 2 B is ~0.4 MB/s of token reads per 4090 (a few
 hundred random 2 KB reads/s), far below F: limits. Still check the first F:-backed run's tok/s against the E: baseline.
 OWNER 22:40 approved relaunching this session with --dangerously-skip-permissions (z-agent Lead request); replied READY.
+UPDATE 02:25 10-19: relaunching this pane on Sonnet high (owner via z-agent Lead ~03:10 note: quota; Opus only when the owner asks;
+delegate bounded work to Codex gpt-6-luna high/xhigh as much as possible). No background tasks. Repo gate fixed 02:2x (archive
+branches -> tags; check_upstream_main_only.sh exits 0). GLM Full on the Mac NOT yet launched (waits for the Mac Host Lead's memory OK).
 Next actions, in order:
 1. (done 22:30) wave29 graded (ledger): teacher IF lift real but small (best PS .09 pooled vs .053 L97g); all arms ~.06 below gate.
    Rule: every new IF arm spec includes 4 ifeval reseed rows (eval_variant seed 1997-2000); grade on the 5-seed pool.
@@ -29,8 +32,8 @@ Next actions, in order:
    runner PID 35488 (29,336/40,000 saved, resumable); llama-server 25836 Artemis :19190 untouched (z-voice uses it). WRX80 Lead asked
    to relaunch the same runner cmd at 02:00 (--max-slots 3 --reasoning off --no-gate); WRX80 Lead ARMED relaunch 02:00 (T:\z-scratch\ifc2_run.ps1, detached); I check at 02:05. ifc2 ETA ~05:00 (63/min).
 3. luna-g1 HELD 02:17 for the GLM Full launch on the Mac (no processes ran). On GLM-Mac 'launched', send resume with this ruling:
-   steps 2-4 continue (private paths only); step 5: write the receipt doc, re-run scripts/check_upstream_main_only.sh, and commit
-   only if it passes, else leave it uncommitted and report the path. origin has archive/Tensor64-n64-clone-seed-20261018 and
+   re-run the gate (now passes), continue steps 2-5 as written (step 5 commit OK if the gate passes; else leave the doc uncommitted
+   and report the path). origin has archive/Tensor64-n64-clone-seed-20261018 and
    archive/Tensor64-qwen38-mac-edit-20261019 (checkout consolidation; never modify), so the gate fails for every commit;
    flagged to z-agent Lead 02:20.
    GLM retest 02:15: F: ~31% slower than E: even after 3 h idle -> GLM Full stays on E:; both 4090s free.
