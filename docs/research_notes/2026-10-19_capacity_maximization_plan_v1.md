@@ -33,15 +33,17 @@ Restart rule: read the Q tracker first, then the workstream rows whose status is
 
 | Q | Owner question | Workstream | Status |
 |---|---|---|---|
-| Q1 | Make the model larger/more capable before much more detailed training? | W1 + W6 | OPEN |
-| Q2 | Fully using VR4300 CPU and RSP compute? | W0 (measure) + W1 (CPU/RSP split, kernel ceiling) | OPEN |
-| Q3 | Pegging RDRAM and PI bus bandwidth? | W0 + W1 (streamed families) | OPEN |
-| Q4 | Using all 64 MiB SC64 SDRAM and SD up to 512 MB? | W0 + W1 (SDRAM/SD placement) + W2 (SD measurement) | OPEN |
-| Q5 | Need Sol 6.1 xhigh / scoped Cloud Fable 5 / more GLM Full runs on max size within 1-1.5 tok/s? | W4 | OPEN (owner selector for paid runs) |
-| Q6 | Does the simulator allow accurate iteration on more design concepts? | W2 | OPEN |
+| Q1 | Make the model larger/more capable before much more detailed training? | W1 + W6 | OPEN: W0 says yes, room exists (Q2-Q4); W1 picks how |
+| Q2 | Fully using VR4300 CPU and RSP compute? | W0 (measure) + W1 (CPU/RSP split, kernel ceiling) | ANSWERED NO (W0): RSP INT4 at 24% of 500 MMAC/s peak; +66.6M MAC/token fit at 1.0 tok/s; CPU blocked during RSP calls, no split exists |
+| Q3 | Pegging RDRAM and PI bus bandwidth? | W0 + W1 (streamed families) | ANSWERED NO (W0): PI streams 0 weight bytes/token; ~14.7 MB/token (~29M one-use INT4 params) possible at 1.0 tok/s (2.3x extrapolation); RDRAM bandwidth never measured |
+| Q4 | Using all 64 MiB SC64 SDRAM and SD up to 512 MB? | W0 + W1 (SDRAM/SD placement) + W2 (SD measurement) | ANSWERED NO (W0): ~22 MiB SDRAM free beyond the base Engram; SD holds ~964M INT4 params but random 512 B read = 793 us and stalls during PI DMA, so SD suits bulk staging (22 MB/s), not per-token random lookups |
+| Q5 | Need Sol 6.1 xhigh / scoped Cloud Fable 5 / more GLM Full runs on max size within 1-1.5 tok/s? | W4 | OWNER AUTHORIZED 15:3x: GLM Full + Sol 6.1 xhigh + one scoped Fable 5 run; brief pending |
+| Q6 | Does the simulator allow accurate iteration on more design concepts? | W2 | ANSWERED PARTLY NO (W0): +2.9% on one held-out resident config only; stream term 2.07x optimistic; no MoE/SD/INT2/CPU-RSP primitives. Fix in W2 |
 | Q7 | N64 reset needed? | W2 (physical validation) | NOT YET: needed when W2 physical runs start; ask then |
-| Q8 | Researching broadly enough: prior art on architecture AND training data? | W3 | OPEN |
-| Q9 | Using available compute effectively for experiments? | W5 | OPEN |
+| Q8 | Researching broadly enough: prior art on architecture AND training data? | W3 | FIRST PASS DONE (552ac33 + data card): top-10s each; Lead review of sources still to spot-check |
+| Q9 | Using available compute effectively for experiments? | W5 | ANSWERED (d631c78): no lane history kept; 2.8B runs = 5.3 GPU-h each; adopt proxy ladder 50M/200M/650M; add scheduler receipts |
+| Q11 | OWNER 15:3x: "put the pedal to the metal for maximizing the size and quality of our training data set ... How can you make that go as fast as possible?" | W7 | IN PROGRESS |
+| Q12 | OWNER 15:3x: "Describe to me what the capacity study is and we will decide" (coordinator) | chat + selector | IN PROGRESS |
 | Q10 | Plan must survive handoff/clear | cursor OWNER ASKS + this doc + memory pointer | DONE (this doc) |
 
 ## Workstreams
@@ -91,3 +93,15 @@ already queued continue (they test the post-training lever, which transfers to a
   constraint). One background wait for the batch. The Lead reviews each output and updates this tracker.
 - Then: W1 draft + W2 coverage audit (Lead with one Luna), then W4 brief and reviewers.
 - Records: decisions in the ledger; this doc's Q tracker updated on every status change; cursor OWNER ASKS row points here.
+
+## W7 Data acceleration (owner P0, 15:3x)
+
+Why slow so far (Data Lead cursor): Mac-based, paused repeatedly for tape physical runs, RSS caps (4-6 workers), Qwen pilot
+bumped, a silent fetch death (1 h), serial single-agent pipeline on Sonnet. Now on WRX80 (16C/32T TR PRO 5955WX, 22% load at
+15:40) but dedup runs 6 BelowNormal workers.
+Levers: (a) WRX80 data workers 6 -> ~20 threads (needs WRX80 Lead OK; GPU dataloaders keep the rest); (b) bulk quality labels from
+existing classifier scores (FineWeb-Edu int score, DCLM fastText) as metadata, Qwen/LLM labels only on a calibration sample, so
+labeling leaves the critical path; (c) fetch the 150B superset shard list now, parallel streams straight to WRX80, not after G2;
+(d) parallel Luna workers on independent pieces (G3 fetch/screen, root + locked-eval builder, receipt tables, trainer support for
+50B roots); (e) decide data choices with matched proxy runs (50-200M tokens, 0.08-0.32 GPU-h/arm, data card #2) instead of 2.8B runs;
+(f) recover the 24% G1 dedup loss (in progress, g2_dedup_v2). Owner selector on staffing/levers asked ~15:45.
