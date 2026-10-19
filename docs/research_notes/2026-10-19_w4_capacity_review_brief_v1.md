@@ -2,7 +2,9 @@
 
 Owner-authorized reviewers (selector 15:3x 10-19): GLM-5.3 Full on the Mac (slot tentatively 7:30-11:00 PM PDT via GLM-Mac Lead),
 Codex Sol 6.1 xhigh (`gpt-6.1-sol`, web), ONE scoped Cloud Fable 5 run (paid; one run only; cost recorded in the ledger).
-All three get the same text, blind to each other. Grade per question in `ULTRA_DECISION_LEDGER.md` (pattern: 10-19 13:30 merge).
+Owner selector ~16:25 (relayed by the T64 Lead): "Add Flash to review (Recommended)": GLM-5.3 Flash is the 4th reviewer (local, no paid
+inference). All FOUR get the byte-identical text (same sha256), blind to each other. Grade per question in `ULTRA_DECISION_LEDGER.md` (pattern: 10-19 13:30 merge: points only it found / wrong claims / acted on);
+the Flash-vs-Full graded comparison also goes to the z-agent Lead for `ops/fleet/model_fit.json`.
 Pre-registered predictions (Q2, Q4, Q5c) are graded later against proxy runs and physical probes; reviewers never see results.
 
 STATUS: questions drafted 16:0x PDT; fixed facts + W1 Pareto table + candidate list C1-C5 are inserted after the W1 calculator

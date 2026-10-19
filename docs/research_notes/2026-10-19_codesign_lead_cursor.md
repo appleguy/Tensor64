@@ -34,6 +34,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:5x | "Make a plan to address all of these questions systematically without forgetting any of them, including across your self-handoff and clear window." | this block + plan Q tracker | ongoing |
 | ~15:47 / ~15:50 | "it is effectively the ML Model Researcher / Co-design lead ... Should they run at Opus Extra and manage the coordination with Sol 6.1 xhigh and GLM?" -> "Yes, as described"; "Opus xhigh" | charter | DONE (this lane) |
 | 16:1x 10-19 | "Do you already have a /goal set, or should you?" -> selector: "Tonight's milestone (Recommended)": owner to type /goal "By 10:00 PM PDT 10-19: W1 Pareto reviewed and committed with 3-5 candidates picked; W5 proxy specs sent to the T64 Lead for the post-L256 chain; W4 brief frozen (commit+sha256) and sent to GLM Full, Sol 6.1 xhigh and the one Fable run; ledger and Q tracker updated." | this row + STATE NEXT | OPEN: tonight's finish line (10:00 PM PDT) |
+| ~16:25 10-19 (relayed by T64 Lead 16:3x) | owner selector: "Add Flash to review (Recommended)" (option: "Co-design Lead runs Flash blind on the same capacity-review brief as Full/Sol/Fable; graded per question and on predictions checked later against real runs. Local, no paid inference; needs a Mac model window or a WRX80 GPU slot.") | W4 brief header + STATE | OPEN: Flash slot asked of GLM-Mac Lead (Mac preferred; else WRX80 3090 after L258 ~19:30 via WRX80 Lead); byte-identical brief to all 4; grade per question + predictions; send graded comparison to z-agent Lead for ops/fleet/model_fit.json |
 
 ## STATE (update in place; 16:10 PDT)
 - In flight (zd): W1 v2 88ec (w2:p2K; SOL5 recalibration + calculator + Pareto; needed for W4 brief + proxy specs);
@@ -58,3 +59,4 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 - 16:04 PDT batch 1 done (W1 gate stop, RSP plan, Q8). 16:06 dispatched batch 2 (88ec, bb6e, 8949, a15a; commit 2029984).
 - 16:08 PDT ledger entry 4a8a3c8; Q tracker Q2/Q3/Q6/Q8 updated. Spot-checked 2404.05405 + 2502.02631 abstracts.
 - 16:1x PDT owner asked about /goal; chose tonight's milestone (finish line 10:00 PM PDT, recorded in OWNER ASKS).
+- 16:3x PDT owner decision relayed by T64 Lead: add GLM Flash as 4th blind W4 reviewer (byte-identical brief); graded comparison -> z-agent Lead (model_fit.json).
