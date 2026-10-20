@@ -89,6 +89,59 @@ class SharedSC64LockTests(unittest.TestCase):
                 run.assert_not_called()
                 reboot.assert_called_once()
 
+    def _reload_with_lock(self, temp: str):
+        import importlib, sc64_lock
+        self._old_lock_env = os.environ.get("T64_SC64_LOCK_PATH")
+        os.environ["T64_SC64_LOCK_PATH"] = str(Path(temp) / "sc64.lock")
+        self.addCleanup(self._restore_lock_env)
+        return importlib.reload(sc64_lock)
+
+    def _restore_lock_env(self) -> None:
+        import importlib, sc64_lock
+        if self._old_lock_env is None:
+            os.environ.pop("T64_SC64_LOCK_PATH", None)
+        else:
+            os.environ["T64_SC64_LOCK_PATH"] = self._old_lock_env
+        importlib.reload(sc64_lock)
+
+    def test_reservation_defers_waiting_acquirer_until_released(self) -> None:
+        import threading
+        with tempfile.TemporaryDirectory() as temp:
+            sc64_lock = self._reload_with_lock(temp)
+            sc64_lock.reserve_console("sol7", 5)
+            threading.Timer(1.5, sc64_lock.release_reservation, args=("sol7",)).start()
+            start = time.monotonic()
+            fp = sc64_lock.acquire_sc64_lock("batch", wait_timeout=10.0)
+            self.assertGreaterEqual(time.monotonic() - start, 1.4)
+            sc64_lock.release_sc64_lock(fp)
+
+    def test_reservation_wait_times_out_and_spares_one_shot_and_owner(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            sc64_lock = self._reload_with_lock(temp)
+            sc64_lock.reserve_console("sol7", 5)
+            with self.assertRaisesRegex(sc64_lock.SC64LockError, "reservation by sol7"):
+                sc64_lock.acquire_sc64_lock("batch", wait_timeout=1.5)
+            sc64_lock.release_sc64_lock(sc64_lock.acquire_sc64_lock("one-shot", wait_timeout=0.0))
+            with mock.patch.dict(os.environ, {"T64_SC64_RESERVATION_NAME": "sol7"}):
+                sc64_lock.release_sc64_lock(sc64_lock.acquire_sc64_lock("owner", wait_timeout=5.0))
+
+    def test_expired_or_invalid_reservations_are_dropped(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            sc64_lock = self._reload_with_lock(temp)
+            sc64_lock.reserve_console("old", 5)
+            path = sc64_lock.RESERVATION_DIR / "old.json"
+            res = json.loads(path.read_text())
+            res["expires"] = time.time() - 1
+            path.write_text(json.dumps(res))
+            (sc64_lock.RESERVATION_DIR / "junk.json").write_text("{")
+            self.assertEqual(sc64_lock.live_reservations(), [])
+            self.assertFalse(path.exists())
+            for bad in ("", "a/b", "x" * 41):
+                with self.assertRaises(ValueError):
+                    sc64_lock.reserve_console(bad, 5)
+            with self.assertRaises(ValueError):
+                sc64_lock.reserve_console("ok", 61)
+
     def test_teardown_reboot_false_does_not_invoke_teardown(self) -> None:
         import importlib
         with tempfile.TemporaryDirectory() as temp:

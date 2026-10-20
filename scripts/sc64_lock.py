@@ -26,6 +26,10 @@ PARK_ROM = Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64")
 PARK_SHA256 = PARK_ROM.with_suffix(".sha256")
 PARK_UPLOAD_TIMEOUT = 8.0
 AUX_REBOOT_TIMEOUT = 3.0
+# Turn-based agents (e.g. the owner's manual Sol thread) cannot sit in a blocking wait, so a
+# waiting batch always re-took the lock first. A reservation makes waiting acquirers yield.
+RESERVATION_DIR = Path(os.environ.get("T64_SC64_RESERVATION_DIR", str(LOCK_PATH) + ".reservations"))
+MAX_RESERVATION_MINUTES = 60.0
 
 
 class SC64LockError(RuntimeError):
@@ -234,6 +238,63 @@ _active_session_depth: int = 0
 _active_session_obj: SC64Session | None = None
 
 
+def live_reservations() -> list[dict]:
+    """Unexpired console reservations, oldest first; expired or unreadable files are removed."""
+    now = time.time()
+    live = []
+    for path in sorted(RESERVATION_DIR.glob("*.json")):
+        try:
+            res = json.loads(path.read_text(encoding="utf-8"))
+            if float(res["expires"]) > now:
+                live.append(res)
+                continue
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    return sorted(live, key=lambda r: float(r.get("created", 0.0)))
+
+
+def _reservation_path(who: str) -> Path:
+    if not who or len(who) > 40 or any(not (c.isalnum() or c in "-_.") for c in who):
+        raise ValueError(f"reservation name must be 1-40 chars of [A-Za-z0-9._-]: {who!r}")
+    return RESERVATION_DIR / f"{who}.json"
+
+
+def reserve_console(who: str, minutes: float) -> dict:
+    """Hold the next console window for `who`; waiting acquirers by other names defer until expiry or release."""
+    if not 0 < minutes <= MAX_RESERVATION_MINUTES:
+        raise ValueError(f"minutes must be in (0, {MAX_RESERVATION_MINUTES:.0f}]")
+    path = _reservation_path(who)
+    RESERVATION_DIR.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    res = {"who": who, "created": now, "expires": now + minutes * 60.0,
+           "expires_local": dt.datetime.fromtimestamp(now + minutes * 60.0).astimezone().isoformat(timespec="seconds")}
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(res), encoding="utf-8")
+    tmp.replace(path)
+    return res
+
+
+def release_reservation(who: str) -> bool:
+    try:
+        _reservation_path(who).unlink()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _blocking_reservation(wait_timeout: float) -> dict | None:
+    """Only waiting acquirers yield; one-shot attempts (wait 0) and the reservation's owner do not."""
+    if wait_timeout <= 0.0:
+        return None
+    mine = os.environ.get("T64_SC64_RESERVATION_NAME", "")
+    others = [r for r in live_reservations() if r.get("who") != mine]
+    return others[0] if others else None
+
+
 def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
     """Acquire the shared SC64 lock with optional bounded waiting and record owner metadata."""
     LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -243,6 +304,21 @@ def acquire_sc64_lock(action: str, wait_timeout: float = 0.0) -> TextIO:
     report_interval = 5.0
 
     while True:
+        reserved = _blocking_reservation(wait_timeout)
+        if reserved is not None:
+            elapsed = time.monotonic() - start
+            if elapsed >= wait_timeout:
+                fp.close()
+                raise SC64LockError(f"Timed out after {wait_timeout:.1f}s deferring to SC64 reservation "
+                                    f"by {reserved.get('who')} (expires {reserved.get('expires_local')})")
+            now = time.monotonic()
+            if now - last_report >= report_interval:
+                last_report = now
+                print(f"[sc64_lock] Deferring to reservation by {reserved.get('who')} "
+                      f"(expires {reserved.get('expires_local')}) [{elapsed:.1f}s / {wait_timeout:.1f}s]",
+                      file=sys.stderr, flush=True)
+            time.sleep(1.0)
+            continue
         try:
             fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             break
