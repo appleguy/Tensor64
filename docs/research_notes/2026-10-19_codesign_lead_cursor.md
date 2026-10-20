@@ -202,3 +202,8 @@ Facts for picks (kept):
   no crash, INT2 correctness fail -> RUN-not-DONE (3de914e fixes vshift clobber; v2f built 15783e47). ROM 2 v4 analysis landed
   (4d2adf3); DOM1 LAT-only bug found -> v5 (35c1e50, ec47c5fa). Handoff #4; self-clear.
 - 19:25 ROM 1a v2f + ROM 2 v5 scored and committed; ledger 19:25; only W4 grading (GLM-dependent) remains in the /goal.
+- 19:3x stop hook kept the /goal open on W4 grading. GLM Full NOT LAUNCHED (glm-lead 19:07: waiting on Mac memory, owner-chosen
+  135 GB threshold; Mac Host Lead will signal). Hardware-graded W4 items already recorded: Q4 directions (ROM 1a note: per-row-scale
+  gain over-predicted by Fable/Sol/me; INT2 slower than INT4, Fable direction right; NB Fable Q1 drops INT2 but Q4 calls it the top
+  lever), Q6 (SD note: Fable's tail-latency failure mode did not appear; rule accepts). Full per-question grading of Fable+Sol
+  (+Full/Flash) = first task after restart, fresh context. Self-clear at ~301k.
