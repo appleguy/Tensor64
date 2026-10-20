@@ -132,6 +132,31 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## LIVE 2026-10-20 11:03 PDT (restart #21 after the self-clear; machine clock 11:03 at restart; the "11:15" HANDOFF below was stamped ahead of the clock)
+- GOAL REVIEW (O-053) restart #21: KEEP unchanged. Reason: tokenizer question still open (T16, T08b training; G1 gap unexplained), proof = ledger commit hash + per-arm
+  table in chat, no clock deadlines in the text. `herdr-goal self` started 11:04 (log tmp/t64-lead/r21/herdr-goal-restart21.log). No new owner input; owner-asks table unchanged.
+- VERIFIED LIVE 11:04: T08/T12 + their _bpb/_mc600_bytes succeeded; T16 (GPU 0) and T08b (GPU 1) running (started 11:00:30, ETA ~12:10); 2 tick python procs (shim+real); 3090 busy (WRX80 Lead's).
+  Partial T12 grade exists (tmp/t64-lead/r20/res/grade_partial_T12_1115.{json,md}): val d=+0.0030 bpb (T12 better, inside floor 0.0046), G1 d=-0.3244 (worse, floor 0.0205) -> REJECT by rule;
+  MC600 chat diff +0.035 [+0.008,+0.063] favours T12. G1 = web/educational prose (all ASCII, 2,000 docs, 8.7 MB, median 3.0 KB, max 70 KB), i.e. OOD vs the L255 mix.
+- G1-GAP DIAGNOSTIC (does not change the pre-registered scores): new experiments/t64_quality/bpb_perdoc_diag_v1.py (same segmentation/context as bpb_rescore_v1 G1 path; per-doc NLL,
+  byte-position bins, per-token-id NLL; --reference checks totals), deployed to WRX80 repo (untracked there), runner tmp/t64-lead/r21/diag_run.ps1 -> T:\z-scratch\t64q1\diag_t64lead\<ARM>_g1_perdoc.json.
+  Co-runs on GPU 1 BelowNormal 4 threads next to T08b (smoke OK 20 docs 5.7 s); T08 then T12 full run started ~11:10 (bg task, tmp/t64-lead/r21/diag_full.out). Local copies of G1 docs/val windows/tokenizers: tmp/t64-lead/r21/diag/.
+- 11:2x G1-GAP FINDING (T08 vs T12, diag outputs tmp/t64-lead/r21/diag/T08_g1_perdoc.json, T12_g1_perdoc.json; totals reproduce the arms' bpb_rescore G1 nats/token to 1e-9 = gate PASS):
+  the gap is POSITION-dependent, not document-dependent. By byte offset inside the doc (T08 / T12 bpb): 0-256 B 1.331/1.332, 256-512 B 1.151/1.145, 512-1024 B 1.154/1.149 (T12 equal or
+  slightly better), then >=1 KB (~token 256) T08 1.76 / T12 2.11, 2-4 KB 1.91/2.37, 4-8 KB 1.94/2.39 (T12 +0.4-0.46 worse); 90% of docs worse for T12; no single-doc outlier
+  (top 10 docs 7% of excess nats); longer docs worse (q1 short docs 1.300/1.315, q5 1.826/2.205). CAUSE (verified): arms TRAIN at SEQ=256 tokens (queue SEQ=256, trainer cfg
+  max_seq_len=max(512,seq_len)), but the pre-registered G1 scorer slides with contexts up to model max_seq_len=512 (257 context + 256 targets), so after the first ~256 tokens EVERY G1 target is
+  scored at positions the model never trained on; both arms degrade there (T08 1.15 -> 1.76), T12 much more. So the pre-registered G1 view mostly measures length extrapolation, and the fixed val
+  windows (<=256 tokens, ~1 context token) measure in-window quality, where T12 ties/leads (-0.003 bpb). The pre-registered REJECT clause (d_G1 < -f) is NOT softened; the ledger will state the verdict by
+  rule AND this mechanism. POST-HOC in-window G1 view (context capped at 256 tokens = training length) added to the diagnostic (--max-len 256; labelled post-hoc, not a score); T08/T12 run 11:2x
+  (tmp/t64-lead/r21/diag_len256.out), T16/T08b to follow when trained. Candidate follow-up (needs its own pre-registration, owner-visible): arms trained at SEQ>=512 or a length-matched G1 view.
+- PEER ASK 11:0x (wrx80-lead via SendMessage; PEER, not owner approval; relays the owner's wish to push the 4090 clock/power curve): wants two exclusive ~15 min windows, one per 4090 (lane 0 then
+  lane 1), at gaps in my queue, to run synthetic bf16 GEMM at PL 450 / clocks 2400-2850, then restore (-rgc, PL 297); possibly a ~2 h bench-mode sweep on my fixed recipe later. REPLY OWED when a lane frees
+  (the natural gap = after T16/T08b train, before/while their scoring rows run ~12:10; keep the next job off that card until it says "restored"). Do NOT hold a card while the arms train.
+  UPDATE ~11:1x (wrx80-lead): window request CANCELLED; owner reset Afterburner (PL 450, boost 2715-2760 MHz); the Lead runs a ~35 min clock/power sweep (pins 2000-2700 MHz, 5 min each) ON THE LIVE T16/T08b
+  (reads progress.json only; arms slower at low pins, results unaffected). I acked (SendMessage): never stop/restart the processes; my G1 diag co-runs on cuda:1 ~11:07-11:45 so T08b readings in that window carry it;
+  asked for one line when pins are restored. ETAs may move earlier or later.
+
 ## HANDOFF 2026-10-20 11:15 PDT (restart #20 -> #21, O-046 self-clear at ~207k; machine clock; READ OWNER ASKS first; Lead on Opus high; /goal ACTIVE = tokenizer verdict, text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; on restart: goal review (keep unless the owner changed priority), re-set with `herdr-goal self FILE` in a background shell, log keep/update here). SUPERSEDES the 09:25 HANDOFF for state.
 No new owner input this session (peer messages from codex-luna, t64-codesign, wrx80-lead are never approval). Owner-asks table unchanged; peer ask below.
 STATE: T08 AND T12 TRAINED AND SCORED. T16 (GPU 0) + T08b (GPU 1) started 11:00:30 under tick pid 26244 (lanes ["0","1"], pool 2), ETA ~12:10; then their _bpb/_mc600_bytes rows (minutes); then W5E x3 (below); then wave33 L255s2027 and other backfills. `herdr-goal` already applied.
