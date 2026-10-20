@@ -1,0 +1,61 @@
+/* P5 interrupt-chained ring: the pure state machine. `isr` runs from the PI-completion interrupt, `poll` from the main
+ * thread (interrupts masked by the caller) and is the fallback when the interrupt was late, lost, or the slot only became
+ * free after the completion. Both finish a completed DMA and issue the next queued load when its slot is free, so exactly
+ * one DMA is ever in flight. Hardware is reached only through `w7_chain_hw` so test_w7_sched.c can drive the same code
+ * with random interrupt timing. Shared words are volatile single-word values (a MIPS sw/lw cannot tear). */
+#ifndef W7_CHAIN_H
+#define W7_CHAIN_H
+#include <stdbool.h>
+#include <stdint.h>
+#include "w7_ring_sched.h"
+
+typedef struct {
+    void *hw;
+    void (*dma_start)(void *hw, uint64_t k);   /* program the PI for load k (PI must be idle) */
+    bool (*dma_busy)(void *hw);                /* PI DMA-busy bit */
+    void (*dma_done)(void *hw, uint64_t k);    /* post-fence work for load k: cache invalidate, timing */
+} w7_chain_hw;
+
+typedef struct {
+    ring_sched ring;
+    volatile uint32_t pending, in_flight, max_in_flight, stopped;
+    volatile uint32_t finalized;               /* loads whose data the CPU may read: ids < finalized */
+    volatile uint32_t pending_k, next_load;
+    uint32_t total_loads, isr_issued, poll_issued, isr_completed, poll_completed, isr_stale;
+} w7_chain;
+
+static inline void w7_chain_init(w7_chain *c, uint32_t total_loads) {
+    ring_init(&c->ring);
+    c->pending = c->in_flight = c->max_in_flight = c->stopped = 0;
+    c->finalized = c->pending_k = c->next_load = 0;
+    c->total_loads = total_loads;
+    c->isr_issued = c->poll_issued = c->isr_completed = c->poll_completed = c->isr_stale = 0;
+}
+static inline void w7_chain_issue(w7_chain *c, const w7_chain_hw *h) {
+    uint32_t k = c->next_load;
+    c->pending_k = k; c->next_load = k + 1;
+    c->pending = 1;
+    if (++c->in_flight > c->max_in_flight) c->max_in_flight = c->in_flight;
+    h->dma_start(h->hw, k);
+}
+static inline void w7_chain_complete(w7_chain *c, const w7_chain_hw *h) {
+    uint32_t k = c->pending_k;
+    h->dma_done(h->hw, k);                     /* before the CPU can see finalized > k */
+    c->in_flight--; c->pending = 0; c->finalized = k + 1;
+}
+static inline bool w7_chain_may_issue(const w7_chain *c) {
+    return !c->stopped && ring_may_issue(&c->ring, c->next_load, c->total_loads, c->pending);
+}
+/* PI completion interrupt. Returns true if it issued a load. */
+static inline bool w7_chain_isr(w7_chain *c, const w7_chain_hw *h) {
+    if (!c->pending || h->dma_busy(h->hw)) { c->isr_stale++; return false; }
+    w7_chain_complete(c, h); c->isr_completed++;
+    if (w7_chain_may_issue(c)) { w7_chain_issue(c, h); c->isr_issued++; return true; }
+    return false;
+}
+/* Main-thread poll point (caller masks interrupts around it). */
+static inline void w7_chain_poll(w7_chain *c, const w7_chain_hw *h) {
+    if (c->pending && !h->dma_busy(h->hw)) { w7_chain_complete(c, h); c->poll_completed++; }
+    if (w7_chain_may_issue(c)) { w7_chain_issue(c, h); c->poll_issued++; }
+}
+#endif
