@@ -34,6 +34,8 @@ from experiments.t64_quality.queue_english_facts_wrx80_v1 import (  # noqa: E402
     sha, atomic_write, exclusive_lock as _v1_lock_unused, HEAVY_PROCESSES, GIB, PYTHON, TOKENIZER, EVALS, RUNS,
 )
 
+VCVARS64 = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat")
+
 Q = ROOT / "queue" / "english_facts_long_20261013"
 TOKENIZER_DIR = TOKENIZER.parent
 CORPUS = Path(r"E:\Tensor64\corpus-cache\compiled")
@@ -95,7 +97,8 @@ TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every"
 # Optional non-numeric train overrides: data mix, schedule choice, extra roots, per-family exposure caps.
 TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "policy_exclusion_list", "lr_schedule",
                   "general_root", "general_view_train", "general_view_val", "tokenizer", "v2_corpus_root",
-                  "locked_eval_audit_root", "locked_eval_recipe", "training_order_file"}
+                  "locked_eval_audit_root", "locked_eval_recipe", "training_order_file", "python", "compile_mode", "compile"}
+TRAIN_COMPILE = {"off", "block", "model"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
 TRAIN_INT_LIST_KEYS = {"extra_ckpt_steps"}
 DEFAULT_MIX = "general=0.92,reasoning=0.08"
@@ -442,13 +445,19 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         if not isinstance(tr, dict):
             raise ValueError("train must be a dict")
         num = {k: v for k, v in tr.items() if k in TRAIN_KEYS}
-        if (set(tr) - set(TRAIN_KEYS) - TRAIN_STR_KEYS - TRAIN_LIST_KEYS - TRAIN_INT_LIST_KEYS
+        if (set(tr) - set(TRAIN_KEYS) - TRAIN_STR_KEYS - TRAIN_LIST_KEYS - TRAIN_INT_LIST_KEYS - {"vc_env"}
                 or any(isinstance(v, bool) or not isinstance(v, (int, float) if t is float else int) for k, v in num.items() for t in [TRAIN_KEYS[k]])
                 or any(v <= 0 for v in num.values())
                 or any(not isinstance(tr[k], str) or not tr[k] for k in TRAIN_STR_KEYS & set(tr))
                 or any(not isinstance(tr[k], list) or not tr[k] or not all(isinstance(x, str) and x for x in tr[k]) for k in TRAIN_LIST_KEYS & set(tr))):
             raise ValueError("train must be a dict of positive numbers with keys in " + ",".join(sorted(TRAIN_KEYS))
                              + " plus optional str " + ",".join(sorted(TRAIN_STR_KEYS)) + " / list " + ",".join(sorted(TRAIN_LIST_KEYS | TRAIN_INT_LIST_KEYS)))
+        if "compile" in tr and (not isinstance(tr["compile"], str) or tr["compile"] not in TRAIN_COMPILE):
+            raise ValueError("train.compile must be off, block, or model")
+        if tr.get("compile", "off") != "off" and "python" not in tr:
+            raise ValueError("train.compile requires train.python because the default interpreter cannot compile")
+        if "vc_env" in tr and not isinstance(tr["vc_env"], bool):
+            raise ValueError("train.vc_env must be a bool")
         view_keys={"general_root","general_view_train","general_view_val"}
         if bool(view_keys & set(tr)) and not view_keys <= set(tr):
             raise ValueError("general_root, general_view_train, and general_view_val must be provided together")
@@ -779,7 +788,11 @@ def command(row: dict) -> list:
         return dpo_command(jid)
     if row["kind"] == "train":
         tr = EXTRA_TRAIN.get(jid, {})
-        return [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
+        if tr.get("compile", "off") != "off" and "python" not in tr:
+            raise ValueError("train.compile requires train.python because the default interpreter cannot compile")
+        if "python" in tr:
+            base = [tr["python"], "-u"]
+        cmd = [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
                 "--data-dir", str(DATA_DIR), "--tokenizer", tr.get("tokenizer", str(TOKENIZER_DIR)),
                 "--v2-corpus-root", tr.get("v2_corpus_root", str(V2_ROOT)), "--locked-eval-audit-root", tr.get("locked_eval_audit_root", str(EVALS)),
                 "--locked-eval-arm", "refined", "--mix", tr.get("mix", DEFAULT_MIX),
@@ -805,6 +818,11 @@ def command(row: dict) -> list:
                  "--general-view-val", tr["general_view_val"]] if "general_root" in tr else []) + \
                (["--extra-ckpt-steps", ",".join(str(x) for x in tr["extra_ckpt_steps"])]
                 if "extra_ckpt_steps" in tr and tr["extra_ckpt_steps"] else [])
+        if "compile" in tr:
+            cmd += ["--compile", tr["compile"]]
+        if "compile_mode" in tr:
+            cmd += ["--compile-mode", tr["compile_mode"]]
+        return cmd
     de = DEPTH_EVAL.get(jid)
     cp = eval_ckpt(jid)
     if not cp.is_file() or cp.is_symlink():
@@ -1002,6 +1020,48 @@ def default_runner(job: dict, argv: list, env: dict, log_path: Path) -> int:
     return res.returncode
 
 
+def build_child_env(row: dict, base_env: dict = None, run_fn=None) -> dict:
+    """Build the legacy queue child environment, optionally adding process-local MSVC variables."""
+    env = dict(os.environ if base_env is None else base_env)
+    env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+    env["CUDA_VISIBLE_DEVICES"] = str(row.get("lane", QUEUE_GPU))
+    env["OMP_NUM_THREADS"] = "4"
+    env["MKL_NUM_THREADS"] = "4"
+    env["TOKENIZERS_PARALLELISM"] = "false"
+    env["PYTHONPATH"] = str(REPO)
+    tr = EXTRA_TRAIN.get(row.get("run"), {}) if row.get("kind") == "train" else {}
+    if tr.get("vc_env", False):
+        run = run_fn or subprocess.run
+        result = run(["cmd", "/c", f'call "{VCVARS64}" >nul && set'],
+                     capture_output=True, text=True, check=True)
+        for line in result.stdout.splitlines():
+            if not line:
+                continue
+            separator = line.find("=", 1 if line.startswith("=") else 0)
+            if separator < 0:
+                continue
+            key, value = line[:separator], line[separator + 1:]
+            # Windows environment names are case-insensitive; replace inherited spellings.
+            for existing in list(env):
+                if existing.casefold() == key.casefold():
+                    del env[existing]
+            env[key] = value
+    return env
+
+
+def row_python_error(row: dict) -> str | None:
+    """Return a row-local interpreter preflight error without blocking unrelated queue jobs."""
+    if row.get("kind") != "train":
+        return None
+    tr = EXTRA_TRAIN.get(row.get("run"), {})
+    if "python" not in tr:
+        return None
+    path = Path(tr["python"])
+    if not path.exists():
+        return f"Missing row interpreter {path}"
+    return None
+
+
 def execute_job(job: dict, lane: str, state: dict, path: Path, state_lock, runner_fn=None) -> int:
     fresh = job["attempts"] == 0
     if fresh and job["kind"] == "train" and run_dir(job["run"]).exists():
@@ -1016,13 +1076,7 @@ def execute_job(job: dict, lane: str, state: dict, path: Path, state_lock, runne
         atomic_write(path, state)
 
     argv = command(job)
-    child_env = dict(os.environ)
-    child_env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-    child_env["CUDA_VISIBLE_DEVICES"] = str(lane)
-    child_env["OMP_NUM_THREADS"] = "4"
-    child_env["MKL_NUM_THREADS"] = "4"
-    child_env["TOKENIZERS_PARALLELISM"] = "false"
-    child_env["PYTHONPATH"] = str(REPO)
+    child_env = build_child_env({**job, "lane": lane})
 
     (Q / "logs").mkdir(exist_ok=True)
     log_path = Q / "logs" / f"{job['id']}.log"
@@ -1106,6 +1160,13 @@ def tick(dry_run: bool = False, runner_fn=None, admission_fn=None, single_step: 
         adm_fn = admission_fn or (lambda lane: admission(lane=lane))
         admitted = []
         for job, l, is_resume in jobs_to_run:
+            row_error = row_python_error(job)
+            if row_error:
+                job["state"] = "failed"
+                job["failure"] = repr(RuntimeError(row_error))
+                atomic_write(path, state)
+                print(f"FAILED {job['id']} (lane {l}) {row_error}")
+                continue
             try:
                 resources, blockers = adm_fn(l)
             except Exception as exc:
