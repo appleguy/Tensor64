@@ -55,6 +55,15 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
 GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
 high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
 
+- O-052 SWEEP (z-agent-lead 18:0x 10-19; owner words in /Volumes/NVM/AI Agent Runtime/transcripts/derived/relay-20261019/t64.md):
+  (a) OWNER 10-09 07:57/07:59 (verbatim): "Can you generate commands for me to run as a human that don't need to stop at
+  robots.txt?" / "Please launch the command now, mechanically under my specific human direction." -> launched 10-09 08:00
+  (human-mirrors/private/2026-10-09/launch.json); n64dev DONE (10 files); n64brew INTERRUPTED 09:34 10-09 (901 files, never
+  resumed) -> OPEN, mine: Luna zd 20261019-180423-065b resumes the same command + writes HUMAN_MIRROR_STATUS_2026-10-19.md.
+  (b) "Locate, improve, and maintain N64 reference skills and source mirrors" (sweep title; its quoted words are other lanes')
+  -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
+  RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
+
 ## HANDOFF 2026-10-19 16:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS + this block; Lead on Opus high)
 Since 15:58 (all in ledger 15:53 / 15:56 / 16:06 / 16:35): wave31 graded (teacher IF saturated, DPO base L97n); L257 NOT adopted
 (IF +.025 vs L97m but EOS .957 < .98); MoE L120/L130 scored (Engram >> MoE > dense at 1B; rescore reasoning-slice anomaly open);
