@@ -1,5 +1,6 @@
 #include <libdragon.h>
 #include <malloc.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +12,8 @@
 
 DEFINE_RSP_UCODE(rsp_gemv);
 /* T64SHAPE lines go to SRAM telemetry and USB: the probe runner stops on the USB done-prefix (first run 14:40 timed out). */
-#define SHAPE_LOG(...) do { t64_hwtelemetry_logf(__VA_ARGS__); debugf(__VA_ARGS__); } while (0)
+static void shape_log(const char *fmt, ...) { char b[512]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap); t64_hwtelemetry_logf("%s", b); debugf("%s", b); }
+#define SHAPE_LOG shape_log
 enum { GUARD=64, RAW_BYTES=65536, SHAPES=6 };
 static const unsigned dims[SHAPES][2]={{512,512},{128,512},{1024,512},{512,1024},{8192,128},{8192,512}};
 static uint32_t overlay_id;
