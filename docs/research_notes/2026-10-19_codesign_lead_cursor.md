@@ -84,7 +84,27 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:36 10-20 (dropped at the 00:39 self-clear; relayed by z-agent Lead 06:4x) | "Did the file uploader cause context bloat or is that a fine way to provide some reports?" | this row | DONE: answered to the owner directly by the z-agent Lead ~05:0x (uploads arrive as paths, ~2 KB; cost only if the Lead reads the full report; helper reads avoid it) |
 | 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | DONE 08:51: ran once, no freeze, no reset needed (e0eeb2b) |
 | 09:58 10-20 | "Check Google Docs for the last Gemini deep research report.  Then give me an overview on how all of the deep research reports compared, as well as the senior audits if you ran Argon, etc" | manual_gemini_engram.md (Drive 1xowp9j7..., 09:56 PDT); engram 4-way blind regrade (Opus grader, Tensor64-Private/working/research_r2/blind_v2/engram); overview 2026-10-20_model_comparison_overview_v1.md (fa6fa73) | ANSWERED 10:2x (chat + note); selector on next grading steps |
-| 10:3x 10-20 (selector) | W4 grading -> "After the MoE re-run" (desc: "Wait until the fixed MoE runs land, so every W4 question can be scored in one pass. Delay depends on the T64 Lead's GPU queue."); Gemini use -> owner asked "Is this true on the other reports it wrote too or just this one?" | this row | W4: OPEN, grade 4-way after the W5 MoE re-run. Gemini: ANSWERED in chat (all 4 reports: KD 3/6/0, eval 5/7/1, teacher 5/2/0, engram 3/2/0; last on every topic); use-policy selector re-asked |
+| 10:3x 10-20 (selector) | W4 grading -> "After the MoE re-run" (desc: "Wait until the fixed MoE runs land, so every W4 question can be scored in one pass. Delay depends on the T64 Lead's GPU queue."); Gemini use -> owner asked "Is this true on the other reports it wrote too or just this one?" | this row | W4: OPEN, grade 4-way after the W5 MoE re-run. Gemini: ANSWERED in chat (all 4 reports: KD 3/6/0, eval 5/7/1, teacher 5/2/0, engram 3/2/0; last on every topic); re-asked -> "Ideas only (Recommended)" (desc: "Run it only when you want a wide search for ideas. I fact-check every claim we'd act on before using any of it. Sol stays your manual web engine for answers we act on.") -> DONE, relayed to z-agent Lead 10:3x |
+
+## HANDOFF #21 (10:3x PDT 2026-10-20, self-clear at ~200k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+No /goal active (EBUS goal met 08:51, e0eeb2b; cleared). Set none unless the owner asks. NEXT, in order:
+ (A) W7 review: Luna zd 20261020-081229-599f COMPLETED 08:51 (ROMs A/B built + pushed). Review its commits + receipt
+     docs/research_notes/2026-10-20_w7_overlap_build_receipt_v1.md against the task (P1-P6 + amendment p3 1/32 share, shared-buffer
+     list, staged sc64aux >= f9f8d2a, alias check, RDRAM, exact HIL commands). Console runs (under sc64_session) only after the W6
+     GLM answers are in (README: "after all answers are in"); if GLM stays blocked, ask the owner by selector whether to run W7 now.
+ (B) W6 GLM Full + Flash: NOT RUN. glm-lead runs r1 (KeyboardInterrupt "Queue Full run stopped") and r2 (AssertionError "Applied
+     RAM ceiling differs from qualified profile") both ended 08:53 (strategic-review/t64-jit-runs/w6-senior-review-e263923-r{1,2}).
+     Ask glm-lead for status/ETA in ONE batched message (include (D) nothing else). When raw/glm_full.json + glm_flash.json land:
+     python3 -I /Volumes/NVM/Tensor64-Private/working/w6_round/anonymize.py glm_full glm_flash -> commit answers/.
+ (C) W4 4-way blind grading: owner selector 10:3x "After the MoE re-run" -> wait for the T64 Lead's fixed-MoE re-run, then grade
+     Fable/Sol/GLM Full (w4-capacity-review-0898b3e-r3/request/answer.md) / Flash (w4-flash-wrx3090-e0db083c-r2/answer.md).
+ (D) W5D reading owed to the T64 Lead (numbers in LOG 08:3x): A/B (no look-ahead) within 0.03-0.09 of dense; C/D/E (original
+     routing) 6.3-6.8 -> the look-ahead routing pass is the fault; ask for the MoE re-run on the A recipe (prevtokenearly) at the
+     W5 budget; Pareto v3 MoE rows stay L120/L130-backed until then.
+ (E) Gemini DR policy (owner 10:3x): ideas only; fact-check every claim before acting. Overview note fa6fa73 sent as file card.
+ (F) Backlog: hang-note audit fixes now unblocked (rdram_geometry_probe/main.c sp_stream + k_contend PI wait unbounded with IRQs
+     off; sc64aux_reboot SP DMA wait unbounded) -> zd send --auto bounded-code; VI-off decode probe; sweep vetting probes; SIM
+     v2.4; ALM 7ec6b4e review; one batched GPU request to the T64 Lead.
 
 ## HANDOFF #20 (08:0x PDT 2026-10-20, self-clear at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE: EBUS A-P1 9th-bit answer (goals/t64-codesign.txt; text unchanged; review: keep). Rebuild/audit/tests/addendum were
@@ -601,3 +621,5 @@ Facts for picks (kept):
   note + ledger committed. /goal met -> herdr-goal clear self (bg). Owner: no 9:15 reset needed.
 - 08:51 W7 continuation 2 (599f, Luna, with --goal) COMPLETED: ROM A/B built + pushed; receipt
   2026-10-20_w7_overlap_build_receipt_v1.md. Review the diff + receipt before any W7 console run (after GLM W6 answers).
+- 10:3x Owner: Gemini question answered (all 4 reports); selector -> W4 after MoE re-run, Gemini ideas only. Batched T7
+  message to z-agent Lead (R2 grades, Gemini policy, W6 seat issues, Luna coding evidence). Context ~200k -> handoff #21, self-clear.
