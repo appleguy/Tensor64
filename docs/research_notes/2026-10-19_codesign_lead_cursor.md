@@ -103,7 +103,7 @@ bug, fixed by SOL6's modular carry; DMA height-1 OK; diff limited) - log 13:4x +
 root-caused + fixed d9d3ee6 (harness passed canonical scales on the resident path). STILL TO DO:
  (1) Batch 2 (scratchpad sol6_ab2.sh, bg task; log Tensor64-Private/working/sol6_gemv_eval/ab_runs/batch.log; runs ab2_*):
      5 wide-gate pairs then 5 full-decoder pairs, stops at first failure. When done: per session strict PASS, decoder body
-     MMAC/s = body MACs (2,228,224 x 12 = 26,738,688 per token) / gemv stage ms; head = 4,194,304 / head ms; SOL6/SOL5 delta;
+     MMAC/s = body MACs (25,559,040/token: 12 passes x (2x512x512 + 2x1024x512 + 512x1024) + 3 layers x K/V 128x512, as sol5_analyze_new_decoder.py / recalibrated_simulator_v2.py:221-225; composite with these counts still 122.6) / gemv stage ms; head = 4,194,304 / head ms; SOL6/SOL5 delta;
      body composite vs frozen 122.6 [113.5,134.8]. Head composite in the 13:3x log is VOID (13:4x correction: head is 8192x512).
  (2) Per-shape ROM: task 2026-10-20_task_sol6_shape_bench_v1.md -> zd 20261020-134151-2b2f (codex-luna, pane wA:p1V; it
      sends a herdr receipt). Review its diff, then run 5 alternating SOL5/SOL6 sessions; score Sol's 4 ranges HIT/MISS from
