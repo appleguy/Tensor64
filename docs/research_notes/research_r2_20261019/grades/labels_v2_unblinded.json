@@ -1,0 +1,29 @@
+{
+ "engram_v2": {
+  "R1": {
+   "engine": "codex_luna_xhigh",
+   "source": "/Volumes/NVM/AI Coding Projects/research/t64_research_r2/engram_f4da68/REPORT.md",
+   "redactions": 0,
+   "bytes": 41395
+  },
+  "R2": {
+   "engine": "manual_gpt6sol_dr",
+   "source": "/Volumes/NVM/AI Coding Projects/Tensor64/docs/research_notes/research_r2_20261019/manual_gpt6sol_engram.md",
+   "redactions": 0,
+   "bytes": 28385
+  },
+  "R3": {
+   "engine": "claude_sonnet_high_dr",
+   "source": "/Volumes/NVM/AI Coding Projects/research/t64_research_r2/engram_485e3f/REPORT.md",
+   "redactions": 0,
+   "bytes": 42931
+  },
+  "R4": {
+   "engine": "manual_gemini_argon_dr",
+   "source": "/Volumes/NVM/AI Coding Projects/Tensor64/docs/research_notes/research_r2_20261019/manual_gemini_engram.md",
+   "redactions": 0,
+   "bytes": 67784
+  }
+ },
+ "note": "v2 2026-10-20 10:1x: 4-way regrade incl. Gemini engram; header comments stripped; seed 202610201"
+}
