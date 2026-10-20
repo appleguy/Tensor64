@@ -89,6 +89,22 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 11:3x 10-20 (selector) | W7 ROM B -> "Fix P5, then B x3 (Recommended)" (desc: "A worker builds ROM B v2: it records the first error inside the timed window, guards the ring update from the PI interrupt and checks both busy bits. The runner also saves SRAM telemetry after a guest error. I review the diff, then run B v2 three times (~10 min of console under the lock; no reset expected). Shows whether P5's -22 ms/token is real and safe.") | task 2026-10-20_task_w7_romb_v2_p5_fix_v1.md | OPEN: worker builds B v2; I review + run B v2 x3 |
 | ~11:40 10-20 | "What's the reason you felt that was worth asking? you can use the console as much as you like and iterate." | memory console-iterate-freely.md; goal text updated | STANDING RULE: iterate on the console without asking (HIL lock + sc64_session); ask only for a physical reset or paid inference. Answered in chat |
 
+## HANDOFF #23 (11:5x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, registered): W7 with a correct P5 (ROM B v2 x3 strict PASS, P5 bit-exact; v2 verdict +
+diff reviewed; --aggregate table in the results note + ledger). STANDING RULE (owner ~11:40, memory console-iterate-freely):
+iterate on the console without asking; ask only for a physical reset or paid inference. Done this session: W7 review d908ba5;
+A x3 + B x2 results 3505f48 (P2 -32.1, P6 -38.6, P3 +217 -> CPU takes no GEMV rows; P5 -22.3 but B3 failed); ALM review fixes
+0821f1c/a87c3cb reviewed OK; B v1 extra sessions s4-s8 ALL PASSED (P5 fail rate v1 = 1/8); ROM B v2 (105a314, fb1c712, 5754968,
+zhash bca2cf4e..., build_b_v2) REVIEWED, accepted (receipt section "Review of ROM B v2"). NEXT:
+ (A) Lock check, then run ROM B v2 x16 under sc64_session, continue past P5 failures (runner now captures SRAM + latched
+     error + P5_ERROR_STATE), stop on crash/no AUX teardown. Script pattern: scratchpad w7_b_rate.sh with --build build_b_v2
+     and names <ts>_bv2_s<n> (scratchpad is session-scoped: rewrite it). One background wait.
+ (B) --aggregate the passing v2 sessions -> summary_b_v2.json; also aggregate v1 B1,B2,B4-B8 (7 passing) -> summary_b_v1_7.json.
+     Update 2026-10-20_w7_overlap_results_v1.md (v2 table, failure counts v1 1/8 and v2 k/16, P4 v2) + ledger row; commit.
+     If v2 fails: read the latched error + P5_ERROR_STATE + SRAM, fix (or dispatch zd --auto bounded-code), rebuild, rerun.
+ (C) Then backlog from #22 (E): hang-note audit fixes, VI-off decode probe, sweep vetting probes, SIM v2.4 (CPU GEMV under
+     RSP 2.2 MMAC/s, P2/P6 overlap terms, P5 once correct), W6 GLM Full answer (glm-lead ETA ~12:30-2:50 PM), W4 after W5E.
+
 ## HANDOFF #22 (11:0x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: text in goals/t64-codesign.txt (W7 review: findings fixed or written down, tests pass, review section committed in the
 W7 receipt, console step settled). NOT registered (the pending herdr-goal set was killed for the self-clear). Review it (keep:
@@ -682,3 +698,4 @@ Facts for picks (kept):
   0=LoRA/1=embed matches resume mapping; export merges+saves fp32, merge_bf16_lost_frac in receipt; run sheet scores fp32 primary,
   bf16 secondary, >0.005 gap -> fp32 downstream. Residual MINOR (accepted): skipped steps leave partial alignment counters and skip
   a checkpoint that falls on them. ALM review DONE (backlog item closed).
+- 11:5x B v1 s4-s8 all PASS (P5 v1 1/8). zd 30d8 COMPLETED (ROM B v2); reviewed + accepted; receipt section. Context ~200k -> handoff #23, self-clear.

@@ -236,3 +236,18 @@ Findings:
    `telemetry.txt` and `capture/telemetry.sav` remain, so `--sram` can recompute offline.
 
 Verdict: safe to run under `sc64_session`. Console runs follow the owner's 10:53 selector ("Run once fix lands").
+
+## Review of ROM B v2 (t64-codesign, 2026-10-20 11:5x)
+
+Read `105a314` (ROM + chain + sc64aux counter), `fb1c712`, `5754968`. Accepted: issue/complete defer on DMA|IO busy (no
+abort); interrupts masked only around one ring/chain transition or one poll attempt, no spin inside; the ISR is no longer
+dropped during a main poll; a PI reset (sc64aux counter epoch) keeps the load pending, so it fails closed (P5 wait timeout)
+instead of finalizing partial bytes; first in-window error latched and printed with a chain-state line after the window;
+runner captures SRAM after a guest ERROR. `sc64aux.c` only gains a read-only reset counter (no behavior change for other ROMs;
+their staged-copy identity checks will need restaging on the next build).
+
+Not proven: the B3 cause. (e) needs a CART IRQ mid-run, and the host sends no AUX traffic during a run (only the pre-upload
+ping); the v1 interleaving test did not reproduce a failure for (a). ROM B v1 P5 failed 1 of 8 sessions (B1-B8, B4-B8 run
+11:30-11:44, all passed), so 3 passing v2 sessions are weak evidence (0.67 chance even if nothing changed); plan ~16 v2
+sessions. Minor: `P5_ERROR_STATE` omits the reset counter (inferable from pending=1 with an idle status); P4's P stream can
+now restart from a poll after a deferred start, so P4 v2 is not decimal-comparable with v1.
