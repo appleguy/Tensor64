@@ -1,0 +1,201 @@
+cycle,SU_issue,VU_issue,assumption_or_hazard
+0,"luv byte[0], (weight+0)",,
+1,"luv byte[1], (weight+8)",,
+2,"luv byte[2], (weight+16)",,
+3,"luv byte[3], (weight+24)",,
+4,"luv byte[4], (weight+32)","vmudl hi[0], byte[0], #32",byte load age 4; extracted nibble ready 4 later
+5,"luv byte[5], (weight+40)","vmudl hi[1], byte[1], #32",byte load age 4; extracted nibble ready 4 later
+6,"luv byte[6], (weight+48)","vmudl hi[2], byte[2], #32",byte load age 4; extracted nibble ready 4 later
+7,"luv byte[7], (weight+56)","vmudl hi[3], byte[3], #32",byte load age 4; extracted nibble ready 4 later
+8,lqv even_acts,"vmudl hi[4], byte[4], #32",byte load age 4; extracted nibble ready 4 later
+9,lqv correction_hi,"vmudl hi[5], byte[5], #32",byte load age 4; extracted nibble ready 4 later
+10,lqv correction_lo,"vmudl hi[6], byte[6], #32",byte load age 4; extracted nibble ready 4 later
+11,,"vmudl hi[7], byte[7], #32",byte load age 4; extracted nibble ready 4 later
+12,,"vmudn ACC,byte[0],a_even.e0",three signed/unsigned products per 2 input columns
+13,,"vmadh ACC,hi[0],t_hi.e0",three signed/unsigned products per 2 input columns
+14,,"vmadn ACC,hi[0],t_lo.e0",three signed/unsigned products per 2 input columns
+15,,"vmadn ACC,byte[1],a_even.e1",three signed/unsigned products per 2 input columns
+16,,"vmadh ACC,hi[1],t_hi.e1",three signed/unsigned products per 2 input columns
+17,,"vmadn ACC,hi[1],t_lo.e1",three signed/unsigned products per 2 input columns
+18,,"vmadn ACC,byte[2],a_even.e2",three signed/unsigned products per 2 input columns
+19,,"vmadh ACC,hi[2],t_hi.e2",three signed/unsigned products per 2 input columns
+20,,"vmadn ACC,hi[2],t_lo.e2",three signed/unsigned products per 2 input columns
+21,,"vmadn ACC,byte[3],a_even.e3",three signed/unsigned products per 2 input columns
+22,,"vmadh ACC,hi[3],t_hi.e3",three signed/unsigned products per 2 input columns
+23,,"vmadn ACC,hi[3],t_lo.e3",three signed/unsigned products per 2 input columns
+24,,"vmadn ACC,byte[4],a_even.e4",three signed/unsigned products per 2 input columns
+25,,"vmadh ACC,hi[4],t_hi.e4",three signed/unsigned products per 2 input columns
+26,,"vmadn ACC,hi[4],t_lo.e4",three signed/unsigned products per 2 input columns
+27,,"vmadn ACC,byte[5],a_even.e5",three signed/unsigned products per 2 input columns
+28,,"vmadh ACC,hi[5],t_hi.e5",three signed/unsigned products per 2 input columns
+29,,"vmadn ACC,hi[5],t_lo.e5",three signed/unsigned products per 2 input columns
+30,,"vmadn ACC,byte[6],a_even.e6",three signed/unsigned products per 2 input columns
+31,,"vmadh ACC,hi[6],t_hi.e6",three signed/unsigned products per 2 input columns
+32,,"vmadn ACC,hi[6],t_lo.e6",three signed/unsigned products per 2 input columns
+33,,"vmadn ACC,byte[7],a_even.e7",three signed/unsigned products per 2 input columns
+34,,"vmadh ACC,hi[7],t_hi.e7",three signed/unsigned products per 2 input columns
+35,,"vmadn ACC,hi[7],t_lo.e7",three signed/unsigned products per 2 input columns
+36,,"vsar part_lo,ACC_LO",
+37,,"vsar part_hi,ACC_MD",
+38,advance packed pointer,,
+39,advance activation triple,,
+40,prepare next block,,
+41,,"vaddc running_lo,running_lo,part_lo",
+42,,"vadd running_hi,running_hi,part_hi",
+43,loop/branch block,,
+44,"luv byte[0], (weight+0)",,
+45,"luv byte[1], (weight+8)",,
+46,"luv byte[2], (weight+16)",,
+47,"luv byte[3], (weight+24)",,
+48,"luv byte[4], (weight+32)","vmudl hi[0], byte[0], #32",byte load age 4; extracted nibble ready 4 later
+49,"luv byte[5], (weight+40)","vmudl hi[1], byte[1], #32",byte load age 4; extracted nibble ready 4 later
+50,"luv byte[6], (weight+48)","vmudl hi[2], byte[2], #32",byte load age 4; extracted nibble ready 4 later
+51,"luv byte[7], (weight+56)","vmudl hi[3], byte[3], #32",byte load age 4; extracted nibble ready 4 later
+52,lqv even_acts,"vmudl hi[4], byte[4], #32",byte load age 4; extracted nibble ready 4 later
+53,lqv correction_hi,"vmudl hi[5], byte[5], #32",byte load age 4; extracted nibble ready 4 later
+54,lqv correction_lo,"vmudl hi[6], byte[6], #32",byte load age 4; extracted nibble ready 4 later
+55,,"vmudl hi[7], byte[7], #32",byte load age 4; extracted nibble ready 4 later
+56,,"vmudn ACC,byte[0],a_even.e0",three signed/unsigned products per 2 input columns
+57,,"vmadh ACC,hi[0],t_hi.e0",three signed/unsigned products per 2 input columns
+58,,"vmadn ACC,hi[0],t_lo.e0",three signed/unsigned products per 2 input columns
+59,,"vmadn ACC,byte[1],a_even.e1",three signed/unsigned products per 2 input columns
+60,,"vmadh ACC,hi[1],t_hi.e1",three signed/unsigned products per 2 input columns
+61,,"vmadn ACC,hi[1],t_lo.e1",three signed/unsigned products per 2 input columns
+62,,"vmadn ACC,byte[2],a_even.e2",three signed/unsigned products per 2 input columns
+63,,"vmadh ACC,hi[2],t_hi.e2",three signed/unsigned products per 2 input columns
+64,,"vmadn ACC,hi[2],t_lo.e2",three signed/unsigned products per 2 input columns
+65,,"vmadn ACC,byte[3],a_even.e3",three signed/unsigned products per 2 input columns
+66,,"vmadh ACC,hi[3],t_hi.e3",three signed/unsigned products per 2 input columns
+67,,"vmadn ACC,hi[3],t_lo.e3",three signed/unsigned products per 2 input columns
+68,,"vmadn ACC,byte[4],a_even.e4",three signed/unsigned products per 2 input columns
+69,,"vmadh ACC,hi[4],t_hi.e4",three signed/unsigned products per 2 input columns
+70,,"vmadn ACC,hi[4],t_lo.e4",three signed/unsigned products per 2 input columns
+71,,"vmadn ACC,byte[5],a_even.e5",three signed/unsigned products per 2 input columns
+72,,"vmadh ACC,hi[5],t_hi.e5",three signed/unsigned products per 2 input columns
+73,,"vmadn ACC,hi[5],t_lo.e5",three signed/unsigned products per 2 input columns
+74,,"vmadn ACC,byte[6],a_even.e6",three signed/unsigned products per 2 input columns
+75,,"vmadh ACC,hi[6],t_hi.e6",three signed/unsigned products per 2 input columns
+76,,"vmadn ACC,hi[6],t_lo.e6",three signed/unsigned products per 2 input columns
+77,,"vmadn ACC,byte[7],a_even.e7",three signed/unsigned products per 2 input columns
+78,,"vmadh ACC,hi[7],t_hi.e7",three signed/unsigned products per 2 input columns
+79,,"vmadn ACC,hi[7],t_lo.e7",three signed/unsigned products per 2 input columns
+80,,"vsar part_lo,ACC_LO",
+81,,"vsar part_hi,ACC_MD",
+82,advance packed pointer,,
+83,advance activation triple,,
+84,prepare next block,,
+85,,"vaddc running_lo,running_lo,part_lo",
+86,,"vadd running_hi,running_hi,part_hi",
+87,loop/branch block,,
+88,"luv byte[0], (weight+0)",,
+89,"luv byte[1], (weight+8)",,
+90,"luv byte[2], (weight+16)",,
+91,"luv byte[3], (weight+24)",,
+92,"luv byte[4], (weight+32)","vmudl hi[0], byte[0], #32",byte load age 4; extracted nibble ready 4 later
+93,"luv byte[5], (weight+40)","vmudl hi[1], byte[1], #32",byte load age 4; extracted nibble ready 4 later
+94,"luv byte[6], (weight+48)","vmudl hi[2], byte[2], #32",byte load age 4; extracted nibble ready 4 later
+95,"luv byte[7], (weight+56)","vmudl hi[3], byte[3], #32",byte load age 4; extracted nibble ready 4 later
+96,lqv even_acts,"vmudl hi[4], byte[4], #32",byte load age 4; extracted nibble ready 4 later
+97,lqv correction_hi,"vmudl hi[5], byte[5], #32",byte load age 4; extracted nibble ready 4 later
+98,lqv correction_lo,"vmudl hi[6], byte[6], #32",byte load age 4; extracted nibble ready 4 later
+99,,"vmudl hi[7], byte[7], #32",byte load age 4; extracted nibble ready 4 later
+100,,"vmudn ACC,byte[0],a_even.e0",three signed/unsigned products per 2 input columns
+101,,"vmadh ACC,hi[0],t_hi.e0",three signed/unsigned products per 2 input columns
+102,,"vmadn ACC,hi[0],t_lo.e0",three signed/unsigned products per 2 input columns
+103,,"vmadn ACC,byte[1],a_even.e1",three signed/unsigned products per 2 input columns
+104,,"vmadh ACC,hi[1],t_hi.e1",three signed/unsigned products per 2 input columns
+105,,"vmadn ACC,hi[1],t_lo.e1",three signed/unsigned products per 2 input columns
+106,,"vmadn ACC,byte[2],a_even.e2",three signed/unsigned products per 2 input columns
+107,,"vmadh ACC,hi[2],t_hi.e2",three signed/unsigned products per 2 input columns
+108,,"vmadn ACC,hi[2],t_lo.e2",three signed/unsigned products per 2 input columns
+109,,"vmadn ACC,byte[3],a_even.e3",three signed/unsigned products per 2 input columns
+110,,"vmadh ACC,hi[3],t_hi.e3",three signed/unsigned products per 2 input columns
+111,,"vmadn ACC,hi[3],t_lo.e3",three signed/unsigned products per 2 input columns
+112,,"vmadn ACC,byte[4],a_even.e4",three signed/unsigned products per 2 input columns
+113,,"vmadh ACC,hi[4],t_hi.e4",three signed/unsigned products per 2 input columns
+114,,"vmadn ACC,hi[4],t_lo.e4",three signed/unsigned products per 2 input columns
+115,,"vmadn ACC,byte[5],a_even.e5",three signed/unsigned products per 2 input columns
+116,,"vmadh ACC,hi[5],t_hi.e5",three signed/unsigned products per 2 input columns
+117,,"vmadn ACC,hi[5],t_lo.e5",three signed/unsigned products per 2 input columns
+118,,"vmadn ACC,byte[6],a_even.e6",three signed/unsigned products per 2 input columns
+119,,"vmadh ACC,hi[6],t_hi.e6",three signed/unsigned products per 2 input columns
+120,,"vmadn ACC,hi[6],t_lo.e6",three signed/unsigned products per 2 input columns
+121,,"vmadn ACC,byte[7],a_even.e7",three signed/unsigned products per 2 input columns
+122,,"vmadh ACC,hi[7],t_hi.e7",three signed/unsigned products per 2 input columns
+123,,"vmadn ACC,hi[7],t_lo.e7",three signed/unsigned products per 2 input columns
+124,,"vsar part_lo,ACC_LO",
+125,,"vsar part_hi,ACC_MD",
+126,advance packed pointer,,
+127,advance activation triple,,
+128,prepare next block,,
+129,,"vaddc running_lo,running_lo,part_lo",
+130,,"vadd running_hi,running_hi,part_hi",
+131,loop/branch block,,
+132,"luv byte[0], (weight+0)",,
+133,"luv byte[1], (weight+8)",,
+134,"luv byte[2], (weight+16)",,
+135,"luv byte[3], (weight+24)",,
+136,"luv byte[4], (weight+32)","vmudl hi[0], byte[0], #32",byte load age 4; extracted nibble ready 4 later
+137,"luv byte[5], (weight+40)","vmudl hi[1], byte[1], #32",byte load age 4; extracted nibble ready 4 later
+138,"luv byte[6], (weight+48)","vmudl hi[2], byte[2], #32",byte load age 4; extracted nibble ready 4 later
+139,"luv byte[7], (weight+56)","vmudl hi[3], byte[3], #32",byte load age 4; extracted nibble ready 4 later
+140,lqv even_acts,"vmudl hi[4], byte[4], #32",byte load age 4; extracted nibble ready 4 later
+141,lqv correction_hi,"vmudl hi[5], byte[5], #32",byte load age 4; extracted nibble ready 4 later
+142,lqv correction_lo,"vmudl hi[6], byte[6], #32",byte load age 4; extracted nibble ready 4 later
+143,,"vmudl hi[7], byte[7], #32",byte load age 4; extracted nibble ready 4 later
+144,,"vmudn ACC,byte[0],a_even.e0",three signed/unsigned products per 2 input columns
+145,,"vmadh ACC,hi[0],t_hi.e0",three signed/unsigned products per 2 input columns
+146,,"vmadn ACC,hi[0],t_lo.e0",three signed/unsigned products per 2 input columns
+147,,"vmadn ACC,byte[1],a_even.e1",three signed/unsigned products per 2 input columns
+148,,"vmadh ACC,hi[1],t_hi.e1",three signed/unsigned products per 2 input columns
+149,,"vmadn ACC,hi[1],t_lo.e1",three signed/unsigned products per 2 input columns
+150,,"vmadn ACC,byte[2],a_even.e2",three signed/unsigned products per 2 input columns
+151,,"vmadh ACC,hi[2],t_hi.e2",three signed/unsigned products per 2 input columns
+152,,"vmadn ACC,hi[2],t_lo.e2",three signed/unsigned products per 2 input columns
+153,,"vmadn ACC,byte[3],a_even.e3",three signed/unsigned products per 2 input columns
+154,,"vmadh ACC,hi[3],t_hi.e3",three signed/unsigned products per 2 input columns
+155,,"vmadn ACC,hi[3],t_lo.e3",three signed/unsigned products per 2 input columns
+156,,"vmadn ACC,byte[4],a_even.e4",three signed/unsigned products per 2 input columns
+157,,"vmadh ACC,hi[4],t_hi.e4",three signed/unsigned products per 2 input columns
+158,,"vmadn ACC,hi[4],t_lo.e4",three signed/unsigned products per 2 input columns
+159,,"vmadn ACC,byte[5],a_even.e5",three signed/unsigned products per 2 input columns
+160,,"vmadh ACC,hi[5],t_hi.e5",three signed/unsigned products per 2 input columns
+161,,"vmadn ACC,hi[5],t_lo.e5",three signed/unsigned products per 2 input columns
+162,,"vmadn ACC,byte[6],a_even.e6",three signed/unsigned products per 2 input columns
+163,,"vmadh ACC,hi[6],t_hi.e6",three signed/unsigned products per 2 input columns
+164,,"vmadn ACC,hi[6],t_lo.e6",three signed/unsigned products per 2 input columns
+165,,"vmadn ACC,byte[7],a_even.e7",three signed/unsigned products per 2 input columns
+166,,"vmadh ACC,hi[7],t_hi.e7",three signed/unsigned products per 2 input columns
+167,,"vmadn ACC,hi[7],t_lo.e7",three signed/unsigned products per 2 input columns
+168,,"vsar part_lo,ACC_LO",
+169,,"vsar part_hi,ACC_MD",
+170,advance packed pointer,,
+171,advance activation triple,,
+172,prepare next block,,
+173,,"vaddc running_lo,running_lo,part_lo",
+174,,"vadd running_hi,running_hi,part_hi",
+175,loop/branch block,,
+176,,"vsubc d_lo,running_lo,zero_correction_lo","remove -8*sum, scaled x128"
+177,,"vsub d_hi,running_hi,zero_correction_hi",carry propagation
+178,,,conservative latency reservation
+179,,,conservative latency reservation
+180,,,conservative latency reservation
+181,,"vmudl Q,d_lo,S",unsigned low product >>16
+182,,"vmadm Q,d_hi,S",signed high product + low floor
+183,,,conservative latency reservation
+184,,,conservative latency reservation
+185,,,conservative latency reservation
+186,,"vsar q_lo,ACC_LO",Q6 low
+187,,"vsar q_hi,ACC_MD",Q6 high
+188,,,conservative latency reservation
+189,,,conservative latency reservation
+190,,,conservative latency reservation
+191,,"vaddc out_lo,out_lo,q_lo",modular low output sum
+192,,"vadd carry,vzero,vzero",materialize low-word carry from VCO
+193,,"vaddc out_hi,out_hi,q_hi",modular high-word addition
+194,,"vaddc out_hi,out_hi,carry",add the carry without saturation
+195,,,conservative latency reservation
+196,,,conservative latency reservation
+197,,,conservative latency reservation
+198,sqv out_lo,,output DMEM store
+199,sqv out_hi,,output DMEM store

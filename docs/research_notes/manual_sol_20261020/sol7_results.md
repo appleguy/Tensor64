@@ -32,7 +32,7 @@ Read repository `AGENTS.md`, `docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`, `docs
 
 ## Frozen predictions
 
-**NOT YET REGISTERED.** No SOL7 MMAC/s estimates appear in this reconnaissance commit. The next phase will commit the four shape-specific SOL7 predictions plus ranges **before any console access**. Existing SOL6 predictions are for a different kernel and may not be reused as SOL7 predictions. Quote the prediction commit SHA in the eventual physical results.
+**PHASE-1 HISTORICAL STATUS (superseded by Phase 2 below):** No SOL7 MMAC/s estimates appeared in the reconnaissance commit. The next phase will commit the four shape-specific SOL7 predictions plus ranges **before any console access**. Existing SOL6 predictions are for a different kernel and may not be reused as SOL7 predictions. Quote the prediction commit SHA in the eventual physical results.
 
 ## Next increment
 
@@ -47,3 +47,15 @@ Phase 2: choose a concrete packing and vector instruction sequence; produce a cy
 - Prior physical baseline and accounting: `docs/research_notes/2026-10-15_sol5_rsp_pipeline_and_streamed_ffn_v1.md`, `docs/research_notes/2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md`.
 
 **Evidence legend:** MEASURED-PHYS means previously measured on the physical console with existing provenance; HOST means host/tool/source inspection done in this phase; ANALYTIC means calculated or proposed without physical verification.
+
+## Phase 2/6: SOL7 packed-byte affine design and pre-registered forecast
+
+**HOST:** New files under `benchmarks/n64/sol7_gemv/` implement a reversible-layout check (`sol7_layout.c/.h`), independent signed48 arithmetic/C reference comparison (`sol7_host_test.c`), and generated full per-cycle SU/VU issue hypothesis (`sol7_schedule.py` and `sol7_issue_schedule.csv`). Detailed primary-source register conventions, conversion identity, numerical boundaries and remaining hazards are in `SOL7_DESIGN_AND_PREDICTIONS.md`.
+
+**HOST:** `cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined` ran successfully on the Mac Pro. It checked 1,232 exhaustive same-code cases at 32 rows, 15 randomized shape trials across all five shapes, 70,528 total row results, **plus 137,984 exhaustively varied two-code/two-activation/scale combinations**. No sanitizer findings; guest RSP arithmetic has not been executed.
+
+**ANALYTIC prediction freeze, prior to any SOL7 physical run:** 512x512 **135.0 MMAC/s [112,157]**; 1024x512 **136.2 [113,158]**; 512x1024 **132.8 [110,155]**; 8192x128 **137.9 [114,159]**. Same weights-only 4-bit storage contract. The optimistic schedule requires 200 RSP issue cycles per 8x64 tile before residual command and DMA costs; therefore this *candidate* is not expected to meet 1.5x. These are frozen predictions, not measured data. See the dedicated design note for risk and static schedule.
+
+**MEASURED-PHYS:** No SOL7 measurements exist as of this phase. Console/SC64 lock not acquired, and no guest ROM built. The prediction-freeze Git SHA will be identified on the next physical-results entry before comparing any console metrics.
+
+**NEXT:** Implement libdragon rspq overlay and adapter only inside `benchmarks/n64/sol7_gemv/`, then build and independently verify the generated guest numerical output before any physical timing. Do not disturb SOL5/SOL6 owners or another SC64 owner.
