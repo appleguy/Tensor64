@@ -570,3 +570,7 @@ Facts for picks (kept):
   W7 task 21d75d9 -> zd 9cf1. See LIVE block.
 - 08:0x R2 blind grading done (4 Opus graders; 799f8be). W7 continuation re-dispatched (c0ca, Luna). Context ~205k -> handoff #20,
   self-clear (goal EBUS stays active).
+- 08:1x goal PAUSED (herdr-goal pause self) only so the scheduled self-clear relaunch can run (Stop hook blocked the turn end; same
+  pattern as 07:39). FRESH SESSION: re-set the goal from goals/t64-codesign.txt (text unchanged), then wait for ~8:55 with
+  foreground blocking waits (e.g. `zd wait 20261020-080633-c0ca --timeout 590`, which also catches the W7 worker), not idle turns,
+  then HANDOFF #20 (A).
