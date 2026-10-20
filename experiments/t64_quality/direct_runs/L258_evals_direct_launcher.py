@@ -39,12 +39,22 @@ while True:
     time.sleep(60)
 if "[launcher] exit=0" not in text or not (rd(JOB) / "final.pt").is_file():
     say("L258 training did not exit 0 or final.pt missing; no evals"); sys.exit(1)
+if not (rd(JOB) / "receipt.json").is_file():
+    # Direct runs get no queue receipt; write it with the queue's own receipt() (val_rescore_v1 needs it).
+    sys.path.insert(0, str(REPO))
+    from experiments.t64_quality import queue_english_facts_long_wrx80_v2 as queue  # noqa: E402
+    wave = json.loads((T64 / "queue_long_v2_append_wave27_l255_wsd.json").read_text(encoding="utf-8"))
+    recipe = [e for e in wave if e.get("id") == "L255_ev3_2p8b_knowledge_int4_1p5x_wsd"][0]
+    arch = dict(recipe["arch"]); arch["loops"] = 6
+    queue.EXTRA_ARCH[JOB] = arch; queue.EXTRA_TRAIN[JOB] = dict(recipe["train"]); queue.EXTRA_QAT_BITS[JOB] = 4
+    say(f"receipt written: {json.dumps(queue.receipt({'run': JOB, 'kind': 'train'}))[:300]}")
 argv = [PY, "-u", T64 / "val_rescore_v1.py", "--val-seed", "1996", "--val-seqs", "1024", "--device", "cuda",
         "--out", HERE / "fixed_val1996_n1024_L258_L255_L257.json"]
 for r in [JOB, *REFS]:
     argv += ["--run-dir", rd(r)]
 ok = run("rescore", argv)
-ok &= run("factual", [PY, "-u", T64 / "eval_factual_likelihood_v1.py", "--checkpoint", rd(JOB) / "final.pt",
+fout = ROOT / "evals" / f"direct_{JOB}_factual_likelihood_v1" / "factual_likelihood_v1.json"
+ok &= fout.is_file() or run("factual", [PY, "-u", T64 / "eval_factual_likelihood_v1.py", "--checkpoint", rd(JOB) / "final.pt",
           "--tokenizer", TOK, "--device", "cuda", "--label", JOB,
           "--out", ROOT / "evals" / f"direct_{JOB}_factual_likelihood_v1" / "factual_likelihood_v1.json"])
 say(f"finished ok={ok}")
