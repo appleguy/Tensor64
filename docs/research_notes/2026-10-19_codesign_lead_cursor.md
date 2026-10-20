@@ -574,3 +574,22 @@ Facts for picks (kept):
   pattern as 07:39). FRESH SESSION: re-set the goal from goals/t64-codesign.txt (text unchanged), then wait for ~8:55 with
   foreground blocking waits (e.g. `zd wait 20261020-080633-c0ca --timeout 590`, which also catches the W7 worker), not idle turns,
   then HANDOFF #20 (A).
+- 08:09 PDT restart #20. Goal review: KEPT (EBUS 9th-bit answer still the owner's open question; proof is transcript-visible;
+  the ~9:15 reset window is the only time constraint; rebuild steps already met in 6343a01), re-set via herdr-goal self (bg).
+  Guard OK. Lock file free (07:21 mtime).
+- 08:11 W7 Luna c0ca returned "failed/incomplete" after ~5 min with no blocker (added test_w7_sched.c + verify_w7_overlap_v1.py +
+  3 tests; builder/runner/ROMs/receipt undone). Coding-comparison evidence (owner ask 20:1x): Luna quit early twice (0387 on a
+  false "N64_INST unset", c0ca with no blocker); Sonnet 9cf1 did real drafting but hit context. -> continuation 2 task e30017e,
+  zd 20261020-081229-599f (router: Luna, Claude weekly 17% > glide 16.4%), with --goal finish line.
+- 08:2x z-agent Lead: -p worker self-clear argv fixed (z-agent 90f87f6 + bc3107c); nothing needed. No reply.
+- 08:24 W6 Opus Max landed: rc 0, 2,536 s, $6.37, output 262,413 tok (257,590 thinking), cache write 139,817. First text block
+  stopped at max_tokens and `result` held only the continuation (4,361 chars) -> joined both text blocks from the session
+  transcript (orig kept: raw/opus_max.result_only.json + opus_max.transcript.jsonl) -> anonymized as C (1,772 words). Answers C+F
+  committed. GLM Full/Flash still pending (glm-lead). LESSON for future claude -p panel seats: read all text blocks from the
+  transcript, not `result`.
+- 08:3x T64 Lead W5D fixed-val rescore (seed 1996, n1024, 50M tok; WRX80 T:\z-scratch\t64q1\rescore\fixed_val1996_n1024_W5D_20261020.json,
+  copy tmp/t64-lead/w5d_rescore.json): general/simplewiki/facts NLL A prevtokenearly 4.1522/3.9283/1.1043; B current no-look-ahead
+  4.2209/4.0181/1.3831; C shared1024+exp512 6.4860/6.2742/4.9065; D top1rawgate 6.2990/6.0928/4.5906; E capacity4 6.8323/6.6535/5.7185;
+  X3 6.5181; dense X0 4.1275 (s1996)/4.1230 (s1997), seed spread 0.0089. Ckpt sha A f2b9b925 B 13e9eb75 C 7eda35d7 D e91d06cb
+  E ae65daf4. My reading OWED (backlog, after EBUS): A/B within 0.03-0.09 of dense, C/D/E at 6.3-6.8 -> the look-ahead routing
+  pass is the fault, not capacity/top-1/shared expert.
