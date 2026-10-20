@@ -104,12 +104,6 @@ static bool do_linear(e_state *s,const e_backend *be,const e_mat *mat,const floa
     stage_add(s,S_EPI,t,epi_t); return true;
 }
 
-static bool expert_cpu_gemv(const e_mat *m,const e_quant *q,int32_t *out) {
-    t64_mat a={m->rows,m->cols,m->codes,m->scales};
-    t64_quant tq={(int16_t *)q->act,(int32_t *)q->sums,q->scale,m->cols};
-    return t64_gemv_i4_q6(&a,&tq,out);
-}
-
 static e_mat expert_mat(const uint8_t *bank,unsigned which) {
     unsigned off=0; e_mat m={0};
     for(unsigned i=0;i<=which;i++) {
@@ -159,11 +153,11 @@ int t64_moe_ffn_override(void *opaque,const e_model *model,e_state *s,
     if(!t64_quantize_act(s->n,E_D,&exq))return -1;
     s->quant.scale=exq.scale;
     stage_add(s,S_QUANT,t,&m->expert_quant_ticks); t=ticks(s);
-    if(!expert_cpu_gemv(&ew,&s->quant,s->q6))return -1;
+    if(!be->gemv(be->ctx?be->ctx:s,&ew,&s->quant,s->q6))return -1;
     stage_add(s,S_GEMV,t,&m->expert_gemv_ticks); t=ticks(s);
     t=ticks(s); for(unsigned i=0;i<512;i++)s->gate[i]=(float)s->q6[i]*(s->quant.scale/64.0f);
     stage_add(s,S_EPI,t,&m->expert_epilogue_ticks);
-    t=ticks(s); if(!expert_cpu_gemv(&eu,&s->quant,s->q6))return -1;
+    t=ticks(s); if(!be->gemv(be->ctx?be->ctx:s,&eu,&s->quant,s->q6))return -1;
     stage_add(s,S_GEMV,t,&m->expert_gemv_ticks); t=ticks(s);
     t=ticks(s); for(unsigned i=0;i<512;i++)s->up[i]=(float)s->q6[i]*(s->quant.scale/64.0f);
     stage_add(s,S_EPI,t,&m->expert_epilogue_ticks);
