@@ -171,8 +171,8 @@ The owner’s 22:00 PDT correction makes Nintendo Power and similar magazines de
 
 ### Retro recommendation order
 
-1. Evaluate the open, searchable **Computer Entertainer** run first: it is the clearest low-risk rights case and contains original early console reporting.
-2. Inventory **Nintendo Power and peer magazine scans** at issue level, including IA-supplied OCR derivatives and copyright provenance. These are top-interest sources, but image-scan GB is not token volume and OCR accuracy has not been benchmarked. Do not count IA access as permission; obtain/confirm a rights basis before moving any material into training.
+1. Inventory **Nintendo Power and peer magazine scans** as the top-interest retro set, at issue level, including IA-supplied OCR derivatives and copyright provenance. Image-scan GB is not token volume and OCR accuracy has not been benchmarked. Do not count IA access as permission; establish the rights basis before moving material into training.
+2. Use the open, searchable **Computer Entertainer** run as the first rights-cleared sample: it is the clearest reuse case and contains original early console reporting.
 3. Prefer born-digital, openly licensed **StrategyWiki** prose and verified N64 homebrew documentation for a compact, directly relevant specialty mixture.
 4. Treat **BBS textfiles, Usenet, GameFAQs, manuals, community wikis, and copyrighted retro-computing magazines** as follow-up discovery leads only until item-level rights, privacy, and text-quality inventories exist.
 
