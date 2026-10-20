@@ -1,0 +1,18 @@
+2026-10-20T08:00:00.100Z T64RDRAM,AUX_INIT,ready=1
+2026-10-20T08:00:00.200Z T64RDRAM,START,schema=2,gcc=16.2.0,rdram_bytes=8388608,expansion_pak=1,usb_log=1,emu_log=0,writes_compiled=0,error_clear_compiled=0,buffer_bytes=524288
+T64RDRAM,SNAPSHOT,RI,mode=0000000e,config=00000040,select=00000014,refresh=007e3634,latency=0000000f,rerror=00000000
+T64RDRAM,SNAPSHOT,RDRAM_SELECTOR0,config=b4190000,device_id=00000000,delay=18240040,mode=c0c0c0c0,ref_interval=00000000,ref_row=00000000,ras_interval=101c0a04,min_interval=00000000,addr_select=00000000,device_manuf=00000000
+T64RDRAM,RI_ERROR,phase=boot_snapshot,raw=00000000,defined=0,nack=0,ack=0
+T64RDRAM,DISCOVERY,count=2
+T64RDRAM,DEVICE,index=0,selector=0,base=a3f00000,config=b4190000,device_id=00000000,delay=18240040,mode=c0c0c0c0,ref_interval=00000000,ref_row=00000000,ras_interval=101c0a04,min_interval=00000000,addr_select=00000000,device_manuf=0000000a
+T64RDRAM,DEVICE,index=1,selector=2,base=a3f01000,config=b4190000,device_id=00000000,delay=18240040,mode=c0c0c0c0,ref_interval=00000000,ref_row=00000000,ras_interval=080c1204,min_interval=00000000,addr_select=00000000,device_manuf=0000000b
+T64RDRAM,RI_ERROR,phase=after_discovery,raw=00000000,defined=0,nack=0,ack=0
+T64RDRAM,PATTERN,baseline,pattern=0,passed=1,words=131072,write_ticks=100,check_ticks=200,crc=aabbccdd,first_bad=0,expected=00000000,actual=00000000
+T64RDRAM,BASELINE_READ,bytes=524288,passes=4,ticks=12345,sink=00000001
+T64RDRAM,BASELINE,status=passed
+T64RDRAM,PI_INIT,passed=1,base=10100000,size=1048576
+T64RDRAM,PI,phase=baseline,latency=4294967295,bytes=4096,samples=8,passed=1,sum_lower_ticks=1000,sum_upper_ticks=1100,min_lower_ticks=120,max_upper_ticks=140,reference_crc=12345678
+T64RDRAM,PI_BASELINE,status=passed
+T64RDRAM,DONE,status=passed,mode=read_only
+T64BENCH,DONE
+T64RDRAM,AUX_IDLE,ready=1,waiting_for_host_reboot=1,message=54365242
