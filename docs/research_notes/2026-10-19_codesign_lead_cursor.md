@@ -699,3 +699,9 @@ Facts for picks (kept):
   bf16 secondary, >0.005 gap -> fp32 downstream. Residual MINOR (accepted): skipped steps leave partial alignment counters and skip
   a checkpoint that falls on them. ALM review DONE (backlog item closed).
 - 11:5x B v1 s4-s8 all PASS (P5 v1 1/8). zd 30d8 COMPLETED (ROM B v2); reviewed + accepted; receipt section. Context ~200k -> handoff #23, self-clear.
+- 11:47 PDT restart #23. Owner asks 11:27 (row 83) + 11:28 (row 84) confirmed recorded/answered. Goal review: KEPT outcome,
+  UPDATED proof: B v2 x24 (24/24 clean puts p~0.04 on v1's 1/8 rate; v2 diff review already done aa745da, dropped from proof);
+  owner quote time corrected to 11:28; re-set via herdr-goal self (bg). Found bv2_s1 (11:46) killed by my self-clear SIGTERM:
+  AUX teardown OK, logged ABORTED, not counted. Side bug: sc64_lock _signal_handler print() re-entered on a 2nd signal ->
+  RuntimeError after teardown (backlog, harmless here). Guard OK; build_b_v2 zhash bca2cf4e... matches receipt. Lock free.
+  Launched B v2 s2..s25 (scratchpad w7_bv2.sh, continue past P5 failures, stop on crash/no AUX teardown), one bg wait.
