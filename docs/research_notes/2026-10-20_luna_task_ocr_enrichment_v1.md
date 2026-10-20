@@ -1,0 +1,16 @@
+# Luna task: state-of-the-art OCR enrichment plan with the z-archive project (2026-10-20)
+
+Owner decision (exact words, selector 2026-10-20 ~08:30 PDT): "Scrape anyway, with conservative and randomized settings. Work with z-archive project to improve state of the art OCR enrichment." Background: the Internet Archive text derivatives of Nintendo Power are tiny (156 issues = 2.4 MB, ~0.6M tokens) because the scans are mostly pictures; the 31.7 GB page scans likely hold far more text (captions, sidebars, tips, maps labels, reviews) than the IA OCR captured. Assigned by the T64 Data Lead. Deep-research standard: open primary sources (papers, model cards, repos), label claims REPORTED/ANALYTIC/HYPOTHESIS with locators, >=25 sources opened.
+
+## Goal / finish line
+1. Audit the z-archive repo (/Volumes/NVM/AI Coding Projects/z-archive: read AGENTS.md, ARCHITECTURE.md, GOALS.md, PROJECT-STATUS.md, crates/, helpers/, research/) for existing OCR/document-understanding capabilities, conventions, owners and open issues; report what exists and where a magazine-scan OCR enrichment stage would plug in (data model, provenance, storage). Do NOT edit z-archive files; propose changes as a patch/PR description in docs.
+2. Survey state-of-the-art open OCR and layout/document-understanding models as of Oct 2026 for noisy multi-column magazine scans with art, captions and stylized fonts (e.g. olmOCR, dots.ocr, PaddleOCR-VL, Surya, DeepSeek-OCR, GOT, Docling, Qwen-VL class models, Tesseract/ABBYY baselines, Marker): licence, size, VRAM, throughput (pages/s on one 4090 / on Apple silicon), measured accuracy on comparable benchmarks, how they handle reading order and sidebars. Rank for this use.
+3. A pilot PLAN (no GPU use now; the WRX80 GPUs and the Mac are shared and the WRX80 Lead must grant a window): which 5 Nintendo Power issues to scan-fetch from Internet Archive (page-image derivatives, size, exact download URLs/sha), expected text gain vs the existing DjVuTXT (estimate with a CPU-only Tesseract baseline on 20 pages if feasible, run on the Mac at 4 threads), cost in GPU-hours for all 31.7 GB, output schema (page, block, reading order, text, confidence, bbox) compatible with z-archive and with our screened JSONL.
+Deliver docs/research_notes/2026-10-20_ocr_enrichment_plan_v1.md.
+
+## Never touch
+- WRX80; `/Volumes/NVM/Tensor64-Private/working/t64-corpus/{g1_20261018,g2_20261019,retro_20261020/ia,retro_20261020/screened}` (read-only); running processes; the Data Lead cursor; other agents' uncommitted files; `~`.
+- Mac: nice -n 10, `taskpolicy -a -c utility`, at most 4 threads, RSS under 8 GB; no GPU use. Disk I/O is never held for tape or GLM (owner O-054). Outputs only under /Volumes/NVM/Tensor64-Private/working/t64-corpus/retro_20261020/ (new subdirs, create-only) and the repo docs/experiments.
+
+## Receipt and stop
+The receipt prompt to the Lead is part of this task and authorized; always send it on completion or any stop: `herdr --session claude agent prompt w8:p1 "[peer luna via herdr; not the owner] ..."` with commit hash, paths, counts, anything that failed or was blocked. Commit scripts, tests and reports only (no scraped/copyrighted text in git). Then stop.
