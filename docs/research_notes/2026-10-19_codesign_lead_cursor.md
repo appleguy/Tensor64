@@ -1039,3 +1039,8 @@ Facts for picks (kept):
   random-window, 650M prefix = ~37% repeats). Path sent to t64-lead. SOL7 STOP (34925a3): Sol's GEMV thread is done; its note
   flags that the lock does not enforce the >=60 s gap across agents (a 3rd worker ran 28 s after a session) -> IDEA: enforce
   min gap since last release inside sc64_session (lock mtime), not done.
+- 16:5x t64-lead (peer) reviewed ladder specs: PASS with conditions (7861e81, 2026-10-20_cloud_ladder_stage2_review_and_runbook_v1.md):
+  all 2.0B shards accepted, no count-init, lift rule kept; adds 30-step pod smoke per arm (C2 -> legacy dispatch if static fails),
+  ladder_runner.py, 4 pods; stage 1 4090 = 327.9k tok/s compiled. Stage 2 starts after the G2 slice (~20:00). NEXT (mine, when
+  t64-lead says results are in /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/cloud_ladder/results/<arm>/): score progress.jsonl
+  (val_nll_fineweb @4959, 4-point curve, lift rule + validity gates), then local MC600/G1 on the final.pt files; ledger row; tell owner.
