@@ -112,3 +112,26 @@ Run each separately under the SC64 session protocol, using three sessions per RO
 python3 scripts/run_w7_overlap_v1_physical.py --rom a --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_a_v1 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<session>
 python3 scripts/run_w7_overlap_v1_physical.py --rom b --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v1 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<session>
 ```
+
+## Addendum 2026-10-20: SRAM verification fix
+
+The original physical runner validated `guest_usb.log`, which contains only the USB-mirrored `ERROR,`/`STATUS,` records and
+omits the `T64BENCH,` records needed to verify W7 cases and P4 windows. The runner now decodes the saved
+`capture/telemetry.sav` through the CRC-checked T64HW02 reader, validates that payload, saves it as `telemetry.txt`, and
+stores SRAM metadata and per-case timing reductions in `strict.json`. The USB log remains the in-run fast-fail source.
+The verifier accepts either `--sram PATH` or already decoded `--text PATH`; `--aggregate` refuses failed captures and reports
+per-case session values, medians and spreads, plus ROM B P4 medians. Code fix commit: `dd4a009`.
+
+- Test: `.venv/bin/pytest -q experiments/t64_quality/test_w7_overlap_v1.py` → **8 passed in 0.50s**.
+- ROM A `zhash`: `f0a2ef5e788acc0acaa7853a3747d8ba08cd783a89d3a56562492faf92aae186` (matches the table above).
+- ROM B `zhash`: `34152a9e7b98ae259c940a86d27ffe971bb2e9d19019b9547d921e7be1798fe0` (matches the table above).
+- ROMs and build directories are unchanged; these hashes were rechecked against the receipt table.
+
+Updated HIL commands (run each ROM command in three separate sessions with unique output directories):
+
+```bash
+python3 scripts/run_w7_overlap_v1_physical.py --rom a --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_a_v1 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<a-session-1>
+python3 scripts/run_w7_overlap_v1_physical.py --rom b --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v1 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<b-session-1>
+python3 experiments/t64_quality/verify_w7_overlap_v1.py --aggregate /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<a-s1> <a-s2> <a-s3> --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/summary_a.json
+python3 experiments/t64_quality/verify_w7_overlap_v1.py --aggregate /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<b-s1> <b-s2> <b-s3> --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/summary_b.json
+```
