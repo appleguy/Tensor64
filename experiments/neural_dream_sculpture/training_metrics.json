@@ -1,0 +1,14 @@
+{
+  "seed": 20261020,
+  "teacher": "Gray-Scott one-step local dynamics",
+  "hidden": 12,
+  "weight_params": 72,
+  "bias_params": 14,
+  "heldout_samples": 2048,
+  "float_mse": 0.00011596045806072652,
+  "q8_mse": 0.00012136802251916379,
+  "zero_baseline_mse": 0.08600202202796936,
+  "q8_relative_to_zero": 0.0014112228951976592,
+  "training_examples": 14336,
+  "training_steps": 2200
+}
