@@ -53,7 +53,8 @@ def verify_capture(payload: bytes | str, manifest: dict[str, Any] | None = None)
     if sum("schema=1" in line and "kind=probe_rom1a" in line for line in metas) != 1:
         raise ValueError("expected exactly one ROM 1a schema META row")
     build_ids = [line.partition("=")[2] for line in metas if line.startswith("META,rom_build_id=")]
-    if len(build_ids) != 1 or not build_ids[0]:
+    # hardware_telemetry.c and main.c both emit the ID; repeats must agree.
+    if len(set(build_ids)) != 1 or not build_ids[0]:
         raise ValueError("expected exactly one nonempty rom_build_id")
 
     expected_cases = [case["case_id"] for case in manifest["predictions"]]

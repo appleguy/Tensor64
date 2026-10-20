@@ -156,6 +156,14 @@ class ProbeRom1aVerifierTests(unittest.TestCase):
         self.assertEqual(result["sample_rows"], 60)
         self.assertEqual(result["cases"], 12)
 
+    def test_repeated_identical_build_id_accepted_conflicting_rejected(self):
+        payload = capture().decode("utf-8")
+        line = "META,rom_build_id=t64rom1:test-build"
+        self.assertEqual(verify_probe_rom1a.verify_capture(payload.replace(line, line + "\n" + line, 1))["status"],
+                         verify_probe_rom1a.verify_capture(payload)["status"])
+        with self.assertRaises(ValueError):
+            verify_probe_rom1a.verify_capture(payload.replace(line, line + "\nMETA,rom_build_id=t64rom1:other", 1))
+
     def test_output_crc_mismatch_rejected(self):
         with self.assertRaisesRegex(ValueError, "output/oracle CRC mismatch"):
             verify_probe_rom1a.verify_capture(capture(corrupt_crc=True), MANIFEST)
