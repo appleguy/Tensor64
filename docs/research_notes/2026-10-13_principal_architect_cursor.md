@@ -30,7 +30,10 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   any of them, including across your self-handoff and clear window."
   -> plan doc docs/research_notes/2026-10-19_capacity_maximization_plan_v1.md (Q1-Q9 tracker) -> IN PROGRESS.
 - OWNER SELECTORS 15:3x 10-19 (verbatim): (a) reviewers = "GLM Full + Sol 6.1 xhigh (Recommended), Add one scoped Cloud Fable 5
-  run" -> AUTHORIZED all three (Fable = one scoped paid run) -> plan W4 -> PENDING brief. (b) training gate: "I think it makes sense to
+  run" -> AUTHORIZED all three. FABLE CONDITIONS (option description, verbatim): "Paid. Runs only as an adjudicator after GLM
+  and Sol, on the questions where they disagree. One run, capped brief." The 16:58 parallel launch missed order + scope
+  (z-agent trace docs/research/fable-condition-trace-20261019.md). Fleet rule (9ec4fde): re-read the authorizing option text
+  verbatim right before any paid run -> plan W4 (t64-codesign). (b) training gate: "I think it makes sense to
   keep some training running, but most important of all, put the pedal to the metal for maximizing the size and quality of our
   training data set. That work seems to have been moving much too slowly. How can you make that go as fast as possible?" -> NEW P0
   data acceleration (plan W7) -> answer owner + act -> IN PROGRESS. (c) coordinator: "Describe to me what the capacity study is and
