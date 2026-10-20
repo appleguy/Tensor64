@@ -85,8 +85,21 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | OPEN: build -> review -> run once ~9:00 AM PDT under lock; owner resets ~9:15 if it freezes |
 
 ## HANDOFF (07:2x PDT 2026-10-20 after restart #17) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal software-reset: MET 07:2x (248ae2d) and cleared. No /goal active. NEXT now: (4) EBUS A-P1 review -> rebuild with
-f9f8d2a sc64aux (rule R3/item 5) -> run once ~9:00 AM; (6) W5D reading; then the backlog in (6).
+/goal software-reset: MET 07:2x (248ae2d) and cleared. No /goal active (set none unless the owner asks; EBUS run is a
+one-shot below). NEXT:
+ (A) EBUS A-P1 (owner: run ~9:00 AM PDT; owner reset window ~9:15). My review 07:3x of dce68a5/bc9ccfe: ebus_win.S + main.c
+     PASS rules 1-7 by reading (registers only, noreorder slots filled, MI_MODE 0x400/0x200 | boot low7 with readback,
+     addresses passed sign-extended via (int64_t)(int32_t), all-KSEG1 param block + 4 KiB buffer, dry x2 then real with IRQs
+     off, timing offsets stay < 0x1000, heap/stack guard, EBUS-stuck-on retry then fail_and_idle). TODO before the run:
+     rebuild with current sc64aux.c (f9f8d2a; rule R3) via scripts/build_ebus_ap1_probe_v1.py, rerun
+     scripts/audit_ebus_windows.py + benchmarks/n64/ebus_probe/test_verify_capture.py, append a receipt addendum (new zhash,
+     reason) to 2026-10-20_ebus_ap1_build_receipt_v1.md, commit. Then ~9:00 run ONCE with the receipt's HIL command under
+     the lock; verify with ebus_probe/verify_capture.py (scores frozen predictions (a)-(g) from d63a9fd / research note A-P1).
+     If it freezes (no WIN line, AUX no answer): STOP, selector to owner for the ~9:15 reset, no retry.
+ (B) W5D A-E table from the T64 Lead -> my reading (arm D = ccecfa3).
+ (C) Backlog: VI-off decode probe, sweep vetting probes, R2/GLM grading (off-panel blind grader), W6 brief, SIM v2.4,
+     ALM 7ec6b4e review (+ e32d questions), one batched GPU request to the T64 Lead; audit fixes from the hang note
+     (rdram_geometry_probe/main.c:210,250; sc64aux_reboot SP DMA wait bound + console re-check).
 OLDER (pre-restart #17, kept for reference):
 H-P1 run 1 DONE 07:03 under lock: capture /Volumes/NVM/Tensor64-Private/working/hang_recovery_v1/captures/20261020-070318
 (summary.json + usb.log; ROMs b5716b9, SHA256SUMS in .../hang_recovery_v1/build). Results (MEASURED-PHYS; t from host send):
@@ -490,3 +503,5 @@ Facts for picks (kept):
   irq-off late 5.96 s), 10/10 HIT. Note + protocol rule 248ae2d, pushed. /goal cleared (herdr-goal clear self, bg).
   Open audit: rdram_geometry_probe/main.c:210,250 unbounded waits with IRQs off; sc64aux_reboot SP DMA wait unbounded.
 - 07:2x R2 engram resume ended 07:00 rc=0: +$4.74 (10.91 - 6.17); chain total $17.65. Value OK.
+- 07:3x EBUS A-P1 review (read ebus_win.S, main.c): PASS rules 1-7; rebuild with f9f8d2a sc64aux pending (HANDOFF A).
+  Self-clear #18 at ~200k (O-046 hook).
