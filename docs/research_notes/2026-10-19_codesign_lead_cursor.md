@@ -668,3 +668,8 @@ Facts for picks (kept):
   self-reboot (fail-safe, not a hang). v2 hardening: check both bits / bounded IO-busy wait.
 - 10:5x Owner selector: W7 runs once the fix lands (row above).
 - 11:0x context hook ~200k -> handoff #22, self-clear (zd b40c still running; goal set process killed, re-set fresh).
+- 10:57 restart #22. Owner 10:53 selector confirmed in OWNER ASKS row 89. zd b40c COMPLETED 10:55 (dd4a009 + 6380516):
+  reviewed (runner decodes capture/telemetry.sav via read_crc_checked_payload; E2E_TOK.ticks = one decoded-token window;
+  repetitions_per_case 1 -> rep 0 reduce correct); pytest 8 passed; review section committed d908ba5. Goal set (W7 reviewed +
+  measured; goals/t64-codesign.txt). Lock free, no HIL process. W7 batch launched (A/B interleaved x3, stop on first failure,
+  no retry; scratchpad w7_batch.sh; log w7_overlap_v1/captures/batch_*.log). After: --aggregate per ROM -> results note + ledger.
