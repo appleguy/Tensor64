@@ -1,4 +1,4 @@
-# Tensor64 Neural Dream Sculpture v0
+# Tensor64 Neural Dream Sculpture: baseline v0 and image-trained v1
 
 Standalone experimental N64 ROM for a psychedelic neural-texture visualizer.
 Lane H / graphics exploration. This project does **not** use, modify, or
@@ -60,12 +60,62 @@ shasum -a 256 dream_ci8.z64 dream_ci4.z64
 Build ROMs and raw host images are intentionally ignored; preserve local
 binaries and SHA-256 in private capture records when testing on hardware.
 
-## Physical hardware qualification (still required)
+## v1: image-trained neural sculpture and kaleidoscope (2026-10-20)
+
+The v1 trainer uses **actual image reconstruction loss**, not the v0 local
+Gray-Scott equation as its training objective. The 32×32 images are original
+procedural marbling/contour targets generated in NumPy: no copyrighted image
+downloads, GPU jobs or paid inference. A 4→24→2 recurrent local NCA has 144
+learned Q8 weights, 26 learned biases, and 20-step backpropagation-through-time.
+Held-out target-image MSE: 0.03177 (Q8), against initial-field MSE 0.08990.
+
+For N64, `DREAM_ART=1` substitutes `image_nca_weights.h`; `DREAM_FIXED=1`
+performs true integer dot products on Q8 input features and 8-bit stored
+weights, with int32 accumulator and float state integration. Host parity:
+6.05e-7 MSE versus Q8 float reference on held-out complete images.
+
+`DREAM_BG_TEX=1` shares the same indexed texture/palette between the lit
+3D mesh and 24 animated radial background triangles. No second texture
+upload is needed. For a synchronized *diagnostic* framebuffer probe,
+`DREAM_CAPTURE_PIXELS=1` reads every fourth RGBA16 pixel after
+`rdpq_detach_wait`, logs 60 checksummed rows over USB, then remains idle with
+interrupts enabled until the session's host-controlled AUX reboot. **Do not
+turn this mode on for continuous screensaver use.** No raw USB logs are committed.
+
+```sh
+# CPU-only (uses the project's NumPy; ensure OpenBLAS stays single-threaded)
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python train_image_nca.py --steps 340
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python -m unittest -v test_dream.py test_image_nca.py
+make BUILD_DIR=build-artfixed ROM_NAME=dream_art_fixed_ci8 DREAM_ART=1 DREAM_FIXED=1
+make BUILD_DIR=build-artbg ROM_NAME=dream_art_bg DREAM_ART=1 DREAM_FIXED=1 DREAM_BG_TEX=1
+# Verify each actual built .z64 SHA before sending to run_physical.py.
+```
+
+Use the checkout's `.venv/bin/python` absolute path if this experiment folder
+is the working directory. Build outputs can be deleted/recreated; never
+overwrite the separate Mac-owned private capture directories.
+
+**Physical evidence and exact hashes:** see
+[`docs/research_notes/2026-10-20_neural_dream_physical_v1.md`](../../docs/research_notes/2026-10-20_neural_dream_physical_v1.md).
+This includes four successful real-console continuous runs, two successful
+single-frame diagnostics, one preserved RSP crash in the old capture
+configuration, and a fifth continuous run correctly **rejected** because
+W7 acquired the SC64 lock. The verified physical framebuffer sample is
+private: `/Volumes/NVM/Tensor64-Private/working/neural-dream-bgcap-20261020T175733Z/physical_kaleidoscope.png`.
+It is RDP buffer content, **not** an HDMI image. Frame rate for the continuous
+textured-kaleidoscope mode has not yet been measured.
+
+The 2021 [Self-Organising Textures](https://distill.pub/selforg/2021/textures/)
+work and [μNCA](https://arxiv.org/abs/2111.13545) inspired this experiment,
+but the v1 implementation and its synthetic-target training are independent
+and are *not* reproductions of their VGG-perceptual-loss or 68-parameter models.
+
+## Physical hardware qualification and future experiments
 
 Follow repository `AGENTS.md` and
 `docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`. Specifically, respect the
-ongoing B-P1/B-P2 RDRAM owner and its locked capture queue. Do not touch the
-console until the higher-priority owner releases the slot. The ROM calls
+active W7 (or other current) owner and its locked capture queue. Do not touch
+the console until the higher-priority owner releases the slot. The ROM calls
 `t64_crash_recovery_install()` first and links the standard crash recovery
 objects; the runner acquires `sc64_session` and guarantees AUX reboot.
 
@@ -79,18 +129,18 @@ python3 run_physical.py --rom dream_ci8.z64 \
 # When the HIL owner confirms that the physical slot is free, add --run
 ```
 
-Do not claim frame rate, palette-update cost, or RSP/RDP speed without real
-physical capture. Suggested acceptance order:
+Baseline v0 CI8/CI4 and v1 float/fixed neural captures have been collected.
+Do not extrapolate their FPS to the v1 textured-background variant or infer
+independent RSP/RDP utilization. Remaining qualification order:
 
-1. 10-18 seconds at 320x240 for CI8, then independently CI4.
-2. Confirm USB `DREAM,START` and at least two 120-frame `DREAM,FRAME`
-   aggregates; compare host timestamps to frames and check failures.
-3. Inspect a real video/HDMI capture for depth correctness, seams, animation
-   smoothness, palette color, texture wrapping and actual aesthetic merit.
-4. Implement matched control modes: geometry-only, palette-static, texture
-   update disabled, and model disabled; predefine CPU/RSP/RDP timing bounds,
-   and collect multiple cold sessions. Only then optimize triangle count
-   or add actual Tiny3D integration / RSP-offloaded NN kernels.
+1. Wait until the W7 owner **releases** the SC64 session (our 1-second
+   lock deadline already rejected a collision harmlessly).
+2. Benchmark the continuous texture-background v1 ROM on the real N64, then
+   visually inspect an external HDMI capture, if a capture device is available.
+3. Implement matched controls: geometry-only, palette-static, texture update
+   disabled, and model disabled; isolate RSP/RDP fences if safe.
+4. Repeat alternating A/B sessions before a sustained FPS/quality decision.
+   Only then justify Tiny3D or RSP-offloaded neural kernels.
 
 ## References and limits
 
@@ -105,7 +155,7 @@ physical capture. Suggested acceptance order:
 - For Tiny3D, follow the pinned revision / rights guidance in
   `/Volumes/NVM/n64-research/skills/n64-tiny3d-development/SKILL.md`.
 
-Open issues: v0 renders via CPU-side projection rather than Tiny3D, no
-perspective-clipping for near-plane geometry (current torus stays distant),
-no measured FPS, no hardware screenshot, no isolated RSP/RDP profiler,
-and the neural dynamics require explicit reinjection to stay alive.
+Open issues: CPU-side projection, no near-plane clipping (current torus
+stays distant), no external HDMI capture, no isolated RSP/RDP profiler, no
+matched Tiny3D proof, and no long-term independent artist-quality assessment.
+One capture-only RSP queue crash is preserved in the research note.
