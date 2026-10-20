@@ -98,8 +98,8 @@ NEXT:
      engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b (cost+value check after each, log in runs/<run>/resume_chain.log).
  (3) zd 20261020-010218-dd59 (Qwen-subset tokenizer, Sonnet wA:p1D) still working -> review, owner decision number.
  (4) W5 MoE diagnosis 93f0403 REVIEWED (sound: top-1 renorm gives gate 1.0 -> no CE router grad, Switch-style fix; X3/X4 used
-     3-pass prev_token not L120's prev_token_early; arms A-E) -> NOT YET SENT to T64 Lead: send pointer + "X3/X4 invalid for ranking
-     until an arm explains the plateau" (batched, no reply needed).
+     3-pass prev_token not L120's prev_token_early; arms A-E) -> SENT to T64 Lead 01:3x (SendMessage; pointer + arms + "X3/X4 invalid
+     for ranking until an arm explains the plateau"; no reply needed). Done on my side.
  (5) Broad SIM sweep 4c8f214 landed (frontier +29%/+57% active params vs v3 picks; 84% frontier rows 1 layer x 5-8 loops = cost-model
      artifact; RSP GEMV binds; 5 least-validated terms with probe ROMs) -> review note 2026-10-20_sim_broad_sweep_v1.md, answer owner Q4.
  (6) After RDRAM: ROOT-FIX t64_software_reset watchdog task (below). (7) Later: R2 grading, GLM grading, W6 brief, SIM v2.4.
