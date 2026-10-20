@@ -294,7 +294,12 @@ static void t64_vi_select(unsigned mode, void *weights, size_t weights_n) {
         if harness.count(b'int main(void) {\n') != 1: raise ValueError('VI mode main boundary')
         harness = harness.replace(b'int main(void) {\n', vi_code + b'int main(void) {\n', 1)
         harness = harness.replace(b'    t64_crash_recovery_install();\n',
-            b'    t64_crash_recovery_install();\n    const uint32_t vi_magic = t64_vi_cfg.magic;\n    const unsigned vi_mode = t64_vi_cfg.mode;\n', 1)
+            b'    t64_crash_recovery_install();\n'
+            # GCC folds a const object's initializer even through a volatile member (v1 ran every
+            # variant as mode 0); an opaque pointer forces the patched ROM word to be used.
+            b'    const volatile struct t64_vi_cfg_word *vi_cfg_p = &t64_vi_cfg;\n'
+            b'    __asm__ volatile("" : "+r"(vi_cfg_p));\n'
+            b'    const uint32_t vi_magic = vi_cfg_p->magic;\n    const unsigned vi_mode = vi_cfg_p->mode;\n', 1)
         # Keep the baseline video call graph linked, but it is unreachable for modes 0-3.
         # This avoids turning the experiment into a large layout change from GC of display code.
         harness = harness.replace(b'    sol5_video_init();', b'    if (t64_vi_legacy_display_gate(vi_mode)) sol5_video_init();')
