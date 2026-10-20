@@ -80,7 +80,7 @@ Safetensors header: LM body 498.1 M, 248K embedding 254.3 M, student 506.5 M, Lo
 ## Addendum 2026-10-20: review fixes
 
 - **fp32 merged export:** merge/cast helper promotes the student and merged LoRA weights to fp32; `merge_bf16_lost_frac` records the fraction of LoRA delta elements below half a bf16 ULP at their base weights. Run sheet scores fp32 as primary, bf16 as secondary, and requires fp32 downstream when BPB differs by more than 0.005.
-- **Non-finite guard:** non-finite loss or clipped gradient norm skips the optimizer update, increments `counters.skipped_nonfinite`, logs the skipped step, and raises after three consecutive skips.
+- **Non-finite guard:** non-finite loss or clipped gradient norm skips the optimizer update, increments `counters.skipped_nonfinite`, logs the skipped step, and raises after three consecutive skips. The fatal path writes the counter to the receipt without writing a checkpoint.
 - **Cache disabled:** teacher and student forwards pass `use_cache=False`.
 - **Batch accumulation:** trainer rejects `batch_windows` not divisible by `micro_batch` with a clear `ValueError`.
 - **Resume learning rates:** current `lr` and `embed_lr` replace saved optimizer base rates; differing current config values are logged.

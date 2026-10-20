@@ -394,6 +394,7 @@ class Trainer:
         print(f"skipping non-finite step {self.ctr.steps} (loss/grad_norm={grad_norm}); "
               f"consecutive={self._nonfinite_streak}", flush=True)
         if self._nonfinite_streak >= 3:
+            self.write_receipt(done=False)
             raise FloatingPointError("3 consecutive optimizer steps had non-finite loss or gradient norm")
         return {"loss": float("nan"), "grad_norm": grad_norm, "lr": self.opt.param_groups[0]["lr"],
                 "groups": 0, "unaligned_frac": 0.0, "skipped_nonfinite": True}

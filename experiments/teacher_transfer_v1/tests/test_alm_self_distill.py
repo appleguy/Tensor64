@@ -209,6 +209,8 @@ def test_nonfinite_steps_leave_parameters_and_adam_state_unchanged(toks, tmp_pat
         tr.step()
         tr.step()
     assert not list((tmp_path / "nan").glob("ckpt_*.pt"))
+    receipt = __import__("json").loads((tmp_path / "nan" / "receipt.json").read_text())
+    assert receipt["counters"]["skipped_nonfinite"] == 3
 
 
 def test_batch_windows_must_divide_micro_batch(toks, tmp_path):
