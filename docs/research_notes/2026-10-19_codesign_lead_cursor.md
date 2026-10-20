@@ -93,6 +93,12 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
   back each). Next: anonymize into w6_round_20261020/answers/<id>.md + mapping.json (private), record tokens/wall/arm per seat.
 - W7 build task 21d75d9 -> zd 20261020-074601-9cf1 (Sonnet medium, wA:p1K): ROM A ctrl/P1/P2/P3/P6, ROM B RING/P5/P4, build only.
   Review the diff; console only after all W6 answers are in (and after EBUS).
+- R2 blind grading LAUNCHED 07:5x: 4 off-panel Opus subagents (one per topic) on blind packs
+  Tensor64-Private/working/research_r2/blind/<topic>/ (R*.md shuffled, engine names redacted; labels in research_r2/blind_labels.json,
+  make_blind_packs.py; rubric blind/GRADER.md: 4 axes x question + 5 fact-checks per report). Includes the owner's manual Sol/Gemini
+  reports. Outputs grades.jsonl, factcheck.jsonl, summary.md per topic -> then unblind, Luna-vs-Sonnet comparison (OWNER ASKS 20:1x),
+  model_fit rows. Caveat: Claude seat = Sonnet high + low-effort resumes; Gemini reports ~2x longer (length is a tell).
+- W6 anonymizer ready: Tensor64-Private/working/w6_round/anonymize.py <seat>...
 
 ## HANDOFF (07:38 PDT 2026-10-20, self-clear #19) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 07:2x): EBUS A-P1 9th-bit answer. Re-set it at restart (review: keep).
