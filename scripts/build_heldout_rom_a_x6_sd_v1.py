@@ -192,6 +192,9 @@ def build_one(
     obj_dir = native / "obj"
     if obj_dir.exists():
         shutil.rmtree(obj_dir)
+    stale_rom = native / "e2e_decoder_v1.z64"
+    if stale_rom.exists():
+        stale_rom.unlink()
     fsroot = obj_dir / "fsroot"
     fsroot.mkdir(parents=True)
     (fsroot / "weights.bin").write_bytes(weights)
