@@ -94,6 +94,28 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:1x 10-20 | "You can also have Sol directly work with the GitHub, and Mac Pro via Remote Desktop commander — it can see the paths and even reach the console. You can also tell it to offer a next button for me to break down complicated multi-step processes into turns that will run without the service killing it, so that is a sustainable way to accomplish bigger goals. Do you want to revise the follow-up prompt based on this, or should I send it as is?" | followup_v2 (repo/Mac/console access, rules, sol7_gemv dir, frozen predictions, Next-button turns) sent as file card | ANSWERED (revised) |
 | 13:1x 10-20 | "Please tell the agent coordinator about this, so it knows the best ways to use manual dispatches to ChatGPT “high” / Sol free tier" | herdr prompt to z-agent-lead 13:2x (owner words verbatim + my Sol findings) | SENT |
 | 13:1x 10-20 | "I think you can also read our agentic skills if we tell them where they are." | followup_v2 "Read first" lists skill paths | DONE |
+| 13:2x 10-20 | "OK, that's running. Ideally you'd be able to discover its outputs automatically, without checking too frequently (just when you're doing something else, it's fine to be slow in picking it up)" (= Sol follow-up v2 running) | HANDOFF #24 rule: at every restart and after each own commit run `git log --oneline -5 origin/main -- benchmarks/n64/sol7_gemv docs/research_notes/manual_sol_20261020` (after `git fetch -q`); no monitor | STANDING |
+
+## HANDOFF #24 (13:3x PDT 2026-10-20, self-clear at ~215k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal MET (W7 P5 correct: B v3 24/24 strict PASS, -22.81 ms/token; results note + ledger f4b5604; fix 1537efd). Goal file
+goals/t64-codesign.txt is stale: do not re-set it; set a new goal only for a new bounded result. STANDING: console use free
+(owner 11:28), ask only for a physical reset or paid inference. Console lane RELEASED 13:3x to peer "Neural Dream Sculpture"
+(owner's Sol visualizer via Desktop Commander, not a herdr pane; ~5 min under sc64_session; it hands back). NEXT:
+ (A) Sol discovery (owner 13:2x): `git fetch -q && git log --oneline -5 origin/main -- benchmarks/n64/sol7_gemv
+     docs/research_notes/manual_sol_20261020` at restart and after own commits; Sol (follow-up v2, 1f63af5) commits its
+     predictions BEFORE console runs (check the sha order) and writes manual_sol_20261020/sol7_results.md.
+ (B) SOL6 A/B: review receipt 102cab2 `2026-10-20_sol6_gemv_eval_receipt_v1.md` (guard finding: does the "startup
+     absolute-sum bound" exist? Sol's cancellation case; DMA single-row claim; diff), then run its console commands
+     (alternate SOL5/SOL6 >= 5 each) after Neural Dream hands back; score Sol's pre-registered MMAC/s (512x512 122.5
+     [114,135]; 1024x512 123.0 [114,135]; 512x1024 122.0 [112,134]; 8192x128 121.5 [113,134]); tell owner; model_fit
+     summary to z-agent Lead (sent 13:2x the first findings, no reply needed).
+ (C) Vocab cost (T64 Lead d49023d, mine): 8K vs 12K vs 16K on N64: LM head ms (head_b rows 8192 -> 12288/16384 x 128),
+     cart bytes, tok/s vs bytes/s (bytes/token +6.2%/+10.1%); SIM + the measured head MMAC/s.
+ (D) W6: anonymize raw/glm_flash.json -> answers/ (glm-lead 12:4x); GLM Full ETA ~2:30-4:00 PM.
+ (E) Backlog: runner stops waiting at STATUS failed + SAVE RUN (now waits 780 s); extract_hardware_telemetry --allow-partial
+     rejects W7 META; sc64_lock _signal_handler reentrant print on a 2nd signal; P4 R-with-Cm 96.7 -> 99.1% (v1 -> v2/v3)
+     unexplained; SIM v2.4 (CPU GEMV under RSP 2.2 MMAC/s, P2/P6 terms, P5 -22.8 at g2l1); hang-note audit fixes;
+     VI-off decode probe; sweep vetting probes; W4 after W5E.
 
 ## HANDOFF #23 (11:5x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, registered): W7 with a correct P5 (ROM B v2 x3 strict PASS, P5 bit-exact; v2 verdict +
@@ -735,3 +757,6 @@ Facts for picks (kept):
   First read: Sol did not attempt a 2x restructure; it delivered a contiguous-scale-slab A/B (+1.5% predicted, honest ranges incl.
   0), an analytic ~204-209 cycles/tile inner loop vs ~265 implied by 120.7 MMAC/s (=> ~60 cycles/tile DMA/control overhead,
   a lead worth a console probe), and a VADD cancellation claim against our "startup absolute-sum guard" (guard not found yet).
+- 13:28 B v3 24/24 strict PASS (no failures, no reset). Aggregates: v1 x7, v2 x6 (summary_b_v2_6.json), v3 x24
+  (summary_b_v3.json, zhash ac204de1...). Results note ROM B v3 section + ledger row f4b5604 -> GOAL MET. SOL6 worker f4ae
+  done (102cab2, not yet reviewed). Console lane released to Neural Dream (~5 min). Context ~215k -> handoff #24, self-clear.
