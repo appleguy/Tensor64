@@ -91,6 +91,23 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   teacher-on-8K transfer (owner 22:3x; plan 965e735 Qwen3.5-0.8B/2B-Base): Stage 2 baseline BPBs ~2 GPU-h, Stage 3 ~30 GPU-h 4090
   gated on Stage 2 -> needs a lane plan when its gate passes (likely one 4090 for ~1.3 days).
 
+- OWNER 00:05 10-20 (verbatim, mid-turn): "Would it help our training effort in any appreciable way if I added my two 8GB 3070 and an 8GB
+  2080 to a machine? What about AMD cards? I have multiple Vega units, an RX 5700XT, multiple RX 580, etc. Alternatively, is there a cloud
+  GPU offering that could be compelling for the type of performance we need?" -> answered in chat (3070s modest + class-limited, 2080 and AMD
+  no, cloud not compelling for the experiment loop; matches 10-18 Q10 "not yet, run > ~2 days"). Selector (verbatim): "Scope a cloud trial
+  plan, I'm asking without the hardware install being the issue. I have plenty of PSUs and PCIe switches if there is benefit." -> PLAN
+  2026-10-20_cloud_gpu_trial_plan_v1.md (NO spend; section 6 = local 8 GB card benefit, owner did not select the install check); Luna
+  provider survey zd 20261020-000816-29b2 (task 2026-10-20_luna_task_cloud_provider_survey_v1.md, no signup/spend) -> RUNNING; then
+  paid trial needs a selector with the cap (plan section 7) -> PENDING. If the owner later wants the 3070s: ask WRX80 Lead (slots/PSU),
+  add an 8 GB small-lane class (micro-batch 32 x accum 16) to the queue.
+- OWNER (agy transcript sweep, ~10-1x, verbatim, relayed by z-agent Lead 10-20): "Continue training all the candidates. Optimize the
+  kernels for the MoR training. Is there any objective comparison for how acceptable these loss or perplexity numbers are?" ->
+  comparison ANSWERED (z-agent Lead); kernel optimization NOT DONE (no commit; trainer is eager PyTorch, only fused AdamW) -> STILL
+  WANTED: next step = Luna profiling task on a free GPU (torch profiler on the 112M looped step; try torch.compile/CUDA graphs; gate =
+  100-step loss within noise); plan section 8. Candidate training continues (queue).
+- OWNER 10-20 (relayed by z-agent Lead, verbatim): "Route research back towards Luna with appropriately set goals to motivate it." ->
+  research tasks go via `zd send --auto research-survey` with a goal + depth bar (done for the cloud survey) -> STANDING.
+
 GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
 high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
 
@@ -120,6 +137,12 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
 - W5: X0-X3 done, X4 (lane 1) + X5 (lane 0) running, then X6 50M/200M, then wave33 L255s2027. Both 4090s busy.
 - WRX80 Lead 23:46: T: -> F:\Tensor64\t64q1 pass 1 DONE (13,663/13,664 files, 230.7 GB; only worker.lock skipped). At the chain boundary
   tell it; it runs the final delta robocopy + zhash verify; I flip ROOT (queue script + direct launchers); T: deleted only after my OK.
+- DONE 00:00: second NVM copy of adopted checkpoints (L255, L256, L231, L97n, DPO s50 final.pt + receipts) at
+  /Volumes/NVM/Tensor64-Private/working/t64q1/adopted_ckpts_20261019, all 5 zhash-verified vs receipt SHA. Add L97p/DPO-L97p when graded.
+- W5 fixed-val PASS 1 (X0-X3 both budgets, X4/X5 50M; raw T:\z-scratch\t64q1\rescore\fixed_val1996_n1024_W5P_pass1.json, copy in
+  tmp/t64-lead/w5/): general NLL 50M/200M: X0 s1996 4.1319/3.4332, X0 s1997 4.1230/3.4318 (seed floor .0089/.0014), X1 4.0774/3.4124, X2
+  4.1053/3.3972, X3 moe8 6.5181/5.0949, X4 moe32 50M 6.3443, X5 50M 4.2267. MoE arms ~1.6 NLL worse than dense: suspected recipe/impl
+  fault (router entropy ~.98, train loss flat ~6 until WSD decay); told t64-codesign 00:12. PASS 2 after X4/X5 200M + X6 (~00:30+).
 - Luna tokenizer build zd 20261019-222545-821d still working (pane wB:p5); background wait running (log /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/zd-wait-tokcmp.log).
 
 ## HANDOFF 2026-10-19 23:55 PDT (O-046 self-clear at ~210k; READ OWNER ASKS first; Lead on Opus high)
