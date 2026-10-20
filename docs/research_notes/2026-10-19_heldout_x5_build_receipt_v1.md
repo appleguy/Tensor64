@@ -95,3 +95,29 @@ python3 scripts/run_heldout_x5_pingpong_v2_physical.py --build /Volumes/NVM/Tens
 ```
 
 The runner uses `sc64_session`, treats `GuestCrash` as fatal, keeps `sc64deployer` stdin piped, caps the session at 1200 seconds, and runs the strict v2 verifier after capture. HIL must report per-case decoded-token milliseconds, the SOL5 stage/account rows, PI bytes/token and effective issue-to-fence MB/s, PI wait, SD reads/token, and measured RDRAM high-water. No physical timing or measured RDRAM high-water is claimed here.
+
+## v2.1 (USB progress, reps per session)
+
+Why: v2 (ROM `6e31230b`) hit the 1120 s guest budget with no DONE and no CRASH/ERROR; SRAM telemetry is written only at the end, so slow and hung looked identical. Sources committed in `810e4c6` (built from that tree; build tool did not require a clean tree). Build 21, 1 rep, host-only: no console, cart, USB, serial or SD access.
+
+What changed (and nothing else):
+- `main.c`: `debugf` USB lines (not SRAM telemetry): `X5P,case=,rep=,phase=start|end,ticks=` at each case start/end (in `main`, around `run_case`), and `X5P,case=,rep=,pass=,ticks=,pi_wait_ticks=,pi_bytes=` after every 16th prefill pass (16..112 of 127) and after the decode token. All are emitted between `e_step` calls and outside `t0`..`t1` (the decode-token one is after `t1` and the E2E_TOK/stage logs). `pi_wait_ticks`/`pi_bytes` are the existing cumulative per-case counters.
+- Repetition count is `T64_X5_REPS` (default 3 in `main.c`), set by the builder (`--reps N`, 1..9) via a `#define` in the generated `heldout_x5_expected.h` (so it is bound into the ROM fingerprint); the loop, the expected-value rep bound and `sol5_video_progress` (display only) use it. Manifest `repetitions_per_case` = N.
+- Verifier: expects `3 x repetitions_per_case` token/stage/account/I/O rows from the manifest, and the token rows in rep-major interleaved order (`ctrl, x5, x5_sd8` per rep). Runner: echoes guest lines as before, now raises on a guest line starting `ERROR,` (or `STATUS,...failed`) and `GuestCrash` on any line containing `CRASH`; `sc64_session`, stdin=PIPE, session limit <= 1200 s unchanged; receipt records `repetitions_per_case`.
+- Unchanged: plan, weights, seeds, schedule, oracle values (same token/CRC), stage accounting, layer-boundary telemetry, SD reads, PI timing. The frozen prediction (6eb8f78) applies to per-token decode as before. Only added work is USB `debugf` between steps (it does add wall time to prefill/case boundaries but sits outside the timed decode window and the SD/PI/stage counters of the decode token).
+
+Build 21 (`--reps 1`): `/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build21_reps1_20261019`
+
+| Item | Value |
+|---|---|
+| Build ID | `t64rom1:x5d5b7638b01dc46484b77` |
+| ROM SHA-256 | `284059dfc89c8aeb5efaccf93e5b5072e70bfa1a2dd24a2525fd674df13f57fc` |
+| ELF SHA-256 | `bf3c2cad3c03cbf05b4de99e1060bbbcf2c98bcc503d6fc3449111e955825426` |
+| repetitions_per_case | 1 (3 cases total) |
+| Host tests | `python3 -m unittest experiments.t64_quality.test_heldout_x5_pingpong_v2`: 16 passed (adds 1-rep verifier run, reps-mismatch rejection, X5P/reps source checks) |
+
+Exact owner-run HIL command (not run in this task):
+
+```sh
+python3 scripts/run_heldout_x5_pingpong_v2_physical.py --build /Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build21_reps1_20261019 --output /Volumes/NVM/Tensor64-Private/working/heldout_x5_pingpong_v2/captures/20261019_run2_reps1 --wait-lock 300 --session-limit 1200
+```
