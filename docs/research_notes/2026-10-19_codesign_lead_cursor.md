@@ -541,3 +541,4 @@ Facts for picks (kept):
   held-out; Pareto picks); spot-checked U08 / ROM 2 v5 / RDRAM contention lines. Found SOL5 RSP elementwise results (RSP slower
   in serial). W6 frozen e263923 (prompt sha b504dcaa, Lead prior bed8e6bd). Context ~201k -> handoff #19, self-clear.
 
+- 07:39 /goal (EBUS) registered in this pane after the turn; pending relaunch pid 32317 (its prompt says "no /goal": stale, computed before the set) -> herdr-goal pause self so the relaunch can run. FRESH SESSION: re-set the goal from goals/t64-codesign.txt (text unchanged), then HANDOFF #19 (A) at ~9:00 AM, then (B).
