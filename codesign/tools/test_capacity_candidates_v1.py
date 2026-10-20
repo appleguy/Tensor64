@@ -11,6 +11,11 @@ from codesign.tools.capacity_candidates_v1 import (
     q4_bytes,
     q8_bytes,
     _stream_counts,
+    _core_stream_schedule,
+    _moe_prefetch_schedule,
+    PWD5_B_PER_MS,
+    stage_counts,
+    _config,
 )
 
 
@@ -167,10 +172,16 @@ def test_moe_uses_fitted_stream_cost_and_route_specific_rdram_banks():
     candidates = generate_candidates()
     prev = evaluate_candidate(_candidate(candidates, "C_moe_e4_f512_s512_prev_token_engram_6x_sd"), calibration, stream_fit)
     at_layer = evaluate_candidate(_candidate(candidates, "C_moe_e4_f512_s512_at_layer_engram_6x_sd"), calibration, stream_fit)
+    frozen = evaluate_candidate(_candidate(candidates, "C_moe_e4_f512_s512_prev_token_engram_6x_sd"),
+                                calibration, stream_fit, sim_version="v2.2")
     assert prev["expert_stream_model"]["n_calls"] == 3 * 4
     assert prev["expert_stream_model"]["params"] == 3 * 4 * 3 * 512 * 512
-    assert prev["compute"]["stage_ms_per_token"]["expert_stream_cpu"]["evidence_label"].startswith("SIM-EXTRAP")
-    assert prev["memory"]["expert_rdram_bank_bytes"] == 2 * at_layer["memory"]["expert_rdram_bank_bytes"]
+    assert "expert_stream_cpu" not in prev["compute"]["stage_ms_per_token"]   # v2.3: SOL5 count model, no stream-fit CPU term
+    assert prev["compute"]["stage_ms_per_token"]["expert_ffn_other"]["evidence_label"].startswith("SIM-EXTRAP")
+    assert frozen["compute"]["stage_ms_per_token"]["expert_stream_cpu"]["evidence_label"].startswith("SIM-EXTRAP")
+    # v2.3: prev-token prefetch refills the per-layer slot in place (no second live bank); v2.2 doubled it
+    assert prev["memory"]["expert_rdram_bank_bytes"] == at_layer["memory"]["expert_rdram_bank_bytes"]
+    assert frozen["memory"]["expert_rdram_bank_bytes"] == 2 * at_layer["memory"]["expert_rdram_bank_bytes"]
     assert prev["compute"]["pi_bytes_per_token"] == at_layer["compute"]["pi_bytes_per_token"]
     assert abs(prev["expert_stream_model"]["sd_pi_occupancy_ms"] - 6.93) < 1e-9
 
@@ -190,3 +201,46 @@ def test_stream_generalization_and_negative_setup_are_clamped_for_predictions():
     assert stream_fit["per_transfer_setup_ms_fit"] < 0
     assert row["stream_model"]["setup_ms_used_for_prediction"] == 0
     assert row["stream_model"]["fitted_setup_ms_clamped"] is True
+
+
+def test_core_stream_group_depth1_reproduces_b24_exposed_wait():
+    layer_bytes, layer_pass = 1_131_008, 34.1
+    xfer = layer_bytes / PWD5_B_PER_MS
+    sched = _core_stream_schedule(3, [2, 2], layer_bytes, layer_pass, 35.0)
+    expected = 2 * (xfer + 2 * (xfer - layer_pass))
+    assert abs(sched["exposed_wait_ms"] - expected) / expected < 0.03
+    assert abs(expected - 2 * (76.6 + 2 * 41.7)) / expected < 0.03   # matches the measured boundaries
+
+
+def test_core_stream_ring_never_overlaps_dma_or_overwrites_a_live_slot():
+    for spare in (0, 1, 2):
+        sched = _core_stream_schedule(2, [2, 2, 2], 1_131_008, 34.1, 35.0, policy="ring", spare_slots=spare)
+        # one DMA in flight: no negative idle gaps and busy time cannot exceed the token window
+        assert all(g >= -1e-9 for g in sched["pi_idle_gaps_ms"])
+        assert sched["pi_busy_ms"] <= sched["token_ms"] + sched["transfer_ms"]
+        assert sched["slots"] == 2 + spare
+    # slot hazard: with slots == layers_per_group a load cannot start before the previous occupant's last pass
+    tight = _core_stream_schedule(2, [2, 2, 2], 1_131_008, 34.1, 35.0, policy="ring", spare_slots=0)
+    roomy = _core_stream_schedule(2, [2, 2, 2], 1_131_008, 34.1, 35.0, policy="ring", spare_slots=1)
+    assert roomy["exposed_wait_ms"] <= tight["exposed_wait_ms"] + 1e-9
+
+
+def test_moe_branches_reduce_to_dense_counts_when_top_k_is_zero():
+    cfg = _config(shared_ffn_hidden=512, use_moe=True, num_experts=8, expert_ffn_hidden=512, top_k=0)
+    dense = stage_counts(cfg)
+    same = stage_counts(cfg, ffn_branches=[512] + [512] * int(cfg["top_k"]))
+    assert dense == same
+    plus_one = stage_counts(cfg, ffn_branches=[512, 512])
+    passes = dense["passes"]
+    assert plus_one["mac"] - dense["mac"] == passes * 3 * 512 * 512
+    assert plus_one["act_swiglu_elems"] - dense["act_swiglu_elems"] == passes * 512
+    assert plus_one["act_resid_elems"] - dense["act_resid_elems"] == passes * 512
+
+
+def test_moe_prefetch_event_model_cold_first_token_and_serial_top2():
+    # one fetch per layer, T = 28.3 ms hidden behind head+layers: only token 0 waits (cold fence at token start)
+    one = _moe_prefetch_schedule(3, 4, 28.3, 1, 34.1, 35.0, 0.95, gen_tokens=3)
+    assert abs(one["exposed_wait_ms_per_token"] - 28.3 / 3) < 0.1
+    # two fetches per layer issue back to back: the second fences the first (exposed ~ one fetch per layer)
+    two = _moe_prefetch_schedule(3, 4, 14.15, 2, 34.1, 35.0, 0.95, gen_tokens=3)
+    assert two["exposed_wait_ms_per_token"] > one["exposed_wait_ms_per_token"] + 20

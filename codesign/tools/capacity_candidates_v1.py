@@ -225,7 +225,11 @@ def calibrate_sol5(strict_path: Path, resume_path: Path, old_cal_path: Path, str
     }
 
 
-def stage_counts(cfg: dict[str, Any], vocab: int = VOCAB) -> dict[str, Any]:
+def stage_counts(cfg: dict[str, Any], vocab: int = VOCAB,
+                 ffn_branches: list[int] | None = None) -> dict[str, Any]:
+    """Per-token stage counts. ffn_branches lists the FFN hidden widths run each pass
+    (default: the shared FFN only); each branch adds [(f,d),(f,d),(d,f)] and f SwiGLU
+    elements, and every branch after the first adds one residual add of d elements."""
     d = int(cfg["d_model"])
     nh = int(cfg["n_heads"])
     nkv = int(cfg["n_kv_heads"])
@@ -244,7 +248,8 @@ def stage_counts(cfg: dict[str, Any], vocab: int = VOCAB) -> dict[str, Any]:
         loop_sum = sum(map(int, group_loops))
     passes = layers * loop_sum
     f = int(cfg["shared_ffn_hidden"])
-    per_pass_mats = [(d, d)] * 2 + [(f, d)] * 2 + [(d, f)]
+    branches = [f] if ffn_branches is None else [int(b) for b in ffn_branches]
+    per_pass_mats = [(d, d)] * 2 + [m for b in branches for m in ([(b, d)] * 2 + [(d, b)])]
     group_count = groups
     kv_layers = layers * group_count
     kv_mats = [(nkv * hd, d)] * (2 * kv_layers)
@@ -257,15 +262,17 @@ def stage_counts(cfg: dict[str, Any], vocab: int = VOCAB) -> dict[str, Any]:
         "mac": sum(r * c for r, c in mats), "rows": sum(r for r, _ in mats),
         "quant_elems": sum(c for _, c in mats),
         "norm_blocks": 2 * passes, "rope_heads": nh * passes + 2 * nkv * kv_layers,
-        "act_swiglu_elems": f * passes, "act_resid_elems": d * passes,
+        "act_swiglu_elems": sum(branches) * passes,
+        "act_resid_elems": d * passes * len(branches),
         "head": {"mac": headmac, "rows": sum(r for r, _ in head_mats),
                  "quant_elems": d if rank is None else d + int(rank)},
         "kv_units": kv_layers * nkv * hd,
     }
 
 
-def predict_stages(co: dict[str, float], cfg: dict[str, Any], context: int = CTX) -> dict[str, Any]:
-    c = stage_counts(cfg)
+def predict_stages(co: dict[str, float], cfg: dict[str, Any], context: int = CTX,
+                   ffn_branches: list[int] | None = None) -> dict[str, Any]:
+    c = stage_counts(cfg, ffn_branches=ffn_branches)
     h = c["head"]
     d, nh, nkv = int(cfg["d_model"]), int(cfg["n_heads"]), int(cfg["n_kv_heads"])
     hd = d // nh
@@ -834,8 +841,262 @@ def _expert_stream_cost(candidate: dict[str, Any], stream_fit: dict[str, Any], b
             "source": "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json"}
 
 
+# ---------------------------------------------------------------------------
+# SIM v2.3 terms (2026-10-19). Fitted by codesign/tools/fit_sim_v23_terms.py from the held-out captures
+# listed in codesign/results/sim-v23-fit/terms.json; the held-out X5 b24 and MoE v2.3 sessions are now
+# IN-SAMPLE. Every constant here is SIM-FIT from MEASURED-PHYS unless marked ANALYTIC.
+# ---------------------------------------------------------------------------
+SIM_VERSION = "v2.3"
+SIM_V23_FIT_SOURCE = "SIM-FIT from MEASURED-PHYS codesign/results/sim-v23-fit/terms.json"
+MAINT_MS_PER_BYTE_X5_HITOPS = 1.1592396634978113e-05   # CPU outside stages / streamed byte (b24 decoded token)
+STREAM_STAGE_SLOWDOWN_MS_PER_BYTE = 7.646465218047346e-07   # stage_sum(x5) - stage_sum(ctrl) per streamed byte
+MAINT_MS_PER_BYTE_MOE_HITOPS = 3.437392202251269e-06   # MoE unattributed minus pi_wait/router/sd per fetched byte
+CPU_HZ = 93_750_000.0
+DCACHE_LINE_B = 16
+CPU_READ_RANGE_CYCLES_PER_LINE = 4   # ANALYTIC-FROZEN-PREDICTION (hit-invalidate cost per line)
+LAYOUT_GUARD = "required: scripts/check_icache_alias.py attention:lrintf must pass"
+LAYOUT_RISK_HI_MS = 67.0   # code-layout (I-cache alias) blind spot measured 2026-10-19
+CACHE_MAINTENANCE_MODES = ("hitops_x5path", "hitops_moepath", "cpu_read_ranges")
+
+
+def maintenance_ms(mode: str, bytes_moved: float, transfers: int, read_range_bytes: int = 0,
+                   path: str = "x5") -> tuple[float, dict[str, Any]]:
+    """CPU cache-maintenance time per token for streamed bytes. Never overlapped with DMA."""
+    if mode == "cpu_read_ranges":
+        lines = math.ceil(read_range_bytes / DCACHE_LINE_B) * transfers
+        ms = lines * CPU_READ_RANGE_CYCLES_PER_LINE / CPU_HZ * 1000.0
+        hi_coeff = MAINT_MS_PER_BYTE_X5_HITOPS if path == "x5" else MAINT_MS_PER_BYTE_MOE_HITOPS
+        return ms, {"label": "ANALYTIC-FROZEN-PREDICTION", "lines": lines,
+                    "hi_side_ms": hi_coeff * bytes_moved,
+                    "hi_side_note": "if the fitted CPU time is map_stream_layer rather than cache ops"}
+    if mode == "hitops_moepath":
+        return MAINT_MS_PER_BYTE_MOE_HITOPS * bytes_moved, {"label": SIM_V23_FIT_SOURCE, "hi_side_ms": 0.0}
+    if mode == "hitops_x5path":
+        return MAINT_MS_PER_BYTE_X5_HITOPS * bytes_moved, {"label": SIM_V23_FIT_SOURCE, "hi_side_ms": 0.0}
+    raise ValueError(f"cache_maintenance must be one of {CACHE_MAINTENANCE_MODES}")
+
+
+def _core_stream_schedule(layers_per_group: int, loops_per_group: list[int], layer_bytes: float,
+                          layer_pass_ms: float, head_ms: float, policy: str = "group_depth1",
+                          spare_slots: int = 0, tokens: int = 3, rate_b_per_ms: float = PWD5_B_PER_MS,
+                          pre_issue_cpu_ms: float = 0.0, post_fence_cpu_ms: float = 0.0) -> dict[str, Any]:
+    """Discrete-event schedule of streamed core layers: one PI DMA in flight, one serial compute timeline.
+
+    Layer-passes run in execution order (for g: for r in loops_per_group[g]: for l in layers_per_group).
+    group_depth1 (the b24 ROM, heldout_x5_pingpong_v2/main.c:258-335): slots = layers_per_group; issue layer 0 at group
+    start, fence a layer at its pass-0 start then issue the next layer of the group; nothing crosses groups/tokens.
+    ring: slots = layers_per_group + spare_slots; loads in first-use order across groups and tokens; load k uses slot
+    k mod slots, which frees when its previous occupant finishes its last pass; the next load is issued at a poll point
+    (each layer-pass start, right after a fence, token end) if PI is idle and the slot is free.
+    pre_issue_cpu_ms (before DMA issue) and post_fence_cpu_ms (after fence) are serial CPU, outside the DMA window.
+    Returns the last simulated token (tokens-1)."""
+    if policy not in ("group_depth1", "ring"):
+        raise ValueError("core_stream_policy must be group_depth1 or ring")
+    xfer = layer_bytes / rate_b_per_ms
+    L = layers_per_group
+    passes = []   # (group, loop, layer, load_id or None)
+    load_id = 0
+    for g, loops in enumerate(loops_per_group):
+        first = load_id
+        for r in range(loops):
+            for l in range(L):
+                passes.append((g, r, l, first + l if r == 0 else None))
+        load_id += L
+    loads_per_token = load_id
+    slots = L + (spare_slots if policy == "ring" else 0)
+    t = 0.0
+    pi_free = 0.0
+    dma: dict[int, tuple[float, float]] = {}   # global load id -> (start, done)
+    finish_time: dict[int, float] = {}         # global load id -> time its last pass finished
+    next_unissued = 0
+    total_loads = tokens * loads_per_token
+    token_stats = []
+
+    def issue(k: int) -> None:
+        nonlocal t, pi_free
+        t += pre_issue_cpu_ms
+        start = max(t, pi_free)
+        dma[k] = (start, start + xfer)
+        pi_free = start + xfer
+
+    def slot_free(k: int) -> bool:
+        prev = k - slots
+        return prev < 0 or prev in finish_time
+
+    def poll() -> None:
+        nonlocal next_unissued
+        if policy != "ring":
+            return
+        if next_unissued < total_loads and pi_free <= t and slot_free(next_unissued):
+            issue(next_unissued)
+            next_unissued += 1
+
+    for tok in range(tokens):
+        t_tok0 = t
+        wait_sum = 0.0
+        base = tok * loads_per_token
+        for i, (g, r, l, lid) in enumerate(passes):
+            if policy == "group_depth1":
+                if lid is not None and l == 0:
+                    issue(base + lid); next_unissued = base + lid + 1
+            else:
+                poll()
+            if lid is not None:
+                k = base + lid
+                if k not in dma:
+                    # not yet issued (ring blocked): issue now, blocking
+                    issue(k); next_unissued = max(next_unissued, k + 1)
+                done = dma[k][1]
+                wait = max(0.0, done - t)
+                t += wait; wait_sum += wait
+                t += post_fence_cpu_ms
+                if policy == "group_depth1":
+                    if l + 1 < L:
+                        issue(base + lid + 1); next_unissued = base + lid + 2
+                else:
+                    poll()
+            t += layer_pass_ms
+            if r == loops_per_group[g] - 1:
+                finish_time[base + g * L + l] = t
+        poll()
+        t += head_ms
+        token_stats.append({"token_ms": t - t_tok0, "exposed_wait_ms": wait_sum})
+    ev = sorted(v for k, v in dma.items() if k >= (tokens - 1) * loads_per_token)
+    busy = sum(b - a for a, b in ev)
+    gaps = [max(0.0, ev[i + 1][0] - ev[i][1]) for i in range(len(ev) - 1)]
+    last = token_stats[-1]
+    n_loads = loads_per_token
+    pre_total = pre_issue_cpu_ms * n_loads
+    post_total = post_fence_cpu_ms * n_loads
+    return {"policy": policy, "slots": slots, "transfer_ms": xfer, "loads_per_token": n_loads,
+            "token_ms": last["token_ms"], "exposed_wait_ms": last["exposed_wait_ms"],
+            "pi_busy_ms": busy, "pi_idle_gap_ms": sum(gaps), "pi_idle_gaps_ms": gaps,
+            "cpu_maintenance_ms": pre_total + post_total,
+            "tokens_simulated": tokens, "label": "SIM (discrete-event; PWD5 rate MEASURED-PHYS 14.76 MB/s)"}
+
+
+def _moe_prefetch_schedule(layers: int, loops: int, fetch_ms: float, fetches_per_layer: int,
+                           layer_pass_ms: float, head_ms: float, router_ms_per_layer: float,
+                           gen_tokens: int = 3, gap_ms: float = 0.0, maint_per_fetch_ms: float = 0.0) -> dict[str, Any]:
+    """v2.3 MoE fence semantics (heldout_c_moe_v1/moe_contract.c + main.c): after layer l's last loop the router
+    picks, then each of its fetches is issued (issuing fences the one DMA in flight); a layer whose DMA is
+    pending is fenced at its loop 0; the pending DMA is fenced at the token-start boundary; the last generated
+    token issues nothing; token 0's fetches were issued in the last (untimed) prefill step.
+    Returns mean ms/token of exposed wait over gen_tokens (all fences, time-accurate)."""
+    waits = 0.0
+    # state at the end of the last prefill step: the last layer's fetch was issued at t=0 and is still in flight
+    pending: tuple[int, float] | None = (layers - 1, fetch_ms)   # (layer, done)
+    t = gap_ms
+    per_token = []
+    for j in range(gen_tokens):
+        w0 = waits
+        if pending is not None:
+            w = max(0.0, pending[1] - t); t += w; waits += w; pending = None
+        issue_now = j + 1 < gen_tokens
+        for r in range(loops):
+            for l in range(layers):
+                if r == 0 and pending is not None and pending[0] == l:
+                    w = max(0.0, pending[1] - t); t += w; waits += w; pending = None
+                t += layer_pass_ms
+                if r == loops - 1 and issue_now:
+                    t += router_ms_per_layer
+                    for _ in range(fetches_per_layer):
+                        if pending is not None:
+                            w = max(0.0, pending[1] - t); t += w; waits += w; pending = None
+                        t += maint_per_fetch_ms
+                        pending = (l, t + fetch_ms)
+        if not issue_now and pending is not None:
+            pending = None
+        t += head_ms
+        per_token.append(waits - w0)
+        t += gap_ms
+    return {"exposed_wait_ms_per_token": waits / gen_tokens, "per_token_wait_ms": per_token,
+            "fetch_ms": fetch_ms, "fetches_per_layer": fetches_per_layer,
+            "label": "SIM (discrete-event; PWD5 rate MEASURED-PHYS 14.76 MB/s)"}
+
+
+
+_NON_LAYER_KEYS = {"head", "argmax", "pi_wait", "core_pi_wait", "sd_random_read", "engram",
+                   "router_cpu_gemv", "router_topk_cpu", "embedding_projection"}
+
+
+def _layer_compute_ms(stage: dict[str, float]) -> float:
+    return sum(v for k, v in stage.items() if k not in _NON_LAYER_KEYS)
+
+
+def _core_v23_terms(candidate: dict[str, Any], stage: dict[str, float], geom: dict[str, Any],
+                    core_pi_bytes: int) -> dict[str, Any]:
+    """Streamed-core group terms: discrete-event exposed wait + CPU cache maintenance + stage slowdown."""
+    ext, cfg = candidate.get("extensions", {}), candidate["config"]
+    layers, groups = geom["layers"], geom["groups"]
+    transfers = groups * layers
+    total_bytes = float(ext.get("runtime_pi_bytes_per_token") or core_pi_bytes)
+    layer_bytes = float(ext.get("core_layer_bytes") or total_bytes / transfers)
+    total_bytes = layer_bytes * transfers
+    mode = ext.get("cache_maintenance", "hitops_x5path")
+    maint_ms, minfo = maintenance_ms(mode, total_bytes, transfers,
+                                     int(ext.get("cpu_read_range_bytes", 8192)), path="x5")
+    per_transfer = maint_ms / transfers
+    pre, post = (0.0, per_transfer) if mode == "cpu_read_ranges" else (per_transfer / 2, per_transfer / 2)
+    slowdown = STREAM_STAGE_SLOWDOWN_MS_PER_BYTE * total_bytes
+    st = dict(stage); st["core_stream_stage_slowdown"] = slowdown
+    passes = layers * geom["total_loops"]
+    sched = _core_stream_schedule(layers, _group_loops(cfg), layer_bytes, _layer_compute_ms(st) / passes,
+                                  stage.get("head", 0.0) + stage.get("argmax", 0.0),
+                                  ext.get("core_stream_policy", "group_depth1"), int(ext.get("core_spare_slots", 0)),
+                                  pre_issue_cpu_ms=pre, post_fence_cpu_ms=post)
+    return {"stage": {"core_pi_wait": sched["exposed_wait_ms"], "core_cache_maint": maint_ms,
+                      "core_stream_stage_slowdown": slowdown},
+            "info": {"schedule": sched, "cache_maintenance": mode, "maintenance": minfo,
+                     "layer_bytes": layer_bytes, "layer_pass_ms": _layer_compute_ms(st) / passes}}
+
+
+def _moe_v23_terms(candidate: dict[str, Any], calibration: dict[str, Any], stage: dict[str, float],
+                   cost: dict[str, Any], geom: dict[str, Any], context: int, router_ms: float) -> dict[str, Any]:
+    """Slot-resident expert compute (SOL5 count model, no stream-fit coefficients) + v2.3 fence event model."""
+    cfg, ext = candidate["config"], candidate.get("extensions", {})
+    co = calibration["coefficients"]
+    formats = candidate.get("weight_formats", {})
+    d, layers, loops = geom["d"], geom["layers"], geom["total_loops"]
+    f_s, f_e, topk = int(cfg["shared_ffn_hidden"]), int(cfg["expert_ffn_hidden"]), int(cfg["top_k"])
+    dense = predict_stages(co, cfg, context)["stage_ms"]
+    with_experts = predict_stages(co, cfg, context, [f_s] + [f_e] * topk)["stage_ms"]
+    delta = {k: with_experts[k] - dense[k] for k in dense}
+    efmt = formats.get("experts", "INT4")
+    out = {"expert_gemv": delta["gemv"] * _int4_kernel_rate("INT4") / _int4_kernel_rate(efmt),
+           "expert_ffn_other": sum(v for k, v in delta.items() if k != "gemv")}
+    held = bool(ext.get("expert_held_across_loops", True))
+    source = ext.get("moe_source_semantics", cfg.get("moe_route_source", "current"))
+    fetch_bytes = math.ceil(3 * d * f_e * bytes_per_param(efmt))
+    fetches_per_layer = topk if held else loops * topk
+    fetches = layers * fetches_per_layer
+    mode = ext.get("cache_maintenance", "hitops_moepath")
+    maint_ms, minfo = maintenance_ms(mode, fetch_bytes * fetches, fetches,
+                                     int(ext.get("cpu_read_range_bytes", 0)), path="moe")
+    out["expert_cache_maint"] = maint_ms
+    info: dict[str, Any] = {"fetch_bytes": fetch_bytes, "fetches_per_token": fetches, "cache_maintenance": mode,
+                            "maintenance": minfo, "source": source, "held": held}
+    if held and source == "prev_token":
+        comp = _layer_compute_ms({**stage, **out})
+        sched = _moe_prefetch_schedule(layers, loops, fetch_bytes / PWD5_B_PER_MS, fetches_per_layer,
+                                       comp / (layers * loops), stage.get("head", 0.0) + stage.get("argmax", 0.0),
+                                       router_ms / layers, int(ext.get("generated_tokens", 3)),
+                                       maint_per_fetch_ms=maint_ms / max(1, fetches))
+        out["pi_wait"] = stage.get("pi_wait", 0.0) + sched["exposed_wait_ms_per_token"]
+        info["schedule"] = sched
+    else:
+        out["pi_wait"] = stage.get("pi_wait", 0.0) + cost["residual_wait_ms"]
+        info["schedule"] = "legacy window formula (not prev_token / not held): no v2.3 fence semantics for this variant"
+    return {"stage": out, "info": info}
+
+
 def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], stream_fit: dict[str, Any],
-                       context: int = CTX, kernel_override: dict[str, Any] | None = None) -> dict[str, Any]:
+                       context: int = CTX, kernel_override: dict[str, Any] | None = None,
+                       sim_version: str | None = None) -> dict[str, Any]:
+    sim_version = sim_version or SIM_VERSION
+    if sim_version not in ("v2.2", "v2.3"):
+        raise ValueError("sim_version must be v2.2 (frozen predictions) or v2.3")
+    v23 = sim_version == "v2.3"
     cfg = candidate["config"]
     extrap = (int(cfg["d_model"]) != D0 or int(cfg["n_physical_layers"]) != L0
               or int(cfg["loops"]) != LOOPS0 or int(cfg["shared_ffn_hidden"]) != F0
@@ -878,15 +1139,23 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
             sd_pi_occupancy_ms if sd_engram and not stream else 0.0)
         pi_bytes += expert_stream_cost["pi_bytes_per_token"]
         expert_macs = expert_stream_cost["params"]
-        stage["expert_gemv"] = expert_stream_cost["stage_ms"]["gemv"]
-        stage["expert_stream_cpu"] = (expert_stream_cost["stage_compute_ms"]
-                                       - expert_stream_cost["stage_ms"]["gemv"]
-                                       + expert_stream_cost["cpu_row_element_ms"])
-        stage["expert_resident_slowdown"] = expert_stream_cost["resident_slowdown_ms"]
-        stage["pi_wait"] = stage.get("pi_wait", 0.0) + expert_stream_cost["residual_wait_ms"]
         router_calls = geom["router_calls"]
-        stage["router_cpu_gemv"] = router_calls * geom["d"] * n_experts / (ROUTER_CPU_GEMV_MMAC_S * 1000.0)
-        stage["router_topk_cpu"] = router_calls * n_experts * topk / (ROUTER_TOPK_MOPS * 1000.0)
+        router_gemv_ms = router_calls * geom["d"] * n_experts / (ROUTER_CPU_GEMV_MMAC_S * 1000.0)
+        router_topk_ms = router_calls * n_experts * topk / (ROUTER_TOPK_MOPS * 1000.0)
+        if not v23:
+            stage["expert_gemv"] = expert_stream_cost["stage_ms"]["gemv"]
+            stage["expert_stream_cpu"] = (expert_stream_cost["stage_compute_ms"]
+                                           - expert_stream_cost["stage_ms"]["gemv"]
+                                           + expert_stream_cost["cpu_row_element_ms"])
+            stage["expert_resident_slowdown"] = expert_stream_cost["resident_slowdown_ms"]
+            stage["pi_wait"] = stage.get("pi_wait", 0.0) + expert_stream_cost["residual_wait_ms"]
+        else:
+            moe_v23 = _moe_v23_terms(candidate, calibration, stage, expert_stream_cost, geom, context,
+                                     router_gemv_ms + router_topk_ms)
+            stage.update(moe_v23["stage"])
+            expert_stream_cost["v23"] = moe_v23["info"]
+        stage["router_cpu_gemv"] = router_gemv_ms
+        stage["router_topk_cpu"] = router_topk_ms
     # Per-layer embedding row fetches use the same PWD5 bus and are assumed to prefetch at token start.
     if ext.get("per_layer_embedding_dim"):
         pi_bytes += int(ext["lookup_row_bytes_per_token"])
@@ -913,11 +1182,12 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
     geom = candidate_geometry(candidate)
     core_pi_bytes = 0
     core_pi_occupancy_ms = 0.0
+    core_v23 = None
     if not cfg.get("core_resident", True):
         core_group_params = _stream_core_group_params(cfg, geom)
         n_core_transfers = max(1, len(core_group_params))
         core_pi_bytes = math.ceil(sum(core_group_params) * bytes_per_param(formats.get("resident", "INT4")))
-        if sd_engram and not stream and not cfg.get("use_moe"):
+        if sd_engram and not stream and not cfg.get("use_moe") and not v23:
             core_pi_occupancy_ms = sd_pi_occupancy_ms
         setup_ms = max(0.0, float(stream_fit["per_transfer_setup_ms_fit"]))
         window = max(1.0, sum(stage.values()) - stage.get("head", 0)) / n_core_transfers
@@ -925,6 +1195,10 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                        + core_pi_occupancy_ms / n_core_transfers)
         stage["core_pi_wait"] = n_core_transfers * max(0.0, transfer_ms - window) * stream_fit[
             "residual_wait_overrun_multiplier"]
+        if v23:
+            core_v23 = _core_v23_terms(candidate, stage, geom, core_pi_bytes)
+            stage.pop("core_pi_wait")
+            stage.update(core_v23["stage"])
     stream_macs = stream_cost["macs_per_token"] if stream_cost else 0
     lora_macs = geom["lora_macs_per_loop"] * geom["total_loops"]
     embedding_projection_macs = geom["per_layer_embedding_projection_params"]
@@ -938,7 +1212,7 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                                          if formats.get("streamed") == "INT2" else
                                          "SIM-EXTRAP; fitted to three MEASURED-PHYS streamed banks")
             detail["source"] = "video_stream_run3/strict.json"
-        elif key == "pi_wait" and expert_stream_cost:
+        elif key == "pi_wait" and expert_stream_cost and not v23:
             detail["evidence_label"] = "SIM-EXTRAP; fitted to three MEASURED-PHYS streamed banks"
             detail["source"] = "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json"
         elif key == "expert_gemv" and formats.get("experts") in {"INT2", "INT8", "INT4_ROW_SCALE"}:
@@ -950,9 +1224,20 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
         elif key in {"embedding_projection", "lora_gemv"}:
             detail["evidence_label"] = "LOWER BOUND (pure MAC)"
             detail["source"] = "candidate geometry and frozen INT4 rate; CPU/epilogue costs omitted"
-        elif key in {"expert_gemv", "expert_stream_cpu", "expert_resident_slowdown"}:
+        elif key in {"expert_gemv", "expert_stream_cpu", "expert_resident_slowdown"} and not v23:
             detail["evidence_label"] = "SIM-EXTRAP; fitted to three MEASURED-PHYS streamed banks"
             detail["source"] = "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json"
+        elif v23 and key in {"core_pi_wait", "core_cache_maint", "core_stream_stage_slowdown", "expert_cache_maint"}:
+            detail["evidence_label"] = ("ANALYTIC-FROZEN-PREDICTION" if key == "core_cache_maint" and ext.get("cache_maintenance") == "cpu_read_ranges"
+                                        else "SIM-FIT from MEASURED-PHYS (b24 X5 + MoE v2.3 captures; in-sample)"
+                                        if key != "core_pi_wait" else "SIM discrete-event schedule; PWD5 rate MEASURED-PHYS")
+            detail["source"] = "codesign/results/sim-v23-fit/terms.json"
+        elif v23 and key in {"expert_ffn_other", "expert_gemv"}:
+            detail["evidence_label"] = "SIM-EXTRAP SOL5 count model (compute-matched branch counts)"
+            detail["source"] = "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json"
+        elif key == "pi_wait" and v23 and expert_stream_cost and "v23" in expert_stream_cost:
+            detail["evidence_label"] = "SIM discrete-event v2.3 fence semantics; PWD5 rate MEASURED-PHYS"
+            detail["source"] = "benchmarks/n64/heldout_c_moe_v1/moe_contract.c"
         elif key == "core_pi_wait":
             detail["evidence_label"] = "SIM-EXTRAP; measured PWD=5 PI rate and fitted setup/overrun"
             detail["source"] = "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json"
@@ -995,6 +1280,15 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
         low_time += stage["expert_gemv"] * (expert_spec["median"]/expert_spec["hi80"]-1)
         high_time += stage["expert_gemv"] * (expert_spec["median"]/expert_spec["lo80"]-1)
     lo=min(lo,low_time); hi=max(hi,high_time)
+    layout_risk = 0.0
+    if v23:
+        # cpu_read_ranges prices hit-invalidate of only the CPU-read sub-ranges; the fitted CPU time may instead be
+        # map_stream_layer, so the hitops coefficient is carried on the hi side.
+        for info in ((core_v23["info"]["maintenance"] if not cfg.get("core_resident", True) else {}),
+                     (expert_stream_cost.get("v23", {}).get("maintenance", {}) if expert_stream_cost else {})):
+            hi += float(info.get("hi_side_ms", 0.0))
+        layout_risk = 0.0 if ext.get("layout_guard_pass") else LAYOUT_RISK_HI_MS
+        hi += layout_risk
     # Model compute resource partition for Amdahl shares.
     streamed_gemv_time = stream_cost["stage_ms"].get("gemv", 0.0) if stream_cost else 0.0
     rsp_gemv_head = (stage.get("gemv", 0)+stage.get("head", 0)+stage.get("expert_gemv", 0)
@@ -1034,6 +1328,11 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
     if cfg.get("use_moe"):
         expert_bank_params = expert_stream_cost["rdram_bank_params"]
         expert_bank = expert_bank_params * bytes_per_param(formats.get("experts", "INT4"))
+        info23 = expert_stream_cost.get("v23")
+        if v23 and info23 and info23["held"] and info23["source"] == "prev_token":
+            # v2.3 ROM semantics: the next token's expert refills the same per-layer slot after its last use
+            # (no second live bank); measured 6,480,792 B high-water vs 6,504,896 B here (+0.4%).
+            expert_bank = info23["fetch_bytes"] * info23["fetches_per_token"]
     if cfg.get("core_resident", True):
         # Preserve the measured SOL5 serialized-image anchor; scale only shape deltas.
         weight_bytes_rdram = BASE_BLOB_B + math.ceil(new_weight_bytes - base_param_bytes)
@@ -1078,7 +1377,11 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
               "cpu_stages": cpu/total if total else 0.0,
               "pi_wait": pi_wait/total if total else 0.0}
     result = {
-        "id": candidate["id"], "family": candidate["family"], "model_label": LABEL,
+        "id": candidate["id"], "family": candidate["family"], "model_label": LABEL, "sim_version": sim_version,
+        "layout_guard": LAYOUT_GUARD if v23 else None,
+        "layout_risk_ms": ({"hi_side_ms": layout_risk, "guard_record": bool(ext.get("layout_guard_pass")),
+                            "note": "code-layout (I-cache alias) blind spot, MEASURED-PHYS +67 ms on 2026-10-19; hi side only"}
+                           if v23 else None),
         "scenario_label": candidate.get("scenario", LABEL), "config": cfg,
         "extensions": ext, "weight_formats": formats,
         "parameters": {"resident_dense": geom["resident_dense_params"], "streamed_dense": geom["streamed_dense_params"],
@@ -1135,6 +1438,7 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                         "feasible": rdram <= RDRAM_LIMIT and sdram_total <= SC64_BYTES},
         "stream_model": stream_cost,
         "expert_stream_model": expert_stream_cost,
+        "core_stream_model": core_v23["info"] if core_v23 else None,
         "trainer_support": candidate.get("trainer_support", "T64CSConfig fields represented directly"),
         "trainer_ready": bool(candidate.get("trainer_ready", not candidate.get("needs_trainer_work"))),
         "runtime_needs": candidate.get("runtime_needs", []),
@@ -1593,7 +1897,9 @@ def _write_calibration_if_absent_or_identical(path: Path, content: str) -> str:
 
 
 def run(out_dir: Path, candidate_input: Path | None = None,
-        report_path: Path | None = None) -> dict[str, Any]:
+        report_path: Path | None = None, sim_version: str | None = None) -> dict[str, Any]:
+    sim_version = sim_version or SIM_VERSION
+    schema_tag = "v2.3" if sim_version == "v2.3" else "v2.1"
     strict = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/video_cached_wait_run2/strict.json")
     resume = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/decoder_analysis_resume_20261016_v2.json")
     stream_path = Path("/Volumes/NVM/Tensor64-Private/working/t64q1/hardware/sol5_pipeline_20261015/video_stream_run3/strict.json")
@@ -1621,14 +1927,14 @@ def run(out_dir: Path, candidate_input: Path | None = None,
             candidate.setdefault("weight_formats",{"resident":"INT4","streamed":"INT4","experts":"INT4","lookup":"INT4"})
             candidate.setdefault("extensions",{})
             candidate["config"]={**_config(),**candidate["config"]}
-    (out_dir/"candidates.json").write_text(json.dumps({"schema":"tensor64-capacity-candidates-v2.1","label":LABEL,"candidates":candidates},indent=2,sort_keys=True)+"\n")
-    results=[evaluate_candidate(c,calibration,stream_fit) for c in candidates]
+    (out_dir/"candidates.json").write_text(json.dumps({"schema":"tensor64-capacity-candidates-"+schema_tag,"label":LABEL,"candidates":candidates},indent=2,sort_keys=True)+"\n")
+    results=[evaluate_candidate(c,calibration,stream_fit,sim_version=sim_version) for c in candidates]
     base=next((c for c in candidates if c["id"]=="R0"),None)
     scenarios=add_scenario_rows(base,calibration,stream_fit) if base else []
     results.extend(scenarios)
     speculative=speculative_table(base,calibration,stream_fit) if base else []
     checks = trainer_expressibility_smoke()
-    output={"schema":"tensor64-capacity-candidate-results-v2.1","label":LABEL,
+    output={"schema":"tensor64-capacity-candidate-results-"+schema_tag,"sim_version":sim_version,"label":LABEL,
             "calibration_path":"codesign/results/e2e-stage-primitives-sol5-v1/calibration.json",
             "stream_fit_path":"codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json",
             "calibration_file_policy":{"calibration":cal_write_status,"stream_fit":fit_write_status,
@@ -1658,9 +1964,11 @@ def main() -> None:
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out-dir",type=Path,default=ROOT/"codesign/results/capacity-candidates-v2")
     ap.add_argument("--candidates",type=Path,help="custom candidate JSON list; omit to generate the W1 sweep")
+    ap.add_argument("--sim-version",choices=("v2.2","v2.3"),default=SIM_VERSION,
+                    help="v2.2 reproduces the frozen pre-2026-10-19 predictions; v2.3 is the default")
     ap.add_argument("--report",type=Path,help="write the candidate report to this path; existing v1 reports are never rewritten implicitly")
     a=ap.parse_args()
-    print(json.dumps(run(a.out_dir,a.candidates,a.report),indent=2))
+    print(json.dumps(run(a.out_dir,a.candidates,a.report,a.sim_version),indent=2))
 
 
 if __name__=="__main__": main()
