@@ -140,13 +140,16 @@ def run_once(run_index: int, output_dir: Path, timeout_s: float,
                 raise RuntimeError(f"SC64 ROM upload failed; see {run_dir / 'upload.log'}")
 
             debug_cmd = [str(DEPLOYER), "-p", serial_port, "debug", "--no-writeback"]
-            proc = subprocess.Popen(debug_cmd, stdout=subprocess.PIPE,
+            # stdin must stay open: sc64deployer debug stops on stdin EOF (as sc64_live.debug_process does).
+            proc = subprocess.Popen(debug_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, bufsize=0)
+            debug_start = time.monotonic()
             try:
                 terminal = wait_for_guest(proc, timeout_s, run_dir / "guest_usb.log")
                 result["terminal_marker"] = terminal
                 if not terminal:
-                    raise TimeoutError(f"guest completion marker absent after {timeout_s:g}s")
+                    raise TimeoutError(f"guest completion marker absent after {time.monotonic() - debug_start:.1f}s "
+                                       f"(limit {timeout_s:g}s; debug exit code {proc.poll()})")
             finally:
                 # Close the debug transport before sc64_session's teardown reboot.
                 stop_debug_process(proc)
