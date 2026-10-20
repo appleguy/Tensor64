@@ -1,0 +1,6 @@
+build/
+build_*/
+*.z64
+cases_gen.h
+case_list.json
+__pycache__/
