@@ -79,30 +79,40 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:5x 10-20 | "I can reset it around 9:15am if needed, do your best before then." | this row + goal | OPEN: owner reset window ~9:15 AM PDT 10-20; do all read-only RDRAM work before then; EBUS (A-P1) only if offered with the B-P1/B-P2 numbers and the owner picks it, run just before 9:15 |
 | 00:5x 10-20 | "Here is the second Gemini report, see recently added to Drive. The other two are running on both services. Which service is better so far?" | Sonnet helper (Drive fetch -> manual_gemini_<topic>.md; unblinded Gemini vs GPT-6 Sol comparison -> manual_service_comparison_v1.md) | RUNNING; answer owner when it lands; teacher + engram running on both services (owner) |
 
-## HANDOFF (00:4x PDT 2026-10-20, machine clock; O-046 self-clear #13 at ~230k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (00:4x 10-20, goals/t64-codesign.txt): owner RDRAM Q3 + 9th bit answered with MEASURED-PHYS B-P1/B-P2 numbers
-(zd 19a8 builds both ROMs; I freeze predictions, run HIL, commit the answer note). PREVIOUS /goal MET: Pareto v3 committed 464e075 (20 tests pass; ledger 00:3x; proof chain 494c7c1 -> 94f6507 ->
-8f2b14a and 494c7c1 -> e7494b8 -> b2c3391 shown in transcript). Fresh session: write a NEW goal (suggest: answer the owner's RDRAM
-Q3 + 9th bit with evidence and a probe-ROM plan, or the broad SIM sweep) per O-053, or run without one until inputs land.
+## HANDOFF (00:5x PDT 2026-10-20, machine clock; O-046 self-clear #14 at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, set 00:4x 10-20): owner RDRAM Q3 + 9th bit answered with MEASURED-PHYS B-P1/B-P2 numbers;
+EBUS A-P1 only if the owner picks it after the numbers (selector 00:4x "Measure first"); owner reset window ~9:15 AM PDT 10-20
+("do your best before then"). Re-set the goal at restart with herdr-goal self (bg) unless it is already active.
 NEXT:
- (1) R2 Claude resume (owner: "Resume all 4" one at a time; "Check the cost and value after each one ... unset goals ... Sonnet
-     Low"; then "One at a time"). Script Tensor64-Private/working/research_r2/resume_r2_claude.sh <run> <sid> <topic> (goal clear
-     first, --effort low, no /goal). eval_931f67 RUNNING in herdr tab wA:p19 since 00:09:43 (this session's bg wait dies at
-     clear). On runs/eval_931f67/resume.done: cost = worker_resume.out total_cost_usd - 7.06 (cumulative), value = REPORT.md
-     sections + sources opened; log + tell owner briefly; then launch next in a new herdr tab (see launch_r2.py new_tab):
-     kd_faf18b 9c173b8a-3374-41bf-84a5-98f926042fa3 kd (prior $12.78), teacher_cf148d 4a74bd3f-52ff-4353-9bd6-f8079aeda9c4
-     teacher, engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b engram (prior costs in each worker.out). One bg wait per run.
- (2) R2 grading, KD + eval first: Luna REPORT.md (research/t64_research_r2/<run>, mapping private -> off-panel blind grader),
-     manual_gpt6sol_{kd,eval}.md (4162221), manual_gemini_kd.md (464e075), resumed Claude. Owner is running teacher + engram web
-     briefs now on Gemini/ChatGPT (files sent 00:4x); Gemini eval comes tomorrow. Then: tell owner which were useful; KD spec +
-     eval instrument v2 from the findings; per-engine grades to z-agent Lead (owner: manual DR runs = "potential utility").
- (3) W5 MoE fault diagnosis (Sonnet zd 20261020-003254-a274, wA:p1A, task e6d549d) -> review diff/note, send to T64 Lead; it
-     gates the MoE pick in Pareto v3.
- (4) RDRAM research dc38 (Sonnet, wA:p18, task 8d42086) -> review; answer owner 23:5x Q3 (RDRAM geometry/access/Expansion Pak/
-     timing) + 9th bit directly; probe-ROM plan.
- (5) Owner Q4 broad SIM sweeps (stretch tier on); W6 brief (unblocked); GLM grading (W4 4 reviewers + batch-2 answers from
-     glm-lead 00:3x); SIM v2.4 in-sample terms (5.34 ms/MB hit-op pass; MoE expert stage +~24 ms; gap_ms); W5 add [3,3,3] 3x2 arm.
- (6) Research workers now = Codex Luna xhigh via `zd send --auto research-survey` (zd types a deep-research /goal; owner 00:02).
+ (1) zd 20261020-004729-19a8 (Sonnet, wA:p1B; task 817bac3): B-P1 ROM rebuild + parse_rdram_log.py, B-P2 ROM
+     benchmarks/n64/rdram_geometry_probe/ + verifier + builder, generic runner scripts/run_rdram_probe_physical.py. On done:
+     review receipt docs/research_notes/2026-10-20_rdram_probes_build_receipt_v1.md + diffs (verify built copies; MI upper mode
+     only as libdragon; no RDRAM register writes); B-P1 predictions already frozen in d63a9fd B4 (00:08:41); write B-P2
+     per-case predictions (my priors: uncached lw ~0.40 us [0.30,0.55] -> EBUS-read proxy lw 1.25 MB/s, ld ~2.4 MB/s; sw
+     ~0.25 us [0.12,0.45]; devices within +-5%; ping-pong same-row hit, same-bank-diff-row miss ratio 1.25 [1.08,1.6], bank
+     bit candidates bit 20 (50%) / bit 11 (25%), no difference at all (closed page) 25%; cached fill d0 34.7 MB/s +-3%) and
+     COMMIT before the run; HIL: B-P1 then B-P2 (runner under sc64_session; outputs Tensor64-Private/working/rdram_probe_v1/
+     captures/<session>); verify; answer note docs/research_notes/2026-10-20_rdram_physical_answers_v1.md (both owner questions,
+     residual per prediction, SIM v2.3 + Pareto v3 stretch implications) = goal done. Then offer EBUS (selector, with numbers).
+ (2) Agent helper (Sonnet, in-session) fetching the 2nd Gemini report from Drive -> research_r2_20261019/manual_gemini_<topic>.md
+     + unblinded Gemini-vs-GPT-6-Sol comparison -> manual_service_comparison_v1.md. If it died at the clear: check those files;
+     re-run only what is missing. Answer the owner "Which service is better so far?" briefly with scores.
+ (3) R2 Claude resume (owner rules in OWNER ASKS 00:0x/00:1x): eval_931f67 resume1 done 00:54 (counter $10.15 incl. first run
+     $7.06 -> ~$3.1 resume if cumulative, unconfirmed; 84 turns; NO REPORT.md: the worker obeyed the global self-clear rule and
+     wrote CURSOR.md; value = notes q1-q4 74 KB + MEASURED Pythia-70M 10-seed noise + contamination scan). Finish-only resume2
+     running in wA:p19 from 00:56 (prompt runs/eval_931f67/finish_prompt.txt; script now takes an optional 4th-arg prompt;
+     resume1 output saved as worker_resume1.out). Owner not yet told the eval cost/value: tell them with resume2's result. Then
+     kd_faf18b 9c173b8a-3374-41bf-84a5-98f926042fa3 kd (prior $12.78), teacher_cf148d 4a74bd3f-52ff-4353-9bd6-f8079aeda9c4,
+     engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b: put "headless one-shot: do not write a handoff or self-clear" in each prompt.
+ (4) zd 20261020-005205-7979 (Sonnet, wA:p1C; task be71090): broad SIM v2.3 sweep (owner Q4) -> review report
+     2026-10-20_sim_broad_sweep_v1.md; answer the owner's Q4 with it; probe ROM candidates from its least-validated terms.
+ (5) zd 20261020-003254-a274 (W5 MoE fault diagnosis, task e6d549d) -> review, send to T64 Lead. T64 Lead 00:5x (peer, no reply):
+     W5 pass 2 ledger b2536e0: X5 pingpong 200M 3.3659 vs X0 3.4325 NLL (supports the 1000 ms D ring pick); X3/X4 MoE ~1.6 NLL above
+     dense, router entropy ~.98, loss flat ~6 until WSD decay -> suspected fault; MoE-fault follow-up + W5 reading for the capacity
+     study are mine; seed floor X0 s1996/s1997 in the pass-1 ledger entry; L255s2027 running lane 1.
+ (6) After 19a8 only (no race with its builds): ROOT-FIX t64_software_reset watchdog task (below).
+ (7) Later: R2 grading (KD + eval first; off-panel blind grader), GLM grading, W6 brief, SIM v2.4 in-sample terms.
+ Restart a single bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_any.sh" 19a8 7979 a274 <eval resume.done>.
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; `zagent-task-label`; end turns "Needs you: ..."; read Google Docs via
   a Sonnet helper (83 KB doc = ~20k tokens), uploads via cp.
 ROOT-FIX t64_software_reset (O-052 theme, owner asked >=5x): TODAY covered without owner = CPU exception, libdragon RSP crash,
