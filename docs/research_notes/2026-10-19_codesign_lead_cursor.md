@@ -720,3 +720,9 @@ Facts for picks (kept):
 - 12:1x Owner: manual Sol prompt ask (OWNER ASKS row). RSP INT4 GEMV brief frozen 98797a8 (+ current .S, SHA256SUMS), sent
   as file cards; selector -> "Just the GEMV one". When Sol answers: assemble, host-test, wide gate + decoder on console, score
   its pre-registered MMAC/s (512x512, 1024x512, 512x1024, 8192x128).
+- 12:4x peer t64-lead (no reply needed): tokenizer cmp landed (ledger d49023d): T12/T16 INCONCLUSIVE by the pre-registered rule;
+  post-hoc in-window 16K vs 8K: val -0.0077 bpb, in-window G1 -0.0150, MC600 chat +0.030 [+0.003,+0.058]; 12K weaker. Costs:
+  bytes/token +6.2% (12K) / +10.1% (16K); params +1.9%/+3.7%; head share of step FLOPs 12.7/18.0/22.6% (8K/12K/16K).
+  MINE: cost the N64 vocab choice (LM head ms, cart bytes, tok/s vs bytes/s) -> backlog after W7. Raw: t64q1/tokenizer_cmp_20261020/.
+- 12:4x peer glm-lead (no reply needed): W6 raw/glm_flash.json landed (w6_round/raw/; 11,867 completion / 2,887 visible tokens);
+  GLM Full Mac r3 ETA ~2:30-4:00 PM (slowed beside the tape write). -> anonymize glm_flash + commit answers/ after W7.
