@@ -101,6 +101,21 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 15:2x 10-20 (via Neural Dream peer) | owner: "visualizer still visible after finished tests" | park task 786d326 + VI finding | IN PROGRESS: zd b85b (park ROM, VI off) -> my review + 3-session acceptance; t64-lead told the owner the root cause 15:2x |
 | 15:3x 10-20 | "Where is the copy block for SOL7 after its current turn" | manual_sol_20261020/sol7_next_turn_paste_v1.md (be0b569; the 15:3x block was chat-only and lost at the clear, rebuilt) | ANSWERED in chat 15:3x |
 
+## HANDOFF #32 (15:5x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, KEPT 15:4x unchanged, herdr-goal re-set scheduled): park teardown accepted + VI A/B measured.
+B1 FIXED b269721: root cause = park upload used serial:// (180 KB upload 18.93 s > 8 s bound, measured by hand in one locked
+session 15:4x); ftdi:// 0.05 s rc=0; parked ROM answers AUX ping. park_console now uses ftdi://s:0x0403:0x6014:<serial>, logs
+backend/elapsed/rc/stderr on failure; host tests 12/12; protocol doc :91 updated. B2 FIXED: builder 'opaque pointer' commit (mode/magic
+via laundered pointer; disassembly verified s1 drives dispatch + log) + v2 built with --gemv-overlay
+sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S (ELF ac5dd779, word 0x2bc4c). Re-freeze 077cac3 (V8b [424,436] pt 429.4; V10
+lean ctrl==0 p=0.7) BEFORE any v2 session.
+RUNNING (detached nohup pid 23847, survives a clear): scratchpad vi_ab_batch_v2.sh -> log
+Tensor64-Private/working/vi_mode_ab_v2/batch.log (SESSION_END lines: rc, parked, status, ms_per_token, T64VI lines, park failure
+text; BATCH_DONE or STOP). Started 15:49:15; ~45 min.
+NEXT: (1) on BATCH_DONE: analyzer 3a57e2e (scripts/analyze_vi_mode_ab*.py) on v2 runs, score V1-V10 + V8b, results s2, ledger row
+with sha, commit; (2) tell t64-lead ONE message: park accepted (>=3 sessions parked=1 + reset park) so it can give the owner its
+owed correction; (3) tell owner: screen now goes dark after sessions + VI cost result. On STOP: root-cause from the .stdout.
+
 ## HANDOFF #31 (15:4x PDT 2026-10-20 machine clock, self-clear at ~201k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 15:3x, re-injected by herdr): park teardown accepted + VI A/B measured. KEEP it.
 DONE: park diff 7069211 reviewed OK; host tests 11/11 PASS (run by me 15:3x; all fallback paths mocked, fixture ports);
@@ -974,3 +989,7 @@ Facts for picks (kept):
   W6 H anonymized ffcacf2. model_fit line delivered to z-agent-lead. Self-clear at ~205k (handoff #29).
 - 15:27 RESTART #30 (self-clear). Owner asks last 60 min all recorded (15:10/15:17 Neural Dream rows in log 15:1x/15:2x; 15:22/15:25 row 100). New /goal set: park ROM console acceptance + VI-mode A/B (goals/t64-codesign.txt). Misrouted codex L2/L19 receipt forwarded to t64-lead. Both workers (b85b, f9a1) still working; one bg zd wait chain. Sol at phase 4/6 (eaa1744), uncommitted edits in sol7_gemv. Owner asked for the SOL7 paste block -> be0b569. Prior evidence for VI predictions: rdram_physical_answers_v1.md:104-124 (active 640-wide scan taxes CPU uncached ~2%, cache fills ~3%, SP DMA ~5%; frozen decode prediction there: -1 to -3%).
 - 15:3x-15:4x VI batch session 1 PASS bit-exact but stopped: park fell back to AUX (B1) and VI mode word folded to 0 + wrong GEMV overlay (B2); see HANDOFF #31. Host park tests 11/11 PASS.
+- 15:43 RESTART #32 (self-clear). GOAL REVIEW: KEEP unchanged (outcome still the open park + VI questions; proof transcript-visible;
+  no clock metric); herdr-goal self scheduled. Owner asks last 60 min: 15:28 SOL7 copy block row present, ANSWERED (be0b569).
+  Sol discovery: latest be0b569/eaa1744, nothing new. B1 root-caused + fixed b269721; B2 fixed + v2 built; re-freeze 077cac3; v2
+  batch launched 15:49 (pid 23847).
