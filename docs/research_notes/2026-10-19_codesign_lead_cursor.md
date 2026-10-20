@@ -66,42 +66,39 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 
 | 23:3x 10-19 | "Write the first 3" then "Or 2. If the batch of 2 works you can give a batch of 4." (= GLM Full batch bench prompts) | glm-lead herdr 23:3x (owner words verbatim); prompts.json = 2 (t64_14 capacity_plan, t64_01 ring_idle); prompts_next_batch4.json = t64_02..05; prompts_all15.json kept | DONE on my side; glm-lead runs 2, then 4 if the 2 works. (I first misread it as the web briefs; web_brief files were only cleaned, nothing pasted) |
 | 23:5x 10-19 | "Let’s allow things that slightly violate memory — we may find other optimizations later or very slightly detune the model at the end. This is important." | Pareto v3 (stretch tier) + HANDOFF 1 | OPEN: Pareto v3 adds a memory-stretch tier: RDRAM high-water up to +10% over the 7,597,480 B safety limit (<= 8,357,228 B, under physical 8 MiB), SC64 likewise +10%, each row lists overshoot bytes and what would recover it (detune / code+cache placement / compression / 9th bit) |
-| 23:5x 10-19 | "Another research lane (on top of that one about entertaining ideas that are violating strict memory): there are 9 bits per address in the RDRAM and there does exist a way to extract the extra bit, I believe. It’s slow, but how slow exactly? Could it still be useful?" | task 8d42086 (A), zd 20261019-235903-dc38 (Sonnet medium, pane wA:p18) | ANSWERED b9ecbbd: ~1.2-1.4 MB/s via lw, ~2.3-2.7 MB/s via ld (access cost MEASURED-PHYS, EBUS yield ANALYTIC); useful only for small rarely-read data; A-P1 not run (selector pending) |
+| 23:5x 10-19 | "Another research lane (on top of that one about entertaining ideas that are violating strict memory): there are 9 bits per address in the RDRAM and there does exist a way to extract the extra bit, I believe. It’s slow, but how slow exactly? Could it still be useful?" | task 8d42086 (A), zd 20261019-235903-dc38 (Sonnet medium, pane wA:p18) | ANSWERED b9ecbbd: ~1.2-1.4 MB/s via lw, ~2.3-2.7 MB/s via ld (access cost MEASURED-PHYS, EBUS yield ANALYTIC); useful only for small rarely-read data; A-P1: owner chose "Run ~9:00 AM" (06:4x row) |
 | 23:5x 10-19 | "More work streams: 3. Do we think we know how to get the best performance out of RDRAM? Physical geometry of the memories and access patterns, how the expansion pak behaves, tuning timing (possibly even differently for onboard vs expansion pak!) 4. Are we running broad SIM sweeps and trying many architectures and parameters to come up with concepts and vet our understanding of the machine?" | 3 -> same task 8d42086 (B); 4 -> HANDOFF 3 | 3 ANSWERED b9ecbbd (MEASURED-PHYS note) + chat 01:4x; 4 ANSWERED in chat 01:3x (sweep 4c8f214: yes now, 20,246 designs; L1 x loops = cost-model artifact; 5 vetting probes). Old: my honest answer = NO, W1 is a hand-enumerated 763-row grid over ~11 families; plan a broad sweep (sampled over d_model/layers/loops/FFN/experts/top-k/Engram/stream policy/formats, stretch tier on) after Pareto v3, surprises -> probe ROMs |
 | ~00:1x 10-20 (relayed by z-agent Lead) | "Route research back towards Luna with appropriately set goals to motivate it." | this row | OPEN: new research workers = Codex Luna xhigh (`zd send --auto research-survey`, --goal when zd lands it) with a /goal carrying the R2 depth bar (>=25 primary sources opened, search log, REPORTED/ANALYTIC/HYPOTHESIS labels, fact-check pass); not Claude /goal or agy-sonnet. In-flight Sonnet dc38 finishes |
-| O-052 repeat (z-agent sweep 00:1x 10-20; owner 10-07 and agy rows) | "...I would like for you to drive the iteration with safe software and SC64 software resets as much as possible." / "Is there a way we could use software reset more often?" | ROOT-FIX item t64_software_reset (below) | OPEN, owner = me |
+| O-052 repeat (z-agent sweep 00:1x 10-20; owner 10-07 and agy rows) | "...I would like for you to drive the iteration with safe software and SC64 software resets as much as possible." / "Is there a way we could use software reset more often?" | ROOT-FIX item t64_software_reset (below) | ACTIVE /goal since 01:41 10-20: H-P1 task + frozen predictions a776c79 -> zd 20261020-065045-ba3f (Sonnet, wA:p1F) |
 | 00:0x 10-20 | "Did you want me to launch any manual deep research queries?" -> selector "KD + benchmark (Recommended)" (desc: "web_brief_kd.md and web_brief_eval.md. These two decide the next GPU spend ..."); + "Link me to the deep research queries for me to run manually." | file cards 00:1x (web_brief_kd.md, web_brief_eval.md) | DONE on my side; owner runs them; grade with R2 |
 | 00:0x 10-20 | "Did you automatically remember my last few workstream inputs before the handoff or was it only this prompt that encouraged you to look?" | chat: carried by this OWNER ASKS table, not the restart prompt | ANSWERED |
 | 00:0x 10-20 | R2 Claude half failed (found by me 00:0x: 4 Sonnet DR runs rc=1 at 23:23 on 429 usage_limit_reached, no REPORT.md) -> "Is there any way to resume it?" -> selector "Resume all 4" (desc: "Resume all 4 sessions one at a time (eval, KD, teacher, engram). Roughly $40-50 list of Claude subscription usage. Full Luna-vs-Claude comparison on every topic.") + "Check the cost and value after each one. If goals are set please unset them as it may cause them to run too long. Adjust to Sonnet Low." | Tensor64-Private/working/research_r2/resume_r2_claude.sh (one run per launch, /goal clear first, --effort low, no /goal) | RUNNING: eval (pane wA:p19, from 00:09, prior session cost $7.06); after EACH run: cost delta + value check -> log -> next (kd 9c173b8a, teacher 4a74bd3f, engram 16d910bd) |
 | 00:1x 10-20 | "Did you remember this one? 3. Do we think we know how to get the best performance out of RDRAM? ..." | 23:5x row; task 8d42086 (B) | ANSWERED (yes, dc38 running); answer the substance when dc38 lands |
 | 00:1x 10-20 | "can you tell if the cache is still warm on the other researchers? If so, and changing to low does not blow the cache, maybe we should just resume all of them while it is still warm." -> facts (eval resume: cache read 52,938 / write 4,119, 1h TTL; others expire 00:16-00:19; saving ~$0.30/run) -> selector "One at a time (Recommended)" | this row | DONE: keep sequential with per-run cost/value check |
-| 00:4x 10-20 (selector) | "Run the 9th-bit (EBUS test mode) probe on the console?" -> "Measure first (Recommended)" (desc: "I run only the two read-only RDRAM probes now (register inventory, then page/bank/device latency). They also measure the uncached-access cost an EBUS read or write pays, which answers 'how slow' to within the bus cost. Decide on EBUS after those numbers. No reset needed from you.") | this row + goal | B-P1 + B-P2 DONE (b9ecbbd); EBUS selector OPEN (ask with the numbers; reset window ~9:15 AM) |
+| 00:4x 10-20 (selector) | "Run the 9th-bit (EBUS test mode) probe on the console?" -> "Measure first (Recommended)" (desc: "I run only the two read-only RDRAM probes now (register inventory, then page/bank/device latency). They also measure the uncached-access cost an EBUS read or write pays, which answers 'how slow' to within the bus cost. Decide on EBUS after those numbers. No reset needed from you.") | this row + goal | B-P1 + B-P2 DONE (b9ecbbd); EBUS selector ANSWERED 06:4x -> run ~9:00 AM |
 | 00:5x 10-20 | "I can reset it around 9:15am if needed, do your best before then." | this row + goal | OPEN: owner reset window ~9:15 AM PDT 10-20; do all read-only RDRAM work before then; EBUS (A-P1) only if offered with the B-P1/B-P2 numbers and the owner picks it, run just before 9:15 |
 | 00:5x 10-20 | "Here is the second Gemini report, see recently added to Drive. The other two are running on both services. Which service is better so far?" | manual_gemini_eval.md (Drive 1k-FRfOG..., 00:50 PDT) + manual_service_comparison_v1.md | ANSWERED 01:1x (Sol better; 17/17 Sol spot-checks held; Gemini misattributions, no fabricated papers); Gemini engram still pending (owner) |
 | 01:0x 10-20 | "Can we choose our tokens to be an overlapping set or is that not the best idea?" + "Shouldn't we use Qwen3.8 instead of 3.5? Some 3.8 models even have an engram-like memory." | chat answer 01:1x; task 0eba190 -> zd 20261020-010218-dd59 (pruned-Qwen 8K/12K/16K + ours-patched bytes/token; Qwen3.8 tokenizer/config check) | ANSWERED; numbers 0804412 told owner 01:3x (8K Qwen-only -3.4%/-6.8% bytes/token, 12K = ours; Qwen3.8 no small models, same tokenizer); recommendation: keep 8K until the 8K/12K/16K arms + teacher-BPB run |
 | 01:0x 10-20 | uploads: GPT-6 Sol TEACHER + ENGRAM reports | manual_gpt6sol_{teacher,engram}.md (b1bd945, 0eba190) | DONE (grade with R2) |
 | 01:0x 10-20 | "Get the latest Google doc for the Argon version of the second to last report" (= Gemini teacher) | manual_gemini_teacher.md (Drive 1NZJIMH8..., 01:01 PDT) + manual_service_comparison_v1.md Teacher section | DONE; owner told: Sol > Gemini on KD 4.2/3.4, eval 4.2/3.8, teacher 4.6/3.4 (unblinded) |
+| 00:36 10-20 (dropped at the 00:39 self-clear; relayed by z-agent Lead 06:4x) | "Did the file uploader cause context bloat or is that a fine way to provide some reports?" | this row | DONE: answered to the owner directly by the z-agent Lead ~05:0x (uploads arrive as paths, ~2 KB; cost only if the Lead reads the full report; helper reads avoid it) |
+| 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | OPEN: build -> review -> run once ~9:00 AM PDT under lock; owner resets ~9:15 if it freezes |
 
-## HANDOFF (01:4x PDT 2026-10-20, machine clock; O-046 self-clear #16 at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal (RDRAM owner questions) MET at b9ecbbd: docs/research_notes/2026-10-20_rdram_physical_answers_v1.md (B-P1 inventory,
-B-P2 s1 + v2 strict capture 20261020-0137-bp2v2, scores, owner answers, SIM v2.3 + stretch implications). At restart: goal
-review -> pick the next bounded goal (candidate: VI-off decode probe = bench.c with the VI blanked during generation, frozen
-prediction -1 to -3% ms/token, + SIM v2.4 VI-state term + framebuffer bytes), write goals/t64-codesign.txt, herdr-goal self (bg).
+## HANDOFF (06:5x PDT 2026-10-20, machine clock) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal (since 01:41): close the owner's software-reset ask (goals/t64-codesign.txt). RDRAM goal met at b9ecbbd.
 NEXT:
- (1) Owner selector (first thing, low context): EBUS A-P1 9th-bit probe, run just before the ~9:15 AM PDT reset window vs not
-     at all. Facts for the option text: hidden-bit access ~1.2-1.4 MB/s lw / ~2.3-2.7 MB/s ld; useful only for small rarely-read
-     data; ares says EBUS writes are not independent (capacity gain 0); cached access in EBUS mode can freeze the bus (owner
-     reset). Also tell the owner the VI finding in one line (blank VI during generation: -5% SP DMA, -3-6% CPU fills).
- (2) R2 Claude resume chain: teacher_cf148d running in wA:p19 since 01:28 (marker
-     /Volumes/NVM/Tensor64-Private/working/research_r2/runs/teacher_cf148d/resume.done) -> cost (cumulative total_cost_usd in
-     worker_resume.out minus 5.09 prior) + value check -> log -> engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b topic engram
-     (prior 6.17): `herdr pane run wA:p19 "bash $P/resume_r2_claude.sh engram_485e3f <sid> engram 2>&1 | tee -a $P/runs/engram_485e3f/resume_chain.log"`.
-     Re-read the OWNER ASKS 00:0x selector text before launching. Incremental so far +$9.94 (eval 3.36, kd 6.58).
- (3) Sweep vetting probes (4c8f214 note, items 1-3: format kernel rates, GEMV shape grid, layers x loops at fixed passes) as the
-     next probe ROM batch; VI-off decode probe first (cheapest, from b9ecbbd).
- (4) ROOT-FIX t64_software_reset watchdog task (below) - 1c42 landed, no build race now.
- (5) Later: R2 grading (off-panel blind grader), GLM grading, W6 brief, SIM v2.4, ALM trainer 7ec6b4e review, one batched GPU
-     request to the T64 Lead.
+ (1) zd ba3f (H-P1 hang ROMs + runner + verifier + SC64/CIC reset research; wA:p1F) and e316 (EBUS A-P1 ROM; wA:p1G): review
+     receipts + diffs (safety: bounded hangs; EBUS windows asm-only, no stack/cached access, I-cache warmed).
+ (2) H-P1 on the console under the lock as soon as ba3f is reviewed (predictions frozen a776c79), BEFORE A-P1; score vs
+     predictions; note with the hang table + protocol/skill rule (docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md and
+     z-agent-tensor64-hil) -> goal done.
+ (3) A-P1 once, ~9:00 AM PDT (owner reset ~9:15 if it freezes); score (a)-(g) from d63a9fd; append to the RDRAM answer note.
+ (4) R2 engram resume (wA:p19, from 06:47; marker runs/engram_485e3f/resume.done): cost (total_cost_usd - 6.17 prior) + value
+     check -> log; chain then complete (4/4) -> tell owner the total.
+ (5) W5D A-E results from the T64 Lead (val_rescore_v1 table) -> my reading (arm D = ccecfa3 flag).
+ (6) Then: VI-off decode probe (frozen -1 to -3% ms/token) + sweep vetting probes (4c8f214 items 1-3); later R2 grading
+     (off-panel blind grader), GLM grading, W6 brief, SIM v2.4, ALM trainer 7ec6b4e review (+ e32d's 2 questions), one batched
+     GPU request to the T64 Lead.
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; `zagent-task-label`; end turns "Needs you: ..."; read Google Docs via
   a Sonnet helper (83 KB doc = ~20k tokens), uploads via cp.
 ROOT-FIX t64_software_reset (O-052 theme, owner asked >=5x): TODAY covered without owner = CPU exception, libdragon RSP crash,
@@ -443,3 +440,22 @@ Facts for picks (kept):
   AUX teardown OK, strict verify passes 152/152). Pak = 2 independent dies (ROW alias check); VI scanout from the SC64 menu
   (0x3202, origin 0x6F200 in d0 bank 0, width 640) caused the d0 bank-0 penalty and a global 2-5% tax; blanked: all banks/dies
   equal to 0.1%. Scores: 10/11 HIT, V10 out by 0.8 ns. Final note b9ecbbd -> goal met. Self-clear #16 at ~205k.
+- 01:41 PDT restart after self-clear #16. Goal review: UPDATED (RDRAM goal met at b9ecbbd). New goal = close the owner's repeated
+  software-reset ask (O-052 ROOT-FIX t64_software_reset): physical hang-kind acceptance (bounded test hangs, predictions frozen),
+  software fixes where possible, primary-source answer for what still needs the reset button, protocol/skill rule. Reason: owner
+  asked >=5x (P0 under O-052), and every later probe batch (VI-off, sweep vetting, EBUS) runs safer with it; do it while the
+  ~9:15 AM reset window is reachable. Finding at restart: crash_recovery install already calls sc64aux_init -> CART IRQ AUX handler
+  (REBOOT in interrupt context), so "silent hang with interrupts enabled" may already be covered but was never tested; true gaps
+  likely = interrupts-disabled spins and bus freezes. Re-set via herdr-goal self (bg). Guard OK. Dirty experiments/t64_quality/*
+  files are not mine (T64 Lead / workers). teacher_cf148d resume still running (wA:p19, since 01:28).
+- 06:47 PDT (01:4x EBUS selector sat unanswered until ~06:4x; owner picked "Run ~9:00 AM"). R2 teacher resume ended 01:44 rc=0:
+  +$2.97 (session 8.06 - 5.09 prior), REPORT.md 40 KB, 7 sections, ~85 primary sources, fact-check pass -> value OK; resumes so
+  far +$12.91 (eval 3.36, kd 6.58, teacher 2.97) vs owner frame ~$40-50 -> engram_485e3f resume launched 06:47 (wA:p19). Peer
+  z-agent Lead: dropped 00:36 owner question (now DONE, row added); 4 old zd workers input_required: 4c11/d0b7 superseded
+  (ffa392c in main, MoE v3 ran), 5a1a superseded (eval survey c6275fe), e32d completed (7ec6b4e ALM trainer; its 2 questions
+  -> ALM review: arm #1 train-docs JSONL, short LR sweep 1e-5 vs 3e-5 with embed-lr 1e-4); panes pA/pB/pG/pX closed.
+- 06:50 a776c79: H-P1 hang-recovery task + predictions frozen before ROMs exist (H1 spin_irq .92, H2 rsp_spin .90, H3
+  rsp_dma_spin .85, H4 pi_dma_loop .85, H5 irq-off not-during .92 / late-within-1s .75, identify .95, no owner reset .90) + EBUS
+  A-P1 build task -> zd ba3f (wA:p1F) and e316 (wA:p1G), both Sonnet via --auto bounded-code.
+- 06:5x T64 Lead (peer): queued W5D A/B/C/E (50M, GPU 0); arm D needs a default-OFF flag -> ccecfa3 `moe_top1_raw_gate` (my
+  edit, 5 lines + test 3/3, related 31/31), arch key sent (SendMessage). T64 Lead grades all five; I own the reading.
