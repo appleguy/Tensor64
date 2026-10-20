@@ -125,7 +125,7 @@ class QueueCompileIntegrationTest(unittest.TestCase):
         self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "2")
         self.assertEqual(original, {"KEEP_ME": "original", "PATH": "old-path", "CUDA_VISIBLE_DEVICES": "9"})
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][0], ["cmd", "/c", f'call "{q.VCVARS64}" >nul && set'])
+        self.assertEqual(calls[0][0], f'cmd /c "call "{q.VCVARS64}" >nul && set"')
         self.assertTrue(calls[0][1]["check"])
 
     def test_missing_interpreter_is_scoped_to_its_row(self):

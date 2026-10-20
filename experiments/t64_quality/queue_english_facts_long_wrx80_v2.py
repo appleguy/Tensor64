@@ -1032,7 +1032,8 @@ def build_child_env(row: dict, base_env: dict = None, run_fn=None) -> dict:
     tr = EXTRA_TRAIN.get(row.get("run"), {}) if row.get("kind") == "train" else {}
     if tr.get("vc_env", False):
         run = run_fn or subprocess.run
-        result = run(["cmd", "/c", f'call "{VCVARS64}" >nul && set'],
+        # One raw command string: the argv-list form is quoted with backslash-escaped quotes, which cmd /c rejects (WRX80 rc 1).
+        result = run(f'cmd /c "call "{VCVARS64}" >nul && set"',
                      capture_output=True, text=True, check=True)
         for line in result.stdout.splitlines():
             if not line:
