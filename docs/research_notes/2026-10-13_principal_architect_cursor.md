@@ -112,6 +112,14 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   -> RUNNING (venv first, GPU phase waits for an idle 4090); cloud stays on HOLD until the tokenizer verdict + this receipt.
 - OWNER 10-20 (relayed by z-agent Lead, verbatim): "Route research back towards Luna with appropriately set goals to motivate it." ->
   research tasks go via `zd send --auto research-survey` with a goal + depth bar (done for the cloud survey) -> STANDING.
+- OWNER SELECTOR ~12:58 10-20 (verbatim): cloud trial revisit -> "Re-run compile with seed 2 first" = "No spend. Re-run the 200M compile parity with a
+  second seed on an idle 4090 (about 1-2 h of GPU) to see if the step-150 loss-curve gap is noise, then decide on cloud." -> pre-registered in
+  ledger + task 2026-10-20_task_torch_compile_seed2_and_profile_v1.md -> RUNNING/PENDING (cloud stays on HOLD until its receipt).
+- OWNER ~13:0x 10-20 (verbatim, mid-turn): "Great, please make sure to continue working on optimizations. This is a significant win to just be
+  calling torch.compile — any other wisdom or research on how to improve performance of our workloads? Make this a persistent, long-running
+  part of your responsibility." -> STANDING PROGRAM: docs/research_notes/2026-10-20_training_perf_program_v1.md (ranked lever backlog, one
+  measurement protocol, status table) + goal text goals/t64-lead.txt (replaces the finished tokenizer goal) + Luna prior-art survey; one ledger
+  entry per lever adopted or rejected; I never close it myself (owner decides) -> ACTIVE. Absorbs the 10-1x "Optimize the kernels for the MoR training".
 
 GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
 high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
