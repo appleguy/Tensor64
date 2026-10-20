@@ -48,3 +48,12 @@ shared telemetry logger (emitted only on failure or at the end of the run). The 
 `t1`. Timed path, assets and oracle (`expected.json` identical to build 21) unchanged. v2.1 session 1 (ROM 284059df,
 `captures/20261019_v21_s1`) failed at `x5_pingpong` start without a step name; it is not scored. Same protocol and scored quantity as
 the v2.1 addendum. The SIM numbers and my priors in the table above remain the frozen predictions; no edits.
+
+## Addendum 2026-10-19 21:4x PDT (before any build-23 console run): predictions carry over unchanged to ROM build 23
+v2.2 session 1 (ROM cfe1f053, `captures/20261019_v22_s1`, 21:16-21:35) ended like v2.1: `x5_pingpong phase=start`, then the
+failure path's `SAVE_DMA_COMPLETE,RUN,seq=1` (the only non-DONE flush in this ROM is in `failed:`), then the 1120 s budget; no
+`ERROR` line on USB. Cause of the missing line: the builder staged `hardware_telemetry.c` from the 8e73370 pin, so the 4481f0b USB
+echo was absent from the ROM. Fixed in ae9f138 (telemetry staged live; the only diff from the pin is the echo). ROM build 23
+`85fbebaa4c074a6373637ae8ef52ae2e54288d4ebe06756ef1390482e12c3606` (`/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build23_reps1_20261019`):
+staged sources differ from build 22 only in `hardware_telemetry.c`; `expected.json` identical; 17 host tests OK. Not scored: v2.2 s1.
+The SIM numbers and my priors in the table above remain the frozen predictions; no edits.
