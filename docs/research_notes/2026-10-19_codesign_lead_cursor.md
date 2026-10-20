@@ -97,6 +97,30 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:2x 10-20 | "OK, that's running. Ideally you'd be able to discover its outputs automatically, without checking too frequently (just when you're doing something else, it's fine to be slow in picking it up)" (= Sol follow-up v2 running) | HANDOFF #24 rule: at every restart and after each own commit run `git log --oneline -5 origin/main -- benchmarks/n64/sol7_gemv docs/research_notes/manual_sol_20261020` (after `git fetch -q`); no monitor | STANDING |
 | 14:1x 10-20 | "The manual Sol thread is working really hard, it might be a pretty good resource. Looking forward to your assessment of how useful it is. I think it has multiple turns left in the process." | this row + /goal (owner told usefulness) | OPEN: assessment goes with the SOL6 result (A/B + shape bench) and covers SOL7 so far (2f9bac5 SOL7 135.0 [112,157] etc., 50035f3 SOL7-B; predictions frozen before console = good discipline); acknowledged in chat 14:1x. Assessment = results note s7. DONE 15:1x 10-20: judged on console, results 2daa8a7/80ebcb3, ledger f9830e2, owner told in chat (model_fit line pending, z-agent pane blocked). |
 | 14:2x 10-20 (relayed verbatim by t64-lead) | "The SC64 physical hardware is busy running 'Tensor64 SOL5 Benchmark', seemingly multiple times. Is anyone using the hardware and can it be freed up? Can we make sure the title is updated correctly and the benchmarks are not repetitive? Where do we stand on RDRAM testing? I am at the machine and can perform any resets so risky tests are fine. Also, other agents would like to get some testing runs in, for the music and visualizer work." | HANDOFF #26; commit 0819c53; reply to t64-lead 14:27 | FREED 14:27 (A/B ended at its pre-stated 20th session; shape chain cancelled); LABELS DONE 0819c53; RDRAM status + ONE <=45 min slot plan sent (after music/visualizer; >=60 s lock gaps between my sessions). 15:2x ROOT CAUSE of 'multiple times' + owner 15:0x 'stuck?' + 15:2x 'visualizer still visible': teardown AUX reboot warm-boots the STAGED ROM again (sc64aux.c:342-394) -> park ROM + teardown task 786d326 (zd 20261020-152003-b85b, Luna); OPEN: review + console acceptance x3, then tell t64-lead/owner. OPEN: build VI-off decode A/B + RDRAM timing-tuning probe, run slot |
+| 15:3x 10-20 | "SOL7 A is done, how useful is this series if I should keep pushing it forward?" -> selector answer (verbatim): "It seems to have a mission and is offering me easy next prompts, which I like. I'm just wondering if you think the work so far has any value and I should keep allowing it to advance. Feel free to redirect it if you would like, but I am happy to continue advancing it if it seems like it might be generating value." | chat 15:3x; HANDOFF #29 | ANSWERED: keep advancing; console GRANTED to Sol (sc64_session, <=15 min/session); owner pastes one added line (timing = per-call incl. CPU metadata prep, same as shape bench v7; vs 2f9bac5; stop rule <+5% over SOL5 stop / >=+10% continue). OPEN: verify Sol's SOL7-A console results when committed (discovery rule) |
+| 15:2x 10-20 (via Neural Dream peer) | owner: "visualizer still visible after finished tests" | park task 786d326 + VI finding | IN PROGRESS: zd b85b (park ROM, VI off) -> my review + 3-session acceptance; t64-lead told the owner the root cause 15:2x |
+
+## HANDOFF #29 (15:3x PDT 2026-10-20, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal SOL6 vs SOL5: MET (results 2daa8a7/80ebcb3, ledger f9830e2, owner told 15:1x incl. Sol usefulness). Do NOT re-set it; no new
+/goal yet (set one only for a new bounded result). Console: FREE; GRANTED to the owner's Sol SOL7 thread (owner 15:3x, keep
+advancing; <=15 min per sc64_session). IN FLIGHT (Luna workers, wA panes; receipts authorized):
+ (a) zd 20261020-152003-b85b = task 786d326 (amended 15:3x: park ROM turns VI fully OFF): park ROM `benchmarks/n64/sc64_park/`
+     + sc64_lock teardown uploads it (--reboot), fallback AUX reboot, env T64_SC64_TEARDOWN_PARK=0, docs :91 + AGENTS.md fix.
+     ON RECEIPT: review diff carefully (shared infra: lock/teardown/signal paths, time bound), host tests, then console
+     acceptance 3 sessions (existing ROM -> park each; next upload works; sc64_console_reset parks), tell t64-lead BEFORE it is
+     relied on fleet-wide; tell owner (screen goes dark after tests; fixes 14:2x 'repetitive' + 15:2x 'visualizer visible').
+ (b) zd 20261020-152306-f9a1 = task 2026-10-20_task_vi_mode_decoder_ab_v1.md: one decoder binary, patched VI mode word
+     (0 inherit, 1 off, 2 320x240x16, 3 640x480x32). ON RECEIPT: review (variants differ only in 4 bytes; same ELF), FREEZE
+     ms/token predictions (VI DMA bytes/s from receipt), then run modes 1/2/3 x2 alternating (~30 min) under sc64_session
+     after the park fix lands. Owner 14:2x RDRAM ask; RI_LATENCY sweep (B-P4, Z+Start gate) still unbuilt -> later, owner present.
+ Wait for both with ONE background command: `zd wait --timeout 3600 <id>` for each, chained (`zd wait A; zd wait B`).
+ (c) Sol SOL7 discovery: `git fetch -q && git log --oneline -5 origin/main -- benchmarks/n64/sol7_gemv
+     docs/research_notes/manual_sol_20261020` at restart + after own commits. When SOL7-A physical results land: check
+     prediction sha 2f9bac5 precedes the console run, bit-exact evidence, timing method (per call incl. CPU metadata prep),
+     and apply the stated rule (<+5% over SOL5 per call -> recommend stopping GEMV work; >=+10% -> continue). SOL5 per-call
+     reference = shape bench v7 SOL5 medians (results note s4). Risk to watch: ~28% extra metadata bytes per call built on CPU.
+ (d) SOL6 follow-ups (results note s6), W6 grading (H = GLM Full anonymized ffcacf2; panel C/F/G/H; off-panel blind grader
+     since I have seen the mapping), W4 grading after W5E, model_fit line DELIVERED 15:2x to z-agent-lead.
 
 ## HANDOFF #28 (15:1x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal SOL6 vs SOL5 MET 15:1x (auto-clears; do not re-set): results note 2daa8a7/80ebcb3 (s4 shape v7 5 pairs, s5 layout control
@@ -905,3 +929,6 @@ Facts for picks (kept):
 - 15:2x Neural Dream asked whether AUX reboot clears the display: NO, it restarts the staged ROM (answered in pane; power cycle
   not needed, owner's choice for a blank screen). Park ROM + teardown task 786d326 -> zd 20261020-152003-b85b (Luna; quota glide
   skipped Sonnet). t64-lead told (no reply needed). Protocol doc :91 + AGENTS.md teardown sentence wrong -> worker fixes.
+- 15:3x Owner asked about SOL7's value -> answered keep advancing + console granted (OWNER ASKS row). VI task f9a1 dispatched
+  (VI finding: decoder inherits the previous ROM's VI state; sc64aux_reboot only masks VI intr). Park task amended (VI off).
+  W6 H anonymized ffcacf2. model_fit line delivered to z-agent-lead. Self-clear at ~205k (handoff #29).
