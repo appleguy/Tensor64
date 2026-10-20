@@ -1,6 +1,15 @@
 /* Single-buffer diagnostic display. All timings include VI traffic and timer IRQs. */
 #ifndef SOL5_VIDEO_H
 #define SOL5_VIDEO_H
+
+/* On-screen title names the real build (owner 2026-10-20 14:2x). */
+#ifndef T64_SCREEN_TITLE
+#ifdef SOL6_GEMV
+#define T64_SCREEN_TITLE "Tensor64 SOL6 GEMV A/B"
+#else
+#define T64_SCREEN_TITLE "Tensor64 SOL5 benchmark"
+#endif
+#endif
 #include <libdragon.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -20,7 +29,7 @@ static void sol5_video_init(void) {
     sol5_screen=display_get();graphics_fill_screen(sol5_screen,0x000000ff);
     graphics_set_default_font();
     graphics_set_color(0xffffffff,0x000000ff);
-    graphics_draw_text(sol5_screen,16,24,"Tensor64 SOL5 benchmark");
+    graphics_draw_text(sol5_screen,16,24,T64_SCREEN_TITLE);
     graphics_draw_text(sol5_screen,16,48,"Loading / checking kernels");
     graphics_draw_text(sol5_screen,16,72,"CPU IRQ alive (1s):");
     graphics_draw_text(sol5_screen,16,104,"Progress below must advance");

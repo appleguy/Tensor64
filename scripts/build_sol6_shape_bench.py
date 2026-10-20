@@ -22,7 +22,7 @@ def main():
   if a.overlay=='sol6':
    with (src/'Makefile').open('a') as f:f.write('\nCFLAGS += -DSOL6_GEMV=1\n')
   env['N64_INST']=os.path.relpath(inst,work);(work/'obj').mkdir()
-  subprocess.run(['make','-f','src/Makefile','-j4','PROJECT_ROOT=repo','SOURCE_DIR=src','BUILD_DIR=obj','ROM_BUILD_ID=sol6_shape_bench','all'],cwd=work,env=env,check=True)
+  subprocess.run(['make','-f','src/Makefile','-j4','PROJECT_ROOT=repo','SOURCE_DIR=src','BUILD_DIR=obj','ROM_BUILD_ID=sol6_shape_bench','N64_ROM_TITLE="T64 Shape Bench '+a.overlay.upper()+'"','all'],cwd=work,env=env,check=True)
   rom=work/'sol6_shape_bench.z64'
   if not rom.exists():raise SystemExit('ROM not produced')
   syms=subprocess.check_output([str(inst/'bin/mips64-elf-nm'),str(work/'obj/sol6_shape_bench.elf')],text=True)

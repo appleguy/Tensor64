@@ -83,7 +83,7 @@ def main() -> int:
     t_start = time.monotonic()
     proc = None
     terminal = None
-    with sc64_session(f"RDRAM probe capture {rom.name}; <={int(args.session_limit)}s; read-only RDRAM timing",
+    with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; read-only RDRAM timing",
                       wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
                       preflight_ping=True, teardown_reboot=True) as session:
         out.mkdir(parents=True, exist_ok=False)

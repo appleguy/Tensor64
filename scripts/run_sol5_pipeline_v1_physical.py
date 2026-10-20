@@ -37,7 +37,7 @@ def main():
         raise ValueError('Owner requested visible status: rebuild with the one-second video heartbeat before uploading')
     if out.exists():raise ValueError('evidence is create-only')
     with sc64_session(
-        'SOL5 single-session upload/passive-capture; <=20min; no staged ROM',
+        f"{b.name} ({meta.get('gemv_variant','sol5_baseline')}) upload/passive-capture; <=20min; no staged ROM",
         wait_timeout=a.wait_lock,
         hold_timeout=1200.0,
         preflight_ping=not a.manual_reset_in_session,
