@@ -7,3 +7,7 @@ runs/
 *.pt
 *.safetensors
 __pycache__/
+
+# N64 ROM build outputs
+n64/build/
+n64/*.z64

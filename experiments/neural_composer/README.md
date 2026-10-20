@@ -101,3 +101,20 @@ Sources: [NES-MDB](https://github.com/chrisdonahue/nesmdb),
 [libdragon mixer](https://libdragon.dev/ref/group__mixer.html),
 Tensor64 \`AGENTS.md\`, \`docs/PORTFOLIO_LANES.md\` and the private
 N64 reference skills.
+
+
+## 2026-10-20 native audio and matched research update
+
+See [host feasibility receipt](RESEARCH_RECEIPT_20261020.md) for source
+archive hash, 5,273/5,278 real MIDI ingestion, private asset paths, exact
+matched CPU results, 5 ROM SHA-256 digests, build tests, and remaining
+physical acceptance gates. The [N64 prototype](n64/README.md) builds
+`neural_composer_audio_s0.z64` (audio only), plus 4/8/16/24 Hz
+**CPU** INT8-shape coexistence variants. No console timing or true RSP
+INT8 neural inference is claimed.
+
+Run the same small rights-aware CPU comparison without GPU reservations:
+
+```sh
+/Volumes/NVM/Tensor64-Private/working/neural_composer_cpu_venv/bin/python   -m experiments.neural_composer.cohort   --manifest /Volumes/NVM/Tensor64-Private/working/neural_composer_data_20261020/derived/manifest.json   --out /Volumes/NVM/Tensor64-Private/working/neural_composer_data_20261020/cohort64   --train-songs 32 --valid-songs 16 --steps 64
+```
