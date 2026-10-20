@@ -309,3 +309,49 @@ no qualified `libt3d.a`/header integration, so we have intentionally **not**
 vendored or built Tiny3D and have not preempted the SOL5/SOL6 console lane.
 No HDMI capture adapter was identified. Host PPM/PNG previews are intentionally
 untracked and never labeled as N64 HDMI images.
+
+
+## v5: physical cadence, geometry, perceptual training and Tiny3D compatibility
+
+The [v5 physical/evidence receipt](../../docs/research_notes/2026-10-20_neural_dream_v5_physical_cadence_style_tiny3d.md)
+records **10 genuinely captured, independently verified v4 ROMs**, with exact
+raw session evidence held privately outside Git. The comparison controls
+demonstrated 2D neural animation at 59.83 FPS, the combined 576-triangle
+sculpture at 33.82 FPS, 256 triangles at 46.78, and 192 triangles at 50.52.
+Updating the learned NCA every 6 instead of 3 displayed frames improved the
+full scene to 39.87 FPS. Updating only texture uploads half as often yielded
+33.98 FPS; the neural kernel, not texture transfer, was the dominant update
+expense. The independently trained coral and model-state-anchored 2D ROMs
+also measured 59.83 FPS in *short* physical runs, not long-run visual quality.
+
+The **last two ROMs were NOT measured**: `mesh144` was rejected *before
+upload* by the mandatory origin/main connectivity preflight; the batch
+aborted without attempting `mesh144_period6`. They require fresh SC64
+ownership and hash-verified sessions. The safety controller returned the
+console to the co-design lead, with no forced recovery or external process
+interference. Never treat a clear file lock as proof of slot release.
+
+For independent provenance-aware postprocessing:
+
+```sh
+../../.venv/bin/python analyze_matrix.py   "/Volumes/NVM/Tensor64-Private/working/neural-dream-physical-v4-20261020T220630Z"
+```
+
+`train_style_nca.py` provides a matched 2×2 **CPU-only** comparison of
+image-pixel training versus handcrafted local Gram-style feature losses and
+20-step versus 20/40/64-step horizon objectives. The perceptual-style
+features are luminance, spatial derivatives and a Laplacian, **not
+VGG/LPIPS or human aesthetic judgement**. An offline gradient finite-
+difference test passes, but the style+temporal trial loses long-term
+contrast and was **rejected**; no new weights were promoted. Reproduce:
+
+```sh
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python train_style_nca.py   --family coral --iterations 160 --style-weight 2 --factorial
+```
+
+The pinned Tiny3D source was compiled in a disposable *private copy* and
+failed against the installed SDK due to missing libdragon fastmath types
+(`fm_vec3_t`, `fm_mat4_t`, etc.). It is not linked into a Tensor64 ROM
+and did not affect system headers or production tools. No authentic HDMI
+capture adapter was identified; host-only PNG previews and USB pacing
+must not be presented as video capture.
