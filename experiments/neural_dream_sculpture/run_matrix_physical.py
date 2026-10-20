@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Opt-in, fail-closed v2 real-N64 experiment batch.
+
+Never auto-queues behind W7. The operator must FIRST check the lead's current
+reserved hardware slot and its release, then explicitly pass BOTH --run and
+--owner-released. A free file lock alone is not an ownership release.
+Each variant uses its own independent sc64_session through run_physical.py,
+followed by offline validation. Any failure aborts the batch, preserving
+private evidence. No power cycling of another agent's guest.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+HERE=Path(__file__).resolve().parent
+PRIVATE=Path("/Volumes/NVM/Tensor64-Private/working")
+
+def checked_matrix(path:Path,rom_root:Path=HERE):
+    manifest=json.loads(path.read_text())
+    if manifest.get("schema")!="neural_dream_v2_matrix":
+        raise ValueError("unexpected ROM manifest version")
+    rows=manifest.get("variants",[])
+    if not rows or len(rows)!=len({r["name"] for r in rows}):
+        raise ValueError("missing or duplicated ROMs")
+    for r in rows:
+        if set(r)-{"name","rom","build_dir","flags","sha256","bytes"}:
+            raise ValueError("unexpected manifest keys")
+        if "/" in r["rom"] or "\\" in r["rom"]:
+            raise ValueError("ROM path may not escape isolated build directory")
+        rom=rom_root/r["rom"]
+        if not rom.is_file() or hashlib.sha256(rom.read_bytes()).hexdigest()!=r["sha256"]:
+            raise ValueError(f"ROM missing or SHA mismatch: {r['name']}")
+    return {r["name"]:r for r in rows}
+
+def owner_active():
+    """Supplementary fail-safe only; does not prove slot release."""
+    output=subprocess.run(["ps","-axo","command"],check=True,text=True,capture_output=True).stdout
+    unsafe=[]
+    for line in output.splitlines():
+        if re.search(r"run_w7_overlap_v1_physical\.py|sc64deployer .*debug|run_.*_physical\.py|sc64_console_reset\.py",line):
+            # Exclude this Python process itself (no ps line contains the
+            # run_matrix_physical.py basename except its own command).
+            unsafe.append(line[:220])
+    return unsafe
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--matrix",type=Path,default=HERE/"build-matrix"/"manifest.json")
+    p.add_argument("--variants",default="full,2d_only,3d_only,nca_frozen,palette_static,fenced,staged_fence,coral64,caustic_full,ultraviolet,bioluminescent,lowmesh")
+    p.add_argument("--seconds",type=int,default=16)
+    p.add_argument("--run",action="store_true")
+    p.add_argument("--owner-released",action="store_true",help="explicit confirmation from CURRENT console owner that their queue has ended")
+    p.add_argument("--prefix",default="neural-dream-matrix-v2")
+    a=p.parse_args()
+    if not (12<=a.seconds<=40):p.error("--seconds must be 12..40")
+    if not re.fullmatch(r"[a-z0-9-]+",a.prefix):p.error("prefix restricted to a-z0-9-")
+    matrix=checked_matrix(a.matrix)
+    names=a.variants.split(",")
+    if not names or len(set(names))!=len(names) or any(n not in matrix for n in names):
+        p.error("variants must be unique, comma-separated names in checked matrix")
+    rows=[matrix[n] for n in names]
+    print(json.dumps({"evidence":"DRY-RUN-NO-CONSOLE" if not a.run else "CONSOLE-REQUEST",
+                       "variants":[{"name":r["name"],"sha256":r["sha256"]} for r in rows],
+                       "seconds_per_run":a.seconds,
+                       "requires_external_owner_release":True},indent=2),flush=True)
+    if not a.run:
+        print("DRY RUN ONLY; no console actions. --run --owner-released required.",flush=True)
+        return 0
+    if not a.owner_released:
+        p.error("Cannot use the console without explicit owner release confirmation")
+    running=owner_active()
+    if running:
+        p.error(f"Active physical/SC64 debug jobs: {running}. Stop this batch; NEVER terminate those jobs.")
+    if not PRIVATE.is_dir():p.error("private evidence volume not mounted")
+
+    batch_id=dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    parent=PRIVATE/f"{a.prefix}-{batch_id}"
+    parent.mkdir(exist_ok=False)
+    (parent/"matrix_input.json").write_text(json.dumps({"source_manifest":str(a.matrix),
+         "variants":rows,"start_utc":dt.datetime.now(dt.timezone.utc).isoformat()},indent=2)+"\n")
+    sys.path.insert(0,str(HERE))
+    from verify_profile import analyze
+    summaries=[]
+    try:
+        for row in rows:
+            # Do not race another owner's intervening preemption/acquisition.
+            if owner_active():
+                raise RuntimeError("Another hardware agent started during batch: stopping")
+            capture=parent/row["name"]
+            args=[sys.executable,str(HERE/"run_physical.py"),
+                  "--rom",str(HERE/row["rom"]),"--expected-sha256",row["sha256"],
+                  "--output",str(capture),"--seconds",str(a.seconds),"--run"]
+            with (parent/f"{row['name']}.launcher.log").open("w") as log:
+                result=subprocess.run(args,text=True,cwd=HERE,stdout=log,stderr=subprocess.STDOUT)
+            if result.returncode:raise RuntimeError(f"physical session {row['name']} failed; preserved its evidence")
+            report=analyze(capture,row["sha256"],min_blocks=2)
+            expected={
+                "scene":row["flags"]["DREAM_SCENE"],
+                "family":row["flags"]["DREAM_FAMILY"],
+                "upscale":row["flags"]["DREAM_UPSCALE"],
+                "bgtex":row["flags"]["DREAM_BG_TEX"],
+                "nca":row["flags"]["DREAM_NCA_ENABLE"],
+                "palette":row["flags"]["DREAM_PALETTE_CYCLE"],
+                "fence":row["flags"]["DREAM_SYNC_FENCE"],
+                "staged":row["flags"]["DREAM_STAGED_FENCE"],
+                "palette_style":row["flags"]["DREAM_PALETTE_STYLE"]
+            }
+            if report["config"]!=expected:
+                raise RuntimeError(f"guest telemetry contract diverged for {row['name']}: {report['config']} vs {expected}")
+            (parent/f"{row['name']}.verified.json").write_text(json.dumps(report,indent=2)+"\n")
+            summaries.append({"name":row["name"],"fps":report["timestamp_frame_fps"],
+                              "interval_us":report["interval_us"],"rom_sha256":row["sha256"]})
+            (parent/"progress.json").write_text(json.dumps(summaries,indent=2)+"\n")
+            print(f"PASS {row['name']}: {report['timestamp_frame_fps']} host-observed FPS",flush=True)
+    finally:
+        (parent/"summary.json").write_text(json.dumps({
+            "batch_id":batch_id, "completed":summaries,
+            "requested_names":names,"finished_utc":dt.datetime.now(dt.timezone.utc).isoformat(),
+            "complete":len(summaries)==len(rows)},indent=2)+"\n")
+    return 0
+
+if __name__=="__main__":raise SystemExit(main())

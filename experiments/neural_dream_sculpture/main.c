@@ -69,8 +69,19 @@
 #define H 32
 #define TW (DREAM_UPSCALE ? 64 : 32)
 #define TH (DREAM_UPSCALE ? 64 : 32)
-#define NU 24
-#define NV 12
+#ifndef DREAM_MESH_U
+#define DREAM_MESH_U 24
+#endif
+#ifndef DREAM_MESH_V
+#define DREAM_MESH_V 12
+#endif
+#if DREAM_MESH_U < 8 || DREAM_MESH_U > 64 || DREAM_MESH_V < 4 || DREAM_MESH_V > 32
+#error "Unsupported mesh shape: choose U in 8..64 and V in 4..32"
+#endif
+#define NU DREAM_MESH_U
+#define NV DREAM_MESH_V
+/* The 2D wedge count must remain fixed in mesh-density controls. */
+#define DREAM_BG_SLICES 24
 #define PI 3.14159265358979323846f
 #ifndef DREAM_CI4
 #define DREAM_CI4 0
@@ -340,8 +351,8 @@ static void draw_background(unsigned f) {
     rdpq_mode_combiner(RDPQ_COMBINER_FLAT);
     float cx=160.f, cy=120.f;
     float spin=f*.0061f;
-    for(int k=0;k<NU;k++) {
-        float a=spin+2.f*PI*k/NU, b=spin+2.f*PI*(k+1)/NU;
+    for(int k=0;k<DREAM_BG_SLICES;k++) {
+        float a=spin+2.f*PI*k/DREAM_BG_SLICES, b=spin+2.f*PI*(k+1)/DREAM_BG_SLICES;
         float radius=190.f+32.f*waves[(f+k*17)&255];
         float v1[2]={cx,cy};
         float v2[2]={cx+radius*cosf(a),cy+radius*sinf(a)};
@@ -386,9 +397,9 @@ static void draw_background_tex(unsigned f) {
     rdpq_set_prim_color(RGBA32(119,119,134,255));
     float spin=f*.0038f, scroll=f*.027f;
     const float cx=160.f,cy=120.f;
-    for(int k=0;k<NU;k++) {
-        float a=2.f*PI*k/NU+spin;
-        float b=2.f*PI*(k+1)/NU+spin;
+    for(int k=0;k<DREAM_BG_SLICES;k++) {
+        float a=2.f*PI*k/DREAM_BG_SLICES+spin;
+        float b=2.f*PI*(k+1)/DREAM_BG_SLICES+spin;
         float radial=226.f;
         int pos=k%4,next=(k+1)%4;
         float rr=(float)TW*.47f;

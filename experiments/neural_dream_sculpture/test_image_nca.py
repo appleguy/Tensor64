@@ -25,6 +25,47 @@ class ImageNCATests(unittest.TestCase):
             self.assertGreater(at20["ci8_entropy_bits"],2)
             self.assertTrue(all(np.isfinite(r["target_mse"]) for r in metrics["rollout"]))
 
+    def test_matrix_hash_admission(self):
+        import tempfile
+        import hashlib
+        from pathlib import Path
+        from run_matrix_physical import checked_matrix
+        from build_matrix import plan
+        self.assertGreaterEqual(len(plan()),12)
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            payload=b"Test fixture, not a physical N64 ROM."
+            (root/"fixture.z64").write_bytes(payload)
+            header={"schema":"neural_dream_v2_matrix",
+                    "variants":[dict(name="fixture",rom="fixture.z64",
+                                     build_dir="unused",flags={},
+                                     sha256=hashlib.sha256(payload).hexdigest(),
+                                     bytes=len(payload))]}
+            test_path=root/"manifest.json"
+            test_path.write_text(json.dumps(header))
+            self.assertEqual(checked_matrix(test_path,root)["fixture"]["name"],"fixture")
+            # Tampering is denied even when no physical ROMs are compiled.
+            header["variants"][0]["sha256"]="0"*64
+            test_path.write_text(json.dumps(header))
+            with self.assertRaises(ValueError):
+                checked_matrix(test_path,root)
+
+    def test_mesh_density_matched_control(self):
+        from build_matrix import plan
+        variants={row["name"]:row for row in plan()}
+        normal=variants["full"]["flags"]
+        lean=variants["lowmesh"]["flags"]
+        self.assertEqual(2*normal["DREAM_MESH_U"]*normal["DREAM_MESH_V"],576)
+        self.assertEqual(2*lean["DREAM_MESH_U"]*lean["DREAM_MESH_V"],256)
+        differing={key for key in normal if normal[key]!=lean[key]}
+        self.assertEqual(differing,{"DREAM_MESH_U","DREAM_MESH_V"})
+        # Background wedge tessellation must not share the 3D mesh U count.
+        source=(__import__("pathlib").Path(__file__).parent/"main.c").read_text()
+        self.assertIn("#define DREAM_BG_SLICES 24",source)
+        bg=source.split("static void draw_background_tex(unsigned f)")[1].split("#endif")[0]
+        self.assertIn("k<DREAM_BG_SLICES",bg)
+        self.assertNotIn("k<NU",bg)
+
     def test_ci4_upscale_memory_budget(self):
         # CI4 64*64/2 fits remaining 2KiB TMEM with TLUT enabled.
         self.assertEqual((64*64)//2,2048)
