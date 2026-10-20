@@ -82,42 +82,28 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 01:0x 10-20 | uploads: GPT-6 Sol TEACHER + ENGRAM reports | manual_gpt6sol_{teacher,engram}.md (b1bd945, 0eba190) | DONE (grade with R2) |
 | 01:0x 10-20 | "Get the latest Google doc for the Argon version of the second to last report" (= Gemini teacher) | manual_gemini_teacher.md (Drive 1NZJIMH8..., 01:01 PDT) + manual_service_comparison_v1.md Teacher section | DONE; owner told: Sol > Gemini on KD 4.2/3.4, eval 4.2/3.8, teacher 4.6/3.4 (unblinded) |
 
-## HANDOFF (00:5x PDT 2026-10-20, machine clock; O-046 self-clear #14 at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (goals/t64-codesign.txt, set 00:4x 10-20): owner RDRAM Q3 + 9th bit answered with MEASURED-PHYS B-P1/B-P2 numbers;
-EBUS A-P1 only if the owner picks it after the numbers (selector 00:4x "Measure first"); owner reset window ~9:15 AM PDT 10-20
-("do your best before then"). Re-set the goal at restart with herdr-goal self (bg) unless it is already active.
+## HANDOFF (01:3x PDT 2026-10-20, machine clock; O-046 self-clear #15 at ~215k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, re-set 01:09 via herdr-goal self): RDRAM owner questions with MEASURED-PHYS numbers. Keep it
+(still the open owner ask; proof = committed answer note). Re-set at restart with herdr-goal self (bg).
+STATE: B-P2 predictions frozen 8219ccd (01:14:10). HIL 01:14-01:15 session 20261020-0114: B-P1 guest passed but its START/RI/DEVICE
+lines were lost (USB reader attaches after upload --reboot); B-P2 s1 ran all 138 cases, data lines CRC-verified (lenient), header
+lost, device_count_mismatch (Pak = ONE device id 4). DRAFT answer note docs/research_notes/2026-10-20_rdram_physical_answers_v1.md
+has all s1 numbers, interpretation, scores vs 8219ccd and the exact NEXT steps -> read it first.
 NEXT:
- (1) zd 20261020-004729-19a8 (Sonnet, wA:p1B; task 817bac3): B-P1 ROM rebuild + parse_rdram_log.py, B-P2 ROM
-     benchmarks/n64/rdram_geometry_probe/ + verifier + builder, generic runner scripts/run_rdram_probe_physical.py. On done:
-     review receipt docs/research_notes/2026-10-20_rdram_probes_build_receipt_v1.md + diffs (verify built copies; MI upper mode
-     only as libdragon; no RDRAM register writes); B-P1 predictions already frozen in d63a9fd B4 (00:08:41); write B-P2
-     per-case predictions (my priors: uncached lw ~0.40 us [0.30,0.55] -> EBUS-read proxy lw 1.25 MB/s, ld ~2.4 MB/s; sw
-     ~0.25 us [0.12,0.45]; devices within +-5%; ping-pong same-row hit, same-bank-diff-row miss ratio 1.25 [1.08,1.6], bank
-     bit candidates bit 20 (50%) / bit 11 (25%), no difference at all (closed page) 25%; cached fill d0 34.7 MB/s +-3%) and
-     COMMIT before the run; HIL: B-P1 then B-P2 (runner under sc64_session; outputs Tensor64-Private/working/rdram_probe_v1/
-     captures/<session>); verify; answer note docs/research_notes/2026-10-20_rdram_physical_answers_v1.md (both owner questions,
-     residual per prediction, SIM v2.3 + Pareto v3 stretch implications) = goal done. Then offer EBUS (selector, with numbers).
- (2) DONE: Gemini eval + teacher saved, comparison manual_service_comparison_v1.md (owner answered). Sol teacher + engram
-     saved (b1bd945, 0eba190). Gemini engram pending (owner). zd 20261020-010218-dd59 (Sonnet, wA:p1D; task 0eba190): Qwen-subset
-     (fully overlapping) 8K/12K/16K bytes/token vs ours + Qwen3.8 tokenizer/config check -> review, give owner the decision number
-     (bytes/token cost of full overlap); then Qwen3.8-27B 4-bit goes into the batched teacher-BPB GPU request to the T64 Lead.
- (3) R2 Claude resume (owner rules in OWNER ASKS 00:0x/00:1x): eval_931f67 resume1 done 00:54 (counter $10.15 incl. first run
-     $7.06 -> ~$3.1 resume if cumulative, unconfirmed; 84 turns; NO REPORT.md: the worker obeyed the global self-clear rule and
-     wrote CURSOR.md; value = notes q1-q4 74 KB + MEASURED Pythia-70M 10-seed noise + contamination scan). Finish-only resume2
-     running in wA:p19 from 00:56 (prompt runs/eval_931f67/finish_prompt.txt; script now takes an optional 4th-arg prompt;
-     resume1 output saved as worker_resume1.out). Owner not yet told the eval cost/value: tell them with resume2's result. Then
-     kd_faf18b 9c173b8a-3374-41bf-84a5-98f926042fa3 kd (prior $12.78), teacher_cf148d 4a74bd3f-52ff-4353-9bd6-f8079aeda9c4,
-     engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b: put "headless one-shot: do not write a handoff or self-clear" in each prompt.
- (4) zd 20261020-005205-7979 (Sonnet, wA:p1C; task be71090): broad SIM v2.3 sweep (owner Q4) -> review report
-     2026-10-20_sim_broad_sweep_v1.md; answer the owner's Q4 with it; probe ROM candidates from its least-validated terms.
- (5) zd 20261020-003254-a274 (W5 MoE fault diagnosis, task e6d549d) -> review, send to T64 Lead. T64 Lead 00:5x (peer, no reply):
-     W5 pass 2 ledger b2536e0: X5 pingpong 200M 3.3659 vs X0 3.4325 NLL (supports the 1000 ms D ring pick); X3/X4 MoE ~1.6 NLL above
-     dense, router entropy ~.98, loss flat ~6 until WSD decay -> suspected fault; MoE-fault follow-up + W5 reading for the capacity
-     study are mine; seed floor X0 s1996/s1997 in the pass-1 ledger entry; L255s2027 running lane 1.
- (6) After 19a8 only (no race with its builds): ROOT-FIX t64_software_reset watchdog task (below).
- (7) Later: R2 grading (KD + eval first; off-panel blind grader), GLM grading, W6 brief, SIM v2.4 in-sample terms.
- Restart a single bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_any.sh" 20261020-004729-19a8 20261020-005205-7979
- 20261020-003254-a274 20261020-010218-dd59 /Volumes/NVM/Tensor64-Private/working/research_r2/runs/eval_931f67/resume.done
+ (1) Answer note "Next" 1-3: B-P1 start-delay fix + rerun (myself, tiny); runner ERROR non-terminal; B-P2 v2 via Sonnet medium
+     (zd send --auto bounded-code) with new-case predictions frozen before the run; finish the note; then EBUS selector with numbers.
+ (2) R2 Claude resume: eval DONE (REPORT.md 24.7 KB; total $10.42 = 7.06 + 3.08 + 0.28; value: 38 sources, MEASURED seed-noise:
+     current acceptance rule false-accepts 16.1%, contamination scan) -> TELL OWNER. kd_faf18b resume running in wA:p19 from 01:09
+     (script now has the headless/blind line); marker runs/kd_faf18b/resume.done; then teacher_cf148d 4a74bd3f-52ff-4353-9bd6-f8079aeda9c4,
+     engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b (cost+value check after each, log in runs/<run>/resume_chain.log).
+ (3) zd 20261020-010218-dd59 (Qwen-subset tokenizer, Sonnet wA:p1D) still working -> review, owner decision number.
+ (4) W5 MoE diagnosis 93f0403 REVIEWED (sound: top-1 renorm gives gate 1.0 -> no CE router grad, Switch-style fix; X3/X4 used
+     3-pass prev_token not L120's prev_token_early; arms A-E) -> NOT YET SENT to T64 Lead: send pointer + "X3/X4 invalid for ranking
+     until an arm explains the plateau" (batched, no reply needed).
+ (5) Broad SIM sweep 4c8f214 landed (frontier +29%/+57% active params vs v3 picks; 84% frontier rows 1 layer x 5-8 loops = cost-model
+     artifact; RSP GEMV binds; 5 least-validated terms with probe ROMs) -> review note 2026-10-20_sim_broad_sweep_v1.md, answer owner Q4.
+ (6) After RDRAM: ROOT-FIX t64_software_reset watchdog task (below). (7) Later: R2 grading, GLM grading, W6 brief, SIM v2.4.
+ One bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_any.sh" 20261020-010218-dd59 /Volumes/NVM/Tensor64-Private/working/research_r2/runs/kd_faf18b/resume.done (+ new zd ids)
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; `zagent-task-label`; end turns "Needs you: ..."; read Google Docs via
   a Sonnet helper (83 KB doc = ~20k tokens), uploads via cp.
 ROOT-FIX t64_software_reset (O-052 theme, owner asked >=5x): TODAY covered without owner = CPU exception, libdragon RSP crash,
@@ -439,3 +425,8 @@ Facts for picks (kept):
   Goal registered in this pane 01:06 (from the 00:4x herdr-goal set) while self-clear #14 relaunch was pending at ~262k context:
   paused the goal (herdr-goal pause self) so the relaunch can run; FRESH SESSION: re-set the goal from goals/t64-codesign.txt, then
   HANDOFF NEXT (1) starting at the receipt review.
+- 01:08 PDT restart after self-clear #14. Goal review: KEPT (RDRAM owner asks still open; proof = committed answer note), re-set via
+  herdr-goal self (bg). eval_931f67 resume2 done 00:57 (REPORT.md; $10.42 total) -> kd resume launched 01:09 (wA:p19). Reviewed B-P2
+  main.c (safe: register reads only, writes only in own scratch; MI upper mode like libdragon). 8219ccd predictions frozen 01:14:10.
+  HIL 01:14:57-01:15:19: B-P1 guest passed, inventory lines lost (USB attach race); B-P2 s1 complete data (CRC a1a625ad matches),
+  header lost, Pak = one device. Draft answer note committed. Self-clear #15.
