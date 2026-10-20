@@ -112,6 +112,9 @@ the console step is now settled by the owner's 10:5x selector, the rest still op
  (C) W6 GLM Full: glm-lead r3 ETA raw/glm_full.json ~12:30 PM (worst ~2:50 PM) -> anonymize.py glm_full -> commit answers/.
      Flash: no WRX80 window yet (non-blocking).
  (D) W4 4-way grading after the T64 Lead's MoE re-run (W5D reading + re-run ask sent 10:4x: X3/X4 prev_token_early 50M+200M).
+     T64 Lead 11:0x: W5E QUEUED e47b80b (X3 8x512 200M, X4 32x512 50M+200M, prev_token_early; X3 50M = W5D_A 4.152), after
+     the tokenizer arms (~1.5-2 h), ~1 GPU-h; one DONE line when the _eval rows ran. prev_token flag/assert in
+     t64cs_hybrid.py is MINE (shared-dirty file) -> backlog. Worker b40c already committed dd4a009 + 6380516 (review them).
  (E) Backlog: hang-note audit fixes (after W7 runs; sc64aux change must not race them), W7 v2 ISR busy hardening, VI-off decode
      probe, sweep vetting probes, SIM v2.4, ALM 7ec6b4e review, one batched GPU request to the T64 Lead.
 
