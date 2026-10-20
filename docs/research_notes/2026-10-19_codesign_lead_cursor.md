@@ -70,12 +70,8 @@ then regenerate the W1 Pareto. SIM-fix commit for both = 494c7c1 (SIM v2.3). X5:
 X5 v3 s1 ACCEPTED (strict_reverify.json; ring -10.1% vs SIM). s2/s3 chain was running at handoff (script scratchpad
 hil_chain_x5v3_s23.sh -> captures/20261019_v3_s{2,3}{,.log,.reset.log}; uses the fixed runner c625d09).
 NEXT (fresh session):
- (1) If the s2/s3 chain finished: score with `python3 experiments/t64_quality/score_heldout_sessions_v1.py --session <s1> --session
-     <s2> --session <s3> --sim ctrl_resident=439.5 --sim x5g3=884.9 --sim x5g3_cr=806.4 --sim x5g3_ring_cr=542.0 --prior
-     ctrl_resident=439 --prior x5g3=877 --prior x5g3_cr=800 --prior x5g3_ring_cr=530` (s1 dir has strict_reverify.json; check the
-     scorer reads it). Ledger entry + Q6/W2 row (X5: depth-1 rows pass ~-1-2%; ring fails/marginal: SIM exposed wait 91.5 vs
-     measured ~52 -> SIM over-predicts PI idle; cache-op mechanism CONFIRMED: 72.6 ms hit ops -> 0.28 ms with cpu_read_ranges).
-     If the chain died mid-run: `python3 scripts/sc64_console_reset.py` first, then rerun missing sessions.
+ (1) DONE 23:30: X5 v3 s1-s3 accepted, scored (captures/score_v3.json), ledger + Q6 8f2b14a: depth-1 -1.7%/-1.1% PASS,
+     ring -10.07% FAIL (SIM over-predicts PI idle; exposed wait 51.6 vs 91.5). X5 half of the /goal is met.
  (2) MoE v3 (ROM b160b3c6, build .../heldout_moe_v3/build_v3_r1p2g6, receipt 5d89cd8; NOT yet reviewed in depth): plan deltas vs
      the SIM's 22:5x predictions: prompt 123 (not 126), gen 6, 2 prompts; t2 2 slots/layer (6 x 208,896 B), x3w 1 slot (626,688 B);
      t2 top-2 fetches issued back to back, issuing the 2nd fences the 1st (SIM v2.3 assumed exactly this serial contract).
@@ -92,7 +88,7 @@ OTHER IN FLIGHT: research round R2 (8 runs, owner-chosen "Both, then compare"; R
   owner may add Gemini/ChatGPT DR answers (web_brief_*.md sent). Codex 5h limit 38% at 23:15 -> Luna runs may pause; resume
   with /goal resume in their panes. ALM trainer landed 7ec6b4e (Sonnet e32d) - NOT reviewed. Eval instrument 771d33a + teacher
   Stage 0 3cb2614 -> ONE batched GPU request to the T64 Lead still owed (eval dumps L255/L257/L256 + 1B seed proxy; teacher
-  Stage 2 baseline BPB smoke-first). W4 GLM Full still decoding (grade 4 together). W6 brief after MoE v3.
+  Stage 2 baseline BPB smoke-first). W4 GLM FULL LANDED 23:28 (glm-lead): .../strategic-review/t64-jit-runs/w4-capacity-review-0898b3e-r3/request/answer.md (Mac M2 Ultra, engine e9859d7d, 10,507 completion tok, 0.816 tok/s) -> grade Fable/Sol/Full/Flash blind together (off-panel grader). GLM Full batch bench: I wrote 15 unique T64 prompts (owner 23:27 via glm-lead: 'high value and unique prompts from T64; don't duplicate the same prompt across the batch') at .../full-batch-bench-20261019/t64-prompts/prompts.json; glm-lead sends answers -> skim for usable ideas. W6 brief after MoE v3.
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; no model loads on the Mac while GLM Full runs; `zagent-task-label`;
   end turns "Needs you: ...".
 
@@ -350,3 +346,4 @@ Facts for picks (kept):
   maintenance pre 36.3 + post 36.3 ms, map 4.0; cr post 0.28 -> CONFIRMED the ~73 ms was cache ops. Ring exposed wait 51.6 vs
   SIM 91.5 (SIM over-predicts PI idle). s2/s3 chain running (bg b8ucr1pz1). MoE v3 e278 done ($2.70), not reviewed yet.
   Research round R2 launched (owner rows 23:0x-23:1x). Codex 5h limit was 38% left at 23:15 (4 Luna xhigh runs may pause on it).
+- 23:3x X5 family DONE (8f2b14a). GLM Full W4 landed; 15 GLM batch prompts written for glm-lead. Self-clear #11.
