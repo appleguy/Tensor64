@@ -25,6 +25,8 @@ def main():
   subprocess.run(['make','-f','src/Makefile','-j4','PROJECT_ROOT=repo','SOURCE_DIR=src','BUILD_DIR=obj','ROM_BUILD_ID=sol6_shape_bench','all'],cwd=work,env=env,check=True)
   rom=work/'sol6_shape_bench.z64'
   if not rom.exists():raise SystemExit('ROM not produced')
+  syms=subprocess.check_output([str(inst/'bin/mips64-elf-nm'),str(work/'obj/sol6_shape_bench.elf')],text=True)
+  if ' rsp_gemv_text_start' not in syms:raise SystemExit('RSP ucode image missing: rsp_gemv.S was not built by the n64.mk RSP rule')
   subprocess.run(['python3',str(ROOT/'benchmarks/n64/patch_telemetry_rom_header.py'),str(rom)],check=True)
   dest=out/'sol6_shape_bench.z64';shutil.copyfile(rom,dest)
  overlay=ROOT/'benchmarks/n64/sol5_pipeline_v1'/('rsp_gemv_pipeline_sol6.S' if a.overlay=='sol6' else 'rsp_gemv_pipeline_cached_wait.S')

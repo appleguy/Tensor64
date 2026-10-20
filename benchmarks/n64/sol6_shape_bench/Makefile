@@ -28,7 +28,6 @@ $(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 -include $(wildcard $(BUILD_DIR)/*.d)
-$(BUILD_DIR)/rsp_gemv.o: $(SOURCE_DIR)/rsp_gemv.S
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c $< -o $@
+# rsp_gemv.o comes from n64.mk's %.S rule (rsp* prefix -> RSP ucode); an explicit
+# $(CC) rule here would assemble the overlay as VR4300 code.
 $(BUILD_DIR)/sol6_shape_bench.elf: $(OBJS)
