@@ -259,3 +259,10 @@ Facts for picks (kept):
   commits before verified captures or named failure records; no clock targets); re-set via herdr-goal self (bg) + owner /goal.
   Reviewed Sonnet 4481f0b (fail-fast echo, MoE boot SD init ROM A sequence, X5 named steps): failure paths only; X5 decode CRC now
   computed once after t1 (outside timed window); OK. Worker still building v2.2 ROMs (zd wait bg).
+- 21:16 Sonnet 581d done ($0.67, ~4 min; b210165 indentation fix; receipts 9d99b8c): MoE v2.2 ROM 4ce57b0b (24/24 oracle), X5 v2.2
+  ROM cfe1f053. Carry-over addenda 1eb6fd1 (21:16:16) BEFORE runs. HIL chain (bg bi3c9z837, script in my scratchpad
+  hil_chain_v22.sh): X5 v2.2 s1 21:16-21:35 TIMEOUT again (start -> failure-path RUN flush, no ERROR on USB). Cause: X5 builder
+  staged hardware_telemetry.c from the 8e73370 pin -> echo missing (Sonnet's receipt claimed it; its test only read the repo file).
+  Fixed ae9f138 (telemetry live); build 23 ROM 85fbebaa (sources differ only in telemetry; oracle identical; 17 tests); addendum
+  bb2e420 (21:37:54). MoE v2.2 s1 PASSED boot SD check, decoding (cases 0-1 seen). Queued X5 b23 s1 after the chain (bg bpym1b1qx).
+  Sonnet data point: missed that the builder pins telemetry to 8e73370 (review gap: verify the staged copy, not the repo file).
