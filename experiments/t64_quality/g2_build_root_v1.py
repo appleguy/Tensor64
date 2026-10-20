@@ -84,6 +84,8 @@ def main():
         if nz.any(): blk["near_dup_cluster_id"][nz] = pos2ord[(cl[nz] - 1).astype(np.int64)] + 1
         M[i:i + CH] = blk
     M.flush(); del M, C, Msrc, Csrc, Lsrc, pos2ord
+    blk = cl = nz = None
+    import gc; gc.collect()  # Windows: release memmap handles before unlink (2026-10-20 G2 build died here on cluster.raw)
     for t_ in ("start.raw", "length.raw", "meta.raw", "cluster.raw", "pos2ord.npy"): (tmp / t_).unlink()
     with (tmp / "groups.tsv").open("w", encoding="utf8") as f:
         f.write("source_group_id\tgroup_string\n")
