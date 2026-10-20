@@ -81,3 +81,34 @@ The generic runner needs **no change**: it already takes `--done-prefix`, treats
 - AUX idle after DONE is the geometry probe's unbounded wait for the host reboot (the runner's session teardown performs it), not a time-bounded poll. A crash still uses the unchanged bounded crash-recovery path, **which cannot run if the freeze happens while EBUS is on**.
 - Score definitions I chose where the note was loose: (a) all valid 32-bit EBUS reads in c1-c3 are <= 0xF; (b) exact nibbles 0x3 / 0xC for the two named stores in all reps; (c) read-back == written nibble in all c2 windows; (d) data word after the window == written nibble in all windows = "overwritten", == pre-window data in all = "survived"; (e) nibble changes at some step of the 0xA sequence in every rep (exact ares trajectory also reported); (f) median ticks/access and hidden MB/s (0.5 B per `lw`, 1 B per `ld`) both inside the note's ranges; (g) complete log with END passed.
 - Host-only: not run in ares (EBUS timing and freeze behaviour there would not be physical evidence anyway).
+
+## Addendum 2026-10-20 07:3x PDT (t64-codesign): rebuild with the fixed sc64aux ISR
+
+**Reason:** SC64 protocol section 4 rule R3. The ROM above was built before `f9f8d2a`, whose CART-IRQ ISR fix (wait <= 50 ms for PI
+DMA, then PI reset, then ID handshake <= 10 ms) is what makes a host AUX reboot reliable (hang-recovery acceptance `248ae2d`,
+capture `hang_recovery_v2/captures/20261020-071955`). Probe sources (`main.c`, `ebus_win.S`, `gen_cases.py`, `Makefile`) are
+unchanged; only the linked `sc64aux.c` differs. The old build in `build/` is kept as is and is **not** to be run.
+
+| | |
+|---|---|
+| ROM | `/Volumes/NVM/Tensor64-Private/working/ebus_ap1_v1/build_v2/t64_ebus_probe.z64`, 196,608 B |
+| sha256 (`zhash`) | `fe15e31c3f7baa1a8ea22f698151553ae5f7bfa7db29d4b6743d0c1569324020` |
+| build id | `79d3bdedf-abdc1a3ea091` (HEAD `79d3bde`, probe and sc64aux sources clean, `dirty: false`) |
+| ELF sha256 | `c636be3e237513c5e6a00f91b427883df9d4151ae23be77fcf67f0125eb94152` |
+| case list | 245 windows, sha256 `8755679b...02fa1` (identical to the first build) |
+| window audit | `ok: true`, no problems, sha256 `90215959...ae8b1`; every routine at the same address and I-cache lines as the first build (`ebus_*` lines 36-71, `run_window` 336-344, no overlap) |
+
+Checks rerun: `scripts/build_ebus_ap1_probe_v1.py` (guard + clean-source check + audit) and
+`python3 -m unittest test_verify_capture` in `benchmarks/n64/ebus_probe/` (pass). Predictions (a)-(g) stay as frozen in `d63a9fd`.
+
+HIL command for the one run (owner selector 06:4x: "Run ~9:00 AM", reset window ~9:15 AM PDT):
+
+```
+python3 scripts/run_rdram_probe_physical.py \
+  --rom /Volumes/NVM/Tensor64-Private/working/ebus_ap1_v1/build_v2/t64_ebus_probe.z64 \
+  --expect-sha fe15e31c3f7baa1a8ea22f698151553ae5f7bfa7db29d4b6743d0c1569324020 \
+  --done-prefix 'T64EBUS,DONE' --session-limit 180 \
+  --output /Volumes/NVM/Tensor64-Private/working/ebus_ap1_v1/capture_<YYYYmmdd-HHMMSS>
+python3 benchmarks/n64/ebus_probe/verify_capture.py --log <capture>/usb_log.txt \
+  --receipt /Volumes/NVM/Tensor64-Private/working/ebus_ap1_v1/build_v2/build_receipt.json [--partial] -o <capture>/summary.json
+```
