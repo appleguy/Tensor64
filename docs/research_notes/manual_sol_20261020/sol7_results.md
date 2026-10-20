@@ -161,3 +161,39 @@ Frozen performance forecast authority: SOL7-A commit **2f9bac5**, unchanged (512
 **Session coordination warning:** A separate SOL5-v7 control process acquired the shared SC64 lock around **2026-10-20T23:22:45.139+00:00**, only **18.5 seconds after** this SOL7 session ended. Regardless of its numerical outcome, that control is **inadmissible** for the owner's >=60-second separated alternating series. SOL7 did not launch, interrupt, or touch that concurrent process. Before timing pilot, ensure both timing and control runners enforce the 60-second gap themselves, and scorer rejects too-short separation. Do not count a timing rate from this correctness session.
 
 **Done:** physical 26/26 verified. **Next:** safeguarded, single physical timing pilot. **Blocked:** no numerical correctness blocker; timing/stop rule intentionally not attempted in this increment; respect exclusive SC64 ownership.
+
+## Phase 6 closeout: real-N64 full-matrix, v7 A/B, and owner STOP rule (2026-10-20)
+
+**DECISION: STOP GEMV kernel optimization.** Based on **MEASURED-PHYS** three independent SOL7-A timing sessions against the original five-session SOL5 v7 baseline, the geometric mean of the three body-shape **whole-call** throughput ratios is **0.27876x**, or **-72.124%** relative change. This is far below the owner's +5% continuation floor. The fresh, strictly parsed two-SOL5-control comparison yields **0.27810x / -72.190%**, but is corroborative rather than the formal gap-qualified result because an independent concurrent physical session violated the *global* 60-second separation. No further INT4 GEMV kernel experiments are recommended without explicit new owner direction.
+
+### MEASURED-PHYS acceptance and hashes
+
+- Verified **88/88 real-N64 RSP canary** remains preserved in private folder physical-canary-20261020T223226Z.
+- Verified **26/26 real-N64 full-matrix signed INT4 cases**, every unique case independently logged, with valid intermediate signed32 prefix overflow/cancellation and invalid final signed32 overflow rejection. Accepted session private folder: physical-full-20261020T231741Z; ROM SHA256 1c2981c871b09b3ad360659655030e8aa3e9224495e598e2e500fda74ee8688b; log SHA256 66e719f5bc722cbd54be171fbe5a0a080bee946a5ee25e648f3d6b2f7a3de400. Note that another concurrent worker additionally recorded a valid 26/26 full-matrix capture in physical-full-20261020T232209Z, discussed under the coordination warning below.
+- Timing firmware identity **SOL7-A ROM SHA256 bc2814f89658c662f3ee31dfaa6d1a81eacd983375bdd87172980db1bc5f4f8b**, using exact SOL5 v7 random data order, boundary scales and activations; original **SOL5 v7 ROM SHA256 ee56669ada6040e713ef5675e4e20507d2ca514f444acba10bb2e811bf38f2e1**. All measured shapes matched the same independent expected output CRC32 in all sessions. Real console was parked at every completed session teardown.
+- The **three SOL7 physical timing receipts** are physical-timing-20261020T231901Z, physical-timing-20261020T232130Z, and physical-timing-20261020T232400Z; **two original SOL5 control receipts** are physical-control-sol5-v7-20261020T232014Z and physical-control-sol5-v7-20261020T232245Z. Each contains individual USB output, ROM copy, upload report, and result/clock metadata under /Volumes/NVM/Tensor64-Private/working/sol7_gemv/. Raw files remain private; the summarized metrics and audit flags are committed in benchmarks/n64/sol7_gemv/sol7a_v7_physical_score_20261020.json.
+
+### MEASURED-PHYS per-shape medians (MMAC/s)
+
+| Shape | SOL7 whole-call (3 sessions) | Historical SOL5 whole-call (5 sessions) | Fresh SOL5 control (2 sessions; gap-qualified caveat) | SOL7 RSP-only | Fresh SOL5 RSP-only | Frozen SOL7-A forecast |
+|---|---:|---:|---:|---:|---:|---:|
+| 512x512 | **32.734** | 116.070 | 116.413 | 103.765 | 131.970 | 135.0 [112,157] |
+| 1024x512 | **32.672** | 119.250 | 119.607 | 104.649 | 132.727 | 136.2 [113,158] |
+| 512x1024 | **33.649** | 120.030 | 120.171 | 105.744 | 125.700 | 132.8 [110,155] |
+| 8192x128 | **26.837** | 80.290 | 80.888 | 98.923 | 121.662 | 137.9 [114,159] |
+
+All four body/head **whole-call** frozen intervals from SOL7-A **commit 2f9bac5** missed, by a very large margin. The 128x512 diagnostic also passed every session (SOL7 whole-call ~34.43 MMAC/s). SOL7 whole-call spans CPU creation of per-invocation affine metadata, cache operations, RSPQ execution and checked signed48 output unpack; fixed offline weight-layout repacking is excluded. RSP-only spans rspq_write through rspq_wait. SOL5 original v7 per-call control uses its own original measurement contract; labels have not been changed post-hoc. Ares throughput was not used for this score.
+
+**Bottleneck interpretation (ANALYTIC from physical windows):** 512x512 SOL7 whole-call median ticks ~375,386 versus RSP-only ~118,422; the difference (~256,964 ticks, ~68% of the call, based on separately taken medians) is outside the RSPQ timing window. Even RSP-only is ~16-21% slower than fresh SOL5 v7 controls on these shapes. Thus neither CPU-side preprocessing nor the current RSP execution achieves a speed advantage. This is a diagnosis, **not** an invitation to run further optimization: the measured owner stop rule overrides speculative design improvements.
+
+### Exact coordination/protocol audit
+
+The **five selected benchmark sessions** executed in requested logical alternation SOL7 / SOL5 / SOL7 / SOL5 / SOL7, each using exclusive sc64_session, no AUX/SRAM polling inside guest/timed windows, and their *selected-receipt* consecutive gaps were each at least 60 seconds. However a **separate worker** uploaded and ran the same 26-case full-matrix correctness ROM from 23:22:09.189Z to 23:22:26.674Z, **28.163 s** after the preceding SOL7 #2 ended and only **18.465 s** before the second SOL5 v7 control started. The worker independently committed its correctness evidence as 94071bc. This violates the global >=60-second gap across *all* console sessions; do not claim complete globally spaced alternating controls. The second fresh control is therefore treated as **exploratory/corroborative**, not part of a formally gap-qualified matched A/B series. No failed/crashed guest or AUX silence occurred, and no runner bypassed the exclusive lock, but the shared lock alone does not enforce inter-session cooldown. Both fresh controls nevertheless reproduced historical SOL5 throughput to within ~0.5%, and the formal comparison against the prior valid five-session SOL5 v7 dataset produces the same stop decision. No additional GEMV tests were performed to resolve this protocol deviation because the owner-defined stop rule has been overwhelmingly met.
+
+### Provenance and closure
+
+- **MEASURED-PHYS primary score**: three SOL7 sessions, historical SOL5 v7 five-session medians, three body shapes = **-72.124%, 0.27876x**; owner rule under +5% => **STOP GEMV kernel work**.
+- **MEASURED-PHYS corroborating calculation** using the two fresh SOL5 controls (not globally gap-qualified) = **-72.190%, 0.27810x**, same decision.
+- Frozen SOL7-A prediction SHA **2f9bac5** cited, never revised. SOL7-B SHA 50035f3 preserved untouched.
+- All original private raw captures and receipts preserved; no performance metrics from Ares or speculative issue schedules substituted for physical evidence.
+- **Status:** Done: full numerical gate, shape timing, controls, final stop score, raw evidence. Next: no SOL7 GEMV kernel optimization under current owner rule; other Tensor64 research lanes can proceed independently. Blocked: no hardware correctness blocker; one global cooldown protocol deviation disclosed, which does not change stop recommendation.

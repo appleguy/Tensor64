@@ -1,0 +1,185 @@
+{
+  "decision_basis": "three independent SOL7 physical timing sessions against pre-existing five-session SOL5 v7 medians",
+  "fresh_control_receipts": [
+    "/Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-control-sol5-v7-20261020T232014Z/receipt.json",
+    "/Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-control-sol5-v7-20261020T232245Z/receipt.json"
+  ],
+  "fresh_controls_caveat": {
+    "admissible_as_global_gap_matched_A_B": false,
+    "gap_extra_full_to_sol5_control2_sec": 18.465,
+    "gap_sol7_timing2_to_extra_full_sec": 28.163,
+    "interleaved_receipt": "/Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-full-20261020T232209Z/receipt.json",
+    "reason": "independent physical full-matrix session inserted between SOL7 timing #2 and SOL5 control #2; global SC64 60-second cooldown not respected"
+  },
+  "fresh_controls_exploratory_score": {
+    "body_geomean_improvement_pct": -72.19,
+    "body_geomean_ratio": 0.2781,
+    "original_prediction_commit": "2f9bac5",
+    "owner_stop_rule": "STOP GEMV kernel work",
+    "per_shape": [
+      {
+        "frozen_interval": [
+          112.0,
+          157.0
+        ],
+        "frozen_point": 135.0,
+        "frozen_range_hit": false,
+        "ratio_call": 0.28119,
+        "ratio_rsp": 0.78628,
+        "shape": "512x512",
+        "sol5_reference_call": 116.413,
+        "sol5_reference_rsp": 131.97,
+        "sol5_v7_mmac_call": 116.07,
+        "sol5_v7_mmac_rsp": 131.72,
+        "sol7_mmac_call": 32.734,
+        "sol7_mmac_rsp": 103.765
+      },
+      {
+        "frozen_interval": [
+          113.0,
+          158.0
+        ],
+        "frozen_point": 136.2,
+        "frozen_range_hit": false,
+        "ratio_call": 0.27316,
+        "ratio_rsp": 0.78846,
+        "shape": "1024x512",
+        "sol5_reference_call": 119.607,
+        "sol5_reference_rsp": 132.727,
+        "sol5_v7_mmac_call": 119.25,
+        "sol5_v7_mmac_rsp": 132.47,
+        "sol7_mmac_call": 32.672,
+        "sol7_mmac_rsp": 104.649
+      },
+      {
+        "frozen_interval": [
+          110.0,
+          155.0
+        ],
+        "frozen_point": 132.8,
+        "frozen_range_hit": false,
+        "ratio_call": 0.28001,
+        "ratio_rsp": 0.84124,
+        "shape": "512x1024",
+        "sol5_reference_call": 120.171,
+        "sol5_reference_rsp": 125.7,
+        "sol5_v7_mmac_call": 120.03,
+        "sol5_v7_mmac_rsp": 125.65,
+        "sol7_mmac_call": 33.649,
+        "sol7_mmac_rsp": 105.744
+      },
+      {
+        "frozen_interval": [
+          114.0,
+          159.0
+        ],
+        "frozen_point": 137.9,
+        "frozen_range_hit": false,
+        "ratio_call": 0.33178,
+        "ratio_rsp": 0.8131,
+        "shape": "8192x128",
+        "sol5_reference_call": 80.888,
+        "sol5_reference_rsp": 121.662,
+        "sol5_v7_mmac_call": 80.29,
+        "sol5_v7_mmac_rsp": 121.17,
+        "sol7_mmac_call": 26.837,
+        "sol7_mmac_rsp": 98.923
+      }
+    ],
+    "physical_control_count": 2,
+    "physical_session_count": 3,
+    "source": "MEASURED-PHYS only",
+    "stop_rule_comparator": "alternating fresh SOL5 v7 controls"
+  },
+  "frozen_prediction_commit": "2f9bac5",
+  "full_matrix_physical_26_case_receipt": "/Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-full-20261020T231741Z/receipt.json",
+  "historical_baseline_formal_score": {
+    "body_geomean_improvement_pct": -72.124,
+    "body_geomean_ratio": 0.27876,
+    "original_prediction_commit": "2f9bac5",
+    "owner_stop_rule": "STOP GEMV kernel work",
+    "per_shape": [
+      {
+        "frozen_interval": [
+          112.0,
+          157.0
+        ],
+        "frozen_point": 135.0,
+        "frozen_range_hit": false,
+        "ratio_call": 0.28202,
+        "ratio_rsp": 0.78777,
+        "shape": "512x512",
+        "sol5_reference_call": 116.07,
+        "sol5_reference_rsp": 131.72,
+        "sol5_v7_mmac_call": 116.07,
+        "sol5_v7_mmac_rsp": 131.72,
+        "sol7_mmac_call": 32.734,
+        "sol7_mmac_rsp": 103.765
+      },
+      {
+        "frozen_interval": [
+          113.0,
+          158.0
+        ],
+        "frozen_point": 136.2,
+        "frozen_range_hit": false,
+        "ratio_call": 0.27398,
+        "ratio_rsp": 0.78998,
+        "shape": "1024x512",
+        "sol5_reference_call": 119.25,
+        "sol5_reference_rsp": 132.47,
+        "sol5_v7_mmac_call": 119.25,
+        "sol5_v7_mmac_rsp": 132.47,
+        "sol7_mmac_call": 32.672,
+        "sol7_mmac_rsp": 104.649
+      },
+      {
+        "frozen_interval": [
+          110.0,
+          155.0
+        ],
+        "frozen_point": 132.8,
+        "frozen_range_hit": false,
+        "ratio_call": 0.28034,
+        "ratio_rsp": 0.84158,
+        "shape": "512x1024",
+        "sol5_reference_call": 120.03,
+        "sol5_reference_rsp": 125.65,
+        "sol5_v7_mmac_call": 120.03,
+        "sol5_v7_mmac_rsp": 125.65,
+        "sol7_mmac_call": 33.649,
+        "sol7_mmac_rsp": 105.744
+      },
+      {
+        "frozen_interval": [
+          114.0,
+          159.0
+        ],
+        "frozen_point": 137.9,
+        "frozen_range_hit": false,
+        "ratio_call": 0.33425,
+        "ratio_rsp": 0.8164,
+        "shape": "8192x128",
+        "sol5_reference_call": 80.29,
+        "sol5_reference_rsp": 121.17,
+        "sol5_v7_mmac_call": 80.29,
+        "sol5_v7_mmac_rsp": 121.17,
+        "sol7_mmac_call": 26.837,
+        "sol7_mmac_rsp": 98.923
+      }
+    ],
+    "physical_control_count": 0,
+    "physical_session_count": 3,
+    "source": "MEASURED-PHYS only",
+    "stop_rule_comparator": "historical SOL5 v7 five-session medians"
+  },
+  "recommendation": "STOP GEMV kernel work per owner under +5% body geomean rule; do not optimize SOL7-A or SOL7-B further absent a new owner directive",
+  "schema": "tensor64-sol7-physical-v7-final-v1",
+  "sol5_v7_control_rom_sha256": "ee56669ada6040e713ef5675e4e20507d2ca514f444acba10bb2e811bf38f2e1",
+  "sol7_timing_rom_sha256": "bc2814f89658c662f3ee31dfaa6d1a81eacd983375bdd87172980db1bc5f4f8b",
+  "timing_receipts": [
+    "/Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-timing-20261020T231901Z/receipt.json",
+    "/Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-timing-20261020T232130Z/receipt.json",
+    "/Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-timing-20261020T232400Z/receipt.json"
+  ]
+}
