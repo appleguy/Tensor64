@@ -28,6 +28,32 @@ def test_defer_stats_keeps_logits_and_skips_gate_stat():
     assert "engram_gate_mean" not in m.last_stats
 
 
+def _three_step_device_telemetry(enabled):
+    torch.manual_seed(441)
+    m = _tiny().train()
+    m.device_telemetry = enabled
+    m.engram.device_telemetry = enabled
+    opt = torch.optim.AdamW(m.parameters(), lr=1e-3)
+    batches = [(torch.randint(0, 256, (2, 8)), torch.randint(0, 256, (2, 8)),
+                torch.randint(0, 256, (2, 2))) for _ in range(3)]
+    observed = []
+    for x, y, left in batches:
+        opt.zero_grad(set_to_none=True)
+        logits, aux = m(x, left_ctx=left)
+        loss = torch.nn.functional.cross_entropy(logits.float().reshape(-1, 256), y.reshape(-1)) + aux
+        loss.backward()
+        grad_norm = torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
+        opt.step()
+        stats = m.stats_for_log()
+        observed.append((loss.detach().item().hex(), float(grad_norm).hex(),
+                         {k: round(v, 4) for k, v in stats.items()}))
+    return observed
+
+
+def test_device_telemetry_three_step_eager_is_bitwise_equal():
+    assert _three_step_device_telemetry(False) == _three_step_device_telemetry(True)
+
+
 def test_jit_rmsnorm_matches_eager_forward_and_grad():
     n = M.RMSNorm(64)
     x = torch.randn(4, 8, 64, requires_grad=True)

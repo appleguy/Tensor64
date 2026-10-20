@@ -385,6 +385,7 @@ class T64CSHybrid(nn.Module):
             self.head_a = nn.Parameter(torch.empty(cfg.d_model, cfg.head_rank))
             self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
         self.qat_enabled = False
+        self.device_telemetry = False
         self.compile_block = False
         self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
         self.moe_dispatch = "legacy"
@@ -636,9 +637,10 @@ class T64CSHybrid(nn.Module):
                     "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
                 })
         if gate_mean is not None and self.collect_stats:
-            self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
-            if getattr(self.engram, "stats", None):
-                self.last_stats.update(self.engram.stats)
+            if not getattr(self.engram, "device_telemetry", False):
+                self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
+                if getattr(self.engram, "stats", None):
+                    self.last_stats.update(self.engram.stats)
         if cfg.use_moe and cfg.moe_telemetry and rctx is not None:
             self._record_moe_telemetry(rctx, b, s)
         return logits, aux, h_final
@@ -655,6 +657,15 @@ class T64CSHybrid(nn.Module):
             "moe_bytes_tok_cache1": tel["bytes_per_token_cache1"],
             "moe_bytes_tok_cache2": tel["bytes_per_token_cache2"],
         })
+
+    def stats_for_log(self) -> Dict[str, float]:
+        """Return Python scalars for the trainer log, reading device telemetry once."""
+        stats = dict(self.last_stats)
+        if self.device_telemetry and self.engram is not None and hasattr(self.engram, "read_device_stats"):
+            stats.update(self.engram.read_device_stats())
+            if "engram_v2_gate_mean" in stats:
+                stats["engram_gate_mean"] = stats["engram_v2_gate_mean"]
+        return stats
 
 
 def build_model(cfg_dict: Optional[Dict[str, Any]] = None) -> T64CSHybrid:

@@ -139,6 +139,8 @@ class EngramV2(nn.Module):
         for i, t in enumerate(self.tables):
             self.register_buffer(f"touched{i}", torch.zeros(t.shape[0], dtype=torch.bool))
         self.stats: Dict[str, float] = {}
+        self.device_telemetry = False
+        self.register_buffer("_device_stats", torch.zeros(_GATE_BINS + len(self.tables) + 1), persistent=False)
         self.reset_parameters()
 
     def reset_parameters(self) -> None:
@@ -179,7 +181,21 @@ class EngramV2(nn.Module):
         g = gate.detach().float().flatten()
         hist = torch.histc(g, bins=_GATE_BINS, min=0.0, max=1.0) / g.numel()
         per_table = [getattr(self, f"touched{i}").float().mean() for i in range(len(self.tables))]
-        vec = torch.cat([hist, torch.stack(per_table), g.mean().view(1)]).cpu().tolist()
+        vec_t = torch.cat([hist, torch.stack(per_table), g.mean().view(1)])
+        if self.device_telemetry:
+            self._device_stats.copy_(vec_t)
+            return
+        vec = vec_t.cpu().tolist()
+        self._set_stats_from_values(vec)
+
+    @torch.no_grad()
+    def read_device_stats(self) -> Dict[str, float]:
+        """Materialize deferred telemetry once, after the model forward/log step."""
+        if not self.device_telemetry:
+            return self.stats
+        return self._set_stats_from_values(self._device_stats.detach().cpu().tolist())
+
+    def _set_stats_from_values(self, vec: List[float]) -> Dict[str, float]:
         hist_v = vec[:_GATE_BINS]
         occ = vec[_GATE_BINS:_GATE_BINS + len(self.tables)]
         st = {"engram_v2_gate_mean": vec[-1]}
@@ -201,6 +217,7 @@ class EngramV2(nn.Module):
                 -(-self.rows[oi] * math.log(max(1.0 - f_all[0], 1.0 / self.rows[oi]))) / self.rows[oi])
             st[f"engram_v2_collision_all_heads_o{n}"] = coll_all
         self.stats = st
+        return st
 
 
 class _RMS(nn.Module):

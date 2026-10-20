@@ -458,6 +458,8 @@ def main() -> None:
     ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
     ap.add_argument("--defer-stats", action="store_true",
                     help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
+    ap.add_argument("--device-telemetry", action="store_true",
+                    help="Keep Engram telemetry on device during forward and read it once at each log step")
     ap.add_argument("--moe-dispatch", choices=("legacy", "static"), default="legacy",
                     help="MoE dispatch implementation; static uses fixed-shape sync-free routing")
     ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
@@ -652,6 +654,9 @@ def main() -> None:
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
+    model.device_telemetry = bool(args.device_telemetry)
+    if model.engram is not None and hasattr(model.engram, "device_telemetry"):
+        model.engram.device_telemetry = bool(args.device_telemetry)
     model.moe_dispatch = args.moe_dispatch
     for block in model.blocks:
         if block.experts is not None:
@@ -848,7 +853,7 @@ def main() -> None:
             sync_context = (ddp_model.no_sync()
                             if ddp_model is not None and micro < args.grad_accum - 1
                             else contextlib.nullcontext())
-            if args.defer_stats:
+            if args.defer_stats or args.device_telemetry:
                 model.collect_stats = engram_stats_on = bool(micro == args.grad_accum - 1 and (step + 1) % args.log_every == 0)
                 if model.engram is not None:
                     model.engram.collect_stats = engram_stats_on
@@ -889,7 +894,7 @@ def main() -> None:
                 "qat": model.qat_enabled,
                 **({"loss_scope": "rank0_local_microbatch"} if is_distributed else {}),
                 "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
-                **{k: round(v, 4) for k, v in model.last_stats.items()},
+                **{k: round(v, 4) for k, v in model.stats_for_log().items()},
             }
         if is_main and (done % args.val_every == 0 or done == args.steps):
             rec = rec or {"step": done, "tokens_seen": tokens_seen}
