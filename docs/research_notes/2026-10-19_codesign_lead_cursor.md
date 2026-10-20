@@ -255,3 +255,7 @@ Facts for picks (kept):
 - 21:0x-21:13 X5 v2.1 s1 failed at x5_pingpong start (unnamed ERROR); MoE r1p2 s1 failed at SD geometry after 3 good cases;
   both consoles resets OK. Owner: resource-use question (answered in chat), W6 = core + Flash, Argon High, Qwen 3.8 Next (relayed to
   z-agent Lead). Fail-fast/named-steps/SD-init task -> Sonnet zd 20261019-211130-581d. Handoff #8; self-clear.
+- 21:13 PDT restart after self-clear #8. Goal review: KEPT unchanged (X6 + Engram-SD done; X5 + MoE remain; proof = prediction
+  commits before verified captures or named failure records; no clock targets); re-set via herdr-goal self (bg) + owner /goal.
+  Reviewed Sonnet 4481f0b (fail-fast echo, MoE boot SD init ROM A sequence, X5 named steps): failure paths only; X5 decode CRC now
+  computed once after t1 (outside timed window); OK. Worker still building v2.2 ROMs (zd wait bg).
