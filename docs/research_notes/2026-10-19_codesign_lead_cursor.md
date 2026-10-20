@@ -251,3 +251,6 @@ Facts for picks (kept):
   439.5/521.5/530.0/528.6; my prior 431/451/457/461; expect SIM to fail MoE rows via the 51 ms cpu_row_element term). Found: the
   protocol (3 reps x 5 prompts x 4 cases x 128 steps ~3,000 s) cannot fit the runner's 1200 s cap -> v2.1 session-fit task
   ed29776 -> SONNET MEDIUM (zd --new claude, bg bkj7xfpat). Before its run: addendum binding 7fd9dda to the v2.1 ROM.
+- 21:0x z-agent Lead (peer): owner selector ~20:58 "Fleet-wide until reset": until Oct 23 3:59 AM `zd send --auto bounded-code`
+  routes coding to Sonnet medium (matches the 20:1x owner ask row). zd 022cc84: Claude workers return via worker.out (zd status/wait),
+  no result.json. Checkout skill preserve.sh archives as tags only (542b269).
