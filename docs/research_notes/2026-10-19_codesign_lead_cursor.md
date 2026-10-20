@@ -673,3 +673,6 @@ Facts for picks (kept):
   repetitions_per_case 1 -> rep 0 reduce correct); pytest 8 passed; review section committed d908ba5. Goal set (W7 reviewed +
   measured; goals/t64-codesign.txt). Lock free, no HIL process. W7 batch launched (A/B interleaved x3, stop on first failure,
   no retry; scratchpad w7_batch.sh; log w7_overlap_v1/captures/batch_*.log). After: --aggregate per ROM -> results note + ledger.
+- 11:02 ALM 7ec6b4e reviewed (Sonnet first pass, I verified the 2 MAJORs by reading): no BLOCKER; MAJOR merge->bf16 scoring
+  rounds the LoRA delta (run sheet l.87 scores --dtype bf16); MAJOR no non-finite guard before opt.step; MINOR use_cache, accum
+  divisibility, resume ignores changed LR; test gaps (tau100/gamma/debias). Task 044708e -> zd 20261020-110151-f652 (Luna).
