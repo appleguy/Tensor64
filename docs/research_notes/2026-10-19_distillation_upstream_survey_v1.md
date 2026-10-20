@@ -1,5 +1,15 @@
 # Distillation from a larger teacher: upstream-first survey (2026-10-19 PDT)
 
+> **CORRECTION 2026-10-19 22:2x PDT (t64-codesign; owner asked to check assumptions).** The task brief gave a stale data fact
+> ("~962M unique general tokens, ~10x repetition", from the 10-18 ledger). Current: G1 = 4.26-4.59B unique general tokens (L256's
+> 10B-token run was ~2.2 epochs; `2026-10-19_10b_wsd_run_spec_v1.md`), and G2 is being built on WRX80 (236 GB screened, ~41.8M
+> docs, 40-55B tokens before dedup, estimated, not measured; ledger 2026-10-19 09:55). Public English corpora are far larger. So
+> repetition is a choice, not a ceiling, for both student and teacher. Read every "data-limited" / "repeated data" / "962M ceiling"
+> statement below as superseded. What still holds: the student is parameter-limited (11.4M unique dense params; 250-880 tokens/param,
+> ledger 2026-10-19 03:10 and 09:15), and the case for KD must rest on per-parameter quality at fixed N64 cost, not on a
+> regularization argument for repeated data. Open question to verify: whether published distillation scaling laws predict that KD's
+> advantage shrinks when the student can see abundant fresh data.
+
 Worker: Claude Sonnet medium, for `t64-codesign` (task 20261019-220319-2ea7). Web research only; nothing run locally.
 Tags: REPORTED = read in a primary source this session; HYPOTHESIS = my estimate, untested here. No MEASURED-LOCAL claims.
 Gaps: the Gemma 2 and Llama 3.2 reports were NOT read directly (search returned only secondary summaries); the MoE-student KD
