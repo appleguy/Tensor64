@@ -133,6 +133,14 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## LIVE 2026-10-20 12:5x PDT (restart #22 after the self-clear; machine clock ~12:45-13:05 at restart)
+- GOAL REVIEW (O-053) restart #22: GOAL MET, NOT KEPT. Verified live: ledger d49023d is on main and origin/main (HEAD 2eb2f20 == origin/main), entry holds the per-arm table (T08/T12/T16 + T08b),
+  bpb on fixed val and G1 (plus post-hoc in-window G1), MC600, bytes/token, noise floors, checkpoint and tokenizer SHAs, stream proof (training_order_sha256 d33aa771..), verdict INCONCLUSIVE; table re-shown in chat this session.
+  No new goal text (no owner priority change); remaining items are housekeeping, so `herdr-goal clear self` (background, end of turn) and the old text moved to goals/t64-lead.done-20261020.txt.
+- VERIFIED LIVE: queue state 397 succeeded / 67 skipped / 4 failed / 2 running (W5E_X3_..._200m on 4090 lane 0, W5E_X4_..._200m on lane 1, both ~86% util) / 2 queued; 3090 idle (WRX80 Lead's). Both 4090s fed.
+- DONE: ledger line for the torch compile receipts a523948/93be926 (compile 1.55-1.59x, 200M curve gate strict FAIL at step 150, arms stay eager). Cloud: owner's "revisit cloud after the tokenizer verdict" condition is met -> owner selector sent (default HOLD, no spend).
+- STILL OWED: W5E DONE line to t64-codesign when W5E_X3/X4 200m `_eval` rows finish; T16b pre-registration only if owner/codesign want the vocab question pursued; DeepSeek 1017 check waits on weights + window.
+
 ## HANDOFF 2026-10-20 12:50 PDT (restart #21 -> #22, O-046 self-clear at ~201k; machine clock; READ OWNER ASKS first; Lead on Opus high). SUPERSEDES the 11:15 HANDOFF for state.
 GOAL MET at ~12:45: tokenizer question ANSWERED, ledger commit d49023d (pushed) + per-arm table pasted in chat. On restart: `herdr-goal clear self` (goal done) unless a new goal text sits in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; log it here.
 RESULT (details in the ledger entry d49023d and tmp-free durable copy /Volumes/NVM/Tensor64-Private/working/t64q1/tokenizer_cmp_20261020/ + MANIFEST.zhash): pre-registered verdict INCONCLUSIVE for T12 and T16 (floor f_G1 = 0.5664 from the T08/T08b pair, spread 0.2832; f_val 0.0046).
