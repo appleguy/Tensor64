@@ -593,3 +593,9 @@ Facts for picks (kept):
   X3 6.5181; dense X0 4.1275 (s1996)/4.1230 (s1997), seed spread 0.0089. Ckpt sha A f2b9b925 B 13e9eb75 C 7eda35d7 D e91d06cb
   E ae65daf4. My reading OWED (backlog, after EBUS): A/B within 0.03-0.09 of dense, C/D/E at 6.3-6.8 -> the look-ahead routing
   pass is the fault, not capacity/top-1/shared expert.
+- 08:51 EBUS A-P1 RUN ONCE (lock free, no other HIL): capture ebus_ap1_v1/capture_20261020-085111, runner rc 0 (DONE, 6.1 s
+  locked, AUX teardown), verify_capture.py rc 0 -> 245/245 windows, 0 invalid, (a)-(g) 7/7 HIT, decision CLOSE_PART_A. Hidden
+  bits mirror data (halfword bit 0); EBUS write overwrites data -> capacity 0. lw 1.31 MB/s, ld 2.52 MB/s, sw 2.79 MB/s. Answer
+  note + ledger committed. /goal met -> herdr-goal clear self (bg). Owner: no 9:15 reset needed.
+- 08:51 W7 continuation 2 (599f, Luna, with --goal) COMPLETED: ROM A/B built + pushed; receipt
+  2026-10-20_w7_overlap_build_receipt_v1.md. Review the diff + receipt before any W7 console run (after GLM W6 answers).

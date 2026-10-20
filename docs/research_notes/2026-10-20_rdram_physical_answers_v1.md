@@ -1,4 +1,4 @@
-# RDRAM physical answers v1 (B-P1 inventory, B-P2 s1 and B-P2 v2 strict capture; EBUS A-P1 awaits an owner selector)
+# RDRAM physical answers v1 (B-P1 inventory, B-P2 s1 and B-P2 v2 strict capture; EBUS A-P1 run 08:51 PDT 10-20)
 
 Owner questions (23:5x 10-19): (1) 9th bit: "how slow exactly? Could it still be useful?" (2) "Do we think we know how to get the
 best performance out of RDRAM? Physical geometry ..., how the expansion pak behaves, tuning timing (possibly even differently for
@@ -123,16 +123,38 @@ in [-3,6] HIT; V8 fill ratio 1.000 HIT; V9 SP DMA ratio 1.0006 HIT; V10 blanked 
 (I assumed the VI only hurt bank 0; it also taxes every access ~2%); P-R1 122/126 within 2% (prediction 0.85) HIT at the set
 level, 4 cases OUT as listed. Residual summary: the only miss is the unpredicted global VI tax.
 
+## EBUS A-P1 result (MEASURED-PHYS, console SC64A9NQ69, 2026-10-20 08:51:12-08:51:18 PDT, sc64_session lock, AUX-reboot teardown)
+Owner selector 06:4x 10-20 "Run ~9:00 AM"; run once, no retry. ROM `build_v2/t64_ebus_probe.z64` sha256 `fe15e31c...24020`
+(receipt `2026-10-20_ebus_ap1_build_receipt_v1.md` addendum, 6343a01). Capture
+`/Volumes/NVM/Tensor64-Private/working/ebus_ap1_v1/capture_20261020-085111/` (zhash: `usb_log.txt` 02906d68...278120,
+`summary.json` e742958a...a629c5, `run_meta.json` 1e2dfcb6...a0863). Strict verifier `benchmarks/n64/ebus_probe/verify_capture.py`:
+status passed, 245/245 windows, 0 invalid (MI_MODE bit 8 read back set in every window), EBUS off after every window and at
+FINAL, VI blanked, END CRC ok, locked session 6.1 s. **No freeze.**
+
+| Pred. (frozen d63a9fd) | Observed | Score |
+|---|---|---|
+| (a) EBUS `lw` returns bits 3:0 only, upper bits 0 (70%) | max value 0xF over 175 read windows | HIT |
+| (b) after `sw 0x1` nibble 0b0011, after `sw 0x00010000` 0b1100 (55%) | `sw 0` -> 0000, `sw 0x1` -> 0011, `sw 0x00010000` -> 1100, `sw 0xFFFFFFFF` -> 1111 | HIT |
+| (c) EBUS write then EBUS read returns the written nibble (85%) | 80/80 windows, no mismatch | HIT |
+| (d) EBUS write also overwrites the data word (60%) | data overwritten in 80/80 windows | HIT |
+| (e) a later normal store changes the nibble (75%) | changed in 15/15 sequences, exactly the ares trajectory | HIT |
+| (f) uncached cost 20 [12, 35] ticks; `lw` 1.2 [0.7, 2.0] MB/s, `ld` 2.2 [1.2, 3.8] MB/s | `lw` 17.84 ticks = 380.5 ns -> 1.31 MB/s; `ld` 18.63 ticks = 397.5 ns -> 2.52 MB/s; EBUS `sw` 8.39 ticks = 178.9 ns -> 2.79 MB/s (medians, 5 reps x 128 accesses, Count 46.875 MHz) | HIT |
+| (g) no hang (90%) | complete, AUX teardown, no owner reset needed | HIT |
+
+Decision rule (A5): proceed to A-P2 only if (d) and (e) are both false. Both are true -> **Part A closed; A-P2 not built.**
+Reading: on this console the ninth bit of each byte is a copy of bit 0 of its 16-bit halfword whenever the CPU writes, in normal
+or EBUS mode (b, e), and an EBUS write stores the data word as well (d). The hidden bits therefore carry no information beyond
+the data already stored. Not measured: PI/SP DMA writes and RDP writes (ares derives DMA hidden bits from data the same way;
+the RDP coverage writer is the only independent writer in ares and is not a bulk payload channel) - EMULATOR/ANALYTIC only.
+
 ## Answers to the owner (final for this round)
-**(1) 9th bit, how slow and is it useful.** EBUS hidden-bit access is an uncached CPU access, measured at 344-372 ns per access
-here (+ ~58 ns loop): **~1.2-1.4 MB/s of hidden bits via 32-bit `lw` (4 bits per access), ~2.3-2.7 MB/s via 64-bit `ld`**,
-CPU-only, about 6x slower than PI streaming (14.7 MB/s) and about 130x slower than SP DMA (304 MB/s); all 1 MiB of hidden bits
-would take ~0.4-0.8 s to read. Labels: access cost MEASURED-PHYS; EBUS bit yield ANALYTIC (from libdragon/ares sources; EBUS
-mode not exercised). **Useful only for small, rarely read data** (e.g. ~10 KB per token costs ~4-8 ms), never for weights, and
-only if writes are independent of the normal data (the ares model says EBUS writes do not store independent bits, which would
-make the capacity gain zero). What A-P1 would settle: whether EBUS reads return stable per-byte hidden bits on this console,
-whether EBUS writes store them independently without disturbing data, and the exact per-access cost in EBUS mode. Risk: a
-cached access in EBUS mode freezes the bus in ares, so A-P1 can wedge the console beyond AUX reboot (owner reset). Not run.
+**(1) 9th bit, how slow and is it useful (answered by A-P1, MEASURED-PHYS 08:51 PDT 10-20).** The ninth bit holds **no
+independent data** on this console: every CPU write sets each byte's hidden bit from bit 0 of its halfword, and an EBUS write
+overwrites the data word too, so there is nothing extra to store. Cost, measured in EBUS mode: read 380 ns per `lw` (4 hidden
+bits, **1.31 MB/s**) or 398 ns per `ld` (8 bits, **2.52 MB/s**); write 179 ns per `sw` (4 bits, 2.79 MB/s); CPU-only and
+uncached, ~6x slower than PI streaming (14.7 MB/s). **Useful for model capacity: no (zero bytes gained).** The run did not
+freeze; no owner reset was needed. Only DMA and RDP writes remain untested on silicon, and neither offers a bulk write channel
+for independent bits (ares), so we stop here. Earlier estimate (access cost 344-372 ns, ~1.2-1.4 / 2.3-2.7 MB/s) held.
 **(2) Best RDRAM performance.** Yes, now measured. Geometry: 4 x 2 MiB NEC dies (2 onboard, 2 in the Pak), 2 banks each
 (address bit 20), 512 rows (bits 19:11), 2 KiB pages, one open row per bank; open-page hit ~344 ns uncached, row miss +80-89 ns.
 Expansion Pak behaves exactly like onboard memory (same timing registers, same measured speed; only boot-calibrated output
@@ -152,11 +174,10 @@ a new row).**
   per-bank placement term once the VI is off (0.1% spread), and row misses cost +80-89 ns per access, not a bank-count term.
 - Pareto v3 stretch rows (RDRAM high-water +0-10% over 7,597,480 B): new recovery lever = drop or shrink the console
   framebuffer during generation (320x240x16-bit = 153,600 B single, 307,200 B double-buffered; 2.0-4.0% of the safety limit),
-  which also removes the VI tax. The 9th bit gives no usable capacity for weights (at best ~1 MiB of slow side storage, unproven
-  until A-P1). The Pak's dies need no placement rule. Ring/ping-pong rows should keep PI landing slots in the bank opposite the
+  which also removes the VI tax. The 9th bit gives no capacity at all (A-P1, MEASURED-PHYS: hidden bits mirror the data). The Pak's dies need no placement rule. Ring/ping-pong rows should keep PI landing slots in the bank opposite the
   RSP read slab.
 
 ## Next
-1. Owner selector: EBUS A-P1 (hang risk, owner reset window ~9:15 AM PDT) vs not running it.
+1. DONE 08:51 10-20: EBUS A-P1 ran once, 7/7 frozen predictions hit, Part A closed (section above).
 2. Probe: bench.c decode with the VI blanked during generation (VI-on vs VI-off ms/token, frozen prediction -1 to -3%).
 3. SIM v2.4: VI-state term and framebuffer bytes in the memory model.
