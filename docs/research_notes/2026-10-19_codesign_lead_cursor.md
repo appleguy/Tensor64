@@ -77,8 +77,8 @@ IN FLIGHT (Sonnet medium; tasks f484d24 / 2b6d2e7):
 NEXT (fresh session): (1) ONE background wait on 80a0, 14e1, e278 (loop `zd wait --timeout 5400 <id>`). (2) Review each diff
   (verify STAGED build copies; plan in ROM == plan in SIM: layer/bank bytes, slots, policies, protocol). (3) Run the v2.3 SIM on the
   exact built plans (update bytes from receipts), commit a freeze note per ROM (2026-10-19_heldout_v3_predictions_v1.md, values +
-  sha of ROM) BEFORE any console run. (4) HIL: 3 sessions per ROM under the SC64 lock with the v3 runners (pattern: hil_chain_b24.sh
-  in the old scratchpad; reset via scripts/sc64_console_reset.py after each), strict verify, score with
+  sha of ROM) BEFORE any console run. (4) HIL: 3 sessions per ROM under the SC64 lock with the v3 runners (template: /Volumes/NVM/Tensor64-Private/working/
+  hil_chain_templates/hil_chain_b24.sh; reset via scripts/sc64_console_reset.py after each), strict verify, score with
   experiments/t64_quality/score_heldout_sessions_v1.py (--sim from the freeze, --prior = my own numbers if I add them to the freeze).
   (5) Ledger entry + Q6/W2 row per family; (6) regenerate the W1 Pareto with SIM v2.3 (MoE is ~60 ms cheaper than W1 said; X5 may
   become viable with ring + cheap maintenance) and commit -> goal done.
