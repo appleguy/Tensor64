@@ -1,0 +1,114 @@
+# W7 overlap probe build receipt
+
+## Deviations and limits
+
+- Scored `p3_cpu_share` follows the 2026-10-20 amendment: gate/up use 32 CPU rows every recurrent pass; Q/output/down use them on loops 0 and 2; K/V stay RSP-only. That is 786,432 CPU MACs/token, 1.5% below the exact 1/32 target of 798,720. `p3_cpu_rows32` is included as an extra, unscored control.
+- The builder aligns the generated `attention` function to 4 KiB to keep `attention:lrintf` out of aliasing I-cache lines. This changes code placement only; arithmetic is unchanged.
+- P5 cache invalidation runs in the main thread after the PI completion state is finalized. Single-word poll guards let the PI ISR defer to main polling without globally masking interrupts, keeping the CART IRQ enabled.
+- This was a build and host-test task. No console, cart, USB, serial, SD, HIL capture, or physical measurement was performed. The physical runner was only invoked with `--help` to inspect its CLI; argument parsing exited before `live.guard()` or any device code.
+- RDRAM figures below are build-time estimates. Per-case physical high-water and P4 contention rates remain to be captured on hardware.
+
+## Sources and commits
+
+Source base: accepted X5 v3 lineage at `8e73370`; seed `20261019`; prompt length 128 (127 prefill tokens + 1 decoded token). Current SC64 recovery source is `f9f8d2aa5721c77e3f1bb01fb030542de86d59da` or later. The builder verified that staged `sc64aux.[ch]`, `crash_recovery.[ch]`, and `hardware_telemetry.[ch]` match the live repository files byte-for-byte.
+
+W7 commits:
+
+- `44f459a` — W7 ROM sources, builder, runner, host tests, and capture verifier.
+- `c0eb630` — native C counter update fix.
+- `5e97354`, `0a584ab` — generated attention alignment and compiler-correct attribute syntax.
+- `9293952` — full-content ROM asset location and shared-prefix regression test.
+- `6fcb844`, `b0a8b19` — keep CART IRQ enabled during PI polling; add the P4 poll flag.
+- The receipt is committed separately.
+
+The final artifacts are in `/Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_a_v1/` and `build_b_v1/`. Failed and superseded build attempts remain archived beside that directory with explanatory notes; use only the final `build_a_v1` and `build_b_v1` directories for any later HIL work.
+
+| ROM | ROM build ID | Bytes | SHA-256 (`zhash`) | Host oracle expected |
+|---|---|---:|---|---|
+| A | `t64rom1:w7ab4a1aabecda3d59010fa` | 16,957,440 | `f0a2ef5e788acc0acaa7853a3747d8ba08cd783a89d3a56562492faf92aae186` | token 2466, CRC32 `f296bd83` |
+| B | `t64rom1:w7b52b1ba744be13b7323f2` | 9,240,576 | `34152a9e7b98ae259c940a86d27ffe971bb2e9d19019b9547d921e7be1798fe0` | token 1441, CRC32 `5cd33d22` |
+
+ROM A host arithmetic checks ran each schedule for all 128 prompt tokens and matched the control token and logits CRC. ROM B keeps the X5 v3 arithmetic and ring order; P5 changes only PI issue timing. Both manifests identify physical upload and measurement as false.
+
+## ROM A decode schedules
+
+Counts below are for the one-token decode scope and are checked exactly by the capture verifier. `head` is the tied vocabulary projection.
+
+| Case | Schedule | GEMV / head / key / value commands | RSP waits | CPU-owned rows/token |
+|---|---|---:|---:|---|
+| `ctrl_resident` | Unchanged resident control | 66 / 1 / 96 / 96 | 91 | 0 |
+| `p1_head_pipe` | Per head: K(h), softmax(h), V(h); overlap V(h−1) with K(h+1) | 66 / 1 / 96 / 96 | 259 | 0 |
+| `p2_ffn_chunk` | Four 256-row gate/up chunks; CPU epilogue + SwiGLU(chunk k) overlaps queued RSP work | 138 / 1 / 96 / 96 | 115 | 0 |
+| `p3_cpu_share` | Scored CPU tail share per amendment; tied head remains RSP-only | 90 / 1 / 96 / 96 | 115 | 1,344 rows across decode |
+| `p6_head_ffn` | P1 and P2 together | 138 / 1 / 96 / 96 | 283 | 0 |
+| `p3_cpu_rows32` | Extra unscored control: CPU owns 32 rows on every body GEMV invocation | 66 / 1 / 96 / 96 | 91 | 2,112 rows across decode |
+
+P3 row totals by matrix (`wq,wk,wv,wo,wg,wu,wd`): scored plan `192,0,0,192,384,384,192`; extra control `384,96,96,384,384,384,384`. The scored plan is 786,432 CPU MACs/token; the extra control is 1,277,952 CPU MACs/token.
+
+## ROM B streaming and contention schedules
+
+| Case | Schedule and expected counters |
+|---|---|
+| `x5g3_ring_cr` | X5 v3 polling-ring control; 768 PI transfers, 868,614,144 total PI bytes, maximum one DMA in flight. |
+| `p5_ring_irq` | Same load queue, ring slot rule and one-DMA bound; issue the next load from the PI completion ISR when its slot is free, with main-thread polling fallback. Verifier requires `isr_issued > 0`. |
+| P4 matrix | Synthetic RSP 1024×512 INT4 GEMV (`R`), 64 KiB CPU streaming loop (`Cm`), and chained 64 KiB PI DMA (`P`); 7 combinations × 5 distinct one-second Count windows, 200 ms warm-up. The verifier reports each component's rate as a percentage of its standalone rate by window and median. |
+
+The matrix is `R`, `Cm`, `P`, `R+Cm`, `R+P`, `Cm+P`, and `R+Cm+P`. The ROM checks the standalone RSP result against the CPU kernel before the windows. P4 raw rates and percentages are intentionally not reported as measured until the ROM runs on hardware.
+
+## Shared-buffer and cache protection
+
+- **All ROM A GEMVs:** CPU-written activation codes and group sums are written back before the RSP reads them. The RSP output buffer is separate from the input and CPU scratch; after the matching wait/syncpoint, only the exact output range is invalidated before CPU unpack/read. KV banks and query/value codes are written back before RSP reads; the CPU does not modify those cache lines while commands are in flight.
+- **P1:** Each head has separate `raw_k[h]` (512 B) and `raw_v[h]` (256 B) output slices. Per-head syncpoints complete before invalidating and reading the exact slice. CPU-written `wcodes[h]` is written back before V(h) reads it. K and V use separate guarded buffers, so V(h−1) and K(h+1) cannot overwrite each other's outputs.
+- **P2:** Gate and up outputs occupy distinct halves of `raw_f` (4 KiB each). Each 256-row chunk owns a disjoint 1 KiB output slice; that slice is invalidated after its completion syncpoint before CPU epilogue/SwiGLU reads it. Activation and sums are written back before chunk commands and remain read-only until the down projection.
+- **P3:** Each split weight blob stores independently tiled RSP rows followed by an independently tiled 32-row CPU block. CPU and RSP write disjoint output rows. RSP rows are invalidated after completion before unpack; when both blocks run on the RSP, the first block is waited and unpacked before scratch is reused for the second command.
+- **A guards:** `raw` is inside a 64-byte aligned `0xA5` guarded allocation; `raw_k`, `raw_v`, and `raw_f` are in a separate 64-byte aligned guarded block. Initial writeback/invalidate and post-case sentinel checks cover the buffers.
+- **B ring/P5:** Three aligned PI slots are initialized with writeback/invalidate. No CPU access occurs to an in-flight slot. After completion, the main thread invalidates only the CPU-readable layer range beginning at `cpu_off`, then maps the norm and step-embedding fields; RSP reads the packed codes/scales after DMA completion. The existing ring slot-use rule prevents reuse until both recurrent loops have consumed the slot. `raw` has guard bytes checked after the case.
+- **B P4:** RSP weights/activation/sums are written back before the synthetic run; the CPU `Cm` array and PI destination buffer occupy separate aligned ranges. PI and RSP output buffers are not read or rewritten by CPU code while their engines are using them. P4's 400,640-byte heap block is initialized before the windows and includes a checked RSP output guard.
+
+## P5 and SC64 CART IRQ interaction
+
+The final W7B source uses no global `disable_interrupts()` span. A single-word `p5_polling` flag prevents the PI callback from racing the main fallback poll; if set, the callback returns and main checks PI status and completes the queue. P5's PI ISR uses direct PI register writes rather than libdragon DMA helpers. It records completion and may issue the next load, but cache invalidation happens in main after `finalized`, before layer mapping. P4 uses the same kind of poll ownership flag. Thus the CART IRQ remains enabled throughout both experiments.
+
+The current `sc64aux_cart_interrupt()` waits up to 50 ms for PI to become idle, then resets PI and performs a bounded SC64-ID handshake (up to 10 ms) before reading AUX. If an AUX event resets a longer active DMA, that run is invalid and must fail the capture's case/status or token/CRC checks. The ROM polls AUX between prefill/decode steps, and no host AUX ping is planned in a timed window. Before USB/PI output, P5 quiesces the chain and verifies it is idle. The libdragon PI interrupt dispatcher clears the PI source before calling the registered handler, so the main polling fallback remains responsible for a completion whose callback deferred while `p5_polling` was set.
+
+## I-cache, RDRAM, session, and telemetry budgets
+
+The required `attention:lrintf` I-cache alias check passed for both final ELFs:
+
+- A: `attention` 0x80015000 (2,180 B); `lrintf` 0x80000870 (228 B); zero overlapping lines.
+- B: `attention` 0x80016000 (2,180 B); `lrintf` 0x80000870 (228 B); zero overlapping lines.
+
+The static hot-set audit is a whole-function over-approximation, not a timing measurement. A reports 33 functions, 484 distinct lines (15,488 B of 16 KiB) and call-edge overlaps `rsp_val`/`rspq_next_buffer` (18 lines) and `attention`/`e_step` (4 lines). B reports 33 functions, 462 distinct lines (14,784 B) and `lrintf`/`t64_swiglu` (6 lines). These audit findings are preserved for later physical correlation.
+
+| Scope | Estimated live RDRAM | 7,597,480 B safety limit |
+|---|---:|---:|
+| Each ROM A decoder case | 6,066,688 B (largest weight blob + 512,000 B state allowance) | 1,530,792 B estimated margin |
+| `x5g3_ring_cr` and `p5_ring_irq` | 6,053,440 B (resident asset + 3 largest ring slots + 512,000 B state allowance) | 1,544,040 B estimated margin |
+| P4 contention matrix | 400,640 B allocated synthetic heap, plus static state within the 512,000 B allowance | Runtime high-water still needs HIL |
+
+The ROMs log per-case/global RDRAM high-water, and the verifier rejects any case at or above 7,597,480 B. These estimates do not replace those physical measurements.
+
+| ROM | Estimated session | Estimated telemetry SRAM | Budget |
+|---|---:|---:|---:|
+| A | 560 s | 11,000 B | 31,900 B |
+| B | 310 s | 18,000 B | 31,900 B |
+
+Both estimated sessions are below the 900-second limit. The verifier rejects `T64HW,TRUNCATED`; every timed window records a zero print count.
+
+## Verification
+
+- `.venv/bin/pytest -q experiments/t64_quality/test_w7_overlap_v1.py` → **5 passed**.
+- Builder compiled both native MIPS ROMs, patched/verified the `NZL` 32 KiB SRAM header, checked ROM/ELF manifests and unique full-blob asset locations, and recorded toolchain hashes.
+- Host arithmetic checker: control, P1, P2, scored P3, P6, and P3 rows32 all **PASS**, each for 128 tokens with token 2466 / CRC `f296bd83`.
+- Both required I-cache alias checks passed. The hot-set reports are stored with each build manifest/output.
+- Staged telemetry, SC64 AUX, and crash-recovery copies matched live sources; `sc64aux.c` revision was `f9f8d2aa5721c77e3f1bb01fb030542de86d59da`.
+- No physical capture, upload, or measurement was performed. These are built probes with host-correctness evidence only.
+
+## Future HIL commands
+
+Run each separately under the SC64 session protocol, using three sessions per ROM as planned. These commands are recorded for the later hardware operator and were not executed in this task:
+
+```bash
+python3 scripts/run_w7_overlap_v1_physical.py --rom a --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_a_v1 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<session>
+python3 scripts/run_w7_overlap_v1_physical.py --rom b --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v1 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<session>
+```
