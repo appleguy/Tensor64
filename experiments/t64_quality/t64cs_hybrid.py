@@ -111,6 +111,9 @@ class T64CSConfig:
     moe_route_detach: bool = True   # prev_token: earlier fixed-point passes run without grad
     moe_prev_passes: int = 3        # prev_token: fixed-point passes (>= 2)
     moe_telemetry: bool = False     # fill model.moe_telemetry + scalar last_stats (any route source)
+    # top_k=1 only: keep the raw softmax gate prob instead of renormalising it to exactly 1.0, which cuts the router off
+    # from the task loss (W5 MoE fault diagnosis 93f0403, arm D). Default False = legacy, byte-identical forward.
+    moe_top1_raw_gate: bool = False
 
     @property
     def group_loop_counts(self) -> Tuple[int, ...]:
@@ -397,7 +400,8 @@ class T64CSHybrid(nn.Module):
             logits = F.linear(h.float(), self.routers[router].weight.float())
         probs = logits.softmax(-1)
         w, idx = probs.topk(self.cfg.top_k, dim=-1)
-        w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
+        if self.cfg.top_k > 1 or not self.cfg.moe_top1_raw_gate:
+            w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
         e = self.cfg.num_experts
         frac = F.one_hot(idx, e).sum(1).float().mean(0) / self.cfg.top_k
         balance = e * (frac * probs.mean(0)).sum()
