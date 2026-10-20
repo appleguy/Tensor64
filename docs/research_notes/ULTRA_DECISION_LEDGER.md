@@ -197,3 +197,21 @@ escoreixed_val1996_n1024_v1{,b}.json): val_nll_general L220 INT8 1x 3.1718 | L2
   cores use cpu_read_ranges cache maintenance by default; (b) cross-group ring prefetch is the X5 schedule (870 -> 492 ms/token for
   6.79 MB/token streamed); (c) SIM v2.3 X5 depth-1 terms validated on held-out geometry; ring term needs a correction (fit on v3 =
   in-sample; re-test on another geometry before trusting) - for the Pareto, use measured-anchored ring cost (PI-bound + ~32 ms).
+- 2026-10-20 00:0x PDT W2 HELD-OUT CHECK OF SIM v2.3, FAMILY MoE (slot-resident experts), NEW GEOMETRY (t64-codesign). SIM fix
+  494c7c1 -> frozen prediction e7494b8 (2026-10-19 23:40:09; ROM b160b3c6 MoE v3: t2 = top-2 of 8 x f_e 256 + shared 512, 6 fetches
+  x 208,896 B/token; x3w = top-1 of 8 x f_e 768 + shared 256, 3 x 626,688 B; gen 6; vs v2.3's top-1 x f_e 512, gen 3) -> MEASURED-PHYS 3
+  sessions 23:40-23:58, guest PASSED in all, all accepted_bit_exact (s1/s3 re-verified from unchanged SRAM after the verifier's
+  cheap-cache check was relaxed from "exactly 0 ticks" to <= 1024 ticks/fence of clock-read overhead, 6d6cab3 + this commit; measured
+  64 pre / <= 205 post ticks per token vs ~5e4 for one real slot pass), spread <= 0.02 ms, score
+  Tensor64-Private/working/heldout_moe_v3/captures/score_v3.json. Median ms/token (SIM residual; my prior): ctrl 442.4 (+0.7%; +2.4%),
+  t2_moe8 534.8 (+6.7% PASS; +7.1%), t2_moe8_cr 523.5 (+5.5% PASS; +6.4%), x3w_moe8 504.6 (+4.7% PASS; +6.3%). The SIM is now
+  OPTIMISTIC on MoE (v2.2 was -13%). Mechanism (v3 sub-timers, s2, mean over 6 decoded tokens): t2 fence 35.4 ms vs SIM 37.7 (fence
+  model right for back-to-back top-2); x3w fence 9.0 vs SIM 24.8 (SIM over-charges: the untimed per-token oracle CRC hides the
+  token-start fence, gap_ms=0); cache maintenance t2 pre 5.57 + post 5.77 = 11.3 ms vs SIM 4.31 (x3w 17.3 vs 6.46): per pass
+  5.34 ms/MB per issuing token = the X5 rate, so the v2.3 MoE fit (3.44 ms/MB, one pass) was an artifact of v2.3's mixed
+  lookup+wb_inv timer; t2 - t2_cr = 11.3 ms (cheap cache CONFIRMED safe: bit-exact, no stale lines); stage_sum t2 479.2 / x3w 471.0
+  vs SIM compute 454 / 447 -> the expert stage-count model under-charges ~24 ms/token in both new geometries (not seen in v2.3's
+  top-1 x 512 fit). DECISIONS: (a) MoE family passes the W2 held-out gate (|r| <= 10%) on new geometry; (b) MoE expert slots use
+  no per-fetch cache ops (cpu_read_ranges, 0 B); (c) SIM terms to fix next (fit on MoE v3 = in-sample; label so): one hit-op pass
+  = 5.34 ms/MB on both paths, MoE expert stage +~24 ms at k=2 / f_e 768, gap_ms for the untimed oracle window; (d) for the Pareto,
+  MoE rows carry SIM v2.3 with a measured-residual band of +5..+7% (in-sample correction labelled).

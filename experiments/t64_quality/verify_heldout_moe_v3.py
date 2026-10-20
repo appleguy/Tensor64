@@ -30,7 +30,7 @@ ORACLE_FIELDS = 15
 TOKEN_FIELDS = 12
 
 
-CHEAP_CLOCK_TICKS_PER_FETCH = 128  # clock-read overhead allowance per fence for the NULL cache hooks (console s1 max 105; one real slot pass ~5e4)
+CHEAP_CLOCK_TICKS_PER_FETCH = 1024  # clock-read overhead allowance per fence for the NULL cache hooks (console max 143 ticks = 3 us, s3; one real slot pass ~5e4)
 
 def _sha(path: Path) -> str:
     h = hashlib.sha256()
