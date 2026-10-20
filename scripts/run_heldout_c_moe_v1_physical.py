@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Single-session SC64 capture and strict verification for held-out C MoE."""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+import sc64_live as live
+from sc64_lock import sc64_session
+from run_e2e_decoder_v1_physical import GuestCrash, Tee, wait_for_guest_save
+from experiments.t64_quality.verify_heldout_c_moe_v1 import validate_build, verify
+
+
+def sha(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(4 * 1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--build", required=True, type=Path)
+    ap.add_argument("--output", required=True, type=Path)
+    ap.add_argument("--wait-lock", type=float, default=300.0)
+    ap.add_argument("--session-limit", type=float, default=1200.0)
+    args = ap.parse_args()
+    live.guard()
+    if args.session_limit <= 0 or args.session_limit > 1200:
+        raise ValueError("session limit must be in (0, 1200] seconds")
+    build, out = args.build.expanduser().resolve(), args.output.expanduser()
+    meta = validate_build(build)
+    if out.exists():
+        raise ValueError("physical evidence output is create-only")
+    out.mkdir(parents=True, exist_ok=False)
+    for name in ("manifest.json", "heldout_c_moe_v1.z64", "heldout_c_moe_v1.elf", "expected.json",
+                 "heldout_c_moe_plan_v1.json"):
+        shutil.copyfile(build / name, out / name)
+    receipt: dict = {"schema": "heldout-c-moe-run-v1", "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "rom_sha256": meta["rom_sha256"], "physical_upload_performed": False,
+        "physical_measurement_taken": False, "status": "starting", "staged_mode": False,
+        "session_limit_seconds": args.session_limit, "capture": "pending"}
+    (out / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    proc = None
+    start = time.monotonic()
+
+    def save_receipt() -> None:
+        receipt["updated_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+        (out / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+
+    with sc64_session("held-out C MoE; <=20min; one ROM; no staged continuation",
+                      wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
+                      preflight_ping=True, teardown_reboot=True):
+        try:
+            port = live.choose_port()
+            receipt["port"] = port
+            save_receipt()
+            rom = build / "heldout_c_moe_v1.z64"
+            # sc64deployer waits for the input pipe to close before starting the guest.
+            cp = subprocess.run([str(live.DEPLOYER), "-p", port, "upload", "--reboot", "--save-type", "sram",
+                                 "--no-shadow", str(rom)], stdin=subprocess.PIPE, text=True,
+                                capture_output=True, check=False, timeout=120)
+            (out / "upload.log").write_text(cp.stdout + cp.stderr)
+            live.print_cp(cp)
+            if cp.returncode:
+                raise RuntimeError(f"sc64deployer upload failed ({cp.returncode})")
+            receipt["physical_upload_performed"] = True
+            receipt["status"] = "uploaded"
+            save_receipt()
+            proc = live.debug_process(port)
+            budget = min(1120.0, args.session_limit - (time.monotonic() - start) - 30.0)
+            if budget <= 0:
+                raise TimeoutError("no capture budget remains inside session limit")
+            fatal: list[str] = []
+
+            def emit(chunk, **kwargs):
+                print(chunk, **kwargs)
+                if not fatal and ("ERROR," in chunk or "STATUS,heldout_c_moe,failed" in chunk):
+                    fatal.append("guest error/failure telemetry before completion")
+                    raise RuntimeError(fatal[0])
+
+            try:
+                with (out / "guest_usb.log").open("w") as log:
+                    terminal, cancelled = wait_for_guest_save(proc, budget, None, log, emit=emit)
+            except GuestCrash as exc:
+                receipt.update(status="guest_crash", guest_crash=str(exc))
+                save_receipt()
+                raise
+            live.terminate_child(proc)
+            proc = None
+            if cancelled or terminal is None:
+                raise TimeoutError("guest did not emit complete DONE save marker")
+            receipt["terminal_usb_line"] = terminal
+            receipt["passive_completion_observed"] = True
+            save_receipt()
+            with (out / "capture.log").open("w") as log:
+                with contextlib.redirect_stdout(Tee(sys.stdout, log)), contextlib.redirect_stderr(Tee(sys.stderr, log)):
+                    rc = live.capture(port, out / "capture", build / "heldout_c_moe_v1.elf")
+            if rc:
+                raise RuntimeError("SC64 telemetry capture failed")
+            report = verify(build, out / "capture/telemetry.sav")
+            (out / "strict.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+            receipt.update(status=report["status"], physical_measurement_taken=True,
+                           sram_sha256=sha(out / "capture/telemetry.sav"), strict_report="strict.json")
+            save_receipt()
+            print(json.dumps({"status": report["status"], "rom_sha256": meta["rom_sha256"],
+                              "cases": list(report["cases"]), "evidence": str(out)}, indent=2), flush=True)
+        except BaseException as exc:
+            receipt.update(status="failed", error=f"{type(exc).__name__}: {exc}")
+            save_receipt()
+            raise
+        finally:
+            live.terminate_child(proc)
+            receipt["completed_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+            receipt["locked_session_seconds"] = time.monotonic() - start
+            save_receipt()
+
+
+if __name__ == "__main__":
+    main()
