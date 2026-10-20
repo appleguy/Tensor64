@@ -89,7 +89,11 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/ifp/grade.sh (pooled PS CIs + EOS); rule: adopt s50 iff PS lift CI > 0.
 - O-055: temp files now under /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/ (old dpo2 grader is in /private/tmp scratch).
 - Queue: W5 rows running (X0 50M on lane 1 first). WRX80 repo at main.
-NEXT after IFP: ledger entry; then SFT transfer on L256 (ifc12 c96 e1 -> DPO s50 recipe); tell t64-codesign L256 + IFP in one msg.
+UPDATE 22:10: IFP GRADED (ledger 25b6f2c): DPO s50 ADOPTED as IF best (held-out PS +.017 [+.003,+.033], EOS .992); s100
+  +.038 but EOS .958. /goal (IFP + L256) MET. t64-codesign told. GLM Flash rerun on the 3090 until 23:55 (no W5 stall seen).
+NEXT: (1) pre-register + run on-policy DPO from s50 (dpo_onpolicy_mine_v1.py 10K x k=8, degenerate repeats as rejected; grade on
+IFP + lite+ext + EOS + MC600) on a free GPU; (2) SFT transfer on L256 (ifc12 c96 e1 -> DPO s50 recipe); (3) W5 rows -> val_rescore
+table to t64-codesign; (4) n64brew relaunch receipt (zd 20261019-204715-017f); (5) DeepSeek 1017 concise check when weights+window.
 
 ## HANDOFF 2026-10-19 20:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS above first; Lead on Opus high)
 DONE this session (ledger 16:34-20:35): DPO v1 collapsed -> RPO flag (--sft-alpha) added; v2/v3 graded: DPO s50 (L97n + 400
