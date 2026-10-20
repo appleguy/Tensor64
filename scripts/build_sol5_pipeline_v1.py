@@ -295,6 +295,8 @@ def main():
         if refs:body+=b'    __asm__ volatile("" :: '+b', '.join(refs)+b');\n'
         if harness.count(b'int main(void) {\n')!=1:raise ValueError('harness main boundary')
         harness=harness.replace(b'int main(void) {\n',decl+b'int main(void) {\n'+body,1)
+        # On-screen title names the real build (owner 2026-10-20 14:2x).
+        files[CORE+'Makefile']=files[CORE+'Makefile'].decode().replace('CFLAGS +=','CFLAGS += -DT64_SCREEN_TITLE=\'"Tensor64 layout control"\'',1).encode()
     files[CORE+'main.c']=harness
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
