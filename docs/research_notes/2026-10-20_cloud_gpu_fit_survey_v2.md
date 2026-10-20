@@ -1,6 +1,6 @@
 # Cloud GPU fit survey for Tensor64 training (v2)
 
-**Checked:** October 20, 2026, approximately 12:58–1:06 PM PDT
+**Checked:** October 20, 2026, approximately 12:58–1:45 PM PDT; provider price pages were revisited during this window.
 **Purpose:** estimate whether renting a different single GPU meaningfully speeds up the current training recipe, versus buying more independent training lanes.
 **Evidence rule:** vendor hardware specifications and provider price pages are linked directly. Measured Tensor64 results remain separate from public benchmark results and modeled projections.
 
@@ -9,6 +9,15 @@ Evidence labels used below: **MEASURED** means a Tensor64 local receipt; **REPOR
 ## Owner verdict
 
 **ANALYTIC (low confidence):** H100 SXM has the highest practical projected single-run speed in this comparison, about 2.9× compiled and 2.8× eager versus the measured 4090; the model does not establish that speed on this recipe. **MEASURED:** the 112M arm uses only 7.6–8.8 GB on the local 24 GB 4090. A 5090 is a useful consumer-card probe, projected at 1.4× compiled, but its 32 GB adds capacity the 112M arm does not need. **HYPOTHESIS:** several independent 4090 lanes are the better first use of money for seed pairs and ablations; one small 4090/5090/H100 probe can test whether a faster single lane changes that choice. B200’s modeled 4.3× compiled result is especially uncertain because its much larger GPU may be underfilled. **UNVERIFIED:** no cloud instance was benchmarked and no public benchmark matches the Tensor64 recipe.
+
+### Direct answers to the six requested questions
+
+1. **ANALYTIC, low confidence:** a single H100 SXM is projected at 2.79× eager / 2.89× compiled; H200 at 3.19× / 3.23×; B200 at 4.19× / 4.28×. Their low/high values are in the prediction table. That suggests a faster individual run is plausible, not that it is established on our exact recipe.
+2. **REPORTED + ANALYTIC:** public evidence includes small GPT-2 runs, benchmark-owner material and framework/vendor performance records. Only the Schwartz RTX 3090-to-H100 pair can be used as a rough cross-GPU check; the recipes do not match Tensor64. See “Public small-model calibration check” and the source-opening log.
+3. **ANALYTIC:** four RunPod 4090s cost $85.44/day versus $95.76/day for one H100 SXM; four TensorDock 4090 listings total $33.60/day versus $54/day for one H100. Four/eight cards can run that many independent arms, not make one arm 4×/8× faster. Supply, host matching and prices are not guaranteed.
+4. **REPORTED + ANALYTIC:** Linux enables the supported FlashAttention build and NCCL backend, and NVIDIA MPS; MPS helps when individual jobs leave GPU capacity idle. CUDA Graphs are already general CUDA functionality, including on Windows. At sequence 256, FlashAttention's direct opportunity is small for this recipe because attention backward is 2.6% of its profiled kernel time. None of these features is an automatic speedup.
+5. **HYPOTHESIS:** the capped probe is six matched 100-step runs (two each on 4090, 5090 and H100 PCIe), per-second billing, public-only data, all-in cap $30, with a parity check and full destruction after each instance. The exact selector text appears below; no probe was launched.
+6. **Bottom line:** for many seed pairs and ablations, several cheap independent 4090 lanes are the likeliest first spend. Test one faster class before committing to it for a flagship run; the current model expects H100 to help a single run but cannot prove the gain or parity.
 
 ### Ranked recommendations
 
@@ -34,7 +43,7 @@ Peak BF16 means dense Tensor Core throughput with FP32 accumulation, matching th
 
 Prices are public on-demand catalog/listing values captured on the checked date, before tax, storage, CPU/RAM supplements, transfer, or availability checks. Marketplace “from” or typical values are not quotes. A dash means I found no exact public listing for that provider/SKU, not that the provider cannot rent it. CoreWeave rates are its public 8-GPU node price divided by eight. Hyperstack’s RTX PRO 6000 Server Edition is a related but non-identical offer and is marked as such. The RTX PRO 6000 Workstation Edition rate shown by RunPod does not identify the exact edition in the public catalog; that match is unverified.
 
-Spec source map: NVIDIA [1–11, 50]. Price source map: RunPod [12], TensorDock [13–16], Lambda [17], Hyperstack [18], CoreWeave [19], Paperspace [20]. Provider page snapshot time is 12:58–1:06 PM PDT on October 20, 2026; it records listed rates, not confirmed stock. `—` means no exact public price found during this survey.
+Spec source map: NVIDIA [1–11, 49–50]. Price source map: RunPod [12], TensorDock [13–16], Lambda [17], Hyperstack [18], CoreWeave [19], Paperspace [20]. Provider pages were accessed October 20, 2026 from 12:58–1:37 PM PDT; they record listed rates, not confirmed stock. `—` means no exact public price found during this survey.
 
 | GPU class / variant | VRAM | Peak bandwidth | BF16 dense TFLOP/s | RunPod | TensorDock | Lambda | Hyperstack | CoreWeave | Paperspace |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -75,6 +84,12 @@ Every non-baseline prediction has **low confidence** until measured with the exa
 
 The model assumes the GEMM slice scales with peak BF16 ratio and the bandwidth-bound slice scales with advertised DRAM bandwidth. This is a roofline-style comparison, not a GPU simulator. It will over-predict when GEMM tiles underfill a large GPU, launch/dispatch dominates, the provider’s GPU is power-limited, or kernels fail to reach comparable efficiency. It can also under-predict when the new GPU enables a better kernel or workload packing. The fact that the 4090 is 95% busy says kernels are running; it does not show whether the current workload saturates SMs, Tensor Cores, or memory bandwidth.
 
+### Public small-model calibration check
+
+**REPORTED:** Schwartz's same GPT-2 124M float32 setup measured 11,381 tokens/s on RTX 3090 and 27,026 on H100, a 2.37× ratio [28]. That source reports 36 and 67 TFLOP/s as the corresponding peak FP32 rates; NVIDIA lists RTX 3090 bandwidth at 936 GB/s and H100 SXM at 3.35 TB/s [2, 49]. **ANALYTIC:** applying the model's eager split (0.35 compute / 0.50 bandwidth / 0.15 fixed) to those FP32 and bandwidth ratios predicts 2.09×; the compiled split (0.45 / 0.40 / 0.15) predicts 1.99×. The observed ratio is about 14% and 19% above those model points. This paired small-model result is the calibration check behind the ±25% sensitivity band in the tables; that band is not a statistical confidence interval.
+
+This is only an external sanity check. Schwartz uses a different batch, precision and code path, while Tensor64 uses BF16 autocast, FP32 residuals, sequence 256 and an Engram model. A second **REPORTED** point, llm.c's single A100 40GB PCIe GPT-2 example at about 178k tokens/s, is close to Tensor64's 174.8k eager 4090 rate but uses 10B FineWeb tokens and sequence 1024 [25]. It is not a valid hardware-only comparison. Public evidence therefore constrains the uncertainty but does not supply a compatible GPU matrix from which to fit a reliable universal multiplier.
+
 ## Modeled tokens/s and cost per billion tokens
 
 “Eager” and “compiled” use the measured 4090 rates multiplied by each modeled central ratio. Cost per billion tokens is the selected public hourly rate times 1 billion divided by central tokens/s and 3,600 seconds/hour. The selected rate is the lowest public on-demand listing with a sufficiently specific SKU match; where a provider’s A100 listing does not identify PCIe versus SXM, it remains in the price matrix but is not used for the SXM cost estimate. Provider price/host/CPU combinations are not matched, so treat this cost ranking as a screening estimate, not an invoice forecast. Unverified BF16 rows are not ranked.
@@ -103,21 +118,21 @@ The modeled H100 SXM compiled cost ($0.78/B) is about 2.2× the TensorDock 4090 
 Public evidence is useful for checking direction and software limits, but it is not a clean cross-GPU prediction set for this recipe. Most reported speedruns differ in batch size, sequence length, optimizer, model structure, precision, fused kernels, token budget, and whether the reported rate includes validation or checkpointing. We therefore use them to constrain expectations and show the evidence gap rather than directly fit a universal GPU multiplier.
 
 1. **REPORTED [25]:** llm.c’s GPT-2 124M discussion includes a roughly 178k tokens/s run on one A100 40 GB PCIe at a logged step, and a separate aggregate about 3.91M tokens/s on 8×H100. The distinction matters: the former is a useful single-card small-model point; the aggregate is not a one-card multiplier. The records use FineWeb and a different recipe.
-2. **REPORTED [26]:** nanoGPT’s speedrun records include GPT-2 124M, about 1,750 steps over 0.9B FineWeb tokens on 8×H100, in roughly 20 minutes with its compiled stack. This is a multi-GPU training result, not evidence for one H100 on Tensor64.
-3. **REPORTED [27]:** modded-nanogpt reports a 124M training run in under 40 seconds on 8×H100 after extensive model, optimizer, precision, and kernel changes. It demonstrates the large effect of the whole software recipe; it is not an H100-only speedup.
-4. **REPORTED [28]:** Jonathon Schwartz’s GPT-2 124M measurements include about 11.4k tokens/s on an RTX 3090 and 27.0k on H100 in a baseline setup; after several changes and a much larger batch, the H100 run reached roughly 350k. Those settings change multiple variables, so the ratios are not a hardware-only comparison.
-5. **REPORTED [29]:** Martin Mashalov’s GPT-2 124M harness measures 4,024 tokens/s for an MPS run at batch 4 × sequence 256 and separately labels a hypothetical extrapolation. It illustrates why measured recipe details matter.
-6. **REPORTED [30]:** MLCommons Training includes BERT-large (340M) and language-model workloads with specified systems and time-to-quality methodology. Multi-accelerator submissions do not establish single-card parity with our sequence-256 Engram model.
+2. **REPORTED [26]:** nanoGPT's README says the reproduction commands should finish in under 20 minutes on 8×H100; its history table reports a 4.66-minute record for 124M active parameters to 3.28 validation loss on 0.9B FineWeb tokens. The run is multi-GPU, and this repository is forked from modded-nanogpt, so these are related records rather than independent benchmark lineages [26–27].
+3. **REPORTED [27]:** modded-nanogpt's README reports under 40 seconds on 8×H100 and under 330M tokens after architecture, optimizer, precision and kernel changes. Its repository heading still says “in 90 seconds”; retain the body claim with that inconsistency visible. This is a whole-recipe result, not an H100-only speedup.
+4. **REPORTED [28]:** Jonathon Schwartz's GPT-2 124M measurements show 11.4k tokens/s on RTX 3090 and 27.0k on H100 for the initial float32 setup. The same sequence of changes raises H100 throughput through BF16, FlashAttention, torch.compile and fused AdamW/Tensor Cores; a much larger 65K batch reaches roughly 350k. The batch and software changes prevent treating that final number as a hardware-only comparison.
+5. **REPORTED [29]:** Martin Mashalov's GPT-2 124M MPS harness measures 4,024 tokens/s at batch 4 × sequence 256, then compares operator-level roofline estimates against measured kernels. It runs on an Apple M3, not a CUDA GPU; it supports the memory-bound-versus-compute-bound analysis but is not a cloud GPU speed point.
+6. **REPORTED [30]:** MLCommons Training documents a time-to-quality methodology and publishes benchmark results across submitted systems. I did not extract a directly comparable single-card small-model rate from this page, so it is methodology context rather than a speed datapoint for this workload.
 7. **REPORTED [31]:** NVIDIA’s MLPerf v3.0 H100 report includes BERT training and reports up to 3.1× per-accelerator performance over prior A100 submissions across its workload set. It combines vendor systems and software and does not isolate this recipe.
 8. **REPORTED [32]:** NVIDIA’s MLPerf v2.0 A100 report documents material software-stack effects for BERT training on the same accelerator generation. It supports benchmarking the whole recipe, not ranking GPUs on FLOPS alone.
-9. **REPORTED [33]:** FlashAttention’s paper measures GPT-2 124M and BERT results, including up to 3× GPT-2 speedup at sequence length 1K. Tensor64’s attention backward is only 2.6% of kernel time, so eliminating that slice entirely has a small Amdahl-limited ceiling for this short-sequence recipe.
+9. **REPORTED [33]:** FlashAttention's paper reports GPT-2 small training on 8×A100 with 3.5× speedup over HuggingFace (9.5 to 2.7 days) and 1.7× over Megatron-LM; GPT-2 medium shows 3.0× and 1.7×, respectively. The paper also reports BERT-large time-to-quality results on 8×A100. These are multi-GPU long-training results, not a single-GPU scaling factor, and the attention opportunity is much smaller in Tensor64's sequence-256 profile.
 10. **REPORTED [34]:** FlashAttention-2 reports GPT-style training efficiency at different sequence lengths and includes GPT-3 1.3B/2.7B cases; those larger cases are excluded from the under-1B evidence count. Results still show kernel and occupancy headroom, not a fixed multiplier here.
 11. **REPORTED [35]:** NVIDIA’s CUDA Programming Guide explains how grid size, block count, registers, and shared-memory allocation affect SM occupancy. A high activity counter alone cannot prove that the GPU’s SMs or Tensor Cores are saturated.
 12. **REPORTED [36–37]:** PyTorch documents CUDA Graph replay and compile behavior, including reduced CPU launch overhead for static workloads and graph-safe constraints. These docs describe CUDA Graphs on CUDA, not a Linux-only feature, and promise no speedup when CPU launch work is not limiting.
 13. **REPORTED [38]:** NVIDIA documents MPS for Linux and QNX and describes sharing execution resources among CUDA processes. It can help pack small jobs when there is idle execution capacity; it does not combine VRAM or guarantee gains when jobs are saturated.
-14. **REPORTED [39–40]:** NCCL provides collectives for Linux multi-GPU/distributed work; PyTorch lists NCCL as the preferred CUDA backend and Windows distributed support as prototype/limited. The owner’s Windows receipt reports NCCL unavailable and no direct 4090-to-4090 peer access. Linux makes DDP easier to run; communication can still erase the benefit for a 112M arm.
+14. **REPORTED [39–40]:** NVIDIA describes NCCL as a GPU-to-GPU communication library; PyTorch lists NCCL as the preferred CUDA backend on Linux and Windows distributed support as prototype/limited without NCCL. The owner's Windows receipt reports NCCL unavailable and no direct 4090-to-4090 peer access. Linux makes DDP easier to run; communication can still erase the benefit for a 112M arm.
 
-The direct small-model evidence base includes at least eight separate records for models at or below 1B parameters: llm.c GPT-2 124M [25], nanoGPT GPT-2 124M [26], modded-nanogpt 124M [27], Schwartz GPT-2 124M [28], Mashalov GPT-2 124M [29], MLCommons BERT-large 340M [30], NVIDIA MLPerf BERT reports [31–32], and FlashAttention GPT-2 124M/BERT [33]. These are **REPORTED** measurements under different recipes and scales, not a matched comparison set. The MLPerf multi-GPU data and long-sequence FlashAttention data constrain possible performance but do not directly calibrate a one-GPU speedup for Tensor64.
+Ten distinct primary performance pages were opened and inspected for the claims in this section [25–34]. Eight contain training records for models at or below 1B parameters: the GPT-2 pages [25–29], the BERT training reports [31–32], and FlashAttention's GPT-2 small/medium results [33]. MLCommons [30] supplies methodology context, while the larger-model cases in FlashAttention-2 [34] are not included in that count. nanoGPT and modded-nanogpt are related records, and the MLPerf and FlashAttention results are multi-GPU; these are not eight independent cross-GPU datapoints. All are **REPORTED** under different recipes and scales, not a matched comparison set. They constrain the uncertainty but do not directly calibrate a one-GPU speedup for Tensor64.
 
 ### Where this model stops scaling
 
@@ -148,7 +163,7 @@ At 276.1k compiled tokens/s, one 200M-token arm takes about 12.1 minutes of stea
 - Lambda offers multi-GPU nodes with NVIDIA interconnect/topology depending on product. Its listed H100/A100/B200 node rates should be read as node offers, not a promise that cheaper consumer GPUs are available.
 - CoreWeave and Paperspace expose multi-GPU data-center configurations, not commodity multi-4090 rentals in the cited rate pages.
 - Hyperstack lists H100 PCIe spot at $2.00/GPU-h versus $2.50 on-demand and explicitly says spot can be reclaimed; it is not a multi-4090 offer [18].
-- CoreWeave lists interruptible 8-GPU cluster pricing alongside on-demand (e.g. H100 $19.51/node-h versus $49.24 on-demand; B200 $34.87 versus $68.80); these are cluster totals, subject to reclamation, not per-GPU consumer rates [19].
+- CoreWeave lists interruptible 8-GPU cluster pricing alongside on-demand (H100 $19.71/node-h versus $49.24 on-demand; B200 $34.11 versus $68.80); these are cluster totals, subject to reclamation, not per-GPU consumer rates [19].
 - Vast.ai advertises interruptible offers at 50%+ below on-demand, but they are preemptible and host-specific; indexed multi-4090/5090 pages are stale snapshots, not a live quote. Host reliability, storage, and bandwidth vary [21–24].
 - No spot rate was found on the cited Paperspace public pricing page; do not infer interruptible pricing from its on-demand multi-GPU rates [20].
 
@@ -162,7 +177,7 @@ At 276.1k compiled tokens/s, one 200M-token arm takes about 12.1 minutes of stea
 ### What changed in 2025–26
 
 - **REPORTED:** this comparison includes consumer RTX 5090 and RTX PRO Blackwell classes plus A100/H100/H200/B200 and their published memory tiers [2, 5–10]. For this recipe, the 5090’s bandwidth makes it a better first consumer-card probe than a high-memory workstation card.
-- **REPORTED:** PyTorch 2.14’s CUDA wheel matrix lists CUDA 12.6 builds through Hopper and CUDA 13 builds for Blackwell; the release notes mark PTX support as Linux-only [47]. A cloud image should pin a CUDA 13-compatible PyTorch build for Blackwell. This is compatibility evidence, not proof of faster training.
+- **REPORTED:** PyTorch 2.14 provides CUDA 12.6 and CUDA 13.0/13.2 builds; CUDA 13 builds list Blackwell, with the `+PTX` path Linux-only. CUDA 13.0 is the default wheel. A cloud image should pin a CUDA 13-compatible PyTorch build for Blackwell; this is compatibility evidence, not proof of faster training [47].
 - **REPORTED:** CUDA Graphs are documented as general CUDA functionality, while MPS remains Linux/QNX-only [36–38, 47]. The practical Linux advantages here are supported NCCL and a more straightforward FlashAttention path, not exclusive access to CUDA Graphs.
 - **ANALYTIC:** provider prices were refreshed October 20, 2026 and classes missing from the archived v1 survey were added. Rates remain snapshots and should be re-quoted before any authorized rental.
 
@@ -192,7 +207,7 @@ No account was created, no API key was used, no instance was rented, and no mone
 
 ## Source list
 
-All sources below are primary manufacturer, provider, framework, benchmark-owner, paper, or project records. Provider prices were checked on October 20, 2026 around 12:58–1:06 PM PDT. Dynamic marketplace offers are marked as snapshots rather than live quotes.
+All sources below are primary manufacturer, provider, framework, benchmark-owner, paper, or project records. Provider prices were checked on October 20, 2026 between 12:58 PM and 1:37 PM PDT. Dynamic marketplace offers are marked as snapshots rather than guaranteed live quotes.
 
 ### Hardware specifications
 
@@ -203,8 +218,8 @@ All sources below are primary manufacturer, provider, framework, benchmark-owner
 5. [NVIDIA RTX PRO 6000 Blackwell Workstation Edition datasheet](https://www.nvidia.com/content/dam/en-zz/Solutions/data-center/rtx-pro-6000-blackwell-workstation-edition/workstation-blackwell-rtx-pro-6000-workstation-edition-nvidia-us-3519208-web.pdf).
 6. [NVIDIA RTX PRO 6000 Blackwell Server Edition specifications, a different SKU that publishes BF16](https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/).
 7. [NVIDIA A100 datasheet](https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet.pdf).
-8. [NVIDIA H100 Tensor Core GPU datasheet](https://resources.nvidia.com/en-us-hopper-architecture/nvidia-tensor-core-gpu-datasheet).
-9. [NVIDIA H200 product specifications](https://www.nvidia.com/en-in/data-center/h200/).
+8. [NVIDIA H100 GPU product specifications](https://www.nvidia.com/en-us/data-center/h100/).
+9. [NVIDIA H200 product specifications](https://www.nvidia.com/en-us/data-center/h200/).
 10. [NVIDIA HGX H100/H200/B200 components reference, including B200 memory configuration](https://docs.nvidia.com/enterprise-reference-architectures/hgx-ai-factory-h100-h200-b200/latest/components.html).
 11. [NVIDIA L4 product specifications](https://www.nvidia.com/en-us/data-center/l4/).
 
@@ -237,11 +252,11 @@ All sources below are primary manufacturer, provider, framework, benchmark-owner
 33. [FlashAttention paper, measured long-sequence GPT-2 and BERT results](https://arxiv.org/abs/2205.14135).
 34. [FlashAttention-2 paper and GPU training efficiency measurements](https://arxiv.org/abs/2307.08691).
 35. [NVIDIA CUDA Programming Guide: kernel grids, blocks and occupancy considerations](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html).
-36. [PyTorch CUDA semantics and CUDA Graph guidance](https://docs.pytorch.org/docs/stable/notes/cuda.html).
-37. [PyTorch torch.compile documentation, including CUDA graph and memory behavior](https://docs.pytorch.org/docs/stable/generated/torch.compile.html).
+36. [PyTorch 2.14 CUDA semantics and CUDA Graph guidance](https://docs.pytorch.org/docs/2.14/notes/cuda.html).
+37. [PyTorch 2.14 torch.compile FAQ, including kernel fusion and graph behavior](https://docs.pytorch.org/docs/2.14/user_guide/torch_compiler/torch.compiler_faq.html).
 38. [NVIDIA MPS documentation and supported use cases](https://docs.nvidia.com/deploy/mps/when-to-use-mps.html).
-39. [NCCL user guide](https://docs.nvidia.com/deeplearning/nccl/user-guide/index.html).
-40. [PyTorch Distributed documentation and backend support](https://docs.pytorch.org/docs/stable/distributed.html).
+39. [NVIDIA NCCL 2.32 setup guide](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/setup.html).
+40. [PyTorch 2.14 Distributed documentation and backend support](https://docs.pytorch.org/docs/2.14/distributed.html).
 41. [PyTorch blog: accelerating workloads with CUDA Graphs](https://pytorch.org/blog/accelerating-pytorch-with-cuda-graphs/).
 
 ### Tensor64 evidence used
@@ -254,12 +269,60 @@ All sources below are primary manufacturer, provider, framework, benchmark-owner
 
 ### Supplemental primary software sources
 
-47. [PyTorch 2.14 release notes and CUDA build matrix](https://github.com/pytorch/pytorch/blob/release/2.14/RELEASE.md).
+47. [PyTorch release compatibility matrix and PyTorch 2.14 CUDA support matrix](https://github.com/pytorch/pytorch/blob/main/RELEASE.md).
 48. [FlashAttention upstream installation notes and Windows support status](https://github.com/Dao-AILab/flash-attention).
 49. [NVIDIA H100 specifications in the Hopper architecture technical blog](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/).
 50. [NVIDIA HGX B200 and B300 platform performance specifications](https://www.nvidia.com/en-us/data-center/hgx/).
 
-The list contains 45 distinct public source URLs [1–41, 47–50] and five local Tensor64 records [42–46]. Direct locators for figures and observations used above: RTX 4090 BF16 in the Ada whitepaper p. 29 [1]; RTX 5090 p. 46 [2]; RTX 6000 Ada p. 28 [4]; A100 datasheet pp. 26–44 [7]; H100 dense/sparse comparison and memory bandwidth in NVIDIA’s Hopper technical blog and H100 datasheet [8, 49]; B200 memory in HGX component specs and its 8-GPU BF16 figure in the HGX platform table, including the sparsity footnote [10, 50]. The small-model locators are llm.c discussion logs [25], nanoGPT speedrun configuration/results [26], modded-nanogpt result history [27], Schwartz’s measurement sections [28], Mashalov’s measured-versus-projected section [29], MLCommons training methodology and BERT-large listing [30], FlashAttention paper Table 2 and Appendix E [33], CUDA Guide occupancy section [35], PyTorch CUDA Graph notes [36], NVIDIA MPS use-case page [38], and PyTorch Distributed backend support [40]. Provider rate pages and their October 20 snapshot time are identified in the price source map above. All cloud throughput values in this report remain **ANALYTIC** projections; none comes from a rented Tensor64 run.
+The list contains 45 distinct public source URLs [1–41, 47–50] and five local Tensor64 records [42–46]. Direct locators for figures and observations used above: RTX 4090 BF16 in the Ada whitepaper p. 29 [1]; RTX 5090 p. 46 [2]; RTX 6000 Ada p. 28 [4]; A100 datasheet p. 1 [7]; H100 dense/sparse comparison and memory bandwidth in NVIDIA’s Hopper technical blog [49] and H100 product table [8]. B200 memory is in HGX component specs and its 8-GPU BF16 figure is in the HGX platform table with its sparsity footnote [10, 50]. All 39 source URLs opened for this survey, their body locators and what was checked are recorded below. Provider rates are catalog/listing snapshots rather than confirmed supply. All cloud throughput values in this report remain **ANALYTIC** projections; none comes from a rented Tensor64 run.
+
+### Primary-source opening log
+
+This log records 39 distinct primary source URLs actually opened and read in the page body, source repository, or paper body. The performance evidence includes ten distinct primary pages [25–34]; some share benchmark lineage or report multi-GPU runs, as noted above. Source-list entries not shown below are not included in this opened-source count.
+
+| Source | Body locator opened | What was checked |
+|---|---|---|
+| [1] NVIDIA Ada whitepaper | Appendix A, p. 29; downloaded with `curl` and read via extracted PDF text after web PDF open failed | RTX 4090 BF16 peak, 24 GB and bandwidth |
+| [2] NVIDIA RTX Blackwell whitepaper | Table 3, p. 46 | RTX 5090/4090/3090 memory sizes, bandwidth and tensor performance |
+| [3] NVIDIA L40S product page | Product specifications, lines 275–287 | 48 GB, bandwidth and dense/sparse BF16 figures |
+| [4] NVIDIA RTX 6000 Ada whitepaper | Appendix, p. 28 | 48 GB, bandwidth and dense BF16 figure |
+| [5] NVIDIA RTX PRO 6000 Workstation datasheet | Full 3-page datasheet, pp. 1–3 | 96 GB, bandwidth and absence of a dense BF16 listing for this SKU |
+| [6] NVIDIA RTX PRO 6000 Server Edition page | Specifications, lines 175–188 | Distinct Server SKU's BF16 and bandwidth; not transferred to Workstation SKU |
+| [7] NVIDIA A100 datasheet | p. 1, lines 29–56 | BF16 rates, memory, bandwidth and sparsity footnote |
+| [8] NVIDIA H100 GPU product page | Product specifications, lines 119–146 | H100 SXM and NVL sparse BF16/FP16 rates, memory, bandwidth and form factor |
+| [9] NVIDIA H200 product page | Specifications, lines 117–145 | H200 SXM/NVL sparse BF16/FP16 rates, memory, bandwidth and preliminary-specification footnotes |
+| [10] NVIDIA HGX component guide | Table 1, lines 44–56 | H100/H200/B200 per-GPU memory and bandwidth |
+| [11] NVIDIA L4 product page | Specifications, lines 125–140 | 24 GB, 300 GB/s and BF16 peak |
+| [12] RunPod pricing | Updated date/terms lines 6–36; H100/5090/4090 rows lines 141–176, 342–360, 423–441 | Listed hourly rates and visible Secure/Community and billing controls |
+| [13] TensorDock GPU marketplace | Product rates, lines 53–78 | H100 SXM, A100 SXM and RTX 4090 public listings |
+| [16] TensorDock spot terms | Lines 2–30 | Beta status, bid model, reclaim behavior and storage billing |
+| [17] Lambda instance page | Lines 117–155 | 1–8 GPU products, per-minute billing and rates |
+| [18] Hyperstack price page | On-demand lines 27–122; spot terms lines 253–276 | SKU rates, per-minute billing and H100 PCIe spot/reclaim terms |
+| [19] CoreWeave pricing | HGX H100/H200 lines 338–380; B200 lines 163–205 | 8-GPU node prices, spot totals and per-GPU arithmetic inputs |
+| [20] Paperspace pricing docs | Lines 37–92 | Hourly billing, stopped-instance billing and multi-GPU rate basis |
+| [21] Vast.ai pricing | Lines 39–75 | Live marketplace framing, per-second on-demand and interruptible terms |
+| [25] Karpathy llm.c discussion | Training setup and A100 log lines 225–233 | 124M, 10B-token setup and measured A100 40GB throughput |
+| [26] nanoGPT speedrun repository | Run description lines 187–202; record history lines 212–227; fork notice lines 115–118 | Token budget, expected rerun time, 4.66-minute record and lineage |
+| [27] modded-nanogpt repository | README lines 207–222 | 8×H100 target, reported under-40-second result, token count and recipe changes |
+| [28] Schwartz GPT-2 measurements | Hardware and MFU sections lines 92–125, 165–179, 355–367 | RTX 3090/H100 measured rates, float32 setup and software/batch progression |
+| [29] Mashalov GPT-2 harness | Roofline and MFU sections lines 326–353 | M3 MPS measured throughput, operator roofline comparisons and limitations |
+| [30] MLCommons Training benchmark page | Methodology/results overview, lines 145–159 | Time-to-quality methodology and scope; no directly comparable small-model single-GPU rate extracted |
+| [31] NVIDIA MLPerf v3.0 H100 report | Summary lines 22–27; BERT section lines 76–87 | H100 per-accelerator claims and workload-specific software/data optimizations |
+| [32] NVIDIA MLPerf v2.0 A100 report | Same-generation comparison and table lines 51–64 | Demonstrated software-stack effects on A100 benchmark outcomes |
+| [33] FlashAttention paper | Full paper, Table 2, p. 7, lines 557–575 | GPT-2 small/medium times and 8×A100 speedups |
+| [34] FlashAttention-2 paper | Full paper, §4.2, p. 10, lines 947–962 and Table 1, p. 11, lines 1075–1082 | Multi-GPU performance at 2K/8K context; larger models separated from the ≤1B set |
+| [35] NVIDIA CUDA Programming Guide | Kernel launch/occupancy section, lines 802–838 | Grid/block/resource limits and occupancy definition |
+| [36] PyTorch 2.14 CUDA notes | CUDA Graphs section, lines 1167–1227 | Capture/replay behavior, CPU launch-overhead benefit and constraints |
+| [37] PyTorch 2.14 compiler FAQ | Fusion and speedup guidance, lines 461–471; graph-related caveats lines 535–538 | Pointwise fusion, graph behavior and the need to benchmark actual code |
+| [38] NVIDIA MPS guide | Use cases and OS limits, lines 22–40 | Under-occupancy fit case and Linux/QNX support |
+| [39] NVIDIA NCCL 2.32 setup guide | Lines 7–24 | NCCL's GPU-to-GPU communications role and setup constraints |
+| [40] PyTorch 2.14 Distributed docs | Backend/platform sections, lines 3850–3879 | Linux stable/NCCL backend, Windows prototype/no NCCL, backend guidance |
+| [47] PyTorch release matrix | PyTorch 2.14 CUDA support matrix, lines 254–266 | CUDA 12.6/13.0/13.2 architecture support and Linux-only `+PTX` note |
+| [48] FlashAttention repository | Installation/platform and CUDA support, lines 297–328 | Linux install requirement, Windows caveat, CUDA and GPU support |
+| [49] NVIDIA Hopper architecture blog | H100 table lines 115–128 and bandwidth lines 254–257 | H100 dense/sparse FP32/BF16, form factors and bandwidth |
+| [50] NVIDIA HGX platform page | B200 table and footnotes, lines 124–144 | 8-GPU BF16 sparse/dense interpretation, memory and bandwidth |
+
+Access exceptions: an earlier attempt to read the NVIDIA H100 datasheet returned an embedded viewer and HTML instead of the PDF; the final source [8] is NVIDIA’s official H100 product page, whose specifications table was opened and read. The initial NCCL top-level index similarly failed to render and its curl response was a short HTML page; the current NCCL setup page [39] opened successfully and PyTorch's versioned backend documentation [40] supports the platform statement. The Ada whitepaper [1] failed in the web PDF viewer but was read after a successful `curl` download and local PDF text extraction.
 
 ## Final assessment
 
