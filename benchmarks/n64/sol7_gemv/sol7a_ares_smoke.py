@@ -35,9 +35,11 @@ with open(log,"wb") as f:
             text=log.read_text(errors="replace")
             if "T64BENCH,CRASH,kind=rsp" in text or "RSP CRASH" in text:
                 result="GUEST_RSP_CRASH";break
+            if "T64BENCH,CRASH,kind=rsp" in text or "RSP CRASH" in text:
+                result="RSP_CRASH";break
             if "T64BENCH,SOL7A_GUEST_FAIL" in text or "SOL7A FAIL raw" in text or "SOL7A FAIL Q6" in text:
                 result="GUEST_FAIL";break
-            if "T64BENCH,SOL7A_GUEST_PASS,cases=44,raw_exact=1,q6_exact=1" in text:
+            if "T64BENCH,SOL7A_GUEST_PASS,cases=88,raw_exact=1,q6_exact=1" in text:
                 result="GUEST_PASS";break
             if proc.poll() is not None:
                 result="EXIT_BEFORE_PASS";break

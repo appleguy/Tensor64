@@ -32,11 +32,17 @@ static int int4_from_canon(unsigned r,unsigned c) {
 }
 static int one_case(uint32_t ovl,int mode,uint16_t scale) {
     for(int c=0;c<64;c++) {
-        int v=(mode==0?-8191:mode==1?8191:mode==2?0:(int)(rng()%16383)-8191);
+        int v=(mode==0?-8191:mode==1?8191:mode==2?0:
+               mode==4?((c&1)?8191:-8191):
+               mode==5?((c&1)?-8191:8191):
+               mode==6?((c&3)==0?-8191:((c&3)==1?8191:-1)):
+               mode==7?8191:(int)(rng()%16383)-8191);
         act[c]=(int16_t)v;
     }
     for(int i=0;i<1024;i++)
-        canon[i]=(uint8_t)(mode==0?0:mode==1?255:mode==2?0x55:rng());
+        canon[i]=(uint8_t)(mode==0?0:mode==1?255:mode==2?0x55:
+                  mode==4?(i*29u+7u):mode==5?255:
+                  mode==6?0xF0:mode==7?((i&1)?0x0f:0xf0):rng());
     if(!sol7_repack(repacked,canon,32,64)) return -1;
     memcpy(w_tile,repacked,256);
     if(!sol7_preprocess_act(act,meta,meta+32,meta+64))return -2;
@@ -86,7 +92,7 @@ int main(void) {
     if(!ovl) abort();
     static const uint16_t scales[]={1,2,3,255,256,511,512,513,16383,16384,32767};
     unsigned cases=0;
-    for(int mode=0;mode<4;mode++)
+    for(int mode=0;mode<8;mode++)
       for(unsigned i=0;i<sizeof(scales)/sizeof(scales[0]);i++) {
         int err=one_case(ovl,mode,scales[i]);
         if(err){
