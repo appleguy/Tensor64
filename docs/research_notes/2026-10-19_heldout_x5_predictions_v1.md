@@ -1,0 +1,32 @@
+# Held-out ROM B (X5 ping-pong v2): frozen SIM predictions - 2026-10-19 20:3x PDT, t64-codesign
+
+FROZEN BEFORE ANY CONSOLE RUN of ROM B v2. Simulator `codesign/tools/capacity_candidates_v1.py` @ 0deb92b (unchanged); plan
+`codesign/tools/heldout_x5_pingpong_plan_v1.json` @ c4df1d6; output `codesign/results/heldout-x5-pred-v1/predictions.json`
+(private). ROM v2 6e31230b... (build `/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build20_20261019`, SOL5 core 8e73370,
+cached-wait overlay, no batched linears, prepared CPU SwiGLU). ROM v1 (1e96c1db, plain e2e_core) was rejected unrun.
+Protocol: 128-token context, 1 decoded token, 3 cases interleaved x 3 reps in one ROM/session. Scored quantity: `E2E_TOK` wall
+ticks per decoded token (includes the 8 SD reads + their CRC32 in the SD case); `compute_ticks` and per-boundary PI rows are
+reported alongside.
+
+| Case | SIM ms/token median [80%] | SIM core_pi_wait | My analytic prior (80%) |
+|---|---|---|---|
+| ctrl_resident | 439.48 [411.43, 468.44] | - | 430.3 [425, 440] (ROM A ctrl, same SOL5 profile, random INT4: 430.32) |
+| x5_pingpong | 520.85 [480.77, 560.93] | 75.63 | 765 [720, 805] |
+| x5_pingpong_sd8 | 520.42 [481.20, 559.64] | 68.09 (+ sd_random_read 7.11) | 775 [730, 815] |
+
+Pass rule (W2): |measured - SIM median| / measured <= 10% per case. I EXPECT THE SIM TO FAIL both X5 rows, for two stated reasons:
+1. Overlap window. The SIM prices the core stream as 2 group transfers, each overlapping `window = (all non-head stage time) / 2`
+   (~200 ms), i.e. as if a group's 3.55 MB could stream under half the token's compute. The ROM's one-buffer schedule can only
+   overlap PI with the first two layer-passes of each group: layer 0 of each group is cold (no compute to hide it), layers 1-2
+   overlap one layer-pass each, loop 2 reuses the buffer with the PI idle, and group B cannot be prefetched during A's loop 2.
+   Analytic: 6 transfers x 1,131,008 B / 14.67 MB/s (PWD=5, SD tail v2 MEASURED-PHYS) = 6 x 77.1 ms = 462.6 ms PI; overlapped
+   compute 4 x ~33.6 ms (SOL5 non-head decode / 12 layer-passes) = 134 ms; exposed ~328 ms; plus ~5 ms resident slowdown while PI
+   is active and ~1 ms of in-window boundary logging (12 rows, streamed cases only) on top of the 430.3 ms base.
+2. SD/PI interaction. The SIM adds the 8 SD reads to the stage sum, which widens its overlap window and LOWERS core_pi_wait by
+   7.5 ms, so the SD case is priced 0.4 ms below plain X5. In the ROM the reads run at token start before any PI DMA (serial,
+   and SD tail v2 showed SD+PI additive). Prior: X5 + 8 x (0.889 read + ~0.34 bitwise CRC, ROM A) = X5 + ~9.8 ms.
+Bytes: the SIM prices 7,108,992 B/token of core PI; the ROM moves 6,786,048 B (packed records, -4.5%).
+
+Also scored (not pass/fail): per-boundary PI transfer and wait ticks (cold vs prefetched), effective PI MB/s, RDRAM high-water
+(SIM 6,824,704 B for X5), control vs ROM A control. If the SIM fails as expected, the fix is a schedule-aware core-stream term
+(per-transfer windows from the actual prefetch schedule), validated on a second held-out plan, not refit to this run.
