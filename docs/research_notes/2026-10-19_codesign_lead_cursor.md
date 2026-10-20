@@ -98,6 +98,30 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:1x 10-20 | "The manual Sol thread is working really hard, it might be a pretty good resource. Looking forward to your assessment of how useful it is. I think it has multiple turns left in the process." | this row + /goal (owner told usefulness) | OPEN: assessment goes with the SOL6 result (A/B + shape bench) and covers SOL7 so far (2f9bac5 SOL7 135.0 [112,157] etc., 50035f3 SOL7-B; predictions frozen before console = good discipline); acknowledged in chat 14:1x |
 | 14:2x 10-20 (relayed verbatim by t64-lead) | "The SC64 physical hardware is busy running 'Tensor64 SOL5 Benchmark', seemingly multiple times. Is anyone using the hardware and can it be freed up? Can we make sure the title is updated correctly and the benchmarks are not repetitive? Where do we stand on RDRAM testing? I am at the machine and can perform any resets so risky tests are fine. Also, other agents would like to get some testing runs in, for the music and visualizer work." | HANDOFF #26; commit 0819c53; reply to t64-lead 14:27 | FREED 14:27 (A/B ended at its pre-stated 20th session; shape chain cancelled); LABELS DONE 0819c53; RDRAM status + ONE <=45 min slot plan sent (after music/visualizer; >=60 s lock gaps between my sessions). OPEN: build VI-off decode A/B + RDRAM timing-tuning probe, run slot |
 
+## HANDOFF #27 (14:4x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, kept 14:28, re-set by herdr-goal): SOL6 vs SOL5. DONE: receipt review (results note s1);
+decoder A/B 20/20 bit-exact analyzed (note s2, analyzer b615faf, ab2_summary.json); layout confound found; control ROM
+full_decoder_sol5_layoutpad_v1 (ab59da15) built; predictions L1-L5 + shape expectations FROZEN 510a473 in
+docs/research_notes/2026-10-20_sol6_gemv_ab_results_v1.md (s3). Shape bench first try 14:40 FAILED: TIMEOUT, guest logged
+T64SHAPE lines to SRAM only (t64_hwtelemetry_logf echoes only ERROR,/STATUS, to USB) -> FIXED 1c58b85+ee508a3 (shape_log() to
+SRAM+USB), v6 ROMs sol5 d4987c12... / sol6 b18d5e16... (runs_v5/1_sol5 = the failed try, keep as evidence).
+RUNNING (detached nohup, pid 53786, survives the clear): scratchpad sol6_slot2.sh (session c6b5fad8 scratchpad) -> log
+Tensor64-Private/working/sol6_gemv_eval/slot2.log (SLOT_DONE or STOP), order: shape 1 sol5, 1 sol6, layout control
+(ab_runs/ab3_layout_control_1), shape 2 pair, 3 pair; 60 s gap after each; ~20 min from 14:43.
+NEXT: (1) wait in ONE blocking command on slot2.log (grep SLOT_DONE|STOP; any STOP -> root-cause from its stdout/usb_log).
+ (2) `python3 scripts/summarize_sol6_shape_bench.py <SB>/runs_v6/{1,2,3}_{sol5,sol6}` -> HIT/MISS for Sol's 4 ranges + RSP-only
+     MMAC/s + EDGE lines (expect SOL5 got!=expected, SOL6 equal). Control: `python3 scripts/analyze_sol6_decoder_ab.py` style per
+     stage (read ab3_layout_control_1/strict.json prompts[*].stage_ms_per_decode_token/prefill) vs L1-L5.
+ (3) Fill results note s4/s5 + verdict; ledger row (ULTRA_DECISION_LEDGER.md, format like the 13:3x W7 P5 row) with commit sha.
+ (4) Tell owner in chat (Needs-you line first): SOL6 verdict (kernel ~1% slower; Sol's own <1% rule says abandon; contract bug it
+     found is real) + Sol usefulness (owner 14:1x): correctness red-team = high value; speed claims need console; honest wide
+     ranges; SOL7 froze predictions 2f9bac5 (135.0 [112,157]) / 50035f3 SOL7-B before console. Plus the layout finding (832 B
+     code shift = ~19 ms/token, 4.5%) -> feeds the code-placement workstream (owner 22:4x ask); propose a build gate
+     (audit_icache_hotset --exit-on-edge-conflict) and an lrintf-free SwiGLU/softmax as follow-ups (selector if a choice).
+ (5) model_fit line to z-agent Lead (batched, no reply needed). Then goal met -> it auto-clears.
+ Not in goal but OPEN for owner 14:2x: VI-off decode A/B + RDRAM timing-tuning probe (build via zd --auto bounded-code, freeze
+ predictions, one bounded slot); W4 grading unblocked (W5E done).
+
 ## HANDOFF #26 (14:3x PDT 2026-10-20, context ~262k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt): SOL6 vs SOL5. Receipt review DONE (13:4x log). A/B batch 2 DONE 14:26:55: 20/20 strict
 PASS (Tensor64-Private/working/sol6_gemv_eval/ab_runs/ab2_{wide_gate,full_decoder}_{1..5}_{sol5,sol6}/strict.json + batch.log).
