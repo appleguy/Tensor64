@@ -115,7 +115,8 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   (a) OWNER 10-09 07:57/07:59 (verbatim): "Can you generate commands for me to run as a human that don't need to stop at
   robots.txt?" / "Please launch the command now, mechanically under my specific human direction." -> launched 10-09 08:00
   (human-mirrors/private/2026-10-09/launch.json); n64dev DONE (10 files); n64brew INTERRUPTED 09:34 10-09 (901 files, never
-  resumed) -> OPEN, mine: Luna zd 20261019-180423-065b resumes the same command + writes HUMAN_MIRROR_STATUS_2026-10-19.md.
+  resumed) -> mine; DONE 10-20: the 23:48 relaunch FINISHED 23:57 PDT (347 files, 14 MB; 1,828 files total; only 404s on missing wiki
+  pages), recorded in HUMAN_MIRROR_STATUS_2026-10-19.md. (Luna zd 20261019-180423-065b resumes the same command + writes HUMAN_MIRROR_STATUS_2026-10-19.md.)
   UPDATE 20:55: 065b stopped (original argv never recorded). OWNER SELECTOR ~20:55 10-19 (verbatim): "Relaunch rebuilt command
   (Recommended)" - "Luna runs wget --mirror -e robots=off with page requisites, a 1 s random wait and the same start page and
   output folder. Keeps the 901 files and fetches the rest. Runs for several hours against n64brew.dev. The rebuilt command is
@@ -126,6 +127,15 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   (b) "Locate, improve, and maintain N64 reference skills and source mirrors" (sweep title; its quoted words are other lanes')
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
+
+## LIVE 2026-10-20 00:35 PDT (restart #14 after the 00:25 self-clear; machine clock; /goal re-set 00:3x)
+- GOAL REVIEW (O-053) 00:3x: KEEP unchanged (tokenizer verdict -> ledger entry with hash + per-arm table). Reason: still the owner's open
+  question (10-19 22:3x), proof is a ledger commit the transcript shows, no clock deadlines in the text. herdr-goal self scheduled.
+- Verified live: Luna zd 20261019-222545-821d "working" (pane wB:p5, 1h 57m waiting on the WRX80 corpus compile in pane w1:pP, CPU-only,
+  --threads 4); tok08k/12k/16k tokenizer.json built 23:31-23:34 (shas in each build_manifest.json); resource_monitor.jsonl alive 00:23.
+  ONE background `zd wait` rerun 00:2x (log tmp/t64-lead/zd-wait-tokcmp.log). L256 launcher on the 3090 still in L97p ext evals (00:19);
+  both 4090s busy (W5). n64brew mirror finished (see OWNER ASKS). Pre-registration draft = tmp/t64-lead/tok_cmp_prereg_draft.md (needs arm
+  geometry + tok shas filled when Luna's receipt lands, then commit BEFORE --append-jobs).
 
 ## HANDOFF 2026-10-20 00:25 PDT (O-046 self-clear at ~205k; machine clock; READ OWNER ASKS first; Lead on Opus high; /goal ACTIVE = tokenizer verdict, text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; re-set with `herdr-goal self FILE` in a background shell)
 DONE since 23:45: L256 IF launcher fixed+relaunched; n64brew wget launched by Lead; adopted-ckpt NVM copy verified; W5 pass-1 table (ledger 00:25) + MoE flag to t64-codesign; cloud plan + Luna survey; owner asks recorded (GPU/cloud, MoR kernels, Luna routing).
