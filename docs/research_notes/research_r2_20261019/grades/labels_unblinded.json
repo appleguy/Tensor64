@@ -1,0 +1,70 @@
+{
+ "kd": {
+  "R1": {
+   "engine": "codex_luna_xhigh",
+   "redactions": 0
+  },
+  "R2": {
+   "engine": "claude_sonnet_high_dr",
+   "redactions": 0
+  },
+  "R3": {
+   "engine": "manual_gpt6sol_dr",
+   "redactions": 0
+  },
+  "R4": {
+   "engine": "manual_gemini_argon_dr",
+   "redactions": 2
+  }
+ },
+ "eval": {
+  "R1": {
+   "engine": "manual_gpt6sol_dr",
+   "redactions": 0
+  },
+  "R2": {
+   "engine": "claude_sonnet_high_dr",
+   "redactions": 1
+  },
+  "R3": {
+   "engine": "manual_gemini_argon_dr",
+   "redactions": 2
+  },
+  "R4": {
+   "engine": "codex_luna_xhigh",
+   "redactions": 0
+  }
+ },
+ "engram": {
+  "R1": {
+   "engine": "codex_luna_xhigh",
+   "redactions": 0
+  },
+  "R2": {
+   "engine": "claude_sonnet_high_dr",
+   "redactions": 0
+  },
+  "R3": {
+   "engine": "manual_gpt6sol_dr",
+   "redactions": 0
+  }
+ },
+ "teacher": {
+  "R1": {
+   "engine": "codex_luna_xhigh",
+   "redactions": 0
+  },
+  "R2": {
+   "engine": "manual_gpt6sol_dr",
+   "redactions": 0
+  },
+  "R3": {
+   "engine": "manual_gemini_argon_dr",
+   "redactions": 3
+  },
+  "R4": {
+   "engine": "claude_sonnet_high_dr",
+   "redactions": 0
+  }
+ }
+}

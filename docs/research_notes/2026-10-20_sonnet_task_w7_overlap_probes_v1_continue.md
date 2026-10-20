@@ -9,3 +9,7 @@ in `benchmarks/n64/w7_overlap_v1/` are untracked and untested; review them again
 All rules of the original task apply (build + host tests only; no console, cart, USB, serial or SD; do not touch sc64aux,
 crash_recovery or hardware_telemetry; do not read `docs/research_notes/w6_round_20261020/`; explicit-pathspec commits).
 Keep your own cursor updated in the same worker cursor file (append a dated section) so a later restart can resume.
+
+Toolchain (08:1x, after zd 20261020-080355-0387 stopped on "N64_INST unset"): the native libdragon toolchain is
+`/Users/tech/.local/share/n64-toolchain` (`bin/n64tool` present). Every existing builder passes it as `--n64-inst` (default in
+`scripts/build_heldout_x5_pingpong_v3.py:336`) and sets `N64_INST`/`PATH` itself (`:411-414`); do the same. Do not install anything.
