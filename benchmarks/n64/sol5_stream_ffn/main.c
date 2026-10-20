@@ -55,9 +55,47 @@ static bool guards_ok(void) {
 }
 static uint32_t phys24(const void *p) { return PhysicalAddr(p) & 0xffffffu; }
 
+#ifdef SOL6_GEMV
+/* Resident layer matrices need SOL6's repacked scales too (the head is omitted
+ * here); same arena-and-lookup scheme as sol5_pipeline_v1/main.c. */
+enum { SOL6_MAT_COUNT = E_LAYERS * E_NMAT };
+static const e_mat *sol6_mats[SOL6_MAT_COUNT];
+static const uint8_t *sol6_scales[SOL6_MAT_COUNT];
+static bool sol6_prepare_resident_scales(const e_model *model) {
+    size_t total = 0, off = 0;
+    for (unsigned l = 0; l < E_LAYERS; ++l)
+        for (unsigned i = 0; i < E_NMAT; ++i) {
+            const e_mat *m = &model->w[l][i];
+            if (m->rows % 32 || m->cols % 64) return false;
+            total += sol6_scale_bytes(m->rows, m->cols);
+        }
+    uint8_t *arena = memalign(8, total);
+    if (!arena) return false;
+    for (unsigned l = 0, n = 0; l < E_LAYERS; ++l)
+        for (unsigned i = 0; i < E_NMAT; ++i, ++n) {
+            const e_mat *m = &model->w[l][i];
+            sol6_mats[n] = m; sol6_scales[n] = arena + off;
+            sol6_repack_scales(arena + off, m->scales, m->rows, m->cols);
+            off += sol6_scale_bytes(m->rows, m->cols);
+        }
+    data_cache_hit_writeback(arena, total);
+    return true;
+}
+static const uint8_t *sol6_scale_for(const e_mat *m) {
+    for (unsigned i = 0; i < SOL6_MAT_COUNT; ++i)
+        if (sol6_mats[i] == m) return sol6_scales[i];
+    return NULL;
+}
+#endif
+
 static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
     if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) return false;
+    const uint8_t *scales = m->scales;
+#ifdef SOL6_GEMV
+    scales = sol6_scale_for(m);
+    if (!scales) return false;
+#endif
     data_cache_hit_writeback((void *)q->act, m->cols * sizeof(int16_t));
     data_cache_hit_writeback((void *)q->sums, (m->cols / 64) * sizeof(int32_t));
     rspq_write(scaled_overlay, 1,
@@ -65,7 +103,7 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
                phys24(q->act),
                phys24(raw),
                m->rows,
-               phys24(m->scales),
+               phys24(scales),
                phys24(q->sums),
                (uint32_t)(m->cols / 64),
                0);
@@ -212,6 +250,9 @@ int main(void){
     e_model *model=memalign(64,sizeof(*model));g_state=memalign(64,sizeof(*g_state));wide=memalign(64,sizeof(*wide));
     bank=memalign(64,SOL5_BANK_MAX);guard_mem=memalign(64,DOT_BYTES+2*GUARD_BYTES);
     if(!model||!g_state||!wide||!bank||!guard_mem||!sol5_core_load(model,core,n))goto failed;
+#ifdef SOL6_GEMV
+    if(!sol6_prepare_resident_scales(model)){t64_hwtelemetry_logf("ERROR,sol5_stream_ffn,sol6_scale_repack\n");goto failed;}
+#endif
     memset(g_state,0,sizeof(*g_state));memset(guard_mem,0xa5,DOT_BYTES+2*GUARD_BYTES);
     data_cache_hit_writeback_invalidate(guard_mem,DOT_BYTES+2*GUARD_BYTES);raw=(uint16_t*)(guard_mem+GUARD_BYTES);
     rspq_init();scaled_overlay=rspq_overlay_register(&rsp_scaled_i4);kv_overlay=rspq_overlay_register(&rsp_attention_kv);
