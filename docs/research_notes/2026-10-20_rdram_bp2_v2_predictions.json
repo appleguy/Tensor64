@@ -1,0 +1,21 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "probe": "B-P2 v2 t64_rdram_geometry_v2 (task docs/research_notes/2026-10-20_sonnet_task_rdram_bp2_v2.md, zd 20261020-013033-1c42)",
+  "rom_sha256": "not built yet: frozen before the v2 ROM exists; the build receipt binds the sha",
+  "author": "t64-codesign (Opus), written after the s1 B-P2 capture (20261020-0114-bp2) and the B-P1 v2 inventory (20261020-0124-bp1v2), before any v2 capture",
+  "label": "ANALYTIC priors from MEASURED-PHYS s1 numbers (docs/research_notes/2026-10-20_rdram_physical_answers_v1.md) and B-P1 registers. Existing s1 cases are predicted to repeat s1 within +-2% (P-R1); new cases below.",
+  "metric_source": "summary.json from benchmarks/n64/rdram_geometry_probe/verify_capture.py (v2); osns = overhead-subtracted ns per access, median of 7 reps; tpa = ticks per access",
+  "predictions": [
+    {"id": "V1", "metric": "slice map: chips 2d present for d=0..3, decoded ids per slice", "median": "0/2/4/4", "prob": 0.95},
+    {"id": "V2", "metric": "alias check: chip 6 ROW register follows reads at 6-8 MiB (rows 5 and 300 appear in its bank-1 field after (3,6) touches) and does NOT change on (2,6) touches", "median": "separate die", "prob": 0.75, "alt": "aliased with chip 4 (chip 6 ROW follows 4-6 MiB reads): 0.25"},
+    {"id": "V3", "metric": "osns(unc_pair_x_d2d3_b0) and osns(unc_pair_x_d2d3_b1)", "median": 354, "lo": 345, "hi": 365, "unit": "ns", "prob_in_range": 0.75, "alt": "~433 (same bank, other row) if the Pak slices alias one die"},
+    {"id": "V4", "metric": "osns(unc_seq_w0_b1) (d0 bank 1)", "median": 350, "lo": 345, "hi": 356, "unit": "ns", "prob_in_range": 0.80},
+    {"id": "V5", "metric": "osns(unc_seq_w0) - osns(unc_seq_w0_b1) in the shuffled phase", "median": 20, "lo": 12, "hi": 28, "unit": "ns", "prob_in_range": 0.75},
+    {"id": "V6", "metric": "META VI_CONTROL type field (bits 1:0) nonzero and V_CURRENT moving at ROM start", "median": "VI active", "prob": 0.55},
+    {"id": "V7", "metric": "IF V6 true: osns(unc_seq_w0_viblank) - osns(unc_seq_w0_b1_viblank)", "median": 2, "lo": -3, "hi": 6, "unit": "ns", "prob_in_range": 0.70, "note": "the d0 bank 0 penalty disappears with the VI blanked; if V6 is false the penalty stays (V7 n/a) and the VI hypothesis is dropped"},
+    {"id": "V8", "metric": "IF V6 true: cached_fill_64k_0_viblank ns per line / cached_fill_64k_1_viblank", "median": 1.00, "lo": 0.99, "hi": 1.015, "prob_in_range": 0.65},
+    {"id": "V9", "metric": "IF V6 true: spdma_1k_d0_viblank tpa / spdma_1k_d1_viblank tpa", "median": 1.00, "lo": 0.98, "hi": 1.03, "prob_in_range": 0.65},
+    {"id": "V10", "metric": "osns(unc_pair_s512K_d0_viblank) (same bank other row; control: unaffected by VI)", "median": 433, "lo": 425, "hi": 442, "unit": "ns", "prob_in_range": 0.80},
+    {"id": "P-R1", "metric": "every s1 case name present in v2: |v2/s1 - 1| on osns or tpa", "median": 0.005, "lo": 0.0, "hi": 0.02, "prob_in_range": 0.85}
+  ]
+}
