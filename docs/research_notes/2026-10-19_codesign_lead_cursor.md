@@ -105,6 +105,35 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:1x 10-20 (relayed by t64-lead) | RunPod: "OK, can you run the test now? Payment done" / "Ideally use a real test that will help us move the project forward" / "feel free to coordinate with co-design lead. Make sure useful training data is available, etc." | herdr reply to t64-lead 16:2x | ANSWERED to t64-lead: capacity ladder 650M (X0 x2, C2 MoE 32x512 static+compile, C1 Engram 12x, C4 FFN 1344, C3 ping-pong 2x2), ~$7-10 on 4090; rule = beat X0 by > 2x seed spread on public val bpb; public FineWeb-Edu 650M tokens, frozen 8K tokenizer, fixed public val; run the authorized 100-step probe first. t64-lead writes the owner selector; no spend before approval |
 | 16:2x 10-20 (selector) | VI resume -> "When Sol is idle (Recommended)" (desc: "A detached script runs them one at a time, only when nobody holds a reservation and the lock has been untouched for 20 min. Each session also steps aside for Sol's reservation, so Sol never loses a turn. Finishes the A/B today.") | scratchpad vi_ab_idle_v2.sh (pid 16292, nohup, started 16:27:16) | RUNNING: r2 modes 2,3,0 + reset-park check, each gated on no reservation + lock idle >= 20 min |
 | 16:29 10-20 | "Did you lose the VI run that was paused in the background? How is that handled during the self handoff process, is there a gap?" | this row + LOG 16:3x | ANSWERED in chat 16:3x: not lost (pid 16292 nohup survived the clear, idle-gated); gap = the old session's bg watcher dies with it, re-armed at restart (bk3pnplsu); results never lost (batch.log), only the wake-up waits for the restart |
+| 16:5x 10-20 | "The Sol runs are done; was that series useful? Feel free to kick off another manual series, as z-agent has developed the ability to enter High reasoning requests directly into the ChatGPT UI." | this row + HANDOFF #34 NEXT 2 | usefulness ANSWERED in chat 16:5x (bug find + lane-closing negative result + discipline; speed forecasts wrong twice, same blind spot). Next series: OPEN, my pick = CPU-stage cut on the SOL5 decoder (HANDOFF #34 NEXT 2), dispatched via `zd send --new chatgpt` |
+
+## HANDOFF #34 (16:5x PDT 2026-10-20, self-clear at ~200k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: text UPDATED 16:29 in goals/t64-codesign.txt (VI A/B remainder + reset-park + analysis); NOT set (status none; it waits only on
+the idle-gated batch). Set it with `herdr-goal self FILE` once the batch is done and you start the analysis.
+NEXT 1 (VI batch, RUNNING): pid 16292 (scratchpad of session b5fbb94f .../vi_ab_idle_v2.sh) -> Tensor64-Private/working/vi_mode_ab_v2/batch.log.
+  r2 mode 2 STARTED 16:52:18 (lock idle gate met); then modes 3, 0, then sc64_console_reset park check, then BATCH_DONE (~17:20 if no
+  one takes the console). RE-ARM ONE bg wait at restart (the old watcher dies with the session):
+  until grep -qE "^(BATCH_DONE|STOP)" LOG || ! ps -p 16292 >/dev/null; do sleep 30; done; tail -8 LOG
+  On BATCH_DONE: `python3 scripts/analyze_vi_mode_ab.py --root /Volumes/NVM/Tensor64-Private/working/vi_mode_ab_v2`, score V1-V10 + V8b
+  against 077cac3, results note s2 (the VI A/B note from 2c6185e/077cac3), ledger row with sha, commit, tell owner (12-hour times).
+  On STOP: root-cause from run_r2_mode_<m>.stdout; report, do not improvise.
+NEXT 2 (owner 16:5x: "Feel free to kick off another manual series" via ChatGPT UI High): usefulness already answered in chat. My pick
+  (decided, no selector needed): SOL8 = cut the CPU-side non-GEMV stages of the SOL5 decoder, bit-exact. Facts for the brief: VI-off
+  decode 438.5 ms/token MEASURED-PHYS (vi_mode_ab_v2); GEMV ~211.6 + head ~34.4 (v2 builder, sol5 cached_wait overlay) -> ~190 ms of
+  CPU stages: act 33.6-43.1, asoft 50.2-60.2, norm, quant/epilogue, rope, attention (per-stage SESSION telemetry in the v2 runs);
+  known levers from 2026-10-20_sol6_gemv_ab_results_v1.md s5-s6: per-element lrintf call in SwiGLU/softmax (I-cache edge, layout
+  swings +/-5% = +19.7 ms), hot-set pinning, audit_icache_hotset.py gate. Brief rules: Sol's strengths = source-level correctness +
+  design with frozen predictions; its two speed forecasts missed because they ignored CPU per-call work + layout -> require a
+  whole-token forecast with a layout control arm, bit-exact vs host oracle (same rounding as lrintf: round-to-nearest-even), console
+  via sc64_session + sc64_reserve.py (reserve --who sol8 --minutes <=60), global >=60 s gap (Sol's sol7a_global_gap.py), stop rule
+  <+3% whole-token gain after 2 increments. Dispatch: write the brief + task file under docs/research_notes/manual_sol_20261020/
+  (sol8_brief_v1.md, SHA256SUMS), then `python3 "/Volumes/NVM/AI Coding Projects/z-agent/ops/fleet/zd.py" send --new chatgpt --task
+  FILE --wait 0` (GPT-6, High default; ChatGPT reads the task via Desktop Commander on the Mac Pro and writes result.json; each zd
+  send = NEW chat, so each turn's task must be self-contained; no follow-up in the same chat via zd). Discovery rule for Sol commits
+  unchanged (git log origin/main -- benchmarks/n64/sol7_gemv docs/research_notes/manual_sol_20261020; add sol8 dir).
+NEXT 3 (cloud ladder): t64-lead runs stage 2 after the G2 slice (~20:00); when it says results are in
+  /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/cloud_ladder/results/<arm>/: score per my note (2148c65) + its runbook (7861e81).
+IDEA (not started): sc64_session itself could enforce the >=60 s global gap (Sol added sol7a_global_gap.py for its own runners).
 
 ## HANDOFF #33 (16:2x PDT 2026-10-20, self-clear at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: at the restart goal review choose PAUSE (`herdr-goal pause self`): the rest waits on the idle-gated batch (owner selector
@@ -1044,3 +1073,5 @@ Facts for picks (kept):
   ladder_runner.py, 4 pods; stage 1 4090 = 327.9k tok/s compiled. Stage 2 starts after the G2 slice (~20:00). NEXT (mine, when
   t64-lead says results are in /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/cloud_ladder/results/<arm>/): score progress.jsonl
   (val_nll_fineweb @4959, 4-point curve, lift rule + validity gates), then local MC600/G1 on the final.pt files; ledger row; tell owner.
+- 16:5x owner: Sol series useful? + kick off another manual series (row added). Answered usefulness in chat; next series = SOL8
+  CPU-stage cut (HANDOFF #34 NEXT 2). VI r2 mode 2 started 16:52:18. Self-clear #34 at ~200k (hook).
