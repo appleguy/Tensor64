@@ -38,38 +38,54 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:48 10-19 (/goal) | "Advance the capacity study as far as the evidence allows: W1 Pareto committed with 3-5 candidates picked, W5 proxy specs agreed with the T64 Lead, and the W4 review brief frozen (commit + sha256) and sent to GLM Full, Sol 6.1 xhigh and the one scoped Fable run; ledger and Q tracker current. Stop when these hold or you are blocked on the owner or hardware. (Owner 10-19: chose this milestone; no wall-clock deadline.)" | this row; supersedes the 22:00 finish line | OPEN (Flash stays a non-blocking 4th reviewer per the ~16:25 selector) |
 | 18:2x 10-19 (O-052 sweep via z-agent Lead -> T64 Lead) | "Locate, improve, and maintain N64 reference skills and source mirrors" (skills side mine; mirror side T64 Lead) | task `2026-10-19_luna_task_n64_skills_measured_facts_v1.md` (d523728), zd 20261019-182234-3e69 | IN PROGRESS (n64-research local-only, never push) |
 
-## HANDOFF (18:30 PDT 2026-10-19, O-046 self-clear #3 at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal (16:48) items all HOLD except reviewer answers: W1 committed + C1-C5 picked, W5 agreed (2a7828f), W4 frozen 0898b3e + sent;
-answers in: Fable (e7727e1), Sol (b3c97b5); predictions registry `2026-10-19_w4_reviewer_predictions_v1.json` (7c1a2d7).
-Waiting: GLM Full (glm-lead, Mac ~19:15-19:30 start, Colibri e9859d7d untested) + Flash (WRX80 3090 after L258 ~19:30, end 24:00);
-receipts promised. Then grade all 4 per question in the ledger (note engine build per answer), add Full/Flash to the registry,
-Flash-vs-Full comparison -> z-agent Lead (ops/fleet/model_fit.json).
-
-HARDWARE STATE (console AUX-responsive after ROM 2 v4 teardown 18:25; SC64 lock free):
-- ROM 2 v4 VERIFIED MEASURED-PHYS (ROM 464c1857, built from git archive of 3ad4033 at /Volumes/NVM/Tensor64_work/rom2_v4_src;
-  capture benchmarks/n64/results/physical-sc64/probe-rom2-v4-20261019, 74 cases/370 records). First pass: 10/74 inside frozen 80%
-  tick intervals (CACHE 10/10; SP_DMA 0/32 ~4-8x FASTER, fixed ~138 ticks, 4 KiB ~590 ticks; CPU_GEMV 0/32 ~3x SLOWER, maybe a
-  slow C loop: check). Analysis task -> Luna a535 (pane wA:p6) `2026-10-19_luna_task_probe_rom2_v4_analysis_v1.md`.
-- ROM 1a v2c READY, NOT RUN: Luna 7dba (8b29435, 2186eb0) added RSP-ELF DMEM bounds checks + USB per-case markers; audit found NO
-  source-level DMEM overrun -> crash mechanism unproven. REVIEW its diff before HIL. Run v2c only AFTER the RSP-crash recovery is
-  in the ROM (rebuild v2c on top of f901ba8 if it predates it) so a repeat RSP crash auto-reboots instead of wedging.
-- RSP-crash recovery DONE (Luna 248e, f901ba8, on origin): typed RSPQ/assert/abort/CPU recovery via the bounded AUX poll path;
-  CPU/RSP/assert test ROMs built; physical acceptance NOT run: run `scripts/test_crash_recovery_physical.py` (see receipt
-  `2026-10-19_rsp_crash_recovery_receipt_v1.md`) FIRST (review diff), then ROM 1a v2c.
-- SD tail v2 READY, NOT RUN: Luna 83b1 (4bb7efa) ROM c752ce60, cart_card_rd_dram timing, engram check non-fatal diagnostic, PI
-  source [0x13E00000,0x13F00000). Review, then `python3 scripts/run_sd_tail_probe_physical.py --timeout 420 --wait-lock 300
-  --repeats 1` (runner stdin fix 9a52012). Score vs my frozen predictions (task v1) + Fable rule 8 x p99.9 < 30 ms.
-- Skills upkeep Luna 3e69 (pane wA:p5, cwd /Volumes/NVM/n64-research) is WAITING ON A DIALOG: `herdr --session claude pane read
-  wA:p5` and answer/unblock (likely a trust/approval prompt); add ROM 2 v4 + SD tail facts after their analyses land.
-- Order on the console: crash-recovery acceptance -> SD tail v2 -> ROM 1a v2c. If anything wedges (AUX reboot unacknowledged):
-  stage benign f6dcf1b0 ROM 2 v2 copy (benchmarks/n64/results/physical-sc64/probe-rom2-v2-20261019/t64_probe_rom2.z64) with the
-  scratch stage script pattern (sc64_session teardown_reboot=False + deployer upload) and ask the owner by selector for Reset.
-RULES learned today: run herdr-goal ONCE (run_in_background only; a second concurrent call interleaves the typed /goal text); `git commit -m ... -- <paths>` (shared index; `git add` new files first; zsh does not split $VARS);
-build ROMs that link crash_recovery.c etc. from `git archive HEAD` exports when other workers have those files dirty; runners
-must keep sc64deployer debug stdin open; zd workers now open in my workspace (session claude, wA:pN) and herdr_tidy closes
-finished tabs, so re-prompting old panes fails -> write a new self-contained task. Run `zagent-task-label` on task switches.
-FOLLOW-UPS: C1 SD->cart-SDRAM driver path self-check fails on hardware (83b1 diagnostic will name the step) - debug before C1
-relies on it; run_sd_measured_physical.py has the stdin bug; runners should fail fast on guest ERROR/CRASH lines.
+## HANDOFF (19:08 PDT 2026-10-19, O-046 self-clear #4 at ~252k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Active /goal (set 18:30 via goals/t64-codesign.txt; typed text is garbled by a double herdr-goal call, meaning intact): physical
+evidence for crash recovery, SD tail v2, ROM 1a (scored MEASURED-PHYS or committed failure with cause; console AUX-verified after
+each); fold ROM 2 v4 analysis into ledger + Q tracker; grade all 4 W4 reviewers when GLM Full + Flash land. Re-set it with
+`herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt"` ONCE (run_in_background).
+DONE this session (all MEASURED-PHYS on console, SC64 lock, no owner reset):
+- Crash recovery acceptance PASSED (cpu/rsp/assert/assertf; c6fea06 added the libdragon assertf wrap). Log
+  /Volumes/NVM/Tensor64_work/crash_recovery_accept_20261019/run1.log. Runner fail-fast on guest CRASH: 0c6729c.
+- SD tail v2 PASSED + scored + committed afecc04 (`2026-10-19_sd_tail_probe_physical_results_v1.md`): p50 889 us, p99.9 1.19 ms,
+  max 1.33 ms over 201,600 reads; 8-read token 6.93 ms; SD+PI add exactly; Fable rule accept; C1 SD->cart-SDRAM driver broken (stale bytes).
+- ROM 1a: v2d crash ROOT-CAUSED + fixed b6dc8ca (Probe_Compute used unmasked a0 = 0x22000001 as k). v2e ran ALL 72 case runs, no
+  crash, but signed INT2 cases failed correctness -> ROM flushed RUN not DONE -> runner timeout by design (capture
+  benchmarks/n64/results/physical-sc64/probe-rom1a-v2e-20261019, receipt status failed). INT2 root cause fixed 3de914e (vsrl macros
+  use vshift $v30/$v31 which .Lcompute clobbers). v2f BUILT, NOT RUN: /Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2f
+  (ROM 15783e47, source 3de914e, tests 9/9).
+- ROM 2 v4 analysis landed (Luna a535, 4d2adf3, `2026-10-19_probe_rom2_physical_results_v1.md`): SP DMA direct API 127 + 0.113
+  ticks/B (4 KiB ~327 MB/s; frozen priors were RSPQ-bracketed, 0/32); scalar C CPU GEMV 4.3 MMAC/s INT8 / 3.6 INT4 (W1 used 11 ->
+  router GEMV 2.5-3.1x too short if this C loop is used); CPU|PI +0.43%; cold cache stream ~34.8 MB/s. MY FINDING: v1-v4 wrote the
+  packed DOM1 word into LAT only, so "pwd5" = boot PWD (~5.3 MB/s) -> contention numbers are at ~36% PI write load. Fixed 35c1e50
+  (ROM 2 v5 ec47c5fa, runner pin updated, predictions frozen `2026-10-19_probe_rom2_v5_pi_timing_predictions_v1.md`).
+  v5 build copy: /Volumes/NVM/Tensor64_work/rom2_v5/build (+ run_manifest.json one level up). NOT RUN.
+NEXT (in order):
+1. `python3 scripts/run_probe_rom1a_physical.py --build /Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2f --output
+   benchmarks/n64/results/physical-sc64/probe-rom1a-v2f-20261019 --wait-lock 300 --session-limit 1200` (run_in_background; ~19 min).
+   If DONE: score vs frozen manifest predictions (incl. INT2 145 [80,230], Fable/Sol Q4 rows in the predictions registry) -> results
+   note + commit. If INT2 still fails: write the failure record; consider flushing DONE with per-case status (ROM conflates
+   correctness with completeness: t64_hwtelemetry_flush(all_ok)).
+2. `python3 scripts/run_probe_rom2_physical.py --build /Volumes/NVM/Tensor64_work/rom2_v5/build --output
+   benchmarks/n64/results/physical-sc64/probe-rom2-v5-20261019 --wait-lock 300` -> analyze with codesign/tools/analyze_probe_rom2_v1.py,
+   score the v5 predictions.
+3. `python3 scripts/sc64_console_reset.py` after each run (AUX check for the goal).
+4. ONE ledger entry (ULTRA_DECISION_LEDGER.md) + Q tracker rows Q2/Q3/Q4/Q6/Q7 in the capacity plan covering: crash recovery,
+   SD tail, ROM 1a, ROM 2 v4 (+v5), C1 SD->SDRAM driver bug, W1 router-GEMV correction. Not yet written.
+5. W4: GLM Full (glm-lead, Mac ~19:15-19:30 start) + Flash (WRX80 3090) answers -> grade all 4 per question (Q1-Q8), add rows to
+   `2026-10-19_w4_reviewer_predictions_v1.json`, Flash-vs-Full comparison -> z-agent Lead (model_fit.json). Q4/Q6 hardware grading
+   now possible from SD tail + ROM 1a v2f.
+6. Skills Luna 3e69 (pane wA:p5, n64-research, local-only) running after I accepted its Codex trust prompt; add SD tail + ROM 2 +
+   ROM 1a facts when it reports. Codex 5h quota was 19% at 18:30 (reset 19:12).
+STATE: console last ran ROM 1a v2e (teardown AUX reboot OK; it may be re-running v2e from SDRAM, harmless: it polls AUX). SC64 lock
+free. Untracked crash_test_probe outputs are now gitignored. All my commits pushed through 3de914e (35c1e50+ pushed with it).
+RULES learned today: run herdr-goal ONCE (run_in_background only; a second concurrent call interleaves the typed /goal text);
+`git commit -m ... -- <paths>` (shared index; `git add` new files first); build scripts refuse dirty sources (commit first);
+macOS has no `timeout`; runners keep sc64deployer stdin open; zd workers open in my workspace (wA:pN); run `zagent-task-label`
+on task switches; end every turn with "Needs you: nothing|<item>" (owner CLAUDE.md 2026-10-19).
+FOLLOW-UPS: C1 SD->SDRAM driver: returns 0 but bytes stale (likely SC64 ROM write-protect; must surface the error / enable
+writes); run_sd_measured_physical.py stdin bug; crash-acceptance teardown leaves the last crash ROM cycling (stage a benign ROM);
+probe overlay clobbers rspq vshift/vshift8 ($v30/$v31) in every mode: harmless for ROM 1a, a hazard if it shares a ROM with
+overlays that use vsll/vsrl; ROM 2 PI window 5.32 MB/s explained (LAT-only write).
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
@@ -187,3 +203,6 @@ Facts for picks (kept):
   SD tail rebuilt with the wrap (ROM eff62ee1, was c752ce60), HIL run 3 started 18:3x. ROM 1a v2d built at 0c6729c (ROM d2746a60,
   49 wrapped sites, bounds tests 7/7) -> run after SD tail. HIL skill note: cart_card_rd_cart (SD -> cart SDRAM) hits SC64 ROM
   write-protect error 0x4000 at boot -> likely cause of the C1 SD->SDRAM self-check failure (83b1 diagnostic will show the step).
+- 18:4x-19:08 SD tail v2 PASSED (afecc04). ROM 1a v2d RSP crash -> root cause unmasked a0 k (b6dc8ca); v2e ran all cases,
+  no crash, INT2 correctness fail -> RUN-not-DONE (3de914e fixes vshift clobber; v2f built 15783e47). ROM 2 v4 analysis landed
+  (4d2adf3); DOM1 LAT-only bug found -> v5 (35c1e50, ec47c5fa). Handoff #4; self-clear.
