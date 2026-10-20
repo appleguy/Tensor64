@@ -1,6 +1,6 @@
 # Cloud GPU fit survey for Tensor64 training (v2)
 
-**Checked:** October 20, 2026, approximately 12:58–1:45 PM PDT; provider price pages were revisited during this window.
+**Checked:** October 20, 2026, approximately 12:58–1:45 PM PDT for provider pages, with Vast's public offers endpoint re-queried at approximately 1:54 PM PDT.
 **Purpose:** estimate whether renting a different single GPU meaningfully speeds up the current training recipe, versus buying more independent training lanes.
 **Evidence rule:** vendor hardware specifications and provider price pages are linked directly. Measured Tensor64 results remain separate from public benchmark results and modeled projections.
 
@@ -14,10 +14,10 @@ Evidence labels used below: **MEASURED** means a Tensor64 local receipt; **REPOR
 
 1. **ANALYTIC, low confidence:** a single H100 SXM is projected at 2.79× eager / 2.89× compiled; H200 at 3.19× / 3.23×; B200 at 4.19× / 4.28×. Their low/high values are in the prediction table. That suggests a faster individual run is plausible, not that it is established on our exact recipe.
 2. **REPORTED + ANALYTIC:** public evidence includes small GPT-2 runs, benchmark-owner material and framework/vendor performance records. Only the Schwartz RTX 3090-to-H100 pair can be used as a rough cross-GPU check; the recipes do not match Tensor64. See “Public small-model calibration check” and the source-opening log.
-3. **ANALYTIC:** four RunPod 4090s cost $85.44/day versus $95.76/day for one H100 SXM; four TensorDock 4090 listings total $33.60/day versus $54/day for one H100. Four/eight cards can run that many independent arms, not make one arm 4×/8× faster. Supply, host matching and prices are not guaranteed.
+3. **ANALYTIC:** four RunPod 4090s cost $85.44/day versus $95.76/day for one H100 SXM. TensorDock's public 4090 pages disagree ($0.35, $0.37 and $0.50/GPU-hour), implying $33.60–$48/day for four; a current Vast fixed-price listing showed four 4090s at $1.76/hour ($42.24/day). These are host-specific offers, not guaranteed supply. Four/eight cards can run that many independent arms, not make one arm 4×/8× faster.
 4. **REPORTED + ANALYTIC:** Linux enables the supported FlashAttention build and NCCL backend, and NVIDIA MPS; MPS helps when individual jobs leave GPU capacity idle. CUDA Graphs are already general CUDA functionality, including on Windows. At sequence 256, FlashAttention's direct opportunity is small for this recipe because attention backward is 2.6% of its profiled kernel time. None of these features is an automatic speedup.
 5. **HYPOTHESIS:** the capped probe is six matched 100-step runs (two each on 4090, 5090 and H100 PCIe), per-second billing, public-only data, all-in cap $30, with a parity check and full destruction after each instance. The exact selector text appears below; no probe was launched.
-6. **Bottom line:** for many seed pairs and ablations, several cheap independent 4090 lanes are the likeliest first spend. Test one faster class before committing to it for a flagship run; the current model expects H100 to help a single run but cannot prove the gain or parity.
+6. **Likely spend choice:** for many seed pairs and ablations, several cheap independent 4090 lanes are the likeliest first spend. Test one faster class before committing to it for a flagship run; the current model expects H100 SXM to help a single run but cannot prove the gain or parity.
 
 ### Ranked recommendations
 
@@ -43,34 +43,34 @@ Peak BF16 means dense Tensor Core throughput with FP32 accumulation, matching th
 
 Prices are public on-demand catalog/listing values captured on the checked date, before tax, storage, CPU/RAM supplements, transfer, or availability checks. Marketplace “from” or typical values are not quotes. A dash means I found no exact public listing for that provider/SKU, not that the provider cannot rent it. CoreWeave rates are its public 8-GPU node price divided by eight. Hyperstack’s RTX PRO 6000 Server Edition is a related but non-identical offer and is marked as such. The RTX PRO 6000 Workstation Edition rate shown by RunPod does not identify the exact edition in the public catalog; that match is unverified.
 
-Spec source map: NVIDIA [1–11, 49–50]. Price source map: RunPod [12], TensorDock [13–16], Lambda [17], Hyperstack [18], CoreWeave [19], Paperspace [20]. Provider pages were accessed October 20, 2026 from 12:58–1:37 PM PDT; they record listed rates, not confirmed stock. `—` means no exact public price found during this survey.
+Spec source map: NVIDIA [1–11, 49–50, 52–53]. Price source map: RunPod [12], TensorDock [13–16], Lambda [17], Hyperstack [18], CoreWeave [19], Paperspace [20], and Vast [21–22, 51]. Provider pages were accessed October 20, 2026 from 12:58–1:45 PM PDT; the Vast fixed-price offers endpoint was queried again at about 1:54 PM PDT. These are listed rates, not confirmed stock. `—` means no exact public price found during this survey.
 
-| GPU class / variant | VRAM | Peak bandwidth | BF16 dense TFLOP/s | RunPod | TensorDock | Lambda | Hyperstack | CoreWeave | Paperspace |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| RTX 4090 | 24 GB | 1,008 GB/s | 165.2 | $0.89 | $0.35 typical | — | — | — | — |
-| RTX 5090 | 32 GB | 1,792 GB/s | 209.5 | $1.19 | from $0.60 | — | — | — | — |
-| L40S | 48 GB | 864 GB/s | 362.1 | $1.09 | — | — | — | $2.25/GPU | — |
-| RTX 6000 Ada | 48 GB | 960 GB/s | 364.2 | $0.99 | $0.75 typical | — | — | — | — |
-| RTX PRO 6000 Blackwell Workstation | 96 GB | 1,792 GB/s | — | $2.49, exact edition unclear | — | — | $1.85 for Server Edition only | — | — |
-| A100 40 GB PCIe | 40 GB | 1,555 GB/s | 312 | — | — | $1.99 | — | — | $3.09, A100 listing |
-| A100 80 GB SXM | 80 GB | 2,039 GB/s | 312 | $1.79, variant unclear | $1.80 typical | $2.79 in multi-GPU node | $1.60 SXM / $1.35 generic, variant unclear | $2.70/GPU | $3.18, variant unclear |
-| H100 PCIe | 80 GB | 2,000 GB/s | 800 | $2.89 | — | $3.29 | — | — | $5.95 |
-| H100 SXM | 80 GB | 3,350 GB/s | 989.5 | $3.99 | $2.25 typical | $4.29 single GPU | $3.20 | $6.16/GPU | — |
-| H200 SXM | 141 GB | 4,800 GB/s | 989.5 | $5.29 | — | — | $3.99 | $6.31/GPU | — |
-| B200 | 180 GB | 8,000 GB/s | 2,250 | $7.99 | — | $6.99 single GPU | $6.00 | $8.60/GPU | — |
-| L4 | 24 GB | 300 GB/s | 121 | $0.59 | — | — | — | — | — |
+| GPU class / variant | VRAM | Peak bandwidth | BF16 dense TFLOP/s | RunPod | TensorDock | Lambda | Hyperstack | CoreWeave | Vast fixed-price offers | Paperspace† |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| RTX 4090 | 24 GB | 1,008 GB/s | 165.2 | $0.89 | $0.35 marketplace / $0.37 product / $0.50 deploy catalog | — | — | — | from $0.17 (next non-deverified offer) | — |
+| RTX 5090 | 32 GB | 1,792 GB/s | 209.5 | $1.19 | from $0.60 | — | — | — | from $0.51, host-specific | — |
+| L40S | 48 GB | 864 GB/s | 362.1 | $1.09 | — | — | — | $2.25/GPU | — | — |
+| RTX 6000 Ada | 48 GB | 960 GB/s | 364.2 | $0.99 | $0.75 typical | — | — | — | — | — |
+| RTX PRO 6000 Blackwell Workstation | 96 GB | 1,792 GB/s | — | $2.49, exact edition unclear | — | — | $1.85 for Server Edition only | — | — | — |
+| A100 40 GB PCIe | 40 GB | 1,555 GB/s | 312 | — | — | $1.99 | — | — | — | $3.09, A100 listing |
+| A100 80 GB SXM | 80 GB | 2,039 GB/s | 312 | $1.79, variant unclear | $1.80 typical | $2.79 in multi-GPU node | $1.60 SXM / $1.35 generic, variant unclear | $2.70/GPU | — | $3.18, variant unclear |
+| H100 PCIe | 80 GB | 2,000 GB/s | **UNVERIFIED** | $2.89 | — | $3.29 | — | — | — | $5.95 |
+| H100 SXM | 80 GB | 3,350 GB/s | 989.5 | $3.99 | $2.25 typical | $4.29 single GPU | $3.20 | $6.16/GPU | — | — |
+| H200 SXM | 141 GB | 4,800 GB/s | 989.5 | $5.29 | — | — | $3.99 | $6.31/GPU | — | — |
+| B200 | 180 GB | 8,000 GB/s | 2,250 | $7.99 | — | $6.99 single GPU | $6.00 | $8.60/GPU | — | — |
+| L4 | 24 GB | 300 GB/s | 121 | $0.59 | — | — | — | — | — | — |
 
-The **REPORTED** 4090, 5090, RTX 6000 Ada, H100 PCIe/SXM, H200, A100, L40S, B200, and L4 specifications come from [1–11, 50]. Some dense rates are obtained by dividing vendor 2:1 structured-sparsity rates by two. B200’s 2,250 TFLOP/s is **ANALYTIC**, derived from NVIDIA’s 8-GPU 36 PFLOP/s BF16 figure with sparsity [50], divided by two and eight. The 5090 BF16 rate is 209.5 dense, not a value inferred from its 3,352 FP4 AI TOPS (RTX Blackwell whitepaper, p. 46). For the RTX PRO 6000 Workstation Edition, NVIDIA’s datasheet lists 4,000 AI TOPS with sparsity but does not provide dense BF16 in that SKU’s datasheet. It is excluded from performance and cost ranking. NVIDIA lists 1 PFLOP BF16 for the distinct Server Edition SKU; that value is not transferred to Workstation Edition. The RunPod edition match remains **UNVERIFIED**.
+The **REPORTED** 4090, 5090, RTX 6000 Ada, H100 SXM, H200, A100, L40S, B200, and L4 specifications come from [1–11, 49–50]. Some dense rates are obtained by dividing vendor 2:1 structured-sparsity rates by two. B200’s 2,250 TFLOP/s is **ANALYTIC**, derived from NVIDIA’s 8-GPU 36 PFLOP/s BF16 figure with sparsity [50], divided by two and eight. The 5090 BF16 rate is 209.5 dense, not a value inferred from its 3,352 FP4 AI TOPS (RTX Blackwell whitepaper, p. 46). For standard H100 PCIe, NVIDIA's preliminary Hopper table reports 800 dense BF16 [49], but a later NVIDIA technical blog states 1,513 BF16 without explaining the discrepancy [53]; the board datasheet gives 80 GB and 2,000 GB/s but no tensor rate [52]. The exact dense rate is therefore **UNVERIFIED** and excluded from speed and cost rankings; its probe slot remains useful because the run would measure the recipe directly. For the RTX PRO 6000 Workstation Edition, NVIDIA’s datasheet lists 4,000 AI TOPS with sparsity but does not provide dense BF16 in that SKU’s datasheet. It is excluded from performance and cost ranking. NVIDIA lists 1 PFLOP BF16 for the distinct Server Edition SKU; that value is not transferred to Workstation Edition. The RunPod edition match remains **UNVERIFIED**.
 
 ### Price interpretation and provider limits
 
 - RunPod’s public price catalog exposes both consumer and data-center pod rates and has multiple security/availability classes. The selected rows use its displayed GPU rate; the exact Secure/Community pool, host, region, CPU/RAM package, and billing option must be confirmed in the deployment UI before any authorized run.
-- TensorDock’s marketplace prices are host-dependent “typical”/“from” listings. Its 4090 product page advertises 1–8 GPU VMs and spot options but also states that multi-4090 supply can be difficult to secure. Do not treat the 8-GPU configuration as guaranteed availability or as a measured interconnect.
+- TensorDock’s public 4090 rate surfaces disagree: the marketplace shows $0.35 typical, its product page starts at $0.37 (and $0.20 spot), and its deployment catalog starts at $0.50. Use the deployment-catalog rate for conservative cost screening; the other pages show the listing spread, not a guaranteed quote. Its 4090 product page advertises 1–8 GPU VMs but says multi-4090 supply can be difficult to secure. No public page guarantees a particular interconnect.
 - Lambda’s public page lists 1-GPU and multi-GPU products separately. Its A100/H100/B200 prices vary by node size; the table uses the specific listed class noted. Multi-GPU node rates are not directly equivalent to a single-GPU pod.
 - Hyperstack prices are public, minute-billed rates. It lists L40, not L40S, so no L40S value is imputed. Its RTX PRO 6000 offer is Server Edition, not Workstation Edition.
 - CoreWeave lists these products as 8-GPU nodes; per-GPU numbers here divide the on-demand node price by eight. A single-GPU rental is not implied.
-- Paperspace’s public docs list A100 and H100 products and say multi-GPU prices scale with GPU count. The A100 listing has separate 40/80 GB rates.
-- Vast.ai is a dynamic host marketplace with per-second billing and both on-demand and interruptible offers. Public search pages indexed a few days before this survey showed multi-4090 and multi-5090 offers, but those are stale snapshots rather than a live quote. They are not used in the price ranking. Interruptible offers are cheaper but can be reclaimed; bandwidth/storage and host reliability also matter.
+- Paperspace’s public docs list A100 and H100 products and say multi-GPU prices scale with GPU count. The page says its rates were last verified July 13, 2026, so those prices are documented but **UNVERIFIED as live October 20 rates** and excluded from current price ranking. These values are shown with a dagger in the pricing matrix.
+- Vast.ai has per-second fixed-price and interruptible offers [21]. Its public offers endpoint returned 33 full-card single-4090 and 38 single-5090 fixed-price listings, plus 18 listings with at least four 4090s and 35 with at least four 5090s. At about 1:54 PM PDT, the lowest returned four-card 4090 offer was $1.76/hour total ($0.44/GPU-hour) with a 0.976 reliability score; four-card 5090 listings also started at $1.76/hour, with a 0.970 score. Among single-card 4090 listings, the $0.16 minimum was marked deverified; the next fixed-price offer was $0.17 with a 0.961 reliability score. The endpoint is a live host-marketplace snapshot, not a confirmed booking; no host IDs are retained here. Interruptible bids can be reclaimed, and host reliability, storage, bandwidth, and topology vary.
 
 ## Prediction method and confidence
 
@@ -92,18 +92,18 @@ This is only an external sanity check. Schwartz uses a different batch, precisio
 
 ## Modeled tokens/s and cost per billion tokens
 
-“Eager” and “compiled” use the measured 4090 rates multiplied by each modeled central ratio. Cost per billion tokens is the selected public hourly rate times 1 billion divided by central tokens/s and 3,600 seconds/hour. The selected rate is the lowest public on-demand listing with a sufficiently specific SKU match; where a provider’s A100 listing does not identify PCIe versus SXM, it remains in the price matrix but is not used for the SXM cost estimate. Provider price/host/CPU combinations are not matched, so treat this cost ranking as a screening estimate, not an invoice forecast. Unverified BF16 rows are not ranked.
+“Eager” and “compiled” use the measured 4090 rates multiplied by each modeled central ratio. Cost per billion tokens is the selected hourly rate times 1 billion divided by central tokens/s and 3,600 seconds/hour. Rates use the lowest public listing with a clear SKU match, except where provider pages conflict: the 4090 uses TensorDock's higher live deployment-catalog rate ($0.50/hour) rather than its $0.35 marketplace and $0.37 product-page floors. For the A100 SXM estimate, listings that do not identify PCIe versus SXM remain in the price matrix but are not used. Provider price/host/CPU combinations are not matched, so treat this cost table as a screening estimate, not an invoice forecast. Unverified BF16 rows are not ranked.
 
 | GPU class | Eager speedup low / central / high | Compiled speedup low / central / high | Central tok/s eager / compiled | Selected rate | Modeled $/B eager / compiled | Projection confidence |
 |---|---:|---:|---:|---:|---:|---|
-| RTX 4090 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 174.8k / 276.1k | $0.35 | $0.56 / $0.35 | Baseline measured |
+| RTX 4090 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 174.8k / 276.1k | $0.50 | $0.80 / $0.50 | Baseline measured |
 | RTX 5090 | 1.06 / 1.41 / 1.77 | 1.03 / 1.37 / 1.71 | 247.2k / 378.3k | $0.60 | $0.67 / $0.44 | Low |
 | L40S | 0.84 / 1.12 / 1.40 | 0.91 / 1.22 / 1.52 | 195.7k / 335.9k | $1.09 | $1.55 / $0.90 | Low |
 | RTX 6000 Ada | 0.90 / 1.20 / 1.50 | 0.97 / 1.29 / 1.61 | 209.7k / 356.7k | $0.75 | $0.99 / $0.58 | Low |
 | RTX PRO 6000 Blackwell Workstation | — | — | — | $2.49, edition unclear | — | Unranked: BF16 dense spec not published for this exact SKU |
 | A100 40 GB PCIe | 1.15 / 1.54 / 1.92 | 1.17 / 1.56 / 1.95 | 268.8k / 431.2k | $1.99 | $2.06 / $1.28 | Low |
 | A100 80 GB SXM | 1.29 / 1.72 / 2.15 | 1.28 / 1.71 / 2.13 | 300.1k / 471.2k | $1.60 | $1.48 / $0.94 | Low |
-| H100 PCIe | 1.58 / 2.11 / 2.64 | 1.69 / 2.25 / 2.81 | 368.6k / 621.1k | $2.89 | $2.18 / $1.29 | Low |
+| H100 PCIe | — | — | — | $2.89 | — | Unranked: exact dense BF16 rate is unverified |
 | H100 SXM | 2.09 / 2.79 / 3.48 | 2.17 / 2.89 / 3.62 | 487.1k / 799.2k | $2.25 | $1.28 / $0.78 | Low |
 | H200 SXM | 2.39 / 3.19 / 3.99 | 2.43 / 3.23 / 4.04 | 557.7k / 893.2k | $3.99 | $1.99 / $1.24 | Low |
 | B200 | 3.14 / 4.19 / 5.24 | 3.21 / 4.28 / 5.35 | 732.3k / 1,182.7k | $6.00 | $2.28 / $1.41 | Low |
@@ -111,7 +111,7 @@ This is only an external sanity check. Schwartz uses a different batch, precisio
 
 For the 112M recipe, the modeled speedup rises slowly on a faster card because half the eager kernel time is bandwidth-bound tensor elementwise work, while some fixed work stays unchanged. A 5090’s 1.78× bandwidth over a 4090 does not turn the 1.37× compiled central estimate into a 1.78× end-to-end speedup. Conversely, a B200’s very high published compute and HBM bandwidth do not guarantee the modeled 4.28× result: the current tile shapes may not occupy enough of its much larger GPU.
 
-The modeled H100 SXM compiled cost ($0.78/B) is about 2.2× the TensorDock 4090 estimate ($0.35/B) despite a 2.9× central speedup, before accounting for price comparability or provider setup. At the RunPod Secure catalog rates, one H100 SXM day is $95.76 versus $85.44 for four 4090s and $170.88 for eight. On TensorDock’s marketplace, one H100 SXM day is $54, four typical 4090 listings total $33.60/day, and eight total $67.20/day, with multi-GPU availability uncertain. These amounts show why multiple independent lanes can be a better research purchase than one faster accelerator.
+The modeled H100 SXM compiled cost ($0.78/B) is about 1.6× the conservative TensorDock deployment-catalog 4090 estimate ($0.50/B), despite a 2.9× central speedup; provider and host terms are not matched. At the RunPod Secure catalog rates, one H100 SXM day is $95.76 versus $85.44 for four 4090s and $170.88 for eight. TensorDock's 4090 public rates span $0.35–$0.50/hour across marketplace, product, and deployment pages: four cards imply $33.60–$48/day and eight imply $67.20–$96/day, compared with $54/day for one typical H100 SXM listing. A Vast fixed-price four-4090 listing at $1.76/hour totals $42.24/day. These dynamic offers are not guaranteed supply or comparable host configurations. The same-provider RunPod comparison is the firmer daily-cost anchor; its arithmetic shows why multiple independent lanes may be a better research purchase than one faster accelerator.
 
 ## Public performance evidence and what it says about scaling
 
@@ -150,8 +150,9 @@ The daily program needs many seed pairs and ablations, with occasional 2–3B-to
 | 4× RTX 4090 on RunPod | $0.89/GPU-h each | $85.44 | 4 | Near the single H100 daily price; four seed/ablation arms |
 | 8× RTX 4090 on RunPod | $0.89/GPU-h each | $170.88 | 8 | More aggregate experiments, but higher daily cost |
 | 1× H100 SXM on TensorDock | $2.25/GPU-h typical | $54.00 | 1 | Marketplace rate; verify exact host and availability |
-| 4× RTX 4090 on TensorDock | $0.35/GPU-h typical each | $33.60 | 4 | Attractive if four compatible hosts/VMs are available |
-| 8× RTX 4090 on TensorDock | $0.35/GPU-h typical each | $67.20 | 8 | 1–8 GPU offering, but multi-4090 capacity is not guaranteed |
+| 4× RTX 4090 on TensorDock | $0.35–$0.50/GPU-h across public pages | $33.60–$48.00 | 4 | Pages disagree; 1–8 GPU availability is uncertain |
+| 8× RTX 4090 on TensorDock | $0.35–$0.50/GPU-h across public pages | $67.20–$96.00 | 8 | Pages disagree; multi-4090 capacity is not guaranteed |
+| 4× RTX 4090 on Vast.ai | $1.76/hour total fixed-price listing | $42.24 | 4 | Live API snapshot; one host-specific offer, not confirmed supply |
 
 At 276.1k compiled tokens/s, one 200M-token arm takes about 12.1 minutes of steady training on the measured 4090, excluding startup, evaluation and checkpointing; eager takes about 19.1 minutes. Eight separate 4090 lanes can ideally finish eight such arms in parallel in about that same per-arm time. An H100 SXM at the modeled 2.9× compiled speed would take roughly 4.2 minutes for one arm, but does not provide eight separate seed results. Real rental overhead, CPU bottlenecks, data reads, and simultaneous host availability reduce these idealized comparisons.
 
@@ -164,7 +165,7 @@ At 276.1k compiled tokens/s, one 200M-token arm takes about 12.1 minutes of stea
 - CoreWeave and Paperspace expose multi-GPU data-center configurations, not commodity multi-4090 rentals in the cited rate pages.
 - Hyperstack lists H100 PCIe spot at $2.00/GPU-h versus $2.50 on-demand and explicitly says spot can be reclaimed; it is not a multi-4090 offer [18].
 - CoreWeave lists interruptible 8-GPU cluster pricing alongside on-demand (H100 $19.71/node-h versus $49.24 on-demand; B200 $34.11 versus $68.80); these are cluster totals, subject to reclamation, not per-GPU consumer rates [19].
-- Vast.ai advertises interruptible offers at 50%+ below on-demand, but they are preemptible and host-specific; indexed multi-4090/5090 pages are stale snapshots, not a live quote. Host reliability, storage, and bandwidth vary [21–24].
+- Vast.ai's public indexed multi-4090/5090 pages [23–24] are stale snapshots, but its unauthenticated fixed-price offers endpoint was queried during this survey [51]. A filter for full-card, rentable, non-bid listings showed multi-GPU supply at that moment; the live offer is host-specific and can disappear. Vast's interruptible offers are reclaimable and advertised as 50%+ below on-demand [21]. Host reliability, storage, bandwidth, and topology vary.
 - No spot rate was found on the cited Paperspace public pricing page; do not infer interruptible pricing from its on-demand multi-GPU rates [20].
 
 ### What Linux adds and what it may buy
@@ -183,7 +184,7 @@ At 276.1k compiled tokens/s, one 200M-token arm takes about 12.1 minutes of stea
 
 ## Minimal paid probe proposal (not authorized or performed)
 
-**Provider:** RunPod, using one consistent public GPU catalog and a per-second-billed pod class if the deployment UI confirms that option. **GPU classes:** RTX 4090 baseline, RTX 5090, H100 PCIe. This compares a same-provider consumer baseline, a bandwidth/architecture step with publicly published BF16 specs, and a data-center accelerator. A 5090 is preferred over a bigger-memory L40S for this probe because the 112M arm already fits comfortably and 5090 measures the most plausible consumer speedup. The H100 PCIe is selected as a potentially lower-cost H100 variant; the SXM projection can be checked later if an H100 result is compelling.
+**Provider:** RunPod, using one consistent public GPU catalog and a per-second-billed pod class if the deployment UI confirms that option. **GPU classes:** RTX 4090 baseline, RTX 5090, H100 PCIe. This compares a same-provider consumer baseline, a bandwidth/architecture step with publicly published BF16 specs, and a data-center accelerator. A 5090 is preferred over a bigger-memory L40S for this probe because the 112M arm already fits comfortably and 5090 measures the most plausible consumer speedup. The H100 PCIe is selected as a potentially lower-cost H100 variant; NVIDIA's public PCIe BF16 figures conflict, so this paired probe would measure its speed directly rather than borrow an unverified roofline rate. The SXM projection can be checked later if an H100 result is compelling.
 
 Run the same 100-optimizer-step 112M dense-arm recipe on each card, with two repeats per GPU for six runs total. Set the probe schedule to 100 total steps so the final 15 steps exercise the recipe’s INT4 fake-quant phase. Keep batch, accumulation, sequence, seed, optimizer, compile setting, software/container versions, and data ordering identical across cards; repeat each GPU with the same seeds to measure run variance. Measure steady-state tokens/s, peak allocated/reserved memory, step-time distribution, clocks/power where exposed, compile and warm-up separately, and loss/numerical parity against a matched local short run. Use the public-only data stream described in cloud GPU trial plan v1 section 4; do not upload private assets, credentials, or checkpoints. Destroy each instance and its attached volume after exporting the approved small metrics artifact. Hold the all-in cap at $30, including boot, GPU, CPU/RAM, storage, and transfer. Stop if the catalog cannot guarantee the cap or per-second billing.
 
@@ -207,7 +208,7 @@ No account was created, no API key was used, no instance was rented, and no mone
 
 ## Source list
 
-All sources below are primary manufacturer, provider, framework, benchmark-owner, paper, or project records. Provider prices were checked on October 20, 2026 between 12:58 PM and 1:37 PM PDT. Dynamic marketplace offers are marked as snapshots rather than guaranteed live quotes.
+All sources below are primary manufacturer, provider, framework, benchmark-owner, paper, or project records. Provider pages were checked on October 20, 2026 between 12:58 PM and 1:45 PM PDT; the Vast fixed-price endpoint was refreshed at about 1:54 PM PDT. Dynamic marketplace offers are snapshots, not guaranteed live quotes.
 
 ### Hardware specifications
 
@@ -238,6 +239,7 @@ All sources below are primary manufacturer, provider, framework, benchmark-owner
 22. [Vast.ai CLI filtering documentation](https://cloud.vast.ai/cli/).
 23. [Vast.ai indexed multi-4090 marketplace search, stale dynamic snapshot excluded from ranking](https://cloud.vast.ai/?gpu_option=rtx+4090).
 24. [Vast.ai indexed multi-5090 offer page, stale dynamic snapshot excluded from ranking](https://cloud.vast.ai/create/?gpu_option=RTX+5090&offerGpuNumIn=8&ref_id=236521).
+51. [Vast.ai public GPU offers API endpoint, queried without account or API key](https://console.vast.ai/api/v0/bundles/).
 
 ### Small-model training performance and software behavior
 
@@ -249,8 +251,8 @@ All sources below are primary manufacturer, provider, framework, benchmark-owner
 30. [MLCommons Training benchmark suite and official results](https://mlcommons.org/benchmarks/training/).
 31. [NVIDIA MLPerf v3.0 report on H100 training results](https://developer.nvidia.com/blog/breaking-mlperf-training-records-with-nvidia-h100-gpus/).
 32. [NVIDIA MLPerf v2.0 report on A100 training and optimization](https://developer.nvidia.com/blog/?p=49597).
-33. [FlashAttention paper, measured long-sequence GPT-2 and BERT results](https://arxiv.org/abs/2205.14135).
-34. [FlashAttention-2 paper and GPU training efficiency measurements](https://arxiv.org/abs/2307.08691).
+33. [FlashAttention paper, measured long-sequence GPT-2 and BERT results](https://arxiv.org/html/2205.14135).
+34. [FlashAttention-2 paper and GPU training efficiency measurements](https://arxiv.org/html/2307.08691).
 35. [NVIDIA CUDA Programming Guide: kernel grids, blocks and occupancy considerations](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html).
 36. [PyTorch 2.14 CUDA semantics and CUDA Graph guidance](https://docs.pytorch.org/docs/2.14/notes/cuda.html).
 37. [PyTorch 2.14 torch.compile FAQ, including kernel fusion and graph behavior](https://docs.pytorch.org/docs/2.14/user_guide/torch_compiler/torch.compiler_faq.html).
@@ -273,12 +275,14 @@ All sources below are primary manufacturer, provider, framework, benchmark-owner
 48. [FlashAttention upstream installation notes and Windows support status](https://github.com/Dao-AILab/flash-attention).
 49. [NVIDIA H100 specifications in the Hopper architecture technical blog](https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/).
 50. [NVIDIA HGX B200 and B300 platform performance specifications](https://www.nvidia.com/en-us/data-center/hgx/).
+52. [NVIDIA H100 PCIe board brief, with memory and bandwidth specifications](https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs22/data-center/h100/PB-11133-001_v01.pdf).
+53. [NVIDIA H100 PCIe system performance blog containing a conflicting 1,513 BF16 TFLOP/s statement](https://developer.nvidia.com/blog/nvidia-h100-system-sets-records-for-hpc-and-generative-ai-financial-risk-calculations/).
 
-The list contains 45 distinct public source URLs [1–41, 47–50] and five local Tensor64 records [42–46]. Direct locators for figures and observations used above: RTX 4090 BF16 in the Ada whitepaper p. 29 [1]; RTX 5090 p. 46 [2]; RTX 6000 Ada p. 28 [4]; A100 datasheet p. 1 [7]; H100 dense/sparse comparison and memory bandwidth in NVIDIA’s Hopper technical blog [49] and H100 product table [8]. B200 memory is in HGX component specs and its 8-GPU BF16 figure is in the HGX platform table with its sparsity footnote [10, 50]. All 39 source URLs opened for this survey, their body locators and what was checked are recorded below. Provider rates are catalog/listing snapshots rather than confirmed supply. All cloud throughput values in this report remain **ANALYTIC** projections; none comes from a rented Tensor64 run.
+The list contains 48 distinct public source URLs [1–41, 47–53] and five local Tensor64 records [42–46]. Direct locators for figures and observations used above: RTX 4090 BF16 in the Ada whitepaper p. 29 [1]; RTX 5090 p. 46 [2]; RTX 6000 Ada p. 28 [4]; A100 datasheet p. 1 [7]; H100 SXM dense/sparse comparison in NVIDIA’s Hopper technical blog [49] and H100 product table [8]; standard H100 PCIe memory/bandwidth in the board brief [52]. The PCIe dense BF16 conflict is between NVIDIA's preliminary 800/1,600 table [49] and its later 1,513 BF16 statement [53], so the exact rate stays **UNVERIFIED**. B200 memory is in HGX component specs and its 8-GPU BF16 figure is in the HGX platform table with its sparsity footnote [10, 50]. All 44 source URLs opened for this survey, their body locators and what was checked are recorded below. Provider rates are catalog/listing snapshots rather than confirmed supply. All cloud throughput values in this report remain **ANALYTIC** projections; none comes from a rented Tensor64 run.
 
 ### Primary-source opening log
 
-This log records 39 distinct primary source URLs actually opened and read in the page body, source repository, or paper body. The performance evidence includes ten distinct primary pages [25–34]; some share benchmark lineage or report multi-GPU runs, as noted above. Source-list entries not shown below are not included in this opened-source count.
+This log records 44 distinct primary source URLs actually opened and read in the page body, source repository, API response, or paper body. The performance evidence includes ten distinct primary pages [25–34]; some share benchmark lineage or report multi-GPU runs, as noted above. Source-list entries not shown below are not included in this opened-source count.
 
 | Source | Body locator opened | What was checked |
 |---|---|---|
@@ -295,13 +299,15 @@ This log records 39 distinct primary source URLs actually opened and read in the
 | [11] NVIDIA L4 product page | Specifications, lines 125–140 | 24 GB, 300 GB/s and BF16 peak |
 | [12] RunPod pricing | Updated date/terms lines 6–36; H100/5090/4090 rows lines 141–176, 342–360, 423–441 | Listed hourly rates and visible Secure/Community and billing controls |
 | [13] TensorDock GPU marketplace | Product rates, lines 53–78 | H100 SXM, A100 SXM and RTX 4090 public listings |
+| [14] TensorDock deployment catalog | Current catalog lines 73–79 | Deployment-page 4090 and 5090 listing floors; compared with other TensorDock pages |
+| [15] TensorDock RTX 4090 product page | Rates lines 58–60 and product/spot detail lines 115–134 | Separate $0.37 on-demand and $0.20 spot starts; 1–8 GPU supply caveat and storage billing |
 | [16] TensorDock spot terms | Lines 2–30 | Beta status, bid model, reclaim behavior and storage billing |
 | [17] Lambda instance page | Lines 117–155 | 1–8 GPU products, per-minute billing and rates |
 | [18] Hyperstack price page | On-demand lines 27–122; spot terms lines 253–276 | SKU rates, per-minute billing and H100 PCIe spot/reclaim terms |
 | [19] CoreWeave pricing | HGX H100/H200 lines 338–380; B200 lines 163–205 | 8-GPU node prices, spot totals and per-GPU arithmetic inputs |
 | [20] Paperspace pricing docs | Lines 37–92 | Hourly billing, stopped-instance billing and multi-GPU rate basis |
 | [21] Vast.ai pricing | Lines 39–75 | Live marketplace framing, per-second on-demand and interruptible terms |
-| [25] Karpathy llm.c discussion | Training setup and A100 log lines 225–233 | 124M, 10B-token setup and measured A100 40GB throughput |
+| [25] Karpathy llm.c discussion | Training setup and A100 log lines 226–236 | 124M, 10B-token setup, price, sequence/batch context and measured A100 40GB throughput |
 | [26] nanoGPT speedrun repository | Run description lines 187–202; record history lines 212–227; fork notice lines 115–118 | Token budget, expected rerun time, 4.66-minute record and lineage |
 | [27] modded-nanogpt repository | README lines 207–222 | 8×H100 target, reported under-40-second result, token count and recipe changes |
 | [28] Schwartz GPT-2 measurements | Hardware and MFU sections lines 92–125, 165–179, 355–367 | RTX 3090/H100 measured rates, float32 setup and software/batch progression |
@@ -321,8 +327,11 @@ This log records 39 distinct primary source URLs actually opened and read in the
 | [48] FlashAttention repository | Installation/platform and CUDA support, lines 297–328 | Linux install requirement, Windows caveat, CUDA and GPU support |
 | [49] NVIDIA Hopper architecture blog | H100 table lines 115–128 and bandwidth lines 254–257 | H100 dense/sparse FP32/BF16, form factors and bandwidth |
 | [50] NVIDIA HGX platform page | B200 table and footnotes, lines 124–144 | 8-GPU BF16 sparse/dense interpretation, memory and bandwidth |
+| [51] Vast.ai public offers API | Read-only `curl` request; fixed-price query filters `is_bid=false`, full GPU, rentable, exact GPU and card count | Live listing counts and hourly GPU-bundle rates; no account, API key, host IDs or instance actions |
+| [52] NVIDIA H100 PCIe board brief | PDF pp. 2–4, lines 67–74, 92–136 | Exact PCIe SKU, 80 GB memory and 2,000 GB/s bandwidth; no tensor throughput figure |
+| [53] NVIDIA H100 system performance blog | Lines 69–72 | Conflicting 1,513 TFLOP/s BF16 statement for PCIe; scope/sparsity basis not stated |
 
-Access exceptions: an earlier attempt to read the NVIDIA H100 datasheet returned an embedded viewer and HTML instead of the PDF; the final source [8] is NVIDIA’s official H100 product page, whose specifications table was opened and read. The initial NCCL top-level index similarly failed to render and its curl response was a short HTML page; the current NCCL setup page [39] opened successfully and PyTorch's versioned backend documentation [40] supports the platform statement. The Ada whitepaper [1] failed in the web PDF viewer but was read after a successful `curl` download and local PDF text extraction.
+Access exceptions: an earlier attempt to read NVIDIA's H100 product datasheet returned an embedded viewer; the H100 PCIe board brief [52] was opened directly and supplies memory/bandwidth but no tensor rate. The NVIDIA sources disagree on H100 PCIe BF16 throughput [49, 53], so the unresolved value stays unverified. The initial NCCL top-level index failed to render and its curl response was a short HTML page; the current NCCL setup page [39] opened successfully and PyTorch's versioned backend documentation [40] supports the platform statement. The Ada whitepaper [1] failed in the web PDF viewer but was read after a successful curl download and local PDF text extraction.
 
 ## Final assessment
 
