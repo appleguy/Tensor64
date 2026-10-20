@@ -244,3 +244,66 @@ def test_moe_prefetch_event_model_cold_first_token_and_serial_top2():
     # two fetches per layer issue back to back: the second fences the first (exposed ~ one fetch per layer)
     two = _moe_prefetch_schedule(3, 4, 14.15, 2, 34.1, 35.0, 0.95, gen_tokens=3)
     assert two["exposed_wait_ms_per_token"] > one["exposed_wait_ms_per_token"] + 20
+
+
+def _eval_all(ids, sim_version=None):
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    cands = generate_candidates()
+    return {i: evaluate_candidate(_candidate(cands, i), calibration, stream_fit) for i in ids}
+
+
+def test_ring_cr_and_cr_variants_exist_with_expected_extensions():
+    cands = generate_candidates()
+    ids = {c["id"] for c in cands}
+    d_base = [c for c in cands if c["family"] == "family_D_streamed_core" and not c["id"].endswith("_ring_cr")]
+    assert d_base and all(c["id"] + "_ring_cr" in ids for c in d_base)
+    v = _candidate(cands, "D_pingpong_g2_2_f1024_engram_6x_sd_ring_cr")
+    o = _candidate(cands, "D_pingpong_g2_2_f1024_engram_6x_sd")
+    assert {k: v["extensions"][k] for k in ("core_stream_policy", "core_spare_slots", "cache_maintenance", "cpu_read_range_bytes")} == {
+        "core_stream_policy": "ring", "core_spare_slots": 1, "cache_maintenance": "cpu_read_ranges", "cpu_read_range_bytes": 8192}
+    assert "core_stream_policy" not in o["extensions"] and v["config"] == o["config"]
+    assert "D_pingpong_g2_2_f1024_engram_6x_sd_stream_per_pass_f512_ring_cr" in ids
+    c_prev = [c for c in cands if c["family"] == "family_C_moe_engram" and c["extensions"].get("moe_source_semantics") == "prev_token"
+              and not c["id"].endswith("_cr")]
+    assert c_prev and all(c["id"] + "_cr" in ids for c in c_prev)
+    cv = _candidate(cands, "C_moe_e4_f512_s512_prev_token_engram_6x_sd_cr")
+    assert cv["extensions"]["cache_maintenance"] == "cpu_read_ranges" and cv["extensions"]["cpu_read_range_bytes"] == 0
+    assert not any(c["id"].endswith("_cr") for c in cands if c["extensions"].get("moe_source_semantics") == "at_layer")
+
+
+def test_ring_rdram_counts_layer_slots_for_x5_v3_geometry():
+    base_id = "D_pingpong_g2_2_f1024_engram_6x_sd"
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    cands = generate_candidates()
+    depth1 = copy.deepcopy(_candidate(cands, base_id))
+    ring = copy.deepcopy(_candidate(cands, base_id + "_ring_cr"))
+    # pin the X5 v3 geometry: 3 layers/group, 1,131,008 B per layer
+    for c in (depth1, ring):
+        c["extensions"]["core_layer_bytes"] = 1_131_008
+    d1 = evaluate_candidate(depth1, calibration, stream_fit)
+    rg = evaluate_candidate(ring, calibration, stream_fit)
+    layers = 3
+    head_bytes = rg["memory"]["rdram_components"]["resident_weight_image_or_head_and_core_banks"] - (layers + 1) * 1_131_008
+    d1_head = d1["memory"]["rdram_components"]["resident_weight_image_or_head_and_core_banks"] - d1["memory"]["stream_buffer_bank_count"] * d1["memory"]["stream_core_bank_bytes"]
+    assert head_bytes == d1_head and head_bytes > 0
+    assert rg["memory"]["stream_buffer_bank_count"] == layers + 1 and rg["memory"]["stream_buffer_unit"] == "layer_slot"
+    assert rg["memory"]["stream_double_buffer_fits"] is True
+    for k in ("system_and_unattributed_base", "scratch_delta", "kv_delta", "engram_rdram_workspace",
+              "streamed_ffn_buffer", "expert_route_banks"):
+        assert rg["memory"]["rdram_components"][k] == d1["memory"]["rdram_components"][k]
+    # the X5 v3 ring is genuinely faster than depth-1 + hit-ops in SIM
+    assert rg["compute"]["ms_per_token"] < d1["compute"]["ms_per_token"] - 200
+
+
+def test_depth1_and_legacy_rows_are_unchanged_by_v3_changes():
+    rows = _eval_all(["D_pingpong_g2_2_f1024_engram_6x_sd", "C_moe_e4_f512_s512_prev_token_engram_6x_sd"])
+    d = rows["D_pingpong_g2_2_f1024_engram_6x_sd"]
+    c = rows["C_moe_e4_f512_s512_prev_token_engram_6x_sd"]
+    # pinned from the pre-change code (2026-10-19)
+    assert d["compute"]["ms_per_token"] == 891.052798453429
+    assert d["memory"]["rdram_highwater_bytes"] == 6_824_704
+    assert d["memory"]["stream_buffer_bank_count"] == 1 and "stream_buffer_unit" not in d["memory"]
+    assert c["compute"]["ms_per_token"] == 476.98956364168515
+    assert c["memory"]["rdram_highwater_bytes"] == 6_501_632

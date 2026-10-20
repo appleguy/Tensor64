@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import math
+import statistics
 import sys
 from pathlib import Path
 from typing import Any, Iterable
@@ -730,6 +731,21 @@ def generate_candidates() -> list[dict[str, Any]]:
                     runtime_needs=["SD Engram lookup path", "physical ping-pong core runtime"],
                     needs_trainer_work=["streamed per-pass FFN bank/export/runtime"],
                     evidence_note="SIM-EXTRAP; streamed FFN fitted to three MEASURED-PHYS banks"))
+    # v3 variants (SIM v2.3): the measured co-design schedules as separate candidates; originals stay unchanged.
+    # Family D: ring slots + cheap-cache (X5 v3 MEASURED-PHYS ring+cpu_read_ranges 492.3 ms vs depth-1 869.7 ms).
+    # Family C prev_token: expert slots are never CPU-read, so no per-fetch cache op (cpu_read_range_bytes=0).
+    variants: list[dict[str, Any]] = []
+    for cand in out:
+        if cand["family"] == "family_D_streamed_core":
+            v = json.loads(json.dumps(cand)); v["id"] += "_ring_cr"
+            v["extensions"].update({"core_stream_policy": "ring", "core_spare_slots": 1,
+                                    "cache_maintenance": "cpu_read_ranges", "cpu_read_range_bytes": 8192})
+            variants.append(v)
+        elif cand["family"] == "family_C_moe_engram" and cand["extensions"].get("moe_source_semantics") == "prev_token":
+            v = json.loads(json.dumps(cand)); v["id"] += "_cr"
+            v["extensions"].update({"cache_maintenance": "cpu_read_ranges", "cpu_read_range_bytes": 0})
+            variants.append(v)
+    out.extend(variants)
     return out
 
 
@@ -1319,6 +1335,15 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                        + (ENGRAM_RDRAM_B if engram and not sd_engram else 0)) <= RDRAM_LIMIT
         buffers = 2 if double_fits else 1
         weight_bytes_rdram = buffers*core_bank_bytes + head_bytes
+        if ext.get("core_stream_policy", "group_depth1") == "ring":
+            # Ring ROM allocates layers_per_group + spare per-layer slots (X5 v3 receipt: 3 x 1,131,008 B).
+            # stream_buffer_bank_count / stream_double_buffer_fits are then reported in per-layer slots / whether
+            # the ring has at least one spare slot beyond one group's layers.
+            ring_layers = geom["layers"]
+            ring_layer_bytes = float(ext.get("core_layer_bytes") or core_bank_bytes / ring_layers)
+            buffers = ring_layers + int(ext.get("core_spare_slots", 0))
+            double_fits = int(ext.get("core_spare_slots", 0)) >= 1
+            weight_bytes_rdram = math.ceil(buffers * ring_layer_bytes) + head_bytes
     else:
         double_fits = True; buffers = 0; weight_bytes_rdram = math.ceil(new_weight_bytes)
     stream_buffers = 0
@@ -1412,6 +1437,10 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                    "stream_active_bank_count": 1 if not cfg.get("core_resident", True) else 0,
                    "stream_prefetch_bank_count": max(0, buffers-1) if not cfg.get("core_resident", True) else 0,
                    "stream_buffer_bank_count": buffers if not cfg.get("core_resident", True) else 0,
+                   # group_depth1: whole-group banks (1 or 2). ring: per-layer slots = layers_per_group + spare;
+                   # prefetch count is then slots-1 slots and double_buffer_fits means spare >= 1.
+                   **({"stream_buffer_unit": "layer_slot"}
+                      if not cfg.get("core_resident", True) and ext.get("core_stream_policy") == "ring" else {}),
                    "stream_double_buffer_fits": bool(double_fits) if not cfg.get("core_resident", True) else None,
                    "sc64_payload_bytes": int(math.ceil(payload)), "sc64_total_with_8mib_reserve_bytes": int(sdram_total),
                    "sc64_capacity_bytes": SC64_BYTES, "sc64_payload_budget_bytes": SC64_PAYLOAD_LIMIT,
@@ -1764,8 +1793,43 @@ def _capacity_row(r: dict[str, Any], budget: str) -> str:
             f"{_fmt_m(p['active_per_token'])} | {'yes' if r.get('trainer_ready') else 'no'} | {evidence} |")
 
 
+def _is_variant(row: dict[str, Any]) -> bool:
+    return row["id"].endswith(("_ring_cr", "_cr")) and row["family"] in {"family_C_moe_engram", "family_D_streamed_core"}
+
+
+def _delta_table_v3(rows: list[dict[str, Any]], prior_path: Path | None) -> list[str]:
+    """Per-family v2.1 -> v3 ms/token change over ids present in both runs."""
+    prior_path = prior_path or ROOT / "codesign/results/capacity-candidates-v2/predictions.json"
+    out = ["## Per-family latency delta v2.1 -> v3", "",
+           f"Shared candidate ids only (the new `_ring_cr` / `_cr` variants have no v2.1 counterpart). v2.1 source: `{prior_path.relative_to(ROOT) if prior_path.is_relative_to(ROOT) else prior_path}`.", "",
+           "| Family | Shared ids | v2.1 median ms | v3 median ms | Delta min ms | Delta median ms | Delta max ms |", "|---|---:|---:|---:|---:|---:|---:|"]
+    if not prior_path.exists():
+        return out + ["| — | 0 | — | — | — | — | — |", ""]
+    old_by = {r["id"]: r for r in json.loads(prior_path.read_text())["results"]}
+    fam: dict[str, list[tuple[float, float]]] = {}
+    for r in rows:
+        o = old_by.get(r["id"])
+        if o is not None:
+            fam.setdefault(r["family"], []).append((o["compute"]["ms_per_token"], r["compute"]["ms_per_token"]))
+    for family in sorted(fam):
+        pairs = fam[family]
+        d = [n - o for o, n in pairs]
+        out.append(f"| {family} | {len(pairs)} | {statistics.median(o for o, _ in pairs):.1f} | "
+                   f"{statistics.median(n for _, n in pairs):.1f} | {min(d):+.1f} | {statistics.median(d):+.1f} | {max(d):+.1f} |")
+    return out + [""]
+
+
+V3_CHANGELOG = [
+    "## Change log v2.1 -> v3", "",
+    "The simulator is SIM v2.3 (`494c7c1`) instead of v2.1. Streamed-core rows use the discrete-event core schedule (one DMA in flight, per-slot hazards, `group_depth1` or `ring` policy) plus the cache-maintenance terms (`hitops_x5path` or `cpu_read_ranges`, MEASURED-PHYS X5 v3: depth-1 + hit-ops 869.7 ms, depth-1 + `cpu_read_ranges` 797.3 ms, ring with 1 spare + `cpu_read_ranges` 492.3 ms) and the streamed-stage slowdown. MoE rows use slot-resident expert counts (SOL5 count model, no stream-fit CPU term) and the v2.3 fence event model; `prev_token` held experts refill the same per-layer slot, so only one live expert bank is counted.", "",
+    "New variants, emitted next to (never replacing) the originals: every family D row also exists as `<id>_ring_cr` (`core_stream_policy=ring`, `core_spare_slots=1`, `cache_maintenance=cpu_read_ranges`, `cpu_read_range_bytes=8192`); every family C `prev_token` row also exists as `<id>_cr` (`cache_maintenance=cpu_read_ranges`, `cpu_read_range_bytes=0` because the CPU never reads expert slots). The `_cr` MoE path is still being validated on the console, so those rows are SIM-EXTRAP until the report that admits them.", "",
+    "Ring RDRAM accounting: a `ring` streamed core allocates `layers_per_group + core_spare_slots` per-layer slots (`layer_bytes = core_bank_bytes / layers_per_group`) plus the head, instead of one or two whole groups. `stream_buffer_bank_count` is then a slot count (`stream_buffer_unit=layer_slot`) and `stream_double_buffer_fits` means at least one spare slot. `group_depth1` and legacy rows are unchanged.", ""]
+
+
 def _write_report_v2(path: Path, rows: list[dict[str, Any]], calibration: dict[str, Any],
-                      stream_fit: dict[str, Any], trainer_checks: dict[str, Any]) -> None:
+                      stream_fit: dict[str, Any], trainer_checks: dict[str, Any],
+                      title: str = "Capacity candidates Pareto v2 (W1 capacity screen v2.1)",
+                      v3: bool = False, prior_predictions: Path | None = None) -> None:
     byid = {r["id"]: r for r in rows}
     p1000, p667 = pareto_int4(rows, 1000), pareto_int4(rows, 667)
     named = [("R0", "R0"), ("R0_engram_1p5x", "R0_engram_1p5x (L255 recipe)"),
@@ -1779,16 +1843,17 @@ def _write_report_v2(path: Path, rows: list[dict[str, Any]], calibration: dict[s
                 f"{_fmt_m(p['active_per_token'])} | {'yes' if r.get('trainer_ready') else 'no'} | "
                 f"SIM; calibration.json; stage sources in predictions.json |")
     lines = [
-        "# Capacity candidates Pareto v2 (W1 capacity screen v2.1)", "",
+        f"# {title}", "",
         "**Scope and evidence.** This is a SOL5-calibrated simulator screen. It is not a physical end-to-end result for any candidate architecture. Physical inputs are labeled `MEASURED-PHYS`; model-derived costs are `SIM` or `SIM-EXTRAP`; deliberately simplified scenarios are `ANALYTIC`. Raw input locators and digests are in the `predictions.json` calibration and stream-fit snapshots.", "",
+        ] + (V3_CHANGELOG + _delta_table_v3(rows, prior_predictions) if v3 else [
         "## Change log vs v1", "",
         "MoE expert FFNs now use the fitted streamed-FFN stage counts, CPU row/element overhead, PI service, and resident slowdown instead of pure-MAC-only cost; INT2/INT8 scale only the expert GEMV component. `_stream_counts` now uses candidate `d_model`. Held prefetched experts count a current and next-token expert bank in RDRAM; `at_layer/current` count one held bank and refetch rows count two active-expert banks. LoRA and per-layer embedding projections remain pure-MAC lower bounds. The fitted transfer setup is negative (" + f"{stream_fit['per_transfer_setup_ms_fit']:.3f} ms) and is clamped to 0 ms for prediction; the raw fit is retained in the snapshot. SD Engram candidates use the card table capacity, omit Engram's 528 B SDRAM row traffic, add the H=8 read profile plus the existing 8.070 ms Engram compute proxy, and account for measured zero-overlap SD/PI serialization.", "",
         "SD evidence: `docs/research_notes/2026-10-17_sd_measured_v1.md`, §§2–4. The physical 64 KiB PI+512 B SD test measured 4.467 ms DMA alone and 5.290 ms for both sequential and concurrent issue; family A-D SD reads therefore add 0.82 ms per 512 B SD operation to PI-bus occupancy, in addition to their listed token-path lookup cost. The H=8 unbatched lookup profile adds 7.58 ms/token and the clustered scenario adds 0.98 ms/token. These measured profiles are schedule inputs; SD Engram runtime integration remains unmeasured.", "",
         "## MoE v1 → v2.1 latency change on the old frontier", "",
         "These are every MoE candidate ID that appeared on either v1 budget frontier. v1 predictions charged expert work as pure GEMV; v2.1 applies fitted streamed-FFN costs. The v1 JSON is preserved at `codesign/results/capacity-candidates-v1/predictions.json`.", "",
-        "| Candidate | v1 ms/token | v2.1 ms/token [80%] | Delta ms | v2.1 RDRAM B | Evidence |", "|---|---:|---:|---:|---:|---|"]
+        "| Candidate | v1 ms/token | v2.1 ms/token [80%] | Delta ms | v2.1 RDRAM B | Evidence |", "|---|---:|---:|---:|---:|---|"])
     old_path = ROOT / "codesign/results/capacity-candidates-v1/predictions.json"
-    if old_path.exists():
+    if not v3 and old_path.exists():
         old = json.loads(old_path.read_text())
         old_by = {r["id"]: r for r in old["results"]}
         old_ids = set()
@@ -1829,11 +1894,18 @@ def _write_report_v2(path: Path, rows: list[dict[str, Any]], calibration: dict[s
                     ("family_C_moe_engram", "C — MoE + Engram"),
                     ("family_D_streamed_core", "D — ping-pong / streamed core")]
     bests: dict[str, dict[str, Any] | None] = {}
-    for family, label in family_names:
+    plain_rows = [r for r in rows if not _is_variant(r)]
+    variant_rows = [r for r in rows if _is_variant(r)]
+    groups = [(family, label, plain_rows, family) for family, label in family_names]
+    if v3:
+        groups += [(family, label + (" ring_cr" if family.endswith("streamed_core") else " cr"), variant_rows,
+                    family + "+variant") for family, label in family_names
+                   if family in {"family_C_moe_engram", "family_D_streamed_core"}]
+    for family, label, subset, key in groups:
         for budget in (667.0, 1000.0):
-            r = _best_family_row(rows, family, budget)
+            r = _best_family_row(subset, family, budget)
             if budget == 1000.0:
-                bests[family] = r
+                bests[key] = r
             lines.append(_capacity_row(r, f"≤{int(budget)} {label}"))
     lines += ["", "### Largest RDRAM-feasible resident width", "",
         "This width-only table applies the tied 8192×512 head. It reports the largest width passing RDRAM even if the combined SDRAM payload rule fails; the family-winner table above requires both limits.", "",
@@ -1852,7 +1924,10 @@ def _write_report_v2(path: Path, rows: list[dict[str, Any]], calibration: dict[s
     lines += ["", "## Placement for the best A+C and A+D rows", "",
         "RDRAM component totals are an analytic allocation around the measured SOL5 high-water. SC64 values are INT4 packed-code budgeting (0.53125 B/parameter); SD contains the Engram table. The per-pass D extension has no trainer implementation.", "",
         "| Combined family row | Tier | Contents | Bytes | Evidence |", "|---|---|---|---:|---|"]
-    for family, combo in (("family_C_moe_engram", "A+C"), ("family_D_streamed_core", "A+D")):
+    combos = [("family_C_moe_engram", "A+C"), ("family_D_streamed_core", "A+D")]
+    if v3:
+        combos += [("family_C_moe_engram+variant", "A+C cr"), ("family_D_streamed_core+variant", "A+D ring_cr")]
+    for family, combo in combos:
         r = bests.get(family)
         if not r:
             lines.append(f"| {combo} | — | no feasible row at ≤1,000 ms/token | — | SIM; predictions.json |")
@@ -1873,7 +1948,7 @@ def _write_report_v2(path: Path, rows: list[dict[str, Any]], calibration: dict[s
     lines += ["", "## Provenance and limitations", "",
         f"Resident calibration: `MEASURED-PHYS` SOL5 strict capture; source SHA-256 `{calibration['sources']['sol5_strict_sha256']}`; in-sample reproduction {calibration['in_sample_reproduction']['predicted_total_ms']:.3f} ms vs {calibration['in_sample_reproduction']['measured_ms']:.3f} ms ({calibration['in_sample_reproduction']['residual_pct']:+.3f}%). Stream fit source SHA-256 `{stream_fit['source_sha256']}`; three-size same-capture leave-one-out results are not independent held-out validation. No candidate row has held-out physical end-to-end validation.",
         "The existing v1 results and calibration files are preserved byte-for-byte. `predictions.json` includes the recalculated calibration/stream-fit snapshots and input hashes for this code revision. SC64 payload uses the task's packed INT4 storage convention; the trainer exporter still requires byte-contract binding before ROM builds. SD table capacity and SD read placement are analytic architecture assumptions, with measured read latency and PI serialization inputs. SD Engram runtime and clustered hash training remain open implementation work.",
-        "LoRA and per-layer embedding projection timings are `LOWER BOUND (pure MAC)`; router/top-k CPU costs are `ANALYTIC-SCENARIO`; other uncalibrated shapes are `SIM-EXTRAP`. See each stage's `evidence_label` and `source` in `codesign/results/capacity-candidates-v2/predictions.json`.", ""]
+        "LoRA and per-layer embedding projection timings are `LOWER BOUND (pure MAC)`; router/top-k CPU costs are `ANALYTIC-SCENARIO`; other uncalibrated shapes are `SIM-EXTRAP`. See each stage's `evidence_label` and `source` in `codesign/results/capacity-candidates-" + ("v3" if v3 else "v2") + "/predictions.json`.", ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines))
 
@@ -1951,7 +2026,11 @@ def run(out_dir: Path, candidate_input: Path | None = None,
     (out_dir/"predictions.json").write_text(json.dumps(output,indent=2,sort_keys=True)+"\n")
     write_candidate_table(out_dir/"candidate_rows.md",results)
     if report_path is not None:
-        _write_report_v2(report_path,results,calibration,stream_fit,checks)
+        if sim_version == "v2.3":
+            _write_report_v2(report_path,results,calibration,stream_fit,checks,
+                             title="Capacity candidates Pareto v3 (W1 capacity screen v3, SIM v2.3)",v3=True)
+        else:
+            _write_report_v2(report_path,results,calibration,stream_fit,checks)
     return {"r0":calibration["in_sample_reproduction"],"stream_loo":stream_fit["leave_one_out"],
             "candidate_count":len(candidates),"pareto_1000":len(output["pareto_1000_ids"]),
             "pareto_667":len(output["pareto_667_ids"]),
