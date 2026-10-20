@@ -103,6 +103,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 
 | 16:1x 10-20 | "The Sol session continues complaining the VI benchmark keeps taking the SC64 lock. I want both of you to be able to run and share. Come up with a solution, and let's yield to the Sol thread for a while." | 33b945a (scripts/sc64_reserve.py + protocol doc s2.2 item 4); batch.log PAUSED_BY_OWNER 16:14 | DONE: batch paused 16:14 (r2 mode 1 finished + parked; 4 sessions left: r2 modes 2,3,0 + reset-park check). Root cause: Sol one-shot (--wait-lock 0) >60 s after release vs my batch re-acquiring at exactly 60 s. Fix = reservations (waiting acquirers yield; one-shot not deferred; <=60 min expiry). Owner told + Sol line given in chat; resume timing by selector |
 | 16:1x 10-20 (relayed by t64-lead) | RunPod: "OK, can you run the test now? Payment done" / "Ideally use a real test that will help us move the project forward" / "feel free to coordinate with co-design lead. Make sure useful training data is available, etc." | herdr reply to t64-lead 16:2x | ANSWERED to t64-lead: capacity ladder 650M (X0 x2, C2 MoE 32x512 static+compile, C1 Engram 12x, C4 FFN 1344, C3 ping-pong 2x2), ~$7-10 on 4090; rule = beat X0 by > 2x seed spread on public val bpb; public FineWeb-Edu 650M tokens, frozen 8K tokenizer, fixed public val; run the authorized 100-step probe first. t64-lead writes the owner selector; no spend before approval |
+| 16:2x 10-20 (selector) | VI resume -> "When Sol is idle (Recommended)" (desc: "A detached script runs them one at a time, only when nobody holds a reservation and the lock has been untouched for 20 min. Each session also steps aside for Sol's reservation, so Sol never loses a turn. Finishes the A/B today.") | scratchpad vi_ab_idle_v2.sh (pid 16292, nohup, started 16:27:16) | RUNNING: r2 modes 2,3,0 + reset-park check, each gated on no reservation + lock idle >= 20 min |
 
 ## HANDOFF #33 (16:2x PDT 2026-10-20, self-clear at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal PAUSED by me 16:2x (waits on the owner's yield to Sol); do NOT re-set it at restart until the resume selector says go.
@@ -113,11 +114,22 @@ VI v2 INTERIM (MEASURED-PHYS, strict accepted_bit_exact all 5; per-session ms/to
 Tensor64-Private/working/vi_mode_ab_v2/batch.log): r1 m1 438.522, m2 439.946, m3 442.879, m0 438.517; r2 m1 438.514.
 => m2-m1 +1.42 (V3 HIT), m3-m1 +4.36 (V4 HIT), ratio 3.06 (V6 HIT), V5 r1 HIT, V2 m1 spread 0.002% HIT, V8 HIT, V8b MISS
 (438.5 > 436), V10 ctrl==0 branch HIT (m0 = m1, inherited ctrl 0). V7 (per-stage) + V9 (mode 3 after ctrl) not yet scored.
-REMAINING: r2 modes 2,3,0 (each ~4.5 min) + reset-park check; resume ONLY per the owner's selector (default: wait for the owner's
+REMAINING: RUNNING per owner selector 'When Sol is idle': scratchpad vi_ab_idle_v2.sh (pid 16292) appends to batch.log
+(SESSION_END / STOP / RESET / BATCH_DONE); wait with ONE bg until-grep on BATCH_DONE|STOP. (Old text kept below for reference.)
+WAS: r2 modes 2,3,0 (each ~4.5 min) + reset-park check; resume ONLY per the owner's selector (default: wait for the owner's
 go). When resuming: one session at a time with `--wait-lock 3600` (sessions defer to Sol's reservation automatically), >= 60 s gap
 plus check `python3 scripts/sc64_reserve.py status` before each; write a new batch script for just those 3 runs into run_r2_mode_{2,3,0}.
 Then: `python3 scripts/analyze_vi_mode_ab.py --root /Volumes/NVM/Tensor64-Private/working/vi_mode_ab_v2`, score V1-V10+V8b, results
 note s2, ledger row with sha, commit, tell owner the result (interim already told: 320x240 ~+1.4 ms/token, 640x480x32 ~+4.4).
+NEXT 1 (REPLY NEEDED to t64-lead, a file path is enough; it blocks its paid ladder): t64-lead 16:2x asks, verbatim items: "(1) the six arm
+argv/spec files (X0 L255 x2 seeds, C2 MoE 32x512 static+compile, C1 Engram 12x, C4 FFN 1344, C3 ping-pong 2x2) against a public data
+dir /workspace/data with the trainer's data adapter (as in experiments/cloud_probe); (2) the C1 Engram count-init procedure on this
+slice; (3) checkpoint export size per arm; (4) the scoring spec." Facts from it: 4090 pods only (H100 no stock, 5090 low); pod stack
+Linux torch 2.9.1 (runpod/pytorch 1.0.3), do not map X0 to WRX80 numbers; DATA = data lead's G2 public pod slice pod_slice_v1 (2.0B
+train + 75M val, frozen 8K tokenizer, tokens only, ready ~8 PM PDT at WRX80 F:\Tensor64\g2\out\pod_slice_v1), all arms read the same
+first 650M tokens in order, val = its fixed 75M. I replied 16:2x: data change OK for the rule (relative to X0, same data + stack).
+Build the specs from W5E argv (X0/X3/X4 rows) + W5 proxy spec rows for C1/C3/C4 (find them: ledger W5E entries, capacity plan W5,
+experiments/cloud_probe/); write a note docs/research_notes/2026-10-20_cloud_capacity_ladder_specs_v1.md + spec files; send the path.
 Sol SOL7: owner relays the reserve line to Sol (given in chat 16:2x). Sol discovery rule unchanged.
 
 ## HANDOFF #32 (15:5x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
