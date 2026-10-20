@@ -1,4 +1,4 @@
-# RDRAM physical answers v1 (DRAFT: B-P2 s1 + B-P1 inventory in; B-P2 v2 strict rerun pending)
+# RDRAM physical answers v1 (B-P1 inventory, B-P2 s1 and B-P2 v2 strict capture; EBUS A-P1 awaits an owner selector)
 
 Owner questions (23:5x 10-19): (1) 9th bit: "how slow exactly? Could it still be useful?" (2) "Do we think we know how to get the
 best performance out of RDRAM? Physical geometry ..., how the expansion pak behaves, tuning timing (possibly even differently for
@@ -14,6 +14,9 @@ onboard vs expansion pak!)". Priors: note d63a9fd (B4 frozen for B-P1), B-P2 pre
   Complete log: START, RI, 4 DEVICE lines, 8 patterns, PI baseline, DONE passed. Strict parse passes after 76639a9 (RI_ERROR
   raw 0x7 = nack+ack+bit2 is set at the boot snapshot and unchanged after discovery: left by IPL3's own probing, the ROM never
   clears it). Parsed: `parsed_bp1.json` in the capture dir.
+- **B-P2 v2** `t64_rdram_geometry.z64` a78a1be0 (c90e344, receipt 79cb050; predictions frozen 870dba7 before the build):
+  `/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/captures/20261020-0137-bp2v2/` (01:37 PDT, lock, AUX teardown OK). **Strict verify
+  passes** (`summary.json`): 152/152 cases, DONE crc32 57b96149, PI 63 checks 0 failed, DOM1 restored, slices 4 (ids 0/2/4/4).
 - B-P2 `t64_rdram_geometry.z64` f5d08de3 (s1): `.../captures/20261020-0114-bp2/`. Same race lost START/META/ADDR/ORDER, so the
   strict verifier rejects it; guest also emitted `ERROR,device_count_mismatch,found=3,expected=4` (a wrong ROM assumption, see
   below) so DONE says failed. **All timing ran and every data line arrived:** DONE crc32 a1a625ad == CRC over the 138 CASE +
@@ -94,21 +97,66 @@ just below lo), P5 (Pak/onboard 0.971 lw, 0.983 fill), P6, P7 (1.224 vs 1.25), P
 2.6-2.7 MB/s latency-only). OUT: P4 (device spread 1.059, d0 bank 0 effect), P11 (d0 64K fill 441.6 vs 461 [447,475], -4.2%;
 the ROM 2 anchor was taken in a different context, possibly with VI active), P13c (SP 1 KiB spread 1.092), P19 (3 ids, not 4).
 
-## Answers so far
-- (1) 9th bit, how slow: an EBUS read is an uncached access: measured 350-371 ns latency + ~58 ns loop = ~0.41 us per lw ->
-  0.5 B of hidden bits per access = **~1.2-1.4 MB/s via lw, ~2.4-2.7 MB/s via ld** (8 hidden bits per 64-bit access), CPU-only,
-  ~5x slower than PI streaming and ~130x slower than SP DMA; reading all 1 MiB of hidden bits would take ~0.4 s. ANALYTIC-from-
-  MEASURED: the EBUS mode itself is not exercised. Useful only if A-P1 shows independent writes (ares model says no: capacity
-  gain 0); even then only for small, rarely read data (e.g. 10 KB/token ~4 ms), not weights.
-- (2) Mostly yes now: geometry and policy are measured (above). The weight stream (1 KiB sequential SP DMA) is already page-ideal;
-  the levers are bank separation of PI landing vs SP reads (~2% of SP-DMA time under PI), page-local CPU working sets (cached
-  fills +17.6% when page-hostile), and keeping the VI framebuffer (if any) away from hot banks. Onboard vs Pak behave the same.
-  Timing registers: identical on all four dies (B-P1), so there is no onboard-vs-Pak timing difference to exploit; IPL3 already
-  programs the NEC datasheet values, and the measured row-miss cost is only +79-89 ns on a ~350 ns access, so tighter RAS
-  timing can win at most part of the miss penalty on page-hostile access (our weight stream has almost none).
+## B-P2 v2 results (MEASURED-PHYS, 20261020-0137-bp2v2; overhead-subtracted ns per access unless noted)
+**Expansion Pak = two independent dies.** Alias check (ROW register 128, bank-1 field = row << 17): touching 4-6 MiB rows 5 / 300
+moves chip 4 to 5 / 300 and leaves chip 6 at 511; touching 6-8 MiB rows 5 / 300 moves chip 6 and leaves chip 4. Chip 6's idle
+open row 511 in bank 1 = the top of RAM (libdragon stack). d2-d3 pairs 354.0 (bank 0) / 353.9 (bank 1) = cross-device hits.
+**The VI was scanning out during every case until the blank phase**: at ROM start VI_CONTROL 0x3202 (16-bit RGBA, AA resample),
+origin 0x06F200 (inside d0 bank 0), width 640, V_CURRENT moving. The ROM never touches the VI, so this is the SC64 menu's scanout
+surviving the AUX reboot. After `VI_CONTROL = 0` (same run):
+| Case | VI active | VI blanked | change |
+|---|---|---|---|
+| uncached lw, d0 bank 0 / d0 bank 1 / d1 | 371.6 / 350.7 / 350.9 | 344.0 / 344.2 / 344.2 | -7.4% / -1.9% / -1.9% |
+| pair S=1M d0 (bank 0 involved) / S=512K d0 (row miss) | 372.3 / 433.2 | 344.0 / 424.2 | -7.6% / -2.1% |
+| cached fill ns per 16 B line, 64 KiB, d0 / d1 | 441.5 / 427.3 | 413.5 / 413.5 | -6.3% / -3.2% (38.7 MB/s) |
+| SP DMA ticks per 1 KiB, d0 / d1 | 172.2 / 165.9 | 157.9 / 157.8 | -8.3% / -4.9% (304 MB/s) |
+So the s1 "d0 bank 0 is slower" effect is the VI framebuffer's row conflicts (gone when blanked), and an active 640-wide scanout
+also taxes every device by ~2% (CPU uncached), ~3% (cache fills) and ~5% (SP DMA). With the VI blanked, onboard and Pak, bank 0
+and bank 1 are identical to 0.1%. Repeatability: 122 of 126 s1 cases repeat within 2% (median 0.11%); the 4 outliers are
+uncached `sw` (store buffer, +-6-10%) and single 16 KiB SP DMA windows (+-4-5%), i.e. short windows that land on different VI
+fetch phases; with the VI blanked SP DMA d0 = d1 = 157.8-157.9. Contention cases repeat s1 within 0.1%.
+
+## Scores vs frozen v2 predictions (870dba7)
+V1 slice map 0/2/4/4 (0.95) HIT; V2 separate die (0.75) HIT; V3 d2-d3 pairs 354.0 / 353.9 in [345,365] HIT; V4 d0 bank 1
+350.7 in [345,356] HIT; V5 bank-0 penalty 20.9 ns in [12,28] HIT; V6 VI active (0.55) HIT; V7 blanked bank-0 penalty -0.2 ns
+in [-3,6] HIT; V8 fill ratio 1.000 HIT; V9 SP DMA ratio 1.0006 HIT; V10 blanked row-miss pair 424.2 vs [425,442] **OUT by 0.8 ns**
+(I assumed the VI only hurt bank 0; it also taxes every access ~2%); P-R1 122/126 within 2% (prediction 0.85) HIT at the set
+level, 4 cases OUT as listed. Residual summary: the only miss is the unpredicted global VI tax.
+
+## Answers to the owner (final for this round)
+**(1) 9th bit, how slow and is it useful.** EBUS hidden-bit access is an uncached CPU access, measured at 344-372 ns per access
+here (+ ~58 ns loop): **~1.2-1.4 MB/s of hidden bits via 32-bit `lw` (4 bits per access), ~2.3-2.7 MB/s via 64-bit `ld`**,
+CPU-only, about 6x slower than PI streaming (14.7 MB/s) and about 130x slower than SP DMA (304 MB/s); all 1 MiB of hidden bits
+would take ~0.4-0.8 s to read. Labels: access cost MEASURED-PHYS; EBUS bit yield ANALYTIC (from libdragon/ares sources; EBUS
+mode not exercised). **Useful only for small, rarely read data** (e.g. ~10 KB per token costs ~4-8 ms), never for weights, and
+only if writes are independent of the normal data (the ares model says EBUS writes do not store independent bits, which would
+make the capacity gain zero). What A-P1 would settle: whether EBUS reads return stable per-byte hidden bits on this console,
+whether EBUS writes store them independently without disturbing data, and the exact per-access cost in EBUS mode. Risk: a
+cached access in EBUS mode freezes the bus in ares, so A-P1 can wedge the console beyond AUX reboot (owner reset). Not run.
+**(2) Best RDRAM performance.** Yes, now measured. Geometry: 4 x 2 MiB NEC dies (2 onboard, 2 in the Pak), 2 banks each
+(address bit 20), 512 rows (bits 19:11), 2 KiB pages, one open row per bank; open-page hit ~344 ns uncached, row miss +80-89 ns.
+Expansion Pak behaves exactly like onboard memory (same timing registers, same measured speed; only boot-calibrated output
+current differs), so there is nothing to tune separately for it, and IPL3 already programs NEC's datasheet RAS timing; tighter
+timing could at most shave part of the +80 ns row miss, which our sequential weight stream almost never pays. The levers that
+measurably matter, in order: **(a) blank the VI (or keep its framebuffer small and out of hot banks) during token generation:
+-5% SP DMA time, -3 to -6% CPU cache-fill time, -2 to -7% uncached; (b) place PI landing slabs in a different bank (bit 20) or
+die from the slab the RSP is reading (-2% SP DMA under PI); (c) page-local CPU working sets (fills +17.6% when every line opens
+a new row).**
+
+## What changes for SIM v2.3 and the Pareto v3 stretch rows
+- SIM v2.3: the calibration runtime `benchmarks/n64/bench.c` calls `console_init()`, so its captures (and any ROM that leaves
+  the menu's scanout running) include the VI tax; SIM ms are therefore VI-active numbers. Add a VI-state term: VI-off scales
+  SP-DMA-bound time x0.95 and CPU cache-fill-bound time x0.97 (MEASURED-PHYS factors from this capture, applied ANALYTIC to
+  the stage model). ANALYTIC token impact on the v3 picks: ~-1 to -3% (most stages are RSP-compute-bound), to be confirmed by
+  one bench.c decode run with the VI blanked during generation (next probe). Also: the RDRAM model needs no per-device or
+  per-bank placement term once the VI is off (0.1% spread), and row misses cost +80-89 ns per access, not a bank-count term.
+- Pareto v3 stretch rows (RDRAM high-water +0-10% over 7,597,480 B): new recovery lever = drop or shrink the console
+  framebuffer during generation (320x240x16-bit = 153,600 B single, 307,200 B double-buffered; 2.0-4.0% of the safety limit),
+  which also removes the VI tax. The 9th bit gives no usable capacity for weights (at best ~1 MiB of slow side storage, unproven
+  until A-P1). The Pak's dies need no placement rule. Ring/ping-pong rows should keep PI landing slots in the bank opposite the
+  RSP read slab.
 
 ## Next
-1. DONE 01:24: B-P1 rerun (f2068e7 delay, runner ERROR non-terminal), parsed (76639a9 parser fix), inventory above.
-2. B-P2 v2: task 76639a9 -> zd 20261020-013033-1c42 (routed to Codex Luna); predictions frozen 870dba7 before the ROM exists.
-   Run it under the lock when the receipt lands, strict-verify, score V1-V10 and P-R1.
-3. Then finish this note (strict s2 numbers, B-P1 inventory, SIM v2.3 and Pareto v3 stretch implications) and offer EBUS A-P1.
+1. Owner selector: EBUS A-P1 (hang risk, owner reset window ~9:15 AM PDT) vs not running it.
+2. Probe: bench.c decode with the VI blanked during generation (VI-on vs VI-off ms/token, frozen prediction -1 to -3%).
+3. SIM v2.4: VI-state term and framebuffer bytes in the memory model.
