@@ -16,7 +16,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 - **Model/budget:** Opus xhigh for me; bounded coding/research to Codex gpt-6-luna xhigh via `zd send --new codex`; one background
   `zd wait` per batch; review every diff. Self-clear at ~250-300k context.
 - **Review trigger:** architecture pick landed, owner priority change, or the weekly fleet review.
-- **Framing (owner 2026-10-19):** outcome and proof, not wall-clock dates or named milestones (the ~2026-10-21 target date was dropped); reworded by the z-agent Lead 17:0x PDT, same outcome.
+- **Framing (owner 2026-10-19):** outcome and proof, not wall-clock dates or named milestones (the ~2026-10-21 target date was dropped); reworded by the z-agent Lead 16:5x PDT, same outcome.
 
 ## OWNER ASKS (O-052; every owner input -> where recorded -> status)
 | When | Owner words (verbatim or exact pointer) | Recorded in | Status |
