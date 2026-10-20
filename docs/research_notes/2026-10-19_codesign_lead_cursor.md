@@ -676,3 +676,7 @@ Facts for picks (kept):
 - 11:02 ALM 7ec6b4e reviewed (Sonnet first pass, I verified the 2 MAJORs by reading): no BLOCKER; MAJOR merge->bf16 scoring
   rounds the LoRA delta (run sheet l.87 scores --dtype bf16); MAJOR no non-finite guard before opt.step; MINOR use_cache, accum
   divisibility, resume ignores changed LR; test gaps (tau100/gamma/debias). Task 044708e -> zd 20261020-110151-f652 (Luna).
+- 11:07 zd f652 (Luna) COMPLETED 0821f1c + a87c3cb: 5 ALM fixes + tests (33 passed, rerun by me); reviewed: group order
+  0=LoRA/1=embed matches resume mapping; export merges+saves fp32, merge_bf16_lost_frac in receipt; run sheet scores fp32 primary,
+  bf16 secondary, >0.005 gap -> fp32 downstream. Residual MINOR (accepted): skipped steps leave partial alignment counters and skip
+  a checkpoint that falls on them. ALM review DONE (backlog item closed).
