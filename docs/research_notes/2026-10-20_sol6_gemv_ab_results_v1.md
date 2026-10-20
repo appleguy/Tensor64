@@ -152,7 +152,7 @@ sessions above vary by < 0.01%.
 - **Discipline: good.** Sol labelled every number ANALYTIC, stated "not a credible 2x candidate" up front and set its own
   abandon rule (<1% gain). In the follow-up thread (SOL7) it froze predictions before any console run (2f9bac5: 135.0
   [112,157]; 50035f3: SOL7-B) and published conditional bounds showing those schedules cannot reach 1.5x.
-- **Cost on our side:** harness and adapter work (scale repack; our own worker misses d9d3ee6, e4315bc), 31 console sessions
-  (~1.5 h of lock time), and review. The bug find alone justified it.
+- **Cost on our side:** harness and adapter work (scale repack; our own worker misses d9d3ee6, e4315bc), 36 logged console sessions
+  (58.6 min locked per `ab_runs/batch.log` + `slot{1,2,3}.log`, plus the 13:0x first attempts), and review. The bug find alone justified it.
 - **Use it for:** source-level correctness review of kernels and contracts, and design proposals with pre-registered
   predictions that we measure. **Do not use it for:** speed estimates we act on before a console run.
