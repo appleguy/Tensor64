@@ -162,3 +162,13 @@ Facts for picks (kept):
   polls AUX: crash_recovery.c covers CPU exceptions only). Staged ROM 2 v2 f6dcf1b0 copy (first staged the worker's in-progress
   9ac639d1 by mistake, re-staged), owner Reset via selector, console AUX-verified. ca61 pane had been closed by herdr_tidy ->
   new Luna tasks: `2026-10-19_luna_task_probe_rom1a_rsp_crash_v1.md` and `2026-10-19_luna_task_rsp_crash_recovery_v1.md`.
+- 18:1x b41c SD tail probe built (09b0618, ROM fdd01bc5) + c5b4 ROM 2 v3 CRC fix (05a66ce, two-pass build asserts base 0x10031bc0
+  / offset 0xe440 / CRC f25128b8; ROM 9ac639d1). SD tail HIL run 1: runner Popen inherited /dev/null stdin -> sc64deployer debug
+  stopped in 0.7 s, misreported as a 420 s timeout; fixed 9a52012 (stdin=PIPE like sc64_live.debug_process). Run 2: guest OK
+  (read-only guard, init, geometry first_lba 2048..250347519, repeat read pass), then sd_engram_retrieval_check FAILED -> no data.
+  The probe used the untested sc64_sd_engram SD->cart-SDRAM path (my task said "reuse sc64_sd_engram.c"); the MEASURED-PHYS baseline
+  and my predictions are cart_card_rd_dram. Task v2 (2ab842a) -> zd 20261019-181545-83b1 (pane wA:p4): measure via
+  cart_card_rd_dram, engram check = non-fatal diagnostic naming the failing step. FOLLOW-UP (C1 design): the C1 SD->SDRAM driver
+  path's self-check fails on hardware - debug before C1 relies on it. LATENT: run_sd_measured_physical.py has the same stdin bug.
+  ROM 2 v3 HIL started 18:1x (no RSP ucode in ROM 2: rsp_load_data only, CPU GEMV -> no RSP-crash wedge risk).
+  Live workers: 7dba (ROM 1a RSP crash, wA:p2), 248e (RSP-crash recovery, wA:p3), 83b1 (SD tail v2, wA:p4).
