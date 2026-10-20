@@ -36,6 +36,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:1x 10-19 | "Do you already have a /goal set, or should you?" -> selector: "Tonight's milestone (Recommended)": owner to type /goal "By 10:00 PM PDT 10-19: W1 Pareto reviewed and committed with 3-5 candidates picked; W5 proxy specs sent to the T64 Lead for the post-L256 chain; W4 brief frozen (commit+sha256) and sent to GLM Full, Sol 6.1 xhigh and the one Fable run; ledger and Q tracker updated." | this row + STATE NEXT | OPEN: tonight's finish line (10:00 PM PDT) |
 | ~16:25 10-19 (relayed by T64 Lead 16:3x) | owner selector: "Add Flash to review (Recommended)" (option: "Co-design Lead runs Flash blind on the same capacity-review brief as Full/Sol/Fable; graded per question and on predictions checked later against real runs. Local, no paid inference; needs a Mac model window or a WRX80 GPU slot.") | W4 brief header + STATE | OPEN: plan = Full on Mac in 19:30-23:00 window (tell GLM-Mac Lead this preference with the JSON), Flash on WRX80 3090 after L258 (~19:30; asked WRX80 Lead 16:4x, awaiting slot + who launches); Mac Flash after 23:00 only with owner selector (GLM-Mac Lead would ask); byte-identical brief to all 4; grade per question + predictions; send graded comparison to z-agent Lead for ops/fleet/model_fit.json |
 | 16:48 10-19 (/goal) | "Advance the capacity study as far as the evidence allows: W1 Pareto committed with 3-5 candidates picked, W5 proxy specs agreed with the T64 Lead, and the W4 review brief frozen (commit + sha256) and sent to GLM Full, Sol 6.1 xhigh and the one scoped Fable run; ledger and Q tracker current. Stop when these hold or you are blocked on the owner or hardware. (Owner 10-19: chose this milestone; no wall-clock deadline.)" | this row; supersedes the 22:00 finish line | OPEN (Flash stays a non-blocking 4th reviewer per the ~16:25 selector) |
+| 18:2x 10-19 (O-052 sweep via z-agent Lead -> T64 Lead) | "Locate, improve, and maintain N64 reference skills and source mirrors" (skills side mine; mirror side T64 Lead) | task `2026-10-19_luna_task_n64_skills_measured_facts_v1.md` (d523728), zd 20261019-182234-3e69 | IN PROGRESS (n64-research local-only, never push) |
 
 ## HANDOFF (16:57 PDT 2026-10-19, O-046 self-clear #2 at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Owner /goal (16:48, no wall-clock deadline): W1 Pareto committed with 3-5 candidates picked; W5 specs agreed with T64 Lead; W4 brief
@@ -172,3 +173,10 @@ Facts for picks (kept):
   path's self-check fails on hardware - debug before C1 relies on it. LATENT: run_sd_measured_physical.py has the same stdin bug.
   ROM 2 v3 HIL started 18:1x (no RSP ucode in ROM 2: rsp_load_data only, CPU GEMV -> no RSP-crash wedge risk).
   Live workers: 7dba (ROM 1a RSP crash, wA:p2), 248e (RSP-crash recovery, wA:p3), 83b1 (SD tail v2, wA:p4).
+- 18:2x ROM 2 v3 HIL COMPLETED on console (370 records, PROBE_ROM2_DONE,1; PI ref CRC f25128b8 OK) but strict verify failed: 72/74
+  cases OK; cases 40/41 (cache_65536 cold_stream) measured 0 bytes: `uint16_t size = working_sets[si]` truncated 65536 -> 0. Fixed
+  3ad4033; v4 built from `git archive` of HEAD into /Volumes/NVM/Tensor64_work/rom2_v4_src (shared tree had 248e's uncommitted
+  crash_recovery.c edits that ROM 2 links; guard line stubbed in the export only); layout moved (base 0x10031be0, off 0xe420, CRC
+  b5af130d), manifest diff = CRC + ROM sha only; pin 158287b (ROM 464c1857). v4 HIL started 18:2x -> probe-rom2-v4-20261019.
+- 18:2x T64 Lead: W5 X2 GPU smoke passed (4090 cuda:1, 20.1 GB peak, ~143k tok/s; 50M ~6 min, 200M ~23 min; ledger fa54c5a); ladder
+  in the first chain after L256 + deploy (~20:15), lane 0 first. Skills-upkeep item accepted -> Luna 3e69 (pane wA:p5).
