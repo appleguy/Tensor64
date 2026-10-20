@@ -148,6 +148,7 @@ def main():
     ap.add_argument('--fixed-softmax',action='store_true',help='Q8.8/BF RSP softmax; exact changed-contract CPU oracle and local coefficient gate')
     ap.add_argument('--softmax-overlay',type=Path,help='alternate RSP implementation of the identical fixed-softmax contract')
     ap.add_argument('--oracle-cache',type=Path,help='reuse exact same committed-core/weights/prompt CPU results')
+    ap.add_argument('--vi-mode-word',action='store_true',help='include a ROM-patchable VI mode word and direct-register test modes')
     ap.add_argument('--export-dir',type=Path,default=PRIVATE/'e2e_L30_v1/export_v1')
     ap.add_argument('--prompts',type=Path,default=PRIVATE/'e2e_L30_v1/prompts_v1.json')
     ap.add_argument('--n64-inst',type=Path,default=Path.home()/'.local/share/n64-toolchain')
@@ -250,6 +251,71 @@ def main():
         files[CORE+'Makefile']=mk.encode()
     files[CORE+'sol5_video.h']=(HARNESS.parent/'sol5_video.h').read_bytes()
     original_harness=HARNESS.read_bytes();harness=original_harness
+    if a.vi_mode_word:
+        vi_code = b'''\n/* Patched in the ROM image after linking; all VI variants share this ELF. */
+struct t64_vi_cfg_word { uint32_t magic; volatile uint32_t mode; };
+__attribute__((used,section(".rodata.t64_vi_cfg")))
+const struct t64_vi_cfg_word t64_vi_cfg = { 0x54365649u, 0u };
+#define T64_VI_REGS ((volatile uint32_t *)0xA4400000u)
+static unsigned t64_vi_mode;
+static uint32_t t64_vi_origin;
+static uint32_t t64_vi_width;
+static __attribute__((noinline)) int t64_vi_legacy_display_gate(unsigned mode) { return mode == 4u; }
+static void t64_vi_select(unsigned mode, void *weights, size_t weights_n) {
+    volatile uint32_t *r = T64_VI_REGS;
+    t64_vi_mode = mode;
+    if (mode == 0) { t64_vi_origin = r[1]; t64_vi_width = r[2]; return; }
+    if (mode == 1) { r[0] = 0; t64_vi_origin = r[1]; t64_vi_width = r[2]; return; }
+    if (mode != 2 && mode != 3) return;
+    unsigned bpp = mode == 2 ? 2u : 4u;
+    unsigned width = mode == 2 ? 320u : 640u;
+    unsigned height = mode == 2 ? 240u : 480u;
+    size_t need = (size_t)width * height * bpp;
+    if (weights_n < need || ((uintptr_t)weights & 7u)) { t64_vi_mode = 0xffffffffu; return; }
+    uint32_t origin = (uint32_t)((uintptr_t)weights & 0x1fffffffu);
+    r[0] = 0; /* disable scanout while installing the register tuple */
+    r[1] = origin;
+    r[2] = width;
+    r[3] = 2;
+    r[5] = 0x03e52239u; /* NTSC burst: VI_BURST_SET(62,5,34,57) */
+    r[6] = mode == 2 ? 0x0000020du : 0x0000020cu;
+    r[7] = 0x00000c15u; /* VI_H_TOTAL_SET(0,773.5) */
+    r[8] = 0x0c150c15u; /* VI_H_TOTAL_LEAP_SET(773.5,773.5) */
+    r[9] = 0x006c02ecu; /* VI_H_VIDEO_SET(108,748) */
+    r[10] = 0x00230203u; /* VI_V_VIDEO_SET(35,515) */
+    r[11] = 0x000e0204u; /* VI_V_BURST_SET(14,516) */
+    r[12] = mode == 2 ? 0x200u : 0x400u;
+    r[13] = mode == 2 ? 0x400u : 0x800u;
+    /* libdragon VI_PIXEL_ADVANCE_DEFAULT | VI_AA_MODE_RESAMPLE | TYPE, plus serrate for 480i */
+    r[0] = 0x00003200u | (mode == 2 ? 2u : 0x43u);
+    t64_vi_origin = r[1]; t64_vi_width = r[2];
+}
+'''
+        if harness.count(b'int main(void) {\n') != 1: raise ValueError('VI mode main boundary')
+        harness = harness.replace(b'int main(void) {\n', vi_code + b'int main(void) {\n', 1)
+        harness = harness.replace(b'    t64_crash_recovery_install();\n',
+            b'    t64_crash_recovery_install();\n    const uint32_t vi_magic = t64_vi_cfg.magic;\n    const unsigned vi_mode = t64_vi_cfg.mode;\n', 1)
+        # Keep the baseline video call graph linked, but it is unreachable for modes 0-3.
+        # This avoids turning the experiment into a large layout change from GC of display code.
+        harness = harness.replace(b'    sol5_video_init();', b'    if (t64_vi_legacy_display_gate(vi_mode)) sol5_video_init();')
+        harness = harness.replace(b'    t64_hwtelemetry_init();\n',
+            b'    t64_hwtelemetry_init();\n'
+            b'    if (vi_magic != 0x54365649u || vi_mode > 3u) { t64_hwtelemetry_logf("ERROR,vi_config\\n"); goto failed; }\n', 1)
+        # Apply mode as soon as the weights are resident, before canaries or timed work.
+        harness = harness.replace(b'    t_load = TICKS_READ() - t_load;\n',
+            b'    t_load = TICKS_READ() - t_load;\n'
+            b'    t64_vi_select(vi_mode, blob, blob_n);\n'
+            b'    if (t64_vi_mode > 3u) { t64_hwtelemetry_logf("ERROR,vi_region_too_small\\n"); goto failed; }\n'
+            b'    t64_hwtelemetry_logf("T64VI,mode=%u,ctrl=0x%08x,origin=0x%08x,width=%u\\n", vi_mode, (unsigned)T64_VI_REGS[0], t64_vi_origin, t64_vi_width);\n', 1)
+        for call in [b'        sol5_video_progress(p+1,0,127);\n', b'            sol5_video_progress(p+1,i+1,127);\n']:
+            if harness.count(call) != 1: raise ValueError('VI A/B video progress boundary missing')
+            harness = harness.replace(call, b'    if (t64_vi_legacy_display_gate(vi_mode)) '+call.strip()+b'\n')
+        if harness.count(b'    sol5_video_log();sol5_video_finish(true);\n') != 1: raise ValueError('VI A/B video finish boundary')
+        harness = harness.replace(b'    sol5_video_log();sol5_video_finish(true);\n',
+            b'    t64_hwtelemetry_logf("T64VI_AFTER_DECODE,ctrl=0x%08x\\n", (unsigned)T64_VI_REGS[0]);\n'
+            b'    if (t64_vi_legacy_display_gate(vi_mode)) { sol5_video_log(); sol5_video_finish(true); }\n')
+        harness = harness.replace(b'    sol5_video_finish(false);\n',
+            b'    if (t64_vi_legacy_display_gate(vi_mode)) sol5_video_finish(false);\n')
     if a.batch_linears:
         harness=harness.replace(b'#include \"e2e_core.h\"',b'#include \"e2e_core.h\"\n#include \"batch_adapter.h\"')
         harness=harness.replace(b'static uint32_t lcg',b'#include \"batch_backend.inc\"\n\nstatic uint32_t lcg')
@@ -398,6 +464,9 @@ def main():
         'physical_upload_performed':False,'physical_measurement_taken':False,'full_context':128,
         'aux_policy':'IRQ and explicit polls between all prefill/decode tokens and in terminal idle',
         'commit_sha':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
+    if a.vi_mode_word:
+        meta['video_heartbeat_hz']=0
+        meta['vi_mode_word']=True
     meta['quant_contract']='q24_standalone_v1' if a.fixed_quant else 'SOL4_FP32'
     meta['swiglu_execution']='integer_bfp24_quant_one_fence' if a.fused_swiglu_quant else 'direct_fp32_rsp' if a.direct_swiglu else 'prepared_cpu'
     if a.fused_swiglu_quant:meta['profile_contract']['act']='swiglu_plus_both_residuals_and_ffn_quant'

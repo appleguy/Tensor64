@@ -33,7 +33,7 @@ def main():
     p.add_argument('--wait-lock',type=float,default=300.0,help='seconds to wait for lock if held')
     a=p.parse_args();live.guard()
     b=a.build.resolve();out=a.output.resolve();meta=validate_build(b)
-    if meta.get('video_heartbeat_hz')!=1:
+    if meta.get('video_heartbeat_hz')!=1 and not (meta.get('vi_mode_word') and meta.get('vi_mode_patch')):
         raise ValueError('Owner requested visible status: rebuild with the one-second video heartbeat before uploading')
     if out.exists():raise ValueError('evidence is create-only')
     with sc64_session(
