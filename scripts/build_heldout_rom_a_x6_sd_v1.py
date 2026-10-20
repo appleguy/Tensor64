@@ -186,6 +186,16 @@ def build_one(
     env["PATH"] = str(n64_inst / "bin") + os.pathsep + env.get("PATH", "")
     source = out / "source"
     native = out / "native"
+    # The accepted base builder performs a first link with its pre-family
+    # source fingerprint. Remove that build tree and its absolute .d paths so
+    # every object in this final ROM is rebuilt with the family build ID.
+    obj_dir = native / "obj"
+    if obj_dir.exists():
+        shutil.rmtree(obj_dir)
+    fsroot = obj_dir / "fsroot"
+    fsroot.mkdir(parents=True)
+    (fsroot / "weights.bin").write_bytes(weights)
+    (fsroot / "prompts.bin").write_bytes(prompt_bin)
     subprocess.run([
         "make", "-f", str(source / "benchmarks/n64/e2e_decoder_v1/Makefile"), "-j4",
         f"PROJECT_ROOT={source}", f"ROM_BUILD_ID={build_id}", "all",
