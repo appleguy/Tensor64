@@ -18,7 +18,10 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
 import sc64_live as live
 from sc64_lock import sc64_session
 from run_e2e_decoder_v1_physical import GuestCrash, Tee, wait_for_guest_save
-from experiments.t64_quality.verify_w7_overlap_v1 import validate_capture, p4_summary, records
+from experiments.t64_quality.verify_w7_overlap_v1 import (
+    case_summary, validate_capture, p4_summary, records,
+)
+from scripts.verify_grouped_stream_physical import read_crc_checked_payload
 
 
 def sha(path: Path) -> str:
@@ -122,10 +125,13 @@ def main() -> None:
                     rc = live.capture(port, out / "capture", elf_path)
             if rc:
                 raise RuntimeError("SC64 telemetry capture failed")
-            usb_log = (out / "guest_usb.log").read_text(errors="replace")
-            ok, errors = validate_capture(meta, usb_log)
-            strict = {"schema": "tensor64-w7-overlap-capture-v1", "passed": ok, "errors": errors}
-            if a.rom == "b": strict["p4"] = p4_summary(records(usb_log, "T64BENCH,W7_P4_WIN,"))
+            telemetry_text, sram_meta = read_crc_checked_payload((out / "capture/telemetry.sav").read_bytes())
+            (out / "telemetry.txt").write_text(telemetry_text)
+            ok, errors = validate_capture(meta, telemetry_text)
+            strict = {"schema": "tensor64-w7-overlap-capture-v1", "passed": ok, "errors": errors,
+                      "sram_meta": sram_meta,
+                      "case_summary": case_summary(telemetry_text, a.rom) if ok else {}}
+            if a.rom == "b": strict["p4"] = p4_summary(records(telemetry_text, "T64BENCH,W7_P4_WIN,"))
             (out / "strict.json").write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n")
             if not ok:
                 raise RuntimeError("W7 capture failed the offline verifier: " + "; ".join(errors))
