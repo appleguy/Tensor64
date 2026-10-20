@@ -105,9 +105,13 @@ root-caused + fixed d9d3ee6 (harness passed canonical scales on the resident pat
      5 wide-gate pairs then 5 full-decoder pairs, stops at first failure. When done: per session strict PASS, decoder body
      MMAC/s = body MACs (25,559,040/token: 12 passes x (2x512x512 + 2x1024x512 + 512x1024) + 3 layers x K/V 128x512, as sol5_analyze_new_decoder.py / recalibrated_simulator_v2.py:221-225; composite with these counts still 122.6) / gemv stage ms; head = 4,194,304 / head ms; SOL6/SOL5 delta;
      body composite vs frozen 122.6 [113.5,134.8]. Head composite in the 13:3x log is VOID (13:4x correction: head is 8192x512).
- (2) Per-shape ROM: task 2026-10-20_task_sol6_shape_bench_v1.md -> zd 20261020-134151-2b2f (codex-luna, pane wA:p1V; it
-     sends a herdr receipt). Review its diff, then run 5 alternating SOL5/SOL6 sessions; score Sol's 4 ranges HIT/MISS from
-     the summarizer; EDGE line = physical check of Sol's cancellation claim (SOL5 expected wrong, SOL6 right).
+ (2) Per-shape ROM: Luna built 75574df (zd 2b2f); MY REVIEW found its Makefile compiled the overlay as VR4300 code (no RSP
+     ucode; v1-v3 ROMs must never run) + EDGE sums on the stack (unaligned DMA) -> FIXED e4315bc (builder now checks
+     rsp_gemv_text_start). Good ROMs: shape_bench/sol5_v4 75c70079..., sol6_v4 4da13e2d.... DETACHED chain (nohup, scratchpad
+     shape_chain.sh, pid 47472) waits for the A/B batch, runs 5 alternating pairs -> shape_bench/runs/{1..5}_{sol5,sol6},
+     chain.log (CHAIN_DONE), summary.txt. TODO: review scripts/summarize_sol6_shape_bench.py (31 lines, unreviewed) before
+     trusting HIT/MISS; read EDGE lines (physical check of Sol's cancellation claim: SOL5 expected wrong, SOL6 right).
+     A/B status at 13:52: wide gate 5/5 pairs PASS; full_decoder_1 sol5+sol6 PASS (sol6 266 s).
  (3) Results note (manual_sol_20261020/ or 2026-10-20_sol6_gemv_ab_results_v1.md) + ledger row; tell owner in chat: result
      + usefulness of the manual Sol run (it found a real contract bug; speed claim scored); model_fit line to z-agent Lead.
  Early datum (wrong-scale run, indicative only): SOL6 GEMV stage +0.66% SLOWER than SOL5 in wide-gate case 0.
