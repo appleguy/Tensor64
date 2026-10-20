@@ -111,3 +111,21 @@ HIL command (not run):
 ```
 python3 scripts/run_heldout_c_moe_v1_physical.py --build '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v22_r1p2' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/hil_capture_v22_r1p2_s1'
 ```
+
+## v2.3 (plan match: cached_wait overlay + I-cache layout) - 2026-10-19 PDT
+
+Source commit `7038988`. Host build + host tests only; no console, cart, USB or SD touched.
+
+- GEMV overlay: builder now stages `benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S` as `rsp_scaled_i4.S` (as ROM A / X5). Staged copy sha256 `81edb30a260fa62bae6fa8ed41828e0ff0afd20c389b6a180032a0905365cdb7` (equals the repo file; in `build_v23_r1p2/source/benchmarks/n64/e2e_decoder_v1/rsp_scaled_i4.S`, manifest `gemv_overlay_sha256`).
+- Call sites: MoE `rsp_gemv`/`rsp_key`/`rsp_val` in main.c are identical in command ID (1), argument layout and `rspq_flush(); rspq_wait();` protocol to X5's `rsp_gemv` (`heldout_x5_pingpong_v2/main.c:102-110`); the core already uses the same `profile_core` as ROM A/X5. No host flag polling in either. No call-site change was needed.
+- Link order: `main.o e2e_core.o moe_contract.o ...` (was `main.o moe_contract.o e2e_core.o`), matching ROM A/X5 for the shared objects.
+- New `scripts/check_icache_alias.py` (+ `scripts/test_check_icache_alias.py`, 4 tests OK). Whole-symbol-range check, so it is conservative. Builder runs it after link, fails on overlap, writes `icache_alias.json` and records it in the manifest (`icache_alias`).
+- Alias check `attention:lrintf` (any_overlap, attention addr): ROM A control ELF: False 0x80012ae0; X5 build 24: False 0x800130e0; MoE v2.2: True 0x80014460 8 lines overlap (addr, lrintf at 0x80000870).
+- Build `build_v23_r1p2` (`--reps 1 --prompts 2`): ROM sha256 `cddcd40e25a645761cc63b16793075ceb19f79b2c1a43d7998f462a9bb1f0e84`. v2.3 `attention` 0x80012ae0 (same as ROM A), `lrintf` 0x80000870; overlap False.
+- Oracle: `expected.json` and `host_reference.log` byte-identical to build_v22_r1p2 (24/24).
+- Tests: `T64_HELDOUT_C_MOE_BUILD=<build_v23_r1p2> python3 -m unittest experiments.t64_quality.test_heldout_c_moe_v1 scripts.test_check_icache_alias`: 17 OK.
+
+HIL command (not run):
+```
+python3 scripts/run_heldout_c_moe_v1_physical.py --build '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v23_r1p2' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/captures/v23_r1p2_s1'
+```
