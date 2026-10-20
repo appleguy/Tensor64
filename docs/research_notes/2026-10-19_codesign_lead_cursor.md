@@ -113,3 +113,14 @@ Facts for picks (kept):
   8/32 x512 compute-matched prev_token, X5 ping-pong 2x2, X6 FFN 1344; 50M+200M), predictions frozen in
   `2026-10-19_w5_codesign_proxy_specs_v1.md`. SIM fit column waits for 7c39. W4 brief fixed facts + C1-C5 inserted (Pareto placeholder).
 - 16:57 ROM 2 physical run timed out (no DONE; 872 s; AUX reboot on exit). Hang task dispatched to Luna (zd 20261019-165703-c5b4, pane w2:p2V; ROM 1a v2 = ca61, pane w2:p2S). W5 final 2a7828f sent; W4 frozen 0898b3e (not sent). Self-clear #2.
+- 16:58-17:07 relaunch cancelled (killed my own pending zagent-relaunch-lead pid 76633) to finish the /goal in-session. W4 SENT: Sol 6.1
+  xhigh pane w2:p2X (zd dir 20261019-165804-f7db; zd --new codex hardcodes gpt-6-luna -> wrong-model pane w2:p2W closed, Sol launched
+  manually with -m gpt-6.1-sol); GLM Full -> GLM-Mac Lead (Mac 19:30-23:00); GLM Flash -> GLM-WRX80 Lead (waiting for WRX80 Lead GO;
+  else deferred); ONE Fable run = background Agent (model fable, isolation remote) - it created a LOCKED worktree
+  /Volumes/NVM/AI Agent Runtime/worktrees/Tensor64-claude-agent-a97681f9c2116104b-20261019 + branch agent-a97681f9c2116104b (0 unique
+  commits) which makes scripts/check_upstream_main_only.sh fail; REMOVE both after the Fable result returns (git worktree unlock/remove,
+  git branch -D). Console verified responsive 17:06 (sc64_console_reset.py). Ledger e9abed0 + Q tracker updated. /goal items all hold
+  except reviewer answers (expected later). NEXT: on Fable return -> save answer to docs/research_notes/2026-10-19_w4_review_fable_v1.md,
+  record cost/tokens in the ledger, remove the worktree/branch, then self-clear. Later: grade Sol/Full/Flash/Fable per question in the
+  ledger; Flash-vs-Full comparison to the z-agent Lead (model_fit.json); review ROM 1a ca61 + ROM 2 hang c5b4 results -> HIL runs.
+
