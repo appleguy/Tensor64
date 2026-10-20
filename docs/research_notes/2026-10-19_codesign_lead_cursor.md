@@ -85,6 +85,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | DONE 08:51: ran once, no freeze, no reset needed (e0eeb2b) |
 | 09:58 10-20 | "Check Google Docs for the last Gemini deep research report.  Then give me an overview on how all of the deep research reports compared, as well as the senior audits if you ran Argon, etc" | manual_gemini_engram.md (Drive 1xowp9j7..., 09:56 PDT); engram 4-way blind regrade (Opus grader, Tensor64-Private/working/research_r2/blind_v2/engram); overview 2026-10-20_model_comparison_overview_v1.md (fa6fa73) | ANSWERED 10:2x (chat + note); selector on next grading steps |
 | 10:3x 10-20 (selector) | W4 grading -> "After the MoE re-run" (desc: "Wait until the fixed MoE runs land, so every W4 question can be scored in one pass. Delay depends on the T64 Lead's GPU queue."); Gemini use -> owner asked "Is this true on the other reports it wrote too or just this one?" | this row | W4: OPEN, grade 4-way after the W5 MoE re-run. Gemini: ANSWERED in chat (all 4 reports: KD 3/6/0, eval 5/7/1, teacher 5/2/0, engram 3/2/0; last on every topic); re-asked -> "Ideas only (Recommended)" (desc: "Run it only when you want a wide search for ideas. I fact-check every claim we'd act on before using any of it. Sol stays your manual web engine for answers we act on.") -> DONE, relayed to z-agent Lead 10:3x |
+| 10:5x 10-20 (selector) | W7 timing -> "Run once fix lands (Recommended)" (desc: "I run W7 ROM A and B, 3 sessions each (~1 h of console under the HIL lock), as soon as the verifier fix I found is reviewed (~11:45 AM). Argon and Opus Max answers are already committed; GLM Full/Flash stay blind because they have no tools, but their answers will be dated after the measurement.") | this row + HANDOFF NEXT | OPEN: after zd b40c lands + my review: W7 A x3, B x3 under sc64_session; aggregate; GLM Full ETA ~12:30 (glm-lead 10:4x), Flash not soon |
 
 ## HANDOFF #21 (10:3x PDT 2026-10-20, self-clear at ~200k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 No /goal active (EBUS goal met 08:51, e0eeb2b; cleared). Set none unless the owner asks. NEXT, in order:
@@ -623,3 +624,15 @@ Facts for picks (kept):
   2026-10-20_w7_overlap_build_receipt_v1.md. Review the diff + receipt before any W7 console run (after GLM W6 answers).
 - 10:3x Owner: Gemini question answered (all 4 reports); selector -> W4 after MoE re-run, Gemini ideas only. Batched T7
   message to z-agent Lead (R2 grades, Gemini policy, W6 seat issues, Luna coding evidence). Context ~200k -> handoff #21, self-clear.
+- 10:42 PDT restart #21. Goal set (W7 review; goals/t64-codesign.txt). Guard OK (first try failed to reach origin, retry ok). Sent
+  glm-lead W6 status ask -> reply 10:4x: GLM Full r3 decoding since ~10:15, ETA raw/glm_full.json ~12:30 PM (worst ~2:50 PM);
+  Flash not soon. Sent T64 Lead the W5D reading + ask: re-run X3/X4 with prev_token_early at 50M+200M; prev_token is broken.
+- 10:5x W7 review (by reading 44f459a..b0a8b19): ROM A P1/P2/P3/P6 schedules, cache maintenance and op order match the task;
+  plan counts re-derived by hand (gemv 66/66/138/90/138/66, waits 91/259/115/115/283/91, P3 786,432 CPU MACs) all match.
+  BLOCKER found: runner validates guest_usb.log, but T64BENCH lines go only to SRAM telemetry (USB mirrors ERROR/STATUS only,
+  hardware_telemetry.c:354) -> every run would fail; X5 v3 decodes capture/telemetry.sav. Also no ms/token reducer.
+  -> task 3c6e97b, zd 20261020-105100-b40c (routed Codex Luna; Claude weekly 20% > glide). ROMs unchanged.
+  Non-blocking (record, no rebuild): P5/P4 ISR+poll check DMA-busy only, then start aborts on DMA|IO busy -> an async
+  io_write just before an issue (only after a host AUX message mid-run) aborts -> interposed abort = bounded crash poll ->
+  self-reboot (fail-safe, not a hang). v2 hardening: check both bits / bounded IO-busy wait.
+- 10:5x Owner selector: W7 runs once the fix lands (row above).
