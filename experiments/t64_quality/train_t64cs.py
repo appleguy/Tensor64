@@ -455,6 +455,8 @@ def main() -> None:
     ap.add_argument("--no-resume", action="store_true")
     ap.add_argument("--defer-stats", action="store_true",
                     help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
+    ap.add_argument("--moe-dispatch", choices=("legacy", "static"), default="legacy",
+                    help="MoE dispatch implementation; static uses fixed-shape sync-free routing")
     ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
                     help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
     ap.add_argument("--torch-profile-dir", type=Path, default=None,
@@ -647,6 +649,10 @@ def main() -> None:
     torch.manual_seed(args.seed)
     random.seed(args.seed)
     model = T64CSHybrid(cfg).to(device)
+    model.moe_dispatch = args.moe_dispatch
+    for block in model.blocks:
+        if block.experts is not None:
+            block.experts.dispatch_mode = args.moe_dispatch
     ddp_model = None
     ddp_find_unused = bool(args.ddp_find_unused_parameters or cfg.loops_train_range is not None or cfg.train_loops_min > 0)
     if is_distributed:

@@ -217,6 +217,21 @@ def _fq_stacked(w: torch.Tensor) -> torch.Tensor:
     return fake_quantize_tile_int4(wt).view(e, dout, din).transpose(1, 2)
 
 
+def _expert_positions(flat_e: torch.Tensor, num_experts: int, static: bool) -> torch.Tensor:
+    if static and num_experts >= 32:
+        order = torch.argsort(flat_e, stable=True)
+        sorted_e = flat_e[order]
+        rank = torch.arange(flat_e.numel(), device=flat_e.device)
+        starts = torch.cat((torch.ones_like(sorted_e[:1], dtype=torch.bool), sorted_e[1:] != sorted_e[:-1]))
+        start_rank = torch.cummax(torch.where(starts, rank, 0), dim=0).values
+        sorted_pos = rank - start_rank
+        return torch.empty_like(sorted_pos).scatter(0, order, sorted_pos)
+    counts = F.one_hot(flat_e, num_experts)
+    if static:
+        counts = counts.to(torch.int32)
+    return (counts.cumsum(0) - 1).gather(1, flat_e.unsqueeze(1)).squeeze(1)
+
+
 class StreamedExpertPool(nn.Module):
     """E SwiGLU experts of one physical layer, dispatched with per-expert capacity."""
 
@@ -226,6 +241,7 @@ class StreamedExpertPool(nn.Module):
         self.hidden = hidden
         self.w_gate_up = nn.Parameter(torch.empty(num_experts, d_model, 2 * hidden))
         self.w_down = nn.Parameter(torch.empty(num_experts, hidden, d_model))
+        self.dispatch_mode = "legacy"
 
     def forward(
         self,
@@ -242,22 +258,39 @@ class StreamedExpertPool(nn.Module):
         flat_e = idx.reshape(-1)
         flat_tok = torch.arange(n, device=x.device).repeat_interleave(k)
         flat_w = weights.reshape(-1)
-        one_hot = F.one_hot(flat_e, e)
-        pos = (one_hot.cumsum(0) - 1).gather(1, flat_e.unsqueeze(1)).squeeze(1)
-        keep = pos < capacity
-        slot = flat_e * capacity + pos
-
-        buf = x.new_zeros(e * capacity, d)
-        buf[slot[keep]] = x[flat_tok[keep]]
+        if self.dispatch_mode == "static":
+            # Keep all shapes fixed: overflow assignments share one discarded row.
+            # Grouping preserves the legacy token-major, first-come order.
+            pos = _expert_positions(flat_e, e, static=True)
+            keep = pos < capacity
+            dummy = e * capacity
+            slot = torch.where(keep, flat_e * capacity + pos, dummy)
+            buf = x.new_zeros(e * capacity + 1, d)
+            buf.index_add_(0, slot, x[flat_tok] * keep.unsqueeze(1).to(x.dtype))
+            expert_buf = buf[:e * capacity]
+        else:
+            pos = _expert_positions(flat_e, e, static=False)
+            keep = pos < capacity
+            slot = flat_e * capacity + pos
+            buf = x.new_zeros(e * capacity, d)
+            buf[slot[keep]] = x[flat_tok[keep]]
+            expert_buf = buf
         w_gu = _fq_stacked(self.w_gate_up) if qat else self.w_gate_up
         w_dn = _fq_stacked(self.w_down) if qat else self.w_down
-        h = torch.bmm(buf.view(e, capacity, d), w_gu.to(buf.dtype))
+        h = torch.bmm(expert_buf.view(e, capacity, d), w_gu.to(buf.dtype))
         g, u = h.split(self.hidden, dim=-1)
         out = torch.bmm(F.silu(g) * u, w_dn.to(buf.dtype)).view(e * capacity, d)
+        if self.dispatch_mode == "static":
+            out = torch.cat((out, out.new_zeros(1, d)), dim=0)
 
         y = x.new_zeros(n, d)
-        contrib = out[slot[keep]] * flat_w[keep].unsqueeze(1).to(out.dtype)
-        y.index_add_(0, flat_tok[keep], contrib.to(y.dtype))
+        if self.dispatch_mode == "static":
+            contrib = out[slot] * flat_w.unsqueeze(1).to(out.dtype)
+            contrib = contrib * keep.unsqueeze(1).to(contrib.dtype)
+            y.index_add_(0, flat_tok, contrib.to(y.dtype))
+        else:
+            contrib = out[slot[keep]] * flat_w[keep].unsqueeze(1).to(out.dtype)
+            y.index_add_(0, flat_tok[keep], contrib.to(y.dtype))
         dropped = 1.0 - keep.float().mean()
         return y, dropped
 
@@ -353,6 +386,7 @@ class T64CSHybrid(nn.Module):
             self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
         self.qat_enabled = False
         self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
+        self.moe_dispatch = "legacy"
         # Evaluation-only ablations. These are plain attributes, not checkpoint
         # parameters, so the saved model shape and the default forward stay fixed.
         self.engram_muted = False
@@ -573,12 +607,13 @@ class T64CSHybrid(nn.Module):
             balance = torch.stack(balances).mean()
             zloss = torch.stack(zs).mean()
             aux = balance + 0.1 * zloss
-            self.last_stats.update({
-                "router_balance": float(balance.detach()),
-                "router_z": float(zloss.detach()),
-                "expert_drop_frac": float(torch.stack(drops).mean().detach()),
-                "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
-            })
+            if self.collect_stats:
+                self.last_stats.update({
+                    "router_balance": float(balance.detach()),
+                    "router_z": float(zloss.detach()),
+                    "expert_drop_frac": float(torch.stack(drops).mean().detach()),
+                    "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
+                })
         if gate_mean is not None and self.collect_stats:
             self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
             if getattr(self.engram, "stats", None):
