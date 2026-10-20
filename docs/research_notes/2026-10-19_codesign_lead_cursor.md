@@ -238,3 +238,4 @@ Facts for picks (kept):
   ctrl 439.5, x3 521.5, x4 530.0, x3+sd 528.6) - freeze only after v2 lands (plan unchanged). Luna vs Sonnet comparison: record
   per task (spec adherence, review findings, rework, wall time).
 - 20:50 handoff #7 written (guard blocked by archive refs; X5 timeout; MoE v2 fix ffa392c; W6 round chosen); self-clear.
+- 20:47 guard still failing (archive refs); /goal PAUSED via herdr-goal pause self (waits only on others). RESTART: re-set it with `herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt"` (bg), then wait for the guard in ONE blocking loop; meanwhile optional X5 v2 capture-only (see HANDOFF).
