@@ -36,9 +36,16 @@ class SharedSC64LockTests(unittest.TestCase):
                  mock.patch.object(sc64_lock.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")) as run:
                 self.assertTrue(sc64_lock.park_console("/dev/cu.usbserial-SC64TEST"))
             args, kwargs = run.call_args
-            self.assertEqual(args[0][1:4], ["-p", "serial:///dev/cu.usbserial-SC64TEST", "upload"])
+            self.assertEqual(args[0][1:4], ["-p", "ftdi://s:0x0403:0x6014:SC64TEST", "upload"])
             self.assertEqual(args[0][4:7], ["--reboot", "--no-shadow", str(rom)])
             self.assertEqual(kwargs["timeout"], sc64_lock.PARK_UPLOAD_TIMEOUT)
+
+    def test_park_backend_falls_back_to_serial_uri_for_unknown_port_names(self) -> None:
+        import importlib, sc64_lock
+        importlib.reload(sc64_lock)
+        self.assertEqual(sc64_lock._park_backend("/dev/tty.usbserial-SC64A9NQ69"), "ftdi://s:0x0403:0x6014:SC64A9NQ69")
+        self.assertEqual(sc64_lock._park_backend("/dev/cu.test"), "serial:///dev/cu.test")
+        self.assertEqual(sc64_lock._park_backend("/dev/cu.usbserial-"), "serial:///dev/cu.usbserial-")
 
     def test_teardown_falls_back_for_bad_park_artifact_or_upload(self) -> None:
         import importlib, sc64_lock

@@ -146,21 +146,37 @@ def _park_digest() -> str | None:
         return None
 
 
+def _park_backend(port: str) -> str:
+    """Prefer libftdi: a 180 KB upload takes 0.05 s there vs 18.9 s over serial:// (measured 2026-10-20)."""
+    name = Path(port).name
+    for prefix in ("cu.usbserial-", "tty.usbserial-"):
+        if name.startswith(prefix) and len(name) > len(prefix):
+            return f"ftdi://s:0x0403:0x6014:{name[len(prefix):]}"
+    return f"serial://{port}"
+
+
 def park_console(port: str | None = None, *,
                  fallback_timeout: float = AUX_REBOOT_TIMEOUT) -> bool:
     """Upload the pinned idle ROM; on any failure preserve legacy AUX reboot."""
     digest = _park_digest() if os.environ.get("T64_SC64_TEARDOWN_PARK", "1") != "0" else None
     if digest and port:
         deployer = SCRIPTS_DIR.parent / "dist" / "summercart64_payload" / "host-tools" / "sc64deployer"
-        cmd = [str(deployer), "-p", f"serial://{port}", "upload", "--reboot", "--no-shadow", str(PARK_ROM)]
+        backend = _park_backend(port)
+        cmd = [str(deployer), "-p", backend, "upload", "--reboot", "--no-shadow", str(PARK_ROM)]
+        start = time.monotonic()
         try:
             res = subprocess.run(cmd, capture_output=True, text=True,
                                  timeout=PARK_UPLOAD_TIMEOUT, check=False)
             if res.returncode == 0:
                 print(f"[sc64_session] Teardown: parked console on {digest[:8]}", file=sys.stderr, flush=True)
                 return True
-        except Exception:
-            pass
+            detail = f"rc={res.returncode}: {(res.stderr.strip() or res.stdout.strip())[-200:]}"
+        except subprocess.TimeoutExpired:
+            detail = f"timed out after {PARK_UPLOAD_TIMEOUT:.0f} s"
+        except Exception as exc:
+            detail = f"{type(exc).__name__}: {exc}"
+        print(f"[sc64_session] Teardown: park upload via {backend} failed after "
+              f"{time.monotonic() - start:.1f} s ({detail})", file=sys.stderr, flush=True)
     _aux_reboot(port=port, timeout=fallback_timeout, log_result=False)
     print("[sc64_session] Teardown: fallback AUX reboot", file=sys.stderr, flush=True)
     return False
