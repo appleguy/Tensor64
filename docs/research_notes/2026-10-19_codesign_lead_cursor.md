@@ -60,37 +60,35 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~22:3x 10-19 (selector) | 8K vs 16K timing -> "Queue it now" (desc: "Ask the T64 Lead for the next free GPU slot for both arms tonight, before the plan lands; risk: the 16K tokenizer build gets designed in a hurry.") | SendMessage to T64 Lead 22:3x (owner words + option verbatim; ask: 16K built like 8K, 2 arms L255 recipe 650M tokens same data, score bits/byte + bytes/token) | SENT; T64 Lead owns queue; I convert to N64 words/s when results land |
 | ~22:3x 10-19 | "You can try 12K if that makes more sense" | SendMessage to T64 Lead (add 12K arm; 8K vs 12K first if two slots; 12K head ~3.1 MB fits the 7.6 MB edge, ~52 ms) | SENT |
 | ~22:4x 10-19 | "Include a workstream to optimize code placement, size, icache and cache control generally" | task 2026-10-19_sonnet_task_code_placement_cache_workstream_v1.md (zd 20261019-222554-7d3b); stage 1 = hot-set audit tool + placement plan + D-cache/CDE candidates + probe ROM plan + builder guard | stage 1 landed ab789dd (alias audit; CDE 0.3-1.0 ms). 22:51 my finding supersedes its D-cache estimate: per-transfer hit-op maintenance ~79 ms/token (X5) -> tested as `_cr` cases in the v3 held-out ROMs |
-## HANDOFF (22:27 PDT 2026-10-19, machine clock; O-046 self-clear #9 at ~302k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal DONE 22:30 (ledger 22:30 + Q6 row 7ef7e66: all four families have freeze -> verified capture -> residual). Next: review the open workstreams below.
-DONE families: X6 + Engram-on-SD (b7a7b53 -> 166f4ec: X6 -2.2%, Engram-SD -1.5%, ctrl -2.1%). X5 (freeze a4b6866 21:44:28 <
-  b24 s1-s3 21:44-22:11, all accepted; heldout_x5_pingpong_v2/score_b24.json): ctrl 439.4 (SIM -0.0%), x5 843.5 (SIM +38.3% FAIL;
-  prior +9.3%), x5_sd8 853.2 (SIM +39.0% FAIL; prior +9.2%); cause: exposed PI wait ~399 ms/token (6.79 MB at 14.76 MB/s = 460 ms,
-  ~60 ms overlapped; SIM assumes half-token overlap).
-MoE: freeze 7fd9dda; v2.3 (ROM cddcd40e, plan match) addendum bca056d 21:58:41 < sessions: s1 + s2 ACCEPTED bit-exact, s3 started
-  22:22:17 (bg bsf5aj6zt; captures heldout_c_moe_v1/captures/20261019_v23_r1p2_s{1,2,3}; console reset after each). v2.2 deviant
-  x3 accepted (score_v22_deviant.json: 530.9/563.4/568.8/573.2; I-cache alias + base overlay).
-NEXT (fresh session): (1) check s3 + reset logs. (2) Score v2.3: `python3 experiments/t64_quality/score_heldout_sessions_v1.py
-  --session .../20261019_v23_r1p2_s1 --session ..._s2 --session ..._s3 --sim ctrl_resident=439.48 --sim x3_moe8=521.46 --sim
-  x4_moe32=530.04 --sim x3_moe8_sd8=528.57 --prior ctrl_resident=431 --prior x3_moe8=451 --prior x4_moe32=457 --prior
-  x3_moe8_sd8=461 > /Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/score_v23.json`. (3) ONE ledger entry (PDT) + Q6/W2 row
-  in 2026-10-19_capacity_maximization_plan_v1.md: per family prediction commit -> capture -> residual; X5 SIM overlap-term failure;
-  MoE v2.3 residuals + increments vs ctrl (SIM +82/+91/+89 ms vs v2.2 measured +32/+38/+42); I-cache layout = SIM blind spot (67
-  ms); bugs found (telemetry pin, D-cache header, verifier STAGES). Then the /goal is done (stop hook clears).
-OPEN WORKSTREAMS (owner tonight; all Sonnet medium, web tools allowed; review each when it lands):
-  - Eval instrument survey c6275fe + KD survey ec2b863 (landed in ~2 min: spot-check sourcing; KD survey has my CORRECTION 92f833b).
-  - Engram learning + tokenizer transfer survey zd 20261019-221119-d702.
-  - Assumption audit zd 20261019-222004-fcbf (owner: "check all of your assumptions").
-  - Teacher-on-our-tokenizer workstream plan zd 20261019-222117-74ed (owner: no own-teacher training; prove quality retention).
-  - Code placement / I-cache / cache-control workstream stage 1 zd 20261019-222554-7d3b.
-  - Tokenizer comparison (owner "Queue it now" + "You can try 12K"): T64 Lead dispatched Luna zd 20261019-222545-821d (task 9b7fb16):
-    fresh ByteLevel BPE 8192/12288/16384 (frozen 8K's sample unrecorded; fresh 8K = control), arms matched on BYTES, BPB on val text +
-    G1 val sample, bytes/token incl. frozen 8K (prior microbench: frozen 8K 2.38 B/token); GPU after W5 rows, likely early 10-20.
-    I convert results to N64 words/s (head ~34.4/~52/~69 ms; 12K fits RDRAM at the edge, 16K does not without streaming).
-  One background `zd wait` for the batch of 5 workers; review diffs/notes; report to owner (selectors for decisions).
-W6 ROUND: unchanged (OWNER ASKS rows 20:3x, 21:05, 21:08, 21:4x low-overhead): write after MoE scoring; evidence-pack arm default.
-OTHER: GLM Full W4 still decoding at 21:17 -> grade when answer.md lands.
-RULES: `git commit -m ... -- <paths>`; verify STAGED copies (builders pin files to 8e73370); Sonnet research workers need
-  `--allowed-tools "Read,Grep,Glob,Write,Edit,Bash,WebSearch,WebFetch"`; `zagent-task-label`; end turns "Needs you: ...".
+## HANDOFF (22:58 PDT 2026-10-19, machine clock; O-046 self-clear #10 at ~252k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal (goals/t64-codesign.txt, set 22:31): make the SIM trustworthy for X5 + MoE, test each fix on a NEW-geometry plan (prediction
+commit -> verified MEASURED-PHYS -> residual), then regenerate the W1 Pareto. Previous goal (four families) DONE 7ef7e66.
+DIAGNOSIS (log 22:51): X5 = schedule (group-local depth-1 prefetch; ~320 ms exposed) + ~79 ms per-transfer hit-op cache maintenance
+  (mechanism unproven; MoE rate ~3x lower). MoE = experts over-priced (stream-fixture coefficients + cpu_row_element); router exact.
+IN FLIGHT (Sonnet medium; tasks f484d24 / 2b6d2e7):
+  - SIM v2.3 terms zd 20261019-225113-80a0 (wA:pR): event model (group_depth1 / ring), maintenance terms, SOL5-count expert pricing,
+    MoE fence model, layout flag; in-sample table + v3 held-out predictions -> codesign/results/sim-v23-*; receipt
+    2026-10-19_sim_v23_terms_receipt_v1.md.
+  - X5 v3 ROM zd 20261019-225115-14e1 (wA:pS): ctrl / x5g3 (3x2x2, b24 policy) / x5g3_cr (CPU-read-range invalidate only) /
+    x5g3_ring_cr (3-slot ring, cross-group prefetch); build .../heldout_x5_pingpong_v3/build_v3_r1.
+  - MoE v3 ROM zd 20261019-225115-e278 (wA:pT): ctrl / t2_moe8 (shared 512 + top-2 of 8 x 256) / t2_moe8_cr / x3w_moe8 (shared 256 +
+    top-1 x 768); 2 prompts x 6 gen; build .../heldout_moe_v3/build_v3_r1p2g6.
+  - Eval instrument v1 zd 20261019-225436-6065 (wA:pV); teacher-transfer Stage 0 zd 20261019-225436-8889 (wA:pW). Both CPU-only.
+NEXT (fresh session): (1) ONE background wait on 80a0, 14e1, e278 (loop `zd wait --timeout 5400 <id>`). (2) Review each diff
+  (verify STAGED build copies; plan in ROM == plan in SIM: layer/bank bytes, slots, policies, protocol). (3) Run the v2.3 SIM on the
+  exact built plans (update bytes from receipts), commit a freeze note per ROM (2026-10-19_heldout_v3_predictions_v1.md, values +
+  sha of ROM) BEFORE any console run. (4) HIL: 3 sessions per ROM under the SC64 lock with the v3 runners (pattern: hil_chain_b24.sh
+  in the old scratchpad; reset via scripts/sc64_console_reset.py after each), strict verify, score with
+  experiments/t64_quality/score_heldout_sessions_v1.py (--sim from the freeze, --prior = my own numbers if I add them to the freeze).
+  (5) Ledger entry + Q6/W2 row per family; (6) regenerate the W1 Pareto with SIM v2.3 (MoE is ~60 ms cheaper than W1 said; X5 may
+  become viable with ring + cheap maintenance) and commit -> goal done.
+  My priors for the freeze (ANALYTIC, from the diagnosis): x5g3 ~878 (444 + 355 wait + 79); x5g3_cr ~800 if maintenance is all
+  cache ops (~842 if only ~36 ms is); x5g3_ring_cr ~470-490 (PI-bound: 6 x 76.6 = 460 ms PI per token).
+OTHER: T64 Lead heads-up sent 22:5x (eval scoring <1 GPU-h + seed-noise; teacher Stage 2 ~2 GPU-h, Stage 3 ~30 GPU-h; run sheets
+  follow). W4 Flash landed (log 22:4x); Full still decoding on the Mac -> grade all four blind together when it lands. W6 round
+  brief still to write (owner rows 20:3x-21:4x); fold in the v3 results. Plan header corrected (audit rows 4/7/9/10/13).
+RULES: `git commit -m ... -- <paths>`; verify STAGED copies (builders pin to 8e73370); no model loads on the Mac while GLM Full runs;
+  `zagent-task-label`; end turns "Needs you: ...".
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
@@ -327,3 +325,4 @@ Facts for picks (kept):
   t64-jit-runs/w4-flash-wrx3090-e0db083c-r2/answer.md (RECEIPT.json, reasoning.txt; GLM-5.3-Flash int4-g64, WRX 3090 Vulkan, colibri
   e0db083c, 21:34:50-22:42:14, 3382 prompt + 8205 completion tok, decode 2.30 tok/s; r1 batch-4 crashed at 8193 KV, no duplicates).
   W4 Full (Mac) still running. Plan: grade all four blind together when Full lands (not part of the /goal).
+- 22:58 plan header corrections (audit rows 4/7/9/10/13); eval instrument + teacher Stage 0 dispatched; T64 Lead heads-up; handoff #10, self-clear.

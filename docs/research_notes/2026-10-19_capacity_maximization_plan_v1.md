@@ -5,6 +5,17 @@ Restart rule: read the Q tracker first, then the workstream rows whose status is
 
 ## Why now (what we already know, all MEASURED-PHYS unless marked)
 
+> **CORRECTIONS 2026-10-19 22:5x PDT (assumption audit 9c2447e rows 4, 7, 9, 10, 13; the bullets below are the 15:21 text, kept for
+> history; read these first).** (1) L257 "SIM 615 ms" and "+0.32 MiB" are WITHDRAWN: that figure used a factorized head the config
+> lacks; as trained (full tied head) L257 is 653-661 ms and 9.0-9.3 MB RDRAM, so it does not fit (ledger 172-173). Time headroom is
+> still real for L255 (~440 ms). (2) CPU scalar C GEMV is 4.3 / 3.6 MMAC/s INT8 / INT4 (ROM 2 v4, ledger 177), not 9-13; router
+> priced at 4.3 (matches MoE v2.3 router timing within 0.01 ms). (3) SD is measured: random 512 B read p50 0.889 ms, p99.9 1.19 ms;
+> 8-read token 6.93 ms p50 / 7.78 ms max; SD and PI serialize additively (SD tail v2, ledger 177/183). (4) SC64 headroom: "~22 MiB
+> free" is relative to the 1x Engram table (35.65 MB); L255's 1.5x table (53.5 MB) leaves ~-0.8 MB of the 58.7 MB budget, so more
+> SDRAM use needs the table on SD (C1). (5) Simulator validation is per family, not one sentence: held-out MEASURED-PHYS (ledger
+> 22:30): resident ctrl -0..-2.1%, X6 FFN 1344 -2.2%, Engram-on-SD -1.5% PASS; X5 ping-pong +38% FAIL (schedule overlap + per-transfer
+> cache maintenance); MoE -13% FAIL (experts over-charged). SIM v2.3 fixes + new-geometry held-out ROMs in progress (tasks f484d24).
+
 - Time budget: target 1.0-1.5 tok/s = 667-1000 ms/token. Measured decoder: 439.8 ms/token (SOL5 default GEMV, FFN 1024,
   3 layers x 4 loops). L257 (FFN 2048) SIM 615 ms. So 1.1-2.3x of the per-token time budget is unused.
 - RSP: exact INT4 GEMV at ~121 MMAC/s. RSP vector peak is 8 lanes x 62.5 MHz = 500 M 16-bit MAC/s (ANALYTIC), so we run at
