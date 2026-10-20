@@ -89,8 +89,10 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
     queue_gemv(m, q, m->rows);
     rspq_flush();
     uint32_t w0 = TICKS_READ(); rspq_wait();
-    (head ? st.wait_head : st.wait_gemv) += (uint32_t)(TICKS_READ() - w0);
-    st.rsp_waits++; (head ? st.head_cmds : st.gemv_cmds)++;
+    if (head) st.wait_head += (uint32_t)(TICKS_READ() - w0);
+    else st.wait_gemv += (uint32_t)(TICKS_READ() - w0);
+    st.rsp_waits++;
+    if (head) st.head_cmds++; else st.gemv_cmds++;
     cache_inv(raw, m->rows * 4u);
     unpack_dots(raw, m->rows, out);
     return true;
