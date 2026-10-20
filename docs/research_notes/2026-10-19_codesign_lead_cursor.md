@@ -131,3 +131,12 @@ Facts for picks (kept):
   Sol draft committed verbatim b3c97b5 (sha256 00c3b7d8...); Sol pane closed. 17:1x re-prompted ca61 (w2:p2S) to commit and c5b4
   (w2:p2V) to restart its task. GLM-WRX80 Lead retired: Flash request now with "GLM Lead: performance tuning + evals (Mac + WRX80)";
   3090 slot was never booked (Flash stays non-blocking). Have now: Fable + Sol answers. Waiting: GLM Full, Flash, ca61, c5b4.
+- 17:1x ca61 ROM 1a v2 COMPLETED (ROM fcf5111b..., 229,376 B; 4 host tests pass, rerun by me; Ares unverified). Its implementation +
+  receipt v2 landed inside MY cursor commit 2c33e64 (shared-index race: it staged, I committed); content correct, history linear,
+  not rewritten. Rule now: `git commit -- <paths>`. Reviewer predictions registry 7c1a2d7
+  (`2026-10-19_w4_reviewer_predictions_v1.json`, Fable+Sol; add Full/Flash later). SD tail probe task dispatched (zd
+  20261019-171211-b41c, pane w2:p2Z; both reviewers flagged SD tail under PI streaming; my frozen predictions in the task file).
+  ROM 1a HIL run started 17:2x: `scripts/run_probe_rom1a_physical.py --build /Volumes/NVM/Tensor64_work/probe_rom1a_20261019_ca61
+  --output benchmarks/n64/results/physical-sc64/probe-rom1a-v2-20261019 --wait-lock 300 --session-limit 1200` (log hil_run_1.log in
+  the build dir). Tabs labeled "t64-codesign: ..." per z-agent docs/HERDR_LAYOUT.md; close my worker tabs once I have results.
+  WAITING: ROM 1a HIL, c5b4 ROM 2 hang, b41c SD tail, GLM Full (glm-lead 19:30-23:00), Flash (GLM Lead: performance tuning + evals).
