@@ -30,3 +30,12 @@ Bytes: the SIM prices 7,108,992 B/token of core PI; the ROM moves 6,786,048 B (p
 Also scored (not pass/fail): per-boundary PI transfer and wait ticks (cold vs prefetched), effective PI MB/s, RDRAM high-water
 (SIM 6,824,704 B for X5), control vs ROM A control. If the SIM fails as expected, the fix is a schedule-aware core-stream term
 (per-transfer windows from the actual prefetch schedule), validated on a second held-out plan, not refit to this run.
+
+## Addendum 2026-10-19 20:5x PDT (before any v2.1 console run): predictions carry over unchanged to ROM v2.1
+ROM v2.1 `284059df...` (build `/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build21_reps1_20261019`, sources 810e4c6 + SOL5
+8e73370; restaged with the committed builder: 25/25 source hashes match, `main.c` differs only by the builder's `X5_BUILD` id line).
+Timed path unchanged: the new USB `X5P` debugf lines sit outside `t0..t1` (last prefill progress line is 15 passes before the timed
+token). Protocol change only: 1 rep per session (`T64_X5_REPS=1`), 3 sessions, `sc64_console_reset` after each; the three per-case
+values are pooled as the 3 reps. The SIM numbers and my priors in the table above are the frozen predictions for v2.1; no edits.
+Run 1 of v2 (ROM 6e31230b, 3 reps in one session) timed out at 1120 s with no DONE and no crash line (receipt
+`Tensor64-Private/working/heldout_x5_pingpong_v2/captures/20261019_run1/run_receipt.json`); it is not scored.
