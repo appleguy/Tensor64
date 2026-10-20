@@ -14,7 +14,11 @@
 .set at
 .data
 RSPQ_BeginOverlayHeader
+#if NC_DIAG_SMALL_COMMAND
+ RSPQ_DefineCommand NeuralComposerGemv_Run, 8
+#else
  RSPQ_DefineCommand NeuralComposerGemv_Run, 16
+#endif
 RSPQ_EndOverlayHeader
 RSPQ_EmptySavedState
 

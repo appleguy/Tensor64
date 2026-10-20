@@ -154,6 +154,18 @@ class ComposerTests(unittest.TestCase):
         self.assertEqual(a,b)
         score.validate(a)
 
+    def test_phrase_descriptives(self):
+        from experiments.neural_composer.phrase_metrics import describe
+        rows=[(60,64,48,35)]*48+[(62,67,50,0)]*48+[(60,64,48,35)]*96
+        a=describe(rows)
+        self.assertEqual(a["frames"],192)
+        self.assertEqual(len(a["voices"]),4)
+        self.assertEqual(a["voices"][0]["bar_onset_counts"][0],0)
+        self.assertEqual(a["voices"][0]["changed_note_events"],3)
+        self.assertTrue(a["voices"][0]["active_frame_fraction"]==1.0)
+        with self.assertRaises(ValueError):
+            describe(rows[:47])
+
     def test_gru_optional_dependency(self):
         from experiments.neural_composer import model
         try:

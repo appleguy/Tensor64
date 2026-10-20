@@ -133,3 +133,20 @@ The RSP GEMV has a guest ROM and strict `guest_verify.py` SRAM
 verifier. Ares yielded a **partial checkpoint at stage 5** but no
 complete numerical result, so RSP-enabled ROM deployment remains
 blocked. No measured physical audio or timing result exists.
+
+
+## Follow-up: extended 8/16-bar models and RSP dispatch controls
+
+See [RSP/long-form receipt](RSP_LONG_FORM_RECEIPT_20261020.md).
+`long_form_pilot.py` compares fixed 2-second, 8-bar, and 16-bar
+held-out windows using songs eligible for long-form scoring. The 95K
+event GRU is better than count baselines, but 768 training updates were
+worse than 192 across this cohort, so no convergence is claimed.
+`phrase_metrics.py` saves descriptive, non-preference measurements;
+32-second A/B/C WAVs and all soundtrack-derived artifacts remain private.
+
+Ares no-command queue synchronization completed 16 trials (all 128
+reference GEMV outputs mismatched as deliberately expected), while
+three submitted custom overlay variants persisted checkpoint stage 6.
+None supplied a verified numerical GEMV result; physical deployment
+is still blocked.

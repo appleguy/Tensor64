@@ -114,3 +114,23 @@ and exit SIGTERM may fail to persist SRAM.
 Latest Ares status: guest checkpoint stage 5, no complete
 numerical result; see the main event/RSP guest receipt. Do not
 deploy RSP1 ROMs on console until full independent guest proof.
+
+
+## Increment: RSPQ command/fence isolation (2026-10-20)
+
+The guest test can be compiled in separate named build variants using
+`NC_KERNEL_STAGE` (0=real GEMV, 1=return-only),
+`NC_SUBMIT_SKIP_COMMAND` (1=syncpoint only),
+`NC_DIAG_SMALL_COMMAND` (1=single argument, 8-byte command), and
+`NC_DIAG_BOUNDED_WAIT` (1=diagnostic CP0 cap instead of a blocking wait).
+These are **diagnostic only**. All are 0 in ordinary composer ROM builds.
+
+Independent Ares SRAM evidence: skip-command syncpoint completed all 16
+trials with expected 128/128 numerical mismatches (no calculation attempted);
+both return-only 16-byte and 8-byte command variants persisted stage 6,
+after submission but before successful wait; full GEMV also persisted stage
+6. This narrows the issue to custom overlay queue execution/return/fence,
+not mathematical comparison of the GEMV. No guest GEMV numerical pass yet.
+See `../RSP_LONG_FORM_RECEIPT_20261020.md` and private capture directory.
+Never deploy diagnostic or RSP-enabled ROMs to physical console before
+independent full numerical proof.

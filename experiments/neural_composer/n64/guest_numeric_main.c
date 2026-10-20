@@ -63,9 +63,17 @@ int main(void) {
         int32_t golden[NC_RSP_N],actual[NC_RSP_N];
         nc_rsp_i8_pack(x,w,xpacked,wpacked);
         nc_rsp_i8_reference(x,w,golden);
-        if(!nc_rsp_i8_run(xpacked,wpacked,planar)) {
+        if(!nc_rsp_i8_submit(xpacked,wpacked,planar)) {
             mismatches+=1000; break;
         }
+        if(trial==0) checkpoint(6);
+        if(!nc_rsp_i8_wait(planar)) {
+            /* Independently readable diagnostic snapshot, not a pass. */
+            put32(save+48,*(volatile uint32_t*)0xA4040010u); /* SP_STATUS */
+            put32(save+52,*(volatile uint32_t*)0xA4080000u); /* SP_PC */
+            mismatches+=1000; break;
+        }
+        if(trial==0) checkpoint(7);
         nc_rsp_i8_unpack(planar,actual);
         for(unsigned k=0;k<NC_RSP_N;k++)
             if(actual[k]!=golden[k]) {

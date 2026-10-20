@@ -13,6 +13,10 @@ void nc_rsp_i8_reference(const int8_t x[NC_RSP_K],
 void nc_rsp_i8_unpack(const uint16_t planar[2*NC_RSP_N], int32_t out[NC_RSP_N]);
 void nc_rsp_i8_init(void);
 void nc_rsp_i8_close(void);
+bool nc_rsp_i8_submit(const int16_t xp[NC_RSP_K],
+                    const int16_t wp[NC_RSP_WEIGHTS],
+                    uint16_t output[2*NC_RSP_N]);
+bool nc_rsp_i8_wait(uint16_t output[2*NC_RSP_N]);
 bool nc_rsp_i8_run(const int16_t xp[NC_RSP_K],
                     const int16_t wp[NC_RSP_WEIGHTS],
                     uint16_t output[2*NC_RSP_N]);
