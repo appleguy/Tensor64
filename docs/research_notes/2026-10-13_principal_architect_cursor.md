@@ -195,6 +195,12 @@ Pending owner selectors: none. NEXT: (1) Luna compile reply/fix; (2) grade L255s
   file existed; it had finished selection: general 507.0M / simplewiki 39.0M / facts 104.0M fresh-8K tokens, 6,079 general docs compiled). Luna got the message 07:12; it
   already has profile_compile_optimized.py: 200 docs at 120 docs/s (profile_20261020_2, identical token counts to profile 1: 238494/223830/215649) and a
   build_tokenizer_cmp_v1_preperf_20261020.py backup. WAIT for Luna's "measured docs/s + ETA" line; check the REAL loop (not the harness) and that line 1349 is hoisted.
+- 07:1x ON-POLICY DPO (IF lever, filler for the idle 3090; NOT the goal): PRE-REGISTERED in ledger (07:1x block) before any run; task
+  2026-10-20_task_onpolicy_dpo_launcher_v1.md dispatched to Sonnet zd 20261020-071427-04fa (pane wB:pB): miner --degenerate-rejected flag + tests +
+  direct launcher L97n_onpolicy_dpo (GPU 2) + deploy by scp; it STOPS before launch until I confirm the 3090 GO. GO REQUEST NOT YET DELIVERED: wrx80-lead is
+  BLOCKED on an owner selector (Delete DSV4.1 weights), `herdr --machine WRX80 agent prompt wrx80-lead` refuses. Retry the request text (3090 cuda:2 direct
+  run 3-5 h, <=4 thr BelowNormal, yield on request; FYI torch venv + compile <=8 thr) when it is idle; if the owner has not unblocked it by the time the
+  launcher is ready, the prior GO (23:2x 10-19, L256 chain) does not cover this run -> ask via the WRX80 Lead only, do not start unasked.
 - CONSEQUENCE: with the compile the only blocker, both 4090s will idle again after the W5D rows (~1 h) and the 3090 already idles: if Luna's fix is not
   in by ~08:00, take the compile profile over (cProfile at doc index ~10k, not the first 200) and consider running the 12k/16k/08k encodes as separate processes (3 x 2-3 thr).
 
