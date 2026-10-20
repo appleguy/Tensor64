@@ -1,0 +1,60 @@
+{
+  "schema": "tensor64_image_target_nca_v1",
+  "seed": 20261020,
+  "target": "image-space marble contour targets",
+  "source": "synthetic original mathematical patterns; no external artwork",
+  "train_images": 12,
+  "heldout_images": 5,
+  "updates": 340,
+  "unroll_steps": 20,
+  "hidden": 24,
+  "q8_weight_params": 144,
+  "learned_biases": 26,
+  "untrained_mse": 0.0899048000574112,
+  "float_mse": 0.031263262033462524,
+  "q8_mse": 0.03176604583859444,
+  "q8_div_float_mse": 0.0002341299841646105,
+  "spatial_std": 0.23763707280158997,
+  "steps": [
+    {
+      "step": 1,
+      "train_loss": 0.09400992840528488,
+      "heldout_mse": 0.13122856616973877
+    },
+    {
+      "step": 50,
+      "train_loss": 0.046061933040618896,
+      "heldout_mse": 0.03832123801112175
+    },
+    {
+      "step": 100,
+      "train_loss": 0.042074620723724365,
+      "heldout_mse": 0.03756919503211975
+    },
+    {
+      "step": 150,
+      "train_loss": 0.040305763483047485,
+      "heldout_mse": 0.03507115691900253
+    },
+    {
+      "step": 200,
+      "train_loss": 0.03658661991357803,
+      "heldout_mse": 0.034636735916137695
+    },
+    {
+      "step": 250,
+      "train_loss": 0.037959516048431396,
+      "heldout_mse": 0.03283146023750305
+    },
+    {
+      "step": 300,
+      "train_loss": 0.036946386098861694,
+      "heldout_mse": 0.0320441909134388
+    },
+    {
+      "step": 340,
+      "train_loss": 0.034274838864803314,
+      "heldout_mse": 0.031263262033462524
+    }
+  ]
+}
