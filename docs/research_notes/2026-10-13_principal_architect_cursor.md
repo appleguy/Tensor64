@@ -107,6 +107,32 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## HANDOFF 2026-10-19 23:55 PDT (O-046 self-clear at ~210k; READ OWNER ASKS first; Lead on Opus high)
+DONE this session: /goal MET (ledger e694f38 L256 ADOPTED as base; 25b6f2c DPO s50 ADOPTED as IF best on held-out IFP). IFP fixture
+3c8e3d7. Owner asks recorded above: n64brew relaunch, DeepSeek 1017 check, 8K/12K/16K tokenizer cmp, GPU utilization.
+LIVE (WRX80; all detached, Invoke-CimMethod):
+- 3090 (GPU 2, WRX80 Lead GO overnight; stop if it asks): L256 IF transfer launcher 54d9552 (pid 54176), log
+  T:\z-scratch\t64q1\direct\L256_sft_dpo\launcher.log ("finished ok="). Arms L97p_ifc12_c96_e1_on_L256 (SFT) then
+  DPOoff_L97p_lr5e-6_s50; evals lite/ext/ifp x5 + MC600 per arm (evals\direct_<arm>_*). Rule pre-registered in its docstring
+  (vs DPO s50: IFP PS and MC600 chat norm CIs include/exceed 0, EOS >= .98, median <= 80, one point estimate better). Grade:
+  copy /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/ifp/grade.sh pattern (arms: DPOoff_L97n_lr5e-6_s50 vs L97p arms; for lite+ext
+  pooled use the dpo2 grade.sh pattern with --pool-ext; MC600 mc600_paired_v1.py on direct_<arm>_factual_likelihood_v1 items).
+- Queue lanes 0/1: W5 rows end ~00:30 (X5, X6) -> then wave33 L255s2027 (seed replicate, ~4.5 h). W5 table due to t64-codesign:
+  val_rescore_v1 on every W5P arm (incl. both X0 seeds) after the last row.
+- Luna xhigh zd 20261019-222545-821d (pane wB:p5): tokenizer cmp build (task 9b7fb16). The background zd wait was lost in the clear:
+  rerun ONE `zd wait 20261019-222545-821d --timeout 14400` in background. On receipt: review (fresh tok shas, byte-matched stream
+  proof, bpb sanity test vs val_rescore, queue change byte-identical test), commit leftovers, deploy, --append-jobs its JSON,
+  --set-priority T08/T12 ahead of unstarted rows, T16 third. WRX80 CPU: Luna <=8 thr; Data Lead 18 after GLM unload (told).
+- Luna zd 20261019-204715-017f: n64brew relaunch (receipt by herdr; check `zd status`).
+- WRX80 Lead disk move T: -> F:\Tensor64\t64q1 (owner): I sent sizes (~250 GB, runs 223) + plan: copy now, I flip ROOT
+  (queue script + direct launchers) at the first idle chain boundary after a delta robocopy, likely morning 10-20; delete T: only
+  after my OK. TODO: ask Mac Host Lead for an NVM second copy of adopted ckpts (L255, L256, L97n, DPO s50) since F: has no redundancy.
+- t64-codesign will send run sheets: eval instrument v1 (forward-only <1 GPU-h; seed-noise: W5 X0 s1996/s1997 + L255s2027), teacher
+  transfer Stage 2 (~2 GPU-h) then Stage 3 (~30 GPU-h, gated). Pencilled post-W5.
+NEXT: (1) zd wait tokenizer Luna; (2) grade L256 IF transfer -> ledger; (3) W5 val_rescore table -> t64-codesign; (4) pre-register
+on-policy DPO from s50 (dpo_onpolicy_mine_v1.py; check batching, 10K x k=8 may be slow) for a free GPU; (5) DeepSeek check waits.
+Herdr label: `zagent-task-label "<task>"` on each switch. Temp files: /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/ (O-055).
+
 ## LIVE 2026-10-19 20:55 PDT (restart after 20:40 self-clear; /goal set: IFP decision + L256 verdict -> ledger)
 - L256 GRADED + ADOPTED as base (ledger 20:50, e694f38): -0.052 general NLL, MC600 flat, facts/simplewiki slightly worse.
 - IFP fixture committed (3c8e3d7; Luna's preflight blocked its own commit). IFP launcher 4b54563 RUNNING on WRX80 cuda:0
