@@ -159,3 +159,50 @@ Open issues: CPU-side projection, no near-plane clipping (current torus
 stays distant), no external HDMI capture, no isolated RSP/RDP profiler, no
 matched Tiny3D proof, and no long-term independent artist-quality assessment.
 One capture-only RSP queue crash is preserved in the research note.
+
+
+## v2: controlled scenes and independently trained texture families
+
+See the dated [v2 evidence and limitations](../../docs/research_notes/2026-10-20_neural_dream_v2_matrix_and_texture_families.md).
+The CPU-only image trainer accepts `--family marble|coral|caustic`. Each family
+has its own checked-in 144-weight Q8 header and 20-step held-out metrics.
+This project trains against generated 32×32 target images, not copyrighted
+artwork or an external image generation model.
+
+```sh
+cd "/Volumes/NVM/AI Coding Projects/Tensor64/experiments/neural_dream_sculpture"
+export N64_INST="$HOME/.local/share/n64-toolchain"
+export PATH="$N64_INST/bin:$PATH"
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python train_image_nca.py --family coral --steps 340
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python train_image_nca.py --family caustic --steps 340
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python -m unittest -v test_dream.py test_image_nca.py
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python evaluate_families.py
+../../.venv/bin/python build_matrix.py --run
+```
+
+The build matrix produces independently compiled ROMs: 2D-only, 3D-only,
+full composite, neural-off, static palette, two diagnostic fence modes,
+64×64 CI4 coral (2× bilinear upsample from 32×32 neural state), and caustic.
+Each ROM's SHA and flags are recorded in ignored `build-matrix/manifest.json`.
+The 64×64 CI4 tile is 2048 bytes; with TLUT lookup enabled this fits the
+available RDP texture memory, unlike 64×64 CI8 (4096 bytes).
+
+Run the physical harness only **after the current W7 agent releases its
+reserved SC64 console slot**. The one-second shared lock deadline prevents
+collisions but does not itself establish lane ownership. With an allowed,
+completed capture directory:
+
+```sh
+../../.venv/bin/python verify_profile.py "/Volumes/NVM/Tensor64-Private/working/<fresh-capture>"   --sha256 "<matching-ROM-sha256>"
+```
+
+`DREAM,PROFILE` times include CPU model, mesh prep, framebuffer wait and
+command-recording phases; RSP syncpoint and RDP full-fence variants measure
+*blocking critical-path tails*, not isolated engine utilization. USB frame
+rate is not an external VI/HDMI capture. The monitored Mac Pro has no
+identified HDMI capture device as of 2026-10-20.
+
+An optional `train_image_nca.py --stabilize` runs 20/32/48-step training.
+Its caustic experimental result improves 40/80-step fidelity but is worse
+at 160 steps. It remains an **unpromoted, locally ignored checkpoint**,
+rather than silently replacing the accepted 20-step model.
