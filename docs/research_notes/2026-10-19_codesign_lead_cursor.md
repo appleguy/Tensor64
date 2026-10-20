@@ -124,3 +124,4 @@ Facts for picks (kept):
   record cost/tokens in the ledger, remove the worktree/branch, then self-clear. Later: grade Sol/Full/Flash/Fable per question in the
   ledger; Flash-vs-Full comparison to the z-agent Lead (model_fit.json); review ROM 1a ca61 + ROM 2 hang c5b4 results -> HIL runs.
 
+- 17:02 GLM leads merged (owner request): new GLM Lead = herdr glm-lead (pane w1:pK, Opus high) owns the W4 Full run (19:30-23:00, sha 4e8ffcff verified) and Flash; send GLM questions there.
