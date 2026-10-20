@@ -1,0 +1,236 @@
+# RDRAM probes B-P1 + B-P2: build receipt (2026-10-20, Sonnet worker for t64-codesign)
+
+Host-only work: no console, cart, USB, serial or SD access; no `scripts/run_*` or `scripts/sc64_*` executed. No predictions (frozen by t64-codesign).
+
+## Outcome
+
+- B-P1 ROM rebuilt from **unchanged** sources (git clean for `benchmarks/n64/rdram_probe`, `rdram_tuning.[ch]`, `crash_recovery.[ch]`, `sc64aux.[ch]`).
+- B-P2 ROM `benchmarks/n64/rdram_geometry_probe/` built from commit `0ca14cc` (pushed to main with this receipt).
+- Host side done: B-P1 parser, B-P2 verifier, builder, generic runner, host tests (all pass).
+
+## ROMs
+
+| ROM | path | sha256 (zhash) |
+|---|---|---|
+| B-P1 readonly | `/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp1/t64_rdram_readonly.z64` | `dd340e6253ed83817d95afeba3c4bfdd2d8f4c56cfdd5273f1d9300b041169d0` |
+| B-P1 ELF | `.../build_bp1/t64_rdram_readonly.elf` | `2d9545338a58cf9c2201ac390db29aa5c20b2ed20a8ea53f9d6192753c80ec70` |
+| B-P2 geometry | `/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp2/t64_rdram_geometry.z64` | `f5d08de337e3c38022c0cf9fb64df495321942915a828b480ae616f49a7422d0` (540672 bytes) |
+| B-P2 ELF | `.../build_bp2/t64_rdram_geometry.elf` | `5448ba53b4df7fe60b06a07cce98cc8c417b99d744ddb24f7faea68ae22d0f8f` |
+
+B-P2 `build_id=0ca14cce4-30cca9682c09` (git short sha + first 12 hex of sha256 over the 9 source files); toolchain `mips64-elf-gcc (GCC) 16.2.0`; `build_receipt.json` and `case_list.json` sit next to the ROM. Built copies verified: zhash of the staged ROM equals the receipt; `strings` finds the build id in the ROM; `nm` shows `__wrap_debug_assert_func_f` and `t64_crash_recovery_install` linked in both ELFs; `t64_crash_recovery_install();` is the first statement of `main()` in both sources (`rdram_probe/main.c:583`).
+
+## FINDINGS ON THE EXISTING B-P1 CODE (not fixed, per the task: report instead)
+
+Both affect how far the B-P1 inventory can be trusted. Decide before reading its numbers.
+
+1. **Register stride may be wrong.** `t64_rdram_discover_devices()` (`rdram_tuning.c:200-202`) scans 32 selectors at `0xA3F00000 + (selector << 11)` (2 KiB). libdragon `rdram_reg_r()`/`rdram_reg_init()` (`boot/rdram.c:123-140`, MI version != 1) uses `RDRAM_REGS[(chip_id << 8 words) + reg]` = `chip_id << 10` bytes (1 KiB), with chip ids assigned progressively 0,1,2,3. If IPL3 uses the same ids, the 2 KiB scan reads chips 0 and 2 and misses 1 and 3 (or sees aliases): B-P1 would report 2 devices, not the predicted 4. The IPL3 stride is not verified from a primary source here. B-P2's ROM scans chip indices 0..63 at the libdragon 1 KiB stride (a superset of the 2 KiB positions) and prints every hit, so one B-P2 run settles it.
+2. **MI upper mode is held set for the whole discovery window**, for even and odd registers. libdragon sets it only around odd registers (`rdram.c:126-128`); ares returns 0 for odd (address bit 2) registers when it is clear (`mi/bus.hpp`). Whether even registers read correctly with it set on real hardware is unknown. B-P2 follows libdragon exactly (set/clear around odd registers only), so B-P2's `ROWREG,disc` lines (type_raw from even reg 0, id from odd reg 1) can be compared against B-P1's DEVICE lines.
+3. Minor: the parser treats `T64RDRAM,RI_ERROR,phase=...` as a per-phase record (the ROM prints it every run) and fails only when `defined != 0`; the task text said "no RI_ERROR".
+
+## B-P1 parser (`benchmarks/n64/rdram_probe/parse_rdram_log.py`)
+
+USB log -> JSON. RI_REFRESH decoded (clean/dirty delay, enable, optimize, multibank), RI_LATENCY field, every DEVICE line (selector, base, 10 registers raw and byteswapped as libdragon does, DEVICE_TYPE fields: version/type/row/bank/col bits, ninth_bit, low_latency; manufacturer), PATTERN/BASELINE_READ/PI/PI_INIT lines, DONE. Strict failures: no START, no/failed DONE, DONE before START, multiple DONE, ERROR/PI_CRC_FAIL line, RI_ERROR defined!=0, failed PATTERN/PI/PI_INIT/BASELINE, DISCOVERY count != DEVICE lines, records after DONE other than AUX_IDLE. Tests: `python3 -I benchmarks/n64/rdram_probe/test_parse_rdram_log.py` (8 tests, synthetic fixture `fixtures/synthetic_bp1_log.txt`; the fixture is synthetic, not a capture).
+
+## B-P2 design (what the ROM does)
+
+Rules honoured: interrupts disabled only around timed regions; no console/display init (`debug_init_usblog` + `debugf` only; `vi_control` is read into META so you can see VI was idle); RSP halted at start (`sp_status_boot` in META, halt set if not); CP0 Count raw ticks; loop bodies unrolled 8x with volatile accesses (the compiler interleaves ALU ops between the loads but keeps load order; the overhead baselines run the **same noinline kernels** on a D-cache-hot cached buffer); kernel warmed once untimed with full parameters; R=7 reps, raw totals kept in RAM, all printing after all timing; one fixed xorshift32 Fisher-Yates shuffle (seed `0x20261020` in META, order printed as `ORDER` lines, generated by `gen_cases.py` so ROM and host agree).
+
+Physical layout (device d = [2d, 2d+2) MiB; d2, d3 = Expansion Pak): read windows R_d = base+0x080000 (1 MiB), pair/ROW anchor A_d = base+0x100000, uncached-store scratch W_d = base+0x1C0000 (2 KiB used), PI destination PI_d = base+0x000000 (256 KiB aligned, d1..d3). WRITES only into W_d and PI_d. Startup refuses to run if `sbrk(0)` physical >= 0x80000 or the stack frame is below 0x7E0000. Cache-line invalidation only ever touches R_d windows (never the stack/heap at the top of d3).
+
+Deviations from the spec (each deliberate):
+- Pair partner is `A XOR S` (equals `A+S` for every S < 1 MiB because A has zero low 20 bits; for S=1 MiB `A+S` would leave the device, XOR gives `A-1MiB`, same device). Cross-device pairs are literally `A+2M` (d1->d2) and `A+6M` (d0->d3).
+- F (SP DMA) uses raw SP registers (`SP_MEM_ADDR/DRAM_ADDR/RD_LEN`, poll `SP_STATUS & 0xC`), not ROM 2's synchronous `rsp_load_data()`, so no libdragon call overhead is inside the window. Not the same CPU-side code as ROM 2.
+- G: PI reference CRC is taken at boot DOM1 timing (layout independent, like ROM 2 v5) **and** the verifier recomputes the CRC of the payload window from `ADDR,name=pi_src_rom` (asset_base, phys) with the same generator as `gen_pi_payload.py`. The PI destination is zeroed (cached memset + writeback-invalidate) before each rep so a short DMA cannot pass. The warm-up uses a 16-byte PI DMA. Production DOM1 timing LAT/PWD/PGS/RLS = 5/5/15/1 written separately; boot values restored after every rep and checked at the end (`dom1_restored`).
+- D (ROW register): extra `k=none` read of A itself (spec asked for it); `x = base | 1<<k`, k=3..20. Registers 128 (ROW) and 8 (ADDR_SELECT) are even, so no upper mode is needed for them; odd reads (device id) follow libdragon. Device index -> chip index is by ascending decoded DEVICE_ID, assumed to be ascending address; the `ROWREG,disc`/`map` lines print the evidence.
+- `unc_sw_*` also runs on d0 (W_0 = 0x1C0000, above code/heap).
+- Cached-fill windows: 16K/64K from R_d; stride2k covers 1 MiB of R_d at one line per 2 KiB (512 lines).
+- Case names: `unc_seq_w{d}`, `unc_seq_d{d}` (d = doubleword here, then device number), `unc_sw_{d}`, `unc_pair_s{S}_d{d}`, `unc_pair_x_d1d2`, `unc_pair_x_d0d3`, `unc_stride_s{S}_d{d}`, `cached_fill_16k_{d}`, `cached_fill_64k_{d}`, `cached_fill_stride2k_{d}`, `spdma_1k_d{d}`, `spdma_4k_d{d}`, `contend_sp{S}_pi{P}`, controls `contend_sp{S}_pix` and `contend_spx_pi{P}`, overhead `ovh_walk_lw`, `ovh_walk_ld`, `ovh_pair`, `ovh_sw`.
+- Ares functional smoke **not run**: the ROM logs over USB only (no emulog), so Ares would show nothing useful, and its timing/registers are meaningless anyway. The only functional evidence is: it builds warning-free under `-Wall -Werror`, links with the crash-recovery wrap, disassembly shows the expected kernels, and the host verifier/log format are exercised by synthetic tests.
+
+Things to watch on the first run (could not be checked without hardware):
+- N was chosen from expected costs (uncached word read ~0.5 us -> 2048 accesses ~1 ms). Check `seconds_per_rep_median` in the summary against the 0.2-2 ms target. SP DMA at 16 x 1 KiB is probably below 0.2 ms per rep (the spec fixed 16 transfers); tick resolution (21 ns) still resolves it.
+- In G the 512 KiB SP stream likely finishes well before the 256 KiB PI DMA (~17 ms at PWD=5), so overlap is partial; `pi_busy_at_sp_end` and the SP-alone control show how much.
+- Device-to-chip mapping and stride (finding 1 above) are inferred; the ROM fails with `device_count_mismatch` if it does not find 4 devices on an 8 MiB console.
+
+## B-P2 host tools
+
+- `benchmarks/n64/rdram_geometry_probe/verify_capture.py --log LOG --receipt build_receipt.json -o summary.json`: strict (START first; META schema/build id = receipt/count_hz/8 MiB expanded/seed; ORDER = build order; every case once with 7 reps and matching n; DONE crc32 = CRC-32 of every CASE and ROWREG line in log order; DONE passed; PI summary failed=0 and dom1_restored; per-rep PI CRC ok; PI reference CRC = host payload CRC; no ERROR line). Summary per case: median/p10/p90 of ticks per access, ns per access, MB/s, overhead-subtracted median; contention cases report SP ticks/MB/s, PI ticks/MB/s and the busy-at-SP-end fraction. 7 tests incl. corrupted CRC, missing case, wrong build id, wrong PI reference CRC, failed PI rep, ERROR line: `python3 -I benchmarks/n64/rdram_geometry_probe/test_verify_capture.py`. The tests use a synthetic log (not a capture).
+- `scripts/build_rdram_geometry_probe_v1.py` (refuses dirty sources, runs the main-only guard, builds into `build_bp2/`, writes `build_receipt.json`; session estimate 90 s).
+- `scripts/run_rdram_probe_physical.py` (generic; imports `sc64_live`/`sc64_lock`; writes `usb_log.txt` with host UTC timestamps and `run_meta.json` with ROM sha, UTC+PDT start/end, deployer version, host, console identity). **Not run.**
+
+## Session estimate
+
+B-P2: ~15-20 s upload and boot, ~10-20 s of cases (138 cases x 8 passes, plus 9 G cases of about 0.7 s each), USB output ~30 KB: about 60 s in the lock, limit 600 s. B-P1: baseline integrity of 8 patterns on 512 KiB uncached plus PI baseline, estimate 60 s, limit 600 s.
+
+## Exact HIL commands (operator; outputs under captures/<session>)
+
+```
+cd "/Volumes/NVM/AI Coding Projects/Tensor64"
+W=/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1
+# B-P1
+python3 scripts/run_rdram_probe_physical.py --rom $W/build_bp1/t64_rdram_readonly.z64 \
+  --expect-sha dd340e6253ed83817d95afeba3c4bfdd2d8f4c56cfdd5273f1d9300b041169d0 --done-prefix 'T64RDRAM,DONE' \
+  --output $W/captures/20261020-bp1 --wait-lock 300 --session-limit 600
+python3 benchmarks/n64/rdram_probe/parse_rdram_log.py $W/captures/20261020-bp1/usb_log.txt -o $W/captures/20261020-bp1/bp1.json
+# B-P2
+python3 scripts/run_rdram_probe_physical.py --rom $W/build_bp2/t64_rdram_geometry.z64 \
+  --expect-sha f5d08de337e3c38022c0cf9fb64df495321942915a828b480ae616f49a7422d0 --done-prefix 'T64RDGEO,DONE' \
+  --output $W/captures/20261020-bp2 --wait-lock 300 --session-limit 600
+python3 benchmarks/n64/rdram_geometry_probe/verify_capture.py --log $W/captures/20261020-bp2/usb_log.txt \
+  --receipt $W/build_bp2/build_receipt.json -o $W/captures/20261020-bp2/summary.json
+```
+
+Rebuild: `python3 scripts/build_rdram_geometry_probe_v1.py` (needs a clean tree for the 9 source files).
+
+## Test output
+
+```
+benchmarks/n64/rdram_probe/test_parse_rdram_log.py: Ran 8 tests ... OK
+benchmarks/n64/rdram_geometry_probe/test_verify_capture.py: Ran 7 tests ... OK
+make readonly (B-P1) and build_rdram_geometry_probe_v1.py (B-P2): no compiler warnings (build.log: 0)
+```
+
+## B-P2 case list (138 cases, execution order; reps=7; dev = device/second device; a, b = physical addresses: SP/PI sources and destinations, pair partners, walk bases)
+
+For WALK/SW kernels `b` is the stride in bytes, `a` the base (stride cases: device base, start offset 0x80000, wrap at 2 MiB). For CFILL `b` is the line stride and `a` the base. For SPDMA `b` is the transfer length. For CONTEND `a` is the SP source stream start (512 x 1 KiB) and `b` the PI destination (256 KiB). `n` = accesses (lines for CFILL, transfers for SPDMA/CONTEND).
+
+| # | case | grp | kernel | dev | a | b | n |
+|---|---|---|---|---|---|---|---|
+| 0 | cached_fill_64k_3 | E | CFILL | 3/- | 0x00680000 | 0x00000010 | 4096 |
+| 1 | unc_pair_s256_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500100 | 2048 |
+| 2 | unc_pair_s4K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00501000 | 2048 |
+| 3 | unc_stride_s8K_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00002000 | 2048 |
+| 4 | contend_sp2_pi2 | G | CONTEND | 2/2 | 0x00480000 | 0x00400000 | 512 |
+| 5 | unc_pair_s256K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00740000 | 2048 |
+| 6 | unc_pair_s1M_d3 | B | PAIR | 3/- | 0x00700000 | 0x00600000 | 2048 |
+| 7 | unc_pair_s256_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700100 | 2048 |
+| 8 | unc_stride_s4_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00000004 | 2048 |
+| 9 | unc_pair_s2K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100800 | 2048 |
+| 10 | cached_fill_64k_1 | E | CFILL | 1/- | 0x00280000 | 0x00000010 | 4096 |
+| 11 | unc_seq_w1 | A | WALK_LW | 1/- | 0x00280000 | 0x00000004 | 2048 |
+| 12 | unc_pair_s128K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00320000 | 2048 |
+| 13 | unc_pair_s4K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00301000 | 2048 |
+| 14 | unc_stride_s4K_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00001000 | 2048 |
+| 15 | unc_stride_s2K_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00000800 | 2048 |
+| 16 | unc_sw_3 | A | SW | 3/- | 0x007C0000 | 0x00000004 | 2048 |
+| 17 | unc_pair_s64_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700040 | 2048 |
+| 18 | unc_pair_s512_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500200 | 2048 |
+| 19 | unc_pair_s512K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00780000 | 2048 |
+| 20 | unc_pair_s32_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300020 | 2048 |
+| 21 | unc_pair_s2K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700800 | 2048 |
+| 22 | unc_pair_s128_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500080 | 2048 |
+| 23 | unc_pair_s16_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500010 | 2048 |
+| 24 | contend_sp3_pix | G | CONTEND | 3/- | 0x00680000 | 0x00000000 | 512 |
+| 25 | unc_pair_s64_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300040 | 2048 |
+| 26 | contend_sp1_pix | G | CONTEND | 1/- | 0x00280000 | 0x00000000 | 512 |
+| 27 | unc_pair_s128_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100080 | 2048 |
+| 28 | unc_pair_s8_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500008 | 2048 |
+| 29 | unc_seq_w3 | A | WALK_LW | 3/- | 0x00680000 | 0x00000004 | 2048 |
+| 30 | cached_fill_16k_3 | E | CFILL | 3/- | 0x00680000 | 0x00000010 | 1024 |
+| 31 | contend_sp2_pix | G | CONTEND | 2/- | 0x00480000 | 0x00000000 | 512 |
+| 32 | cached_fill_64k_2 | E | CFILL | 2/- | 0x00480000 | 0x00000010 | 4096 |
+| 33 | contend_spx_pi3 | G | CONTEND | -/3 | 0x00000000 | 0x00600000 | 0 |
+| 34 | contend_sp1_pi1 | G | CONTEND | 1/1 | 0x00280000 | 0x00200000 | 512 |
+| 35 | ovh_walk_lw | OVH | OVH_WALK | 0/- | 0x00000000 | 0x00000004 | 2048 |
+| 36 | contend_spx_pi2 | G | CONTEND | -/2 | 0x00000000 | 0x00400000 | 0 |
+| 37 | unc_pair_s32K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00508000 | 2048 |
+| 38 | unc_pair_s128K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00520000 | 2048 |
+| 39 | unc_pair_s16_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300010 | 2048 |
+| 40 | cached_fill_stride2k_2 | E | CFILL | 2/- | 0x00480000 | 0x00000800 | 512 |
+| 41 | unc_pair_s64_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500040 | 2048 |
+| 42 | unc_pair_s512K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00380000 | 2048 |
+| 43 | unc_pair_s128K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00720000 | 2048 |
+| 44 | unc_pair_s1M_d1 | B | PAIR | 1/- | 0x00300000 | 0x00200000 | 2048 |
+| 45 | unc_pair_s8_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700008 | 2048 |
+| 46 | unc_pair_s512_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100200 | 2048 |
+| 47 | unc_pair_s256K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00340000 | 2048 |
+| 48 | spdma_4k_d0 | F | SPDMA | 0/- | 0x00080000 | 0x00001000 | 16 |
+| 49 | contend_sp3_pi3 | G | CONTEND | 3/3 | 0x00680000 | 0x00600000 | 512 |
+| 50 | unc_pair_s8_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100008 | 2048 |
+| 51 | unc_pair_s16_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700010 | 2048 |
+| 52 | unc_pair_s8K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00502000 | 2048 |
+| 53 | contend_sp2_pi1 | G | CONTEND | 2/1 | 0x00480000 | 0x00200000 | 512 |
+| 54 | unc_pair_s64_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100040 | 2048 |
+| 55 | unc_pair_s16K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00704000 | 2048 |
+| 56 | spdma_1k_d1 | F | SPDMA | 1/- | 0x00280000 | 0x00000400 | 16 |
+| 57 | unc_pair_s1K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100400 | 2048 |
+| 58 | unc_seq_d2 | A | WALK_LD | 2/- | 0x00480000 | 0x00000008 | 2048 |
+| 59 | contend_sp1_pi2 | G | CONTEND | 1/2 | 0x00280000 | 0x00400000 | 512 |
+| 60 | contend_spx_pi1 | G | CONTEND | -/1 | 0x00000000 | 0x00200000 | 0 |
+| 61 | cached_fill_stride2k_1 | E | CFILL | 1/- | 0x00280000 | 0x00000800 | 512 |
+| 62 | unc_stride_s64_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00000040 | 2048 |
+| 63 | unc_sw_2 | A | SW | 2/- | 0x005C0000 | 0x00000004 | 2048 |
+| 64 | spdma_1k_d3 | F | SPDMA | 3/- | 0x00680000 | 0x00000400 | 16 |
+| 65 | unc_pair_s2K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500800 | 2048 |
+| 66 | unc_pair_s128_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300080 | 2048 |
+| 67 | unc_seq_d0 | A | WALK_LD | 0/- | 0x00080000 | 0x00000008 | 2048 |
+| 68 | unc_pair_s512_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700200 | 2048 |
+| 69 | spdma_4k_d3 | F | SPDMA | 3/- | 0x00680000 | 0x00001000 | 16 |
+| 70 | unc_stride_s64_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00000040 | 2048 |
+| 71 | unc_sw_1 | A | SW | 1/- | 0x003C0000 | 0x00000004 | 2048 |
+| 72 | spdma_1k_d0 | F | SPDMA | 0/- | 0x00080000 | 0x00000400 | 16 |
+| 73 | unc_seq_d1 | A | WALK_LD | 1/- | 0x00280000 | 0x00000008 | 2048 |
+| 74 | unc_pair_s8K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00102000 | 2048 |
+| 75 | unc_pair_s256_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300100 | 2048 |
+| 76 | unc_pair_s1K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300400 | 2048 |
+| 77 | unc_seq_w0 | A | WALK_LW | 0/- | 0x00080000 | 0x00000004 | 2048 |
+| 78 | unc_stride_s64K_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00010000 | 2048 |
+| 79 | unc_pair_s1K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700400 | 2048 |
+| 80 | unc_sw_0 | A | SW | 0/- | 0x001C0000 | 0x00000004 | 2048 |
+| 81 | unc_pair_s64K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00310000 | 2048 |
+| 82 | unc_pair_s64K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00510000 | 2048 |
+| 83 | unc_pair_s4K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00101000 | 2048 |
+| 84 | unc_pair_s1M_d2 | B | PAIR | 2/- | 0x00500000 | 0x00400000 | 2048 |
+| 85 | unc_stride_s1K_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00000400 | 2048 |
+| 86 | unc_pair_s32K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00108000 | 2048 |
+| 87 | unc_pair_s64K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00110000 | 2048 |
+| 88 | unc_pair_s16K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00104000 | 2048 |
+| 89 | cached_fill_64k_0 | E | CFILL | 0/- | 0x00080000 | 0x00000010 | 4096 |
+| 90 | unc_pair_s512K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00580000 | 2048 |
+| 91 | cached_fill_16k_1 | E | CFILL | 1/- | 0x00280000 | 0x00000010 | 1024 |
+| 92 | unc_pair_s16_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100010 | 2048 |
+| 93 | unc_pair_x_d1d2 | B | PAIR | 1/2 | 0x00300000 | 0x00500000 | 2048 |
+| 94 | unc_pair_s512_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300200 | 2048 |
+| 95 | unc_pair_s1K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500400 | 2048 |
+| 96 | unc_stride_s1K_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00000400 | 2048 |
+| 97 | spdma_4k_d2 | F | SPDMA | 2/- | 0x00480000 | 0x00001000 | 16 |
+| 98 | unc_pair_s32K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00308000 | 2048 |
+| 99 | unc_pair_s128K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00120000 | 2048 |
+| 100 | unc_pair_s32K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00708000 | 2048 |
+| 101 | unc_stride_s64K_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00010000 | 2048 |
+| 102 | unc_seq_w2 | A | WALK_LW | 2/- | 0x00480000 | 0x00000004 | 2048 |
+| 103 | unc_pair_s8K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00302000 | 2048 |
+| 104 | unc_pair_s64K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00710000 | 2048 |
+| 105 | unc_pair_s8_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300008 | 2048 |
+| 106 | unc_pair_s32_d2 | B | PAIR | 2/- | 0x00500000 | 0x00500020 | 2048 |
+| 107 | unc_pair_s16K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00304000 | 2048 |
+| 108 | unc_pair_s512K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00180000 | 2048 |
+| 109 | spdma_4k_d1 | F | SPDMA | 1/- | 0x00280000 | 0x00001000 | 16 |
+| 110 | ovh_walk_ld | OVH | OVH_LD | 0/- | 0x00000000 | 0x00000008 | 2048 |
+| 111 | unc_pair_s32_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700020 | 2048 |
+| 112 | cached_fill_16k_2 | E | CFILL | 2/- | 0x00480000 | 0x00000010 | 1024 |
+| 113 | unc_seq_d3 | A | WALK_LD | 3/- | 0x00680000 | 0x00000008 | 2048 |
+| 114 | unc_stride_s512_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00000200 | 2048 |
+| 115 | cached_fill_stride2k_3 | E | CFILL | 3/- | 0x00680000 | 0x00000800 | 512 |
+| 116 | cached_fill_stride2k_0 | E | CFILL | 0/- | 0x00080000 | 0x00000800 | 512 |
+| 117 | unc_stride_s2K_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00000800 | 2048 |
+| 118 | unc_pair_s8K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00702000 | 2048 |
+| 119 | unc_pair_s256_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100100 | 2048 |
+| 120 | unc_stride_s512_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00000200 | 2048 |
+| 121 | cached_fill_16k_0 | E | CFILL | 0/- | 0x00080000 | 0x00000010 | 1024 |
+| 122 | unc_stride_s4_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00000004 | 2048 |
+| 123 | spdma_1k_d2 | F | SPDMA | 2/- | 0x00480000 | 0x00000400 | 16 |
+| 124 | unc_pair_s32_d0 | B | PAIR | 0/- | 0x00100000 | 0x00100020 | 2048 |
+| 125 | unc_stride_s8K_d1 | C | WALK_LW | 1/- | 0x00200000 | 0x00002000 | 2048 |
+| 126 | unc_pair_s1M_d0 | B | PAIR | 0/- | 0x00100000 | 0x00000000 | 2048 |
+| 127 | unc_pair_s16K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00504000 | 2048 |
+| 128 | unc_pair_s2K_d1 | B | PAIR | 1/- | 0x00300000 | 0x00300800 | 2048 |
+| 129 | unc_stride_s4K_d3 | C | WALK_LW | 3/- | 0x00600000 | 0x00001000 | 2048 |
+| 130 | unc_pair_s4K_d3 | B | PAIR | 3/- | 0x00700000 | 0x00701000 | 2048 |
+| 131 | unc_pair_s128_d3 | B | PAIR | 3/- | 0x00700000 | 0x00700080 | 2048 |
+| 132 | ovh_pair | OVH | OVH_PAIR | 0/- | 0x00000000 | 0x00000000 | 2048 |
+| 133 | ovh_sw | OVH | OVH_SW | 0/- | 0x00000000 | 0x00000004 | 2048 |
+| 134 | unc_pair_x_d0d3 | B | PAIR | 0/3 | 0x00100000 | 0x00700000 | 2048 |
+| 135 | unc_pair_s256K_d0 | B | PAIR | 0/- | 0x00100000 | 0x00140000 | 2048 |
+| 136 | contend_sp3_pi1 | G | CONTEND | 3/1 | 0x00680000 | 0x00200000 | 512 |
+| 137 | unc_pair_s256K_d2 | B | PAIR | 2/- | 0x00500000 | 0x00540000 | 2048 |
