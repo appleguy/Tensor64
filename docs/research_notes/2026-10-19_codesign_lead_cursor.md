@@ -76,6 +76,8 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:1x 10-20 | "Did you remember this one? 3. Do we think we know how to get the best performance out of RDRAM? ..." | 23:5x row; task 8d42086 (B) | ANSWERED (yes, dc38 running); answer the substance when dc38 lands |
 | 00:1x 10-20 | "can you tell if the cache is still warm on the other researchers? If so, and changing to low does not blow the cache, maybe we should just resume all of them while it is still warm." -> facts (eval resume: cache read 52,938 / write 4,119, 1h TTL; others expire 00:16-00:19; saving ~$0.30/run) -> selector "One at a time (Recommended)" | this row | DONE: keep sequential with per-run cost/value check |
 | 00:4x 10-20 (selector) | "Run the 9th-bit (EBUS test mode) probe on the console?" -> "Measure first (Recommended)" (desc: "I run only the two read-only RDRAM probes now (register inventory, then page/bank/device latency). They also measure the uncached-access cost an EBUS read or write pays, which answers 'how slow' to within the bus cost. Decide on EBUS after those numbers. No reset needed from you.") | this row + goal | OPEN: B-P1 + B-P2 only; ask again on EBUS with the numbers |
+| 00:5x 10-20 | "I can reset it around 9:15am if needed, do your best before then." | this row + goal | OPEN: owner reset window ~9:15 AM PDT 10-20; do all read-only RDRAM work before then; EBUS (A-P1) only if offered with the B-P1/B-P2 numbers and the owner picks it, run just before 9:15 |
+| 00:5x 10-20 | "Here is the second Gemini report, see recently added to Drive. The other two are running on both services. Which service is better so far?" | Sonnet helper (Drive fetch -> manual_gemini_<topic>.md; unblinded Gemini vs GPT-6 Sol comparison -> manual_service_comparison_v1.md) | RUNNING; answer owner when it lands; teacher + engram running on both services (owner) |
 
 ## HANDOFF (00:4x PDT 2026-10-20, machine clock; O-046 self-clear #13 at ~230k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (00:4x 10-20, goals/t64-codesign.txt): owner RDRAM Q3 + 9th bit answered with MEASURED-PHYS B-P1/B-P2 numbers
@@ -405,3 +407,9 @@ Facts for picks (kept):
   wA:p1B): B-P1 rebuild + parser, B-P2 ROM (uncached lw/ld/sw per device = EBUS access-cost proxy, ping-pong separations 8 B-1 MiB,
   strides, ROW register 128 + ADDR_SELECT readback per device, cached fills, SP DMA per device, SP-vs-PI device-placement contention),
   generic USB-log runner, strict verifier. One bg wait (wait_any.sh) on 19a8 / a274 / eval resume.done.
+- 00:52 owner selector: EBUS "Measure first". Broad SIM sweep task be71090 -> zd 20261020-005205-7979 (Sonnet medium, wA:p1C).
+  00:5x owner: reset available ~9:15 AM; second Gemini report on Drive; "Which service is better so far?" -> Sonnet helper
+  (Agent, bg) fetches it + unblinded Gemini-vs-Sol comparison. Waiting: 19a8 (RDRAM ROMs), 7979 (sweep), a274 (W5 MoE), eval
+  resume, Drive helper. NEXT on 19a8: review receipt + diffs, freeze B-P2 predictions (commit) -> HIL B-P1 then B-P2 under lock
+  (python3 scripts/run_rdram_probe_physical.py ...), parse/verify, answer note. After 19a8: watchdog ROOT-FIX task (crash_recovery.c
+  timer AUX poll; must not race 19a8's builds).
