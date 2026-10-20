@@ -603,7 +603,7 @@ static uint32_t p4_src;
 static rspq_syncpoint_t p4_sp[P4_R_FLIGHT];
 static unsigned p4_head, p4_tail;
 static uint64_t p4_r_done, p4_cm_passes;
-static volatile uint32_t p4_p_on, p4_p_stop, p4_p_inflight, p4_p_blk;
+static volatile uint32_t p4_p_on, p4_p_stop, p4_p_inflight, p4_p_blk, p4_p_polling;
 static volatile uint64_t p4_p_bytes;
 
 static uint32_t p4_rng = 0x2f6e2b1u;
