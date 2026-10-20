@@ -101,6 +101,25 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 15:2x 10-20 (via Neural Dream peer) | owner: "visualizer still visible after finished tests" | park task 786d326 + VI finding | IN PROGRESS: zd b85b (park ROM, VI off) -> my review + 3-session acceptance; t64-lead told the owner the root cause 15:2x |
 | 15:3x 10-20 | "Where is the copy block for SOL7 after its current turn" | manual_sol_20261020/sol7_next_turn_paste_v1.md (be0b569; the 15:3x block was chat-only and lost at the clear, rebuilt) | ANSWERED in chat 15:3x |
 
+| 16:1x 10-20 | "The Sol session continues complaining the VI benchmark keeps taking the SC64 lock. I want both of you to be able to run and share. Come up with a solution, and let's yield to the Sol thread for a while." | 33b945a (scripts/sc64_reserve.py + protocol doc s2.2 item 4); batch.log PAUSED_BY_OWNER 16:14 | DONE: batch paused 16:14 (r2 mode 1 finished + parked; 4 sessions left: r2 modes 2,3,0 + reset-park check). Root cause: Sol one-shot (--wait-lock 0) >60 s after release vs my batch re-acquiring at exactly 60 s. Fix = reservations (waiting acquirers yield; one-shot not deferred; <=60 min expiry). Owner told + Sol line given in chat; resume timing by selector |
+| 16:1x 10-20 (relayed by t64-lead) | RunPod: "OK, can you run the test now? Payment done" / "Ideally use a real test that will help us move the project forward" / "feel free to coordinate with co-design lead. Make sure useful training data is available, etc." | herdr reply to t64-lead 16:2x | ANSWERED to t64-lead: capacity ladder 650M (X0 x2, C2 MoE 32x512 static+compile, C1 Engram 12x, C4 FFN 1344, C3 ping-pong 2x2), ~$7-10 on 4090; rule = beat X0 by > 2x seed spread on public val bpb; public FineWeb-Edu 650M tokens, frozen 8K tokenizer, fixed public val; run the authorized 100-step probe first. t64-lead writes the owner selector; no spend before approval |
+
+## HANDOFF #33 (16:2x PDT 2026-10-20, self-clear at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal PAUSED by me 16:2x (waits on the owner's yield to Sol); do NOT re-set it at restart until the resume selector says go.
+PARK: ACCEPTED on the console: 5/5 v2 sessions 'parked console on 019da4e5' (ftdi fix b269721), next uploads fine; t64-lead told
+16:2x (it owes the owner the corrected 'screen goes dark'); owner told 16:2x. Still to show: sc64_console_reset parks (one quick
+locked run when the console is free; `python3 scripts/sc64_console_reset.py`, grep 'parked console on 019da4e5').
+VI v2 INTERIM (MEASURED-PHYS, strict accepted_bit_exact all 5; per-session ms/token from SESSION_END lines in
+Tensor64-Private/working/vi_mode_ab_v2/batch.log): r1 m1 438.522, m2 439.946, m3 442.879, m0 438.517; r2 m1 438.514.
+=> m2-m1 +1.42 (V3 HIT), m3-m1 +4.36 (V4 HIT), ratio 3.06 (V6 HIT), V5 r1 HIT, V2 m1 spread 0.002% HIT, V8 HIT, V8b MISS
+(438.5 > 436), V10 ctrl==0 branch HIT (m0 = m1, inherited ctrl 0). V7 (per-stage) + V9 (mode 3 after ctrl) not yet scored.
+REMAINING: r2 modes 2,3,0 (each ~4.5 min) + reset-park check; resume ONLY per the owner's selector (default: wait for the owner's
+go). When resuming: one session at a time with `--wait-lock 3600` (sessions defer to Sol's reservation automatically), >= 60 s gap
+plus check `python3 scripts/sc64_reserve.py status` before each; write a new batch script for just those 3 runs into run_r2_mode_{2,3,0}.
+Then: `python3 scripts/analyze_vi_mode_ab.py --root /Volumes/NVM/Tensor64-Private/working/vi_mode_ab_v2`, score V1-V10+V8b, results
+note s2, ledger row with sha, commit, tell owner the result (interim already told: 320x240 ~+1.4 ms/token, 640x480x32 ~+4.4).
+Sol SOL7: owner relays the reserve line to Sol (given in chat 16:2x). Sol discovery rule unchanged.
+
 ## HANDOFF #32 (15:5x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, KEPT 15:4x unchanged, herdr-goal re-set scheduled): park teardown accepted + VI A/B measured.
 B1 FIXED b269721: root cause = park upload used serial:// (180 KB upload 18.93 s > 8 s bound, measured by hand in one locked
@@ -993,3 +1012,5 @@ Facts for picks (kept):
   no clock metric); herdr-goal self scheduled. Owner asks last 60 min: 15:28 SOL7 copy block row present, ANSWERED (be0b569).
   Sol discovery: latest be0b569/eaa1744, nothing new. B1 root-caused + fixed b269721; B2 fixed + v2 built; re-freeze 077cac3; v2
   batch launched 15:49 (pid 23847).
+- 15:49-16:14 VI v2 batch: 5 sessions all bit-exact + parked (interim in HANDOFF #33). 16:1x owner: yield to Sol + fix sharing -> batch
+  paused 16:14; reservation mechanism 33b945a (tests 15/15). RunPod reply to t64-lead. Self-clear #33 at ~205k.
