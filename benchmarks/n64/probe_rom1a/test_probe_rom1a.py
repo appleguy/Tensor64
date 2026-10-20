@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -18,6 +20,12 @@ SPEC = importlib.util.spec_from_file_location(
 verify_probe_rom1a = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
 SPEC.loader.exec_module(verify_probe_rom1a)
+DMEM_SPEC = importlib.util.spec_from_file_location(
+    "check_dmem_bounds", HERE / "check_dmem_bounds.py"
+)
+check_dmem_bounds = importlib.util.module_from_spec(DMEM_SPEC)
+assert DMEM_SPEC and DMEM_SPEC.loader
+DMEM_SPEC.loader.exec_module(check_dmem_bounds)
 MANIFEST = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
 
 
@@ -86,6 +94,46 @@ class ProbeRom1aVerifierTests(unittest.TestCase):
                 "-o", str(executable),
             ], check=True)
             subprocess.run([str(executable)], check=True)
+
+    def test_frozen_case_table_matches_rom_case_ids(self):
+        source = (HERE / "main.c").read_text(encoding="utf-8")
+        manifest_ids = {entry["case_id"] for entry in MANIFEST["predictions"]}
+        source_ids = set(re.findall(
+            r'"((?:control_grouped|row_scale|int2_signed|batchk[248])_(?:32x64|512x512))"',
+            source,
+        ))
+        self.assertIn("case_t cases[12]", source)
+        self.assertEqual(source_ids, manifest_ids)
+
+    def test_built_rsp_elf_dmem_ranges(self):
+        probe_elf = os.environ.get("T64_PROBE_ROM1A_RSP_ELF")
+        scaled_elf = os.environ.get("T64_PROBE_ROM1A_SCALED_RSP_ELF")
+        nm = os.environ.get("T64_MIPS_NM")
+        if not probe_elf or not scaled_elf or not nm:
+            self.skipTest(
+                "set T64_PROBE_ROM1A_RSP_ELF, T64_PROBE_ROM1A_SCALED_RSP_ELF, "
+                "and T64_MIPS_NM to audit the freshly built RSP ELFs"
+            )
+        result = check_dmem_bounds.audit(
+            Path(probe_elf), Path(scaled_elf), HERE / "manifest.json", nm
+        )
+        self.assertEqual(result["probe"]["case_count"], 12)
+        self.assertEqual(result["probe"]["max_dma_bytes"], {
+            "activation": 1024, "packed_weights": 256, "output": 264,
+        })
+        self.assertEqual(result["scaled_control"]["control_case_count"], 2)
+
+    def test_built_rsp_elf_dmem_audit_rejects_buffer_overlap(self):
+        probe_elf = os.environ.get("T64_PROBE_ROM1A_RSP_ELF")
+        nm = os.environ.get("T64_MIPS_NM")
+        if not probe_elf or not nm:
+            self.skipTest("set T64_PROBE_ROM1A_RSP_ELF and T64_MIPS_NM for ELF mutation check")
+        symbols = check_dmem_bounds.read_nm_symbols(Path(probe_elf), nm)
+        symbols["P_PACK_BUF"] = symbols["P_ACT_BUF"] + 0x3F8
+        with self.assertRaisesRegex(check_dmem_bounds.AuditError, "P_PACK_BUF"):
+            check_dmem_bounds.check_probe_symbols(
+                symbols, check_dmem_bounds.frozen_cases(HERE / "manifest.json")
+            )
 
     def test_complete_capture(self):
         result = verify_probe_rom1a.verify_capture(capture(), MANIFEST)

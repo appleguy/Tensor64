@@ -13,11 +13,11 @@
  * promoted kernel.
  */
 
-#define P_ACT   (%lo(P_STATE) + 0x000)
-#define P_PACK  (%lo(P_STATE) + 0x400)
-#define P_DENSE (%lo(P_STATE) + 0x500)
-#define P_OUT   (%lo(P_STATE) + 0x900)
-#define P_CANARY (%lo(P_STATE) + 0xA10)
+#define P_ACT   (%lo(P_ACT_BUF))
+#define P_PACK  (%lo(P_PACK_BUF))
+#define P_DENSE (%lo(P_DENSE_BUF))
+#define P_OUT   (%lo(P_OUT_BUF))
+#define P_CANARY (%lo(P_CANARY_BUF))
 #define P_CONST (%lo(P_CONST_DATA))
 
 .set noreorder
@@ -32,7 +32,14 @@ RSPQ_EndOverlayHeader
 
 RSPQ_BeginSavedState
     .align 4
-P_STATE: .ds.b 0xA20
+    .globl P_STATE, P_ACT_BUF, P_PACK_BUF, P_DENSE_BUF, P_OUT_BUF
+    .globl P_CANARY_BUF, P_CONST_DATA
+P_STATE:
+P_ACT_BUF:    .ds.b 0x400  /* k<=8 activations: 8 * 64 * sizeof(int16_t) */
+P_PACK_BUF:   .ds.b 0x100  /* max packed tile: 8 * 64 / 2 bytes */
+P_DENSE_BUF:  .ds.b 0x400  /* decoded tile: 64 vectors * 16 bytes */
+P_OUT_BUF:    .ds.b 0x110  /* 8 * 32 result bytes + 8-byte status/padding */
+P_CANARY_BUF: .ds.b 0x010
 RSPQ_EndSavedState
 
 .align 4

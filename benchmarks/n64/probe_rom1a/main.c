@@ -636,7 +636,13 @@ int main(void)
         sample_result_t warm;
         cases[i].sample = 0;
         cases[i].order_index = i;
-        all_ok &= run_one(&cases[i], &warm);
+        debugf("T64BENCH,PROBE_ROM1A,CASE_BEGIN,phase=warmup,case_id=%s,rows=%u,cols=%u,k=%u,order_index=%u\n",
+            cases[i].id, cases[i].data->rows, cases[i].data->cols,
+            cases[i].k, cases[i].order_index);
+        bool warm_ok = run_one(&cases[i], &warm);
+        all_ok &= warm_ok;
+        debugf("T64BENCH,PROBE_ROM1A,CASE_END,phase=warmup,case_id=%s,status=%s\n",
+            cases[i].id, warm_ok ? "passed" : "failed");
     }
 
     for (unsigned sample = 0; sample < SAMPLE_REPETITIONS; ++sample) {
@@ -648,8 +654,13 @@ int main(void)
                 SAMPLE_REPETITIONS * n, index);
             t64_hwtelemetry_heartbeat();
             sample_result_t result;
+            debugf("T64BENCH,PROBE_ROM1A,CASE_BEGIN,phase=sample,case_id=%s,sample=%u,rows=%u,cols=%u,k=%u,order_index=%u\n",
+                cases[index].id, sample, cases[index].data->rows,
+                cases[index].data->cols, cases[index].k, cases[index].order_index);
             bool ok = run_one(&cases[index], &result);
             all_ok &= ok;
+            debugf("T64BENCH,PROBE_ROM1A,CASE_END,phase=sample,case_id=%s,sample=%u,status=%s\n",
+                cases[index].id, sample, ok ? "passed" : "failed");
             log_sample(&cases[index], &result);
             sc64aux_poll();
         }
