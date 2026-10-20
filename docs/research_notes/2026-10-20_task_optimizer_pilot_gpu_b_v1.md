@@ -1,0 +1,22 @@
+# Task: optimizer pilot (lever L18), GPU phase B (2026-10-20, T64 Lead)
+
+From the T64 Lead (`t64-lead`). Owner words (verbatim, 2026-10-20 ~13:0x): "Great, please make sure to continue working on optimizations. This is a significant win to just be calling torch.compile — any other wisdom or research on how to improve performance of our workloads? Make this a persistent, long-running part of your responsibility." Rule and arms: ledger entry "PRE-REGISTRATION, OPTIMIZER PILOT" (PHASE B paragraph) in `docs/research_notes/ULTRA_DECISION_LEDGER.md`; it overrides anything below if they differ. Your Phase A receipt (`2026-10-20_optimizer_pilot_gpu_a_receipt_v1.md`, commit 0b60aa4) is reviewed: loss, fixed-val and SHA fields match your raw files. AdamW* = lr 0.002, NorMuon* = AdamW groups 0.002 with `--muon-lr-mult 2.0`.
+
+## Do
+Run Phase B exactly as pre-registered: train seeds 1997 and 2001, AdamW* and NorMuon*, each QAT off (`--qat-start-frac 1.0`) and QAT on (`--qat-start-frac 0.85`), plus the recipe-lr AdamW (lr 0.001) QAT-on arm per seed (AdamW* is not 1e-3), 10 arms. Arm list and argv: `python3 scripts/optimizer_pilot_dryrun.py B --a1-result <A1.results.json> --a2-result <A2.results.json>` (your launcher already holds both result files). Same scratch trainer, same torch 2.14.1 venv, same `--compile model`, same `run_one.cmd`/gate runner/post-run chain as Phase A (including the policy-exclusion SHA `0e5034d4...86fdac` that the dry-run manifest omitted in A, and the scratch `receipt.json` glue).
+
+Order (so a cap hit still leaves the primary pairs): (1) seed 1997 QAT-on AdamW* then NorMuon*; (2) seed 2001 QAT-on AdamW* then NorMuon*; (3) QAT-off pairs, seed 1997 then 2001; (4) the two recipe-lr QAT-on arms. After each arm run `val_rescore_v1` (val-seed 1996, n=1024, same GPU) as in A. **Do not decide the verdict and do not run seed 2003**: the Lead applies the rule and decides on a third seed.
+
+## Setup (fixed)
+- **GPU 0 only** (`CUDA_DEVICE_ORDER=PCI_BUS_ID`, `CUDA_VISIBLE_DEVICES=0`); it has been idle since your A release at 3:59 PM and the queue is empty. Your gate runner still requires utilisation < 5 % for 2 minutes before every arm. The other 4090 (L2/L19 series, then the MoE paired test) and the 3090 are off limits. CPU <= 8 threads, BelowNormal.
+- Cap: 100 minutes of GPU time from your first Phase B arm start (about 5-6 min per arm, 10 arms). At the cap or when done, write `T:\z-scratch\t64q1\pilot_b_done_t64lead.txt` (any content).
+- If an arm crashes, keep the log, report it, and continue with the remaining arms unless the crash is stack-wide.
+
+## Report (table, MEASURED-HOST-GPU, WRX80 RTX 4090, torch 2.14.1)
+Same columns as Phase A per arm (final train loss, fixed-val NLL general/simplewiki/facts, in-run val at 100/200/300, peak GB, first-step seconds, non-finite count, grad-norm min/median/max). **Change for speed: report the MARGINAL rate, not the median of the logged cumulative `tok_s`.** The logged `tok_s` is tokens_seen divided by elapsed since start (it includes compile), so a slow first step depresses it; in Phase A this made the 5e-4 arm read 222,973 instead of 296,513 and the NorMuon*/AdamW* ratio read 0.956 instead of 0.969. Compute elapsed_k = tokens_seen_k / tok_s_k, interval rate = delta tokens / delta elapsed, median over steps 100-350, and give both numbers per arm plus the NorMuon*/AdamW* ratio per seed and QAT setting. Also give, per seed and QAT setting, the fixed-val general NLL difference NorMuon* minus AdamW* in nats/token, and for the two AdamW* QAT-on arms the absolute difference between seeds 1997 and 2001 (f_obs). Those are arithmetic for the table; the verdict stays with the Lead. Anything unexpected (NaN, per-step recompiles, QAT-transition recompile or spike, optimizer step share) goes in plain words at the top.
+
+## Never
+No spend, cloud, signup, system-wide change or admin step. No edit of the Mac repo's trainer. No seed 2003, no verdict, no claim about N64 quality. No change to the arm list, steps, seeds or grouping.
+
+## Receipt
+`docs/research_notes/2026-10-20_optimizer_pilot_gpu_b_receipt_v1.md` with the table, commands, raw file paths and a SHA list of the per-arm `final.pt`. Commit only your own files with explicit paths (`git commit -m "..." -- <paths>`), push to main, then `herdr --session claude agent prompt t64-lead "[peer <you> via herdr; not the owner] Optimizer pilot B receipt <path>, commit <hash>"` (authorized by the Lead for this task). No reply is needed.
