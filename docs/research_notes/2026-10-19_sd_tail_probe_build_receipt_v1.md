@@ -53,3 +53,32 @@ python3 scripts/run_sd_tail_probe_physical.py --timeout 420 --wait-lock 300 --re
 ```
 
 The runner was not invoked. Its HIL run must be performed by the console operator under the SC64 sharing protocol.
+
+## Version 2 — restore the measured `cart_card_rd_dram()` path
+
+**Date:** 2026-10-19
+**Evidence class:** Native ROM build and host-side checks only; no physical console, cart, USB, or serial access occurred in this task.
+
+The v2 timing cases call `cart_card_rd_dram(g_sd_read_buffer, lba, 1u)` into a static 16-byte-aligned RDRAM buffer. The read timer still brackets each call with CP0 Count samples; histograms, top-32 samples, LBA provenance, and errors are unchanged. The SC64 SD engram retrieval check now runs once before the cases as a non-fatal diagnostic. It logs its failed step and return code, or on a data mismatch the first differing offset and an eight-byte expected/actual hex window, then deinitializes only after successful initialization and continues.
+
+The `TOKEN_8RND_PLUS_PI` cases retain their existing 100 tokens per variant, 7,100,000 bytes per token, 64 KiB chunking, and before/mid-stream scheduling. Their PI source window is the cartridge bus range **`[0x13E00000, 0x13F00000)`**, corresponding to SDRAM offsets **`[0x03E00000, 0x03F00000)`**. The 1 MiB window starts well beyond the 212,992-byte ROM image, ends before the `0x13F00000` SD staging buffer, and is below the reported `cart_size` of 66,977,792 bytes (`0x03FE0000`), leaving the upper save-reserved SDRAM untouched. The ROM also checks the source end against runtime `cart_size` before starting the cases.
+
+### v2 build artifact
+
+```sh
+make -C benchmarks/n64/sd_tail_probe N64_INST=/Users/tech/.local/share/n64-toolchain ROM_BUILD_ID=20261019-sd-tail-v2
+```
+
+- ROM: `benchmarks/n64/sd_tail_probe/sd_tail_probe.z64`
+- Size: 212,992 bytes
+- SHA-256: `c752ce60fbea4586b4b10d29dd7eef641ab3d6ebd20e5305670cdb6b1a6acbd7`
+- Native build: passed; ELF text 123,896 B, data 25,836 B, BSS 1,060,708 B.
+- Host stats and parser tests: passed (`make -C benchmarks/n64/sd_tail_probe N64_INST=/Users/tech/.local/share/n64-toolchain host-test`; seven parser tests passed).
+
+### v2 HIL handoff
+
+```sh
+python3 scripts/run_sd_tail_probe_physical.py --timeout 420 --wait-lock 300 --repeats 1
+```
+
+The runner was not invoked; this remains a console-operator HIL step under the SC64 sharing protocol. The v2 parser accepts either result from the engram diagnostic and records the diagnostic line in its capture report, while requiring `sd_path=cart_card_rd_dram` and a validated PI source range.

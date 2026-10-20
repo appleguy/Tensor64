@@ -1,9 +1,10 @@
 /*
  * Read-only SummerCart64 MicroSD tail probe.
  *
- * SD measurements use sc64_sd_engram_prefetch() into the isolated SC64 SDRAM
- * staging arena. Geometry/re-read checks use libcart reads. No SD write,
- * format, or erase command is issued. PI reads are cart SDRAM to RDRAM.
+ * SD measurements use libcart cart_card_rd_dram() into a static RDRAM buffer.
+ * The SC64 SD engram path is exercised once as a non-fatal diagnostic only.
+ * No SD write, format, or erase command is issued. PI reads are cart SDRAM to
+ * RDRAM from a range outside the ROM image, SD staging area, and save reserve.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -31,7 +32,8 @@
 #define PI_BYTES_PER_TOKEN 7100000u /* 7.1 MB, decimal */
 #define PI_CHUNK_BYTES 65536u
 #define PI_NUM_CHUNKS ((PI_BYTES_PER_TOKEN + PI_CHUNK_BYTES - 1u) / PI_CHUNK_BYTES)
-#define PI_SOURCE_BASE 0x10000000u
+#define PI_SOURCE_OFFSET 0x03E00000u
+#define PI_SOURCE_BASE (0x10000000u + PI_SOURCE_OFFSET)
 #define PI_SOURCE_WINDOW 0x00100000u
 #define SD_BATCH_READS 8u
 #define HIST_SHIFT_SD 6u
@@ -42,7 +44,7 @@
 #endif
 
 #ifndef T64_ROM_BUILD_ID
-#define T64_ROM_BUILD_ID "sd-tail-v1"
+#define T64_ROM_BUILD_ID "sd-tail-v2"
 #endif
 
 #define PI_REG_STATUS   (*(volatile uint32_t *)0xA4600010u)
@@ -53,6 +55,8 @@
 
 static uint32_t prng_state = 0x5436F001u;
 static t64_sd_tail_stats_t g_stats[4];
+static uint8_t g_sd_read_buffer[SC64_SD_SECTOR_SIZE]
+    __attribute__((aligned(16)));
 
 static uint32_t prng_next(void)
 {
@@ -81,16 +85,74 @@ static void log_error(const char *case_name, uint32_t sample_index,
            case_name, sample_index, read_index, lba, code, start, end);
 }
 
+static void log_engram_diagnostic_failure(const char *step, int rc)
+{
+    debugf("DIAG,sd_engram_retrieval_check,step=%s,rc=%d\n", step, rc);
+    debugf("STATUS,sd_engram_retrieval_check,failed,step=%s,rc=%d\n",
+           step, rc);
+}
+
+static void run_engram_retrieval_diagnostic(const uint8_t *expected,
+                                             uint8_t *actual)
+{
+    int rc = sc64_sd_engram_prefetch(SD_LBA_MIN,
+                                     SC64_SD_ENGRAM_SDRAM_STAGING);
+    if (rc != 0) {
+        log_engram_diagnostic_failure("prefetch", rc);
+        return;
+    }
+
+    rc = sc64_sd_engram_wait_ready(SD_READ_TIMEOUT_TICKS);
+    if (rc != 0) {
+        log_engram_diagnostic_failure("wait_ready", rc);
+        return;
+    }
+
+    rc = sc64_sd_engram_dma_to_rdram(
+        actual, SC64_SD_ENGRAM_SDRAM_STAGING, SC64_SD_SECTOR_SIZE);
+    if (rc != 0) {
+        log_engram_diagnostic_failure("dma_to_rdram", rc);
+        return;
+    }
+
+    uint32_t offset = 0;
+    while (offset < SC64_SD_SECTOR_SIZE && expected[offset] == actual[offset])
+        ++offset;
+    if (offset != SC64_SD_SECTOR_SIZE) {
+        uint32_t window = offset > SC64_SD_SECTOR_SIZE - 8u
+            ? SC64_SD_SECTOR_SIZE - 8u : offset;
+        char expected_hex[17];
+        char actual_hex[17];
+        for (uint32_t i = 0; i < 8u; ++i) {
+            (void)snprintf(expected_hex + i * 2u, 3u, "%02X",
+                           expected[window + i]);
+            (void)snprintf(actual_hex + i * 2u, 3u, "%02X",
+                           actual[window + i]);
+        }
+        expected_hex[16] = '\0';
+        actual_hex[16] = '\0';
+        debugf("DIAG,sd_engram_retrieval_check,step=memcmp"
+               ",offset=%lu,window_offset=%lu"
+               ",expected_hex=%s,actual_hex=%s\n",
+               (unsigned long)offset, (unsigned long)window,
+               expected_hex, actual_hex);
+        debugf("STATUS,sd_engram_retrieval_check,failed"
+               ",step=memcmp,offset=%lu\n", (unsigned long)offset);
+        return;
+    }
+
+    debugf("DIAG,sd_engram_retrieval_check,step=passed,rc=0\n");
+    debugf("STATUS,sd_engram_retrieval_check,passed\n");
+}
+
 static int sd_read_one(const char *case_name, uint32_t sample_index,
                        uint32_t read_index,
                        uint32_t lba, uint32_t *out_ticks,
                        uint32_t *out_start, uint32_t *out_end)
 {
     uint32_t start = TICKS_READ();
-    /* Exercise the C1 driver path: SD sector to the isolated cart SDRAM arena. */
-    int rc = sc64_sd_engram_prefetch(lba, SC64_SD_ENGRAM_SDRAM_STAGING);
-    if (rc == 0)
-        rc = sc64_sd_engram_wait_ready(SD_READ_TIMEOUT_TICKS);
+    /* Time the established libcart path into aligned RDRAM. */
+    int rc = cart_card_rd_dram(g_sd_read_buffer, lba, 1u);
     uint32_t end = TICKS_READ();
     *out_ticks = end - start;
     *out_start = start;
@@ -293,8 +355,11 @@ static bool run_probe(void)
     debugf("META,schema=1,kind=sd_tail_probe,build_id=%s"
            ",ticks_per_second=%lu,ticks_class=CP0_COUNT"
            ",sd_lba_min=%lu,sd_lba_max=%lu"
-           ",sd_path=sc64_sd_engram_prefetch"
-           ",sd_sdram_target=0x13F00000,sd_read_timeout_ticks=%lu"
+           ",sd_path=cart_card_rd_dram"
+           ",sd_sdram_target=0x13F00000,sd_diag_timeout_ticks=%lu"
+           ",pi_source_base=0x%08lX,pi_source_window=0x%08lX"
+           ",pi_source_offset_start=0x%08lX"
+           ",pi_source_offset_end=0x%08lX"
            ",sd_bytes=512,rnd_reads=%lu"
            ",token_8rnd_tokens=%lu"
            ",pi_tokens_per_variant=%lu"
@@ -304,6 +369,9 @@ static bool run_probe(void)
            T64_ROM_BUILD_ID, (unsigned long)SD_TAIL_TICKS_PER_SEC,
            (unsigned long)SD_LBA_MIN, (unsigned long)SD_LBA_MAX,
            (unsigned long)SD_READ_TIMEOUT_TICKS,
+           (unsigned long)PI_SOURCE_BASE, (unsigned long)PI_SOURCE_WINDOW,
+           (unsigned long)PI_SOURCE_OFFSET,
+           (unsigned long)(PI_SOURCE_OFFSET + PI_SOURCE_WINDOW),
            (unsigned long)RND_READ_COUNT, (unsigned long)TOKEN_8RND_COUNT,
            (unsigned long)PI_TOKEN_COUNT, (unsigned long)PI_BYTES_PER_TOKEN,
            (unsigned long)PI_CHUNK_BYTES, (unsigned long)PI_NUM_CHUNKS);
@@ -328,6 +396,22 @@ static bool run_probe(void)
         return false;
     }
     debugf("STATUS,cart_init,ok,cart_size=%lu\n", cart_size);
+    if (PI_SOURCE_OFFSET + PI_SOURCE_WINDOW > cart_size ||
+        PI_SOURCE_BASE + PI_SOURCE_WINDOW > SC64_SD_ENGRAM_SDRAM_STAGING) {
+        debugf("STATUS,pi_source_range,failed,offset_start=0x%08lX"
+               ",offset_end=0x%08lX,cart_size=%lu\n",
+               (unsigned long)PI_SOURCE_OFFSET,
+               (unsigned long)(PI_SOURCE_OFFSET + PI_SOURCE_WINDOW),
+               (unsigned long)cart_size);
+        return false;
+    }
+    debugf("STATUS,pi_source_range,ok,base=0x%08lX"
+           ",window=0x%08lX,offset_start=0x%08lX"
+           ",offset_end=0x%08lX,cart_size=%lu\n",
+           (unsigned long)PI_SOURCE_BASE, (unsigned long)PI_SOURCE_WINDOW,
+           (unsigned long)PI_SOURCE_OFFSET,
+           (unsigned long)(PI_SOURCE_OFFSET + PI_SOURCE_WINDOW),
+           (unsigned long)cart_size);
     int sd_result = cart_card_init();
     if (sd_result != 0) {
         debugf("STATUS,sd_card_init,failed,code=%d\n", sd_result);
@@ -385,20 +469,12 @@ static bool run_probe(void)
     int engram_result = sc64_sd_engram_init(&sd_config);
     if (engram_result != 0) {
         debugf("STATUS,sd_engram_init,failed,code=%d\n", engram_result);
-        goto fail_buffers;
-    }
-    debugf("STATUS,sd_engram_init,ok,read_only=1\n");
-    if (sc64_sd_engram_prefetch(SD_LBA_MIN,
-                                SC64_SD_ENGRAM_SDRAM_STAGING) != 0 ||
-        sc64_sd_engram_wait_ready(SD_READ_TIMEOUT_TICKS) != 0 ||
-        sc64_sd_engram_dma_to_rdram(
-            verify_b, SC64_SD_ENGRAM_SDRAM_STAGING, 512u) != 0 ||
-        memcmp(verify_a, verify_b, 512u) != 0) {
-        debugf("STATUS,sd_engram_retrieval_check,failed\n");
+        log_engram_diagnostic_failure("init", engram_result);
+    } else {
+        debugf("STATUS,sd_engram_init,ok,read_only=1\n");
+        run_engram_retrieval_diagnostic(verify_a, verify_b);
         sc64_sd_engram_deinit();
-        goto fail_buffers;
     }
-    debugf("STATUS,sd_engram_retrieval_check,passed\n");
 
     uint32_t old_lat = PI_REG_DOM1_LAT;
     uint32_t old_pwd = PI_REG_DOM1_PWD;
@@ -504,7 +580,6 @@ static bool run_probe(void)
 
     restore_sd_timing(old_lat, old_pwd, old_pgs, old_rls);
     debugf("STATUS,sd_tail_probe,%s\n", all_ok ? "passed" : "failed");
-    sc64_sd_engram_deinit();
     free_uncached(verify_a);
     free_uncached(verify_b);
     free_uncached(pi_buffer);

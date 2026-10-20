@@ -65,7 +65,9 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
     histograms: dict[tuple[str, str], dict[int, dict]] = defaultdict(dict)
     top_samples: dict[tuple[str, str], dict[int, dict]] = defaultdict(dict)
     statuses: dict[str, str] = {}
+    status_fields: dict[str, dict[str, str]] = {}
     errors: list[dict] = []
+    retrieval_diagnostic = None
     done = None
     saw_begin = False
 
@@ -83,6 +85,11 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
             if len(parts) < 3:
                 raise ValueError(f"malformed STATUS row: {row}")
             statuses[parts[1]] = parts[2]
+            status_fields[parts[1]] = _fields(parts[3:])
+        elif row.startswith("DIAG,sd_engram_retrieval_check,"):
+            if retrieval_diagnostic is not None:
+                raise ValueError("duplicate SD engram retrieval diagnostic")
+            retrieval_diagnostic = {"line": row, **_fields(parts[2:])}
         elif row == "T64BENCH,SD_TAIL_BEGIN,1":
             if saw_begin:
                 raise ValueError("duplicate SD_TAIL_BEGIN marker")
@@ -160,12 +167,17 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
         raise ValueError("unexpected SD safe range")
     if _int(metadata, "sd_bytes") != 512:
         raise ValueError("probe did not measure 512-byte SD reads")
-    if metadata.get("sd_path") != "sc64_sd_engram_prefetch":
-        raise ValueError("probe did not exercise the SC64 SD engram path")
+    if metadata.get("sd_path") != "cart_card_rd_dram":
+        raise ValueError("probe did not measure the cart_card_rd_dram SD path")
     if _int(metadata, "sd_sdram_target") != 0x13F00000:
         raise ValueError("probe used an unexpected SC64 SDRAM staging address")
-    if _int(metadata, "sd_read_timeout_ticks") != 2 * hz:
-        raise ValueError("probe used an unexpected SD read timeout")
+    if _int(metadata, "sd_diag_timeout_ticks") != 2 * hz:
+        raise ValueError("probe used an unexpected diagnostic SD timeout")
+    if (_int(metadata, "pi_source_base") != 0x13E00000 or
+            _int(metadata, "pi_source_window") != 0x00100000 or
+            _int(metadata, "pi_source_offset_start") != 0x03E00000 or
+            _int(metadata, "pi_source_offset_end") != 0x03F00000):
+        raise ValueError("unexpected PI source SDRAM range")
     if _int(metadata, "pi_bytes_per_token") != 7100000 or _int(metadata, "pi_chunk_bytes") != 65536:
         raise ValueError("unexpected PI stream geometry")
 
@@ -175,12 +187,52 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
         raise ValueError("reported partition does not cover the measured SD range")
     if statuses.get("sd_geometry") != "validated" or statuses.get("sd_repeat_read") != "passed":
         raise ValueError("telemetry missing successful geometry/re-read safety checks")
-    if statuses.get("sd_engram_init") != "ok":
-        raise ValueError("telemetry missing successful SC64 SD engram driver initialization")
-    if statuses.get("sd_engram_retrieval_check") != "passed":
-        raise ValueError("telemetry missing successful SC64 SD retrieval data check")
+    if statuses.get("sd_engram_init") not in {"ok", "failed"}:
+        raise ValueError("telemetry missing SC64 SD engram initialization result")
+    retrieval_status = statuses.get("sd_engram_retrieval_check")
+    if retrieval_status not in {"passed", "failed"}:
+        raise ValueError("telemetry missing SC64 SD retrieval diagnostic result")
+    if retrieval_diagnostic is None:
+        raise ValueError("telemetry missing SC64 SD retrieval diagnostic line")
+    step = retrieval_diagnostic.get("step")
+    if step not in {"init", "prefetch", "wait_ready", "dma_to_rdram", "memcmp", "passed"}:
+        raise ValueError(f"unexpected SC64 SD retrieval diagnostic step: {step!r}")
+    if (step == "passed") != (retrieval_status == "passed"):
+        raise ValueError("SC64 SD retrieval diagnostic disagrees with its status")
+    if (statuses["sd_engram_init"] == "failed") != (step == "init"):
+        raise ValueError("SC64 SD retrieval diagnostic disagrees with init status")
+    if step in {"init", "prefetch", "wait_ready", "dma_to_rdram", "passed"}:
+        _int(retrieval_diagnostic, "rc")
+    elif step == "memcmp":
+        offset = _int(retrieval_diagnostic, "offset")
+        window_offset = _int(retrieval_diagnostic, "window_offset")
+        expected_hex = retrieval_diagnostic.get("expected_hex", "")
+        actual_hex = retrieval_diagnostic.get("actual_hex", "")
+        if (not 0 <= window_offset <= 504 or
+                not window_offset <= offset < window_offset + 8 or
+                len(expected_hex) != 16 or len(actual_hex) != 16 or
+                expected_hex == actual_hex or
+                any(char not in "0123456789abcdefABCDEF"
+                    for char in expected_hex + actual_hex)):
+            raise ValueError("malformed SC64 SD memcmp diagnostic window")
+        expected_bytes = bytes.fromhex(expected_hex)
+        actual_bytes = bytes.fromhex(actual_hex)
+        first_difference = next(
+            (index for index, (left, right) in
+             enumerate(zip(expected_bytes, actual_bytes)) if left != right),
+            None,
+        )
+        if first_difference != offset - window_offset:
+            raise ValueError("memcmp diagnostic does not identify its first differing byte")
     if statuses.get("sd_read_only") != "enabled":
         raise ValueError("telemetry missing read-only guard status")
+    if statuses.get("pi_source_range") != "ok":
+        raise ValueError("telemetry missing safe PI source range status")
+    pi_source_status = status_fields.get("pi_source_range", {})
+    if (_int(pi_source_status, "offset_start") != 0x03E00000 or
+            _int(pi_source_status, "offset_end") != 0x03F00000 or
+            _int(pi_source_status, "cart_size") < 0x03F00000):
+        raise ValueError("runtime PI source range exceeds reported cart SDRAM")
     if statuses.get("sd_tail_probe") not in {"passed", "failed"}:
         raise ValueError("telemetry missing final probe status")
 
@@ -292,4 +344,6 @@ def parse_and_verify_telemetry(telemetry_text: str) -> dict:
         },
         "errors": errors,
         "statuses": statuses,
+        "status_fields": status_fields,
+        "sd_engram_retrieval_diagnostic": retrieval_diagnostic,
     }

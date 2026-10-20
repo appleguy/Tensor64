@@ -37,13 +37,15 @@ def _ticks_to_us(ticks: int) -> int:
 def make_capture() -> str:
     rows = [
         "T64BENCH,SD_TAIL_BEGIN,1",
-        "META,schema=1,kind=sd_tail_probe,build_id=test,ticks_per_second=46875000,ticks_class=CP0_COUNT,sd_lba_min=8192,sd_lba_max=524288,sd_path=sc64_sd_engram_prefetch,sd_sdram_target=0x13F00000,sd_read_timeout_ticks=93750000,sd_bytes=512,rnd_reads=100000,token_8rnd_tokens=12500,pi_tokens_per_variant=100,pi_bytes_per_token=7100000,pi_chunk_bytes=65536,pi_chunks_per_token=109,prng=lcg32_rejection,seed=0x5436F001,read_only=1",
+        "META,schema=1,kind=sd_tail_probe,build_id=test,ticks_per_second=46875000,ticks_class=CP0_COUNT,sd_lba_min=8192,sd_lba_max=524288,sd_path=cart_card_rd_dram,sd_sdram_target=0x13F00000,sd_diag_timeout_ticks=93750000,pi_source_base=0x13E00000,pi_source_window=0x00100000,pi_source_offset_start=0x03E00000,pi_source_offset_end=0x03F00000,sd_bytes=512,rnd_reads=100000,token_8rnd_tokens=12500,pi_tokens_per_variant=100,pi_bytes_per_token=7100000,pi_chunk_bytes=65536,pi_chunks_per_token=109,prng=lcg32_rejection,seed=0x5436F001,read_only=1",
         "T64BENCH,SD_TAIL_GEOMETRY,layout=1,first_lba=2048,last_lba=999999,declared_sectors=997952",
         "STATUS,sd_read_only,enabled",
         "STATUS,sd_geometry,validated",
         "STATUS,sd_repeat_read,passed",
         "STATUS,sd_engram_init,ok,read_only=1",
-        "STATUS,sd_engram_retrieval_check,passed",
+        "STATUS,sd_engram_retrieval_check,failed,step=wait_ready,rc=-2",
+        "DIAG,sd_engram_retrieval_check,step=wait_ready,rc=-2",
+        "STATUS,pi_source_range,ok,base=0x13E00000,window=0x00100000,offset_start=0x03E00000,offset_end=0x03F00000,cart_size=66977792",
         "STATUS,sd_tail_probe,passed",
     ]
     for name, fields in CASE_META.items():
@@ -95,8 +97,42 @@ class SdTailCaptureTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertTrue(report["passed"])
         self.assertEqual(report["metadata"]["read_only"], "1")
+        self.assertEqual(report["metadata"]["sd_path"], "cart_card_rd_dram")
+        self.assertEqual(report["sd_engram_retrieval_diagnostic"]["step"], "wait_ready")
+        self.assertEqual(report["sd_engram_retrieval_diagnostic"]["rc"], "-2")
+        self.assertEqual(report["sd_engram_retrieval_diagnostic"]["line"],
+                         "DIAG,sd_engram_retrieval_check,step=wait_ready,rc=-2")
         self.assertEqual(report["summaries"]["TOKEN_8RND_PLUS_PI"]["pi"]["p50_ticks"], 4096)
         self.assertEqual(len(report["top_samples"]["RND_512B_100K/read"]), 32)
+
+    def test_rejects_old_engram_measurement_path(self):
+        capture = make_capture().replace(
+            "sd_path=cart_card_rd_dram", "sd_path=sc64_sd_engram_prefetch"
+        )
+        with self.assertRaisesRegex(ValueError, "cart_card_rd_dram"):
+            parse_and_verify_telemetry(capture)
+
+    def test_requires_retrieval_diagnostic_line(self):
+        capture = make_capture().replace(
+            "DIAG,sd_engram_retrieval_check,step=wait_ready,rc=-2\n", ""
+        )
+        with self.assertRaisesRegex(ValueError, "diagnostic line"):
+            parse_and_verify_telemetry(capture)
+
+    def test_records_memcmp_offset_and_eight_byte_windows(self):
+        capture = make_capture().replace(
+            "STATUS,sd_engram_retrieval_check,failed,step=wait_ready,rc=-2",
+            "STATUS,sd_engram_retrieval_check,failed,step=memcmp,offset=4",
+        ).replace(
+            "DIAG,sd_engram_retrieval_check,step=wait_ready,rc=-2",
+            "DIAG,sd_engram_retrieval_check,step=memcmp,offset=4,"
+            "window_offset=0,expected_hex=0011223344556677,"
+            "actual_hex=00112233AA556677",
+        )
+        report = parse_and_verify_telemetry(capture)
+        self.assertEqual(report["sd_engram_retrieval_diagnostic"]["offset"], "4")
+        self.assertEqual(report["sd_engram_retrieval_diagnostic"]["expected_hex"],
+                         "0011223344556677")
 
     def test_rejects_histogram_count_loss(self):
         capture = make_capture().replace(
