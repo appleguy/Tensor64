@@ -226,11 +226,11 @@ def find_asset_layout(rom: bytes, assets: dict[str, bytes]) -> dict[str, dict[st
     found: dict[str, dict[str, int]] = {}
     for name, data in assets.items():
         if len(data) < 256:
-            raise ValueError(f"asset is too short for unique-prefix check: {name}")
-        prefix = data[:256]
-        offset = rom.find(prefix)
-        if offset < 0 or rom.find(prefix, offset + 1) >= 0:
-            raise ValueError(f"asset not uniquely located in ROM: {name}")
+            raise ValueError(f"asset is too short for unique full-content check: {name}")
+        # W7's control/P2/P3 blobs share long embedding prefixes. Locate each uncompressed DFS asset by full content.
+        offset = rom.find(data)
+        if offset < 0 or rom.find(data, offset + 1) >= 0:
+            raise ValueError(f"asset not uniquely located in ROM by full content: {name}")
         found[name] = {"rom_offset": offset, "bytes": len(data)}
     return found
 

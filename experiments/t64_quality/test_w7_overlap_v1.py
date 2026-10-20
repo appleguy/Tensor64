@@ -106,3 +106,13 @@ def test_verifier_rejects_truncation_and_unknown_manifest_case() -> None:
     assert any("truncated" in e for e in validate_capture(manifest, good_log_a() + "T64HW,TRUNCATED\n")[1])
     assert any("unexpected case" in e for e in validate_capture(manifest, good_log_a() +
                "T64BENCH,E2E_TOK,case=surprise,rep=0,i=0,id=7,crc=deadbeef\n")[1])
+
+
+def test_builder_locates_full_assets_with_shared_prefixes() -> None:
+    from scripts.build_w7_overlap_v1 import find_asset_layout
+    common = b"W7 shared embedding prefix" * 12
+    a, b = common + b"control tail", common + b"repacked tail"
+    rom = b"rom-header" + a + b"padding" + b
+    layout = find_asset_layout(rom, {"weights.bin": a, "weights_p2.bin": b})
+    assert layout["weights.bin"]["rom_offset"] == len(b"rom-header")
+    assert layout["weights_p2.bin"]["rom_offset"] == len(b"rom-header") + len(a) + len(b"padding")
