@@ -435,3 +435,7 @@ Facts for picks (kept):
   12K/16K as SUPERSETS of the 8K tokenizer (Luna's tok12k/16k are independent builds: fine for the prereg quality verdict, matters
   for teacher-transfer reuse); fixed-bytes comparison already in prereg 431a28e. Citations are ChatGPT-internal markers, no URLs
   (lower verifiability). Gemini teacher pending (owner).
+- 01:07 19a8 COMPLETED 01:06:43: Needs you: nothing. Both ROMs are built and the host tests pass; nothing has run on the console. B-P1 was rebuilt with its sources unchanged, sha256 dd340e62…69d0. B-P2 is new, 138 cases, sha256 f5d08de3…22d0, build_id 0ca14cce4-30cca9682c09. I found two possible defects in the B-P1 code and left them unfixed, as the task said. (1) It scans register selectors at a 2 KiB stride, but libdragon uses 1 KiB, so it may find only 2 of 4 devices. (2) It holds MI upper mode set for every register read, where libdragon sets it only for odd registers; effect on real hardware unknown. B-P2 scans 64 chip indices at the libdragon stride and sets upper mode like libdragon. Deviations are in the receipt: th commits ['0ca14cc', '838e971'] cost 2.0175081 
+  Goal registered in this pane 01:06 (from the 00:4x herdr-goal set) while self-clear #14 relaunch was pending at ~262k context:
+  paused the goal (herdr-goal pause self) so the relaunch can run; FRESH SESSION: re-set the goal from goals/t64-codesign.txt, then
+  HANDOFF NEXT (1) starting at the receipt review.
