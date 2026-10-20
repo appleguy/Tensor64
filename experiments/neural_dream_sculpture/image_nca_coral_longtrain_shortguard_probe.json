@@ -1,0 +1,67 @@
+{
+  "schema": "neural_dream_longtrain_probe_v1",
+  "evidence": "HOST-TRAINING/NUMERICAL",
+  "family": "coral",
+  "iterations": 240,
+  "horizons": [
+    20,
+    20,
+    40,
+    64,
+    96
+  ],
+  "warmstart": "/Volumes/NVM/AI Coding Projects/Tensor64/experiments/neural_dream_sculpture/image_nca_coral_weights.h",
+  "holdout_seed_phases": [
+    0.28999999165534973,
+    1.1299999952316284,
+    2.569999933242798,
+    4.480000019073486,
+    5.659999847412109
+  ],
+  "original_heldout_mse": {
+    "20": 0.01040326151996851,
+    "40": 0.059864629060029984,
+    "80": 0.07080020755529404,
+    "160": 0.1387196034193039
+  },
+  "candidate_heldout_mse": {
+    "20": 0.013362579047679901,
+    "40": 0.04483269155025482,
+    "80": 0.062490809708833694,
+    "160": 0.0836225301027298
+  },
+  "promotion_gate_passed": true,
+  "note": "Warm-started longer-horizon candidate. Rejected/accepted gate checks only image MSE; visual quality and hardware performance remain untested.",
+  "training_trace": [
+    {
+      "step": 40,
+      "horizon": 20,
+      "training_loss": 0.012887023389339447
+    },
+    {
+      "step": 80,
+      "horizon": 20,
+      "training_loss": 0.01645352505147457
+    },
+    {
+      "step": 120,
+      "horizon": 20,
+      "training_loss": 0.012859536334872246
+    },
+    {
+      "step": 160,
+      "horizon": 20,
+      "training_loss": 0.014050613157451153
+    },
+    {
+      "step": 200,
+      "horizon": 20,
+      "training_loss": 0.014113442972302437
+    },
+    {
+      "step": 240,
+      "horizon": 20,
+      "training_loss": 0.012904220260679722
+    }
+  ]
+}

@@ -50,6 +50,80 @@ class ImageNCATests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 checked_matrix(test_path,root)
 
+    def test_longtrain_coral_is_opt_in_and_passes_holdout_gate(self):
+        from build_matrix import plan
+        from validate_fixed_nca import load_header,simulate
+        cfg={r["name"]:r["flags"] for r in plan()}
+        self.assertEqual(cfg["coral_longtrain"]["DREAM_FAMILY"],3)
+        self.assertEqual(cfg["coral_longtrain"]["DREAM_SCENE"],1)
+        self.assertEqual(cfg["full"]["DREAM_FAMILY"],0)
+        j=json.loads((nca.HERE/"image_nca_coral_longtrain_shortguard_probe.json").read_text())
+        self.assertTrue(j["promotion_gate_passed"])
+        self.assertLess(j["candidate_heldout_mse"]["160"],
+                        j["original_heldout_mse"]["160"]*.8)
+        start,target=nca.samples(np.array(j["holdout_seed_phases"],dtype=np.float32),"coral")
+        trained=load_header(nca.HERE/"image_nca_coral_longtrain_shortguard_candidate.h")
+        result=simulate(start,trained,steps=160,integer=True)
+        measured=float(np.mean((result[...,1]-target)**2))
+        self.assertAlmostEqual(measured,j["candidate_heldout_mse"]["160"],places=6)
+
+    def test_mesh_projection_requires_physical_evidence(self):
+        from project_mesh_frontier import project
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for name,ntris,fps,interval,record in [
+                ("full",576,33.81,29781.67,18136.),
+                ("lowmesh",256,46.78,21493.25,8973.25),
+                ("2d_only",0,59.83,16675.5,1556.17)]:
+                record_data=dict(evidence="MEASURED-PHYS: CPU CP0 intervals + HOST-USB FPS",
+                    sample_blocks=3,rom_sha256="a"*64,triangles_per_frame=ntris,
+                    timestamp_frame_fps=fps,interval_us={"frame_us":interval,
+                    "rdpq_record_us":record})
+                (root/f"{name}.verified.json").write_text(json.dumps(record_data))
+            pred=project(root)
+            self.assertLess(pred["predictions"][0]["projected_fps"],
+                            pred["predictions"][1]["projected_fps"])
+            self.assertLessEqual(pred["predictions"][1]["projected_fps"],59.97)
+            (root/"lowmesh.verified.json").unlink()
+            with self.assertRaises(ValueError):project(root)
+
+    def test_mesh192_144_quality_perf_candidates(self):
+        from build_matrix import plan
+        cfg={row["name"]:row["flags"] for row in plan()}
+        for name,expected in [("mesh192",192),("mesh144",144)]:
+            self.assertEqual(2*cfg[name]["DREAM_MESH_U"]*cfg[name]["DREAM_MESH_V"],expected)
+            self.assertEqual(cfg[name]["DREAM_BG_FAST"],0)
+            self.assertEqual(cfg[name]["DREAM_ANCHOR_Q8"],0)
+        self.assertEqual(cfg["mesh144_period6"]["DREAM_NCA_PERIOD"],6)
+        self.assertEqual(cfg["mesh144_period6"]["DREAM_TEX_PERIOD"],6)
+        self.assertEqual(cfg["mesh144_period6"]["DREAM_PALETTE_CYCLE"],1)
+
+    def test_anchor_modes_opt_in_and_model_unchanged(self):
+        from build_matrix import plan
+        p={r["name"]:r["flags"] for r in plan()}
+        baseline=p["2d_only"]
+        anchored=p["anchor_2d"]
+        diff={k:v for k,v in anchored.items() if v!=baseline[k]}
+        self.assertEqual(diff,{"DREAM_ANCHOR_Q8":19})
+        self.assertEqual(p["full"]["DREAM_ANCHOR_Q8"],0)
+        self.assertEqual(p["anchor_lowmesh"]["DREAM_NCA_PERIOD"],3)
+        self.assertEqual(p["anchor_lowmesh"]["DREAM_ANCHOR_Q8"],19)
+
+    def test_host_long_lived_anchor_preserves_image_structure(self):
+        from evaluate_long_horizon import rollout
+        from validate_fixed_nca import load_header
+        phases=np.array([.29,1.13,2.57,4.48,5.66],dtype=np.float32)
+        start,target=nca.samples(phases,"coral")
+        weights=load_header(nca.HERE/"image_nca_coral_weights.h")
+        before,motion0=rollout(start,weights,0.,steps=160,drift=True)
+        after,motion1=rollout(start,weights,19/256,steps=160,drift=True)
+        self.assertLess(np.mean((after[160][...,1]-target)**2),
+                        .55*np.mean((before[160][...,1]-target)**2))
+        self.assertGreater(motion1,.0001)
+        self.assertAlmostEqual(float(np.max(np.abs(after[20]-before[20]))),0.)
+
     def test_fast_bg_rotation_matches_reference(self):
         import math
         from build_matrix import plan
@@ -204,7 +278,7 @@ class ImageNCATests(unittest.TestCase):
                         f"frames={frame},ci=8,nca_us=3000,submit_us=24000,triangle_count=576\n"
                         f"2026-10-20T12:00:{clock:02d}.000-07:00 DREAM,PROFILE,"
                         f"frames={frame},scene=0,family=1,upscale=0,bgtex=1,nca=1,"
-                        "palette=1,fence=0,staged=0,palette_style=0,nca_period=3,tex_period=3,bg_fast=0,model_us=3000,cpu_mesh_us=4000,"
+                        "palette=1,fence=0,staged=0,palette_style=0,nca_period=3,tex_period=3,bg_fast=0,anchor_q8=0,model_us=3000,cpu_mesh_us=4000,"
                         "fb_wait_us=5000,rdpq_record_us=6000,rsp_tail_us=0,"
                         "detach_us=4000,frame_us=24000\n")
             (cap/"usb_log.txt").write_text(event(120,0)+event(240,4))

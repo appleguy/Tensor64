@@ -35,6 +35,14 @@
 #ifndef DREAM_NCA_PERIOD
 #define DREAM_NCA_PERIOD 3
 #endif
+/* Default OFF, Q8 feedback toward an *inference-generated* 20-step snapshot.
+   19/256 approximates the .075 host candidate; no target pixels in ROM. */
+#ifndef DREAM_ANCHOR_Q8
+#define DREAM_ANCHOR_Q8 0
+#endif
+#if DREAM_ANCHOR_Q8 < 0 || DREAM_ANCHOR_Q8 > 255
+#error "Anchor strength must be unsigned Q8 in 0..255"
+#endif
 #ifndef DREAM_TEX_PERIOD
 #define DREAM_TEX_PERIOD 3
 #endif
@@ -70,6 +78,9 @@
 #include "image_nca_coral_weights.h"
 #elif DREAM_FAMILY == 2
 #include "image_nca_caustic_weights.h"
+#elif DREAM_FAMILY == 3
+/* Long-horizon-trained coral candidate: host numerical gate only. */
+#include "image_nca_coral_longtrain_shortguard_candidate.h"
 #else
 #include "image_nca_weights.h"
 #endif
@@ -104,6 +115,10 @@ typedef struct { float x,y,z,u,v; } Vert;
 typedef struct { float px[10]; } Screen;
 static Cell cells[2][W*H];
 static int buffer_id=0;
+#if DREAM_ANCHOR_Q8 > 0
+static Cell anchor_state[W*H];
+static unsigned neural_updates=0;
+#endif
 static Vert mesh[(NU+1)*(NV+1)];
 static Screen verts[(NU+1)*(NV+1)];
 static float ctu[NU+1], stu[NU+1], ctv[NV+1], stv[NV+1];
@@ -224,6 +239,21 @@ static void neural_step(void) {
 #endif
     }
     buffer_id^=1;
+#if DREAM_ANCHOR_Q8 > 0
+    ++neural_updates;
+    if(neural_updates==20) {
+        /* 8KiB checkpoint generated locally by trained integer NCA;
+           first 20 updates render normally with zero anchoring overhead. */
+        memcpy(anchor_state,cells[buffer_id],sizeof(anchor_state));
+    } else if(neural_updates>20) {
+        const float alpha=(float)DREAM_ANCHOR_Q8/256.f;
+        Cell *cur=cells[buffer_id];
+        for(int i=0;i<W*H;i++) {
+            cur[i].a=bounded(cur[i].a*(1.f-alpha)+anchor_state[i].a*alpha);
+            cur[i].b=bounded(cur[i].b*(1.f-alpha)+anchor_state[i].b*alpha);
+        }
+    }
+#endif
 }
 #if !DREAM_ART
 static int lum_index(float u,float v,int x,int y,unsigned f) {
@@ -575,9 +605,9 @@ int main(void) {
                   (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
                   (unsigned long)TICKS_TO_US(tick_draw_acc/samples),
                   DREAM_SCENE==1?0:NU*NV*2);
-            debugf("DREAM,PROFILE,frames=%u,scene=%u,family=%u,upscale=%u,bgtex=%u,nca=%u,palette=%u,fence=%u,staged=%u,palette_style=%u,nca_period=%u,tex_period=%u,bg_fast=%u,model_us=%lu,cpu_mesh_us=%lu,fb_wait_us=%lu,rdpq_record_us=%lu,rsp_tail_us=%lu,detach_us=%lu,frame_us=%lu\n",
+            debugf("DREAM,PROFILE,frames=%u,scene=%u,family=%u,upscale=%u,bgtex=%u,nca=%u,palette=%u,fence=%u,staged=%u,palette_style=%u,nca_period=%u,tex_period=%u,bg_fast=%u,anchor_q8=%u,model_us=%lu,cpu_mesh_us=%lu,fb_wait_us=%lu,rdpq_record_us=%lu,rsp_tail_us=%lu,detach_us=%lu,frame_us=%lu\n",
                    frame+1,DREAM_SCENE,DREAM_FAMILY,DREAM_UPSCALE,DREAM_BG_TEX,DREAM_NCA_ENABLE,DREAM_PALETTE_CYCLE,DREAM_SYNC_FENCE,DREAM_STAGED_FENCE,
-                   DREAM_PALETTE_STYLE,DREAM_NCA_PERIOD,DREAM_TEX_PERIOD,DREAM_BG_FAST,
+                   DREAM_PALETTE_STYLE,DREAM_NCA_PERIOD,DREAM_TEX_PERIOD,DREAM_BG_FAST,DREAM_ANCHOR_Q8,
                    (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
                    (unsigned long)TICKS_TO_US(tick_cpu_mesh_acc/samples),
                    (unsigned long)TICKS_TO_US(tick_fb_wait_acc/samples),

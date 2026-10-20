@@ -140,7 +140,8 @@ def main():
                 "palette_style":row["flags"]["DREAM_PALETTE_STYLE"],
                 "nca_period":row["flags"]["DREAM_NCA_PERIOD"],
                 "tex_period":row["flags"]["DREAM_TEX_PERIOD"],
-                "bg_fast":row["flags"]["DREAM_BG_FAST"]
+                "bg_fast":row["flags"]["DREAM_BG_FAST"],
+                "anchor_q8":row["flags"]["DREAM_ANCHOR_Q8"]
             }
             if report["config"]!=expected:
                 raise RuntimeError(f"guest telemetry contract diverged for {row['name']}: {report['config']} vs {expected}")

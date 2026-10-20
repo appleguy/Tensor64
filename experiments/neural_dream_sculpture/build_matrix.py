@@ -14,7 +14,7 @@ import subprocess
 HERE=Path(__file__).resolve().parent
 N64_INST=Path.home()/".local/share/n64-toolchain"
 COMMON=dict(DREAM_ART=1,DREAM_FIXED=1,DREAM_BG_TEX=1,DREAM_BG_FAST=0,DREAM_FAMILY=0,
-            DREAM_SCENE=0,DREAM_NCA_ENABLE=1,DREAM_NCA_PERIOD=3,
+            DREAM_SCENE=0,DREAM_NCA_ENABLE=1,DREAM_NCA_PERIOD=3,DREAM_ANCHOR_Q8=0,
             DREAM_TEX_PERIOD=3,DREAM_PALETTE_CYCLE=1,
             DREAM_PALETTE_STYLE=0,DREAM_MESH_U=24,DREAM_MESH_V=12,
             DREAM_CI4=0,DREAM_UPSCALE=0,DREAM_SYNC_FENCE=0,
@@ -37,6 +37,12 @@ VARIANTS=[
     ("both_period6",dict(DREAM_NCA_PERIOD=6,DREAM_TEX_PERIOD=6)),
     ("bg_fast",dict(DREAM_BG_FAST=1)),
     ("bg_fast_2d",dict(DREAM_BG_FAST=1,DREAM_SCENE=1)),
+    ("anchor_2d",dict(DREAM_SCENE=1,DREAM_ANCHOR_Q8=19)),
+    ("anchor_lowmesh",dict(DREAM_MESH_U=16,DREAM_MESH_V=8,DREAM_ANCHOR_Q8=19)),
+    ("mesh192",dict(DREAM_MESH_U=12,DREAM_MESH_V=8)),
+    ("mesh144",dict(DREAM_MESH_U=12,DREAM_MESH_V=6)),
+    ("mesh144_period6",dict(DREAM_MESH_U=12,DREAM_MESH_V=6,DREAM_NCA_PERIOD=6,DREAM_TEX_PERIOD=6)),
+    ("coral_longtrain",dict(DREAM_FAMILY=3,DREAM_SCENE=1)),
 ]
 def plan():
     rows=[]
