@@ -11,8 +11,8 @@
 
 typedef struct {
     void *hw;
-    void (*dma_start)(void *hw, uint64_t k);   /* program the PI for load k (PI must be idle) */
-    bool (*dma_busy)(void *hw);                /* PI DMA-busy bit */
+    bool (*dma_start)(void *hw, uint64_t k);   /* false defers issue if either PI busy bit is set */
+    bool (*dma_busy)(void *hw);                /* PI DMA|IO-busy bits */
     void (*dma_done)(void *hw, uint64_t k);    /* post-fence work for load k: cache invalidate, timing */
 } w7_chain_hw;
 
@@ -31,12 +31,13 @@ static inline void w7_chain_init(w7_chain *c, uint32_t total_loads) {
     c->total_loads = total_loads;
     c->isr_issued = c->poll_issued = c->isr_completed = c->poll_completed = c->isr_stale = 0;
 }
-static inline void w7_chain_issue(w7_chain *c, const w7_chain_hw *h) {
+static inline bool w7_chain_issue(w7_chain *c, const w7_chain_hw *h) {
     uint32_t k = c->next_load;
+    if (!h->dma_start(h->hw, k)) return false;
     c->pending_k = k; c->next_load = k + 1;
     c->pending = 1;
     if (++c->in_flight > c->max_in_flight) c->max_in_flight = c->in_flight;
-    h->dma_start(h->hw, k);
+    return true;
 }
 static inline void w7_chain_complete(w7_chain *c, const w7_chain_hw *h) {
     uint32_t k = c->pending_k;
@@ -50,12 +51,12 @@ static inline bool w7_chain_may_issue(const w7_chain *c) {
 static inline bool w7_chain_isr(w7_chain *c, const w7_chain_hw *h) {
     if (!c->pending || h->dma_busy(h->hw)) { c->isr_stale++; return false; }
     w7_chain_complete(c, h); c->isr_completed++;
-    if (w7_chain_may_issue(c)) { w7_chain_issue(c, h); c->isr_issued++; return true; }
+    if (w7_chain_may_issue(c) && w7_chain_issue(c, h)) { c->isr_issued++; return true; }
     return false;
 }
 /* Main-thread poll point (caller masks interrupts around it). */
 static inline void w7_chain_poll(w7_chain *c, const w7_chain_hw *h) {
     if (c->pending && !h->dma_busy(h->hw)) { w7_chain_complete(c, h); c->poll_completed++; }
-    if (w7_chain_may_issue(c)) { w7_chain_issue(c, h); c->poll_issued++; }
+    if (w7_chain_may_issue(c) && w7_chain_issue(c, h)) c->poll_issued++;
 }
 #endif

@@ -183,6 +183,15 @@ def test_aggregate_three_sessions_and_failed_capture_refusal(tmp_path: Path) -> 
         raise AssertionError("aggregate accepted a failed capture")
 
 
+def test_runner_preserves_guest_error_after_sram_capture() -> None:
+    from scripts.run_w7_overlap_v1_physical import apply_guest_errors
+    ok, errors = apply_guest_errors(True, [], ["ERROR,X5_STEP,step=p5_wait_timeout,k=1441"])
+    assert not ok
+    assert errors == ["ERROR,X5_STEP,step=p5_wait_timeout,k=1441"]
+    ok, errors = apply_guest_errors(False, ["missing terminal status"], ["ERROR,X5_STEP,step=x"])
+    assert not ok and len(errors) == 2
+
+
 def test_builder_locates_full_assets_with_shared_prefixes() -> None:
     from scripts.build_w7_overlap_v1 import find_asset_layout
     common = b"W7 shared embedding prefix" * 12

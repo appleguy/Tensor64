@@ -374,6 +374,8 @@ def create_build(out: Path, rom: str, inputs: dict[str, Any], source_hashes: dic
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output-root", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--only", choices=("a", "b"), help="build only one ROM in an existing output root")
+    ap.add_argument("--build-b-name", default="build_b_v1", help="ROM B output directory name")
     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
     ap.add_argument("--reps", type=int, default=1)
@@ -381,8 +383,10 @@ def main() -> None:
     a = ap.parse_args()
     if a.reps != 1:
         raise ValueError("W7's frozen HIL plan requires --reps 1")
-    if a.output_root.expanduser().exists():
+    if a.output_root.expanduser().exists() and not a.only:
         raise ValueError(f"output root already exists; refusing to overwrite: {a.output_root}")
+    if a.only == "b" and (a.output_root.expanduser() / a.build_b_name).exists():
+        raise ValueError(f"ROM B output already exists; refusing to overwrite: {a.output_root / a.build_b_name}")
     own_paths = [OWN, "scripts/build_w7_overlap_v1.py", "scripts/run_w7_overlap_v1_physical.py",
                  "experiments/t64_quality/verify_w7_overlap_v1.py", "experiments/t64_quality/test_w7_overlap_v1.py"]
     dirty = subprocess.check_output(["git", "status", "--porcelain", "--"] + own_paths, cwd=ROOT, text=True).strip()
@@ -395,7 +399,8 @@ def main() -> None:
     inputs = base.generate_inputs(a.seed, a.prompts)
     inputs["weights_p2"] = p2_blob(inputs["sections"]["control"])
     inputs["weights_p3"] = p3_blob(inputs["sections"]["control"])
-    oracle_work = a.output_root.parent / (a.output_root.name + ".input_oracle")
+    oracle_tag = a.build_b_name if a.only == "b" else "input_oracle"
+    oracle_work = a.output_root.parent / (a.output_root.name + "." + oracle_tag + ".input_oracle")
     oracle_work.mkdir(parents=True, exist_ok=False)
     stage = oracle_work / "source"; stage.mkdir()
     source_hashes = staged_source(stage, "8e73370")
@@ -417,18 +422,23 @@ def main() -> None:
     (oracle_work / "weights_p2.bin").write_bytes(inputs["weights_p2"])
     (oracle_work / "weights_p3.bin").write_bytes(inputs["weights_p3"])
     # Build work directories are private; the temporary oracle is kept beside the requested output for reproducibility.
-    a.output_root.mkdir()
-    build_a = create_build(a.output_root / "build_a_v1", "a", inputs, dict(source_hashes), expected_all,
-                           a.prompts, a.reps, a.n64_inst)
-    build_b = create_build(a.output_root / "build_b_v1", "b", inputs, dict(source_hashes), expected_all,
-                           a.prompts, a.reps, a.n64_inst)
-    json_write(a.output_root / "input_manifest.json", {"schema": "tensor64-w7-overlap-inputs-v1", "seed": a.seed,
+    a.output_root.mkdir(parents=True, exist_ok=True)
+    build_a = None
+    if a.only != "b":
+        build_a = create_build(a.output_root / "build_a_v1", "a", inputs, dict(source_hashes), expected_all,
+                               a.prompts, a.reps, a.n64_inst)
+    build_b = None
+    if a.only != "a":
+        build_b = create_build(a.output_root / a.build_b_name, "b", inputs, dict(source_hashes), expected_all,
+                               a.prompts, a.reps, a.n64_inst)
+    input_name = "input_manifest.json" if not a.only else f"input_manifest_{a.only}_{a.build_b_name}.json"
+    json_write(a.output_root / input_name, {"schema": "tensor64-w7-overlap-inputs-v1", "seed": a.seed,
                                                          "expected": expected_all,
                                                          "weights_p2_sha256": sha256(inputs["weights_p2"]),
                                                          "weights_p3_sha256": sha256(inputs["weights_p3"]),
                                                          "prompts_sha256": sha256(inputs["prompts"]),
                                                          "oracle_work": str(oracle_work)})
-    print(json.dumps({"build_a": build_a, "build_b": build_b, "input_manifest": str(a.output_root / "input_manifest.json")},
+    print(json.dumps({"build_a": build_a, "build_b": build_b, "input_manifest": str(a.output_root / input_name)},
                      indent=2, sort_keys=True))
 
 

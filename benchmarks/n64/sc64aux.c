@@ -76,6 +76,7 @@ static uint8_t cic_seed = 0x3Fu;
 static volatile uint32_t aux_irq_count;
 static volatile uint32_t aux_last_message;
 static volatile uint32_t aux_handshake_reads;
+static volatile uint32_t aux_pi_reset_count;
 static uint32_t aux_progress_sequence;
 static uint32_t safe_pi_lat;
 static uint32_t safe_pi_pwd;
@@ -85,6 +86,7 @@ static uint32_t boot_pi_config;
 
 void sc64aux_prepare_recovery_io(void)
 {
+    aux_pi_reset_count++;
     *AUX_PI_STATUS = AUX_PI_RESET | AUX_PI_CLR_INTR;
     *AUX_PI_DOM1_LAT = safe_pi_lat;
     *AUX_PI_DOM1_PWD = safe_pi_pwd;
@@ -294,6 +296,11 @@ uint32_t sc64aux_last_message(void)
 uint32_t sc64aux_handshake_reads(void)
 {
     return aux_handshake_reads;
+}
+
+uint32_t sc64aux_pi_reset_count(void)
+{
+    return aux_pi_reset_count;
 }
 
 void sc64aux_progress(void)

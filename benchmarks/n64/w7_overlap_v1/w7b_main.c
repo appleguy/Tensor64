@@ -43,6 +43,7 @@ typedef struct {
     bool pending, trace_decode_boundaries;
     unsigned in_flight, max_in_flight;
     uint32_t transfer_start;
+    uint32_t pi_reset_at_issue;
     load_info info[RING_SLOTS];
     boundary_rec bnd[PASSES_PER_STEP]; unsigned nbnd;
     const char *case_name;
@@ -59,7 +60,7 @@ static e_state state;
 static unsigned heap_peak, heap_total, rdram_peak, rdram_global_peak, heap_samples;
 static stream_context stream;
 static w7_chain chain;                      /* P5 */
-static volatile uint32_t p5_active, p5_polling;
+static volatile uint32_t p5_active;
 
 /* Keep compute-side cache work separate from the PI fence invalidation totals below. */
 static inline void kernel_cache_wb(const void *p, size_t n) {
@@ -287,26 +288,33 @@ static void ring_poll(void) {
  * Same queue, slot rule (ring_may_issue), cpu_read_ranges maintenance and exactly-one-DMA rule as RING; the next DMA is
  * programmed from the PI-completion interrupt as soon as the previous one finished and its slot is free. The poll points
  * stay as the fallback. Interrupt context never calls libdragon dma functions (they nest disable_interrupts); it writes
- * the PI registers directly, the same three stores dma_read_raw_async performs. Shared state: the w7_chain words (volatile,
- * single-word) and info[]/stats written by whoever finishes or issues. The main-thread poll uses a single-word ownership flag;
- * the PI ISR defers to that poll while it is set. No global interrupt mask is used, so the CART IRQ remains enabled. PI
+ * the PI registers directly, the same three stores dma_read_raw_async performs. Main masks interrupts only around short
+ * ring/chain transitions and one poll attempt. PI
  * completion marks a slot finalized in the ISR, while the main thread performs its cache invalidation before mapping it.
- * sc64aux's CART handler may run at any time (it waits <= 50 ms for PI idle, then resets PI; see the receipt). */
-static void chain_hw_start(void *hw, uint64_t k) {
+ * sc64aux's CART handler may reset PI after its bounded wait; a reset counter prevents that from looking like completion. */
+static bool chain_hw_start(void *hw, uint64_t k) {
     (void)hw;
     const core_image *im = &stream.images[load_group(k)];
     unsigned l = load_layer(k);
     uint32_t bytes = im->layer_bytes[l];
     load_info *li = &stream.info[ring_slot(k)];
     memset(li, 0, sizeof(*li));
-    if (PI_REG_STATUS & PI_STATUS_BUSY) abort(); /* completion/poll owns the idle transition; no interrupt-off spin */
+    if (PI_REG_STATUS & PI_STATUS_BUSY) return false; /* AUX IO or PI DMA raced the idle observation; retry at next poll */
+    stream.pi_reset_at_issue = sc64aux_pi_reset_count();
     stream.transfer_start = TICKS_READ();
     PI_REG_DRAM = w7_phys24(slot_ptr(k));
     PI_REG_CART = im->rom_addr + im->layer_off[l];
     PI_REG_WR_LEN = bytes - 1u;
     stream.pi_bytes += bytes; stream.transfers++;
+    return true;
 }
-static bool chain_hw_busy(void *hw) { (void)hw; return (PI_REG_STATUS & PI_STATUS_DMA_BUSY) != 0; }
+static bool chain_hw_busy(void *hw) {
+    (void)hw;
+    /* The SC64 CART handler can reset PI after its 50 ms wait. Treat that reset as a
+       failed in-flight transfer, never as a successful idle completion. */
+    return (PI_REG_STATUS & PI_STATUS_BUSY) != 0 ||
+           (chain.pending && sc64aux_pi_reset_count() != stream.pi_reset_at_issue);
+}
 static void chain_hw_done(void *hw, uint64_t k) {
     (void)hw;
     load_info *li = &stream.info[ring_slot(k)];
@@ -318,18 +326,31 @@ static void chain_cache_finalize(uint64_t k) {
     uint32_t bytes = stream.images[load_group(k)].layer_bytes[load_layer(k)];
     uint32_t t = TICKS_READ();
     data_cache_hit_invalidate(slot_ptr(k) + stream.cpu_off, bytes - stream.cpu_off);
-    li->post_ticks = TICKS_READ() - t; stream.post_ticks += li->post_ticks;
+    uint32_t post = TICKS_READ() - t;
+    disable_interrupts(); li->post_ticks = post; stream.post_ticks += post; enable_interrupts();
 }
 static const w7_chain_hw chain_hw = {NULL, chain_hw_start, chain_hw_busy, chain_hw_done};
-static void p5_pi_isr(void) { if (p5_active && !p5_polling) w7_chain_isr(&chain, &chain_hw); }
+static void p5_pi_isr(void) { if (p5_active) w7_chain_isr(&chain, &chain_hw); }
 static void chain_poll_guarded(void) {
-    p5_polling = 1;
+    disable_interrupts();
     w7_chain_poll(&chain, &chain_hw);
-    p5_polling = 0;
+    enable_interrupts();
+}
+static void chain_pass_start(unsigned step, unsigned group, unsigned loop, unsigned layer) {
+    disable_interrupts();
+    ring_pass_start(&chain.ring, step, group, loop, layer);
+    w7_chain_poll(&chain, &chain_hw);
+    enable_interrupts();
+}
+static void chain_token_end(void) {
+    disable_interrupts();
+    ring_token_end(&chain.ring);
+    w7_chain_poll(&chain, &chain_hw);
+    enable_interrupts();
 }
 /* Stop issuing and wait (bounded) for the in-flight DMA so the PI is idle before any USB/PI output. */
 static bool chain_quiesce(void) {
-    chain.stopped = 1;
+    disable_interrupts(); chain.stopped = 1; enable_interrupts();
     uint32_t t0 = TICKS_READ();
     while (chain.pending) {
         chain_poll_guarded();
@@ -337,7 +358,27 @@ static bool chain_quiesce(void) {
     }
     return true;
 }
-static void chain_resume(void) { chain.stopped = 0; chain_poll_guarded(); }
+static void chain_resume(void) { disable_interrupts(); chain.stopped = 0; w7_chain_poll(&chain, &chain_hw); enable_interrupts(); }
+
+static void w7_window_begin(void) {
+#ifdef W7_LATCH_IN_WINDOW_ERRORS
+    w7_latched_error_count = 0; w7_latched_error[0] = 0;
+#endif
+    w7_in_window = 1;
+}
+static void w7_window_close_p5(void) {
+    w7_in_window = 0;
+#ifdef W7_LATCH_IN_WINDOW_ERRORS
+    if (w7_latched_error_count) {
+        t64_hwtelemetry_logf("%s", w7_latched_error);
+        t64_hwtelemetry_logf("T64BENCH,P5_ERROR_STATE,next_load=%u,finalized=%u,pending=%u,pending_k=%u,in_flight=%u,isr_issued=%u,poll_issued=%u,isr_completed=%u,poll_completed=%u,isr_stale=%u,finished=%d:%d:%d,pi_status=%08x\n",
+            (unsigned)chain.next_load, (unsigned)chain.finalized, (unsigned)chain.pending, (unsigned)chain.pending_k,
+            (unsigned)chain.in_flight, chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed,
+            chain.isr_stale, (int)chain.ring.finished[0], (int)chain.ring.finished[1], (int)chain.ring.finished[2],
+            (unsigned)PI_REG_STATUS);
+    }
+#endif
+}
 
 static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned layer) {
     stream_context *s = ctx;
@@ -356,7 +397,7 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
     s->prepare_visits++;
     uint64_t k = ring_load_id(s->model_pass_index, group, layer);
     bool irq = s->policy == POL_RING_IRQ;
-    if (irq) { ring_pass_start(&chain.ring, s->model_pass_index, group, pass, layer); chain_poll_guarded(); }
+    if (irq) chain_pass_start(s->model_pass_index, group, pass, layer);
     else { ring_pass_start(&s->ring, s->model_pass_index, group, pass, layer); ring_poll(); }
     bool loaded = false;
     uint32_t map_ticks = 0;
@@ -426,7 +467,7 @@ static bool stream_group(void *ctx, e_model *m, unsigned group) {
 /* After the last layer-pass of a step, before the final norm/head. */
 static bool stream_token_end(void *ctx, e_model *m) {
     stream_context *s = ctx; (void)m;
-    if (s->policy == POL_RING_IRQ) { ring_token_end(&chain.ring); chain_poll_guarded(); }
+    if (s->policy == POL_RING_IRQ) chain_token_end();
     else { ring_token_end(&s->ring); ring_poll(); }
     return true;
 }
@@ -460,7 +501,9 @@ static void free_case_memory(void **resident) {
 static void p5_stop(void) {
     if (!p5_active) return;
     chain_quiesce();
+    disable_interrupts();
     set_PI_interrupt(0); p5_active = false; unregister_PI_handler(p5_pi_isr);
+    enable_interrupts();
 }
 static bool run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_ids, unsigned prompt_len,
                      unsigned expected_id, uint32_t expected_crc) {
@@ -501,7 +544,7 @@ static bool run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_id
     if (irq) {
         register_PI_handler(p5_pi_isr);
         PI_REG_STATUS = 2u;   /* clear a stale PI interrupt before enabling it */
-        p5_active = true; set_PI_interrupt(1);
+        disable_interrupts(); p5_active = true; set_PI_interrupt(1); enable_interrupts();
     }
     e_state_reset(&state); state.clock = clock_read;
     kernel_cache_wb(state.kc, sizeof(state.kc)); kernel_cache_wb(state.vc, sizeof(state.vc));
@@ -527,14 +570,14 @@ static bool run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_id
     unsigned token = ((unsigned)prompt_ids[2*(prompt_len-1)] << 8) | prompt_ids[2*(prompt_len-1)+1];
     memset(state.ticks, 0, sizeof(state.ticks));
     /* ---- timed window: counter reads only, no output ---- */
-    w7_in_window = 1;
+    w7_window_begin();
     uint32_t t0 = TICKS_READ();
     uint32_t compute_start = TICKS_READ();
     stream.model_pass_index = traffic_steps; stream.trace_decode_boundaries = true; stream.nbnd = 0;
     int id = e_step(&model, &state, &rsp_backend, token, true);
     uint32_t compute_end = TICKS_READ(); stream.trace_decode_boundaries = false;
     uint32_t t1 = TICKS_READ();
-    w7_in_window = 0;
+    w7_window_close_p5();
     /* ---- window closed ---- */
     if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,decode", name, rep); goto fail; }
     uint32_t crc = e_crc32_be_floats(state.logits, E_VOCAB), dt = t1 - t0;
@@ -603,8 +646,9 @@ static uint32_t p4_src;
 static rspq_syncpoint_t p4_sp[P4_R_FLIGHT];
 static unsigned p4_head, p4_tail;
 static uint64_t p4_r_done, p4_cm_passes;
-static volatile uint32_t p4_p_on, p4_p_stop, p4_p_inflight, p4_p_blk, p4_p_polling;
+static volatile uint32_t p4_p_on, p4_p_stop, p4_p_inflight, p4_p_blk;
 static volatile uint64_t p4_p_bytes;
+static uint32_t p4_p_reset_at_issue;
 
 static uint32_t p4_rng = 0x2f6e2b1u;
 static uint32_t p4_rand(void) { p4_rng ^= p4_rng << 13; p4_rng ^= p4_rng >> 17; p4_rng ^= p4_rng << 5; return p4_rng; }
@@ -627,26 +671,33 @@ static bool p4_r_drain(void) {
     }
     return true;
 }
-static void p4_p_start(void) {
-    uint32_t blk = p4_p_blk++ % P4_PBLOCKS;
-    if (PI_REG_STATUS & PI_STATUS_BUSY) abort(); /* issue only from a confirmed idle completion */
+static bool p4_p_start(void) {
+    uint32_t blk = p4_p_blk % P4_PBLOCKS;
+    if (PI_REG_STATUS & PI_STATUS_BUSY) return false; /* retry on the next service point; do not abort on AUX IO */
+    p4_p_blk++;
+    p4_p_reset_at_issue = sc64aux_pi_reset_count();
     p4_p_inflight = 1;
     PI_REG_DRAM = w7_phys24(p4_pbuf); PI_REG_CART = p4_src + blk * P4_P_BYTES; PI_REG_WR_LEN = P4_P_BYTES - 1u;
+    return true;
 }
 static void p4_p_finish(bool from_poll) {
     p4_p_inflight = 0; p4_p_bytes += P4_P_BYTES;
     if (from_poll) p4_p_poll_completed++;
     if (!p4_p_stop) p4_p_start();
 }
+static bool p4_p_busy(void) {
+    return (PI_REG_STATUS & PI_STATUS_BUSY) != 0 ||
+           (p4_p_inflight && sc64aux_pi_reset_count() != p4_p_reset_at_issue);
+}
 static void p4_pi_isr(void) {
-    if (!p4_p_on || p4_p_polling || !p4_p_inflight || (PI_REG_STATUS & PI_STATUS_DMA_BUSY)) return;
+    if (!p4_p_on || !p4_p_inflight || p4_p_busy()) return;
     p4_p_finish(false);
 }
-static void p4_p_poll(void) {     /* single-word guard protects the completion state while CART remains interruptible */
-    if (!p4_p_inflight || (PI_REG_STATUS & PI_STATUS_DMA_BUSY)) return;
-    p4_p_polling = 1;
-    if (p4_p_inflight && !(PI_REG_STATUS & PI_STATUS_DMA_BUSY)) p4_p_finish(true);
-    p4_p_polling = 0;
+static void p4_p_poll(void) {
+    disable_interrupts();
+    if (p4_p_inflight && !p4_p_busy()) p4_p_finish(true);
+    else if (p4_p_on && !p4_p_stop && !p4_p_inflight) p4_p_start();
+    enable_interrupts();
 }
 static void cm_pass(void) {
     float *y = p4_cm;
@@ -700,7 +751,6 @@ static bool p4_setup(void) {
 static bool p4_run(uint32_t rom_src) {
     p4_src = rom_src;
     if (!p4_setup()) return false;
-    p4_p_polling = 0;
     register_PI_handler(p4_pi_isr);
     PI_REG_STATUS = 2u;   /* clear a stale PI interrupt before enabling it */
     set_PI_interrupt(1);
@@ -708,7 +758,10 @@ static bool p4_run(uint32_t rom_src) {
     for (unsigned c = 0; c < P4_COMBOS && ok; ++c) {
         unsigned mask = P4_MASKS[c];
         p4_head = p4_tail = 0; p4_p_stop = 0; p4_p_inflight = 0;
-        if (mask & C_P) { p4_p_on = 1; p4_p_polling = 1; p4_p_start(); p4_p_polling = 0; }
+        if (mask & C_P) {
+            disable_interrupts(); p4_p_on = 1; p4_p_start(); enable_interrupts();
+            p4_p_poll();
+        }
         if (mask & C_R) p4_r_service();
         uint32_t w0 = TICKS_READ();
         while (!w7_expired(w0, (uint32_t)TICKS_FROM_MS(P4_WARMUP_MS))) {
@@ -719,7 +772,7 @@ static bool p4_run(uint32_t rom_src) {
         for (unsigned w = 0; w < P4_WINDOWS; ++w) {
             uint32_t ts = TICKS_READ();
             uint64_t r0 = p4_r_done, c0 = p4_cm_passes, b0 = p4_p_bytes;
-            w7_in_window = 1;
+            w7_window_begin();
             for (;;) {
                 if (mask & C_R) p4_r_service();
                 if (mask & C_CM) cm_pass();
@@ -729,18 +782,18 @@ static bool p4_run(uint32_t rom_src) {
             uint32_t te = TICKS_READ();
             p4_win *r = &p4_res[c][w];
             r->ticks = te - ts; r->r_cmds = p4_r_done - r0; r->cm_passes = p4_cm_passes - c0; r->p_bytes = p4_p_bytes - b0;
-            w7_in_window = 0;
+            w7_window_close_p5();
         }
         /* stop: P first (bounded), then drain R, so the PI and RSP are idle before any output */
-        p4_p_stop = 1;
+        disable_interrupts(); p4_p_stop = 1; enable_interrupts();
         uint32_t s0 = TICKS_READ();
         while (p4_p_inflight) { p4_p_poll(); if (w7_expired(s0, (uint32_t)TICKS_FROM_MS(500))) { ok = false; break; } }
-        p4_p_on = 0;
+        disable_interrupts(); p4_p_on = 0; enable_interrupts();
         if (!ok) X5_STEP_FAIL("p4_p_stop", "combo=%s", P4_NAMES[c]);
         if (ok && !p4_r_drain()) { X5_STEP_FAIL("p4_r_drain", "combo=%s", P4_NAMES[c]); ok = false; }
         if (ok) { sc64aux_poll(); if (sc64aux_halted()) { X5_STEP_FAIL("p4_aux_halted", "combo=%s", P4_NAMES[c]); ok = false; } }
     }
-    set_PI_interrupt(0); unregister_PI_handler(p4_pi_isr);
+    disable_interrupts(); set_PI_interrupt(0); unregister_PI_handler(p4_pi_isr); enable_interrupts();
     for (unsigned i = 0; i < GUARD_BYTES; i++)
         if (((const uint8_t *)UncachedAddr(p4_raw))[P4_R_ROWS * 4u + i] != 0xa5) { X5_STEP_FAIL("p4_guard", "i=%u", i); ok = false; break; }
     if (ok) {

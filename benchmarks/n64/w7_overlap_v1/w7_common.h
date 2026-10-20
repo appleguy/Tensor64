@@ -4,6 +4,7 @@
 #include <libdragon.h>
 #include <malloc.h>
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,7 +31,28 @@ static volatile unsigned w7_in_window;
 static unsigned w7_window_prints;
 /* Count and suppress every attempted record in a timed interval; failed intervals are rejected after the window closes. */
 #define w7_log(...) do { if (w7_in_window) w7_window_prints++; else t64_hwtelemetry_logf(__VA_ARGS__); } while (0)
+#ifdef W7_LATCH_IN_WINDOW_ERRORS
+static char w7_latched_error[256];
+static unsigned w7_latched_error_count;
+static inline void w7_step_fail(const char *step, const char *fmt, ...) {
+    char line[256];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = snprintf(line, sizeof(line), "ERROR,X5_STEP,step=%s,", step);
+    if (n >= 0 && (size_t)n < sizeof(line)) vsnprintf(line + n, sizeof(line) - (size_t)n, fmt, ap);
+    va_end(ap);
+    size_t used = strlen(line);
+    if (used + 1 < sizeof(line)) { line[used++] = '\n'; line[used] = 0; }
+    if (w7_in_window) {
+        w7_window_prints++;
+        w7_latched_error_count++;
+        if (w7_latched_error_count == 1) { strncpy(w7_latched_error, line, sizeof(w7_latched_error) - 1); w7_latched_error[sizeof(w7_latched_error) - 1] = 0; }
+    } else t64_hwtelemetry_logf("%s", line);
+}
+#define X5_STEP_FAIL(step, fmt, ...) w7_step_fail(step, fmt, ##__VA_ARGS__)
+#else
 #define X5_STEP_FAIL(step, fmt, ...) w7_log("ERROR,X5_STEP,step=%s," fmt "\n", step, ##__VA_ARGS__)
+#endif
 
 static inline bool w7_expired(uint32_t start, uint32_t ticks) { return (uint32_t)(TICKS_READ() - start) >= ticks; }
 static inline uint32_t w7_phys24(const void *p) { return PhysicalAddr(p) & 0xffffffu; }

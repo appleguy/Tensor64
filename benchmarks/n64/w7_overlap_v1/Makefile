@@ -18,6 +18,7 @@ DFS_FILES = weights.bin weights_p2.bin weights_p3.bin prompts.bin
 else ifeq ($(W7_ROM),b)
 N64_ROM_TITLE = "Tensor64 W7 overlap B"
 DFS_FILES = x5_resident.bin x5g3_core_a.bin x5g3_core_b.bin x5g3_core_c.bin prompts.bin
+CFLAGS += -DW7_LATCH_IN_WINDOW_ERRORS=1
 else
 $(error Set W7_ROM=a or W7_ROM=b)
 endif

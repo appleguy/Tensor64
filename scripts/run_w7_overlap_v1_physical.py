@@ -24,6 +24,14 @@ from experiments.t64_quality.verify_w7_overlap_v1 import (
 from scripts.verify_grouped_stream_physical import read_crc_checked_payload
 
 
+def apply_guest_errors(ok: bool, errors: list[str], guest_errors: list[str]) -> tuple[bool, list[str]]:
+    merged = list(errors)
+    for line in guest_errors:
+        if line not in merged:
+            merged.append(line)
+    return ok and not guest_errors, merged
+
+
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -102,11 +110,8 @@ def main() -> None:
                 *lines, partial[0] = partial[0].split("\n")
                 for line in lines:
                     line = line.strip()
-                    if fatal:
-                        continue
                     if line.startswith("ERROR,") or f"STATUS,w7_overlap_{a.rom},failed" in line:
-                        fatal.append(line)
-                        raise RuntimeError(f"guest error/failure telemetry: {line}")
+                        if line not in fatal: fatal.append(line)
                     if "CRASH" in line:
                         fatal.append(line)
                         raise GuestCrash(line)
@@ -117,9 +122,12 @@ def main() -> None:
             except GuestCrash as exc:
                 receipt.update(status="guest_crash", guest_crash=str(exc)); save_receipt(); raise
             live.terminate_child(proc); proc = None
-            if cancelled or terminal is None:
+            if (cancelled or terminal is None) and not fatal:
                 raise TimeoutError("guest did not emit a complete telemetry save marker")
-            receipt["terminal_usb_line"] = terminal; receipt["passive_completion_observed"] = True; save_receipt()
+            receipt["terminal_usb_line"] = terminal
+            receipt["passive_completion_observed"] = terminal is not None
+            if fatal: receipt["guest_errors"] = list(fatal)
+            save_receipt()
             with (out / "capture.log").open("w") as log:
                 with contextlib.redirect_stdout(Tee(sys.stdout, log)), contextlib.redirect_stderr(Tee(sys.stderr, log)):
                     rc = live.capture(port, out / "capture", elf_path)
@@ -128,13 +136,14 @@ def main() -> None:
             telemetry_text, sram_meta = read_crc_checked_payload((out / "capture/telemetry.sav").read_bytes())
             (out / "telemetry.txt").write_text(telemetry_text)
             ok, errors = validate_capture(meta, telemetry_text)
+            ok, errors = apply_guest_errors(ok, errors, fatal)
             strict = {"schema": "tensor64-w7-overlap-capture-v1", "passed": ok, "errors": errors,
                       "sram_meta": sram_meta,
                       "case_summary": case_summary(telemetry_text, a.rom) if ok else {}}
             if a.rom == "b": strict["p4"] = p4_summary(records(telemetry_text, "T64BENCH,W7_P4_WIN,"))
             (out / "strict.json").write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n")
             if not ok:
-                raise RuntimeError("W7 capture failed the offline verifier: " + "; ".join(errors))
+                raise RuntimeError("W7 capture failed: " + "; ".join(errors))
             receipt.update(status="completed", physical_measurement_taken=True,
                            telemetry_sha256=sha(out / "capture/telemetry.sav"), strict_report="strict.json")
             save_receipt()

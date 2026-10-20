@@ -77,9 +77,10 @@ static void test_p3_partitions(void){
     }assert(uniform_macs==1277952);
 }
 
-typedef struct { bool busy; unsigned starts,done; } fake_pi;
-static void dma_start(void*p,uint64_t k){fake_pi*f=p;assert(!f->busy&&k==f->starts);f->busy=true;f->starts++;}
-static bool dma_busy(void*p){return ((fake_pi*)p)->busy;}
+typedef struct { bool busy; unsigned starts,done,generation,issue_generation; int *slot_holder; unsigned *slot_left; } fake_pi;
+static bool dma_start(void*p,uint64_t k){fake_pi*f=p;if(f->busy)return false;assert(k==f->starts);if(f->slot_holder){unsigned s=(unsigned)(k%RING_SLOTS);assert(f->slot_holder[s]==-1||f->slot_left[s]==0);f->slot_holder[s]=(int)k;f->slot_left[s]=2;}f->busy=true;f->issue_generation=f->generation;f->starts++;return true;}
+static bool dma_busy(void*p){fake_pi*f=p;return f->busy||f->generation!=f->issue_generation;}
+static bool dma_busy_v1(void*p){return ((fake_pi*)p)->busy;}
 static void dma_done(void*p,uint64_t k){fake_pi*f=p;assert(!f->busy&&k==f->done);f->done++;}
 static unsigned rng_state=0x98a6f31u;
 static unsigned rnd(unsigned n){rng_state^=rng_state<<13;rng_state^=rng_state>>17;rng_state^=rng_state<<5;return rng_state%n;}
@@ -88,21 +89,40 @@ static void progress(fake_pi*f,w7_chain*c,const w7_chain_hw*h,bool allow_irq){
     if(rnd(3)==0)w7_chain_poll(c,h);
 }
 static void test_p5_random_interrupts(void){
-    enum{STEPS=4,GROUPS=3,LAYERS=2,LOOPS=2};w7_chain c;fake_pi f={0};w7_chain_hw h={&f,dma_start,dma_busy,dma_done};
+    enum{STEPS=128,GROUPS=3,LAYERS=2,LOOPS=2};w7_chain c;fake_pi f={0};w7_chain_hw h={&f,dma_start,dma_busy,dma_done};
     uint32_t loads=STEPS*GROUPS*LAYERS;w7_chain_init(&c,loads);int slot_holder[RING_SLOTS]={-1,-1,-1};unsigned slot_left[RING_SLOTS]={0};
+    f.slot_holder=slot_holder;f.slot_left=slot_left;
     w7_chain_poll(&c,&h);
     for(unsigned step=0;step<STEPS;step++)for(unsigned g=0;g<GROUPS;g++)for(unsigned loop=0;loop<LOOPS;loop++)for(unsigned l=0;l<LAYERS;l++){
-        ring_pass_start(&c.ring,step,g,loop,l);uint64_t k=ring_load_id(step,g,l);unsigned guard=0;
+        progress(&f,&c,&h,true);
+        /* The ROM masks interrupts around this paired ring/chain transition. */
+        ring_pass_start(&c.ring,step,g,loop,l);w7_chain_poll(&c,&h);
+        progress(&f,&c,&h,true);
+        uint64_t k=ring_load_id(step,g,l);progress(&f,&c,&h,true);unsigned guard=0;
         while(c.finalized<=k){progress(&f,&c,&h,true);assert(++guard<100000);}
-        unsigned sl=ring_slot(k);
-        if(slot_holder[sl]!=(int)k){assert(slot_holder[sl]==-1||slot_left[sl]==0);slot_holder[sl]=(int)k;slot_left[sl]=LOOPS;}
-        assert(slot_holder[sl]==(int)k);assert(slot_left[sl]);slot_left[sl]--;
+        unsigned sl=ring_slot(k);progress(&f,&c,&h,true);
+        assert(slot_holder[sl]==(int)k);assert(slot_left[sl]);progress(&f,&c,&h,true);
+        slot_left[sl]--;progress(&f,&c,&h,true);
         for(unsigned t=0;t<rnd(8);t++)progress(&f,&c,&h,true);
     }
-    ring_token_end(&c.ring);unsigned guard=0;
+    progress(&f,&c,&h,true);ring_token_end(&c.ring);w7_chain_poll(&c,&h);progress(&f,&c,&h,true);unsigned guard=0;
     while(c.finalized<loads||c.pending){progress(&f,&c,&h,true);assert(++guard<100000);}
     assert(c.next_load==loads&&f.starts==loads&&f.done==loads);assert(c.max_in_flight==1&&c.in_flight==0);
     assert(c.isr_issued>0&&c.poll_issued>0);
 }
 
-int main(void){test_p1();test_p2();test_p3_partitions();test_p5_random_interrupts();puts("w7 schedule tests: PASS");return 0;}
+static void test_p5_pi_reset_is_not_completion(void){
+    w7_chain c;fake_pi f={0};w7_chain_hw h={&f,dma_start,dma_busy,dma_done};
+    w7_chain_init(&c,1);w7_chain_poll(&c,&h);assert(c.pending&&c.next_load==1);
+    /* SC64 CART recovery resets PI after its bounded wait; model the lost DMA as idle plus a reset epoch change. */
+    f.busy=false;f.generation++;
+    assert(!w7_chain_isr(&c,&h));assert(c.finalized==0&&c.pending&&c.in_flight==1);
+    /* The v1 DMA-bit-only callback sees idle here and violates the same invariant by finalizing partial data. */
+    w7_chain legacy;fake_pi old={.generation=1,.issue_generation=0};
+    w7_chain_hw old_hw={&old,dma_start,dma_busy_v1,dma_done};
+    w7_chain_init(&legacy,1);legacy.pending=1;legacy.pending_k=0;legacy.in_flight=1;
+    assert(w7_chain_isr(&legacy,&old_hw));
+    assert(legacy.finalized==1); /* v1 violates the required no-partial-finalize assertion. */
+}
+
+int main(void){test_p1();test_p2();test_p3_partitions();test_p5_random_interrupts();test_p5_pi_reset_is_not_completion();puts("w7 schedule tests: PASS");return 0;}

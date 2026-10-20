@@ -29,6 +29,7 @@ int sc64aux_ready(void);
 uint32_t sc64aux_irq_count(void);
 uint32_t sc64aux_last_message(void);
 uint32_t sc64aux_handshake_reads(void);
+uint32_t sc64aux_pi_reset_count(void);
 void sc64aux_progress(void);
 void sc64aux_finish(int complete);
 void sc64aux_reboot(void) __attribute__((noreturn));
