@@ -34,7 +34,6 @@ did not write any of them. Depth and correctness win, not length.
 - **Primary sources, read in full where it matters.** Paper bodies (method, results tables, ablations), official repos (README +
   code), model cards and official reports. Abstracts and blog summaries alone are not enough for a key claim. Target >= 25 distinct
   primary sources actually opened. Search explicitly for 2025-2026 work and verify current releases (do not assume what exists).
-  
 - **Locators for every key claim**: paper section/table/equation, or repo file:line at a named commit/tag, plus URL and date.
 - **Label every claim**: REPORTED (a source says it), ANALYTIC (your arithmetic from stated facts; show it), HYPOTHESIS (your
   judgement). Never present a HYPOTHESIS as REPORTED.
@@ -52,9 +51,7 @@ did not write any of them. Depth and correctness win, not length.
   streamed over PI at ~14.76 MB/s (MEASURED), SD card up to 512 MB (~0.9 ms per random read, MEASURED).
 - Student models: ~10-80M params; current base ~11.4M unique dense params (d512, 3 layers looped x4, 8 heads / 2 KV, FFN 1024)
   plus hashed n-gram "Engram" tables (can live in cart SDRAM / SD), optional MoE with previous-token routing; INT4 QAT; 128-token
-  context; custom 8,192-token English tokenizer ((custom),
-  3.87 UTF-8 bytes/token on FineWeb-Edu); custom PyTorch model
-  (custom).
+  context; custom 8,192-token English tokenizer (3.87 UTF-8 bytes/token on FineWeb-Edu); custom PyTorch model.
 - N64 output-head cost: 34.4 ms/token at vocab 8,192 x d512 (MEASURED); vocab size is a first-order runtime cost.
 - Data: corpus G1 = 4.26-4.59B unique English tokens (available now); G2 ~40-55B estimated (in build). Data repetition is NOT a
   hard ceiling. Latest base L256 = 10B tokens of G1 (val NLL 3.0393 vs 3.0917 for the 2.8B-token L255), but factual/knowledge NLL
