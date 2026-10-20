@@ -40,51 +40,27 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 
 | 19:4x 10-19 (selector) | "Clear goal, self-clear (Recommended)": owner types /goal clear; fresh session grades GLM Full/Flash with one background wait once their answers land | this row + HANDOFF NEXT 1 | DONE on my side (owner clears the goal); GLM grading OPEN, not a /goal |
 | 19:5x 10-19 (after /goal clear) | "Can you report the goal management issue to the agent coordinator and have it figure out some tooling to enable you to manage the goal independently? And of course, other agents also." | herdr prompt to z-agent-lead 19:5x (owner words verbatim + deadlock, garbled-goal, self-clear interaction, asks) | SENT; z-agent Lead owns the tooling; I apply its design when it lands |
-| 19:3x 10-19 (machine clock) | "Did you already run Fable, and at what reasoning level? Can you link me to the comparison analysis between that and Sol? Do you think we should try running Opus Max, and are you able to estimate approximate consumption in terms of plan percentages if you compare to the Fable run?" | chat answer + file card (W4_Fable_vs_Sol_interim_grading.md from ledger 179) + selector on Opus Max | ANSWERED; Opus Max = owner selector |
+| 19:3x 10-19 (machine clock) | "Did you already run Fable, and at what reasoning level? Can you link me to the comparison analysis between that and Sol? Do you think we should try running Opus Max, and are you able to estimate approximate consumption in terms of plan percentages if you compare to the Fable run?" | chat answer + file card (W4_Fable_vs_Sol_interim_grading.md from ledger 179) + selector on Opus Max | ANSWERED; selector -> "Not now; revisit at pick (Recommended)" |
 | 19:3x 10-19 | "Are you able to find a record of the fact that we discussed that I was going to approve the Fable run before it happened? If so, report the oversight to the agentic coordinator so it can help us identify using a cheaper model, where the information was lost and potentially improve our infrastructure." | ledger 19:3x correction; herdr report to z-agent-lead (owner words verbatim + evidence chain) | SENT; z-agent Lead owns the trace + infra fix. Found: T64 Lead selector 15:23 option text "Paid. Runs only as an adjudicator after GLM and Sol, on the questions where they disagree. One run, capped brief." (owner picked 15:36); charter dropped it; I ran Fable in parallel 16:58 |
-## HANDOFF (19:08 PDT 2026-10-19, O-046 self-clear #4 at ~252k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Active /goal (set 18:30 via goals/t64-codesign.txt; typed text is garbled by a double herdr-goal call, meaning intact): physical
-evidence for crash recovery, SD tail v2, ROM 1a (scored MEASURED-PHYS or committed failure with cause; console AUX-verified after
-each); fold ROM 2 v4 analysis into ledger + Q tracker; grade all 4 W4 reviewers when GLM Full + Flash land. Re-set it with
-`herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt"` ONCE (run_in_background).
-DONE this session (all MEASURED-PHYS on console, SC64 lock, no owner reset):
-- Crash recovery acceptance PASSED (cpu/rsp/assert/assertf; c6fea06 added the libdragon assertf wrap). Log
-  /Volumes/NVM/Tensor64_work/crash_recovery_accept_20261019/run1.log. Runner fail-fast on guest CRASH: 0c6729c.
-- SD tail v2 PASSED + scored + committed afecc04 (`2026-10-19_sd_tail_probe_physical_results_v1.md`): p50 889 us, p99.9 1.19 ms,
-  max 1.33 ms over 201,600 reads; 8-read token 6.93 ms; SD+PI add exactly; Fable rule accept; C1 SD->cart-SDRAM driver broken (stale bytes).
-- ROM 1a: v2d crash ROOT-CAUSED + fixed b6dc8ca (Probe_Compute used unmasked a0 = 0x22000001 as k). v2e ran ALL 72 case runs, no
-  crash, but signed INT2 cases failed correctness -> ROM flushed RUN not DONE -> runner timeout by design (capture
-  benchmarks/n64/results/physical-sc64/probe-rom1a-v2e-20261019, receipt status failed). INT2 root cause fixed 3de914e (vsrl macros
-  use vshift $v30/$v31 which .Lcompute clobbers). v2f BUILT, NOT RUN: /Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2f
-  (ROM 15783e47, source 3de914e, tests 9/9).
-- ROM 2 v4 analysis landed (Luna a535, 4d2adf3, `2026-10-19_probe_rom2_physical_results_v1.md`): SP DMA direct API 127 + 0.113
-  ticks/B (4 KiB ~327 MB/s; frozen priors were RSPQ-bracketed, 0/32); scalar C CPU GEMV 4.3 MMAC/s INT8 / 3.6 INT4 (W1 used 11 ->
-  router GEMV 2.5-3.1x too short if this C loop is used); CPU|PI +0.43%; cold cache stream ~34.8 MB/s. MY FINDING: v1-v4 wrote the
-  packed DOM1 word into LAT only, so "pwd5" = boot PWD (~5.3 MB/s) -> contention numbers are at ~36% PI write load. Fixed 35c1e50
-  (ROM 2 v5 ec47c5fa, runner pin updated, predictions frozen `2026-10-19_probe_rom2_v5_pi_timing_predictions_v1.md`).
-  v5 build copy: /Volumes/NVM/Tensor64_work/rom2_v5/build (+ run_manifest.json one level up). NOT RUN.
-NEXT (19:25 update; hardware part of the /goal is DONE):
-- DONE 19:0x-19:25: ROM 1a v2f MEASURED-PHYS scored + committed 6d02a4c (verifier accepts repeated identical rom_build_id);
-  ROM 2 v5 MEASURED-PHYS scored + committed cef43f4; ledger 9d543b8 + 19:25 entry; Q tracker 9d543b8; console AUX-verified
-  after every run (sc64_console_reset.py SUCCESS).
-1. REMAINING GOAL ITEM: W4 grading. GLM Full (glm-lead, Mac 19:30-23:00 window, max_tokens 24576 at ~1 tok/s -> may take hours)
-   and Flash (WRX80 3090 after L258, end 24:00). Use ONE background wait (or a Sonnet watcher) for both answer receipts; then grade
-   Fable (`2026-10-19_w4_review_fable_v1.md`), Sol (`..._sol_v1.md`), Full and Flash per question Q1-Q8 in the ledger, with engine
-   build per answer; add Full/Flash rows to `2026-10-19_w4_reviewer_predictions_v1.json`; hardware-graded items now available:
-   Q4 directions (ROM 1a note), Q6 SD tail (SD note), Q7 ms/token still needs synthetic plans. Flash-vs-Full comparison -> z-agent
-   Lead (ops/fleet/model_fit.json). If GLM is delayed past its window, report it as the blocker (not done).
-2. Follow-ups (not in /goal): ROM 1a v3 null-RSPQ baseline case; C1 SD->SDRAM driver write-protect; W1 router GEMV re-cost
-   (CPU C loop 4.3/3.6 MMAC/s); update simulator terms (SD 0.89 ms/read, SP direct API, v5 contention multipliers).
-STATE: console last ran ROM 1a v2e (teardown AUX reboot OK; it may be re-running v2e from SDRAM, harmless: it polls AUX). SC64 lock
-free. Untracked crash_test_probe outputs are now gitignored. All my commits pushed through 3de914e (35c1e50+ pushed with it).
-RULES learned today: run herdr-goal ONCE (run_in_background only; a second concurrent call interleaves the typed /goal text);
-`git commit -m ... -- <paths>` (shared index; `git add` new files first); build scripts refuse dirty sources (commit first);
-macOS has no `timeout`; runners keep sc64deployer stdin open; zd workers open in my workspace (wA:pN); run `zagent-task-label`
-on task switches; end every turn with "Needs you: nothing|<item>" (owner CLAUDE.md 2026-10-19).
-FOLLOW-UPS: C1 SD->SDRAM driver: returns 0 but bytes stale (likely SC64 ROM write-protect; must surface the error / enable
-writes); run_sd_measured_physical.py stdin bug; crash-acceptance teardown leaves the last crash ROM cycling (stage a benign ROM);
-probe overlay clobbers rspq vshift/vshift8 ($v30/$v31) in every mode: harmless for ROM 1a, a hazard if it shares a ROM with
-overlays that use vsll/vsrl; ROM 2 PI window 5.32 MB/s explained (LAT-only write).
+## HANDOFF (19:40 PDT 2026-10-19, machine clock) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: written to goals/t64-codesign.txt (held-out physical check per W5 family; SIM terms first) but herdr-goal FAILED
+("NOT registered in pane wA:p1; set it by hand"); owner did not set it. The goal text in that file is still the working target.
+DONE this session: SIM v2.2 terms 0deb92b (SD 0.889 ms/read, H8 token 6.93 ms, SD/PI stall 6.93/8, router GEMV 4.3 MMAC/s;
+W5 arms re-run -> private codesign/results/w5-arms-sim-v2-20261019: X4 545.0 [498,592], X3 536.5, X5 527.3, X6 521.3, X0-SD
+454.5 ms; all <= 667). Fable correction ledger f674bdd + report to z-agent-lead. Owner: no Opus Max now (revisit at pick).
+IN FLIGHT: 3 Luna xhigh workers (tasks a771a23): A = X6 FFN 1344 + Engram-on-SD (zd 20261019-193431-1cee, wA:p7),
+B = X5 ping-pong (+SD8) (zd ...-77a6, wA:p8), C = X3/X4 MoE 3-slot (+SD8) (zd ...-658d, wA:p9). One background zd wait for all
+three (shell buxdy0kni, 7200 s each).
+NEXT: for each returned ROM: review diff; run `python3 codesign/tools/capacity_candidates_v1.py --candidates
+codesign/tools/heldout_<family>_plan_v1.json --out-dir codesign/results/heldout-<family>-pred-v1` at the committed tool; write and
+COMMIT a frozen-prediction note (`2026-10-19_heldout_<family>_predictions_v1.md`: per case median + 80% interval, the delta vs the
+in-ROM control, and the residual rule: |measured - SIM| / measured <= 10% passes) BEFORE the HIL run; run HIL via
+z-agent-tensor64-hil (SC64 lock, strict verifier), AUX-verify (`scripts/sc64_console_reset.py`) after; score; ledger + Q6/W2 row.
+Also: GLM Full/Flash W4 grading when they land (glm-lead); Flash-vs-Full comparison -> z-agent Lead (model_fit.json).
+Follow-ups (not in /goal): ROM 1a v3 null-RSPQ baseline; C1 SD->SDRAM driver write-protect; console last ran ROM 2 v5.
+RULES: herdr-goal once, run_in_background; `git commit -m ... -- <paths>`; build scripts refuse dirty sources; macOS has no
+`timeout`; runners keep sc64deployer stdin open; run `zagent-task-label` on task switches; end turns "Needs you: ...";
+before ANY paid run re-read the authorizing selector option text verbatim (Fable lesson 19:35).
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
