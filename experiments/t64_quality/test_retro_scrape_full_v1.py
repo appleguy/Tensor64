@@ -91,6 +91,11 @@ class RetroScrapeFullTests(unittest.TestCase):
         self.assertEqual(FULL.STRATEGYWIKI_BATCH_SIZE, 50)
         self.assertEqual(FULL.STRATEGYWIKI_ENUM_LIMIT, 500)
 
+    def test_archive_member_path_preserves_literal_backslash_in_filename(self):
+        result = FULL._safe_member_path(self.root, "guide/Author\\ Guide.txt")
+        self.assertEqual(result.parent.name, "guide")
+        self.assertEqual(result.name, "Author\\ Guide.txt")
+
 
 if __name__ == "__main__":
     unittest.main()

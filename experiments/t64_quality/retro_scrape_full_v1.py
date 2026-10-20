@@ -523,7 +523,9 @@ def _seven_zip_inventory(archive: Path) -> list[dict[str, Any]]:
 
 
 def _safe_member_path(root: Path, member: str) -> Path:
-    parts = PurePosixPath(member.replace("\\", "/")).parts
+    # The IA 7z manifests use forward slashes for directories; backslashes can
+    # be literal characters in GameFAQs guide filenames and must be preserved.
+    parts = PurePosixPath(member).parts
     if not parts or any(part in {"..", ""} for part in parts) or PurePosixPath(member).is_absolute():
         raise ValueError(f"unsafe archive member path: {member!r}")
     result = root.joinpath(*parts)
