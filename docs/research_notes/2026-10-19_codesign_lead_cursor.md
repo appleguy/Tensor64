@@ -286,3 +286,8 @@ Facts for picks (kept):
   --allowed-tools incl WebSearch/WebFetch (zd 266a eval, 2ea7 KD; bg b6gqash8r). Taught KD mechanics in chat.
   NEXT: X5 s2/s3 + v2.3 s1-s3 land -> score (scorer) -> ledger entry + Q6 row (X5 SIM fail: overlap term; MoE v2.3 residuals;
   v2.2 deviant + I-cache finding as SIM blind spot) -> goal done. Then research results -> instrument + KD spec; W6 brief.
+- 22:0x T64 Lead (peer, no reply): L256 (10B G1, L255 arch) ADOPTED as base: val 3.0393 vs L255 3.0917 (-0.052), MC600 flat
+  (-.008 [-.035,+.020]), facts +0.018 / simplewiki +0.010 NLL worse (knowledge density per step fell 3.6x) -> capacity and data are
+  separate levers; W5 X0 controls stay on L255 recipe. IFP held-out IF set (200 paraphrased, 0 8-gram hits): DPO s50 vs L97n PS
+  +.017 [+.003,+.033] adopted; only ~30% of in-distribution IF lift transfers (IFEval wording overstates IF ~2.5x) -> relevant to
+  the eval-instrument work. W5: X0/X1 done or running, X2 200M on cuda:0. (ledger e694f38, 25b6f2c)
