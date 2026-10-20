@@ -312,3 +312,18 @@ Facts for picks (kept):
   depends on them. W6 brief + GLM grading kept out of done (external inputs). Re-set via herdr-goal self (bg). Guard OK.
   Workers landed: engram/tokenizer d25cbe6, assumption audit 9c2447e, teacher plan 965e735, code placement ab789dd; Luna 821d
   (tokenizer cmp) still working.
+- 22:51 Residual diagnosis (MEASURED-PHYS captures, mine): X5 b24 decoded token = stage 444.1 + exposed PI wait ~320 (cold group
+  start waits the full 76.6 ms layer transfer; layers 1-2 overlap only one ~35 ms layer-pass; pass 1 reuses; schedule = group-local
+  depth-1 prefetch, no cross-group slot) + ~79 ms CPU outside stages (same in untraced prefill -> not logging): hit-op cache
+  maintenance over 1.13 MB before + after each of 6 transfers + map (mechanism not proven: MoE per-byte rate ~3x lower). MoE v2.3:
+  SIM over-charged slot-resident experts (stream-fixture coefficients + cpu_row_element 51 ms -> expert_stream_cpu 100.7 vs
+  measured ~37 ms of expert CPU stages); router term exact (2.86/11.44). Co-design finding (ANALYTIC until v3 runs): the D-cache is
+  8 KiB, so invalidating only CPU-read ranges should remove most of the ~79 ms (X5) / ~5-15 ms (MoE); a 3-slot ring with
+  cross-group prefetch makes X5 PI-bound (~460 ms PI per token) instead of ~843.
+  Dispatched (zd --auto bounded-code -> Sonnet medium; tasks f484d24): SIM v2.3 terms 20261019-225113-80a0 (wA:pR); X5 v3 ROM
+  (x5g3 / x5g3_cr / x5g3_ring_cr + ctrl) 20261019-225115-14e1 (wA:pS); MoE v3 ROM (t2_moe8 / t2_moe8_cr / x3w_moe8 + ctrl, gen 6)
+  20261019-225115-e278 (wA:pT). Order: SIM fix + ROMs -> I run SIM on the exact built plans -> freeze commit -> HIL x3 sessions each.
+- 22:4x glm-lead (peer): W4 FLASH DONE: /Volumes/NVM/AI Agent Runtime/benchmarks/colibri-optimization-20261014/strategic-review/
+  t64-jit-runs/w4-flash-wrx3090-e0db083c-r2/answer.md (RECEIPT.json, reasoning.txt; GLM-5.3-Flash int4-g64, WRX 3090 Vulkan, colibri
+  e0db083c, 21:34:50-22:42:14, 3382 prompt + 8205 completion tok, decode 2.30 tok/s; r1 batch-4 crashed at 8193 KV, no duplicates).
+  W4 Full (Mac) still running. Plan: grade all four blind together when Full lands (not part of the /goal).
