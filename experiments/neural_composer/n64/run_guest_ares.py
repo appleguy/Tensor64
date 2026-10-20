@@ -56,11 +56,11 @@ def run(rom:Path,output:Path,*,seconds:int=18):
         answer["magic"]=data[:8].decode("ascii",errors="replace")
         if data[:8]==b"T64RSPST":
             answer["checkpoint"]=int.from_bytes(data[8:12],"big")
-        elif data[:8]==b"T64RSPT1":
+        elif data[:8] in (b"T64RSPT1",b"T64RSPT2"):
             try:
                 from .guest_verify import verify
                 answer["numeric_result"]=verify(data)
-                answer["conclusion"]="guest_numerical_pass"
+                answer["conclusion"]=("guest_numerical_pass" if answer["numeric_result"]["independently_checked"] else "guest_selfcheck_only")
             except Exception as exc:
                 answer["conclusion"]="guest_numerical_fail"
                 answer["error"]=str(exc)

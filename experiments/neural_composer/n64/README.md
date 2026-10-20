@@ -134,3 +134,22 @@ not mathematical comparison of the GEMV. No guest GEMV numerical pass yet.
 See `../RSP_LONG_FORM_RECEIPT_20261020.md` and private capture directory.
 Never deploy diagnostic or RSP-enabled ROMs to physical console before
 independent full numerical proof.
+
+
+## Corrected RSPQ command contract
+
+The installed libdragon `rspq_write` packs argument 0 into the lower 24
+bits of the first queue word. The initial overlay descriptor was
+incorrectly 16 bytes for three parameters, and its diagnostic was 8
+bytes for one. The correct sizes, now source-tested, are **12** and **4**
+bytes respectively. The earlier oversized records could skip the
+following syncpoint. A pre-fix return-only guest emitted a DMEM entry
+marker and had SP_STATUS 0x3003 / SP_PC 0x18 at timeout, consistent with
+this source-level error. This is not a complete post-fix guest proof.
+
+`T64RSPT2` now stores all 16×8 exact signed32 results in SRAM.
+`guest_verify.py` computes the 128 reference dot products *independently*
+in Python and rejects tampered data even with a recomputed receipt FNV.
+Older `T64RSPT1` data are labeled self-check-only. The strict host test
+passes, but no fully persisted corrected Ares result was recovered.
+**Physical RSP deployment remains blocked.**

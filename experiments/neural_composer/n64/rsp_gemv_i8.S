@@ -15,9 +15,9 @@
 .data
 RSPQ_BeginOverlayHeader
 #if NC_DIAG_SMALL_COMMAND
- RSPQ_DefineCommand NeuralComposerGemv_Run, 8
+ RSPQ_DefineCommand NeuralComposerGemv_Run, 4
 #else
- RSPQ_DefineCommand NeuralComposerGemv_Run, 16
+ RSPQ_DefineCommand NeuralComposerGemv_Run, 12
 #endif
 RSPQ_EndOverlayHeader
 RSPQ_EmptySavedState
@@ -32,7 +32,11 @@ NC_OBUF: .space 32
 NeuralComposerGemv_Run:
  move s7, ra
 #if NC_KERNEL_STAGE == 1
- /* Diagnostic only: prove overlay dispatch and return independent of DMA. */
+ /* Guest diagnostic: mark own DMEM output at NC_OBUF=0x6b0.
+  * This stage has no input/output DMA and no vector computation. */
+ li t0, 0x4e433031
+ li t1, NC_O
+ sw t0, 0(t1)
  jr s7
  nop
 #else

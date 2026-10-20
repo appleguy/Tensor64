@@ -150,3 +150,14 @@ reference GEMV outputs mismatched as deliberately expected), while
 three submitted custom overlay variants persisted checkpoint stage 6.
 None supplied a verified numerical GEMV result; physical deployment
 is still blocked.
+
+
+## 2026-10-20 RSPQ descriptor fix and multi-seed music pilot
+
+The [latest RSPQ/data-diversity receipt](RSPQ_FIX_AND_MULTISEED_20261020.md)
+explains the corrected packed-command descriptor (3 arguments = 12 bytes),
+the independent T64RSPT2 128-output host verifier, and results of six
+matched 95K event-GRU CPU trials on 32- versus 128-song corpora. The source
+bug is fixed and native builds pass, but **there is no persisted, accepted
+16-case guest numeric result yet**. The RSP1 ROM still must **not** be
+deployed physically. Data, checkpoints, and WAVs remain private.

@@ -154,6 +154,14 @@ class ComposerTests(unittest.TestCase):
         self.assertEqual(a,b)
         score.validate(a)
 
+    def test_rspq_command_size_contract(self):
+        from pathlib import Path
+        code=(Path(__file__).parent.parent/"n64"/"rsp_gemv_i8.S").read_text()
+        # libdragon packs the first argument into the command word. Three
+        # arguments take three words, not a fourth header word.
+        self.assertIn("RSPQ_DefineCommand NeuralComposerGemv_Run, 12",code)
+        self.assertIn("RSPQ_DefineCommand NeuralComposerGemv_Run, 4",code)
+
     def test_phrase_descriptives(self):
         from experiments.neural_composer.phrase_metrics import describe
         rows=[(60,64,48,35)]*48+[(62,67,50,0)]*48+[(60,64,48,35)]*96
