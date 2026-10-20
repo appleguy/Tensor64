@@ -10,6 +10,7 @@
 
 #include "t64s.h"
 #include "gru_shape.h"
+#include "rsp_i8.h"
 #include <stdlib.h>
 #include "demo_score.h"
 #include "../../../benchmarks/n64/crash_recovery.h"
@@ -21,8 +22,45 @@
 #if T64_SHAPE_STEPS_PER_SECOND < 0 || T64_SHAPE_STEPS_PER_SECOND > 24
 #error "T64_SHAPE_STEPS_PER_SECOND must be 0..24"
 #endif
+#ifndef NC_RSP_ENABLE
+#define NC_RSP_ENABLE 0
+#endif
 #define WAVE_PERIOD 32u
 #define SYNTH_VOICES 4u
+
+#if NC_RSP_ENABLE
+static int8_t rsp_x[NC_RSP_K], rsp_w[NC_RSP_WEIGHTS];
+static int16_t rsp_xp[NC_RSP_K] __attribute__((aligned(16)));
+static int16_t rsp_wp[NC_RSP_WEIGHTS] __attribute__((aligned(16)));
+static uint16_t rsp_output[NC_RSP_N*2] __attribute__((aligned(16)));
+static int32_t rsp_expected[NC_RSP_N];
+static uint32_t rsp_mismatches, rsp_runs, rsp_max_ticks;
+static void prepare_rsp_contract(void)
+{
+    for (unsigned k=0; k<NC_RSP_K; ++k)
+        rsp_x[k] = (int8_t)((k*37u+11u)%255u - 127);
+    for (unsigned k=0; k<NC_RSP_WEIGHTS; ++k)
+        rsp_w[k] = (int8_t)((k*13u+19u)%255u - 127);
+    nc_rsp_i8_pack(rsp_x,rsp_w,rsp_xp,rsp_wp);
+    nc_rsp_i8_reference(rsp_x,rsp_w,rsp_expected);
+    nc_rsp_i8_init();
+}
+static void run_rsp_contract(void)
+{
+    const uint32_t t0=TICKS_READ();
+    if (!nc_rsp_i8_run(rsp_xp,rsp_wp,rsp_output)) {
+        rsp_mismatches++;
+        return;
+    }
+    uint32_t ticks=(uint32_t)(TICKS_READ()-t0);
+    if (ticks>rsp_max_ticks) rsp_max_ticks=ticks;
+    rsp_runs++;
+    int32_t actual[NC_RSP_N];
+    nc_rsp_i8_unpack(rsp_output,actual);
+    for(unsigned i=0;i<NC_RSP_N;i++)
+        if(actual[i]!=rsp_expected[i]) rsp_mismatches++;
+}
+#endif
 
 static int16_t wave_table[SYNTH_VOICES][WAVE_PERIOD];
 static waveform_t synth_wave[SYNTH_VOICES];
@@ -113,6 +151,17 @@ int main(void)
 #endif
     audio_init(32000, 4);
     mixer_init(SYNTH_VOICES);
+#if NC_RSP_ENABLE
+    prepare_rsp_contract();
+    run_rsp_contract();
+    debugf("T64COMPOSER,RSP_PREFLIGHT,runs=%lu,mismatches=%lu,ticks=%lu\n",
+           (unsigned long)rsp_runs,(unsigned long)rsp_mismatches,
+           (unsigned long)rsp_max_ticks);
+    if (rsp_mismatches) {
+        debugf("T64COMPOSER,ERROR,RSP_MISMATCH\n");
+        for(;;) {sc64aux_poll();wait_ms(10);}
+    }
+#endif
     init_synth();
     mixer_set_vol(0.5f);
 
@@ -153,6 +202,12 @@ int main(void)
         audio_write_end();
         submitted += (uint32_t)samples_per_buffer;
         buffers++;
+#if NC_RSP_ENABLE
+        /* 8x64 RSP GEMV correctness/service microprobe. Not full GRU shape.
+         * PCM buffer goes to AI before optional RSP work, but this does not
+         * independently prove that the following buffer won't underrun. */
+        if ((buffers & 31u)==0u) run_rsp_contract();
+#endif
 #if T64_SHAPE_STEPS_PER_SECOND > 0
         /* Always submit the next audio buffer BEFORE optional model work. */
         const uint64_t expected_shapes =
@@ -172,6 +227,12 @@ int main(void)
         if (poll_ticks > max_poll_ticks) max_poll_ticks = poll_ticks;
         if (poll_ticks >= ticks_per_buffer) missed_deadlines++;
         /* These are CPU service deadlines, NOT measured AI underruns. */
+#if NC_RSP_ENABLE
+        if (buffers % 256u == 0u)
+            debugf("T64COMPOSER,RSP,runs=%lu,mismatches=%lu,max_ticks=%lu\n",
+                   (unsigned long)rsp_runs,(unsigned long)rsp_mismatches,
+                   (unsigned long)rsp_max_ticks);
+#endif
         if (buffers % 256u == 0u)
             debugf("T64COMPOSER,SERVICE,buffers=%lu,max_ticks=%lu,late_service=%lu,"
                    "shape_steps=%lu,shape_max_ticks=%lu,skipped_due=%lu,checksum=%08lx\n",

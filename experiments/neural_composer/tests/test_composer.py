@@ -9,7 +9,7 @@ import tempfile
 import unittest
 import wave
 from pathlib import Path
-from experiments.neural_composer import audio, baseline, dataset, midi, score, cli
+from experiments.neural_composer import audio, baseline, dataset, midi, score, cli, event_baseline
 
 
 def vlq(n):
@@ -133,6 +133,18 @@ class ComposerTests(unittest.TestCase):
                           "--seconds", "2")
             self.assertEqual(result["frames"], 64000)
             self.assertGreater(output.stat().st_size, 44000)
+
+    def test_event_baseline_factorization(self):
+        song = [(60, 64, 48, 35)] * 24 + [(62, 64, 48, 0)] * 24
+        m=event_baseline.fit([song])
+        r=event_baseline.evaluate(m,song)
+        self.assertEqual(r["tokens"],(len(song)-2)*4)
+        self.assertGreater(r["transition_count"],0)
+        self.assertTrue(0<r["transition_fraction"]<1)
+        self.assertTrue(r["nll_nats"]>=0)
+        self.assertIsNotNone(r["pitch_nll_given_change"])
+        combined=event_baseline.evaluate_windows(m,[("song",song)])
+        self.assertAlmostEqual(combined["nll_nats"],r["nll_nats"],places=12)
 
     def test_gru_optional_dependency(self):
         from experiments.neural_composer import model

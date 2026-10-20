@@ -109,3 +109,25 @@ measurement, or trained N64 forward pass has occurred.
 
 Do not change active physical-console queue, GPU jobs, other agents' dirty
 files or unrelated inference services.
+
+
+## Follow-up: 2026-10-20 native RSP and event-target study
+
+- New RSPQ custom assembly: 8×64 signed INT8 GEMV, host-expanded signed
+  INT16 staging. RSP uses VMUDH/VMADH accumulation and VSAR signed32
+  output. There is a host-side 128-vector numerical/packing oracle,
+  native assembler+linker build, and a ROM-side preflight equivalence gate.
+  **Not yet independently demonstrated by N64/Ares guest output.**
+- The event-factorized, trained-count model separates HOLD probability
+  from changed-note choice. Same 32 training songs, identical 48 windows
+  from 16 valid songs, same 9,024 targets as Markov2:
+  - Markov2: NLL **1.723449516**, top-1 **0.743683511**.
+  - Event hold/change: NLL **1.348900684**, top-1 **0.823470745**.
+  - Changed notes **1,774 / 9,024 = 19.66%**; pitch NLL conditional
+    on a change **4.199478258 nats**, change-decision NLL contribution
+    **0.523338358 nats per target**.
+- This shows factorization helps frame-level note likelihood. It does not
+  prove better melodies; a stronger test would model/rate transitions,
+  section coherence, and paired blind listening preferences.
+- All ML/corpus work remains privately retained research-only; no GPU
+  use, no shared console run, and no physical timing evidence.

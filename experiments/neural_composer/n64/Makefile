@@ -4,16 +4,18 @@ export N64_INST
 N64_ROM_TITLE = "Tensor64 Neural Composer S$(T64_SHAPE_STEPS_PER_SECOND)"
 N64_ROM_ELFCOMPRESS = 0
 T64_SHAPE_STEPS_PER_SECOND ?= 0
-BUILD_DIR := build/shape$(T64_SHAPE_STEPS_PER_SECOND)
+NC_RSP_ENABLE ?= 0
+BUILD_DIR := build/shape$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)
 N64_MKDFS_ROOT := build/fsroot
-TARGET := neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)
+TARGET := neural_composer_audio_s$(T64_SHAPE_STEPS_PER_SECOND)_rsp$(NC_RSP_ENABLE)
 ROOT := ../../..
-CFLAGS += -DT64_SHAPE_STEPS_PER_SECOND=$(T64_SHAPE_STEPS_PER_SECOND) -O2 -I. -I$(BUILD_DIR) -I$(ROOT)/benchmarks/n64 -fno-fast-math -ffp-contract=off
+CFLAGS += -DNC_RSP_ENABLE=$(NC_RSP_ENABLE) -DT64_SHAPE_STEPS_PER_SECOND=$(T64_SHAPE_STEPS_PER_SECOND) -O2 -I. -I$(BUILD_DIR) -I$(ROOT)/benchmarks/n64 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 
 OBJECTS = $(BUILD_DIR)/main.o $(BUILD_DIR)/t64s.o $(BUILD_DIR)/gru_shape.o \
-    $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o
+    $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/sc64aux.o \
+    $(BUILD_DIR)/rsp_gemv_i8.o $(BUILD_DIR)/rsp_i8.o $(BUILD_DIR)/rsp_i8_ref.o
 
 .PHONY: all test native clean
 all: test native
@@ -34,9 +36,10 @@ $(BUILD_DIR)/sc64aux.o: $(ROOT)/benchmarks/n64/sc64aux.c
 
 $(BUILD_DIR)/$(TARGET).elf: $(OBJECTS)
 
-test: $(BUILD_DIR)/test_t64s $(BUILD_DIR)/test_gru_shape $(BUILD_DIR)/demo_score.h
+test: $(BUILD_DIR)/test_t64s $(BUILD_DIR)/test_gru_shape $(BUILD_DIR)/test_rsp_i8 $(BUILD_DIR)/demo_score.h
 	$(BUILD_DIR)/test_t64s $(BUILD_DIR)/demo.t64s
 	$(BUILD_DIR)/test_gru_shape
+	$(BUILD_DIR)/test_rsp_i8
 $(BUILD_DIR)/test_t64s: test_t64s.c t64s.c t64s.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -O2 -I. \
@@ -45,6 +48,10 @@ $(BUILD_DIR)/test_t64s: test_t64s.c t64s.c t64s.h
 $(BUILD_DIR)/test_gru_shape: test_gru_shape.c gru_shape.c gru_shape.h
 	@mkdir -p $(dir $@)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -O2 -I. test_gru_shape.c gru_shape.c -o $@
+
+$(BUILD_DIR)/test_rsp_i8: test_rsp_i8.c rsp_i8_ref.c rsp_i8.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -O2 -I. test_rsp_i8.c rsp_i8_ref.c -o $@
 
 HOST_CC ?= cc
 clean:

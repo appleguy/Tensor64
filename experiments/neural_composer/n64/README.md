@@ -60,3 +60,30 @@ non-trained gating and CPU matrix arithmetic. Neither timing nor output can
 be represented as real RSP GRU inference or as trained model numerical
 correctness. Compute is scheduled **after** each audio-buffer submission;
 the worst-case cost and underruns require actual console capture.
+
+
+## Optional native RSP INT8 GEMV microprobe
+
+Build with `NC_RSP_ENABLE=1` to add an actual custom RSPQ overlay:
+`rsp_gemv_i8.S`. The 8×64 GEMV consumes logical signed INT8 x and weights
+sign-extended to **INT16 RDRAM DMA staging** (128 B input, 1024 B weights),
+computes 512 signed products across eight RSP vector lanes with
+VMUDH/VMADH and writes exact signed INT32 planar MD/HI results (32 B).
+`rsp_i8_ref.c` is the independent host numeric reference. The test covers
+128 deterministic vectors, 8,192 output values, negatives and boundary
+values. Native microcode assembly and linking are verified.
+
+A separate `NC_RSP_ENABLE=1` variant runs a startup reference comparison;
+mismatches fail closed before audio playback. Subsequent RSP microprobes
+run once per 32 audio buffers **after audio submission** and expose
+`T64COMPOSER,RSP` counters. It is only a 512-MAC GEMV primitive, not a
+237K-parameter GRU execution, not packed-INT8 bandwidth, and not proven
+numerically on physical hardware until the startup log is captured.
+RSP vector load/use slots are explicit. Never interpret the host numeric
+oracle or compile success as guest-side equivalence.
+
+The ROM variants are `neural_composer_audio_sN_rsp0.z64` and
+`neural_composer_audio_sN_rsp1.z64`, where N denotes requested CPU-shaped
+work per second, not RSP GEMV frequency. RSP GEMV frequency is one
+512-MAC tile per 32 output buffers. Actual frequency and timing require
+console evidence.

@@ -10,7 +10,7 @@ import json
 import math
 import random
 from pathlib import Path
-from . import baseline, dataset, model
+from . import baseline, dataset, model, event_baseline
 
 
 def _first(manifest, split, count, min_length=49):
@@ -59,6 +59,8 @@ def run(manifest, output, *, train_songs=32, valid_songs=16, sequence=48,
     ).hexdigest()
     markov = baseline.fit(rows for _, rows in training)
     baseline_report = _markov_eval(markov, windows)
+    event_model = event_baseline.fit(rows for _,rows in training)
+    event_report = event_baseline.evaluate_windows(event_model, windows)
     baseline.save(output / "markov2.json", markov)
     report = {
         "schema": "t64composer-matched-cohort-v1",
@@ -73,7 +75,7 @@ def run(manifest, output, *, train_songs=32, valid_songs=16, sequence=48,
         "window_contents_sha256": window_sha,
         "train_songs": len(training), "valid_songs": len(validation),
         "evaluation_windows": len(windows), "sequence": sequence,
-        "results": {"markov2": baseline_report},
+        "results": {"markov2": baseline_report, "event_hold_change": event_report},
         "steps": steps,
     }
     if model_hidden:
