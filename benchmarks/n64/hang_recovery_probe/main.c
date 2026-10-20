@@ -19,6 +19,10 @@
  * leaves the PI idle 1 ms after each DMA. Before the bounded self-reboot every
  * kind stores the CART IRQ count, last AUX message and SC64 SCR in marker
  * words 2-4; the next boot prints them on its IDLE,after=expired line.
+ * v3: pi_dma_idcheck (kind 8) builds sc64aux.c with SC64AUX_IRQ_ID_HANDSHAKE_MS
+ * (no DMA wait: after the PI reset the ISR re-reads SC64's ID until it
+ * answers). A reboot hook stores the IRQ count, last message and handshake
+ * read count (word 5) so the REBOOTED line reports them too.
  */
 #include <libdragon.h>
 #include <inttypes.h>
@@ -32,7 +36,7 @@
 #ifndef HANG_KIND_ID
 #define HANG_KIND_ID 0
 #endif
-#define HANG_BUILD "hang_recovery_v1"
+#define HANG_BUILD "hang_recovery_v3"
 
 #define HANG_BOUND_MS 12000u
 #define HANG_IRQ_OFF_MS 8000u
@@ -55,7 +59,7 @@ DEFINE_RSP_UCODE(rsp_hang_dma);
 
 static const char *const kind_names[] = {
     "spin_irq", "rsp_spin", "rsp_dma_spin", "pi_dma_loop", "spin_irq_off",
-    "pi_dma_wait", "pi_dma_poll", "pi_dma_gap",
+    "pi_dma_wait", "pi_dma_poll", "pi_dma_gap", "pi_dma_idcheck",
 };
 #define PI_DMA_KIND (HANG_KIND_ID == 3 || HANG_KIND_ID >= 5)
 #define SC64_SCR_PI 0x1FFF0000u
@@ -91,8 +95,17 @@ static void marker_set(uint32_t state)
 static void marker_clear(void)
 {
     volatile uint32_t *m = marker();
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 6; ++i)
         m[i] = 0;
+}
+
+/* Runs inside sc64aux_reboot() (ISR context) on a host-requested reboot. */
+static void save_reboot_diag(void)
+{
+    volatile uint32_t *m = marker();
+    m[2] = sc64aux_irq_count();
+    m[3] = sc64aux_last_message();
+    m[5] = sc64aux_handshake_reads();
 }
 
 /* Words 2-4 (0x338-0x343, still inside osAppNMIBuffer): expiry diagnostics. */
@@ -102,6 +115,7 @@ static void __attribute__((unused)) marker_save_diag(void)
     m[2] = sc64aux_irq_count();
     m[3] = sc64aux_last_message();
     m[4] = io_read(SC64_SCR_PI);
+    m[5] = sc64aux_handshake_reads();
 }
 
 static uint32_t ms_to_ticks(uint32_t ms)
@@ -145,7 +159,7 @@ int main(void)
 
     bool warm = sys_reset_type() == RESET_WARM;
     uint32_t prev = marker_state();
-    uint32_t diag[3] = { marker()[2], marker()[3], marker()[4] };
+    uint32_t diag[4] = { marker()[2], marker()[3], marker()[4], marker()[5] };
     if (!warm || prev == MARKER_DONE || prev == MARKER_EXPIRED)
         marker_clear();
     else if (prev == MARKER_ARMED)
@@ -154,13 +168,15 @@ int main(void)
     wait_ms(START_DELAY_MS); /* USB reader attach race (B-P1 f2068e7) */
 
     if (warm && prev == MARKER_ARMED) {
-        line("T64HANG,REBOOTED,kind=%s,build=%s,warm=1\n", KIND, HANG_BUILD);
+        line("T64HANG,REBOOTED,kind=%s,build=%s,warm=1,irq_count=%" PRIu32
+            ",last_msg=0x%08" PRIx32 ",hs_reads=%" PRIu32 "\n", KIND,
+            HANG_BUILD, diag[0], diag[1], diag[3]);
         idle_forever();
     }
     if (warm && prev == MARKER_EXPIRED) {
         line("T64HANG,IDLE,kind=%s,after=expired,irq_count=%" PRIu32
-            ",last_msg=0x%08" PRIx32 ",scr=0x%08" PRIx32 "\n", KIND,
-            diag[0], diag[1], diag[2]);
+            ",last_msg=0x%08" PRIx32 ",scr=0x%08" PRIx32 ",hs_reads=%" PRIu32
+            "\n", KIND, diag[0], diag[1], diag[2], diag[3]);
         idle_forever();
     }
     if (warm && prev != 0) {
@@ -170,7 +186,10 @@ int main(void)
 
     line("T64HANG,ARMED,kind=%s,build=%s,warm=%d,stale_marker=%d\n", KIND,
         HANG_BUILD, warm ? 1 : 0, (!warm && prev != 0) ? 1 : 0);
+    for (int i = 2; i < 6; ++i)
+        marker()[i] = 0;
     marker_set(MARKER_ARMED);
+    sc64aux_set_reboot_hook(save_reboot_diag);
     line("T64HANG,ENTER,kind=%s,count=%" PRIu32 "\n", KIND,
         (uint32_t)TICKS_READ());
 

@@ -75,6 +75,7 @@ static int ready;
 static uint8_t cic_seed = 0x3Fu;
 static volatile uint32_t aux_irq_count;
 static volatile uint32_t aux_last_message;
+static volatile uint32_t aux_handshake_reads;
 static uint32_t aux_progress_sequence;
 static uint32_t safe_pi_lat;
 static uint32_t safe_pi_pwd;
@@ -164,6 +165,9 @@ static void sc64aux_handle_message(uint32_t message, int from_interrupt)
 #ifndef SC64AUX_IRQ_DMA_WAIT_MS
 #define SC64AUX_IRQ_DMA_WAIT_MS 0
 #endif
+#ifndef SC64AUX_IRQ_ID_HANDSHAKE_MS
+#define SC64AUX_IRQ_ID_HANDSHAKE_MS 0
+#endif
 
 static void sc64aux_cart_interrupt(void)
 {
@@ -189,6 +193,23 @@ static void sc64aux_cart_interrupt(void)
      * deliberate rescue probe and must not be sent during timed measurements.
      */
     sc64aux_prepare_recovery_io();
+
+#if SC64AUX_IRQ_ID_HANDSHAKE_MS > 0
+    /*
+     * Experimental (hang_recovery pi_dma_idcheck): a PI reset that cuts a cart
+     * DMA can leave the first PIO read as open bus (0x00180018 for AUX,
+     * hang_recovery_v2 capture 20261020-071258). Re-read SC64's ID, bounded,
+     * until the cart answers again.
+     */
+    uint32_t hs_start = TICKS_READ();
+    uint32_t hs_reads = 0;
+    do {
+        ++hs_reads;
+    } while (io_read(SC64_ID) != SC64_ID_SCV2 &&
+            (uint32_t)(TICKS_READ() - hs_start) <
+            (uint32_t)TICKS_FROM_MS(SC64AUX_IRQ_ID_HANDSHAKE_MS));
+    aux_handshake_reads = hs_reads;
+#endif
 
     uint32_t message = io_read(SC64_AUX);
     io_write(SC64_IRQ, IRQ_AUX_CLEAR);
@@ -263,6 +284,11 @@ uint32_t sc64aux_irq_count(void)
 uint32_t sc64aux_last_message(void)
 {
     return aux_last_message;
+}
+
+uint32_t sc64aux_handshake_reads(void)
+{
+    return aux_handshake_reads;
 }
 
 void sc64aux_progress(void)

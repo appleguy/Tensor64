@@ -5,17 +5,93 @@
   "frozen_note": "Frozen 2026-10-20 ~07:20 PDT, before any v2 console run. ROMs: hang_recovery_v2/build (SHA256SUMS there). Runner scripts/test_hang_recovery_physical.py --kind pi_dma_loop --kind pi_dma_wait --kind pi_dma_poll --kind pi_dma_gap; send = sc64_aux_control.py reboot --trace (16 s). Latency = host send -> matching PKT X echo.",
   "basis": "ANALYTIC from source. SC64 fw/rtl/mcu/mcu_top.sv:977 MCU REG_AUX write = one-cycle aux_irq pulse; fw/rtl/n64/n64_cfg.sv:111 latches it only while cfg_unlock; sw/controller/src/usb.c:384 'X' writes REG_AUX then sends CMP. Guest ISR benchmarks/n64/sc64aux.c sc64aux_cart_interrupt resets PI (aborting the in-flight 64 KiB DMA) then io_read(AUX) + IRQ clear; a wrong value is echoed and dropped (message lost). Variants: pi_dma_wait = ISR waits <= 50 ms for PI idle before the reset (SC64AUX_IRQ_DMA_WAIT_MS); pi_dma_poll = CART IRQ masked, sc64aux_poll() after each DMA; pi_dma_gap = 1 ms PI-idle gap after each DMA, default ISR.",
   "predictions": [
-    {"id": "D1", "kind": "pi_dma_loop", "claim": "not_recovered again (v1 result repeats)", "p": 0.85},
-    {"id": "D2a", "kind": "pi_dma_loop", "claim": "IDLE diag: irq_count >= 1 and last_msg != 0xff000002 (ISR ran, read a wrong value, message lost)", "p": 0.50},
-    {"id": "D2b", "kind": "pi_dma_loop", "claim": "IDLE diag: irq_count == 0 and SCR bit 23 (AUX pending) set (latched, never serviced)", "p": 0.10},
-    {"id": "D2c", "kind": "pi_dma_loop", "claim": "IDLE diag: irq_count == 0 and SCR bit 23 clear (never latched)", "p": 0.30},
-    {"id": "D2d", "kind": "pi_dma_loop", "claim": "IDLE diag: last_msg == 0xff000002 (read right, reboot path failed)", "p": 0.10},
-    {"id": "D3", "kind": "pi_dma_loop", "claim": "send trace shows CMP X within 0.2 s of the send (SC64 MCU accepted the AUX write)", "p": 0.85},
-    {"id": "D4", "kind": "pi_dma_wait", "claim": "recovered, echo <= 250 ms", "p": 0.55},
-    {"id": "D5", "kind": "pi_dma_poll", "claim": "recovered, echo <= 250 ms", "p": 0.60},
-    {"id": "D6", "kind": "pi_dma_gap", "claim": "recovered", "p": 0.25},
-    {"id": "DI", "kind": "all", "claim": "identify succeeds after every kind", "p": 0.95},
-    {"id": "DO", "kind": "all", "claim": "no owner reset needed", "p": 0.93}
+    {
+      "id": "D1",
+      "kind": "pi_dma_loop",
+      "claim": "not_recovered again (v1 result repeats)",
+      "p": 0.85
+    },
+    {
+      "id": "D2a",
+      "kind": "pi_dma_loop",
+      "claim": "IDLE diag: irq_count >= 1 and last_msg != 0xff000002 (ISR ran, read a wrong value, message lost)",
+      "p": 0.5
+    },
+    {
+      "id": "D2b",
+      "kind": "pi_dma_loop",
+      "claim": "IDLE diag: irq_count == 0 and SCR bit 23 (AUX pending) set (latched, never serviced)",
+      "p": 0.1
+    },
+    {
+      "id": "D2c",
+      "kind": "pi_dma_loop",
+      "claim": "IDLE diag: irq_count == 0 and SCR bit 23 clear (never latched)",
+      "p": 0.3
+    },
+    {
+      "id": "D2d",
+      "kind": "pi_dma_loop",
+      "claim": "IDLE diag: last_msg == 0xff000002 (read right, reboot path failed)",
+      "p": 0.1
+    },
+    {
+      "id": "D3",
+      "kind": "pi_dma_loop",
+      "claim": "send trace shows CMP X within 0.2 s of the send (SC64 MCU accepted the AUX write)",
+      "p": 0.85
+    },
+    {
+      "id": "D4",
+      "kind": "pi_dma_wait",
+      "claim": "recovered, echo <= 250 ms",
+      "p": 0.55
+    },
+    {
+      "id": "D5",
+      "kind": "pi_dma_poll",
+      "claim": "recovered, echo <= 250 ms",
+      "p": 0.6
+    },
+    {
+      "id": "D6",
+      "kind": "pi_dma_gap",
+      "claim": "recovered",
+      "p": 0.25
+    },
+    {
+      "id": "DI",
+      "kind": "all",
+      "claim": "identify succeeds after every kind",
+      "p": 0.95
+    },
+    {
+      "id": "DO",
+      "kind": "all",
+      "claim": "no owner reset needed",
+      "p": 0.93
+    }
   ],
-  "decision": "pi_dma_wait recovers -> make the bounded ISR DMA wait the sc64aux.c default (all ROMs), then one acceptance run of the five base kinds with predictions frozen again. Only pi_dma_poll recovers -> probe-author rule + helper: long PI DMA loops poll AUX between transfers; ISR fix investigated further. Nothing recovers -> use the send trace (CMP X / non-matching PKT X) and the IDLE diag to pick the next variant; the protocol doc lists 'CPU looping on PI DMA' as needing the bounded self-reboot until fixed."
+  "decision": "pi_dma_wait recovers -> make the bounded ISR DMA wait the sc64aux.c default (all ROMs), then one acceptance run of the five base kinds with predictions frozen again. Only pi_dma_poll recovers -> probe-author rule + helper: long PI DMA loops poll AUX between transfers; ISR fix investigated further. Nothing recovers -> use the send trace (CMP X / non-matching PKT X) and the IDLE diag to pick the next variant; the protocol doc lists 'CPU looping on PI DMA' as needing the bounded self-reboot until fixed.",
+  "v2_result": {
+    "capture": "/Volumes/NVM/Tensor64-Private/working/hang_recovery_v2/captures/20261020-071258 (verify_capture OK; ROM_SHA256SUMS there)",
+    "label": "MEASURED-PHYS",
+    "pi_dma_loop": "not_recovered; IDLE diag irq_count=1 last_msg=0x00180018 scr=0x14400055; trace CMP X t=0.6 ms, PKT X 00180018 t=0.8 ms (guest echoed open bus), PKT U t=9.9 s (EXPIRED/crash lines went to the aux tool's port)",
+    "pi_dma_wait": "recovered, echo 53.7 ms (trace PKT X ff000002 at 5.8 ms), next line 3.10 s",
+    "pi_dma_poll": "recovered, echo 55.7 ms (trace 9.8 ms), next line 3.11 s",
+    "pi_dma_gap": "recovered, echo 48.9 ms (trace 0.8 ms), next line 3.10 s",
+    "scores": {
+      "D1": "HIT",
+      "D2a": "HIT",
+      "D2b": "MISS",
+      "D2c": "MISS",
+      "D2d": "MISS",
+      "D3": "HIT",
+      "D4": "HIT",
+      "D5": "HIT",
+      "D6": "MISS (p .25; one sample, repeat in v3)",
+      "DI": "HIT",
+      "DO": "HIT"
+    }
+  }
 }

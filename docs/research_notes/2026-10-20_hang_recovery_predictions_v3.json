@@ -1,0 +1,58 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "experiment": "H-P1 v3: repeat the pi_dma variants and test an ISR ID handshake that does not depend on the DMA finishing within the wait bound",
+  "frozen_by": "t64-codesign",
+  "frozen_note": "Frozen 2026-10-20 ~07:25 PDT before the v3 console run. ROMs hang_recovery_v2/build SHA256SUMS (v3 build: pi_dma_idcheck added, REBOOTED line carries irq_count/last_msg/hs_reads via a reboot hook). Order (interleaved so no kind follows itself; the marker would idle it): pi_dma_loop, pi_dma_idcheck, pi_dma_wait, pi_dma_gap, pi_dma_loop, pi_dma_idcheck, pi_dma_wait, pi_dma_gap, pi_dma_idcheck, pi_dma_poll.",
+  "basis": "v2 MEASURED-PHYS: the default ISR's first PIO read after a PI reset during a cart DMA returned open bus 0x00180018 (address low half repeated), so the REBOOT was echoed wrong and lost. pi_dma_idcheck: no DMA wait; after the PI reset, re-read SC64 ID (bounded 10 ms) until 0x53437632, then read AUX.",
+  "predictions": [
+    {
+      "id": "E1",
+      "kind": "pi_dma_loop",
+      "claim": "not_recovered in both runs",
+      "p": 0.75
+    },
+    {
+      "id": "E2",
+      "kind": "pi_dma_idcheck",
+      "claim": "recovered in all 3 runs, echo <= 250 ms",
+      "p": 0.6
+    },
+    {
+      "id": "E2h",
+      "kind": "pi_dma_idcheck",
+      "claim": "hs_reads >= 2 in at least one run (first read after the reset was not the ID)",
+      "p": 0.6
+    },
+    {
+      "id": "E3",
+      "kind": "pi_dma_wait",
+      "claim": "recovered 2/2, echo <= 250 ms",
+      "p": 0.85
+    },
+    {
+      "id": "E4",
+      "kind": "pi_dma_gap",
+      "claim": "recovered 2/2",
+      "p": 0.3
+    },
+    {
+      "id": "E5",
+      "kind": "pi_dma_poll",
+      "claim": "recovered",
+      "p": 0.9
+    },
+    {
+      "id": "EI",
+      "kind": "all",
+      "claim": "identify succeeds after every run",
+      "p": 0.95
+    },
+    {
+      "id": "EO",
+      "kind": "all",
+      "claim": "no owner reset needed",
+      "p": 0.93
+    }
+  ],
+  "decision": "Default ISR fix = bounded DMA wait (50 ms) + ID handshake if idcheck recovers 3/3, else wait only plus a probe-author rule (single PI DMA <= the wait bound or poll AUX between chunks). Then the five base kinds are re-run as the acceptance capture with the new default, predictions frozen again."
+}
