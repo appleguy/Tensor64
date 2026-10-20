@@ -38,6 +38,30 @@ console), `scripts/run_sol5_pipeline_v1_physical.py --build .../vi_mode_ab_v1/vi
 --wait-lock 1200`. Every session also exercises the new park teardown (7069211): its stderr must show `parked console on
 019da4e5`, and the next session's upload must succeed. Stop at the first failure and root-cause it.
 
+## 1a. v1 ROMs invalid; v2 rebuild and re-frozen predictions (written before any v2 session)
+
+v1 session 1 (15:34-15:39, `run_r1_mode_1`, mode word 1) was bit-exact (489.031 ms/token) but tested nothing it was meant to:
+(a) GCC folded `const t64_vi_cfg` from its initializer: main issued the volatile `lw` but passed constant 0 to `t64_vi_select`, so
+every v1 variant ran as mode 0 (guest printed `T64VI,mode=0,ctrl=0x00000000,origin=0x0007e500,width=320`: the inherited VI was
+already OFF); (b) the builder linked the pinned `kernels/rsp_scaled_i4.S@8e73370` instead of the SOL5 A/B overlay
+`sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S` (81edb30a): body GEMV 262.3 vs 211.6 ms, head 43.3 vs 34.4, CPU stages equal.
+Also the session's park teardown fell back to the AUX reboot (serial:// upload 18.9 s > 8 s bound; fixed b269721, ftdi:// 0.05 s).
+v1 stays as evidence; nothing from it is scored.
+
+v2 (`/Volumes/NVM/Tensor64-Private/working/vi_mode_ab_v2/`): builder fix 2026-10-20 (mode/magic read through an opaque pointer),
+built with `--vi-mode-word --gemv-overlay benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S`, same oracle
+(`expected.json` d3d52fa4...). One ELF `ac5dd779...`; mode word at ROM offset 0x2bc4c; ROMs mode 0 `6dcc5262...`, 1 `db173eee...`,
+2 `c1dddf29...`, 3 `e649bcad...`; `cmp -l` mode 1 vs 3 = one byte. Disassembly (checked by me): main loads s0 = magic, s1 = mode
+from `t64_vi_cfg` (0x8002a148) at 0x800113fc/0x80011400; s0 is compared to 0x54365649; s1 is never written again and drives the
+inlined dispatch (`beqz s1` mode 0, `beq s1,1`, `beq s1,2`, else the 640x480x4 path) and the `T64VI` log argument.
+
+Re-freeze: V1-V7, V9, V10 unchanged (scored on v2). V8 unchanged as frozen ([405, 445], point 429), plus a sharper V8b informed
+by the v1 datum: v1 total 489.03 minus its overlay excess (GEMV +50.7, head +8.9) = 429.4 with VI off -> **V8b: v2 mode 1 total
+in [424, 436], point 429.4** (the layout differs from v1 by the overlay size, so a few ms of layout drift remain possible). V10
+lean updated from the v1 datum (inherited ctrl = 0 at ROM start): mode 0 = mode 1 within 0.05% now p = 0.7; mode 0 runs right
+after a parked mode 3 session in this order, so it inherits the park ROM's VI_CTRL = 0 unless the boot path re-enables scanout.
+Run plan as above with `vi_mode_ab_v2`; every session's stderr must show `parked console on 019da4e5`.
+
 ## 2. Results
 
 PENDING.
