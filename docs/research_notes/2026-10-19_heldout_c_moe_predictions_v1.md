@@ -56,7 +56,7 @@ ROM v2.2 `4ce57b0b5374770f77d8d6f9beb224b56e5f36fa69e23738e895d393074ff717` (bui
 failed the SD geometry check at case 3; it is not scored. Same protocol and scored quantity as the v2.1 addendum. The SIM numbers and
 my priors above remain the frozen predictions; no edits.
 
-## Note 2026-10-19 21:5x PDT: v2.2 session 1 (ROM 4ce57b0b) and the verifier fix
+## Note 2026-10-19 21:4x PDT: v2.2 session 1 (ROM 4ce57b0b) and the verifier fix
 Session 1 (`captures/20261019_v22_r1p2_s1`, 21:35-21:41): guest `STATUS,heldout_c_moe,passed`, DONE save marker, all 8 case-runs.
 The runner's strict verifier rejected it only because its STAGES list had a 16th name (`engram`) that the staged pre-Engram core
 does not emit (`row.get("engram","-1")` -> -1). Fixed f03a76e (STAGES = the core's 15 `e_stage_names`, with a test that compares

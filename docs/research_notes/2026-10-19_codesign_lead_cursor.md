@@ -266,3 +266,10 @@ Facts for picks (kept):
   Fixed ae9f138 (telemetry live); build 23 ROM 85fbebaa (sources differ only in telemetry; oracle identical; 17 tests); addendum
   bb2e420 (21:37:54). MoE v2.2 s1 PASSED boot SD check, decoding (cases 0-1 seen). Queued X5 b23 s1 after the chain (bg bpym1b1qx).
   Sonnet data point: missed that the builder pins telemetry to 8e73370 (review gap: verify the staged copy, not the repo file).
+- 21:35-21:44 MoE v2.2 s1: guest PASSED (DONE); runner verifier rejected (STAGES had `engram`, core emits 15) -> fixed f03a76e +
+  test; re-verify of unchanged SRAM accepted_bit_exact. s1 ms/token ctrl 530.94 / x3 563.37 / x4 568.89 / x3+sd 573.17 (SIM
+  439.5/521.5/530.0/528.6; prior 431/451/457/461). MoE rows within 10% of SIM only by cancellation: SIM ctrl base -91 ms, SIM
+  MoE increment +82/+91/+89 vs measured +32/+38/+42. MoE ctrl is 100 ms above ROM A ctrl (asoft 117 vs 49 ms, gemv 240 vs 212):
+  Sonnet subagent diagnosing (read-only). X5 b23 s1 named the failure: core_dir_header read 0xFEFEFEFE = stale D-cache (no
+  invalidate around the header dma_read) -> fixed f03a76e; build 24 ROM 76db72d0; addendum a4b6866 (21:44:28). Chain 2 started
+  (bg b0ebk18vm, hil_chain_b24.sh): X5 b24 s1, MoE s2, s3, then X5 s2, s3 if s1 accepted.
