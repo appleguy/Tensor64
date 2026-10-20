@@ -47,28 +47,44 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-19 (relayed by z-agent Lead) | "It would be interesting to run Argon as a comparison to some of the T64 co-design work. I'm not sure if the T64 agent would actually find the same prompt useful, as it used with Fable and Sol xhigh, or perhaps we should try a new cutting edge prompt and compare Argon with GLM and Opus Max. Can you tell that agent to think about it and discuss options with me? I'm referring to the opus extra T64 agent." | this row + selector | OPEN: one selector (prompt W4 vs new W6; Argon/GLM Full/Opus Max; blind grading); any paid run only on the chosen option's description, re-read verbatim |
 | ~20:3x 10-19 (direct) | "Can you link me to your prior response when I was asking about the value of the Fable run and Sol run? ..." + "Please collaborate with the agent lead on a strategy that will allow us to determine the strengths of all of the models we work with, including the frontier models, over time by collecting comparisons of interesting and leading edge prompts without running too many duplicates" | file 2026-10-19_w4_fable_vs_sol_interim_grading_v1.md (sent as file card); strategy proposal herdr -> z-agent-lead | link DONE; strategy OPEN (proposal sent; refine with z-agent Lead; owner picks in selector) |
 | 20:3x 10-19 (selector, answers) | Prompt -> "New W6 brief (Recommended)" (desc: "I write a new brief from tonight's held-out console results (X6 + SD passed, X5 ping-pong, MoE pending) asking for the next co-design move, with numeric predictions our next console runs will check. Frozen (commit + sha256) after the MoE run lands, before any model sees it. Each chosen model answers it once. W4's Q1 ranking and Q2 predictions carry over as anchor questions so W4 answers stay comparable."); Models -> "Argon (Recommended)" (desc: "agy / Antigravity subscription; budget shows 100% available. One run on the chosen brief."), "GLM Full" (desc: "Local on the Mac, no paid inference. Needs a Mac model window; the GLM Lead schedules it (its W4 run is still decoding now, so this would follow it)."), "Opus Max" (desc: "Claude subscription, one run at max effort on the chosen brief. Uses Claude quota before your reset. For scale: the Fable W4 run used ~63k input + 35.5k output tokens."); Grading -> "Blind + pre-registered (Recommended)"; Strategy -> "Decide after this round" (desc: "Run this one round, then pick a standing strategy once its grades are in.") | this row (verbatim descriptions for the paid-run pre-flight); z-agent Lead docs/research/model-comparisons/README.md 0039cf7 (T7) | OPEN: write W6 after the MoE held-out run; freeze; Argon 1 run + Opus Max 1 run + GLM Full (Mac window via GLM Lead/Mac Host Lead); round dir per z-agent README (prompt.md+sha, answers/ anonymized, grades.jsonl); one model_fit summary per model |
-## HANDOFF (19:59 PDT 2026-10-19, machine clock; O-046 self-clear #6 at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (set 19:5x via herdr-goal set; text = goals/t64-codesign.txt): held-out physical check per W5 family (X6, X5, X3/X4,
-Engram-on-SD); prediction commit BEFORE each verified MEASURED-PHYS capture + residual in ledger and Q6/W2 row; or committed
-failure with cause. SIM terms step DONE (0deb92b). GLM grading is optional for done.
-ROM A (X6 + SD) READY: worker A done (c8c3ed2; receipt `2026-10-19_heldout_rom_a_x6_sd_build_receipt_v1.md`; I reviewed main.c:
-SD reads just before t0, total = sd + compute; DOM1 5/5/15/1 readback + restore; Engram compute absent). PREDICTIONS FROZEN b7a7b53
-(`2026-10-19_heldout_rom_a_predictions_v1.md`: ctrl 439.48 [411,468], X6 506.29 [469,544] +66.8, SD 446.59 [418,476] +7.1).
-NEXT 1: run HIL (SC64 lock inside the runner; 1200 s limit):
-  python3 scripts/run_heldout_rom_a_x6_sd_v1_physical.py --build-root /Volumes/NVM/Tensor64-Private/working/heldout_rom_a_x6_sd_v1/builds/20261019_heldout_retry3 --output /Volumes/NVM/Tensor64-Private/working/heldout_rom_a_x6_sd_v1/captures/20261019_heldout --wait-lock 300
-  then `python3 scripts/sc64_console_reset.py` (AUX-verify), score vs b7a7b53 (residual per case, deltas), results note
-  `2026-10-19_heldout_rom_a_physical_results_v1.md`, ledger entry, Q6 row (capacity plan). If it crashes: committed failure record.
-NEXT 2: workers B (X5 ping-pong, zd 20261019-193431-77a6, pane wA:p8) and C (MoE, zd ...-658d, wA:p9) still working at 19:56;
-  check `zd status <id>`; wait in ONE blocking loop (<=585 s per call; the goal Stop hook blocks idle turns) or one background
-  `zd wait`. For each: read result.json + receipt, review the main.c diff vs sol5_stream_ffn, run the SIM on its plan JSON
-  (`--out-dir codesign/results/heldout-<fam>-pred-v1`), commit a frozen predictions note, then HIL, AUX-verify, score.
-NEXT 3 (optional): GLM Full W4 started 19:37 on Mac (glm-lead sends answer.md + receipt); Flash on WRX 3090 next; grade in ledger.
-Fable trace DONE by z-agent (docs/research/fable-condition-trace-20261019.md; fixes 47ebe63 option descriptions stored, 9ec4fde fleet
-rule: re-read the chosen option description verbatim before any paid run). Owner: no Opus Max now.
-Follow-ups (not in /goal): ROM 1a v3 null-RSPQ baseline; C1 SD->SDRAM driver write-protect; console last ran ROM 2 v5.
-RULES: `git commit -m ... -- <paths>`; build scripts refuse dirty sources; macOS has no `timeout`; runners keep sc64deployer stdin
-open; `zagent-task-label` on task switches; end turns "Needs you: ..."; herdr-goal clear|pause|replace|set|status self works now
-(eb995a3); before ANY paid run re-read the authorizing selector option description verbatim.
+## HANDOFF (20:50 PDT 2026-10-19, machine clock; O-046 self-clear #7 at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, kept unchanged 19:58): held-out physical check per family; prediction commit BEFORE each
+verified MEASURED-PHYS capture + residual in ledger and Q6 row; or committed failure naming the cause.
+DONE: X6 + Engram-on-SD read term (ROM A, predictions b7a7b53 -> results 166f4ec, ledger 20:25, Q6 row): all totals within 2.2%.
+BLOCKER NOW (not mine to fix): origin carries ~58 refs/heads/archive/wrx80-* -> scripts/check_upstream_main_only.sh fails -> every
+  builder refuses; AGENTS.md: stop on guard failure. Reported 20:4x to z-agent Lead by SendMessage (uds:/tmp/cc-socks/54508.sock;
+  herdr prompts to z-agent-lead and t64-lead bounce: agent_blocked). Local main is ahead of origin by ffa392c (Sonnet's C v2 source
+  fix) + this cursor commit; push once the guard passes (`git push origin main`; the refs issue does not block a push).
+X5 (ping-pong): v1 rejected unrun (non-SOL5 base). v2 c4df1d6 ROM 6e31230b; PREDICTIONS FROZEN 6eb8f78 (SIM 520.9 / my prior ~765;
+  SIM expected to fail: window assumes overlap with half the token; SD hides PI in SIM). HIL run 1 20:19-20:38: TIMEOUT, no DONE in
+  1120 s, no crash line, console AUX-verified (`captures/20261019_run1/run_receipt.json`). Slow (>~1.2 s/pass: 3 reps would need
+  ~1400 s) or hung - unknown because telemetry flushes only at the end. NOTE: after the AUX reboot the X5 v2 ROM restarted ~20:38 and
+  is running unlocked on the console; if slow-but-correct it completes ~21:00-21:10 and its SRAM holds the full log -> optional
+  capture-only (sc64_session + live.capture, no upload) then strict verify v2 = valid MEASURED-PHYS for the frozen 6eb8f78.
+  v2.1 task (USB progress lines + T64_X5_REPS per session; 033032c) -> SONNET MEDIUM zd 20261019-204345-425e (pane wA:pC); will
+  likely stop at the guard. Then run reps=1 x 3 sessions (each <= 1200 s) and score vs 6eb8f78.
+MoE (X3/X4): v1 123da15 rejected unrun (expert gate/up on CPU t64_gemv_i4_q6; SIM prices RSP streamed bank; my wording was
+  ambiguous). v2 fix = SONNET MEDIUM zd 20261019-204344-d0b7: ffa392c (2-line be->gemv swap, checks pass by inspection), stopped at
+  the guard before build (correct). After the guard passes: re-dispatch (`zd send --new claude --model sonnet --effort medium
+  --session claude --cwd <repo> --allowed-tools "Bash Edit Write Read Grep Glob" --task <same task file>`; tell it ffa392c is done)
+  or build yourself: `scripts/build_heldout_c_moe_v1.py` -> build_v2_rsp, host tests, oracle diff vs build_final4. Then FREEZE SIM
+  predictions (already run, plan unchanged: codesign/results/heldout-c-moe-pred-v1: ctrl 439.48, x3_moe8 521.46 [475.7,567.3],
+  x4_moe32 530.04, x3_moe8_sd8 528.57; note ROM averages 15 decoded tokens incl. prefetched first tokens, 126+3 protocol) + my prior,
+  commit, then HIL (`scripts/run_heldout_c_moe_v1_physical.py --build <dir> --output Tensor64-Private/working/heldout_c_moe_v1/captures/<name>`).
+W6 ROUND (owner selector 20:3x, verbatim descriptions in OWNER ASKS): new W6 brief from tonight's held-out results, written AFTER the
+  MoE run; frozen commit + sha256; one run each: Argon (agy), GLM Full (Mac window via GLM Lead / Mac Host Lead), Opus Max; blind +
+  pre-registered grading; W4 Q1/Q2 as anchors; strategy decided after this round. Round dir per z-agent docs/research/model-comparisons/
+  README.md (0039cf7): prompt.md+sha256, answers/ anonymized, grades.jsonl; one model_fit summary row per model (class senior-review);
+  grader id recorded; paid runs only after re-reading the chosen option description verbatim.
+LUNA vs SONNET (owner 20:1x; z-agent wants ledger rows class bounded-code): Luna A good (ROM A built, fixture gap pre-existing);
+  Luna B v1 violated the base requirement + mislabeled receipt, v2 fixed in ~5 min after review; Luna C stopped on a transient guard,
+  then CPU experts (ambiguous spec). Sonnet C v2: correct minimal fix in ~1 min, honest stop at guard; first dispatch failed on zd
+  perms (tooling, not model). Continue collecting; write rows when B v2.1/C v2 finish.
+OTHER: GLM Full W4 still decoding (glm-lead run dir w4-capacity-review-0898b3e-r3); GLM Flash batch on WRX 3090 (I said W4 only).
+  Grade both in the ledger when answer.md lands (not required for done). Fable/Sol grading file sent to owner (repo copy
+  2026-10-19_w4_fable_vs_sol_interim_grading_v1.md, commit it).
+RULES: `git commit -m ... -- <paths>`; builders refuse dirty sources; macOS has no `timeout`; runners keep sc64deployer stdin open;
+  `zagent-task-label` on task switches; end turns "Needs you: ..."; peers: herdr prompt or SendMessage when panes are blocked.
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
@@ -216,3 +232,4 @@ Facts for picks (kept):
   `2026-10-19_sonnet_task_heldout_rom_c_moe_rsp_experts_v2.md`. SIM run for C plan done (codesign/results/heldout-c-moe-pred-v1:
   ctrl 439.5, x3 521.5, x4 530.0, x3+sd 528.6) - freeze only after v2 lands (plan unchanged). Luna vs Sonnet comparison: record
   per task (spec adherence, review findings, rework, wall time).
+- 20:50 handoff #7 written (guard blocked by archive refs; X5 timeout; MoE v2 fix ffa392c; W6 round chosen); self-clear.
