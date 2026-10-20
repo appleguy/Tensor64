@@ -195,12 +195,12 @@ static bool build_cases(void)
         }
     }
     for (uint32_t si = 0; si < sizeof(working_sets) / sizeof(working_sets[0]); ++si) {
-        uint16_t size = working_sets[si];
+        uint32_t size = working_sets[si];
         uint16_t cache_mode = size == 4096u ? 0u : 1u;
         uint16_t passes = size == 4096u ? 64u : 1u;
         for (uint32_t mode = 0; mode < 2u; ++mode) {
             char label[48];
-            snprintf(label, sizeof(label), "cache_%u_%s_%s", size,
+            snprintf(label, sizeof(label), "cache_%u_%s_%s", (unsigned)size,
                 cache_mode ? "cold_stream" : "warm_4k", mode ? "pi_pwd5" : "solo");
             case_add(FAMILY_CACHE, (uint8_t)mode, label, size, 0u, 0u,
                 0u, 0u, cache_mode, passes);
