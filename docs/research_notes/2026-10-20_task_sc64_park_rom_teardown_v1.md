@@ -22,8 +22,11 @@ The SC64 cannot reset the console; every reboot path is cooperative (`2026-10-20
 
 1. **Park ROM** `benchmarks/n64/sc64_park/` (main.c + Makefile, modelled on `benchmarks/n64/hang_recovery_probe/`):
    - `main()` first line `t64_crash_recovery_install();`, links `crash_recovery.o` + `sc64aux.o` (AGENTS.md rule).
-   - `sc64aux_init(NULL)`; blank the screen: either init the display and clear to black once, or leave VI off
-     (pick one, state why). Optionally one line of text "T64 console idle (parked)" if that is simple and robust.
+   - `sc64aux_init(NULL)`; then **turn VI fully off** (no display_init; write VI_CTRL type = 0 / blank so VI does no RDRAM
+     DMA at all; cite the register and the libdragon/n64brew source you used). AMENDED 15:3x by t64-codesign: not a black
+     frame. Reason: the decoder and bench ROMs never init the display, and `sc64aux_reboot()` only masks the VI interrupt,
+     so they inherit the previous ROM's VI state (the owner saw the visualizer's old framebuffer scanning our data). A parked
+     console with VI off gives every next session the same VI-off start. No on-screen text.
    - Then loop forever servicing AUX (`sc64aux_poll(); wait_ms(10);` as other ROMs do), so the next
      `sc64deployer upload --reboot` and AUX reboot/ping work. No RSP, no PI DMA, no USB streaming beyond one optional
      `debugf("T64PARK,READY\n")`.
