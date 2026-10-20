@@ -216,3 +216,33 @@ non-physical **host** contact sheet run:
 ```sh
 OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python preview_palette_families.py
 ```
+
+
+## Independent 3D geometry-density control and safe batch runner (next increment)
+
+The normal torus has 24×12 quads (576 triangles). A matched comparison
+variant uses 16×8 quads (256 triangles), retaining the same neural model,
+texture resolution, palette uploads and **24 background wedges**. It changes
+mesh tessellation alone, so the expected benefit can be properly attributed
+to 3D projection and triangle emission if measured.
+
+The private capture batch script first validates every compiled ROM hash,
+requires explicit acknowledgement that the *owner's entire SC64 reservation*
+has ended (not merely a free moment between individual W7 runs), rejects
+active W7/SC64 debug processes, and stops on the first failed session.
+It never runs hardware in default mode:
+
+```sh
+../../.venv/bin/python build_matrix.py --run
+../../.venv/bin/python run_matrix_physical.py --variants full,2d_only,lowmesh
+# AFTER live W7 lead confirms release AND current lock is free:
+../../.venv/bin/python run_matrix_physical.py --run --owner-released   --variants full,2d_only,3d_only,nca_frozen,palette_static,lowmesh   --seconds 16
+```
+
+Every variant uses a new `sc64_session`, preserves original private USB
+and upload logs, and invokes `verify_profile.py` offline with the expected
+ROM SHA and instrumentation flags. Result summaries stay under a fresh
+`/Volumes/NVM/Tensor64-Private/working/neural-dream-matrix-v2-*/` folder.
+There are no automatic background attempts or hardware polling.
+For sufficient VI cadence assessment, an external HDMI capture device
+would be needed; host-observed debug log FPS is not a VI field counter.
