@@ -117,7 +117,7 @@ def add_schedule_hooks(header: str, core: str) -> tuple[str, str]:
     if core.count(attention_marker) != 1:
         raise ValueError("could not align the pinned attention function exactly once")
     core = core.replace(attention_marker,
-                        "static bool attention(e_state *s, const e_backend *be, unsigned l) __attribute__((aligned(4096))) {")
+                        "static bool __attribute__((aligned(4096))) attention(e_state *s, const e_backend *be, unsigned l) {")
 
     start_marker = "    TICK(s, S_AKEY, ok = be->key_dots(be->ctx ? be->ctx : s, l, s->qcodes, s->kdots));"
     end_marker = "    TICK(s, S_AFIN,"
