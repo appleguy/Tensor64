@@ -12,6 +12,13 @@
  * sets DONE; EXPIRED (set before the bounded self-reboot) or DONE -> next warm
  * boot prints IDLE and clears the marker. Every non-hang boot idles with
  * interrupts enabled, so a teardown reboot never re-enters a hang.
+ *
+ * Kinds 5-7 are pi_dma_loop variants (hang_recovery v2): pi_dma_wait builds
+ * sc64aux.c with SC64AUX_IRQ_DMA_WAIT_MS (ISR lets the DMA finish before its PI
+ * reset), pi_dma_poll masks the CART IRQ and polls AUX between DMAs, pi_dma_gap
+ * leaves the PI idle 1 ms after each DMA. Before the bounded self-reboot every
+ * kind stores the CART IRQ count, last AUX message and SC64 SCR in marker
+ * words 2-4; the next boot prints them on its IDLE,after=expired line.
  */
 #include <libdragon.h>
 #include <inttypes.h>
@@ -48,7 +55,10 @@ DEFINE_RSP_UCODE(rsp_hang_dma);
 
 static const char *const kind_names[] = {
     "spin_irq", "rsp_spin", "rsp_dma_spin", "pi_dma_loop", "spin_irq_off",
+    "pi_dma_wait", "pi_dma_poll", "pi_dma_gap",
 };
+#define PI_DMA_KIND (HANG_KIND_ID == 3 || HANG_KIND_ID >= 5)
+#define SC64_SCR_PI 0x1FFF0000u
 #define KIND (kind_names[HANG_KIND_ID])
 
 static volatile uint32_t *marker(void)
@@ -81,8 +91,17 @@ static void marker_set(uint32_t state)
 static void marker_clear(void)
 {
     volatile uint32_t *m = marker();
-    m[0] = 0;
-    m[1] = 0;
+    for (int i = 0; i < 5; ++i)
+        m[i] = 0;
+}
+
+/* Words 2-4 (0x338-0x343, still inside osAppNMIBuffer): expiry diagnostics. */
+static void __attribute__((unused)) marker_save_diag(void)
+{
+    volatile uint32_t *m = marker();
+    m[2] = sc64aux_irq_count();
+    m[3] = sc64aux_last_message();
+    m[4] = io_read(SC64_SCR_PI);
 }
 
 static uint32_t ms_to_ticks(uint32_t ms)
@@ -126,6 +145,7 @@ int main(void)
 
     bool warm = sys_reset_type() == RESET_WARM;
     uint32_t prev = marker_state();
+    uint32_t diag[3] = { marker()[2], marker()[3], marker()[4] };
     if (!warm || prev == MARKER_DONE || prev == MARKER_EXPIRED)
         marker_clear();
     else if (prev == MARKER_ARMED)
@@ -137,9 +157,14 @@ int main(void)
         line("T64HANG,REBOOTED,kind=%s,build=%s,warm=1\n", KIND, HANG_BUILD);
         idle_forever();
     }
+    if (warm && prev == MARKER_EXPIRED) {
+        line("T64HANG,IDLE,kind=%s,after=expired,irq_count=%" PRIu32
+            ",last_msg=0x%08" PRIx32 ",scr=0x%08" PRIx32 "\n", KIND,
+            diag[0], diag[1], diag[2]);
+        idle_forever();
+    }
     if (warm && prev != 0) {
-        line("T64HANG,IDLE,kind=%s,after=%s\n", KIND,
-            prev == MARKER_DONE ? "rebooted" : "expired");
+        line("T64HANG,IDLE,kind=%s,after=rebooted\n", KIND);
         idle_forever();
     }
 
@@ -165,9 +190,12 @@ int main(void)
     rsp_run_async();
     while (!(*SP_STATUS & SP_STATUS_HALTED) &&
             (uint32_t)(TICKS_READ() - start) < bound) { }
-#elif HANG_KIND_ID == 3
+#elif PI_DMA_KIND
     static uint8_t buf[PI_DMA_BYTES] __attribute__((aligned(16)));
     data_cache_hit_invalidate(buf, sizeof(buf));
+#if HANG_KIND_ID == 6
+    set_CART_interrupt(0); /* AUX only via the poll between DMAs */
+#endif
     while ((uint32_t)(TICKS_READ() - start) < bound) {
         HANG_PI_DRAM = (uint32_t)(uintptr_t)buf & 0x1FFFFFFFu;
         HANG_PI_CART = PI_CART_SRC;
@@ -176,6 +204,12 @@ int main(void)
             if ((uint32_t)(TICKS_READ() - start) >= bound)
                 break;
         }
+#if HANG_KIND_ID == 6
+        sc64aux_poll(); /* REBOOT does not return */
+#elif HANG_KIND_ID == 7
+        uint32_t gap = TICKS_READ();
+        while ((uint32_t)(TICKS_READ() - gap) < ms_to_ticks(1u)) { }
+#endif
     }
 #elif HANG_KIND_ID == 4
     uint32_t off_bound = ms_to_ticks(HANG_IRQ_OFF_MS);
@@ -195,6 +229,7 @@ int main(void)
 
 #if HANG_KIND_ID != 4
     expired(start);
+    marker_save_diag();
     marker_set(MARKER_EXPIRED);
     abort(); /* crash_recovery.c: bounded AUX poll, then self-reboot */
 #endif

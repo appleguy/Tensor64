@@ -13,7 +13,8 @@ import re
 import sys
 from pathlib import Path
 
-KINDS = ("spin_irq", "rsp_spin", "rsp_dma_spin", "pi_dma_loop", "spin_irq_off")
+KINDS = ("spin_irq", "rsp_spin", "rsp_dma_spin", "pi_dma_loop", "spin_irq_off",
+         "pi_dma_wait", "pi_dma_poll", "pi_dma_gap")
 OUTCOMES = ("recovered", "recovered_late", "not_recovered", "missing_enter")
 TIME_FIELDS = ("t_upload_done", "t_enter", "t_send", "t_echo", "t_next_line",
                "t_identify")

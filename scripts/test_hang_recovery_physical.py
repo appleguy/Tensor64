@@ -12,13 +12,18 @@ safely, so the reader is stopped before REBOOT is sent and restarted after the
 send returns (the guest waits 3 s before its first post-boot line; any lines
 printed in the gap are drained from the cart's USB buffer by the new reader,
 so their host timestamps are upper bounds). The "echo" time is the return of
-SC64Session.reboot(), which succeeds only when the matching AUX echo packet was
-received (echo_source=reboot_ack_return).
+sc64_aux_control.py reboot (what SC64Session.reboot runs), which succeeds only
+when the matching AUX echo packet was received (echo_source=reboot_ack_return);
+its --trace stderr (every SC64 packet after the send) is kept as send_trace.
+
+v2 (2026-10-20): builds and captures under hang_recovery_v2; v1 artifacts stay
+in hang_recovery_v1 (capture 20261020-070318).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -33,8 +38,8 @@ sys.path.insert(0, str(PROBE_DIR))
 
 import verify_capture as vc  # noqa: E402
 
-BUILD_DIR = Path("/Volumes/NVM/Tensor64-Private/working/hang_recovery_v1/build")
-CAPTURE_ROOT = Path("/Volumes/NVM/Tensor64-Private/working/hang_recovery_v1/captures")
+BUILD_DIR = Path("/Volumes/NVM/Tensor64-Private/working/hang_recovery_v2/build")
+CAPTURE_ROOT = Path("/Volumes/NVM/Tensor64-Private/working/hang_recovery_v2/captures")
 WAIT_AFTER_ENTER_S = 2.0
 REBOOT_SEND_TIMEOUT_S = 16.0  # spin_irq_off echoes only after ~8 s
 ENTER_TIMEOUT_S = 25.0
@@ -107,8 +112,17 @@ def run_kind(session, live, port: str, kind: str, logf) -> dict:
     pre = rd.snapshot()
 
     t["t_send"] = time.monotonic()
+    # Same script and command as SC64Session.reboot (teardown), plus --trace so the capture keeps
+    # every SC64 packet (CMP X = MCU took the AUX write; PKT X = guest echo, matching or not).
     try:
-        ok = session.reboot(timeout=REBOOT_SEND_TIMEOUT_S)
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/sc64_aux_control.py"), "reboot", "--no-lock",
+             "--trace", "--timeout", str(REBOOT_SEND_TIMEOUT_S)],
+            capture_output=True, text=True, env=dict(os.environ, T64_SC64_LOCK_HELD="1"))
+        ok = res.returncode == 0
+        rec["send_rc"] = res.returncode
+        rec["send_stdout"] = res.stdout
+        rec["send_trace"] = res.stderr
     except Exception as exc:  # noqa: BLE001
         ok = False
         rec["send_error"] = repr(exc)

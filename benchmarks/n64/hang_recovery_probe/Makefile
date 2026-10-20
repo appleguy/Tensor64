@@ -7,7 +7,7 @@ export N64_INST
 .DEFAULT_GOAL := all
 HANG_KIND ?= spin_irq
 BUILD_DIR ?= obj_$(HANG_KIND)
-OUT_DIR ?= /Volumes/NVM/Tensor64-Private/working/hang_recovery_v1/build
+OUT_DIR ?= /Volumes/NVM/Tensor64-Private/working/hang_recovery_v2/build
 SOURCE_DIR = .
 N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "Hang Probe $(HANG_KIND)"
@@ -22,6 +22,13 @@ else ifeq ($(HANG_KIND),pi_dma_loop)
 HANG_KIND_ID = 3
 else ifeq ($(HANG_KIND),spin_irq_off)
 HANG_KIND_ID = 4
+else ifeq ($(HANG_KIND),pi_dma_wait)
+HANG_KIND_ID = 5
+CFLAGS += -DSC64AUX_IRQ_DMA_WAIT_MS=50
+else ifeq ($(HANG_KIND),pi_dma_poll)
+HANG_KIND_ID = 6
+else ifeq ($(HANG_KIND),pi_dma_gap)
+HANG_KIND_ID = 7
 else
 $(error unsupported HANG_KIND=$(HANG_KIND))
 endif
@@ -30,7 +37,8 @@ include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
-KINDS = spin_irq rsp_spin rsp_dma_spin pi_dma_loop spin_irq_off
+KINDS = spin_irq rsp_spin rsp_dma_spin pi_dma_loop spin_irq_off \
+	pi_dma_wait pi_dma_poll pi_dma_gap
 ROM_NAME = hang_probe_$(HANG_KIND)
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o \
 	$(BUILD_DIR)/rsp_hang_spin.o $(BUILD_DIR)/rsp_hang_dma.o

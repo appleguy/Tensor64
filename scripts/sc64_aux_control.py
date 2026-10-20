@@ -141,6 +141,8 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=2.0)
     ap.add_argument("--no-reset-link", action="store_true")
     ap.add_argument("--no-lock", action="store_true", help="Bypass lock acquisition if already held by caller")
+    ap.add_argument("--trace", action="store_true",
+                    help="Print every SC64 packet seen after the AUX send to stderr (diagnostics)")
     args = ap.parse_args()
 
     lock = None
@@ -168,8 +170,12 @@ def main() -> int:
                 raise SystemExit("SC64 identify: no valid response")
 
             value = command_value(args.command)
+            t_send = time.monotonic()
             send_aux(fd, value)
             for ident, code, data in packets(fd, deadline):
+                if args.trace:
+                    print(f"trace t={time.monotonic() - t_send:.4f} {ident.decode(errors='replace')} "
+                          f"{chr(code)} len={len(data)} data={data[:8].hex()}", file=sys.stderr)
                 if ident == b"PKT" and code == ord("X") and len(data) == 4:
                     echoed = struct.unpack(">I", data)[0]
                     if echoed == value:

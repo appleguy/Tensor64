@@ -161,10 +161,26 @@ static void sc64aux_handle_message(uint32_t message, int from_interrupt)
     }
 }
 
+#ifndef SC64AUX_IRQ_DMA_WAIT_MS
+#define SC64AUX_IRQ_DMA_WAIT_MS 0
+#endif
+
 static void sc64aux_cart_interrupt(void)
 {
     if (!ready)
         return;
+
+#if SC64AUX_IRQ_DMA_WAIT_MS > 0
+    /*
+     * Experimental (hang_recovery pi_dma_wait): let an in-flight PI DMA
+     * finish, bounded, before the PI reset below aborts it.
+     */
+    uint32_t wait_start = TICKS_READ();
+    while ((*AUX_PI_STATUS & 3u) &&
+            (uint32_t)(TICKS_READ() - wait_start) <
+            (uint32_t)TICKS_FROM_MS(SC64AUX_IRQ_DMA_WAIT_MS))
+        ;
+#endif
 
     /*
      * A hard PI transaction can prevent even a PIO read of SC64's register
