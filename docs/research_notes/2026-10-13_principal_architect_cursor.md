@@ -160,6 +160,16 @@ LESSONS: zsh does not word-split an unquoted variable holding paths (use an arra
   Grader CLI (run from repo root): `python3 -m experiments.t64_quality.grade_tokenizer_cmp_v1 --control T08 --arm NAME=BPB_JSON,MC_ITEMS_JSON ... --seed-spread-nats-per-token 0.0057
   --seed-pair NAME=A_BPB_JSON,B_BPB_JSON --out X.json` (-I breaks the package import; use -m). 3090 (GPU 2) still not mine.
 
+- 10:53 T08 AND T12 TRAINING SUCCEEDED (attempt 1 each; final.pt + receipt.json in T:\z-scratch\t64q1\runs\longq_T08_20261013 / longq_T12_20261013; T08 final.pt 449,913,782 B;
+  sha256 to be taken at grading). Their auto `_eval` rows FAILED by design ("Frozen tokenizer SHA mismatch" in eval_english_facts_checkpoint_v2.locked_tokenizer: the generic
+  eval locks to the frozen E: tokenizer; fresh tokenizers can never pass) = HARMLESS, the pre-registered scores are the `_bpb` and `_mc600_bytes` rows. I SKIPPED T16_eval and
+  T08b_eval (skip.json union). Chain behaviour: a freed lane runs its OWN arm's eval companions first (pick_next_for_lane preference), so T08_bpb/T12_bpb are running now and
+  T16/T08b start after them (priority list unchanged). Background wait #2 = tmp/t64-lead/r20/wait4.sh (exits when the 4 T08/T12 eval rows succeed, any non-_eval T* fails, or tick gone).
+- PEER ASK 10:5x (t64-codesign via herdr; PEER, not owner approval; it relays an owner selector "grade the W4 4-way review only after the MoE re-run lands"): re-run X3/X4 with
+  moe_route_source=prev_token_early at the W5 budget. DONE 10:56: commit e47b80b, rows W5E_X3_moe8x512_prevtokenearly_200m, W5E_X4_moe32x512_prevtokenearly_50m/_200m (clones
+  of the W5P rows, one change; X3 50M = existing W5D_A 4.152), deployed sha 3fba6094, appended, priority AFTER the tokenizer rows; codesign told (one line). OWE codesign one DONE line when the 3 _eval
+  rows ran. The prev_token flag/assert in t64cs_hybrid.py is codesign's (not touched).
+
 ## LIVE 2026-10-20 08:45 PDT (restart #19 after the self-clear; machine clock 08:43 at restart; the "08:50" HANDOFF block below was stamped ahead of the clock)
 - GOAL REVIEW (O-053) restart #19: KEEP unchanged. Reason: tokenizer question still open, proof = ledger commit hash + per-arm table shown in chat, no clock deadlines
   in the text. `herdr-goal self` scheduled (log tmp/t64-lead/herdr-goal-restart19.log). The only "input" in the restart prompt (08:35) is a PEER line from Luna
