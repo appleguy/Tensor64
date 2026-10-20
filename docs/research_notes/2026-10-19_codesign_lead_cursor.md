@@ -88,6 +88,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 10:5x 10-20 (selector) | W7 timing -> "Run once fix lands (Recommended)" (desc: "I run W7 ROM A and B, 3 sessions each (~1 h of console under the HIL lock), as soon as the verifier fix I found is reviewed (~11:45 AM). Argon and Opus Max answers are already committed; GLM Full/Flash stay blind because they have no tools, but their answers will be dated after the measurement.") | this row + HANDOFF NEXT | OPEN: after zd b40c lands + my review: W7 A x3, B x3 under sc64_session; aggregate; GLM Full ETA ~12:30 (glm-lead 10:4x), Flash not soon |
 | 11:3x 10-20 (selector) | W7 ROM B -> "Fix P5, then B x3 (Recommended)" (desc: "A worker builds ROM B v2: it records the first error inside the timed window, guards the ring update from the PI interrupt and checks both busy bits. The runner also saves SRAM telemetry after a guest error. I review the diff, then run B v2 three times (~10 min of console under the lock; no reset expected). Shows whether P5's -22 ms/token is real and safe.") | task 2026-10-20_task_w7_romb_v2_p5_fix_v1.md | OPEN: worker builds B v2; I review + run B v2 x3 |
 | ~11:40 10-20 | "What's the reason you felt that was worth asking? you can use the console as much as you like and iterate." | memory console-iterate-freely.md; goal text updated | STANDING RULE: iterate on the console without asking (HIL lock + sc64_session); ask only for a physical reset or paid inference. Answered in chat |
+| ~12:1x 10-20 | "FYI, I have some manual GPT-6 Sol runs working on different modalities of ML compute for T64, basically, an audio music concept and a psychedelic inspired visualizer. It would be interesting for us to try and understand the effectiveness of manual runs on this model. for RSP microcode or other specific responsibilities, and to learn alongside z-agent and the deep research tests where it is most effective to use this manual dispatch. Is there any handoff prompt you would like me to try out right now?" (+ Sol trace excerpt: INT8 GEMV tile, sign-extended 16-bit lanes) | manual_sol_20261020/rsp_int4_gemv_brief_v1.md + .S (98797a8, SHA256SUMS), sent as file cards 12:2x; selector 2nd prompt -> "Just the GEMV one" (desc: "Run only the GEMV brief for now; decide on more after we've graded it.") | ANSWERED (brief sent). OPEN: owner runs Sol; I build/verify/time its kernel on the console, score its pre-registered MMAC/s, record for z-agent model_fit (manual-dispatch effectiveness) |
 
 ## HANDOFF #23 (11:5x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, registered): W7 with a correct P5 (ROM B v2 x3 strict PASS, P5 bit-exact; v2 verdict +
@@ -705,3 +706,17 @@ Facts for picks (kept):
   AUX teardown OK, logged ABORTED, not counted. Side bug: sc64_lock _signal_handler print() re-entered on a 2nd signal ->
   RuntimeError after teardown (backlog, harmless here). Guard OK; build_b_v2 zhash bca2cf4e... matches receipt. Lock free.
   Launched B v2 s2..s25 (scratchpad w7_bv2.sh, continue past P5 failures, stop on crash/no AUX teardown), one bg wait.
+- 12:0x-12:19 B v2: s2-s7 PASS (6/6; s2 P5 469.88 vs ctl 492.65, -22.76; v2 ctl ~+0.7 ms vs v1), s8 FAIL: latched
+  p5_deadlock g2 l1 k=767 next_load=768 finalized=768 pass=127. ROOT CAUSE (by reading w7b_main.c:407-408): TOCTOU in the
+  deadlock check - loop test reads finalized=767, PI ISR completes the case's LAST load (pending=0, finalized=768; only the
+  last load leaves nothing to issue), main then reads pending=0 + may_issue=false -> false deadlock. Partial SRAM decode of s8
+  (save state RUN, strict reader correctly refused; raw telemetry.sav kept) P5_ERROR_STATE: isr_completed 685 + poll 83 = 768,
+  in_flight 0, pi_status 0 -> confirms. Same symptom as v1 B3. v2's host random-ISR test injects only between statements,
+  so it could not see a race inside one `if`. FIX 1537efd (pushed): w7_chain_stalled() reads finalized last + regression test
+  (pytest 10 passed). ROM B v3 build_b_v3 zhash 99d5122c..., expected.json identical to v2, alias check clean, RDRAM 6,053,440 B.
+  v2 loop stopped after s8; v3 x24 launched 12:18:58 (scratchpad w7_bv3.sh, batch_bv3.log), one bg wait.
+  Backlog: runner waits the full 780 s budget after a guest ERROR + SAVE RUN (could stop at STATUS failed + RUN save);
+  extract_hardware_telemetry.py --allow-partial rejects the W7 META schema; sc64_lock signal-handler reentrant print.
+- 12:1x Owner: manual Sol prompt ask (OWNER ASKS row). RSP INT4 GEMV brief frozen 98797a8 (+ current .S, SHA256SUMS), sent
+  as file cards; selector -> "Just the GEMV one". When Sol answers: assemble, host-test, wide gate + decoder on console, score
+  its pre-registered MMAC/s (512x512, 1024x512, 512x1024, 8192x128).
