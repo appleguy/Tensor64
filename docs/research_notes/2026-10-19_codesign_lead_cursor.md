@@ -87,6 +87,34 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 10:3x 10-20 (selector) | W4 grading -> "After the MoE re-run" (desc: "Wait until the fixed MoE runs land, so every W4 question can be scored in one pass. Delay depends on the T64 Lead's GPU queue."); Gemini use -> owner asked "Is this true on the other reports it wrote too or just this one?" | this row | W4: OPEN, grade 4-way after the W5 MoE re-run. Gemini: ANSWERED in chat (all 4 reports: KD 3/6/0, eval 5/7/1, teacher 5/2/0, engram 3/2/0; last on every topic); re-asked -> "Ideas only (Recommended)" (desc: "Run it only when you want a wide search for ideas. I fact-check every claim we'd act on before using any of it. Sol stays your manual web engine for answers we act on.") -> DONE, relayed to z-agent Lead 10:3x |
 | 10:5x 10-20 (selector) | W7 timing -> "Run once fix lands (Recommended)" (desc: "I run W7 ROM A and B, 3 sessions each (~1 h of console under the HIL lock), as soon as the verifier fix I found is reviewed (~11:45 AM). Argon and Opus Max answers are already committed; GLM Full/Flash stay blind because they have no tools, but their answers will be dated after the measurement.") | this row + HANDOFF NEXT | OPEN: after zd b40c lands + my review: W7 A x3, B x3 under sc64_session; aggregate; GLM Full ETA ~12:30 (glm-lead 10:4x), Flash not soon |
 
+## HANDOFF #22 (11:0x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: text in goals/t64-codesign.txt (W7 review: findings fixed or written down, tests pass, review section committed in the
+W7 receipt, console step settled). NOT registered (the pending herdr-goal set was killed for the self-clear). Review it (keep:
+the console step is now settled by the owner's 10:5x selector, the rest still open) and re-set via herdr-goal self (bg). NEXT:
+ (A) zd 20261020-105100-b40c (Codex Luna, task 3c6e97b `2026-10-20_task_w7_verifier_sram_fix_v1.md`): `zd wait` it (one bg
+     wait). Review its diff: runner decodes capture/telemetry.sav with read_crc_checked_payload and validates THAT text (not
+     guest_usb.log), writes telemetry.txt, strict.json carries sram_meta + case_summary; verifier --sram/--text/--aggregate;
+     tests incl. synthetic SRAM envelope + USB-only text must fail; receipt addendum; ROM zhash unchanged (A f0a2ef5e...,
+     B 34152a9e...). Run `.venv/bin/pytest -q experiments/t64_quality/test_w7_overlap_v1.py`. Then append a section
+     "Review (t64-codesign, 2026-10-20)" to `2026-10-20_w7_overlap_build_receipt_v1.md`: checked by reading (P1 queue order
+     K0 K1|V0 K2|..., qcodes written back in S_AQUANT before the hook, per-head raw_k/raw_v slices, wcodes[h] wb before V(h);
+     P2 8 cmds + chunk slices; P3 op order = e_step (loop outer, layer inner, K/V loop 0), plan counts re-derived by hand;
+     P5 ISR defers via p5_polling, ring.finished[] single-word, cache invalidate in main after finalized, chain quiesced before
+     every USB print; P4 re-check under guard; abort() interposed by crash_recovery -> bounded poll + self-reboot);
+     blocker = SRAM-vs-USB verification (fixed in b40c); non-blocking = ISR/poll check DMA-busy only while start aborts on
+     DMA|IO busy (trigger only an async io_write right before an issue, i.e. a host AUX message mid-run; fail-safe) -> v2.
+     Commit -> goal met -> `herdr-goal clear self` (bg).
+ (B) W7 console runs, owner selector 10:5x "Run once fix lands" (row in OWNER ASKS; desc verbatim there). New /goal "W7
+     measured" (A x3 + B x3 sessions, aggregate JSON committed, predictions scored later). Lock check first
+     (/tmp/tensor64-sc64-supervisor.lock free, no other HIL agent), commands from the receipt addendum, outputs create-only
+     /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<ts>_{a,b}_s{1,2,3}. Guest crash or freeze: STOP, no retry,
+     selector to owner for reset. After all 6: --aggregate -> MEASURED-PHYS table in a results note + ledger; tell owner.
+ (C) W6 GLM Full: glm-lead r3 ETA raw/glm_full.json ~12:30 PM (worst ~2:50 PM) -> anonymize.py glm_full -> commit answers/.
+     Flash: no WRX80 window yet (non-blocking).
+ (D) W4 4-way grading after the T64 Lead's MoE re-run (W5D reading + re-run ask sent 10:4x: X3/X4 prev_token_early 50M+200M).
+ (E) Backlog: hang-note audit fixes (after W7 runs; sc64aux change must not race them), W7 v2 ISR busy hardening, VI-off decode
+     probe, sweep vetting probes, SIM v2.4, ALM 7ec6b4e review, one batched GPU request to the T64 Lead.
+
 ## HANDOFF #21 (10:3x PDT 2026-10-20, self-clear at ~200k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 No /goal active (EBUS goal met 08:51, e0eeb2b; cleared). Set none unless the owner asks. NEXT, in order:
  (A) W7 review: Luna zd 20261020-081229-599f COMPLETED 08:51 (ROMs A/B built + pushed). Review its commits + receipt
@@ -636,3 +664,4 @@ Facts for picks (kept):
   io_write just before an issue (only after a host AUX message mid-run) aborts -> interposed abort = bounded crash poll ->
   self-reboot (fail-safe, not a hang). v2 hardening: check both bits / bounded IO-busy wait.
 - 10:5x Owner selector: W7 runs once the fix lands (row above).
+- 11:0x context hook ~200k -> handoff #22, self-clear (zd b40c still running; goal set process killed, re-set fresh).
