@@ -77,7 +77,13 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   20261019-222117-74ed); NO own teacher training (owner).
   OWNER ~22:3x (verbatim, relayed): "You can try 12K if that makes more sense" -> arms T08 (fresh 8K control) + T12 first, T16
   third; byte-matched; Luna xhigh zd 20261019-222545-821d (task 9b7fb16) builds tokenizers/data/bpb scorer/queue rows on CPU;
-  I review, append after W5 rows. WRX80 Lead asked for <=8 CPU threads.
+  I review, append after W5 rows. WRX80 Lead asked for <=8 CPU threads. WRX80 Lead APPROVED: <=8 thr BelowNormal, free RAM >=32 GB, T: I/O
+  <=200 MB/s, tripwire drop to 4; split Data Lead 18 + Luna 8 after GLM unloads (both told).
+- POST-W5 GPU PLAN (pencilled 22:5x; nothing queued until run sheets arrive): (a) tokenizer arms T08+T12, then T16 (~1 h each);
+  (b) t64-codesign eval instrument v1 (owner selector 22:0x; scoring L255/L257/L256 forward-only <1 GPU-h; seed-noise check:
+  answer which multi-seed runs exist, W5 X0 has seeds 1996+1997 at 50M/200M, else 2 more L255-recipe seeds); (c) t64-codesign
+  teacher-on-8K transfer (owner 22:3x; plan 965e735 Qwen3.5-0.8B/2B-Base): Stage 2 baseline BPBs ~2 GPU-h, Stage 3 ~30 GPU-h 4090
+  gated on Stage 2 -> needs a lane plan when its gate passes (likely one 4090 for ~1.3 days).
 
 GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
 high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
