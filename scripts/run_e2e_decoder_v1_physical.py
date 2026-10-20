@@ -28,16 +28,25 @@ class Tee:
     def write(self,s):self.stream.write(s);self.file.write(s);self.flush();return len(s)
     def flush(self):self.stream.flush();self.file.flush()
 
+class GuestCrash(RuntimeError):
+    """The guest reported a typed crash (crash_recovery.c) before completion."""
+
+CRASH_GRACE_SECONDS=12.0  # 8 s guest AUX poll window plus its dump and reboot line
+
 def wait_for_guest_save(proc, timeout, cancel_file, log, emit=print):
     """Read raw pipe chunks: TextIO.readline buffering can hide queued lines.
 
     Returns (terminal line, cancelled). Timeout/EOF is not completion and never
     authorizes SRAM access. Partial output is retained even without a newline.
+    A guest T64BENCH,CRASH line raises GuestCrash once the guest's auto-reboot
+    line (or a short grace period) has been logged, instead of waiting out the
+    session while the crashed ROM reboots and crashes again.
     """
     deadline=time.monotonic()+timeout
     pending=''
     terminal=None
     cancelled=False
+    crash=None
     while time.monotonic()<deadline:
         if cancel_file is not None and cancel_file.exists():
             cancelled=True;break
@@ -57,7 +66,14 @@ def wait_for_guest_save(proc, timeout, cancel_file, log, emit=print):
             # a host SRAM read. Only the final complete-DONE save may do so.
             if re.fullmatch(r'T64BENCH,SAVE_DMA_COMPLETE,DONE,seq=[1-9][0-9]*',line.strip()):
                 terminal=line.strip();break
+            if crash is None and line.strip().startswith('T64BENCH,CRASH,'):
+                crash=line.strip()
+                deadline=min(deadline,time.monotonic()+CRASH_GRACE_SECONDS)
+            elif crash is not None and line.strip().startswith('T64BENCH,CRASH_AUTO_REBOOT'):
+                raise GuestCrash(crash)
         if terminal is not None:break
+    if crash is not None and terminal is None:
+        raise GuestCrash(crash)
     return terminal,cancelled
 
 def idle_count_calibrate(out, duration=20.0, samples=9):
