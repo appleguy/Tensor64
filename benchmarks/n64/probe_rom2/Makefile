@@ -7,6 +7,9 @@ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_TITLE = "T64 Probe ROM 2"
 N64_ROM_ELFCOMPRESS = 0
 CFLAGS += -DT64_ROM_BUILD_ID='"t64rom2:probe_rom2_v1"'
+ifneq ($(strip $(PI_EXPECTED_CRC)),)
+CFLAGS += -DPI_EXPECTED_CRC=$(PI_EXPECTED_CRC)
+endif
 
 include $(N64_INST)/include/n64.mk
 

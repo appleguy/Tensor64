@@ -27,7 +27,10 @@
 #define CACHE_LINE_BYTES 16u
 #define GUARD_BYTES 16u
 #define GUARD_PATTERN 0xA5u
+#ifndef PI_EXPECTED_CRC
+/* The native build script replaces this bootstrap value after its layout pass. */
 #define PI_EXPECTED_CRC 0x9A65002Cu
+#endif
 #define PI_DRAM_REG (*(volatile uint32_t *)0xA4600000u)
 #define PI_CART_REG (*(volatile uint32_t *)0xA4600004u)
 #define PI_WR_LEN_REG (*(volatile uint32_t *)0xA460000Cu)

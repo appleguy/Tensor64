@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import argparse
 import json
 import math
 from pathlib import Path
@@ -41,8 +42,8 @@ def crc(data: bytes) -> int:
     return zlib.crc32(data) & 0xFFFFFFFF
 
 
-def pi_payload_crc() -> int:
-    remaining = PI_BYTES
+def make_pi_payload(size: int = PI_ASSET_BYTES) -> bytes:
+    remaining = size
     counter = 0
     payload = bytearray()
     while remaining:
@@ -53,7 +54,33 @@ def pi_payload_crc() -> int:
         payload.extend(chunk)
         remaining -= len(chunk)
         counter += 1
-    return crc(bytes(payload))
+    return bytes(payload)
+
+
+def pi_source_offset(asset_base: int) -> int:
+    """Match ROM 2's advance to the next 64 KiB PI source boundary."""
+    return (0x10000 - (asset_base & 0xFFFF)) & 0xFFFF
+
+
+def pi_payload_crc(asset: bytes, asset_base: int) -> int:
+    """CRC the exact 1 MiB window selected by setup_pi_source()."""
+    source_offset = pi_source_offset(asset_base)
+    end = source_offset + PI_BYTES
+    if end > len(asset):
+        raise ValueError(
+            f"aligned PI window [{source_offset:#x}, {end:#x}) exceeds asset size {len(asset):#x}"
+        )
+    return crc(asset[source_offset:end])
+
+
+def pi_rom_layout(rom: bytes, asset: bytes) -> tuple[int, int, int]:
+    """Return (ROM address, aligned source offset, CRC) for the embedded PI asset."""
+    rom_offset = rom.find(asset)
+    if rom_offset < 0 or rom.find(asset, rom_offset + 1) >= 0:
+        raise ValueError("PI asset must occur exactly once in the linked ROM")
+    asset_base = 0x10000000 + rom_offset
+    source_offset = pi_source_offset(asset_base)
+    return asset_base, source_offset, pi_payload_crc(asset, asset_base)
 
 
 def pi_asset_sha256() -> str:
@@ -124,6 +151,10 @@ def rate_prediction(median: float, low: float, high: float,
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rom", type=Path, required=True,
+                        help="linked z64 used to resolve the PI asset's actual ROM address")
+    args = parser.parse_args()
     cases: list[dict[str, object]] = []
 
     def add(family: str, label: str, settings: dict[str, object],
@@ -208,6 +239,8 @@ def main() -> None:
                         }, rate_prediction(median, low, high, "MMAC/s", macs),
                             gemv_crc(weight_kind, activation_kind, rows), provenance, overlap)
 
+    asset = (HERE / "build" / "fsroot" / "probe_rom2_pi.bin").read_bytes()
+    asset_base, source_offset, expected_pi_crc = pi_rom_layout(args.rom.read_bytes(), asset)
     manifest = {
         "manifest_schema": "tensor64_probe_rom2_run_manifest_v1",
         "task_id": "20261019-160634-8949",
@@ -231,7 +264,7 @@ def main() -> None:
             "transfer_bytes": PI_BYTES,
             "asset_bytes": PI_ASSET_BYTES,
             "asset_sha256": pi_asset_sha256(),
-            "expected_dma_crc32": f"{pi_payload_crc():08x}",
+            "expected_dma_crc32": f"{expected_pi_crc:08x}",
             "source_alignment": "runtime source advanced to next 64 KiB boundary",
             "completion": "poll PI_STATUS to idle; exact memcmp to a preloaded expected RDRAM image and CRC32; verify guard bytes",
         },
@@ -249,7 +282,10 @@ def main() -> None:
         },
     }
     OUT.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"wrote {OUT} ({len(cases)} cases, {len(cases) * SAMPLES} records)")
+    print(
+        f"wrote {OUT} ({len(cases)} cases, {len(cases) * SAMPLES} records); "
+        f"PI base={asset_base:#010x} offset={source_offset:#x} crc={expected_pi_crc:08x}"
+    )
 
 
 if __name__ == "__main__":
