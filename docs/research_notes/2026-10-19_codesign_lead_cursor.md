@@ -77,7 +77,10 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:1x 10-20 | "can you tell if the cache is still warm on the other researchers? If so, and changing to low does not blow the cache, maybe we should just resume all of them while it is still warm." -> facts (eval resume: cache read 52,938 / write 4,119, 1h TTL; others expire 00:16-00:19; saving ~$0.30/run) -> selector "One at a time (Recommended)" | this row | DONE: keep sequential with per-run cost/value check |
 | 00:4x 10-20 (selector) | "Run the 9th-bit (EBUS test mode) probe on the console?" -> "Measure first (Recommended)" (desc: "I run only the two read-only RDRAM probes now (register inventory, then page/bank/device latency). They also measure the uncached-access cost an EBUS read or write pays, which answers 'how slow' to within the bus cost. Decide on EBUS after those numbers. No reset needed from you.") | this row + goal | OPEN: B-P1 + B-P2 only; ask again on EBUS with the numbers |
 | 00:5x 10-20 | "I can reset it around 9:15am if needed, do your best before then." | this row + goal | OPEN: owner reset window ~9:15 AM PDT 10-20; do all read-only RDRAM work before then; EBUS (A-P1) only if offered with the B-P1/B-P2 numbers and the owner picks it, run just before 9:15 |
-| 00:5x 10-20 | "Here is the second Gemini report, see recently added to Drive. The other two are running on both services. Which service is better so far?" | Sonnet helper (Drive fetch -> manual_gemini_<topic>.md; unblinded Gemini vs GPT-6 Sol comparison -> manual_service_comparison_v1.md) | RUNNING; answer owner when it lands; teacher + engram running on both services (owner) |
+| 00:5x 10-20 | "Here is the second Gemini report, see recently added to Drive. The other two are running on both services. Which service is better so far?" | manual_gemini_eval.md (Drive 1k-FRfOG..., 00:50 PDT) + manual_service_comparison_v1.md | ANSWERED 01:1x (Sol better; 17/17 Sol spot-checks held; Gemini misattributions, no fabricated papers); Gemini engram still pending (owner) |
+| 01:0x 10-20 | "Can we choose our tokens to be an overlapping set or is that not the best idea?" + "Shouldn't we use Qwen3.8 instead of 3.5? Some 3.8 models even have an engram-like memory." | chat answer 01:1x; task 0eba190 -> zd 20261020-010218-dd59 (pruned-Qwen 8K/12K/16K + ours-patched bytes/token; Qwen3.8 tokenizer/config check) | ANSWERED in chat (recommendation); numbers OPEN (dd59) |
+| 01:0x 10-20 | uploads: GPT-6 Sol TEACHER + ENGRAM reports | manual_gpt6sol_{teacher,engram}.md (b1bd945, 0eba190) | DONE (grade with R2) |
+| 01:0x 10-20 | "Get the latest Google doc for the Argon version of the second to last report" (= Gemini teacher) | manual_gemini_teacher.md (Drive 1NZJIMH8..., 01:01 PDT) + manual_service_comparison_v1.md Teacher section | DONE; owner told: Sol > Gemini on KD 4.2/3.4, eval 4.2/3.8, teacher 4.6/3.4 (unblinded) |
 
 ## HANDOFF (00:5x PDT 2026-10-20, machine clock; O-046 self-clear #14 at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 00:4x 10-20): owner RDRAM Q3 + 9th bit answered with MEASURED-PHYS B-P1/B-P2 numbers;
@@ -94,9 +97,10 @@ NEXT:
      COMMIT before the run; HIL: B-P1 then B-P2 (runner under sc64_session; outputs Tensor64-Private/working/rdram_probe_v1/
      captures/<session>); verify; answer note docs/research_notes/2026-10-20_rdram_physical_answers_v1.md (both owner questions,
      residual per prediction, SIM v2.3 + Pareto v3 stretch implications) = goal done. Then offer EBUS (selector, with numbers).
- (2) Agent helper (Sonnet, in-session) fetching the 2nd Gemini report from Drive -> research_r2_20261019/manual_gemini_<topic>.md
-     + unblinded Gemini-vs-GPT-6-Sol comparison -> manual_service_comparison_v1.md. If it died at the clear: check those files;
-     re-run only what is missing. Answer the owner "Which service is better so far?" briefly with scores.
+ (2) DONE: Gemini eval + teacher saved, comparison manual_service_comparison_v1.md (owner answered). Sol teacher + engram
+     saved (b1bd945, 0eba190). Gemini engram pending (owner). zd 20261020-010218-dd59 (Sonnet, wA:p1D; task 0eba190): Qwen-subset
+     (fully overlapping) 8K/12K/16K bytes/token vs ours + Qwen3.8 tokenizer/config check -> review, give owner the decision number
+     (bytes/token cost of full overlap); then Qwen3.8-27B 4-bit goes into the batched teacher-BPB GPU request to the T64 Lead.
  (3) R2 Claude resume (owner rules in OWNER ASKS 00:0x/00:1x): eval_931f67 resume1 done 00:54 (counter $10.15 incl. first run
      $7.06 -> ~$3.1 resume if cumulative, unconfirmed; 84 turns; NO REPORT.md: the worker obeyed the global self-clear rule and
      wrote CURSOR.md; value = notes q1-q4 74 KB + MEASURED Pythia-70M 10-seed noise + contamination scan). Finish-only resume2
@@ -112,7 +116,8 @@ NEXT:
      study are mine; seed floor X0 s1996/s1997 in the pass-1 ledger entry; L255s2027 running lane 1.
  (6) After 19a8 only (no race with its builds): ROOT-FIX t64_software_reset watchdog task (below).
  (7) Later: R2 grading (KD + eval first; off-panel blind grader), GLM grading, W6 brief, SIM v2.4 in-sample terms.
- Restart a single bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_any.sh" 19a8 7979 a274 <eval resume.done>.
+ Restart a single bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_any.sh" 20261020-004729-19a8 20261020-005205-7979
+ 20261020-003254-a274 20261020-010218-dd59 /Volumes/NVM/Tensor64-Private/working/research_r2/runs/eval_931f67/resume.done
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; `zagent-task-label`; end turns "Needs you: ..."; read Google Docs via
   a Sonnet helper (83 KB doc = ~20k tokens), uploads via cp.
 ROOT-FIX t64_software_reset (O-052 theme, owner asked >=5x): TODAY covered without owner = CPU exception, libdragon RSP crash,
