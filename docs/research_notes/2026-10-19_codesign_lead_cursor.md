@@ -101,6 +101,33 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 15:2x 10-20 (via Neural Dream peer) | owner: "visualizer still visible after finished tests" | park task 786d326 + VI finding | IN PROGRESS: zd b85b (park ROM, VI off) -> my review + 3-session acceptance; t64-lead told the owner the root cause 15:2x |
 | 15:3x 10-20 | "Where is the copy block for SOL7 after its current turn" | manual_sol_20261020/sol7_next_turn_paste_v1.md (be0b569; the 15:3x block was chat-only and lost at the clear, rebuilt) | ANSWERED in chat 15:3x |
 
+## HANDOFF #31 (15:4x PDT 2026-10-20 machine clock, self-clear at ~201k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, set 15:3x, re-injected by herdr): park teardown accepted + VI A/B measured. KEEP it.
+DONE: park diff 7069211 reviewed OK; host tests 11/11 PASS (run by me 15:3x; all fallback paths mocked, fixture ports);
+t64-lead told park is live; VI build 704fbd5 byte-checked; predictions FROZEN 2c6185e; analyzer 3a57e2e (verified vs SOL6 A/B).
+BATCH STOPPED after session 1 (15:34-15:39, run_r1_mode_1: rc=0, accepted_bit_exact, 489.031 ms/token). TWO BUGS FOUND:
+ (B1) PARK UPLOAD FAILED in teardown -> "fallback AUX reboot" (console then warm-booted the staged decoder again = the old
+     behaviour). park_console() swallows rc/stderr, so cause unknown. NEXT: add failure logging (rc, timeout, stderr tail) to
+     park_console; then in ONE locked session (python sc64_session wrapper) run the exact command by hand with timing:
+     dist/summercart64_payload/host-tools/sc64deployer -p serial://<port> upload --reboot --no-shadow
+     /Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64. Suspects: 8 s timeout too short (decoder runners use
+     timeout 180 for upload --reboot), the runner's debug listener still holding the port at teardown, or missing
+     --save-type. Fix, host-test, re-accept. Tell t64-lead park is NOT yet working (fallback = old behaviour, no harm).
+ (B2) VI ROMs INVALID: (a) GCC folded const t64_vi_cfg.mode from its initializer: main does the volatile lw at 0x800111f8
+     but discards it and passes constant 0 (move a1,zero at 0x80011360) -> every variant ran as mode 0 (guest printed
+     T64VI,mode=0,ctrl=0x0,origin=0x7e500,width=320: inherited VI was OFF). Fix in build_sol5_pipeline_v1.py vi_code: read
+     through a laundered pointer (const volatile uint32_t *p=&t64_vi_cfg.mode; __asm__ volatile("":"+r"(p)); mode=*p) and
+     VERIFY BY DISASSEMBLY that the loaded value reaches t64_vi_select (not a constant). (b) Wrong GEMV overlay: manifest
+     gemv_overlay_origin = kernels/rsp_scaled_i4.S@8e73370 vs A/B SOL5 = sol5_pipeline_v1/rsp_gemv_pipeline... -> gemv
+     262.3 vs 211.6 (+24%), head 43.3 vs 34.4; CPU stages equal. Rebuild with the SAME overlay flags as
+     Tensor64-Private/working/sol6_gemv_eval/full_decoder_sol5 (find its build command: its manifest/receipt or
+     ab_runs/*/manifest.json gemv_overlay_origin), new dir vi_mode_ab_v2 (v1 is evidence; keep). Then re-freeze: V8 absolute
+     ~430 again; V1-V7, V9, V10 unchanged -> note s1 addendum + commit BEFORE the first v2 session. Session-1 datum kept as
+     evidence (inherited VI off, baseline overlay, 489.0).
+ Then: rerun batch (scratchpad vi_ab_batch.sh with W=vi_mode_ab_v2), park acceptance (parked=1 per session), analyze, results
+ s2, ledger row, tell owner (screen dark + VI cost) + t64-lead. Bugs are mine to fix (small); or zd --auto bounded-code with
+ the exact spec above and review the disassembly myself. Console idle (no session of mine running).
+
 ## HANDOFF #30 (15:5x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 15:3x): park teardown accepted on the console + VI-mode decoder A/B measured.
 DONE: park diff 7069211 reviewed OK (already pushed by the worker; t64-lead told 15:5x); VI build 704fbd5 reviewed (cmp: only
@@ -946,3 +973,4 @@ Facts for picks (kept):
   (VI finding: decoder inherits the previous ROM's VI state; sc64aux_reboot only masks VI intr). Park task amended (VI off).
   W6 H anonymized ffcacf2. model_fit line delivered to z-agent-lead. Self-clear at ~205k (handoff #29).
 - 15:27 RESTART #30 (self-clear). Owner asks last 60 min all recorded (15:10/15:17 Neural Dream rows in log 15:1x/15:2x; 15:22/15:25 row 100). New /goal set: park ROM console acceptance + VI-mode A/B (goals/t64-codesign.txt). Misrouted codex L2/L19 receipt forwarded to t64-lead. Both workers (b85b, f9a1) still working; one bg zd wait chain. Sol at phase 4/6 (eaa1744), uncommitted edits in sol7_gemv. Owner asked for the SOL7 paste block -> be0b569. Prior evidence for VI predictions: rdram_physical_answers_v1.md:104-124 (active 640-wide scan taxes CPU uncached ~2%, cache fills ~3%, SP DMA ~5%; frozen decode prediction there: -1 to -3%).
+- 15:3x-15:4x VI batch session 1 PASS bit-exact but stopped: park fell back to AUX (B1) and VI mode word folded to 0 + wrong GEMV overlay (B2); see HANDOFF #31. Host park tests 11/11 PASS.
