@@ -52,6 +52,9 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   capacity W4 brief with Full/Sol/Fable, graded per question + checked predictions -> sent to t64-codesign (owns W4) with the owner's
   words -> PENDING (its W4), then model_fit.json rows via z-agent Lead.
 
+GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
+high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
+
 ## HANDOFF 2026-10-19 16:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS + this block; Lead on Opus high)
 Since 15:58 (all in ledger 15:53 / 15:56 / 16:06 / 16:35): wave31 graded (teacher IF saturated, DPO base L97n); L257 NOT adopted
 (IF +.025 vs L97m but EOS .957 < .98); MoE L120/L130 scored (Engram >> MoE > dense at 1B; rescore reasoning-slice anomaly open);
