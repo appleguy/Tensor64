@@ -141,6 +141,15 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   W5 pass-1/2 pointer (ledger b2536e0 + MoE-fault ownership) DELIVERED to t64-codesign (it is working again); L256 IF launcher alive on the 3090
   (now DPOoff_L97p ifeval-lite seeds, 00:55), GPUs 0/1 ~90% (L255s2027 + profile). WRX80 reachable: `ssh wrx80 'powershell -NoProfile -Command "..."'`.
   Idle until Luna replies: do NOT poll; on its "regenerated" prompt run the manifest check + scorer gate (HANDOFF 00:55 block).
+- 01:0x-01:2x: Luna regenerated eval samples 01:00 (manifest sha b3a5e189; bytes/token + G1 counts match my reference EXACTLY; frozen
+  re-encode delta 0). SCORER GATE on frozen-8K L255 (3090, ~5 min; launcher tmp/t64-lead/run_tokcmp_gate_L255.cmd, gate dir
+  T:\z-scratch\t64q1\tok_cmp_20261019\gate, result T:\z-scratch\t64q1\rescore\tokcmp_gate_L255_frozen8k.json): run 1 died on a validator bug
+  (G1 rows have append_eos=true, validate_sample_rows re-encoded without EOS; fix in my scratch copy tmp/t64-lead/tokcmp/bpb_rescore_v1.gated.py,
+  sent to Luna to apply in the repo; diff the repo file vs the gated copy). Run 2: simplewiki -1.1e-5, facts +1.5e-5 PASS; GENERAL +0.0172
+  nats/token FAIL (limit 0.002). Cause found: eval-samples omits merge_policy_exclusions (reference val_rescore unions the policy list into
+  val+train general), so general windows are from a different doc pool. Luna asked 01:2x to apply the merge + regenerate ('regenerated2' + new
+  manifest sha); then RE-RUN the gate (same cmd; copy the final repo bpb_rescore_v1.py to the gate dir, re-scp new samples to tmp/t64-lead/tokcmp).
+  Gate passes only if all three families <= 0.002. Compile (w1:pV, restarted 00:49) unaffected: it already pins the policy list for train.
 
 ## HANDOFF 2026-10-20 00:55 PDT (O-046 self-clear at ~200k; machine clock; READ OWNER ASKS first; Lead on Opus high; /goal ACTIVE = tokenizer verdict, text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; on restart: goal review (keep unless the owner changed priority), re-set with `herdr-goal self FILE` in a background shell, log keep/update here)
 No new owner input this session (only peer messages). Goal review at 00:3x = KEEP.
