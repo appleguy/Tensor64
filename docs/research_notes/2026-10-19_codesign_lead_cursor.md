@@ -423,3 +423,10 @@ Facts for picks (kept):
   resume, Drive helper. NEXT on 19a8: review receipt + diffs, freeze B-P2 predictions (commit) -> HIL B-P1 then B-P2 under lock
   (python3 scripts/run_rdram_probe_physical.py ...), parse/verify, answer note. After 19a8: watchdog ROOT-FIX task (crash_recovery.c
   timer AUX poll; must not race 19a8's builds).
+- 01:0x owner uploaded the GPT-6 Sol TEACHER deep-research report -> research_r2_20261019/manual_gpt6sol_teacher.md (zhash
+  dfd601f6..). First read (mine): agrees with plan 965e735 (Qwen3.5 exact-subset copy + FVT for the 4.7% + ALM; keep 8K; no
+  ZeTT hypernet, no byteify); new: 2B as FIRST teacher (0.8B smoke only), overlap PROBABILITY-mass gate (median >= .95, p10 >= .85)
+  instead of string overlap, retention gates (BPB <= 2% worse, aggregate >= 97%), uint16-id top-k cache (132 GB/1B tok at k=32),
+  12K/16K as SUPERSETS of the 8K tokenizer (Luna's tok12k/16k are independent builds: fine for the prereg quality verdict, matters
+  for teacher-transfer reuse); fixed-bytes comparison already in prereg 431a28e. Citations are ChatGPT-internal markers, no URLs
+  (lower verifiability). Gemini teacher pending (owner).
