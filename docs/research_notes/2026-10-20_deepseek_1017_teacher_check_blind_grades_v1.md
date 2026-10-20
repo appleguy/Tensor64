@@ -64,3 +64,17 @@ Valid items: A 15/15, B 15/15, C 15/15 (no clipped). Refusal errors 0/0/0. Unsup
 | lenient (no (b) counted) | A / B / C | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 
 Visible-token distributions (script over `visible_final_tokens_proxy`, 15 items each, nearest-rank p90): A median 26, p90 36, mean 27.13; B median 24, p90 40, mean 27.93; C median 26, p90 34, mean 27.00; all 15 items of every label are at most 96 tokens. The length pass bar (median at most 85% of BOTH baselines) needs the key.
+
+## Reveal (after the grades above were committed as 0a8a403; key `/Volumes/NVM/AI Agent Runtime/mac-host/deepseek-1017/blind_key.jsonl`, labels shuffle per item, 15 items per arm)
+
+| Model | Valid (of 15) | Factual errors strict / lenient | Critical omissions strict / lenient | Unsupported-premise | Refusals | Clipped | Median tokens | p90 | Mean | Share <= 96 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| mac-colibri-deepseek-v41-flash | 15 | 0 / 0 | 0 / 0 | 0 | 0 | 0 | 25 | 36 | 26.93 | 100 % |
+| mac-colibri-glm53-flash | 15 | 0 / 0 | 0 / 0 | 0 | 0 | 0 | 28 | 36 | 29.07 | 100 % |
+| mtplx-flash-next-optimized-quality (Qwen) | 15 | 3 / 0 (R04, R08, R15) | 1 / 0 (R05) | 0 | 0 | 0 | 25 | 34 | 26.07 | 100 % |
+
+Material additions (strict / lenient): DeepSeek 1 / 0 (R11 meta-statement), GLM Flash 1 / 0 (R01 derived 222), Qwen 1 / 0 (R13 "with unknown outcomes"). Per-model medians and p90 by script over the key-joined grade rows (nearest-rank p90).
+
+Pass bar for DeepSeek 1017 (grade_template.md): (1) zero material factual errors: PASS (0 strict, 0 lenient); (2) zero critical omissions: PASS; (4) zero unsupported-premise acceptances: PASS; (5) all 15 valid and unclipped: PASS; (3) median at most 85 % of BOTH the GLM Flash and the Qwen Flash-Next medians: FAIL. Ratios: 25 / 28 = 0.893 vs GLM Flash (needs <= 0.85), 25 / 25 = 1.000 vs Qwen Flash-Next. **Verdict: DeepSeek 1017 does NOT pass the pre-registered bar; it fails only the length condition.** Its answers are as faithful as GLM Flash's and cleaner than Qwen's borderline calls, but they are not shorter than what we already run: the "claims shorter outputs" hypothesis is not supported on this pilot (mean 26.9 vs GLM 29.1 and Qwen 26.1).
+
+Caveats: 15 short items of 18-50 visible tokens where the source sentence already fixes the length (a floor effect; a 0.85 ratio of a 25-token median is a 3-token difference), the token count is a punctuation-aware word proxy, one sample per item, one decoding setting per arm, the template and its bar were written by a Luna desk study, borderline calls are mine (one grader). Directional pilot, not a ranking.
