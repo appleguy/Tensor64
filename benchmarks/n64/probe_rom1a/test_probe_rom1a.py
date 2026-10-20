@@ -143,6 +143,13 @@ class ProbeRom1aVerifierTests(unittest.TestCase):
         self.assertNotRegex(compute, r"move\s+s6,\s*a0\b")
         self.assertRegex(compute, r"andi\s+s6,\s*a0,\s*0xFF\b")
 
+    def test_int2_unpack_avoids_vshift_macros(self):
+        # .Lcompute overwrites $v30/$v31 (libdragon vshift/vshift8), so the
+        # INT2 unpack must use its own vmudl constants (v2e INT2 failures).
+        source = (HERE / "rsp_i4_probe.S").read_text(encoding="utf-8")
+        unpack = source.split(".Lint2_unpack_loop:", 1)[1].split(".Ldecode_done:", 1)[0]
+        self.assertNotRegex(unpack, r"\bvsrl8?\b")
+
     def test_complete_capture(self):
         result = verify_probe_rom1a.verify_capture(capture(), MANIFEST)
         self.assertEqual(result["status"], "validated_complete")

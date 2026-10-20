@@ -49,6 +49,8 @@ P_CONST_DATA:
     .half 256,256,256,256,256,256,256,256
     .half 16,16,16,16,16,16,16,16
     .half 8,8,8,8,8,8,8,8
+    /* INT2 unpack: vmudl multipliers for logical right shifts 2,4,...,14. */
+    .half 16384,4096,1024,256,64,16,4,1
 
 .text
 .macro unpack_4words off0, off1, off2, off3
@@ -327,17 +329,22 @@ Probe_Store:
     ctc2 zero, COP2_CTRL_VCO
     li   t8, P_PACK
     li   t9, P_DENSE
+    /* Do not use libdragon vsrl/vsrl8 here: they multiply by vshift/vshift8
+     * ($v30/$v31), which .Lcompute overwrites (zero / mode constant). That
+     * zeroed columns 1-7 and failed every INT2 case on the console (v2e). */
+    li   t0, P_CONST
+    lqv  $v25, 0, 0x50, t0
     li   t6, 8
 .Lint2_unpack_loop:
     lqv  $v16, 0, 0x00, t8
     vand $v00, $v16, $v24
-    vsrl $v01, $v16, 2
-    vsrl $v02, $v16, 4
-    vsrl $v03, $v16, 6
-    vsrl $v04, $v16, 8
-    vsrl8 $v05, $v16, 10
-    vsrl8 $v06, $v16, 12
-    vsrl8 $v07, $v16, 14
+    vmudl $v01, $v16, $v25.e0
+    vmudl $v02, $v16, $v25.e1
+    vmudl $v03, $v16, $v25.e2
+    vmudl $v04, $v16, $v25.e3
+    vmudl $v05, $v16, $v25.e4
+    vmudl $v06, $v16, $v25.e5
+    vmudl $v07, $v16, $v25.e6
     vand $v01, $v01, $v24
     vand $v02, $v02, $v24
     vand $v03, $v03, $v24
