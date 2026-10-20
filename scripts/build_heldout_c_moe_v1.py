@@ -211,14 +211,14 @@ def main():
     files['benchmarks/n64/heldout_c_moe_v1/host_reference.c']=(OWN/'host_reference.c').read_bytes()
     for name in ['hardware_telemetry.c','hardware_telemetry.h','sc64aux.c','sc64aux.h','crash_recovery.c','crash_recovery.h']:
         files['benchmarks/n64/'+name]=(ROOT/'benchmarks/n64'/name).read_bytes()
-    files[KERNEL+'rsp_scaled_i4.S']=(ROOT/'benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline.S').read_bytes()
+    files[KERNEL+'rsp_scaled_i4.S']=(ROOT/'benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S').read_bytes()  # frozen-plan SOL5 profile, as ROM A / X5
     for name,data in files.items():
         dest=out/'source'/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
     for n in ['rsp_scaled_i4.S','rsp_attention_kv.S']:
         shutil.copyfile(out/'source'/KERNEL/n,out/'source'/CORE/n)
     mk=files[CORE+'Makefile'].decode()
     mk=mk.replace('CFLAGS += -I$(SOURCE_DIR)', 'CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64/heldout_c_moe_v1')
-    mk=mk.replace('OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o', 'OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/moe_contract.o $(BUILD_DIR)/e2e_core.o')
+    mk=mk.replace('OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o', 'OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o $(BUILD_DIR)/moe_contract.o')
     mk=mk.replace('$(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/rsp_scaled_i4.o', '$(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/rsp_scaled_i4.o')
     mk+='\nLDFLAGS += --wrap=debug_assert_func_f\n'
     old='$(BUILD_DIR)/fsroot/weights.bin $(BUILD_DIR)/fsroot/prompts.bin'
@@ -254,6 +254,10 @@ def main():
     env=dict(os.environ);env['N64_INST']=str(a.n64_inst);env['PATH']=str(a.n64_inst/'bin')+os.pathsep+env.get('PATH','')
     subprocess.run(['make','-f',str(out/'source'/CORE/'Makefile'),'-j4',f'PROJECT_ROOT={out/"source"}',f'ROM_BUILD_ID={build_id}','all'],cwd=work,env=env,check=True)
     shutil.copy2(work/'e2e_decoder_v1.z64',out/'heldout_c_moe_v1.z64');shutil.copy2(work/'obj/e2e_decoder_v1.elf',out/'heldout_c_moe_v1.elf')
+    alias_proc=subprocess.run([sys.executable,str(ROOT/'scripts/check_icache_alias.py'),'--elf',str(out/'heldout_c_moe_v1.elf'),'--pair','attention:lrintf','--nm',str(a.n64_inst/'bin/mips64-elf-nm')],capture_output=True,text=True)
+    (out/'icache_alias.json').write_text(alias_proc.stdout)
+    if alias_proc.returncode!=0:raise RuntimeError('I-cache alias between attention and lrintf; see '+str(out/'icache_alias.json'))
+    icache_alias=json.loads(alias_proc.stdout)
     subprocess.run([sys.executable,str(ROOT/'benchmarks/n64/patch_telemetry_rom_header.py'),str(out/'heldout_c_moe_v1.z64')],check=True)
     rom=bytearray((out/'heldout_c_moe_v1.z64').read_bytes());rom[:4]=bytes.fromhex('801f0705');(out/'heldout_c_moe_v1.z64').write_bytes(rom)
     inst=str(a.n64_inst);gcc=subprocess.check_output([inst+'/bin/mips64-elf-gcc','--version'],text=True).splitlines()[0]
@@ -261,7 +265,7 @@ def main():
     shutil.copyfile(Path(__file__),out/'builder.py')
     layout=cart_layout(bytes(rom),(work/'obj/e2e_decoder_v1.dfs').read_bytes(),
         (work/'obj/e2e_decoder_v1.elf.stripped').read_bytes(),(work/'obj/e2e_decoder_v1.elf.sym').read_bytes(),list(assets))
-    manifest={'schema':'tensor64-heldout-c-moe-build-v1','rom_build_id':build_id,'rom_sha256':sha(rom),'elf_sha256':sha((out/'heldout_c_moe_v1.elf').read_bytes()),'rom_bytes':len(rom),'expected_sha256':sha((out/'expected.json').read_bytes()),'capacity_plan_sha256':sha(plan_path.read_bytes()),'source_sha256':source_hashes,'source_fingerprint':fingerprint,'source_ref':ref,'prompt_tokens':126,'generated_tokens':3,'repetitions_per_case':a.reps,'prompt_count':a.prompt_count,'usb_progress':'MOEP debugf lines (v2.1)','context_length':128,'case_order':['ctrl_resident','x3_moe8','x4_moe32','x3_moe8_sd8'],'expert_bank_bytes':EXPERT_BYTES,'expert_bank_count':96,'router_seed':0xc0ffee,'weight_seeds':{'1024':0xc003,'512':0xc512},'expert_seeds':'0xc100 + layer*100 + expert','pi':{'lat':5,'pwd':5,'pgs':15,'rls':1},'physical_upload_performed':False,'physical_measurement_taken':False,'video_heartbeat_hz':0,'assets':{n:{'bytes':len(v),'sha256':sha(v),'crc32':f'{zlib.crc32(v)&0xffffffff:08x}'} for n,v in assets.items()},'gcc':gcc,'n64_inst':inst,'build_dir':str(out),'hil_command':f"python3 scripts/run_heldout_c_moe_v1_physical.py --build '{out}' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/hil_capture'",'cart_sdram_layout':layout,'rdram_layout':{'expert_slots':'3 x 417,792 B, one per layer','expert_full_bank_set':'never resident; source is SC64 ROM SDRAM','limit_bytes':7597480}}
+    manifest={'schema':'tensor64-heldout-c-moe-build-v1','rom_build_id':build_id,'rom_sha256':sha(rom),'elf_sha256':sha((out/'heldout_c_moe_v1.elf').read_bytes()),'rom_bytes':len(rom),'expected_sha256':sha((out/'expected.json').read_bytes()),'capacity_plan_sha256':sha(plan_path.read_bytes()),'source_sha256':source_hashes,'source_fingerprint':fingerprint,'source_ref':ref,'gemv_overlay':'rsp_gemv_pipeline_cached_wait.S','gemv_overlay_sha256':sha(files[KERNEL+'rsp_scaled_i4.S']),'icache_alias':icache_alias,'prompt_tokens':126,'generated_tokens':3,'repetitions_per_case':a.reps,'prompt_count':a.prompt_count,'usb_progress':'MOEP debugf lines (v2.1)','context_length':128,'case_order':['ctrl_resident','x3_moe8','x4_moe32','x3_moe8_sd8'],'expert_bank_bytes':EXPERT_BYTES,'expert_bank_count':96,'router_seed':0xc0ffee,'weight_seeds':{'1024':0xc003,'512':0xc512},'expert_seeds':'0xc100 + layer*100 + expert','pi':{'lat':5,'pwd':5,'pgs':15,'rls':1},'physical_upload_performed':False,'physical_measurement_taken':False,'video_heartbeat_hz':0,'assets':{n:{'bytes':len(v),'sha256':sha(v),'crc32':f'{zlib.crc32(v)&0xffffffff:08x}'} for n,v in assets.items()},'gcc':gcc,'n64_inst':inst,'build_dir':str(out),'hil_command':f"python3 scripts/run_heldout_c_moe_v1_physical.py --build '{out}' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/hil_capture'",'cart_sdram_layout':layout,'rdram_layout':{'expert_slots':'3 x 417,792 B, one per layer','expert_full_bank_set':'never resident; source is SC64 ROM SDRAM','limit_bytes':7597480}}
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
     print(json.dumps({'build_dir':str(out),'rom_sha256':manifest['rom_sha256'],'rom_bytes':len(rom),'expert_bank_count':96,'oracle_rows':len(rows)},indent=2))
 
