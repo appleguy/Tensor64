@@ -1,0 +1,189 @@
+cycle,phase,SU,VU,assumption
+0,high_preload,"LPV raw0, pair=0",,"SU LPV, 3-load-delay slots"
+1,high_preload,"LPV raw1, pair=1",,"SU LPV, 3-load-delay slots"
+2,high_preload,"LPV raw2, pair=2",,"SU LPV, 3-load-delay slots"
+3,high_preload,"LPV raw3, pair=3",,"SU LPV, 3-load-delay slots"
+4,high_and,"LPV v4, pair=4","VAND v8, v0, 0xF000; pair=0",SU/VU dual issue candidate; raw banks alternate
+5,high_and,"LPV v5, pair=5","VAND v9, v1, 0xF000; pair=1",SU/VU dual issue candidate; raw banks alternate
+6,high_and,"LPV v6, pair=6","VAND v10, v2, 0xF000; pair=2",SU/VU dual issue candidate; raw banks alternate
+7,high_and,"LPV v7, pair=7","VAND v11, v3, 0xF000; pair=3",SU/VU dual issue candidate; raw banks alternate
+8,high_mac,,"VMUDN v28,v8,act_even[0]",four cycles after VAND; scalar signed int16
+9,high_mac,,"VMADN v28,v9,act_even[1]",four cycles after VAND; scalar signed int16
+10,high_mac,,"VMADN v28,v10,act_even[2]",four cycles after VAND; scalar signed int16
+11,high_mac,,"VMADN v28,v11,act_even[3]",four cycles after VAND; scalar signed int16
+12,high_and,"LPV v0, pair=8","VAND v8, v4, 0xF000; pair=4",SU/VU dual issue candidate; raw banks alternate
+13,high_and,"LPV v1, pair=9","VAND v9, v5, 0xF000; pair=5",SU/VU dual issue candidate; raw banks alternate
+14,high_and,"LPV v2, pair=10","VAND v10, v6, 0xF000; pair=6",SU/VU dual issue candidate; raw banks alternate
+15,high_and,"LPV v3, pair=11","VAND v11, v7, 0xF000; pair=7",SU/VU dual issue candidate; raw banks alternate
+16,high_mac,,"VMADN v28,v8,act_even[4]",four cycles after VAND; scalar signed int16
+17,high_mac,,"VMADN v28,v9,act_even[5]",four cycles after VAND; scalar signed int16
+18,high_mac,,"VMADN v28,v10,act_even[6]",four cycles after VAND; scalar signed int16
+19,high_mac,,"VMADN v28,v11,act_even[7]",four cycles after VAND; scalar signed int16
+20,high_and,"LPV v4, pair=12","VAND v8, v0, 0xF000; pair=8",SU/VU dual issue candidate; raw banks alternate
+21,high_and,"LPV v5, pair=13","VAND v9, v1, 0xF000; pair=9",SU/VU dual issue candidate; raw banks alternate
+22,high_and,"LPV v6, pair=14","VAND v10, v2, 0xF000; pair=10",SU/VU dual issue candidate; raw banks alternate
+23,high_and,"LPV v7, pair=15","VAND v11, v3, 0xF000; pair=11",SU/VU dual issue candidate; raw banks alternate
+24,high_mac,,"VMADN v28,v8,act_even[8]",four cycles after VAND; scalar signed int16
+25,high_mac,,"VMADN v28,v9,act_even[9]",four cycles after VAND; scalar signed int16
+26,high_mac,,"VMADN v28,v10,act_even[10]",four cycles after VAND; scalar signed int16
+27,high_mac,,"VMADN v28,v11,act_even[11]",four cycles after VAND; scalar signed int16
+28,high_and,"LPV v0, pair=16","VAND v8, v4, 0xF000; pair=12",SU/VU dual issue candidate; raw banks alternate
+29,high_and,"LPV v1, pair=17","VAND v9, v5, 0xF000; pair=13",SU/VU dual issue candidate; raw banks alternate
+30,high_and,"LPV v2, pair=18","VAND v10, v6, 0xF000; pair=14",SU/VU dual issue candidate; raw banks alternate
+31,high_and,"LPV v3, pair=19","VAND v11, v7, 0xF000; pair=15",SU/VU dual issue candidate; raw banks alternate
+32,high_mac,,"VMADN v28,v8,act_even[12]",four cycles after VAND; scalar signed int16
+33,high_mac,,"VMADN v28,v9,act_even[13]",four cycles after VAND; scalar signed int16
+34,high_mac,,"VMADN v28,v10,act_even[14]",four cycles after VAND; scalar signed int16
+35,high_mac,,"VMADN v28,v11,act_even[15]",four cycles after VAND; scalar signed int16
+36,high_and,"LPV v4, pair=20","VAND v8, v0, 0xF000; pair=16",SU/VU dual issue candidate; raw banks alternate
+37,high_and,"LPV v5, pair=21","VAND v9, v1, 0xF000; pair=17",SU/VU dual issue candidate; raw banks alternate
+38,high_and,"LPV v6, pair=22","VAND v10, v2, 0xF000; pair=18",SU/VU dual issue candidate; raw banks alternate
+39,high_and,"LPV v7, pair=23","VAND v11, v3, 0xF000; pair=19",SU/VU dual issue candidate; raw banks alternate
+40,high_mac,,"VMADN v28,v8,act_even[16]",four cycles after VAND; scalar signed int16
+41,high_mac,,"VMADN v28,v9,act_even[17]",four cycles after VAND; scalar signed int16
+42,high_mac,,"VMADN v28,v10,act_even[18]",four cycles after VAND; scalar signed int16
+43,high_mac,,"VMADN v28,v11,act_even[19]",four cycles after VAND; scalar signed int16
+44,high_and,"LPV v0, pair=24","VAND v8, v4, 0xF000; pair=20",SU/VU dual issue candidate; raw banks alternate
+45,high_and,"LPV v1, pair=25","VAND v9, v5, 0xF000; pair=21",SU/VU dual issue candidate; raw banks alternate
+46,high_and,"LPV v2, pair=26","VAND v10, v6, 0xF000; pair=22",SU/VU dual issue candidate; raw banks alternate
+47,high_and,"LPV v3, pair=27","VAND v11, v7, 0xF000; pair=23",SU/VU dual issue candidate; raw banks alternate
+48,high_mac,,"VMADN v28,v8,act_even[20]",four cycles after VAND; scalar signed int16
+49,high_mac,,"VMADN v28,v9,act_even[21]",four cycles after VAND; scalar signed int16
+50,high_mac,,"VMADN v28,v10,act_even[22]",four cycles after VAND; scalar signed int16
+51,high_mac,,"VMADN v28,v11,act_even[23]",four cycles after VAND; scalar signed int16
+52,high_and,"LPV v4, pair=28","VAND v8, v0, 0xF000; pair=24",SU/VU dual issue candidate; raw banks alternate
+53,high_and,"LPV v5, pair=29","VAND v9, v1, 0xF000; pair=25",SU/VU dual issue candidate; raw banks alternate
+54,high_and,"LPV v6, pair=30","VAND v10, v2, 0xF000; pair=26",SU/VU dual issue candidate; raw banks alternate
+55,high_and,"LPV v7, pair=31","VAND v11, v3, 0xF000; pair=27",SU/VU dual issue candidate; raw banks alternate
+56,high_mac,,"VMADN v28,v8,act_even[24]",four cycles after VAND; scalar signed int16
+57,high_mac,,"VMADN v28,v9,act_even[25]",four cycles after VAND; scalar signed int16
+58,high_mac,,"VMADN v28,v10,act_even[26]",four cycles after VAND; scalar signed int16
+59,high_mac,,"VMADN v28,v11,act_even[27]",four cycles after VAND; scalar signed int16
+60,high_and,,"VAND v8, v4, 0xF000; pair=28",at least 4 issue cycles since LPV
+61,high_and,,"VAND v9, v5, 0xF000; pair=29",at least 4 issue cycles since LPV
+62,high_and,,"VAND v10, v6, 0xF000; pair=30",at least 4 issue cycles since LPV
+63,high_and,,"VAND v11, v7, 0xF000; pair=31",at least 4 issue cycles since LPV
+64,high_mac,,"VMADN v28,v8,act_even[28]",four cycles after VAND; scalar signed int16
+65,high_mac,,"VMADN v28,v9,act_even[29]",four cycles after VAND; scalar signed int16
+66,high_mac,,"VMADN v28,v10,act_even[30]",four cycles after VAND; scalar signed int16
+67,high_mac,,"VMADN v28,v11,act_even[31]",four cycles after VAND; scalar signed int16
+68,VU_latency_gap,,,VU result latency gap; SU may do control
+69,VU_latency_gap,,,VU result latency gap; SU may do control
+70,VU_latency_gap,,,VU result latency gap; SU may do control
+71,high_extract,,"VSAR high_acc_LO,ACC_LO",first VSAR four cycles after last MAC; preserve all 48 bits
+72,high_extract,,"VSAR high_acc_MD,ACC_MD",first VSAR four cycles after last MAC; preserve all 48 bits
+73,high_extract,,"VSAR high_acc_HI,ACC_HI",first VSAR four cycles after last MAC; preserve all 48 bits
+74,low_preload,"LPV raw0, pair=0",,"SU LPV, 3-load-delay slots"
+75,low_preload,"LPV raw1, pair=1",,"SU LPV, 3-load-delay slots"
+76,low_preload,"LPV raw2, pair=2",,"SU LPV, 3-load-delay slots"
+77,low_preload,"LPV raw3, pair=3",,"SU LPV, 3-load-delay slots"
+78,low_and,"LPV v4, pair=4","VAND v8, v0, 0x0F00; pair=0",SU/VU dual issue candidate; raw banks alternate
+79,low_and,"LPV v5, pair=5","VAND v9, v1, 0x0F00; pair=1",SU/VU dual issue candidate; raw banks alternate
+80,low_and,"LPV v6, pair=6","VAND v10, v2, 0x0F00; pair=2",SU/VU dual issue candidate; raw banks alternate
+81,low_and,"LPV v7, pair=7","VAND v11, v3, 0x0F00; pair=3",SU/VU dual issue candidate; raw banks alternate
+82,low_mac,,"VMUDN v28,v8,act_odd[0]",four cycles after VAND; scalar signed int16
+83,low_mac,,"VMADN v28,v9,act_odd[1]",four cycles after VAND; scalar signed int16
+84,low_mac,,"VMADN v28,v10,act_odd[2]",four cycles after VAND; scalar signed int16
+85,low_mac,,"VMADN v28,v11,act_odd[3]",four cycles after VAND; scalar signed int16
+86,low_and,"LPV v0, pair=8","VAND v8, v4, 0x0F00; pair=4",SU/VU dual issue candidate; raw banks alternate
+87,low_and,"LPV v1, pair=9","VAND v9, v5, 0x0F00; pair=5",SU/VU dual issue candidate; raw banks alternate
+88,low_and,"LPV v2, pair=10","VAND v10, v6, 0x0F00; pair=6",SU/VU dual issue candidate; raw banks alternate
+89,low_and,"LPV v3, pair=11","VAND v11, v7, 0x0F00; pair=7",SU/VU dual issue candidate; raw banks alternate
+90,low_mac,,"VMADN v28,v8,act_odd[4]",four cycles after VAND; scalar signed int16
+91,low_mac,,"VMADN v28,v9,act_odd[5]",four cycles after VAND; scalar signed int16
+92,low_mac,,"VMADN v28,v10,act_odd[6]",four cycles after VAND; scalar signed int16
+93,low_mac,,"VMADN v28,v11,act_odd[7]",four cycles after VAND; scalar signed int16
+94,low_and,"LPV v4, pair=12","VAND v8, v0, 0x0F00; pair=8",SU/VU dual issue candidate; raw banks alternate
+95,low_and,"LPV v5, pair=13","VAND v9, v1, 0x0F00; pair=9",SU/VU dual issue candidate; raw banks alternate
+96,low_and,"LPV v6, pair=14","VAND v10, v2, 0x0F00; pair=10",SU/VU dual issue candidate; raw banks alternate
+97,low_and,"LPV v7, pair=15","VAND v11, v3, 0x0F00; pair=11",SU/VU dual issue candidate; raw banks alternate
+98,low_mac,,"VMADN v28,v8,act_odd[8]",four cycles after VAND; scalar signed int16
+99,low_mac,,"VMADN v28,v9,act_odd[9]",four cycles after VAND; scalar signed int16
+100,low_mac,,"VMADN v28,v10,act_odd[10]",four cycles after VAND; scalar signed int16
+101,low_mac,,"VMADN v28,v11,act_odd[11]",four cycles after VAND; scalar signed int16
+102,low_and,"LPV v0, pair=16","VAND v8, v4, 0x0F00; pair=12",SU/VU dual issue candidate; raw banks alternate
+103,low_and,"LPV v1, pair=17","VAND v9, v5, 0x0F00; pair=13",SU/VU dual issue candidate; raw banks alternate
+104,low_and,"LPV v2, pair=18","VAND v10, v6, 0x0F00; pair=14",SU/VU dual issue candidate; raw banks alternate
+105,low_and,"LPV v3, pair=19","VAND v11, v7, 0x0F00; pair=15",SU/VU dual issue candidate; raw banks alternate
+106,low_mac,,"VMADN v28,v8,act_odd[12]",four cycles after VAND; scalar signed int16
+107,low_mac,,"VMADN v28,v9,act_odd[13]",four cycles after VAND; scalar signed int16
+108,low_mac,,"VMADN v28,v10,act_odd[14]",four cycles after VAND; scalar signed int16
+109,low_mac,,"VMADN v28,v11,act_odd[15]",four cycles after VAND; scalar signed int16
+110,low_and,"LPV v4, pair=20","VAND v8, v0, 0x0F00; pair=16",SU/VU dual issue candidate; raw banks alternate
+111,low_and,"LPV v5, pair=21","VAND v9, v1, 0x0F00; pair=17",SU/VU dual issue candidate; raw banks alternate
+112,low_and,"LPV v6, pair=22","VAND v10, v2, 0x0F00; pair=18",SU/VU dual issue candidate; raw banks alternate
+113,low_and,"LPV v7, pair=23","VAND v11, v3, 0x0F00; pair=19",SU/VU dual issue candidate; raw banks alternate
+114,low_mac,,"VMADN v28,v8,act_odd[16]",four cycles after VAND; scalar signed int16
+115,low_mac,,"VMADN v28,v9,act_odd[17]",four cycles after VAND; scalar signed int16
+116,low_mac,,"VMADN v28,v10,act_odd[18]",four cycles after VAND; scalar signed int16
+117,low_mac,,"VMADN v28,v11,act_odd[19]",four cycles after VAND; scalar signed int16
+118,low_and,"LPV v0, pair=24","VAND v8, v4, 0x0F00; pair=20",SU/VU dual issue candidate; raw banks alternate
+119,low_and,"LPV v1, pair=25","VAND v9, v5, 0x0F00; pair=21",SU/VU dual issue candidate; raw banks alternate
+120,low_and,"LPV v2, pair=26","VAND v10, v6, 0x0F00; pair=22",SU/VU dual issue candidate; raw banks alternate
+121,low_and,"LPV v3, pair=27","VAND v11, v7, 0x0F00; pair=23",SU/VU dual issue candidate; raw banks alternate
+122,low_mac,,"VMADN v28,v8,act_odd[20]",four cycles after VAND; scalar signed int16
+123,low_mac,,"VMADN v28,v9,act_odd[21]",four cycles after VAND; scalar signed int16
+124,low_mac,,"VMADN v28,v10,act_odd[22]",four cycles after VAND; scalar signed int16
+125,low_mac,,"VMADN v28,v11,act_odd[23]",four cycles after VAND; scalar signed int16
+126,low_and,"LPV v4, pair=28","VAND v8, v0, 0x0F00; pair=24",SU/VU dual issue candidate; raw banks alternate
+127,low_and,"LPV v5, pair=29","VAND v9, v1, 0x0F00; pair=25",SU/VU dual issue candidate; raw banks alternate
+128,low_and,"LPV v6, pair=30","VAND v10, v2, 0x0F00; pair=26",SU/VU dual issue candidate; raw banks alternate
+129,low_and,"LPV v7, pair=31","VAND v11, v3, 0x0F00; pair=27",SU/VU dual issue candidate; raw banks alternate
+130,low_mac,,"VMADN v28,v8,act_odd[24]",four cycles after VAND; scalar signed int16
+131,low_mac,,"VMADN v28,v9,act_odd[25]",four cycles after VAND; scalar signed int16
+132,low_mac,,"VMADN v28,v10,act_odd[26]",four cycles after VAND; scalar signed int16
+133,low_mac,,"VMADN v28,v11,act_odd[27]",four cycles after VAND; scalar signed int16
+134,low_and,,"VAND v8, v4, 0x0F00; pair=28",at least 4 issue cycles since LPV
+135,low_and,,"VAND v9, v5, 0x0F00; pair=29",at least 4 issue cycles since LPV
+136,low_and,,"VAND v10, v6, 0x0F00; pair=30",at least 4 issue cycles since LPV
+137,low_and,,"VAND v11, v7, 0x0F00; pair=31",at least 4 issue cycles since LPV
+138,low_mac,,"VMADN v28,v8,act_odd[28]",four cycles after VAND; scalar signed int16
+139,low_mac,,"VMADN v28,v9,act_odd[29]",four cycles after VAND; scalar signed int16
+140,low_mac,,"VMADN v28,v10,act_odd[30]",four cycles after VAND; scalar signed int16
+141,low_mac,,"VMADN v28,v11,act_odd[31]",four cycles after VAND; scalar signed int16
+142,VU_latency_gap,,,VU result latency gap; SU may do control
+143,VU_latency_gap,,,VU result latency gap; SU may do control
+144,VU_latency_gap,,,VU result latency gap; SU may do control
+145,low_extract,,"VSAR low_acc_LO,ACC_LO",first VSAR four cycles after last MAC
+146,low_extract,,"VSAR low_acc_MD,ACC_MD",first VSAR four cycles after last MAC
+147,low_extract,,"VSAR low_acc_HI,ACC_HI",first VSAR four cycles after last MAC
+148,reconstruct_RESV,,RESERVED reconstruct budget 1/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+149,reconstruct_RESV,,RESERVED reconstruct budget 2/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+150,reconstruct_RESV,,RESERVED reconstruct budget 3/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+151,reconstruct_RESV,,RESERVED reconstruct budget 4/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+152,reconstruct_RESV,,RESERVED reconstruct budget 5/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+153,reconstruct_RESV,,RESERVED reconstruct budget 6/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+154,reconstruct_RESV,,RESERVED reconstruct budget 7/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+155,reconstruct_RESV,,RESERVED reconstruct budget 8/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+156,reconstruct_RESV,,RESERVED reconstruct budget 9/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+157,reconstruct_RESV,,RESERVED reconstruct budget 10/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+158,reconstruct_RESV,,RESERVED reconstruct budget 11/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+159,reconstruct_RESV,,RESERVED reconstruct budget 12/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+160,reconstruct_RESV,,RESERVED reconstruct budget 13/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+161,reconstruct_RESV,,RESERVED reconstruct budget 14/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+162,reconstruct_RESV,,RESERVED reconstruct budget 15/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+163,reconstruct_RESV,,RESERVED reconstruct budget 16/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+164,reconstruct_RESV,,RESERVED reconstruct budget 17/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+165,reconstruct_RESV,,RESERVED reconstruct budget 18/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+166,reconstruct_RESV,,RESERVED reconstruct budget 19/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+167,reconstruct_RESV,,RESERVED reconstruct budget 20/20,NOT IMPLEMENTED: synthesize signed exact hi/4096 + lo/256 - 8*sums
+168,scale_RESV,,RESERVED scale budget 1/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+169,scale_RESV,,RESERVED scale budget 2/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+170,scale_RESV,,RESERVED scale budget 3/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+171,scale_RESV,,RESERVED scale budget 4/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+172,scale_RESV,,RESERVED scale budget 5/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+173,scale_RESV,,RESERVED scale budget 6/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+174,scale_RESV,,RESERVED scale budget 7/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+175,scale_RESV,,RESERVED scale budget 8/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+176,scale_RESV,,RESERVED scale budget 9/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+177,scale_RESV,,RESERVED scale budget 10/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+178,scale_RESV,,RESERVED scale budget 11/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+179,scale_RESV,,RESERVED scale budget 12/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+180,scale_RESV,,RESERVED scale budget 13/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+181,scale_RESV,,RESERVED scale budget 14/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+182,scale_RESV,,RESERVED scale budget 15/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+183,scale_RESV,,RESERVED scale budget 16/16,NOT IMPLEMENTED: exact floor(D*S/512) per tile; int64 equivalent
+184,store_RESV,,RESERVED output budget 1/4,NOT IMPLEMENTED: output add/carry and SQV
+185,store_RESV,,RESERVED output budget 2/4,NOT IMPLEMENTED: output add/carry and SQV
+186,store_RESV,,RESERVED output budget 3/4,NOT IMPLEMENTED: output add/carry and SQV
+187,store_RESV,,RESERVED output budget 4/4,NOT IMPLEMENTED: output add/carry and SQV
