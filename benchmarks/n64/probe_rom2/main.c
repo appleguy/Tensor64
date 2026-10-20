@@ -301,18 +301,28 @@ static bool alloc_and_initialize(void)
 
 static bool setup_pi_source(void)
 {
-    if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS)
+    debugf("T64BENCH,PROBE_ROM2,INIT,DFS_BEGIN\n");
+    if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) {
+        debugf("T64BENCH,PROBE_ROM2,INIT,DFS_FAILED\n");
         return false;
+    }
+    debugf("T64BENCH,PROBE_ROM2,INIT,DFS_DONE\n");
     g_pi_asset_base = dfs_rom_addr("probe_rom2_pi.bin");
     int asset_bytes = dfs_rom_size("probe_rom2_pi.bin");
+    debugf("T64BENCH,PROBE_ROM2,INIT,PI_ASSET,base=%08" PRIx32 ",bytes=%d\n",
+        g_pi_asset_base, asset_bytes);
     if (!g_pi_asset_base || asset_bytes < (int)PI_ASSET_BYTES)
         return false;
     uint32_t source_offset = (0x10000u - (g_pi_asset_base & 0xFFFFu)) & 0xFFFFu;
     if (source_offset + PI_BYTES > (uint32_t)asset_bytes)
         return false;
     g_pi_source = g_pi_asset_base + source_offset;
+    debugf("T64BENCH,PROBE_ROM2,INIT,PI_REFERENCE_DMA_BEGIN,source=%08" PRIx32
+        ",bytes=%u\n", g_pi_source, PI_BYTES);
     dma_read(g_pi_expected, g_pi_source, PI_BYTES);
+    debugf("T64BENCH,PROBE_ROM2,INIT,PI_REFERENCE_DMA_DONE\n");
     g_pi_crc = crc32_bytes(g_pi_expected, PI_BYTES);
+    debugf("T64BENCH,PROBE_ROM2,INIT,PI_REFERENCE_CRC=%08" PRIx32 "\n", g_pi_crc);
     return g_pi_crc == PI_EXPECTED_CRC;
 }
 
@@ -508,13 +518,15 @@ static uint32_t pi_raw_progress(void)
     return (PI_STATUS_REG & 3u) == 0u ? PI_BYTES : 0u;
 }
 
-static bool pi_raw_start(work_result_t *r)
+static bool pi_raw_start(work_result_t *r, uint32_t *dom1_saved)
 {
     uint32_t idle_start = TICKS_READ();
     while (PI_STATUS_REG & 3u) {
         if ((uint32_t)(TICKS_READ() - idle_start) > TICKS_PER_SECOND)
             return false;
     }
+    *dom1_saved = PI_BSD_DOM1_REG;
+    PI_BSD_DOM1_REG = (*dom1_saved & 0xFF000000u) | PI_DOM1_TIMINGS;
     PI_STATUS_REG = 2u;
     r->start = TICKS_READ();
     PI_DRAM_REG = physical_address(g_pi_buffer);
@@ -542,7 +554,8 @@ static bool run_case(const probe_case_t *c, uint8_t sample, bool record)
     work_result_t r = {0};
     prepare_work(c);
     if (c->mode == MODE_PI) {
-        if (!pi_raw_start(&r))
+        uint32_t dom1_saved = 0u;
+        if (!pi_raw_start(&r, &dom1_saved))
             return false;
         unsigned long progress_before = 0ul;
         uint32_t progress_wait_start = TICKS_READ();
@@ -556,6 +569,7 @@ static bool run_case(const probe_case_t *c, uint8_t sample, bool record)
         r.overlap = progress_before > 0ul && progress_before < PI_BYTES &&
             progress_after < PI_BYTES && still_busy;
         bool pi_done = pi_raw_wait();
+        PI_BSD_DOM1_REG = dom1_saved;
         r.pi_end = TICKS_READ();
         bool pi_ok = validate_pi_buffer(&r.pi_crc);
         r.valid = pi_done && validate_work(c, &r) && pi_ok;
@@ -600,12 +614,16 @@ static uint32_t next_rng(uint32_t *state)
 static bool execute_schedule(void)
 {
     /* One unrecorded warmup per exact case/condition. */
+    debugf("T64BENCH,PROBE_ROM2,WARMUPS_BEGIN,cases=%u\n", CASE_COUNT);
     for (uint32_t i = 0; i < CASE_COUNT; ++i)
         if (!run_case(&g_cases[i], 0xFFu, false))
             return false;
+    debugf("T64BENCH,PROBE_ROM2,WARMUPS_DONE\n");
 
     uint32_t rng = 0x20261019u;
     for (uint32_t sample = 0; sample < REPETITIONS; ++sample) {
+        debugf("T64BENCH,PROBE_ROM2,SAMPLE_BEGIN,index=%" PRIu32 ",total=%u\n",
+            sample + 1u, REPETITIONS);
         uint16_t order[CASE_COUNT];
         for (uint32_t i = 0; i < CASE_COUNT; ++i)
             order[i] = (uint16_t)i;
@@ -618,6 +636,8 @@ static bool execute_schedule(void)
         for (uint32_t n = 0; n < CASE_COUNT; ++n)
             if (!run_case(&g_cases[order[n]], (uint8_t)sample, true))
                 return false;
+        debugf("T64BENCH,PROBE_ROM2,SAMPLE_DONE,index=%" PRIu32 ",total=%u\n",
+            sample + 1u, REPETITIONS);
     }
     return g_record_count == RUN_COUNT;
 }
@@ -689,21 +709,31 @@ int main(void)
 
     bool usb_log = debug_init_usblog();
     bool emu_log = debug_init_emulog();
+    debugf("T64BENCH,PROBE_ROM2,INIT,DEBUG_READY,usb=%u,emu=%u\n",
+        usb_log ? 1u : 0u, emu_log ? 1u : 0u);
     t64_hwtelemetry_init();
+    debugf("T64BENCH,PROBE_ROM2,INIT,TELEMETRY_READY\n");
     sc64aux_init(NULL);
+    debugf("T64BENCH,PROBE_ROM2,INIT,AUX_READY\n");
     rsp_init();
+    debugf("T64BENCH,PROBE_ROM2,INIT,RSP_READY\n");
     crc32_init();
+    debugf("T64BENCH,PROBE_ROM2,INIT,CRC_READY\n");
 
     uint32_t dom1_before = PI_BSD_DOM1_REG;
-    PI_BSD_DOM1_REG = (dom1_before & 0xFF000000u) | PI_DOM1_TIMINGS;
+    debugf("T64BENCH,PROBE_ROM2,INIT,BUILD_CASES_BEGIN\n");
+    debugf("T64BENCH,PROBE_ROM2,INIT,PI_TIMING_DEFERRED_UNTIL_MEASUREMENT\n");
     if (!build_cases() || g_record_count != 0u || !alloc_and_initialize() ||
         !setup_pi_source()) {
         t64_hwtelemetry_logf("META,kind=probe_rom2,schema=1,ticks_per_second=46875000\n");
         t64_hwtelemetry_logf("ERROR,probe_rom2_initialization_failed,usb_log=%u,emu_log=%u\n",
             usb_log ? 1u : 0u, emu_log ? 1u : 0u);
+        debugf("T64BENCH,PROBE_ROM2,ERROR,INITIALIZATION_FAILED\n");
         t64_hwtelemetry_flush(false);
         wait_for_aux_reboot();
     }
+    debugf("T64BENCH,PROBE_ROM2,INIT,COMPLETE,dom1_before=%08" PRIx32
+        ",dom1_now=%08" PRIx32 "\n", dom1_before, (uint32_t)PI_BSD_DOM1_REG);
 
     bool disjoint = !ranges_overlap(g_pi_buffer, PI_BYTES, g_sp_source, MAX_SP_BYTES + 8u) &&
         !ranges_overlap(g_pi_buffer, PI_BYTES, g_cache_data, CACHE_MAX_BYTES) &&

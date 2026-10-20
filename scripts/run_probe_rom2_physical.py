@@ -22,7 +22,7 @@ from sc64_lock import sc64_session  # noqa: E402
 from run_e2e_decoder_v1_physical import Tee, wait_for_guest_save  # noqa: E402
 from verify_capture import verify_payload  # noqa: E402
 
-ROM_SHA256 = "4896c87830eb151613fd0ba4babe7ae5ed216827ddb9e03019cc97908bee8d70"  # receipt 2026-10-19_probe_rom2_build_receipt_v1.md
+ROM_SHA256 = "f6dcf1b0730efac0541b838da0fe5cba2ed36b4d16c538b2d453c1c811af23ee"  # receipt 2026-10-19_probe_rom2_build_receipt_v2.md
 
 
 def zhash(path: Path) -> str:

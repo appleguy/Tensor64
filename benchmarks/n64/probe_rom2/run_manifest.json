@@ -2384,7 +2384,7 @@
   "rom": {
     "bytes": 1327104,
     "path": "benchmarks/n64/probe_rom2/build/t64_probe_rom2.z64",
-    "sha256": "4896c87830eb151613fd0ba4babe7ae5ed216827ddb9e03019cc97908bee8d70"
+    "sha256": "f6dcf1b0730efac0541b838da0fe5cba2ed36b4d16c538b2d453c1c811af23ee"
   },
   "task_id": "20261019-160634-8949"
 }
