@@ -1,0 +1,27 @@
+# Task: sync-free, static-shape MoE dispatch + deferred MoE stats (CPU-only phase) (2026-10-20, T64 Lead)
+
+From the T64 Lead (`t64-lead`). Owner words (verbatim, 2026-10-20): "Great, please make sure to continue working on optimizations. This is a significant win to just be calling torch.compile — any other wisdom or research on how to improve performance of our workloads? Make this a persistent, long-running part of your responsibility." Program: `docs/research_notes/2026-10-20_training_perf_program_v1.md` (lever L7, part of L2). No spend, no GPU in this phase, nothing on WRX80.
+
+## Why (my read-only review of `experiments/t64_quality/t64cs_hybrid.py`, StreamedExpertPool.forward ~L231-266 and the MoE stats ~L570-580)
+1. Three boolean-mask indexings per expert call (`slot[keep]`, `flat_tok[keep]`, `x[flat_tok[keep]]`, `out[slot[keep]]`, `flat_w[keep]`, `flat_tok[keep]`) are data-dependent shapes: each is a `nonzero` host sync in eager and a graph break / dynamic-shape trigger under `torch.compile`. Per layer-step per micro-batch.
+2. `F.one_hot(flat_e, e)` + `cumsum(0)` builds an (N*k, E) int64 tensor just to rank tokens inside each expert.
+3. `float(balance.detach())`, `float(zloss.detach())`, `float(torch.stack(drops).mean().detach())`, `float(torch.stack(reuse).mean())` are four more host syncs on every forward, regardless of `collect_stats` (the dense `engram_gate_mean` path already respects `collect_stats`).
+MoE arms train at about half the dense rate (80-102 k vs 175 k tok/s eager); compile was never exercised on them. Separately, capacity padding (`capacity_factor` 1.5, training only) makes the expert bmm compute 1.5x the real top-k rows: that is a recipe property, NOT in scope; just record the number in the receipt.
+
+## Goal and evidence bar (success = these four, in a receipt)
+1. A static-shape dispatch alternative in `StreamedExpertPool` that never uses boolean-mask indexing or any host sync: dropped assignments are routed to a dummy slot (`slot = e*capacity` -> one extra buffer row that is discarded) and masked by multiplying with `keep`; positions inside each expert computed without the (N*k, E) one_hot (stable sort by expert plus per-expert offsets, or an int32 one_hot cumsum; pick the cheaper on CPU micro-benchmark but it must be sync-free and give EXACTLY the same position order as the legacy code: first come, first served in flattened token-major order). Keep the legacy path and make the new one opt-in through an attribute (like `collect_stats`) set by a new trainer flag `--moe-dispatch {legacy,static}`, default legacy, so queued rows and the running queue are unchanged.
+2. MoE stats (`router_balance`, `router_z`, `expert_drop_frac`, `loop_expert_reuse`) obey `collect_stats` exactly like `engram_gate_mean` (when False, no `float()`/`.item()` and no key in `last_stats`, or the key holds the detached tensor, whichever keeps the trainer's logging code working; show the trainer code path you checked). Default True = behavior unchanged.
+3. CPU tests (new file `experiments/t64_quality/test_moe_static_dispatch_v1.py`, run with `python3 -m pytest` from the repo root with the anaconda python): legacy vs static give identical `y` and `dropped` (exact equality on CPU) and identical gradients w.r.t. x, w_gate_up, w_down, and weights for random cases covering: no drops, heavy drops (capacity 1), k = 1 and 2, E = 8 and 32, N small and 4096, QAT on and off; the position order equals the legacy `pos` tensor; `torch.compile(..., fullgraph=True)` of the static forward on CPU (inductor needs a C++ compiler; if absent, use `backend="aot_eager"`) produces zero graph breaks (`torch._dynamo.explain`) while the legacy forward reports breaks. Existing MoE tests still pass (`test_t64cs_hybrid.py`, `test_moe_top1_router_grad_v1.py`, `test_moe_routing_diagnostics_v1.py`).
+4. CPU micro-benchmark of legacy vs static dispatch (N = 16384 tokens, d = 512, E = 8 and 32, k = 2) in the receipt, labelled as CPU numbers only (no GPU claim). The GPU speed phase is scheduled by the Lead afterwards.
+
+## Fixed decisions
+- Edit only the Mac working tree of `experiments/t64_quality/` (t64cs_hybrid.py, train_t64cs.py flag hunk, the new test). `git status` of that folder was clean at 13:0x; if it is no longer clean, touch only your own hunks. Do NOT deploy to WRX80, do not touch the queue or any run directory.
+- No change to default behavior: legacy dispatch is the default, and checkpoints/config hashes must not change (check that `asdict(cfg)` and the state-dict keys are untouched; the new switch must not add a config field that changes `v2_compiled_sha256`).
+- Reuse, do not invent: if torch has a sync-free primitive that gives the same semantics, use it. No new dependencies.
+- Use the `/Volumes/NVM/AI Agent Runtime/tmp/<your lane>/` for scratch; nothing under `~` or `/tmp`.
+
+## Never
+No GPU use, no WRX80 access, no spend, no change to the running queue, no force-push, no commit of files that are not yours.
+
+## Receipt
+`docs/research_notes/2026-10-20_moe_static_dispatch_receipt_v1.md` (what changed, test list with pass counts, graph-break counts, the CPU benchmark table, the exact flag/attribute names, the commit hash). Commit only your own files with explicit paths (`git commit -m "..." -- <paths>`), push to main, then `herdr agent prompt t64-lead "[peer <you> via herdr; not the owner] MoE static dispatch: <tests passed/failed>, graph breaks legacy/static <a>/<b>, receipt <path>"` (authorized by the Lead for this task).
