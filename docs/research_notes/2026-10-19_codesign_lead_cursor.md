@@ -76,24 +76,31 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:1x 10-20 | "Did you remember this one? 3. Do we think we know how to get the best performance out of RDRAM? ..." | 23:5x row; task 8d42086 (B) | ANSWERED (yes, dc38 running); answer the substance when dc38 lands |
 | 00:1x 10-20 | "can you tell if the cache is still warm on the other researchers? If so, and changing to low does not blow the cache, maybe we should just resume all of them while it is still warm." -> facts (eval resume: cache read 52,938 / write 4,119, 1h TTL; others expire 00:16-00:19; saving ~$0.30/run) -> selector "One at a time (Recommended)" | this row | DONE: keep sequential with per-run cost/value check |
 
-## HANDOFF (00:0x PDT 2026-10-20, machine clock; O-046 self-clear #12 at ~220k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal (goals/t64-codesign.txt): X5 + MoE halves MET; only the Pareto v3 commit remains. Proof chain in git: X5 494c7c1 -> 94f6507 ->
-8f2b14a; MoE 494c7c1 -> e7494b8 (freeze 23:40:09) -> captures 23:40-23:58 (score_v3.json) -> b2c3391 (ledger + Q6, all PASS
-+4.7..+6.7%). Show `git log --oneline 494c7c1^..b2c3391` in the transcript.
-NEXT (fresh session):
- (1) Pareto v3. Code landed 3e07134 (Sonnet cf42, $0.57; REVIEWED by me: variants + ring RDRAM + v3 report OK). Two gaps before
-     committing: (a) family D only has 2 groups x 3 layers -> ring needs 4 slots (8,009,536 B, best 568 ms) -> add the measured
-     3 groups x 2 layers D geometry (X5 v3) so ring fits 3 slots; (b) OWNER 23:5x stretch tier (+10% RDRAM/SC64, overshoot listed,
-     admitted to a separate "stretch" frontier, strict frontier kept). Optional, labelled in-sample: MoE rows x (1 + 0.06) band;
-     X5 ring exposed wait x 0.564 (51.6/91.5). Then run `capacity_candidates_v1.py --out-dir codesign/results/capacity-candidates-v3
-     --report <scratch>` and commit `docs/research_notes/2026-10-19_capacity_candidates_pareto_v3.md` = my preface (held-out table:
-     ROM A X6/Engram-SD, X5 depth-1/cr/ring, MoE t2/t2_cr/x3w residuals; what changed vs v2; picks at 667/1000; stretch rows) +
-     generated tables. Note: the INT4 Pareto on unique params is dominated by SD-Engram rows (950.9M unique, 448.5 ms); family-winner
-     tables carry the real choice. -> goal done.
- (2) Review RDRAM research worker dc38 (9th bit + RDRAM geometry/timing) when it reports; answer owner rows 23:5x; probe plans.
- (3) Owner Q4 broad SIM sweeps: design (sampled sweep + stretch tier) after Pareto v3; Sonnet worker for the code.
- (4) SIM v2.4 terms from MoE v3 (in-sample): one hit-op pass = 5.34 ms/MB on both paths; expert stage +~24 ms at k=2 / f_e 768
-     (count model); gap_ms for the untimed oracle window (x3w fence 9.0 vs SIM 24.8). Re-test on another held-out geometry later.
+## HANDOFF (00:4x PDT 2026-10-20, machine clock; O-046 self-clear #13 at ~230k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal (goals/t64-codesign.txt) MET: Pareto v3 committed 464e075 (20 tests pass; ledger 00:3x; proof chain 494c7c1 -> 94f6507 ->
+8f2b14a and 494c7c1 -> e7494b8 -> b2c3391 shown in transcript). Fresh session: write a NEW goal (suggest: answer the owner's RDRAM
+Q3 + 9th bit with evidence and a probe-ROM plan, or the broad SIM sweep) per O-053, or run without one until inputs land.
+NEXT:
+ (1) R2 Claude resume (owner: "Resume all 4" one at a time; "Check the cost and value after each one ... unset goals ... Sonnet
+     Low"; then "One at a time"). Script Tensor64-Private/working/research_r2/resume_r2_claude.sh <run> <sid> <topic> (goal clear
+     first, --effort low, no /goal). eval_931f67 RUNNING in herdr tab wA:p19 since 00:09:43 (this session's bg wait dies at
+     clear). On runs/eval_931f67/resume.done: cost = worker_resume.out total_cost_usd - 7.06 (cumulative), value = REPORT.md
+     sections + sources opened; log + tell owner briefly; then launch next in a new herdr tab (see launch_r2.py new_tab):
+     kd_faf18b 9c173b8a-3374-41bf-84a5-98f926042fa3 kd (prior $12.78), teacher_cf148d 4a74bd3f-52ff-4353-9bd6-f8079aeda9c4
+     teacher, engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b engram (prior costs in each worker.out). One bg wait per run.
+ (2) R2 grading, KD + eval first: Luna REPORT.md (research/t64_research_r2/<run>, mapping private -> off-panel blind grader),
+     manual_gpt6sol_{kd,eval}.md (4162221), manual_gemini_kd.md (464e075), resumed Claude. Owner is running teacher + engram web
+     briefs now on Gemini/ChatGPT (files sent 00:4x); Gemini eval comes tomorrow. Then: tell owner which were useful; KD spec +
+     eval instrument v2 from the findings; per-engine grades to z-agent Lead (owner: manual DR runs = "potential utility").
+ (3) W5 MoE fault diagnosis (Sonnet zd 20261020-003254-a274, wA:p1A, task e6d549d) -> review diff/note, send to T64 Lead; it
+     gates the MoE pick in Pareto v3.
+ (4) RDRAM research dc38 (Sonnet, wA:p18, task 8d42086) -> review; answer owner 23:5x Q3 (RDRAM geometry/access/Expansion Pak/
+     timing) + 9th bit directly; probe-ROM plan.
+ (5) Owner Q4 broad SIM sweeps (stretch tier on); W6 brief (unblocked); GLM grading (W4 4 reviewers + batch-2 answers from
+     glm-lead 00:3x); SIM v2.4 in-sample terms (5.34 ms/MB hit-op pass; MoE expert stage +~24 ms; gap_ms); W5 add [3,3,3] 3x2 arm.
+ (6) Research workers now = Codex Luna xhigh via `zd send --auto research-survey` (zd types a deep-research /goal; owner 00:02).
+RULES: `git commit -m ... -- <paths>`; verify STAGED copies; `zagent-task-label`; end turns "Needs you: ..."; read Google Docs via
+  a Sonnet helper (83 KB doc = ~20k tokens), uploads via cp.
 ROOT-FIX t64_software_reset (O-052 theme, owner asked >=5x): TODAY covered without owner = CPU exception, libdragon RSP crash,
   assert, assertf (crash_recovery.c + --wrap=debug_assert_func_f, MEASURED-PHYS acceptance 18:3x 10-19, 4/4 kinds AUX-rebooted).
   STILL NEEDS THE OWNER: (a) silent hangs with no exception (CPU spin in a non-rspq wait, RSP/PI DMA stall while the CPU polls a
@@ -384,3 +391,4 @@ Facts for picks (kept):
 - 00:1x R2 Claude half: found 4 Sonnet DR runs failed 23:23 (429 weekly limit, no reports; prior session costs eval $7.06, kd $12.78); Luna 4 REPORT.md landed. Owner: resume all 4 one at a time, Sonnet low, goals cleared, cost/value check after each. eval resume running (wA:p19, 00:09:43; bg wait bidfzv7p9). Web briefs KD + eval sent to owner. T64 Lead: W5 X3/X4 MoE NLL far behind X0 (near-uniform routing) -> suspected recipe fault; X3 vs L130 diff: shared FFN 512 vs 1024, prev_token vs current, WSD + QAT 0.85, 8x512 vs 16x320, engram_v2 on; aux_coef default 0.01.
 - 00:3x glm-lead (peer): GLM Full batch-of-2 done (engine e9859d7d; answers .../full-batch-bench-20261019/run-r1/answers/w1-0-t64_14_capacity_plan.md + w1-1-t64_01_ring_idle.md; both hit the 900-token cap, endings may be cut); batch-2 aggregate 0.58 tok/s vs 1.495 single -> batching unprofitable on Mac Full; batch of 4 NOT run (owner rule). Engine unloaded 00:28. Grade the 2 answers with W4/W6 later. W5 MoE diagnosis dispatched e6d549d -> zd 20261020-003254-a274 (Sonnet, wA:p1A).
 - 00:3x OWNER: uploaded 2 manual GPT-6 Sol deep-research reports (KD 34.7 KB, eval 27.1 KB): "The Gemini Argon deep research is taking a long time but these two are from GPT-6 Sol and feel free to use them. Inform the agent coordinator they should follow findings on manual deep research runs as a potential utility." -> saved docs/research_notes/research_r2_20261019/manual_gpt6sol_{kd,eval}.md (engine known, not blind; grade beside Luna/Claude R2); relayed verbatim to z-agent Lead. Gemini Argon runs still pending (owner). USE: KD spec + eval instrument v2 after Pareto v3.
+- 00:3x-00:4x Pareto v3 DONE 464e075 (D 3x2 ring geometry, stretch tier, in-sample column x534.8/499.1 + ring wait x0.564, picks: 667 A_engram_sd_14x / C e32 s512 cr / B f1408; 1000 D g3_3_3 f1024 ring_cr; stretch D g3_3_3 f1536 ring_cr). Gemini KD report copied from Drive (Sonnet helper). Owner: run teacher + engram web briefs now (sent). Self-clear #13.
