@@ -61,7 +61,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~22:3x 10-19 | "You can try 12K if that makes more sense" | SendMessage to T64 Lead (add 12K arm; 8K vs 12K first if two slots; 12K head ~3.1 MB fits the 7.6 MB edge, ~52 ms) | SENT |
 | ~22:4x 10-19 | "Include a workstream to optimize code placement, size, icache and cache control generally" | task 2026-10-19_sonnet_task_code_placement_cache_workstream_v1.md (zd 20261019-222554-7d3b); stage 1 = hot-set audit tool + placement plan + D-cache/CDE candidates + probe ROM plan + builder guard | OPEN: review; freeze predictions; run probes under HIL |
 ## HANDOFF (22:27 PDT 2026-10-19, machine clock; O-046 self-clear #9 at ~302k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (goals/t64-codesign.txt, unchanged). Remaining for done: MoE v2.3 score + ledger/Q6 entries for all four families.
+/goal DONE 22:30 (ledger 22:30 + Q6 row 7ef7e66: all four families have freeze -> verified capture -> residual). Next: review the open workstreams below.
 DONE families: X6 + Engram-on-SD (b7a7b53 -> 166f4ec: X6 -2.2%, Engram-SD -1.5%, ctrl -2.1%). X5 (freeze a4b6866 21:44:28 <
   b24 s1-s3 21:44-22:11, all accepted; heldout_x5_pingpong_v2/score_b24.json): ctrl 439.4 (SIM -0.0%), x5 843.5 (SIM +38.3% FAIL;
   prior +9.3%), x5_sd8 853.2 (SIM +39.0% FAIL; prior +9.2%); cause: exposed PI wait ~399 ms/token (6.79 MB at 14.76 MB/s = 460 ms,
@@ -304,3 +304,4 @@ Facts for picks (kept):
 - 22:28 MoE v2.3 s1-s3 ALL ACCEPTED bit-exact; scored -> heldout_c_moe_v1/score_v23.json (see the next log line for values).
   Fresh session: ledger + Q6/W2 rows for all four families, then the /goal is done.
 - 22:28 v2.3 medians: ctrl_resident 432.1 (SIM -1.7%, prior +0.2%); x3_moe8 461.2 (SIM -13.1%, prior +2.2%); x3_moe8_sd8 471.0 (SIM -12.2%, prior +2.1%); x4_moe32 466.8 (SIM -13.5%, prior +2.1%)
+- 22:30 Ledger + Q6/W2 rows written (7ef7e66): goal condition met for all four families. Relaunch (self-clear #9) scheduled.
