@@ -251,6 +251,7 @@ class DocumentMaskedSamplerV2:
   if root.is_symlink() or not root.is_dir():raise ValueError("invalid corpus root")
   self.eos=eos_token_id;self.vocab=vocab_size;self.seq_len=seq_len;self.left_ctx_len=left_ctx_len
   self.rng=np.random.default_rng(seed)
+  self.last_batch_metadata=[]
   self.tokens={};self.mask={};self.docs={}
   self.cumulative_starts={};self.total_starts={}
   self.binary_index={};self.trainable_docs={};self.excluded_start_offsets={}
@@ -338,6 +339,7 @@ class DocumentMaskedSamplerV2:
   left=np.full((batch_size,self.left_ctx_len),self.vocab,dtype=np.int64)
   targets=np.full((batch_size,self.seq_len),-100,dtype=np.int64)
   valid_count=0
+  batch_metadata=[]
   source=self.rng.choice(len(self.names),size=batch_size,p=self.probs)
   for ix,choice in enumerate(source):
    family=self.names[int(choice)]
@@ -376,6 +378,8 @@ class DocumentMaskedSamplerV2:
     else:
      targets[ix,:len(raw)]=np.where(label_mask,raw,-100)
      valid_count+=int(np.sum(label_mask))
+    batch_metadata.append({"family":family,"document_start":int(lo),
+                           "token_start":int(start),"token_stop":int(stop)})
     found=True
     break
    if not found:raise RuntimeError("could not find masked assistant labels")
@@ -387,7 +391,13 @@ class DocumentMaskedSamplerV2:
   T=torch.from_numpy(tokens).to(device,non_blocking=False)
   Y=torch.from_numpy(targets).to(device,non_blocking=False)
   C=torch.from_numpy(left).to(device,non_blocking=False)
+  self.last_batch_metadata=batch_metadata
   return T[:,:-1],Y,C,valid_count
+
+ def batch_with_metadata(self,batch_size:int,device:torch.device,rank:int=0,world_size:int=1):
+  """Explicit debug/evaluation hook; normal batch() returns its historical four values."""
+  x,y,left,count=self.batch(batch_size,device,rank=rank,world_size=world_size)
+  return x,y,left,count,list(self.last_batch_metadata)
 
 def masked_next_token_nll(logits:torch.Tensor,y:torch.Tensor)->torch.Tensor:
  if logits.shape[:2]!=y.shape or y.dtype!=torch.long:

@@ -28,7 +28,8 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from experiments.t64_quality.t64cs_hybrid import T64CSConfig, T64CSHybrid
-from experiments.t64_quality.train_t64cs import _LightTokenizer, load_locked_eval_exclusions, validate
+from experiments.t64_quality.train_t64cs import (
+    _LightTokenizer, load_locked_eval_exclusions, normalize_tokenizer_dir, validate)
 from experiments.t64_quality.v2_training_adapter import (
     V2TrainerSamplerAdapter, resolve_extra_roots, sha256, verify_compiled_v2)
 from experiments.t64_quality.training_mix import apply_fact_exposure_multiplier
@@ -67,7 +68,7 @@ def build_and_score(run_dir: Path, seed: int, val_seqs: int, batch_size: int, de
     v2_root = Path(a["v2_corpus_root"])
     seq_len = int(a["seq_len"])
     qat_bits = int(a.get("qat_bits", 4))
-    tok_path = Path(a.get("tokenizer") or str(Path(a["data_dir"]) / "tokenizer"))
+    tok_path = normalize_tokenizer_dir(Path(a.get("tokenizer") or str(Path(a["data_dir"]) / "tokenizer")))
     tokenizer = _LightTokenizer(tok_path)
     mix = {k: float(v) for k, v in (kv.split("=") for kv in a["mix"].split(","))}
     fem = float(a.get("fact_exposure_mult", 1.0))
@@ -75,7 +76,9 @@ def build_and_score(run_dir: Path, seed: int, val_seqs: int, batch_size: int, de
         mix, _ = apply_fact_exposure_multiplier(mix, fem)
     extra = resolve_extra_roots(_extra_roots(a.get("extra_corpus_root")), tok_path / "tokenizer.json")
     verify_compiled_v2(v2_root, tok_path / "tokenizer.json")
-    exclusions, pinned = load_locked_eval_exclusions(Path(a["locked_eval_audit_root"]), a["locked_eval_arm"])
+    exclusions, pinned = load_locked_eval_exclusions(
+        Path(a["locked_eval_audit_root"]), a["locked_eval_arm"],
+        Path(a["locked_eval_recipe"]) if a.get("locked_eval_recipe") else None)
     if sha256(v2_root / "build_manifest.json") != pinned:
         raise ValueError("v2 corpus manifest does not match locked-eval audit pin")
     pol = _none(a.get("policy_exclusion_list"))
@@ -106,6 +109,8 @@ def build_and_score(run_dir: Path, seed: int, val_seqs: int, batch_size: int, de
     sampler = V2TrainerSamplerAdapter(v2_root, seq_len, mix, tokenizer.eos_token_id, len(tokenizer), seed,
                                       exclusions=exclusions,
                                       family_roots={f: v[0] for f, v in extra.items()} or None,
+                                      training_order_path=(Path(a["training_order_file"])
+                                                           if a.get("training_order_file") else None),
                                       **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}))
     res = validate(model, sampler, device, val_seqs, batch_size)
     return res, meta, _file_sha256(run_dir / "final.pt"), bool(ck.get("qat_enabled"))

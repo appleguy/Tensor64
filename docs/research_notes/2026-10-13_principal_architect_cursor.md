@@ -132,6 +132,29 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## LIVE 2026-10-20 08:45 PDT (restart #19 after the self-clear; machine clock 08:43 at restart; the "08:50" HANDOFF block below was stamped ahead of the clock)
+- GOAL REVIEW (O-053) restart #19: KEEP unchanged. Reason: tokenizer question still open, proof = ledger commit hash + per-arm table shown in chat, no clock deadlines
+  in the text. `herdr-goal self` scheduled (log tmp/t64-lead/herdr-goal-restart19.log). The only "input" in the restart prompt (08:35) is a PEER line from Luna
+  (compile running, plan a1b95995..., 4 thr BelowNormal, CPU only, T: limiter on, failed roots preserved): not owner input, nothing to answer; owner-asks table unchanged.
+- VERIFIED LIVE 08:44: WRX80 status_t64lead.ps1 -> MANIFEST=False PROCS=2 (72720,72804) DIRS corpora_{08k,12k,16k}.tmp. Compile still in progress; steps follow the
+  HANDOFF 08:50 NEXT list (wait via r18/wait_fg.sh, receipt review + parity, commit Luna's leftovers, ledger geometry, deploy/append/priority, grade, ledger proof).
+
+- 08:5x COMMIT 4bf484a (pushed): build_tokenizer_cmp_v1.py (sha256 85dc49c6.., byte-identical to the running WRX80 compile copy, Mac mtime 08:27:43) +
+  bpb_rescore_v1.py (3988336b..). Still uncommitted Luna files: test_tokenizer_cmp_v1.py (Luna still editing at 08:43; 17/18 pass on the Mac, the 1 failure
+  needs queue_long_v2_append_tokcmp_v1.json which Luna writes after the compile), receipt 2026-10-19_tokenizer_cmp_receipt_v1.md, plus the 08:42:34 batch
+  (eval_factual_likelihood_v1 + test, queue_english_facts_long_wrx80_v2, v2_training_adapter, locked_eval_exclusion_sampler_v1, val_rescore_v1, train_t64cs
+  SHARED-DIRTY, document_masked_sampler_v2 NOT Luna's tokenizer files). 08k general train shard 786 MB at 08:53 (397 MB at 08:46).
+  Background wait bxx0akn4g (wait_fg.sh) running.
+- 09:2x COMPILE DONE 09:10:32 (corpora_manifest.json sha 0b6ebf97.., copy tmp/t64-lead/r19/). I VERIFIED: tok shas b9689aa3/9791c9ba/075be756, plan a1b95995, order sha d33aa771
+  equal across arms, utf8 bytes 2,434,253,857 equal, steps 5556/5260/5088 (warmup 260/246/238), order consumed 1.00003/1.00001/1.00005x; PARITY PASS (first 6131/6140/6147
+  general docs of the old-code partial identical to final, tmp/t64-lead/r18/parity_final_out.txt). Luna's queue JSON experiments/t64_quality/queue_long_v2_append_tokcmp_v1.json
+  (12 rows T08,T08_bpb,T08_mc600_bytes,T12..,T16..,T08b.., arch == L255 arch, recipe == L255 except steps/warmup/data) exists; 18/18 tests pass from repo root.
+  BLOCKER FOUND by me 09:2x: rows pass `--tokenizer ...\tokNNk\tokenizer.json` (file) but train_t64cs.py:541/545/563/597 do `tokenizer_path / "tokenizer.json"` -> job would die at start.
+  Sent to Luna wB:p5 (prompt file tmp/t64-lead/r19/luna_prompt_tokenizer_path.txt): fix trainer to accept file form + regression test + check eval rows + rewrite receipt; no commit/deploy.
+  Ledger geometry entry APPENDED to ULTRA_DECISION_LEDGER.md (uncommitted; commit together with queue JSON, test file, receipt, trainer fix, then deploy by scp, --append-jobs,
+  --set-priority [T08,T12,T16,T08b..], start a tick via Invoke-CimMethod (NEVER schtasks t64q1_main)). All three GPUs were idle at 09:11 (GPU 0 = torch-parity worker's slot).
+  Background wait bzyji90qi watches the receipt mtime.
+
 ## LIVE 2026-10-20 07:30 PDT (restart #18 after the 07:20 self-clear; machine clock 07:18 at restart)
 - GOAL REVIEW (O-053) restart #18: KEEP unchanged. Reason: owner's tokenizer question still open (cloud decision waits on it); proof is a
   ledger commit hash + per-arm table the transcript will show; text has no clock deadlines. `herdr-goal self` scheduled (log

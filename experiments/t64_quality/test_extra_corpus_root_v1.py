@@ -10,6 +10,7 @@ from experiments.t64_quality.document_masked_sampler_v2 import DocumentMaskedSam
 from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import build_eval_disjoint_sampler
 from experiments.t64_quality.v2_training_adapter import (resolve_extra_roots, verify_compiled_v2,
                                                          verify_superset_root, sha256)
+from experiments.t64_quality.train_t64cs import normalize_tokenizer_dir
 
 TOK_JSON = Path(__file__).resolve().parent / "tokenizer.json"
 
@@ -79,6 +80,15 @@ class ExtraRootTests(unittest.TestCase):
             resolve_extra_roots([self.extra], self.tokjson, main_families=("facts",))
         with self.assertRaises(ValueError):  # same family twice
             resolve_extra_roots([self.extra, self.extra], self.tokjson)
+
+    def test_tokenizer_json_file_path_normalizes_for_v2_training_startup(self):
+        tokenizer_dir = normalize_tokenizer_dir(self.tokjson)
+        self.assertEqual(tokenizer_dir, self.tokjson.parent)
+        self.assertEqual(normalize_tokenizer_dir(tokenizer_dir), tokenizer_dir)
+        tokenizer_file = tokenizer_dir / "tokenizer.json"
+        extra = resolve_extra_roots([self.extra], tokenizer_file)
+        self.assertEqual(set(extra), {"facts"})
+        self.assertTrue(verify_compiled_v2(self.main, tokenizer_file))
 
     def test_corruption_detected(self):
         with open(self.extra / "train_facts.bin", "r+b") as f:

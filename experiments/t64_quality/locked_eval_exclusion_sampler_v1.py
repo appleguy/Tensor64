@@ -30,14 +30,15 @@ def sha(path: Path) -> str:
 
 
 def pinned_exclusion_groups(audit_file: Path, expected_sha: str,
-                            expected_compiled_manifest: str) -> dict[str, dict[str, set[str]]]:
+                            expected_compiled_manifest: str,
+                            expected_tokenizer_sha256: str | None = None) -> dict[str, dict[str, set[str]]]:
     if (not audit_file.is_file() or audit_file.is_symlink() or
             sha(audit_file) != expected_sha):
         raise RuntimeError("Exact-subsequence audit SHA mismatch")
     data = json.loads(audit_file.read_text(encoding="utf-8"))
     if (data.get("schema") != "t64-compiled-english-facts-eval-exact-subsequence-audit-v1" or
             data.get("corpus_manifest_sha256") != expected_compiled_manifest or
-            data.get("tokenizer_sha256") != TOKENIZER_SHA or
+            data.get("tokenizer_sha256") != (expected_tokenizer_sha256 or TOKENIZER_SHA) or
             data.get("eval_fixture_sha256") != FIXTURE_SHA or
             data.get("prompt_count") != 48 or
             data.get("unique_encoded_variants") != 288 or

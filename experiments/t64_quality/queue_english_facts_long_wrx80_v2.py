@@ -87,13 +87,15 @@ IFEVAL_EXT_FIXTURE = REPO / "experiments/t64_quality/ifeval_en_ext_v1.jsonl"   #
 IFEVAL_EXT_PROMPTS = 197
 VARIANT_EVAL: dict = {}                # appended eval-variant id -> {"of": train job id, "decoding": "sampled"}
 FACTUAL_EVAL: dict = {}                # appended factual-likelihood eval id -> {"of": train job id, ["checkpoint_step": N]}
+BPB_EVAL: dict = {}                    # appended bits-per-byte eval id -> {"of": train job id, pinned sample paths}
 EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides, including optional LR schedule
 TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int,
               "max_exposure": float, "engram_lr_mult": float, "wsd_cooldown_frac": float,
               "fact_exposure_mult": float, "seed": int}
 # Optional non-numeric train overrides: data mix, schedule choice, extra roots, per-family exposure caps.
-TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "lr_schedule",
-                  "general_root", "general_view_train", "general_view_val"}
+TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "policy_exclusion_list", "lr_schedule",
+                  "general_root", "general_view_train", "general_view_val", "tokenizer", "v2_corpus_root",
+                  "locked_eval_audit_root", "locked_eval_recipe", "training_order_file"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
 TRAIN_INT_LIST_KEYS = {"extra_ckpt_steps"}
 DEFAULT_MIX = "general=0.92,reasoning=0.08"
@@ -118,6 +120,8 @@ def eval_ckpt(jid: str) -> Path:
 
 
 def eval_dir(jid: str) -> Path:
+    if jid in BPB_EVAL:
+        return EVALS / f"longq_{BPB_EVAL[jid]['of']}_bpb_v1_{DATE}"
     if jid in FACTUAL_EVAL:
         spec = FACTUAL_EVAL[jid]
         cs = spec.get("checkpoint_step")
@@ -307,6 +311,9 @@ def register_appended(state: dict) -> None:
         if "factual_eval" in ent:
             FACTUAL_EVAL[jid] = ent["factual_eval"]
             continue
+        if "bpb_eval" in ent:
+            BPB_EVAL[jid] = ent["bpb_eval"]
+            continue
         if "sft" in ent:
             SFT_JOBS[jid] = ent["sft"]
             continue
@@ -358,7 +365,7 @@ def validate_append_entry(ent: dict, taken: set) -> None:
     if "factual_eval" in ent:  # likelihood-based factual eval (eval_factual_likelihood_v1.py) of a train/SFT job's final.pt
         fe = ent["factual_eval"]
         cs = fe.get("checkpoint_step") if isinstance(fe, dict) else None
-        if (not isinstance(fe, dict) or not set(fe) <= {"of", "checkpoint_step", "engram_mute", "head_fp16"} or "of" not in fe or not isinstance(fe["of"], str)
+        if (not isinstance(fe, dict) or not set(fe) <= {"of", "checkpoint_step", "engram_mute", "head_fp16", "tokenizer", "normalization_unit"} or "of" not in fe or not isinstance(fe["of"], str)
                 or ("checkpoint_step" in fe and (not isinstance(cs, int) or isinstance(cs, bool) or cs < 1))):
             raise ValueError("factual_eval must be {of: str, [checkpoint_step: positive int]}")
         if (any(k in fe and not isinstance(fe[k], bool) for k in ("engram_mute", "head_fp16"))
@@ -366,8 +373,23 @@ def validate_append_entry(ent: dict, taken: set) -> None:
             raise ValueError("factual_eval diagnostic flags must be bool and may change only one eval variable")
         if fe["of"] not in taken:
             raise ValueError("factual_eval target train job unknown: " + fe["of"])
+        if "tokenizer" in fe and (not isinstance(fe["tokenizer"], str) or not fe["tokenizer"]):
+            raise ValueError("factual_eval tokenizer must be a nonempty path")
+        if fe.get("normalization_unit", "tokens") not in ("tokens", "bytes", "chars"):
+            raise ValueError("factual_eval normalization_unit must be tokens, bytes, or chars")
         if set(ent) - {"id", "factual_eval", "description"}:
             raise ValueError("factual_eval entries take only id, factual_eval, description")
+        return
+    if "bpb_eval" in ent:
+        be=ent["bpb_eval"]
+        allowed={"of","tokenizer","val_windows","g1_windows"}
+        if (not isinstance(be,dict) or not allowed<=set(be) or set(be)-allowed
+                or any(not isinstance(be[k],str) or not be[k] for k in allowed)):
+            raise ValueError("bpb_eval must pin of, tokenizer, val_windows, and g1_windows paths")
+        if be["of"] not in taken:
+            raise ValueError("bpb_eval target train job unknown: "+be["of"])
+        if set(ent)-{"id","bpb_eval","description"}:
+            raise ValueError("bpb_eval entries take only id, bpb_eval, description")
         return
     if "sft" in ent:  # SFT v5 job initialised from the final checkpoint of an existing train job
         sf = ent["sft"]
@@ -465,8 +487,8 @@ def append_rows(state: dict, ent: dict) -> None:
     prev = state["jobs"][-1]["id"] if state["jobs"] else None
     jid = ent["id"]
     state.setdefault("appended", {})[jid] = {k: v for k, v in ent.items() if k != "id"}
-    if "depth_eval" in ent or "eval_variant" in ent or "factual_eval" in ent:  # eval-only row; waits on its training job
-        of = (ent.get("depth_eval") or ent.get("eval_variant") or ent.get("factual_eval"))["of"]
+    if "depth_eval" in ent or "eval_variant" in ent or "factual_eval" in ent or "bpb_eval" in ent:  # eval-only row; waits on its training job
+        of = (ent.get("depth_eval") or ent.get("eval_variant") or ent.get("factual_eval") or ent.get("bpb_eval"))["of"]
         state["jobs"].append({"id": jid, "dependencies": [of], "kind": "eval", "run": jid,
                               "state": "queued", "attempts": 0})
         return
@@ -637,6 +659,8 @@ def _eval_of(jid: str):
         return VARIANT_EVAL[jid]["of"]
     if jid in FACTUAL_EVAL:
         return FACTUAL_EVAL[jid]["of"]
+    if jid in BPB_EVAL:
+        return BPB_EVAL[jid]["of"]
     return None
 
 
@@ -756,8 +780,8 @@ def command(row: dict) -> list:
     if row["kind"] == "train":
         tr = EXTRA_TRAIN.get(jid, {})
         return [*base, str(REPO / "experiments/t64_quality/train_t64cs.py"),
-                "--data-dir", str(DATA_DIR), "--tokenizer", str(TOKENIZER_DIR),
-                "--v2-corpus-root", str(V2_ROOT), "--locked-eval-audit-root", str(EVALS),
+                "--data-dir", str(DATA_DIR), "--tokenizer", tr.get("tokenizer", str(TOKENIZER_DIR)),
+                "--v2-corpus-root", tr.get("v2_corpus_root", str(V2_ROOT)), "--locked-eval-audit-root", tr.get("locked_eval_audit_root", str(EVALS)),
                 "--locked-eval-arm", "refined", "--mix", tr.get("mix", DEFAULT_MIX),
                 "--save-dir", str(run_dir(jid)), "--steps", str(steps_of(jid)),
                 "--batch-size", str(BATCH), "--grad-accum", str(ACCUM), "--seq-len", str(SEQ),
@@ -773,8 +797,10 @@ def command(row: dict) -> list:
                (["--engram-lr-mult", str(tr["engram_lr_mult"])] if "engram_lr_mult" in tr else []) + \
                [x for r in tr.get("extra_corpus_roots", []) for x in ("--extra-corpus-root", r)] + \
                (["--family-max-exposure", tr["family_max_exposure"]] if "family_max_exposure" in tr else []) + \
-               (["--policy-exclusion-list", str(POLICY_EXCLUSION_LIST), "--policy-exclusion-sha256", tr["policy_exclusion_sha256"]]
+               (["--policy-exclusion-list", tr.get("policy_exclusion_list", str(POLICY_EXCLUSION_LIST)), "--policy-exclusion-sha256", tr["policy_exclusion_sha256"]]
                 if "policy_exclusion_sha256" in tr else []) + \
+               (["--locked-eval-recipe", tr["locked_eval_recipe"]] if "locked_eval_recipe" in tr else []) + \
+               (["--training-order-file", tr["training_order_file"]] if "training_order_file" in tr else []) + \
                (["--general-root", tr["general_root"], "--general-view-train", tr["general_view_train"],
                  "--general-view-val", tr["general_view_val"]] if "general_root" in tr else []) + \
                (["--extra-ckpt-steps", ",".join(str(x) for x in tr["extra_ckpt_steps"])]
@@ -786,13 +812,21 @@ def command(row: dict) -> list:
     if jid in FACTUAL_EVAL:
         spec = FACTUAL_EVAL[jid]
         cmd = [*base, str(REPO / "experiments/t64_quality/eval_factual_likelihood_v1.py"),
-               "--checkpoint", str(cp), "--tokenizer", str(TOKENIZER), "--device", "cuda", "--label", spec["of"] + ("" if "checkpoint_step" not in spec else "_step%d" % spec["checkpoint_step"]),
+               "--checkpoint", str(cp), "--tokenizer", str(spec.get("tokenizer", TOKENIZER)), "--device", "cuda", "--label", spec["of"] + ("" if "checkpoint_step" not in spec else "_step%d" % spec["checkpoint_step"]),
                "--out", str(eval_dir(jid) / "factual_likelihood_v1.json")]
+        if spec.get("normalization_unit", "tokens") != "tokens":
+            cmd += ["--normalization-unit", spec["normalization_unit"]]
         if spec.get("engram_mute"):
             cmd.append("--engram-mute")
         if spec.get("head_fp16"):
             cmd.append("--head-fp16")
         return cmd
+    if jid in BPB_EVAL:
+        spec=BPB_EVAL[jid]
+        return [*base, str(REPO / "experiments/t64_quality/bpb_rescore_v1.py"),
+                "--checkpoint", str(cp), "--tokenizer", spec["tokenizer"],
+                "--val-windows", spec["val_windows"], "--g1-windows", spec["g1_windows"],
+                "--out", str(eval_dir(jid)/"bpb_rescore_v1.json"), "--device", "cuda"]
     if jid in VARIANT_EVAL and VARIANT_EVAL[jid]["decoding"] == "ifeval_lite":
         spec = VARIANT_EVAL[jid]
         cmd = [*base, str(REPO / "experiments/t64_quality/eval_ifeval_lite_v1.py"),
@@ -825,7 +859,8 @@ def command(row: dict) -> list:
                 "--depth-nll-audit-root", str(EVALS)]
     evaluator = ("eval_english_facts_qat_bits_v1.py" if qat_bits_of(jid) != 4 else "eval_english_facts_checkpoint_v2.py")
     return [*base, str(REPO / "experiments/t64_quality" / evaluator),
-            "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer", str(TOKENIZER),
+            "--checkpoint", str(cp), "--checkpoint-sha256", sha(cp), "--tokenizer",
+            str(EXTRA_TRAIN.get(jid, {}).get("tokenizer", TOKENIZER)),
             "--outdir", str(eval_dir(jid)), "--device", "cuda", "--limit", "48", "--max-new-tokens", "128"]
 
 

@@ -1,0 +1,310 @@
+[
+  {
+    "id": "T08",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 1024,
+      "use_engram": false,
+      "use_moe": false,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [
+          147456,
+          245760
+        ],
+        "table_bits": 4,
+        "seed": 0
+      }
+    },
+    "qat_bits": 4,
+    "keep_ckpts": 4,
+    "train": {
+      "steps": 5556,
+      "warmup": 260,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 1389,
+      "val_every": 1000,
+      "max_exposure": 4.0,
+      "seed": 1996,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\knowledge"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_list": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\policy_exclusions.json",
+      "policy_exclusion_sha256": "51dcbc3fbd90922dd870f713fd40b166d05e5b94dfd9dbc7ff6cb5b84eb4c6af",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1,
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok08k\\tokenizer.json",
+      "v2_corpus_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k",
+      "locked_eval_audit_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k",
+      "locked_eval_recipe": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\locked_eval_recipe.json",
+      "training_order_file": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\training_order.jsonl"
+    },
+    "description": "Byte-matched L255 WSD tokenizer comparison 08K; 5556 steps from exact compiled sample count."
+  },
+  {
+    "id": "T08_bpb",
+    "bpb_eval": {
+      "of": "T08",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok08k\\tokenizer.json",
+      "val_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\val_rescore_windows.jsonl",
+      "g1_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\g1_val_documents.jsonl"
+    },
+    "description": "Fixed byte-matched BPB evaluation for T08."
+  },
+  {
+    "id": "T08_mc600_bytes",
+    "factual_eval": {
+      "of": "T08",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok08k\\tokenizer.json",
+      "normalization_unit": "bytes"
+    },
+    "description": "MC600 factual likelihood, normalized by bytes, for T08."
+  },
+  {
+    "id": "T12",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 1024,
+      "use_engram": false,
+      "use_moe": false,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [
+          147456,
+          245760
+        ],
+        "table_bits": 4,
+        "seed": 0
+      }
+    },
+    "qat_bits": 4,
+    "keep_ckpts": 4,
+    "train": {
+      "steps": 5260,
+      "warmup": 246,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 1315,
+      "val_every": 1000,
+      "max_exposure": 4.0,
+      "seed": 1996,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_12k\\knowledge"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_list": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_12k\\policy_exclusions.json",
+      "policy_exclusion_sha256": "caa87814132dff0fba5a1b39f9bdb7d5fd824d442c31d9415d9e87868799e48e",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1,
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok12k\\tokenizer.json",
+      "v2_corpus_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_12k",
+      "locked_eval_audit_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_12k",
+      "locked_eval_recipe": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_12k\\locked_eval_recipe.json",
+      "training_order_file": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_12k\\training_order.jsonl"
+    },
+    "description": "Byte-matched L255 WSD tokenizer comparison 12K; 5260 steps from exact compiled sample count."
+  },
+  {
+    "id": "T12_bpb",
+    "bpb_eval": {
+      "of": "T12",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok12k\\tokenizer.json",
+      "val_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\val_rescore_windows.jsonl",
+      "g1_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\g1_val_documents.jsonl"
+    },
+    "description": "Fixed byte-matched BPB evaluation for T12."
+  },
+  {
+    "id": "T12_mc600_bytes",
+    "factual_eval": {
+      "of": "T12",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok12k\\tokenizer.json",
+      "normalization_unit": "bytes"
+    },
+    "description": "MC600 factual likelihood, normalized by bytes, for T12."
+  },
+  {
+    "id": "T16",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 1024,
+      "use_engram": false,
+      "use_moe": false,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [
+          147456,
+          245760
+        ],
+        "table_bits": 4,
+        "seed": 0
+      }
+    },
+    "qat_bits": 4,
+    "keep_ckpts": 4,
+    "train": {
+      "steps": 5088,
+      "warmup": 238,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 1272,
+      "val_every": 1000,
+      "max_exposure": 4.0,
+      "seed": 1996,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_16k\\knowledge"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_list": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_16k\\policy_exclusions.json",
+      "policy_exclusion_sha256": "5a3efaf9e9951fab17e9f6d5fb695c878c353c5eca53986e36e11d2697917638",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1,
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok16k\\tokenizer.json",
+      "v2_corpus_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_16k",
+      "locked_eval_audit_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_16k",
+      "locked_eval_recipe": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_16k\\locked_eval_recipe.json",
+      "training_order_file": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_16k\\training_order.jsonl"
+    },
+    "description": "Byte-matched L255 WSD tokenizer comparison 16K; 5088 steps from exact compiled sample count."
+  },
+  {
+    "id": "T16_bpb",
+    "bpb_eval": {
+      "of": "T16",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok16k\\tokenizer.json",
+      "val_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\val_rescore_windows.jsonl",
+      "g1_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\g1_val_documents.jsonl"
+    },
+    "description": "Fixed byte-matched BPB evaluation for T16."
+  },
+  {
+    "id": "T16_mc600_bytes",
+    "factual_eval": {
+      "of": "T16",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok16k\\tokenizer.json",
+      "normalization_unit": "bytes"
+    },
+    "description": "MC600 factual likelihood, normalized by bytes, for T16."
+  },
+  {
+    "id": "T08b",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 1024,
+      "use_engram": false,
+      "use_moe": false,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [
+          147456,
+          245760
+        ],
+        "table_bits": 4,
+        "seed": 0
+      }
+    },
+    "qat_bits": 4,
+    "keep_ckpts": 4,
+    "train": {
+      "steps": 5556,
+      "warmup": 260,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 1389,
+      "val_every": 1000,
+      "max_exposure": 4.0,
+      "seed": 1997,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\knowledge"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_list": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\policy_exclusions.json",
+      "policy_exclusion_sha256": "51dcbc3fbd90922dd870f713fd40b166d05e5b94dfd9dbc7ff6cb5b84eb4c6af",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1,
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok08k\\tokenizer.json",
+      "v2_corpus_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k",
+      "locked_eval_audit_root": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k",
+      "locked_eval_recipe": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\locked_eval_recipe.json",
+      "training_order_file": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\corpora_08k\\training_order.jsonl"
+    },
+    "description": "Second-seed L255 WSD tokenizer comparison, exact T08 data/order/config clone; seed 1997."
+  },
+  {
+    "id": "T08b_bpb",
+    "bpb_eval": {
+      "of": "T08b",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok08k\\tokenizer.json",
+      "val_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\val_rescore_windows.jsonl",
+      "g1_windows": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\g1_val_documents.jsonl"
+    },
+    "description": "Fixed byte-matched BPB evaluation for T08b."
+  },
+  {
+    "id": "T08b_mc600_bytes",
+    "factual_eval": {
+      "of": "T08b",
+      "tokenizer": "T:\\z-scratch\\t64q1\\tok_cmp_20261019\\tok08k\\tokenizer.json",
+      "normalization_unit": "bytes"
+    },
+    "description": "MC600 factual likelihood, normalized by bytes, for T08b."
+  }
+]

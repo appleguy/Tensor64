@@ -164,6 +164,14 @@ class _LightTokenizer:
         return self._t.get_vocab_size(with_added_tokens=True)
 
 
+def normalize_tokenizer_dir(path: Path) -> Path:
+    """Accept either a tokenizer directory or its tokenizer.json file path."""
+    path = Path(path)
+    if path.name == "tokenizer.json" and path.is_file():
+        return path.parent
+    return path
+
+
 def build_persona_bin(out_path: Path, tokenizer: Any, pairs: int = 10000) -> int:
     """Tokenize the synthesized persona corpus into a uint16 memmap (EOS-separated)."""
     spec_path = REPO_ROOT / "training_material/synthesize_retro_persona.py"
@@ -280,7 +288,8 @@ def load_locked_eval_exclusions(audit_root: Path, arm: str = "refined", recipe_p
     for name, meta in r["arms"].items():
         audited[name] = pinned_exclusion_groups(
             audit_root / meta["locked_eval_audit_filename"],
-            meta["locked_eval_audit_sha256"], meta["manifest_sha256"])
+            meta["locked_eval_audit_sha256"], meta["manifest_sha256"],
+            meta.get("tokenizer_sha256"))
 
     def flattened(ex):
         return {(split, fam, d) for split in ("train", "val")
@@ -392,6 +401,8 @@ def main() -> None:
     ap.add_argument("--data-dir", type=Path, required=True)
     ap.add_argument("--v2-corpus-root", type=Path, default=None,
                     help="Opt-in compiled document-disjoint masked v2 corpus; Windows CUDA only")
+    ap.add_argument("--training-order-file", type=Path, default=None,
+                    help="Opt-in one-pass document order for matched tokenizer studies")
     ap.add_argument("--general-root", type=Path, default=None,
                     help="Optional pretrain-only superset root supplying general through split-specific view indices")
     ap.add_argument("--general-view-train", type=Path, default=None,
@@ -442,6 +453,13 @@ def main() -> None:
     ap.add_argument("--ddp-find-unused-parameters", action="store_true",
                     help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--defer-stats", action="store_true",
+                    help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
+    ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
+                    help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
+    ap.add_argument("--torch-profile-dir", type=Path, default=None,
+                    help="Opt-in: write a torch.profiler trace + kernel/module summary for one optimizer step, then continue unchanged")
+    ap.add_argument("--torch-profile-step", type=int, default=20, help="0-based optimizer step to profile (after warmup)")
     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
     ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
@@ -454,6 +472,8 @@ def main() -> None:
     ap.add_argument("--locked-eval-audit-root", type=Path, default=Path(r"T:\z-scratch\t64q1\evals"),
                     help="Directory with SHA-pinned locked-eval exclusion audits (v2 corpus only)")
     ap.add_argument("--locked-eval-arm", choices=["conservative", "refined"], default="refined")
+    ap.add_argument("--locked-eval-recipe", type=Path, default=None,
+                    help="Optional recipe pinning locked-eval audits for a derived corpus/tokenizer")
     ap.add_argument("--policy-exclusion-list", type=Path, default=None,
                     help="SHA-pinned whole-document no-code/no-math/no-non-English exclusion list for the general family "
                          "(refined_v3 view); default none (unchanged)")
@@ -461,6 +481,9 @@ def main() -> None:
     args = ap.parse_args()
     try:
         validate_general_view_options(args)
+        if args.training_order_file is not None:
+            if args.v2_corpus_root is None or args.training_order_file.resolve() != (args.v2_corpus_root / "training_order.jsonl").resolve():
+                ap.error("--training-order-file must be <v2-corpus-root>/training_order.jsonl")
     except ValueError as exc:
         ap.error(str(exc))
     if any(step < 1 or step >= args.steps for step in args.extra_ckpt_steps):
@@ -499,7 +522,7 @@ def main() -> None:
         torch.distributed.barrier()
     elif not save.exists():
         save.mkdir(parents=True, exist_ok=True)
-    tokenizer_path = Path(args.tokenizer or str(args.data_dir / "tokenizer"))
+    tokenizer_path = normalize_tokenizer_dir(Path(args.tokenizer or str(args.data_dir / "tokenizer")))
     tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
     mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
     if is_distributed and mix.get("persona", 0) > 0:
@@ -546,7 +569,8 @@ def main() -> None:
         if set(fam_cap) - set(mix):
             ap.error("--family-max-exposure names a family not in --mix")
         receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
-        exclusions, pinned_manifest = load_locked_eval_exclusions(args.locked_eval_audit_root, args.locked_eval_arm)
+        exclusions, pinned_manifest = load_locked_eval_exclusions(
+            args.locked_eval_audit_root, args.locked_eval_arm, args.locked_eval_recipe)
         exclusions = sampler_exclusions_for_general_root(exclusions, args.general_root)
         if sha256(args.v2_corpus_root / "build_manifest.json") != pinned_manifest:
             ap.error("v2 corpus manifest does not match the arm pinned by the locked-eval audit")
@@ -642,6 +666,9 @@ def main() -> None:
                   f"bucket_cap_mb={args.ddp_bucket_cap_mb:g} "
                   f"gradient_as_bucket_view={not args.ddp_no_gradient_as_bucket_view} "
                   f"grad_compression={args.ddp_grad_compression}", flush=True)
+    if args.jit_eltwise:
+        from experiments.t64_quality import eltwise_jit
+        eltwise_jit.enable(args.jit_eltwise)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
@@ -657,6 +684,7 @@ def main() -> None:
                                          family_roots=family_roots or None,
                                          view_indices_train=view_indices_train,
                                          view_indices_val=view_indices_val,
+                                         training_order_path=args.training_order_file,
                                          **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}))
         excluded_docs = {f"{sp}:{fam}": st["documents_excluded"] for sp, d in sampler.exclusion_stats.items() for fam, st in d.items()}
         if is_main:
@@ -786,24 +814,48 @@ def main() -> None:
         for g in opt.param_groups:
             g["lr"] = lr * g["lr_mult"]
 
+        prof = None
+        if args.torch_profile_dir is not None and step == args.torch_profile_step and device.type == "cuda":
+            from experiments.t64_quality.step_profiler import StepProfiler
+            prof = StepProfiler(model, opt, args.torch_profile_dir)
+            prof.start()
         opt.zero_grad(set_to_none=True)
+        active_microbatches = 0
+        byte_order_mode = bool(getattr(sampler.train, "is_byte_matched_order", False)) if args.v2_corpus_root is not None else False
         for micro in range(args.grad_accum):
             if is_distributed:
                 seed_ddp_step(args, sampler, rank, step, micro, device)
                 x, y, left = sampler.batch(args.batch_size, device, rank=rank, world_size=world_size)
             else:
                 x, y, left = sampler.batch(args.batch_size, device)
+            if byte_order_mode and not torch.any(y != -100):
+                continue
+            active_microbatches += 1
             sync_context = (ddp_model.no_sync()
                             if ddp_model is not None and micro < args.grad_accum - 1
                             else contextlib.nullcontext())
+            if args.defer_stats:
+                model.collect_stats = engram_stats_on = bool(micro == args.grad_accum - 1 and (step + 1) % args.log_every == 0)
+                if model.engram is not None:
+                    model.engram.collect_stats = engram_stats_on
             with sync_context:
                 with bf16_autocast(device):
                     logits, aux = (ddp_model if ddp_model is not None else model)(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 loss = (nll + args.aux_coef * aux) / args.grad_accum
                 loss.backward()
+        if byte_order_mode:
+            if active_microbatches == 0:
+                raise RuntimeError("byte-matched order exhausted before the configured training budget")
+            if active_microbatches < args.grad_accum:
+                factor = args.grad_accum / active_microbatches
+                for parameter in model.parameters():
+                    if parameter.grad is not None:
+                        parameter.grad.mul_(factor)
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
+        if prof is not None:
+            prof.stop(step)
         tokens_seen += tok_per_step
         done = step + 1
 
