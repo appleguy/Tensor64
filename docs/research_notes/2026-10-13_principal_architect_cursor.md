@@ -75,6 +75,9 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   8K (only vocab differs), two L255-recipe arms at 650M tokens on the identical byte stream, scored in bits/byte (fixed val +
   G1 val view), MC600 secondary, bytes/token report -> t64-codesign -> IN PROGRESS. Teacher transfer = t64-codesign (zd
   20261019-222117-74ed); NO own teacher training (owner).
+  OWNER ~22:3x (verbatim, relayed): "You can try 12K if that makes more sense" -> arms T08 (fresh 8K control) + T12 first, T16
+  third; byte-matched; Luna xhigh zd 20261019-222545-821d (task 9b7fb16) builds tokenizers/data/bpb scorer/queue rows on CPU;
+  I review, append after W5 rows. WRX80 Lead asked for <=8 CPU threads.
 
 GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
 high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
