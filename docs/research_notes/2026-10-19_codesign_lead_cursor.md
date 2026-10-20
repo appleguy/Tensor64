@@ -56,6 +56,7 @@ codesign/tools/heldout_<family>_plan_v1.json --out-dir codesign/results/heldout-
 COMMIT a frozen-prediction note (`2026-10-19_heldout_<family>_predictions_v1.md`: per case median + 80% interval, the delta vs the
 in-ROM control, and the residual rule: |measured - SIM| / measured <= 10% passes) BEFORE the HIL run; run HIL via
 z-agent-tensor64-hil (SC64 lock, strict verifier), AUX-verify (`scripts/sc64_console_reset.py`) after; score; ledger + Q6/W2 row.
+Also: on next wake run `herdr-goal status self`; if it works (z-agent fix for the symlink bug, reported 19:4x), `herdr-goal set self <goal file>` ONCE.
 Also: GLM Full/Flash W4 grading when they land (glm-lead); Flash-vs-Full comparison -> z-agent Lead (model_fit.json).
 Follow-ups (not in /goal): ROM 1a v3 null-RSPQ baseline; C1 SD->SDRAM driver write-protect; console last ran ROM 2 v5.
 RULES: herdr-goal once, run_in_background; `git commit -m ... -- <paths>`; build scripts refuse dirty sources; macOS has no
@@ -189,3 +190,4 @@ Facts for picks (kept):
   (+Full/Flash) = first task after restart, fresh context. Self-clear at ~301k.
 - 19:5x owner cleared the /goal; owner ask (goal tooling) relayed verbatim to z-agent-lead with the deadlock/garbled-goal evidence. Self-clear next.
 - 19:3x (machine clock) restart after self-clear #5. Guard OK, tree clean. New /goal written (goals/t64-codesign.txt): held-out physical check per W5 family (X6, X5, X3/X4, Engram-on-SD), SIM component update first. Owner asked about Fable (ran at xhigh: claude-fable-5-1, 63,182 cache-write in + 35,513 out incl. 30,133 thinking) and found the lost condition (adjudicator only after GLM+Sol, disagreements only): reported to z-agent-lead; ledger correction. RULE: before any paid run, re-read the authorizing selector option text verbatim.
+- 19:4x z-agent Lead: goal self-management tooling landed (afb0be7, e3746a3: herdr-goal clear|pause|replace|set|status self). `status self` fails from ~/.local/bin symlink (herdr-goal:104 Path(__file__) not resolved -> claude_goal_state.py missing); reported with fix. Goal not set yet.
