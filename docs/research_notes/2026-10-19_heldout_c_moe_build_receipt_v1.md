@@ -86,7 +86,7 @@ Timed path unchanged: `MOEP` lines are `debugf` only, emitted at case start/end 
 Both under `/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/`; ROM size 50,397,184 B each (unchanged from v2 `174fd871`).
 
 Checks:
-- Oracle: `build_v21_default` expected rows == `build_v2_rsp` rows (60/60); `build_v21_r1p2` rows == v2 rows with prompt<2 (24/24). All 99 asset hashes (weights, prompts, router, 96 banks) identical across v2, default and r1p2.
+- Oracle: `build_v21_default` expected rows == `build_v2_rsp` rows (60/60); `build_v21_r1p2` rows == v2 rows with prompt<2 (24/24). All 100 asset hashes (weights, prompts, router, 96 banks) identical across v2, default and r1p2.
 - Source hashes: restaging with the committed builder; manifest `builder` and `main.c` hashes equal the committed files in both builds. Versus v2 only `main.c`, `heldout_expected.h` (new `T64_MOE_REPS/PROMPTS` defines) and `builder` hashes differ.
 - Tests: `T64_HELDOUT_C_MOE_BUILD=<dir> python3 -m unittest experiments.t64_quality.test_heldout_c_moe_v1 -v`: 11 tests OK, 0 skipped, for both builds.
 - Limitation: no synthetic full-SRAM 1-rep/2-prompt verifier capture test exists (the v2 test file had none to extend); instead the tests cover the manifest count contract (missing/out-of-range rejected), the build-time expected header, the manifest/oracle consistency, and the no-`MOEP`-in-timed-window source check. The verifier's rejection of extra rows follows from its exact row-count and interleaved-order checks (reps x prompts x 4 x 3 rows, reps x 4 summaries), not a dedicated test. `build_v2_rsp` no longer validates (its manifest lacks the counts); use the v2.1 builds.
