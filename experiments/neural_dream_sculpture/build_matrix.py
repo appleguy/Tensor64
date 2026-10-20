@@ -15,6 +15,7 @@ HERE=Path(__file__).resolve().parent
 N64_INST=Path.home()/".local/share/n64-toolchain"
 COMMON=dict(DREAM_ART=1,DREAM_FIXED=1,DREAM_BG_TEX=1,DREAM_FAMILY=0,
             DREAM_SCENE=0,DREAM_NCA_ENABLE=1,DREAM_PALETTE_CYCLE=1,
+            DREAM_PALETTE_STYLE=0,
             DREAM_CI4=0,DREAM_UPSCALE=0,DREAM_SYNC_FENCE=0,
             DREAM_STAGED_FENCE=0,DREAM_CAPTURE_PIXELS=0)
 VARIANTS=[
@@ -27,6 +28,8 @@ VARIANTS=[
     ("staged_fence",dict(DREAM_SYNC_FENCE=1,DREAM_STAGED_FENCE=1)),
     ("coral64",dict(DREAM_FAMILY=1,DREAM_CI4=1,DREAM_UPSCALE=1)),
     ("caustic_full",dict(DREAM_FAMILY=2)),
+    ("ultraviolet",dict(DREAM_PALETTE_STYLE=1)),
+    ("bioluminescent",dict(DREAM_PALETTE_STYLE=2)),
 ]
 def plan():
     rows=[]

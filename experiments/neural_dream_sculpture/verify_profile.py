@@ -13,7 +13,7 @@ from pathlib import Path
 from statistics import mean
 
 FR=re.compile(r"DREAM,FRAME,frames=(\d+),ci=(\d+),nca_us=(\d+),submit_us=(\d+),triangle_count=(\d+)")
-PR=re.compile(r"DREAM,PROFILE,frames=(\d+),scene=(\d+),family=(\d+),upscale=(\d+),bgtex=(\d+),nca=(\d+),palette=(\d+),fence=(\d+),staged=(\d+),model_us=(\d+),cpu_mesh_us=(\d+),fb_wait_us=(\d+),rdpq_record_us=(\d+),rsp_tail_us=(\d+),detach_us=(\d+),frame_us=(\d+)")
+PR=re.compile(r"DREAM,PROFILE,frames=(\d+),scene=(\d+),family=(\d+),upscale=(\d+),bgtex=(\d+),nca=(\d+),palette=(\d+),fence=(\d+),staged=(\d+),palette_style=(\d+),model_us=(\d+),cpu_mesh_us=(\d+),fb_wait_us=(\d+),rdpq_record_us=(\d+),rsp_tail_us=(\d+),detach_us=(\d+),frame_us=(\d+)")
 
 def analyze(cap,rom_sha=None,min_blocks=2):
     meta=json.loads((cap/"meta.json").read_text())
@@ -36,16 +36,16 @@ def analyze(cap,rom_sha=None,min_blocks=2):
     expected=[f[1][0] for f in frames]
     if expected!=[p[0] for p in profiles] or any(b-a!=120 for a,b in zip(expected,expected[1:])):
         raise ValueError("mismatched or non-monotonic 120-frame intervals")
-    configs={p[1:9] for p in profiles}
+    configs={p[1:10] for p in profiles}
     if len(configs)!=1:raise ValueError("configuration changed mid-run")
     dt=(frames[-1][0]-frames[0][0]).total_seconds()
     if dt<=0:raise ValueError("invalid frame timestamps")
     fps=(expected[-1]-expected[0])/dt
     names=("frames","scene","family","upscale","bgtex","nca","palette","fence",
-           "staged","model_us","cpu_mesh_us","fb_wait_us","rdpq_record_us",
+           "staged","palette_style","model_us","cpu_mesh_us","fb_wait_us","rdpq_record_us",
            "rsp_tail_us","detach_us","frame_us")
     profile={name:round(mean(p[i] for p in profiles),2) for i,name in enumerate(names) if name.endswith("_us")}
-    flags=dict(zip(names[1:9],profiles[0][1:9]))
+    flags=dict(zip(names[1:10],profiles[0][1:10]))
     return dict(schema="tensor64_neural_dream_physical_profile_v2",
                 evidence="MEASURED-PHYS: CPU CP0 intervals + HOST-USB FPS",
                 qualifier="CPU critical-path waits, not dedicated hardware engine utilization",

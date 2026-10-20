@@ -32,6 +32,9 @@
 #ifndef DREAM_PALETTE_CYCLE
 #define DREAM_PALETTE_CYCLE 1
 #endif
+#ifndef DREAM_PALETTE_STYLE
+#define DREAM_PALETTE_STYLE 0
+#endif
 #ifndef DREAM_SYNC_FENCE
 #define DREAM_SYNC_FENCE 0
 #endif
@@ -259,12 +262,28 @@ static int channel(int phase) {
     return (int)(255.f*bright);
 }
 static void update_palette(unsigned f) {
+    /* Palette program styles share the learned CI indices and RDP render
+       path. The 4-node gradients loop at 256 phases, with integer lerp. */
+    static const uint8_t anchors[3][4][3]={
+       {{20,5,54},{138,24,238},{3,229,245},{251,48,188}},     /* UV */
+       {{1,19,40},{7,177,177},{255,224,127},{255,43,91}},    /* bio */
+       {{13,4,38},{193,30,67},{255,170,30},{99,22,182}},     /* lava */
+    };
     int count=DREAM_CI4?16:256;
     for(int i=0;i<count;i++) {
-        int phase=(i*(DREAM_CI4?17:2) + (int)(f*2))&255;
-        int r=channel(phase+0);
-        int g=channel(phase+85);
-        int b=channel(phase+171);
+        int phase=(i*(DREAM_CI4?17:(DREAM_PALETTE_STYLE?1:2)) + (int)(f*2))&255;
+        int r,g,b;
+#if DREAM_PALETTE_STYLE != 0
+        const uint8_t (*key)[3]=anchors[(DREAM_PALETTE_STYLE-1)%3];
+        int a=phase>>6, bidx=(a+1)&3, frac=phase&63;
+        r=(key[a][0]*(64-frac)+key[bidx][0]*frac)>>6;
+        g=(key[a][1]*(64-frac)+key[bidx][1]*frac)>>6;
+        b=(key[a][2]*(64-frac)+key[bidx][2]*frac)>>6;
+#else
+        r=channel(phase+0);
+        g=channel(phase+85);
+        b=channel(phase+171);
+#endif
         palettes[i]=rgba5551(r,g,b);
     }
     data_cache_hit_writeback(palettes,count*sizeof(uint16_t));
@@ -501,8 +520,9 @@ int main(void) {
                   (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
                   (unsigned long)TICKS_TO_US(tick_draw_acc/samples),
                   DREAM_SCENE==1?0:NU*NV*2);
-            debugf("DREAM,PROFILE,frames=%u,scene=%u,family=%u,upscale=%u,bgtex=%u,nca=%u,palette=%u,fence=%u,staged=%u,model_us=%lu,cpu_mesh_us=%lu,fb_wait_us=%lu,rdpq_record_us=%lu,rsp_tail_us=%lu,detach_us=%lu,frame_us=%lu\n",
+            debugf("DREAM,PROFILE,frames=%u,scene=%u,family=%u,upscale=%u,bgtex=%u,nca=%u,palette=%u,fence=%u,staged=%u,palette_style=%u,model_us=%lu,cpu_mesh_us=%lu,fb_wait_us=%lu,rdpq_record_us=%lu,rsp_tail_us=%lu,detach_us=%lu,frame_us=%lu\n",
                    frame+1,DREAM_SCENE,DREAM_FAMILY,DREAM_UPSCALE,DREAM_BG_TEX,DREAM_NCA_ENABLE,DREAM_PALETTE_CYCLE,DREAM_SYNC_FENCE,DREAM_STAGED_FENCE,
+                   DREAM_PALETTE_STYLE,
                    (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
                    (unsigned long)TICKS_TO_US(tick_cpu_mesh_acc/samples),
                    (unsigned long)TICKS_TO_US(tick_fb_wait_acc/samples),

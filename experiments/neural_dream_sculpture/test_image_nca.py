@@ -60,6 +60,19 @@ class ImageNCATests(unittest.TestCase):
             actual=float(grads[k][index])
             self.assertAlmostEqual(estimated,actual,delta=max(.001,abs(estimated)*.1))
 
+    def test_curated_tlut_palette_programs(self):
+        from preview_palette_families import lut
+        self.assertEqual(tuple(lut(0).shape),(256,3))
+        for style in (1,2,3):
+            colors=lut(style)
+            self.assertEqual(colors.shape,(256,3))
+            self.assertGreater(np.unique(colors,axis=0).shape[0],170)
+            self.assertFalse(np.array_equal(colors,lut(style,frame=119)))
+            # Palettes are cyclic and should not exhibit wild 8-bit jumps
+            # between consecutive samples, apart from rounding.
+            steps=np.abs(np.diff(colors.astype(np.int16),axis=0))
+            self.assertLess(int(steps.max()),30)
+
     def test_profile_capture_verification(self):
         import tempfile
         from pathlib import Path
@@ -72,7 +85,7 @@ class ImageNCATests(unittest.TestCase):
                         f"frames={frame},ci=8,nca_us=3000,submit_us=24000,triangle_count=576\n"
                         f"2026-10-20T12:00:{clock:02d}.000-07:00 DREAM,PROFILE,"
                         f"frames={frame},scene=0,family=1,upscale=0,bgtex=1,nca=1,"
-                        "palette=1,fence=0,staged=0,model_us=3000,cpu_mesh_us=4000,"
+                        "palette=1,fence=0,staged=0,palette_style=0,model_us=3000,cpu_mesh_us=4000,"
                         "fb_wait_us=5000,rdpq_record_us=6000,rsp_tail_us=0,"
                         "detach_us=4000,frame_us=24000\n")
             (cap/"usb_log.txt").write_text(event(120,0)+event(240,4))
