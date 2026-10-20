@@ -587,6 +587,9 @@ int main(void)
 
     bool usb_log = debug_init_usblog();
     bool emu_log = debug_init_emulog();
+    /* The host's USB debug reader attaches only after `upload --reboot` returns; lines printed in the first
+       ~0.5 s are lost (B-P1 capture 20261020-0114 lost START/RI/DEVICE). Give the reader time to attach. */
+    wait_ms(3000);
 
     sc64aux_init(NULL);
     debugf("T64RDRAM,AUX_INIT,ready=%u\n", sc64aux_ready() ? 1u : 0u);

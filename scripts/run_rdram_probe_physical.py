@@ -134,7 +134,7 @@ def main() -> int:
                     if args.done_prefix in line:
                         terminal = "DONE"
                     elif error_token in line:
-                        terminal = "ERROR"
+                        meta.setdefault("error_lines", []).append(line.strip())  # keep reading: the ROM may still print data
                     elif "AUX_IDLE" in line:
                         terminal = "AUX_IDLE"
                 # drain briefly so AUX_IDLE / trailing lines are kept after DONE
