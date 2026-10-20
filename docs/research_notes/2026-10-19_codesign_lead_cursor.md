@@ -276,3 +276,13 @@ Facts for picks (kept):
   Sonnet subagent diagnosing (read-only). X5 b23 s1 named the failure: core_dir_header read 0xFEFEFEFE = stale D-cache (no
   invalidate around the header dma_read) -> fixed f03a76e; build 24 ROM 76db72d0; addendum a4b6866 (21:44:28). Chain 2 started
   (bg b0ebk18vm, hil_chain_b24.sh): X5 b24 s1, MoE s2, s3, then X5 s2, s3 if s1 accepted.
+- 21:44-22:05 X5 b24 s1 ACCEPTED bit-exact: ctrl 439.38 (SIM 439.48), x5 843.49 (SIM 520.85 -> +38.2% FAIL; prior 765 +10.3%),
+  x5_sd8 853.47 (SIM 520.42; prior 775). Exposed PI wait ~399 ms/token: 6.79 MB at 14.76 MB/s = 460 ms, overlapped ~60 ms (SIM
+  assumed half-token overlap). MoE v2.2 s1-s3 accepted, spread <0.1 ms: ctrl 530.9 / x3 563.4 / x4 568.8 / x3sd 573.2 (deviant:
+  I-cache alias + base overlay; scored file Tensor64-Private/working/heldout_c_moe_v1/score_v22_deviant.json). Sonnet subagent
+  diagnosis (read-only) -> v2.3 task 5b9d562 -> 7038988 (cached_wait overlay, link order, scripts/check_icache_alias.py), ROM
+  cddcd40e; addendum bca056d (21:58:41) BEFORE runs; v2.3 x3 queued after chain 2 (bg bsf5aj6zt). Scorer 71390ce.
+  Owner: KD + better benchmark -> I lead, Sonnet medium research; first dispatch denied web tools -> re-dispatched with
+  --allowed-tools incl WebSearch/WebFetch (zd 266a eval, 2ea7 KD; bg b6gqash8r). Taught KD mechanics in chat.
+  NEXT: X5 s2/s3 + v2.3 s1-s3 land -> score (scorer) -> ledger entry + Q6 row (X5 SIM fail: overlap term; MoE v2.3 residuals;
+  v2.2 deviant + I-cache finding as SIM blind spot) -> goal done. Then research results -> instrument + KD spec; W6 brief.
