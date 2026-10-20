@@ -66,6 +66,16 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   zd 20261019-211427-b948 in z-agent docs/research/local-model-matrix/ (review it, compare vs GLM/Qwen on the same prompts) ->
   WAITING (weights + window; Mac Host Lead asked by z-agent Lead).
 
+- OWNER ~22:3x 10-19 (relayed by t64-codesign, verbatim): "Should we consider a 16K tokenizer, or at least compare the quality to
+  an 8K one? It sounds like moving the trainer model to the same tokenizer is likely the better option, I don't think we should
+  train our own teacher. Can you prove that this can work well and keep the quality of the model? Launching work stream to choose
+  and compare potential trainers. Evaluate things like compute and quality. Imagine that you have any of the resources on either of
+  the workstations available." Selector (verbatim): "Queue it now" - "Ask the T64 Lead for the next free GPU slot for both arms
+  tonight, before the plan lands; risk: the 16K tokenizer build gets designed in a hurry." -> MINE: 16K tokenizer built like the
+  8K (only vocab differs), two L255-recipe arms at 650M tokens on the identical byte stream, scored in bits/byte (fixed val +
+  G1 val view), MC600 secondary, bytes/token report -> t64-codesign -> IN PROGRESS. Teacher transfer = t64-codesign (zd
+  20261019-222117-74ed); NO own teacher training (owner).
+
 GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
 high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
 
