@@ -349,3 +349,10 @@ Facts for picks (kept):
   SIM 91.5 (SIM over-predicts PI idle). s2/s3 chain running (bg b8ucr1pz1). MoE v3 e278 done ($2.70), not reviewed yet.
   Research round R2 launched (owner rows 23:0x-23:1x). Codex 5h limit was 38% left at 23:15 (4 Luna xhigh runs may pause on it).
 - 23:3x X5 family DONE (8f2b14a). GLM Full W4 landed; 15 GLM batch prompts written for glm-lead. Self-clear #11.
+- 23:33 PDT restart after self-clear #11. Goal review: UPDATED (X5 half met at 494c7c1 -> 94f6507 -> 8f2b14a; goal text now names
+  those commits as proof and keeps MoE held-out + Pareto as the remaining done condition; no clock targets). Re-set via herdr-goal
+  self (bg). Guard OK. MoE v3 ROM reviewed (contract + main.c): no blocking defect; found v2.3 had ONE cache pass per fetch (pre
+  wb_inv in moe_issue, no post hook) so SIM `hitops_moepath` covers one pass + dfs lookup while v3 non-cheap cases do pre + post.
+  Freeze e7494b8 (23:40:09; doc text says "~23:5x", commit time is authoritative): SIM v2.3 scored ctrl 439.5 / t2 499.1 / t2_cr
+  494.8 / x3w 481.0; add-on (+post pass) t2 503.4, x3w 487.4; my prior 432/497/490/473. HIL chain s1-s3 started 23:4x (bg
+  bw1xsfytz, scratchpad hil_chain_moev3.sh -> captures/20261019_v3_r1p2g6_s{1,2,3}).
