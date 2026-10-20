@@ -1,0 +1,87 @@
+--- train_t64cs.orig.py	2026-10-20 07:10:43
++++ train_t64cs.py	2026-10-20 08:03:57
+@@ -442,6 +442,9 @@
+     ap.add_argument("--ddp-find-unused-parameters", action="store_true",
+                     help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
+     ap.add_argument("--no-resume", action="store_true")
++    ap.add_argument("--compile", choices=["off", "block", "model"], default="off",
++                    help="Opt-in torch.compile of the looped core block or the whole model (default off)")
++    ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
+     ap.add_argument("--defer-stats", action="store_true",
+                     help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
+     ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
+@@ -649,6 +652,11 @@
+                   f"bucket_cap_mb={args.ddp_bucket_cap_mb:g} "
+                   f"gradient_as_bucket_view={not args.ddp_no_gradient_as_bucket_view} "
+                   f"grad_compression={args.ddp_grad_compression}", flush=True)
++    fwd_model = None
++    if args.compile == "block":
++        model.enable_compile_block()
++    elif args.compile == "model":
++        fwd_model = torch.compile(model, mode=args.compile_mode) if args.compile_mode else torch.compile(model)
+     if args.jit_eltwise:
+         from experiments.t64_quality import eltwise_jit
+         eltwise_jit.enable(args.jit_eltwise)
+@@ -817,7 +825,7 @@
+                     model.engram.collect_stats = engram_stats_on
+             with sync_context:
+                 with bf16_autocast(device):
+-                    logits, aux = (ddp_model if ddp_model is not None else model)(x, left_ctx=left)
++                    logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
+                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+                 loss = (nll + args.aux_coef * aux) / args.grad_accum
+                 loss.backward()
+@@ -827,6 +835,8 @@
+             prof.stop(step)
+         tokens_seen += tok_per_step
+         done = step + 1
++        if done == start_step + 1 and is_main:
++            print(f"[*] first_step_seconds={time.time() - t0:.2f}", flush=True)
+ 
+         rec: Optional[Dict[str, Any]] = None
+         if is_main and done % args.log_every == 0:
+--- t64cs_hybrid.orig.py	2026-10-20 07:11:01
++++ t64cs_hybrid.py	2026-10-20 08:03:57
+@@ -349,6 +349,7 @@
+             self.head_a = nn.Parameter(torch.empty(cfg.d_model, cfg.head_rank))
+             self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
+         self.qat_enabled = False
++        self.compile_block = False
+         self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
+         # Evaluation-only ablations. These are plain attributes, not checkpoint
+         # parameters, so the saved model shape and the default forward stay fixed.
+@@ -447,7 +448,18 @@
+             ctx = mla.RouteCtx()
+             ctx.prev_h = self.lookahead.shifted(h_prev.detach() if cfg.moe_route_detach else h_prev, b, s)
+         return self._forward_impl(input_ids, left_ctx, ctx)[:2]
++
++    def _dense_block(self, blk, x, step_w, cos, sin, qat, shared_kv):
++        x = x + step_w
++        a, kv = attention(blk.attn, blk.attn_norm(x), cos, sin, qat, shared_kv)
++        x = x + a
++        x = x + blk.shared_ffn(blk.ffn_norm(x), qat=qat)
++        return x, kv
+ 
++    def enable_compile_block(self) -> None:
++        self.compile_block = True
++        self._block_c = torch.compile(self._dense_block)
++
+     def _forward_impl(
+         self,
+         input_ids: torch.Tensor,
+@@ -485,6 +497,15 @@
+                 for layer in range(P):
+                     step = group_step_base + r * P + layer
+                     blk = self.blocks[g * P + layer]
++                    if self.compile_block and not cfg.use_moe and la is None:
++                        shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
++                        x, kv = self._block_c(blk, x, self.step_embed.weight[step], cos, sin, qat, shared_kv)
++                        if cfg.kv_share_loops and r == 0:
++                            kv_cache[layer] = kv
++                        if self.engram is not None and not self.engram_muted and t == cfg.engram_after_step:
++                            x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
++                        t += 1
++                        continue
+                     x = x + self.step_embed.weight[step]
+                     h_attn = blk.attn_norm(x)
+                     deferred = False
