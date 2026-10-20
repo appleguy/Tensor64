@@ -872,3 +872,9 @@ Facts for picks (kept):
 - 14:4x CONSOLE SLOT launched (bg bgxjl1h2g; scratchpad sol6_slot1.sh; log Tensor64-Private/working/sol6_gemv_eval/slot1.log):
   shape 1 sol5/sol6, layout control x1, shape 2,3 pairs; 60 s lock gap after each session; ~20 min. Music/visualizer are manual
   Sol threads (no herdr agents), they queue on the lock.
+- 14:45 RESTART #28 (self-clear). GOAL REVIEW: KEEP unchanged (outcome still current and nearly done; proof is transcript-visible;
+  no clock metric); re-set via herdr-goal (bg). Shape bench v6 pair 1 (14:43/14:44) PASS + EDGE confirms Sol's claim physically
+  (SOL5 expected -771634185 got -503526409, 32 rows wrong; SOL6 equal) but USB lost 512x512 + 128x512 in both sessions (guest
+  printed before the deployer debug listener attached). FIX 5c9be18 (guest holds 3 s before the first shape; schema v3); v7 ROMs
+  sol5 ee56669a... / sol6 26c3fd9c.... slot3 (scratchpad b706b2f1/sol6_v7_batch.sh, detached): stops slot2 after layout control
+  (no v6 pairs 2-3), then 5 alternating v7 pairs -> shape_bench/runs_v7, log Tensor64-Private/working/sol6_gemv_eval/slot3.log.
