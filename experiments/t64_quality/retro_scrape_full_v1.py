@@ -767,7 +767,9 @@ def _log_progress(path: Path, message: str) -> None:
 
 
 def _wait_until_hourly_slot(root: Path, host: str, cap: int, rng: random.Random, log_path: Path) -> None:
-    ledger = root / "request_ledger.jsonl"
+    # RateLimiter persists both the cross-process lock and timestamp rows in
+    # this file; read the same ledger or a capped run would retry forever.
+    ledger = root / ".request_ledger.lock"
     now = time.time()
     events = []
     if ledger.exists():

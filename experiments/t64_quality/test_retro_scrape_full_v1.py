@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import retro_scrape_full_v1 as FULL
 
@@ -90,6 +91,22 @@ class RetroScrapeFullTests(unittest.TestCase):
     def test_strategywiki_batches_at_most_fifty_titles(self):
         self.assertEqual(FULL.STRATEGYWIKI_BATCH_SIZE, 50)
         self.assertEqual(FULL.STRATEGYWIKI_ENUM_LIMIT, 500)
+
+    def test_strategywiki_hourly_cap_wait_reads_rate_limiter_ledger(self):
+        now = 1_800_000_000.0
+        ledger = self.root / ".request_ledger.lock"
+        ledger.write_text(json.dumps({"host": "strategywiki.org", "ts": now - 3595}) + "\n")
+
+        class FixedDelay:
+            @staticmethod
+            def uniform(_low, _high):
+                return 4.0
+
+        with patch.object(FULL.time, "time", return_value=now), patch.object(FULL.time, "sleep") as sleep:
+            FULL._wait_until_hourly_slot(self.root, "strategywiki.org", 1, FixedDelay(), self.root / "progress.log")
+
+        sleep.assert_called_once_with(9.0)
+        self.assertIn("recent_requests=1", (self.root / "progress.log").read_text())
 
     def test_archive_member_path_preserves_literal_backslash_in_filename(self):
         result = FULL._safe_member_path(self.root, "guide/Author\\ Guide.txt")
