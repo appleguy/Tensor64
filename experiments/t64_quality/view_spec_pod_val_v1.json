@@ -1,0 +1,3 @@
+{"schema":"t64-document-view-spec-v1","split":"val","token_budget":75000000,"seed":20261021,"persona_marker":"exclude",
+ "sources":[{"source_id":0,"weight":0.3870,"min_policy_screen_version":1},{"source_id":1,"weight":0.5000,"min_policy_screen_version":1},
+            {"source_id":2,"weight":0.0800,"min_policy_screen_version":1},{"source_id":3,"weight":0.0330,"min_policy_screen_version":1}]}
