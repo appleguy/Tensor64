@@ -379,7 +379,7 @@ static bool run_probe_compute_control(const case_t *c,
     const uint32_t *status = (const uint32_t *)(guarded + GUARD_BYTES + c->k * TILE_RAW_BYTES);
     *dmem_ok = status[0] == 0 && status[1] == 0;
     ok &= errors == 0 && *dmem_ok;
-    free_uncached(guarded - GUARD_BYTES);
+    free_uncached(guarded);
     return ok;
 }
 
@@ -391,7 +391,7 @@ static bool run_baseline(const case_t *c, sample_result_t *r)
     int32_t *actual = (int32_t *)malloc((size_t)d->rows * sizeof(int32_t));
     int32_t *expected = (int32_t *)malloc((size_t)d->rows * sizeof(int32_t));
     if (!raw || !actual || !expected) {
-        if (raw) free_uncached(raw - GUARD_BYTES);
+        if (raw) free_uncached(raw);
         free(actual); free(expected);
         return false;
     }
@@ -420,7 +420,7 @@ static bool run_baseline(const case_t *c, sample_result_t *r)
     r->oracle_crc = crc32_update(0, expected, raw_bytes);
     r->output_guard_ok = guarded_ok(raw + GUARD_BYTES, raw_bytes);
     r->macs = d->rows * d->cols;
-    free_uncached(raw - GUARD_BYTES);
+    free_uncached(raw);
     free(actual); free(expected);
     return r->mismatches == 0 && r->output_guard_ok;
 }
@@ -439,7 +439,7 @@ static bool run_candidate(const case_t *c, sample_result_t *r)
     int32_t *expected = (int32_t *)malloc((size_t)k * d->rows * sizeof(int32_t));
     int64_t *accum = (int64_t *)calloc((size_t)k * d->rows, sizeof(int64_t));
     if (!raw || !actual || !expected || !accum) {
-        if (raw) free_uncached(raw - GUARD_BYTES);
+        if (raw) free_uncached(raw);
         free(actual); free(expected); free(accum);
         return false;
     }
@@ -522,7 +522,7 @@ static bool run_candidate(const case_t *c, sample_result_t *r)
     r->dmem_canary_ok = dmem_ok;
     r->macs = d->rows * d->cols * (c->kind == CASE_ROW_SCALE ? 1u : k);
     r->compute_only_macs = TILE_ROWS * TILE_COLS * k;
-    free_uncached(raw - GUARD_BYTES);
+    free_uncached(raw);
     free(actual); free(expected); free(accum);
     return r->mismatches == 0 && r->output_guard_ok && r->dmem_canary_ok;
 }
