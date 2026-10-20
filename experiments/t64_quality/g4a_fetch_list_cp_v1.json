@@ -1,0 +1,232 @@
+{
+  "schema": "t64-g1-fetch-list-v1",
+  "note": "Selected filtered Common Pile sources total 20\u201360 GB. Hacker News was not present in the official Common Pile organization catalog on 2026-10-20; project_gutenberg_filtered was excluded because its card says it includes PG-19. The HathiTrust pre-1929 shard choice remains subject to row-level PG-19 deduplication. See research plan.",
+  "files": [
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0000.json.gz",
+      "size": 950628341,
+      "sha256": "1bbe8be14c2b37aacd33eea6c9dc5562f270d5c4458d0be87f26a35a4e81ebe8",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0004.json.gz",
+      "size": 638861203,
+      "sha256": "533d2590bd4c3e201be4367e361614c4a864aba722ae2ff78ecfb10cc39cfa3a",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0008.json.gz",
+      "size": 332828922,
+      "sha256": "988635dec1797dada613bd719cd8699cea5969fb4d52ac554bf8571abef28882",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0012.json.gz",
+      "size": 866444351,
+      "sha256": "06bc9ed95c2ff6fb1baa2ea54f1fd6b5709e59f9c016f9b8a9e3196c43341b5c",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0016.json.gz",
+      "size": 815574765,
+      "sha256": "a3d31fe0aba743b6706777773f789bed6641697a0eac38fd09cdc67c77578966",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0020.json.gz",
+      "size": 786600063,
+      "sha256": "13d07fae58595ed501378a8282fad2b2388263bc915723d1f579f36d0c2fced1",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0024.json.gz",
+      "size": 758903356,
+      "sha256": "293028dbaf939557e38c6c2851a6c60069386e51461a79f0d51df95036e88c0b",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0028.json.gz",
+      "size": 763978125,
+      "sha256": "cdc7d1dcbb73a89227d7f8e04a577172ee4a55b2bddcd85eb13e57a99bb0735d",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0032.json.gz",
+      "size": 765830915,
+      "sha256": "458c7b82e53cb0c9003f4503c34768f769b42759a7e07855f3c69e970aeb922a",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0036.json.gz",
+      "size": 750931026,
+      "sha256": "c3b227b9ae01a7c44088076e4f90eb211c64001714a7d981f5187d6c8f2db516",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0040.json.gz",
+      "size": 769045873,
+      "sha256": "2b27365390b42b83dfd085c147276370c2384b53b9645d11474d7d9bf0f630fc",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "stackexchange_filtered",
+      "repo": "common-pile/stackexchange_filtered",
+      "rev": "c0ac7373830c688a43fc12d1988c4b19ccd884ab",
+      "path": "stackexchange-dolma-0043.json.gz",
+      "size": 858183203,
+      "sha256": "a69a6928fa23cecdb79e81ac8b57e1c325fc6363d1fbfb776b3b9064c7ef1f81",
+      "license": "per-row: metadata.license / metadata.all_licenses; Common Pile card warns item metadata can be inaccurate"
+    },
+    {
+      "name": "pubmed_filtered",
+      "repo": "common-pile/pubmed_filtered",
+      "rev": "c156f0569a92d8f2edc33cebe1f72f7d3e1cae84",
+      "path": "licensed_pubmed-0000.json.gz",
+      "size": 2584255849,
+      "sha256": "c94eba4da3b5bdc01a304137b57d145257e61f42f4e01809cc7ebeb6fd15df48",
+      "license": "per-row publisher terms; card describes included PMC articles as CC BY, CC BY-SA, or CC0; metadata may be inaccurate"
+    },
+    {
+      "name": "pubmed_filtered",
+      "repo": "common-pile/pubmed_filtered",
+      "rev": "c156f0569a92d8f2edc33cebe1f72f7d3e1cae84",
+      "path": "licensed_pubmed-0004.json.gz",
+      "size": 2679174176,
+      "sha256": "6ad9c21b3f499f63a2f369a480f4a66077ccd14a86428a40ad48b4e34e30760f",
+      "license": "per-row publisher terms; card describes included PMC articles as CC BY, CC BY-SA, or CC0; metadata may be inaccurate"
+    },
+    {
+      "name": "pubmed_filtered",
+      "repo": "common-pile/pubmed_filtered",
+      "rev": "c156f0569a92d8f2edc33cebe1f72f7d3e1cae84",
+      "path": "licensed_pubmed-0008.json.gz",
+      "size": 2639269576,
+      "sha256": "ac5d5d71898e4e3f01ad1c2115418dbc5fef011812769457ff39e89fd37baa7a",
+      "license": "per-row publisher terms; card describes included PMC articles as CC BY, CC BY-SA, or CC0; metadata may be inaccurate"
+    },
+    {
+      "name": "pubmed_filtered",
+      "repo": "common-pile/pubmed_filtered",
+      "rev": "c156f0569a92d8f2edc33cebe1f72f7d3e1cae84",
+      "path": "licensed_pubmed-0012.json.gz",
+      "size": 2597305751,
+      "sha256": "193c9d778804e3e953e749ca36accefad00ec0d8569c09e83761e12168b3575e",
+      "license": "per-row publisher terms; card describes included PMC articles as CC BY, CC BY-SA, or CC0; metadata may be inaccurate"
+    },
+    {
+      "name": "pubmed_filtered",
+      "repo": "common-pile/pubmed_filtered",
+      "rev": "c156f0569a92d8f2edc33cebe1f72f7d3e1cae84",
+      "path": "licensed_pubmed-0016.json.gz",
+      "size": 1344124178,
+      "sha256": "fb607dc80d67e341fd9608ab3fee93d1891752425d7b02ce2ee85b317a95afce",
+      "license": "per-row publisher terms; card describes included PMC articles as CC BY, CC BY-SA, or CC0; metadata may be inaccurate"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0000.json.gz",
+      "size": 636276158,
+      "sha256": "7f48e83a54c6cc151cc893f14131a4ed896b0c14eed337bff5af0c93475c51a9",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0003.json.gz",
+      "size": 648863980,
+      "sha256": "677c46c212747ccd7249cf101be8d5e4d78f3bd76b0ffbd2c6c3e89712e9890a",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0006.json.gz",
+      "size": 654549336,
+      "sha256": "e6059fd8d7ca9943d9f98115cec4ab3db64b083305e6684fa08a09d55a0f7c1e",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0010.json.gz",
+      "size": 655117780,
+      "sha256": "fa134ada41883612b5505cebcf9d504bb222bffdd1711a3e64945cd99051a40e",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0014.json.gz",
+      "size": 637991813,
+      "sha256": "6186de651e8eead859d3d170a993b913cbcb4883e5d301c1229a4cb2224070f4",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0017.json.gz",
+      "size": 644846317,
+      "sha256": "88fb00e79bf500a2ac2b8cc65326b1560a2752ef946786b7d0dd369fede62593",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0021.json.gz",
+      "size": 636234207,
+      "sha256": "5210c3337162663902f6abc665523f83cd77ff66d2dda2aaeda1174017680101",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    },
+    {
+      "name": "pre_1929_books_filtered",
+      "repo": "common-pile/pre_1929_books_filtered",
+      "rev": "23f9d96dbb1db3324bbc9fbfe1f8299cc799c4d1",
+      "path": "public_library_1929_dolma-0025.json.gz",
+      "size": 321823906,
+      "sha256": "499375f05323a9572d09aa9f8d70de3bf5927ca531651709e12de69e3520e3b0",
+      "license": "per-row public-domain candidate from US publication-before-1929 rule; per-row metadata.license and provenance may be inaccurate; verify before admission"
+    }
+  ],
+  "total_size_bytes": 25737643170
+}

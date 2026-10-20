@@ -43,6 +43,17 @@ def is_junk(s):
  if s.count("\n")>len(s)//7:return True
  return False
 def prepare(name,row,i):
+ if name=="normalized_g1_v1":
+  # Generic bridge for source-family normalizers. Deliberately applies no new
+  # quality threshold; g1_screen_v1 owns the existing policy screen.
+  t=clean(row.get("text"));group=clean(row.get("source_group"));rid=clean(row.get("id"))
+  if not t or not group or not rid:return None
+  meta=row.get("meta") or {}
+  if isinstance(meta,str):
+   try:meta=json.loads(meta)
+   except Exception:meta={}
+  if not isinstance(meta,dict):meta={}
+  return {"text":t},t,group,meta
  if name in ("smoltalk_train0","ultrachat_sft0"):
   raw=row.get("messages")
   if not isinstance(raw,list):return None

@@ -1,0 +1,728 @@
+{
+  "schema": "t64-g1-fetch-list-v1",
+  "note": "Balanced Common Corpus part p3; fetch after reviewing the master manifest and row-level filtering policy.",
+  "part": "p3",
+  "files": [
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_43_4.parquet",
+      "size": 474525383,
+      "sha256": "c4d3a0ed5caa7780fa6163aca63782f4a1c40f3d07796b69c0f316c4b04564f0",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_10/subset_94_10.parquet",
+      "size": 473582985,
+      "sha256": "140f5e7309aad7fa726605ee9ee8ba2177ae32ad07deabd5e33940fb125a3e21",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_2/subset_62_10.parquet",
+      "size": 472095394,
+      "sha256": "2d7d43d92f4bd8662ca056580433a08e26ca553840cb09ee3d0aff367f685972",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_4/subset_36_2.parquet",
+      "size": 471179666,
+      "sha256": "19f96ba296c82d9fb988b4a6de890957343466b3364adfda387d65446f58890f",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_2/subset_1_1.parquet",
+      "size": 470226152,
+      "sha256": "a7920d2ef09334b5e1d9f4a911777829667bbd5348d0a5e7937232ba566d4bde",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_2/subset_55_8.parquet",
+      "size": 469897208,
+      "sha256": "34d83d81a571b2cd57c5def36d56518f71d20065aaab07453064ae10939b91d0",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_10/subset_68_2.parquet",
+      "size": 468733202,
+      "sha256": "c6acd3febae5ebc78a3efc19b245ef3fe5cc69c3b84a301465fb40891e1f6d14",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_4/subset_33_1.parquet",
+      "size": 468425399,
+      "sha256": "8c19ecb6be197d36f87496d56814e8ebf40a29c068b136e3e1d06a06537b5aca",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_2/subset_23_8.parquet",
+      "size": 467501289,
+      "sha256": "b257e1d4d9ebb851bf94942c5da16f4f88a0a4673bedb80d7770b4fdafe25c76",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_10/subset_62_10.parquet",
+      "size": 466908671,
+      "sha256": "dcc22aa4b25d9b30b70a8ca62d2aea382b26df30bcc18897b98fd9f2b847a928",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_10/subset_7_3.parquet",
+      "size": 466421140,
+      "sha256": "05ee909ea1121658aa6fce260c6f49b7084c2dd2ee548e2f76110553035b5d5d",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_2/subset_46_5.parquet",
+      "size": 465481118,
+      "sha256": "bbeb5dfe429c155e288659c58a6f9afb15c9c855f3110b417d561261ea84f731",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_4/subset_100_2.parquet",
+      "size": 464917674,
+      "sha256": "43f9b14327b01d136b3d2c9db0d25e01c01468918062466220303a16da96a90e",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_10/subset_14_5.parquet",
+      "size": 464324682,
+      "sha256": "241fbbe66d5888b72e3b86672bf33cf82978ffd2ee947d7630929a74b42f5c01",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_2/subset_17_6.parquet",
+      "size": 463992570,
+      "sha256": "c9e7989e408887f1ff66262685dca338c3d0c62072c1a39255728851c87ec10e",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_2/subset_71_3.parquet",
+      "size": 463593072,
+      "sha256": "0251feac70da453648007859d18644f1980578dfff9b56b1869332dadb602a74",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_4/subset_23_8.parquet",
+      "size": 462884761,
+      "sha256": "652b014b400691a728d752448d74ee2ae8671807f3b4f0aa049c7f96653f7dc5",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_43_4.parquet",
+      "size": 462431103,
+      "sha256": "2ee973cb89c4557d9e6d042879bb460b83681f3f75cbd257ccb32cf791360735",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_10/subset_4_2.parquet",
+      "size": 462287015,
+      "sha256": "53b09cf0622ec17f7fa8bedce99eb76a633b3fc0d9604ea0ad5261d20e7d9a6d",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_97_1.parquet",
+      "size": 461801467,
+      "sha256": "9a0e5b5c00705186f8a9eea4ddf7e208904e9f097ebc15c2f574b3630ae770fb",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_55_8.parquet",
+      "size": 461409130,
+      "sha256": "e91024e33f9dba331a8be3b3692daabbac663e365deb1a9a4bc79a49d50f23cc",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_100_2.parquet",
+      "size": 460917354,
+      "sha256": "e3eb464a508332f3289ed0d83b461f0569e46f733f8968ef46a11a6169fda920",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_87_8.parquet",
+      "size": 460444146,
+      "sha256": "f83ece28d6a8d630fa7984e5cada3141c441a400f2e3fe94c268dd8ca59c6ae1",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_10/subset_17_6.parquet",
+      "size": 459953199,
+      "sha256": "ae7972e387f784bbf3d3b2cdf169e3d8b7f39200c888a11789792d7740d193fb",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_4/subset_4_2.parquet",
+      "size": 458871971,
+      "sha256": "aed783f319575559cee953cb7994bb4a46c1cf003b46684743d0e2bfe0bb736b",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_1_1.parquet",
+      "size": 458297056,
+      "sha256": "64bcb9b91553f7d53a0bb838f4a04c18a6beefa59891c2a54e7bb8ec27ddba1d",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_94_10.parquet",
+      "size": 457973468,
+      "sha256": "ac61d2012da2ff7653e57e03b21a211e3fed29b1b385a37549eaf224ba19e0bc",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_81_6.parquet",
+      "size": 457638481,
+      "sha256": "6336f0c75737698964719802b7e76e66ed46ef7f4dc40684c3c6cde56a39ed9e",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_11_4.parquet",
+      "size": 457066402,
+      "sha256": "9270ffcf90688be2a35bb825573a3d19105d8a82d6299b4e5d395d3ca3e74b5e",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_5/subset_43_4.parquet",
+      "size": 456882627,
+      "sha256": "dda4d3b65954358d55a6d2585369ee16e998d6d7e7a0b8e3159b49f3a486f62e",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_5/subset_46_5.parquet",
+      "size": 456196629,
+      "sha256": "8713a9f6ee1c0a6b0ecf96e2ab4fd68a1789557665e4315750a56fb669ec517f",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_90_9.parquet",
+      "size": 456168903,
+      "sha256": "78ad3a23676cba6e38f90019f7ca5429674d824f96ab639f0a63b17af8ffcde2",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_14_5.parquet",
+      "size": 455406062,
+      "sha256": "e58a1053a8c4b4c0826da2b0f347a1e1d4197335ea16d49d1d32b6a2f4f82ec1",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_62_10.parquet",
+      "size": 455180218,
+      "sha256": "906dcb566186298396d747ecf82903a0a7db5384e0e04bbc1b765ff190893f61",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_7_3.parquet",
+      "size": 454161630,
+      "sha256": "b0784b39a031331e6e6ca189bf477358088f5d61b3b7e87bc24dc6288b0be11c",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_17_6.parquet",
+      "size": 453265748,
+      "sha256": "bc8c1f909865289e7baa05f937900f16d5d15add0d471c5e66e02c3426efc679",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_74_4.parquet",
+      "size": 453061379,
+      "sha256": "138fc8643d439e3dcc1773010cf9620f46e24565f7d2cfda97919ec987933bb4",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_5/subset_81_6.parquet",
+      "size": 451874736,
+      "sha256": "52750b98b5214613f41bcdd1e652424a3bff45aaf274c55e83e10e0c7f9955c2",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_8/subset_27_9.parquet",
+      "size": 451208797,
+      "sha256": "c63fcbc604916bdef4c20d247e903fcc5eac24f476b4fd6d496a73497166f15a",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_4/subset_14_5.parquet",
+      "size": 450639167,
+      "sha256": "593327236f1c7a89459f99dfa6e9cf24ca50116409ac0b3c8012f4dcd0bc1939",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_5/subset_4_2.parquet",
+      "size": 450422489,
+      "sha256": "9450bc1d0119bac8263558c90aed5d0b18236249b0d6f724a372cfc7303af5ee",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_3/subset_52_7.parquet",
+      "size": 450032805,
+      "sha256": "3f40faca8ed13a3fa779feb96aa312dd05af08b7c5810557729bab1aa396d36b",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_4_2.parquet",
+      "size": 449258500,
+      "sha256": "6dab2ebfac887a0568eb1faca3ba21df50f55274cb6b29e53dfd12f8c350c68f",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_39_3.parquet",
+      "size": 448675024,
+      "sha256": "61169d268dd5dc0a314abc95aa7788391fddfaaa2276482897991a9c299a2f25",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_55_8.parquet",
+      "size": 448086449,
+      "sha256": "f3ccc5302fc094415090ec658f2487147463641776df4d93ccdaf1a77805370a",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_5/subset_58_9.parquet",
+      "size": 447925484,
+      "sha256": "401fafd6c28edc43329d6b6e128f9d31280d81ba83d8867be36969d58bb9667a",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_5/subset_94_10.parquet",
+      "size": 447105564,
+      "sha256": "b14c6df63a074aecf5013595342580fd27dc6bd1e4063784f35711d8b7c6aa76",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_5/subset_1_1.parquet",
+      "size": 446774889,
+      "sha256": "130690382b78fa84b8bbcf036d945ffe1b07b871129d4c0bfe5315a7f95d556b",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_27_9.parquet",
+      "size": 446125142,
+      "sha256": "062eb3c0f9e1e57cbbc8c4d1378d3ce1ca19ea27615140ba144dd43fa3937c5f",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_87_8.parquet",
+      "size": 445379585,
+      "sha256": "64939c157ee9b146f60a79e2891d67e03501ce400305e048b2f6b3979bcf1fec",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_78_5.parquet",
+      "size": 445252266,
+      "sha256": "14373dd010182a1a1c93e546a8fec3482c5c3832d9fcb90c5cd98226bb5efe47",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_58_9.parquet",
+      "size": 443067718,
+      "sha256": "0103f09df41bc6ca95be6948afe4aa139e55087d1c16b57e605a93116e72030c",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_36_2.parquet",
+      "size": 443001999,
+      "sha256": "22b62949742db82f60daf62141f754e8efd80f8ab05174a987e60103fb1b511c",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_1/subset_17_6.parquet",
+      "size": 441834344,
+      "sha256": "6f34e9f450a8b3818a7b22f6d0f64b71ffe57058463d4c78b85b45738bcf7544",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_11_4.parquet",
+      "size": 440088052,
+      "sha256": "3f9611cc5a6b081481f0090ecfa24ac5b7d826bc36620cbb2eafc4edd429723a",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_9/subset_97_1.parquet",
+      "size": 439894266,
+      "sha256": "b1d231c0abd8772feb27a59c49f738aa6687274a5e615ebcdf2f3a4958842c34",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_14_5.parquet",
+      "size": 439013658,
+      "sha256": "1622eb54e18b16c48a9e4c6503c340c78cab3c32895e532e93099ef14b64e838",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_1/subset_87_8.parquet",
+      "size": 438647361,
+      "sha256": "1984600dfca9fbcb5125c6c7e3a777c275d01fabf5311b41999181dd2e031c81",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_20_7.parquet",
+      "size": 438114259,
+      "sha256": "bb1b1cbde48f3916a6246fa8076748422775a33c5d36f03ccc8c9edab10130c9",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_94_10.parquet",
+      "size": 437143413,
+      "sha256": "222edf9b3fc164ed492bde24b426735205c9cc306a663bb62dd735547ee307c4",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_90_9.parquet",
+      "size": 436496476,
+      "sha256": "1e9f9c23bcfba6a2a62a3fa283f003a57bf2b5c08213a907665742d824dd5b08",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_71_3.parquet",
+      "size": 435973065,
+      "sha256": "f761f1232148fd7b6e37d71dd0923cbba71b22ce604b8920c9da866564e67589",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_74_4.parquet",
+      "size": 435440521,
+      "sha256": "07a2dbe89ccd4111053152da8d1c5621080d7079387d5520b11b796ab947268d",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_62_10.parquet",
+      "size": 435123406,
+      "sha256": "d3e1fac94264839b73c86b3307e9ad4183a607c1a107d2a9a8bfa62086978d9b",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_7/subset_97_1.parquet",
+      "size": 433701665,
+      "sha256": "148d20191b5a7e97fe4b67265c1062927894aa0d487c55973e092fb901783b01",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_55_8.parquet",
+      "size": 433121026,
+      "sha256": "105c6eed040590af530af481323899808bfadbdc2c0f6b738308a9ea7f7bcbdf",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_1/subset_1_1.parquet",
+      "size": 432733426,
+      "sha256": "ca4783ce361370c43a8c7b21378d8728807fb044af8ec0a9b2fa3535844037e6",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_7/subset_4_2.parquet",
+      "size": 432409343,
+      "sha256": "c2fc23db2a9160f181a4240ff2e61eaf873b9e46566a6b511156253fdcd25cfe",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_1/subset_11_4.parquet",
+      "size": 432369938,
+      "sha256": "fe523b497465bd091fa80d9d3a229ee692197b285d8134f3a90608bd69a99485",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_7/subset_39_3.parquet",
+      "size": 431262039,
+      "sha256": "7df12cb8a0ea821f69ecdc3855d5632158cc9a5d000418e527d60e9a2c0c6f13",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_6/subset_65_1.parquet",
+      "size": 431142761,
+      "sha256": "010887cad29f6a94518db0b2ede3451b1d4c963d0468c46784a5e712f72fbd9f",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_1/subset_46_5.parquet",
+      "size": 429394740,
+      "sha256": "685bc7783d5797f620a776a0624e9f146c6764be214dfcb1b941833dd74498f5",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_1/subset_52_7.parquet",
+      "size": 427664774,
+      "sha256": "46a4ed384c890d7d97b99ed2c8ba132f4e8b49895fa681a7485563aa6f9a99b7",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_7/subset_30_10.parquet",
+      "size": 426863955,
+      "sha256": "d5cc1097450ba8119699d76037207219e5375799a0e0ed35b2db35e2698b71c2",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_1/subset_90_9.parquet",
+      "size": 426354928,
+      "sha256": "e2e98b4ac8b114c0d7c33b7549832e0636931110e393fef1ad164e4ceb95dac6",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_8/subset_7_3.parquet",
+      "size": 402704584,
+      "sha256": "f18331c41f38e803892b688dc8651be8d5278e1bfeb299e6cdde29374cf524bb",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_8/subset_17_6.parquet",
+      "size": 399125030,
+      "sha256": "e23bef37501c2127b306ba1401da59ef77cbc7056e30844655175885f78b85fb",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_8/subset_94_10.parquet",
+      "size": 398028530,
+      "sha256": "0ac57cedca8b81640cb614cbc2fe6cc29117dfc6e1efafaecb24c55630563fd3",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_8/subset_68_2.parquet",
+      "size": 395538140,
+      "sha256": "b6ffb3e04a9944f69bc41c8b66d46072f8397d18f700ce5dcba647774789b400",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    },
+    {
+      "name": "common_corpus",
+      "repo": "PleIAs/common_corpus",
+      "rev": "307910e4c5d040d6f318e6edf2a2b97849155771",
+      "path": "common_corpus_8/subset_58_9.parquet",
+      "size": 393908393,
+      "sha256": "7ec21c6e3a02c4743a9b60bd96197df0c202e6968a50656511597ad5ab3afaef",
+      "license": "per-row: row.license; Common Corpus card describes sources as public-domain or freely licensed; no license gating"
+    }
+  ],
+  "total_size_bytes": 35823027061
+}

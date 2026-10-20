@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""G1 stage A: parquet shard -> normalized, policy-screened, MinHash-signed JSONL (CPU only).
+"""G1 stage A: raw Parquet or normalized JSONL -> policy-screened JSONL (CPU only).
 
 Reuses normalize_quality_sources_v3.prepare/clean and policy_screen_pretrain_v1 (same rules as refined_v3), adds
 a persona/refusal marker scan and an optional DCLM edu_int_score>=3 filter. Rows whose text SHA is in --skip-sha
-(existing refined_v3 normalized text) are dropped. Output rows: {"text","id","source_group","sig"} plus a
-per-file counts JSON. Usage: g1_screen_v1.py NAME PARQUET OUT_DIR --skip-sha FILE [--min-edu 3] [--workers 16]
+(existing refined_v3 normalized text) are dropped. Output rows include text, id, source_group, sig, n_chars and meta;
+one per-file counts JSON is also written. Normalized source-family JSONL uses NAME=normalized_g1_v1 and
+carries no edu score; leave --min-edu at its default 0 for those sources. Existing
+thresholds are unchanged. Usage: g1_screen_v1.py NAME INPUT OUT_DIR [--skip-sha FILE] [--min-edu 3] [--workers 16]
 """
 from __future__ import annotations
 import argparse, collections, hashlib, json, multiprocessing as mp, re, sys, time
@@ -59,7 +61,11 @@ def work(args):
         md = {"shard": SHARD, "row": i, "policy_version": PS.RULE_VERSION, "screen_variant": SCREEN_VARIANT, "persona_marker": pm}
         for k in ("edu_int_score", "edu_score", "fasttext_score", "language_score", "token_length", "audience", "format"):
             if row.get(k) is not None: md[k] = row[k]
-        md.update({k: v for k, v in meta.items() if k in ("host", "origin_url", "title") and v})
+        md.update({k: v for k, v in meta.items() if k in (
+            "host", "origin_url", "title", "license", "date", "language",
+            "collection", "open_type", "source", "source_id", "source_repo",
+            "source_revision", "source_path", "rights_note", "year", "word_count",
+            "token_count", "language_type") and v is not None})
         out.append(json.dumps({"text": text, "id": f"{name}:{row.get('id') or i}", "source_group": group, "sig": sig, "n_chars": len(text), "meta": md}, ensure_ascii=False))
     return out, c
 
@@ -78,8 +84,25 @@ def main():
     stem = a.parquet.stem + a.tag; SHARD = a.parquet.name; ONLY_PERSONA = a.only_persona
     dest = a.out / f"{stem}.jsonl"; cj = a.out / f"{stem}.counts.json"
     if cj.exists(): print("done already", stem); return
-    pf = pq.ParquetFile(a.parquet); tot = collections.Counter(); t0 = time.time()
+    tot = collections.Counter(); t0 = time.time()
     def gen():
+        if a.parquet.suffix.lower() in (".jsonl", ".ndjson"):
+            with a.parquet.open(encoding="utf-8") as source:
+                for i, line in enumerate(source, 1):
+                    if i <= a.start_row: continue
+                    if a.end_row and i > a.end_row: return
+                    try: row = json.loads(line)
+                    except (json.JSONDecodeError, TypeError):
+                        tot["invalid_jsonl"] += 1
+                        continue
+                    if not isinstance(row, dict):
+                        tot["invalid_jsonl"] += 1
+                        continue
+                    if a.only_edu and (row.get("edu_int_score") or 0) != a.only_edu: tot["not_selected_edu"] += 1; continue
+                    if a.min_edu and (row.get("edu_int_score") or 0) < a.min_edu: tot["below_edu_threshold"] += 1; continue
+                    yield i, row
+            return
+        pf = pq.ParquetFile(a.parquet)
         i = 0
         for b in pf.iter_batches(batch_size=2000):
             rows = b.to_pylist()
