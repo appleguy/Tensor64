@@ -76,8 +76,13 @@ def main():
     if sha(PAIRS) != PAIRS_SHA:
         raise SystemExit("pairs SHA mismatch")
     sft_dir = queue.run_dir(SFT_ID)
+    # train_sft_v5 writes only sft_receipt.json; the queue's own receipt() builds the receipt.json the DPO step and evals need.
+    if not (sft_dir / "receipt.json").is_file() and (sft_dir / "sft_receipt.json").is_file() and (sft_dir / "final.pt").is_file():
+        queue.receipt({"run": SFT_ID, "kind": "train"})
     if not run("sft", queue.sft_command(SFT_ID), sft_dir / "receipt.json"):
         say("finished ok=False (SFT failed)"); sys.exit(1)
+    if not (sft_dir / "receipt.json").is_file():
+        queue.receipt({"run": SFT_ID, "kind": "train"})
     sft_rc = json.loads((sft_dir / "receipt.json").read_text(encoding="utf-8"))
     sft_sha = sft_rc.get("checkpoint_sha256") or sft_rc.get("final_checkpoint_sha256")
     ok = evals(SFT_ID, sft_dir / "final.pt", sft_sha)
