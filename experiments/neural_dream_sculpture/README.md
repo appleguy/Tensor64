@@ -266,3 +266,46 @@ as different from isolated RSP/RDP/VI engine utilization.
 
 See [v3 admission and frozen predictions](../../docs/research_notes/2026-10-20_neural_dream_v3_cadence_and_bg_fast.md)
 for the full physical receipt.
+
+
+## v4: long-lived 144-weight texture candidates and projected 3D frontiers
+
+The canonical physical baseline remains the **11 verified v3 SC64 captures**, not
+host simulation. The v4 work is host-numerical, host-training, independent N64
+ROM compilation, and source-level Tiny3D investigation. See the [dated v4
+research receipt](../../docs/research_notes/2026-10-20_neural_dream_v4_long_lived_and_mesh_frontier.md)
+for full provenance and rejection/promotion rules.
+
+Two independent methods improve neural longevity without GPU or any paid
+service: `evaluate_long_horizon.py` sweeps soft feedback to a **model-generated**
+20-step recurrent state over 320 steps, and `train_long_horizon_candidate.py`
+performs actual continuation BPTT across multiple recurrent horizons. The
+first long-training run was rejected by the pre-set early-quality gate; the
+second guarded trial passed its numerical gate and exported an isolated coral
+candidate, **not** promoted to the default visualizer.
+
+```sh
+cd "/Volumes/NVM/AI Coding Projects/Tensor64/experiments/neural_dream_sculpture"
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python evaluate_long_horizon.py
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python render_anchor_preview.py
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python train_long_horizon_candidate.py --family coral --iterations 180
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python train_long_horizon_candidate.py --family coral --iterations 240 --shortguard
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python -m unittest -q test_dream.py test_image_nca.py
+../../.venv/bin/python build_matrix.py --run
+```
+
+Opt-in `DREAM_ANCHOR_Q8=19` snapshots the internally learned 20th recurrent
+state (8 KiB) and softly biases subsequent updates toward it. Default is
+`=0`. Opt-in `DREAM_FAMILY=3` loads the separately trained coral candidate.
+The build matrix adds `anchor_2d`, `anchor_lowmesh`, `coral_longtrain`,
+`mesh192`, `mesh144`, and `mesh144_period6`. All differ from the measured
+v3 ROMs and therefore **need fresh console qualifications**. The 144- and
+192-triangle expected FPS figures from `project_mesh_frontier.py` are a
+two-point linear forecast, not guaranteed hardware performance.
+
+The pinned Tiny3D research corpus provides source-code evidence for a
+CPU-to-RSP vertex transform and triangle submit path. The current SDK has
+no qualified `libt3d.a`/header integration, so we have intentionally **not**
+vendored or built Tiny3D and have not preempted the SOL5/SOL6 console lane.
+No HDMI capture adapter was identified. Host PPM/PNG previews are intentionally
+untracked and never labeled as N64 HDMI images.
