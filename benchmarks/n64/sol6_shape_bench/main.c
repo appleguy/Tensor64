@@ -10,6 +10,8 @@
 #include "../sol5_pipeline_v1/sol6_adapter.h"
 
 DEFINE_RSP_UCODE(rsp_gemv);
+/* T64SHAPE lines go to SRAM telemetry and USB: the probe runner stops on the USB done-prefix (first run 14:40 timed out). */
+#define SHAPE_LOG(...) do { t64_hwtelemetry_logf(__VA_ARGS__); debugf(__VA_ARGS__); } while (0)
 enum { GUARD=64, RAW_BYTES=65536, SHAPES=6 };
 static const unsigned dims[SHAPES][2]={{512,512},{128,512},{1024,512},{512,1024},{8192,128},{8192,512}};
 static uint32_t overlay_id;
@@ -33,14 +35,14 @@ static void run_shape(unsigned si){unsigned rows=dims[si][0],cols=dims[si][1];si
  memcpy(packed,scales,sb);
 #endif
  data_cache_hit_writeback(packed,sb);data_cache_hit_writeback(codes,cb);if(!t64_gemv_i4_q6(&m,&q,ref))goto fail;t64_mat backend=m;backend.scales=packed;rsp(&backend,&q,out);if(!guards())goto fail;
- uint32_t probe0=TICKS_READ();rsp(&backend,&q,out);uint32_t per=TICKS_READ()-probe0;if(!per)per=1;unsigned reps=(unsigned)((TICKS_PER_SECOND/2)/per);if(reps<1)reps=1;if(reps>256)reps=256;uint32_t*ticks=malloc(reps*4),*rticks=malloc(reps*4);if(!ticks||!rticks)goto fail;for(unsigned i=0;i<reps;i++){uint32_t a=TICKS_READ();rsp(&backend,&q,out);ticks[i]=TICKS_READ()-a;rticks[i]=last_rsp_ticks;}qsort(ticks,reps,4,cmp_u32);qsort(rticks,reps,4,cmp_u32);unsigned mismatch=0,first=-1;for(unsigned i=0;i<rows;i++)if(out[i]!=ref[i]){if(!mismatch)first=i;mismatch++;}uint32_t med=ticks[reps/2];double mmac=med?((double)rows*cols*46.875)/(double)med:0.0;t64_hwtelemetry_logf("T64SHAPE,GEMV,variant=%s,rows=%u,cols=%u,k=%u,reps=%u,ticks_min=%u,ticks_med=%u,ticks_max=%u,mmac_med=%.3f,ticks_rsp_med=%u,mismatch_rows=%u,first_bad_row=%d,crc32=%08x,guards=%u\n",
+ uint32_t probe0=TICKS_READ();rsp(&backend,&q,out);uint32_t per=TICKS_READ()-probe0;if(!per)per=1;unsigned reps=(unsigned)((TICKS_PER_SECOND/2)/per);if(reps<1)reps=1;if(reps>256)reps=256;uint32_t*ticks=malloc(reps*4),*rticks=malloc(reps*4);if(!ticks||!rticks)goto fail;for(unsigned i=0;i<reps;i++){uint32_t a=TICKS_READ();rsp(&backend,&q,out);ticks[i]=TICKS_READ()-a;rticks[i]=last_rsp_ticks;}qsort(ticks,reps,4,cmp_u32);qsort(rticks,reps,4,cmp_u32);unsigned mismatch=0,first=-1;for(unsigned i=0;i<rows;i++)if(out[i]!=ref[i]){if(!mismatch)first=i;mismatch++;}uint32_t med=ticks[reps/2];double mmac=med?((double)rows*cols*46.875)/(double)med:0.0;SHAPE_LOG("T64SHAPE,GEMV,variant=%s,rows=%u,cols=%u,k=%u,reps=%u,ticks_min=%u,ticks_med=%u,ticks_max=%u,mmac_med=%.3f,ticks_rsp_med=%u,mismatch_rows=%u,first_bad_row=%d,crc32=%08x,guards=%u\n",
 #ifdef SOL6_GEMV
  "sol6",
 #else
  "sol5",
 #endif
  rows,cols,cols/64,reps,ticks[0],ticks[reps/2],ticks[reps-1],mmac,rticks[reps/2],mismatch,mismatch? (int)first:-1,crc32(out,rows*4),guards());if(mismatch)all_exact=false;if(!guards())all_guards=false;free(ticks);free(rticks);free(codes);free(scales);free(packed);free(act);free(sums);free(out);free(ref);return;
-fail:all_exact=false;all_guards=false;t64_hwtelemetry_logf("T64SHAPE,ERROR,shape=%u\n",si);
+fail:all_exact=false;all_guards=false;SHAPE_LOG("T64SHAPE,ERROR,shape=%u\n",si);
 }
 static void edge_case(void){unsigned rows=32,cols=1024;size_t cb=rows*cols/2,sb=(rows/8)*(cols/64)*2;uint8_t*codes=memalign(64,cb),*scales=memalign(8,sb),*packed=memalign(8,sb);int16_t*act=memalign(16,cols*2);static int32_t sums[16] __attribute__((aligned(16)));int32_t out[32],ref[32]; /* RSP DMA needs 8-byte alignment */memset(codes,0,cb);for(unsigned r=0;r<rows;r++)for(unsigned g=0;g<16;g++)for(unsigned j=0;j<64;j++){unsigned c=g*64+j;unsigned nib=g<9?0:15;size_t t=(size_t)(c/64)*(rows/8)+r/8,p=t*256+((c%64)/4)*16+(r%8)*2;uint16_t w=((uint16_t)codes[p]<<8)|codes[p+1];w=(w&~(15u<<(4*(c%4))))|(nib<<(4*(c%4)));codes[p]=w>>8;codes[p+1]=w;}for(unsigned i=0;i<sb;i+=2){scales[i]=0x7f;scales[i+1]=0xff;}for(unsigned i=0;i<cols;i++)act[i]=8191;for(unsigned g=0;g<16;g++)sums[g]=64*8191;t64_mat m={rows,cols,codes,scales};t64_quant q={act,sums,0,cols};data_cache_hit_writeback(codes,cb);t64_gemv_i4_q6(&m,&q,ref);
 #ifdef SOL6_GEMV
@@ -48,11 +50,11 @@ static void edge_case(void){unsigned rows=32,cols=1024;size_t cb=rows*cols/2,sb=
 #else
  memcpy(packed,scales,sb);
 #endif
- data_cache_hit_writeback(packed,sb);t64_mat backend=m;backend.scales=packed;rsp(&backend,&q,out);unsigned mismatch=0;for(unsigned r=0;r<rows;r++)mismatch+=ref[r]!=out[r];t64_hwtelemetry_logf("T64SHAPE,EDGE,variant=%s,expected=%d,got=%d,mismatch_rows=%u\n",
+ data_cache_hit_writeback(packed,sb);t64_mat backend=m;backend.scales=packed;rsp(&backend,&q,out);unsigned mismatch=0;for(unsigned r=0;r<rows;r++)mismatch+=ref[r]!=out[r];SHAPE_LOG("T64SHAPE,EDGE,variant=%s,expected=%d,got=%d,mismatch_rows=%u\n",
 #ifdef SOL6_GEMV
  "sol6",
 #else
  "sol5",
 #endif
  ref[0],out[0],mismatch);}
-int main(void){t64_crash_recovery_install();debug_init_usblog();sc64aux_init(NULL);t64_hwtelemetry_init();t64_hwtelemetry_logf("META,schema=sol6_shape_bench_v2\n");guarded=memalign(64,RAW_BYTES+2*GUARD);if(!guarded)goto done;memset(guarded,0xa5,RAW_BYTES+2*GUARD);data_cache_hit_writeback_invalidate(guarded,RAW_BYTES+2*GUARD);raw=(uint16_t*)(guarded+GUARD);rspq_init();overlay_id=rspq_overlay_register(&rsp_gemv);for(unsigned i=0;i<SHAPES;i++)run_shape(i);edge_case();{bool pass=all_exact&&all_guards&&guards();t64_hwtelemetry_logf("T64SHAPE,DONE,pass=%u\n",pass?1:0);}done:t64_hwtelemetry_flush(true);for(;;){sc64aux_poll();wait_ms(10);}return 0;}
+int main(void){t64_crash_recovery_install();debug_init_usblog();sc64aux_init(NULL);t64_hwtelemetry_init();t64_hwtelemetry_logf("META,schema=sol6_shape_bench_v2\n");guarded=memalign(64,RAW_BYTES+2*GUARD);if(!guarded)goto done;memset(guarded,0xa5,RAW_BYTES+2*GUARD);data_cache_hit_writeback_invalidate(guarded,RAW_BYTES+2*GUARD);raw=(uint16_t*)(guarded+GUARD);rspq_init();overlay_id=rspq_overlay_register(&rsp_gemv);for(unsigned i=0;i<SHAPES;i++)run_shape(i);edge_case();{bool pass=all_exact&&all_guards&&guards();SHAPE_LOG("T64SHAPE,DONE,pass=%u\n",pass?1:0);}done:t64_hwtelemetry_flush(true);for(;;){sc64aux_poll();wait_ms(10);}return 0;}
