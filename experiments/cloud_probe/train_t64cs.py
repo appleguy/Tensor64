@@ -1,0 +1,960 @@
+#!/usr/bin/env python3
+"""Extended training study for the T64-CS Hybrid with retro persona injection.
+
+Mixture sampling over token memmaps (FineWeb-Edu, TinyStories, Alpaca
+instruct) plus the synthesized 1990s assistant persona corpus, bf16 autocast,
+INT4 tile QAT for the final fraction of steps, and mandatory persistence:
+
+  <save-dir>/latest.pt              resumable (model + optimizer + rng), atomic
+  <save-dir>/ckpt_step_<N>.pt       model-only periodic checkpoints
+  <save-dir>/persona_eval_step_<N>.json  15-prompt persona benchmark (protocol v2)
+  <save-dir>/progress.jsonl         train/val log
+  <save-dir>/progress.json          latest snapshot for status polling
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import json
+import math
+import os
+from pathlib import Path
+import random
+import re
+import sys
+import time
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from experiments.t64_quality.eval_persona_quality import (
+    load_eval_set,
+    load_synth_pool,
+    load_tokenizer,
+    run_persona_eval,
+    seen_item_ids,
+)
+from experiments.cloud_probe.t64cs_hybrid import T64CSConfig, T64CSHybrid, bf16_autocast, footprint_report
+from experiments.t64_quality.v2_training_adapter import (V2TrainerSamplerAdapter, verify_compiled_v2,
+                                                         verify_superset_root, sha256, resolve_extra_roots)
+from experiments.t64_quality.lr_schedule import lr_at
+from experiments.t64_quality.training_mix import apply_fact_exposure_multiplier
+from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import FIXTURE_SHA as LOCKED_EVAL_FIXTURE_SHA256
+
+SOURCES = {
+    "fineweb": ("train_fineweb.bin", "val_fineweb.bin"),
+    "tinystories": ("train_tinystories.bin", "val_tinystories.bin"),
+    "instruct": ("train_instruct.bin", "val_instruct.bin"),
+}
+LEFT = 2  # engram n-gram history
+DDP_SAMPLER_SCHEMA = "rank-residue-step-seeded-v1"
+_COMPILE_BACKEND_SECONDS = 0.0
+
+
+def _timed_inductor_backend(graph_module, example_inputs):
+    """Time actual lazy Inductor backend compilation; torch.compile is lazy."""
+    global _COMPILE_BACKEND_SECONDS
+    started = time.perf_counter()
+    compiled = torch._inductor.compile(graph_module, example_inputs)
+    _COMPILE_BACKEND_SECONDS += time.perf_counter() - started
+    return compiled
+
+
+def init_distributed(args):
+    """Initialize the torchrun process group only when WORLD_SIZE > 1."""
+    world_size = int(os.environ.get("WORLD_SIZE", "1"))
+    rank = int(os.environ.get("RANK", "0"))
+    local_rank = int(os.environ.get("LOCAL_RANK", "0"))
+    if world_size < 1 or not 0 <= rank < world_size:
+        raise RuntimeError("invalid torchrun rank/world-size environment")
+    requested = torch.device(args.device)
+    if world_size == 1:
+        return {
+            "enabled": False, "rank": 0, "local_rank": 0, "world_size": 1,
+            "backend": None, "device": requested,
+        }
+    if not torch.distributed.is_available():
+        raise RuntimeError("torch.distributed is unavailable in this PyTorch build")
+
+    device = requested
+    if requested.type == "cuda":
+        if local_rank >= torch.cuda.device_count():
+            raise RuntimeError(f"LOCAL_RANK={local_rank} has no visible CUDA device")
+        torch.cuda.set_device(local_rank)
+        device = torch.device("cuda", local_rank)
+
+    backend = args.ddp_backend
+    if backend == "auto":
+        if os.name == "nt":
+            backend = "gloo"
+        elif device.type == "cuda" and torch.distributed.is_nccl_available():
+            backend = "nccl"
+        else:
+            backend = "gloo"
+    if os.name == "nt" and backend != "gloo":
+        raise RuntimeError("native Windows PyTorch DDP requires --ddp-backend gloo (NCCL is unavailable)")
+    if backend == "nccl" and not torch.distributed.is_nccl_available():
+        raise RuntimeError("NCCL was requested but is unavailable in this PyTorch build")
+    if backend == "gloo" and not torch.distributed.is_gloo_available():
+        raise RuntimeError("Gloo was requested but is unavailable in this PyTorch build")
+    if args.ddp_grad_compression == "bf16" and backend != "nccl":
+        raise RuntimeError("PyTorch 2.9 documents bf16_compress_hook as experimental and NCCL-dependent; "
+                           "use it only with NCCL after validating numerical parity")
+    torch.distributed.init_process_group(backend=backend, init_method="env://")
+    return {
+        "enabled": True, "rank": rank, "local_rank": local_rank,
+        "world_size": world_size, "backend": backend, "device": device,
+    }
+
+
+def ddp_checkpoint_contract(args, world_size: int, mix: Dict[str, float],
+                            tokenizer_path: Path, arch_config: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "world_size": world_size,
+        "global_batch_tokens": args.global_batch_tokens,
+        "local_batch_size": args.batch_size,
+        "seq_len": args.seq_len,
+        "grad_accum": args.grad_accum,
+        "seed": args.seed,
+        "sampler_schema": DDP_SAMPLER_SCHEMA,
+        "grad_compression": args.ddp_grad_compression,
+        "steps": args.steps,
+        "warmup": args.warmup,
+        "lr": args.lr,
+        "min_lr_frac": args.min_lr_frac,
+        "lr_schedule": args.lr_schedule,
+        "wsd_cooldown_frac": args.wsd_cooldown_frac,
+        "qat_start_frac": args.qat_start_frac,
+        "qat_bits": args.qat_bits,
+        "weight_decay": args.weight_decay,
+        "engram_lr_mult": args.engram_lr_mult,
+        "aux_coef": args.aux_coef,
+        "mix": mix,
+        "data_dir": str(args.data_dir),
+        "v2_corpus_root": str(args.v2_corpus_root) if args.v2_corpus_root is not None else None,
+        "extra_corpus_roots": [str(p) for p in (args.extra_corpus_root or [])],
+        "tokenizer": str(tokenizer_path),
+        "policy_exclusion_sha256": args.policy_exclusion_sha256,
+        "arch_config": arch_config,
+    }
+
+
+def seed_ddp_step(args, sampler, rank: int, step: int, micro: int, device: torch.device) -> None:
+    """Make each rank/microbatch reproducible and reconstructible from step alone."""
+    seed = (args.seed + rank * 1_000_003 + step * 97 + micro) % (2**63 - 1)
+    random.seed(seed)
+    torch.manual_seed(seed)
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(seed)
+    sampler_seed = args.seed % (2**32)
+    sampler_rng = np.random.default_rng(np.random.SeedSequence([sampler_seed, rank, step, micro]))
+    sampler.set_state(sampler_rng.bit_generator.state)
+
+
+class _LightTokenizer:
+    """tokenizers-only stand-in (len, eos id) for runs without persona eval / transformers."""
+
+    def __init__(self, path: Path):
+        from tokenizers import Tokenizer
+        f = path / "tokenizer.json" if path.is_dir() else path
+        self._t = Tokenizer.from_file(str(f))
+        self.eos_token_id = self._t.token_to_id("<|endoftext|>")
+        if self.eos_token_id is None:
+            raise RuntimeError("tokenizer lacks <|endoftext|>")
+
+    def __len__(self) -> int:
+        return self._t.get_vocab_size(with_added_tokens=True)
+
+
+def normalize_tokenizer_dir(path: Path) -> Path:
+    """Accept either a tokenizer directory or its tokenizer.json file path."""
+    path = Path(path)
+    if path.name == "tokenizer.json" and path.is_file():
+        return path.parent
+    return path
+
+
+def build_persona_bin(out_path: Path, tokenizer: Any, pairs: int = 10000) -> int:
+    """Tokenize the synthesized persona corpus into a uint16 memmap (EOS-separated)."""
+    spec_path = REPO_ROOT / "training_material/synthesize_retro_persona.py"
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("synthesize_retro_persona", spec_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    eos = tokenizer.eos_token_id
+    ids: List[int] = []
+    for _, q, a in mod.sample_retro_pairs(pairs):
+        ids.extend(tokenizer(f"User: {q}\nAssistant: {a}\n", add_special_tokens=False)["input_ids"])
+        ids.append(eos)
+    arr = np.asarray(ids, dtype=np.uint16)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    arr.tofile(out_path)
+    return int(arr.size)
+
+
+class MixtureSampler:
+    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int, vocab_size: Optional[int] = None):
+        self.seq_len = seq_len
+        if vocab_size is not None and not 1 <= vocab_size <= 65536:
+            raise ValueError("invalid tokenizer vocabulary bound")
+        self.vocab_size = vocab_size
+        self.rng = np.random.default_rng(seed)
+        self.train: Dict[str, np.memmap] = {}
+        self.val: Dict[str, np.memmap] = {}
+        for name, (tr, va) in SOURCES.items():
+            if mix.get(name, 0) > 0:
+                self.train[name] = np.memmap(data_dir / tr, dtype=np.uint16, mode="r")
+            self.val[name] = np.memmap(data_dir / va, dtype=np.uint16, mode="r")
+        self.persona_starts = None
+        if mix.get("persona", 0) > 0:
+            p = np.memmap(persona_bin, dtype=np.uint16, mode="r")
+            self.train["persona"] = p
+            starts = np.nonzero(np.asarray(p) == eos_id)[0] + 1
+            self.persona_starts = starts[starts < len(p) - seq_len - 1]
+        self.names = list(self.train)
+        w = np.array([mix[n] for n in self.names], dtype=np.float64)
+        self.probs = w / w.sum()
+
+    def state(self) -> Dict[str, Any]:
+        return self.rng.bit_generator.state
+
+    def set_state(self, st: Dict[str, Any]) -> None:
+        self.rng.bit_generator.state = st
+
+    def batch(self, batch_size: int, device: torch.device, rank: int = 0, world_size: int = 1):
+        if not 0 <= rank < world_size:
+            raise ValueError("invalid distributed sampler rank/world size")
+        L = self.seq_len + 1 + LEFT
+        src = self.rng.choice(len(self.names), size=batch_size, p=self.probs)
+        rows = []
+        for si in src:
+            name = self.names[si]
+            mm = self.train[name]
+            if name == "persona":
+                if world_size == 1:
+                    o = int(self.rng.choice(self.persona_starts)) - LEFT
+                    o = max(0, o)
+                else:
+                    offsets = np.unique(np.maximum(self.persona_starts - LEFT, 0))
+                    offsets = offsets[offsets % world_size == rank]
+                    if not len(offsets):
+                        raise RuntimeError("persona corpus has no sample starts for this DDP rank")
+                    o = int(self.rng.choice(offsets))
+            else:
+                if world_size == 1:
+                    o = int(self.rng.integers(0, len(mm) - L))
+                else:
+                    n_starts = len(mm) - L
+                    n_rank_starts = max(0, (n_starts + world_size - 1 - rank) // world_size)
+                    if not n_rank_starts:
+                        raise RuntimeError(f"{name} corpus has no sample starts for this DDP rank")
+                    o = rank + world_size * int(self.rng.integers(0, n_rank_starts))
+            rows.append(np.asarray(mm[o : o + L], dtype=np.int64))
+        array = np.stack(rows)
+        if self.vocab_size is not None and int(array.max()) >= self.vocab_size:
+            raise ValueError("training source token exceeds tokenizer vocabulary: fail-closed")
+        # On Apple MPS, non_blocking=True on this short-lived NumPy-backed
+        # host tensor can return before its source storage is safely consumed.
+        # The ensuing freed/reused host memory produced occasional impossible
+        # token IDs in 2026-10-12 dual-backend training audits. Force a
+        # blocking transfer on MPS; preserve prior CUDA behavior.
+        t = torch.from_numpy(array).to(device,
+                                       non_blocking=(device.type == "cuda"))
+        return t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
+
+    def val_batches(self, name: str, n_seqs: int, batch_size: int, device: torch.device):
+        mm = self.val[name]
+        L = self.seq_len + 1 + LEFT
+        offs = np.linspace(0, len(mm) - L - 1, num=n_seqs, dtype=np.int64)
+        for i in range(0, n_seqs, batch_size):
+            rows = [np.asarray(mm[o : o + L], dtype=np.int64) for o in offs[i : i + batch_size]]
+            array = np.stack(rows)
+            if self.vocab_size is not None and int(array.max()) >= self.vocab_size:
+                raise ValueError("validation source token exceeds tokenizer vocabulary: fail-closed")
+            t = torch.from_numpy(array).to(device)
+            yield t[:, LEFT:-1], t[:, LEFT + 1 :], t[:, :LEFT]
+
+
+def load_locked_eval_exclusions(audit_root: Path, arm: str = "refined", recipe_path: Optional[Path] = None):
+    """Same SHA-pinned 9-document locked-eval exclusion the matched trainer applies.
+
+    Fails closed (raises) when any audit is missing, mutated, or inconsistent.
+    """
+    from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import pinned_exclusion_groups
+    recipe_path = recipe_path or (REPO_ROOT / "experiments/t64_quality/matched_english_facts_cuda_v3.json")
+    r = json.loads(recipe_path.read_text(encoding="utf-8"))
+    if arm not in r["arms"]:
+        raise RuntimeError("Unknown exclusion arm")
+    audited = {}
+    for name, meta in r["arms"].items():
+        audited[name] = pinned_exclusion_groups(
+            audit_root / meta["locked_eval_audit_filename"],
+            meta["locked_eval_audit_sha256"], meta["manifest_sha256"],
+            meta.get("tokenizer_sha256"))
+
+    def flattened(ex):
+        return {(split, fam, d) for split in ("train", "val")
+                for fam in ("general", "reasoning") for d in ex[split][fam]}
+    if flattened(audited["refined"]) != flattened(audited["conservative"]):
+        raise RuntimeError("Data arms have nonmatching heldout exclusions")
+    if len(flattened(audited["refined"])) != 9:
+        raise RuntimeError("Expected nine strictly excluded locked-question documents")
+    return audited[arm], r["arms"][arm]["manifest_sha256"]
+
+
+def parse_int_csv(raw: str) -> Tuple[int, ...]:
+    try:
+        values=tuple(int(part.strip()) for part in raw.split(","))
+    except (TypeError,ValueError) as exc:
+        raise argparse.ArgumentTypeError("expected comma-separated integers") from exc
+    if not values or len(values)!=len(set(values)):
+        raise argparse.ArgumentTypeError("expected a nonempty list of unique integers")
+    return values
+
+
+def validate_general_view_options(args) -> None:
+    opts=(args.general_root,args.general_view_train,args.general_view_val)
+    if any(value is not None for value in opts) and not all(value is not None for value in opts):
+        raise ValueError("--general-root, --general-view-train, and --general-view-val must be used together")
+    if args.general_root is not None and args.v2_corpus_root is None:
+        raise ValueError("general superset views require --v2-corpus-root for the knowledge curriculum")
+    if args.general_root is not None and args.policy_exclusion_list is not None:
+        raise ValueError("--policy-exclusion-list cannot be combined with --general-root; G1 is policy-screened at build")
+
+
+def sampler_exclusions_for_general_root(exclusions, general_root):
+    """Use G1's own locked-eval bit for general; preserve V2 SHA bans elsewhere."""
+    if general_root is None:
+        return exclusions
+    return {
+        split: {
+            family: (set() if family == "general" else set(document_shas))
+            for family, document_shas in families.items()
+        }
+        for split, families in exclusions.items()
+    }
+
+
+def checkpoint_due(step: int, total_steps: int, every: int, extra_steps=()) -> bool:
+    return step % every == 0 or step == total_steps or step in extra_steps
+
+
+def prune_checkpoints(save: Path, keep: int, preserve_steps=()) -> List[str]:
+    """Delete oldest ckpt_step_*.pt beyond `keep`, retaining requested steps."""
+    if keep <= 0:
+        return []
+    found = []
+    for f in save.glob("ckpt_step_*.pt"):
+        m = re.fullmatch(r"ckpt_step_(\d+)\.pt", f.name)
+        if m:
+            found.append((int(m.group(1)), f))
+    found.sort()
+    removed = []
+    preserve={int(step) for step in preserve_steps}
+    removable=[(step,f) for step,f in found if step not in preserve]
+    for _, f in removable[:max(0, len(removable) - keep)]:
+        f.unlink()
+        removed.append(f.name)
+    return removed
+
+
+def param_groups(model: T64CSHybrid, wd: float, engram_lr_mult: float):
+    decay, no_decay, engram = [], [], []
+    for name, p in model.named_parameters():
+        if "engram.bigram" in name or "engram.trigram" in name or "engram.tables." in name:
+            engram.append(p)
+        elif p.dim() < 2 or "embedding" in name or "step_embed" in name:
+            no_decay.append(p)
+        else:
+            decay.append(p)
+    return [
+        {"params": decay, "weight_decay": wd, "lr_mult": 1.0},
+        {"params": no_decay, "weight_decay": 0.0, "lr_mult": 1.0},
+        {"params": engram, "weight_decay": 0.0, "lr_mult": engram_lr_mult},
+    ]
+
+
+@torch.no_grad()
+def validate(model, sampler: MixtureSampler, device, n_seqs: int, batch_size: int) -> Dict[str, float]:
+    model.eval()
+    out = {}
+    for name in sampler.val:
+        if name != "fineweb":
+            continue
+        tot, cnt = 0.0, 0
+        for x, y, left in sampler.val_batches(name, n_seqs, batch_size, device):
+            with bf16_autocast(device):
+                logits, _ = model(x, left_ctx=left)
+            tot += F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]),
+                                   y.reshape(-1), ignore_index=-100, reduction="sum").item()
+            cnt += int((y != -100).sum().item())
+        out[f"val_nll_{name}"] = round(tot / cnt, 4)
+    model.train()
+    return out
+
+
+def atomic_save(obj: Any, path: Path) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="T64-CS Hybrid extended training study")
+    ap.add_argument("--data-dir", type=Path, required=True)
+    ap.add_argument("--v2-corpus-root", type=Path, default=None,
+                    help="Opt-in compiled document-disjoint masked v2 corpus; Windows CUDA only")
+    ap.add_argument("--training-order-file", type=Path, default=None,
+                    help="Opt-in one-pass document order for matched tokenizer studies")
+    ap.add_argument("--general-root", type=Path, default=None,
+                    help="Optional pretrain-only superset root supplying general through split-specific view indices")
+    ap.add_argument("--general-view-train", type=Path, default=None,
+                    help="Train split general view *_doc_ordinals.npy index")
+    ap.add_argument("--general-view-val", type=Path, default=None,
+                    help="Validation split general view *_doc_ordinals.npy index")
+    ap.add_argument("--save-dir", type=Path, required=True, help="Persistent output directory (mandatory)")
+    ap.add_argument("--tokenizer", type=str, default=None, help="Defaults to <data-dir>/tokenizer")
+    ap.add_argument("--steps", type=int, default=50000)
+    ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--seq-len", type=int, default=256)
+    ap.add_argument("--grad-accum", type=int, default=1, help="Micro-batches per optimizer step (memory relief for deep loops)")
+    ap.add_argument("--lr", type=float, default=6e-4)
+    ap.add_argument("--min-lr-frac", type=float, default=0.1)
+    ap.add_argument("--lr-schedule", choices=("cosine", "wsd"), default="cosine")
+    ap.add_argument("--wsd-cooldown-frac", type=float, default=0.10,
+                    help="Final fraction of training steps used for WSD linear cooldown")
+    ap.add_argument("--warmup", type=int, default=1000)
+    ap.add_argument("--weight-decay", type=float, default=0.1)
+    ap.add_argument("--engram-lr-mult", type=float, default=5.0)
+    ap.add_argument("--aux-coef", type=float, default=0.01)
+    ap.add_argument("--mix", type=str, default="fineweb=0.45,tinystories=0.20,instruct=0.33,persona=0.02")
+    ap.add_argument("--fact-exposure-mult", type=float, default=1.0,
+                    help="Multiply the normalized v2 facts-family token share; other family ratios stay fixed")
+    ap.add_argument("--persona-pairs", type=int, default=10000)
+    ap.add_argument("--qat-start-frac", type=float, default=0.75)
+    ap.add_argument("--arch", type=str, default="{}", help="JSON overrides for T64CSConfig")
+    ap.add_argument("--log-every", type=int, default=100)
+    ap.add_argument("--val-every", type=int, default=1000)
+    ap.add_argument("--val-seqs", type=int, default=128)
+    ap.add_argument("--ckpt-every", type=int, default=5000)
+    ap.add_argument("--extra-ckpt-steps", type=parse_int_csv, default=(),
+                    help="Comma-separated optimizer steps to checkpoint in addition to --ckpt-every")
+    ap.add_argument("--persona-samples", type=int, default=2)
+    ap.add_argument("--persona-max-new-tokens", type=int, default=96, help="Bound generation length for smoke canaries; default preserves historic eval protocol")
+    ap.add_argument("--seed", type=int, default=1996)
+    ap.add_argument("--device", type=str, default="cuda")
+    ap.add_argument("--global-batch-tokens", type=int, default=131072,
+                    help="Required global positions per optimizer step for torchrun/DDP; ignored by the single-process path")
+    ap.add_argument("--ddp-backend", choices=("auto", "gloo", "nccl"), default="auto",
+                    help="auto selects Gloo on Windows and NCCL for CUDA elsewhere when available")
+    ap.add_argument("--ddp-bucket-cap-mb", type=float, default=25.0,
+                    help="DDP gradient bucket cap in MiB; PyTorch default is 25 MiB")
+    ap.add_argument("--ddp-grad-compression", choices=("none", "bf16"), default="none",
+                    help="Optional experimental PyTorch BF16 communication hook")
+    ap.add_argument("--ddp-no-gradient-as-bucket-view", action="store_true",
+                    help="Disable DDP gradient_as_bucket_view (enabled by default in multi-process runs)")
+    ap.add_argument("--ddp-find-unused-parameters", action="store_true",
+                    help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
+    ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--compile", choices=("off", "block", "model"), default="off")
+    ap.add_argument("--compile-mode", default=None)
+    ap.add_argument("--defer-stats", action="store_true",
+                    help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
+    ap.add_argument("--moe-dispatch", choices=("legacy", "static"), default="legacy",
+                    help="MoE dispatch implementation; static uses fixed-shape sync-free routing")
+    ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
+                    help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
+    ap.add_argument("--torch-profile-dir", type=Path, default=None,
+                    help="Opt-in: write a torch.profiler trace + kernel/module summary for one optimizer step, then continue unchanged")
+    ap.add_argument("--torch-profile-step", type=int, default=20, help="0-based optimizer step to profile (after warmup)")
+    ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
+    ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
+    ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
+    ap.add_argument("--extra-corpus-root", type=Path, action="append", default=None,
+                    help="Additional compiled v2 root(s) whose families (e.g. simplewiki, facts) can be used in --mix; "
+                         "repeatable; verified like --v2-corpus-root; default none (unchanged)")
+    ap.add_argument("--family-max-exposure", type=str, default="",
+                    help="Per-family epoch caps overriding --max-exposure, e.g. 'facts=9,simplewiki=12' (v2 only)")
+    ap.add_argument("--keep-ckpts", type=int, default=0, help="Keep only the newest N ckpt_step_*.pt (0 = keep all)")
+    ap.add_argument("--locked-eval-audit-root", type=Path, default=Path(r"T:\z-scratch\t64q1\evals"),
+                    help="Directory with SHA-pinned locked-eval exclusion audits (v2 corpus only)")
+    ap.add_argument("--locked-eval-arm", choices=["conservative", "refined"], default="refined")
+    ap.add_argument("--locked-eval-recipe", type=Path, default=None,
+                    help="Optional recipe pinning locked-eval audits for a derived corpus/tokenizer")
+    ap.add_argument("--policy-exclusion-list", type=Path, default=None,
+                    help="SHA-pinned whole-document no-code/no-math/no-non-English exclusion list for the general family "
+                         "(refined_v3 view); default none (unchanged)")
+    ap.add_argument("--policy-exclusion-sha256", type=str, default="")
+    args = ap.parse_args()
+    try:
+        validate_general_view_options(args)
+        if args.training_order_file is not None:
+            if args.v2_corpus_root is None or args.training_order_file.resolve() != (args.v2_corpus_root / "training_order.jsonl").resolve():
+                ap.error("--training-order-file must be <v2-corpus-root>/training_order.jsonl")
+    except ValueError as exc:
+        ap.error(str(exc))
+    if any(step < 1 or step >= args.steps for step in args.extra_ckpt_steps):
+        ap.error("--extra-ckpt-steps values must be in 1..steps-1")
+    if not 1 <= args.persona_max_new_tokens <= 128:
+        ap.error("--persona-max-new-tokens must be in 1..128")
+    if not math.isfinite(args.wsd_cooldown_frac) or not 0.0 < args.wsd_cooldown_frac <= 1.0:
+        ap.error("--wsd-cooldown-frac must be in (0, 1]")
+    if not math.isfinite(args.fact_exposure_mult) or args.fact_exposure_mult <= 0:
+        ap.error("--fact-exposure-mult must be finite and positive")
+
+    requested_world_size = int(os.environ.get("WORLD_SIZE", "1"))
+    if requested_world_size > 1:
+        if args.global_batch_tokens < 1:
+            ap.error("--global-batch-tokens must be positive for DDP")
+        if not math.isfinite(args.ddp_bucket_cap_mb) or args.ddp_bucket_cap_mb <= 0:
+            ap.error("--ddp-bucket-cap-mb must be finite and positive")
+        actual_global_batch = args.batch_size * args.seq_len * args.grad_accum * requested_world_size
+        if actual_global_batch != args.global_batch_tokens:
+            ap.error(f"DDP global batch is {actual_global_batch:,} positions/step, expected "
+                     f"--global-batch-tokens {args.global_batch_tokens:,}; adjust local batch/sequence/accumulation")
+    dist_ctx = init_distributed(args)
+    is_distributed = dist_ctx["enabled"]
+    rank, world_size = dist_ctx["rank"], dist_ctx["world_size"]
+    is_main = rank == 0
+    device = dist_ctx["device"]
+    if args.v2_corpus_root is not None:
+        if os.name != "nt" or device.type != "cuda" or not torch.cuda.is_available():
+            ap.error("v2 source training is restricted to native Windows CUDA")
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+    save = args.save_dir
+    if is_main:
+        save.mkdir(parents=True, exist_ok=True)
+    if is_distributed:
+        torch.distributed.barrier()
+    elif not save.exists():
+        save.mkdir(parents=True, exist_ok=True)
+    tokenizer_path = normalize_tokenizer_dir(Path(args.tokenizer or str(args.data_dir / "tokenizer")))
+    tokenizer = _LightTokenizer(tokenizer_path) if args.no_persona_eval else load_tokenizer(str(tokenizer_path))
+    mix = {k: float(v) for k, v in (kv.split("=") for kv in args.mix.split(","))}
+    if is_distributed and mix.get("persona", 0) > 0:
+        ap.error("DDP persona mix requires bit-2-marked view data; the legacy synthetic persona source is not view-backed")
+    fact_exposure_profile = None
+    if args.fact_exposure_mult != 1.0:
+        if args.v2_corpus_root is None:
+            ap.error("--fact-exposure-mult requires --v2-corpus-root and a facts family in --mix")
+        try:
+            mix, fact_exposure_profile = apply_fact_exposure_multiplier(mix, args.fact_exposure_mult)
+        except ValueError as exc:
+            ap.error(str(exc))
+        if is_main:
+            print("[*] fact exposure shares: " + json.dumps(fact_exposure_profile, sort_keys=True), flush=True)
+    extra = {}
+    general_root_manifest_sha = None
+    general_view_train_sha = None
+    general_view_val_sha = None
+    general_view_train_tokens = None
+    general_root_locked_eval_fixture_sha = None
+    if args.extra_corpus_root and args.v2_corpus_root is None:
+        ap.error("--extra-corpus-root requires --v2-corpus-root")
+    if args.v2_corpus_root is not None:
+        extra = resolve_extra_roots(args.extra_corpus_root, tokenizer_path / "tokenizer.json")
+        if args.general_root is not None:
+            try:
+                general_root_manifest_sha = verify_superset_root(
+                    args.general_root, tokenizer_path / "tokenizer.json",
+                    expected_locked_eval_fixture_sha256=LOCKED_EVAL_FIXTURE_SHA256)
+                general_root_locked_eval_fixture_sha = LOCKED_EVAL_FIXTURE_SHA256
+                general_view_train_sha = sha256(args.general_view_train)
+                general_view_val_sha = sha256(args.general_view_val)
+                train_receipt = args.general_view_train.with_name(
+                    args.general_view_train.name.removesuffix("_doc_ordinals.npy") + "_receipt.json")
+                view_receipt = json.loads(train_receipt.read_text(encoding="utf-8"))
+                general_view_train_tokens = view_receipt.get("selected_token_count")
+                if isinstance(general_view_train_tokens, bool) or not isinstance(general_view_train_tokens, int) or general_view_train_tokens <= 0:
+                    raise ValueError("train general view receipt lacks a positive selected_token_count")
+            except Exception as exc:
+                ap.error("invalid general superset root or train view: " + str(exc))
+        if any(k not in ("general", "stories", "reasoning", "dialogue") and k not in extra for k in mix):
+            ap.error("English/facts curriculum excludes programming, technical, retro-reference, and instruction sources")
+        fam_cap = {k: float(v) for k, v in (kv.split("=") for kv in args.family_max_exposure.split(",") if kv)}
+        if set(fam_cap) - set(mix):
+            ap.error("--family-max-exposure names a family not in --mix")
+        receipt_sha = verify_compiled_v2(args.v2_corpus_root, tokenizer_path / "tokenizer.json")
+        exclusions, pinned_manifest = load_locked_eval_exclusions(
+            args.locked_eval_audit_root, args.locked_eval_arm, args.locked_eval_recipe)
+        exclusions = sampler_exclusions_for_general_root(exclusions, args.general_root)
+        if sha256(args.v2_corpus_root / "build_manifest.json") != pinned_manifest:
+            ap.error("v2 corpus manifest does not match the arm pinned by the locked-eval audit")
+        if args.policy_exclusion_list is not None:
+            from experiments.t64_quality.locked_eval_exclusion_sampler_v1 import merge_policy_exclusions
+            if not args.policy_exclusion_sha256:
+                ap.error("--policy-exclusion-list requires --policy-exclusion-sha256")
+            exclusions = merge_policy_exclusions(exclusions, args.policy_exclusion_list, args.policy_exclusion_sha256, pinned_manifest)
+            if mix.get("reasoning", 0) > 0:
+                ap.error("refined_v3 policy view forbids the reasoning (FineMath) family")
+        corpus = json.loads((args.v2_corpus_root / "build_manifest.json").read_text())
+        if any(mix.get(k, 0) > 0 for k in ("general", "stories", "reasoning")) and not corpus.get("programming_document_quarantine_sha256"):
+            ap.error("v2 pretraining requires SHA-pinned programming-content quarantine")
+        if mix.get("dialogue", 0) > 0 and not corpus.get("programming_dialogue_quarantine", False):
+            ap.error("v2 SFT requires a code-scrubbed dialogue corpus")
+        if any(mix.get(k, 0) > 0 for k in ("dialogue", "instruction")) and not corpus.get("external_test_disjointness_screened", False):
+            ap.error("v2 SFT requires separately certified external-test disjointness; use the prefiltered existing-SFT coordinator instead")
+        total_weight = sum(max(0.0, weight) for weight in mix.values())
+        if total_weight <= 0:ap.error("v2 family mixture must have positive weight")
+        for family, weight in mix.items():
+            if weight <= 0:continue
+            capacity = (general_view_train_tokens if family == "general" and general_view_train_tokens is not None else
+                        (extra[family][1] if family in extra else corpus)["token_counts"].get(f"{family}:train", 0))
+            exposure = (args.steps * args.batch_size * args.seq_len * args.grad_accum * world_size * weight / total_weight)
+            limit = fam_cap.get(family, 5.0 if family == "dialogue" else args.max_exposure)
+            if is_main:
+                print(f"[*] v2 family {family}: weight {weight / total_weight:.3f}, ~{exposure / max(1, capacity):.2f} epochs "
+                      f"of {capacity:,} train tokens (cap {limit})", flush=True)
+            if not capacity or exposure > limit * capacity:
+                ap.error(f"v2 {family} capacity {capacity:,} tokens would be exposed ~{exposure/max(1,capacity):.1f}x; choose fewer steps or a larger corpus")
+        contract = {"v2_compiled_sha256": receipt_sha, "mix": mix, "seq_len": args.seq_len,
+                    "tokenizer_sha256": sha256(tokenizer_path / "tokenizer.json")}
+        if args.qat_bits != 4:
+            contract["qat_bits"] = args.qat_bits
+        if args.lr_schedule == "wsd":
+            contract["lr_schedule"] = args.lr_schedule
+            contract["wsd_cooldown_frac"] = args.wsd_cooldown_frac
+        if args.fact_exposure_mult != 1.0:
+            contract["fact_exposure_mult"] = args.fact_exposure_mult
+        if args.policy_exclusion_list is not None:  # only present for the refined_v3 view: default contracts unchanged
+            contract["policy_exclusion_list_sha256"] = args.policy_exclusion_sha256
+        if extra:  # only present when extra roots are used, so default contracts (and resumes) are unchanged
+            contract["extra_corpus_receipts"] = {f: extra[f][2] for f in sorted(extra)}
+        if general_root_manifest_sha is not None:
+            contract["general_root_manifest_sha256"] = general_root_manifest_sha
+            contract["general_view_train_index_sha256"] = general_view_train_sha
+            contract["general_view_val_index_sha256"] = general_view_val_sha
+        receipt = save / "v2_training_contract.json"
+        if receipt.exists():
+            if json.loads(receipt.read_text()) != contract:
+                raise ValueError("v2 data or schedule changed during checkpoint resume")
+        elif any(save.iterdir()):
+            raise FileExistsError("refusing v2 training in a nonempty unpinned save directory")
+        elif is_main:
+            receipt.write_text(json.dumps(contract, indent=2, sort_keys=True) + "\n")
+        if is_distributed:
+            torch.distributed.barrier()
+        if not receipt.exists() or json.loads(receipt.read_text()) != contract:
+            raise ValueError("rank-zero v2 training contract write did not complete")
+
+    persona_bin = save / "train_persona.bin"
+    if mix.get("persona", 0) > 0 and not persona_bin.exists():
+        if is_main:
+            n = build_persona_bin(persona_bin, tokenizer, args.persona_pairs)
+            print(f"[*] Built persona corpus {persona_bin} ({n:,} tokens)")
+        if is_distributed:
+            torch.distributed.barrier()
+        if not persona_bin.exists():
+            raise RuntimeError("rank-zero persona corpus build did not complete")
+
+    from experiments.t64_quality.qat_bits_v1 import apply_qat_bits
+    apply_qat_bits(args.qat_bits)
+    cfg = T64CSConfig(vocab_size=len(tokenizer), max_seq_len=max(512, args.seq_len), **json.loads(args.arch))
+    torch.manual_seed(args.seed)
+    random.seed(args.seed)
+    model = T64CSHybrid(cfg).to(device)
+    model.moe_dispatch = args.moe_dispatch
+    for block in model.blocks:
+        if block.experts is not None:
+            block.experts.dispatch_mode = args.moe_dispatch
+    ddp_model = None
+    ddp_find_unused = bool(args.ddp_find_unused_parameters or cfg.loops_train_range is not None or cfg.train_loops_min > 0)
+    if is_distributed:
+        ddp_model = torch.nn.parallel.DistributedDataParallel(
+            model,
+            device_ids=[device.index] if device.type == "cuda" else None,
+            output_device=device.index if device.type == "cuda" else None,
+            bucket_cap_mb=args.ddp_bucket_cap_mb,
+            find_unused_parameters=ddp_find_unused,
+            gradient_as_bucket_view=not args.ddp_no_gradient_as_bucket_view,
+        )
+        if args.ddp_grad_compression == "bf16":
+            from torch.distributed.algorithms.ddp_comm_hooks.default_hooks import bf16_compress_hook
+            ddp_model.register_comm_hook(torch.distributed.group.WORLD, bf16_compress_hook)
+        if is_main:
+            print(f"[*] DDP: backend={dist_ctx['backend']} world={world_size} "
+                  f"bucket_cap_mb={args.ddp_bucket_cap_mb:g} "
+                  f"gradient_as_bucket_view={not args.ddp_no_gradient_as_bucket_view} "
+                  f"grad_compression={args.ddp_grad_compression}", flush=True)
+    fwd_model = None
+    if args.compile == "block":
+        model.enable_compile_block()
+    elif args.compile == "model":
+        options = {"backend": _timed_inductor_backend}
+        if args.compile_mode:
+            options["mode"] = args.compile_mode
+        fwd_model = torch.compile(model, **options)
+    if args.jit_eltwise:
+        from experiments.t64_quality import eltwise_jit
+        eltwise_jit.enable(args.jit_eltwise)
+    groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
+    opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
+    left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
+    if args.v2_corpus_root is not None:
+        family_roots = {f: v[0] for f, v in extra.items()}
+        if args.general_root is not None:
+            family_roots["general"] = args.general_root
+        view_indices_train = ({"general": args.general_view_train} if args.general_root is not None else None)
+        view_indices_val = ({"general": args.general_view_val} if args.general_root is not None else None)
+        sampler = V2TrainerSamplerAdapter(args.v2_corpus_root, args.seq_len, mix,
+                                         tokenizer.eos_token_id, len(tokenizer), args.seed,
+                                         exclusions=exclusions,
+                                         family_roots=family_roots or None,
+                                         view_indices_train=view_indices_train,
+                                         view_indices_val=view_indices_val,
+                                         training_order_path=args.training_order_file,
+                                         **({"left_ctx_len": left_ctx_len} if left_ctx_len != 2 else {}))
+        excluded_docs = {f"{sp}:{fam}": st["documents_excluded"] for sp, d in sampler.exclusion_stats.items() for fam, st in d.items()}
+        if is_main:
+            print(f"[*] Locked-eval exclusion: {sum(excluded_docs.values())} documents excluded {excluded_docs}", flush=True)
+    else:
+        sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
+                                 tokenizer.eos_token_id, args.seed,
+                                 vocab_size=len(tokenizer))
+    if args.no_persona_eval:
+        eval_items, seen = None, set()
+    else:
+        eval_items = load_eval_set(REPO_ROOT / "persona/retro_persona_eval_set.json")
+        seen = seen_item_ids(eval_items, load_synth_pool())
+
+    n_params = sum(p.numel() for p in model.parameters())
+    fp = footprint_report(cfg)
+    meta_args = vars(args).copy()
+    if args.general_root is None:
+        for key in ("general_root", "general_view_train", "general_view_val"):
+            meta_args.pop(key, None)
+    if not args.extra_ckpt_steps:
+        meta_args.pop("extra_ckpt_steps", None)
+    if not is_distributed:
+        for key in ("global_batch_tokens", "ddp_backend", "ddp_bucket_cap_mb",
+                    "ddp_grad_compression", "ddp_no_gradient_as_bucket_view",
+                    "ddp_find_unused_parameters"):
+            meta_args.pop(key, None)
+    if args.lr_schedule == "cosine" and args.wsd_cooldown_frac == 0.10:
+        # Preserve the argument manifest for historical default-cosine runs.
+        meta_args.pop("lr_schedule")
+        meta_args.pop("wsd_cooldown_frac")
+    if args.fact_exposure_mult == 1.0:
+        meta_args.pop("fact_exposure_mult")
+    run_meta = {
+        "arch": T64CSHybrid.arch_name,
+        "arch_config": json.loads(json.dumps(fp["config"])),
+        "args": {k: str(v) for k, v in meta_args.items()},
+        "params_total": n_params,
+        "footprint": fp,
+        "persona_seen_ids": sorted(seen),
+        "locked_eval_exclusion": (sampler.exclusion_stats if args.v2_corpus_root is not None else None),
+        "started": dt.datetime.now().astimezone().isoformat(),
+    }
+    if fact_exposure_profile is not None:
+        run_meta["fact_exposure"] = fact_exposure_profile
+    if general_root_manifest_sha is not None:
+        run_meta["general_root_manifest_sha256"] = general_root_manifest_sha
+        run_meta["general_root_locked_eval_fixture_sha256"] = general_root_locked_eval_fixture_sha
+        run_meta["general_view_train_index_sha256"] = general_view_train_sha
+        run_meta["general_view_val_index_sha256"] = general_view_val_sha
+    if is_distributed:
+        run_meta["distributed"] = {
+            "backend": dist_ctx["backend"],
+            "world_size": world_size,
+            "global_batch_tokens": args.global_batch_tokens,
+            "bucket_cap_mb": args.ddp_bucket_cap_mb,
+            "gradient_as_bucket_view": not args.ddp_no_gradient_as_bucket_view,
+            "find_unused_parameters": ddp_find_unused,
+            "grad_compression": args.ddp_grad_compression,
+            "sampler_schema": DDP_SAMPLER_SCHEMA,
+        }
+    if is_main:
+        (save / "run_meta.json").write_text(json.dumps(run_meta, indent=2), encoding="utf-8")
+        print(f"[*] T64-CS Hybrid: {n_params / 1e6:.1f}M params (incl. {fp['params']['engram_tables_sd'] / 1e6:.1f}M engram), "
+              f"{fp['pi_stream']['bytes_per_token'] / 1e6:.2f} MB/token streamed, bus-bound {fp['pi_stream']['bus_bound_tok_s']:.2f} tok/s")
+
+    start_step, tokens_seen = 0, 0
+    latest = save / "latest.pt"
+    if latest.exists() and not args.no_resume:
+        ck = torch.load(latest, map_location=device, weights_only=False)
+        saved_ddp = ck.get("distributed")
+        if is_distributed:
+            expected_ddp = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
+            if saved_ddp != expected_ddp:
+                raise ValueError("DDP checkpoint world/batch/seed/sampler/compression contract differs from this run")
+        elif saved_ddp is not None:
+            raise ValueError("refusing to resume a DDP checkpoint in the single-process path")
+        saved_schedule = ck.get("lr_schedule", "cosine")
+        saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
+        if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
+            raise ValueError("checkpoint LR schedule differs from requested run")
+        model.load_state_dict(ck["model_state_dict"], strict=True)
+        opt.load_state_dict(ck["optimizer"])
+        if not is_distributed:
+            sampler.set_state(ck["sampler_state"])
+            torch.set_rng_state(ck["torch_rng"].cpu())
+        start_step, tokens_seen = ck["step"], ck["tokens_seen"]
+        if is_main:
+            print(f"[*] Resumed from {latest} at step {start_step}")
+
+    def checkpoint_payload(step: int, with_opt: bool) -> Dict[str, Any]:
+        d = {
+            "step": step,
+            "tokens_seen": tokens_seen,
+            "arch": T64CSHybrid.arch_name,
+            "arch_config": run_meta["arch_config"],
+            "qat_enabled": model.qat_enabled,
+            "model_state_dict": model.state_dict(),
+        }
+        if is_distributed:
+            d["distributed"] = ddp_checkpoint_contract(args, world_size, mix, tokenizer_path, run_meta["arch_config"])
+        if args.qat_bits != 4:
+            d["qat_bits"] = args.qat_bits
+        if args.lr_schedule == "wsd":
+            d["lr_schedule"] = args.lr_schedule
+            d["wsd_cooldown_frac"] = args.wsd_cooldown_frac
+        if with_opt:
+            if is_distributed:
+                d.update(optimizer=opt.state_dict(), torch_rng=torch.get_rng_state())
+            else:
+                # Preserve historical field order and serialization for the single-GPU checkpoint path.
+                d.update(optimizer=opt.state_dict(), sampler_state=sampler.state(), torch_rng=torch.get_rng_state())
+        return d
+
+    log_f = (save / "progress.jsonl").open("a", encoding="utf-8") if is_main else None
+    qat_step = int(args.steps * args.qat_start_frac)
+    model.train()
+    t0, tok0 = time.time(), tokens_seen
+    tok_per_step = args.batch_size * args.seq_len * args.grad_accum * world_size
+    for step in range(start_step, args.steps):
+        step_started = time.perf_counter()
+        if step >= qat_step and not model.qat_enabled:
+            model.enable_qat(True)
+            if is_main:
+                print(f"[*] INT4 QAT enabled at step {step}")
+        lr = lr_at(step, args.steps, args.warmup, args.lr, args.lr * args.min_lr_frac,
+                   args.lr_schedule, args.wsd_cooldown_frac)
+        for g in opt.param_groups:
+            g["lr"] = lr * g["lr_mult"]
+
+        prof = None
+        if args.torch_profile_dir is not None and step == args.torch_profile_step and device.type == "cuda":
+            from experiments.t64_quality.step_profiler import StepProfiler
+            prof = StepProfiler(model, opt, args.torch_profile_dir)
+            prof.start()
+        opt.zero_grad(set_to_none=True)
+        active_microbatches = 0
+        byte_order_mode = bool(getattr(sampler.train, "is_byte_matched_order", False)) if args.v2_corpus_root is not None else False
+        for micro in range(args.grad_accum):
+            if is_distributed:
+                seed_ddp_step(args, sampler, rank, step, micro, device)
+                x, y, left = sampler.batch(args.batch_size, device, rank=rank, world_size=world_size)
+            else:
+                x, y, left = sampler.batch(args.batch_size, device)
+            if byte_order_mode and not torch.any(y != -100):
+                continue
+            active_microbatches += 1
+            sync_context = (ddp_model.no_sync()
+                            if ddp_model is not None and micro < args.grad_accum - 1
+                            else contextlib.nullcontext())
+            if args.defer_stats:
+                model.collect_stats = engram_stats_on = bool(micro == args.grad_accum - 1 and (step + 1) % args.log_every == 0)
+                if model.engram is not None:
+                    model.engram.collect_stats = engram_stats_on
+            with sync_context:
+                with bf16_autocast(device):
+                    logits, aux = (ddp_model if ddp_model is not None else model)(x, left_ctx=left)
+                nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
+                loss = (nll + args.aux_coef * aux) / args.grad_accum
+                loss.backward()
+        if byte_order_mode:
+            if active_microbatches == 0:
+                raise RuntimeError("byte-matched order exhausted before the configured training budget")
+            if active_microbatches < args.grad_accum:
+                factor = args.grad_accum / active_microbatches
+                for parameter in model.parameters():
+                    if parameter.grad is not None:
+                        parameter.grad.mul_(factor)
+        gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        if prof is not None:
+            prof.stop(step)
+        tokens_seen += tok_per_step
+        done = step + 1
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        step_seconds = time.perf_counter() - step_started
+        if is_main:
+            print(json.dumps({"metric": "step_timing", "step": done,
+                              "step_seconds": round(step_seconds, 6),
+                              "step_tok_s": round(tok_per_step / max(step_seconds, 1e-9), 2),
+                              "qat": model.qat_enabled}), flush=True)
+        if done == 1 and is_main:
+            print(f"[*] first_step_seconds={time.time() - t0:.6f}", flush=True)
+
+        rec: Optional[Dict[str, Any]] = None
+        if is_main and done % args.log_every == 0:
+            el = time.time() - t0
+            rec = {
+                "step": done,
+                "loss": round(nll.item(), 4),
+                "aux": round(float(aux), 4),
+                "lr": lr,
+                "grad_norm": round(float(gnorm), 3),
+                "tok_s": round((tokens_seen - tok0) / max(el, 1e-6)),
+                "tokens_seen": tokens_seen,
+                "qat": model.qat_enabled,
+                **({"loss_scope": "rank0_local_microbatch"} if is_distributed else {}),
+                "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
+                **{k: round(v, 4) for k, v in model.last_stats.items()},
+            }
+        if is_main and (done % args.val_every == 0 or done == args.steps):
+            rec = rec or {"step": done, "tokens_seen": tokens_seen}
+            rec.update(validate(model, sampler, device, args.val_seqs, 16))
+        if is_main and checkpoint_due(done, args.steps, args.ckpt_every, args.extra_ckpt_steps):
+            atomic_save(checkpoint_payload(done, with_opt=True), latest)
+            name = "final.pt" if done == args.steps else f"ckpt_step_{done}.pt"
+            atomic_save(checkpoint_payload(done, with_opt=False), save / name)
+            rec = rec or {"step": done}
+            rec["checkpoint"] = name
+            if not args.no_persona_eval:
+                model.eval()
+                pe = run_persona_eval(model, tokenizer, eval_items, device, samples=args.persona_samples,
+                                      max_new_tokens=args.persona_max_new_tokens, seen_ids=seen)
+                model.train()
+                pe.update(step=done, checkpoint=str(save / name), qat=model.qat_enabled,
+                          timestamp=dt.datetime.now().astimezone().isoformat())
+                (save / f"persona_eval_step_{done}.json").write_text(json.dumps(pe, indent=2), encoding="utf-8")
+                rec.update(persona_overall=pe["overall_score"], persona_held_out=pe["held_out_score"], persona_seen=pe["seen_score"])
+            if args.keep_ckpts > 0:
+                removed = prune_checkpoints(save, args.keep_ckpts, args.extra_ckpt_steps)
+                if removed:
+                    rec["pruned"] = removed
+        if is_main and rec is not None:
+            if device.type == "cuda":
+                rec["gpu_peak_reserved_gb"] = round(torch.cuda.max_memory_reserved() / 1e9, 2)
+            rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+            line = json.dumps(rec)
+            log_f.write(line + "\n")
+            log_f.flush()
+            snap = dict(rec, total_steps=args.steps, eta_h=round((args.steps - done) * tok_per_step / max(1, rec.get("tok_s", 1) or 1) / 3600, 2))
+            (save / "progress.json").write_text(json.dumps(snap, indent=2), encoding="utf-8")
+            print(line, flush=True)
+
+    if log_f is not None:
+        log_f.close()
+    if is_main:
+        print(f"[*] compile_backend_seconds={_COMPILE_BACKEND_SECONDS:.6f}", flush=True)
+        print(f"[+] Training complete: {args.steps} steps, {tokens_seen:,} tokens. Outputs in {save}")
+    if is_distributed:
+        torch.distributed.destroy_process_group()
+
+
+if __name__ == "__main__":
+    main()
