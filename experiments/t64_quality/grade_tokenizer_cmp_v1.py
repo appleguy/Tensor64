@@ -4,7 +4,10 @@
 Inputs per arm: a bpb_rescore_v1 JSON and an MC600 factual_likelihood_v1 .items.json
 (scored with --normalization-unit bytes so choice scores compare across vocabularies).
 The seed-noise floor is given in nats/token and converted to bits/byte per view with
-the control arm's bytes/token (the largest floor, so the rule is conservative).
+the control arm's bytes/token (the largest floor, so the rule is conservative). Measured
+seed pairs (--seed-pair NAME=A_BPB_JSON,B_BPB_JSON: same recipe and data, different seed)
+add a per-view spread |bpb(A)-bpb(B)|; the per-view spread used is the LARGEST of the
+borrowed one and every measured pair (ledger amendment 20261020, before any arm trained).
 
 Rule, d_k = bpb(control) - bpb(Tk), f = 2 x seed spread in bpb:
   ADOPT-SIGNAL: d_k > f on BOTH the pooled val view and the G1 view AND the MC600 chat
@@ -67,12 +70,29 @@ def verdict(d_val: float, d_g1: float, f_val: float, f_g1: float, mc_ci: list[fl
     return "INCONCLUSIVE", "differences inside the seed-noise floor"
 
 
+def seed_pair_spreads(seed_pairs: dict[str, tuple[dict, dict]]) -> dict[str, dict]:
+    """Per-view |bpb difference| of each measured same-recipe seed pair."""
+    out = {}
+    for name, (a, b) in seed_pairs.items():
+        ra, rb = arm_row(a), arm_row(b)
+        out[name] = {v: abs(ra[v]["bpb"] - rb[v]["bpb"]) for v in ("val", "g1")}
+    return out
+
+
 def grade(control: str, arms: dict[str, dict], spread_nats_per_token: float,
-          reps: int = 4000, seed: int = 0) -> dict:
+          reps: int = 4000, seed: int = 0, seed_pairs: dict[str, tuple[dict, dict]] | None = None) -> dict:
     ctl = arm_row(arms[control]["bpb"])
-    f_val = floor_bpb(spread_nats_per_token, ctl["val"]["bytes_per_token"])
-    f_g1 = floor_bpb(spread_nats_per_token, ctl["g1"]["bytes_per_token"])
+    pair_spreads = seed_pair_spreads(seed_pairs or {})
+    floors, basis, spreads = {}, {}, {}
+    for view in ("val", "g1"):
+        borrowed = spread_nats_per_token / ctl[view]["bytes_per_token"] / LN2
+        cands = {"borrowed": borrowed, **{n: s[view] for n, s in pair_spreads.items()}}
+        basis[view] = max(cands, key=cands.get)
+        spreads[view] = cands[basis[view]]
+        floors[view] = 2.0 * spreads[view]
+    f_val, f_g1 = floors["val"], floors["g1"]
     out = {"control": control, "seed_spread_nats_per_token": spread_nats_per_token,
+           "seed_pair_spreads_bpb": pair_spreads, "spread_bpb": spreads, "floor_basis": basis,
            "floor_bpb_val": f_val, "floor_bpb_g1": f_g1, "arms": {}, "verdicts": {}}
     ctl_items = arms[control]["mc_items"]
     for name, data in arms.items():
@@ -90,8 +110,11 @@ def grade(control: str, arms: dict[str, dict], spread_nats_per_token: float,
 
 
 def markdown(report: dict) -> str:
-    lines = [f"Seed floor: {report['seed_spread_nats_per_token']:.4f} nats/token spread -> "
-             f"f(val)={report['floor_bpb_val']:.4f}, f(G1)={report['floor_bpb_g1']:.4f} bits/byte (2x spread).", "",
+    pairs = "; ".join(f"{n}: val {s['val']:.4f}, G1 {s['g1']:.4f}" for n, s in report["seed_pair_spreads_bpb"].items())
+    lines = [f"Seed floor: borrowed {report['seed_spread_nats_per_token']:.4f} nats/token spread"
+             + (f", measured seed pairs |d bpb| ({pairs})" if pairs else "") + f" -> "
+             f"f(val)={report['floor_bpb_val']:.4f} [{report['floor_basis']['val']}], "
+             f"f(G1)={report['floor_bpb_g1']:.4f} [{report['floor_basis']['g1']}] bits/byte (2x largest spread).", "",
              "| arm | vocab | val bpb | G1 bpb | val B/tok | d_val | d_G1 | MC600 chat diff [95% CI] | verdict |",
              "|---|---|---|---|---|---|---|---|---|"]
     for name, row in report["arms"].items():
@@ -112,6 +135,8 @@ def main() -> None:
     ap.add_argument("--control", default="T08")
     ap.add_argument("--arm", action="append", required=True, metavar="NAME=BPB_JSON,MC_ITEMS_JSON")
     ap.add_argument("--seed-spread-nats-per-token", type=float, required=True)
+    ap.add_argument("--seed-pair", action="append", default=[], metavar="NAME=A_BPB_JSON,B_BPB_JSON",
+                    help="measured same-recipe seed pair (bpb_rescore_v1 JSONs); repeatable")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     arms = {}
@@ -122,7 +147,13 @@ def main() -> None:
                       "mc_items": json.loads(Path(mc_path).read_text(encoding="utf-8"))}
     if args.control not in arms:
         raise SystemExit("control arm missing")
-    report = grade(args.control, arms, args.seed_spread_nats_per_token)
+    seed_pairs = {}
+    for spec in args.seed_pair:
+        name, paths = spec.split("=", 1)
+        a, b = paths.split(",", 1)
+        seed_pairs[name] = (json.loads(Path(a).read_text(encoding="utf-8")),
+                            json.loads(Path(b).read_text(encoding="utf-8")))
+    report = grade(args.control, arms, args.seed_spread_nats_per_token, seed_pairs=seed_pairs)
     if args.out.exists():
         raise FileExistsError(args.out)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

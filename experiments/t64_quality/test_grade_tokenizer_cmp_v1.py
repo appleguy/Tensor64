@@ -37,3 +37,21 @@ def test_grade_end_to_end_reports_gain_and_adopt_signal():
     assert row["d_val"] > report["floor_bpb_val"] and row["d_g1"] > report["floor_bpb_g1"]
     assert abs(row["bytes_per_token_gain_val"] - 0.1) < 0.02
     assert report["verdicts"]["T12"][0] == "ADOPT-SIGNAL"
+
+
+def test_measured_seed_pair_raises_the_floor_per_view_only_when_larger():
+    ctl = {"bpb": _bpb(8192, 0.60, 4.0, "a" * 64), "mc_items": _items(set(range(100)))}
+    t12 = {"bpb": _bpb(12288, 0.57, 4.4, "b" * 64), "mc_items": _items(set(range(100)))}
+    base = grade("T08", {"T08": ctl, "T12": t12}, 0.0057, reps=200)
+    assert base["floor_basis"] == {"val": "borrowed", "g1": "borrowed"} and base["seed_pair_spreads_bpb"] == {}
+    # pair A/B differs by 0.004 nats/byte on G1 only (val identical): G1 floor must follow the pair, val stays borrowed
+    a = _bpb(8192, 0.60, 4.0, "c" * 64)
+    b = _bpb(8192, 0.60, 4.0, "d" * 64)
+    b["results"]["g1_val"]["nll_nats"] += 0.004 * 800
+    b["results"]["g1_val"]["bits_per_byte"] += 0.004 / 0.6931471805599453
+    rep = grade("T08", {"T08": ctl, "T12": t12}, 0.0057, reps=200, seed_pairs={"L255": (a, b)})
+    pair_g1 = 0.004 / 0.6931471805599453
+    assert rep["floor_basis"] == {"val": "borrowed", "g1": "L255"}
+    assert abs(rep["floor_bpb_g1"] - 2 * pair_g1) < 1e-9
+    assert rep["floor_bpb_val"] == base["floor_bpb_val"]
+    assert rep["seed_pair_spreads_bpb"]["L255"]["val"] == 0.0
