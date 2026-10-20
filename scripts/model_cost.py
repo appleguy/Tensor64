@@ -70,8 +70,13 @@ class ModelCost:
 
 def matrix_bytes(rows: int, cols: int, count: int, bits: int, group: int, scale_bytes: int) -> int:
     """Row-wise packed weights plus one symmetric scale per row/group."""
+    for name, value in (("rows", rows), ("cols", cols), ("count", count), ("bits", bits), ("group", group)):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    if isinstance(scale_bytes, bool) or not isinstance(scale_bytes, int) or scale_bytes < 0:
+        raise ValueError("scale_bytes must be a nonnegative integer")
     row_weight_bytes = (cols * bits + 7) // 8
-    row_scales = math.ceil(cols / group) * scale_bytes
+    row_scales = ((cols + group - 1) // group) * scale_bytes
     return rows * count * (row_weight_bytes + row_scales)
 
 
