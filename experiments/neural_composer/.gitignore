@@ -1,0 +1,9 @@
+# Raw/derived music, model weights and audio are never committed.
+data/
+runs/
+*.t64s
+*.mid
+*.wav
+*.pt
+*.safetensors
+__pycache__/

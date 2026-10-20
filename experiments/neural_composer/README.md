@@ -1,0 +1,103 @@
+# Tensor64 Neural Composer (host research pilot)
+
+**Status:** isolated host-side research code, not an N64 ROM or validated N64
+inference. Seven synthetic-fixture tests pass including a CPU GRU train/evaluate/
+checkpoint/generate smoke with PyTorch 2.14.1 in a private virtual environment.
+Real NES-MDB training quality and physical audio+RSP coexistence are unmeasured.
+
+## Why this format?
+
+NES-MDB (Donahue, Mao & McAuley, ISMIR 2018) publishes 5,278 songs in
+composer-disjoint train/valid/test splits as MIDI and as 24 Hz score data.
+This pilot reads ONLY its local \`train/*.mid\`, \`valid/*.mid\`, and
+\`test/*.mid\` sources. It maps named P1/P2/TR/NO tracks into a bounded,
+monophonic, four-voice grid. At every 1/24-second step, each voice has one
+7-bit MIDI pitch (0=rest). The NO code is symbolic; its pitch is not interpreted
+as frequency by the synth. Overlapping same-voice notes pick the most recently
+started note; velocity, CC11 and CC12 timbre, and subframe onset times are lost.
+
+T64S v1: bytes \`54 36 34 53 01\`, then little-endian uint32 step count,
+then 4 x uint8 note codes per step in P1/P2/TR/NO order. Hard length and
+duration bounds, no pickle, no shell commands, and no dataset downloads.
+
+**Rights:** the repository's MIT *software* license is not a license to
+the underlying Nintendo game compositions. Ingestion defaults to
+\`research-only-unverified\`; even a \`reviewed-cleared\` manifest is a
+caller attestation requiring a provenance locator, NOT an automated legal
+determination. Never commit MIDI, derived notes, song manifests, WAVs, or
+trained checkpoints. For redistribution, re-evaluate each musical work and
+retrain on an independently cleared corpus. Preserve original official splits;
+this adapter does not independently prove composer disjointness.
+
+## Quick commands (from Tensor64 root)
+
+\`\`\`sh
+python3 -m unittest discover -s experiments/neural_composer/tests -v
+python3 -m experiments.neural_composer.cli ingest \
+  --source-root /path/to/nesmdb_midi --out /private/nespilot/data \
+  --dataset-revision YOUR_SOURCE_REVISION
+python3 -m experiments.neural_composer.cli baseline \
+  --manifest /private/nespilot/data/manifest.json \
+  --out-model /private/nespilot/markov2.json
+python3 -m experiments.neural_composer.cli evaluate \
+  --manifest /private/nespilot/data/manifest.json \
+  --model /private/nespilot/markov2.json --split valid
+python3 -m experiments.neural_composer.cli generate \
+  --model /private/nespilot/markov2.json \
+  --context /private/nespilot/data/scores/SEED_FILE.t64s \
+  --out-score /private/nespilot/continuation.t64s --steps 384
+python3 -m experiments.neural_composer.cli render \
+  --score /private/nespilot/continuation.t64s \
+  --wav /private/nespilot/continuation.wav --seconds 16
+\`\`\`
+
+Optional **CPU-only** PyTorch GRU (no GPU reservation or package installation):
+
+\`\`\`sh
+python3 -m experiments.neural_composer.cli train \
+  --manifest /private/nespilot/data/manifest.json \
+  --out-model /private/nespilot/gru.pt --hidden 128 --embed 16 \
+  --steps 20 --batch-size 4 --sequence 48 --max-songs 64
+python3 -m experiments.neural_composer.cli evaluate \
+  --manifest /private/nespilot/data/manifest.json \
+  --model /private/nespilot/gru.pt --split valid
+\`\`\`
+
+The trainer samples fixed-length teacher-forced windows from the training split,
+uses seeded RNG, AdamW and clipping, then evaluates on fixed-seed sampled windows
+from validation. No train/validation mixing, no checkpoint loading from
+untrusted sources. This is a **smoke and ablation harness**, not a claim of
+competitive trained musical quality. Model sizes, export and long-form
+generation must be evaluated empirically.
+
+The host WAV synthesizer is a deterministic reference with pulse/triangle/noise,
+32 kHz stereo 16-bit PCM, not a VGMPlay/NES-APU or physical N64 audio emulator.
+It intentionally has no SoundFont, external executable, network, or license
+dependency.
+
+## Next physical ROM acceptance gate
+
+1. Coordinate with Lane H and acquire \`sc64_session\` before physical tests;
+   install \`t64_crash_recovery_install()\` as ROM's first executable action.
+2. Build audio-only libdragon ROM; play deterministic four-voice event buffer
+   through \`mixer_ch_play\`, \`mixer_ch_set_freq\`, \`mixer_ch_set_vol\`.
+   Verify audio buffer continuity with 0, 8, 16 and 24 active mix voices.
+3. Add resident-INT8 GRU **synthetic shape probe**; profile 0/4/8/16/24
+   model steps/sec crossed with voice counts; measure worst-case mixer wait,
+   RSP queue time, uninterrupted playback and frame budget. Use existing
+   checked PI config but avoid SD reads in audio critical sections.
+4. Only after audio-only and candidate-shape gates pass, implement INT8
+   quantization, a trusted fixed-point gate/tanh/sigmoid numerical contract,
+   and actual trained-GRU inference with host/n64 output comparison.
+5. Audio always preempts inference: precompute >=2 bars, bound RSP occupancy,
+   and fall back to deterministic motif playback on generator underrun.
+   Save physical ROM/SRAM/raw timing and audio capture provenance privately.
+
+Do not claim ~121 MMAC/s from an existing large GEMV benchmark transfers to a
+tiny GRU's arithmetic/tensor shape or to simultaneous mixer service. Ares
+functional behavior is not physical audio/inference timing.
+
+Sources: [NES-MDB](https://github.com/chrisdonahue/nesmdb),
+[libdragon mixer](https://libdragon.dev/ref/group__mixer.html),
+Tensor64 \`AGENTS.md\`, \`docs/PORTFOLIO_LANES.md\` and the private
+N64 reference skills.
