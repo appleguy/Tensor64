@@ -128,6 +128,20 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## LIVE 2026-10-20 00:58 PDT (restart #15 after the 00:55 self-clear; machine clock; /goal re-set 00:57)
+- GOAL REVIEW (O-053) 00:57: KEEP unchanged (tokenizer verdict -> ledger entry with hash + per-arm table). Reason: still the owner's open
+  question (10-19 22:3x), proof is a ledger commit the transcript shows, no clock deadlines in the text. `herdr-goal self` scheduled (log
+  .../goals/herdr-goal.log). No new owner input since the handoff.
+- VERIFIED LIVE 00:5x: Luna zd 20261019-222545-821d still working (pane wB:p5), reading the three files for the encoder fix. Its log: the
+  inherited compile (PID 53496) was INTERRUPTED during pane diagnosis (no corpora_* roots existed); fresh compile restarted 00:49:11 in
+  WRX80 pane w1:pV (PID 56564, 4 thr, BelowNormal) => compile ETA slides to ~03:30-04:30 (was 02:00-03:00). Its first eval-samples
+  (00:47, val_rescore_windows.jsonl + g1_val_documents.jsonl + eval_samples_manifest.json) are the double-encoded BAD ones; the fix message
+  (00:5x) is in its input; wait for the one-line "regenerated" reply.
+- DONE 01:0x: ONE background `zd wait 20261019-222545-821d --timeout 14400` running (harness task bcdf89buy, log tmp/t64-lead/zd-wait-tokcmp.log);
+  W5 pass-1/2 pointer (ledger b2536e0 + MoE-fault ownership) DELIVERED to t64-codesign (it is working again); L256 IF launcher alive on the 3090
+  (now DPOoff_L97p ifeval-lite seeds, 00:55), GPUs 0/1 ~90% (L255s2027 + profile). WRX80 reachable: `ssh wrx80 'powershell -NoProfile -Command "..."'`.
+  Idle until Luna replies: do NOT poll; on its "regenerated" prompt run the manifest check + scorer gate (HANDOFF 00:55 block).
+
 ## HANDOFF 2026-10-20 00:55 PDT (O-046 self-clear at ~200k; machine clock; READ OWNER ASKS first; Lead on Opus high; /goal ACTIVE = tokenizer verdict, text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; on restart: goal review (keep unless the owner changed priority), re-set with `herdr-goal self FILE` in a background shell, log keep/update here)
 No new owner input this session (only peer messages). Goal review at 00:3x = KEEP.
 STATE OF THE GOAL (tokenizer verdict):
