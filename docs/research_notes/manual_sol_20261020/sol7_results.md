@@ -141,3 +141,23 @@ Frozen performance forecast authority: SOL7-A commit **2f9bac5**, unchanged (512
 4. Score: python3 benchmarks/n64/sol7_gemv/sol7a_score_v7.py <three-SOL7-physical-receipt-paths> --control <first-SOL5-receipt> --control <second-SOL5-receipt>. Actual tool output decides owner rule: body-shape call-throughput geomean under +5% STOP; +5..+10% one targeted turn; >=+10% continue.
 
 **Blocked:** shared console priority contention, **not** host/Ares arithmetic. The 88/88 physical canary remains authoritative, but cannot stand in for the still-missing independent full-matrix physical gate and three timing sessions.
+
+## Phase 6, small increment 1: strict full-matrix physical acceptance (2026-10-20)
+
+**IMPLEMENTED and independently verified MEASURED-PHYS:** SOL7-A now has its previously missing **complete 26/26 full-matrix physical N64 record**. This supersedes only the incompleteness of the earlier 21/26 USB capture; the older capture remains preserved unchanged.
+
+- **Evidence folder:** /Volumes/NVM/Tensor64-Private/working/sol7_gemv/physical-full-20261020T232209Z/
+- **Capture:** 26 individually distinct T64BENCH,SOL7A_FULL_SHAPE_PASS lines with exact rows/columns/modes (total **42,624 verified row outputs**) and terminal T64BENCH,SOL7A_FULL_PASS,runs=26,shapes=6,mode=4,overflow_cancellation=1,final_overflow_reject=1.
+- **Contract:** five requested shapes, 32x64 diagnostic, four normal numerical modes each, one 512x1024 mode 4 accepting canceling intermediate signed32 overflow, one 512x1024 mode 5 rejecting out-of-range *final* signed32 output. All guest results match the independent canonical reference; no numerical failure, crash marker, or AUX failure occurred.
+- **Session:** one exclusive sc64_session, preflight AUX responsive, upload succeeded, no concurrent AUX/SRAM polling during guest, **one attempt**, started 2026-10-20T23:22:09.189153+00:00; receipt ended 2026-10-20T23:22:26.673833+00:00. Teardown parked console successfully.
+- **Immutable identities:** accepted ROM SHA256 **1c2981c871b09b3ad360659655030e8aa3e9224495e598e2e500fda74ee8688b**; raw USB log SHA256 **66e719f5bc722cbd54be171fbe5a0a080bee946a5ee25e648f3d6b2f7a3de400**. Host independently re-ran strict 26-case parser over retained raw log, rehashed copied ROM, and summed 42,624 shape-record rows.
+- **History:** earlier physical 88/88 vector micro-canary remains valid. Frozen forecasts remain unchanged from **SOL7-A 2f9bac5** and SOL7-B **50035f3**. This is **MEASURED-PHYS bit-exact correctness only**, **NOT a throughput measurement** or evidence of a 1.5x speedup.
+
+### Next two intentionally small increments
+
+1. **This increment, complete:** strict 26/26 physical whole-matrix numerical acceptance, raw independent verification, and isolated evidence commit.
+2. **Next increment:** audit the 60-second cross-session gate in timing/control runners; obtain **one** complete, hash-pinned SOL7-A v7-matched physical timing session (all five shapes, whole-call and RSP-only windows, zero incorrect rows). Read-only compare it with original SOL5 v7 five-session data and mark provisional. Remaining alternating SOL5/SOL7 control sessions and geomean stop decision are for subsequent increments, not silently collapsed into this correctness turn.
+
+**Session coordination warning:** A separate SOL5-v7 control process acquired the shared SC64 lock around **2026-10-20T23:22:45.139+00:00**, only **18.5 seconds after** this SOL7 session ended. Regardless of its numerical outcome, that control is **inadmissible** for the owner's >=60-second separated alternating series. SOL7 did not launch, interrupt, or touch that concurrent process. Before timing pilot, ensure both timing and control runners enforce the 60-second gap themselves, and scorer rejects too-short separation. Do not count a timing rate from this correctness session.
+
+**Done:** physical 26/26 verified. **Next:** safeguarded, single physical timing pilot. **Blocked:** no numerical correctness blocker; timing/stop rule intentionally not attempted in this increment; respect exclusive SC64 ownership.
