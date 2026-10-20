@@ -180,7 +180,7 @@ physical measurement was performed.** ROM A and its source/build directory were 
   DMA is active. **v2: PASS.** A reset-interruption counterexample models a PI reset that makes status idle: the v1
   DMA-bit-only callback finalizes the partial load (**v1 invariant failure reproduced**); the reset-epoch callback keeps it
   pending and unfinalized.
-- .venv/bin/pytest -q experiments/t64_quality/test_w7_overlap_v1.py → **9 passed in 0.40s**.
+- .venv/bin/pytest -q experiments/t64_quality/test_w7_overlap_v1.py → **10 passed in 0.44s**.
 - C schedule host test → **w7 schedule tests: PASS**. Host arithmetic check → **control PASS, 128 tokens, token 1441,
   CRC 5cd33d22**. Both x5g3_ring_cr and p5_ring_irq retain token 1441 / CRC 5cd33d22; P4 arithmetic was not changed.
 - ROM B v2: /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v2/w7_overlap_b.z64; build ID
@@ -191,8 +191,9 @@ physical measurement was performed.** ROM A and its source/build directory were 
   Conservative RDRAM estimate: **6,053,440 B**, below the 7,597,480 B safety limit. Build manifest records upload and
   physical measurement as false.
 - Runner now retains guest ERROR/failed STATUS records while waiting for the terminal SRAM-save marker or session budget,
-  captures SRAM, writes telemetry.txt and strict.json with passed: false and merged errors, then exits nonzero. Guest
-  CRASH handling remains immediate. Its focused failure-merge test is included above.
+  captures SRAM, writes telemetry.txt and strict.json with passed: false and merged errors, then exits nonzero. If bounded
+  SRAM download or CRC decoding fails, it still writes strict.json as failed with the guest and capture errors. Guest CRASH
+  handling remains immediate. Focused tests cover guest-error merging and failure-artifact creation.
 
 ### Authorized follow-up HIL commands (each separately, under the SC64 session protocol)
 

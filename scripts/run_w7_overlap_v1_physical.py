@@ -32,6 +32,20 @@ def apply_guest_errors(ok: bool, errors: list[str], guest_errors: list[str]) -> 
     return ok and not guest_errors, merged
 
 
+def write_capture_failure_artifacts(out: Path, errors: list[str]) -> None:
+    """Leave reviewable failure artifacts even when the bounded SRAM read or CRC decode fails."""
+    (out / "telemetry.txt").write_text("")
+    strict = {"schema": "tensor64-w7-overlap-capture-v1", "passed": False,
+              "errors": list(errors), "case_summary": {}}
+    if (out / "manifest.json").exists():
+        try:
+            manifest = json.loads((out / "manifest.json").read_text())
+            if manifest.get("rom") == "b": strict["p4"] = {}
+        except (OSError, ValueError):
+            pass
+    (out / "strict.json").write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n")
+
+
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -128,12 +142,17 @@ def main() -> None:
             receipt["passive_completion_observed"] = terminal is not None
             if fatal: receipt["guest_errors"] = list(fatal)
             save_receipt()
-            with (out / "capture.log").open("w") as log:
-                with contextlib.redirect_stdout(Tee(sys.stdout, log)), contextlib.redirect_stderr(Tee(sys.stderr, log)):
-                    rc = live.capture(port, out / "capture", elf_path)
-            if rc:
-                raise RuntimeError("SC64 telemetry capture failed")
-            telemetry_text, sram_meta = read_crc_checked_payload((out / "capture/telemetry.sav").read_bytes())
+            try:
+                with (out / "capture.log").open("w") as log:
+                    with contextlib.redirect_stdout(Tee(sys.stdout, log)), contextlib.redirect_stderr(Tee(sys.stderr, log)):
+                        rc = live.capture(port, out / "capture", elf_path)
+                if rc:
+                    raise RuntimeError(f"SC64 telemetry capture failed (exit {rc})")
+                telemetry_text, sram_meta = read_crc_checked_payload((out / "capture/telemetry.sav").read_bytes())
+            except Exception as exc:
+                errors = [*fatal, f"{type(exc).__name__}: {exc}"]
+                write_capture_failure_artifacts(out, errors)
+                raise RuntimeError("guest error telemetry retained; SRAM capture failed: " + "; ".join(errors)) from exc
             (out / "telemetry.txt").write_text(telemetry_text)
             ok, errors = validate_capture(meta, telemetry_text)
             ok, errors = apply_guest_errors(ok, errors, fatal)
