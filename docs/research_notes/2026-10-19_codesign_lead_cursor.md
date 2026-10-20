@@ -254,3 +254,10 @@ Facts for picks (kept):
 - 21:0x z-agent Lead (peer): owner selector ~20:58 "Fleet-wide until reset": until Oct 23 3:59 AM `zd send --auto bounded-code`
   routes coding to Sonnet medium (matches the 20:1x owner ask row). zd 022cc84: Claude workers return via worker.out (zd status/wait),
   no result.json. Checkout skill preserve.sh archives as tags only (542b269).
+- 20:58 SONNET MEDIUM MoE v2.1 (zd 20261019-205558-bc33, ~3 min, $0.61): 456b244 + receipt 7116569/576c362; my review: timed path
+  unchanged, counts via generated header (included before main.c defaults), per-token means divide by counted tokens, verifier
+  manifest-derived, runner line-based fail-fast; good spec adherence; small gap: no synthetic-SRAM 1-rep/2-prompt verifier test
+  (count-contract tests only). Data point for Luna-vs-Sonnet: no rework needed. ROM r1p2 66d88da9; carry-over addendum 89d6fe3.
+  MoE chain queued behind X5 (bg blwxtcps5; captures heldout_c_moe_v1/captures/20261019_v21_r1p2_s{1,2,3}).
+- W6 round method (z-agent T7, README 0039cf7 + amendments): per-answer grades in the round dir, one senior-review model_fit entry
+  per model per round, Bradley-Terry via choix, grader off-panel, frontier duplicates only with owner OK.
