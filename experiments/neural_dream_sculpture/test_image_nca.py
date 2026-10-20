@@ -50,6 +50,40 @@ class ImageNCATests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 checked_matrix(test_path,root)
 
+    def test_fast_bg_rotation_matches_reference(self):
+        import math
+        from build_matrix import plan
+        configs={v["name"]:v["flags"] for v in plan()}
+        base=configs["full"]
+        diff={k:v for k,v in configs["bg_fast"].items() if v!=base[k]}
+        self.assertEqual(diff,{"DREAM_BG_FAST":1})
+        for frame in (0,1,37,128,8191):
+            spin=frame*.0038
+            scroll=frame*.027
+            ct,st=math.cos(scroll),math.sin(scroll)
+            c,s=math.cos(spin),math.sin(spin)
+            for k in range(25):
+                angle=2*math.pi*k/24
+                x,y=math.cos(angle),math.sin(angle)
+                self.assertAlmostEqual(x*c-y*s,math.cos(angle+spin),places=5)
+                self.assertAlmostEqual(y*c+x*s,math.sin(angle+spin),places=5)
+            for pos in range(4):
+                a=math.pi*.5*pos+scroll
+                self.assertAlmostEqual((ct,-st,-ct,st)[pos],math.cos(a),places=5)
+                self.assertAlmostEqual((st,ct,-st,-ct)[pos],math.sin(a),places=5)
+
+    def test_neural_and_upload_cadences_are_independent(self):
+        from build_matrix import plan
+        plans={p["name"]:p["flags"] for p in plan()}
+        base=plans["full"]
+        for name, expected in [
+                ("nca_period6", {"DREAM_NCA_PERIOD":6}),
+                ("tex_period6", {"DREAM_TEX_PERIOD":6}),
+                ("both_period6", {"DREAM_NCA_PERIOD":6,"DREAM_TEX_PERIOD":6})]:
+            changed={k:v for k,v in plans[name].items() if v!=base[k]}
+            self.assertEqual(changed,expected)
+            self.assertEqual(plans[name]["DREAM_PALETTE_CYCLE"],1)
+
     def test_mesh_density_matched_control(self):
         from build_matrix import plan
         variants={row["name"]:row for row in plan()}
@@ -62,7 +96,7 @@ class ImageNCATests(unittest.TestCase):
         # Background wedge tessellation must not share the 3D mesh U count.
         source=(__import__("pathlib").Path(__file__).parent/"main.c").read_text()
         self.assertIn("#define DREAM_BG_SLICES 24",source)
-        bg=source.split("static void draw_background_tex(unsigned f)")[1].split("#endif")[0]
+        bg=source.split("static void draw_background_tex(unsigned f)")[1].split("static void draw_mesh(void)")[0]
         self.assertIn("k<DREAM_BG_SLICES",bg)
         self.assertNotIn("k<NU",bg)
 
@@ -114,6 +148,45 @@ class ImageNCATests(unittest.TestCase):
             steps=np.abs(np.diff(colors.astype(np.int16),axis=0))
             self.assertLess(int(steps.max()),30)
 
+    def test_physical_runner_does_not_flag_own_pid(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import os
+        from run_matrix_physical import owner_active
+        own=f"{os.getpid()} python run_matrix_physical.py --run --owner-released"
+        other="999999 python scripts/run_w7_overlap_v1_physical.py --rom b"
+        def fake_ps(*args,**kwargs):
+            return SimpleNamespace(stdout=own+"\n")
+        with patch("run_matrix_physical.subprocess.run",side_effect=fake_ps):
+            self.assertEqual(owner_active(),[])
+        with patch("run_matrix_physical.subprocess.run",
+                   return_value=SimpleNamespace(stdout=own+"\n"+other+"\n")):
+            self.assertEqual(len(owner_active()),1)
+
+    def test_verified_matrix_analysis_disallows_unverified_rows(self):
+        import tempfile
+        from pathlib import Path
+        from analyze_matrix import analyze
+        with tempfile.TemporaryDirectory() as root:
+            folder=Path(root)
+            row=lambda name,fps: dict(name=name,fps=fps,rom_sha256="a"*64)
+            (folder/"summary.json").write_text(json.dumps({
+                "complete":True,"completed":[row("full",34.),row("lowmesh",41.)]}))
+            def report(fps):
+                return dict(evidence="MEASURED-PHYS: CPU CP0 intervals + HOST-USB FPS",
+                  sample_blocks=3,rom_sha256="a"*64,timestamp_frame_fps=fps,
+                  interval_us=dict(model_us=9000.,cpu_mesh_us=3600.,
+                    fb_wait_us=6000.,rdpq_record_us=5500.,rsp_tail_us=0.,
+                    detach_us=1200.,frame_us=29000.))
+            (folder/"full.verified.json").write_text(json.dumps(report(34.)))
+            (folder/"lowmesh.verified.json").write_text(json.dumps(report(41.)))
+            result=analyze(folder)
+            measured=next(x for x in result["comparisons"] if x["variant"]=="lowmesh")
+            self.assertAlmostEqual(measured["fps_change_pct"],20.59,places=2)
+            self.assertTrue(result["measured_physical"])
+            (folder/"lowmesh.verified.json").unlink()
+            with self.assertRaises(ValueError):analyze(folder)
+
     def test_profile_capture_verification(self):
         import tempfile
         from pathlib import Path
@@ -126,7 +199,7 @@ class ImageNCATests(unittest.TestCase):
                         f"frames={frame},ci=8,nca_us=3000,submit_us=24000,triangle_count=576\n"
                         f"2026-10-20T12:00:{clock:02d}.000-07:00 DREAM,PROFILE,"
                         f"frames={frame},scene=0,family=1,upscale=0,bgtex=1,nca=1,"
-                        "palette=1,fence=0,staged=0,palette_style=0,model_us=3000,cpu_mesh_us=4000,"
+                        "palette=1,fence=0,staged=0,palette_style=0,nca_period=3,tex_period=3,bg_fast=0,model_us=3000,cpu_mesh_us=4000,"
                         "fb_wait_us=5000,rdpq_record_us=6000,rsp_tail_us=0,"
                         "detach_us=4000,frame_us=24000\n")
             (cap/"usb_log.txt").write_text(event(120,0)+event(240,4))

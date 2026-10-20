@@ -21,6 +21,9 @@
 #ifndef DREAM_BG_TEX
 #define DREAM_BG_TEX 0
 #endif
+#ifndef DREAM_BG_FAST
+#define DREAM_BG_FAST 0
+#endif
 /* Independent controlled rendering variants. 0=full, 1=2D kaleidoscope only,
    2=3D sculpture only. Never touch the shared SC64 lane from a build. */
 #ifndef DREAM_SCENE
@@ -28,6 +31,15 @@
 #endif
 #ifndef DREAM_NCA_ENABLE
 #define DREAM_NCA_ENABLE 1
+#endif
+#ifndef DREAM_NCA_PERIOD
+#define DREAM_NCA_PERIOD 3
+#endif
+#ifndef DREAM_TEX_PERIOD
+#define DREAM_TEX_PERIOD 3
+#endif
+#if DREAM_NCA_PERIOD < 1 || DREAM_NCA_PERIOD > 60 || DREAM_TEX_PERIOD < 1 || DREAM_TEX_PERIOD > 60
+#error "Neural/texture update period must be 1..60 frames"
 #endif
 #ifndef DREAM_PALETTE_CYCLE
 #define DREAM_PALETTE_CYCLE 1
@@ -95,6 +107,9 @@ static int buffer_id=0;
 static Vert mesh[(NU+1)*(NV+1)];
 static Screen verts[(NU+1)*(NV+1)];
 static float ctu[NU+1], stu[NU+1], ctv[NV+1], stv[NV+1];
+#if DREAM_BG_FAST
+static float bg_c[DREAM_BG_SLICES+1], bg_s[DREAM_BG_SLICES+1];
+#endif
 static float waves[256];
 static uint16_t palettes[256] __attribute__((aligned(16)));
 #if !DREAM_ART
@@ -307,6 +322,12 @@ static void init_trig(void) {
         float t=2.f*PI*j/NV; ctv[j]=cosf(t); stv[j]=sinf(t);
     }
     for(int i=0;i<256;i++) waves[i]=sinf(2.f*PI*i/256.f);
+#if DREAM_BG_FAST
+    for(int k=0;k<=DREAM_BG_SLICES;k++) {
+        float a=2.f*PI*k/DREAM_BG_SLICES;
+        bg_c[k]=cosf(a);bg_s[k]=sinf(a);
+    }
+#endif
 }
 static void build_mesh(unsigned f) {
     const Cell *c=cells[buffer_id];
@@ -397,20 +418,43 @@ static void draw_background_tex(unsigned f) {
     rdpq_set_prim_color(RGBA32(119,119,134,255));
     float spin=f*.0038f, scroll=f*.027f;
     const float cx=160.f,cy=120.f;
+#if DREAM_BG_FAST
+    /* One cos/sin pair per frame, rather than ~144 calls across 24 wedges.
+       Addition formulas reproduce the original angles within FP32 roundoff. */
+    float cs=cosf(spin), ss=sinf(spin);
+    float ct=cosf(scroll), st=sinf(scroll);
+    float uv_c[4]={ct,-st,-ct,st};
+    float uv_s[4]={st,ct,-st,-ct};
+#endif
     for(int k=0;k<DREAM_BG_SLICES;k++) {
+#if DREAM_BG_FAST
+        float sa=bg_c[k]*cs-bg_s[k]*ss;
+        float ta=bg_s[k]*cs+bg_c[k]*ss;
+        float sb=bg_c[k+1]*cs-bg_s[k+1]*ss;
+        float tb=bg_s[k+1]*cs+bg_c[k+1]*ss;
+#else
         float a=2.f*PI*k/DREAM_BG_SLICES+spin;
         float b=2.f*PI*(k+1)/DREAM_BG_SLICES+spin;
+        float sa=cosf(a), ta=sinf(a), sb=cosf(b), tb=sinf(b);
+#endif
         float radial=226.f;
         int pos=k%4,next=(k+1)%4;
         float rr=(float)TW*.47f;
+#if DREAM_BG_FAST
+        float ua=(float)TW*.5f+rr*uv_c[pos];
+        float va=(float)TH*.5f+rr*uv_s[pos];
+        float ub=(float)TW*.5f+rr*uv_c[next];
+        float vb=(float)TH*.5f+rr*uv_s[next];
+#else
         float ua=(float)TW*.5f+rr*cosf(PI*.5f*pos+scroll);
         float va=(float)TH*.5f+rr*sinf(PI*.5f*pos+scroll);
         float ub=(float)TW*.5f+rr*cosf(PI*.5f*next+scroll);
         float vb=(float)TH*.5f+rr*sinf(PI*.5f*next+scroll);
+#endif
         float mirror=(k&1)?-1.f:1.f;
         float center[5]={cx,cy,(float)TW*.5f+mirror*waves[(f*2)&255]*5.f,(float)TH*.5f,1.f};
-        float edge1[5]={cx+radial*cosf(a),cy+radial*sinf(a),ua,va,1.f};
-        float edge2[5]={cx+radial*cosf(b),cy+radial*sinf(b),ub,vb,1.f};
+        float edge1[5]={cx+radial*sa,cy+radial*ta,ua,va,1.f};
+        float edge2[5]={cx+radial*sb,cy+radial*tb,ub,vb,1.f};
         rdpq_triangle(&TRIFMT_TEX,center,edge1,edge2);
     }
 }
@@ -445,9 +489,9 @@ int main(void) {
     for(;;frame++) {
         uint32_t start=TICKS_READ();
 #if DREAM_NCA_ENABLE
-        if((frame%3)==0) { inject_life(frame); neural_step(); }
+        if((frame%DREAM_NCA_PERIOD)==0) { inject_life(frame); neural_step(); }
 #endif
-        if((frame%3)==0) update_texture();
+        if((frame%DREAM_TEX_PERIOD)==0) update_texture();
         uint32_t model_ticks=TICKS_SINCE(start);
         update_palette(DREAM_PALETTE_CYCLE?frame:0);
 #if DREAM_SCENE != 1
@@ -531,9 +575,9 @@ int main(void) {
                   (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
                   (unsigned long)TICKS_TO_US(tick_draw_acc/samples),
                   DREAM_SCENE==1?0:NU*NV*2);
-            debugf("DREAM,PROFILE,frames=%u,scene=%u,family=%u,upscale=%u,bgtex=%u,nca=%u,palette=%u,fence=%u,staged=%u,palette_style=%u,model_us=%lu,cpu_mesh_us=%lu,fb_wait_us=%lu,rdpq_record_us=%lu,rsp_tail_us=%lu,detach_us=%lu,frame_us=%lu\n",
+            debugf("DREAM,PROFILE,frames=%u,scene=%u,family=%u,upscale=%u,bgtex=%u,nca=%u,palette=%u,fence=%u,staged=%u,palette_style=%u,nca_period=%u,tex_period=%u,bg_fast=%u,model_us=%lu,cpu_mesh_us=%lu,fb_wait_us=%lu,rdpq_record_us=%lu,rsp_tail_us=%lu,detach_us=%lu,frame_us=%lu\n",
                    frame+1,DREAM_SCENE,DREAM_FAMILY,DREAM_UPSCALE,DREAM_BG_TEX,DREAM_NCA_ENABLE,DREAM_PALETTE_CYCLE,DREAM_SYNC_FENCE,DREAM_STAGED_FENCE,
-                   DREAM_PALETTE_STYLE,
+                   DREAM_PALETTE_STYLE,DREAM_NCA_PERIOD,DREAM_TEX_PERIOD,DREAM_BG_FAST,
                    (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
                    (unsigned long)TICKS_TO_US(tick_cpu_mesh_acc/samples),
                    (unsigned long)TICKS_TO_US(tick_fb_wait_acc/samples),

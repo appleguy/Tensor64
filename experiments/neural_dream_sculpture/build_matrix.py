@@ -13,8 +13,9 @@ import subprocess
 
 HERE=Path(__file__).resolve().parent
 N64_INST=Path.home()/".local/share/n64-toolchain"
-COMMON=dict(DREAM_ART=1,DREAM_FIXED=1,DREAM_BG_TEX=1,DREAM_FAMILY=0,
-            DREAM_SCENE=0,DREAM_NCA_ENABLE=1,DREAM_PALETTE_CYCLE=1,
+COMMON=dict(DREAM_ART=1,DREAM_FIXED=1,DREAM_BG_TEX=1,DREAM_BG_FAST=0,DREAM_FAMILY=0,
+            DREAM_SCENE=0,DREAM_NCA_ENABLE=1,DREAM_NCA_PERIOD=3,
+            DREAM_TEX_PERIOD=3,DREAM_PALETTE_CYCLE=1,
             DREAM_PALETTE_STYLE=0,DREAM_MESH_U=24,DREAM_MESH_V=12,
             DREAM_CI4=0,DREAM_UPSCALE=0,DREAM_SYNC_FENCE=0,
             DREAM_STAGED_FENCE=0,DREAM_CAPTURE_PIXELS=0)
@@ -31,6 +32,11 @@ VARIANTS=[
     ("ultraviolet",dict(DREAM_PALETTE_STYLE=1)),
     ("bioluminescent",dict(DREAM_PALETTE_STYLE=2)),
     ("lowmesh",dict(DREAM_MESH_U=16,DREAM_MESH_V=8)),
+    ("nca_period6",dict(DREAM_NCA_PERIOD=6)),
+    ("tex_period6",dict(DREAM_TEX_PERIOD=6)),
+    ("both_period6",dict(DREAM_NCA_PERIOD=6,DREAM_TEX_PERIOD=6)),
+    ("bg_fast",dict(DREAM_BG_FAST=1)),
+    ("bg_fast_2d",dict(DREAM_BG_FAST=1,DREAM_SCENE=1)),
 ]
 def plan():
     rows=[]

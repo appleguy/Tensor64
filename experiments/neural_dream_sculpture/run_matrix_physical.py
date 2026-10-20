@@ -41,20 +41,28 @@ def checked_matrix(path:Path,rom_root:Path=HERE):
     return {r["name"]:r for r in rows}
 
 def owner_active():
-    """Supplementary fail-safe only; does not prove slot release."""
-    output=subprocess.run(["ps","-axo","command"],check=True,text=True,capture_output=True).stdout
+    """Detect other active SC64 users; ignore exactly our own process PID.
+
+    Regex alone was insufficient: run_matrix_physical.py itself matches
+    run_.*_physical.py, causing a false-positive admission failure.
+    """
+    output=subprocess.run(["ps","-axo","pid=,command="],check=True,
+                          text=True,capture_output=True).stdout
     unsafe=[]
     for line in output.splitlines():
-        if re.search(r"run_w7_overlap_v1_physical\.py|sc64deployer .*debug|run_.*_physical\.py|sc64_console_reset\.py",line):
-            # Exclude this Python process itself (no ps line contains the
-            # run_matrix_physical.py basename except its own command).
-            unsafe.append(line[:220])
+        parts=line.strip().split(None,1)
+        if len(parts)!=2 or not parts[0].isdigit():
+            continue
+        pid,cmd=int(parts[0]),parts[1]
+        if pid==os.getpid():continue
+        if re.search(r"run_w7_overlap_v1_physical\.py|sc64deployer .*debug|run_.*_physical\.py|sc64_console_reset\.py",cmd):
+            unsafe.append(f"{pid}: {cmd[:200]}")
     return unsafe
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--matrix",type=Path,default=HERE/"build-matrix"/"manifest.json")
-    p.add_argument("--variants",default="full,2d_only,3d_only,nca_frozen,palette_static,fenced,staged_fence,coral64,caustic_full,ultraviolet,bioluminescent,lowmesh")
+    p.add_argument("--variants",default="full,2d_only,3d_only,nca_frozen,palette_static,nca_period6,tex_period6,both_period6,bg_fast,bg_fast_2d,fenced,staged_fence,coral64,caustic_full,ultraviolet,bioluminescent,lowmesh")
     p.add_argument("--seconds",type=int,default=16)
     p.add_argument("--run",action="store_true")
     p.add_argument("--owner-released",action="store_true",help="explicit confirmation from CURRENT console owner that their queue has ended")
@@ -111,7 +119,10 @@ def main():
                 "palette":row["flags"]["DREAM_PALETTE_CYCLE"],
                 "fence":row["flags"]["DREAM_SYNC_FENCE"],
                 "staged":row["flags"]["DREAM_STAGED_FENCE"],
-                "palette_style":row["flags"]["DREAM_PALETTE_STYLE"]
+                "palette_style":row["flags"]["DREAM_PALETTE_STYLE"],
+                "nca_period":row["flags"]["DREAM_NCA_PERIOD"],
+                "tex_period":row["flags"]["DREAM_TEX_PERIOD"],
+                "bg_fast":row["flags"]["DREAM_BG_FAST"]
             }
             if report["config"]!=expected:
                 raise RuntimeError(f"guest telemetry contract diverged for {row['name']}: {report['config']} vs {expected}")
