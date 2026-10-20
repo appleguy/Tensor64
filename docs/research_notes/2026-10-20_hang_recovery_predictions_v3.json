@@ -75,7 +75,7 @@
       "E2": "HIT (3/3)",
       "E2h": "HIT (hs_reads=2 in 3/3: first PIO read after the mid-DMA reset is always wrong here)",
       "E3": "HIT (2/2; 3/3 with v2)",
-      "E4": "HIT as stated false: 1 of 2 (2 of 3 with v2), p .30 for 2/2",
+      "E4": "MISS (claim false: 1 of 2 recovered, 2 of 3 with v2; p .30 for the claim)",
       "E5": "HIT",
       "EI": "HIT",
       "EO": "HIT"

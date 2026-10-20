@@ -66,5 +66,31 @@
       "p": 0.95
     }
   ],
-  "decision": "All hit -> commit the capture as the acceptance, write the hang table note and the probe-author rule (SC64 protocol doc). Any pi_dma_loop miss -> keep investigating before calling the PI-wait kind fixed."
+  "decision": "All hit -> commit the capture as the acceptance, write the hang table note and the probe-author rule (SC64 protocol doc). Any pi_dma_loop miss -> keep investigating before calling the PI-wait kind fixed.",
+  "v4_result": {
+    "capture": "/Volumes/NVM/Tensor64-Private/working/hang_recovery_v2/captures/20261020-071955 (verify_capture OK; ROM_SHA256SUMS there)",
+    "label": "MEASURED-PHYS",
+    "runs": [
+      "spin_irq recovered, ack 68.0 ms (guest 0.9 ms), next line 3.117 s, hs_reads=1",
+      "pi_dma_loop recovered, ack 55.8 ms (guest 11.4 ms), next 3.105 s, hs_reads=1",
+      "rsp_spin recovered, ack 59.2 ms (guest 0.9 ms), next 3.108 s",
+      "pi_dma_loop recovered, ack 59.0 ms (guest 11.5 ms), next 3.109 s, hs_reads=1",
+      "rsp_dma_spin recovered, ack 50.9 ms (guest 0.7 ms), next 3.100 s",
+      "pi_dma_loop recovered, ack 73.1 ms (guest 4.0 ms), next 3.122 s, hs_reads=1",
+      "spin_irq_off recovered_late, ack 5.964 s (guest 5.896 s), next 8.999 s",
+      "pi_dma_gap recovered, ack 79.0 ms (guest 12.4 ms), next 3.128 s"
+    ],
+    "scores": {
+      "A1": "HIT",
+      "A2": "HIT",
+      "A3": "HIT",
+      "A4": "HIT (3/3)",
+      "A4h": "HIT",
+      "A5": "HIT (5.96 s)",
+      "A6": "HIT",
+      "AT": "HIT (3.100-3.128 s)",
+      "AI": "HIT",
+      "AO": "HIT"
+    }
+  }
 }

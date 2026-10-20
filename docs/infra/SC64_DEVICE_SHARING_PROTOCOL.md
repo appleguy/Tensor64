@@ -131,3 +131,16 @@ When adding a new benchmark or physical test target:
 4. **Use Session Manager:** Wrap host runner execution in `with sc64_session(...):`.
 5. **No Direct Polling:** Never poll AUX or scrape SRAM during timed benchmark execution; listen passively on the USB debug stream for `T64BENCH,SAVE_DMA_COMPLETE,DONE` before reading telemetry.
 6. **Mainline Only:** Verify that changes pass `./scripts/check_upstream_main_only.sh`.
+7. **Stay software-resettable (hang rules, MEASURED-PHYS 2026-10-20, `docs/research_notes/2026-10-20_hang_recovery_answers_v1.md`):**
+   With interrupts on, a host AUX reboot recovers CPU spins, RSP stalls and PI/SP DMA waits in ~50-80 ms, with no owner.
+   - Bound every interrupts-disabled span with a CP0 Count deadline. On expiry, re-enable interrupts and call `abort()`
+     (bounded AUX poll, then self-reboot). A pending reboot is served only when interrupts return.
+   - Give every hardware wait (SP/PI/SI busy, RSP flag, semaphore) a Count deadline, even with interrupts on.
+   - Build with the current `sc64aux.c` (f9f8d2a or later). Its CART IRQ handler waits for an in-flight PI DMA (<= 50 ms),
+     then resets the PI and re-reads the SC64 ID before reading AUX. Older ROMs lost the reboot during PI DMA streaming
+     3 times in 4. Do not mask the CART IRQ; if a loop must, call `sc64aux_poll()` between transfers.
+   - State that must survive `sc64aux_reboot()` goes in RDRAM 0x31C-0x35B. IPL3 zeroes RDRAM from 0x400 on warm boots.
+   - Still needs the owner: a guest that never re-enables interrupts or polls AUX, a wedge where no code runs, or a hang
+     before `t64_crash_recovery_install()`. The SC64 cannot reset the console (its RESET/NMI pins are inputs).
+   - Diagnose a stuck guest with `scripts/sc64_aux_control.py reboot --trace`: `CMP X` means SC64 took the write; a
+     non-matching `PKT X` means the guest's handler ran but read a wrong value.
