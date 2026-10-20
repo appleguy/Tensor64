@@ -13,7 +13,7 @@ from unittest.mock import patch
 import torch
 
 from experiments.t64_quality.dpo_utils_v1 import dpo_loss, sequence_logps
-from experiments.t64_quality.dpo_onpolicy_mine_v1 import choose_pairs
+from experiments.t64_quality.dpo_onpolicy_mine_v1 import choose_pairs, degenerate_reasons
 from experiments.t64_quality.dpo_pairs_from_teacher_v1 import convert_rows
 from experiments.t64_quality.queue_english_facts_long_wrx80_v2 import (
     DPO_JOBS, FACTUAL_EVAL, SFT_JOBS, VARIANT_EVAL, append_rows,
@@ -109,6 +109,74 @@ class PairMinerSelectionTests(unittest.TestCase):
         self.assertLessEqual(len(pairs), 2)
         used = [p[k] for p in pairs for k in ("chosen_sample_id", "rejected_sample_id")]
         self.assertEqual(len(used), len(set(used)))
+
+
+class DegenerateRejectedTests(unittest.TestCase):
+    PROMPT = "Describe a garden."
+    CONSTRAINTS = [{"type": "keywords:existence", "kwargs": {"keywords": ["willow"]}}]
+
+    @staticmethod
+    def _sample(sid, index, response, tokens, logp=-1.0, clean=True, stop=None):
+        return {"sample_id": sid, "sample_index": index, "response": response, "student_tokens": tokens,
+                "mean_logprob": logp, "clean_eos": clean, "stop_reason": stop or ("eos" if clean else "length"),
+                "policy_reason": None, "prompt_tokens": 4, "sampling_seed": 9}
+
+    def _samples(self, with_single_violation):
+        samples = [self._sample("pass", 0, "Willow leaves shade the path.", 8),
+                   self._sample("pass2", 4, "Willow leaves brighten the stone path.", 9)]
+        loop = "willow path willow path willow path willow path"
+        samples.append(self._sample("loop", 1, loop, 8, clean=False))
+        samples.append(self._sample("cap", 2, "Maple trees grow tall near the old stone wall by dawn", 9,
+                                    clean=False, stop="length"))
+        if with_single_violation:
+            samples.append(self._sample("fail", 3, "Birch leaves shade the path.", 8))
+        return samples
+
+    def test_flag_off_ignores_degenerate_samples(self):
+        samples = self._samples(with_single_violation=False)
+        self.assertEqual(choose_pairs("P1", self.PROMPT, self.CONSTRAINTS, samples, _Tokenizer()), [])
+
+    def test_flag_off_output_identical_to_default_with_single_violation(self):
+        samples = self._samples(with_single_violation=True)
+        default = choose_pairs("P1", self.PROMPT, self.CONSTRAINTS, samples, _Tokenizer())
+        explicit = choose_pairs("P1", self.PROMPT, self.CONSTRAINTS, samples, _Tokenizer(), degenerate_rejected=False)
+        self.assertEqual(default, explicit)
+        self.assertNotIn("pair_type", default[0])
+        self.assertEqual(default[0]["rejected_sample_id"], "fail")
+
+    def test_flag_on_prefers_single_violation_when_present(self):
+        samples = self._samples(with_single_violation=True)
+        pairs = choose_pairs("P1", self.PROMPT, self.CONSTRAINTS, samples, _Tokenizer(), degenerate_rejected=True)
+        self.assertEqual([p["pair_type"] for p in pairs], ["single_violation"])
+        self.assertEqual(pairs[0]["rejected_sample_id"], "fail")
+
+    def test_flag_on_selects_degenerate_when_no_single_violation(self):
+        samples = self._samples(with_single_violation=False)
+        pairs = choose_pairs("P1", self.PROMPT, self.CONSTRAINTS, samples, _Tokenizer(), degenerate_rejected=True)
+        self.assertEqual(len(pairs), 2)
+        self.assertEqual({p["pair_type"] for p in pairs}, {"degenerate"})
+        self.assertEqual({p["rejected_sample_id"] for p in pairs}, {"loop", "cap"})
+        self.assertEqual({p["chosen_sample_id"] for p in pairs}, {"pass", "pass2"})
+        self.assertEqual(pairs[0]["rejected_degenerate_reasons"], ["cap_without_eos", "repeated_4gram"])
+
+    def test_flag_on_respects_length_window_and_needs_a_pass(self):
+        long_loop = self._sample("loop", 1, "a b c d a b c d a b c d", 40, clean=False)
+        pairs = choose_pairs("P1", self.PROMPT, self.CONSTRAINTS,
+                             [self._sample("pass", 0, "Willow leaves shade the path.", 5), long_loop],
+                             _Tokenizer(), degenerate_rejected=True)
+        self.assertEqual(pairs, [])
+        no_pass = choose_pairs("P1", self.PROMPT, self.CONSTRAINTS,
+                               [self._sample("loop", 1, "a b c d a b c d a b c d", 5, clean=False)],
+                               _Tokenizer(), degenerate_rejected=True)
+        self.assertEqual(no_pass, [])
+
+    def test_degenerate_reasons(self):
+        tok = _Tokenizer()
+        self.assertEqual(degenerate_reasons(self._sample("a", 0, "a b c d a b c d a b c d", 12, clean=True), tok),
+                         ["repeated_4gram"])
+        self.assertEqual(degenerate_reasons(self._sample("b", 0, "one two three four five", 5, clean=False), tok),
+                         ["cap_without_eos"])
+        self.assertEqual(degenerate_reasons(self._sample("c", 0, "a b c d a b c d", 8, clean=True), tok), [])
 
 
 class TeacherPairConverterTests(unittest.TestCase):

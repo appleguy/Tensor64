@@ -145,10 +145,29 @@ def make_prompts(count: int, seed: int, tokenizer, ifc1_path: Path, ifc2_path: P
     return accepted, info
 
 
+DEGENERATE_CAP_TOKENS = 96
+DEGENERATE_NGRAM = 4
+DEGENERATE_REPEATS = 3
+
+
+def degenerate_reasons(sample: dict, tokenizer) -> list[str]:
+    """Pre-registered degenerate test: 96-token cap hit without EOS, or a repeated 4-gram occurring >= 3 times."""
+    reasons = []
+    if sample["stop_reason"] == "length" and not sample["clean_eos"]:
+        reasons.append("cap_without_eos")
+    ids = list(tokenizer.encode(sample["response"], add_special_tokens=False).ids)
+    grams = Counter(tuple(ids[i:i + DEGENERATE_NGRAM]) for i in range(len(ids) - DEGENERATE_NGRAM + 1))
+    if grams and max(grams.values()) >= DEGENERATE_REPEATS:
+        reasons.append("repeated_4gram")
+    return reasons
+
+
 def choose_pairs(prompt_id: str, prompt: str, constraints: list[dict], samples: list[dict],
-                 tokenizer, max_pairs: int = 2) -> list[dict]:
-    passes, failures = [], []
+                 tokenizer, max_pairs: int = 2, degenerate_rejected: bool = False) -> list[dict]:
+    passes, failures, degenerates = [], [], []
     for sample in samples:
+        if degenerate_rejected and degenerate_reasons(sample, tokenizer):
+            degenerates.append(sample)
         if not sample["clean_eos"] or sample["policy_reason"]:
             continue
         scores = score_constraints(prompt, sample["response"], constraints)
@@ -159,9 +178,17 @@ def choose_pairs(prompt_id: str, prompt: str, constraints: list[dict], samples: 
             passes.append((sample, scores))
         elif exact_one:
             failures.append((sample, scores))
+    pair_type = "single_violation"
+    rejected_pool = failures
+    if degenerate_rejected and passes and not failures:
+        # Degenerate rejected samples are used only when no single-violation fail exists for the prompt.
+        pair_type = "degenerate"
+        rejected_pool = [(sample, score_constraints(prompt, sample["response"], constraints)) for sample in degenerates]
     candidates = []
     for chosen, chosen_scores in passes:
-        for rejected, rejected_scores in failures:
+        for rejected, rejected_scores in rejected_pool:
+            if rejected["sample_id"] == chosen["sample_id"]:
+                continue
             delta_tokens = abs(chosen["student_tokens"] - rejected["student_tokens"])
             relative = delta_tokens / max(chosen["student_tokens"], rejected["student_tokens"], 1)
             if relative <= 0.15:
@@ -184,6 +211,10 @@ def choose_pairs(prompt_id: str, prompt: str, constraints: list[dict], samples: 
             "constraints": constraints, "chosen_scores": cs, "rejected_scores": rs,
             "sampling_seed": chosen["sampling_seed"],
         })
+        if degenerate_rejected:
+            pairs[-1]["pair_type"] = pair_type
+            if pair_type == "degenerate":
+                pairs[-1]["rejected_degenerate_reasons"] = degenerate_reasons(rejected, tokenizer)
         if len(pairs) >= max_pairs:
             break
     return pairs
@@ -354,7 +385,8 @@ def mine(args) -> dict:
     pair_rows = []
     for item in prompts:
         pair_rows.extend(choose_pairs(item["id"], item["prompt"], item["constraints"],
-                                      samples_by_prompt[item["id"]], tokenizer))
+                                      samples_by_prompt[item["id"]], tokenizer,
+                                      degenerate_rejected=args.degenerate_rejected))
     out = args.out
     if out.exists() or out.is_symlink():
         raise FileExistsError(f"refusing to overwrite miner output: {out}")
@@ -408,6 +440,21 @@ def mine(args) -> dict:
         "elapsed_seconds": round(time.monotonic() - start, 2),
         "artifact_sha256": {name: sha256(out / name) for name in ("prompts.jsonl", "pairs.jsonl", "all_samples.jsonl")},
     }
+    if args.degenerate_rejected:
+        type_counts = Counter(row["pair_type"] for row in pair_rows)
+        reason_counts = Counter(sample_reason for sample in all_samples
+                                for sample_reason in degenerate_reasons(sample, tokenizer))
+        degenerate_samples = sum(1 for sample in all_samples if degenerate_reasons(sample, tokenizer))
+        report["degenerate_rejected"] = {
+            "enabled": True,
+            "pair_type_counts": {name: type_counts.get(name, 0) for name in ("single_violation", "degenerate")},
+            "pair_yield_per_prompt_by_type": {name: type_counts.get(name, 0) / max(len(prompts), 1)
+                                              for name in ("single_violation", "degenerate")},
+            "degenerate_samples": degenerate_samples,
+            "degenerate_sample_rate": degenerate_samples / max(len(all_samples), 1),
+            "degenerate_reason_counts": dict(sorted(reason_counts.items())),
+            "cap_without_eos_rate": reason_counts.get("cap_without_eos", 0) / max(len(all_samples), 1),
+        }
     (out / "stats.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
 
@@ -432,6 +479,9 @@ def parse(argv=None):
     ap.add_argument("--top-p", type=float, default=0.95)
     ap.add_argument("--max-new", type=int, default=96)
     ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--degenerate-rejected", action="store_true",
+                    help="when a prompt has a pass but no single-violation fail, allow a degenerate sample "
+                         "(96-token cap without EOS, or a 4-gram repeated >= 3 times) as rejected")
     ap.add_argument("--device", choices=("cuda", "mps", "cpu"), default="cuda")
     args = ap.parse_args(argv)
     if args.k < 1 or args.max_new != 96 or args.batch_size < args.k or args.temperature <= 0 or not 0 < args.top_p <= 1:
