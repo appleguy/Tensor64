@@ -54,9 +54,9 @@ Do not require byte-identical or token-identical Falcon output before committing
 ## SC64 hardware locking & reliable software reset protocol
 
 Shared physical N64 hardware operations (SummerCart64 over USB/FTDI) MUST adhere to [`docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md`](docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md):
-1. **Unified Session Manager (`scripts/sc64_lock.py`):** Wrap all console operations in `with sc64_session(...):`. This acquires the shared lock with bounded queueing (`wait_timeout`), verifies serial port accessibility and cart responsiveness, enforces a watchdog `hold_timeout`, and guarantees an AUX reboot on exit, exception, or signal so no benchmark ROM remains staged in Cartridge SDRAM.
+1. **Unified Session Manager (`scripts/sc64_lock.py`):** Wrap all console operations in `with sc64_session(...):`. This acquires the shared lock with bounded queueing (`wait_timeout`), verifies serial port accessibility and cart responsiveness, enforces a watchdog `hold_timeout`, and on exit, exception, or signal uploads the digest-pinned idle ROM when available (otherwise it issues the legacy AUX reboot). The park ROM disables VI scanout; AUX reboot alone restarts the ROM still staged in Cartridge SDRAM.
 2. **Guest Crash Resiliency (`benchmarks/n64/crash_recovery.c`):** Every benchmark ROM entrypoint (`main()`) must invoke `t64_crash_recovery_install();` as its very first executable line and link `crash_recovery.o` + `sc64aux.o`. If an unhandled CPU exception occurs, the handler logs diagnostic output over USB, enters a bounded 8-second AUX polling window, and automatically executes `sc64aux_reboot()`, preventing the console from ever deadlocking on an unserviced crash loop.
-3. **Console Reset Utility (`scripts/sc64_console_reset.py`):** When recovering a console or verifying responsiveness, use `python3 scripts/sc64_console_reset.py` to acquire the lock, issue an AUX reboot, verify cart recovery, and exit cleanly without physical button presses.
+3. **Console Reset Utility (`scripts/sc64_console_reset.py`):** When recovering a console or verifying responsiveness, use `python3 scripts/sc64_console_reset.py` to acquire the lock, issue an AUX reboot, verify cart recovery, and upload the pinned park ROM unless `--no-park` or `T64_SC64_TEARDOWN_PARK=0` is set.
 
 ## Private asset storage after Git history rewrite
 

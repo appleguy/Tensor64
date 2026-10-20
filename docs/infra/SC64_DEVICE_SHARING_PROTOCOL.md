@@ -20,7 +20,7 @@ The device sharing infrastructure enforces reliability at both the guest ROM lay
 |  scripts/sc64_session() context manager                           |
 |  - Bounded lock queueing with stale PID detection                |
 |  - Pre-flight port availability & AUX ping/identify check        |
-|  - Guaranteed teardown: AUX reboot on exit/exception/SIGINT       |
+|  - Bounded teardown: upload digest-pinned park ROM or AUX reboot  |
 +-------------------------------------------------------------------+
                                   |
                                   | FTDI USB / AUX Commands
@@ -88,12 +88,12 @@ with sc64_session(
 Key guarantees provided by `sc64_session`:
 1. **Bounded Queueing (`wait_timeout`):** If another process owns `/tmp/tensor64-sc64-supervisor.lock`, subsequent callers wait with periodic progress reporting (`[sc64_lock] Waiting for SC64 lock... held by PID 12345`). Stale locks from terminated PIDs (`is_pid_alive(pid) == False`) are reported and handled.
 2. **Pre-flight Health Check:** Inspects `/dev/cu.usbserial-SC64*` via `lsof` to ensure no stray process holds the port open, and verifies that the cart or running guest responds to AUX ping or identify.
-3. **Guaranteed Teardown Reboot:** On exit, exception, watchdog timeout (`hold_timeout`), or OS signals (`SIGINT`, `SIGTERM`), the session issues `sc64_aux_control.py reboot` (`teardown_console()`) to ensure no benchmark ROM remains executing or staged in Cartridge SDRAM.
+3. **Bounded Teardown Park:** On exit, exception, watchdog timeout (`hold_timeout`), or OS signals (`SIGINT`, `SIGTERM`), the session uploads the SHA-256-pinned `T64 IDLE (PARKED)` ROM with `sc64deployer upload --reboot --no-shadow` when the ROM and pin are available. The park ROM sets VI_CTRL.TYPE to 0, stopping scanout and VI RDRAM reads; the previous benchmark remains staged but no longer executes. If the park ROM is missing, its digest does not match, upload fails, or `T64_SC64_TEARDOWN_PARK=0`, teardown falls back to the legacy AUX reboot. AUX reboot alone restarts the ROM still staged in SC64 SDRAM; it does not clear cartridge SDRAM. Park upload is bounded to 8 seconds and fallback AUX reboot to 5 seconds, so teardown completes within 13 seconds.
 4. **Process Reentrancy:** Supports nested sessions within the same process thread hierarchy, tracking depth and executing teardown only upon exit of the outermost session.
 
 ### 2.3 Standalone Reset Utility (`scripts/sc64_console_reset.py`)
 
-For manual operator use or automated health probes, `scripts/sc64_console_reset.py` acquires the hardware lock, dispatches an AUX reboot, verifies that the cart firmware has recovered (`identify`), and exits:
+For manual operator use or automated health probes, `scripts/sc64_console_reset.py` acquires the hardware lock, dispatches an AUX reboot, verifies that the cart firmware has recovered (`identify`), uploads the pinned idle ROM, and exits. Use `--no-park` to retain the AUX-only behavior:
 
 ```bash
 # Basic reset with recovery verification
@@ -101,6 +101,9 @@ python3 scripts/sc64_console_reset.py
 
 # Custom timeouts
 python3 scripts/sc64_console_reset.py --wait-timeout 10.0 --timeout 3.0 --retries 5
+
+# Reset and verify without uploading the idle ROM
+python3 scripts/sc64_console_reset.py --no-park
 ```
 
 Exit codes:

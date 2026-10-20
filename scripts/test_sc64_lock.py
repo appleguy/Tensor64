@@ -11,12 +11,97 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 
 
 class SharedSC64LockTests(unittest.TestCase):
+    def _park_fixture(self, root: Path):
+        import hashlib
+        rom = root / "park.z64"
+        rom.write_bytes(b"park-rom-fixture")
+        pin = root / "current.sha256"
+        pin.write_text(hashlib.sha256(rom.read_bytes()).hexdigest() + "  current.z64\n")
+        return rom, pin
+
+    def test_teardown_uploads_pinned_park_rom(self) -> None:
+        import importlib, sc64_lock
+        importlib.reload(sc64_lock)
+        with tempfile.TemporaryDirectory() as temp:
+            rom, pin = self._park_fixture(Path(temp))
+            with mock.patch.object(sc64_lock, "PARK_ROM", rom), \
+                 mock.patch.object(sc64_lock, "PARK_SHA256", pin), \
+                 mock.patch.object(sc64_lock.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")) as run:
+                self.assertTrue(sc64_lock.park_console("/dev/cu.usbserial-SC64TEST"))
+            args, kwargs = run.call_args
+            self.assertEqual(args[0][1:4], ["-p", "serial:///dev/cu.usbserial-SC64TEST", "upload"])
+            self.assertEqual(args[0][4:7], ["--reboot", "--no-shadow", str(rom)])
+            self.assertEqual(kwargs["timeout"], sc64_lock.PARK_UPLOAD_TIMEOUT)
+
+    def test_teardown_falls_back_for_bad_park_artifact_or_upload(self) -> None:
+        import importlib, sc64_lock
+        importlib.reload(sc64_lock)
+        with tempfile.TemporaryDirectory() as temp:
+            rom, pin = self._park_fixture(Path(temp))
+            bad_pin = Path(temp) / "bad.sha256"
+            bad_pin.write_text("0" * 64 + "  current.z64\n")
+            cases = [
+                (Path(temp) / "missing.z64", pin, None),
+                (rom, bad_pin, None),
+                (rom, Path(temp) / "missing.sha256", None),
+                (rom, pin, subprocess.CompletedProcess([], 1, "", "failed")),
+                (rom, pin, subprocess.TimeoutExpired("sc64deployer", 8)),
+            ]
+            for park_rom, park_pin, deploy_result in cases:
+                with self.subTest(rom=str(park_rom), pin=str(park_pin)):
+                    with mock.patch.object(sc64_lock, "PARK_ROM", park_rom), \
+                         mock.patch.object(sc64_lock, "PARK_SHA256", park_pin), \
+                         mock.patch.object(sc64_lock, "_aux_reboot") as reboot:
+                        if deploy_result is None:
+                            with mock.patch.object(sc64_lock.subprocess, "run") as run:
+                                self.assertFalse(sc64_lock.park_console("/dev/cu.test"))
+                                run.assert_not_called()
+                        else:
+                            with mock.patch.object(sc64_lock.subprocess, "run", side_effect=deploy_result):
+                                self.assertFalse(sc64_lock.park_console("/dev/cu.test"))
+                        reboot.assert_called_once_with(port="/dev/cu.test", timeout=sc64_lock.AUX_REBOOT_TIMEOUT, log_result=False)
+
+    def test_teardown_park_env_opt_out(self) -> None:
+        import importlib, sc64_lock
+        importlib.reload(sc64_lock)
+        with tempfile.TemporaryDirectory() as temp:
+            rom, pin = self._park_fixture(Path(temp))
+            with mock.patch.object(sc64_lock, "PARK_ROM", rom), \
+                 mock.patch.object(sc64_lock, "PARK_SHA256", pin), \
+                 mock.patch.dict(os.environ, {"T64_SC64_TEARDOWN_PARK": "0"}), \
+                 mock.patch.object(sc64_lock, "_aux_reboot") as reboot, \
+                 mock.patch.object(sc64_lock.subprocess, "run") as run:
+                self.assertFalse(sc64_lock.park_console("/dev/cu.test"))
+                run.assert_not_called()
+                reboot.assert_called_once()
+
+    def test_teardown_reboot_false_does_not_invoke_teardown(self) -> None:
+        import importlib
+        with tempfile.TemporaryDirectory() as temp:
+            old = os.environ.get("T64_SC64_LOCK_PATH")
+            os.environ["T64_SC64_LOCK_PATH"] = str(Path(temp) / "sc64.lock")
+            try:
+                import sc64_lock
+                importlib.reload(sc64_lock)
+                with mock.patch.object(sc64_lock, "check_sc64_device", return_value="/dev/cu.fixture"), \
+                     mock.patch.object(sc64_lock, "teardown_console") as teardown:
+                    with sc64_lock.sc64_session("fixture-no-teardown", preflight_ping=False,
+                                                teardown_reboot=False):
+                        pass
+                    teardown.assert_not_called()
+            finally:
+                if old is None:
+                    os.environ.pop("T64_SC64_LOCK_PATH", None)
+                else:
+                    os.environ["T64_SC64_LOCK_PATH"] = old
+
     def test_physical_harness_refuses_while_lock_is_owned(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             lock_path = Path(temp) / "sc64.lock"

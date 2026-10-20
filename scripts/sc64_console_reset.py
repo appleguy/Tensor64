@@ -15,7 +15,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from sc64_lock import SC64DeviceError, SC64LockError, sc64_session
+from sc64_lock import SC64DeviceError, SC64LockError, park_console, sc64_session
 
 
 def main() -> int:
@@ -45,6 +45,11 @@ def main() -> int:
         type=int,
         default=3,
         help="Number of verification attempts after reboot (default: 3)",
+    )
+    parser.add_argument(
+        "--no-park",
+        action="store_true",
+        help="Keep the legacy AUX reboot without uploading the idle ROM",
     )
     parser.add_argument(
         "-q", "--quiet",
@@ -104,6 +109,10 @@ def main() -> int:
             if not recovered:
                 print(f"[sc64_console_reset] ERROR: Failed to verify console recovery after reboot: {last_err}", file=sys.stderr)
                 return 1
+
+            if not args.no_park and os.environ.get("T64_SC64_TEARDOWN_PARK", "1") != "0":
+                log("[sc64_console_reset] Uploading the pinned idle ROM...")
+                park_console(session.port)
 
             print("[sc64_console_reset] SUCCESS: Console reset and verified responsive.")
             return 0

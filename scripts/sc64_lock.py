@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import datetime as dt
 import fcntl
 import glob
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,10 @@ LOCK_PATH = Path(os.environ.get(
     "T64_SC64_LOCK_PATH", "/tmp/tensor64-sc64-supervisor.lock"
 ))
 SCRIPTS_DIR = Path(__file__).resolve().parent
+PARK_ROM = Path("/Volumes/NVM/Tensor64-Private/working/sc64_park/current.z64")
+PARK_SHA256 = PARK_ROM.with_suffix(".sha256")
+PARK_UPLOAD_TIMEOUT = 8.0
+AUX_REBOOT_TIMEOUT = 3.0
 
 
 class SC64LockError(RuntimeError):
@@ -105,8 +110,9 @@ def check_sc64_device(skip_ping: bool = False, timeout: float = 2.0) -> str:
     return port
 
 
-def teardown_console(port: str | None = None, timeout: float = 3.0) -> None:
-    """Issue an AUX reboot to ensure console is in a clean idle/reboot state."""
+def _aux_reboot(port: str | None = None, timeout: float = AUX_REBOOT_TIMEOUT,
+                *, log_result: bool = True) -> None:
+    """Issue the legacy bounded AUX reboot."""
     aux_ctrl = SCRIPTS_DIR / "sc64_aux_control.py"
     env = dict(os.environ, T64_SC64_LOCK_HELD="1")
     cmd = [sys.executable, str(aux_ctrl), "reboot", "--no-lock", "--timeout", str(timeout)]
@@ -114,12 +120,55 @@ def teardown_console(port: str | None = None, timeout: float = 3.0) -> None:
         cmd.extend(["--port", port])
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout + 2.0)
-        if res.returncode == 0:
-            print("[sc64_session] Teardown: Console AUX reboot issued successfully", file=sys.stderr, flush=True)
-        else:
-            print(f"[sc64_session] Teardown: Console AUX reboot returned {res.returncode}: {res.stderr.strip() or res.stdout.strip()}", file=sys.stderr, flush=True)
+        if log_result:
+            if res.returncode == 0:
+                print("[sc64_session] Teardown: Console AUX reboot issued successfully", file=sys.stderr, flush=True)
+            else:
+                print(f"[sc64_session] Teardown: Console AUX reboot returned {res.returncode}: {res.stderr.strip() or res.stdout.strip()}", file=sys.stderr, flush=True)
     except Exception as exc:
-        print(f"[sc64_session] Teardown: Warning during AUX reboot: {exc}", file=sys.stderr, flush=True)
+        if log_result:
+            print(f"[sc64_session] Teardown: Warning during AUX reboot: {exc}", file=sys.stderr, flush=True)
+
+
+def _park_digest() -> str | None:
+    """Return the installed park ROM digest only when its pin matches the bytes."""
+    try:
+        expected = PARK_SHA256.read_text(encoding="ascii").strip().split()[0].lower()
+        if len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected):
+            return None
+        digest = hashlib.sha256()
+        with PARK_ROM.open("rb") as rom:
+            for block in iter(lambda: rom.read(1024 * 1024), b""):
+                digest.update(block)
+        actual = digest.hexdigest()
+        return actual if actual == expected else None
+    except (OSError, IndexError, UnicodeError):
+        return None
+
+
+def park_console(port: str | None = None, *,
+                 fallback_timeout: float = AUX_REBOOT_TIMEOUT) -> bool:
+    """Upload the pinned idle ROM; on any failure preserve legacy AUX reboot."""
+    digest = _park_digest() if os.environ.get("T64_SC64_TEARDOWN_PARK", "1") != "0" else None
+    if digest and port:
+        deployer = SCRIPTS_DIR.parent / "dist" / "summercart64_payload" / "host-tools" / "sc64deployer"
+        cmd = [str(deployer), "-p", f"serial://{port}", "upload", "--reboot", "--no-shadow", str(PARK_ROM)]
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True,
+                                 timeout=PARK_UPLOAD_TIMEOUT, check=False)
+            if res.returncode == 0:
+                print(f"[sc64_session] Teardown: parked console on {digest[:8]}", file=sys.stderr, flush=True)
+                return True
+        except Exception:
+            pass
+    _aux_reboot(port=port, timeout=fallback_timeout, log_result=False)
+    print("[sc64_session] Teardown: fallback AUX reboot", file=sys.stderr, flush=True)
+    return False
+
+
+def teardown_console(port: str | None = None, timeout: float = AUX_REBOOT_TIMEOUT) -> None:
+    """Park the staged console, falling back to the legacy AUX reboot."""
+    park_console(port, fallback_timeout=timeout)
 
 
 class SC64Session:
