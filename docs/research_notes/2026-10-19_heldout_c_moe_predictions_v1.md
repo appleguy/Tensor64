@@ -62,3 +62,16 @@ The runner's strict verifier rejected it only because its STAGES list had a 16th
 does not emit (`row.get("engram","-1")` -> -1). Fixed f03a76e (STAGES = the core's 15 `e_stage_names`, with a test that compares
 them to the staged core). Re-verify of the unchanged SRAM with the fixed verifier: `accepted_bit_exact`
 (`captures/20261019_v22_r1p2_s1/strict_reverify.json`). No ROM change; the frozen predictions above stand. Sessions 2-3 follow.
+
+## Addendum 2026-10-19 21:5x PDT (before any v2.3 console run): v2.3 implements the plan these predictions price
+Read-only diagnosis of v2.2 (ctrl 530.9 ms vs ROM A ctrl 430.3 ms; same plan by design): (1) asoft +67 ms = I-cache aliasing:
+the builder linked `moe_contract.o` before `e2e_core.o`, so `attention` (0x80014460) and its exp loop shared 8 direct-mapped
+I-cache lines with libm `lrintf` (called per softmax element); (2) gemv +25 / head +5 ms = the base `rsp_gemv_pipeline.S` overlay
+instead of the SOL5 `rsp_gemv_pipeline_cached_wait.S` that ROM A and X5 use and that the "same SOL5 profile" statement above
+assumes. v2.2 therefore did not implement the stated plan; its three sessions are kept and reported as a separate,
+implementation-deviant result (not hidden, not used for the pass/fail residual).
+ROM v2.3 `cddcd40e25a645761cc63b16793075ceb19f79b2c1a43d7998f462a9bb1f0e84` (build `.../heldout_c_moe_v1/build_v23_r1p2`, 7038988,
+Sonnet medium; reviewed by me): cached_wait overlay (sha256 81edb30a...), link order main/e2e_core/moe_contract, `attention` at
+0x80012ae0 (= ROM A), new `scripts/check_icache_alias.py` fails the build on attention/lrintf overlap (v2.3 none; ROM A none; X5 b24
+none; v2.2 8 lines). Oracle byte-identical to v2.2 (24/24). Same protocol and scored quantity. The SIM numbers and my priors in the
+table above remain the frozen predictions for v2.3; no edits.
