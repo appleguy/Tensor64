@@ -453,6 +453,9 @@ def main() -> None:
     ap.add_argument("--ddp-find-unused-parameters", action="store_true",
                     help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--compile", choices=["off", "block", "model"], default="off",
+                    help="Opt-in torch.compile of the looped core block or the whole model (default off)")
+    ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
     ap.add_argument("--defer-stats", action="store_true",
                     help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
     ap.add_argument("--moe-dispatch", choices=("legacy", "static"), default="legacy",
@@ -672,6 +675,11 @@ def main() -> None:
                   f"bucket_cap_mb={args.ddp_bucket_cap_mb:g} "
                   f"gradient_as_bucket_view={not args.ddp_no_gradient_as_bucket_view} "
                   f"grad_compression={args.ddp_grad_compression}", flush=True)
+    fwd_model = None
+    if args.compile == "block":
+        model.enable_compile_block()
+    elif args.compile == "model":
+        fwd_model = torch.compile(model, mode=args.compile_mode) if args.compile_mode else torch.compile(model)
     if args.jit_eltwise:
         from experiments.t64_quality import eltwise_jit
         eltwise_jit.enable(args.jit_eltwise)
@@ -846,7 +854,7 @@ def main() -> None:
                     model.engram.collect_stats = engram_stats_on
             with sync_context:
                 with bf16_autocast(device):
-                    logits, aux = (ddp_model if ddp_model is not None else model)(x, left_ctx=left)
+                    logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 loss = (nll + args.aux_coef * aux) / args.grad_accum
                 loss.backward()
@@ -864,6 +872,8 @@ def main() -> None:
             prof.stop(step)
         tokens_seen += tok_per_step
         done = step + 1
+        if done == start_step + 1 and is_main:
+            print(f"[*] first_step_seconds={time.time() - t0:.2f}", flush=True)
 
         rec: Optional[Dict[str, Any]] = None
         if is_main and done % args.log_every == 0:

@@ -385,6 +385,7 @@ class T64CSHybrid(nn.Module):
             self.head_a = nn.Parameter(torch.empty(cfg.d_model, cfg.head_rank))
             self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
         self.qat_enabled = False
+        self.compile_block = False
         self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
         self.moe_dispatch = "legacy"
         # Evaluation-only ablations. These are plain attributes, not checkpoint
@@ -486,6 +487,17 @@ class T64CSHybrid(nn.Module):
             ctx.prev_h = self.lookahead.shifted(h_prev.detach() if cfg.moe_route_detach else h_prev, b, s)
         return self._forward_impl(input_ids, left_ctx, ctx)[:2]
 
+    def _dense_block(self, blk, x, step_w, cos, sin, qat, shared_kv):
+        x = x + step_w
+        a, kv = attention(blk.attn, blk.attn_norm(x), cos, sin, qat, shared_kv)
+        x = x + a
+        x = x + blk.shared_ffn(blk.ffn_norm(x), qat=qat)
+        return x, kv
+
+    def enable_compile_block(self) -> None:
+        self.compile_block = True
+        self._block_c = torch.compile(self._dense_block)
+
     def _forward_impl(
         self,
         input_ids: torch.Tensor,
@@ -523,6 +535,15 @@ class T64CSHybrid(nn.Module):
                 for layer in range(P):
                     step = group_step_base + r * P + layer
                     blk = self.blocks[g * P + layer]
+                    if self.compile_block and not cfg.use_moe and la is None:
+                        shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
+                        x, kv = self._block_c(blk, x, self.step_embed.weight[step], cos, sin, qat, shared_kv)
+                        if cfg.kv_share_loops and r == 0:
+                            kv_cache[layer] = kv
+                        if self.engram is not None and not self.engram_muted and t == cfg.engram_after_step:
+                            x, gate_mean = self.engram(x, input_ids, left_ctx, qat=qat)
+                        t += 1
+                        continue
                     x = x + self.step_embed.weight[step]
                     h_attn = blk.attn_norm(x)
                     deferred = False
