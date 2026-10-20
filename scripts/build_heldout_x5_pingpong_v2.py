@@ -284,7 +284,9 @@ def stage_sources(source: Path, ref: str) -> dict[str, str]:
         N64 + "crash_recovery.c", N64 + "crash_recovery.h", N64 + "rsp/gemv_i4.h",
     ]
     hashes: dict[str, str] = {}
-    live_recovery = {N64 + name for name in ("crash_recovery.c", "crash_recovery.h", "sc64aux.c", "sc64aux.h")}
+    # Live: recovery + telemetry (4481f0b mirrors ERROR/STATUS lines to USB; timed code unchanged vs the pin).
+    live_recovery = {N64 + name for name in ("crash_recovery.c", "crash_recovery.h", "sc64aux.c", "sc64aux.h",
+                                             "hardware_telemetry.c")}
     for path in paths:
         data = ((ROOT / path).read_bytes() if path == SOL5 + "rsp_gemv_pipeline_cached_wait.S" or path in live_recovery
                 else subprocess.check_output(["git", "show", f"{ref}:{path}"], cwd=ROOT))
