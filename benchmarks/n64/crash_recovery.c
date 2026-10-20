@@ -10,6 +10,14 @@
 #include "hardware_telemetry.h"
 #include "sc64aux.h"
 
+/* libdragon 1.6+ exposes the assert callback through this internal hook. */
+typedef void (*t64_assert_func_t)(const char *, int, const char *, const char *);
+extern t64_assert_func_t __assert_func_ptr;
+
+/* rspq's ucode is exported by libdragon even though it is not in rspq.h.
+ * Keep this weak so builds without rspq still use abort/assert recovery. */
+extern rsp_ucode_t rsp_queue __attribute__((weak));
+
 #define SC64_SCR 0x1FFF0000u
 #define SC64_IRQ 0x1FFF0014u
 #define SC64_AUX 0x1FFF0018u
@@ -37,10 +45,13 @@ __attribute__((weak)) bool t64_hwtelemetry_crash_record(const exception_t *ex)
 }
 
 static volatile uint32_t crash_depth;
+static volatile uint32_t rspq_crash_pending;
 static uint32_t startup_recovery_kind;
 static uint32_t startup_recovery_held;
 static uint32_t startup_recovery_fingerprint;
 static volatile uint32_t startup_recovery_ack_pending;
+
+static void (*rspq_crash_handler_original)(rsp_snapshot_t *state);
 
 static bool recovery_pi_wait_idle_bounded(void)
 {
@@ -365,6 +376,52 @@ static void crash_poll_sc64_bounded(uint32_t window_ms)
     sc64aux_reboot();
 }
 
+static void t64_rspq_crash_handler(rsp_snapshot_t *state)
+{
+    /* Preserve libdragon's queue dump. __rsp_crash calls abort() only after
+     * the rest of its own diagnostics have completed. */
+    rspq_crash_pending = 1u;
+    if (rspq_crash_handler_original)
+        rspq_crash_handler_original(state);
+}
+
+static void t64_assert_failure(const char *file, int line, const char *func,
+    const char *failedexpr)
+{
+    /* libdragon's default callback enters the inspector's non-returning
+     * assertion screen. Emit the useful assertion location ourselves, then
+     * use the same interrupt-independent AUX polling path as CPU exceptions. */
+    disable_interrupts();
+    debugf("T64BENCH,CRASH,kind=assert,file=%s,line=%d,func=%s,expr=%s\n",
+        file ? file : "?", line, func ? func : "?",
+        failedexpr ? failedexpr : "?");
+    fflush(stderr);
+    crash_poll_sc64_bounded(CRASH_POLL_WINDOW_MS);
+}
+
+static void t64_abort_recovery(void) __attribute__((noreturn));
+static void t64_abort_recovery(void)
+{
+    ++crash_depth;
+    if (crash_depth == 1u) {
+        debugf("T64BENCH,CRASH,kind=%s\n",
+            rspq_crash_pending ? "rsp" : "abort");
+    } else {
+        debugf("T64BENCH,CRASH,kind=recursive_abort,depth=%" PRIu32 "\n",
+            crash_depth);
+    }
+    fflush(stderr);
+    crash_poll_sc64_bounded(CRASH_POLL_WINDOW_MS);
+}
+
+/* Interpose newlib abort so libdragon's __rsp_crash can finish its own dump,
+ * then enter the bounded recovery window instead of the default dead spin. */
+void abort(void) __attribute__((noreturn));
+void abort(void)
+{
+    t64_abort_recovery();
+}
+
 static void t64_reset_handler(void)
 {
     /*
@@ -391,7 +448,7 @@ static void t64_exception_handler(exception_t *ex)
             (ex && ex->info) ? ex->info : "unknown",
             (unsigned long)(ex && ex->regs ? ex->regs->epc : 0),
             (unsigned long)C0_BADVADDR());
-        debugf("T64BENCH,CRASH,type=%ld,code=%d,epc=0x%08lx,capsule_saved=%u\n",
+        debugf("T64BENCH,CRASH,kind=cpu,type=%ld,code=%d,epc=0x%08lx,capsule_saved=%u\n",
             (long)(ex ? ex->type : -1),
             (int)(ex ? ex->code : -1),
             (unsigned long)(ex && ex->regs ? ex->regs->epc : 0),
@@ -412,6 +469,13 @@ static void t64_exception_handler(exception_t *ex)
 void t64_crash_recovery_install(void)
 {
     sc64aux_init(NULL);
+    rspq_crash_pending = 0u;
+    __assert_func_ptr = t64_assert_failure;
+    if ((uintptr_t)&rsp_queue != 0u &&
+        rsp_queue.crash_handler != t64_rspq_crash_handler) {
+        rspq_crash_handler_original = rsp_queue.crash_handler;
+        rsp_queue.crash_handler = t64_rspq_crash_handler;
+    }
     register_exception_handler(t64_exception_handler);
     register_RESET_handler(t64_reset_handler);
     set_RESET_interrupt(1);

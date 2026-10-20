@@ -5,7 +5,7 @@
 Tensor64 relies on physical Nintendo 64 hardware (`NUS-CPU-04` with 8 MiB RDRAM Expansion Pak) and SummerCart64 (SC64) over USB/FTDI as the definitive ground truth for kernel execution, DMA bandwidth, and memory latency.
 
 Previously, autonomous benchmarking agents (Gemini, Sol, Qwen, etc.) risked wedging the console into an unrecoverable state requiring human physical reset button presses:
-1. **Unhandled CPU Exceptions:** Under libdragon's default exception inspector, an unhandled exception (FPU notimpl, TLB miss, assertion, break) renders a crash screen and spins indefinitely with interrupts disabled. Because the console stops servicing USB/AUX polling, host reset commands (`sc64 deploy --reboot`, `sc64_aux_control.py reboot`) were ignored.
+1. **Unhandled CPU Exceptions and fatal paths:** Under libdragon's default exception inspector, an unhandled CPU exception renders a crash screen and spins indefinitely with interrupts disabled. Before the recovery hooks below, RSPQ crashes, failed C assertions, and direct `abort()` calls could take a similar non-returning path without polling AUX.
 2. **Fragmented Host Locks:** Individual runner scripts implemented disparate flock logic against `/tmp/tensor64-sc64-supervisor.lock`, sometimes failing immediately instead of queueing, and failing to reboot or quiesce the console when aborted by timeout or exception.
 
 ---
@@ -29,9 +29,10 @@ The device sharing infrastructure enforces reliability at both the guest ROM lay
 |                      Nintendo 64 Guest Layer                      |
 |  benchmarks/n64/crash_recovery.c                                  |
 |  - t64_crash_recovery_install() at entry of main()                |
-|  - Exception handler saves capsule to SRAM & logs via debugf      |
-|  - Bounded 8s AUX polling window (crash_poll_sc64_bounded)        |
-|  - Auto-reboot (sc64aux_reboot) on timeout: N64 NEVER DEADLOCKS  |
+|  - CPU exception handler saves capsule and emits typed debugf log |
+|  - RSPQ hook preserves libdragon's dump, then abort() recovers     |
+|  - assert and abort hooks emit typed log and poll AUX              |
+|  - Bounded 8s AUX polling then sc64aux_reboot()                    |
 |  - PI bus quiesce on NMI RESET interrupt                          |
 +-------------------------------------------------------------------+
 ```
@@ -47,11 +48,16 @@ The device sharing infrastructure enforces reliability at both the guest ROM lay
       ...
   }
   ```
-- **Telemetry on Exception:** When an exception occurs, `t64_exception_handler()` captures register state, attempts to record a durable crash capsule to SRAM, and immediately flushes diagnostic output over the USB debug pipe (`debugf`):
+- **Typed crash telemetry:** `t64_exception_handler()` records CPU exceptions as `kind=cpu`. The installed libdragon RSPQ crash callback chains to libdragon's existing queue dump and marks the following `abort()` as `kind=rsp`; the assert callback reports the failed expression and source location as `kind=assert`; other `abort()` calls report `kind=abort`. These records use the USB debug pipe when initialized:
   ```
   CRASH: CPU Exception: type=2, code=9 (Breakpoint), epc=0x8000ea1c, badvaddr=...
-  T64BENCH,CRASH,type=2,code=9,epc=0x8000ea1c,capsule_saved=...
+  T64BENCH,CRASH,kind=cpu,type=2,code=9,epc=0x8000ea1c,capsule_saved=...
+  T64BENCH,CRASH,kind=rsp
+  T64BENCH,CRASH,kind=assert,file=main.c,line=42,func=main,expr=...
+  T64BENCH,CRASH,kind=abort
   ```
+- **Interrupt-disabled path:** `__rsp_crash()` disables interrupts before invoking the RSPQ crash callback. Recovery only uses `debugf`/`fflush` and direct CP0 Count/AUX MMIO polling before `sc64aux_reboot()`; it does not wait for an interrupt-driven service. The physical acceptance runner checks the typed USB record and then confirms that SC64 responds to `identify` after the guest AUX reboot.
+- **RSPQ scope:** Automatic `kind=rsp` tagging wraps libdragon's standard `rsp_queue` ucode through its documented `rsp_ucode_t.crash_handler` field. The current libdragon exports the `rsp_queue` object from `rspq.c`, but does not declare it in `rspq.h`; this is an internal-symbol dependency to recheck on a libdragon upgrade. Other low-level custom ucodes still reach the interposed `abort()` recovery, but are tagged `kind=abort` unless their crash handler is similarly wrapped. The benchmark ROMs in this repository use the standard install call; no additional call is needed for the RSPQ path.
 - **Bounded Polling Window & Auto-Reboot:**
   Instead of entering an infinite dead spin, the handler enters `crash_poll_sc64_bounded(8000)`:
   - Actively polls SummerCart64 AUX registers for incoming host reboot commands (`SC64_AUX_REBOOT` = `0xFF000002` or `T64_AUX_REBOOT_ALT` = `0x54365242`).
@@ -112,6 +118,7 @@ The following runner scripts are standardized on `sc64_session`:
 - `scripts/run_sol5_pipeline_v1_physical.py`: SOL5 single-session upload/capture runner.
 - `scripts/run_resident_rsp_block_v2_physical.py`: Resident RSP block v2 benchmark runner.
 - `scripts/run_engram_microbench_physical.py`: Engram streaming microbenchmark runner.
+- `scripts/test_crash_recovery_physical.py`: RSPQ crash and failed-assert recovery acceptance test (the legacy CPU-exception case remains selectable with `--case cpu`).
 
 ---
 
