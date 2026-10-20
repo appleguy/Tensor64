@@ -84,6 +84,16 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:36 10-20 (dropped at the 00:39 self-clear; relayed by z-agent Lead 06:4x) | "Did the file uploader cause context bloat or is that a fine way to provide some reports?" | this row | DONE: answered to the owner directly by the z-agent Lead ~05:0x (uploads arrive as paths, ~2 KB; cost only if the Lead reads the full report; helper reads avoid it) |
 | 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | OPEN: build -> review -> run once ~9:00 AM PDT under lock; owner resets ~9:15 if it freezes |
 
+## LIVE (restart #19, 07:40 PDT 2026-10-20) - newer than HANDOFF #19 below
+- /goal EBUS re-set (herdr-goal self, text unchanged). (A) EBUS still due ~9:00 AM PDT exactly as HANDOFF #19 (A).
+- (B) W6 LAUNCHED 07:42: Opus Max (pre-flight: option text re-read verbatim, weekly 14% / session 48%) + Argon High
+  (`gemini-4-argon-high`, agy -p plan mode, whole prompt.txt as one message: agy has no system-prompt/tool-off flag) via
+  `/Volumes/NVM/Tensor64-Private/working/w6_round/run_panelist.sh` in Moshi tabs wA:p1H / wA:p1J; raw -> w6_round/raw/<seat>.json +
+  .timing (refuses a second run). GLM Full + Flash: herdr prompt to glm-lead 07:4x (raw/glm_full.json, raw/glm_flash.json; one line
+  back each). Next: anonymize into w6_round_20261020/answers/<id>.md + mapping.json (private), record tokens/wall/arm per seat.
+- W7 build task 21d75d9 -> zd 20261020-074601-9cf1 (Sonnet medium, wA:p1K): ROM A ctrl/P1/P2/P3/P6, ROM B RING/P5/P4, build only.
+  Review the diff; console only after all W6 answers are in (and after EBUS).
+
 ## HANDOFF (07:38 PDT 2026-10-20, self-clear #19) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 07:2x): EBUS A-P1 9th-bit answer. Re-set it at restart (review: keep).
  (A) EBUS A-P1: ROM REBUILT against f9f8d2a sc64aux: build_v2 ROM fe15e31c3f7baa1a8ea22f698151553ae5f7bfa7db29d4b6743d0c1569324020,
@@ -542,3 +552,6 @@ Facts for picks (kept):
   in serial). W6 frozen e263923 (prompt sha b504dcaa, Lead prior bed8e6bd). Context ~201k -> handoff #19, self-clear.
 
 - 07:39 /goal (EBUS) registered in this pane after the turn; pending relaunch pid 32317 (its prompt says "no /goal": stale, computed before the set) -> herdr-goal pause self so the relaunch can run. FRESH SESSION: re-set the goal from goals/t64-codesign.txt (text unchanged), then HANDOFF #19 (A) at ~9:00 AM, then (B).
+- 07:40 PDT restart #19. Goal review: KEPT (EBUS 9th-bit answer; proof transcript-visible; the ~9:15 reset window is the only time
+  constraint), re-set via herdr-goal self (bg). Guard OK. W6 launched 07:42 (Opus Max + Argon High; GLM seats to glm-lead);
+  W7 task 21d75d9 -> zd 9cf1. See LIVE block.
