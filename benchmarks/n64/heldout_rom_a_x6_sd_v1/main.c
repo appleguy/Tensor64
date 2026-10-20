@@ -299,7 +299,10 @@ int main(void) {
     kv_overlay = rspq_overlay_register(&rsp_attention_kv);
     t64_hwtelemetry_logf("T64BENCH,E2E_SETUP,d=512,q_heads=8,kv_heads=2,head_dim=64,ffn=%u,ctx=128,physical_layers=3,loops=%u,steps=%u,vocab=8192,kv_share_loops=1,kv_bits=8,scale_q=15,linear_output_q=6,act_qmax=8191,query_qmax=8191,prob_qmax=32767,backend=rsp_kv_cpu_softmax,weights_bytes=%u,weights_crc32=%08x,prompts_crc32=%08x,n_prompts=%u,gen_tokens=%u,load_ticks=%u\n",
         (unsigned)E_F, (unsigned)E_LOOPS, (unsigned)E_STEPS, (unsigned)blob_n, (unsigned)wcrc, (unsigned)pcrc, n_prompts, gen, (unsigned)t_load);
-    if (model->is_v2) { t64_hwtelemetry_logf("ERROR,e2e,expected_v1_pack\n"); goto failed; }
+    if (blob_n < 8u || memcmp(blob, "T64E2E01", 8u) != 0) {
+        t64_hwtelemetry_logf("ERROR,e2e,expected_v1_pack\n");
+        goto failed;
+    }
 
 #if E_F_CFG == 1024
     if (!sd_read_only_init()) goto failed;

@@ -237,7 +237,7 @@ def main() -> None:
                                n64_inst=args.n64_inst, runtime=runtime,
                                patched_builder=patched_builder, repo_head=head))
     result = {"schema": "tensor64-heldout-rom-a-x6-sd-build-v1", "build_root": str(out),
-              "source_commit": "8e73370", "build_commit": head, "cases": built,
+              "source_commit": built[0]["source_commit"], "build_commit": head, "cases": built,
               "physical_upload_performed": False, "physical_measurement_taken": False}
     (out / "family_manifest.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     print(json.dumps({"build_root": str(out), "roms": [
