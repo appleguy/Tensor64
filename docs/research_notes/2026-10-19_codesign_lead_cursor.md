@@ -101,6 +101,18 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 15:2x 10-20 (via Neural Dream peer) | owner: "visualizer still visible after finished tests" | park task 786d326 + VI finding | IN PROGRESS: zd b85b (park ROM, VI off) -> my review + 3-session acceptance; t64-lead told the owner the root cause 15:2x |
 | 15:3x 10-20 | "Where is the copy block for SOL7 after its current turn" | manual_sol_20261020/sol7_next_turn_paste_v1.md (be0b569; the 15:3x block was chat-only and lost at the clear, rebuilt) | ANSWERED in chat 15:3x |
 
+## HANDOFF #30 (15:5x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, set 15:3x): park teardown accepted on the console + VI-mode decoder A/B measured.
+DONE: park diff 7069211 reviewed OK (already pushed by the worker; t64-lead told 15:5x); VI build 704fbd5 reviewed (cmp: only
+ROM offset 0x2b05c differs; one ELF 24d82e61); predictions V1-V10 FROZEN 2c6185e in 2026-10-20_vi_mode_ab_results_v1.md.
+RUNNING (detached nohup pid 85810, survives a clear): scratchpad vi_ab_batch.sh -> log
+Tensor64-Private/working/vi_mode_ab_v1/batch.log (SESSION_END lines carry rc, parked count, T64VI lines; BATCH_DONE or STOP);
+runs run_r{1,2}_mode_{1,2,3,0}/ + .stdout; ends with sc64_console_reset park check (console_reset_park.stdout).
+NEXT: (1) wait on batch.log (one bg until-grep); STOP -> root-cause from the .stdout. (2) Analyze: total + per-stage ms/token per
+mode from strict.json (like scripts/analyze_sol6_decoder_ab.py), score V1-V10, fill results s2, ledger row, commit. (3) Tell
+owner (park: screen dark after sessions; VI cost; mode-0 inheritance finding) + t64-lead (park accepted). Then goal met.
+Also OPEN: SOL7 paste block be0b569 given to owner 15:4x; Sol writing sol7a_full_physical.py (console granted, shares lock).
+
 ## HANDOFF #29 (15:3x PDT 2026-10-20, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal SOL6 vs SOL5: MET (results 2daa8a7/80ebcb3, ledger f9830e2, owner told 15:1x incl. Sol usefulness). Do NOT re-set it; no new
 /goal yet (set one only for a new bounded result). Console: FREE; GRANTED to the owner's Sol SOL7 thread (owner 15:3x, keep
