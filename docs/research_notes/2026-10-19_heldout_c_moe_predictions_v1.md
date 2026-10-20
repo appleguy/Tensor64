@@ -37,3 +37,12 @@ wrong; that outcome is equally informative and will be recorded as such.
 Also scored (not pass/fail): per-token PI wait ticks, router ticks, PI bytes and fetch counts vs the 3-slot always-fetch accounting
 (1,253,376 B per prefetching token), reuse-saved counts (X3 8 experts vs X4 32), shared vs expert stage ticks per FFN pass,
 RDRAM high-water vs the 7,597,480 B limit, ctrl vs ROM A ctrl.
+
+## Addendum 2026-10-19 21:0x PDT (before any console run): predictions carry over unchanged to ROM v2.1 r1p2
+The v2 protocol (3 reps x 5 prompts x 4 cases x 128 steps, ~3,000 s) cannot fit the runner's 1200 s session cap. ROM v2.1
+`66d88da9989e6ac22203eb2c7a2a2363903314cb86e40ea0f07c99df8e3453bf` (build `.../heldout_c_moe_v1/build_v21_r1p2`, source 456b244,
+Sonnet medium; reviewed by me): build-time `T64_MOE_REPS=1`, `T64_MOE_PROMPTS=2`, USB-only `MOEP` debugf lines at case start/end
+and prefill steps 32/64/96 (outside `start..end`, no expert DMA pending). Timed path, assets and oracle rows unchanged (24/24 rows
+equal v2's prompts 0-1; a default build reproduces v2's 60/60). Protocol: 3 sessions x (1 rep x 2 prompts x 4 cases), console reset
+after each. Scored quantity: per case, the median over the 3 sessions of the session's mean `ms_per_token` over its 6 decoded
+tokens. The SIM numbers and my priors above are the frozen predictions; no edits.
