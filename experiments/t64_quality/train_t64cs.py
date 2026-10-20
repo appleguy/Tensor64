@@ -456,6 +456,12 @@ def main() -> None:
     ap.add_argument("--compile", choices=["off", "block", "model"], default="off",
                     help="Opt-in torch.compile of the looped core block or the whole model (default off)")
     ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
+    ap.add_argument("--compile-fullgraph", action="store_true",
+                    help="Require torch.compile to capture the full selected graph")
+    ap.add_argument("--compile-dynamic", choices=["auto", "off"], default="auto",
+                    help="Compile with current dynamic-shape behavior (auto) or force dynamic=False")
+    ap.add_argument("--step-timing", action="store_true",
+                    help="Add float-resolution elapsed_s to progress records for steady throughput measurement")
     ap.add_argument("--defer-stats", action="store_true",
                     help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
     ap.add_argument("--device-telemetry", action="store_true",
@@ -684,7 +690,14 @@ def main() -> None:
     if args.compile == "block":
         model.enable_compile_block()
     elif args.compile == "model":
-        fwd_model = torch.compile(model, mode=args.compile_mode) if args.compile_mode else torch.compile(model)
+        compile_options = {}
+        if args.compile_fullgraph:
+            compile_options["fullgraph"] = True
+        if args.compile_dynamic == "off":
+            compile_options["dynamic"] = False
+        if args.compile_mode:
+            compile_options["mode"] = args.compile_mode
+        fwd_model = torch.compile(model, **compile_options)
     if args.jit_eltwise:
         from experiments.t64_quality import eltwise_jit
         eltwise_jit.enable(args.jit_eltwise)
@@ -919,6 +932,8 @@ def main() -> None:
                 if removed:
                     rec["pruned"] = removed
         if is_main and rec is not None:
+            if args.step_timing:
+                rec["elapsed_s"] = time.time() - t0
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)
             log_f.write(line + "\n")
