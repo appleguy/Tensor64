@@ -96,6 +96,29 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:1x 10-20 | "I think you can also read our agentic skills if we tell them where they are." | followup_v2 "Read first" lists skill paths | DONE |
 | 13:2x 10-20 | "OK, that's running. Ideally you'd be able to discover its outputs automatically, without checking too frequently (just when you're doing something else, it's fine to be slow in picking it up)" (= Sol follow-up v2 running) | HANDOFF #24 rule: at every restart and after each own commit run `git log --oneline -5 origin/main -- benchmarks/n64/sol7_gemv docs/research_notes/manual_sol_20261020` (after `git fetch -q`); no monitor | STANDING |
 | 14:1x 10-20 | "The manual Sol thread is working really hard, it might be a pretty good resource. Looking forward to your assessment of how useful it is. I think it has multiple turns left in the process." | this row + /goal (owner told usefulness) | OPEN: assessment goes with the SOL6 result (A/B + shape bench) and covers SOL7 so far (2f9bac5 SOL7 135.0 [112,157] etc., 50035f3 SOL7-B; predictions frozen before console = good discipline); acknowledged in chat 14:1x |
+| 14:2x 10-20 (relayed verbatim by t64-lead) | "The SC64 physical hardware is busy running 'Tensor64 SOL5 Benchmark', seemingly multiple times. Is anyone using the hardware and can it be freed up? Can we make sure the title is updated correctly and the benchmarks are not repetitive? Where do we stand on RDRAM testing? I am at the machine and can perform any resets so risky tests are fine. Also, other agents would like to get some testing runs in, for the music and visualizer work." | HANDOFF #26; commit 0819c53; reply to t64-lead 14:27 | FREED 14:27 (A/B ended at its pre-stated 20th session; shape chain cancelled); LABELS DONE 0819c53; RDRAM status + ONE <=45 min slot plan sent (after music/visualizer; >=60 s lock gaps between my sessions). OPEN: build VI-off decode A/B + RDRAM timing-tuning probe, run slot |
+
+## HANDOFF #26 (14:3x PDT 2026-10-20, context ~262k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt): SOL6 vs SOL5. Receipt review DONE (13:4x log). A/B batch 2 DONE 14:26:55: 20/20 strict
+PASS (Tensor64-Private/working/sol6_gemv_eval/ab_runs/ab2_{wide_gate,full_decoder}_{1..5}_{sol5,sol6}/strict.json + batch.log).
+NEXT, in order:
+ (1) Analyze the decoder A/B (no console): body MMAC/s = 25,559,040 / stage gemv ms, head = 4,194,304 / head ms (both from
+     strict.json prompts[*].stage_ms_per_decode_token), ms/token; SOL6/SOL5 delta with per-session spread; body vs frozen
+     composite 122.6 [113.5,134.8] (head composite VOID). Wide gate: kn_gemv_ticks per case too.
+ (2) Shape bench: v4 ROMs predate the label fix -> rebuild v5 (scripts/build_sol6_shape_bench.py --overlay sol5|sol6
+     --output .../shape_bench/{sol5,sol6}_v5), review scripts/summarize_sol6_shape_bench.py (unreviewed), then run 5
+     alternating pairs with run_rdram_probe_physical.py (--done-prefix 'T64SHAPE,DONE', --session-limit 120), sleeping >=60 s
+     between sessions, ONLY in the bounded slot below. Score Sol's 4 ranges HIT/MISS; EDGE lines = Sol's cancellation claim.
+ (3) CONSOLE ETIQUETTE (owner 14:2x): console is shared; music (Neural Composer) + visualizer (Neural Dream) go first. My next
+     use = ONE bounded slot <=45 min: shape bench, VI-off decode A/B, RDRAM timing-tuning probe (risky OK, owner at machine
+     for resets). Build VI-off + tuning ROMs first via zd --auto bounded-code (plan: 2026-10-19_rdram_9th_bit_and_tuning_research_v1.md;
+     freeze predictions before running). Ask t64-lead / owner when the music/visualizer runs are done.
+ (4) Results note + ledger row + tell owner: SOL6 result + Sol usefulness (owner 14:1x: "Looking forward to your
+     assessment"): SOL6 found a real SOL5 contract bug (prefix-overflow saturation; guard comment false); SOL6 speed per
+     A/B + shape bench; SOL7 thread (2f9bac5 SOL7 135.0 [112,157], 50035f3 SOL7-B) froze predictions before console = good.
+     Our own misses: worker repacked only half the wide gate (d9d3ee6); Luna shape bench built RSP as CPU code (e4315bc).
+ (5) W5E DONE (t64-lead 14:2x) -> W4 grading unblocked (owner selector "After the MoE re-run"); not part of the /goal.
+ Shape chain was KILLED 14:27 (never ran). Quota brake to Fri 4 AM unchanged.
 
 ## HANDOFF #25 (13:4x PDT 2026-10-20, context ~210k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 13:4x): SOL6 judged vs SOL5 on the console. DONE so far: receipt 102cab2 reviewed
