@@ -106,7 +106,8 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:2x 10-20 (selector) | VI resume -> "When Sol is idle (Recommended)" (desc: "A detached script runs them one at a time, only when nobody holds a reservation and the lock has been untouched for 20 min. Each session also steps aside for Sol's reservation, so Sol never loses a turn. Finishes the A/B today.") | scratchpad vi_ab_idle_v2.sh (pid 16292, nohup, started 16:27:16) | RUNNING: r2 modes 2,3,0 + reset-park check, each gated on no reservation + lock idle >= 20 min |
 
 ## HANDOFF #33 (16:2x PDT 2026-10-20, self-clear at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal PAUSED by me 16:2x (waits on the owner's yield to Sol); do NOT re-set it at restart until the resume selector says go.
+/goal: at the restart goal review choose PAUSE (`herdr-goal pause self`): the rest waits on the idle-gated batch (owner selector
+'When Sol is idle'); re-set it with `herdr-goal self FILE` when BATCH_DONE lands, then analyze + results + ledger + tell owner.
 PARK: ACCEPTED on the console: 5/5 v2 sessions 'parked console on 019da4e5' (ftdi fix b269721), next uploads fine; t64-lead told
 16:2x (it owes the owner the corrected 'screen goes dark'); owner told 16:2x. Still to show: sc64_console_reset parks (one quick
 locked run when the console is free; `python3 scripts/sc64_console_reset.py`, grep 'parked console on 019da4e5').
