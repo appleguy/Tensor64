@@ -71,7 +71,15 @@ static e_backend backend={.ctx=NULL,.gemv=rsp_gemv,.key_dots=rsp_key,.value_dots
 static bool load_asset(const char *name,void **out,size_t *n){uint32_t addr=dfs_rom_addr(name);int z=dfs_rom_size(name);if(!addr||z<=0)return false;size_t cap=((size_t)z+63)&~(size_t)63;void *p=memalign(64,cap);if(!p)return false;size_t done=0;while(done<(size_t)z){uint32_t a=addr+(uint32_t)done;size_t chunk=65536-(a&0xffffu);if(chunk>(size_t)z-done)chunk=(size_t)z-done;dma_read((uint8_t*)p+done,a,chunk);done+=chunk;}data_cache_hit_invalidate(p,cap);*out=p;*n=(size_t)z;return true;}
 static uint32_t lcg(void){sd_rng=sd_rng*1664525u+1013904223u;return sd_rng;}
 static uint32_t random_lba(void){uint64_t domain=UINT64_C(1)<<32,accepted=domain-domain%SD_LBA_SPAN;uint32_t x;do{x=lcg();}while((uint64_t)x>=accepted);return SD_LBA_MIN+x%SD_LBA_SPAN;}
-static bool sd_geometry_check(void){if(cart_card_init()!=0)return false;uint8_t sector[512] __attribute__((aligned(16)));if(cart_card_rd_dram(sector,0,1u)!=0)return false;t64_sd_geometry_t g;if(!t64_sd_geometry_from_sector0(sector,SD_LBA_MIN,SD_GEOMETRY_LAST,&g))return false;t64_hwtelemetry_logf("T64BENCH,HELDOUT_SD_GEOMETRY,read_only=1,sector_bytes=512,lba_min=%u,lba_max=%u,layout=%u,partition_first=%u,partition_last=%u,declared_sectors=%u\n",(unsigned)SD_LBA_MIN,(unsigned)SD_LBA_MAX,(unsigned)g.layout,(unsigned)g.partition_first_lba,(unsigned)g.partition_last_lba,(unsigned)g.declared_sectors);return true;}
+static bool sd_geometry_check(void){
+    int cart_rc=cart_init();
+    if(cart_rc!=0||cart_type!=CART_SC){t64_hwtelemetry_logf("ERROR,sd_cart_init,code=%d,cart_type=%d\n",cart_rc,cart_type);return false;}
+    int sd_rc=cart_card_init();
+    if(sd_rc!=0){t64_hwtelemetry_logf("ERROR,sd_card_init,code=%d\n",sd_rc);return false;}
+    static uint8_t sector[512] __attribute__((aligned(16)));
+    if(cart_card_rd_dram(sector,0,1u)!=0){t64_hwtelemetry_logf("ERROR,sd_geometry,lba0_read=1\n");return false;}
+    t64_sd_geometry_t g;if(!t64_sd_geometry_from_sector0(sector,SD_LBA_MIN,SD_GEOMETRY_LAST,&g)){t64_hwtelemetry_logf("ERROR,sd_geometry,range_not_covered=1\n");return false;}
+    t64_hwtelemetry_logf("T64BENCH,HELDOUT_SD_GEOMETRY,read_only=1,sector_bytes=512,lba_min=%u,lba_max=%u,layout=%u,partition_first=%u,partition_last=%u,declared_sectors=%u\n",(unsigned)SD_LBA_MIN,(unsigned)SD_LBA_MAX,(unsigned)g.layout,(unsigned)g.partition_first_lba,(unsigned)g.partition_last_lba,(unsigned)g.declared_sectors);return true;}
 static bool sd_batch(uint32_t *checksum){uint32_t c=0;for(unsigned i=0;i<SD_READS;i++){if(cart_card_rd_dram(sd_buffer,random_lba(),1u)!=0)return false;c=t64_moe_crc32(c,sd_buffer,512);}*checksum=c;return true;}
 
 static void moe_issue(void *opaque,unsigned layer,unsigned expert,void *dst){(void)opaque;char name[24];snprintf(name,sizeof name,"l%u_e%02u.bin",layer,expert);uint32_t addr=dfs_rom_addr(name);if(!addr)return;uint32_t physical=addr&0x1fffffffu;data_cache_hit_writeback_invalidate(dst,BANK_BYTES);dma_read_async(dst,physical,BANK_BYTES);}
@@ -164,6 +172,7 @@ int main(void){
     dma_wait();PI_LAT=5;PI_PWD=5;PI_PGS=15;PI_RLS=1;if(PI_LAT!=5||PI_PWD!=5||PI_PGS!=15||PI_RLS!=1)goto failed;
     t64_hwtelemetry_logf("T64BENCH,PI_DOM1,lat=%u,pwd=%u,pgs=%u,rls=%u,status=%u\n",(unsigned)PI_LAT,(unsigned)PI_PWD,(unsigned)PI_PGS,(unsigned)PI_RLS,(unsigned)PI_STATUS);
     bool needs_sd=false,sd_geometry_ok=false;
+    if(!sd_geometry_check())goto failed;sd_geometry_ok=true; /* boot-time: SD case 3 is always built */
     for(unsigned rep=0;rep<T64_MOE_REPS;rep++)for(unsigned p=0;p<T64_MOE_PROMPTS;p++){
         uint8_t *cur=(uint8_t*)prompt_blob+16;for(unsigned x=0;x<p;x++){unsigned len=read_be32(cur);cur+=4+((len*2+3)&~3u);}unsigned len=read_be32(cur);if(len!=126)goto failed;uint16_t *ids=memalign(16,len*2);if(!ids)goto failed;for(unsigned i=0;i<len;i++)ids[i]=(uint16_t)(((unsigned)cur[4+2*i]<<8)|cur[5+2*i]);
         for(unsigned c=0;c<4;c++){
@@ -173,7 +182,7 @@ int main(void){
             backend.ffn_override=NULL;backend.after_layer=NULL;
             /* The callback context remains independent from the attention backend context. */
             if(moe_case){backend.extension_ctx=&moe;backend.ffn_override=t64_moe_ffn_override;backend.after_layer=t64_moe_after_layer;}
-            if(c==3&&!sd_geometry_ok){if(!sd_geometry_check())goto failed;sd_geometry_ok=true;}
+            if(c==3&&!sd_geometry_ok)goto failed;
             moe_progress(c,rep,p,"start",0);
             if(run_case(c,rep,p,prompt_count,ids,len,gen)!=0)goto failed;
             moe_progress(c,rep,p,"end",0);

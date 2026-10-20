@@ -131,6 +131,10 @@ static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
 }
 static void rsp_sync(void *ctx, const void *p, size_t n) { (void)ctx; data_cache_hit_writeback((void *)p, n); }
 
+/* Failure-path only: names the step that failed so a bad run is diagnosable from the USB log. */
+#define X5_STEP_FAIL(step, fmt, ...) \
+    t64_hwtelemetry_logf("ERROR,X5_STEP,step=%s," fmt "\n", step, ##__VA_ARGS__)
+
 static bool file_info(const char *name, uint32_t *addr, uint32_t *size) {
     int n = dfs_rom_size(name); uint32_t a = dfs_rom_addr(name);
     if (n <= 0 || !a) return false;
@@ -157,33 +161,56 @@ static bool load_core_directory(const char *name, core_image *image) {
     memset(image, 0, sizeof(*image));
     uint32_t rom_alias = dfs_rom_addr(name);
     int file_size = dfs_rom_size(name);
-    if (!rom_alias || file_size < (int)sizeof(hdr)) return false;
+    if (!rom_alias || file_size < (int)sizeof(hdr)) {
+        X5_STEP_FAIL("core_dir_lookup", "name=%s,rom_alias=%08x,file_size=%d", name, (unsigned)rom_alias, file_size);
+        return false;
+    }
     /* DragonFS returns a KSEG1 alias. Async PI DMA needs the physical ROM address. */
     image->rom_addr = rom_alias & 0x1fffffffu;
     image->file_bytes = (uint32_t)file_size;
     if (image->rom_addr < ROM_CART_BASE ||
         (uint64_t)image->rom_addr + image->file_bytes > ROM_CART_BASE + ROM_CART_SIZE ||
-        (uint64_t)image->rom_addr + image->file_bytes > 0x20000000u) return false;
+        (uint64_t)image->rom_addr + image->file_bytes > 0x20000000u) {
+        X5_STEP_FAIL("core_dir_range", "name=%s,rom_addr=%08x,file_bytes=%u", name, (unsigned)image->rom_addr, (unsigned)image->file_bytes);
+        return false;
+    }
     dma_read(hdr, image->rom_addr, sizeof(hdr));
-    if (memcmp(hdr, "T64X5G01", 8) || rd32be(hdr + 8) != LAYERS_PER_GROUP) return false;
+    if (memcmp(hdr, "T64X5G01", 8) || rd32be(hdr + 8) != LAYERS_PER_GROUP) {
+        X5_STEP_FAIL("core_dir_header", "name=%s,layers=%u", name, (unsigned)rd32be(hdr + 8));
+        return false;
+    }
     for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l) {
         image->layer_off[l] = rd32be(hdr + 16 + l * 8);
         image->layer_bytes[l] = rd32be(hdr + 20 + l * 8);
         if (!image->layer_bytes[l] || image->layer_off[l] + image->layer_bytes[l] > image->file_bytes ||
-            (image->layer_off[l] & 63u) || (image->layer_bytes[l] & 63u)) return false;
+            (image->layer_off[l] & 63u) || (image->layer_bytes[l] & 63u)) {
+            X5_STEP_FAIL("core_dir_layer", "name=%s,layer=%u,off=%u,bytes=%u,file_bytes=%u", name, l,
+                         (unsigned)image->layer_off[l], (unsigned)image->layer_bytes[l], (unsigned)image->file_bytes);
+            return false;
+        }
         image->layer_buf_off[l] = l ? image->layer_buf_off[l - 1] + image->layer_bytes[l - 1] : 0;
     }
     return true;
 }
 static bool read_resident_x5(e_model *m, const uint8_t *b, size_t n) {
-    if (n < 64 || memcmp(b, "T64X5R01", 8) || rd32be(b + 8) != 5) return false;
+    if (n < 64 || memcmp(b, "T64X5R01", 8) || rd32be(b + 8) != 5) {
+        X5_STEP_FAIL("resident_header", "n=%u,count=%u", (unsigned)n, n >= 12 ? (unsigned)rd32be(b + 8) : 0u);
+        return false;
+    }
     uint32_t off[5], sz[5];
     for (unsigned i = 0; i < 5; ++i) {
         off[i] = rd32be(b + 16 + i * 8); sz[i] = rd32be(b + 20 + i * 8);
-        if ((uint64_t)off[i] + sz[i] > n || (off[i] & 63u)) return false;
+        if ((uint64_t)off[i] + sz[i] > n || (off[i] & 63u)) {
+            X5_STEP_FAIL("resident_section", "i=%u,off=%u,size=%u,n=%u", i, (unsigned)off[i], (unsigned)sz[i], (unsigned)n);
+            return false;
+        }
     }
     if (sz[0] != E_VOCAB * E_D / 2 || sz[1] != E_VOCAB * E_D / 256 ||
-        sz[2] != E_D * 4 || sz[3] != E_CTX * 32 * 4 || sz[4] != E_CTX * 32 * 4) return false;
+        sz[2] != E_D * 4 || sz[3] != E_CTX * 32 * 4 || sz[4] != E_CTX * 32 * 4) {
+        X5_STEP_FAIL("resident_sizes", "s0=%u,s1=%u,s2=%u,s3=%u,s4=%u", (unsigned)sz[0], (unsigned)sz[1],
+                     (unsigned)sz[2], (unsigned)sz[3], (unsigned)sz[4]);
+        return false;
+    }
     m->n_layers = 6; m->n_groups = 2;
     m->loops_per_group[0] = 2; m->loops_per_group[1] = 2; m->is_streamed = true;
     m->emb.rows = E_VOCAB; m->emb.cols = E_D; m->emb.codes = b + off[0]; m->emb.scales = b + off[1];
@@ -220,7 +247,10 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer) {
     }
     size_t expected_end = stream.images[group].layer_bytes[local_layer];
     size_t record_end = (size_t)(q - p);
-    return record_end <= expected_end && (expected_end - record_end) < 64;
+    bool ok = record_end <= expected_end && (expected_end - record_end) < 64;
+    if (!ok) X5_STEP_FAIL("map_layer_size", "group=%u,layer=%u,record_end=%u,expected_end=%u", group, local_layer,
+                          (unsigned)record_end, (unsigned)expected_end);
+    return ok;
 }
 static bool start_layer_dma(unsigned layer) {
     core_image *im = &stream.images[stream.active_group];
@@ -235,22 +265,39 @@ static bool start_layer_dma(unsigned layer) {
 static bool stream_group(void *ctx, e_model *m, unsigned group) {
     stream_context *s = ctx;
     (void)m;
-    if (s != &stream || group >= X5_GROUPS || s->pending) return false;
+    if (s != &stream || group >= X5_GROUPS || s->pending) {
+        X5_STEP_FAIL("stream_group", "group=%u,ctx_ok=%u,pending=%u,pending_layer=%u,prepare_visits=%u,pass=%u",
+                     group, (unsigned)(s == &stream), (unsigned)s->pending, s->pending_layer, s->prepare_visits,
+                     s->model_pass_index);
+        return false;
+    }
     s->active_group = group;
     s->prepare_visits = 0;
     return start_layer_dma(0);
 }
 static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned layer) {
     stream_context *s = ctx;
-    if (group != stream.active_group || layer >= LAYERS_PER_GROUP) return false;
+    if (group != stream.active_group || layer >= LAYERS_PER_GROUP) {
+        X5_STEP_FAIL("prepare_group_layer", "group=%u,layer=%u,active_group=%u,prepare_visits=%u,pending=%u,pending_layer=%u,pass=%u",
+                     group, layer, stream.active_group, s->prepare_visits, (unsigned)s->pending, s->pending_layer, s->model_pass_index);
+        return false;
+    }
     unsigned pass = s->prepare_visits / LAYERS_PER_GROUP;
     unsigned expected_layer = s->prepare_visits % LAYERS_PER_GROUP;
-    if (layer != expected_layer || pass > 1) return false;
+    if (layer != expected_layer || pass > 1) {
+        X5_STEP_FAIL("prepare_order", "group=%u,layer=%u,expected_layer=%u,loop=%u,prepare_visits=%u,pending=%u,pending_layer=%u,pass=%u",
+                     group, layer, expected_layer, pass, s->prepare_visits, (unsigned)s->pending, s->pending_layer, s->model_pass_index);
+        return false;
+    }
     s->prepare_visits++;
     uint32_t transfer_ticks = 0, wait_ticks = 0;
     bool loaded = false;
     if (pass == 0) {
-        if (!s->pending || s->pending_layer != layer) return false;
+        if (!s->pending || s->pending_layer != layer) {
+            X5_STEP_FAIL("prepare_pending", "group=%u,layer=%u,pending=%u,pending_layer=%u,prepare_visits=%u,pass=%u",
+                         group, layer, (unsigned)s->pending, s->pending_layer, s->prepare_visits, s->model_pass_index);
+            return false;
+        }
         uint32_t wait_start = TICKS_READ(); dma_wait();
         uint32_t end = TICKS_READ();
         wait_ticks = end - wait_start;
@@ -260,10 +307,18 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
         s->pending = false;
         data_cache_hit_invalidate(core_buffer + s->images[group].layer_buf_off[layer],
                                   s->images[group].layer_bytes[layer]);
-        if (!map_stream_layer(m, group, layer)) return false;
+        if (!map_stream_layer(m, group, layer)) {
+            X5_STEP_FAIL("prepare_map", "group=%u,layer=%u,pass=%u", group, layer, s->model_pass_index);
+            return false;
+        }
         loaded = true;
-        if (layer + 1 < LAYERS_PER_GROUP && !start_layer_dma(layer + 1)) return false;
+        if (layer + 1 < LAYERS_PER_GROUP && !start_layer_dma(layer + 1)) {
+            X5_STEP_FAIL("prepare_next_dma", "group=%u,layer=%u,pass=%u", group, layer, s->model_pass_index);
+            return false;
+        }
     } else if (s->pending) {
+        X5_STEP_FAIL("prepare_reuse_pending", "group=%u,layer=%u,loop=%u,pending_layer=%u,prepare_visits=%u,pass=%u",
+                     group, layer, pass, s->pending_layer, s->prepare_visits, s->model_pass_index);
         return false;
     }
     if (s->trace_decode_boundaries) {
@@ -297,9 +352,15 @@ static bool sd_guard_and_geometry(void) {
         t64_hwtelemetry_logf("ERROR,X5_SD_CARD_INIT,rc=%d\n", card_rc);
         return false;
     }
-    if (cart_card_rd_dram(sd_buffer, 0u, 1u) != 0) return false;
+    if (cart_card_rd_dram(sd_buffer, 0u, 1u) != 0) {
+        X5_STEP_FAIL("sd_lba0_read", "lba=0");
+        return false;
+    }
     t64_sd_geometry_t g;
-    if (!t64_sd_geometry_from_sector0(sd_buffer, SD_LBA_MIN, SD_LBA_MAX, &g)) return false;
+    if (!t64_sd_geometry_from_sector0(sd_buffer, SD_LBA_MIN, SD_LBA_MAX, &g)) {
+        X5_STEP_FAIL("sd_geometry", "lba_min=%u,lba_max=%u", (unsigned)SD_LBA_MIN, (unsigned)SD_LBA_MAX);
+        return false;
+    }
     t64_hwtelemetry_logf("T64BENCH,X5_SD_GEOMETRY,layout=%u,first_lba=%u,last_lba=%u,declared_sectors=%u,read_only=1\n",
         g.layout, g.partition_first_lba, g.partition_last_lba, g.declared_sectors);
     return true;
@@ -335,56 +396,88 @@ static bool run_case(const char *name, unsigned rep, bool streamed, bool do_sd, 
     sd_reads = sd_ticks = sd_checksum = 0;
     stream.pending = false; stream.trace_decode_boundaries = false;
     if (!streamed) {
-        if (!load_asset("weights.bin", &blob, &blob_n) || !e_model_load(&model, blob, blob_n)) goto fail;
+        if (!load_asset("weights.bin", &blob, &blob_n) || !e_model_load(&model, blob, blob_n)) {
+            X5_STEP_FAIL("load_weights", "case=%s,rep=%u,blob_n=%u", name, rep, (unsigned)blob_n);
+            goto fail;
+        }
     } else {
-        if (!load_asset("x5_resident.bin", &resident, &resident_n) || !read_resident_x5(&model, resident, resident_n) ||
-            !load_core_directory("x5_core_a.bin", &stream.images[0]) ||
+        if (!load_asset("x5_resident.bin", &resident, &resident_n)) {
+            X5_STEP_FAIL("load_resident", "case=%s,rep=%u", name, rep);
+            goto fail;
+        }
+        if (!read_resident_x5(&model, resident, resident_n)) goto fail;
+        if (!load_core_directory("x5_core_a.bin", &stream.images[0]) ||
             !load_core_directory("x5_core_b.bin", &stream.images[1])) goto fail;
         unsigned max_bytes = stream.images[0].file_bytes > stream.images[1].file_bytes ?
             stream.images[0].file_bytes : stream.images[1].file_bytes;
         core_buffer = memalign(64, align64(max_bytes));
-        if (!core_buffer) goto fail;
+        if (!core_buffer) {
+            X5_STEP_FAIL("core_buffer_alloc", "case=%s,rep=%u,bytes=%u", name, rep, max_bytes);
+            goto fail;
+        }
         stream.buffer = core_buffer;
     }
     sample_heap();
-    if (model.n_groups != (streamed ? 2u : 1u) || model.loops_per_group[0] != (streamed ? 2u : 4u)) goto fail;
+    if (model.n_groups != (streamed ? 2u : 1u) || model.loops_per_group[0] != (streamed ? 2u : 4u)) {
+        X5_STEP_FAIL("model_shape", "case=%s,rep=%u,n_groups=%u,loops0=%u", name, rep, (unsigned)model.n_groups,
+                     (unsigned)model.loops_per_group[0]);
+        goto fail;
+    }
     e_state_reset(&state); state.clock = clock_read;
     data_cache_hit_writeback(state.kc, sizeof(state.kc)); data_cache_hit_writeback(state.vc, sizeof(state.vc));
     unsigned traffic_steps = 0;
     for (unsigned i = 0; i + 1 < prompt_len; ++i) {
-        if (do_sd && !sd_reads_at_token_start(i)) goto fail;
+        if (do_sd && !sd_reads_at_token_start(i)) {
+            X5_STEP_FAIL("prefill_sd", "case=%s,rep=%u,i=%u", name, rep, i);
+            goto fail;
+        }
         stream.model_pass_index = traffic_steps;
-        if (e_step(&model, &state, &rsp_backend, ((unsigned)prompt_ids[2*i] << 8) | prompt_ids[2*i+1], false) < 0) goto fail;
+        int prefill_rc = e_step(&model, &state, &rsp_backend, ((unsigned)prompt_ids[2*i] << 8) | prompt_ids[2*i+1], false);
+        if (prefill_rc < 0) {
+            X5_STEP_FAIL("prefill_e_step", "case=%s,rep=%u,i=%u,rc=%d,pass=%u,active_group=%u,prepare_visits=%u,pending=%u,pending_layer=%u",
+                         name, rep, i, prefill_rc, traffic_steps, stream.active_group, stream.prepare_visits,
+                         (unsigned)stream.pending, stream.pending_layer);
+            goto fail;
+        }
         traffic_steps++;
         if ((i + 1) % 16 == 0) x5_progress(name, rep, i + 1);
-        sample_heap(); sc64aux_poll(); if (sc64aux_halted()) goto fail;
+        sample_heap(); sc64aux_poll();
+        if (sc64aux_halted()) { X5_STEP_FAIL("prefill_aux_halted", "case=%s,rep=%u,i=%u", name, rep, i); goto fail; }
     }
     unsigned token = ((unsigned)prompt_ids[2*(prompt_len-1)] << 8) | prompt_ids[2*(prompt_len-1)+1];
     memset(state.ticks, 0, sizeof(state.ticks));
     for (unsigned j = 0; j < gen; ++j) {
         uint32_t t0 = TICKS_READ();
-        if (do_sd && !sd_reads_at_token_start(prompt_len - 1 + j)) goto fail;
+        if (do_sd && !sd_reads_at_token_start(prompt_len - 1 + j)) {
+            X5_STEP_FAIL("decode_sd", "case=%s,rep=%u,j=%u", name, rep, j);
+            goto fail;
+        }
         uint32_t compute_start = TICKS_READ();
         stream.model_pass_index = traffic_steps; stream.trace_decode_boundaries = streamed;
         int id = e_step(&model, &state, &rsp_backend, token, true);
         uint32_t compute_end = TICKS_READ(); stream.trace_decode_boundaries = false;
         uint32_t t1 = TICKS_READ();
-        if (id < 0 || (unsigned)id != expected_ids[j] || e_crc32_be_floats(state.logits, E_VOCAB) != expected_crc[j]) goto fail;
         uint32_t crc = e_crc32_be_floats(state.logits, E_VOCAB), dt = t1 - t0;
+        if (id < 0 || (unsigned)id != expected_ids[j] || crc != expected_crc[j]) {
+            X5_STEP_FAIL("decode_mismatch", "case=%s,rep=%u,j=%u,id=%d,expected_id=%u,crc=%08x,expected_crc=%08x,pass=%u",
+                         name, rep, j, id, expected_ids[j], (unsigned)crc, (unsigned)expected_crc[j], traffic_steps);
+            goto fail;
+        }
         uint32_t compute_ticks = compute_end - compute_start;
         traffic_steps++;
         t64_hwtelemetry_logf("T64BENCH,E2E_TOK,case=%s,rep=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u,compute_ticks=%u,ctx=%u\n",
             name, rep, j, id, crc, t0, t1, dt, compute_ticks, state.pos);
         log_stages(name, rep, 1, state.ticks, compute_ticks);
         x5_progress(name, rep, traffic_steps);
-        token = (unsigned)id; sample_heap(); sc64aux_poll(); if (sc64aux_halted()) goto fail;
+        token = (unsigned)id; sample_heap(); sc64aux_poll();
+        if (sc64aux_halted()) { X5_STEP_FAIL("decode_aux_halted", "case=%s,rep=%u,j=%u", name, rep, j); goto fail; }
     }
     if (stream.pending) { dma_wait(); stream.pending = false; }
     t64_hwtelemetry_logf("T64BENCH,X5_CASE_IO,case=%s,rep=%u,traffic_steps=%u,pi_bytes=%llu,pi_window_ticks=%llu,pi_wait_ticks=%llu,sd_reads=%llu,sd_ticks=%llu,sd_checksum=%08x,rdram_highwater_bytes=%u,ticks_per_sec=%u\n",
         name, rep, traffic_steps, (unsigned long long)stream.pi_bytes, (unsigned long long)stream.pi_window_ticks,
         (unsigned long long)stream.pi_wait_ticks, (unsigned long long)sd_reads, (unsigned long long)sd_ticks,
         (unsigned)sd_checksum, rdram_peak, (unsigned)TICKS_PER_SECOND);
-    if (!guards_ok()) goto fail;
+    if (!guards_ok()) { X5_STEP_FAIL("case_guards", "case=%s,rep=%u", name, rep); goto fail; }
     if (blob) { free(blob); blob = NULL; }
     if (resident) { free(resident); resident = NULL; }
     if (core_buffer) { free(core_buffer); core_buffer = NULL; stream.buffer = NULL; }

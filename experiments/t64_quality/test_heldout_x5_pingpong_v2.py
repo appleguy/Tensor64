@@ -221,6 +221,18 @@ class HeldoutX5ProgressSourceTests(unittest.TestCase):
         builder = (ROOT / "scripts/build_heldout_x5_pingpong_v2.py").read_text()
         self.assertIn("#define T64_X5_REPS {a.reps}", builder)
 
+class HeldoutX5NamedFailureSourceTests(unittest.TestCase):
+    def test_failure_paths_are_named_and_telemetry_mirrors_error_lines(self):
+        main = (ROOT / "benchmarks/n64/heldout_x5_pingpong_v2/main.c").read_text()
+        for step in ("stream_group", "prepare_order", "prepare_pending", "prepare_reuse_pending",
+                     "prefill_e_step", "core_dir_header", "resident_header", "map_layer_size"):
+            self.assertIn(f'X5_STEP_FAIL("{step}"', main)
+        self.assertIn("ERROR,X5_STEP,step=%s,", main)
+        telemetry = (ROOT / "benchmarks/n64/hardware_telemetry.c").read_text()
+        self.assertIn('strncmp(line, "ERROR,", 6)', telemetry)
+        self.assertIn('strncmp(line, "STATUS,", 7)', telemetry)
+        self.assertIn('debugf("%s", line)', telemetry)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -127,6 +127,17 @@ class HeldoutCMoeCountContractTests(unittest.TestCase):
         self.assertIn(f"#define T64_MOE_REPS {reps}", header)
         self.assertIn(f"#define T64_MOE_PROMPTS {prompts}", header)
 
+class HeldoutCMoeSdBootSourceTests(unittest.TestCase):
+    def test_sd_check_runs_at_boot_with_named_errors(self):
+        root = Path(__file__).resolve().parents[2]
+        main = (root / "benchmarks/n64/heldout_c_moe_v1/main.c").read_text()
+        for name in ("ERROR,sd_cart_init", "ERROR,sd_card_init", "ERROR,sd_geometry,lba0_read", "ERROR,sd_geometry,range_not_covered"):
+            self.assertIn(name, main)
+        self.assertIn("cart_init()", main)
+        self.assertLess(main.index("if(!sd_geometry_check())goto failed;"), main.index("for(unsigned rep=0;rep<T64_MOE_REPS"))
+        telemetry = (root / "benchmarks/n64/hardware_telemetry.c").read_text()
+        self.assertIn('strncmp(line, "ERROR,", 6)', telemetry)
+
 
 if __name__ == "__main__":
     unittest.main()

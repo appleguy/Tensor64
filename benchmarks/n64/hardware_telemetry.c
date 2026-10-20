@@ -350,6 +350,12 @@ void t64_hwtelemetry_logf(const char *fmt, ...)
     va_end(ap);
     if (n < 0)
         return;
+    {
+        /* Failure/completion lines also go to USB so host runners fail fast. */
+        const char *line = (const char *)hw_log + HW_HEADER_BYTES + hw_log_len;
+        if (!strncmp(line, "ERROR,", 6) || !strncmp(line, "STATUS,", 7))
+            debugf("%s", line);
+    }
     if ((uint32_t)n > prefix_cap) {
         hw_log_len += prefix_cap;
         hw_log_truncated = true;
