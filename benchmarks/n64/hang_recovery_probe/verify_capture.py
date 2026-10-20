@@ -32,23 +32,26 @@ def parse_events(lines):
     return out
 
 
-def classify(events, echo_ok):
+LATE_ECHO_S = 1.0
+
+
+def classify(events, echo_ok, echo_latency_s=None):
     """events: parsed events seen AFTER the host sent REBOOT (post-send log).
 
-    recovered      echo ok, REBOOTED seen, no EXPIRED
-    recovered_late echo ok (or REBOOTED seen), REBOOTED seen, but EXPIRED
-                   preceded it (hang bound ran out / interrupts re-enabled)
-    not_recovered  no echo; any REBOOTED came from the guest's own bounded
-                   self-reboot or never came
+    REBOOTED is printed only on the boot after a reboot that the guest did not
+    request itself (marker still ARMED); the bounded self-reboot path sets the
+    marker to EXPIRED first, so that boot prints IDLE,after=expired instead.
+    recovered      REBOOTED seen, no EXPIRED, echo (if timed) within LATE_ECHO_S
+    recovered_late REBOOTED seen, but EXPIRED preceded it or the echo was late
+                   (interrupts disabled until the window ended)
+    not_recovered  no REBOOTED (self-reboot via the bound, or nothing)
     """
     names = [e[0] for e in events]
-    rebooted = "REBOOTED" in names
-    expired = "EXPIRED" in names
-    if echo_ok and rebooted:
-        return "recovered_late" if expired else "recovered"
-    if rebooted and not expired:
-        return "recovered"  # reboot observed, ack missing (flagged in summary)
-    return "not_recovered"
+    if "REBOOTED" not in names:
+        return "not_recovered"
+    late = "EXPIRED" in names or (
+        echo_ok and echo_latency_s is not None and echo_latency_s > LATE_ECHO_S)
+    return "recovered_late" if late else "recovered"
 
 
 def verify_order(kind, events):

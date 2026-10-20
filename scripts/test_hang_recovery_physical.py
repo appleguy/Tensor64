@@ -121,14 +121,13 @@ def run_kind(session, live, port: str, kind: str, logf) -> dict:
     end = time.monotonic() + POST_TIMEOUT_S
     while time.monotonic() < end:
         post = [l for l in rd2.snapshot() if "T64HANG," in l["text"]]
-        if any("T64HANG,REBOOTED," in l["text"] for l in post):
-            rd2.wait_for("MARKER_CLEARED", 6.0)
+        if any("T64HANG,REBOOTED," in l["text"] or "T64HANG,IDLE," in l["text"] for l in post):
             break
         time.sleep(0.1)
     post_all = rd2.snapshot()
     rd2.stop()
     for l in post_all:
-        if any(f"T64HANG,{e}," in l["text"] for e in ("REBOOTED", "ARMED", "EXPIRED")):
+        if any(f"T64HANG,{e}," in l["text"] for e in ("REBOOTED", "IDLE", "ARMED", "EXPIRED")):
             nxt = l
             break
     t["t_next_line"] = nxt["t"] if nxt else None
@@ -146,7 +145,9 @@ def run_kind(session, live, port: str, kind: str, logf) -> dict:
     rec["identify_wait_s"] = time.monotonic() - t0
 
     events = vc.parse_events(l["text"] for l in post_all)
-    rec["outcome"] = vc.classify(events, ok)
+    echo_latency = (t["t_echo"] - t["t_send"]) if t.get("t_echo") else None
+    rec["echo_latency_s"] = echo_latency
+    rec["outcome"] = vc.classify(events, ok, echo_latency)
     if not ok and rec["outcome"] == "recovered":
         rec["note"] = "REBOOTED observed but no AUX ack returned"
     if not ok and any(e[0] == "REBOOTED" for e in events):

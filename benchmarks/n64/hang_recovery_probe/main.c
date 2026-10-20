@@ -4,12 +4,14 @@
  * CP0 Count deadline so a failed recovery still ends on its own (via abort(),
  * which enters crash_recovery.c's bounded AUX poll + self-reboot).
  *
- * Second boot: sc64aux_reboot() jumps to IPL3 with reset_type=NMI; RDRAM is
- * not cleared by a warm IPL3 boot. A two-word marker (magic^kind, complement)
- * at physical 0x00300000 plus sys_reset_type()==RESET_WARM identifies a boot
- * that follows our own hang. The marker is cleared 2 s after REBOOTED so a
- * later fresh upload of the same ROM (RDRAM may be retained across SC64
- * upload --reboot) cannot be mistaken for a second boot.
+ * Second boot: sc64aux_reboot() jumps to IPL3 with reset_type=NMI. libdragon's
+ * IPL3 zeroes RDRAM from 0x400 up on warm boots too (boot/ipl3.c:332), so the
+ * marker lives at physical 0x330 (inside the osAppNMIBuffer 0x31C-0x35B, which
+ * IPL3 preserves; outside the 0x300-0x31F lines IPL3 writes back). Marker
+ * states: ARMED (set before the hang) -> next warm boot prints REBOOTED and
+ * sets DONE; EXPIRED (set before the bounded self-reboot) or DONE -> next warm
+ * boot prints IDLE and clears the marker. Every non-hang boot idles with
+ * interrupts enabled, so a teardown reboot never re-enters a hang.
  */
 #include <libdragon.h>
 #include <inttypes.h>
@@ -28,10 +30,11 @@
 #define HANG_BOUND_MS 12000u
 #define HANG_IRQ_OFF_MS 8000u
 #define START_DELAY_MS 3000u
-#define MARKER_CLEAR_MS 2000u
-
-#define MARKER_PHYS 0x00300000u
+#define MARKER_PHYS 0x00000330u
 #define MARKER_MAGIC 0x48414E47u /* "HANG" */
+#define MARKER_ARMED 1u
+#define MARKER_DONE 2u
+#define MARKER_EXPIRED 3u
 
 #define HANG_PI_DRAM (*(volatile uint32_t *)0xA4600000u)
 #define HANG_PI_CART (*(volatile uint32_t *)0xA4600004u)
@@ -42,8 +45,6 @@
 
 DEFINE_RSP_UCODE(rsp_hang_spin);
 DEFINE_RSP_UCODE(rsp_hang_dma);
-
-extern char end[];
 
 static const char *const kind_names[] = {
     "spin_irq", "rsp_spin", "rsp_dma_spin", "pi_dma_loop", "spin_irq_off",
@@ -60,17 +61,21 @@ static uint32_t marker_word(void)
     return MARKER_MAGIC ^ (uint32_t)HANG_KIND_ID;
 }
 
-static bool marker_valid(void)
+/* 0 = no marker for this kind; else MARKER_ARMED/DONE/EXPIRED. */
+static uint32_t marker_state(void)
 {
     volatile uint32_t *m = marker();
-    return m[0] == marker_word() && m[1] == ~marker_word();
+    if (m[0] != marker_word())
+        return 0;
+    uint32_t st = m[1] ^ ~marker_word();
+    return (st >= MARKER_ARMED && st <= MARKER_EXPIRED) ? st : 0;
 }
 
-static void marker_set(void)
+static void marker_set(uint32_t state)
 {
     volatile uint32_t *m = marker();
     m[0] = marker_word();
-    m[1] = ~marker_word();
+    m[1] = ~marker_word() ^ state;
 }
 
 static void marker_clear(void)
@@ -101,21 +106,11 @@ static void line(const char *fmt, ...)
     fflush(stderr);
 }
 
-static void second_boot(bool warm)
+static void idle_forever(void) __attribute__((noreturn));
+static void idle_forever(void)
 {
-    line("T64HANG,REBOOTED,kind=%s,build=%s,warm=%d,marker=1\n", KIND,
-        HANG_BUILD, warm ? 1 : 0);
-    uint32_t start = TICKS_READ();
-    bool cleared = false;
-    for (;;) {
-        sc64aux_poll();
-        if (!cleared && (uint32_t)(TICKS_READ() - start) >=
-                ms_to_ticks(MARKER_CLEAR_MS)) {
-            marker_clear();
-            cleared = true;
-            line("T64HANG,MARKER_CLEARED,kind=%s\n", KIND);
-        }
-    }
+    for (;;)
+        sc64aux_poll(); /* interrupts enabled: the CART IRQ also serves AUX */
 }
 
 static void expired(uint32_t start)
@@ -130,21 +125,27 @@ int main(void)
     debug_init_usblog();
 
     bool warm = sys_reset_type() == RESET_WARM;
-    bool is_second = warm && marker_valid();
-    bool stale = !warm && marker_valid();
-    if ((uintptr_t)end >= (0x80000000u | MARKER_PHYS)) {
-        line("T64HANG,ERROR,kind=%s,reason=marker_overlaps_image\n", KIND);
-        abort();
-    }
+    uint32_t prev = marker_state();
+    if (!warm || prev == MARKER_DONE || prev == MARKER_EXPIRED)
+        marker_clear();
+    else if (prev == MARKER_ARMED)
+        marker_set(MARKER_DONE);
 
     wait_ms(START_DELAY_MS); /* USB reader attach race (B-P1 f2068e7) */
 
-    if (is_second)
-        second_boot(warm);
+    if (warm && prev == MARKER_ARMED) {
+        line("T64HANG,REBOOTED,kind=%s,build=%s,warm=1\n", KIND, HANG_BUILD);
+        idle_forever();
+    }
+    if (warm && prev != 0) {
+        line("T64HANG,IDLE,kind=%s,after=%s\n", KIND,
+            prev == MARKER_DONE ? "rebooted" : "expired");
+        idle_forever();
+    }
 
     line("T64HANG,ARMED,kind=%s,build=%s,warm=%d,stale_marker=%d\n", KIND,
-        HANG_BUILD, warm ? 1 : 0, stale ? 1 : 0);
-    marker_set();
+        HANG_BUILD, warm ? 1 : 0, (!warm && prev != 0) ? 1 : 0);
+    marker_set(MARKER_ARMED);
     line("T64HANG,ENTER,kind=%s,count=%" PRIu32 "\n", KIND,
         (uint32_t)TICKS_READ());
 
@@ -186,6 +187,7 @@ int main(void)
     /* If we get here the host never sent REBOOT (or it was not delivered). */
     start = TICKS_READ();
     while ((uint32_t)(TICKS_READ() - start) < ms_to_ticks(1000u)) { }
+    marker_set(MARKER_EXPIRED);
     abort();
 #else
 #error unsupported HANG_KIND_ID
@@ -193,6 +195,7 @@ int main(void)
 
 #if HANG_KIND_ID != 4
     expired(start);
+    marker_set(MARKER_EXPIRED);
     abort(); /* crash_recovery.c: bounded AUX poll, then self-reboot */
 #endif
     return 0;

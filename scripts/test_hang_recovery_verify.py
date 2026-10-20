@@ -46,6 +46,15 @@ class T(unittest.TestCase):
         self.assertEqual(vc.classify(self.ev([EXP, REB]), True), "recovered_late")
         self.assertEqual(vc.verify_summary(summ(rec("recovered_late", PRE + [EXP, REB]))), [])
 
+    def test_late_echo_without_expired_line(self):
+        # spin_irq_off: EXPIRED can be printed while the USB reader is detached during the send
+        self.assertEqual(vc.classify(self.ev([REB]), True, 6.2), "recovered_late")
+        self.assertEqual(vc.classify(self.ev([REB]), True, 0.05), "recovered")
+
+    def test_self_reboot_after_expiry_is_not_recovered(self):
+        idle = {"t": 1.0, "text": "T64HANG,IDLE,kind=spin_irq,after=expired"}
+        self.assertEqual(vc.classify(self.ev([EXP, idle]), False), "not_recovered")
+
     def test_not_recovered(self):
         self.assertEqual(vc.classify(self.ev([EXP]), False), "not_recovered")
         s = summ(rec("not_recovered", PRE + [EXP], echo_ok=False, ident=False))

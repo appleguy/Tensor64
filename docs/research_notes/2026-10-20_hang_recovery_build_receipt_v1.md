@@ -124,3 +124,15 @@ No other `disable_interrupts`/CP0 status-mask sites exist under `benchmarks/n64`
 - `python3 -I scripts/test_hang_recovery_verify.py`: 7 tests OK (pass, late, not_recovered, missing ENTER, order/labels, missing time field/schema, log cross-check).
 - `python3 scripts/test_hang_recovery_physical.py --dry-run`: all five ROMs present, no hardware touched.
 - All five ROMs link and build with no warnings; ROM text/hash recorded above. Not run: anything on hardware or Ares.
+
+## Lead review fixes (t64-codesign, 2026-10-20 07:0x PDT; before any console run)
+- **Defect:** libdragon IPL3 zeroes RDRAM from 0x400 up on warm boots too (`/Volumes/NVM/n64-research/n64-reference/frameworks/libdragon/source/trunk-e356bf3f56f7/boot/ipl3.c:309-332`, "On warm boots" branch then `rsp_bzero_async(0xA0000400, ...)`), so the 0x00300000 marker would not survive `sc64aux_reboot()`: every second boot would re-arm the hang (bounded reboot loop, no REBOOTED line).
+  Fix: marker at physical 0x330-0x337 (osAppNMIBuffer 0x31C-0x35B; IPL3 skips the first 0x400 bytes and only writes back the 0x300-0x31F lines, `ipl3.c:365-371`; no libdragon runtime use of 0x320-0x35B, iQue uses 0x35C+).
+- **Defect:** clearing the marker 2 s after REBOOTED meant any later AUX reboot (teardown or a stray one) re-entered the hang. Fix: marker
+  states ARMED -> (next warm boot) REBOOTED + DONE -> (next warm boot) `T64HANG,IDLE,after=rebooted` + clear; the bounded self-reboot
+  path sets EXPIRED first, so that boot prints `IDLE,after=expired` and REBOOTED means only "a reboot the guest did not request". Cold boot
+  clears the marker. Known limit: re-running the same kind right after it finished (marker DONE) prints IDLE instead of ARMED: rerun once.
+- Classifier: REBOOTED -> recovered, or recovered_late when EXPIRED precedes it or the echo took > 1.0 s (EXPIRED can be lost while the USB
+  reader is detached during the 16 s send); no REBOOTED -> not_recovered. Runner records `echo_latency_s`; no MARKER_CLEARED wait. Tests 9/9.
+- Rebuilt ROM sha256 (supersede the table above): `/Volumes/NVM/Tensor64-Private/working/hang_recovery_v1/build/SHA256SUMS`
+  (spin_irq 16606258..., rsp_spin e36c2cb2..., rsp_dma_spin 8e7aa879..., pi_dma_loop e81f492f..., spin_irq_off 47bdbb4f...).
