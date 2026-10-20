@@ -39,6 +39,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 18:2x 10-19 (O-052 sweep via z-agent Lead -> T64 Lead) | "Locate, improve, and maintain N64 reference skills and source mirrors" (skills side mine; mirror side T64 Lead) | task `2026-10-19_luna_task_n64_skills_measured_facts_v1.md` (d523728), zd 20261019-182234-3e69 | IN PROGRESS (n64-research local-only, never push) |
 
 | 19:4x 10-19 (selector) | "Clear goal, self-clear (Recommended)": owner types /goal clear; fresh session grades GLM Full/Flash with one background wait once their answers land | this row + HANDOFF NEXT 1 | DONE on my side (owner clears the goal); GLM grading OPEN, not a /goal |
+| 19:5x 10-19 (after /goal clear) | "Can you report the goal management issue to the agent coordinator and have it figure out some tooling to enable you to manage the goal independently? And of course, other agents also." | herdr prompt to z-agent-lead 19:5x (owner words verbatim + deadlock, garbled-goal, self-clear interaction, asks) | SENT; z-agent Lead owns the tooling; I apply its design when it lands |
 ## HANDOFF (19:08 PDT 2026-10-19, O-046 self-clear #4 at ~252k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Active /goal (set 18:30 via goals/t64-codesign.txt; typed text is garbled by a double herdr-goal call, meaning intact): physical
 evidence for crash recovery, SD tail v2, ROM 1a (scored MEASURED-PHYS or committed failure with cause; console AUX-verified after
@@ -208,3 +209,4 @@ Facts for picks (kept):
   gain over-predicted by Fable/Sol/me; INT2 slower than INT4, Fable direction right; NB Fable Q1 drops INT2 but Q4 calls it the top
   lever), Q6 (SD note: Fable's tail-latency failure mode did not appear; rule accepts). Full per-question grading of Fable+Sol
   (+Full/Flash) = first task after restart, fresh context. Self-clear at ~301k.
+- 19:5x owner cleared the /goal; owner ask (goal tooling) relayed verbatim to z-agent-lead with the deadlock/garbled-goal evidence. Self-clear next.
