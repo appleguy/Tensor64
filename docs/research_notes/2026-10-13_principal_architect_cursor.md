@@ -128,6 +128,37 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## HANDOFF 2026-10-20 07:10 PDT (O-046 self-clear at ~205k; machine clock; READ OWNER ASKS first; Lead on Opus high; /goal ACTIVE = tokenizer verdict, text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; on restart: goal review (keep unless the owner changed priority), re-set with `herdr-goal self FILE` in a background shell, log keep/update here)
+OWNER SELECTOR ANSWERED (verbatim label, ~06:5x 10-20): cloud trial question -> "Hold, test torch upgrade (Recommended)" = "No spend. Test a newer
+torch with torch.compile in a separate local venv on one idle 4090, then revisit cloud after the tokenizer verdict. Nothing is bought." -> TO DO (not
+started): bounded task for Luna/Sonnet: separate venv on WRX80 (cu12x torch >= 2.5 + triton-windows), check torch.compile on the 112M looped step vs the
+eager 174.8k tok/s baseline (profile receipt docs/research_notes/2026-10-20_mor_kernel_profile_receipt_v1.md), gate = 100-step loss within noise; do NOT
+touch the main venv; one idle 4090 only. LESSON: AskUserQuestion BLOCKS the whole session until answered (it cost ~5.5 h, 04:44-06:54, with 2 idle GPUs);
+ask while detached work runs AND queue fillers first, or ask only when a default can be taken without waiting.
+GOAL STATE (tokenizer verdict): scorer gate (a) PASSED (see LIVE 00:58 block: samples manifest ed241bc0..., gate result tmp/t64-lead/tokcmp/tokcmp_gate_L255_frozen8k_PASS.json).
+**BLOCKER: Luna's corpus compile (WRX80 pane w1:pV, PID 56564, restarted 00:49) is ~1000x too slow.** 08k train_general.bin 13.5 MB at 06:55 (~6.8M tokens,
+~10.4k docs) after ~20.7k CPU-s, steady ~2.7 MB/h since 02:31, target ~1.0 GB: ETA hundreds of hours. Raw encode is NOT the cause (Mac: 1.0 ms/doc, 1.1M tok/s
+for frozen/08k/12k/16k). ~1.7 CPU-s per doc => hot spot elsewhere in compile_matched_corpora's per-doc loop (monitor.wait_io/check, _decode_doc, limiter,
+json lines, an O(n) structure). Sent Luna (wB:p5, 07:0x): profile 200 docs in a separate process, fix, persist selection rows, restart only if finish <= ~2 h
+(<=8 threads total), reply with measured docs/s + ETA. ON RESTART: read Luna's reply (herdr pane wB:p5 / zd state dir 20261019-222545-821d log.md); if no
+progress, take over the profile myself (cProfile on 200 docs, tmp/t64-lead/). The goal cannot be called answered until arms train: if the fix is not
+possible, report the blocker to the owner in ONE line and record it in the ledger (goal: "If blocked").
+After the compile: Luna receipt -> review (tok shas b9689aa3/9791c9ba/075be756, order shas equal across arms, byte totals equal, steps per arm) -> commit Luna's leftovers
+with explicit paths (build_tokenizer_cmp_v1.py, bpb_rescore_v1.py, test_tokenizer_cmp_v1.py; rust/ and the other M files are NOT mine) -> ledger geometry commit citing the receipt +
+T08b rule amendment (floor = |bpb(T08)-bpb(T08b)| per view, f = max(2 x that, borrowed floor in bpb); T08b is in Luna's static queue, seed 1997, last) -> deploy (WRX80 git pull
+FAILS on untracked files; copy files or `git apply` single commits instead) -> `--append-jobs` -> `--set-priority` T08,T12,T16 first -> grade with grade_tokenizer_cmp_v1.py
+(MC600 --normalization-unit bytes) -> ledger entry with commit hash + per-arm table -> paste both in chat. Baseline on the fixed views for frozen-8K L255: general 3.0917 nats/tok = 1.1638 bpb; G1 3.5301 = 1.3220 bpb.
+LIVE (all detached): WRX80 queue W5D MoE-fault arms (t64-codesign note 2026-10-20_w5_moe_fault_diagnosis_v1.md; rows in experiments/t64_quality/queue_long_v2_append_wave34*_50m.json,
+commits 14caaeb/052a7e2): A prevtokenearly + B current running on lanes 0/1 at 06:55, C shared1024, E capacity4, D top1rawgate (flag moe_top1_raw_gate applied to the WRX80 repo
+via `git apply` of ccecfa3's hybrid hunk, default OFF) queued; each has an _eval row (check it is val_rescore-compatible) -> when all five land run val_rescore_v1 (copy
+tmp/t64-lead/run_w5_rescore2.cmd; run dirs longq_? names are `longq_W5D_*_20261013`-style: ls T:\z-scratch\t64q1\runs) on the 3090 and send the table to t64-codesign (it owns the reading;
+vs X3 general 6.5181, dense X0 4.1275). L255s2027 FINISHED 04:44 with eval/factual/ifeval succeeded: GRADE the seed pair now (L255 vs L255s2027 val_rescore + MC600: run val_rescore_v1 on its run dir
+longq_L255s2027_ev3_2p8b_knowledge_int4_1p5x_wsd_20261013) = the full-recipe seed floor for the ledger. L256 IF launcher on the 3090 (log T:\z-scratch\t64q1\direct\L256_sft_dpo\launcher.log "finished ok=") may be done: grade with the rule in its docstring.
+GPU 2 (3090) idle? check nvidia-smi; GPUs were all 0% at 06:55 right after L255s2027 ended (idle ~2 h): keep fillers queued.
+PEERS: Tensor64 data lead asked for the score-2 vs 3+ proxy budget: I replied 200M tokens/arm, need two view roots + token counts + manifest SHAs (queue as L255-recipe arms seed 1996 AFTER the tokenizer arms + MoE diagnosis). z-agent-lead's shadow-study grades sent (both GOOD). t64-codesign: arm D flag landed (ccecfa3).
+OTHER OPEN: DeepSeek 1017 concise-rewrite check waits on weights + Mac window; on-policy DPO from s50 needs a pre-registration first; T: -> F: move still to coordinate with WRX80 Lead at an idle chain boundary (ROOT flip); cloud survey receipt done (RunPod Secure primary, Vast backup) but trial is on HOLD per the selector.
+Pending owner selectors: none. NEXT: (1) Luna compile reply/fix; (2) grade L255s2027 seed pair; (3) W5D table -> codesign; (4) L256 IF grade; (5) torch-upgrade task; (6) tokenizer chain above.
+
 ## LIVE 2026-10-20 00:58 PDT (restart #15 after the 00:55 self-clear; machine clock; /goal re-set 00:57)
 - GOAL REVIEW (O-053) 00:57: KEEP unchanged (tokenizer verdict -> ledger entry with hash + per-arm table). Reason: still the owner's open
   question (10-19 22:3x), proof is a ledger commit the transcript shows, no clock deadlines in the text. `herdr-goal self` scheduled (log
@@ -150,6 +181,22 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   val+train general), so general windows are from a different doc pool. Luna asked 01:2x to apply the merge + regenerate ('regenerated2' + new
   manifest sha); then RE-RUN the gate (same cmd; copy the final repo bpb_rescore_v1.py to the gate dir, re-scp new samples to tmp/t64-lead/tokcmp).
   Gate passes only if all three families <= 0.002. Compile (w1:pV, restarted 00:49) unaffected: it already pins the policy list for train.
+- 01:2x SCORER GATE (a) PASSED (run 3, 285 s, 3090): frozen-8K L255 vs val_rescore reference general +4.7e-5, simplewiki -1.1e-5, facts +1.5e-5
+  nats/token (limit 0.002). Result tmp/t64-lead/tokcmp/tokcmp_gate_L255_frozen8k_PASS.json (ckpt sha 6058e0d2..., tokenizer 1e2fcb26...,
+  val windows sha 2c02e41e..., G1 sha 9225f1b1..., eval_samples_manifest sha ed241bc01935b321da83bf34071f97f480b1a396de66d59d674ccf023fcfbae4 = Luna
+  'regenerated2'). Final samples = policy-filtered general (237,724 / 235,905 / 221,543 / 212,984 target tokens frozen/08k/12k/16k; bytes/token
+  general 3.833/3.862/4.112/4.278), simplewiki/facts/G1 unchanged. Repo bpb_rescore_v1.py == my gated copy (append_eos fix applied by Luna).
+  Frozen-8K L255 baseline on the fixed views: general 3.0917 nats/tok = 1.1638 bpb; G1 3.5301 nats/tok = 1.3220 bpb. Old samples kept as
+  *_double_encoded_BAD and *_no_policy_exclusions_BAD (never scored). REMAINING for the goal: compile finish (w1:pV, ETA ~03:30-04:30, silent
+  until done) -> Luna receipt -> review -> geometry commit -> append T08,T12,T16,(T08b) -> grade -> ledger entry with hash + per-arm table.
+- 01:3x: ASKED Luna to add T08b (T08 exactly, train seed 1997, placed last, own BPB+MC600 rows) because the committed pre-reg says a T08 second
+  seed replaces the borrowed floor; it must confirm --seed = init/dropout only, order file fixes the stream. When the receipt lands add a short
+  ledger amendment (T08b rule: floor = |bpb(T08)-bpb(T08b)| per view, f = max(2 x that, borrowed floor in bpb)) BEFORE --append-jobs.
+- 01:3x RECEIPTS IN: MoR kernel profile (zd e697, commit 5cd8203): >=1.3x NOT reachable on torch 2.3.1/py3.12 (no Dynamo, no Triton); eager 174.8k tok/s,
+  95% GPU-busy, only parity-clean lever --defer-stats +2.3% (bitwise), best 1.07x with --defer-stats + TorchScript RMSNorm (NOT bitwise; loss 5.7286 vs
+  5.7343); trainer flag hunks NOT committed (train_t64cs.py has others' dirty edits; patch docs/research_notes/2026-10-20_mor_kernel_profile_trainer_flags_v1.patch).
+  Possible next: torch-stack upgrade test in a SEPARATE venv (cu12x torch >= 2.5 + triton-windows) for torch.compile; no spend. Cloud survey (zd 29b2,
+  6cbe13e/541fde1): RunPod Secure primary, Vast.ai on-demand backup. GPU 0 (4090) IDLE since the profile ended (queue lane 0 empty; lane 1 = L255s2027).
 
 ## HANDOFF 2026-10-20 00:55 PDT (O-046 self-clear at ~200k; machine clock; READ OWNER ASKS first; Lead on Opus high; /goal ACTIVE = tokenizer verdict, text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; on restart: goal review (keep unless the owner changed priority), re-set with `herdr-goal self FILE` in a background shell, log keep/update here)
 No new owner input this session (only peer messages). Goal review at 00:3x = KEEP.
