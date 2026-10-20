@@ -293,3 +293,6 @@ Facts for picks (kept):
   separate levers; W5 X0 controls stay on L255 recipe. IFP held-out IF set (200 paraphrased, 0 8-gram hits): DPO s50 vs L97n PS
   +.017 [+.003,+.033] adopted; only ~30% of in-distribution IF lift transfers (IFEval wording overstates IF ~2.5x) -> relevant to
   the eval-instrument work. W5: X0/X1 done or running, X2 200M on cuda:0. (ledger e694f38, 25b6f2c)
+- 22:11 X5 b24 s1-s3 ALL ACCEPTED (score file heldout_x5_pingpong_v2/score_b24.json): ctrl 439.4 (SIM -0.0%, pass), x5 843.5 (SIM
+  +38.3% FAIL; prior +9.3%), x5_sd8 853.2 (SIM +39.0% FAIL; prior +9.2%); session spread <=0.3 ms. X5 family DONE (prediction
+  a4b6866 21:44:28 < captures 21:44-22:11). MoE v2.3 x3 running (bg bsf5aj6zt, from 22:11). Then: score v2.3, ledger + Q6 row, self-clear.
