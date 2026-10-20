@@ -42,7 +42,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 19:5x 10-19 (after /goal clear) | "Can you report the goal management issue to the agent coordinator and have it figure out some tooling to enable you to manage the goal independently? And of course, other agents also." | herdr prompt to z-agent-lead 19:5x (owner words verbatim + deadlock, garbled-goal, self-clear interaction, asks) | SENT; z-agent Lead owns the tooling; I apply its design when it lands |
 | 19:3x 10-19 (machine clock) | "Did you already run Fable, and at what reasoning level? Can you link me to the comparison analysis between that and Sol? Do you think we should try running Opus Max, and are you able to estimate approximate consumption in terms of plan percentages if you compare to the Fable run?" | chat answer + file card (W4_Fable_vs_Sol_interim_grading.md from ledger 179) + selector on Opus Max | ANSWERED; selector -> "Not now; revisit at pick (Recommended)" |
 | 19:3x 10-19 | "Are you able to find a record of the fact that we discussed that I was going to approve the Fable run before it happened? If so, report the oversight to the agentic coordinator so it can help us identify using a cheaper model, where the information was lost and potentially improve our infrastructure." | ledger 19:3x correction; herdr report to z-agent-lead (owner words verbatim + evidence chain) | SENT; z-agent Lead owns the trace + infra fix. Found: T64 Lead selector 15:23 option text "Paid. Runs only as an adjudicator after GLM and Sol, on the questions where they disagree. One run, capped brief." (owner picked 15:36); charter dropped it; I ran Fable in parallel 16:58 |
-| 20:1x 10-19 | "for code and delegation, you can use summit agentsFor coding delegation, you can use Sonnet agents instead of Luna until this billing cycle is over, since I need to use my Claude reset soon. I would like your input comparing Luna and Sonnet agent quality anyway. I think that Sonnet should probably run at medium and compare to Luna extra high." | this row; ledger at first comparison | OPEN: new coding delegation -> Sonnet medium (`zd send --new claude`) until the cycle ends; in-flight Luna B v2 / C finish; report Luna xhigh vs Sonnet medium comparison (evidence per task: spec adherence, review findings, rework) |
+| 20:1x 10-19 | "for code and delegation, you can use summit agentsFor coding delegation, you can use Sonnet agents instead of Luna until this billing cycle is over, since I need to use my Claude reset soon. I would like your input comparing Luna and Sonnet agent quality anyway. I think that Sonnet should probably run at medium and compare to Luna extra high." | this row; ledger at first comparison | OPEN: coding delegation via `zd send --auto bounded-code` (router: Sonnet medium, or Luna when Claude weekly > glide pace, as 08:0x 10-20). Research half ANSWERED by R2 blind grades 799f8be (grades_blind_v1.md; tell owner). Coding half (Sonnet medium vs Luna xhigh) still OPEN: collect per-task evidence (spec adherence, review findings, rework); W7 = Sonnet start + Luna continuation |
 | 20:16 10-19 (relayed by z-agent Lead, O-054) | "please find and eliminate all the rules that say that we can't run a disc copy during tape work or GLM runs. ..." (full text z-agent OWNER_REQUIREMENTS O-054, aa74566) | this row | DONE 20:2x: none found in my lane; replied one line |
 | ~20:3x 10-19 (relayed by z-agent Lead) | "It would be interesting to run Argon as a comparison to some of the T64 co-design work. I'm not sure if the T64 agent would actually find the same prompt useful, as it used with Fable and Sol xhigh, or perhaps we should try a new cutting edge prompt and compare Argon with GLM and Opus Max. Can you tell that agent to think about it and discuss options with me? I'm referring to the opus extra T64 agent." | this row + selector | OPEN: one selector (prompt W4 vs new W6; Argon/GLM Full/Opus Max; blind grading); any paid run only on the chosen option's description, re-read verbatim |
 | ~20:3x 10-19 (direct) | "Can you link me to your prior response when I was asking about the value of the Fable run and Sol run? ..." + "Please collaborate with the agent lead on a strategy that will allow us to determine the strengths of all of the models we work with, including the frontier models, over time by collecting comparisons of interesting and leading edge prompts without running too many duplicates" | file 2026-10-19_w4_fable_vs_sol_interim_grading_v1.md (sent as file card); strategy proposal herdr -> z-agent-lead | link DONE; strategy OPEN (proposal sent; refine with z-agent Lead; owner picks in selector) |
@@ -84,26 +84,28 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:36 10-20 (dropped at the 00:39 self-clear; relayed by z-agent Lead 06:4x) | "Did the file uploader cause context bloat or is that a fine way to provide some reports?" | this row | DONE: answered to the owner directly by the z-agent Lead ~05:0x (uploads arrive as paths, ~2 KB; cost only if the Lead reads the full report; helper reads avoid it) |
 | 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | OPEN: build -> review -> run once ~9:00 AM PDT under lock; owner resets ~9:15 if it freezes |
 
-## LIVE (restart #19, 07:40 PDT 2026-10-20) - newer than HANDOFF #19 below
-- /goal EBUS re-set (herdr-goal self, text unchanged). (A) EBUS still due ~9:00 AM PDT exactly as HANDOFF #19 (A).
-- (B) W6 LAUNCHED 07:42: Opus Max (pre-flight: option text re-read verbatim, weekly 14% / session 48%) + Argon High
-  (`gemini-4-argon-high`, agy -p plan mode, whole prompt.txt as one message: agy has no system-prompt/tool-off flag) via
-  `/Volumes/NVM/Tensor64-Private/working/w6_round/run_panelist.sh` in Moshi tabs wA:p1H / wA:p1J; raw -> w6_round/raw/<seat>.json +
-  .timing (refuses a second run). GLM Full + Flash: herdr prompt to glm-lead 07:4x (raw/glm_full.json, raw/glm_flash.json; one line
-  back each). Next: anonymize into w6_round_20261020/answers/<id>.md + mapping.json (private), record tokens/wall/arm per seat.
-- W7 build task 21d75d9 -> zd 20261020-074601-9cf1 (Sonnet medium, wA:p1K): ROM A ctrl/P1/P2/P3/P6, ROM B RING/P5/P4, build only.
-  Review the diff; console only after all W6 answers are in (and after EBUS).
-- R2 blind grading LAUNCHED 07:5x: 4 off-panel Opus subagents (one per topic) on blind packs
-  Tensor64-Private/working/research_r2/blind/<topic>/ (R*.md shuffled, engine names redacted; labels in research_r2/blind_labels.json,
-  make_blind_packs.py; rubric blind/GRADER.md: 4 axes x question + 5 fact-checks per report). Includes the owner's manual Sol/Gemini
-  reports. Outputs grades.jsonl, factcheck.jsonl, summary.md per topic -> then unblind, Luna-vs-Sonnet comparison (OWNER ASKS 20:1x),
-  model_fit rows. Caveat: Claude seat = Sonnet high + low-effort resumes; Gemini reports ~2x longer (length is a tell).
-- W6 anonymizer ready: Tensor64-Private/working/w6_round/anonymize.py <seat>...
-- 08:0x: Argon done 07:48 (388 s; input 16,820 = ~13.7k agy overhead; out 32,545 incl. 25,305 thinking; 2,697 words) -> answer F.
-  R2 graders done: teacher R4>R2>R1>R3, engram R2>R1>R3, kd R2>R1>R3>R4 (summaries written by me: harness blocked theirs);
-  eval pending. W7 worker 9cf1 hit O-046, relaunch argv broken (reported to z-agent Lead) -> amendment d5cd549 (scored P3 = avg
-  1/32 CPU share; uniform 32-row = extra `p3_cpu_rows32`) + continuation task -> zd 20261020-080355-0387 (router: Codex Luna,
-  Claude weekly 17% > glide 16.2%; Sonnet-then-Luna on one task = comparison data). bg wait bj9vi2dmt (Opus/0387/GLM/08:50).
+## HANDOFF #20 (08:0x PDT 2026-10-20, self-clear at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE: EBUS A-P1 9th-bit answer (goals/t64-codesign.txt; text unchanged; review: keep). Rebuild/audit/tests/addendum were
+done in 6343a01 (ROM fe15e31c verified by zhash 07:5x). NEXT, in order:
+ (A) ~8:55-9:00 AM PDT: EBUS run ONCE exactly per HANDOFF #19 (A) below (run_rdram_probe_physical.py ... --output
+     .../ebus_ap1_v1/capture_<ts>; then verify_capture.py --receipt .../build_v2/build_receipt.json -o <capture>/summary.json).
+     Check the lock first (/tmp/tensor64-sc64-supervisor.lock) and that no W7 or other HIL run is on the console. Freeze (no WIN +
+     AUX no answer): STOP, no retry, selector to owner for reset (owner window ~9:15). Then update the 9th-bit section of
+     2026-10-20_rdram_physical_answers_v1.md (independent data? read + write cost MEASURED-PHYS; useful for capacity?) + commit;
+     scores (a)-(g) from the verifier; decision rule (d)&(e) false -> A-P2 else close Part A. Goal then clears itself.
+ (B) W6 round (frozen e263923): Argon High DONE 07:48 -> answer F (anonymized; 2,697 words; usage in Tensor64-Private/working/
+     w6_round/usage.json). Opus Max running since 07:42 (Moshi tab wA:p1H; raw/opus_max.json + .timing end line when done) ->
+     `python3 -I /Volumes/NVM/Tensor64-Private/working/w6_round/anonymize.py opus_max`. GLM Full + Flash: asked glm-lead 07:4x
+     (raw/glm_full.json, raw/glm_flash.json; it sends one line each). Commit answers/ when Opus lands (no leak risk: seats are
+     no-tools). Grading later (off-panel), then W7 console runs.
+ (C) W7 build: first Sonnet worker 9cf1 drafted sources + cursor `2026-10-20_w7_overlap_worker_cursor_v1.md`, relaunch argv bug
+     (reported to z-agent Lead); amendment d5cd549 (scored P3 = avg 1/32 CPU share; extra `p3_cpu_rows32`); Luna 0387 stopped on
+     N64_INST unset -> toolchain note added (799f8be) -> zd 20261020-080633-c0ca (Codex Luna, wA:p1N). Review its diff + receipt;
+     console runs only after all W6 answers + after EBUS. One background wait per batch (zd wait / timing files).
+ (D) R2 DONE: blind grades 799f8be `research_r2_20261019/grades_blind_v1.md` (Sonnet DR 1st all 4 topics; Luna 2nd/3rd; Sol
+     2nd/3rd; Gemini last; fact-checks 27/2/0, 25/3/1, 26/1/0, 13/15/1; caveats: Opus graders, unequal inputs). TODO: tell owner
+     (chat summary + file card of grades_blind_v1.md), send to z-agent Lead for model_fit.json (T7) in the next batched message.
+ (E) Backlog unchanged: see HANDOFF #19 (C) (hang-note audit fixes after EBUS; W5D table; VI-off; sweep vetting; SIM v2.4; ALM).
 
 ## HANDOFF (07:38 PDT 2026-10-20, self-clear #19) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 07:2x): EBUS A-P1 9th-bit answer. Re-set it at restart (review: keep).
@@ -566,3 +568,5 @@ Facts for picks (kept):
 - 07:40 PDT restart #19. Goal review: KEPT (EBUS 9th-bit answer; proof transcript-visible; the ~9:15 reset window is the only time
   constraint), re-set via herdr-goal self (bg). Guard OK. W6 launched 07:42 (Opus Max + Argon High; GLM seats to glm-lead);
   W7 task 21d75d9 -> zd 9cf1. See LIVE block.
+- 08:0x R2 blind grading done (4 Opus graders; 799f8be). W7 continuation re-dispatched (c0ca, Luna). Context ~205k -> handoff #20,
+  self-clear (goal EBUS stays active).
