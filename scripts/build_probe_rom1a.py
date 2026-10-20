@@ -38,7 +38,8 @@ def main() -> int:
         raise SystemExit("provide --n64-inst or N64_INST pointing to a visible NVM toolchain")
     output = args.output.resolve()
     obj = args.obj.resolve()
-    n64_inst = args.n64_inst.resolve()
+    # Not resolve(): the toolchain symlink targets a path with spaces, which breaks libdragon's n64.mk include.
+    n64_inst = args.n64_inst.absolute()
     if output.exists():
         raise SystemExit(f"refusing to overwrite existing output: {output}")
     if obj.exists():
