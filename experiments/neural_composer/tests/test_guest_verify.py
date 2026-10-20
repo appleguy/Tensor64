@@ -37,6 +37,17 @@ class GuestContractTests(unittest.TestCase):
         self.assertEqual(result["evidence"],"ARES_GUEST_SRAM")
         self.assertFalse(result["independently_checked"])
 
+    def test_pinned_guest_numeric_oracle_values(self):
+        from experiments.neural_composer.n64.guest_verify import expected
+        # Known signed32 outputs from the guest's deterministic input
+        # recipe, pinned independently of synthetic v2 fixture generation.
+        self.assertEqual(expected(0,0),1032256)
+        self.assertEqual(expected(1,7),1048576)
+        self.assertEqual(expected(2,0),-28704)
+        self.assertEqual(expected(2,7),14400)
+        self.assertEqual(expected(8,7),128)
+        self.assertEqual(expected(15,3),-18976)
+
     def test_independent_v2_outputs(self):
         data=verified_v2()
         r=verify(bytes(data))

@@ -161,3 +161,15 @@ matched 95K event-GRU CPU trials on 32- versus 128-song corpora. The source
 bug is fixed and native builds pass, but **there is no persisted, accepted
 16-case guest numeric result yet**. The RSP1 ROM still must **not** be
 deployed physically. Data, checkpoints, and WAVs remain private.
+
+## Latest 2026-10-20 acceptance update
+
+Read [the Ares guest-pass and long-training receipt](ARES_GUEST_PASS_AND_LONG_TRAINING_20261020.md)
+for the independently verified **16/16 signed-INT8 RSP GEMV cases
+(128/128 exact signed32 outputs, two Ares guest captures)** and the
+matched 128-song, three-seed 192-vs-768-step event-GRU results.
+The earlier incomplete guest-verification notes are superseded by this
+new **Ares functional** result, but **physical audio and coexistence
+measurement remain unperformed**. Audio-only and CPU coexistence ROMs
+are rebuilt and hash-registered privately. Six paired 8-/16-bar blinded
+WAVs are private research artifacts; human ratings are outstanding.

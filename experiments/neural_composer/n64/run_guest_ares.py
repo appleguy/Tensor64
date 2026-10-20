@@ -1,7 +1,8 @@
 """Bounded, isolated Ares guest-smoke capture with SRAM checkpoint extraction.
 
-No physical N64 access. All capture contents remain private. SIGTERM may
-not persist .ram on some Ares runs; absence is explicitly inconclusive.
+No physical N64 access. All capture contents remain private. Ares saves
+SRAM on system unload; prefer a GUI/AppleEvent quit to SIGTERM. Ares can
+still fail to save; absence is inconclusive.
 """
 from __future__ import annotations
 import argparse
@@ -32,18 +33,46 @@ def run(rom:Path,output:Path,*,seconds:int=18):
         "--setting","Input/Defocus=Block",
         "--setting","Nintendo64/ExpansionPak=true",staged.name,
     ]
+    # Isolated launcher must not send Quit to somebody else's Ares session.
+    existing=subprocess.run(["pgrep","-f","/Applications/ares.app/Contents/MacOS/ares"],
+                            capture_output=True,text=True)
+    if existing.returncode==0 and existing.stdout.strip():
+        raise RuntimeError("another Ares process already exists; cannot safely send Quit")
     with log.open("w") as f:
         proc=subprocess.Popen(cmd,cwd=output,stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
+    quit_result=None
+    stop_method="already_exited"
     try:
         time.sleep(seconds)
     finally:
         if proc.poll() is None:
-            proc.terminate()
-            try:proc.wait(timeout=7)
+            # AppleEvent invokes Ares's unload/save lifecycle. Must only run
+            # when we own the sole Ares process.
+            try:
+                q=subprocess.run(["/usr/bin/osascript","-e",
+                          'tell application id "dev.ares.ares" to quit'],
+                          capture_output=True,text=True,timeout=8)
+                quit_result={"returncode":q.returncode,"stderr":q.stderr[:500]}
+                stop_method="appleevent_quit" if q.returncode==0 else "appleevent_quit_error"
             except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+                quit_result={"error":"appleevent_request_timeout"}
+                stop_method="appleevent_timeout"
+            try: proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                stop_method="sigterm_fallback"
+                proc.terminate()
+                try:proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    stop_method="sigkill_fallback"
+                    proc.kill();proc.wait()
+            if proc.returncode==0 and stop_method=="appleevent_quit_error":
+                # Ares may quit cleanly while AppleScript reports -128
+                # ("user canceled") because the target disappears before
+                # the AppleEvent reply arrives. Preserve that original error.
+                stop_method="appleevent_requested_clean_exit"
     answer={
+        "stop_method":stop_method,
+        "appleevent_quit":quit_result,
         "evidence_class":"ARES_EMULATOR",
         "guest_rom_sha256":hashlib.sha256(staged.read_bytes()).hexdigest(),
         "emulator_exit_code":proc.returncode,

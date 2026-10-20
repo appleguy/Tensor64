@@ -23,14 +23,14 @@ def fnv32(data):
         h=((h ^ b)*16777619)&0xffffffff
     return h
 
-def signed8(value):
-    return ((value+128)&255)-128
-
 def expected(trial, lane):
     total=0
     for k in range(K):
-        x=127 if trial==0 else -128 if trial==1 else signed8(trial*131+k*67+29)
-        w=127 if trial==0 else -128 if trial==1 else signed8(trial*17+(k*N+lane)*31+43)
+        # C guest's int8_t cast happens AFTER unsigned 8-bit mask and
+        # subtraction of 128; it is not a two's-complement cast of
+        # the uncentered byte.
+        x=127 if trial==0 else -128 if trial==1 else (((trial*131+k*67+29)&255)-128)
+        w=127 if trial==0 else -128 if trial==1 else (((trial*17+(k*N+lane)*31+43)&255)-128)
         total+=x*w
     return total
 

@@ -153,3 +153,21 @@ in Python and rejects tampered data even with a recomputed receipt FNV.
 Older `T64RSPT1` data are labeled self-check-only. The strict host test
 passes, but no fully persisted corrected Ares result was recovered.
 **Physical RSP deployment remains blocked.**
+
+## Newer acceptance: Ares guest numerical PASS, physical PENDING
+
+`../ARES_GUEST_PASS_AND_LONG_TRAINING_20261020.md` supersedes the
+earlier unresolved Ares-status note. Two independent Ares v148 guest
+executions with the corrected **12-byte RSPQ command** produced identical
+32 KiB `T64RSPT2` SRAM captures. The independent Python oracle
+recomputed all 128 signed32 outputs and verified **16/16 trials with
+zero errors**. The exact raw SRAM SHA-256 is
+`edf5fbea7c54b9cb517034efde815f0fa723d11328ee3a311af390526f85d17a`.
+
+This qualifies only the isolated 8×64 INT8 GEMV on **Ares**, not its
+performance or coexistence with RSPQ's audio mixer on a real N64.
+The physical stage requires an explicitly released SC64 console slot,
+starting with **S0/RSP0 audio-only**, independent stereo recording and
+measured underruns. All six current ROM variants have separate hashes
+in the private `postfix_rom_manifest.json`. Do not use an unowned
+console even if its lock happens to be free.

@@ -25,9 +25,9 @@ def long_windows(items, frames, seed, count=8):
         offset=rng.randrange(len(rows)-frames)
         yield ident,rows[offset:offset+frames+1]
 
-def run(manifest:Path,output:Path,*,seed=1996,training_steps=(192,768),voices=4):
+def run(manifest:Path,output:Path,*,seed=1996,training_steps=(192,768),voices=4,train_songs=32):
     output.mkdir(parents=True,exist_ok=True)
-    train=_first(manifest,"train",32,769)
+    train=_first(manifest,"train",train_songs,769)
     valid=_first(manifest,"valid",16,769)
     short=list(_windows(valid,48,seed+1))
     eight=list(long_windows(valid,384,seed+2))
@@ -43,6 +43,9 @@ def run(manifest:Path,output:Path,*,seed=1996,training_steps=(192,768),voices=4)
         "presentation_tempo_bpm":120,
         "train_songs":len(train),
         "valid_songs":len(valid),
+        "train_ids_sha256":hashlib.sha256("\n".join(sid for sid,_ in train).encode()).hexdigest(),
+        "valid_ids_sha256":hashlib.sha256("\n".join(sid for sid,_ in valid).encode()).hexdigest(),
+        "training_steps":list(training_steps),
         "voice_count":voices,
         "seed":seed,
         "window_hashes":{},
@@ -78,10 +81,16 @@ def run(manifest:Path,output:Path,*,seed=1996,training_steps=(192,768),voices=4)
         p=output/f"{letter}.wav"
         audio.render_wav(rows,p,seconds=32,sample_rate=32000)
         score.save(output/f"{letter}.t64s",rows)
+        half=rows[:384]
+        p8=output/f"{letter}_8bar.wav"
+        audio.render_wav(half,p8,seconds=16,sample_rate=32000)
+        score.save(output/f"{letter}_8bar.t64s",half)
         report["blind_audition"][letter]={
             "model":name,
-            "wav_sha256":hashlib.sha256(p.read_bytes()).hexdigest(),
-            **diagnostics(rows),
+            "16bar_wav_sha256":hashlib.sha256(p.read_bytes()).hexdigest(),
+            "8bar_wav_sha256":hashlib.sha256(p8.read_bytes()).hexdigest(),
+            "16bar_metrics":diagnostics(rows),
+            "8bar_metrics":diagnostics(half),
         }
     compare_private(
         output/"phrase_diagnostics_private.json", valid[0][1],
@@ -89,7 +98,8 @@ def run(manifest:Path,output:Path,*,seed=1996,training_steps=(192,768),voices=4)
     (output/"private_manifest.json").write_text(json.dumps(report,sort_keys=True,indent=2)+"\n")
     (output/"BLIND_RATING.txt").write_text(
         "Private NES-MDB research derivatives, do not distribute.\n"
-        "Listen to A/B/C in randomized order before reading private_manifest.json.\n"
+        "Listen to A_8bar/B_8bar/C_8bar then A/B/C (16bar) in blind order.\n"
+        "Avoid opening private_manifest.json before submitting your ratings.\n"
         "Rate melody, voice independence, harmonic coherence, rhythmic variation,\n"
         "section identity, and nostalgia separately (1-5 each).\n"
         "Also note obvious harsh tones/silence and timestamp each transition.\n"
@@ -102,6 +112,9 @@ if __name__=="__main__":
     p.add_argument("--manifest",required=True,type=Path)
     p.add_argument("--out",required=True,type=Path)
     p.add_argument("--steps",type=int,nargs="+",default=[192,768])
+    p.add_argument("--train-songs",type=int,default=32)
+    p.add_argument("--seed",type=int,default=1996)
     args=p.parse_args()
-    report=run(args.manifest,args.out,training_steps=tuple(args.steps))
+    report=run(args.manifest,args.out,training_steps=tuple(args.steps),
+               train_songs=args.train_songs,seed=args.seed)
     print(json.dumps(report["evaluations"],indent=2,sort_keys=True))

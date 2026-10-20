@@ -60,6 +60,9 @@ if __name__ == "__main__":
     p.add_argument("--manifest",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--steps",type=int,default=192)
+    p.add_argument("--seeds",type=int,nargs="+",default=[1996,2003,2010])
+    p.add_argument("--cohorts",type=int,nargs="+",default=[32,128])
     args=p.parse_args()
-    result=run(args.manifest,args.out,steps=args.steps)
+    result=run(args.manifest,args.out,steps=args.steps,
+               seeds=tuple(args.seeds),cohorts=tuple(args.cohorts))
     print(json.dumps(result["results"],indent=2))
