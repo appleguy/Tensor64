@@ -869,7 +869,7 @@ def main() -> None:
                     model.engram.collect_stats = engram_stats_on
             with sync_context:
                 with bf16_autocast(device):
-                    logits, aux = (ddp_model if ddp_model is not None else model)(x, left_ctx=left)
+                    logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
                 loss = (nll + args.aux_coef * aux) / args.grad_accum
                 loss.backward()
