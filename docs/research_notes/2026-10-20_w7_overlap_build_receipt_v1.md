@@ -136,6 +136,75 @@ python3 experiments/t64_quality/verify_w7_overlap_v1.py --aggregate /Volumes/NVM
 python3 experiments/t64_quality/verify_w7_overlap_v1.py --aggregate /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<b-s1> <b-s2> <b-s3> --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/summary_b.json
 ```
 
+## Addendum 2026-10-20: ROM B v2 P5 correctness and runner failure capture
+
+Evidence class: source audit, deterministic host schedule/reset model, and native ROM build. **No SC64/N64 operation or
+physical measurement was performed.** ROM A and its source/build directory were not changed.
+
+### P5 root-cause audit (candidates a-f)
+
+- **(a) Main/ISR shared state — real race exposure, guarded.** P5's ISR reads ring.finished[] and chain state while main
+  previously changed ring pass state, chain.stopped, and statistics without masking. ring_pass_start plus its immediate
+  chain poll, ring_token_end plus poll, stop/resume, and the short shared-stat updates now run with interrupts masked.
+  Each region performs one state transition/poll attempt and contains no PI-busy spin. The pending PI IRQ is delivered after
+  interrupts are re-enabled. info[] ownership follows the ring lease: the ISR writes issue/completion fields; main writes
+  post-cache timing only after finalized, before the slot can be retired and reissued.
+- **(b) Pre-DMA D-cache — no dirty slot writer found; post-DMA range invalidation is safe.** The complete three-slot buffer
+  receives writeback+invalidate before first issue. During use, map_stream_layer reads norm/embed fields and writes model
+  metadata/pointers; no code writes slot memory. RSP GEMV reads code/scale ranges, and CPU cache maintenance invalidates the
+  CPU-readable suffix after DMA. This matches the passing polling control's post-DMA-only policy. No per-retire cache op is
+  needed given the audited absence of slot writes.
+- **(c) p5_polling — performance-only lost-IRQ window in v1, removed.** The callback could return after libdragon had
+  acknowledged the PI source; main polling still observed completion, so the flag did not explain partial data. Main now
+  masks interrupts during poll instead, allowing a pending PI callback to run after re-enable.
+- **(d) DMA vs IO busy — real inconsistency, fixed in P5 and P4.** Completion and issue checks now treat both PI DMA_BUSY
+  and PI IO_BUSY as busy. A start callback that observes either bit defers without advancing the queue or aborting; the main
+  service point retries. P4 uses the same bounded one-shot defer behavior and masks its short shared-state poll/update.
+- **(e) SC64 CART IRQ PI reset — real partial-DMA hazard, detected fail-closed.** sc64aux_cart_interrupt in
+  benchmarks/n64/sc64aux.c waits at most SC64AUX_IRQ_DMA_WAIT_MS (50 ms by default), then calls
+  sc64aux_prepare_recovery_io, which resets PI and clears its interrupt. In v1, status becoming idle could therefore look
+  like successful completion. The recovery-I/O path now increments a volatile PI-reset counter. P5 and P4 snapshot it at DMA
+  issue and keep the transfer busy if it changes, so reset-truncated data is never finalized or counted as a completed DMA.
+  Bounded P5/P4 timeouts then fail the case. The load is not retried; the run is explicitly rejected rather than exposing
+  partial bytes as valid model data.
+- **(f) Slot reuse vs RSP — no early reuse found.** Every streamed codes/scales read is through rsp_gemv, which flushes
+  and waits for its RSPQ completion before returning. The layer's down-projection GEMV is the last slot-backed operation
+  in the layer pass and also waits before the next prepare_layer can call ring_pass_start and retire the slot. Other
+  attention/FFN helpers use resident activations/weights or complete their GEMV callback before return. Thus P5's earlier
+  DMA issue after retirement cannot overlap an RSP read from the retired slot.
+
+### Verification and ROM B v2 artifact
+
+- Randomized host schedule test covers all 128 prompt tokens / 768 loads and injects simulated ISR progress at modeled main
+  statement boundaries. Slot ownership is checked at DMA issue; every finalized load remains in queue order and at most one
+  DMA is active. **v2: PASS.** A reset-interruption counterexample models a PI reset that makes status idle: the v1
+  DMA-bit-only callback finalizes the partial load (**v1 invariant failure reproduced**); the reset-epoch callback keeps it
+  pending and unfinalized.
+- .venv/bin/pytest -q experiments/t64_quality/test_w7_overlap_v1.py → **9 passed in 0.40s**.
+- C schedule host test → **w7 schedule tests: PASS**. Host arithmetic check → **control PASS, 128 tokens, token 1441,
+  CRC 5cd33d22**. Both x5g3_ring_cr and p5_ring_irq retain token 1441 / CRC 5cd33d22; P4 arithmetic was not changed.
+- ROM B v2: /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v2/w7_overlap_b.z64; build ID
+  t64rom1:w7bea6010d38162bac190be; zhash
+  bca2cf4e227b74986125a3f2e9dfe917df724cb671c5a9a2866322fcd841189e.
+- Existing builder verified staged sc64aux.[ch], crash_recovery.[ch], and hardware_telemetry.[ch] byte identity against
+  live sources. The attention:lrintf I-cache alias check passed (attention 0x80016000, lrintf 0x80000870, no overlap).
+  Conservative RDRAM estimate: **6,053,440 B**, below the 7,597,480 B safety limit. Build manifest records upload and
+  physical measurement as false.
+- Runner now retains guest ERROR/failed STATUS records while waiting for the terminal SRAM-save marker or session budget,
+  captures SRAM, writes telemetry.txt and strict.json with passed: false and merged errors, then exits nonzero. Guest
+  CRASH handling remains immediate. Its focused failure-merge test is included above.
+
+### Authorized follow-up HIL commands (each separately, under the SC64 session protocol)
+
+```bash
+python3 scripts/run_w7_overlap_v1_physical.py --rom b --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v2 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/20261020_b_v2_s1
+python3 scripts/run_w7_overlap_v1_physical.py --rom b --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v2 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/20261020_b_v2_s2
+python3 scripts/run_w7_overlap_v1_physical.py --rom b --build /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/build_b_v2 --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/20261020_b_v2_s3
+```
+
+Not done: physical B v2 x3 captures and resulting MEASURED-PHYS comparison remain for the console operator; this task had
+no console access and did not acquire the SC64 lock.
+
 ## Review (t64-codesign, 2026-10-20)
 
 Reviewer: T64 Co-design Lead (Opus 5.5), by reading `44f459a..b0a8b19` (ROMs) and `dd4a009`/`6380516` (verifier fix). No hardware
