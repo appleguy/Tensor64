@@ -1,17 +1,16 @@
 #include <rsp_queue.inc>
 
-/* ROM 1a experimental INT4 probe overlay.
+/* ROM 1a experimental packed-weight probe overlay.
  *
  * A command handles one 8-row x 64-column tile.  Packed input is the same
  * tiled nibble layout used by rsp_scaled_i4.S.  The decoded tile is expanded
  * once into DMEM as 64 vectors of eight rows, then reused for k activations.
  * k<=8 needs 1024 bytes of activation DMEM and 256 bytes of output DMEM.
  *
- * Mode 0 leaves nibbles unsigned for the grouped-INT4 oracle to apply its
- * per-column activation-sum correction and tile scale on the CPU.  Mode 1
- * sign-extends two's-complement INT4 before the dot; one row scale is applied
- * after all 64-column groups by the CPU harness.  These candidate boundaries
- * are explicit in ROM1A_SAMPLE records; this is not the promoted kernel.
+ * Modes 0/1 are grouped and symmetric INT4. Mode 2 decodes signed two's-
+ * complement INT2 (four values per byte) into the same resident dense layout.
+ * The CPU applies each format's exact scale/oracle contract. This is not the
+ * promoted kernel.
  */
 
 #define P_ACT   (%lo(P_STATE) + 0x000)
@@ -132,6 +131,36 @@ P_CONST_DATA:
     sqv $v15, 0, 0xf0, \base
 .endm
 
+.macro sign_extend_2bit
+    vxor $v00,$v00,$v31
+    vsub $v00,$v00,$v31
+    vxor $v01,$v01,$v31
+    vsub $v01,$v01,$v31
+    vxor $v02,$v02,$v31
+    vsub $v02,$v02,$v31
+    vxor $v03,$v03,$v31
+    vsub $v03,$v03,$v31
+    vxor $v04,$v04,$v31
+    vsub $v04,$v04,$v31
+    vxor $v05,$v05,$v31
+    vsub $v05,$v05,$v31
+    vxor $v06,$v06,$v31
+    vsub $v06,$v06,$v31
+    vxor $v07,$v07,$v31
+    vsub $v07,$v07,$v31
+.endm
+
+.macro store_8 base
+    sqv $v00, 0, 0x00, \base
+    sqv $v01, 0, 0x10, \base
+    sqv $v02, 0, 0x20, \base
+    sqv $v03, 0, 0x30, \base
+    sqv $v04, 0, 0x40, \base
+    sqv $v05, 0, 0x50, \base
+    sqv $v06, 0, 0x60, \base
+    sqv $v07, 0, 0x70, \base
+.endm
+
 Probe_Run:
     /* a0 packed tile, a1 [k][64] int16 activations, a2 [k][8] int32 output,
        a3 k, extra arg mode at command byte 16. */
@@ -151,6 +180,11 @@ Probe_Run:
     move s0, s5
     li   s4, P_PACK
     li   t0, 255
+    li   t2, 2
+    bne  s1, t2, .Lrun_weight_size_ready
+    nop
+    li   t0, 127
+.Lrun_weight_size_ready:
     move t1, zero
     jal  DMAIn
     nop
@@ -173,6 +207,7 @@ Probe_Preload:
     move s5, a0
     move s3, a1
     move s6, a2
+    move s1, a3
     move s0, s3
     li   s4, P_ACT
     sll  t0, s6, 7
@@ -183,6 +218,11 @@ Probe_Preload:
     move s0, s5
     li   s4, P_PACK
     li   t0, 255
+    li   t2, 2
+    bne  s1, t2, .Lpreload_weight_size_ready
+    nop
+    li   t0, 127
+.Lpreload_weight_size_ready:
     move t1, zero
     jal  DMAIn
     nop
@@ -231,6 +271,9 @@ Probe_Store:
     lqv  $v26, 0, 0x20, t0
     lqv  $v27, 0, 0x30, t0
     vxor $v30, $v30, $v30
+    li   t0, 2
+    beq  s1, t0, .Lint2_setup
+    nop
     beqz s1, .Lunsigned_mode
     nop
     li   t0, 8
@@ -260,6 +303,46 @@ Probe_Store:
     unpack_4words 0xc0,0xd0,0xe0,0xf0
     signedify
     store_16 t9
+    b    .Ldecode_done
+    nop
+
+.Lint2_setup:
+    li   t0, 3
+    mtc2 t0, $v24.e0
+    vor  $v24, $v30, $v24.e0
+    li   t0, 2
+    mtc2 t0, $v31.e0
+    vor  $v31, $v30, $v31.e0
+    ctc2 zero, COP2_CTRL_VCO
+    li   t8, P_PACK
+    li   t9, P_DENSE
+    li   t6, 8
+.Lint2_unpack_loop:
+    lqv  $v16, 0, 0x00, t8
+    vand $v00, $v16, $v24
+    vsrl $v01, $v16, 2
+    vsrl $v02, $v16, 4
+    vsrl $v03, $v16, 6
+    vsrl $v04, $v16, 8
+    vsrl8 $v05, $v16, 10
+    vsrl8 $v06, $v16, 12
+    vsrl8 $v07, $v16, 14
+    vand $v01, $v01, $v24
+    vand $v02, $v02, $v24
+    vand $v03, $v03, $v24
+    vand $v04, $v04, $v24
+    vand $v05, $v05, $v24
+    vand $v06, $v06, $v24
+    vand $v07, $v07, $v24
+    sign_extend_2bit
+    store_8 t9
+    addiu t8, 16
+    addiu t9, 0x80
+    addiu t6, -1
+    bnez t6, .Lint2_unpack_loop
+    nop
+
+.Ldecode_done:
 
     move t4, zero
 .Lk_loop:

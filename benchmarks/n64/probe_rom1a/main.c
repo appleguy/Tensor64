@@ -25,12 +25,13 @@ enum {
     TILE_ROWS = 8,
     TILE_COLS = 64,
     TILE_WEIGHT_BYTES = 256,
+    TILE_INT2_WEIGHT_BYTES = 128,
     TILE_RAW_BYTES = 32,
     GUARD_BYTES = 64,
     SAMPLE_REPETITIONS = 5,
 };
 
-enum case_kind { CASE_CONTROL, CASE_ROW_SCALE, CASE_BATCH_K };
+enum case_kind { CASE_CONTROL, CASE_ROW_SCALE, CASE_INT2, CASE_BATCH_K };
 
 typedef struct {
     unsigned rows;
@@ -40,6 +41,7 @@ typedef struct {
     unsigned k_max;
     uint8_t *weights_grouped;
     uint8_t *weights_signed;
+    uint8_t *weights_int2;
     int16_t *activations;       /* [group][k][64] */
     int16_t *activation0;       /* current promoted command expects [cols] */
     int32_t *activation_sums;   /* [group][k] */
@@ -144,6 +146,30 @@ static void set_nibble(uint8_t *weights, unsigned rows, unsigned group,
     weights[p + 1u] = (uint8_t)word;
 }
 
+static void set_int2(uint8_t *weights, unsigned rows, unsigned group,
+    unsigned row, unsigned col, uint32_t value)
+{
+    const size_t tile = (size_t)group * (rows / TILE_ROWS) + row / TILE_ROWS;
+    const size_t p = tile * TILE_INT2_WEIGHT_BYTES + (col / 8u) * 16u +
+        (row % TILE_ROWS) * 2u;
+    uint16_t word = (uint16_t)(((uint16_t)weights[p] << 8) | weights[p + 1u]);
+    const unsigned shift = 2u * (col % 8u);
+    word = (uint16_t)((word & (uint16_t)~(3u << shift)) | ((value & 3u) << shift));
+    weights[p] = (uint8_t)(word >> 8);
+    weights[p + 1u] = (uint8_t)word;
+}
+
+static int32_t signed_int2_code_at(const uint8_t *weights, unsigned rows,
+    unsigned group, unsigned row, unsigned col)
+{
+    const size_t tile = (size_t)group * (rows / TILE_ROWS) + row / TILE_ROWS;
+    const size_t p = tile * TILE_INT2_WEIGHT_BYTES + (col / 8u) * 16u +
+        (row % TILE_ROWS) * 2u;
+    const unsigned lane = col % 8u;
+    const uint8_t packed = weights[p + (lane < 4u ? 1u : 0u)];
+    return t64_probe_int2_decode(packed, lane % 4u);
+}
+
 static bool dataset_init(dataset_t *d, unsigned rows, unsigned cols)
 {
     memset(d, 0, sizeof(*d));
@@ -153,27 +179,31 @@ static bool dataset_init(dataset_t *d, unsigned rows, unsigned cols)
     d->row_tiles = rows / TILE_ROWS;
     d->k_max = K_MAX;
     const size_t weight_bytes = (size_t)d->groups * d->row_tiles * TILE_WEIGHT_BYTES;
+    const size_t int2_weight_bytes = (size_t)d->groups * d->row_tiles * TILE_INT2_WEIGHT_BYTES;
     d->weights_grouped = (uint8_t *)malloc_uncached(weight_bytes);
     d->weights_signed = (uint8_t *)malloc_uncached(weight_bytes);
+    d->weights_int2 = (uint8_t *)malloc_uncached(int2_weight_bytes);
     d->activations = (int16_t *)malloc_uncached((size_t)d->groups * K_MAX * TILE_COLS * sizeof(int16_t));
     d->activation0 = (int16_t *)malloc_uncached((size_t)cols * sizeof(int16_t));
     d->activation_sums = (int32_t *)malloc_uncached((size_t)d->groups * K_MAX * sizeof(int32_t));
     d->baseline_sums = (int32_t *)malloc_uncached((size_t)d->groups * sizeof(int32_t));
     d->tile_scales = (uint16_t *)malloc_uncached((size_t)d->groups * d->row_tiles * sizeof(uint16_t));
     d->row_scales = (uint16_t *)malloc_uncached((size_t)rows * sizeof(uint16_t));
-    if (!d->weights_grouped || !d->weights_signed || !d->activations ||
+    if (!d->weights_grouped || !d->weights_signed || !d->weights_int2 || !d->activations ||
         !d->activation0 || !d->activation_sums || !d->baseline_sums ||
         !d->tile_scales || !d->row_scales)
         return false;
 
     memset(d->weights_grouped, 0, weight_bytes);
     memset(d->weights_signed, 0, weight_bytes);
+    memset(d->weights_int2, 0, int2_weight_bytes);
     for (unsigned g = 0; g < d->groups; ++g) {
         for (unsigned row = 0; row < rows; ++row) {
             for (unsigned col = 0; col < TILE_COLS; ++col) {
                 uint32_t code = (next_random() >> 12) & 15u;
                 set_nibble(d->weights_grouped, rows, g, row, col, code);
                 set_nibble(d->weights_signed, rows, g, row, col, (code - 8u) & 15u);
+                set_int2(d->weights_int2, rows, g, row, col, code & 3u);
             }
         }
     }
@@ -203,6 +233,7 @@ static void dataset_free(dataset_t *d)
 {
     if (d->weights_grouped) free_uncached(d->weights_grouped);
     if (d->weights_signed) free_uncached(d->weights_signed);
+    if (d->weights_int2) free_uncached(d->weights_int2);
     if (d->activations) free_uncached(d->activations);
     if (d->activation0) free_uncached(d->activation0);
     if (d->activation_sums) free_uncached(d->activation_sums);
@@ -215,8 +246,10 @@ static void dataset_free(dataset_t *d)
 static uint32_t input_crc_for(const case_t *c)
 {
     dataset_t *d = c->data;
-    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed : d->weights_grouped;
-    const size_t weight_bytes = (size_t)d->groups * d->row_tiles * TILE_WEIGHT_BYTES;
+    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed :
+        c->kind == CASE_INT2 ? d->weights_int2 : d->weights_grouped;
+    const size_t weight_bytes = (size_t)d->groups * d->row_tiles *
+        (c->kind == CASE_INT2 ? TILE_INT2_WEIGHT_BYTES : TILE_WEIGHT_BYTES);
     uint32_t crc = crc32_update(0, weights, weight_bytes);
     for (unsigned g = 0; g < d->groups; ++g)
         crc = crc32_update(crc, d->activations + ((size_t)g * K_MAX * TILE_COLS),
@@ -265,10 +298,29 @@ static void oracle_symmetric(const dataset_t *d, int32_t *out)
     }
 }
 
+static void oracle_int2(const dataset_t *d, int32_t *out)
+{
+    for (unsigned row = 0; row < d->rows; ++row) {
+        int64_t accumulated = 0;
+        for (unsigned g = 0; g < d->groups; ++g) {
+            int32_t signed_weights[TILE_COLS];
+            const int16_t *act = d->activations + ((size_t)g * K_MAX) * TILE_COLS;
+            for (unsigned col = 0; col < TILE_COLS; ++col)
+                signed_weights[col] = signed_int2_code_at(d->weights_int2,
+                    d->rows, g, row, col);
+            const int64_t dot = t64_probe_dot_i32_i16(signed_weights, act, TILE_COLS);
+            accumulated += t64_probe_grouped_contribution(dot,
+                d->tile_scales[g * d->row_tiles + row / TILE_ROWS]);
+        }
+        out[row] = (int32_t)accumulated;
+    }
+}
+
 static uint32_t tile_dot_reference(const case_t *c, unsigned k, int32_t out[TILE_ROWS])
 {
     dataset_t *d = c->data;
-    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed : d->weights_grouped;
+    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed :
+        c->kind == CASE_INT2 ? d->weights_int2 : d->weights_grouped;
     const unsigned group = 0;
     const unsigned row_base = 0;
     const int16_t *acts = d->activations + ((size_t)group * K_MAX + k) * TILE_COLS;
@@ -277,7 +329,9 @@ static uint32_t tile_dot_reference(const case_t *c, unsigned k, int32_t out[TILE
         for (unsigned col = 0; col < TILE_COLS; ++col) {
             tile_weights[col] = c->kind == CASE_ROW_SCALE
                 ? signed_code_at(weights, d->rows, group, row_base + r, col)
-                : (int32_t)code_at(weights, d->rows, group, row_base + r, col);
+                : c->kind == CASE_INT2
+                    ? signed_int2_code_at(weights, d->rows, group, row_base + r, col)
+                    : (int32_t)code_at(weights, d->rows, group, row_base + r, col);
         }
         out[r] = (int32_t)t64_probe_dot_i32_i16(tile_weights, acts, TILE_COLS);
     }
@@ -288,14 +342,16 @@ static bool run_probe_compute_control(const case_t *c,
     uint32_t *start, uint32_t *issue, uint32_t *end, uint32_t *dmem_ok)
 {
     dataset_t *d = c->data;
-    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed : d->weights_grouped;
+    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed :
+        c->kind == CASE_INT2 ? d->weights_int2 : d->weights_grouped;
     const int16_t *acts = d->activations;
     uint8_t *guarded = alloc_guarded((size_t)c->k * TILE_RAW_BYTES + 8u);
     if (!guarded)
         return false;
-    const uint32_t mode = c->kind == CASE_ROW_SCALE ? 1u : 0u;
+    const uint32_t mode = c->kind == CASE_ROW_SCALE ? 1u :
+        c->kind == CASE_INT2 ? 2u : 0u;
 
-    rspq_write(probe_overlay, CMD_PROBE_PRELOAD, phys24(weights), phys24(acts), c->k, 0);
+    rspq_write(probe_overlay, CMD_PROBE_PRELOAD, phys24(weights), phys24(acts), c->k, mode);
     rspq_flush();
     rspq_wait();
 
@@ -373,7 +429,8 @@ static bool run_candidate(const case_t *c, sample_result_t *r)
 {
     dataset_t *d = c->data;
     const unsigned k = c->k;
-    const uint32_t mode = c->kind == CASE_ROW_SCALE ? 1u : 0u;
+    const uint32_t mode = c->kind == CASE_ROW_SCALE ? 1u :
+        c->kind == CASE_INT2 ? 2u : 0u;
     const size_t tile_count = (size_t)d->groups * d->row_tiles;
     const size_t tile_stride = (size_t)k * TILE_RAW_BYTES + 8u;
     const size_t raw_bytes = tile_count * tile_stride;
@@ -387,13 +444,16 @@ static bool run_candidate(const case_t *c, sample_result_t *r)
         return false;
     }
 
-    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed : d->weights_grouped;
+    const uint8_t *weights = c->kind == CASE_ROW_SCALE ? d->weights_signed :
+        c->kind == CASE_INT2 ? d->weights_int2 : d->weights_grouped;
     r->dma_start = TICKS_READ();
     for (unsigned g = 0; g < d->groups; ++g) {
         const int16_t *act_tile = d->activations + ((size_t)g * K_MAX * TILE_COLS);
         for (unsigned rt = 0; rt < d->row_tiles; ++rt) {
             const size_t tile_index = (size_t)g * d->row_tiles + rt;
-            const uint8_t *w_tile = weights + tile_index * TILE_WEIGHT_BYTES;
+            const size_t weight_stride = c->kind == CASE_INT2
+                ? TILE_INT2_WEIGHT_BYTES : TILE_WEIGHT_BYTES;
+            const uint8_t *w_tile = weights + tile_index * weight_stride;
             uint8_t *out_tile = raw + GUARD_BYTES + tile_index * tile_stride;
             rspq_write(probe_overlay, CMD_PROBE_RUN,
                 phys24(w_tile), phys24(act_tile), phys24(out_tile), k,
@@ -424,6 +484,9 @@ static bool run_candidate(const case_t *c, sample_result_t *r)
                         dot -= 8 * sum;
                         dot = t64_probe_grouped_contribution(dot,
                             d->tile_scales[g * d->row_tiles + rt]);
+                    } else if (c->kind == CASE_INT2) {
+                        dot = t64_probe_grouped_contribution(dot,
+                            d->tile_scales[g * d->row_tiles + rt]);
                     }
                     accum[(size_t)ki * d->rows + row] += dot;
                 }
@@ -442,6 +505,8 @@ static bool run_candidate(const case_t *c, sample_result_t *r)
 
     if (c->kind == CASE_ROW_SCALE)
         oracle_symmetric(d, expected);
+    else if (c->kind == CASE_INT2)
+        oracle_int2(d, expected);
     else
         for (unsigned ki = 0; ki < k; ++ki)
             oracle_grouped(d, ki, expected + (size_t)ki * d->rows);
@@ -523,8 +588,9 @@ int main(void)
     debug_init_usblog();
     sc64aux_init(NULL);
     t64_hwtelemetry_init();
-    t64_hwtelemetry_logf("META,schema=1,kind=probe_rom1a,probe_revision=1,activation_qmax=8191,"
+    t64_hwtelemetry_logf("META,schema=1,kind=probe_rom1a,probe_revision=2,activation_qmax=8191,"
         "group_contract=q15_per_8row_tile_scale_512,output_contract=q6_floor_div_512,"
+        "int2_contract=signed_twos_complement_2bit_q15_per_8row_x64_tile_scale_512,"
         "batchk_contract=per_activation_grouped_int4,physical_run=deferred_to_hil\n");
     t64_hwtelemetry_logf("META,rom_build_id=%s\n", T64_ROM_BUILD_ID);
 
@@ -541,7 +607,7 @@ int main(void)
         return 1;
     }
 
-    case_t cases[10];
+    case_t cases[12];
     unsigned n = 0;
     dataset_t *datasets[2] = {&small, &large};
     const char *shape_names[2] = {"32x64", "512x512"};
@@ -550,6 +616,8 @@ int main(void)
             .kind = CASE_CONTROL, .data = datasets[s], .k = 1};
         cases[n++] = (case_t){.id = s == 0 ? "row_scale_32x64" : "row_scale_512x512",
             .kind = CASE_ROW_SCALE, .data = datasets[s], .k = 1};
+        cases[n++] = (case_t){.id = s == 0 ? "int2_signed_32x64" : "int2_signed_512x512",
+            .kind = CASE_INT2, .data = datasets[s], .k = 1};
         cases[n++] = (case_t){.id = s == 0 ? "batchk2_32x64" : "batchk2_512x512",
             .kind = CASE_BATCH_K, .data = datasets[s], .k = 2};
         cases[n++] = (case_t){.id = s == 0 ? "batchk4_32x64" : "batchk4_512x512",
@@ -559,10 +627,10 @@ int main(void)
         (void)shape_names;
     }
 
-    t64_hwtelemetry_logf("META,case_count=10,warmup_per_case=1,repetitions=5,order=ascending_then_descending,"
+    t64_hwtelemetry_logf("META,case_count=12,warmup_per_case=1,repetitions=5,order=ascending_then_descending,"
         "timer=cp0_count,ticks_per_second=%u,compute_only_feature=resident_8x64_tile\n",
         (unsigned)TICKS_PER_SECOND);
-    t64_hwtelemetry_checkpoint(T64_HW_STAGE_RSP_PROBE, 0, 10, 0);
+    t64_hwtelemetry_checkpoint(T64_HW_STAGE_RSP_PROBE, 0, 12, 0);
 
     for (unsigned i = 0; i < n; ++i) {
         sample_result_t warm;

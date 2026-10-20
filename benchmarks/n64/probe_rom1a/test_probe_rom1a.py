@@ -24,7 +24,7 @@ MANIFEST = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
 def capture(*, corrupt_crc: bool = False, break_order: bool = False) -> bytes:
     cases = [entry["case_id"] for entry in MANIFEST["predictions"]]
     lines = [
-        "META,schema=1,kind=probe_rom1a,probe_revision=1",
+        "META,schema=1,kind=probe_rom1a,probe_revision=2",
         "META,rom_build_id=t64rom1:test-build",
     ]
     repetitions = MANIFEST["repetitions"]["measured_samples_per_case"]
@@ -90,8 +90,8 @@ class ProbeRom1aVerifierTests(unittest.TestCase):
     def test_complete_capture(self):
         result = verify_probe_rom1a.verify_capture(capture(), MANIFEST)
         self.assertEqual(result["status"], "validated_complete")
-        self.assertEqual(result["sample_rows"], 50)
-        self.assertEqual(result["cases"], 10)
+        self.assertEqual(result["sample_rows"], 60)
+        self.assertEqual(result["cases"], 12)
 
     def test_output_crc_mismatch_rejected(self):
         with self.assertRaisesRegex(ValueError, "output/oracle CRC mismatch"):

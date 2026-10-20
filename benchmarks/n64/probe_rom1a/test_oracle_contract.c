@@ -18,5 +18,11 @@ int main(void)
         return 3;
     if (t64_probe_row_scale_output(dot, 4096) != -966528)
         return 4;
+    const uint8_t packed_int2 = 0xe4; /* low-to-high codes: 0,1,-2,-1 */
+    if (t64_probe_int2_decode(packed_int2, 0) != 0 ||
+        t64_probe_int2_decode(packed_int2, 1) != 1 ||
+        t64_probe_int2_decode(packed_int2, 2) != -2 ||
+        t64_probe_int2_decode(packed_int2, 3) != -1)
+        return 5;
     return 0;
 }

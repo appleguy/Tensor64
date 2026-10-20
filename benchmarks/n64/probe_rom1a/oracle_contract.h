@@ -20,6 +20,12 @@ static inline int32_t t64_probe_floor_div_512(int64_t value)
     return (int32_t)-(((-value) + 511) / 512);
 }
 
+static inline int32_t t64_probe_int2_decode(uint8_t packed, unsigned lane)
+{
+    const int32_t code = (packed >> (2u * lane)) & 3u;
+    return code >= 2 ? code - 4 : code;
+}
+
 static inline int32_t t64_probe_grouped_contribution(int64_t centered_dot,
     uint16_t q15_scale)
 {

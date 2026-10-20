@@ -126,3 +126,8 @@ Facts for picks (kept):
 
 - 17:02 GLM leads merged (owner request): new GLM Lead = herdr glm-lead (pane w1:pK, Opus high) owns the W4 Full run (19:30-23:00, sha 4e8ffcff verified) and Flash; send GLM questions there.
 - 17:12 Fable returned -> docs/research_notes/2026-10-19_w4_review_fable_v1.md; cost in ledger; worktree + branch agent-a97681f9c2116104b removed, guard OK. Candidate actions it raised (act only after all reviews are graded): stratified cloze NLL re-score of L255 vs L257 (no training); SD p99.9 latency under PI streaming; physical C2a synthetic plan (slot reuse + SD) and C3 ping-pong; teacher KD; better instrument than MC600. Waiting: Sol (w2:p2X, zd f7db), GLM Full (glm-lead), Flash (glm-lead/WRX80 GO), ROM 1a ca61, ROM 2 hang c5b4. Self-clear #2 rescheduled now.
+- 17:08 PDT (machine clock; the "17:12" label above ran fast) restart after self-clear #2. Both c5b4 (ROM 2 hang) and Sol f7db had stopped
+  on the guard (Fable branch); ca61 (ROM 1a v2) built ROM sha fcf5111b..., froze INT2 predictions df7ea01, but did not commit (guard).
+  Sol draft committed verbatim b3c97b5 (sha256 00c3b7d8...); Sol pane closed. 17:1x re-prompted ca61 (w2:p2S) to commit and c5b4
+  (w2:p2V) to restart its task. GLM-WRX80 Lead retired: Flash request now with "GLM Lead: performance tuning + evals (Mac + WRX80)";
+  3090 slot was never booked (Flash stays non-blocking). Have now: Fable + Sol answers. Waiting: GLM Full, Flash, ca61, c5b4.
