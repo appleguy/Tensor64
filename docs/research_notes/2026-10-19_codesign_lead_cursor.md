@@ -326,3 +326,4 @@ Facts for picks (kept):
   e0db083c, 21:34:50-22:42:14, 3382 prompt + 8205 completion tok, decode 2.30 tok/s; r1 batch-4 crashed at 8193 KV, no duplicates).
   W4 Full (Mac) still running. Plan: grade all four blind together when Full lands (not part of the /goal).
 - 22:58 plan header corrections (audit rows 4/7/9/10/13); eval instrument + teacher Stage 0 dispatched; T64 Lead heads-up; handoff #10, self-clear.
+- 22:59 self-clear #10 ABORTED: the 22:31 herdr-goal set fired at turn end together with the relaunch /exit -> "/exit" typed into the /goal text, goal truncated, relaunch "did not exit". Reported to z-agent Lead (per-pane lock suggestion). Workaround: herdr-goal pause self (waits on 5 workers) -> self-clear in the next turn -> fresh session re-sets the goal from goals/t64-codesign.txt (correct text).
