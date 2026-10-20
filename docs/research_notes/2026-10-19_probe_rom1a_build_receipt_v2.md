@@ -100,3 +100,76 @@ guest completion, SRAM capture, and strict verification, then issues the
 guaranteed AUX reboot. The ROM records 12 cases × five measured samples after
 one warmup per case. Only the future identified physical capture can establish
 console timing or correctness.
+
+## v2c: RSP DMEM audit and case markers
+
+**Source commit:** `4bb7efa8b94ae96afcc5be948b63b4f2c0717cdb` (includes the
+Probe ROM 1a instrumentation and bounds-check change in `8b29435`). The frozen
+`manifest.json` predictions were not changed.
+
+### Cause and fix
+
+The v2b physical crash dump reports corrupted RSPQ state, but a source and built
+RSP ELF audit did **not** find a DMEM buffer overrun. In the probe ELF, libdragon
+reserves DMEM `[0x000,0x200)`, the overlay data is `[0x200,0xC90)`, and the saved
+state is `[0x220,0xC40)`. Across all 12 frozen cases, the largest activation,
+packed-weight, and output DMAs are 1,024, 256, and 264 bytes. The decoded-weight
+vector stores cover 1,024 bytes; output vector stores cover at most 256 bytes,
+followed by an 8-byte status range. Each range fits its ELF-symbol-defined
+buffer. The scaled INT4 control overlay was also checked: its data is
+`[0x200,0xF80)` and saved state `[0x220,0xF30)`; its 512-row control ranges fit.
+
+The physical crash cause therefore remains unproven. The fix in this build
+exposes each probe buffer boundary in the RSP ELF, adds a host-side ELF-symbol
+and frozen-case-table bounds checker with rejection tests, and logs USB
+`CASE_BEGIN` / `CASE_END` markers for every warmup and sample. Markers sit
+outside `run_one()` and its timed intervals so a future HIL capture can name the
+case where execution stops.
+
+Audit locators: probe buffers and DMA/store sites are in
+`benchmarks/n64/probe_rom1a/rsp_i4_probe.S:16-43,164-198,204-257,260-433`;
+the CPU command drivers and case table are in
+`benchmarks/n64/probe_rom1a/main.c:341-383,428-527,610-663`. The control
+overlay's ranges are defined in `benchmarks/n64/kernels/rsp_scaled_i4.S:13-43`
+and its batch DMA/store path at `401-737`. libdragon source-derived bounds are
+from pinned revision
+`trunk@e356bf3f56f7afbf7e5246329562f145965cfdfc`: `include/rsp_queue.inc:56-73`
+documents overlay data and saved state, `include/rsp_queue.inc:352-382`
+reserves the queue DMEM prefix, `include/rspq_constants.h:15` sets the queue
+buffer to 0x100 bytes, and `include/rsp_dma.inc:42-65` documents 8-byte DMA
+addressing and destination adjustment. These are source-derived layout and API
+facts, not a physical diagnosis.
+
+### Build and verification
+
+Built from source commit `4bb7efa` with the native toolchain. ROM:
+`/Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2c/probe_rom1a.z64`, 229,376
+bytes, SHA256
+`ca5fad4fa20e678c196bdfb34d08e056950b84d34ce8d894c408d898fe228c8c`.
+The paired ELF SHA256 is
+`5edc48f2cd47881c3934d8dbc305546d8fa220b5298894581720080de8bf38da`.
+The ROM retains the `NZL` SRAM marker. The build manifest records both
+artifacts and reports no physical upload or measurement.
+
+The built-ELF audit covered all 12 manifest cases (96 probe ranges) and both
+control shapes (16 scaled-kernel ranges). Host tests passed:
+
+```sh
+T64_PROBE_ROM1A_RSP_ELF=/Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2c_obj/rsp_i4_probe.elf \
+T64_PROBE_ROM1A_SCALED_RSP_ELF=/Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2c_obj/rsp_scaled_i4.elf \
+T64_MIPS_NM=/Users/tech/.local/share/n64-toolchain/bin/mips64-elf-nm \
+  /opt/anaconda3/bin/python3 -m pytest -q benchmarks/n64/probe_rom1a/
+# 7 passed
+```
+
+### Physical HIL handoff
+
+No console, cart, USB, or serial access was performed. The authorized operator
+can run:
+
+```sh
+python3 scripts/run_probe_rom1a_physical.py \
+  --build /Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2c \
+  --output benchmarks/n64/results/physical-sc64/probe-rom1a-v2c-20261019 \
+  --wait-lock 300 --session-limit 1200
+```
