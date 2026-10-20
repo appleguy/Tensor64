@@ -760,3 +760,17 @@ Facts for picks (kept):
 - 13:28 B v3 24/24 strict PASS (no failures, no reset). Aggregates: v1 x7, v2 x6 (summary_b_v2_6.json), v3 x24
   (summary_b_v3.json, zhash ac204de1...). Results note ROM B v3 section + ledger row f4b5604 -> GOAL MET. SOL6 worker f4ae
   done (102cab2, not yet reviewed). Console lane released to Neural Dream (~5 min). Context ~215k -> handoff #24, self-clear.
+- 13:3x RESTART after handoff #24. Goal review: UPDATED (W7 goal met f4b5604; new bounded result = SOL6 vs SOL5 console A/B,
+  receipt review, Sol's 4 pre-registered ranges scored, owner told) -> goals/t64-codesign.txt + herdr-goal self. Owner asks
+  from the last 60 min: all in the table, answered/standing. Sol discovery: 22c800b sol7_results.md = phase 1/6 recon, no SOL7
+  predictions yet (it commits them before any console run). Peer glm-lead MTP speed test: gave batch4 t64_03_moe_shape as
+  request.json (t64_02 stale after W7). Peer z-agent Lead 13:3x: Claude quota brake to Fri 4 AM -> one bg wait per batch,
+  bounded code via `zd send --auto bounded-code`, agy for senior-review/idea seats.
+- 13:4x SOL6 receipt 102cab2 REVIEWED: (1) "startup absolute-sum guard" exists only as rb_scale_bound in
+  resident_block_rsp_v2/rb_math.c:54-64, not linked by e2e_decoder_v1/SOL5 (Makefile stages only the .S) -> the SOL5 .S:7-8
+  comment is false for this path; Sol's prefix-overflow cancellation case is a real contract bug in SOL5 (saturating high VADD),
+  fixed in SOL6 by modular VADDC + captured carry (unexercised by real weights; console checks the normal path). (2) DMA:
+  height-1 DMA_SIZE(K*8,1) source-consistent. (3) diff limited to scale cursor/slab DMA + carry-add, as stated.
+  COMPOSITE PREDICTION (ANALYTIC, frozen before the A/B; the decoder times stages, not shapes): body mix per layer pass =
+  2x512x512 + 2x128x512 (unpredicted; take 512x512's 122.5) + 2x1024x512 + 512x1024 -> MAC-weighted harmonic = 122.6
+  [113.5, 134.8] MMAC/s; head = 8192x128 + 128x512 -> 121.6 [113.0, 134.0]. Sol's delta claim: SOL6 ~ +1.5% vs SOL5.
