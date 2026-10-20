@@ -162,11 +162,20 @@ static void sc64aux_handle_message(uint32_t message, int from_interrupt)
     }
 }
 
+/*
+ * A CART IRQ that lands while the CPU streams from the cart with PI DMA used to
+ * lose host messages: the PI reset below cuts the DMA, and the first PIO read
+ * after it comes back wrong (open bus 0x00180018 or 0), so the REBOOT was
+ * echoed as garbage and dropped (3 of 4 runs, MEASURED-PHYS, captures
+ * hang_recovery_v1 20261020-070318, hang_recovery_v2 20261020-071258 and
+ * 20261020-071621). Both guards below fixed it on the console (3/3 each);
+ * the default uses both. 0 disables either (hang probe variants).
+ */
 #ifndef SC64AUX_IRQ_DMA_WAIT_MS
-#define SC64AUX_IRQ_DMA_WAIT_MS 0
+#define SC64AUX_IRQ_DMA_WAIT_MS 50
 #endif
 #ifndef SC64AUX_IRQ_ID_HANDSHAKE_MS
-#define SC64AUX_IRQ_ID_HANDSHAKE_MS 0
+#define SC64AUX_IRQ_ID_HANDSHAKE_MS 10
 #endif
 
 static void sc64aux_cart_interrupt(void)
@@ -175,10 +184,7 @@ static void sc64aux_cart_interrupt(void)
         return;
 
 #if SC64AUX_IRQ_DMA_WAIT_MS > 0
-    /*
-     * Experimental (hang_recovery pi_dma_wait): let an in-flight PI DMA
-     * finish, bounded, before the PI reset below aborts it.
-     */
+    /* Let an in-flight PI DMA finish, bounded, before the PI reset below. */
     uint32_t wait_start = TICKS_READ();
     while ((*AUX_PI_STATUS & 3u) &&
             (uint32_t)(TICKS_READ() - wait_start) <
@@ -196,9 +202,8 @@ static void sc64aux_cart_interrupt(void)
 
 #if SC64AUX_IRQ_ID_HANDSHAKE_MS > 0
     /*
-     * Experimental (hang_recovery pi_dma_idcheck): a PI reset that cuts a cart
-     * DMA can leave the first PIO read as open bus (0x00180018 for AUX,
-     * hang_recovery_v2 capture 20261020-071258). Re-read SC64's ID, bounded,
+     * DMA longer than the wait: the reset cut it, and the first PIO read after
+     * that is wrong (hs_reads was 2 in 3/3 runs). Re-read SC64's ID, bounded,
      * until the cart answers again.
      */
     uint32_t hs_start = TICKS_READ();

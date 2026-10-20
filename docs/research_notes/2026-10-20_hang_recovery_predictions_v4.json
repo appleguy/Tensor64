@@ -1,0 +1,70 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "experiment": "H-P1 acceptance (v4): the five base hang kinds with the fixed default ISR (sc64aux.c DMA wait 50 ms + ID handshake 10 ms), pi_dma_loop x3, plus pi_dma_gap",
+  "frozen_by": "t64-codesign",
+  "frozen_note": "Frozen 2026-10-20 ~07:30 PDT before the v4 console run. ROMs hang_recovery_v2/build SHA256SUMS (HANG_BUILD hang_recovery_v4). Order: spin_irq, pi_dma_loop, rsp_spin, pi_dma_loop, rsp_dma_spin, pi_dma_loop, spin_irq_off, pi_dma_gap. Echo = host send -> matching PKT X (includes ~40 ms host subprocess start); next line = first guest line after the reboot, which waits 3.0 s after boot.",
+  "basis": "MEASURED-PHYS v1 (20261020-070318) and v2/v3 (20261020-071258, 20261020-071621): wait-only 3/3, handshake-only 3/3, legacy 1/4.",
+  "predictions": [
+    {
+      "id": "A1",
+      "kind": "spin_irq",
+      "claim": "recovered, echo <= 250 ms",
+      "p": 0.95
+    },
+    {
+      "id": "A2",
+      "kind": "rsp_spin",
+      "claim": "recovered, echo <= 250 ms",
+      "p": 0.95
+    },
+    {
+      "id": "A3",
+      "kind": "rsp_dma_spin",
+      "claim": "recovered, echo <= 250 ms",
+      "p": 0.93
+    },
+    {
+      "id": "A4",
+      "kind": "pi_dma_loop",
+      "claim": "recovered 3/3, echo <= 250 ms",
+      "p": 0.85
+    },
+    {
+      "id": "A4h",
+      "kind": "pi_dma_loop",
+      "claim": "hs_reads == 1 in all 3 (the wait lets the 64 KiB DMA finish, so the reset meets an idle PI)",
+      "p": 0.75
+    },
+    {
+      "id": "A5",
+      "kind": "spin_irq_off",
+      "claim": "recovered_late, echo 5.5-6.5 s after send (interrupts off until ENTER+8 s; send at ENTER+2 s)",
+      "p": 0.85
+    },
+    {
+      "id": "A6",
+      "kind": "pi_dma_gap",
+      "claim": "recovered",
+      "p": 0.9
+    },
+    {
+      "id": "AT",
+      "kind": "interrupt-enabled kinds",
+      "claim": "next guest line 3.0-3.25 s after send (reboot itself <= 0.25 s)",
+      "p": 0.85
+    },
+    {
+      "id": "AI",
+      "kind": "all",
+      "claim": "identify succeeds after every run",
+      "p": 0.95
+    },
+    {
+      "id": "AO",
+      "kind": "all",
+      "claim": "no owner reset needed",
+      "p": 0.95
+    }
+  ],
+  "decision": "All hit -> commit the capture as the acceptance, write the hang table note and the probe-author rule (SC64 protocol doc). Any pi_dma_loop miss -> keep investigating before calling the PI-wait kind fixed."
+}

@@ -14,14 +14,15 @@
  * interrupts enabled, so a teardown reboot never re-enters a hang.
  *
  * Kinds 5-7 are pi_dma_loop variants (hang_recovery v2): pi_dma_wait builds
- * sc64aux.c with SC64AUX_IRQ_DMA_WAIT_MS (ISR lets the DMA finish before its PI
- * reset), pi_dma_poll masks the CART IRQ and polls AUX between DMAs, pi_dma_gap
+ * sc64aux.c with only SC64AUX_IRQ_DMA_WAIT_MS (ISR lets the DMA finish before
+ * its PI reset), pi_dma_poll masks the CART IRQ and polls AUX between DMAs, pi_dma_gap
  * leaves the PI idle 1 ms after each DMA. Before the bounded self-reboot every
  * kind stores the CART IRQ count, last AUX message and SC64 SCR in marker
  * words 2-4; the next boot prints them on its IDLE,after=expired line.
- * v3: pi_dma_idcheck (kind 8) builds sc64aux.c with SC64AUX_IRQ_ID_HANDSHAKE_MS
- * (no DMA wait: after the PI reset the ISR re-reads SC64's ID until it
- * answers). A reboot hook stores the IRQ count, last message and handshake
+ * v3: pi_dma_idcheck (kind 8) builds sc64aux.c with only
+ * SC64AUX_IRQ_ID_HANDSHAKE_MS (no DMA wait: after the PI reset the ISR re-reads
+ * SC64's ID until it answers). v4: sc64aux.c defaults to both guards, so
+ * pi_dma_loop and pi_dma_gap now run the fixed ISR. A reboot hook stores the IRQ count, last message and handshake
  * read count (word 5) so the REBOOTED line reports them too.
  */
 #include <libdragon.h>
@@ -36,7 +37,7 @@
 #ifndef HANG_KIND_ID
 #define HANG_KIND_ID 0
 #endif
-#define HANG_BUILD "hang_recovery_v3"
+#define HANG_BUILD "hang_recovery_v4"
 
 #define HANG_BOUND_MS 12000u
 #define HANG_IRQ_OFF_MS 8000u

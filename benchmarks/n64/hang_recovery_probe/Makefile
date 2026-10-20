@@ -24,14 +24,14 @@ else ifeq ($(HANG_KIND),spin_irq_off)
 HANG_KIND_ID = 4
 else ifeq ($(HANG_KIND),pi_dma_wait)
 HANG_KIND_ID = 5
-CFLAGS += -DSC64AUX_IRQ_DMA_WAIT_MS=50
+CFLAGS += -DSC64AUX_IRQ_DMA_WAIT_MS=50 -DSC64AUX_IRQ_ID_HANDSHAKE_MS=0
 else ifeq ($(HANG_KIND),pi_dma_poll)
 HANG_KIND_ID = 6
 else ifeq ($(HANG_KIND),pi_dma_gap)
 HANG_KIND_ID = 7
 else ifeq ($(HANG_KIND),pi_dma_idcheck)
 HANG_KIND_ID = 8
-CFLAGS += -DSC64AUX_IRQ_ID_HANDSHAKE_MS=10
+CFLAGS += -DSC64AUX_IRQ_DMA_WAIT_MS=0 -DSC64AUX_IRQ_ID_HANDSHAKE_MS=10
 else
 $(error unsupported HANG_KIND=$(HANG_KIND))
 endif

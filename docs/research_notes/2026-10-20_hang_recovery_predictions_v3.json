@@ -54,5 +54,32 @@
       "p": 0.93
     }
   ],
-  "decision": "Default ISR fix = bounded DMA wait (50 ms) + ID handshake if idcheck recovers 3/3, else wait only plus a probe-author rule (single PI DMA <= the wait bound or poll AUX between chunks). Then the five base kinds are re-run as the acceptance capture with the new default, predictions frozen again."
+  "decision": "Default ISR fix = bounded DMA wait (50 ms) + ID handshake if idcheck recovers 3/3, else wait only plus a probe-author rule (single PI DMA <= the wait bound or poll AUX between chunks). Then the five base kinds are re-run as the acceptance capture with the new default, predictions frozen again.",
+  "v3_result": {
+    "capture": "/Volumes/NVM/Tensor64-Private/working/hang_recovery_v2/captures/20261020-071621 (verify_capture OK; ROM_SHA256SUMS there)",
+    "label": "MEASURED-PHYS",
+    "runs": [
+      "pi_dma_loop not_recovered (guest echoed 00000000; IDLE diag irq_count=1 last_msg=0x00000000)",
+      "pi_dma_idcheck recovered echo 48.3 ms, hs_reads=2",
+      "pi_dma_wait recovered echo 47.7 ms (guest echo 4.5 ms)",
+      "pi_dma_gap recovered echo 48.8 ms",
+      "pi_dma_loop recovered echo 49.4 ms",
+      "pi_dma_idcheck recovered echo 46.5 ms, hs_reads=2",
+      "pi_dma_wait recovered echo 53.2 ms (guest echo 7.3 ms)",
+      "pi_dma_gap not_recovered (guest echoed 00180018)",
+      "pi_dma_idcheck recovered echo 63.9 ms, hs_reads=2",
+      "pi_dma_poll recovered echo 75.6 ms (guest echo 10.2 ms)"
+    ],
+    "scores": {
+      "E1": "MISS (1 of 2 not_recovered; legacy ISR lost the REBOOT in 3 of 4 runs over v1-v3)",
+      "E2": "HIT (3/3)",
+      "E2h": "HIT (hs_reads=2 in 3/3: first PIO read after the mid-DMA reset is always wrong here)",
+      "E3": "HIT (2/2; 3/3 with v2)",
+      "E4": "HIT as stated false: 1 of 2 (2 of 3 with v2), p .30 for 2/2",
+      "E5": "HIT",
+      "EI": "HIT",
+      "EO": "HIT"
+    },
+    "decision_taken": "sc64aux.c default = both guards (DMA wait 50 ms, then PI reset, then ID handshake 10 ms)."
+  }
 }
