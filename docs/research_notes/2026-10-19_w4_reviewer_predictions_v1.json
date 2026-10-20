@@ -1,0 +1,62 @@
+{
+  "schema": "t64.w4_reviewer_predictions.v1",
+  "created": "2026-10-19T17:20-07:00",
+  "by": "t64-codesign",
+  "purpose": "Frozen W4 reviewer pre-registrations, transcribed from the committed answers, for grading against later real runs. All values are each reviewer's HYPOTHESIS; none is a measurement. Add GLM Full and Flash rows when they return; grade only against MEASURED-GPU (training) or MEASURED-PHYS (console) results.",
+  "prompt_sha256": "93654fa2d57ca08f9c000dc83a4afa5bd781c6c1e8d48da26189b2b42432ae16",
+  "sources": {
+    "fable": "docs/research_notes/2026-10-19_w4_review_fable_v1.md (e7727e1)",
+    "sol": "docs/research_notes/2026-10-19_w4_review_sol_v1.md (b3c97b5; sha256 00c3b7d8...)"
+  },
+  "lead_frozen_reference": {
+    "w5_arms_sim": "codesign/results/w5-arms-sim-v1/predictions.json (SIM ms/token)",
+    "rom1a_int2_mmacs": "145 [80, 230] (2026-10-19_rsp_cpu_ceiling_and_probe_plan_v1.md; frozen in df7ea01)"
+  },
+  "q2_vs_L255_at_2p8B_tokens": {
+    "grade_against": "2.8B-token matched runs vs L255 (not yet scheduled); proxy-order item graded on W5 50M/200M arms vs those 2.8B runs",
+    "units": "delta val NLL / delta MC600 acc_norm, point and 80% interval",
+    "fable": {
+      "C1_4x":  {"nll": [-0.028, -0.045, -0.012], "mc": [0.005, -0.020, 0.030]},
+      "C1_12x": {"nll": [-0.045, -0.075, -0.015], "mc": [0.008, -0.020, 0.035]},
+      "C2a":    {"nll": [-0.020, -0.050, 0.015],  "mc": [0.005, -0.025, 0.030]},
+      "C2b":    {"nll": [-0.028, -0.065, 0.015],  "mc": [0.005, -0.025, 0.030]},
+      "C3":     {"nll": [-0.045, -0.075, -0.015], "mc": [0.010, -0.020, 0.035]},
+      "C4":     {"nll": [-0.025, -0.040, -0.010], "mc": [-0.005, -0.030, 0.020]},
+      "C5":     {"nll": [-0.020, -0.045, 0.005],  "mc": [0.005, -0.020, 0.030]},
+      "nll_order": "C3 ~ C1-12x > C1-4x ~ C2b > C4 ~ C2a ~ C5",
+      "first_matching_proxy": {"650M": 0.45, "200M": 0.20, "50M": 0.05}
+    },
+    "sol": {
+      "C1_4x":  {"nll": [-0.035, -0.070, 0.005],  "mc": [0.008, -0.020, 0.036]},
+      "C1_12x": {"nll": [-0.045, -0.100, 0.015],  "mc": [0.012, -0.025, 0.049]},
+      "C2a":    {"nll": [-0.015, -0.080, 0.060],  "mc": [0.004, -0.030, 0.038]},
+      "C2b":    {"nll": [-0.020, -0.105, 0.075],  "mc": [0.005, -0.035, 0.045]},
+      "C3":     {"nll": [-0.065, -0.120, -0.010], "mc": [0.015, -0.015, 0.045]},
+      "C4":     {"nll": [-0.030, -0.055, -0.005], "mc": [-0.004, -0.033, 0.025]},
+      "C5":     {"nll": [-0.040, -0.085, 0.005],  "mc": [0.010, -0.020, 0.040]},
+      "family_order_nll": "C3, C5, C1, C4, C2 (C1 rep = 4x, C2 rep = C2a)",
+      "family_order_mc": "C3, C5, C1, C2, C4",
+      "first_matching_proxy": {"650M_point": true, "p_nll": 0.35, "p_mc": 0.20}
+    }
+  },
+  "q4_rsp_sustained_mmacs": {
+    "grade_against": "ROM 1a physical (INT2 case; per-row-scale and batch-4 cases only if a probe implements them)",
+    "baseline_measured_phys": 120.7,
+    "fable": {"int4_per_row_symmetric": [150, 128, 185], "batch4_gemm_all_cols": [320, 240, 400], "int2": [125, 95, 160]},
+    "sol":   {"int4_per_row_symmetric": [165, 130, 215], "batch4_gemm_all_cols": [245, 180, 330], "int2": [160, 105, 235]}
+  },
+  "q5c_moe_top1_shared_beats_equal_active_mac_dense_at_2p8B": {
+    "grade_against": "C2 vs compute-matched dense control at 2.8B (W5 X3/X4 vs X0 at 200M is a proxy only)",
+    "fable": {"p_nll_C2a": 0.70, "p_nll_C2b": 0.65, "p_mc_beyond_noise": 0.5},
+    "sol": {"p_mc_paired": 0.55}
+  },
+  "q7_physical_ms_per_token": {
+    "grade_against": "console synthetic execution plans under sc64_session",
+    "fable": {"C2a_slot_reuse_plus_SD": [535.4, 489, 582], "C3_pingpong_plus_SD": [526.9, 488, 566], "note": "Fable reused the brief's SIM numbers as its frozen predictions"},
+    "sol":   {"C2b_slot_reuse_plus_SD": [560, 490, 720], "C3_pingpong_plus_SD": [550, 485, 690], "note": "own forecasts"}
+  },
+  "q6_sd_tail": {
+    "fable": "accept per-token SD if 8 x p99.9(512 B random read, with and without ~7 MB/token PI streaming) < 30 ms; p99.9 stalls of tens of ms plausible (GC)",
+    "sol": "tail latency under shared traffic is the accompanying hardware risk; replay access traces with representative PI work"
+  }
+}
