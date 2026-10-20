@@ -140,3 +140,9 @@ Facts for picks (kept):
   --output benchmarks/n64/results/physical-sc64/probe-rom1a-v2-20261019 --wait-lock 300 --session-limit 1200` (log hil_run_1.log in
   the build dir). Tabs labeled "t64-codesign: ..." per z-agent docs/HERDR_LAYOUT.md; close my worker tabs once I have results.
   WAITING: ROM 1a HIL, c5b4 ROM 2 hang, b41c SD tail, GLM Full (glm-lead 19:30-23:00), Flash (GLM Lead: performance tuning + evals).
+- 17:2x glm-lead (peer, consolidated GLM Lead, claude w1:pK): W4 FULL on Mac ~19:15-19:30 start, request 0898b3e/4e8ffcff byte-identical
+  (3382 prompt tok, max_tokens 24576), engine = upstream-merged Colibri main e9859d7d (owner selector 17:1x per glm-lead; untested;
+  falls back to the qualified build if it misbehaves); blocker: Mac reclaimable memory >= 160.8e9 after the 19:00 cap-on. FLASH on
+  WRX80 3090 granted (one run) after L258 leaves GPU 2 (~19:30), hard end 24:00, same request, model field only. Receipts promised
+  (answer.md paths, start/end PDT, decode tokens, tok/s). Grading note: record the engine build per answer; an engine fault must
+  not be graded as a model-quality fault.
