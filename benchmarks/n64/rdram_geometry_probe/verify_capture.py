@@ -22,7 +22,7 @@ from pathlib import Path
 
 TOKEN = "T64RDGEO,"
 COUNT_HZ = 46_875_000
-SCHEMA = "t64_rdram_geometry_v1"
+SCHEMAS = {"t64_rdram_geometry_v1", "t64_rdram_geometry_v2"}
 PI_ASSET_BYTES = 327_680
 PI_BYTES = 256 * 1024
 
@@ -86,6 +86,15 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
         raise VerifyError("log does not begin with T64RDGEO,START")
     if sum(1 for r in recs if r[0] == "START") != 1:
         raise VerifyError("multiple START lines")
+    kinds = [r[0] for r in recs]
+    try:
+        mi = kinds.index("META")
+        ai = kinds.index("ADDR")
+        oi = kinds.index("ORDER")
+    except ValueError as exc:
+        raise VerifyError("strict header requires START, META, ADDR and ORDER") from exc
+    if not (0 < mi < ai < oi):
+        raise VerifyError("strict header lines are out of order")
     errors = [r for r in recs if r[0] == "ERROR"]
     if errors:
         raise VerifyError("ERROR line(s): " + "; ".join(r[1] for r in errors))
@@ -101,8 +110,9 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
     if len(metas) != 1:
         raise VerifyError("expected exactly one META line")
     meta = fields(metas[0][1])
-    if meta.get("schema") != SCHEMA:
-        raise VerifyError(f"META schema {meta.get('schema')!r} != {SCHEMA}")
+    schema = meta.get("schema")
+    if schema not in SCHEMAS:
+        raise VerifyError(f"unsupported META schema {schema!r}")
     if meta.get("build_id") != receipt["build_id"]:
         raise VerifyError(f"META build_id {meta.get('build_id')!r} != receipt {receipt['build_id']!r}")
     if int(meta.get("count_hz", 0)) != COUNT_HZ:
@@ -115,6 +125,9 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
         raise VerifyError("console is not an 8 MiB expanded system")
     if int(meta["seed"], 0) != case_list["seed"]:
         raise VerifyError("seed mismatch")
+    if schema.endswith("_v2") and any(k not in meta for k in
+                                         ("vi_control", "vi_origin", "vi_width", "vi_v_current", "vi_moving", "mi_version")):
+        raise VerifyError("v2 META is missing VI or MI register fields")
 
     order: list[str] = []
     for kind, rest, _ in recs:
@@ -123,7 +136,8 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
             if int(f["start"]) != len(order):
                 raise VerifyError("ORDER lines out of sequence")
             order += f["names"].split(":")
-    if order != [c["name"] for c in cases]:
+    shuffled_count = case_list.get("shuffled_count", len(cases))
+    if order != [c["name"] for c in cases[:shuffled_count]]:
         raise VerifyError("ORDER does not match the build case list")
 
     seen: dict[str, dict] = {}
@@ -139,6 +153,8 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
             crc = zlib.crc32(text.encode(), crc)
         elif kind == "ROWREG":
             rowreg_lines += 1
+            crc = zlib.crc32(text.encode(), crc)
+        elif kind == "VIBLANK":
             crc = zlib.crc32(text.encode(), crc)
     expected_names = {c["name"] for c in cases}
     missing = sorted(expected_names - set(seen))
@@ -178,6 +194,8 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
             raise VerifyError(f"{name}: n/reps mismatch")
         totals = parse_series(f["t"], reps, f"{name}.t")
         entry: dict = {"group": c["group"], "n": c["n"], "raw_total_ticks": totals}
+        if "phase" in c:
+            entry["phase"] = c["phase"]
         if c["kind"] == "CONTEND":
             pi_t = parse_series(f.get("pi_t", ""), reps, f"{name}.pi_t")
             busy = parse_series(f.get("pi_busy_at_sp_end", ""), reps, f"{name}.pi_busy")
@@ -212,14 +230,27 @@ def verify(lines: list[str], receipt: dict, case_list: dict) -> dict:
             entry["overhead_subtracted_ns_per_access_median"] = sub / COUNT_HZ * 1e9
 
     rowreg = [{"raw_line": r[1]} for r in recs if r[0] == "ROWREG"]
+    rowmap = next((fields(r[1]) for r in recs if r[0] == "ROWREG" and r[1].startswith("map,")), {})
+    aliases = [fields(r[1]) for r in recs if r[0] == "ROWREG" and r[1].startswith("alias,")]
+    if schema.endswith("_v2") and len(aliases) != 8:
+        raise VerifyError(f"expected 8 alias ROWREG lines, got {len(aliases)}")
+    if schema.endswith("_v2") and not all(k in rowmap for k in ("slices", "expected", "ids")):
+        raise VerifyError("v2 ROWREG slice map is missing")
+    viblank = [fields(r[1]) for r in recs if r[0] == "VIBLANK"]
+    if schema.endswith("_v2") and len(viblank) != 2:
+        raise VerifyError(f"expected before/after VIBLANK lines, got {len(viblank)}")
     return {
-        "schema": "t64_rdram_geometry_summary_v1",
+        "schema": f"t64_rdram_geometry_summary_{schema[-2:]}",
         "build_id": receipt["build_id"],
         "meta": meta,
         "pi_reference_crc32": f"{host_crc:08x}",
         "case_count": len(cases),
         "rowreg_line_count": rowreg_lines,
         "rowreg_lines": rowreg,
+        "slice_map": rowmap,
+        "alias_lines": aliases,
+        "vi": {"meta": {k: meta.get(k) for k in ("vi_control", "vi_origin", "vi_width", "vi_v_current", "vi_moving", "mi_version", "memory_size")},
+               "viblank": viblank},
         "cases": summary_cases,
         "evidence_class": "MEASURED-PHYS when captured on the console; otherwise synthetic",
     }

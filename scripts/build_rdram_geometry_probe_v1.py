@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build the B-P2 RDRAM geometry probe ROM from committed sources.
+"""Build the B-P2 v2 RDRAM geometry probe ROM from committed sources.
 
 Refuses dirty sources.  Output (ROM, ELF, case_list.json, build_receipt.json)
-goes to /Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp2/ by
+goes to /Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp2_v2/ by
 default.  Host-only: no console access.
 """
 
@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "benchmarks" / "n64" / "rdram_geometry_probe"
 N64 = ROOT / "benchmarks" / "n64"
-DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp2")
+DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/build_bp2_v2")
 SOURCES = [
     PROBE / "main.c", PROBE / "gen_cases.py", PROBE / "Makefile",
     N64 / "crash_recovery.c", N64 / "crash_recovery.h", N64 / "sc64aux.c", N64 / "sc64aux.h",

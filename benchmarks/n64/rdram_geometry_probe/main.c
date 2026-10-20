@@ -43,6 +43,9 @@
 #define MI_MODE_REG V32(0xA4300000u)
 #define MI_VERSION_REG V32(0xA4300004u)
 #define VI_CONTROL_REG V32(0xA4400000u)
+#define VI_ORIGIN_REG V32(0xA4400004u)
+#define VI_WIDTH_REG V32(0xA4400008u)
+#define VI_V_CURRENT_REG V32(0xA4400010u)
 #define PI_DRAM_REG V32(0xA4600000u)
 #define PI_CART_REG V32(0xA4600004u)
 #define PI_WR_LEN_REG V32(0xA460000Cu)
@@ -101,8 +104,8 @@ typedef struct {
 } chip_t;
 static chip_t g_chips[64];
 static unsigned g_chip_count;
-static unsigned g_dev_chip[4]; /* device index -> chip index */
-static unsigned g_dev_count;
+static unsigned g_slice_chip[4]; /* 2 MiB slice index -> chip index (2 * slice) */
+static unsigned g_slice_count;
 
 static uint32_t decode_device_id(uint32_t swapped)
 {
@@ -391,23 +394,15 @@ static void scan_chips(void)
             ++g_chip_count;
         }
     }
-    /* devices = unique decoded ids ascending; the lowest chip index per id */
-    unsigned order[64], cnt = 0;
-    for (unsigned i = 0; i < 64; ++i) {
-        if (!g_chips[i].present) continue;
-        bool dup = false;
-        for (unsigned j = 0; j < cnt; ++j)
-            if (g_chips[order[j]].id == g_chips[i].id) dup = true;
-        if (!dup) order[cnt++] = i;
+    g_slice_count = (unsigned)get_memory_size() / (2u * 1024 * 1024);
+    for (unsigned d = 0; d < g_slice_count && d < 4; ++d) {
+        unsigned chip = 2u * d;
+        g_slice_chip[d] = chip;
+        if (chip >= 64 || !g_chips[chip].present) {
+            debugf("T64RDGEO,ERROR,slice_chip_missing,slice=%u,chip=%u\n", d, chip);
+            g_failed = true;
+        }
     }
-    for (unsigned i = 0; i < cnt; ++i)
-        for (unsigned j = i + 1; j < cnt; ++j)
-            if (g_chips[order[j]].id < g_chips[order[i]].id) {
-                unsigned t = order[i]; order[i] = order[j]; order[j] = t;
-            }
-    g_dev_count = cnt > 4 ? 4 : cnt;
-    for (unsigned i = 0; i < g_dev_count; ++i)
-        g_dev_chip[i] = order[i];
 }
 
 static void emit_rowreg(void)
@@ -420,35 +415,46 @@ static void emit_rowreg(void)
         emit_line(buf, true);
     }
     unsigned expect = (unsigned)get_memory_size() / (2u * 1024 * 1024);
-    snprintf(buf, sizeof(buf), "T64RDGEO,ROWREG,map,devices=%u,expected=%u,chips=%u\n", g_dev_count, expect, g_chip_count);
+    int pos = snprintf(buf, sizeof(buf), "T64RDGEO,ROWREG,map,slices=%u,expected=%u,ids=", g_slice_count, expect);
+    for (unsigned d = 0; d < g_slice_count && d < 4; ++d)
+        pos += snprintf(buf + pos, sizeof(buf) - (size_t)pos, "%s%" PRIu32, d ? "/" : "", g_chips[g_slice_chip[d]].id);
+    snprintf(buf + pos, sizeof(buf) - (size_t)pos, "\n");
     emit_line(buf, true);
-    if (g_dev_count != expect) {
-        snprintf(buf, sizeof(buf), "T64RDGEO,ERROR,device_count_mismatch,found=%u,expected=%u\n", g_dev_count, expect);
-        debugf("%s", buf);
-        g_failed = true;
-    }
-    for (unsigned d = 1; d < g_dev_count && d < 4; ++d) {
-        unsigned chip = g_dev_chip[d];
+    for (unsigned d = 1; d < g_slice_count && d < 4; ++d) {
+        unsigned chip = g_slice_chip[d];
         uint32_t basep = (uint32_t)d * (2u * 1024 * 1024);
-        for (int k = 3; k <= 21; ++k) {
-            /* k = 3..20 sets one bit; k = 21 slot is the plain A read */
-            uint32_t x = (k == 21) ? basep : (basep | (1u << k));
+        for (int k = 3; k <= 20; ++k) {
+            uint32_t x = basep | (1u << k);
             uint32_t row_raw, asel_raw;
             disable_interrupts();
             (void)V32(KSEG1(x));
             row_raw = rdram_reg_raw(chip, 128);
             asel_raw = rdram_reg_raw(chip, 8);
             enable_interrupts();
-            if (k == 21)
-                snprintf(buf, sizeof(buf), "T64RDGEO,ROWREG,dev=%u,chip=%u,k=none,x=%08" PRIx32 ",row_raw=%08" PRIx32
-                         ",row_sw=%08" PRIx32 ",asel_raw=%08" PRIx32 ",asel_sw=%08" PRIx32 "\n",
-                         d, chip, x, row_raw, bswap32(row_raw), asel_raw, bswap32(asel_raw));
-            else
-                snprintf(buf, sizeof(buf), "T64RDGEO,ROWREG,dev=%u,chip=%u,k=%d,x=%08" PRIx32 ",row_raw=%08" PRIx32
+            snprintf(buf, sizeof(buf), "T64RDGEO,ROWREG,slice=%u,chip=%u,k=%d,x=%08" PRIx32 ",row_raw=%08" PRIx32
                          ",row_sw=%08" PRIx32 ",asel_raw=%08" PRIx32 ",asel_sw=%08" PRIx32 "\n",
                          d, chip, k, x, row_raw, bswap32(row_raw), asel_raw, bswap32(asel_raw));
             emit_line(buf, true);
         }
+        uint32_t x = basep;
+        uint32_t row_raw, asel_raw;
+        disable_interrupts(); (void)V32(KSEG1(x)); row_raw = rdram_reg_raw(chip, 128); asel_raw = rdram_reg_raw(chip, 8); enable_interrupts();
+        snprintf(buf, sizeof(buf), "T64RDGEO,ROWREG,slice=%u,chip=%u,k=none,x=%08" PRIx32 ",row_raw=%08" PRIx32
+                 ",row_sw=%08" PRIx32 ",asel_raw=%08" PRIx32 ",asel_sw=%08" PRIx32 "\n",
+                 d, chip, x, row_raw, bswap32(row_raw), asel_raw, bswap32(asel_raw));
+        emit_line(buf, true);
+    }
+    const unsigned touch[] = {2, 2, 3, 3}, readchip[] = {4, 6, 4, 6};
+    for (unsigned i = 0; i < 4; ++i) for (unsigned ri = 0; ri < 2; ++ri) {
+        unsigned r = ri ? 300u : 5u;
+        uint32_t x = touch[i] * (2u * 1024 * 1024) + 0x100000u + (r << 11);
+        disable_interrupts();
+        uint32_t sink = V32(KSEG1(x)); (void)sink;
+        uint32_t raw = rdram_reg_raw(readchip[i], 128);
+        enable_interrupts();
+        snprintf(buf, sizeof(buf), "T64RDGEO,ROWREG,alias,touch_slice=%u,read_chip=%u,row=%u,x=%08" PRIx32
+                 ",row_raw=%08" PRIx32 ",row_sw=%08" PRIx32 "\n", touch[i], readchip[i], r, x, raw, bswap32(raw));
+        emit_line(buf, true);
     }
 }
 
@@ -506,6 +512,7 @@ int main(void)
     t64_crash_recovery_install();
     bool usb = debug_init_usblog();
     sc64aux_init(NULL);
+    wait_ms(3000);
     crc_init();
 
     uint32_t mem = (uint32_t)get_memory_size();
@@ -517,11 +524,16 @@ int main(void)
     g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
 
     debugf("T64RDGEO,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
-    debugf("T64RDGEO,META,schema=t64_rdram_geometry_v1,build_id=%s,rom_id=%s,seed=0x%08x,count_hz=%u"
+    uint32_t vi_v0 = VI_V_CURRENT_REG;
+    wait_ms(1);
+    uint32_t vi_v1 = VI_V_CURRENT_REG;
+    debugf("T64RDGEO,META,schema=t64_rdram_geometry_v2,build_id=%s,rom_id=%s,seed=0x%08x,count_hz=%u"
            ",memory_size=%" PRIu32 ",expanded=%u,reps=%u,cases=%u,sp_status_boot=%08" PRIx32
-           ",vi_control=%08" PRIx32 ",mi_version=%08" PRIx32 ",dom1_boot=%u/%u/%u/%u\n",
+           ",vi_control=%08" PRIx32 ",vi_origin=%08" PRIx32 ",vi_width=%08" PRIx32
+           ",vi_v_current=%08" PRIx32 "/%08" PRIx32 ",vi_moving=%u,mi_version=%08" PRIx32 ",dom1_boot=%u/%u/%u/%u\n",
            T64_RDGEO_BUILD_ID, ROM_ID, (unsigned)GEO_SEED, COUNT_HZ, mem, expanded ? 1u : 0u,
            (unsigned)GEO_REPS, (unsigned)GEO_CASE_COUNT, sp_status, (uint32_t)VI_CONTROL_REG,
+           (uint32_t)VI_ORIGIN_REG, (uint32_t)VI_WIDTH_REG, vi_v0, vi_v1, vi_v0 != vi_v1 ? 1u : 0u,
            (uint32_t)MI_VERSION_REG, (unsigned)g_dom1_boot[0], (unsigned)g_dom1_boot[1],
            (unsigned)g_dom1_boot[2], (unsigned)g_dom1_boot[3]);
     if (mem != 8u * 1024 * 1024 && mem != 4u * 1024 * 1024)
@@ -556,17 +568,31 @@ int main(void)
 
     {   /* printed order */
         char buf[420];
-        for (unsigned i = 0; i < GEO_CASE_COUNT; i += 6) {
+        for (unsigned i = 0; i < GEO_SHUFFLED_COUNT; i += 6) {
             int len = snprintf(buf, sizeof(buf), "T64RDGEO,ORDER,start=%u,names=", i);
-            for (unsigned j = i; j < GEO_CASE_COUNT && j < i + 6; ++j)
+            for (unsigned j = i; j < GEO_SHUFFLED_COUNT && j < i + 6; ++j)
                 len += snprintf(buf + len, sizeof(buf) - (size_t)len, "%s%s", j == i ? "" : ":", g_cases[j].name);
             snprintf(buf + len, sizeof(buf) - (size_t)len, "\n");
             debugf("%s", buf);
         }
     }
 
+    char line[360];
     /* every timed case runs now; nothing is printed until the end */
-    for (unsigned i = 0; i < GEO_CASE_COUNT; ++i)
+    for (unsigned i = 0; i < GEO_SHUFFLED_COUNT; ++i)
+        run_case(i);
+    uint32_t vi_before = VI_CONTROL_REG;
+    snprintf(line, sizeof(line), "T64RDGEO,VIBLANK,before=%08" PRIx32 "\n", vi_before);
+    emit_line(line, true);
+    VI_CONTROL_REG = 0;
+    wait_ms(50);
+    uint32_t vi_after = VI_CONTROL_REG, vc0 = VI_V_CURRENT_REG;
+    wait_ms(1);
+    uint32_t vc1 = VI_V_CURRENT_REG;
+    snprintf(line, sizeof(line), "T64RDGEO,VIBLANK,after=%08" PRIx32 ",v_current=%08" PRIx32 "/%08" PRIx32 "\n",
+             vi_after, vc0, vc1);
+    emit_line(line, true);
+    for (unsigned i = GEO_SHUFFLED_COUNT; i < GEO_CASE_COUNT; ++i)
         run_case(i);
     pi_restore_boot();
     uint32_t dom1_after[4] = { PI_LAT_REG & 0xFFu, PI_PWD_REG & 0xFFu, PI_PGS_REG & 0xFu, PI_RLS_REG & 0x3u };
@@ -574,7 +600,6 @@ int main(void)
 
     emit_rowreg();
 
-    char line[360];
     for (unsigned i = 0; i < GEO_CASE_COUNT; ++i) {
         const geo_case_t *c = &g_cases[i];
         int len = snprintf(line, sizeof(line), "T64RDGEO,CASE,name=%s,n=%u,reps=%u,t=", c->name, (unsigned)c->n, (unsigned)GEO_REPS);

@@ -17,15 +17,22 @@ def make_log(drop=None, build_id=BUILD_ID, corrupt_crc=False, pi_ok=1, ref_crc=N
     cases = gen_cases.build()
     host_crc = zlib.crc32(v.payload(v.PI_ASSET_BYTES)[SRC - ASSET_BASE:SRC - ASSET_BASE + v.PI_BYTES])
     ref = host_crc if ref_crc is None else ref_crc
-    lines = ["T64RDGEO,START,rom=t64_rdram_geometry_probe_v1,usb_log=1",
-             f"T64RDGEO,META,schema=t64_rdram_geometry_v1,build_id={build_id},rom_id=x,seed=0x{gen_cases.SEED:08x},"
-             f"count_hz=46875000,memory_size=8388608,expanded=1,reps=7,cases={len(cases)}",
+    lines = ["T64RDGEO,START,rom=t64_rdram_geometry_probe_v2,usb_log=1",
+             f"T64RDGEO,META,schema=t64_rdram_geometry_v2,build_id={build_id},rom_id=x,seed=0x{gen_cases.SEED:08x},"
+             f"count_hz=46875000,memory_size=8388608,expanded=1,reps=7,cases={len(cases)},vi_control=3,vi_origin=100,"
+             "vi_width=320,vi_v_current=4/5,mi_version=2",
+             f"T64RDGEO,ADDR,name=heap_end,phys=1000",
              f"T64RDGEO,ADDR,name=pi_src_rom,phys={SRC:08x},bytes=262144,asset_base={ASSET_BASE:08x},ref_crc32={ref:08x}"]
-    names = [c["name"] for c in cases]
+    names = [c["name"] for c in cases[:len(cases) - 11]]
     for i in range(0, len(names), 6):
         lines.append(f"T64RDGEO,ORDER,start={i},names={':'.join(names[i:i + 6])}")
-    body = []
+    body = ["T64RDGEO,VIBLANK,before=3", "T64RDGEO,VIBLANK,after=0,v_current=4/4"]
     body.append("T64RDGEO,ROWREG,disc,chip=0,type_raw=b4190000,id_raw=00000000,id=0")
+    body.append("T64RDGEO,ROWREG,map,slices=4,expected=4,ids=0/2/4/4")
+    for touch in (2, 2, 3, 3):
+        for row in (5, 300):
+            chip = 4 if touch == 2 else 6
+            body.append(f"T64RDGEO,ROWREG,alias,touch_slice={touch},read_chip={chip},row={row},x=00500000,row_raw=0,row_sw=0")
     for i, c in enumerate(cases):
         if c["name"] == drop:
             continue
@@ -49,18 +56,28 @@ def make_log(drop=None, build_id=BUILD_ID, corrupt_crc=False, pi_ok=1, ref_crc=N
 
 
 RECEIPT = {"build_id": BUILD_ID}
-CASE_LIST = {"seed": gen_cases.SEED, "reps": 7, "cases": gen_cases.build()}
+CASE_LIST = {"seed": gen_cases.SEED, "reps": 7, "cases": gen_cases.build(),
+             "shuffled_count": len(gen_cases.build()) - 11}
 
 
 class VerifyTest(unittest.TestCase):
     def test_ok(self):
-        s = v.verify(make_log(), RECEIPT, CASE_LIST)
+        fixture = Path(__file__).resolve().parent / "fixtures" / "synthetic_bp2_v2_log.txt"
+        s = v.verify(fixture.read_text().splitlines(), RECEIPT, CASE_LIST)
         self.assertEqual(s["case_count"], len(CASE_LIST["cases"]))
         c = s["cases"]["unc_seq_w0"]
         self.assertIn("overhead_subtracted_ticks_per_access_median", c)
         self.assertGreater(c["MBps"]["median"], 0)
         self.assertIn("pi_MBps", s["cases"]["contend_sp1_pi1"])
         self.assertNotIn("sp_ticks", s["cases"]["contend_spx_pi1"])
+        self.assertEqual(s["slice_map"]["ids"], "0/2/4/4")
+        self.assertEqual(len(s["alias_lines"]), 8)
+        self.assertEqual(s["vi"]["viblank"][0]["before"], "3")
+        self.assertEqual(s["cases"]["unc_seq_w0_viblank"]["phase"], "viblank")
+
+    def test_strict_v1_regression_still_fails_on_missing_start(self):
+        with self.assertRaisesRegex(v.VerifyError, "does not begin with"):
+            v.verify(["T64RDGEO,META,schema=t64_rdram_geometry_v1"], RECEIPT, CASE_LIST)
 
     def test_corrupt_crc(self):
         with self.assertRaises(v.VerifyError):
