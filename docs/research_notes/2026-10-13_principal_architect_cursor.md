@@ -7,8 +7,12 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   user-tensor64-career-bid, cursor 03:35 -> STANDING.
 - Delegate bounded work to Codex gpt-6-luna; Claude quota is the constraint (10-19) -> CLAUDE.md -> STANDING.
 - Selector 09:35 KEEP L258 (6 trained loops) -> ledger 09:35 -> RUNNING on 3090, ETA ~19:30, then direct evals + grade.
-- 10:00 "NVM is never a blocker; copies always run" (except measured profiles; keep physical17 clean) -> memory
-  feedback-nvm-never-a-blocker -> G2 copy DONE (verified 284/284).
+- 10:00 "NVM is never a blocker; copies always run" -> memory feedback-nvm-never-a-blocker -> G2 copy DONE (verified 284/284).
+- OWNER O-054 ~20:16 10-19 (verbatim, relayed by z-agent Lead; z-agent OWNER_REQUIREMENTS aa74566): "please find and eliminate all
+  the rules that say that we can't run a disc copy during tape work or GLM runs. This is not according to my owner requirements. The
+  NVM array has ridiculously high bandwidth and I would much rather encounter issues to debug, which I don't think will occur." ->
+  DONE: the 10:10 measured-profile exception and the "after physical17" copy wait were removed from this cursor and memory;
+  ledger 20:2x supersedes ledger 10:10. Disk copies/hashes/bulk I/O never wait for tape, profiles or GLM.
 - 10:05 G2 build moves to WRX80; Qwen3.8-Flash-Next label pilot CPU-only now; free GPUs go to Qwen labeling, IF arms outrank it
   -> ledger dded265, cursor 10:05 -> pilot DONE 976/976; SUPERSEDED by owner 15:45 "Labels from existing scores" (Qwen calibration
   only): cuda:1 now runs T64 DPO; wrx80-lead told 15:57.
@@ -178,7 +182,7 @@ STATE 14:00 (machine clock):
   review, make sure wave31 has L97m (L255) AND L97n (L231), validate, append (no `fixture` key while the old chain runs), close tab.
 - DPO path LANDED (ledger 13:58): next = follow-ups (a)-(d) there, then append DPO-off (14,320 teacher pairs, 2 lrs) on the best
   wave31 checkpoint, mine on-policy pairs on a GPU (10K prompts x k=8), DPO-on matched; grade lite+ext x5 with guards. Close tab w2:p1V.
-- Data: G2 copy NVM -> WRX80 F: after physical17 (owner: keep that profile clean; NVM is otherwise never a blocker). t64-data runs
+- Data: G2 copy NVM -> WRX80 F: (done; no tape/GLM wait applies, O-054). t64-data runs
   dedup on WRX80 (in-house MinHash, G1 params + exact-hash pass + keep rule + FP check), then root/locked-eval/receipt; Qwen CPU
   label pilot on WRX80. It messages me at copy-verified and dedup-done.
 - GLM-Mac: nothing queued from T64; it asks at launch. Candidates: research topics 2 (IF in WSD decay) / 5 (cross-tokenizer KD).
