@@ -98,6 +98,20 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:1x 10-20 | "The manual Sol thread is working really hard, it might be a pretty good resource. Looking forward to your assessment of how useful it is. I think it has multiple turns left in the process." | this row + /goal (owner told usefulness) | OPEN: assessment goes with the SOL6 result (A/B + shape bench) and covers SOL7 so far (2f9bac5 SOL7 135.0 [112,157] etc., 50035f3 SOL7-B; predictions frozen before console = good discipline); acknowledged in chat 14:1x |
 | 14:2x 10-20 (relayed verbatim by t64-lead) | "The SC64 physical hardware is busy running 'Tensor64 SOL5 Benchmark', seemingly multiple times. Is anyone using the hardware and can it be freed up? Can we make sure the title is updated correctly and the benchmarks are not repetitive? Where do we stand on RDRAM testing? I am at the machine and can perform any resets so risky tests are fine. Also, other agents would like to get some testing runs in, for the music and visualizer work." | HANDOFF #26; commit 0819c53; reply to t64-lead 14:27 | FREED 14:27 (A/B ended at its pre-stated 20th session; shape chain cancelled); LABELS DONE 0819c53; RDRAM status + ONE <=45 min slot plan sent (after music/visualizer; >=60 s lock gaps between my sessions). OPEN: build VI-off decode A/B + RDRAM timing-tuning probe, run slot |
 
+## HANDOFF #28 (15:1x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal SOL6 vs SOL5 MET 15:1x (auto-clears; do not re-set): results note 2daa8a7/80ebcb3 (s4 shape v7 5 pairs, s5 layout control
+5/5 HIT, verdict, s6 follow-ups, s7 Sol usefulness), ledger f9830e2, owner told in chat 15:1x. Console RELEASED 15:04 to Neural
+Dream Sculpture (asked for a 4-6 min window); owner's "stuck?" (15:0x via t64-lead) answered: sc64_console_reset SUCCESS, responds.
+NEXT (my lane, no new goal yet):
+ (1) model_fit line to z-agent Lead NOT DELIVERED (pane blocked on an owner selector 15:1x): resend the s7 summary when idle.
+ (2) Owner 14:2x OPEN: VI-off decode A/B + RDRAM timing-tuning probe (build via zd --auto bounded-code, freeze predictions, one
+     bounded slot after music/visualizer).
+ (3) SOL6 follow-ups (s6): I-cache hot-set build gate (--baseline), lrintf-free SwiGLU/softmax (predict, then measure at both
+     layouts), load-time rb_scale_bound in the SOL5 path + fix the false guard comment (.S:7-8). Code-placement workstream.
+ (4) W6: GLM Full landed 15:0x (glm-lead): Tensor64-Private/working/w6_round/raw/glm_full.json (e263923, 13,835 completion tok)
+     -> anonymize into answers/ and grade with the panel. W4 grading unblocked (W5E done).
+ (5) Sol discovery rule unchanged (SOL7 thread active: ca23bb1 latest; uncommitted Sol edits in benchmarks/n64/sol7_gemv: never touch).
+
 ## HANDOFF #27 (14:4x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, kept 14:28, re-set by herdr-goal): SOL6 vs SOL5. DONE: receipt review (results note s1);
 decoder A/B 20/20 bit-exact analyzed (note s2, analyzer b615faf, ab2_summary.json); layout confound found; control ROM
@@ -878,3 +892,9 @@ Facts for picks (kept):
   printed before the deployer debug listener attached). FIX 5c9be18 (guest holds 3 s before the first shape; schema v3); v7 ROMs
   sol5 ee56669a... / sol6 26c3fd9c.... slot3 (scratchpad b706b2f1/sol6_v7_batch.sh, detached): stops slot2 after layout control
   (no v6 pairs 2-3), then 5 alternating v7 pairs -> shape_bench/runs_v7, log Tensor64-Private/working/sol6_gemv_eval/slot3.log.
+- 15:0x-15:1x v7 shape batch DONE 15:03:09: 10/10 PASS, one CRC per shape; Sol ranges 512x512 HIT, 1024x512 HIT, 512x1024 HIT,
+  8192x128 MISS (79.8; ~1/3 of K=128 call is CPU-side); SOL6 slower on all six shapes (-0.4..-1.6%); EDGE SOL5 wrong 5/5, SOL6
+  right 5/5. Layout control (slot2, 14:45-14:49) 5/5 frozen predictions HIT: layout = +19.70 ms/token, SOL6 kernel +2.14 (+0.48%).
+  Owner via t64-lead "N64 maybe stuck?": sc64_console_reset.py SUCCESS (responds, no physical reset), replied to t64-lead.
+  Console released to Neural Dream 15:04. Results 2daa8a7/80ebcb3, ledger f9830e2 (pushed). My own expectation misses recorded
+  (128x512 -1.60% outside [-1.5,+0.5]; "all four HIT" wrong because SOL5 is 80.3 at 8192x128).
