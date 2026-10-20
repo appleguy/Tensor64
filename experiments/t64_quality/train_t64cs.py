@@ -56,6 +56,16 @@ SOURCES = {
 }
 LEFT = 2  # engram n-gram history
 DDP_SAMPLER_SCHEMA = "rank-residue-step-seeded-v1"
+_COMPILE_BACKEND_SECONDS = 0.0
+
+
+def _timed_inductor_backend(graph_module, example_inputs):
+    """Measure lazy Inductor backend compilation without changing the graph."""
+    global _COMPILE_BACKEND_SECONDS
+    started = time.perf_counter()
+    compiled = torch._inductor.compile(graph_module, example_inputs)
+    _COMPILE_BACKEND_SECONDS += time.perf_counter() - started
+    return compiled
 
 
 def init_distributed(args):
@@ -697,6 +707,7 @@ def main() -> None:
             compile_options["dynamic"] = False
         if args.compile_mode:
             compile_options["mode"] = args.compile_mode
+        compile_options["backend"] = _timed_inductor_backend
         fwd_model = torch.compile(model, **compile_options)
     if args.jit_eltwise:
         from experiments.t64_quality import eltwise_jit
@@ -946,6 +957,8 @@ def main() -> None:
         log_f.close()
     if is_main:
         print(f"[+] Training complete: {args.steps} steps, {tokens_seen:,} tokens. Outputs in {save}")
+        if args.compile == "model":
+            print(f"[*] compile_backend_seconds={_COMPILE_BACKEND_SECONDS:.6f}", flush=True)
     if is_distributed:
         torch.distributed.destroy_process_group()
 
