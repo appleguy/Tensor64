@@ -153,15 +153,20 @@ class ImageNCATests(unittest.TestCase):
         from types import SimpleNamespace
         import os
         from run_matrix_physical import owner_active
-        own=f"{os.getpid()} python run_matrix_physical.py --run --owner-released"
-        other="999999 python scripts/run_w7_overlap_v1_physical.py --rom b"
+        own=f"{os.getpid()} Python python run_matrix_physical.py --run --owner-released"
+        other="999999 Python /opt/homebrew/bin/python scripts/run_w7_overlap_v1_physical.py --rom b"
+        narrative='999998 claude claude -n "Previous sessions ran scripts/run_w7_overlap_v1_physical.py"'
+        sc64='999997 sc64deployer /Applications/sc64deployer debug --no-writeback'
         def fake_ps(*args,**kwargs):
-            return SimpleNamespace(stdout=own+"\n")
+            return SimpleNamespace(stdout=own+"\n"+narrative+"\n")
         with patch("run_matrix_physical.subprocess.run",side_effect=fake_ps):
             self.assertEqual(owner_active(),[])
         with patch("run_matrix_physical.subprocess.run",
-                   return_value=SimpleNamespace(stdout=own+"\n"+other+"\n")):
-            self.assertEqual(len(owner_active()),1)
+                   return_value=SimpleNamespace(stdout=own+"\n"+narrative+"\n"+other+"\n"+sc64+"\n")):
+            matches=owner_active()
+            self.assertEqual(len(matches),2)
+            self.assertTrue(any("999999" in x for x in matches))
+            self.assertTrue(any("999997" in x for x in matches))
 
     def test_verified_matrix_analysis_disallows_unverified_rows(self):
         import tempfile

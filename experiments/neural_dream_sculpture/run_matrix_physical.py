@@ -17,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
@@ -41,22 +42,37 @@ def checked_matrix(path:Path,rom_root:Path=HERE):
     return {r["name"]:r for r in rows}
 
 def owner_active():
-    """Detect other active SC64 users; ignore exactly our own process PID.
+    """Find actual hardware executables, not prompt text mentioning hardware.
 
-    Regex alone was insufficient: run_matrix_physical.py itself matches
-    run_.*_physical.py, causing a false-positive admission failure.
+    Process IDs are checked against the executable class. E.g., an idle Claude
+    lead process mentioning run_w7_overlap... in its narrative command line
+    is not a physical job. Ignore exactly this batch runner's own PID.
     """
-    output=subprocess.run(["ps","-axo","pid=,command="],check=True,
+    output=subprocess.run(["ps","-axo","pid=,comm=,args="],check=True,
                           text=True,capture_output=True).stdout
     unsafe=[]
     for line in output.splitlines():
-        parts=line.strip().split(None,1)
-        if len(parts)!=2 or not parts[0].isdigit():
+        parts=line.strip().split(None,2)
+        if len(parts)!=3 or not parts[0].isdigit():
             continue
-        pid,cmd=int(parts[0]),parts[1]
+        pid,executable,cmd=int(parts[0]),parts[1],parts[2]
         if pid==os.getpid():continue
-        if re.search(r"run_w7_overlap_v1_physical\.py|sc64deployer .*debug|run_.*_physical\.py|sc64_console_reset\.py",cmd):
+        basename=Path(executable).name.lower()
+        if basename=="sc64deployer" and re.search(r"(?:^|\s)debug(?:\s|$)",cmd):
             unsafe.append(f"{pid}: {cmd[:200]}")
+            continue
+        if not basename.startswith("python"):continue
+        try:
+            argv=shlex.split(cmd)
+        except ValueError:
+            argv=cmd.split()
+        for token in argv[1:]:
+            script=Path(token).name
+            if (script in ("run_physical.py","run_matrix_physical.py",
+                           "sc64_console_reset.py") or
+                re.fullmatch(r"run_\w+_physical\.py",script)):
+                unsafe.append(f"{pid}: {cmd[:200]}")
+                break
     return unsafe
 
 def main():
@@ -97,11 +113,13 @@ def main():
     sys.path.insert(0,str(HERE))
     from verify_profile import analyze
     summaries=[]
+    failure_reason=None
     try:
         for row in rows:
             # Do not race another owner's intervening preemption/acquisition.
-            if owner_active():
-                raise RuntimeError("Another hardware agent started during batch: stopping")
+            active=owner_active()
+            if active:
+                raise RuntimeError(f"SC64 admission blocked by process identity: {active}")
             capture=parent/row["name"]
             args=[sys.executable,str(HERE/"run_physical.py"),
                   "--rom",str(HERE/row["rom"]),"--expected-sha256",row["sha256"],
@@ -131,11 +149,15 @@ def main():
                               "interval_us":report["interval_us"],"rom_sha256":row["sha256"]})
             (parent/"progress.json").write_text(json.dumps(summaries,indent=2)+"\n")
             print(f"PASS {row['name']}: {report['timestamp_frame_fps']} host-observed FPS",flush=True)
+    except Exception as exc:
+        failure_reason=f"{type(exc).__name__}: {exc}"
+        raise
     finally:
         (parent/"summary.json").write_text(json.dumps({
             "batch_id":batch_id, "completed":summaries,
             "requested_names":names,"finished_utc":dt.datetime.now(dt.timezone.utc).isoformat(),
-            "complete":len(summaries)==len(rows)},indent=2)+"\n")
+            "complete":len(summaries)==len(rows),
+            "failure_reason":failure_reason},indent=2)+"\n")
     return 0
 
 if __name__=="__main__":raise SystemExit(main())
