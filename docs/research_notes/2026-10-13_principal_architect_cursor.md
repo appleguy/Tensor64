@@ -79,6 +79,10 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   third; byte-matched; Luna xhigh zd 20261019-222545-821d (task 9b7fb16) builds tokenizers/data/bpb scorer/queue rows on CPU;
   I review, append after W5 rows. WRX80 Lead asked for <=8 CPU threads. WRX80 Lead APPROVED: <=8 thr BelowNormal, free RAM >=32 GB, T: I/O
   <=200 MB/s, tripwire drop to 4; split Data Lead 18 + Luna 8 after GLM unloads (both told).
+- OWNER 23:1x (verbatim): "Do we expect all GPUs to be well utilized?" -> answered: no, gaps (3090 idle since GLM Flash r2 ended
+  clean 22:42; 4090s idle after W5 ~00:30 until tokenizer build). Fill: 3090 GO from WRX80 Lead -> L256 IF transfer RUNNING
+  (launcher 54d9552, pid 54176, direct\L256_sft_dpo; rule pre-registered in its docstring); next 4090 fillers: tokenizer arms,
+  on-policy DPO from s50 (pre-register first), 2 extra L255-recipe seeds (seed-noise) as lowest backfill.
 - POST-W5 GPU PLAN (pencilled 22:5x; nothing queued until run sheets arrive): (a) tokenizer arms T08+T12, then T16 (~1 h each);
   (b) t64-codesign eval instrument v1 (owner selector 22:0x; scoring L255/L257/L256 forward-only <1 GPU-h; seed-noise check:
   answer which multi-seed runs exist, W5 X0 has seeds 1996+1997 at 50M/200M, else 2 more L255-recipe seeds); (c) t64-codesign
