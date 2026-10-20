@@ -102,10 +102,25 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   UPDATE 20:55: 065b stopped (original argv never recorded). OWNER SELECTOR ~20:55 10-19 (verbatim): "Relaunch rebuilt command
   (Recommended)" - "Luna runs wget --mirror -e robots=off with page requisites, a 1 s random wait and the same start page and
   output folder. Keeps the 901 files and fetches the rest. Runs for several hours against n64brew.dev. The rebuilt command is
-  saved in the launch record." -> task 2026-10-19_luna_task_n64brew_mirror_relaunch_v1.md, zd 20261019-204715-017f -> RUNNING.
+  saved in the launch record." -> task 2026-10-19_luna_task_n64brew_mirror_relaunch_v1.md, zd 20261019-204715-017f FAILED 20:47
+  (Luna stopped on the upstream-guard; the cursor wrongly said RUNNING) -> LAUNCHED BY LEAD 23:48 PDT: same argv via
+  moshi_visible_run (pid 69215, tab wB:t6), launch.json relaunch_20261019, HUMAN_MIRROR_STATUS_2026-10-19.md written -> RUNNING;
+  check `pgrep -f "wget --mirror"` and the log tail ("FINISHED" + "Downloaded:").
   (b) "Locate, improve, and maintain N64 reference skills and source mirrors" (sweep title; its quoted words are other lanes')
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
+
+## LIVE 2026-10-19 23:50 PDT (restart #13 after the 23:55-stamped self-clear; machine clock; /goal set: tokenizer verdict -> ledger)
+- FOUND + FIXED: the L256 IF-transfer launcher (pid 54176) had DIED at 23:21 after SFT rc=0 (FileNotFoundError: train_sft_v5 writes only
+  sft_receipt.json; the queue's receipt() makes receipt.json). Fix 546df75 (launcher calls queue.receipt), WRX80 repo pulled, relaunched
+  23:46 detached via T:\z-scratch\t64q1\direct\L256_sft_dpo\run_launcher.cmd (pid 54844; stdout in launcher.stdout). It resumed with the
+  L97p factual eval on the 3090, then lite/ext/ifp x5, then DPO s50 on L97p + the same evals. L97p SFT sha bc218627..., final heldout
+  assistant NLL 2.151 (baseline 3.2305). Grade rule is in the launcher docstring. LESSON: any new direct launcher must log stderr.
+- n64brew: see OWNER ASKS (Luna failed; Lead launched 23:48).
+- W5: X0-X3 done, X4 (lane 1) + X5 (lane 0) running, then X6 50M/200M, then wave33 L255s2027. Both 4090s busy.
+- WRX80 Lead 23:46: T: -> F:\Tensor64\t64q1 pass 1 DONE (13,663/13,664 files, 230.7 GB; only worker.lock skipped). At the chain boundary
+  tell it; it runs the final delta robocopy + zhash verify; I flip ROOT (queue script + direct launchers); T: deleted only after my OK.
+- Luna tokenizer build zd 20261019-222545-821d still working (pane wB:p5); background wait running (log /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/zd-wait-tokcmp.log).
 
 ## HANDOFF 2026-10-19 23:55 PDT (O-046 self-clear at ~210k; READ OWNER ASKS first; Lead on Opus high)
 DONE this session: /goal MET (ledger e694f38 L256 ADOPTED as base; 25b6f2c DPO s50 ADOPTED as IF best on held-out IFP). IFP fixture
