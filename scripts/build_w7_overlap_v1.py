@@ -111,6 +111,14 @@ def add_schedule_hooks(header: str, core: str) -> tuple[str, str]:
         raise ValueError("could not add W7 backend hook fields exactly once")
     header = header.replace(old_backend, new_backend)
 
+    # W7's attention dispatcher grows when the optional overlap callback is added. Keep its entry
+    # away from the libm lrintf I-cache index range; the ELF alias check below enforces the result.
+    attention_marker = "static bool attention(e_state *s, const e_backend *be, unsigned l) {"
+    if core.count(attention_marker) != 1:
+        raise ValueError("could not align the pinned attention function exactly once")
+    core = core.replace(attention_marker,
+                        "static bool attention(e_state *s, const e_backend *be, unsigned l) __attribute__((aligned(4096))) {")
+
     start_marker = "    TICK(s, S_AKEY, ok = be->key_dots(be->ctx ? be->ctx : s, l, s->qcodes, s->kdots));"
     end_marker = "    TICK(s, S_AFIN,"
     if core.count(start_marker) != 1 or core.count(end_marker) != 1:
