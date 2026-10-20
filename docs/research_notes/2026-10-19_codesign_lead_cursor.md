@@ -146,3 +146,14 @@ Facts for picks (kept):
   WRX80 3090 granted (one run) after L258 leaves GPU 2 (~19:30), hard end 24:00, same request, model field only. Receipts promised
   (answer.md paths, start/end PDT, decode tokens, tok/s). Grading note: record the engine build per answer; an engine fault must
   not be graded as a model-quality fault.
+- 17:2x z-agent Lead: owner selector 17:19 (Herdr phone switcher "One space per Lead") moved my pane to its own workspace (wA); run `zagent-task-label "<task, <28 chars>"` on every task switch. Set "ROM 1a HIL + W4 reviews".
+- 17:3x ROM 1a v2 HIL run 1 (ROM fcf5111b): CRASH in newlib _free_r (epc 0x8000a058, badvaddr 0x6730c838), crash-looping via AUX
+  auto-reboot; I SIGINT'ed the runner (teardown AUX reboot OK), console verified responsive (sc64_console_reset.py). Root cause: all 5
+  guarded frees passed base - GUARD_BYTES (alloc_guarded returns base); since v1. Fixed 447ea44; build script N64_INST resolve() ->
+  spaces path broke n64.mk include, fixed 22c95a2. ROM 1a v2b built (/Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2b, build id
+  t64rom1:22c95a2b...); HIL run started 17:4x -> benchmarks/n64/results/physical-sc64/probe-rom1a-v2b-20261019.
+- 17:3x ROM 2 v2 HIL (ROM f6dcf1b0, fix 02335c4 pushed): NO HANG (hang fix confirmed MEASURED-PHYS); then INITIALIZATION_FAILED:
+  reference CRC f25128b8 vs constant 9a65002c. Verified on the z64: asset at 0x10031bc0 -> 64 KiB-aligned window offset 0xe440 ->
+  crc32(window) = f25128b8, i.e. console read byte-correct, host constant = CRC of offset 0 (layout-dependent). Sent fix task to c5b4
+  pane w2:p2V (two-pass or layout-independent check + host test). Runner waits for a DONE marker the failure path never emits:
+  FOLLOW-UP: runners should fail fast on guest ERROR/CRASH lines (I SIGINT'ed it; teardown OK).
