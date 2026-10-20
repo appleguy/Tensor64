@@ -79,7 +79,7 @@ BINARY_EXTENSIONS = {
     ".jpeg", ".mp3", ".pdf", ".png", ".rar", ".so", ".wav", ".zip",
 }
 UU_BEGIN_RE = re.compile(r"(?im)^begin\s+[0-7]{3}\s+[^\n]+$")
-HEX_DUMP_RE = re.compile(r"(?i)(?:0x)?[0-9a-f]{4,}(?:\s+|:\s*)(?:[0-9a-f]{2,4}\s*){3,}$")
+HEX_ADDRESS_RE = re.compile(r"(?i)(?:0x)?[0-9a-f]{4,}")
 SOURCE_CODE_RE = re.compile(
     r"(?i)(?:^\s*#\s*include\b|^\s*(?:int|char|void|long|float|double)\s+\w+\s*\(|"
     r"^\s*(?:def|class|function)\s+\w+|^\s*(?:mov|jmp|call|push|pop|lda|sta)\s+|"
@@ -95,6 +95,23 @@ ENGLISH_WORDS = {
     "were", "what", "when", "where", "which", "who", "will", "with", "would", "you",
     "your",
 }
+
+
+def _is_hex_dump_line(line: str) -> bool:
+    """Recognize address plus hex-byte groups in one linear pass."""
+    tokens = line.replace(":", " ").split()
+    suffix_valid = True
+    suffix_groups = 0
+    for token in reversed(tokens):
+        address = HEX_ADDRESS_RE.search(token)
+        if address and address.end() == len(token) and suffix_valid and suffix_groups >= 3:
+            return True
+        if len(token) < 2 or any(ch not in "0123456789abcdefABCDEF" for ch in token):
+            suffix_valid = False
+        else:
+            # Each contiguous hex run can be partitioned into 2–4 digit groups.
+            suffix_groups += len(token) // 2
+    return False
 
 
 def utc_now() -> str:
@@ -270,7 +287,7 @@ def _textfile_code_or_blob(raw: str, path: str) -> tuple[str, str | None, dict[s
         if RS.ASCII_ART.search(stripped) or (len(stripped) >= 12 and letters / len(stripped) < 0.28):
             art += 1
             continue
-        if HEX_DUMP_RE.search(stripped) or (len(stripped) >= 40 and sum(ch in "0123456789abcdefABCDEF " for ch in stripped) / len(stripped) > 0.9):
+        if _is_hex_dump_line(stripped) or (len(stripped) >= 40 and sum(ch in "0123456789abcdefABCDEF " for ch in stripped) / len(stripped) > 0.9):
             hex_lines += 1
             continue
         if SOURCE_CODE_RE.search(stripped):
@@ -303,9 +320,9 @@ def clean_datacrystal_wikitext(raw: str) -> tuple[str, str | None, dict[str, int
         stripped = line.strip()
         if not stripped:
             lines.append("")
-        elif HEX_DUMP_RE.search(stripped) or SOURCE_CODE_RE.search(stripped):
+        elif _is_hex_dump_line(stripped) or SOURCE_CODE_RE.search(stripped):
             code_lines += int(bool(SOURCE_CODE_RE.search(stripped)))
-            hex_lines += int(bool(HEX_DUMP_RE.search(stripped)))
+            hex_lines += int(_is_hex_dump_line(stripped))
         else:
             lines.append(stripped)
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()

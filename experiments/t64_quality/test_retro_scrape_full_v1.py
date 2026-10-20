@@ -71,6 +71,13 @@ class RetroScrapeFullTests(unittest.TestCase):
         self.assertEqual(redirected, "")
         self.assertEqual(reason, "redirect")
 
+    def test_hex_dump_detector_is_linear_and_accepts_addresses_and_byte_groups(self):
+        self.assertTrue(FULL._is_hex_dump_line("80001234: 7F 20 40 00"))
+        self.assertTrue(FULL._is_hex_dump_line("0x80001234 7F204000"))
+        self.assertFalse(FULL._is_hex_dump_line("A prose paragraph mentioning 80001234 and 7F"))
+        long_dump = "80001234 " + " ".join(["ABCD"] * 20_000)
+        self.assertTrue(FULL._is_hex_dump_line(long_dump))
+
     def test_archive_member_selector_excludes_forum_and_non_guides(self):
         good, reason = FULL._member_candidate("gamefaqs", Path("Guide and Walkthrough.txt"), "Nintendo/SNES/Game/Guide and Walkthrough.txt")
         self.assertTrue(good)
