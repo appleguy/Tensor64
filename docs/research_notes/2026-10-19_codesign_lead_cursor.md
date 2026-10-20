@@ -84,7 +84,36 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:36 10-20 (dropped at the 00:39 self-clear; relayed by z-agent Lead 06:4x) | "Did the file uploader cause context bloat or is that a fine way to provide some reports?" | this row | DONE: answered to the owner directly by the z-agent Lead ~05:0x (uploads arrive as paths, ~2 KB; cost only if the Lead reads the full report; helper reads avoid it) |
 | 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | OPEN: build -> review -> run once ~9:00 AM PDT under lock; owner resets ~9:15 if it freezes |
 
-## HANDOFF (07:2x PDT 2026-10-20 after restart #17) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+## HANDOFF (07:38 PDT 2026-10-20, self-clear #19) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, set 07:2x): EBUS A-P1 9th-bit answer. Re-set it at restart (review: keep).
+ (A) EBUS A-P1: ROM REBUILT against f9f8d2a sc64aux: build_v2 ROM fe15e31c3f7baa1a8ea22f698151553ae5f7bfa7db29d4b6743d0c1569324020,
+     build id 79d3bdedf-abdc1a3ea091, audit ok, routines/I-cache lines identical to build 1, verifier tests pass; receipt addendum
+     6343a01 (pushed). Old build/ dir must NOT be run. RUN ONCE at ~9:00 AM PDT (owner reset window ~9:15) with the exact command
+     in the addendum of docs/research_notes/2026-10-20_ebus_ap1_build_receipt_v1.md (run_rdram_probe_physical.py --rom
+     .../build_v2/t64_ebus_probe.z64 --expect-sha fe15e31c... --done-prefix 'T64EBUS,DONE' --session-limit 180 --output
+     .../ebus_ap1_v1/capture_<ts>), then verify_capture.py --receipt .../build_v2/build_receipt.json (scores (a)-(g) frozen in
+     d63a9fd: 2026-10-19_rdram_9th_bit_and_tuning_research_v1.md:73). Freeze (no WIN line + AUX no answer): STOP, no retry,
+     selector to owner for reset. Then answer note update (2026-10-20_rdram_physical_answers_v1.md 9th-bit section) + commit ->
+     goal done -> herdr-goal clear self (bg). Lock /tmp/tensor64-sc64-supervisor.lock was free at 07:3x.
+ (B) W6 FROZEN e263923 (pushed 07:37): docs/research_notes/w6_round_20261020/{prompt.txt sha b504dcaa..., README.md,
+     lead_prior_t64codesign.md, SHA256SUMS}. ~3.1k tokens; evidence-pack arm, no tools. NOT YET SENT to anyone. Deviation:
+     P3 = CPU GEMV 1/32 share instead of "fused RSP elementwise" (SOL5 already measured RSP softmax 93.7 vs CPU 50.3, RSP norm 40.0
+     vs 21.8, full RSP activation fusion 638.8 vs 439.8 ms/token) -> TELL OWNER (done in chat 07:38 if this line is in the log).
+     LAUNCH: (1) Argon High via agy (one run; measure first-turn overhead; recipe unmeasured -> check z-agent-herdr skill for agy
+     headless); (2) Opus Max: paid pre-flight = re-read owner option text verbatim (OWNER ASKS row 20:3x: "Claude subscription,
+     one run at max effort on the chosen brief. Uses Claude quota before your reset. ...") + check Claude weekly usage
+     (z-agent ops/fleet/claude_usage_daily.py); if weekly is near the cap, ask owner by selector first; recipe: empty dir,
+     claude -p --model claude-opus-5-5 --effort max --tools "" --system-prompt <SYSTEM block> --strict-mcp-config
+     --exclude-dynamic-system-prompt-sections --setting-sources project --output-format json < USER block; (3) GLM Full (Mac
+     window) + Flash (WRX80) -> herdr prompt to glm-lead with prompt path + sha, byte-identical, non-blocking. Answers ->
+     w6_round_20261020/answers/<anon id>.md; key in /Volumes/NVM/Tensor64-Private/working/w6_round/mapping.json. Then W7 probe
+     ROM spec (P1-P6 exactly as defined in prompt.txt) -> Sonnet worker via zd send --auto bounded-code; build after answers land.
+ (C) Backlog unchanged: W5D A-E table (T64 Lead sends; arm D = ccecfa3), VI-off decode probe, sweep vetting probes, R2/W4/GLM
+     grading (off-panel blind grader), SIM v2.4, ALM 7ec6b4e review (+ e32d questions), one batched GPU request to the T64 Lead,
+     hang-note audit fixes (rdram_geometry_probe/main.c sp_stream + k_contend PI wait unbounded with IRQs off; sc64aux_reboot
+     SP DMA wait unbounded) -> Sonnet worker AFTER the EBUS run (sc64aux change must not race the EBUS ROM).
+
+## HANDOFF (07:2x PDT 2026-10-20 after restart #17) - superseded by #19 above
 /goal software-reset: MET 07:2x (248ae2d) and cleared. No /goal active (set none unless the owner asks; EBUS run is a
 one-shot below). NEXT:
  (A) EBUS A-P1 (owner: run ~9:00 AM PDT; owner reset window ~9:15). My review 07:3x of dce68a5/bc9ccfe: ebus_win.S + main.c
@@ -505,3 +534,10 @@ Facts for picks (kept):
 - 07:2x R2 engram resume ended 07:00 rc=0: +$4.74 (10.91 - 6.17); chain total $17.65. Value OK.
 - 07:3x EBUS A-P1 review (read ebus_win.S, main.c): PASS rules 1-7; rebuild with f9f8d2a sc64aux pending (HANDOFF A).
   Self-clear #18 at ~200k (O-046 hook).
+- 07:2x PDT restart #18 (self-clear). Goal review: NEW goal = EBUS A-P1 9th-bit answer (owner-approved run ~9:00 AM; physical
+  window kept as the only time constraint), set via herdr-goal self (bg). Guard OK. EBUS ROM rebuilt against f9f8d2a (build_v2,
+  fe15e31c, audit ok, layout identical, tests pass), receipt addendum 6343a01 pushed.
+- 07:3x Explore helper fact digest for W6 (RSPQ ~0.9-1.0k ticks; CPU INT4 GEMV 3.6 MMAC/s; contention pairs; RDRAM; X5/MoE
+  held-out; Pareto picks); spot-checked U08 / ROM 2 v5 / RDRAM contention lines. Found SOL5 RSP elementwise results (RSP slower
+  in serial). W6 frozen e263923 (prompt sha b504dcaa, Lead prior bed8e6bd). Context ~201k -> handoff #19, self-clear.
+
