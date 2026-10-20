@@ -120,7 +120,7 @@ class ByteMatchedDocumentOrderSampler:
   order_path=self.root/"training_order.jsonl"
   if not order_path.is_file() or order_path.is_symlink():raise ValueError("missing deterministic training order")
   self.order=[];seen={name:set() for name in self.names};self.total_bytes=0;self.total_tokens=0
-  banned=(exclusions or {}).get("train",{})
+  banned={fam:set(shas) for fam,shas in (exclusions or {}).get("train",{}).items()}  # hoisted: was rebuilt per order row
   with order_path.open(encoding="utf-8") as stream:
    for line in stream:
     if not line.strip():continue
@@ -130,7 +130,7 @@ class ByteMatchedDocumentOrderSampler:
     lo,hi,digest,byte_len=self.docs[family][ordinal]
     if row.get("sha256")!=digest or row.get("utf8_bytes")!=byte_len or ordinal in seen[family]:
      raise ValueError("training order does not match document spans")
-    if digest in set(banned.get(family,())):
+    if digest in banned.get(family,()):
      raise ValueError("training order contains an excluded document")
     seen[family].add(ordinal);self.order.append((family,ordinal))
     self.total_bytes+=byte_len;self.total_tokens+=hi-lo
