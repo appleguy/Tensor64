@@ -74,3 +74,14 @@ interaction, alias check, RDRAM per case, session-time estimates, test output, e
 Git: `bash scripts/check_upstream_main_only.sh` first; shared checkout and index: `git add` only your files,
 `git commit -m "..." -- <paths>`, never `git add -A`; push to main; commit sources before building; verify the staged copies in
 the build dir (telemetry, sc64aux and crash recovery must equal the live files, sc64aux at f9f8d2a or later).
+
+## Amendment 2026-10-20 08:0x PDT (t64-codesign, after reading the worker cursor `2026-10-20_w7_overlap_worker_cursor_v1.md`)
+The 32-row RSP granularity turned "1/32 of the rows" into 1/16 of Q/O/down and 1/4 of K/V (~1.6x the CPU MACs the panel
+predicted). The panel's P3 predictions assume 1/32, so:
+- `p3_cpu_share` (the scored P3) keeps the CPU share at ~1/32 of each matrix's MACs per token, using the worker's split blob
+  (RSP rows [0, rows-32) + an independently tiled 32-row block): gate and up: the CPU computes the 32-row block every pass
+  (exact 1/32). Q, output, down: the CPU computes the 32-row block on loops 0 and 2; on loops 1 and 3 the RSP computes it as
+  a second command (average 1/32). K and V: no CPU share (RSP computes both blocks; K/V are 1.5% of body MACs, loop 0 only).
+  Expected CPU MACs/token 786,432 vs exact 1/32 = 798,720 (-1.5%); record both in the manifest and the receipt Deviations.
+- Keep the worker's uniform design as an extra, unscored case `p3_cpu_rows32` (32 CPU rows of every body matrix every pass) if
+  ROM A still fits a session < 900 s; it shows the CPU-bound end of the split. Plan/command counts for both in the manifest.
