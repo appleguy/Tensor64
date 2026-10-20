@@ -42,26 +42,28 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 19:5x 10-19 (after /goal clear) | "Can you report the goal management issue to the agent coordinator and have it figure out some tooling to enable you to manage the goal independently? And of course, other agents also." | herdr prompt to z-agent-lead 19:5x (owner words verbatim + deadlock, garbled-goal, self-clear interaction, asks) | SENT; z-agent Lead owns the tooling; I apply its design when it lands |
 | 19:3x 10-19 (machine clock) | "Did you already run Fable, and at what reasoning level? Can you link me to the comparison analysis between that and Sol? Do you think we should try running Opus Max, and are you able to estimate approximate consumption in terms of plan percentages if you compare to the Fable run?" | chat answer + file card (W4_Fable_vs_Sol_interim_grading.md from ledger 179) + selector on Opus Max | ANSWERED; selector -> "Not now; revisit at pick (Recommended)" |
 | 19:3x 10-19 | "Are you able to find a record of the fact that we discussed that I was going to approve the Fable run before it happened? If so, report the oversight to the agentic coordinator so it can help us identify using a cheaper model, where the information was lost and potentially improve our infrastructure." | ledger 19:3x correction; herdr report to z-agent-lead (owner words verbatim + evidence chain) | SENT; z-agent Lead owns the trace + infra fix. Found: T64 Lead selector 15:23 option text "Paid. Runs only as an adjudicator after GLM and Sol, on the questions where they disagree. One run, capped brief." (owner picked 15:36); charter dropped it; I ran Fable in parallel 16:58 |
-## HANDOFF (19:40 PDT 2026-10-19, machine clock) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal: written to goals/t64-codesign.txt (held-out physical check per W5 family; SIM terms first) but herdr-goal FAILED
-("NOT registered in pane wA:p1; set it by hand"); owner did not set it. The goal text in that file is still the working target.
-DONE this session: SIM v2.2 terms 0deb92b (SD 0.889 ms/read, H8 token 6.93 ms, SD/PI stall 6.93/8, router GEMV 4.3 MMAC/s;
-W5 arms re-run -> private codesign/results/w5-arms-sim-v2-20261019: X4 545.0 [498,592], X3 536.5, X5 527.3, X6 521.3, X0-SD
-454.5 ms; all <= 667). Fable correction ledger f674bdd + report to z-agent-lead. Owner: no Opus Max now (revisit at pick).
-IN FLIGHT: 3 Luna xhigh workers (tasks a771a23): A = X6 FFN 1344 + Engram-on-SD (zd 20261019-193431-1cee, wA:p7),
-B = X5 ping-pong (+SD8) (zd ...-77a6, wA:p8), C = X3/X4 MoE 3-slot (+SD8) (zd ...-658d, wA:p9). One background zd wait for all
-three (shell buxdy0kni, 7200 s each).
-NEXT: for each returned ROM: review diff; run `python3 codesign/tools/capacity_candidates_v1.py --candidates
-codesign/tools/heldout_<family>_plan_v1.json --out-dir codesign/results/heldout-<family>-pred-v1` at the committed tool; write and
-COMMIT a frozen-prediction note (`2026-10-19_heldout_<family>_predictions_v1.md`: per case median + 80% interval, the delta vs the
-in-ROM control, and the residual rule: |measured - SIM| / measured <= 10% passes) BEFORE the HIL run; run HIL via
-z-agent-tensor64-hil (SC64 lock, strict verifier), AUX-verify (`scripts/sc64_console_reset.py`) after; score; ledger + Q6/W2 row.
-Also: on next wake run `herdr-goal status self`; if it works (z-agent fix for the symlink bug, reported 19:4x), `herdr-goal set self <goal file>` ONCE.
-Also: GLM Full/Flash W4 grading when they land (glm-lead); Flash-vs-Full comparison -> z-agent Lead (model_fit.json).
+## HANDOFF (19:59 PDT 2026-10-19, machine clock; O-046 self-clear #6 at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (set 19:5x via herdr-goal set; text = goals/t64-codesign.txt): held-out physical check per W5 family (X6, X5, X3/X4,
+Engram-on-SD); prediction commit BEFORE each verified MEASURED-PHYS capture + residual in ledger and Q6/W2 row; or committed
+failure with cause. SIM terms step DONE (0deb92b). GLM grading is optional for done.
+ROM A (X6 + SD) READY: worker A done (c8c3ed2; receipt `2026-10-19_heldout_rom_a_x6_sd_build_receipt_v1.md`; I reviewed main.c:
+SD reads just before t0, total = sd + compute; DOM1 5/5/15/1 readback + restore; Engram compute absent). PREDICTIONS FROZEN b7a7b53
+(`2026-10-19_heldout_rom_a_predictions_v1.md`: ctrl 439.48 [411,468], X6 506.29 [469,544] +66.8, SD 446.59 [418,476] +7.1).
+NEXT 1: run HIL (SC64 lock inside the runner; 1200 s limit):
+  python3 scripts/run_heldout_rom_a_x6_sd_v1_physical.py --build-root /Volumes/NVM/Tensor64-Private/working/heldout_rom_a_x6_sd_v1/builds/20261019_heldout_retry3 --output /Volumes/NVM/Tensor64-Private/working/heldout_rom_a_x6_sd_v1/captures/20261019_heldout --wait-lock 300
+  then `python3 scripts/sc64_console_reset.py` (AUX-verify), score vs b7a7b53 (residual per case, deltas), results note
+  `2026-10-19_heldout_rom_a_physical_results_v1.md`, ledger entry, Q6 row (capacity plan). If it crashes: committed failure record.
+NEXT 2: workers B (X5 ping-pong, zd 20261019-193431-77a6, pane wA:p8) and C (MoE, zd ...-658d, wA:p9) still working at 19:56;
+  check `zd status <id>`; wait in ONE blocking loop (<=585 s per call; the goal Stop hook blocks idle turns) or one background
+  `zd wait`. For each: read result.json + receipt, review the main.c diff vs sol5_stream_ffn, run the SIM on its plan JSON
+  (`--out-dir codesign/results/heldout-<fam>-pred-v1`), commit a frozen predictions note, then HIL, AUX-verify, score.
+NEXT 3 (optional): GLM Full W4 started 19:37 on Mac (glm-lead sends answer.md + receipt); Flash on WRX 3090 next; grade in ledger.
+Fable trace DONE by z-agent (docs/research/fable-condition-trace-20261019.md; fixes 47ebe63 option descriptions stored, 9ec4fde fleet
+rule: re-read the chosen option description verbatim before any paid run). Owner: no Opus Max now.
 Follow-ups (not in /goal): ROM 1a v3 null-RSPQ baseline; C1 SD->SDRAM driver write-protect; console last ran ROM 2 v5.
-RULES: herdr-goal once, run_in_background; `git commit -m ... -- <paths>`; build scripts refuse dirty sources; macOS has no
-`timeout`; runners keep sc64deployer stdin open; run `zagent-task-label` on task switches; end turns "Needs you: ...";
-before ANY paid run re-read the authorizing selector option text verbatim (Fable lesson 19:35).
+RULES: `git commit -m ... -- <paths>`; build scripts refuse dirty sources; macOS has no `timeout`; runners keep sc64deployer stdin
+open; `zagent-task-label` on task switches; end turns "Needs you: ..."; herdr-goal clear|pause|replace|set|status self works now
+(eb995a3); before ANY paid run re-read the authorizing selector option description verbatim.
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
@@ -192,3 +194,4 @@ Facts for picks (kept):
 - 19:3x (machine clock) restart after self-clear #5. Guard OK, tree clean. New /goal written (goals/t64-codesign.txt): held-out physical check per W5 family (X6, X5, X3/X4, Engram-on-SD), SIM component update first. Owner asked about Fable (ran at xhigh: claude-fable-5-1, 63,182 cache-write in + 35,513 out incl. 30,133 thinking) and found the lost condition (adjudicator only after GLM+Sol, disagreements only): reported to z-agent-lead; ledger correction. RULE: before any paid run, re-read the authorizing selector option text verbatim.
 - 19:4x z-agent Lead: goal self-management tooling landed (afb0be7, e3746a3: herdr-goal clear|pause|replace|set|status self). `status self` fails from ~/.local/bin symlink (herdr-goal:104 Path(__file__) not resolved -> claude_goal_state.py missing); reported with fix. Goal not set yet.
 - 19:4x glm-lead: W4 GLM Full STARTED 19:37 PDT on the merged Colibri build (request 0898b3e byte-identical; run dir strategic-review/t64-jit-runs/w4-capacity-review-0898b3e-r3; r1/r2 stopped at startup on guard fixes, no output lost); answer.md + receipt at end; Flash on WRX 3090 next. z-agent eb995a3 fixed herdr-goal symlink; `herdr-goal set self` scheduled once (log goals/herdr-goal.log). Fable trace: z-agent zd 20261019-193734-a6bd -> z-agent docs/research/fable-condition-trace-20261019.md.
+- 19:56 worker A done; reviewed; ROM A predictions frozen b7a7b53. 19:5x z-agent Fable trace done (47ebe63, 9ec4fde). Self-clear #6 at ~250k with B/C still building.
