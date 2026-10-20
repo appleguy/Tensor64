@@ -136,6 +136,19 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   ONE background `zd wait` rerun 00:2x (log tmp/t64-lead/zd-wait-tokcmp.log). L256 launcher on the 3090 still in L97p ext evals (00:19);
   both 4090s busy (W5). n64brew mirror finished (see OWNER ASKS). Pre-registration draft = tmp/t64-lead/tok_cmp_prereg_draft.md (needs arm
   geometry + tok shas filled when Luna's receipt lands, then commit BEFORE --append-jobs).
+- DONE 00:3x-00:5x: (1) PRE-REGISTRATION COMMITTED (ledger 431a28e, pushed; cites tok shas b9689aa3/9791c9ba/075be756, rule, floor,
+  gates; MC600 uses --normalization-unit bytes; arm geometry comes from Luna's receipt, commit it before --append-jobs). (2) Grader
+  experiments/t64_quality/grade_tokenizer_cmp_v1.py + test (3e2b8de): `--control T08 --arm NAME=bpb.json,mc_items.json ... --seed-spread-nats-per-token 0.0057 --out X.json`.
+  (3) Reviewed Luna's uncommitted trainer/sampler/scorer diffs (ByteMatchedDocumentOrderSampler, --training-order-file, bpb_rescore_v1):
+  coherent; open checks at receipt: re-encode path vs source ids on frozen 8K, perf nit `set(banned...)` rebuilt per order row in
+  ByteMatchedDocumentOrderSampler.__init__ (precompute once), `git pull --autostash` while Luna has dirty files is risky (I did it once, clean).
+  (4) Luna compile (selection pass then 3-tokenizer pass, serial per doc, prints nothing until done) ETA ~02:00-03:00 PDT; asked Luna 00:3x to
+  run `eval-samples` (independent of compile) now with 4 spare threads and ping me when val_rescore_windows.jsonl + g1_val_documents.jsonl exist
+  -> then run the bpb scorer gate on frozen-8K L255 (GPU 0). (5) W5 PASS 2 done (ledger b2536e0; X5 pingpong 200M 3.3659 vs ctrl 3.4325);
+  t64-codesign is BLOCKED on an owner selector (web briefs), so the W5 message was NOT delivered: re-send when it unblocks. (6) GPU 0 (4090)
+  idle since X6 eval: MoR kernel-profile task (docs/research_notes/2026-10-20_task_mor_training_kernel_profile_v1.md) sent as zd
+  20261020-003947-e697 (Sonnet worker wB:p8, GPU 0 only, ~2 h cap, receipt by herdr); STOP it if tokenizer rows need lane 0.
+  (7) Queue: lane 1 = L255s2027 (full recipe seed 2027, ~4.5 h from ~00:30), lane 0 empty besides the profile.
 
 ## HANDOFF 2026-10-20 00:25 PDT (O-046 self-clear at ~205k; machine clock; READ OWNER ASKS first; Lead on Opus high; /goal ACTIVE = tokenizer verdict, text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-lead.txt; re-set with `herdr-goal self FILE` in a background shell)
 DONE since 23:45: L256 IF launcher fixed+relaunched; n64brew wget launched by Lead; adopted-ckpt NVM copy verified; W5 pass-1 table (ledger 00:25) + MoE flag to t64-codesign; cloud plan + Luna survey; owner asks recorded (GPU/cloud, MoR kernels, Luna routing).
