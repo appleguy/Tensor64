@@ -47,49 +47,40 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-19 (relayed by z-agent Lead) | "It would be interesting to run Argon as a comparison to some of the T64 co-design work. I'm not sure if the T64 agent would actually find the same prompt useful, as it used with Fable and Sol xhigh, or perhaps we should try a new cutting edge prompt and compare Argon with GLM and Opus Max. Can you tell that agent to think about it and discuss options with me? I'm referring to the opus extra T64 agent." | this row + selector | OPEN: one selector (prompt W4 vs new W6; Argon/GLM Full/Opus Max; blind grading); any paid run only on the chosen option's description, re-read verbatim |
 | ~20:3x 10-19 (direct) | "Can you link me to your prior response when I was asking about the value of the Fable run and Sol run? ..." + "Please collaborate with the agent lead on a strategy that will allow us to determine the strengths of all of the models we work with, including the frontier models, over time by collecting comparisons of interesting and leading edge prompts without running too many duplicates" | file 2026-10-19_w4_fable_vs_sol_interim_grading_v1.md (sent as file card); strategy proposal herdr -> z-agent-lead | link DONE; strategy OPEN (proposal sent; refine with z-agent Lead; owner picks in selector) |
 | 20:3x 10-19 (selector, answers) | Prompt -> "New W6 brief (Recommended)" (desc: "I write a new brief from tonight's held-out console results (X6 + SD passed, X5 ping-pong, MoE pending) asking for the next co-design move, with numeric predictions our next console runs will check. Frozen (commit + sha256) after the MoE run lands, before any model sees it. Each chosen model answers it once. W4's Q1 ranking and Q2 predictions carry over as anchor questions so W4 answers stay comparable."); Models -> "Argon (Recommended)" (desc: "agy / Antigravity subscription; budget shows 100% available. One run on the chosen brief."), "GLM Full" (desc: "Local on the Mac, no paid inference. Needs a Mac model window; the GLM Lead schedules it (its W4 run is still decoding now, so this would follow it)."), "Opus Max" (desc: "Claude subscription, one run at max effort on the chosen brief. Uses Claude quota before your reset. For scale: the Fable W4 run used ~63k input + 35.5k output tokens."); Grading -> "Blind + pre-registered (Recommended)"; Strategy -> "Decide after this round" (desc: "Run this one round, then pick a standing strategy once its grades are in.") | this row (verbatim descriptions for the paid-run pre-flight); z-agent Lead docs/research/model-comparisons/README.md 0039cf7 (T7) | OPEN: write W6 after the MoE held-out run; freeze; Argon 1 run + Opus Max 1 run + GLM Full (Mac window via GLM Lead/Mac Host Lead); round dir per z-agent README (prompt.md+sha, answers/ anonymized, grades.jsonl); one model_fit summary per model |
-## HANDOFF (20:50 PDT 2026-10-19, machine clock; O-046 self-clear #7 at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (goals/t64-codesign.txt, kept unchanged 19:58): held-out physical check per family; prediction commit BEFORE each
-verified MEASURED-PHYS capture + residual in ledger and Q6 row; or committed failure naming the cause.
-DONE: X6 + Engram-on-SD read term (ROM A, predictions b7a7b53 -> results 166f4ec, ledger 20:25, Q6 row): all totals within 2.2%.
-BLOCKER NOW (not mine to fix): origin carries ~58 refs/heads/archive/wrx80-* -> scripts/check_upstream_main_only.sh fails -> every
-  builder refuses; AGENTS.md: stop on guard failure. Reported 20:4x to z-agent Lead by SendMessage (uds:/tmp/cc-socks/54508.sock;
-  herdr prompts to z-agent-lead and t64-lead bounce: agent_blocked). Local main is ahead of origin by ffa392c (Sonnet's C v2 source
-  fix) + this cursor commit; push once the guard passes (`git push origin main`; the refs issue does not block a push).
-X5 (ping-pong): v1 rejected unrun (non-SOL5 base). v2 c4df1d6 ROM 6e31230b; PREDICTIONS FROZEN 6eb8f78 (SIM 520.9 / my prior ~765;
-  SIM expected to fail: window assumes overlap with half the token; SD hides PI in SIM). HIL run 1 20:19-20:38: TIMEOUT, no DONE in
-  1120 s, no crash line, console AUX-verified (`captures/20261019_run1/run_receipt.json`). Slow (>~1.2 s/pass: 3 reps would need
-  ~1400 s) or hung - unknown because telemetry flushes only at the end. NOTE: after the AUX reboot the X5 v2 ROM restarted ~20:38 and
-  is running unlocked on the console; if slow-but-correct it completes ~21:00-21:10 and its SRAM holds the full log -> optional
-  capture-only (sc64_session + live.capture, no upload) then strict verify v2 = valid MEASURED-PHYS for the frozen 6eb8f78.
-  v2.1 task (USB progress lines + T64_X5_REPS per session; 033032c) -> SONNET MEDIUM zd 20261019-204345-425e (pane wA:pC); will
-  COMPLETED 20:5x: 810e4c6 sources + 33c6efc receipt (LOCAL, not pushed: guard), ROM 284059df (reps=1), build
-  /Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build21_reps1_20261019, 16 host tests; builder ran on the dirty tree before commit
-  ("same bytes": verify the manifest's source hashes match 810e4c6). REVIEW the 810e4c6 diff (X5P debugf outside t0..t1; no timed
-  change), then once the guard passes: `python3 scripts/run_heldout_x5_pingpong_v2_physical.py --build <build21 dir> --output
-  /Volumes/NVM/Tensor64-Private/working/heldout_x5_pingpong_v2/captures/20261019_run2_reps1 --wait-lock 300 --session-limit 1200`
-  x 3 sessions (new output dir each), sc64_console_reset after each; score vs 6eb8f78.
-MoE (X3/X4): v1 123da15 rejected unrun (expert gate/up on CPU t64_gemv_i4_q6; SIM prices RSP streamed bank; my wording was
-  ambiguous). v2 fix = SONNET MEDIUM zd 20261019-204344-d0b7: ffa392c (2-line be->gemv swap, checks pass by inspection), stopped at
-  the guard before build (correct). After the guard passes: re-dispatch (`zd send --new claude --model sonnet --effort medium
-  --session claude --cwd <repo> --allowed-tools "Bash Edit Write Read Grep Glob" --task <same task file>`; tell it ffa392c is done)
-  or build yourself: `scripts/build_heldout_c_moe_v1.py` -> build_v2_rsp, host tests, oracle diff vs build_final4. Then FREEZE SIM
-  predictions (already run, plan unchanged: codesign/results/heldout-c-moe-pred-v1: ctrl 439.48, x3_moe8 521.46 [475.7,567.3],
-  x4_moe32 530.04, x3_moe8_sd8 528.57; note ROM averages 15 decoded tokens incl. prefetched first tokens, 126+3 protocol) + my prior,
-  commit, then HIL (`scripts/run_heldout_c_moe_v1_physical.py --build <dir> --output Tensor64-Private/working/heldout_c_moe_v1/captures/<name>`).
-W6 ROUND (owner selector 20:3x, verbatim descriptions in OWNER ASKS): new W6 brief from tonight's held-out results, written AFTER the
-  MoE run; frozen commit + sha256; one run each: Argon (agy), GLM Full (Mac window via GLM Lead / Mac Host Lead), Opus Max; blind +
-  pre-registered grading; W4 Q1/Q2 as anchors; strategy decided after this round. Round dir per z-agent docs/research/model-comparisons/
-  README.md (0039cf7): prompt.md+sha256, answers/ anonymized, grades.jsonl; one model_fit summary row per model (class senior-review);
-  grader id recorded; paid runs only after re-reading the chosen option description verbatim.
-LUNA vs SONNET (owner 20:1x; z-agent wants ledger rows class bounded-code): Luna A good (ROM A built, fixture gap pre-existing);
-  Luna B v1 violated the base requirement + mislabeled receipt, v2 fixed in ~5 min after review; Luna C stopped on a transient guard,
-  then CPU experts (ambiguous spec). Sonnet C v2: correct minimal fix in ~1 min, honest stop at guard; first dispatch failed on zd
-  perms (tooling, not model). Continue collecting; write rows when B v2.1/C v2 finish.
-OTHER: GLM Full W4 still decoding (glm-lead run dir w4-capacity-review-0898b3e-r3); GLM Flash batch on WRX 3090 (I said W4 only).
-  Grade both in the ledger when answer.md lands (not required for done). Fable/Sol grading file sent to owner (repo copy
-  2026-10-19_w4_fable_vs_sol_interim_grading_v1.md, commit it).
-RULES: `git commit -m ... -- <paths>`; builders refuse dirty sources; macOS has no `timeout`; runners keep sc64deployer stdin open;
-  `zagent-task-label` on task switches; end turns "Needs you: ..."; peers: herdr prompt or SendMessage when panes are blocked.
+| ~21:00 10-19 | "Where are we on the concept of using all resources on the machine? Do we think it's possible to leverage the CPU in a useful way alongside RSP given the shared RAM, maybe with tight kernels and careful sequencing? Is it a right design principle to ensure the RDRAM and PI bus is ~always running?" | chat answer 21:0x; Q2/Q3 | ANSWERED in chat (CPU 168 ms vs RSP 270 ms serialized, SIM split of measured 430; GEMV split <=3%; overlap bound ~270-300 ms, realistic -50-85 ms; RSPQ per-command overhead is the constraint; PI yes / RDRAM bandwidth no / RDRAM capacity is the limit). FOLLOW-UP W7: CPU-RSP overlap probe ROM (attention head pipelining, FFN chunk pipelining, fused RSP elementwise, 3-way CPU+SP+PI contention; predictions frozen first) + SIM overlap term, after X5/MoE |
+| ~21:05 10-19 | "Can we use a question like my last one as the next strong prompt, or part of it, for Argon and Opus Max and GLM Full / Flash?" -> selector: shape "Core of W6 (Recommended)" (desc: "Main W6 question: each model designs the CPU+RSP+PI schedule, says whether 'keep PI/RDRAM busy' is right, and predicts ms/token for 4-5 probe plans I then build and run (attention head pipelining, FFN chunk pipelining, fused RSP elementwise ops, 3-way CPU+SP+PI contention). W4 Q1/Q2 stay as anchors. Facts only, not my chat answer."); Flash "Yes, non-blocking (Recommended)" (desc: "Flash answers the same frozen brief once, in a WRX80 GPU or Mac window the GLM Lead schedules. Local, no paid inference; grading doesn't wait for it.") | W6 (HANDOFF 4) | OPEN |
+| ~21:08 10-19 | "Use Argon High." | W6 | OPEN: Argon run at High |
+| ~21:10 10-19 | "Over time it would be good to get runs on Qwen 3.8 Next as well." | relayed verbatim to z-agent Lead (T7) 21:1x | OPEN (T7 owns; W6 only if a host slot is offered) |
+## HANDOFF (21:13 PDT 2026-10-19, machine clock; O-046 self-clear #8 at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, kept unchanged 20:47). DONE: X6 + Engram-on-SD (b7a7b53 -> 166f4ec). Guard OK (archive refs
+  now tags). Remaining: X5 ping-pong and X3/X4 MoE: prediction commit -> verified MEASURED-PHYS -> residual (ledger + Q6 row), or a
+  committed failure record naming the cause.
+X5: ROM v2.1 284059df, predictions carry-over 6623e15 (frozen 6eb8f78). HIL s1 20:51-21:05 (captures/20261019_v21_s1): ctrl OK
+  (128 passes, ~0.38 s/pass); x5_pingpong FAILED within its first 16 passes: SRAM `ERROR,X5_CASE,case=x5_pingpong,rep=0` +
+  `STATUS,...,failed`, no step named; USB showed only `SAVE_DMA_COMPLETE,RUN` so the runner sat to its budget (NOT a hang). Same in
+  the v2 run 1. Console reset OK.
+MoE: v2 build_v2_rsp ROM 174fd871, predictions FROZEN 7fd9dda (SIM 439.5/521.5/530.0/528.6; prior 431/451/457/461). v2.1 session fit
+  (Sonnet 456b244, reviewed OK) r1p2 ROM 66d88da9, carry-over 89d6fe3. HIL s1 21:06-21:08 (captures/20261019_v21_r1p2_s1): prompt 0
+  ctrl/x3/x4 completed (9 HM_ORACLE rows; ~0.3-0.4 s/step), then `STATUS,heldout_c_moe,failed` at case 3 SD geometry. Suspect:
+  sd_geometry_check lacks cart_init()+CART_SC (ROM A sd_read_only_init has them). Runner took the failure-path DONE flush as
+  completion. SRAM after line 15 is stale older-ROM content (SRAM is not cleared between ROMs). Console reset OK.
+IN FLIGHT: Sonnet medium zd 20261019-211130-581d (pane wA:pE), task `2026-10-19_sonnet_task_heldout_failfast_x5_moe_sd_v1.md`:
+  ERROR/STATUS USB echo in hardware_telemetry.c; MoE SD init (ROM A sequence, at boot) -> build_v22_r1p2; X5 named failure steps
+  -> build22_reps1. Wait once: `zd wait 20261019-211130-581d` (bg) or `zd status`.
+NEXT: (1) review its diff (failure paths only, timed path unchanged, oracle equal). (2) Commit addenda binding 7fd9dda / 6eb8f78 to
+  the v2.2 ROMs BEFORE any run. (3) HIL: MoE v2.2 r1p2 x 3 sessions (each ~7-8 min: 8 case-runs x ~52 s + upload), console reset after
+  each, one chained bg job; X5 v2.2 one session to read the named step. (4) Fix X5 from the step (Sonnet task), freeze carry-over,
+  3 sessions. (5) Score: per case, median over sessions of the session mean ms_per_token; residual vs SIM and prior; ledger entry +
+  Q6 row in the capacity plan; if a family cannot be measured, commit a failure record naming the cause.
+W6 ROUND (after the MoE run lands): core = owner's 21:00 resource-use question (CPU+RSP+PI schedule, 'keep PI/RDRAM busy?',
+  ms/token predictions for 4-5 probe plans I then build); W4 Q1/Q2 anchors; measured facts only (no chat answer); freeze commit +
+  sha256; Argon HIGH (agy), Opus Max (paid: re-read the 20:3x selector description verbatim first), GLM Full + GLM Flash via GLM
+  Lead (non-blocking); round dir + grades per z-agent T7 README (Bradley-Terry via choix, grader off-panel); Qwen 3.8 Next only if
+  a slot is offered. Then W7 overlap probe ROM (owner ask ~21:00).
+LUNA vs SONNET data: Sonnet medium MoE v2.1 ~3 min $0.61, no rework (minor: no synthetic-SRAM 1-rep/2-prompt verifier test).
+OTHER: GLM Full W4 still reasoning at 20:49 (r3 answer.md empty) -> grade in the ledger when it lands (not required for done).
+RULES: `git commit -m ... -- <paths>` (git add new files by path first); builders refuse dirty sources; runners only see USB lines
+  (SRAM ERROR/STATUS invisible until the echo fix); `zagent-task-label` on task switches; end turns "Needs you: ...".
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
@@ -261,3 +252,6 @@ Facts for picks (kept):
   MoE chain queued behind X5 (bg blwxtcps5; captures heldout_c_moe_v1/captures/20261019_v21_r1p2_s{1,2,3}).
 - W6 round method (z-agent T7, README 0039cf7 + amendments): per-answer grades in the round dir, one senior-review model_fit entry
   per model per round, Bradley-Terry via choix, grader off-panel, frontier duplicates only with owner OK.
+- 21:0x-21:13 X5 v2.1 s1 failed at x5_pingpong start (unnamed ERROR); MoE r1p2 s1 failed at SD geometry after 3 good cases;
+  both consoles resets OK. Owner: resource-use question (answered in chat), W6 = core + Flash, Argon High, Qwen 3.8 Next (relayed to
+  z-agent Lead). Fail-fast/named-steps/SD-init task -> Sonnet zd 20261019-211130-581d. Handoff #8; self-clear.
