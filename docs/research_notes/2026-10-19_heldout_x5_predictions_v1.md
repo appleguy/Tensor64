@@ -39,3 +39,12 @@ token). Protocol change only: 1 rep per session (`T64_X5_REPS=1`), 3 sessions, `
 values are pooled as the 3 reps. The SIM numbers and my priors in the table above are the frozen predictions for v2.1; no edits.
 Run 1 of v2 (ROM 6e31230b, 3 reps in one session) timed out at 1120 s with no DONE and no crash line (receipt
 `Tensor64-Private/working/heldout_x5_pingpong_v2/captures/20261019_run1/run_receipt.json`); it is not scored.
+
+## Addendum 2026-10-19 21:2x PDT (before any v2.2 console run): predictions carry over unchanged to ROM v2.2
+ROM v2.2 `cfe1f0533083d0b13c2e46a0515e22710cd8df24cc76321c1c291ee7e610d148` (build
+`/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build22_reps1_20261019`, source 4481f0b, Sonnet medium; reviewed by me). Changes are
+failure-path only: named `ERROR,X5_STEP,step=...` lines on every failure return, and `ERROR,`/`STATUS,` lines mirrored to USB by the
+shared telemetry logger (emitted only on failure or at the end of the run). The decode logits CRC is now computed once, still after
+`t1`. Timed path, assets and oracle (`expected.json` identical to build 21) unchanged. v2.1 session 1 (ROM 284059df,
+`captures/20261019_v21_s1`) failed at `x5_pingpong` start without a step name; it is not scored. Same protocol and scored quantity as
+the v2.1 addendum. The SIM numbers and my priors in the table above remain the frozen predictions; no edits.

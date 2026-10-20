@@ -46,3 +46,12 @@ and prefill steps 32/64/96 (outside `start..end`, no expert DMA pending). Timed 
 equal v2's prompts 0-1; a default build reproduces v2's 60/60). Protocol: 3 sessions x (1 rep x 2 prompts x 4 cases), console reset
 after each. Scored quantity: per case, the median over the 3 sessions of the session's mean `ms_per_token` over its 6 decoded
 tokens. The SIM numbers and my priors above are the frozen predictions; no edits.
+
+## Addendum 2026-10-19 21:2x PDT (before any v2.2 console run): predictions carry over unchanged to ROM v2.2 r1p2
+ROM v2.2 `4ce57b0b5374770f77d8d6f9beb224b56e5f36fa69e23738e895d393074ff717` (build `.../heldout_c_moe_v1/build_v22_r1p2`, sources
+4481f0b + b210165, Sonnet medium; reviewed by me). Change: the SD geometry check now uses ROM A's working sequence (`cart_init()` +
+`CART_SC`, `cart_card_init()`, LBA0 read into a static aligned buffer) and runs once at boot instead of before case 3; named
+`ERROR,sd_*` lines; `ERROR,`/`STATUS,` mirrored to USB (failure or end of run only). Timed path and assets unchanged; oracle rows
+24/24 equal v2.1 r1p2. v2.1 r1p2 session 1 (ROM 66d88da9, `captures/20261019_v21_r1p2_s1`) completed prompt 0 cases 0-2 and then
+failed the SD geometry check at case 3; it is not scored. Same protocol and scored quantity as the v2.1 addendum. The SIM numbers and
+my priors above remain the frozen predictions; no edits.
