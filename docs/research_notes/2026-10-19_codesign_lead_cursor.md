@@ -64,7 +64,7 @@ HARDWARE STATE (console AUX-responsive after ROM 2 v4 teardown 18:25; SC64 lock 
 - Order on the console: crash-recovery acceptance -> SD tail v2 -> ROM 1a v2c. If anything wedges (AUX reboot unacknowledged):
   stage benign f6dcf1b0 ROM 2 v2 copy (benchmarks/n64/results/physical-sc64/probe-rom2-v2-20261019/t64_probe_rom2.z64) with the
   scratch stage script pattern (sc64_session teardown_reboot=False + deployer upload) and ask the owner by selector for Reset.
-RULES learned today: `git commit -m ... -- <paths>` (shared index; `git add` new files first; zsh does not split $VARS);
+RULES learned today: run herdr-goal ONCE (run_in_background only; a second concurrent call interleaves the typed /goal text); `git commit -m ... -- <paths>` (shared index; `git add` new files first; zsh does not split $VARS);
 build ROMs that link crash_recovery.c etc. from `git archive HEAD` exports when other workers have those files dirty; runners
 must keep sc64deployer debug stdin open; zd workers now open in my workspace (session claude, wA:pN) and herdr_tidy closes
 finished tabs, so re-prompting old panes fails -> write a new self-contained task. Run `zagent-task-label` on task switches.
@@ -174,3 +174,16 @@ Facts for picks (kept):
 - 18:2x T64 Lead: W5 X2 GPU smoke passed (4090 cuda:1, 20.1 GB peak, ~143k tok/s; 50M ~6 min, 200M ~23 min; ledger fa54c5a); ladder
   in the first chain after L256 + deploy (~20:15), lane 0 first. Skills-upkeep item accepted -> Luna 3e69 (pane wA:p5).
 - 18:30 ROM 2 v4 VERIFIED on console (10/74 inside frozen intervals; analysis -> Luna a535). 7dba/248e/83b1 completed (not yet reviewed). Handoff #3 written; self-clear.
+- 18:28 PDT restart after self-clear #3. /goal set (goals/t64-codesign.txt: run the 3 ready probes with scored MEASURED-PHYS or
+  committed failure; fold ROM 2 v4 analysis; grade 4 W4 reviewers when GLM lands). Unblocked 3e69 (Codex trust prompt for
+  /Volumes/NVM/n64-research -> "Trust and continue"). Codex 5h quota was 19% left, resets 19:12 -> hold new Codex dispatches.
+  REVIEW f901ba8 found a gap: libdragon assertf() -> debug_assert_func_f -> syscall 0x1 -> inspector controller loop (never polls
+  AUX), so internal asserts (dma/rspq/display/exception...) still wedged. Fixed c6fea06: --wrap=debug_assert_func_f in all 14 ROM
+  Makefiles + 2 sol5 generators, wrapper -> kind=assertf + bounded AUX poll; t64_crash_recovery_assertf_wrapped(); new assertf probe
+  mode. CRASH-RECOVERY ACCEPTANCE PASSED MEASURED-PHYS 18:3x (ROMs cpu 821341eb, rsp f14ceb12, assert 7ee82a47, assertf 9ba8462e;
+  log /Volumes/NVM/Tensor64_work/crash_recovery_accept_20261019/run1.log): all 4 kinds emitted typed CRASH + CRASH_AUTO_REBOOT and the
+  cart answered identify; no owner reset. Caveat: teardown is an AUX reboot only, so the last crash ROM keeps cycling until the next
+  upload (benign: it polls AUX). 0c6729c: shared wait_for_guest_save raises GuestCrash on T64BENCH,CRASH (ROM 1a/ROM 2/e2e runners).
+  SD tail rebuilt with the wrap (ROM eff62ee1, was c752ce60), HIL run 3 started 18:3x. ROM 1a v2d built at 0c6729c (ROM d2746a60,
+  49 wrapped sites, bounds tests 7/7) -> run after SD tail. HIL skill note: cart_card_rd_cart (SD -> cart SDRAM) hits SC64 ROM
+  write-protect error 0x4000 at boot -> likely cause of the C1 SD->SDRAM self-check failure (83b1 diagnostic will show the step).
