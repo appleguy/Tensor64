@@ -27,6 +27,11 @@ NC_OBUF: .space 32
 .text
 NeuralComposerGemv_Run:
  move s7, ra
+#if NC_KERNEL_STAGE == 1
+ /* Diagnostic only: prove overlay dispatch and return independent of DMA. */
+ jr s7
+ nop
+#else
  move s5, a2
  /* DMA 64x int16 activation, 128 bytes. */
  move s0, a0
@@ -74,3 +79,5 @@ NC_Dot_Loop:
  nop
  jr s7
  nop
+
+#endif

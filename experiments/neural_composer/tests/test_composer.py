@@ -146,6 +146,14 @@ class ComposerTests(unittest.TestCase):
         combined=event_baseline.evaluate_windows(m,[("song",song)])
         self.assertAlmostEqual(combined["nll_nats"],r["nll_nats"],places=12)
 
+    def test_event_sampling_is_deterministic(self):
+        rows=[(60,64,48,35)]*24+[(62,67,50,0)]*24
+        m=event_baseline.fit([rows])
+        a=event_baseline.sample(m,rows[:2],steps=40,seed=1996)
+        b=event_baseline.sample(m,rows[:2],steps=40,seed=1996)
+        self.assertEqual(a,b)
+        score.validate(a)
+
     def test_gru_optional_dependency(self):
         from experiments.neural_composer import model
         try:

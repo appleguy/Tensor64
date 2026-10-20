@@ -119,3 +119,30 @@ def evaluate_windows(m,windows):
             sum(s["pitch_nll_given_change"]*s["transition_count"]
                 for s in stats if s["transition_count"])/t if t else None),
     }
+
+
+def sample(m,context,*,steps=384,seed=1996):
+    from .score import validate
+    import random
+    validate(context)
+    if not 1<=steps<=24000:
+        raise ValueError("invalid length")
+    rng=random.Random(seed)
+    history=[tuple(r) for r in context]
+    for _ in range(steps):
+        row=[]
+        for v in range(4):
+            old=history[-1][v]
+            run=1
+            for earlier in reversed(history[:-1]):
+                if earlier[v]!=old:break
+                run+=1
+                if run>=24:break
+            if rng.random()>=_change_prob(m,v,run):
+                row.append(old)
+            else:
+                _,prob=_pitch_prob(m,v,old,0)
+                pitches=sorted(prob)
+                row.append(rng.choices(pitches,weights=[prob[x] for x in pitches],k=1)[0])
+        history.append(tuple(row))
+    return history[-steps:]

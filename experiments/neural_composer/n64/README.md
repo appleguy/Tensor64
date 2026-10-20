@@ -96,3 +96,21 @@ matches the independent signed-INT8 host reference. The bounded
 SC64 session/recovery requirement alone does not make a new RSP
 microcode hang safe. Preserve and diagnose any emulator or physical
 failure before expanding to longer stress tests.
+
+
+## Guest numerical verifier
+
+The `guest.mk` build creates `rsp_guest_numeric_k0.z64`.
+`guest_numeric_main.c` emits SRAM checkpoints and (on completion)
+`T64RSPT1` with 16 numerical trials. The host verifier
+`python3 -m experiments.neural_composer.n64.guest_verify FILE.ram`
+requires a full 32-KiB NZL SRAM file, exact trial count, zero
+mismatches and a valid signature. Diagnostic guest kernels built
+with `NC_KERNEL_STAGE=1` return immediately to distinguish RSPQ
+dispatch from the RSP arithmetic, but do NOT produce correct GEMV
+outputs. `run_guest_ares.py` stores emulator artifacts privately,
+and exit SIGTERM may fail to persist SRAM.
+
+Latest Ares status: guest checkpoint stage 5, no complete
+numerical result; see the main event/RSP guest receipt. Do not
+deploy RSP1 ROMs on console until full independent guest proof.

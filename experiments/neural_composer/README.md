@@ -118,3 +118,18 @@ Run the same small rights-aware CPU comparison without GPU reservations:
 ```sh
 /Volumes/NVM/Tensor64-Private/working/neural_composer_cpu_venv/bin/python   -m experiments.neural_composer.cohort   --manifest /Volumes/NVM/Tensor64-Private/working/neural_composer_data_20261020/derived/manifest.json   --out /Volumes/NVM/Tensor64-Private/working/neural_composer_data_20261020/cohort64   --train-songs 32 --valid-songs 16 --steps 64
 ```
+
+
+## 2026-10-20 neural-event and guest-verification follow-up
+
+See [event/RSP guest evidence](EVENT_RSP_GUEST_RECEIPT_20261020.md).
+A small conditional change/pitch GRU improves matched NES-MDB
+heldout NLL to 1.2215 nats (95,124 parameters, CPU-only); both event
+and pitch losses are reported separately. The private
+`listen_pilot.py` script generates A/B/C blinded audio continuations
+without distributing any rights-uncleared source bytes.
+
+The RSP GEMV has a guest ROM and strict `guest_verify.py` SRAM
+verifier. Ares yielded a **partial checkpoint at stage 5** but no
+complete numerical result, so RSP-enabled ROM deployment remains
+blocked. No measured physical audio or timing result exists.
