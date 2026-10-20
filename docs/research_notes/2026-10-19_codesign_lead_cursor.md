@@ -782,3 +782,7 @@ Facts for picks (kept):
   ticks in case 0 (+0.66% slower, wrong-scale run, indicative only). Batch 2 (ab2_*, 20 sessions) launched 13:37, one bg wait.
   Console: Neural Dream RELEASED 13:3x (11/12 captures PASS; capture neural-dream-physical-v3-20261020T203107Z).
 - 13:5x (C) VOCAB COST DONE f4b7a44 (note 2026-10-20_vocab_cost_n64_v1.md + ledger); sent to t64-lead (no reply needed).
+- 13:4x CORRECTION before any full-decoder A/B result is read: the frozen HEAD composite (121.6 [113.0,134.0], 8192x128 +
+  128x512) does not apply. This decoder's head is the tied full-rank 8192x512 (K=8; 34.4 ms = pure GEMV). Neither decoder
+  ROM times 8192x128 or any single shape. Sol's 4 per-shape ranges are therefore scored with a per-shape ROM (task
+  2026-10-20_task_sol6_shape_bench_v1.md -> zd bounded-code); the decoder A/B scores body composite + SOL6/SOL5 delta only.
