@@ -1,0 +1,199 @@
+/*
+ * Hang-recovery acceptance probe: which silent hangs does a host-sent AUX
+ * REBOOT recover? One ROM per kind (HANG_KIND_ID). Every hang is bounded by a
+ * CP0 Count deadline so a failed recovery still ends on its own (via abort(),
+ * which enters crash_recovery.c's bounded AUX poll + self-reboot).
+ *
+ * Second boot: sc64aux_reboot() jumps to IPL3 with reset_type=NMI; RDRAM is
+ * not cleared by a warm IPL3 boot. A two-word marker (magic^kind, complement)
+ * at physical 0x00300000 plus sys_reset_type()==RESET_WARM identifies a boot
+ * that follows our own hang. The marker is cleared 2 s after REBOOTED so a
+ * later fresh upload of the same ROM (RDRAM may be retained across SC64
+ * upload --reboot) cannot be mistaken for a second boot.
+ */
+#include <libdragon.h>
+#include <inttypes.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include "../crash_recovery.h"
+#include "../sc64aux.h"
+
+#ifndef HANG_KIND_ID
+#define HANG_KIND_ID 0
+#endif
+#define HANG_BUILD "hang_recovery_v1"
+
+#define HANG_BOUND_MS 12000u
+#define HANG_IRQ_OFF_MS 8000u
+#define START_DELAY_MS 3000u
+#define MARKER_CLEAR_MS 2000u
+
+#define MARKER_PHYS 0x00300000u
+#define MARKER_MAGIC 0x48414E47u /* "HANG" */
+
+#define HANG_PI_DRAM (*(volatile uint32_t *)0xA4600000u)
+#define HANG_PI_CART (*(volatile uint32_t *)0xA4600004u)
+#define HANG_PI_WR    (*(volatile uint32_t *)0xA460000Cu)
+#define HANG_PI_STATUS  (*(volatile uint32_t *)0xA4600010u)
+#define PI_DMA_BYTES 65536u
+#define PI_CART_SRC  0x10001000u
+
+DEFINE_RSP_UCODE(rsp_hang_spin);
+DEFINE_RSP_UCODE(rsp_hang_dma);
+
+extern char end[];
+
+static const char *const kind_names[] = {
+    "spin_irq", "rsp_spin", "rsp_dma_spin", "pi_dma_loop", "spin_irq_off",
+};
+#define KIND (kind_names[HANG_KIND_ID])
+
+static volatile uint32_t *marker(void)
+{
+    return (volatile uint32_t *)(0xA0000000u | MARKER_PHYS);
+}
+
+static uint32_t marker_word(void)
+{
+    return MARKER_MAGIC ^ (uint32_t)HANG_KIND_ID;
+}
+
+static bool marker_valid(void)
+{
+    volatile uint32_t *m = marker();
+    return m[0] == marker_word() && m[1] == ~marker_word();
+}
+
+static void marker_set(void)
+{
+    volatile uint32_t *m = marker();
+    m[0] = marker_word();
+    m[1] = ~marker_word();
+}
+
+static void marker_clear(void)
+{
+    volatile uint32_t *m = marker();
+    m[0] = 0;
+    m[1] = 0;
+}
+
+static uint32_t ms_to_ticks(uint32_t ms)
+{
+    return (uint32_t)(((uint64_t)TICKS_PER_SECOND * ms) / 1000u);
+}
+
+static uint32_t elapsed_ms(uint32_t start)
+{
+    return (uint32_t)(((uint64_t)(uint32_t)(TICKS_READ() - start) * 1000u) /
+        TICKS_PER_SECOND);
+}
+
+static void line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void line(const char *fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    vfprintf(stderr, fmt, args);
+    va_end(args);
+    fflush(stderr);
+}
+
+static void second_boot(bool warm)
+{
+    line("T64HANG,REBOOTED,kind=%s,build=%s,warm=%d,marker=1\n", KIND,
+        HANG_BUILD, warm ? 1 : 0);
+    uint32_t start = TICKS_READ();
+    bool cleared = false;
+    for (;;) {
+        sc64aux_poll();
+        if (!cleared && (uint32_t)(TICKS_READ() - start) >=
+                ms_to_ticks(MARKER_CLEAR_MS)) {
+            marker_clear();
+            cleared = true;
+            line("T64HANG,MARKER_CLEARED,kind=%s\n", KIND);
+        }
+    }
+}
+
+static void expired(uint32_t start)
+{
+    line("T64HANG,EXPIRED,kind=%s,elapsed_ms=%" PRIu32 "\n", KIND,
+        elapsed_ms(start));
+}
+
+int main(void)
+{
+    t64_crash_recovery_install();
+    debug_init_usblog();
+
+    bool warm = sys_reset_type() == RESET_WARM;
+    bool is_second = warm && marker_valid();
+    bool stale = !warm && marker_valid();
+    if ((uintptr_t)end >= (0x80000000u | MARKER_PHYS)) {
+        line("T64HANG,ERROR,kind=%s,reason=marker_overlaps_image\n", KIND);
+        abort();
+    }
+
+    wait_ms(START_DELAY_MS); /* USB reader attach race (B-P1 f2068e7) */
+
+    if (is_second)
+        second_boot(warm);
+
+    line("T64HANG,ARMED,kind=%s,build=%s,warm=%d,stale_marker=%d\n", KIND,
+        HANG_BUILD, warm ? 1 : 0, stale ? 1 : 0);
+    marker_set();
+    line("T64HANG,ENTER,kind=%s,count=%" PRIu32 "\n", KIND,
+        (uint32_t)TICKS_READ());
+
+    uint32_t start = TICKS_READ();
+    uint32_t bound __attribute__((unused)) = ms_to_ticks(HANG_BOUND_MS);
+
+#if HANG_KIND_ID == 0
+    while ((uint32_t)(TICKS_READ() - start) < bound) { }
+#elif HANG_KIND_ID == 1 || HANG_KIND_ID == 2
+    rsp_load(
+#if HANG_KIND_ID == 1
+        &rsp_hang_spin
+#else
+        &rsp_hang_dma
+#endif
+    );
+    rsp_run_async();
+    while (!(*SP_STATUS & SP_STATUS_HALTED) &&
+            (uint32_t)(TICKS_READ() - start) < bound) { }
+#elif HANG_KIND_ID == 3
+    static uint8_t buf[PI_DMA_BYTES] __attribute__((aligned(16)));
+    data_cache_hit_invalidate(buf, sizeof(buf));
+    while ((uint32_t)(TICKS_READ() - start) < bound) {
+        HANG_PI_DRAM = (uint32_t)(uintptr_t)buf & 0x1FFFFFFFu;
+        HANG_PI_CART = PI_CART_SRC;
+        HANG_PI_WR = PI_DMA_BYTES - 1u; /* cart -> RDRAM */
+        while (HANG_PI_STATUS & 3u) {
+            if ((uint32_t)(TICKS_READ() - start) >= bound)
+                break;
+        }
+    }
+#elif HANG_KIND_ID == 4
+    uint32_t off_bound = ms_to_ticks(HANG_IRQ_OFF_MS);
+    disable_interrupts();
+    while ((uint32_t)(TICKS_READ() - start) < off_bound) { }
+    /* Printed while still disabled; the pending CART IRQ fires at enable. */
+    expired(start);
+    enable_interrupts();
+    /* If we get here the host never sent REBOOT (or it was not delivered). */
+    start = TICKS_READ();
+    while ((uint32_t)(TICKS_READ() - start) < ms_to_ticks(1000u)) { }
+    abort();
+#else
+#error unsupported HANG_KIND_ID
+#endif
+
+#if HANG_KIND_ID != 4
+    expired(start);
+    abort(); /* crash_recovery.c: bounded AUX poll, then self-reboot */
+#endif
+    return 0;
+}
