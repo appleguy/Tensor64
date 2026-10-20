@@ -64,6 +64,20 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## LIVE 2026-10-19 18:30 PDT (supersedes the LIVE list in the 16:40 block)
+- DPO v2 GRADED (ledger 18:20): DPO s100 PS +.090 [+.062,+.117] but EOS .946 (loops on formatting prompts) -> not adopted;
+  RPO 1 epoch n.s. v3 RUNNING on cuda:1 since 18:19 (DPO s50, RPO a1 s100, RPO a1 s200) -> ~20:30; grade with
+  .../scratchpad/dpo2/grade.sh DPOoff_L97n_lr5e-6_s50 RPOoff_L97n_a1_lr5e-6_s100 RPOoff_L97n_a1_lr5e-6_s200 (same rule; a
+  winner needs a held-out IF confirmation). No winner -> on-policy mining from L97n (pre-registered fallback).
+- L258 (3090) ends ~20:00; waiter direct\L258_evals\launcher.py (dc0e940) then runs rescore vs L255+L257 + MC600 -> grade vs
+  L255 3.0917 (adopt if >0.018 better + MC not worse) + Q3-L258 (GLM -0.018, Luna -0.020). L258 = 18 block-steps (1.5x L255
+  compute): needs a co-design SIM fit number before any adoption (rule 16:40).
+- Background b4t3bo447 waits for the queue --tick chain to exit (~20:15, L256 done). THEN: (1) deploy main on WRX80
+  (`cd /d T:\z-scratch\t64q1\repo && git status && git pull`; tokenizer.json CRLF drift -> keep the lock); (2) append W5 ladder
+  `--append-jobs experiments\t64_quality\w5_codesign_proxy_ladder_v1.json` (16 train rows; X2 smoke fits 20.1 GB); (3) the new
+  tick runs L256 evals; (4) after W5 trains: val_rescore_v1 rows (fixed seed 1996 n1024) per budget vs X0, send to t64-codesign.
+- Luna zd 20261019-180423-065b: n64brew mirror resume (receipt to t64-lead).
+
 ## HANDOFF 2026-10-19 16:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS + this block; Lead on Opus high)
 Since 15:58 (all in ledger 15:53 / 15:56 / 16:06 / 16:35): wave31 graded (teacher IF saturated, DPO base L97n); L257 NOT adopted
 (IF +.025 vs L97m but EOS .957 < .98); MoE L120/L130 scored (Engram >> MoE > dense at 1B; rescore reasoning-slice anomaly open);
