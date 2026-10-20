@@ -68,6 +68,34 @@ P4 contention matrix (median over B1, B2 of the per-window median, % of the comp
 All three engines keep >= 91.8% of their standalone rate running together. RDRAM bandwidth contention is small; the RSP
 is the least affected, the CPU the most.
 
+## ROM B v3: P5 correct (2026-10-20 12:19-13:28, 24 sessions)
+
+**MEASURED-PHYS, 24 of 24 sessions pass the strict SRAM verifier** (ROM B v3 `build_b_v3`, zhash `99d5122c...`, fix
+`1537efd`; aggregate `w7_overlap_v1/captures/summary_b_v3.json`, zhash `ac204de1...`). P5 decodes token 1441 / CRC
+5cd33d22 in every session.
+
+| Build | Sessions (pass/run) | Control `x5g3_ring_cr` ms/token, median [min-max] | P5 `p5_ring_irq` ms/token | P5 vs control |
+|---|---:|---:|---:|---:|
+| v1 (`34152a9e...`) | 7/8 | 491.91 [491.86-491.96] | 469.63 [469.57-469.71] | -22.25 |
+| v2 (`bca2cf4e...`) | 6/7 (+1 aborted by the Lead's self-clear) | 492.76 [492.65-492.84] | 469.91 [469.84-469.93] | -22.87 |
+| **v3** (`99d5122c...`) | **24/24** | **492.76 [492.63-492.85]** | **469.97 [469.91-470.03]** | **-22.81** |
+
+**Root cause of the v1 B3 and v2 s8 failures (confirmed):** a time-of-check/time-of-use race in the P5 *deadlock
+detector*, not in the data path. The wait loop read `finalized` (767), the PI interrupt then completed the case's last
+load (`pending=0`, `finalized=768`; only the last load leaves nothing to issue), and the check read `pending=0` and
+`may_issue=false` and reported `p5_deadlock` for a load that had finished. v2's latched error showed `k=767 next_load=768
+finalized=768`; its SRAM `P5_ERROR_STATE` (partial decode, save state RUN) showed ISR 685 + poll 83 = 768 completions,
+nothing in flight, PI idle. The v2 host random-interrupt test injected ISR progress only between statements, so it could
+not reach a race inside one `if`. The fix reads `finalized` last (`w7_chain_stalled()`), with a host regression test of
+the interleaving. With v1's 1-in-8 rate, 24 clean sessions would occur with probability ~0.04.
+
+Where the -22.8 ms comes from (v2 s2 layer boundaries, MEASURED-PHYS): the control waits 1.97 M ticks (42.0 ms) for the
+ring at group 2 layer 1 of the timed pass; P5 waits 0.90 M ticks (19.3 ms) there. The 22.7 ms difference is the gain.
+
+v2/v3 also cost the control ~0.85 ms/token (491.91 -> 492.76; v2 polls both PI busy bits and guards ring updates) and
+changed one P4 entry: R (RSP GEMV) with Cm (CPU memory) 96.7% (v1) -> 99.1% (v3); every other P4 entry within 0.1 point.
+Not explained yet (P4 code was not changed in v2; candidate: the P4 ISR now checks both busy bits).
+
 ## Answers to the owner's ~21:00 10-19 question (MEASURED-PHYS unless marked)
 
 - **CPU alongside RSP:** yes for non-GEMV work (FFN chunk pipelining -32 ms, with head pipelining -39 ms, ~9% of the
@@ -84,6 +112,6 @@ under contention); P5 470 [462, 485] vs 469.6 (hit, 2 sessions; correctness fail
 
 ## Open
 
-- ROM B v2 (owner decision pending): latch in-window errors, guard ring mutation from the PI ISR, both busy bits; then B x3.
+- ROM B v2/v3: DONE (v3 24/24, section above).
 - Runner: on a guest ERROR, still capture SRAM before teardown (the B3 telemetry for the pre-failure cases was lost).
 - SIM: replace the CPU GEMV rate under RSP overlap (2.2 MMAC/s) and add the P2/P6 overlap terms (SIM v2.4).
