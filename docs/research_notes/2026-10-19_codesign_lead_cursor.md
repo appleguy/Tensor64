@@ -82,28 +82,23 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 01:0x 10-20 | uploads: GPT-6 Sol TEACHER + ENGRAM reports | manual_gpt6sol_{teacher,engram}.md (b1bd945, 0eba190) | DONE (grade with R2) |
 | 01:0x 10-20 | "Get the latest Google doc for the Argon version of the second to last report" (= Gemini teacher) | manual_gemini_teacher.md (Drive 1NZJIMH8..., 01:01 PDT) + manual_service_comparison_v1.md Teacher section | DONE; owner told: Sol > Gemini on KD 4.2/3.4, eval 4.2/3.8, teacher 4.6/3.4 (unblinded) |
 
-## HANDOFF (01:3x PDT 2026-10-20, machine clock; O-046 self-clear #15 at ~215k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (goals/t64-codesign.txt, re-set 01:09 via herdr-goal self): RDRAM owner questions with MEASURED-PHYS numbers. Keep it
-(still the open owner ask; proof = committed answer note). Re-set at restart with herdr-goal self (bg).
-STATE: B-P2 predictions frozen 8219ccd (01:14:10). HIL 01:14-01:15 session 20261020-0114: B-P1 guest passed but its START/RI/DEVICE
-lines were lost (USB reader attaches after upload --reboot); B-P2 s1 ran all 138 cases, data lines CRC-verified (lenient), header
-lost, device_count_mismatch (Pak = ONE device id 4). DRAFT answer note docs/research_notes/2026-10-20_rdram_physical_answers_v1.md
-has all s1 numbers, interpretation, scores vs 8219ccd and the exact NEXT steps -> read it first.
+## HANDOFF (01:4x PDT 2026-10-20, machine clock; after restart #15) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt): RDRAM owner questions with MEASURED-PHYS numbers. Proof = committed answer note
+docs/research_notes/2026-10-20_rdram_physical_answers_v1.md (B-P1 inventory + B-P2 s1 in, 23b1964).
 NEXT:
- (1) Answer note "Next" 1-3: B-P1 start-delay fix + rerun (myself, tiny); runner ERROR non-terminal; B-P2 v2 via Sonnet medium
-     (zd send --auto bounded-code) with new-case predictions frozen before the run; finish the note; then EBUS selector with numbers.
- (2) R2 Claude resume: eval DONE (REPORT.md 24.7 KB; total $10.42 = 7.06 + 3.08 + 0.28; value: 38 sources, MEASURED seed-noise:
-     current acceptance rule false-accepts 16.1%, contamination scan) -> TELL OWNER. kd_faf18b resume running in wA:p19 from 01:09
-     (script now has the headless/blind line); marker runs/kd_faf18b/resume.done; then teacher_cf148d 4a74bd3f-52ff-4353-9bd6-f8079aeda9c4,
-     engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b (cost+value check after each, log in runs/<run>/resume_chain.log).
- (3) zd 20261020-010218-dd59 (Qwen-subset tokenizer, Sonnet wA:p1D) still working -> review, owner decision number.
- (4) W5 MoE diagnosis 93f0403 REVIEWED (sound: top-1 renorm gives gate 1.0 -> no CE router grad, Switch-style fix; X3/X4 used
-     3-pass prev_token not L120's prev_token_early; arms A-E) -> SENT to T64 Lead 01:3x (SendMessage; pointer + arms + "X3/X4 invalid
-     for ranking until an arm explains the plateau"; no reply needed). Done on my side.
- (5) Broad SIM sweep 4c8f214 landed (frontier +29%/+57% active params vs v3 picks; 84% frontier rows 1 layer x 5-8 loops = cost-model
-     artifact; RSP GEMV binds; 5 least-validated terms with probe ROMs) -> review note 2026-10-20_sim_broad_sweep_v1.md, answer owner Q4.
- (6) After RDRAM: ROOT-FIX t64_software_reset watchdog task (below). (7) Later: R2 grading, GLM grading, W6 brief, SIM v2.4.
- One bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_any.sh" 20261020-010218-dd59 /Volumes/NVM/Tensor64-Private/working/research_r2/runs/kd_faf18b/resume.done (+ new zd ids)
+ (1) zd 20261020-013033-1c42 (Codex Luna, B-P2 v2 ROM: slice map by chip 2d, Pak alias ROW check, d2-d3 pairs, d0 bank-1
+     control, VI-blank phase, 3 s delay) -> review receipt + diff -> HIL run under lock (scripts/run_rdram_probe_physical.py, as
+     s1) -> strict verify -> score V1-V10 + P-R1 (870dba7) -> finish the note (SIM v2.3 / Pareto v3 stretch implications) ->
+     EBUS A-P1 selector with the numbers (owner reset window ~9:15 AM PDT). Goal done after that.
+ (2) R2 Claude resume chain: teacher_cf148d running in wA:p19 from 01:28 (marker runs/teacher_cf148d/resume.done); then cost +
+     value check, log, then engram_485e3f 16d910bd-f853-43dc-9bae-74705d52324b (topic engram). Re-read the owner's selector text
+     (OWNER ASKS 00:0x row) before each launch.
+ (3) Owner told this turn: R2 eval + kd done; dd59 overlap numbers; sweep answer (Q4). Follow-ups: sweep vetting probes 1-3
+     (format kernel rates, GEMV shape grid, layers x loops at fixed passes) as the next probe ROM batch after RDRAM.
+ (4) After 1c42 lands (it links crash_recovery.c): ROOT-FIX t64_software_reset watchdog task (below).
+ (5) Later: R2 grading (off-panel blind grader), GLM grading, W6 brief, SIM v2.4, ALM trainer 7ec6b4e review, one batched GPU
+     request to the T64 Lead.
+ One bg wait: wait_any.sh 20261020-013033-1c42 .../runs/teacher_cf148d/resume.done (+ new ids)
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; `zagent-task-label`; end turns "Needs you: ..."; read Google Docs via
   a Sonnet helper (83 KB doc = ~20k tokens), uploads via cp.
 ROOT-FIX t64_software_reset (O-052 theme, owner asked >=5x): TODAY covered without owner = CPU exception, libdragon RSP crash,
@@ -430,3 +425,14 @@ Facts for picks (kept):
   main.c (safe: register reads only, writes only in own scratch; MI upper mode like libdragon). 8219ccd predictions frozen 01:14:10.
   HIL 01:14:57-01:15:19: B-P1 guest passed, inventory lines lost (USB attach race); B-P2 s1 complete data (CRC a1a625ad matches),
   header lost, Pak = one device. Draft answer note committed. Self-clear #15.
+- 01:24 PDT restart after self-clear #15. Goal review: KEPT (RDRAM owner asks still open; proof = committed answer note with
+  MEASURED-PHYS numbers + residuals), re-set via herdr-goal self (bg). Found B-P1 v2 already captured 01:24 by the previous
+  session (20261020-0124-bp1v2, ROM 046ad058, AUX teardown OK): full inventory; strict parse failed only on IPL3's sticky boot
+  RI_ERROR 0x7 -> parser fix 76639a9 (fail only on a change after boot; 9 tests). Inventory: 4 chips (0/2/4/6) all NEC,
+  2x512x2K + ninth bit, identical DELAY/RAS/MIN; only boot current differs (CC 30 onboard, 26 Pak); chip 6 DEVICE_ID reads 4 but
+  own REF_ROW -> Pak = two dies (s1 "one device" corrected). Note 23b1964 (B4 scores: 6 HIT, 1 MISS). B-P2 v2 task 76639a9 ->
+  zd 20261020-013033-1c42 (router picked Codex Luna: Claude weekly 9% > glide pace); predictions frozen 870dba7 before the ROM.
+  R2 kd resume done 01:26: +$6.58 (session total $19.37; eval $10.42); report 40 KB, 18 turns, value OK (ranked KD recs; only ~5
+  new web searches). Owner cost basis: resumes so far +$9.94 incremental; prior sunk $31.10 (eval 7.06, kd 12.78, teacher 5.09,
+  engram 6.17). teacher resume launched 01:28 (wA:p19). Reviewed dd59 (Qwen-subset tokenizer, sound) and sweep 4c8f214 (sound;
+  L1 x loops cluster = cost-model artifact; 5 vetting probes ranked) -> owner summary this turn. bg wait bwmvzvsxx (1c42 / teacher).
