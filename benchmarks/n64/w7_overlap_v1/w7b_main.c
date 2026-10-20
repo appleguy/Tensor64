@@ -405,7 +405,7 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
         if (irq) {
             uint32_t w0 = TICKS_READ();
             while (chain.finalized <= k) {
-                if (!chain.pending && !w7_chain_may_issue(&chain)) {
+                if (w7_chain_stalled(&chain, (uint32_t)k)) {
                     X5_STEP_FAIL("p5_deadlock", "group=%u,layer=%u,k=%u,next_load=%u,finalized=%u,pass=%u", group, layer,
                                  (unsigned)k, (unsigned)chain.next_load, (unsigned)chain.finalized, s->model_pass_index);
                     return false;

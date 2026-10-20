@@ -125,4 +125,14 @@ static void test_p5_pi_reset_is_not_completion(void){
     assert(legacy.finalized==1); /* v1 violates the required no-partial-finalize assertion. */
 }
 
-int main(void){test_p1();test_p2();test_p3_partitions();test_p5_random_interrupts();test_p5_pi_reset_is_not_completion();puts("w7 schedule tests: PASS");return 0;}
+static void test_p5_last_load_completion_is_not_stall(void){
+    w7_chain c;fake_pi f={0};w7_chain_hw h={&f,dma_start,dma_busy,dma_done};
+    w7_chain_init(&c,1);w7_chain_poll(&c,&h);assert(c.pending&&c.next_load==1&&!w7_chain_may_issue(&c));
+    uint64_t k=0;assert(c.finalized<=k);           /* main: loop test passes, load 0 still in flight */
+    f.busy=false;assert(!w7_chain_isr(&c,&h));      /* ISR completes the last load before main reads pending */
+    assert(c.finalized==1&&!c.pending&&!w7_chain_may_issue(&c));
+    assert(!w7_chain_stalled(&c,(uint32_t)k));     /* v2's pending/may_issue-only check reported p5_deadlock here */
+    w7_chain s;w7_chain_init(&s,1);s.stopped=1;assert(w7_chain_stalled(&s,0)); /* a real stall still fails */
+}
+
+int main(void){test_p1();test_p2();test_p3_partitions();test_p5_random_interrupts();test_p5_pi_reset_is_not_completion();test_p5_last_load_completion_is_not_stall();puts("w7 schedule tests: PASS");return 0;}

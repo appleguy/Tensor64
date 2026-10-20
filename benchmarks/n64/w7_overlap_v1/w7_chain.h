@@ -47,6 +47,12 @@ static inline void w7_chain_complete(w7_chain *c, const w7_chain_hw *h) {
 static inline bool w7_chain_may_issue(const w7_chain *c) {
     return !c->stopped && ring_may_issue(&c->ring, c->next_load, c->total_loads, c->pending);
 }
+/* True only if load k can never finalize: nothing pending, nothing issuable, k unfinalized. finalized is read last: the
+ * ISR can complete k between the caller's `finalized <= k` test and the pending read, and the last load leaves
+ * pending=0 with nothing to issue (v2 reported that as p5_deadlock, B v2 s8 2026-10-20). */
+static inline bool w7_chain_stalled(const w7_chain *c, uint32_t k) {
+    return !c->pending && !w7_chain_may_issue(c) && c->finalized <= k;
+}
 /* PI completion interrupt. Returns true if it issued a load. */
 static inline bool w7_chain_isr(w7_chain *c, const w7_chain_hw *h) {
     if (!c->pending || h->dma_busy(h->hw)) { c->isr_stale++; return false; }
