@@ -25,11 +25,18 @@ SC64_PAYLOAD_LIMIT = SC64_BYTES - SC64_RESERVE
 SD_TARGET_BYTES = 512_000_000
 PWD5_B_PER_MS = 14_763.072
 SD_BULK_B_PER_MS = 22_170.0
-SD_RANDOM_512_MS = 0.793
-SD_ENGRAM_H8_RANDOM_MS = 7.58
+# 2026-10-19 SD tail v2 MEASURED-PHYS (2026-10-19_sd_tail_probe_physical_results_v1.md, 201,600 reads):
+# p50 0.889 ms per random 512 B cart_card_rd_dram read; 8-read token p50 6.93 ms; SD and PI add exactly.
+# Previous values (2026-10-17_sd_measured_v1.md): 0.793 / 7.58 / 0.82.
+SD_RANDOM_512_MS = 0.889
+SD_ENGRAM_H8_RANDOM_MS = 6.93
 SD_ENGRAM_H8_CLUSTERED_MS = 0.98
-SD_PI_STALL_MS_PER_LOOKUP = 0.82
+SD_PI_STALL_MS_PER_LOOKUP = 6.93 / 8
 ENGRAM_E2E_MS = 8.070
+# Router GEMV: scalar C CPU GEMV MEASURED-PHYS 4.3 MMAC/s INT8 (ROM 2 v4, 2026-10-19_probe_rom2_physical_results_v1.md);
+# top-k comparisons stay an 11 Mop/s ANALYTIC-SCENARIO.
+ROUTER_CPU_GEMV_MMAC_S = 4.3
+ROUTER_TOPK_MOPS = 11.0
 ENGRAM_PI_B = 528
 ENGRAM_RDRAM_B = 281_408
 BASE_HW_B = 6_498_368
@@ -878,9 +885,8 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
         stage["expert_resident_slowdown"] = expert_stream_cost["resident_slowdown_ms"]
         stage["pi_wait"] = stage.get("pi_wait", 0.0) + expert_stream_cost["residual_wait_ms"]
         router_calls = geom["router_calls"]
-        cpu_ops_per_ms = 11.0 * 1000.0
-        stage["router_cpu_gemv"] = router_calls * geom["d"] * n_experts / cpu_ops_per_ms
-        stage["router_topk_cpu"] = router_calls * n_experts * topk / cpu_ops_per_ms
+        stage["router_cpu_gemv"] = router_calls * geom["d"] * n_experts / (ROUTER_CPU_GEMV_MMAC_S * 1000.0)
+        stage["router_topk_cpu"] = router_calls * n_experts * topk / (ROUTER_TOPK_MOPS * 1000.0)
     # Per-layer embedding row fetches use the same PWD5 bus and are assumed to prefetch at token start.
     if ext.get("per_layer_embedding_dim"):
         pi_bytes += int(ext["lookup_row_bytes_per_token"])
@@ -1295,7 +1301,7 @@ def write_report(path: Path, rows: list[dict[str, Any]], calibration: dict[str, 
               "The JSON candidate `config` uses the requested `T64CSConfig` fields directly: d_model, n_heads, n_kv_heads, n_physical_layers, loops, loops_per_group, shared_ffn_hidden, use_moe, num_experts, expert_ffn_hidden, top_k, route_mode, moe_route_source, core_resident, n_groups, engram_v2 and head_rank. The stage model keeps K/V projection counts once per physical layer, as in the SOL5 calibration; this is an explicit schedule assumption, not a claim about another loop-sharing configuration.",
               "", "Anchor mapping: R0 is the SOL5 resident feature shape without an Engram E2E stage; R0_engram_1p5x matches L255's 1.5x rows from `experiments/t64_quality/queue_long_v2_append_wave27_l255_wsd.json`; R1 and R2 carry that same table to match L257 and L258. The older ledger's L257 615 ms / +0.32 MiB estimate (`docs/research_notes/ULTRA_DECISION_LEDGER.md:148`) used a factorized-head assumption, while the L257 training config (`experiments/t64_quality/queue_long_v2_append_wave32_l257_ffn2048.json`) has no `head_rank`; this report uses the full tied head. The refreshed R1 time and RDRAM screen therefore are not a direct replacement for the older configuration's number.",
               "", "INT4/INT8/INT2 storage uses the W1 task convention of packed codes plus 2 B per 64 weights. The trainer's present fake-INT4 tile exporter instead records one FP16 scale per 8x64 tile; these are different byte contracts, so storage bytes below are planning estimates and require an exporter binding before ROM build.",
-              "MoE routing separates router GEMV from CPU top-k. Both use an 11 MMAC/s-equivalent CPU midpoint for the analytical screen; top-k is approximated as `n_experts × top_k` comparisons per routing call. No physical CPU router/top-k timing exists, so both are scenario terms.",
+              "MoE routing separates router GEMV from CPU top-k. Router GEMV uses the MEASURED-PHYS scalar C CPU GEMV rate of 4.3 MMAC/s (ROM 2 v4, INT8); top-k is approximated as `n_experts × top_k` comparisons per routing call at an 11 Mop/s ANALYTIC-SCENARIO rate.",
               "", "Streamed core family uses `core_resident=false`, `n_groups>1`: each distinct group is read once/token and looped in RDRAM. The memory rows count one active group plus zero or one prefetch group. Double buffering is true only when the two-bank high-water fits 7,597,480 B; a one-bank schedule can still fit and is reported separately.",
               "", "### Engram versus expert capacity at the fixed 56 MiB payload budget", "",
               "The comparison includes the baseline resident dense model payload and Engram projections, and applies the W1 INT4 byte convention. One 512-wide expert bank here means one expert in each of the three physical layers.",
@@ -1378,7 +1384,7 @@ def write_report(path: Path, rows: list[dict[str, Any]], calibration: dict[str, 
             lines.append(f"| {draft} | {k} | " + " | ".join(f"{v['ms_per_accepted_token']:.1f}{'*' if v['break_even'] else ''} [{v['lo80_ms_per_accepted_token']:.1f}, {v['hi80_ms_per_accepted_token']:.1f}]" for v in vals) + " |")
     lines += ["", "A trailing asterisk marks a speculative point below the single-token R0 estimate at that acceptance rate."]
     lines += ["", "### Unmodeled trainer work and limits", "",
-              "Per-layer embeddings (8K × 128/256/512 × layers), INT2 QAT/runtime, per-loop LoRA deltas (ranks 2/4/8 on q/o/gate/up/down), external streamed-FFN runtime, token-hash routing and SD topic-bank staging are marked `needs-trainer-work` in the candidate JSON. LoRA entries report unique parameters and MACs per loop. The SD row stores a 512 MB catalog on card and stages a 16 MiB topic bank to SDRAM at 22.17 MB/s (about {:.1f} ms/switch); it charges no per-token random reads. Custom inputs can specify `sd_random_reads_per_token`, priced at the MEASURED-PHYS 0.793 ms p50 per 512 B from `2026-10-17_sd_measured_v1.md`.".format(16*1024*1024/SD_BULK_B_PER_MS),
+              "Per-layer embeddings (8K × 128/256/512 × layers), INT2 QAT/runtime, per-loop LoRA deltas (ranks 2/4/8 on q/o/gate/up/down), external streamed-FFN runtime, token-hash routing and SD topic-bank staging are marked `needs-trainer-work` in the candidate JSON. LoRA entries report unique parameters and MACs per loop. The SD row stores a 512 MB catalog on card and stages a 16 MiB topic bank to SDRAM at 22.17 MB/s (about {:.1f} ms/switch); it charges no per-token random reads. Custom inputs can specify `sd_random_reads_per_token`, priced at the MEASURED-PHYS 0.889 ms p50 per 512 B from `2026-10-19_sd_tail_probe_physical_results_v1.md` (201,600 reads).".format(16*1024*1024/SD_BULK_B_PER_MS),
               "", "No candidate is selected here. The result is a resource/latency screen for W2 probe selection, not a quality estimate or training recommendation."]
     path.write_text("\n".join(lines)+"\n")
 

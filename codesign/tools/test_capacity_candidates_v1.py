@@ -129,7 +129,7 @@ def test_sd_random_read_primitive_is_charged_synchronously():
     without_reads = evaluate_candidate(candidate, calibration, stream_fit)
     candidate["extensions"]["sd_random_reads_per_token"] = 1
     one_read = evaluate_candidate(candidate, calibration, stream_fit)
-    assert abs(one_read["compute"]["ms_per_token"] - without_reads["compute"]["ms_per_token"] - 0.793) < 1e-9
+    assert abs(one_read["compute"]["ms_per_token"] - without_reads["compute"]["ms_per_token"] - 0.889) < 1e-9
     assert one_read["memory"]["sd_random_read_bytes_per_token"] == 512
     assert one_read["compute"]["stage_ms_per_token"]["sd_random_read"]["evidence_label"].startswith("MEASURED-PHYS")
 
@@ -153,7 +153,7 @@ def test_family_a_sd_engram_capacity_and_measured_read_profiles():
     assert random_eval["memory"]["sd_bytes"] == table_bytes
     assert random_eval["memory"]["sc64_payload_bytes"] < 8_000_000
     assert random_eval["compute"]["pi_bytes_per_token"] == 0
-    assert random_eval["memory"]["sd_random_read_ms_per_token"] == 7.58
+    assert random_eval["memory"]["sd_random_read_ms_per_token"] == 6.93
     assert random_eval["compute"]["stage_ms_per_token"]["engram"]["ms"] == 8.070
     assert cluster_eval["memory"]["sd_random_read_ms_per_token"] == .98
     assert clustered["scenario"].startswith("ANALYTIC-SCENARIO")
@@ -172,7 +172,7 @@ def test_moe_uses_fitted_stream_cost_and_route_specific_rdram_banks():
     assert prev["compute"]["stage_ms_per_token"]["expert_stream_cpu"]["evidence_label"].startswith("SIM-EXTRAP")
     assert prev["memory"]["expert_rdram_bank_bytes"] == 2 * at_layer["memory"]["expert_rdram_bank_bytes"]
     assert prev["compute"]["pi_bytes_per_token"] == at_layer["compute"]["pi_bytes_per_token"]
-    assert prev["expert_stream_model"]["sd_pi_occupancy_ms"] == 8 * .82
+    assert abs(prev["expert_stream_model"]["sd_pi_occupancy_ms"] - 6.93) < 1e-9
 
     refetch_candidate = copy.deepcopy(_candidate(candidates, "moe_e8_f512_k1_prev_token_held_int4"))
     refetch_candidate["extensions"]["expert_held_across_loops"] = False
