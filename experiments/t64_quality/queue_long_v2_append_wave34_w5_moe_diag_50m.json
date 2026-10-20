@@ -1,0 +1,227 @@
+[
+ {
+  "id": "W5D_A_moe8_prevtokenearly_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 512,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token_early",
+   "moe_telemetry": true
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 MoE-fault diagnosis arm (t64-codesign note 2026-10-20_w5_moe_fault_diagnosis_v1.md, suggested arms at 50M): X3 recipe (50M tokens, 381 steps, seed 1996, L255 mix/WSD/QAT) with ONE change: route mode prev_token_early (the L120 mode). Grade: val_rescore_v1 fixed set vs X3 (general 6.5181) and dense X0 (4.1275); telemetry expert_drop_frac/entropy_min."
+ },
+ {
+  "id": "W5D_B_moe8_current_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 512,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "current",
+   "moe_telemetry": true
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 MoE-fault diagnosis arm (t64-codesign note 2026-10-20_w5_moe_fault_diagnosis_v1.md, suggested arms at 50M): X3 recipe (50M tokens, 381 steps, seed 1996, L255 mix/WSD/QAT) with ONE change: route mode current (no look-ahead pass). Grade: val_rescore_v1 fixed set vs X3 (general 6.5181) and dense X0 (4.1275); telemetry expert_drop_frac/entropy_min."
+ },
+ {
+  "id": "W5D_C_moe8_shared1024_exp512_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "moe_telemetry": true
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 MoE-fault diagnosis arm (t64-codesign note 2026-10-20_w5_moe_fault_diagnosis_v1.md, suggested arms at 50M): X3 recipe (50M tokens, 381 steps, seed 1996, L255 mix/WSD/QAT) with ONE change: shared FFN 1024 with expert 512 (undo the compute-match halving). Grade: val_rescore_v1 fixed set vs X3 (general 6.5181) and dense X0 (4.1275); telemetry expert_drop_frac/entropy_min."
+ },
+ {
+  "id": "W5D_E_moe8_capacity4_50m",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 512,
+   "use_engram": false,
+   "use_moe": true,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "num_experts": 8,
+   "expert_ffn_hidden": 512,
+   "top_k": 1,
+   "route_mode": "per_layer",
+   "moe_route_source": "prev_token",
+   "moe_telemetry": true,
+   "capacity_factor": 4.0
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 381,
+   "warmup": 20,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 381,
+   "val_every": 100,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1
+  },
+  "description": "Co-design W5 MoE-fault diagnosis arm (t64-codesign note 2026-10-20_w5_moe_fault_diagnosis_v1.md, suggested arms at 50M): X3 recipe (50M tokens, 381 steps, seed 1996, L255 mix/WSD/QAT) with ONE change: capacity_factor 4.0 (fewer dropped tokens). Grade: val_rescore_v1 fixed set vs X3 (general 6.5181) and dense X0 (4.1275); telemetry expert_drop_frac/entropy_min."
+ }
+]
