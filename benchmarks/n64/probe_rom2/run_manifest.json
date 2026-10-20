@@ -2339,7 +2339,7 @@
     "asset_bytes": 1114112,
     "asset_sha256": "732c154f3c2e5bf34ba75bae5ac543192f75eab01025a989bd5836a78284d6e5",
     "completion": "poll PI_STATUS to idle; exact memcmp to a preloaded expected RDRAM image and CRC32; verify guard bytes",
-    "expected_dma_crc32": "f25128b8",
+    "expected_dma_crc32": "b5af130d",
     "operation": "SummerCart64 ROM to disjoint RDRAM destination via PI DMA",
     "source_alignment": "runtime source advanced to next 64 KiB boundary",
     "timing_profile": {
@@ -2384,7 +2384,7 @@
   "rom": {
     "bytes": 1327104,
     "path": "benchmarks/n64/probe_rom2/build/t64_probe_rom2.z64",
-    "sha256": "9ac639d1652b1645ac71445781f44f6c48823bbfbd0906952088c2c5c32c5dfa"
+    "sha256": "464c18572f07a09ab198f9a3523db992d6fe18247e64524b1b6a1204cdbbc0be"
   },
   "task_id": "20261019-160634-8949"
 }
