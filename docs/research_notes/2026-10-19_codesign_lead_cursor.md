@@ -96,6 +96,25 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:1x 10-20 | "I think you can also read our agentic skills if we tell them where they are." | followup_v2 "Read first" lists skill paths | DONE |
 | 13:2x 10-20 | "OK, that's running. Ideally you'd be able to discover its outputs automatically, without checking too frequently (just when you're doing something else, it's fine to be slow in picking it up)" (= Sol follow-up v2 running) | HANDOFF #24 rule: at every restart and after each own commit run `git log --oneline -5 origin/main -- benchmarks/n64/sol7_gemv docs/research_notes/manual_sol_20261020` (after `git fetch -q`); no monitor | STANDING |
 
+## HANDOFF #25 (13:4x PDT 2026-10-20, context ~210k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, set 13:4x): SOL6 judged vs SOL5 on the console. DONE so far: receipt 102cab2 reviewed
+(guard absent in SOL5 path, only rb_math.c:54-64 in resident_block_rsp_v2; Sol's cancellation case is a real SOL5 contract
+bug, fixed by SOL6's modular carry; DMA height-1 OK; diff limited) - log 13:4x + commit b8870eb. Wide-gate SOL6 failure
+root-caused + fixed d9d3ee6 (harness passed canonical scales on the resident path). STILL TO DO:
+ (1) Batch 2 (scratchpad sol6_ab2.sh, bg task; log Tensor64-Private/working/sol6_gemv_eval/ab_runs/batch.log; runs ab2_*):
+     5 wide-gate pairs then 5 full-decoder pairs, stops at first failure. When done: per session strict PASS, decoder body
+     MMAC/s = body MACs (2,228,224 x 12 = 26,738,688 per token) / gemv stage ms; head = 4,194,304 / head ms; SOL6/SOL5 delta;
+     body composite vs frozen 122.6 [113.5,134.8]. Head composite in the 13:3x log is VOID (13:4x correction: head is 8192x512).
+ (2) Per-shape ROM: task 2026-10-20_task_sol6_shape_bench_v1.md -> zd 20261020-134151-2b2f (codex-luna, pane wA:p1V; it
+     sends a herdr receipt). Review its diff, then run 5 alternating SOL5/SOL6 sessions; score Sol's 4 ranges HIT/MISS from
+     the summarizer; EDGE line = physical check of Sol's cancellation claim (SOL5 expected wrong, SOL6 right).
+ (3) Results note (manual_sol_20261020/ or 2026-10-20_sol6_gemv_ab_results_v1.md) + ledger row; tell owner in chat: result
+     + usefulness of the manual Sol run (it found a real contract bug; speed claim scored); model_fit line to z-agent Lead.
+ Early datum (wrong-scale run, indicative only): SOL6 GEMV stage +0.66% SLOWER than SOL5 in wide-gate case 0.
+ Other: vocab cost DONE f4b7a44 (t64-lead told; it noted rank-128 follow-up d9cae33). W6 G anonymized 0fdd887. Sol SOL7
+ at phase 1/6 (22c800b), no predictions yet; standing discovery rule unchanged. glm-lead has request.json (t64_03).
+ Quota brake to Fri 4 AM (z-agent Lead 13:3x): bounded code via zd --auto bounded-code; one bg wait per batch.
+
 ## HANDOFF #24 (13:3x PDT 2026-10-20, self-clear at ~215k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal MET (W7 P5 correct: B v3 24/24 strict PASS, -22.81 ms/token; results note + ledger f4b5604; fix 1537efd). Goal file
 goals/t64-codesign.txt is stale: do not re-set it; set a new goal only for a new bounded result. STANDING: console use free
