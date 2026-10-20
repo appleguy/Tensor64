@@ -170,7 +170,8 @@ class EngramV2(nn.Module):
             with torch.no_grad():
                 for i, ix in enumerate(flat):
                     getattr(self, f"touched{i}")[ix.reshape(-1)] = True
-        self._telemetry(gate)
+        if getattr(self, "collect_stats", True):
+            self._telemetry(gate)
         return x + gate * v, gate.mean()
 
     @torch.no_grad()

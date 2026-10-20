@@ -349,6 +349,7 @@ class T64CSHybrid(nn.Module):
             self.head_a = nn.Parameter(torch.empty(cfg.d_model, cfg.head_rank))
             self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
         self.qat_enabled = False
+        self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
         # Evaluation-only ablations. These are plain attributes, not checkpoint
         # parameters, so the saved model shape and the default forward stay fixed.
         self.engram_muted = False
@@ -574,7 +575,7 @@ class T64CSHybrid(nn.Module):
                 "expert_drop_frac": float(torch.stack(drops).mean().detach()),
                 "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
             })
-        if gate_mean is not None:
+        if gate_mean is not None and self.collect_stats:
             self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
             if getattr(self.engram, "stats", None):
                 self.last_stats.update(self.engram.stats)

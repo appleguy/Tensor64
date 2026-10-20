@@ -1,0 +1,95 @@
+diff --git a/experiments/t64_quality/engram_v2.py b/experiments/t64_quality/engram_v2.py
+index 0fde89e..52fef82 100644
+--- a/experiments/t64_quality/engram_v2.py
++++ b/experiments/t64_quality/engram_v2.py
+@@ -170,7 +170,8 @@ class EngramV2(nn.Module):
+             with torch.no_grad():
+                 for i, ix in enumerate(flat):
+                     getattr(self, f"touched{i}")[ix.reshape(-1)] = True
+-        self._telemetry(gate)
++        if getattr(self, "collect_stats", True):
++            self._telemetry(gate)
+         return x + gate * v, gate.mean()
+ 
+     @torch.no_grad()
+diff --git a/experiments/t64_quality/t64cs_hybrid.py b/experiments/t64_quality/t64cs_hybrid.py
+index 5cbdca4..8508cfe 100644
+--- a/experiments/t64_quality/t64cs_hybrid.py
++++ b/experiments/t64_quality/t64cs_hybrid.py
+@@ -349,6 +349,7 @@ class T64CSHybrid(nn.Module):
+             self.head_a = nn.Parameter(torch.empty(cfg.d_model, cfg.head_rank))
+             self.head_b = nn.Parameter(torch.empty(cfg.head_rank, cfg.vocab_size))
+         self.qat_enabled = False
++        self.collect_stats = True  # trainer may disable on non-logging micro-batches (avoids host syncs); stats-only
+         # Evaluation-only ablations. These are plain attributes, not checkpoint
+         # parameters, so the saved model shape and the default forward stay fixed.
+         self.engram_muted = False
+@@ -574,7 +575,7 @@ class T64CSHybrid(nn.Module):
+                 "expert_drop_frac": float(torch.stack(drops).mean().detach()),
+                 "loop_expert_reuse": float(torch.stack(reuse).mean()) if reuse else 1.0,
+             })
+-        if gate_mean is not None:
++        if gate_mean is not None and self.collect_stats:
+             self.last_stats["engram_gate_mean"] = float(gate_mean.detach())
+             if getattr(self.engram, "stats", None):
+                 self.last_stats.update(self.engram.stats)
+diff --git a/experiments/t64_quality/train_t64cs.py b/experiments/t64_quality/train_t64cs.py
+index 29dfb1d..e2d4819 100644
+--- a/experiments/t64_quality/train_t64cs.py
++++ b/experiments/t64_quality/train_t64cs.py
+@@ -442,6 +442,13 @@ def main() -> None:
+     ap.add_argument("--ddp-find-unused-parameters", action="store_true",
+                     help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
+     ap.add_argument("--no-resume", action="store_true")
++    ap.add_argument("--defer-stats", action="store_true",
++                    help="Opt-in: compute engram/gate host-side telemetry only on the last micro-batch of logging steps (removes per-micro-batch host syncs; training math unchanged)")
++    ap.add_argument("--jit-eltwise", nargs="?", const="rms,rope,swiglu", default=None, metavar="PARTS",
++                    help="Opt-in: TorchScript/NNC-fused RMSNorm/RoPE/SwiGLU-gate (comma list of rms,rope,swiglu); default eager")
++    ap.add_argument("--torch-profile-dir", type=Path, default=None,
++                    help="Opt-in: write a torch.profiler trace + kernel/module summary for one optimizer step, then continue unchanged")
++    ap.add_argument("--torch-profile-step", type=int, default=20, help="0-based optimizer step to profile (after warmup)")
+     ap.add_argument("--qat-bits", type=int, default=4, help="Tile fake-quant bit width (4 = existing behavior)")
+     ap.add_argument("--no-persona-eval", action="store_true", help="Skip persona benchmark at checkpoints")
+     ap.add_argument("--max-exposure", type=float, default=3.0, help="v2 non-dialogue family epoch cap (default 3.0)")
+@@ -642,6 +649,9 @@ def main() -> None:
+                   f"bucket_cap_mb={args.ddp_bucket_cap_mb:g} "
+                   f"gradient_as_bucket_view={not args.ddp_no_gradient_as_bucket_view} "
+                   f"grad_compression={args.ddp_grad_compression}", flush=True)
++    if args.jit_eltwise:
++        from experiments.t64_quality import eltwise_jit
++        eltwise_jit.enable(args.jit_eltwise)
+     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
+     opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
+     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
+@@ -786,6 +796,11 @@ def main() -> None:
+         for g in opt.param_groups:
+             g["lr"] = lr * g["lr_mult"]
+ 
++        prof = None
++        if args.torch_profile_dir is not None and step == args.torch_profile_step and device.type == "cuda":
++            from experiments.t64_quality.step_profiler import StepProfiler
++            prof = StepProfiler(model, opt, args.torch_profile_dir)
++            prof.start()
+         opt.zero_grad(set_to_none=True)
+         for micro in range(args.grad_accum):
+             if is_distributed:
+@@ -796,6 +811,10 @@ def main() -> None:
+             sync_context = (ddp_model.no_sync()
+                             if ddp_model is not None and micro < args.grad_accum - 1
+                             else contextlib.nullcontext())
++            if args.defer_stats:
++                model.collect_stats = engram_stats_on = bool(micro == args.grad_accum - 1 and (step + 1) % args.log_every == 0)
++                if model.engram is not None:
++                    model.engram.collect_stats = engram_stats_on
+             with sync_context:
+                 with bf16_autocast(device):
+                     logits, aux = (ddp_model if ddp_model is not None else model)(x, left_ctx=left)
+@@ -804,6 +823,8 @@ def main() -> None:
+                 loss.backward()
+         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+         opt.step()
++        if prof is not None:
++            prof.stop(step)
+         tokens_seen += tok_per_step
+         done = step + 1
+ 
