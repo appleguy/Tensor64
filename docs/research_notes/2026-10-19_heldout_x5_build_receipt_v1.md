@@ -1,5 +1,7 @@
 # Held-out X5 ping-pong ROM build receipt
 
+> **Superseded for held-out validation:** v1 linked the plain E2E core and `resident_block_rsp_v2` GEMV path, so its “SOL5 resident path” label was incorrect. Keep the v1 section below as historical build evidence; use the v2 (SOL5 base) section for the held-out ROM and HIL run.
+
 Date: 2026-10-19
 
 State: **ROM and host checks complete; physical HIL not run**. This task is build-and-host-test only. No console, cartridge, USB, serial, or SD operation was performed.
@@ -59,3 +61,37 @@ python3 scripts/run_heldout_x5_pingpong_v1_physical.py --build /Volumes/NVM/Tens
 ```
 
 HIL must report generated-token milliseconds, stage ticks, PI bytes/token and effective issue-to-fence MB/s, PI wait, SD reads/token, and measured RDRAM high-water. No physical timing, physical PI rate, or physical memory high-water is claimed here.
+
+## v2 (SOL5 base)
+
+State: **ROM and host checks complete; physical HIL not run.** This build uses the exact SOL5 core base at `8e7337057853f83fef50a248f608a7dc95309652` and its `profile_core` timing boundaries from `scripts/build_sol5_pipeline_v1.py`. It links `benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_cached_wait.S` as the GEMV overlay, with the SOL5 default fused RMSNorm+quant kernel, standalone quant path, cached ACT GEMV, no batched linears, and prepared CPU SwiGLU. Its `E2E_STAGES` stage set matches the 15-stage `video_cached_wait_build1` base. The three cases remain in one ROM/session and are interleaved for three repetitions each.
+
+The task-local `stream_group` and `prepare_layer` hooks carry the existing X5 schedule: group A's three distinct layers execute twice before group B's three distinct layers execute twice; each group's first loop loads each layer once into disjoint slices of one active buffer and prefetches the next layer while computing the current one; the second loop reuses the populated group. `dfs_rom_addr()` KSEG1 aliases are converted to physical ROM addresses before `dma_read_async`. Each streamed decoded token logs 12 layer-boundary rows, including two cold group starts, the six first-loop DMA/fence windows and six second-loop reuse boundaries. Per-case traffic is still accounted over 127 prompt passes and one decode pass. The SD case performs eight read-only random sector reads before each model pass and checksums them without affecting outputs.
+
+The v2 verifier also enforces the `SOL5_CONTRACT` row, the SOL5 video heartbeat, the exact 15-stage `E2E_STAGES` set, matching `SOL5_ACCOUNT` compute totals, and all 12 decode layer boundaries, in addition to the v1 CRC, PI/SD, DOM1, and RDRAM checks. `SOL5_ACCOUNT` reports the compute interval; `E2E_TOK` reports wall time including token-start SD reads in the SD case. This preserves a separate accounting of the simulator's compute and I/O quantities.
+
+The candidate geometry and schedule did not change, so the existing plan remains the same three `--candidates` cases; its extensions now bind all cases to `video_cached_wait_build1`, `profile_core`, the cached-wait overlay, and the manifest's CPU SwiGLU/no-batching choices. It is accepted by `codesign/tools/capacity_candidates_v1.py` as three rows. The optional trainer expressibility smoke was skipped because the configured Python has no `torch`; the capacity pricing and candidate validation completed. Simulator RDRAM projections remain 6,498,368 B for control and 6,824,704 B for both X5 cases, below the 7,597,480 B safety threshold. These remain projections pending physical measurement.
+
+| Item | v2 result |
+|---|---|
+| Build directory | `/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build20_20261019` |
+| Source core ref | `8e7337057853f83fef50a248f608a7dc95309652` |
+| Build ID | `t64rom1:x5a1f5d8445f9b83bb0178` |
+| ROM SHA-256 | `6e31230bd330f7123c8d4eb4741de9ec997da818e5937bd2194ddf5b0dd15f28` |
+| ELF SHA-256 | `64d812120d51f269cdd921cee705b19d4daa3fab64c5011f6921e5c7563bebfe` |
+| ROM bytes | 14,778,368 |
+| CPU host oracle | control 2466 / `f296bd83`; X5 and X5-SD 2904 / `59716233` |
+| Host tests | 9 passed; builder/verifier syntax check passed |
+| Bulk integrity | `zhash -r` / `zhash -c`: 66 files, 85,677,556 bytes, all verified; ROM digest matches manifest |
+
+The v2 cart layout stays inside the ROM image `[268435456, 283213824)` and the SC64 limit `0x13FE0000`. Assets: prompt `[268715376,268715652)` (276 B); resident control `[268716144,274270832)` (5,554,688 B); group A `[274271088,277664176)` (3,393,088 B); group B `[277664624,281057712)` (3,393,088 B); resident embedding/head/RoPE `[281058160,283206576)` (2,148,416 B). The one active X5 group buffer is 3,393,088 B; six per-layer transfers total 6,786,048 B per forward pass. Telemetry uses the separate PI SRAM window `0x08000000`; it does not overlap cart ROM SDRAM.
+
+Native N64 build succeeded with `N64_INST=/Users/tech/.local/share/n64-toolchain` (GCC 16.2.0). It emitted unused-function warnings from the shared telemetry module and the libdragon title truncation warning. The build manifest binds the patched SOL5 core, cached-wait overlay, copied task-local X5 hooks, runtime assets, and verifier/runner source hashes. No console, cartridge, USB, serial, or SD operation was performed.
+
+Exact owner-run HIL command (not run in this task):
+
+```sh
+python3 scripts/run_heldout_x5_pingpong_v2_physical.py --build /Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build20_20261019 --output /Volumes/NVM/Tensor64_work/heldout_x5_pingpong_hil_v2_20261019 --wait-lock 300 --session-limit 1200
+```
+
+The runner uses `sc64_session`, treats `GuestCrash` as fatal, keeps `sc64deployer` stdin piped, caps the session at 1200 seconds, and runs the strict v2 verifier after capture. HIL must report per-case decoded-token milliseconds, the SOL5 stage/account rows, PI bytes/token and effective issue-to-fence MB/s, PI wait, SD reads/token, and measured RDRAM high-water. No physical timing or measured RDRAM high-water is claimed here.

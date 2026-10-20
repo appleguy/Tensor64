@@ -21,7 +21,12 @@
       "engram_v2": null,
       "head_rank": null
     },
-    "weight_formats": {"resident": "INT4", "streamed": "INT4", "experts": "INT4", "lookup": "INT4"},
+    "weight_formats": {
+      "resident": "INT4",
+      "streamed": "INT4",
+      "experts": "INT4",
+      "lookup": "INT4"
+    },
     "extensions": {
       "execution_case": "resident control",
       "resident_core_layers": 3,
@@ -34,7 +39,14 @@
       "generated_tokens": 1,
       "traffic_accounting_steps": 128,
       "runtime_pi_bytes_per_token": 0,
-      "sd_random_reads_per_token": 0
+      "sd_random_reads_per_token": 0,
+      "runtime_compute_profile": {
+        "runtime_base_library": "video_cached_wait_build1",
+        "runtime_profile_source": "scripts/build_sol5_pipeline_v1.py:profile_core",
+        "cached_act_gemv_overlay": "rsp_gemv_pipeline_cached_wait.S",
+        "batch_linears": false,
+        "swiglu_execution": "prepared_cpu"
+      }
     },
     "trainer_support": "T64CSConfig fields represented directly",
     "trainer_ready": true
@@ -48,7 +60,10 @@
       "n_kv_heads": 2,
       "n_physical_layers": 3,
       "loops": 2,
-      "loops_per_group": [2, 2],
+      "loops_per_group": [
+        2,
+        2
+      ],
       "shared_ffn_hidden": 1024,
       "use_moe": false,
       "num_experts": 32,
@@ -61,7 +76,12 @@
       "engram_v2": null,
       "head_rank": null
     },
-    "weight_formats": {"resident": "INT4", "streamed": "INT4", "experts": "INT4", "lookup": "INT4"},
+    "weight_formats": {
+      "resident": "INT4",
+      "streamed": "INT4",
+      "experts": "INT4",
+      "lookup": "INT4"
+    },
     "extensions": {
       "execution_case": "two distinct streamed cores; group A then group B; each runs 3 layers twice",
       "active_core_buffers": 1,
@@ -79,7 +99,14 @@
       "prompt_tokens": 128,
       "generated_tokens": 1,
       "traffic_accounting_steps": 128,
-      "sd_random_reads_per_token": 0
+      "sd_random_reads_per_token": 0,
+      "runtime_compute_profile": {
+        "runtime_base_library": "video_cached_wait_build1",
+        "runtime_profile_source": "scripts/build_sol5_pipeline_v1.py:profile_core",
+        "cached_act_gemv_overlay": "rsp_gemv_pipeline_cached_wait.S",
+        "batch_linears": false,
+        "swiglu_execution": "prepared_cpu"
+      }
     },
     "trainer_support": "T64CSConfig fields represented directly",
     "trainer_ready": true
@@ -93,7 +120,10 @@
       "n_kv_heads": 2,
       "n_physical_layers": 3,
       "loops": 2,
-      "loops_per_group": [2, 2],
+      "loops_per_group": [
+        2,
+        2
+      ],
       "shared_ffn_hidden": 1024,
       "use_moe": false,
       "num_experts": 32,
@@ -106,7 +136,12 @@
       "engram_v2": null,
       "head_rank": null
     },
-    "weight_formats": {"resident": "INT4", "streamed": "INT4", "experts": "INT4", "lookup": "INT4"},
+    "weight_formats": {
+      "resident": "INT4",
+      "streamed": "INT4",
+      "experts": "INT4",
+      "lookup": "INT4"
+    },
     "extensions": {
       "execution_case": "two distinct streamed cores; group A then group B; each runs 3 layers twice",
       "active_core_buffers": 1,
@@ -127,9 +162,19 @@
       "sd_schedule": "8 random cart_card_rd_dram one-sector reads at the start of every prompt and generated-token forward pass, before any PI transfer; checksum only, no output dependency",
       "sd_random_reads_per_token": 8,
       "sd_pi_bus_reads_per_token": 8,
-      "sd_read_lba_range_inclusive": [8192, 524288],
+      "sd_read_lba_range_inclusive": [
+        8192,
+        524288
+      ],
       "sd_access": "read-only; cart and card init plus LBA0 geometry guard first; MBR/BPB must cover full inclusive range",
-      "sd_engram_lookup_profile": "unbatched_h8"
+      "sd_engram_lookup_profile": "unbatched_h8",
+      "runtime_compute_profile": {
+        "runtime_base_library": "video_cached_wait_build1",
+        "runtime_profile_source": "scripts/build_sol5_pipeline_v1.py:profile_core",
+        "cached_act_gemv_overlay": "rsp_gemv_pipeline_cached_wait.S",
+        "batch_linears": false,
+        "swiglu_execution": "prepared_cpu"
+      }
     },
     "trainer_support": "T64CSConfig fields represented directly; SD traffic is a simulator extension",
     "trainer_ready": true
