@@ -59,23 +59,18 @@ DONE this session (all MEASURED-PHYS on console, SC64 lock, no owner reset):
   packed DOM1 word into LAT only, so "pwd5" = boot PWD (~5.3 MB/s) -> contention numbers are at ~36% PI write load. Fixed 35c1e50
   (ROM 2 v5 ec47c5fa, runner pin updated, predictions frozen `2026-10-19_probe_rom2_v5_pi_timing_predictions_v1.md`).
   v5 build copy: /Volumes/NVM/Tensor64_work/rom2_v5/build (+ run_manifest.json one level up). NOT RUN.
-NEXT (in order):
-1. `python3 scripts/run_probe_rom1a_physical.py --build /Volumes/NVM/Tensor64_work/probe_rom1a_20261019_v2f --output
-   benchmarks/n64/results/physical-sc64/probe-rom1a-v2f-20261019 --wait-lock 300 --session-limit 1200` (run_in_background; ~19 min).
-   If DONE: score vs frozen manifest predictions (incl. INT2 145 [80,230], Fable/Sol Q4 rows in the predictions registry) -> results
-   note + commit. If INT2 still fails: write the failure record; consider flushing DONE with per-case status (ROM conflates
-   correctness with completeness: t64_hwtelemetry_flush(all_ok)).
-2. `python3 scripts/run_probe_rom2_physical.py --build /Volumes/NVM/Tensor64_work/rom2_v5/build --output
-   benchmarks/n64/results/physical-sc64/probe-rom2-v5-20261019 --wait-lock 300` -> analyze with codesign/tools/analyze_probe_rom2_v1.py,
-   score the v5 predictions.
-3. `python3 scripts/sc64_console_reset.py` after each run (AUX check for the goal).
-4. ONE ledger entry (ULTRA_DECISION_LEDGER.md) + Q tracker rows Q2/Q3/Q4/Q6/Q7 in the capacity plan covering: crash recovery,
-   SD tail, ROM 1a, ROM 2 v4 (+v5), C1 SD->SDRAM driver bug, W1 router-GEMV correction. Not yet written.
-5. W4: GLM Full (glm-lead, Mac ~19:15-19:30 start) + Flash (WRX80 3090) answers -> grade all 4 per question (Q1-Q8), add rows to
-   `2026-10-19_w4_reviewer_predictions_v1.json`, Flash-vs-Full comparison -> z-agent Lead (model_fit.json). Q4/Q6 hardware grading
-   now possible from SD tail + ROM 1a v2f.
-6. Skills Luna 3e69 (pane wA:p5, n64-research, local-only) running after I accepted its Codex trust prompt; add SD tail + ROM 2 +
-   ROM 1a facts when it reports. Codex 5h quota was 19% at 18:30 (reset 19:12).
+NEXT (19:25 update; hardware part of the /goal is DONE):
+- DONE 19:0x-19:25: ROM 1a v2f MEASURED-PHYS scored + committed 6d02a4c (verifier accepts repeated identical rom_build_id);
+  ROM 2 v5 MEASURED-PHYS scored + committed cef43f4; ledger 9d543b8 + 19:25 entry; Q tracker 9d543b8; console AUX-verified
+  after every run (sc64_console_reset.py SUCCESS).
+1. REMAINING GOAL ITEM: W4 grading. GLM Full (glm-lead, Mac 19:30-23:00 window, max_tokens 24576 at ~1 tok/s -> may take hours)
+   and Flash (WRX80 3090 after L258, end 24:00). Use ONE background wait (or a Sonnet watcher) for both answer receipts; then grade
+   Fable (`2026-10-19_w4_review_fable_v1.md`), Sol (`..._sol_v1.md`), Full and Flash per question Q1-Q8 in the ledger, with engine
+   build per answer; add Full/Flash rows to `2026-10-19_w4_reviewer_predictions_v1.json`; hardware-graded items now available:
+   Q4 directions (ROM 1a note), Q6 SD tail (SD note), Q7 ms/token still needs synthetic plans. Flash-vs-Full comparison -> z-agent
+   Lead (ops/fleet/model_fit.json). If GLM is delayed past its window, report it as the blocker (not done).
+2. Follow-ups (not in /goal): ROM 1a v3 null-RSPQ baseline case; C1 SD->SDRAM driver write-protect; W1 router GEMV re-cost
+   (CPU C loop 4.3/3.6 MMAC/s); update simulator terms (SD 0.89 ms/read, SP direct API, v5 contention multipliers).
 STATE: console last ran ROM 1a v2e (teardown AUX reboot OK; it may be re-running v2e from SDRAM, harmless: it polls AUX). SC64 lock
 free. Untracked crash_test_probe outputs are now gitignored. All my commits pushed through 3de914e (35c1e50+ pushed with it).
 RULES learned today: run herdr-goal ONCE (run_in_background only; a second concurrent call interleaves the typed /goal text);
@@ -206,3 +201,4 @@ Facts for picks (kept):
 - 18:4x-19:08 SD tail v2 PASSED (afecc04). ROM 1a v2d RSP crash -> root cause unmasked a0 k (b6dc8ca); v2e ran all cases,
   no crash, INT2 correctness fail -> RUN-not-DONE (3de914e fixes vshift clobber; v2f built 15783e47). ROM 2 v4 analysis landed
   (4d2adf3); DOM1 LAT-only bug found -> v5 (35c1e50, ec47c5fa). Handoff #4; self-clear.
+- 19:25 ROM 1a v2f + ROM 2 v5 scored and committed; ledger 19:25; only W4 grading (GLM-dependent) remains in the /goal.
