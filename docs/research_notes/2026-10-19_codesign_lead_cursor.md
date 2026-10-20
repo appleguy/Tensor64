@@ -84,21 +84,36 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:36 10-20 (dropped at the 00:39 self-clear; relayed by z-agent Lead 06:4x) | "Did the file uploader cause context bloat or is that a fine way to provide some reports?" | this row | DONE: answered to the owner directly by the z-agent Lead ~05:0x (uploads arrive as paths, ~2 KB; cost only if the Lead reads the full report; helper reads avoid it) |
 | 06:4x 10-20 (selector, asked 01:4x) | EBUS A-P1 -> "Run ~9:00 AM (Recommended)" (desc: "A worker builds the A-P1 ROM now: uncached accesses only, a 4 KiB test region, interrupts masked. I run it once just before your ~9:15 AM reset window. It settles whether the 9th bit holds independent data on this console (the ares emulator says no, which would mean zero capacity gain) and its exact speed. Risk: a bus freeze that AUX can't recover, so you may need to press reset.") | task a776c79 -> zd 20261020-065047-e316 (Sonnet, wA:p1G); predictions (a)-(g) frozen d63a9fd | OPEN: build -> review -> run once ~9:00 AM PDT under lock; owner resets ~9:15 if it freezes |
 
-## HANDOFF (06:5x PDT 2026-10-20, machine clock) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal (since 01:41): close the owner's software-reset ask (goals/t64-codesign.txt). RDRAM goal met at b9ecbbd.
+## HANDOFF (07:1x PDT 2026-10-20, machine clock; self-clear #17 at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal (since 01:41, set in-session 07:0x): close the owner's software-reset ask (goals/t64-codesign.txt). RDRAM goal met b9ecbbd.
+H-P1 run 1 DONE 07:03 under lock: capture /Volumes/NVM/Tensor64-Private/working/hang_recovery_v1/captures/20261020-070318
+(summary.json + usb.log; ROMs b5716b9, SHA256SUMS in .../hang_recovery_v1/build). Results (MEASURED-PHYS; t from host send):
+  spin_irq recovered, echo 0.048 s, next guest line 3.1 s (= 3 s start delay -> reboot ~0.1 s), identify 3.25 s
+  rsp_spin recovered, echo 0.051 s; rsp_dma_spin recovered, echo 0.047 s (both next line 3.1 s)
+  pi_dma_loop NOT RECOVERED: no echo within 16 s; bound expired (send+10 s) -> crash poll 8 s -> self-reboot -> IDLE after=expired
+    at send+21 s; identify OK. Host REBOOT not seen even during the crash poll window (+10..+16 s) -> message lost/never written?
+  spin_irq_off recovered_late: echo 5.947 s (= window end, pending CART IRQ served at enable), next line 9.0 s
+  Residuals vs a776c79: H1/H1L/H2/H3/H5/H5L/HI/HO HIT; H4 (pi_dma_loop recovered, p .85) MISS.
+  Runner rc=4 only because verify_summary still errors "spin_irq_off: recovered_late without EXPIRED line" (EXPIRED printed while
+  the reader is detached during the send): fix verify_summary to accept late via echo_latency_s > LATE_ECHO_S + test, re-verify.
 NEXT:
- (1) zd ba3f (H-P1 hang ROMs + runner + verifier + SC64/CIC reset research; wA:p1F) and e316 (EBUS A-P1 ROM; wA:p1G): review
-     receipts + diffs (safety: bounded hangs; EBUS windows asm-only, no stack/cached access, I-cache warmed).
- (2) H-P1 on the console under the lock as soon as ba3f is reviewed (predictions frozen a776c79), BEFORE A-P1; score vs
-     predictions; note with the hang table + protocol/skill rule (docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md and
-     z-agent-tensor64-hil) -> goal done.
- (3) A-P1 once, ~9:00 AM PDT (owner reset ~9:15 if it freezes); score (a)-(g) from d63a9fd; append to the RDRAM answer note.
- (4) R2 engram resume (wA:p19, from 06:47; marker runs/engram_485e3f/resume.done): cost (total_cost_usd - 6.17 prior) + value
-     check -> log; chain then complete (4/4) -> tell owner the total.
- (5) W5D A-E results from the T64 Lead (val_rescore_v1 table) -> my reading (arm D = ccecfa3 flag).
- (6) Then: VI-off decode probe (frozen -1 to -3% ms/token) + sweep vetting probes (4c8f214 items 1-3); later R2 grading
-     (off-panel blind grader), GLM grading, W6 brief, SIM v2.4, ALM trainer 7ec6b4e review (+ e32d's 2 questions), one batched
-     GPU request to the T64 Lead.
+ (1) Verifier fix above (+ test) -> re-verify capture 070318 from unchanged files.
+ (2) pi_dma_loop root cause (the fixable gap; our weight streaming is exactly this pattern): read sc64_aux_control.py reboot path
+     (what it writes, how it waits, stderr not captured by runner) + sc64aux_cart_interrupt; hypotheses: SC64 cannot take the USB
+     AUX write / raise CART IRQ while PI DMA saturates the cart bus, or the host write failed early. Build variants (Sonnet worker
+     or self): (a) 1 ms PI-idle gaps between DMAs, (b) sc64aux_poll() between DMAs, (c) capture aux_ctrl stderr + return time;
+     freeze predictions (commit) -> run --kind pi_dma_loop variants under lock. Fix = guest rule/helper (e.g. AUX poll between PI
+     DMA chunks) if (b) recovers.
+ (3) Note docs/research_notes/2026-10-20_hang_recovery_answers_v1.md: hang table (recovered / fixed / needs owner + why; sources:
+     ba3f receipt research = SC64 RESET/NMI pins inputs only, CIC failure -> PIF NMI/IRQ error loop, sc64deployer reset = cart
+     config only; libdragon ipl3.c:332 warm-boot clear) + rule in docs/infra/SC64_DEVICE_SHARING_PROTOCOL.md section 4 (bound every
+     interrupts-disabled span; long PI loops must poll AUX / stay bounded; second-boot marker at 0x330 pattern) -> goal done.
+     Audit from ba3f: unbounded waits with interrupts off at rdram_geometry_probe/main.c:210,250.
+ (4) zd e316 (EBUS A-P1 ROM, Sonnet wA:p1G): review (safety rules 1-7) -> run once ~9:00 AM PDT (owner chose; reset ~9:15).
+ (5) R2 engram resume (wA:p19, from 06:47; marker runs/engram_485e3f/resume.done): cost (total_cost_usd - 6.17) + value -> log;
+     chain complete -> tell owner the total (so far +$12.91).
+ (6) W5D A-E table from the T64 Lead -> my reading (arm D = ccecfa3). Then VI-off decode probe, sweep vetting probes, R2/GLM
+     grading, W6, SIM v2.4, ALM 7ec6b4e review (+ e32d questions), one batched GPU request.
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; `zagent-task-label`; end turns "Needs you: ..."; read Google Docs via
   a Sonnet helper (83 KB doc = ~20k tokens), uploads via cp.
 ROOT-FIX t64_software_reset (O-052 theme, owner asked >=5x): TODAY covered without owner = CPU exception, libdragon RSP crash,
@@ -459,3 +474,7 @@ Facts for picks (kept):
   A-P1 build task -> zd ba3f (wA:p1F) and e316 (wA:p1G), both Sonnet via --auto bounded-code.
 - 06:5x T64 Lead (peer): queued W5D A/B/C/E (50M, GPU 0); arm D needs a default-OFF flag -> ccecfa3 `moe_top1_raw_gate` (my
   edit, 5 lines + test 3/3, related 31/31), arch key sent (SendMessage). T64 Lead grades all five; I own the reading.
+- 06:58 zd ba3f done (1e70845, $1.76). My review found 2 defects before any console run: libdragon IPL3 zeroes RDRAM >= 0x400 on
+  warm boots (ipl3.c:332) so the 0x300000 marker would not survive -> bounded reboot loop; and marker clear-after-2 s let any later
+  reboot re-enter a hang. Fixed b5716b9 (marker 0x330 in osAppNMIBuffer, ARMED/DONE/EXPIRED states, late-echo classifier, tests
+  9/9, ROMs rebuilt). 07:03 H-P1 run 1 under lock -> 4 of 5 as predicted; pi_dma_loop not recovered (see HANDOFF). Self-clear #17.
