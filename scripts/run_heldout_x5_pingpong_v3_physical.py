@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import sc64_live as live
 from sc64_lock import sc64_session
 from run_e2e_decoder_v1_physical import GuestCrash, Tee, wait_for_guest_save
-from experiments.t64_quality.verify_heldout_x5_pingpong_capture_v2 import verify
+from experiments.t64_quality.verify_heldout_x5_pingpong_capture_v3 import verify
 
 
 def sha(path: Path) -> str:
