@@ -105,10 +105,12 @@ def verify_summary(summary, log_text=""):
         names = [e[0] for e in events]
         if outcome in ("recovered", "recovered_late") and "REBOOTED" not in names:
             errs.append(f"{kind}: {outcome} without REBOOTED line")
-        if outcome == "recovered" and "EXPIRED" in names:
-            errs.append(f"{kind}: recovered but EXPIRED present")
-        if outcome == "recovered_late" and "EXPIRED" not in names:
-            errs.append(f"{kind}: recovered_late without EXPIRED line")
+        if outcome in ("recovered", "recovered_late", "not_recovered"):
+            # The recorded outcome must be what the classifier gives from the logged lines + echo timing
+            # (late = EXPIRED line or echo > LATE_ECHO_S; EXPIRED can be lost while the reader is detached).
+            again = classify(events, rec.get("echo_ok"), rec.get("echo_latency_s"))
+            if again != outcome:
+                errs.append(f"{kind}: outcome {outcome} but lines/echo classify as {again}")
         if log_text:
             for l in rec.get("lines", []):
                 if l["text"].strip() and l["text"].strip() not in log_text:

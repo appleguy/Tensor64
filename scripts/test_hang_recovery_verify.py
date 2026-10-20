@@ -51,6 +51,14 @@ class T(unittest.TestCase):
         self.assertEqual(vc.classify(self.ev([REB]), True, 6.2), "recovered_late")
         self.assertEqual(vc.classify(self.ev([REB]), True, 0.05), "recovered")
 
+    def test_summary_late_by_echo_only(self):
+        r = rec("recovered_late", PRE + [REB])
+        r["echo_latency_s"] = 5.9
+        self.assertEqual(vc.verify_summary(summ(r)), [])
+        r2 = rec("recovered", PRE + [REB])
+        r2["echo_latency_s"] = 5.9
+        self.assertTrue(vc.verify_summary(summ(r2)))
+
     def test_self_reboot_after_expiry_is_not_recovered(self):
         idle = {"t": 1.0, "text": "T64HANG,IDLE,kind=spin_irq,after=expired"}
         self.assertEqual(vc.classify(self.ev([EXP, idle]), False), "not_recovered")
@@ -69,7 +77,7 @@ class T(unittest.TestCase):
         errs = vc.verify_summary(summ(rec("recovered", [PRE[1], PRE[0], REB])))
         self.assertTrue(any("ENTER before ARMED" in e for e in errs), errs)
         errs = vc.verify_summary(summ(rec("recovered", PRE + [EXP, REB])))
-        self.assertTrue(any("recovered but EXPIRED" in e for e in errs), errs)
+        self.assertTrue(any("classify as recovered_late" in e for e in errs), errs)
 
     def test_missing_time_and_schema(self):
         r = rec("recovered", PRE + [REB])
