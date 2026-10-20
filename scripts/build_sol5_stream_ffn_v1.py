@@ -5,6 +5,7 @@ import argparse,hashlib,json,os,random,shutil,struct,subprocess,tempfile,zlib
 from pathlib import Path
 from build_sol5_pipeline_v1 import ROOT,PRIVATE,CORE,KERNEL,PINNED,git_bytes,profile_core,sha
 STREAM=ROOT/'benchmarks/n64/sol5_stream_ffn'
+TASK_TMP=Path('/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign')
 def aligned_append(blob,part):
     blob.extend(b'\0'*(-len(blob)%64));off=len(blob);blob.extend(part);return off,len(part)
 def compact_core(b):
@@ -36,8 +37,14 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--output',required=True,type=Path)
     ap.add_argument('--source-ref',default='8e73370');ap.add_argument('--export-dir',type=Path,default=PRIVATE/'e2e_L30_v1/export_v1')
     ap.add_argument('--gemv-overlay',type=Path,default=ROOT/'benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline.S')
+    ap.add_argument('--sol6-gemv',action='store_true',help='build the optional SOL6 repacked-scale GEMV variant')
     ap.add_argument('--n64-inst',type=Path,default=Path.home()/'.local/share/n64-toolchain')
-    a=ap.parse_args();subprocess.run([str(ROOT/'scripts/check_upstream_main_only.sh')],cwd=ROOT,check=True)
+    a=ap.parse_args()
+    if a.sol6_gemv:
+        if a.gemv_overlay != ROOT/'benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline.S':
+            ap.error('--sol6-gemv selects its own overlay')
+        a.gemv_overlay=ROOT/'benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_sol6.S'
+    subprocess.run([str(ROOT/'scripts/check_upstream_main_only.sh')],cwd=ROOT,check=True)
     ref=subprocess.check_output(['git','rev-parse',a.source_ref+'^{commit}'],cwd=ROOT,text=True).strip()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
     b=(a.export_dir/'weights.bin').read_bytes();wm=json.loads((a.export_dir/'manifest.json').read_text())
@@ -51,6 +58,10 @@ def main():
     files[KERNEL+'rsp_scaled_i4.S']=a.gemv_overlay.read_bytes()
     for name in ['main.c','stream_contract.c','stream_contract.h','host_reference.c']:files[CORE+name]=(STREAM/name).read_bytes()
     files[CORE+'sol5_video.h']=(ROOT/'benchmarks/n64/sol5_pipeline_v1/sol5_video.h').read_bytes()
+    if a.sol6_gemv:
+        files[CORE+'sol6_adapter.h']=(ROOT/'benchmarks/n64/sol5_pipeline_v1/sol6_adapter.h').read_bytes()
+        mk=files[CORE+'Makefile'].decode().replace('CFLAGS +=','CFLAGS += -DSOL6_GEMV=1',1)
+        files[CORE+'Makefile']=mk.encode()
     mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o','$(BUILD_DIR)/main.o $(BUILD_DIR)/stream_contract.o $(BUILD_DIR)/e2e_core.o')
     mk=mk.replace('$(BUILD_DIR)/fsroot/weights.bin $(BUILD_DIR)/fsroot/prompts.bin',' '.join('$(BUILD_DIR)/fsroot/'+n for n in assets))
     mk=mk.replace('$(BUILD_DIR)/main.o','$(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o',1)
@@ -82,11 +93,14 @@ def main():
     expected_bytes=(json.dumps({'cases':expected},indent=2)+'\n').encode();(out/'expected.json').write_bytes(expected_bytes)
     hashes={p:sha(v) for p,v in files.items()};hashes['expected.json']=sha(expected_bytes);hashes.update({n:sha(v) for n,v in assets.items()})
     fp=sha(json.dumps(hashes,sort_keys=True).encode());bid='t64rom1:sol5kn'+fp[:20]
-    inst=a.n64_inst.resolve();env=dict(os.environ,N64_INST=str(inst));env['PATH']=str(inst/'bin')+os.pathsep+env.get('PATH','')
-    with tempfile.TemporaryDirectory(prefix='sol5-knowledge-') as scratch:
+    inst=a.n64_inst.expanduser().absolute();env=dict(os.environ,N64_INST=str(inst));env['PATH']=str(inst/'bin')+os.pathsep+env.get('PATH','')
+    TASK_TMP.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='sol5-knowledge-',dir=TASK_TMP) as scratch:
         stage=Path(scratch)/'source';shutil.copytree(source,stage);work=Path(scratch)/'work';fs=work/'obj/fsroot';fs.mkdir(parents=True)
         for n,v in assets.items():(fs/n).write_bytes(v)
-        subprocess.run(['make','-f',str(stage/CORE/'Makefile'),'-j4',f'PROJECT_ROOT={stage}',f'ROM_BUILD_ID={bid}','all'],cwd=work,env=env,check=True)
+        rel_stage=os.path.relpath(stage,work)
+        make_env=dict(env,N64_INST=os.path.relpath(inst,work))
+        subprocess.run(['make','-f',str(Path(rel_stage)/CORE/'Makefile'),'-j4',f'PROJECT_ROOT={rel_stage}',f'ROM_BUILD_ID={bid}','all'],cwd=work,env=make_env,check=True)
         shutil.copytree(work,out/'native')
         for n in ['e2e_decoder_v1.z64','obj/e2e_decoder_v1.elf']:shutil.copyfile(work/n,out/Path(n).name)
     rom=out/'e2e_decoder_v1.z64';elf=out/'e2e_decoder_v1.elf'
@@ -98,6 +112,7 @@ def main():
         'contract':'full128_synthetic_KV_trained_resident_core_unit_gamma_synthetic_knowledge_no_head','passes':12,'insertion_passes':[6,12],
         'bank_widths':[2048,4096,4096],'case_bank_indices':[[],[0],[1],[1,2]],'repetitions':3,'pi':{'lat':5,'pwd':5,'pgs':15,'rls':1},
         'physical_upload_performed':False,'physical_measurement_taken':False,
+        'gemv_variant':'sol6_repacked_scales_modular_carry' if a.sol6_gemv else 'baseline',
         'gcc':subprocess.check_output([str(inst/'bin/mips64-elf-gcc'),'--version'],text=True).splitlines()[0],
         'libdragon_sha256':sha((inst/'mips64-elf/lib/libdragon.a').read_bytes()),'commit_sha':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()}
     (out/'manifest.json').write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')

@@ -10,6 +10,9 @@
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
 #include "sol5_video.h"
+#ifdef SOL6_GEMV
+#include "sol6_adapter.h"
+#endif
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
@@ -19,6 +22,48 @@ static uint8_t *guard_mem;
 static uint16_t *raw;
 static e_state *g_state;
 static unsigned heap_peak, heap_total, rdram_peak, heap_samples;
+#ifdef SOL6_GEMV
+enum { SOL6_MAT_COUNT = E_LAYERS * E_NMAT + 1 };
+static const e_mat *sol6_mats[SOL6_MAT_COUNT];
+static const uint8_t *sol6_scales[SOL6_MAT_COUNT];
+static uint8_t *sol6_scale_arena;
+
+static bool sol6_prepare_model_scales(const e_model *model) {
+    size_t total = 0;
+    unsigned n = 0;
+    for (unsigned l = 0; l < E_LAYERS; ++l)
+        for (unsigned i = 0; i < E_NMAT; ++i) {
+            const e_mat *m = &model->w[l][i];
+            if (m->rows % 32 || m->cols % 64) return false;
+            sol6_mats[n++] = m;
+            total += sol6_scale_bytes(m->rows, m->cols);
+        }
+    if (model->emb.rows) {
+        if (model->emb.rows % 32 || model->emb.cols % 64) return false;
+        sol6_mats[n++] = &model->emb;
+        total += sol6_scale_bytes(model->emb.rows, model->emb.cols);
+    }
+    if (n != SOL6_MAT_COUNT) return false;
+    sol6_scale_arena = memalign(8, total);
+    if (!sol6_scale_arena) return false;
+    size_t off = 0;
+    for (unsigned i = 0; i < n; ++i) {
+        const e_mat *m = sol6_mats[i];
+        size_t bytes = sol6_scale_bytes(m->rows, m->cols);
+        sol6_scales[i] = sol6_scale_arena + off;
+        sol6_repack_scales(sol6_scale_arena + off, m->scales, m->rows, m->cols);
+        off += bytes;
+    }
+    data_cache_hit_writeback(sol6_scale_arena, total);
+    return true;
+}
+
+static const uint8_t *sol6_scale_for(const e_mat *m) {
+    for (unsigned i = 0; i < SOL6_MAT_COUNT; ++i)
+        if (sol6_mats[i] == m) return sol6_scales[i];
+    return NULL;
+}
+#endif
 
 static uint32_t clock_read(void) { return TICKS_READ(); }
 static void sample_heap(void) {
@@ -54,12 +99,17 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
     if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) return false;
     data_cache_hit_writeback((void *)q->act, m->cols * sizeof(int16_t));
     data_cache_hit_writeback((void *)q->sums, (m->cols / 64) * sizeof(int32_t));
+    const uint8_t *scales = m->scales;
+#ifdef SOL6_GEMV
+    scales = sol6_scale_for(m);
+    if (!scales) return false;
+#endif
     rspq_write(scaled_overlay, 1,
                phys24(m->codes),
                phys24(q->act),
                phys24(raw),
                m->rows,
-               phys24(m->scales),
+               phys24(scales),
                phys24(q->sums),
                (uint32_t)(m->cols / 64),
                0);
@@ -154,6 +204,9 @@ int main(void) {
     g_state = memalign(64, sizeof(*g_state));
     guard_mem = memalign(64, DOT_BYTES + 2 * GUARD_BYTES);
     if (!model || !g_state || !guard_mem || !e_model_load(model, blob, blob_n)) { t64_hwtelemetry_logf("ERROR,e2e,model_load\n"); goto failed; }
+#ifdef SOL6_GEMV
+    if (!sol6_prepare_model_scales(model)) { t64_hwtelemetry_logf("ERROR,e2e,sol6_scale_repack\n"); goto failed; }
+#endif
     e_state *st = g_state;
     memset(st, 0, sizeof(*st)); /* e_state_reset preserves clock; initialize it first. */
     memset(guard_mem, 0xa5, DOT_BYTES + 2 * GUARD_BYTES);

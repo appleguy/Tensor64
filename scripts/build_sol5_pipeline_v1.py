@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 PRIVATE=Path('/Volumes/NVM/Tensor64-Private/working/t64q1')
+TASK_TMP=Path('/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign')
 CORE='benchmarks/n64/e2e_decoder_v1/'
 KERNEL='benchmarks/n64/kernels/'
 N64='benchmarks/n64/'
@@ -133,6 +134,7 @@ def main():
     ap.add_argument('--source-ref',default='8e73370')
     ap.add_argument('--kernel-source',choices=['pinned','working'],default='pinned')
     ap.add_argument('--gemv-overlay',type=Path,help='explicit alternate library-ABI GEMV overlay')
+    ap.add_argument('--sol6-gemv',action='store_true',help='build the optional SOL6 repacked-scale GEMV variant')
     ap.add_argument('--batch-linears',action='store_true',help='QKV and gate/up share one dispatch fence; baseline arithmetic')
     ap.add_argument('--quant-code-align',action='store_true',help='layout-only 4 KiB alignment probe for quantizer/lrintf I-cache conflicts (pinned kernels)')
     ap.add_argument('--fixed-swiglu',action='store_true',help='prepared-input RSP SwiGLU; CPU conversion remains timed')
@@ -149,6 +151,9 @@ def main():
     ap.add_argument('--prompts',type=Path,default=PRIVATE/'e2e_L30_v1/prompts_v1.json')
     ap.add_argument('--n64-inst',type=Path,default=Path.home()/'.local/share/n64-toolchain')
     a=ap.parse_args()
+    if a.sol6_gemv:
+        if a.gemv_overlay: ap.error('--sol6-gemv selects its own overlay')
+        a.gemv_overlay=ROOT/'benchmarks/n64/sol5_pipeline_v1/rsp_gemv_pipeline_sol6.S'
     if a.quant_code_align and a.kernel_source=='working':ap.error('--quant-code-align uses pinned kernels')
     if a.softmax_overlay and not a.fixed_softmax:ap.error('--softmax-overlay requires --fixed-softmax')
     if a.norm_overlay and not a.fixed_norm:ap.error('--norm-overlay requires --fixed-norm')
@@ -238,6 +243,10 @@ def main():
         files[CORE+'Makefile']=mk.replace('CFLAGS +=','CFLAGS += -DSOL5_FUSION_RSP=1',1).encode()
         numerical_core=fused_swiglu_quant_core(numerical_core.decode()).encode();profiled_core=fused_swiglu_quant_core(profiled_core.decode()).encode()
     files[CORE+'e2e_core.c']=profiled_core
+    if a.sol6_gemv:
+        files[CORE+'sol6_adapter.h']=(ROOT/'benchmarks/n64/sol5_pipeline_v1/sol6_adapter.h').read_bytes()
+        mk=files[CORE+'Makefile'].decode().replace('CFLAGS +=','CFLAGS += -DSOL6_GEMV=1',1)
+        files[CORE+'Makefile']=mk.encode()
     files[CORE+'sol5_video.h']=(HARNESS.parent/'sol5_video.h').read_bytes()
     original_harness=HARNESS.read_bytes();harness=original_harness
     if a.batch_linears:
@@ -287,7 +296,7 @@ def main():
     for p in prompts['prompts']:
         body=b''.join(struct.pack('>H',x) for x in p['ids'])
         pbin+=struct.pack('>I',128)+body
-    inst=a.n64_inst.resolve();env=dict(os.environ,N64_INST=str(inst));env['PATH']=str(inst/'bin')+os.pathsep+env.get('PATH','')
+    inst=a.n64_inst.expanduser().absolute();env=dict(os.environ,N64_INST=str(inst));env['PATH']=str(inst/'bin')+os.pathsep+env.get('PATH','')
     source=out/'source';source.mkdir()
     for p,b in files.items():
         dest=source/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(b)
@@ -340,10 +349,13 @@ def main():
     work=out/'native';work.mkdir()
     fs=work/'obj/fsroot';fs.mkdir(parents=True);(fs/'weights.bin').write_bytes(weights);(fs/'prompts.bin').write_bytes(pbin)
     # Native make cannot parse SOURCE_DIR paths containing spaces.
-    with tempfile.TemporaryDirectory(prefix='sol5-native-') as scratch:
+    TASK_TMP.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='sol5-native-',dir=TASK_TMP) as scratch:
         stage=Path(scratch)/'source';shutil.copytree(source,stage)
         tempwork=Path(scratch)/'work';shutil.copytree(work,tempwork)
-        subprocess.run(['make','-f',str(stage/CORE/'Makefile'),'-j4',f'PROJECT_ROOT={stage}',f'ROM_BUILD_ID={bid}','all'],cwd=tempwork,env=env,check=True)
+        rel_stage=os.path.relpath(stage,tempwork)
+        make_env=dict(env,N64_INST=os.path.relpath(inst,tempwork))
+        subprocess.run(['make','-f',str(Path(rel_stage)/CORE/'Makefile'),'-j4',f'PROJECT_ROOT={rel_stage}',f'ROM_BUILD_ID={bid}','all'],cwd=tempwork,env=make_env,check=True)
         shutil.copytree(tempwork,work,dirs_exist_ok=True)
         for name in ['e2e_decoder_v1.z64','obj/e2e_decoder_v1.elf']:shutil.copyfile(tempwork/name,out/Path(name).name)
     rom=out/'e2e_decoder_v1.z64';elf=out/'e2e_decoder_v1.elf'
@@ -360,6 +372,7 @@ def main():
         'video_heartbeat_hz':1,'quant_code_alignment_bytes':4096 if a.quant_code_align else 0,
         'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32','batch_linears':a.batch_linears,'swiglu_contract':'prepared_q14_bf32_v2' if a.fixed_swiglu else 'SOL4_FP32','rope_contract':'q14_q15_v1' if a.fixed_rope else 'SOL4_FP32','norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32',
         'gemv_overlay_origin':str(a.gemv_overlay.resolve()) if a.gemv_overlay else KERNEL+'rsp_scaled_i4.S@'+ref,
+        'gemv_variant':'sol6_repacked_scales_modular_carry' if a.sol6_gemv else 'baseline',
         'profile_contract':{'norm':'fused_rmsnorm_quant_including_setup_and_scale_handoff','quant':'standalone_only',
             'embed':'token_plus_step_embeddings','act':'swiglu_plus_both_residuals'},
         'physical_upload_performed':False,'physical_measurement_taken':False,'full_context':128,

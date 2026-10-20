@@ -13,6 +13,9 @@
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
 #include "sol5_video.h"
+#ifdef SOL6_GEMV
+#include "sol6_adapter.h"
+#endif
 
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
@@ -105,6 +108,25 @@ static unsigned active_case,overlap;
 static uint64_t dma_wait_ticks,knowledge_ticks,prefetch_window_ticks;
 static uint32_t transfer_start;
 static bool pending;
+#ifdef SOL6_GEMV
+static uint8_t sol6_scale_scratch[8192] __attribute__((aligned(8)));
+static bool sol6_repack_wide_bank(unsigned width) {
+    unsigned off = 0;
+    for (unsigned i = 0; i < 3; ++i) {
+        unsigned rows = i < 2 ? width : 512;
+        unsigned cols = i < 2 ? 512 : width;
+        size_t code_bytes = (size_t)rows * cols / 2;
+        size_t scale_bytes = sol6_scale_bytes(rows, cols);
+        uint8_t *scales = bank + off + code_bytes;
+        if (scale_bytes > sizeof(sol6_scale_scratch)) return false;
+        sol6_repack_scales(sol6_scale_scratch, scales, rows, cols);
+        memcpy(scales, sol6_scale_scratch, scale_bytes);
+        off += code_bytes + scale_bytes;
+    }
+    data_cache_hit_writeback(bank, off);
+    return true;
+}
+#endif
 static bool wide_rsp(const e_mat *m,const t64_quant *q,int32_t *out){
     if(m->rows%32||m->cols%64||m->cols>4096||m->rows*4>DOT_BYTES)return false;
     data_cache_hit_writeback(q->act,m->cols*2);
@@ -124,6 +146,9 @@ static bool consume(e_state *s,unsigned b){
     uint32_t t=TICKS_READ();prefetch_window_ticks+=(uint32_t)(t-transfer_start);
     dma_wait();dma_wait_ticks+=(uint32_t)(TICKS_READ()-t);pending=false;
     data_cache_hit_invalidate(bank,b?SOL5_BANK_MAX:SOL5_BANK_SMALL);
+#ifdef SOL6_GEMV
+    if (!sol6_repack_wide_bank(b ? 4096 : 2048)) return false;
+#endif
     t=TICKS_READ();bool ok=sol5_knowledge(s,wide,bank,b?4096:2048,wide_rsp);
     knowledge_ticks+=(uint32_t)(TICKS_READ()-t);return ok;
 }
@@ -217,6 +242,9 @@ int main(void){
         memset(wide->sums,0,sizeof(wide->sums));
         for(unsigned i=0;i<width;i++){int a=(int)(i*37%16383)-8191;wide->act[i]=a;wide->sums[i/64]+=a;}
         if(!sol5_cpu_wide(&m,&q,wide->q6))goto failed;
+#ifdef SOL6_GEMV
+        if (!sol6_repack_wide_bank(width)) goto failed;
+#endif
         volatile uint8_t *tail=(volatile uint8_t*)UncachedAddr(raw)+512*4;
         for(unsigned i=0;i<64;i++)tail[i]=0x5a;
         if(!wide_rsp(&m,&q,g_state->q6))goto failed;
