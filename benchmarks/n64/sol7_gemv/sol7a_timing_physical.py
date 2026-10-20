@@ -12,7 +12,7 @@ import sc64_live as live
 from sc64_lock import sc64_session
 ROM=Path("/Volumes/NVM/AI Agent Runtime/tmp/sol7/timing_guest/sol7a_timing_guest.z64")
 ELF=ROM.with_suffix(".elf")
-SHA="5bf143725ef189cd254782655a30e39b97566cb7ea6babc6c561dd0dd4a36de9"
+SHA="bc2814f89658c662f3ee31dfaa6d1a81eacd983375bdd87172980db1bc5f4f8b"
 PRIVATE=Path("/Volumes/NVM/Tensor64-Private/working/sol7_gemv")
 SHAPES={(512,512),(128,512),(1024,512),(512,1024),(8192,128)}
 END="T64SOL7,DONE,pass=1,shapes=5"
@@ -66,7 +66,7 @@ def main():
                  "port":deploy_port,"serial":session.port,
                  "physical_upload_performed":False,
                  "physical_measurement_taken":False,"AUX_poll_during_timing":False,
-                 "attempts":1,"frozen_prediction_commit":"2f9bac5"}
+                 "attempts":1,"frozen_prediction_commit":"2f9bac5", "data_fixture":"SOL5-v7 exact RNG order and scale/activation boundaries"}
         def save():
             (out/"receipt.json").write_text(json.dumps(receipt,indent=2,sort_keys=True)+"\n")
         save();shutil.copyfile(ROM,out/ROM.name);shutil.copyfile(ELF,out/ELF.name)

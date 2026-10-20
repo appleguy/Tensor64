@@ -56,13 +56,19 @@ static bool run_shape(uint32_t ovl,unsigned si) {
        !sums||!out||!ref)return false;
     state=0x6a09e667u^(si*0x9e3779b9u);
     for(size_t j=0;j<weight_bytes;j++)canon[j]=(uint8_t)rng();
+    /* Exactly match SOL5 v7 random generator call order: canonical codes,
+     * canonical BE Q15 scales (group major), then activations, then sums.
+     * The corner scales and extremal activation pair match v7 too.
+     */
+    for(unsigned g=0;g<K;g++)
+        for(unsigned b=0;b<rows/8;b++)
+            scale[(size_t)g*(rows/8)+b]=(uint16_t)(1+rng()%32767);
+    scale[0]=1;scale[scale_count-1]=32767;
     for(unsigned j=0;j<cols;j++)act[j]=(int16_t)((int)(rng()%16383)-8191);
     act[0]=-8191;act[1]=8191;
     for(unsigned g=0;g<K;g++){
         int32_t x=0;for(unsigned j=0;j<64;j++)x+=act[g*64+j];
         sums[g]=x;
-        for(unsigned b=0;b<rows/8;b++)
-            scale[(size_t)g*(rows/8)+b]=(uint16_t)(1+rng()%32767);
     }
     if(!sol7_repack(pair,canon,rows,cols) ||
        !sol7a_full_pack_weights(packed,pair,rows,cols))return false;
