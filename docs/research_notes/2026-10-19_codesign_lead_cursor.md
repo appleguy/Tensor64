@@ -77,7 +77,8 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 00:1x 10-20 | "can you tell if the cache is still warm on the other researchers? If so, and changing to low does not blow the cache, maybe we should just resume all of them while it is still warm." -> facts (eval resume: cache read 52,938 / write 4,119, 1h TTL; others expire 00:16-00:19; saving ~$0.30/run) -> selector "One at a time (Recommended)" | this row | DONE: keep sequential with per-run cost/value check |
 
 ## HANDOFF (00:4x PDT 2026-10-20, machine clock; O-046 self-clear #13 at ~230k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal (goals/t64-codesign.txt) MET: Pareto v3 committed 464e075 (20 tests pass; ledger 00:3x; proof chain 494c7c1 -> 94f6507 ->
+/goal ACTIVE (00:4x 10-20, goals/t64-codesign.txt): owner RDRAM Q3 + 9th bit answered with MEASURED-PHYS B-P1/B-P2 numbers
+(zd 19a8 builds both ROMs; I freeze predictions, run HIL, commit the answer note). PREVIOUS /goal MET: Pareto v3 committed 464e075 (20 tests pass; ledger 00:3x; proof chain 494c7c1 -> 94f6507 ->
 8f2b14a and 494c7c1 -> e7494b8 -> b2c3391 shown in transcript). Fresh session: write a NEW goal (suggest: answer the owner's RDRAM
 Q3 + 9th bit with evidence and a probe-ROM plan, or the broad SIM sweep) per O-053, or run without one until inputs land.
 NEXT:
@@ -392,3 +393,14 @@ Facts for picks (kept):
 - 00:3x glm-lead (peer): GLM Full batch-of-2 done (engine e9859d7d; answers .../full-batch-bench-20261019/run-r1/answers/w1-0-t64_14_capacity_plan.md + w1-1-t64_01_ring_idle.md; both hit the 900-token cap, endings may be cut); batch-2 aggregate 0.58 tok/s vs 1.495 single -> batching unprofitable on Mac Full; batch of 4 NOT run (owner rule). Engine unloaded 00:28. Grade the 2 answers with W4/W6 later. W5 MoE diagnosis dispatched e6d549d -> zd 20261020-003254-a274 (Sonnet, wA:p1A).
 - 00:3x OWNER: uploaded 2 manual GPT-6 Sol deep-research reports (KD 34.7 KB, eval 27.1 KB): "The Gemini Argon deep research is taking a long time but these two are from GPT-6 Sol and feel free to use them. Inform the agent coordinator they should follow findings on manual deep research runs as a potential utility." -> saved docs/research_notes/research_r2_20261019/manual_gpt6sol_{kd,eval}.md (engine known, not blind; grade beside Luna/Claude R2); relayed verbatim to z-agent Lead. Gemini Argon runs still pending (owner). USE: KD spec + eval instrument v2 after Pareto v3.
 - 00:3x-00:4x Pareto v3 DONE 464e075 (D 3x2 ring geometry, stretch tier, in-sample column x534.8/499.1 + ring wait x0.564, picks: 667 A_engram_sd_14x / C e32 s512 cr / B f1408; 1000 D g3_3_3 f1024 ring_cr; stretch D g3_3_3 f1536 ring_cr). Gemini KD report copied from Drive (Sonnet helper). Owner: run teacher + engram web briefs now (sent). Self-clear #13.
+- 00:40 PDT 10-20 restart after self-clear #13. Goal review: UPDATED (Pareto v3 goal met at 464e075). New goal = answer the owner's
+  23:5x RDRAM questions (9th bit "how slow exactly? Could it still be useful?"; RDRAM geometry/access/Expansion Pak/timing) with
+  MEASURED-PHYS numbers: B-P1 register inventory + B-P2 page/bank/device latency probe, predictions frozen before each capture,
+  EBUS A-P1 only with an owner selector OK. Reason: open owner asks; the lane's next physical evidence; the analytic note had no
+  console data. Re-set via herdr-goal self (bg, scheduled). Guard OK. dc38 landed d63a9fd (00:08, pushed; $1.59; WebFetch denied,
+  local corpus only; predictions B4 frozen there). Safety check (mine, sources): MI "RDRAM reg/upper mode" (0x2000) only changes
+  reads at >= 0x03F00000 (ares mi/bus.hpp:10; libdragon boot/rdram.c rdram_reg_r sets it only for odd regs) -> B-P1 discovery is
+  low risk; EBUS (cached access = bus freeze in ares) is the only hang risk. Task 817bac3 -> zd 20261020-004729-19a8 (Sonnet medium,
+  wA:p1B): B-P1 rebuild + parser, B-P2 ROM (uncached lw/ld/sw per device = EBUS access-cost proxy, ping-pong separations 8 B-1 MiB,
+  strides, ROW register 128 + ADDR_SELECT readback per device, cached fills, SP DMA per device, SP-vs-PI device-placement contention),
+  generic USB-log runner, strict verifier. One bg wait (wait_any.sh) on 19a8 / a274 / eval resume.done.
