@@ -64,35 +64,37 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 23:1x 10-19 | "If Luna has any way to define deep research, do that too. For the most important topics I could manually run a copy of a prompt on Gemini and ChatGPT sol deep research modes." | brief preamble (sub-agent researchers + synthesis + fact-check); ~/.codex/research.config.toml (lean + web_search live); web_brief_*.md sent as file cards 23:2x | DONE (owner runs Gemini/ChatGPT manually; recommended KD + eval first; answers graded with the rest) |
 | 23:1x 10-19 | "You could also try setting goal text in both cases?" | launch_r2.py goal(): same goal text for both engines | DONE (Claude: `claude -p "/goal ..."`; Codex: /goal via herdr agent prompt, "Pursuing goal" confirmed) |
 
-## HANDOFF (22:58 PDT 2026-10-19, machine clock; O-046 self-clear #10 at ~252k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal (goals/t64-codesign.txt, set 22:31): make the SIM trustworthy for X5 + MoE, test each fix on a NEW-geometry plan (prediction
-commit -> verified MEASURED-PHYS -> residual), then regenerate the W1 Pareto. Previous goal (four families) DONE 7ef7e66.
-DIAGNOSIS (log 22:51): X5 = schedule (group-local depth-1 prefetch; ~320 ms exposed) + ~79 ms per-transfer hit-op cache maintenance
-  (mechanism unproven; MoE rate ~3x lower). MoE = experts over-priced (stream-fixture coefficients + cpu_row_element); router exact.
-IN FLIGHT (Sonnet medium; tasks f484d24 / 2b6d2e7):
-  - SIM v2.3 terms zd 20261019-225113-80a0 (wA:pR): event model (group_depth1 / ring), maintenance terms, SOL5-count expert pricing,
-    MoE fence model, layout flag; in-sample table + v3 held-out predictions -> codesign/results/sim-v23-*; receipt
-    2026-10-19_sim_v23_terms_receipt_v1.md.
-  - X5 v3 ROM zd 20261019-225115-14e1 (wA:pS): ctrl / x5g3 (3x2x2, b24 policy) / x5g3_cr (CPU-read-range invalidate only) /
-    x5g3_ring_cr (3-slot ring, cross-group prefetch); build .../heldout_x5_pingpong_v3/build_v3_r1.
-  - MoE v3 ROM zd 20261019-225115-e278 (wA:pT): ctrl / t2_moe8 (shared 512 + top-2 of 8 x 256) / t2_moe8_cr / x3w_moe8 (shared 256 +
-    top-1 x 768); 2 prompts x 6 gen; build .../heldout_moe_v3/build_v3_r1p2g6.
-  - Eval instrument v1 zd 20261019-225436-6065 (wA:pV); teacher-transfer Stage 0 zd 20261019-225436-8889 (wA:pW). Both CPU-only.
-NEXT (fresh session): (1) ONE background wait on 80a0, 14e1, e278 (loop `zd wait --timeout 5400 <id>`). (2) Review each diff
-  (verify STAGED build copies; plan in ROM == plan in SIM: layer/bank bytes, slots, policies, protocol). (3) Run the v2.3 SIM on the
-  exact built plans (update bytes from receipts), commit a freeze note per ROM (2026-10-19_heldout_v3_predictions_v1.md, values +
-  sha of ROM) BEFORE any console run. (4) HIL: 3 sessions per ROM under the SC64 lock with the v3 runners (template: /Volumes/NVM/Tensor64-Private/working/
-  hil_chain_templates/hil_chain_b24.sh; reset via scripts/sc64_console_reset.py after each), strict verify, score with
-  experiments/t64_quality/score_heldout_sessions_v1.py (--sim from the freeze, --prior = my own numbers if I add them to the freeze).
-  (5) Ledger entry + Q6/W2 row per family; (6) regenerate the W1 Pareto with SIM v2.3 (MoE is ~60 ms cheaper than W1 said; X5 may
-  become viable with ring + cheap maintenance) and commit -> goal done.
-  My priors for the freeze (ANALYTIC, from the diagnosis): x5g3 ~878 (444 + 355 wait + 79); x5g3_cr ~800 if maintenance is all
-  cache ops (~842 if only ~36 ms is); x5g3_ring_cr ~470-490 (PI-bound: 6 x 76.6 = 460 ms PI per token).
-OTHER: T64 Lead heads-up sent 22:5x (eval scoring <1 GPU-h + seed-noise; teacher Stage 2 ~2 GPU-h, Stage 3 ~30 GPU-h; run sheets
-  follow). W4 Flash landed (log 22:4x); Full still decoding on the Mac -> grade all four blind together when it lands. W6 round
-  brief still to write (owner rows 20:3x-21:4x); fold in the v3 results. Plan header corrected (audit rows 4/7/9/10/13).
-RULES: `git commit -m ... -- <paths>`; verify STAGED copies (builders pin to 8e73370); no model loads on the Mac while GLM Full runs;
-  `zagent-task-label`; end turns "Needs you: ...".
+## HANDOFF (23:2x PDT 2026-10-19, machine clock; O-046 self-clear #11 at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal (goals/t64-codesign.txt, unchanged since 22:31; re-set 23:01): SIM trustworthy for X5 + MoE on NEW-geometry held-out plans,
+then regenerate the W1 Pareto. SIM-fix commit for both = 494c7c1 (SIM v2.3). X5: prediction 94f6507 (23:06:39) < s1 capture 23:12.
+X5 v3 s1 ACCEPTED (strict_reverify.json; ring -10.1% vs SIM). s2/s3 chain was running at handoff (script scratchpad
+hil_chain_x5v3_s23.sh -> captures/20261019_v3_s{2,3}{,.log,.reset.log}; uses the fixed runner c625d09).
+NEXT (fresh session):
+ (1) If the s2/s3 chain finished: score with `python3 experiments/t64_quality/score_heldout_sessions_v1.py --session <s1> --session
+     <s2> --session <s3> --sim ctrl_resident=439.5 --sim x5g3=884.9 --sim x5g3_cr=806.4 --sim x5g3_ring_cr=542.0 --prior
+     ctrl_resident=439 --prior x5g3=877 --prior x5g3_cr=800 --prior x5g3_ring_cr=530` (s1 dir has strict_reverify.json; check the
+     scorer reads it). Ledger entry + Q6/W2 row (X5: depth-1 rows pass ~-1-2%; ring fails/marginal: SIM exposed wait 91.5 vs
+     measured ~52 -> SIM over-predicts PI idle; cache-op mechanism CONFIRMED: 72.6 ms hit ops -> 0.28 ms with cpu_read_ranges).
+     If the chain died mid-run: `python3 scripts/sc64_console_reset.py` first, then rerun missing sessions.
+ (2) MoE v3 (ROM b160b3c6, build .../heldout_moe_v3/build_v3_r1p2g6, receipt 5d89cd8; NOT yet reviewed in depth): plan deltas vs
+     the SIM's 22:5x predictions: prompt 123 (not 126), gen 6, 2 prompts; t2 2 slots/layer (6 x 208,896 B), x3w 1 slot (626,688 B);
+     t2 top-2 fetches issued back to back, issuing the 2nd fences the 1st (SIM v2.3 assumed exactly this serial contract).
+     Re-run SIM v2.3 for the exact plan (fit_sim_v23_terms.py heldout-v3 with gen 6 / prompt 123 if supported; else note), append the
+     MoE section to 2026-10-19_heldout_v3_predictions_v1.md with ROM sha + my priors, commit BEFORE the run. Then 3 sessions:
+     `python3 scripts/run_heldout_moe_v3_physical.py --build <build> --output .../heldout_moe_v3/captures/20261019_v3_r1p2g6_s{1,2,3}`
+     (+ sc64_console_reset.py after each; template = scratchpad hil_chain_x5v3.sh). Score, ledger + Q6/W2 row.
+ (3) Then regenerate the W1 Pareto with SIM v2.3 (+ a ring-idle correction from X5 v3 if fitted on X5 v3 data, labelled
+     in-sample) -> commit -> goal done. Consider: SIM ring model polls only at pass starts; measured ring idle is lower -> look at
+     the decode_layer_boundaries (wait at g1L1 9.7 ms, g2L1 41.9 ms) before changing the model.
+OTHER IN FLIGHT: research round R2 (8 runs, owner-chosen "Both, then compare"; README research_r2_20261019/; mapping private
+  /Volumes/NVM/Tensor64-Private/working/research_r2/mapping.json, DO NOT open before grading; health check snippet = launcher
+  dir). Expect hours. Grade per question with an OFF-PANEL blind grader (I saw kd + eval_58d4fe engines while fixing launches);
+  owner may add Gemini/ChatGPT DR answers (web_brief_*.md sent). Codex 5h limit 38% at 23:15 -> Luna runs may pause; resume
+  with /goal resume in their panes. ALM trainer landed 7ec6b4e (Sonnet e32d) - NOT reviewed. Eval instrument 771d33a + teacher
+  Stage 0 3cb2614 -> ONE batched GPU request to the T64 Lead still owed (eval dumps L255/L257/L256 + 1B seed proxy; teacher
+  Stage 2 baseline BPB smoke-first). W4 GLM Full still decoding (grade 4 together). W6 brief after MoE v3.
+RULES: `git commit -m ... -- <paths>`; verify STAGED copies; no model loads on the Mac while GLM Full runs; `zagent-task-label`;
+  end turns "Needs you: ...".
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
