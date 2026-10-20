@@ -6,7 +6,10 @@ Then evals per arm with the queue's argv shapes: 48x128 greedy + sampled, MC600 
 ext x5 for L97n itself (no ext rows exist). Outputs: runs\\direct_<arm>, evals\\direct_<arm>_*. Resumable: finished
 steps (receipt.json present) are skipped. Log: HERE\\launcher.log.
 v2 (16:45, ledger): pure DPO at lr 5e-6 collapsed (chosen log-prob -107 -> -558 nats by step 580/5082, loss ~0) and was
-killed. Arms now: RPO (DPO + 1.0 x chosen NLL/token) at lr 5e-6 for 1 epoch, and pure DPO stopped at step 100 (pre-collapse)."""
+killed. Arms now: RPO (DPO + 1.0 x chosen NLL/token) at lr 5e-6 for 1 epoch, and pure DPO stopped at step 100 (pre-collapse).
+v3 (18:20, ledger): v2 graded - DPO s100 PS +.090 [+.062,+.117] vs L97n, MC equal, but clean EOS .946 (loops on formatting
+prompts); RPO 1 epoch PS +.015 n.s. v3 arms keep the early stop and test whether a shorter run or the NLL anchor removes the
+loops: DPO s50, RPO a1 s100, RPO a1 s200."""
 from __future__ import annotations
 import datetime, hashlib, json, os, subprocess, sys
 from pathlib import Path
@@ -20,8 +23,9 @@ BASE_ID = "L97n_ifc12_c96_e1_on_L231"
 BASE_DIR = ROOT / "runs" / f"longq_{BASE_ID}_20261013"
 PAIRS = ROOT / "dpo_ifc12_20261019" / "teacher_pairs_ifc12_train.jsonl"
 PAIRS_SHA = "7598b5bf0e3a7de9d3b2ef6f09fec073310c8aa71dc325589b0ec4a714d89b28"
-ARMS = {"RPOoff_L97n_a1_lr5e-6": ["--lr", "5e-6", "--sft-alpha", "1.0"],
-        "DPOoff_L97n_lr5e-6_s100": ["--lr", "5e-6", "--max-steps", "100"]}
+ARMS = {"DPOoff_L97n_lr5e-6_s50": ["--lr", "5e-6", "--max-steps", "50"],
+        "RPOoff_L97n_a1_lr5e-6_s100": ["--lr", "5e-6", "--sft-alpha", "1.0", "--max-steps", "100"],
+        "RPOoff_L97n_a1_lr5e-6_s200": ["--lr", "5e-6", "--sft-alpha", "1.0", "--max-steps", "200"]}
 SEEDS = [1996, 1997, 1998, 1999, 2000]
 EXT = T64 / "ifeval_en_ext_v1.jsonl"
 
