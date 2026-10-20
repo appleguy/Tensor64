@@ -121,3 +121,21 @@ Exact owner-run HIL command (not run in this task):
 ```sh
 python3 scripts/run_heldout_x5_pingpong_v2_physical.py --build /Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build21_reps1_20261019 --output /Volumes/NVM/Tensor64-Private/working/heldout_x5_pingpong_v2/captures/20261019_run2_reps1 --wait-lock 300 --session-limit 1200
 ```
+
+## v2.2 (named failure steps) - 2026-10-19 PDT
+
+Source commit `4481f0b` (main.c unchanged since; MoE-only fix `b210165`). Host build + host tests only; no console, cart, USB, serial or SD touched. Task: `2026-10-19_sonnet_task_heldout_failfast_x5_moe_sd_v1.md`.
+
+What changed (failure paths only; timed path unchanged):
+- `benchmarks/n64/hardware_telemetry.c` `t64_hwtelemetry_logf`: any formatted line starting `ERROR,` or `STATUS,` is also `debugf`'d to USB (shared with the MoE ROM), so the runner's existing fail-fast sees it in seconds.
+- `heldout_x5_pingpong_v2/main.c`: `X5_STEP_FAIL(step, ...)` -> `ERROR,X5_STEP,step=<name>,...` on every failure return in `load_core_directory`, `read_resident_x5`, `map_stream_layer`, `stream_group`, `stream_prepare_layer` (steps `prepare_group_layer`, `prepare_order`, `prepare_pending`, `prepare_map`, `prepare_next_dma`, `prepare_reuse_pending`), `sd_guard_and_geometry` and every `goto fail` in `run_case` (`prefill_e_step` carries i, rc, pass, active_group, prepare_visits, pending, pending_layer). The decode CRC is now computed once before the compare (still after `t1`).
+- Bug diagnosis from reading: not determinable by reading alone. The patched core calls `stream_group(g)` then `prepare_layer(g,l)` per loop (`scripts/build_heldout_x5_pingpong_v2.py:211-217`), consistent with the hook's visit counting (`main.c` `stream_prepare_layer`); the first failure point in prefill is therefore one of the new named steps. Not fixed here.
+
+Build 22 (`--reps 1`): `/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build22_reps1_20261019`, build ID `t64rom1:x53519fb4f4625a58eaf08`, ROM sha256 `cfe1f0533083d0b13c2e46a0515e22710cd8df24cc76321c1c291ee7e610d148`, ELF `0accb943127fe87fc073738708906360f71d22988dfff9d9cecb3fbab2e28e86`.
+- Oracle: `expected.json` identical to build 21.
+- Tests: `python3 -m unittest experiments.t64_quality.test_heldout_x5_pingpong_v2`: 17 OK (adds named-step/telemetry-mirror source test).
+
+HIL command (not run):
+```sh
+python3 scripts/run_heldout_x5_pingpong_v2_physical.py --build /Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build22_reps1_20261019 --output /Volumes/NVM/Tensor64-Private/working/heldout_x5_pingpong_v2/captures/20261019_run3_reps1 --wait-lock 300 --session-limit 1200
+```

@@ -95,3 +95,19 @@ HIL command (one session, ~430 s expected; repeat with new output dirs for more 
 ```
 python3 scripts/run_heldout_c_moe_v1_physical.py --build '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v21_r1p2' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/hil_capture_v21_r1p2_s1'
 ```
+
+## v2.2 (named failure steps) - 2026-10-19 PDT
+
+Source commits `4481f0b` + `b210165` (indentation build fix). Host build + host tests only; no console, cart, USB or SD touched.
+
+- Shared `hardware_telemetry.c`: `ERROR,`/`STATUS,` lines also go to USB `debugf` (fail-fast for the runner).
+- `heldout_c_moe_v1/main.c`: `sd_geometry_check` now follows ROM A (`heldout_rom_a_x6_sd_v1/main.c:61-94`): `cart_init()` + `cart_type == CART_SC` check, `cart_card_init()`, LBA0 read into a static 16-aligned buffer, `t64_sd_geometry_from_sector0`; named `ERROR,sd_cart_init|sd_card_init|sd_geometry,lba0_read=1|sd_geometry,range_not_covered=1`. It runs once at boot before the case loop (SD case 3 is always built), so a failure arrives in seconds. Timed code and oracle untouched.
+
+Build `build_v22_r1p2` (`--reps 1 --prompts 2`): `/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v22_r1p2`, ROM sha256 `4ce57b0b5374770f77d8d6f9beb224b56e5f36fa69e23738e895d393074ff717`, 50,397,184 B, 96 banks, 24 oracle rows.
+- Oracle: rows identical to `build_v21_r1p2` (24/24).
+- Tests: `T64_HELDOUT_C_MOE_BUILD=<build_v22_r1p2> python3 -m unittest experiments.t64_quality.test_heldout_c_moe_v1`: 12 OK, 0 skipped (adds boot-SD source test).
+
+HIL command (not run):
+```
+python3 scripts/run_heldout_c_moe_v1_physical.py --build '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v22_r1p2' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/hil_capture_v22_r1p2_s1'
+```
