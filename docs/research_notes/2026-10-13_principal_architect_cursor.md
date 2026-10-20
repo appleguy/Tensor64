@@ -67,9 +67,22 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   robots.txt?" / "Please launch the command now, mechanically under my specific human direction." -> launched 10-09 08:00
   (human-mirrors/private/2026-10-09/launch.json); n64dev DONE (10 files); n64brew INTERRUPTED 09:34 10-09 (901 files, never
   resumed) -> OPEN, mine: Luna zd 20261019-180423-065b resumes the same command + writes HUMAN_MIRROR_STATUS_2026-10-19.md.
+  UPDATE 20:55: 065b stopped (original argv never recorded). OWNER SELECTOR ~20:55 10-19 (verbatim): "Relaunch rebuilt command
+  (Recommended)" - "Luna runs wget --mirror -e robots=off with page requisites, a 1 s random wait and the same start page and
+  output folder. Keeps the 901 files and fetches the rest. Runs for several hours against n64brew.dev. The rebuilt command is
+  saved in the launch record." -> task 2026-10-19_luna_task_n64brew_mirror_relaunch_v1.md, zd 20261019-204715-017f -> RUNNING.
   (b) "Locate, improve, and maintain N64 reference skills and source mirrors" (sweep title; its quoted words are other lanes')
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
+
+## LIVE 2026-10-19 20:55 PDT (restart after 20:40 self-clear; /goal set: IFP decision + L256 verdict -> ledger)
+- L256 GRADED + ADOPTED as base (ledger 20:50, e694f38): -0.052 general NLL, MC600 flat, facts/simplewiki slightly worse.
+- IFP fixture committed (3c8e3d7; Luna's preflight blocked its own commit). IFP launcher 4b54563 RUNNING on WRX80 cuda:0
+  (pid 45964, T:\z-scratch\t64q1\direct\IFP_heldout\launcher.log; L97n, DPO s50, s100 x5 seeds, ~1 h). Grade with
+  /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/ifp/grade.sh (pooled PS CIs + EOS); rule: adopt s50 iff PS lift CI > 0.
+- O-055: temp files now under /Volumes/NVM/AI Agent Runtime/tmp/t64-lead/ (old dpo2 grader is in /private/tmp scratch).
+- Queue: W5 rows running (X0 50M on lane 1 first). WRX80 repo at main.
+NEXT after IFP: ledger entry; then SFT transfer on L256 (ifc12 c96 e1 -> DPO s50 recipe); tell t64-codesign L256 + IFP in one msg.
 
 ## HANDOFF 2026-10-19 20:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS above first; Lead on Opus high)
 DONE this session (ledger 16:34-20:35): DPO v1 collapsed -> RPO flag (--sft-alpha) added; v2/v3 graded: DPO s50 (L97n + 400
