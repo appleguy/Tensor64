@@ -35,7 +35,25 @@
 #define PI_CART_REG (*(volatile uint32_t *)0xA4600004u)
 #define PI_WR_LEN_REG (*(volatile uint32_t *)0xA460000Cu)
 #define PI_STATUS_REG (*(volatile uint32_t *)0xA4600010u)
-#define PI_BSD_DOM1_REG (*(volatile uint32_t *)0xA4600014u)
+/* DOM1 timing is four separate registers (LAT, PWD, PGS, RLS). v1-v4 wrote the
+ * ROM-header packed word into LAT alone, so "pi_pwd5" ran at LAT=5 with the
+ * boot PWD/PGS/RLS (~5.3 MB/s measured) instead of pwd=5 (~14.8 MB/s). */
+#define PI_BSD_DOM1_LAT_REG (*(volatile uint32_t *)0xA4600014u)
+#define PI_BSD_DOM1_PWD_REG (*(volatile uint32_t *)0xA4600018u)
+#define PI_BSD_DOM1_PGS_REG (*(volatile uint32_t *)0xA460001Cu)
+#define PI_BSD_DOM1_RLS_REG (*(volatile uint32_t *)0xA4600020u)
+#define PI_DOM1_PACK() ((PI_BSD_DOM1_LAT_REG & 0xFFu) | \
+    ((PI_BSD_DOM1_PWD_REG & 0xFFu) << 8) | ((PI_BSD_DOM1_PGS_REG & 0xFu) << 16) | \
+    ((PI_BSD_DOM1_RLS_REG & 0x3u) << 20))
+
+static void pi_dom1_set_packed(uint32_t packed)
+{
+    PI_BSD_DOM1_LAT_REG = packed & 0xFFu;
+    PI_BSD_DOM1_PWD_REG = (packed >> 8) & 0xFFu;
+    PI_BSD_DOM1_PGS_REG = (packed >> 16) & 0xFu;
+    PI_BSD_DOM1_RLS_REG = (packed >> 20) & 0x3u;
+}
+
 #define PI_DOM1_TIMINGS ((5u << 0) | (5u << 8) | (15u << 16) | (1u << 20))
 #define ROM2_AUX_REBOOT 0x54365242u
 
@@ -528,8 +546,8 @@ static bool pi_raw_start(work_result_t *r, uint32_t *dom1_saved)
         if ((uint32_t)(TICKS_READ() - idle_start) > TICKS_PER_SECOND)
             return false;
     }
-    *dom1_saved = PI_BSD_DOM1_REG;
-    PI_BSD_DOM1_REG = (*dom1_saved & 0xFF000000u) | PI_DOM1_TIMINGS;
+    *dom1_saved = PI_DOM1_PACK();
+    pi_dom1_set_packed(PI_DOM1_TIMINGS);
     PI_STATUS_REG = 2u;
     r->start = TICKS_READ();
     PI_DRAM_REG = physical_address(g_pi_buffer);
@@ -572,7 +590,7 @@ static bool run_case(const probe_case_t *c, uint8_t sample, bool record)
         r.overlap = progress_before > 0ul && progress_before < PI_BYTES &&
             progress_after < PI_BYTES && still_busy;
         bool pi_done = pi_raw_wait();
-        PI_BSD_DOM1_REG = dom1_saved;
+        pi_dom1_set_packed(dom1_saved);
         r.pi_end = TICKS_READ();
         bool pi_ok = validate_pi_buffer(&r.pi_crc);
         r.valid = pi_done && validate_work(c, &r) && pi_ok;
@@ -665,13 +683,13 @@ static void emit_capture(bool passed, uint32_t dom1_before)
         ",dom1_before=%08" PRIx32 ",dom1_after=%08" PRIx32
         ",case_count=%u,repetitions=%u,records=%" PRIu32 "\n",
         PI_BYTES, g_pi_source, g_pi_source - g_pi_asset_base, g_pi_crc,
-        dom1_before, (uint32_t)PI_BSD_DOM1_REG, CASE_COUNT, REPETITIONS, g_record_count);
+        dom1_before, PI_DOM1_PACK(), CASE_COUNT, REPETITIONS, g_record_count);
     debugf("T64BENCH,PROBE_ROM2_SETUP,pi_bytes=%u,pi_source=%08" PRIx32
         ",pi_source_offset=%" PRIu32 ",pi_crc=%08" PRIx32
         ",dom1_before=%08" PRIx32 ",dom1_after=%08" PRIx32
         ",case_count=%u,repetitions=%u,records=%" PRIu32 "\n",
         PI_BYTES, g_pi_source, g_pi_source - g_pi_asset_base, g_pi_crc,
-        dom1_before, (uint32_t)PI_BSD_DOM1_REG, CASE_COUNT, REPETITIONS, g_record_count);
+        dom1_before, PI_DOM1_PACK(), CASE_COUNT, REPETITIONS, g_record_count);
     for (uint32_t i = 0; i < g_record_count; ++i) {
         const probe_record_t *r = &g_records[i];
         char row[160];
@@ -723,7 +741,7 @@ int main(void)
     crc32_init();
     debugf("T64BENCH,PROBE_ROM2,INIT,CRC_READY\n");
 
-    uint32_t dom1_before = PI_BSD_DOM1_REG;
+    uint32_t dom1_before = PI_DOM1_PACK();
     debugf("T64BENCH,PROBE_ROM2,INIT,BUILD_CASES_BEGIN\n");
     debugf("T64BENCH,PROBE_ROM2,INIT,PI_TIMING_DEFERRED_UNTIL_MEASUREMENT\n");
     if (!build_cases() || g_record_count != 0u || !alloc_and_initialize() ||
@@ -736,7 +754,7 @@ int main(void)
         wait_for_aux_reboot();
     }
     debugf("T64BENCH,PROBE_ROM2,INIT,COMPLETE,dom1_before=%08" PRIx32
-        ",dom1_now=%08" PRIx32 "\n", dom1_before, (uint32_t)PI_BSD_DOM1_REG);
+        ",dom1_now=%08" PRIx32 "\n", dom1_before, PI_DOM1_PACK());
 
     bool disjoint = !ranges_overlap(g_pi_buffer, PI_BYTES, g_sp_source, MAX_SP_BYTES + 8u) &&
         !ranges_overlap(g_pi_buffer, PI_BYTES, g_cache_data, CACHE_MAX_BYTES) &&
