@@ -10,6 +10,7 @@ ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/"scripts"))
 import sc64_live as live
 from sc64_lock import sc64_session
+from sol7a_global_gap import require_global_gap
 ROM=Path("/Volumes/NVM/AI Agent Runtime/tmp/sol7/timing_guest/sol7a_timing_guest.z64")
 ELF=ROM.with_suffix(".elf")
 SHA="bc2814f89658c662f3ee31dfaa6d1a81eacd983375bdd87172980db1bc5f4f8b"
@@ -54,7 +55,9 @@ def main():
     now=dt.datetime.now(dt.timezone.utc)
     if prev and (now-prev).total_seconds()<60:
         raise SystemExit("SOL7 session gap is under 60 s; no SC64 access")
-    started=now
+    # Global lock metadata includes non-SOL7 agents. Check before AUX preflight.
+    gap_info=require_global_gap()
+    started=dt.datetime.now(dt.timezone.utc)
     out=PRIVATE/("physical-timing-"+started.strftime("%Y%m%dT%H%M%SZ"))
     with sc64_session("SOL7A v7 shape clocks full-call and RSP-only, 5 shapes",
                       wait_timeout=0.0, hold_timeout=840,
@@ -66,6 +69,7 @@ def main():
                  "port":deploy_port,"serial":session.port,
                  "physical_upload_performed":False,
                  "physical_measurement_taken":False,"AUX_poll_during_timing":False,
+                 "global_gap_admission":gap_info,
                  "attempts":1,"frozen_prediction_commit":"2f9bac5", "data_fixture":"SOL5-v7 exact RNG order and scale/activation boundaries"}
         def save():
             (out/"receipt.json").write_text(json.dumps(receipt,indent=2,sort_keys=True)+"\n")

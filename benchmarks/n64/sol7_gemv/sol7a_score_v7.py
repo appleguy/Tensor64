@@ -7,6 +7,7 @@ quoted unchanged from commit 2f9bac5. Outputs deterministic score JSON only.
 from pathlib import Path
 import argparse,json,math,statistics
 from datetime import datetime
+PRIVATE=Path("/Volumes/NVM/Tensor64-Private/working/sol7_gemv")
 SOL5_CALL={(512,512):116.07,(1024,512):119.25,
            (512,1024):120.03,(8192,128):80.29}
 SOL5_RSP={(512,512):131.72,(1024,512):132.47,
@@ -56,6 +57,31 @@ def score(receipts,controls=()):
         # Treat control sessions as a genuine matched alternating experiment;
         # reject duplicate timestamps, missing controls or short gap.
         chronological=sorted(chrono,key=lambda x:x[1])
+        # A physically executed but unselected SOL7 canary, full-matrix gate,
+        # or failed upload can invalidate the global cooldown between matched
+        # control sessions. Reject any additional uploaded session in the
+        # selected interval, even if all five selected receipts independently
+        # say PASS. Keep old captures untouched.
+        selected={str(Path(p).resolve()) for p in [*receipts,*controls]}
+        begin=datetime.fromisoformat(chronological[0][1])
+        end=datetime.fromisoformat(chronological[-1][2])
+        for extra in PRIVATE.glob("physical-*/receipt.json"):
+            if str(extra.resolve()) in selected:
+                continue
+            try:
+                x=json.loads(extra.read_text())
+            except (OSError,ValueError):
+                raise ValueError(f"Unreadable interleaving receipt: {extra}")
+            if not x.get("physical_upload_performed"):
+                continue
+            if not x.get("started_utc") or not x.get("ended_utc"):
+                raise ValueError(f"Untimestamped physical upload: {extra}")
+            at=datetime.fromisoformat(x["started_utc"])
+            until=datetime.fromisoformat(x["ended_utc"])
+            if at<=end and until>=begin:
+                raise ValueError(
+                    f"An unselected physical SC64 session interrupts alternating "
+                    f"controls and may violate global gap: {extra}")
         needed=["sol7" if i%2==0 else "sol5"
                 for i in range(2*len(receipts)-1)]
         if [x[0] for x in chronological]!=needed:

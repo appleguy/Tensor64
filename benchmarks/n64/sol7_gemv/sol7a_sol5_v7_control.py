@@ -10,6 +10,7 @@ ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT/"scripts"))
 import sc64_live as live
 from sc64_lock import sc64_session
+from sol7a_global_gap import require_global_gap
 SRC=Path("/Volumes/NVM/Tensor64-Private/working/sol6_gemv_eval/shape_bench/sol5_v7")
 ROM=SRC/"sol6_shape_bench.z64"
 SHA="ee56669ada6040e713ef5675e4e20507d2ca514f444acba10bb2e811bf38f2e1"
@@ -42,6 +43,9 @@ def main():
     manifest=json.loads((SRC/"manifest.json").read_text())
     if sha!=SHA or sha!=manifest.get("rom_sha256") or manifest.get("variant")!="sol5":
         raise SystemExit("Historical control ROM digest/identity differs")
+    # Physical pilot and other agents all update the same lock inode.
+    # Deny before even running SC64 AUX preflight if global cooldown is short.
+    gap_info=require_global_gap()
     ts=dt.datetime.now(dt.timezone.utc)
     out=PRIVATE/("physical-control-sol5-v7-"+ts.strftime("%Y%m%dT%H%M%SZ"))
     with sc64_session("SOL7 matching SOL5-v7 physical shape control",
@@ -53,6 +57,7 @@ def main():
              "rom_sha256":sha,"started_utc":ts.isoformat(),
              "prediction_commit":"2f9bac5","port":port,
              "physical_upload_performed":False,"physical_measurement_taken":False,
+             "global_gap_admission":gap_info,
              "one_attempt":True,"no_aux_poll_during_execution":True}
         def save(): (out/"receipt.json").write_text(json.dumps(rec,indent=2,sort_keys=True)+"\n")
         save()
