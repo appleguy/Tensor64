@@ -59,6 +59,13 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   capacity W4 brief with Full/Sol/Fable, graded per question + checked predictions -> sent to t64-codesign (owns W4) with the owner's
   words -> PENDING (its W4), then model_fit.json rows via z-agent Lead.
 
+- OWNER SELECTOR ~21:15 10-19 (relayed by z-agent Lead, verbatim): "Targeted trial (Recommended)": "Only where it might beat
+  GLM/Qwen: one T64 concise-rewrite teacher check (it claims shorter outputs) plus a non-blocking seat in a later T7 panel
+  round." (DeepSeek V4.1 Flash 1017; basis = our 10-17 teacher landscape ranks it first for brevity, unmeasured.) -> MINE: own the
+  concise-rewrite teacher check when the 1017 weights + a Mac Host Lead window exist; check spec proposed by Luna desk study
+  zd 20261019-211427-b948 in z-agent docs/research/local-model-matrix/ (review it, compare vs GLM/Qwen on the same prompts) ->
+  WAITING (weights + window; Mac Host Lead asked by z-agent Lead).
+
 GLM CONTACT (17:0x 10-19): Mac + WRX80 GLM leads MERGED (owner request) -> one GLM Lead = herdr `glm-lead` (pane w1:pK, Opus
 high); send GLM prompt requests/grades there, prompts only at launch time. Old "GLM-Mac Lead" retired.
 
