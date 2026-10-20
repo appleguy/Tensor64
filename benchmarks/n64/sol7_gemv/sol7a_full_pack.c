@@ -62,9 +62,33 @@ bool sol7a_full_pack_metadata(uint8_t *dst,const int16_t *act,
 }
 int32_t sol7a_full_read_output(const uint8_t *raw,unsigned row) {
     unsigned sub=(row%32)/8,lane=row%8,chunk=row/32;
-    const uint8_t *p=raw+(size_t)chunk*128+sub*32;
+    const uint8_t *p=raw+(size_t)chunk*192+sub*48;
     uint32_t bits=((uint32_t)rd16(p+16+2*lane)<<16)|rd16(p+2*lane);
     /* Avoid implementation-defined uint32 -> signed32 conversion. */
     int64_t v=bits<=INT32_MAX?(int64_t)bits:(int64_t)bits-INT64_C(4294967296);
     return (int32_t)v;
+}
+
+
+bool sol7a_full_read_output_checked(int32_t *out,const uint8_t *raw,unsigned row) {
+    if(!out||!raw)return false;
+    const unsigned sub=(row%32)/8,lane=row%8,chunk=row/32;
+    const uint8_t *p=raw+(size_t)chunk*192+sub*48;
+    uint16_t hi48=rd16(p+32+2*lane);
+    uint16_t mid=rd16(p+16+2*lane);
+    if(hi48!=(mid&0x8000?UINT16_C(0xffff):0))return false;
+    *out=sol7a_full_read_output(raw,row);
+    return true;
+}
+bool sol7a_full_decode_checked(int32_t *out,const uint8_t *raw,unsigned rows) {
+    if(!out||!raw||!rows||(rows%32))return false;
+    /* Two-pass atomic rejection: no output rows modified on failure. */
+    for(unsigned r=0;r<rows;r++) {
+        const unsigned sub=(r%32)/8,lane=r%8,chunk=r/32;
+        const uint8_t *p=raw+(size_t)chunk*192+sub*48;
+        uint16_t mid=rd16(p+16+2*lane), hi48=rd16(p+32+2*lane);
+        if(hi48!=(mid&0x8000?UINT16_C(0xffff):0))return false;
+    }
+    for(unsigned r=0;r<rows;r++)out[r]=sol7a_full_read_output(raw,r);
+    return true;
 }

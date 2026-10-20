@@ -38,4 +38,4 @@ print(f"ANALYTIC lower_bound_issue_cycles_per_512MAC={len(vu)} "
       f"target_cycles_at_181_MMACs={62.5*512/181:.3f} "
       f"residual_budget_cycles={62.5*512/181-len(vu):.3f}")
 print("HOST VU funct counts:",dict(sorted(Counter(w&63 for w in vu).items())))
-assert len(vu)==158 and load==49 and store==2, "Assembly changed; regenerate analysis"
+assert len(vu)==164 and load==50 and store==3, "Assembly changed; regenerate analysis"

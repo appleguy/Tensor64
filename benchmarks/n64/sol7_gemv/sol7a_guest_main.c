@@ -88,6 +88,7 @@ int main(void) {
     debugf("T64BENCH,SOL7A_AUX_READY\n");
     rspq_init();
     debugf("T64BENCH,SOL7A_RSPQ_READY\n");
+    wait_ms(3000); /* allow SC64 debug listener to attach before first canary */
     uint32_t ovl=rspq_overlay_register(&rsp_sol7a_affine_raw_tile);
     if(!ovl) abort();
     static const uint16_t scales[]={1,2,3,255,256,511,512,513,16383,16384,32767};

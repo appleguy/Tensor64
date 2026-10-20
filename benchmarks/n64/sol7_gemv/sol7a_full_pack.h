@@ -17,5 +17,11 @@ bool sol7a_full_pack_weights(uint8_t *dst,const uint8_t *canonical,
 bool sol7a_full_pack_metadata(uint8_t *dst,const int16_t *activations,
                              const uint16_t *scales,const int32_t *group_sums,
                              unsigned rows,unsigned cols);
+/* Three planar 16-bit limbs per row8 tile (signed48, 6 bytes/row).
+ * A full decode first checks all rows for final signed32 fit; on rejection
+ * dst is untouched. Never rejects cancelling intermediate prefixes.
+ */
 int32_t sol7a_full_read_output(const uint8_t *planar,unsigned row);
+bool sol7a_full_read_output_checked(int32_t *out,const uint8_t *planar,unsigned row);
+bool sol7a_full_decode_checked(int32_t *out,const uint8_t *planar,unsigned rows);
 #endif

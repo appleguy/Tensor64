@@ -32,21 +32,21 @@ static void run_shape(unsigned rows,unsigned cols,int mode){
     int16_t *act=malloc(cols*2);
     uint16_t *scale=malloc((size_t)rows*cols/512*2);
     int32_t *sums=malloc(K*4);
-    uint8_t *planar=malloc((size_t)rows*4);
+    uint8_t *planar=malloc((size_t)rows*6);
     ck(canon&&pair&&raw&&mb&&act&&scale&&sums&&planar,"allocate");
     memset(raw,0xa5,weight_bytes+32);
     memset(mb,0xa5,meta_bytes+32);
     for(size_t b=0;b<weight_bytes;b++)
-        canon[b]=(uint8_t)(mode==0?0:mode==1?255:mode==2?0x5a:mode==4?(b/((size_t)rows*32)<10?255:0):rng());
+        canon[b]=(uint8_t)(mode==0?0:mode==1?255:mode==2?0x5a:mode==4?(b/((size_t)rows*32)<10?255:0):mode==5?255:rng());
     for(unsigned i=0;i<cols;i++)
         act[i]=(int16_t)(mode==0?-8191:mode==1?8191:
-                         mode==2?((i&1)?-8191:8191):mode==4?8191:(int)(rng()%16383)-8191);
+                         mode==2?((i&1)?-8191:8191):mode==4?8191:mode==5?8191:(int)(rng()%16383)-8191);
     for(unsigned g=0;g<K;g++) {
         int32_t x=0;for(unsigned j=0;j<64;j++)x+=act[g*64+j];
         sums[g]=x;
         for(unsigned r8=0;r8<rows/8;r8++)
             scale[(size_t)g*(rows/8)+r8]=(uint16_t)(mode==0?(K>=16?16384:32767):
-                       mode==1?1:mode==2?(r8&1?512:511):mode==4?32767:1+rng()%32767);
+                       mode==1?1:mode==2?(r8&1?512:511):mode==4?32767:mode==5?32767:1+rng()%32767);
     }
     ck(sol7_repack(pair,canon,rows,cols),"canonical->pair");
     ck(sol7a_full_pack_weights(raw,pair,rows,cols),"chunk-major weight pack");
@@ -85,7 +85,7 @@ static void run_shape(unsigned rows,unsigned cols,int mode){
     sums[0]++;
     ck(!sol7a_full_pack_metadata(mb,act,scale,sums,rows,cols),"stale sums reject");
     sums[0]--;
-    memset(planar,0,(size_t)rows*4);
+    memset(planar,0,(size_t)rows*6);
     int crossed=0;
     for(unsigned row=0;row<rows;row++){
         int64_t output=0;
@@ -96,15 +96,31 @@ static void run_shape(unsigned rows,unsigned cols,int mode){
             output+=floor512(dot*scale[(size_t)g*(rows/8)+row/8]);
             if(output>INT32_MAX || output<INT32_MIN)crossed=1;
         }
-        ck(output>=INT32_MIN&&output<=INT32_MAX,"legal final32");
-        uint32_t v=(uint32_t)(int32_t)output;
-        size_t pos=(size_t)(row/32)*128+((row%32)/8)*32+2*(row%8);
+        bool fits=output>=INT32_MIN&&output<=INT32_MAX;
+        ck(mode==5?!fits:fits,"final32 expected validity");
+        uint64_t v=(uint64_t)output & UINT64_C(0xffffffffffff);
+        size_t pos=(size_t)(row/32)*192+((row%32)/8)*48+2*(row%8);
         wr16(planar+pos,(uint16_t)v);
         wr16(planar+pos+16,(uint16_t)(v>>16));
-        ck(sol7a_full_read_output(planar,row)==output,"planar signed32");
+        wr16(planar+pos+32,(uint16_t)(v>>32));
+        int32_t decoded=0x13572468;
+        ck(sol7a_full_read_output_checked(&decoded,planar,row)==fits,
+           "checked per-row signed32 accept/reject");
+        if(fits)ck(decoded==output,"exact signed32");
+        else ck(decoded==0x13572468,"invalid result leaves destination untouched");
         compared++;
     }
     if(mode==4)ck(crossed,"signed32 prefix crossing");
+    int32_t *all=malloc((size_t)rows*4);
+    ck(all!=NULL,"whole decode allocation");
+    for(unsigned r=0;r<rows;r++)all[r]=0x13572468;
+    bool accepted=sol7a_full_decode_checked(all,planar,rows);
+    ck(accepted==(mode!=5),"whole result checked");
+    if(!accepted)
+        for(unsigned r=0;r<rows;r++)ck(all[r]==0x13572468,"atomic rejection");
+    else for(unsigned r=0;r<rows;r++)
+        ck(all[r]==sol7a_full_read_output(planar,r),"decoded all");
+    free(all);
     free(canon);free(pair);free(raw);free(mb);
     free(act);free(scale);free(sums);free(planar);
 }
@@ -113,7 +129,8 @@ int main(void) {
     for(unsigned i=0;i<5;i++)for(int mode=0;mode<4;mode++)
         run_shape(shape[i][0],shape[i][1],mode);
     run_shape(512,1024,4);
-    ck(compared==41984,"row count"); /* 4*(512+128+1024+512+8192) */
+    run_shape(512,1024,5);
+    ck(compared==42496,"row count"); /* 4*(512+128+1024+512+8192) */
     printf("HOST FULL PASS shapes=5 modes=4 rows=%"PRIu64
            " groups=%"PRIu64" weight_bytes_checked=%"PRIu64"\n",
            compared,groups_checked,bytes_checked);

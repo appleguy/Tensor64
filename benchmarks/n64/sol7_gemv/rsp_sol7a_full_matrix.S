@@ -2,7 +2,7 @@
  * RSPQ command 0: weights24, metadata24, output24, n_row32, n_groups.
  * Every 32-row chunk: 4x8 output tiles; per group: one 288B activation
  * + bias/scale DMA, 1024B weights (alternating double-buffer with prefetch).
- * Finish each K64 group's Q6 in RSP before adding modulo 32-bit to output.
+ * Finish each K64 group's Q6 in RSP, accumulating exact signed48.
  * This is guest functional candidate, NOT physical performance evidence.
  * W medium format: [row32_chunk][group][4 tiles of 8x64][32 pair][8 lanes].
  * Metadata format: [group][even32][hi32][lo32][corr_low8][corr_high8]
@@ -86,7 +86,7 @@ F7_CONST: .half 32,32,32,32,32,32,32,32
  * VADDC + VADD zero with carry + two VADDC use modulo-32 carry, never
  * saturating VADD on the signed high word. The scale is Q15.
  * Floor(D128*S/65536) == floor(D*S/512), including negative products.
- * Output buffer stores low16[8], high16[8] for each 8-row tile.
+ * Output buffer stores low16[8], mid16[8], hi16[8] for each 8-row tile.
  */
 .macro F7_FINISH
  lqv $v24,0,192,t9
@@ -101,16 +101,25 @@ F7_CONST: .half 32,32,32,32,32,32,32,32
  vmadm $v28,$v21,$v26
  vsar $v12,COP2_ACC_LO
  vsar $v14,COP2_ACC_MD
+ vsar $v17,COP2_ACC_HI
  li t5,F7_OUT
  addu t5,t5,t4
  lqv $v04,0,0,t5
  lqv $v05,0,16,t5
+ lqv $v07,0,32,t5
+ # Low 16-bit carry; then high16 and its two possible carries.
  vaddc $v12,$v12,$v04
  vadd  $v06,$v00,$v00
  vaddc $v14,$v14,$v05
+ vadd  $v08,$v00,$v00
  vaddc $v14,$v14,$v06
+ vadd  $v09,$v00,$v00
+ vaddc $v17,$v17,$v07
+ vaddc $v17,$v17,$v08
+ vaddc $v17,$v17,$v09
  sqv $v12,0,0,t5
  sqv $v14,0,16,t5
+ sqv $v17,0,32,t5
 .endm
 
 /* Reuse one complete 64-column 8-row tile across all four subtiles.
@@ -144,7 +153,7 @@ Sol7a_Full:
 .Lf7_chunk:
  jal DMAWaitIdle
  nop
- # Reset the chunk's 128-byte result, four 8-row tiles, in DMEM.
+ # Reset the chunk's 192-byte signed48 result (four 48-byte tiles).
  li t5,F7_OUT
  vxor $v12,$v12,$v12
  sqv $v12,0,0,t5
@@ -155,6 +164,10 @@ Sol7a_Full:
  sqv $v12,0,80,t5
  sqv $v12,0,96,t5
  sqv $v12,0,112,t5
+ sqv $v12,0,128,t5
+ sqv $v12,0,144,t5
+ sqv $v12,0,160,t5
+ sqv $v12,0,176,t5
  lw s6,F7_PARAM
  move k0,k1                # reset metadata at each row32 chunk
  li s1,F7_W0
@@ -206,7 +219,7 @@ Sol7a_Full:
  jal F7_TILE_COMPUTE
  nop
  addiu t8,t8,256
- addiu t4,t4,32
+ addiu t4,t4,48
  addiu t6,t6,16
  addiu t3,t3,-1
  bnez t3,.Lf7_tile_loop
@@ -247,11 +260,11 @@ Sol7a_Full:
  addiu s3,s3,1024
  move s0,s5
  li s4,F7_OUT
- li t0,127
+ li t0,191
  move t1,zero
  jal DMAOutAsync
  nop
- addiu s5,s5,128
+ addiu s5,s5,192
  addiu s2,s2,-1
  bnez s2,.Lf7_chunk
  nop
