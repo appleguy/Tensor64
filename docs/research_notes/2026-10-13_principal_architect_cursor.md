@@ -105,6 +105,10 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   comparison ANSWERED (z-agent Lead); kernel optimization NOT DONE (no commit; trainer is eager PyTorch, only fused AdamW) -> STILL
   WANTED: next step = Luna profiling task on a free GPU (torch profiler on the 112M looped step; try torch.compile/CUDA graphs; gate =
   100-step loss within noise); plan section 8. Candidate training continues (queue).
+- OWNER SELECTOR 06:47 10-20 (verbatim answer, restart #17 O-052 check): cloud trial question -> "Hold, test torch upgrade
+  (Recommended)" = "No spend. Test a newer torch with torch.compile in a separate local venv on one idle 4090, then revisit cloud after the
+  tokenizer verdict. Nothing is bought." -> task 2026-10-20_task_torch_upgrade_compile_test_v1.md, zd 20261020-070745-994a (Sonnet, pane wB:pA)
+  -> RUNNING (venv first, GPU phase waits for an idle 4090); cloud stays on HOLD until the tokenizer verdict + this receipt.
 - OWNER 10-20 (relayed by z-agent Lead, verbatim): "Route research back towards Luna with appropriately set goals to motivate it." ->
   research tasks go via `zd send --auto research-survey` with a goal + depth bar (done for the cloud survey) -> STANDING.
 
@@ -158,6 +162,41 @@ GPU 2 (3090) idle? check nvidia-smi; GPUs were all 0% at 06:55 right after L255s
 PEERS: Tensor64 data lead asked for the score-2 vs 3+ proxy budget: I replied 200M tokens/arm, need two view roots + token counts + manifest SHAs (queue as L255-recipe arms seed 1996 AFTER the tokenizer arms + MoE diagnosis). z-agent-lead's shadow-study grades sent (both GOOD). t64-codesign: arm D flag landed (ccecfa3).
 OTHER OPEN: DeepSeek 1017 concise-rewrite check waits on weights + Mac window; on-policy DPO from s50 needs a pre-registration first; T: -> F: move still to coordinate with WRX80 Lead at an idle chain boundary (ROOT flip); cloud survey receipt done (RunPod Secure primary, Vast backup) but trial is on HOLD per the selector.
 Pending owner selectors: none. NEXT: (1) Luna compile reply/fix; (2) grade L255s2027 seed pair; (3) W5D table -> codesign; (4) L256 IF grade; (5) torch-upgrade task; (6) tokenizer chain above.
+
+## LIVE 2026-10-20 07:10 PDT (restart #17 after the 07:10-labelled handoff; machine clock was 06:57 at restart)
+- GOAL REVIEW (O-053) restart #17: KEEP unchanged. Reason: owner's tokenizer question still open (cloud decision waits on its verdict); proof is a
+  ledger commit hash + per-arm table; text has no clock deadlines. `herdr-goal self` re-run in background (log tmp/t64-lead/herdr-goal-restart17.log).
+- SEED FLOOR (full recipe, DONE 07:0x, 3090, gated scorer bpb_rescore_v1 on the fixed views, frozen-8K): L255 (seed 1996) vs L255s2027 (train seed 2027):
+  general 1.16383 vs 1.16244 bpb (d -0.00138; nats/tok 3.09175 vs 3.08808), simplewiki 1.19602 vs 1.19948 (+0.00347), facts 0.32770 vs 0.32729
+  (-0.00041), G1 val 1.32200 vs 1.31175 (d -0.01026; 3.53011 vs 3.50272). Files tmp/t64-lead/seed/{s1996,s2027}.json (WRX80
+  T:\z-scratch\t64q1\rescore\tokcmp_gate_L255_frozen8k.json and tokcmp_seedfloor_L255s2027_frozen8k.json; ckpt sha L255s2027 8b0bd757c4ad905f...,
+  L255 6058e0d2...). This is a FULL-recipe (2.8B token) seed pair = the borrowed floor for the ledger (G1 view is ~8x noisier than general). The
+  T08/T08b 650M-token pair still replaces it per the T08b rule.
+- FOUND: val_rescore_v1.py FAILS on every pre-ccecfa3 run on the WRX80 repo ("reconstructed arch config differs from run_meta arch_config"): ccecfa3 added
+  T64CSConfig.moe_top1_raw_gate (default False) that old run_meta arch_config lacks, so asdict(cfg) != meta. bpb_rescore_v1 builds from the ckpt arch_config and is
+  immune. IMPACT: the W5D rescore (run dirs written after 06:51 carry the key, so A..E are fine; any older comparator, e.g. X0/X3, is not) -> fix before
+  the W5D table: in val_rescore_v1.py compare after dropping keys missing from meta whose value equals the dataclass default (file is dirty with others'
+  edits: patch a scratch copy or ask the editor; do not commit that file).
+- NOT STARTED/FOUND IDLE: 3090 idle since the L256 IF launcher finished ok=True at 01:38 (only my two scorer runs used it); L256 IF launcher run complete.
+- DISPATCHED 07:07 (Sonnet via zd --auto bounded-code, cwd Tensor64): (1) zd 20261020-070739-f4c9 pane wB:p9 = L256 IF-transfer GRADE
+  (task 2026-10-20_task_l256_if_transfer_grade_v1.md, rule pre-registered in launcher 54d9552 docstring; outputs tmp/t64-lead/l256grade/; must reproduce the
+  DPO s50 L97n ledger numbers first, then verdict) ; (2) zd 20261020-070745-994a pane wB:pA = torch >= 2.5 + torch.compile test (task
+  2026-10-20_task_torch_upgrade_compile_test_v1.md; separate venv; GPU phase waits for an idle 4090 and the queue). Both reply by herdr prompt.
+  Task files are untracked until I commit them (explicit paths).
+- LUNA (zd 821d, wB:p5, goal 8h): at 07:00 wrote a 200-doc cProfile of compile_matched_corpora (T:\z-scratch\t64q1\tok_cmp_20261019\profile_20261020_1\compile_hotspot_200docs.{txt,json}):
+  28.4 docs/s, encode 5.3 s of 7.0 s, _decode_doc 2.06 s (memmap per-token __getitem__ 242k calls), _load_raw_text 2.1 s; NOTE 200 docs = ~35 ms/doc, the live process
+  does ~2000 ms/doc, so the live slowdown is NOT in these first-200 docs (look for something that grows with docs processed or with doc position). Luna edited
+  _decode_doc (+18 -6) and is waiting on a pane (w1:pV). Live compile 56564: 13.79 MB train_general.bin (08k) at 07:05, ~+1.3 MB/h => still no restart. DO NOT poll.
+  The old `zd wait` timed out 04:55; no background wait is running now.
+- 07:1x L256 IF GRADE RECEIVED + SPOT-CHECKED (zd f4c9; tmp/t64-lead/l256grade/): KEEP DPO s50 on L97n (new pipeline EOS .971 < .98; IFP PS +.008 [-.012,+.029];
+  MC600 +.023 [-.008,+.053]); ledger entry written (07:1x block). Raw EOS recomputed from generations.jsonl by the worker's own script, baseline reproduced.
+- 07:1x COMPILE ROOT CAUSE FOUND BY ME (py-spy installed in T:\z-scratch\t64q1\pyspy_20261020\bin\py-spy.exe, no venv touched): per-token
+  `tok.get_vocab_size(with_added_tokens=True)` inside `any(... for i in ids)` (642 us/call => ~2.3 s/doc over 3 arms). Running PID 56564 = OLD code (no selection plan
+  file existed; it had finished selection: general 507.0M / simplewiki 39.0M / facts 104.0M fresh-8K tokens, 6,079 general docs compiled). Luna got the message 07:12; it
+  already has profile_compile_optimized.py: 200 docs at 120 docs/s (profile_20261020_2, identical token counts to profile 1: 238494/223830/215649) and a
+  build_tokenizer_cmp_v1_preperf_20261020.py backup. WAIT for Luna's "measured docs/s + ETA" line; check the REAL loop (not the harness) and that line 1349 is hoisted.
+- CONSEQUENCE: with the compile the only blocker, both 4090s will idle again after the W5D rows (~1 h) and the 3090 already idles: if Luna's fix is not
+  in by ~08:00, take the compile profile over (cProfile at doc index ~10k, not the first 200) and consider running the 12k/16k/08k encodes as separate processes (3 x 2-3 thr).
 
 ## LIVE 2026-10-20 00:58 PDT (restart #15 after the 00:55 self-clear; machine clock; /goal re-set 00:57)
 - GOAL REVIEW (O-053) 00:57: KEEP unchanged (tokenizer verdict -> ledger entry with hash + per-arm table). Reason: still the owner's open
