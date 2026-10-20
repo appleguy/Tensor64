@@ -1,0 +1,12 @@
+--- a/experiments/t64_quality/t64cs_hybrid.py	2026-10-20 01:04:46
++++ b/experiments/t64_quality/t64cs_hybrid.py	2026-10-20 01:04:46
+@@ -396,7 +396,8 @@
+             logits = F.linear(h.float(), self.routers[router].weight.float())
+         probs = logits.softmax(-1)
+         w, idx = probs.topk(self.cfg.top_k, dim=-1)
+-        w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
++        if self.cfg.top_k > 1:  # top-1: keep the raw gate prob; renormalising to 1.0 cuts the router off from the task loss
++            w = w / w.sum(-1, keepdim=True).clamp_min(1e-9)
+         e = self.cfg.num_experts
+         frac = F.one_hot(idx, e).sum(1).float().mean(0) / self.cfg.top_k
+         balance = e * (frac * probs.mean(0)).sum()
