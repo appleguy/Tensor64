@@ -75,6 +75,41 @@ def owner_active():
                 break
     return unsafe
 
+def release_console_after_batch(parent:Path, had_hardware_attempt:bool):
+    """Explicit final locked AUX reboot and identify, including failed batches.
+
+    This runs only while the *original* owner-release admission still applies.
+    We do not reset a new owner's ROM: active jobs prevent the operation, and
+    the final reset utility reacquires the shared lock with a 1-second
+    deadline. Acknowledged SC64 firmware identity is NOT HDMI verification.
+    """
+    result={"status":"not_attempted","evidence":"SC64-AUX-REBOOT-AND-IDENTIFY-NOT-HDMI",
+            "time_utc":dt.datetime.now(dt.timezone.utc).isoformat()}
+    if not had_hardware_attempt:
+        result["status"]="no_hardware_attempt"
+        return result
+    try:
+        blockers=owner_active()
+        if blockers:
+            result.update(status="skipped_other_owner_active",blockers=blockers)
+            return result
+        command=[sys.executable,str(HERE.parent.parent/"scripts"/"sc64_console_reset.py"),
+                 "--wait-timeout","1","--timeout","5","--retries","3"]
+        proc=subprocess.run(command,cwd=HERE.parent.parent,capture_output=True,
+                            text=True,timeout=35)
+        log=proc.stdout+"\n"+proc.stderr
+        (parent/"console_cleanup.log").write_text(log)
+        result["exit_code"]=proc.returncode
+        result["log_name"]="console_cleanup.log"
+        confirmed=(proc.returncode==0 and
+                   "SUCCESS: Console reset and verified responsive" in log and
+                   "Console responsive! Identify: SC64 identify:" in log)
+        result["status"]="sc64_reset_identified" if confirmed else "failed_or_unverified"
+    except Exception as exc:
+        result.update(status="failed_or_unverified",
+                      error=f"{type(exc).__name__}: {exc}")
+    return result
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--matrix",type=Path,default=HERE/"build-matrix"/"manifest.json")
@@ -114,6 +149,8 @@ def main():
     from verify_profile import analyze
     summaries=[]
     failure_reason=None
+    attempted_hardware=False
+    cleanup={"status":"not_started"}
     try:
         for row in rows:
             # Do not race another owner's intervening preemption/acquisition.
@@ -124,6 +161,7 @@ def main():
             args=[sys.executable,str(HERE/"run_physical.py"),
                   "--rom",str(HERE/row["rom"]),"--expected-sha256",row["sha256"],
                   "--output",str(capture),"--seconds",str(a.seconds),"--run"]
+            attempted_hardware=True
             with (parent/f"{row['name']}.launcher.log").open("w") as log:
                 result=subprocess.run(args,text=True,cwd=HERE,stdout=log,stderr=subprocess.STDOUT)
             if result.returncode:raise RuntimeError(f"physical session {row['name']} failed; preserved its evidence")
@@ -154,11 +192,17 @@ def main():
         failure_reason=f"{type(exc).__name__}: {exc}"
         raise
     finally:
+        cleanup=release_console_after_batch(parent,attempted_hardware)
+        if attempted_hardware and cleanup["status"]!="sc64_reset_identified" and failure_reason is None:
+            failure_reason="Final SC64 cleanup was not verified"
         (parent/"summary.json").write_text(json.dumps({
             "batch_id":batch_id, "completed":summaries,
             "requested_names":names,"finished_utc":dt.datetime.now(dt.timezone.utc).isoformat(),
-            "complete":len(summaries)==len(rows),
-            "failure_reason":failure_reason},indent=2)+"\n")
+            "complete":len(summaries)==len(rows) and failure_reason is None,
+            "failure_reason":failure_reason,
+            "console_cleanup":cleanup},indent=2)+"\n")
+    if attempted_hardware and cleanup["status"]!="sc64_reset_identified":
+        raise RuntimeError(f"Final console release unverified: {cleanup}. Preserve evidence and notify owner.")
     return 0
 
 if __name__=="__main__":raise SystemExit(main())

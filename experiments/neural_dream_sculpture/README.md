@@ -355,3 +355,24 @@ failed against the installed SDK due to missing libdragon fastmath types
 and did not affect system headers or production tools. No authentic HDMI
 capture adapter was identified; host-only PNG previews and USB pacing
 must not be presented as video capture.
+
+
+### Mandatory console handback after physical runs
+
+An original N64 game/visualizer may remain visible even after data capture
+and the guest debug listener have exited. An empty SC64 supervisor lock alone
+does **not** guarantee that the console has stopped rendering. The batch
+runner now always attempts an **additional verified final cleanup** after
+any started hardware session, including batches that fail midway. It uses
+the approved `scripts/sc64_console_reset.py` with a bounded one-second
+SC64 lock acquisition, then verifies cartridge identity. A separately
+active physical owner prevents that cleanup instead of being reset. The
+private `console_cleanup.log` and `summary.json.console_cleanup` record
+the exact outcome. The batch fails closed if final cleanup cannot be
+verified; report that status to the user and current console owner.
+
+This verifies AUX reset and SC64 responsiveness, not the actual HDMI/VI
+frame contents. To finish a user-visible handoff, notify the owner and
+confirm there is no continuing guest/debug activity; if a visualizer
+remains on the display, use an owner-authorized console reset or
+power-cycle, not a silent new benchmark run.

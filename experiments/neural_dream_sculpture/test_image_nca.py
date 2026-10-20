@@ -257,6 +257,40 @@ class ImageNCATests(unittest.TestCase):
             self.assertTrue(any("999999" in x for x in matches))
             self.assertTrue(any("999997" in x for x in matches))
 
+    def test_post_batch_console_cleanup_is_fail_closed(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from run_matrix_physical import release_console_after_batch
+        with TemporaryDirectory() as tmp:
+            folder=Path(tmp)
+            no_run=release_console_after_batch(folder,False)
+            self.assertEqual(no_run["status"],"no_hardware_attempt")
+            with patch("run_matrix_physical.owner_active",return_value=["888: other owner"]):
+                with patch("run_matrix_physical.subprocess.run") as runner:
+                    owned=release_console_after_batch(folder,True)
+                    self.assertEqual(owned["status"],"skipped_other_owner_active")
+                    runner.assert_not_called()
+            with patch("run_matrix_physical.owner_active",return_value=[]):
+                good="SC64 identify: SCv2"
+                text=("Console responsive! Identify: "+good+"\n"
+                      "SUCCESS: Console reset and verified responsive.\n")
+                with patch("run_matrix_physical.subprocess.run",
+                           return_value=SimpleNamespace(returncode=0,stdout="",
+                                                        stderr=text)) as runner:
+                    result=release_console_after_batch(folder,True)
+                    self.assertEqual(result["status"],"sc64_reset_identified")
+                    command=runner.call_args.args[0]
+                    self.assertEqual(Path(command[1]).name,"sc64_console_reset.py")
+                    self.assertIn("--wait-timeout",command)
+                    self.assertIn("SUCCESS", (folder/"console_cleanup.log").read_text())
+                with patch("run_matrix_physical.subprocess.run",
+                           return_value=SimpleNamespace(returncode=0,stdout="",
+                                                        stderr="No identify signal")):
+                    rejected=release_console_after_batch(folder,True)
+                    self.assertEqual(rejected["status"],"failed_or_unverified")
+
     def test_incomplete_matrix_reports_blocked_and_unattempted(self):
         import tempfile
         from pathlib import Path
