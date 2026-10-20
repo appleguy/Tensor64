@@ -206,3 +206,13 @@ An optional `train_image_nca.py --stabilize` runs 20/32/48-step training.
 Its caustic experimental result improves 40/80-step fidelity but is worse
 at 160 steps. It remains an **unpromoted, locally ignored checkpoint**,
 rather than silently replacing the accepted 20-step model.
+
+
+Curated palette variants additionally use `DREAM_PALETTE_STYLE=1`
+(ultraviolet), `=2` (bioluminescent) and `=3` (molten). To inspect
+all four palettes against all three NCA families in a deterministic,
+non-physical **host** contact sheet run:
+
+```sh
+OPENBLAS_NUM_THREADS=1 ../../.venv/bin/python preview_palette_families.py
+```

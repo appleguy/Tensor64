@@ -62,3 +62,18 @@ Geometry adds an NCA-modulated threefold flower deformation to the toroidal surf
 5. Compare coral64 against plain CI8 using normalized image target metrics *and* physical frame rate; do not promote higher resolution simply because it looks smoother in host preview.
 
 No external paid services, GPUs, other inference engines, tape, or non-Tensor64 repositories were used. The concurrent model-training, Neural Composer, co-design and W7 lanes remain untouched.
+
+
+## Curated TLUT color programs (host-build increment)
+
+Beyond the baseline rainbow cycle, 4-node looping RGBA16 palette programs
+are available: `DREAM_PALETTE_STYLE=1` ultraviolet/indigo/cyan/magenta,
+`=2` bioluminescent teal/coral/sunlight, and `=3` molten purple/red/amber.
+The neural indices, 32×32 cell state, TLUT upload size and 3D geometry
+remain identical; only RGB mapping changes. `build_matrix.py` adds
+`ultraviolet` and `bioluminescent` as separately compiled controls.
+`preview_palette_families.py` generates a 3×4 deterministic NumPy
+contact sheet from held-out Q8 neural states and the corresponding palette
+functions, clearly labeled **HOST-ONLY**, not a physical screenshot.
+The programs have been source-tested and built, but no physical palette
+preference or colorimetry result is asserted.
