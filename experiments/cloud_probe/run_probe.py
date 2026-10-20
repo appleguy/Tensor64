@@ -53,7 +53,8 @@ def verify_bins(data_dir: Path, smoke: bool) -> dict:
     tr = np.memmap(required[0], dtype=np.uint16, mode="r")
     va = np.memmap(required[1], dtype=np.uint16, mode="r")
     min_tokens = 64 * 16 if smoke else 100 * 64 * 256 * 8
-    if len(tr) < min_tokens + 3 or len(va) < 1024:
+    # exact-size registered bins (100*64*256*8 tokens) must pass: the original +3 margin rejected them on the first cloud launch
+    if len(tr) < min_tokens or len(va) < 1024:
         raise ValueError("token bins are too short for the selected mode")
     max_token = max(int(tr.max()), int(va.max()))
     if max_token >= 8192:
