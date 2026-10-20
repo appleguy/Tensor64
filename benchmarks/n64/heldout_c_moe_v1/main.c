@@ -13,6 +13,13 @@
 #include "heldout_expected.h"
 #include "../kernels/t64_kernels.h"
 
+#ifndef T64_MOE_REPS
+#define T64_MOE_REPS 3
+#endif
+#ifndef T64_MOE_PROMPTS
+#define T64_MOE_PROMPTS 5
+#endif
+
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
 enum { DOT_BYTES=65536, GUARD_BYTES=64, BANK_BYTES=T64_MOE_EXPERT_BYTES,
@@ -45,6 +52,11 @@ typedef struct {
 static heldout_metrics metrics[4][3];
 
 static uint32_t ticks(void){return TICKS_READ();}
+/* USB-only progress (debugf); never the SRAM telemetry, and never inside the timed decode window. */
+static void moe_progress(unsigned c,unsigned rep,unsigned prompt,const char *phase,unsigned step){
+    if(step)debugf("MOEP,case=%u,rep=%u,prompt=%u,phase=%s,step=%u,ticks=%u\n",c,rep,prompt,phase,step,(unsigned)TICKS_READ());
+    else debugf("MOEP,case=%u,rep=%u,prompt=%u,phase=%s,ticks=%u\n",c,rep,prompt,phase,(unsigned)TICKS_READ());
+}
 static uint32_t tick_cb(void *p){(void)p;return ticks();}
 static uint32_t phys24(const void *p){return PhysicalAddr(p)&0xffffffu;}
 static void sample_heap(void){heap_stats_t s;sys_get_heap_stats(&s);unsigned a=(unsigned)get_memory_size()-(unsigned)s.total+(unsigned)s.used;if((unsigned)s.used>heap_peak)heap_peak=(unsigned)s.used;if((unsigned)s.used>case_heap_peak)case_heap_peak=(unsigned)s.used;if(a>rdram_peak)rdram_peak=a;if(a>case_rdram_peak)case_rdram_peak=a;heap_total=(unsigned)s.total;}
@@ -95,6 +107,7 @@ static int run_case(unsigned c,unsigned rep,unsigned prompt,unsigned prompt_coun
         if(moe_case)t64_moe_set_prefetch_next(&moe,(i+2==prompt_tokens));
         if(e_step(model,state,&backend,ids[i],false)<0)return -3;
         if(moe_case)t64_moe_set_prefetch_next(&moe,false);
+        if((i+1)%32==0)moe_progress(c,rep,prompt,"prefill",i+1);
         sc64aux_poll();
     }
     state->clock=ticks;memset(state->ticks,0,sizeof state->ticks);unsigned token=ids[prompt_tokens-1];
@@ -141,7 +154,7 @@ int main(void){
     t64_hwtelemetry_logf("T64BENCH,START,rdram_bytes=%u,ticks_per_sec=%u\n",(unsigned)get_memory_size(),(unsigned)TICKS_PER_SECOND);
     if(get_memory_size()!=8388608||dfs_init(DFS_DEFAULT_LOCATION)!=DFS_ESUCCESS)goto failed;
     void *prompt_blob=NULL;size_t prompt_bytes=0;if(!load_asset("prompts.bin",&prompt_blob,&prompt_bytes)||prompt_bytes<16||memcmp(prompt_blob,"T64PRM01",8))goto failed;
-    unsigned prompt_count=read_be32((uint8_t*)prompt_blob+8),gen=read_be32((uint8_t*)prompt_blob+12);if(!prompt_count||gen!=3)goto failed;
+    unsigned prompt_count=read_be32((uint8_t*)prompt_blob+8),gen=read_be32((uint8_t*)prompt_blob+12);if(!prompt_count||gen!=3||prompt_count<T64_MOE_PROMPTS)goto failed;
     state=memalign(64,sizeof(*state));guard_mem=memalign(64,DOT_BYTES+2*GUARD_BYTES);sd_buffer=memalign(16,512);
     if(!state||!guard_mem||!sd_buffer)goto failed;
     memset(guard_mem,0xa5,DOT_BYTES+2*GUARD_BYTES);data_cache_hit_writeback_invalidate(guard_mem,DOT_BYTES+2*GUARD_BYTES);raw=(uint16_t*)(guard_mem+GUARD_BYTES);
@@ -151,7 +164,7 @@ int main(void){
     dma_wait();PI_LAT=5;PI_PWD=5;PI_PGS=15;PI_RLS=1;if(PI_LAT!=5||PI_PWD!=5||PI_PGS!=15||PI_RLS!=1)goto failed;
     t64_hwtelemetry_logf("T64BENCH,PI_DOM1,lat=%u,pwd=%u,pgs=%u,rls=%u,status=%u\n",(unsigned)PI_LAT,(unsigned)PI_PWD,(unsigned)PI_PGS,(unsigned)PI_RLS,(unsigned)PI_STATUS);
     bool needs_sd=false,sd_geometry_ok=false;
-    for(unsigned rep=0;rep<3;rep++)for(unsigned p=0;p<prompt_count;p++){
+    for(unsigned rep=0;rep<T64_MOE_REPS;rep++)for(unsigned p=0;p<T64_MOE_PROMPTS;p++){
         uint8_t *cur=(uint8_t*)prompt_blob+16;for(unsigned x=0;x<p;x++){unsigned len=read_be32(cur);cur+=4+((len*2+3)&~3u);}unsigned len=read_be32(cur);if(len!=126)goto failed;uint16_t *ids=memalign(16,len*2);if(!ids)goto failed;for(unsigned i=0;i<len;i++)ids[i]=(uint16_t)(((unsigned)cur[4+2*i]<<8)|cur[5+2*i]);
         for(unsigned c=0;c<4;c++){
             moe_case=c!=0;backend.extension_ctx=NULL;
@@ -161,11 +174,13 @@ int main(void){
             /* The callback context remains independent from the attention backend context. */
             if(moe_case){backend.extension_ctx=&moe;backend.ffn_override=t64_moe_ffn_override;backend.after_layer=t64_moe_after_layer;}
             if(c==3&&!sd_geometry_ok){if(!sd_geometry_check())goto failed;sd_geometry_ok=true;}
+            moe_progress(c,rep,p,"start",0);
             if(run_case(c,rep,p,prompt_count,ids,len,gen)!=0)goto failed;
+            moe_progress(c,rep,p,"end",0);
         }
         free(ids);sc64aux_poll();if(sc64aux_halted())goto failed;
     }
-    for(unsigned rep=0;rep<3;rep++)for(unsigned c=0;c<4;c++)emit_summary(c,rep);
+    for(unsigned rep=0;rep<T64_MOE_REPS;rep++)for(unsigned c=0;c<4;c++)emit_summary(c,rep);
     dma_wait();
     sample_heap();t64_hwtelemetry_logf("T64BENCH,HELDOUT_HEAP,rdram_accounted_highwater_bytes=%u,heap_peak_used_bytes=%u,heap_total_bytes=%u\n",rdram_peak,heap_peak,heap_total);
     t64_hwtelemetry_logf("T64BENCH,HELDOUT_MOE_DONE,guard=%u,sd_case=%u\n",(unsigned)guards_ok(),(unsigned)needs_sd);

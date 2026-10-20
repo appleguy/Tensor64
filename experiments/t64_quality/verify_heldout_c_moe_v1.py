@@ -140,19 +140,27 @@ def validate_build(build: Path) -> dict[str, Any]:
                 or int(ran["end"]) > len(rom) or ran.get("sha256") != ent.get("sha256")
                 or _sha(build / name) != ent.get("sha256")):
             raise ValueError(f"cart asset range/hash mismatch: {name}")
-    if expected.get("results") is None or len(expected["results"]) != 4 * int(meta["prompt_count"] if "prompt_count" in meta else 5) * 3:
-        # Prompts are encoded in the oracle rows; infer count rather than trust a separate header.
-        rows = expected.get("results", [])
-        prompt_count = max((int(r["prompt"]) for r in rows), default=-1) + 1
-        if len(rows) != 4 * prompt_count * 3:
-            raise ValueError("host oracle row count mismatch")
+    _reps, prompt_count = _counts(meta)
+    rows = expected.get("results")
+    if rows is None or len(rows) != 4 * prompt_count * 3 or any(int(r["prompt"]) >= prompt_count for r in rows):
+        raise ValueError("host oracle row count mismatch")
     rdram = meta.get("rdram_layout", {})
     if int(rdram.get("limit_bytes", 0)) != RDRAM_LIMIT or rdram.get("expert_slots") != "3 x 417,792 B, one per layer":
         raise ValueError("RDRAM slot geometry mismatch")
     return {"schema": "heldout-c-moe-build-validation-v1", "status": "valid_build_only",
             "rom_sha256": meta["rom_sha256"], "rom_bytes": len(rom), "rom_build_id": meta["rom_build_id"],
             "cart_limit_bytes": CART_LIMIT, "expert_bank_count": 96,
-            "expert_bank_bytes": 417_792, "oracle_rows": len(expected["results"])}
+            "expert_bank_bytes": 417_792, "oracle_rows": len(expected["results"]),
+            "repetitions_per_case": _reps, "prompt_count": prompt_count}
+
+
+def _counts(meta: dict[str, Any]) -> tuple[int, int]:
+    reps, prompts = meta.get("repetitions_per_case"), meta.get("prompt_count")
+    if not isinstance(reps, int) or isinstance(reps, bool) or not 1 <= reps <= 3:
+        raise ValueError("manifest repetitions_per_case missing or out of range")
+    if not isinstance(prompts, int) or isinstance(prompts, bool) or not 1 <= prompts <= 5:
+        raise ValueError("manifest prompt_count missing or out of range")
+    return reps, prompts
 
 
 def build_id_of(meta: dict[str, Any]) -> str:
@@ -212,12 +220,13 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
     if not 45_000_000 <= hz <= 50_000_000 or envelope["ticks_per_second"] != hz:
         raise ValueError("invalid or inconsistent Count clock")
 
-    prompt_count = max((int(row["prompt"]) for row in expected["results"]), default=-1) + 1
+    reps, prompt_count = _counts(meta)
     oracle_lines = [line for line in lines if line.startswith("T64BENCH,HM_ORACLE,")]
     summary_rows = [attributes(line, "T64BENCH,HELDOUT_MOE_SUMMARY,") for line in lines if line.startswith("T64BENCH,HELDOUT_MOE_SUMMARY,")]
-    required_rows = 3 * prompt_count * len(CASES) * 3
-    if len(oracle_lines) != required_rows or len(summary_rows) != len(CASES) * 3:
-        raise ValueError(f"expected {required_rows} compact output oracle rows and 12 per-case summaries")
+    required_rows = reps * prompt_count * len(CASES) * 3
+    if len(oracle_lines) != required_rows or len(summary_rows) != len(CASES) * reps:
+        raise ValueError(f"expected {required_rows} compact output oracle rows and {len(CASES) * reps} per-case summaries "
+                         f"({reps} repetitions x {prompt_count} prompts, interleaved)")
     expected_map = {}
     for row in expected["results"]:
         key = (row["case"], int(row["prompt"]), int(row["gen"]))
@@ -225,15 +234,15 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
             raise ValueError("duplicate host-oracle key")
         expected_map[key] = row
     prompt_ids = _prompt_sequences(build)
-    if len(prompt_ids) != prompt_count:
-        raise ValueError("prompt asset and host oracle prompt counts differ")
+    if len(prompt_ids) < prompt_count:
+        raise ValueError("prompt asset has fewer prompts than the manifest prompt_count")
     expected_rows = []
-    for rep in range(3):
+    for rep in range(reps):
         for prompt in range(prompt_count):
             for case in CASES:
                 for gen in range(3):
                     expected_rows.append((rep, prompt, case, gen))
-    oracle_by_case_rep: dict[tuple[str, int], list[list[int]]] = {(case, rep): [] for case in CASES for rep in range(3)}
+    oracle_by_case_rep: dict[tuple[str, int], list[list[int]]] = {(case, rep): [] for case in CASES for rep in range(reps)}
     for index, (line, key) in enumerate(zip(oracle_lines, expected_rows)):
         rep, prompt, case, gen = key
         cid = CASE_ID[case]
@@ -265,11 +274,11 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
     for row in summary_rows:
         case, rep = row.get("case", ""), int(row.get("rep", "-1"))
         key = (case, rep)
-        if case not in CASE_ID or rep not in range(3) or key in summary_map:
+        if case not in CASE_ID or rep not in range(reps) or key in summary_map:
             raise ValueError("unknown or duplicate case/repetition summary")
         summary_map[key] = row
     for case in CASES:
-        for rep in range(3):
+        for rep in range(reps):
             row = summary_map.get((case, rep))
             if not row:
                 raise ValueError(f"missing {case} repetition {rep} summary")
@@ -333,6 +342,7 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
     if final_high < max(int(x["rdram_highwater_bytes"]) for rows in report_cases.values() for x in rows):
         raise ValueError("aggregate RDRAM high-water is below a case/repetition high-water")
     return {"schema": "heldout-c-moe-physical-capture-v1", "status": "accepted_bit_exact",
+        "repetitions_per_case": reps, "prompt_count": prompt_count,
         "evidence_class": "physical-console capture; build validation and host tests alone are not physical performance evidence",
         "rom_sha256": meta["rom_sha256"], "rom_build_id": meta["rom_build_id"], "context_length": 128,
         "prompt_tokens": 126, "generated_tokens": 3, "ticks_per_second": hz,

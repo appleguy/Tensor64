@@ -150,12 +150,13 @@ def prompt_blob(path:Path,prompt_tokens:int=126,gen_tokens:int=3):
         if len(body)&3:out.extend(b'\0'*(4-len(body)%4))
     return bytes(out),converted
 
-def make_expected_header(rows,prompt_count):
+def make_expected_header(rows,prompt_count,reps=3):
     names={'ctrl_resident':0,'x3_moe8':1,'x4_moe32':2,'x3_moe8_sd8':3}
     table=[[[None for _ in range(3)] for _ in range(prompt_count)] for _ in range(4)]
     observed={}
     for row in rows:
         c=names[row['case']];r=int(row['rep']);p=int(row['prompt']);j=int(row['gen'])
+        if p>=prompt_count:continue
         key=(c,p,j);value={'id':int(row['id']),'vector_crc':int(row['vector_crc'],16),'logit_crc':int(row['logit_crc'],16)}
         if key in observed and observed[key]!=value:raise ValueError('repetitions differ in offline host oracle')
         observed[key]=value;table[c][p][j]=value
@@ -163,10 +164,10 @@ def make_expected_header(rows,prompt_count):
         for p in range(prompt_count):
             for j in range(3):
                 if table[c][p][j] is None:raise ValueError('missing host output row')
-    lines=['#ifndef T64_HELDOUT_EXPECTED_H','#define T64_HELDOUT_EXPECTED_H','typedef struct { unsigned id, vector_crc, logit_crc; } heldout_expected_record;',f'#define HELDOUT_PROMPT_COUNT {prompt_count}',f'static const heldout_expected_record heldout_expected[4][3][{prompt_count}][3] = {{']
+    lines=['#ifndef T64_HELDOUT_EXPECTED_H','#define T64_HELDOUT_EXPECTED_H','typedef struct { unsigned id, vector_crc, logit_crc; } heldout_expected_record;',f'#define HELDOUT_PROMPT_COUNT {prompt_count}',f'#define T64_MOE_REPS {reps}',f'#define T64_MOE_PROMPTS {prompt_count}',f'static const heldout_expected_record heldout_expected[4][{reps}][{prompt_count}][3] = {{']
     for c in range(4):
         lines.append(' {')
-        for r in range(3):
+        for r in range(reps):
             lines.append('  {')
             for p in range(prompt_count):
                 vals=[]
@@ -180,9 +181,14 @@ def make_expected_header(rows,prompt_count):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--output',type=Path,required=True)
-    ap.add_argument('--source-ref',default='8e73370');ap.add_argument('--prompts',type=Path,default=PRIVATE/'e2e_L30_v1/prompts_v1.json')
+    ap.add_argument('--source-ref',default='8e73370');ap.add_argument('--prompts-file',dest='prompts_file',type=Path,default=PRIVATE/'e2e_L30_v1/prompts_v1.json')
     ap.add_argument('--n64-inst',type=Path,default=Path('/Users/tech/.local/share/n64-toolchain'))
-    a=ap.parse_args();subprocess.run(['bash',str(ROOT/'scripts/check_upstream_main_only.sh')],cwd=ROOT,check=True)
+    ap.add_argument('--reps',type=int,default=3,help='interleaved repetitions per session (T64_MOE_REPS), 1..3')
+    ap.add_argument('--prompts',dest='prompt_count',type=int,default=5,help='prompts per session (T64_MOE_PROMPTS), 1..5')
+    a=ap.parse_args()
+    if not 1<=a.reps<=3:raise ValueError('--reps must be in 1..3')
+    if not 1<=a.prompt_count<=5:raise ValueError('--prompts must be in 1..5')
+    subprocess.run(['bash',str(ROOT/'scripts/check_upstream_main_only.sh')],cwd=ROOT,check=True)
     if ' ' in str(a.output):raise ValueError('build output path must be under a visible NVM path without spaces for the libdragon make rules')
     ref=subprocess.check_output(['git','rev-parse',a.source_ref+'^{commit}'],cwd=ROOT,text=True).strip()
     out=a.output;out.mkdir(parents=True,exist_ok=False);assets={}
@@ -190,7 +196,7 @@ def main():
         sub=out/f'gen_f{width}';subenv=dict(os.environ,T64_E2E_F=str(width),T64_E2E_LOOPS='4')
         subprocess.run([sys.executable,str(ROOT/'experiments/t64_quality/e2e_decoder_v1/make_synthetic_blob_v1.py'),'--seed',str(seed),'--output',str(sub)],env=subenv,cwd=ROOT,check=True)
         assets[f'weights{width}.bin']=(sub/'weights.bin').read_bytes()
-    prompt_bytes,prompts=prompt_blob(a.prompts);assets['prompts.bin']=prompt_bytes;assets['router.bin']=router_blob(0xc0ffee)
+    prompt_bytes,prompts=prompt_blob(a.prompts_file);assets['prompts.bin']=prompt_bytes;assets['router.bin']=router_blob(0xc0ffee)
     bank_hashes={}
     for l in range(3):
         for e in range(EXPERT_COUNT):
@@ -230,9 +236,11 @@ def main():
     hostp=subprocess.run([str(host),str(out/'weights1024.bin'),str(out/'weights512.bin'),str(out/'prompts.bin'),str(out/'router.bin'),str(bank_dir)],capture_output=True,text=True,check=True)
     (out/'host_reference.log').write_text(hostp.stdout)
     rows=[dict(x.split('=',1) for x in line.split(',')) for line in hostp.stdout.splitlines() if line]
+    if len(prompts)<a.prompt_count:raise ValueError('prompt file has fewer prompts than --prompts')
+    rows=[r for r in rows if int(r['prompt'])<a.prompt_count]
     expected={'schema':'tensor64-heldout-c-moe-host-oracle-v1','prompt_tokens':126,'generated_tokens':3,'context_length':128,'results':rows,'source_ref':ref}
     (out/'expected.json').write_text(json.dumps(expected,indent=2,sort_keys=True)+'\n')
-    files['benchmarks/n64/e2e_decoder_v1/heldout_expected.h']=make_expected_header(rows,len(prompts))
+    files['benchmarks/n64/e2e_decoder_v1/heldout_expected.h']=make_expected_header(rows,a.prompt_count,a.reps)
     (out/'source'/CORE/'heldout_expected.h').write_bytes(files['benchmarks/n64/e2e_decoder_v1/heldout_expected.h'])
     # Compile selected task-local sources into the ROM fingerprint and build inventory.
     source_hashes={p:sha(v) for p,v in files.items()};source_hashes['expected.json']=sha((out/'expected.json').read_bytes())
@@ -253,7 +261,7 @@ def main():
     shutil.copyfile(Path(__file__),out/'builder.py')
     layout=cart_layout(bytes(rom),(work/'obj/e2e_decoder_v1.dfs').read_bytes(),
         (work/'obj/e2e_decoder_v1.elf.stripped').read_bytes(),(work/'obj/e2e_decoder_v1.elf.sym').read_bytes(),list(assets))
-    manifest={'schema':'tensor64-heldout-c-moe-build-v1','rom_build_id':build_id,'rom_sha256':sha(rom),'elf_sha256':sha((out/'heldout_c_moe_v1.elf').read_bytes()),'rom_bytes':len(rom),'expected_sha256':sha((out/'expected.json').read_bytes()),'capacity_plan_sha256':sha(plan_path.read_bytes()),'source_sha256':source_hashes,'source_fingerprint':fingerprint,'source_ref':ref,'prompt_tokens':126,'generated_tokens':3,'context_length':128,'case_order':['ctrl_resident','x3_moe8','x4_moe32','x3_moe8_sd8'],'expert_bank_bytes':EXPERT_BYTES,'expert_bank_count':96,'router_seed':0xc0ffee,'weight_seeds':{'1024':0xc003,'512':0xc512},'expert_seeds':'0xc100 + layer*100 + expert','pi':{'lat':5,'pwd':5,'pgs':15,'rls':1},'physical_upload_performed':False,'physical_measurement_taken':False,'video_heartbeat_hz':0,'assets':{n:{'bytes':len(v),'sha256':sha(v),'crc32':f'{zlib.crc32(v)&0xffffffff:08x}'} for n,v in assets.items()},'gcc':gcc,'n64_inst':inst,'build_dir':str(out),'hil_command':f"python3 scripts/run_heldout_c_moe_v1_physical.py --build '{out}' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/hil_capture'",'cart_sdram_layout':layout,'rdram_layout':{'expert_slots':'3 x 417,792 B, one per layer','expert_full_bank_set':'never resident; source is SC64 ROM SDRAM','limit_bytes':7597480}}
+    manifest={'schema':'tensor64-heldout-c-moe-build-v1','rom_build_id':build_id,'rom_sha256':sha(rom),'elf_sha256':sha((out/'heldout_c_moe_v1.elf').read_bytes()),'rom_bytes':len(rom),'expected_sha256':sha((out/'expected.json').read_bytes()),'capacity_plan_sha256':sha(plan_path.read_bytes()),'source_sha256':source_hashes,'source_fingerprint':fingerprint,'source_ref':ref,'prompt_tokens':126,'generated_tokens':3,'repetitions_per_case':a.reps,'prompt_count':a.prompt_count,'usb_progress':'MOEP debugf lines (v2.1)','context_length':128,'case_order':['ctrl_resident','x3_moe8','x4_moe32','x3_moe8_sd8'],'expert_bank_bytes':EXPERT_BYTES,'expert_bank_count':96,'router_seed':0xc0ffee,'weight_seeds':{'1024':0xc003,'512':0xc512},'expert_seeds':'0xc100 + layer*100 + expert','pi':{'lat':5,'pwd':5,'pgs':15,'rls':1},'physical_upload_performed':False,'physical_measurement_taken':False,'video_heartbeat_hz':0,'assets':{n:{'bytes':len(v),'sha256':sha(v),'crc32':f'{zlib.crc32(v)&0xffffffff:08x}'} for n,v in assets.items()},'gcc':gcc,'n64_inst':inst,'build_dir':str(out),'hil_command':f"python3 scripts/run_heldout_c_moe_v1_physical.py --build '{out}' --output '/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/hil_capture'",'cart_sdram_layout':layout,'rdram_layout':{'expert_slots':'3 x 417,792 B, one per layer','expert_full_bank_set':'never resident; source is SC64 ROM SDRAM','limit_bytes':7597480}}
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
     print(json.dumps({'build_dir':str(out),'rom_sha256':manifest['rom_sha256'],'rom_bytes':len(rom),'expert_bank_count':96,'oracle_rows':len(rows)},indent=2))
 

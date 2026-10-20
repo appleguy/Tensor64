@@ -51,7 +51,8 @@ def main() -> None:
     receipt: dict = {"schema": "heldout-c-moe-run-v1", "started_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "rom_sha256": meta["rom_sha256"], "physical_upload_performed": False,
         "physical_measurement_taken": False, "status": "starting", "staged_mode": False,
-        "session_limit_seconds": args.session_limit, "capture": "pending"}
+        "session_limit_seconds": args.session_limit, "capture": "pending",
+        "repetitions_per_case": meta.get("repetitions_per_case"), "prompt_count": meta.get("prompt_count")}
     (out / "run_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
     proc = None
     start = time.monotonic()
@@ -85,11 +86,22 @@ def main() -> None:
                 raise TimeoutError("no capture budget remains inside session limit")
             fatal: list[str] = []
 
+            partial = [""]
+
             def emit(chunk, **kwargs):
                 print(chunk, **kwargs)
-                if not fatal and ("ERROR," in chunk or "STATUS,heldout_c_moe,failed" in chunk):
-                    fatal.append("guest error/failure telemetry before completion")
-                    raise RuntimeError(fatal[0])
+                partial[0] += chunk
+                *lines, partial[0] = partial[0].split("\n")
+                for line in lines:
+                    line = line.strip()
+                    if fatal:
+                        continue
+                    if line.startswith("ERROR,") or "STATUS,heldout_c_moe,failed" in line:
+                        fatal.append(f"guest error/failure telemetry before completion: {line}")
+                        raise RuntimeError(fatal[0])
+                    if "CRASH" in line:
+                        fatal.append(line)
+                        raise GuestCrash(line)
 
             try:
                 with (out / "guest_usb.log").open("w") as log:
