@@ -147,6 +147,11 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## LIVE 2026-10-20 14:3x PDT (restart #24 after the 14:32 self-clear; machine clock 14:34 at restart)
+- O-052 CHECK: the three owner inputs of the last hour (14:29 cloud-probe selector, 14:30 "most suitable service?", 14:31 VRAM/A100 question) are in OWNER ASKS above and answered; no new owner input. GOAL REVIEW (O-053) restart #24: KEEP unchanged (standing perf program; proof = ledger entry per lever + lever table in chat; no clock deadlines); `herdr-goal self` re-armed 14:3x (log tmp/t64-lead/r24/herdr-goal-restart24.log).
+- LIVE: 5750 (wB:pD) preparing Part 3 multi-job groups on GPU 0, 1h41 in; 8f5d (wB:pJ) first attempt FAILED before any step (its launcher wrote command.json into the trainer save dir -> FileExistsError; receipt says so, no GPU numbers); retry already authorized by me before the clear, lane-1 hold script released at 14:32:51 (queue empty, no tick, GPU 1 stays the worker's; it rewrites lane1_release_t64lead.txt when done); 10c9 (wB:pK) cloud package prep, CPU only. Untracked 8f5d receipt is the worker's, left alone. RunPod key dir /Volumes/NVM/AI Agent Runtime/state/runpod/ does not exist yet (ask the owner when the 10c9 receipt lands).
+- NEXT: unchanged (see the 14:4x NEXT list below); wait for the three receipts as peer prompts, no polling.
+
 ## LIVE 2026-10-20 12:5x PDT (restart #22 after the self-clear; machine clock ~12:45-13:05 at restart)
 - GOAL REVIEW (O-053) restart #22: tokenizer goal MET; REPLACED 13:0x by the owner's standing perf-program goal (see OWNER ASKS 13:0x; text in goals/t64-lead.txt; the old text is goals/t64-lead.done-20261020.txt). Original note: GOAL MET, NOT KEPT. Verified live: ledger d49023d is on main and origin/main (HEAD 2eb2f20 == origin/main), entry holds the per-arm table (T08/T12/T16 + T08b),
   bpb on fixed val and G1 (plus post-hoc in-window G1), MC600, bytes/token, noise floors, checkpoint and tokenizer SHAs, stream proof (training_order_sha256 d33aa771..), verdict INCONCLUSIVE; table re-shown in chat this session.
