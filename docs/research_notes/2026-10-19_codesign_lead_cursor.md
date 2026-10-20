@@ -99,6 +99,11 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
   reports. Outputs grades.jsonl, factcheck.jsonl, summary.md per topic -> then unblind, Luna-vs-Sonnet comparison (OWNER ASKS 20:1x),
   model_fit rows. Caveat: Claude seat = Sonnet high + low-effort resumes; Gemini reports ~2x longer (length is a tell).
 - W6 anonymizer ready: Tensor64-Private/working/w6_round/anonymize.py <seat>...
+- 08:0x: Argon done 07:48 (388 s; input 16,820 = ~13.7k agy overhead; out 32,545 incl. 25,305 thinking; 2,697 words) -> answer F.
+  R2 graders done: teacher R4>R2>R1>R3, engram R2>R1>R3, kd R2>R1>R3>R4 (summaries written by me: harness blocked theirs);
+  eval pending. W7 worker 9cf1 hit O-046, relaunch argv broken (reported to z-agent Lead) -> amendment d5cd549 (scored P3 = avg
+  1/32 CPU share; uniform 32-row = extra `p3_cpu_rows32`) + continuation task -> zd 20261020-080355-0387 (router: Codex Luna,
+  Claude weekly 17% > glide 16.2%; Sonnet-then-Luna on one task = comparison data). bg wait bj9vi2dmt (Opus/0387/GLM/08:50).
 
 ## HANDOFF (07:38 PDT 2026-10-20, self-clear #19) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, set 07:2x): EBUS A-P1 9th-bit answer. Re-set it at restart (review: keep).
