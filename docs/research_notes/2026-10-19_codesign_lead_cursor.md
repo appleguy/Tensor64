@@ -104,6 +104,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:1x 10-20 | "The Sol session continues complaining the VI benchmark keeps taking the SC64 lock. I want both of you to be able to run and share. Come up with a solution, and let's yield to the Sol thread for a while." | 33b945a (scripts/sc64_reserve.py + protocol doc s2.2 item 4); batch.log PAUSED_BY_OWNER 16:14 | DONE: batch paused 16:14 (r2 mode 1 finished + parked; 4 sessions left: r2 modes 2,3,0 + reset-park check). Root cause: Sol one-shot (--wait-lock 0) >60 s after release vs my batch re-acquiring at exactly 60 s. Fix = reservations (waiting acquirers yield; one-shot not deferred; <=60 min expiry). Owner told + Sol line given in chat; resume timing by selector |
 | 16:1x 10-20 (relayed by t64-lead) | RunPod: "OK, can you run the test now? Payment done" / "Ideally use a real test that will help us move the project forward" / "feel free to coordinate with co-design lead. Make sure useful training data is available, etc." | herdr reply to t64-lead 16:2x | ANSWERED to t64-lead: capacity ladder 650M (X0 x2, C2 MoE 32x512 static+compile, C1 Engram 12x, C4 FFN 1344, C3 ping-pong 2x2), ~$7-10 on 4090; rule = beat X0 by > 2x seed spread on public val bpb; public FineWeb-Edu 650M tokens, frozen 8K tokenizer, fixed public val; run the authorized 100-step probe first. t64-lead writes the owner selector; no spend before approval |
 | 16:2x 10-20 (selector) | VI resume -> "When Sol is idle (Recommended)" (desc: "A detached script runs them one at a time, only when nobody holds a reservation and the lock has been untouched for 20 min. Each session also steps aside for Sol's reservation, so Sol never loses a turn. Finishes the A/B today.") | scratchpad vi_ab_idle_v2.sh (pid 16292, nohup, started 16:27:16) | RUNNING: r2 modes 2,3,0 + reset-park check, each gated on no reservation + lock idle >= 20 min |
+| 16:29 10-20 | "Did you lose the VI run that was paused in the background? How is that handled during the self handoff process, is there a gap?" | this row + LOG 16:3x | ANSWERED in chat 16:3x: not lost (pid 16292 nohup survived the clear, idle-gated); gap = the old session's bg watcher dies with it, re-armed at restart (bk3pnplsu); results never lost (batch.log), only the wake-up waits for the restart |
 
 ## HANDOFF #33 (16:2x PDT 2026-10-20, self-clear at ~205k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: at the restart goal review choose PAUSE (`herdr-goal pause self`): the rest waits on the idle-gated batch (owner selector
@@ -1027,3 +1028,14 @@ Facts for picks (kept):
   batch launched 15:49 (pid 23847).
 - 15:49-16:14 VI v2 batch: 5 sessions all bit-exact + parked (interim in HANDOFF #33). 16:1x owner: yield to Sol + fix sharing -> batch
   paused 16:14; reservation mechanism 33b945a (tests 15/15). RunPod reply to t64-lead. Self-clear #33 at ~205k.
+- 16:29 RESTART #34 (self-clear). GOAL REVIEW: UPDATE (same outcome; park-after-session part done, so the text now covers only the 3 VI
+  sessions + reset-park + analysis; no clock metric). Not set/paused: herdr-goal status self = none and pause needs an active goal;
+  the work waits only on Sol going idle -> re-set with `herdr-goal self FILE` when BATCH_DONE lands. Owner asks last 60 min: 16:11 row
+  104 DONE, 16:26 row 106 RUNNING. Batch pid 16292 alive (lock last touched 16:24:10 by Sol -> earliest start ~16:44). Re-armed ONE
+  bg wait bk3pnplsu (BATCH_DONE|STOP|script exit). Sol discovery: latest 94071bc (SOL7-A 26-case correctness), nothing new.
+- 16:3x-16:4x NEXT 1 DONE: cloud ladder specs note 2026-10-20_cloud_capacity_ladder_specs_v1.md + experiments/cloud_probe/capacity_ladder_v1.json
+  (6 arms from W5/W5E rows, 4,959 steps = 650M tokens, lr 1e-3, warmup 248, val 8,192 windows x4 points; all 6 argv CPU-smoked rc 0;
+  final.pt 0.45-3.28 GB, ~5.85 GB total; count-init not implemented -> C1 uses existing init; recommend all 2.0B shards: sampler is
+  random-window, 650M prefix = ~37% repeats). Path sent to t64-lead. SOL7 STOP (34925a3): Sol's GEMV thread is done; its note
+  flags that the lock does not enforce the >=60 s gap across agents (a 3rd worker ran 28 s after a session) -> IDEA: enforce
+  min gap since last release inside sc64_session (lock mtime), not done.
