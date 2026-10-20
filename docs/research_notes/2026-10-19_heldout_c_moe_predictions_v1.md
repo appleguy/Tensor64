@@ -1,0 +1,39 @@
+# Held-out ROM C (X3/X4 MoE, 3-slot expert reuse) v2: frozen predictions - 2026-10-19 21:0x PDT, t64-codesign
+
+FROZEN BEFORE ANY CONSOLE RUN of ROM C v2. Simulator `codesign/tools/capacity_candidates_v1.py` (unchanged since the run);
+output `codesign/results/heldout-c-moe-pred-v1/{predictions.json,candidate_rows.md}` (private), same 4-case plan as the ROM.
+ROM v2 `174fd87186cd7565d0db0955080b6492ef6d410162f67f51f657a1549300cde6` (build
+`/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v2_rsp`, source ffa392c on SOL5 core 8e73370; all expert GEMVs on the
+RSP backend). Oracle `expected.json` results identical to v1 build_final4; 7/7 host tests pass. v1 (df715055, expert gate/up on CPU)
+was rejected unrun and is superseded.
+Protocol: 4 cases interleaved x 5 prompts x 3 reps in one session; 126 prompt tokens + 3 decoded tokens (context 128); PI DOM1
+LAT 5 / PWD 5 / PGS 15 / RLS 1. Scored quantity: per case, the median over reps of the mean `ms_per_token` of the 15 decoded tokens
+(includes the token-start wait for the last pending expert DMA and, in the SD case, the 8 SD reads + checksum).
+
+| Case | SIM ms/token median [80%] | My analytic prior (80%) |
+|---|---|---|
+| ctrl_resident | 439.48 [411.43, 468.44] | 431 [424, 441] (ROM A ctrl, same SOL5 profile and context: 430.32 MEASURED-PHYS) |
+| x3_moe8 | 521.46 [475.66, 567.26] | 451 [440, 468] |
+| x4_moe32 | 530.04 [483.85, 576.23] | 457 [445, 475] |
+| x3_moe8_sd8 | 528.57 [482.48, 574.67] | 461 [449, 479] |
+
+Pass rule (W2): |measured - SIM median| / measured <= 10% per case. I EXPECT THE SIM TO PASS ctrl AND FAIL THE THREE MoE ROWS
+(over-prediction by ~13-16%), for these stated reasons:
+1. SIM adds +82.0 ms over ctrl for X3. Of that, 51.05 ms is `cpu_row_element` (5.409e-6 ms/param x 9.44M expert params/token,
+   fitted to the SOL5 streamed-FFN probe), and ~22 ms is expert norm/quant/act/epilogue priced at stream-probe coefficients net of
+   the shared-FFN savings. In this ROM a prefetched expert sits in an RDRAM slot and the RSP reads it via SP DMA exactly like a
+   resident matrix; the RSP applies the scales, and the CPU epilogue/SwiGLU per pass are the same kind and size as the resident
+   1024-wide FFN they replace. I see no per-row/element CPU work that the stream probe had and this path keeps.
+2. PI should be hidden. Each layer's next-token expert (417,792 B, 28.5 ms at 14.67 MB/s PWD=5) is issued right after that layer's
+   final-loop pass; L0's transfer must finish before L1's issue one layer-pass later (~33.7 ms, ~5 ms margin), L2's overlaps the
+   head (~34 ms). Expected exposed wait ~0-3 ms/token average.
+3. What I do charge (per decoded token, averaged over 3 tokens of which 2 prefetch): +3 RSP GEMV calls per FFN pass (36/token,
+   ~0.25 ms fixed overhead each: ~9 ms), one redundant activation re-quantize per pass (~4 ms), router CPU scalar GEMV (X3 512x8x3:
+   2.9 ms; X4 512x32x3: 11.4 ms; x2/3), dcache writeback-invalidate + invalidate of 3 x 417,792 B (~6.7 ms; x2/3), PI-contention
+   slowdown ~1 ms. SD case: + 8 x (0.889 ms read + ~0.34 ms bitwise CRC) = ~9.8 ms (ROM A MEASURED-PHYS pattern).
+If MoE measures near the SIM instead, the stream probe's extra cost is intrinsic to streamed banks (not CPU row work) and my item 1 is
+wrong; that outcome is equally informative and will be recorded as such.
+
+Also scored (not pass/fail): per-token PI wait ticks, router ticks, PI bytes and fetch counts vs the 3-slot always-fetch accounting
+(1,253,376 B per prefetching token), reuse-saved counts (X3 8 experts vs X4 32), shared vs expert stage ticks per FFN pass,
+RDRAM high-water vs the 7,597,480 B limit, ctrl vs ROM A ctrl.

@@ -60,3 +60,15 @@ Result: **7 tests passed**. Coverage includes deterministic bank/router generati
 - Shared and expert pass detail is accumulated per case/repetition across 15 decoded tokens; the report exposes the total and per-FFN-pass mean. Router picks and reuse savings are retained for each decoded token.
 - The weights, router and prompts are deterministic synthetic random fixtures, not a trained checkpoint or quality evaluation. The SD checksum is diagnostic only and its data does not enter the decoded vector/logit path.
 - The verifier can establish only the captured run's recorded timings and memory accounting. Physical acceptance requires the HIL command above; build and host tests do not establish N64 timing or measured high-water.
+
+## v2 (expert gate/up on RSP) - 2026-10-19 21:0x PDT (supersedes v1 above; v1 was never run)
+- Source ffa392c (Sonnet medium): expert gate/up `expert_cpu_gemv` -> `be->gemv`, same as the expert down and all shared GEMVs.
+  RSP preconditions hold: 512x512 (rows%32, cols%64), slots `memalign(64, BANK_BYTES)`, matrices at 139,264 B (64-aligned) offsets,
+  `moe_wait` invalidates the slot after `dma_wait` (and `moe_issue` writeback-invalidates before the async DMA).
+- Build `/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v2_rsp` (t64-codesign, guard OK), ROM sha256
+  `174fd87186cd7565d0db0955080b6492ef6d410162f67f51f657a1549300cde6`, 50,397,184 B, 96 expert banks, 60 oracle rows.
+- Oracle: `expected.json` results identical to build_final4 (RSP GEMV is bit-exact to the CPU integer reference).
+- Host tests: `T64_HELDOUT_C_MOE_BUILD=<build_v2_rsp> python3 -m unittest experiments.t64_quality.test_heldout_c_moe_v1` -> 7 OK.
+- HIL: `python3 scripts/run_heldout_c_moe_v1_physical.py --build /Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/build_v2_rsp
+  --output /Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/captures/<name>`. Frozen predictions:
+  `2026-10-19_heldout_c_moe_predictions_v1.md`.
