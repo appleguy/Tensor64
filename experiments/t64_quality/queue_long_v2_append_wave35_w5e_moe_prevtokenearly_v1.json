@@ -1,0 +1,170 @@
+[
+  {
+    "id": "W5E_X3_moe8x512_prevtokenearly_200m",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 512,
+      "use_engram": false,
+      "use_moe": true,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [
+          147456,
+          245760
+        ],
+        "table_bits": 4,
+        "seed": 0
+      },
+      "num_experts": 8,
+      "expert_ffn_hidden": 512,
+      "top_k": 1,
+      "route_mode": "per_layer",
+      "moe_route_source": "prev_token_early",
+      "moe_telemetry": true
+    },
+    "keep_ckpts": 1,
+    "train": {
+      "steps": 1526,
+      "warmup": 76,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 1526,
+      "val_every": 250,
+      "max_exposure": 4.0,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1
+    },
+    "description": "W5E MoE re-run (t64-codesign ask 2026-10-20 10:5x, peer): clone of W5P_X3_moe8x512_prevtoken_matched_200m with ONE change, moe_route_source prev_token -> prev_token_early (the L120 mode); same seed/data/recipe/steps. Grade: val_rescore_v1 fixed set vs the source row and dense X0 at the same budget."
+  },
+  {
+    "id": "W5E_X4_moe32x512_prevtokenearly_50m",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 512,
+      "use_engram": false,
+      "use_moe": true,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [
+          147456,
+          245760
+        ],
+        "table_bits": 4,
+        "seed": 0
+      },
+      "num_experts": 32,
+      "expert_ffn_hidden": 512,
+      "top_k": 1,
+      "route_mode": "per_layer",
+      "moe_route_source": "prev_token_early",
+      "moe_telemetry": true
+    },
+    "keep_ckpts": 1,
+    "train": {
+      "steps": 381,
+      "warmup": 20,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 381,
+      "val_every": 100,
+      "max_exposure": 4.0,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1
+    },
+    "description": "W5E MoE re-run (t64-codesign ask 2026-10-20 10:5x, peer): clone of W5P_X4_moe32x512_prevtoken_matched_50m with ONE change, moe_route_source prev_token -> prev_token_early (the L120 mode); same seed/data/recipe/steps. Grade: val_rescore_v1 fixed set vs the source row and dense X0 at the same budget."
+  },
+  {
+    "id": "W5E_X4_moe32x512_prevtokenearly_200m",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 512,
+      "use_engram": false,
+      "use_moe": true,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [
+          2,
+          3
+        ],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [
+          147456,
+          245760
+        ],
+        "table_bits": 4,
+        "seed": 0
+      },
+      "num_experts": 32,
+      "expert_ffn_hidden": 512,
+      "top_k": 1,
+      "route_mode": "per_layer",
+      "moe_route_source": "prev_token_early",
+      "moe_telemetry": true
+    },
+    "keep_ckpts": 1,
+    "train": {
+      "steps": 1526,
+      "warmup": 76,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 1526,
+      "val_every": 250,
+      "max_exposure": 4.0,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1
+    },
+    "description": "W5E MoE re-run (t64-codesign ask 2026-10-20 10:5x, peer): clone of W5P_X4_moe32x512_prevtoken_matched_200m with ONE change, moe_route_source prev_token -> prev_token_early (the L120 mode); same seed/data/recipe/steps. Grade: val_rescore_v1 fixed set vs the source row and dense X0 at the same budget."
+  }
+]
