@@ -57,3 +57,12 @@ echo was absent from the ROM. Fixed in ae9f138 (telemetry staged live; the only 
 `85fbebaa4c074a6373637ae8ef52ae2e54288d4ebe06756ef1390482e12c3606` (`/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build23_reps1_20261019`):
 staged sources differ from build 22 only in `hardware_telemetry.c`; `expected.json` identical; 17 host tests OK. Not scored: v2.2 s1.
 The SIM numbers and my priors in the table above remain the frozen predictions; no edits.
+
+## Addendum 2026-10-19 21:5x PDT (before any build-24 console run): predictions carry over unchanged to ROM build 24
+Build 23 s1 (`captures/20261019_b23_s1`, 21:41-21:43) named the failure: `ERROR,X5_STEP,step=core_dir_header,name=x5_core_a.bin,
+layers=4278124286` (0xFEFEFEFE). Cause: `load_core_directory` DMA'd the 64 B header into a cached stack buffer with no D-cache
+invalidate (libdragon `dma_read` leaves coherency to the caller; every other read in this ROM invalidates), so the CPU read stale
+lines. Fixed f03a76e (writeback-invalidate before, invalidate after; setup code outside `t0..t1`). ROM build 24
+`76db72d0e7bd2970be56bebb7fd25a8d258b6971362498a53476b56dbd7dd2b8` (`/Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build24_reps1_20261019`):
+staged sources differ from build 23 only in `main.c` (this fix); `expected.json` identical; 17 host tests OK. Not scored: b23 s1.
+The SIM numbers and my priors in the table above remain the frozen predictions; no edits.
