@@ -774,3 +774,11 @@ Facts for picks (kept):
   COMPOSITE PREDICTION (ANALYTIC, frozen before the A/B; the decoder times stages, not shapes): body mix per layer pass =
   2x512x512 + 2x128x512 (unpredicted; take 512x512's 122.5) + 2x1024x512 + 512x1024 -> MAC-weighted harmonic = 122.6
   [113.5, 134.8] MMAC/s; head = 8192x128 + 128x512 -> 121.6 [113.0, 134.0]. Sol's delta claim: SOL6 ~ +1.5% vs SOL5.
+- 13:3x SOL6 A/B batch 1: wide_gate_1_sol5 PASS, wide_gate_1_sol6 FAIL (guest STATUS failed, case 0 resident-only crc acfa0545
+  vs 07cdc461; canary bad=0). ROOT CAUSE (harness, not Sol's kernel): sol5_stream_ffn/main.c resident rsp_gemv passed canonical
+  m->scales to the SOL6 overlay; the worker repacked only banks + canary (full decoder backend was repacked). FIX d9d3ee6
+  (arena repack at model load, SOL6_GEMV only); rebuilt wide_gate_sol6_v2 (zhash 4ccdca63..., expected/core/banks identical to
+  the control). Both controls use cached_wait 81edb30a (like-for-like). Side datum: SOL6 GEMV stage 9,969,374 vs SOL5 9,903,608
+  ticks in case 0 (+0.66% slower, wrong-scale run, indicative only). Batch 2 (ab2_*, 20 sessions) launched 13:37, one bg wait.
+  Console: Neural Dream RELEASED 13:3x (11/12 captures PASS; capture neural-dream-physical-v3-20261020T203107Z).
+- 13:5x (C) VOCAB COST DONE f4b7a44 (note 2026-10-20_vocab_cost_n64_v1.md + ledger); sent to t64-lead (no reply needed).
