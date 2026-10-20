@@ -54,36 +54,36 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~21:4x 10-19 (relayed by z-agent Lead 21:5x) | "Yeah come up with a lower overhead approach. It might still be good to do some trials without external info, but broadly we also want the best answers." (after hearing Fable W4 was closed-book with ~60k subagent overhead) | W6 launch plan; z-agent docs/research/model-comparisons/low-overhead-panels-20261019.md | OPEN: W6 panelists never as Task subagents; default arm = evidence pack (core digest <=8k for all incl. GLM/Qwen; full pack <=40k for service models); open-book read-only arm for best answers (graded separately); closed-book only sometimes; claude -p --tools "" --system-prompt --strict-mcp-config --exclude-dynamic-system-prompt-sections --setting-sources project from an empty dir (28 tok overhead); measure Codex + agy Argon first-turn input on first launch; ledger rows record arm, pack hash, tokens; paid pre-flight unchanged |
 | ~21:5x 10-19 | "Where are we on doing these two things, maximally benefiting from state of the art and existing publications and open source initiatives rather than just rebuilding from your intrinsic knowledge? - Try distillation from a larger teacher model. - Build a better benchmark than MC600, which it judges too noisy for these deltas." -> selector: "You lead both, first option here, except use a sonnet medium agent(s) for research" (option desc: one open-book survey of primary sources; adopt an existing harness/dataset; seed-noise check on L255 x3 < 1/3 of deltas; re-score L255 vs L257 no training; KD run spec to T64 Lead GPU queue) | tasks 2026-10-19_sonnet_task_{eval_instrument,distillation}_upstream_v1.md | OPEN: 2 Sonnet medium research workers dispatched 22:0x; then adopt instrument + KD spec |
 | ~22:0x 10-19 | "What does distilling from a larger model look like, mechanically, for the types of architectures we are talking about? Teach me about it." | chat answer 22:0x | ANSWERED in chat |
-## HANDOFF (21:13 PDT 2026-10-19, machine clock; O-046 self-clear #8 at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (goals/t64-codesign.txt, kept unchanged 20:47). DONE: X6 + Engram-on-SD (b7a7b53 -> 166f4ec). Guard OK (archive refs
-  now tags). Remaining: X5 ping-pong and X3/X4 MoE: prediction commit -> verified MEASURED-PHYS -> residual (ledger + Q6 row), or a
-  committed failure record naming the cause.
-X5: ROM v2.1 284059df, predictions carry-over 6623e15 (frozen 6eb8f78). HIL s1 20:51-21:05 (captures/20261019_v21_s1): ctrl OK
-  (128 passes, ~0.38 s/pass); x5_pingpong FAILED within its first 16 passes: SRAM `ERROR,X5_CASE,case=x5_pingpong,rep=0` +
-  `STATUS,...,failed`, no step named; USB showed only `SAVE_DMA_COMPLETE,RUN` so the runner sat to its budget (NOT a hang). Same in
-  the v2 run 1. Console reset OK.
-MoE: v2 build_v2_rsp ROM 174fd871, predictions FROZEN 7fd9dda (SIM 439.5/521.5/530.0/528.6; prior 431/451/457/461). v2.1 session fit
-  (Sonnet 456b244, reviewed OK) r1p2 ROM 66d88da9, carry-over 89d6fe3. HIL s1 21:06-21:08 (captures/20261019_v21_r1p2_s1): prompt 0
-  ctrl/x3/x4 completed (9 HM_ORACLE rows; ~0.3-0.4 s/step), then `STATUS,heldout_c_moe,failed` at case 3 SD geometry. Suspect:
-  sd_geometry_check lacks cart_init()+CART_SC (ROM A sd_read_only_init has them). Runner took the failure-path DONE flush as
-  completion. SRAM after line 15 is stale older-ROM content (SRAM is not cleared between ROMs). Console reset OK.
-IN FLIGHT: Sonnet medium zd 20261019-211130-581d (pane wA:pE), task `2026-10-19_sonnet_task_heldout_failfast_x5_moe_sd_v1.md`:
-  ERROR/STATUS USB echo in hardware_telemetry.c; MoE SD init (ROM A sequence, at boot) -> build_v22_r1p2; X5 named failure steps
-  -> build22_reps1. Wait once: `zd wait 20261019-211130-581d` (bg) or `zd status`.
-NEXT: (1) review its diff (failure paths only, timed path unchanged, oracle equal). (2) Commit addenda binding 7fd9dda / 6eb8f78 to
-  the v2.2 ROMs BEFORE any run. (3) HIL: MoE v2.2 r1p2 x 3 sessions (each ~7-8 min: 8 case-runs x ~52 s + upload), console reset after
-  each, one chained bg job; X5 v2.2 one session to read the named step. (4) Fix X5 from the step (Sonnet task), freeze carry-over,
-  3 sessions. (5) Score: per case, median over sessions of the session mean ms_per_token; residual vs SIM and prior; ledger entry +
-  Q6 row in the capacity plan; if a family cannot be measured, commit a failure record naming the cause.
-W6 ROUND (after the MoE run lands): core = owner's 21:00 resource-use question (CPU+RSP+PI schedule, 'keep PI/RDRAM busy?',
-  ms/token predictions for 4-5 probe plans I then build); W4 Q1/Q2 anchors; measured facts only (no chat answer); freeze commit +
-  sha256; Argon HIGH (agy), Opus Max (paid: re-read the 20:3x selector description verbatim first), GLM Full + GLM Flash via GLM
-  Lead (non-blocking); round dir + grades per z-agent T7 README (Bradley-Terry via choix, grader off-panel); Qwen 3.8 Next only if
-  a slot is offered. Then W7 overlap probe ROM (owner ask ~21:00).
-LUNA vs SONNET data: Sonnet medium MoE v2.1 ~3 min $0.61, no rework (minor: no synthetic-SRAM 1-rep/2-prompt verifier test).
-OTHER: GLM Full W4 still reasoning at 20:49 (r3 answer.md empty) -> grade in the ledger when it lands (not required for done).
-RULES: `git commit -m ... -- <paths>` (git add new files by path first); builders refuse dirty sources; runners only see USB lines
-  (SRAM ERROR/STATUS invisible until the echo fix); `zagent-task-label` on task switches; end turns "Needs you: ...".
+## HANDOFF (22:06 PDT 2026-10-19, machine clock; O-046 self-clear #9 at ~252k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, unchanged). DONE: X6 + Engram-on-SD (b7a7b53 -> 166f4ec). X5 + MoE nearly done:
+X5: predictions frozen 6eb8f78, carried to build 24 (ROM 76db72d0) by a4b6866 (21:44:28) BEFORE its runs. b24 s1 ACCEPTED
+  bit-exact (captures/20261019_b24_s1): ctrl 439.38, x5 843.49, x5_sd8 853.47 vs SIM 439.48/520.85/520.42 (X5 +38% FAIL; prior
+  765/775 ~+10%). s2/s3 in chain 2 (bg b0ebk18vm; captures/20261019_b24_s{2,3}; started s2 22:02). Bugs fixed on the way: telemetry
+  echo pinned to 8e73370 (ae9f138), stale D-cache header read 0xFEFEFEFE (f03a76e).
+MoE: predictions frozen 7fd9dda; v2.2 (ROM 4ce57b0b) s1-s3 ACCEPTED (s1 after verifier STAGES fix f03a76e; re-verify
+  strict_reverify.json) but DEVIANT from the plan (I-cache alias attention/lrintf from link order + base GEMV overlay): ctrl 530.9 /
+  x3 563.4 / x4 568.8 / x3sd 573.2 (score_v22_deviant.json in heldout_c_moe_v1/). v2.3 = plan match (7038988, ROM cddcd40e,
+  cached_wait overlay, attention at 0x80012ae0, scripts/check_icache_alias.py); addendum bca056d (21:58:41) BEFORE runs; 3
+  sessions queued after chain 2 (bg bsf5aj6zt; captures/20261019_v23_r1p2_s{1,2,3}).
+NEXT (fresh session): (1) confirm both chains finished and console reset OK (logs *.reset.log next to each capture). (2) Score:
+  `python3 experiments/t64_quality/score_heldout_sessions_v1.py --session <dir> x3 --sim/--prior case=ms` (X5: sim ctrl_resident=439.48
+  x5_pingpong=520.85 x5_pingpong_sd8=520.42, prior 430.3/765/775; MoE: sim 439.48/521.46/530.04/528.57, prior 431/451/457/461).
+  (3) Ledger entry (ULTRA_DECISION_LEDGER, PDT) + Q6/W2 row in the capacity plan: X6 -2.2% / Engram-SD -1.5% / ctrl ok (166f4ec);
+  X5 SIM FAIL ~+38% (overlap term: SIM assumes half-token overlap; schedule overlaps ~60 of ~460 ms PI; exposed wait ~399
+  ms/token) -> SIM fix = schedule-aware overlap window; MoE v2.3 residuals (+ v2.2 deviant numbers and the I-cache finding: code
+  layout can cost 67 ms/token = a SIM blind spot; alias check now in the MoE builder; consider adding it to every ROM builder). Then
+  the goal is done.
+KD + EVAL (owner selector ~21:5x: I lead both, upstream-first, Sonnet medium research): surveys landed c6275fe
+  (docs/research_notes/2026-10-19_eval_instrument_upstream_survey_v1.md, 13 URLs) and ec2b863 (..._distillation_upstream_survey_v1.md,
+  16 URLs) after only ~2 min each -> REVIEW sourcing critically (spot-check URLs/claims; re-dispatch deeper if thin). Then: adopt
+  instrument (seed-noise test on L255 x3 < 1/3 of deltas; L255 vs L257 re-score, no training) + KD run spec to T64 Lead queue.
+  Report to owner (owner asked "Where are we..." and was taught KD mechanics in chat 22:0x).
+W6 ROUND: unchanged (see OWNER ASKS rows 20:3x, 21:05, 21:08, 21:4x low-overhead): write after MoE lands; evidence-pack arm default;
+  Argon High, Opus Max (paid: re-read selector text verbatim), GLM Full/Flash via GLM Lead; never Task subagents for panelists.
+OTHER: GLM Full W4 still decoding at 21:17 (run dir .../t64-jit-runs/w4-capacity-review-0898b3e-r3) -> grade when answer.md lands.
+RULES: `git commit -m ... -- <paths>`; builders refuse dirty sources; verify STAGED copies (builders pin some files to 8e73370);
+  Sonnet research workers need `--allowed-tools "Read,Grep,Glob,Write,Edit,Bash,WebSearch,WebFetch"`; `zagent-task-label`; end turns
+  "Needs you: ...".
 
 Facts for picks (kept):
 - MoE scored (T64 Lead ledger 16:35 e02fc3a; same corpus refined_v2, 1.0B tok, seed 1996, d512, 3 layers; fixed val n1024 general NLL):
