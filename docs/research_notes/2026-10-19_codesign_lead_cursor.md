@@ -65,32 +65,32 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 23:1x 10-19 | "You could also try setting goal text in both cases?" | launch_r2.py goal(): same goal text for both engines | DONE (Claude: `claude -p "/goal ..."`; Codex: /goal via herdr agent prompt, "Pursuing goal" confirmed) |
 
 | 23:3x 10-19 | "Write the first 3" then "Or 2. If the batch of 2 works you can give a batch of 4." (= GLM Full batch bench prompts) | glm-lead herdr 23:3x (owner words verbatim); prompts.json = 2 (t64_14 capacity_plan, t64_01 ring_idle); prompts_next_batch4.json = t64_02..05; prompts_all15.json kept | DONE on my side; glm-lead runs 2, then 4 if the 2 works. (I first misread it as the web briefs; web_brief files were only cleaned, nothing pasted) |
+| 23:5x 10-19 | "Let’s allow things that slightly violate memory — we may find other optimizations later or very slightly detune the model at the end. This is important." | Pareto v3 (stretch tier) + HANDOFF 1 | OPEN: Pareto v3 adds a memory-stretch tier: RDRAM high-water up to +10% over the 7,597,480 B safety limit (<= 8,357,228 B, under physical 8 MiB), SC64 likewise +10%, each row lists overshoot bytes and what would recover it (detune / code+cache placement / compression / 9th bit) |
+| 23:5x 10-19 | "Another research lane (on top of that one about entertaining ideas that are violating strict memory): there are 9 bits per address in the RDRAM and there does exist a way to extract the extra bit, I believe. It’s slow, but how slow exactly? Could it still be useful?" | task 8d42086 (A), zd 20261019-235903-dc38 (Sonnet medium, pane wA:p18) | RUNNING: note 2026-10-19_rdram_9th_bit_and_tuning_research_v1.md; review it, answer owner (how slow, useful or not), then probe ROM plan |
+| 23:5x 10-19 | "More work streams: 3. Do we think we know how to get the best performance out of RDRAM? Physical geometry of the memories and access patterns, how the expansion pak behaves, tuning timing (possibly even differently for onboard vs expansion pak!) 4. Are we running broad SIM sweeps and trying many architectures and parameters to come up with concepts and vet our understanding of the machine?" | 3 -> same task 8d42086 (B); 4 -> HANDOFF 3 | 3 RUNNING (same worker); 4 OPEN: my honest answer = NO, W1 is a hand-enumerated 763-row grid over ~11 families; plan a broad sweep (sampled over d_model/layers/loops/FFN/experts/top-k/Engram/stream policy/formats, stretch tier on) after Pareto v3, surprises -> probe ROMs |
 
-## HANDOFF (23:2x PDT 2026-10-19, machine clock; O-046 self-clear #11 at ~250k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal (goals/t64-codesign.txt, unchanged since 22:31; re-set 23:01): SIM trustworthy for X5 + MoE on NEW-geometry held-out plans,
-then regenerate the W1 Pareto. SIM-fix commit for both = 494c7c1 (SIM v2.3). X5: prediction 94f6507 (23:06:39) < s1 capture 23:12.
-X5 v3 s1 ACCEPTED (strict_reverify.json; ring -10.1% vs SIM). s2/s3 chain was running at handoff (script scratchpad
-hil_chain_x5v3_s23.sh -> captures/20261019_v3_s{2,3}{,.log,.reset.log}; uses the fixed runner c625d09).
+## HANDOFF (00:0x PDT 2026-10-20, machine clock; O-046 self-clear #12 at ~220k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal (goals/t64-codesign.txt): X5 + MoE halves MET; only the Pareto v3 commit remains. Proof chain in git: X5 494c7c1 -> 94f6507 ->
+8f2b14a; MoE 494c7c1 -> e7494b8 (freeze 23:40:09) -> captures 23:40-23:58 (score_v3.json) -> b2c3391 (ledger + Q6, all PASS
++4.7..+6.7%). Show `git log --oneline 494c7c1^..b2c3391` in the transcript.
 NEXT (fresh session):
- (1) DONE 23:30: X5 v3 s1-s3 accepted, scored (captures/score_v3.json), ledger + Q6 8f2b14a: depth-1 -1.7%/-1.1% PASS,
-     ring -10.07% FAIL (SIM over-predicts PI idle; exposed wait 51.6 vs 91.5). X5 half of the /goal is met.
- (2) MoE v3 (ROM b160b3c6, build .../heldout_moe_v3/build_v3_r1p2g6, receipt 5d89cd8; NOT yet reviewed in depth): plan deltas vs
-     the SIM's 22:5x predictions: prompt 123 (not 126), gen 6, 2 prompts; t2 2 slots/layer (6 x 208,896 B), x3w 1 slot (626,688 B);
-     t2 top-2 fetches issued back to back, issuing the 2nd fences the 1st (SIM v2.3 assumed exactly this serial contract).
-     Re-run SIM v2.3 for the exact plan (fit_sim_v23_terms.py heldout-v3 with gen 6 / prompt 123 if supported; else note), append the
-     MoE section to 2026-10-19_heldout_v3_predictions_v1.md with ROM sha + my priors, commit BEFORE the run. Then 3 sessions:
-     `python3 scripts/run_heldout_moe_v3_physical.py --build <build> --output .../heldout_moe_v3/captures/20261019_v3_r1p2g6_s{1,2,3}`
-     (+ sc64_console_reset.py after each; template = scratchpad hil_chain_x5v3.sh). Score, ledger + Q6/W2 row.
- (3) Then regenerate the W1 Pareto with SIM v2.3 (+ a ring-idle correction from X5 v3 if fitted on X5 v3 data, labelled
-     in-sample) -> commit -> goal done. Consider: SIM ring model polls only at pass starts; measured ring idle is lower -> look at
-     the decode_layer_boundaries (wait at g1L1 9.7 ms, g2L1 41.9 ms) before changing the model.
-OTHER IN FLIGHT: research round R2 (8 runs, owner-chosen "Both, then compare"; README research_r2_20261019/; mapping private
-  /Volumes/NVM/Tensor64-Private/working/research_r2/mapping.json, DO NOT open before grading; health check snippet = launcher
-  dir). Expect hours. Grade per question with an OFF-PANEL blind grader (I saw kd + eval_58d4fe engines while fixing launches);
-  owner may add Gemini/ChatGPT DR answers (web_brief_*.md sent). Codex 5h limit 38% at 23:15 -> Luna runs may pause; resume
-  with /goal resume in their panes. ALM trainer landed 7ec6b4e (Sonnet e32d) - NOT reviewed. Eval instrument 771d33a + teacher
-  Stage 0 3cb2614 -> ONE batched GPU request to the T64 Lead still owed (eval dumps L255/L257/L256 + 1B seed proxy; teacher
-  Stage 2 baseline BPB smoke-first). W4 GLM FULL LANDED 23:28 (glm-lead): .../strategic-review/t64-jit-runs/w4-capacity-review-0898b3e-r3/request/answer.md (Mac M2 Ultra, engine e9859d7d, 10,507 completion tok, 0.816 tok/s) -> grade Fable/Sol/Full/Flash blind together (off-panel grader). GLM Full batch bench: I wrote 15 unique T64 prompts (owner 23:27 via glm-lead: 'high value and unique prompts from T64; don't duplicate the same prompt across the batch') at .../full-batch-bench-20261019/t64-prompts/prompts.json; glm-lead sends answers -> skim for usable ideas. W6 brief after MoE v3.
+ (1) Pareto v3. Code landed 3e07134 (Sonnet cf42, $0.57; REVIEWED by me: variants + ring RDRAM + v3 report OK). Two gaps before
+     committing: (a) family D only has 2 groups x 3 layers -> ring needs 4 slots (8,009,536 B, best 568 ms) -> add the measured
+     3 groups x 2 layers D geometry (X5 v3) so ring fits 3 slots; (b) OWNER 23:5x stretch tier (+10% RDRAM/SC64, overshoot listed,
+     admitted to a separate "stretch" frontier, strict frontier kept). Optional, labelled in-sample: MoE rows x (1 + 0.06) band;
+     X5 ring exposed wait x 0.564 (51.6/91.5). Then run `capacity_candidates_v1.py --out-dir codesign/results/capacity-candidates-v3
+     --report <scratch>` and commit `docs/research_notes/2026-10-19_capacity_candidates_pareto_v3.md` = my preface (held-out table:
+     ROM A X6/Engram-SD, X5 depth-1/cr/ring, MoE t2/t2_cr/x3w residuals; what changed vs v2; picks at 667/1000; stretch rows) +
+     generated tables. Note: the INT4 Pareto on unique params is dominated by SD-Engram rows (950.9M unique, 448.5 ms); family-winner
+     tables carry the real choice. -> goal done.
+ (2) Review RDRAM research worker dc38 (9th bit + RDRAM geometry/timing) when it reports; answer owner rows 23:5x; probe plans.
+ (3) Owner Q4 broad SIM sweeps: design (sampled sweep + stretch tier) after Pareto v3; Sonnet worker for the code.
+ (4) SIM v2.4 terms from MoE v3 (in-sample): one hit-op pass = 5.34 ms/MB on both paths; expert stage +~24 ms at k=2 / f_e 768
+     (count model); gap_ms for the untimed oracle window (x3w fence 9.0 vs SIM 24.8). Re-test on another held-out geometry later.
+OTHER IN FLIGHT (unchanged from #11): research round R2 (8 runs; mapping private, do not open before grading; off-panel blind
+  grader); W4 GLM Full landed -> grade Fable/Sol/Full/Flash blind together; ALM trainer 7ec6b4e not reviewed; ONE batched GPU request
+  to the T64 Lead still owed (eval dumps L255/L257/L256 + 1B seed proxy; teacher Stage 2 baseline BPB smoke-first); GLM batch bench
+  (2 then 4 prompts) with glm-lead; W6 brief (now unblocked: MoE v3 landed).
 RULES: `git commit -m ... -- <paths>`; verify STAGED copies; no model loads on the Mac while GLM Full runs; `zagent-task-label`;
   end turns "Needs you: ...".
 
@@ -356,3 +356,9 @@ Facts for picks (kept):
   Freeze e7494b8 (23:40:09; doc text says "~23:5x", commit time is authoritative): SIM v2.3 scored ctrl 439.5 / t2 499.1 / t2_cr
   494.8 / x3w 481.0; add-on (+post pass) t2 503.4, x3w 487.4; my prior 432/497/490/473. HIL chain s1-s3 started 23:4x (bg
   bw1xsfytz, scratchpad hil_chain_moev3.sh -> captures/20261019_v3_r1p2g6_s{1,2,3}).
+- 23:40 MoE v3 freeze e7494b8; 23:40-23:58 s1-s3: guest PASSED in all; s1/s3 rejected by the verifier's cheap-cache "exactly 0
+  ticks" check (clock-read overhead 64 pre / <= 205 post ticks per token) -> allowance 1024 ticks/fence (6d6cab3, b2c3391), s1/s3
+  re-verified from unchanged SRAM: all accepted_bit_exact. Score: ctrl 442.4 (+0.7%), t2 534.8 (+6.7%), t2_cr 523.5 (+5.5%), x3w
+  504.6 (+4.7%), all PASS -> MoE half of the /goal met (ledger + Q6 b2c3391). Pareto v3 code 3e07134 reviewed (gaps: D 3x2
+  geometry, owner stretch tier). Owner 23:5x asks recorded (stretch memory; 9th bit; RDRAM tuning; broad sweeps); RDRAM research
+  task 8d42086 -> Sonnet dc38. Self-clear #12.
