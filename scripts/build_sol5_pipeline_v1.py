@@ -137,6 +137,7 @@ def main():
     ap.add_argument('--sol6-gemv',action='store_true',help='build the optional SOL6 repacked-scale GEMV variant')
     ap.add_argument('--batch-linears',action='store_true',help='QKV and gate/up share one dispatch fence; baseline arithmetic')
     ap.add_argument('--quant-code-align',action='store_true',help='layout-only 4 KiB alignment probe for quantizer/lrintf I-cache conflicts (pinned kernels)')
+    ap.add_argument('--layout-pad',help='layout-only control: append unused padding to the harness main.c, e.g. text=0x2c0,rodata=0xe0,data=0x18,bss=0xa8 (shifts later code/data/heap like another build)')
     ap.add_argument('--fixed-swiglu',action='store_true',help='prepared-input RSP SwiGLU; CPU conversion remains timed')
     ap.add_argument('--direct-swiglu',action='store_true',help='RSP FP32 preparation and reconstruction, unchanged prepared SwiGLU numerical contract')
     ap.add_argument('--fused-swiglu-quant',action='store_true',help='integer SwiGLU staging to Q24 codes, two overlays and one fence; down GEMV reuses codes')
@@ -277,6 +278,17 @@ def main():
         harness=harness.replace(b'act=swiglu_plus_both_residuals',b'act=swiglu_plus_both_residuals_and_ffn_quant')
         harness=harness.replace(b'#include "e2e_core.h"',b'#include "e2e_core.h"\n#include "fusion_adapter.h"')
         harness=harness.replace(b'    st->clock = clock_read;',b'    if (!sol5_fusion_canary()) { t64_hwtelemetry_logf("ERROR,sol5_fusion_canary\\n"); goto failed; }\n    t64_hwtelemetry_logf("T64BENCH,SOL5_FUSION_CANARY,passed=1,staging=integer_bfp24,fences=1,stage_bits=1,tail_guards=1,invalid_rejected=1\\n");\n    st->clock = clock_read;',1)
+    layout_pad={}
+    if a.layout_pad:
+        for kv in a.layout_pad.split(','):
+            k,v=kv.split('=');layout_pad[k.strip()]=int(v,0)
+        if set(layout_pad)-{'text','rodata','data','bss'} or any(v<=0 or v%4 for v in layout_pad.values()):ap.error('--layout-pad keys text/rodata/data/bss, positive multiples of 4')
+        pad=b'\n/* --layout-pad: layout-only control; never called or read. */\n'
+        if 'text' in layout_pad:pad+=b'__attribute__((used, noinline)) void t64_layout_pad_text(void) { __asm__ volatile(".fill %d, 1, 0"); }\n'%(layout_pad['text']-8)
+        if 'rodata' in layout_pad:pad+=b'__attribute__((used)) const unsigned char t64_layout_pad_rodata[%d] = {1};\n'%layout_pad['rodata']
+        if 'data' in layout_pad:pad+=b'__attribute__((used)) unsigned char t64_layout_pad_data[%d] = {1};\n'%layout_pad['data']
+        if 'bss' in layout_pad:pad+=b'__attribute__((used)) unsigned char t64_layout_pad_bss[%d];\n'%layout_pad['bss']
+        harness+=pad
     files[CORE+'main.c']=harness
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
@@ -369,7 +381,7 @@ def main():
         'prompts_sha256':sha(pbin),'prompts_crc32':f'{zlib.crc32(pbin)&0xffffffff:08x}',
         'n_prompts':len(prompts['prompts']),'gen_tokens':1,'ffn':1024,'loops':4,
         'checkpoint_sha256':wm['checkpoint_sha256'],'source_sha256':hashes,'source_fingerprint':fingerprint,
-        'video_heartbeat_hz':1,'quant_code_alignment_bytes':4096 if a.quant_code_align else 0,
+        'video_heartbeat_hz':1,'quant_code_alignment_bytes':4096 if a.quant_code_align else 0,'layout_pad':layout_pad,
         'baseline_source_commit':ref,'kernel_source':a.kernel_source,'harness':'sol5_full_context_v1','softmax_contract':'q8_bf_v1' if a.fixed_softmax else 'SOL4_FP32','batch_linears':a.batch_linears,'swiglu_contract':'prepared_q14_bf32_v2' if a.fixed_swiglu else 'SOL4_FP32','rope_contract':'q14_q15_v1' if a.fixed_rope else 'SOL4_FP32','norm_contract':'q14_bfp_v1' if a.fixed_norm else 'SOL4_FP32',
         'gemv_overlay_origin':str(a.gemv_overlay.resolve()) if a.gemv_overlay else KERNEL+'rsp_scaled_i4.S@'+ref,
         'gemv_variant':'sol6_repacked_scales_modular_carry' if a.sol6_gemv else 'baseline',
