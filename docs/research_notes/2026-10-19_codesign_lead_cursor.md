@@ -103,8 +103,8 @@ done in 6343a01 (ROM fe15e31c verified by zhash 07:5x). NEXT, in order:
      N64_INST unset -> toolchain note added (799f8be) -> zd 20261020-080633-c0ca (Codex Luna, wA:p1N). Review its diff + receipt;
      console runs only after all W6 answers + after EBUS. One background wait per batch (zd wait / timing files).
  (D) R2 DONE: blind grades 799f8be `research_r2_20261019/grades_blind_v1.md` (Sonnet DR 1st all 4 topics; Luna 2nd/3rd; Sol
-     2nd/3rd; Gemini last; fact-checks 27/2/0, 25/3/1, 26/1/0, 13/15/1; caveats: Opus graders, unequal inputs). TODO: tell owner
-     (chat summary + file card of grades_blind_v1.md), send to z-agent Lead for model_fit.json (T7) in the next batched message.
+     2nd/3rd; Gemini last; fact-checks 27/2/0, 25/3/1, 26/1/0, 13/15/1; caveats: Opus graders, unequal inputs). Owner TOLD 08:1x (chat + file card).
+     TODO: send to z-agent Lead for model_fit.json (T7) in the next batched message.
  (E) Backlog unchanged: see HANDOFF #19 (C) (hang-note audit fixes after EBUS; W5D table; VI-off; sweep vetting; SIM v2.4; ALM).
 
 ## HANDOFF (07:38 PDT 2026-10-20, self-clear #19) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
