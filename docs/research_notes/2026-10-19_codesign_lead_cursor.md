@@ -62,7 +62,12 @@ X5 (ping-pong): v1 rejected unrun (non-SOL5 base). v2 c4df1d6 ROM 6e31230b; PRED
   is running unlocked on the console; if slow-but-correct it completes ~21:00-21:10 and its SRAM holds the full log -> optional
   capture-only (sc64_session + live.capture, no upload) then strict verify v2 = valid MEASURED-PHYS for the frozen 6eb8f78.
   v2.1 task (USB progress lines + T64_X5_REPS per session; 033032c) -> SONNET MEDIUM zd 20261019-204345-425e (pane wA:pC); will
-  likely stop at the guard. Then run reps=1 x 3 sessions (each <= 1200 s) and score vs 6eb8f78.
+  COMPLETED 20:5x: 810e4c6 sources + 33c6efc receipt (LOCAL, not pushed: guard), ROM 284059df (reps=1), build
+  /Volumes/NVM/Tensor64_work/heldout_x5_pingpong_build21_reps1_20261019, 16 host tests; builder ran on the dirty tree before commit
+  ("same bytes": verify the manifest's source hashes match 810e4c6). REVIEW the 810e4c6 diff (X5P debugf outside t0..t1; no timed
+  change), then once the guard passes: `python3 scripts/run_heldout_x5_pingpong_v2_physical.py --build <build21 dir> --output
+  /Volumes/NVM/Tensor64-Private/working/heldout_x5_pingpong_v2/captures/20261019_run2_reps1 --wait-lock 300 --session-limit 1200`
+  x 3 sessions (new output dir each), sc64_console_reset after each; score vs 6eb8f78.
 MoE (X3/X4): v1 123da15 rejected unrun (expert gate/up on CPU t64_gemv_i4_q6; SIM prices RSP streamed bank; my wording was
   ambiguous). v2 fix = SONNET MEDIUM zd 20261019-204344-d0b7: ffa392c (2-line be->gemv swap, checks pass by inspection), stopped at
   the guard before build (correct). After the guard passes: re-dispatch (`zd send --new claude --model sonnet --effort medium
