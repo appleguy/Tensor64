@@ -914,6 +914,7 @@ def main() -> None:
                 "lr": lr,
                 "grad_norm": round(float(gnorm), 3),
                 "tok_s": round((tokens_seen - tok0) / max(el, 1e-6)),
+                **({"elapsed_s": el} if args.step_timing else {}),
                 "tokens_seen": tokens_seen,
                 "qat": model.qat_enabled,
                 **({"loss_scope": "rank0_local_microbatch"} if is_distributed else {}),
@@ -943,8 +944,6 @@ def main() -> None:
                 if removed:
                     rec["pruned"] = removed
         if is_main and rec is not None:
-            if args.step_timing:
-                rec["elapsed_s"] = time.time() - t0
             rec["time"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
             line = json.dumps(rec)
             log_f.write(line + "\n")
