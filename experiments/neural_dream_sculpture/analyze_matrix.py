@@ -25,6 +25,11 @@ CONTRASTS=(
  ("caustic_full","full","Different trained family, same geometry"),
  ("ultraviolet","full","Curated color palette"),
  ("bioluminescent","full","Curated color palette"),
+ ("anchor_2d","2d_only","Learned-state anchor enabled, same 2D scene"),
+ ("coral_longtrain","2d_only","New learned coral weights, same 2D geometry; family also changes"),
+ ("mesh192","lowmesh","192 versus 256 triangle tessellation"),
+ ("mesh144","lowmesh","144 versus 256 triangle tessellation"),
+ ("mesh144_period6","mesh144","NCA and tex cadence 6 at 144 triangles; changes two axes"),
 )
 
 def analyze(folder:Path):
@@ -65,8 +70,18 @@ def analyze(folder:Path):
             delta_cpu_phase_us=phase_deltas,
             physical_sessions_per_mode=1,
             warning="Unreplicated short sessions, not confidence interval or engine utilization"))
+    # A requested ROM with a launcher log but no validated capture is a
+    # *failed/blocked attempt*. Requested ROMs without launcher logs were
+    # never attempted and must never appear as completed physical data.
+    requested=summary.get("requested_names",[])
+    blocked=[n for n in requested if n not in completed and
+             (folder/f"{n}.launcher.log").exists()]
+    unattempted=[n for n in requested if n not in completed and n not in blocked]
     return dict(schema="neural_dream_matrix_analysis_v1",
                 measured_physical=True,full_matrix_complete=bool(summary.get("complete")),
+                requested_variants=requested,blocked_variants=blocked,
+                unattempted_variants=unattempted,
+                batch_failure_reason=summary.get("failure_reason"),
                 available_variants=sorted(completed),comparisons=contrasts,
                 quality="No external video or blinded aesthetic verdict included",
                 performance_caution="USB debug frame pacing, CPU CP0 phase intervals; no isolated RSP/RDP utilization or VI scanout data")

@@ -1,0 +1,85 @@
+{
+  "schema": "neural_dream_matched_style_temporal_v1",
+  "evidence": "HOST-TRAINING-AND-NUMERICAL-NOT-PHYSICAL",
+  "family": "coral",
+  "iterations_per_arm": 160,
+  "same_seed": 20261626,
+  "train_count": 12,
+  "holdout_count": 5,
+  "temporal_horizons": [
+    20,
+    40,
+    64
+  ],
+  "style_metric": "handcrafted four-channel Gram on centered image, dx,dy,4-neighbor Laplacian",
+  "comparison": "matched warmstart/seed/samples/Adam schedule; different losses/horizons",
+  "note": "Neither candidate is automatically promoted. Gram statistics measure texture structure, not human aesthetic preference.",
+  "results": {
+    "original_q8": {
+      "20": {
+        "image_mse": 0.01040326,
+        "gram_style_error": 0.00040748,
+        "spatial_std": 0.27249509
+      },
+      "40": {
+        "image_mse": 0.05986463,
+        "gram_style_error": 0.10111098,
+        "spatial_std": 0.45962524
+      },
+      "80": {
+        "image_mse": 0.07080021,
+        "gram_style_error": 0.09405334,
+        "spatial_std": 0.44630164
+      },
+      "160": {
+        "image_mse": 0.1387196,
+        "gram_style_error": 0.14678946,
+        "spatial_std": 0.42068893
+      }
+    },
+    "pixel_only_20": {
+      "20": {
+        "image_mse": 0.01170717,
+        "gram_style_error": 0.0001317,
+        "spatial_std": 0.28101873
+      },
+      "40": {
+        "image_mse": 0.07122421,
+        "gram_style_error": 0.08344249,
+        "spatial_std": 0.4473803
+      },
+      "80": {
+        "image_mse": 0.1150739,
+        "gram_style_error": 0.02089698,
+        "spatial_std": 0.38097444
+      },
+      "160": {
+        "image_mse": 0.23080318,
+        "gram_style_error": 0.00211908,
+        "spatial_std": 0.26260942
+      }
+    },
+    "gram_style_temporal": {
+      "20": {
+        "image_mse": 0.01313999,
+        "gram_style_error": 0.00053211,
+        "spatial_std": 0.28372023
+      },
+      "40": {
+        "image_mse": 0.05148349,
+        "gram_style_error": 0.0104056,
+        "spatial_std": 0.39900684
+      },
+      "80": {
+        "image_mse": 0.1598715,
+        "gram_style_error": 0.00255632,
+        "spatial_std": 0.29684231
+      },
+      "160": {
+        "image_mse": 0.32763538,
+        "gram_style_error": 0.01902545,
+        "spatial_std": 0.09795365
+      }
+    }
+  }
+}

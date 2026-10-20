@@ -50,6 +50,21 @@ class ImageNCATests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 checked_matrix(test_path,root)
 
+    def test_gram_style_gradient_numerical_finite_difference(self):
+        from train_style_nca import gram_style_loss_and_gradient
+        rng=np.random.default_rng(640)
+        x=rng.uniform(.2,.8,(2,32,32)).astype(np.float64)
+        target=rng.uniform(.2,.8,(2,32,32)).astype(np.float64)
+        val,grad=gram_style_loss_and_gradient(x,target)
+        self.assertGreater(val,0.)
+        for ix in [(0,3,14),(1,19,26),(1,31,0)]:
+            h=1.e-5
+            hi=x.copy();lo=x.copy()
+            hi[ix]+=h;lo[ix]-=h
+            diff=(gram_style_loss_and_gradient(hi,target)[0]-
+                  gram_style_loss_and_gradient(lo,target)[0])/(2*h)
+            self.assertAlmostEqual(float(grad[ix]),float(diff),places=6)
+
     def test_longtrain_coral_is_opt_in_and_passes_holdout_gate(self):
         from build_matrix import plan
         from validate_fixed_nca import load_header,simulate
@@ -241,6 +256,27 @@ class ImageNCATests(unittest.TestCase):
             self.assertEqual(len(matches),2)
             self.assertTrue(any("999999" in x for x in matches))
             self.assertTrue(any("999997" in x for x in matches))
+
+    def test_incomplete_matrix_reports_blocked_and_unattempted(self):
+        import tempfile
+        from pathlib import Path
+        from analyze_matrix import analyze
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/"summary.json").write_text(json.dumps({
+                "complete":False,
+                "failure_reason":"rejected by upstream guard",
+                "requested_names":["full","mesh144","mesh144_period6"],
+                "completed":[{"name":"full","fps":33.82,"rom_sha256":"a"*64}]}))
+            (root/"full.verified.json").write_text(json.dumps({
+                "evidence":"MEASURED-PHYS: CPU CP0 intervals + HOST-USB FPS",
+                "sample_blocks":3,"rom_sha256":"a"*64,
+                "timestamp_frame_fps":33.82,"interval_us":{"frame_us":29774.}}))
+            (root/"mesh144.launcher.log").write_text("guard failed before upload")
+            j=analyze(root)
+            self.assertEqual(j["blocked_variants"],["mesh144"])
+            self.assertEqual(j["unattempted_variants"],["mesh144_period6"])
+            self.assertFalse(j["full_matrix_complete"])
 
     def test_verified_matrix_analysis_disallows_unverified_rows(self):
         import tempfile
