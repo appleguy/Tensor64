@@ -18,6 +18,14 @@ Use 100-step runs of the L255 recipe argv exactly as in the profile receipt (`20
 2b. Speed-only probes on `--compile model` (parity not judged here; report loss@100 next to the baseline): `--defer-stats` (known +7.1 %), compile mode `max-autotune-no-cudagraphs`, mode `reduce-overhead` (CUDA graphs; say if it errors and why), `fullgraph=True` if it compiles, `dynamic=False` if not already; micro-batch x accum 128x4 and 32x16 (both keep 512 sequences per step; the eager sweet spot was 64x8). Use the scratch trainer copy; add flags only there. One table.
 2c. One paragraph: the ranked next three levers you would try and why, from the profile only.
 
+## Part 3 (added 13:2x, pre-registered; only if part 1 and 2 are done and you are inside the 3-hour cap): several jobs on ONE 4090
+Owner words (verbatim, 2026-10-20 ~13:1x): "It seems like we don't even use all the memory on the 4090's. Similar question is if we can do parallel training on the 4090s with useful speedup." Program lever L15/L17. Same venv, same 100-step L255 recipe argv, GPU 0 only, fresh run dirs, different train seeds per process, each process <= 4 CPU threads BelowNormal (<= 8 in total). Start the processes together (one `Start-Process` loop) and compute per-process steady tok/s over the steps all of them were running (use steps 20-80 only if the processes overlap there; say what window you used).
+- 3a: N=1 reference, eager and `--compile model` (reuse the part 2 numbers if from the same session).
+- 3b: N=2 concurrent, eager, then N=2 concurrent `--compile model`.
+- 3c: N=3 concurrent `--compile model` (3 x ~7.6 GB should fit in 24 GB; if it OOMs or spills, record the failure and the memory numbers, do not retry more than once). N=3 eager (3 x 8.8 GB) only if 3c fits with headroom.
+- Report per process tok/s, aggregate tok/s, aggregate speedup S = aggregate / single-process tok/s of the same mode, peak GB per process and the GPU total, GPU utilization and power from `nvidia-smi dmon` or `--query-gpu` samples every 2 s. **Pre-registered readout: S >= 1.15 = USEFUL, 0.95 <= S < 1.15 = NEUTRAL (time-slicing), S < 0.95 = HARMFUL.** Also say whether per-process rate is about single/N (pure time slicing) or better.
+Do not claim anything about MPS or Linux; this is native Windows WDDM only.
+
 ## Fixed decisions
 - Same venv and scratch root as before (`T:\z-scratch\t64q1\torch_upgrade_20261020\`), reuse `gate_runner.py`, `run_one.cmd` and the scratch trainer copy; never `pip install` into the queue venv, never touch `T:\z-scratch\t64q1\repo`, queue state, other run dirs, checkpoints or the frozen tokenizer. New run dirs under your scratch root.
 - GPU: ONE 4090, **GPU 0** only, once the Lead's handoff script has written `T:\z-scratch\t64q1\lane0_free_t64lead.txt` (it pauses the queue chain, waits for the lane-0 job to finish, removes lane 0 from `lanes.json`, clears the pause). Before every run your gate runner still requires GPU util < 5 % for 2 minutes and no queue job on the lane. Do not start before that file exists; wait for it with ONE blocking loop (for example a PowerShell `while (-not (Test-Path ...)) { Start-Sleep 20 }` with a 90-minute timeout), not repeated polling turns. GPU 1 and the 3090 (GPU 2) are off limits.
@@ -25,7 +33,7 @@ Use 100-step runs of the L255 recipe argv exactly as in the profile receipt (`20
 - CPU/RAM: <= 8 threads, BelowNormal, >= 32 GB free RAM, T: I/O <= 200 MB/s. Batch files written from the Mac need CRLF line endings; ship `.ps1` files rather than inline commands over ssh (ssh to WRX80 defaults to cmd).
 
 ## Never
-No spend, cloud, signup, system-wide change or admin step (stop and report). No change to the Mac repo's `train_t64cs.py`. No more than 3 hours of GPU 0 in total.
+No spend, cloud, signup, system-wide change or admin step (stop and report). No change to the Mac repo's `train_t64cs.py`. No more than 3 hours of GPU 0 in total (part 3 is optional inside that cap).
 
 ## Receipt
 `docs/research_notes/2026-10-20_torch_compile_seed2_profile_receipt_v1.md` (tables, commands, logs path, shas, parity verdict with the E(s) and G_k(s) rows, the profile tables, the lever table). Commit only your own new files with explicit paths (`git commit -m "..." -- <paths>`; others stage files in that checkout), then `herdr agent prompt t64-lead "[peer <you> via herdr; not the owner] compile seed2: curve <NOISE-EXPLAINED/FAIL>, val <PASS/FAIL>, profile top slices <...>, receipt <path>"` (authorized by the Lead for this task).
