@@ -19,7 +19,11 @@ def verify(sram:Path,rom:Path,manifest:Path,elf:Path,expected:Path)->dict:
     if meta.get('expected_sha256')!=oracle_sha or meta['source_sha256'].get('expected.json')!=oracle_sha:raise ValueError('CPU oracle digest/ROM binding')
     fp=hashlib.sha256(json.dumps(meta['source_sha256'],sort_keys=True).encode()).hexdigest()
     if fp!=meta['source_fingerprint'] or meta['rom_build_id']!='t64rom1:e2e'+fp[:20]:raise ValueError('source identity')
-    report=base_verify(sram,rom,manifest,elf,expected)
+    # The sim_e2e_v1 source-fingerprint gate (f99d23b) covers simulator-made fixtures (no 'oracle' key). SOL5 builder fixtures
+    # come from a C CPU oracle; their bytes are already bound above (expected_sha256 -> source fingerprint -> build id).
+    c_oracle='CPU' in exp.get('oracle','') and 'sim_source_sha256' not in exp
+    report=base_verify(sram,rom,manifest,elf,expected,allow_legacy_fixture=c_oracle)
+    if c_oracle:report['fixture_source']='C CPU oracle bound by expected_sha256; sim_e2e fingerprint not applicable'
     if report['status']!='accepted_bit_exact':raise ValueError('SOL5 token/logit parity failed')
     text,_=read_crc_checked_payload(sram.read_bytes());rows=text.splitlines()
     if meta.get('video_heartbeat_hz')==1:

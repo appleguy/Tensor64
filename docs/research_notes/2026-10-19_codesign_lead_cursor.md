@@ -195,3 +195,8 @@ Facts for picks (kept):
 - 19:4x z-agent Lead: goal self-management tooling landed (afb0be7, e3746a3: herdr-goal clear|pause|replace|set|status self). `status self` fails from ~/.local/bin symlink (herdr-goal:104 Path(__file__) not resolved -> claude_goal_state.py missing); reported with fix. Goal not set yet.
 - 19:4x glm-lead: W4 GLM Full STARTED 19:37 PDT on the merged Colibri build (request 0898b3e byte-identical; run dir strategic-review/t64-jit-runs/w4-capacity-review-0898b3e-r3; r1/r2 stopped at startup on guard fixes, no output lost); answer.md + receipt at end; Flash on WRX 3090 next. z-agent eb995a3 fixed herdr-goal symlink; `herdr-goal set self` scheduled once (log goals/herdr-goal.log). Fable trace: z-agent zd 20261019-193734-a6bd -> z-agent docs/research/fable-condition-trace-20261019.md.
 - 19:56 worker A done; reviewed; ROM A predictions frozen b7a7b53. 19:5x z-agent Fable trace done (47ebe63, 9ec4fde). Self-clear #6 at ~250k with B/C still building.
+- 19:58 PDT restart after self-clear #6. Goal review: KEPT unchanged (outcome still the held-out check per family; proof is
+  transcript-visible; no clock targets); re-set via herdr-goal self. Guard OK. ROM A HIL started 19:59 (bg; log
+  Tensor64-Private/working/heldout_rom_a_x6_sd_v1/captures/hil_run_1.log, then sc64_console_reset). Worker C 658d FAILED on a
+  transient guard check (no ROM yet; uncommitted sources) -> re-prompted wA:p9 19:59 to resume. Worker B 77a6 still working (receipt
+  staged: ROM 8da320b6, build8, 3 cases ctrl_resident/x5_pingpong/x5_pingpong_sd8; 6.79 MB PI/pass vs SIM 7.11 MB).
