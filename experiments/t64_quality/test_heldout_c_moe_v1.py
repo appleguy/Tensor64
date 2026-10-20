@@ -134,7 +134,7 @@ class HeldoutCMoeSdBootSourceTests(unittest.TestCase):
         for name in ("ERROR,sd_cart_init", "ERROR,sd_card_init", "ERROR,sd_geometry,lba0_read", "ERROR,sd_geometry,range_not_covered"):
             self.assertIn(name, main)
         self.assertIn("cart_init()", main)
-        self.assertLess(main.index("if(!sd_geometry_check())goto failed;"), main.index("for(unsigned rep=0;rep<T64_MOE_REPS"))
+        self.assertLess(main.index("if(!sd_geometry_check())goto failed;\n"), main.index("for(unsigned rep=0;rep<T64_MOE_REPS"))
         telemetry = (root / "benchmarks/n64/hardware_telemetry.c").read_text()
         self.assertIn('strncmp(line, "ERROR,", 6)', telemetry)
 

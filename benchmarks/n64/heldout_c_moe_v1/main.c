@@ -172,7 +172,9 @@ int main(void){
     dma_wait();PI_LAT=5;PI_PWD=5;PI_PGS=15;PI_RLS=1;if(PI_LAT!=5||PI_PWD!=5||PI_PGS!=15||PI_RLS!=1)goto failed;
     t64_hwtelemetry_logf("T64BENCH,PI_DOM1,lat=%u,pwd=%u,pgs=%u,rls=%u,status=%u\n",(unsigned)PI_LAT,(unsigned)PI_PWD,(unsigned)PI_PGS,(unsigned)PI_RLS,(unsigned)PI_STATUS);
     bool needs_sd=false,sd_geometry_ok=false;
-    if(!sd_geometry_check())goto failed;sd_geometry_ok=true; /* boot-time: SD case 3 is always built */
+    /* boot-time: SD case 3 is always built */
+    if(!sd_geometry_check())goto failed;
+    sd_geometry_ok=true;
     for(unsigned rep=0;rep<T64_MOE_REPS;rep++)for(unsigned p=0;p<T64_MOE_PROMPTS;p++){
         uint8_t *cur=(uint8_t*)prompt_blob+16;for(unsigned x=0;x<p;x++){unsigned len=read_be32(cur);cur+=4+((len*2+3)&~3u);}unsigned len=read_be32(cur);if(len!=126)goto failed;uint16_t *ids=memalign(16,len*2);if(!ids)goto failed;for(unsigned i=0;i<len;i++)ids[i]=(uint16_t)(((unsigned)cur[4+2*i]<<8)|cur[5+2*i]);
         for(unsigned c=0;c<4;c++){
