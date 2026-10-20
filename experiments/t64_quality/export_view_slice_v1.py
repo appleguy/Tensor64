@@ -35,6 +35,9 @@ VIEW_RECEIPT_SCHEMA = "t64-document-view-receipt-v1"
 EXPORT_SCHEMA = "t64-public-token-slice-export-v1"
 CHUNK_ROWS = 262_144
 DEFAULT_READ_CHUNK_BYTES = 64 << 20
+TRAIN_SHARD_TOKENS = 25_000_000
+PREFIX_650M_SHARDS = 26
+PREFIX_650M_TOKENS = TRAIN_SHARD_TOKENS * PREFIX_650M_SHARDS
 LOCKED_EVAL_BIT = 0b010
 VAL_BIT = 0b001
 PERSONA_BIT = 0b100
@@ -604,6 +607,109 @@ def _select_source_documents(ordinals: np.ndarray, lengths: np.ndarray, source_i
             np.asarray(selected_lengths, dtype="<i8"))
 
 
+def _adjust_selection_to_exact_budget(selected: dict[int, tuple[np.ndarray, np.ndarray]],
+                                      candidates: dict[int, np.ndarray],
+                                      candidate_lengths: dict[int, np.ndarray],
+                                      budget: int) -> None:
+    """Swap whole docs so token-index shards can have exact fixed lengths."""
+    current = sum(int(np.sum(lengths, dtype=np.uint64)) for _, lengths in selected.values())
+    if current > budget:
+        raise ValueError("whole-document selection exceeds the exact train token budget")
+    remaining = budget - current
+    if remaining == 0:
+        return
+
+    # Sort eligible lengths once. Searches prefer same-source swaps to retain
+    # view proportions; cross-source swaps are allowed only if needed and the
+    # normal 1% relative-share check below still applies.
+    sorted_candidates: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+    selected_sets = {sid: set(map(int, ords)) for sid, (ords, _) in selected.items()}
+    for sid, ords in candidates.items():
+        lengths = candidate_lengths[sid]
+        order = np.argsort(lengths, kind="stable")
+        sorted_candidates[sid] = (lengths[order], ords[order])
+
+    def best_swap(source_ids: list[int], delta_limit: int, same_source_only: bool):
+        best = None
+        for remove_sid, (remove_ords, remove_lengths) in selected.items():
+            for remove_i, (remove_ordinal, remove_length) in enumerate(
+                    zip(remove_ords, remove_lengths)):
+                old_len = int(remove_length)
+                for add_sid in source_ids:
+                    if same_source_only and add_sid != remove_sid:
+                        continue
+                    sorted_lens, sorted_ords = sorted_candidates[add_sid]
+                    lo = int(np.searchsorted(sorted_lens, old_len, side="right"))
+                    hi = int(np.searchsorted(sorted_lens, old_len + delta_limit, side="right"))
+                    pos = hi - 1
+                    while pos >= lo:
+                        new_len = int(sorted_lens[pos])
+                        delta = new_len - old_len
+                        if best is not None and delta < best["delta"]:
+                            break
+                        length_lo = int(np.searchsorted(sorted_lens, new_len, side="left"))
+                        found_ordinal = None
+                        for candidate_i in range(pos, length_lo - 1, -1):
+                            candidate_ordinal = int(sorted_ords[candidate_i])
+                            if candidate_ordinal not in selected_sets[add_sid]:
+                                found_ordinal = candidate_ordinal
+                                break
+                        if found_ordinal is not None:
+                            proposal = {
+                                "remove_sid": remove_sid,
+                                "remove_i": remove_i,
+                                "remove_ordinal": int(remove_ordinal),
+                                "remove_length": old_len,
+                                "add_sid": add_sid,
+                                "add_ordinal": found_ordinal,
+                                "add_length": new_len,
+                                "delta": delta,
+                            }
+                            if best is None or delta > best["delta"]:
+                                best = proposal
+                            if delta == delta_limit:
+                                return best
+                        pos = length_lo - 1
+        return best
+
+    all_sources = sorted(selected)
+    for _ in range(1024):
+        if remaining == 0:
+            return
+        swap = best_swap(all_sources, remaining, same_source_only=True)
+        if swap is None:
+            swap = best_swap(all_sources, remaining, same_source_only=False)
+        if swap is None or swap["delta"] <= 0:
+            raise ValueError(
+                f"cannot pack whole documents to the exact train budget; {remaining} tokens remain")
+        remove_sid = swap["remove_sid"]
+        add_sid = swap["add_sid"]
+        remove_ords, remove_lengths = selected[remove_sid]
+        remove_i = swap["remove_i"]
+        ord_values = remove_ords.tolist()
+        len_values = remove_lengths.tolist()
+        ord_values.pop(remove_i)
+        len_values.pop(remove_i)
+        selected_sets[remove_sid].remove(swap["remove_ordinal"])
+        if remove_sid == add_sid:
+            ord_values.append(swap["add_ordinal"])
+            len_values.append(swap["add_length"])
+            selected[remove_sid] = (np.asarray(ord_values, dtype="<i8"),
+                                    np.asarray(len_values, dtype="<i8"))
+            selected_sets[add_sid].add(swap["add_ordinal"])
+        else:
+            selected[remove_sid] = (np.asarray(ord_values, dtype="<i8"),
+                                    np.asarray(len_values, dtype="<i8"))
+            add_ords, add_lengths = selected[add_sid]
+            selected[add_sid] = (
+                np.append(add_ords, np.int64(swap["add_ordinal"])),
+                np.append(add_lengths, np.int64(swap["add_length"])),
+            )
+            selected_sets[add_sid].add(swap["add_ordinal"])
+        remaining -= int(swap["delta"])
+    raise ValueError("exact train budget adjustment exceeded 1024 whole-document swaps")
+
+
 def _select_documents(root: dict[str, Any], candidates: dict[str, dict[int, np.ndarray]],
                       candidate_lengths: dict[str, dict[int, np.ndarray]],
                       view_weights: dict[int, int], budgets: dict[str, int], seed: int):
@@ -616,6 +722,12 @@ def _select_documents(root: dict[str, Any], candidates: dict[str, dict[int, np.n
             ords, lengths = _select_source_documents(
                 candidates[split][sid], candidate_lengths[split][sid], sid, quota, split_seed)
             selected[split][sid] = (ords, lengths)
+
+    if budgets["train"] % TRAIN_SHARD_TOKENS:
+        raise ValueError(
+            f"train token budget must be a multiple of {TRAIN_SHARD_TOKENS:,} tokens")
+    _adjust_selection_to_exact_budget(selected["train"], candidates["train"],
+                                      candidate_lengths["train"], budgets["train"])
 
     records: list[dict[str, int | str]] = []
     for split in ("train", "val"):
@@ -737,17 +849,64 @@ def _write_licenses(path: Path, sources: dict[int, dict[str, Any]],
 
 
 def _stream_selected_documents(root: dict[str, Any], records: list[dict[str, int | str]],
-                               output_dir: Path, read_chunk_bytes: int) -> str:
+                               output_dir: Path, read_chunk_bytes: int,
+                               expected_train_tokens: int,
+                               shard_tokens: int = TRAIN_SHARD_TOKENS
+                               ) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
     if read_chunk_bytes < 2 or read_chunk_bytes % 2:
         raise ValueError("read chunk size must be a positive even number of bytes")
+    if shard_tokens <= 0 or expected_train_tokens % shard_tokens:
+        raise ValueError("train token budget must contain complete fixed-size shards")
     digest = hashlib.sha256()
+    prefix_digest = hashlib.sha256()
     cursor_tokens = 0
     record_index = 0
-    split_paths = {split: output_dir / f"{split}.bin" for split in ("train", "val")}
-    with (split_paths["train"].open("wb") as train_out,
-          split_paths["val"].open("wb") as val_out,
-          root["paths"]["tokens"].open("rb") as source):
-        outputs = {"train": train_out, "val": val_out}
+    val_path = output_dir / "val.bin"
+    shard_info: list[dict[str, Any]] = []
+    train_tokens_written = 0
+    shard_index = -1
+    shard_tokens_written = 0
+    shard_digest = None
+    train_out = None
+
+    def open_next_shard():
+        nonlocal shard_index, shard_tokens_written, shard_digest, train_out
+        if train_out is not None:
+            train_out.flush()
+            os.fsync(train_out.fileno())
+            train_out.close()
+            shard_info.append({
+                "filename": f"train_{shard_index:04d}.bin",
+                "token_count": shard_tokens_written,
+                "sha256": shard_digest.hexdigest(),
+                "cumulative_tokens": train_tokens_written,
+            })
+        shard_index += 1
+        shard_tokens_written = 0
+        shard_digest = hashlib.sha256()
+        train_out = (output_dir / f"train_{shard_index:04d}.bin").open("wb")
+
+    def write_train(data: bytes) -> None:
+        nonlocal train_tokens_written, shard_tokens_written
+        offset = 0
+        while offset < len(data):
+            if train_out is None or shard_tokens_written == shard_tokens:
+                open_next_shard()
+            remaining_in_shard_bytes = (shard_tokens - shard_tokens_written) * 2
+            count = min(len(data) - offset, remaining_in_shard_bytes)
+            if count % 2:
+                raise ValueError("train shard split would divide a uint16 token")
+            piece = data[offset:offset + count]
+            train_out.write(piece)
+            shard_digest.update(piece)
+            if shard_index < PREFIX_650M_SHARDS:
+                prefix_digest.update(piece)
+            written_tokens = count // 2
+            offset += count
+            shard_tokens_written += written_tokens
+            train_tokens_written += written_tokens
+
+    with val_path.open("wb") as val_out, root["paths"]["tokens"].open("rb") as source:
         while True:
             block = source.read(read_chunk_bytes)
             if not block:
@@ -769,28 +928,59 @@ def _stream_selected_documents(root: dict[str, Any], records: list[dict[str, int
                 if overlap_start < overlap_end:
                     lo = (overlap_start - cursor_tokens) * 2
                     hi = (overlap_end - cursor_tokens) * 2
-                    outputs[str(record["split"])].write(block[lo:hi])
+                    selected_bytes = block[lo:hi]
+                    if record["split"] == "train":
+                        write_train(selected_bytes)
+                    else:
+                        val_out.write(selected_bytes)
                 if overlap_end == end:
                     record_index += 1
                 else:
                     break  # The same whole document continues in the next block.
             cursor_tokens = block_end
-        train_out.flush()
         val_out.flush()
-        os.fsync(train_out.fileno())
         os.fsync(val_out.fileno())
+    if train_out is not None:
+        train_out.flush()
+        os.fsync(train_out.fileno())
+        train_out.close()
+        shard_info.append({
+            "filename": f"train_{shard_index:04d}.bin",
+            "token_count": shard_tokens_written,
+            "sha256": shard_digest.hexdigest(),
+            "cumulative_tokens": train_tokens_written,
+        })
     if cursor_tokens != root["tokens"] or record_index != len(records):
         raise ValueError("sequential read did not cover the root or all selected documents")
     expected_sha = _manifest_sha(root["files"], "general.bin")
     if digest.hexdigest() != expected_sha:
         raise ValueError("general.bin SHA-256 disagrees with root build manifest")
-    return digest.hexdigest()
+    if train_tokens_written != expected_train_tokens:
+        raise ValueError(
+            f"train stream wrote {train_tokens_written} tokens; expected {expected_train_tokens}")
+    if any(item["token_count"] != shard_tokens for item in shard_info):
+        raise ValueError("one or more train shards did not reach the required exact token count")
+    if train_out is None or len(shard_info) != expected_train_tokens // shard_tokens:
+        raise ValueError("train shard count disagrees with exact budget")
+    prefix_available = len(shard_info) >= PREFIX_650M_SHARDS
+    prefix_650m: dict[str, Any] = {
+        "shards": PREFIX_650M_SHARDS,
+        "tokens": PREFIX_650M_TOKENS,
+        "sha256": prefix_digest.hexdigest() if prefix_available else None,
+        "available": prefix_available,
+    }
+    if not prefix_available:
+        prefix_650m["reason"] = (
+            f"export contains {len(shard_info)} train shards, fewer than {PREFIX_650M_SHARDS}")
+    return digest.hexdigest(), shard_info, prefix_650m
 
 
 def _build_manifest(root: dict[str, Any], view: dict[str, Any], records: list[dict[str, int | str]],
                     counters: dict[str, dict[int, dict[str, int]]], targets: dict[str, dict[int, int]],
                     actual: dict[str, dict[int, dict[str, int]]], budgets: dict[str, int],
-                    output_dir: Path, input_general_sha256: str, seed: int) -> dict[str, Any]:
+                    output_dir: Path, input_general_sha256: str, seed: int,
+                    train_shards: list[dict[str, Any]],
+                    prefix_650m: dict[str, Any]) -> dict[str, Any]:
     sources = root["sources"]
     used_source_ids = {int(row["source_id"]) for row in records}
     per_source = {}
@@ -898,7 +1088,7 @@ def _build_manifest(root: dict[str, Any], view: dict[str, Any], records: list[di
             "spec": view_summary,
         },
         "selection": {
-            "algorithm": "splitmix64-first-fit-whole-documents-v1",
+            "algorithm": "splitmix64-first-fit-whole-documents-with-exact-budget-swaps-v1",
             "seed": seed,
             "train_source_weights_from": "view receipt target_tokens_by_source",
             "holdout_flag_masks": {"val_split": 1, "locked_eval": 2, "persona": 4},
@@ -907,12 +1097,19 @@ def _build_manifest(root: dict[str, Any], view: dict[str, Any], records: list[di
             "source_share_tolerance_relative": 0.01,
             "document_order": "ascending global document ordinal",
         },
+        "training_sharding": {
+            "tokens_per_shard": TRAIN_SHARD_TOKENS,
+            "boundary_unit": "global token index",
+            "document_spans": "global train token offsets; a document may cross a shard boundary",
+        },
         "tokenizer": {
             "vocab_size": 8192,
             "dtype": "uint16",
             "sha256": root["tokenizer_sha256"],
         },
         "outputs": totals,
+        "train_shards": train_shards,
+        "prefix_650M": prefix_650m,
         "sources": per_source,
         "view_preexcluded_locked_eval_documents": view["receipt"].get("locked_eval_hit_count", 0),
         "source_shard_provenance": provenance,
@@ -925,6 +1122,7 @@ def _build_manifest(root: dict[str, Any], view: dict[str, Any], records: list[di
             "per_document_metadata_included": False,
         },
         "total_payload_bytes": payload_bytes,
+        "total_size_scope": "payload and license files; export_manifest.json excluded",
         "total_size_bytes": payload_bytes,
         "total_size_gb": payload_bytes / 1_000_000_000,
     }
@@ -942,10 +1140,12 @@ def export_view_slice(root_path: Path, view_receipt_path: Path, tokenizer_path: 
         raise FileExistsError(f"create-only output already exists: {output_path}")
     if not output_path.parent.is_dir() or output_path.parent.is_symlink():
         raise ValueError("output parent directory must already exist and may not be a symlink")
-
     root = _load_root(root_path, tokenizer_path)
     view = _load_view(root, view_receipt_path)
     _validate_root_index(root)
+    if train_tokens % TRAIN_SHARD_TOKENS:
+        raise ValueError(
+            f"train token budget must be a multiple of {TRAIN_SHARD_TOKENS:,} tokens")
     candidates, candidate_lengths, counters = _collect_candidates(root, view)
     budgets = {"train": train_tokens, "val": val_tokens}
     records, targets, actual = _select_documents(
@@ -956,7 +1156,9 @@ def export_view_slice(root_path: Path, view_receipt_path: Path, tokenizer_path: 
     temporary = Path(tempfile.mkdtemp(prefix=f".{output_path.name}.tmp.",
                                       dir=str(output_path.parent)))
     try:
-        _stream_selected_documents(root, records, temporary, read_chunk_bytes)
+        input_general_sha256, train_shards, prefix_650m = _stream_selected_documents(
+            root, records, temporary, read_chunk_bytes, train_tokens,
+            shard_tokens=TRAIN_SHARD_TOKENS)
         _write_spans(temporary, "train", records)
         _write_spans(temporary, "val", records)
         used_sources = {int(row["source_id"]) for row in records}
@@ -964,19 +1166,16 @@ def export_view_slice(root_path: Path, view_receipt_path: Path, tokenizer_path: 
 
         manifest = _build_manifest(root, view, records, counters, targets, actual,
                                    budgets, temporary,
-                                   _manifest_sha(root["files"], "general.bin"), seed)
+                                   input_general_sha256, seed, train_shards, prefix_650m)
         manifest_path = temporary / "export_manifest.json"
-        # Include the manifest's bytes in total_size_bytes / total_size_gb.
-        for _ in range(4):
-            manifest["total_size_bytes"] = manifest["total_payload_bytes"] + len(_pretty_json(manifest))
-            manifest["total_size_gb"] = manifest["total_size_bytes"] / 1_000_000_000
         manifest_bytes = _pretty_json(manifest)
         manifest_path.write_bytes(manifest_bytes)
         with manifest_path.open("rb") as stream:
             os.fsync(stream.fileno())
-        actual_total = sum(path.stat().st_size for path in temporary.iterdir() if path.is_file())
-        if actual_total != manifest["total_size_bytes"]:
-            raise ValueError("export manifest total_size_bytes did not stabilize")
+        actual_payload = sum(path.stat().st_size for path in temporary.iterdir()
+                             if path.is_file() and path.name != "export_manifest.json")
+        if actual_payload != manifest["total_size_bytes"]:
+            raise ValueError("export manifest payload size does not match output files")
         if output_path.exists() or output_path.is_symlink():
             raise FileExistsError(f"create-only output appeared during export: {output_path}")
         os.rename(temporary, output_path)

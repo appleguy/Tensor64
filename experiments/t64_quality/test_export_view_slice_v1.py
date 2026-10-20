@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from experiments.t64_quality.document_corpus_view_v1 import METADATA_DTYPE
+import experiments.t64_quality.export_view_slice_v1 as exporter
 from experiments.t64_quality.export_view_slice_v1 import export_view_slice
 
 
@@ -118,7 +119,8 @@ def _write_root(base: Path) -> tuple[Path, Path, Path, Path]:
     return root, receipt_path, tokenizer, base
 
 
-def test_exports_only_unflagged_docs_and_hashes_payload(tmp_path: Path) -> None:
+def test_exports_only_unflagged_docs_and_hashes_payload(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(exporter, "TRAIN_SHARD_TOKENS", 20)
     root, receipt, tokenizer, base = _write_root(tmp_path)
     output = base / "export"
     manifest = export_view_slice(root, receipt, tokenizer, output, 40, 40, seed=123)
@@ -134,8 +136,23 @@ def test_exports_only_unflagged_docs_and_hashes_payload(tmp_path: Path) -> None:
         "urls_included": False,
         "per_document_metadata_included": False,
     }
+    assert manifest["training_sharding"]["tokens_per_shard"] == 20
+    assert manifest["training_sharding"]["boundary_unit"] == "global token index"
+    assert manifest["prefix_650M"] == {
+        "shards": 26,
+        "tokens": 650_000_000,
+        "sha256": None,
+        "available": False,
+        "reason": "export contains 2 train shards, fewer than 26",
+    }
+    assert manifest["train_shards"] == [
+        {"filename": "train_0000.bin", "token_count": 20,
+         "sha256": _sha(output / "train_0000.bin"), "cumulative_tokens": 20},
+        {"filename": "train_0001.bin", "token_count": 20,
+         "sha256": _sha(output / "train_0001.bin"), "cumulative_tokens": 40},
+    ]
     assert set(path.name for path in output.iterdir()) == {
-        "train.bin", "val.bin",
+        "train_0000.bin", "train_0001.bin", "val.bin",
         "train.doc_spans.start.npy", "train.doc_spans.length.npy",
         "val.doc_spans.start.npy", "val.doc_spans.length.npy",
         "LICENSES_AND_PROVENANCE.md", "export_manifest.json",
@@ -151,8 +168,15 @@ def test_exports_only_unflagged_docs_and_hashes_payload(tmp_path: Path) -> None:
     assert np.array_equal(val_length, np.full(4, 10, dtype="<i8"))
 
     root_data = np.fromfile(root / "general.bin", dtype="<u2")
+    exported_splits = {
+        "train": np.concatenate([
+            np.fromfile(output / "train_0000.bin", dtype="<u2"),
+            np.fromfile(output / "train_0001.bin", dtype="<u2"),
+        ]),
+        "val": np.fromfile(output / "val.bin", dtype="<u2"),
+    }
     for split, starts, lengths in (("train", train_start, train_length), ("val", val_start, val_length)):
-        exported = np.fromfile(output / f"{split}.bin", dtype="<u2")
+        exported = exported_splits[split]
         for start, length in zip(starts, lengths):
             doc = exported[int(start):int(start + length)]
             assert doc[-1] == 0
@@ -171,6 +195,7 @@ def test_exports_only_unflagged_docs_and_hashes_payload(tmp_path: Path) -> None:
 
     for filename, row in manifest["output_file_sha256"].items():
         assert _sha(output / filename) == row["sha256"]
+    assert not (output / "train.bin").exists()
     assert manifest["sources"]["0"]["train"]["tokens"] == 20
     assert manifest["sources"]["1"]["val"]["tokens"] == 20
     assert manifest["sources"]["1"]["train"]["locked_eval_documents_in_root_split"] == 1
@@ -195,3 +220,34 @@ def test_create_only_and_rejects_wrong_root_link(tmp_path: Path) -> None:
     bad_root.symlink_to(root, target_is_directory=True)
     with pytest.raises(ValueError, match="invalid corpus root"):
         export_view_slice(bad_root, receipt, tokenizer, base / "another_export", 40, 40, seed=1)
+
+
+def test_document_span_uses_global_offsets_across_shard_boundary(tmp_path: Path) -> None:
+    root_path, _, tokenizer, _ = _write_root(tmp_path)
+    root = exporter._load_root(root_path, tokenizer)
+    output = tmp_path / "streamed"
+    output.mkdir()
+    records = [
+        {"ordinal": 0, "split": "train", "start": 0, "length": 10},
+        {"ordinal": 1, "split": "train", "start": 10, "length": 10},
+        {"ordinal": 4, "split": "train", "start": 40, "length": 10},
+    ]
+
+    _, shards, prefix = exporter._stream_selected_documents(
+        root, records, output, read_chunk_bytes=16,
+        expected_train_tokens=30, shard_tokens=15)
+    exporter._write_spans(output, "train", records)
+
+    assert [row["token_count"] for row in shards] == [15, 15]
+    assert [row["cumulative_tokens"] for row in shards] == [15, 30]
+    assert prefix["available"] is False
+    starts = np.load(output / "train.doc_spans.start.npy", allow_pickle=False)
+    lengths = np.load(output / "train.doc_spans.length.npy", allow_pickle=False)
+    assert np.array_equal(starts, np.asarray([0, 10, 20], dtype="<i8"))
+    assert np.array_equal(lengths, np.full(3, 10, dtype="<i8"))
+    root_tokens = np.fromfile(root_path / "general.bin", dtype="<u2")
+    exported_tokens = np.concatenate([
+        np.fromfile(output / row["filename"], dtype="<u2") for row in shards
+    ])
+    expected = np.concatenate([root_tokens[0:10], root_tokens[10:20], root_tokens[40:50]])
+    assert exported_tokens.tobytes() == expected.tobytes()
