@@ -71,19 +71,30 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
-## LIVE 2026-10-19 18:30 PDT (supersedes the LIVE list in the 16:40 block)
-- DPO v2 GRADED (ledger 18:20): DPO s100 PS +.090 [+.062,+.117] but EOS .946 (loops on formatting prompts) -> not adopted;
-  RPO 1 epoch n.s. v3 RUNNING on cuda:1 since 18:19 (DPO s50, RPO a1 s100, RPO a1 s200) -> ~20:30; grade with
-  .../scratchpad/dpo2/grade.sh DPOoff_L97n_lr5e-6_s50 RPOoff_L97n_a1_lr5e-6_s100 RPOoff_L97n_a1_lr5e-6_s200 (same rule; a
-  winner needs a held-out IF confirmation). No winner -> on-policy mining from L97n (pre-registered fallback).
-- L258 (3090) ends ~20:00; waiter direct\L258_evals\launcher.py (dc0e940) then runs rescore vs L255+L257 + MC600 -> grade vs
-  L255 3.0917 (adopt if >0.018 better + MC not worse) + Q3-L258 (GLM -0.018, Luna -0.020). L258 = 18 block-steps (1.5x L255
-  compute): needs a co-design SIM fit number before any adoption (rule 16:40).
-- Background b4t3bo447 waits for the queue --tick chain to exit (~20:15, L256 done). THEN: (1) deploy main on WRX80
-  (`cd /d T:\z-scratch\t64q1\repo && git status && git pull`; tokenizer.json CRLF drift -> keep the lock); (2) append W5 ladder
-  `--append-jobs experiments\t64_quality\w5_codesign_proxy_ladder_v1.json` (16 train rows; X2 smoke fits 20.1 GB); (3) the new
-  tick runs L256 evals; (4) after W5 trains: val_rescore_v1 rows (fixed seed 1996 n1024) per budget vs X0, send to t64-codesign.
-- Luna zd 20261019-180423-065b: n64brew mirror resume (receipt to t64-lead).
+## HANDOFF 2026-10-19 20:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS above first; Lead on Opus high)
+DONE this session (ledger 16:34-20:35): DPO v1 collapsed -> RPO flag (--sft-alpha) added; v2/v3 graded: DPO s50 (L97n + 400
+teacher pairs, lr 5e-6) = FIRST IF arm to pass the pre-registered rule (PS .228 vs .172, +.057 [+.036,+.078]; MC600 equal; EOS
+.985) -> PROVISIONAL IF BEST, ckpt T:\z-scratch\t64q1\runs\direct_DPOoff_L97n_lr5e-6_s50\final.pt. DPO s100 +.090 but loops
+(EOS .946); RPO arms worse. L258 (6 loops) NOT adopted (-0.011 NLL, MC600 -.038). L257 does not fit the N64 as trained (co-design
+W1 v2). X2 GPU smoke fits (20.1 GB). O-054 applied (no disk-I/O gates for tape/GLM). L256 (10B G1) final.pt 20:34 after a GLM
+Flash page-in stall (WRX80 Lead now orders training ahead of GLM loads).
+LIVE (20:40):
+- WRX80 main deployed fd4f158. Queue tick (pid 5040, started via Invoke-CimMethod) runs L256 _eval/_factual on lanes 0/1, then
+  the 16 W5 proxy rows (w5_codesign_proxy_ladder_v1.json, appended 20:35). NEVER `schtasks /run t64q1_main`: that task is the
+  OLD train.py Q1 job (it exited harmlessly at 20:35). Start ticks with Invoke-CimMethod Win32_Process Create
+  '...english_facts_venv\Scripts\python.exe ...queue_english_facts_long_wrx80_v2.py --tick' (cwd repo).
+- 3090: GLM Flash W4 eval (glm-lead/t64-codesign), not ours.
+- Luna zd 20261019-180423-065b: n64brew human-mirror resume (O-052 item; receipt to t64-lead).
+- Luna zd 20261019-202546-8cd4: paraphrased held-out IF fixture (task doc 2026-10-19_luna_task_ifeval_paraphrase_heldout_v1.md).
+NEXT: (1) L256 grade when its queue evals finish: val_rescore_v1 fixed set (seed 1996 n1024) L256 vs L255 in one call (+ MC600
+paired, mc600_paired_v1.py) = "G1 as built" verdict -> ledger. (2) W5 rows: after each budget finishes, val_rescore_v1 on all arms
+(incl. both X0 seeds) -> table to t64-codesign (its advancement rule is frozen in 2026-10-19_w5_codesign_proxy_specs_v1.md).
+(3) IFP receipt -> run eval_ifeval_lite_v1.py --fixture ifeval_en_paraphrase_v1.jsonl x5 seeds on L97n, DPO s50, DPO s100 (direct
+launcher like dpo_off_L97n_direct_launcher.py, on a free GPU), grade with ifeval_bootstrap_ci_v1.py; DPO s50 adopted as IF best
+only if its paraphrase PS lift CI is above 0. (4) IF next lever: on-policy pairs from DPO s50 (dpo_onpolicy_mine_v1.py, 10K x k=8)
+and/or loop-aware rejected (degenerate repeats as rejected); pre-register before running. DPO grader: /private/tmp/claude-501/
+-Volumes-NVM-AI-Coding-Projects/a9992499-2cd2-4e85-954a-84f6772766b1/scratchpad/dpo2/grade.sh <arms> (copies + pools + MC + EOS).
+Herdr label: run `zagent-task-label "<task>"` on each task switch.
 
 ## HANDOFF 2026-10-19 16:40 PDT (O-046 self-clear at ~250k; READ OWNER ASKS + this block; Lead on Opus high)
 Since 15:58 (all in ledger 15:53 / 15:56 / 16:06 / 16:35): wave31 graded (teacher IF saturated, DPO base L97n); L257 NOT adopted
