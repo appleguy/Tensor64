@@ -246,3 +246,23 @@ ROM SHA and instrumentation flags. Result summaries stay under a fresh
 There are no automatic background attempts or hardware polling.
 For sufficient VI cadence assessment, an external HDMI capture device
 would be needed; host-observed debug log FPS is not a VI field counter.
+
+
+## Experimental Neural Dream v3 profiling controls
+
+`DREAM_NCA_PERIOD` and `DREAM_TEX_PERIOD` independently determine neural
+evolution and texture upload cadences (default 3 frames each; 6-frame
+counterfactual controls), while the color palette continues changing every
+rendered frame. `DREAM_BG_FAST=1` reduces repeated per-wedge trig to four
+trig calls per frame plus precomputed unit-circle vectors, with a reversible
+default reference implementation.
+
+`build_matrix.py --run` now generates 17 independently built ROMs with
+frozen SHA-256 hashes; `run_matrix_physical.py` preserves independent physical
+captured runs only when the W7 owner explicitly releases its console slot.
+`analyze_matrix.py <private-batch-folder>` compares **verified**, hashed
+physical captures, clearly treating CPU blocking intervals and host USB FPS
+as different from isolated RSP/RDP/VI engine utilization.
+
+See [v3 admission and frozen predictions](../../docs/research_notes/2026-10-20_neural_dream_v3_cadence_and_bg_fast.md)
+for the full physical receipt.
