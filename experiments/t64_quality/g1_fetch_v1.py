@@ -10,9 +10,10 @@ def sha(p):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("root", type=Path); ap.add_argument("--list", default="g1_fetch_list_v1.json"); ap.add_argument("--min-free-gib", type=float, default=200)
     a = ap.parse_args()
-    lst = json.loads((Path(__file__).parent / a.list).read_text())["files"]
+    lst = json.loads((Path(a.list) if Path(a.list).is_absolute() else Path(__file__).parent / a.list).read_text())["files"]
+    for w in lst: w["size"] = int(w["size"])
     for w in lst:
-        dest = a.root / w["name"] / Path(w["path"]).name
+        dest = a.root / w["name"] / (Path(w["path"]).name if w["name"] != "common_corpus" else str(Path(w["path"]).parent.name + "__" + Path(w["path"]).name))  # common_corpus reuses basenames across folders
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.is_file() and dest.stat().st_size == w["size"] and sha(dest) == w["sha256"]:
             print("OK", dest, flush=True); continue
