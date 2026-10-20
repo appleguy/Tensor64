@@ -305,3 +305,10 @@ Facts for picks (kept):
   Fresh session: ledger + Q6/W2 rows for all four families, then the /goal is done.
 - 22:28 v2.3 medians: ctrl_resident 432.1 (SIM -1.7%, prior +0.2%); x3_moe8 461.2 (SIM -13.1%, prior +2.2%); x3_moe8_sd8 471.0 (SIM -12.2%, prior +2.1%); x4_moe32 466.8 (SIM -13.5%, prior +2.1%)
 - 22:30 Ledger + Q6/W2 rows written (7ef7e66): goal condition met for all four families. Relaunch (self-clear #9) scheduled.
+- 22:31 PDT restart after self-clear #9. Goal review: UPDATED (previous goal met at 7ef7e66). New goal = make the SIM trustworthy for
+  the two families it failed (X5 overlap term +38%, MoE slot-resident experts -13%, I-cache blind spot): fit fixes on tonight's
+  captures only, test each fix on a NEW-geometry plan (prediction commit -> verified MEASURED-PHYS -> residual), then regenerate the
+  W1 Pareto. Reason: the lane's evidence bar (held-out residual <= 10% per chosen family) fails on 2 of 4 families, and the Pareto
+  depends on them. W6 brief + GLM grading kept out of done (external inputs). Re-set via herdr-goal self (bg). Guard OK.
+  Workers landed: engram/tokenizer d25cbe6, assumption audit 9c2447e, teacher plan 965e735, code placement ab789dd; Luna 821d
+  (tokenizer cmp) still working.
