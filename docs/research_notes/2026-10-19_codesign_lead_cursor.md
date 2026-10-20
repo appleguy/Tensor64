@@ -898,3 +898,7 @@ Facts for picks (kept):
   Owner via t64-lead "N64 maybe stuck?": sc64_console_reset.py SUCCESS (responds, no physical reset), replied to t64-lead.
   Console released to Neural Dream 15:04. Results 2daa8a7/80ebcb3, ledger f9830e2 (pushed). My own expectation misses recorded
   (128x512 -1.60% outside [-1.5,+0.5]; "all four HIT" wrong because SOL5 is 80.3 at 8192x128).
+- 15:1x Neural Dream peer released the console back (10 v4 captures PASS, neural-dream-physical-v4-20261020T220630Z). Its mesh144
+  launch failed closed at 15:09:36 in check_upstream_main_only.sh ("could not verify origin branches", exit 2 = ls-remote to
+  GitHub failed); my own push failed once ~15:1x too -> transient GitHub reachability, not a console fault. Guard re-run 15:10:23
+  PASS. Console idle and free; no session of mine running.
