@@ -327,3 +327,13 @@ Facts for picks (kept):
   W4 Full (Mac) still running. Plan: grade all four blind together when Full lands (not part of the /goal).
 - 22:58 plan header corrections (audit rows 4/7/9/10/13); eval instrument + teacher Stage 0 dispatched; T64 Lead heads-up; handoff #10, self-clear.
 - 22:59 self-clear #10 ABORTED: the 22:31 herdr-goal set fired at turn end together with the relaunch /exit -> "/exit" typed into the /goal text, goal truncated, relaunch "did not exit". Reported to z-agent Lead (per-pane lock suggestion). Workaround: herdr-goal pause self (waits on 5 workers) -> self-clear in the next turn -> fresh session re-sets the goal from goals/t64-codesign.txt (correct text).
+- 23:01 PDT restart after self-clear #10 (fresh session). Goal review: KEPT unchanged (outcome = SIM trustworthy for X5 + MoE on
+  new-geometry held-out plans, then Pareto; proof = SIM-fix commit -> prediction commit -> verified capture/residual; no clock
+  targets); re-set via herdr-goal self (bg; z-agent c5a286c fixed the goal/relaunch race with a per-pane lock). Guard OK.
+  Landed: X5 v3 ROM 14e1 (6c2e3ce + 0d44e0b; ROM 9609f359, 16 tests, $2.15) REVIEWED: ring sched + cpu_read_ranges correct
+  (slot reuse only after k-3 last pass; CPU reads only norms+step embeds tail; alloc-time wb+inv). Eval instrument 6065 (771d33a,
+  $0.89; answer-span set 648 items, short of 5k; L255 has 1 seed -> 1B proxy L240/L252s/L241/L253s). Teacher Stage 0 3cb2614
+  (Qwen3.5 95.3% exact 8K rows; run sheet; Stage 3 trainer missing) -> ALM trainer task f816d75, Sonnet zd 20261019-230355-e32d.
+  MY PRIOR (ANALYTIC event model mirroring main.c poll points, scratchpad ring_prior.py): x5g3_ring_cr ~530 (range 490-555), not
+  470-490: the next DMA issues only at pass boundaries/fences, so PI idles up to one pass per transfer; x5g3 ~877; x5g3_cr ~800.
+  Co-design idea: PI-completion interrupt issuing the next DMA would remove the gap (-> ~460-470 PI-bound).
