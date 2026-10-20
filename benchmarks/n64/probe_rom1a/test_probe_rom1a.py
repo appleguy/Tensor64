@@ -135,6 +135,14 @@ class ProbeRom1aVerifierTests(unittest.TestCase):
                 symbols, check_dmem_bounds.frozen_cases(HERE / "manifest.json")
             )
 
+    def test_rspq_handlers_mask_command_id_from_a0_counts(self):
+        # a0 holds the first command word, whose top byte is the overlay and
+        # command id. Using it unmasked as a loop count crashed v2b/v2d.
+        source = (HERE / "rsp_i4_probe.S").read_text(encoding="utf-8")
+        compute = source.split("Probe_Compute:", 1)[1].split("\n\n", 1)[0]
+        self.assertNotRegex(compute, r"move\s+s6,\s*a0\b")
+        self.assertRegex(compute, r"andi\s+s6,\s*a0,\s*0xFF\b")
+
     def test_complete_capture(self):
         result = verify_probe_rom1a.verify_capture(capture(), MANIFEST)
         self.assertEqual(result["status"], "validated_complete")

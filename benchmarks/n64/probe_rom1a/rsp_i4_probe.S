@@ -238,9 +238,13 @@ Probe_Preload:
     nop
 
 Probe_Compute:
-    /* a0 k, a1 mode; inputs remain resident from Probe_Preload. */
+    /* a0 k, a1 mode; inputs remain resident from Probe_Preload.
+     * a0 is the first command word: bits 24-31 carry the overlay/command id
+     * (0x22 here), so keep only k. An unmasked k = 0x22000001 ran the dot
+     * loop ~570M times, wrapped P_OUT stores over the rspq DMEM queue and
+     * crashed ROM 1a v2b/v2d on the console (rspq_syncpoint_wait timeout). */
     move s7, ra
-    move s6, a0
+    andi s6, a0, 0xFF
     move s1, a1
     jal  .Lcompute
     nop
