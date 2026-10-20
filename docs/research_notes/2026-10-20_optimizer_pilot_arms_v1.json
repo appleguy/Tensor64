@@ -1,0 +1,21 @@
+{
+  "schema": "tensor64.optimizer_pilot_arms.v1",
+  "date": "2026-10-20",
+  "source": "docs/research_notes/ULTRA_DECISION_LEDGER.md#PRE-REGISTRATION-OPTIMIZER-PILOT",
+  "stack": "torch 2.14.1+cu126; triton-windows; --compile model; GPU runs deferred",
+  "base_recipe": {
+    "steps": 381, "batch_size": 64, "grad_accum": 8, "seq_len": 256,
+    "lr": 0.001, "lr_schedule": "wsd", "wsd_cooldown_frac": 0.1,
+    "warmup": 20, "weight_decay": 0.1, "engram_lr_mult": 5.0,
+    "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+    "train_seed_a": 1996, "test_seeds": [1997, 2001], "val_seed": 1996,
+    "val_n": 1024, "compile": "model"
+  },
+  "stages": {
+    "A1": {"optimizer": "adamw", "qat_start_frac": 1.0, "lr_grid": [0.0005, 0.001, 0.002], "seed": 1996, "selection": "lowest fixed-val general NLL; one factor-of-two edge extension at most"},
+    "A2": {"optimizer": "normuon", "qat_start_frac": 1.0, "lr": "AdamW*", "muon_lr_mult_grid": [0.5, 1.0, 2.0], "seed": 1996, "selection": "lowest fixed-val general NLL; one factor-of-two edge extension at most"},
+    "B": {"optimizers": ["adamw", "normuon"], "qat_start_fracs": [1.0, 0.85], "seeds": [1997, 2001], "include_recipe_lr_adamw_if_adamw_star_differs_from_0.001": true}
+  },
+  "output_root": "T:\\z-scratch\\t64q1\\optimizer_pilot_20261020\\runs",
+  "launcher_metadata_root": "T:\\z-scratch\\t64q1\\optimizer_pilot_20261020\\launcher"
+}
