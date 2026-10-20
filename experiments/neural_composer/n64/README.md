@@ -70,7 +70,7 @@ sign-extended to **INT16 RDRAM DMA staging** (128 B input, 1024 B weights),
 computes 512 signed products across eight RSP vector lanes with
 VMUDH/VMADH and writes exact signed INT32 planar MD/HI results (32 B).
 `rsp_i8_ref.c` is the independent host numeric reference. The test covers
-128 deterministic vectors, 8,192 output values, negatives and boundary
+128 deterministic vectors, 1,024 output values, negatives and boundary
 values. Native microcode assembly and linking are verified.
 
 A separate `NC_RSP_ENABLE=1` variant runs a startup reference comparison;
@@ -87,3 +87,12 @@ The ROM variants are `neural_composer_audio_sN_rsp0.z64` and
 work per second, not RSP GEMV frequency. RSP GEMV frequency is one
 512-MAC tile per 32 output buffers. Actual frequency and timing require
 console evidence.
+
+
+**Deployment guard:** S0/RSP0 must be validated first. Do **not** send
+an `rsp1` ROM to the physical console until a functional guest-side
+(Ares or equivalent) proof demonstrates the preflight output exactly
+matches the independent signed-INT8 host reference. The bounded
+SC64 session/recovery requirement alone does not make a new RSP
+microcode hang safe. Preserve and diagnose any emulator or physical
+failure before expanding to longer stress tests.
