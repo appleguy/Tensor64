@@ -57,7 +57,7 @@ class TinyHF(nn.Module):
     def set_output_embeddings(self, m):
         self.lm_head = m
 
-    def forward(self, input_ids, attention_mask=None):
+    def forward(self, input_ids, attention_mask=None, use_cache=None):
         x = self.model.embed_tokens(input_ids) + self.model.pos(torch.arange(input_ids.shape[1]))
         for blk in self.model.layers:
             x = blk(x)
@@ -177,3 +177,65 @@ def test_misaligned_windows_are_skipped_and_counted(toks):
     for _ in range(3):  # keep drawing so the special-token doc is hit
         sd.make_batch(stream, tt, st, tl, sl, tt.token_to_id("<|endoftext|>"), st.token_to_id("<|endoftext|>"), 2, ctr)
     assert ctr.skipped_misaligned >= 1
+
+
+@pytest.mark.parametrize("failure", ["loss", "grad"])
+def test_nonfinite_steps_leave_parameters_and_adam_state_unchanged(toks, tmp_path, failure):
+    teacher, student, tt, st = _build(toks)
+    tr = sd.Trainer(teacher, student, tt, st, sd.ListSource(_docs()), _cfg(tmp_path / "nan", max_steps=4), "cpu")
+    # Seed AdamW state with a valid optimizer step, then inject a non-finite loss/gradient.
+    tr.step()
+    before_params = [p.detach().clone() for _, p in tr.params]
+    before_state = copy.deepcopy(tr.opt.state_dict())
+    def bad_forward():
+        p = tr.params[0][1]
+        if failure == "grad":
+            p.register_hook(lambda grad: torch.full_like(grad, float("nan")))
+            loss = p.sum()
+        else:
+            loss = p.sum() * torch.tensor(float("nan"))
+        return loss, types.SimpleNamespace(n_groups=0, unaligned_bytes=0, total_bytes=0, aligned_bytes=0)
+    tr._forward_micro = bad_forward
+    result = tr.step()
+    assert result["skipped_nonfinite"] and tr.ctr.skipped_nonfinite == 1
+    assert all(torch.equal(p, q) for (_, p), q in zip(tr.params, before_params))
+    after_state = tr.opt.state_dict()
+    assert after_state["state"].keys() == before_state["state"].keys()
+    for key in before_state["state"]:
+        for name, value in before_state["state"][key].items():
+            got = after_state["state"][key][name]
+            assert torch.equal(got, value) if torch.is_tensor(value) else got == value
+    with pytest.raises(FloatingPointError, match="3 consecutive"):
+        tr.step()
+        tr.step()
+    assert not list((tmp_path / "nan").glob("ckpt_*.pt"))
+
+
+def test_batch_windows_must_divide_micro_batch(toks, tmp_path):
+    teacher, student, tt, st = _build(toks)
+    with pytest.raises(ValueError, match="must be divisible"):
+        sd.Trainer(teacher, student, tt, st, sd.ListSource(_docs()),
+                   _cfg(tmp_path / "bad-batch", batch_windows=64, micro_batch=12), "cpu")
+
+
+def test_resume_uses_current_learning_rate(toks, tmp_path, capsys):
+    t1, s1, tt, st = _build(toks)
+    first = sd.Trainer(t1, s1, tt, st, sd.ListSource(_docs()), _cfg(tmp_path / "lr", max_steps=2, ckpt_every=0, lr=1e-3), "cpu")
+    first.train(until=2)
+    t2, s2, _, _ = _build(toks)
+    second = sd.Trainer(t2, s2, tt, st, sd.ListSource(_docs()), _cfg(tmp_path / "lr", max_steps=3, ckpt_every=0, lr=2e-3, resume="auto"), "cpu")
+    second.train(until=2)
+    assert second.opt.param_groups[0]["base_lr"] == pytest.approx(2e-3)
+    assert "resume base_lr differs for lr" in capsys.readouterr().out
+
+
+def test_bf16_merge_lost_fraction_and_fp32_cast():
+    model = nn.Module()
+    model.linear = sd.LoRALinear(nn.Linear(2, 2, bias=False), r=1, alpha=1)
+    with torch.no_grad():
+        model.linear.base.weight.copy_(torch.tensor([[1.0, 1.0], [1.0, 1.0]]))
+        model.linear.A.copy_(torch.tensor([[1.0, 1.0]]))
+        model.linear.B.copy_(torch.tensor([[0.001], [0.01]]))
+    # bf16 ULP at 1 is 1/128: half-ULP is 1/256. Deltas are .001 (lost), .01 (kept).
+    assert sd.merge_lora_fp32(model) == pytest.approx(0.5)
+    assert model.linear.weight.dtype == torch.float32

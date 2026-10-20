@@ -77,3 +77,12 @@ Safetensors header: LM body 498.1 M, 248K embedding 254.3 M, student 506.5 M, Lo
 3. **Hybrid CE**: `--ce-weight` exists but is off; turn it on only as a separate arm.
 4. Whether to also run the 2B-untouched cross-tokenizer KD arm (#3) with this same loss: it needs a teacher/student pair with different tokenizers, which is exactly what `alm_loss` + `make_batch` support (teacher = 2B, student = a 11M model trained from scratch); only a different trainer driver is missing.
 
+## Addendum 2026-10-20: review fixes
+
+- **fp32 merged export:** merge/cast helper promotes the student and merged LoRA weights to fp32; `merge_bf16_lost_frac` records the fraction of LoRA delta elements below half a bf16 ULP at their base weights. Run sheet scores fp32 as primary, bf16 as secondary, and requires fp32 downstream when BPB differs by more than 0.005.
+- **Non-finite guard:** non-finite loss or clipped gradient norm skips the optimizer update, increments `counters.skipped_nonfinite`, logs the skipped step, and raises after three consecutive skips.
+- **Cache disabled:** teacher and student forwards pass `use_cache=False`.
+- **Batch accumulation:** trainer rejects `batch_windows` not divisible by `micro_batch` with a clear `ValueError`.
+- **Resume learning rates:** current `lr` and `embed_lr` replace saved optimizer base rates; differing current config values are logged.
+- **Verification:** `/opt/anaconda3/bin/python -m pytest experiments/teacher_transfer_v1/tests -q` — **33 passed, 1 warning**, including the realistic `tau=100, gamma=0.1, debias=True` hand-formula case. Default Python 3.15 has no pytest and the repository Python 3.14 virtualenv has no PyTorch.
+- **Not verified here:** real Qwen3.5 forward/cache behavior and HF `save_pretrained` export/load still require the real stack; CPU tests exercise the merge/cast/stat helper directly. No Qwen checkpoint or GPU was available or used.

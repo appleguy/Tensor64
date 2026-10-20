@@ -109,6 +109,22 @@ def test_hand_built_loss_matches_formula():
     assert torch.allclose(g_kl, g_ce, atol=1e-9)
 
 
+def test_realistic_tau_gamma_debiased_merged_group_matches_formula():
+    # Same two-tokenizer alignment, with non-identical logits. The first chunk's
+    # boundary mass is below gamma; the second closes one merged group.
+    tau, gamma = 100.0, 0.1
+    a = al.align_sequences(np.array([0, 2, 2, 1]), np.array([0, 1, 3, 1]))
+    c = _collate(a, 4, 4)
+    t_main = torch.tensor([[0.0, -1.0, -2.0, -0.5]])
+    s_main = torch.tensor([[0.0, -0.5, -3.5, -0.25]])
+    t_sp = torch.tensor([[-9.0, -9.0, math.log(0.05), math.log(0.9)]])
+    s_sp = torch.tensor([[-9.0, -9.0, math.log(0.4), math.log(0.6)]])
+    loss, stats = al.alm_loss(t_main, t_sp, s_main, s_sp, c, tau=tau, gamma=gamma, debias=True)
+    want = _manual_binary_kl(-3.5 + math.log(0.9), -4.25 + math.log(0.6), tau)
+    assert stats.n_groups == 1 and stats.aligned_bytes == 5 and stats.unaligned_bytes == 0
+    assert loss.item() == pytest.approx(want, rel=1e-3, abs=1e-9)
+
+
 def test_gradient_flows_only_into_student():
     a = al.align_sequences(np.array([0, 2, 2, 1]), np.array([0, 1, 3, 1]))
     c = _collate(a, 4, 4)

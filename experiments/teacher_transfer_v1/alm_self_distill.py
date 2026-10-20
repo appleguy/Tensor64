@@ -194,6 +194,7 @@ class Counters:
     groups: int = 0
     aligned_bytes: int = 0
     unaligned_bytes: int = 0
+    skipped_nonfinite: int = 0
 
 
 def make_batch(stream: WindowStream, ttok, stok, t_lens, s_lens, t_bos: int, s_bos: int, n: int, ctr: Counters):
@@ -284,10 +285,12 @@ class Cfg:
 
 class Trainer:
     def __init__(self, teacher, student, ttok, stok, source, cfg: Cfg, device="cpu", extra_receipt: dict | None = None):
+        c = cfg
+        if c.micro_batch <= 0 or c.batch_windows % c.micro_batch:
+            raise ValueError(f"batch_windows ({c.batch_windows}) must be divisible by micro_batch ({c.micro_batch})")
         self.cfg, self.device = cfg, torch.device(device)
         self.teacher, self.student, self.ttok, self.stok = teacher, student, ttok, stok
         self.extra = extra_receipt or {}
-        c = cfg
         self.t_lens = AL.token_byte_lengths(ttok, _vocab_rows(teacher))
         self.s_lens = AL.token_byte_lengths(stok, _vocab_rows(student))
         self.t_bmask = AL.boundary_mask(ttok, _vocab_rows(teacher))
@@ -310,6 +313,7 @@ class Trainer:
             g["base_lr"] = g["lr"]
         self.opt = torch.optim.AdamW(groups, betas=c.betas, weight_decay=c.weight_decay,
                                      fused=self.device.type == "cuda")
+        self._nonfinite_streak = 0
         self.total = c.total_steps()
         self.warmup = int(c.warmup_frac * self.total)
         self.wall0, self._session_tokens, self._session_tokens0 = None, 0, 0
@@ -340,11 +344,11 @@ class Trainer:
         al = {k: v.to(self.device) for k, v in al.items()}
         amp = torch.autocast(self.device.type, dtype=torch.bfloat16, enabled=c.bf16)
         with torch.no_grad(), amp:
-            tl = self.teacher(input_ids=t_ids, attention_mask=t_mask).logits
+            tl = self.teacher(input_ids=t_ids, attention_mask=t_mask, use_cache=False).logits
             t_main, t_sp = AL.token_stats(tl, t_ids, self.t_bmask.to(self.device))
             del tl
         with amp:
-            sl = self.student(input_ids=s_ids, attention_mask=s_mask).logits
+            sl = self.student(input_ids=s_ids, attention_mask=s_mask, use_cache=False).logits
         s_main, s_sp = AL.token_stats(sl, s_ids, self.s_bmask.to(self.device))
         loss, st = AL.alm_loss(t_main, t_sp, s_main, s_sp, al, c.tau, c.gamma, c.debias, c.diff)
         if c.ce_weight:
@@ -355,7 +359,7 @@ class Trainer:
 
     def step(self) -> dict:
         c = self.cfg
-        accum = max(1, c.batch_windows // c.micro_batch)
+        accum = c.batch_windows // c.micro_batch
         f = lr_factor(self.ctr.steps, self.total, self.warmup, c.schedule)
         for g in self.opt.param_groups:
             g["lr"] = g["base_lr"] * f
@@ -363,6 +367,8 @@ class Trainer:
         tot, groups, unal, tb = 0.0, 0, 0, 0
         for _ in range(accum):
             loss, st = self._forward_micro()
+            if not torch.isfinite(loss).all():
+                return self._skip_nonfinite(float("nan"))
             (loss / accum).backward()
             tot += loss.item() / accum
             groups += st.n_groups
@@ -372,11 +378,25 @@ class Trainer:
             self.ctr.aligned_bytes += st.aligned_bytes
             self.ctr.unaligned_bytes += st.unaligned_bytes
         gn = torch.nn.utils.clip_grad_norm_([p for _, p in self.params], c.clip).item()
+        if not math.isfinite(gn) or not math.isfinite(tot):
+            return self._skip_nonfinite(gn)
         self.opt.step()
+        self._nonfinite_streak = 0
         self.ctr.steps += 1
         self.step_losses.append(tot)
         return {"loss": tot, "grad_norm": gn, "lr": self.opt.param_groups[0]["lr"], "groups": groups,
                 "unaligned_frac": unal / max(1, tb)}
+
+    def _skip_nonfinite(self, grad_norm: float) -> dict:
+        self.ctr.skipped_nonfinite += 1
+        self.ctr.steps += 1
+        self._nonfinite_streak += 1
+        print(f"skipping non-finite step {self.ctr.steps} (loss/grad_norm={grad_norm}); "
+              f"consecutive={self._nonfinite_streak}", flush=True)
+        if self._nonfinite_streak >= 3:
+            raise FloatingPointError("3 consecutive optimizer steps had non-finite loss or gradient norm")
+        return {"loss": float("nan"), "grad_norm": grad_norm, "lr": self.opt.param_groups[0]["lr"],
+                "groups": 0, "unaligned_frac": 0.0, "skipped_nonfinite": True}
 
     # -- checkpoint / receipt
     def _ckpt_path(self, step: int) -> Path:
@@ -402,6 +422,18 @@ class Trainer:
             for n, q in d["params"].items():
                 have[n].copy_(q.to(have[n].dtype))
         self.opt.load_state_dict(d["opt"])
+        saved_cfg = d.get("cfg", {})
+        current_cfg = dataclasses.asdict(self.cfg)
+        for key, current in current_cfg.items():
+            if key not in ("lr", "embed_lr") and key in saved_cfg and saved_cfg[key] != current:
+                print(f"resume cfg differs for {key}: saved={saved_cfg[key]!r} current={current!r}", flush=True)
+        for i, group in enumerate(self.opt.param_groups):
+            name = "lr" if i == 0 else "embed_lr"
+            base_lr = current_cfg[name] or current_cfg["lr"]
+            old_lr = group.get("base_lr", group.get("lr"))
+            if old_lr != base_lr:
+                print(f"resume base_lr differs for {name}: saved={old_lr!r} current={base_lr!r}", flush=True)
+            group["base_lr"] = base_lr
         self.stream.load(d["stream"])
         self.ctr = Counters(**d["ctr"])
         self.curve, self.step_losses = d["curve"], d["step_losses"]
@@ -436,6 +468,8 @@ class Trainer:
         stop = min(self.total, until) if until else self.total
         while self.ctr.steps < stop:
             r = self.step()
+            if r.get("skipped_nonfinite"):
+                continue
             run_loss.append(r["loss"])
             if self.ctr.steps % c.log_every == 0 or self.ctr.steps == stop:
                 self._session_tokens = self.ctr.student_tokens - self._session_tokens0
@@ -462,10 +496,40 @@ def export_merged(student: nn.Module, out_dir: str | Path, student_tokenizer: st
     """Merge LoRA into the base weights and save an HF directory the Stage 2 scorers can load
     (teacher_bpb.py --model-dir OUT --tokenizer OUT/tokenizer.json). UNVERIFIED with the real Qwen3.5 classes."""
     import shutil
-    merge_lora(student)
+    lost_frac = merge_lora_fp32(student)
     Path(out_dir).mkdir(parents=True, exist_ok=True)
-    student.save_pretrained(out_dir)
+    student.save_pretrained(out_dir, safe_serialization=True)
     shutil.copy(student_tokenizer, Path(out_dir) / "tokenizer.json")
+    receipt_path = Path(out_dir).parent / "receipt.json"
+    if receipt_path.exists():
+        r = json.loads(receipt_path.read_text())
+        r["merge_bf16_lost_frac"] = lost_frac
+        receipt_path.write_text(json.dumps(r, indent=1))
+
+
+@torch.no_grad()
+def merge_bf16_lost_fraction(model: nn.Module) -> float:
+    """Fraction of LoRA delta elements smaller than half a bf16 ULP at the base weight."""
+    lost = total = 0
+    for module in model.modules():
+        if isinstance(module, LoRALinear):
+            base = module.base.weight.detach().float()
+            delta = (module.scale * (module.B.float() @ module.A.float())).abs()
+            bf = base.to(torch.bfloat16)
+            up = torch.nextafter(bf, torch.full_like(bf, float("inf"))).float()
+            ulp = (up - bf.float()).abs()
+            lost += int((delta < (ulp * 0.5)).sum().item())
+            total += delta.numel()
+    return lost / total if total else 0.0
+
+
+@torch.no_grad()
+def merge_lora_fp32(model: nn.Module) -> float:
+    """Record bf16 loss risk, promote all weights, then merge every LoRA delta in fp32."""
+    lost_frac = merge_bf16_lost_fraction(model)
+    model.to(dtype=torch.float32)
+    merge_lora(model)
+    return lost_frac
 
 
 def main() -> None:

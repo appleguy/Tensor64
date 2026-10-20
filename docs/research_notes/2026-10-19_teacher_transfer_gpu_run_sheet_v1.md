@@ -84,8 +84,10 @@ python experiments/teacher_transfer_v1/alm_self_distill.py --teacher <0.8B snaps
 ```
 python experiments/teacher_transfer_v1/teacher_bpb.py --model-dir runs/alm_0p8b_8k_v1/merged \
   --tokenizer experiments/t64_quality/tokenizer.json --set sets/fineweb_edu_eval_v1.jsonl --set sets/wikitext103_test_v1.jsonl \
-  --mode bytes1024 --device cuda --dtype bf16 --batch-size 16 --out results/transferred_0p8b_bytes1024.json   # and --mode stu128
+  --mode bytes1024 --device cuda --dtype fp32 --batch-size 16 --out results/transferred_0p8b_bytes1024_fp32.json   # primary; repeat with --dtype bf16 as secondary, and likewise --mode stu128
 ```
+
+Use the fp32 export score as the primary BPB result and record bf16 as a secondary row. If the two BPBs differ by more than 0.005, downstream evaluation and use must load the teacher/export in fp32.
 
 (`teacher_bpb.py` takes the tokenizer from `--tokenizer`, so no code change was needed; `<|endoftext|>` exists in the 8K tokenizer as id 0.) Then Part A.4 table (retention <= 1.05, margin <= 0.75, ...). UNVERIFIED that the merged directory loads in `AutoModelForCausalLM` (embedding rows 8,192 with `config.vocab_size` patched; tied head): check on 4 docs first.
 
