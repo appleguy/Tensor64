@@ -1,0 +1,61 @@
+{
+  "schema": "tensor64_image_target_nca_v2",
+  "seed": 20261020,
+  "family": "caustic",
+  "target": "image-space caustic targets",
+  "source": "synthetic original mathematical patterns; no external artwork",
+  "train_images": 12,
+  "heldout_images": 5,
+  "updates": 340,
+  "unroll_steps": 20,
+  "hidden": 24,
+  "q8_weight_params": 144,
+  "learned_biases": 26,
+  "untrained_mse": 0.04716423898935318,
+  "float_mse": 0.006544864270836115,
+  "q8_mse": 0.0065284064039587975,
+  "q8_div_float_mse": 9.290403795603197e-06,
+  "spatial_std": 0.1987713873386383,
+  "steps": [
+    {
+      "step": 1,
+      "train_loss": 0.05459468066692352,
+      "heldout_mse": 0.05040169507265091
+    },
+    {
+      "step": 50,
+      "train_loss": 0.01348709873855114,
+      "heldout_mse": 0.008202837780117989
+    },
+    {
+      "step": 100,
+      "train_loss": 0.012657904997467995,
+      "heldout_mse": 0.007928585633635521
+    },
+    {
+      "step": 150,
+      "train_loss": 0.01272345520555973,
+      "heldout_mse": 0.007347777485847473
+    },
+    {
+      "step": 200,
+      "train_loss": 0.010800700634717941,
+      "heldout_mse": 0.007009775377810001
+    },
+    {
+      "step": 250,
+      "train_loss": 0.011621838435530663,
+      "heldout_mse": 0.006718137767165899
+    },
+    {
+      "step": 300,
+      "train_loss": 0.010879923589527607,
+      "heldout_mse": 0.006697793956845999
+    },
+    {
+      "step": 340,
+      "train_loss": 0.010671061463654041,
+      "heldout_mse": 0.006544864270836115
+    }
+  ]
+}

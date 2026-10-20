@@ -21,14 +21,51 @@
 #ifndef DREAM_BG_TEX
 #define DREAM_BG_TEX 0
 #endif
+/* Independent controlled rendering variants. 0=full, 1=2D kaleidoscope only,
+   2=3D sculpture only. Never touch the shared SC64 lane from a build. */
+#ifndef DREAM_SCENE
+#define DREAM_SCENE 0
+#endif
+#ifndef DREAM_NCA_ENABLE
+#define DREAM_NCA_ENABLE 1
+#endif
+#ifndef DREAM_PALETTE_CYCLE
+#define DREAM_PALETTE_CYCLE 1
+#endif
+#ifndef DREAM_SYNC_FENCE
+#define DREAM_SYNC_FENCE 0
+#endif
+#ifndef DREAM_STAGED_FENCE
+#define DREAM_STAGED_FENCE 0
+#endif
+#if DREAM_STAGED_FENCE && !DREAM_SYNC_FENCE
+#error "RSP syncpoint separation requires a deliberate synchronous RDP fence"
+#endif
+#ifndef DREAM_FAMILY
+#define DREAM_FAMILY 0
+#endif
+#ifndef DREAM_UPSCALE
+#define DREAM_UPSCALE 0
+#endif
+#if DREAM_UPSCALE && !DREAM_CI4
+#error "64x64 tile with TLUT fits TMEM only as CI4; enable DREAM_CI4=1"
+#endif
 #if DREAM_ART
+#if DREAM_FAMILY == 1
+#include "image_nca_coral_weights.h"
+#elif DREAM_FAMILY == 2
+#include "image_nca_caustic_weights.h"
+#else
 #include "image_nca_weights.h"
+#endif
 #else
 #include "nca_weights.h"
 #endif
 
 #define W 32
 #define H 32
+#define TW (DREAM_UPSCALE ? 64 : 32)
+#define TH (DREAM_UPSCALE ? 64 : 32)
 #define NU 24
 #define NV 12
 #define PI 3.14159265358979323846f
@@ -50,6 +87,8 @@ static uint16_t palettes[256] __attribute__((aligned(16)));
 static uint32_t rngstate=0x41c6ce57u;
 #endif
 static uint32_t tick_draw_acc, tick_nca_acc, samples;
+static uint32_t tick_cpu_mesh_acc, tick_fb_wait_acc, tick_rdp_record_acc, tick_detach_acc;
+static uint32_t tick_rsp_wait_acc;
 static unsigned frame=0;
 static surface_t tex, depth;
 
@@ -176,24 +215,39 @@ static int lum_index(float u,float v,int x,int y,unsigned f) {
 static void update_texture(void) {
     uint8_t *dst=(uint8_t*)tex.buffer;
     const Cell *cur=cells[buffer_id];
-    for (int y=0;y<H;y++) {
+    for(int y=0;y<TH;y++) {
         uint8_t *line=dst+y*tex.stride;
-        for(int x=0;x<W;x++) {
-            #if DREAM_ART
+        for(int x=0;x<TW;x++) {
+#if DREAM_UPSCALE
+            /* 2x bilinear RDRAM texture reconstruction from 32x32 neural grid.
+               No extra ML cells, weights or inference; repeats wrap toroidally.
+               64x64 CI4 = 2048 bytes fits RDP TMEM alongside a TLUT. */
+            int gx=x>>1, gy=y>>1;
+            float fx=(x&1)*.5f, fy=(y&1)*.5f;
+            float p00=cur[cell_index(gx,gy)].b;
+            float p10=cur[cell_index(gx+1,gy)].b;
+            float p01=cur[cell_index(gx,gy+1)].b;
+            float p11=cur[cell_index(gx+1,gy+1)].b;
+            float neural=(p00*(1.f-fx)+p10*fx)*(1.f-fy)+
+                         (p01*(1.f-fx)+p11*fx)*fy;
+            int idx=(int)(255.f*bounded(neural));
+#else
+#if DREAM_ART
             int idx=(int)(255.f*bounded(cur[y*W+x].b));
 #else
             int idx=lum_index(cur[y*W+x].a,cur[y*W+x].b,x,y,frame);
 #endif
+#endif
 #if DREAM_CI4
             uint8_t color=(uint8_t)(idx>>4);
-            if ((x&1)==0) line[x>>1]=(uint8_t)(color<<4);
+            if((x&1)==0) line[x>>1]=(uint8_t)(color<<4);
             else line[x>>1]|=color;
 #else
             line[x]=(uint8_t)idx;
 #endif
         }
     }
-    data_cache_hit_writeback(tex.buffer,tex.stride*H);
+    data_cache_hit_writeback(tex.buffer,tex.stride*TH);
 }
 static uint16_t rgba5551(int r,int g,int b) {
     return (uint16_t)(((r>>3)<<11)|((g>>3)<<6)|((b>>3)<<1)|1);
@@ -232,14 +286,16 @@ static void build_mesh(unsigned f) {
     for(int i=0;i<=NU;i++) for(int j=0;j<=NV;j++) {
         int k=i*(NV+1)+j;
         float cellb=c[cell_index((i*W)/NU,(j*H)/NV)].b;
-        float minor=.65f + wobble + .18f*(cellb-.28f);
+        /* Neural displacement plus a gentle trefoil/flower geometry morph. */
+        float flower=.18f*waves[(int)((i*3.f/NU+j*2.f/NV)*255.f + f)&255];
+        float minor=.65f + wobble + .18f*(cellb-.28f)+flower;
         float radial=1.55f+minor*ctv[j];
         float x=radial*ctu[i], y=radial*stu[i], z=minor*stv[j];
         float ty=y*cx-z*sx, tz=y*sx+z*cx;
         float tx=x*cy+tz*sy, tz2=-x*sy+tz*cy;
         float camera_z=5.7f+tz2;
         float perspective=240.f/camera_z;
-        float u=32.f*i/NU, v=32.f*j/NV;
+        float u=(float)TW*i/NU, v=(float)TH*j/NV;
         mesh[k]=(Vert){tx,ty,camera_z,u,v};
         float nx=ctu[i]*ctv[j], ny=stu[i]*ctv[j], nz=stv[j];
         float nty=ny*cx-nz*sx, ntz=ny*sx+nz*cx;
@@ -316,12 +372,13 @@ static void draw_background_tex(unsigned f) {
         float b=2.f*PI*(k+1)/NU+spin;
         float radial=226.f;
         int pos=k%4,next=(k+1)%4;
-        float ua=16.f+15.f*cosf(PI*.5f*pos+scroll);
-        float va=16.f+15.f*sinf(PI*.5f*pos+scroll);
-        float ub=16.f+15.f*cosf(PI*.5f*next+scroll);
-        float vb=16.f+15.f*sinf(PI*.5f*next+scroll);
+        float rr=(float)TW*.47f;
+        float ua=(float)TW*.5f+rr*cosf(PI*.5f*pos+scroll);
+        float va=(float)TH*.5f+rr*sinf(PI*.5f*pos+scroll);
+        float ub=(float)TW*.5f+rr*cosf(PI*.5f*next+scroll);
+        float vb=(float)TH*.5f+rr*sinf(PI*.5f*next+scroll);
         float mirror=(k&1)?-1.f:1.f;
-        float center[5]={cx,cy,16.f+mirror*waves[(f*2)&255]*5.f,16.f,1.f};
+        float center[5]={cx,cy,(float)TW*.5f+mirror*waves[(f*2)&255]*5.f,(float)TH*.5f,1.f};
         float edge1[5]={cx+radial*cosf(a),cy+radial*sinf(a),ua,va,1.f};
         float edge2[5]={cx+radial*cosf(b),cy+radial*sinf(b),ub,vb,1.f};
         rdpq_triangle(&TRIFMT_TEX,center,edge1,edge2);
@@ -350,20 +407,29 @@ int main(void) {
 #if DREAM_FIXED
     init_fixed();
 #endif
-    tex=surface_alloc(DREAM_CI4?FMT_CI4:FMT_CI8,W,H);
+    tex=surface_alloc(DREAM_CI4?FMT_CI4:FMT_CI8,TW,TH);
     depth=surface_alloc(FMT_RGBA16,320,240);
     debugf("DREAM,START,version=2,ci=%u,art=%u,fixed=%u,hidden=%u,neural_weights=%u,mesh_triangles=%u\n",
-           DREAM_CI4?4:8,DREAM_ART,DREAM_FIXED,NCA_HIDDEN,DREAM_ART?144:72,NU*NV*2);
+           DREAM_CI4?4:8,DREAM_ART,DREAM_FIXED,NCA_HIDDEN,DREAM_ART?144:72,
+           DREAM_SCENE==1?0:NU*NV*2);
     for(;;frame++) {
         uint32_t start=TICKS_READ();
+#if DREAM_NCA_ENABLE
         if((frame%3)==0) { inject_life(frame); neural_step(); }
+#endif
         if((frame%3)==0) update_texture();
         uint32_t model_ticks=TICKS_SINCE(start);
-        update_palette(frame);
+        update_palette(DREAM_PALETTE_CYCLE?frame:0);
+#if DREAM_SCENE != 1
         build_mesh(frame);
+#endif
+        uint32_t cpu_mesh_ticks=TICKS_SINCE(start)-model_ticks;
+        uint32_t wait_begin=TICKS_READ();
         surface_t *fb=display_get();
+        uint32_t fb_wait_ticks=TICKS_SINCE(wait_begin);
+        uint32_t record_begin=TICKS_READ();
         rdpq_attach_clear(fb,&depth);
-#if !DREAM_BG_TEX
+#if !DREAM_BG_TEX && DREAM_SCENE != 2
         draw_background(frame);
 #endif
         rdpq_set_mode_standard();
@@ -375,13 +441,28 @@ int main(void) {
         rdpq_texparms_t parms={.s.repeats=REPEAT_INFINITE,.t.repeats=REPEAT_INFINITE};
         rdpq_tex_upload(TILE0,&tex,&parms);
         rdpq_tex_upload_tlut(palettes,0,DREAM_CI4?16:256);
-#if DREAM_BG_TEX
+#if DREAM_BG_TEX && DREAM_SCENE != 2
         draw_background_tex(frame);
         rdpq_mode_zbuf(true,true);
         rdpq_mode_persp(true);
         rdpq_mode_combiner(RDPQ_COMBINER_TEX_SHADE);
 #endif
+#if DREAM_SCENE != 1
         draw_mesh();
+#endif
+        uint32_t record_ticks=TICKS_SINCE(record_begin);
+        uint32_t rsp_wait_ticks=0;
+#if DREAM_STAGED_FENCE
+        /* RSP has consumed the queued RDPQ commands, but the RDP can still
+           rasterize after this point. The upcoming detach_wait completes it.
+           These are blocking critical-path tails, not isolated total work. */
+        rspq_syncpoint_t rsp_done=rspq_syncpoint_new();
+        rspq_flush();
+        uint32_t rsp_begin=TICKS_READ();
+        rspq_syncpoint_wait(rsp_done);
+        rsp_wait_ticks=TICKS_SINCE(rsp_begin);
+#endif
+        uint32_t detach_begin=TICKS_READ();
 #if DREAM_CAPTURE_PIXELS
         if(frame==119) {
             /* One-shot diagnostic: never resume an RSPQ command stream after
@@ -397,18 +478,40 @@ int main(void) {
             while(1) wait_ms(100);
         } else rdpq_detach_show();
 #else
+#if DREAM_SYNC_FENCE
+        rdpq_detach_wait();
+        display_show(fb);
+#else
         rdpq_detach_show();
 #endif
+#endif
+        uint32_t detach_ticks=TICKS_SINCE(detach_begin);
         uint32_t draw_ticks=TICKS_SINCE(start);
         tick_nca_acc+=model_ticks;
         tick_draw_acc+=draw_ticks;
+        tick_cpu_mesh_acc+=cpu_mesh_ticks;
+        tick_fb_wait_acc+=fb_wait_ticks;
+        tick_rdp_record_acc+=record_ticks;
+        tick_detach_acc+=detach_ticks;
+        tick_rsp_wait_acc+=rsp_wait_ticks;
         samples++;
         if((frame%120)==119) {
             debugf("DREAM,FRAME,frames=%u,ci=%u,nca_us=%lu,submit_us=%lu,triangle_count=%u\n",
                   frame+1,DREAM_CI4?4:8,
                   (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
-                  (unsigned long)TICKS_TO_US(tick_draw_acc/samples),NU*NV*2);
-            tick_nca_acc=0;tick_draw_acc=0;samples=0;
+                  (unsigned long)TICKS_TO_US(tick_draw_acc/samples),
+                  DREAM_SCENE==1?0:NU*NV*2);
+            debugf("DREAM,PROFILE,frames=%u,scene=%u,family=%u,upscale=%u,bgtex=%u,nca=%u,palette=%u,fence=%u,staged=%u,model_us=%lu,cpu_mesh_us=%lu,fb_wait_us=%lu,rdpq_record_us=%lu,rsp_tail_us=%lu,detach_us=%lu,frame_us=%lu\n",
+                   frame+1,DREAM_SCENE,DREAM_FAMILY,DREAM_UPSCALE,DREAM_BG_TEX,DREAM_NCA_ENABLE,DREAM_PALETTE_CYCLE,DREAM_SYNC_FENCE,DREAM_STAGED_FENCE,
+                   (unsigned long)TICKS_TO_US(tick_nca_acc/samples),
+                   (unsigned long)TICKS_TO_US(tick_cpu_mesh_acc/samples),
+                   (unsigned long)TICKS_TO_US(tick_fb_wait_acc/samples),
+                   (unsigned long)TICKS_TO_US(tick_rdp_record_acc/samples),
+                   (unsigned long)TICKS_TO_US(tick_rsp_wait_acc/samples),
+                   (unsigned long)TICKS_TO_US(tick_detach_acc/samples),
+                   (unsigned long)TICKS_TO_US(tick_draw_acc/samples));
+            tick_nca_acc=0;tick_draw_acc=0;tick_cpu_mesh_acc=0;tick_fb_wait_acc=0;
+            tick_rdp_record_acc=0;tick_detach_acc=0;tick_rsp_wait_acc=0;samples=0;
         }
     }
 }

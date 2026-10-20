@@ -1,0 +1,143 @@
+{
+  "schema": "neural_dream_texture_family_evaluation_v1",
+  "evidence": "HOST-SIMULATION",
+  "source": "synthetic self-authored reference textures",
+  "note": "Single-seed fixed NCA, no temporal training after 20 steps; 160-step viability is a diagnostic not a guarantee.",
+  "families": {
+    "marble": {
+      "heldout_seeds": [
+        0.28999999165534973,
+        1.1299999952316284,
+        2.569999933242798,
+        4.480000019073486,
+        5.659999847412109
+      ],
+      "initial_mse": 0.0899048000574112,
+      "rollout": [
+        {
+          "steps": 20,
+          "target_mse": 0.031759679317474365,
+          "mean_spatial_std": 0.23763008415699005,
+          "occupied_ci8_indices": 221,
+          "ci8_entropy_bits": 6.799567466087669,
+          "distance_from_previous_snapshot": 0.0
+        },
+        {
+          "steps": 40,
+          "target_mse": 0.06205962970852852,
+          "mean_spatial_std": 0.28772538900375366,
+          "occupied_ci8_indices": 253,
+          "ci8_entropy_bits": 5.339146098999473,
+          "distance_from_previous_snapshot": 0.1183386817574501
+        },
+        {
+          "steps": 80,
+          "target_mse": 0.09131216257810593,
+          "mean_spatial_std": 0.2761867046356201,
+          "occupied_ci8_indices": 252,
+          "ci8_entropy_bits": 4.006302711807266,
+          "distance_from_previous_snapshot": 0.09937004745006561
+        },
+        {
+          "steps": 160,
+          "target_mse": 0.09719439595937729,
+          "mean_spatial_std": 0.27480649948120117,
+          "occupied_ci8_indices": 205,
+          "ci8_entropy_bits": 2.7597056990528817,
+          "distance_from_previous_snapshot": 0.06578202545642853
+        }
+      ],
+      "params_q8": 144
+    },
+    "coral": {
+      "heldout_seeds": [
+        0.28999999165534973,
+        1.1299999952316284,
+        2.569999933242798,
+        4.480000019073486,
+        5.659999847412109
+      ],
+      "initial_mse": 0.09105806052684784,
+      "rollout": [
+        {
+          "steps": 20,
+          "target_mse": 0.01040326151996851,
+          "mean_spatial_std": 0.2724950909614563,
+          "occupied_ci8_indices": 232,
+          "ci8_entropy_bits": 7.535933362883153,
+          "distance_from_previous_snapshot": 0.0
+        },
+        {
+          "steps": 40,
+          "target_mse": 0.059864629060029984,
+          "mean_spatial_std": 0.459625244140625,
+          "occupied_ci8_indices": 235,
+          "ci8_entropy_bits": 3.4175411320969826,
+          "distance_from_previous_snapshot": 0.20809492468833923
+        },
+        {
+          "steps": 80,
+          "target_mse": 0.07080020755529404,
+          "mean_spatial_std": 0.4463016390800476,
+          "occupied_ci8_indices": 194,
+          "ci8_entropy_bits": 3.539501957451087,
+          "distance_from_previous_snapshot": 0.06399206072092056
+        },
+        {
+          "steps": 160,
+          "target_mse": 0.1387196034193039,
+          "mean_spatial_std": 0.4206889271736145,
+          "occupied_ci8_indices": 168,
+          "ci8_entropy_bits": 2.7363287894814325,
+          "distance_from_previous_snapshot": 0.12190482765436172
+        }
+      ],
+      "params_q8": 144
+    },
+    "caustic": {
+      "heldout_seeds": [
+        0.28999999165534973,
+        1.1299999952316284,
+        2.569999933242798,
+        4.480000019073486,
+        5.659999847412109
+      ],
+      "initial_mse": 0.04716423898935318,
+      "rollout": [
+        {
+          "steps": 20,
+          "target_mse": 0.00652435515075922,
+          "mean_spatial_std": 0.19878774881362915,
+          "occupied_ci8_indices": 158,
+          "ci8_entropy_bits": 5.56839838749174,
+          "distance_from_previous_snapshot": 0.0
+        },
+        {
+          "steps": 40,
+          "target_mse": 0.022402692586183548,
+          "mean_spatial_std": 0.20445933938026428,
+          "occupied_ci8_indices": 182,
+          "ci8_entropy_bits": 4.118894040704562,
+          "distance_from_previous_snapshot": 0.07046735286712646
+        },
+        {
+          "steps": 80,
+          "target_mse": 0.048808611929416656,
+          "mean_spatial_std": 0.19957606494426727,
+          "occupied_ci8_indices": 179,
+          "ci8_entropy_bits": 3.0458787377438137,
+          "distance_from_previous_snapshot": 0.06214574724435806
+        },
+        {
+          "steps": 160,
+          "target_mse": 0.056460119783878326,
+          "mean_spatial_std": 0.20493297278881073,
+          "occupied_ci8_indices": 146,
+          "ci8_entropy_bits": 2.6392422846297077,
+          "distance_from_previous_snapshot": 0.030537819489836693
+        }
+      ],
+      "params_q8": 144
+    }
+  }
+}

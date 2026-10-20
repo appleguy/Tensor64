@@ -6,8 +6,8 @@ import numpy as np
 import train_image_nca as t
 
 HERE=Path(__file__).resolve().parent
-def load_header():
-    src=(HERE/"image_nca_weights.h").read_text()
+def load_header(path=None):
+    src=(Path(path) if path is not None else HERE/"image_nca_weights.h").read_text()
     def arr(name,shape):
         raw=re.search(r"static const (?:int8_t|float) "+name+r"\[[^;]+?= \{(.*?)\};",src,re.S).group(1)
         nums=np.array(re.findall(r"(?<![A-Za-z])[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?",raw),dtype=np.float64)

@@ -4,3 +4,9 @@ __pycache__/
 *.z64
 *.ppm
 *.png
+
+# Exploratory multi-horizon checkpoints; promote only after long-rollout gates.
+image_nca_*_stable_*.h
+image_nca_*_stable_*.json
+image_nca_*_stable_*.ppm
+image_nca_*_stable_*.png

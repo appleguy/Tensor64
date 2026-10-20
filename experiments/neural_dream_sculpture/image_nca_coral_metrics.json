@@ -1,0 +1,61 @@
+{
+  "schema": "tensor64_image_target_nca_v2",
+  "seed": 20261020,
+  "family": "coral",
+  "target": "image-space coral targets",
+  "source": "synthetic original mathematical patterns; no external artwork",
+  "train_images": 12,
+  "heldout_images": 5,
+  "updates": 340,
+  "unroll_steps": 20,
+  "hidden": 24,
+  "q8_weight_params": 144,
+  "learned_biases": 26,
+  "untrained_mse": 0.09105806052684784,
+  "float_mse": 0.010276693850755692,
+  "q8_mse": 0.010348064824938774,
+  "q8_div_float_mse": 0.0009341501863673329,
+  "spatial_std": 0.2725469470024109,
+  "steps": [
+    {
+      "step": 1,
+      "train_loss": 0.10154647380113602,
+      "heldout_mse": 0.09919030964374542
+    },
+    {
+      "step": 50,
+      "train_loss": 0.035135090351104736,
+      "heldout_mse": 0.03527480363845825
+    },
+    {
+      "step": 100,
+      "train_loss": 0.027823569253087044,
+      "heldout_mse": 0.02504706382751465
+    },
+    {
+      "step": 150,
+      "train_loss": 0.023061513900756836,
+      "heldout_mse": 0.020878393203020096
+    },
+    {
+      "step": 200,
+      "train_loss": 0.02077285386621952,
+      "heldout_mse": 0.022003009915351868
+    },
+    {
+      "step": 250,
+      "train_loss": 0.014688054099678993,
+      "heldout_mse": 0.014120129868388176
+    },
+    {
+      "step": 300,
+      "train_loss": 0.011499031446874142,
+      "heldout_mse": 0.011105189099907875
+    },
+    {
+      "step": 340,
+      "train_loss": 0.009378442540764809,
+      "heldout_mse": 0.010276693850755692
+    }
+  ]
+}
