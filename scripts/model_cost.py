@@ -69,9 +69,36 @@ class ModelCost:
 
 
 def matrix_bytes(rows: int, cols: int, count: int, bits: int, group: int, scale_bytes: int) -> int:
-    """Row-wise packed weights plus one symmetric scale per row/group."""
+    """Row-wise packed weights plus one symmetric scale per row/group.
+
+    Validates that rows, cols, count, bits and group are positive integers
+    (booleans are rejected) and that scale_bytes is a nonnegative integer.
+    Raises ValueError for any invalid input. All arithmetic is performed with
+    exact integers so that packed-byte rounding and scale-group rounding stay
+    correct even for extremely large values of cols.
+    """
+    positive_args = (
+        ("rows", rows),
+        ("cols", cols),
+        ("count", count),
+        ("bits", bits),
+        ("group", group),
+    )
+    for name, value in positive_args:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{name} must be a positive integer, got {value!r}")
+        if value <= 0:
+            raise ValueError(f"{name} must be a positive integer, got {value!r}")
+
+    if isinstance(scale_bytes, bool) or not isinstance(scale_bytes, int):
+        raise ValueError(f"scale_bytes must be a nonnegative integer, got {scale_bytes!r}")
+    if scale_bytes < 0:
+        raise ValueError(f"scale_bytes must be a nonnegative integer, got {scale_bytes!r}")
+
+    # Exact integer arithmetic: (cols * bits + 7) // 8 rounds packed weights up,
+    # and (cols + group - 1) // group is the exact ceil(cols / group) group count.
     row_weight_bytes = (cols * bits + 7) // 8
-    row_scales = math.ceil(cols / group) * scale_bytes
+    row_scales = ((cols + group - 1) // group) * scale_bytes
     return rows * count * (row_weight_bytes + row_scales)
 
 
