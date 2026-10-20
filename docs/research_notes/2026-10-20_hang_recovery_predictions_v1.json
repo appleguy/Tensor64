@@ -1,0 +1,19 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "experiment": "H-P1 hang-recovery acceptance (task 2026-10-20_task_hang_recovery_acceptance_v1.md)",
+  "frozen_by": "t64-codesign",
+  "frozen_note": "Frozen before the ROMs exist. Probabilities are my priors; latency = runner's host send -> REBOOT echo (or send success if no echo), see runner.",
+  "basis": "crash_recovery.c install -> sc64aux_init -> CART IRQ handler (PI reset, read AUX, REBOOT in interrupt context); sc64aux_reboot halts SP and waits SP DMA idle. Label: ANALYTIC from source.",
+  "predictions": [
+    {"id": "H1", "kind": "spin_irq", "claim": "recovered (echo before EXPIRED, REBOOTED line on 2nd boot)", "p": 0.92},
+    {"id": "H1L", "kind": "spin_irq", "claim": "send->echo latency <= 250 ms", "p": 0.80},
+    {"id": "H2", "kind": "rsp_spin", "claim": "recovered", "p": 0.90},
+    {"id": "H3", "kind": "rsp_dma_spin", "claim": "recovered", "p": 0.85},
+    {"id": "H4", "kind": "pi_dma_loop", "claim": "recovered (ISR PI reset mid-DMA does not wedge PI or SC64)", "p": 0.85},
+    {"id": "H5", "kind": "spin_irq_off", "claim": "NOT recovered during the 8 s interrupts-off window", "p": 0.92},
+    {"id": "H5L", "kind": "spin_irq_off", "claim": "recovered_late: the pending AUX IRQ is served within 1 s after interrupts re-enable (no EXPIRED-path self-reboot needed)", "p": 0.75},
+    {"id": "HI", "kind": "all", "claim": "session.identify() succeeds after every kind", "p": 0.95},
+    {"id": "HO", "kind": "all", "claim": "whole batch needs no owner reset", "p": 0.90}
+  ],
+  "decision": "Kinds that recover -> protocol rule 'AUX-recoverable, no owner'. spin_irq_off late/not -> rule: bound every interrupts-disabled span; long waits must be timed and fall through to the bounded AUX poll. Any not_recovered with interrupts enabled -> software fix before the next probe batch."
+}
