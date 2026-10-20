@@ -1,4 +1,4 @@
-# RDRAM physical answers v1 (DRAFT: B-P2 s1 in; B-P1 inventory and B-P2 strict rerun pending)
+# RDRAM physical answers v1 (DRAFT: B-P2 s1 + B-P1 inventory in; B-P2 v2 strict rerun pending)
 
 Owner questions (23:5x 10-19): (1) 9th bit: "how slow exactly? Could it still be useful?" (2) "Do we think we know how to get the
 best performance out of RDRAM? Physical geometry ..., how the expansion pak behaves, tuning timing (possibly even differently for
@@ -9,6 +9,11 @@ onboard vs expansion pak!)". Priors: note d63a9fd (B4 frozen for B-P1), B-P2 pre
   Guest DONE passed (8 patterns, baseline read, PI baseline all passed) but **START, RI and DEVICE lines were lost**: the
   runner starts the USB debug reader after `upload --reboot`, and this ROM prints its inventory in the first ~0.2 s. Parser
   rejects the log (no START). Needs a rerun with a start delay (the register inventory is the B-P1 deliverable).
+- B-P1 rerun `t64_rdram_readonly.z64` 046ad058 (f2068e7: 3 s start delay, sources otherwise unchanged):
+  `/Volumes/NVM/Tensor64-Private/working/rdram_probe_v1/captures/20261020-0124-bp1v2/` (01:24 PDT, lock, AUX teardown OK).
+  Complete log: START, RI, 4 DEVICE lines, 8 patterns, PI baseline, DONE passed. Strict parse passes after 76639a9 (RI_ERROR
+  raw 0x7 = nack+ack+bit2 is set at the boot snapshot and unchanged after discovery: left by IPL3's own probing, the ROM never
+  clears it). Parsed: `parsed_bp1.json` in the capture dir.
 - B-P2 `t64_rdram_geometry.z64` f5d08de3 (s1): `.../captures/20261020-0114-bp2/`. Same race lost START/META/ADDR/ORDER, so the
   strict verifier rejects it; guest also emitted `ERROR,device_count_mismatch,found=3,expected=4` (a wrong ROM assumption, see
   below) so DONE says failed. **All timing ran and every data line arrived:** DONE crc32 a1a625ad == CRC over the 138 CASE +
@@ -42,10 +47,13 @@ same bank (sp1_pi1, sp2_pi2, sp3_pi3) x1.058-1.060; different device (sp1_pi2, s
 2. **Open-page policy, measured miss penalty:** page hit ~350-354 ns, row miss +79 ns (pair) / +89 ns (stride walk), i.e. latency
    is dominated by the fixed CPU->RCP->RI request path, not the DRAM core. Cached 16 B line fill 427 ns (37.5 MB/s) sequential,
    502 ns (+17.6%) when every line opens a new row. Stride knee exactly at the 2 KiB page.
-3. **Expansion Pak = ONE register device (id 4) answering register slots 4-7**, onboard = two 2 MiB devices (ids 0, 2, each
-   answering two slots); 3 devices, not 4 (B4 assumption and P19 wrong; B-P1's 2 KiB scan stride is fine). All 8 slots report
-   type_raw b4190010. Whether the Pak's upper 2 MiB is a second bank pair or more rows of the same banks is untested (no
-   d2-d3 pair, no ROW probe for d3 because the ROM capped devices at 3): B-P2 v2 adds both.
+3. **Expansion Pak: two 2 MiB dies whose DEVICE_ID registers both read 4** (corrected after B-P1; s1 had said "one device").
+   B-P1 reads chips 0, 2, 4, 6 (libdragon's chip ids, one per 2 MiB): all four answer, each reports 2 banks x 512 rows x 2 KiB
+   with the ninth bit; IPL3 configured 4 chips (RI_REFRESH multibank 0xF, memory size 8 MiB); chip 6 has its own REF_ROW
+   (0x818 vs 0x18 on chips 0/2/4) but its DEVICE_ID decodes to 4, not 6. B-P2 s1 deduplicated devices by decoded id, so it
+   reported 3 devices and skipped the 6-8 MiB ROW probe. Its timing cases address memory by physical slice, so every s1 number
+   stands. Per libdragon rdram.c ("4 MiB chips are actually two different 2 MiB chips in the same package") this is the
+   expected part. B-P2 v2 tests whether chip 6's ROW register follows 6-8 MiB reads and times d2-d3 pairs.
 4. **Pak vs onboard performance: identical** for uncached reads/writes, row hit/miss, cached fills, SP DMA 4 KiB, PI DMA. No
    reason to place data by onboard vs Pak.
 5. **Device 0 bank 0 (0x000000-0x0FFFFF) is slower**: uncached lw +20.6 ns (+6%), cached fill +14.6 ns/line (+3.4%), SP DMA
@@ -57,6 +65,26 @@ same bank (sp1_pi1, sp2_pi2, sp3_pi3) x1.058-1.060; different device (sp1_pi2, s
 6. **PI vs SP contention:** sharing the bus costs SP ~4%; landing PI in the same bank as the SP stream costs ~2 pp more (6%).
    Design rule: put PI landing slabs (ring slots) in a different bank (bit 20) or device from the slab the RSP is reading.
    PI itself is unaffected (+0.3%).
+
+## B-P1 register inventory (MEASURED-PHYS, 20261020-0124-bp1v2; byteswapped values, libdragon decode)
+| Register | chip 0 (0-2M) | chip 2 (2-4M) | chip 4 (4-6M, Pak) | chip 6 (6-8M, Pak) |
+|---|---|---|---|---|
+| DEVICE_TYPE | 100019b4: v1, 2 banks, 512 rows, 2048 cols, ninth bit 1, low_latency 0 | same | same | same |
+| DEVICE_ID (decoded) | 0 | 2 | 4 | 4 |
+| MANUFACTURER | 0x0005 (NEC), code 0 | same | same | same |
+| DELAY | 0b1a3b2b | same | same | same |
+| RAS_INTERVAL | 040a1c10 (raw 101c0a04 = IPL3's NEC word) | same | same | same |
+| MIN_INTERVAL | e0c04000 | same | same | same |
+| MODE (current control) | 80c04006, CC field 30 | 80c04006, 30 | 80c00016, 26 | 80c00016, 26 |
+| REF_ROW | 18 | 18 | 18 | 818 |
+| ADDR_SELECT | 0 | 0 | 0 | 0 |
+RI: MODE 0x0e, CONFIG 0x40, SELECT 0x14, REFRESH 0x007f3634 (clean 52, dirty 54, auto, optimize, multibank 0xF), LATENCY 0x0f,
+ERROR 0x7 (sticky from boot). **Onboard and Pak have identical timing registers (DELAY, RAS_INTERVAL, MIN_INTERVAL), the same
+manufacturer (NEC) and the same geometry; the only difference is the boot-calibrated output current (CC 30 onboard, 26 Pak).**
+B4 scores (d63a9fd): geometry 2/512/2048/ninth bit (95%) HIT; RI MODE/CONFIG/SELECT/REFRESH multibank 0xF (90%) HIT;
+RAS_INTERVAL one of the two IPL3 words (80%) HIT (NEC word on all four); onboard same manufacturer (90%) HIT; onboard vs Pak
+differ in manufacturer or RAS (50%) MISS (they differ only in current); ADDR_SELECT identical (75%) HIT; RI_LATENCY 0x0F (90%)
+HIT; "4 devices found" HIT for responders (4 chips), with the chip-6 id readback anomaly above.
 
 ## Scores vs frozen predictions (8219ccd), s1
 In range: P1 (lw 350-371 vs 400 [300,550]), P2 (ld 370-385 vs 430), P2r (1.04-1.06), P3 (sw 112-123 vs 250 [120,450]; d3 111.5
@@ -75,13 +103,12 @@ the ROM 2 anchor was taken in a different context, possibly with VI active), P13
 - (2) Mostly yes now: geometry and policy are measured (above). The weight stream (1 KiB sequential SP DMA) is already page-ideal;
   the levers are bank separation of PI landing vs SP reads (~2% of SP-DMA time under PI), page-local CPU working sets (cached
   fills +17.6% when page-hostile), and keeping the VI framebuffer (if any) away from hot banks. Onboard vs Pak behave the same.
-  Per-device timing registers (RAS/DELAY/MODE/manufacturer) await the B-P1 rerun.
+  Timing registers: identical on all four dies (B-P1), so there is no onboard-vs-Pak timing difference to exploit; IPL3 already
+  programs the NEC datasheet values, and the measured row-miss cost is only +79-89 ns on a ~350 ns access, so tighter RAS
+  timing can win at most part of the miss penalty on page-hostile access (our weight stream has almost none).
 
-## Next (fresh session)
-1. B-P1 rerun: add `wait_ms(3000)` after `debug_init_emulog()` in benchmarks/n64/rdram_probe/main.c (B-P1 does console_init, so
-   its VI is active), rebuild (`make -C benchmarks/n64/rdram_probe readonly N64_INST=/Users/tech/.local/share/n64-toolchain`,
-   copy to build_bp1, zhash), commit, run, parse. Runner fix: treat `<prefix>,ERROR` as non-terminal (stop on DONE/AUX_IDLE).
-2. B-P2 v2 (Sonnet medium task): 3 s start delay; device map from unique ids with size from id spacing (sum = memory size);
-   ROW probe per 2 MiB slice incl. d3; META adds VI_ORIGIN/WIDTH/V_CURRENT; new pairs d2-d3 (0x500000/0x700000, 0x400000/
-   0x600000) and VI-blanked repeats of d0 and d1 controls at the end; freeze predictions for the new cases before the run.
+## Next
+1. DONE 01:24: B-P1 rerun (f2068e7 delay, runner ERROR non-terminal), parsed (76639a9 parser fix), inventory above.
+2. B-P2 v2: task 76639a9 -> zd 20261020-013033-1c42 (routed to Codex Luna); predictions frozen 870dba7 before the ROM exists.
+   Run it under the lock when the receipt lands, strict-verify, score V1-V10 and P-R1.
 3. Then finish this note (strict s2 numbers, B-P1 inventory, SIM v2.3 and Pareto v3 stretch implications) and offer EBUS A-P1.
