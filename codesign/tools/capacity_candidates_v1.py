@@ -20,6 +20,8 @@ from typing import Any, Iterable
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "SIM, SOL5-calibrated, no held-out yet"
 RDRAM_LIMIT = 7_597_480
+# Owner 2026-10-19 23:5x: admit rows that slightly exceed memory limits (recover later by optimization or a slight detune).
+STRETCH_FRACTION = 0.10
 SC64_BYTES = 64 * 1024 * 1024
 SC64_RESERVE = 8 * 1024 * 1024
 SC64_PAYLOAD_LIMIT = SC64_BYTES - SC64_RESERVE
@@ -708,12 +710,14 @@ def generate_candidates() -> list[dict[str, Any]]:
                             evidence_note="SIM-EXTRAP expert stream fit and route-window scenario"))
     # Family D: ping-pong core groups with Engram 6x on SD; external per-pass
     # FFN banks are included as explicit needs-trainer-work variants.
-    for group_loops in ([2, 2], [3, 3], [4, 4]):
+    # 3 groups x 2 layers is the MEASURED-PHYS X5 v3 geometry (a 3-slot ring fits RDRAM there).
+    for group_loops in ([2, 2], [3, 3], [4, 4], [2, 2, 2], [3, 3, 3]):
         loops = max(group_loops)
         for width in (1024, 1536):
-            cfg = _config(shared_ffn_hidden=width, core_resident=False, n_groups=2,
+            cfg = _config(shared_ffn_hidden=width, core_resident=False, n_groups=len(group_loops),
                           loops=loops, loops_per_group=list(group_loops),
-                          engram_v2=_engram_spec(6.0))
+                          engram_v2=_engram_spec(6.0),
+                          **({"n_physical_layers": 2} if len(group_loops) == 3 else {}))
             common_ext = {"engram_storage": "sd", "sd_random_reads_per_token": 8,
                           "sd_pi_bus_reads_per_token": 8, "sd_engram_lookup_profile": "unbatched_h8"}
             label = "_".join(map(str, group_loops))
@@ -1445,6 +1449,10 @@ def evaluate_candidate(candidate: dict[str, Any], calibration: dict[str, Any], s
                    "sc64_payload_bytes": int(math.ceil(payload)), "sc64_total_with_8mib_reserve_bytes": int(sdram_total),
                    "sc64_capacity_bytes": SC64_BYTES, "sc64_payload_budget_bytes": SC64_PAYLOAD_LIMIT,
                    "sc64_feasible": sdram_total <= SC64_BYTES, "sd_bytes": int(sd_bytes),
+                   "rdram_overshoot_bytes": int(max(0, rdram - RDRAM_LIMIT)),
+                   "sc64_overshoot_bytes": int(max(0, sdram_total - SC64_BYTES)),
+                   "stretch_feasible": bool(rdram <= RDRAM_LIMIT * (1 + STRETCH_FRACTION)
+                                            and sdram_total <= SC64_BYTES * (1 + STRETCH_FRACTION)),
                    "rdram_components": rdram_components,
                    "sc64_payload_components": sdram_components,
                    "sd_random_reads_per_token": sd_random_reads,
@@ -1529,9 +1537,13 @@ def speculative_table(base: dict[str, Any], calibration: dict[str, Any], stream_
     return out
 
 
-def pareto(rows: list[dict[str, Any]], max_ms: float) -> list[dict[str, Any]]:
-    candidates = [r for r in rows if r["memory"]["rdram_feasible"] and r["memory"]["sc64_feasible"]
-                  and r["compute"]["ms_per_token"] <= max_ms]
+def _mem_ok(r: dict[str, Any], stretch: bool = False) -> bool:
+    m = r["memory"]
+    return bool(m.get("stretch_feasible")) if stretch else bool(m["rdram_feasible"] and m["sc64_feasible"])
+
+
+def pareto(rows: list[dict[str, Any]], max_ms: float, stretch: bool = False) -> list[dict[str, Any]]:
+    candidates = [r for r in rows if _mem_ok(r, stretch) and r["compute"]["ms_per_token"] <= max_ms]
     frontier=[]
     for r in candidates:
         p, t = r["parameters"]["unique_total"], r["compute"]["ms_per_token"]
@@ -1542,7 +1554,7 @@ def pareto(rows: list[dict[str, Any]], max_ms: float) -> list[dict[str, Any]]:
     return sorted(frontier, key=lambda x:(x["compute"]["ms_per_token"],-x["parameters"]["unique_total"]))
 
 
-def pareto_int4(rows: list[dict[str, Any]], max_ms: float) -> list[dict[str, Any]]:
+def pareto_int4(rows: list[dict[str, Any]], max_ms: float, stretch: bool = False) -> list[dict[str, Any]]:
     """The primary W1 frontier excludes frozen-kernel and non-INT4 scenarios."""
     eligible = []
     for row in rows:
@@ -1556,7 +1568,71 @@ def pareto_int4(rows: list[dict[str, Any]], max_ms: float) -> list[dict[str, Any
                for s in row["compute"]["stage_ms_per_token"].values()):
             continue
         eligible.append(row)
-    return pareto(eligible, max_ms)
+    return pareto(eligible, max_ms, stretch)
+
+
+# Held-out residuals of SIM v2.3 on new-geometry console plans (MEASURED-PHYS). A correction fitted on them is IN-SAMPLE:
+# MoE v3 (b2c3391, Tensor64-Private/working/heldout_moe_v3/captures/score_v3.json): (meas-SIM)/meas +4.7..+6.7%; worst t2
+# measured/SIM = 534.8/499.1;
+# X5 v3 ring (8f2b14a): exposed core PI wait measured 51.6 ms vs SIM 91.5 ms (ring total -10.07%; depth-1 rows passed).
+MOE_INSAMPLE_FACTOR = 534.8 / 499.1
+RING_WAIT_INSAMPLE_FACTOR = 51.6 / 91.5
+INSAMPLE_LABEL = "IN-SAMPLE correction (fitted on the held-out captures it would be scored on)"
+
+
+def in_sample_correction(row: dict[str, Any]) -> dict[str, Any] | None:
+    """SIM v2.3 ms/token adjusted by the held-out residual of the row's family; None where the family passed unadjusted."""
+    cfg, ext, c = row["config"], row.get("extensions", {}), row["compute"]
+    ms = c["ms_per_token"]
+    if cfg.get("use_moe"):
+        return {"ms": ms * MOE_INSAMPLE_FACTOR, "rule": f"MoE x{MOE_INSAMPLE_FACTOR:.4f} (worst MoE v3 case t2, measured/SIM 534.8/499.1)",
+                "label": INSAMPLE_LABEL, "source": "b2c3391; heldout_moe_v3/captures/score_v3.json"}
+    if not cfg.get("core_resident", True) and ext.get("core_stream_policy") == "ring":
+        wait = float((c["stage_ms_per_token"].get("core_pi_wait") or {}).get("ms", 0.0))
+        return {"ms": ms - wait * (1 - RING_WAIT_INSAMPLE_FACTOR),
+                "rule": f"ring exposed core PI wait x{RING_WAIT_INSAMPLE_FACTOR:.3f} (X5 v3 51.6/91.5 ms)",
+                "label": INSAMPLE_LABEL, "source": "8f2b14a; heldout_x5_pingpong_v3 captures"}
+    return None
+
+
+def _ffn_rdram_bytes_per_unit(row: dict[str, Any]) -> float:
+    """RDRAM bytes freed per unit of shared FFN width removed (ANALYTIC; resident fmt bytes/param)."""
+    cfg, m = row["config"], row["memory"]
+    d = int(cfg["d_model"]); bpp = bytes_per_param(row.get("weight_formats", {}).get("resident", "INT4"))
+    layers, groups = int(cfg["n_physical_layers"]), int(cfg.get("n_groups", 1))
+    if cfg.get("core_resident", True):
+        copies = groups * layers
+    elif m.get("stream_buffer_unit") == "layer_slot":
+        copies = int(m["stream_buffer_bank_count"])
+    else:
+        copies = int(m["stream_buffer_bank_count"]) * layers
+    return copies * 3 * d * bpp
+
+
+def stretch_recovery(row: dict[str, Any]) -> str:
+    """Overshoot bytes over the strict limits and what would recover them (ANALYTIC levers, none measured yet)."""
+    m, cfg = row["memory"], row["config"]
+    levers = []
+    o = int(m.get("rdram_overshoot_bytes", 0))
+    if o:
+        per = _ffn_rdram_bytes_per_unit(row)
+        if per > 0:
+            df = int(math.ceil(o / per / 64.0) * 64)
+            levers.append(f"detune shared FFN -{df} ({cfg['shared_ffn_hidden']}->{cfg['shared_ffn_hidden'] - df})")
+        if (not cfg.get("core_resident", True) and m.get("stream_buffer_unit") == "layer_slot"
+                and int(cfg["n_physical_layers"]) > 2):
+            levers.append("regroup to 2 layers/group (3-slot ring, X5 v3 geometry)")
+        levers.append("code/data placement + cache audit (workstream ab789dd, savings unmeasured)")
+        levers.append("RDRAM 9th bit (research 8d42086, pending)")
+    s = int(m.get("sc64_overshoot_bytes", 0))
+    if s:
+        levers.append("shrink the 8 MiB SC64 reserve or move tables to SD")
+    parts = []
+    if o:
+        parts.append(f"RDRAM +{o:,} B (+{100.0 * o / RDRAM_LIMIT:.1f}%)")
+    if s:
+        parts.append(f"SC64 +{s:,} B (+{100.0 * s / SC64_BYTES:.1f}%)")
+    return ("; ".join(parts) or "none") + (" — " + "; ".join(levers) if levers else "")
 
 
 def _fmt_m(n: float) -> str:
@@ -1768,10 +1844,10 @@ def _int4_row(row: dict[str, Any]) -> bool:
             and "ANALYTIC-FROZEN-PREDICTION" not in str(row.get("scenario_label", "")))
 
 
-def _best_family_row(rows: list[dict[str, Any]], family: str, budget: float) -> dict[str, Any] | None:
+def _best_family_row(rows: list[dict[str, Any]], family: str, budget: float,
+                     stretch: bool = False) -> dict[str, Any] | None:
     eligible = [r for r in rows if r["family"] == family and _int4_row(r)
-                and r["memory"]["rdram_feasible"] and r["memory"]["sc64_feasible"]
-                and r["compute"]["ms_per_token"] <= budget]
+                and _mem_ok(r, stretch) and r["compute"]["ms_per_token"] <= budget]
     if not eligible:
         return None
     return max(eligible, key=lambda r: (r["parameters"]["unique_total"], -r["compute"]["ms_per_token"]))
@@ -1786,7 +1862,8 @@ def _capacity_row(r: dict[str, Any], budget: str) -> str:
         evidence += "stream-fit.json; "
     if m.get("engram_storage") == "sd":
         evidence += "MEASURED-PHYS; docs/research_notes/2026-10-17_sd_measured_v1.md; "
-    evidence += "no held-out end-to-end candidate result"
+    evidence += ("SIM v2.3 held-out checked per family on console probe plans (ledger 166f4ec / 8f2b14a / b2c3391), "
+                 "not on this exact row" if r.get("sim_version") == "v2.3" else "no held-out end-to-end candidate result")
     return (f"| {budget} | {r['id']} | {c['ms_per_token']:.1f} [{c['lo80_ms']:.1f}, {c['hi80_ms']:.1f}] | "
             f"{m['rdram_highwater_bytes']:,} | {m['sc64_payload_bytes']:,} | {m['sd_bytes']:,} | "
             f"{c['pi_bytes_per_token']:,} | {binding_resource(r)} | {_fmt_m(p['unique_total'])} | "
@@ -1823,6 +1900,8 @@ V3_CHANGELOG = [
     "## Change log v2.1 -> v3", "",
     "The simulator is SIM v2.3 (`494c7c1`) instead of v2.1. Streamed-core rows use the discrete-event core schedule (one DMA in flight, per-slot hazards, `group_depth1` or `ring` policy) plus the cache-maintenance terms (`hitops_x5path` or `cpu_read_ranges`, MEASURED-PHYS X5 v3: depth-1 + hit-ops 869.7 ms, depth-1 + `cpu_read_ranges` 797.3 ms, ring with 1 spare + `cpu_read_ranges` 492.3 ms) and the streamed-stage slowdown. MoE rows use slot-resident expert counts (SOL5 count model, no stream-fit CPU term) and the v2.3 fence event model; `prev_token` held experts refill the same per-layer slot, so only one live expert bank is counted.", "",
     "New variants, emitted next to (never replacing) the originals: every family D row also exists as `<id>_ring_cr` (`core_stream_policy=ring`, `core_spare_slots=1`, `cache_maintenance=cpu_read_ranges`, `cpu_read_range_bytes=8192`); every family C `prev_token` row also exists as `<id>_cr` (`cache_maintenance=cpu_read_ranges`, `cpu_read_range_bytes=0` because the CPU never reads expert slots). The `_cr` MoE path is still being validated on the console, so those rows are SIM-EXTRAP until the report that admits them.", "",
+    "Family D geometry added: `[2,2,2]` and `[3,3,3]` loops over 3 groups x 2 layers/group (`n_physical_layers=2`), the MEASURED-PHYS X5 v3 layout. Same 6 physical layers as the 2 x 3 rows, but a ring needs only 3 layer slots (2 + 1 spare) instead of 4, so the ring fits the strict RDRAM limit.", "",
+    "Memory-stretch tier (owner 2026-10-19 23:5x): rows record `rdram_overshoot_bytes`, `sc64_overshoot_bytes` and `stretch_feasible` (+10% over each limit); a separate stretch frontier and stretch family winners list overshoot and recovery levers. In-sample held-out corrections (MoE x1.0715, ring exposed wait x0.564) are reported beside SIM v2.3, never in place of it.", "",
     "Ring RDRAM accounting: a `ring` streamed core allocates `layers_per_group + core_spare_slots` per-layer slots (`layer_bytes = core_bank_bytes / layers_per_group`) plus the head, instead of one or two whole groups. `stream_buffer_bank_count` is then a slot count (`stream_buffer_unit=layer_slot`) and `stream_double_buffer_fits` means at least one spare slot. `group_depth1` and legacy rows are unchanged.", ""]
 
 
@@ -1939,6 +2018,8 @@ def _write_report_v2(path: Path, rows: list[dict[str, Any]], calibration: dict[s
             if nbytes:
                 lines.append(f"| {combo} {r['id']} | SC64 SDRAM | {name} | {nbytes:,} | ANALYTIC INT4 packed bytes; predictions.json |")
         lines.append(f"| {combo} {r['id']} | SD | Engram table | {r['memory']['sd_bytes']:,} | ANALYTIC INT4 table size; MEASURED-PHYS read path; docs/research_notes/2026-10-17_sd_measured_v1.md |")
+    if v3:
+        lines += _v3_insample_and_stretch_sections(rows, p667, p1000, family_names, plain_rows, variant_rows)
     lines += ["", "## Trainer expressibility checks", "",
         "Tiny CPU forward passes, no training, instantiate `T64CSConfig` and `T64CSHybrid` with an `engram_v2` table for each family. Family C uses `use_moe=True` and `prev_token`; family D uses `core_resident=False`, two groups, and `[2,2]` loops. The optional per-pass FFN-bank extension is not a config field and is separately marked unsupported.", "",
         "| Family | Result | Detail | Source |", "|---|---|---|---|"]
@@ -1951,6 +2032,72 @@ def _write_report_v2(path: Path, rows: list[dict[str, Any]], calibration: dict[s
         "LoRA and per-layer embedding projection timings are `LOWER BOUND (pure MAC)`; router/top-k CPU costs are `ANALYTIC-SCENARIO`; other uncalibrated shapes are `SIM-EXTRAP`. See each stage's `evidence_label` and `source` in `codesign/results/capacity-candidates-" + ("v3" if v3 else "v2") + "/predictions.json`.", ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines))
+
+
+def _corr_cells(r: dict[str, Any], budget: float) -> tuple[str, str]:
+    corr = in_sample_correction(r)
+    if corr is None:
+        return "= SIM (family passed held-out unadjusted)", "yes" if r["compute"]["ms_per_token"] <= budget else "no"
+    return f"{corr['ms']:.1f} ({corr['rule']})", "yes" if corr["ms"] <= budget else "**no**"
+
+
+def _v3_insample_and_stretch_sections(rows: list[dict[str, Any]], p667: list[dict[str, Any]], p1000: list[dict[str, Any]],
+                                      family_names: list[tuple[str, str]], plain_rows: list[dict[str, Any]],
+                                      variant_rows: list[dict[str, Any]]) -> list[str]:
+    lines = ["", "## In-sample residual check of the strict frontier and family winners", "",
+             f"Primary numbers are SIM v2.3 (`494c7c1`) without any held-out correction. The column below applies the measured "
+             f"held-out residual of the row's family: MoE x{MOE_INSAMPLE_FACTOR:.4f} (MoE v3 worst case t2, b2c3391) and ring exposed core PI wait "
+             f"x{RING_WAIT_INSAMPLE_FACTOR:.3f} (X5 v3, 8f2b14a). Both are {INSAMPLE_LABEL}; they are a sensitivity check, not a "
+             "new prediction. Families A, B and depth-1 D passed their held-out checks within 2.2% and are left unadjusted.", "",
+             "| Budget | Candidate | SIM v2.3 ms [80%] | In-sample corrected ms | Under budget after correction |",
+             "|---|---|---:|---|---|"]
+    seen = set()
+    for budget, front in ((667.0, p667), (1000.0, p1000)):
+        winners = [_best_family_row(subset, fam, budget) for fam, _ in family_names for subset in (plain_rows, variant_rows)]
+        for r in list(front) + [w for w in winners if w is not None]:
+            if (budget, r["id"]) in seen:
+                continue
+            seen.add((budget, r["id"]))
+            cell, ok = _corr_cells(r, budget)
+            c = r["compute"]
+            lines.append(f"| ≤{int(budget)} | {r['id']} | {c['ms_per_token']:.1f} [{c['lo80_ms']:.1f}, {c['hi80_ms']:.1f}] | {cell} | {ok} |")
+    lines += ["", "## Memory-stretch tier (owner 2026-10-19 23:5x)", "",
+              "Owner: \"Let's allow things that slightly violate memory - we may find other optimizations later or very slightly "
+              "detune the model at the end. This is important.\" Stretch rows may exceed the strict limits by up to "
+              f"{int(STRETCH_FRACTION * 100)}%: RDRAM high-water <= {int(RDRAM_LIMIT * (1 + STRETCH_FRACTION)):,} B (strict "
+              f"{RDRAM_LIMIT:,} B; physical 8,388,608 B) and SC64 payload + 8 MiB reserve <= "
+              f"{int(SC64_BYTES * (1 + STRETCH_FRACTION)):,} B (strict {SC64_BYTES:,} B; the stretch eats into the 8 MiB "
+              "reserve, payload stays under the physical 64 MiB). The strict frontier above is unchanged; this frontier admits "
+              "both tiers and marks each row. Recovery levers are ANALYTIC: the FFN detune is the width cut that frees the "
+              "overshoot at the row's RDRAM copy count; placement savings and the 9th bit are not measured yet.", ""]
+    for budget in (667.0, 1000.0):
+        front = pareto_int4(rows, budget, stretch=True)
+        lines += [f"### Stretch INT4 frontier ≤{int(budget)} ms/token", "",
+                  "| Candidate | Tier | Unique params | Active params/token | ms/token [80%] | In-sample corrected ms | RDRAM B | Overshoot and recovery |",
+                  "|---|---|---:|---:|---:|---|---:|---|"]
+        for r in front:
+            tier = "strict" if _mem_ok(r) else "stretch"
+            c, m, p = r["compute"], r["memory"], r["parameters"]
+            lines.append(f"| {r['id']} | {tier} | {_fmt_m(p['unique_total'])} | {_fmt_m(p['active_per_token'])} | "
+                         f"{c['ms_per_token']:.1f} [{c['lo80_ms']:.1f}, {c['hi80_ms']:.1f}] | {_corr_cells(r, budget)[0]} | "
+                         f"{m['rdram_highwater_bytes']:,} | {stretch_recovery(r) if tier == 'stretch' else '—'} |")
+        lines.append("")
+    lines += ["### Stretch family winners (rows that only the stretch tier admits)", "",
+              "| Budget | Family | Stretch winner | ms/token [80%] | In-sample corrected ms | Unique params | Active params/token | Strict winner (unique params) | Overshoot and recovery |",
+              "|---|---|---|---:|---|---:|---:|---|---|"]
+    for budget in (667.0, 1000.0):
+        for fam, label in family_names:
+            for subset, tag in ((plain_rows, ""), (variant_rows, " (variant)")):
+                strict_w = _best_family_row(subset, fam, budget)
+                w = _best_family_row(subset, fam, budget, stretch=True)
+                if w is None or _mem_ok(w) or (strict_w is not None and strict_w["id"] == w["id"]):
+                    continue
+                c, p = w["compute"], w["parameters"]
+                sw = f"{strict_w['id']} ({_fmt_m(strict_w['parameters']['unique_total'])})" if strict_w else "none"
+                lines.append(f"| ≤{int(budget)} | {label}{tag} | {w['id']} | {c['ms_per_token']:.1f} [{c['lo80_ms']:.1f}, "
+                             f"{c['hi80_ms']:.1f}] | {_corr_cells(w, budget)[0]} | {_fmt_m(p['unique_total'])} | "
+                             f"{_fmt_m(p['active_per_token'])} | {sw} | {stretch_recovery(w)} |")
+    return lines
 
 
 def binding_resource(row: dict[str, Any]) -> str:
@@ -2007,6 +2154,9 @@ def run(out_dir: Path, candidate_input: Path | None = None,
     base=next((c for c in candidates if c["id"]=="R0"),None)
     scenarios=add_scenario_rows(base,calibration,stream_fit) if base else []
     results.extend(scenarios)
+    if sim_version == "v2.3":
+        for r in results:
+            r["in_sample_correction"] = in_sample_correction(r)
     speculative=speculative_table(base,calibration,stream_fit) if base else []
     checks = trainer_expressibility_smoke()
     output={"schema":"tensor64-capacity-candidate-results-"+schema_tag,"sim_version":sim_version,"label":LABEL,
@@ -2022,6 +2172,8 @@ def run(out_dir: Path, candidate_input: Path | None = None,
             "pareto_667_ids":[r["id"] for r in pareto(results,667)],
             "pareto_int4_1000_ids":[r["id"] for r in pareto_int4(results,1000)],
             "pareto_int4_667_ids":[r["id"] for r in pareto_int4(results,667)],
+            "pareto_int4_stretch_1000_ids":[r["id"] for r in pareto_int4(results,1000,stretch=True)],
+            "pareto_int4_stretch_667_ids":[r["id"] for r in pareto_int4(results,667,stretch=True)],
             "trainer_expressibility_smoke":checks}
     (out_dir/"predictions.json").write_text(json.dumps(output,indent=2,sort_keys=True)+"\n")
     write_candidate_table(out_dir/"candidate_rows.md",results)

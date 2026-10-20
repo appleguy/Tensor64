@@ -224,3 +224,15 @@ escoreixed_val1996_n1024_v1{,b}.json): val_nll_general L220 INT8 1x 3.1718 | L2
   Rule, d_k = bpb(T08) - bpb(Tk), k in {12K, 16K}, implemented in experiments/t64_quality/grade_tokenizer_cmp_v1.py (3e2b8de, unit-tested): ADOPT-SIGNAL (quality side only) if d_k > f on BOTH the pooled val view and the G1 view AND the MC600 chat norm paired diff CI is not entirely below 0. REJECT if d_k < -f on either primary view, OR the MC600 CI is entirely below 0 while bpb is not clearly better on both views. INCONCLUSIVE otherwise (bpb better on both views with the MC CI entirely below 0 is reported as a quality/MC conflict); the verdict then names the seed count that would resolve it.
   Scope: quality verdict at fixed recipe only. Whether the N64 model adopts a larger vocabulary also depends on LM-head cost (grows with vocab), cart bytes (+embedding/head rows at INT4) and tokens/s vs bytes/s: handed to t64-codesign (sim) with the measured bytes/token gain; I do not decide it here.
   Validity gates (any failure = no verdict): (a) bpb scorer reproduces val_rescore NLL on the frozen-8K L255 reference within 0.002 nats/token per family; (b) fixed-sample byte identity + token-count checks pass for every arm; (c) T08/T12/T16 trained from the identical document order (order sha) with identical byte totals; (d) arms finish with the same QAT/WSD schedule scaled to their step counts and the byte-matched order is consumed without the exhaustion error; (e) val set and G1 view contain no train documents (locked-eval exclusion policy applied).
+- 2026-10-20 00:3x PDT W1 PARETO v3 ON SIM v2.3 (t64-codesign). `docs/research_notes/2026-10-19_capacity_candidates_pareto_v3.md`
+  = preface (held-out table, picks, stretch tier) + generated report; generator `codesign/tools/capacity_candidates_v1.py` (787
+  candidates; predictions.json sha256 6825de88a7737521846ca4bd228a955ba79785585a3fe8d792cbd85cb656fffe, candidates.json 634c0422...,
+  in Tensor64-Private codesign-results/capacity-candidates-v3). Changes vs v3 code 3e07134: family D 3 groups x 2 layers (X5 v3
+  geometry; ring = 3 slots, fits strict RDRAM 6,824,704 B where the 2x3 ring needed 8,009,536 B); owner 23:5x memory-stretch tier
+  (+10% RDRAM/SC64, overshoot + ANALYTIC recovery levers, own frontier; strict frontier unchanged); IN-SAMPLE sensitivity column
+  (MoE x534.8/499.1, ring exposed wait x51.6/91.5), never replacing SIM. PICKS (SIM [80%], in-sample): 667 ms -> A_engram_sd_14x
+  (950.9M/31.5M active, 454.5), C_moe_e32_f512_s512_prev_token_engram_6x_sd_cr (487.3M/31.5M, 482.7, 517.2), B_resident_f1408_
+  engram_6x_sd (415.8M/38.5M, 534.7); 1000 ms -> D_pingpong_g3_3_3_f1024_engram_6x_sd_ring_cr (420.8M/44.8M, 687.2, 676.6), stretch
+  D_pingpong_g3_3_3_f1536_..._ring_cr (59.0M active, 870.0, +493,704 B RDRAM). Held-out gate: every picked family passes except
+  the D ring at -10.07% in the pessimistic direction (rows are upper bounds). CONDITION: MoE pick waits on the W5 X3/X4 fault
+  diagnosis (e6d549d); W5 should add the [3,3,3] 3x2 ping-pong arm.

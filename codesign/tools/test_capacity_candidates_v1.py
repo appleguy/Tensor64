@@ -307,3 +307,64 @@ def test_depth1_and_legacy_rows_are_unchanged_by_v3_changes():
     assert d["memory"]["stream_buffer_bank_count"] == 1 and "stream_buffer_unit" not in d["memory"]
     assert c["compute"]["ms_per_token"] == 476.98956364168515
     assert c["memory"]["rdram_highwater_bytes"] == 6_501_632
+
+
+def _cal_fit():
+    calibration = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/calibration.json").read_text())
+    stream_fit = json.loads((ROOT / "codesign/results/e2e-stage-primitives-sol5-v1/stream-fit.json").read_text())
+    return calibration, stream_fit
+
+
+def test_three_group_two_layer_ring_fits_three_slots_under_strict_rdram():
+    from codesign.tools.capacity_candidates_v1 import RDRAM_LIMIT
+    cal, fit = _cal_fit()
+    cands = generate_candidates()
+    g3 = _candidate(cands, "D_pingpong_g2_2_2_f1024_engram_6x_sd_ring_cr")
+    assert g3["config"]["n_groups"] == 3 and g3["config"]["n_physical_layers"] == 2
+    assert g3["config"]["loops_per_group"] == [2, 2, 2]
+    g2 = _candidate(cands, "D_pingpong_g2_2_f1024_engram_6x_sd_ring_cr")
+    r3, r2 = evaluate_candidate(g3, cal, fit), evaluate_candidate(g2, cal, fit)
+    # same 6 physical layers; the 3x2 ring needs 3 slots, the 2x3 ring 4
+    assert r3["parameters"]["unique_total"] == r2["parameters"]["unique_total"]
+    assert r3["memory"]["stream_buffer_bank_count"] == 3 and r2["memory"]["stream_buffer_bank_count"] == 4
+    assert r3["memory"]["rdram_feasible"] and r3["memory"]["rdram_highwater_bytes"] <= RDRAM_LIMIT
+    assert not r2["memory"]["rdram_feasible"] and r2["memory"]["stretch_feasible"]
+    assert r2["memory"]["rdram_overshoot_bytes"] == r2["memory"]["rdram_highwater_bytes"] - RDRAM_LIMIT
+
+
+def test_stretch_tier_admits_up_to_ten_percent_and_keeps_strict_frontier():
+    from codesign.tools.capacity_candidates_v1 import (RDRAM_LIMIT, SC64_BYTES, STRETCH_FRACTION, _mem_ok,
+                                                       pareto_int4)
+    def row(rdram, sc64, ms=500.0, uniq=1):
+        m = {"rdram_feasible": rdram <= RDRAM_LIMIT, "sc64_feasible": sc64 <= SC64_BYTES,
+             "stretch_feasible": rdram <= RDRAM_LIMIT * (1 + STRETCH_FRACTION) and sc64 <= SC64_BYTES * (1 + STRETCH_FRACTION)}
+        return {"id": f"r{rdram}_{sc64}", "memory": m, "weight_formats": {"resident": "INT4"},
+                "compute": {"ms_per_token": ms, "stage_ms_per_token": {}}, "parameters": {"unique_total": uniq}}
+    strict = row(RDRAM_LIMIT, SC64_BYTES, ms=400.0, uniq=10)
+    stretch = row(int(RDRAM_LIMIT * 1.09), SC64_BYTES, ms=450.0, uniq=20)
+    over = row(int(RDRAM_LIMIT * 1.11), SC64_BYTES, ms=450.0, uniq=30)
+    assert _mem_ok(strict) and not _mem_ok(stretch) and _mem_ok(stretch, stretch=True) and not _mem_ok(over, stretch=True)
+    rows = [strict, stretch, over]
+    assert [r["id"] for r in pareto_int4(rows, 667)] == [strict["id"]]
+    assert [r["id"] for r in pareto_int4(rows, 667, stretch=True)] == [strict["id"], stretch["id"]]
+
+
+def test_in_sample_correction_is_family_specific_and_labelled():
+    from codesign.tools.capacity_candidates_v1 import (MOE_INSAMPLE_FACTOR, RING_WAIT_INSAMPLE_FACTOR,
+                                                       in_sample_correction, stretch_recovery)
+    cal, fit = _cal_fit()
+    cands = generate_candidates()
+    moe = evaluate_candidate(_candidate(cands, "C_moe_e32_f512_s512_prev_token_engram_6x_sd_cr"), cal, fit)
+    ring = evaluate_candidate(_candidate(cands, "D_pingpong_g2_2_2_f1024_engram_6x_sd_ring_cr"), cal, fit)
+    depth1 = evaluate_candidate(_candidate(cands, "D_pingpong_g2_2_f1024_engram_6x_sd"), cal, fit)
+    cm, cr = in_sample_correction(moe), in_sample_correction(ring)
+    assert abs(MOE_INSAMPLE_FACTOR - 534.8 / 499.1) < 1e-12
+    assert abs(cm["ms"] - moe["compute"]["ms_per_token"] * MOE_INSAMPLE_FACTOR) < 1e-9 and "IN-SAMPLE" in cm["label"]
+    wait = ring["compute"]["stage_ms_per_token"]["core_pi_wait"]["ms"]
+    assert wait > 0 and abs(cr["ms"] - (ring["compute"]["ms_per_token"] - wait * (1 - RING_WAIT_INSAMPLE_FACTOR))) < 1e-9
+    assert in_sample_correction(depth1) is None
+    # recovery text names the overshoot and a detune that frees it
+    g2 = evaluate_candidate(_candidate(cands, "D_pingpong_g2_2_f1024_engram_6x_sd_ring_cr"), cal, fit)
+    text = stretch_recovery(g2)
+    assert f"RDRAM +{g2['memory']['rdram_overshoot_bytes']:,} B" in text and "detune shared FFN -" in text
+    assert "2 layers/group" in text and stretch_recovery(ring) == "none"
