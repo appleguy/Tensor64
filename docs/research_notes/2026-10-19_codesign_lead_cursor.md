@@ -833,3 +833,18 @@ Facts for picks (kept):
   128x512) does not apply. This decoder's head is the tied full-rank 8192x512 (K=8; 34.4 ms = pure GEMV). Neither decoder
   ROM times 8192x128 or any single shape. Sol's 4 per-shape ranges are therefore scored with a per-shape ROM (task
   2026-10-20_task_sol6_shape_bench_v1.md -> zd bounded-code); the decoder A/B scores body composite + SOL6/SOL5 delta only.
+- 14:28 RESTART after handoff #26. Goal review: KEPT (outcome still the open SOL6-vs-SOL5 judgment; proof items all
+  transcript-visible; no clock targets) -> herdr-goal self (scheduled). Owner asks last 60 min: 14:1x (Sol usefulness) row OPEN,
+  answered with the result; 14:2x (console) row FREED/LABELS DONE. Sol discovery: no new sol7/manual_sol commits since 50035f3.
+- 14:3x DECODER A/B ANALYZED (scripts/analyze_sol6_decoder_ab.py b615faf): 20/20 bit-exact. Body GEMV SOL5 211.578 / SOL6 213.755
+  ms (+1.03%; 120.80 vs 119.57 MMAC/s; inside frozen composite [113.5,134.8], but Sol's +1.5% direction MISSED); head +0.45%;
+  TOTAL +21.8 ms/token (+5.08%), of which act +9.4 and asoft +10.0 are CPU stages SOL6 does not touch. ROOT CAUSE (static):
+  SOL6 main() grows ~0x2c0 -> all later code +0x340, data/bss/heap +0x420/+0x438/+0x4e0; audit_icache_hotset: new call-edge
+  conflict lrintf<->t64_swiglu (8 lines) in SOL6 (SOL5 had lrintf<->t64_kv_store). asoft: identical I-cache conflicts -> D-cache
+  HYPOTHESIS. CONTROL ROM full_decoder_sol5_layoutpad_v1 (ab59da15; builder --layout-pad 52bef6f/cd30e9c/a666402): SOL5 kernel
+  at SOL6's exact layout (all hot e2e_core/kernel/libc/rodata/_gp/bss/heap addresses equal). Predictions L1-L5 frozen 510a473
+  (results note 2026-10-20_sol6_gemv_ab_results_v1.md). Shape bench v5 ROMs (guest v2 adds RSP-only window; sol5 d1977979,
+  sol6 972b246d; titles "T64 Shape Bench SOL5/SOL6").
+- 14:4x CONSOLE SLOT launched (bg bgxjl1h2g; scratchpad sol6_slot1.sh; log Tensor64-Private/working/sol6_gemv_eval/slot1.log):
+  shape 1 sol5/sol6, layout control x1, shape 2,3 pairs; 60 s lock gap after each session; ~20 min. Music/visualizer are manual
+  Sol threads (no herdr agents), they queue on the lock.
