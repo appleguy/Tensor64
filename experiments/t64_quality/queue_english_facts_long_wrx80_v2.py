@@ -917,6 +917,17 @@ def receipt(row: dict) -> dict:
              "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat()}
         (d / "receipt.json").write_text(json.dumps(r, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return r
+    if jid in BPB_EVAL:
+        # bpb_rescore_v1.py writes one result file and no receipt.json; verify it is complete and for this checkpoint.
+        p = eval_dir(jid) / "bpb_rescore_v1.json"
+        r = json.loads(p.read_text(encoding="utf-8"))
+        ck = eval_ckpt(jid)
+        if (r.get("schema") != "t64-tokenizer-cmp-bpb-v1" or r["checkpoint_sha256"] != sha(ck)
+                or r["tokenizer_sha256"] != sha(Path(BPB_EVAL[jid]["tokenizer"]))
+                or "bits_per_byte" not in r["results"].get("g1_val", {})):
+            raise RuntimeError("BPB result missing, partial or for another checkpoint/tokenizer")
+        return {"result_sha256": sha(p), "eval_root": str(eval_dir(jid)), "checkpoint_sha256": r["checkpoint_sha256"],
+                "tokenizer_sha256": r["tokenizer_sha256"], "g1_val_bits_per_byte": r["results"]["g1_val"]["bits_per_byte"]}
     if jid in FACTUAL_EVAL:
         p = eval_dir(jid) / "factual_likelihood_v1.json"
         r = json.loads(p.read_text(encoding="utf-8"))
