@@ -174,7 +174,10 @@ static bool load_core_directory(const char *name, core_image *image) {
         X5_STEP_FAIL("core_dir_range", "name=%s,rom_addr=%08x,file_bytes=%u", name, (unsigned)image->rom_addr, (unsigned)image->file_bytes);
         return false;
     }
+    /* dma_read does not maintain the D-cache: drop the stack lines before and after, or the CPU reads stale bytes. */
+    data_cache_hit_writeback_invalidate(hdr, sizeof(hdr));
     dma_read(hdr, image->rom_addr, sizeof(hdr));
+    data_cache_hit_invalidate(hdr, sizeof(hdr));
     if (memcmp(hdr, "T64X5G01", 8) || rd32be(hdr + 8) != LAYERS_PER_GROUP) {
         X5_STEP_FAIL("core_dir_header", "name=%s,layers=%u", name, (unsigned)rd32be(hdr + 8));
         return false;

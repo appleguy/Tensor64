@@ -139,5 +139,17 @@ class HeldoutCMoeSdBootSourceTests(unittest.TestCase):
         self.assertIn('strncmp(line, "ERROR,", 6)', telemetry)
 
 
+class HeldoutCMoeStageNameTests(unittest.TestCase):
+    def test_verifier_stages_match_staged_core(self):
+        import os, re
+        build = os.environ.get("T64_HELDOUT_C_MOE_BUILD")
+        if not build:
+            self.skipTest("set T64_HELDOUT_C_MOE_BUILD")
+        core = (Path(build) / "source/benchmarks/n64/e2e_decoder_v1/e2e_core.c").read_text()
+        body = re.search(r"e_stage_names\[S_NSTAGE\]\s*=\s*\{(.*?)\};", core, re.S).group(1)
+        from experiments.t64_quality.verify_heldout_c_moe_v1 import STAGES
+        self.assertEqual(tuple(re.findall(r'"([a-z_]+)"', body)), STAGES)
+
+
 if __name__ == "__main__":
     unittest.main()

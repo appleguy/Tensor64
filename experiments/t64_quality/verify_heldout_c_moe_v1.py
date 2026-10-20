@@ -14,8 +14,9 @@ from scripts.verify_grouped_stream_physical import attributes, read_crc_checked_
 RDRAM_LIMIT = 7_597_480
 CART_LIMIT = 0x3FE0000
 CASES = ("ctrl_resident", "x3_moe8", "x4_moe32", "x3_moe8_sd8")
+# Must equal e_stage_names of the staged pre-Engram SOL5 core (15 stages; it has no "engram" stage).
 STAGES = ("embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore", "aquant", "akey",
-          "asoft", "aval", "afin", "act", "head", "argmax", "engram")
+          "asoft", "aval", "afin", "act", "head", "argmax")
 CASE_ID = {name: i for i, name in enumerate(CASES)}
 
 
