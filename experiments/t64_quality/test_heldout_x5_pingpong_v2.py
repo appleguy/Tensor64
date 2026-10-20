@@ -77,6 +77,8 @@ class HeldoutX5BuilderTests(unittest.TestCase):
 
 
 class HeldoutX5VerifierTests(unittest.TestCase):
+    reps = 3
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -109,7 +111,7 @@ class HeldoutX5VerifierTests(unittest.TestCase):
             "expected_sha256": sha(expected_bytes), "source_prompts_sha256": sha(prompt_source),
             "prompts_sha256": sources["prompts.bin"], "source_sha256": sources,
             "source_fingerprint": fingerprint, "x5_pi_bytes_per_token": 6_786_048,
-            "traffic_accounting_steps": 128, "context_length": 128,
+            "traffic_accounting_steps": 128, "context_length": 128, "repetitions_per_case": self.reps,
             "harness": "sol5_full_context_x5_pingpong_v2", "full_context": 128,
             "gemv_overlay": "rsp_gemv_pipeline_cached_wait.S",
             "sol5_profile": {"norm": "fused_rmsnorm_quant", "quant": "standalone_only", "batch_linears": False,
@@ -130,9 +132,9 @@ class HeldoutX5VerifierTests(unittest.TestCase):
             "T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128,embed=token_plus_step,act=swiglu_plus_both_residuals",
             "T64BENCH,X5_SOL5_PROFILE,library=video_cached_wait_build1,gemv_overlay=scaled_gemv_cached_wait,batch_linears=0,swiglu_execution=prepared_cpu,profile_core=1",
         ]
-        for case_i, case in enumerate(CASE_IDS):
+        for rep, (case_i, case) in ((r, ic) for r in range(self.reps) for ic in enumerate(CASE_IDS)):
             expected = self.expected["cases"][case]
-            for rep in range(3):
+            if True:
                 rows.append(f"T64BENCH,E2E_TOK,case={case},rep={rep},i=0,id={expected['token_id']},"
                             f"crc={expected['logits_crc32']},start=100,end=200,ticks=100,compute_ticks=100,ctx=128")
                 stage = {name: (100 if name == "gemv" else 0) for name in STAGES}
@@ -195,6 +197,29 @@ class HeldoutX5VerifierTests(unittest.TestCase):
         self._save()
         with self.assertRaisesRegex(ValueError, "12 decode layer boundaries"):
             verify(self.build, self.sram)
+
+
+class HeldoutX5VerifierOneRepTests(HeldoutX5VerifierTests):
+    reps = 1
+
+    def test_rejects_capture_with_more_reps_than_manifest(self):
+        self.meta["repetitions_per_case"] = 3
+        self._save()
+        with self.assertRaisesRegex(ValueError, "x 3 repetitions|interleaved"):
+            verify(self.build, self.sram)
+
+
+class HeldoutX5ProgressSourceTests(unittest.TestCase):
+    def test_main_has_usb_progress_and_build_time_reps(self):
+        main = (ROOT / "benchmarks/n64/heldout_x5_pingpong_v2/main.c").read_text()
+        self.assertIn("#define T64_X5_REPS 3", main)
+        self.assertIn("rep < T64_X5_REPS", main)
+        self.assertIn("phase=start", main)
+        self.assertIn("phase=end", main)
+        self.assertIn("(i + 1) % 16 == 0", main)
+        self.assertNotIn("X5P", main.split("uint32_t t0 = TICKS_READ();")[1].split("uint32_t t1 = TICKS_READ();")[0])
+        builder = (ROOT / "scripts/build_heldout_x5_pingpong_v2.py").read_text()
+        self.assertIn("#define T64_X5_REPS {a.reps}", builder)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,10 @@
 #include "sol5_video.h"
 #include "heldout_x5_expected.h"
 
+#ifndef T64_X5_REPS
+#define T64_X5_REPS 3
+#endif
+
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
 
@@ -55,6 +59,11 @@ static unsigned heap_peak, heap_total, rdram_peak, rdram_global_peak, heap_sampl
 static uint64_t sd_reads, sd_ticks, sd_checksum;
 static stream_context stream;
 
+/* USB-only progress (debugf); never the SRAM telemetry, and never inside the timed decode window. */
+static void x5_progress(const char *name, unsigned rep, unsigned pass) {
+    debugf("X5P,case=%s,rep=%u,pass=%u,ticks=%u,pi_wait_ticks=%llu,pi_bytes=%llu\n", name, rep, pass,
+           (unsigned)TICKS_READ(), (unsigned long long)stream.pi_wait_ticks, (unsigned long long)stream.pi_bytes);
+}
 static uint32_t clock_read(void) { return TICKS_READ(); }
 static void sample_heap(void) {
     heap_stats_t s; sys_get_heap_stats(&s); heap_samples++;
@@ -347,6 +356,7 @@ static bool run_case(const char *name, unsigned rep, bool streamed, bool do_sd, 
         stream.model_pass_index = traffic_steps;
         if (e_step(&model, &state, &rsp_backend, ((unsigned)prompt_ids[2*i] << 8) | prompt_ids[2*i+1], false) < 0) goto fail;
         traffic_steps++;
+        if ((i + 1) % 16 == 0) x5_progress(name, rep, i + 1);
         sample_heap(); sc64aux_poll(); if (sc64aux_halted()) goto fail;
     }
     unsigned token = ((unsigned)prompt_ids[2*(prompt_len-1)] << 8) | prompt_ids[2*(prompt_len-1)+1];
@@ -366,6 +376,7 @@ static bool run_case(const char *name, unsigned rep, bool streamed, bool do_sd, 
         t64_hwtelemetry_logf("T64BENCH,E2E_TOK,case=%s,rep=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u,compute_ticks=%u,ctx=%u\n",
             name, rep, j, id, crc, t0, t1, dt, compute_ticks, state.pos);
         log_stages(name, rep, 1, state.ticks, compute_ticks);
+        x5_progress(name, rep, traffic_steps);
         token = (unsigned)id; sample_heap(); sc64aux_poll(); if (sc64aux_halted()) goto fail;
     }
     if (stream.pending) { dma_wait(); stream.pending = false; }
@@ -411,9 +422,10 @@ int main(void) {
     wait_ms(5000); sample_heap();
     static const char *cases[3] = {"ctrl_resident","x5_pingpong","x5_pingpong_sd8"};
     static const bool streamed[3] = {false,true,true}, sd[3] = {false,false,true};
-    for (unsigned rep = 0; rep < 3; ++rep) for (unsigned c = 0; c < 3; ++c) {
-        sol5_video_progress(c+1,rep+1,3);
+    for (unsigned rep = 0; rep < T64_X5_REPS; ++rep) for (unsigned c = 0; c < 3; ++c) {
+        sol5_video_progress(c+1,rep+1,T64_X5_REPS);
         t64_hwtelemetry_logf("T64BENCH,X5_CASE_START,case=%s,rep=%u\n",cases[c],rep);
+        debugf("X5P,case=%s,rep=%u,phase=start,ticks=%u\n",cases[c],rep,(unsigned)TICKS_READ());
         /* The build-time CPU oracle supplies one token ID and full-vector CRC per case. */
         char key[64]; snprintf(key,sizeof key,"%s",cases[c]);
         unsigned expected_id = 0; uint32_t expected_crc = 0;
@@ -423,6 +435,7 @@ int main(void) {
         uint32_t expected_crcs[1] = {expected_crc};
         stream.case_name = cases[c]; stream.token_rep = rep;
         if (!run_case(cases[c],rep,streamed[c],sd[c],ids,prompt_len,1,expected_token,expected_crcs)) goto failed;
+        debugf("X5P,case=%s,rep=%u,phase=end,ticks=%u\n",cases[c],rep,(unsigned)TICKS_READ());
         sc64aux_poll(); if (sc64aux_halted()) goto failed;
     }
     sample_heap();

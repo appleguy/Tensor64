@@ -102,8 +102,13 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
     io_rows = [attributes(line, "T64BENCH,X5_CASE_IO,") for line in lines if line.startswith("T64BENCH,X5_CASE_IO,")]
     boundary_rows = [attributes(line, "T64BENCH,X5_LAYER_BOUNDARY,") for line in lines
                      if line.startswith("T64BENCH,X5_LAYER_BOUNDARY,")]
-    if not (len(token_rows) == len(stage_rows) == len(account_rows) == len(io_rows) == 9):
-        raise ValueError("expected three cases x three repetitions for token/stage/account/I/O records")
+    reps = meta.get("repetitions_per_case")
+    if not isinstance(reps, int) or not 1 <= reps <= 9:
+        raise ValueError("manifest repetitions_per_case missing or out of range")
+    if [(r.get("case"), int(r.get("rep", "-1"))) for r in token_rows] != [(c, k) for k in range(reps) for c in CASE_IDS]:
+        raise ValueError("token records are not the manifest's reps x cases interleaved order")
+    if not (len(token_rows) == len(stage_rows) == len(account_rows) == len(io_rows) == 3 * reps):
+        raise ValueError(f"expected three cases x {reps} repetitions for token/stage/account/I/O records")
     ticks_per_sec = int(next((r.get("ticks_per_sec") for r in io_rows if r.get("ticks_per_sec")), "0"))
     if ticks_per_sec <= 0:
         raise ValueError("invalid guest Count frequency")
@@ -111,7 +116,7 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
     reports: dict[str, Any] = {}
     for case in CASE_IDS:
         runs = []
-        for rep in range(3):
+        for rep in range(reps):
             tok = _one(token_rows, case, rep)
             exp = expected_map.get(case)
             if not exp or int(tok.get("id", "-1")) != int(exp["token_id"]) or tok.get("crc", "").lower() != exp["logits_crc32"].lower():

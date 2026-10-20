@@ -325,9 +325,11 @@ def main() -> None:
     ap.add_argument("--output", type=Path, required=True, help="visible NVM build directory; must not exist")
     ap.add_argument("--prompts", type=Path, default=PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
+    ap.add_argument("--reps", type=int, default=3, help="interleaved repetitions of the 3 cases per session (T64_X5_REPS)")
     ap.add_argument("--source-ref", default="8e73370")
     ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
     a = ap.parse_args()
+    if a.reps < 1 or a.reps > 9: raise ValueError("--reps must be in 1..9")
     ref = subprocess.check_output(["git", "rev-parse", f"{a.source_ref}^{{commit}}"], cwd=ROOT, text=True).strip()
     out = a.output.expanduser()
     out.mkdir(parents=True, exist_ok=False)
@@ -362,9 +364,9 @@ def main() -> None:
     expected_path = out / "expected.json"
     expected_path.write_text(json.dumps(expected, indent=2, sort_keys=True) + "\n")
     exp_header = ["#ifndef HELDOUT_X5_EXPECTED_H", "#define HELDOUT_X5_EXPECTED_H", "#include <stdbool.h>",
-                  "#include <stdint.h>", "#include <string.h>",
+                  "#include <stdint.h>", "#include <string.h>", f"#define T64_X5_REPS {a.reps}",
                   "static bool heldout_expected(const char *name, unsigned rep, unsigned *id, uint32_t *crc) {",
-                  "    if (rep >= 3) return false;"]
+                  "    if (rep >= T64_X5_REPS) return false;"]
     for name in ("ctrl_resident", "x5_pingpong", "x5_pingpong_sd8"):
         exp = expected_cases[name]
         exp_header.append(f"    if (strcmp(name, {c_string(name)}) == 0) {{ *id = {exp['token_id']}u; *crc = 0x{exp['logits_crc32']}u; return true; }}")
@@ -446,7 +448,7 @@ def main() -> None:
         "x5_group_a_sha256": hashes["x5_core_a.bin"], "x5_group_b_sha256": hashes["x5_core_b.bin"],
         "prompts_sha256": hashes["prompts.bin"], "context_length": 128, "prompt_tokens": inputs["prompt_ids"],
         "traffic_accounting_steps": 128,
-        "generated_tokens": 1, "repetitions_per_case": 3, "pi_timing": {"dom1_lat": 5, "dom1_pwd": 5, "dom1_pgs": 15, "dom1_rls": 1},
+        "generated_tokens": 1, "repetitions_per_case": a.reps, "usb_progress": "X5P debugf lines (v2.1)", "pi_timing": {"dom1_lat": 5, "dom1_pwd": 5, "dom1_pgs": 15, "dom1_rls": 1},
         "rdram_safety_limit_bytes": RDRAM_LIMIT, "rdram_plan": "ANALYTIC; verify actual high-water on HIL",
         "x5_core_group_bytes": group_bytes, "x5_core_group_count": 2, "x5_pi_bytes_per_token": x5_pi_bytes_per_token,
         "cart_sdram_layout": {"cart_size_bytes": SC64_CART_SIZE, "cart_address_limit": SC64_ROM_BASE + SC64_CART_SIZE,
