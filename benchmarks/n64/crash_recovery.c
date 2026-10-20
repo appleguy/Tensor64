@@ -1,4 +1,5 @@
 #include <inttypes.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -17,6 +18,12 @@ extern t64_assert_func_t __assert_func_ptr;
 /* rspq's ucode is exported by libdragon even though it is not in rspq.h.
  * Keep this weak so builds without rspq still use abort/assert recovery. */
 extern rsp_ucode_t rsp_queue __attribute__((weak));
+
+/* With -Wl,--wrap=debug_assert_func_f the linker resolves this to libdragon's
+ * original; without the flag it stays a null weak reference. */
+extern void __real_debug_assert_func_f(const char *file, int line,
+    const char *func, const char *failedexpr, const char *msg, ...)
+    __attribute__((weak));
 
 #define SC64_SCR 0x1FFF0000u
 #define SC64_IRQ 0x1FFF0014u
@@ -397,6 +404,35 @@ static void t64_assert_failure(const char *file, int line, const char *func,
         failedexpr ? failedexpr : "?");
     fflush(stderr);
     crash_poll_sc64_bounded(CRASH_POLL_WINDOW_MS);
+}
+
+/* libdragon assertf() calls debug_assert_func_f, which raises syscall 0x1 into
+ * the inspector; the inspector then waits for controller input forever and
+ * never polls AUX. ROMs that link with --wrap=debug_assert_func_f land here. */
+void __wrap_debug_assert_func_f(const char *file, int line, const char *func,
+    const char *failedexpr, const char *msg, ...)
+    __attribute__((noreturn, format(printf, 5, 6)));
+void __wrap_debug_assert_func_f(const char *file, int line, const char *func,
+    const char *failedexpr, const char *msg, ...)
+{
+    disable_interrupts();
+    debugf("T64BENCH,CRASH,kind=assertf,file=%s,line=%d,func=%s,expr=%s\n",
+        file ? file : "?", line, func ? func : "?",
+        failedexpr ? failedexpr : "?");
+    if (msg) {
+        va_list args;
+        va_start(args, msg);
+        vfprintf(stderr, msg, args);
+        va_end(args);
+        fprintf(stderr, "\n");
+    }
+    fflush(stderr);
+    crash_poll_sc64_bounded(CRASH_POLL_WINDOW_MS);
+}
+
+bool t64_crash_recovery_assertf_wrapped(void)
+{
+    return __real_debug_assert_func_f != NULL;
 }
 
 static void t64_abort_recovery(void) __attribute__((noreturn));

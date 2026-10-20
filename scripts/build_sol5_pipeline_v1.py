@@ -163,6 +163,7 @@ def main():
     for name in recovery_names:files[N64+name]=(ROOT/N64/name).read_bytes()
     mk=files[CORE+'Makefile'].decode().replace('$(BUILD_DIR)/main.o','$(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o',1)
     mk+='\n$(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+    if '--wrap=debug_assert_func_f' not in mk:mk+='\nLDFLAGS += --wrap=debug_assert_func_f\n'
     files[CORE+'Makefile']=mk.encode()
     original_core=files[CORE+'e2e_core.c']
     numerical_core=original_core

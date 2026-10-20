@@ -33,6 +33,8 @@ CFLAGS += -I.. \
 	-DT64_PROBE_ARM_GRACE_MS=$(PROBE_ARM_GRACE_MS)
 
 include $(N64_INST)/include/n64.mk
+# Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
+LDFLAGS += --wrap=debug_assert_func_f
 
 OBJS = 	$(BUILD_DIR)/main.o 	$(BUILD_DIR)/probe_journal.o 	$(BUILD_DIR)/rdram_tuning.o 	$(BUILD_DIR)/sc64aux.o 	$(BUILD_DIR)/crash_recovery.o
 

@@ -11,6 +11,8 @@ N64_ROM_ELFCOMPRESS = 0
 N64_ROM_TITLE = "Tensor64 SOL5 SwiGLU"
 CFLAGS += -I. -O2 -fno-fast-math -ffp-contract=off
 include $(N64_INST)/include/n64.mk
+# Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
+LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
 OBJS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/probe_main.o \

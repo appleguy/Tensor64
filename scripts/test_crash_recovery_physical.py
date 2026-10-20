@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Physical acceptance test for CPU, RSP, and assert crash recovery.
+"""Physical acceptance test for CPU, RSP, assert, and assertf crash recovery.
 
 For each selected probe ROM, verify a typed T64BENCH,CRASH line, bounded AUX
 poll expiry, guest-requested AUX reboot, and post-reboot cart responsiveness.
@@ -90,11 +90,11 @@ def run_case(session, port: str, case: str) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--case", action="append", choices=("rsp", "assert", "cpu"),
-        help="probe to run; repeat to select several (default: rsp, assert)",
+        "--case", action="append", choices=("rsp", "assert", "assertf", "cpu"),
+        help="probe to run; repeat to select several (default: rsp, assert, assertf)",
     )
     args = parser.parse_args()
-    cases = args.case or ["rsp", "assert"]
+    cases = args.case or ["rsp", "assert", "assertf"]
 
     print("[test_crash] Starting physical crash recovery acceptance...")
     with sc64_session("crash-recovery-test", wait_timeout=30.0, teardown_reboot=False) as session:

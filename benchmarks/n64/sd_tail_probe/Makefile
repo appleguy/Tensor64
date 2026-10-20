@@ -14,6 +14,8 @@ CFLAGS += -I. -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math \
 	-DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"'
 
 include $(N64_INST)/include/n64.mk
+# Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
+LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math
 
 OBJS = $(BUILD_DIR)/main.o \

@@ -18,18 +18,22 @@ else ifeq ($(CRASH_TEST_MODE),rsp)
 CRASH_TEST_MODE_ID = 1
 else ifeq ($(CRASH_TEST_MODE),assert)
 CRASH_TEST_MODE_ID = 2
+else ifeq ($(CRASH_TEST_MODE),assertf)
+CRASH_TEST_MODE_ID = 3
 else
-$(error unsupported CRASH_TEST_MODE=$(CRASH_TEST_MODE); expected cpu, rsp, or assert)
+$(error unsupported CRASH_TEST_MODE=$(CRASH_TEST_MODE); expected cpu, rsp, assert, or assertf)
 endif
 CFLAGS += -DCRASH_TEST_MODE_ID=$(CRASH_TEST_MODE_ID)
 include $(N64_INST)/include/n64.mk
+# Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
+LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
 
 ROM_NAME = crash_test_probe_$(CRASH_TEST_MODE)
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o
 
-.PHONY: all build-cpu build-rsp build-assert clean
-all: build-cpu build-rsp build-assert
+.PHONY: all build-cpu build-rsp build-assert build-assertf clean
+all: build-cpu build-rsp build-assert build-assertf
 
 build-cpu:
 	$(MAKE) --no-print-directory CRASH_TEST_MODE=cpu BUILD_DIR=obj-cpu crash_test_probe_cpu.z64
@@ -39,6 +43,9 @@ build-rsp:
 
 build-assert:
 	$(MAKE) --no-print-directory CRASH_TEST_MODE=assert BUILD_DIR=obj-assert crash_test_probe_assert.z64
+
+build-assertf:
+	$(MAKE) --no-print-directory CRASH_TEST_MODE=assertf BUILD_DIR=obj-assertf crash_test_probe_assertf.z64
 
 $(ROM_NAME).z64: $(BUILD_DIR)/$(ROM_NAME).elf
 $(BUILD_DIR)/$(ROM_NAME).elf: $(OBJS)
@@ -56,4 +63,4 @@ $(BUILD_DIR)/crash_recovery.o: ../crash_recovery.c ../crash_recovery.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -rf obj-cpu obj-rsp obj-assert *.z64 *.elf *.sym *.stripped
+	rm -rf obj-cpu obj-rsp obj-assert obj-assertf *.z64 *.elf *.sym *.stripped

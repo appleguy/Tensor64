@@ -8,12 +8,21 @@
 #define CRASH_TEST_MODE_ID 0
 #endif
 
+#if CRASH_TEST_MODE_ID == 3
+static void crash_test_syscall_handler(exception_t *ex, uint32_t code)
+{
+    (void)ex;
+    (void)code;
+}
+#endif
+
 int main(void)
 {
     t64_crash_recovery_install();
     debug_init_usblog();
     wait_ms(1000);
-    debugf("T64BENCH,CRASH_TEST_ARMED,mode=%d\n", CRASH_TEST_MODE_ID);
+    debugf("T64BENCH,CRASH_TEST_ARMED,mode=%d,assertf_wrapped=%d\n",
+        CRASH_TEST_MODE_ID, t64_crash_recovery_assertf_wrapped() ? 1 : 0);
     fprintf(stderr, "T64BENCH,CRASH_TEST_ARMED,mode=%d\n", CRASH_TEST_MODE_ID);
     fflush(stderr);
 
@@ -29,6 +38,12 @@ int main(void)
     debugf("T64BENCH,CRASH_TEST_TRIGGER,kind=assert\n");
     fflush(stderr);
     assert(probe_value == 1);
+#elif CRASH_TEST_MODE_ID == 3
+    /* Trip an assertf() inside libdragon itself (exception.o): the inspector
+     * already owns syscall codes 0x1-0x2, so this overlap always fails. */
+    debugf("T64BENCH,CRASH_TEST_TRIGGER,kind=assertf\n");
+    fflush(stderr);
+    register_syscall_handler(crash_test_syscall_handler, 0x00001, 0x00001);
 #else
     /* Intentionally trigger a CPU exception (break 0) */
     asm volatile("break 0");

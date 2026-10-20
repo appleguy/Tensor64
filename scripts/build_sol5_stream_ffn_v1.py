@@ -55,6 +55,7 @@ def main():
     mk=mk.replace('$(BUILD_DIR)/fsroot/weights.bin $(BUILD_DIR)/fsroot/prompts.bin',' '.join('$(BUILD_DIR)/fsroot/'+n for n in assets))
     mk=mk.replace('$(BUILD_DIR)/main.o','$(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/main.o',1)
     mk+='\n$(BUILD_DIR)/crash_recovery.o: $(PROJECT_ROOT)/benchmarks/n64/crash_recovery.c\n\t@mkdir -p $(dir $@)\n\t$(CC) $(CFLAGS) -c $< -o $@\n'
+    if '--wrap=debug_assert_func_f' not in mk:mk+='\nLDFLAGS += --wrap=debug_assert_func_f\n'
     files[CORE+'Makefile']=mk.encode()
     source=out/'source';source.mkdir()
     for p,v in files.items():

@@ -13,6 +13,8 @@ OBJECTS = $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/prob
 all: host-test native
 
 include $(N64_INST)/include/n64.mk
+# Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
+LDFLAGS += --wrap=debug_assert_func_f
 
 native: $(TARGET).z64
 

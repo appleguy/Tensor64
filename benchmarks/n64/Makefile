@@ -289,6 +289,8 @@ empty :=
 space := $(empty) $(empty)
 
 include $(N64_INST)/include/n64.mk
+# Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
+LDFLAGS += --wrap=debug_assert_func_f
 
 CFLAGS += -DT64_MODEL_PROMPT_FIXTURE=$(MODEL_PROMPT_FIXTURE) \
 	-DT64_CAPTURE_FULL_LOGITS=$(MODEL_FULL_LOGITS) \
