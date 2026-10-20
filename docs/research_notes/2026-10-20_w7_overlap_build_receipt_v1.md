@@ -135,3 +135,34 @@ python3 scripts/run_w7_overlap_v1_physical.py --rom b --build /Volumes/NVM/Tenso
 python3 experiments/t64_quality/verify_w7_overlap_v1.py --aggregate /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<a-s1> <a-s2> <a-s3> --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/summary_a.json
 python3 experiments/t64_quality/verify_w7_overlap_v1.py --aggregate /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/<b-s1> <b-s2> <b-s3> --output /Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/summary_b.json
 ```
+
+## Review (t64-codesign, 2026-10-20)
+
+Reviewer: T64 Co-design Lead (Opus 5.5), by reading `44f459a..b0a8b19` (ROMs) and `dd4a009`/`6380516` (verifier fix). No hardware
+was used for the review.
+
+Checked and matching the task:
+
+- P1 head pipelining: queue order K0 K1|V0 K2|..., qcodes written back in `S_AQUANT` before the hook, per-head `raw_k`/`raw_v`
+  slices, `wcodes[h]` written back before V(h).
+- P2 FFN chunking: 8 commands with matching chunk slices. P3 op order follows `e_step` (loop outer, layer inner, K/V on loop 0);
+  plan counts re-derived by hand (gemv 66/66/138/90/138/66, waits 91/259/115/115/283/91, P3 786,432 CPU MACs) all match.
+- P5: ISR defers through `p5_polling`, `ring.finished[]` is single-word, cache invalidate happens in main after finalize, and the
+  chain is quiesced before every USB print. P4 re-checks under its guard. `abort()` is interposed by crash_recovery (bounded
+  poll + self-reboot).
+- Reducer: `E2E_TOK.ticks` is one decoded token's timed window (`w7a_main.c` run_case, t0..t1 around one `e_step`), and
+  `repetitions_per_case` = 1 in both manifests, so reducing rep 0 to `ms_per_decoded_token` is correct.
+
+Findings:
+
+1. BLOCKER (fixed in `dd4a009`): the runner validated `guest_usb.log`, but `T64BENCH` lines go only to SRAM telemetry (USB
+   mirrors ERROR/STATUS only), so every run would have failed. The runner now decodes `capture/telemetry.sav` with
+   `read_crc_checked_payload` and validates that text; tests cover a synthetic SRAM envelope, USB-only text (rejected) and CRC
+   mismatch (rejected). `.venv/bin/pytest -q experiments/t64_quality/test_w7_overlap_v1.py`: 8 passed.
+2. Non-blocking, deferred to v2: the P5/P4 ISR and poll paths check DMA-busy only, while the issue path aborts on DMA|IO busy. An
+   async `io_write` right before an issue (only possible after a host AUX message mid-run) would abort, which goes to the
+   crash poll and self-reboot: fail-safe, not a hang. v2: check both bits or wait on IO-busy with a bound.
+3. Non-blocking: if `case_summary` raises after the verifier passes, the runner exits before writing `strict.json`;
+   `telemetry.txt` and `capture/telemetry.sav` remain, so `--sram` can recompute offline.
+
+Verdict: safe to run under `sc64_session`. Console runs follow the owner's 10:53 selector ("Run once fix lands").
