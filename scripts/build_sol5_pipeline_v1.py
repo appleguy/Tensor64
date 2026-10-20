@@ -137,7 +137,7 @@ def main():
     ap.add_argument('--sol6-gemv',action='store_true',help='build the optional SOL6 repacked-scale GEMV variant')
     ap.add_argument('--batch-linears',action='store_true',help='QKV and gate/up share one dispatch fence; baseline arithmetic')
     ap.add_argument('--quant-code-align',action='store_true',help='layout-only 4 KiB alignment probe for quantizer/lrintf I-cache conflicts (pinned kernels)')
-    ap.add_argument('--layout-pad',help='layout-only control: append unused padding to the harness main.c, e.g. text=0x2c0,rodata=0xe0,data=0x18,bss=0xa8 (shifts later code/data/heap like another build)')
+    ap.add_argument('--layout-pad',help='layout-only control: unused padding in the harness main() (text, skipped by one branch) and data sections, e.g. text=0x2c0,rodata=0xe0,data=0x18,bss=0xa8 (shifts later code/data/heap like another build)')
     ap.add_argument('--fixed-swiglu',action='store_true',help='prepared-input RSP SwiGLU; CPU conversion remains timed')
     ap.add_argument('--direct-swiglu',action='store_true',help='RSP FP32 preparation and reconstruction, unchanged prepared SwiGLU numerical contract')
     ap.add_argument('--fused-swiglu-quant',action='store_true',help='integer SwiGLU staging to Q24 codes, two overlays and one fence; down GEMV reuses codes')
@@ -283,12 +283,18 @@ def main():
         for kv in a.layout_pad.split(','):
             k,v=kv.split('=');layout_pad[k.strip()]=int(v,0)
         if set(layout_pad)-{'text','rodata','data','bss'} or any(v<=0 or v%4 for v in layout_pad.values()):ap.error('--layout-pad keys text/rodata/data/bss, positive multiples of 4')
-        pad=b'\n/* --layout-pad: layout-only control; never called or read. */\n'
-        if 'text' in layout_pad:pad+=b'__attribute__((used, noinline)) void t64_layout_pad_text(void) { __asm__ volatile(".fill %d, 1, 0"); }\n'%(layout_pad['text']-8)
-        if 'rodata' in layout_pad:pad+=b'__attribute__((used)) const unsigned char t64_layout_pad_rodata[%d] = {1};\n'%layout_pad['rodata']
-        if 'data' in layout_pad:pad+=b'__attribute__((used)) unsigned char t64_layout_pad_data[%d] = {1};\n'%layout_pad['data']
-        if 'bss' in layout_pad:pad+=b'__attribute__((used)) unsigned char t64_layout_pad_bss[%d];\n'%layout_pad['bss']
-        harness+=pad
+        # Text pad sits inside main() (where SOL6 grew), skipped by one branch; data pads are referenced from main()
+        # because libdragon links with --gc-sections. Hot main.o functions keep their addresses.
+        decl=b'\n/* --layout-pad: layout-only control; never read on the timed path. */\n'
+        refs=[]
+        if 'rodata' in layout_pad:decl+=b'const unsigned char t64_layout_pad_rodata[%d] = {1};\n'%layout_pad['rodata'];refs.append(b'"r"(t64_layout_pad_rodata)')
+        if 'data' in layout_pad:decl+=b'unsigned char t64_layout_pad_data[%d] = {1};\n'%layout_pad['data'];refs.append(b'"r"(t64_layout_pad_data)')
+        if 'bss' in layout_pad:decl+=b'unsigned char t64_layout_pad_bss[%d];\n'%layout_pad['bss'];refs.append(b'"r"(t64_layout_pad_bss)')
+        body=b''
+        if 'text' in layout_pad:body+=b'    __asm__ volatile(".set push\\n.set noreorder\\nb 1f\\nnop\\n.fill %d, 1, 0\\n1:\\n.set pop");\n'%layout_pad['text']
+        if refs:body+=b'    __asm__ volatile("" :: '+b', '.join(refs)+b');\n'
+        if harness.count(b'int main(void) {\n')!=1:raise ValueError('harness main boundary')
+        harness=harness.replace(b'int main(void) {\n',decl+b'int main(void) {\n'+body,1)
     files[CORE+'main.c']=harness
     if a.kernel_source=='working':
         for n in KERNEL_NAMES:files[KERNEL+n]=(ROOT/KERNEL/n).read_bytes()
