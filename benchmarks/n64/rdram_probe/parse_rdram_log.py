@@ -158,8 +158,15 @@ def parse(lines: list[str]) -> dict:
                      "defined": int(named.get("defined", "0")),
                      "nack": int(named.get("nack", "0")), "ack": int(named.get("ack", "0"))}
             out["ri_error_phases"].append(phase)
-            if phase["defined"] != 0:
-                raise LogError(f"RI_ERROR phase {phase['phase']} reports defined={phase['defined']}")
+            # IPL3's own device probing leaves RI_ERROR bits set (B-P1 capture 20261020-0124: raw 7 at boot) and this ROM
+            # never clears them, so a nonzero boot snapshot is recorded; only a later phase that differs from it fails.
+            first = out["ri_error_phases"][0]
+            boot = first if first["phase"] == "boot_snapshot" else None
+            if phase["phase"] == "boot_snapshot":
+                out["boot_ri_error_sticky"] = phase["defined"] != 0
+            elif phase["defined"] != 0 and (boot is None or
+                                            (phase["raw"], phase["defined"]) != (boot["raw"], boot["defined"])):
+                raise LogError(f"RI_ERROR phase {phase['phase']} reports defined={phase['defined']} (boot differs)")
         elif kind == "DISCOVERY":
             out["discovery_count"] = int(named["count"])
         elif kind == "DEVICE":

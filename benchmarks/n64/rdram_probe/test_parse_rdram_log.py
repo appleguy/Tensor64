@@ -45,8 +45,14 @@ class ParseTest(unittest.TestCase):
     def test_done_failed(self):
         self._bad(lambda L: [x.replace("DONE,status=passed", "DONE,status=failed") for x in L], "failed")
 
-    def test_ri_error(self):
-        self._bad(lambda L: [x.replace("defined=0,nack=0", "defined=1,nack=1", 1) for x in L], "ri_error")
+    def test_ri_error_boot_sticky_ok(self):
+        sticky = [x.replace("raw=00000000,defined=0,nack=0", "raw=00000007,defined=3,nack=1") for x in FIXTURE]
+        r = p.parse(sticky)
+        self.assertTrue(r["boot_ri_error_sticky"])
+
+    def test_ri_error_new_after_boot(self):
+        self._bad(lambda L: [x.replace("phase=after_discovery,raw=00000000,defined=0,nack=0",
+                                       "phase=after_discovery,raw=00000001,defined=1,nack=1") for x in L], "ri_error")
 
     def test_pi_crc_fail(self):
         self._bad(lambda L: L[:-3] + ["T64RDRAM,PI_CRC_FAIL,phase=baseline,latency=0,bytes=4096,sample=0,expected=1,actual=2"] + L[-3:], "pi_crc")
