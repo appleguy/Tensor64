@@ -239,3 +239,15 @@ Facts for picks (kept):
   per task (spec adherence, review findings, rework, wall time).
 - 20:50 handoff #7 written (guard blocked by archive refs; X5 timeout; MoE v2 fix ffa392c; W6 round chosen); self-clear.
 - 20:47 guard still failing (archive refs); /goal PAUSED via herdr-goal pause self (waits only on others). RESTART: re-set it with `herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt"` (bg), then wait for the guard in ONE blocking loop; meanwhile optional X5 v2 capture-only (see HANDOFF).
+- 20:47 PDT restart after self-clear #7. Goal review: KEPT unchanged (X6 + Engram-SD done; X5 + MoE remain; proof = commits +
+  verified captures; no clock targets); re-set via herdr-goal self (bg). NB the 20:4x `herdr-goal pause self` had failed (missing
+  reason arg), so the goal was never paused.
+- 20:48-20:51 guard blocker fixed by checkout-lead on my herdr request: 56 archive/wrx80-* heads -> refs/tags/archive/* (same SHAs),
+  heads deleted; its tool now pushes archive refs as tags only. Guard OK 20:50:51; local main == origin.
+- 20:5x X5 v2.1 reviewed (810e4c6: X5P debugf outside t0..t1; build21 restaged with the committed builder: 25/25 source hashes
+  match, main.c differs only by the injected X5_BUILD line). Carry-over addendum 6623e15 (frozen 6eb8f78 values apply to ROM
+  284059df; 1 rep x 3 sessions). HIL chain started 20:51 (bg b7wf1sk5n): captures/20261019_v21_s{1,2,3}, reset after each.
+- 20:55 MoE v2 built by me (build_v2_rsp, ROM 174fd871; oracle identical to v1; 7/7 host tests); predictions FROZEN 7fd9dda (SIM
+  439.5/521.5/530.0/528.6; my prior 431/451/457/461; expect SIM to fail MoE rows via the 51 ms cpu_row_element term). Found: the
+  protocol (3 reps x 5 prompts x 4 cases x 128 steps ~3,000 s) cannot fit the runner's 1200 s cap -> v2.1 session-fit task
+  ed29776 -> SONNET MEDIUM (zd --new claude, bg bkj7xfpat). Before its run: addendum binding 7fd9dda to the v2.1 ROM.
