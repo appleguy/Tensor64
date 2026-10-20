@@ -30,6 +30,8 @@ ORACLE_FIELDS = 15
 TOKEN_FIELDS = 12
 
 
+CHEAP_CLOCK_TICKS_PER_FETCH = 128  # clock-read overhead allowance per fence for the NULL cache hooks (console s1 max 105; one real slot pass ~5e4)
+
 def _sha(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -273,7 +275,11 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
         if min(fence, pi_fence, pre, post, router) < 0 or (issues and router <= 0):
             raise ValueError("per-token router timing missing")
         if spec["cheap_cache"]:
-            if pre != 0 or post != 0:
+            # pre/post timers bracket a NULL hook: only the two clock reads remain (pre ~11, post <=105 ticks per fence on the
+            # console, s1 2026-10-19). A real hit-op pass over one slot is ~3e4+ ticks, so this bound still
+            # rejects any per-fetch cache op by >100x.
+            # fences per token <= fetches issued + the token-start fence
+            if pre > CHEAP_CLOCK_TICKS_PER_FETCH * (fetches + 1) or post > CHEAP_CLOCK_TICKS_PER_FETCH * (fetches + 1):
                 raise ValueError("cheap-cache case recorded per-fetch cache maintenance")
         elif post <= 0 or (issues and pre <= 0):
             raise ValueError("cache-maintenance ticks missing in a case that performs it")
@@ -355,7 +361,8 @@ def verify(build: Path, sram: Path) -> dict[str, Any]:
                 for key, sname in (("fence", "fence_ticks"), ("pi_fence", "pi_fence_ticks"), ("pre", "pre_cache_ticks"), ("post", "post_cache_ticks")):
                     if sum(r[key] for r in rows) != int(row[sname]):
                         raise ValueError(f"per-token {key} ticks do not sum to the summary {sname}")
-                if spec["cheap_cache"] and (int(row["pre_cache_ticks"]), int(row["post_cache_ticks"])) != (0, 0):
+                cap = CHEAP_CLOCK_TICKS_PER_FETCH * sum(r["fetches"] + 1 for r in rows)
+                if spec["cheap_cache"] and (int(row["pre_cache_ticks"]) > cap or int(row["post_cache_ticks"]) > cap):
                     raise ValueError("cheap-cache summary records cache maintenance")
                 prefetched = [r for r in rows if r["src"] == 0]
                 entry.update({"per_token_rows": rows,
