@@ -1,0 +1,121 @@
+SYSTEM:
+You are a senior ML-systems reviewer for a tiny-language-model project that runs on a real Nintendo 64. Be concrete and quantitative.
+Label every number MEASURED (from the brief), DERIVED (your arithmetic from MEASURED numbers; one line) or HYPOTHESIS. Do not restate
+the brief. English-only data policy is fixed (no code, math or non-English). Answer only the questions asked, in order, within the
+word caps. Prefer rejecting an idea with a reason over listing many. Cite a paper only if you are confident of authors and year.
+
+USER:
+### Fixed facts
+Labels: MEASURED-PHYS = real N64 + SummerCart64 (SC64); MEASURED-GPU = training/eval on our GPUs; SIM = our calibrated simulator;
+ANALYTIC = arithmetic.
+
+**Machine (NTSC N64, 8 MiB RDRAM, SC64 cart with 64 MiB SDRAM + 512 MB microSD). All MEASURED-PHYS unless noted.**
+- Clocks: CPU (VR4300) 93.75 MHz, RSP 62.5 MHz, CPU cycle counter 46.875 MHz. CPU caches: data 8 KiB direct-mapped (16 B lines),
+  instruction 16 KiB (32 B lines). CPU and RSP share RDRAM; the RSP reaches RDRAM only by DMA into its 4 KiB data memory.
+- RDRAM: four 2 MiB dies (two on the board, two in the Expansion Pak, identical timing), 2 KiB pages. CPU uncached load 350-371 ns,
+  uncached store 112-123 ns, page miss +79-89 ns; cached 16 B line fill 427 ns (37.5 MB/s); CPU cold streaming 34.6-34.9 MB/s,
+  cache-resident 41.6 MB/s; SP DMA ~304-327 MB/s at 4 KiB. Video scanout costs ~2% (CPU) to ~5% (SP DMA). RDRAM safety limit
+  7,597,480 B.
+- RSP INT4 GEMV: 120.7 MMAC/s in the decoder, 129.4 standalone = ~24-26% of the 500 MMAC/s vector-issue peak; 0.518 RSP cycles per
+  MAC (ANALYTIC split: weight unpack 0.19, multiply 0.125, epilogue 0.055, loads 0.043, reduction 0.023, unattributed 0.084).
+  Extra activation columns per weight unpack (batch-k) add ~160 MMAC/s each. Per-row-scale INT4: no gain. INT2 unpack: slower than INT4.
+- RSP command queue: one submit-and-wait round trip ~0.9-1.0k counter ticks (~20 us); one 32x64 tile per command runs at 28-29 MMAC/s.
+- CPU scalar GEMV: INT8 4.36 MMAC/s, INT4 3.6 MMAC/s.
+- PI cart bus: 14.76 MB/s sustained at PWD=5 in 64 KiB transfers, no measurable per-transfer setup cost.
+- Pairwise contention: SP DMA + PI DMA: SP x1.04 (different die) to x1.06 (same bank), PI x1.003. RSP GEMV during a 4 MB PI
+  transfer: x1.00. CPU scalar GEMV during PI: +0.27%. CPU cold streaming during PI: +3.3-3.8%. CPU uncached stream + SP DMA: they
+  serialize (<= 5% overlap). CPU + SP + PI together: never measured.
+- SD card: random 512 B read p50 0.889 ms, p99.9 1.186 ms; an SD read and a PI DMA serialize (times add).
+
+**Control decoder "CTRL" (L30/SOL5 shape: d512, 3 blocks x 4 loops = 12 passes, 8 query / 2 KV heads, FFN 1024, tied 8192x512
+head, INT4 weights resident in RDRAM, context 128).** 25.6M body + 4.2M head MACs per token. Per pass, in order: step-embedding add;
+RMSNorm + activation quantization (one scale per vector) [CPU]; Q GEMV (K and V GEMVs too, first loop only; KV reused by later loops)
+[RSP], each followed by a dequantizing epilogue [CPU]; RoPE [CPU]; query quantization [CPU]; key dots [RSP]; softmax + weight
+quantization [CPU]; value dots [RSP]; finalize [CPU]; quantize + output GEMV + epilogue [CPU/RSP/CPU]; residual add; RMSNorm +
+quantization [CPU]; gate GEMV, up GEMV with epilogues [RSP/CPU]; SwiGLU [CPU]; quantize + down GEMV + epilogue; residual add [CPU].
+The CPU waits during every RSP call. Stage split (SOL5, 439.8 ms/token): RSP 270.4 ms (GEMV 211.8, head 34.4, key dots 13.3, value
+dots 10.9); CPU 168.8 ms (softmax 50.3, SwiGLU + residual 43.1, norm + fused quantization 21.8, quantization before output/down
+GEMVs 18.9, GEMV epilogues 16.8, query quantization 8.1, RoPE 4.7, embed 2.2, finalize 2.1, KV store 0.9). CTRL in three later
+ROM builds: 430.3, 430.4, 442.4 ms/token.
+- Already measured, CPU and RSP serial: softmax moved to the RSP 93.7 ms (CPU 50.3); RMSNorm moved to the RSP 40.0 ms (CPU 21.8);
+  SwiGLU + FFN quantization fused on the RSP with integer staging, codes fed straight to the down GEMV, one sync: 638.8 ms/token total
+  vs 439.8; Q/K/V and gate/up merged into one RSP command each: +3.4 ms/token vs separate (older build).
+
+**Streaming and held-out results (MEASURED-PHYS; SIM residuals within +/-10% except RING at -10.1%).**
+- Dense FFN 1344 (resident): 495.4 ms/token vs CTRL 430.3. Engram table on SD (8 random reads/token): 440.1.
+- Streamed cores, 3 groups x 2 layers, each layer's 1.13 MB of weights streamed over PI on every use (6.79 MB/token): group-local
+  prefetch 869.7; adding cache maintenance limited to the ranges the CPU reads: 797.3 (full-range maintenance cost 36.3 + 36.3
+  ms/token); 3-slot ring with cross-group prefetch ("RING"): 492.4, exposed PI wait 51.6 ms. PI-only floor 6.79 MB at 14.76 MB/s =
+  460 ms (ANALYTIC). In RING the CPU issues the next PI DMA only when a layer pass starts.
+- MoE with slot-resident streamed experts (same-build CTRL 442.4): top-2 of 8, expert FFN 256, shared FFN 512: 534.8, with
+  read-range cache maintenance 523.5; top-1 of 8, expert FFN 768, shared FFN 256: 504.6. Cache maintenance: 5.34 ms per MB per pass.
+- SIM capacity picks (SIM [80%]; total / active params): 667 ms: Engram-on-SD 14x rows 950.9M / 31.5M, 454.5 [426, 550]; MoE
+  32 experts x 512 + shared 512 + Engram 6x on SD 487.3M / 31.5M, 482.7; resident FFN 1408 + Engram 6x on SD 415.8M / 38.5M, 534.7.
+  1000 ms: streamed cores 3 groups x 3 layers ring, FFN 1024, 420.8M / 44.8M, 687.2 [638, 886]; stretch FFN 1536, 425.5M / 59.0M,
+  870.0, 6.5% over the RDRAM limit.
+
+**Model and training (all MEASURED-GPU unless noted).**
+- L255 (current best base): d512, 8 heads / 2 KV heads, 3 physical blocks looped 4x (12 passes), FFN 1024, tied head, vocab 8192,
+  INT4 QAT, Engram 1.5x rows; 11.4M unique dense params (3 blocks 6.69M + embedding/head 4.19M + Engram projections 0.53M) +
+  100.7M Engram table params; 2.8B tokens English (78% general, 6% simplewiki, 16% facts), WSD schedule. Fixed-set val NLL
+  3.0917; MC600 acc_norm .308 (chance ~.25).
+- Replicated deltas: Engram rows 1x -> 1.5x: -0.017 NLL (3 seeds; seed spread 0.006); 0.5x -> 1x: -0.018; WSD vs cosine -0.022.
+  Factorized head rank 128 (to save RDRAM): +0.10 NLL (worse).
+- L257 = L255 with FFN 2048 (16.1M unique dense): NLL -0.068, but MC600 acc_norm paired -0.030 [95% -0.060, +0.002]. As trained it
+  needs ~9.0-9.3 MB RDRAM: does not fit (SIM). L258 = L255 with 6 loops: result pending.
+- MoE history (1.0B tokens, d512, 3 layers, no Engram, not compute-matched; val NLL): Engram + full tied head 3.170, Engram + rank-128
+  head 3.286; MoE 16 experts top-1 (expert 320 + shared 1024) at-layer route 3.422, previous-token route 3.434; dense 12.0M 8 loops 3.460.
+- GPU: one RTX 4090 runs ~146k tok/s at L257 size (2.8B tokens ~5.3 h). Proxy ladder: screen at 50M (~6 min), rank at 200M (~23 min),
+  confirm at 650M (~1.2 h); rank transfer from 200M/650M to 2.8B is unvalidated.
+
+**Candidates (each changes ONE thing vs L255 at matched data).**
+- C1 Engram rows 4x (142.6 MB) and 12x (~428 MB), tables on the SD card (8 random SD reads/token).
+- C2 MoE on top of Engram, compute-matched: shared FFN 512 + top-1 of 8 (C2a) or 32 (C2b) experts x FFN 512, previous-token routing
+  (prefetchable), experts chosen once per layer and reused across loops; experts streamed from SDRAM over PI.
+- C3 Streamed "ping-pong" cores: 2 distinct 3-block groups x 2 loops (still 12 passes = compute-matched), both groups streamed over
+  PI each token (2x unique core params).
+- C4 FFN 1344: the widest FFN that keeps the tied head inside RDRAM.
+- C5 L258 (6 loops: +50% compute, 0 new params).
+
+### Probe plans you will predict (we build and run each on the console after collecting answers; nobody sees results first)
+Each runs on CTRL with the same weights and arithmetic, outputs checked bit-exact; only the schedule changes. Metric: median
+ms/token over 3 sessions, decode at context 128, same ROM build as its CTRL.
+- P1 Attention head pipelining: key dots and value dots issued per query head (8 + 8 RSP commands per pass instead of 2); the CPU
+  runs softmax for head h while the RSP computes key dots for head h+1 and value dots for head h-1.
+- P2 FFN chunk pipelining: gate and up GEMVs split into 4 chunks of 256 rows (8 commands instead of 2); the CPU runs the epilogues
+  and SwiGLU of chunk k while the RSP computes chunk k+1. Quantization for the down GEMV (one scale per vector) and the down GEMV
+  start after the last chunk, as in CTRL.
+- P3 CPU GEMV share: the CPU computes the last 1/32 of the output rows of every body GEMV with its scalar INT4 kernel while the RSP
+  computes the rest.
+- P4 Contention matrix (synthetic, not a decoder). R = RSP INT4 GEMV 1024x512 from RDRAM in a loop; Cm = CPU FP32 elementwise
+  loop over 64 KiB (misses the data cache); P = back-to-back 64 KiB PI DMAs from SC64 SDRAM. Each alone, each pair, all three.
+- P5 Interrupt-chained ring: RING with the next PI DMA issued from the PI-completion interrupt as soon as its slot is free.
+- P6 P1 + P2 together.
+
+### Questions (total cap 2,500 words)
+
+Q1 (300 words). Rank the candidate families by expected product-quality gain (knowledge MC, free-form factual, instruction
+following) per ms/token at 1.0 tok/s: (a) wider/deeper resident dense, (b) streamed unshared FFNs / streamed core groups,
+(c) top-1/top-k MoE with streamed experts + shared expert, (d) lookup memories (Engram rows, per-layer embeddings), (e) INT2/ternary
+weights, (f) CPU+RSP concurrent GEMV, (g) RSP kernel redesign, (h) multi-token verify / speculative decoding. Name your top 3 and the
+ones to drop, each with one reason.
+
+Q2 (pre-registration, table only). For each candidate C1-C5 vs L255 at matched data and 2.8B tokens: val NLL delta (point + 80%
+interval) and MC600 acc_norm delta (point + 80% interval). Also: at which proxy budget (50M / 200M / 650M tokens) does the ranking of
+C1-C5 first match the 2.8B ranking?
+
+Q3 (400 words). Owner's question: can the CPU do useful work alongside the RSP, given the shared RDRAM, with tight kernels and
+careful sequencing? Design the decode-step schedule you would build: which CPU stages overlap which RSP stages under one pass's data
+dependencies, what the CPU does while the RSP runs a GEMV, and what limits the overlap (dependencies, per-command overhead, RDRAM
+contention, the 8 KiB data cache, cache maintenance). Give the lower bound and your expected ms/token for CTRL with that schedule.
+
+Q4 (250 words). Owner's question: is it a right design principle to keep the RDRAM and the PI bus ~always running? Answer for PI and
+for RDRAM separately, with the condition under which each is wrong.
+
+Q5 (pre-registration, table only). Median ms/token, point + 80% interval, for CTRL, P1, P2, P3, P5 and P6. For P4, as % of the
+component's rate alone (point + 80% interval): R with Cm; R with P; R with Cm+P; Cm with R; Cm with R+P; P with R+Cm.
+
+Q6 (200 words). Which capacity pick gains most from the overlap you predict, and what would you spend the saved time on (wider FFN,
+more loops, more streamed bytes, larger head, something else)?
+
+Q7 (150 words). The single most valuable physical probe missing from P1-P6, and the number it would settle.
