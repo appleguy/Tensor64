@@ -27,7 +27,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:5x | "using the full space of SC64 SDRAM and ideally SD Card space up to 512MB" | Q4 | ANSWERED NO (W0); W1 (b)(c)(d) placement |
 | 14:5x + 15:3x | Sol 6.1 xhigh / scoped Cloud Fable 5 / GLM Full -> "GLM Full + Sol 6.1 xhigh (Recommended), Add one scoped Cloud Fable 5 run" | Q5, W4 | AUTHORIZED; brief pending (W1 draft first) |
 | 14:5x | "Does our simulator allow us to iterate on more model design concepts accurately?" | Q6, W2 | PARTLY NO; W2 extends |
-| 14:5x | "Let me know if you need an N64 reset." | Q7 | NOT YET; ask via selector when W2 physical runs start |
+| 14:5x | "Let me know if you need an N64 reset." | Q7 | USED 17:5x: ROM 1a v2b RSP crash wedged the console; I staged ROM 2 v2 f6dcf1b0 (fails init, polls AUX), asked by selector -> owner "Reset now (Recommended)"; AUX-acknowledged reboot verified after |
 | 14:5x | "Are we researching broadly enough in terms of prior art on both model architecture and training data?" | Q8 | first pass done; my spot-check pending |
 | 14:5x | "Are we using the available compute effectively for experiments?" | Q9 (T64 Lead; W5 done) | proxy ladder: I write W5 specs for my candidates |
 | 14:5x | "Feel free to aggressively deploy sub-agents or even launch long-running peer agents to coordinate." | this lane | use Luna workers |
@@ -157,3 +157,8 @@ Facts for picks (kept):
   crc32(window) = f25128b8, i.e. console read byte-correct, host constant = CRC of offset 0 (layout-dependent). Sent fix task to c5b4
   pane w2:p2V (two-pass or layout-independent check + host test). Runner waits for a DONE marker the failure path never emits:
   FOLLOW-UP: runners should fail fast on guest ERROR/CRASH lines (I SIGINT'ed it; teardown OK).
+- 17:4x ROM 1a v2b HIL: RSP CRASH in warmups (rspq_syncpoint_wait timeout, RSP PC 0xa84, overlay id garbage, DMEM queue garbage ->
+  DMEM overrun by the probe overlay); teardown AUX reboot unacknowledged (libdragon __rsp_crash -> crash_handler -> abort(), never
+  polls AUX: crash_recovery.c covers CPU exceptions only). Staged ROM 2 v2 f6dcf1b0 copy (first staged the worker's in-progress
+  9ac639d1 by mistake, re-staged), owner Reset via selector, console AUX-verified. ca61 pane had been closed by herdr_tidy ->
+  new Luna tasks: `2026-10-19_luna_task_probe_rom1a_rsp_crash_v1.md` and `2026-10-19_luna_task_rsp_crash_recovery_v1.md`.
