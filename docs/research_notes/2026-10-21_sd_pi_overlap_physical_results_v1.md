@@ -50,3 +50,8 @@ that 155 us issue. P10 saved 5.41 / 5.44 ms is a HIT, 1.0 ms below my point 6.4 
   hides most of the 155 us too, about another 1.2 ms/token for 8 reads. Do not target SD reads at cart SDRAM during weight DMA (C6).
 - Runtime change: the x5/production SD path should switch from libcart `sc_card_rd_dram` to raw SD_READ into BRAM slots, issued before
   a chunk DMA and copied (BRAM->RDRAM at 5/5/15/1) after it. This becomes part of the SOL11 / CDB3 runtime work.
+
+**Erratum (13:4x PDT):** the captured `score.txt` was printed by the scorer as frozen at aae193b (`measured={!r:.10}`), which
+truncates exponents: P5a reads "4.81350090" and P12c "8.53333333" but the values are 4.814e-06 and 8.533e-05 ms
+(`score_summary.json`, authoritative). Verdicts were computed on the true values; 22/24 HIT stands (misses P3 issue cost
+155.1 us vs [5, 120]; P7 64 KiB hidden fraction 0.747 vs [0.75, 0.99]). Display fixed to `.6g` in 149ce64.
