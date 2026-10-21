@@ -148,6 +148,13 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
 | 14:3x 10-21 (relayed by Neural Life: "Owner explicitly asks me to consult you NOW") | current LM RDRAM map; does 256x240 RGBA16 single FB (120 KiB) vs triple+Z (600 KiB) / 1920 KiB open significant memory; coexistence; free margin; binding constraints; where the map lives | ANSWER block "RDRAM MAP ANSWER (14:3x)" below + chat | ANSWERED (totals MEASURED-PHYS); per-component map DONE 14:5x 2026-10-21_cdb3_rdram_map_v1.md/.json WITH A CORRECTION (CDB3 already runs a 256x240 16-bit single FB; my 14:3x 'VI blanked, no FB' was wrong) -> told owner in chat; Neural Life via this cursor |
 
+## RESTART #80 (14:46 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal KEPT (R-P3 Pak run is the open item; proof transcript-visible) + herdr-goal re-set. Owner asks 14:25-14:44 (Neural Life relays) all have rows/blocks.
+DONE: HANDOFF #79 NEXT 4 (CDB3 map 868ffec, with the FB CORRECTION block) and NEXT 3 (t64_20 prompt + frozen grading 508c800, staged in
+glm-lead t64-prompts/, peer msg sent). RUNNING: bg waiter tmp/t64-codesign/rp3v3_wait_run.sh (needs 300 s no lock + no reservation,
+covers Neural Life release #7's 2 sessions; reserves t64-codesign 15 min; runs v3 + verify; done file rp3v3.done, log rp3v3_wait_run.log).
+NEXT: score P1-P5 -> results note + ledger -> tell owner (chat + file card) incl. the FB correction -> RI refresh selector; then #79 NEXT 5.
+
 ## DECISION 14:4x 10-21 (t64-lead peer: MOE14 QAT crash, 672 = 10.5 x 64-col tiles, quantizer now zero-pads to 704)
 KEEP 672 for MOE14/MOE8 (no width change; no reply sent, t64-lead said none needed and the default is unchanged). Cart layout stores
 672 columns, NOT 704: the padded columns quantize to code 0 and are never read, so storing the 32 real columns of the last tile with
@@ -2029,3 +2036,4 @@ Facts for picks (kept):
 - 13:0x-13:3x 10-21: SOL11 6/6 PASS scored (4/6 HIT + bit-exact; (c) MISS: compute hidden); CDB3 g5l2 4/4 PASS, 6/6 HIT, 950.99 ms; fresh3 t64_17 scored; console released to Neural Life 13:31; owner told; goal met; handoff #75.
 - 13:5x 10-21 #77: goal proof re-verified (#76); owner asks 13:4x-13:5x recorded; t64_19 GLM/DS prompt 4da0632; owner rule SIM-not-LLM (memory); R-P3 RAS ROM 36742ed (not run); CDB3 s1997 confirmed (t64-lead) told owner; self-clear at ~251k.
 - 14:1x 10-21: R-P3 v1 (f60578e) fail-closed at ISO (sense+1 corrupts); v2 (03b0ad4) chip 2 complete: tighter RAS bit-exact to 1/1/1/1, miss latency unchanged (V5 HIT), slower always corrupts; chip 4 ISO alias -> v3 Pak ROM 98d0cc2 + predictions 41a25a1; console releases #2/#3 to Neural Life; t64_20 draft; HANDOFF #79.
+- 14:46-14:5x 10-21 restart #80: goal kept; CDB3 RDRAM map 868ffec (correction: LM ROMs already run a 256x240x16 single FB); t64_20 508c800 sent to glm-lead; R-P3 v3 waiter armed.
