@@ -138,7 +138,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 12:3x 10-21 (selector) | GPU arms -> "MoE pair (Recommended), Attention pair (Recommended), 8Q/4KV heads, Fine-grained MoE top-2, Do everything but consider how to combine them and figure out later which ones helped the most" (descs: MoE pair = shared 672 + 1 of 8 / 1 of 14 F672, ~582-584 ms SIM, long run waits for this pair; Attention pair = per-loop K/V + head-wise output gate (~20 lines trainer code I write), runs alongside, doesn't hold the long run; 8Q/4KV +24 ms stretch; fine-grained MoE top-2 = shared 672 + 2 of 26 F336, adds ~1.5 GPU-h before the gate lifts) | this row; backlog design block | OPEN: pre-register a combined design (fractional factorial so each factor's main effect is estimated from several runs) + gate trainer code |
 
 ## HANDOFF #72 (12:4x PDT 2026-10-21, self-clear at ~210k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE (same text, goals/t64-codesign.txt: (A) SD/PI overlap probe, then (B) SOL11 console). Keep it; re-set at restart.
+/goal PAUSED at the #72 clear (not met: SD/PI probe unreviewed/unrun, SOL11 not started; same text in goals/t64-codesign.txt). RE-SET at restart: herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt".
 QUOTA BRAKE (z-agent Lead 12:0x, owner selector): no new zd/Claude/Codex/ChatGPT dispatches until Fri 10-23 04:00 PDT; local Qwen OK;
   owner-asked items continue; fewer self-clears/goal check-ins. => do review/coding myself; no workers.
 LANDED THIS SESSION: 944c306/0481763 MoE row then hold; addcd40 SIM whole-machine sweep (codesign/tools/resource_codesign_sweep_v1.py,
