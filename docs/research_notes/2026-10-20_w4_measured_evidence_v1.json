@@ -1,0 +1,68 @@
+{
+  "schema": "t64.w4_measured_evidence.v1",
+  "created": "2026-10-20T18:50-07:00",
+  "by": "t64-codesign",
+  "purpose": "Measurements used to grade the frozen W4 reviewer predictions (2026-10-19_w4_reviewer_predictions_v1.json) with codesign/tools/score_w4_predictions_v1.py. Every value names its label and source. ANALYTIC values are derived only from the MEASURED values beside them and are graded as PROVISIONAL.",
+  "q4_rsp_kernels": {
+    "label": "MEASURED-PHYS",
+    "source": "docs/research_notes/2026-10-19_probe_rom1a_physical_results_v1.md (6d02a4c; ROM 15783e47, 12 cases / 60 samples, 0 mismatches); ledger 2026-10-19 19:25",
+    "baseline_int4_grouped_mmacs": 120.7,
+    "promoted_kernel_512x512_mmacs": 129.4,
+    "resident_window_ticks": {
+      "int4_grouped": {"32x64": 1091, "512x512": 1091},
+      "int4_per_row_symmetric": {"32x64": 1090, "512x512": 1151},
+      "int2_signed": {"32x64": 1199, "512x512": 1180}
+    },
+    "batchk_marginal_mmacs_per_extra_column": 160,
+    "absolute_rates": "PENDING: the resident window includes a ~0.9-1.0k-tick RSPQ round trip; absolute per-row/INT2/batch-4 rates need the null-command baseline (ROM 1a v3, not run). Only directions are graded.",
+    "batch4_sustained_mmacs_analytic": {
+      "label": "ANALYTIC from MEASURED-PHYS (k=1 rate + 3 extra columns at the measured 160 MMAC/s marginal)",
+      "from_120.7": 148.0,
+      "from_129.4": 151.1
+    }
+  },
+  "q7_physical_ms_per_token": {
+    "label": "MEASURED-PHYS (strict verifier accepted bit-exact, 3 sessions each, spread <= 0.3 ms)",
+    "moe_source": "/Volumes/NVM/Tensor64-Private/working/heldout_c_moe_v1/score_v23.json (ROM v2.3 cddcd40e; ledger 2026-10-19 22:30)",
+    "moe_ctrl": 432.050,
+    "moe8_slot_reuse": 461.166,
+    "moe8_slot_reuse_sd8": 470.952,
+    "moe32_slot_reuse": 466.804,
+    "moe32_slot_reuse_sd8_analytic": {"value": 476.590, "label": "ANALYTIC: moe32 + (moe8_sd8 - moe8)"},
+    "pingpong_source": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_pingpong_v2/score_b24.json (ROM build 24 76db72d0, 2 groups x 3 blocks x 2 loops = W4 brief C3 geometry; ledger 2026-10-19 22:30)",
+    "pingpong_ctrl": 439.412,
+    "pingpong": 843.485,
+    "pingpong_sd8": 853.224,
+    "pingpong_exposed_pi_wait_ms": {"value": 399, "label": "MEASURED-PHYS sub-timers, ledger 2026-10-19 22:30"},
+    "brief_base_table_on_sd_sim": 455.1,
+    "later_ring_variant": "x5g3_ring_cr 492.4 ms (3 groups x 2 layers x 2 loops, 3-slot ring; heldout_x5_pingpong_v3) is a different plan from the brief's C3 and is not used to grade it"
+  },
+  "q1_cpu_rsp_overlap": {
+    "label": "MEASURED-PHYS (ROM A x3, strict SRAM verifier)",
+    "source": "/Volumes/NVM/Tensor64-Private/working/w7_overlap_v1/captures/summary_a.json; note docs/research_notes/2026-10-20_w7_overlap_results_v1.md",
+    "ctrl": 429.553,
+    "p6_head_and_ffn_overlap": 390.996,
+    "p6_saving_ms": 38.557,
+    "p3_cpu_gemv_row_share_delta_ms": 217.285
+  },
+  "q2_c5_l258_2p8B": {
+    "label": "MEASURED-GPU (WRX80, fixed val seed 1996 n1024, L255/L258 rescored in one call)",
+    "source": "ledger 2026-10-19 20:25 'L258 GRADED'",
+    "nll_l255": 3.0917,
+    "nll_l258": 3.0809,
+    "delta_nll": -0.0108,
+    "delta_mc600_chat_acc_norm": [-0.038, -0.065, -0.012],
+    "caveat": "MC600 seed/checkpoint noise on base models not yet measured (T64 Lead note in the same row)"
+  },
+  "q6_sd": {
+    "label": "MEASURED-PHYS",
+    "source": "docs/research_notes/2026-10-19_sd_tail_probe_physical_results_v1.md; streaming increments from q7 score files",
+    "reads": 201600,
+    "failures": 0,
+    "max_read_ms": 1.327,
+    "p99_9_read_ms_no_pi": 1.186,
+    "p99_9_read_ms_pi_before": 1.179,
+    "sd8_increment_under_moe_streaming_ms": 9.786,
+    "sd8_increment_under_pingpong_streaming_ms": 9.739
+  }
+}
