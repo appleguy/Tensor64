@@ -28,3 +28,7 @@ value = rel_speed x 327.9k x 3600 / price_per_h; baseline = Community 4090 at $0
 
 ## Gate
 Authorized so far: $1 Community 4090 check and $2 cheaper-GPU probes (4090, 3090, A5000, 4070 Ti) inside the $30 cap ($5.71 spent). The 5080/5090/A6000 are outside those selector texts: a new owner selector is required before any of them is rented.
+
+## Workload-specific extension (2026-10-21)
+
+This note remains the compiled student-pretraining baseline. The expanded card inventory and per-class screening estimates are in [`2026-10-21_gpu_card_list_by_workload_v1.md`](2026-10-21_gpu_card_list_by_workload_v1.md); [`scripts/cloud_gpu_value_model.py`](../../scripts/cloud_gpu_value_model.py) now keeps the original pretraining model and adds ALM, forward scoring, 817M/48 GB fit, and normalized memory-bound decode screens. These added rates are **ESTIMATES**, not measurements. In particular, ALM needs an exact `fla`/Triton Gated-DeltaNet smoke before any spec-based rate is used. No additional rental is authorized by the extension.
