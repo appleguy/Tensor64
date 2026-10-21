@@ -16,6 +16,7 @@ typedef struct {
     bool (*dma_start)(void *hw, uint64_t k);   /* false defers issue if either PI busy bit is set */
     bool (*dma_busy)(void *hw);                /* PI DMA|IO-busy bits */
     void (*dma_done)(void *hw, uint64_t k);    /* post-fence work for load k: cache invalidate, timing */
+    bool (*dma_second)(void *hw, uint64_t k); /* optional routed expert DMA into SAME slot */
 } w7_chain_hw;
 
 typedef struct {
@@ -24,13 +25,14 @@ typedef struct {
     volatile uint32_t sd_hold;                 /* SD job pending/running: no new PI DMA may be issued */
     volatile uint32_t finalized;               /* loads whose data the CPU may read: ids < finalized */
     volatile uint32_t pending_k, next_load;
+    volatile uint32_t dma_phase;  /* 0=shared, 1=expert, 2=expert deferred */
     uint32_t total_loads, isr_issued, poll_issued, isr_completed, poll_completed, isr_stale;
 } w7_chain;
 
 static inline void w7_chain_init(w7_chain *c, uint32_t total_loads) {
     ring_init(&c->ring);
     c->pending = c->in_flight = c->max_in_flight = c->stopped = c->sd_hold = 0;
-    c->finalized = c->pending_k = c->next_load = 0;
+    c->finalized = c->pending_k = c->next_load = c->dma_phase = 0;
     c->total_loads = total_loads;
     c->isr_issued = c->poll_issued = c->isr_completed = c->poll_completed = c->isr_stale = 0;
 }
@@ -38,7 +40,7 @@ static inline bool w7_chain_issue(w7_chain *c, const w7_chain_hw *h) {
     uint32_t k = c->next_load;
     if (!h->dma_start(h->hw, k)) return false;
     c->pending_k = k; c->next_load = k + 1;
-    c->pending = 1;
+    c->pending = 1; c->dma_phase = 0;
     if (++c->in_flight > c->max_in_flight) c->max_in_flight = c->in_flight;
     return true;
 }
@@ -56,16 +58,31 @@ static inline bool w7_chain_may_issue(const w7_chain *c) {
 static inline bool w7_chain_stalled(const w7_chain *c, uint32_t k) {
     return !c->pending && !c->sd_hold && !w7_chain_may_issue(c) && c->finalized <= k;
 }
+/* The two sequential PI DMAs are one logical ring load. Never finalize or
+ * free the slot between shared and expert, even if the second start is deferred
+ * by another PI owner. The extra transfer is issued from ISR when possible. */
+static inline bool w7_chain_advance(w7_chain *c, const w7_chain_hw *h) {
+    if (h->dma_second && c->dma_phase != 1) {
+        if (h->dma_second(h->hw, c->pending_k)) c->dma_phase = 1;
+        else c->dma_phase = 2;
+        return false;
+    }
+    w7_chain_complete(c, h);
+    return true;
+}
 /* PI completion interrupt. Returns true if it issued a load. */
 static inline bool w7_chain_isr(w7_chain *c, const w7_chain_hw *h) {
     if (!c->pending || h->dma_busy(h->hw)) { c->isr_stale++; return false; }
-    w7_chain_complete(c, h); c->isr_completed++;
+    if (!w7_chain_advance(c, h)) return false;
+    c->isr_completed++;
     if (w7_chain_may_issue(c) && w7_chain_issue(c, h)) { c->isr_issued++; return true; }
     return false;
 }
 /* Main-thread poll point (caller masks interrupts around it). */
 static inline void w7_chain_poll(w7_chain *c, const w7_chain_hw *h) {
-    if (c->pending && !h->dma_busy(h->hw)) { w7_chain_complete(c, h); c->poll_completed++; }
+    if (c->pending && !h->dma_busy(h->hw)) {
+        if (w7_chain_advance(c, h)) c->poll_completed++;
+    }
     if (w7_chain_may_issue(c) && w7_chain_issue(c, h)) c->poll_issued++;
 }
 #endif

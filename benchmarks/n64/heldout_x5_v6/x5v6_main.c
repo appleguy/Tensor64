@@ -16,6 +16,7 @@
 #include "x5v6_engram.h"
 #include "x5v6_engram_real.h"
 #include "x5v6_expected.h"
+#include "x5v6_moe.h"
 
 #ifndef X5V6_ENGRAM_REAL
 #define X5V6_ENGRAM_REAL 0   /* 0 = stand-in (today's behavior), 1 = SOL11 real Engram v2 compute */
@@ -45,6 +46,9 @@ static inline bool policy_sd(sched_policy p) { return p == POL_SD_DEFERRED || p 
 typedef struct {
     uint32_t rom_addr, file_bytes;
     uint32_t layer_off[LAYERS_PER_GROUP], layer_bytes[LAYERS_PER_GROUP];
+#if X5V6_MOE_E
+    uint32_t expert_off[LAYERS_PER_GROUP], expert_bytes[LAYERS_PER_GROUP];
+#endif
 } core_image;
 typedef struct { uint32_t pre_ticks, transfer_ticks, wait_ticks, post_ticks; } load_info;
 typedef struct {
@@ -54,6 +58,11 @@ typedef struct {
 typedef struct {
     uint8_t *buffer;
     core_image images[X5_GROUPS];
+#if X5V6_MOE_E
+    uint8_t routes[E_CTX][LOADS_PER_STEP];
+    volatile uint8_t route_ready[E_CTX];
+    uint8_t slot_route[RING_SLOTS];
+#endif
     sched_policy policy;
     size_t slot_bytes, cpu_off;
     ring_sched ring;                       /* RING control only; P5 uses chain.ring */
@@ -242,13 +251,32 @@ static bool load_core_directory(const char *name, core_image *image) {
     kernel_cache_wbi(hdr, sizeof(hdr));
     dma_read(hdr, image->rom_addr, sizeof(hdr));
     kernel_cache_inv(hdr, sizeof(hdr));
+#if X5V6_MOE_E
+    if (memcmp(hdr, "T64MOE01", 8) || rd32be(hdr + 8) != LAYERS_PER_GROUP ||
+        rd32be(hdr + 12) != X5V6_MOE_E) {
+#else
     if (memcmp(hdr, "T64X5G02", 8) || rd32be(hdr + 8) != LAYERS_PER_GROUP) {
+#endif
         X5_STEP_FAIL("core_dir_header", "name=%s,layers=%u", name, (unsigned)rd32be(hdr + 8));
         return false;
     }
     for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l) {
+#if X5V6_MOE_E
+        image->layer_off[l] = rd32be(hdr + 16 + l * 16);
+        image->layer_bytes[l] = rd32be(hdr + 20 + l * 16);
+        image->expert_off[l] = rd32be(hdr + 24 + l * 16);
+        image->expert_bytes[l] = rd32be(hdr + 28 + l * 16);
+        if (!image->expert_bytes[l] || image->expert_off[l] != image->layer_off[l] + image->layer_bytes[l] ||
+            ((image->expert_bytes[l] | image->expert_off[l]) & 63u) ||
+            (uint64_t)image->expert_off[l] + X5V6_MOE_E * (uint64_t)image->expert_bytes[l] > image->file_bytes) {
+            X5_STEP_FAIL("moe_dir_expert", "layer=%u,expert_off=%u,expert_bytes=%u", l,
+                         (unsigned)image->expert_off[l], (unsigned)image->expert_bytes[l]);
+            return false;
+        }
+#else
         image->layer_off[l] = rd32be(hdr + 16 + l * 8);
         image->layer_bytes[l] = rd32be(hdr + 20 + l * 8);
+#endif
         if (!image->layer_bytes[l] || image->layer_off[l] + image->layer_bytes[l] > image->file_bytes ||
             (image->layer_off[l] & 63u) || (image->layer_bytes[l] & 63u)) {
             X5_STEP_FAIL("core_dir_layer", "name=%s,layer=%u,off=%u,bytes=%u,file_bytes=%u", name, l,
@@ -297,7 +325,7 @@ static size_t layer_cpu_off(void) {
     size_t o = 0;
     for (unsigned k = 0; k < E_NMAT; ++k) {
         o = align64(o + (size_t)MAT_ROWS[k] * MAT_COLS[k] / 2);
-        o = align64(o + (size_t)MAT_ROWS[k] * MAT_COLS[k] / 256);
+        o = align64(o + (MAT_ROWS[k] / 8) * ((MAT_COLS[k] + 63) / 64) * 2);
     }
     return o;
 }
@@ -310,7 +338,7 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
         e_mat *w = &m->w[global_layer][k]; w->rows = MAT_ROWS[k]; w->cols = MAT_COLS[k];
         w->codes = q; q += MAT_ROWS[k] * MAT_COLS[k] / 2;
         q = p + align64((size_t)(q - p));
-        w->scales = q; q += MAT_ROWS[k] * MAT_COLS[k] / 256;
+        w->scales = q; q += (MAT_ROWS[k] / 8) * ((MAT_COLS[k] + 63) / 64) * 2;
         q = p + align64((size_t)(q - p));
     }
     for (unsigned d = 0; d < E_D; ++d) m->attn_norm[global_layer][d] = rdf32be(q + 4 * d);
@@ -326,6 +354,21 @@ static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, c
     }
     size_t record_end = (size_t)(q - p);
     bool ok = record_end <= layer_bytes && (layer_bytes - record_end) < 64;
+#if X5V6_MOE_E
+    if (ok) {
+        const uint8_t *expert = p + layer_bytes, *e = expert;
+        for (unsigned i = 0; i < 3; ++i) {
+            e_mat *w = &m->moe_w[global_layer][i];
+            w->rows = i < 2 ? E_F : E_D; w->cols = i < 2 ? E_D : E_F;
+            e = expert + align64((size_t)(e - expert));
+            w->codes = e; e += (size_t)w->rows * w->cols / 2;
+            e = expert + align64((size_t)(e - expert));
+            w->scales = e; e += (w->rows / 8) * ((w->cols + 63) / 64) * 2;
+        }
+        e = expert + align64((size_t)(e - expert));
+        ok = (size_t)(e - expert) == stream.images[group].expert_bytes[local_layer];
+    }
+#endif
     if (!ok) X5_STEP_FAIL("map_layer_size", "group=%u,layer=%u,record_end=%u,expected_end=%u", group, local_layer,
                           (unsigned)record_end, (unsigned)layer_bytes);
     return ok;
@@ -347,6 +390,10 @@ static void issue_load(uint64_t k) {
     memset(li, 0, sizeof(*li));
     stream.pending_k = k; stream.next_load = k + 1; stream.transfer_start = TICKS_READ();
     x5t(EV_PI_ISSUE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((1u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+#if X5V6_MOE_E
+    unsigned tok = (unsigned)(k / LOADS_PER_STEP);
+    stream.slot_route[ring_slot(k)] = stream.routes[tok][load_group(k) * 2 + l];
+#endif
     dma_read_async(dst, im->rom_addr + im->layer_off[l], bytes);
     stream.pending = true; stream.pi_bytes += bytes; stream.transfers++;
     if (++stream.in_flight > stream.max_in_flight) stream.max_in_flight = stream.in_flight;
@@ -355,6 +402,17 @@ static void fence_pending(void) {
     uint64_t k = stream.pending_k;
     load_info *li = &stream.info[ring_slot(k)];
     uint32_t wait_start = TICKS_READ(); dma_wait();
+#if X5V6_MOE_E
+    const core_image *im = &stream.images[load_group(k)];
+    unsigned layer = load_layer(k), expert = stream.slot_route[ring_slot(k)];
+    if (expert < X5V6_MOE_E) {
+        dma_read_async(slot_ptr(k) + im->layer_bytes[layer],
+                       im->rom_addr + im->expert_off[layer] + expert * im->expert_bytes[layer],
+                       im->expert_bytes[layer]);
+        stream.pi_bytes += im->expert_bytes[layer]; stream.transfers++;
+        dma_wait();
+    }
+#endif
     uint32_t end = TICKS_READ();
     x5t(EV_PI_COMPLETE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((2u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
     li->wait_ticks = end - wait_start; li->transfer_ticks = end - stream.transfer_start;
@@ -371,7 +429,11 @@ static void fence_pending(void) {
 /* Ring poll: finish a DMA that has already completed (no wait), then issue the next queued load if its slot is free. */
 static void ring_poll(void) {
     if (stream.pending && !(PI_REG_STATUS & PI_STATUS_BUSY)) fence_pending();
-    if (ring_may_issue(&stream.ring, stream.next_load, stream.total_loads, stream.pending)) {
+    if (ring_may_issue(&stream.ring, stream.next_load, stream.total_loads, stream.pending)
+#if X5V6_MOE_E
+        && stream.route_ready[stream.next_load / LOADS_PER_STEP]
+#endif
+       ) {
         issue_load(stream.next_load); stream.polls_issued++;
     }
 }
@@ -392,6 +454,12 @@ static bool chain_hw_start(void *hw, uint64_t k) {
     load_info *li = &stream.info[ring_slot(k)];
     memset(li, 0, sizeof(*li));
     if (PI_REG_STATUS & PI_STATUS_BUSY) return false; /* AUX IO or PI DMA raced the idle observation; retry at next poll */
+#if X5V6_MOE_E
+    unsigned tok = (unsigned)(k / LOADS_PER_STEP);
+    if (tok >= E_CTX || !stream.route_ready[tok]) return false;
+    stream.slot_route[ring_slot(k)] = stream.routes[tok][load_group(k) * 2 + l];
+    if (stream.slot_route[ring_slot(k)] >= X5V6_MOE_E) return false;
+#endif
     stream.pi_reset_at_issue = sc64aux_pi_reset_count();
     stream.transfer_start = TICKS_READ();
     x5t(EV_PI_ISSUE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((1u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
@@ -425,7 +493,25 @@ static void chain_cache_finalize(uint64_t k) {
     x5t(EV_CACHE_END, 4); x5t(EV_SLOT, (uint16_t)((3u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
     disable_interrupts(); li->post_ticks = post; stream.post_ticks += post; enable_interrupts();
 }
-static const w7_chain_hw chain_hw = {NULL, chain_hw_start, chain_hw_busy, chain_hw_done};
+#if X5V6_MOE_E
+static bool chain_hw_second(void *hw, uint64_t k) {
+    (void)hw;
+    if (PI_REG_STATUS & PI_STATUS_BUSY) return false;
+    const core_image *im = &stream.images[load_group(k)];
+    unsigned l = load_layer(k), expert = stream.slot_route[ring_slot(k)];
+    if (expert >= X5V6_MOE_E) return false;
+    stream.pi_reset_at_issue = sc64aux_pi_reset_count();
+    PI_REG_DRAM = w7_phys24(slot_ptr(k) + im->layer_bytes[l]);
+    PI_REG_CART = im->rom_addr + im->expert_off[l] + expert * im->expert_bytes[l];
+    PI_REG_WR_LEN = im->expert_bytes[l] - 1u;
+    stream.pi_bytes += im->expert_bytes[l];
+    stream.transfers++;
+    return true;
+}
+static const w7_chain_hw chain_hw = {NULL, chain_hw_start, chain_hw_busy, chain_hw_done, chain_hw_second};
+#else
+static const w7_chain_hw chain_hw = {NULL, chain_hw_start, chain_hw_busy, chain_hw_done, NULL};
+#endif
 static void p5_pi_isr(void) {
     if (!p5_active) return;
     x5t_in_isr = 1; x5t(EV_ISR_ENTER, 0);
@@ -766,10 +852,23 @@ static bool stream_token_end(void *ctx, e_model *m) {
     else { ring_token_end(&s->ring); ring_poll(); }
     return true;
 }
+#if X5V6_MOE_E
+static void moe_routes_ready(void *ctx, unsigned next_pos, const uint8_t *routes, unsigned n) {
+    stream_context *s = ctx;
+    if (next_pos >= E_CTX || n != X5_GROUPS * LAYERS_PER_GROUP) return;
+    disable_interrupts();
+    for (unsigned i = 0; i < n; ++i) s->routes[next_pos][i] = routes[i];
+    s->route_ready[next_pos] = 1;
+    enable_interrupts();
+}
+#endif
 static e_backend rsp_backend = {
     .ctx = &stream, .gemv = rsp_gemv, .key_dots = rsp_key, .value_dots = rsp_val,
     .sync_out = rsp_sync, .stream_group = stream_group,
     .prepare_layer = stream_prepare_layer, .token_end = stream_token_end,
+#if X5V6_MOE_E
+    .moe_routes_ready = moe_routes_ready,
+#endif
 };
 
 static void log_stages(const char *case_name, unsigned rep, unsigned tokens, const uint64_t *ticks, uint64_t total) {
@@ -848,6 +947,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     memset(&stream, 0, sizeof(stream));
     stream.case_name = name; stream.token_rep = rep; stream.policy = cfg->policy; stream.sd_active = sd;
     stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;
+#if X5V6_MOE_E
+    stream.route_ready[0] = 1; /* fixed default for position 0 */
+#endif
     ring_init(&stream.ring);
     w7_chain_init(&chain, (uint32_t)stream.total_loads);
     sd_pending = 0; sd_done = 0; sd_failed = 0; sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); rsp_kind_next = 0;
@@ -864,7 +966,15 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         char core_name[32]; snprintf(core_name, sizeof core_name, "x5v6_core_%u.bin", g);
         if (!load_core_directory(core_name, &stream.images[g])) goto fail;
         for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l)
-            if (stream.images[g].layer_bytes[l] > max_layer) max_layer = stream.images[g].layer_bytes[l];
+            if (stream.images[g].layer_bytes[l]
+#if X5V6_MOE_E
+                + stream.images[g].expert_bytes[l]
+#endif
+                > max_layer) max_layer = stream.images[g].layer_bytes[l]
+#if X5V6_MOE_E
+                + stream.images[g].expert_bytes[l]
+#endif
+                ;
     }
     stream.slot_bytes = align64(max_layer); stream.cpu_off = layer_cpu_off();
     if (stream.cpu_off % 64 || stream.cpu_off >= max_layer) {
@@ -1121,7 +1231,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     unsigned max_inflight = irq ? chain.max_in_flight : stream.max_in_flight;
     unsigned in_flight = irq ? chain.in_flight : stream.in_flight;
     unsigned long long transfers = (unsigned long long)stream.transfers;
-    if (stream.transfers != stream.total_loads || max_inflight != 1 || in_flight != 0) {
+    if (stream.transfers != stream.total_loads * (X5V6_MOE_E ? 2u : 1u) || max_inflight != 1 || in_flight != 0) {
         X5_STEP_FAIL("transfer_accounting", "case=%s,rep=%u,transfers=%llu,total_loads=%u,max_in_flight=%u,in_flight=%u", name, rep,
                      transfers, (unsigned)stream.total_loads, max_inflight, in_flight);
         goto fail;

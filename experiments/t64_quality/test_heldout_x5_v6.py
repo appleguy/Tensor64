@@ -427,3 +427,18 @@ def test_host_oracle_steady_matches_single_token_last_position(tmp_path: Path) -
         last_tok, last_crc = int(lines[3][0]), lines[3][1].lower()
         exp_tok, exp_crc = v4_expected[f]
         assert (last_tok, last_crc) == (exp_tok, exp_crc), f"F{f} pos 127 mismatch: {last_tok} {last_crc} vs {exp_tok} {exp_crc}"
+
+# ---- MoE two-phase DMA and compact INT4 tail regression ----
+
+def test_moe_two_phase_chain_state_machine(tmp_path: Path) -> None:
+    exe = cc(tmp_path, "moe_chain", [OWN / "test_moe_chain.c"])
+    out = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
+    assert "x5v6 MoE two-phase PI chain: PASS" in out.stdout
+
+
+def test_moe_compact_672_gemv_matches_zero_padded_704(tmp_path: Path) -> None:
+    exe = cc(tmp_path, "moe_tail",
+             [OWN / "test_moe_tail.c", ROOT / "benchmarks/n64/kernels/gemv_i4.c",
+              ROOT / "benchmarks/n64/kernels/norm_quant.c"])
+    out = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
+    assert "x5v6 compact 672-column INT4 tail: PASS" in out.stdout

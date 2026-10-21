@@ -26,17 +26,20 @@ import numpy as np
 
 import scripts.build_heldout_x5_pingpong_v3 as base
 import scripts.build_w7_overlap_v1 as w7
+from scripts import x5v6_moe as moe
+from scripts import x5v6_moe_core_patch
 
 CORE, N64 = base.CORE, base.N64
 OWN = "benchmarks/n64/heldout_x5_v6/"
 DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_r1")
 SOURCE_REF = "8e73370"
 OWN_FILES = ["x5v6_main.c", "x5v6_common.h", "x5v6_chain.h", "x5v6_ring_sched.h", "x5v6_trace.h", "x5v6_engram.h",
-             "x5v6_engram_real.h", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
+             "x5v6_engram_real.h", "x5v6_moe.h", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
              "test_x5v6_engram.c", "host_engram_oracle.c"]
 SCRIPT_FILES = ["scripts/build_heldout_x5_v6.py", "scripts/run_heldout_x5_v6_physical.py",
                 "experiments/t64_quality/verify_heldout_x5_v6.py", "experiments/t64_quality/test_heldout_x5_v6.py",
-                "experiments/t64_quality/test_heldout_x5_v6_engram_real.py"]
+                "experiments/t64_quality/test_heldout_x5_v6_engram_real.py",
+                "experiments/t64_quality/test_x5v6_moe_layout.py", "scripts/x5v6_moe.py", "scripts/x5v6_moe_core_patch.py"]
 CASES = ["p5_steady", "p5_sd8_hold_steady"]
 FFN = 1344
 RDRAM_LIMIT = 8_357_228              # owner stretch tier
@@ -207,12 +210,22 @@ def make_group_blob(sections: dict[str, bytes], group: int, loops: int) -> bytes
     return bytes(header + body)
 
 
-def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int) -> dict[str, Any]:
+def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int, moe_e: int = 0) -> dict[str, Any]:
+    if moe_e:
+        set_ffn_width(704)  # generate complete source tiles before lossless 32-column compaction
     v5 = base.generate_inputs(seed, prompts_path)            # uses base.MAT_SHAPE: set_ffn_width() first
     x5 = extend_sections(v5["sections"]["x5"], seed, groups, loops)
     layers = 2 * groups
-    return {"x5_full": base.make_t64_blob(x5, layers), "x5_resident": base.make_resident_blob(x5),
-            "x5_cores": [make_group_blob(x5, g, loops) for g in range(groups)],
+    experts = None
+    if moe_e:
+        x5 = moe.compact_shared(x5, layers)
+        set_ffn_width(672)
+        experts = moe.synth_experts(seed, layers, moe_e)
+    shared = [make_group_blob(x5, g, loops) for g in range(groups)]
+    cores = [moe.make_group(blob, experts[2*g:2*g+2], moe_e) for g, blob in enumerate(shared)] if moe_e else shared
+    return {"moe_experts": moe.make_oracle_bank(experts, moe_e) if moe_e else None,
+            "x5_full": base.make_t64_blob(x5, layers), "x5_resident": base.make_resident_blob(x5),
+            "x5_cores": cores,
             "prompts": v5["prompts"], "prompt_ids": v5["prompt_ids"], "sections": x5}
 
 
@@ -233,12 +246,13 @@ def add_stage_hook(header: str, core: str) -> tuple[str, str]:
     return header, core.replace(old_tick, new_tick)
 
 
-def staged_source(source: Path) -> dict[str, str]:
+def staged_source(source: Path, moe_e: int = 0) -> dict[str, str]:
     hashes = base.stage_sources(source, SOURCE_REF)
     core_h, core_c = source / CORE / "e2e_core.h", source / CORE / "e2e_core.c"
     header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
     header, core = add_stage_hook(header, core)
     header, core = patch_gr(header, core)
+    if moe_e: header, core = x5v6_moe_core_patch.patch(header, core)
     core_h.write_text(header); core_c.write_text(core)
     hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
     hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
@@ -261,13 +275,13 @@ def staged_source(source: Path) -> dict[str, str]:
     return hashes
 
 
-def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int) -> Path:
+def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int, moe_e: int = 0) -> Path:
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         raise RuntimeError("host C compiler is unavailable")
     cdir = source / CORE
     out = work / f"host_oracle_f{f}_g{groups}r{loops}"
-    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
+    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
                     "-I" + str(cdir), str(cdir / "host_oracle.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
                    check=True, cwd=ROOT)
     return out
@@ -285,10 +299,13 @@ def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int) ->
     return out
 
 
-def host_expected_4tok(exe: Path, weights: bytes, prompts: bytes, name: str, d: Path, f: int, build: str) -> list[dict[str, Any]]:
+def host_expected_4tok(exe: Path, weights: bytes, prompts: bytes, name: str, d: Path, f: int, build: str, moe_bank: bytes | None = None) -> list[dict[str, Any]]:
     wp, pp = d / f"{name}.bin", d / "prompts.bin"
     wp.write_bytes(weights); pp.write_bytes(prompts)
-    cp = subprocess.run([str(exe), str(wp), str(pp)], check=True, capture_output=True, text=True)
+    argv = [str(exe), str(wp), str(pp)]
+    if moe_bank is not None:
+        bp = d / "moe_experts.bin"; bp.write_bytes(moe_bank); argv.append(str(bp))
+    cp = subprocess.run(argv, check=True, capture_output=True, text=True)
     lines = [line.strip().split() for line in cp.stdout.strip().splitlines() if line.strip()]
     if len(lines) != 4:
         raise ValueError(f"host oracle returned {len(lines)} lines, expected 4: {cp.stdout!r}")
@@ -297,7 +314,7 @@ def host_expected_4tok(exe: Path, weights: bytes, prompts: bytes, name: str, d: 
         if len(line) != 2:
             raise ValueError(f"host oracle line malformed: {line!r}")
         res.append({"token_id": int(line[0]), "logits_crc32": line[1].lower()})
-    if build == "g3l2":      # control: every one of the 4 timed positions equals v5 F1344's
+    if build == "g3l2" and moe_bank is None:      # control: every one of the 4 timed positions equals v5 F1344's
         got = [(r["token_id"], r["logits_crc32"]) for r in res]
         if got != V5_F1344_TOKENS:
             raise ValueError(f"g3l2 host oracle differs from v5 F1344: got {got}, expected {V5_F1344_TOKENS}")
@@ -328,18 +345,24 @@ def write_expected_header(path: Path, expected: dict[str, list[dict[str, Any]]],
     return w7.sha256(data.encode())
 
 
-def layer_geometry(assets: dict[str, bytes], groups: int, loops: int) -> dict[str, Any]:
+def layer_geometry(assets: dict[str, bytes], groups: int, loops: int, moe_e: int = 0) -> dict[str, Any]:
     layers = []
     for g in range(groups):
-        layers.extend(struct.unpack_from(">II", assets[f"x5v6_core_{g}.bin"], 16 + i * 8) for i in range(2))
+        blob = assets[f"x5v6_core_{g}.bin"]
+        if moe_e:
+            layers.extend((v["shared_off"], v["shared_bytes"] + v["expert_bytes"])
+                          for v in moe.validate_group(blob, moe_e))
+        else:
+            layers.extend(struct.unpack_from(">II", blob, 16 + i * 8) for i in range(2))
     sizes = [length for _, length in layers]
     cpu_off = 0
     for name in base.ENTRY_MATS:
         rows, cols = base.MAT_SHAPE[name]
         cpu_off = base.align(cpu_off + rows * cols // 2)
-        cpu_off = base.align(cpu_off + rows * cols // 256)
+        cpu_off = base.align(cpu_off + moe.scale_bytes(rows, cols))
     slot_bytes = base.align(max(sizes))
-    return {"layer_bytes": sizes, "layer_bytes_sum_per_token": sum(sizes), "slot_bytes": slot_bytes, "slots": 3,
+    return {"moe_e": moe_e, "cart_core_bytes": sum(len(assets[f"x5v6_core_{g}.bin"]) for g in range(groups)),
+            "layer_bytes": sizes, "layer_bytes_sum_per_token": sum(sizes), "slot_bytes": slot_bytes, "slots": 3,
             "ring_bytes": 3 * slot_bytes, "cpu_read_offset": cpu_off,
             "slot_rule": f"load k = step*{2 * groups} + group*2 + layer -> slot k%3; slot reusable after load k-3's last pass "
                          f"(loop {loops - 1}) ends"}
@@ -360,8 +383,9 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
 
 
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
-              inst: Path, seed: int, engram: str = "standin") -> dict[str, Any]:
-    groups, loops = BUILDS[build]; f = FFN
+              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0) -> dict[str, Any]:
+    groups, loops = BUILDS[build]; f = 672 if moe_e else FFN
+    if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
     cfg = {"limit": RDRAM_LIMIT}; cases = CASES
     out.mkdir(parents=True, exist_ok=False)
@@ -375,12 +399,12 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     for name, data in assets.items():
         (fsroot / name).write_bytes(data)
     hashes = dict(source_hashes)
-    hashes.update(staged_source(source))
+    hashes.update(staged_source(source, moe_e))
     cdir = source / CORE
     (cdir / "main.c").write_bytes((ROOT / OWN / "x5v6_main.c").read_bytes())
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
-    oracle = compile_oracle(source, work, f, groups, loops)
-    tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build)
+    oracle = compile_oracle(source, work, f, groups, loops, moe_e)
+    tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
     expected = {}
     for case in cases:
         if real and case in SD_CASES:
@@ -405,9 +429,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     env = dict(os.environ, N64_INST=inst_s)
     env["PATH"] = str(Path(inst_s) / "bin") + os.pathsep + env.get("PATH", "")
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
-    build_id = f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
+    build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
-           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
+           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
@@ -416,6 +440,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     image = bytearray(rom_path.read_bytes())
     image[:4] = bytes.fromhex("801f0705")
     rom_path.write_bytes(image)
+    if moe_e and len(image) > 64 * 1024 * 1024:
+        raise ValueError(f"MoE ROM uses {len(image)} B, exceeds 64 MiB SC64 SDRAM")
     if len(image) >= base.SC64_CART_SIZE or image[0x3B:0x3E] != b"NZL" or build_id.encode() not in image:
         raise ValueError("ROM header, size, or build id check failed")
     final_rom, final_elf = out / f"x5v6_{build}.z64", out / f"x5v6_{build}.elf"
@@ -432,7 +458,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     if audit.returncode:
         raise RuntimeError("I-cache hot-set audit failed:\n" + audit.stdout + audit.stderr)
     layout = w7.find_asset_layout(bytes(image), assets)
-    geometry = layer_geometry(assets, groups, loops)
+    geometry = layer_geometry(assets, groups, loops, moe_e)
     trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2
     estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
@@ -441,10 +467,13 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         raise ValueError(f"F{f} conservative live-asset/state estimate {estimate} exceeds RDRAM limit {cfg['limit']}")
     plan = {}
     for case in cases:
-        plan[case] = {"transfers": 2 * groups * len(inputs["prompt_ids"]),
+        plan[case] = {"transfers": (2 if moe_e else 1) * 2 * groups * len(inputs["prompt_ids"]),
                       "pi_bytes": geometry["layer_bytes_sum_per_token"] * len(inputs["prompt_ids"]), "max_dma_in_flight": 1}
     manifest = {
-        "schema": "tensor64-x5v6-build-v1", "ffn": f, "build": build, "groups": groups, "layers_per_group": 2,
+        "schema": "tensor64-x5v6-build-v1", "ffn": f, "moe_e": moe_e, "moe_route_source": "prev_token_early" if moe_e else None,
+        "moe_route_mode": "per_layer" if moe_e else None, "moe_top_k": 1 if moe_e else 0,
+        "moe_cart_bytes": geometry["cart_core_bytes"] if moe_e else 0,
+        "moe_sdram_bytes_used": len(image) if moe_e else 0, "moe_sdram_bytes_available": 64 * 1024 * 1024, "build": build, "groups": groups, "layers_per_group": 2,
         "loops_per_group": loops, "loads_per_step": 2 * groups, "passes_per_step": 2 * groups * loops,
         "rom_name": f"x5v6_{build}", "rom_build_id": build_id,
         "rom_bytes": len(image), "rom_sha256": None, "elf_sha256": w7.zhash(final_elf), "source_ref": SOURCE_REF,
@@ -468,7 +497,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "rdram_estimated_bytes": estimate, "asset_layout": layout, "estimated_session_seconds": 0,
         "sram_payload_budget_bytes": 31_900,
         "build_command": cmd, "build_flags": ["-O2", "-fno-fast-math", "-ffp-contract=off", "N64_ROM_ELFCOMPRESS=0",
-                                              f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
+                                              f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
                                               f"-DX5V6_RDRAM_LIMIT={cfg['limit']}"],
         "physical_upload_performed": False, "physical_measurement_taken": False,
         "alias_check": "scripts/check_icache_alias.py --pair attention:lrintf (icache_alias_check.txt)",
@@ -503,6 +532,7 @@ def main() -> None:
     ap.add_argument("--builds", nargs="+", choices=sorted(BUILDS), default=list(BUILDS))
     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
+    ap.add_argument("--moe-e", type=int, choices=(0, 8, 14), default=0, help="0=dense byte-identical expected; 8 or 14=synthetic top-1 MoE")
     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
                     help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
     ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
@@ -522,12 +552,12 @@ def main() -> None:
     builder_hashes = {"builder_script": w7.sha256(Path(__file__).read_bytes())}
     for rel in SCRIPT_FILES[1:]:
         builder_hashes[rel] = w7.sha256((ROOT / rel).read_bytes()) if (ROOT / rel).exists() else "absent"
-    set_ffn_width(FFN)
+    set_ffn_width(FFN if not a.moe_e else 704)
     results = {}
     for b in a.builds:
         groups, loops = BUILDS[b]
-        inputs = generate_inputs(a.seed, a.prompts, groups, loops)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram)
+        inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
