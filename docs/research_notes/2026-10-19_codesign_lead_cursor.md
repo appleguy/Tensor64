@@ -146,7 +146,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:5x 10-21 (selector) | graphics scope -> "Token text console (Recommended), Lower-res / VI-off windows, Small animated visual" + "Some kind of very small visual, can be updated between tokens, even just as a loading indicator, or some kind of cheap fading effect to add new tokens" | graphics-interleave plan (after RDRAM timings) | OPEN: SIM RDRAM-contention model for these 4 graphics loads, calibrated by a probe |
 | 13:5x 10-21 | "Let's stop using LLMs to estimate times, and instead always use the simulator plus LLMs improving the simulator implementation and sophistication, writing physical code to ground / tune the simulator, ensuring our modeling is complex enough to capture the nuances of the hardware like the SC64 BRAM stuff, etc. From now on, try to use GLM and/or DS runs for reasoning, model architecture, complex code improvements, overall audits, simulator development, etc." | memory feedback-sim-not-llm-time-estimates.md; relayed verbatim to glm-lead + z-agent-lead | STANDING: frozen predictions = SIM output (or "SIM gap" + calibration probe); no LLM ms forecasts; GLM/DS for SIM dev/architecture/audits |
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
-| 14:3x 10-21 (relayed by Neural Life: "Owner explicitly asks me to consult you NOW") | current LM RDRAM map; does 256x240 RGBA16 single FB (120 KiB) vs triple+Z (600 KiB) / 1920 KiB open significant memory; coexistence; free margin; binding constraints; where the map lives | ANSWER block "RDRAM MAP ANSWER (14:3x)" below + chat | ANSWERED (totals MEASURED-PHYS); per-component CDB3 map not yet written -> NEXT |
+| 14:3x 10-21 (relayed by Neural Life: "Owner explicitly asks me to consult you NOW") | current LM RDRAM map; does 256x240 RGBA16 single FB (120 KiB) vs triple+Z (600 KiB) / 1920 KiB open significant memory; coexistence; free margin; binding constraints; where the map lives | ANSWER block "RDRAM MAP ANSWER (14:3x)" below + chat | ANSWERED (totals MEASURED-PHYS); per-component map DONE 14:5x 2026-10-21_cdb3_rdram_map_v1.md/.json WITH A CORRECTION (CDB3 already runs a 256x240 16-bit single FB; my 14:3x 'VI blanked, no FB' was wrong) -> told owner in chat; Neural Life via this cursor |
 
 ## DECISION 14:4x 10-21 (t64-lead peer: MOE14 QAT crash, 672 = 10.5 x 64-col tiles, quantizer now zero-pads to 704)
 KEEP 672 for MOE14/MOE8 (no width change; no reply sent, t64-lead said none needed and the default is unchanged). Cart layout stores
@@ -154,6 +154,15 @@ KEEP 672 for MOE14/MOE8 (no width change; no reply sent, t64-lead said none need
 that tile's scale is numerically identical to the trainer whatever the scale rule; padding on cart would add 4.8% PI bytes to a
 PI-bound token. N64 side (mine): GEMV/expert kernel must handle a 32-column tail group (or zero-pad in DMEM at load, no PI cost) ->
 add to the MoE streaming probe design; ledger line with the R-P3 results row.
+
+## CORRECTION to RDRAM MAP ANSWER (14:5x PDT 2026-10-21, for Neural Life + owner) - supersedes the coexistence/fit lines below
+- Every x5 v6 / CDB3 ROM ALREADY drives a single 256x240 16-bit framebuffer (sol5_video_init, x5v6_main.c:1142 -> display_init(256x240,
+  16 bpp, 1 buffer), text + 1 Hz 8x8 IRQ indicator; telemetry SOL5_VIDEO framebuffer_bytes=122880). So LM + one 256x240x16 FB DO
+  coexist today; the 122,880 B is INSIDE the 8,117,872 B high-water and its VI scanout is INSIDE the 950.99 ms/token. 'VI blanked'
+  is true only for the RDRAM timing probes. Corrected margins: free below 8 MiB 270,736 B (516,496 without trace + steady logits);
+  swapping today's single FB for 320x240 triple+Z (+491,520 B) -> over by 220,784 B (fits by only 24,976 B without the measurement
+  buffers); 1920 KiB -> over by 1,572,464 B. Single FB vs triple+Z = 491,520 B = ~180 KV context positions (2,720 B each).
+  Full map: docs/research_notes/2026-10-21_cdb3_rdram_map_v1.md (+ .json).
 
 ## SC64 CONSOLE RELEASE #7 (14:3x PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for two bounded sessions (owner wants visible Neural Life on the TV): ~75 s CPU-only VI proof, then, if clean, ~75 s RDPQ/CPU hybrid in a separate session after a cooldown. No t64-codesign reservation or job; R-P3 v3 waits for no lock AND no reservation >= 60 s.
 

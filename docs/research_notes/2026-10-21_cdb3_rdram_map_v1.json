@@ -1,0 +1,40 @@
+{
+ "schema": "t64.cdb3_rdram_map.v1",
+ "label": "MEASURED-PHYS totals (X5_FINAL telemetry) + ELF/allocation-site components",
+ "capture": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures_sol11_g5l2/20261021-131408_s1_real_g5l2/telemetry.txt",
+ "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_sol11_r2_g5l2/real/g5l2 (x5v6_g5l2.elf)",
+ "highwater_bytes": 8117872,
+ "static_below_heap_bytes": 988472,
+ "heap_peak_used_bytes": 7129400,
+ "heap_total_bytes": 7400136,
+ "static": {
+  "low_vectors": 1024,
+  "code_rodata_data": 246440,
+  "kv_cache_int8_plus_scales": 348160,
+  "activations_scratch_logits_in_state": 107168,
+  "model_struct_norms_rope_stepemb": 117904,
+  "other_bss_engram_sd_hwlog": 102240,
+  "stack_region_derived": 65536
+ },
+ "heap": {
+  "pi_weight_ring_3x1378688": 4136064,
+  "resident_emb_head_x5_resident_bin": 2148416,
+  "engram_kv_fused": 264192,
+  "engram_norms_raw_plus_float": 8192,
+  "prompts_bin": 320,
+  "framebuffer_256x240x16_single": 122880,
+  "rsp_dot_buffer_plus_guards": 65664,
+  "MEAS_ONLY_trace": 147456,
+  "MEAS_ONLY_steady_logits_3x32768": 98304,
+  "libdragon_rspq_usb_dfs_libcart_malloc_overhead_REMAINDER": 137912
+ },
+ "free_below_8MiB": 270736,
+ "free_below_8MiB_without_meas_only": 516496,
+ "kv_bytes_per_context_position_all_10_layers": 2720,
+ "swap_single_fb_for_triple_plus_z_320x240_600KiB_delta_bytes": 491520,
+ "margin_after_triple_plus_z_320x240_600KiB": -220784,
+ "margin_after_triple_plus_z_320x240_600KiB_without_meas_only": 24976,
+ "swap_single_fb_for_1920KiB_delta_bytes": 1843200,
+ "margin_after_1920KiB": -1572464,
+ "margin_after_1920KiB_without_meas_only": -1326704
+}
