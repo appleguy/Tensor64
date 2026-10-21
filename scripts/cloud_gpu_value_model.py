@@ -19,7 +19,7 @@ NEED_GB = 18.8 * 1.10   # MEASURED wave41 peak + 10% headroom
 
 ALM_FLOPS_PER_TOKEN = 3.3e9  # ANALYTIC, run sheet Cost section
 ALM_UTIL = 0.27              # ANALYTIC: 45 TF/s plan / 165.2 TF/s 4090 peak
-ALM_LOGIT_BYTES_PER_TOKEN = 2.5e6  # ANALYTIC working-set traffic allowance
+ALM_LOGIT_BYTES_PER_TOKEN = 2.5e6  # ANALYTIC traffic allowance; FP32 casts are chunked
 SCORE_UTIL = ALM_UTIL
 SCORE_LOGIT_BYTES_PER_TOKEN = ALM_LOGIT_BYTES_PER_TOKEN
 DECODE_WEIGHT_BYTES_PER_ACTIVE_BF16_B = 2e9
@@ -47,7 +47,7 @@ class Card:
 # docs/research_notes/2026-10-20_runpod_inference_efficiency_v1.md. None means
 # that a matching tier/SKU price was not preserved.
 CARDS = [
-    Card("B300", 288, 2250, 8000, 6.94, 8.99, "Blackwell Ultra", note="BF16 rate is dense half of NVIDIA's 4.5 PFLOP/s sparse figure; verify exact SKU.", community_tier_unverified=True),
+    Card("B300", 270, 2250, 7700, 6.94, 8.99, "Blackwell Ultra", note="Conservative HGX B300 model: 270 GB / 7.7 TB/s. RunPod advertises 288 GB; exact HGX B300 vs GB300 NVL72 SKU is unverified. Dense BF16 is half of the sparse spec.", community_tier_unverified=True),
     Card("H200", 141, 989.5, 4800, 3.59, 5.29, "Hopper", community_tier_unverified=True),
     Card("B200", 180, 2250, 8000, 5.98, 7.99, "Blackwell", note="Dense BF16 derived as half of NVIDIA's sparse rate.", community_tier_unverified=True),
     Card("RTX PRO 6000 Blackwell", 96, None, 1792, 1.69, 2.49, "Blackwell", note="Workstation/Server edition match and dense BF16 rate are unverified.", community_tier_unverified=True),
@@ -70,17 +70,17 @@ CARDS = [
     Card("RTX 2000 Ada", 16, None, None, 0.50, None, "Ada", note="Dense BF16 rate, bandwidth for the listed 16GB variant, and Secure rate not preserved.", community_tier_unverified=True),
     # RunPod Community catalog snapshot entries outside the current GPU Models
     # page; retain these as historical/probe-only rows, not current offers.
-    Card("RTX 5080", 16, None, 960, 0.39, None, "Blackwell consumer", "2026-10-21 model snapshot only", "16 GB; prior model says wave arms do not fit."),
-    Card("RTX 4070 Ti", 12, None, None, 0.19, None, "Ada", "2026-10-21 model snapshot only", "12 GB; prior model says current arms do not fit."),
+    Card("RTX 5080", 16, 112.6, 960, 0.39, None, "Blackwell consumer", "2026-10-21 model snapshot only", "16 GB; 112.6 dense BF16 TF/s from NVIDIA RTX Blackwell Table 4; prior model says wave arms do not fit."),
+    Card("RTX 4070 Ti", 12, 97.5, 504, 0.19, None, "Ada", "2026-10-21 model snapshot only", "97.5 dense BF16 TF/s and 504 GB/s from NVIDIA RTX Blackwell Table 5; 12 GB does not fit current arms."),
     Card("A100 PCIe 40GB", 40, 312, 1555, None, None, "Ampere", "2026-10-21 catalog mention; price not retained", "Appeared as LOW stock; rate unavailable."),
-    Card("RTX 3070", 8, None, 448, None, None, "Ampere", "2026-10-21 catalog mention; price not retained", "Appeared as LOW stock; rate unavailable."),
+    Card("RTX 3070", 8, 40.6, 448, None, None, "Ampere", "2026-10-21 catalog mention; price not retained", "40.6 dense BF16 TF/s and 448 GB/s per NVIDIA Ampere GA102 paper; appeared as LOW stock."),
     Card("RTX A2000", 12, None, 288, None, None, "Ampere", "2026-10-21 catalog mention; price not retained", "Appeared as LOW stock; exact SKU/rate unavailable."),
     Card("V100", 16, None, 900, None, None, "Volta", "2026-10-21 catalog mention; price not retained", "Appeared as LOW stock; lacks native BF16 Tensor Core."),
 ]
 
 # Owner-supplied local spare cards. These are not RunPod catalog offers.
 LOCAL = [
-    Card("Owner RTX 3070 x2", 8, None, 448, None, None, "Ampere", "Owner spare", "Two cards; prior 35-50k tok/s/card estimate applies to tuned small arms, not the compiled baseline."),
+    Card("Owner RTX 3070 x2", 8, 40.6, 448, None, None, "Ampere", "Owner spare", "40.6 dense BF16 TF/s per card (81.3 sparse); two cards are separate devices. Prior 35-50k tok/s/card estimate applies to tuned small arms, not the compiled baseline."),
     Card("Owner RTX 2080", 8, None, 448, None, None, "Turing", "Owner spare", "No hardware BF16; current Triton Windows support is version-limited."),
     Card("Owner Vega (SKU unknown)", None, None, None, None, None, "AMD Vega", "Owner spare", "Exact GPU, VRAM, bandwidth, and supported stack unknown."),
     Card("Owner RX 5700 XT", 8, None, 448, None, None, "AMD RDNA1", "Owner spare", "No native BF16; outside AMD's official current ROCm GPU list."),
