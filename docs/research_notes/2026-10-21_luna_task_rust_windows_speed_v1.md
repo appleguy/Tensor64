@@ -1,0 +1,20 @@
+# Luna task: Windows cross-build and speed round for the Rust data tools (2026-10-21)
+
+Continuation of zd 20261020-203148-a596 (pane w8:pC is blocked on an unanswered question, so this is a NEW worker; do not touch that pane). Owner answers (AskUserQuestion selector 2026-10-21 ~01:20 PDT, option "Yes, plus a speed round"): build the Windows toolchain AND run a second optimization round. Earlier owner words: "Please work on profiling and optimizing all of the data processing workflows. If we are using custom code, can you rewrite to Rust for performance?" Assigned by the T64 Data Lead. Python stays the byte-for-byte oracle.
+
+## State (read first)
+- Commits 6980b03 and f9ca935: experiments/t64_quality/rust/pipeline-rust-v1 (build_root.rs, dispatch.rs, main.rs), parity harnesses test_g1_screen_rust_parity_v1.py, test_g2_locked_eval_rust_parity_v1.py, g2_dedup_rust_v1.py etc.; reports docs/research_notes/2026-10-19_data_pipeline_profile_v1.md and the worker's log at /Volumes/NVM/AI Agent Runtime/state/zd/20261020-203148-a596/log.md (measured: root build 1.55/1.60/1.38x at 4/8/16 threads, G2 pilot dedup 1.37/1.02/1.35x, locked-eval wrapper 7.7/8.8/8.2x with Python finalization, byte parity everywhere).
+- Real WRX80 numbers to beat: g2_build_root_v1.py 21 h for 35.8M docs (43.1B tokens) single process; g2_dedup_v2.py exact+LSH+verify 10,593 s; locked eval ~2 h on 43B tokens.
+
+## Goal / finish line
+1. WINDOWS BUILD: set up a cross toolchain on the Mac with nothing in the home directory (CARGO_HOME, RUSTUP_HOME, zig tarball and caches under /Volumes/NVM/AI Agent Runtime/toolchains/rust-win-cross/, create-only; no brew, no system packages, nothing on WRX80); build static x86_64-pc-windows (gnu or msvc via zig/xwin, your choice) .exe files for the pipeline tools; record versions, checksums, exact commands and Cargo.lock sha in experiments/t64_quality/rust/windows_build.md; place binaries in experiments/t64_quality/rust/dist/ (git-ignored). Smoke-test them without WRX80 if possible (e.g. wine is NOT available; instead run the same code natively on the Mac for parity and verify the .exe with `file` and a PE header/imports check); the Data Lead tests them on WRX80.
+2. NATIVE RUST FINALIZATION: make the Rust paths not depend on Python for finalization (locked-eval sidecar/manifest rewrite and build-root npy/manifest finalize), so WRX80 needs only the .exe (the WRX80 python lacks some modules).
+3. SPEED ROUND: profile build-root by phase (tokenize, canonical text + sha256, docmeta JSON formatting, writes, npy finalize); move canonical sha256 and JSON formatting into the parallel workers keeping only ordered concatenation serial; for dedup, parallelize the exact-Jaccard verify over LSH candidates and pass C writes, keep the single-pass memory bounded; target >=3x at 8 threads on the 2M-doc root and the 21-file pilot, byte-identical outputs (re-run the existing parity harnesses at 4 and 8 threads and keep them passing). Report the phase table before/after and the projected hours for 100B tokens.
+4. Report docs/research_notes/2026-10-21_rust_windows_speed_results_v1.md; commit sources/tests/docs only (no binaries), scoped to your paths.
+
+## Never touch
+- WRX80; /Volumes/NVM/Tensor64-Private/working/t64-corpus/{g1_20261018,g2_20261019,g1_root_20261018} (read-only; parity outputs under /Volumes/NVM/Tensor64-Private/working/t64-corpus/rust_parity_20261021/ create-only); running processes; pane w8:pC; the Data Lead cursor; others' uncommitted files; /Volumes/NVM/Tensor64-Private.moved-*; `~`.
+- Mac: nice -n 10, `taskpolicy -a -c utility`, at most 8 threads (check /Volumes/NVM/AI Agent Runtime/mac-host/batch-cap.json: cap minus reserve), RSS under 16 GB. Disk I/O is never held for tape or GLM (owner O-054).
+
+## Receipt and stop
+The receipt prompt to the Lead is part of this task and authorized; send a short progress prompt after the Windows build and the final one on completion or any stop: `herdr --session claude agent prompt w8:p1 "[peer luna via herdr; not the owner] ..."` with commit hash(es), binary paths + sha256, parity results, speed-ups and anything that failed. Then stop.
