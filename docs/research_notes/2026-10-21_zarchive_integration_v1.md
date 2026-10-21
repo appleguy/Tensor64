@@ -1,0 +1,50 @@
+# z-archive integration for Tensor64 data archives — 2026-10-21
+
+**Owner direction (REPORTED):** “Please ensure we using / developing z-archive alongside the OCR stuff and general search ability and enrichment of such data archives?” Earlier: “Work with z-archive project to improve state of the art OCR enrichment.” Source: delegated task `/Volumes/NVM/AI Agent Runtime/state/zd/20261021-013116-56fd/task.md`; OCR plan §Recommendation.
+
+## Archive mapping
+
+| Tensor64 artifact | z-archive identity and record mapping | Evidence and limits |
+|---|---|---|
+| Screened JSONL | Register the JSONL file and its source directory as occurrences. Keep the screened row ID (`id`) as the stable document key; represent each row’s text as a content-bound `screened_document` record derived from the exact JSONL file content ID or an explicitly retained canonical row-byte identity. Preserve `source_group`, `meta`, `origin`, `rights_note`, screen/policy version, and source link. Use domains such as `training-corpus` and `retro-magazine` to separate retrieval scopes. | **REPORTED:** retro pipeline rows carry `text`, `id`, `source_group`, `meta`, `origin`, and `rights_note`; unknown page stays null. The retro screen kept 590/744 passages from 184 issues and applied no license gate. See [`2026-10-20_retro_pipeline_v1.md` §§Normalizer and screening, Outputs](2026-10-20_retro_pipeline_v1.md) and [`2026-10-20_retro_screen_results_v1.md` §§Method, Totals](2026-10-20_retro_screen_results_v1.md). A screened row is a policy-filtered derivative, not the original source. |
+| G1/G2 compiled roots and `docmeta` | Register the root directory, `build_manifest.json`, data/index files, and `docmeta.jsonl`/Parquet as source occurrences. Bind records to exact file content IDs. Preserve the root-manifest SHA, tokenizer identity, source/shard/policy registries, and the `doc_ordinal` join from `docmeta` to the numeric index. Keep `groups.tsv` and its manifest-pinned hash alongside the root. | **REPORTED:** G2 uses a token stream plus fixed-width index; `docmeta` carries URL, original ID, shard/row, and title keyed by global `doc_ordinal`; source IDs map through manifest registries. See [`2026-10-18_ddp_two_4090_receipt_v1.md` §§Root and binary index, metadata](2026-10-18_ddp_two_4090_receipt_v1.md). The numeric index alone does not contain complete source provenance. The root remains a build artifact whose input manifests and screening outputs are separately retained. |
+| Raw source shards | Keep the acquired Parquet/archive shards in their existing private store. Register paths or archive-member occurrences with exact content IDs, acquisition/source revision, checksum, and the registry’s shard ID. Link screened rows and compiled-root metadata back through source/shard/row identifiers; do not copy raw bytes into the catalog. | **REPORTED:** the root registry records source, shard filename, and upstream LFS SHA-256; raw/source manifests and roots have their own lifecycle. See the same root-format receipt, plus [`2026-10-19_luna_task_g2_registry_v1.md`](2026-10-19_luna_task_g2_registry_v1.md). This integration task did not read G1/G2 private corpora or access WRX80. |
+| Retro magazine scans and IA derivatives | Keep original page scans/PDFs as their own content subjects and source occurrences when available. Attach OCR to the exact page-image bytes (or to an exact PDF content ID with stable page indices), and link the parent issue/archive item and member/page locator. The current IA text importer registers derivative occurrences only; it does not claim they are scans. | **REPORTED:** the pinned IA inventory lists 536 text derivatives (184 DjVuTXT, 176 hOCR, 176 gzip OCR Search Text); scans and PDFs are omitted from that inventory. See [`2026-10-20_retro_pipeline_v1.md` §Pinned IA inventory](2026-10-20_retro_pipeline_v1.md). Rights notes are provenance; access and OCR availability do not establish training rights. See §Rights and access status there. |
+| OCR and human corrections | Store each engine pass as a retained content-bound enrichment record with input content ID, producer/version/model/config hash, page/block order, text, confidence scale, geometry, and runtime/source provenance. Store a correction as a separate human annotation derived from the machine record; preserve both. | **REPORTED:** z-archive’s ADR-030 contract makes closed metadata-root records authoritative and SQLite/FTS rebuildable; the new producer contract specifies the OCR payload. See z-archive `docs/contracts/records.md` §§1–5 and [`OCR-ENRICHMENT-PRODUCER-2026-10-21.md`](../../z-archive/docs/OCR-ENRICHMENT-PRODUCER-2026-10-21.md). |
+
+**ANALYTIC — proposed mapping:** the z-archive identities and record links in the table preserve exact bytes, source provenance, derived text, and locators as distinct layers. These are integration recommendations grounded in the source formats and z-archive's ADR-030 contract.
+
+The 2026-10-20 OCR plan recommends comparing DeepSeek-OCR 2, PaddleOCR-VL 1.6, and Surya 2 with Apple Vision and Tesseract baselines on the same pages. The local Tesseract run was 1.018 pages/s over 20 pages; its output was not human-checked, so that is throughput evidence only, not an accuracy result. **HYPOTHESIS:** prepare a small page-level reference set before choosing a producer. See [`2026-10-20_ocr_enrichment_plan_v1.md` §§Recommendation, Five-issue pilot, Acceptance evidence](2026-10-20_ocr_enrichment_plan_v1.md).
+
+## Search now and later
+
+**REPORTED — working FTS slice:** z-archive `catalog import-text` registers the read-only IA derivative directory, creates content-bound `ocr_text` records, and rebuilds the existing record FTS projection. The completed pilot imported 536/536 derivatives into a new local catalog, covering 22,043 pages and 216,749 blocks; no unsupported files were encountered. Query:
+
+```text
+zarchive catalog find-text --db <pilot>/catalog.sqlite 'Mario AND Luigi' --limit 5
+```
+
+It returned five issue hits. The Nintendo Power Issue 154 hOCR result includes page `0113`, block `0017`, and the matching snippet; DjVuTXT and gzip results correctly remain issue-level where they lack page boundaries. The catalog and metadata root are in `/Volumes/NVM/AI Agent Runtime/state/z-archive-pilot/t64-retro-20261021-v2/`. This pilot is a derivative-search demonstration, not OCR quality evaluation or a training-admissibility decision.
+
+**ANALYTIC — FTS first:** FTS is useful now for exact terms, issue titles, and page/block citations. Page-preserving hOCR makes results easier to inspect; flat text without form feeds must report page as unknown. Search should scope by archive/domain and retain rights/provenance fields with each result. Embeddings can follow as a separately versioned producer and a rebuildable vector projection; test lexical and hybrid retrieval on frozen questions and citations before making embeddings part of the default path. The existing `docs/contracts/embeddings.md` and z-archive `ARCHITECTURE.md` §5.4 provide the integration point.
+
+## Store versus rebuild
+
+- **Store durably:** raw/source bytes in their current owner-controlled stores; source manifests, checksums and acquisition records; screened JSONL and policy receipts; compiled roots with their build manifests and `docmeta`; ADR-030 enrichment/correction records; and stable source, shard, issue, page, and row locators.
+- **Rebuild:** SQLite catalog tables, FTS text index, embedding/vector indexes, and query caches. Rebuild them from retained source occurrences plus closed metadata-root records; do not treat an index as the only copy of text, provenance, or screening state.
+- **Keep identities separate:** original page bytes, IA text derivatives, normalized/screened passages, and compiled token roots have different content IDs and roles. `derived_from` links connect them without conflating their bytes or evidence. Rights notes remain explicit provenance, not a grant of training permission.
+
+**REPORTED — measured pilot cost:** the optimized import ran at low priority in 110.88 seconds for 275,725,987 source bytes, with peak RSS 461,619,200 bytes (~440 MiB), below the 8 GiB task cap and using no GPU. Observed source-byte throughput was about 2.49 MB/s; CPU processing, including parsing and indexing, dominates, so this is not a disk ceiling estimate. No OCR model ran.
+
+## Next three steps
+
+1. Review a fixed sample of FTS issue/page hits against the source pages; record missing-page, reading-order, and false-hit cases without changing source text.
+2. Build a small human-transcribed page/block reference set from rights-reviewed pages, then compare the proposed OCR engines and Apple Vision/Tesseract baselines on those same pages. Any GPU work goes through the WRX80 Lead.
+3. Add a provenance-preserving adapter for screened JSONL and root `docmeta`, then compare FTS with later embeddings/hybrid retrieval using frozen queries and citation checks.
+
+## Open decisions for owner
+
+1. **OCR grounding:** A. Bind OCR to exact preserved page-image bytes (Recommended; strongest traceability). B. Continue derivative-only pilots, then add page-image OCR as a separate pass (less setup now, weaker scan comparison). C. Other (specify the preferred input identity).
+2. **Rights handling:** A. Keep records searchable with rights state explicit and block training admission until reviewed (Recommended; separates discovery from eligibility). B. Require a rights review before indexing text (smaller searchable corpus, stricter intake). C. Other (specify the search and training gates).
+3. **Page granularity:** A. Index hOCR by page and flat text with unknown page (Recommended; preserve available locators). B. Use issue-level records only until all sources have page maps (simpler, less precise citations). C. Other (specify the desired locator granularity).
+4. **Semantic search:** A. Establish FTS quality and citation baseline first (Recommended; low-cost, reproducible baseline). B. Add an embedding producer after source/rights and query-set review (earlier semantic comparison, additional model/config/version state). C. Other (specify the desired rollout).

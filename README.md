@@ -18,6 +18,7 @@ The single local checkout is /Volumes/NVM/AI Coding Projects/Tensor64. All ordin
 
 - [Project brief](docs/PROJECT_BRIEF.md) — the initial mission, requirements, and decision gate.
 - [Research log](docs/RESEARCH_LOG.md) — dated hypotheses, findings, and outstanding evidence.
+- [z-archive data integration](docs/research_notes/2026-10-21_zarchive_integration_v1.md) — archive identities, OCR enrichment, FTS, and provenance mapping.
 - [Phase 0 first report](docs/PHASE0_FIRST_REPORT.md) — current evidence, cost estimates, and next experiments.
 - [Phase 0 decision memo](docs/PHASE0_DECISION_MEMO.md) — current shortlist decision and the next measurement gate.
 - [Pretrained-checkpoint benchmark report](docs/PRETRAINED_MODEL_BENCHMARKS_2026-10-01.md) — native-Mac results and N64 evidence for the official SmolLM2 checkpoint.
