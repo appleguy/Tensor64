@@ -1,0 +1,1086 @@
+/* Held-out X5 v6: X5 v5 with the group count G (X5V6_G) and loops per group R (X5V6_R) as compile-time parameters
+ * (default 3 x 2 = v5), and the two steady cases only (p5_steady, p5_sd8_hold_steady).
+ * Held-out X5 v5 (parent): the G2 combo schedule + sd8_hold + 4-token steady-state mode.
+ * P5 interrupt-chained ring (the W7 ROM B v3 chain, fix 1537efd) plus 8 SD reads
+ * per token under POL_SD_DEFERRED and POL_SD_HOLD policies, an Engram stand-in compute after layer-pass 0,
+ * and a full event trace covering the timed decode window(s). FFN width comes from E_F_CFG (1024 or 1344).
+ * Logits stay bit-exact: Engram output never feeds the model. See docs/research_notes/2026-10-20_heldout_x5_v6_build_receipt_v1.md. */
+#include <libcart/cart.h>
+#include "x5v6_common.h"
+#include "../kernels/t64_kernels.h"
+#include "crash_recovery.h"
+#include "sol5_video.h"
+#include "sd_probe_geometry.h"
+#include "x5v6_chain.h"
+#include "x5v6_trace.h"
+#include "x5v6_engram.h"
+#include "x5v6_expected.h"
+
+DEFINE_RSP_UCODE(rsp_scaled_i4);
+DEFINE_RSP_UCODE(rsp_attention_kv);
+
+#ifndef X5V6_RDRAM_LIMIT
+#error "X5V6_RDRAM_LIMIT must be set by the Makefile"
+#endif
+enum { X5_GROUPS = X5V6_G, LAYERS_PER_GROUP = 2, LOOPS_PER_GROUP = X5V6_R,
+       LOADS_PER_STEP = X5_GROUPS * LAYERS_PER_GROUP, PASSES_PER_STEP = LOADS_PER_STEP * LOOPS_PER_GROUP,
+       ROM_CART_BASE = 0x10000000u, ROM_CART_SIZE = 0x03fe0000u,
+       TRACE_MAIN_CAP = 16384, TRACE_ISR_CAP = 2048, ENGRAM_PROJ_CODES = 512 * 512 / 2, ENGRAM_PROJ_BYTES = 512 * 512 / 2 + 512 * 512 / 256 };
+
+typedef enum { POL_RING, POL_P5, POL_SD_DEFERRED, POL_SD_HOLD } sched_policy;
+typedef struct { const char *name, *policy_name; sched_policy policy; bool steady; } case_cfg;
+static const case_cfg CASES[] = {
+    {"p5_steady", "p5", POL_P5, true},
+    {"p5_sd8_hold_steady", "p5_sd8_hold", POL_SD_HOLD, true},
+};
+enum { N_CASES = sizeof(CASES) / sizeof(CASES[0]) };
+static inline bool policy_irq(sched_policy p) { return p != POL_RING; }
+static inline bool policy_sd(sched_policy p) { return p == POL_SD_DEFERRED || p == POL_SD_HOLD; }
+
+typedef struct {
+    uint32_t rom_addr, file_bytes;
+    uint32_t layer_off[LAYERS_PER_GROUP], layer_bytes[LAYERS_PER_GROUP];
+} core_image;
+typedef struct { uint32_t pre_ticks, transfer_ticks, wait_ticks, post_ticks; } load_info;
+typedef struct {
+    uint8_t group, pass, layer, cold, loaded;
+    uint32_t transfer_ticks, wait_ticks, pre_ticks, post_ticks, map_ticks;
+} boundary_rec;
+typedef struct {
+    uint8_t *buffer;
+    core_image images[X5_GROUPS];
+    sched_policy policy;
+    size_t slot_bytes, cpu_off;
+    ring_sched ring;                       /* RING control only; P5 uses chain.ring */
+    unsigned active_group, prepare_visits, model_pass_index, token_rep;
+    uint64_t next_load, finalized, total_loads, pending_k;
+    bool pending, trace_decode_boundaries;
+    unsigned in_flight, max_in_flight;
+    unsigned tok_pass;                     /* layer-pass index inside the current token, 0..PASSES_PER_STEP-1 */
+    bool sd_active;                        /* case policy reads SD and runs the Engram stand-in */
+    uint32_t transfer_start;
+    uint32_t pi_reset_at_issue;
+    load_info info[RING_SLOTS];
+    boundary_rec bnd[PASSES_PER_STEP]; unsigned nbnd;
+    const char *case_name;
+    uint64_t pi_bytes, pi_window_ticks, pi_wait_ticks, pre_ticks, post_ticks, map_ticks, transfers, polls_issued;
+    uint64_t kernel_cache_ticks, engram_ticks;
+} stream_context;
+
+static uint32_t scaled_overlay, kv_overlay;
+static uint8_t *guard_mem;
+static uint16_t *raw;
+static uint8_t *core_buffer;
+static e_model model;
+static e_state state;
+static unsigned heap_peak, heap_total, rdram_peak, rdram_global_peak, heap_samples;
+static stream_context stream;
+static w7_chain chain;                      /* P5 */
+static volatile uint32_t p5_active;
+static unsigned rsp_cnt[4], rsp_kind_next;  /* trace: RSP command counters per kind (gemv, key, val, engram) */
+static uint8_t *trace_mem;
+static uint8_t *engram_proj;
+static e_mat engram_mat;
+/* ---- SD / Engram stand-in state ---- */
+static uint8_t sd_buf[X5E_LOOKUPS][512] __attribute__((aligned(64)));
+static uint8_t sd_buf2[X5E_LOOKUPS][512] __attribute__((aligned(64)));
+static uint32_t sd_lba[X5E_LOOKUPS], sd_ent[X5E_LOOKUPS], sd_rd_ticks[X5E_LOOKUPS];
+static float eng_x[X5E_VEC] __attribute__((aligned(16)));
+static e_quant eng_q __attribute__((aligned(16)));
+static int32_t eng_dots[X5E_VEC];
+static volatile uint32_t sd_pending, sd_done, sd_failed;
+static uint32_t sd_job_ticks, sd_pi_wait_ticks, sd_deadline_hits, sd_token_start_tick, sd_job_start_tick, sd_jobs, sd_forced;
+static unsigned sd_last_job_reason;
+static bool sd_ready, sd_init_done;
+static uint8_t *sd_ids;                      /* prompt ids (big-endian u16) */
+static unsigned sd_cur_token;                /* token index whose rows sd_buf holds */
+
+/* Keep compute-side cache work separate from the PI fence invalidation totals below. */
+static inline void kernel_cache_wb(const void *p, size_t n) {
+    x5t(EV_CACHE_BEG, 1);
+    uint32_t t = TICKS_READ(); data_cache_hit_writeback((void *)p, n);
+    stream.kernel_cache_ticks += (uint32_t)(TICKS_READ() - t);
+    x5t(EV_CACHE_END, 1);
+}
+static inline void kernel_cache_inv(void *p, size_t n) {
+    x5t(EV_CACHE_BEG, 2);
+    uint32_t t = TICKS_READ(); data_cache_hit_invalidate(p, n);
+    stream.kernel_cache_ticks += (uint32_t)(TICKS_READ() - t);
+    x5t(EV_CACHE_END, 2);
+}
+static inline void kernel_cache_wbi(void *p, size_t n) {
+    x5t(EV_CACHE_BEG, 3);
+    uint32_t t = TICKS_READ(); data_cache_hit_writeback_invalidate(p, n);
+    stream.kernel_cache_ticks += (uint32_t)(TICKS_READ() - t);
+    x5t(EV_CACHE_END, 3);
+}
+static void stage_hook(unsigned stage, unsigned begin) { x5t(begin ? EV_STAGE_BEG : EV_STAGE_END, (uint16_t)stage); }
+static inline uint16_t rsp_arg(unsigned kind) { return (uint16_t)((kind << 12) | (rsp_cnt[kind]++ & 0xfffu)); }
+
+static void x5_progress(const char *name, unsigned rep, unsigned pass) {
+    debugf("X5P,case=%s,rep=%u,pass=%u,ticks=%u,pi_wait_ticks=%llu,pi_bytes=%llu\n", name, rep, pass,
+           (unsigned)TICKS_READ(), (unsigned long long)stream.pi_wait_ticks, (unsigned long long)stream.pi_bytes);
+}
+static uint32_t clock_read(void) { return TICKS_READ(); }
+static void sample_heap(void) {
+    heap_stats_t s; sys_get_heap_stats(&s); heap_samples++;
+    unsigned accounted = (unsigned)get_memory_size() - (unsigned)s.total + (unsigned)s.used;
+    if ((unsigned)s.used > heap_peak) heap_peak = (unsigned)s.used;
+    if (accounted > rdram_peak) rdram_peak = accounted;
+    if (accounted > rdram_global_peak) rdram_global_peak = accounted;
+    heap_total = (unsigned)s.total;
+}
+static bool guards_ok(void) {
+    const uint8_t *p = UncachedAddr(guard_mem);
+    for (unsigned i = 0; i < GUARD_BYTES; i++)
+        if (p[i] != 0xa5 || p[GUARD_BYTES + DOT_BYTES + i] != 0xa5) return false;
+    return true;
+}
+static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
+    (void)ctx;
+    if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) return false;
+    kernel_cache_wb(q->act, m->cols * sizeof(int16_t));
+    kernel_cache_wb(q->sums, (m->cols / 64) * sizeof(int32_t));
+    rspq_write(scaled_overlay, 1, w7_phys24(m->codes), w7_phys24(q->act), w7_phys24(raw), m->rows,
+               w7_phys24(m->scales), w7_phys24(q->sums), m->cols / 64, 0);
+    uint16_t id = rsp_arg(rsp_kind_next); rsp_kind_next = 0;
+    x5t(EV_RSP_SUBMIT, id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+    kernel_cache_inv(raw, m->rows * 4u);
+    unpack_dots(raw, m->rows, out);
+    return true;
+}
+static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
+    (void)ctx;
+    for (unsigned h = 0; h < E_NH; h++)
+        rspq_write(kv_overlay, 0, w7_phys24(state.kc[l][h / 4]), w7_phys24(qc + h * E_HD),
+                   w7_phys24(raw + h * E_CTX * 2), E_CTX);
+    uint16_t id = rsp_arg(1); x5t(EV_RSP_SUBMIT, id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+    kernel_cache_inv(raw, E_NH * E_CTX * 4u);
+    for (unsigned h = 0; h < E_NH; h++) unpack_dots(raw + h * E_CTX * 2, E_CTX, dots + h * E_CTX);
+    return true;
+}
+static bool rsp_val(void *ctx, unsigned l, const int16_t *wc, int32_t *dots) {
+    (void)ctx;
+    for (unsigned h = 0; h < E_NH; h++)
+        rspq_write(kv_overlay, 1, w7_phys24(state.vc[l][h / 4]), w7_phys24(wc + h * E_CTX),
+                   w7_phys24(raw + h * E_HD * 2), E_CTX);
+    uint16_t id = rsp_arg(2); x5t(EV_RSP_SUBMIT, id);
+    rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
+    kernel_cache_inv(raw, E_NH * E_HD * 4u);
+    for (unsigned h = 0; h < E_NH; h++) unpack_dots(raw + h * E_HD * 2, E_HD, dots + h * E_HD);
+    return true;
+}
+static void rsp_sync(void *ctx, const void *p, size_t n) { (void)ctx; kernel_cache_wb(p, n); }
+
+static bool file_info(const char *name, uint32_t *addr, uint32_t *size) {
+    int n = dfs_rom_size(name); uint32_t a = dfs_rom_addr(name);
+    if (n <= 0 || !a) return false;
+    *addr = a; *size = (uint32_t)n; return true;
+}
+static bool load_core_directory(const char *name, core_image *image) {
+    uint8_t hdr[64] __attribute__((aligned(16)));
+    memset(image, 0, sizeof(*image));
+    uint32_t rom_alias = dfs_rom_addr(name);
+    int file_size = dfs_rom_size(name);
+    if (!rom_alias || file_size < (int)sizeof(hdr)) {
+        X5_STEP_FAIL("core_dir_lookup", "name=%s,rom_alias=%08x,file_size=%d", name, (unsigned)rom_alias, file_size);
+        return false;
+    }
+    /* DragonFS returns a KSEG1 alias. Async PI DMA needs the physical ROM address. */
+    image->rom_addr = rom_alias & 0x1fffffffu;
+    image->file_bytes = (uint32_t)file_size;
+    if (image->rom_addr < ROM_CART_BASE ||
+        (uint64_t)image->rom_addr + image->file_bytes > ROM_CART_BASE + ROM_CART_SIZE ||
+        (uint64_t)image->rom_addr + image->file_bytes > 0x20000000u) {
+        X5_STEP_FAIL("core_dir_range", "name=%s,rom_addr=%08x,file_bytes=%u", name, (unsigned)image->rom_addr, (unsigned)image->file_bytes);
+        return false;
+    }
+    /* dma_read does not maintain the D-cache: drop the stack lines before and after, or the CPU reads stale bytes. */
+    kernel_cache_wbi(hdr, sizeof(hdr));
+    dma_read(hdr, image->rom_addr, sizeof(hdr));
+    kernel_cache_inv(hdr, sizeof(hdr));
+    if (memcmp(hdr, "T64X5G02", 8) || rd32be(hdr + 8) != LAYERS_PER_GROUP) {
+        X5_STEP_FAIL("core_dir_header", "name=%s,layers=%u", name, (unsigned)rd32be(hdr + 8));
+        return false;
+    }
+    for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l) {
+        image->layer_off[l] = rd32be(hdr + 16 + l * 8);
+        image->layer_bytes[l] = rd32be(hdr + 20 + l * 8);
+        if (!image->layer_bytes[l] || image->layer_off[l] + image->layer_bytes[l] > image->file_bytes ||
+            (image->layer_off[l] & 63u) || (image->layer_bytes[l] & 63u)) {
+            X5_STEP_FAIL("core_dir_layer", "name=%s,layer=%u,off=%u,bytes=%u,file_bytes=%u", name, l,
+                         (unsigned)image->layer_off[l], (unsigned)image->layer_bytes[l], (unsigned)image->file_bytes);
+            return false;
+        }
+    }
+    return true;
+}
+static bool read_resident_x5(e_model *m, const uint8_t *b, size_t n) {
+    if (n < 64 || memcmp(b, "T64X5R01", 8) || rd32be(b + 8) != 5) {
+        X5_STEP_FAIL("resident_header", "n=%u,count=%u", (unsigned)n, n >= 12 ? (unsigned)rd32be(b + 8) : 0u);
+        return false;
+    }
+    uint32_t off[5], sz[5];
+    for (unsigned i = 0; i < 5; ++i) {
+        off[i] = rd32be(b + 16 + i * 8); sz[i] = rd32be(b + 20 + i * 8);
+        if ((uint64_t)off[i] + sz[i] > n || (off[i] & 63u)) {
+            X5_STEP_FAIL("resident_section", "i=%u,off=%u,size=%u,n=%u", i, (unsigned)off[i], (unsigned)sz[i], (unsigned)n);
+            return false;
+        }
+    }
+    if (sz[0] != E_VOCAB * E_D / 2 || sz[1] != E_VOCAB * E_D / 256 ||
+        sz[2] != E_D * 4 || sz[3] != E_CTX * 32 * 4 || sz[4] != E_CTX * 32 * 4) {
+        X5_STEP_FAIL("resident_sizes", "s0=%u,s1=%u,s2=%u,s3=%u,s4=%u", (unsigned)sz[0], (unsigned)sz[1],
+                     (unsigned)sz[2], (unsigned)sz[3], (unsigned)sz[4]);
+        return false;
+    }
+    m->n_layers = X5_GROUPS * LAYERS_PER_GROUP; m->n_groups = X5_GROUPS;
+    for (unsigned g = 0; g < X5_GROUPS; ++g) m->loops_per_group[g] = LOOPS_PER_GROUP;
+    m->is_streamed = true;
+    m->emb.rows = E_VOCAB; m->emb.cols = E_D; m->emb.codes = b + off[0]; m->emb.scales = b + off[1];
+    for (unsigned i = 0; i < E_D; ++i) m->final_norm[i] = rdf32be(b + off[2] + i * 4);
+    for (unsigned i = 0; i < E_CTX * 32; ++i) {
+        ((float *)m->rope_cos)[i] = rdf32be(b + off[3] + i * 4);
+        ((float *)m->rope_sin)[i] = rdf32be(b + off[4] + i * 4);
+    }
+    return true;
+}
+
+static const unsigned MAT_ROWS[E_NMAT] = {512, 128, 128, 512, E_F, E_F, 512};
+static const unsigned MAT_COLS[E_NMAT] = {512, 512, 512, 512, 512, 512, E_F};
+/* Offset of the first CPU-read byte in a layer record: the norms and step embeds follow the 7 matrices' codes+scales.
+ * Everything before it is read only by the RSP (via e_mat codes/scales), never by the CPU. */
+static size_t layer_cpu_off(void) {
+    size_t o = 0;
+    for (unsigned k = 0; k < E_NMAT; ++k) {
+        o = align64(o + (size_t)MAT_ROWS[k] * MAT_COLS[k] / 2);
+        o = align64(o + (size_t)MAT_ROWS[k] * MAT_COLS[k] / 256);
+    }
+    return o;
+}
+/* CPU reads of slot memory (audited): attn_norm, ffn_norm and the two step embeds, read here as big-endian floats.
+ * Matrix codes/scales are only passed to the RSP; the embedding/head is resident, not in a slot. */
+static bool map_stream_layer(e_model *m, unsigned group, unsigned local_layer, const uint8_t *p, size_t layer_bytes) {
+    unsigned global_layer = group * LAYERS_PER_GROUP + local_layer;
+    const uint8_t *q = p;
+    for (unsigned k = 0; k < E_NMAT; ++k) {
+        e_mat *w = &m->w[global_layer][k]; w->rows = MAT_ROWS[k]; w->cols = MAT_COLS[k];
+        w->codes = q; q += MAT_ROWS[k] * MAT_COLS[k] / 2;
+        q = p + align64((size_t)(q - p));
+        w->scales = q; q += MAT_ROWS[k] * MAT_COLS[k] / 256;
+        q = p + align64((size_t)(q - p));
+    }
+    for (unsigned d = 0; d < E_D; ++d) m->attn_norm[global_layer][d] = rdf32be(q + 4 * d);
+    q = p + align64((size_t)(q - p) + E_D * 4);
+    for (unsigned d = 0; d < E_D; ++d) m->ffn_norm[global_layer][d] = rdf32be(q + 4 * d);
+    q = p + align64((size_t)(q - p) + E_D * 4);
+    unsigned step_base = group * LOOPS_PER_GROUP * LAYERS_PER_GROUP + local_layer;
+    for (unsigned r = 0; r < LOOPS_PER_GROUP; ++r) {
+        for (unsigned d = 0; d < E_D; ++d)
+            m->step_embed[step_base + r * LAYERS_PER_GROUP][d] = rdf32be(q + 4 * d);
+        q += E_D * 4;
+        q = p + align64((size_t)(q - p));
+    }
+    size_t record_end = (size_t)(q - p);
+    bool ok = record_end <= layer_bytes && (layer_bytes - record_end) < 64;
+    if (!ok) X5_STEP_FAIL("map_layer_size", "group=%u,layer=%u,record_end=%u,expected_end=%u", group, local_layer,
+                          (unsigned)record_end, (unsigned)layer_bytes);
+    return ok;
+}
+
+/* ---- streaming: load k = step*2G + group*2 + layer, in first-use order across groups and tokens ---- */
+static inline unsigned slot_of(uint64_t k) { return ring_slot(k); }
+static inline uint8_t *slot_ptr(uint64_t k) { return stream.buffer + (size_t)slot_of(k) * stream.slot_bytes; }
+static inline unsigned load_group(uint64_t k) { return (unsigned)((k % LOADS_PER_STEP) / LAYERS_PER_GROUP); }
+static inline unsigned load_layer(uint64_t k) { return (unsigned)(k % LAYERS_PER_GROUP); }
+
+/* ---- RING control: X5 v3 code, unchanged (polls only, blocking dma_wait fence) ---- */
+static void issue_load(uint64_t k) {
+    const core_image *im = &stream.images[load_group(k)];
+    unsigned l = load_layer(k);
+    uint32_t bytes = im->layer_bytes[l];
+    uint8_t *dst = slot_ptr(k);
+    load_info *li = &stream.info[ring_slot(k)];
+    memset(li, 0, sizeof(*li));
+    stream.pending_k = k; stream.next_load = k + 1; stream.transfer_start = TICKS_READ();
+    x5t(EV_PI_ISSUE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((1u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+    dma_read_async(dst, im->rom_addr + im->layer_off[l], bytes);
+    stream.pending = true; stream.pi_bytes += bytes; stream.transfers++;
+    if (++stream.in_flight > stream.max_in_flight) stream.max_in_flight = stream.in_flight;
+}
+static void fence_pending(void) {
+    uint64_t k = stream.pending_k;
+    load_info *li = &stream.info[ring_slot(k)];
+    uint32_t wait_start = TICKS_READ(); dma_wait();
+    uint32_t end = TICKS_READ();
+    x5t(EV_PI_COMPLETE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((2u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+    li->wait_ticks = end - wait_start; li->transfer_ticks = end - stream.transfer_start;
+    stream.pi_wait_ticks += li->wait_ticks; stream.pi_window_ticks += li->transfer_ticks;
+    stream.pending = false; stream.in_flight--; stream.finalized = k + 1;
+    uint32_t bytes = stream.images[load_group(k)].layer_bytes[load_layer(k)];
+    uint8_t *dst = slot_ptr(k);
+    uint32_t t = TICKS_READ();
+    x5t(EV_CACHE_BEG, 4);
+    data_cache_hit_invalidate(dst + stream.cpu_off, bytes - stream.cpu_off);
+    li->post_ticks = TICKS_READ() - t; stream.post_ticks += li->post_ticks;
+    x5t(EV_CACHE_END, 4); x5t(EV_SLOT, (uint16_t)((3u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+}
+/* Ring poll: finish a DMA that has already completed (no wait), then issue the next queued load if its slot is free. */
+static void ring_poll(void) {
+    if (stream.pending && !(PI_REG_STATUS & PI_STATUS_BUSY)) fence_pending();
+    if (ring_may_issue(&stream.ring, stream.next_load, stream.total_loads, stream.pending)) {
+        issue_load(stream.next_load); stream.polls_issued++;
+    }
+}
+
+/* ---- P5: interrupt-chained ring ----
+ * Same queue, slot rule (ring_may_issue), cpu_read_ranges maintenance and exactly-one-DMA rule as RING; the next DMA is
+ * programmed from the PI-completion interrupt as soon as the previous one finished and its slot is free. The poll points
+ * stay as the fallback. Interrupt context never calls libdragon dma functions (they nest disable_interrupts); it writes
+ * the PI registers directly, the same three stores dma_read_raw_async performs. Main masks interrupts only around short
+ * ring/chain transitions and one poll attempt. PI
+ * completion marks a slot finalized in the ISR, while the main thread performs its cache invalidation before mapping it.
+ * sc64aux's CART handler may reset PI after its bounded wait; a reset counter prevents that from looking like completion. */
+static bool chain_hw_start(void *hw, uint64_t k) {
+    (void)hw;
+    const core_image *im = &stream.images[load_group(k)];
+    unsigned l = load_layer(k);
+    uint32_t bytes = im->layer_bytes[l];
+    load_info *li = &stream.info[ring_slot(k)];
+    memset(li, 0, sizeof(*li));
+    if (PI_REG_STATUS & PI_STATUS_BUSY) return false; /* AUX IO or PI DMA raced the idle observation; retry at next poll */
+    stream.pi_reset_at_issue = sc64aux_pi_reset_count();
+    stream.transfer_start = TICKS_READ();
+    x5t(EV_PI_ISSUE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((1u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+    PI_REG_DRAM = w7_phys24(slot_ptr(k));
+    PI_REG_CART = im->rom_addr + im->layer_off[l];
+    PI_REG_WR_LEN = bytes - 1u;
+    stream.pi_bytes += bytes; stream.transfers++;
+    return true;
+}
+static bool chain_hw_busy(void *hw) {
+    (void)hw;
+    /* The SC64 CART handler can reset PI after its 50 ms wait. Treat that reset as a
+       failed in-flight transfer, never as a successful idle completion. */
+    return (PI_REG_STATUS & PI_STATUS_BUSY) != 0 ||
+           (chain.pending && sc64aux_pi_reset_count() != stream.pi_reset_at_issue);
+}
+static void chain_hw_done(void *hw, uint64_t k) {
+    (void)hw;
+    load_info *li = &stream.info[ring_slot(k)];
+    uint32_t end = TICKS_READ();
+    li->transfer_ticks = end - stream.transfer_start; stream.pi_window_ticks += li->transfer_ticks;
+    x5t(EV_PI_COMPLETE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((2u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+}
+static void chain_cache_finalize(uint64_t k) {
+    load_info *li = &stream.info[ring_slot(k)];
+    uint32_t bytes = stream.images[load_group(k)].layer_bytes[load_layer(k)];
+    x5t(EV_CACHE_BEG, 4);
+    uint32_t t = TICKS_READ();
+    data_cache_hit_invalidate(slot_ptr(k) + stream.cpu_off, bytes - stream.cpu_off);
+    uint32_t post = TICKS_READ() - t;
+    x5t(EV_CACHE_END, 4); x5t(EV_SLOT, (uint16_t)((3u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+    disable_interrupts(); li->post_ticks = post; stream.post_ticks += post; enable_interrupts();
+}
+static const w7_chain_hw chain_hw = {NULL, chain_hw_start, chain_hw_busy, chain_hw_done};
+static void p5_pi_isr(void) {
+    if (!p5_active) return;
+    x5t_in_isr = 1; x5t(EV_ISR_ENTER, 0);
+    w7_chain_isr(&chain, &chain_hw);
+    x5t(EV_ISR_EXIT, 0); x5t_in_isr = 0;
+}
+static void chain_poll_guarded(void) {
+    disable_interrupts();
+    w7_chain_poll(&chain, &chain_hw);
+    enable_interrupts();
+}
+static void chain_pass_start(unsigned step, unsigned group, unsigned loop, unsigned layer) {
+    disable_interrupts();
+    ring_pass_start(&chain.ring, step, group, loop, layer);
+    w7_chain_poll(&chain, &chain_hw);
+    enable_interrupts();
+}
+static void chain_token_end(void) {
+    disable_interrupts();
+    ring_token_end(&chain.ring);
+    w7_chain_poll(&chain, &chain_hw);
+    enable_interrupts();
+}
+/* Stop issuing and wait (bounded) for the in-flight DMA so the PI is idle before any USB/PI output. */
+static bool chain_quiesce(void) {
+    disable_interrupts(); chain.stopped = 1; enable_interrupts();
+    uint32_t t0 = TICKS_READ();
+    while (chain.pending) {
+        chain_poll_guarded();
+        if (w7_expired(t0, (uint32_t)TICKS_FROM_MS(500))) return false;
+    }
+    return true;
+}
+static void chain_resume(void) { disable_interrupts(); chain.stopped = 0; w7_chain_poll(&chain, &chain_hw); enable_interrupts(); }
+
+/* ---- Engram SD jobs (8 x 512 B reads per token) ---- */
+/* One-time SD bring-up in ROM A's order: default PI timing for cart_card_init and the sector-0 geometry guard, then the
+ * fast DOM1 timing again. Lazy (first SD case) so the non-SD cases keep the accepted v3 PI state. */
+static bool sd_bringup(void) {
+    uint32_t lat = PI_REG_DOM1_LAT, pwd = PI_REG_DOM1_PWD, pgs = PI_REG_DOM1_PGS, rls = PI_REG_DOM1_RLS;
+    PI_REG_DOM1_LAT = 0x40; PI_REG_DOM1_PWD = 0x12; PI_REG_DOM1_PGS = 7; PI_REG_DOM1_RLS = 3;  /* libdragon boot defaults */
+    bool ok = false;
+    int rc = cart_card_init();
+    if (rc != 0) { X5_STEP_FAIL("sd_card_init", "rc=%d", rc); goto out; }
+    if (cart_card_rd_dram(sd_buf2[0], 0u, 1u) != 0) { X5_STEP_FAIL("sd_geometry", "lba0_read=1"); goto out; }
+    data_cache_hit_invalidate(sd_buf2[0], 512);
+    t64_sd_geometry_t g;
+    if (!t64_sd_geometry_from_sector0(sd_buf2[0], X5E_START_LBA, X5E_LBA_MAX + 256u, &g)) {
+        X5_STEP_FAIL("sd_geometry", "range_not_covered=1"); goto out;
+    }
+    w7_log("T64BENCH,SD_GEOMETRY,layout=%u,first_lba=%u,last_lba=%u,declared_sectors=%u,read_only=1\n", g.layout,
+           g.partition_first_lba, g.partition_last_lba, g.declared_sectors);
+    ok = true;
+out:
+    PI_REG_DOM1_LAT = lat; PI_REG_DOM1_PWD = pwd; PI_REG_DOM1_PGS = pgs; PI_REG_DOM1_RLS = rls;
+    if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) {
+        X5_STEP_FAIL("sd_dom1_restore", "lat=%u,pwd=%u", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD); ok = false;
+    }
+    sd_ready = ok;
+    return ok;
+}
+static void sd_stats_reset(void) {
+    sd_job_ticks = sd_pi_wait_ticks = sd_deadline_hits = sd_job_start_tick = sd_jobs = sd_forced = sd_last_job_reason = 0;
+    memset(sd_rd_ticks, 0, sizeof sd_rd_ticks);
+}
+static void sd_compute_lbas(unsigned tok) {
+    for (unsigned j = 0; j < X5E_LOOKUPS; ++j) sd_lba[j] = x5e_lookup(sd_ids, tok, j, &sd_ent[j]);
+    sd_cur_token = tok;
+}
+/* The 8 reads. Only cart_card_rd_dram is inside each timed read; the CRC checks run after the window. */
+static bool sd_run_job(unsigned why) {
+    sd_last_job_reason = why;
+    x5t(EV_SD_JOB_BEG, (uint16_t)why);
+    uint32_t j0 = TICKS_READ();
+    if (!sd_job_start_tick) sd_job_start_tick = j0 - sd_token_start_tick + 1u;
+    for (unsigned j = 0; j < X5E_LOOKUPS; ++j) {
+        x5t(EV_SD_READ_BEG, (uint16_t)j);
+        uint32_t t = TICKS_READ();
+        int rc = cart_card_rd_dram(sd_buf[j], sd_lba[j], 1u);
+        sd_rd_ticks[j] = TICKS_READ() - t;
+        x5t(EV_SD_READ_END, (uint16_t)j);
+        if (rc != 0) { sd_failed = 1; X5_STEP_FAIL("sd_read", "j=%u,lba=%u,rc=%d", j, (unsigned)sd_lba[j], rc); return false; }
+    }
+    x5t(EV_CACHE_BEG, 2);
+    data_cache_hit_invalidate(sd_buf, sizeof sd_buf);   /* DMA wrote RDRAM behind the D-cache */
+    x5t(EV_CACHE_END, 2);
+    sd_job_ticks += TICKS_READ() - j0; sd_jobs++; sd_done = 1;
+    x5t(EV_SD_JOB_END, (uint16_t)why);
+    return true;
+}
+/* sd8_deferred: run the pending job at a poll/fence point once no PI DMA is in flight. `force` (the layer-pass-1 deadline)
+ * waits for the in-flight DMA like tokstart does. chain.sd_hold keeps the ISR and every poll from issuing meanwhile. */
+static bool sd_service(bool force) {
+    if (!sd_pending) return true;
+    chain_poll_guarded();
+    if (chain.pending) {
+        if (!force) return true;
+        x5t(EV_SD_PI_WAIT_BEG, 0);
+        uint32_t w0 = TICKS_READ();
+        while (chain.pending) {
+            chain_poll_guarded();
+            if (w7_expired(w0, (uint32_t)TICKS_FROM_MS(500))) { X5_STEP_FAIL("sd_pi_wait_timeout", "pending_k=%u", (unsigned)chain.pending_k); return false; }
+        }
+        sd_pi_wait_ticks += TICKS_READ() - w0;
+        x5t(EV_SD_PI_WAIT_END, 0);
+    }
+    bool ok = sd_run_job(force ? 2u : 1u);
+    disable_interrupts(); sd_pending = 0; chain.sd_hold = 0; w7_chain_poll(&chain, &chain_hw); enable_interrupts();
+    return ok;
+}
+static bool sd_token_start(stream_context *s, unsigned tok) {
+    sd_compute_lbas(tok); sd_done = 0; sd_failed = 0;
+    sd_token_start_tick = TICKS_READ();
+    if (s->policy == POL_SD_HOLD) {
+        if (tok == 0) {
+            disable_interrupts();
+            chain.sd_hold = 1;
+            enable_interrupts();
+        }
+        disable_interrupts();
+        sd_pending = 1;
+        enable_interrupts();
+        chain_poll_guarded();
+        if (!chain.pending) {
+            bool ok = sd_run_job(3u); /* 3 = tokstart_idle */
+            disable_interrupts();
+            sd_pending = 0;
+            chain.sd_hold = 0;
+            w7_chain_poll(&chain, &chain_hw);
+            enable_interrupts();
+            return ok;
+        }
+        return true;
+    }
+    disable_interrupts(); sd_pending = 1; chain.sd_hold = 1; enable_interrupts();   /* sd8_deferred */
+    return true;
+}
+/* Engram stand-in after executed step 0: CPU dequantize of the 8 rows into a 512-vector, quantize, one 512x512 INT4 GEMV
+ * on the RSP into scratch. The output never feeds the model. */
+static bool engram_standin(stream_context *s) {
+    x5t(EV_ENGRAM_BEG, 0);
+    uint32_t t = TICKS_READ();
+    for (unsigned j = 0; j < X5E_LOOKUPS; ++j) x5e_decode_row(sd_buf[j], sd_ent[j], eng_x + j * X5E_ROW_ELEMS);
+    t64_quant tq = {eng_q.act, eng_q.sums, 0.0f, X5E_VEC};
+    if (!t64_quantize_act(eng_x, X5E_VEC, &tq)) { X5_STEP_FAIL("engram_quantize", "tok=%u", sd_cur_token); return false; }
+    eng_q.scale = tq.scale;
+    rsp_kind_next = 3;
+    if (!rsp_gemv(NULL, &engram_mat, &eng_q, eng_dots)) { X5_STEP_FAIL("engram_gemv", "tok=%u", sd_cur_token); return false; }
+    s->engram_ticks += TICKS_READ() - t;
+    x5t(EV_ENGRAM_END, 0);
+    return true;
+}
+/* Called when layer-pass 1 is about to start: the rows must be in RDRAM now. */
+static bool sd_pass1_ready(stream_context *s) {
+    if (sd_pending) {
+        x5t(EV_SD_DEADLINE_HIT, 0); sd_deadline_hits++; sd_forced++;
+        if (!sd_service(true)) return false;
+    }
+    if (!sd_done || sd_failed) { X5_STEP_FAIL("engram_rows_not_ready", "tok=%u,done=%u,failed=%u", sd_cur_token, (unsigned)sd_done, (unsigned)sd_failed); return false; }
+    return engram_standin(s);
+}
+
+static void w7_window_begin(void) {
+#ifdef W7_LATCH_IN_WINDOW_ERRORS
+    w7_latched_error_count = 0; w7_latched_error[0] = 0;
+#endif
+    w7_in_window = 1;
+}
+static void w7_window_close_p5(void) {
+    w7_in_window = 0;
+#ifdef W7_LATCH_IN_WINDOW_ERRORS
+    if (w7_latched_error_count) {
+        t64_hwtelemetry_logf("%s", w7_latched_error);
+        t64_hwtelemetry_logf("T64BENCH,P5_ERROR_STATE,next_load=%u,finalized=%u,pending=%u,pending_k=%u,in_flight=%u,isr_issued=%u,poll_issued=%u,isr_completed=%u,poll_completed=%u,isr_stale=%u,finished=%d:%d:%d,pi_status=%08x\n",
+            (unsigned)chain.next_load, (unsigned)chain.finalized, (unsigned)chain.pending, (unsigned)chain.pending_k,
+            (unsigned)chain.in_flight, chain.isr_issued, chain.poll_issued, chain.isr_completed, chain.poll_completed,
+            chain.isr_stale, (int)chain.ring.finished[0], (int)chain.ring.finished[1], (int)chain.ring.finished[2],
+            (unsigned)PI_REG_STATUS);
+    }
+#endif
+}
+
+static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned layer) {
+    stream_context *s = ctx;
+    if (group != stream.active_group || layer >= LAYERS_PER_GROUP) {
+        X5_STEP_FAIL("prepare_group_layer", "group=%u,layer=%u,active_group=%u,prepare_visits=%u,pending=%u,pending_k=%u,pass=%u",
+                     group, layer, stream.active_group, s->prepare_visits, (unsigned)s->pending, (unsigned)s->pending_k, s->model_pass_index);
+        return false;
+    }
+    unsigned pass = s->prepare_visits / LAYERS_PER_GROUP;
+    unsigned expected_layer = s->prepare_visits % LAYERS_PER_GROUP;
+    if (layer != expected_layer || pass >= LOOPS_PER_GROUP) {
+        X5_STEP_FAIL("prepare_order", "group=%u,layer=%u,expected_layer=%u,loop=%u,prepare_visits=%u,pass=%u",
+                     group, layer, expected_layer, pass, s->prepare_visits, s->model_pass_index);
+        return false;
+    }
+    s->prepare_visits++;
+    unsigned pidx = s->tok_pass++;
+    if (pidx > 0) x5t(EV_PASS_END, (uint16_t)(pidx - 1));
+    if (s->sd_active && pidx == 1 && !sd_pass1_ready(s)) return false;
+    uint64_t k = ring_load_id(s->model_pass_index, group, layer);
+    bool irq = policy_irq(s->policy);
+    if (irq) chain_pass_start(s->model_pass_index, group, pass, layer);
+    else { ring_pass_start(&s->ring, s->model_pass_index, group, pass, layer); ring_poll(); }
+    bool loaded = false;
+    uint32_t map_ticks = 0;
+    if (pass == 0) {
+        x5t(EV_FENCE_BEG, (uint16_t)k);
+        if (irq) {
+            uint32_t w0 = TICKS_READ();
+            while (chain.finalized <= k) {
+                if (w7_chain_stalled(&chain, (uint32_t)k)) {
+                    X5_STEP_FAIL("p5_deadlock", "group=%u,layer=%u,k=%u,next_load=%u,finalized=%u,pass=%u", group, layer,
+                                 (unsigned)k, (unsigned)chain.next_load, (unsigned)chain.finalized, s->model_pass_index);
+                    return false;
+                }
+                chain_poll_guarded();
+                if (sd_pending && !sd_service(false)) return false;
+                if (w7_expired(w0, (uint32_t)TICKS_FROM_MS(1500))) {
+                    X5_STEP_FAIL("p5_wait_timeout", "group=%u,layer=%u,k=%u,pending=%u,next_load=%u,finalized=%u,status=%08x",
+                                 group, layer, (unsigned)k, (unsigned)chain.pending, (unsigned)chain.next_load,
+                                 (unsigned)chain.finalized, (unsigned)PI_REG_STATUS);
+                    return false;
+                }
+            }
+            load_info *li = &s->info[ring_slot(k)];
+            li->wait_ticks = TICKS_READ() - w0; s->pi_wait_ticks += li->wait_ticks;
+        } else {
+            while (s->finalized <= k) {
+                if (!s->pending) {
+                    ring_poll();
+                    if (!s->pending) {
+                        X5_STEP_FAIL("ring_deadlock", "group=%u,layer=%u,k=%u,next_load=%u,finalized=%u,pass=%u", group, layer,
+                                     (unsigned)k, (unsigned)s->next_load, (unsigned)s->finalized, s->model_pass_index);
+                        return false;
+                    }
+                }
+                fence_pending();
+                ring_poll();
+            }
+        }
+        x5t(EV_FENCE_END, (uint16_t)k);
+        if (irq) chain_cache_finalize(k);
+        uint32_t t = TICKS_READ();
+        bool mapped = map_stream_layer(m, group, layer, slot_ptr(k), s->images[group].layer_bytes[layer]);
+        map_ticks = TICKS_READ() - t; s->map_ticks += map_ticks;
+        if (!mapped) {
+            X5_STEP_FAIL("prepare_map", "group=%u,layer=%u,pass=%u", group, layer, s->model_pass_index);
+            return false;
+        }
+        loaded = true;
+    }
+    if (s->trace_decode_boundaries && s->nbnd < PASSES_PER_STEP) {
+        const load_info *li = &s->info[ring_slot(k)];
+        boundary_rec *b = &s->bnd[s->nbnd++];
+        b->group = (uint8_t)group; b->pass = (uint8_t)pass; b->layer = (uint8_t)layer;
+        b->cold = (uint8_t)(pass == 0 && layer == 0); b->loaded = (uint8_t)loaded;
+        b->transfer_ticks = loaded ? li->transfer_ticks : 0; b->wait_ticks = loaded ? li->wait_ticks : 0;
+        b->pre_ticks = loaded ? li->pre_ticks : 0; b->post_ticks = loaded ? li->post_ticks : 0;
+        b->map_ticks = map_ticks;
+    }
+    x5t(EV_PASS_BEG, (uint16_t)pidx);
+    return true;
+}
+static bool stream_group(void *ctx, e_model *m, unsigned group) {
+    stream_context *s = ctx; (void)m;
+    if (s != &stream || group >= X5_GROUPS) {
+        X5_STEP_FAIL("stream_group", "group=%u,ctx_ok=%u,pass=%u", group, (unsigned)(s == &stream), s->model_pass_index);
+        return false;
+    }
+    s->active_group = group; s->prepare_visits = 0;
+    return true;
+}
+/* After the last layer-pass of a step, before the final norm/head. */
+static bool stream_token_end(void *ctx, e_model *m) {
+    stream_context *s = ctx; (void)m;
+    if (s->tok_pass) x5t(EV_PASS_END, (uint16_t)(s->tok_pass - 1));
+    if (sd_pending && !sd_service(true)) return false;
+    if (s->policy == POL_SD_HOLD) {
+        disable_interrupts();
+        chain.sd_hold = 1;
+        enable_interrupts();
+    }
+    if (policy_irq(s->policy)) chain_token_end();
+    else { ring_token_end(&s->ring); ring_poll(); }
+    return true;
+}
+static e_backend rsp_backend = {
+    .ctx = &stream, .gemv = rsp_gemv, .key_dots = rsp_key, .value_dots = rsp_val,
+    .sync_out = rsp_sync, .stream_group = stream_group,
+    .prepare_layer = stream_prepare_layer, .token_end = stream_token_end,
+};
+
+static void log_stages(const char *case_name, unsigned rep, unsigned tokens, const uint64_t *ticks, uint64_t total) {
+    char line[512]; int n = snprintf(line, sizeof line, "case=%s,rep=%u,scope=decode,tokens=%u", case_name, rep, tokens);
+    for (unsigned i = 0; i < S_NSTAGE; ++i)
+        n += snprintf(line + n, sizeof line - n, ",%s=%llu", e_stage_names[i], (unsigned long long)ticks[i]);
+    w7_log("T64BENCH,E2E_STAGES,%s\n", line);
+    uint64_t sum = 0; for (unsigned i = 0; i < S_NSTAGE; ++i) sum += ticks[i];
+    w7_log("T64BENCH,SOL5_ACCOUNT,case=%s,rep=%u,tokens=%u,total_ticks=%llu,stage_ticks=%llu,unattributed_ticks=%llu\n",
+        case_name, rep, tokens, (unsigned long long)total, (unsigned long long)sum, (unsigned long long)(total - sum));
+}
+/* USB only (guest_usb.log): 2GR lines x 2 cases would overflow the 31,936 B SRAM payload once the steady records
+ * are added; nothing reads them from SRAM and the event trace carries the same per-layer timing. Called with the window
+ * closed and the chain quiesced. */
+static void log_boundaries(const char *case_name, unsigned rep, unsigned token) {
+    for (unsigned i = 0; i < stream.nbnd; ++i) {
+        const boundary_rec *b = &stream.bnd[i];
+        debugf("T64BENCH,X5_LAYER_BOUNDARY,case=%s,rep=%u,token=%u,group=%u,pass=%u,layer=%u,cold_group_start=%u,loaded=%u,reused=%u,pi_transfer_ticks=%u,wait_ticks=%u,pre_cache_ticks=%u,post_cache_ticks=%u,map_ticks=%u\n",
+            case_name, rep, token, b->group, b->pass, b->layer, b->cold, b->loaded, (unsigned)!b->loaded,
+            (unsigned)b->transfer_ticks, (unsigned)b->wait_ticks, (unsigned)b->pre_ticks, (unsigned)b->post_ticks,
+            (unsigned)b->map_ticks);
+    }
+}
+static void free_case_memory(void **resident) {
+    if (*resident) { free(*resident); *resident = NULL; }
+    if (core_buffer) { free(core_buffer); core_buffer = NULL; stream.buffer = NULL; }
+}
+static void p5_stop(void) {
+    if (!p5_active) return;
+    chain_quiesce();
+    disable_interrupts();
+    set_PI_interrupt(0); p5_active = false; unregister_PI_handler(p5_pi_isr);
+    enable_interrupts();
+}
+
+/* ---- trace dump: USB (debugf) hex lines, CRC and counts in the SRAM telemetry. Called with the PI idle, window closed. ---- */
+static void ev_pack(const x5_ev *e, uint8_t *o) {
+    o[0] = (uint8_t)(e->tick >> 24); o[1] = (uint8_t)(e->tick >> 16); o[2] = (uint8_t)(e->tick >> 8); o[3] = (uint8_t)e->tick;
+    o[4] = e->type; o[5] = e->src; o[6] = (uint8_t)(e->arg >> 8); o[7] = (uint8_t)e->arg;
+}
+static uint32_t trace_crc(const x5_tbuf *b) {
+    uint32_t crc = 0; uint8_t o[8];
+    for (uint32_t i = 0; i < b->n; ++i) { ev_pack(&b->buf[i], o); crc = x5e_crc32(crc, o, 8); }
+    return crc;
+}
+static void hex_line(char *dst, const uint8_t *src, unsigned n) {
+    static const char H[] = "0123456789abcdef";
+    for (unsigned i = 0; i < n; ++i) { dst[2 * i] = H[src[i] >> 4]; dst[2 * i + 1] = H[src[i] & 15u]; }
+    dst[2 * n] = 0;
+}
+static void trace_dump(const char *name, const x5_tbuf *b, char tag) {
+    enum { PER_LINE = 16 };
+    uint8_t raw[PER_LINE * 8]; char line[PER_LINE * 16 + 1];
+    for (uint32_t i = 0; i < b->n; i += PER_LINE) {
+        unsigned c = b->n - i < PER_LINE ? b->n - i : PER_LINE;
+        for (unsigned k = 0; k < c; ++k) ev_pack(&b->buf[i + k], raw + 8 * k);
+        hex_line(line, raw, c * 8);
+        debugf("X5TR,case=%s,buf=%c,i=%u,n=%u,hex=%s\n", name, tag, (unsigned)i, c, line);
+    }
+}
+static void sector_dump(const char *name) {
+    char line[513];   /* 256 B -> 512 hex chars + NUL */
+    for (unsigned j = 0; j < X5E_LOOKUPS; ++j)
+        for (unsigned h = 0; h < 2; ++h) {
+            hex_line(line, sd_buf[j] + h * 256, 256);
+            debugf("X5SEC,case=%s,j=%u,half=%u,lba=%u,entry=%u,hex=%s\n", name, j, h, (unsigned)sd_lba[j], (unsigned)sd_ent[j], line);
+        }
+}
+
+typedef enum { CASE_OK = 0, CASE_FAIL = 1, CASE_STUB_FAILED = 2 } case_result;
+static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *prompt_ids, unsigned prompt_len) {
+    const char *name = cfg->name;
+    bool irq = policy_irq(cfg->policy), sd = policy_sd(cfg->policy);
+    void *resident = NULL; size_t resident_n = 0;
+    heap_peak = rdram_peak = heap_samples = 0; w7_window_prints = 0;
+    memset(&stream, 0, sizeof(stream));
+    stream.case_name = name; stream.token_rep = rep; stream.policy = cfg->policy; stream.sd_active = sd;
+    stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;
+    ring_init(&stream.ring);
+    w7_chain_init(&chain, (uint32_t)stream.total_loads);
+    sd_pending = 0; sd_done = 0; sd_failed = 0; sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); rsp_kind_next = 0;
+    x5t_on = 0; x5t_in_isr = 0; x5t_reset(); e_stage_hook = NULL;
+    if (sd && !sd_init_done) {
+        if (!sd_bringup()) goto fail;
+        sd_init_done = true;
+    }
+    if (!load_asset("x5_resident.bin", &resident, &resident_n)) { X5_STEP_FAIL("load_resident", "case=%s,rep=%u", name, rep); goto fail; }
+    if (!read_resident_x5(&model, resident, resident_n)) goto fail;
+    size_t max_layer = 0;
+    for (unsigned g = 0; g < X5_GROUPS; ++g) {
+        char core_name[32]; snprintf(core_name, sizeof core_name, "x5v6_core_%u.bin", g);
+        if (!load_core_directory(core_name, &stream.images[g])) goto fail;
+        for (unsigned l = 0; l < LAYERS_PER_GROUP; ++l)
+            if (stream.images[g].layer_bytes[l] > max_layer) max_layer = stream.images[g].layer_bytes[l];
+    }
+    stream.slot_bytes = align64(max_layer); stream.cpu_off = layer_cpu_off();
+    if (stream.cpu_off % 64 || stream.cpu_off >= max_layer) {
+        X5_STEP_FAIL("cpu_off", "cpu_off=%u,max_layer=%u", (unsigned)stream.cpu_off, (unsigned)max_layer);
+        goto fail;
+    }
+    core_buffer = memalign(64, RING_SLOTS * stream.slot_bytes);
+    if (!core_buffer) { X5_STEP_FAIL("core_buffer_alloc", "case=%s,rep=%u,bytes=%u", name, rep, (unsigned)(RING_SLOTS * stream.slot_bytes)); goto fail; }
+    /* cpu_read_ranges: once, outside timing, so no dirty line can exist in slot memory; DMA then needs no pre-op. */
+    kernel_cache_wbi(core_buffer, RING_SLOTS * stream.slot_bytes);
+    stream.buffer = core_buffer;
+    if (sd) { memset(sd_buf, 0, sizeof sd_buf); kernel_cache_wbi(sd_buf, sizeof sd_buf); }
+    sample_heap();
+    if (model.n_groups != (unsigned)X5_GROUPS || model.loops_per_group[0] != (unsigned)LOOPS_PER_GROUP) {
+        X5_STEP_FAIL("model_shape", "case=%s,rep=%u,n_groups=%u,loops0=%u", name, rep, (unsigned)model.n_groups,
+                     (unsigned)model.loops_per_group[0]);
+        goto fail;
+    }
+    if (irq) {
+        register_PI_handler(p5_pi_isr);
+        PI_REG_STATUS = 2u;   /* clear a stale PI interrupt before enabling it */
+        disable_interrupts(); p5_active = true; set_PI_interrupt(1); enable_interrupts();
+    }
+    e_state_reset(&state); state.clock = clock_read;
+    kernel_cache_wb(state.kc, sizeof(state.kc)); kernel_cache_wb(state.vc, sizeof(state.vc));
+    unsigned traffic_steps = 0;
+    unsigned prefill_limit = cfg->steady ? (prompt_len - 4) : (prompt_len - 1);
+    for (unsigned i = 0; i < prefill_limit; ++i) {
+        stream.model_pass_index = traffic_steps; stream.tok_pass = 0;
+        if (sd && !sd_token_start(&stream, i)) { X5_STEP_FAIL("prefill_sd_start", "case=%s,rep=%u,i=%u", name, rep, i); goto fail; }
+        int prefill_rc = e_step(&model, &state, &rsp_backend, ((unsigned)prompt_ids[2*i] << 8) | prompt_ids[2*i+1], false);
+        if (prefill_rc < 0) {
+            X5_STEP_FAIL("prefill_e_step", "case=%s,rep=%u,i=%u,rc=%d,pass=%u,active_group=%u,prepare_visits=%u",
+                         name, rep, i, prefill_rc, traffic_steps, stream.active_group, stream.prepare_visits);
+            goto fail;
+        }
+        if (sd && (sd_pending || !sd_done)) { X5_STEP_FAIL("prefill_sd_unfinished", "case=%s,rep=%u,i=%u,pending=%u", name, rep, i, (unsigned)sd_pending); goto fail; }
+        traffic_steps++;
+        if ((i + 1) % 16 == 0) {
+            if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,i=%u", name, rep, i); goto fail; }
+            x5_progress(name, rep, i + 1);
+            if (irq) chain_resume();
+        }
+        sample_heap(); sc64aux_poll();
+        if (sc64aux_halted()) { X5_STEP_FAIL("prefill_aux_halted", "case=%s,rep=%u,i=%u", name, rep, i); goto fail; }
+    }
+
+    uint32_t tok_t0[4], tok_t1[4], tok_cstart[4], tok_cend[4];
+    int tok_id[4];
+    uint32_t tok_crc[4], tok_pos[4];
+    uint64_t tok_stages[4][S_NSTAGE];
+    uint32_t tok_sd_jobs[4], tok_sd_job_ticks[4], tok_sd_pi_wait_ticks[4];
+    uint32_t tok_sd_forced[4], tok_sd_deadline_hits[4], tok_sd_job_reason[4];
+    uint32_t tok_sd_job_start[4];
+    float *steady_logits[3] = {NULL, NULL, NULL};
+    if (cfg->steady) {
+        for (unsigned k = 0; k < 3; ++k) {
+            steady_logits[k] = memalign(64, sizeof(state.logits));
+            if (!steady_logits[k]) { X5_STEP_FAIL("steady_logits_alloc", "k=%u", k); goto fail; }
+        }
+    }
+    unsigned num_timed = cfg->steady ? 4 : 1;
+    unsigned first_timed_pos = cfg->steady ? (prompt_len - 4) : (prompt_len - 1);
+
+    memset(state.ticks, 0, sizeof(state.ticks));
+    sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); x5t_reset();
+    stream.engram_ticks = 0;
+
+    e_stage_hook = stage_hook;
+    x5t_on = 1;
+
+    for (unsigned j = 0; j < num_timed; ++j) {
+        unsigned dec_idx = first_timed_pos + j;
+        unsigned token = ((unsigned)prompt_ids[2*dec_idx] << 8) | prompt_ids[2*dec_idx+1];
+        memset(state.ticks, 0, sizeof(state.ticks));
+        sd_stats_reset();
+        stream.model_pass_index = traffic_steps; stream.tok_pass = 0;
+        stream.trace_decode_boundaries = true; stream.nbnd = 0;
+
+        w7_window_begin();
+        tok_t0[j] = TICKS_READ();
+        x5t(EV_TOKEN_BEG, (uint16_t)j);
+        bool sd_ok = !sd || sd_token_start(&stream, dec_idx);
+        tok_cstart[j] = TICKS_READ();
+        tok_id[j] = sd_ok ? e_step(&model, &state, &rsp_backend, token, true) : -1;
+        tok_cend[j] = TICKS_READ();
+        tok_t1[j] = TICKS_READ();
+        x5t(EV_TOKEN_END, (uint16_t)j);
+        w7_window_close_p5();
+
+        if (j < 3 && cfg->steady && steady_logits[j]) {
+            memcpy(steady_logits[j], state.logits, sizeof(state.logits));
+        }
+        tok_pos[j] = state.pos;
+        memcpy(tok_stages[j], state.ticks, sizeof(state.ticks));
+        tok_sd_jobs[j] = sd_jobs;
+        tok_sd_job_ticks[j] = sd_job_ticks;
+        tok_sd_pi_wait_ticks[j] = sd_pi_wait_ticks;
+        tok_sd_forced[j] = sd_forced;
+        tok_sd_deadline_hits[j] = sd_deadline_hits;
+        tok_sd_job_reason[j] = sd_last_job_reason;
+        tok_sd_job_start[j] = sd_job_start_tick ? sd_job_start_tick - 1u : 0u;
+        traffic_steps++;
+    }
+
+    x5t_on = 0; e_stage_hook = NULL;
+    stream.trace_decode_boundaries = false;
+
+    if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,decode", name, rep); goto fail; }
+    if (!irq && stream.pending) { dma_wait(); stream.pending = false; stream.in_flight--; }
+
+    for (unsigned j = 0; j < num_timed; ++j) {
+        const float *lptr = (j < 3 && cfg->steady) ? steady_logits[j] : state.logits;
+        tok_crc[j] = e_crc32_be_floats(lptr, E_VOCAB);
+    }
+
+    for (unsigned j = 0; j < num_timed; ++j) {
+        unsigned exp_id = 0; uint32_t exp_crc = 0;
+        if (!x5v6_expected(name, rep, j, &exp_id, &exp_crc)) {
+            X5_STEP_FAIL("expected_lookup", "case=%s,rep=%u,j=%u", name, rep, j); goto fail;
+        }
+        if (tok_id[j] < 0 || (unsigned)tok_id[j] != exp_id || tok_crc[j] != exp_crc) {
+            X5_STEP_FAIL("decode_mismatch", "case=%s,rep=%u,j=%u,id=%d,expected_id=%u,crc=%08x,expected_crc=%08x,pass=%u",
+                         name, rep, j, tok_id[j], exp_id, (unsigned)tok_crc[j], (unsigned)exp_crc, traffic_steps);
+            goto fail;
+        }
+    }
+
+    log_boundaries(name, rep, traffic_steps - 1);
+
+    for (unsigned j = 0; j < num_timed; ++j) {
+        uint32_t dt = tok_t1[j] - tok_t0[j];
+        uint32_t compute_ticks = tok_cend[j] - tok_cstart[j];
+        w7_log("T64BENCH,E2E_TOK,case=%s,rep=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u,compute_ticks=%u,ctx=%u\n",
+               name, rep, j, tok_id[j], tok_crc[j], tok_t0[j], tok_t1[j], dt, compute_ticks, tok_pos[j]);
+        log_stages(name, rep, 1, tok_stages[j], compute_ticks);
+    }
+
+    if (cfg->steady) {
+        double ms0 = (double)(tok_t1[0] - tok_t0[0]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double ms1 = (double)(tok_t1[1] - tok_t0[1]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double ms2 = (double)(tok_t1[2] - tok_t0[2]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double ms3 = (double)(tok_t1[3] - tok_t0[3]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double steady_ms = (ms1 + ms2) / 2.0;
+
+        double period0_ms = (double)(tok_t0[1] - tok_t0[0]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double period1_ms = (double)(tok_t0[2] - tok_t0[1]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double period2_ms = (double)(tok_t0[3] - tok_t0[2]) * 1000.0 / (double)TICKS_PER_SECOND;
+
+        double gap0_ms = period0_ms - ms0;
+        double gap1_ms = period1_ms - ms1;
+        double gap2_ms = period2_ms - ms2;
+        double gap_max_ms = gap0_ms > gap1_ms ? gap0_ms : gap1_ms;
+        if (gap2_ms > gap_max_ms) gap_max_ms = gap2_ms;
+
+        w7_log("T64BENCH,STEADY,case=%s,rep=%u,tok0_ms=%.3f,tok1_ms=%.3f,tok2_ms=%.3f,tok3_ms=%.3f,steady_ms=%.3f,period0_ms=%.3f,period1_ms=%.3f,period2_ms=%.3f,gap_max_ms=%.3f\n",
+               name, rep, ms0, ms1, ms2, ms3, steady_ms, period0_ms, period1_ms, period2_ms, gap_max_ms);
+    }
+
+    uint32_t trace_t0 = tok_t0[0];
+    uint32_t trace_t1 = tok_t1[num_timed - 1];
+    uint32_t cm = trace_crc(&x5t_main), ci = trace_crc(&x5t_isr);
+    w7_log("T64BENCH,X5_TRACE,case=%s,rep=%u,main_events=%u,isr_events=%u,dropped=%u,crc_main=%08x,crc_isr=%08x,t0=%u,t1=%u,event_bytes=8,ticks_per_sec=%u\n",
+           name, rep, x5t_main.n, x5t_isr.n, x5t_main.dropped + x5t_isr.dropped, cm, ci, trace_t0, trace_t1, (unsigned)TICKS_PER_SECOND);
+    x5_progress(name, rep, traffic_steps);
+    trace_dump(name, &x5t_main, 'm'); trace_dump(name, &x5t_isr, 'i');
+
+    if (sd) {
+        for (unsigned j = 0; j < num_timed; ++j) {
+            w7_log("T64BENCH,X5_SD_TOK,case=%s,rep=%u,j=%u,job_ticks=%u,sd_pi_wait_ticks=%u,deadline_hits=%u,forced_jobs=%u,job_reason=%u,job_start_after_token_start_ticks=%u\n",
+                   name, rep, j, tok_sd_job_ticks[j], tok_sd_pi_wait_ticks[j], tok_sd_deadline_hits[j], tok_sd_forced[j],
+                   tok_sd_job_reason[j], tok_sd_job_start[j]);
+        }
+        static float cpu_x[X5E_VEC] __attribute__((aligned(16)));
+        static e_quant cpu_q __attribute__((aligned(16)));
+        static int32_t cpu_dots[X5E_VEC];
+        uint32_t sec_crc[X5E_LOOKUPS];
+        for (unsigned j = 0; j < X5E_LOOKUPS; ++j) sec_crc[j] = x5e_crc32(0, sd_buf[j], 512);
+        uint32_t scratch_crc = x5e_crc32_i32be(eng_dots, X5E_VEC);
+        for (unsigned j = 0; j < X5E_LOOKUPS; ++j) x5e_decode_row(sd_buf[j], sd_ent[j], cpu_x + j * X5E_ROW_ELEMS);
+        t64_quant ctq = {cpu_q.act, cpu_q.sums, 0.0f, X5E_VEC};
+        t64_mat pm = {512, 512, engram_proj, engram_proj + ENGRAM_PROJ_CODES};
+        bool cpu_ok = t64_quantize_act(cpu_x, X5E_VEC, &ctq) && t64_gemv_i4_q6(&pm, &ctq, cpu_dots);
+        bool match = cpu_ok && !memcmp(cpu_dots, eng_dots, sizeof cpu_dots);
+        uint32_t cpu_crc = cpu_ok ? x5e_crc32_i32be(cpu_dots, X5E_VEC) : 0u;
+        bool reread = true;
+        for (unsigned j = 0; j < X5E_LOOKUPS && reread; ++j) {
+            if (cart_card_rd_dram(sd_buf2[j], sd_lba[j], 1u) != 0) reread = false;
+            else { data_cache_hit_invalidate(sd_buf2[j], 512); reread = !memcmp(sd_buf[j], sd_buf2[j], 512); }
+        }
+        char lbas[128], ents[32], rds[160], crcs[128]; int a = 0, b = 0, c = 0, d = 0;
+        for (unsigned j = 0; j < X5E_LOOKUPS; ++j) {
+            a += snprintf(lbas + a, sizeof lbas - a, j ? ":%u" : "%u", (unsigned)sd_lba[j]);
+            b += snprintf(ents + b, sizeof ents - b, j ? ":%u" : "%u", (unsigned)sd_ent[j]);
+            c += snprintf(rds + c, sizeof rds - c, j ? ":%u" : "%u", (unsigned)sd_rd_ticks[j]);
+            d += snprintf(crcs + d, sizeof crcs - d, j ? ":%08x" : "%08x", (unsigned)sec_crc[j]);
+        }
+        unsigned last_timed_pos = prompt_len - 1;
+        w7_log("T64BENCH,X5_SD,case=%s,rep=%u,policy=%s,token_index=%u,reads=8,sector_bytes=512,lba=%s,entry=%s,read_ticks=%s,job_ticks=%u,jobs=%u,sd_pi_wait_ticks=%u,deadline_hits=%u,forced_jobs=%u,job_start_after_token_start_ticks=%u,engram_ticks=%llu,sector_crc=%s,scratch_crc=%08x,cpu_ref_crc=%08x,cpu_ref_match=%u,reread_match=%u,window_prints=%u,ticks_per_sec=%u\n",
+               name, rep, cfg->policy_name, last_timed_pos, lbas, ents, rds, (unsigned)sd_job_ticks, (unsigned)sd_jobs, (unsigned)sd_pi_wait_ticks,
+               (unsigned)sd_deadline_hits, (unsigned)sd_forced, (unsigned)(sd_job_start_tick ? sd_job_start_tick - 1u : 0u),
+               (unsigned long long)stream.engram_ticks, crcs, scratch_crc, cpu_crc, (unsigned)match, (unsigned)reread,
+               w7_window_prints, (unsigned)TICKS_PER_SECOND);
+        sector_dump(name);
+    }
+    sample_heap(); sc64aux_poll();
+    if (sc64aux_halted()) { X5_STEP_FAIL("decode_aux_halted", "case=%s,rep=%u", name, rep); goto fail; }
+    unsigned max_inflight = irq ? chain.max_in_flight : stream.max_in_flight;
+    unsigned in_flight = irq ? chain.in_flight : stream.in_flight;
+    unsigned long long transfers = (unsigned long long)stream.transfers;
+    if (stream.transfers != stream.total_loads || max_inflight != 1 || in_flight != 0) {
+        X5_STEP_FAIL("transfer_accounting", "case=%s,rep=%u,transfers=%llu,total_loads=%u,max_in_flight=%u,in_flight=%u", name, rep,
+                     transfers, (unsigned)stream.total_loads, max_inflight, in_flight);
+        goto fail;
+    }
+    if (rdram_peak > X5V6_RDRAM_LIMIT) {
+        X5_STEP_FAIL("rdram_limit", "case=%s,rep=%u,peak=%u,limit=%u", name, rep, rdram_peak, (unsigned)X5V6_RDRAM_LIMIT);
+        goto fail;
+    }
+    unsigned long long polls = irq ? chain.poll_issued : stream.polls_issued;
+    w7_log("T64BENCH,X5_CASE_IO,case=%s,rep=%u,traffic_steps=%u,transfers=%llu,pi_bytes=%llu,pi_window_ticks=%llu,pi_wait_ticks=%llu,kernel_cache_ticks=%llu,pre_dma_cache_ticks=%llu,post_fence_cache_ticks=%llu,map_ticks=%llu,polls_issued=%llu,isr_issued=%u,poll_issued=%llu,isr_completed=%u,poll_completed=%u,isr_stale=%u,max_dma_in_flight=%u,rdram_highwater_bytes=%u,window_prints=%u,ticks_per_sec=%u\n",
+        name, rep, traffic_steps, (unsigned long long)stream.transfers, (unsigned long long)stream.pi_bytes,
+        (unsigned long long)stream.pi_window_ticks, (unsigned long long)stream.pi_wait_ticks,
+        (unsigned long long)stream.kernel_cache_ticks,
+        (unsigned long long)stream.pre_ticks, (unsigned long long)stream.post_ticks, (unsigned long long)stream.map_ticks,
+        polls, irq ? chain.isr_issued : 0u, polls, irq ? chain.isr_completed : 0u, irq ? chain.poll_completed : 0u,
+        irq ? chain.isr_stale : 0u, max_inflight, rdram_peak, w7_window_prints, (unsigned)TICKS_PER_SECOND);
+    if (!guards_ok()) { X5_STEP_FAIL("case_guards", "case=%s,rep=%u", name, rep); goto fail; }
+    if (irq) p5_stop();
+    for (unsigned k = 0; k < 3; ++k) {
+        if (steady_logits[k]) { free(steady_logits[k]); steady_logits[k] = NULL; }
+    }
+    free_case_memory(&resident);
+    return CASE_OK;
+fail:
+    w7_in_window = 0; x5t_on = 0; e_stage_hook = NULL;
+    if (irq) p5_stop();
+    for (unsigned k = 0; k < 3; ++k) {
+        if (steady_logits[k]) { free(steady_logits[k]); steady_logits[k] = NULL; }
+    }
+    if (stream.pending) { dma_wait(); stream.pending = false; }
+    free_case_memory(&resident);
+    w7_log("ERROR,X5_CASE,case=%s,rep=%u\n", name, rep);
+    return CASE_FAIL;
+}
+
+int main(void) {
+    t64_crash_recovery_install();
+    debug_init_usblog(); sc64aux_init(NULL); t64_hwtelemetry_init(); sol5_video_init();
+    w7_log("META,schema=heldout_x5_v6\n");
+    w7_log("T64BENCH,W7_BUILD,id=%s\n", T64_ROM_BUILD_ID);
+    w7_log("T64BENCH,SOL5_CONTRACT,norm=fused_rmsnorm_quant,quant=standalone_only,profile=complete_fused_call,context=128,embed=token_plus_step,act=swiglu_plus_both_residuals\n");
+    w7_log("T64BENCH,X5_SOL5_PROFILE,library=video_cached_wait_build1,gemv_overlay=scaled_gemv_cached_wait,batch_linears=0,swiglu_execution=prepared_cpu,profile_core=1\n");
+    w7_log("T64BENCH,X5_CONTRACT,context=128,prompt_tokens=128,generated_tokens=1,kv_cache_layers=%u,groups=%u,layers_per_group=%u,loops_per_group=%u,ffn=%u\n",
+           (unsigned)(X5_GROUPS * LAYERS_PER_GROUP), (unsigned)X5_GROUPS, (unsigned)LAYERS_PER_GROUP, (unsigned)LOOPS_PER_GROUP, (unsigned)E_F);
+    w7_log("T64BENCH,X5V6_CONTRACT,ffn=%u,cases=%u,sd_reads_per_token=8,sd_sector_bytes=512,engram_vector=512,engram_gemv=512x512_int4,trace_event_bytes=8,trace_main_cap=%u,trace_isr_cap=%u,rdram_limit=%u\n",
+           (unsigned)E_F, (unsigned)N_CASES, (unsigned)TRACE_MAIN_CAP, (unsigned)TRACE_ISR_CAP, (unsigned)X5V6_RDRAM_LIMIT);
+    if (get_memory_size() != 8388608 || dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) goto failed;
+    PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = 5; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 1;
+    if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) goto failed;
+    w7_log("T64BENCH,X5_PI,lat=%u,pwd=%u,pgs=%u,rls=%u\n", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD, PI_REG_DOM1_PGS, PI_REG_DOM1_RLS);
+    int cart_rc = cart_init();
+    if (cart_rc != 0 || cart_type != CART_SC) {
+        w7_log("ERROR,X5_CART_INIT,rc=%d,type=%d\n", cart_rc, cart_type);
+        goto failed;
+    }
+    void *prompts = NULL; size_t prompts_n = 0;
+    if (!load_asset("prompts.bin", &prompts, &prompts_n) || prompts_n < 24 || memcmp(prompts, "T64PRM01", 8) ||
+        rd32be((uint8_t *)prompts + 8) != 1 || rd32be((uint8_t *)prompts + 12) != 1) goto failed;
+    uint8_t *pb = prompts; unsigned prompt_len = rd32be(pb + 16);
+    if (prompt_len != 128 || prompts_n < 20 + 2 * prompt_len) goto failed;
+    const uint8_t *ids = pb + 20;
+    sd_ids = pb + 20;
+    size_t proj_n = 0;
+    if (!load_asset("engram_proj.bin", (void **)&engram_proj, &proj_n) || proj_n != ENGRAM_PROJ_BYTES) {
+        X5_STEP_FAIL("engram_proj", "bytes=%u,expected=%u", (unsigned)proj_n, (unsigned)ENGRAM_PROJ_BYTES); goto failed;
+    }
+    engram_mat = (e_mat){512, 512, engram_proj, engram_proj + ENGRAM_PROJ_CODES};
+    trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
+    if (!trace_mem) { X5_STEP_FAIL("trace_alloc", "bytes=%u", (unsigned)((TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev))); goto failed; }
+    memset(trace_mem, 0, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
+    x5t_main.buf = (x5_ev *)trace_mem; x5t_main.cap = TRACE_MAIN_CAP;
+    x5t_isr.buf = (x5_ev *)trace_mem + TRACE_MAIN_CAP; x5t_isr.cap = TRACE_ISR_CAP;
+    rspq_init(); scaled_overlay = rspq_overlay_register(&rsp_scaled_i4); kv_overlay = rspq_overlay_register(&rsp_attention_kv);
+    guard_mem = memalign(64, DOT_BYTES + 2 * GUARD_BYTES);
+    if (!guard_mem) goto failed;
+    raw = (uint16_t *)(guard_mem + GUARD_BYTES);
+    memset(guard_mem, 0xa5, DOT_BYTES + 2 * GUARD_BYTES);
+    data_cache_hit_writeback_invalidate(guard_mem, DOT_BYTES + 2 * GUARD_BYTES);
+    wait_ms(5000); sample_heap();
+    for (unsigned rep = 0; rep < T64_X5V6_REPS; ++rep) for (unsigned c = 0; c < N_CASES; ++c) {
+        const case_cfg *cfg = &CASES[c];
+        sol5_video_progress(c + 1, rep + 1, T64_X5V6_REPS);
+        w7_log("T64BENCH,X5_CASE_START,case=%s,rep=%u,policy=%s,cache=cpu_read_ranges,trace=1,steady=%u\n",
+               cfg->name, rep, cfg->policy_name, (unsigned)cfg->steady);
+        debugf("X5P,case=%s,rep=%u,phase=start,ticks=%u\n", cfg->name, rep, (unsigned)TICKS_READ());
+        case_result r = run_case(cfg, rep, ids, prompt_len);
+        if (r == CASE_FAIL) goto failed;
+        debugf("X5P,case=%s,rep=%u,phase=end,ticks=%u\n", cfg->name, rep, (unsigned)TICKS_READ());
+        sc64aux_poll(); if (sc64aux_halted()) goto failed;
+    }
+    sample_heap();
+    sol5_video_log(); sol5_video_finish(true);
+    w7_log("T64BENCH,X5_FINAL,rdram_highwater_bytes=%u,heap_peak_used_bytes=%u,heap_total_bytes=%u,samples=%u,guards=%u,stub_cases=0\n",
+           rdram_global_peak, heap_peak, heap_total, heap_samples, guards_ok());
+    w7_log("STATUS,heldout_x5_v6,passed\n");
+    w7_log("T64BENCH,X5V6_DONE,1\n");
+    t64_hwtelemetry_flush(true); for (;;) { sc64aux_poll(); wait_ms(10); }
+failed:
+    sol5_video_finish(false);
+    w7_log("ERROR,heldout_x5_v6,failure\nSTATUS,heldout_x5_v6,failed\n");
+    t64_hwtelemetry_flush(false); for (;;) { sc64aux_poll(); wait_ms(10); }
+    return 1;
+}

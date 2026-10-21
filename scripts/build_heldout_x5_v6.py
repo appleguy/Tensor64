@@ -1,0 +1,460 @@
+#!/usr/bin/env python3
+"""Build the held-out X5 v6 ROMs: X5 v5 (G2 combo schedule + sd8_hold + 4-token steady-state mode) with the group count G
+and loops per group R as build parameters, all at FFN 1344 and with only the p5_steady and p5_sd8_hold_steady cases.
+
+Builds: g3l2 (control, v5's shape), g4l2, g3l3, g5l2 (= CDB1/CDB2/CDB3 rows of the co-design backlog S1 ledger).
+Build and host tests only: this script never opens the physical console, cart, USB, serial or SD card.
+Start point: X5 v5 (scripts/build_heldout_x5_v5.py). Weights: layers 0-5 and step rows 0-11 are v5's exactly (same
+generators and seeds); layers 6..2G-1 and step rows 12..2GR-1 come from a separate stream, default_rng(seed + 2)."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+import numpy as np
+
+import scripts.build_heldout_x5_pingpong_v3 as base
+import scripts.build_w7_overlap_v1 as w7
+
+CORE, N64 = base.CORE, base.N64
+OWN = "benchmarks/n64/heldout_x5_v6/"
+DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_r1")
+SOURCE_REF = "8e73370"
+OWN_FILES = ["x5v6_main.c", "x5v6_common.h", "x5v6_chain.h", "x5v6_ring_sched.h", "x5v6_trace.h", "x5v6_engram.h",
+             "host_oracle.c", "Makefile", "test_x5v6_sched.c", "test_x5v6_engram.c", "host_engram_oracle.c"]
+SCRIPT_FILES = ["scripts/build_heldout_x5_v6.py", "scripts/run_heldout_x5_v6_physical.py",
+                "experiments/t64_quality/verify_heldout_x5_v6.py", "experiments/t64_quality/test_heldout_x5_v6.py"]
+CASES = ["p5_steady", "p5_sd8_hold_steady"]
+FFN = 1344
+RDRAM_LIMIT = 8_357_228              # owner stretch tier
+RDRAM_STRICT = 7_597_480             # strict tier; overshoot is reported, not failed
+BUILDS = {                           # name -> (groups G, loops per group R)
+    "g3l2": (3, 2), "g4l2": (4, 2), "g3l3": (3, 3), "g5l2": (5, 2),
+}
+V5_GROUPS, V5_LOOPS, V5_LAYERS, V5_STEPS = 3, 2, 6, 12
+# v5 F1344 host oracle at positions 124..127 (build_r3/f1344/expected.json); g3l2 must reproduce it exactly.
+V5_F1344_TOKENS = [(3734, "b89f0be9"), (3734, "ec320e91"), (3734, "4110c6bb"), (3734, "474aa5a4")]
+SD_CASES = ["p5_sd8_hold_steady"]
+STEADY_CASES = ["p5_steady", "p5_sd8_hold_steady"]
+PI_MS_PER_LOAD = 93.47               # v5 F1344 measured: 6 loads = 560.8 ms (PI-bound steady wall period)
+CPU_MS_PER_PASS_BOUND = 50.0         # deliberately generous per-pass compute bound for the session-time estimate
+STUB_CASES: list[str] = []
+TRACE_MAIN_CAP, TRACE_ISR_CAP = 16384, 2048
+ENGRAM_PROJ_CODES = 512 * 512 // 2
+ENGRAM_PROJ_BYTES = ENGRAM_PROJ_CODES + 512 * 512 // 256
+RUNTIME_STATE_ESTIMATE = 512_000
+
+
+def set_ffn_width(f: int) -> None:
+    """Retarget the shared v3 generators in place (they read base.MAT_SHAPE at call time)."""
+    base.MAT_SHAPE["wg"] = (f, 512)
+    base.MAT_SHAPE["wu"] = (f, 512)
+    base.MAT_SHAPE["wd"] = (512, f)
+
+
+def engram_proj_blob(seed: int) -> bytes:
+    rng = np.random.default_rng(seed + 7)
+    codes, scales = base.rand_mat(rng, 512, 512, 0.5 / np.sqrt(512))
+    blob = codes + scales
+    if len(codes) != ENGRAM_PROJ_CODES or len(blob) != ENGRAM_PROJ_BYTES:
+        raise ValueError("engram projection layout changed")
+    return blob
+
+
+def cnt(text: str, old: str) -> None:
+    if text.count(old) != 1:
+        raise ValueError(f"pinned text changed (expected exactly one): {old[:90]!r}")
+
+
+def patch_gr(header: str, core: str) -> tuple[str, str]:
+    """Generalize the v5-patched core (6 layers, 3 groups) to 2G layers, G groups, R loops per group."""
+    old = "#ifndef E_LOOPS_CFG\n#define E_LOOPS_CFG 4\n#endif\n"
+    cnt(header, old)
+    header = header.replace(old, old + "#ifndef X5V6_G\n#define X5V6_G 3\n#endif\n#ifndef X5V6_R\n#define X5V6_R 2\n#endif\n"
+                            "#define X5V6_STEPS (2 * X5V6_G * X5V6_R > 3 * E_LOOPS_CFG ? 2 * X5V6_G * X5V6_R : 3 * E_LOOPS_CFG)\n")
+    old = "E_LAYERS = 6, E_LOOPS = E_LOOPS_CFG, E_STEPS = 3 * E_LOOPS_CFG"
+    cnt(header, old)
+    header = header.replace(old, "E_LAYERS = 2 * X5V6_G, E_LOOPS = E_LOOPS_CFG, E_STEPS = X5V6_STEPS")
+    old = "unsigned n_layers, n_groups, loops_per_group[3];"
+    cnt(header, old)
+    header = header.replace(old, "unsigned n_layers, n_groups, loops_per_group[X5V6_G];")
+    for old, new in (
+        ("enum { MAX_N_ENTRIES = 6 * E_NMAT * 2 + 8 };", "enum { MAX_N_ENTRIES = 2 * X5V6_G * E_NMAT * 2 + 8 };"),
+        ("(n_ent != 3 * E_NMAT * 2 + 8 && n_ent != 6 * E_NMAT * 2 + 8)",
+         "(n_ent != 3 * E_NMAT * 2 + 8 && n_ent != 2 * X5V6_G * E_NMAT * 2 + 8)"),
+        ("unsigned layers = n_ent == 3 * E_NMAT * 2 + 8 ? 3 : 6;", "unsigned layers = n_ent == 3 * E_NMAT * 2 + 8 ? 3 : 2 * X5V6_G;"),
+        ("m->n_layers = layers; m->n_groups = layers == 6 ? 3 : 1;\n"
+         "    m->loops_per_group[0] = layers == 6 ? 2 : 4; m->loops_per_group[1] = 2; m->loops_per_group[2] = 2; m->is_streamed = false;",
+         "m->n_layers = layers; m->n_groups = layers == 3 ? 1 : X5V6_G;\n"
+         "    for (unsigned g_ = 0; g_ < X5V6_G; g_++) m->loops_per_group[g_] = layers == 3 ? (g_ == 0 ? 4 : 2) : X5V6_R;\n"
+         "    m->is_streamed = false;"),
+    ):
+        cnt(core, old)
+        core = core.replace(old, new)
+    return header, core
+
+
+def extend_sections(x5: dict[str, bytes], seed: int, groups: int, loops: int) -> dict[str, bytes]:
+    """v5's 6-layer / 12-step section set extended to 2G layers and 2GR step rows. Layers 0-5 and rows 0-11 are untouched."""
+    layers, steps = 2 * groups, 2 * groups * loops
+    out = dict(x5)
+    if layers == V5_LAYERS and steps == V5_STEPS:
+        return out
+    rng = np.random.default_rng(seed + 2)
+    for layer in range(V5_LAYERS, layers):
+        for name, (rows, cols) in base.MAT_SHAPE.items():
+            code, scale = base.rand_mat(rng, rows, cols, 0.5 / np.sqrt(cols))
+            out[f"L{layer}.{name}.codes"] = code
+            out[f"L{layer}.{name}.scales"] = scale
+    for name in ("attn_norm", "ffn_norm"):
+        extra = base.f32be(1.0 + 0.1 * rng.normal(size=(layers - V5_LAYERS, 512))) if layers > V5_LAYERS else b""
+        out[name] = x5[name] + extra
+    extra_steps = base.f32be(0.1 * rng.normal(size=(steps - V5_STEPS, 512)))
+    out["step_embed"] = x5["step_embed"] + extra_steps
+    if len(out["attn_norm"]) != layers * 2048 or len(out["step_embed"]) != steps * 2048:
+        raise ValueError("extended section sizes are wrong")
+    return out
+
+
+def make_group_blob(sections: dict[str, bytes], group: int, loops: int) -> bytes:
+    """base.make_group_blob with R loops per group (identical bytes for R = 2)."""
+    lpg = base.LAYERS_PER_GROUP
+    records = []
+    for layer in range(lpg):
+        global_layer = group * lpg + layer
+        rec = bytearray()
+        for name, (rows, cols) in base.MAT_SHAPE.items():
+            for part in ("codes", "scales"):
+                data = sections[f"L{global_layer}.{name}.{part}"]
+                rec.extend(b"\0" * (base.align(len(rec)) - len(rec))); rec.extend(data)
+        for name in ("attn_norm", "ffn_norm"):
+            floats = sections[name][global_layer * 512 * 4:(global_layer + 1) * 512 * 4]
+            rec.extend(b"\0" * (base.align(len(rec)) - len(rec))); rec.extend(floats)
+        step_start = group * loops * lpg + layer
+        for r in range(loops):
+            idx = step_start + r * lpg
+            floats = sections["step_embed"][idx * 512 * 4:(idx + 1) * 512 * 4]
+            rec.extend(b"\0" * (base.align(len(rec)) - len(rec))); rec.extend(floats)
+        rec.extend(b"\0" * (base.align(len(rec)) - len(rec)))
+        records.append(bytes(rec))
+    header_size = 64; offsets = []; pos = header_size
+    for rec in records:
+        pos = base.align(pos); offsets.append((pos, len(rec))); pos += len(rec)
+    body = bytearray(b"\0" * (offsets[0][0] - header_size))
+    for i, rec in enumerate(records):
+        if len(body) + header_size < offsets[i][0]: body.extend(b"\0" * (offsets[i][0] - header_size - len(body)))
+        body.extend(rec)
+    header = bytearray(b"T64X5G02" + struct.pack(">II", lpg, 0))
+    for entry in offsets: header.extend(struct.pack(">II", *entry))
+    header.extend(b"\0" * (header_size - len(header)))
+    return bytes(header + body)
+
+
+def generate_inputs(seed: int, prompts_path: Path, groups: int, loops: int) -> dict[str, Any]:
+    v5 = base.generate_inputs(seed, prompts_path)            # uses base.MAT_SHAPE: set_ffn_width() first
+    x5 = extend_sections(v5["sections"]["x5"], seed, groups, loops)
+    layers = 2 * groups
+    return {"x5_full": base.make_t64_blob(x5, layers), "x5_resident": base.make_resident_blob(x5),
+            "x5_cores": [make_group_blob(x5, g, loops) for g in range(groups)],
+            "prompts": v5["prompts"], "prompt_ids": v5["prompt_ids"], "sections": x5}
+
+
+def add_stage_hook(header: str, core: str) -> tuple[str, str]:
+    """Stage begin/end hook inside the SOL5 TICK macro."""
+    old_decl = "extern const char *const e_stage_names[S_NSTAGE];"
+    if header.count(old_decl) != 1:
+        raise ValueError("pinned header stage-name declaration changed")
+    header = header.replace(old_decl, old_decl + "\nextern void (*e_stage_hook)(unsigned stage, unsigned begin);")
+    old_tick = ("#define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; __VA_ARGS__; "
+                "if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)")
+    if core.count(old_tick) != 1:
+        raise ValueError("pinned TICK macro changed")
+    new_tick = ("void (*e_stage_hook)(unsigned stage, unsigned begin) = 0;\n"
+                "#define TICK(st, stage, ...) do { uint32_t t0_ = (st)->clock ? (st)->clock() : 0; "
+                "if (e_stage_hook) e_stage_hook(stage, 1); __VA_ARGS__; if (e_stage_hook) e_stage_hook(stage, 0); "
+                "if ((st)->clock) (st)->ticks[stage] += (uint32_t)((st)->clock() - t0_); } while (0)")
+    return header, core.replace(old_tick, new_tick)
+
+
+def staged_source(source: Path) -> dict[str, str]:
+    hashes = base.stage_sources(source, SOURCE_REF)
+    core_h, core_c = source / CORE / "e2e_core.h", source / CORE / "e2e_core.c"
+    header, core = w7.add_schedule_hooks(core_h.read_text(), core_c.read_text())
+    header, core = add_stage_hook(header, core)
+    header, core = patch_gr(header, core)
+    core_h.write_text(header); core_c.write_text(core)
+    hashes["x5v6_patched_e2e_core.h"] = w7.sha256(header.encode())
+    hashes["x5v6_patched_e2e_core.c"] = w7.sha256(core.encode())
+    for name in OWN_FILES:
+        data = (ROOT / OWN / name).read_bytes()
+        target = source / CORE / name
+        target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
+        hashes[OWN + name] = w7.sha256(data)
+    geo = (ROOT / N64 / "sd_probe_geometry.h").read_bytes()
+    (source / N64).mkdir(parents=True, exist_ok=True); (source / N64 / "sd_probe_geometry.h").write_bytes(geo)
+    hashes[N64 + "sd_probe_geometry.h"] = w7.sha256(geo)
+    for name in ("hardware_telemetry.c", "hardware_telemetry.h", "sc64aux.c", "sc64aux.h", "crash_recovery.c", "crash_recovery.h"):
+        live, staged = ROOT / N64 / name, source / N64 / name
+        if not staged.exists() or staged.read_bytes() != live.read_bytes():
+            raise ValueError(f"staged {name} differs from the current live source")
+        hashes[f"staged_equal_live:{name}"] = w7.sha256(live.read_bytes())
+    rev = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", N64 + "sc64aux.c"], cwd=ROOT, text=True).strip()
+    subprocess.run(["git", "merge-base", "--is-ancestor", "f9f8d2a", rev], cwd=ROOT, check=True)
+    hashes["sc64aux_source_revision"] = rev
+    return hashes
+
+
+def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int) -> Path:
+    cc = shutil.which("cc") or shutil.which("gcc")
+    if not cc:
+        raise RuntimeError("host C compiler is unavailable")
+    cdir = source / CORE
+    out = work / f"host_oracle_f{f}_g{groups}r{loops}"
+    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
+                    "-I" + str(cdir), str(cdir / "host_oracle.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
+                   check=True, cwd=ROOT)
+    return out
+
+
+def host_expected_4tok(exe: Path, weights: bytes, prompts: bytes, name: str, d: Path, f: int, build: str) -> list[dict[str, Any]]:
+    wp, pp = d / f"{name}.bin", d / "prompts.bin"
+    wp.write_bytes(weights); pp.write_bytes(prompts)
+    cp = subprocess.run([str(exe), str(wp), str(pp)], check=True, capture_output=True, text=True)
+    lines = [line.strip().split() for line in cp.stdout.strip().splitlines() if line.strip()]
+    if len(lines) != 4:
+        raise ValueError(f"host oracle returned {len(lines)} lines, expected 4: {cp.stdout!r}")
+    res = []
+    for line in lines:
+        if len(line) != 2:
+            raise ValueError(f"host oracle line malformed: {line!r}")
+        res.append({"token_id": int(line[0]), "logits_crc32": line[1].lower()})
+    if build == "g3l2":      # control: every one of the 4 timed positions equals v5 F1344's
+        got = [(r["token_id"], r["logits_crc32"]) for r in res]
+        if got != V5_F1344_TOKENS:
+            raise ValueError(f"g3l2 host oracle differs from v5 F1344: got {got}, expected {V5_F1344_TOKENS}")
+    return res
+
+
+def write_expected_header(path: Path, expected: dict[str, list[dict[str, Any]]], cases: list[str]) -> str:
+    lines = ["#ifndef X5V6_EXPECTED_H", "#define X5V6_EXPECTED_H", "#include <stdbool.h>", "#include <stdint.h>",
+             "#include <string.h>", "#define T64_X5V6_REPS 1",
+             "static bool x5v6_expected(const char *name, unsigned rep, unsigned tok_idx, unsigned *id, uint32_t *crc) {",
+             "    if (rep != 0) return false;"]
+    for case in cases:
+        toks = expected[case]
+        lines.append(f"    if (strcmp(name, {json.dumps(case)}) == 0) {{")
+        if len(toks) == 1:
+            lines.append("        if (tok_idx != 0) return false;")
+            lines.append(f"        *id = {toks[0]['token_id']}u; *crc = 0x{toks[0]['logits_crc32']}u; return true;")
+        else:
+            lines.append("        switch (tok_idx) {")
+            for j, t in enumerate(toks):
+                lines.append(f"            case {j}: *id = {t['token_id']}u; *crc = 0x{t['logits_crc32']}u; return true;")
+            lines.append("            default: return false;")
+            lines.append("        }")
+        lines.append("    }")
+    lines.extend(["    return false;", "}", "#endif"])
+    data = "\n".join(lines) + "\n"
+    path.write_text(data)
+    return w7.sha256(data.encode())
+
+
+def layer_geometry(assets: dict[str, bytes], groups: int, loops: int) -> dict[str, Any]:
+    layers = []
+    for g in range(groups):
+        layers.extend(struct.unpack_from(">II", assets[f"x5v6_core_{g}.bin"], 16 + i * 8) for i in range(2))
+    sizes = [length for _, length in layers]
+    cpu_off = 0
+    for name in base.ENTRY_MATS:
+        rows, cols = base.MAT_SHAPE[name]
+        cpu_off = base.align(cpu_off + rows * cols // 2)
+        cpu_off = base.align(cpu_off + rows * cols // 256)
+    slot_bytes = base.align(max(sizes))
+    return {"layer_bytes": sizes, "layer_bytes_sum_per_token": sum(sizes), "slot_bytes": slot_bytes, "slots": 3,
+            "ring_bytes": 3 * slot_bytes, "cpu_read_offset": cpu_off,
+            "slot_rule": f"load k = step*{2 * groups} + group*2 + layer -> slot k%3; slot reusable after load k-3's last pass "
+                         f"(loop {loops - 1}) ends"}
+
+
+def extra_state_bytes(groups: int, loops: int) -> int:
+    """Static-state growth over v5's 6 layers / 12 step rows (the 512000 B allowance is calibrated on v5)."""
+    layers, steps = 2 * groups, 2 * groups * loops
+    kv = (layers - V5_LAYERS) * (2 * 2 * 128 * 64 + 2 * 2 * 2 * 128 * 4)       # kc+vc int8, ks+vs float32 per layer
+    model = (layers - V5_LAYERS) * (7 * 24 + 2 * 512 * 4) + max(steps - V5_STEPS, 0) * 512 * 4
+    return kv + model
+
+
+def session_seconds(groups: int, loops: int, ncases: int) -> float:
+    """ANALYTIC wall-time estimate: 128 tokens per case at max(PI bound, generous compute bound) + boot/init allowance."""
+    tok_ms = max(2 * groups * PI_MS_PER_LOAD, 2 * groups * loops * CPU_MS_PER_PASS_BOUND)
+    return 60.0 + ncases * (128 * tok_ms * 1.05 / 1000.0 + 15.0)
+
+
+def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
+              inst: Path, seed: int) -> dict[str, Any]:
+    groups, loops = BUILDS[build]; f = FFN
+    cfg = {"limit": RDRAM_LIMIT}; cases = CASES
+    out.mkdir(parents=True, exist_ok=False)
+    source, work, oracle_dir = out / "source", out / "build", out / "oracle"
+    source.mkdir(); work.mkdir(); oracle_dir.mkdir()
+    fsroot = work / "obj/fsroot"; fsroot.mkdir(parents=True)
+    assets = {"x5_resident.bin": inputs["x5_resident"]}
+    assets.update({f"x5v6_core_{g}.bin": blob for g, blob in enumerate(inputs["x5_cores"])})
+    assets.update({"engram_proj.bin": engram_proj_blob(seed), "prompts.bin": inputs["prompts"]})
+    for name, data in assets.items():
+        (fsroot / name).write_bytes(data)
+    hashes = dict(source_hashes)
+    hashes.update(staged_source(source))
+    cdir = source / CORE
+    (cdir / "main.c").write_bytes((ROOT / OWN / "x5v6_main.c").read_bytes())
+    hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
+    oracle = compile_oracle(source, work, f, groups, loops)
+    tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build)
+    expected = {}
+    for case in cases:
+        if case in STEADY_CASES:
+            expected[case] = tokens_4
+        else:
+            expected[case] = [tokens_4[3]]
+    hashes["generated_expected_header"] = write_expected_header(cdir / "x5v6_expected.h", expected, cases)
+    for name, data in assets.items():
+        hashes[f"asset:{name}"] = w7.sha256(data)
+    hashes["source_prompts.json"] = w7.sha256(prompts_src.read_bytes())
+    inst_s = str(inst)
+    if not (Path(inst_s) / "bin/n64tool").is_file() or not (Path(inst_s) / "include/n64.mk").is_file():
+        raise RuntimeError(f"native libdragon toolchain missing at {inst_s!r}")
+    toolchain = {"prefix": inst_s,
+                 "n64tool_sha256": w7.zhash(Path(inst_s) / "bin/n64tool"),
+                 "mips64_elf_gcc_sha256": w7.zhash(Path(inst_s) / "bin/mips64-elf-gcc"),
+                 "libdragon_archive_sha256": w7.zhash(Path(inst_s) / "mips64-elf/lib/libdragon.a"),
+                 "n64_mk_sha256": w7.zhash(Path(inst_s) / "include/n64.mk")}
+    env = dict(os.environ, N64_INST=inst_s)
+    env["PATH"] = str(Path(inst_s) / "bin") + os.pathsep + env.get("PATH", "")
+    fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+    build_id = f"t64rom1:x5v6{build}f{f}{fingerprint[:18]}"
+    cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
+           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
+    subprocess.run(cmd, cwd=work, env=env, check=True)
+    rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
+    if not rom_path.is_file() or not elf_path.is_file():
+        raise RuntimeError("native build did not produce a ROM and ELF")
+    subprocess.run([sys.executable, str(ROOT / "benchmarks/n64/patch_telemetry_rom_header.py"), str(rom_path)], cwd=ROOT, check=True)
+    image = bytearray(rom_path.read_bytes())
+    image[:4] = bytes.fromhex("801f0705")
+    rom_path.write_bytes(image)
+    if len(image) >= base.SC64_CART_SIZE or image[0x3B:0x3E] != b"NZL" or build_id.encode() not in image:
+        raise ValueError("ROM header, size, or build id check failed")
+    final_rom, final_elf = out / f"x5v6_{build}.z64", out / f"x5v6_{build}.elf"
+    shutil.copyfile(rom_path, final_rom); shutil.copyfile(elf_path, final_elf)
+    alias = subprocess.run([sys.executable, str(ROOT / "scripts/check_icache_alias.py"), "--elf", str(final_elf),
+                            "--pair", "attention:lrintf", "--nm", str(inst / "bin/mips64-elf-nm")],
+                           cwd=ROOT, capture_output=True, text=True)
+    (out / "icache_alias_check.txt").write_text(alias.stdout + alias.stderr)
+    if alias.returncode:
+        raise RuntimeError("I-cache alias check failed:\n" + alias.stdout + alias.stderr)
+    audit = subprocess.run([sys.executable, str(ROOT / "scripts/audit_icache_hotset.py"), "--elf", str(final_elf),
+                            "--toolchain-prefix", str(inst / "bin/mips64-elf-")], cwd=ROOT, capture_output=True, text=True)
+    (out / "icache_hotset_audit.txt").write_text(audit.stdout + audit.stderr)
+    if audit.returncode:
+        raise RuntimeError("I-cache hot-set audit failed:\n" + audit.stdout + audit.stderr)
+    layout = w7.find_asset_layout(bytes(image), assets)
+    geometry = layer_geometry(assets, groups, loops)
+    trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
+    static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2
+    estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + ENGRAM_PROJ_BYTES + trace_bytes + static_state
+                + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
+    if estimate >= cfg["limit"]:
+        raise ValueError(f"F{f} conservative live-asset/state estimate {estimate} exceeds RDRAM limit {cfg['limit']}")
+    plan = {}
+    for case in cases:
+        plan[case] = {"transfers": 2 * groups * len(inputs["prompt_ids"]),
+                      "pi_bytes": geometry["layer_bytes_sum_per_token"] * len(inputs["prompt_ids"]), "max_dma_in_flight": 1}
+    manifest = {
+        "schema": "tensor64-x5v6-build-v1", "ffn": f, "build": build, "groups": groups, "layers_per_group": 2,
+        "loops_per_group": loops, "loads_per_step": 2 * groups, "passes_per_step": 2 * groups * loops,
+        "rom_name": f"x5v6_{build}", "rom_build_id": build_id,
+        "rom_bytes": len(image), "rom_sha256": None, "elf_sha256": w7.zhash(final_elf), "source_ref": SOURCE_REF,
+        "source_hashes": hashes, "seed": seed, "toolchain": toolchain, "expected": expected, "case_ids": cases,
+        "sd_cases": [c for c in cases if c in SD_CASES], "steady_cases": [c for c in cases if c in STEADY_CASES],
+        "stub_cases": [c for c in cases if c in STUB_CASES],
+        "trace_cases": list(cases), "notrace_case": None,
+        "trace": {"event_bytes": 8, "main_cap": TRACE_MAIN_CAP, "isr_cap": TRACE_ISR_CAP,
+                  "transport": "USB debugf X5TR lines (hex, 16 events/line); SRAM telemetry carries counts and CRC32 of the 8-byte BE records"},
+        "engram": {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128, "row": "32B INT4 + BE FP16 scale",
+                   "start_lba": 8192, "last_lba": 524288, "proj_asset": "engram_proj.bin", "proj_sha256": w7.sha256(assets["engram_proj.bin"])},
+        "repetitions_per_case": 1, "context_tokens": 128, "plan": plan,
+        "geometry": geometry, "rdram_limit_bytes": cfg["limit"], "rdram_strict_bytes": RDRAM_STRICT,
+        "rdram_estimate_kind": "conservative input-asset bytes + engram projection + trace buffers + 512000 B state allowance + KV/model growth over v5's 6 layers; physical high-water is emitted by the ROM",
+        "rdram_estimated_bytes": estimate, "asset_layout": layout, "estimated_session_seconds": 0,
+        "sram_payload_budget_bytes": 31_900,
+        "build_command": cmd, "build_flags": ["-O2", "-fno-fast-math", "-ffp-contract=off", "N64_ROM_ELFCOMPRESS=0",
+                                              f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
+                                              f"-DX5V6_RDRAM_LIMIT={cfg['limit']}"],
+        "physical_upload_performed": False, "physical_measurement_taken": False,
+        "alias_check": "scripts/check_icache_alias.py --pair attention:lrintf (icache_alias_check.txt)",
+        "hotset_audit": "scripts/audit_icache_hotset.py (icache_hotset_audit.txt)",
+    }
+    manifest["estimated_session_seconds"] = round(session_seconds(groups, loops, len(cases)), 1)
+    manifest["estimated_session_seconds_kind"] = "ANALYTIC: 60 s boot/init + per case 15 s + 128 tokens x max(2G x 93.47 ms PI bound, 2GR x 50 ms) x 1.05"
+    (out / "expected.json").write_text(json.dumps({"schema": "tensor64-x5v6-expected-v1", "ffn": f, "cases": expected,
+                                                    "prompt_ids": inputs["prompt_ids"]}, indent=2, sort_keys=True) + "\n")
+    manifest["expected_sha256"] = w7.sha256((out / "expected.json").read_bytes())
+    manifest["rom_sha256"] = w7.zhash(final_rom)
+    manifest["rom_file"], manifest["elf_file"] = final_rom.name, final_elf.name
+    manifest["build_inputs_sha256"] = w7.sha256(json.dumps(hashes, sort_keys=True).encode())
+    w7.json_write(out / "manifest.json", manifest)
+    shutil.copyfile(prompts_src, out / "source_prompts.json")
+    (out / "engram_proj.bin").write_bytes(assets["engram_proj.bin"])
+    return manifest
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--output-root", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--builds", nargs="+", choices=sorted(BUILDS), default=list(BUILDS))
+    ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
+    ap.add_argument("--seed", type=int, default=20261019)
+    ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
+    ap.add_argument("--allow-dirty", action="store_true", help="skip the committed-sources check (host experiments only)")
+    a = ap.parse_args()
+    if not a.allow_dirty:
+        dirty = subprocess.check_output(["git", "status", "--porcelain", "--", OWN] + SCRIPT_FILES, cwd=ROOT, text=True).strip()
+        if dirty:
+            raise RuntimeError("refusing to build from dirty or untracked X5 v6 sources; commit them first:\n" + dirty)
+    if not a.prompts.is_file():
+        raise FileNotFoundError(f"prompt input missing: {a.prompts}")
+    root = a.output_root.expanduser()
+    for b in a.builds:
+        if (root / b).exists():
+            raise ValueError(f"output exists; refusing to overwrite: {root / b}")
+    root.mkdir(parents=True, exist_ok=True)
+    builder_hashes = {"builder_script": w7.sha256(Path(__file__).read_bytes())}
+    for rel in SCRIPT_FILES[1:]:
+        builder_hashes[rel] = w7.sha256((ROOT / rel).read_bytes()) if (ROOT / rel).exists() else "absent"
+    set_ffn_width(FFN)
+    results = {}
+    for b in a.builds:
+        groups, loops = BUILDS[b]
+        inputs = generate_inputs(a.seed, a.prompts, groups, loops)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed)
+    summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
+                   "groups": v["groups"], "loops_per_group": v["loops_per_group"],
+                   "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
+                   "cases": v["case_ids"]} for k, v in results.items()}
+    w7.json_write(root / "build_summary.json", summary)
+    print(json.dumps(summary, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
