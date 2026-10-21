@@ -689,10 +689,13 @@ static void log_stages(const char *case_name, unsigned rep, unsigned tokens, con
     w7_log("T64BENCH,SOL5_ACCOUNT,case=%s,rep=%u,tokens=%u,total_ticks=%llu,stage_ticks=%llu,unattributed_ticks=%llu\n",
         case_name, rep, tokens, (unsigned long long)total, (unsigned long long)sum, (unsigned long long)(total - sum));
 }
+/* USB only (guest_usb.log): 12 lines x 6 cases (~15 KB) would overflow the 31,936 B SRAM payload once the steady records
+ * are added; nothing reads them from SRAM and the event trace carries the same per-layer timing. Called with the window
+ * closed and the chain quiesced. */
 static void log_boundaries(const char *case_name, unsigned rep, unsigned token) {
     for (unsigned i = 0; i < stream.nbnd; ++i) {
         const boundary_rec *b = &stream.bnd[i];
-        w7_log("T64BENCH,X5_LAYER_BOUNDARY,case=%s,rep=%u,token=%u,group=%u,pass=%u,layer=%u,cold_group_start=%u,loaded=%u,reused=%u,pi_transfer_ticks=%u,wait_ticks=%u,pre_cache_ticks=%u,post_cache_ticks=%u,map_ticks=%u\n",
+        debugf("T64BENCH,X5_LAYER_BOUNDARY,case=%s,rep=%u,token=%u,group=%u,pass=%u,layer=%u,cold_group_start=%u,loaded=%u,reused=%u,pi_transfer_ticks=%u,wait_ticks=%u,pre_cache_ticks=%u,post_cache_ticks=%u,map_ticks=%u\n",
             case_name, rep, token, b->group, b->pass, b->layer, b->cold, b->loaded, (unsigned)!b->loaded,
             b->transfer_ticks, b->wait_ticks, b->pre_ticks, b->post_ticks, b->map_ticks);
     }

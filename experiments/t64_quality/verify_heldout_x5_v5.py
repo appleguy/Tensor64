@@ -144,6 +144,15 @@ def pair_intervals(events: list[dict], begin: str, end: str, key=lambda e: 0) ->
     return out
 
 
+# The ROM reads the SD-wait counter (TICKS_READ) just inside the traced SD_PI_WAIT_BEG/END stamps, and an ISR may run in
+# between, so the trace interval may exceed the counter by a few ticks per wait; it may never be shorter.
+SD_WAIT_SLACK_TICKS = 2048   # per wait pair, ~44 us at 46.875 MHz
+
+
+def sd_wait_agrees(counter_ticks: int, trace_ticks: int, pairs: int) -> bool:
+    return 0 <= trace_ticks - counter_ticks <= SD_WAIT_SLACK_TICKS * pairs
+
+
 def union_len(intervals: list[tuple[int, int]]) -> int:
     total, cur_s, cur_e = 0, None, None
     for s, e in sorted(intervals):
@@ -397,6 +406,8 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
         case_tok_rows.sort(key=lambda r: int(r.get("i", "0")))
 
         if is_steady:
+            if len(exp_list) != 4:
+                errors.append(f"{case}: manifest has {len(exp_list)} expected tokens, steady needs 4")
             if len(case_tok_rows) != 4:
                 errors.append(f"{case}: expected 4 E2E_TOK records, saw {len(case_tok_rows)}")
             for j, exp in enumerate(exp_list):
@@ -425,8 +436,9 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                     "gap_max_ms": float(st_row.get("gap_max_ms", 0.0)),
                 }
         else:
-            if not case_tok_rows:
-                errors.append(f"{case}: missing E2E_TOK"); continue
+            if len(case_tok_rows) != 1:
+                errors.append(f"{case}: expected 1 E2E_TOK record, saw {len(case_tok_rows)}")
+            if not case_tok_rows: continue
             row, exp = case_tok_rows[0], exp_list[0]
             if int(row.get("id", "-1")) != int(exp["token_id"]):
                 errors.append(f"{case}: wrong token id")
@@ -551,9 +563,11 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                                     errors.append(f"{case} tok{j}: X5_SD_TOK deadline_hits={rec['deadline_hits']} differs from trace={trace_hits}")
                                 if trace_reasons and int(rec["job_reason"]) != trace_reasons[0]:
                                     errors.append(f"{case} tok{j}: X5_SD_TOK job_reason={rec['job_reason']} differs from trace={trace_reasons[0]}")
-                                if int(rec["sd_pi_wait_ticks"]) != trace_wait_ticks:
+                                if not sd_wait_agrees(int(rec["sd_pi_wait_ticks"]), trace_wait_ticks, len(trace_waits)):
                                     errors.append(f"{case} tok{j}: X5_SD_TOK sd_pi_wait_ticks={rec['sd_pi_wait_ticks']} differs from trace={trace_wait_ticks}")
 
+    unexpected = {r.get("case") for r in all_tok_rows} - set(cases)
+    if unexpected: errors.append("unexpected cases: " + ",".join(sorted(map(str, unexpected))))
     if "p5" in extras["cases"]:
         p5_ms = extras["cases"]["p5"].get("ms_per_decoded_token", 0.0)
         extras["delta_ms_vs_p5"] = {c: extras["cases"][c].get("ms_per_decoded_token", 0.0) - p5_ms for c in cases if c in extras["cases"]}

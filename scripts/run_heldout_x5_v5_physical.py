@@ -20,12 +20,13 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
 import sc64_live as live
 from sc64_lock import sc64_session
 from run_e2e_decoder_v1_physical import GuestCrash, Tee, wait_for_guest_save
-from experiments.t64_quality.verify_heldout_x5_v5 import STUB_ERROR, load_prompt_ids, validate_capture
+from experiments.t64_quality.verify_heldout_x5_v5 import load_prompt_ids, validate_capture
 from scripts.verify_grouped_stream_physical import read_crc_checked_payload
 
 
 def apply_guest_errors(ok: bool, errors: list[str], guest_errors: list[str]) -> tuple[bool, list[str]]:
-    real = [line for line in guest_errors if not line.startswith(STUB_ERROR)]
+    """X5 v5 has no stub cases: every guest ERROR/CRASH line fails the capture."""
+    real = list(guest_errors)
     merged = list(errors)
     for line in real:
         if line not in merged:
@@ -97,61 +98,74 @@ def main() -> None:
                       wait_timeout=a.wait_lock, hold_timeout=a.session_limit,
                       preflight_ping=True, teardown_reboot=True):
         try:
-            live.require_matching_session()
-            live.guard_park()
-            upload = subprocess.run([live.SC64_BIN, "upload", "--no-shadow", str(rom_path)],
-                                    capture_output=True, text=True, check=True)
-            receipt["physical_upload_performed"] = True
-            receipt["upload_stdout"] = upload.stdout
+            port = live.choose_port(); receipt["port"] = port; save_receipt()
+            cp = subprocess.run([str(live.DEPLOYER), "-p", port, "upload", "--reboot", "--save-type", "sram",
+                                 "--no-shadow", str(rom_path)], stdin=subprocess.PIPE, text=True,
+                                capture_output=True, check=False, timeout=120)
+            (out / "upload.log").write_text(cp.stdout + cp.stderr); live.print_cp(cp)
+            if cp.returncode:
+                raise RuntimeError(f"sc64deployer upload failed ({cp.returncode})")
+            receipt["physical_upload_performed"] = True; receipt["status"] = "uploaded"; save_receipt()
+            proc = live.debug_process(port)
+            budget = min(780.0, a.session_limit - (time.monotonic() - start) - 30.0)
+            if budget <= 0:
+                raise TimeoutError("no capture budget remains inside session limit")
+            fatal: list[str] = []; partial = [""]
+
+            def emit(chunk, **kwargs):
+                print(chunk, **kwargs)
+                partial[0] += chunk
+                *lines, partial[0] = partial[0].split("\n")
+                for line in lines:
+                    line = line.strip()
+                    if line.startswith("ERROR,") or "STATUS,heldout_x5_v5,failed" in line:
+                        if line not in fatal: fatal.append(line)
+                    if "CRASH" in line:
+                        fatal.append(line)
+                        raise GuestCrash(line)
+
+            try:
+                with (out / "guest_usb.log").open("w") as log:
+                    terminal, cancelled = wait_for_guest_save(proc, budget, None, log, emit=emit)
+            except GuestCrash as exc:
+                receipt.update(status="guest_crash", guest_crash=str(exc)); save_receipt(); raise
+            live.terminate_child(proc); proc = None
+            if (cancelled or terminal is None) and not fatal:
+                raise TimeoutError("guest did not emit a complete telemetry save marker")
+            receipt["terminal_usb_line"] = terminal
+            receipt["passive_completion_observed"] = terminal is not None
+            if fatal: receipt["guest_errors"] = list(fatal)
             save_receipt()
-            live.guard_park()
-            guest_log = out / "guest_usb.log"
-            guest_errors: list[str] = []
-            boot_t0 = time.monotonic()
-            with guest_log.open("w", encoding="utf-8", errors="replace") as raw_log:
-                sink = Tee(raw_log)
-                proc = live.open_usb_sink(sink)
-                wait_for_guest_save(proc, sink, timeout=a.session_limit, crash_errors=guest_errors,
-                                    boot_t0=boot_t0, soft_hang_timeout=120.0,
-                                    prompt_ids=load_prompt_ids(build / "source_prompts.json"),
-                                    expected_token_pass=128)
-            live.guard_park()
-            payload, payload_meta = read_crc_checked_payload(meta["rom_build_id"])
-            (out / "telemetry.txt").write_bytes(payload)
-            (out / "sram_payload_meta.json").write_text(json.dumps(payload_meta, indent=2) + "\n")
-            receipt["physical_measurement_taken"] = True
-            receipt["elapsed_seconds"] = time.monotonic() - start
-            ok, errors, extras = validate_capture(meta, payload.decode("utf-8", errors="replace"), out,
-                                                  guest_log.read_text(encoding="utf-8", errors="replace"))
-            ok, errors = apply_guest_errors(ok, errors, guest_errors)
-            strict = {"schema": "tensor64-x5v5-capture-v1", "ffn": meta["ffn"],
-                      "rom_build_id": meta["rom_build_id"], "passed": ok,
-                      "errors": errors, "guest_errors": guest_errors, "cases": extras.get("cases", {}),
-                      "delta_ms_vs_p5": extras.get("delta_ms_vs_p5", {})}
+            try:
+                with (out / "capture.log").open("w") as log:
+                    with contextlib.redirect_stdout(Tee(sys.stdout, log)), contextlib.redirect_stderr(Tee(sys.stderr, log)):
+                        rc = live.capture(port, out / "capture", elf_path)
+                if rc:
+                    raise RuntimeError(f"SC64 telemetry capture failed (exit {rc})")
+                telemetry_text, sram_meta = read_crc_checked_payload((out / "capture/telemetry.sav").read_bytes())
+            except Exception as exc:
+                errors = [*fatal, f"{type(exc).__name__}: {exc}"]
+                write_capture_failure_artifacts(out, errors)
+                raise RuntimeError("guest error telemetry retained; SRAM capture failed: " + "; ".join(errors)) from exc
+            (out / "telemetry.txt").write_text(telemetry_text)
+            usb_text = (out / "guest_usb.log").read_text(errors="replace")
+            proj = (build / "engram_proj.bin").read_bytes()
+            ok, errors, extras = validate_capture(meta, telemetry_text, usb_text, proj, load_prompt_ids(build), out)
+            ok, errors = apply_guest_errors(ok, errors, fatal)
+            strict = {"schema": "tensor64-x5v5-capture-v1", "passed": ok, "errors": errors, "sram_meta": sram_meta, **extras}
             (out / "strict.json").write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n")
-            receipt["status"] = "passed" if ok else "failed"
-            receipt["capture"] = "complete"
-            save_receipt()
             if not ok:
-                raise RuntimeError(f"X5 v5 strict validation failed: {errors}")
-        except GuestCrash as e:
-            receipt["status"] = "crashed"
-            receipt["error"] = str(e)
-            write_capture_failure_artifacts(out, [f"guest crash: {e}"])
+                raise RuntimeError("X5 v5 capture failed: " + "; ".join(errors))
+            receipt.update(status="completed", physical_measurement_taken=True,
+                           telemetry_sha256=sha(out / "capture/telemetry.sav"), strict_report="strict.json")
             save_receipt()
-            raise
-        except Exception as e:
-            receipt["status"] = "error"
-            receipt["error"] = str(e)
-            write_capture_failure_artifacts(out, [f"capture error: {e}"])
-            save_receipt()
-            raise
+            print(json.dumps({"status": receipt["status"], "ffn": meta["ffn"], "rom_sha256": meta["rom_sha256"],
+                              "evidence": str(out)}, indent=2), flush=True)
+        except BaseException as exc:
+            receipt.update(status="failed", error=f"{type(exc).__name__}: {exc}"); save_receipt(); raise
         finally:
-            if proc is not None and proc.poll() is None:
-                proc.terminate()
-                with contextlib.suppress(Exception):
-                    proc.wait(timeout=2.0)
-            live.park()
+            if proc:
+                live.terminate_child(proc)
 
 
 if __name__ == "__main__":

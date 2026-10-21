@@ -254,6 +254,24 @@ def test_capture_contract_without_usb_trace_detail() -> None:
     # failing fixture: RDRAM high-water limit exceeded
     over = good_log(manifest).replace("rdram_highwater_bytes=7000000", "rdram_highwater_bytes=7700000", 1)
     assert any("RDRAM high-water" in e for e in v.validate_capture(manifest, over, usb=None)[1])
+    # failing fixture: E2E_TOK from a case the manifest does not list
+    extra = good_log(manifest) + "T64BENCH,E2E_TOK,case=ring_cr,rep=0,i=0,id=8,crc=cafebabe,start=0,end=1,ticks=1,compute_ticks=1,ctx=128\n"
+    assert any("unexpected cases: ring_cr" in e for e in v.validate_capture(manifest, extra, usb=None)[1])
+    # failing fixture: a single-token case with two token records
+    dup = good_log(manifest) + "T64BENCH,E2E_TOK,case=p5,rep=0,i=1,id=8,crc=cafebabe,start=0,end=1,ticks=1,compute_ticks=1,ctx=128\n"
+    assert any("p5: expected 1 E2E_TOK record, saw 2" in e for e in v.validate_capture(manifest, dup, usb=None)[1])
+    # failing fixture: steady case whose manifest lists only one expected token
+    short = json.loads(json.dumps(manifest)); short["expected"]["p5_steady"] = short["expected"]["p5_steady"][:1]
+    assert any("steady needs 4" in e for e in v.validate_capture(short, good_log(short), usb=None)[1])
+
+
+def test_sd_wait_counter_vs_trace_tolerance() -> None:
+    assert v.sd_wait_agrees(0, 0, 0)
+    assert v.sd_wait_agrees(100_000, 100_012, 1)                  # stamps just outside the counter reads
+    assert v.sd_wait_agrees(100_000, 100_000 + 2 * v.SD_WAIT_SLACK_TICKS, 2)
+    assert not v.sd_wait_agrees(100_000, 99_999, 1)               # trace shorter than the counter: never
+    assert not v.sd_wait_agrees(100_000, 100_000 + v.SD_WAIT_SLACK_TICKS + 1, 1)
+    assert not v.sd_wait_agrees(5, 0, 0)                          # counter without any traced wait
 
 
 def test_builder_patches_and_geometry() -> None:
