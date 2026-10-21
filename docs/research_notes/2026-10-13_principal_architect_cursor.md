@@ -161,6 +161,9 @@ high); send GLM prompt requests/grades there, prompts only at launch time. Old "
   -> 45 skills in /Volumes/NVM/n64-research/skills, last updated 10-10 (d0c6e86), not refreshed with SOL5 / SD-measured /
   RDRAM-probe findings -> OPEN: maintenance assigned to t64-codesign (N64 co-design owner) with the X2 smoke message.
 
+## LIVE 2026-10-20 22:4x PDT (restart #41 after the self-clear; machine clock 22:38 at restart)
+- GOAL REVIEW: UPDATED (reason: Next list was stale: L1 closed, L22 rejected, wave40 trained and scored, so it now leads with the wave40 verdict of record, L18 deploy + paired arm, host levers, Community probes, R-INF, glm-lead lane; prev copy tmp/t64-lead/r41/t64-lead.goal.prev.txt). `herdr-goal self` launched in a background shell 22:4x (status was `none`; log tmp/t64-lead/r41/herdr-goal-self.log): verify `herdr-goal status wB:p1` next turn. In flight unchanged: f684 (rescore, wB:pX) and 33a4 (NorMuon diff review, wB:pY) both `working`; receipts arrive as herdr prompts. The HANDOFF ~22:4x NEXT list applies.
+
 ## LIVE 2026-10-20 20:2x PDT (restart #40 after the self-clear; machine clock 20:17 at restart)
 - GOAL REVIEW: KEEP (reason: no owner priority change; the next list still matches the open levers). `herdr-goal self` scheduled 20:2x (status was `none`; verify next turn). Watcher wave1_watch.sh re-armed (bhamju80v). wave40: X0_s1996 and C3p_3x2x2 running, the other 3 arms queued (GPU0/1 96 %); list-pods not re-read yet. The NEXT list of the 20:20 HANDOFF below applies unchanged.
 
