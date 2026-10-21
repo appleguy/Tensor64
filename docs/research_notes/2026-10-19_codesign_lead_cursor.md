@@ -158,7 +158,14 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
   owner told onboard vs Pak again in chat. Re-set file moved to goals/t64-codesign.met-rp3-20261021.relaunch84.txt; z-agent-lead told.
 MoE run: the clear KILLED the bg waiter (Signal 15 at pass 112 of moe8 p5_sd8_hold_steady, capture moe8_20261021-162635 is partial:
   p5_steady complete, teardown parked). Re-armed 16:3x as a Moshi-visible Herdr run (session claude, tab wA:t2K, "T64 MoE console run",
-  IDLE_S=30, own reservation held to 16:51) so it survives clears. NEXT 1 of #83 unchanged (moe_stream.done -> score M1-M6).
+  IDLE_S=30, own reservation held to 16:51) so it survives clears.
+DONE 16:4x: MoE scored + landed f0590cb (note 2026-10-21_moe_stream_physical_results_v1.md + ledger): both strict PASS, 748 / 758 ms,
+  M1-M3/M5/M6 HIT, M4 MISS (+22%): per-element e_code CPU tail = 1.72 MMAC/s (SIM used 4.3); with 1.72 the frozen tool is -0.3%.
+  Tail-on-RSP ROM only if MOE8 GPU NLL <= 3.1069 (t64-lead verdict pending). z-agent-lead fixed the goal race (e2900d0).
+RUNNING: BRAM ROM rebuilt from main (main_f0590cb/g5l2, ROM 5333766a, expected.json == ChatGPT final 3df57ac8); predictions B1-B4
+  FROZEN 06adb1b 16:42; visible Herdr run "T64 BRAM console run" (tab wA:t2M) -> done file tmp/t64-codesign/sd_bram.done, log
+  sd_bram_wait_run.log, captures heldout_x5_v6_bram/captures/bram_<stamp>/. NEXT: score B1-B4 (B3 = bram - control wall, same
+  session; B4 = median pi_transfer_ticks per case), results note + ledger row, tell owner; grades t64_19 H5.
 
 ## HANDOFF #83 (16:2x PDT 2026-10-21, self-clear at ~280k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: R-P3 goal MET (re-verified #82); goal file moved to goals/t64-codesign.met-rp3-20261021.txt so relaunch should not re-set it; I ran
