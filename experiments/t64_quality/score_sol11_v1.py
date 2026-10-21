@@ -71,11 +71,31 @@ def item(name: str, value: float | None, pred: dict, n: int) -> dict:
             "abs_err": round(abs(value - pt), 4), "n": n}
 
 
+# Rule: fresh3 t64_17 (a) = (a'), (b) = (b), (c) = (c) wall delta, (d) = (d); hit/miss + absolute error vs the point.
+FRESH3_MAP = {"a": "a_engram_total_compute_ms", "b": "b_fused_GEMV_wholecall_MMAC_per_s",
+              "c": "c_g3l2_p5_sd8_hold_steady_wall_delta_ms", "d": "d_DMEM_overlay_owned_bytes"}
+
+
+def score_fresh3(root: Path, measured: dict) -> dict:
+    out = {}
+    for meta in sorted(root.glob("*/run_meta.json")):
+        line = json.loads(meta.read_text())["prompts"]["t64_17_engram_v2_rsp_cost"].get("final_json_line")
+        if not line: out[meta.parent.name] = {"status": "no JSON line (miss)"}; continue
+        ans, rows = json.loads(line), {}
+        for k, item_name in FRESH3_MAP.items():
+            m = measured[item_name].get("measured_median"); pt, lo, hi = ans[k]
+            rows[k] = {"answer": [pt, lo, hi], "measured": m, "verdict": None if m is None else ("HIT" if lo <= m <= hi else "MISS"),
+                       "abs_err_point": None if m is None else round(abs(pt - m), 4)}
+        out[meta.parent.name] = rows
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("captures", nargs="+", type=Path)
     ap.add_argument("--dmem-elf", type=Path)
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--fresh3", type=Path, help="answers_fresh3_20261021 dir (<model>/run_meta.json final_json_line for t64_17)")
     a = ap.parse_args()
     raw = PRED.read_bytes()
     if not hashlib.sha256(raw).hexdigest().startswith(PRED_SHA256): raise SystemExit("frozen predictions changed")
@@ -108,7 +128,8 @@ def main() -> None:
               for v, xs in (("real", real), ("standin", std))}
     spread = {v: {"engram_ms": [round(ms(x["engram_ticks"]), 4) for x in xs], "wall_ms": [round(x["wall_ms"], 3) for x in xs]}
               for v, xs in (("real", real), ("standin", std))}
-    result = {"schema": "tensor64-sol11-score-v1", "label": "MEASURED-PHYS (g3l2, strict-PASS sessions only)",
+    fresh3 = score_fresh3(a.fresh3, {i["item"]: i for i in items}) if a.fresh3 else None
+    result = {"schema": "tensor64-sol11-score-v1", "fresh3_t64_17": fresh3, "label": "MEASURED-PHYS (g3l2, strict-PASS sessions only)",
               "predictions": str(PRED.relative_to(ROOT)), "sessions": sess, "items": items, "stage_medians_ms": stages,
               "spread": spread, "dmem": dm,
               "wall_vs_frozen_baseline_579_1_ms": round(r_wall - 579.1, 3) if r_wall is not None else None}
@@ -119,6 +140,8 @@ def main() -> None:
               it.get("measured_median", ""), it.get("interval_80", ""), f"resid={it.get('residual_pct')}%" if "residual_pct" in it else "",
               f"n={it['n']}")
     print("stage medians ms:", json.dumps(stages)); print("spread:", json.dumps(spread))
+    for model, rows in (fresh3 or {}).items():
+        for k, v in rows.items(): print("fresh3", model, k, v)
 
 
 if __name__ == "__main__":
