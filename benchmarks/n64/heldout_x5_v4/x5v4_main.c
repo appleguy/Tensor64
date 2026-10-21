@@ -726,7 +726,7 @@ static void trace_dump(const char *name, const x5_tbuf *b, char tag) {
     }
 }
 static void sector_dump(const char *name) {
-    char line[257];
+    char line[513];   /* 256 B -> 512 hex chars + NUL */
     for (unsigned j = 0; j < X5E_LOOKUPS; ++j)
         for (unsigned h = 0; h < 2; ++h) {
             hex_line(line, sd_buf[j] + h * 256, 256);
