@@ -121,6 +121,27 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 09:2x 10-21 (restart #59, mid-turn) | "Make sure that you keep your standing row backlog up-to-date, don't allow it to go stale, or build up work that isn't the most valuable use of the GPUs. It might be okay for the GPU lead to always check with you for the best job to run, Unless you are pretty sure that the queuing makes sense because we don't have all that much throughput?" -> selector "Short ranked backlog (Recommended)" (desc: "Backlog holds at most one row per GPU plus one spare (3-4 rows), ranked, each with a 'stale if' condition (e.g. 'drop if L24 changes the base recipe'). I re-rank it whenever the ledger changes (I check at restart and after each of my commits). The T64 Lead runs the top valid row without asking and messages me only when the backlog is empty or the top row's stale condition has fired. No round trip on the normal path; throughput is ~10-20 GPU-free events a day, so a deeper queue would only go stale.") | this row; backlog file header rules; herdr to t64-lead (owner words verbatim) | STANDING: backlog <= 4 rows, ranked, each with stale_if + reviewed_at; re-rank on every ledger change I read (restart + after own commits); t64-lead pulls top valid row, messages me only if empty/stale |
 | 09:4x 10-21 (selector) | "COMBO_C4 is my proposed architecture base ... When should the long-training gate lift?" -> "After S1 picks size (Recommended)" (desc: "The long run starts on the winner of the scale-up rows (4 groups vs 3 loops vs C4, ~780 ms vs ~606 ms) once their verdicts land (~3 GPU-hours on 2 idle GPUs) and I've measured the 4-group / 3-loop cost on the console. Avoids a multi-day run on a size S1 may beat.") | this row; ledger e2b3ce1 (base proposal); backlog file | OPEN: gate lifts when CDB1/CDB2 verdicts (t64-lead) + x5 v6 MEASURED-PHYS ms (mine) are in; then I write the pick row + tell owner |
 
+## HANDOFF #62 (10:0x PDT 2026-10-21, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, kept at restart #61): x5 v6 console cost of the S1 shapes. Items (1) DONE (ROM 0f59fe0 +
+  receipt 8712338 reviewed PASS, 25 host tests run by me), (2) DONE (predictions FROZEN 2ef3997 09:56:08, pushed before the batch),
+  (3) RUNNING, (4)(5) open. Owner asks: none new since #59 (09:21 / 09:24 / 09:40 rows present, answered).
+LIVE: console batch started 09:56:49, Moshi tab wA:t2A, script tmp/t64-codesign/x5v6_batch.sh, log path in
+  /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures/LAST_BATCH (s1..s3 x g3l2,g4l2,g3l3,g5l2; stop on first failure;
+  ~70 min -> ~11:05). s1 g3l2 PASSED (smoke: wall 560.2 / 579.1 vs v5 560.9 / 580.3; fence 46.7 / 55.6 HIT).
+  RE-ARM ONE bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_x5v6_batch.sh" (blocks to "batch done"/"STOP").
+Scorer ce7319b (Sonnet medium, task 601757c) reviewed PASS: 11 tests, constants = 2ef3997 md, fence metric reproduces v5 45.0/44.7,
+  wall = (period1+period2)/2 from strict.json. model_fit z-agent 9f8f537 + e3f8aef (3 Sonnet rows, all good).
+NEXT: (a) on STOP: read the log + capture strict.json errors; console hang -> owner selector for physical reset, report partial;
+  (b) batch done -> `python3 codesign/tools/score_x5v6_predictions_v1.py --root /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/captures
+  --since 20261021-095600 --json-out <private>/score_v1.json --md-out tmp/t64-codesign/x5v6_score.md`;
+  (c) results note docs/research_notes/2026-10-21_x5v6_physical_results_v1.md in the v5 results format (2026-10-20_x5v5_physical_results_v1.md):
+  sessions table, answer (measured ms/token + tok/s per S1 shape, MEASURED-PHYS with capture paths), score table, fence-wait finding
+  (g3l3 3-slot ring stall), what it changes; (d) backlog experiments/t64_quality/codesign_row_backlog_v1.json: CDB1/2/3 physical
+  fields (MEASURED-PHYS wall hold_steady) + reviewed_at; re-rank if needed; (e) ledger row citing 2ef3997, 0f59fe0, 8712338, ce7319b,
+  results commit; (f) owner told in chat (one short summary).
+STANDING (backlog): at restart + after own commits `git log --oneline -5 origin/main -- docs/research_notes/ULTRA_DECISION_LEDGER.md
+  experiments/t64_quality/codesign_row_backlog_v1.json`; when CDB1/CDB2 verdicts land -> pick row + owner told (gate lifts per 09:4x).
+
 ## HANDOFF #60 (09:5x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (owner typed it 09:4x, text = goals/t64-codesign.txt): x5 v6 console cost of S1 shapes, items (1)-(5) all OPEN.
 Owner asks: none new since #59 (rows for 09:2x backlog selector + 09:4x gate selector present, answered).
@@ -1570,3 +1591,4 @@ Facts for picks (kept):
 - 2026-10-21 09:5x handoff #60: goal active (x5 v6); 510c + 6b70 running; backlog RDRAM anchor fixed b8501ab; CDB1 running GPU 1; self-clear at ~200k.
 - 2026-10-21 09:45 PDT restart #61 (machine clock; #60's '09:5x' label ran ahead): goal KEPT (x5 v6 items 1-5 open; it is the MEASURED-PHYS input the owner's 09:4x "After S1 picks size" gate needs; proof transcript-visible, no clock target); herdr-goal self scheduled. Owner asks last 60 min (09:21 backlog ask, 09:24 + 09:40 selectors): rows present, answered. 510c + 6b70 working (files landing); bg wait re-armed.
 - 09:46-09:58 goal items (1)+(2) DONE: phase model v3 a2e02e7 reviewed PASS (54 tests; (3,2)=v2 to 1e-9; g3l3 = 737.4 CPU+head + 2 ring stalls/token ~28.6 ms fence wait + 2.5 gap; fence-wait metric checked on v5 traces 45.0/44.7 vs model 45.2); ROM v6 0f59fe0 + receipt 8712338 reviewed PASS (25 host tests run by me, ROM zhash = receipt, EV_SLOT k&0x3ff consistent with verifier). Predictions FROZEN 2ef3997 (09:56:08, pushed). Console batch STARTED 09:56:49 (Moshi wA:t2A, `tmp/t64-codesign/x5v6_batch.sh`, log in heldout_x5_v6/captures/LAST_BATCH, s1..s3 x g3l2/g4l2/g3l3/g5l2, stop on first failure, ~70 min). Scorer task 601757c -> zd 20261021-095743-821f (Sonnet medium). model_fit z-agent 9f8f537. NEXT: review scorer diff; batch done -> score -> results note + backlog physical fields + ledger row + owner told.
+- 2026-10-21 10:0x PDT handoff #62: goal items 1-2 done (2ef3997 frozen before batch), console batch running wA:t2A, scorer ce7319b reviewed; self-clear at ~205k.
