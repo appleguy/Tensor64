@@ -46,6 +46,31 @@ def shingles(text):
     return {" ".join(w[i:i + 5]) for i in range(len(w) - 4)} if len(w) >= 5 else {" ".join(w)}
 
 
+VERIFY_BATCH_PAIRS, VERIFY_BATCH_CHARS = 256, 8 << 20
+
+
+def jaccard_batch(texts):
+    """Exact shingle Jaccard for [(text_a, text_b)]; the Rust adapter replaces this with a parallel batch call (same order, same values)."""
+    out = []
+    for ta, tb in texts:
+        sa, sb = shingles(ta), shingles(tb)
+        out.append(len(sa & sb) / max(1, len(sa | sb)))
+    return out
+
+
+def verify_chunks(positions, canon_near, row):
+    """Yield ([pos], [(text, canon_text)]) in candidate order, bounded by pair count and characters."""
+    ps, ts, chars = [], [], 0
+    for p in positions:
+        ta, tb = row(int(p))["text"], row(int(canon_near[p]))["text"]
+        ps.append(p); ts.append((ta, tb)); chars += len(ta) + len(tb)
+        if len(ps) >= VERIFY_BATCH_PAIRS or chars >= VERIFY_BATCH_CHARS:
+            yield ps, ts
+            ps, ts, chars = [], [], 0
+    if ps:
+        yield ps, ts
+
+
 def pass_a(args):
     src, scratch, name, limit = args
     out = Path(scratch) / (name + ".npz")
@@ -108,7 +133,7 @@ def peak_rss_gb():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src"); ap.add_argument("dst"); ap.add_argument("scratch")
-    ap.add_argument("--workers", type=int, default=6); ap.add_argument("--limit-rows", type=int, default=0); ap.add_argument("--pairs", type=int, default=50); ap.add_argument("--verify-jaccard", type=float, default=0.7)
+    ap.add_argument("--workers", type=int, default=6); ap.add_argument("--limit-rows", type=int, default=0); ap.add_argument("--pairs", type=int, default=50); ap.add_argument("--verify-jaccard", type=float, default=0.7); ap.add_argument("--write-from", type=int, default=0, help="only write final jsonl for files with index >= N (earlier files act as already-published priority corpus)")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
     src, dst, scratch = Path(a.src), Path(a.dst), Path(a.scratch)
@@ -154,12 +179,11 @@ def main():
     # exact-Jaccard verification of LSH candidates (T64 rule: FP>5% in pilot): un-drop pairs below the threshold
     verified_out = 0; vj = []
     if a.verify_jaccard > 0:
-        for p in np.nonzero(near_dup)[0]:
-            c = int(canon_near[p])
-            sa, sb = shingles(row(int(p))["text"]), shingles(row(c)["text"])
-            j = len(sa & sb) / max(1, len(sa | sb)); vj.append(j)
-            if j < a.verify_jaccard:
-                near_dup[p] = False; canon_near[p] = -1; verified_out += 1
+        for chunk in verify_chunks(np.nonzero(near_dup)[0], canon_near, row):
+            for p, j in zip(chunk[0], jaccard_batch(chunk[1])):
+                vj.append(j)
+                if j < a.verify_jaccard:
+                    near_dup[p] = False; canon_near[p] = -1; verified_out += 1
         print("near duplicates after exact-Jaccard>=%.2f verify" % a.verify_jaccard, int(near_dup.sum()), "unflagged", verified_out, flush=True)
     T["verify_s"] = round(time.time() - t2)
     edges = [0, .1, .3, .5, .6, .7, 1.01]
@@ -201,7 +225,7 @@ def main():
     keeps = [~drop[int(base[i]):int(base[i + 1])] for i in range(len(a.files))]
     with ProcessPoolExecutor(a.workers) as ex:
         res = list(ex.map(pass_c, [(str(src), str(dst), x, a.limit_rows, keeps[i], int(base[i]), canon_by_file[i])
-                                   for i, x in enumerate(a.files)]))
+                                   for i, x in enumerate(a.files) if i >= a.write_from]))
     T["write_s"] = round(time.time() - t4); T["total_s"] = round(time.time() - t0)
     counts = {x: {"kept": k, "dropped": d, "chars": c} for x, k, d, c in res}
     scratch_bytes = sum(p.stat().st_size for p in scratch.glob("*.npz"))
