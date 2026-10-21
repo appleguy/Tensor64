@@ -445,7 +445,7 @@ def validate_append_entry(ent: dict, taken: set) -> None:
         if not isinstance(tr, dict):
             raise ValueError("train must be a dict")
         num = {k: v for k, v in tr.items() if k in TRAIN_KEYS}
-        if (set(tr) - set(TRAIN_KEYS) - TRAIN_STR_KEYS - TRAIN_LIST_KEYS - TRAIN_INT_LIST_KEYS - {"vc_env"}
+        if (set(tr) - set(TRAIN_KEYS) - TRAIN_STR_KEYS - TRAIN_LIST_KEYS - TRAIN_INT_LIST_KEYS - {"vc_env", "device_telemetry"}
                 or any(isinstance(v, bool) or not isinstance(v, (int, float) if t is float else int) for k, v in num.items() for t in [TRAIN_KEYS[k]])
                 or any(v <= 0 for v in num.values())
                 or any(not isinstance(tr[k], str) or not tr[k] for k in TRAIN_STR_KEYS & set(tr))
@@ -458,6 +458,8 @@ def validate_append_entry(ent: dict, taken: set) -> None:
             raise ValueError("train.compile requires train.python because the default interpreter cannot compile")
         if "vc_env" in tr and not isinstance(tr["vc_env"], bool):
             raise ValueError("train.vc_env must be a bool")
+        if "device_telemetry" in tr and not isinstance(tr["device_telemetry"], bool):
+            raise ValueError("train.device_telemetry must be a bool")
         view_keys={"general_root","general_view_train","general_view_val"}
         if bool(view_keys & set(tr)) and not view_keys <= set(tr):
             raise ValueError("general_root, general_view_train, and general_view_val must be provided together")
@@ -822,6 +824,8 @@ def command(row: dict) -> list:
             cmd += ["--compile", tr["compile"]]
         if "compile_mode" in tr:
             cmd += ["--compile-mode", tr["compile_mode"]]
+        if tr.get("device_telemetry") is True:
+            cmd.append("--device-telemetry")
         return cmd
     de = DEPTH_EVAL.get(jid)
     cp = eval_ckpt(jid)

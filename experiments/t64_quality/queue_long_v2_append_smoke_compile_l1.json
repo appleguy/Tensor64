@@ -43,8 +43,54 @@
       "seed": 1996,
       "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
       "compile": "model",
-      "vc_env": true
+      "vc_env": true,
+      "device_telemetry": true
     },
     "description": "100-step L255 recipe compiled queue smoke; ready to append after deployment checks."
+  },
+  {
+    "id": "SMOKE_eager_queue_l1",
+    "arch": {
+      "core_resident": true,
+      "d_model": 512,
+      "head_dim": 64,
+      "kv_share_loops": true,
+      "loops": 4,
+      "n_groups": 1,
+      "n_heads": 8,
+      "n_kv_heads": 2,
+      "n_physical_layers": 3,
+      "shared_ffn_hidden": 1024,
+      "use_engram": false,
+      "use_moe": false,
+      "engram_after_step": 0,
+      "engram_v2": {
+        "orders": [2, 3],
+        "heads": 4,
+        "d_head": 64,
+        "rows": [147456, 245760],
+        "table_bits": 4,
+        "seed": 0
+      }
+    },
+    "keep_ckpts": 1,
+    "train": {
+      "steps": 20,
+      "warmup": 20,
+      "qat_start_frac": 0.85,
+      "ckpt_every": 100,
+      "val_every": 50,
+      "max_exposure": 4.0,
+      "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+      "extra_corpus_roots": [
+        "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+      ],
+      "family_max_exposure": "simplewiki=6,facts=6.5",
+      "policy_exclusion_sha256": "0e5034d4eb22bebba6402d86c191d6e85164ba74286132ab3826ff72c586fdac",
+      "lr_schedule": "wsd",
+      "wsd_cooldown_frac": 0.1,
+      "seed": 1996
+    },
+    "description": "20-step L255 recipe eager queue smoke on default interpreter (torch 2.3.1); ready to append after deployment checks."
   }
 ]

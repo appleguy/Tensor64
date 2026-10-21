@@ -85,15 +85,76 @@ class QueueCompileIntegrationTest(unittest.TestCase):
         self.assertEqual(argv[argv.index("--compile") + 1], "model")
         self.assertEqual(argv[argv.index("--compile-mode") + 1], "default")
         smoke = json.loads((Path(__file__).parent / "queue_long_v2_append_smoke_compile_l1.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(smoke), 1)
+        self.assertEqual(len(smoke), 2)
         self.assertEqual(smoke[0]["id"], "SMOKE_compile_queue_l1")
         self.assertEqual(smoke[0]["train"]["steps"], 100)
         self.assertEqual(smoke[0]["train"]["compile"], "model")
         self.assertTrue(smoke[0]["train"]["vc_env"])
+        self.assertTrue(smoke[0]["train"]["device_telemetry"])
         q.validate_append_entry(smoke[0], set())
+        self.assertEqual(smoke[1]["id"], "SMOKE_eager_queue_l1")
+        self.assertEqual(smoke[1]["train"]["steps"], 20)
+        self.assertNotIn("python", smoke[1]["train"])
+        self.assertNotIn("compile", smoke[1]["train"])
+        self.assertNotIn("device_telemetry", smoke[1]["train"])
+        q.validate_append_entry(smoke[1], set())
         with self.assertRaisesRegex(ValueError, "requires train.python"):
             q.validate_append_entry({"id": "compile_without_python", "arch": {},
                                      "train": {"compile": "model"}}, set())
+
+    def test_device_telemetry_key_validation_and_argv(self):
+        jid_base = "telemetry_test"
+        q.EXTRA_ARCH[jid_base] = {"d_model": 512}
+
+        # Valid boolean values: true and false
+        q.validate_append_entry({"id": "dt_true_eager", "arch": {"d_model": 512},
+                                 "train": {"device_telemetry": True}}, set())
+        q.validate_append_entry({"id": "dt_false_eager", "arch": {"d_model": 512},
+                                 "train": {"device_telemetry": False}}, set())
+        q.validate_append_entry({"id": "dt_true_compiled", "arch": {"d_model": 512},
+                                 "train": {"python": r"T:\venv\python.exe", "compile": "model",
+                                           "device_telemetry": True}}, set())
+
+        # Rejected non-bool values
+        for bad_val in ("true", "false", 1, 0, None, [True]):
+            with self.assertRaisesRegex(ValueError, "train.device_telemetry must be a bool"):
+                q.validate_append_entry({"id": "dt_bad", "arch": {"d_model": 512},
+                                         "train": {"device_telemetry": bad_val}}, set())
+
+        # Argv tests: exactly once when true, never otherwise
+        jid_t = "dt_true"
+        q.EXTRA_ARCH[jid_t] = {"d_model": 512}
+        q.EXTRA_TRAIN[jid_t] = {"device_telemetry": True}
+        argv_t = q.command({"id": jid_t, "run": jid_t, "kind": "train"})
+        self.assertEqual(argv_t.count("--device-telemetry"), 1)
+        self.assertEqual(argv_t[-1], "--device-telemetry")
+        self.assertEqual(argv_t[:2], [str(q.PYTHON), "-u"])
+
+        jid_f = "dt_false"
+        q.EXTRA_ARCH[jid_f] = {"d_model": 512}
+        q.EXTRA_TRAIN[jid_f] = {"device_telemetry": False}
+        argv_f = q.command({"id": jid_f, "run": jid_f, "kind": "train"})
+        self.assertEqual(argv_f.count("--device-telemetry"), 0)
+
+        jid_none = "dt_absent"
+        q.EXTRA_ARCH[jid_none] = {"d_model": 512}
+        q.EXTRA_TRAIN[jid_none] = {}
+        argv_none = q.command({"id": jid_none, "run": jid_none, "kind": "train"})
+        self.assertEqual(argv_none.count("--device-telemetry"), 0)
+
+        # Smoke rows argv verification
+        smoke = json.loads((Path(__file__).parent / "queue_long_v2_append_smoke_compile_l1.json").read_text(encoding="utf-8"))
+        for ent in smoke:
+            jid = ent["id"]
+            q.EXTRA_ARCH[jid] = ent["arch"]
+            q.EXTRA_TRAIN[jid] = ent.get("train", {})
+        argv_smoke_compiled = q.command({"id": smoke[0]["id"], "run": smoke[0]["id"], "kind": "train"})
+        self.assertEqual(argv_smoke_compiled.count("--device-telemetry"), 1)
+        self.assertEqual(argv_smoke_compiled[:2], [smoke[0]["train"]["python"], "-u"])
+
+        argv_smoke_eager = q.command({"id": smoke[1]["id"], "run": smoke[1]["id"], "kind": "train"})
+        self.assertEqual(argv_smoke_eager.count("--device-telemetry"), 0)
+        self.assertEqual(argv_smoke_eager[:2], [str(q.PYTHON), "-u"])
 
     def test_default_child_environment_is_unchanged(self):
         source = {"PATH": "base-path", "KEEP": "value"}
