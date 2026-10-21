@@ -71,6 +71,12 @@
 #ifndef LIFE_MICRODOMAINS
 #define LIFE_MICRODOMAINS LIFE_HIRES
 #endif
+#ifndef LIFE_VERSION_TAG
+#define LIFE_VERSION_TAG 0
+#endif
+#ifndef LIFE_FILAMENTS
+#define LIFE_FILAMENTS 0
+#endif
 #ifndef LIFE_SEPARATE_CADENCE
 #define LIFE_SEPARATE_CADENCE 0
 #endif
@@ -518,6 +524,56 @@ static void __attribute__((noreturn)) dump_series(void) {
 #endif
 
 #if LIFE_CPU_ART
+#if LIFE_VERSION_TAG
+/* Unobtrusive 2x 5x7 built-in ROM label. No RDP, font assets or buffers. */
+static uint8_t life_glyph_row(char c, int row){
+    static const uint8_t font[][7]={
+        /* L */ {16,16,16,16,16,16,31},
+        /* I */ {31,4,4,4,4,4,31},
+        /* F */ {31,16,16,30,16,16,16},
+        /* E */ {31,16,16,30,16,16,31},
+        /* V */ {17,17,17,17,17,10,4},
+        /* 0 */ {14,17,19,21,25,17,14},
+        /* 1 */ {4,12,4,4,4,4,14},
+        /* 2 */ {14,17,1,2,4,8,31},
+        /* 3 */ {30,1,1,14,1,1,30},
+        /* 4 */ {2,6,10,18,31,2,2},
+        /* 5 */ {31,16,16,30,1,1,30},
+        /* 6 */ {14,16,16,30,17,17,14},
+        /* 7 */ {31,1,2,4,8,8,8},
+        /* 8 */ {14,17,17,14,17,17,14},
+        /* 9 */ {14,17,17,15,1,1,14}
+    };
+    int i=-1;
+    switch(c){case 'L':i=0;break;case 'I':i=1;break;
+        case 'F':i=2;break;case 'E':i=3;break;case 'V':i=4;break;
+        default:if(c>='0'&&c<='9')i=5+c-'0';break;}
+    return i<0?0:font[i][row];
+}
+static void life_label(volatile uint16_t *screen,int stride){
+    char text[20];
+    snprintf(text,sizeof(text),"LIFE V%d",LIFE_VERSION_TAG);
+    int count=(int)strlen(text);
+    int left=LIFE_SCREEN_W-count*12-11;
+    const int top=6, width=count*12+8, height=20;
+    if(left<0)return;
+    /* Muted translucent-looking plate: shallow navy, no banner or progress. */
+    for(int y=top;y<top+height;y++)for(int x=left;x<left+width;x++){
+        uint16_t old=screen[y*stride+x];
+        int r=(old>>11)&31,g=(old>>6)&31,b=(old>>1)&31;
+        screen[y*stride+x]=(uint16_t)(((r>>2)<<11)|((g>>2)<<6)|(((b>>2)+2)<<1)|1);
+    }
+    const uint16_t ink=0xd6ff;
+    for(int i=0;i<count;i++)for(int y=0;y<7;y++){
+        uint8_t bits=life_glyph_row(text[i],y);
+        for(int x=0;x<5;x++)if(bits&(16>>x)){
+            int sx=left+5+i*12+x*2,sy=top+3+y*2;
+            for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++)
+                screen[(sy+dy)*stride+sx+dx]=ink;
+        }
+    }
+}
+#endif
 static void cpu_draw_life(surface_t *visible) {
     /* Full-screen palette-driven ecosystem; no diagnostic bars or HUD.
        Cached CPU stores with final writeback give the VI one permanent,
@@ -539,7 +595,27 @@ static void cpu_draw_life(surface_t *visible) {
             uint16_t *dst=(uint16_t*)screen+(ty*scale_y+ry)*stride;
             for(int tx=0;tx<TEX_W;tx++){
                 uint16_t color=palette[row[tx]];
+#if LIFE_FILAMENTS && LIFE_MICRODOMAINS
+                /* Subtexel filaments: propagate light along cellular
+                   excitation fronts. 1-pixel details inside 4x5 domains. */
+                const uint8_t *micro=micro_phase[micro_current];
+                int cell=ty*TEX_W+tx;
+                int phase=micro[cell];
+                bool right=(micro[ty*TEX_W+((tx+1)&(TEX_W-1))]==((phase+1)&15));
+                bool down=(micro[((ty+1)%TEX_H)*TEX_W+tx]==((phase+1)&15));
+                bool energetic=(row[tx]>55);
+                int glow_idx=row[tx]+38;
+                if(glow_idx>255)glow_idx=255;
+                uint16_t glow=palette[glow_idx];
+                for(int rx=0;rx<scale_x;rx++){
+                    bool filament=energetic &&
+                        ((right && rx==scale_x-1 && (ry+(phase&3))%3!=0) ||
+                         (down && ry==scale_y-1 && (rx+phase)%3!=0));
+                    dst[tx*scale_x+rx]=filament?glow:color;
+                }
+#else
                 for(int rx=0;rx<scale_x;rx++)dst[tx*scale_x+rx]=color;
+#endif
             }
         }
     }
@@ -559,6 +635,9 @@ static void cpu_draw_life(surface_t *visible) {
     for(int x=0;x<LIFE_SCREEN_W;x++)
         screen[(LIFE_SCREEN_H-1)*stride+x]=x<((frame*5)%LIFE_SCREEN_W)?0xffff:0x001f;
 #endif
+#if LIFE_VERSION_TAG
+    life_label(screen,stride);
+#endif
 #if LIFE_CPU_CACHED_FB
     data_cache_hit_writeback(visible->buffer,visible->stride*LIFE_SCREEN_H);
 #endif
@@ -572,6 +651,8 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d,tex=%dx%d,micro=%d,cached=%d,clean=%d,decoupled=%d,macro_period=%d,micro_period=%d\n",
            LIFE_SCREEN_W,LIFE_SCREEN_H,mode,TEX_W,TEX_H,LIFE_MICRODOMAINS,LIFE_CPU_CACHED_FB,LIFE_CLEAN_ART,
            LIFE_SEPARATE_CADENCE,LIFE_MACRO_PERIOD,LIFE_MICRO_PERIOD);
+    debugf("LIFE,BUILD,v=%d,filaments=%d,texture=%dx%d\n",
+        LIFE_VERSION_TAG,LIFE_FILAMENTS,TEX_W,TEX_H);
     for(frame=1;;frame++){
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
