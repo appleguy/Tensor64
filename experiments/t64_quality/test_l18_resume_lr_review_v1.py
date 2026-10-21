@@ -54,11 +54,9 @@ class ResumeContract(unittest.TestCase):
     def test_adamw_resume_mid_schedule_bit_identical(self):
         self.assertEqual(_resume_matches("adamw"), [])
 
-    @unittest.expectedFailure  # b2a6af9 bug: bundle LR frozen after load_state_dict
     def test_normuon_resume_mid_schedule_bit_identical(self):
         self.assertEqual(_resume_matches("normuon"), [])
 
-    @unittest.expectedFailure  # b2a6af9 bug: bundle.param_groups are not the inner optimizers' groups after load
     def test_bundle_groups_live_after_load(self):
         m = _model(); sd = _opt("normuon", m).state_dict()
         o = _opt("normuon", m); o.load_state_dict(sd)

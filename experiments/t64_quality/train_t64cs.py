@@ -402,7 +402,9 @@ class _NorMuon(torch.optim.Optimizer):
                 p.mul_(1-g["lr"]*g["weight_decay"]); p.add_(u,alpha=-g["lr"])
 
 class _OptimizerBundle:
-    def __init__(self, adamw, matrix, groups): self.adamw,self.matrix=adamw,matrix; self.param_groups=matrix.param_groups+adamw.param_groups
+    def __init__(self, adamw, matrix, groups): self.adamw,self.matrix=adamw,matrix
+    @property
+    def param_groups(self): return self.matrix.param_groups+self.adamw.param_groups  # live view: load_state_dict replaces the inner group dicts
     def zero_grad(self, **kw): self.adamw.zero_grad(**kw); self.matrix.zero_grad(**kw)
     def step(self): self.adamw.step(); self.matrix.step()
     def state_dict(self): return {"adamw":self.adamw.state_dict(),"matrix":self.matrix.state_dict()}
