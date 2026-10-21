@@ -1,0 +1,27 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "probe": "R-P3 per-device RDRAM RAS_INTERVAL descent (benchmarks/n64/rdram_ras_probe)",
+  "rom": {"build_id": "f60578e", "sha256": "7156723952001e1a5e81f499f656081610a10ed69a67aca44d569e0fd3b9a5d2",
+          "receipt": "/Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/build_receipt.json"},
+  "frozen_pdt": "2026-10-21 14:0x PDT, before any console run of this ROM",
+  "owner_ask": "13:4x 10-21: \"Make sure we are progressing on the RDRAM tuning ... first want to find the most aggressive timings for it (on both Expansion Pak and onboard)\"; selector 13:5x \"Run when built (Recommended)\"",
+  "rule": "owner 13:5x 10-21: no LLM time estimates. Timing predictions below are reproductions of MEASURED-PHYS B-P2 v2 (VI blanked) anchors, not forecasts; tuned-timing deltas are left to the measurement (SIM gap).",
+  "anchors": {
+    "source": "docs/research_notes/2026-10-20_rdram_physical_answers_v1.md (B-P2 v2, VI blanked, overhead-subtracted ns per access)",
+    "uncached_hit_ns": 344.2, "row_miss_pair_ns": 424.2, "cached_fill_seq_MBps": 38.7, "sp_dma_MBps_1k": 304
+  },
+  "predictions": [
+    {"id": "R1", "what": "ISO on chip 2 and chip 4: write lands (readback equals the slower value) and chips 0/2/4/6 other than the DUT keep boot RAS", "p": 0.85,
+     "risk": "rdram_tuning.c notes RAS fields with write-only behavior; a readback mismatch fails cleanly (ERROR isolation_failed, boot RAS rewritten)"},
+    {"id": "R2", "what": "BASE (boot 1/7/10/4 = 040a1c10) hit_ns_per_load within +-2% of 344.2 on both chips", "p": 0.8},
+    {"id": "R3", "what": "BASE miss_ns_per_load within +-2% of 424.2 on both chips", "p": 0.8},
+    {"id": "R4", "what": "BASE fill_seq_MBps within +-3% of 38.7 and sp_dma_MBps (16 x 4 KiB) in [290, 330] on both chips", "p": 0.75},
+    {"id": "R5", "what": "Pak (chip 4) BASE equals onboard (chip 2) BASE within 1% on hit, miss, fill_seq and sp", "p": 0.85},
+    {"id": "R6", "what": "every passing step and combo keeps hit_ns_per_load within 1% of BASE (RAS fields act on row operations only)", "p": 0.8},
+    {"id": "R7", "what": "the run reaches DONE status=passed with no hang (all restores pass, FINAL match x4)", "p": 0.7},
+    {"id": "R8", "what": "on each chip at least one field passes one or more steps below the NEC boot value bit-exactly", "p": 0.6},
+    {"id": "R9", "what": "chip 2 and chip 4 reach the same per-field last-passing values (same NEC parts, B-P2 timing identical)", "p": 0.55}
+  ],
+  "sim_gap": "codesign/tools/recalibrated_simulator_v2.py has no RDRAM row-timing term: no row-miss penalty (MEASURED-PHYS +80 ns blanked) and no RAS_INTERVAL dependence. This probe calibrates ns per miss per field step per device. Held-out check after calibration: SIM-predicted x5 v6 decode ms/token at the combo RAS vs boot RAS, then measured on the console.",
+  "not_predicted": "magnitude of the tuned miss-latency change (left to the measurement per the owner rule)"
+}
