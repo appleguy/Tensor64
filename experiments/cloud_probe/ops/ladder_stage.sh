@@ -5,7 +5,7 @@
 set -e
 HOST=$1; PORT=$2; TAG=$3; REPO_TAR=$4; D=$5
 S="/Volumes/NVM/AI Agent Runtime/state/runpod"; HERE="${0:A:h}"
-OPTS=(-i "$S/probe_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=25)
+OPTS=(-i "${RUNPOD_SSH_KEY:-$S/probe_ed25519}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=25)
 ssh $OPTS -p $PORT root@$HOST 'mkdir -p /workspace/probe /workspace/data /workspace/tokenizer /workspace/export /workspace/runs'
 scp $OPTS -P $PORT "$REPO_TAR" root@$HOST:/workspace/probe/repo.tar
 scp $OPTS -P $PORT "$HERE/ladder_remote_setup.sh" root@$HOST:/workspace/probe/

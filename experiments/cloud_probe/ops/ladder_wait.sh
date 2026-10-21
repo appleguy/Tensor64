@@ -2,7 +2,7 @@
 # Mac side. usage: ladder_wait.sh PODS_TSV DEADLINE_MIN   (PODS_TSV lines: TAG HOST PORT). Exits when every pod has
 # /workspace/export/ALL_DONE, or at the deadline, then prints each pod's arm summaries.
 S="/Volumes/NVM/AI Agent Runtime/state/runpod"
-OPTS=(-i "$S/probe_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20)
+OPTS=(-i "${RUNPOD_SSH_KEY:-$S/probe_ed25519}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20)
 end=$(( $(date +%s) + $2 * 60 )); typeset -A done_
 while [ $(date +%s) -lt $end ]; do
   all=1
