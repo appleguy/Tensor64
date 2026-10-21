@@ -92,6 +92,7 @@ static e_quant eng_q __attribute__((aligned(16)));
 static int32_t eng_dots[X5E_VEC];
 static volatile uint32_t sd_pending, sd_done, sd_failed;
 static uint32_t sd_job_ticks, sd_pi_wait_ticks, sd_deadline_hits, sd_token_start_tick, sd_job_start_tick, sd_jobs, sd_forced;
+static unsigned sd_last_job_reason;
 static bool sd_ready, sd_init_done;
 static uint8_t *sd_ids;                      /* prompt ids (big-endian u16) */
 static unsigned sd_cur_token;                /* token index whose rows sd_buf holds */
@@ -448,7 +449,7 @@ out:
     return ok;
 }
 static void sd_stats_reset(void) {
-    sd_job_ticks = sd_pi_wait_ticks = sd_deadline_hits = sd_job_start_tick = sd_jobs = sd_forced = 0;
+    sd_job_ticks = sd_pi_wait_ticks = sd_deadline_hits = sd_job_start_tick = sd_jobs = sd_forced = sd_last_job_reason = 0;
     memset(sd_rd_ticks, 0, sizeof sd_rd_ticks);
 }
 static void sd_compute_lbas(unsigned tok) {
@@ -457,6 +458,7 @@ static void sd_compute_lbas(unsigned tok) {
 }
 /* The 8 reads. Only cart_card_rd_dram is inside each timed read; the CRC checks run after the window. */
 static bool sd_run_job(unsigned why) {
+    sd_last_job_reason = why;
     x5t(EV_SD_JOB_BEG, (uint16_t)why);
     uint32_t j0 = TICKS_READ();
     if (!sd_job_start_tick) sd_job_start_tick = j0 - sd_token_start_tick + 1u;
@@ -662,12 +664,12 @@ static bool stream_group(void *ctx, e_model *m, unsigned group) {
 static bool stream_token_end(void *ctx, e_model *m) {
     stream_context *s = ctx; (void)m;
     if (s->tok_pass) x5t(EV_PASS_END, (uint16_t)(s->tok_pass - 1));
+    if (sd_pending && !sd_service(true)) return false;
     if (s->policy == POL_SD_HOLD) {
         disable_interrupts();
         chain.sd_hold = 1;
         enable_interrupts();
     }
-    if (sd_pending && !sd_service(true)) return false;
     if (policy_irq(s->policy)) chain_token_end();
     else { ring_token_end(&s->ring); ring_poll(); }
     return true;
@@ -774,6 +776,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     }
     core_buffer = memalign(64, RING_SLOTS * stream.slot_bytes);
     if (!core_buffer) { X5_STEP_FAIL("core_buffer_alloc", "case=%s,rep=%u,bytes=%u", name, rep, (unsigned)(RING_SLOTS * stream.slot_bytes)); goto fail; }
+    /* cpu_read_ranges: once, outside timing, so no dirty line can exist in slot memory; DMA then needs no pre-op. */
     kernel_cache_wbi(core_buffer, RING_SLOTS * stream.slot_bytes);
     stream.buffer = core_buffer;
     if (sd) { memset(sd_buf, 0, sizeof sd_buf); kernel_cache_wbi(sd_buf, sizeof sd_buf); }
@@ -785,7 +788,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     }
     if (irq) {
         register_PI_handler(p5_pi_isr);
-        PI_REG_STATUS = 2u;
+        PI_REG_STATUS = 2u;   /* clear a stale PI interrupt before enabling it */
         disable_interrupts(); p5_active = true; set_PI_interrupt(1); enable_interrupts();
     }
     e_state_reset(&state); state.clock = clock_read;
@@ -816,6 +819,16 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     int tok_id[4];
     uint32_t tok_crc[4], tok_pos[4];
     uint64_t tok_stages[4][S_NSTAGE];
+    uint32_t tok_sd_jobs[4], tok_sd_job_ticks[4], tok_sd_pi_wait_ticks[4];
+    uint32_t tok_sd_forced[4], tok_sd_deadline_hits[4], tok_sd_job_reason[4];
+    uint32_t tok_sd_job_start[4];
+    float *steady_logits[3] = {NULL, NULL, NULL};
+    if (cfg->steady) {
+        for (unsigned k = 0; k < 3; ++k) {
+            steady_logits[k] = memalign(64, sizeof(state.logits));
+            if (!steady_logits[k]) { X5_STEP_FAIL("steady_logits_alloc", "k=%u", k); goto fail; }
+        }
+    }
     unsigned num_timed = cfg->steady ? 4 : 1;
     unsigned first_timed_pos = cfg->steady ? (prompt_len - 4) : (prompt_len - 1);
 
@@ -845,9 +858,18 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         x5t(EV_TOKEN_END, (uint16_t)j);
         w7_window_close_p5();
 
-        tok_crc[j] = e_crc32_be_floats(state.logits, E_VOCAB);
+        if (j < 3 && cfg->steady && steady_logits[j]) {
+            memcpy(steady_logits[j], state.logits, sizeof(state.logits));
+        }
         tok_pos[j] = state.pos;
         memcpy(tok_stages[j], state.ticks, sizeof(state.ticks));
+        tok_sd_jobs[j] = sd_jobs;
+        tok_sd_job_ticks[j] = sd_job_ticks;
+        tok_sd_pi_wait_ticks[j] = sd_pi_wait_ticks;
+        tok_sd_forced[j] = sd_forced;
+        tok_sd_deadline_hits[j] = sd_deadline_hits;
+        tok_sd_job_reason[j] = sd_last_job_reason;
+        tok_sd_job_start[j] = sd_job_start_tick ? sd_job_start_tick - 1u : 0u;
         traffic_steps++;
     }
 
@@ -856,6 +878,11 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
 
     if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,decode", name, rep); goto fail; }
     if (!irq && stream.pending) { dma_wait(); stream.pending = false; stream.in_flight--; }
+
+    for (unsigned j = 0; j < num_timed; ++j) {
+        const float *lptr = (j < 3 && cfg->steady) ? steady_logits[j] : state.logits;
+        tok_crc[j] = e_crc32_be_floats(lptr, E_VOCAB);
+    }
 
     for (unsigned j = 0; j < num_timed; ++j) {
         unsigned exp_id = 0; uint32_t exp_crc = 0;
@@ -885,8 +912,19 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         double ms2 = (double)(tok_t1[2] - tok_t0[2]) * 1000.0 / (double)TICKS_PER_SECOND;
         double ms3 = (double)(tok_t1[3] - tok_t0[3]) * 1000.0 / (double)TICKS_PER_SECOND;
         double steady_ms = (ms1 + ms2) / 2.0;
-        w7_log("T64BENCH,STEADY,case=%s,rep=%u,tok0_ms=%.3f,tok1_ms=%.3f,tok2_ms=%.3f,tok3_ms=%.3f,steady_ms=%.3f\n",
-               name, rep, ms0, ms1, ms2, ms3, steady_ms);
+
+        double period0_ms = (double)(tok_t0[1] - tok_t0[0]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double period1_ms = (double)(tok_t0[2] - tok_t0[1]) * 1000.0 / (double)TICKS_PER_SECOND;
+        double period2_ms = (double)(tok_t0[3] - tok_t0[2]) * 1000.0 / (double)TICKS_PER_SECOND;
+
+        double gap0_ms = period0_ms - ms0;
+        double gap1_ms = period1_ms - ms1;
+        double gap2_ms = period2_ms - ms2;
+        double gap_max_ms = gap0_ms > gap1_ms ? gap0_ms : gap1_ms;
+        if (gap2_ms > gap_max_ms) gap_max_ms = gap2_ms;
+
+        w7_log("T64BENCH,STEADY,case=%s,rep=%u,tok0_ms=%.3f,tok1_ms=%.3f,tok2_ms=%.3f,tok3_ms=%.3f,steady_ms=%.3f,period0_ms=%.3f,period1_ms=%.3f,period2_ms=%.3f,gap_max_ms=%.3f\n",
+               name, rep, ms0, ms1, ms2, ms3, steady_ms, period0_ms, period1_ms, period2_ms, gap_max_ms);
     }
 
     uint32_t trace_t0 = tok_t0[0];
@@ -898,6 +936,11 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     trace_dump(name, &x5t_main, 'm'); trace_dump(name, &x5t_isr, 'i');
 
     if (sd) {
+        for (unsigned j = 0; j < num_timed; ++j) {
+            w7_log("T64BENCH,X5_SD_TOK,case=%s,rep=%u,j=%u,job_ticks=%u,sd_pi_wait_ticks=%u,deadline_hits=%u,forced_jobs=%u,job_reason=%u,job_start_after_token_start_ticks=%u\n",
+                   name, rep, j, tok_sd_job_ticks[j], tok_sd_pi_wait_ticks[j], tok_sd_deadline_hits[j], tok_sd_forced[j],
+                   tok_sd_job_reason[j], tok_sd_job_start[j]);
+        }
         static float cpu_x[X5E_VEC] __attribute__((aligned(16)));
         static e_quant cpu_q __attribute__((aligned(16)));
         static int32_t cpu_dots[X5E_VEC];
@@ -954,11 +997,17 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         irq ? chain.isr_stale : 0u, max_inflight, rdram_peak, w7_window_prints, (unsigned)TICKS_PER_SECOND);
     if (!guards_ok()) { X5_STEP_FAIL("case_guards", "case=%s,rep=%u", name, rep); goto fail; }
     if (irq) p5_stop();
+    for (unsigned k = 0; k < 3; ++k) {
+        if (steady_logits[k]) { free(steady_logits[k]); steady_logits[k] = NULL; }
+    }
     free_case_memory(&resident);
     return CASE_OK;
 fail:
     w7_in_window = 0; x5t_on = 0; e_stage_hook = NULL;
     if (irq) p5_stop();
+    for (unsigned k = 0; k < 3; ++k) {
+        if (steady_logits[k]) { free(steady_logits[k]); steady_logits[k] = NULL; }
+    }
     if (stream.pending) { dma_wait(); stream.pending = false; }
     free_case_memory(&resident);
     w7_log("ERROR,X5_CASE,case=%s,rep=%u\n", name, rep);

@@ -11,32 +11,27 @@ import zlib
 from pathlib import Path
 from statistics import median
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-import numpy as np
 
-FIELDS = re.compile(r"([A-Za-z0-9_]+)=([^\s,]+)")
-STUB_ERROR = "ERROR,X5V5_ASYNC_STUB"
-PROMPT_LEN = 128
-TID = {"CPU": 1, "ISR": 2, "RSP": 3, "PI": 4, "SD": 5}
-EV = {
-    0: "NONE", 1: "PI_ISSUE", 2: "PI_COMPLETE", 3: "ISR_ENTER", 4: "ISR_EXIT",
-    5: "SD_READ_BEG", 6: "SD_READ_END", 7: "SD_ASYNC_ISSUE", 8: "SD_ASYNC_READY",
-    9: "RSP_SUBMIT", 10: "RSP_WAIT_BEG", 11: "RSP_WAIT_END", 12: "STAGE_BEG", 13: "STAGE_END",
-    14: "FENCE_BEG", 15: "FENCE_END", 16: "CACHE_BEG", 17: "CACHE_END", 18: "SLOT",
-    19: "PASS_BEG", 20: "PASS_END", 21: "SD_PI_WAIT_BEG", 22: "SD_PI_WAIT_END",
-    23: "ENGRAM_BEG", 24: "ENGRAM_END", 25: "SD_JOB_BEG", 26: "SD_JOB_END",
-    27: "SD_DEADLINE_HIT", 28: "TOKEN_BEG", 29: "TOKEN_END",
-}
+FIELDS = re.compile(r"([A-Za-z0-9_]+)=([^,\s]+)")
+STAGES = ["embed", "norm", "quant", "gemv", "epilogue", "rope", "kvstore", "aquant", "akey", "asoft", "aval", "afin",
+          "act", "head", "argmax"]
+EV = {1: "PI_ISSUE", 2: "PI_COMPLETE", 3: "ISR_ENTER", 4: "ISR_EXIT", 5: "SD_READ_BEG", 6: "SD_READ_END",
+      7: "SD_ASYNC_ISSUE", 8: "SD_ASYNC_READY", 9: "RSP_SUBMIT", 10: "RSP_WAIT_BEG", 11: "RSP_WAIT_END",
+      12: "STAGE_BEG", 13: "STAGE_END", 14: "FENCE_BEG", 15: "FENCE_END", 16: "CACHE_BEG", 17: "CACHE_END",
+      18: "SLOT", 19: "PASS_BEG", 20: "PASS_END", 21: "SD_PI_WAIT_BEG", 22: "SD_PI_WAIT_END", 23: "ENGRAM_BEG",
+      24: "ENGRAM_END", 25: "SD_JOB_BEG", 26: "SD_JOB_END", 27: "SD_DEADLINE_HIT", 28: "TOKEN_BEG", 29: "TOKEN_END"}
 ENAME = {v: k for k, v in EV.items()}
 SLOT_STATES = {1: "LOADING", 2: "LOADED", 3: "READY"}
+CACHE_KINDS = {1: "writeback", 2: "invalidate", 3: "writeback_invalidate", 4: "fence_invalidate"}
 RSP_KINDS = {0: "gemv", 1: "key", 2: "val", 3: "engram"}
-
-
-def load_prompt_ids(path: Path) -> list[int]:
-    meta = json.loads(path.read_text())
-    return [int(x) for x in meta["prompt_ids"][:PROMPT_LEN]]
+TID = {"CPU": 1, "ISR": 2, "RSP": 3, "PI": 4, "SD": 5}
+PROMPT_LEN = 128
+X5E_START_LBA, X5E_SECTORS = 8192, 524288 - 8192 + 1
 
 
 def records(log: str, marker: str) -> list[dict[str, str]]:
@@ -50,40 +45,38 @@ def _murmur2(key: bytes, seed: int) -> int:
         k = int.from_bytes(key[i:i + 4], "little")
         k = (k * m) & 0xFFFFFFFF; k ^= k >> r; k = (k * m) & 0xFFFFFFFF
         h = (h * m) & 0xFFFFFFFF; h ^= k
-    rem = len(key) % 4
-    if rem >= 1:
-        tail = key[len(key) - rem:]
-        k = tail[0] | (tail[1] << 8 if rem > 1 else 0) | (tail[2] << 16 if rem > 2 else 0)
-        h ^= k; h = (h * m) & 0xFFFFFFFF
+    tail = key[len(key) - len(key) % 4:]
+    if tail:
+        for idx in range(len(tail) - 1, -1, -1):
+            h ^= tail[idx] << (8 * idx)
+        h = (h * m) & 0xFFFFFFFF
     h ^= h >> 13; h = (h * m) & 0xFFFFFFFF; h ^= h >> 15
-    return h & 0xFFFFFFFF
+    return h
 
 
 def calc_lba(prev: int, cur: int) -> tuple[int, int]:
-    h = _murmur2(bytes([(prev >> 8) & 0xFF, prev & 0xFF, (cur >> 8) & 0xFF, cur & 0xFF]), 0x9747B28C)
-    idx = h % ((524288 - 8192 + 1) * 4)
-    return 8192 + idx // 4, idx % 4
+    key = bytes([(prev >> 8) & 255, prev & 255, (cur >> 8) & 255, cur & 255])
+    idx = _murmur2(key, 0x9747B28C) % (X5E_SECTORS * 4)
+    return X5E_START_LBA + idx // 4, idx % 4
 
 
-def lookup(ids: list[int], tok: int, j: int) -> tuple[int, int]:
-    cur = ids[tok]
-    p1 = ids[tok - 1] if tok >= 1 else 0
-    p2 = ids[tok - 2] if tok >= 2 else 0
-    order, head = j // 4, j % 4
+def lookup(ids: list[int], i: int, j: int) -> tuple[int, int]:
+    cur = ids[i]; p1 = ids[i - 1] if i >= 1 else 0; p2 = ids[i - 2] if i >= 2 else 0
+    order, head = divmod(j, 4)
     a = p1 if order == 0 else ((p2 * 8209 + p1) & 0xFFFF)
-    prev = (a * 40503 + head * 0x9E37 + order * 0x1234) & 0xFFFF
-    return calc_lba(prev, cur)
+    return calc_lba((a * 40503 + head * 0x9E37 + order * 0x1234) & 0xFFFF, cur)
 
 
 def fp16_to_f32(h: int) -> np.float32:
-    exp, man, sign = (h >> 10) & 31, h & 1023, (h >> 15) & 1
-    if exp == 0 or exp == 31:
+    exp, man, sign = (h >> 10) & 31, h & 1023, h >> 15
+    if exp in (0, 31):
         return np.float32(0.0)
     bits = (sign << 31) | ((exp - 15 + 127) << 23) | (man << 13)
     return np.frombuffer(struct.pack("<I", bits), dtype="<f4")[0]
 
 
 def engram_oracle(sectors: list[bytes], entries: list[int], proj: bytes) -> dict:
+    """Dequantize 8 rows -> 512 floats -> quantize (t64_quantize_act) -> 512x512 INT4 GEMV (t64_gemv_i4_q6) -> CRC32."""
     from experiments.t64_quality.e2e_decoder_v1.blobfmt import unpack_tiles
     x = np.zeros(512, dtype=np.float32)
     for j, (sec, ent) in enumerate(zip(sectors, entries)):
@@ -109,6 +102,7 @@ def engram_oracle(sectors: list[bytes], entries: list[int], proj: bytes) -> dict
 
 # ---------------------------------------------------------------- trace parsing and analysis
 def parse_trace_usb(usb: str) -> dict[str, dict[str, bytes]]:
+    """case -> {'m': bytes, 'i': bytes} from X5TR lines (ordered by i)."""
     chunks: dict[tuple[str, str], dict[int, bytes]] = {}
     for line in usb.splitlines():
         if not line.startswith("X5TR,"):
@@ -166,12 +160,13 @@ def pass_load(p: int, step: int) -> tuple[int, bool]:
     return step * 6 + g * 2 + layer, loop == 1
 
 
-def analyze_trace(events: list[dict], t_end: int, base_step: int, sd_case: bool, tps: int, steady: bool = False) -> dict:
-    """Invariant checks and per-engine busy/idle for traced decode token(s)."""
+def analyze_trace(events: list[dict], t_end: int, step: int, sd_case: bool, tps: int, steady: bool = False) -> dict:
+    """Invariant checks and per-engine busy/idle. In steady mode, checks all 4 tokens."""
     errors: list[str] = []
     by = lambda name: [e for e in events if e["type"] == name]
+    steps = [step - 3, step - 2, step - 1, step] if steady else [step]
 
-    # 1. PI DMA in flight: at most one
+    # 1. PI DMA in flight: at most one; a COMPLETE with no preceding ISSUE means the DMA was issued before the window
     pi = [e for e in events if e["type"] in ("PI_ISSUE", "PI_COMPLETE")]
     inflight = 1 if pi and pi[0]["type"] == "PI_COMPLETE" else 0
     max_inflight = inflight
@@ -188,65 +183,61 @@ def analyze_trace(events: list[dict], t_end: int, base_step: int, sd_case: bool,
     # 2. no SD read during a PI DMA
     state = {id(e): n for e, n in zip(events, inflight_at)}
     for beg, end in pair_intervals(events, "SD_READ_BEG", "SD_READ_END", key=lambda e: e["arg"]):
-        if state.get(id(beg), 0) != 0 or any(e["type"] == "PI_ISSUE" and beg["t"] <= e["t"] <= end["t"] for e in events):
+        if state[id(beg)] != 0 or any(e["type"] == "PI_ISSUE" and beg["t"] <= e["t"] <= end["t"] for e in events):
             errors.append(f"SD read {beg['arg']} overlaps a PI DMA (t={beg['t']}..{end['t']})")
 
-    # Determine token step boundaries
-    tok_begs = by("TOKEN_BEG")
-    tok_ends = by("TOKEN_END")
-    num_tokens = len(tok_begs)
-    if steady and (num_tokens != 4 or len(tok_ends) != 4):
-        errors.append(f"steady mode expected 4 tokens, saw {num_tokens} begs and {len(tok_ends)} ends")
-
-    steps = [base_step - 3 + j for j in range(4)] if steady else [base_step]
-
-    # Map each pass to its token step
     # 3. slot overwrite only after the owner's last pass ended
-    # In each token, passes 0..11 occur. We track each pass interval and its step.
-    pass_ends_by_load: dict[int, int] = {}
-    pass_beg_events = by("PASS_BEG")
-    pass_end_events = by("PASS_END")
+    # Find all loads whose last pass occurs in any timed step
+    timed_last_passes: dict[int, tuple[int, int]] = {}  # load -> (step, pass_idx)
+    for s in steps:
+        for p in range(12):
+            load, is_last = pass_load(p, s)
+            if is_last:
+                timed_last_passes[load] = (s, p)
 
-    for idx, pe in enumerate(pass_end_events):
-        tok_idx = min(idx // 12, len(steps) - 1)
-        step = steps[tok_idx]
-        p = pe["arg"]
-        load, is_last = pass_load(p, step)
-        if is_last:
-            pass_ends_by_load[load] = pe["t"]
+    pass_end: dict[tuple[int, int], int] = {}
+    current_token_idx = 0
+    for e in events:
+        if e["type"] == "TOKEN_BEG":
+            current_token_idx = e["arg"]
+        elif e["type"] == "PASS_END":
+            s = steps[current_token_idx] if current_token_idx < len(steps) else steps[-1]
+            pass_end[(s, e["arg"])] = e["t"]
 
     for e in by("PI_ISSUE"):
-        k = e["arg"]; owner = k - 3
-        # If owner was within our window loads, verify its last pass ended before issue
-        if owner in pass_ends_by_load and pass_ends_by_load[owner] > e["t"]:
-            errors.append(f"load {k} issued at t={e['t']} before load {owner} finished its last pass")
+        k = e["arg"]
+        owner = k - 3
+        if owner in timed_last_passes:
+            s, last_p = timed_last_passes[owner]
+            if (s, last_p) not in pass_end or pass_end[(s, last_p)] > e["t"]:
+                errors.append(f"load {k} issued at t={e['t']} before load {owner} finished its last pass (pass {last_p})")
 
     # 4. no read of a slot before its fence (READY)
-    ready: dict[int, int] = {}
-    loaded: dict[int, int] = {}
+    ready = {}
+    loaded = {}
     for e in by("SLOT"):
         st = e["arg"] >> 12
-        load = e["arg"] & 1023
-        if st == 3: ready[load] = e["t"]
-        elif st == 2: loaded[load] = e["t"]
-
-    fence_end: dict[int, int] = {}
-    for e in by("FENCE_END"): fence_end.setdefault(e["arg"], e["t"])
+        ld = e["arg"] & 1023
+        if st == 3: ready[ld] = e["t"]
+        elif st == 2: loaded[ld] = e["t"]
 
     slot_seen = {e["arg"] & 1023 for e in by("SLOT")}
     window_dma = {e["arg"] for e in events if e["type"] in ("PI_ISSUE", "PI_COMPLETE")}
+    fence_end: dict[int, int] = {}
+    for e in by("FENCE_END"): fence_end.setdefault(e["arg"], e["t"])
 
+    pass_beg_events = by("PASS_BEG")
     for idx, pb in enumerate(pass_beg_events):
-        tok_idx = min(idx // 12, len(steps) - 1)
-        step = steps[tok_idx]
+        tok_idx = min(idx // 12, len(steps) - 1) if steady else 0
+        step_val = steps[tok_idx]
         p = pb["arg"]
-        load, _ = pass_load(p, step)
+        load = pass_load(p, step_val)[0]
         load_10b = load & 1023
         if (load_10b not in slot_seen and load not in window_dma and (load & 0xFFFF) in fence_end
                 and fence_end[load & 0xFFFF] <= pb["t"]):
             continue
         if load_10b not in ready or ready[load_10b] > pb["t"]:
-            errors.append(f"pass {p} (step {step}) began before load {load} was fenced/READY")
+            errors.append(f"pass {p} began before load {load} was fenced/READY")
         elif load_10b in loaded and loaded[load_10b] > ready[load_10b]:
             errors.append(f"load {load} marked READY before its DMA completion was observed")
 
@@ -266,9 +257,9 @@ def analyze_trace(events: list[dict], t_end: int, base_step: int, sd_case: bool,
             errors.append(f"expected {expected_eng} SD job(s), saw {len(job_end)}")
         for tok_i in range(min(len(eb), len(job_end))):
             if job_end[tok_i] > eb[tok_i]["t"]:
-                errors.append(f"token {tok_i}: Engram rows not read before stand-in started")
-            # stand-in must finish before pass 1 begins in this token
-            pass1_begs = [pb["t"] for idx, pb in enumerate(pass_beg_events) if (idx // 12) == tok_i and pb["arg"] == 1]
+                errors.append(f"token {tok_i}: Engram rows not read before the stand-in started")
+            pass1_begs = [pb["t"] for idx, pb in enumerate(pass_beg_events)
+                          if (idx // 12 if steady else 0) == tok_i and pb["arg"] == 1]
             if tok_i < len(ee) and pass1_begs and ee[tok_i]["t"] > pass1_begs[0]:
                 errors.append(f"token {tok_i}: Engram stand-in not finished before layer-pass 1 began")
 
@@ -303,7 +294,7 @@ def analyze_trace(events: list[dict], t_end: int, base_step: int, sd_case: bool,
             "counts": {name: len(by(name)) for name in sorted({e["type"] for e in events})}}
 
 
-def to_chrome(events: list[dict], case: str, tps: int, base_step: int, steady: bool = False) -> dict:
+def to_chrome(events: list[dict], case: str, tps: int, step: int, steady: bool = False) -> dict:
     us = lambda t: t * 1e6 / tps
     out = [{"ph": "M", "pid": 1, "name": "process_name", "args": {"name": f"x5v5 {case}"}}]
     for name, tid in TID.items():
@@ -323,44 +314,57 @@ def to_chrome(events: list[dict], case: str, tps: int, base_step: int, steady: b
         elif t == "SLOT":
             I(e, TID["PI"], f"slot {(e['arg'] >> 10) & 3} {SLOT_STATES.get(e['arg'] >> 12, '?')} load {e['arg'] & 1023}", "slot")
         elif t in ("SD_DEADLINE_HIT", "SD_ASYNC_ISSUE", "SD_ASYNC_READY"): I(e, TID["CPU"], t, "mark")
+    for b, e in pair_intervals(events, "TOKEN_BEG", "TOKEN_END", key=lambda e: e["arg"]):
+        X(b, e, TID["CPU"], f"Token {b['arg']} Window", "token", {"token_index": b["arg"]})
     for b, e in pair_intervals(events, "ISR_ENTER", "ISR_EXIT"): X(b, e, TID["ISR"], "PI ISR", "isr")
     for b, e in pair_intervals(events, "RSP_SUBMIT", "RSP_WAIT_END", key=lambda e: e["arg"]):
         X(b, e, TID["RSP"], f"RSP {RSP_KINDS.get(b['arg'] >> 12, '?')} #{b['arg'] & 4095}", "rsp")
-    for b, e in pair_intervals(events, "SD_READ_BEG", "SD_READ_END", key=lambda e: e["arg"]):
-        X(b, e, TID["SD"], f"SD read sector {b['arg']}", "sd", {"sector": b["arg"]})
-    for b, e in pair_intervals(events, "SD_JOB_BEG", "SD_JOB_END"):
-        why_str = {0: "tokstart", 1: "deferred", 2: "forced", 3: "tokstart_idle"}.get(b["arg"], str(b["arg"]))
-        X(b, e, TID["SD"], f"SD job ({why_str})", "sd_job", {"why": b["arg"], "reason": why_str})
-    for b, e in pair_intervals(events, "SD_PI_WAIT_BEG", "SD_PI_WAIT_END"):
-        X(b, e, TID["CPU"], "SD wait for PI idle", "sd_wait")
-    for b, e in pair_intervals(events, "ENGRAM_BEG", "ENGRAM_END"):
-        X(b, e, TID["CPU"], "Engram stand-in", "engram")
-    for b, e in pair_intervals(events, "FENCE_BEG", "FENCE_END", key=lambda e: e["arg"]):
-        X(b, e, TID["CPU"], f"Fence load {b['arg']}", "fence", {"load": b["arg"]})
+    for b, e in pair_intervals(events, "RSP_WAIT_BEG", "RSP_WAIT_END", key=lambda e: e["arg"]):
+        X(b, e, TID["CPU"], "wait RSP", "cpu_wait")
+    for b, e in pair_intervals(events, "SD_READ_BEG", "SD_READ_END", key=lambda e: e["arg"]): X(b, e, TID["SD"], f"SD read {b['arg']}", "sd")
+    for b, e in pair_intervals(events, "SD_JOB_BEG", "SD_JOB_END"): X(b, e, TID["CPU"], "SD job", "sd_job")
+    for b, e in pair_intervals(events, "SD_PI_WAIT_BEG", "SD_PI_WAIT_END"): X(b, e, TID["CPU"], "wait PI idle (SD)", "cpu_wait")
+    for b, e in pair_intervals(events, "FENCE_BEG", "FENCE_END", key=lambda e: e["arg"]): X(b, e, TID["CPU"], f"fence load {b['arg']}", "cpu_wait")
     for b, e in pair_intervals(events, "STAGE_BEG", "STAGE_END", key=lambda e: e["arg"]):
-        X(b, e, TID["CPU"], f"Stage {b['arg']}", "stage", {"stage": b["arg"]})
-    for b, e in pair_intervals(events, "CACHE_BEG", "CACHE_END", key=lambda e: e["arg"]):
-        X(b, e, TID["CPU"], f"Cache op {b['arg']}", "cache", {"kind": b["arg"]})
-    for b, e in pair_intervals(events, "PASS_BEG", "PASS_END", key=lambda e: e["arg"]):
-        X(b, e, TID["CPU"], f"Pass {b['arg']}", "pass", {"pass": b["arg"]})
-    for b, e in pair_intervals(events, "TOKEN_BEG", "TOKEN_END", key=lambda e: e["arg"]):
-        step_str = f"pos {base_step - 3 + b['arg']}" if steady else f"pos {base_step}"
-        X(b, e, TID["CPU"], f"Token {b['arg']} ({step_str})", "token", {"token_idx": b["arg"]})
-    return {"traceEvents": sorted(out, key=lambda e: e.get("ts", 0.0))}
+        X(b, e, TID["CPU"], f"stage {STAGES[b['arg']] if b['arg'] < len(STAGES) else b['arg']}", "stage")
+    for b, e in pair_intervals(events, "CACHE_BEG", "CACHE_END", key=lambda e: e["arg"]): X(b, e, TID["CPU"], f"cache {CACHE_KINDS.get(b['arg'], b['arg'])}", "cache")
+    for b, e in pair_intervals(events, "ENGRAM_BEG", "ENGRAM_END"): X(b, e, TID["CPU"], "Engram stand-in", "engram")
+    steps = [step - 3, step - 2, step - 1, step] if steady else [step]
+    pass_events = pair_intervals(events, "PASS_BEG", "PASS_END", key=lambda e: e["arg"])
+    for idx, (b, e) in enumerate(pass_events):
+        tok_idx = min(idx // 12, len(steps) - 1) if steady else 0
+        s_val = steps[tok_idx]
+        load, last = pass_load(b["arg"], s_val)
+        X(b, e, TID["CPU"], f"layer-pass {b['arg']} (load {load})", "pass", {"load": load, "last_pass": last, "step": s_val})
+    return {"traceEvents": out, "displayTimeUnit": "ms"}
 
 
 def to_csv(events: list[dict]) -> str:
-    lines = ["t_ticks,engine_src,type,arg,detail"]
-    src_map = {0: "MAIN", 1: "ISR"}
+    rows = ["t_ticks,engine_src,type,arg,detail"]
     for e in events:
-        lines.append(f"{e['t']},{src_map.get(e['src'], e['src'])},{e['type']},{e['arg']},")
-    return "\n".join(lines) + "\n"
+        detail = ""
+        if e["type"] == "SLOT": detail = f"slot={(e['arg'] >> 10) & 3} state={SLOT_STATES.get(e['arg'] >> 12, '?')} load={e['arg'] & 1023}"
+        elif e["type"].startswith("STAGE"): detail = STAGES[e["arg"]] if e["arg"] < len(STAGES) else str(e["arg"])
+        elif e["type"] == "RSP_SUBMIT": detail = f"{RSP_KINDS.get(e['arg'] >> 12, '?')}#{e['arg'] & 4095}"
+        elif e["type"].startswith("CACHE"): detail = CACHE_KINDS.get(e["arg"], str(e["arg"]))
+        rows.append(f"{e['t']},{'isr' if e['src'] else 'main'},{e['type']},{e['arg']},{detail}")
+    return "\n".join(rows) + "\n"
 
 
-def validate_capture(manifest: dict, log: str, out_dir: Path | None = None, usb: str | None = None) -> tuple[bool, list[str], dict]:
-    errors: list[str] = []; extras: dict = {"cases": {}}
+# ---------------------------------------------------------------- SRAM telemetry contract
+def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: bytes | None = None,
+                     prompt_ids: list[int] | None = None, out_dir: Path | None = None) -> tuple[bool, list[str], dict]:
+    errors: list[str] = []
+    extras: dict = {"cases": {}}
+    if manifest.get("schema") != "tensor64-x5v5-build-v1":
+        errors.append("wrong manifest schema")
+    cases = manifest.get("case_ids", [])
+    if "STATUS,heldout_x5_v5,passed" not in log or "X5V5_DONE,1" not in log:
+        errors.append("missing status/done marker (STATUS,heldout_x5_v5,passed)")
+    if "T64HW,TRUNCATED" in log:
+        errors.append("telemetry is truncated")
     for line in log.splitlines():
-        if ("ERROR," in line or "CRASH" in line) and not any(line.startswith(f"{STUB_ERROR},case={c},") for c in manifest.get("stub_cases", [])):
+        if "ERROR," in line or "CRASH" in line:
             errors.append("capture contains error/crash: " + line[:160])
     limit = int(manifest.get("rdram_limit_bytes", 0))
     expected = manifest.get("expected", {})
@@ -370,15 +374,21 @@ def validate_capture(manifest: dict, log: str, out_dir: Path | None = None, usb:
     io = {r["case"]: r for r in records(log, "T64BENCH,X5_CASE_IO,") if r.get("rep") == "0"}
     trc = {r["case"]: r for r in records(log, "T64BENCH,X5_TRACE,") if r.get("rep") == "0"}
     sdr_all = records(log, "T64BENCH,X5_SD,")
+    sd_tok_all = records(log, "T64BENCH,X5_SD_TOK,")
     traces = parse_trace_usb(usb) if usb is not None else {}
+    sectors_usb: dict[tuple[str, int], dict[int, bytes]] = {}
+    if usb is not None:
+        for line in usb.splitlines():
+            if line.startswith("X5SEC,"):
+                f = dict(FIELDS.findall(line))
+                try: sectors_usb.setdefault((f["case"], int(f["j"])), {})[int(f["half"])] = bytes.fromhex(f["hex"])
+                except (KeyError, ValueError): errors.append("malformed X5SEC line")
+    ids = prompt_ids
 
-    tps_record = next((int(r["ticks_per_sec"]) for r in [io.get(c) for c in manifest["case_ids"]] if r and "ticks_per_sec" in r), 93_750_000)
-    tps = tps_record
-
-    for case in manifest["case_ids"]:
+    for case in cases:
         info: dict = {}
         extras["cases"][case] = info
-        is_steady = case in manifest.get("steady_cases", [])
+        is_steady = case in manifest.get("steady_cases", []) or case.endswith("_steady")
         exp_list = expected.get(case, [])
         if not exp_list:
             errors.append(f"unexpected case {case}"); continue
@@ -396,12 +406,24 @@ def validate_capture(manifest: dict, log: str, out_dir: Path | None = None, usb:
                     errors.append(f"{case} tok{j}: wrong token id (saw {row.get('id')}, exp {exp['token_id']})")
                 if row.get("crc", "").lower() != str(exp["logits_crc32"]).lower():
                     errors.append(f"{case} tok{j}: wrong logits CRC (saw {row.get('crc')}, exp {exp['logits_crc32']})")
-            # Verify STEADY record
             st_row = steady_rows.get(case)
             if not st_row:
                 errors.append(f"{case}: missing STEADY record")
             else:
-                info["steady"] = {k: float(st_row[k]) for k in st_row if k.endswith("_ms")}
+                for req_f in ("tok0_ms", "tok1_ms", "tok2_ms", "tok3_ms", "steady_ms", "period0_ms", "period1_ms", "period2_ms", "gap_max_ms"):
+                    if req_f not in st_row:
+                        errors.append(f"{case}: missing {req_f} in STEADY record")
+                info["steady"] = {
+                    "tok0_ms": float(st_row.get("tok0_ms", 0.0)),
+                    "tok1_ms": float(st_row.get("tok1_ms", 0.0)),
+                    "tok2_ms": float(st_row.get("tok2_ms", 0.0)),
+                    "tok3_ms": float(st_row.get("tok3_ms", 0.0)),
+                    "steady_ms": float(st_row.get("steady_ms", 0.0)),
+                    "period0_ms": float(st_row.get("period0_ms", 0.0)),
+                    "period1_ms": float(st_row.get("period1_ms", 0.0)),
+                    "period2_ms": float(st_row.get("period2_ms", 0.0)),
+                    "gap_max_ms": float(st_row.get("gap_max_ms", 0.0)),
+                }
         else:
             if not case_tok_rows:
                 errors.append(f"{case}: missing E2E_TOK"); continue
@@ -413,10 +435,16 @@ def validate_capture(manifest: dict, log: str, out_dir: Path | None = None, usb:
 
         r = io.get(case)
         if r is None: errors.append(f"{case}: missing X5_CASE_IO"); continue
-        plan = manifest.get("plan", {}).get(case, {})
-        for field, value in (("transfers", plan.get("transfers")), ("pi_bytes", plan.get("pi_bytes"))):
-            if value is not None and r.get(field) != str(value):
-                errors.append(f"{case}: {field}={r.get(field)} expected {value}")
+        if "ticks_per_sec" not in r:
+            errors.append(f"{case}: missing ticks_per_sec")
+            tps = 46_875_000
+        else:
+            tps = int(r["ticks_per_sec"])
+
+        for field in ("kernel_cache_ticks", "pre_dma_cache_ticks", "post_fence_cache_ticks"):
+            if int(r.get(field, "-1")) < 0: errors.append(f"{case}: missing or invalid {field}")
+        for field, value in manifest.get("plan", {}).get(case, {}).items():
+            if r.get(field) != str(value): errors.append(f"{case}: {field}={r.get(field)} expected {value}")
         if int(r.get("max_dma_in_flight", "0")) != 1: errors.append(f"{case}: max_dma_in_flight != 1")
         peak = int(r.get("rdram_highwater_bytes", "0"))
         if peak >= limit: errors.append(f"{case}: RDRAM high-water {peak} exceeds limit {limit}")
@@ -458,33 +486,107 @@ def validate_capture(manifest: dict, log: str, out_dir: Path | None = None, usb:
             if not case_sd_rows:
                 errors.append(f"{case}: missing X5_SD")
             else:
-                last_sd = case_sd_rows[-1]
-                reads = [int(x) for x in last_sd["read_ticks"].split(":")]
+                s = case_sd_rows[-1]
+                reads = [int(x) for x in s["read_ticks"].split(":")]
                 info["sd"] = {"read_ms": [1000.0 * x / tps for x in reads], "read_p50_ms": 1000.0 * median(reads) / tps,
-                              "job_ms": 1000.0 * int(last_sd["job_ticks"]) / tps, "sd_pi_wait_ms": 1000.0 * int(last_sd["sd_pi_wait_ticks"]) / tps,
-                              "deadline_hits": int(last_sd["deadline_hits"]), "forced_jobs": int(last_sd["forced_jobs"]),
-                              "job_start_after_token_start_ms": 1000.0 * int(last_sd["job_start_after_token_start_ticks"]) / tps,
-                              "engram_ms": 1000.0 * int(last_sd["engram_ticks"]) / tps}
+                              "job_ms": 1000.0 * int(s["job_ticks"]) / tps, "sd_pi_wait_ms": 1000.0 * int(s["sd_pi_wait_ticks"]) / tps,
+                              "deadline_hits": int(s["deadline_hits"]), "forced_jobs": int(s["forced_jobs"]),
+                              "job_start_after_token_start_ms": 1000.0 * int(s["job_start_after_token_start_ticks"]) / tps,
+                              "engram_ms": 1000.0 * int(s["engram_ticks"]) / tps}
+                if s.get("cpu_ref_match") != "1": errors.append(f"{case}: RSP scratch differs from the CPU reference")
+                if s.get("reread_match") != "1": errors.append(f"{case}: SD sectors changed between reads")
+                if int(s.get("window_prints", "-1")) != 0: errors.append(f"{case}: SD record printed in a window")
+                if s["scratch_crc"] != s["cpu_ref_crc"]: errors.append(f"{case}: scratch CRC != CPU reference CRC")
+                if ids is not None:
+                    want = [lookup(ids, PROMPT_LEN - 1, j) for j in range(8)]
+                    if [int(x) for x in s["lba"].split(":")] != [w[0] for w in want] or [int(x) for x in s["entry"].split(":")] != [w[1] for w in want]:
+                        errors.append(f"{case}: logged LBAs differ from the host hash")
+                secs = []
+                for j in range(8):
+                    halves = sectors_usb.get((case, j), {})
+                    if usb is not None and set(halves) != {0, 1}: errors.append(f"{case}: sector {j} dump incomplete"); secs = []; break
+                    secs.append(halves.get(0, b"") + halves.get(1, b""))
+                if secs:
+                    got = [f"{zlib.crc32(x) & 0xFFFFFFFF:08x}" for x in secs]
+                    if got != [c.lower() for c in s["sector_crc"].split(":")]: errors.append(f"{case}: sector dump CRC differs from SRAM")
+                    elif proj is not None:
+                        o = engram_oracle(secs, [int(x) for x in s["entry"].split(":")], proj)
+                        info["sd"]["host_oracle"] = o
+                        if o.get("overflow") or f"{o['crc32']:08x}" != s["scratch_crc"].lower():
+                            errors.append(f"{case}: host Engram oracle CRC {o} != device {s['scratch_crc']}")
+
+            if is_steady:
+                tok_sd_rows = [r for r in sd_tok_all if r.get("case") == case and r.get("rep") == "0"]
+                tok_sd_rows.sort(key=lambda r: int(r.get("j", "0")))
+                if len(tok_sd_rows) != 4:
+                    errors.append(f"{case}: expected 4 X5_SD_TOK records, saw {len(tok_sd_rows)}")
+                else:
+                    info["steady_sd"] = {
+                        "tokens": [
+                            {
+                                "j": int(r["j"]),
+                                "job_ms": 1000.0 * int(r["job_ticks"]) / tps,
+                                "sd_pi_wait_ms": 1000.0 * int(r["sd_pi_wait_ticks"]) / tps,
+                                "deadline_hits": int(r["deadline_hits"]),
+                                "forced_jobs": int(r["forced_jobs"]),
+                                "job_reason": int(r["job_reason"]),
+                                "job_start_after_token_start_ms": 1000.0 * int(r["job_start_after_token_start_ticks"]) / tps,
+                            }
+                            for r in tok_sd_rows
+                        ]
+                    }
+                    if usb is not None and "trace" in info:
+                        # Cross-check trace SD events vs X5_SD_TOK
+                        for j in range(4):
+                            t_beg = next((e["t"] for e in ev if e["type"] == "TOKEN_BEG" and e["arg"] == j), None)
+                            t_end_j = next((e["t"] for e in ev if e["type"] == "TOKEN_END" and e["arg"] == j), None)
+                            if t_beg is not None and t_end_j is not None:
+                                tok_evs = [e for e in ev if t_beg <= e["t"] <= t_end_j]
+                                trace_hits = sum(1 for e in tok_evs if e["type"] == "SD_DEADLINE_HIT")
+                                trace_reasons = [e["arg"] for e in tok_evs if e["type"] == "SD_JOB_BEG"]
+                                trace_waits = pair_intervals(tok_evs, "SD_PI_WAIT_BEG", "SD_PI_WAIT_END")
+                                trace_wait_ticks = sum(e["t"] - b["t"] for b, e in trace_waits)
+                                rec = tok_sd_rows[j]
+                                if int(rec["deadline_hits"]) != trace_hits:
+                                    errors.append(f"{case} tok{j}: X5_SD_TOK deadline_hits={rec['deadline_hits']} differs from trace={trace_hits}")
+                                if trace_reasons and int(rec["job_reason"]) != trace_reasons[0]:
+                                    errors.append(f"{case} tok{j}: X5_SD_TOK job_reason={rec['job_reason']} differs from trace={trace_reasons[0]}")
+                                if int(rec["sd_pi_wait_ticks"]) != trace_wait_ticks:
+                                    errors.append(f"{case} tok{j}: X5_SD_TOK sd_pi_wait_ticks={rec['sd_pi_wait_ticks']} differs from trace={trace_wait_ticks}")
 
     if "p5" in extras["cases"]:
         p5_ms = extras["cases"]["p5"].get("ms_per_decoded_token", 0.0)
-        extras["delta_ms_vs_p5"] = {c: extras["cases"][c].get("ms_per_decoded_token", 0.0) - p5_ms for c in manifest["case_ids"] if c in extras["cases"]}
+        extras["delta_ms_vs_p5"] = {c: extras["cases"][c].get("ms_per_decoded_token", 0.0) - p5_ms for c in cases if c in extras["cases"]}
     return len(errors) == 0, errors, extras
 
 
+def load_prompt_ids(directory: Path) -> list[int] | None:
+    try:
+        return json.loads((directory / "expected.json").read_text())["prompt_ids"]
+    except (OSError, KeyError, ValueError):
+        return None
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--capture", type=Path, required=True)
-    ap.add_argument("--build", type=Path, required=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--capture", type=Path, help="HIL capture dir (manifest.json, capture/telemetry.sav or telemetry.txt, guest_usb.log)")
+    ap.add_argument("--build", type=Path, help="build dir with engram_proj.bin and expected.json (for the Engram oracle)")
+    ap.add_argument("--output", type=Path)
     a = ap.parse_args()
-    manifest = json.loads((a.build / "manifest.json").read_text())
-    telemetry = (a.capture / "telemetry.txt").read_text(encoding="utf-8", errors="replace")
-    usb_log = (a.capture / "guest_usb.log").read_text(encoding="utf-8", errors="replace") if (a.capture / "guest_usb.log").exists() else None
-    ok, errors, extras = validate_capture(manifest, telemetry, a.capture, usb_log)
-    print(f"Validation: {'PASS' if ok else 'FAIL'}")
-    if errors:
-        for e in errors: print(f"  ERROR: {e}")
-    sys.exit(0 if ok else 1)
+    from scripts.verify_grouped_stream_physical import read_crc_checked_payload
+    d = a.capture
+    manifest = json.loads((d / "manifest.json").read_text())
+    sav = d / "capture/telemetry.sav"
+    log = read_crc_checked_payload(sav.read_bytes())[0] if sav.exists() else (d / "telemetry.txt").read_text()
+    usb = (d / "guest_usb.log").read_text(errors="replace") if (d / "guest_usb.log").exists() else None
+    build = a.build or d
+    proj = (build / "engram_proj.bin").read_bytes() if (build / "engram_proj.bin").exists() else None
+    out = a.output or d
+    ok, errors, extras = validate_capture(manifest, log, usb, proj, load_prompt_ids(build), out)
+    result = {"schema": "tensor64-x5v5-capture-v1", "passed": ok, "errors": errors, **extras}
+    (out / "strict.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(result, indent=2, sort_keys=True))
+    raise SystemExit(0 if ok else 1)
 
 
 if __name__ == "__main__":

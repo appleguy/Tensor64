@@ -165,6 +165,11 @@ def test_invariants_catch_each_violation() -> None:
     assert any("two PI DMAs" in e for e in run(extra=[mk(500, "PI_ISSUE", 770), mk(501, "PI_ISSUE", 771)]))
     # SD read starts while a DMA is in flight
     assert any("overlaps a PI DMA" in e for e in run(extra=[mk(2, "PI_ISSUE", 770)]))
+    # load issued into a slot before its owner's last pass ended (late issue)
+    bad = [mk(25, "PI_ISSUE", 765), mk(26, "PI_COMPLETE", 765, 1)]
+    assert any("before load 762 finished its last pass" in e for e in run(extra=bad, drop=lambda e: e["type"] in ("PI_ISSUE", "PI_COMPLETE") and e["arg"] == 765))
+    # owner PASS_END missing at an issue
+    assert any("before load 762 finished its last pass" in e for e in run(drop=lambda e: e["type"] == "PASS_END" and e["arg"] == 2))
     # pass begins before its slot is READY
     assert any("began before load" in e for e in run(drop=lambda e: e["type"] == "SLOT" and (e["arg"] >> 12) == 3 and (e["arg"] & 1023) == (763 & 1023)))
     # Engram stand-in missing / too late
@@ -203,13 +208,16 @@ def good_log(manifest: dict) -> str:
         if c in manifest["steady_cases"]:
             for j in range(4):
                 out.append(f"T64BENCH,E2E_TOK,case={c},rep=0,i={j},id=8,crc=cafebabe,start={j*ticks},end={(j+1)*ticks},ticks={ticks},compute_ticks={ticks - 100},ctx={125+j}")
-            out.append(f"T64BENCH,STEADY,case={c},rep=0,tok0_ms=470.000,tok1_ms=471.000,tok2_ms=471.000,tok3_ms=470.000,steady_ms=471.000")
+            out.append(f"T64BENCH,STEADY,case={c},rep=0,tok0_ms=470.000,tok1_ms=471.000,tok2_ms=471.000,tok3_ms=470.000,steady_ms=471.000,period0_ms=470.050,period1_ms=471.050,period2_ms=471.050,gap_max_ms=0.050")
         else:
             out.append(f"T64BENCH,E2E_TOK,case={c},rep=0,i=0,id=8,crc=cafebabe,start=0,end={ticks},ticks={ticks},compute_ticks={ticks - 100},ctx=128")
         out.append(f"T64BENCH,X5_CASE_IO,case={c},rep=0,transfers=768,pi_bytes=1200,ticks_per_sec={TPS},pi_wait_ticks=100,pi_window_ticks=200,map_ticks=1,kernel_cache_ticks=10,pre_dma_cache_ticks=0,post_fence_cache_ticks=20,isr_issued=2,poll_issued=766,isr_completed=2,poll_completed=766,isr_stale=0,max_dma_in_flight=1,rdram_highwater_bytes=7000000,window_prints=0")
         out.append(f"T64BENCH,X5_TRACE,case={c},rep=0,main_events=0,isr_events=0,dropped=0,crc_main=00000000,crc_isr=00000000,t0=0,t1={ticks},event_bytes=8,ticks_per_sec={TPS}")
         if c in manifest["sd_cases"]:
-            out.append(f"T64BENCH,X5_SD,case={c},rep=0,policy=x,token_index=127,reads=8,sector_bytes=512,lba=1:2:3:4:5:6:7:8,entry=0:0:0:0:0:0:0:0,read_ticks=41000:41000:41000:41000:41000:41000:41000:41000,job_ticks=330000,jobs=1,sd_pi_wait_ticks=100,deadline_hits=0,forced_jobs=0,job_start_after_token_start_ticks=1,engram_ticks=5,window_prints=0,ticks_per_sec={TPS}")
+            out.append(f"T64BENCH,X5_SD,case={c},rep=0,policy=x,token_index=127,reads=8,sector_bytes=512,lba=1:2:3:4:5:6:7:8,entry=0:0:0:0:0:0:0:0,read_ticks=41000:41000:41000:41000:41000:41000:41000:41000,job_ticks=330000,jobs=1,sd_pi_wait_ticks=100,deadline_hits=0,forced_jobs=0,job_start_after_token_start_ticks=1,engram_ticks=5,sector_crc=0:0:0:0:0:0:0:0,scratch_crc=11111111,cpu_ref_crc=11111111,cpu_ref_match=1,reread_match=1,window_prints=0,ticks_per_sec={TPS}")
+            if c in manifest["steady_cases"]:
+                for j in range(4):
+                    out.append(f"T64BENCH,X5_SD_TOK,case={c},rep=0,j={j},job_ticks=330000,sd_pi_wait_ticks=0,deadline_hits=0,forced_jobs=0,job_reason=3,job_start_after_token_start_ticks=1")
     return "\n".join(out) + "\n"
 
 
@@ -217,12 +225,33 @@ def test_capture_contract_without_usb_trace_detail() -> None:
     manifest = manifest_f()
     ok, errors, extras = v.validate_capture(manifest, good_log(manifest), usb=None)
     assert any("USB trace log not supplied" in e for e in errors) and not ok
+    # steady gap_max_ms present
+    assert extras["cases"]["p5_steady"]["steady"]["gap_max_ms"] == 0.050
+    # failing fixture: missing steady gap_max_ms
+    nogap = good_log(manifest).replace(",gap_max_ms=0.050", "")
+    assert any("missing gap_max_ms" in e for e in v.validate_capture(manifest, nogap, usb=None)[1])
+    # failing fixture: wrong logits CRC
     bad = good_log(manifest).replace("crc=cafebabe", "crc=00000000", 1)
     assert any("wrong logits CRC" in e for e in v.validate_capture(manifest, bad, usb=None)[1])
+    # failing fixture: capture contains error
     err = good_log(manifest) + "ERROR,X5_STEP,step=sd_read,j=0\n"
     assert any("capture contains error" in e for e in v.validate_capture(manifest, err, usb=None)[1])
+    # failing fixture: truncated telemetry
+    trunc = good_log(manifest) + "T64HW,TRUNCATED\n"
+    assert any("telemetry is truncated" in e for e in v.validate_capture(manifest, trunc, usb=None)[1])
+    # failing fixture: missing DONE
+    nodone = good_log(manifest).replace("T64BENCH,X5V5_DONE,1\n", "")
+    assert any("missing status/done marker" in e for e in v.validate_capture(manifest, nodone, usb=None)[1])
+    # failing fixture: scratch CRC mismatch
+    bad_scratch = good_log(manifest).replace("scratch_crc=11111111", "scratch_crc=22222222")
+    assert any("scratch CRC != CPU reference CRC" in e for e in v.validate_capture(manifest, bad_scratch, usb=None)[1])
+    # failing fixture: ticks_per_sec missing
+    notps = good_log(manifest).replace(f"ticks_per_sec={TPS}", "other_field=1")
+    assert any("missing ticks_per_sec" in e for e in v.validate_capture(manifest, notps, usb=None)[1])
+    # failing fixture: output occurred in a timed window
     printed = good_log(manifest).replace("window_prints=0", "window_prints=1", 1)
     assert any("timed window" in e for e in v.validate_capture(manifest, printed, usb=None)[1])
+    # failing fixture: RDRAM high-water limit exceeded
     over = good_log(manifest).replace("rdram_highwater_bytes=7000000", "rdram_highwater_bytes=7700000", 1)
     assert any("RDRAM high-water" in e for e in v.validate_capture(manifest, over, usb=None)[1])
 
