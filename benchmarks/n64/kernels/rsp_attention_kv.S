@@ -170,6 +170,14 @@ KeyDot_Run:
  vmadh $v28,$v13,$v19.e5
  vmadh $v28,$v14,$v19.e6
  vmadh $v28,$v15,$v19.e7
+#if T64_RSP_OPP2
+ vsar $v28,COP2_ACC_MD
+ vsar $v31,COP2_ACC_HI
+ lpv $v00,0,256,t8
+ lpv $v01,0,264,t8
+ vaddc $v29,$v29,$v28
+ vadd $v30,$v30,$v31
+#else
  vsar $v28,COP2_ACC_MD
  vsar $v31,COP2_ACC_HI
  nop
@@ -179,6 +187,7 @@ KeyDot_Run:
  vadd $v30,$v30,$v31
  lpv $v00,0,256,t8
  lpv $v01,0,264,t8
+#endif
  lpv $v02,0,272,t8
  lpv $v03,0,280,t8
  lpv $v04,0,288,t8
@@ -225,6 +234,14 @@ KeyDot_Run:
  vmadh $v28,$v13,$v21.e5
  vmadh $v28,$v14,$v21.e6
  vmadh $v28,$v15,$v21.e7
+#if T64_RSP_OPP2
+ vsar $v28,COP2_ACC_MD
+ vsar $v31,COP2_ACC_HI
+ lpv $v00,0,384,t8
+ lpv $v01,0,392,t8
+ vaddc $v29,$v29,$v28
+ vadd $v30,$v30,$v31
+#else
  vsar $v28,COP2_ACC_MD
  vsar $v31,COP2_ACC_HI
  nop
@@ -234,6 +251,7 @@ KeyDot_Run:
  vadd $v30,$v30,$v31
  lpv $v00,0,384,t8
  lpv $v01,0,392,t8
+#endif
  lpv $v02,0,400,t8
  lpv $v03,0,408,t8
  lpv $v04,0,416,t8
@@ -280,6 +298,20 @@ KeyDot_Run:
  vmadh $v28,$v13,$v23.e5
  vmadh $v28,$v14,$v23.e6
  vmadh $v28,$v15,$v23.e7
+#if T64_RSP_OPP2
+ vsar $v28,COP2_ACC_MD
+ vsar $v31,COP2_ACC_HI
+ move t0,s3
+ move s3,s1
+ vaddc $v29,$v29,$v28
+ vadd $v30,$v30,$v31
+ move s1,t0
+ sqv $v29,0,0,t9
+ sqv $v30,0,16,t9
+ addiu s6,-1
+ bnez s6,.Lk_chunk
+ nop
+#else
  vsar $v28,COP2_ACC_MD
  vsar $v31,COP2_ACC_HI
  nop
@@ -298,6 +330,7 @@ KeyDot_Run:
  addiu s6,-1
  bnez s6,.Lk_chunk
  nop
+#endif
  move s0,s2
  li s4,KO
  li t0,511
@@ -430,6 +463,15 @@ ValueDot_Run:
  lqv $v05,0,16,t9
  addiu t8,8
  addiu t6,-1
+#if T64_RSP_OPP2
+ vaddc $v29,$v29,$v04
+ vadd $v30,$v30,$v05
+ addiu t9,32
+ sqv $v29,0,-32,t9
+ sqv $v30,0,-16,t9
+ bnez t6,.Lv2_features
+ nop
+#else
  nop
  vaddc $v29,$v29,$v04
  nop
@@ -442,6 +484,7 @@ ValueDot_Run:
  addiu t9,32
  bnez t6,.Lv2_features
  nop
+#endif
  move t0,s3
  move s3,s1
  move s1,t0
