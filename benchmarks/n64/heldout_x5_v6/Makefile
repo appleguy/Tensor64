@@ -6,6 +6,7 @@ $(error Set X5V6_F=1024 or 1344)
 endif
 X5V6_G ?= 3
 X5V6_R ?= 2
+X5V6_ENGRAM_REAL ?= 0
 .DEFAULT_GOAL := all
 BUILD_DIR ?= obj
 PROJECT_ROOT ?= ../../..
@@ -13,12 +14,14 @@ SOURCE_DIR = $(PROJECT_ROOT)/benchmarks/n64/e2e_decoder_v1
 ROM_BUILD_ID ?= missing
 N64_ROM_ELFCOMPRESS = 0
 N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
-CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 -DT64_FALCON_STATUS_INDICATOR=0 -DE_F_CFG=$(X5V6_F) -DE_LOOPS_CFG=4 -DX5V6_G=$(X5V6_G) -DX5V6_R=$(X5V6_R) -DX5V6_RDRAM_LIMIT=$(X5V6_RDRAM_LIMIT) -DW7_LATCH_IN_WINDOW_ERRORS=1
+CFLAGS += -I$(SOURCE_DIR) -I$(PROJECT_ROOT)/benchmarks/n64 -O2 -fno-fast-math -ffp-contract=off -DT64_ROM_BUILD_ID='"$(ROM_BUILD_ID)"' -DT64_SC64_DEV_RELAUNCH=0 -DT64_FALCON_STATUS_INDICATOR=0 -DE_F_CFG=$(X5V6_F) -DE_LOOPS_CFG=4 -DX5V6_G=$(X5V6_G) -DX5V6_R=$(X5V6_R) -DX5V6_ENGRAM_REAL=$(X5V6_ENGRAM_REAL) -DX5V6_RDRAM_LIMIT=$(X5V6_RDRAM_LIMIT) -DW7_LATCH_IN_WINDOW_ERRORS=1
 include $(N64_INST)/include/n64.mk
 LDFLAGS += --wrap=debug_assert_func_f
 N64_CFLAGS := $(filter-out -ffast-math,$(N64_CFLAGS)) -fno-fast-math -ffp-contract=off
-N64_ROM_TITLE = "T64 X5v6 F$(X5V6_F) G$(X5V6_G)R$(X5V6_R)"
-DFS_FILES = x5_resident.bin $(foreach g,$(shell seq 0 $(shell expr $(X5V6_G) - 1)),x5v6_core_$(g).bin) engram_proj.bin prompts.bin
+X5V6_TITLE_TAG = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),R,)
+N64_ROM_TITLE = "T64 X5v6$(X5V6_TITLE_TAG) F$(X5V6_F) G$(X5V6_G)R$(X5V6_R)"
+X5V6_ENGRAM_FILES = $(if $(filter 1,$(X5V6_ENGRAM_REAL)),engram_kv_fused.bin engram_norms.bin,engram_proj.bin)
+DFS_FILES = x5_resident.bin $(foreach g,$(shell seq 0 $(shell expr $(X5V6_G) - 1)),x5v6_core_$(g).bin) $(X5V6_ENGRAM_FILES) prompts.bin
 OBJS = $(BUILD_DIR)/main.o $(BUILD_DIR)/e2e_core.o $(BUILD_DIR)/hardware_telemetry.o $(BUILD_DIR)/sc64aux.o $(BUILD_DIR)/crash_recovery.o $(BUILD_DIR)/rsp_scaled_i4.o $(BUILD_DIR)/rsp_attention_kv.o
 .PHONY: all
 all: e2e_decoder_v1.z64

@@ -67,6 +67,116 @@ def lookup(ids: list[int], i: int, j: int) -> tuple[int, int]:
     return calc_lba((a * 40503 + head * 0x9E37 + order * 0x1234) & 0xFFFF, cur)
 
 
+# ---------------------------------------------------------------- SOL11 real Engram v2 hash / LBA map
+REAL_ROWS = (98317, 163841)
+REAL_SECTORS = tuple((r + 3) // 4 for r in REAL_ROWS)
+REAL_SENTINEL = 8192
+REAL_BASE_LBA = 8192
+REAL_LAST_LBA = REAL_BASE_LBA + 4 * sum(REAL_SECTORS) - 1       # 270355
+REAL_ROW_BYTES = 34
+
+
+_M64, _M32 = (1 << 64) - 1, (1 << 32) - 1
+
+
+def _splitmix(x: int) -> int:
+    x = (x + 0x9E3779B97F4A7C15) & _M64
+    x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & _M64
+    x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & _M64
+    return x ^ (x >> 31)
+
+
+def engram_v2_hash(n: int, k: int, tokens: list[int], num_rows: int, seed: int = 0) -> int:
+    """Copy of experiments/t64_quality/export_engram_v2.py engram_v2_hash (that module imports torch; test_heldout_x5_v6.py
+    asserts the two agree on random contexts)."""
+    base = _splitmix((seed << 16) ^ (n << 8) ^ k)
+    mult = []
+    for i in range(n + 1):
+        base = _splitmix(base + i)
+        mult.append((base & _M32) | 1)
+    h = 0
+    for j in range(n):
+        h ^= (int(tokens[j]) * mult[j]) & _M32
+    h = (h ^ (h >> 15)) & _M32
+    h = (h * mult[n]) & _M32
+    h ^= h >> 13
+    return (h & _M32) % num_rows
+
+
+def real_lookup(ids: list[int], i: int, j: int) -> tuple[int, int]:
+    """(lba, entry) of table j (order 2 heads 0..3, then order 3) for position i."""
+    cur = ids[i]; p1 = ids[i - 1] if i >= 1 else REAL_SENTINEL; p2 = ids[i - 2] if i >= 2 else REAL_SENTINEL
+    order, head = divmod(j, 4)
+    gram = [p1, cur] if order == 0 else [p2, p1, cur]
+    idx = engram_v2_hash(len(gram), head, gram, REAL_ROWS[order])
+    start = REAL_BASE_LBA + (head * REAL_SECTORS[0] if order == 0 else 4 * REAL_SECTORS[0] + head * REAL_SECTORS[1])
+    return start + idx // 4, idx % 4
+
+
+def run_replay(build: Path, manifest: dict, rows: list[bytes]) -> list[dict]:
+    """Run the host replay (shared header + CPU kernels) on the logged 8x34 B rows of the four timed tokens."""
+    import subprocess, tempfile
+    rp = manifest["replay"]
+    exe = Path(rp["exe"]) if Path(rp["exe"]).is_absolute() else build / rp["exe"]
+    with tempfile.TemporaryDirectory() as td:
+        rows_path = Path(td) / "rows.bin"; rows_path.write_bytes(b"".join(rows))
+        cp = subprocess.run([str(exe), str(build / rp["weights"]), str(build / rp["prompts"]), str(build / rp["fused"]),
+                             str(build / rp["norms"]), str(rows_path)], capture_output=True, text=True)
+    if cp.returncode:
+        raise RuntimeError(f"host replay exited {cp.returncode}")
+    out = []
+    for line in cp.stdout.strip().splitlines():
+        t = line.split()
+        out.append({"id": int(t[0]), "logits_crc": t[1], "x_before_crc": t[2], "k_q6_crc": t[3], "v_q6_crc": t[4],
+                    "x_after_crc": t[5], "scales_rewritten": int(t[6])})
+    return out
+
+
+def check_real_engram(case: str, log: str, ids: list[int] | None, manifest: dict, build: Path | None, secs_last: list[bytes],
+                      tok_rows: list[dict], eng_tok: list[dict]) -> tuple[list[str], dict]:
+    errors: list[str] = []; info: dict = {}
+    rows_rec = sorted([r for r in records(log, "T64BENCH,X5_ENGRAM_ROWS,") if r.get("case") == case and r.get("rep") == "0"],
+                      key=lambda r: int(r.get("j", "0")))
+    if len(rows_rec) != 4: return [f"{case}: expected 4 X5_ENGRAM_ROWS records, saw {len(rows_rec)}"], info
+    if len(eng_tok) != 4: errors.append(f"{case}: expected 4 X5_ENGRAM_TOK records, saw {len(eng_tok)}")
+    row_bytes: list[bytes] = []
+    for j, r in enumerate(rows_rec):
+        pos = PROMPT_LEN - 4 + j
+        hx = r.get("rows", "")
+        if len(hx) != 8 * REAL_ROW_BYTES * 2: errors.append(f"{case} tok{j}: rows payload is {len(hx) // 2} B, expected {8 * REAL_ROW_BYTES}"); continue
+        row_bytes.append(bytes.fromhex(hx))
+        if ids is not None:
+            want = [real_lookup(ids, pos, t) for t in range(8)]
+            if [int(x) for x in r["lba"].split(":")] != [w[0] for w in want] or [int(x) for x in r["entry"].split(":")] != [w[1] for w in want]:
+                errors.append(f"{case} tok{j}: logged LBA/entry differ from the real Engram v2 hash")
+            if int(r["pos"]) != pos or int(r["token"]) != ids[pos]: errors.append(f"{case} tok{j}: pos/token differ from the prompt")
+    if len(row_bytes) == 4 and len(secs_last) == 8:
+        ent = [int(x) for x in rows_rec[3]["entry"].split(":")]
+        for t in range(8):
+            if secs_last[t][ent[t] * 128:ent[t] * 128 + REAL_ROW_BYTES] != row_bytes[3][t * REAL_ROW_BYTES:(t + 1) * REAL_ROW_BYTES]:
+                errors.append(f"{case}: logged row {t} differs from the dumped sector bytes")
+    if len(row_bytes) == 4 and build is not None and "replay" in manifest:
+        try:
+            rep = run_replay(build, manifest, row_bytes)
+        except (RuntimeError, OSError, ValueError) as exc:
+            errors.append(f"{case}: host replay failed: {exc}"); rep = []
+        if len(rep) != 4: errors.append(f"{case}: host replay returned {len(rep)} tokens")
+        for j, h in enumerate(rep[:4]):
+            r = rows_rec[j]
+            if j < len(tok_rows):
+                t = tok_rows[j]
+                if h["id"] != int(t.get("id", "-1")) or h["logits_crc"] != t.get("crc", "").lower():
+                    errors.append(f"{case} tok{j}: replay id/logits CRC {h['id']}/{h['logits_crc']} != device {t.get('id')}/{t.get('crc')}")
+            for fld in ("x_before_crc", "k_q6_crc", "v_q6_crc", "x_after_crc"):
+                if h[fld] != r.get(fld, "").lower(): errors.append(f"{case} tok{j}: replay {fld} {h[fld]} != device {r.get(fld)}")
+            if j < len(eng_tok) and h["scales_rewritten"] != int(eng_tok[j].get("scales_rewritten", "-1")):
+                errors.append(f"{case} tok{j}: replay scales_rewritten {h['scales_rewritten']} != device {eng_tok[j].get('scales_rewritten')}")
+        info["replay"] = rep
+    elif len(row_bytes) == 4:
+        errors.append(f"{case}: no host replay available (manifest.replay / build dir missing)")
+    return errors, info
+
+
 def fp16_to_f32(h: int) -> np.float32:
     exp, man, sign = (h >> 10) & 31, h & 1023, h >> 15
     if exp in (0, 31):
@@ -365,9 +475,12 @@ def to_csv(events: list[dict]) -> str:
 
 # ---------------------------------------------------------------- SRAM telemetry contract
 def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: bytes | None = None,
-                     prompt_ids: list[int] | None = None, out_dir: Path | None = None) -> tuple[bool, list[str], dict]:
+                     prompt_ids: list[int] | None = None, out_dir: Path | None = None,
+                     build: Path | None = None) -> tuple[bool, list[str], dict]:
     errors: list[str] = []
     extras: dict = {"cases": {}}
+    real = manifest.get("engram") == "real"
+    extras["engram"] = "real" if real else "standin"
     if manifest.get("schema") != "tensor64-x5v6-build-v1":
         errors.append("wrong manifest schema")
     cases = manifest.get("case_ids", [])
@@ -403,18 +516,19 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
         extras["cases"][case] = info
         is_steady = case in manifest.get("steady_cases", []) or case.endswith("_steady")
         exp_list = expected.get(case, [])
-        if not exp_list:
+        real_sd = real and case in manifest.get("sd_cases", [])      # card-dependent: judged by the host replay
+        if not exp_list and not real_sd:
             errors.append(f"unexpected case {case}"); continue
 
         case_tok_rows = [r for r in all_tok_rows if r.get("case") == case and r.get("rep") == "0"]
         case_tok_rows.sort(key=lambda r: int(r.get("i", "0")))
 
         if is_steady:
-            if len(exp_list) != 4:
+            if len(exp_list) != 4 and not real_sd:
                 errors.append(f"{case}: manifest has {len(exp_list)} expected tokens, steady needs 4")
             if len(case_tok_rows) != 4:
                 errors.append(f"{case}: expected 4 E2E_TOK records, saw {len(case_tok_rows)}")
-            for j, exp in enumerate(exp_list):
+            for j, exp in enumerate(exp_list if not real_sd else []):
                 if j >= len(case_tok_rows): break
                 row = case_tok_rows[j]
                 if int(row.get("id", "-1")) != int(exp["token_id"]):
@@ -517,7 +631,7 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                 if int(s.get("window_prints", "-1")) != 0: errors.append(f"{case}: SD record printed in a window")
                 if s["scratch_crc"] != s["cpu_ref_crc"]: errors.append(f"{case}: scratch CRC != CPU reference CRC")
                 if ids is not None:
-                    want = [lookup(ids, PROMPT_LEN - 1, j) for j in range(8)]
+                    want = [(real_lookup if real else lookup)(ids, PROMPT_LEN - 1, j) for j in range(8)]
                     if [int(x) for x in s["lba"].split(":")] != [w[0] for w in want] or [int(x) for x in s["entry"].split(":")] != [w[1] for w in want]:
                         errors.append(f"{case}: logged LBAs differ from the host hash")
                 secs = []
@@ -528,12 +642,24 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                 if secs:
                     got = [f"{zlib.crc32(x) & 0xFFFFFFFF:08x}" for x in secs]
                     if got != [c.lower() for c in s["sector_crc"].split(":")]: errors.append(f"{case}: sector dump CRC differs from SRAM")
+                    elif real:
+                        eng_tok = sorted([r for r in records(log, "T64BENCH,X5_ENGRAM_TOK,") if r.get("case") == case and r.get("rep") == "0"],
+                                         key=lambda r: int(r.get("j", "0")))
+                        e2, rinfo = check_real_engram(case, log, ids, manifest, build, secs, case_tok_rows, eng_tok)
+                        errors.extend(e2); info["sd"]["real"] = rinfo
                     elif proj is not None:
                         o = engram_oracle(secs, [int(x) for x in s["entry"].split(":")], proj)
                         info["sd"]["host_oracle"] = o
                         if o.get("overflow") or f"{o['crc32']:08x}" != s["scratch_crc"].lower():
                             errors.append(f"{case}: host Engram oracle CRC {o} != device {s['scratch_crc']}")
 
+            et = sorted([r for r in records(log, "T64BENCH,X5_ENGRAM_TOK,") if r.get("case") == case and r.get("rep") == "0"],
+                        key=lambda r: int(r.get("j", "0")))
+            if (real or et) and len(et) != (4 if is_steady else 1):   # flag-0 captures predating X5_ENGRAM_TOK still verify
+                errors.append(f"{case}: expected {4 if is_steady else 1} X5_ENGRAM_TOK records, saw {len(et)}")
+            info["engram_tok"] = [{k: (int(r[k]) if k in r and k != "engram" else r.get(k)) for k in
+                                   ("decode_ticks", "quant_ticks", "gemv_ticks", "epilogue_ticks", "engram_ticks", "scales_rewritten")}
+                                  for r in et]
             if is_steady:
                 tok_sd_rows = [r for r in sd_tok_all if r.get("case") == case and r.get("rep") == "0"]
                 tok_sd_rows.sort(key=lambda r: int(r.get("j", "0")))
@@ -603,7 +729,7 @@ def main() -> None:
     build = a.build or d
     proj = (build / "engram_proj.bin").read_bytes() if (build / "engram_proj.bin").exists() else None
     out = a.output or d
-    ok, errors, extras = validate_capture(manifest, log, usb, proj, load_prompt_ids(build), out)
+    ok, errors, extras = validate_capture(manifest, log, usb, proj, load_prompt_ids(build), out, build)
     result = {"schema": "tensor64-x5v6-capture-v1", "passed": ok, "errors": errors, **extras}
     (out / "strict.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     print(json.dumps(result, indent=2, sort_keys=True))

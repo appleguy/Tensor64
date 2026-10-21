@@ -152,8 +152,8 @@ def main() -> None:
                 raise RuntimeError("guest error telemetry retained; SRAM capture failed: " + "; ".join(errors)) from exc
             (out / "telemetry.txt").write_text(telemetry_text)
             usb_text = (out / "guest_usb.log").read_text(errors="replace")
-            proj = (build / "engram_proj.bin").read_bytes()
-            ok, errors, extras = validate_capture(meta, telemetry_text, usb_text, proj, load_prompt_ids(build), out)
+            proj = (build / "engram_proj.bin").read_bytes() if (build / "engram_proj.bin").exists() else None
+            ok, errors, extras = validate_capture(meta, telemetry_text, usb_text, proj, load_prompt_ids(build), out, build)
             ok, errors = apply_guest_errors(ok, errors, fatal)
             strict = {"schema": "tensor64-x5v6-capture-v1", "passed": ok, "errors": errors, "sram_meta": sram_meta, **extras}
             (out / "strict.json").write_text(json.dumps(strict, indent=2, sort_keys=True) + "\n")

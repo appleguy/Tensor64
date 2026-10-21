@@ -14,8 +14,12 @@
 #include "x5v6_chain.h"
 #include "x5v6_trace.h"
 #include "x5v6_engram.h"
+#include "x5v6_engram_real.h"
 #include "x5v6_expected.h"
 
+#ifndef X5V6_ENGRAM_REAL
+#define X5V6_ENGRAM_REAL 0   /* 0 = stand-in (today's behavior), 1 = SOL11 real Engram v2 compute */
+#endif
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
 
@@ -25,7 +29,8 @@ DEFINE_RSP_UCODE(rsp_attention_kv);
 enum { X5_GROUPS = X5V6_G, LAYERS_PER_GROUP = 2, LOOPS_PER_GROUP = X5V6_R,
        LOADS_PER_STEP = X5_GROUPS * LAYERS_PER_GROUP, PASSES_PER_STEP = LOADS_PER_STEP * LOOPS_PER_GROUP,
        ROM_CART_BASE = 0x10000000u, ROM_CART_SIZE = 0x03fe0000u,
-       TRACE_MAIN_CAP = 16384, TRACE_ISR_CAP = 2048, ENGRAM_PROJ_CODES = 512 * 512 / 2, ENGRAM_PROJ_BYTES = 512 * 512 / 2 + 512 * 512 / 256 };
+       TRACE_MAIN_CAP = 16384, TRACE_ISR_CAP = 2048, ENGRAM_PROJ_CODES = 512 * 512 / 2, ENGRAM_PROJ_BYTES = 512 * 512 / 2 + 512 * 512 / 256,
+       ENGRAM_NORMS_BYTES = 2 * X5E_VEC * 4, EV_TOKENS = 4 };
 
 typedef enum { POL_RING, POL_P5, POL_SD_DEFERRED, POL_SD_HOLD } sched_policy;
 typedef struct { const char *name, *policy_name; sched_policy policy; bool steady; } case_cfg;
@@ -79,15 +84,30 @@ static w7_chain chain;                      /* P5 */
 static volatile uint32_t p5_active;
 static unsigned rsp_cnt[4], rsp_kind_next;  /* trace: RSP command counters per kind (gemv, key, val, engram) */
 static uint8_t *trace_mem;
-static uint8_t *engram_proj;
+static uint8_t *engram_proj;               /* stand-in: engram_proj.bin; real: engram_kv_fused.bin (1024x512) */
 static e_mat engram_mat;
+static float *engram_norms;                /* real: h_norm then k_norm, 512 f32 each (host-endian after load) */
 /* ---- SD / Engram stand-in state ---- */
 static uint8_t sd_buf[X5E_LOOKUPS][512] __attribute__((aligned(64)));
 static uint8_t sd_buf2[X5E_LOOKUPS][512] __attribute__((aligned(64)));
 static uint32_t sd_lba[X5E_LOOKUPS], sd_ent[X5E_LOOKUPS], sd_rd_ticks[X5E_LOOKUPS];
 static float eng_x[X5E_VEC] __attribute__((aligned(16)));
 static e_quant eng_q __attribute__((aligned(16)));
+#if !X5V6_ENGRAM_REAL
 static int32_t eng_dots[X5E_VEC];
+#endif
+/* Per-timed-token engram sub-stage ticks and evidence (copied/recorded in the window, formatted after it). */
+typedef struct { uint32_t decode, quant, gemv, epilogue, total, evidence, rewritten; } eng_tok_rec;
+static eng_tok_rec eng_rec[EV_TOKENS];
+static unsigned eng_tok_j;                   /* timed-token index the next engram call belongs to */
+static bool eng_timed, eng_apply;            /* record sub-stages / write the update into state.x (real, timed tokens only) */
+#if X5V6_ENGRAM_REAL
+static int32_t eng_q6[EV_TOKENS][2 * X5E_VEC] __attribute__((aligned(16)));
+static float eng_xb[EV_TOKENS][X5E_VEC], eng_xa[EV_TOKENS][X5E_VEC];
+static uint8_t eng_rows[EV_TOKENS][X5E_LOOKUPS][X5R_ROW_BYTES];
+static int32_t eng_q6_pre[2 * X5E_VEC] __attribute__((aligned(16)));    /* prefill target (output discarded) */
+static float eng_xtmp[X5E_VEC];
+#endif
 static volatile uint32_t sd_pending, sd_done, sd_failed;
 static uint32_t sd_job_ticks, sd_pi_wait_ticks, sd_deadline_hits, sd_token_start_tick, sd_job_start_tick, sd_jobs, sd_forced;
 static unsigned sd_last_job_reason;
@@ -451,7 +471,11 @@ static void sd_stats_reset(void) {
     memset(sd_rd_ticks, 0, sizeof sd_rd_ticks);
 }
 static void sd_compute_lbas(unsigned tok) {
+#if X5V6_ENGRAM_REAL
+    for (unsigned j = 0; j < X5E_LOOKUPS; ++j) sd_lba[j] = x5r_lookup(sd_ids, tok, j, &sd_ent[j]);
+#else
     for (unsigned j = 0; j < X5E_LOOKUPS; ++j) sd_lba[j] = x5e_lookup(sd_ids, tok, j, &sd_ent[j]);
+#endif
     sd_cur_token = tok;
 }
 /* The 8 reads. Only cart_card_rd_dram is inside each timed read; the CRC checks run after the window. */
@@ -522,21 +546,65 @@ static bool sd_token_start(stream_context *s, unsigned tok) {
     disable_interrupts(); sd_pending = 1; chain.sd_hold = 1; enable_interrupts();   /* sd8_deferred */
     return true;
 }
+#if !X5V6_ENGRAM_REAL
 /* Engram stand-in after executed step 0: CPU dequantize of the 8 rows into a 512-vector, quantize, one 512x512 INT4 GEMV
- * on the RSP into scratch. The output never feeds the model. */
+ * on the RSP into scratch. The output never feeds the model. Sub-stage ticks are recorded for like-for-like comparison with
+ * the real path (epilogue = 0). */
 static bool engram_standin(stream_context *s) {
     x5t(EV_ENGRAM_BEG, 0);
-    uint32_t t = TICKS_READ();
+    uint32_t t = TICKS_READ(), t1, t2, t3;
     for (unsigned j = 0; j < X5E_LOOKUPS; ++j) x5e_decode_row(sd_buf[j], sd_ent[j], eng_x + j * X5E_ROW_ELEMS);
+    t1 = TICKS_READ();
     t64_quant tq = {eng_q.act, eng_q.sums, 0.0f, X5E_VEC};
     if (!t64_quantize_act(eng_x, X5E_VEC, &tq)) { X5_STEP_FAIL("engram_quantize", "tok=%u", sd_cur_token); return false; }
     eng_q.scale = tq.scale;
+    t2 = TICKS_READ();
     rsp_kind_next = 3;
     if (!rsp_gemv(NULL, &engram_mat, &eng_q, eng_dots)) { X5_STEP_FAIL("engram_gemv", "tok=%u", sd_cur_token); return false; }
-    s->engram_ticks += TICKS_READ() - t;
+    t3 = TICKS_READ();
+    s->engram_ticks += t3 - t;
+    if (eng_timed && eng_tok_j < EV_TOKENS)
+        eng_rec[eng_tok_j] = (eng_tok_rec){t1 - t, t2 - t1, t3 - t2, 0, t3 - t, 0, 0};
     x5t(EV_ENGRAM_END, 0);
     return true;
 }
+#else
+/* SOL11 real Engram v2: 8 INT4 rows (sanitized scales) -> one t64_quantize_act -> ONE 1024x512 fused K/V GEMV -> CPU epilogue
+ * (shared header x5v6_engram_real.h). Timed tokens apply the update to state.x (the model state pass 1 reads); prefill runs
+ * everything but discards the update. Evidence copies (rows, x before/after) are timed separately (evidence). */
+static bool engram_real(stream_context *s) {
+    x5t(EV_ENGRAM_BEG, 0);
+    unsigned j = eng_tok_j < EV_TOKENS ? eng_tok_j : 0, rewritten = 0;
+    int32_t *q6 = eng_timed ? eng_q6[j] : eng_q6_pre;
+    uint32_t t = TICKS_READ(), t1, t2, t3, t4;
+    for (unsigned r = 0; r < X5E_LOOKUPS; ++r) x5r_decode_row(sd_buf[r] + sd_ent[r] * X5E_ENTRY_BYTES, eng_x + r * X5E_ROW_ELEMS, &rewritten);
+    t1 = TICKS_READ();
+    t64_quant tq = {eng_q.act, eng_q.sums, 0.0f, X5E_VEC};
+    if (!t64_quantize_act(eng_x, X5E_VEC, &tq)) { X5_STEP_FAIL("engram_quantize", "tok=%u", sd_cur_token); return false; }
+    eng_q.scale = tq.scale;
+    t2 = TICKS_READ();
+    rsp_kind_next = 3;
+    if (!rsp_gemv(NULL, &engram_mat, &eng_q, q6)) { X5_STEP_FAIL("engram_gemv", "tok=%u", sd_cur_token); return false; }
+    t3 = TICKS_READ();
+    uint32_t ev_snap = 0;
+    if (eng_timed) {
+        for (unsigned r = 0; r < X5E_LOOKUPS; ++r) memcpy(eng_rows[j][r], sd_buf[r] + sd_ent[r] * X5E_ENTRY_BYTES, X5R_ROW_BYTES);
+        memcpy(eng_xb[j], state.x, sizeof eng_xb[j]);
+        ev_snap = TICKS_READ() - t3;
+    }
+    float *xo = eng_timed ? eng_xa[j] : eng_xtmp;
+    uint32_t te = TICKS_READ();
+    x5r_epilogue(state.x, q6, eng_q.scale, engram_norms, engram_norms + X5E_VEC, xo);
+    t4 = TICKS_READ();
+    if (eng_apply) { memcpy(state.x, xo, sizeof(float) * X5E_VEC); ev_snap += TICKS_READ() - t4; }
+    uint32_t epi = t4 - te;
+    s->engram_ticks += (t3 - t) + epi;
+    if (eng_timed && eng_tok_j < EV_TOKENS)
+        eng_rec[eng_tok_j] = (eng_tok_rec){t1 - t, t2 - t1, t3 - t2, epi, (t3 - t) + epi, ev_snap, rewritten};
+    x5t(EV_ENGRAM_END, 0);
+    return true;
+}
+#endif
 /* Called when layer-pass 1 is about to start: the rows must be in RDRAM now. */
 static bool sd_pass1_ready(stream_context *s) {
     if (sd_pending) {
@@ -544,7 +612,11 @@ static bool sd_pass1_ready(stream_context *s) {
         if (!sd_service(true)) return false;
     }
     if (!sd_done || sd_failed) { X5_STEP_FAIL("engram_rows_not_ready", "tok=%u,done=%u,failed=%u", sd_cur_token, (unsigned)sd_done, (unsigned)sd_failed); return false; }
+#if X5V6_ENGRAM_REAL
+    return engram_real(s);
+#else
     return engram_standin(s);
+#endif
 }
 
 static void w7_window_begin(void) {
@@ -757,6 +829,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     ring_init(&stream.ring);
     w7_chain_init(&chain, (uint32_t)stream.total_loads);
     sd_pending = 0; sd_done = 0; sd_failed = 0; sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); rsp_kind_next = 0;
+    eng_timed = false; eng_apply = false; eng_tok_j = 0; memset(eng_rec, 0, sizeof eng_rec);
     x5t_on = 0; x5t_in_isr = 0; x5t_reset(); e_stage_hook = NULL;
     if (sd && !sd_init_done) {
         if (!sd_bringup()) goto fail;
@@ -840,6 +913,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
 
     e_stage_hook = stage_hook;
     x5t_on = 1;
+    eng_timed = sd; eng_apply = sd && X5V6_ENGRAM_REAL;     /* real path: only the timed tokens update state.x */
 
     for (unsigned j = 0; j < num_timed; ++j) {
         unsigned dec_idx = first_timed_pos + j;
@@ -848,6 +922,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         sd_stats_reset();
         stream.model_pass_index = traffic_steps; stream.tok_pass = 0;
         stream.trace_decode_boundaries = true; stream.nbnd = 0;
+        eng_tok_j = j;
 
         w7_window_begin();
         tok_t0[j] = TICKS_READ();
@@ -877,6 +952,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
 
     x5t_on = 0; e_stage_hook = NULL;
     stream.trace_decode_boundaries = false;
+    eng_timed = false; eng_apply = false;
 
     if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,decode", name, rep); goto fail; }
     if (!irq && stream.pending) { dma_wait(); stream.pending = false; stream.in_flight--; }
@@ -888,6 +964,10 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
 
     for (unsigned j = 0; j < num_timed; ++j) {
         unsigned exp_id = 0; uint32_t exp_crc = 0;
+        if (X5V6_ENGRAM_REAL && sd) {   /* card-dependent: ids and logits CRCs go to the log (E2E_TOK); the host replay judges them */
+            if (tok_id[j] < 0) { X5_STEP_FAIL("decode_failed", "case=%s,rep=%u,j=%u", name, rep, j); goto fail; }
+            continue;
+        }
         if (!x5v6_expected(name, rep, j, &exp_id, &exp_crc)) {
             X5_STEP_FAIL("expected_lookup", "case=%s,rep=%u,j=%u", name, rep, j); goto fail;
         }
@@ -906,6 +986,11 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         w7_log("T64BENCH,E2E_TOK,case=%s,rep=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u,compute_ticks=%u,ctx=%u\n",
                name, rep, j, tok_id[j], tok_crc[j], tok_t0[j], tok_t1[j], dt, compute_ticks, tok_pos[j]);
         log_stages(name, rep, 1, tok_stages[j], compute_ticks);
+        if (sd)
+            w7_log("T64BENCH,X5_ENGRAM_TOK,case=%s,rep=%u,j=%u,decode_ticks=%u,quant_ticks=%u,gemv_ticks=%u,epilogue_ticks=%u,engram_ticks=%u,scales_rewritten=%u,evidence_ticks=%u,engram=%s\n",
+                   name, rep, j, (unsigned)eng_rec[j].decode, (unsigned)eng_rec[j].quant, (unsigned)eng_rec[j].gemv,
+                   (unsigned)eng_rec[j].epilogue, (unsigned)eng_rec[j].total, (unsigned)eng_rec[j].rewritten,
+                   (unsigned)eng_rec[j].evidence, X5V6_ENGRAM_REAL ? "real" : "standin");
     }
 
     if (cfg->steady) {
@@ -945,16 +1030,27 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         }
         static float cpu_x[X5E_VEC] __attribute__((aligned(16)));
         static e_quant cpu_q __attribute__((aligned(16)));
-        static int32_t cpu_dots[X5E_VEC];
         uint32_t sec_crc[X5E_LOOKUPS];
         for (unsigned j = 0; j < X5E_LOOKUPS; ++j) sec_crc[j] = x5e_crc32(0, sd_buf[j], 512);
-        uint32_t scratch_crc = x5e_crc32_i32be(eng_dots, X5E_VEC);
+#if X5V6_ENGRAM_REAL
+        static int32_t cpu_dots[2 * X5E_VEC];
+        const unsigned dots_n = 2 * X5E_VEC;
+        const int32_t *dev_dots = eng_q6[EV_TOKENS - 1];     /* the last timed token's rows are still in sd_buf */
+        unsigned unused_rw = 0;
+        for (unsigned j = 0; j < X5E_LOOKUPS; ++j) x5r_decode_row(sd_buf[j] + sd_ent[j] * X5E_ENTRY_BYTES, cpu_x + j * X5E_ROW_ELEMS, &unused_rw);
+        t64_mat pm = {X5R_KV_ROWS, 512, engram_proj, engram_proj + X5R_KV_CODES};
+#else
+        static int32_t cpu_dots[X5E_VEC];
+        const unsigned dots_n = X5E_VEC;
+        const int32_t *dev_dots = eng_dots;
         for (unsigned j = 0; j < X5E_LOOKUPS; ++j) x5e_decode_row(sd_buf[j], sd_ent[j], cpu_x + j * X5E_ROW_ELEMS);
-        t64_quant ctq = {cpu_q.act, cpu_q.sums, 0.0f, X5E_VEC};
         t64_mat pm = {512, 512, engram_proj, engram_proj + ENGRAM_PROJ_CODES};
+#endif
+        uint32_t scratch_crc = x5e_crc32_i32be(dev_dots, dots_n);
+        t64_quant ctq = {cpu_q.act, cpu_q.sums, 0.0f, X5E_VEC};
         bool cpu_ok = t64_quantize_act(cpu_x, X5E_VEC, &ctq) && t64_gemv_i4_q6(&pm, &ctq, cpu_dots);
-        bool match = cpu_ok && !memcmp(cpu_dots, eng_dots, sizeof cpu_dots);
-        uint32_t cpu_crc = cpu_ok ? x5e_crc32_i32be(cpu_dots, X5E_VEC) : 0u;
+        bool match = cpu_ok && !memcmp(cpu_dots, dev_dots, dots_n * sizeof(int32_t));
+        uint32_t cpu_crc = cpu_ok ? x5e_crc32_i32be(cpu_dots, dots_n) : 0u;
         bool reread = true;
         for (unsigned j = 0; j < X5E_LOOKUPS && reread; ++j) {
             if (cart_card_rd_dram(sd_buf2[j], sd_lba[j], 1u) != 0) reread = false;
@@ -967,6 +1063,29 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
             c += snprintf(rds + c, sizeof rds - c, j ? ":%u" : "%u", (unsigned)sd_rd_ticks[j]);
             d += snprintf(crcs + d, sizeof crcs - d, j ? ":%08x" : "%08x", (unsigned)sec_crc[j]);
         }
+#if X5V6_ENGRAM_REAL
+        for (unsigned j = 0; j < num_timed; ++j) {      /* post-hoc evidence; the host replay consumes these lines */
+            unsigned pos = first_timed_pos + j;
+            char lb[128], en[32], hx[X5E_LOOKUPS * X5R_ROW_BYTES * 2 + 1]; int la = 0, ea = 0;
+            for (unsigned r = 0; r < X5E_LOOKUPS; ++r) {
+                uint32_t e, l = x5r_lookup(sd_ids, pos, r, &e);
+                la += snprintf(lb + la, sizeof lb - la, r ? ":%u" : "%u", (unsigned)l);
+                ea += snprintf(en + ea, sizeof en - ea, r ? ":%u" : "%u", (unsigned)e);
+                hex_line(hx + r * X5R_ROW_BYTES * 2, eng_rows[j][r], X5R_ROW_BYTES);
+            }
+            uint32_t qk = 0, qv = 0;
+            for (unsigned i = 0; i < X5E_VEC; ++i) {
+                uint32_t uk = (uint32_t)eng_q6[j][i], uv = (uint32_t)eng_q6[j][X5E_VEC + i];
+                uint8_t bk[4] = {(uint8_t)(uk >> 24), (uint8_t)(uk >> 16), (uint8_t)(uk >> 8), (uint8_t)uk};
+                uint8_t bv[4] = {(uint8_t)(uv >> 24), (uint8_t)(uv >> 16), (uint8_t)(uv >> 8), (uint8_t)uv};
+                qk = x5e_crc32(qk, bk, 4); qv = x5e_crc32(qv, bv, 4);
+            }
+            w7_log("T64BENCH,X5_ENGRAM_ROWS,case=%s,rep=%u,j=%u,pos=%u,token=%u,lba=%s,entry=%s,rows=%s,x_before_crc=%08x,k_q6_crc=%08x,v_q6_crc=%08x,x_after_crc=%08x\n",
+                   name, rep, j, pos, (unsigned)(((unsigned)prompt_ids[2 * pos] << 8) | prompt_ids[2 * pos + 1]), lb, en, hx,
+                   (unsigned)e_crc32_be_floats(eng_xb[j], X5E_VEC), (unsigned)qk, (unsigned)qv,
+                   (unsigned)e_crc32_be_floats(eng_xa[j], X5E_VEC));
+        }
+#endif
         unsigned last_timed_pos = prompt_len - 1;
         w7_log("T64BENCH,X5_SD,case=%s,rep=%u,policy=%s,token_index=%u,reads=8,sector_bytes=512,lba=%s,entry=%s,read_ticks=%s,job_ticks=%u,jobs=%u,sd_pi_wait_ticks=%u,deadline_hits=%u,forced_jobs=%u,job_start_after_token_start_ticks=%u,engram_ticks=%llu,sector_crc=%s,scratch_crc=%08x,cpu_ref_crc=%08x,cpu_ref_match=%u,reread_match=%u,window_prints=%u,ticks_per_sec=%u\n",
                name, rep, cfg->policy_name, last_timed_pos, lbas, ents, rds, (unsigned)sd_job_ticks, (unsigned)sd_jobs, (unsigned)sd_pi_wait_ticks,
@@ -1025,8 +1144,9 @@ int main(void) {
     w7_log("T64BENCH,X5_SOL5_PROFILE,library=video_cached_wait_build1,gemv_overlay=scaled_gemv_cached_wait,batch_linears=0,swiglu_execution=prepared_cpu,profile_core=1\n");
     w7_log("T64BENCH,X5_CONTRACT,context=128,prompt_tokens=128,generated_tokens=1,kv_cache_layers=%u,groups=%u,layers_per_group=%u,loops_per_group=%u,ffn=%u\n",
            (unsigned)(X5_GROUPS * LAYERS_PER_GROUP), (unsigned)X5_GROUPS, (unsigned)LAYERS_PER_GROUP, (unsigned)LOOPS_PER_GROUP, (unsigned)E_F);
-    w7_log("T64BENCH,X5V6_CONTRACT,ffn=%u,cases=%u,sd_reads_per_token=8,sd_sector_bytes=512,engram_vector=512,engram_gemv=512x512_int4,trace_event_bytes=8,trace_main_cap=%u,trace_isr_cap=%u,rdram_limit=%u\n",
-           (unsigned)E_F, (unsigned)N_CASES, (unsigned)TRACE_MAIN_CAP, (unsigned)TRACE_ISR_CAP, (unsigned)X5V6_RDRAM_LIMIT);
+    w7_log("T64BENCH,X5V6_CONTRACT,ffn=%u,cases=%u,sd_reads_per_token=8,sd_sector_bytes=512,engram_vector=512,%strace_event_bytes=8,trace_main_cap=%u,trace_isr_cap=%u,rdram_limit=%u\n",
+           (unsigned)E_F, (unsigned)N_CASES, X5V6_ENGRAM_REAL ? "engram_gemv=1024x512_int4_fused_kv,engram=real," : "engram_gemv=512x512_int4,",
+           (unsigned)TRACE_MAIN_CAP, (unsigned)TRACE_ISR_CAP, (unsigned)X5V6_RDRAM_LIMIT);
     if (get_memory_size() != 8388608 || dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) goto failed;
     PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = 5; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 1;
     if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) goto failed;
@@ -1044,10 +1164,24 @@ int main(void) {
     const uint8_t *ids = pb + 20;
     sd_ids = pb + 20;
     size_t proj_n = 0;
+#if X5V6_ENGRAM_REAL
+    if (!load_asset("engram_kv_fused.bin", (void **)&engram_proj, &proj_n) || proj_n != X5R_KV_BYTES) {
+        X5_STEP_FAIL("engram_kv", "bytes=%u,expected=%u", (unsigned)proj_n, (unsigned)X5R_KV_BYTES); goto failed;
+    }
+    engram_mat = (e_mat){X5R_KV_ROWS, 512, engram_proj, engram_proj + X5R_KV_CODES};
+    void *norms_raw = NULL; size_t norms_n = 0;
+    if (!load_asset("engram_norms.bin", &norms_raw, &norms_n) || norms_n != ENGRAM_NORMS_BYTES) {
+        X5_STEP_FAIL("engram_norms", "bytes=%u,expected=%u", (unsigned)norms_n, (unsigned)ENGRAM_NORMS_BYTES); goto failed;
+    }
+    engram_norms = memalign(16, ENGRAM_NORMS_BYTES);
+    if (!engram_norms) goto failed;
+    for (unsigned i = 0; i < 2 * X5E_VEC; ++i) engram_norms[i] = rdf32be((const uint8_t *)norms_raw + 4 * i);
+#else
     if (!load_asset("engram_proj.bin", (void **)&engram_proj, &proj_n) || proj_n != ENGRAM_PROJ_BYTES) {
         X5_STEP_FAIL("engram_proj", "bytes=%u,expected=%u", (unsigned)proj_n, (unsigned)ENGRAM_PROJ_BYTES); goto failed;
     }
     engram_mat = (e_mat){512, 512, engram_proj, engram_proj + ENGRAM_PROJ_CODES};
+#endif
     trace_mem = memalign(64, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));
     if (!trace_mem) { X5_STEP_FAIL("trace_alloc", "bytes=%u", (unsigned)((TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev))); goto failed; }
     memset(trace_mem, 0, (TRACE_MAIN_CAP + TRACE_ISR_CAP) * sizeof(x5_ev));

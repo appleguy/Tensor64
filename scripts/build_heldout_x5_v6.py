@@ -32,9 +32,11 @@ OWN = "benchmarks/n64/heldout_x5_v6/"
 DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_r1")
 SOURCE_REF = "8e73370"
 OWN_FILES = ["x5v6_main.c", "x5v6_common.h", "x5v6_chain.h", "x5v6_ring_sched.h", "x5v6_trace.h", "x5v6_engram.h",
-             "host_oracle.c", "Makefile", "test_x5v6_sched.c", "test_x5v6_engram.c", "host_engram_oracle.c"]
+             "x5v6_engram_real.h", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
+             "test_x5v6_engram.c", "host_engram_oracle.c"]
 SCRIPT_FILES = ["scripts/build_heldout_x5_v6.py", "scripts/run_heldout_x5_v6_physical.py",
-                "experiments/t64_quality/verify_heldout_x5_v6.py", "experiments/t64_quality/test_heldout_x5_v6.py"]
+                "experiments/t64_quality/verify_heldout_x5_v6.py", "experiments/t64_quality/test_heldout_x5_v6.py",
+                "experiments/t64_quality/test_heldout_x5_v6_engram_real.py"]
 CASES = ["p5_steady", "p5_sd8_hold_steady"]
 FFN = 1344
 RDRAM_LIMIT = 8_357_228              # owner stretch tier
@@ -51,9 +53,13 @@ PI_MS_PER_LOAD = 93.47               # v5 F1344 measured: 6 loads = 560.8 ms (PI
 CPU_MS_PER_PASS_BOUND = 50.0         # deliberately generous per-pass compute bound for the session-time estimate
 STUB_CASES: list[str] = []
 TRACE_MAIN_CAP, TRACE_ISR_CAP = 16384, 2048
+SOL11_DIR = ROOT / "docs/research_notes/manual_sol_20261020/sol11"
+KV_ROWS, KV_FUSED_BYTES, NORMS_BYTES = 1024, 264_192, 2 * 512 * 4   # fused K/V asset, h_norm+k_norm
 ENGRAM_PROJ_CODES = 512 * 512 // 2
 ENGRAM_PROJ_BYTES = ENGRAM_PROJ_CODES + 512 * 512 // 256
 RUNTIME_STATE_ESTIMATE = 512_000
+# real path statics: eng_q6 4x1024x4 + eng_xb/eng_xa 2x4x512x4 + eng_rows 4x8x34 + prefill q6 4096 + eng_xtmp 2048 + norms (loaded copy) 4096
+REAL_STATIC_BYTES = 4 * 1024 * 4 + 2 * 4 * 512 * 4 + 4 * 8 * 34 + 4096 + 2048 + 4096
 
 
 def set_ffn_width(f: int) -> None:
@@ -70,6 +76,46 @@ def engram_proj_blob(seed: int) -> bytes:
     if len(codes) != ENGRAM_PROJ_CODES or len(blob) != ENGRAM_PROJ_BYTES:
         raise ValueError("engram projection layout changed")
     return blob
+
+
+def quantize_proj_q15(w: np.ndarray) -> tuple[bytes, bytes]:
+    """SOL11 contract projection quantizer: 8x64 tiles, scale = max(absmax/7, 1/32768) stored as round_even(scale*32768) clipped
+    [1, 32767] (a source needing > 32767 is rejected, never silently altered), codes requantized ties-to-even against the
+    stored scale and saturated to [-8, 7]. Returns the existing pack_tiles (codes, scales) bytes."""
+    from experiments.t64_quality.e2e_decoder_v1.blobfmt import pack_tiles
+    rows, cols = w.shape
+    tile = w.astype(np.float64).reshape(rows // 8, 8, cols // 64, 64).transpose(0, 2, 1, 3)
+    scale = np.maximum(np.abs(tile).max(axis=(-2, -1)) / 7.0, 1.0 / 32768.0)
+    q15 = np.rint(scale * 32768.0).astype(np.int64)
+    if q15.max() > 32767:
+        raise ValueError("projection tile needs a Q15 scale above 32767; refusing to saturate")
+    q15 = np.clip(q15, 1, 32767)
+    eff = (q15.astype(np.float64) / 32768.0)[..., None, None]
+    codes = np.clip(np.rint(tile / eff), -8, 7).transpose(0, 2, 1, 3).reshape(rows, cols).astype(np.int8)
+    return pack_tiles(codes, q15)
+
+
+def sol11_fusion():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sol11_fusion_pack", SOL11_DIR / "sol11_fusion_pack.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+def engram_real_assets(seed: int) -> dict[str, bytes]:
+    """Deterministic synthetic SOL11 assets: Wk, Wv ~ N(0, 0.02) FP32 512x512 quantized per contract and fused (264,192 B);
+    h_norm, k_norm = 1 + 0.01 N(0,1) as 512 BE f32 each."""
+    rng = np.random.default_rng(seed + 11)
+    wk = rng.normal(0.0, 0.02, (512, 512)).astype(np.float32)
+    wv = rng.normal(0.0, 0.02, (512, 512)).astype(np.float32)
+    kc, ks = quantize_proj_q15(wk)
+    vc, vs = quantize_proj_q15(wv)
+    fused = sol11_fusion().fuse(kc + ks, vc + vs)
+    nrng = np.random.default_rng(seed + 12)
+    norms = base.f32be(1.0 + 0.01 * nrng.normal(size=512)) + base.f32be(1.0 + 0.01 * nrng.normal(size=512))
+    if len(fused) != KV_FUSED_BYTES or len(norms) != NORMS_BYTES:
+        raise ValueError("engram real asset sizes are wrong")
+    return {"engram_kv_fused.bin": fused, "engram_norms.bin": norms}
 
 
 def cnt(text: str, old: str) -> None:
@@ -227,6 +273,18 @@ def compile_oracle(source: Path, work: Path, f: int, groups: int, loops: int) ->
     return out
 
 
+def compile_replay(source: Path, work: Path, f: int, groups: int, loops: int) -> Path:
+    cc = shutil.which("cc") or shutil.which("gcc")
+    if not cc:
+        raise RuntimeError("host C compiler is unavailable")
+    cdir = source / CORE
+    out = work / f"host_engram_replay_f{f}_g{groups}r{loops}"
+    subprocess.run([cc, "-O2", "-std=c11", "-fno-fast-math", "-ffp-contract=off", f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}",
+                    "-I" + str(cdir), str(cdir / "host_engram_replay.c"), str(cdir / "e2e_core.c"), "-lm", "-o", str(out)],
+                   check=True, cwd=ROOT)
+    return out
+
+
 def host_expected_4tok(exe: Path, weights: bytes, prompts: bytes, name: str, d: Path, f: int, build: str) -> list[dict[str, Any]]:
     wp, pp = d / f"{name}.bin", d / "prompts.bin"
     wp.write_bytes(weights); pp.write_bytes(prompts)
@@ -302,8 +360,9 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
 
 
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
-              inst: Path, seed: int) -> dict[str, Any]:
+              inst: Path, seed: int, engram: str = "standin") -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = FFN
+    real = engram == "real"
     cfg = {"limit": RDRAM_LIMIT}; cases = CASES
     out.mkdir(parents=True, exist_ok=False)
     source, work, oracle_dir = out / "source", out / "build", out / "oracle"
@@ -311,7 +370,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     fsroot = work / "obj/fsroot"; fsroot.mkdir(parents=True)
     assets = {"x5_resident.bin": inputs["x5_resident"]}
     assets.update({f"x5v6_core_{g}.bin": blob for g, blob in enumerate(inputs["x5_cores"])})
-    assets.update({"engram_proj.bin": engram_proj_blob(seed), "prompts.bin": inputs["prompts"]})
+    assets.update(engram_real_assets(seed) if real else {"engram_proj.bin": engram_proj_blob(seed)})
+    assets["prompts.bin"] = inputs["prompts"]
     for name, data in assets.items():
         (fsroot / name).write_bytes(data)
     hashes = dict(source_hashes)
@@ -323,11 +383,14 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build)
     expected = {}
     for case in cases:
-        if case in STEADY_CASES:
+        if real and case in SD_CASES:
+            expected[case] = []          # card-dependent: judged by the host replay, not a build-time constant
+        elif case in STEADY_CASES:
             expected[case] = tokens_4
         else:
             expected[case] = [tokens_4[3]]
-    hashes["generated_expected_header"] = write_expected_header(cdir / "x5v6_expected.h", expected, cases)
+    hashes["generated_expected_header"] = write_expected_header(cdir / "x5v6_expected.h", expected, [c for c in cases if expected[c]])
+    replay_exe = compile_replay(source, work, f, groups, loops) if real else None
     for name, data in assets.items():
         hashes[f"asset:{name}"] = w7.sha256(data)
     hashes["source_prompts.json"] = w7.sha256(prompts_src.read_bytes())
@@ -342,9 +405,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     env = dict(os.environ, N64_INST=inst_s)
     env["PATH"] = str(Path(inst_s) / "bin") + os.pathsep + env.get("PATH", "")
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
-    build_id = f"t64rom1:x5v6{build}f{f}{fingerprint[:18]}"
+    build_id = f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
-           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
+           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
@@ -372,7 +435,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     geometry = layer_geometry(assets, groups, loops)
     trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
     static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2
-    estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + ENGRAM_PROJ_BYTES + trace_bytes + static_state
+    estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
                 + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
     if estimate >= cfg["limit"]:
         raise ValueError(f"F{f} conservative live-asset/state estimate {estimate} exceeds RDRAM limit {cfg['limit']}")
@@ -391,8 +454,14 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "trace_cases": list(cases), "notrace_case": None,
         "trace": {"event_bytes": 8, "main_cap": TRACE_MAIN_CAP, "isr_cap": TRACE_ISR_CAP,
                   "transport": "USB debugf X5TR lines (hex, 16 events/line); SRAM telemetry carries counts and CRC32 of the 8-byte BE records"},
-        "engram": {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128, "row": "32B INT4 + BE FP16 scale",
-                   "start_lba": 8192, "last_lba": 524288, "proj_asset": "engram_proj.bin", "proj_sha256": w7.sha256(assets["engram_proj.bin"])},
+        "engram": engram,
+        "engram_layout": {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128, "row": "32B INT4 + BE FP16 scale",
+                   "start_lba": 8192, "last_lba": 524288, "proj_asset": "engram_proj.bin", "proj_sha256": w7.sha256(assets["engram_proj.bin"])} if not real else
+                         {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128,
+                          "row": "32B INT4 + BE FP16 scale (34 B), scale sanitized on the ROM", "start_lba": 8192, "last_lba": 270355,
+                          "kv_asset": "engram_kv_fused.bin", "kv_sha256": w7.sha256(assets["engram_kv_fused.bin"]),
+                          "norms_asset": "engram_norms.bin", "norms_sha256": w7.sha256(assets["engram_norms.bin"]),
+                          "gemv": "1024x512 fused K/V INT4 (K = Q6[0..511], V = Q6[512..1023])"},
         "repetitions_per_case": 1, "context_tokens": 128, "plan": plan,
         "geometry": geometry, "rdram_limit_bytes": cfg["limit"], "rdram_strict_bytes": RDRAM_STRICT,
         "rdram_estimate_kind": "conservative input-asset bytes + engram projection + trace buffers + 512000 B state allowance + KV/model growth over v5's 6 layers; physical high-water is emitted by the ROM",
@@ -415,7 +484,16 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     manifest["build_inputs_sha256"] = w7.sha256(json.dumps(hashes, sort_keys=True).encode())
     w7.json_write(out / "manifest.json", manifest)
     shutil.copyfile(prompts_src, out / "source_prompts.json")
-    (out / "engram_proj.bin").write_bytes(assets["engram_proj.bin"])
+    if real:
+        for name in ("engram_kv_fused.bin", "engram_norms.bin"):
+            (out / name).write_bytes(assets[name])
+        (oracle_dir / "weights_full.bin").write_bytes(inputs["x5_full"]); (oracle_dir / "prompts.bin").write_bytes(inputs["prompts"])
+        manifest["replay"] = {"exe": str(replay_exe.relative_to(out)) if replay_exe.is_relative_to(out) else str(replay_exe),
+                              "weights": "oracle/weights_full.bin", "prompts": "oracle/prompts.bin",
+                              "fused": "engram_kv_fused.bin", "norms": "engram_norms.bin"}
+        w7.json_write(out / "manifest.json", manifest)
+    else:
+        (out / "engram_proj.bin").write_bytes(assets["engram_proj.bin"])
     return manifest
 
 
@@ -425,6 +503,8 @@ def main() -> None:
     ap.add_argument("--builds", nargs="+", choices=sorted(BUILDS), default=list(BUILDS))
     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
+    ap.add_argument("--engram", choices=("standin", "real"), default="standin",
+                    help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
     ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
     ap.add_argument("--allow-dirty", action="store_true", help="skip the committed-sources check (host experiments only)")
     a = ap.parse_args()
@@ -447,7 +527,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
