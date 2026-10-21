@@ -140,6 +140,33 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 
 | ~12:2x 10-21 (owner -> t64-lead, routed to me by peer note 12:22:24, LOST in the #72 relaunch; recovered at restart #73) | "For RDRAM testing, have we tested adjusting / more aggressive timing of the memory? Is there a way to set different timing depending on whether we are accessing the Expansion Pak to see if we can extract slightly better timing off of the on-board memory?" | chat answer 12:3x (restart #73) + selector (probe or skip) | ANSWERED + selector 12:3x -> "Probe after Engram batch" (desc: "After the SOL11 Engram batch, one ROM tightens row timing (RAS_INTERVAL) on the onboard chips only, then on the Pak only, measures row-miss latency plus a bit-exact pattern test, then restores. It may hang the console, so you'd need to be there for a reset. About 30 min of console.") -> OPEN NEXT after SOL11: build that ROM myself (quota brake), freeze predictions, ask owner by selector for presence before running. Facts: not tested (read-only B-P1/B-P2 v2 only); per-chip RAS/REF/MIN_INTERVAL + MODE possible, DELAY broadcast; Pak = onboard NEC same regs/speed; ANALYTIC gain <0.5% |
 | 12:2x 10-21 (restart #73, mid-turn) | "I think you lost a peer note from T64 coordinator about my RDRAM timing question! If true, debug how to avoid this race condition with z-agent lead" | SendMessage to z-agent-lead 12:3x (timeline + fixes 1-4); this row | CONFIRMED lost (and the 4090 prompt too); z-agent Lead FIXED d8720cf (re-check idle before /exit; late inputs from the old transcript appended as "ARRIVED DURING THE CLEAR WINDOW, UNANSWERED"; no Escape during a tool call; zagent-peer waits for the pane lock). Fix 3 NOT done: I pause my /goal myself BEFORE running zagent-self-clear. At my next self-clear check relaunch.log (no escape) + restart prompt |
+## HANDOFF #73 (12:4x PDT 2026-10-21, self-clear at ~255k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt updated #73: framed on S1 pick CDB3 952.4 ms, ~48 ms headroom). BEFORE zagent-self-clear: run
+  `herdr-goal pause self "<reason>"` FIRST (z-agent fix 3 not done; Escape no longer sent during a tool call, d8720cf). At restart:
+  check relaunch.log shows no escape for wA:p1 and any late input appears under "ARRIVED DURING THE CLEAR WINDOW" (z-agent asked).
+QUOTA BRAKE until Fri 10-23 04:00: no zd/Claude/Codex/ChatGPT dispatches; I code/review myself.
+DONE #73: S1 pick CDB3 verified (walk: C4->CDB1 replace, CDB2 keep, CDB3 replace at -0.0521 <= -0.0336, margin 0.0185); owner told;
+  owner selectors: long run WAITS for MoE pair (sent verbatim to t64-lead), RDRAM timing-write probe AFTER SOL11 (owner must be present).
+  (A) probe review DONE: SOURCE verdict = SD-DMA->BRAM ungated (memory_arbiter.sv:52 vs :42 SDRAM gated), SD_READ accepts BRAM
+  0x1FFE0000-0x1FFE2000 (cfg.c:705-722, :225-229), BUSY set by FPGA on write (n64_cfg.sv:146-152), MCU runs CMD18/sync/CMD12 (sd.c:565-600).
+  Fixes + ROM v2 b097141a + scorer + 12 host tests; PREDICTIONS FROZEN aae193b (12:35, 24 preds P1-P15, json
+  docs/research_notes/2026-10-21_sd_pi_overlap_predictions_v1.json). Console run STARTED 12:35 Moshi wA:t2G (tmp/t64-codesign/sdpi_run.sh),
+  capture /Volumes/NVM/Tensor64-Private/working/sd_pi_overlap_probe/captures/20261021T193526Z/ (score.txt + score_summary.json written by
+  the script; marker tmp/t64-codesign/sdpi_run.done).
+NEXT (order):
+  1. If not yet done: read sdpi_run.done + score.txt; results note docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md
+     (MEASURED-PHYS table, HIT/MISS per P with residuals, verdict, what it means for CDB3: ~6 ms/token back + extra Engram reads ~0.04 ms
+     each if P6/P7/P10 hit) + ledger row + skills fix (n64-summercart64 + n64-cartridge-streaming-engram "0% overlap" -> serialized by
+     libcart ordering; BRAM path measured; drill-down ref file for the SC64 SD path; n64-research is local-only, never push) + tell owner.
+  2. SOL11 (B) review of 5958f8a: R5 OK (steady block only logs; num_timed=4=EV_TOKENS so sd_buf = token 3 rows = eng_q6[3]).
+     R1 OPEN: e_step's be.prepare_layer call is not in any .c/.h under benchmarks (rg); find it (e2e_core include / .inc) and confirm
+     call index == ROM pass index 1. R6 OPEN: evidence_ticks inside the token window vs scoring rule 0a0ffdb. Then verifier diff
+     (verify_heldout_x5_v6.py recomputes LBA from ids vs logged lba), builder --engram, run host tests; commit dirty x5v6_main.c
+     (log eng_lba/eng_ent as read) with the review; rebuild 4 ROMs from one commit (N64_INST=$HOME/.local/share/n64-toolchain, space-free);
+     batch g3l2 control/real x3 interleaved under sc64_session; score SOL11 (a)-(e).
+  3. After SOL11: RDRAM RAS_INTERVAL onboard-only/Pak-only probe (owner selector), predictions frozen, ask owner presence by selector.
+  4. attn_headwise_gate trainer flag (HANDOFF #72 NEXT 3); review d7f20ea/74a9f9b FPGA survey, tell owner (FPGA ask 11:5x).
+
 ## HANDOFF #72 (12:4x PDT 2026-10-21, self-clear at ~210k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (owner rejected the pause 12:5x; not met: SD/PI probe unreviewed/unrun, SOL11 not started; same text in goals/t64-codesign.txt). If it is not active at restart: herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt".
 QUOTA BRAKE (z-agent Lead 12:0x, owner selector): no new zd/Claude/Codex/ChatGPT dispatches until Fri 10-23 04:00 PDT; local Qwen OK;
