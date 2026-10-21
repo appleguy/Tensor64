@@ -118,6 +118,24 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~23:4x 10-20 (relayed by zvoice-lead) | "Tell the others to let Qwen idle until 2am except for z-voice; after that they can scale up using it as a zd target and agentic helper, and test batch widths, etc." (Qwen3.8 Flash-Next, Mac gateway :18083) | this row | STANDING: send nothing to it before 2:00 AM PDT 10-21; after that it may be a zd target / helper. I use none now |
 | ~00:5x 10-21 (relayed by zvoice-lead) | "Unload persona models and unblock other work that would have waited to 2AM. Load and use batched Qwen, tape simulator, etc" | this row; supersedes the 2 AM hold above | STANDING: Qwen (:18083) open now as zd target / agentic helper / batch-width tests; Mac Host Lead decides reload (currently evicted). Nothing of mine was waiting on it |
 
+## HANDOFF #58 (09:2x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+No /goal active (x5 v5 goal met at #57). Owner asks: none new except the Qwen rows (hold lifted 00:5x).
+PICK INPUT COMPLETE: ledger row 'G2 2.8B WAVE: COMBO_C4 SEED SPREAD' (08:4x): COMBO_C4 2-seed mean 2.9927 (s1996 2.9914, s1997
+  2.9940, spread 0.0026), beats COMBOnoC4 (3.0155, 1 seed) by 0.0228 (f 0.0074); X0 mean 3.1761. Physical: x5 v5 31a52bd COMBO_C4
+  580.3 ms wall MEASURED-PHYS (+SIM real Engram ~26 -> ~606 ms, 1.65 tok/s); wave40's SIM 672 ms is superseded. L18d NorMuon
+  PROMISING-SMALL, default OFF (991f6ab); a NorMuon arm in my next wave needs its own pre-registration.
+PEER t64-lead 09:2x: WRX80 GPU 0, GPU 1 and 3090 IDLE, no queued rows; "send run specs (wave rows, paired NorMuon arm with a
+  pre-registration, probes) and I'll append + prioritise; reply only if you have rows". I had none ready -> did NOT reply.
+NEXT 1 (set a /goal for it; no owner decision needed to design): propose COMBO_C4 as the architecture base (ledger row) + a scale-up
+  wave of 3-4 trainer-ready rows on COMBO_C4 for the idle GPUs (650M tokens like wave40, X0/COMBO_C4 controls reused), send to t64-lead.
+  Levers: (a) Engram table size on SD (ms ~flat: same 8 reads/token): current engram_v2 orders [2,3], heads 4, d_head 64, rows
+  [1,179,648, 1,966,080], INT4 (codesign/tools/g2_wave_candidates_v1.json id G2COMBO_3x2x2_e12x_f1344_sd_ring_cr) -> compute SD bytes
+  and headroom to 512 MB first; (b) width/depth inside ~667 ms with the owner stretch tier (time + memory +10%; list overshoot +
+  recovery levers); (c) optional paired NorMuon arm. Each row: SIM ms/token labeled (anchor = x5 v5 MEASURED-PHYS), RDRAM/SDRAM/SD
+  bytes, pre-registered rule (beat COMBO_C4 by > f). Tools: SIM v2.3 + sweep 4c8f214 (20,246 designs) + Pareto v3; queue row format
+  experiments/t64_quality/queue_long_v2_append_wave41_g2_2p8b_wave_v1.json. Then tell owner (selector: lift the training gate on
+  COMBO_C4 base? / scale-up wave go).
+
 ## HANDOFF #57 (23:5x PDT 2026-10-20) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal x5 v5 COMPLETE (items 1-5): host tests 14 pass; predictions 39153f8 on origin 22:58:26 < batch 22:58:53; 6/6 strict PASS,
 parked, no reset; scorer 19bc5c7 reviewed+accepted; results note 31a52bd (31/31 interval, 8/9 binary, Brier 0.096; only miss =
@@ -1502,3 +1520,4 @@ Facts for picks (kept):
 - 2026-10-20 23:0x PDT handoff #53: a2f0 landed (a3ec7db, 99ac405); ROM diff reviewed OK, receipt RDRAM wrong (use v4 measured + deltas); verifier review half done; self-clear at ~202k.
 - 2026-10-20 22:52 PDT restart #54 (machine clock; #53 label '23:0x' ran ahead): goal KEPT (x5 v5 items 1-5 open: verifier review half done, host tests not run, predictions not frozen, console not run; proof transcript-visible, no clock target); herdr-goal self scheduled.
 - 2026-10-20 23:0x PDT handoff #55: verifier review done + fixes 6d59464/40df77d; SRAM overflow fixed; build_r3; predictions frozen 39153f8; console batch wA:t27 running; scorer zd d766; self-clear at ~202k.
+- 2026-10-21 09:2x PDT handoff #58: s1997 landed (pick input complete); t64-lead offers 3 idle GPUs; next = COMBO_C4 pick + scale-up wave rows.
