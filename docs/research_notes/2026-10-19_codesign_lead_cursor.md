@@ -146,6 +146,43 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:5x 10-21 (selector) | graphics scope -> "Token text console (Recommended), Lower-res / VI-off windows, Small animated visual" + "Some kind of very small visual, can be updated between tokens, even just as a loading indicator, or some kind of cheap fading effect to add new tokens" | graphics-interleave plan (after RDRAM timings) | OPEN: SIM RDRAM-contention model for these 4 graphics loads, calibrated by a probe |
 | 13:5x 10-21 | "Let's stop using LLMs to estimate times, and instead always use the simulator plus LLMs improving the simulator implementation and sophistication, writing physical code to ground / tune the simulator, ensuring our modeling is complex enough to capture the nuances of the hardware like the SC64 BRAM stuff, etc. From now on, try to use GLM and/or DS runs for reasoning, model architecture, complex code improvements, overall audits, simulator development, etc." | memory feedback-sim-not-llm-time-estimates.md; relayed verbatim to glm-lead + z-agent-lead | STANDING: frozen predictions = SIM output (or "SIM gap" + calibration probe); no LLM ms forecasts; GLM/DS for SIM dev/architecture/audits |
 
+## HANDOFF #77 (13:5x PDT 2026-10-21, self-clear at ~251k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: the Engram goal is MET (proof re-verified live in #76); I ran `herdr-goal clear self` before this clear. No goal is active now.
+NEW STANDING RULE (owner 13:5x, OWNER ASKS row + memory feedback-sim-not-llm-time-estimates.md): frozen predictions = SIM output or
+  "SIM gap" + calibration probe; no LLM ms forecasts; GLM/DS (local, not under the quota brake) for SIM dev/architecture/audits/code.
+LANDED #76-#77: ebb294e cursor; 4da0632 GLM/DS prompt t64_19 (docs/research_notes/glm_ds_prompts_20261021/: prompt json sha 741c8a15,
+  grading t64_19_grading_v1.md with held-out H1-H5, staged in glm-lead t64-prompts/; peer note went to session
+  colibri-optimization-20261014-9e (glm-lead pane w9:p1; SendMessage "glm-lead" was unreachable), owner words verbatim);
+  z-agent-lead told the owner rule; 36742ed R-P3 RAS probe ROM source (benchmarks/n64/rdram_ras_probe/, builds clean, dev sha 25199e8c,
+  NOT verified, NOT run).
+PEER (logged, no reply needed): t64-lead 13:5x CDB3s seed 1997 CONFIRMED (ledger 9767104): G2-val NLL 3.1051 vs A7 3.1489, Delta -0.0438;
+  2-seed mean -0.0480 (bar -0.0158); 0.710x A2 tok/s; S1 pick CDB3 stands on two seeds; DMA_MOE14 running GPU 0, MOE8 next; MoE beats
+  CDB3 only at NLL <= 3.1069. Owner told in chat 13:5x (this turn).
+R-P3 FACTS: RAS_INTERVAL = reg 6, logical = 4 bit-reversed 5-bit fields precharge|sense<<8|imp_restore<<16|exp_restore<<24
+  (libdragon boot/rdram.c:68-76); NEC boot (1,7,10,4) = 040a1c10 on chips 0/2/4/6 (B-P1). IPL3 re-inits RDRAM ONLY on cold boot
+  (ipl3.c:277 RI_SELECT==0): a reset button / AUX reboot KEEPS tuned RAS -> after a hang the owner must POWER-CYCLE; the ROM repairs
+  stale RAS at start. Code+heap < 0x80000 (chip 0), stack top of chip 6 -> DUTs chip 2 (0x200000) and chip 4 (0x400000) only.
+  Owner selector 13:5x "Run when built (Recommended)": run as soon as host checks pass; on hang push a notification asking for a POWER CYCLE.
+NEXT (order):
+  1. R-P3 host side: benchmarks/n64/rdram_ras_probe/verify_capture.py (lines "T64RAS,"; runner usb_log.txt prefixes each line with a
+     host timestamp; CRC = zlib.crc32 over emitted lines (META, ADDR, REG, PI, ISO, BASE, STEP_*, RESTORE, COMBO_*, BASE_END, DUT_DONE,
+     FINAL; not START/TRY/DONE/AUX_IDLE/ERROR) == DONE crc32, count == lines; strict: no ERROR, ISO others_unchanged=1 both DUTs,
+     BASE pass=1, every RESTORE pass=1, BASE_END pass=1, FINAL match=1 x4, PI ref crc == host payload (gen_pi_payload, 196608 B, src
+     aligned to 64 KiB) ; summary: per chip per field last passing value, timing deltas vs BASE (miss ns/access = (t_miss-ovh)/2048
+     ticks*21.33 ns), agg/margin) + synthetic fixture test. Code review of main.c once more (esp. verify_full dwell first_addr logic).
+  2. Frozen predictions BEFORE the console (commit): structural only per the new rule: baseline 040a1c10 x4; ISO isolated; t_hit
+     unchanged within 1% for every passing step (RAS fields act only on row ops); no hang; SIM gap: no RDRAM row-timing term in
+     codesign/tools/recalibrated_simulator_v2.py -> this probe calibrates ns per field step per device; held-out later = x5 v6 decode
+     at agg vs boot RAS (SIM-predicted after calibration).
+  3. Rebuild with T64_RAS_BUILD_ID=<commit>, receipt (sha256), run: python3 scripts/run_rdram_probe_physical.py --rom
+     benchmarks/n64/rdram_ras_probe/t64_rdram_ras.z64 --expect-sha <sha> --done-prefix 'T64RAS,DONE' --output
+     /Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/captures/<stamp> --session-limit 600 (check sc64_reserve status first;
+     Neural Life reservation expired 13:43). Results note + ledger + SIM row-timing term + tell owner (onboard vs Pak most aggressive).
+  4. Graphics interleave (owner 13:4x + selector 13:5x: text console, low-res/VI-off windows, small animated visual, "very small visual
+     ... between tokens ... loading indicator ... cheap fading effect"): SIM RDRAM-contention model for those loads + calibration
+     probe; consider a GLM/DS SIM-dev prompt for it.
+  5. Score GLM/DS t64_19 answers when they land (run their sc64_cart_sim.py vs grading file). Then HANDOFF #75 NEXT 1-3, 5.
+
 ## RESTART #76 (13:34 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review: KEEP as is (outcome already met before the clear; the relaunch re-set it; this session re-verified every proof item live:
   frozen SOL11 preds sha 99ac4aca unedited since 8104cef; SD/PI preds unedited since aae193b; 4 SOL11 r2 ROM sha256 match the note;
@@ -1895,3 +1932,4 @@ Facts for picks (kept):
 - 12:4x 10-21 #73: (A) DONE: SD/PI overlap YES via SC64 BRAM (MEASURED-PHYS, strict PASS, 22/24 HIT, 8-read token -5.4 ms); results + ledger committed; skills fixed; owner told. Next: SOL11 (B) after self-clear.
 - 12:39-12:5x 10-21 restart #74: goal KEEP; 5958f8a review done (R1/R5/R6 ok, F1/F2 fixed 7ff1af4); 4 ROMs r2; DMEM 3424; scorer committed pre-results; SOL11 batch launched 12:44 wA:t2H.
 - 13:0x-13:3x 10-21: SOL11 6/6 PASS scored (4/6 HIT + bit-exact; (c) MISS: compute hidden); CDB3 g5l2 4/4 PASS, 6/6 HIT, 950.99 ms; fresh3 t64_17 scored; console released to Neural Life 13:31; owner told; goal met; handoff #75.
+- 13:5x 10-21 #77: goal proof re-verified (#76); owner asks 13:4x-13:5x recorded; t64_19 GLM/DS prompt 4da0632; owner rule SIM-not-LLM (memory); R-P3 RAS ROM 36742ed (not run); CDB3 s1997 confirmed (t64-lead) told owner; self-clear at ~251k.
