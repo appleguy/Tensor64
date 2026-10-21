@@ -123,6 +123,9 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 parked, no reset; scorer 19bc5c7 reviewed+accepted; results note 31a52bd (31/31 interval, 8/9 binary, Brier 0.096; only miss =
 2.5 ms between-token gap); ledger 1c73630; model_fit z-agent 7b3832c + d03e805; t64-lead told (no reply needed); owner told in chat.
 Peers (info): t64-lead wave40 verdict COMBOnoC4 PROMOTED, COMBO_C4 beats it by 0.0156 > f; wave41 2.8B pre-registered 57adda5.
+Peer t64-lead (after #57): G2 2.8B WAVE VERDICT (ledger): X0 3.1761, COMBOnoC4 3.0155 (-0.1606), COMBO_C4 2.9914 (-0.1847); lift
+  persists + grew; C4 > noC4 by 0.0241 (f 0.0074); facts NLL +0.009/+0.011 (slightly worse); one seed/arm, COMBO_C4_s1997 running.
+  PICK INPUT: COMBO_C4 = best quality + MEASURED-PHYS 580.3 ms wall (SIM ~606 with real Engram) -> propose the pick after s1997 lands.
 NEXT candidates (pick after goal review; none started): (a) v6 SD service point inside pass 0 (steady +16/+19 ms -> <= ~6-10 ms
 saving, HYPOTHESIS) with predictions frozen first; (b) phase-model gap term + wall-period scoring; (c) session-3 -1.5 ms offset
 check; (d) items out of the last goal: 337a model-check review, schedule tooling step 2 (SimPy replay), W4 4-way grading after MoE
