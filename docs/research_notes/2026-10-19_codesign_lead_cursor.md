@@ -111,6 +111,30 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 17:0x 10-20 | "Can you run yours in the Tensor64 project?" (ChatGPT project) | relayed verbatim to z-agent-lead 17:0x with project id g-p-699aa35e7b108191b3f04302a6d14b89 (read-only sidebar query; holds the earlier GEMV/ML-ideas/visualizer threads) | PROJECT FLAG LANDED (z-agent 98b9121, peer 17:1x): `zd send --new chatgpt --chatgpt-project g-p-699aa35e7b108191b3f04302a6d14b89`; SOL10 uses it (first real send not yet proven by z-agent). z-agent Lead tries moving SOL8/SOL9 into the project itself, herdrs me only if the owner must tap. Told owner in chat 17:1x |
 | 17:3x 10-20 | upload "Tensor64 and the N64's Underused Hardware - An Esoteric-Feature Audit" + "Any inspiration here?" | verbatim 2026-10-20_owner_upload_esoteric_feature_audit_v1.md; assessment 2026-10-20_esoteric_feature_audit_assessment_v1.md | ANSWERED in chat: mostly done/measured (LUV+acc = SOL7 loss; RSP norm/softmax = SOL5 10-15 loss 580/639 ms; VI +0.32/+0.99%; CDE <0.2%; LD/SD already o64; TLB not needed). Carry-over = fixed-point-end-to-end block contract -> BACKLOG for the SIM/architecture pick; no new thread |
 
+## HANDOFF #41 (19:42 PDT 2026-10-20, usage pause relayed by z-agent-lead; self-clear at effort high) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+PAUSE (peer z-agent-lead 19:4x, not the owner): "Owner paused all agents for usage; window reset 7:20 PM PDT. Write your handoff,
+  run zagent-self-clear (effort high where set), then resume only urgent work; batch messages; no reply." -> resume only urgent work.
+  DONE: model_fit SOL8/SOL9 interim grades (its other ask) = z-agent c344977 (LOCAL commit, not pushed: z-agent main was ahead 4
+  with other Leads' commits + a dirty mac-host LOG; z-agent Lead pushes). /goal: none set (pause). No owner asks since #40.
+FINDING (ANALYTIC from committed data, this session): C3 as trained = 2 groups x 3 layers x 2 loops (arch n_groups 2,
+  n_physical_layers 3 PER GROUP, loops 2; params 17.58M = 6 layers x 2.23M + emb 4.19M). On the N64 that layout's ring needs 4 layer
+  slots -> RDRAM stretch +412,056 B (+5.4%) (Pareto v3 note, stretch section); no ring = 843.5 MEASURED-PHYS (b24). The 3 groups x 2
+  layers x 2 loops layout has the same 6 physical layers and 12 passes, its ring fits strictly (3 slots) and is MEASURED-PHYS 492.4
+  ms/token (x5g3_ring_cr, f1024, no Engram; ledger 10-19 23:30; SIM v2.3 542.0, -10.07%); SIM row
+  D_pingpong_g2_2_2_f1024_engram_6x_sd_ring_cr 568.2 (523.5 corrected), RDRAM 6,824,704 B. => the G2 wave should train 3x2x2, not 2x3x2.
+NEXT 1 (urgent-ish: t64-lead asked; send ONE concise msg only when t64-lead is active again): G2 first-wave arm draft:
+  X0 x2 seeds (floor); C3' = 3x2x2 alone (n_groups 3, n_physical_layers 2, loops 2, core_resident false: keeps C3's -0.089?);
+  COMBO = C3' + C1 Engram 12x (rows 1,179,648/1,966,080) + C4 FFN 1344; COMBO-minus-C4 (C4 = smallest lift -0.017 and dearest in the
+  ring regime: streamed layer ~1.12 -> ~1.36 MB INT4, PI floor ~460 -> ~550+ ms ANALYTIC, ring +~0.7 MB RDRAM, may overshoot);
+  MoE out; NorMuon riding = t64-lead's call (L18c adoption task first). BEFORE sending: SIM v2.3 on COMBO rows
+  (`codesign/tools/capacity_candidates_v1.py --candidates <custom JSON> --sim-version v2.3 --out-dir <scratch>`) for ms + RDRAM
+  high-water vs 7,597,480 B; label SIM.
+NEXT 2: held-out console check of COMBO's schedule: worker (zd send --auto bounded-code) makes an x5 v4 builder from
+  scripts/build_heldout_x5_pingpong_v3.py (GROUPS/LAYERS/LOOPS + MAT_SHAPE FFN 1024 hard-coded) with f1344 + Engram SD reads interleaved
+  with ring PI streaming (shared cart bus = SOL10 'D' question); freeze SIM first; sc64_session. Re-tests the in-sample ring correction
+  on new geometry (ledger 10-19 23:30 asked for it). Good /goal candidate once unpaused (outcome: combo N64 ms measured vs frozen SIM).
+NEXT 3: MC600/G1 on the six final.pt (unchanged). NEXT 4: SOL8 1df0 / SOL9 2c46 input_required at 19:40; SOL10 after one closes.
+
 ## HANDOFF #40 (19:4x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: none active (ladder-scorer goal MET 18:4x). Owner asks this session: none new (only peers). Owner told the ladder result in chat 19:4x.
 LADDER SCORED (ledger dcac0f1): scorer 327bff4 unchanged, inputs 36/36 zhash OK; output Tensor64-Private/working/cloud_ladder_v1/
@@ -1172,3 +1196,4 @@ Facts for picks (kept):
 - 18:25 RESTART #39 (self-clear). Owner asks last 60 min: none new (18:1x rows present). No active goal at restart (#38 W4 goal was met + cleared). Live: SOL8/SOL9 input_required, ladder results empty. New goal = pre-registered ladder scorer: task 836974f -> zd 20261020-182825-d24f (agy-flash); goal scheduled via herdr-goal self.
 - 18:28-18:39 ladder scorer goal: zd d24f agy-flash a8fbe92 (6.5 min); independent 8-scenario fixture review found 3 defects (float boundary, append-mode restarts, fallback for unscored arms) -> 327bff4; ledger dc55909; model_fit d6b3a13; t64-lead batched msg sent. mac-host-lead 18:3x: SC64/Private write hold until "swapped" (no session of mine running; no reply needed).
 - 18:5x-19:4x Private->Vault move hold lifted (swapped, symlink verified 43a85dd). t64-lead: six arms landed -> scored unchanged (327bff4), ledger dcac0f1; owner told; self-clear #40 at ~200k.
+- 19:39 RESTART #40->#41 (self-clear). Live: SOL8/SOL9 input_required; no new Sol commits since da00768. Found: C3 trained 2x3x2 needs a 4-slot ring (RDRAM +5.4% stretch); 3x2x2 = same passes, fits, MEASURED-PHYS 492.4 -> G2 wave should train 3x2x2 (HANDOFF #41). 19:4x z-agent-lead (peer): owner usage pause -> model_fit SOL8/SOL9 interim grades z-agent c344977 (local), handoff #41, self-clear at effort high.
