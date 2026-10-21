@@ -111,6 +111,14 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 17:0x 10-20 | "Can you run yours in the Tensor64 project?" (ChatGPT project) | relayed verbatim to z-agent-lead 17:0x with project id g-p-699aa35e7b108191b3f04302a6d14b89 (read-only sidebar query; holds the earlier GEMV/ML-ideas/visualizer threads) | PROJECT FLAG LANDED (z-agent 98b9121, peer 17:1x): `zd send --new chatgpt --chatgpt-project g-p-699aa35e7b108191b3f04302a6d14b89`; SOL10 uses it (first real send not yet proven by z-agent). z-agent Lead tries moving SOL8/SOL9 into the project itself, herdrs me only if the owner must tap. Told owner in chat 17:1x |
 | 17:3x 10-20 | upload "Tensor64 and the N64's Underused Hardware - An Esoteric-Feature Audit" + "Any inspiration here?" | verbatim 2026-10-20_owner_upload_esoteric_feature_audit_v1.md; assessment 2026-10-20_esoteric_feature_audit_assessment_v1.md | ANSWERED in chat: mostly done/measured (LUV+acc = SOL7 loss; RSP norm/softmax = SOL5 10-15 loss 580/639 ms; VI +0.32/+0.99%; CDE <0.2%; LD/SD already o64; TLB not needed). Carry-over = fixed-point-end-to-end block contract -> BACKLOG for the SIM/architecture pick; no new thread |
 
+## RESTART #42 (19:44 PDT 2026-10-20, usage pause still on) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: none (only urgent work during the pause; the one urgent item finished inside the restart turn). No owner asks since #40.
+DONE #41 NEXT 1: SIM v2.3 on the G2 combos (candidates codesign/tools/g2_wave_candidates_v1.json, output
+  codesign/results/g2_wave_sim_v1/ predictions.json sha256 ca7aa5bd); ledger 134808d (+ time label fix); arm list sent to t64-lead 19:4x
+  (no reply needed): X0 x2; C3' 3x2x2 alone; C3'+C1 f1024 (568.2 SIM, fits, 823M unique); +C4 only if a slot is free (672.2, +18,264 B).
+  The 19:4x ledger "~634 ms" combo sum was wrong (C4 +104 ms in ring regime) -> corrected in 134808d.
+NEXT (after the pause lifts): #41 NEXT 2 (x5 v4 held-out ROM for C3'+Engram 12x, f1024 first; freeze SIM 568.2 first), #41 NEXT 3-4.
+
 ## HANDOFF #41 (19:42 PDT 2026-10-20, usage pause relayed by z-agent-lead; self-clear; no relaunch override for t64-codesign, so charter Opus xhigh kept: the owner "Sonnet Leads xhigh to high" selector names Sonnet Leads) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 PAUSE (peer z-agent-lead 19:4x, not the owner): "Owner paused all agents for usage; window reset 7:20 PM PDT. Write your handoff,
   run zagent-self-clear (effort high where set), then resume only urgent work; batch messages; no reply." -> resume only urgent work.
