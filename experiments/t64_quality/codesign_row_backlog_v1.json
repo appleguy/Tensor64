@@ -33,7 +33,7 @@
   {
    "rank": 1,
    "id": "CDB1_G4_4x2x2_f1344_s1996",
-   "status": "ready",
+   "status": "running",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -122,7 +122,8 @@
     "verdict": "SCALE-UP iff Delta <= -2f (-0.0158) AND zero non-finite loss/grad; PROMISING iff -2f < Delta <= -f -> run the same arch at seed 1997 vs A7 (3.1489) and pool; else NO GAIN AT 650M (numbers recorded). A 2.8B-token or long-run claim needs its own arm.",
     "reported_not_verdict": "train tok/s vs A2, peak GB, in-run val curve vs A2, simplewiki/facts NLL; for CDB2 also Delta(CDB2) - Delta(CDB1) (loops vs unique layers at ~equal N64 ms)"
    },
-   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound."
+   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
+   "started": "2026-10-21 09:4x PDT GPU 1 (t64-lead), run dir T:\\z-scratch\\t64q1\\runs\\t64lead_cdb1_G4, marker T:\\z-scratch\\t64q1\\cdb1_DONE.txt"
   },
   {
    "rank": 2,
