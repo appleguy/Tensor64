@@ -1101,3 +1101,4 @@ Facts for picks (kept):
   (val_nll_fineweb @4959, 4-point curve, lift rule + validity gates), then local MC600/G1 on the final.pt files; ledger row; tell owner.
 - 16:5x owner: Sol series useful? + kick off another manual series (row added). Answered usefulness in chat; next series = SOL8
   CPU-stage cut (HANDOFF #34 NEXT 2). VI r2 mode 2 started 16:52:18. Self-clear #34 at ~200k (hook).
+- 2026-10-20 17:2x restart #35->#36: VI batch r2 m2 bit-exact 439.933 (16:56); goal set 16:58; SOL8/SOL9 briefs 7ca1bfc dispatched zd 1df0/2c46 17:03; owner: SOL10 after one closes, fleet cap 2 ChatGPT threads, run in Tensor64 ChatGPT project (relayed to z-agent-lead with project id); SOL10 draft b0d91ee; self-clear at ~200k.
