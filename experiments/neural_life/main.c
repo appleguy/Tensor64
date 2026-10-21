@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include "weights.h"
+#include "fine_world.h"
 #include "../../benchmarks/n64/crash_recovery.h"
 #include "../../benchmarks/n64/sc64aux.h"
 
@@ -80,6 +81,24 @@
 #ifndef LIFE_VERSION_CELLS
 #define LIFE_VERSION_CELLS 0
 #endif
+#ifndef LIFE_FINE_WORLD
+#define LIFE_FINE_WORLD 0
+#endif
+#ifndef LIFE_FINE_BANDS
+#define LIFE_FINE_BANDS 2
+#endif
+#ifndef LIFE_WAIT_MS
+#define LIFE_WAIT_MS 55
+#endif
+#ifndef LIFE_PROFILE
+#define LIFE_PROFILE 0
+#endif
+#if LIFE_FINE_WORLD && (!LIFE_CPU_ART || !LIFE_HIRES || !LIFE_MICRODOMAINS || !LIFE_CPU_CACHED_FB || !LIFE_VERSION_CELLS)
+#error "Fine-world incremental renderer requires CPU cached + fine tissue + fixed version cells"
+#endif
+#if LIFE_FINE_WORLD && (LIFE_FINE_H % LIFE_FINE_BANDS != 0)
+#error "Fine-world bands must partition 120 rows evenly"
+#endif
 #if LIFE_VERSION_CELLS && (!LIFE_HIRES || !LIFE_CPU_ART)
 #error "Cell version badge requires fine CPU scanout"
 #endif
@@ -114,7 +133,14 @@
 #define LIFE_SCREEN_H 240
 #define LIFE_RESOLUTION RESOLUTION_320x240
 #endif
-#if LIFE_HIRES
+#if LIFE_FINE_WORLD && (LIFE_SCREEN_W != 256 || LIFE_SCREEN_H != 240)
+#error "Fine-world prototype requires 256x240 RGB5551 VI"
+#endif
+#if LIFE_FINE_WORLD
+#define TEX_W LIFE_FINE_W
+#define TEX_H LIFE_FINE_H
+#define LIFE_PARTICLE_COUNT 768
+#elif LIFE_HIRES
 /* CI8 64x48 = 3072 B + TLUT 512 B => 3584 B; under RDP TMEM 4096 B.
    Height 48 is intentionally non-64 to avoid CI8+TLUT overflow. */
 #define TEX_W 64
@@ -129,7 +155,7 @@
 #if LIFE_MICRODOMAINS && !LIFE_HIRES
 #error "Fine-grained microdomains require 64x48 texture"
 #endif
-#if TEX_CELLS+512 > 4096
+#if !LIFE_CPU_ART && TEX_CELLS+512 > 4096
 #error "CI8 texture + TLUT exceed RDP TMEM"
 #endif
 #ifndef LIFE_NEURAL_STRIDE
@@ -178,6 +204,14 @@ static uint8_t mote_density[TEX_CELLS], mote_trail[TEX_CELLS];
 static uint8_t micro_phase[2][TEX_CELLS];
 static unsigned micro_current;
 #endif
+#if LIFE_FINE_WORLD
+static uint8_t macro_driver[CELLS], macro_light[CELLS];
+/* Consistent 32x32 macro snapshot for every stripe in a fine generation;
+   avoids new chemical concentrations appearing mid-sweep as a visible seam. */
+static uint8_t fine_driver_snapshot[CELLS],fine_light_snapshot[CELLS];
+static uint8_t fine_energy[TEX_CELLS];
+static uint32_t fine_generation;
+#endif
 
 static unsigned index_of(int x,int y) {
     return ((unsigned)y&31u)*N+((unsigned)x&31u);
@@ -204,6 +238,10 @@ static void seed_blob(int cx,int cy,int radius) {
     }
 }
 static void reset_world(void) {
+#if LIFE_FINE_WORLD
+    fine_generation=0;
+    for(int i=0;i<TEX_CELLS;i++)fine_energy[i]=0;
+#endif
 #if LIFE_MICRODOMAINS
     micro_current=0;
     for(int i=0;i<TEX_CELLS;i++){
@@ -228,6 +266,16 @@ static void reset_world(void) {
     if(mode==0){seed_blob(16,16,3);seed_blob(9,23,3);seed_blob(25,8,3);}
     else if(mode==1){seed_blob(16,16,3);seed_blob(15,21,3);seed_blob(21,17,3);}
     else {seed_blob(5,5,2);seed_blob(25,25,2);seed_blob(25,5,2);seed_blob(5,25,2);}
+#if LIFE_FINE_WORLD
+    /* Exact fine driver reinitialized after each controller reset. */
+    for(int i=0;i<CELLS;i++){
+        float c=state[current][i].a[1]*255.f;
+        macro_driver[i]=(uint8_t)(c>255.f?255.f:(c<0.f?0.f:c));
+        macro_light[i]=(uint8_t)(26+macro_driver[i]*3/4);
+    }
+    memcpy(fine_driver_snapshot,macro_driver,sizeof(macro_driver));
+    memcpy(fine_light_snapshot,macro_light,sizeof(macro_light));
+#endif
 }
 static void disturbance(int type,int cx,int cy,int radius) {
     Cell *s=state[current];
@@ -264,7 +312,8 @@ static void update_motes(void) {
         particle_x[k]=(uint16_t)((particle_x[k]+vx)&8191);
         particle_y[k]=(uint16_t)((particle_y[k]+vy)&8191);
 #if LIFE_HIRES
-        int idx=((particle_y[k]*TEX_H)>>13)*TEX_W+(particle_x[k]>>7);
+        int idx=((particle_y[k]*TEX_H)>>13)*TEX_W+
+                ((particle_x[k]*TEX_W)>>13);
         if(mote_density[idx]<224)mote_density[idx]+=28;
 #else
         int idx=index_of(particle_x[k]>>8,particle_y[k]>>8);
@@ -283,7 +332,7 @@ static void update_motes(void) {
 }
 #endif
 
-#if LIFE_MICRODOMAINS
+#if LIFE_MICRODOMAINS && !LIFE_FINE_WORLD
 static void micro_step(void){
     const uint8_t *src=micro_phase[micro_current];
     uint8_t *dst=micro_phase[micro_current^1];
@@ -366,6 +415,15 @@ static void sim_step(void) {
     }
     current=!current;
     ++life_steps;
+#if LIFE_FINE_WORLD
+    for(int i=0;i<CELLS;i++){
+        const float *cell=state[current][i].a;
+        float activator=cell[1]*255.f;
+        macro_driver[i]=(uint8_t)(activator<0?0:(activator>255?255:activator));
+        float q=28.f+168.f*cell[1]+60.f*cell[2]+32.f*cell[6];
+        macro_light[i]=(uint8_t)(q<0?0:(q>255?255:q));
+    }
+#endif
 #if LIFE_MICRODOMAINS && !LIFE_SEPARATE_CADENCE
     micro_step();
 #endif
@@ -376,7 +434,40 @@ static void sim_step(void) {
         disturbance(1,(int)(next_rand()&31),(int)(next_rand()&31),3);
     }
 }
+#if LIFE_FINE_WORLD
+static void write_fine_texture_band(const uint8_t *phase,int first,int rows){
+    const uint8_t *light=fine_light_snapshot;
+    uint8_t *pixels=(uint8_t*)tex.buffer;
+    for(int y=first;y<first+rows;y++){
+        uint8_t *dst=pixels+y*tex.stride;
+        int macro_y=(y*32)/TEX_H;
+        int fy=((y*32)%TEX_H)*256/TEX_H;
+        int next_y=(macro_y+1)&31;
+        for(int x=0;x<TEX_W;x++){
+            int macro_x=x>>2, next_x=(macro_x+1)&31;
+            int fx=(x&3)*64;
+            int a=light[macro_y*32+macro_x];
+            int b=light[macro_y*32+next_x];
+            int c=light[next_y*32+macro_x];
+            int d=light[next_y*32+next_x];
+            int upper=((a*(256-fx)+b*fx)>>8);
+            int lower=((c*(256-fx)+d*fx)>>8);
+            int base=((upper*(256-fy)+lower*fy)>>8);
+            int idx=y*TEX_W+x;
+            int level=base+((int)(phase[idx]&15)-7)*4+
+                (int)fine_energy[idx]/3+(int)mote_trail[idx]*2+
+                (int)mote_density[idx]/4;
+            dst[x]=(uint8_t)(level<0?0:(level>255?255:level));
+        }
+    }
+    /* CPU makes and consumes this texture; no RDP/PI/SP DMA reader.
+       Avoid redundant cache writeback of its 15 KiB live working set. */
+}
+#endif
 static void write_texture(void) {
+#if LIFE_FINE_WORLD
+    write_fine_texture_band(micro_phase[micro_current],0,TEX_H);
+#else
     uint8_t *pixels=(uint8_t*)tex.buffer;
 #if LIFE_HIRES
     /* Interpolate the 32x32 neural chemistry into 64x48 presentation cells.
@@ -437,6 +528,7 @@ static void write_texture(void) {
     }
 #endif
     data_cache_hit_writeback(tex.buffer,tex.stride*TEX_H);
+#endif
 }
 static void update_palette(void) {
     static const uint8_t anchors[3][4][3]={
@@ -695,6 +787,13 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
            LIFE_SEPARATE_CADENCE,LIFE_MACRO_PERIOD,LIFE_MICRO_PERIOD);
     debugf("LIFE,BUILD,v=%d,filaments=%d,texture=%dx%d,cell_tag=%d\n",
         LIFE_VERSION_TAG,LIFE_FILAMENTS,TEX_W,TEX_H,LIFE_VERSION_CELLS);
+#if LIFE_FINE_WORLD
+    debugf("LIFE,FINE,bands=%d,rows_per_band=%d,simulation_cells=%d,phase_bytes=%d,energy_bytes=%d,screen_bytes=%d,dirty_bytes_per_frame=%d,wait_ms=%d,cpu=1,rsp=0,rdp=0\n",
+        LIFE_FINE_BANDS,TEX_H/LIFE_FINE_BANDS,TEX_CELLS,
+        2*TEX_CELLS,TEX_CELLS,LIFE_SCREEN_W*LIFE_SCREEN_H*2,
+        (LIFE_SCREEN_W*LIFE_SCREEN_H*2)/LIFE_FINE_BANDS,LIFE_WAIT_MS);
+    uint32_t profile_macro=0,profile_fine=0,profile_tex=0,profile_paint=0;
+#endif
     for(frame=1;;frame++){
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
@@ -708,7 +807,56 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         if(held.a)disturbance(1,cursor_x,cursor_y,3);
         if(held.b)disturbance(0,cursor_x,cursor_y,3);
         if(held.z)disturbance(2,cursor_x,cursor_y,3);
-#if LIFE_SEPARATE_CADENCE && LIFE_MICRODOMAINS
+#if LIFE_FINE_WORLD
+        /* Only update + paint one contiguous VI band this iteration.
+           The old phase buffer stays immutable until all bands finish;
+           new phase rows can be rendered immediately from destination.
+           No second 120 KiB screen and no mid-frame RDPQ synchronization. */
+        int band=(int)((frame-1u)%LIFE_FINE_BANDS);
+        int first=band*(TEX_H/LIFE_FINE_BANDS);
+        int rows=TEX_H/LIFE_FINE_BANDS;
+        uint32_t t0=TICKS_READ();
+        if(frame%LIFE_MACRO_PERIOD==0)sim_step();
+        if(band==0){
+            memcpy(fine_driver_snapshot,macro_driver,sizeof(macro_driver));
+            memcpy(fine_light_snapshot,macro_light,sizeof(macro_light));
+        }
+        uint32_t t1=TICKS_READ();
+        life_fine_step_band(micro_phase[micro_current],
+            micro_phase[micro_current^1],fine_energy,fine_driver_snapshot,
+            first,rows,fine_generation);
+        uint32_t t2=TICKS_READ();
+        write_fine_texture_band(micro_phase[micro_current^1],first,rows);
+        if(band==0)update_palette();
+        uint32_t t3=TICKS_READ();
+        life_fine_paint_band((uint16_t*)visible->buffer,visible->stride/2,
+            (const uint8_t*)tex.buffer,tex.stride,palette,version_cells,
+            first,rows);
+        /* Cached CPU pixel stores are not coherent with VI scanout;
+           flush ONLY the dirty, contiguous output band (not full FB). */
+        data_cache_hit_writeback(
+            (uint8_t*)visible->buffer+(first*2)*visible->stride,
+            (size_t)(rows*2)*visible->stride);
+        uint32_t t4=TICKS_READ();
+        if(band==LIFE_FINE_BANDS-1){micro_current^=1;fine_generation++;}
+#if LIFE_PROFILE
+        profile_macro+=t1-t0;
+        profile_fine+=t2-t1;
+        profile_tex+=t3-t2;
+        profile_paint+=t4-t3;
+        if(frame%48==0){
+            debugf("LIFE,PROFILE,frames=%lu,bands=%d,macro_ticks_per_frame=%lu,fine_ticks_per_frame=%lu,texture_ticks_per_frame=%lu,paint_flush_ticks_per_frame=%lu\n",
+                (unsigned long)frame,LIFE_FINE_BANDS,
+                (unsigned long)(profile_macro/48),
+                (unsigned long)(profile_fine/48),
+                (unsigned long)(profile_tex/48),
+                (unsigned long)(profile_paint/48));
+            profile_macro=profile_fine=profile_tex=profile_paint=0;
+        }
+#else
+        (void)t0;(void)t1;(void)t2;(void)t3;(void)t4;
+#endif
+#elif LIFE_SEPARATE_CADENCE && LIFE_MICRODOMAINS
         /* Expensive learned macrochemistry ticks 1/4 as often; fine tissue
            continues to propagate at 1/2 the display cadence. */
         if(frame%LIFE_MACRO_PERIOD==0)sim_step();
@@ -718,11 +866,13 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
 #else
         if((frame%2)==0){sim_step();write_texture();}
 #endif
+#if !LIFE_FINE_WORLD
         update_palette();
         cpu_draw_life(visible);
+#endif
         if((frame%24)==0)debugf("LIFE,CPU_ART_FRAME,frames=%lu,steps=%lu,mode=%d,width=%d,height=%d\n",
                 (unsigned long)frame,(unsigned long)life_steps,mode,LIFE_SCREEN_W,LIFE_SCREEN_H);
-        wait_ms(55);
+        if(LIFE_WAIT_MS)wait_ms(LIFE_WAIT_MS);
     }
 }
 #endif

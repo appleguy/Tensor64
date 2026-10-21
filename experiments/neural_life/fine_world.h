@@ -1,0 +1,89 @@
+/* Tensor64 Neural Life: intrinsic 128x120 excitable tissue, CPU band stepping.
+ * Pure C shared by native N64 and host tests. No dependence on RSP/RDPQ.
+ * Two fine-state buffers 30 KiB, one 15 KiB persistent excitation field.
+ * Only the owner-qualified single 120 KiB VI framebuffer is displayed.
+ */
+#ifndef T64_NEURAL_LIFE_FINE_WORLD_H
+#define T64_NEURAL_LIFE_FINE_WORLD_H
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
+
+#define LIFE_FINE_W 128
+#define LIFE_FINE_H 120
+#define LIFE_FINE_CELLS (LIFE_FINE_W*LIFE_FINE_H)
+
+static inline int life_fine_clamp(int v,int lo,int hi){
+    return v<lo?lo:(v>hi?hi:v);
+}
+
+/* Macro driver is a 32x32 byte grid, e.g. quantized Gray-Scott activator.
+ * Updating only one band from old -> new is equivalent to a full step
+ * once every band has been computed. This prevents read/write races and
+ * makes an exact host reference comparison possible. */
+static inline void life_fine_step_band(const uint8_t *oldphase,
+                                      uint8_t *newphase,
+                                      uint8_t *energy,
+                                      const uint8_t *macro_driver,
+                                      int first_row,int rows,uint32_t generation) {
+    const int last=life_fine_clamp(first_row+rows,0,LIFE_FINE_H);
+    for(int y=first_row;y<last;y++) {
+        int ym=y==0?LIFE_FINE_H-1:y-1;
+        int yp=y==LIFE_FINE_H-1?0:y+1;
+        int macro_y=y*32/LIFE_FINE_H;
+        for(int x=0;x<LIFE_FINE_W;x++) {
+            int xm=(x-1)&(LIFE_FINE_W-1),xp=(x+1)&(LIFE_FINE_W-1);
+            int i=y*LIFE_FINE_W+x;
+            unsigned phase=oldphase[i]&15u, ahead=(phase+1u)&15u;
+            int matches=(oldphase[ym*LIFE_FINE_W+x]==ahead)+
+                (oldphase[yp*LIFE_FINE_W+x]==ahead)+
+                (oldphase[y*LIFE_FINE_W+xm]==ahead)+
+                (oldphase[y*LIFE_FINE_W+xp]==ahead)+
+                (oldphase[ym*LIFE_FINE_W+xm]==ahead)+
+                (oldphase[ym*LIFE_FINE_W+xp]==ahead)+
+                (oldphase[yp*LIFE_FINE_W+xm]==ahead)+
+                (oldphase[yp*LIFE_FINE_W+xp]==ahead);
+            int driver=macro_driver[macro_y*32+(x>>2)];
+            /* Sparse chemical nucleation, reproducible under any band order;
+               high-activity colonies produce more wavefronts. */
+            uint32_t hash=((uint32_t)i*747796405u+
+                           generation*2891336453u)^0xa70c0a1du;
+            int nucleate=(driver>56 && (hash&1023u)<(unsigned)(driver>>5));
+            newphase[i]=(uint8_t)((matches||nucleate)?ahead:phase);
+            /* Local wavefront intensity, not an arbitrary pixel-edge line.
+               A slow afterglow makes branching tendrils and repair visible. */
+            unsigned kick=matches?(unsigned)(45+matches*20):0u;
+            if(nucleate && kick<140u)kick=140u;
+            unsigned prev=energy[i];
+            unsigned next=(prev*13u+kick*3u+8u)>>4;
+            energy[i]=(uint8_t)(next>255?255:next);
+        }
+    }
+}
+
+/* Paint only a contiguous piece of one permanent RGB5551 framebuffer.
+ * Current fine tissue is 128x120, exactly half N64 scanout dimensions.
+ * No DMA, color resampling, RDP/TMEM, sprite text or second FB needed. */
+static inline void life_fine_paint_band(uint16_t *fb,size_t stride,
+                                        const uint8_t *indices,
+                                        size_t texture_stride,
+                                        const uint16_t *palette,
+                                        const uint8_t *badge,
+                                        int first_row,int rows){
+    const int last=life_fine_clamp(first_row+rows,0,LIFE_FINE_H);
+    for(int y=first_row;y<last;y++){
+        const uint8_t *src=indices+(size_t)y*texture_stride;
+        for(int x=0;x<LIFE_FINE_W;x++){
+            unsigned cell=badge?(unsigned)badge[y*LIFE_FINE_W+x]:0u;
+            uint16_t c=cell?(uint16_t)(cell==2?0xd6ff:0x0843):palette[src[x]];
+            size_t offset=(size_t)(y*2)*stride+x*2;
+            /* Portable paired stores. Constant-size memcpy compiles to a
+               32-bit store on MIPS when the framebuffer is aligned, but
+               avoids type-punning a uint16_t surface through uint32_t*. */
+            uint32_t pair=((uint32_t)c<<16)|(uint32_t)c;
+            memcpy(fb+offset,&pair,sizeof(pair));
+            memcpy(fb+offset+stride,&pair,sizeof(pair));
+        }
+    }
+}
+#endif
