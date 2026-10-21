@@ -777,7 +777,7 @@
   {
    "rank": 8,
    "id": "DMA_FF_m0p0g1k1",
-   "status": "blocked",
+   "status": "ready",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -868,13 +868,13 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "blocked_by": "attn_headwise_gate trainer flag not written yet (t64-codesign writes it; status stays blocked until committed + tested)",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
   },
   {
    "rank": 9,
    "id": "DMA_FF_m0p1g1k0",
-   "status": "blocked",
+   "status": "ready",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -965,13 +965,13 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "blocked_by": "attn_headwise_gate trainer flag not written yet (t64-codesign writes it; status stays blocked until committed + tested)",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
   },
   {
    "rank": 10,
    "id": "DMA_FF_m1p0g1k0",
-   "status": "blocked",
+   "status": "ready",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -1070,13 +1070,13 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "blocked_by": "attn_headwise_gate trainer flag not written yet (t64-codesign writes it; status stays blocked until committed + tested)",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
   },
   {
    "rank": 11,
    "id": "DMA_FF_m1p1g1k1",
-   "status": "blocked",
+   "status": "ready",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -1175,8 +1175,8 @@
     "verdict": "per design_moe_attention_v1 (backlog top level); this row reports Delta, zero non-finite loss/grad, router telemetry if MoE"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "blocked_by": "attn_headwise_gate trainer flag not written yet (t64-codesign writes it; status stays blocked until committed + tested)",
-   "design": "design_moe_attention_v1"
+   "design": "design_moe_attention_v1",
+   "unblocked": "2026-10-21 12:5x PDT t64-codesign: attn_headwise_gate flag in t64cs_hybrid.py (default off, byte-identical off; tests test_t64cs_attn_headwise_gate.py); set arch.attn_headwise_gate=true. Note: experiments/cloud_probe/t64cs_hybrid.py copy does NOT have the flag (WRX80 path only)."
   },
   {
    "rank": 12,

@@ -114,6 +114,10 @@ class T64CSConfig:
     # top_k=1 only: keep the raw softmax gate prob instead of renormalising it to exactly 1.0, which cuts the router off
     # from the task loss (W5 MoE fault diagnosis 93f0403, arm D). Default False = legacy, byte-identical forward.
     moe_top1_raw_gate: bool = False
+    # Head-wise output gate (Qiu et al. 2025 "Gated Attention"): per query head, sigmoid(attn_norm(x) @ W_g[d, n_heads])
+    # scales the SDPA output before o_proj. W_g stays FP (d x n_heads = 4096 MACs/step on N64). Default False = no
+    # parameter, byte-identical state_dict/forward.
+    attn_headwise_gate: bool = False
 
     @property
     def group_loop_counts(self) -> Tuple[int, ...]:
@@ -329,8 +333,10 @@ class HashedEngram(nn.Module):
 
 
 def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, qat: bool,
-              kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
-    """GQA attention with T64Q1Attention weights; optionally attend over externally supplied (roped) K/V."""
+              kv: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
+              gate: Optional[nn.Linear] = None) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+    """GQA attention with T64Q1Attention weights; optionally attend over externally supplied (roped) K/V and scale each
+    query head's output by sigmoid(gate(x)) before o_proj."""
     b, s, _ = x.shape
     q_fn = fake_quantize_tile_int4 if qat else (lambda w: w)
     q = F.linear(x, q_fn(attn.q_proj.weight)).view(b, s, attn.n_heads, attn.head_dim).transpose(1, 2)
@@ -343,6 +349,8 @@ def attention(attn: T64Q1Attention, x: torch.Tensor, cos: torch.Tensor, sin: tor
         q, _ = apply_rotary_pos_emb(q, q[:, :1], cos, sin)
     rep = attn.num_kv_groups
     out = F.scaled_dot_product_attention(q, k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1), is_causal=True)
+    if gate is not None:
+        out = out * torch.sigmoid(gate(x)).transpose(1, 2).unsqueeze(-1)
     out = F.linear(out.transpose(1, 2).contiguous().view(b, s, -1), q_fn(attn.o_proj.weight))
     return out, (k, v)
 
@@ -355,6 +363,8 @@ class CoreBlock(nn.Module):
         self.ffn_norm = RMSNorm(cfg.d_model, eps=cfg.rms_norm_eps)
         self.shared_ffn = SwiGLU(cfg.d_model, cfg.shared_ffn_hidden)
         self.experts = StreamedExpertPool(cfg.d_model, cfg.expert_ffn_hidden, cfg.num_experts) if cfg.use_moe else None
+        if cfg.attn_headwise_gate:
+            self.attn_gate = nn.Linear(cfg.d_model, cfg.n_heads, bias=False)
 
 
 class T64CSHybrid(nn.Module):
@@ -490,7 +500,7 @@ class T64CSHybrid(nn.Module):
 
     def _dense_block(self, blk, x, step_w, cos, sin, qat, shared_kv):
         x = x + step_w
-        a, kv = attention(blk.attn, blk.attn_norm(x), cos, sin, qat, shared_kv)
+        a, kv = attention(blk.attn, blk.attn_norm(x), cos, sin, qat, shared_kv, getattr(blk, "attn_gate", None))
         x = x + a
         x = x + blk.shared_ffn(blk.ffn_norm(x), qat=qat)
         return x, kv
@@ -571,7 +581,7 @@ class T64CSHybrid(nn.Module):
                         else:
                             idx, w = tied[layer]
                     shared_kv = kv_cache.get(layer) if cfg.kv_share_loops and r > 0 else None
-                    a, kv = attention(blk.attn, h_attn, cos, sin, qat, shared_kv)
+                    a, kv = attention(blk.attn, h_attn, cos, sin, qat, shared_kv, getattr(blk, "attn_gate", None))
                     if cfg.kv_share_loops and r == 0:
                         kv_cache[layer] = kv
                     x = x + a
@@ -700,7 +710,8 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
 
     group_core = P * (attn + shared)
     resident_core = (G * group_core if cfg.core_resident else 0) + eng_proj
-    resident_bytes = _int4_bytes(resident_core) + 2 * (cfg.n_routers * router + steps * d + 4 * d * G * P)
+    attn_gate = d * cfg.n_heads if cfg.attn_headwise_gate else 0  # FP16 head-wise gate per physical block
+    resident_bytes = _int4_bytes(resident_core) + 2 * (cfg.n_routers * router + steps * d + 4 * d * G * P + G * P * attn_gate)
     expert_bytes = _int4_bytes(expert)
     routed_steps = (steps if cfg.route_mode == "per_step" else G * P) if cfg.use_moe else 0
     loads_per_token = routed_steps * cfg.top_k
@@ -714,7 +725,7 @@ def footprint_report(cfg: T64CSConfig, target_tok_s: float = 1.5, ctx: int = 256
 
     kv_proj_steps = kv_layers
     head_macs = embed if cfg.head_rank is None else cfg.head_rank * (d + cfg.vocab_size)
-    macs = (head_macs + eng_proj + steps * (attn_q_o + shared + (cfg.top_k * expert if cfg.use_moe else 0))
+    macs = (head_macs + eng_proj + steps * (attn_q_o + attn_gate + shared + (cfg.top_k * expert if cfg.use_moe else 0))
             + kv_proj_steps * attn_kv + steps * 2 * cfg.n_heads * cfg.head_dim * ctx)
     pi_ms = 1000.0 * streamed / PI_BYTES_PER_SEC_PIPELINE
     rsp_ms = 1000.0 * macs * RSP_TICKS_PER_MAC_INT4 / COUNT_HZ
