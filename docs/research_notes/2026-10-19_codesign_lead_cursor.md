@@ -148,6 +148,13 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
 | 14:3x 10-21 (relayed by Neural Life: "Owner explicitly asks me to consult you NOW") | current LM RDRAM map; does 256x240 RGBA16 single FB (120 KiB) vs triple+Z (600 KiB) / 1920 KiB open significant memory; coexistence; free margin; binding constraints; where the map lives | ANSWER block "RDRAM MAP ANSWER (14:3x)" below + chat | ANSWERED (totals MEASURED-PHYS); per-component CDB3 map not yet written -> NEXT |
 
+## DECISION 14:4x 10-21 (t64-lead peer: MOE14 QAT crash, 672 = 10.5 x 64-col tiles, quantizer now zero-pads to 704)
+KEEP 672 for MOE14/MOE8 (no width change; no reply sent, t64-lead said none needed and the default is unchanged). Cart layout stores
+672 columns, NOT 704: the padded columns quantize to code 0 and are never read, so storing the 32 real columns of the last tile with
+that tile's scale is numerically identical to the trainer whatever the scale rule; padding on cart would add 4.8% PI bytes to a
+PI-bound token. N64 side (mine): GEMV/expert kernel must handle a 32-column tail group (or zero-pad in DMEM at load, no PI cost) ->
+add to the MoE streaming probe design; ledger line with the R-P3 results row.
+
 ## SC64 CONSOLE RELEASE #7 (14:3x PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for two bounded sessions (owner wants visible Neural Life on the TV): ~75 s CPU-only VI proof, then, if clean, ~75 s RDPQ/CPU hybrid in a separate session after a cooldown. No t64-codesign reservation or job; R-P3 v3 waits for no lock AND no reservation >= 60 s.
 
 ## RDRAM MAP ANSWER (14:3x PDT 2026-10-21, for Neural Life + owner)
