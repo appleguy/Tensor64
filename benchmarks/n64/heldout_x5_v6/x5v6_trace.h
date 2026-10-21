@@ -27,7 +27,8 @@ enum {
     EV_ENGRAM_BEG = 23, EV_ENGRAM_END = 24,   /* stand-in compute: dequant + quantize + RSP GEMV */
     EV_SD_JOB_BEG = 25, EV_SD_JOB_END = 26,   /* the 8-read SD job (arg 0 tokstart, 1 deferred, 2 forced at deadline, 3 tokstart_idle) */
     EV_SD_DEADLINE_HIT = 27,                  /* deferred job still pending at the start of layer-pass 1 */
-    EV_TOKEN_BEG = 28, EV_TOKEN_END = 29      /* arg = token index j (0 in single mode, 0..3 in steady mode) */
+    EV_TOKEN_BEG = 28, EV_TOKEN_END = 29,     /* arg = token index j (0 in single mode, 0..3 in steady mode) */
+    EV_BRAM_COPY_BEG = 30, EV_BRAM_COPY_END = 31  /* arg = sector index; short PI DMA, disjoint from weight PI */
 };
 typedef struct { uint32_t tick; uint8_t type, src; uint16_t arg; } x5_ev;
 typedef struct { x5_ev *buf; uint32_t cap, n, dropped; } x5_tbuf;

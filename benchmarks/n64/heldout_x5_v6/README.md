@@ -19,3 +19,36 @@ The RSP uses ten full INT4 WD tiles, and CPU adds the final compact 32-column Q1
 ## Verification boundary
 
 Builder outputs provide ROM/ELF SHA-256, expected.json, manifest.json, staged source/host oracle, ROM asset offsets, SDRAM image size (limit 64 MiB) and conservative RDRAM estimate (strict 7,597,480 B; stretch 8,357,228 B). Host invariants and native MIPS compilation are **offline only**. The separate codesign HIL owner must freeze predictions and acquire console lock before any physical validation. Do not treat the simulator's ~582–584 ms/token as a measured result.
+
+# SC64 BRAM overlap for CDB3 (x5 v6, host-build only)
+
+**Evidence state:** This is a *software candidate*, not a physical CDB3 measurement. The SC64 BRAM mechanism was separately demonstrated with strict physical evidence in `docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md`. The target here is a held-out physical comparison by the authorized console owner. Do **not** interpret the ROM receipt or the `~5.4 ms/token` overlap-probe delta as a measurement of this specific runtime.
+
+## Construction and schedule
+
+`scripts/build_heldout_x5_v6.py:362-371` adds `--sd-bram` only for `--builds g5l2 --engram real`. It produces exactly `p5_sd8_hold_steady` (libcart, in the same ROM, as the control) and `p5_sd8_bram_steady` (raw BRAM lookahead), preserving the default build's existing case set. `benchmarks/n64/heldout_x5_v6/Makefile` guards the policy under `X5V6_SD_BRAM=1`.
+
+One token's eight Engram sectors must be ready before the consumer's layer pass 1 (`x5v6_main.c:839-857`). Therefore `x5v6_sd_bram_sched.h:1-21` plans **token N+1** during the ten weight transfers of token N: at gap 0 issue sector 0, at gaps 1..7 copy sector j-1 from BRAM to RDRAM and issue sector j, at gap 8 copy sector 7. Two further weight loads provide slack. Every config-space issue and BRAM copy is performed while the PI chain is gated and idle, never within another weight DMA. `x5v6_main.c:427-475` marks the gap in the PI completion ISR and services it in main; the ISR does not use libcart or issue a DMA. The raw SC64 `SECTOR_SET/SD_READ` path, MCU BUSY check, and 512-byte copy use `x5v6_main.c:555-633` and reproduce the probe's fast 5/5/15/1 BRAM copy timing.
+
+The first prefill token bootstraps using libcart, and `x5v6_main.c:636-660` drains any not-yet-delivered sector at the next token's handoff, accounting for exposed time instead of silently dropping it. At `x5v6_main.c:670-726`, the delivered rows are copied to stable `sd_buf` for pass 1; lookahead runs into separate BRAM delivery buffers. The BRAM slot is recycled only after a finished copy. RDRAM has one scratch 4 KiB delivery buffer and a 16 KiB four-token integrity snapshot, beyond the original `sd_buf` and readback arrays.
+
+## Integrity, accounting and acceptance
+
+The ROM performs a byte-for-byte libcart re-read of **every BRAM-delivered 512-byte sector**. Prefill re-reads run before the next prefetch, outside the timed steady block; the four timed tokens are snapshotted and re-read after the window closes (`x5v6_main.c:663-707, 1210-1219`). Any error fails the case; bit-exact Engram replay is still independently checked by the existing host verifier.
+
+`x5v6_main.c:1359-1366` emits `X5_SD_BRAM` for each timed token (reads issued, BUSY at next-token handoff, BRAM-copy ticks, exposed issue/wait ticks) and a total (raw issued/copied, matched/mismatched re-reads). The trace adds `BRAM_COPY_BEG/END` at `x5v6_trace.h:31` and `x5v6_main.c:605-615`. `experiments/t64_quality/verify_heldout_x5_v6.py` enforces 8 delivered sectors per timed token, 127 x 8 raw reads/copies and successful re-reads across 128 prompt tokens, control-versus-BRAM trace policy, and no overlapping PI copies/weight DMAs. Host schedule tests live in `test_x5v6_sd_bram_sched.c`, with negative verifier cases in `experiments/t64_quality/test_heldout_x5_v6.py`.
+
+The ROM/ELF receipts and RDRAM **estimate** are under `/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_bram/`. The accepted prior physical real Engram CDB3 high-water was 8,117,872 bytes and must be rechecked for the extra staging memory. Runtime changes needed a link-layout separation to preserve the enforced `attention:lrintf` I-cache non-alias check; builder must pass that audit. Neither ROM generation nor host verification replaces a physical trial.
+
+## Build (no console access)
+
+```sh
+# From this isolated detached worktree; never the canonical checkout
+python3 scripts/build_heldout_x5_v6.py --builds g5l2 --engram real --sd-bram \
+  --output-root /Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_bram/final
+uv run --offline --no-project --with pytest --with numpy python -m pytest -q \
+  experiments/t64_quality/test_heldout_x5_v6.py \
+  experiments/t64_quality/test_heldout_x5_v6_engram_real.py
+```
+
+The separate physical-console owner must freeze predictions, hold the HIL lock, run strict captures, and only then update CDB3 measured runtime and the t64_19 held-out H5 grade.

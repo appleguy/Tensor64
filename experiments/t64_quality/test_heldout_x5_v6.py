@@ -449,3 +449,37 @@ def test_bram_schedule_cdb3_and_reject_too_few_gaps(tmp_path: Path) -> None:
     out = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
     assert "PASS (8/8 sectors, one PI DMA" in out.stdout
 
+
+
+def test_bram_trace_allows_overlap_but_never_two_pi_dmas() -> None:
+    m,isr,_ = synth_token_events(sd=False,step=STEP,token_idx=0,start_clock=0)
+    # First load is issued at t=11 and completes at t=21.
+    # Async SD is issued at t=10, survives the weight DMA, then BRAM copy at t=22..24.
+    m.extend([pack(10,v.ENAME["SD_READ_BEG"],0,0),
+              pack(22,v.ENAME["BRAM_COPY_BEG"],0,0),
+              pack(24,v.ENAME["BRAM_COPY_END"],0,0),
+              pack(25,v.ENAME["SD_READ_END"],0,0)])
+    ev=events_of(m,isr)
+    a=v.analyze_trace(ev, ev[-1]["t"], STEP, False, TPS, sd_bram=True)
+    assert not a["errors"], a["errors"]
+    bad=v.analyze_trace(ev, ev[-1]["t"], STEP, False, TPS, sd_bram=False)
+    assert any("SD read 0 overlaps" in err for err in bad["errors"])
+    m_bad=[pack(15,v.ENAME["BRAM_COPY_BEG"],0,0) if x==pack(22,v.ENAME["BRAM_COPY_BEG"],0,0) else
+           pack(17,v.ENAME["BRAM_COPY_END"],0,0) if x==pack(24,v.ENAME["BRAM_COPY_END"],0,0) else x
+           for x in m]
+    ev_bad=events_of(m_bad,isr)
+    bad_copy=v.analyze_trace(ev_bad,ev_bad[-1]["t"],STEP,False,TPS,sd_bram=True)
+    assert any("BRAM copy 0 collides" in err for err in bad_copy["errors"])
+
+
+def test_bram_telemetry_fails_missing_reread_and_gap_contract() -> None:
+    case="p5_sd8_bram_steady"
+    m={"context_tokens":128,
+       "sd_bram_schedule":{"consumer":"next token pass1"}}
+    rows=[{"j":str(j),"issued":"8","deadline_busy":"0",
+           "copy_ticks":"5000","exposed_wait_ticks":"200","integrity":"1"} for j in range(4)]
+    totals=[{"issued":"1016","copied":"1016","reread_ok":"1016","reread_fail":"0"}]
+    assert v.check_bram_telemetry(case,rows,totals,m)==[]
+    assert "BRAM re-read failures" in str(v.check_bram_telemetry(case,rows,[dict(totals[0],reread_fail="1")],m))
+    assert "missing BRAM issues" in str(v.check_bram_telemetry(case,[dict(rows[0],issued="7")]+rows[1:],totals,m))
+    assert "missing BRAM schedule receipt" in str(v.check_bram_telemetry(case,rows,totals,{}))

@@ -17,7 +17,11 @@
 #include "x5v6_engram_real.h"
 #include "x5v6_expected.h"
 #include "x5v6_moe.h"
+#include "x5v6_sd_bram_sched.h"
 
+#ifndef X5V6_SD_BRAM
+#define X5V6_SD_BRAM 0
+#endif
 #ifndef X5V6_ENGRAM_REAL
 #define X5V6_ENGRAM_REAL 0   /* 0 = stand-in (today's behavior), 1 = SOL11 real Engram v2 compute */
 #endif
@@ -33,15 +37,20 @@ enum { X5_GROUPS = X5V6_G, LAYERS_PER_GROUP = 2, LOOPS_PER_GROUP = X5V6_R,
        TRACE_MAIN_CAP = 16384, TRACE_ISR_CAP = 2048, ENGRAM_PROJ_CODES = 512 * 512 / 2, ENGRAM_PROJ_BYTES = 512 * 512 / 2 + 512 * 512 / 256,
        ENGRAM_NORMS_BYTES = 2 * X5E_VEC * 4, EV_TOKENS = 4 };
 
-typedef enum { POL_RING, POL_P5, POL_SD_DEFERRED, POL_SD_HOLD } sched_policy;
+typedef enum { POL_RING, POL_P5, POL_SD_DEFERRED, POL_SD_HOLD, POL_SD_BRAM } sched_policy;
 typedef struct { const char *name, *policy_name; sched_policy policy; bool steady; } case_cfg;
 static const case_cfg CASES[] = {
+#if X5V6_SD_BRAM
+    {"p5_sd8_hold_steady", "p5_sd8_hold", POL_SD_HOLD, true},
+    {"p5_sd8_bram_steady", "p5_sd8_bram", POL_SD_BRAM, true},
+#else
     {"p5_steady", "p5", POL_P5, true},
     {"p5_sd8_hold_steady", "p5_sd8_hold", POL_SD_HOLD, true},
+#endif
 };
 enum { N_CASES = sizeof(CASES) / sizeof(CASES[0]) };
 static inline bool policy_irq(sched_policy p) { return p != POL_RING; }
-static inline bool policy_sd(sched_policy p) { return p == POL_SD_DEFERRED || p == POL_SD_HOLD; }
+static inline bool policy_sd(sched_policy p) { return p == POL_SD_DEFERRED || p == POL_SD_HOLD || p == POL_SD_BRAM; }
 
 typedef struct {
     uint32_t rom_addr, file_bytes;
@@ -124,6 +133,33 @@ static unsigned sd_last_job_reason;
 static bool sd_ready, sd_init_done;
 static uint8_t *sd_ids;                      /* prompt ids (big-endian u16) */
 static unsigned sd_cur_token;                /* token index whose rows sd_buf holds */
+
+#if X5V6_SD_BRAM
+enum { X5B_CFG = 0x1FFF0000u, X5B_BUF = 0x1FFE0000u,
+       X5B_BUSY = 0x80000000u, X5B_ERR = 0x40000000u };
+typedef struct {
+    bool active, reading;
+    unsigned token, index, gap, issued, copied, busy_at_deadline;
+    uint32_t lba[8], ent[8], read_ticks[8];
+    uint32_t issue_ticks, copy_ticks, exposed_wait_ticks;
+} x5b_job;
+static x5b_job bram;
+static uint8_t bram_buf[8][512] __attribute__((aligned(64)));
+/* The 4096-aligned attention hotset moved onto lrintf's 16K direct-mapped I-cache
+ * indices when this raw path increased .text. Keep a linked, non-executed 2048-B
+ * text separation so the mandatory ELF alias audit stays clean without changing
+ * model numerics or compiler optimization. See icache_alias_check.txt. */
+static const uint8_t x5b_icache_separation[2048]
+    __attribute__((used, aligned(32), section(".text.t64_x5b_icache_separation"))) = {0};
+static uint8_t bram_snapshot[EV_TOKENS][8][512] __attribute__((aligned(64)));
+static uint32_t bram_snap_lba[EV_TOKENS][8];
+static uint32_t bram_reads_at_token[EV_TOKENS], bram_busy_at_token[EV_TOKENS];
+static uint32_t bram_copy_at_token[EV_TOKENS], bram_wait_at_token[EV_TOKENS];
+static uint32_t bram_issued_total, bram_copied_total, bram_integrity_ok, bram_integrity_fail;
+static unsigned bram_prompt_len;
+static bool bram_gap_service(void);
+#endif
+
 
 /* Keep compute-side cache work separate from the PI fence invalidation totals below. */
 static inline void kernel_cache_wb(const void *p, size_t n) {
@@ -482,6 +518,13 @@ static void chain_hw_done(void *hw, uint64_t k) {
     uint32_t end = TICKS_READ();
     li->transfer_ticks = end - stream.transfer_start; stream.pi_window_ticks += li->transfer_ticks;
     x5t(EV_PI_COMPLETE, (uint16_t)k); x5t(EV_SLOT, (uint16_t)((2u << 12) | (ring_slot(k) << 10) | ((unsigned)k & 0x3ffu)));
+#if X5V6_SD_BRAM
+    /* IRQ callback only marks the idle gap. No MCU command / BRAM PI DMA in ISR. */
+    if (stream.policy == POL_SD_BRAM && bram.active) {
+        bram.gap++;
+        chain.sd_hold = 1;             /* suppress automatic next weight DMA */
+    }
+#endif
 }
 static void chain_cache_finalize(uint64_t k) {
     load_info *li = &stream.info[ring_slot(k)];
@@ -522,12 +565,20 @@ static void chain_poll_guarded(void) {
     disable_interrupts();
     w7_chain_poll(&chain, &chain_hw);
     enable_interrupts();
+#if X5V6_SD_BRAM
+    if (stream.policy == POL_SD_BRAM && bram.active && chain.sd_hold && !chain.pending)
+        (void)bram_gap_service();
+#endif
 }
 static void chain_pass_start(unsigned step, unsigned group, unsigned loop, unsigned layer) {
     disable_interrupts();
     ring_pass_start(&chain.ring, step, group, loop, layer);
     w7_chain_poll(&chain, &chain_hw);
     enable_interrupts();
+#if X5V6_SD_BRAM
+    if (stream.policy == POL_SD_BRAM && bram.active && chain.sd_hold && !chain.pending)
+        (void)bram_gap_service();
+#endif
 }
 static void chain_token_end(void) {
     disable_interrupts();
@@ -606,6 +657,181 @@ static bool sd_run_job(unsigned why) {
     x5t(EV_SD_JOB_END, (uint16_t)why);
     return true;
 }
+
+#if X5V6_SD_BRAM
+/* Raw asynchronous protocol copied from sd_pi_overlap_probe/main.c:142-234.
+ * PRECONDITION: interrupts masked, chain.sd_hold and no PI DMA in flight.
+ * Only one BRAM slot is used; copy it before reissuing to avoid overwrite. */
+static int bram_sc_status(uint32_t *out) {
+    uint32_t t = TICKS_READ();
+    uint32_t v;
+    while ((v = io_read(X5B_CFG)) & X5B_BUSY) {
+        if (w7_expired(t, (uint32_t)TICKS_FROM_MS(2000))) { *out=v; return -1; }
+    }
+    *out=v;
+    return (v & X5B_ERR) ? -2 : 0;
+}
+static bool bram_issue(unsigned j) {
+    if (!chain.sd_hold || chain.pending || (PI_REG_STATUS & PI_STATUS_BUSY) ||
+        bram.reading || j != bram.index || bram.gap != x5b_issue_gap(j)) return false;
+    uint32_t t=TICKS_READ(), st=0;
+    /* SC64 register aperture requires libcart's ACS timing (5,12,15,2). */
+    PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=12; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=2;
+    bool ok = !(io_read(X5B_CFG) & X5B_BUSY);
+    if (ok) {
+        io_write(X5B_CFG+4u, bram.lba[j]);
+        io_write(X5B_CFG, 'I');
+        ok = bram_sc_status(&st) == 0;
+    }
+    if (ok) {
+        io_write(X5B_CFG+4u, X5B_BUF);
+        io_write(X5B_CFG+8u, 1u);
+        io_write(X5B_CFG, 's');     /* FPGA asserts BUSY on this write */
+    }
+    PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=5; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=1;
+    if (!ok) { X5_STEP_FAIL("bram_sc_issue", "j=%u,lba=%u,st=%08x", j, bram.lba[j], st); sd_failed=1; return false; }
+    bram.reading=true; bram.issued++; bram_issued_total++;
+    bram.issue_ticks += TICKS_READ()-t;
+    x5t(EV_SD_READ_BEG, (uint16_t)j);
+    return true;
+}
+static bool bram_copy(unsigned j) {
+    if (!chain.sd_hold || chain.pending || (PI_REG_STATUS & PI_STATUS_BUSY) ||
+        !bram.reading || j!=bram.index || bram.gap != x5b_copy_gap(j)) return false;
+    uint32_t t=TICKS_READ(), st=0;
+    PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=12; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=2;
+    bool busy = (io_read(X5B_CFG) & X5B_BUSY) != 0;
+    int rc=bram_sc_status(&st);
+    PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=5; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=1;
+    if (rc) { X5_STEP_FAIL("bram_sc_read", "j=%u,rc=%d,st=%08x", j, rc, st); sd_failed=1; return false; }
+    if (busy) bram.exposed_wait_ticks += TICKS_READ()-t;
+    if (PI_REG_DOM1_LAT!=5 || PI_REG_DOM1_PWD!=5 || PI_REG_DOM1_PGS!=15 || PI_REG_DOM1_RLS!=1) {
+        X5_STEP_FAIL("bram_dom1", "j=%u", j); sd_failed=1; return false;
+    }
+    uint32_t c=TICKS_READ();
+    x5t(EV_BRAM_COPY_BEG, (uint16_t)j);
+    dma_read_raw_async(bram_buf[j], X5B_BUF, 512u);
+    dma_wait();
+    PI_REG_STATUS = 2u;   /* acknowledge BRAM PI completion before restoring the IRQ chain */
+    data_cache_hit_invalidate(bram_buf[j], 512u);
+    bram.copy_ticks += TICKS_READ()-c;
+    x5t(EV_BRAM_COPY_END, (uint16_t)j);
+    bram.read_ticks[j] = TICKS_READ()-t;
+    bram.reading=false; bram.index++; bram.copied++; bram_copied_total++;
+    x5t(EV_SD_READ_END, (uint16_t)j);
+    return true;
+}
+/* Run exactly at a chain gap; never service from the interrupt callback. */
+static bool bram_gap_service(void) {
+    if (!bram.active || !chain.sd_hold || chain.pending) return !sd_failed;
+    disable_interrupts();
+    bool ok = !(PI_REG_STATUS & PI_STATUS_BUSY);
+    if (ok && bram.reading) ok=bram_copy(bram.index);
+    if (ok && bram.index < X5B_READS) ok=bram_issue(bram.index);
+    if (ok && bram.index == X5B_READS && !bram.reading) bram.active=false;
+    if (ok) {
+        chain.sd_hold=0;
+        w7_chain_poll(&chain,&chain_hw);  /* launch the next weight DMA, if ready */
+    }
+    enable_interrupts();
+    if (!ok) sd_failed=1;
+    return ok;
+}
+/* If the producer misses next-token handoff, expose the whole wait: no dropped row.
+ * All fallback copies still happen at PI idle with the chain explicitly held. */
+static bool bram_drain_at_deadline(void) {
+    if (!bram.active) return true;
+    sd_deadline_hits++; bram.busy_at_deadline++;
+    x5t(EV_SD_DEADLINE_HIT, (uint16_t)bram.index);
+    uint32_t t=TICKS_READ();
+    disable_interrupts(); chain.sd_hold=1; chain.stopped=1; enable_interrupts();
+    while (chain.pending) {
+        chain_poll_guarded();
+        if (w7_expired(t,(uint32_t)TICKS_FROM_MS(1500))) {
+            X5_STEP_FAIL("bram_chain_deadline", "pending=%u", chain.pending); return false;
+        }
+    }
+    while (bram.active) {
+        /* Without another weight load, this is an exposed, serialized gap. */
+        if (bram.reading && bram.gap == bram.index) bram.gap++;
+        if (!bram_gap_service()) return false;
+        if (bram.active) { disable_interrupts(); chain.sd_hold=1; enable_interrupts(); }
+        if (w7_expired(t,(uint32_t)TICKS_FROM_MS(16000))) {
+            X5_STEP_FAIL("bram_sd_deadline", "j=%u", bram.index); return false;
+        }
+    }
+    sd_pi_wait_ticks += TICKS_READ()-t;
+    disable_interrupts(); chain.stopped=0; chain.sd_hold=0; w7_chain_poll(&chain,&chain_hw); enable_interrupts();
+    return true;
+}
+/* One libcart reread for every delivered sector. Outside timed windows only.
+ * The timed 4x8 sector snapshots are verified after the steady window closes. */
+static bool bram_verify_sector(const uint8_t *sector, uint32_t lba) {
+    if (cart_card_rd_dram(sd_buf2[0], lba, 1u)) { bram_integrity_fail++; return false; }
+    data_cache_hit_invalidate(sd_buf2[0], 512u);
+    bool ok=!memcmp(sector,sd_buf2[0],512u);
+    if (ok) bram_integrity_ok++; else bram_integrity_fail++;
+    return ok;
+}
+static bool bram_token_start(unsigned tok) {
+    __asm__ volatile("" : : "r"(x5b_icache_separation)); /* link-time I-cache separation */
+    /* Entire next-token prefetch runs during the current token's 10 weight DMAs. */
+    disable_interrupts(); chain.sd_hold=1; enable_interrupts();
+    if (bram.active && !bram_drain_at_deadline()) return false;
+    uint32_t t=TICKS_READ();
+    while (chain.pending) {
+        chain_poll_guarded();
+        if (w7_expired(t,(uint32_t)TICKS_FROM_MS(1500))) { X5_STEP_FAIL("bram_prev_dma", "tok=%u",tok); return false; }
+    }
+    sd_compute_lbas(tok); sd_done=0; sd_failed=0; sd_pending=0;
+    if (tok==0) {
+        if (!sd_run_job(3u)) return false;  /* first prefill token bootstrap, never in measured steady interval */
+    } else {
+        if (bram.token!=tok || bram.index!=X5B_READS || bram.reading) {
+            X5_STEP_FAIL("bram_missing_token", "tok=%u,prefetched=%u,index=%u",tok,bram.token,bram.index);
+            return false;
+        }
+        for (unsigned j=0;j<X5B_READS;j++) {
+            if (bram.lba[j]!=sd_lba[j] || bram.ent[j]!=sd_ent[j]) {
+                X5_STEP_FAIL("bram_lookup", "tok=%u,j=%u",tok,j); return false;
+            }
+            sd_rd_ticks[j]=bram.read_ticks[j];
+        }
+        memcpy(sd_buf,bram_buf,sizeof sd_buf);
+        sd_done=1; sd_jobs=1;
+        sd_job_ticks=bram.issue_ticks + bram.copy_ticks + bram.exposed_wait_ticks;
+        if (eng_timed) {
+            memcpy(bram_snapshot[eng_tok_j],bram_buf,sizeof bram_buf);
+            memcpy(bram_snap_lba[eng_tok_j],bram.lba,sizeof bram.lba);
+            bram_reads_at_token[eng_tok_j]=bram.issued;
+            bram_busy_at_token[eng_tok_j]=bram.busy_at_deadline;
+            bram_copy_at_token[eng_tok_j]=bram.copy_ticks;
+            bram_wait_at_token[eng_tok_j]=bram.exposed_wait_ticks + bram.issue_ticks;
+        } else {
+            /* Verify with libcart without racing outstanding raw SD commands. */
+            for (unsigned j=0;j<X5B_READS;j++) if (!bram_verify_sector(bram_buf[j],bram.lba[j])) {
+                X5_STEP_FAIL("bram_prefill_integrity","tok=%u,j=%u",tok,j); return false;
+            }
+        }
+    }
+    bram.active=false;
+    if (tok+1 < bram_prompt_len) {
+        memset(&bram,0,sizeof bram); bram.token=tok+1;
+        for (unsigned j=0;j<X5B_READS;j++) {
+#if X5V6_ENGRAM_REAL
+            bram.lba[j]=x5r_lookup(sd_ids,tok+1,j,&bram.ent[j]);
+#else
+            bram.lba[j]=x5e_lookup(sd_ids,tok+1,j,&bram.ent[j]);
+#endif
+        }
+        data_cache_hit_writeback_invalidate(bram_buf,sizeof bram_buf);
+        bram.active=true; bram.gap=0;
+        if (!bram_gap_service()) return false;
+    } else { disable_interrupts(); chain.sd_hold=0; w7_chain_poll(&chain,&chain_hw); enable_interrupts(); }
+    return true;
+}
+#endif
+
 /* sd8_deferred: run the pending job at a poll/fence point once no PI DMA is in flight. `force` (the layer-pass-1 deadline)
  * waits for the in-flight DMA like tokstart does. chain.sd_hold keeps the ISR and every poll from issuing meanwhile. */
 static bool sd_service(bool force) {
@@ -627,6 +853,9 @@ static bool sd_service(bool force) {
     return ok;
 }
 static bool sd_token_start(stream_context *s, unsigned tok) {
+#if X5V6_SD_BRAM
+    if (s->policy == POL_SD_BRAM) return bram_token_start(tok);
+#endif
     sd_compute_lbas(tok); sd_done = 0; sd_failed = 0;
     sd_token_start_tick = TICKS_READ();
     if (s->policy == POL_SD_HOLD) {
@@ -715,6 +944,12 @@ static bool engram_real(stream_context *s) {
 #endif
 /* Called when layer-pass 1 is about to start: the rows must be in RDRAM now. */
 static bool sd_pass1_ready(stream_context *s) {
+#if X5V6_SD_BRAM
+    if (s->policy == POL_SD_BRAM && (!sd_done || sd_failed)) {
+        X5_STEP_FAIL("bram_consumer_not_ready", "tok=%u,done=%u,failed=%u",sd_cur_token,sd_done,sd_failed);
+        return false;
+    }
+#endif
     if (sd_pending) {
         x5t(EV_SD_DEADLINE_HIT, 0); sd_deadline_hits++; sd_forced++;
         if (!sd_service(true)) return false;
@@ -765,6 +1000,7 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
     unsigned pidx = s->tok_pass++;
     if (pidx > 0) x5t(EV_PASS_END, (uint16_t)(pidx - 1));
     if (s->sd_active && pidx == 1 && !sd_pass1_ready(s)) return false;
+    if (sd_failed) return false;
     uint64_t k = ring_load_id(s->model_pass_index, group, layer);
     bool irq = policy_irq(s->policy);
     if (irq) chain_pass_start(s->model_pass_index, group, pass, layer);
@@ -843,6 +1079,10 @@ static bool stream_token_end(void *ctx, e_model *m) {
     stream_context *s = ctx; (void)m;
     if (s->tok_pass) x5t(EV_PASS_END, (uint16_t)(s->tok_pass - 1));
     if (sd_pending && !sd_service(true)) return false;
+#if X5V6_SD_BRAM
+    if (s->policy == POL_SD_BRAM && bram.active && chain.sd_hold && !chain.pending && !bram_gap_service())
+        return false;
+#endif
     if (s->policy == POL_SD_HOLD) {
         disable_interrupts();
         chain.sd_hold = 1;
@@ -946,6 +1186,12 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     heap_peak = rdram_peak = heap_samples = 0; w7_window_prints = 0;
     memset(&stream, 0, sizeof(stream));
     stream.case_name = name; stream.token_rep = rep; stream.policy = cfg->policy; stream.sd_active = sd;
+#if X5V6_SD_BRAM
+    if (cfg->policy == POL_SD_BRAM && !x5b_schedule_valid(LOADS_PER_STEP)) {
+        X5_STEP_FAIL("bram_shape", "loads_per_step=%u", (unsigned)LOADS_PER_STEP);
+        return CASE_FAIL;
+    }
+#endif
     stream.total_loads = (uint64_t)LOADS_PER_STEP * prompt_len;
 #if X5V6_MOE_E
     stream.route_ready[0] = 1; /* fixed default for position 0 */
@@ -953,6 +1199,11 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     ring_init(&stream.ring);
     w7_chain_init(&chain, (uint32_t)stream.total_loads);
     sd_pending = 0; sd_done = 0; sd_failed = 0; sd_stats_reset(); memset(rsp_cnt, 0, sizeof rsp_cnt); rsp_kind_next = 0;
+#if X5V6_SD_BRAM
+    memset(&bram,0,sizeof bram); bram_prompt_len=prompt_len;
+    bram_issued_total=bram_copied_total=bram_integrity_ok=bram_integrity_fail=0;
+    memset(bram_reads_at_token,0,sizeof bram_reads_at_token);
+#endif
     eng_timed = false; eng_apply = false; eng_tok_j = 0; memset(eng_rec, 0, sizeof eng_rec);
     x5t_on = 0; x5t_in_isr = 0; x5t_reset(); e_stage_hook = NULL;
     if (sd && !sd_init_done) {
@@ -1087,6 +1338,15 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     eng_timed = false; eng_apply = false;
 
     if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,decode", name, rep); goto fail; }
+#if X5V6_SD_BRAM
+    if (cfg->policy==POL_SD_BRAM) {
+        if (bram.active || sd_failed) { X5_STEP_FAIL("bram_unfinished","tok=%u,index=%u",bram.token,bram.index); goto fail; }
+        for (unsigned j=0;j<num_timed;j++) for (unsigned r=0;r<X5B_READS;r++)
+            if (!bram_verify_sector(bram_snapshot[j][r],bram_snap_lba[j][r])) {
+                X5_STEP_FAIL("bram_timed_integrity","j=%u,r=%u",j,r); goto fail;
+            }
+    }
+#endif
     if (!irq && stream.pending) { dma_wait(); stream.pending = false; stream.in_flight--; }
 
     for (unsigned j = 0; j < num_timed; ++j) {
@@ -1226,6 +1486,15 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
                w7_window_prints, (unsigned)TICKS_PER_SECOND);
         sector_dump(name);
     }
+#if X5V6_SD_BRAM
+    if (cfg->policy==POL_SD_BRAM) {
+        for (unsigned j=0;j<num_timed;j++)
+            w7_log("T64BENCH,X5_SD_BRAM,case=%s,rep=%u,j=%u,issued=%u,deadline_busy=%u,copy_ticks=%u,exposed_wait_ticks=%u,integrity=1\n",
+                name,rep,j,bram_reads_at_token[j],bram_busy_at_token[j],bram_copy_at_token[j],bram_wait_at_token[j]);
+        w7_log("T64BENCH,X5_SD_BRAM_TOTAL,case=%s,rep=%u,issued=%u,copied=%u,reread_ok=%u,reread_fail=%u\n",
+               name,rep,bram_issued_total,bram_copied_total,bram_integrity_ok,bram_integrity_fail);
+    }
+#endif
     sample_heap(); sc64aux_poll();
     if (sc64aux_halted()) { X5_STEP_FAIL("decode_aux_halted", "case=%s,rep=%u", name, rep); goto fail; }
     unsigned max_inflight = irq ? chain.max_in_flight : stream.max_in_flight;

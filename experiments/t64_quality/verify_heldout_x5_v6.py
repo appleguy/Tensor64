@@ -24,7 +24,7 @@ EV = {1: "PI_ISSUE", 2: "PI_COMPLETE", 3: "ISR_ENTER", 4: "ISR_EXIT", 5: "SD_REA
       7: "SD_ASYNC_ISSUE", 8: "SD_ASYNC_READY", 9: "RSP_SUBMIT", 10: "RSP_WAIT_BEG", 11: "RSP_WAIT_END",
       12: "STAGE_BEG", 13: "STAGE_END", 14: "FENCE_BEG", 15: "FENCE_END", 16: "CACHE_BEG", 17: "CACHE_END",
       18: "SLOT", 19: "PASS_BEG", 20: "PASS_END", 21: "SD_PI_WAIT_BEG", 22: "SD_PI_WAIT_END", 23: "ENGRAM_BEG",
-      24: "ENGRAM_END", 25: "SD_JOB_BEG", 26: "SD_JOB_END", 27: "SD_DEADLINE_HIT", 28: "TOKEN_BEG", 29: "TOKEN_END"}
+      24: "ENGRAM_END", 25: "SD_JOB_BEG", 26: "SD_JOB_END", 27: "SD_DEADLINE_HIT", 28: "TOKEN_BEG", 29: "TOKEN_END", 30: "BRAM_COPY_BEG", 31: "BRAM_COPY_END"}
 ENAME = {v: k for k, v in EV.items()}
 SLOT_STATES = {1: "LOADING", 2: "LOADED", 3: "READY"}
 CACHE_KINDS = {1: "writeback", 2: "invalidate", 3: "writeback_invalidate", 4: "fence_invalidate"}
@@ -283,7 +283,7 @@ def pass_load(p: int, step: int, groups: int = 3, loops: int = 2) -> tuple[int, 
 
 
 def analyze_trace(events: list[dict], t_end: int, step: int, sd_case: bool, tps: int, steady: bool = False,
-                  groups: int = 3, loops: int = 2) -> dict:
+                  groups: int = 3, loops: int = 2, sd_bram: bool = False) -> dict:
     """Invariant checks and per-engine busy/idle. In steady mode, checks all 4 tokens."""
     errors: list[str] = []
     by = lambda name: [e for e in events if e["type"] == name]
@@ -304,11 +304,28 @@ def analyze_trace(events: list[dict], t_end: int, step: int, sd_case: bool, tps:
             if inflight < 0: errors.append(f"PI complete without issue at t={e['t']} (load {e['arg']})"); inflight = 0
         inflight_at.append(inflight)
 
-    # 2. no SD read during a PI DMA
+    # 2. libcart SD is serialized. BRAM SD_READ runs concurrently with weight PI.
+    #    Only the issuing register write and 512B BRAM copy require idle PI.
     state = {id(e): n for e, n in zip(events, inflight_at)}
-    for beg, end in pair_intervals(events, "SD_READ_BEG", "SD_READ_END", key=lambda e: e["arg"]):
-        if state[id(beg)] != 0 or any(e["type"] == "PI_ISSUE" and beg["t"] <= e["t"] <= end["t"] for e in events):
-            errors.append(f"SD read {beg['arg']} overlaps a PI DMA (t={beg['t']}..{end['t']})")
+    sd_intervals = pair_intervals(events, "SD_READ_BEG", "SD_READ_END", key=lambda e: e["arg"])
+    if not sd_bram:
+        for beg, end in sd_intervals:
+            if state[id(beg)] != 0 or any(e["type"] == "PI_ISSUE" and beg["t"] <= e["t"] <= end["t"] for e in events):
+                errors.append(f"SD read {beg['arg']} overlaps a PI DMA (t={beg['t']}..{end['t']})")
+    else:
+        # Marks begin after the raw SD_READ register write (in a PI gap); end after DMA copy.
+        copy_intervals = pair_intervals(events, "BRAM_COPY_BEG", "BRAM_COPY_END", key=lambda e: e["arg"])
+        if len(copy_intervals) != len(sd_intervals):
+            errors.append(f"BRAM copy/read mismatch: {len(copy_intervals)}/{len(sd_intervals)}")
+        for beg, end in copy_intervals:
+            if state[id(beg)] != 0 or any(e["type"] == "PI_ISSUE" and beg["t"] <= e["t"] <= end["t"] for e in events):
+                errors.append(f"BRAM copy {beg['arg']} collides with weight DMA")
+            if any(a["t"] < end["t"] and b["t"] > beg["t"]
+                   for a,b in copy_intervals if a is not beg):
+                errors.append(f"overlapping BRAM copies at t={beg['t']}")
+        for beg,end in sd_intervals:
+            if state[id(beg)] != 0:
+                errors.append(f"BRAM command issue {beg['arg']} happened during a weight DMA")
 
     # 3. slot overwrite only after the owner's last pass ended
     # Find all loads whose last pass occurs in any timed step
@@ -377,10 +394,10 @@ def analyze_trace(events: list[dict], t_end: int, step: int, sd_case: bool, tps:
         expected_eng = 4 if steady else 1
         if len(eb) != expected_eng or len(ee) != expected_eng:
             errors.append(f"expected {expected_eng} Engram stand-in(s), saw {len(eb)}/{len(ee)}")
-        if len(job_end) != expected_eng:
+        if not sd_bram and len(job_end) != expected_eng:
             errors.append(f"expected {expected_eng} SD job(s), saw {len(job_end)}")
-        for tok_i in range(min(len(eb), len(job_end))):
-            if job_end[tok_i] > eb[tok_i]["t"]:
+        for tok_i in range(len(eb)):
+            if not sd_bram and tok_i < len(job_end) and job_end[tok_i] > eb[tok_i]["t"]:
                 errors.append(f"token {tok_i}: Engram rows not read before the stand-in started")
             pass1_begs = [pb["t"] for idx, pb in enumerate(pass_beg_events)
                           if (idx // passes if steady else 0) == tok_i and pb["arg"] == 1]
@@ -476,6 +493,31 @@ def to_csv(events: list[dict]) -> str:
 
 
 # ---------------------------------------------------------------- SRAM telemetry contract
+def check_bram_telemetry(case: str, rows: list[dict[str,str]], totals: list[dict[str,str]],
+                         manifest: dict) -> list[str]:
+    """Fail-closed BRAM delivery and independent re-read contract."""
+    errors: list[str] = []
+    if len(rows) != 4: errors.append(f"{case}: BRAM telemetry needs 4 tokens, got {len(rows)}")
+    for j,r in enumerate(rows):
+        if r.get("j") != str(j): errors.append(f"{case}: wrong BRAM token index {r.get('j')}")
+        if int(r.get("issued","-1")) != 8:
+            errors.append(f"{case}: token {j} missing BRAM issues")
+        for field in ("deadline_busy","copy_ticks","exposed_wait_ticks"):
+            if int(r.get(field,"-1")) < 0: errors.append(f"{case}: token {j} missing {field}")
+        if r.get("integrity") != "1": errors.append(f"{case}: token {j} integrity not verified")
+    if len(totals) != 1: errors.append(f"{case}: expected one BRAM totals record")
+    else:
+        r=totals[0]
+        expected_reads=(int(manifest.get("context_tokens",128))-1)*8
+        for k in ("issued","copied","reread_ok"):
+            if int(r.get(k,"-1")) != expected_reads:
+                errors.append(f"{case}: {k}={r.get(k)} expected {expected_reads}")
+        if r.get("reread_fail") != "0": errors.append(f"{case}: BRAM re-read failures")
+    if not manifest.get("sd_bram_schedule") or manifest["sd_bram_schedule"].get("consumer") != "next token pass1":
+        errors.append(f"{case}: missing BRAM schedule receipt")
+    return errors
+
+
 def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: bytes | None = None,
                      prompt_ids: list[int] | None = None, out_dir: Path | None = None,
                      build: Path | None = None) -> tuple[bool, list[str], dict]:
@@ -503,6 +545,8 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
     trc = {r["case"]: r for r in records(log, "T64BENCH,X5_TRACE,") if r.get("rep") == "0"}
     sdr_all = records(log, "T64BENCH,X5_SD,")
     sd_tok_all = records(log, "T64BENCH,X5_SD_TOK,")
+    bram_tok_all = records(log, "T64BENCH,X5_SD_BRAM,")
+    bram_total_all = records(log, "T64BENCH,X5_SD_BRAM_TOTAL,")
     traces = parse_trace_usb(usb) if usb is not None else {}
     sectors_usb: dict[tuple[str, int], dict[int, bytes]] = {}
     if usb is not None:
@@ -517,6 +561,7 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
         info: dict = {}
         extras["cases"][case] = info
         is_steady = case in manifest.get("steady_cases", []) or case.endswith("_steady")
+        sd_bram = case == "p5_sd8_bram_steady"
         exp_list = expected.get(case, [])
         real_sd = real and case in manifest.get("sd_cases", [])      # card-dependent: judged by the host replay
         if not exp_list and not real_sd:
@@ -606,7 +651,7 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
             if ev and (ev[0]["type"] != "TOKEN_BEG" or ev[-1]["type"] != "TOKEN_END"):
                 errors.append(f"{case}: trace does not start/end at the token window")
             a = analyze_trace(ev, t_end, PROMPT_LEN - 1, case in manifest.get("sd_cases", []), tps, steady=is_steady,
-                              groups=groups, loops=loops)
+                              groups=groups, loops=loops, sd_bram=sd_bram)
             errors.extend(f"{case}: {e}" for e in a.pop("errors"))
             info["trace"] = a
             if out_dir is not None:
@@ -682,7 +727,7 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                             for r in tok_sd_rows
                         ]
                     }
-                    if usb is not None and "trace" in info:
+                    if usb is not None and "trace" in info and not sd_bram:
                         # Cross-check trace SD events vs X5_SD_TOK
                         for j in range(4):
                             t_beg = next((e["t"] for e in ev if e["type"] == "TOKEN_BEG" and e["arg"] == j), None)
@@ -700,6 +745,13 @@ def validate_capture(manifest: dict, log: str, usb: str | None = None, proj: byt
                                     errors.append(f"{case} tok{j}: X5_SD_TOK job_reason={rec['job_reason']} differs from trace={trace_reasons[0]}")
                                 if not sd_wait_agrees(int(rec["sd_pi_wait_ticks"]), trace_wait_ticks, len(trace_waits)):
                                     errors.append(f"{case} tok{j}: X5_SD_TOK sd_pi_wait_ticks={rec['sd_pi_wait_ticks']} differs from trace={trace_wait_ticks}")
+
+    if "p5_sd8_bram_steady" in cases:
+        case = "p5_sd8_bram_steady"
+        rows = sorted((r for r in bram_tok_all if r.get("case")==case and r.get("rep")=="0"),
+                      key=lambda r:int(r.get("j","-1")))
+        totals = [r for r in bram_total_all if r.get("case")==case and r.get("rep")=="0"]
+        errors.extend(check_bram_telemetry(case,rows,totals,manifest))
 
     unexpected = {r.get("case") for r in all_tok_rows} - set(cases)
     if unexpected: errors.append("unexpected cases: " + ",".join(sorted(map(str, unexpected))))

@@ -34,7 +34,7 @@ OWN = "benchmarks/n64/heldout_x5_v6/"
 DEFAULT_OUT = Path("/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6/build_r1")
 SOURCE_REF = "8e73370"
 OWN_FILES = ["x5v6_main.c", "x5v6_common.h", "x5v6_chain.h", "x5v6_ring_sched.h", "x5v6_trace.h", "x5v6_engram.h",
-             "x5v6_engram_real.h", "x5v6_moe.h", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
+             "x5v6_engram_real.h", "x5v6_moe.h", "x5v6_sd_bram_sched.h", "test_x5v6_sd_bram_sched.c", "host_oracle.c", "host_engram_replay.c", "Makefile", "test_x5v6_sched.c",
              "test_x5v6_engram.c", "host_engram_oracle.c"]
 SCRIPT_FILES = ["scripts/build_heldout_x5_v6.py", "scripts/run_heldout_x5_v6_physical.py",
                 "experiments/t64_quality/verify_heldout_x5_v6.py", "experiments/t64_quality/test_heldout_x5_v6.py",
@@ -383,11 +383,16 @@ def session_seconds(groups: int, loops: int, ncases: int) -> float:
 
 
 def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict[str, str], prompts_src: Path,
-              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0) -> dict[str, Any]:
+              inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = 672 if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
-    cfg = {"limit": RDRAM_LIMIT}; cases = CASES
+    cfg = {"limit": RDRAM_LIMIT}
+    cases = ["p5_sd8_hold_steady", "p5_sd8_bram_steady"] if sd_bram else CASES
+    sd_cases = ["p5_sd8_hold_steady", "p5_sd8_bram_steady"] if sd_bram else SD_CASES
+    steady_cases = cases if sd_bram else STEADY_CASES
+    if sd_bram and (build != "g5l2" or not real):
+        raise ValueError("sd8_bram requires g5l2 real Engram CDB3 (10 weight DMA gaps)")
     out.mkdir(parents=True, exist_ok=False)
     source, work, oracle_dir = out / "source", out / "build", out / "oracle"
     source.mkdir(); work.mkdir(); oracle_dir.mkdir()
@@ -407,9 +412,9 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
     expected = {}
     for case in cases:
-        if real and case in SD_CASES:
+        if real and case in sd_cases:
             expected[case] = []          # card-dependent: judged by the host replay, not a build-time constant
-        elif case in STEADY_CASES:
+        elif case in steady_cases:
             expected[case] = tokens_4
         else:
             expected[case] = [tokens_4[3]]
@@ -431,7 +436,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     build_id = f"t64rom1:x5v6{build}{'real' if real else ''}moe{moe_e}f{f}{fingerprint[:18]}" if moe_e else f"t64rom1:x5v6{build}{'real' if real else ''}f{f}{fingerprint[:18]}"
     cmd = ["make", "-f", str(cdir / "Makefile"), "-j4", f"PROJECT_ROOT={source}", "BUILD_DIR=obj", f"ROM_BUILD_ID={build_id}",
-           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
+           f"X5V6_F={f}", f"X5V6_G={groups}", f"X5V6_R={loops}", f"X5V6_ENGRAM_REAL={int(real)}", f"X5V6_MOE_E={moe_e}", f"X5V6_SD_BRAM={int(sd_bram)}", f"X5V6_RDRAM_LIMIT={cfg['limit']}", "all"]
     subprocess.run(cmd, cwd=work, env=env, check=True)
     rom_path, elf_path = work / "e2e_decoder_v1.z64", work / "obj/e2e_decoder_v1.elf"
     if not rom_path.is_file() or not elf_path.is_file():
@@ -460,7 +465,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     layout = w7.find_asset_layout(bytes(image), assets)
     geometry = layer_geometry(assets, groups, loops, moe_e)
     trace_bytes = (TRACE_MAIN_CAP + TRACE_ISR_CAP) * 8
-    static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2
+    static_state = 2 * 8 * 512 + 512 * 4 + 512 * 4 + 2 * 1344 * 2 + (8 * 512 + 4 * 8 * 512 + 2048 if sd_bram else 0)
     estimate = (len(assets["x5_resident.bin"]) + geometry["ring_bytes"] + (KV_FUSED_BYTES + NORMS_BYTES + REAL_STATIC_BYTES if real else ENGRAM_PROJ_BYTES) + trace_bytes + static_state
                 + RUNTIME_STATE_ESTIMATE + extra_state_bytes(groups, loops))
     if estimate >= cfg["limit"]:
@@ -478,12 +483,17 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "rom_name": f"x5v6_{build}", "rom_build_id": build_id,
         "rom_bytes": len(image), "rom_sha256": None, "elf_sha256": w7.zhash(final_elf), "source_ref": SOURCE_REF,
         "source_hashes": hashes, "seed": seed, "toolchain": toolchain, "expected": expected, "case_ids": cases,
-        "sd_cases": [c for c in cases if c in SD_CASES], "steady_cases": [c for c in cases if c in STEADY_CASES],
+        "sd_cases": sd_cases, "steady_cases": steady_cases,
         "stub_cases": [c for c in cases if c in STUB_CASES],
         "trace_cases": list(cases), "notrace_case": None,
         "trace": {"event_bytes": 8, "main_cap": TRACE_MAIN_CAP, "isr_cap": TRACE_ISR_CAP,
                   "transport": "USB debugf X5TR lines (hex, 16 events/line); SRAM telemetry carries counts and CRC32 of the 8-byte BE records"},
-        "engram": engram,
+        "engram": engram, "sd_policy": "sd8_bram_lookahead" if sd_bram else "sd8_hold",
+        "sd_bram_schedule": {"issue_gaps": list(range(8)), "copy_gaps": list(range(1,9)),
+                             "weight_loads_per_token": 2 * groups, "consumer": "next token pass1",
+                             "sd_read_target": "SC64 BRAM 0x1FFE0000", "bram_slot": 0,
+                             "source_evidence": "docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md"}
+                            if sd_bram else None,
         "engram_layout": {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128, "row": "32B INT4 + BE FP16 scale",
                    "start_lba": 8192, "last_lba": 524288, "proj_asset": "engram_proj.bin", "proj_sha256": w7.sha256(assets["engram_proj.bin"])} if not real else
                          {"lookups": 8, "orders": [2, 3], "heads": 4, "sector_bytes": 512, "entry_bytes": 128,
@@ -498,7 +508,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         "sram_payload_budget_bytes": 31_900,
         "build_command": cmd, "build_flags": ["-O2", "-fno-fast-math", "-ffp-contract=off", "N64_ROM_ELFCOMPRESS=0",
                                               f"-DE_F_CFG={f}", "-DE_LOOPS_CFG=4", f"-DX5V6_G={groups}", f"-DX5V6_R={loops}", f"-DX5V6_MOE_E={moe_e}",
-                                              f"-DX5V6_RDRAM_LIMIT={cfg['limit']}"],
+                                              f"-DX5V6_RDRAM_LIMIT={cfg['limit']}", f"-DX5V6_SD_BRAM={int(sd_bram)}"],
         "physical_upload_performed": False, "physical_measurement_taken": False,
         "alias_check": "scripts/check_icache_alias.py --pair attention:lrintf (icache_alias_check.txt)",
         "hotset_audit": "scripts/audit_icache_hotset.py (icache_hotset_audit.txt)",
@@ -533,6 +543,7 @@ def main() -> None:
     ap.add_argument("--prompts", type=Path, default=base.PRIVATE / "e2e_L30_v1/prompts_v1.json")
     ap.add_argument("--seed", type=int, default=20261019)
     ap.add_argument("--moe-e", type=int, choices=(0, 8, 14), default=0, help="0=dense byte-identical expected; 8 or 14=synthetic top-1 MoE")
+    ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
                     help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
     ap.add_argument("--n64-inst", type=Path, default=Path("/Users/tech/.local/share/n64-toolchain"))
@@ -557,7 +568,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],
