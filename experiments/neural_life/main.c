@@ -41,7 +41,55 @@
 #error "Invalid series scale"
 #endif
 #define LIFE_SERIES_FRAMES 4
+#ifndef LIFE_HIRES
+#define LIFE_HIRES 0
+#endif
+#ifndef LIFE_INTERLACED
+#define LIFE_INTERLACED 0
+#endif
+#ifndef LIFE_VIDEO_BARS
+#define LIFE_VIDEO_BARS 0
+#endif
+#ifndef LIFE_FRAMEBUFFERS
+#define LIFE_FRAMEBUFFERS 1
+#endif
+#ifndef LIFE_COMPACT_VIDEO
+#define LIFE_COMPACT_VIDEO 1
+#endif
+#ifndef LIFE_CPU_VIDEO_DIAG
+#define LIFE_CPU_VIDEO_DIAG 0
+#endif
+#if LIFE_FRAMEBUFFERS != 1
+#error "Neural Life deliberately uses a single framebuffer to reserve RDRAM for ML"
+#endif
+#if LIFE_INTERLACED
+#define LIFE_SCREEN_W 512
+#define LIFE_SCREEN_H 480
+#define LIFE_RESOLUTION RESOLUTION_512x480
+#elif LIFE_COMPACT_VIDEO
+#define LIFE_SCREEN_W 256
+#define LIFE_SCREEN_H 240
+#define LIFE_RESOLUTION RESOLUTION_256x240
+#else
+#define LIFE_SCREEN_W 320
+#define LIFE_SCREEN_H 240
+#define LIFE_RESOLUTION RESOLUTION_320x240
+#endif
+#if LIFE_HIRES
+/* CI8 64x48 = 3072 B + TLUT 512 B => 3584 B; under RDP TMEM 4096 B.
+   Height 48 is intentionally non-64 to avoid CI8+TLUT overflow. */
+#define TEX_W 64
+#define TEX_H 48
+#define LIFE_PARTICLE_COUNT 768
+#else
+#define TEX_W 32
+#define TEX_H 32
 #define LIFE_PARTICLE_COUNT 256
+#endif
+#define TEX_CELLS (TEX_W*TEX_H)
+#if TEX_CELLS+512 > 4096
+#error "CI8 texture + TLUT exceed RDP TMEM"
+#endif
 #ifndef LIFE_NEURAL_STRIDE
 #define LIFE_NEURAL_STRIDE 4
 #endif
@@ -57,7 +105,7 @@ static int cursor_x=16, cursor_y=16;
 static uint32_t rng=0x41C6CE57;
 static const float feed[3]={.0545f,.0367f,.024f};
 static const float kill[3]={.062f,.0649f,.0545f};
-static surface_t tex, depth;
+static surface_t tex; /* one display-owned framebuffer; no Z allocation */
 static uint16_t palette[256] __attribute__((aligned(16)));
 static float phase_sin[256];
 static float wedge_c[SLICES+1],wedge_s[SLICES+1];
@@ -79,7 +127,7 @@ static const uint32_t series_targets[LIFE_SERIES_FRAMES] = {
 
 #if LIFE_PARTICLES
 static uint16_t particle_x[LIFE_PARTICLE_COUNT], particle_y[LIFE_PARTICLE_COUNT];
-static uint8_t mote_density[CELLS], mote_trail[CELLS];
+static uint8_t mote_density[TEX_CELLS], mote_trail[TEX_CELLS];
 #endif
 
 static unsigned index_of(int x,int y) {
@@ -108,7 +156,7 @@ static void seed_blob(int cx,int cy,int radius) {
 }
 static void reset_world(void) {
 #if LIFE_PARTICLES
-    for(int k=0;k<CELLS;k++){mote_density[k]=0;mote_trail[k]=0;}
+    for(int k=0;k<TEX_CELLS;k++){mote_density[k]=0;mote_trail[k]=0;}
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++){
         particle_x[k]=(uint16_t)(next_rand()&8191);
         particle_y[k]=(uint16_t)(next_rand()&8191);
@@ -143,7 +191,7 @@ static void disturbance(int type,int cx,int cy,int radius) {
 static void update_motes(void) {
     /* Fixed point Q8.8 motes, reaction gradients produce chemotaxis.
        This secondary velocity field is procedural, not part of the NCA. */
-    for(int i=0;i<CELLS;i++)mote_density[i]=0;
+    for(int i=0;i<TEX_CELLS;i++)mote_density[i]=0;
     const Cell *src=state[current];
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++) {
         int x=particle_x[k]>>8, y=particle_y[k]>>8;
@@ -159,12 +207,21 @@ static void update_motes(void) {
         if(vy< -180)vy=-180;
         particle_x[k]=(uint16_t)((particle_x[k]+vx)&8191);
         particle_y[k]=(uint16_t)((particle_y[k]+vy)&8191);
+#if LIFE_HIRES
+        int idx=((particle_y[k]*TEX_H)>>13)*TEX_W+(particle_x[k]>>7);
+        if(mote_density[idx]<224)mote_density[idx]+=28;
+#else
         int idx=index_of(particle_x[k]>>8,particle_y[k]>>8);
         if(mote_density[idx]<248)mote_density[idx]+=7;
+#endif
     }
-    for(int i=0;i<CELLS;i++) {
-        /* Short visual memories generate filaments between simulation ticks. */
+    for(int i=0;i<TEX_CELLS;i++) {
+        /* Persistent visual memory gives each subcellular mote a visible path. */
+#if LIFE_HIRES
+        unsigned next=(mote_trail[i]*231u+mote_density[i]*45u)/256u;
+#else
         unsigned next=(mote_trail[i]*8u+mote_density[i]*2u)/10u;
+#endif
         mote_trail[i]=(uint8_t)(next>255?255:next);
     }
 }
@@ -231,6 +288,40 @@ static void sim_step(void) {
 }
 static void write_texture(void) {
     uint8_t *pixels=(uint8_t*)tex.buffer;
+#if LIFE_HIRES
+    /* Interpolate the 32x32 neural chemistry into 64x48 presentation cells.
+       No new neural state, VRAM texture caches, or RSP microcode required. */
+    uint16_t light[CELLS];
+    for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
+        const float *c=state[current][index_of(x,y)].a;
+        float v=c[1],lum=28.f+180.f*v+62.f*c[2]+38.f*c[6];
+        float edge=fabsf(v-state[current][index_of(x+1,y)].a[1])+                   fabsf(v-state[current][index_of(x,y+1)].a[1]);
+        lum+=115.f*edge;
+        light[index_of(x,y)]=(uint16_t)(lum<0.f?0.f:(lum>255.f?255.f:lum));
+    }
+    for(int y=0;y<TEX_H;y++) {
+        uint8_t *row=pixels+y*tex.stride;
+        int sy=y*2/3, fy=(y*2)%3;
+        for(int x=0;x<TEX_W;x++) {
+            int sx=x>>1, fx=x&1;
+            unsigned c00=light[index_of(sx,sy)];
+            unsigned c10=light[index_of(sx+1,sy)];
+            unsigned c01=light[index_of(sx,sy+1)];
+            unsigned c11=light[index_of(sx+1,sy+1)];
+            int f=(int)((c00*(2-fx)*(3-fy)+c10*fx*(3-fy)+
+                        c01*(2-fx)*fy+c11*fx*fy)/6u);
+            unsigned idx=(unsigned)y*TEX_W+x;
+            /* Subpixel veins and eddy highlights: bounded, deterministic.
+               Tiny phase oscillations are deliberately driven by local
+               persistent particle trails instead of global checkerboard. */
+            int trail=mote_trail[idx];
+            int spark=mote_density[idx];
+            int wave=(int)(6.f*phase_sin[(x*13+y*7+(int)(frame>>1))&255]);
+            f += trail*2+spark/3+(wave*(trail+20))/80;
+            row[x]=(uint8_t)(f<0?0:(f>255?255:f));
+        }
+    }
+#else
     for(int y=0;y<N;y++) {
         uint8_t *row=pixels+y*tex.stride;
         for(int x=0;x<N;x++) {
@@ -245,7 +336,8 @@ static void write_texture(void) {
             row[x]=(uint8_t)(f<0.f?0.f:(f>255.f?255.f:f));
         }
     }
-    data_cache_hit_writeback(tex.buffer,tex.stride*N);
+#endif
+    data_cache_hit_writeback(tex.buffer,tex.stride*TEX_H);
 }
 static void update_palette(void) {
     static const uint8_t anchors[3][4][3]={
@@ -339,6 +431,26 @@ static void __attribute__((noreturn)) dump_series(void) {
 #endif
 
 static void render_wedges(void) {
+#if LIFE_VIDEO_BARS
+    if(frame<180) {
+        /* Display visibility test, not an RDP framebuffer-only test. */
+        static const uint8_t colors[6][3]={
+            {255,15,25},{20,235,40},{30,45,255},
+            {245,245,245},{255,180,10},{125,30,200}
+        };
+        for(int j=0;j<6;j++){
+            rdpq_set_mode_fill(RGBA32(colors[j][0],colors[j][1],colors[j][2],255));
+            rdpq_fill_rectangle(j*LIFE_SCREEN_W/6,0,(j+1)*LIFE_SCREEN_W/6,LIFE_SCREEN_H);
+        }
+        /* Animated high-contrast rectangle tests whether VI frames advance. */
+        rdpq_set_mode_fill(RGBA32(4,4,4,255));
+        rdpq_fill_rectangle(0,LIFE_SCREEN_H*3/4,LIFE_SCREEN_W,LIFE_SCREEN_H);
+        rdpq_set_mode_fill(RGBA32(255,255,255,255));
+        int pos=(int)(frame*3)%(LIFE_SCREEN_W-72);
+        rdpq_fill_rectangle(pos,LIFE_SCREEN_H*3/4+12,pos+72,LIFE_SCREEN_H-12);
+        return;
+    }
+#endif
     rdpq_set_mode_standard();
     rdpq_mode_zbuf(false,false);
     rdpq_mode_persp(false);
@@ -354,9 +466,9 @@ static void render_wedges(void) {
        rather than only the original Dream-inspired star-shaped kaleidoscope. */
     float pan=1.4f*phase_sin[(frame/3)&255];
     float a[5]={0.f,0.f,0.f+pan,0.f,1.f};
-    float b[5]={320.f,0.f,31.8f+pan,0.f,1.f};
-    float c[5]={320.f,240.f,31.8f+pan,31.8f,1.f};
-    float e[5]={0.f,240.f,0.f+pan,31.8f,1.f};
+    float b[5]={LIFE_SCREEN_W,0.f,TEX_W-.2f+pan,0.f,1.f};
+    float c[5]={LIFE_SCREEN_W,LIFE_SCREEN_H,TEX_W-.2f+pan,TEX_H-.2f,1.f};
+    float e[5]={0.f,LIFE_SCREEN_H,0.f+pan,TEX_H-.2f,1.f};
     rdpq_triangle(&TRIFMT_TEX,a,b,c);
     rdpq_triangle(&TRIFMT_TEX,a,c,e);
     return;
@@ -385,20 +497,48 @@ int main(void) {
     debug_init(DEBUG_FEATURE_LOG_USB|DEBUG_FEATURE_LOG_EMU);
     timer_init();
     joypad_init();
-    display_init(RESOLUTION_320x240,DEPTH_16_BPP,3,GAMMA_NONE,FILTERS_RESAMPLE);
+    display_init(LIFE_RESOLUTION,DEPTH_16_BPP,LIFE_FRAMEBUFFERS,GAMMA_NONE,FILTERS_RESAMPLE);
+    debugf("LIFE,VIDEO_ALLOC,framebuffers=%d,depth_bytes=0,width=%d,height=%d,bpp=16,framebuffer_bytes=%d\n",
+        LIFE_FRAMEBUFFERS,LIFE_SCREEN_W,LIFE_SCREEN_H,LIFE_SCREEN_W*LIFE_SCREEN_H*2);
+#if LIFE_CPU_VIDEO_DIAG
+    /* Proven SOL5-style CPU/VI display. Isolate the actual visible scanout
+       from the neural runtime, RDPQ, texture upload, and framebuffer readback. */
+    surface_t *visible=display_get();
+    graphics_fill_screen(visible,0x000000ff);
+    const uint16_t bands[6]={0xf801,0x07c1,0x003f,0xffff,0xffc1,0x801f};
+    volatile uint16_t *screen=UncachedAddr(visible->buffer);
+    int pitch=visible->stride/2;
+    for(int y=0;y<LIFE_SCREEN_H;y++)for(int x=0;x<LIFE_SCREEN_W;x++)
+        screen[y*pitch+x]=bands[(x*6)/LIFE_SCREEN_W];
+    /* A real VI-visible frame, not an RDP memory capture. */
+    display_show(visible);
+    uint32_t tick=0;
+    for(;;) {
+        /* Alternate a high contrast 16x16 square, visible in progressive
+           scanout even without RSP/RDP activity or repeated display_get. */
+        for(int y=0;y<16;y++)for(int x=0;x<16;x++)
+            screen[(32+y)*pitch+((16+x+(tick%8)*18)%LIFE_SCREEN_W)]=0xffff;
+        if(tick%8==0)debugf("LIFE,VI_HEARTBEAT,tick=%lu,width=%d,height=%d,bytes=%d\n",
+                             (unsigned long)tick,LIFE_SCREEN_W,LIFE_SCREEN_H,LIFE_SCREEN_W*LIFE_SCREEN_H*2);
+        tick++;
+        wait_ms(200);
+    }
+#endif
     rdpq_init();
     for(int i=0;i<256;i++)phase_sin[i]=sinf((float)i*(2.f*PI/256.f));
     for(int k=0;k<=SLICES;k++){
         float a=2.f*PI*k/SLICES;
         wedge_c[k]=cosf(a);wedge_s[k]=sinf(a);
     }
-    tex=surface_alloc(FMT_CI8,N,N);
-    depth=surface_alloc(FMT_RGBA16,320,240);
+    tex=surface_alloc(FMT_CI8,TEX_W,TEX_H);
+    /* No depth surface: RDP depth testing is disabled throughout this 2D ROM. */
     reset_world();
     write_texture();
     debugf("LIFE,START,version=1,hybrid=1,cells=%d,channels=%d,q8weights=%d,period=%d\n",
           CELLS,LIFE_C,LIFE_IN*LIFE_H+LIFE_H*LIFE_C,LIFE_NCA_PERIOD);
-    debugf("LIFE,CONFIG,particles=%d,capture=%d,series=%d,mode=%d\n",LIFE_PARTICLES,LIFE_CAPTURE_PIXELS,LIFE_CAPTURE_SERIES,mode);
+    debugf("LIFE,CONFIG,particles=%d,capture=%d,series=%d,mode=%d,tex=%dx%d,hires=%d\n",LIFE_PARTICLES,LIFE_CAPTURE_PIXELS,LIFE_CAPTURE_SERIES,mode,TEX_W,TEX_H,LIFE_HIRES);
+    debugf("LIFE,VIDEO,interlaced=%d,width=%d,height=%d,bars=%d\n",
+        LIFE_INTERLACED,LIFE_SCREEN_W,LIFE_SCREEN_H,LIFE_VIDEO_BARS);
     for(frame=0;;frame++) {
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
@@ -418,7 +558,7 @@ int main(void) {
         uint32_t inference=TICKS_SINCE(started);
         update_palette();
         surface_t *fb=display_get();
-        rdpq_attach_clear(fb,&depth);
+        rdpq_attach_clear(fb,NULL);
         render_wedges();
 #if LIFE_CAPTURE_SERIES
         if(series_count<LIFE_SERIES_FRAMES && frame>=series_targets[series_count]) {
