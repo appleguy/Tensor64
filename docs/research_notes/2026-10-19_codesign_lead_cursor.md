@@ -121,6 +121,26 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 09:2x 10-21 (restart #59, mid-turn) | "Make sure that you keep your standing row backlog up-to-date, don't allow it to go stale, or build up work that isn't the most valuable use of the GPUs. It might be okay for the GPU lead to always check with you for the best job to run, Unless you are pretty sure that the queuing makes sense because we don't have all that much throughput?" -> selector "Short ranked backlog (Recommended)" (desc: "Backlog holds at most one row per GPU plus one spare (3-4 rows), ranked, each with a 'stale if' condition (e.g. 'drop if L24 changes the base recipe'). I re-rank it whenever the ledger changes (I check at restart and after each of my commits). The T64 Lead runs the top valid row without asking and messages me only when the backlog is empty or the top row's stale condition has fired. No round trip on the normal path; throughput is ~10-20 GPU-free events a day, so a deeper queue would only go stale.") | this row; backlog file header rules; herdr to t64-lead (owner words verbatim) | STANDING: backlog <= 4 rows, ranked, each with stale_if + reviewed_at; re-rank on every ledger change I read (restart + after own commits); t64-lead pulls top valid row, messages me only if empty/stale |
 | 09:4x 10-21 (selector) | "COMBO_C4 is my proposed architecture base ... When should the long-training gate lift?" -> "After S1 picks size (Recommended)" (desc: "The long run starts on the winner of the scale-up rows (4 groups vs 3 loops vs C4, ~780 ms vs ~606 ms) once their verdicts land (~3 GPU-hours on 2 idle GPUs) and I've measured the 4-group / 3-loop cost on the console. Avoids a multi-day run on a size S1 may beat.") | this row; ledger e2b3ce1 (base proposal); backlog file | OPEN: gate lifts when CDB1/CDB2 verdicts (t64-lead) + x5 v6 MEASURED-PHYS ms (mine) are in; then I write the pick row + tell owner |
 
+## HANDOFF #60 (09:5x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (owner typed it 09:4x, text = goals/t64-codesign.txt): x5 v6 console cost of S1 shapes, items (1)-(5) all OPEN.
+Owner asks: none new since #59 (rows for 09:2x backlog selector + 09:4x gate selector present, answered).
+LIVE: zd 20261021-094235-510c (ROM v6, Sonnet high, wA:p28), zd 20261021-094249-6b70 (phase model v3, Sonnet high, wA:p29).
+  The old session's bg wait dies with it -> RE-ARM ONE bg wait: "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_x5v6.sh".
+Backlog: CDB1 RUNNING on WRX80 GPU 1 (t64-lead aa9d584, pulled with no message = protocol works); CDB2 ready; CDB3 conditional.
+  b8501ab fixed my RDRAM anchor error: C4 F1344 x5 v5 MEASURED 7,759,328 B steady incl. 147,456 trace + 98,304 logits ->
+  model-relevant 7,513,568 (strict 7,597,480 / stretch 8,357,228); CDB1 ~7,579,104, CDB2 ~7,514,384, CDB3 ~7,644,640 (SIM deltas).
+NEXT (goal order): (a) 6b70 lands -> review: (3,2) reproduces v2 to 1e-9, r>=1 pass constant mapping (loop-0 ~40.1 / loop-1 ~38.2
+  ms at F1344, HYPOTHESIS for r=2), PI-bound/compute-bound checks; (b) 510c lands -> review diff: every G/R literal site (enum
+  x5v6_main.c:23-24, ring header RING_* macros, load_group/load_layer, trace/verifier/oracle/builder), slot freed at loop R-1,
+  oracle g3l2 == v5 F1344, RDRAM per case, session < 900 s; run host tests myself; (c) write
+  docs/research_notes/2026-10-21_x5v6_predictions_v1.md in the v5 predictions format (2026-10-20_x5v5_predictions_v1.md: basis,
+  interval rule, per-build x case table with tokens j0-j3, deadline_hits, binding; derived = per-shape ms + tok/s, g3l2 vs v5
+  measured 560.9 / 580.3 wall; RDRAM = v5 MEASURED F1344 + receipt deltas; binaries e.g. g4l2/g5l2 PI-bound, g3l3 compute-bound)
+  -> commit + push BEFORE console; (d) console: 4 ROMs x 3 sessions under sc64_session (runner from 510c, --wait-lock 600, stop on
+  first failure), raw to Tensor64-Private/working/heldout_x5_v6/captures; (e) scorer = copy score_x5v5_predictions_v1.py
+  (zd --auto bounded-code) committed before the first capture if possible; (f) results note + backlog physical fields +
+  reviewed_at + ledger row + owner told.
+
 ## RESTART #59 (09:20 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Owner asks last 60 min: 09:17 + 09:19 rows present (row 120); NEW 09:2x mid-turn "keep backlog up-to-date ..." -> selector
   "Short ranked backlog" (row after 120) and 09:4x gate selector "After S1 picks size" (next row). All recorded + answered.
@@ -1547,3 +1567,4 @@ Facts for picks (kept):
 - 2026-10-20 23:0x PDT handoff #55: verifier review done + fixes 6d59464/40df77d; SRAM overflow fixed; build_r3; predictions frozen 39153f8; console batch wA:t27 running; scorer zd d766; self-clear at ~202k.
 - 2026-10-21 09:2x PDT handoff #58: s1997 landed (pick input complete); t64-lead offers 3 idle GPUs; next = COMBO_C4 pick + scale-up wave rows.
 - 2026-10-21 09:20 restart #59: backlog S1 e2b3ce1 (COMBO_C4 base + CDB1-3), owner selectors short ranked backlog + gate after S1; goal = x5 v6 console cost; zd 510c + 6b70 dispatched (f31c8a8); one bg wait.
+- 2026-10-21 09:5x handoff #60: goal active (x5 v6); 510c + 6b70 running; backlog RDRAM anchor fixed b8501ab; CDB1 running GPU 1; self-clear at ~200k.
