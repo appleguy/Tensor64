@@ -1,0 +1,37 @@
+{
+ "frozen": "2026-10-21 PDT by t64-codesign, before any console session of ROM sd-pi-overlap-v2 (sha256 b097141a8a3a7c02abfcfb4421b4886360416c8671f9f93eb777a1b884e62cc4); the commit time of this file is the freeze time",
+ "rom": "benchmarks/n64/sd_pi_overlap_probe (713622f + review fixes in the freeze commit), build id sd-pi-overlap-v2",
+ "scorer": "experiments/t64_quality/score_sd_pi_overlap.py (metric definitions frozen with this file)",
+ "basis": {
+  "sd_single_read": "MEASURED-PHYS 889 us p50, p99.9 1.19 ms (docs/research_notes/2026-10-19_sd_tail_probe_physical_results_v1.md:34-59)",
+  "pi_rate": "MEASURED-PHYS 14.76 MB/s at DOM1 5/5/15/1 with 64 KiB chunks (same note :55) -> 4.44 ms per 64 KiB, 1.11 ms per 16 KiB, 0.28 ms per 4 KiB",
+  "source": "SOURCE (SC64 a1e7996, local-only mirror): memory_arbiter.sv:42 gates SD-DMA->SDRAM on pi_sdram_active, :52 leaves SD-DMA->BRAM ungated; cfg.c:705-722 SD_READ accepts BRAM 0x1FFE0000-0x1FFE2000 (:225-229); n64_cfg.sv:146-152 BUSY set by the FPGA on the command write; sd.c:565-600 the MCU runs CMD18+sync+CMD12"
+ },
+ "predictions": [
+  {"id": "P1", "metric": "c0_total_p50_ms", "point": 0.89, "lo": 0.80, "hi": 0.95, "why": "today's libcart path = the 10-19 single read"},
+  {"id": "P2", "metric": "c1_over_c0", "point": 0.96, "lo": 0.88, "hi": 1.02, "why": "same SD work; raw issue + fast-timing copy, minus libcart layers"},
+  {"id": "P3", "metric": "c1_issue_all_p50_us", "point": 30, "lo": 5, "hi": 120, "why": "SECTOR_SET round trip through the MCU loop + 5 register writes at libcart timing; least certain number"},
+  {"id": "P4a", "metric": "c2_64K_dma_p50_ms", "point": 4.44, "lo": 4.30, "hi": 4.60, "why": "14.76 MB/s"},
+  {"id": "P4b", "metric": "c2_16K_dma_p50_ms", "point": 1.12, "lo": 1.08, "hi": 1.18, "why": "14.76 MB/s + setup"},
+  {"id": "P4c", "metric": "c2_4K_dma_p50_ms", "point": 0.285, "lo": 0.26, "hi": 0.32, "why": "14.76 MB/s + setup"},
+  {"id": "P5a", "metric": "c3_64K_dma_slowdown", "point": 0.0, "lo": -0.005, "hi": 0.005, "why": "BRAM and SDRAM are separate arbiter buses: an SD fill does not slow the weight DMA"},
+  {"id": "P5b", "metric": "c3_16K_dma_slowdown", "point": 0.0, "lo": -0.005, "hi": 0.005, "why": "as P5a"},
+  {"id": "P5c", "metric": "c3_4K_dma_slowdown", "point": 0.0, "lo": -0.01, "hi": 0.01, "why": "as P5a; short DMA, more relative jitter"},
+  {"id": "P6", "metric": "c3_64K_busy_at_first_poll_frac", "point": 0.0, "lo": 0.0, "hi": 0.05, "why": "a ~0.9 ms SD read finishes inside a 4.44 ms DMA (p99.9 1.19 ms)"},
+  {"id": "P7", "metric": "c3_64K_hidden_frac", "point": 0.91, "lo": 0.75, "hi": 0.99, "why": "only issue (~0.03 ms) + poll + 512 B copy (~0.04 ms) stay exposed"},
+  {"id": "P8a", "metric": "c3_4K_busy_at_first_poll_frac", "point": 1.0, "lo": 0.95, "hi": 1.0, "why": "a 0.28 ms DMA ends before the SD read"},
+  {"id": "P8b", "metric": "c3_4K_total_over_c1", "point": 1.0, "lo": 0.95, "hi": 1.08, "why": "SD read dominates; the DMA hides under it"},
+  {"id": "P9", "metric": "c3_16K_busy_at_first_poll_frac", "point": 0.05, "lo": 0.0, "hi": 0.30, "why": "1.12 ms DMA vs ~0.85 ms busy: only the SD tail is still busy"},
+  {"id": "P10a", "metric": "c4_contig_saved_p50_ms", "point": 6.4, "lo": 5.0, "hi": 7.5, "why": "8 x 0.89 serial reads minus 8 x (issue+poll ~0.04) and one 4 KiB copy (~0.29)"},
+  {"id": "P10b", "metric": "c4_scatter_saved_p50_ms", "point": 6.4, "lo": 5.0, "hi": 7.5, "why": "as P10a: MoE-style scattered 64 KiB chunks"},
+  {"id": "P11a", "metric": "c4_saved_contig_minus_scatter_ms", "point": 0.0, "lo": 0.0, "hi": 0.5, "why": "cart SDRAM placement does not change PI rate or the overlap"},
+  {"id": "P11b", "metric": "c4_overlap_scatter_over_contig", "point": 1.0, "lo": 0.99, "hi": 1.01, "why": "as P11a"},
+  {"id": "P12a", "metric": "c4_contig_issued8_frac", "point": 1.0, "lo": 0.98, "hi": 1.0, "why": "every read is issued and done inside the 16-chunk stream"},
+  {"id": "P12b", "metric": "c4_scatter_issued8_frac", "point": 1.0, "lo": 0.98, "hi": 1.0, "why": "as P12a"},
+  {"id": "P12c", "metric": "c4_contig_drain_p50_ms", "point": 0.0, "lo": 0.0, "hi": 0.05, "why": "nothing left to drain after the stream"},
+  {"id": "P13", "metric": "c5_slow_over_fast", "point": 3.0, "lo": 1.5, "hi": 6.0, "why": "ROM-header DOM1 timing vs 5/5/15/1 on a 4 KiB BRAM copy"},
+  {"id": "P14", "metric": "c6_alone_landed", "point": 20, "lo": 18, "hi": 20, "why": "SD->SDRAM works with the PI idle (the SC64 menu loads ROMs this way)"},
+  {"id": "P15", "metric": "c6_overlap_hidden_frac", "point": 0.0, "lo": 0.0, "hi": 0.2, "why": "pi_sdram_active gates SD->SDRAM for the whole 64 KiB DMA (PGS 15): completes after the DMA, or errors"}
+ ],
+ "decides": "P6+P7+P10 HIT => Engram SD reads hide under the PI weight stream when targeted at SC64 BRAM: ~6 ms/token back for CDB3 (8 reads), and extra Engram reads cost ~0.04 ms each instead of ~0.89 ms up to roughly one read per 64 KiB chunk (CDB3 streams ~200 chunks/token). Runtime change = x5 SD path switches from libcart sc_card_rd_dram to raw SD_READ->BRAM issued before a chunk DMA. P15 HIT confirms SD->SDRAM must not be used concurrently. A P5 MISS (DMA slowdown) or integrity failure would block adoption."
+}

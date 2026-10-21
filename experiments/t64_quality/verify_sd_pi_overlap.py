@@ -24,6 +24,7 @@ CASES = {
 }
 EXPLORATORY = {"C6_SDRAM_TARGET_ALONE": 20, "C6_SDRAM_TARGET_OVERLAP": 20}
 LINE = re.compile(r"T64BENCH,(OVL_[A-Z]+|OVERLAP_[A-Z]+),(.*)")
+META = re.compile(r"^META,schema=1,kind=sd_pi_overlap_probe,(.*)")
 
 
 def parse_kv(rest: str) -> dict[str, str]:
@@ -41,7 +42,11 @@ def parse_log(text: str) -> dict:
     summaries: dict[str, dict] = {}
     done = None
     begin = False
+    meta = None
     for raw in text.splitlines():
+        mm = META.search(raw.strip())
+        if mm and meta is None:
+            meta = parse_kv(mm.group(1))
         m = LINE.search(raw)
         if not m:
             continue
@@ -59,7 +64,7 @@ def parse_log(text: str) -> dict:
             kv = parse_kv(rest)
             summaries[kv["case"]] = kv
     return {"trials": trials, "errors": errors, "summaries": summaries,
-            "done": done, "begin": begin}
+            "done": done, "begin": begin, "meta": meta}
 
 
 def percentile(sorted_vals: list[int], q: float) -> float:
@@ -94,6 +99,19 @@ def verify(text: str) -> dict:
         reasons.append("missing OVERLAP_DONE")
     elif p["done"].get("pass") != "1":
         reasons.append("ROM reported OVERLAP_DONE pass=0")
+    meta = p["meta"]
+    if meta is None:
+        reasons.append("missing META line")
+    else:
+        if meta.get("read_only") != "1":
+            reasons.append("META read_only != 1")
+        if meta.get("sd_path") != "raw_sc64_bram":
+            reasons.append(f"META sd_path {meta.get('sd_path')!r}")
+        for key, case in (("n_block", "C0_BLOCK"), ("n_async", "C1_ASYNC_ALONE"),
+                          ("n_dma", "C2_DMA_ALONE_64K"), ("n_ovl", "C3_OVERLAP_BRAM_64K"),
+                          ("pairs", "C4_TOKEN8_contig"), ("n_copy", "C5_COPY_TIMING")):
+            if meta.get(key) != str(CASES[case]):
+                reasons.append(f"META {key}={meta.get(key)} != {CASES[case]}")
     for e in p["errors"]:
         if not e.get("case", "").startswith("C6_"):
             reasons.append(f"ROM ERROR outside C6: {e}")
@@ -111,8 +129,12 @@ def verify(text: str) -> dict:
             reasons.append(f"{case}: {bad_integ} integrity failures")
         if bad_dom1:
             reasons.append(f"{case}: {bad_dom1} DOM1 read-back mismatches")
+        if sorted(int(r.get("idx", -1)) for r in rows) != list(range(len(rows))):
+            reasons.append(f"{case}: trial idx not exactly 0..{len(rows) - 1}")
         if case not in p["summaries"]:
             reasons.append(f"{case}: missing OVL_SUMMARY")
+        elif p["summaries"][case].get("integ_fail") != "0":
+            reasons.append(f"{case}: OVL_SUMMARY integ_fail={p['summaries'][case].get('integ_fail')}")
         report["cases"][case] = {"n": len(rows), "integ_fail": bad_integ,
                                  "dom1_bad": bad_dom1, "phases": phase_stats(rows)}
     for case in EXPLORATORY:
@@ -125,6 +147,8 @@ def verify(text: str) -> dict:
         report["exploratory"][case] = entry
         if any(r.get("dom1") != "1" for r in rows):
             reasons.append(f"{case}: DOM1 read-back mismatch")
+    report["c6_complete"] = (p["done"] or {}).get("c6_complete")
+    report["meta"] = meta
     report["errors"] = p["errors"]
     report["reasons"] = reasons
     report["verdict"] = "PASS" if not reasons else "FAIL"

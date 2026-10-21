@@ -81,6 +81,7 @@ static uint8_t *sref;                     /* reference re-read buffer */
 static uint8_t *cbuf, *cbuf2;             /* 4 KiB copy buffers */
 static uint32_t err_d0, err_d1;
 static bool g_pass = true;
+static bool g_c6_complete;
 
 static uint32_t prng_next(void)
 {
@@ -515,7 +516,7 @@ static bool run_c5(void)
         uint32_t lba = random_lba();
         uint32_t d0 = dom1_bad;
         if (cart_card_rd_dram(cbuf2, lba, 8u) != 0) { log_err(cn, i, "stage", -1); return false; }
-        uint32_t tt[2];
+        uint32_t tt[2], tbad = 0;
         bool slow_first = i & 1u;
         for (uint32_t k = 0; k < 2; ++k) {
             bool slow = (k == 0) == slow_first;
@@ -524,9 +525,10 @@ static bool run_c5(void)
             uint32_t t0 = TICKS_READ();
             if (!sc_copy(cbuf, 0u, 8u, slow)) { log_err(cn, i, "copy", -1); return false; }
             tt[slow] = TICKS_READ() - t0;
-            if (memcmp(cbuf, cbuf2, 4096u)) bad++;
+            if (memcmp(cbuf, cbuf2, 4096u)) tbad++;
         }
-        bool ok = true;
+        bad += tbad != 0;
+        bool ok = tbad == 0;
         debugf("T64BENCH,OVL_TRIAL,case=%s,idx=%lu,lba=%lu,fast_ticks=%lu,slow_ticks=%lu"
                ",integ=%u,dom1=%u\n", cn, D(i), D(lba), D(tt[0]), D(tt[1]), ok, dom1_bad == d0);
     }
@@ -706,8 +708,8 @@ static bool run_probe(void)
         && run_c3("C3_OVERLAP_BRAM_64K", 2, CHUNK, SEED_C3_64K)
         && run_c4("C4_TOKEN8_contig", false, SEED_C4_CONTIG)
         && run_c4("C4_TOKEN8_scatter", true, SEED_C4_SCATTER)
-        && run_c5()
-        && run_c6();
+        && run_c5();
+    g_c6_complete = ok && run_c6();
     dom1_set(slow_dom1[0], slow_dom1[1], slow_dom1[2], slow_dom1[3]);
     return ok;
 }
@@ -720,6 +722,7 @@ int main(void)
     debugf("T64BENCH,OVERLAP_BEGIN,1\n");
     bool ok = run_probe();
     bool pass = ok && g_pass && dom1_bad == 0;
-    debugf("T64BENCH,OVERLAP_DONE,pass=%u,dom1_bad=%lu\n", pass, D(dom1_bad));
+    debugf("T64BENCH,OVERLAP_DONE,pass=%u,dom1_bad=%lu,c6_complete=%u\n", pass, D(dom1_bad),
+           g_c6_complete);
     return pass ? 0 : 1;
 }

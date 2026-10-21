@@ -4,7 +4,7 @@ endif
 
 PROJECT_ROOT ?= ../../..
 BUILD_DIR ?= build
-ROM_BUILD_ID ?= sd-pi-overlap-v1
+ROM_BUILD_ID ?= sd-pi-overlap-v2
 HOST_CC ?= cc
 
 N64_ROM_TITLE = "T64 SD PI Overlap"

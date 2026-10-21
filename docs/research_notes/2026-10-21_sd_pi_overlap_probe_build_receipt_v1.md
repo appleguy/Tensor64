@@ -37,3 +37,8 @@ Seeds are 32-bit LCG states set at case start (`0x5436F100` + offset); LBAs unif
 - The C4 OVERLAP boundary rule issues at boundaries 0..15 until 8 reads are issued; SERIAL does reads 0..7 before chunks 0..7, as specified.
 - The ROM's behaviour on hardware (BRAM-target reads truly not gated, ERROR-bit semantics, slot contents surviving PI DMA) is unverified.
 - The runner was imported (test) but never executed against the deployer.
+
+## v2 (t64-codesign review, 2026-10-21 12:3x PDT; this ROM is the one the console runs)
+- Review vs task b2f62f1 and the pinned SC64 source (mirror a1e7996, local-only): BRAM path ungated (`memory_arbiter.sv:52` vs SDRAM `:42`); SD_READ accepts BRAM 0x1FFE0000-0x1FFE2000 (`cfg.c:705-722`, `:225-229`); BUSY is set by the FPGA on the command write (`n64_cfg.sv:146-152`, no poll race); DATA0/1 writes are ignored while BUSY (`sc_issue_to` checks BUSY first). No ROM logic defect in the timed paths.
+- Fixes: C5 per-trial `integ` now reflects its compare (was always 1); a C6 stop/timeout is reported as `c6_complete=0` in OVERLAP_DONE and no longer fails C0-C5 (task: C6 errors are data). Verifier: requires the META line (read_only=1, sd_path, per-case N), trial idx exactly 0..n-1, OVL_SUMMARY integ_fail=0. New scorer `experiments/t64_quality/score_sd_pi_overlap.py`; 12 host tests.
+- ROM: build id `sd-pi-overlap-v2` (Makefile default), `N64_INST=$HOME/.local/share/n64-toolchain` (the space-free symlink; the real path has spaces and breaks make), 229,376 B, sha256 `b097141a8a3a7c02abfcfb4421b4886360416c8671f9f93eb777a1b884e62cc4` (zhash). Predictions frozen: `2026-10-21_sd_pi_overlap_predictions_v1.json`.

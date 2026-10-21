@@ -9,7 +9,11 @@ import verify_sd_pi_overlap as v  # noqa: E402
 
 
 def synth(missing=None, bad_integ=None, error=None, done_pass=1) -> str:
-    lines = ["noise line", "T64BENCH,OVERLAP_BEGIN,1"]
+    lines = ["noise line",
+             "META,schema=1,kind=sd_pi_overlap_probe,build_id=sd-pi-overlap-v1,ticks_per_second=46875000"
+             ",sd_path=raw_sc64_bram,read_only=1,n_block=200,n_async=200,n_dma=200,n_ovl=200,pairs=50"
+             ",n_copy=100,n_sdram=20",
+             "T64BENCH,OVERLAP_BEGIN,1"]
     for case, n in {**v.CASES, **v.EXPLORATORY}.items():
         if case == missing:
             continue
@@ -20,10 +24,11 @@ def synth(missing=None, bad_integ=None, error=None, done_pass=1) -> str:
                      if case.startswith("C6") else "")
             lines.append(f"T64BENCH,OVL_TRIAL,case={case},idx={i},total_ticks={1000 + i},"
                          f"dma_ticks={500 + i}{extra},integ={integ},dom1=1")
-        lines.append(f"T64BENCH,OVL_SUMMARY,case={case},done={n},integ_fail=0")
+        bad = 1 if case == bad_integ else 0
+        lines.append(f"T64BENCH,OVL_SUMMARY,case={case},done={n},integ_fail={bad}")
     if error:
         lines.append(f"T64BENCH,OVL_ERROR,case={error},idx=1,what=issue,rc=-2,data0=0x0,data1=0x0")
-    lines.append(f"T64BENCH,OVERLAP_DONE,pass={done_pass},dom1_bad=0")
+    lines.append(f"T64BENCH,OVERLAP_DONE,pass={done_pass},dom1_bad=0,c6_complete=1")
     return "\n".join(lines)
 
 
@@ -62,7 +67,7 @@ def test_error_outside_c6_fails_but_c6_error_is_data():
 
 def test_rom_reported_failure_and_missing_done():
     assert v.verify(synth(done_pass=0))["verdict"] == "FAIL"
-    text = synth().replace("T64BENCH,OVERLAP_DONE,pass=1,dom1_bad=0", "")
+    text = synth().replace("T64BENCH,OVERLAP_DONE,pass=1,dom1_bad=0,c6_complete=1", "")
     assert any("OVERLAP_DONE" in r for r in v.verify(text)["reasons"])
 
 
@@ -83,3 +88,70 @@ def test_runner_imports_and_marker():
     spec.loader.exec_module(mod)
     assert mod.DONE_MARKER == "T64BENCH,OVERLAP_DONE,"
     assert mod.ROM.name == "sd_pi_overlap_probe.z64"
+
+
+def test_meta_required_and_read_only():
+    text = synth()
+    assert v.verify(text)["verdict"] == "PASS"
+    no_meta = "\n".join(l for l in text.splitlines() if not l.startswith("META,"))
+    assert any("META" in r for r in v.verify(no_meta)["reasons"])
+    writes = text.replace("read_only=1", "read_only=0")
+    assert any("read_only" in r for r in v.verify(writes)["reasons"])
+    wrong_n = text.replace("n_block=200", "n_block=20")
+    assert any("n_block" in r for r in v.verify(wrong_n)["reasons"])
+
+
+def test_duplicate_idx_and_summary_integ_fail():
+    text = synth()
+    dup = text.replace("case=C1_ASYNC_ALONE,idx=7,", "case=C1_ASYNC_ALONE,idx=6,")
+    assert any("idx" in r for r in v.verify(dup)["reasons"])
+    summ = text.replace("case=C5_COPY_TIMING,done=100,integ_fail=0", "case=C5_COPY_TIMING,done=100,integ_fail=2")
+    assert any("integ_fail=2" in r for r in v.verify(summ)["reasons"])
+
+
+def test_c6_incomplete_is_reported_not_fatal():
+    text = synth().replace("c6_complete=1", "c6_complete=0")
+    rep = v.verify(text)
+    assert rep["verdict"] == "PASS" and rep["c6_complete"] == "0"
+
+
+def _rich_log() -> str:
+    t = lambda ms: str(int(ms * 46875))  # noqa: E731
+    f = {
+        "C0_BLOCK": lambda i: f"lba=9000,total_ticks={t(0.89)}",
+        "C1_ASYNC_ALONE": lambda i: (f"lba=9000,set_ticks={t(0.02)},issue_ticks={t(0.01)},issue_all_ticks={t(0.03)},"
+                                     f"busy_ticks={t(0.8)},copy_ticks={t(0.04)},total_ticks={t(0.87)},polls=9"),
+        "C5_COPY_TIMING": lambda i: f"lba=9000,fast_ticks={t(0.29)},slow_ticks={t(0.9)}",
+    }
+    for size, d in (("4K", 0.285), ("16K", 1.12), ("64K", 4.44)):
+        f[f"C2_DMA_ALONE_{size}"] = lambda i, d=d: f"chunk=0,dma_ticks={t(d)},total_ticks={t(d)}"
+        busy = 1 if size == "4K" else 0
+        tot = 0.87 if size == "4K" else d + 0.08
+        f[f"C3_OVERLAP_BRAM_{size}"] = lambda i, d=d, busy=busy, tot=tot: (
+            f"chunk=0,lba=9000,dma_ticks={t(d)},busy_at_first_poll={busy},total_ticks={t(tot)}")
+    for kind in ("contig", "scatter"):
+        f[f"C4_TOKEN8_{kind}"] = lambda i: (f"first=S,serial_ticks={t(78.1)},overlap_ticks={t(71.7)},"
+                                            f"overlap_drain_ticks=0,overlap_issued_in_stream=8")
+    f["C6_SDRAM_TARGET_ALONE"] = lambda i: "lba=9000,issue_rc=0,poll_rc=1,first_poll_busy=1,landed=1"
+    f["C6_SDRAM_TARGET_OVERLAP"] = lambda i: "lba=9000,issue_rc=0,poll_rc=1,first_poll_busy=1,landed=1"
+    lines = [synth().splitlines()[1], "T64BENCH,OVERLAP_BEGIN,1"]
+    for case, n in {**v.CASES, **v.EXPLORATORY}.items():
+        for i in range(n):
+            lines.append(f"T64BENCH,OVL_TRIAL,case={case},idx={i},{f[case](i)},integ=1,dom1=1")
+        lines.append(f"T64BENCH,OVL_SUMMARY,case={case},done={n},integ_fail=0")
+    lines.append("T64BENCH,OVERLAP_DONE,pass=1,dom1_bad=0,c6_complete=1")
+    return "\n".join(lines)
+
+
+def test_scorer_runs_on_frozen_predictions():
+    import json
+    import score_sd_pi_overlap as s
+    text = _rich_log()
+    assert v.verify(text)["verdict"] == "PASS"
+    m = s.metrics(text)
+    preds = json.loads(s.PRED.read_text())["predictions"]
+    rows = s.score(m, preds)
+    assert len(rows) == len(preds) and all(r["measured"] is not None for r in rows)
+    by = {r["id"]: r["verdict"] for r in rows}
+    assert by["P6"] == "HIT" and by["P8a"] == "HIT" and by["P15"] == "HIT"
+    assert abs(m["c4_contig_saved_p50_ms"] - 6.4) < 0.01
