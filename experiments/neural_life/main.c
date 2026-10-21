@@ -77,6 +77,12 @@
 #ifndef LIFE_FILAMENTS
 #define LIFE_FILAMENTS 0
 #endif
+#ifndef LIFE_VERSION_CELLS
+#define LIFE_VERSION_CELLS 0
+#endif
+#if LIFE_VERSION_CELLS && (!LIFE_HIRES || !LIFE_CPU_ART)
+#error "Cell version badge requires fine CPU scanout"
+#endif
 #ifndef LIFE_SEPARATE_CADENCE
 #define LIFE_SEPARATE_CADENCE 0
 #endif
@@ -524,7 +530,36 @@ static void __attribute__((noreturn)) dump_series(void) {
 #endif
 
 #if LIFE_CPU_ART
-#if LIFE_VERSION_TAG
+#if LIFE_VERSION_TAG && LIFE_VERSION_CELLS
+/* Prepare tiny 3x5 cell glyphs ONCE. The overlaid texel colors are
+   invariant, so the version never samples the animated palette/plate. */
+static uint8_t version_cells[TEX_CELLS];
+static void init_version_cells(void){
+    static const uint8_t digits[10][5]={
+        {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7},
+        {5,5,7,1,1}, {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1},
+        {7,5,7,5,7}, {7,5,7,1,7}
+    };
+    static const uint8_t v[5]={5,5,5,5,2};
+    char tag[12];
+    snprintf(tag,sizeof(tag),"V%d",LIFE_VERSION_TAG);
+    int nch=(int)strlen(tag);
+    int width=4*nch+3;
+    int left=TEX_W-width,top=1;
+    if(left<0 || top+7>TEX_H)return;
+    for(int y=0;y<7;y++)for(int x=0;x<width;x++)
+        version_cells[(top+y)*TEX_W+left+x]=1; /* fixed navy cells */
+    for(int i=0;i<nch;i++){
+        const uint8_t *glyph=(tag[i]=='V')?v:
+            ((tag[i]>='0'&&tag[i]<='9')?digits[tag[i]-'0']:NULL);
+        if(!glyph)continue;
+        for(int y=0;y<5;y++)for(int x=0;x<3;x++)
+            if(glyph[y]&(4>>x))
+                version_cells[(top+1+y)*TEX_W+left+2+4*i+x]=2;
+    }
+}
+#endif
+#if LIFE_VERSION_TAG && !LIFE_VERSION_CELLS
 /* Unobtrusive 2x 5x7 built-in ROM label. No RDP, font assets or buffers. */
 static uint8_t life_glyph_row(char c, int row){
     static const uint8_t font[][7]={
@@ -595,6 +630,10 @@ static void cpu_draw_life(surface_t *visible) {
             uint16_t *dst=(uint16_t*)screen+(ty*scale_y+ry)*stride;
             for(int tx=0;tx<TEX_W;tx++){
                 uint16_t color=palette[row[tx]];
+#if LIFE_VERSION_CELLS && LIFE_VERSION_TAG
+                unsigned badge=version_cells[ty*TEX_W+tx];
+                if(badge)color=(badge==2)?0xd6ff:0x0843;
+#endif
 #if LIFE_FILAMENTS && LIFE_MICRODOMAINS
                 /* Subtexel filaments: propagate light along cellular
                    excitation fronts. 1-pixel details inside 4x5 domains. */
@@ -635,7 +674,7 @@ static void cpu_draw_life(surface_t *visible) {
     for(int x=0;x<LIFE_SCREEN_W;x++)
         screen[(LIFE_SCREEN_H-1)*stride+x]=x<((frame*5)%LIFE_SCREEN_W)?0xffff:0x001f;
 #endif
-#if LIFE_VERSION_TAG
+#if LIFE_VERSION_TAG && !LIFE_VERSION_CELLS
     life_label(screen,stride);
 #endif
 #if LIFE_CPU_CACHED_FB
@@ -643,6 +682,9 @@ static void cpu_draw_life(surface_t *visible) {
 #endif
 }
 static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
+#if LIFE_VERSION_TAG && LIFE_VERSION_CELLS
+    init_version_cells();
+#endif
     reset_world();
     write_texture();
     update_palette();
@@ -651,8 +693,8 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d,tex=%dx%d,micro=%d,cached=%d,clean=%d,decoupled=%d,macro_period=%d,micro_period=%d\n",
            LIFE_SCREEN_W,LIFE_SCREEN_H,mode,TEX_W,TEX_H,LIFE_MICRODOMAINS,LIFE_CPU_CACHED_FB,LIFE_CLEAN_ART,
            LIFE_SEPARATE_CADENCE,LIFE_MACRO_PERIOD,LIFE_MICRO_PERIOD);
-    debugf("LIFE,BUILD,v=%d,filaments=%d,texture=%dx%d\n",
-        LIFE_VERSION_TAG,LIFE_FILAMENTS,TEX_W,TEX_H);
+    debugf("LIFE,BUILD,v=%d,filaments=%d,texture=%dx%d,cell_tag=%d\n",
+        LIFE_VERSION_TAG,LIFE_FILAMENTS,TEX_W,TEX_H,LIFE_VERSION_CELLS);
     for(frame=1;;frame++){
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
