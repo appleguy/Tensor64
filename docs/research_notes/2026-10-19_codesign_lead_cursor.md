@@ -135,6 +135,28 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 12:1x 10-21 (selector answer) | MoE arm question (full shared + 8 experts = ~70 MB > 64 MiB, +426 ms) -> "I am not sure, think harder about how to meet my owner requirements (fully utilize SDRAM, PI bus, CPU and RSP available compute). Maybe more model architecture tweaks needed to do this. Let me know if you run into intrinsic tradeoffs. Run simulator." | this row; backlog MOE8H_C4 status hold (944c306 + hold commit) | OPEN: SIM design sweep for SDRAM+PI+CPU+RSP co-utilization (MoE/expert size/count/shared split, groups, loops, Engram) -> report intrinsic tradeoffs to owner + new row |
 | 12:0x 10-21 (peer z-agent Lead, relays owner selector) | Claude-quota brake: "No new delegations (zd/Claude/Codex/ChatGPT) until the Fri 4 AM reset; finish the task in hand, then idle; fewer self-clears and goal check-ins. Critical work (tape, original data) and owner-asked items continue. Local Qwen work is unaffected." | this row | STANDING until Fri 2026-10-23 04:00 PDT: no new zd/Claude/Codex/ChatGPT dispatches; local Qwen allowed; owner-asked items continue |
 | 12:2x 10-21 | "Where are we on attention mechanisms, should we do experiments there? Could that be what's limiting our quality and maybe a better way to use the compute-rich machine VS more recurrent loops?" | this row; SIM note addcd40 (2026-10-21_whole_machine_resource_sweep_v1.md) | ANSWERED in chat 12:3x with SIM numbers; selector on which MoE/attention GPU arms to pre-register |
+| 12:3x 10-21 (selector) | GPU arms -> "MoE pair (Recommended), Attention pair (Recommended), 8Q/4KV heads, Fine-grained MoE top-2, Do everything but consider how to combine them and figure out later which ones helped the most" (descs: MoE pair = shared 672 + 1 of 8 / 1 of 14 F672, ~582-584 ms SIM, long run waits for this pair; Attention pair = per-loop K/V + head-wise output gate (~20 lines trainer code I write), runs alongside, doesn't hold the long run; 8Q/4KV +24 ms stretch; fine-grained MoE top-2 = shared 672 + 2 of 26 F336, adds ~1.5 GPU-h before the gate lifts) | this row; backlog design block | OPEN: pre-register a combined design (fractional factorial so each factor's main effect is estimated from several runs) + gate trainer code |
+
+## HANDOFF #72 (12:4x PDT 2026-10-21, self-clear at ~210k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (same text, goals/t64-codesign.txt: (A) SD/PI overlap probe, then (B) SOL11 console). Keep it; re-set at restart.
+QUOTA BRAKE (z-agent Lead 12:0x, owner selector): no new zd/Claude/Codex/ChatGPT dispatches until Fri 10-23 04:00 PDT; local Qwen OK;
+  owner-asked items continue; fewer self-clears/goal check-ins. => do review/coding myself; no workers.
+LANDED THIS SESSION: 944c306/0481763 MoE row then hold; addcd40 SIM whole-machine sweep (codesign/tools/resource_codesign_sweep_v1.py,
+  note 2026-10-21_whole_machine_resource_sweep_v1.md, json Tensor64-Private/working/resource_sweep_v1/ sha 293f6c4f); backlog
+  design_moe_attention_v1 (owner 12:3x "Do everything ... figure out later which ones helped the most"): DMA_MOE14 r1, DMA_MOE8 r2
+  (long-run gate waits on these two), CDB1_s1997 r3, ungated factorial m1p1g0k0/m1p0g0k1/m0p1g0k1, DMA_MOE26T2, 4 gate rows BLOCKED
+  on the trainer flag. zd 0fdb FPGA survey DONE d7f20ea (not yet reviewed). zd 9313 SD/PI probe DONE 713622f (ROM sha 085dd1fa..,
+  229,376 B; 8 host tests; NOT reviewed, NOT run; C6 split into ALONE/OVERLAP; .z64 not committed).
+NEXT (order):
+  1. Review 713622f (main.c 725 lines, verifier, runner) vs task b2f62f1; check BRAM-ungated + SD_READ->BRAM claims myself in
+     SC64 source (worker did not re-verify: memory_arbiter.sv, cfg.c CMD_ID_SD_READ). Fix in place (no worker).
+  2. Freeze predictions (ranges in HANDOFF #71 SD/PI FINDINGS TODO) in a commit BEFORE the console; run under sc64_session
+     (Moshi-visible), strict verifier, results note + ledger row, HIT/MISS; skills fix (n64-summercart64 + engram "0% overlap").
+  3. attn_headwise_gate trainer flag in experiments/t64_quality/t64cs_hybrid.py (default off, byte-identical off; sigmoid per query
+     head on attention output from a 512 x n_heads linear on the block input; test file), commit, flip the 4 gate rows to ready.
+  4. Review d7f20ea FPGA survey; owner told (FPGA ask 11:5x).
+  5. SOL11 (goal B): HANDOFF #71 SOL11 REVIEW items R1/R5/R6, then rebuild + batch.
+  6. Tell owner (file card, not only chat): SIM sweep answers (MoE + attention) - DONE in chat 12:4x if the card landed; check.
 
 ## HANDOFF #71 (11:5x PDT 2026-10-21 machine clock, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal PAUSED at the #71 clear (same text in goals/t64-codesign.txt = (A) SD/PI overlap probe, then (B) SOL11 console). RE-SET at restart: herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt".
@@ -1784,3 +1806,4 @@ Facts for picks (kept):
 - 11:03 10-21: zd pending: dismissed stale bb6e/a15a/f7db/0387. SOL11 (8d94) stopped at turn 1 on a REAL brief error of mine: export_engram_v2.py writes INT8 rows (66 B incl FP16 scale) + FP32 Wk/Wv, not INT4; z-agent-lead sent the contract answer in turn 7 (relayed owner selector, label ~11:10 vs file 11:01) = INT4 rows + INT4 Wk/Wv fixed-point = my call too (backlog engram_v2 table_bits 4, QAT 0.85). Thread findings to use: e2e_decoder_v1/e2e_core.c:320-344,393-420 has a real CPU Engram v2 forward (INT8 rows) and the v2 blob loader takes INT4 Wk/Wv (:49-64); X5 SD lookup = MurmurHash2 synthetic stand-in (x5v6_engram.h:3-17); insertion point = sd_pass1_ready at pidx==1 (x5v6_main.c:541-547,585-587) with global state.x. Fit note: stop-on-contradiction worked (caught my error in 1 turn).
 - 11:2x 10-21 handoff #68: goal paused (S1 verdicts pending); SOL11 committed 8104cef (frozen 99ac4aca); SOL10 v2 in flight 4c6c; next = pick on verdict + SOL11 build task; self-clear at ~200k.
 - 11:4x-11:5x 10-21 restart #70: goal UPDATED (SD/PI first per owner selector); 3 owner asks (SC64 skills push, skills hierarchy, FPGA data-mover) rows added; SC64 source traced (BRAM path ungated; prior 0% overlap = libcart ordering); tasks b2f62f1 -> zd 9313 (probe) and 48f43c6 -> zd 0fdb (FPGA survey); SOL11 review partial; handoff #71.
+- 12:0x-12:4x 10-21 restart #71->#72: goal re-set; MoE row then hold (owner 12:1x think harder + run SIM); SIM sweep addcd40; owner attention ask 12:2x answered; design_moe_attention_v1 pre-registered (owner 12:3x do everything); 9313 + 0fdb landed unreviewed; quota brake noted; self-clear at ~210k.
