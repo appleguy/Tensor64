@@ -1,0 +1,24 @@
+== q1_dense_new.log
+[*] optimizer=adamw matrix_params=0 matrix_tensors=0 adamw_params=631424 adamw_tensors=29
+== q1_dense_old.log
+== q1_moe_new.log
+[*] optimizer=adamw matrix_params=0 matrix_tensors=0 adamw_params=705792 adamw_tensors=37
+== q1_moe_old.log
+== q2_adamw_full.log
+[*] optimizer=adamw matrix_params=0 matrix_tensors=0 adamw_params=631424 adamw_tensors=29
+== q2_adamw_resumed.log
+[*] optimizer=adamw matrix_params=0 matrix_tensors=0 adamw_params=631424 adamw_tensors=29
+[*] Resumed from /Volumes/NVM/AI Agent Runtime/tmp/t64-l18rev/runs/q2_adamw_resumed/latest.pt at step 3
+== q2_normuon_full.log
+[*] optimizer=normuon matrix_params=81920 matrix_tensors=16 adamw_params=549504 adamw_tensors=13
+== q2_normuon_resumed.log
+[*] optimizer=normuon matrix_params=81920 matrix_tensors=16 adamw_params=549504 adamw_tensors=13
+[*] Resumed from /Volumes/NVM/AI Agent Runtime/tmp/t64-l18rev/runs/q2_normuon_resumed/latest.pt at step 3
+== q2x_adamw_into_normuon.log
+[*] optimizer=normuon matrix_params=81920 matrix_tensors=16 adamw_params=549504 adamw_tensors=13
+KeyError: 'adamw'
+== q2x_normuon_into_adamw.log
+[*] optimizer=adamw matrix_params=0 matrix_tensors=0 adamw_params=631424 adamw_tensors=29
+KeyError: 'param_groups'
+== q3_muon_231.log
+AttributeError: module 'torch.optim' has no attribute 'Muon'

@@ -1,0 +1,79 @@
+{
+ "q1_dense": {
+  "n_tensors": 33,
+  "all_params_torch_equal": true,
+  "optimizer_state_equal": true,
+  "sampler_rng_equal": true,
+  "progress_records_equal(incl last_stats)": true,
+  "keys_old_vs_new": true
+ },
+ "q1_moe": {
+  "n_tensors": 41,
+  "all_params_torch_equal": true,
+  "optimizer_state_equal": true,
+  "sampler_rng_equal": true,
+  "progress_records_equal(incl last_stats)": true,
+  "keys_old_vs_new": true
+ },
+ "q2_adamw": {
+  "final_params_equal": true,
+  "n_params_differ": 0,
+  "n_tensors": 33,
+  "loss_full_steps4to6": [
+   8.9334,
+   8.9226,
+   8.9351
+  ],
+  "loss_resumed_steps4to6": [
+   8.9334,
+   8.9226,
+   8.9351
+  ],
+  "logged_lr_full": [
+   0.0008681980515339464,
+   0.00055,
+   0.00023180194846605365
+  ],
+  "logged_lr_resumed": [
+   0.0008681980515339464,
+   0.00055,
+   0.00023180194846605365
+  ]
+ },
+ "q2_normuon": {
+  "final_params_equal": false,
+  "n_params_differ": 29,
+  "n_tensors": 33,
+  "loss_full_steps4to6": [
+   9.0,
+   8.9667,
+   8.9592
+  ],
+  "loss_resumed_steps4to6": [
+   9.0,
+   8.9649,
+   8.9408
+  ],
+  "logged_lr_full": [
+   0.0008681980515339464,
+   0.00055,
+   0.00023180194846605365
+  ],
+  "logged_lr_resumed": [
+   0.0008681980515339464,
+   0.00055,
+   0.00023180194846605365
+  ]
+ },
+ "root_cause": {
+  "bundle_group_is_inner_group_before_load": true,
+  "bundle_group_is_inner_group_after_load": false,
+  "schedule_lr_set_via_bundle": 1e-05,
+  "inner_matrix_lr_actually_used": 0.0007,
+  "inner_adamw_lrs_actually_used": [
+   0.0007,
+   0.0007,
+   0.0007
+  ]
+ }
+}

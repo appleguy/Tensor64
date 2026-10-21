@@ -1,0 +1,72 @@
+{
+ "rows": [
+  {
+   "train": {},
+   "argv_identical": true
+  },
+  {
+   "train": {
+    "steps": 100
+   },
+   "argv_identical": true
+  },
+  {
+   "train": {
+    "compile": "model",
+    "python": "/py"
+   },
+   "argv_identical": true
+  },
+  {
+   "train": {
+    "compile": "block",
+    "python": "/py",
+    "compile_mode": "max-autotune-no-cudagraphs"
+   },
+   "argv_identical": true
+  },
+  {
+   "train": {
+    "lr_schedule": "wsd",
+    "wsd_cooldown_frac": 0.2,
+    "engram_lr_mult": 3.0,
+    "seed": 7,
+    "device_telemetry": true
+   },
+   "argv_identical": true
+  },
+  {
+   "train": {
+    "extra_corpus_roots": [
+     "/a"
+    ],
+    "extra_ckpt_steps": [
+     10,
+     20
+    ],
+    "mix": "general=1.0"
+   },
+   "argv_identical": true
+  }
+ ],
+ "normuon_argv_tail": [
+  "--compile",
+  "model",
+  "--optimizer",
+  "normuon",
+  "--muon-lr-mult",
+  "1.5"
+ ],
+ "validation": {
+  "muon": "ValueError: train.optimizer must be adamw or normuon (default adamw; muon needs torch >= 2.9 and is pi",
+  "normuon_no_compile": "ValueError: train.optimizer normuon is only qualified on the compiled stack (L18c): set train.compile",
+  "normuon_compile_off": "ValueError: train.optimizer normuon is only qualified on the compiled stack (L18c): set train.compile",
+  "mult_without_normuon": "ValueError: train.muon_lr_mult requires train.optimizer normuon",
+  "mult_with_explicit_adamw": "ValueError: train.muon_lr_mult requires train.optimizer normuon",
+  "mult_zero": "ValueError: train must be a dict of positive numbers with keys in ckpt_every,engram_lr_mult,fact_expos",
+  "optimizer_empty": "ValueError: train must be a dict of positive numbers with keys in ckpt_every,engram_lr_mult,fact_expos",
+  "explicit_adamw_no_compile": "accepted"
+ },
+ "explicit_adamw_argv_equals_old_default": true,
+ "queue_imports_torch": false
+}
