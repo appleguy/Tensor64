@@ -98,3 +98,43 @@ All guest captures stay private; neither Dream source nor other
 agents' changes were modified. Old ROM ran under exact SHA,
 shared lock, reservation, and bounded park. No live console session
 was left running when the owner was asked for screen feedback.
+
+## Third control: historical ML decoder with verified video-on build (15:26 PDT)
+
+At the owner's request, tested an **older, exact existing Tensor64
+ML benchmark**, rather than recompiling the current Neural Life ROM:
+
+- `t64q1/hardware/sol5_pipeline_20261015/video_batch_run3/e2e_decoder_v1.z64`
+  (a PRIVATE exact historical build), SHA-256
+  `21ff8c25606bd3d3bddc028418dc54d015c108948fa274acf6ac79df984339a9`.
+- Historical `video_batch_run3/run_receipt.json` verified the same ROM's
+  complete numerical result as `accepted_bit_exact`, including a
+  built-in CPU/VI one-buffer 256x240 RGB16 on-screen status and 1-Hz
+  heartbeat. Project's 2026-10-15 SOL5 note explicitly records that
+  the owner confirmed its corrected video worked at that time.
+- A new **60-second physical VIEWING trial** ran 15:26:46–15:27:53 PDT
+  with SC64 lock + reservation; exact ROM bytes verified before upload.
+  The guest progressed through `SOL5,p=0,prefill=112/127` with no
+  observed exception. This is a bounded mid-prefill viewing trial,
+  **not a completed numerical-verification retest**.
+- Raw USB `Tensor64-Private/working/neural-life-ml-sol5-video-control-20261021-1525/usb_log.txt`,
+  meta + upload logs. The generic short graphics capture runner's
+  `captured` status means only that the bounded listener elapsed
+  successfully; it does NOT certify the model's complete token output.
+  Its label `Neural Dream Sculpture` identifies the reused generic
+  physical harness, not the uploaded ROM. Hash and guest logs prove the
+  staged binary was SOL5, not Dream.
+- The lock manager parked the console at the end; SC64 ownership and
+  reservations were confirmed empty at 15:28 PDT.
+
+**Critical unresolved acceptance:** user's TV observation for this *new*
+SOL5 run. If black again, the prior multiple Neural Life/Dream failures
+and a historically working ML display ROM make a project-specific
+rendering defect less likely. The N64's timing tests (R-P3)
+repeatedly corrupted Expansion Pak memory on aggressive joint settings,
+with IPL3 reportedly restoring boot values per run; do not claim it
+caused this video symptom. Ask owner to perform a real N64 **power-off,
+then power-on** (not just SC64 AUX reboot), and retest an unchanged
+known-good SOL5 ROM while observing. Separately check the video adapter,
+source/input selection, and direct video connection if possible. USB
+benchmarks cannot verify composite/HDMI video output.
