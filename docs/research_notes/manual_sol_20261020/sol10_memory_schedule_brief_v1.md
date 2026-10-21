@@ -33,8 +33,15 @@ The picks combine components that were only measured separately. The interaction
 2. **B pick `B_resident_f1408_engram_6x_sd`** (SIM 534.7 [496, 641], 7,452,224 B): near the strict RDRAM limit
    (7,597,480 B); arena lifetimes and placement under real allocation.
 3. (optional) **A pick `A_engram_sd_14x`** (SIM 454.5 [426, 550]): table size 14x changes SD locality, not the read count.
-The frozen SIM predictions are in `/Volumes/NVM/Tensor64-Private/codesign-results/capacity-candidates-v3/predictions.json`
-(sha256 6825de88a7737521846ca4bd228a955ba79785585a3fe8d792cbd85cb656fffe; generator `codesign/tools/capacity_candidates_v1.py`).
+The frozen SIM predictions are in `codesign/results/capacity-candidates-v3/predictions.json` (ignored symlink to
+`/Volumes/NVM/Tensor64-Private/working/codesign-results/capacity-candidates-v3/predictions.json`; sha256
+6825de88a7737521846ca4bd228a955ba79785585a3fe8d792cbd85cb656fffe; generator `codesign/tools/capacity_candidates_v1.py`).
+
+## Sibling threads (read their results first)
+SOL8 (CPU stages of the SOL5 decoder, `benchmarks/n64/sol8_cpu/`, `manual_sol_20261020/sol8_*`) and SOL9 (RDRAM physical
+behavior, bank placement and timing, `benchmarks/n64/sol9_rdram/`, `manual_sol_20261020/sol9_*`) ran before you. Use their
+committed MEASURED-PHYS rules (CPU-stage costs and overlap, bank placement of DMA landing slots) in your schedule design and
+cite the commit. Do not rerun their experiments.
 
 ## Target
 For D (first) and B: a decoder-shaped probe ROM that runs the candidate's real per-token schedule (synthetic weights are fine;
