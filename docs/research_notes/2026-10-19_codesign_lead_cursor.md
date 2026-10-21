@@ -119,6 +119,11 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 Goal review 21:48: UPDATE (x5 v4 goal met at #49; new goal = HANDOFF #49 NEXT 1: X5 v5 sd_hold_at_boundary + steady-state mode,
   predictions from a corrected phase model frozen before the console; text in goals/t64-codesign.txt, herdr-goal scheduled).
   Owner asks: none new since #47. Live: 337a (Sonnet high, wA:p22) still running at 50 min, no result; console idle.
+21:54 DISPATCHED (tasks 9ca479a): ROM v5 = zd 20261020-215403-c79c (agy-flash high, wB:p3; router skipped Sonnet on glide pace);
+  phase model v2 = zd 20261020-215411-5dae (claude-sonnet high, wA:p26). ONE bg wait on both (out: tmp/t64-codesign/wait_*.json).
+  NEXT: review c79c diff hard (ISR hold arming in stream_token_end, steady windows, oracle last-4 positions, verifier per-token);
+  review 5dae (no free gap; in-sample residuals on 7 v4 cases); check 5dae semantics vs the landed v5 code; write
+  2026-10-20_x5v5_predictions_v1.md from its JSON (ANALYTIC + path; rdram from the receipt), commit, THEN console x3 per ROM.
 
 ## HANDOFF #49 (21:5x PDT 2026-10-20, self-clear at ~215k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal x5 v4 DONE (all items): predictions 705634f < first session; 6/6 sessions strict PASS (s1 F1024 after verifier fix 938fc74);
@@ -1368,3 +1373,4 @@ Facts for picks (kept):
 
 - 2026-10-20 21:5x PDT handoff #49: x5 v4 goal DONE (3872ed4 note, df0bb5f ledger, 938fc74 verifier fix, eb5c418 scorer); owner told; self-clear at ~215k.
 - 2026-10-20 21:48 PDT restart #50: goal UPDATED (x5 v4 met -> x5 v5 sd_hold_at_boundary + steady state); 337a still running.
+- 21:54 v5 ROM task -> zd c79c (agy-flash high), phase model v2 -> zd 5dae (Sonnet high); one bg wait.
