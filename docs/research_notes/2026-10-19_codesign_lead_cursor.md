@@ -116,7 +116,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
   14/14 tests (l)-(n) fail on a8fbe92; ledger dc55909; t64-lead told (scorer + W4 actions, one msg, no reply needed); model_fit
   z-agent d6b3a13 (agy-flash mixed). NEXT: score the ladder unchanged when t64-lead says the six arms landed
   (`python3 codesign/tools/score_cloud_ladder_v1.py --json-out ...`), then MC600/G1 on final.pt, ledger, tell owner.
-  HOLD (mac-host-lead 18:3x peer): no new SC64 console session and no writes under Tensor64-Private working/physical-sc64 or
+  HOLD LIFTED 18:4x ("swapped"; Private -> Vault symlink verified). Was: no new SC64 console session and no writes under Tensor64-Private working/physical-sc64 or
   working/codesign-results until it sends "swapped" (Private -> Vault/Agentic/Tensor64 move, symlinked).
 (was) /goal SET (goals/t64-codesign.txt): pre-registered cloud ladder scorer committed before any arm result lands; review the worker diff
   vs task 836974f frozen rules; ledger line; ONE batched t64-lead message (scorer path + #38 NEXT 1 W4 actions, "no reply needed").
