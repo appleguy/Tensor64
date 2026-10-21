@@ -351,6 +351,8 @@ def test_real_engram_checker_pass_and_each_failure(staged, inputs, tmp_path: Pat
     def flip_row(j, r):
         if j == 0: rb = bytearray.fromhex(r["rows"]); rb[3] ^= 0x01; r["rows"] = rb.hex()
     assert check(rows_rec_mut=flip_row)
+    # strict: without prompt ids the LBAs cannot be recomputed, so the capture must not pass
+    assert any("no prompt ids" in e for e in v.check_real_engram("c", text, None, manifest, build, secs, toks, engtok)[0])
 
 
 def test_builder_real_vs_standin_plumbing() -> None:

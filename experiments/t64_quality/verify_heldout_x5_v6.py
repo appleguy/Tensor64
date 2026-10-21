@@ -145,7 +145,9 @@ def check_real_engram(case: str, log: str, ids: list[int] | None, manifest: dict
         hx = r.get("rows", "")
         if len(hx) != 8 * REAL_ROW_BYTES * 2: errors.append(f"{case} tok{j}: rows payload is {len(hx) // 2} B, expected {8 * REAL_ROW_BYTES}"); continue
         row_bytes.append(bytes.fromhex(hx))
-        if ids is not None:
+        if ids is None:
+            errors.append(f"{case} tok{j}: no prompt ids (expected.json) to recompute the real Engram v2 LBAs")
+        else:
             want = [real_lookup(ids, pos, t) for t in range(8)]
             if [int(x) for x in r["lba"].split(":")] != [w[0] for w in want] or [int(x) for x in r["entry"].split(":")] != [w[1] for w in want]:
                 errors.append(f"{case} tok{j}: logged LBA/entry differ from the real Engram v2 hash")

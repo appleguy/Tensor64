@@ -105,6 +105,7 @@ static bool eng_timed, eng_apply;            /* record sub-stages / write the up
 static int32_t eng_q6[EV_TOKENS][2 * X5E_VEC] __attribute__((aligned(16)));
 static float eng_xb[EV_TOKENS][X5E_VEC], eng_xa[EV_TOKENS][X5E_VEC];
 static uint8_t eng_rows[EV_TOKENS][X5E_LOOKUPS][X5R_ROW_BYTES];
+static uint32_t eng_lba[EV_TOKENS][X5E_LOOKUPS], eng_ent[EV_TOKENS][X5E_LOOKUPS];   /* LBAs/entries actually read in-window */
 static int32_t eng_q6_pre[2 * X5E_VEC] __attribute__((aligned(16)));    /* prefill target (output discarded) */
 static float eng_xtmp[X5E_VEC];
 #endif
@@ -590,6 +591,7 @@ static bool engram_real(stream_context *s) {
     if (eng_timed) {
         for (unsigned r = 0; r < X5E_LOOKUPS; ++r) memcpy(eng_rows[j][r], sd_buf[r] + sd_ent[r] * X5E_ENTRY_BYTES, X5R_ROW_BYTES);
         memcpy(eng_xb[j], state.x, sizeof eng_xb[j]);
+        memcpy(eng_lba[j], sd_lba, sizeof eng_lba[j]); memcpy(eng_ent[j], sd_ent, sizeof eng_ent[j]);
         ev_snap = TICKS_READ() - t3;
     }
     float *xo = eng_timed ? eng_xa[j] : eng_xtmp;
@@ -1068,7 +1070,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
             unsigned pos = first_timed_pos + j;
             char lb[128], en[32], hx[X5E_LOOKUPS * X5R_ROW_BYTES * 2 + 1]; int la = 0, ea = 0;
             for (unsigned r = 0; r < X5E_LOOKUPS; ++r) {
-                uint32_t e, l = x5r_lookup(sd_ids, pos, r, &e);
+                uint32_t e = eng_ent[j][r], l = eng_lba[j][r];   /* as read in the window; the verifier recomputes the hash */
                 la += snprintf(lb + la, sizeof lb - la, r ? ":%u" : "%u", (unsigned)l);
                 ea += snprintf(en + ea, sizeof en - ea, r ? ":%u" : "%u", (unsigned)e);
                 hex_line(hx + r * X5R_ROW_BYTES * 2, eng_rows[j][r], X5R_ROW_BYTES);
