@@ -115,6 +115,36 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## HANDOFF #55 (23:0x PDT 2026-10-20 machine clock, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, KEPT at restart #54). Owner asks: none new since #47. Owner NOT yet told anything this goal.
+DONE this session (all pushed to origin/main):
+- Verifier review finished. Fixes 6d59464: (1) runner `scripts/run_heldout_x5_v5_physical.py` was unrunnable (c79c rewrite:
+  imported STUB_ERROR, wrong validate_capture arg order, invented sc64_live APIs) -> rebuilt from v4 runner, v5 names only;
+  (2) X5_SD_TOK sd_pi_wait exact-equality vs trace would false-fail every PI wait -> trace-counter in [0, 2048 x pairs]
+  (`sd_wait_agrees`); (3) v4 unexpected-case check restored; exact E2E_TOK counts; steady needs 4 expected. 14 tests pass.
+- SRAM overflow found (ANALYTIC, `tmp/t64-codesign/x5v5_telemetry_budget.py` on real v4 lines): ~33.5 KB vs 31,936 B cap ->
+  TRUNCATED every session. Fix: X5_LAYER_BOUNDARY -> debugf (USB only) 6d59464 + casts 40df77d. build_r3 built:
+  F1024 792b5f0b..., F1344 3d6334cf...; expected.json identical to r2; hot-set functions/conflicts identical to r2.
+- Receipt build_r3 section + RDRAM correction; predictions FROZEN 39153f8 (sha256 b9cf378c...), pushed BEFORE any v5 console run.
+- Console batch LAUNCHED 23:0x (Moshi tab wA:t27, script `/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_batch.sh`):
+  s1..s3 x (f1024, f1344), build_r3, --wait-lock 600, stop on first failure. Log path in
+  `/Volumes/NVM/Tensor64-Private/working/heldout_x5_v5/captures/LAST_BATCH`; ~6-7 min per session, done ~23:45.
+- Scorer task 01a06ff -> zd 20261020-230002-d766 (agy-flash, gemini-flash; Sonnet skipped by glide pace).
+NEXT 1: ONE background wait covering both: `zd wait --timeout 5400 20261020-230002-d766` and the batch log's "batch done" /
+  "STOP on failure" line (e.g. one bash loop that waits for both, then prints a summary). If STOP: read the failing capture's
+  strict.json/run_receipt.json; console hang -> owner selector for a physical reset (goal rule), report partial.
+NEXT 2: review the scorer diff hard (agy-flash: check every constant vs 39153f8, inclusive bounds, PENDING handling, the
+  deadline_hits list items, binary 9 math); fix small defects myself. Then run it on all 6 captures; verify each strict.json
+  passed (re-run the verifier offline if needed: `python3 experiments/t64_quality/verify_heldout_x5_v5.py --capture DIR --build
+  build_r3/<w> --output <scratch>`).
+NEXT 3: results note `docs/research_notes/2026-10-20_x5v5_results_v1.md` (every number MEASURED-PHYS with capture path; hit/miss +
+  residual % per frozen item; what it changes for the G2 combo (F1024) and COMBO_C4 (F1344)); ledger row citing 39153f8, 6d59464,
+  40df77d, scorer + results commits; tell owner in chat (goal item 5).
+model_fit TO RECORD (z-agent ops/fleet/model_fit.json; still not written): c79c agy-flash high -> partial (ROM logic right;
+  17 ms untimed CRC gap; verifier dropped 6 v4 checks; runner rewritten against non-existent APIs; SD-wait exact equality);
+  5dae claude-sonnet high -> good (fb853b1; $2.96); a2f0 agy-flash high -> fixes 1-4 right, receipt RDRAM wrong ~490 KB,
+  missed SRAM overflow + broken runner (Opus review caught all); d766 agy-flash -> after review.
+
 ## HANDOFF #53 (23:0x PDT 2026-10-20, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, unchanged at restart #52: KEPT). Owner asks: none new since #47.
 - a2f0 (agy-flash high) DONE 22:48: a3ec7db (ROM + verifier + tests) + 99ac405 (receipt build_r2: F1024 9509aa9a..., F1344
@@ -1449,3 +1479,4 @@ Facts for picks (kept):
 - 23:0x prefill check: every prefill step calls sd_token_start (x5v5_main.c:800), so the hold armed at each token_end clears at the next step; chain re-init per case (756). Predictions DRAFT (not committed, not frozen): /Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_predictions_draft.md (@@ placeholders: ROM shas, drop reason, table, RDRAM from build_r2 receipt); table generator x5v5_pred_table_gen.py <json> <excluded sweeps> (drop steady_poll_between_tokens only if build_r2 has nothing between steady tokens). Waiting: ONE bg `zd wait` on a2f0 (out tmp/t64-codesign/wait_a2f0.json). Then HANDOFF #51 NEXT 1 review -> fill draft -> commit+push -> console.
 - 2026-10-20 23:0x PDT handoff #53: a2f0 landed (a3ec7db, 99ac405); ROM diff reviewed OK, receipt RDRAM wrong (use v4 measured + deltas); verifier review half done; self-clear at ~202k.
 - 2026-10-20 22:52 PDT restart #54 (machine clock; #53 label '23:0x' ran ahead): goal KEPT (x5 v5 items 1-5 open: verifier review half done, host tests not run, predictions not frozen, console not run; proof transcript-visible, no clock target); herdr-goal self scheduled.
+- 2026-10-20 23:0x PDT handoff #55: verifier review done + fixes 6d59464/40df77d; SRAM overflow fixed; build_r3; predictions frozen 39153f8; console batch wA:t27 running; scorer zd d766; self-clear at ~202k.
