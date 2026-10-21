@@ -1,5 +1,7 @@
 # Tensor64 Neural Life alpha (2026-10-21)
 
+**Update: Physical N64 v4 framebuffer captured cleanly; continuous v3 ROM physically measured at 39.88 FPS.** See [Physical Results](PHYSICAL_RESULTS.md) and [the visual gallery](gallery/). The v1 status below describes the original alpha, not the newer physical validation.
+
 Independent, native-N64-buildable living-chemistry visualizer. **This is a first
 development increment, not an aesthetically finished or hardware-validated
 artwork.** No Neural Dream Sculpture files, jobs, shared toolchains, GPU

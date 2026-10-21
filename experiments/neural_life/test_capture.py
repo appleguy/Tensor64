@@ -1,0 +1,51 @@
+"""Offline USB framebuffer verifier fixtures (no N64 console access)."""
+import unittest
+import numpy as np
+import parse_framebuffer
+
+
+def fixture():
+    words=np.empty((60,80),dtype=np.uint16)
+    for y in range(60):
+        for x in range(80):
+            words[y,x]=(((x*3+y)%32)<<11)|(((y*7+x)%32)<<6)|(((x+y*5)%32)<<1)|1
+    h="LIFE,PIX_BEGIN,width=80,height=60,stride=4,format=RGBA16,frame=179\n"
+    sig=0
+    for y in range(60):
+        for half in range(2):
+            row=words[y,half*40:(half+1)*40]
+            for x,value in enumerate(row):
+                sig^=int(value)+((half*40+x)*257+y*13)
+            h+=f"LIFE,PIX,row={y},half={half},data="+"".join(f"{int(v):04x}" for v in row)+"\n"
+    h+=f"LIFE,PIX_END,frame=179,xor={sig&0xffffffff:08x}\n"
+    return h
+
+
+class CaptureTests(unittest.TestCase):
+    def test_complete_frame_and_checksum(self):
+        rgb,info=parse_framebuffer.parse(fixture())
+        self.assertEqual(rgb.shape,(240,320,3))
+        self.assertGreater(info["unique_colors"],24)
+        self.assertEqual(info["frame"],179)
+
+    def test_reject_missing_half_row(self):
+        lines=fixture().splitlines()
+        missing=[ln for ln in lines if "row=14,half=1" not in ln]
+        with self.assertRaises(ValueError):
+            parse_framebuffer.parse("\n".join(missing))
+
+    def test_reject_corrupted_checksum(self):
+        s=fixture()
+        idx=s.index("PIX_END")
+        s=s[:idx]+s[idx:].replace("xor=","xor=dead",1)
+        with self.assertRaises(ValueError):
+            parse_framebuffer.parse(s)
+
+    def test_reject_duplicate_half_row(self):
+        s=fixture()
+        row=[ln for ln in s.splitlines() if "row=4,half=1" in ln][0]
+        with self.assertRaises(ValueError):
+            parse_framebuffer.parse(s.replace(row,row+"\n"+row))
+
+if __name__=="__main__":
+    unittest.main()
