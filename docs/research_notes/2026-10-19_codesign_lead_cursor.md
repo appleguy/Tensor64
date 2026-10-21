@@ -146,6 +146,20 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:5x 10-21 (selector) | graphics scope -> "Token text console (Recommended), Lower-res / VI-off windows, Small animated visual" + "Some kind of very small visual, can be updated between tokens, even just as a loading indicator, or some kind of cheap fading effect to add new tokens" | graphics-interleave plan (after RDRAM timings) | OPEN: SIM RDRAM-contention model for these 4 graphics loads, calibrated by a probe |
 | 13:5x 10-21 | "Let's stop using LLMs to estimate times, and instead always use the simulator plus LLMs improving the simulator implementation and sophistication, writing physical code to ground / tune the simulator, ensuring our modeling is complex enough to capture the nuances of the hardware like the SC64 BRAM stuff, etc. From now on, try to use GLM and/or DS runs for reasoning, model architecture, complex code improvements, overall audits, simulator development, etc." | memory feedback-sim-not-llm-time-estimates.md; relayed verbatim to glm-lead + z-agent-lead | STANDING: frozen predictions = SIM output (or "SIM gap" + calibration probe); no LLM ms forecasts; GLM/DS for SIM dev/architecture/audits |
 
+## SC64 CONSOLE RELEASE #2 (14:0x PDT 2026-10-21): t64-codesign RELEASES the SC64/console to Neural Life for one bounded 2-3 min viewing/capture session (request relayed in my session 14:0x). My R-P3 run ended 13:57 (5.7 s locked; ROM failed closed at ISO, chip 2 boot RAS 040a1c10 rewritten + read back equal, others never changed, parked by sc64_session). No t64-codesign console job queued; my next R-P3 run waits for a ROM change and will check `sc64_reserve.py status` first.
+
+## RESTART #78 (13:49 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal SET 13:5x (goals/t64-codesign.txt): R-P3 most aggressive RAS per chip (onboard 2 / Pak 4), strict PASS, results note + ledger,
+  SIM row-timing term + test, owner told. Owner asks 13:35/13:37/13:40 confirmed in the table (no new inputs in the clear window).
+LANDED: f60578e verifier (replays run_dut flow; 7 synthetic tests) + ROM: PI line prints asset base; sc64aux reboot hook restores
+  chip 2/4 RAS (crash path too); runner --purpose. ROM build f60578e sha 71567239...a5d2, receipt + ROM copy in
+  /Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/. 35bdd4e frozen predictions R1-R9 (sha e97fb23d) BEFORE the console.
+RUNNING 14:0x: run_rdram_probe_physical.py -> .../rdram_ras_v1/captures/<stamp>/usb_log.txt (log tmp/t64-codesign/rp3_run_*.log).
+  Verify: python3 benchmarks/n64/rdram_ras_probe/verify_capture.py --log <cap>/usb_log.txt --build-id f60578e -o <cap>/summary.json
+  On a hang (TIMEOUT, no DONE): PushNotification asking for a POWER CYCLE (warm reset keeps RAS; last TRY line says which value).
+NEXT after verify: results note + ledger row + score R1-R9; SIM row-timing term (recalibrated_simulator_v2.py) + pinned test;
+  tell owner (onboard vs Pak); then HANDOFF #77 NEXT 4-5.
+
 ## HANDOFF #77 (13:5x PDT 2026-10-21, self-clear at ~251k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: the Engram goal is MET (proof re-verified live in #76); I ran `herdr-goal clear self` before this clear. No goal is active now.
 NEW STANDING RULE (owner 13:5x, OWNER ASKS row + memory feedback-sim-not-llm-time-estimates.md): frozen predictions = SIM output or
