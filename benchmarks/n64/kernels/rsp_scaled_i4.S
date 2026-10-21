@@ -353,6 +353,22 @@ ScaledGemv_Run:
  addiu t8,256
  addiu t6,-1
  # Arithmetic ACC>>10, a signed32 Q6 value. Logical split is endian independent.
+#if T64_RSP_OPP1
+ vmudn $v11,$v09,$v07.e3
+ vmudl $v12,$v08,$v07.e3
+ vmudn $v13,$v10,$v07.e3
+ vmudl $v14,$v09,$v07.e3
+ vor $v11,$v11,$v12
+ vor $v13,$v13,$v14
+ vaddc $v11,$v11,$v04
+ vadd $v13,$v13,$v05
+ addiu t5,32
+ addiu t9,32
+ sqv $v11,0,-0x20,t9
+ sqv $v13,0,-0x10,t9
+ bnez t6,.Ls_block
+ nop
+#else
  vmudn $v11,$v09,$v07.e3
  vmudl $v12,$v08,$v07.e3
  vmudn $v13,$v10,$v07.e3
@@ -374,6 +390,7 @@ ScaledGemv_Run:
  addiu t9,32
  bnez t6,.Ls_block
  nop
+#endif
  move s0,s2
  li s4,GV_OUT
  li t0,127

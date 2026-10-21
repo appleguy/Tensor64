@@ -1,8 +1,8 @@
-# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.5
+# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.6
 
-**Date:** 2026-10-20 (2026-10-20 21:10 PDT)  
+**Date:** 2026-10-20 (2026-10-20 21:20 PDT)  
 **Author:** Gemini Flash (Task Execution)  
-**Status:** Step 0 PASSED; Step 1 PASSED; Step 2 PASSED (Deployed-Pipeline Gates P-A & P-C Verified on Physical Hardware)  
+**Status:** Step 0 PASSED; Step 1 PASSED; Step 2 PASSED; Step 3 Opp 1 PASSED (RSP GEMV Epilogue NOP Consolidation Verified on Physical Hardware)  
 **Classification:** `MEASURED-PHYS`  
 **Shared Hardware Protocol:** `sc64_session` lock acquired with bounded queueing.  
 **Durable Receipts:**
@@ -13,6 +13,7 @@
 - Step 2 Baseline e2e Decoder (431.325 ms/tok, bit-exact): `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_baseline_20261020/run_receipt.json`
 - Step 2 P-C Gate (1 MB PI DMA/tok, -1.621 ms/MB delta, bit-exact): `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_gate_pc_20261020/run_receipt.json`
 - Step 2 P-A Gate (4 KiB SD read mid-token, 1000 tokens, 0 FPGA errors, +15.617 ms p50 delta, bit-exact): `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_gate_pa_20261020/run_receipt.json`
+- Step 3 Opp 1 RSP NOP Consolidation (427.339 ms/tok, -3.987 ms delta, bit-exact): `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_rsp_opp1_20261020/run_receipt.json`
 - Latest Summary: `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/latest_summary.json`
 
 ---
@@ -299,12 +300,31 @@ Step 0 (Sanity), Step 1 (P-A, P-B, P-C Physical Reruns), and Step 2 (Deployed-Pi
 
 ---
 
-## 10. Next Step: Step 3 — RSP Audit v1.1 Patches
+## 10. Physical Run Evidence: Step 3 — RSP Audit v1.1 Patches (MEASURED-PHYS)
 
-Target surviving low-risk optimization opportunities from `docs/research_notes/2026-10-17_rsp_ucode_audit_v1.md`:
-1. **Opp 1:** Eliminate explicit NOPs & reschedule scalar pointers in `rsp_scaled_i4.S` epilogue (~0.602 ms/token).
-2. **Opp 2:** Eliminate explicit NOPs in attention Key/Value dot kernels in `rsp_attention_kv.S` (~0.786 ms/token).
-3. **Opp 5:** Retain constants across GQA head iterations in `rsp_attention_kv.S` (~0.025 ms/token).
+All RSP microcode optimizations are evaluated behind build flags against the bit-exact `e2e_decoder_v1` on physical N64 hardware.
 
-Each patch will be introduced behind a build flag, verified bit-exact on the 5-prompt e2e check, measured on hardware, and committed separately.
-Marker to set upon completion: `FLASH_RSP_PATCH_DONE`.
+### 10.1 Opportunity 1: Inner GEMV Epilogue NOP Consolidation (`-DT64_RSP_OPP1=1`)
+- **Optimization:** Eliminate 7 explicit NOP instructions in the inner 64-column accumulation block epilogue of `rsp_scaled_i4.S` by interleaving scalar pointer increments (`addiu t5, 32`, `addiu t9, 32`) between vector ALU operations and stores (`sqv $v11, 0, -0x20, t9`, `sqv $v13, 0, -0x10, t9`).
+- **Artifact Directory:** `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_rsp_opp1_20261020/`
+- **ROM:** `build_rsp_opp1/e2e_decoder_v1.z64` (SHA256: `44f8c6b3247d74f91331fe2fd218ead98108fa68f565cd8542cc6b089ea42268`, build ID: `t64rom1:e2e2049f4f49791301ed3c9`)
+- **SRAM Image:** `capture/telemetry.sav` (SHA256: `d77e9bfb74e8f45063fdc627e83e2ab54de31a1f8fbf40ba90014e8b56dd86ff`)
+- **Receipt:** `run_receipt.json` (`status: accepted_bit_exact`)
+- **Physical Performance (160 tokens across 5 prompts):**
+  - **Throughput:** **2.34006 tok/s** (vs Baseline 2.31844 tok/s; $+0.93\%$)
+  - **Mean ms/token:** **427.339 ms/token** (vs Baseline 431.325 ms/token)
+  - **Latency Improvement:** **$-3.987\text{ ms/token}$** overall decode speedup
+  - **GEMV Subsystem Breakdown:**
+    - Baseline GEMV: 268.010 ms/token
+    - Opp 1 GEMV: **265.709 ms/token** ($-2.301\text{ ms/token}$ direct GEMV kernel speedup)
+  - **Bit-Exactness:** All 160 tokens strictly bit-exact vs `sim_expected_v1.json` (`tokens_bit_exact: true`, `status: accepted_bit_exact`).
+- **Verdict: PASSED.** Bit-exact numerical contract verified, physical latency reduction confirmed.
+
+---
+
+## 11. Next Step: Opportunity 2 — Attention Key/Value NOP Packing
+
+Implement Opp 2 (`-DT64_RSP_OPP2=1` in `rsp_attention_kv.S`):
+1. Eliminate explicit NOPs in `KeyDot_Run` and `ValueDot_Run`.
+2. Build ROM, verify on physical N64 hardware.
+3. Commit separately and push.

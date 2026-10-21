@@ -37,6 +37,7 @@ def main() -> None:
     ap.add_argument("--ffn", type=int, default=1024, help="FFN width (-DE_F_CFG); must match the weights blob")
     ap.add_argument("--loops", type=int, default=4, help="recurrent loops (-DE_LOOPS_CFG); must match the weights blob")
     ap.add_argument("--gate", choices=["pa", "pc"], help="deployed-pipeline gate variant")
+    ap.add_argument("--rsp-opt", choices=["opp1", "opp2", "opp5", "all"], help="RSP microcode optimization variant")
     ap.add_argument("--engram-tables", type=Path, help="optional path to packed Engram tables blob to stage at 8 MiB (0x800000)")
     ap.add_argument("--n64-inst", type=Path, default=Path.home() / ".local/share/n64-toolchain")
     a = ap.parse_args()
@@ -55,6 +56,21 @@ def main() -> None:
     elif a.gate == "pc":
         shape_flags += " -DT64_GATE_PC=1"
         hashes["gate"] = "pc"
+    rsp_flags = ""
+    if a.rsp_opt == "opp1":
+        rsp_flags = "-DT64_RSP_OPP1=1"
+        hashes["rsp_opt"] = "opp1"
+    elif a.rsp_opt == "opp2":
+        rsp_flags = "-DT64_RSP_OPP2=1"
+        hashes["rsp_opt"] = "opp2"
+    elif a.rsp_opt == "opp5":
+        rsp_flags = "-DT64_RSP_OPP5=1"
+        hashes["rsp_opt"] = "opp5"
+    elif a.rsp_opt == "all":
+        rsp_flags = "-DT64_RSP_OPP1=1 -DT64_RSP_OPP2=1 -DT64_RSP_OPP5=1"
+        hashes["rsp_opt"] = "all"
+    if rsp_flags:
+        hashes["rsp_flags"] = rsp_flags
     if (a.ffn, a.loops) != (1024, 4) or a.gate: hashes["shape_flags"] = shape_flags
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     build_id = "t64rom1:e2e" + fingerprint[:20]
@@ -72,7 +88,8 @@ def main() -> None:
         fsroot = work / "obj/fsroot"; fsroot.mkdir(parents=True)
         (fsroot / "weights.bin").write_bytes(weights); (fsroot / "prompts.bin").write_bytes(pbin)
         subprocess.run(["make", "-f", str(staged / "benchmarks/n64/e2e_decoder_v1/Makefile"), "-j4",
-                        f"PROJECT_ROOT={staged}", f"ROM_BUILD_ID={build_id}", f"E2E_SHAPE_CFLAGS={shape_flags}", "all"], cwd=work, env=env, check=True)
+                        f"PROJECT_ROOT={staged}", f"ROM_BUILD_ID={build_id}", f"E2E_SHAPE_CFLAGS={shape_flags}",
+                        f"E2E_RSP_FLAGS={rsp_flags}", "all"], cwd=work, env=env, check=True)
         shutil.copyfile(work / rom.name, rom); shutil.copyfile(work / "obj" / elf.name, elf)
         shutil.copytree(work, out / "build")
     subprocess.run(["python3", str(N64 / "patch_telemetry_rom_header.py"), str(rom)], check=True)
@@ -108,6 +125,8 @@ def main() -> None:
         meta["engram_tables_bytes"] = len(tables)
     if a.gate:
         meta["gate"] = a.gate
+    if a.rsp_opt:
+        meta["rsp_opt"] = a.rsp_opt
     (out / "manifest.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n")
     shutil.copyfile(a.prompts, out / "prompts.json")
     print(json.dumps({"ROM": str(rom), "ELF": str(elf), "manifest": str(out / "manifest.json"), "ROM_SHA256": meta["rom_sha256"], "build_id": build_id}, indent=2))
