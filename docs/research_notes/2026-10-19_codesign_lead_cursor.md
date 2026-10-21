@@ -115,6 +115,15 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## RESTART #48 (21:14 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal review 21:14: KEEP (x5 v4 console-scored goal; item 1 done 705634f, items 2-4 in progress; proof transcript-visible; no
+  clock targets). Re-set via herdr-goal (scheduled after the turn). Owner asks: none new since #47.
+Console batch still running (21:14 s1 f1024 at p5_notrace pass 16, no errors). Scorer DISPATCHED: task 8edb6d6 -> zd
+  20261020-211603-7d02 (claude-sonnet medium, wA:p24): codesign/tools/score_x5v4_predictions_v1.py + test (constants checked
+  against the md at 705634f; rules fixed in the task before its first run). ONE combined bg wait (batch LAST_BATCH + 7d02 worker
+  exit, or "STOP on failure"). NEXT: review 7d02 diff (constant test vs 705634f, slot-gating rule), run it on all 6 captures,
+  results note 2026-10-20_x5v4_physical_results_v1.md, ledger row, owner told. 337a still has no result (not goal).
+
 ## HANDOFF #47 (21:1x PDT 2026-10-20, self-clear at ~204k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (saved /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt): x5 v4 console scored vs frozen predictions.
   Item 1 DONE: 705634f committed 21:11:03 < first console session 21:11:45 (header typo "21:5x" = 21:1x; say so in the results note).
@@ -1327,3 +1336,4 @@ Facts for picks (kept):
 - 19:39 RESTART #40->#41 (self-clear). Live: SOL8/SOL9 input_required; no new Sol commits since da00768. Found: C3 trained 2x3x2 needs a 4-slot ring (RDRAM +5.4% stretch); 3x2x2 = same passes, fits, MEASURED-PHYS 492.4 -> G2 wave should train 3x2x2 (HANDOFF #41). 19:4x z-agent-lead (peer): owner usage pause -> model_fit SOL8/SOL9 interim grades z-agent c344977 (local), handoff #41, self-clear at effort high.
 - 2026-10-20 21:0x PDT handoff #45: W6 goal done; survey accepted; step 1 re-dispatched 337a; x5 v4 ROMs reviewed (no defect); next = freeze predictions then console.
 - 2026-10-20 21:1x restart #46: goal UPDATED (W6 done -> x5 v4 console scored); predictions frozen 705634f (ANALYTIC phase model fitted to W7 v3 p5); console batch launched 21:11:45 (Moshi wA:t23); handoff #47 e45c0d0; self-clear at ~204k.
+- 2026-10-20 21:14 PDT restart #48: goal KEPT (x5 v4 items 2-4 in progress; proof unchanged, no clock targets); scorer task 8edb6d6 -> zd 7d02 (Sonnet medium); one combined bg wait.
