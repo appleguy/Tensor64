@@ -202,21 +202,32 @@ def build_persona_bin(out_path: Path, tokenizer: Any, pairs: int = 10000) -> int
 
 
 class MixtureSampler:
-    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int, vocab_size: Optional[int] = None):
+    def __init__(self, data_dir: Path, persona_bin: Optional[Path], mix: Dict[str, float], seq_len: int, eos_id: int, seed: int, vocab_size: Optional[int] = None, data_format: str = "raw"):
         self.seq_len = seq_len
+        self.data_format = data_format
         if vocab_size is not None and not 1 <= vocab_size <= 65536:
             raise ValueError("invalid tokenizer vocabulary bound")
         self.vocab_size = vocab_size
         self.rng = np.random.default_rng(seed)
-        self.train: Dict[str, np.memmap] = {}
-        self.val: Dict[str, np.memmap] = {}
+        self.train: Dict[str, Any] = {}
+        self.val: Dict[str, Any] = {}
+
+        def _open(p: Path):
+            if self.data_format == "zstd-blocks":
+                from experiments.cloud_probe.zstd_blocks import open_dataset
+                t64z_p = p.with_suffix(".t64z")
+                target = t64z_p if t64z_p.exists() else p
+                return open_dataset(target, data_format="zstd-blocks")
+            else:
+                return np.memmap(p, dtype=np.uint16, mode="r")
+
         for name, (tr, va) in SOURCES.items():
             if mix.get(name, 0) > 0:
-                self.train[name] = np.memmap(data_dir / tr, dtype=np.uint16, mode="r")
-            self.val[name] = np.memmap(data_dir / va, dtype=np.uint16, mode="r")
+                self.train[name] = _open(data_dir / tr)
+            self.val[name] = _open(data_dir / va)
         self.persona_starts = None
         if mix.get("persona", 0) > 0:
-            p = np.memmap(persona_bin, dtype=np.uint16, mode="r")
+            p = _open(persona_bin)
             self.train["persona"] = p
             starts = np.nonzero(np.asarray(p) == eos_id)[0] + 1
             self.persona_starts = starts[starts < len(p) - seq_len - 1]
@@ -501,6 +512,8 @@ def main() -> None:
                     help="SHA-pinned whole-document no-code/no-math/no-non-English exclusion list for the general family "
                          "(refined_v3 view); default none (unchanged)")
     ap.add_argument("--policy-exclusion-sha256", type=str, default="")
+    ap.add_argument("--data-format", choices=["raw", "zstd-blocks"], default="raw",
+                    help="Dataset storage format: 'raw' (np.memmap uint16 .bin) or 'zstd-blocks' (.t64z block compressed)")
     args = ap.parse_args()
     try:
         validate_general_view_options(args)
@@ -735,7 +748,8 @@ def main() -> None:
     else:
         sampler = MixtureSampler(args.data_dir, persona_bin, mix, args.seq_len,
                                  tokenizer.eos_token_id, args.seed,
-                                 vocab_size=len(tokenizer))
+                                 vocab_size=len(tokenizer),
+                                 data_format=args.data_format)
     if args.no_persona_eval:
         eval_items, seen = None, set()
     else:
