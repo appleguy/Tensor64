@@ -9,7 +9,7 @@
   "t64-codesign re-ranks whenever it reads a ledger change (at restart and after each of its own commits) and bumps reviewed_at; rows that stop being the best use of a GPU are removed, not left to rot.",
   "Each row is pre-registered here (question, control, metric, verdict rule) before any arm runs; the commit time of this file is the pre-registration time."
  ],
- "reviewed_at": "2026-10-21 09:5x PDT",
+ "reviewed_at": "2026-10-21 09:29 PDT (e2b3ce1)",
  "context": "Architecture base proposal = COMBO_C4 (G2W1_COMBO_C4: 3 groups x 2 physical layers x 2 loops, F1344, Engram v2 [2,3] x 4 heads on SD, INT4). Best quality at 650M and 2.8B (ledger 'G2 2.8B WAVE: COMBO_C4 SEED SPREAD') and MEASURED-PHYS ~606 ms/token (1.65 tok/s), i.e. ~60-400 ms of headroom to the 1.0-1.5 tok/s band. These rows spend that headroom on the two axes that fit RDRAM: more streamed groups (PI-bound) and more loops (compute-bound). Width (F1472+, d576+) breaks the RDRAM ring at +10% stretch in SIM; more Engram rows can grow only ~1.19x before the 512 MB SD target (expected < f at 650M).",
  "considered_not_queued": [
   {

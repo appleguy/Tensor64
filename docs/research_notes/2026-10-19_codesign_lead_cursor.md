@@ -121,6 +121,26 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 09:2x 10-21 (restart #59, mid-turn) | "Make sure that you keep your standing row backlog up-to-date, don't allow it to go stale, or build up work that isn't the most valuable use of the GPUs. It might be okay for the GPU lead to always check with you for the best job to run, Unless you are pretty sure that the queuing makes sense because we don't have all that much throughput?" -> selector "Short ranked backlog (Recommended)" (desc: "Backlog holds at most one row per GPU plus one spare (3-4 rows), ranked, each with a 'stale if' condition (e.g. 'drop if L24 changes the base recipe'). I re-rank it whenever the ledger changes (I check at restart and after each of my commits). The T64 Lead runs the top valid row without asking and messages me only when the backlog is empty or the top row's stale condition has fired. No round trip on the normal path; throughput is ~10-20 GPU-free events a day, so a deeper queue would only go stale.") | this row; backlog file header rules; herdr to t64-lead (owner words verbatim) | STANDING: backlog <= 4 rows, ranked, each with stale_if + reviewed_at; re-rank on every ledger change I read (restart + after own commits); t64-lead pulls top valid row, messages me only if empty/stale |
 | 09:4x 10-21 (selector) | "COMBO_C4 is my proposed architecture base ... When should the long-training gate lift?" -> "After S1 picks size (Recommended)" (desc: "The long run starts on the winner of the scale-up rows (4 groups vs 3 loops vs C4, ~780 ms vs ~606 ms) once their verdicts land (~3 GPU-hours on 2 idle GPUs) and I've measured the 4-group / 3-loop cost on the console. Avoids a multi-day run on a size S1 may beat.") | this row; ledger e2b3ce1 (base proposal); backlog file | OPEN: gate lifts when CDB1/CDB2 verdicts (t64-lead) + x5 v6 MEASURED-PHYS ms (mine) are in; then I write the pick row + tell owner |
 
+## RESTART #59 (09:20 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Owner asks last 60 min: 09:17 + 09:19 rows present (row 120); NEW 09:2x mid-turn "keep backlog up-to-date ..." -> selector
+  "Short ranked backlog" (row after 120) and 09:4x gate selector "After S1 picks size" (next row). All recorded + answered.
+DONE: backlog file experiments/t64_quality/codesign_row_backlog_v1.json + ledger row (COMBO_C4 base proposal + S1 pre-registration)
+  e2b3ce1 (09:29:55): CDB1 4x2x2, CDB2 3x2x3, CDB3 5x2x2 (conditional on CDB1); recipe = L18d A2 (lr 2e-3 direct runs), control
+  3.1511, f 0.0079. Finding: C4 PI-bound (6 x 93.40 = 560.4 vs compute 507.8 ms, x5 v4 CALIB); CDB1 ~767-790 PI-bound, CDB2
+  ~770-790 compute-bound (equal-N64-cost test), CDB3 ~953-977; width is RDRAM-blocked. t64-lead herdr'd 09:3x (owner words
+  verbatim, protocol: pull top valid row, message me only if empty/stale/pick-changing; no reply needed).
+GOAL (set via herdr-goal 09:4x; goals/t64-codesign.txt): x5 v6 console cost of the S1 shapes (g3l2 control, g4l2, g3l3, g5l2 at
+  F1344; p5_steady + p5_sd8_hold_steady), predictions frozen first from phase model v3.
+LIVE: zd 20261021-094235-510c (ROM v6, Sonnet high, wA:p28; task f31c8a8), zd 20261021-094249-6b70 (phase model v3, Sonnet high,
+  wA:p29). ONE bg wait: tmp/t64-codesign/wait_x5v6.sh (6b70 then 510c; outputs wait_*.json).
+NEXT: review 6b70 diff (v2 reproduction at (3,2), r=2 mapping) -> review 510c diff (every G/R literal site; ring slot-free rule
+  for R=3; oracle g3l2 == v5 F1344) -> freeze predictions (docs/research_notes/2026-10-21_x5v6_predictions_v1.md, commit+push
+  BEFORE console) -> console batch 4 ROMs x 3 sessions under sc64_session (iterate freely; reset only by selector) -> scorer
+  (copy score_x5v5) -> results note -> update backlog physical fields + reviewed_at -> ledger row -> owner told.
+STANDING (backlog): at restart + after each own commit: `git log --oneline -5 origin/main -- docs/research_notes/ULTRA_DECISION_LEDGER.md
+  experiments/t64_quality/codesign_row_backlog_v1.json`; re-rank on any verdict; when CDB1/CDB2 verdicts land -> pick row +
+  owner told (gate lifts per 09:4x selector). Sol discovery rule (#24) unchanged.
+
 ## HANDOFF #58 (09:2x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 No /goal active (x5 v5 goal met at #57). Owner asks: none new except the Qwen rows (hold lifted 00:5x).
 PICK INPUT COMPLETE: ledger row 'G2 2.8B WAVE: COMBO_C4 SEED SPREAD' (08:4x): COMBO_C4 2-seed mean 2.9927 (s1996 2.9914, s1997
@@ -1526,3 +1546,4 @@ Facts for picks (kept):
 - 2026-10-20 22:52 PDT restart #54 (machine clock; #53 label '23:0x' ran ahead): goal KEPT (x5 v5 items 1-5 open: verifier review half done, host tests not run, predictions not frozen, console not run; proof transcript-visible, no clock target); herdr-goal self scheduled.
 - 2026-10-20 23:0x PDT handoff #55: verifier review done + fixes 6d59464/40df77d; SRAM overflow fixed; build_r3; predictions frozen 39153f8; console batch wA:t27 running; scorer zd d766; self-clear at ~202k.
 - 2026-10-21 09:2x PDT handoff #58: s1997 landed (pick input complete); t64-lead offers 3 idle GPUs; next = COMBO_C4 pick + scale-up wave rows.
+- 2026-10-21 09:20 restart #59: backlog S1 e2b3ce1 (COMBO_C4 base + CDB1-3), owner selectors short ranked backlog + gate after S1; goal = x5 v6 console cost; zd 510c + 6b70 dispatched (f31c8a8); one bg wait.
