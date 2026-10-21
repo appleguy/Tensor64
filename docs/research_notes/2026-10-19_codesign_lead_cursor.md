@@ -115,6 +115,12 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## RESTART #56 (23:02 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal review: KEPT (outcome = x5 v5 hold/steady answer; proof items 1-2 done, 3-5 open; no clock targets). Re-set via herdr-goal.
+Live: batch_20261020-225853.log on s1 f1024 (p5_steady at 23:02); d766 working (agy-flash wB:p3). ONE bg wait armed:
+`/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_wait_both.sh` (batch done/STOP + zd wait d766). model_fit c79c/5dae/a2f0
+WRITTEN z-agent 7b3832c (d766 after review). Then #55 NEXT 2-3.
+
 ## HANDOFF #55 (23:0x PDT 2026-10-20 machine clock, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt, KEPT at restart #54). Owner asks: none new since #47. Owner NOT yet told anything this goal.
 DONE this session (all pushed to origin/main):
