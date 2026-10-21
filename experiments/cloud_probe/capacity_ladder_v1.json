@@ -1,6 +1,6 @@
 {
  "spec": "cloud capacity ladder v1 (t64-codesign 2026-10-20); note docs/research_notes/2026-10-20_cloud_capacity_ladder_specs_v1.md",
- "cwd": "/workspace/probe/repo (git archive of the launch SHA)",
+ "cwd": "/workspace/probe/repo",
  "env": {
   "PYTHONUNBUFFERED": "1",
   "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
