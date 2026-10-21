@@ -1,0 +1,23 @@
+# Task: SC64 FPGA spare capacity + Tensor64 data-mover gateware survey (research, no console, no builds that need a paid license)
+
+Owner (2026-10-21 ~11:5x PDT, verbatim): "As a backlog item to research, please explore whether the SC64 FPGA implementation has any spare logic elements to potentially build custom support that would enable a more effective system for us. Ideally, while retaining all of its existing capabilities, but a side-thread should also explore what a more custom Tensor64 firmware could achieve. I wouldn't want any of the ML compute to happen on the FPGA, but purely data movement utilities to maximize the PI bus, SDRAM, and SD Card handling would be OK."
+
+## Ask
+Write `docs/research_notes/2026-10-21_sc64_fpga_datamover_survey_v1.md` (Tensor64 repo, main) answering:
+- **A. Spare capacity, stock features kept.** Device is Lattice `LCMXO2-7000HC-6TG144C` (`fw/project/lcmxo2/sc64.ldf`). From primary sources, give LUT/FF/EBR/distributed-RAM/PLL totals (Lattice MachXO2 datasheet) and the stock gateware's use of each. Find a real utilization figure (Diamond `.mrp`/`.twr` in a release asset, issue, CI log or the docker build) before estimating; if you estimate from RTL, say so and give the method. List clock domains and the timing slack that limits additions.
+- **B. Data-mover candidates (no ML compute on the FPGA).** For each, give what it removes from the N64 per token, LUT/EBR cost estimate, fit in the spare budget from A, and which stock feature (if any) it displaces: (1) autonomous SD->BRAM prefetch queue (N64 writes a list of LBAs, FPGA/MCU fills a BRAM ring, no per-sector command round trip); (2) scatter-gather into a contiguous BRAM/SDRAM window so one PI DMA fetches several Engram rows or MoE expert slices; (3) deeper PI read prefetch (stock `n64_pi_fifo.sv` holds 8 B per FIFO) and whether it would allow faster PI DOM1 timing than our measured best (PWD=5, 14.76 MB/s); (4) SDRAM row/bank placement effects for the weight stream (2,048 B active-row extent from `address[25:11]`); (5) anything else in the source that moves data faster or with less N64 CPU time.
+- **C. Side-thread: a custom Tensor64 gateware + MCU firmware** (free to drop features we do not use: 64DD, FlashRAM/SRAM save emulation, CIC options, ISViewer, ...). What could it achieve for PI throughput, SD latency hiding and SDRAM use? What is the maintenance and recovery risk (bricking, update path via `sw/controller/src/update.c`/`lcmxo2.c`, reverting to stock)?
+- **D. Recommendation:** rank B/C items by ms/token saved for our workload against effort and risk; name the smallest first experiment.
+
+## Facts to start from (do not re-derive)
+- SC64 source pinned at a1e7996: `/Volumes/NVM/n64-research/n64-reference/flashcarts/sc64/source` (index `../SC64_TECHNICAL_INDEX.md`; skill `/Volumes/NVM/n64-research/skills/n64-summercart64/SKILL.md`). Local-only corpus: never push it, never copy private source text into Tensor64; cite paths + symbols.
+- `fw/rtl/memory/memory_arbiter.sv`: three memory buses (SDRAM, flash, BRAM). Non-N64 SDRAM/flash requests are gated while `n64_scb.pi_sdram_active`/`pi_flash_active`; BRAM requests are never gated. `fw/rtl/n64/n64_pi.sv` sets `pi_sdram_active` at ALEH for ROM 0x1000_0000-0x13FF_FFFF and clears it at `end_op`; the 0x1FFE_0000 buffer (BRAM, 8 KiB, `BUFFER_OFFSET 0x0500_0000`) sets no active flag.
+- `sw/controller/src/cfg.c` `CMD_ID_SD_READ` accepts SDRAM|FLASH|BRAM destinations; `sw/controller/src/sd.c` `sd_read_sectors` = CMD18 + `sd_sync` + CMD12 per call.
+- Our workload (MEASURED-PHYS, `docs/research_notes/2026-10-21_*x5_v6*` results, commit d847cc6): ~579 ms/token, PI busy ~560 ms/token streaming INT4 weights from cart SDRAM; 8 random 512 B SD reads/token (793 us p50 each, `2026-10-17_sd_measured_v1.md`); ~45 MiB of cart SDRAM idle (MoE experts candidate).
+
+## Rules
+- Label every number: SOURCE (path+symbol), DATASHEET (doc + page/table), MEASURED-PHYS (path), ESTIMATE (method).
+- No console, no SC64 lock, no firmware flashing. Lattice Diamond builds only if a local image + free license already exist; otherwise estimate.
+- Upstream first: check upstream SC64 issues/discussions/branches in the local corpus (`issues/`, `branches/`, `SC64_*_HISTORY.md`) for prior custom-gateware work or utilization numbers before proposing new logic.
+- Commit only your note: `git add <note> && git commit -m "..." -- <note>` (shared checkout; others have dirty files), then `git push origin main` after `scripts/check_upstream_main_only.sh` passes. Keep it under ~250 lines.
+- Result: commit id + 5-line summary (spare LUT/EBR, top item, its ms/token, first experiment, open questions).
