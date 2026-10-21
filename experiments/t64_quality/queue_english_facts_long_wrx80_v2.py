@@ -93,11 +93,11 @@ BPB_EVAL: dict = {}                    # appended bits-per-byte eval id -> {"of"
 EXTRA_TRAIN: dict = {}                 # jid -> per-job train overrides, including optional LR schedule
 TRAIN_KEYS = {"steps": int, "warmup": int, "qat_start_frac": float, "ckpt_every": int, "val_every": int,
               "max_exposure": float, "engram_lr_mult": float, "wsd_cooldown_frac": float,
-              "fact_exposure_mult": float, "seed": int}
+              "fact_exposure_mult": float, "muon_lr_mult": float, "seed": int}
 # Optional non-numeric train overrides: data mix, schedule choice, extra roots, per-family exposure caps.
 TRAIN_STR_KEYS = {"mix", "family_max_exposure", "policy_exclusion_sha256", "policy_exclusion_list", "lr_schedule",
                   "general_root", "general_view_train", "general_view_val", "tokenizer", "v2_corpus_root",
-                  "locked_eval_audit_root", "locked_eval_recipe", "training_order_file", "python", "compile_mode", "compile"}
+                  "locked_eval_audit_root", "locked_eval_recipe", "training_order_file", "python", "compile_mode", "compile", "optimizer"}
 TRAIN_COMPILE = {"off", "block", "model"}
 TRAIN_LIST_KEYS = {"extra_corpus_roots"}
 TRAIN_INT_LIST_KEYS = {"extra_ckpt_steps"}
@@ -456,6 +456,12 @@ def validate_append_entry(ent: dict, taken: set) -> None:
             raise ValueError("train.compile must be off, block, or model")
         if tr.get("compile", "off") != "off" and "python" not in tr:
             raise ValueError("train.compile requires train.python because the default interpreter cannot compile")
+        if "optimizer" in tr and tr["optimizer"] not in ("adamw", "normuon"):
+            raise ValueError("train.optimizer must be adamw or normuon (default adamw; muon needs torch >= 2.9 and is pilot-only)")
+        if tr.get("optimizer", "adamw") != "adamw" and tr.get("compile", "off") == "off":
+            raise ValueError("train.optimizer normuon is only qualified on the compiled stack (L18c): set train.compile")
+        if "muon_lr_mult" in tr and tr.get("optimizer", "adamw") == "adamw":
+            raise ValueError("train.muon_lr_mult requires train.optimizer normuon")
         if "vc_env" in tr and not isinstance(tr["vc_env"], bool):
             raise ValueError("train.vc_env must be a bool")
         if "device_telemetry" in tr and not isinstance(tr["device_telemetry"], bool):
@@ -824,6 +830,10 @@ def command(row: dict) -> list:
             cmd += ["--compile", tr["compile"]]
         if "compile_mode" in tr:
             cmd += ["--compile-mode", tr["compile_mode"]]
+        if tr.get("optimizer", "adamw") != "adamw":
+            cmd += ["--optimizer", tr["optimizer"]]
+            if "muon_lr_mult" in tr:
+                cmd += ["--muon-lr-mult", str(tr["muon_lr_mult"])]
         if tr.get("device_telemetry") is True:
             cmd.append("--device-telemetry")
         return cmd

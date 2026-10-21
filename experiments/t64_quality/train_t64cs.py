@@ -378,6 +378,53 @@ def prune_checkpoints(save: Path, keep: int, preserve_steps=()) -> List[str]:
     return removed
 
 
+class _NorMuon(torch.optim.Optimizer):
+    """Single-device NorMuon following zichongli5/NorMuon normuon_update."""
+    def __init__(self, groups, **kw): super().__init__(groups, dict(**kw))
+    @torch.no_grad()
+    def step(self):
+        for g in self.param_groups:
+            for p in g["params"]:
+                if p.grad is None: continue
+                st=self.state[p]
+                if not st:
+                    st["momentum_buffer"]=torch.zeros_like(p); st["second_momentum_buffer"]=torch.zeros_like(p[..., :1])
+                m,v=st["momentum_buffer"],st["second_momentum_buffer"]
+                m.lerp_(p.grad,1-g["momentum"]); u=p.grad.lerp(m,g["momentum"]) if g["nesterov"] else m
+                u=u.bfloat16(); trans=u.shape[-2]>u.shape[-1]
+                if trans: u=u.mT
+                u=u/(u.norm()+1e-7)
+                for _ in range(g["ns_steps"]):
+                    a=u@u.mT; u=3.4445*u+(-4.775*a+2.0315*(a@a))@u
+                if trans: u=u.mT
+                u=u.to(p.dtype); n=u.norm(); v.lerp_(u.square().mean(-1,keepdim=True),1-g["beta2"])
+                u=u/(v.sqrt()+1e-10); u.mul_(n/(u.norm()+1e-10)); u.mul_(0.2*max(u.shape[-2:])**0.5)
+                p.mul_(1-g["lr"]*g["weight_decay"]); p.add_(u,alpha=-g["lr"])
+
+class _OptimizerBundle:
+    def __init__(self, adamw, matrix, groups): self.adamw,self.matrix=adamw,matrix; self.param_groups=matrix.param_groups+adamw.param_groups
+    def zero_grad(self, **kw): self.adamw.zero_grad(**kw); self.matrix.zero_grad(**kw)
+    def step(self): self.adamw.step(); self.matrix.step()
+    def state_dict(self): return {"adamw":self.adamw.state_dict(),"matrix":self.matrix.state_dict()}
+    def load_state_dict(self,s): self.adamw.load_state_dict(s["adamw"]); self.matrix.load_state_dict(s["matrix"])
+
+def build_optimizer(kind: str, groups, lr: float, weight_decay: float, muon_lr_mult: float, fused: bool):
+    """AdamW (default, unchanged) or the split matrix optimizer (NorMuon/Muon on 2-D decay weights, AdamW elsewhere)."""
+    if kind == "adamw":
+        return torch.optim.AdamW(groups, lr=lr, betas=(0.9, 0.95), eps=1e-8, fused=fused)
+    decay, no_decay, engram = groups
+    matrices = [p for p in decay["params"] if p.ndim == 2]
+    other_decay = [p for p in decay["params"] if p.ndim != 2]
+    decay = {**decay, "params": matrices, "lr_mult": muon_lr_mult}
+    ag = [{**decay, "params": other_decay, "lr_mult": 1.0}, no_decay, engram]
+    matrix = (torch.optim.Muon([decay], lr=lr, weight_decay=weight_decay, momentum=0.95,
+              nesterov=True, ns_steps=5, adjust_lr_fn="match_rms_adamw") if kind == "muon" else
+              _NorMuon([decay], lr=lr, weight_decay=weight_decay, momentum=0.95,
+                       nesterov=True, ns_steps=5, beta2=0.95))
+    adamw = torch.optim.AdamW(ag, lr=lr, betas=(0.9, 0.95), eps=1e-8, fused=fused)
+    return _OptimizerBundle(adamw, matrix, [decay, *ag])
+
+
 def param_groups(model: T64CSHybrid, wd: float, engram_lr_mult: float):
     decay, no_decay, engram = [], [], []
     for name, p in model.named_parameters():
@@ -474,6 +521,8 @@ def main() -> None:
     ap.add_argument("--ddp-find-unused-parameters", action="store_true",
                     help="Enable DDP unused-parameter graph traversal; also enabled automatically for elastic-depth training")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--optimizer", choices=("adamw", "muon", "normuon"), default="adamw")
+    ap.add_argument("--muon-lr-mult", type=float, default=1.0)
     ap.add_argument("--compile", choices=["off", "block", "model"], default="off",
                     help="Opt-in torch.compile of the looped core block or the whole model (default off)")
     ap.add_argument("--compile-mode", default=None, help="torch.compile mode (e.g. max-autotune-no-cudagraphs)")
@@ -726,7 +775,12 @@ def main() -> None:
         from experiments.t64_quality import eltwise_jit
         eltwise_jit.enable(args.jit_eltwise)
     groups = param_groups(model, args.weight_decay, args.engram_lr_mult)
-    opt = torch.optim.AdamW(groups, lr=args.lr, betas=(0.9, 0.95), eps=1e-8, fused=device.type == "cuda")
+    opt = build_optimizer(args.optimizer, groups, args.lr, args.weight_decay, args.muon_lr_mult, device.type == "cuda")
+    for name,g in zip(("decay_2d","decay_other","no_decay","engram") if args.optimizer != "adamw" else ("decay","no_decay","engram"),opt.param_groups):
+        print(f"[*] optimizer_group={name} params={sum(p.numel() for p in g['params'])} tensors={len(g['params'])}",flush=True)
+    matrix_groups = opt.param_groups[:1] if args.optimizer != "adamw" else []
+    adam_groups = opt.param_groups[1:] if args.optimizer != "adamw" else opt.param_groups
+    print(f"[*] optimizer={args.optimizer} matrix_params={sum(p.numel() for g in matrix_groups for p in g['params'])} matrix_tensors={sum(len(g['params']) for g in matrix_groups)} adamw_params={sum(p.numel() for g in adam_groups for p in g['params'])} adamw_tensors={sum(len(g['params']) for g in adam_groups)}",flush=True)
     left_ctx_len = max(2, max(cfg.engram_v2.get("orders", (2, 3))) - 1) if cfg.engram_v2 else 2
     if args.v2_corpus_root is not None:
         family_roots = {f: v[0] for f, v in extra.items()}
