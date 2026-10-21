@@ -1170,7 +1170,7 @@ def export_view_slice(root_path: Path, view_receipt_path: Path, tokenizer_path: 
         manifest_path = temporary / "export_manifest.json"
         manifest_bytes = _pretty_json(manifest)
         manifest_path.write_bytes(manifest_bytes)
-        with manifest_path.open("rb") as stream:
+        with manifest_path.open("r+b") as stream:  # Windows: fsync needs a writable handle
             os.fsync(stream.fileno())
         actual_payload = sum(path.stat().st_size for path in temporary.iterdir()
                              if path.is_file() and path.name != "export_manifest.json")
