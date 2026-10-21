@@ -1,0 +1,612 @@
+/*
+ * R-P3: per-device RDRAM RAS_INTERVAL descent (onboard chip 2 vs Expansion Pak chip 4).
+ *
+ * Owner 2026-10-21: "first want to find the most aggressive timings for it (on both Expansion Pak and onboard)".
+ * RAS_INTERVAL (RDRAM register 6) packs four 5-bit, bit-reversed fields: row precharge, row sense, implicit
+ * restore, explicit restore (libdragon boot/rdram.c RDRAM_REG_RASINTERVAL_MAKE; NEC parts get 1/7/10/4, read
+ * back as 040a1c10 on all four chips in B-P1, 2026-10-20).
+ *
+ * Safety: code, data and heap live below 512 KiB in chip 0 and the stack at the top of chip 6 (checked at
+ * start), so only chips 2 (0x200000-0x3FFFFF, onboard) and 4 (0x400000-0x5FFFFF, Pak) are retimed. Each chip
+ * is first written with a MORE conservative value and every chip's RAS is read back to prove the write only
+ * reached the device under test. Each field descends one step at a time from the boot value; the first step
+ * with any data error restores the boot value and verifies it. IPL3 only re-runs rdram_init on a cold boot
+ * (RI_SELECT == 0), so a warm reset keeps whatever RAS was last written: this ROM repairs stale values at start
+ * and restores and re-reads every chip before DONE. If the console hangs mid-run, recover with a power cycle.
+ *
+ * Timing: CP0 Count (46.875 MHz), interrupts disabled around timed regions, VI blanked first. Lines are printed
+ * as the run goes (a TRY line precedes every register write) so a hang shows the last candidate.
+ */
+#include <libdragon.h>
+
+#include <inttypes.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "../crash_recovery.h"
+#include "../sc64aux.h"
+
+#ifndef T64_RAS_BUILD_ID
+#define T64_RAS_BUILD_ID "unbuilt"
+#endif
+#define ROM_ID "t64_rdram_ras_probe_v1"
+#define AUX_REBOOT_ALT UINT32_C(0x54365242)
+#define COUNT_HZ 46875000u
+
+#define KSEG1(phys) ((uintptr_t)(0xA0000000u | (uint32_t)(phys)))
+#define KSEG0(phys) ((uintptr_t)(0x80000000u | (uint32_t)(phys)))
+#define V32(a) (*(volatile uint32_t *)(uintptr_t)(a))
+
+#define SP_MEM_ADDR_REG V32(0xA4040000u)
+#define SP_DRAM_ADDR_REG V32(0xA4040004u)
+#define SP_RD_LEN_REG V32(0xA4040008u)
+#define SP_STATUS_REG V32(0xA4040010u)
+#define MI_MODE_REG V32(0xA4300000u)
+#define MI_VERSION_REG V32(0xA4300004u)
+#define VI_CONTROL_REG V32(0xA4400000u)
+#define PI_DRAM_REG V32(0xA4600000u)
+#define PI_CART_REG V32(0xA4600004u)
+#define PI_WR_LEN_REG V32(0xA460000Cu)
+#define PI_STATUS_REG V32(0xA4600010u)
+#define PI_LAT_REG V32(0xA4600014u)
+#define PI_PWD_REG V32(0xA4600018u)
+#define PI_PGS_REG V32(0xA460001Cu)
+#define PI_RLS_REG V32(0xA4600020u)
+#define RI_SELECT_REG V32(0xA470000Cu)
+#define RI_REFRESH_REG V32(0xA4700010u)
+#define RI_LATENCY_REG V32(0xA4700014u)
+#define SP_BUSY_MASK 0xCu
+#define PI_BUSY_MASK 3u
+
+#define REG_DELAY 2u
+#define REG_RAS 6u
+#define REG_MIN 7u
+#define REG_MANUF 9u
+#define RAS_EXPECTED UINT32_C(0x040a1c10) /* B-P1 MEASURED-PHYS on all four chips of this console */
+#define MANUF_NEC 0x5u
+
+#define MIB (1024u * 1024u)
+#define PAGE 2048u
+#define PI_BYTES 65536u
+#define PI_ASSET "ras_pi.bin"
+#define PI_ASSET_BYTES (2u * PI_BYTES)
+#define NWIN 64u            /* fast verify: 32 rows per bank, one 2 KiB page each */
+#define REPS_FAST 3u
+#define REPS_FULL 7u
+#define DWELL_MS 3000u
+#define MAX_COMBO_TRIES 4u
+
+enum { F_PRE = 0, F_SENSE, F_IREST, F_EREST, NFIELD };
+static const char *const k_field[NFIELD] = { "precharge", "sense", "imp_restore", "exp_restore" };
+static const unsigned k_sweep_order[NFIELD] = { F_SENSE, F_IREST, F_EREST, F_PRE };
+static const unsigned k_chips[4] = { 0, 2, 4, 6 };
+static const unsigned k_duts[2] = { 2, 4 };
+
+static uint32_t g_ras_boot[8];
+static bool g_ras_known; /* g_ras_boot valid: only then may anything be written back */
+static uint32_t g_dom1_boot[4];
+static uint32_t g_crc_table[256];
+static uint32_t g_out_crc;
+static unsigned g_out_lines;
+static uint32_t g_pi_src, g_pi_ref_crc;
+static bool g_failed;
+static volatile uint32_t g_sink;
+static uint8_t g_ovh_buf[4096] __attribute__((aligned(64)));
+static uintptr_t g_win[NWIN];
+
+/* ---- helpers ---- */
+static uint32_t bswap32(uint32_t v)
+{
+    return (v >> 24) | ((v >> 8) & 0xFF00u) | ((v << 8) & 0xFF0000u) | (v << 24);
+}
+
+static uint32_t bitswap5(uint32_t x)
+{
+    return ((x & 1u) << 4) | ((x & 2u) << 2) | (x & 4u) | ((x & 8u) >> 2) | ((x & 16u) >> 4);
+}
+
+static uint32_t ras_make(const uint32_t f[NFIELD])
+{
+    return bitswap5(f[F_PRE]) | (bitswap5(f[F_SENSE]) << 8) | (bitswap5(f[F_IREST]) << 16) |
+           (bitswap5(f[F_EREST]) << 24);
+}
+
+static void ras_split(uint32_t logical, uint32_t f[NFIELD])
+{
+    for (unsigned i = 0; i < NFIELD; ++i)
+        f[i] = bitswap5((logical >> (8u * i)) & 0x1Fu);
+}
+
+static void crc_init(void)
+{
+    for (uint32_t i = 0; i < 256u; ++i) {
+        uint32_t c = i;
+        for (unsigned b = 0; b < 8; ++b)
+            c = (c >> 1) ^ (0xEDB88320u & (uint32_t)-(int32_t)(c & 1u));
+        g_crc_table[i] = c;
+    }
+}
+
+static uint32_t crc_update(uint32_t crc, const uint8_t *p, size_t n)
+{
+    crc = ~crc;
+    for (size_t i = 0; i < n; ++i)
+        crc = (crc >> 8) ^ g_crc_table[(crc ^ p[i]) & 0xFFu];
+    return ~crc;
+}
+
+/* Every result line goes into the DONE CRC so the host can prove nothing was dropped. */
+static void emit(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void emit(const char *fmt, ...)
+{
+    char line[480];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    debugf("%s", line);
+    g_out_crc = crc_update(g_out_crc, (const uint8_t *)line, strlen(line));
+    ++g_out_lines;
+}
+
+/* RDRAM register access (libdragon convention: chip << 10, odd registers need MI upper mode). */
+static uint32_t rdram_reg_read(unsigned chip, unsigned reg)
+{
+    uint32_t addr = 0xA3F00000u + ((uint32_t)chip << 10) + (reg << 2);
+    disable_interrupts();
+    if (reg & 1u) MI_MODE_REG = 0x2000u;
+    uint32_t v = V32(addr);
+    if (reg & 1u) MI_MODE_REG = 0x1000u;
+    enable_interrupts();
+    return bswap32(v);
+}
+
+static bool ras_write(unsigned chip, uint32_t logical)
+{
+    uint32_t addr = 0xA3F00000u + ((uint32_t)chip << 10) + (REG_RAS << 2);
+    disable_interrupts();
+    V32(addr) = bswap32(logical);
+    enable_interrupts();
+    return rdram_reg_read(chip, REG_RAS) == logical;
+}
+
+static bool ras_restore(unsigned chip)
+{
+    if (!g_ras_known || !g_ras_boot[chip])
+        return false;
+    for (unsigned i = 0; i < 3; ++i)
+        if (ras_write(chip, g_ras_boot[chip]))
+            return true;
+    return false;
+}
+
+static void __attribute__((noreturn)) wait_for_host_reboot(void)
+{
+    debugf("T64RAS,AUX_IDLE,ready=%u,waiting_for_host_reboot=1\n", sc64aux_ready() ? 1u : 0u);
+    fflush(stderr);
+    for (;;) {
+        uint32_t m = sc64aux_poll();
+        if (m == AUX_REBOOT_ALT || m == SC64_AUX_REBOOT) {
+            wait_ms(200);
+            sc64aux_reboot();
+        }
+        wait_ms(5);
+    }
+}
+
+static void __attribute__((noreturn)) fail_and_idle(const char *why)
+{
+    for (unsigned i = 0; i < 2; ++i)
+        (void)ras_restore(k_duts[i]);
+    debugf("T64RAS,ERROR,%s\n", why);
+    debugf("T64RAS,DONE,status=failed,lines=%u,crc32=%08" PRIx32 "\n", g_out_lines, g_out_crc);
+    wait_for_host_reboot();
+}
+
+/* ---- data patterns ---- */
+static uint32_t pat(unsigned p, uint32_t a, uint32_t seed)
+{
+    switch (p) {
+    case 0: return (((a >> 2) ^ (a >> 11)) & 1u) ? 0xAAAAAAAAu : 0x55555555u;
+    case 1: return a ^ seed;
+    default: {
+        uint32_t x = a * 0x9E3779B1u ^ seed;
+        x ^= x >> 15; x *= 0x85EBCA77u; x ^= x >> 13;
+        return x;
+    }
+    }
+}
+
+typedef struct {
+    uint32_t mm, mm_cached, first_addr, first_exp, first_got;
+} vres_t;
+
+static void note_bad(vres_t *r, uint32_t a, uint32_t exp, uint32_t got)
+{
+    if (!r->mm && !r->mm_cached) { r->first_addr = a; r->first_exp = exp; r->first_got = got; }
+}
+
+/* Row-hopping order: consecutive accesses touch a different row of the same bank, so every access is a row
+ * miss (precharge + sense + restore on the device under test). */
+static void verify_fast(vres_t *r, uint32_t seed)
+{
+    memset(r, 0, sizeof(*r));
+    for (unsigned p = 0; p < 3; ++p) {
+        uint32_t s = seed + p * 0x01000193u;
+        for (uint32_t w = 0; w < PAGE; w += 4)
+            for (unsigned k = 0; k < NWIN; ++k) {
+                uint32_t a = (uint32_t)(g_win[k] + w);
+                V32(KSEG1(a)) = pat(p, a, s);
+            }
+        for (uint32_t w = 0; w < PAGE; w += 4)
+            for (unsigned k = NWIN; k-- > 0;) {
+                uint32_t a = (uint32_t)(g_win[k] + w), e = pat(p, a, s), g = V32(KSEG1(a));
+                if (g != e) { note_bad(r, a, e, g); ++r->mm; }
+            }
+    }
+    /* cached path: one 16 B line fill per row, rows hopping */
+    uint32_t s = seed ^ 0x5A5A0F0Fu;
+    for (uint32_t w = 0; w < PAGE; w += 4)
+        for (unsigned k = 0; k < NWIN; ++k) {
+            uint32_t a = (uint32_t)(g_win[k] + w);
+            V32(KSEG1(a)) = pat(2, a, s);
+        }
+    for (unsigned k = 0; k < NWIN; ++k)
+        data_cache_hit_invalidate((void *)KSEG0(g_win[k]), PAGE);
+    for (uint32_t w = 0; w < PAGE; w += 16)
+        for (unsigned k = 0; k < NWIN; ++k)
+            for (uint32_t j = 0; j < 16; j += 4) {
+                uint32_t a = (uint32_t)(g_win[k] + w + j), e = pat(2, a, s), g = V32(KSEG0(a));
+                if (g != e) { note_bad(r, a, e, g); ++r->mm_cached; }
+            }
+    for (unsigned k = 0; k < NWIN; ++k)
+        data_cache_hit_invalidate((void *)KSEG0(g_win[k]), PAGE);
+}
+
+/* Whole 2 MiB device, row-hopping, two patterns, then a refresh-only dwell. */
+static void verify_full(uint32_t base, vres_t *r, uint32_t *dwell_mm, uint32_t seed)
+{
+    memset(r, 0, sizeof(*r));
+    for (unsigned p = 1; p < 3; ++p) {
+        uint32_t s = seed + p;
+        for (uint32_t w = 0; w < PAGE; w += 4)
+            for (uint32_t row = 0; row < 1024u; ++row) {
+                uint32_t a = base + row * PAGE + w;
+                V32(KSEG1(a)) = pat(p, a, s);
+            }
+        for (uint32_t w = 0; w < PAGE; w += 4)
+            for (uint32_t row = 1024u; row-- > 0;) {
+                uint32_t a = base + row * PAGE + w, e = pat(p, a, s), g = V32(KSEG1(a));
+                if (g != e) { note_bad(r, a, e, g); ++r->mm; }
+            }
+    }
+    uint32_t s = seed ^ 0xC3C3A5A5u;
+    for (uint32_t a = base; a < base + 2u * MIB; a += 4)
+        V32(KSEG1(a)) = pat(2, a, s);
+    wait_ms(DWELL_MS);
+    *dwell_mm = 0;
+    for (uint32_t a = base; a < base + 2u * MIB; a += 4) {
+        uint32_t e = pat(2, a, s), g = V32(KSEG1(a));
+        if (g != e) { if (!*dwell_mm && !r->mm) { r->first_addr = a; r->first_exp = e; r->first_got = g; } ++*dwell_mm; }
+    }
+}
+
+/* ---- PI DMA into the device under test (the weight-stream write path) ---- */
+static bool pi_wait_idle(uint32_t timeout_ticks)
+{
+    uint32_t t0 = C0_COUNT();
+    while (PI_STATUS_REG & PI_BUSY_MASK)
+        if ((uint32_t)(C0_COUNT() - t0) > timeout_ticks)
+            return false;
+    return true;
+}
+
+static bool pi_dma_crc(uint32_t dest, uint32_t *crc_out)
+{
+    uintptr_t dc = KSEG0(dest);
+    memset((void *)dc, 0, PI_BYTES);
+    data_cache_hit_writeback_invalidate((void *)dc, PI_BYTES);
+    if (!pi_wait_idle(COUNT_HZ)) return false;
+    PI_STATUS_REG = 2u;
+    PI_LAT_REG = 5; PI_PWD_REG = 5; PI_PGS_REG = 15; PI_RLS_REG = 1;
+    PI_DRAM_REG = dest;
+    PI_CART_REG = g_pi_src & 0x1FFFFFFFu;
+    PI_WR_LEN_REG = PI_BYTES - 1u;
+    bool ok = pi_wait_idle(COUNT_HZ);
+    PI_LAT_REG = g_dom1_boot[0]; PI_PWD_REG = g_dom1_boot[1]; PI_PGS_REG = g_dom1_boot[2]; PI_RLS_REG = g_dom1_boot[3];
+    data_cache_hit_invalidate((void *)dc, PI_BYTES);
+    *crc_out = crc_update(0, (const uint8_t *)dc, PI_BYTES);
+    data_cache_hit_invalidate((void *)dc, PI_BYTES);
+    return ok;
+}
+
+/* 0 = both DMAs (one per bank) match the reference */
+static unsigned pi_check(uint32_t base)
+{
+    unsigned bad = 0;
+    const uint32_t dst[2] = { base + 0x0E0000u, base + 0x1E0000u };
+    for (unsigned i = 0; i < 2; ++i) {
+        uint32_t crc = 0;
+        if (!pi_dma_crc(dst[i], &crc) || crc != g_pi_ref_crc) ++bad;
+    }
+    return bad;
+}
+
+/* ---- timed kernels ---- */
+static uint32_t __attribute__((noinline)) k_pair(uintptr_t p0, uintptr_t p1, uint32_t n)
+{
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < n; i += 4) {
+        sum += V32(p0); sum += V32(p1); sum += V32(p0); sum += V32(p1);
+    }
+    return sum;
+}
+
+static uint32_t __attribute__((noinline)) k_cfill(uintptr_t base, uint32_t stride, uint32_t n)
+{
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < n; ++i)
+        sum += V32(base + i * stride);
+    return sum;
+}
+
+static void sp_stream(uint32_t dram_phys, uint32_t len, uint32_t count)
+{
+    for (uint32_t i = 0; i < count; ++i) {
+        SP_MEM_ADDR_REG = 0;
+        SP_DRAM_ADDR_REG = dram_phys + i * len;
+        SP_RD_LEN_REG = len - 1u;
+        while (SP_STATUS_REG & SP_BUSY_MASK) {}
+    }
+}
+
+enum { T_HIT = 0, T_MISS, T_FILL_MISS, T_FILL_SEQ, T_SP, NT };
+static const char *const k_tname[NT] = { "hit", "miss", "fill_miss", "fill_seq", "sp64k" };
+
+/* median ticks per case: hit/miss = 2048 uncached loads; fill_miss = 256 line fills, one new row each;
+ * fill_seq = 4096 sequential line fills (64 KiB); sp64k = 16 x 4 KiB SP DMA reads. */
+static void timing(uint32_t base, unsigned reps, uint32_t med[NT])
+{
+    uint32_t t[NT][REPS_FULL];
+    uintptr_t p0 = KSEG1(base + 0x40000u);
+    for (unsigned r = 0; r < reps; ++r) {
+        uint32_t t0;
+        data_cache_writeback_invalidate_all();
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_pair(p0, p0 + 8u, 2048); t[T_HIT][r] = C0_COUNT() - t0; enable_interrupts();
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_pair(p0, p0 + 37u * PAGE, 2048); t[T_MISS][r] = C0_COUNT() - t0; enable_interrupts();
+        for (uint32_t i = 0; i < 256u; ++i)
+            data_cache_hit_invalidate((void *)KSEG0(base + 0x80000u + i * PAGE), 16);
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_cfill(KSEG0(base + 0x80000u), PAGE, 256); t[T_FILL_MISS][r] = C0_COUNT() - t0; enable_interrupts();
+        data_cache_hit_invalidate((void *)KSEG0(base + 0x120000u), 65536);
+        disable_interrupts(); t0 = C0_COUNT(); g_sink += k_cfill(KSEG0(base + 0x120000u), 16, 4096); t[T_FILL_SEQ][r] = C0_COUNT() - t0; enable_interrupts();
+        data_cache_hit_invalidate((void *)KSEG0(base + 0x120000u), 65536);
+        disable_interrupts(); t0 = C0_COUNT(); sp_stream(base + 0x160000u, 4096, 16); t[T_SP][r] = C0_COUNT() - t0; enable_interrupts();
+    }
+    for (unsigned c = 0; c < NT; ++c) {
+        for (unsigned i = 1; i < reps; ++i)
+            for (unsigned j = i; j > 0 && t[c][j - 1] > t[c][j]; --j) { uint32_t x = t[c][j]; t[c][j] = t[c][j - 1]; t[c][j - 1] = x; }
+        med[c] = t[c][reps / 2];
+    }
+}
+
+static int fmt_t(char *b, size_t n, const uint32_t med[NT])
+{
+    int len = 0;
+    for (unsigned c = 0; c < NT; ++c)
+        len += snprintf(b + len, n - (size_t)len, ",t_%s=%" PRIu32, k_tname[c], med[c]);
+    return len;
+}
+
+static void set_windows(uint32_t base)
+{
+    for (unsigned k = 0; k < NWIN; ++k) {
+        uint32_t bank = k / 32u, row = 16u * (k % 32u) + 1u;
+        g_win[k] = base + bank * MIB + row * PAGE;
+    }
+}
+
+/* ---- per-device run ---- */
+static bool candidate(unsigned chip, uint32_t base, const char *tag, const uint32_t f[NFIELD], bool full,
+                      uint32_t seed)
+{
+    uint32_t ras = ras_make(f), med[NT];
+    char tb[160];
+    debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
+    fflush(stderr);
+    bool wrote = ras_write(chip, ras);
+    uint32_t rb = rdram_reg_read(chip, REG_RAS);
+    vres_t v;
+    uint32_t dwell = 0;
+    if (full) verify_full(base, &v, &dwell, seed); else verify_fast(&v, seed);
+    unsigned pi_bad = pi_check(base);
+    timing(base, full ? REPS_FULL : REPS_FAST, med);
+    fmt_t(tb, sizeof(tb), med);
+    bool pass = wrote && v.mm == 0 && v.mm_cached == 0 && dwell == 0 && pi_bad == 0;
+    emit("T64RAS,%s,chip=%u,fields=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32 ",ras=%08" PRIx32 ",rb=%08" PRIx32
+         ",full=%u,mm=%" PRIu32 ",mm_cached=%" PRIu32 ",dwell_mm=%" PRIu32 ",pi_bad=%u,first=%08" PRIx32 ":%08" PRIx32
+         ":%08" PRIx32 ",pass=%u%s\n", tag, chip, f[F_PRE], f[F_SENSE], f[F_IREST], f[F_EREST], ras, rb, full ? 1u : 0u,
+         v.mm, v.mm_cached, dwell, pi_bad, v.first_addr, v.first_exp, v.first_got, pass ? 1u : 0u, tb);
+    return pass;
+}
+
+static void restore_and_check(unsigned chip, uint32_t base, uint32_t seed)
+{
+    bool ok = ras_restore(chip);
+    vres_t v;
+    verify_fast(&v, seed);
+    unsigned pi_bad = pi_check(base);
+    bool pass = ok && v.mm == 0 && v.mm_cached == 0 && pi_bad == 0;
+    emit("T64RAS,RESTORE,chip=%u,ras=%08" PRIx32 ",rb_ok=%u,mm=%" PRIu32 ",mm_cached=%" PRIu32 ",pi_bad=%u,pass=%u\n",
+         chip, g_ras_boot[chip], ok ? 1u : 0u, v.mm, v.mm_cached, pi_bad, pass ? 1u : 0u);
+    if (!pass) fail_and_idle("restore_failed");
+}
+
+static void run_dut(unsigned chip)
+{
+    uint32_t base = (uint32_t)chip * MIB;
+    uint32_t boot[NFIELD], f[NFIELD], last[NFIELD];
+    ras_split(g_ras_boot[chip], boot);
+    set_windows(base);
+
+    /* 1. isolation: a slower value must change only this chip */
+    memcpy(f, boot, sizeof(f));
+    f[F_SENSE] = boot[F_SENSE] + 1u;
+    debugf("T64RAS,TRY,chip=%u,tag=ISO,ras=%08" PRIx32 "\n", chip, ras_make(f));
+    bool wrote = ras_write(chip, ras_make(f));
+    unsigned others_ok = 1;
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned c = k_chips[i];
+        uint32_t rb = rdram_reg_read(c, REG_RAS);
+        if (c != chip && rb != g_ras_boot[c]) others_ok = 0;
+    }
+    vres_t v;
+    verify_fast(&v, 0x150u + chip);
+    bool restored = ras_restore(chip);
+    emit("T64RAS,ISO,chip=%u,wrote=%u,others_unchanged=%u,mm=%" PRIu32 ",restored=%u\n", chip, wrote ? 1u : 0u,
+         others_ok, v.mm + v.mm_cached, restored ? 1u : 0u);
+    if (!wrote || !others_ok || !restored || v.mm || v.mm_cached) {
+        for (unsigned i = 0; i < 4; ++i) (void)ras_restore(k_chips[i]);
+        fail_and_idle("isolation_failed");
+    }
+
+    /* 2. baseline */
+    if (!candidate(chip, base, "BASE", boot, true, 0xB0000u + chip)) fail_and_idle("baseline_failed");
+
+    /* 3. one field at a time, descending from the boot value */
+    memcpy(last, boot, sizeof(last));
+    for (unsigned oi = 0; oi < NFIELD; ++oi) {
+        unsigned fi = k_sweep_order[oi];
+        for (int val = (int)boot[fi] - 1; val >= 0; --val) {
+            memcpy(f, boot, sizeof(f));
+            f[fi] = (uint32_t)val;
+            char tag[32];
+            snprintf(tag, sizeof(tag), "STEP_%s", k_field[fi]);
+            if (!candidate(chip, base, tag, f, false, 0x5000u + (uint32_t)val * 7u + fi)) {
+                restore_and_check(chip, base, 0x6000u + (uint32_t)val);
+                break;
+            }
+            last[fi] = (uint32_t)val;
+        }
+    }
+    ras_restore(chip);
+
+    /* 4. all fields at their last passing value; back off one step on every field until it passes */
+    uint32_t agg[NFIELD];
+    memcpy(agg, last, sizeof(agg));
+    bool agg_ok = false;
+    for (unsigned tr = 0; tr < MAX_COMBO_TRIES; ++tr) {
+        if (!memcmp(agg, boot, sizeof(agg))) break;
+        if (candidate(chip, base, "COMBO_AGG", agg, true, 0xA000u + tr)) { agg_ok = true; break; }
+        restore_and_check(chip, base, 0xA100u + tr);
+        for (unsigned i = 0; i < NFIELD; ++i)
+            if (agg[i] < boot[i]) ++agg[i];
+    }
+    if (agg_ok) {
+        uint32_t mar[NFIELD];
+        for (unsigned i = 0; i < NFIELD; ++i)
+            mar[i] = agg[i] < boot[i] ? agg[i] + 1u : agg[i];
+        if (!candidate(chip, base, "COMBO_MARGIN", mar, true, 0xA200u))
+            restore_and_check(chip, base, 0xA300u);
+    }
+
+    /* 5. back to boot timing; drift check */
+    restore_and_check(chip, base, 0xE000u + chip);
+    candidate(chip, base, "BASE_END", boot, false, 0xE100u + chip);
+    ras_restore(chip);
+    emit("T64RAS,DUT_DONE,chip=%u,agg_found=%u,agg=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32 "\n", chip,
+         agg_ok ? 1u : 0u, agg[F_PRE], agg[F_SENSE], agg[F_IREST], agg[F_EREST]);
+}
+
+int main(void)
+{
+    t64_crash_recovery_install();
+    bool usb = debug_init_usblog();
+    sc64aux_init(NULL);
+    VI_CONTROL_REG = 0; /* blank any scanout left from the menu before timing anything */
+    wait_ms(3000);
+    crc_init();
+
+    uint32_t mem = (uint32_t)get_memory_size();
+    if (!(SP_STATUS_REG & 1u)) SP_STATUS_REG = 2u;
+    PI_STATUS_REG = 2u;
+    g_dom1_boot[0] = PI_LAT_REG & 0xFFu; g_dom1_boot[1] = PI_PWD_REG & 0xFFu;
+    g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
+    debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
+    emit("T64RAS,META,schema=t64_rdram_ras_v1,build_id=%s,count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
+         ",ri_select=%08" PRIx32 ",ri_refresh=%08" PRIx32 ",ri_latency=%08" PRIx32 ",vi_control=%08" PRIx32
+         ",dwell_ms=%u,reps=%u/%u\n", T64_RAS_BUILD_ID, COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
+         (uint32_t)RI_SELECT_REG, (uint32_t)RI_REFRESH_REG, (uint32_t)RI_LATENCY_REG, (uint32_t)VI_CONTROL_REG,
+         DWELL_MS, REPS_FAST, REPS_FULL);
+    if (mem != 8u * MIB) fail_and_idle("expansion_pak_required");
+    if ((MI_VERSION_REG & 0xFFu) == 1u) fail_and_idle("mi_version_1_unsupported");
+
+    uintptr_t heap_end = (uintptr_t)sbrk(0) & 0x1FFFFFFFu;
+    uintptr_t sp_now = (uintptr_t)__builtin_frame_address(0) & 0x1FFFFFFFu;
+    emit("T64RAS,ADDR,heap_end=%08" PRIx32 ",stack=%08" PRIx32 ",ovh_buf=%08" PRIx32 "\n", (uint32_t)heap_end,
+         (uint32_t)sp_now, (uint32_t)((uintptr_t)g_ovh_buf & 0x1FFFFFFFu));
+    if (heap_end >= 0x80000u || sp_now < 0x7E0000u) fail_and_idle("heap_or_stack_outside_chip0_low_or_chip6_top");
+
+    /* boot register inventory; repair a stale RAS left by an earlier warm-reset run */
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned c = k_chips[i];
+        uint32_t ras = rdram_reg_read(c, REG_RAS), manuf = rdram_reg_read(c, REG_MANUF);
+        uint32_t delay = rdram_reg_read(c, REG_DELAY), minr = rdram_reg_read(c, REG_MIN);
+        bool nec = ((manuf >> 16) & 0xFFFFu) == MANUF_NEC || (manuf & 0xFFFFu) == MANUF_NEC;
+        unsigned repaired = 0;
+        if (ras != RAS_EXPECTED && nec) {
+            g_ras_boot[c] = RAS_EXPECTED;
+            g_ras_known = true;
+            repaired = ras_restore(c) ? 1u : 2u;
+        } else {
+            g_ras_boot[c] = ras;
+        }
+        emit("T64RAS,REG,chip=%u,ras=%08" PRIx32 ",manuf=%08" PRIx32 ",delay=%08" PRIx32 ",min=%08" PRIx32
+             ",boot_ras=%08" PRIx32 ",repaired=%u\n", c, ras, manuf, delay, minr, g_ras_boot[c], repaired);
+        if (repaired == 2u) fail_and_idle("stale_ras_repair_failed");
+        if (!g_ras_boot[c]) fail_and_idle("zero_boot_ras");
+    }
+    g_ras_known = true;
+
+    /* PI source + reference CRC at boot timing on both devices under test */
+    if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) fail_and_idle("dfs_init");
+    uint32_t asset = dfs_rom_addr(PI_ASSET);
+    if (!asset) fail_and_idle("pi_asset_missing");
+    g_pi_src = asset + ((0x10000u - (asset & 0xFFFFu)) & 0xFFFFu);
+    uint32_t c2 = 0, c4 = 0;
+    if (!pi_dma_crc(2u * MIB + 0x0E0000u, &c2) || !pi_dma_crc(4u * MIB + 0x0E0000u, &c4) || c2 != c4)
+        fail_and_idle("pi_reference_mismatch");
+    g_pi_ref_crc = c2;
+    {
+        uint32_t t0, ovh;
+        disable_interrupts(); g_sink += k_pair((uintptr_t)g_ovh_buf, (uintptr_t)g_ovh_buf + 2048u, 2048);
+        t0 = C0_COUNT(); g_sink += k_pair((uintptr_t)g_ovh_buf, (uintptr_t)g_ovh_buf + 2048u, 2048);
+        ovh = C0_COUNT() - t0; enable_interrupts();
+        emit("T64RAS,PI,src=%08" PRIx32 ",ref_crc32=%08" PRIx32 ",ovh_pair_ticks=%" PRIu32 "\n", g_pi_src,
+             g_pi_ref_crc, ovh);
+    }
+
+    for (unsigned d = 0; d < 2; ++d)
+        run_dut(k_duts[d]);
+
+    /* final: every chip back at its boot value */
+    unsigned all_ok = 1;
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned c = k_chips[i];
+        uint32_t ras = rdram_reg_read(c, REG_RAS);
+        unsigned ok = ras == g_ras_boot[c];
+        all_ok &= ok;
+        emit("T64RAS,FINAL,chip=%u,ras=%08" PRIx32 ",boot=%08" PRIx32 ",match=%u\n", c, ras, g_ras_boot[c], ok);
+    }
+    uint32_t dom1_after[4] = { PI_LAT_REG & 0xFFu, PI_PWD_REG & 0xFFu, PI_PGS_REG & 0xFu, PI_RLS_REG & 0x3u };
+    bool dom1_ok = !memcmp(dom1_after, g_dom1_boot, sizeof(dom1_after));
+    bool passed = all_ok && dom1_ok && !g_failed;
+    if (!passed) debugf("T64RAS,ERROR,final_check,ras_ok=%u,dom1_ok=%u\n", all_ok, dom1_ok ? 1u : 0u);
+    debugf("T64RAS,DONE,status=%s,lines=%u,crc32=%08" PRIx32 "\n", passed ? "passed" : "failed", g_out_lines, g_out_crc);
+    fflush(stderr);
+    wait_for_host_reboot();
+    return 0;
+}
