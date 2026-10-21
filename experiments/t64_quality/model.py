@@ -51,7 +51,11 @@ def fake_quantize_tile_int4(w: torch.Tensor, tile_rows: int = 8, tile_cols: int 
     """
     rows, cols = w.shape
     assert rows % tile_rows == 0, f"rows {rows} not divisible by tile_rows {tile_rows}"
-    assert cols % tile_cols == 0, f"cols {cols} not divisible by tile_cols {tile_cols}"
+    if cols % tile_cols:
+        # A partial last tile is stored zero-padded to a full tile, so its scale is the max over the real
+        # columns; quantize the padded matrix and crop (e.g. 672-wide MoE/shared FFN down_proj, 10.5 tiles).
+        pad = tile_cols - cols % tile_cols
+        return fake_quantize_tile_int4(F.pad(w, (0, pad)), tile_rows, tile_cols)[:, :cols]
 
     # Reshape into tiles: (num_row_tiles, tile_rows, num_col_tiles, tile_cols)
     num_row_tiles = rows // tile_rows
