@@ -16,7 +16,7 @@ value = rel_speed x 327.9k x 3600 / price_per_h; baseline = Community 4090 at $0
 | RTX 5080 | 16 | 0.39 | LOW | 0.60-0.80 | 0.23 | 84 SM = 0.66 of a 4090; 16 GB fits the L255 arms only; value 0.59x at $0.39 |
 | RTX 3090 | 24 | 0.22 | NONE | 0.40-0.55 | 0.15 | 0.7x value; fits |
 | RTX A5000 | 24 | 0.16 | NONE | 0.50-0.70 | 0.20 | only cheap card that may BEAT the 4090 (1.27x value at mid) |
-| RTX A6000 | 48 | 0.33 | NONE | 0.70-0.95 | 0.27 | 0.82x value; the 48 GB for 817M / big-batch arms |
+| RTX A6000 | 48 | 0.33 | NONE | 0.70-0.95 | 0.27 | 0.82x value; 48 GB for the 817M arm (NOT for batch size: micro-batch 128x4 is only +4.8 % and fails parity, program doc L6) |
 | L40S / 6000 Ada | 48 | 0.79 / 0.74 | NONE | ~1.5 | 0.51 | 0.65-0.69x value |
 | H100 PCIe | 80 | 1.99 | NONE | 1.8-3.0 | 0.82 | 0.41x value; stage 1 says big GPUs saturate early |
 | 4070 Ti, 5070 | 12 | 0.19 / not listed | NONE / - | - | - | 12 GB: fits nothing current |
