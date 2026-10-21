@@ -9,7 +9,7 @@
   "t64-codesign re-ranks whenever it reads a ledger change (at restart and after each of its own commits) and bumps reviewed_at; rows that stop being the best use of a GPU are removed, not left to rot.",
   "Each row is pre-registered here (question, control, metric, verdict rule) before any arm runs; the commit time of this file is the pre-registration time."
  ],
- "reviewed_at": "2026-10-21 10:5x PDT (s1_pick_rule frozen before CDB2/CDB3 verdicts; CDB1_s1997 confirm pre-registered as rank 4; ranking kept: CDB2 running, CDB3 next ready, then CDB1_s1997)",
+ "reviewed_at": "2026-10-21 12:1x PDT (MOE8H_C4 pre-registered as rank 1 per owner 11:4x 'Test now, hold gate'; CDB1_s1996 removed (done, ledger d5a3a33); CDB1_s1997 rank 2; CDB3 running; CDB2 done (247e5ad))",
  "context": "Architecture base proposal = COMBO_C4 (G2W1_COMBO_C4: 3 groups x 2 physical layers x 2 loops, F1344, Engram v2 [2,3] x 4 heads on SD, INT4). Best quality at 650M and 2.8B (ledger 'G2 2.8B WAVE: COMBO_C4 SEED SPREAD') and MEASURED-PHYS ~606 ms/token (1.65 tok/s), i.e. ~60-400 ms of headroom to the 1.0-1.5 tok/s band. These rows spend that headroom on the two axes that fit RDRAM: more streamed groups (PI-bound) and more loops (compute-bound). Width (F1472+, d576+) breaks the RDRAM ring at +10% stretch in SIM; more Engram rows can grow only ~1.19x before the 512 MB SD target (expected < f at 650M).",
  "considered_not_queued": [
   {
@@ -52,8 +52,112 @@
  "rows": [
   {
    "rank": 1,
-   "id": "CDB1_G4_4x2x2_f1344_s1996",
-   "status": "done",
+   "id": "MOE8H_C4_3x2x2_s672r8x672_s1996",
+   "status": "ready",
+   "arch": {
+    "core_resident": false,
+    "d_model": 512,
+    "head_dim": 64,
+    "kv_share_loops": true,
+    "loops": 2,
+    "n_groups": 3,
+    "n_heads": 8,
+    "n_kv_heads": 2,
+    "n_physical_layers": 2,
+    "shared_ffn_hidden": 672,
+    "use_engram": false,
+    "use_moe": true,
+    "engram_after_step": 0,
+    "engram_v2": {
+     "orders": [
+      2,
+      3
+     ],
+     "heads": 4,
+     "d_head": 64,
+     "rows": [
+      1179648,
+      1966080
+     ],
+     "table_bits": 4,
+     "seed": 0
+    },
+    "loops_per_group": [
+     2,
+     2,
+     2
+    ],
+    "num_experts": 8,
+    "expert_ffn_hidden": 672,
+    "top_k": 1,
+    "capacity_factor": 1.5,
+    "route_mode": "per_layer",
+    "moe_route_source": "prev_token_early",
+    "moe_top1_raw_gate": true,
+    "moe_telemetry": true
+   },
+   "params": {
+    "stored_matrix_plus_embed": 63894528,
+    "active_per_token": "same as C4 (attn + shared 672 + one routed 672 = 2,719,744 per layer, + 4,096 router)",
+    "vs_C4": "+43.35M stored (6 layers x 7 extra experts x 1,032,192); active unchanged; Engram tables unchanged 805.3M",
+    "label": "ANALYTIC (counted from T64CSConfig fields; norms excluded)"
+   },
+   "question": "Owner 10-21 11:4x 'Should we be looking at MoE on SDRAM SC64, alongside Engram on SD Card?' -> selector 'Test now, hold gate': does C4 gain if each physical layer FFN slot becomes a shared F672 + one of 8 routed F672 experts (chosen at token start), i.e. 8x the stored FFN params in idle SC64 SDRAM at the SAME PI bytes per token as C4? Design note (t64-codesign 10-21 12:1x): the selector text said 'full shared FFN'; a full F1344 shared FFN plus 8 x F1344 experts needs ~70 MB of SC64 SDRAM (> 64 MiB) and ~+426 ms/token of PI, so this row keeps C4 active bytes by splitting the F1344 slot into shared 672 + routed 672 (DeepSeekMoE-style shared+routed); owner selector sent 12:1x, this row is its default.",
+   "physical": {
+    "ms_per_token_analytic": "~579-605: PI bytes/token identical to C4 (6 layer loads x 93.4 ms MEASURED-PHYS = 560.4) if the routed expert is streamed in the layer FFN slot and reused across both loops (route_mode per_layer); router GEMV 512x8 per layer < 0.1 ms; + real-Engram v2 compute (SOL11 pending, <= 26 ms SIM). Routes must be known before the layer PI load: prev_token_early gives ~1 token of lead.",
+    "label": "ANALYTIC from MEASURED-PHYS C4 constants (x5 v6 d847cc6, C4 hold_steady 579.0 ms); no MoE-streaming console data yet (probe = owner selector 11:4x 'Yes, after SOL11')",
+    "sc64_bytes_with_reserve": 41870000,
+    "sc64_note": "C4 19.57 MB (CDB2 row figure for 3 groups) + 42 extra F672 experts x ~0.53 MB INT4 incl. FP16 tile scales = ~22.3 MB -> ~41.9 MB of 67.1 MB SC64 SDRAM (ANALYTIC)",
+    "sd_bytes": 427819008,
+    "rdram_bytes": "same ring slot as C4 (same layer bytes); + router 8x512 per layer; ~C4 MEASURED-PHYS model-relevant 7,513,568 B + <50 KB (ANALYTIC)"
+   },
+   "stale_if": [
+    "owner selector (12:1x, MoE arm design) picks a design other than shared 672 + routed 8 x 672 before a GPU starts this row (t64-codesign then rewrites this row)",
+    "a ledger verdict changes the base recipe (lr / optimizer / schedule / data views) or the base arch away from COMBO_C4"
+   ],
+   "est_gpu_h": "~1.5 on a 4090 incl. compile (static dispatch + --compile model per L7b ADOPT)",
+   "train": {
+    "steps": 4960,
+    "warmup": 250,
+    "qat_start_frac": 0.85,
+    "ckpt_every": 4960,
+    "val_every": 496,
+    "max_exposure": 4.0,
+    "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+    "extra_corpus_roots": [
+     "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+    ],
+    "family_max_exposure": "simplewiki=6,facts=6.5",
+    "general_root": "F:\\Tensor64\\g2\\out\\g2_root_a",
+    "general_view_train": "F:\\Tensor64\\g2\\out\\g2_view_train\\train_general.view_doc_ordinals.npy",
+    "general_view_val": "F:\\Tensor64\\g2\\out\\g2_view_val\\val_general.view_doc_ordinals.npy",
+    "lr_schedule": "wsd",
+    "wsd_cooldown_frac": 0.1,
+    "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
+    "compile": "model",
+    "vc_env": true,
+    "device_telemetry": true,
+    "seed": 1996,
+    "lr": 0.002,
+    "optimizer": "adamw"
+   },
+   "keep_ckpts": 1,
+   "launch": "direct trainer run like L18d A2: --optimizer adamw --lr 2e-3, --compile model --device-telemetry, --moe-dispatch static (L7b ADOPT, ledger 19:3x 10-20), seed 1996; arch fields as in 'arch' (T64CSConfig). moe_top1_raw_gate=true is the W5 fault fix (top-1 router gets the raw gate prob, test_moe_top1_router_grad_v1.py); prev_token_early is the only look-ahead source that trained near dense in W5D (50M: 4.1522 vs X0 4.1275; prev_token arms 6.3-6.8). Check meta-instantiation + one forward/backward before the full run.",
+   "prereg": {
+    "control": "A2 = L18d AdamW control (COMBO_C4 dense F1344, lr 2e-3, seed 1996, 650.1M tokens, G2 views): fixed-set general NLL 3.1511",
+    "instrument": "val_rescore_g2_v1.py, fixed G2-val seed 1996 n1024, check-train-val first; primary = general NLL; simplewiki/facts secondary",
+    "floor_f": 0.0079,
+    "metric": "Delta = NLL_general(row) - 3.1511 (A2)",
+    "verdict": "MOE ADOPT-SIGNAL iff Delta <= -f (-0.0079) AND zero non-finite loss/grad AND router not collapsed (moe telemetry on the val pass: mean routing entropy >= 0.5 x ln 8 and no expert above 50% of tokens); PROMISING iff -f < Delta <= -0.0044 (seed spread) -> seed-1997 run vs A7 3.1489 and pool; else NO LIFT AT 650M (numbers recorded). INVALID run != NO LIFT.",
+    "s1_pick_link": "Pre-registered 12:1x before any MoE arm runs: on ADOPT-SIGNAL, MOE8H_C4 enters the frozen s1_pick_rule walk as one more shape at ms = 579.0 (ANALYTIC, same PI bytes as C4; the rule adds the same +26 Engram allowance to every shape) with Delta(MOE8H_C4); steps (b)-(f) unchanged (a shape >= 50 ms slower must beat it by f). The long run starts only after this verdict (owner 'Test now, hold gate'). If MOE8H_C4 is the PICK, the MoE-streaming console probe (owner 'Yes, after SOL11') must measure hold_steady within +10% of 579 ms before the long run starts; a combined MoE x CDB1 (4 groups) arm is a follow-on row, not part of this verdict.",
+    "reported_not_verdict": "train tok/s vs A2, peak GB, routing entropy / overflow / per-expert load, consecutive-token expert reuse (cache-hit potential), simplewiki/facts NLL"
+   },
+   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound."
+  },
+  {
+   "rank": 2,
+   "id": "CDB1_G4_4x2x2_f1344_s1997",
+   "status": "ready",
    "arch": {
     "core_resident": false,
     "d_model": 512,
@@ -93,7 +197,7 @@
     "dense_matrix_plus_embed": 25969000,
     "vs_C4": "+26.5% (20.53M -> 25.97M); Engram tables unchanged 805.3M"
    },
-   "question": "Does a 4th streamed group (4 groups x 2 physical layers x 2 loops: +27% unique dense params, 16 vs 12 layer passes) lower general NLL at 650M tokens?",
+   "question": "Seed-1997 confirm of CDB1 (4 groups x 2 physical layers x 2 loops), the S1 leader at freeze: does the 4th streamed group's gain hold on a second seed? Needed in every likely S1 outcome: confirm of the pick if CDB1 wins, and the second seed for a near-threshold CDB1-vs-CDB2 or CDB1-vs-CDB3 decision (s1_pick_rule step d).",
    "physical": {
     "ms_per_token_analytic": "~767-790 (PI-bound: 8 loads x 93.4 = 747 + SD 19.4 + 0-23 real-Engram; compute 664) -> ~1.27-1.30 tok/s",
     "ms_per_token_sim_v23": "890.0 [813,1168] raw; x0.902 anchor ratio -> ~803",
@@ -122,10 +226,10 @@
     }
    },
    "stale_if": [
-    "a ledger verdict changes the base recipe (lr / optimizer / schedule / data views) or the base arch away from COMBO_C4",
-    "a 4-group physical probe measures > 1,100 ms/token (1.0 tok/s + 10% stretch)"
+    "the S1 PICK (s1_pick_rule) lands on a shape other than CDB1 and step (d) does not need CDB1 at seed 1997 (then t64-codesign replaces this row with the PICK's seed-1997 confirm)",
+    "a ledger verdict changes the base recipe (lr / optimizer / schedule / data views) or the base arch away from COMBO_C4"
    ],
-   "est_gpu_h": "~1.1-1.3 on a 4090 incl. compile (C4 A2 ~0.9)",
+   "est_gpu_h": "~1.1-1.3 on a 4090 incl. compile (same as CDB1 s1996)",
    "train": {
     "steps": 4960,
     "warmup": 250,
@@ -147,135 +251,21 @@
     "compile": "model",
     "vc_env": true,
     "device_telemetry": true,
-    "seed": 1996,
+    "seed": 1997,
     "lr": 0.002,
     "optimizer": "adamw"
    },
    "keep_ckpts": 1,
-   "launch": "direct trainer run like L18d A2 (the queue hard-codes --lr 1e-3): --optimizer adamw --lr 2e-3, --compile model --device-telemetry, seed 1996; arch fields as in 'arch' (T64CSConfig; meta-instantiation checked on the Mac 2026-10-21)",
+   "launch": "direct trainer run like L18d A2 (the queue hard-codes --lr 1e-3): --optimizer adamw --lr 2e-3, --compile model --device-telemetry, seed 1997; arch fields as in 'arch' (T64CSConfig; meta-instantiation checked on the Mac 2026-10-21)",
    "prereg": {
-    "control": "A2 = L18d AdamW control (COMBO_C4, lr 2e-3, seed 1996, 4,960 x 131,072 = 650.1M tokens, G2 views): fixed-set general NLL 3.1511; A7 (seed 1997) 3.1489 (ledger 'PRE-REGISTRATION, L24 ...' 13b1e2b and L18d verdict rows)",
+    "control": "A7 = L18d AdamW control at seed 1997 (COMBO_C4, lr 2e-3, 650.1M tokens, G2 views): fixed-set general NLL 3.1489; seed-1996 pair: CDB1 3.1254 vs A2 3.1511 (Delta -0.0257, d5a3a33)",
     "instrument": "val_rescore_g2_v1.py, fixed G2-val seed 1996 n1024, check-train-val first; primary = general NLL; simplewiki/facts secondary",
     "floor_f": 0.0079,
-    "metric": "Delta = NLL_general(row) - 3.1511 (A2)",
-    "verdict": "SCALE-UP iff Delta <= -2f (-0.0158) AND zero non-finite loss/grad; PROMISING iff -2f < Delta <= -f -> run the same arch at seed 1997 vs A7 (3.1489) and pool; else NO GAIN AT 650M (numbers recorded). A 2.8B-token or long-run claim needs its own arm.",
-    "reported_not_verdict": "train tok/s vs A2, peak GB, in-run val curve vs A2, simplewiki/facts NLL; for CDB2 also Delta(CDB2) - Delta(CDB1) (loops vs unique layers at ~equal N64 ms)"
+    "metric": "Delta_1997 = NLL_general(row) - 3.1489 (A7); 2-seed mean = (Delta_1997 + (-0.0257)) / 2",
+    "verdict": "CONFIRMED iff Delta_1997 <= -f (-0.0079) AND 2-seed mean <= -2f (-0.0158) AND zero non-finite loss/grad; else NOT CONFIRMED (numbers recorded; t64-codesign re-applies s1_pick_rule). INVALID run != NOT CONFIRMED.",
+    "reported_not_verdict": "seed spread |Delta_1997 - Delta_1996|, train tok/s vs A7, peak GB, simplewiki/facts NLL"
    },
-   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "started": "2026-10-21 09:4x PDT GPU 1 (t64-lead), run dir T:\\z-scratch\\t64q1\\runs\\t64lead_cdb1_G4, marker T:\\z-scratch\\t64q1\\cdb1_DONE.txt",
-   "result": "Delta -0.0257 vs A2 3.1511 (general 3.1254): SCALE-UP; ledger 'CDB1 VERDICT' 10:3x PDT"
-  },
-  {
-   "rank": 2,
-   "id": "CDB2_G3L3_3x2x3_f1344_s1996",
-   "status": "done",
-   "arch": {
-    "core_resident": false,
-    "d_model": 512,
-    "head_dim": 64,
-    "kv_share_loops": true,
-    "loops": 3,
-    "n_groups": 3,
-    "n_heads": 8,
-    "n_kv_heads": 2,
-    "n_physical_layers": 2,
-    "shared_ffn_hidden": 1344,
-    "use_engram": false,
-    "use_moe": false,
-    "engram_after_step": 0,
-    "engram_v2": {
-     "orders": [
-      2,
-      3
-     ],
-     "heads": 4,
-     "d_head": 64,
-     "rows": [
-      1179648,
-      1966080
-     ],
-     "table_bits": 4,
-     "seed": 0
-    },
-    "loops_per_group": [
-     3,
-     3,
-     3
-    ]
-   },
-   "params": {
-    "dense_matrix_plus_embed": 20529000,
-    "vs_C4": "same unique params; 18 vs 12 layer passes (+50% depth by looping)"
-   },
-   "question": "At about the same N64 cost as CDB1 (~780 ms), does extra loop depth (no new params, compute-bound) beat C4, and how does it compare with CDB1's extra unique layers (PI-bound)?",
-   "physical": {
-    "ms_per_token_analytic": "~770-790 (compute-bound: 18 x 39.1 + 38.5 head = 742 + SD job 6.8-19.4 + 0-23 real-Engram; PI 560 idle slack) -> ~1.27-1.30 tok/s",
-    "ms_per_token_sim_v23": "801.5 [743,1028] raw; x0.902 -> ~723",
-    "label": "ANALYTIC from MEASURED-PHYS constants + SIM v2.3 (extrapolated in loops; the SIM assumes more loop/PI overlap than the analytic bound)",
-    "rdram_bytes": "SIM delta +816 vs C4 -> ~7,514,384 B model-relevant. Anchor: C4 F1344 MEASURED-PHYS x5 v5 steady 7,759,328 B incl. 147,456 B trace + 98,304 B steady logits -> model-relevant 7,513,568 B (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md:118); limit 7,597,480, stretch 8,357,228. Corrected 10-21 09:5x (first version anchored on the F1024 value 7,010,288 by mistake).",
-    "sc64_bytes_with_reserve": 19572160,
-    "sd_bytes": 427819008,
-    "ms_per_token_measured_phys": {
-     "hold_steady_wall_ms": 777.9,
-     "p5_steady_wall_ms": 768.5,
-     "tok_s_hold_steady": 1.285,
-     "sessions": 3,
-     "spread_ms": 0.35,
-     "note": "x5 v6 ROM g3l3 (F1344, Engram stand-in; real Engram v2 compute not included: hand +2-4 ms, SIM up to +26)",
-     "label": "MEASURED-PHYS",
-     "source": "docs/research_notes/2026-10-21_x5v6_physical_results_v1.md"
-    },
-    "rdram_bytes_measured_phys": {
-     "high_water_hold_steady": 7777800,
-     "model_relevant": 7532040,
-     "vs_strict": -65440,
-     "vs_stretch": -825188,
-     "rule": "high-water minus 147,456 trace + 98,304 steady logits (v5 convention)",
-     "label": "MEASURED-PHYS",
-     "source": "docs/research_notes/2026-10-21_x5v6_physical_results_v1.md"
-    }
-   },
-   "stale_if": [
-    "same base-recipe / base-arch condition as CDB1"
-   ],
-   "est_gpu_h": "~1.2-1.4 on a 4090 incl. compile",
-   "train": {
-    "steps": 4960,
-    "warmup": 250,
-    "qat_start_frac": 0.85,
-    "ckpt_every": 4960,
-    "val_every": 496,
-    "max_exposure": 4.0,
-    "mix": "general=0.78,simplewiki=0.06,facts=0.16",
-    "extra_corpus_roots": [
-     "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
-    ],
-    "family_max_exposure": "simplewiki=6,facts=6.5",
-    "general_root": "F:\\Tensor64\\g2\\out\\g2_root_a",
-    "general_view_train": "F:\\Tensor64\\g2\\out\\g2_view_train\\train_general.view_doc_ordinals.npy",
-    "general_view_val": "F:\\Tensor64\\g2\\out\\g2_view_val\\val_general.view_doc_ordinals.npy",
-    "lr_schedule": "wsd",
-    "wsd_cooldown_frac": 0.1,
-    "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
-    "compile": "model",
-    "vc_env": true,
-    "device_telemetry": true,
-    "seed": 1996,
-    "lr": 0.002,
-    "optimizer": "adamw"
-   },
-   "keep_ckpts": 1,
-   "launch": "direct trainer run like L18d A2 (the queue hard-codes --lr 1e-3): --optimizer adamw --lr 2e-3, --compile model --device-telemetry, seed 1996; arch fields as in 'arch' (T64CSConfig; meta-instantiation checked on the Mac 2026-10-21)",
-   "prereg": {
-    "control": "A2 = L18d AdamW control (COMBO_C4, lr 2e-3, seed 1996, 4,960 x 131,072 = 650.1M tokens, G2 views): fixed-set general NLL 3.1511; A7 (seed 1997) 3.1489 (ledger 'PRE-REGISTRATION, L24 ...' 13b1e2b and L18d verdict rows)",
-    "instrument": "val_rescore_g2_v1.py, fixed G2-val seed 1996 n1024, check-train-val first; primary = general NLL; simplewiki/facts secondary",
-    "floor_f": 0.0079,
-    "metric": "Delta = NLL_general(row) - 3.1511 (A2)",
-    "verdict": "SCALE-UP iff Delta <= -2f (-0.0158) AND zero non-finite loss/grad; PROMISING iff -2f < Delta <= -f -> run the same arch at seed 1997 vs A7 (3.1489) and pool; else NO GAIN AT 650M (numbers recorded). A 2.8B-token or long-run claim needs its own arm.",
-    "reported_not_verdict": "train tok/s vs A2, peak GB, in-run val curve vs A2, simplewiki/facts NLL; for CDB2 also Delta(CDB2) - Delta(CDB1) (loops vs unique layers at ~equal N64 ms)"
-   },
-   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "started": "2026-10-21 10:34 PDT GPU 1 (t64-lead), run dir T:\\z-scratch\\t64q1\\runs\\t64lead_cdb2_G3L3, marker T:\\z-scratch\\t64q1\\cdb2_DONE.txt"
+   "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound."
   },
   {
    "rank": 3,
@@ -395,15 +385,15 @@
   },
   {
    "rank": 4,
-   "id": "CDB1_G4_4x2x2_f1344_s1997",
-   "status": "ready",
+   "id": "CDB2_G3L3_3x2x3_f1344_s1996",
+   "status": "done",
    "arch": {
     "core_resident": false,
     "d_model": 512,
     "head_dim": 64,
     "kv_share_loops": true,
-    "loops": 2,
-    "n_groups": 4,
+    "loops": 3,
+    "n_groups": 3,
     "n_heads": 8,
     "n_kv_heads": 2,
     "n_physical_layers": 2,
@@ -426,49 +416,47 @@
      "seed": 0
     },
     "loops_per_group": [
-     2,
-     2,
-     2,
-     2
+     3,
+     3,
+     3
     ]
    },
    "params": {
-    "dense_matrix_plus_embed": 25969000,
-    "vs_C4": "+26.5% (20.53M -> 25.97M); Engram tables unchanged 805.3M"
+    "dense_matrix_plus_embed": 20529000,
+    "vs_C4": "same unique params; 18 vs 12 layer passes (+50% depth by looping)"
    },
-   "question": "Seed-1997 confirm of CDB1 (4 groups x 2 physical layers x 2 loops), the S1 leader at freeze: does the 4th streamed group's gain hold on a second seed? Needed in every likely S1 outcome: confirm of the pick if CDB1 wins, and the second seed for a near-threshold CDB1-vs-CDB2 or CDB1-vs-CDB3 decision (s1_pick_rule step d).",
+   "question": "At about the same N64 cost as CDB1 (~780 ms), does extra loop depth (no new params, compute-bound) beat C4, and how does it compare with CDB1's extra unique layers (PI-bound)?",
    "physical": {
-    "ms_per_token_analytic": "~767-790 (PI-bound: 8 loads x 93.4 = 747 + SD 19.4 + 0-23 real-Engram; compute 664) -> ~1.27-1.30 tok/s",
-    "ms_per_token_sim_v23": "890.0 [813,1168] raw; x0.902 anchor ratio -> ~803",
-    "label": "ANALYTIC from MEASURED-PHYS constants + SIM v2.3 (extrapolated in n_groups; no held-out for 4 groups yet)",
-    "rdram_bytes": "SIM delta +65,536 vs C4 -> ~7,579,104 B model-relevant (under the strict limit by ~18 KB). Anchor: C4 F1344 MEASURED-PHYS x5 v5 steady 7,759,328 B incl. 147,456 B trace + 98,304 B steady logits -> model-relevant 7,513,568 B (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md:118); limit 7,597,480, stretch 8,357,228. Corrected 10-21 09:5x (first version anchored on the F1024 value 7,010,288 by mistake).",
-    "sc64_bytes_with_reserve": 22462976,
+    "ms_per_token_analytic": "~770-790 (compute-bound: 18 x 39.1 + 38.5 head = 742 + SD job 6.8-19.4 + 0-23 real-Engram; PI 560 idle slack) -> ~1.27-1.30 tok/s",
+    "ms_per_token_sim_v23": "801.5 [743,1028] raw; x0.902 -> ~723",
+    "label": "ANALYTIC from MEASURED-PHYS constants + SIM v2.3 (extrapolated in loops; the SIM assumes more loop/PI overlap than the analytic bound)",
+    "rdram_bytes": "SIM delta +816 vs C4 -> ~7,514,384 B model-relevant. Anchor: C4 F1344 MEASURED-PHYS x5 v5 steady 7,759,328 B incl. 147,456 B trace + 98,304 B steady logits -> model-relevant 7,513,568 B (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md:118); limit 7,597,480, stretch 8,357,228. Corrected 10-21 09:5x (first version anchored on the F1024 value 7,010,288 by mistake).",
+    "sc64_bytes_with_reserve": 19572160,
     "sd_bytes": 427819008,
     "ms_per_token_measured_phys": {
-     "hold_steady_wall_ms": 765.2,
-     "p5_steady_wall_ms": 746.9,
-     "tok_s_hold_steady": 1.307,
+     "hold_steady_wall_ms": 777.9,
+     "p5_steady_wall_ms": 768.5,
+     "tok_s_hold_steady": 1.285,
      "sessions": 3,
-     "spread_ms": 0.05,
-     "note": "x5 v6 ROM g4l2 (F1344, Engram stand-in; real Engram v2 compute not included: hand +2-4 ms, SIM up to +26)",
+     "spread_ms": 0.35,
+     "note": "x5 v6 ROM g3l3 (F1344, Engram stand-in; real Engram v2 compute not included: hand +2-4 ms, SIM up to +26)",
      "label": "MEASURED-PHYS",
      "source": "docs/research_notes/2026-10-21_x5v6_physical_results_v1.md"
     },
     "rdram_bytes_measured_phys": {
-     "high_water_hold_steady": 7845584,
-     "model_relevant": 7599824,
-     "vs_strict": 2344,
-     "vs_stretch": -757404,
+     "high_water_hold_steady": 7777800,
+     "model_relevant": 7532040,
+     "vs_strict": -65440,
+     "vs_stretch": -825188,
      "rule": "high-water minus 147,456 trace + 98,304 steady logits (v5 convention)",
      "label": "MEASURED-PHYS",
      "source": "docs/research_notes/2026-10-21_x5v6_physical_results_v1.md"
     }
    },
    "stale_if": [
-    "the S1 PICK (s1_pick_rule) lands on a shape other than CDB1 and step (d) does not need CDB1 at seed 1997 (then t64-codesign replaces this row with the PICK's seed-1997 confirm)",
-    "a ledger verdict changes the base recipe (lr / optimizer / schedule / data views) or the base arch away from COMBO_C4"
+    "same base-recipe / base-arch condition as CDB1"
    ],
-   "est_gpu_h": "~1.1-1.3 on a 4090 incl. compile (same as CDB1 s1996)",
+   "est_gpu_h": "~1.2-1.4 on a 4090 incl. compile",
    "train": {
     "steps": 4960,
     "warmup": 250,
@@ -490,23 +478,22 @@
     "compile": "model",
     "vc_env": true,
     "device_telemetry": true,
-    "seed": 1997,
+    "seed": 1996,
     "lr": 0.002,
     "optimizer": "adamw"
    },
    "keep_ckpts": 1,
-   "launch": "direct trainer run like L18d A2 (the queue hard-codes --lr 1e-3): --optimizer adamw --lr 2e-3, --compile model --device-telemetry, seed 1997; arch fields as in 'arch' (T64CSConfig; meta-instantiation checked on the Mac 2026-10-21)",
+   "launch": "direct trainer run like L18d A2 (the queue hard-codes --lr 1e-3): --optimizer adamw --lr 2e-3, --compile model --device-telemetry, seed 1996; arch fields as in 'arch' (T64CSConfig; meta-instantiation checked on the Mac 2026-10-21)",
    "prereg": {
-    "control": "A7 = L18d AdamW control at seed 1997 (COMBO_C4, lr 2e-3, 650.1M tokens, G2 views): fixed-set general NLL 3.1489; seed-1996 pair: CDB1 3.1254 vs A2 3.1511 (Delta -0.0257, d5a3a33)",
+    "control": "A2 = L18d AdamW control (COMBO_C4, lr 2e-3, seed 1996, 4,960 x 131,072 = 650.1M tokens, G2 views): fixed-set general NLL 3.1511; A7 (seed 1997) 3.1489 (ledger 'PRE-REGISTRATION, L24 ...' 13b1e2b and L18d verdict rows)",
     "instrument": "val_rescore_g2_v1.py, fixed G2-val seed 1996 n1024, check-train-val first; primary = general NLL; simplewiki/facts secondary",
     "floor_f": 0.0079,
-    "metric": "Delta_1997 = NLL_general(row) - 3.1489 (A7); 2-seed mean = (Delta_1997 + (-0.0257)) / 2",
-    "verdict": "CONFIRMED iff Delta_1997 <= -f (-0.0079) AND 2-seed mean <= -2f (-0.0158) AND zero non-finite loss/grad; else NOT CONFIRMED (numbers recorded; t64-codesign re-applies s1_pick_rule). INVALID run != NOT CONFIRMED.",
-    "reported_not_verdict": "seed spread |Delta_1997 - Delta_1996|, train tok/s vs A7, peak GB, simplewiki/facts NLL"
+    "metric": "Delta = NLL_general(row) - 3.1511 (A2)",
+    "verdict": "SCALE-UP iff Delta <= -2f (-0.0158) AND zero non-finite loss/grad; PROMISING iff -2f < Delta <= -f -> run the same arch at seed 1997 vs A7 (3.1489) and pool; else NO GAIN AT 650M (numbers recorded). A 2.8B-token or long-run claim needs its own arm.",
+    "reported_not_verdict": "train tok/s vs A2, peak GB, in-run val curve vs A2, simplewiki/facts NLL; for CDB2 also Delta(CDB2) - Delta(CDB1) (loops vs unique layers at ~equal N64 ms)"
    },
    "anchor": "Physical anchor: COMBO_C4 x5 v5 MEASURED-PHYS hold_steady wall 580.3 ms (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md, 31a52bd; held-out residual <= 0.4%) + ~23 ms SIM real-Engram delta over the 2.9 ms stand-in = ~606 ms (1.65 tok/s). Per-pass constants MEASURED-PHYS (x5 v4 traces, CALIB in codesign/tools/x5v5_phase_model_v2.py): F1344 layer pass 39.10 ms CPU+RSP, head 38.5 ms, one layer load over PI 93.40 ms, steady SD+Engram-on-SD +19.4 ms. C4 = max(PI 6x93.4=560.4, compute 507.8) -> PI-bound.",
-   "started": "2026-10-21 09:4x PDT GPU 1 (t64-lead), run dir T:\\z-scratch\\t64q1\\runs\\t64lead_cdb1_G4, marker T:\\z-scratch\\t64q1\\cdb1_DONE.txt",
-   "result": "Delta -0.0257 vs A2 3.1511 (general 3.1254): SCALE-UP; ledger 'CDB1 VERDICT' 10:3x PDT"
+   "started": "2026-10-21 10:34 PDT GPU 1 (t64-lead), run dir T:\\z-scratch\\t64q1\\runs\\t64lead_cdb2_G3L3, marker T:\\z-scratch\\t64q1\\cdb2_DONE.txt"
   }
  ]
 }
