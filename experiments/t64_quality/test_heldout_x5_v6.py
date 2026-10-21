@@ -442,3 +442,10 @@ def test_moe_compact_672_gemv_matches_zero_padded_704(tmp_path: Path) -> None:
               ROOT / "benchmarks/n64/kernels/norm_quant.c"])
     out = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
     assert "x5v6 compact 672-column INT4 tail: PASS" in out.stdout
+
+
+def test_bram_schedule_cdb3_and_reject_too_few_gaps(tmp_path: Path) -> None:
+    exe = cc(tmp_path, "bram_schedule", [OWN / "test_x5v6_sd_bram_sched.c"])
+    out = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
+    assert "PASS (8/8 sectors, one PI DMA" in out.stdout
+
