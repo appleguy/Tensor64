@@ -35,7 +35,7 @@ class Rom:
         t_miss = 700000 - 3000 * sum(b - x for b, x in zip(v.ras_split(BOOT), f))
         self.emit(f"T64RAS,{tag},chip={chip},fields={'/'.join(map(str, f))},ras={ras:08x},rb={ras:08x},"
                   f"full={int(full)},mm={mm},mm_cached=0,dwell_mm=0,pi_bad=0,first=00000000:00000000:00000000,"
-                  f"pass={int(ok)},t_hit=200000,t_miss={t_miss},t_fill_miss=9000,t_fill_seq=60000,t_sp64k=40000")
+                  f"ri_err=0:{0 if ok else 2},pass={int(ok)},t_hit=200000,t_miss={t_miss},t_fill_miss=9000,t_fill_seq=60000,t_sp64k=40000")
         return ok
 
     def restore(self, chip):
@@ -43,8 +43,14 @@ class Rom:
 
     def dut(self, chip):
         boot = v.ras_split(BOOT)
-        self.emit(f"T64RAS,ISO,chip={chip},wrote=1,others_unchanged=1,mm=0,restored=1")
+        self.emit(f"T64RAS,ISO,chip={chip},wrote=1,others_unchanged=1,mm=131068,ri_err=0:2,restored=1")
+        self.restore(chip)
         self.cand(chip, "BASE", boot, True)
+        for name in v.SWEEP:
+            f = list(boot)
+            f[v.FIELDS.index(name)] += 1
+            self.cand(chip, f"SLOW_{name}", f, False, extra_ok=name == "imp_restore")
+            self.restore(chip)
         last = list(boot)
         for name in v.SWEEP:
             fi = v.FIELDS.index(name)
@@ -74,7 +80,7 @@ class Rom:
 
     def run(self, build_id=BUILD_ID, ref=REF):
         self.lines.append("T64RAS,START,rom=t64_rdram_ras_probe_v1,usb_log=1")
-        self.emit(f"T64RAS,META,schema=t64_rdram_ras_v1,build_id={build_id},count_hz=46875000,memory_size=8388608,"
+        self.emit(f"T64RAS,META,schema=t64_rdram_ras_v2,build_id={build_id},count_hz=46875000,memory_size=8388608,"
                   "mi_version=02020102,ri_select=00000014,ri_refresh=00063634,ri_latency=0000000f,vi_control=00000000,"
                   "dwell_ms=3000,reps=3/7")
         self.emit("T64RAS,ADDR,heap_end=0003c000,stack=007ffe00,ovh_buf=00021000")
@@ -113,6 +119,9 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual(c2["timing"]["passing"][-1]["tag"], "BASE_END")
         agg = next(r for r in c2["timing"]["passing"] if r["tag"] == "COMBO_AGG")
         self.assertLess(agg["delta_vs_base"]["miss_ns_per_load"], 0)
+        self.assertEqual(c2["iso"]["mm"], 131068)
+        self.assertEqual({k: e["pass"] for k, e in c2["slow"].items()},
+                         {"sense": False, "imp_restore": True, "exp_restore": False, "precharge": False})
 
     def test_combo_backoff(self):
         out = v.verify(Rom(TH, combo_extra={2: 1, 4: 1}).run(), BUILD_ID)

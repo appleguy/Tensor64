@@ -4,7 +4,8 @@
 Fails unless: START first; one META (schema, build id, count_hz, 8 MiB); ADDR keeps code/heap below 512 KiB of
 chip 0 and the stack at the top of chip 6; REG for chips 0/2/4/6 (a stale RAS may be repaired, never left);
 the PI reference CRC equals the host CRC of the embedded payload window; each device under test (chip 2, then
-chip 4) replays exactly the ROM's run_dut control flow (ISO isolation proven, BASE passes, one-field descending
+chip 4) replays exactly the ROM's run_dut control flow (ISO register isolation proven, a passing RESTORE after it,
+BASE passes, SLOW boot+1 probes each followed by a passing RESTORE, one-field descending
 steps that stop at the first failure, a passing RESTORE after every failure, COMBO back-off, BASE_END passes,
 DUT_DONE consistent); FINAL shows all four chips back at boot RAS; DONE status=passed with lines and crc32
 equal to the count and CRC-32 of every emitted line (text incl. newline, log order); no ERROR; nothing but
@@ -22,7 +23,7 @@ import zlib
 from pathlib import Path
 
 TOKEN = "T64RAS,"
-SCHEMA = "t64_rdram_ras_v1"
+SCHEMA = "t64_rdram_ras_v2"
 COUNT_HZ = 46_875_000
 NS_PER_TICK = 1e9 / COUNT_HZ
 MIB = 1024 * 1024
@@ -115,7 +116,7 @@ def candidate(rs: Records, chip: int, tag: str, f: list[int], full: bool, out: l
         need(rb_ok and not any(errs.values()), f"chip {chip} {tag}: pass=1 with errors or readback mismatch")
     t = {k: int(r[k]) for k in TIMES}
     out.append({"tag": tag, "fields": f, "ras": r["ras"], "rb": r["rb"], "full": full, "pass": passed,
-                "errors": errs, "readback_ok": rb_ok, "first": r["first"], **t})
+                "errors": errs, "readback_ok": rb_ok, "first": r["first"], "ri_err": r["ri_err"], **t})
     return passed
 
 
@@ -133,9 +134,19 @@ def walk_dut(rs: Records, chip: int, boot_ras: int) -> dict:
     seq: list = []
     kind, r = rs.next(f"ISO chip {chip}")
     need(kind == "ISO" and int(r["chip"]) == chip, f"chip {chip}: expected ISO, got {kind}")
-    need(r["wrote"] == "1" and r["others_unchanged"] == "1" and r["mm"] == "0" and r["restored"] == "1",
+    need(r["wrote"] == "1" and r["others_unchanged"] == "1" and r["restored"] == "1",
          f"chip {chip}: isolation not proven ({r})")
+    iso = {"mm": int(r["mm"]), "ri_err": r["ri_err"]}
+    restore(rs, chip, boot_ras, seq)
     need(candidate(rs, chip, "BASE", boot, True, seq), f"chip {chip}: BASE failed")
+    slow: dict[str, dict] = {}
+    for name in SWEEP:
+        fi = FIELDS.index(name)
+        f = list(boot)
+        f[fi] = boot[fi] + 1
+        ok = candidate(rs, chip, f"SLOW_{name}", f, False, seq)
+        slow[name] = {"value": f[fi], "pass": ok, "errors": seq[-1]["errors"], "ri_err": seq[-1]["ri_err"]}
+        restore(rs, chip, boot_ras, seq)
 
     last = list(boot)
     per_field: dict[str, dict] = {}
@@ -181,7 +192,8 @@ def walk_dut(rs: Records, chip: int, boot_ras: int) -> dict:
     need(kind == "DUT_DONE" and int(r["chip"]) == chip, f"chip {chip}: expected DUT_DONE, got {kind}")
     need(r["agg_found"] == ("1" if agg_ok else "0"), f"chip {chip}: DUT_DONE agg_found mismatch")
     need([int(x) for x in r["agg"].split("/")] == agg, f"chip {chip}: DUT_DONE agg mismatch")
-    return {"boot_ras": f"{boot_ras:08x}", "boot_fields": dict(zip(FIELDS, boot)), "per_field": per_field,
+    return {"boot_ras": f"{boot_ras:08x}", "boot_fields": dict(zip(FIELDS, boot)), "iso": iso, "slow": slow,
+            "per_field": per_field,
             "combo_tries": combo_tries, "agg_found": agg_ok, "agg_fields": dict(zip(FIELDS, agg)) if agg_ok else None,
             "agg_ras": f"{ras_make(agg):08x}" if agg_ok else None, "margin": margin, "sequence": seq}
 

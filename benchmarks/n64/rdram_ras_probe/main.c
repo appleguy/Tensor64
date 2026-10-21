@@ -16,6 +16,12 @@
  *
  * Timing: CP0 Count (46.875 MHz), interrupts disabled around timed regions, VI blanked first. Lines are printed
  * as the run goes (a TRY line precedes every register write) so a hang shows the last candidate.
+ *
+ * v2 (after v1 capture 20261021-135714): v1 gated ISO on clean data, but sense 7->8 on chip 2 corrupted 131068 of
+ * 131072 words. n64brew (RDRAM_Interface, Bank Status Tracking): the RI has no retry logic and resends a missed
+ * request after a hardwired wait, so a slower device timing is NACKed and reads garbage. v2 gates ISO on register
+ * isolation only, records the data result and RI_ERROR, proves recovery at boot timing, and probes boot+1 on every
+ * field (SLOW_*) on both chips before the descent.
  */
 #include <libdragon.h>
 
@@ -33,7 +39,7 @@
 #ifndef T64_RAS_BUILD_ID
 #define T64_RAS_BUILD_ID "unbuilt"
 #endif
-#define ROM_ID "t64_rdram_ras_probe_v1"
+#define ROM_ID "t64_rdram_ras_probe_v2"
 #define AUX_REBOOT_ALT UINT32_C(0x54365242)
 #define COUNT_HZ 46875000u
 
@@ -59,6 +65,7 @@
 #define RI_SELECT_REG V32(0xA470000Cu)
 #define RI_REFRESH_REG V32(0xA4700010u)
 #define RI_LATENCY_REG V32(0xA4700014u)
+#define RI_ERROR_REG V32(0xA4700018u)
 #define SP_BUSY_MASK 0xCu
 #define PI_BUSY_MASK 3u
 
@@ -430,19 +437,22 @@ static bool candidate(unsigned chip, uint32_t base, const char *tag, const uint3
     char tb[160];
     debugf("T64RAS,TRY,chip=%u,tag=%s,ras=%08" PRIx32 "\n", chip, tag, ras);
     fflush(stderr);
+    uint32_t e0 = RI_ERROR_REG;
     bool wrote = ras_write(chip, ras);
     uint32_t rb = rdram_reg_read(chip, REG_RAS);
     vres_t v;
     uint32_t dwell = 0;
     if (full) verify_full(base, &v, &dwell, seed); else verify_fast(&v, seed);
     unsigned pi_bad = pi_check(base);
+    uint32_t e1 = RI_ERROR_REG;
     timing(base, full ? REPS_FULL : REPS_FAST, med);
     fmt_t(tb, sizeof(tb), med);
     bool pass = wrote && v.mm == 0 && v.mm_cached == 0 && dwell == 0 && pi_bad == 0;
     emit("T64RAS,%s,chip=%u,fields=%" PRIu32 "/%" PRIu32 "/%" PRIu32 "/%" PRIu32 ",ras=%08" PRIx32 ",rb=%08" PRIx32
          ",full=%u,mm=%" PRIu32 ",mm_cached=%" PRIu32 ",dwell_mm=%" PRIu32 ",pi_bad=%u,first=%08" PRIx32 ":%08" PRIx32
-         ":%08" PRIx32 ",pass=%u%s\n", tag, chip, f[F_PRE], f[F_SENSE], f[F_IREST], f[F_EREST], ras, rb, full ? 1u : 0u,
-         v.mm, v.mm_cached, dwell, pi_bad, v.first_addr, v.first_exp, v.first_got, pass ? 1u : 0u, tb);
+         ":%08" PRIx32 ",ri_err=%" PRIx32 ":%" PRIx32 ",pass=%u%s\n", tag, chip, f[F_PRE], f[F_SENSE], f[F_IREST],
+         f[F_EREST], ras, rb, full ? 1u : 0u, v.mm, v.mm_cached, dwell, pi_bad, v.first_addr, v.first_exp, v.first_got,
+         e0 & 0xFu, e1 & 0xFu, pass ? 1u : 0u, tb);
     return pass;
 }
 
@@ -469,6 +479,7 @@ static void run_dut(unsigned chip)
     memcpy(f, boot, sizeof(f));
     f[F_SENSE] = boot[F_SENSE] + 1u;
     debugf("T64RAS,TRY,chip=%u,tag=ISO,ras=%08" PRIx32 "\n", chip, ras_make(f));
+    uint32_t e0 = RI_ERROR_REG;
     bool wrote = ras_write(chip, ras_make(f));
     unsigned others_ok = 1;
     for (unsigned i = 0; i < 4; ++i) {
@@ -478,16 +489,29 @@ static void run_dut(unsigned chip)
     }
     vres_t v;
     verify_fast(&v, 0x150u + chip);
+    uint32_t e1 = RI_ERROR_REG;
     bool restored = ras_restore(chip);
-    emit("T64RAS,ISO,chip=%u,wrote=%u,others_unchanged=%u,mm=%" PRIu32 ",restored=%u\n", chip, wrote ? 1u : 0u,
-         others_ok, v.mm + v.mm_cached, restored ? 1u : 0u);
-    if (!wrote || !others_ok || !restored || v.mm || v.mm_cached) {
+    emit("T64RAS,ISO,chip=%u,wrote=%u,others_unchanged=%u,mm=%" PRIu32 ",ri_err=%" PRIx32 ":%" PRIx32 ",restored=%u\n",
+         chip, wrote ? 1u : 0u, others_ok, v.mm + v.mm_cached, e0 & 0xFu, e1 & 0xFu, restored ? 1u : 0u);
+    if (!wrote || !others_ok || !restored) {
         for (unsigned i = 0; i < 4; ++i) (void)ras_restore(k_chips[i]);
         fail_and_idle("isolation_failed");
     }
+    restore_and_check(chip, base, 0x160u + chip); /* the device must recover at boot timing */
 
     /* 2. baseline */
     if (!candidate(chip, base, "BASE", boot, true, 0xB0000u + chip)) fail_and_idle("baseline_failed");
+
+    /* 2b. one step SLOWER on each field (data, not a gate): which fields does the RI's fixed wait depend on? */
+    for (unsigned oi = 0; oi < NFIELD; ++oi) {
+        unsigned fi = k_sweep_order[oi];
+        memcpy(f, boot, sizeof(f));
+        f[fi] = boot[fi] + 1u;
+        char tag[32];
+        snprintf(tag, sizeof(tag), "SLOW_%s", k_field[fi]);
+        (void)candidate(chip, base, tag, f, false, 0x7000u + fi);
+        restore_and_check(chip, base, 0x7100u + fi);
+    }
 
     /* 3. one field at a time, descending from the boot value */
     memcpy(last, boot, sizeof(last));
@@ -549,7 +573,7 @@ int main(void)
     g_dom1_boot[0] = PI_LAT_REG & 0xFFu; g_dom1_boot[1] = PI_PWD_REG & 0xFFu;
     g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
     debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
-    emit("T64RAS,META,schema=t64_rdram_ras_v1,build_id=%s,count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
+    emit("T64RAS,META,schema=t64_rdram_ras_v2,build_id=%s,count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
          ",ri_select=%08" PRIx32 ",ri_refresh=%08" PRIx32 ",ri_latency=%08" PRIx32 ",vi_control=%08" PRIx32
          ",dwell_ms=%u,reps=%u/%u\n", T64_RAS_BUILD_ID, COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
          (uint32_t)RI_SELECT_REG, (uint32_t)RI_REFRESH_REG, (uint32_t)RI_LATENCY_REG, (uint32_t)VI_CONTROL_REG,
