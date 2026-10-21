@@ -152,6 +152,14 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~16:2x 10-21 (relayed verbatim by z-agent-lead) | "Don't worry about grading every response from ChatGPT, let's do that in a later pass. Leads dispatching to ChatGPT can give you periodic feedback on how useful they are finding the output. The latest BRAM effort from Tensor64 looks very substantive." | this row; z-agent docs/CHATGPT_CHANNEL_POLICY.md cb8020b | STANDING: no per-result grade; send z-agent-lead a short usefulness note by class every so often (first sent 16:2x: repo-work very useful, writeup useful, driver turn-timeout bug) |
 | 16:18 10-21 (Neural Life, owner-requested) | V16 label flicker/artifact diagnosis: release one bounded ~130 s CPU-rendered ROM | cursor SC64 CONSOLE RELEASE #8 (358c447) | DONE: MoE waiter stopped before lock, re-armed behind V16 (300 s idle) |
 
+## RESTART #84 (16:30 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: relauncher RE-SET the met R-P3 goal a 2nd time (it rewrote goals/t64-codesign.txt at 16:29 although #83 moved it). Review: KEEP,
+  already MET; proof re-verified (98d0cc2 14:08:16, 41a25a1 14:08:53 < v3 capture 14:54; 2c7f576 note + ledger R-P3 row; 508c800 t64_20);
+  owner told onboard vs Pak again in chat. Re-set file moved to goals/t64-codesign.met-rp3-20261021.relaunch84.txt; z-agent-lead told.
+MoE run: the clear KILLED the bg waiter (Signal 15 at pass 112 of moe8 p5_sd8_hold_steady, capture moe8_20261021-162635 is partial:
+  p5_steady complete, teardown parked). Re-armed 16:3x as a Moshi-visible Herdr run (session claude, tab wA:t2K, "T64 MoE console run",
+  IDLE_S=30, own reservation held to 16:51) so it survives clears. NEXT 1 of #83 unchanged (moe_stream.done -> score M1-M6).
+
 ## HANDOFF #83 (16:2x PDT 2026-10-21, self-clear at ~280k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: R-P3 goal MET (re-verified #82); goal file moved to goals/t64-codesign.met-rp3-20261021.txt so relaunch should not re-set it; I ran
   `herdr-goal clear self` before this clear. If a goal is set at restart anyway, it is the met R-P3 one: verify + clear, do not redo.
