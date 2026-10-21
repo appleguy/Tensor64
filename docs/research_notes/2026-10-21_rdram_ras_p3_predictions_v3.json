@@ -1,0 +1,27 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "probe": "R-P3 v3 Pak-only RAS_INTERVAL probe (T64_RAS_PAK=1, chip 4; benchmarks/n64/rdram_ras_probe)",
+  "rom": {"build_id": "98d0cc2", "pak": 1, "sha256": "afb020a4fdf6c2db21924e42bc4215a6c9f2995ca2dbc8e51781546f1635ad63",
+          "receipt": "/Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/build_receipt_98d0cc2_pak.json"},
+  "frozen_pdt": "2026-10-21 14:1x PDT, before any console run of this ROM",
+  "v2_result_scored": {
+    "capture": "/Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/captures/20261021-140427 (ROM 03b0ad4); chip 2 strict replay summary_chip2.json; DONE crc/lines match; PI ref ok",
+    "V1": "HIT (chip 2 131069, chip 4 131070 of 131072 wrong at sense+1)",
+    "V2": "UNTESTABLE (RI_ERROR read 7 before and after every step: sticky, never cleared)",
+    "V3a": "HIT (sense+1 131070 wrong)", "V3b": "HIT (precharge+1 131071)", "V3c": "HIT (exp_restore+1 65452, the dirty-row half)",
+    "V3d": "MISS (imp_restore+1 failed, 2088 words = 1.6%)",
+    "V4": "HIT (all RESTOREs pass)",
+    "V5": "HIT (26 passing tighter settings: miss 426.75 ns, delta -0.03%..+0.09%; hit within 0.034%)",
+    "V6": "R2 HIT (hit 345.86 vs 344.2, +0.5%); R3 HIT (miss 426.75 vs 424.2, +0.6%); R4 fill HIT (37.98 vs 38.7 MB/s, -1.9%) but SP DMA MISS (373.6 MB/s vs [290,330]: 4 KiB bursts amortize setup); R5 not reached",
+    "V7": "MISS (failed closed at chip 4 ISO: others_unchanged=0)",
+    "V8": "HIT on chip 2 (every field alone to 0; combo 1/1/1/1 and margin 1/2/2/2 pass full verify + 3 s dwell; 0/0/0/0 fails 88 + 219 dwell words)"
+  },
+  "predictions": [
+    {"id": "P1", "what": "ISO readback: chip 6 shows the value written to chip 4 (Pak register writes reach both dies); chips 0 and 2 unchanged", "p": 0.7},
+    {"id": "P2", "what": "Pak BASE equals chip 2 v2 BASE within 1% on hit (345.86), miss (426.75), fill_seq (37.98) and sp (373.6)", "p": 0.85},
+    {"id": "P3", "what": "every tighter step down to 1 passes bit-exact on chip 4, and the 1/1/1/1 combo passes full verify + dwell", "p": 0.75},
+    {"id": "P4", "what": "every passing step and combo keeps miss_ns_per_load within +-0.5% of the chip 4 BASE (RI fixed wait)", "p": 0.9},
+    {"id": "P5", "what": "no crash or hang; DONE status=passed with FINAL match x4", "p": 0.8}
+  ],
+  "rule": "owner 13:5x 10-21: no LLM time estimates"
+}
