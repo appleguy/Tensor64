@@ -115,9 +115,39 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## HANDOFF #47 (21:1x PDT 2026-10-20, self-clear at ~204k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (saved /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt): x5 v4 console scored vs frozen predictions.
+  Item 1 DONE: 705634f committed 21:11:03 < first console session 21:11:45 (header typo "21:5x" = 21:1x; say so in the results note).
+CONSOLE BATCH RUNNING (survives the clear): Moshi tab wA:t23 "T64 x5v4 console x3", session-scratchpad x5v4_batch.sh (old session dir
+  97c2aac9...), 3 x (f1024 ~620 s, f1344 ~420 s), stop on first failure, --wait-lock 600. Log
+  /Volumes/NVM/Tensor64-Private/working/heldout_x5_v4/captures/batch_20261020-211145.log; captures captures/<ts>_s{1,2,3}_{f1024,f1344}/;
+  done-marker captures/LAST_BATCH (holds the log path). At 21:12 s1 f1024 ring_cr was at pass 64/128, no errors.
+  RE-ARM ONE bg wait first: `F=.../captures/LAST_BATCH; for i in $(seq 1 600); do [ -f "$F" ] && break; sleep 10; done; ...`
+  If a session failed: read the guest ERROR line; console hang -> owner selector for a physical reset, report partial result.
+NEXT (goal items 2-4): (a) per capture: strict.json "passed" true (runner writes it; offline re-verify:
+  `python3 experiments/t64_quality/verify_heldout_x5_v4.py --capture <dir> --build <build_r1/fXXXX>`). Schema: cases.<case>.{ms_per_decoded_token,
+  compute_ms, rdram_highwater_bytes, pi_wait_ms, trace.engines.PI.{gap_sum_ms,max_gap_ms}, sd.{read_p50_ms, job_ms, sd_pi_wait_ms,
+  deadline_hits, forced_jobs, job_start_after_token_start_ms, engram_ms}}, trace_overhead_ms, stubs. (b) write
+  codesign/tools/score_x5v4_predictions_v1.py (+ a test that parses the 705634f md table so the constants match the frozen file):
+  medians over 3 sessions; HIT = inside 80% interval; residual % = (meas - point)/point; binary items as stated in the md;
+  L3 slot-gating check from trace/p5.csv: decoded step 127 -> loads 762..767, L3 = 765: slot-gated iff PI_COMPLETE(764) <
+  PASS_END(arg 2) and PI_ISSUE(765) within ~1 ms after PASS_END(2). (c) results note 2026-10-20_x5v4_physical_results_v1.md
+  (MEASURED-PHYS with capture paths; what it changes for COMBOnoC4 / COMBO_C4; model-structure verdict on the ~24.9 ms gap),
+  (d) one ledger row, (e) owner told in chat, (f) commit with pathspec, push. Then (not goal) 337a review (#45 NEXT 3), wave40.
+Workers: 337a (claude-sonnet high, wA:p22) still working at 21:00.
+
 ## RESTART #46 (21:00 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review 21:00: UPDATE (W6 grading goal fully done per #45; replaced with the next bounded result: x5 v4 predictions frozen
   before the console, both ROMs x3, scored results note + ledger row). Re-set via herdr-goal (bg). 337a still working (wA:p22).
+21:11 PREDICTIONS FROZEN 705634f (21:11:03; header typo says 21:5x): ANALYTIC phase model codesign/tools/x5v4_phase_model_v1.py
+  fitted in-sample to W7 v3 p5 (waits 9.33/18.14 vs 9.64/19.09; needs ~24.9 ms untimed inter-step work, cause unknown).
+  Key reading: 3-slot ring => critical path = CPU passes 0-2 -> L3 (slot-gated) -> L4 -> L5 on PI -> passes 9-11 + head, so
+  SD/stand-in before pass 2 lands ~1:1. Points: F1024 p5 470.7, notrace 470.0, ring_cr 493.5, tokstart 507, deferred 486;
+  F1344 p5 571, tokstart 606, deferred 578; deadline_hits=1 (P .85).
+21:11:45 CONSOLE BATCH RUNNING: Moshi tab wA:t23 "T64 x5v4 console x3", script in session scratchpad x5v4_batch.sh, 3 x (f1024,
+  f1344), stop on first failure; log /Volumes/NVM/Tensor64-Private/working/heldout_x5_v4/captures/batch_20261020-211145.log;
+  done-marker captures/LAST_BATCH. bg wait armed. NEXT on landing: verify strict.json per capture, aggregate medians, score vs
+  705634f, results note 2026-10-20_x5v4_physical_results_v1.md, ledger row, owner told; then 337a review (NEXT 3 of #45).
 
 ## HANDOFF #45 (21:0x PDT 2026-10-20, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: W6 grading goal DONE (all 6 proof items; f3da8a7, 305b6b2, model_fit z-agent 80441b2, peers told, owner told). No active goal.
