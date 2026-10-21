@@ -54,7 +54,7 @@
   {
    "rank": 1,
    "id": "DMA_MOE14",
-   "status": "ready",
+   "status": "done",
    "arch": {
     "core_resident": false,
     "d_model": 512,
