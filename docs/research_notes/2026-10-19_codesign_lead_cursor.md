@@ -146,6 +146,23 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:5x 10-21 (selector) | graphics scope -> "Token text console (Recommended), Lower-res / VI-off windows, Small animated visual" + "Some kind of very small visual, can be updated between tokens, even just as a loading indicator, or some kind of cheap fading effect to add new tokens" | graphics-interleave plan (after RDRAM timings) | OPEN: SIM RDRAM-contention model for these 4 graphics loads, calibrated by a probe |
 | 13:5x 10-21 | "Let's stop using LLMs to estimate times, and instead always use the simulator plus LLMs improving the simulator implementation and sophistication, writing physical code to ground / tune the simulator, ensuring our modeling is complex enough to capture the nuances of the hardware like the SC64 BRAM stuff, etc. From now on, try to use GLM and/or DS runs for reasoning, model architecture, complex code improvements, overall audits, simulator development, etc." | memory feedback-sim-not-llm-time-estimates.md; relayed verbatim to glm-lead + z-agent-lead | STANDING: frozen predictions = SIM output (or "SIM gap" + calibration probe); no LLM ms forecasts; GLM/DS for SIM dev/architecture/audits |
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
+| 14:3x 10-21 (relayed by Neural Life: "Owner explicitly asks me to consult you NOW") | current LM RDRAM map; does 256x240 RGBA16 single FB (120 KiB) vs triple+Z (600 KiB) / 1920 KiB open significant memory; coexistence; free margin; binding constraints; where the map lives | ANSWER block "RDRAM MAP ANSWER (14:3x)" below + chat | ANSWERED (totals MEASURED-PHYS); per-component CDB3 map not yet written -> NEXT |
+
+## RDRAM MAP ANSWER (14:3x PDT 2026-10-21, for Neural Life + owner)
+- Canonical LM = CDB3 (g5l2) + real Engram, x5 v6 runtime. RDRAM high-water MEASURED-PHYS 8,117,872 B (SOL11 note
+  2026-10-21_sol11_engram_real_physical_results_v1.md:99): 270,736 B below 8 MiB, 239,356 B under the stretch limit 8,357,228 B
+  (compiled into every x5 v6 build; heldout_x5_v6_build_receipt_v1.md:77-89), 520,392 B over the strict 7,597,480 B tier (a measured
+  video_stream_run3 safety budget, not a hardware limit). Includes measurement-only buffers: trace 147,456 B + steady logits 98,304 B
+  (x5v6_physical_results_v1.md:53; x5v6_main.c:28,827-830). Known components: 3 PI weight ring slots (double/triple buffers for
+  cart-streamed weights), KV cache + norms + step rows (static state), Engram fused K/V asset (+185,568 B), SD buffers, code/heap/stack.
+  Per-component CDB3 map NOT written yet (the 10-16 floorplan .md/.json is Falcon-era) -> NEXT.
+- 8 MiB Expansion Pak REQUIRED; no 4 MiB variant (high-water ~7.9-8.1 MB).
+- Graphics + LM do NOT coexist today: every LM physical run blanks the VI (vi_control=0), no framebuffer allocated; untested.
+- Fit next to CDB3 (bytes): 120 KiB = 122,880 -> fits (147,856 B left physical; 295,312 B if the trace buffer is dropped);
+  600 KiB = 614,400 -> over by 343,664 B (196,208 B without trace); 1920 KiB = 1,966,080 -> over by 1,695,344 B.
+- Binding: PI bandwidth (CDB3 PI-bound, ~933 of 951 ms = 10 layer loads); RDRAM binds ring-slot size, KV length, Engram asset and any
+  FB; VI scanout bandwidth tax on the PI-bound token unmeasured (B-P2 640-wide 16-bit VI: +2% CPU uncached, +3% fills, +5% SP DMA)
+  -> t64_20 SIM + probe. RDRAM RAS timing gives no latency (R-P3 today).
 
 ## SC64 CONSOLE RELEASE #6 (14:2x PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for one bounded 30-45 s CPU-only VI bars capture (256x240 single 16-bit FB, no Z). No t64-codesign probe running; my R-P3 v3 waits for no lock AND no reservation >= 60 s.
 
@@ -186,7 +203,9 @@ NEXT (order):
      cached fill 64K VI-active d0 441.5 / d1 427.3 vs 413.5; stride-2K fill 513.9/502.0; SP DMA ticks/KiB 172.2/165.9 vs 157.9/157.8;
      later the graphics probe); prompts json + SHA256SUMS; peer note to glm-lead (session colibri-optimization-20261014-9e) with owner
      words verbatim (13:35 + 13:37 + 13:40 graphics selector), let it pick GLM vs DS. Commit.
-  4. Then HANDOFF #77 NEXT 5 (score t64_19 answers when they land) and HANDOFF #75 NEXT 1-3, 5.
+  4. Per-component CDB3 RDRAM map (owner ask 14:3x via Neural Life): from x5v6_main.c allocations + the build, sum to the measured
+     8,117,872 B; write docs/research_notes/2026-10-21_cdb3_rdram_map_v1.md (+ json) with a 120 KiB FB row; tell owner + Neural Life.
+  5. Then HANDOFF #77 NEXT 5 (score t64_19 answers when they land) and HANDOFF #75 NEXT 1-3, 5.
 
 ## SC64 CONSOLE RELEASE #3 (14:1x PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for one bounded ~2 min v7 viewing ROM (sha 00c6e16b...). Note: release #2's session held the lock only 14:04:18-14:04:27 (Neural Life reports display_show assert + RSPQ callback crash, both recovered/parked); my R-P3 v2 waiter read the release as "session finished" and ran 14:04:27-14:04:56. Fix: my next console job waits for no lock AND no reservation; Neural Life asked to `sc64_reserve.py reserve --who neural-life --minutes 10` first. My next job: R-P3 v3 (Pak) after Neural Life's slot.
 
