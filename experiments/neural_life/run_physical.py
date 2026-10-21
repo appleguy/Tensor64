@@ -40,7 +40,7 @@ def main() -> int:
     parser.add_argument("--seconds", type=int, default=18)
     parser.add_argument("--expected-sha256", required=True)
     args=parser.parse_args()
-    if not 10 <= args.seconds <= 210: parser.error("--seconds must be 10..210")
+    if not 10 <= args.seconds <= 900: parser.error("--seconds must be 10..900")
     rom=args.rom.resolve()
     if not rom.is_file(): parser.error(f"missing ROM: {rom}")
     sha=hashlib.sha256(rom.read_bytes()).hexdigest()
@@ -101,7 +101,14 @@ def main() -> int:
                                 usb.count("LIFE,PIX_END,")==4)
                     meta["status"]="captured" if has_series else "incomplete"
                 else:
-                    if "visible_cpu" in rom.stem:
+                    if rom.name=="e2e_decoder_v1.z64":
+                        # Historical video-enabled SOL5 benchmark used for a
+                        # bounded TV-visible A/B control. It is allowed to
+                        # reach its completed idle HUD, and must stay on until
+                        # the requested observation window expires.
+                        progress=[int(v) for v in re.findall(r"SOL5,p=\d+,prefill=(\d+)/",usb)]
+                        meta["status"]="captured" if len(progress)>=3 and all(b>a for a,b in zip(progress,progress[1:])) else "incomplete"
+                    elif "visible_cpu" in rom.stem:
                         # CPU/VI proof emits no RDP frame markers by design.
                         heartbeat=[int(v) for v in re.findall(r"LIFE,VI_HEARTBEAT,tick=(\d+)",usb)]
                         valid=len(heartbeat)>=3 and all(b>a for a,b in zip(heartbeat,heartbeat[1:]))

@@ -62,6 +62,15 @@
 #ifndef LIFE_CPU_ART
 #define LIFE_CPU_ART 0
 #endif
+#ifndef LIFE_CPU_CACHED_FB
+#define LIFE_CPU_CACHED_FB 0
+#endif
+#ifndef LIFE_CLEAN_ART
+#define LIFE_CLEAN_ART 1
+#endif
+#ifndef LIFE_MICRODOMAINS
+#define LIFE_MICRODOMAINS LIFE_HIRES
+#endif
 #if LIFE_CPU_ART && LIFE_CPU_VIDEO_DIAG
 #error "Choose only one CPU display path"
 #endif
@@ -93,6 +102,9 @@
 #define LIFE_PARTICLE_COUNT 256
 #endif
 #define TEX_CELLS (TEX_W*TEX_H)
+#if LIFE_MICRODOMAINS && !LIFE_HIRES
+#error "Fine-grained microdomains require 64x48 texture"
+#endif
 #if TEX_CELLS+512 > 4096
 #error "CI8 texture + TLUT exceed RDP TMEM"
 #endif
@@ -135,6 +147,13 @@ static const uint32_t series_targets[LIFE_SERIES_FRAMES] = {
 static uint16_t particle_x[LIFE_PARTICLE_COUNT], particle_y[LIFE_PARTICLE_COUNT];
 static uint8_t mote_density[TEX_CELLS], mote_trail[TEX_CELLS];
 #endif
+#if LIFE_MICRODOMAINS
+/* Cyclic excitable-medium tissue, independent of the 32x32 learned state.
+   3072 bytes per phase buffer, NOT video buffers. Adjacent colonies
+   generate traveling domain walls, wrinkles, spirals and repair waves. */
+static uint8_t micro_phase[2][TEX_CELLS];
+static unsigned micro_current;
+#endif
 
 static unsigned index_of(int x,int y) {
     return ((unsigned)y&31u)*N+((unsigned)x&31u);
@@ -161,6 +180,13 @@ static void seed_blob(int cx,int cy,int radius) {
     }
 }
 static void reset_world(void) {
+#if LIFE_MICRODOMAINS
+    micro_current=0;
+    for(int i=0;i<TEX_CELLS;i++){
+        micro_phase[0][i]=(uint8_t)(next_rand()>>28);
+        micro_phase[1][i]=micro_phase[0][i];
+    }
+#endif
 #if LIFE_PARTICLES
     for(int k=0;k<TEX_CELLS;k++){mote_density[k]=0;mote_trail[k]=0;}
     for(int k=0;k<LIFE_PARTICLE_COUNT;k++){
@@ -233,6 +259,37 @@ static void update_motes(void) {
 }
 #endif
 
+#if LIFE_MICRODOMAINS
+static void micro_step(void){
+    const uint8_t *src=micro_phase[micro_current];
+    uint8_t *dst=micro_phase[micro_current^1];
+    /* 16-state cyclic excitable CA with wraparound and diagonal coupling.
+       No floating point, no new neural weights, no extra screen surfaces. */
+    for(int y=0;y<TEX_H;y++){
+        int ym=y?y-1:TEX_H-1,yp=(y+1==TEX_H)?0:y+1;
+        for(int x=0;x<TEX_W;x++){
+            int xm=x?x-1:TEX_W-1,xp=(x+1==TEX_W)?0:x+1;
+            int i=y*TEX_W+x;
+            unsigned want=(src[i]+1u)&15u;
+            unsigned match=(src[ym*TEX_W+x]==want)+
+              (src[yp*TEX_W+x]==want)+
+              (src[y*TEX_W+xm]==want)+
+              (src[y*TEX_W+xp]==want)+
+              (src[ym*TEX_W+xm]==want)+
+              (src[yp*TEX_W+xp]==want);
+            /* One local next-phase neighbor makes the wave advance.
+               Seed a sparse nucleation event in nutrient-rich areas. */
+            unsigned v=match?want:src[i];
+            if(((life_steps+i*53u)&511u)==0u &&
+               state[current][index_of(x>>1,(y*2)/3)].a[1]>.16f)
+                v=(v+1u)&15u;
+            dst[i]=(uint8_t)v;
+        }
+    }
+    micro_current^=1u;
+}
+#endif
+
 static void sim_step(void) {
     const Cell *src=state[current];
     Cell *dst=state[!current];
@@ -285,6 +342,9 @@ static void sim_step(void) {
     }
     current=!current;
     ++life_steps;
+#if LIFE_MICRODOMAINS
+    micro_step();
+#endif
 #if LIFE_PARTICLES
     update_motes();
 #endif
@@ -324,6 +384,15 @@ static void write_texture(void) {
             int spark=mote_density[idx];
             int wave=(int)(6.f*phase_sin[(x*13+y*7+(int)(frame>>1))&255]);
             f += trail*2+spark/3+(wave*(trail+20))/80;
+#if LIFE_MICRODOMAINS
+            /* Fine living domains modulate the macro neural chemistry;
+               boundaries glow, interiors retain slowly moving chroma. */
+            int m=micro_phase[micro_current][idx];
+            int mx=micro_phase[micro_current][y*TEX_W+((x+1)&(TEX_W-1))];
+            int boundary=((m-mx)&15);
+            if(boundary>8)boundary=16-boundary;
+            f+=(m-7)*5 + boundary*14;
+#endif
             row[x]=(uint8_t)(f<0?0:(f>255?255:f));
         }
     }
@@ -438,44 +507,49 @@ static void __attribute__((noreturn)) dump_series(void) {
 
 #if LIFE_CPU_ART
 static void cpu_draw_life(surface_t *visible) {
-    /* Single permanently displayed VI surface, no RDP/RSP queue, no Z,
-       no second framebuffer. CPU draws uncached while VI scans; tearing
-       is acceptable for an initial visible alpha. */
+    /* Full-screen palette-driven ecosystem; no diagnostic bars or HUD.
+       Cached CPU stores with final writeback give the VI one permanent,
+       physically contiguous 16-bit scanout surface. */
+#if LIFE_CPU_CACHED_FB
+    uint16_t *screen=(uint16_t*)visible->buffer;
+#else
     volatile uint16_t *screen=UncachedAddr(visible->buffer);
+#endif
     const int stride=visible->stride/2;
     const uint8_t *pixels=(const uint8_t*)tex.buffer;
-    const int w=LIFE_SCREEN_W,h=LIFE_SCREEN_H;
-    const int top=20,bottom=h-17;
-    for(int y=top;y<bottom;y++) {
-        int v=(y-top)*(TEX_H-1)*256/(bottom-top);
-        int yy=v>>8,fy=v&255;
-        const uint8_t *row0=pixels+yy*tex.stride;
-        const uint8_t *row1=pixels+((yy+1)%TEX_H)*tex.stride;
-        for(int x=0;x<w;x++){
-            int u=x*(TEX_W-1)*256/w;
-            int xx=u>>8,fx=u&255;
-            int a=(row0[xx]*(256-fx)+row0[xx+1]*fx)>>8;
-            int b=(row1[xx]*(256-fx)+row1[xx+1]*fx)>>8;
-            int sample=(a*(256-fy)+b*fy)>>8;
-            /* Bright membrane cores against a near-black background,
-               palette change each frame makes slow chemistry feel alive. */
-            uint16_t c=palette[(sample+(int)(frame>>2))&255];
-            screen[y*stride+x]=c;
+#if LIFE_HIRES
+    /* Exactly 64x48 texels into 256x240 or 320x240: fixed 4x5/5x5
+       pixel domains avoid per-pixel divide and floating point. */
+    const int scale_x=LIFE_SCREEN_W/TEX_W,scale_y=LIFE_SCREEN_H/TEX_H;
+    for(int ty=0;ty<TEX_H;ty++){
+        const uint8_t *row=pixels+ty*tex.stride;
+        for(int ry=0;ry<scale_y;ry++){
+            uint16_t *dst=(uint16_t*)screen+(ty*scale_y+ry)*stride;
+            for(int tx=0;tx<TEX_W;tx++){
+                uint16_t color=palette[row[tx]];
+                for(int rx=0;rx<scale_x;rx++)dst[tx*scale_x+rx]=color;
+            }
         }
     }
-    /* Intentionally unmistakable VIDEO ALIVE stripe and frame counter:
-       high-saturation colors distinguish visible VI from USB/RDP output. */
-    for(int y=0;y<top;y++)for(int x=0;x<w;x++){
-        int seg=(x*6)/w;
-        static const uint16_t bar[6]={0xf801,0x07c1,0x003f,0xffc1,0x801f,0xffff};
-        screen[y*stride+x]=bar[(seg+(frame/40))%6];
+#else
+    for(int y=0;y<LIFE_SCREEN_H;y++){
+        const uint8_t *row=pixels+(y*TEX_H/LIFE_SCREEN_H)*tex.stride;
+        uint16_t *dst=(uint16_t*)screen+y*stride;
+        for(int x=0;x<LIFE_SCREEN_W;x++)
+            dst[x]=palette[row[x*TEX_W/LIFE_SCREEN_W]];
     }
-    for(int y=bottom;y<h;y++)for(int x=0;x<w;x++)
-        screen[y*stride+x]=(x<(int)(frame*5)%w)?0xffff:0x001f;
-    for(int y=top;y<bottom;y++) {
-        screen[y*stride]=0xffff;
-        screen[y*stride+w-1]=0xffff;
-    }
+#endif
+#if !LIFE_CLEAN_ART
+    /* Optional old test fixtures, not part of default artwork. */
+    const uint16_t bar[6]={0xf801,0x07c1,0x003f,0xffc1,0x801f,0xffff};
+    for(int y=0;y<16;y++)for(int x=0;x<LIFE_SCREEN_W;x++)
+        screen[y*stride+x]=bar[((x*6)/LIFE_SCREEN_W+(frame/40))%6];
+    for(int x=0;x<LIFE_SCREEN_W;x++)
+        screen[(LIFE_SCREEN_H-1)*stride+x]=x<((frame*5)%LIFE_SCREEN_W)?0xffff:0x001f;
+#endif
+#if LIFE_CPU_CACHED_FB
+    data_cache_hit_writeback(visible->buffer,visible->stride*LIFE_SCREEN_H);
+#endif
 }
 static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     reset_world();
@@ -483,8 +557,8 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     update_palette();
     cpu_draw_life(visible);
     display_show(visible);
-    debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d\n",
-           LIFE_SCREEN_W,LIFE_SCREEN_H,mode);
+    debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d,tex=%dx%d,micro=%d,cached=%d,clean=%d\n",
+           LIFE_SCREEN_W,LIFE_SCREEN_H,mode,TEX_W,TEX_H,LIFE_MICRODOMAINS,LIFE_CPU_CACHED_FB,LIFE_CLEAN_ART);
     for(frame=1;;frame++){
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
