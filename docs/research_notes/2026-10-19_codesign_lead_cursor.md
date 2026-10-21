@@ -123,6 +123,14 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 10:1x 10-21 | "Based on what you have learned about my level of technical sophistication with machine learning, which is moderate and not high, and my sophistication with hardware and performance, which is relatively higher, please write me an overall report about the status of Tensor64, co-design of the model and options to go further, training data, compute requirements to build a good SLM, progress on tuning the ram and utilizing all machine resources, etc." | owner HTML report (owner_report.py publish, slug tensor64-status-20261021) | OPEN: write after x5 v6 lands (includes its S1 numbers); link in chat |
 | ~10:1x 10-21 (relayed verbatim by z-agent-lead 10:1x) | "Let's finish your current plan with ChatGPT, but after that, stop running evals like duplicate prompts at multiple effort levels or auditing CLs with known patches required. Instead, let's try to use it for useful new work that is checkable, like RSP optimizations, codedesign concept auditing, or some other kind of data processing" (+ earlier "Experiment with it on the best use of ChatGPT model strengths for Tensor64 needs") | this row; peer ask: queue 2-4 checkable ChatGPT tasks (cap 2 live), judge R5 audit state/zd/20261021-100425-09ba/audit.md; fit notes z-agent docs/research/chatgpt-tensor64-fit-20261021.md | OPEN |
 
+## RESTART #65 (10:23 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal review: KEPT verbatim (still gates the COMBO_C4 size pick per owner 09:4x; proof transcript-visible; no clock targets); herdr-goal
+  scheduled. Live: batch pid 97810 at s2 g5l2 10:20 (8/12 started, all rc=0 so far); bg wait re-armed. Ledger/backlog unchanged since
+  b8501ab; no new Sol commits. Owner asks: 10:1x report row present (OPEN). NEXT = HANDOFF #64 NEXT (a)-(c); draft report during batch.
+  REPORT DRAFT written: /Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/REPORT_status_20261021.md (placeholders S1_SUMMARY,
+  S1_TABLE_SHORT, S1_SCORE_SHORT, S1_SECTION, S1_SCORE_LONG = fill from the v6 score); fixed stale '~22 MiB SDRAM free' (audit row 13)
+  -> cart SDRAM 19.6 MB used incl. reserve (backlog sc64_bytes_with_reserve), ~45 MiB idle.
+
 ## HANDOFF #64 (10:3x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (kept verbatim at #63, re-set via herdr-goal 10:0x): items (1)(2) DONE, (3) RUNNING, (4)(5) open.
 LIVE: x5 v6 batch (Moshi wA:t2A, pid 97810) at s2 g3l3 10:17 -> ~10:45 done; all 7 finished sessions rc=0. RE-ARM ONE bg wait:
