@@ -115,6 +115,33 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## HANDOFF #45 (21:0x PDT 2026-10-20, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: W6 grading goal DONE (all 6 proof items; f3da8a7, 305b6b2, model_fit z-agent 80441b2, peers told, owner told). No active goal.
+DONE since #44: survey a796 reviewed+accepted (7479b19); schedule tooling step 1 task e0fd81e: first dispatch 18db died on agy-sonnet
+  quota ("Individual quota reached ... 140h"; router bug reported to z-agent-lead), RE-DISPATCHED as zd 20261020-205820-337a
+  (claude-sonnet high, wA:p22; x5v4_chain.h is now committed so the harness should cover it + SD/PI exclusion property 7).
+  b94a x5 v4 ROMs LANDED (b526ab8 sources/tests, aa3bf0d hexbuf fix = ROM source, receipt 78cd353/450d79f
+  `2026-10-20_heldout_x5_v4_build_receipt_v1.md`). My review (no defect): sd_hold added to may_issue + stalled (stalled reads
+  pending, sd_hold, may_issue, finalized last; main sets/clears sd_hold masked; ISR stale while pending=0 during libcart reads);
+  builder sources decoder from git 8e73370 + in-memory TICK hook (working-tree e2e_decoder_v1 T64_GATE_PA edits are ANOTHER agent's,
+  not in the ROM, leave them); SD reads at DOM1 5/5/15/1 = same as sd_tail_probe set_sd_timing (201,600 reads OK); RDRAM est
+  6.28 / 7.02 MB vs limits 7,597,480 / 8,357,228, ROM fails a case above its limit; async case = honest stub (SD->SDRAM path broken,
+  finding 5). Caveats to carry into predictions: decoded token is the last of 128 (no next-token prefetch tail); tokstart includes
+  up to one full DMA wait (~76-92 ms); p5 vs p5_notrace = trace overhead.
+NEXT 1: FREEZE per-case predictions in a committed file BEFORE the console (e.g. docs/research_notes/2026-10-20_x5v4_predictions_v1.md):
+  per case median ms/token + interval + label (SIM v2.3 / ANALYTIC). Starting points (NOT frozen, check vs SIM v2.3 g2_wave_sim_v1):
+  F1024 p5 ~470 (W7 v3 p5_ring_irq 469.97, same x5g3 oracle 1441/5cd33d22), ring_cr ~493 (W7 492.76), p5_notrace = p5 - (0..3);
+  tokstart ~ p5 + 7.1 (8 x 0.889 ms) + E[quiesce wait] (~half a DMA, ~40) + Engram stand-in (~2-4) ; deferred ~ p5 + 7.1 + PI idle
+  gap + stand-in (~+10-15; the ring regime is PI-bound so PI idle adds 1:1); F1344 PI-bound scale 1,378,688/1,131,008 = 1.219 ->
+  p5 ~573 (compare SIM C4 +104 ms in ring regime). Also predict deadline_hits for deferred and rdram_highwater per case.
+NEXT 2: run both ROMs x3 under sc64_session per receipt "Exact HIL commands" (console free to use; ask owner only for a physical
+  reset); verify strict.json; open trace/*.json in Perfetto; results note + ledger; score vs frozen predictions.
+NEXT 3: review 337a (model check: property 1 mutant MUST fail with a counterexample; else the harness is wrong). Then step 2:
+  canonical event schema + SimPy 4.1.2 replay of the v4 trace (x5v4_trace.h types 1-20; no fitting on the scored trace), step 3 CP-SAT.
+NEXT 4: wave40 results (t64-lead): score per its pre-registered rule; owner 20:3x time-budget rule = COMBO_C4 full candidate.
+NEXT 5 (older): MC600/G1 on six ladder final.pt; SOL8 1df0 / SOL9 2c46 input_required; SOL10 after one closes.
+Workers in flight: 337a only (zd wait --timeout 5400 20261020-205820-337a).
+
 ## RESTART #44 (20:42 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review 20:42: KEEP W6 grading (owner's ask still open; proof transcript-visible; no clock targets); re-set via herdr-goal.
 DONE (goal items 1-6): b195 scorer reviewed (commit order 81772f2 < 43ac1b9; re-run byte-identical; 5/5 tests; 8 extractions
@@ -1264,3 +1291,4 @@ Facts for picks (kept):
 - 18:28-18:39 ladder scorer goal: zd d24f agy-flash a8fbe92 (6.5 min); independent 8-scenario fixture review found 3 defects (float boundary, append-mode restarts, fallback for unscored arms) -> 327bff4; ledger dc55909; model_fit d6b3a13; t64-lead batched msg sent. mac-host-lead 18:3x: SC64/Private write hold until "swapped" (no session of mine running; no reply needed).
 - 18:5x-19:4x Private->Vault move hold lifted (swapped, symlink verified 43a85dd). t64-lead: six arms landed -> scored unchanged (327bff4), ledger dcac0f1; owner told; self-clear #40 at ~200k.
 - 19:39 RESTART #40->#41 (self-clear). Live: SOL8/SOL9 input_required; no new Sol commits since da00768. Found: C3 trained 2x3x2 needs a 4-slot ring (RDRAM +5.4% stretch); 3x2x2 = same passes, fits, MEASURED-PHYS 492.4 -> G2 wave should train 3x2x2 (HANDOFF #41). 19:4x z-agent-lead (peer): owner usage pause -> model_fit SOL8/SOL9 interim grades z-agent c344977 (local), handoff #41, self-clear at effort high.
+- 2026-10-20 21:0x PDT handoff #45: W6 goal done; survey accepted; step 1 re-dispatched 337a; x5 v4 ROMs reviewed (no defect); next = freeze predictions then console.
