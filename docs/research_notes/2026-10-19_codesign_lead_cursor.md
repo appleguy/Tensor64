@@ -137,6 +137,11 @@ LIVE: worker zd 3e12 DONE 11:37 -> commit 5958f8a (38 host tests; ROMs compile-o
   RDRAM est 7.09-7.36 MB. Deviation: manifest `engram` is a string, old layout dict -> `engram_layout`. Full result:
   state/zd/20261021-112417-3e12/result.json. Scoring rule committed 0a0ffdb BEFORE any console data. Batch script ready:
   tmp/t64-codesign/sol11_batch.sh (g3l2 standin/real interleaved x3, captures_sol11/). NO bg wait armed.
+S1 (peer t64-lead 11:5x, not owner): CDB2 NO GAIN 650M, ledger 247e5ad (3.1532 vs A2 3.1511, Delta +0.0021) -> by frozen s1_pick_rule
+  CDB2 does NOT replace CDB1 (needed <= -0.0301); leader stays CDB1 (-0.0257, 765.2 ms MEASURED-PHYS d847cc6); CDB3 running GPU0 ETA ~12:45
+  (replaces CDB1 iff <= -0.0336). Do first at restart: write the CDB2 step of the rule in the ledger only when CDB3 lands (one PICK row),
+  arm ONE bg wait on CDB3 verdict + sol11 batch. t64-lead took distillation: Stage 2/3a zd 20261021-114154-90df, card list zd
+  20261021-114211-1189; paid H100/5090 tests wait on its own check of the owner's selector text.
 NEXT (in order):
   1. Review 5958f8a diff file by file (git show --stat 5958f8a first): ROM real path (hash/LBA map, sanitizer, fused e_mat 1024 rows,
      update only on timed tokens, X5_ENGRAM_TOK/ROWS printed after the window), host replay injection point = ROM pidx==1, verifier
