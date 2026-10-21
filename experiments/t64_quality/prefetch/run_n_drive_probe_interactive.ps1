@@ -36,7 +36,7 @@ $batchText = "@echo off`r`nsetlocal`r`n$command`r`nexit /b %ERRORLEVEL%`r`n"
 Set-Content -LiteralPath $batchPath -Value $batchText -Encoding ASCII
 
 $scheduledAt = (Get-Date).AddMinutes(2)
-$dateText = $scheduledAt.ToString('MM/dd/yyyy', [Globalization.CultureInfo]::InvariantCulture)
+$dateText = $scheduledAt.ToString('yyyy/MM/dd', [Globalization.CultureInfo]::InvariantCulture)
 $timeText = $scheduledAt.ToString('HH:mm', [Globalization.CultureInfo]::InvariantCulture)
 $taskAction = 'cmd.exe /d /c ""' + $batchPath + '""'
 & schtasks.exe /Create /SC ONCE /SD $dateText /ST $timeText /IT /RU $InteractiveUser /TN $taskName /TR $taskAction /F
