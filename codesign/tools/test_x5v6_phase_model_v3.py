@@ -1,0 +1,164 @@
+"""Tests for the ANALYTIC X5 v6 phase model v3 (x5v6_phase_model_v3.py). Host only, stdlib + pytest."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+import x5v5_phase_model_v2 as V2  # noqa: E402
+import x5v6_phase_model_v3 as M  # noqa: E402
+
+BUILDS = M.BUILDS
+W = "f1344"
+HALF = 0.5   # any fixed value works for reproduction: both models use it identically
+STEADY_POLICIES = [("p5_steady", "p5"), ("p5_sd8_hold_steady", "p5_sd8_hold")]
+
+
+def steady(G, R, policy="p5", **opt):
+    r = M.simulate(W, policy, "steady", opt or None, None, G, R)
+    return r, r["_sim"]
+
+
+def _strip(d, ref):
+    """v3 dict restricted to the keys v2 has."""
+    if isinstance(d, dict):
+        return {k: _strip(v, ref[k]) for k, v in d.items() if k in ref}
+    if isinstance(d, list):
+        return [_strip(x, y) for x, y in zip(d, ref)]
+    return d
+
+
+def _close(a, b, path=""):
+    if isinstance(a, dict):
+        assert a.keys() == b.keys(), path
+        for k in a:
+            _close(a[k], b[k], f"{path}/{k}")
+    elif isinstance(a, list):
+        assert len(a) == len(b), path
+        for i, (x, y) in enumerate(zip(a, b)):
+            _close(x, y, f"{path}[{i}]")
+    elif isinstance(a, float):
+        assert a == pytest.approx(b, abs=1e-9, rel=0), path
+    else:
+        assert a == b, path
+
+
+@pytest.mark.parametrize("name,pol", STEADY_POLICIES)
+def test_g3l2_reproduces_v2_predict_to_1e9(name, pol):
+    """(G, R) = (3, 2), gap 0, v2 sweeps: identical to v2's predict() for the F1344 steady cases."""
+    v2 = V2.predict(half_resid_pct=HALF)["cases"][f"{W}_{name}"]
+    v3 = M.predict_case(W, pol, "steady", HALF, None, 3, 2, 0.0, extended=False)
+    v3 = _strip(v3, v2)
+    assert set(v3) == set(v2)
+    _close(v3, v2)
+
+
+def test_calibrated_constants_and_per_index_values_kept_for_3x2():
+    K = M.CALIB[W]
+    assert M.pass_class_consts(K, "cpu_pass", 3, 2) == K["cpu_pass"]
+    assert M.pass_class_consts(K, "asoft_pass", 3, 2) == K["asoft_pass"]
+    # loop-0 ~40.1 ms, loop-1 ~38.2 ms at F1344
+    assert M.cpu_pass_class(K, 0, 0) == pytest.approx(40.14, abs=0.1)
+    assert M.cpu_pass_class(K, 1, 0) == pytest.approx(38.2, abs=0.1)
+    assert M.cpu_pass_class(K, 5, 1) == M.cpu_pass_class(K, 1, 1)          # r >= 1 -> r = 1
+    c = M.pass_class_consts(K, "cpu_pass", 3, 3)
+    assert len(c) == 18
+    assert c[0] == M.cpu_pass_class(K, 0, 0) and c[4] == M.cpu_pass_class(K, 2, 0) == M.cpu_pass_class(K, 1, 0)
+
+
+@pytest.mark.parametrize("build", list(BUILDS))
+@pytest.mark.parametrize("policy", ["p5", "p5_sd8_hold"])
+def test_no_deadlock_every_load_once_slot_rule(build, policy):
+    G, R = BUILDS[build]
+    r, sim = steady(G, R, policy, steady_gap_ms=M.STEADY_GAP_MS)
+    assert [t["pos"] for t in r["tokens"]] == [124, 125, 126, 127]
+    L = 2 * G
+    assert sim.next_load == sim.LOADS == M.STEPS * L
+    assert sorted(sim.issue) == list(range(sim.LOADS))                  # every load issued exactly once
+    assert sorted(sim.complete) == list(range(sim.LOADS))
+    assert max(sim.issue) == sim.LOADS - 1
+    d = sorted(sim.dma_log)
+    assert len(d) == sim.LOADS and all(b[0] >= a[1] for a, b in zip(d, d[1:]))   # one DMA in flight
+    # slot rule: load k may not issue before the occupant of its slot (k-3) finished its last pass -> after pass_start of load k-3's
+    # last pass has begun; with one DMA at a time this implies issue[k] >= complete[k-3]
+    for k in range(M.SLOTS, sim.LOADS):
+        assert sim.issue[k] >= sim.complete[k - M.SLOTS] - 1e-9
+
+
+@pytest.mark.parametrize("build", list(BUILDS))
+def test_hold_blocks_load_2Gt2_between_prev_token_end_and_job_end(build):
+    G, R = BUILDS[build]
+    sim = M.simulate(W, "p5_sd8_hold", "steady", {"steady_gap_ms": M.STEADY_GAP_MS}, None, G, R)["_sim"]
+    hooks = {a: t for t, k, a in sim.events if k == "token_end_hook"}
+    for t in range(1, M.STEPS):
+        k = 2 * G * t + 2
+        lo, hi = hooks[t - 1], sim.job_log[t][1]
+        assert not (lo - 1e-9 < sim.issue[k] < hi - 1e-9), (t, lo, sim.issue[k], hi)
+
+
+@pytest.mark.parametrize("pol", ["p5", "p5_sd8_hold"])
+def test_steady_ms_monotone_in_G_and_R(pol):
+    v = {b: steady(*BUILDS[b], pol, steady_gap_ms=M.STEADY_GAP_MS)[0] for b in BUILDS}
+    for key in ("steady_ms", "wall_period_ms"):
+        assert v["g3l2"][key] < v["g4l2"][key] < v["g5l2"][key]
+        assert v["g3l2"][key] < v["g3l3"][key]
+    # wider sweep without the gap term (R = 1 is outside the v6 builds: one pass per layer changes the slot gating)
+    ms = [M.simulate(W, pol, "steady", None, None, G, 2)["steady_ms"] for G in (2, 3, 4, 5)]
+    assert ms == sorted(ms) and len(set(ms)) == 4
+    ms = [M.simulate(W, pol, "steady", None, None, 3, R)["steady_ms"] for R in (2, 3, 4)]
+    assert ms == sorted(ms) and len(set(ms)) == 3
+
+
+@pytest.mark.parametrize("build", ["g4l2", "g5l2"])
+def test_pi_bound_period_at_least_2G_dma(build):
+    G, R = BUILDS[build]
+    r, _ = steady(G, R, "p5", steady_gap_ms=M.STEADY_GAP_MS)
+    assert r["wall_period_ms"] >= 2 * G * M.CALIB[W]["dma_ms"]
+    assert all(t["binding"] == "PI" for t in r["tokens"][1:3])
+
+
+def test_compute_bound_period_at_least_cpu_sum_plus_head():
+    G, R = BUILDS["g3l3"]
+    K = M.CALIB[W]
+    r, _ = steady(G, R, "p5", steady_gap_ms=M.STEADY_GAP_MS)
+    floor = sum(M.pass_class_consts(K, "cpu_pass", G, R)) + K["tail_head"]
+    assert len(M.pass_class_consts(K, "cpu_pass", G, R)) == 18
+    assert r["wall_period_ms"] >= floor
+    assert all(t["binding"] == "CPU" for t in r["tokens"][1:3])
+
+
+def test_wall_period_includes_gap_and_pi_streams_during_it():
+    a = M.simulate(W, "p5", "steady", None, None, 3, 3)
+    b = M.simulate(W, "p5", "steady", {"steady_gap_ms": 2.5}, None, 3, 3)
+    assert b["wall_period_ms"] - a["wall_period_ms"] == pytest.approx(2.5, abs=0.1)         # compute-bound: gap adds
+    p = M.simulate(W, "p5", "steady", {"steady_gap_ms": 2.5}, None, 3, 2)
+    assert p["wall_period_ms"] == pytest.approx(6 * M.CALIB[W]["dma_ms"], abs=1.5)         # v5: wall = PI bound (560.8)
+
+
+def test_predict_json_structure(tmp_path):
+    out = tmp_path / "p.json"
+    subprocess.run([sys.executable, str(Path(M.__file__)), "--predict", "--json", str(out)], check=True, capture_output=True)
+    p = json.loads(out.read_text())
+    assert p["label"].startswith("ANALYTIC") and len(p["cases"]) == 8
+    assert set(p["builds"]) == set(BUILDS)
+    assert any("H-R2" in h for h in p["builds"]["g3l3"]["hypotheses"])
+    assert any("H-G34" in h for h in p["builds"]["g5l2"]["hypotheses"])
+    assert not any("H-R2" in h or "H-G34" in h for h in p["builds"]["g3l2"]["hypotheses"])
+    for name, c in p["cases"].items():
+        wp = c["wall_period_ms"]
+        assert wp["interval"][0] < wp["point"] < wp["interval"][1]
+        assert c["steady_ms"]["interval"][0] < c["point_ms"] < c["steady_ms"]["interval"][1]
+        assert len(c["deadline_hits"]) == 4 and len(c["pi_busy_fraction"]) == 4
+        assert c["bound"] in ("PI-bound", "compute-bound")
+        assert all(0.0 <= f <= 1.0 + 1e-9 for f in c["pi_busy_fraction"])
+    assert p["cases"]["g3l3_p5_steady"]["bound"] == "compute-bound"
+    assert p["cases"]["g4l2_p5_steady"]["bound"] == "PI-bound" and p["cases"]["g5l2_p5_steady"]["bound"] == "PI-bound"
+    assert p["cases"]["g3l2_p5_sd8_hold_steady"]["deadline_hits"] == [0, 1, 1, 1]          # as v5
+
+
+def test_v2_left_unchanged():
+    repo = Path(__file__).resolve().parents[2]
+    for f in ("codesign/tools/x5v5_phase_model_v2.py", "codesign/tools/test_x5v5_phase_model_v2.py"):
+        assert subprocess.run(["git", "diff", "--quiet", "HEAD", "--", f], cwd=repo).returncode == 0
