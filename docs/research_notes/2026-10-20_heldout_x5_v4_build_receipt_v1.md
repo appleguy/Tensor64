@@ -6,8 +6,8 @@ Evidence class of everything below: BUILD + HOST. No physical number is claimed.
 
 ## Commits
 - `b526ab8` sources, builder, runner, verifier, tests
-- `be8e6cf`-successor fix commit "fix sector dump hex buffer size" (the first build failed `-Werror=array-bounds`: 512 hex chars into a 257-char buffer; rebuilt from the fixed commit; failed output kept at `build_r1/f1024.failed_hexbuf`)
-- this receipt (see `git log -- docs/research_notes/2026-10-20_heldout_x5_v4_build_receipt_v1.md`)
+- `aa3bf0d` fix "sector dump hex buffer size" (both ROMs were built from this commit; the first build failed `-Werror=array-bounds`: 512 hex chars into a 257-char buffer; rebuilt from the fixed commit; failed output kept at `build_r1/f1024.failed_hexbuf`)
+- `78cd353` this receipt
 
 ROM build source ref for the shared decoder: `8e73370` (same pin as X5 v3 / W7), plus the W7 schedule hooks and a stage-hook patch to the `TICK` macro.
 
