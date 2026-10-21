@@ -1414,3 +1414,4 @@ Facts for picks (kept):
 - 2026-10-20 21:48 PDT restart #50: goal UPDATED (x5 v4 met -> x5 v5 sd_hold_at_boundary + steady state); 337a still running.
 - 21:54 v5 ROM task -> zd c79c (agy-flash high), phase model v2 -> zd 5dae (Sonnet high); one bg wait.
 - 2026-10-20 22:3x PDT handoff #51: phase model v2 accepted (fb853b1); ROM v5 review -> fix task 1e7e286 zd a2f0; self-clear at ~205k.
+- 2026-10-20 22:36 PDT restart #52: goal KEPT (x5 v5 items 1-5 still open: ROM fixes a2f0 in flight, predictions not yet frozen; proof transcript-visible, no clock target); herdr-goal scheduled. Peer t64-lead 22:3x: wave40 scored (COMBO_C4 -0.1428 vs X0 on fixed old val), asks COMBO_C4 overshoot (672 ms, +18 KB) levers + 2.8B-wave arm list.
