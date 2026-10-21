@@ -124,6 +124,12 @@ DONE #41 NEXT 1: SIM v2.3 on the G2 combos (candidates codesign/tools/g2_wave_ca
 t64-lead 19:5x: registered as wave40 (6e7222a; 5 compiled arms, 650.1M tokens, G2 views, AdamW; lanes 0+1 ~2.5 h; scoring
   pre-registered in its ledger entry). Checked: geometry + Engram rows match 134808d; trainer param counts (232.2M / 936.9M) sit a
   constant ~113.4M above SIM unique (118.8M / 823.4M) = counting convention, not a spec mismatch. Score + map to ms when it lands.
+20:3x PAUSE LIFTED (z-agent-lead: effort high). /goal SET = W6 grading (goals/t64-codesign.txt). Dispatched 20:38-20:39 (tasks 50609df):
+  zd 20261020-203857-b195 W6 scorer (Sonnet medium) + 0621 W6 blind prose grader (Sonnet high, ml-experiment; Claude grader vs
+  Opus Max on panel = family caveat, note it) -> bg wait b1pclhu9x; zd 203852-b94a x5 v4 ROMs (Sonnet high; F1024/F1344, SD
+  tokstart/deferred/async, event trace -> Perfetto JSON); zd 203903-a796 schedule-tooling survey (Luna xhigh + goal). Review all.
+  Before the x5 v4 console run: FREEZE predictions per case (SIM v2.3 + my own schedule estimate), then sc64_session.
+  Pushed 8 local commits of other Leads with 50609df (shared checkout, coexistence; all theirs, linear).
 NEXT (after the pause lifts): #41 NEXT 2 (x5 v4 held-out ROM for C3'+Engram 12x, f1024 first; freeze SIM 568.2 first), #41 NEXT 3-4.
 
 ## HANDOFF #41 (19:42 PDT 2026-10-20, usage pause relayed by z-agent-lead; self-clear; no relaunch override for t64-codesign, so charter Opus xhigh kept: the owner "Sonnet Leads xhigh to high" selector names Sonnet Leads) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
