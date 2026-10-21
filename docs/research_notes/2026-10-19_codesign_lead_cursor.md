@@ -126,6 +126,30 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~10:45 10-21 (restart #67, mid-turn) | "Where is that report link?" (REPEAT of 10:3x: the 10:4x answer was in the last turn before the self-clear and did not reach the owner) | chat + file card | ANSWERED: SendUserFile of owner-reports/tensor64-status-20261021.html + LAN link http://scotts-mac-pro.local:18090/tensor64-status-20261021.html (HTTP 200 checked). Lesson: put the link in a file card, not only in a final chat line before a clear |
 | ~10:5x 10-21 (relayed by glm-lead) | owner rejected re-running W4/W6 (old) on GLM-5.3 Flash vs DeepSeek V4.1 Flash (WRX80 3090): wants NEW, useful work to compare them | prompts_fresh3_20261021.json (glm-lead staging t64-prompts/, sha256 e5ae5554...d5e6): t64_16 S1 NLL (graded by CDB2/CDB3/CDB1_s1997 verdicts), t64_17 Engram v2 RSP cost (SOL11 console), t64_18 SD/PI schedule (SOL10 console); answers -> answers_fresh3_20261021/<model>/ | SENT 10:5x; OPEN: score hit/miss + abs error as each result lands; table -> glm-lead + z-agent-lead |
 
+## HANDOFF #68 (11:2x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal PAUSED by me (waits on CDB2/CDB3 GPU verdicts); text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.paused.txt.
+  Items 1,2,4 DONE (pick rule 02410f7 frozen before verdicts; CDB1_s1997 row rank 4; R5 sent, t64-lead argv check 78501f0 = adamw lr 0.002 both).
+  RESUME when a CDB2 or CDB3 verdict row lands: `herdr-goal set self '/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.paused.txt'`.
+NO bg wait armed (last one fired 11:16 on the SOL11 thread line). At restart: re-arm ONE:
+  "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/wait_s1_or_chatgpt.sh" (wakes on CDB2/CDB3/L24 VERDICT or INVALID ledger rows, or a new thread-driver line).
+LIVE: ChatGPT driver tab wA:t2C; SOL11 ended two_bad_turns after 8 turns (zd 8d94); deliverables + FROZEN predictions committed 8104cef
+  (docs/research_notes/manual_sol_20261020/sol11/, sha 99ac4aca written 11:08:55): Engram compute +2.46 [1.21,5.31] ms vs stand-in, fused
+  1024x512 GEMV 119 [96,136] MMAC/s, g3l2 wall +1.8 [0,5.2] ms, DMEM 3424 B, bit-parity p 0.90. SOL10 v2 now in flight zd 20261021-111515-4c6c.
+NEXT (in order): (a) verdict lands -> apply backlog s1_pick_rule steps a-f exactly; PICK ledger row (cite verdict commits + d847cc6); backlog
+  (replace CDB1_s1997 with the PICK's s1997 if the pick is not CDB1; reviewed_at); owner told in chat (pick, ms/token, tok/s); score fresh3 t64_16.
+  (b) SOL11 BUILD task -> `zd send --auto bounded-code --cwd Tensor64` (Sonnet), I review the diff: X5 v6 variant (build flag, e.g. X5_ENGRAM_REAL)
+  per sol11/sol11_contract_v1.md: real v2 hash + LBA map (contract; e2e_core.c:273-303), row layout = the stand-in's own (x5v6_engram.h:12-17,
+  x5e_decode_row :69: 32 B INT4 + BE FP16 = same as the contract); fused K/V 1024x512 via sol11/sol11_fusion_pack.py, ONE rsp_scaled_i4 call
+  (rows multiple of 32: kernels/rsp_scaled_i4.S:81); CPU rmsnorm/dot/sigmoid/residual into state.x inside sd_pass1_ready (x5v6_main.c:541-547).
+  DESIGN ISSUE to solve in the task: card sector bytes are opaque (FP16 scale may be NaN/Inf) and the update now feeds the model, so
+  (i) sanitize the scale deterministically in ROM and oracle (finite normal), and (ii) verify POST-HOC: the ROM logs per timed token the 8 LBAs,
+  the 8x34 used row bytes, x CRC before/after, K/V Q6 CRC and token id; a host replay (extended host_oracle.c + sol11_q6_oracle.c) must
+  reproduce every token and CRC from those bytes (build-time x5v6_expected.h cannot know card bytes). Keep the stand-in build as the matched
+  control; same G/L shapes (g3l2 first, then g4l2). Then console x3 each under sc64_session, score SOL11's frozen predictions + fresh3 t64_17.
+  (c) glm-lead runs fresh3 (prompts_fresh3_20261021.json, sha e5ae5554) on GLM-5.3 Flash + DeepSeek V4.1 Flash; answers in
+  .../full-batch-bench-20261019/answers_fresh3_20261021/<model>/; score t64_16 when the verdicts land, t64_17 after (b), t64_18 after SOL10.
+  (d) zd pending: 8d94 still lists (followups don't rewrite result.json; do NOT --dismiss, it would cancel the thread record); told z-agent-lead.
+
 ## RESTART #67 (10:43 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review: UPDATED (x5 v6 goal MET at #66; next outcome = the S1 size pick that lifts the owner's 09:4x gate; proof transcript-visible:
   frozen rule commit before verdicts, s1997 row, PICK ledger row, R5 items to t64-lead, owner told; no clock targets). herdr-goal
@@ -1672,3 +1696,4 @@ Facts for picks (kept):
 - 10:48 10-21: goal PAUSED by me (items 1,2,4 done: 02410f7 rule, CDB1_s1997 row, R5 sent + t64-lead argv check 78501f0 lr 0.002 both arms; items 3,5 wait on CDB2/CDB3 verdicts). Bg wait bvsktazmz (verdict rows or thread line). On wake: re-set goal with herdr-goal self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt".
 - 10:5x 10-21: glm-lead ask -> fresh3 prompt set (3 gradeable closed-book prompts) sent; fallback-13 triaged (02/04/06/09/11 stale).
 - 11:03 10-21: zd pending: dismissed stale bb6e/a15a/f7db/0387. SOL11 (8d94) stopped at turn 1 on a REAL brief error of mine: export_engram_v2.py writes INT8 rows (66 B incl FP16 scale) + FP32 Wk/Wv, not INT4; z-agent-lead sent the contract answer in turn 7 (relayed owner selector, label ~11:10 vs file 11:01) = INT4 rows + INT4 Wk/Wv fixed-point = my call too (backlog engram_v2 table_bits 4, QAT 0.85). Thread findings to use: e2e_decoder_v1/e2e_core.c:320-344,393-420 has a real CPU Engram v2 forward (INT8 rows) and the v2 blob loader takes INT4 Wk/Wv (:49-64); X5 SD lookup = MurmurHash2 synthetic stand-in (x5v6_engram.h:3-17); insertion point = sd_pass1_ready at pidx==1 (x5v6_main.c:541-547,585-587) with global state.x. Fit note: stop-on-contradiction worked (caught my error in 1 turn).
+- 11:2x 10-21 handoff #68: goal paused (S1 verdicts pending); SOL11 committed 8104cef (frozen 99ac4aca); SOL10 v2 in flight 4c6c; next = pick on verdict + SOL11 build task; self-clear at ~200k.
