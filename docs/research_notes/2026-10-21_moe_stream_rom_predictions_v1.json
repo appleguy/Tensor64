@@ -1,0 +1,83 @@
+{
+ "title": "MoE expert streaming ROMs (x5 v6 g3l2, shared 672 + top-1 of 8 / 14 x F672), frozen before any console run",
+ "frozen_at": "2026-10-21 16:3x PDT, t64-codesign",
+ "owner_basis": "11:4x selector 'Yes, after SOL11 (Recommended)': stream one routed expert per layer from cart SDRAM, freeze ms/token predictions first, run under the HIL lock. Rule 13:5x: predictions come from the simulator.",
+ "roms": {
+  "moe8": {
+   "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_moe/moe8_final/g3l2",
+   "rom_sha256": "14707a8066ccfd75c4941eeffb51e9bb2975b8bc7c4b23c6e9f4fb5f3e751a03"
+  },
+  "moe14": {
+   "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_moe/moe14_final/g3l2",
+   "rom_sha256": "4d099cc4b0a46ac4b4f341f5e7ca951cbba0bbdec8d0a725b42d83f5b30a7e9c"
+  }
+ },
+ "source_commits": [
+  "4ea98c2",
+  "4b5f772"
+ ],
+ "sim": {
+  "label": "SIM (x5v6 phase model v3 + H-TAIL/H-CALLS/H-DMA2, see docstring)",
+  "cases": {
+   "p5_steady": {
+    "dense_sim_ms": 560.6,
+    "moe_rom_sim_ms": 612.79,
+    "moe_rom_band_ms": [
+     592.67,
+     684.63
+    ],
+    "moe_if_tail_on_rsp_sim_ms": 561.71,
+    "tail_ms_per_pass_point": 7.62
+   },
+   "p5_sd8_hold_steady": {
+    "dense_sim_ms": 579.8,
+    "moe_rom_sim_ms": 622.66,
+    "moe_rom_band_ms": [
+     602.72,
+     694.5
+    ],
+    "moe_if_tail_on_rsp_sim_ms": 582.08,
+    "tail_ms_per_pass_point": 7.62
+   }
+  }
+ },
+ "sim_tool": "codesign/tools/moe_stream_rom_predict_v1.py",
+ "predictions": [
+  {
+   "id": "M1",
+   "claim": "bit-exact: every case's tokens and logits CRCs match expected.json (strict verifier PASS), both ROMs",
+   "p": 0.75
+  },
+  {
+   "id": "M2",
+   "claim": "accounting: transfers 1536, pi_bytes 1,058,930,688, max_dma_in_flight 1 in every case (two PI DMAs per ring load)",
+   "p": 0.85
+  },
+  {
+   "id": "M3",
+   "claim": "PI per ring load (shared + expert DMA pair) = 93.47 ms within +-1% (dense 93.398 x byte ratio + ISR re-issue 0.061 ms)",
+   "p": 0.8
+  },
+  {
+   "id": "M4",
+   "claim": "MoE-8 ms/token inside the SIM band: p5_steady 612.8 [592.7, 684.6], p5_sd8_hold_steady 622.7 [602.7, 694.5]; point error recorded",
+   "p": 0.7
+  },
+  {
+   "id": "M5",
+   "claim": "MoE-14 ms/token equals MoE-8 within 0.5% per case (same bytes and compute; only expert offsets differ)",
+   "p": 0.85
+  },
+  {
+   "id": "M6",
+   "claim": "the token is compute-bound, not PI-bound: (MoE ms - measured dense C4 ms) >= 20 ms in both cases, attributable to the CPU tail (S_GEMV stage grows; PI per-load time does not)",
+   "p": 0.75
+  }
+ ],
+ "derived_not_scored": "CPU tail rate in MMAC/s = 32,768 MACs x 12 passes / (S_GEMV growth vs dense) -> calibrates H-TAIL; if MoE stays a candidate the tail moves to the RSP (zero-padded side tile), SIM 561.7 / 582.1 ms.",
+ "dense_reference_measured": {
+  "p5_steady": 560.232,
+  "p5_sd8_hold_steady": 578.981,
+  "source": "docs/research_notes/2026-10-21_x5v6_physical_results_v1.md:30"
+ }
+}
