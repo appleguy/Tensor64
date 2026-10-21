@@ -280,7 +280,7 @@
   {
    "rank": 3,
    "id": "CDB3_G5_5x2x2_f1344_s1996",
-   "status": "ready",
+   "status": "running",
    "run_when": "CDB1 verdict is SCALE-UP or PROMISING (Delta <= -f); otherwise drop",
    "arch": {
     "core_resident": false,
