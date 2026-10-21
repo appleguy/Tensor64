@@ -123,6 +123,14 @@ Console batch still running (21:14 s1 f1024 at p5_notrace pass 16, no errors). S
   against the md at 705634f; rules fixed in the task before its first run). ONE combined bg wait (batch LAST_BATCH + 7d02 worker
   exit, or "STOP on failure"). NEXT: review 7d02 diff (constant test vs 705634f, slot-gating rule), run it on all 6 captures,
   results note 2026-10-20_x5v4_physical_results_v1.md, ledger row, owner told. 337a still has no result (not goal).
+21:17 s1 f1024 FAILED strict on ring_cr only (verifier false positive: load 762 READY before the window, polled ring; in-window
+  fence 762 found it ready). Fix 938fc74 (+test; 12/12); s1 re-verified offline PASS (runner verdict kept as strict_runner_v1.json).
+  RESUME batch 21:19 Moshi wA:t25 (scratchpad x5v4_batch_resume.sh: s1 f1344, s2/s3 x both; log captures/batch_*_resume.log;
+  old marker moved to LAST_BATCH_20261020-211145). Scorer eb5c418 REVIEWED + accepted (6/6; constants test vs 705634f).
+  s1 F1024 MEASURED-PHYS: p5 471.8, notrace 470.6, ring_cr 495.4 (all HIT); tokstart 557.3 / deferred 522.0 (MISS: sd_pi_wait
+  76.3 / 40.8 = waits for load 764, issued AT the token boundary, full 76.7 ms DMA; model assumed a head start). The ~25 ms
+  "untimed work" = slot-gated PI idle 76.7->103.2 ms (L3 waits for pass 2). Lever (ANALYTIC): hold L2 until the SD job
+  ends -> ~+10 ms instead of +50/+85. Score binary 3 both ways (as-run 0, fixed verifier 1).
 
 ## HANDOFF #47 (21:1x PDT 2026-10-20, self-clear at ~204k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (saved /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.txt): x5 v4 console scored vs frozen predictions.
