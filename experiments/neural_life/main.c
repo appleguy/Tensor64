@@ -3,8 +3,7 @@
  * Visual presentation follows the measured Dream Sculpture 2D-only technique:
  * CI8 RDPQ texture + cycling TLUT + 24 textured radial wedges; NO shared edits.
  * This is a HYBRID: neural update blended with known-stable Gray-Scott teacher.
- * CPU-visible mode was physically executed 2026-10-21, but external TV
- * scanout visibility remains unconfirmed until owner observation.
+ * Physical CPU-VI test ran; TV visibility awaits owner confirmation.
  */
 #include <libdragon.h>
 #include <math.h>
