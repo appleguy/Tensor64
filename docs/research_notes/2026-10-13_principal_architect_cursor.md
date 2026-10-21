@@ -1534,3 +1534,8 @@ IQ4_XS and Luna all 29/30 constraint, 20/20 factual. Pre-registered: first 50M K
 - Orphan lock holder: look for a stray python holding `worker.lock` in the queue dir; kill it.
 - "Stale atomic queue state" / `state.json.new` left behind: a leaked handle on `state.json` (2026-10-16: Desktop Commander `read_file` in node PID 25348). Find it with `T:\z-scratch\tools\sysinternals\handle64.exe -nobanner english_facts_long_20261013`, close only that handle (`-c <h> -p <pid> -y`), and move `.new` over `state.json` after diffing. Never read queue files with DC `read_file`; use PowerShell `[IO.File]::ReadAllText`.
 - Console hung: reset needed only if the ROM ignores AUX reboot.
+
+## LIVE 2026-10-21 09:0x PDT (restart #46 after the self-clear; machine clock 08:57 at restart; the 09:0x HANDOFF above is the state, its NEXT list applies)
+- O-052 CHECK restart #46: no new owner input; nothing pending for the owner.
+- GOAL REVIEW (O-053) restart #46: UPDATED, outcome unchanged (standing; owner decides when it stops). Reason: Recorded/Next were stale (added L6b CLOSED NEUTRAL, wave41 verdict, L18d verdict, seed-1997 pair in flight; 3,604 chars; prev copy tmp/t64-lead/r47/t64-lead.goal.prev.txt). `herdr-goal status wB:p1` was `none`, so `herdr-goal self` was started in a background shell 08:5x (log tmp/t64-lead/r47/herdr-goal-self.log): verify status next turn.
+- STATE 08:57: WRX80 GPU 0 98 % util (L18d A7 running), GPU 1 and 3090 idle, l18e_DONE.txt not yet written; runs t64lead_l18e_N7 and _A7 exist.
