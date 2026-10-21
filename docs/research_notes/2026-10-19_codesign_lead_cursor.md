@@ -162,6 +162,10 @@ DONE: zd driver STARTED 15:3x (owner 15:29 "Please continue as described, check 
 NEXT 1: driver done notification -> per task: read answer, for repo-work `git -C <wt> log 1be8a82..HEAD`, Opus diff review, cherry-pick
   onto main, run tests (test_heldout_x5_v6.py etc.), remove worktree; grade each thread in lane log + z-agent ops/fleet/model_fit.json.
 NEXT 2: score t64_19 (DS) / t64_20 re-run when answers land. NEXT 3: HANDOFF #79 NEXT 5 / #75 items. RDRAM: no owner-picked next step.
+PEER (logged, no reply needed) t64-lead 15:4x: DMA_MOE14 (ledger 5217280) NLL 3.1248, -0.0263 vs A2, LOSES to CDB3 (needs <= 3.1069);
+  0.673x A2 tok/s, router balance 0.983. DMA_MOE8 on GPU 0 next; the long run starts on CDB3 unless MOE8 beats 3.1069. Its offer to start
+  the long run early on GPU 1: NOT taken (owner 12:3x selector 'Wait for MoE pair first'). If MOE8 also loses, the ChatGPT MoE
+  streaming job (running) becomes future-option work, not a gate for the long run.
 
 ## HANDOFF #81 (15:4x PDT 2026-10-21, self-clear at ~255k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 No /goal active (R-P3 goal met + cleared). Console idle + parked; no t64-codesign console job queued.
