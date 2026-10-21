@@ -111,6 +111,19 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 17:0x 10-20 | "Can you run yours in the Tensor64 project?" (ChatGPT project) | relayed verbatim to z-agent-lead 17:0x with project id g-p-699aa35e7b108191b3f04302a6d14b89 (read-only sidebar query; holds the earlier GEMV/ML-ideas/visualizer threads) | PROJECT FLAG LANDED (z-agent 98b9121, peer 17:1x): `zd send --new chatgpt --chatgpt-project g-p-699aa35e7b108191b3f04302a6d14b89`; SOL10 uses it (first real send not yet proven by z-agent). z-agent Lead tries moving SOL8/SOL9 into the project itself, herdrs me only if the owner must tap. Told owner in chat 17:1x |
 | 17:3x 10-20 | upload "Tensor64 and the N64's Underused Hardware - An Esoteric-Feature Audit" + "Any inspiration here?" | verbatim 2026-10-20_owner_upload_esoteric_feature_audit_v1.md; assessment 2026-10-20_esoteric_feature_audit_assessment_v1.md | ANSWERED in chat: mostly done/measured (LUV+acc = SOL7 loss; RSP norm/softmax = SOL5 10-15 loss 580/639 ms; VI +0.32/+0.99%; CDE <0.2%; LD/SD already o64; TLB not needed). Carry-over = fixed-point-end-to-end block contract -> BACKLOG for the SIM/architecture pick; no new thread |
 
+## HANDOFF #40 (19:4x PDT 2026-10-20, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: none active (ladder-scorer goal MET 18:4x). Owner asks this session: none new (only peers). Owner told the ladder result in chat 19:4x.
+LADDER SCORED (ledger dcac0f1): scorer 327bff4 unchanged, inputs 36/36 zhash OK; output Tensor64-Private/working/cloud_ladder_v1/
+  score_20261020.{md,json}. f 0.0074. LIFT: C3 ping-pong 2x2 -0.0888 (gap grows), C1 Engram 12x -0.0408, C4 FFN 1344 -0.0166;
+  C2 MoE 32x512 NO LIFT +0.0558 (near-uniform router 0.99, the dense-gap pattern again). All within 667-1000 ms alone.
+NEXT 1 (t64-lead asked, peer 19:4x): send it my arm list for the FIRST G2 WAVE (G2 views ready on WRX80 F:\Tensor64\g2\out\g2_view_train/val).
+  Its news to use: L7b ADOPT static MoE dispatch + compile (ledger f5ac2b9); L18c CONFIRMED NorMuon at 200M (1bdff8c). My draft:
+  combined C1+C3(+C4) arm vs X0 at G2, 2 seeds of X0; check the C3 ring cost first (SIM 568.2 vs MEASURED-PHYS no-ring 843.5; x5g3
+  ring 492.4 measured) so the combo's N64 ms is known before the GPU spend; MoE out of the wave (two ladders worse). One concise msg.
+NEXT 2: MC600/G1 views on the six final.pt (results/<arm>/final.pt; T64 Lead tools) -> secondary ledger line; map survivors to ms/token.
+NEXT 3: SOL8 1df0 / SOL9 2c46 still input_required at 18:25 (owner clicks Next); SOL10 after one closes (recipe #37).
+STANDING: concise agent text (owner 18:5x via CLAUDE.md): lead with ask/result, paths + shas, no recap; batch; "no reply needed".
+
 ## RESTART #39 (18:25 PDT 2026-10-20, machine clock; #38's "18:5x" label was really 18:2x) - READ FIRST
 /goal MET 18:4x: scorer a8fbe92 (agy-flash) + my review fixes 327bff4 (pushed 18:38:52; results root 0 files at 18:38:45 and after),
   14/14 tests (l)-(n) fail on a8fbe92; ledger dc55909; t64-lead told (scorer + W4 actions, one msg, no reply needed); model_fit
@@ -1158,3 +1171,4 @@ Facts for picks (kept):
 - 18:1x RESTART #38 (self-clear). Owner asks last 60 min: 17:18 esoteric-audit upload row present, ANSWERED (7377e47). VI goal re-verified MET; goal UPDATED to W4 final grading. 18:2x glm-lead peer msg (batching closed; long answers on request) -> not requested. 18:5x W4 graded 9dee2e7 + ledger ddc1cd0; owner told. Self-clear #38 at ~210k.
 - 18:25 RESTART #39 (self-clear). Owner asks last 60 min: none new (18:1x rows present). No active goal at restart (#38 W4 goal was met + cleared). Live: SOL8/SOL9 input_required, ladder results empty. New goal = pre-registered ladder scorer: task 836974f -> zd 20261020-182825-d24f (agy-flash); goal scheduled via herdr-goal self.
 - 18:28-18:39 ladder scorer goal: zd d24f agy-flash a8fbe92 (6.5 min); independent 8-scenario fixture review found 3 defects (float boundary, append-mode restarts, fallback for unscored arms) -> 327bff4; ledger dc55909; model_fit d6b3a13; t64-lead batched msg sent. mac-host-lead 18:3x: SC64/Private write hold until "swapped" (no session of mine running; no reply needed).
+- 18:5x-19:4x Private->Vault move hold lifted (swapped, symlink verified 43a85dd). t64-lead: six arms landed -> scored unchanged (327bff4), ledger dcac0f1; owner told; self-clear #40 at ~200k.
