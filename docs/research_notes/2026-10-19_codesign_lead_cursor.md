@@ -115,6 +115,21 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## HANDOFF #49 (21:5x PDT 2026-10-20, self-clear at ~215k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal x5 v4 DONE (all items): predictions 705634f < first session; 6/6 sessions strict PASS (s1 F1024 after verifier fix 938fc74);
+  scorer eb5c418 (Sonnet medium 7d02, reviewed, model_fit z-agent 26a2506+2c9c9a5); results note 3872ed4; ledger df0bb5f; owner told
+  in chat 21:5x. Score: interval 7/21, binary 8/8 (Brier 0.054; 0.154 as-run). MEASURED-PHYS F1024 p5 471.8 / deferred 522.1 /
+  tokstart 557.3; F1344 556.2 / 617.4 / 658.4. Cause: SD job waits for L2 (issued at the token boundary). No active goal now.
+Owner asks: none new since #47.
+NEXT 1 (pick as next goal): X5 v5 `sd_hold_at_boundary` case (hold L2 until the SD job ends; ANALYTIC ~+10 ms vs +50/+61):
+  task via `zd send --auto bounded-code` (ROM from heldout_x5_v4 sources; also add a steady-state mode = decode 2+ tokens so the
+  F1344 PI-bound tail shows); freeze predictions before the console; also fix the phase model (drop the 24.9 ms fitted gap; L2 at
+  the boundary, slot-gated L3, steady-state next-token loads).
+NEXT 2: review 337a (model check; property-1 mutant must fail with a counterexample), then schedule-tooling step 2 (SimPy replay of
+  the v4 trace; event schema from x5v4_trace.h). NEXT 3: wave40 results (t64-lead) per its pre-registered rule. NEXT 4 (older):
+  MC600/G1 on six ladder final.pt; SOL8 1df0 / SOL9 2c46 input_required; SOL10 after one closes.
+Workers in flight: 337a (claude-sonnet high, wA:p22) still alive at 21:2x. Console: idle, parked.
+
 ## RESTART #48 (21:14 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review 21:14: KEEP (x5 v4 console-scored goal; item 1 done 705634f, items 2-4 in progress; proof transcript-visible; no
   clock targets). Re-set via herdr-goal (scheduled after the turn). Owner asks: none new since #47.
@@ -1345,3 +1360,4 @@ Facts for picks (kept):
 - 2026-10-20 21:0x PDT handoff #45: W6 goal done; survey accepted; step 1 re-dispatched 337a; x5 v4 ROMs reviewed (no defect); next = freeze predictions then console.
 - 2026-10-20 21:1x restart #46: goal UPDATED (W6 done -> x5 v4 console scored); predictions frozen 705634f (ANALYTIC phase model fitted to W7 v3 p5); console batch launched 21:11:45 (Moshi wA:t23); handoff #47 e45c0d0; self-clear at ~204k.
 - 2026-10-20 21:14 PDT restart #48: goal KEPT (x5 v4 items 2-4 in progress; proof unchanged, no clock targets); scorer task 8edb6d6 -> zd 7d02 (Sonnet medium); one combined bg wait.
+\n- 2026-10-20 21:5x PDT handoff #49: x5 v4 goal DONE (3872ed4 note, df0bb5f ledger, 938fc74 verifier fix, eb5c418 scorer); owner told; self-clear at ~215k.\n
