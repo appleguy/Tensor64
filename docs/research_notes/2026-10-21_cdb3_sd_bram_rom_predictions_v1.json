@@ -7,7 +7,10 @@
   "source_commit": "f0590cb (main: 4ea98c2 + 4b5f772 MoE flags off, 796fdec + e813d35 SD_BRAM)",
   "rom_sha256": "5333766a8ff8dc6dc2a5e9d81fad0e6bf4c3c80ede8e518a12ea32fbbc6fdf06",
   "expected_json_sha256": "3df57ac8a7da2c9ada000f06e1712f12f4b65bca54a07239fe7b66fa3ad5290d (byte-identical to ChatGPT final_committed)",
-  "cases": ["p5_sd8_hold_steady", "p5_sd8_bram_steady"]
+  "cases": [
+   "p5_sd8_hold_steady",
+   "p5_sd8_bram_steady"
+  ]
  },
  "basis": {
   "label": "SIM gap: the x5v6 phase model has no BRAM policy, so these are MEASURED-PHYS numbers composed ANALYTIC (no LLM time estimate)",
@@ -16,9 +19,33 @@
   "why_band_wide": "the ROM adds per-gap issue + 512 B BRAM copies and main-thread BUSY polling not present in the probe; CDB3 is PI-bound so most of it should hide, but the poll latency is untested"
  },
  "predictions": [
-  {"id": "B1", "claim": "strict verifier PASS: tokens + logits CRCs match expected.json in both cases, BRAM re-read failures 0, no BRAM copy or command issue during a weight DMA, errors []", "p": 0.75},
-  {"id": "B2", "claim": "control p5_sd8_hold_steady wall = 950.99 ms within +-0.5% [946.24, 955.74]", "p": 0.85},
-  {"id": "B3", "claim": "p5_sd8_bram_steady wall - control wall (same session) = -5.4 ms, band [-7.0, -2.0]", "p": 0.65},
-  {"id": "B4", "claim": "weight PI per layer load (median pi_transfer_ticks) equal in both cases within +-0.5% (BRAM SD reads do not slow weight DMA)", "p": 0.8}
- ]
+  {
+   "id": "B1",
+   "claim": "strict verifier PASS: tokens + logits CRCs match expected.json in both cases, BRAM re-read failures 0, no BRAM copy or command issue during a weight DMA, errors []",
+   "p": 0.75
+  },
+  {
+   "id": "B2",
+   "claim": "control p5_sd8_hold_steady wall = 950.99 ms within +-0.5% [946.24, 955.74]",
+   "p": 0.85
+  },
+  {
+   "id": "B3",
+   "claim": "p5_sd8_bram_steady wall - control wall (same session) = -5.4 ms, band [-7.0, -2.0]",
+   "p": 0.65
+  },
+  {
+   "id": "B4",
+   "claim": "weight PI per layer load (median pi_transfer_ticks) equal in both cases within +-0.5% (BRAM SD reads do not slow weight DMA)",
+   "p": 0.8
+  }
+ ],
+ "rerun_4aebea3": {
+  "frozen_at": "2026-10-21 17:0x PDT, before the second console run",
+  "why": "run 1 (ROM 5333766a, capture bram_20261021-164318): control case completed; BRAM case failed in prefill tok 2 (prepare saw sd_failed set by a silent bram_gap_service failure), then free(-1) crash in the fail path",
+  "rom_sha256": "c29dc515047f6333ddf371c439f3c511dfab06b3f7ec3e3ed6fc42d04d746f37",
+  "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_bram/main_4aebea3/g5l2",
+  "changes": "logging only on the failure path + steady_logits init before the first goto fail; no change to the success path",
+  "predictions": "B1-B4 unchanged; B1 for run 1 is MISS (scored in the results note)"
+ }
 }
