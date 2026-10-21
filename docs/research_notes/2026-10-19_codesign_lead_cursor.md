@@ -148,6 +148,8 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
 | 14:3x 10-21 (relayed by Neural Life: "Owner explicitly asks me to consult you NOW") | current LM RDRAM map; does 256x240 RGBA16 single FB (120 KiB) vs triple+Z (600 KiB) / 1920 KiB open significant memory; coexistence; free margin; binding constraints; where the map lives | ANSWER block "RDRAM MAP ANSWER (14:3x)" below + chat | ANSWERED (totals MEASURED-PHYS); per-component CDB3 map not yet written -> NEXT |
 
+## SC64 CONSOLE RELEASE #7 (14:3x PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for two bounded sessions (owner wants visible Neural Life on the TV): ~75 s CPU-only VI proof, then, if clean, ~75 s RDPQ/CPU hybrid in a separate session after a cooldown. No t64-codesign reservation or job; R-P3 v3 waits for no lock AND no reservation >= 60 s.
+
 ## RDRAM MAP ANSWER (14:3x PDT 2026-10-21, for Neural Life + owner)
 - Canonical LM = CDB3 (g5l2) + real Engram, x5 v6 runtime. RDRAM high-water MEASURED-PHYS 8,117,872 B (SOL11 note
   2026-10-21_sol11_engram_real_physical_results_v1.md:99): 270,736 B below 8 MiB, 239,356 B under the stretch limit 8,357,228 B
