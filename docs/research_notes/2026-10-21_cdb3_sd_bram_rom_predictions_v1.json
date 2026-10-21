@@ -1,0 +1,24 @@
+{
+ "title": "CDB3 g5l2 real-Engram SD->SC64-BRAM lookahead ROM vs sd8_hold control, frozen before any console run",
+ "frozen_at": "2026-10-21 16:5x PDT, t64-codesign (commit time is authoritative)",
+ "owner_basis": "12:0x selector 'Do it before SOL11 (Recommended)' (SD/PI overlap); standing console OK; rule 13:5x: predictions come from the simulator",
+ "rom": {
+  "build": "/Volumes/NVM/Tensor64-Private/working/heldout_x5_v6_bram/main_f0590cb/g5l2",
+  "source_commit": "f0590cb (main: 4ea98c2 + 4b5f772 MoE flags off, 796fdec + e813d35 SD_BRAM)",
+  "rom_sha256": "5333766a8ff8dc6dc2a5e9d81fad0e6bf4c3c80ede8e518a12ea32fbbc6fdf06",
+  "expected_json_sha256": "3df57ac8a7da2c9ada000f06e1712f12f4b65bca54a07239fe7b66fa3ad5290d (byte-identical to ChatGPT final_committed)",
+  "cases": ["p5_sd8_hold_steady", "p5_sd8_bram_steady"]
+ },
+ "basis": {
+  "label": "SIM gap: the x5v6 phase model has no BRAM policy, so these are MEASURED-PHYS numbers composed ANALYTIC (no LLM time estimate)",
+  "control_measured": "SOL11 CDB3 real g5l2 p5_sd8_hold_steady 951.012 / 950.967 ms, mean 950.99 (2026-10-21_sol11_engram_real_physical_results_v1.md:85-86)",
+  "bram_delta_measured": "SD->BRAM overlap probe: 8-read token serial 77.61 vs overlap 72.18 ms = -5.41 ms (contiguous) / -5.44 (scattered), weight DMA not slowed (2026-10-21_sd_pi_overlap_physical_results_v1.md:5,34-35)",
+  "why_band_wide": "the ROM adds per-gap issue + 512 B BRAM copies and main-thread BUSY polling not present in the probe; CDB3 is PI-bound so most of it should hide, but the poll latency is untested"
+ },
+ "predictions": [
+  {"id": "B1", "claim": "strict verifier PASS: tokens + logits CRCs match expected.json in both cases, BRAM re-read failures 0, no BRAM copy or command issue during a weight DMA, errors []", "p": 0.75},
+  {"id": "B2", "claim": "control p5_sd8_hold_steady wall = 950.99 ms within +-0.5% [946.24, 955.74]", "p": 0.85},
+  {"id": "B3", "claim": "p5_sd8_bram_steady wall - control wall (same session) = -5.4 ms, band [-7.0, -2.0]", "p": 0.65},
+  {"id": "B4", "claim": "weight PI per layer load (median pi_transfer_ticks) equal in both cases within +-0.5% (BRAM SD reads do not slow weight DMA)", "p": 0.8}
+ ]
+}
