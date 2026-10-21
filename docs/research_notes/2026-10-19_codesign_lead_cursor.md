@@ -133,6 +133,31 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 11:4x 10-21 (restart #70, mid-turn, 2nd) | "Continually improve the agent skills to be more useful, better structured hierarchy without being overly wordy, enabling agents to drill down to more details, etc" | this row; skills side is mine (18:2x 10-19 row) | STANDING: each time I use an n64-research or .agents skill, fix what I found missing/wrong: short SKILL.md (purpose, when, key facts, links), details in drill-down reference files one level down; n64-research stays local-only (never push). First: n64-summercart64 SD-path/arbiter drill-down from this SD/PI work |
 | 11:5x 10-21 (restart #70, mid-turn, 3rd) | "As a backlog item to research, please explore whether the SC64 FPGA implementation has any spare logic elements to potentially build custom support that would enable a more effective system for us. Ideally, while retaining all of its existing capabilities, but a side-thread should also explore what a more custom Tensor64 firmware could achieve. I wouldn't want any of the ML compute to happen on the FPGA, but purely data movement utilities to maximize the PI bus, SDRAM, and SD Card handling would be OK. Make sure you're keeping track of all of my owner ideas / requests and dispatching them via efficient zd channels when possible, whether to Qwen, GLM Flash, DSv4.1 Flash, or ChatGPT Web, etc." | this row; zd research task (see LOG) | OPEN: (a) spare-LE survey keeping stock features, (b) side-thread custom T64 gateware/firmware (data movement only, no ML compute on FPGA); dispatch via zd (cheap channel first); STANDING: every owner idea -> row here + zd dispatch where delegable |
 
+## HANDOFF #71 (11:5x PDT 2026-10-21 machine clock, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (updated at #70): goals/t64-codesign.txt = (A) SD/PI overlap probe, then (B) SOL11 console. Re-set at restart with herdr-goal self.
+IN FLIGHT (re-arm ONE bg wait at restart: tmp/t64-codesign/wait_r70.sh 247e5ad 20261021-115638-9313 20261021-115325-0fdb):
+  zd 9313 (Sonnet medium, wA:p2F): SD/PI overlap probe ROM+runner+verifier, task b2f62f1 (2026-10-21_task_sd_pi_overlap_probe_v1.md).
+  zd 0fdb (Luna xhigh, wA:p2E): SC64 FPGA spare-capacity + data-mover survey, task 48f43c6 (owner 11:5x FPGA ask).
+  CDB3 verdict still pending (t64-lead GPU0) -> apply frozen s1_pick_rule first when it lands (paused goal text).
+SD/PI FINDINGS (SOURCE, SC64 a1e7996 + libdragon trunk-e356bf3f56f7; not yet in a note): memory_arbiter.sv gates SD-DMA->SDRAM by
+  pi_sdram_active (set at ALEH for 0x1000_0000-0x13FF_FFFF, cleared at end_op; PGS=15 => whole 64 KiB chunk), never gates ->BRAM
+  (0x1FFE_0000, 8 KiB). cfg.c CMD_ID_SD_READ accepts BRAM. libcart sc_card_rd_dram = SECTOR_SET+poll, SD_READ->BRAM+poll, PI copy;
+  libdragon io_write spins on __dma_busy() first => 10-17 RDRAM_CONC_* (sd_engram_probe.c:597-660), 10-19 sd_tail_probe finding 2 and
+  x5 sd_hold were serialized BY CONSTRUCTION. Repo async driver sc64_sd_engram_prefetch targets SDRAM 0x13F00000 (gated; 10-19 finding 5
+  bytes never landed). Device LCMXO2-7000HC-6TG144C. ANALYTIC gain if hidden: ~8 x (0.89 - ~0.1) = ~6.3 ms/token (not 12-18).
+  TODO: predictions file frozen (commit) BEFORE the probe console run (ranges drafted in my head: C0 0.80-0.95 ms; C2 64K 4.3-4.6 ms;
+  C3 total-C2 <= issue+copy+30 us, busy_at_first_poll=0 in >=95%; C4 saved 5.0-7.5 ms per 8-read token; scatter vs contig <=1%;
+  DMA slowdown <=0.5%; C6 SDRAM target NOT hidden (completion after DMA end) or ERROR). Then skills fix: n64-summercart64 +
+  n64-cartridge-streaming-engram "0% overlap" bullets -> "serialized by libcart ordering; BRAM path untested/tested" + drill-down
+  ref file sc64 SD path (owner 11:4x skills ask).
+SOL11 REVIEW of 5958f8a (partial): x5v6_engram_real.h OK (hash consts = e2e_core.c:273-303; epilogue = :393-420). host_engram_replay.c
+  runs full decode + logits CRCs, inject at prepare_layer pidx==1. Dirty x5v6_main.c (my #69 fix: log eng_lba/eng_ent as read) KEEP,
+  commit with the review. OPEN: (R1) find where e_step calls be.prepare_layer (not in e2e_core.c) and confirm call index == ROM pass
+  index; (R5) ROM CPU-ref (x5v6_main.c ~1033) compares eng_q6[3] with sd_buf rows after the steady block (~998): does steady overwrite
+  sd_buf?; (R6) evidence_ticks inside the token window: check scoring rule 0a0ffdb subtracts or accepts; then verifier diff
+  (verify_heldout_x5_v6.py must recompute the LBA from ids and compare with the logged lba), builder --engram, run host tests myself.
+  Then rebuild ROMs from one commit -> SOL11 batch after the SD/PI probe console run (owner order).
+
 ## RESTART #70 (11:4x PDT 2026-10-21 machine clock; #69's "11:5x/12:0x" labels ran ahead) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review: UPDATED (owner 12:0x selector put the SD/PI overlap probe before the SOL11 console batch): goal = (A) SD/PI overlap verdict +
   probe, then (B) SOL11 real Engram console; same proof items plus the SC64 source locators; no clock targets. herdr-goal self scheduled.
@@ -1755,3 +1780,4 @@ Facts for picks (kept):
 - 10:5x 10-21: glm-lead ask -> fresh3 prompt set (3 gradeable closed-book prompts) sent; fallback-13 triaged (02/04/06/09/11 stale).
 - 11:03 10-21: zd pending: dismissed stale bb6e/a15a/f7db/0387. SOL11 (8d94) stopped at turn 1 on a REAL brief error of mine: export_engram_v2.py writes INT8 rows (66 B incl FP16 scale) + FP32 Wk/Wv, not INT4; z-agent-lead sent the contract answer in turn 7 (relayed owner selector, label ~11:10 vs file 11:01) = INT4 rows + INT4 Wk/Wv fixed-point = my call too (backlog engram_v2 table_bits 4, QAT 0.85). Thread findings to use: e2e_decoder_v1/e2e_core.c:320-344,393-420 has a real CPU Engram v2 forward (INT8 rows) and the v2 blob loader takes INT4 Wk/Wv (:49-64); X5 SD lookup = MurmurHash2 synthetic stand-in (x5v6_engram.h:3-17); insertion point = sd_pass1_ready at pidx==1 (x5v6_main.c:541-547,585-587) with global state.x. Fit note: stop-on-contradiction worked (caught my error in 1 turn).
 - 11:2x 10-21 handoff #68: goal paused (S1 verdicts pending); SOL11 committed 8104cef (frozen 99ac4aca); SOL10 v2 in flight 4c6c; next = pick on verdict + SOL11 build task; self-clear at ~200k.
+- 11:4x-11:5x 10-21 restart #70: goal UPDATED (SD/PI first per owner selector); 3 owner asks (SC64 skills push, skills hierarchy, FPGA data-mover) rows added; SC64 source traced (BRAM path ungated; prior 0% overlap = libcart ordering); tasks b2f62f1 -> zd 9313 (probe) and 48f43c6 -> zd 0fdb (FPGA survey); SOL11 review partial; handoff #71.
