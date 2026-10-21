@@ -146,6 +146,41 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 13:5x 10-21 (selector) | graphics scope -> "Token text console (Recommended), Lower-res / VI-off windows, Small animated visual" + "Some kind of very small visual, can be updated between tokens, even just as a loading indicator, or some kind of cheap fading effect to add new tokens" | graphics-interleave plan (after RDRAM timings) | OPEN: SIM RDRAM-contention model for these 4 graphics loads, calibrated by a probe |
 | 13:5x 10-21 | "Let's stop using LLMs to estimate times, and instead always use the simulator plus LLMs improving the simulator implementation and sophistication, writing physical code to ground / tune the simulator, ensuring our modeling is complex enough to capture the nuances of the hardware like the SC64 BRAM stuff, etc. From now on, try to use GLM and/or DS runs for reasoning, model architecture, complex code improvements, overall audits, simulator development, etc." | memory feedback-sim-not-llm-time-estimates.md; relayed verbatim to glm-lead + z-agent-lead | STANDING: frozen predictions = SIM output (or "SIM gap" + calibration probe); no LLM ms forecasts; GLM/DS for SIM dev/architecture/audits |
 
+## HANDOFF #79 (14:1x PDT 2026-10-21, self-clear at ~250k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, updated 14:1x: onboard done, Pak pending; SIM item = consequence + t64_20 dispatch).
+R-P3 RESULTS (MEASURED-PHYS, console SC64A9NQ69, VI blanked):
+  v1 f60578e capture .../rdram_ras_v1/captures/20261021-135714: chip 2 ISO sense 7->8 -> 131068/131072 row-miss words wrong; failed closed.
+  v2 03b0ad4 capture .../20261021-140427 (DONE crc/lines match; PI ref ok; chip 2 strict replay -> summary_chip2.json there):
+    chip 2 BASE hit 345.86 / miss 426.75 ns/load, fill_seq 37.98 MB/s, SP 4 KiB 373.6 MB/s. SLOW (+1): sense 131070, precharge 131071,
+    exp_restore 65452 (dirty half), imp_restore 2088 wrong -> every slower step corrupts. Tighter: each field alone to 0 bit-exact;
+    combo 0/0/0/0 FAIL (88 + 219 dwell words), 1/1/1/1 PASS full+3 s dwell, margin 1/2/2/2 PASS. Miss latency over 26 passing
+    tighter settings: -0.03%..+0.09% (V5 HIT) -> RAS buys NO latency. Mechanism: NEC datasheet (Table 8-1, Eq 8-3/8-4: boot values sit
+    exactly at the core minima; tRetrySensedClean 88 ns) + n64brew RDRAM_Interface (RI has no retry logic, resends after a fixed wait).
+    chip 4 ISO: others_unchanged=0 (B-P1: both Pak dies read DEVICE_ID 4 -> write likely reaches chip 6 = stack) -> failed closed.
+    Scores V1-V8 in docs/research_notes/2026-10-21_rdram_ras_p3_predictions_v3.json (41a25a1). RI_ERROR read 7 throughout (sticky).
+  v3 Pak ROM 98d0cc2 (T64_RAS_PAK=1) sha afb020a4fdf6c2db21924e42bc4215a6c9f2995ca2dbc8e51781546f1635ad63, receipt
+    build_receipt_98d0cc2_pak.json, ROM .../rom/t64_rdram_ras_98d0cc2_pak.z64; predictions P1-P5 frozen 41a25a1. NOT RUN.
+CONSOLE: release #3 to Neural Life (v7 ~2 min). My v2 waiter misread NL's 9 s lock as "finished" -> new waiter must require no lock AND
+  no reservation for >= 60 s continuous (NL asked to reserve first).
+NEXT (order):
+  1. Wait (one background job) for no lock + no reservation >= 60 s, then run v3: python3 scripts/run_rdram_probe_physical.py --rom
+     /Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/rom/t64_rdram_ras_98d0cc2_pak.z64 --expect-sha afb020a4...ad63 --done-prefix
+     'T64RAS,DONE' --output .../rdram_ras_v1/captures/<stamp> --session-limit 600 --purpose "R-P3 v3 Pak RAS writes (restored)";
+     verify: python3 benchmarks/n64/rdram_ras_probe/verify_capture.py --log <cap>/usb_log.txt --build-id 98d0cc2 -o <cap>/summary.json
+     (pak mode from META). Hang -> PushNotification asking for a POWER CYCLE. Score P1-P5.
+  2. Results note docs/research_notes/2026-10-21_rdram_ras_physical_results_v1.md (v1/v2/v3, mechanism with locators, scores) + ledger
+     row; tell owner in chat AND file card: onboard + Pak most aggressive = 1/1/1/1 bit-exact but ZERO latency gain (RI fixed wait);
+     slower always corrupts; Pak register alias. Remaining RDRAM lever: RI_REFRESH Clean/DirtyRefreshDelay 52/54 RCP cycles (ANALYTIC:
+     tRetryRefresh variable part 5x(2P+S+I) drops 95->20 cyc at 1/1/1/1 = 300 ns/refresh -> delay ~52->~33; refresh every 63.5 us
+     -> <=0.48% of RDRAM-bound time; matters for the PI-bound token only if refresh stalls hold PI DMA; needs RAS tightened on ALL chips
+     incl. 0/6). Offer owner a selector: RI refresh-delay probe (PI 64 KiB DMA time vs delay) or stop RDRAM timing here.
+  3. t64_20 GLM/DS prompt (RDRAM contention SIM for the 4 owner graphics loads): draft tmp/t64-codesign/t64_20_prompt_draft.txt; add the
+     R-P3 facts; write grading file glm_ds_prompts_20261021/t64_20_grading_v1.md (held out: VI-active row-miss d0 433.2 vs 424.2;
+     cached fill 64K VI-active d0 441.5 / d1 427.3 vs 413.5; stride-2K fill 513.9/502.0; SP DMA ticks/KiB 172.2/165.9 vs 157.9/157.8;
+     later the graphics probe); prompts json + SHA256SUMS; peer note to glm-lead (session colibri-optimization-20261014-9e) with owner
+     words verbatim (13:35 + 13:37 + 13:40 graphics selector), let it pick GLM vs DS. Commit.
+  4. Then HANDOFF #77 NEXT 5 (score t64_19 answers when they land) and HANDOFF #75 NEXT 1-3, 5.
+
 ## SC64 CONSOLE RELEASE #3 (14:1x PDT 2026-10-21): t64-codesign RELEASES the console to Neural Life for one bounded ~2 min v7 viewing ROM (sha 00c6e16b...). Note: release #2's session held the lock only 14:04:18-14:04:27 (Neural Life reports display_show assert + RSPQ callback crash, both recovered/parked); my R-P3 v2 waiter read the release as "session finished" and ran 14:04:27-14:04:56. Fix: my next console job waits for no lock AND no reservation; Neural Life asked to `sc64_reserve.py reserve --who neural-life --minutes 10` first. My next job: R-P3 v3 (Pak) after Neural Life's slot.
 
 ## SC64 CONSOLE RELEASE #2 (14:0x PDT 2026-10-21): t64-codesign RELEASES the SC64/console to Neural Life for one bounded 2-3 min viewing/capture session (request relayed in my session 14:0x). My R-P3 run ended 13:57 (5.7 s locked; ROM failed closed at ISO, chip 2 boot RAS 040a1c10 rewritten + read back equal, others never changed, parked by sc64_session). No t64-codesign console job queued; my next R-P3 run waits for a ROM change and will check `sc64_reserve.py status` first.
@@ -1949,3 +1984,4 @@ Facts for picks (kept):
 - 12:39-12:5x 10-21 restart #74: goal KEEP; 5958f8a review done (R1/R5/R6 ok, F1/F2 fixed 7ff1af4); 4 ROMs r2; DMEM 3424; scorer committed pre-results; SOL11 batch launched 12:44 wA:t2H.
 - 13:0x-13:3x 10-21: SOL11 6/6 PASS scored (4/6 HIT + bit-exact; (c) MISS: compute hidden); CDB3 g5l2 4/4 PASS, 6/6 HIT, 950.99 ms; fresh3 t64_17 scored; console released to Neural Life 13:31; owner told; goal met; handoff #75.
 - 13:5x 10-21 #77: goal proof re-verified (#76); owner asks 13:4x-13:5x recorded; t64_19 GLM/DS prompt 4da0632; owner rule SIM-not-LLM (memory); R-P3 RAS ROM 36742ed (not run); CDB3 s1997 confirmed (t64-lead) told owner; self-clear at ~251k.
+- 14:1x 10-21: R-P3 v1 (f60578e) fail-closed at ISO (sense+1 corrupts); v2 (03b0ad4) chip 2 complete: tighter RAS bit-exact to 1/1/1/1, miss latency unchanged (V5 HIT), slower always corrupts; chip 4 ISO alias -> v3 Pak ROM 98d0cc2 + predictions 41a25a1; console releases #2/#3 to Neural Life; t64_20 draft; HANDOFF #79.
