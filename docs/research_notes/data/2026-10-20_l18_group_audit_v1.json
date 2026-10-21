@@ -1,0 +1,2259 @@
+[
+  {
+    "name": "1_dense_looped_engram_v2_L255",
+    "category": "Dense Looped + Engram v2 (L255)",
+    "source": "W5P_X0_ctrl_L255recipe_50m / L255 recipe",
+    "total_params": 112080384,
+    "total_bytes_bf16": 224160768,
+    "normuon": {
+      "params": 7208960,
+      "bytes_bf16": 14417920,
+      "fraction": 0.06431955122494941,
+      "num_tensors": 23
+    },
+    "adamw": {
+      "total_params": 104871424,
+      "total_bytes_bf16": 209742848,
+      "fraction": 0.9356804487750506,
+      "num_tensors": 19,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4205056,
+        "engram_params": 100666368
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[128, 512]": {
+        "count": 6,
+        "numel": 393216,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.v_proj.weight",
+          "blocks.1.attn.v_proj.weight",
+          "blocks.2.attn.k_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.0.attn.k_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 8,
+        "numel": 2097152,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.attn.o_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.0.attn.o_proj.weight",
+          "engram.k_proj.weight",
+          "blocks.2.attn.q_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.1.attn.q_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[512, 1024]": {
+        "count": 3,
+        "numel": 1572864,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.shared_ffn.down_proj.weight",
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1024
+        ]
+      },
+      "normuon:[1024, 512]": {
+        "count": 6,
+        "numel": 3145728,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight"
+        ],
+        "shape": [
+          1024,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 9,
+        "numel": 4608,
+        "optimizer": "adamw",
+        "names": [
+          "final_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "engram.h_norm.weight",
+          "engram.k_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[147457, 64]": {
+        "count": 4,
+        "numel": 37748992,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.3",
+          "engram.tables.2",
+          "engram.tables.1"
+        ],
+        "shape": [
+          147457,
+          64
+        ]
+      },
+      "adamw:[245771, 64]": {
+        "count": 4,
+        "numel": 62917376,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          245771,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "2a_moe_8x512_shared_prevtoken_w5e_x3",
+    "category": "MoE 8x512 Shared + prev_token router",
+    "source": "queue_long_v2_append_wave35_w5e_moe_prevtokenearly_v1.json (W5E X3)",
+    "total_params": 128608768,
+    "total_bytes_bf16": 257217536,
+    "normuon": {
+      "params": 4861952,
+      "bytes_bf16": 9723904,
+      "fraction": 0.037804203209535446,
+      "num_tensors": 26
+    },
+    "adamw": {
+      "total_params": 123746816,
+      "total_bytes_bf16": 247493632,
+      "fraction": 0.9621957967904645,
+      "num_tensors": 27,
+      "breakdown": {
+        "other_decay_params": 18874368,
+        "no_decay_params": 4206080,
+        "engram_params": 100666368
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "routers.1.weight",
+        "shape": [
+          8,
+          512
+        ],
+        "numel": 4096,
+        "bytes_bf16": 8192,
+        "description": "Router gate weight"
+      },
+      {
+        "name": "routers.2.weight",
+        "shape": [
+          8,
+          512
+        ],
+        "numel": 4096,
+        "bytes_bf16": 8192,
+        "description": "Router gate weight"
+      },
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "routers.0.weight",
+        "shape": [
+          8,
+          512
+        ],
+        "numel": 4096,
+        "bytes_bf16": 8192,
+        "description": "Router gate weight"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [
+      {
+        "name": "blocks.0.experts.w_gate_up",
+        "shape": [
+          8,
+          512,
+          1024
+        ],
+        "numel": 4194304,
+        "bytes_bf16": 8388608,
+        "fraction_of_total_params": 0.032612893080509096
+      },
+      {
+        "name": "blocks.1.experts.w_down",
+        "shape": [
+          8,
+          512,
+          512
+        ],
+        "numel": 2097152,
+        "bytes_bf16": 4194304,
+        "fraction_of_total_params": 0.016306446540254548
+      },
+      {
+        "name": "blocks.0.experts.w_down",
+        "shape": [
+          8,
+          512,
+          512
+        ],
+        "numel": 2097152,
+        "bytes_bf16": 4194304,
+        "fraction_of_total_params": 0.016306446540254548
+      },
+      {
+        "name": "blocks.2.experts.w_gate_up",
+        "shape": [
+          8,
+          512,
+          1024
+        ],
+        "numel": 4194304,
+        "bytes_bf16": 8388608,
+        "fraction_of_total_params": 0.032612893080509096
+      },
+      {
+        "name": "blocks.1.experts.w_gate_up",
+        "shape": [
+          8,
+          512,
+          1024
+        ],
+        "numel": 4194304,
+        "bytes_bf16": 8388608,
+        "fraction_of_total_params": 0.032612893080509096
+      },
+      {
+        "name": "blocks.2.experts.w_down",
+        "shape": [
+          8,
+          512,
+          512
+        ],
+        "numel": 2097152,
+        "bytes_bf16": 4194304,
+        "fraction_of_total_params": 0.016306446540254548
+      }
+    ],
+    "shape_classes": {
+      "normuon:[128, 512]": {
+        "count": 6,
+        "numel": 393216,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.k_proj.weight",
+          "blocks.2.attn.v_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.1.attn.v_proj.weight",
+          "blocks.0.attn.v_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 17,
+        "numel": 4456448,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.attn.o_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight",
+          "engram.k_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight",
+          "blocks.1.attn.o_proj.weight",
+          "blocks.2.attn.q_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[8, 512]": {
+        "count": 3,
+        "numel": 12288,
+        "optimizer": "normuon",
+        "names": [
+          "routers.1.weight",
+          "routers.2.weight",
+          "routers.0.weight"
+        ],
+        "shape": [
+          8,
+          512
+        ]
+      },
+      "adamw:[8, 512, 1024]": {
+        "count": 3,
+        "numel": 12582912,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.0.experts.w_gate_up",
+          "blocks.2.experts.w_gate_up",
+          "blocks.1.experts.w_gate_up"
+        ],
+        "shape": [
+          8,
+          512,
+          1024
+        ]
+      },
+      "adamw:[8, 512, 512]": {
+        "count": 3,
+        "numel": 6291456,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.1.experts.w_down",
+          "blocks.0.experts.w_down",
+          "blocks.2.experts.w_down"
+        ],
+        "shape": [
+          8,
+          512,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 11,
+        "numel": 5632,
+        "optimizer": "adamw",
+        "names": [
+          "engram.k_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "lookahead.default_h",
+          "lookahead.early_norm.weight",
+          "engram.h_norm.weight",
+          "final_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[147457, 64]": {
+        "count": 4,
+        "numel": 37748992,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.2",
+          "engram.tables.1",
+          "engram.tables.3"
+        ],
+        "shape": [
+          147457,
+          64
+        ]
+      },
+      "adamw:[245771, 64]": {
+        "count": 4,
+        "numel": 62917376,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          245771,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "2b_moe_32x512_cloud_ladder_c2",
+    "category": "MoE 32x512 (Cloud Ladder C2)",
+    "source": "capacity_ladder_v1.json (C2_moe32x512) / W5E X4",
+    "total_params": 185268736,
+    "total_bytes_bf16": 370537472,
+    "normuon": {
+      "params": 4898816,
+      "bytes_bf16": 9797632,
+      "fraction": 0.026441676592428416,
+      "num_tensors": 26
+    },
+    "adamw": {
+      "total_params": 180369920,
+      "total_bytes_bf16": 360739840,
+      "fraction": 0.9735583234075715,
+      "num_tensors": 27,
+      "breakdown": {
+        "other_decay_params": 75497472,
+        "no_decay_params": 4206080,
+        "engram_params": 100666368
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "routers.1.weight",
+        "shape": [
+          32,
+          512
+        ],
+        "numel": 16384,
+        "bytes_bf16": 32768,
+        "description": "Router gate weight"
+      },
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "routers.2.weight",
+        "shape": [
+          32,
+          512
+        ],
+        "numel": 16384,
+        "bytes_bf16": 32768,
+        "description": "Router gate weight"
+      },
+      {
+        "name": "routers.0.weight",
+        "shape": [
+          32,
+          512
+        ],
+        "numel": 16384,
+        "bytes_bf16": 32768,
+        "description": "Router gate weight"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [
+      {
+        "name": "blocks.0.experts.w_gate_up",
+        "shape": [
+          32,
+          512,
+          1024
+        ],
+        "numel": 16777216,
+        "bytes_bf16": 33554432,
+        "fraction_of_total_params": 0.09055610980149398
+      },
+      {
+        "name": "blocks.2.experts.w_gate_up",
+        "shape": [
+          32,
+          512,
+          1024
+        ],
+        "numel": 16777216,
+        "bytes_bf16": 33554432,
+        "fraction_of_total_params": 0.09055610980149398
+      },
+      {
+        "name": "blocks.1.experts.w_gate_up",
+        "shape": [
+          32,
+          512,
+          1024
+        ],
+        "numel": 16777216,
+        "bytes_bf16": 33554432,
+        "fraction_of_total_params": 0.09055610980149398
+      },
+      {
+        "name": "blocks.1.experts.w_down",
+        "shape": [
+          32,
+          512,
+          512
+        ],
+        "numel": 8388608,
+        "bytes_bf16": 16777216,
+        "fraction_of_total_params": 0.04527805490074699
+      },
+      {
+        "name": "blocks.0.experts.w_down",
+        "shape": [
+          32,
+          512,
+          512
+        ],
+        "numel": 8388608,
+        "bytes_bf16": 16777216,
+        "fraction_of_total_params": 0.04527805490074699
+      },
+      {
+        "name": "blocks.2.experts.w_down",
+        "shape": [
+          32,
+          512,
+          512
+        ],
+        "numel": 8388608,
+        "bytes_bf16": 16777216,
+        "fraction_of_total_params": 0.04527805490074699
+      }
+    ],
+    "shape_classes": {
+      "normuon:[128, 512]": {
+        "count": 6,
+        "numel": 393216,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.k_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.2.attn.v_proj.weight",
+          "blocks.1.attn.v_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 17,
+        "numel": 4456448,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.2.attn.q_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight",
+          "blocks.1.attn.o_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "engram.k_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight",
+          "blocks.0.attn.o_proj.weight",
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[32, 512]": {
+        "count": 3,
+        "numel": 49152,
+        "optimizer": "normuon",
+        "names": [
+          "routers.1.weight",
+          "routers.2.weight",
+          "routers.0.weight"
+        ],
+        "shape": [
+          32,
+          512
+        ]
+      },
+      "adamw:[32, 512, 1024]": {
+        "count": 3,
+        "numel": 50331648,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.0.experts.w_gate_up",
+          "blocks.2.experts.w_gate_up",
+          "blocks.1.experts.w_gate_up"
+        ],
+        "shape": [
+          32,
+          512,
+          1024
+        ]
+      },
+      "adamw:[32, 512, 512]": {
+        "count": 3,
+        "numel": 25165824,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.1.experts.w_down",
+          "blocks.0.experts.w_down",
+          "blocks.2.experts.w_down"
+        ],
+        "shape": [
+          32,
+          512,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 11,
+        "numel": 5632,
+        "optimizer": "adamw",
+        "names": [
+          "final_norm.weight",
+          "engram.k_norm.weight",
+          "engram.h_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "lookahead.default_h",
+          "lookahead.early_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[147457, 64]": {
+        "count": 4,
+        "numel": 37748992,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.3",
+          "engram.tables.2",
+          "engram.tables.1"
+        ],
+        "shape": [
+          147457,
+          64
+        ]
+      },
+      "adamw:[245771, 64]": {
+        "count": 4,
+        "numel": 62917376,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          245771,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "3a_engram_v1",
+    "category": "Engram v1 (legacy use_engram)",
+    "source": "T64CSConfig baseline with use_engram=True",
+    "total_params": 279849472,
+    "total_bytes_bf16": 559698944,
+    "normuon": {
+      "params": 7208960,
+      "bytes_bf16": 14417920,
+      "fraction": 0.025760134362519005,
+      "num_tensors": 23
+    },
+    "adamw": {
+      "total_params": 272640512,
+      "total_bytes_bf16": 545281024,
+      "fraction": 0.974239865637481,
+      "num_tensors": 14,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4205568,
+        "engram_params": 268434944
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[1024, 512]": {
+        "count": 6,
+        "numel": 3145728,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          1024,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 8,
+        "numel": 2097152,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.attn.o_proj.weight",
+          "blocks.0.attn.o_proj.weight",
+          "engram.k_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.2.attn.q_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[128, 512]": {
+        "count": 6,
+        "numel": 393216,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.k_proj.weight",
+          "blocks.2.attn.v_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.1.attn.v_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.1.attn.k_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 1024]": {
+        "count": 3,
+        "numel": 1572864,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.shared_ffn.down_proj.weight",
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1024
+        ]
+      },
+      "adamw:[512]": {
+        "count": 10,
+        "numel": 5120,
+        "optimizer": "adamw",
+        "names": [
+          "engram.k_norm.weight",
+          "final_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "engram.mem_norm.weight",
+          "engram.h_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[524287, 256]": {
+        "count": 2,
+        "numel": 268434944,
+        "optimizer": "adamw",
+        "names": [
+          "engram.bigram.weight",
+          "engram.trigram.weight"
+        ],
+        "shape": [
+          524287,
+          256
+        ]
+      }
+    }
+  },
+  {
+    "name": "3b_engram_v2",
+    "category": "Engram v2 (L255 shape)",
+    "source": "L255 recipe engram_v2 (orders [2,3], rows [147456, 245760])",
+    "total_params": 112080384,
+    "total_bytes_bf16": 224160768,
+    "normuon": {
+      "params": 7208960,
+      "bytes_bf16": 14417920,
+      "fraction": 0.06431955122494941,
+      "num_tensors": 23
+    },
+    "adamw": {
+      "total_params": 104871424,
+      "total_bytes_bf16": 209742848,
+      "fraction": 0.9356804487750506,
+      "num_tensors": 19,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4205056,
+        "engram_params": 100666368
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[1024, 512]": {
+        "count": 6,
+        "numel": 3145728,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          1024,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 8,
+        "numel": 2097152,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.q_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.0.attn.o_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "blocks.1.attn.o_proj.weight",
+          "engram.k_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[128, 512]": {
+        "count": 6,
+        "numel": 393216,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.attn.k_proj.weight",
+          "blocks.1.attn.v_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.2.attn.k_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.2.attn.v_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 1024]": {
+        "count": 3,
+        "numel": 1572864,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1024
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 9,
+        "numel": 4608,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.1.ffn_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "engram.h_norm.weight",
+          "engram.k_norm.weight",
+          "final_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[147457, 64]": {
+        "count": 4,
+        "numel": 37748992,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.2",
+          "engram.tables.3",
+          "engram.tables.1"
+        ],
+        "shape": [
+          147457,
+          64
+        ]
+      },
+      "adamw:[245771, 64]": {
+        "count": 4,
+        "numel": 62917376,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          245771,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "4_817M_arm_W5P_X2_engram12x_sd_50m",
+    "category": "817M Arm (Engram 12x SD)",
+    "source": "experiments/t64_quality/w5_codesign_proxy_ladder_v1.json (W5P_X2_engram12x_sd_50m)",
+    "total_params": 816731648,
+    "total_bytes_bf16": 1633463296,
+    "normuon": {
+      "params": 7208960,
+      "bytes_bf16": 14417920,
+      "fraction": 0.008826595635975648,
+      "num_tensors": 23
+    },
+    "adamw": {
+      "total_params": 809522688,
+      "total_bytes_bf16": 1619045376,
+      "fraction": 0.9911734043640243,
+      "num_tensors": 19,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4205056,
+        "engram_params": 805317632
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[128, 512]": {
+        "count": 6,
+        "numel": 393216,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.v_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.2.attn.k_proj.weight",
+          "blocks.1.attn.v_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 8,
+        "numel": 2097152,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.attn.o_proj.weight",
+          "engram.k_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.1.attn.o_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.2.attn.q_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[1024, 512]": {
+        "count": 6,
+        "numel": 3145728,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          1024,
+          512
+        ]
+      },
+      "normuon:[512, 1024]": {
+        "count": 3,
+        "numel": 1572864,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight",
+          "blocks.0.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1024
+        ]
+      },
+      "adamw:[512]": {
+        "count": 9,
+        "numel": 4608,
+        "optimizer": "adamw",
+        "names": [
+          "final_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "engram.h_norm.weight",
+          "engram.k_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[1179649, 64]": {
+        "count": 4,
+        "numel": 301990144,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.3",
+          "engram.tables.2",
+          "engram.tables.1"
+        ],
+        "shape": [
+          1179649,
+          64
+        ]
+      },
+      "adamw:[1966123, 64]": {
+        "count": 4,
+        "numel": 503327488,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          1966123,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "5a_wave40_G2W1_X0",
+    "category": "Wave40: G2W1_X0",
+    "source": "queue_long_v2_append_wave40_g2_first_wave_v1.json (G2W1_X0_s1996)",
+    "total_params": 112080384,
+    "total_bytes_bf16": 224160768,
+    "normuon": {
+      "params": 7208960,
+      "bytes_bf16": 14417920,
+      "fraction": 0.06431955122494941,
+      "num_tensors": 23
+    },
+    "adamw": {
+      "total_params": 104871424,
+      "total_bytes_bf16": 209742848,
+      "fraction": 0.9356804487750506,
+      "num_tensors": 19,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4205056,
+        "engram_params": 100666368
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[1024, 512]": {
+        "count": 6,
+        "numel": 3145728,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight"
+        ],
+        "shape": [
+          1024,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 8,
+        "numel": 2097152,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.attn.q_proj.weight",
+          "engram.k_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.2.attn.q_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.1.attn.o_proj.weight",
+          "blocks.0.attn.o_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[128, 512]": {
+        "count": 6,
+        "numel": 393216,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.attn.k_proj.weight",
+          "blocks.2.attn.v_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.1.attn.v_proj.weight",
+          "blocks.2.attn.k_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 1024]": {
+        "count": 3,
+        "numel": 1572864,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1024
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 9,
+        "numel": 4608,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.0.ffn_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "engram.h_norm.weight",
+          "engram.k_norm.weight",
+          "final_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[147457, 64]": {
+        "count": 4,
+        "numel": 37748992,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.3",
+          "engram.tables.1",
+          "engram.tables.2"
+        ],
+        "shape": [
+          147457,
+          64
+        ]
+      },
+      "adamw:[245771, 64]": {
+        "count": 4,
+        "numel": 62917376,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          245771,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "5b_wave40_G2W1_C3p_3x2x2",
+    "category": "Wave40: G2W1_C3p_3x2x2 (3 groups x 2 physical x 2 loops)",
+    "source": "queue_long_v2_append_wave40_g2_first_wave_v1.json (G2W1_C3p_3x2x2)",
+    "total_params": 118768128,
+    "total_bytes_bf16": 237536256,
+    "normuon": {
+      "params": 13893632,
+      "bytes_bf16": 27787264,
+      "fraction": 0.11698114834309757,
+      "num_tensors": 44
+    },
+    "adamw": {
+      "total_params": 104874496,
+      "total_bytes_bf16": 209748992,
+      "fraction": 0.8830188516569024,
+      "num_tensors": 25,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4208128,
+        "engram_params": 100666368
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[128, 512]": {
+        "count": 12,
+        "numel": 786432,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.v_proj.weight",
+          "blocks.5.attn.v_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.3.attn.k_proj.weight",
+          "blocks.4.attn.k_proj.weight",
+          "blocks.5.attn.k_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.4.attn.v_proj.weight",
+          "blocks.2.attn.k_proj.weight",
+          "blocks.1.attn.v_proj.weight",
+          "blocks.3.attn.v_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 14,
+        "numel": 3670016,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.attn.o_proj.weight",
+          "blocks.3.attn.o_proj.weight",
+          "blocks.5.attn.q_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.3.attn.q_proj.weight",
+          "engram.k_proj.weight",
+          "blocks.1.attn.o_proj.weight",
+          "blocks.4.attn.q_proj.weight",
+          "blocks.5.attn.o_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.2.attn.q_proj.weight",
+          "blocks.4.attn.o_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[512, 1024]": {
+        "count": 6,
+        "numel": 3145728,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.3.shared_ffn.down_proj.weight",
+          "blocks.4.shared_ffn.down_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight",
+          "blocks.5.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1024
+        ]
+      },
+      "normuon:[1024, 512]": {
+        "count": 12,
+        "numel": 6291456,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.5.shared_ffn.gate_proj.weight",
+          "blocks.5.shared_ffn.up_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.4.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "blocks.3.shared_ffn.gate_proj.weight",
+          "blocks.4.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.3.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          1024,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 15,
+        "numel": 7680,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.5.attn_norm.weight",
+          "blocks.4.ffn_norm.weight",
+          "engram.h_norm.weight",
+          "engram.k_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "blocks.3.attn_norm.weight",
+          "blocks.3.ffn_norm.weight",
+          "blocks.4.attn_norm.weight",
+          "blocks.5.ffn_norm.weight",
+          "final_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[147457, 64]": {
+        "count": 4,
+        "numel": 37748992,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.3",
+          "engram.tables.2",
+          "engram.tables.1"
+        ],
+        "shape": [
+          147457,
+          64
+        ]
+      },
+      "adamw:[245771, 64]": {
+        "count": 4,
+        "numel": 62917376,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          245771,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "5c_wave40_G2W1_COMBOnoC4",
+    "category": "Wave40: G2W1_COMBOnoC4 (3x2x2 + Engram 12x)",
+    "source": "queue_long_v2_append_wave40_g2_first_wave_v1.json (G2W1_COMBOnoC4)",
+    "total_params": 823419392,
+    "total_bytes_bf16": 1646838784,
+    "normuon": {
+      "params": 13893632,
+      "bytes_bf16": 27787264,
+      "fraction": 0.016873093025236888,
+      "num_tensors": 44
+    },
+    "adamw": {
+      "total_params": 809525760,
+      "total_bytes_bf16": 1619051520,
+      "fraction": 0.9831269069747631,
+      "num_tensors": 25,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4208128,
+        "engram_params": 805317632
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[512, 512]": {
+        "count": 14,
+        "numel": 3670016,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.1.attn.o_proj.weight",
+          "blocks.2.attn.q_proj.weight",
+          "blocks.4.attn.o_proj.weight",
+          "blocks.5.attn.q_proj.weight",
+          "engram.k_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.3.attn.o_proj.weight",
+          "blocks.5.attn.o_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.0.attn.o_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "blocks.3.attn.q_proj.weight",
+          "blocks.4.attn.q_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[512, 1024]": {
+        "count": 6,
+        "numel": 3145728,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.shared_ffn.down_proj.weight",
+          "blocks.4.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight",
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.3.shared_ffn.down_proj.weight",
+          "blocks.5.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1024
+        ]
+      },
+      "normuon:[128, 512]": {
+        "count": 12,
+        "numel": 786432,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.4.attn.v_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.3.attn.k_proj.weight",
+          "blocks.5.attn.k_proj.weight",
+          "blocks.5.attn.v_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.2.attn.v_proj.weight",
+          "blocks.3.attn.v_proj.weight",
+          "blocks.4.attn.k_proj.weight",
+          "blocks.2.attn.k_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.1.attn.v_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[1024, 512]": {
+        "count": 12,
+        "numel": 6291456,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.5.shared_ffn.up_proj.weight",
+          "blocks.5.shared_ffn.gate_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.3.shared_ffn.up_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.3.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.4.shared_ffn.gate_proj.weight",
+          "blocks.4.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          1024,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 15,
+        "numel": 7680,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.5.attn_norm.weight",
+          "blocks.5.ffn_norm.weight",
+          "final_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "blocks.3.attn_norm.weight",
+          "blocks.3.ffn_norm.weight",
+          "blocks.4.attn_norm.weight",
+          "blocks.4.ffn_norm.weight",
+          "engram.h_norm.weight",
+          "engram.k_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[1179649, 64]": {
+        "count": 4,
+        "numel": 301990144,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.1",
+          "engram.tables.2",
+          "engram.tables.3"
+        ],
+        "shape": [
+          1179649,
+          64
+        ]
+      },
+      "adamw:[1966123, 64]": {
+        "count": 4,
+        "numel": 503327488,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          1966123,
+          64
+        ]
+      }
+    }
+  },
+  {
+    "name": "5d_wave40_G2W1_COMBO_C4",
+    "category": "Wave40: G2W1_COMBO_C4 (3x2x2 + Engram 12x + FFN 1344)",
+    "source": "queue_long_v2_append_wave40_g2_first_wave_v1.json (G2W1_COMBO_C4)",
+    "total_params": 826368512,
+    "total_bytes_bf16": 1652737024,
+    "normuon": {
+      "params": 16842752,
+      "bytes_bf16": 33685504,
+      "fraction": 0.020381647842845203,
+      "num_tensors": 44
+    },
+    "adamw": {
+      "total_params": 809525760,
+      "total_bytes_bf16": 1619051520,
+      "fraction": 0.9796183521571548,
+      "num_tensors": 25,
+      "breakdown": {
+        "other_decay_params": 0,
+        "no_decay_params": 4208128,
+        "engram_params": 805317632
+      }
+    },
+    "validation": {
+      "all_params_assigned": true,
+      "dropped_params": [],
+      "overlaps": [],
+      "disjoint_check": true
+    },
+    "flagged_2d_weights_in_normuon": [
+      {
+        "name": "engram.v_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      },
+      {
+        "name": "engram.k_proj.weight",
+        "shape": [
+          512,
+          512
+        ],
+        "numel": 262144,
+        "bytes_bf16": 524288,
+        "description": "Engram projection"
+      }
+    ],
+    "flagged_3d_moe_expert_tensors": [],
+    "shape_classes": {
+      "normuon:[128, 512]": {
+        "count": 12,
+        "numel": 786432,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.attn.v_proj.weight",
+          "blocks.5.attn.k_proj.weight",
+          "blocks.0.attn.v_proj.weight",
+          "blocks.3.attn.k_proj.weight",
+          "blocks.4.attn.k_proj.weight",
+          "blocks.0.attn.k_proj.weight",
+          "blocks.1.attn.k_proj.weight",
+          "blocks.4.attn.v_proj.weight",
+          "blocks.5.attn.v_proj.weight",
+          "blocks.2.attn.k_proj.weight",
+          "blocks.1.attn.v_proj.weight",
+          "blocks.3.attn.v_proj.weight"
+        ],
+        "shape": [
+          128,
+          512
+        ]
+      },
+      "normuon:[512, 512]": {
+        "count": 14,
+        "numel": 3670016,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.attn.o_proj.weight",
+          "blocks.3.attn.o_proj.weight",
+          "blocks.5.attn.q_proj.weight",
+          "engram.v_proj.weight",
+          "blocks.1.attn.q_proj.weight",
+          "blocks.2.attn.o_proj.weight",
+          "blocks.3.attn.q_proj.weight",
+          "engram.k_proj.weight",
+          "blocks.1.attn.o_proj.weight",
+          "blocks.4.attn.q_proj.weight",
+          "blocks.5.attn.o_proj.weight",
+          "blocks.0.attn.q_proj.weight",
+          "blocks.2.attn.q_proj.weight",
+          "blocks.4.attn.o_proj.weight"
+        ],
+        "shape": [
+          512,
+          512
+        ]
+      },
+      "normuon:[512, 1344]": {
+        "count": 6,
+        "numel": 4128768,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.0.shared_ffn.down_proj.weight",
+          "blocks.3.shared_ffn.down_proj.weight",
+          "blocks.2.shared_ffn.down_proj.weight",
+          "blocks.4.shared_ffn.down_proj.weight",
+          "blocks.5.shared_ffn.down_proj.weight",
+          "blocks.1.shared_ffn.down_proj.weight"
+        ],
+        "shape": [
+          512,
+          1344
+        ]
+      },
+      "normuon:[1344, 512]": {
+        "count": 12,
+        "numel": 8257536,
+        "optimizer": "normuon",
+        "names": [
+          "blocks.2.shared_ffn.up_proj.weight",
+          "blocks.5.shared_ffn.gate_proj.weight",
+          "blocks.5.shared_ffn.up_proj.weight",
+          "blocks.1.shared_ffn.gate_proj.weight",
+          "blocks.4.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.gate_proj.weight",
+          "blocks.3.shared_ffn.gate_proj.weight",
+          "blocks.4.shared_ffn.up_proj.weight",
+          "blocks.2.shared_ffn.gate_proj.weight",
+          "blocks.0.shared_ffn.up_proj.weight",
+          "blocks.1.shared_ffn.up_proj.weight",
+          "blocks.3.shared_ffn.up_proj.weight"
+        ],
+        "shape": [
+          1344,
+          512
+        ]
+      },
+      "adamw:[512]": {
+        "count": 15,
+        "numel": 7680,
+        "optimizer": "adamw",
+        "names": [
+          "blocks.5.attn_norm.weight",
+          "blocks.4.ffn_norm.weight",
+          "engram.h_norm.weight",
+          "final_norm.weight",
+          "engram.k_norm.weight",
+          "blocks.0.ffn_norm.weight",
+          "blocks.0.attn_norm.weight",
+          "blocks.1.ffn_norm.weight",
+          "blocks.1.attn_norm.weight",
+          "blocks.2.attn_norm.weight",
+          "blocks.2.ffn_norm.weight",
+          "blocks.3.attn_norm.weight",
+          "blocks.3.ffn_norm.weight",
+          "blocks.4.attn_norm.weight",
+          "blocks.5.ffn_norm.weight"
+        ],
+        "shape": [
+          512
+        ]
+      },
+      "adamw:[12, 512]": {
+        "count": 1,
+        "numel": 6144,
+        "optimizer": "adamw",
+        "names": [
+          "step_embed.weight"
+        ],
+        "shape": [
+          12,
+          512
+        ]
+      },
+      "adamw:[8192, 512]": {
+        "count": 1,
+        "numel": 4194304,
+        "optimizer": "adamw",
+        "names": [
+          "embedding.weight"
+        ],
+        "shape": [
+          8192,
+          512
+        ]
+      },
+      "adamw:[1179649, 64]": {
+        "count": 4,
+        "numel": 301990144,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.0",
+          "engram.tables.1",
+          "engram.tables.2",
+          "engram.tables.3"
+        ],
+        "shape": [
+          1179649,
+          64
+        ]
+      },
+      "adamw:[1966123, 64]": {
+        "count": 4,
+        "numel": 503327488,
+        "optimizer": "adamw",
+        "names": [
+          "engram.tables.4",
+          "engram.tables.5",
+          "engram.tables.6",
+          "engram.tables.7"
+        ],
+        "shape": [
+          1966123,
+          64
+        ]
+      }
+    }
+  }
+]
