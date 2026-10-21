@@ -1,0 +1,493 @@
+[
+ {
+  "id": "G2X0_e1.5x_sd",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "loops": 4,
+   "loops_per_group": null,
+   "shared_ffn_hidden": 1024,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": true,
+   "n_groups": 1,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2C3p_3x2x2_e1.5x_sd_ring_cr",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "loops_per_group": [
+    2,
+    2,
+    2
+   ],
+   "shared_ffn_hidden": 1024,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": false,
+   "n_groups": 3,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2C3_2x3x2_e1.5x_sd_ring_cr",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "loops": 2,
+   "loops_per_group": [
+    2,
+    2
+   ],
+   "shared_ffn_hidden": 1024,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": false,
+   "n_groups": 2,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2C3_2x3x2_e1.5x_sd_noring",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "loops": 2,
+   "loops_per_group": [
+    2,
+    2
+   ],
+   "shared_ffn_hidden": 1024,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": false,
+   "n_groups": 2,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2COMBO_3x2x2_e12x_f1344_sd_ring_cr",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "loops_per_group": [
+    2,
+    2,
+    2
+   ],
+   "shared_ffn_hidden": 1344,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": false,
+   "n_groups": 3,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2COMBOnoC4_3x2x2_e12x_f1024_sd_ring_cr",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "loops": 2,
+   "loops_per_group": [
+    2,
+    2,
+    2
+   ],
+   "shared_ffn_hidden": 1024,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": false,
+   "n_groups": 3,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2COMBO_2x3x2_e12x_f1344_sd_ring_cr",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "loops": 2,
+   "loops_per_group": [
+    2,
+    2
+   ],
+   "shared_ffn_hidden": 1344,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": false,
+   "n_groups": 2,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8",
+   "core_stream_policy": "ring",
+   "core_spare_slots": 1,
+   "cache_maintenance": "cpu_read_ranges",
+   "cpu_read_range_bytes": 8192
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2C1_e12x_sd",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "loops": 4,
+   "loops_per_group": null,
+   "shared_ffn_hidden": 1024,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": true,
+   "n_groups": 1,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ },
+ {
+  "id": "G2C4_f1344_e1.5x_sd",
+  "family": "g2_wave",
+  "config": {
+   "d_model": 512,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "loops": 4,
+   "loops_per_group": null,
+   "shared_ffn_hidden": 1344,
+   "use_moe": false,
+   "num_experts": 32,
+   "expert_ffn_hidden": 384,
+   "top_k": 1,
+   "route_mode": "per_step",
+   "moe_route_source": "current",
+   "core_resident": true,
+   "n_groups": 1,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "head_rank": null
+  },
+  "weight_formats": {
+   "resident": "INT4",
+   "streamed": "INT4",
+   "experts": "INT4",
+   "lookup": "INT4"
+  },
+  "extensions": {
+   "engram_storage": "sd",
+   "sd_random_reads_per_token": 8,
+   "sd_pi_bus_reads_per_token": 8,
+   "sd_engram_lookup_profile": "unbatched_h8"
+  },
+  "trainer_support": "T64CSConfig fields represented directly",
+  "trainer_ready": true
+ }
+]
