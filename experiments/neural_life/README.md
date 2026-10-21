@@ -1,5 +1,7 @@
 # Tensor64 Neural Life alpha (2026-10-21)
 
+**Visible-video revision:** [Physical CPU scanout repair](VIDEO_VISIBILITY_2026-10-21.md). The default native build now uses the CPU to draw Neural Life directly into a single 256x240 RGB5551 framebuffer, rather than relying on RDPQ detach/show. Two bounded hardware sessions ran without crashes; real TV visibility still needs an observer confirmation. See the report before claiming this is resolved. For the previous RDPQ path, pass `LIFE_CPU_ART=0` explicitly.
+
 **Memory coexistence:** The compact v10 graphics configuration now uses **one 256x240 16-bit framebuffer (120 KiB), no depth or secondary video buffer**; see [2026-10-21 memory map review](MEMORY_COEXISTENCE_2026-10-21.md). Its Ares smoke passed, but video output has not been confirmed visible on the owner's display, and LM/VI coexistence is **untested**.
 
 **Latest physical evidence:** [Neural Life ran for more than two minutes on the original N64](LONG_VIEWING_RESULTS.md): 4,560 submitted frames, 760 simulation ticks, **35.90 FPS from USB timestamps**, and a verified late RDP framebuffer image. [See the late screenshot](gallery/n64_rdp_after_2min_v7.png) and [early-vs-late comparison](gallery/n64_rdp_early_vs_late.png). Earlier [v3/v4 qualification](PHYSICAL_RESULTS.md) reached 39.88 FPS. Images are sampled RDP pixels, not HDMI/video output. The older alpha notes below describe the original implementation and should not be read as current physical status.

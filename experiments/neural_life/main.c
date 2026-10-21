@@ -3,7 +3,8 @@
  * Visual presentation follows the measured Dream Sculpture 2D-only technique:
  * CI8 RDPQ texture + cycling TLUT + 24 textured radial wedges; NO shared edits.
  * This is a HYBRID: neural update blended with known-stable Gray-Scott teacher.
- * Native frame rates have NOT been measured on hardware.
+ * CPU-visible mode was physically executed 2026-10-21, but external TV
+ * scanout visibility remains unconfirmed until owner observation.
  */
 #include <libdragon.h>
 #include <math.h>
@@ -58,6 +59,12 @@
 #endif
 #ifndef LIFE_CPU_VIDEO_DIAG
 #define LIFE_CPU_VIDEO_DIAG 0
+#endif
+#ifndef LIFE_CPU_ART
+#define LIFE_CPU_ART 0
+#endif
+#if LIFE_CPU_ART && LIFE_CPU_VIDEO_DIAG
+#error "Choose only one CPU display path"
 #endif
 #if LIFE_FRAMEBUFFERS != 1
 #error "Neural Life deliberately uses a single framebuffer to reserve RDRAM for ML"
@@ -430,6 +437,78 @@ static void __attribute__((noreturn)) dump_series(void) {
 }
 #endif
 
+#if LIFE_CPU_ART
+static void cpu_draw_life(surface_t *visible) {
+    /* Single permanently displayed VI surface, no RDP/RSP queue, no Z,
+       no second framebuffer. CPU draws uncached while VI scans; tearing
+       is acceptable for an initial visible alpha. */
+    volatile uint16_t *screen=UncachedAddr(visible->buffer);
+    const int stride=visible->stride/2;
+    const uint8_t *pixels=(const uint8_t*)tex.buffer;
+    const int w=LIFE_SCREEN_W,h=LIFE_SCREEN_H;
+    const int top=20,bottom=h-17;
+    for(int y=top;y<bottom;y++) {
+        int v=(y-top)*(TEX_H-1)*256/(bottom-top);
+        int yy=v>>8,fy=v&255;
+        const uint8_t *row0=pixels+yy*tex.stride;
+        const uint8_t *row1=pixels+((yy+1)%TEX_H)*tex.stride;
+        for(int x=0;x<w;x++){
+            int u=x*(TEX_W-1)*256/w;
+            int xx=u>>8,fx=u&255;
+            int a=(row0[xx]*(256-fx)+row0[xx+1]*fx)>>8;
+            int b=(row1[xx]*(256-fx)+row1[xx+1]*fx)>>8;
+            int sample=(a*(256-fy)+b*fy)>>8;
+            /* Bright membrane cores against a near-black background,
+               palette change each frame makes slow chemistry feel alive. */
+            uint16_t c=palette[(sample+(int)(frame>>2))&255];
+            screen[y*stride+x]=c;
+        }
+    }
+    /* Intentionally unmistakable VIDEO ALIVE stripe and frame counter:
+       high-saturation colors distinguish visible VI from USB/RDP output. */
+    for(int y=0;y<top;y++)for(int x=0;x<w;x++){
+        int seg=(x*6)/w;
+        static const uint16_t bar[6]={0xf801,0x07c1,0x003f,0xffc1,0x801f,0xffff};
+        screen[y*stride+x]=bar[(seg+(frame/40))%6];
+    }
+    for(int y=bottom;y<h;y++)for(int x=0;x<w;x++)
+        screen[y*stride+x]=(x<(int)(frame*5)%w)?0xffff:0x001f;
+    for(int y=top;y<bottom;y++) {
+        screen[y*stride]=0xffff;
+        screen[y*stride+w-1]=0xffff;
+    }
+}
+static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
+    reset_world();
+    write_texture();
+    update_palette();
+    cpu_draw_life(visible);
+    display_show(visible);
+    debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d\n",
+           LIFE_SCREEN_W,LIFE_SCREEN_H,mode);
+    for(frame=1;;frame++){
+        joypad_poll();
+        joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        joypad_buttons_t held=joypad_get_buttons_held(JOYPAD_PORT_1);
+        if(pressed.r){mode=(mode+1)%3;reset_world();}
+        if(pressed.start)reset_world();
+        if(pressed.d_left)cursor_x=(cursor_x+31)&31;
+        if(pressed.d_right)cursor_x=(cursor_x+1)&31;
+        if(pressed.d_up)cursor_y=(cursor_y+31)&31;
+        if(pressed.d_down)cursor_y=(cursor_y+1)&31;
+        if(held.a)disturbance(1,cursor_x,cursor_y,3);
+        if(held.b)disturbance(0,cursor_x,cursor_y,3);
+        if(held.z)disturbance(2,cursor_x,cursor_y,3);
+        if((frame%2)==0){sim_step();write_texture();}
+        update_palette();
+        cpu_draw_life(visible);
+        if((frame%24)==0)debugf("LIFE,CPU_ART_FRAME,frames=%lu,steps=%lu,mode=%d,width=%d,height=%d\n",
+                (unsigned long)frame,(unsigned long)life_steps,mode,LIFE_SCREEN_W,LIFE_SCREEN_H);
+        wait_ms(55);
+    }
+}
+#endif
+
 static void render_wedges(void) {
 #if LIFE_VIDEO_BARS
     if(frame<180) {
@@ -523,6 +602,14 @@ int main(void) {
         tick++;
         wait_ms(200);
     }
+#endif
+#if LIFE_CPU_ART
+    for(int i=0;i<256;i++)phase_sin[i]=sinf((float)i*(2.f*PI/256.f));
+    tex=surface_alloc(FMT_CI8,TEX_W,TEX_H);
+    surface_t *visible=display_get();
+    graphics_fill_screen(visible,0x000000ff);
+    data_cache_hit_writeback(visible->buffer,visible->stride*LIFE_SCREEN_H);
+    cpu_art_loop(visible);
 #endif
     rdpq_init();
     for(int i=0;i<256;i++)phase_sin[i]=sinf((float)i*(2.f*PI/256.f));

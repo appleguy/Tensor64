@@ -6,6 +6,7 @@ independent RSP/RDP utilization, and never silently preempts another SC64 owner.
 """
 from __future__ import annotations
 
+import re
 import argparse
 import datetime as dt
 import hashlib
@@ -100,8 +101,18 @@ def main() -> int:
                                 usb.count("LIFE,PIX_END,")==4)
                     meta["status"]="captured" if has_series else "incomplete"
                 else:
-                    required="LIFE,PIX_CAPTURE_DONE" if "capture" in rom.stem else "LIFE,FRAME"
-                    meta["status"]="captured" if required in usb else "incomplete"
+                    if "visible_cpu" in rom.stem:
+                        # CPU/VI proof emits no RDP frame markers by design.
+                        heartbeat=[int(v) for v in re.findall(r"LIFE,VI_HEARTBEAT,tick=(\d+)",usb)]
+                        valid=len(heartbeat)>=3 and all(b>a for a,b in zip(heartbeat,heartbeat[1:]))
+                        meta["status"]="captured" if valid else "incomplete"
+                    elif "visible" in rom.stem:
+                        art=[int(v) for v in re.findall(r"LIFE,CPU_ART_FRAME,frames=(\d+)",usb)]
+                        valid=len(art)>=3 and all(b>a for a,b in zip(art,art[1:]))
+                        meta["status"]="captured" if valid else "incomplete"
+                    else:
+                        required="LIFE,PIX_CAPTURE_DONE" if "capture" in rom.stem else "LIFE,FRAME"
+                        meta["status"]="captured" if required in usb else "incomplete"
         except BaseException as exc:
             meta.update(status="failed",error=f"{type(exc).__name__}: {exc}")
             raise
