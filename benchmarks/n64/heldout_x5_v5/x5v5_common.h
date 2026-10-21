@@ -49,77 +49,65 @@ static inline void w7_step_fail(const char *step, const char *fmt, ...) {
         if (w7_latched_error_count == 1) { strncpy(w7_latched_error, line, sizeof(w7_latched_error) - 1); w7_latched_error[sizeof(w7_latched_error) - 1] = 0; }
     } else t64_hwtelemetry_logf("%s", line);
 }
-#define X5_STEP_FAIL(step, ...) w7_step_fail(step, __VA_ARGS__)
+#define X5_STEP_FAIL(step, fmt, ...) w7_step_fail(step, fmt, ##__VA_ARGS__)
 #else
-#define X5_STEP_FAIL(step, ...) do { if (w7_in_window) w7_window_prints++; else t64_hwtelemetry_logf("ERROR,X5_STEP,step=%s," __VA_ARGS__, step); } while (0)
+#define X5_STEP_FAIL(step, fmt, ...) w7_log("ERROR,X5_STEP,step=%s," fmt "\n", step, ##__VA_ARGS__)
 #endif
-static inline void w7_window_begin(void) {
-    w7_in_window = 1;
-#ifdef W7_LATCH_IN_WINDOW_ERRORS
-    w7_latched_error_count = 0;
-    w7_latched_error[0] = 0;
-#endif
-}
-static inline void w7_window_close_p5(void) {
-    w7_in_window = 0;
-#ifdef W7_LATCH_IN_WINDOW_ERRORS
-    if (w7_latched_error_count) {
-        t64_hwtelemetry_logf("ERROR,WINDOW_LATCHED,count=%u\n", w7_latched_error_count);
-        t64_hwtelemetry_logf("%s", w7_latched_error);
-    }
-#endif
-}
 
-static inline bool dma_busy(void) { return (PI_REG_STATUS & PI_STATUS_BUSY) != 0; }
-static inline void dma_wait(void) { while (dma_busy()) {} }
-
-/* 64-byte align pointers for DMA and cache boundaries. */
-static inline void *align64(void *p) { return (void *)(((uintptr_t)p + 63u) & ~63u); }
-
-/* In-place scratch buffer with guards before and after. */
-typedef struct {
-    uint8_t *raw, *buf;
-    size_t bytes;
-} guarded_buf;
-
-static inline bool guarded_alloc(guarded_buf *g, size_t payload_bytes) {
-    size_t total = payload_bytes + 2 * GUARD_BYTES + 64;
-    g->raw = malloc(total);
-    if (!g->raw) return false;
-    g->buf = align64(g->raw + GUARD_BYTES);
-    g->bytes = payload_bytes;
-    memset(g->buf - GUARD_BYTES, 0xA5, GUARD_BYTES);
-    memset(g->buf + payload_bytes, 0x5A, GUARD_BYTES);
-    return true;
-}
-
-static inline bool guarded_check(const guarded_buf *g) {
-    if (!g->raw) return false;
-    const uint8_t *pre = g->buf - GUARD_BYTES;
-    for (size_t i = 0; i < GUARD_BYTES; ++i) if (pre[i] != 0xA5) return false;
-    const uint8_t *post = g->buf + g->bytes;
-    for (size_t i = 0; i < GUARD_BYTES; ++i) if (post[i] != 0x5A) return false;
-    return true;
-}
-
-static inline void guarded_free(guarded_buf *g) {
-    if (g->raw) free(g->raw);
-    g->raw = g->buf = NULL; g->bytes = 0;
-}
-
-/* Heap high-water mark probe: how many bytes from the current heap break to the top of 8 MB RDRAM. */
-static inline size_t heap_remaining(void) {
-    extern char *sbrk(int);
-    char *cur = sbrk(0);
-    uintptr_t top = 0x80000000u + 8 * 1024 * 1024;
-    return (uintptr_t)cur < top ? (size_t)(top - (uintptr_t)cur) : 0;
-}
-
-static inline uint32_t rd32(const uint8_t *p) {
+static inline bool w7_expired(uint32_t start, uint32_t ticks) { return (uint32_t)(TICKS_READ() - start) >= ticks; }
+static inline uint32_t w7_phys24(const void *p) { return PhysicalAddr(p) & 0xffffffu; }
+static inline uint32_t rd32be(const uint8_t *p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
-static inline bool w7_expired(uint32_t t0, uint32_t max_ticks) {
-    return (uint32_t)(TICKS_READ() - t0) >= max_ticks;
+static inline float rdf32be(const uint8_t *p) { uint32_t u = rd32be(p); float f; memcpy(&f, &u, 4); return f; }
+static inline size_t align64(size_t n) { return (n + 63u) & ~(size_t)63u; }
+
+static inline void unpack_dots(const uint16_t *r, unsigned rows, int32_t *out) {
+    for (unsigned i = 0; i < rows; i += 8) {
+        const uint16_t *d = r + (i / 8) * 16;
+        out[i + 0] = (int32_t)(((uint32_t)d[8] << 16) | d[0]);
+        out[i + 1] = (int32_t)(((uint32_t)d[9] << 16) | d[1]);
+        out[i + 2] = (int32_t)(((uint32_t)d[10] << 16) | d[2]);
+        out[i + 3] = (int32_t)(((uint32_t)d[11] << 16) | d[3]);
+        out[i + 4] = (int32_t)(((uint32_t)d[12] << 16) | d[4]);
+        out[i + 5] = (int32_t)(((uint32_t)d[13] << 16) | d[5]);
+        out[i + 6] = (int32_t)(((uint32_t)d[14] << 16) | d[6]);
+        out[i + 7] = (int32_t)(((uint32_t)d[15] << 16) | d[7]);
+    }
 }
 
+/* Bounded wait for an RSP syncpoint (hang rule: every hardware wait has a Count deadline). `acc` accumulates the ticks
+ * the CPU spent blocked here. Interrupts must be on: syncpoints are counted by the SP interrupt handler. */
+enum { W7_RSP_TIMEOUT_MS = 4000 };
+static inline bool w7_sp_wait(rspq_syncpoint_t sp, uint64_t *acc) {
+    uint32_t t0 = TICKS_READ();
+    while (!rspq_syncpoint_check(sp))
+        if (w7_expired(t0, (uint32_t)TICKS_FROM_MS(W7_RSP_TIMEOUT_MS))) return false;
+    *acc += (uint32_t)(TICKS_READ() - t0);
+    return true;
+}
+/* Queue a syncpoint behind everything queued so far and start the RSP on it. */
+static inline rspq_syncpoint_t w7_sp_new(void) {
+    rspq_syncpoint_t sp = rspq_syncpoint_new();
+    rspq_flush();
+    return sp;
+}
+
+static bool load_asset(const char *name, void **out, size_t *bytes) {
+    int n = dfs_rom_size(name); uint32_t addr = dfs_rom_addr(name);
+    if (n <= 0 || !addr) return false;
+    uint32_t size = (uint32_t)n;
+    uint8_t *buf = memalign(64, align64(size));
+    if (!buf) return false;
+    size_t done = 0;
+    while (done < size) {
+        uint32_t source = addr + (uint32_t)done;
+        size_t chunk = 65536u - (source & 0xffffu);
+        if (chunk > size - done) chunk = size - done;
+        dma_read(buf + done, source, chunk);
+        done += chunk;
+    }
+    data_cache_hit_invalidate(buf, align64(size));
+    *out = buf; *bytes = size; return true;
+}
 #endif
