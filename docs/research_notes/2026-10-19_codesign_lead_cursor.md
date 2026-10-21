@@ -1360,4 +1360,5 @@ Facts for picks (kept):
 - 2026-10-20 21:0x PDT handoff #45: W6 goal done; survey accepted; step 1 re-dispatched 337a; x5 v4 ROMs reviewed (no defect); next = freeze predictions then console.
 - 2026-10-20 21:1x restart #46: goal UPDATED (W6 done -> x5 v4 console scored); predictions frozen 705634f (ANALYTIC phase model fitted to W7 v3 p5); console batch launched 21:11:45 (Moshi wA:t23); handoff #47 e45c0d0; self-clear at ~204k.
 - 2026-10-20 21:14 PDT restart #48: goal KEPT (x5 v4 items 2-4 in progress; proof unchanged, no clock targets); scorer task 8edb6d6 -> zd 7d02 (Sonnet medium); one combined bg wait.
-\n- 2026-10-20 21:5x PDT handoff #49: x5 v4 goal DONE (3872ed4 note, df0bb5f ledger, 938fc74 verifier fix, eb5c418 scorer); owner told; self-clear at ~215k.\n
+
+- 2026-10-20 21:5x PDT handoff #49: x5 v4 goal DONE (3872ed4 note, df0bb5f ledger, 938fc74 verifier fix, eb5c418 scorer); owner told; self-clear at ~215k.
