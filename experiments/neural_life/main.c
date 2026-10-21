@@ -71,6 +71,18 @@
 #ifndef LIFE_MICRODOMAINS
 #define LIFE_MICRODOMAINS LIFE_HIRES
 #endif
+#ifndef LIFE_SEPARATE_CADENCE
+#define LIFE_SEPARATE_CADENCE 0
+#endif
+#ifndef LIFE_MACRO_PERIOD
+#define LIFE_MACRO_PERIOD 2
+#endif
+#ifndef LIFE_MICRO_PERIOD
+#define LIFE_MICRO_PERIOD 2
+#endif
+#if LIFE_MACRO_PERIOD < 1 || LIFE_MICRO_PERIOD < 1
+#error "Update periods must be positive"
+#endif
 #if LIFE_CPU_ART && LIFE_CPU_VIDEO_DIAG
 #error "Choose only one CPU display path"
 #endif
@@ -342,7 +354,7 @@ static void sim_step(void) {
     }
     current=!current;
     ++life_steps;
-#if LIFE_MICRODOMAINS
+#if LIFE_MICRODOMAINS && !LIFE_SEPARATE_CADENCE
     micro_step();
 #endif
 #if LIFE_PARTICLES
@@ -557,8 +569,9 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
     update_palette();
     cpu_draw_life(visible);
     display_show(visible);
-    debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d,tex=%dx%d,micro=%d,cached=%d,clean=%d\n",
-           LIFE_SCREEN_W,LIFE_SCREEN_H,mode,TEX_W,TEX_H,LIFE_MICRODOMAINS,LIFE_CPU_CACHED_FB,LIFE_CLEAN_ART);
+    debugf("LIFE,CPU_ART_START,width=%d,height=%d,fb_count=1,depth=0,mode=%d,tex=%dx%d,micro=%d,cached=%d,clean=%d,decoupled=%d,macro_period=%d,micro_period=%d\n",
+           LIFE_SCREEN_W,LIFE_SCREEN_H,mode,TEX_W,TEX_H,LIFE_MICRODOMAINS,LIFE_CPU_CACHED_FB,LIFE_CLEAN_ART,
+           LIFE_SEPARATE_CADENCE,LIFE_MACRO_PERIOD,LIFE_MICRO_PERIOD);
     for(frame=1;;frame++){
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
@@ -572,7 +585,16 @@ static void __attribute__((noreturn)) cpu_art_loop(surface_t *visible){
         if(held.a)disturbance(1,cursor_x,cursor_y,3);
         if(held.b)disturbance(0,cursor_x,cursor_y,3);
         if(held.z)disturbance(2,cursor_x,cursor_y,3);
+#if LIFE_SEPARATE_CADENCE && LIFE_MICRODOMAINS
+        /* Expensive learned macrochemistry ticks 1/4 as often; fine tissue
+           continues to propagate at 1/2 the display cadence. */
+        if(frame%LIFE_MACRO_PERIOD==0)sim_step();
+        if(frame%LIFE_MICRO_PERIOD==0)micro_step();
+        if(frame%LIFE_MICRO_PERIOD==0 || frame%LIFE_MACRO_PERIOD==0)
+            write_texture();
+#else
         if((frame%2)==0){sim_step();write_texture();}
+#endif
         update_palette();
         cpu_draw_life(visible);
         if((frame%24)==0)debugf("LIFE,CPU_ART_FRAME,frames=%lu,steps=%lu,mode=%d,width=%d,height=%d\n",

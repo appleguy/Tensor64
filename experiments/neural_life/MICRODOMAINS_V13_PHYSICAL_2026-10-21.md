@@ -33,7 +33,7 @@ make BUILD_DIR=build-micro-v13 ROM_NAME=neural_life_micro_v13 \
   LIFE_CLEAN_ART=1 LIFE_CAPTURE_PIXELS=0
 ```
 
-`experiments/neural_life/run_physical.py` now permits up to 900 seconds and records the CPU-video test as captured when monotonic `LIFE,CPU_ART_FRAME` markers are present. It always parks and releases SC64 after a bounded session.
+`experiments/neural_life/run_physical.py` now permits up to 900 seconds and recognizes captured CPU-video frames using monotonic `LIFE,CPU_ART_FRAME` progress markers; it always parks and releases SC64. The **original v13 run's meta.json says `incomplete`**, because the pre-fix runner incorrectly required a filename containing `visible`. Raw frame records independently establish the complete 120-second test; do not rewrite historical meta.json.
 
 ### Evidence
 

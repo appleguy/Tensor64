@@ -108,12 +108,14 @@ def main() -> int:
                         # the requested observation window expires.
                         progress=[int(v) for v in re.findall(r"SOL5,p=\d+,prefill=(\d+)/",usb)]
                         meta["status"]="captured" if len(progress)>=3 and all(b>a for a,b in zip(progress,progress[1:])) else "incomplete"
-                    elif "visible_cpu" in rom.stem:
+                    elif "LIFE,VI_HEARTBEAT" in usb:
                         # CPU/VI proof emits no RDP frame markers by design.
                         heartbeat=[int(v) for v in re.findall(r"LIFE,VI_HEARTBEAT,tick=(\d+)",usb)]
                         valid=len(heartbeat)>=3 and all(b>a for a,b in zip(heartbeat,heartbeat[1:]))
                         meta["status"]="captured" if valid else "incomplete"
-                    elif "visible" in rom.stem:
+                    elif "LIFE,CPU_ART_FRAME" in usb:
+                        # A debug listener may attach after one-shot START logs.
+                        # Detect from repeated progress rows, not ROM filename.
                         art=[int(v) for v in re.findall(r"LIFE,CPU_ART_FRAME,frames=(\d+)",usb)]
                         valid=len(art)>=3 and all(b>a for a,b in zip(art,art[1:]))
                         meta["status"]="captured" if valid else "incomplete"
