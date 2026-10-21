@@ -66,6 +66,7 @@ def main() -> int:
     ap.add_argument("--wait-lock", type=float, default=300.0)
     ap.add_argument("--session-limit", type=float, default=600.0)
     ap.add_argument("--save-type", default="sram")
+    ap.add_argument("--purpose", default="read-only RDRAM timing", help="lock-log description (R-P3 writes RAS)")
     args = ap.parse_args()
 
     live.guard()
@@ -83,7 +84,7 @@ def main() -> int:
     t_start = time.monotonic()
     proc = None
     terminal = None
-    with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; read-only RDRAM timing",
+    with sc64_session(f"probe capture {rom.parent.name}/{rom.name}; <={int(args.session_limit)}s; {args.purpose}",
                       wait_timeout=args.wait_lock, hold_timeout=args.session_limit,
                       preflight_ping=True, teardown_reboot=True) as session:
         out.mkdir(parents=True, exist_ok=False)

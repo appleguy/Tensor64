@@ -184,6 +184,19 @@ static bool ras_restore(unsigned chip)
     return false;
 }
 
+/* sc64aux_reboot() hook (also reached from the crash handler's bounded reboot): a warm reboot keeps RAS, so put
+ * the devices under test back at boot timing first. Plain stores only (even register, no MI mode, no IRQ calls). */
+static void ras_restore_duts_raw(void)
+{
+    if (!g_ras_known)
+        return;
+    for (unsigned i = 0; i < 2; ++i) {
+        unsigned c = k_duts[i];
+        if (g_ras_boot[c])
+            V32(0xA3F00000u + ((uint32_t)c << 10) + (REG_RAS << 2)) = bswap32(g_ras_boot[c]);
+    }
+}
+
 static void __attribute__((noreturn)) wait_for_host_reboot(void)
 {
     debugf("T64RAS,AUX_IDLE,ready=%u,waiting_for_host_reboot=1\n", sc64aux_ready() ? 1u : 0u);
@@ -570,6 +583,7 @@ int main(void)
         if (!g_ras_boot[c]) fail_and_idle("zero_boot_ras");
     }
     g_ras_known = true;
+    sc64aux_set_reboot_hook(ras_restore_duts_raw);
 
     /* PI source + reference CRC at boot timing on both devices under test */
     if (dfs_init(DFS_DEFAULT_LOCATION) != DFS_ESUCCESS) fail_and_idle("dfs_init");
@@ -585,8 +599,8 @@ int main(void)
         disable_interrupts(); g_sink += k_pair((uintptr_t)g_ovh_buf, (uintptr_t)g_ovh_buf + 2048u, 2048);
         t0 = C0_COUNT(); g_sink += k_pair((uintptr_t)g_ovh_buf, (uintptr_t)g_ovh_buf + 2048u, 2048);
         ovh = C0_COUNT() - t0; enable_interrupts();
-        emit("T64RAS,PI,src=%08" PRIx32 ",ref_crc32=%08" PRIx32 ",ovh_pair_ticks=%" PRIu32 "\n", g_pi_src,
-             g_pi_ref_crc, ovh);
+        emit("T64RAS,PI,asset=%08" PRIx32 ",src=%08" PRIx32 ",ref_crc32=%08" PRIx32 ",ovh_pair_ticks=%" PRIu32 "\n",
+             asset, g_pi_src, g_pi_ref_crc, ovh);
     }
 
     for (unsigned d = 0; d < 2; ++d)
