@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in G2 pilot driver: Rust pass A + Rust exact-Jaccard shingle counts, Python orchestration/output oracle."""
+"""Opt-in G2 pilot driver: Rust pass A + parallel Rust exact-Jaccard batch verification, Python orchestration/output oracle."""
 import argparse
 import json
 import os
@@ -14,50 +14,22 @@ sys.path.insert(0, str(T64))
 import g2_dedup_v2 as reference
 
 
-class _Count:
-    def __init__(self, value: int):
-        self.value = value
-
-    def __len__(self) -> int:
-        return self.value
-
-
-class _RustShingles:
-    def __init__(self, client, text: str):
-        self.client = client
-        self.text = text
-        self.cache: dict[int, tuple[int, int]] = {}
-
-    def _pair(self, other: "_RustShingles") -> tuple[int, int]:
-        found = self.cache.get(id(other))
-        if found is not None:
-            return found
-        counts = self.client.counts(self.text, other.text)
-        self.cache[id(other)] = counts
-        other.cache[id(self)] = counts
-        return counts
-
-    def __and__(self, other: "_RustShingles") -> _Count:
-        return _Count(self._pair(other)[0])
-
-    def __or__(self, other: "_RustShingles") -> _Count:
-        return _Count(self._pair(other)[1])
-
-
 class _Client:
-    def __init__(self, binary: Path):
-        self.proc = subprocess.Popen([str(binary), "verify-shingles"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    def __init__(self, binary: Path, threads: int = 4):
+        self.proc = subprocess.Popen([str(binary), "verify-batch", str(threads)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=None, text=True, encoding="utf-8", bufsize=1)
 
-    def counts(self, a: str, b: str) -> tuple[int, int]:
+    def jaccard_batch(self, texts) -> list[float]:
         assert self.proc.stdin is not None and self.proc.stdout is not None
-        self.proc.stdin.write(json.dumps({"a": a, "b": b}, ensure_ascii=False, separators=(",", ":")) + "\n")
+        self.proc.stdin.write(json.dumps({"pairs": texts}, ensure_ascii=False, separators=(",", ":")) + "\n")
         self.proc.stdin.flush()
         line = self.proc.stdout.readline()
         if not line:
-            raise RuntimeError("Rust verify-shingles worker exited without a response")
-        value = json.loads(line)
-        return int(value["intersection"]), int(value["union"])
+            raise RuntimeError("Rust verify-batch worker exited without a response")
+        counts = json.loads(line)["counts"]
+        if len(counts) != len(texts):
+            raise RuntimeError("Rust verify-batch returned a mismatched response length")
+        return [i / max(1, u) for i, u in counts]
 
     def close(self) -> None:
         if self.proc.stdin is not None:
@@ -92,16 +64,16 @@ def main() -> None:
         subprocess.run([sys.executable, str(driver), "--binary", str(a.binary), "--src", str(a.src), "--scratch", str(a.scratch),
                         "--threads", str(a.threads), "--limit-rows", str(a.limit_rows), *a.files], check=True)
         pass_a_s = time.perf_counter() - start
-    client = _Client(a.binary)
-    old_shingles = reference.shingles
-    reference.shingles = lambda text: _RustShingles(client, text)
+    client = _Client(a.binary, a.threads)
+    old_batch = reference.jaccard_batch
+    reference.jaccard_batch = client.jaccard_batch
     old_argv = sys.argv
     try:
         sys.argv = ["g2_dedup_v2.py", str(a.src), str(a.dst), str(a.scratch), "--workers", str(a.workers),
                     "--limit-rows", str(a.limit_rows), *a.files]
         reference.main()
     finally:
-        reference.shingles = old_shingles
+        reference.jaccard_batch = old_batch
         sys.argv = old_argv
         client.close()
     print(json.dumps({"schema": "t64-g2-rust-driver-v1", "pass_a_seconds": round(pass_a_s, 3),

@@ -8,11 +8,14 @@ use std::path::Path;
 use std::sync::LazyLock;
 use xxhash_rust::xxh64::xxh64;
 
+mod build_root;
+mod dispatch;
+mod python_unicode_14_word_ranges;
+
 const NPERM: usize = 112;
 const BANDS: usize = 14;
 const PRIME: u64 = (1_u64 << 31) - 1;
 
-static G2_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}_]+").unwrap());
 static R_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[A-Za-zÀ-ɏ']+").unwrap());
 static R_LATEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\\[a-zA-Z]{2,}").unwrap());
 static R_DOLLAR_MATH: LazyLock<Regex> =
@@ -72,15 +75,36 @@ const FOR_SW: &[&str] = &[
     "van", "dat", "niet", "op", "te", "zijn", "voor",
 ];
 
-fn py_space(ch: char) -> bool {
+pub(crate) fn py_space(ch: char) -> bool {
     ch.is_whitespace() || ('\u{001c}'..='\u{001f}').contains(&ch)
 }
 
 fn words(text: &str) -> Vec<String> {
-    G2_WORD
-        .find_iter(text)
-        .map(|m| m.as_str().to_string())
-        .collect()
+    let mut words = Vec::new();
+    let mut word = String::new();
+    for ch in text.chars() {
+        let cp = ch as u32;
+        let is_word = python_unicode_14_word_ranges::PYTHON_WORD_RANGES
+            .binary_search_by(|(start, end)| {
+                if cp < *start {
+                    std::cmp::Ordering::Greater
+                } else if cp > *end {
+                    std::cmp::Ordering::Less
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            })
+            .is_ok();
+        if is_word {
+            word.push(ch);
+        } else if !word.is_empty() {
+            words.push(std::mem::take(&mut word));
+        }
+    }
+    if !word.is_empty() {
+        words.push(word);
+    }
+    words
 }
 
 fn g2_signature(text: &str, a: &[u64], b: &[u64]) -> [u64; BANDS] {
@@ -343,6 +367,50 @@ fn run_verify_shingles() -> Result<(), String> {
     Ok(())
 }
 
+fn run_verify_batch(args: &[String]) -> Result<(), String> {
+    let threads: usize = args
+        .first()
+        .map(|t| t.parse::<usize>().map_err(|e| e.to_string()))
+        .transpose()?
+        .unwrap_or(4)
+        .max(1);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let stdin = io::stdin();
+    let mut stdout = BufWriter::new(io::stdout().lock());
+    for line in stdin.lock().lines() {
+        let line = line.map_err(|e| e.to_string())?;
+        let value: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+        let pairs = value["pairs"].as_array().ok_or("missing pairs")?;
+        let texts: Vec<(&str, &str)> = pairs
+            .iter()
+            .map(|p| {
+                Ok((
+                    p[0].as_str().ok_or("pair text a must be a string")?,
+                    p[1].as_str().ok_or("pair text b must be a string")?,
+                ))
+            })
+            .collect::<Result<_, &str>>()?;
+        let counts: Vec<[usize; 2]> = pool.install(|| {
+            texts
+                .par_iter()
+                .map(|(a, b)| {
+                    let sa = shingle_set(a);
+                    let sb = shingle_set(b);
+                    let intersection = sa.intersection(&sb).count();
+                    [intersection, sa.len() + sb.len() - intersection]
+                })
+                .collect()
+        });
+        serde_json::to_writer(&mut stdout, &json!({"counts": counts})).map_err(|e| e.to_string())?;
+        stdout.write_all(b"\n").map_err(|e| e.to_string())?;
+        stdout.flush().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn read_i64_le(path: &str) -> Result<Vec<i64>, String> {
     let mut raw = Vec::new();
     File::open(path)
@@ -491,7 +559,11 @@ fn main() {
         Some("g2-pass-a") => run_g2(&args[1..]),
         Some("features") => run_features(),
         Some("verify-shingles") => run_verify_shingles(),
+        Some("verify-batch") => run_verify_batch(&args[2..]),
         Some("scan-locked") => run_locked(&args[1..]),
+        Some("build-root") => build_root::run(&args[2..]),
+        Some("dedup") => dispatch::run_driver("g2_dedup_rust_v1.py", &args[2..]),
+        Some("locked-eval") => dispatch::run_driver("g2_locked_eval_rust_v1.py", &args[2..]),
         Some("version") => {
             println!(
                 "rustc={} package={}",
@@ -500,10 +572,21 @@ fn main() {
             );
             Ok(())
         }
-        _ => Err("usage: t64-pipeline-rust-v1 {g2-pass-a|features|version} ...".into()),
+        _ => Err("usage: t64-pipeline-rust-v1 {build-root|dedup|locked-eval|scan-locked|g2-pass-a|features|version} ...".into()),
     };
     if let Err(e) = result {
         eprintln!("ERROR: {e}");
         std::process::exit(2);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::words;
+
+    #[test]
+    fn word_boundaries_match_python_unicode_14() {
+        let newer_numeric = char::from_u32(0x1411b).unwrap();
+        assert_eq!(words(&format!("a{newer_numeric}b_٣")), ["a", "b_٣"]);
     }
 }
