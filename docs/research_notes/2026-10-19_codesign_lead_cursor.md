@@ -148,6 +148,21 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 14:2x 10-21 (relayed by Neural Life, its paraphrase) | owner "explicitly asks single 16-bit framebuffer, no double/triple buffers or Z allocations wherever graphics are not essential" (Tensor64 coexistence) | this row; t64_20 graphics SIM prompt constraint; peer note to t64-lead for Neural Dream (no live Dream agent) | APPLY: t64_20 models one 16-bit FB, no Z; Dream relay SENT |
 | 14:3x 10-21 (relayed by Neural Life: "Owner explicitly asks me to consult you NOW") | current LM RDRAM map; does 256x240 RGBA16 single FB (120 KiB) vs triple+Z (600 KiB) / 1920 KiB open significant memory; coexistence; free margin; binding constraints; where the map lives | ANSWER block "RDRAM MAP ANSWER (14:3x)" below + chat | ANSWERED (totals MEASURED-PHYS); per-component map DONE 14:5x 2026-10-21_cdb3_rdram_map_v1.md/.json WITH A CORRECTION (CDB3 already runs a 256x240 16-bit single FB; my 14:3x 'VI blanked, no FB' was wrong) -> told owner in chat; Neural Life via this cursor |
 | ~15:1x 10-21 (relayed verbatim by z-agent-lead) | "Make sure we are using ChatGPT in a way that leverages its ability to do complex agentic work - it is effective working directly on repositories via Remote Desktop Commander, doing long writeups, etc. Don't just ask it to emit short summaries or rankings." + "Are there any key Tensor64 workloads that we ran through ChatGPT that should have been done as multi-turn agentic High runs? I bet it could get a lot of value from this channel even if we slow the pace, and do more turns in one context." | SendMessage to z-agent-lead 15:2x | ANSWERED to z-agent-lead: SOL11 contract INT4+fixed-point (already implemented + measured); SOL8/SOL9/SOL11 superseded, R5 = t64-lead; multi-turn repo-work order: MoE expert-streaming x5 v6, SD->BRAM Engram in CDB3 runtime, capacity Pareto writeup. HOLD: no ChatGPT dispatch until z-agent-lead says policy v2 flags are live |
+| 15:3x 10-21 | "Please continue as described, check if zd is ready" (after my ChatGPT plan: a) MoE streaming repo-work, b) SD->BRAM Engram repo-work, c) capacity writeup; earlier the owner REJECTED my RDRAM-next selector without an answer -> do not re-ask it unprompted) | HANDOFF #81 + peer msg to z-agent-lead 15:4x | CHECKED: zd flags live, 0/2 slots, BUT not ready: (1) daily cap counts 40 today -> driver loops on cap refusal; (2) repo-work branch chatgpt/<slug> breaks the T64 main-only guard. Fixes requested from z-agent-lead (detach worktree; cap vs slot refusal + over-cap header). 3 task files committed + staged in queue hold/; START the driver when z-agent-lead confirms |
+
+## HANDOFF #81 (15:4x PDT 2026-10-21, self-clear at ~255k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+No /goal active (R-P3 goal met + cleared). Console idle + parked; no t64-codesign console job queued.
+Owner: 'continue as described, check if zd is ready' = run the 3 ChatGPT multi-turn jobs via zd_thread_driver when zd is ready.
+Task files (committed): docs/research_notes/2026-10-21_chatgpt_task_{moe_stream_x5v6,sd_bram_x5v6,capacity_writeup}_v1.md; staged
+copies in /Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/chatgpt_queue_v2/hold/ (driver scans only the queue dir top level).
+BLOCKED on z-agent-lead (msg 15:4x): zd_thread_driver.py:131-136 loops forever on the daily-cap refusal (40 counted today vs cap 8)
+and make_worktree (:71-79) creates refs/heads/chatgpt/<slug> which fails scripts/check_upstream_main_only.sh for every T64 agent.
+NEXT 1: when z-agent-lead says fixed: move the order a) moe, b) sd_bram, c) capacity into chatgpt_queue_v2/ (writeup c has no worktree
+  and may go first if only the repo-work fix lags; it still needs the cap fix or an over-cap reason quoting the owner's 15:3x words),
+  re-read owner text verbatim, start `python3 /Volumes/NVM/AI\ Coding\ Projects/z-agent/ops/fleet/zd_thread_driver.py <queue> --workers 2`
+  in ONE background shell; on finish review each worktree diff (Opus), cherry-pick, run tests, grade in lane log + model_fit.json.
+NEXT 2: t64_19 / t64_20 GLM/DS answers -> score vs grading files when answers_t64_19_20261021/ answers_t64_20_20261021/ fill.
+NEXT 3: HANDOFF #79 NEXT 5 / #75 items. RDRAM: R-P3 final (2c7f576); owner did not pick a next RDRAM step - leave it.
 
 ## RESTART #80 (14:46 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal KEPT (R-P3 Pak run is the open item; proof transcript-visible) + herdr-goal re-set. Owner asks 14:25-14:44 (Neural Life relays) all have rows/blocks.
@@ -2042,3 +2057,4 @@ Facts for picks (kept):
 - 14:46-14:5x 10-21 restart #80: goal kept; CDB3 RDRAM map 868ffec (correction: LM ROMs already run a 256x240x16 single FB); t64_20 508c800 sent to glm-lead; R-P3 v3 waiter armed.
 - 15:1x 10-21: R-P3 v3 Pak scored (1/1/1/1 fails on Pak, passes onboard; no latency from RAS anywhere); 2c7f576; goal met + cleared; owner told + selector.
 - 15:2x 10-21: owner selector (RDRAM next) rejected by owner -> stopped, waiting for owner direction; z-agent-lead ChatGPT multi-turn ask answered (row added).
+- 15:3x-15:4x 10-21: owner 'continue, check zd': zd not ready (cap loop + T64 branch guard) -> z-agent-lead; 3 ChatGPT task files committed + staged on hold; handoff #81, self-clear at ~255k.
