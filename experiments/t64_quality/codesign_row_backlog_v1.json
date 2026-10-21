@@ -78,7 +78,7 @@
     "ms_per_token_analytic": "~767-790 (PI-bound: 8 loads x 93.4 = 747 + SD 19.4 + 0-23 real-Engram; compute 664) -> ~1.27-1.30 tok/s",
     "ms_per_token_sim_v23": "890.0 [813,1168] raw; x0.902 anchor ratio -> ~803",
     "label": "ANALYTIC from MEASURED-PHYS constants + SIM v2.3 (extrapolated in n_groups; no held-out for 4 groups yet)",
-    "rdram_bytes": "SIM 7,681,280 (+65,536 vs C4 SIM); anchored on C4 MEASURED-PHYS 7,010,288 -> ~7,075,824 < 7,597,480 limit",
+    "rdram_bytes": "SIM delta +65,536 vs C4 -> ~7,579,104 B model-relevant (under the strict limit by ~18 KB). Anchor: C4 F1344 MEASURED-PHYS x5 v5 steady 7,759,328 B incl. 147,456 B trace + 98,304 B steady logits -> model-relevant 7,513,568 B (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md:118); limit 7,597,480, stretch 8,357,228. Corrected 10-21 09:5x (first version anchored on the F1024 value 7,010,288 by mistake).",
     "sc64_bytes_with_reserve": 22462976,
     "sd_bytes": 427819008
    },
@@ -172,7 +172,7 @@
     "ms_per_token_analytic": "~770-790 (compute-bound: 18 x 39.1 + 38.5 head = 742 + SD job 6.8-19.4 + 0-23 real-Engram; PI 560 idle slack) -> ~1.27-1.30 tok/s",
     "ms_per_token_sim_v23": "801.5 [743,1028] raw; x0.902 -> ~723",
     "label": "ANALYTIC from MEASURED-PHYS constants + SIM v2.3 (extrapolated in loops; the SIM assumes more loop/PI overlap than the analytic bound)",
-    "rdram_bytes": "SIM 7,616,560 (+816 vs C4 SIM) -> ~7.01 MB anchored",
+    "rdram_bytes": "SIM delta +816 vs C4 -> ~7,514,384 B model-relevant. Anchor: C4 F1344 MEASURED-PHYS x5 v5 steady 7,759,328 B incl. 147,456 B trace + 98,304 B steady logits -> model-relevant 7,513,568 B (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md:118); limit 7,597,480, stretch 8,357,228. Corrected 10-21 09:5x (first version anchored on the F1024 value 7,010,288 by mistake).",
     "sc64_bytes_with_reserve": 19572160,
     "sd_bytes": 427819008
    },
@@ -267,7 +267,7 @@
     "ms_per_token_analytic": "~953-977 (PI-bound: 10 x 93.4 = 934 + SD 19.4 + 0-23) -> ~1.02-1.05 tok/s",
     "ms_per_token_sim_v23": "1107.7 [1010,1440] raw; x0.902 -> ~999",
     "label": "ANALYTIC + SIM v2.3, extrapolated",
-    "rdram_bytes": "SIM 7,746,816 -> ~7.14 MB anchored",
+    "rdram_bytes": "SIM delta +131,072 vs C4 -> ~7,644,640 B model-relevant (over strict by ~47 KB, inside the +10% stretch). Anchor: C4 F1344 MEASURED-PHYS x5 v5 steady 7,759,328 B incl. 147,456 B trace + 98,304 B steady logits -> model-relevant 7,513,568 B (docs/research_notes/2026-10-20_x5v5_physical_results_v1.md:118); limit 7,597,480, stretch 8,357,228. Corrected 10-21 09:5x (first version anchored on the F1024 value 7,010,288 by mistake).",
     "sc64_bytes_with_reserve": 25355424,
     "sd_bytes": 427819008
    },
