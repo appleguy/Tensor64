@@ -129,7 +129,11 @@ STILL RUNNING: b94a x5 v4 ROMs (claude -p pid 7828; writes benchmarks/n64/heldou
   Decision (reversible, mine): step 1 ESBMC/CBMC harness over production w7_chain.h (old-predicate mutant must fail; 6 properties;
   x5v4_chain.h + SD/PI exclusion if committed) -> task e0fd81e, zd 20261020-205343-18db (agy-sonnet high; Claude weekly 42% > glide).
   Step 2 after b94a: canonical event schema + SimPy replay of the v4 trace (no fitting on the scored trace); step 3 CP-SAT.
-NEXT: #43 NEXT 2 (b94a review + FREEZE per-case predictions before console); review 18db; NEXT 4 (wave40 scoring), NEXT 5.
+20:55 18db FAILED TO START: agy-sonnet "Individual quota reached ... Resets in 140h"; zd route still picks it (codexbar timeout =
+  unknown quota = not skipped) -> reported to z-agent-lead 20:5x (no reply needed). agy-flash busy, Luna held, Claude over glide.
+  RE-ROUTE 18db's task file (e0fd81e) when b94a lands: `zd route --class bounded-code`; if it still says agy-sonnet, use
+  `zd send --to agy-flash` once idle, or claude-sonnet if the glide allows.
+NEXT: #43 NEXT 2 (b94a review + FREEZE per-case predictions before console); re-route step 1; NEXT 4 (wave40 scoring), NEXT 5.
 
 ## HANDOFF #43 (20:4x PDT 2026-10-20, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE = W6 grading (text in goals/t64-codesign.txt; proof items 1-6 there). Pause is over (z-agent-lead 20:3x, effort high).
