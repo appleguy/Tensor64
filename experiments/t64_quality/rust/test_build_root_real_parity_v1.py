@@ -53,6 +53,7 @@ def main() -> None:
             raise SystemExit("--reuse-roots requires existing python_root and rust_root directories")
         py_seconds = rust_seconds = None
         py_stdout = rust_stdout = "reused existing roots"
+        rust_stderr = "reused existing roots"
     else:
         a.work.mkdir(parents=True)
         env = os.environ.copy()
@@ -69,6 +70,7 @@ def main() -> None:
         rust = subprocess.run(rust_cmd, cwd=REPO, env=env, check=True, capture_output=True, text=True)
         rust_seconds = time.perf_counter() - start
         py_stdout, rust_stdout = py.stdout.strip(), rust.stdout.strip()
+        rust_stderr = rust.stderr.strip()
     py_hashes, rust_hashes = hashes(py_root), hashes(rust_root)
     differences = {
         name: {"python": py_hashes.get(name), "rust": rust_hashes.get(name)}
@@ -85,6 +87,7 @@ def main() -> None:
         "speedup": round(py_seconds / rust_seconds, 3) if py_seconds and rust_seconds else None,
         "python_stdout": py_stdout,
         "rust_stdout": rust_stdout,
+        "rust_stderr": rust_stderr,
         "python_sha256": py_hashes,
         "rust_sha256": rust_hashes,
         "differences": differences,

@@ -1,6 +1,6 @@
 use rayon::prelude::*;
 use regex::Regex;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
@@ -10,6 +10,7 @@ use xxhash_rust::xxh64::xxh64;
 
 mod build_root;
 mod dispatch;
+mod locked_eval;
 mod python_unicode_14_word_ranges;
 
 const NPERM: usize = 112;
@@ -79,23 +80,26 @@ pub(crate) fn py_space(ch: char) -> bool {
     ch.is_whitespace() || ('\u{001c}'..='\u{001f}').contains(&ch)
 }
 
+fn py_word_char(ch: char) -> bool {
+    let cp = ch as u32;
+    python_unicode_14_word_ranges::PYTHON_WORD_RANGES
+        .binary_search_by(|(start, end)| {
+            if cp < *start {
+                std::cmp::Ordering::Greater
+            } else if cp > *end {
+                std::cmp::Ordering::Less
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+        .is_ok()
+}
+
 fn words(text: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut word = String::new();
     for ch in text.chars() {
-        let cp = ch as u32;
-        let is_word = python_unicode_14_word_ranges::PYTHON_WORD_RANGES
-            .binary_search_by(|(start, end)| {
-                if cp < *start {
-                    std::cmp::Ordering::Greater
-                } else if cp > *end {
-                    std::cmp::Ordering::Less
-                } else {
-                    std::cmp::Ordering::Equal
-                }
-            })
-            .is_ok();
-        if is_word {
+        if py_word_char(ch) {
             word.push(ch);
         } else if !word.is_empty() {
             words.push(std::mem::take(&mut word));
@@ -327,14 +331,34 @@ fn run_features() -> Result<(), String> {
     Ok(())
 }
 
-fn shingle_set(text: &str) -> HashSet<String> {
-    let lower = text.to_lowercase();
-    let w = words(&lower);
-    if w.len() >= 5 {
-        w.windows(5).map(|window| window.join(" ")).collect()
+fn shingle_jaccard_counts(a: &str, b: &str) -> (usize, usize) {
+    let lower_a = a.to_lowercase();
+    let lower_b = b.to_lowercase();
+    let words_a: Vec<&str> = lower_a
+        .split(|ch: char| !py_word_char(ch))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let words_b: Vec<&str> = lower_b
+        .split(|ch: char| !py_word_char(ch))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let mut shingles_a: HashSet<&[&str]> = HashSet::with_capacity(words_a.len().max(1));
+    let mut shingles_b: HashSet<&[&str]> = HashSet::with_capacity(words_b.len().max(1));
+    if words_a.len() >= 5 {
+        shingles_a.extend(words_a.windows(5));
     } else {
-        [w.join(" ")].into_iter().collect()
+        shingles_a.insert(words_a.as_slice());
     }
+    if words_b.len() >= 5 {
+        shingles_b.extend(words_b.windows(5));
+    } else {
+        shingles_b.insert(words_b.as_slice());
+    }
+    let intersection = shingles_a.intersection(&shingles_b).count();
+    (
+        intersection,
+        shingles_a.len() + shingles_b.len() - intersection,
+    )
 }
 
 fn run_verify_shingles() -> Result<(), String> {
@@ -347,10 +371,7 @@ fn run_verify_shingles() -> Result<(), String> {
         let value: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
         let a = value["a"].as_str().ok_or("missing text a")?;
         let b = value["b"].as_str().ok_or("missing text b")?;
-        let sa = shingle_set(a);
-        let sb = shingle_set(b);
-        let intersection = sa.intersection(&sb).count();
-        let union = sa.len() + sb.len() - intersection;
+        let (intersection, union) = shingle_jaccard_counts(a, b);
         serde_json::to_writer(
             &mut stdout,
             &json!({"intersection": intersection, "union": union}),
@@ -397,14 +418,131 @@ fn run_verify_batch(args: &[String]) -> Result<(), String> {
             texts
                 .par_iter()
                 .map(|(a, b)| {
-                    let sa = shingle_set(a);
-                    let sb = shingle_set(b);
-                    let intersection = sa.intersection(&sb).count();
-                    [intersection, sa.len() + sb.len() - intersection]
+                    let (intersection, union) = shingle_jaccard_counts(a, b);
+                    [intersection, union]
                 })
                 .collect()
         });
-        serde_json::to_writer(&mut stdout, &json!({"counts": counts})).map_err(|e| e.to_string())?;
+        serde_json::to_writer(&mut stdout, &json!({"counts": counts}))
+            .map_err(|e| e.to_string())?;
+        stdout.write_all(b"\n").map_err(|e| e.to_string())?;
+        stdout.flush().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn run_write_pass_c() -> Result<(), String> {
+    let stdin = io::stdin();
+    let mut stdout = BufWriter::new(io::stdout().lock());
+    for line in stdin.lock().lines() {
+        let line = line.map_err(|e| e.to_string())?;
+        let request: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+        let src = request["src"].as_str().ok_or("missing src")?;
+        let dst = request["dst"].as_str().ok_or("missing dst")?;
+        let name = request["name"].as_str().ok_or("missing name")?;
+        let limit: usize = request["limit_rows"].as_u64().unwrap_or(0) as usize;
+        let base = request["base"].as_u64().ok_or("missing base")? as usize;
+        let keep: Vec<bool> = request["keep"]
+            .as_array()
+            .ok_or("missing keep")?
+            .iter()
+            .map(|v| v.as_bool().ok_or("keep values must be boolean"))
+            .collect::<Result<_, _>>()?;
+        let mut canon = HashMap::<usize, u64>::new();
+        for item in request["canon"].as_array().ok_or("missing canon")? {
+            let pair = item
+                .as_array()
+                .ok_or("canon entry must be [local_pos, cluster]")?;
+            if pair.len() != 2 {
+                return Err("canon entry must be [local_pos, cluster]".into());
+            }
+            canon.insert(
+                pair[0].as_u64().ok_or("bad canon local_pos")? as usize,
+                pair[1].as_u64().ok_or("bad canon cluster")?,
+            );
+        }
+        let source_path = Path::new(src).join(name);
+        let target_path = Path::new(dst).join(name);
+        let mut input = BufReader::with_capacity(
+            1 << 20,
+            File::open(&source_path).map_err(|e| e.to_string())?,
+        );
+        let mut output = BufWriter::with_capacity(
+            1 << 20,
+            File::create(&target_path).map_err(|e| e.to_string())?,
+        );
+        let mut kept = 0_u64;
+        let mut dropped = 0_u64;
+        let mut chars = 0_u64;
+        let mut index = 0_usize;
+        let mut raw = Vec::new();
+        loop {
+            raw.clear();
+            if input
+                .read_until(b'\n', &mut raw)
+                .map_err(|e| e.to_string())?
+                == 0
+            {
+                break;
+            }
+            if limit > 0 && index >= limit {
+                break;
+            }
+            let Some(keep_row) = keep.get(index) else {
+                return Err(format!("keep mask shorter than input rows in {name}"));
+            };
+            if !keep_row {
+                dropped += 1;
+                index += 1;
+                continue;
+            }
+            let record: Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+            let text = record["text"]
+                .as_str()
+                .ok_or("missing text in pass-C input")?;
+            let mut row = Map::new();
+            row.insert("text".into(), Value::String(text.to_owned()));
+            row.insert(
+                "id".into(),
+                record
+                    .get("id")
+                    .cloned()
+                    .ok_or("missing id in pass-C input")?,
+            );
+            row.insert(
+                "source_group".into(),
+                record
+                    .get("source_group")
+                    .cloned()
+                    .ok_or("missing source_group in pass-C input")?,
+            );
+            row.insert(
+                "meta".into(),
+                record
+                    .get("meta")
+                    .cloned()
+                    .unwrap_or_else(|| Value::Object(Map::new())),
+            );
+            let global_pos = base + index;
+            row.insert("pos".into(), Value::from(global_pos as u64));
+            row.insert(
+                "cluster".into(),
+                Value::from(canon.get(&global_pos).copied().unwrap_or(0)),
+            );
+            let mut encoded = String::new();
+            build_root::dump(&Value::Object(row), &mut encoded, false, None, false, 0);
+            encoded.push('\n');
+            build_root::write_text(&mut output, &encoded)?;
+            kept += 1;
+            chars += text.chars().count() as u64;
+            index += 1;
+        }
+        output.flush().map_err(|e| e.to_string())?;
+        serde_json::to_writer(
+            &mut stdout,
+            &json!({"name": name, "kept": kept, "dropped": dropped, "chars": chars}),
+        )
+        .map_err(|e| e.to_string())?;
         stdout.write_all(b"\n").map_err(|e| e.to_string())?;
         stdout.flush().map_err(|e| e.to_string())?;
     }
@@ -430,40 +568,38 @@ fn token_key(a: u16, b: u16, c: u16) -> u64 {
     ((a as u64) << 26) | ((b as u64) << 13) | c as u64
 }
 
-fn run_locked(args: &[String]) -> Result<(), String> {
-    if args.len() != 8 {
-        return Err("scan-locked <threads> <tokens.bin> <starts.i64> <lengths.i64> <needles.json> <chunk> <result.json>".into());
-    }
-    let threads: usize = args[1]
-        .parse()
-        .map_err(|e| format!("bad thread count: {e}"))?;
-    let chunk: usize = args[6]
-        .parse()
-        .map_err(|e| format!("bad chunk size: {e}"))?;
-    let starts = read_i64_le(&args[3])?;
-    let lengths = read_i64_le(&args[4])?;
+pub(crate) struct LockedScan {
+    pub hits: Vec<usize>,
+    pub occ: u64,
+    pub cross: u64,
+    pub scanned_tokens: usize,
+}
+
+pub(crate) fn scan_locked_data(
+    threads: usize,
+    token_path: &Path,
+    starts: &[i64],
+    lengths: &[i64],
+    needle_values: Vec<Vec<u16>>,
+    chunk: usize,
+) -> Result<LockedScan, String> {
     if starts.len() != lengths.len() {
         return Err("span start/length arrays differ".into());
     }
-    let needle_values: Vec<Vec<u16>> =
-        serde_json::from_reader(File::open(&args[5]).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
     let mut bytok: HashMap<u64, Vec<Vec<u16>>> = HashMap::new();
     for needle in needle_values {
-        if needle.len() < 3 {
-            continue;
+        if needle.len() >= 3 {
+            bytok
+                .entry(token_key(needle[0], needle[1], needle[2]))
+                .or_default()
+                .push(needle);
         }
-        bytok
-            .entry(token_key(needle[0], needle[1], needle[2]))
-            .or_default()
-            .push(needle);
     }
-    let start_set: HashSet<u64> = bytok.keys().copied().collect();
     let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads)
+        .num_threads(threads.max(1))
         .build()
         .map_err(|e| e.to_string())?;
-    let mut token_file = File::open(&args[2]).map_err(|e| e.to_string())?;
+    let mut token_file = File::open(token_path).map_err(|e| e.to_string())?;
     let token_bytes = token_file.metadata().map_err(|e| e.to_string())?.len();
     if token_bytes % 2 != 0 {
         return Err("token file size must be even".into());
@@ -475,8 +611,7 @@ fn run_locked(args: &[String]) -> Result<(), String> {
     let mut lo = 0_usize;
     while lo + 2 < n {
         let hi = n.min(lo + chunk + 600);
-        let count = hi - lo;
-        let mut raw = vec![0_u8; count * 2];
+        let mut raw = vec![0_u8; (hi - lo) * 2];
         use std::io::{Seek, SeekFrom};
         token_file
             .seek(SeekFrom::Start((lo * 2) as u64))
@@ -493,22 +628,15 @@ fn run_locked(args: &[String]) -> Result<(), String> {
                 .into_par_iter()
                 .filter_map(|c| {
                     let key = token_key(x[c], x[c + 1], x[c + 2]);
-                    if !start_set.contains(&key) {
-                        return None;
-                    }
-                    let Some(needles) = bytok.get(&key) else {
-                        return None;
-                    };
+                    let needles = bytok.get(&key)?;
                     let at = lo + c;
                     let i = starts
                         .partition_point(|s| *s <= at as i64)
                         .saturating_sub(1);
                     let doc = if starts.is_empty() {
                         0
-                    } else if i < starts.len() {
-                        i
                     } else {
-                        starts.len() - 1
+                        i.min(starts.len() - 1)
                     };
                     let doc_end = starts
                         .get(doc)
@@ -543,9 +671,43 @@ fn run_locked(args: &[String]) -> Result<(), String> {
         }
         lo = lo.saturating_add(chunk);
     }
-    let mut hit_list: Vec<usize> = hits.into_iter().collect();
-    hit_list.sort_unstable();
-    let result = json!({"hits": hit_list, "occ": occ, "cross": cross, "scanned_tokens": n});
+    let mut hits: Vec<usize> = hits.into_iter().collect();
+    hits.sort_unstable();
+    Ok(LockedScan {
+        hits,
+        occ,
+        cross,
+        scanned_tokens: n,
+    })
+}
+
+fn run_locked(args: &[String]) -> Result<(), String> {
+    if args.len() != 8 {
+        return Err("scan-locked <threads> <tokens.bin> <starts.i64> <lengths.i64> <needles.json> <chunk> <result.json>".into());
+    }
+    let threads: usize = args[1]
+        .parse()
+        .map_err(|e| format!("bad thread count: {e}"))?;
+    let chunk: usize = args[6]
+        .parse()
+        .map_err(|e| format!("bad chunk size: {e}"))?;
+    let starts = read_i64_le(&args[3])?;
+    let lengths = read_i64_le(&args[4])?;
+    if starts.len() != lengths.len() {
+        return Err("span start/length arrays differ".into());
+    }
+    let needle_values: Vec<Vec<u16>> =
+        serde_json::from_reader(File::open(&args[5]).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let scan = scan_locked_data(
+        threads,
+        Path::new(&args[2]),
+        &starts,
+        &lengths,
+        needle_values,
+        chunk,
+    )?;
+    let result = json!({"hits": scan.hits, "occ": scan.occ, "cross": scan.cross, "scanned_tokens": scan.scanned_tokens});
     let mut out = BufWriter::new(File::create(Path::new(&args[7])).map_err(|e| e.to_string())?);
     serde_json::to_writer(&mut out, &result).map_err(|e| e.to_string())?;
     out.write_all(b"\n").map_err(|e| e.to_string())?;
@@ -560,10 +722,11 @@ fn main() {
         Some("features") => run_features(),
         Some("verify-shingles") => run_verify_shingles(),
         Some("verify-batch") => run_verify_batch(&args[2..]),
+        Some("write-pass-c") => run_write_pass_c(),
         Some("scan-locked") => run_locked(&args[1..]),
         Some("build-root") => build_root::run(&args[2..]),
         Some("dedup") => dispatch::run_driver("g2_dedup_rust_v1.py", &args[2..]),
-        Some("locked-eval") => dispatch::run_driver("g2_locked_eval_rust_v1.py", &args[2..]),
+        Some("locked-eval") => locked_eval::run(&args[2..]),
         Some("version") => {
             println!(
                 "rustc={} package={}",
