@@ -874,8 +874,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     for (unsigned j = 0; j < num_timed; ++j) {
         uint32_t dt = tok_t1[j] - tok_t0[j];
         uint32_t compute_ticks = tok_cend[j] - tok_cstart[j];
-        w7_log("T64BENCH,E2E_TOK,case=%s,rep=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u,compute_ticks=%u,ctx=%u
-",
+        w7_log("T64BENCH,E2E_TOK,case=%s,rep=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u,compute_ticks=%u,ctx=%u\n",
                name, rep, j, tok_id[j], tok_crc[j], tok_t0[j], tok_t1[j], dt, compute_ticks, tok_pos[j]);
         log_stages(name, rep, 1, tok_stages[j], compute_ticks);
     }
@@ -886,19 +885,17 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         double ms2 = (double)(tok_t1[2] - tok_t0[2]) * 1000.0 / (double)TICKS_PER_SECOND;
         double ms3 = (double)(tok_t1[3] - tok_t0[3]) * 1000.0 / (double)TICKS_PER_SECOND;
         double steady_ms = (ms1 + ms2) / 2.0;
-        w7_log("T64BENCH,STEADY,case=%s,rep=%u,tok0_ms=%.3f,tok1_ms=%.3f,tok2_ms=%.3f,tok3_ms=%.3f,steady_ms=%.3f
-",
+        w7_log("T64BENCH,STEADY,case=%s,rep=%u,tok0_ms=%.3f,tok1_ms=%.3f,tok2_ms=%.3f,tok3_ms=%.3f,steady_ms=%.3f\n",
                name, rep, ms0, ms1, ms2, ms3, steady_ms);
     }
 
     uint32_t trace_t0 = tok_t0[0];
     uint32_t trace_t1 = tok_t1[num_timed - 1];
     uint32_t cm = trace_crc(&x5t_main), ci = trace_crc(&x5t_isr);
-    w7_log("T64BENCH,X5_TRACE,case=%s,rep=%u,main_events=%u,isr_events=%u,dropped=%u,crc_main=%08x,crc_isr=%08x,t0=%u,t1=%u,event_bytes=8,ticks_per_sec=%u
-",
+    w7_log("T64BENCH,X5_TRACE,case=%s,rep=%u,main_events=%u,isr_events=%u,dropped=%u,crc_main=%08x,crc_isr=%08x,t0=%u,t1=%u,event_bytes=8,ticks_per_sec=%u\n",
            name, rep, x5t_main.n, x5t_isr.n, x5t_main.dropped + x5t_isr.dropped, cm, ci, trace_t0, trace_t1, (unsigned)TICKS_PER_SECOND);
     x5_progress(name, rep, traffic_steps);
-    trace_dump(name, &x5t_main, m); trace_dump(name, &x5t_isr, i);
+    trace_dump(name, &x5t_main, 'm'); trace_dump(name, &x5t_isr, 'i');
 
     if (sd) {
         static float cpu_x[X5E_VEC] __attribute__((aligned(16)));
@@ -926,8 +923,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
             d += snprintf(crcs + d, sizeof crcs - d, j ? ":%08x" : "%08x", (unsigned)sec_crc[j]);
         }
         unsigned last_timed_pos = prompt_len - 1;
-        w7_log("T64BENCH,X5_SD,case=%s,rep=%u,policy=%s,token_index=%u,reads=8,sector_bytes=512,lba=%s,entry=%s,read_ticks=%s,job_ticks=%u,jobs=%u,sd_pi_wait_ticks=%u,deadline_hits=%u,forced_jobs=%u,job_start_after_token_start_ticks=%u,engram_ticks=%llu,sector_crc=%s,scratch_crc=%08x,cpu_ref_crc=%08x,cpu_ref_match=%u,reread_match=%u,window_prints=%u,ticks_per_sec=%u
-",
+        w7_log("T64BENCH,X5_SD,case=%s,rep=%u,policy=%s,token_index=%u,reads=8,sector_bytes=512,lba=%s,entry=%s,read_ticks=%s,job_ticks=%u,jobs=%u,sd_pi_wait_ticks=%u,deadline_hits=%u,forced_jobs=%u,job_start_after_token_start_ticks=%u,engram_ticks=%llu,sector_crc=%s,scratch_crc=%08x,cpu_ref_crc=%08x,cpu_ref_match=%u,reread_match=%u,window_prints=%u,ticks_per_sec=%u\n",
                name, rep, cfg->policy_name, last_timed_pos, lbas, ents, rds, (unsigned)sd_job_ticks, (unsigned)sd_jobs, (unsigned)sd_pi_wait_ticks,
                (unsigned)sd_deadline_hits, (unsigned)sd_forced, (unsigned)(sd_job_start_tick ? sd_job_start_tick - 1u : 0u),
                (unsigned long long)stream.engram_ticks, crcs, scratch_crc, cpu_crc, (unsigned)match, (unsigned)reread,
@@ -949,8 +945,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
         goto fail;
     }
     unsigned long long polls = irq ? chain.poll_issued : stream.polls_issued;
-    w7_log("T64BENCH,X5_CASE_IO,case=%s,rep=%u,traffic_steps=%u,transfers=%llu,pi_bytes=%llu,pi_window_ticks=%llu,pi_wait_ticks=%llu,kernel_cache_ticks=%llu,pre_dma_cache_ticks=%llu,post_fence_cache_ticks=%llu,map_ticks=%llu,polls_issued=%llu,isr_issued=%u,poll_issued=%llu,isr_completed=%u,poll_completed=%u,isr_stale=%u,max_dma_in_flight=%u,rdram_highwater_bytes=%u,window_prints=%u,ticks_per_sec=%u
-",
+    w7_log("T64BENCH,X5_CASE_IO,case=%s,rep=%u,traffic_steps=%u,transfers=%llu,pi_bytes=%llu,pi_window_ticks=%llu,pi_wait_ticks=%llu,kernel_cache_ticks=%llu,pre_dma_cache_ticks=%llu,post_fence_cache_ticks=%llu,map_ticks=%llu,polls_issued=%llu,isr_issued=%u,poll_issued=%llu,isr_completed=%u,poll_completed=%u,isr_stale=%u,max_dma_in_flight=%u,rdram_highwater_bytes=%u,window_prints=%u,ticks_per_sec=%u\n",
         name, rep, traffic_steps, (unsigned long long)stream.transfers, (unsigned long long)stream.pi_bytes,
         (unsigned long long)stream.pi_window_ticks, (unsigned long long)stream.pi_wait_ticks,
         (unsigned long long)stream.kernel_cache_ticks,
@@ -966,8 +961,7 @@ fail:
     if (irq) p5_stop();
     if (stream.pending) { dma_wait(); stream.pending = false; }
     free_case_memory(&resident);
-    w7_log("ERROR,X5_CASE,case=%s,rep=%u
-", name, rep);
+    w7_log("ERROR,X5_CASE,case=%s,rep=%u\n", name, rep);
     return CASE_FAIL;
 }
 
