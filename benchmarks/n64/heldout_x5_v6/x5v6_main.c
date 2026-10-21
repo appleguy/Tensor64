@@ -725,16 +725,25 @@ static bool bram_copy(unsigned j) {
 static bool bram_gap_service(void) {
     if (!bram.active || !chain.sd_hold || chain.pending) return !sd_failed;
     disable_interrupts();
-    bool ok = !(PI_REG_STATUS & PI_STATUS_BUSY);
-    if (ok && bram.reading) ok=bram_copy(bram.index);
-    if (ok && bram.index < X5B_READS) ok=bram_issue(bram.index);
+    uint32_t pi0 = PI_REG_STATUS;
+    unsigned j0 = bram.index, g0 = bram.gap, r0 = bram.reading, why = 0;
+    bool ok = !(pi0 & PI_STATUS_BUSY);
+    if (!ok) why = 1;
+    if (ok && bram.reading) { ok=bram_copy(bram.index); if (!ok) why = 2; }
+    if (ok && bram.index < X5B_READS) { ok=bram_issue(bram.index); if (!ok) why = 3; }
     if (ok && bram.index == X5B_READS && !bram.reading) bram.active=false;
     if (ok) {
         chain.sd_hold=0;
         w7_chain_poll(&chain,&chain_hw);  /* launch the next weight DMA, if ready */
     }
     enable_interrupts();
-    if (!ok) sd_failed=1;
+    if (!ok) {
+        /* why: 1 PI busy at entry, 2 copy refused/failed, 3 issue refused/failed (bram_copy/bram_issue log SC errors) */
+        X5_STEP_FAIL("bram_gap", "why=%u,tok=%u,j=%u,gap=%u,reading=%u,pi=%08x,pi_now=%08x,next_load=%u,finalized=%u",
+                     why, bram.token, j0, g0, r0, (unsigned)pi0, (unsigned)PI_REG_STATUS,
+                     (unsigned)chain.next_load, (unsigned)chain.finalized);
+        sd_failed=1;
+    }
     return ok;
 }
 /* If the producer misses next-token handoff, expose the whole wait: no dropped row.
@@ -1000,7 +1009,10 @@ static bool stream_prepare_layer(void *ctx, e_model *m, unsigned group, unsigned
     unsigned pidx = s->tok_pass++;
     if (pidx > 0) x5t(EV_PASS_END, (uint16_t)(pidx - 1));
     if (s->sd_active && pidx == 1 && !sd_pass1_ready(s)) return false;
-    if (sd_failed) return false;
+    if (sd_failed) {
+        X5_STEP_FAIL("prepare_sd_failed", "group=%u,layer=%u,visit=%u,pass=%u", group, layer, s->prepare_visits, s->model_pass_index);
+        return false;
+    }
     uint64_t k = ring_load_id(s->model_pass_index, group, layer);
     bool irq = policy_irq(s->policy);
     if (irq) chain_pass_start(s->model_pass_index, group, pass, layer);
@@ -1183,6 +1195,7 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     const char *name = cfg->name;
     bool irq = policy_irq(cfg->policy), sd = policy_sd(cfg->policy);
     void *resident = NULL; size_t resident_n = 0;
+    float *steady_logits[3] = {NULL, NULL, NULL};   /* before the first goto fail: the fail path frees these */
     heap_peak = rdram_peak = heap_samples = 0; w7_window_prints = 0;
     memset(&stream, 0, sizeof(stream));
     stream.case_name = name; stream.token_rep = rep; stream.policy = cfg->policy; stream.sd_active = sd;
@@ -1280,7 +1293,6 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     uint32_t tok_sd_jobs[4], tok_sd_job_ticks[4], tok_sd_pi_wait_ticks[4];
     uint32_t tok_sd_forced[4], tok_sd_deadline_hits[4], tok_sd_job_reason[4];
     uint32_t tok_sd_job_start[4];
-    float *steady_logits[3] = {NULL, NULL, NULL};
     if (cfg->steady) {
         for (unsigned k = 0; k < 3; ++k) {
             steady_logits[k] = memalign(64, sizeof(state.logits));
