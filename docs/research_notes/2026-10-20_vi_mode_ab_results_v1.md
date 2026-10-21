@@ -62,6 +62,47 @@ lean updated from the v1 datum (inherited ctrl = 0 at ROM start): mode 0 = mode 
 after a parked mode 3 session in this order, so it inherits the park ROM's VI_CTRL = 0 unless the boot path re-enables scanout.
 Run plan as above with `vi_mode_ab_v2`; every session's stderr must show `parked console on 019da4e5`.
 
-## 2. Results
+## 2. Results (MEASURED-PHYS, SC64A9NQ69, v2 ROMs; predictions frozen 2c6185e 15:33, re-frozen 077cac3 15:49, before any v2 session)
 
-PENDING.
+Sessions 15:49-17:45 PDT under `sc64_session` (owner selector 16:2x "When Sol is idle": paused 16:14-16:52 for Sol), order
+1,2,3,0 x 2. Raw: `/Volumes/NVM/Tensor64-Private/working/vi_mode_ab_v2/run_r<r>_mode_<m>/strict.json`, `batch.log` (zhash
+e4738384...), analyzer output `analysis_20261020-1808.txt` (zhash b318d2d1...; `scripts/analyze_vi_mode_ab.py --root` that dir).
+All 8 sessions strict `accepted_bit_exact` (5 prompts, ids/tokens/logit CRC) and all 8 teardowns logged `parked console on
+019da4e5`. The closing `sc64_console_reset.py` park check first failed at 18:05 with `NameError: name 'os' is not defined` (a
+script bug from 7069211, after the console had verified responsive; fixed + regression test 9a2e259) and passed on retry 18:07.
+
+| mode | VI state | ms/token r1 / r2 | mean | vs mode 1 |
+|---|---|---|---|---|
+| 1 | VI_CTRL = 0 | 438.522 / 438.514 | 438.518 | - |
+| 0 | inherited (ctrl 0x0 both rounds) | 438.517 / 438.517 | 438.517 | -0.001 (-0.000%) |
+| 2 | 320x240 16 bpp, 9.19 MB/s | 439.946 / 439.933 | 439.940 | **+1.422 (+0.324%)** |
+| 3 | 640x480 32 bpp interlaced, 36.83 MB/s | 442.879 / 442.905 | 442.892 | **+4.374 (+0.997%)** |
+
+Stage deltas vs mode 1 (ms/token): mode 2 GEMV +0.468, head +0.085, CPU stages +0.869 (61%; act +0.369, epilogue +0.110, akey
++0.089, ...); mode 3 GEMV +1.981, head +0.239, CPU stages +2.154 (49%; act +0.645, epilogue +0.375, akey +0.298, ...).
+
+| id | verdict | measured |
+|---|---|---|
+| V1 | PASS | 8/8 bit-exact |
+| V2 | PASS | max same-mode spread 0.006% (<= 0.05%) |
+| V3 | PASS | +1.422 in [+0.3, +5.0], point +1.3 |
+| V4 | PASS | +4.374 in [+1.5, +20], point +5 |
+| V5 | PASS | 1 < 2 < 3 in both rounds |
+| V6 | PASS | ratio 3.08 in [2, 8] (scan ratio 4.0: sublinear) |
+| V7 | **HALF MISS** | GEMV +1.981 (+0.94%) <= +2% PASS; CPU share of the mode 3 delta 49.2% < the predicted >= 50%. My model's split (1/3 SP DMA, 2/3 CPU) held for mode 2 (61% CPU) but not mode 3: the RSP-side GEMV + head delta grew 4.0x with 4x scan bandwidth, CPU stages only 2.5x |
+| V8 | PASS (range), point miss | 438.518 in [405, 445]; point 429 was 9.5 ms low |
+| V8b | **MISS** | 438.518 vs [424, 436]: subtracting the v1 overlay excess under-predicted the v2 layout by 9.1 ms |
+| V9 | PASS | after-decode ctrl 0x0 / 0x3202 / 0x3243 as installed |
+| V10 | PASS (my lean, p 0.7) | inherited ctrl = 0 both rounds (the park ROM's blank survives the boot path); mode 0 = mode 1 within 0.001% |
+
+**What this decides.** Display scanout is nearly free for this decoder: +0.32% at 320x240x16, +1.0% at 640x480x32. Cost per
+MB/s of scanout is 0.155 ms/token (mode 2) and 0.119 (mode 3) (ANALYTIC from the table). The production 256x240x16 heartbeat
+(~7.37 MB/s) therefore costs about +1.1 ms/token (+0.26%) by the mode 2 slope (ANALYTIC, not run): showing status is fine for
+demos; performance runs keep VI off. V10: a ROM started after the park ROM inherits VI off, so past decoder numbers taken after a
+parked teardown ran without scan; numbers taken right after a VI-on ROM (before the park ROM, i.e. before 7069211) inherited
+that ROM's scan (B-P2 v2 saw ctrl 0x3202 at ROM start), which costs at most about the 1% above (ANALYTIC: mode 3 is the
+heaviest standard scan). For the simulator: a VI term of ~0.12-0.155 ms/token per MB/s on SOL5-shaped
+decoders, split roughly half RSP-side (GEMV SP DMA) and half CPU at high scan rates (calibration input; not yet in SIM v2.3).
+My misses: V7's CPU share (the SP-DMA side is more scan-sensitive than I modelled) and V8b (layout drift between builds is
+larger than my overlay-subtraction allowed: same lesson as the 19.7 ms layout shift; absolute ms/token across builds needs a
+matched control, as SOL8's plan already requires).
