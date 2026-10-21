@@ -1,0 +1,20 @@
+ANALYTIC (model check) counterexample for the v2 stall predicate (finalized read first), chain=w7, loads=6
+Reproduce: make && build/mc_w7 --prop 1 --loads 6
+
+RESULT chain=w7 prop=1 loads=6 verdict=COUNTEREXAMPLE states=322 secs=0.00
+violation: P1: stall reported although load k finalized (false stall)
+trace (unit-level schedule; {..} = env steps injected inside the unit):
+   1. main:KICK(pass=-1)
+   2. main:ARM(pass=-1)
+   3. main:P_START(pass=0)
+   4. main:W_TEST(pass=0)@access#0{hw:done k=0}@access#0{isr}
+   5. main:C_SET(pass=0)
+   6. main:C_CHECK(pass=0)
+   7. main:C_CLR(pass=0)
+   8. main:SDX(pass=0)
+   9. main:P_START(pass=1)
+  10. main:W_TEST(pass=1)@access#1{hw:done k=1}@access#2{isr}@access#2{hw:done k=2}@access#2{isr}{stall reported fin_now=3}
+  11. main:ST_CONT(pass=1)
+  12. main:ST_CONT(pass=1)
+  13. main:ST_CONT(pass=1)
+  -> main:ST_CONT(pass=1)
