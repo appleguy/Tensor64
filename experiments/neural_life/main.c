@@ -25,6 +25,22 @@
 #ifndef LIFE_CAPTURE_PIXELS
 #define LIFE_CAPTURE_PIXELS 0
 #endif
+#ifndef LIFE_CAPTURE_SERIES
+#define LIFE_CAPTURE_SERIES 0
+#endif
+#ifndef LIFE_CAPTURE_AT
+#define LIFE_CAPTURE_AT 179
+#endif
+#ifndef LIFE_SERIES_SCALE
+#define LIFE_SERIES_SCALE 1
+#endif
+#if LIFE_CAPTURE_SERIES && LIFE_CAPTURE_PIXELS
+#error "Choose exactly one capture mode"
+#endif
+#if LIFE_SERIES_SCALE < 1 || LIFE_SERIES_SCALE > 20
+#error "Invalid series scale"
+#endif
+#define LIFE_SERIES_FRAMES 4
 #define LIFE_PARTICLE_COUNT 256
 #ifndef LIFE_NEURAL_STRIDE
 #define LIFE_NEURAL_STRIDE 4
@@ -47,6 +63,20 @@ static float phase_sin[256];
 static float wedge_c[SLICES+1],wedge_s[SLICES+1];
 static uint32_t frame, model_ticks, draw_ticks, sample_count;
 static uint32_t life_steps;
+#if LIFE_CAPTURE_SERIES
+/* Four actual rendered RDP samples held in RDRAM, no mid-run USB flood.
+   4 * 80 * 60 * 2 = 38,400 bytes, safely inside Expansion Pak RDRAM. */
+static uint16_t series_words[LIFE_SERIES_FRAMES][60][80];
+static uint32_t series_frame[LIFE_SERIES_FRAMES];
+static uint32_t series_steps[LIFE_SERIES_FRAMES];
+static int series_mode[LIFE_SERIES_FRAMES];
+static unsigned series_count;
+static const uint32_t series_targets[LIFE_SERIES_FRAMES] = {
+    240 / LIFE_SERIES_SCALE, 1440 / LIFE_SERIES_SCALE,
+    2880 / LIFE_SERIES_SCALE, 4560 / LIFE_SERIES_SCALE
+};
+#endif
+
 #if LIFE_PARTICLES
 static uint16_t particle_x[LIFE_PARTICLE_COUNT], particle_y[LIFE_PARTICLE_COUNT];
 static uint8_t mote_density[CELLS], mote_trail[CELLS];
@@ -264,6 +294,50 @@ static void __attribute__((noreturn)) capture_pixels(const surface_t *fb) {
 }
 #endif
 
+#if LIFE_CAPTURE_SERIES
+static void collect_series_sample(const surface_t *fb) {
+    if (series_count >= LIFE_SERIES_FRAMES) return;
+    data_cache_hit_invalidate(fb->buffer,fb->stride*240u);
+    unsigned k=series_count;
+    for(int y=0;y<60;y++) {
+        const uint16_t *src=(const uint16_t*)((const uint8_t*)fb->buffer+4*y*fb->stride);
+        for(int x=0;x<80;x++) series_words[k][y][x]=src[x*4];
+    }
+    series_frame[k]=frame;
+    series_steps[k]=life_steps;
+    series_mode[k]=mode;
+    series_count++;
+    debugf("LIFE,SNAPSHOT,slot=%u,frame=%lu,steps=%lu,mode=%d\n",
+           k,(unsigned long)frame,(unsigned long)life_steps,mode);
+}
+static void __attribute__((noreturn)) dump_series(void) {
+    static const char hex[]="0123456789abcdef";
+    char line[161];
+    debugf("LIFE,SERIES_BEGIN,count=%u,format=RGBA16,stride=4\n",series_count);
+    for(unsigned k=0;k<series_count;k++) {
+        uint32_t signature=0;
+        debugf("LIFE,PIX_BEGIN,width=80,height=60,stride=4,format=RGBA16,frame=%lu,slot=%u,steps=%lu,mode=%d\n",
+               (unsigned long)series_frame[k],k,(unsigned long)series_steps[k],series_mode[k]);
+        for(int y=0;y<60;y++)for(int half=0;half<2;half++) {
+            for(int x=0;x<40;x++) {
+                int col=half*40+x;
+                unsigned pix=series_words[k][y][col];
+                signature^=(pix+(unsigned)(col*257+y*13));
+                for(int c=0;c<4;c++)line[x*4+c]=hex[(pix>>(12-4*c))&15];
+            }
+            line[160]=0;
+            debugf("LIFE,PIX,row=%d,half=%d,data=%s\n",y,half,line);
+        }
+        debugf("LIFE,PIX_END,frame=%lu,xor=%08lx,slot=%u\n",
+               (unsigned long)series_frame[k],(unsigned long)signature,k);
+    }
+    debugf("LIFE,SERIES_END,count=%u\n",series_count);
+    debugf("LIFE,PIX_CAPTURE_DONE,holding_for_host_reboot\n");
+    fflush(stderr);
+    for(;;)wait_ms(100); /* crash-safe, CART IRQ remains enabled */
+}
+#endif
+
 static void render_wedges(void) {
     rdpq_set_mode_standard();
     rdpq_mode_zbuf(false,false);
@@ -324,7 +398,7 @@ int main(void) {
     write_texture();
     debugf("LIFE,START,version=1,hybrid=1,cells=%d,channels=%d,q8weights=%d,period=%d\n",
           CELLS,LIFE_C,LIFE_IN*LIFE_H+LIFE_H*LIFE_C,LIFE_NCA_PERIOD);
-    debugf("LIFE,CONFIG,particles=%d,capture=%d,mode=%d\n",LIFE_PARTICLES,LIFE_CAPTURE_PIXELS,mode);
+    debugf("LIFE,CONFIG,particles=%d,capture=%d,series=%d,mode=%d\n",LIFE_PARTICLES,LIFE_CAPTURE_PIXELS,LIFE_CAPTURE_SERIES,mode);
     for(frame=0;;frame++) {
         joypad_poll();
         joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
@@ -346,8 +420,19 @@ int main(void) {
         surface_t *fb=display_get();
         rdpq_attach_clear(fb,&depth);
         render_wedges();
-#if LIFE_CAPTURE_PIXELS
-        if(frame==179) {
+#if LIFE_CAPTURE_SERIES
+        if(series_count<LIFE_SERIES_FRAMES && frame>=series_targets[series_count]) {
+            /* Queue the one and only display_show via rdpq_detach_show.
+               A manual second show previously asserted drawing_mask.
+               Wait for RDP completion before sampling the buffer; the next
+               display_get cannot recycle it until the next loop. */
+            rdpq_detach_show();
+            rspq_wait();
+            collect_series_sample(fb);
+            if(series_count==LIFE_SERIES_FRAMES) dump_series();
+        } else rdpq_detach_show();
+#elif LIFE_CAPTURE_PIXELS
+        if(frame==LIFE_CAPTURE_AT) {
             /* Proven Dream capture discipline: sync and log a single frame,
                then stop all RSPQ submission until host session parks ROM. */
             rdpq_detach_wait();

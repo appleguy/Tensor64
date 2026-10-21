@@ -1,6 +1,6 @@
 # Tensor64 Neural Life alpha (2026-10-21)
 
-**Update: Physical N64 v4 framebuffer captured cleanly; continuous v3 ROM physically measured at 39.88 FPS.** See [Physical Results](PHYSICAL_RESULTS.md) and [the visual gallery](gallery/). The v1 status below describes the original alpha, not the newer physical validation.
+**Latest physical evidence:** [Neural Life ran for more than two minutes on the original N64](LONG_VIEWING_RESULTS.md): 4,560 submitted frames, 760 simulation ticks, **35.90 FPS from USB timestamps**, and a verified late RDP framebuffer image. [See the late screenshot](gallery/n64_rdp_after_2min_v7.png) and [early-vs-late comparison](gallery/n64_rdp_early_vs_late.png). Earlier [v3/v4 qualification](PHYSICAL_RESULTS.md) reached 39.88 FPS. Images are sampled RDP pixels, not HDMI/video output. The older alpha notes below describe the original implementation and should not be read as current physical status.
 
 Independent, native-N64-buildable living-chemistry visualizer. **This is a first
 development increment, not an aesthetically finished or hardware-validated

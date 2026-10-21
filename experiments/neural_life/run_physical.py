@@ -33,13 +33,13 @@ def reader(p: subprocess.Popen, q: queue.Queue[str | None]) -> None:
 
 def main() -> int:
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rom", type=Path, default=Path(__file__).resolve().parent/"dream_ci8.z64")
+    parser.add_argument("--rom", type=Path, default=Path(__file__).resolve().parent/"neural_life_long_v5.z64")
     parser.add_argument("--output", type=Path, required=True, help="New directory in private capture store")
     parser.add_argument("--run", action="store_true", help="Explicitly authorize brief console upload and reboot")
     parser.add_argument("--seconds", type=int, default=18)
     parser.add_argument("--expected-sha256", required=True)
     args=parser.parse_args()
-    if not 10 <= args.seconds <= 60: parser.error("--seconds must be 10..60")
+    if not 10 <= args.seconds <= 210: parser.error("--seconds must be 10..210")
     rom=args.rom.resolve()
     if not rom.is_file(): parser.error(f"missing ROM: {rom}")
     sha=hashlib.sha256(rom.read_bytes()).hexdigest()
@@ -59,7 +59,7 @@ def main() -> int:
     proc=None
     # Never queue behind an unowned active job: fail quickly and leave it untouched.
     with sc64_session("Neural Life bounded graphics capture",
-                      wait_timeout=1.0,hold_timeout=150.0,
+                      wait_timeout=1.0,hold_timeout=max(150.0,args.seconds+75.0),
                       preflight_ping=True,teardown_reboot=True) as session:
         out.mkdir(parents=True,exist_ok=False)
         def store():
@@ -94,8 +94,14 @@ def main() -> int:
                         break
             if meta["status"]=="starting":
                 usb=(out/"usb_log.txt").read_text(errors="replace")
-                required="LIFE,PIX_CAPTURE_DONE" if "capture" in rom.stem else "LIFE,FRAME"
-                meta["status"]="captured" if required in usb else "incomplete"
+                if "series" in rom.stem:
+                    has_series=("LIFE,SERIES_END,count=4" in usb and
+                                "LIFE,PIX_CAPTURE_DONE" in usb and
+                                usb.count("LIFE,PIX_END,")==4)
+                    meta["status"]="captured" if has_series else "incomplete"
+                else:
+                    required="LIFE,PIX_CAPTURE_DONE" if "capture" in rom.stem else "LIFE,FRAME"
+                    meta["status"]="captured" if required in usb else "incomplete"
         except BaseException as exc:
             meta.update(status="failed",error=f"{type(exc).__name__}: {exc}")
             raise

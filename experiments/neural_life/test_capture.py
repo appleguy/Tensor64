@@ -2,6 +2,7 @@
 import unittest
 import numpy as np
 import parse_framebuffer
+from parse_series import parse_series
 
 
 def fixture():
@@ -21,7 +22,42 @@ def fixture():
     return h
 
 
+def fixture_series():
+    original=fixture()
+    lines=[]
+    for slot,frame in enumerate((240,1440,2880,4560)):
+        steps=frame//6+1
+        mode=1
+        lines.append(f"LIFE,SNAPSHOT,slot={slot},frame={frame},steps={steps},mode={mode}")
+    lines.append("LIFE,SERIES_BEGIN,count=4,format=RGBA16,stride=4")
+    for slot,frame in enumerate((240,1440,2880,4560)):
+        steps=frame//6+1
+        segment=original.replace("frame=179",f"frame={frame}")
+        segment=segment.replace(f"frame={frame}\n",f"frame={frame},slot={slot},steps={steps},mode=1\n",1)
+        segment=segment.replace(f"xor=", "xor=", 1)
+        end=f"LIFE,PIX_END,frame={frame},xor="
+        ix=segment.index(end)
+        segment=segment[:ix]+segment[ix:].rstrip()+f",slot={slot}\n"
+        lines.append(segment.rstrip())
+    lines.append("LIFE,SERIES_END,count=4")
+    lines.append("LIFE,PIX_CAPTURE_DONE,holding_for_host_reboot")
+    return "\n".join(lines)+"\n"
+
+
 class CaptureTests(unittest.TestCase):
+    def test_four_buffered_frames(self):
+        images,metadata=parse_series(fixture_series())
+        self.assertEqual(len(images),4)
+        self.assertEqual([m["guest_frame"] for m in metadata],[240,1440,2880,4560])
+        self.assertEqual(images[0].shape,(240,320,3))
+
+    def test_reject_corrupted_series(self):
+        source=fixture_series()
+        with self.assertRaises(ValueError):
+            parse_series(source.replace("LIFE,SERIES_END,count=4", "LIFE,SERIES_END,count=3"))
+        with self.assertRaises(ValueError):
+            parse_series(source.replace("slot=2,steps=481", "slot=2,steps=482",1))
+
     def test_complete_frame_and_checksum(self):
         rgb,info=parse_framebuffer.parse(fixture())
         self.assertEqual(rgb.shape,(240,320,3))
