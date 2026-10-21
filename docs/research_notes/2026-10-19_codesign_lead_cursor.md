@@ -1568,3 +1568,4 @@ Facts for picks (kept):
 - 2026-10-21 09:2x PDT handoff #58: s1997 landed (pick input complete); t64-lead offers 3 idle GPUs; next = COMBO_C4 pick + scale-up wave rows.
 - 2026-10-21 09:20 restart #59: backlog S1 e2b3ce1 (COMBO_C4 base + CDB1-3), owner selectors short ranked backlog + gate after S1; goal = x5 v6 console cost; zd 510c + 6b70 dispatched (f31c8a8); one bg wait.
 - 2026-10-21 09:5x handoff #60: goal active (x5 v6); 510c + 6b70 running; backlog RDRAM anchor fixed b8501ab; CDB1 running GPU 1; self-clear at ~200k.
+- 2026-10-21 09:45 PDT restart #61 (machine clock; #60's '09:5x' label ran ahead): goal KEPT (x5 v6 items 1-5 open; it is the MEASURED-PHYS input the owner's 09:4x "After S1 picks size" gate needs; proof transcript-visible, no clock target); herdr-goal self scheduled. Owner asks last 60 min (09:21 backlog ask, 09:24 + 09:40 selectors): rows present, answered. 510c + 6b70 working (files landing); bg wait re-armed.
