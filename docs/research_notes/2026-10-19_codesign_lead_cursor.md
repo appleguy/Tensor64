@@ -108,6 +108,17 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 16:5x 10-20 | "The Sol runs are done; was that series useful? Feel free to kick off another manual series, as z-agent has developed the ability to enter High reasoning requests directly into the ChatGPT UI." | this row + HANDOFF #34 NEXT 2 | usefulness ANSWERED in chat 16:5x (bug find + lane-closing negative result + discipline; speed forecasts wrong twice, same blind spot). Next series: OPEN, my pick = CPU-stage cut on the SOL5 decoder (HANDOFF #34 NEXT 2), dispatched via `zd send --new chatgpt` |
 | 17:0x 10-20 | "Sounds good re: SOL8. SOL7 recommended Memory SCheduling Research. BTW, use this channel for tackling other things I've asked about, like the physical nature of RDRAM / page access / column strobes / etc, and in general timing tuning and profiling RDRAM performance." | this row; briefs under docs/research_notes/manual_sol_20261020/ | OPEN: SOL8 (CPU stages) + SOL9 RDRAM physical/timing-tuning/profiling series via `zd send --new chatgpt`; memory-schedule series (SOL7 closeout recommendation) = SOL10, launch timing by selector |
 
+## HANDOFF #35 (17:0x PDT 2026-10-20, restart after #34) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal: SET 16:58 from goals/t64-codesign.txt (VI A/B remainder + reset-park + analysis). One bg wait armed on batch.log
+(BATCH_DONE|STOP or pid 16292 gone). Gate = lock idle 20 min, so ETA ~18:10 if nobody else uses the console; Sol threads delay it.
+MANUAL SOL SERIES LIVE (owner 17:0x "use this channel ..."; briefs 7ca1bfc, SHA256SUMS):
+ - SOL8 CPU stages: zd 20261020-170257-1df0, https://chatgpt.com/c/6ad8013c-db64-83e8-bf58-842adc4c946a
+ - SOL9 RDRAM physical/tuning/profiling: zd 20261020-170314-2c46, https://chatgpt.com/c/6ad8014a-27a8-83e8-8f53-5e371abbaeb3
+ Discovery (no monitor; at restarts and after own commits): `git fetch -q; git log --oneline -5 origin/main --
+ benchmarks/n64/sol8_cpu benchmarks/n64/sol9_rdram docs/research_notes/manual_sol_20261020`; zd result files via `zd status`.
+ Verify their console claims against raw captures (Tensor64-Private/working/sol8_cpu, sol9_rdram) before telling the owner.
+ SOL10 memory-schedule (SOL7 closeout recommendation, sol7_architecture_closeout.md): launch timing asked by selector 17:0x.
+
 ## HANDOFF #34 (16:5x PDT 2026-10-20, self-clear at ~200k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: text UPDATED 16:29 in goals/t64-codesign.txt (VI A/B remainder + reset-park + analysis); NOT set (status none; it waits only on
 the idle-gated batch). Set it with `herdr-goal self FILE` once the batch is done and you start the analysis.
