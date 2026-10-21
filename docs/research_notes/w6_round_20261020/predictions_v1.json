@@ -1,0 +1,1006 @@
+{
+ "_meta": {
+  "description": "Frozen extraction of W6 Q5 + Q2 forecasts; point/lo/hi copied from the answers, never inferred. P4 values are % of the component's rate alone.",
+  "units": {
+   "q5": "ms/token (form=absolute) or ms/token relative to the same answer's CTRL (form=delta)",
+   "p4": "% of alone",
+   "q2": "delta vs L255 (val NLL; MC600 acc_norm)"
+  }
+ },
+ "ids": {
+  "C": {
+   "q5": {
+    "CTRL": {
+     "point": 434,
+     "lo": 428,
+     "hi": 444,
+     "form": "absolute",
+     "source_line": "| CTRL | 434 | [428, 444] | — |",
+     "answer_file_line": 86
+    },
+    "P1": {
+     "point": 417,
+     "lo": 409,
+     "hi": 430,
+     "form": "absolute",
+     "source_line": "| P1 | 417 | [409, 430] | −17 |",
+     "answer_file_line": 87
+    },
+    "P2": {
+     "point": 404,
+     "lo": 392,
+     "hi": 419,
+     "form": "absolute",
+     "source_line": "| P2 | 404 | [392, 419] | −30 |",
+     "answer_file_line": 88
+    },
+    "P3": {
+     "point": 447,
+     "lo": 438,
+     "hi": 461,
+     "form": "absolute",
+     "source_line": "| P3 | 447 | [438, 461] | +13 |",
+     "answer_file_line": 89
+    },
+    "P5": {
+     "point": 464,
+     "lo": 458,
+     "hi": 478,
+     "form": "absolute",
+     "source_line": "| P5 | 464 | [458, 478] | −28 vs RING 492.4 [M] |",
+     "answer_file_line": 90
+    },
+    "P6": {
+     "point": 388,
+     "lo": 374,
+     "hi": 405,
+     "form": "absolute",
+     "source_line": "| P6 | 388 | [374, 405] | −46 |",
+     "answer_file_line": 91
+    }
+   },
+   "p4": {
+    "R|Cm": {
+     "point": 96,
+     "lo": 86,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "| R with Cm | 96 | [86, 100] |",
+     "answer_file_line": 95
+    },
+    "R|P": {
+     "point": 100,
+     "lo": 98,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "| R with P | 100 | [98, 100] |",
+     "answer_file_line": 96
+    },
+    "R|Cm+P": {
+     "point": 95,
+     "lo": 84,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "| R with Cm+P | 95 | [84, 100] |",
+     "answer_file_line": 97
+    },
+    "Cm|R": {
+     "point": 83,
+     "lo": 72,
+     "hi": 95,
+     "form": "absolute",
+     "source_line": "| Cm with R | 83 | [72, 95] |",
+     "answer_file_line": 98
+    },
+    "Cm|R+P": {
+     "point": 80,
+     "lo": 68,
+     "hi": 92,
+     "form": "absolute",
+     "source_line": "| Cm with R+P | 80 | [68, 92] |",
+     "answer_file_line": 99
+    },
+    "P|R+Cm": {
+     "point": 99,
+     "lo": 95,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "| P with R+Cm | 99 | [95, 100] |",
+     "answer_file_line": 100
+    }
+   },
+   "q2": {
+    "C1_4x": {
+     "nll": {
+      "point": -0.025,
+      "lo": -0.038,
+      "hi": -0.012,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.004,
+      "lo": -0.017,
+      "hi": 0.025,
+      "form": "delta"
+     },
+     "source_line": "| C1 rows 4x | −0.025 | [−0.038, −0.012] | +0.004 | [−0.017, +0.025] |",
+     "answer_file_line": 26
+    },
+    "C1_12x": {
+     "nll": {
+      "point": -0.035,
+      "lo": -0.06,
+      "hi": -0.014,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.006,
+      "lo": -0.016,
+      "hi": 0.028,
+      "form": "delta"
+     },
+     "source_line": "| C1 rows 12x | −0.035 | [−0.060, −0.014] | +0.006 | [−0.016, +0.028] |",
+     "answer_file_line": 27
+    },
+    "C2a": {
+     "nll": {
+      "point": -0.012,
+      "lo": -0.03,
+      "hi": 0.006,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.001,
+      "lo": -0.02,
+      "hi": 0.022,
+      "form": "delta"
+     },
+     "source_line": "| C2a top-1 of 8 | −0.012 | [−0.030, +0.006] | +0.001 | [−0.020, +0.022] |",
+     "answer_file_line": 28
+    },
+    "C2b": {
+     "nll": {
+      "point": -0.018,
+      "lo": -0.042,
+      "hi": 0.006,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.002,
+      "lo": -0.02,
+      "hi": 0.024,
+      "form": "delta"
+     },
+     "source_line": "| C2b top-1 of 32 | −0.018 | [−0.042, +0.006] | +0.002 | [−0.020, +0.024] |",
+     "answer_file_line": 29
+    },
+    "C3": {
+     "nll": {
+      "point": -0.042,
+      "lo": -0.065,
+      "hi": -0.02,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.007,
+      "lo": -0.015,
+      "hi": 0.029,
+      "form": "delta"
+     },
+     "source_line": "| C3 ping-pong | −0.042 | [−0.065, −0.020] | +0.007 | [−0.015, +0.029] |",
+     "answer_file_line": 30
+    },
+    "C4": {
+     "nll": {
+      "point": -0.023,
+      "lo": -0.035,
+      "hi": -0.012,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": -0.005,
+      "lo": -0.026,
+      "hi": 0.016,
+      "form": "delta"
+     },
+     "source_line": "| C4 FFN 1344 | −0.023 | [−0.035, −0.012] | −0.005 | [−0.026, +0.016] |",
+     "answer_file_line": 31
+    },
+    "C5": {
+     "nll": {
+      "point": -0.018,
+      "lo": -0.033,
+      "hi": -0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.002,
+      "lo": -0.019,
+      "hi": 0.023,
+      "form": "delta"
+     },
+     "source_line": "| C5 6 loops | −0.018 | [−0.033, −0.005] | +0.002 | [−0.019, +0.023] |",
+     "answer_file_line": 32
+    },
+    "proxy_budget": {
+     "answer": "650M",
+     "source_line": "| **650M ← point answer** | 0.40 | middle (C1 4x, C2b, C4, C5) within seed spread 0.006 [M] |",
+     "answer_file_line": 38,
+     "note": "C table marks '650M <- point answer' (also gives 'none' row at 0.40); stored 650M."
+    }
+   }
+  },
+  "F": {
+   "q5": {
+    "CTRL": {
+     "point": 435.0,
+     "lo": 430.0,
+     "hi": 443.0,
+     "form": "absolute",
+     "source_line": "| **CTRL** (baseline decoder, `ms/token`) | `435.0 ms` (DERIVED) | `[430.0, 443.0]` (HYPOTHESIS) | DERIVED: midpoint of `430.3, 430.4, 439.8, 442.4 ms` (MEASURED). |",
+     "answer_file_line": 75
+    },
+    "P1": {
+     "point": 417.0,
+     "lo": 411.0,
+     "hi": 425.0,
+     "form": "absolute",
+     "source_line": "| **P1:** Attention head pipelining (`ms/token`) | `417.0 ms` (DERIVED) | `[411.0, 425.0]` (HYPOTHESIS) | DERIVED: `435.0 - 21.2 ms` (`7/8` of `13.3+10.9 ms` MEASURED dots hidden under `50.3 ms` MEASURED softmax) `+ 3.2 ms` (`168 * 20 us` MEASURED cmd + contention) = `-18.0 ms` vs CTRL. |",
+     "answer_file_line": 76
+    },
+    "P2": {
+     "point": 403.5,
+     "lo": 397.0,
+     "hi": 411.0,
+     "form": "absolute",
+     "source_line": "| **P2:** FFN `4`-chunk pipelining (`ms/token`) | `403.5 ms` (DERIVED) | `[397.0, 411.0]` (HYPOTHESIS) | DERIVED: `435.0 - 35.8 ms` (`3/4` of `~47.7 ms` Gate/Up epilogue + SwiGLU hidden under `3/4` of `104.3 ms` Gate/Up RSP GEMV) `+ 4.3 ms` (`72` cmds + contention) = `-31.5 ms` vs CTRL. |",
+     "answer_file_line": 77
+    },
+    "P3": {
+     "point": 480.0,
+     "lo": 465.0,
+     "hi": 498.0,
+     "form": "absolute",
+     "source_line": "| **P3:** CPU `1/32` body GEMV share (`ms/token`) | `480.0 ms` (DERIVED) | `[465.0, 498.0]` (HYPOTHESIS) | DERIVED: RSP `31/32 * 211.8 = 205.2 ms`, but CPU `1/32 * 25.6M = 0.80M` MACs at `3.6 MMAC/s` (MEASURED) takes `222.2 ms` solo and `~257 ms` with `~19%` SP-DMA serialization = `+45.0 ms` slower than CTRL. |",
+     "answer_file_line": 78
+    },
+    "P5": {
+     "point": 468.0,
+     "lo": 462.0,
+     "hi": 476.0,
+     "form": "absolute",
+     "source_line": "| **P5:** Interrupt-chained `RING` (`ms/token`) | `468.0 ms` (DERIVED) | `[462.0, 476.0]` (HYPOTHESIS) | DERIVED: `460.0 ms` PI floor (ANALYTIC) `* 1.003` contention (MEASURED) `+ 6.6 ms` ISR/slot-handoff tail (vs `492.4 ms` MEASURED RING, saving `24.4 ms` of `51.6 ms` MEASURED wait). |",
+     "answer_file_line": 79
+    },
+    "P6": {
+     "point": 385.5,
+     "lo": 378.0,
+     "hi": 394.0,
+     "form": "absolute",
+     "source_line": "| **P6:** `P1 + P2` together (`ms/token`) | `385.5 ms` (DERIVED) | `[378.0, 394.0]` (HYPOTHESIS) | DERIVED: Disjoint sequential blocks in each pass -> additive savings `435.0 - 18.0 - 31.5 = 385.5 ms` (`-49.5 ms` vs CTRL). |",
+     "answer_file_line": 80
+    }
+   },
+   "p4": {
+    "R|Cm": {
+     "point": 98.5,
+     "lo": 96.5,
+     "hi": 99.8,
+     "form": "absolute",
+     "source_line": "| **P4:** `R with Cm` (`%` of `R` alone) | `98.5%` (HYPOTHESIS) | `[96.5%, 99.8%]` (HYPOTHESIS) | DERIVED: SP DMA loads are `8.3%` of `R` cycles (`0.043 / 0.518` MEASURED) and take priority over CPU; `Cm` page misses add `~15–18%` to loads only (`0.083 * 18% = 1.5%`). |",
+     "answer_file_line": 81
+    },
+    "R|P": {
+     "point": 100.0,
+     "lo": 99.2,
+     "hi": 100.2,
+     "form": "absolute",
+     "source_line": "| **P4:** `R with P` (`%` of `R` alone) | `100.0%` (MEASURED) | `[99.2%, 100.2%]` (HYPOTHESIS) | MEASURED: \"RSP GEMV during a 4 MB PI transfer: x1.00\" (`0.083 * 5%` SP slowdown `< 0.4%` DERIVED). |",
+     "answer_file_line": 82
+    },
+    "R|Cm+P": {
+     "point": 98.0,
+     "lo": 95.5,
+     "hi": 99.5,
+     "form": "absolute",
+     "source_line": "| **P4:** `R with Cm+P` (`%` of `R` alone) | `98.0%` (HYPOTHESIS) | `[95.5%, 99.5%]` (HYPOTHESIS) | DERIVED: `98.5%` (`R with Cm`) `* 99.6%` (`SP x1.05` from `P` weighted by `8.3%` load cycles) = `98.0%`. |",
+     "answer_file_line": 83
+    },
+    "Cm|R": {
+     "point": 81.0,
+     "lo": 75.0,
+     "hi": 87.0,
+     "form": "absolute",
+     "source_line": "| **P4:** `Cm with R` (`%` of `Cm` alone) | `81.0%` (DERIVED) | `[75.0%, 87.0%]` (HYPOTHESIS) | DERIVED: `R` at `129.4 MMAC/s` (MEASURED) reads `64.7 MB/s`, occupying SP DMA (`315.5 MB/s` midpoint MEASURED) for `64.7 / 315.5 = 20.5%` of wall time while CPU stream serializes (`<=5%` overlap MEASURED). |",
+     "answer_file_line": 84
+    },
+    "Cm|R+P": {
+     "point": 77.5,
+     "lo": 71.0,
+     "hi": 84.0,
+     "form": "absolute",
+     "source_line": "| **P4:** `Cm with R+P` (`%` of `Cm` alone) | `77.5%` (DERIVED) | `[71.0%, 84.0%]` (HYPOTHESIS) | DERIVED: `81.0%` (`Cm with R`) `* 96.5%` (`+3.3–3.8%` CPU cold stream slowdown during PI MEASURED) `- 0.7%` 3-way page conflict = `77.5%`. |",
+     "answer_file_line": 85
+    },
+    "P|R+Cm": {
+     "point": 99.0,
+     "lo": 97.5,
+     "hi": 99.8,
+     "form": "absolute",
+     "source_line": "| **P4:** `P with R+Cm` (`%` of `P` alone) | `99.0%` (HYPOTHESIS) | `[97.5%, 99.8%]` (HYPOTHESIS) | DERIVED: `P` with SP DMA is `x1.003` (`99.7%` MEASURED); adding `Cm` RDRAM page misses adds `~0.7%` arbiter delay (`99.0%`). |",
+     "answer_file_line": 86
+    }
+   },
+   "q2": {
+    "C1_4x": {
+     "nll": {
+      "point": -0.024,
+      "lo": -0.032,
+      "hi": -0.016,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.01,
+      "lo": 0.0,
+      "hi": 0.02,
+      "form": "delta"
+     },
+     "source_line": "| **C1a:** Engram `4x` rows (`142.6 MB` MEASURED, `268.5M` table params DERIVED: `100.7M * 4 / 1.5`) | `-0.024` (HYPOTHESIS) | `[-0.032, -0.016]` (HYPOTHESIS) | `+0.010` (HYPOTHESIS) | `[+0.000, +0.020]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 25
+    },
+    "C1_12x": {
+     "nll": {
+      "point": -0.036,
+      "lo": -0.048,
+      "hi": -0.024,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.016,
+      "lo": 0.004,
+      "hi": 0.028,
+      "form": "delta"
+     },
+     "source_line": "| **C1b:** Engram `12x` rows (`~428 MB` MEASURED, `805.6M` table params DERIVED: `100.7M * 12 / 1.5`) | `-0.036` (HYPOTHESIS) | `[-0.048, -0.024]` (HYPOTHESIS) | `+0.016` (HYPOTHESIS) | `[+0.004, +0.028]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 26
+    },
+    "C2a": {
+     "nll": {
+      "point": -0.028,
+      "lo": -0.042,
+      "hi": -0.014,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.005,
+      "lo": -0.01,
+      "hi": 0.02,
+      "form": "delta"
+     },
+     "source_line": "| **C2a:** MoE top-`1` of `8` x `512` + shared `512` (`+16.5M` FFN params DERIVED: `3 * 3 * 512 * 3584`) | `-0.028` (HYPOTHESIS) | `[-0.042, -0.014]` (HYPOTHESIS) | `+0.005` (HYPOTHESIS) | `[-0.010, +0.020]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 27
+    },
+    "C2b": {
+     "nll": {
+      "point": -0.042,
+      "lo": -0.06,
+      "hi": -0.024,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.01,
+      "lo": -0.006,
+      "hi": 0.026,
+      "form": "delta"
+     },
+     "source_line": "| **C2b:** MoE top-`1` of `32` x `512` + shared `512` (`+73.1M` FFN params DERIVED: `3 * 3 * 512 * 15872`) | `-0.042` (HYPOTHESIS) | `[-0.060, -0.024]` (HYPOTHESIS) | `+0.010` (HYPOTHESIS) | `[-0.006, +0.026]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 28
+    },
+    "C3": {
+     "nll": {
+      "point": -0.075,
+      "lo": -0.095,
+      "hi": -0.055,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.018,
+      "lo": 0.002,
+      "hi": 0.034,
+      "form": "delta"
+     },
+     "source_line": "| **C3:** Streamed ping-pong cores (`2` groups x `3` blocks x `2` loops, `+6.69M` dense params MEASURED) | `-0.075` (HYPOTHESIS) | `[-0.095, -0.055]` (HYPOTHESIS) | `+0.018` (HYPOTHESIS) | `[+0.002, +0.034]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 29
+    },
+    "C4": {
+     "nll": {
+      "point": -0.025,
+      "lo": -0.033,
+      "hi": -0.017,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": -0.006,
+      "lo": -0.02,
+      "hi": 0.008,
+      "form": "delta"
+     },
+     "source_line": "| **C4:** Resident `FFN 1344` (`+1.47M` dense params DERIVED: `3 * 3 * 512 * 320`; `37%` of `L257` `-0.068` MEASURED) | `-0.025` (DERIVED) | `[-0.033, -0.017]` (HYPOTHESIS) | `-0.006` (HYPOTHESIS) | `[-0.020, +0.008]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 30,
+     "note": "F gives NLL point as DERIVED (not HYPOTHESIS); stored as given."
+    },
+    "C5": {
+     "nll": {
+      "point": -0.015,
+      "lo": -0.025,
+      "hi": -0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.004,
+      "lo": -0.008,
+      "hi": 0.016,
+      "form": "delta"
+     },
+     "source_line": "| **C5:** `L258` (`6` loops = `18` passes, `+50%` compute MEASURED, `0` new params MEASURED) | `-0.015` (HYPOTHESIS) | `[-0.025, -0.005]` (HYPOTHESIS) | `+0.004` (HYPOTHESIS) | `[-0.008, +0.016]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 31
+    },
+    "proxy_budget": {
+     "answer": "650M",
+     "source_line": "| **C5:** `L258` (`6` loops = `18` passes, `+50%` compute MEASURED, `0` new params MEASURED) | `-0.015` (HYPOTHESIS) | `[-0.025, -0.005]` (HYPOTHESIS) | `+0.004` (HYPOTHESIS) | `[-0.008, +0.016]` (HYPOTHESIS) | `650M` tokens (HYPOTHESIS) |",
+     "answer_file_line": 31
+    }
+   }
+  },
+  "G": {
+   "q5": {
+    "CTRL": {
+     "point": 439.8,
+     "lo": 433,
+     "hi": 446,
+     "form": "absolute",
+     "source_line": "| CTRL | 439.8 [433, 446] |",
+     "answer_file_line": 58
+    },
+    "P1": {
+     "point": 434,
+     "lo": 423,
+     "hi": 446,
+     "form": "absolute",
+     "source_line": "| P1 | 434 [423, 446] |",
+     "answer_file_line": 59
+    },
+    "P2": {
+     "point": 396,
+     "lo": 383,
+     "hi": 409,
+     "form": "absolute",
+     "source_line": "| P2 | 396 [383, 409] |",
+     "answer_file_line": 60
+    },
+    "P3": {
+     "point": 655,
+     "lo": 615,
+     "hi": 700,
+     "form": "absolute",
+     "source_line": "| P3 | 655 [615, 700] |",
+     "answer_file_line": 61
+    },
+    "P5": {
+     "point": 462,
+     "lo": 452,
+     "hi": 475,
+     "form": "absolute",
+     "source_line": "| P5 | 462 [452, 475] |",
+     "answer_file_line": 62
+    },
+    "P6": {
+     "point": 389,
+     "lo": 373,
+     "hi": 405,
+     "form": "absolute",
+     "source_line": "| P6 | 389 [373, 405] |",
+     "answer_file_line": 63
+    }
+   },
+   "p4": {
+    "R|Cm": {
+     "point": 95,
+     "lo": 87,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "| R with Cm | 95% [87, 100] |",
+     "answer_file_line": 69
+    },
+    "R|P": {
+     "point": 100,
+     "lo": 98,
+     "hi": 102,
+     "form": "absolute",
+     "source_line": "| R with P | 100% [98, 102] (cf. measured ×1.00) |",
+     "answer_file_line": 70
+    },
+    "R|Cm+P": {
+     "point": 94,
+     "lo": 84,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "| R with Cm+P | 94% [84, 100] |",
+     "answer_file_line": 71
+    },
+    "Cm|R": {
+     "point": 86,
+     "lo": 72,
+     "hi": 98,
+     "form": "absolute",
+     "source_line": "| Cm with R | 86% [72, 98] |",
+     "answer_file_line": 72
+    },
+    "Cm|R+P": {
+     "point": 80,
+     "lo": 64,
+     "hi": 95,
+     "form": "absolute",
+     "source_line": "| Cm with R+P | 80% [64, 95] |",
+     "answer_file_line": 73
+    },
+    "P|R+Cm": {
+     "point": 99,
+     "lo": 92,
+     "hi": 102,
+     "form": "absolute",
+     "source_line": "| P with R+Cm | 99% [92, 102] |",
+     "answer_file_line": 74
+    }
+   },
+   "q2": {
+    "C1_4x": {
+     "nll": {
+      "point": -0.02,
+      "lo": -0.045,
+      "hi": 0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.008,
+      "lo": -0.006,
+      "hi": 0.022,
+      "form": "delta"
+     },
+     "source_line": "| C1 Engram 4× rows (SD) | −0.020 [−0.045, +0.005] | +0.008 [−0.006, +0.022] |",
+     "answer_file_line": 24
+    },
+    "C1_12x": {
+     "nll": {
+      "point": -0.028,
+      "lo": -0.06,
+      "hi": 0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.01,
+      "lo": -0.005,
+      "hi": 0.025,
+      "form": "delta"
+     },
+     "source_line": "| C1 Engram 12× rows (SD) | −0.028 [−0.060, +0.005] | +0.010 [−0.005, +0.025] |",
+     "answer_file_line": 25
+    },
+    "C2a": {
+     "nll": {
+      "point": -0.03,
+      "lo": -0.065,
+      "hi": 0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.012,
+      "lo": -0.008,
+      "hi": 0.032,
+      "form": "delta"
+     },
+     "source_line": "| C2a top-1/8 experts | −0.030 [−0.065, +0.005] | +0.012 [−0.008, +0.032] |",
+     "answer_file_line": 26
+    },
+    "C2b": {
+     "nll": {
+      "point": -0.04,
+      "lo": -0.08,
+      "hi": 0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.015,
+      "lo": -0.01,
+      "hi": 0.038,
+      "form": "delta"
+     },
+     "source_line": "| C2b top-1/32 experts | −0.040 [−0.080, +0.005] | +0.015 [−0.010, +0.038] |",
+     "answer_file_line": 27
+    },
+    "C3": {
+     "nll": {
+      "point": -0.04,
+      "lo": -0.08,
+      "hi": 0.0,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.015,
+      "lo": -0.005,
+      "hi": 0.035,
+      "form": "delta"
+     },
+     "source_line": "| C3 ping-pong cores | −0.040 [−0.080, +0.000] | +0.015 [−0.005, +0.035] |",
+     "answer_file_line": 28
+    },
+    "C4": {
+     "nll": {
+      "point": -0.025,
+      "lo": -0.045,
+      "hi": -0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.008,
+      "lo": -0.008,
+      "hi": 0.022,
+      "form": "delta"
+     },
+     "source_line": "| C4 FFN 1344 | −0.025 [−0.045, −0.005] | +0.008 [−0.008, +0.022] |",
+     "answer_file_line": 29
+    },
+    "C5": {
+     "nll": {
+      "point": -0.01,
+      "lo": -0.03,
+      "hi": 0.01,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.005,
+      "lo": -0.01,
+      "hi": 0.018,
+      "form": "delta"
+     },
+     "source_line": "| C5 L258 (6 loops) | −0.010 [−0.030, +0.010] | +0.005 [−0.010, +0.018] |",
+     "answer_file_line": 30
+    },
+    "proxy_budget": {
+     "answer": "200M",
+     "source_line": "**Ranking-match budget: 200M tokens.** Capacity effects (C2/C3 vs C4/C5 ordering) compress at 50M; by 200M the data-hungry candidates (C1, C2) pull ahead of the pure-compute candidate (C5) in the same order as 2.8B.",
+     "answer_file_line": 34
+    }
+   }
+  },
+  "H": {
+   "q5": {
+    "CTRL": {
+     "point": 439.8,
+     "lo": 427,
+     "hi": 452,
+     "form": "absolute",
+     "source_line": "| CTRL | 439.8 [427, 452] (MEASURED 430.3–442.4 build spread) |",
+     "answer_file_line": 46
+    },
+    "P1": {
+     "point": 419,
+     "lo": 411,
+     "hi": 427,
+     "form": "absolute",
+     "source_line": "| P1 | 419 [411, 427] (save ≈ dots 24.2 − cmd 3.4, DERIVED) |",
+     "answer_file_line": 47
+    },
+    "P2": {
+     "point": 392,
+     "lo": 381,
+     "hi": 403,
+     "form": "absolute",
+     "source_line": "| P2 | 392 [381, 403] (hide ~47 of SwiGLU 43.1 + epilogues under ~104 ms gate/up, DERIVED) |",
+     "answer_file_line": 48
+    },
+    "P3": {
+     "point": 435,
+     "lo": 412,
+     "hi": 458,
+     "form": "absolute",
+     "source_line": "| P3 | 435 [412, 458] (CPU +222 ms vs RSP −205, DERIVED; concurrency partial, HYPOTHESIS) |",
+     "answer_file_line": 49
+    },
+    "P5": {
+     "point": 465,
+     "lo": 460,
+     "hi": 476,
+     "form": "absolute",
+     "source_line": "| P5 | 465 [460, 476] (floor 460 ANALYTIC, exposed wait 51.6 MEASURED) |",
+     "answer_file_line": 50
+    },
+    "P6": {
+     "point": 370,
+     "lo": 358,
+     "hi": 383,
+     "form": "absolute",
+     "source_line": "| P6 | 370 [358, 383] (P1+P2 savings ~68, DERIVED; joint contention HYPOTHESIS) |",
+     "answer_file_line": 51
+    }
+   },
+   "p4": {
+    "R|Cm": {
+     "point": 88,
+     "lo": 78,
+     "hi": 95,
+     "form": "absolute",
+     "source_line": "| R w/ Cm | 88 [78, 95] | 70 [55, 85] | — |",
+     "answer_file_line": 57
+    },
+    "R|P": {
+     "point": 99,
+     "lo": 97,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "| R w/ P | 99 [97, 100] | — | 100 [99, 100] |",
+     "answer_file_line": 58
+    },
+    "R|Cm+P": {
+     "point": 85,
+     "lo": 73,
+     "hi": 94,
+     "form": "absolute",
+     "source_line": "| R w/ Cm+P | 85 [73, 94] | — | — |",
+     "answer_file_line": 59
+    },
+    "Cm|R": {
+     "point": 70,
+     "lo": 55,
+     "hi": 85,
+     "form": "absolute",
+     "source_line": "(Cm w/ R = 70 [55, 85]; Cm w/ R+P = 65 [48, 80].)",
+     "answer_file_line": 64,
+     "note": "H table line 57 gives Cm w/ R = 70 [55, 85] in the Cm column; line 64 restates it. Stored from line 64 text."
+    },
+    "Cm|R+P": {
+     "point": 65,
+     "lo": 48,
+     "hi": 80,
+     "form": "absolute",
+     "source_line": "(Cm w/ R = 70 [55, 85]; Cm w/ R+P = 65 [48, 80].)",
+     "answer_file_line": 64,
+     "note": "H table line 61 shows '95 [88, 99] (as P share)' in the P column (ambiguous, not used); line 64 explicitly states Cm w/ R+P = 65 [48, 80]. Stored from line 64."
+    },
+    "P|R+Cm": {
+     "point": 94,
+     "lo": 87,
+     "hi": 99,
+     "form": "absolute",
+     "source_line": "| P w/ R+Cm | — | — | 94 [87, 99] |",
+     "answer_file_line": 62
+    }
+   },
+   "q2": {
+    "C1_4x": {
+     "nll": {
+      "point": -0.03,
+      "lo": -0.05,
+      "hi": -0.012,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.004,
+      "lo": -0.006,
+      "hi": 0.018,
+      "form": "delta"
+     },
+     "source_line": "| C1 4x | −0.030 [−0.050, −0.012] | +0.004 [−0.006, +0.018] | extrapolate −0.017/doubling (MEASURED), SD cost +7.1 ms (DERIVED) |",
+     "answer_file_line": 16
+    },
+    "C1_12x": {
+     "nll": {
+      "point": -0.045,
+      "lo": -0.075,
+      "hi": -0.015,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.006,
+      "lo": -0.01,
+      "hi": 0.025,
+      "form": "delta"
+     },
+     "source_line": "| C1 12x | −0.045 [−0.075, −0.015] | +0.006 [−0.010, +0.025] | diminishing returns, HYPOTHESIS |",
+     "answer_file_line": 17
+    },
+    "C2a": {
+     "nll": {
+      "point": -0.005,
+      "lo": -0.045,
+      "hi": 0.035,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.003,
+      "lo": -0.015,
+      "hi": 0.025,
+      "form": "delta"
+     },
+     "source_line": "| C2a top-1/8 | −0.005 [−0.045, +0.035] | +0.003 [−0.015, +0.025] | MoE hist −0.038 un-matched (MEASURED), prev-token routing penalty |",
+     "answer_file_line": 18
+    },
+    "C2b": {
+     "nll": {
+      "point": -0.015,
+      "lo": -0.055,
+      "hi": 0.025,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.006,
+      "lo": -0.012,
+      "hi": 0.03,
+      "form": "delta"
+     },
+     "source_line": "| C2b top-1/32 | −0.015 [−0.055, +0.025] | +0.006 [−0.012, +0.030] | HYPOTHESIS |",
+     "answer_file_line": 19
+    },
+    "C3": {
+     "nll": {
+      "point": -0.075,
+      "lo": -0.115,
+      "hi": -0.04,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": -0.005,
+      "lo": -0.03,
+      "hi": 0.015,
+      "form": "delta"
+     },
+     "source_line": "| C3 ping-pong | −0.075 [−0.115, −0.040] | −0.005 [−0.030, +0.015] | 2x core params; L257 slope (MEASURED) |",
+     "answer_file_line": 20
+    },
+    "C4": {
+     "nll": {
+      "point": -0.03,
+      "lo": -0.05,
+      "hi": -0.012,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": -0.01,
+      "lo": -0.028,
+      "hi": 0.003,
+      "form": "delta"
+     },
+     "source_line": "| C4 FFN 1344 | −0.030 [−0.050, −0.012] | −0.010 [−0.028, +0.003] | L257 scaled 1/3 (MEASURED anchor) |",
+     "answer_file_line": 21
+    },
+    "C5": {
+     "nll": {
+      "point": -0.025,
+      "lo": -0.05,
+      "hi": -0.005,
+      "form": "delta"
+     },
+     "mc600": {
+      "point": 0.004,
+      "lo": -0.01,
+      "hi": 0.02,
+      "form": "delta"
+     },
+     "source_line": "| C5 6 loops | −0.025 [−0.050, −0.005] | +0.004 [−0.010, +0.020] | HYPOTHESIS; cost ~1.45x, 439.8→~640 (DERIVED) |",
+     "answer_file_line": 22
+    },
+    "proxy_budget": {
+     "answer": "650M",
+     "source_line": "**Proxy budget:** 650M tokens is where C1–C5 first match the 2.8B ranking (HYPOTHESIS). At 50M, MoE routing and 12x Engram mis-rank (routing under-trained, table under-filled); at 200M partial; 200M/650M→2.8B transfer is unvalidated (MEASURED caveat).",
+     "answer_file_line": 24
+    }
+   }
+  },
+  "lead_prior": {
+   "q5": {
+    "P1": {
+     "point": -18,
+     "lo": -28,
+     "hi": -6,
+     "form": "delta_vs_ctrl",
+     "source_line": "| P1 | CTRL - 18 [-28, -6] | 24.2 ms of RSP dots hide under 50.3 ms CPU softmax per head; minus pipeline fill (~1/8 per pass, ~3 ms), ~14 extra commands/pass x 12 passes (~3 ms), per-query-head KV re-DMA (~5 ms RSP, hidden) |",
+     "answer_file_line": 9
+    },
+    "P2": {
+     "point": -33,
+     "lo": -48,
+     "hi": -15,
+     "form": "delta_vs_ctrl",
+     "source_line": "| P2 | CTRL - 33 [-48, -15] | gate/up GEMV ~104 ms (49% of body MACs) covers SwiGLU ~40 + gate/up epilogues ~10 ms; last chunk exposed (1/4); 6 extra commands/pass; chunk outputs need cache invalidation |",
+     "answer_file_line": 10
+    },
+    "P3": {
+     "point": 4,
+     "lo": -6,
+     "hi": 20,
+     "form": "delta_vs_ctrl",
+     "source_line": "| P3 | CTRL + 4 [-6, +20] | 1/32 of 25.6M MACs at 3.6 MMAC/s = 222 ms CPU vs 31/32 at 120.7 = 205 ms RSP: CPU becomes the per-GEMV critical path; optimum share ~2.9% saves only ~6 ms |",
+     "answer_file_line": 11
+    },
+    "P6": {
+     "point": -51,
+     "lo": -75,
+     "hi": -25,
+     "form": "delta_vs_ctrl",
+     "source_line": "| P6 | CTRL - 51 [-75, -25] | P1 + P2 savings roughly additive (different pass phases) |",
+     "answer_file_line": 13
+    },
+    "CTRL": {
+     "point": 432,
+     "lo": 425,
+     "hi": 445,
+     "form": "absolute",
+     "source_line": "| CTRL | 432 [425, 445] | three recent builds 430.3-442.4 |",
+     "answer_file_line": 8
+    },
+    "P5": {
+     "point": 470,
+     "lo": 462,
+     "hi": 485,
+     "form": "absolute",
+     "source_line": "| P5 | 470 [462, 485] | RING PI busy ~460 of 492.4 ms; chaining removes the idle gap after a DMA completes mid-pass; residual idle only when no slot is free |",
+     "answer_file_line": 12
+    }
+   },
+   "p4": {
+    "R|Cm": {
+     "point": 97,
+     "lo": 92,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "P4 (% of rate alone): R with Cm 97 [92, 100]; R with P 99.5 [98, 100]; R with Cm+P 96 [90, 100]; Cm with R 85 [70, 97];",
+     "answer_file_line": 15
+    },
+    "R|P": {
+     "point": 99.5,
+     "lo": 98,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "P4 (% of rate alone): R with Cm 97 [92, 100]; R with P 99.5 [98, 100]; R with Cm+P 96 [90, 100]; Cm with R 85 [70, 97];",
+     "answer_file_line": 15
+    },
+    "R|Cm+P": {
+     "point": 96,
+     "lo": 90,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "P4 (% of rate alone): R with Cm 97 [92, 100]; R with P 99.5 [98, 100]; R with Cm+P 96 [90, 100]; Cm with R 85 [70, 97];",
+     "answer_file_line": 15
+    },
+    "Cm|R": {
+     "point": 85,
+     "lo": 70,
+     "hi": 97,
+     "form": "absolute",
+     "source_line": "P4 (% of rate alone): R with Cm 97 [92, 100]; R with P 99.5 [98, 100]; R with Cm+P 96 [90, 100]; Cm with R 85 [70, 97];",
+     "answer_file_line": 15
+    },
+    "Cm|R+P": {
+     "point": 82,
+     "lo": 65,
+     "hi": 95,
+     "form": "absolute",
+     "source_line": "Cm with R+P 82 [65, 95]; P with R+Cm 99 [97, 100]. Reasoning: RSP GEMV is compute-bound (~60 MB/s of weight DMA); measured",
+     "answer_file_line": 16
+    },
+    "P|R+Cm": {
+     "point": 99,
+     "lo": 97,
+     "hi": 100,
+     "form": "absolute",
+     "source_line": "Cm with R+P 82 [65, 95]; P with R+Cm 99 [97, 100]. Reasoning: RSP GEMV is compute-bound (~60 MB/s of weight DMA); measured",
+     "answer_file_line": 16
+    }
+   },
+   "q2": {
+    "reason": "lead prior covers Q5/P4 only; no Q2 forecast given",
+    "all_null": true
+   }
+  }
+ }
+}
