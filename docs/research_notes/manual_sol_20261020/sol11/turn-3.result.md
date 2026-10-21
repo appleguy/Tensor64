@@ -1,0 +1,9 @@
+# SOL11 turn 3: corrected source-contract audit
+
+**Review of turn 2:** The INT8/FP32 export mismatch was real, but the report missed a more fundamental blocker. It also described a new INT4 exporter as the only necessary decision, understating the missing live-activation and numerical contracts.
+
+**New verified finding:** `benchmarks/n64/heldout_x5_v6/x5v6_engram.h:3-17,43-61` explicitly states its SD lookup uses **MurmurHash2 with synthetic bigram/trigram folding**, *not* the trained Engram v2 hash, and the fetched sectors are **opaque stand-in data**, not verified exported model tables. Compare the trained-model `engram_v2_indices` / `engram_v2_hash` in `experiments/t64_quality/engram_v2.py` and `export_engram_v2.py:78-92`. Thus merely replacing the single GEMV with two fused GEMVs would still **not** implement the real Engram forward. Furthermore, `x5v6_main.c:525-547,570-588` computes only a scratch vector via a pre-layer scheduling callback, which receives `(ctx, model, group, layer)`, not the decoder's live 512-element hidden activation `x` required for gate and residual update.
+
+**Next useful implementation prerequisite (draft only):** First define one shared *deployed fixture contract*: (1) whether the source is the actual INT8+FP16 export or a newly authorized INT4 row/table layout, (2) genuine Engram v2 hash/table-address translation and eight populated SD entries, (3) INT4-packed Wk/Wv with scales plus fully specified accumulator, RMSNorm, sigmoid, rounding and saturation, and (4) a hook exposing the real `x[512]` and guaranteeing the updated vector reaches the next decoder pass. Prove host fixture/pack/unpack/hash parity before freezing any timing or bit-exactness predictions. This remains **analysis only** because the initial brief explicitly says to stop when sources contradict it. No repository/console activity, no commits.
+
+STATUS: CONTINUE

@@ -1,0 +1,9 @@
+# SOL11 turn 4: reuse finding and corrected next step
+
+**Correction to turn 3:** I overstated the missing live-activation integration. The read-only checkout already contains a **real Engram v2 decoder forward**, separate from X5's scratch-only stand-in: `benchmarks/n64/e2e_decoder_v1/e2e_core.c:320-344` computes the actual Engram hash and prefetches eight **66-byte INT8+FP16** rows; `:393-420` runs both K/V projections through `linear(..., be, ...)`, CPU RMSNorm and sigmoid, and updates the live `s->x[512]` after the first decoder layer. The v2 decoder blob loader **already supports INT4-packed Wk/Wv** (`:49-64`). Thus “nobody built it” and my claim that no deployed INT4 projection format exists were too broad. This is **source evidence, not a physical measurement of this v2 path**.
+
+**Highest-value next step, design only:** Prefer *adapting and measuring that existing path* rather than inventing another microcode algorithm first. Specify a v2-blob-backed X5 variant with correct eight-row hash/table reads, two whole-matrix RSP GEMV calls (fusion **optional, not assumed beneficial**), existing CPU gate/residual, and bit-exact comparison against `e_cpu_backend`. Preserve the current X5 stand-in build as an isolated timing control. The actual blockers are integrating its SD scheduling with the v2 decoder and selecting a common packed row/projection fixture; the separate `export_engram_v2.py` still emits **FP32** projections rather than the packed decoder-v2 blob.
+
+**Additional compatibility check before a patch:** The inspected `heldout_x5_v6/x5v6_main.c:675-679` initializes `e_backend.stream_group/prepare_layer/token_end`, whereas the inspected `e2e_decoder_v1/e2e_core.h:44-56` does not declare these fields; the local source snapshot is not a demonstrated buildable pair. Resolve the precise pinned build source/headers before modifying anything or freezing numbers. No repository files, console, or commits touched.
+
+STATUS: CONTINUE

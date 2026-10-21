@@ -1,0 +1,85 @@
+{
+  "architecture": "new INT4 rows (34B data in 128B slot), fused K/V INT4 projections (1024x512), one promoted rsp_scaled_i4 full-command, CPU FP32 gate/residual",
+  "baseline": {
+    "SOL5_v7_1024x512_type": "MEASURED-PHYS, SOL7 closeout",
+    "SOL5_v7_1024x512_wholecall_MMACs": 119.25,
+    "baseline_type": "MEASURED-PHYS (owner-provided)",
+    "control_kernel_512x512_MMACs": 129.4,
+    "control_kernel_type": "MEASURED-PHYS, probe_rom1a",
+    "g3l2_p5_sd8_hold_steady_ms": 579.1,
+    "standin_compute_ms": 2.89
+  },
+  "created_at_local": "2026-10-21 (before SOL11 physical measurement; current turn 7)",
+  "interpretation": "Intervals are subjective predictive 80% ranges, not measured confidence bounds. Score median of 3 valid SOL11 sessions against each quantitative interval; probability is a probability forecast for bit-exact agreement, not a three-session median quantity.",
+  "model": "HYPOTHESIS; prediction prior to SOL11 host oracle completion or physical measurements",
+  "no_revisions_after_console_results": true,
+  "pinned_assumptions": [
+    "fused row group interleaving verified on host",
+    "rsp_scaled_i4 supports 1024 output rows in a single command",
+    "the exact INT4 row and Q15 projection formats proposed in sol11_contract_v1.md",
+    "no extra SD I/O compared with stand-in",
+    "all host and target FP operations use -fno-fast-math -ffp-contract=off"
+  ],
+  "predictions": {
+    "a_engram_TOKEN_delta_vs_standin_ms": {
+      "interval_80": [
+        1.21,
+        5.31
+      ],
+      "point": 2.46,
+      "scope": "(new_real_engram - standin) within per-token TOKEN window; same eight SD reads, exclusive token work"
+    },
+    "a_engram_total_compute_ms": {
+      "interval_80": [
+        4.1,
+        8.2
+      ],
+      "point": 5.35,
+      "scope": "absolute dequant+quant+fused RSP+CPU gate + residual, excludes SD sector read service"
+    },
+    "b_fused_GEMV_wholecall_MMAC_per_s": {
+      "interval_80": [
+        96.0,
+        136.0
+      ],
+      "point": 119.0,
+      "scope": "524288 MAC / complete GEMV call incl CPU cache and submit/readback, excludes input row dequant and CPU gate"
+    },
+    "c_g3l2_p5_sd8_hold_steady_wall_delta_ms": {
+      "interval_80": [
+        0.0,
+        5.2
+      ],
+      "point": 1.8,
+      "scope": "total wall delta; baseline 579.1ms; anticipated some compute overlaps streamed scheduling"
+    },
+    "c_total_wall_ms": {
+      "interval_80": [
+        579.1,
+        584.3
+      ],
+      "point": 580.9,
+      "scope": "derived from baseline + predicted delta"
+    },
+    "d_DMEM_overlay_owned_bytes": {
+      "interval_80": [
+        3424,
+        3424
+      ],
+      "point": 3424,
+      "scope": "existing rsp_scaled_i4 saved state 0xD10 and 80 bytes const; excludes RSPQ runtime allocation"
+    },
+    "e_host_console_exact_probability": {
+      "interval_80": [
+        0.75,
+        0.98
+      ],
+      "point": 0.9,
+      "scope": "subjective engineering confidence of full 1024 Q6 and post-gate 512 FP32 bitwise equality given identical packed inputs and host build compiler flags"
+    }
+  },
+  "source_revision_seen": "ac64cd0",
+  "staged_SOL5_source_ref": "8e73370",
+  "status": "FROZEN_PRE_HARDWARE",
+  "title": "SOL11 Engram INT4 fused 1024x512 held-out pre-registration"
+}

@@ -1,0 +1,9 @@
+# SOL11 turn 6: arithmetic oracle contract (draft only)
+
+**Review of turn 5.** The `state.x` insertion point at X5 `pidx==1` is plausible, but its compatibility with the **staged SOL5 decoder** is not yet verified. A crucial missing detail is numerical parity: merely comparing CRCs of GEMV dots would not test the gate or residual. The existing Engram-v2 CPU decoder supplies a better reference for the required sequence (`e2e_core.c:393-420`), though it is *not* automatically the X5 staged build.
+
+**Next implementation-ready draft:** For one fixed shared fixture, decode all eight rows with the *selected* row format into `mem[512]`; quantize **once** via `t64_quantize_act` (`norm_quant.c:23-55`: `amax>=1e-8`, `scale=amax/8191`, `lrintf`, clamp ±8191). Reuse precisely that quantized vector and scale for both packed Wk/Wv. Each output uses eight 64-column tile products, `floor((dot * scale_q15)/512)` **per tile before accumulation**, then `float(q6) * (activation_scale/64)` (`gemv_i4.c:16-31`, `e2e_core.c:166-193`). Next, CPU `t64_rmsnorm` on live `state.x` and K (epsilon `1e-6f`), sequential FP32 dot, `gate=1/(1+e_expf(-dot/sqrt(512)))`, and `state.x[d] += gate*V[d]` (`norm_quant.c:5-21`, `e2e_core.c:409-417`). Require exact **final 512 FP32 bit patterns**, not just output-token or intermediate-dot CRCs. Preserve `-fno-fast-math -ffp-contract=off` and fixed rounding mode.
+
+**Test gate before any physical timing:** Run host C against the same deterministic packed K/V and row bytes, compare RSP/host Q6 vectors *and* post-gate `state.x` bitwise at the matched first-layer boundary. This is parity to a deployed quantized-C contract, **not** guaranteed parity to training-time PyTorch float/QAT. Source/export and staged-decoder mismatches still prevent honest frozen predictions. No repo edits, console access, or commits.
+
+STATUS: CONTINUE
