@@ -140,6 +140,21 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 
 | ~12:2x 10-21 (owner -> t64-lead, routed to me by peer note 12:22:24, LOST in the #72 relaunch; recovered at restart #73) | "For RDRAM testing, have we tested adjusting / more aggressive timing of the memory? Is there a way to set different timing depending on whether we are accessing the Expansion Pak to see if we can extract slightly better timing off of the on-board memory?" | chat answer 12:3x (restart #73) + selector (probe or skip) | ANSWERED + selector 12:3x -> "Probe after Engram batch" (desc: "After the SOL11 Engram batch, one ROM tightens row timing (RAS_INTERVAL) on the onboard chips only, then on the Pak only, measures row-miss latency plus a bit-exact pattern test, then restores. It may hang the console, so you'd need to be there for a reset. About 30 min of console.") -> OPEN NEXT after SOL11: build that ROM myself (quota brake), freeze predictions, ask owner by selector for presence before running. Facts: not tested (read-only B-P1/B-P2 v2 only); per-chip RAS/REF/MIN_INTERVAL + MODE possible, DELAY broadcast; Pak = onboard NEC same regs/speed; ANALYTIC gain <0.5% |
 | 12:2x 10-21 (restart #73, mid-turn) | "I think you lost a peer note from T64 coordinator about my RDRAM timing question! If true, debug how to avoid this race condition with z-agent lead" | SendMessage to z-agent-lead 12:3x (timeline + fixes 1-4); this row | CONFIRMED lost (and the 4090 prompt too); z-agent Lead FIXED d8720cf (re-check idle before /exit; late inputs from the old transcript appended as "ARRIVED DURING THE CLEAR WINDOW, UNANSWERED"; no Escape during a tool call; zagent-peer waits for the pane lock). Fix 3 NOT done: I pause my /goal myself BEFORE running zagent-self-clear. At my next self-clear check relaunch.log (no escape) + restart prompt |
+## RESTART #74 (12:39 PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal review: KEEP (outcome unchanged: (A) done 149ce64, (B) SOL11 is the open half; proof items are transcript-visible; no clock targets).
+Clear window: relaunch.log shows no escape for wA:p1 (the 12:32 escape was w1:p1); late inputs = "[Request interrupted by user]" +
+  goal-tool pause note (resolved: /goal re-set at launch). No new owner input.
+DONE #74: 5958f8a review R1 OK (prepare_layer patched into every layer pass; ROM + host apply at per-token pidx 1; replay builds
+  against the same staged core), R5 OK, R6 OK (engram_ticks excludes ev_snap; (c) wall includes it, reported separately);
+  F1 log LBAs/entries as read + F2 verifier fails real captures without prompt ids -> fix commit 7ff1af4 (13+38 host tests pass).
+  ROMs rebuilt from 7ff1af4 -> Tensor64-Private/working/heldout_x5_v6/build_sol11_r2/{standin,real}/{g3l2,g4l2} (r1 superseded,
+  never ran). DMEM (d) from rsp_scaled_i4.elf: 3344 state + 80 const = 3424. Scorer experiments/t64_quality/score_sol11_v1.py
+  committed BEFORE results. Batch launched 12:44 Moshi wA:t2H (tmp/t64-codesign/sol11_batch.sh -> captures_sol11/, marker
+  tmp/t64-codesign/sol11_batch.done). fresh3 answers dir empty at 12:5x (re-check at scoring).
+NEXT: score (score_sol11_v1.py <6 caps> --dmem-elf ... --json captures_sol11/score_v1.json); results note
+  docs/research_notes/2026-10-21_sol11_engram_real_physical_results_v1.md + ledger row; CDB3 (g5l2 952.4) + delta ANALYTIC;
+  tell owner; then HANDOFF #73 NEXT 3/4.
+
 ## HANDOFF #73 (12:4x PDT 2026-10-21, self-clear at ~255k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt updated #73: framed on S1 pick CDB3 952.4 ms, ~48 ms headroom). BEFORE zagent-self-clear: run
   `herdr-goal pause self "<reason>"` FIRST (z-agent fix 3 not done; Escape no longer sent during a tool call, d8720cf). At restart:
@@ -1839,3 +1854,4 @@ Facts for picks (kept):
 - 12:0x-12:4x 10-21 restart #71->#72: goal re-set; MoE row then hold (owner 12:1x think harder + run SIM); SIM sweep addcd40; owner attention ask 12:2x answered; design_moe_attention_v1 pre-registered (owner 12:3x do everything); 9313 + 0fdb landed unreviewed; quota brake noted; self-clear at ~210k.
 - 12:2x-12:3x 10-21 restart #73: goal UPDATED (interrupt rule done: CDB3 verdict landed, S1 pick = CDB3 verified by me against 02410f7; goal now framed on CDB3's ~48 ms headroom); herdr-goal set. Lost peer note (RDRAM) + owner 4090 prompt recovered from old transcript bc194d03 rows 574-591; z-agent fixed d8720cf. Owner told S1 pick + RDRAM answer; selectors: long run waits for MoE pair (sent t64-lead), RDRAM timing probe after SOL11.
 - 12:4x 10-21 #73: (A) DONE: SD/PI overlap YES via SC64 BRAM (MEASURED-PHYS, strict PASS, 22/24 HIT, 8-read token -5.4 ms); results + ledger committed; skills fixed; owner told. Next: SOL11 (B) after self-clear.
+- 12:39-12:5x 10-21 restart #74: goal KEEP; 5958f8a review done (R1/R5/R6 ok, F1/F2 fixed 7ff1af4); 4 ROMs r2; DMEM 3424; scorer committed pre-results; SOL11 batch launched 12:44 wA:t2H.
