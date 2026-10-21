@@ -1,0 +1,18 @@
+{
+  "title": "SOL11 follow-up: real Engram v2 on the S1 pick CDB3 (X5 v6 g5l2), matched control, predictions FROZEN before any g5l2 SOL11 session",
+  "author": "t64-codesign (Opus), 2026-10-21 13:1x PDT",
+  "status": "FROZEN_PRE_HARDWARE",
+  "why": "SOL11 (g3l2) measured real Engram compute 6.674 ms vs stand-in 2.885 ms and a wall delta of -2.02 ms (p5_steady, no Engram, also -0.65 ms = build-layout offset). The owner question is whether CDB3 (g5l2, 952.413 ms MEASURED-PHYS stand-in, x5v6 results d847cc6) stays inside 1.0 tok/s with the real Engram; measure it instead of transferring.",
+  "builds": {"root": "Tensor64-Private/working/heldout_x5_v6/build_sol11_r2_g5l2/{standin,real}/g5l2", "sources": "7ff1af4",
+             "standin_rom_sha256": "80bed1e2f2acdf0ed0d2799aa3099263b4717b5fb36d9d2f5ee3c113464e721f",
+             "real_rom_sha256": "e320dedd5a15820bc6b78eb54dc89499faab380fdb1313f49013cf469f817b81"},
+  "protocol": "sessions interleaved standin/real x2 under sc64_session (run_heldout_x5_v6_physical.py, strict verifier incl. host replay); only strict-PASS sessions count; per session, per-token values = mean of timed tokens j=1,2; wall = (period1_ms + period2_ms)/2 of p5_sd8_hold_steady; medians over sessions; HIT iff lo <= median <= hi.",
+  "predictions": {
+    "g1_standin_wall_ms": {"point": 952.4, "interval": [951.0, 954.0], "basis": "ANALYTIC: 952.413 measured on build_r1 10:3x; different build layout allows ~1 ms"},
+    "g2_real_minus_standin_wall_ms": {"point": -1.0, "interval": [-3.0, 1.0], "basis": "ANALYTIC: g3l2 -2.02 (incl. -0.65 layout); CDB3 is PI-bound (20 x 39.1 + 38.5 = ~821 ms compute vs ~933 ms PI), so +3.8 ms compute hides"},
+    "g3_real_wall_ms": {"point": 951.4, "interval": [949.0, 955.0]},
+    "g4_real_engram_compute_ms": {"point": 6.67, "interval": [6.55, 6.80], "basis": "same code and shapes as g3l2 (6.674)"},
+    "g5_real_wall_below_1000_ms_probability": {"point": 0.99},
+    "g6_strict_pass_all_sessions_probability": {"point": 0.95}
+  }
+}
