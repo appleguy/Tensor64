@@ -166,6 +166,15 @@ PEER (logged, no reply needed) t64-lead 15:4x: DMA_MOE14 (ledger 5217280) NLL 3.
   0.673x A2 tok/s, router balance 0.983. DMA_MOE8 on GPU 0 next; the long run starts on CDB3 unless MOE8 beats 3.1069. Its offer to start
   the long run early on GPU 1: NOT taken (owner 12:3x selector 'Wait for MoE pair first'). If MOE8 also loses, the ChatGPT MoE
   streaming job (running) becomes future-option work, not a gate for the long run.
+16:0x-16:3x: capacity writeup DONE (reviewed, 17 numbers OK, committed 204cfa8); MoE repo-work DONE after the driver gave up
+  (ChatGPT finished 6 min later): Opus review ACCEPT, landed 4ea98c2 + 4b5f772 via pathspec (shared index untouched), 44/44 tests,
+  worktree removed; model_fit z-agent 9f6dac0. REVIEW MISS I caught after accepting: the 32-col down-matrix tail runs on the CPU
+  (per-element e_code, ~7.6 ms/pass) -> ROM is compute-bound. Predictions FROZEN 9550d04 (SIM 612.8 / 622.7 ms vs dense 560.6 /
+  579.8; tail-on-RSP would be 561.7 / 582.1). RUNNING bg: tmp/t64-codesign/moe_stream_wait_run.sh (120 s idle, reserve, MoE-8 then
+  MoE-14, verify; done file moe_stream.done, log moe_stream_wait_run.log, captures heldout_x5_v6_moe/captures/). Driver still
+  running SD->BRAM (worktree Tensor64-chatgpt-t64-sd-bram-x5v6-20261021).
+NEXT A: moe_stream.done -> score M1-M6, results note + ledger row, tell owner; hang -> PushNotification POWER CYCLE.
+NEXT B: driver done -> review SD->BRAM diff (Opus), land, test, grade model_fit; then predictions + console like MoE.
 
 ## HANDOFF #81 (15:4x PDT 2026-10-21, self-clear at ~255k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 No /goal active (R-P3 goal met + cleared). Console idle + parked; no t64-codesign console job queued.
