@@ -138,6 +138,10 @@ def main() -> int:
                         meta.setdefault("error_lines", []).append(line.strip())  # keep reading: the ROM may still print data
                     elif "AUX_IDLE" in line:
                         terminal = "AUX_IDLE"
+                    elif "T64BENCH,CRASH_AUTO_REBOOT" in line:
+                        # crash_recovery reboots into the same ROM, which repeats the crashing step until the session limit
+                        # (R-P3 v3 capture 20261021-145457: 25 boots in 570 s); stop at the first one and let teardown park.
+                        terminal = "CRASH"
                 # drain briefly so AUX_IDLE / trailing lines are kept after DONE
                 end = time.monotonic() + 3
                 while time.monotonic() < end:
