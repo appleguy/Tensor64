@@ -22,6 +22,12 @@
  * request after a hardwired wait, so a slower device timing is NACKed and reads garbage. v2 gates ISO on register
  * isolation only, records the data result and RI_ERROR, proves recovery at boot timing, and probes boot+1 on every
  * field (SLOW_*) on both chips before the descent.
+ *
+ * v3 (after v2 capture 20261021-140427): chip 2 done (tighter values bit-exact down to 1/1/1/1, miss latency unchanged,
+ * every slower value corrupts). A chip 4 RAS write changed another chip's readback; B-P1 found both Pak dies report
+ * DEVICE_ID 4, so the write likely also reaches chip 6, which holds the stack. T64_RAS_PAK=1 builds a Pak-only ROM:
+ * ISO uses a TIGHTER value (data-safe per chip 2) and prints every chip's readback, chip 6 is exempt from the
+ * isolation gate (reported instead), no SLOW phase, and the descent stops at 1.
  */
 #include <libdragon.h>
 
@@ -39,7 +45,7 @@
 #ifndef T64_RAS_BUILD_ID
 #define T64_RAS_BUILD_ID "unbuilt"
 #endif
-#define ROM_ID "t64_rdram_ras_probe_v2"
+#define ROM_ID "t64_rdram_ras_probe_v3"
 #define AUX_REBOOT_ALT UINT32_C(0x54365242)
 #define COUNT_HZ 46875000u
 
@@ -91,7 +97,17 @@ enum { F_PRE = 0, F_SENSE, F_IREST, F_EREST, NFIELD };
 static const char *const k_field[NFIELD] = { "precharge", "sense", "imp_restore", "exp_restore" };
 static const unsigned k_sweep_order[NFIELD] = { F_SENSE, F_IREST, F_EREST, F_PRE };
 static const unsigned k_chips[4] = { 0, 2, 4, 6 };
-static const unsigned k_duts[2] = { 2, 4 };
+#ifndef T64_RAS_PAK
+#define T64_RAS_PAK 0
+#endif
+#if T64_RAS_PAK
+static const unsigned k_duts[] = { 4 };
+#define STEP_FLOOR 1
+#else
+static const unsigned k_duts[] = { 2, 4 };
+#define STEP_FLOOR 0
+#endif
+#define NDUT (sizeof(k_duts) / sizeof(k_duts[0]))
 
 static uint32_t g_ras_boot[8];
 static bool g_ras_known; /* g_ras_boot valid: only then may anything be written back */
@@ -197,7 +213,7 @@ static void ras_restore_duts_raw(void)
 {
     if (!g_ras_known)
         return;
-    for (unsigned i = 0; i < 2; ++i) {
+    for (unsigned i = 0; i < NDUT; ++i) {
         unsigned c = k_duts[i];
         if (g_ras_boot[c])
             V32(0xA3F00000u + ((uint32_t)c << 10) + (REG_RAS << 2)) = bswap32(g_ras_boot[c]);
@@ -220,7 +236,7 @@ static void __attribute__((noreturn)) wait_for_host_reboot(void)
 
 static void __attribute__((noreturn)) fail_and_idle(const char *why)
 {
-    for (unsigned i = 0; i < 2; ++i)
+    for (unsigned i = 0; i < NDUT; ++i)
         (void)ras_restore(k_duts[i]);
     debugf("T64RAS,ERROR,%s\n", why);
     debugf("T64RAS,DONE,status=failed,lines=%u,crc32=%08" PRIx32 "\n", g_out_lines, g_out_crc);
@@ -477,22 +493,24 @@ static void run_dut(unsigned chip)
 
     /* 1. isolation: a slower value must change only this chip */
     memcpy(f, boot, sizeof(f));
-    f[F_SENSE] = boot[F_SENSE] + 1u;
+    f[F_SENSE] = T64_RAS_PAK ? boot[F_SENSE] - 1u : boot[F_SENSE] + 1u;
     debugf("T64RAS,TRY,chip=%u,tag=ISO,ras=%08" PRIx32 "\n", chip, ras_make(f));
     uint32_t e0 = RI_ERROR_REG;
     bool wrote = ras_write(chip, ras_make(f));
     unsigned others_ok = 1;
+    uint32_t rbs[4];
     for (unsigned i = 0; i < 4; ++i) {
         unsigned c = k_chips[i];
-        uint32_t rb = rdram_reg_read(c, REG_RAS);
-        if (c != chip && rb != g_ras_boot[c]) others_ok = 0;
+        rbs[i] = rdram_reg_read(c, REG_RAS);
+        if (c != chip && !(T64_RAS_PAK && c == 6) && rbs[i] != g_ras_boot[c]) others_ok = 0;
     }
     vres_t v;
     verify_fast(&v, 0x150u + chip);
     uint32_t e1 = RI_ERROR_REG;
     bool restored = ras_restore(chip);
-    emit("T64RAS,ISO,chip=%u,wrote=%u,others_unchanged=%u,mm=%" PRIu32 ",ri_err=%" PRIx32 ":%" PRIx32 ",restored=%u\n",
-         chip, wrote ? 1u : 0u, others_ok, v.mm + v.mm_cached, e0 & 0xFu, e1 & 0xFu, restored ? 1u : 0u);
+    emit("T64RAS,ISO,chip=%u,wrote=%u,others_unchanged=%u,rb=%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32 ":%08" PRIx32
+         ",mm=%" PRIu32 ",ri_err=%" PRIx32 ":%" PRIx32 ",restored=%u\n", chip, wrote ? 1u : 0u, others_ok, rbs[0], rbs[1],
+         rbs[2], rbs[3], v.mm + v.mm_cached, e0 & 0xFu, e1 & 0xFu, restored ? 1u : 0u);
     if (!wrote || !others_ok || !restored) {
         for (unsigned i = 0; i < 4; ++i) (void)ras_restore(k_chips[i]);
         fail_and_idle("isolation_failed");
@@ -503,7 +521,7 @@ static void run_dut(unsigned chip)
     if (!candidate(chip, base, "BASE", boot, true, 0xB0000u + chip)) fail_and_idle("baseline_failed");
 
     /* 2b. one step SLOWER on each field (data, not a gate): which fields does the RI's fixed wait depend on? */
-    for (unsigned oi = 0; oi < NFIELD; ++oi) {
+    for (unsigned oi = 0; oi < NFIELD && !T64_RAS_PAK; ++oi) {
         unsigned fi = k_sweep_order[oi];
         memcpy(f, boot, sizeof(f));
         f[fi] = boot[fi] + 1u;
@@ -517,7 +535,7 @@ static void run_dut(unsigned chip)
     memcpy(last, boot, sizeof(last));
     for (unsigned oi = 0; oi < NFIELD; ++oi) {
         unsigned fi = k_sweep_order[oi];
-        for (int val = (int)boot[fi] - 1; val >= 0; --val) {
+        for (int val = (int)boot[fi] - 1; val >= STEP_FLOOR; --val) {
             memcpy(f, boot, sizeof(f));
             f[fi] = (uint32_t)val;
             char tag[32];
@@ -573,9 +591,9 @@ int main(void)
     g_dom1_boot[0] = PI_LAT_REG & 0xFFu; g_dom1_boot[1] = PI_PWD_REG & 0xFFu;
     g_dom1_boot[2] = PI_PGS_REG & 0xFu;  g_dom1_boot[3] = PI_RLS_REG & 0x3u;
     debugf("T64RAS,START,rom=%s,usb_log=%u\n", ROM_ID, usb ? 1u : 0u);
-    emit("T64RAS,META,schema=t64_rdram_ras_v2,build_id=%s,count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
+    emit("T64RAS,META,schema=t64_rdram_ras_v3,pak=%u,build_id=%s,count_hz=%u,memory_size=%" PRIu32 ",mi_version=%08" PRIx32
          ",ri_select=%08" PRIx32 ",ri_refresh=%08" PRIx32 ",ri_latency=%08" PRIx32 ",vi_control=%08" PRIx32
-         ",dwell_ms=%u,reps=%u/%u\n", T64_RAS_BUILD_ID, COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
+         ",dwell_ms=%u,reps=%u/%u\n", (unsigned)T64_RAS_PAK, T64_RAS_BUILD_ID, COUNT_HZ, mem, (uint32_t)MI_VERSION_REG,
          (uint32_t)RI_SELECT_REG, (uint32_t)RI_REFRESH_REG, (uint32_t)RI_LATENCY_REG, (uint32_t)VI_CONTROL_REG,
          DWELL_MS, REPS_FAST, REPS_FULL);
     if (mem != 8u * MIB) fail_and_idle("expansion_pak_required");
@@ -627,7 +645,7 @@ int main(void)
              asset, g_pi_src, g_pi_ref_crc, ovh);
     }
 
-    for (unsigned d = 0; d < 2; ++d)
+    for (unsigned d = 0; d < NDUT; ++d)
         run_dut(k_duts[d]);
 
     /* final: every chip back at its boot value */

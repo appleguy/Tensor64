@@ -17,7 +17,8 @@ REF = zlib.crc32(v.payload(v.PI_ASSET_BYTES)[SRC - ASSET:SRC - ASSET + v.PI_BYTE
 
 
 class Rom:
-    def __init__(self, thresholds, combo_extra=None):
+    def __init__(self, thresholds, combo_extra=None, pak=False):
+        self.pak = pak
         self.lines, self.crc, self.n = [], 0, 0
         self.th = thresholds            # chip -> [pre, sense, irest, erest] lowest passing value per field
         self.combo_extra = combo_extra or {}  # chip -> back-off steps the combo needs beyond the per-field values
@@ -43,10 +44,11 @@ class Rom:
 
     def dut(self, chip):
         boot = v.ras_split(BOOT)
-        self.emit(f"T64RAS,ISO,chip={chip},wrote=1,others_unchanged=1,mm=131068,ri_err=0:2,restored=1")
+        rb = ":".join(["040a1c10"] * 4)
+        self.emit(f"T64RAS,ISO,chip={chip},wrote=1,others_unchanged=1,rb={rb},mm=131068,ri_err=0:2,restored=1")
         self.restore(chip)
         self.cand(chip, "BASE", boot, True)
-        for name in v.SWEEP:
+        for name in () if self.pak else v.SWEEP:
             f = list(boot)
             f[v.FIELDS.index(name)] += 1
             self.cand(chip, f"SLOW_{name}", f, False, extra_ok=name == "imp_restore")
@@ -54,7 +56,7 @@ class Rom:
         last = list(boot)
         for name in v.SWEEP:
             fi = v.FIELDS.index(name)
-            for val in range(boot[fi] - 1, -1, -1):
+            for val in range(boot[fi] - 1, 0 if self.pak else -1, -1):
                 f = list(boot)
                 f[fi] = val
                 if not self.cand(chip, f"STEP_{name}", f, False):
@@ -80,7 +82,7 @@ class Rom:
 
     def run(self, build_id=BUILD_ID, ref=REF):
         self.lines.append("T64RAS,START,rom=t64_rdram_ras_probe_v1,usb_log=1")
-        self.emit(f"T64RAS,META,schema=t64_rdram_ras_v2,build_id={build_id},count_hz=46875000,memory_size=8388608,"
+        self.emit(f"T64RAS,META,schema=t64_rdram_ras_v3,pak={int(self.pak)},build_id={build_id},count_hz=46875000,memory_size=8388608,"
                   "mi_version=02020102,ri_select=00000014,ri_refresh=00063634,ri_latency=0000000f,vi_control=00000000,"
                   "dwell_ms=3000,reps=3/7")
         self.emit("T64RAS,ADDR,heap_end=0003c000,stack=007ffe00,ovh_buf=00021000")
@@ -88,7 +90,7 @@ class Rom:
             self.emit(f"T64RAS,REG,chip={c},ras={BOOT:08x},manuf=00000500,delay=2b3b1a0b,min=00000000,"
                       f"boot_ras={BOOT:08x},repaired=0")
         self.emit(f"T64RAS,PI,asset={ASSET:08x},src={SRC:08x},ref_crc32={ref:08x},ovh_pair_ticks=12000")
-        for c in v.DUTS:
+        for c in (4,) if self.pak else v.DUTS:
             self.dut(c)
         for c in v.CHIPS:
             self.emit(f"T64RAS,FINAL,chip={c},ras={BOOT:08x},boot={BOOT:08x},match=1")
@@ -122,6 +124,18 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual(c2["iso"]["mm"], 131068)
         self.assertEqual({k: e["pass"] for k, e in c2["slow"].items()},
                          {"sense": False, "imp_restore": True, "exp_restore": False, "precharge": False})
+
+    def test_pak_mode(self):
+        out = v.verify(Rom({4: [0, 0, 0, 0]}, pak=True).run(), BUILD_ID)
+        self.assertTrue(out["pak_mode"])
+        self.assertEqual(list(out["chips"]), ["4"])
+        c4 = out["chips"]["4"]
+        self.assertEqual(c4["slow"], {})
+        self.assertEqual({k: e["last_pass"] for k, e in c4["per_field"].items()},
+                         {"precharge": 1, "sense": 1, "imp_restore": 1, "exp_restore": 1})
+        self.assertEqual(c4["iso"]["readback"]["chip6"], "040a1c10")
+        # flipping META pak on a full log fails (CRC first; the sequence would differ too)
+        self.bad([s.replace("pak=0", "pak=1") for s in Rom(TH).run()], "")
 
     def test_combo_backoff(self):
         out = v.verify(Rom(TH, combo_extra={2: 1, 4: 1}).run(), BUILD_ID)

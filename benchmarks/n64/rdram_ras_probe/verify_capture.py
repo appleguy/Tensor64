@@ -4,7 +4,7 @@
 Fails unless: START first; one META (schema, build id, count_hz, 8 MiB); ADDR keeps code/heap below 512 KiB of
 chip 0 and the stack at the top of chip 6; REG for chips 0/2/4/6 (a stale RAS may be repaired, never left);
 the PI reference CRC equals the host CRC of the embedded payload window; each device under test (chip 2, then
-chip 4) replays exactly the ROM's run_dut control flow (ISO register isolation proven, a passing RESTORE after it,
+chip 4; META pak=1: chip 4 only, ISO one step tighter, chip 6 exempt from the isolation gate, no SLOW, descent floor 1) replays exactly the ROM's run_dut control flow (ISO register isolation proven, a passing RESTORE after it,
 BASE passes, SLOW boot+1 probes each followed by a passing RESTORE, one-field descending
 steps that stop at the first failure, a passing RESTORE after every failure, COMBO back-off, BASE_END passes,
 DUT_DONE consistent); FINAL shows all four chips back at boot RAS; DONE status=passed with lines and crc32
@@ -23,7 +23,7 @@ import zlib
 from pathlib import Path
 
 TOKEN = "T64RAS,"
-SCHEMA = "t64_rdram_ras_v2"
+SCHEMA = "t64_rdram_ras_v3"
 COUNT_HZ = 46_875_000
 NS_PER_TICK = 1e9 / COUNT_HZ
 MIB = 1024 * 1024
@@ -128,7 +128,7 @@ def restore(rs: Records, chip: int, boot_ras: int, out: list) -> None:
     out.append({"tag": "RESTORE", "pass": True})
 
 
-def walk_dut(rs: Records, chip: int, boot_ras: int) -> dict:
+def walk_dut(rs: Records, chip: int, boot_ras: int, pak: bool = False) -> dict:
     """Mirror of main.c run_dut(); the pass bits come from the log, the order from the code."""
     boot = ras_split(boot_ras)
     seq: list = []
@@ -136,11 +136,12 @@ def walk_dut(rs: Records, chip: int, boot_ras: int) -> dict:
     need(kind == "ISO" and int(r["chip"]) == chip, f"chip {chip}: expected ISO, got {kind}")
     need(r["wrote"] == "1" and r["others_unchanged"] == "1" and r["restored"] == "1",
          f"chip {chip}: isolation not proven ({r})")
-    iso = {"mm": int(r["mm"]), "ri_err": r["ri_err"]}
+    iso = {"mm": int(r["mm"]), "ri_err": r["ri_err"],
+           "readback": dict(zip((f"chip{c}" for c in CHIPS), r["rb"].split(":")))}
     restore(rs, chip, boot_ras, seq)
     need(candidate(rs, chip, "BASE", boot, True, seq), f"chip {chip}: BASE failed")
     slow: dict[str, dict] = {}
-    for name in SWEEP:
+    for name in () if pak else SWEEP:
         fi = FIELDS.index(name)
         f = list(boot)
         f[fi] = boot[fi] + 1
@@ -153,7 +154,7 @@ def walk_dut(rs: Records, chip: int, boot_ras: int) -> dict:
     for name in SWEEP:
         fi = FIELDS.index(name)
         entry = {"boot": boot[fi], "last_pass": boot[fi], "first_fail": None, "fail_errors": None}
-        for val in range(boot[fi] - 1, -1, -1):
+        for val in range(boot[fi] - 1, 0 if pak else -1, -1):
             f = list(boot)
             f[fi] = val
             if not candidate(rs, chip, f"STEP_{name}", f, False, seq):
@@ -283,9 +284,11 @@ def verify(lines: list[str], build_id: str) -> dict:
     need(int16(pi, "ref_crc32") == host_crc, f"PI reference crc {pi['ref_crc32']} != host {host_crc:08x}")
     ovh = int(pi["ovh_pair_ticks"])
 
+    pak = meta.get("pak") == "1"
+    dut_list = (4,) if pak else DUTS
     duts = {}
-    for chip in DUTS:
-        duts[chip] = walk_dut(rs, chip, boot[chip])
+    for chip in dut_list:
+        duts[chip] = walk_dut(rs, chip, boot[chip], pak)
         duts[chip]["timing"] = timing_summary(duts[chip]["sequence"], ovh)
     for chip in CHIPS:
         kind, r = rs.next(f"FINAL chip {chip}")
@@ -302,7 +305,8 @@ def verify(lines: list[str], build_id: str) -> dict:
         "pi": {**pi, "host_crc32": f"{host_crc:08x}"},
         "emitted_lines": n,
         "crc32": f"{crc:08x}",
-        "chips": {str(c): {"device": "onboard" if c < 4 else "expansion_pak", **duts[c]} for c in DUTS},
+        "pak_mode": pak,
+        "chips": {str(c): {"device": "onboard" if c < 4 else "expansion_pak", **duts[c]} for c in dut_list},
         "evidence_class": "MEASURED-PHYS when captured on the console; otherwise synthetic",
     }
 

@@ -7,9 +7,10 @@ N64_MKDFS_ROOT = $(BUILD_DIR)/fsroot
 N64_ROM_TITLE = "T64 RDRAM RAS Tune"
 N64_ROM_ELFCOMPRESS = 0
 T64_RAS_BUILD_ID ?= unbuilt
+T64_RAS_PAK ?= 0
 PI_ASSET_BYTES = 196608
 
-CFLAGS += -I. -DT64_RAS_BUILD_ID='"$(T64_RAS_BUILD_ID)"'
+CFLAGS += -I. -DT64_RAS_BUILD_ID='"$(T64_RAS_BUILD_ID)"' -DT64_RAS_PAK=$(T64_RAS_PAK)
 
 include $(N64_INST)/include/n64.mk
 # Route libdragon assertf() into crash_recovery.c's bounded AUX reboot path.
