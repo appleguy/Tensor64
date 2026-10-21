@@ -396,5 +396,33 @@ class SharedSC64LockTests(unittest.TestCase):
                     holder.communicate()
 
 
+class ConsoleResetParkTests(unittest.TestCase):
+    """sc64_console_reset.main() must reach park_console after a verified reboot (10-20 NameError regression)."""
+
+    def test_reset_parks_after_verified_reboot(self) -> None:
+        import contextlib
+        import sc64_console_reset
+
+        class FakeSession:
+            port = "/dev/fake-sc64"
+            def reboot(self, timeout):
+                return True
+            def identify(self, timeout):
+                return "SCv2"
+
+        @contextlib.contextmanager
+        def fake_session(*args, **kwargs):
+            yield FakeSession()
+
+        parked = []
+        with mock.patch.object(sc64_console_reset, "sc64_session", fake_session), \
+                mock.patch.object(sc64_console_reset, "park_console", lambda port: parked.append(port)), \
+                mock.patch.object(sys, "argv", ["sc64_console_reset.py", "--delay", "0", "-q"]), \
+                mock.patch.dict(os.environ, {"T64_SC64_TEARDOWN_PARK": "1"}):
+            rc = sc64_console_reset.main()
+        self.assertEqual(rc, 0)
+        self.assertEqual(parked, ["/dev/fake-sc64"])
+
+
 if __name__ == "__main__":
     unittest.main()
