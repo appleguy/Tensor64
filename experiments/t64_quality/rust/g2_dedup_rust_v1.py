@@ -87,6 +87,7 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=4, help="Rayon pass-A threads")
     ap.add_argument("--workers", type=int, default=4, help="Python output workers")
     ap.add_argument("--limit-rows", type=int, default=0)
+    ap.add_argument("--write-from", type=int, default=0)
     ap.add_argument("--reuse-pass-a", action="store_true", help="use existing Rust-generated .npz arrays in scratch")
     ap.add_argument("src", type=Path); ap.add_argument("dst", type=Path); ap.add_argument("scratch", type=Path)
     ap.add_argument("files", nargs="*")
@@ -118,7 +119,7 @@ def main() -> None:
     old_argv = sys.argv
     try:
         sys.argv = ["g2_dedup_v2.py", str(a.src), str(a.dst), str(a.scratch), "--workers", str(a.workers),
-                    "--limit-rows", str(a.limit_rows), *a.files]
+                    "--limit-rows", str(a.limit_rows), "--write-from", str(a.write_from), *a.files]
         reference.main()
     finally:
         reference.jaccard_batch = old_batch
