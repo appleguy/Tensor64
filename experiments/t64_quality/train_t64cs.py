@@ -485,6 +485,9 @@ def main() -> None:
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--seq-len", type=int, default=256)
     ap.add_argument("--grad-accum", type=int, default=1, help="Micro-batches per optimizer step (memory relief for deep loops)")
+    ap.add_argument("--accum-ramp", type=str, default=None, metavar="A0:R",
+                    help="Opt-in: use A0 micro-batches per optimizer step for the first R steps, then --grad-accum; "
+                         "caller shrinks --steps so total tokens match (default off)")
     ap.add_argument("--lr", type=float, default=6e-4)
     ap.add_argument("--min-lr-frac", type=float, default=0.1)
     ap.add_argument("--lr-schedule", choices=("cosine", "wsd"), default="cosine")
@@ -581,6 +584,19 @@ def main() -> None:
         ap.error("--wsd-cooldown-frac must be in (0, 1]")
     if not math.isfinite(args.fact_exposure_mult) or args.fact_exposure_mult <= 0:
         ap.error("--fact-exposure-mult must be finite and positive")
+
+    accum_ramp = None
+    if args.accum_ramp is not None:
+        try:
+            a0_s, r_s = args.accum_ramp.split(":")
+            accum_ramp = (int(a0_s), int(r_s))
+        except ValueError:
+            ap.error("--accum-ramp must be A0:R with integer A0 and R")
+        if not 1 <= accum_ramp[0] < args.grad_accum:
+            ap.error("--accum-ramp A0 must satisfy 1 <= A0 < --grad-accum")
+        if not 0 < accum_ramp[1] < args.steps:
+            ap.error("--accum-ramp R must satisfy 0 < R < --steps")
+        print("[!] --accum-ramp set: --max-exposure/family exposure checks are computed for the un-ramped budget", flush=True)
 
     requested_world_size = int(os.environ.get("WORLD_SIZE", "1"))
     if requested_world_size > 1:
@@ -831,6 +847,8 @@ def main() -> None:
         meta_args.pop("wsd_cooldown_frac")
     if args.fact_exposure_mult == 1.0:
         meta_args.pop("fact_exposure_mult")
+    if args.accum_ramp is None:
+        meta_args.pop("accum_ramp", None)
     run_meta = {
         "arch": T64CSHybrid.arch_name,
         "arch_config": json.loads(json.dumps(fp["config"])),
@@ -879,6 +897,7 @@ def main() -> None:
         saved_cooldown = ck.get("wsd_cooldown_frac", 0.10)
         if saved_schedule != args.lr_schedule or (args.lr_schedule == "wsd" and saved_cooldown != args.wsd_cooldown_frac):
             raise ValueError("checkpoint LR schedule differs from requested run")
+        assert ck.get("accum_ramp") == args.accum_ramp, "checkpoint --accum-ramp differs from requested run"
         model.load_state_dict(ck["model_state_dict"], strict=True)
         opt.load_state_dict(ck["optimizer"])
         if not is_distributed:
@@ -904,6 +923,8 @@ def main() -> None:
         if args.lr_schedule == "wsd":
             d["lr_schedule"] = args.lr_schedule
             d["wsd_cooldown_frac"] = args.wsd_cooldown_frac
+        if args.accum_ramp is not None:
+            d["accum_ramp"] = args.accum_ramp
         if with_opt:
             if is_distributed:
                 d.update(optimizer=opt.state_dict(), torch_rng=torch.get_rng_state())
@@ -916,8 +937,9 @@ def main() -> None:
     qat_step = int(args.steps * args.qat_start_frac)
     model.train()
     t0, tok0 = time.time(), tokens_seen
-    tok_per_step = args.batch_size * args.seq_len * args.grad_accum * world_size
     for step in range(start_step, args.steps):
+        eff_accum = accum_ramp[0] if accum_ramp is not None and step < accum_ramp[1] else args.grad_accum
+        tok_per_step = args.batch_size * args.seq_len * eff_accum * world_size
         if step >= qat_step and not model.qat_enabled:
             model.enable_qat(True)
             if is_main:
@@ -935,7 +957,7 @@ def main() -> None:
         opt.zero_grad(set_to_none=True)
         active_microbatches = 0
         byte_order_mode = bool(getattr(sampler.train, "is_byte_matched_order", False)) if args.v2_corpus_root is not None else False
-        for micro in range(args.grad_accum):
+        for micro in range(eff_accum):
             if is_distributed:
                 seed_ddp_step(args, sampler, rank, step, micro, device)
                 x, y, left = sampler.batch(args.batch_size, device, rank=rank, world_size=world_size)
@@ -945,23 +967,23 @@ def main() -> None:
                 continue
             active_microbatches += 1
             sync_context = (ddp_model.no_sync()
-                            if ddp_model is not None and micro < args.grad_accum - 1
+                            if ddp_model is not None and micro < eff_accum - 1
                             else contextlib.nullcontext())
             if args.defer_stats or args.device_telemetry:
-                model.collect_stats = engram_stats_on = bool(micro == args.grad_accum - 1 and (step + 1) % args.log_every == 0)
+                model.collect_stats = engram_stats_on = bool(micro == eff_accum - 1 and (step + 1) % args.log_every == 0)
                 if model.engram is not None:
                     model.engram.collect_stats = engram_stats_on
             with sync_context:
                 with bf16_autocast(device):
                     logits, aux = (ddp_model if ddp_model is not None else (fwd_model if fwd_model is not None else model))(x, left_ctx=left)
                 nll = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
-                loss = (nll + args.aux_coef * aux) / args.grad_accum
+                loss = (nll + args.aux_coef * aux) / eff_accum
                 loss.backward()
         if byte_order_mode:
             if active_microbatches == 0:
                 raise RuntimeError("byte-matched order exhausted before the configured training budget")
-            if active_microbatches < args.grad_accum:
-                factor = args.grad_accum / active_microbatches
+            if active_microbatches < eff_accum:
+                factor = eff_accum / active_microbatches
                 for parameter in model.parameters():
                     if parameter.grad is not None:
                         parameter.grad.mul_(factor)
@@ -987,6 +1009,7 @@ def main() -> None:
                 **({"elapsed_s": el} if args.step_timing else {}),
                 "tokens_seen": tokens_seen,
                 "qat": model.qat_enabled,
+                **({"accum": eff_accum} if accum_ramp is not None else {}),
                 **({"loss_scope": "rank0_local_microbatch"} if is_distributed else {}),
                 "gpu_peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if device.type == "cuda" else None,
                 **{k: round(v, 4) for k, v in model.stats_for_log().items()},
