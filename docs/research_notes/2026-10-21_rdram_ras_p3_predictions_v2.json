@@ -1,0 +1,32 @@
+{
+  "schema": "t64_frozen_predictions_v1",
+  "probe": "R-P3 v2 per-device RDRAM RAS_INTERVAL probe (benchmarks/n64/rdram_ras_probe)",
+  "rom": {"build_id": "03b0ad4", "sha256": "89424db42fcb41e1ba68aba0f1aec337853a85d446e9a72c97798ab995a5c2a1",
+          "receipt": "/Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/build_receipt_03b0ad4.json"},
+  "frozen_pdt": "2026-10-21 14:0x PDT, before any console run of this ROM",
+  "v1_result": {
+    "capture": "/Volumes/NVM/Tensor64-Private/working/rdram_ras_v1/captures/20261021-135714 (ROM f60578e)",
+    "observed": "MEASURED-PHYS: chip 2 (onboard) ISO sense 7->8 (RAS 040a0210): register write isolated (wrote=1, others_unchanged=1, restored=1) but 131068/131072 row-miss verify words wrong; ROM failed closed (v1 gated ISO on clean data), boot RAS restored, no hang, 5.7 s locked",
+    "v1_scores": {"R1": "HIT (write landed only on chip 2)", "R7": "MISS (fail-closed at ISO)", "R2-R6,R8,R9": "not reached"}
+  },
+  "mechanism": {
+    "datasheet": "NEC uPD488170L Table 8-1 (tCYCLE 4 ns): boot 1/7/10/4 puts precharge 7 cyc = 28 ns, sense 8 = 32 ns, imp restore 15 = 60 ns, exp restore 8 = 32 ns exactly at the minimum core times; tRetrySensedClean = overhead 7 + precharge 7 + sense 8 = 22 cyc = 88 ns; dirty adds exp restore 8 cyc; imp restore is off the critical path but can extend a following retry",
+    "ri": "n64brew RDRAM_Interface (Bank Status Tracking, community source): RI has no retry logic; it tracks bank state and resends after a fixed wait; unexpected NACK sets RI_ERROR bit 1",
+    "measured_anchor": "B-P2 v2 blanked row-miss penalty 424.2 - 344.0 = 80.2 ns (MEASURED-PHYS)"
+  },
+  "predictions": [
+    {"id": "V1", "what": "ISO sense+1 corrupts >= 99% of the row-miss verify words on chip 2 (repeat) and on chip 4 (Pak)", "p": 0.85},
+    {"id": "V2", "what": "RI_ERROR bit 1 (unexpected NACK) reads set after the ISO step on chip 2", "p": 0.55},
+    {"id": "V3a", "what": "SLOW_sense fails on both chips", "p": 0.9},
+    {"id": "V3b", "what": "SLOW_precharge fails on both chips (precharge is in tRetrySensedClean)", "p": 0.8},
+    {"id": "V3c", "what": "SLOW_exp_restore fails on both chips (verify writes leave rows dirty; tRetrySensedDirty includes it)", "p": 0.65},
+    {"id": "V3d", "what": "SLOW_imp_restore passes on both chips (off the critical path)", "p": 0.45},
+    {"id": "V4", "what": "every RESTORE after ISO/SLOW passes (device recovers at boot timing)", "p": 0.9},
+    {"id": "V5", "what": "KEY: every passing tighter step and combo keeps miss_ns_per_load within +-0.5% of BASE on its chip (RI waits a fixed time, so a faster device buys no latency)", "p": 0.8},
+    {"id": "V6", "what": "R2-R5 of predictions_v1 (BASE reproduces B-P2 v2 blanked anchors; Pak = onboard within 1%) carried unchanged", "p": 0.75},
+    {"id": "V7", "what": "run reaches DONE status=passed, no hang, FINAL match x4", "p": 0.75},
+    {"id": "V8", "what": "on each chip at least one tighter step passes bit-exactly", "p": 0.6}
+  ],
+  "sim_consequence": "If V5 holds, RAS_INTERVAL is not a latency knob on this RI: the SIM row-miss term stays a fixed MEASURED-PHYS +80.2 ns/miss (blanked) independent of RAS, and the only RI-side timing lever left is RI_REFRESH Clean/DirtyRefreshDelay (52/54 RCP cycles after each HSYNC refresh; ANALYTIC upper bound on stall share = 52 x 16 ns / 63.5 us = 1.3% of RDRAM time). If V5 fails (miss latency drops), the SIM gets a per-field ns/step term from this capture.",
+  "rule": "owner 13:5x 10-21: no LLM time estimates; magnitudes are left to the measurement"
+}
