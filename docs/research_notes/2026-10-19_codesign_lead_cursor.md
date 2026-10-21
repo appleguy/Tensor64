@@ -115,6 +115,11 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## RESTART #50 (21:48 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal review 21:48: UPDATE (x5 v4 goal met at #49; new goal = HANDOFF #49 NEXT 1: X5 v5 sd_hold_at_boundary + steady-state mode,
+  predictions from a corrected phase model frozen before the console; text in goals/t64-codesign.txt, herdr-goal scheduled).
+  Owner asks: none new since #47. Live: 337a (Sonnet high, wA:p22) still running at 50 min, no result; console idle.
+
 ## HANDOFF #49 (21:5x PDT 2026-10-20, self-clear at ~215k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal x5 v4 DONE (all items): predictions 705634f < first session; 6/6 sessions strict PASS (s1 F1024 after verifier fix 938fc74);
   scorer eb5c418 (Sonnet medium 7d02, reviewed, model_fit z-agent 26a2506+2c9c9a5); results note 3872ed4; ledger df0bb5f; owner told
@@ -1362,3 +1367,4 @@ Facts for picks (kept):
 - 2026-10-20 21:14 PDT restart #48: goal KEPT (x5 v4 items 2-4 in progress; proof unchanged, no clock targets); scorer task 8edb6d6 -> zd 7d02 (Sonnet medium); one combined bg wait.
 
 - 2026-10-20 21:5x PDT handoff #49: x5 v4 goal DONE (3872ed4 note, df0bb5f ledger, 938fc74 verifier fix, eb5c418 scorer); owner told; self-clear at ~215k.
+- 2026-10-20 21:48 PDT restart #50: goal UPDATED (x5 v4 met -> x5 v5 sd_hold_at_boundary + steady state); 337a still running.
