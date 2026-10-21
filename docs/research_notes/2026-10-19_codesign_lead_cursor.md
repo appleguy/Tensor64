@@ -113,7 +113,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 
 | ~20:3x 10-20 (relayed by glm-lead) | "How close are we to having grades on full vs flash for W4 and W6?" + "Once we have those responses, of course from either machine while noting the quantization, I would also like them to be compared with the other models that answered those prompts and z-agent should record the comparisons" | reply to glm-lead 20:3x; W6 grading tasks (this session) | DONE 20:5x: note 2026-10-20_w6_grading_v1.md (f3da8a7, 305b6b2), ledger row f3da8a7, model_fit z-agent 80441b2; glm-lead + z-agent-lead told 20:5x (no reply needed); owner told in chat 20:5x |
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
-| ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | OPEN |
+| ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
 ## RESTART #44 (20:42 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review 20:42: KEEP W6 grading (owner's ask still open; proof transcript-visible; no clock targets); re-set via herdr-goal.
@@ -125,7 +125,11 @@ DONE (goal items 1-6): b195 scorer reviewed (commit order 81772f2 < 43ac1b9; re-
   started before the W7 results commit (11:27), not after.
 STILL RUNNING: b94a x5 v4 ROMs (claude -p pid 7828; writes benchmarks/n64/heldout_x5_v4/; e2e_decoder_v1/e2e_core.c also modified
   since 20:38, check whose); a796 schedule-tooling survey (Luna xhigh, wA:p21). One bg wait armed for whichever lands first.
-NEXT: #43 NEXT 2 (b94a review + FREEZE per-case predictions before console), NEXT 3 (a796), NEXT 4 (wave40 scoring), NEXT 5.
+20:5x a796 survey landed (7479b19): reviewed, accepted (sourced, labels right, rejects SystemC/gem5/SDF3/Halide/TVM for good reasons).
+  Decision (reversible, mine): step 1 ESBMC/CBMC harness over production w7_chain.h (old-predicate mutant must fail; 6 properties;
+  x5v4_chain.h + SD/PI exclusion if committed) -> task e0fd81e, zd 20261020-205343-18db (agy-sonnet high; Claude weekly 42% > glide).
+  Step 2 after b94a: canonical event schema + SimPy replay of the v4 trace (no fitting on the scored trace); step 3 CP-SAT.
+NEXT: #43 NEXT 2 (b94a review + FREEZE per-case predictions before console); review 18db; NEXT 4 (wave40 scoring), NEXT 5.
 
 ## HANDOFF #43 (20:4x PDT 2026-10-20, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE = W6 grading (text in goals/t64-codesign.txt; proof items 1-6 there). Pause is over (z-agent-lead 20:3x, effort high).
