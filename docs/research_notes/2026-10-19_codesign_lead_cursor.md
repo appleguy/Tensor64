@@ -115,6 +115,10 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## RESTART #46 (21:00 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal review 21:00: UPDATE (W6 grading goal fully done per #45; replaced with the next bounded result: x5 v4 predictions frozen
+  before the console, both ROMs x3, scored results note + ledger row). Re-set via herdr-goal (bg). 337a still working (wA:p22).
+
 ## HANDOFF #45 (21:0x PDT 2026-10-20, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: W6 grading goal DONE (all 6 proof items; f3da8a7, 305b6b2, model_fit z-agent 80441b2, peers told, owner told). No active goal.
 DONE since #44: survey a796 reviewed+accepted (7479b19); schedule tooling step 1 task e0fd81e: first dispatch 18db died on agy-sonnet

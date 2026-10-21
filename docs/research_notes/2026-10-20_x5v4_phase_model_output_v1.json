@@ -1,0 +1,148 @@
+{
+ "label": "ANALYTIC (hand schedule model, in-sample fit to W7 v3 p5)",
+ "best_fit": {
+  "wait_error_ms": 1.26,
+  "step_gap_ms": 24.88,
+  "c_fixed": 27.677,
+  "kv_extra": 0.3,
+  "attn_scales": true,
+  "p5_check": {
+   "ms_per_token": 469.971,
+   "waits_ms": [
+    0.0,
+    0.0,
+    0.0,
+    9.33,
+    0.0,
+    18.14
+   ],
+   "sd_pi_wait_ms": 0.0,
+   "deadline_hits": 0,
+   "pi_idle_ms_in_token": 0.0
+  },
+  "measured_w7_v3_p5": {
+   "ms_per_token": 469.97,
+   "waits_ms": [
+    0.0,
+    0.0,
+    0.0,
+    9.64,
+    0.0,
+    19.09
+   ]
+  }
+ },
+ "plausible_fits": 6,
+ "cases": {
+  "f1024_p5": {
+   "ms_per_token": 469.971,
+   "waits_ms": [
+    0.0,
+    0.0,
+    0.0,
+    9.33,
+    0.0,
+    18.14
+   ],
+   "sd_pi_wait_ms": 0.0,
+   "deadline_hits": 0,
+   "pi_idle_ms_in_token": 0.0
+  },
+  "f1024_tokstart": {
+   "ms_per_token": 507.415,
+   "waits_ms": [
+    0.0,
+    0.0,
+    0.0,
+    9.07,
+    0.0,
+    18.14
+   ],
+   "sd_pi_wait_ms": 27.51,
+   "deadline_hits": 0,
+   "pi_idle_ms_in_token": 30.24
+  },
+  "f1024_deferred": {
+   "ms_per_token": 485.98,
+   "waits_ms": [
+    0.0,
+    0.0,
+    0.0,
+    15.14,
+    0.0,
+    18.14
+   ],
+   "sd_pi_wait_ms": 0.0,
+   "deadline_hits": 1,
+   "pi_idle_ms_in_token": 8.81
+  },
+  "f1344_p5": {
+   "ms_per_token": 570.713,
+   "waits_ms": [
+    0.0,
+    4.77,
+    0.0,
+    31.72,
+    0.0,
+    31.72
+   ],
+   "sd_pi_wait_ms": 0.0,
+   "deadline_hits": 0,
+   "pi_idle_ms_in_token": 0.0
+  },
+  "f1344_tokstart": {
+   "ms_per_token": 606.367,
+   "waits_ms": [
+    0.0,
+    0.0,
+    0.0,
+    15.86,
+    0.0,
+    31.72
+   ],
+   "sd_pi_wait_ms": 46.09,
+   "deadline_hits": 0,
+   "pi_idle_ms_in_token": 28.45
+  },
+  "f1344_deferred": {
+   "ms_per_token": 577.913,
+   "waits_ms": [
+    0.0,
+    0.0,
+    0.0,
+    28.72,
+    0.0,
+    31.72
+   ],
+   "sd_pi_wait_ms": 4.77,
+   "deadline_hits": 1,
+   "pi_idle_ms_in_token": 0.0
+  }
+ },
+ "range_ms": {
+  "f1024_p5": [
+   470.0,
+   470.0
+  ],
+  "f1024_tokstart": [
+   506.3,
+   511.0
+  ],
+  "f1024_deferred": [
+   485.9,
+   486.4
+  ],
+  "f1344_p5": [
+   570.7,
+   570.7
+  ],
+  "f1344_tokstart": [
+   600.8,
+   614.5
+  ],
+  "f1344_deferred": [
+   577.8,
+   579.5
+  ]
+ }
+}
