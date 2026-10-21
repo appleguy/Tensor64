@@ -352,8 +352,16 @@ int e_step(const e_model *m, e_state *s, const e_backend *be, unsigned token, bo
             s->x[c] = (float)e_code(&m->emb, token, c) * sc;
         }
     });
+#if T64_GATE_PA
+extern void t64_gate_pa_mid_token(void);
+#endif
     for (unsigned r = 0; r < E_LOOPS; r++)
         for (unsigned l = 0; l < E_LAYERS; l++) {
+#if T64_GATE_PA
+            if (want_logits && r == 2 && l == 0) {
+                t64_gate_pa_mid_token();
+            }
+#endif
             const e_mat *W = m->w[l];
             const float *se = m->step_embed[r * 3 + l];
             for (unsigned d = 0; d < E_D; d++) s->x[d] = s->x[d] + se[d];

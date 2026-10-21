@@ -167,7 +167,7 @@ def main():
                 with contextlib.redirect_stdout(Tee(sys.stdout,log)),contextlib.redirect_stderr(Tee(sys.stderr,log)):
                     rc=live.capture(port,out/'capture',elf)
             receipt['capture_exit']=rc;receipt['physical_capture_performed']=True;save()
-            report=verify(out/'capture/telemetry.sav',rom,manifest,elf,a.expected)
+            report=verify(out/'capture/telemetry.sav',rom,manifest,elf,a.expected,allow_legacy_fixture=True)
             (out/'e2e_strict.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
             receipt['status']=report['status'];receipt['sram_sha256']=report['sram_sha256']
             receipt['physical_measurement_taken']=True

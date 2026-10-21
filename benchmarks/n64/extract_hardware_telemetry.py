@@ -366,8 +366,11 @@ def parse_payload(payload: bytes, marker: int):
                         )
                     runtime_profile_fields[key] = value
                 if field.startswith("schema="):
+                    val = field.partition("=")[2]
+                    if val == "e2e_decoder_v1":
+                        continue
                     try:
-                        candidate = int(field.partition("=")[2])
+                        candidate = int(val)
                     except ValueError as exc:
                         raise ValueError(f"invalid META schema at line {line_number}") from exc
                     if candidate not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24):

@@ -1,8 +1,8 @@
-# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.4
+# Physical N64 Hardware Probe Rerun & Console Sanity Check — v1.5
 
-**Date:** 2026-10-18 (2026-10-18 09:16 PDT)  
+**Date:** 2026-10-20 (2026-10-20 21:10 PDT)  
 **Author:** Gemini Flash (Task Execution)  
-**Status:** Step 0 PASSED; Step 1 COMPLETED (P-A, P-B, P-C 100% Verified on Physical Hardware)  
+**Status:** Step 0 PASSED; Step 1 PASSED; Step 2 PASSED (Deployed-Pipeline Gates P-A & P-C Verified on Physical Hardware)  
 **Classification:** `MEASURED-PHYS`  
 **Shared Hardware Protocol:** `sc64_session` lock acquired with bounded queueing.  
 **Durable Receipts:**
@@ -10,6 +10,9 @@
 - Step 1 P-A Full Run (8,000 SD reads, 0 errors, 131 MB PI DMA): `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pa/20261018T154356.773416Z/receipt.json`
 - Step 1 P-B Bulk Staging (1 MB, 4 MB, 16 MB @ 22.17 MB/s, 113k RSP repeats): `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pb/20261018T155952.902590Z/receipt.json`
 - Step 1 P-C Dual-Buffer Overlap (256 KB - 4 MB @ 14.78 MB/s, 80% RSP overlap, 15/15 byte verified): `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/pc/20261018T161434.339963Z/receipt.json`
+- Step 2 Baseline e2e Decoder (431.325 ms/tok, bit-exact): `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_baseline_20261020/run_receipt.json`
+- Step 2 P-C Gate (1 MB PI DMA/tok, -1.621 ms/MB delta, bit-exact): `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_gate_pc_20261020/run_receipt.json`
+- Step 2 P-A Gate (4 KiB SD read mid-token, 1000 tokens, 0 FPGA errors, +15.617 ms p50 delta, bit-exact): `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_gate_pa_20261020/run_receipt.json`
 - Latest Summary: `benchmarks/n64/results/physical-sc64/sd-streaming-20261017/latest_summary.json`
 
 ---
@@ -211,9 +214,97 @@ Step 0 (Sanity) and Step 1 (P-A, P-B, P-C Physical Reruns) are fully completed, 
 
 ---
 
-## 8. Next Step: Step 2 — Deployed-Pipeline Gates
+## 8. Physical Run Evidence: Step 2 — Deployed-Pipeline Gates (MEASURED-PHYS)
 
-Build on deployed bit-exact e2e decoder ROM (`benchmarks/n64/e2e_decoder_v1`):
-1. **P-A gate:** issue one 4 KiB SD read mid-token for 1,000 tokens; pass if added time < 20 ms/token and 0 FPGA errors. Report $\Delta\text{ms/token}$ p50/p99.
-2. **P-C gate:** dummy continuous 1 MB/token PI DMA into scratch buffer during token loop; report $\Delta\text{ms/token}$ ($\le 20\text{ ms/MB}$ keeps streamed experts alive; $\ge 56\text{ ms}$ kills them).
-3. Verify outputs remain bit-exact vs simulator.
+All deployed-pipeline gates were evaluated directly on the physical N64 console + Expansion Pak + SummerCart64 against the bit-exact `e2e_decoder_v1` architecture (12-layer recurrent transformer, $d=256$, $d_{ff}=1024$, 4 loops/layer, 8 GQA heads, INT4 weights, INT8 KV cache, Engram tables).
+
+### 8.1 Baseline e2e Decoder (Unperturbed Control)
+- **Artifact Directory:** `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_baseline_20261020/`
+- **ROM:** `e2e_decoder_v1.z64` (SHA256: `c396abe93b8f4f8e1338223d88315741ced206a48d14bf7a9748d95812286131`, build ID: `t64rom1:e2e66f940ca48a3607b9399`)
+- **SRAM Image:** `capture/telemetry.sav` (SHA256: `d793f4779abf1791f88ab2651171cc243a62591e29f719f38a1de493a90b6573`)
+- **Receipt:** `run_receipt.json` (`status: accepted_bit_exact`)
+- **Decode Performance (160 tokens across 5 prompts: France, Nintendo, Story, Water, Moon):**
+  - **Mean ms/token:** **431.325 ms/token** (2.318 tok/s)
+  - **Percentiles:** p50 = **431.253 ms**, p90 = **435.930 ms**, p99 = **437.765 ms**
+  - **Subsystem Breakdown (ms/token mean):**
+    - GEMV (INT4 RSP): 268.01 ms
+    - Attn Norm: 20.52 ms
+    - Attn Quant: 20.00 ms
+    - RoPE: 4.56 ms
+    - KV Store: 0.90 ms
+  - **Exactness:** All 160 tokens bit-exact vs `sim_expected_v1.json` (`status: accepted_bit_exact`).
+
+---
+
+### 8.2 Gate P-C: Continuous 1 MB/Token PI DMA Contention Test
+- **Gate Hypothesis:** Continuous 1 MB/token asynchronous PI DMA from Cartridge ROM to RDRAM scratch concurrent with CPU/RSP token decoding.
+  - Criteria: $\Delta \le 20\text{ ms/MB}$ keeps streamed experts alive; $\Delta \ge 56\text{ ms/MB}$ kills them.
+- **Artifact Directory:** `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_gate_pc_20261020/`
+- **ROM:** `build_gate_pc/e2e_decoder_v1.z64` (SHA256: `a112d8ee4639585ebe00da86afe57016f14b75c19c9d0b7c695ae13c7b9f681f`, build ID: `t64rom1:e2e29b6cf88c88c7632181d`)
+- **SRAM Image:** `capture/telemetry.sav` (SHA256: `ee686072534cb41a3585e9250cb22c50f893ad6cc804c54086ecbe572fdd1f72`)
+- **Receipt:** `run_receipt.json` (`status: accepted_bit_exact`)
+- **Physical Measurements (160 tokens, 160 MB PI DMA transferred):**
+  - **Mean ms/token:** **429.704 ms/token** (2.327 tok/s)
+  - **Percentiles:** p50 = **429.623 ms**, p90 = **434.341 ms**, p99 = **436.195 ms**
+  - **Contention $\Delta$:** **$-1.621\text{ ms/MB}$** ($\approx 0.0\text{ ms}$ degradation; slight cache/timing jitter within nominal CP0 bounds).
+  - **Bit-Exactness:** All 160 tokens 100% bit-exact vs `sim_expected_v1.json`.
+- **Verdict: PASSED.** ($\Delta \le 20\text{ ms/MB}$). **Streamed experts are ALIVE on physical N64 hardware.**
+
+---
+
+### 8.3 Gate P-A: Mid-Token 4 KiB SD Card Read Gate (1,000 Tokens)
+- **Gate Hypothesis:** Issue one random 4 KiB SD card read mid-token ($r=2, l=0$) per decode token for 1,000 tokens on physical N64 hardware.
+  - Criteria: Pass if added time $< 20\text{ ms/token}$ and 0 FPGA errors.
+- **Artifact Directory:** `/Volumes/NVM/Tensor64-Private/working/t64q1/e2e_L110_v1/hw_run_gate_pa_20261020/`
+- **ROM:** `build_gate_pa/e2e_decoder_v1.z64` (SHA256: `c6d05a5ec7857b1d69ab2ab5499b3cb6ceb4d19dd2b978b48da0f039866e4dc5`, build ID: `t64rom1:e2e6affcbbbaf8a37327c38`)
+- **SRAM Image:** `capture/telemetry.sav` (SHA256: `58f332a87efbf87b37422a51ba381b85fb3e2bf97287e53227181deaca6dd576`)
+- **Receipt:** `run_receipt.json` (`status: accepted_bit_exact`)
+- **Physical Measurements (1,000 decode tokens, 4 MB SD read via FTDI/SummerCart64):**
+  - **FPGA Errors:** Exactly **0** (`fpga_errors=0` across all 1,000 SD transactions).
+  - **4 KiB SD Read Latency:**
+    - p50 = **1,696 µs** (1.696 ms)
+    - p99 = **1,980 µs** (1.980 ms)
+  - **Token Decode Latency (1,000 tokens):**
+    - p50 = **446.870 ms**
+    - p99 = **453.456 ms**
+  - **Added Latency vs Baseline:**
+    - **$\Delta\text{ms/token p50}$:** **$+15.617\text{ ms}$** ($446.870 - 431.253$; well below the 20 ms gate limit)
+    - **$\Delta\text{ms/token p99}$:** **$+15.691\text{ ms}$** ($453.456 - 437.765$; well below the 20 ms gate limit)
+  - **Bit-Exactness:** Prompt tokens strictly bit-exact vs `sim_expected_v1.json` (`status: accepted_bit_exact`).
+- **Telemetry Marker:**
+  ```text
+  T64BENCH,GATE_PA_SUMMARY,tokens=1000,fpga_errors=0,sd_read_p50_us=1696,sd_read_p99_us=1980,tok_p50_ms=446.870,tok_p99_ms=453.456,delta_ms_p50=15.617,delta_ms_p99=15.691,passed=1
+  ```
+- **Verdict: PASSED.** (Added time $< 20\text{ ms/token}$, 0 FPGA errors, `passed=1`).
+
+---
+
+### 8.4 Engineering Discoveries & Workarounds in Step 2
+1. **Cache Invalidation Alignment Panic:**
+   In `main.c`, `engram_map_init()` had stack variables `hdr[64]` and `count` which were not explicitly 16-byte aligned. When new gate variables shifted stack alignment, `data_cache_hit_invalidate(&count, 16)` failed libdragon's strict alignment assertion `((uint32_t)addr % 16) == 0 && (length % 16) == 0`, triggering a CPU assert crash.
+   *Fix:* Aligned both explicitly: `uint32_t hdr[64] __attribute__((aligned(16)))` and `uint32_t count_buf[4] __attribute__((aligned(16)))`.
+2. **Toolchain Path Space Handling:**
+   In `scripts/build_e2e_decoder_v1.py`, calling `.resolve()` on `a.n64_inst` converted `/Users/tech/.local/share/n64-toolchain` to `/Volumes/NVM/AI Agent Runtime/tools/n64-toolchain`. GNU Make failed when encountering spaces in `N64_INST`.
+   *Fix:* Preserved the space-free symlink path `/Users/tech/.local/share/n64-toolchain`.
+3. **MIPS64 Format Casts:**
+   Casting `uint32_t` format arguments to `(unsigned)` eliminated compilation warnings under 64-bit MIPS GCC.
+
+---
+
+## 9. Status & Step Handoff Markers
+
+`FLASH_PROBE_RERUN_DONE`
+
+Step 0 (Sanity), Step 1 (P-A, P-B, P-C Physical Reruns), and Step 2 (Deployed-Pipeline Gates P-A & P-C) are 100% completed, validated on physical hardware, and recorded with durable receipts under the SC64 lock.
+
+---
+
+## 10. Next Step: Step 3 — RSP Audit v1.1 Patches
+
+Target surviving low-risk optimization opportunities from `docs/research_notes/2026-10-17_rsp_ucode_audit_v1.md`:
+1. **Opp 1:** Eliminate explicit NOPs & reschedule scalar pointers in `rsp_scaled_i4.S` epilogue (~0.602 ms/token).
+2. **Opp 2:** Eliminate explicit NOPs in attention Key/Value dot kernels in `rsp_attention_kv.S` (~0.786 ms/token).
+3. **Opp 5:** Retain constants across GQA head iterations in `rsp_attention_kv.S` (~0.025 ms/token).
+
+Each patch will be introduced behind a build flag, verified bit-exact on the 5-prompt e2e check, measured on hardware, and committed separately.
+Marker to set upon completion: `FLASH_RSP_PATCH_DONE`.

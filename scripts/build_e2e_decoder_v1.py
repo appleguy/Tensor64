@@ -36,6 +36,7 @@ def main() -> None:
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--ffn", type=int, default=1024, help="FFN width (-DE_F_CFG); must match the weights blob")
     ap.add_argument("--loops", type=int, default=4, help="recurrent loops (-DE_LOOPS_CFG); must match the weights blob")
+    ap.add_argument("--gate", choices=["pa", "pc"], help="deployed-pipeline gate variant")
     ap.add_argument("--engram-tables", type=Path, help="optional path to packed Engram tables blob to stage at 8 MiB (0x800000)")
     ap.add_argument("--n64-inst", type=Path, default=Path.home() / ".local/share/n64-toolchain")
     a = ap.parse_args()
@@ -48,11 +49,17 @@ def main() -> None:
     hashes["weights.bin"] = hashlib.sha256(weights).hexdigest()
     hashes["prompts.bin"] = hashlib.sha256(pbin).hexdigest()
     shape_flags = f"-DE_F_CFG={a.ffn} -DE_LOOPS_CFG={a.loops}"
-    if (a.ffn, a.loops) != (1024, 4): hashes["shape_flags"] = shape_flags
+    if a.gate == "pa":
+        shape_flags += " -DT64_GATE_PA=1"
+        hashes["gate"] = "pa"
+    elif a.gate == "pc":
+        shape_flags += " -DT64_GATE_PC=1"
+        hashes["gate"] = "pc"
+    if (a.ffn, a.loops) != (1024, 4) or a.gate: hashes["shape_flags"] = shape_flags
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     build_id = "t64rom1:e2e" + fingerprint[:20]
     out = a.output.expanduser().resolve(); out.mkdir(parents=True, exist_ok=False)
-    inst = a.n64_inst.expanduser().resolve()
+    inst = a.n64_inst.expanduser()
     if not (inst / "bin/n64tool").is_file(): raise RuntimeError("native toolchain absent")
     env = dict(os.environ, N64_INST=str(inst)); env["PATH"] = str(inst / "bin") + os.pathsep + env.get("PATH", "")
     rom, elf = out / "e2e_decoder_v1.z64", out / "e2e_decoder_v1.elf"
@@ -99,6 +106,8 @@ def main() -> None:
         meta["engram_tables_crc32"] = t_crc
         meta["engram_tables_rom_offset"] = STAGING_OFFSET
         meta["engram_tables_bytes"] = len(tables)
+    if a.gate:
+        meta["gate"] = a.gate
     (out / "manifest.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n")
     shutil.copyfile(a.prompts, out / "prompts.json")
     print(json.dumps({"ROM": str(rom), "ELF": str(elf), "manifest": str(out / "manifest.json"), "ROM_SHA256": meta["rom_sha256"], "build_id": build_id}, indent=2))

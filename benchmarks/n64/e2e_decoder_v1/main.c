@@ -9,6 +9,51 @@
 #include "../sc64aux.h"
 #include "../crash_recovery.h"
 
+#if T64_GATE_PA
+#include <libcart/cart.h>
+static uint8_t *g_sd_scratch = NULL;
+static uint32_t g_pa_read_ticks[1000];
+static uint32_t g_pa_token_ticks[1000];
+static uint32_t g_pa_sample_count = 0;
+static uint32_t g_pa_fpga_errors = 0;
+static uint32_t g_pa_total_reads = 0;
+static uint32_t g_pa_prng = 0x5436F001u;
+
+static inline uint32_t pa_prng_next(void) {
+    g_pa_prng = (g_pa_prng * 1664525u + 1013904223u);
+    return g_pa_prng;
+}
+
+static inline uint32_t pa_get_random_lba(void) {
+    enum { LBA_MIN = 8192u, LBA_MAX = 524288u };
+    return LBA_MIN + (pa_prng_next() % (LBA_MAX - LBA_MIN - 8u));
+}
+
+void t64_gate_pa_mid_token(void) {
+    if (!g_sd_scratch) return;
+    uint32_t lba = pa_get_random_lba();
+    uint32_t rd_t0 = TICKS_READ();
+    int rc = cart_card_rd_dram(g_sd_scratch, lba, 8u);
+    uint32_t rd_t1 = TICKS_READ();
+    g_pa_total_reads++;
+    if (rc != 0) g_pa_fpga_errors++;
+    uint32_t rd_ticks = rd_t1 - rd_t0;
+    if (g_pa_sample_count < 1000) {
+        g_pa_read_ticks[g_pa_sample_count] = rd_ticks;
+    }
+}
+
+static int cmp_u32(const void *a, const void *b) {
+    uint32_t va = *(const uint32_t *)a;
+    uint32_t vb = *(const uint32_t *)b;
+    return (va > vb) - (va < vb);
+}
+#endif
+
+#if T64_GATE_PC
+static uint8_t *g_pc_scratch = NULL;
+#endif
+
 DEFINE_RSP_UCODE(rsp_scaled_i4);
 DEFINE_RSP_UCODE(rsp_attention_kv);
 static uint32_t scaled_overlay, kv_overlay;
@@ -95,13 +140,14 @@ static uint32_t g_engram_map_count = 0;
 static engram_map_entry_t *g_engram_map = NULL;
 
 static void engram_map_init(uint32_t cart_base) {
-    uint32_t hdr[64];
+    uint32_t hdr[64] __attribute__((aligned(16)));
     dma_read(hdr, cart_base, 256);
     data_cache_hit_invalidate(hdr, 256);
     if (memcmp(hdr, "T64ENG02", 8) != 0) return;
-    uint32_t count = 0;
-    dma_read(&count, cart_base + 256, 4);
-    data_cache_hit_invalidate(&count, 16);
+    uint32_t count_buf[4] __attribute__((aligned(16))) = {0};
+    dma_read(count_buf, cart_base + 256, 4);
+    data_cache_hit_invalidate(count_buf, 16);
+    uint32_t count = count_buf[0];
     if (!count || count > 16384) return;
     g_engram_map = memalign(16, count * sizeof(engram_map_entry_t));
     if (!g_engram_map) return;
@@ -196,6 +242,26 @@ int main(void) {
         engram_map_init(0x10800000);
         e_model_set_engram_tables(model, NULL, 0x10800000);
     }
+#if T64_GATE_PA
+    if (cart_init() != 0 || cart_card_init() != 0) {
+        t64_hwtelemetry_logf("ERROR,pa_cart_init_failed\n");
+        goto failed;
+    }
+    g_sd_scratch = malloc_uncached(4096u);
+    if (!g_sd_scratch) {
+        t64_hwtelemetry_logf("ERROR,pa_sd_scratch_alloc_failed\n");
+        goto failed;
+    }
+    t64_hwtelemetry_logf("T64BENCH,GATE_PA_INIT,status=ok\n");
+#endif
+#if T64_GATE_PC
+    g_pc_scratch = malloc_uncached(1024 * 1024);
+    if (!g_pc_scratch) {
+        t64_hwtelemetry_logf("ERROR,pc_scratch_alloc_failed\n");
+        goto failed;
+    }
+    t64_hwtelemetry_logf("T64BENCH,GATE_PC_INIT,scratch_bytes=%u,status=ok\n", 1024 * 1024);
+#endif
     e_state *st = g_state;
     memset(guard_mem, 0xa5, DOT_BYTES + 2 * GUARD_BYTES);
     data_cache_hit_writeback_invalidate(guard_mem, DOT_BYTES + 2 * GUARD_BYTES);
@@ -243,6 +309,9 @@ int main(void) {
     st->clock = clock_read;
     sample_heap();
     uint32_t run_start = TICKS_READ(); uint64_t run_total = 0;
+#if T64_GATE_PC
+    uint64_t all_dec_total = 0;
+#endif
     const uint8_t *cur = pb + 16;
     for (unsigned p = 0; p < n_prompts; p++) {
         unsigned len = rd32be(cur); const uint8_t *idp = cur + 4; cur += 4 + ((len * 2 + 3) & ~3u);
@@ -266,13 +335,29 @@ int main(void) {
             e_engram_prefetch(model, st, tok, &rsp_backend);
         }
         for (unsigned j = 0; j < gen; j++) {
+#if T64_GATE_PC
+            /* 1 MB continuous asynchronous PI DMA into scratch buffer */
+            dma_read_async(g_pc_scratch, 0x10040000, 1024 * 1024);
+#endif
             uint32_t t0 = TICKS_READ();
             int id = e_step(model, st, &rsp_backend, tok, true);
+#if T64_GATE_PC
+            dma_wait();
+#endif
             uint32_t t1 = TICKS_READ();
             if (id < 0) { t64_hwtelemetry_logf("ERROR,e2e,decode_step,p=%u,i=%u\n", p, j); goto failed; }
+#if T64_GATE_PA
+            if (g_pa_sample_count < 1000) {
+                g_pa_token_ticks[g_pa_sample_count] = t1 - t0;
+                g_pa_sample_count++;
+            }
+#endif
             t64_hwtelemetry_logf("T64BENCH,E2E_TOK,p=%u,i=%u,id=%d,crc=%08x,start=%u,end=%u,ticks=%u\n", p, j, id,
                 (unsigned)e_crc32_be_floats(st->logits, E_VOCAB), (unsigned)t0, (unsigned)t1, (unsigned)(t1 - t0));
             dec_total += (uint32_t)(t1 - t0);
+#if T64_GATE_PC
+            all_dec_total += (uint32_t)(t1 - t0);
+#endif
             run_total += (uint32_t)(t1 - t0);
             sample_heap();
             tok = (unsigned)id;
@@ -295,6 +380,69 @@ int main(void) {
     t64_hwtelemetry_logf("T64BENCH,E2E_GUARDS,passed=%u\n", guarded);
     t64_hwtelemetry_logf("T64BENCH,E2E_AUX_FINAL,ready=%d,irq_count=%u,last_message=%08x\n", sc64aux_ready(), (unsigned)sc64aux_irq_count(), (unsigned)sc64aux_last_message());
     if (!guarded) goto failed;
+#if T64_GATE_PA
+    debugf("Pass 0 complete (%u tokens). Continuing until 1000 tokens for P-A gate...\n", (unsigned)g_pa_sample_count);
+    while (g_pa_sample_count < 1000) {
+        for (unsigned p = 0; p < n_prompts && g_pa_sample_count < 1000; p++) {
+            const uint8_t *cur_p = pb + 16;
+            for (unsigned k = 0; k < p; k++) {
+                unsigned l = rd32be(cur_p);
+                cur_p += 4 + ((l * 2 + 3) & ~3u);
+            }
+            unsigned len = rd32be(cur_p);
+            const uint8_t *idp = cur_p + 4;
+            e_state_reset(st); st->clock = NULL;
+            data_cache_hit_writeback(st->kc, sizeof(st->kc));
+            data_cache_hit_writeback(st->vc, sizeof(st->vc));
+            for (unsigned i = 0; i + 1 < len; i++) {
+                unsigned tok = ((unsigned)idp[2 * i] << 8) | idp[2 * i + 1];
+                e_step(model, st, &rsp_backend, tok, false);
+            }
+            unsigned tok = ((unsigned)idp[2 * (len - 1)] << 8) | idp[2 * (len - 1) + 1];
+            if (model->is_v2) e_engram_prefetch(model, st, tok, &rsp_backend);
+            for (unsigned j = 0; j < gen && g_pa_sample_count < 1000; j++) {
+                uint32_t t0 = TICKS_READ();
+                int id = e_step(model, st, &rsp_backend, tok, true);
+                uint32_t t1 = TICKS_READ();
+                if (id < 0) goto failed;
+                g_pa_token_ticks[g_pa_sample_count] = t1 - t0;
+                g_pa_sample_count++;
+                tok = (unsigned)id;
+                if (model->is_v2 && j + 1 < gen) e_engram_prefetch(model, st, tok, &rsp_backend);
+                if (g_pa_sample_count % 100 == 0) {
+                    debugf("GATE_PA_PROGRESS,tokens=%u/1000,fpga_errors=%u\n", (unsigned)g_pa_sample_count, (unsigned)g_pa_fpga_errors);
+                }
+                sc64aux_poll();
+                if (sc64aux_halted()) goto failed;
+            }
+        }
+    }
+    debugf("Completed 1000 tokens for P-A gate. Computing statistics...\n");
+    static uint32_t s_sort_reads[1000];
+    static uint32_t s_sort_tokens[1000];
+    memcpy(s_sort_reads, g_pa_read_ticks, sizeof(s_sort_reads));
+    memcpy(s_sort_tokens, g_pa_token_ticks, sizeof(s_sort_tokens));
+    qsort(s_sort_reads, 1000, sizeof(uint32_t), cmp_u32);
+    qsort(s_sort_tokens, 1000, sizeof(uint32_t), cmp_u32);
+
+    uint32_t sd_p50_us = (uint32_t)(((uint64_t)s_sort_reads[500] * 1000000ULL) / TICKS_PER_SECOND);
+    uint32_t sd_p99_us = (uint32_t)(((uint64_t)s_sort_reads[990] * 1000000ULL) / TICKS_PER_SECOND);
+    float tok_p50_ms = (float)s_sort_tokens[500] * 1000.0f / (float)TICKS_PER_SECOND;
+    float tok_p99_ms = (float)s_sort_tokens[990] * 1000.0f / (float)TICKS_PER_SECOND;
+    float delta_p50_ms = tok_p50_ms - 431.253f;
+    float delta_p99_ms = tok_p99_ms - 437.765f;
+    bool pa_passed = (g_pa_fpga_errors == 0) && (delta_p50_ms < 20.0f) && (delta_p99_ms < 20.0f);
+    t64_hwtelemetry_logf("T64BENCH,GATE_PA_SUMMARY,tokens=1000,fpga_errors=%u,sd_read_p50_us=%u,sd_read_p99_us=%u,tok_p50_ms=%.3f,tok_p99_ms=%.3f,delta_ms_p50=%.3f,delta_ms_p99=%.3f,passed=%u\n",
+        (unsigned)g_pa_fpga_errors, (unsigned)sd_p50_us, (unsigned)sd_p99_us, tok_p50_ms, tok_p99_ms, delta_p50_ms, delta_p99_ms, (unsigned)pa_passed);
+#endif
+#if T64_GATE_PC
+    float pc_mean_ms = (float)all_dec_total * 1000.0f / (float)((uint64_t)TICKS_PER_SECOND * n_prompts * gen);
+    float delta_pc_ms = pc_mean_ms - 431.325f;
+    bool pc_alive = delta_pc_ms <= 20.0f;
+    bool pc_killed = delta_pc_ms >= 56.0f;
+    t64_hwtelemetry_logf("T64BENCH,GATE_PC_SUMMARY,dma_mb_per_tok=1,tokens=%u,baseline_mean_ms=431.325,pc_mean_ms=%.3f,delta_ms_per_mb=%.3f,alive=%u,killed=%u\n",
+        (unsigned)(n_prompts * gen), pc_mean_ms, delta_pc_ms, (unsigned)pc_alive, (unsigned)pc_killed);
+#endif
     t64_hwtelemetry_logf("STATUS,e2e_decoder,passed\n");
     t64_hwtelemetry_logf("T64BENCH,E2E_DECODER_DONE,1\n");
     t64_hwtelemetry_flush(true);
