@@ -111,6 +111,24 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 17:0x 10-20 | "Can you run yours in the Tensor64 project?" (ChatGPT project) | relayed verbatim to z-agent-lead 17:0x with project id g-p-699aa35e7b108191b3f04302a6d14b89 (read-only sidebar query; holds the earlier GEMV/ML-ideas/visualizer threads) | PROJECT FLAG LANDED (z-agent 98b9121, peer 17:1x): `zd send --new chatgpt --chatgpt-project g-p-699aa35e7b108191b3f04302a6d14b89`; SOL10 uses it (first real send not yet proven by z-agent). z-agent Lead tries moving SOL8/SOL9 into the project itself, herdrs me only if the owner must tap. Told owner in chat 17:1x |
 | 17:3x 10-20 | upload "Tensor64 and the N64's Underused Hardware - An Esoteric-Feature Audit" + "Any inspiration here?" | verbatim 2026-10-20_owner_upload_esoteric_feature_audit_v1.md; assessment 2026-10-20_esoteric_feature_audit_assessment_v1.md | ANSWERED in chat: mostly done/measured (LUV+acc = SOL7 loss; RSP norm/softmax = SOL5 10-15 loss 580/639 ms; VI +0.32/+0.99%; CDE <0.2%; LD/SD already o64; TLB not needed). Carry-over = fixed-point-end-to-end block contract -> BACKLOG for the SIM/architecture pick; no new thread |
 
+## HANDOFF #38 (18:5x PDT 2026-10-20, self-clear at ~210k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+GOAL REVIEW at restart #38 (18:1x): VI A/B goal re-verified MET in-transcript (analyzer --root vi_mode_ab_v2 printed V1-V10 + V7a/b + V8b);
+  UPDATE -> new goal = W4 final grading (outcome: charter "blind reviews merged and graded"; proof = committed note + scorer output +
+  ledger row with sha, owner told; no clock metric). herdr-goal self scheduled (sets after the turn).
+/goal W4 final grading: DONE in-transcript: 9dee2e7 (note 2026-10-20_w4_final_grading_v1.md, scorer codesign/tools/score_w4_predictions_v1.py
+  + 3 tests, evidence JSON, GLM verbatim copies, GLM rows in predictions JSON), ledger ddc1cd0, owner told 6:5x PM. If the goal is still
+  active at restart, verify `python3 codesign/tools/score_w4_predictions_v1.py` prints the tally and clear it (`herdr-goal clear self`).
+NEXT 1: send t64-lead ONE batched message (it was BLOCKED on a selector 18:5x; send only when idle, end "no reply needed"): W4 graded
+  (ddc1cd0); open actions in its lane, cheapest first: Fable's stratified cloze re-score L255 vs L257 (no training); GLM Flash's MC600
+  per-option length-norm audit on existing logits (matches its MC600 calibration suspicion); GLM Full's Engram-zeroed eval ablation.
+NEXT 2: SOL8 1df0 / SOL9 2c46 still input_required 18:1x (owner clicks Next) -> SOL10 waits for one to finish (fleet cap 2); recipe in #37.
+NEXT 3: cloud ladder scoring when t64-lead says results landed (stage 2 after ~20:00); rule = ladder specs s4 (2148c65). IDEA (not done):
+  a scorer script for that rule committed BEFORE results land (same pattern as score_w4_predictions_v1.py).
+GLM-lead 18:2x (peer): batching does not pay (N=4 0.57-0.79x of N=1); full answers only one at a time on Mac Full (~20-25 min each,
+  next Mac window after tape physical3 ~2-3 AM). NOT requested: W4 showed GLM Full lowest value per Mac-hour; revisit only for a
+  specific question. No reply was needed.
+BACKLOG: batch-k RSP lever (needs multi-column work: prefill / speculative verify); SIM VI term; fixed-point block contract; sc64 min-gap.
+
 ## HANDOFF #37 (18:2x PDT 2026-10-20, self-clear at ~201k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: VI A/B goal MET (results fe432a2, analyzer prints all verdicts 0be02d6, ledger cites shas f520c67, owner told 6:0x-6:2x PM).
   No active goal at restart; set one only for the next bounded result (likely SOL10 dispatch+first verification or ladder scoring).
@@ -1123,3 +1141,4 @@ Facts for picks (kept):
 - 17:1x RESTART #37 (self-clear). Owner asks last 60 min: rows 109-111 present (110 STANDING, 111 updated: project flag landed 98b9121). Batch pid 16292 alive (r2 m3, m0, reset-park left); ONE bg wait bkqmexwoh re-armed. SOL8 1df0 + SOL9 2c46 zd state working (SOL8 HOST oracle gate 5/5 in sol8_plan.md, uncommitted Sol files untouched). SOL10 draft fixed 41b664a (predictions path is under working/; read SOL8/SOL9 results first). glm-lead (peer) asked for unanswered T64 prompts for the owner's GLM Full batching test -> t64-prompts/prompts_unanswered13_20261020.json (all15 minus t64_01/t64_14, the only run-r1 answers, both 900-cap cut); replied. /goal: none (work waits on the batch); re-set goals/t64-codesign.txt on BATCH_DONE.
 - 18:0x-18:1x VI batch BATCH_DONE (3 last sessions bit-exact + parked; reset-park check failed 18:05 on NameError 'os' in sc64_console_reset.py from 7069211 -> fix + regression test 9a2e259 (test fails on old file), retry 18:07 parked). Goal set from goals/t64-codesign.txt (analysis). Results s2 + ledger fe432a2: VI off 438.518, +1.422 (320x240x16), +4.374 (640x480x32); 9 PASS, V7 half miss (CPU share 49%), V8b miss (layout drift). model_fit a3201aa (Luna xhigh park task: mixed). Owner upload (esoteric audit) assessed 7377e47. NEXT: SOL10 when SOL8/SOL9 closes (`zd send --new chatgpt --chatgpt-project g-p-699aa35e7b108191b3f04302a6d14b89`, remove DRAFT line, SHA256SUMS); cloud ladder scoring when t64-lead says results are in; SIM VI term (backlog).
 - 18:1x-18:2x /goal (VI A/B) hook: analyzer must print every verdict + ledger must cite shas -> 0be02d6 (frozen_verdicts: V1-V10, V7a/b, V8b; output analysis_20261020-1820_verdicts.txt zhash cb432f9e) + f520c67. SOL8/SOL9 input_required. Self-clear #37 at ~201k.
+- 18:1x RESTART #38 (self-clear). Owner asks last 60 min: 17:18 esoteric-audit upload row present, ANSWERED (7377e47). VI goal re-verified MET; goal UPDATED to W4 final grading. 18:2x glm-lead peer msg (batching closed; long answers on request) -> not requested. 18:5x W4 graded 9dee2e7 + ledger ddc1cd0; owner told. Self-clear #38 at ~210k.
