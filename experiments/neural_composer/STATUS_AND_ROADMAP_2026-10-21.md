@@ -28,7 +28,8 @@
 - `dataset.py`, `midi.py`, `score.py`: bounded MIDI-to-T64S adapter,
   four named tracks (P1/P2/TR/NO), exact compact score validation and
   research-only provenance manifest. Score wire layout: five-byte magic
-  `T64S\x01`, little-endian step count, then four note bytes per 24-Hz step.
+  ASCII `T64S` followed by version byte `0x01`, then a little-endian
+  step count and four note bytes per 24-Hz step.
   Conversions lose subframe onset, velocity/expression and polyphonic overlap;
   this is a research representation, **not a lossless NES performance archive**.
 - Official NES-MDB MIDI archive SHA-256:
