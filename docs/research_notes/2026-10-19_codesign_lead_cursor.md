@@ -112,7 +112,13 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | 17:3x 10-20 | upload "Tensor64 and the N64's Underused Hardware - An Esoteric-Feature Audit" + "Any inspiration here?" | verbatim 2026-10-20_owner_upload_esoteric_feature_audit_v1.md; assessment 2026-10-20_esoteric_feature_audit_assessment_v1.md | ANSWERED in chat: mostly done/measured (LUV+acc = SOL7 loss; RSP norm/softmax = SOL5 10-15 loss 580/639 ms; VI +0.32/+0.99%; CDE <0.2%; LD/SD already o64; TLB not needed). Carry-over = fixed-point-end-to-end block contract -> BACKLOG for the SIM/architecture pick; no new thread |
 
 ## RESTART #39 (18:25 PDT 2026-10-20, machine clock; #38's "18:5x" label was really 18:2x) - READ FIRST
-/goal SET (goals/t64-codesign.txt): pre-registered cloud ladder scorer committed before any arm result lands; review the worker diff
+/goal MET 18:4x: scorer a8fbe92 (agy-flash) + my review fixes 327bff4 (pushed 18:38:52; results root 0 files at 18:38:45 and after),
+  14/14 tests (l)-(n) fail on a8fbe92; ledger dc55909; t64-lead told (scorer + W4 actions, one msg, no reply needed); model_fit
+  z-agent d6b3a13 (agy-flash mixed). NEXT: score the ladder unchanged when t64-lead says the six arms landed
+  (`python3 codesign/tools/score_cloud_ladder_v1.py --json-out ...`), then MC600/G1 on final.pt, ledger, tell owner.
+  HOLD (mac-host-lead 18:3x peer): no new SC64 console session and no writes under Tensor64-Private working/physical-sc64 or
+  working/codesign-results until it sends "swapped" (Private -> Vault/Agentic/Tensor64 move, symlinked).
+(was) /goal SET (goals/t64-codesign.txt): pre-registered cloud ladder scorer committed before any arm result lands; review the worker diff
   vs task 836974f frozen rules; ledger line; ONE batched t64-lead message (scorer path + #38 NEXT 1 W4 actions, "no reply needed").
 Worker: zd 20261020-182825-d24f routed to agy-flash (Gemini Flash; Sonnet skipped at 38% > glide 29.8%, agy-sonnet quota 99.9%);
   ONE bg zd wait (timeout 5400). Review hard (Flash): rules 1-8 + tests (a)-(k); record model_fit line (agy-flash bounded-code).
@@ -1151,3 +1157,4 @@ Facts for picks (kept):
 - 18:1x-18:2x /goal (VI A/B) hook: analyzer must print every verdict + ledger must cite shas -> 0be02d6 (frozen_verdicts: V1-V10, V7a/b, V8b; output analysis_20261020-1820_verdicts.txt zhash cb432f9e) + f520c67. SOL8/SOL9 input_required. Self-clear #37 at ~201k.
 - 18:1x RESTART #38 (self-clear). Owner asks last 60 min: 17:18 esoteric-audit upload row present, ANSWERED (7377e47). VI goal re-verified MET; goal UPDATED to W4 final grading. 18:2x glm-lead peer msg (batching closed; long answers on request) -> not requested. 18:5x W4 graded 9dee2e7 + ledger ddc1cd0; owner told. Self-clear #38 at ~210k.
 - 18:25 RESTART #39 (self-clear). Owner asks last 60 min: none new (18:1x rows present). No active goal at restart (#38 W4 goal was met + cleared). Live: SOL8/SOL9 input_required, ladder results empty. New goal = pre-registered ladder scorer: task 836974f -> zd 20261020-182825-d24f (agy-flash); goal scheduled via herdr-goal self.
+- 18:28-18:39 ladder scorer goal: zd d24f agy-flash a8fbe92 (6.5 min); independent 8-scenario fixture review found 3 defects (float boundary, append-mode restarts, fallback for unscored arms) -> 327bff4; ledger dc55909; model_fit d6b3a13; t64-lead batched msg sent. mac-host-lead 18:3x: SC64/Private write hold until "swapped" (no session of mine running; no reply needed).
