@@ -697,7 +697,8 @@ static void log_boundaries(const char *case_name, unsigned rep, unsigned token) 
         const boundary_rec *b = &stream.bnd[i];
         debugf("T64BENCH,X5_LAYER_BOUNDARY,case=%s,rep=%u,token=%u,group=%u,pass=%u,layer=%u,cold_group_start=%u,loaded=%u,reused=%u,pi_transfer_ticks=%u,wait_ticks=%u,pre_cache_ticks=%u,post_cache_ticks=%u,map_ticks=%u\n",
             case_name, rep, token, b->group, b->pass, b->layer, b->cold, b->loaded, (unsigned)!b->loaded,
-            b->transfer_ticks, b->wait_ticks, b->pre_ticks, b->post_ticks, b->map_ticks);
+            (unsigned)b->transfer_ticks, (unsigned)b->wait_ticks, (unsigned)b->pre_ticks, (unsigned)b->post_ticks,
+            (unsigned)b->map_ticks);
     }
 }
 static void free_case_memory(void **resident) {
