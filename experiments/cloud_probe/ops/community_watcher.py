@@ -53,6 +53,10 @@ MIN_CUDA = (12, 8)
 SSH_WAIT_S = 150            # direct 22/tcp mapping must show within this or the pod is deleted
 GATE_TOK_S = 250_000        # steady 4090 tok/s needed to continue to the arms (Secure measured 327.9k)
 WATCH_MIN = 15              # reliability watch after the probe
+CONN_CEILING = 0.70         # owner 2026-10-21 (connectivity pods: any Community GPU "at a good price"): up to $0.70/h
+CONN_TOTAL_CAP = 3.0        # ... up to 3 h per pod and $3 total, inside the $10 cap
+CONN_MAX_S = 3 * 3600
+CONN_LOG = STATE / "connectivity_log.jsonl"
 
 
 def log(msg: str) -> None:
@@ -123,6 +127,51 @@ def pick(cat: dict, targets: list[str]):
     return None
 
 
+def pick_cheapest(cat: dict, ceiling: float):
+    """Connectivity mode: the cheapest Community card in stock with a CUDA >= 12.8 host (image requirement). (id, price, cuda) or None."""
+    best = None
+    for g in cat.get("gpus", []):
+        if not g.get("community") or g.get("availability") in (None, "NONE") or g.get("id") == "unknown":
+            continue
+        price = g["price"]["community"]
+        cuda = [c["version"] for c in g.get("cudaVersions", []) if c.get("available")
+                and tuple(int(x) for x in c["version"].split(".")) >= MIN_CUDA]
+        if cuda and 0 < price <= ceiling and (best is None or price < best[1]):
+            best = (g["id"], price, cuda)
+    return best
+
+
+def conn_spent() -> float:
+    return sum(x["usd"] for x in spend()["sessions"] if " conn " in " " + x["note"])
+
+
+def conn_test(host, port, pid, pod, gpu, price) -> str:
+    """Direct ssh + 64 MB scp up/down with SHA-256 compare + nvidia-smi. Appends one record to CONN_LOG."""
+    import hashlib
+    blob = RESULTS / "conn_blob.bin"
+    blob.write_bytes(os.urandom(64 << 20))
+    want = hashlib.sha256(blob.read_bytes()).hexdigest()
+    rec = {"ts": time.strftime("%FT%T%z"), "pod": pid, "gpu": gpu, "usd_per_h": price, "dc": pod.get("dataCenterId"),
+           "cuda": pod.get("cudaVersion"), "host": host, "port": port}
+    try:
+        t = time.time()
+        sh(["scp", *ssh_opts(), "-P", str(port), str(blob), f"root@{host}:/workspace/conn_blob.bin"], 600)
+        rec["up_mb_s"] = round(64 / (time.time() - t), 1)
+        got = rssh(host, port, "sha256sum /workspace/conn_blob.bin", 120).stdout.split()[0]
+        back = RESULTS / "conn_back.bin"
+        t = time.time()
+        sh(["scp", *ssh_opts(), "-P", str(port), f"root@{host}:/workspace/conn_blob.bin", str(back)], 600)
+        rec["down_mb_s"] = round(64 / (time.time() - t), 1)
+        rec["sha_ok"] = got == want and hashlib.sha256(back.read_bytes()).hexdigest() == want
+        rec["gpu_smi"] = rssh(host, port, "nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader", 60).stdout.strip()
+        rec["pass"] = rec["sha_ok"]
+    except Exception as e:
+        rec["pass"] = False
+        rec["error"] = repr(e)[:300]
+    CONN_LOG.open("a").write(json.dumps(rec) + "\n")
+    return ("conn PASS " if rec["pass"] else "conn FAIL ") + json.dumps({k: rec.get(k) for k in ("up_mb_s", "down_mb_s", "sha_ok", "dc", "error")})
+
+
 def sh(cmd: list[str], timeout: int, check=True) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=check)
 
@@ -136,18 +185,18 @@ def rssh(host, port, cmd, timeout=900, check=False):
     return sh(["ssh", *ssh_opts(), "-p", str(port), f"root@{host}", cmd], timeout, check)
 
 
-def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: bool) -> None:
-    ceiling, cap = CEILING[gpu]
+def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: bool, conn: bool = False) -> str:
+    ceiling, cap = CEILING.get(gpu, (CONN_CEILING, CONN_TOTAL_CAP))
     name = f"t64-lead-community-{gpu.split()[-1].lower()}-{time.strftime('%Y%m%d-%H%M')}"
     body = {"name": name, "cloud": "COMMUNITY", "gpu": {"id": gpu, "count": 1, "allowedCudaVersions": cuda},
             "image": IMAGE, "disk": 40, "ports": ["22/tcp"], "startSsh": True}
     if dry:
-        log(f"DRY-RUN would create {gpu} at ${price}/h (ceiling ${ceiling}) cuda={cuda}")
-        return
+        log(f"DRY-RUN would create {gpu} at ${price}/h (ceiling ${ceiling}) cuda={cuda} conn={conn}")
+        return "dry"
     st, resp = api.call("POST", "/pods", body)
     if st not in (200, 201) or "id" not in resp:
         log(f"CREATE failed {st}: {str(resp)[:200]} (no stock or refused; nothing billed)")
-        return
+        return "nostock"
     pid, t0 = resp["id"], time.time()
     LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "create", "pod": pid, "name": name, "gpu": gpu,
                                            "cloud": "COMMUNITY", "usd_per_h": price, "watcher": "community_watcher.py"}) + "\n")
@@ -155,6 +204,7 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
     result = "created"
     try:
         host = port = None
+        p = {}
         while time.time() - t0 < SSH_WAIT_S:
             st, p = api.pod(pid)
             d = (p.get("ssh") or {}).get("direct") if st == 200 else None
@@ -173,6 +223,9 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
         else:
             result = "sshd never answered"
             return
+        if conn:
+            result = conn_test(host, port, pid, p, gpu, price)
+            return result
         env = {**os.environ, "RUNPOD_SSH_KEY": str(SSH_KEY)}
         r = subprocess.run([str(OPS / "ladder_stage.sh"), host, str(port), "community", str(REPO_TAR), str(DATA_DIR)],
                            capture_output=True, text=True, timeout=1800, env=env)
@@ -225,11 +278,13 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
     finally:
         api.delete(pid)
         cost = (time.time() - t0) / 3600 * price
-        add_spend(cost, f"{pid} {gpu} {result}")
+        tag = "conn " if conn else ""
+        add_spend(cost, f"{pid} {tag}{gpu} {result}")
         st, ps = api.pods()
         LAUNCH_LOG.open("a").write(json.dumps({"ts": time.strftime("%FT%T%z"), "event": "delete", "pod": pid, "reason": result,
                                                "approx_cost_usd": round(cost, 3)}) + "\n")
         log(f"DELETED {pid} cost~${cost:.3f} result={result}; pods now: {[x['id'] for x in ps.get('pods', [])] if st == 200 else st}")
+        return result
 
 
 def main():
@@ -240,29 +295,34 @@ def main():
     ap.add_argument("--max-hours", type=float, default=24.0)
     ap.add_argument("--also", default="", help="comma list of extra card ids (owner-enabled after the 4090 check)")
     ap.add_argument("--arms", default="X0_ctrl_s1996", help="ladder arms to run after the gate ('' = probe only)")
+    ap.add_argument("--connectivity", action="store_true",
+                    help="owner 10-21: take the cheapest Community GPU <= $0.70/h, prove direct ssh + hashed scp both ways, delete, exit on PASS; $3 cap")
     a = ap.parse_args()
     if not KEY_FILE.exists():
         sys.exit(f"no key at {KEY_FILE}: the owner places a restricted key there (pods r/w, catalog r, billing r)")
     RESULTS.mkdir(parents=True, exist_ok=True)
     api = Api(KEY_FILE.read_text().strip())
     targets = ["NVIDIA GeForce RTX 4090"] + [t for t in a.also.split(",") if t]
-    for t in targets:
+    for t in ([] if a.connectivity else targets):
         assert t in CEILING, t
     end = time.time() + a.max_hours * 3600
     log(f"WATCH start targets={targets} dry={a.dry_run} spent=${spend()['total_usd']}")
     while time.time() < end:
-        if spend()["total_usd"] >= TOTAL_CAP_USD:
-            log("TOTAL CAP reached, stopping")
+        if spend()["total_usd"] >= TOTAL_CAP_USD or (a.connectivity and conn_spent() >= CONN_TOTAL_CAP):
+            log("CAP reached, stopping")
             return
         st, pods = api.pods()
         if st == 200 and pods.get("pods"):
             log(f"pod already exists {[p['id'] for p in pods['pods']]}: one pod at a time, skipping")
         else:
             st, cat = api.catalog()
-            choice = pick(cat, targets) if st == 200 else None
+            choice = (pick_cheapest(cat, CONN_CEILING) if a.connectivity else pick(cat, targets)) if st == 200 else None
             log(f"poll status={st} choice={choice}")
             if choice:
-                session(api, *choice, a.arms, a.dry_run)
+                res = session(api, *choice, a.arms, a.dry_run, conn=a.connectivity)
+                if a.connectivity and str(res).startswith("conn PASS"):
+                    log("CONNECTIVITY PROVEN, stopping (see connectivity_log.jsonl)")
+                    return
         if a.once:
             return
         time.sleep(a.interval)
