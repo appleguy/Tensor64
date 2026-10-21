@@ -117,6 +117,9 @@ DONE #41 NEXT 1: SIM v2.3 on the G2 combos (candidates codesign/tools/g2_wave_ca
   codesign/results/g2_wave_sim_v1/ predictions.json sha256 ca7aa5bd); ledger 134808d (+ time label fix); arm list sent to t64-lead 19:4x
   (no reply needed): X0 x2; C3' 3x2x2 alone; C3'+C1 f1024 (568.2 SIM, fits, 823M unique); +C4 only if a slot is free (672.2, +18,264 B).
   The 19:4x ledger "~634 ms" combo sum was wrong (C4 +104 ms in ring regime) -> corrected in 134808d.
+t64-lead 19:5x: registered as wave40 (6e7222a; 5 compiled arms, 650.1M tokens, G2 views, AdamW; lanes 0+1 ~2.5 h; scoring
+  pre-registered in its ledger entry). Checked: geometry + Engram rows match 134808d; trainer param counts (232.2M / 936.9M) sit a
+  constant ~113.4M above SIM unique (118.8M / 823.4M) = counting convention, not a spec mismatch. Score + map to ms when it lands.
 NEXT (after the pause lifts): #41 NEXT 2 (x5 v4 held-out ROM for C3'+Engram 12x, f1024 first; freeze SIM 568.2 first), #41 NEXT 3-4.
 
 ## HANDOFF #41 (19:42 PDT 2026-10-20, usage pause relayed by z-agent-lead; self-clear; no relaunch override for t64-codesign, so charter Opus xhigh kept: the owner "Sonnet Leads xhigh to high" selector names Sonnet Leads) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
