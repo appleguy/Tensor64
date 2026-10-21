@@ -1,0 +1,230 @@
+/* Host-only tests for the X5 v5 chain: the v3/v4 ISR/poll regressions plus the SD-pending flag (`sd_hold`)
+ * with `sd8_deferred` and `sd8_hold` policies, random ISR interleavings and ISR calls placed inside single `if`
+ * conditions (the v3 false-deadlock was a read-after-ISR race), and an explicit invariant test that load 6t+2 is
+ * never issued between step t-1 token_end and the completion of step t's SD job. */
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "x5v5_chain.h"
+
+typedef struct {
+    bool busy;
+    unsigned starts, done, generation, issue_generation, sd_running, dma_during_sd, sd_with_dma;
+    w7_chain *chain;
+} fake_pi;
+
+static bool dma_start(void *p, uint64_t k) {
+    fake_pi *f = p; if (f->busy) return false;
+    assert(k == f->starts);
+    if (f->chain->sd_hold || f->sd_running) f->dma_during_sd++;       /* must stay 0 */
+    f->busy = true; f->issue_generation = f->generation; f->starts++; return true;
+}
+static bool dma_busy(void *p) { fake_pi *f = p; return f->busy || f->generation != f->issue_generation; }
+static void dma_done(void *p, uint64_t k) { fake_pi *f = p; assert(!f->busy && k == f->done); f->done++; }
+static unsigned rng_state = 0x98a6f31u;
+static unsigned rnd(unsigned n) { rng_state ^= rng_state << 13; rng_state ^= rng_state >> 17; rng_state ^= rng_state << 5; return rng_state % n; }
+
+static void progress(fake_pi *f, w7_chain *c, const w7_chain_hw *h) {
+    if (f->busy && rnd(4) == 0) { f->busy = false; if (rnd(2) == 0) w7_chain_isr(c, h); }
+    if (rnd(3) == 0) w7_chain_poll(c, h);
+}
+
+/* Deferred SD job: runs only with no chain DMA pending and the PI idle; holds issue meanwhile. */
+static bool sd_service(fake_pi *f, w7_chain *c, const w7_chain_hw *h, bool force) {
+    if (!c->sd_hold) return false;
+    w7_chain_poll(c, h);
+    if (c->pending) {
+        if (!force) return false;
+        unsigned g = 0;
+        while (c->pending) { progress(f, c, h); assert(++g < 100000); }
+    }
+    assert(!f->busy && !c->pending);
+    f->sd_running = 1;
+    for (unsigned i = 0; i < 1 + rnd(3); ++i) progress(f, c, h);       /* ISR/poll fire during the SD reads */
+    assert(!f->busy);                                                    /* nothing may have started a DMA */
+    f->sd_running = 0; c->sd_hold = 0; w7_chain_poll(c, h);
+    return true;
+}
+
+static void test_random_with_sd_hold(void) {
+    enum { STEPS = 128, GROUPS = 3, LAYERS = 2, LOOPS = 2 };
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    uint32_t loads = STEPS * GROUPS * LAYERS; w7_chain_init(&c, loads);
+    int holder[RING_SLOTS] = {-1, -1, -1}; unsigned left[RING_SLOTS] = {0};
+    unsigned jobs = 0, forced = 0;
+    w7_chain_poll(&c, &h);
+    unsigned next_policy = rnd(3);   /* 0: no SD, 1: deferred, 2: hold */
+    for (unsigned step = 0; step < STEPS; step++) {
+        unsigned policy = next_policy;
+        next_policy = (step + 1 < STEPS) ? rnd(3) : 0;
+
+        if (policy == 1) {
+            c.sd_hold = 1;                                     /* deferred: token start arms the job */
+        } else if (policy == 2) {
+            if (step == 0) c.sd_hold = 1;                      /* hold: step 0 arms at token start */
+            else assert(c.sd_hold == 1);                       /* hold: step > 0 already armed at step-1 token_end */
+            if (!c.pending) {
+                /* tokstart_idle: run immediately */
+                f.sd_running = 1;
+                for (unsigned i = 0; i < 1 + rnd(3); ++i) progress(&f, &c, &h);
+                assert(!f.busy);
+                f.sd_running = 0; c.sd_hold = 0; w7_chain_poll(&c, &h);
+                jobs++;
+            }
+        }
+
+        unsigned pass = 0;
+        for (unsigned g = 0; g < GROUPS; g++) for (unsigned loop = 0; loop < LOOPS; loop++) for (unsigned l = 0; l < LAYERS; l++, pass++) {
+            progress(&f, &c, &h);
+            if (pass == 1 && c.sd_hold) { assert(sd_service(&f, &c, &h, true)); jobs++; forced++; }   /* deadline */
+            ring_pass_start(&c.ring, step, g, loop, l); w7_chain_poll(&c, &h);
+            uint64_t k = ring_load_id(step, g, l); unsigned guard = 0;
+            while (c.finalized <= k) {
+                progress(&f, &c, &h);
+                if (c.sd_hold && sd_service(&f, &c, &h, false)) jobs++;
+                /* ISR runs inside the condition, between the pending read and the stall verdict */
+                if (!c.pending && c.finalized <= k && (rnd(2) ? (f.busy = false, w7_chain_isr(&c, &h), false) : false)) {}
+                if (w7_chain_stalled(&c, (uint32_t)k)) assert(0);        /* sd_hold must never read as a stall */
+                assert(++guard < 100000);
+            }
+            unsigned sl = ring_slot(k);
+            if (loop == 0) { holder[sl] = (int)k; left[sl] = 2; }
+            assert(holder[sl] == (int)k && left[sl]); left[sl]--;
+            for (unsigned t = 0; t < rnd(6); t++) progress(&f, &c, &h);
+        }
+        if (c.sd_hold) { assert(sd_service(&f, &c, &h, true)); jobs++; forced++; }
+        if (next_policy == 2) {
+            /* sd8_hold: arm hold in step t-1 token_end BEFORE ring_token_end retires pass 11 */
+            c.sd_hold = 1;
+        }
+        ring_token_end(&c.ring); w7_chain_poll(&c, &h);
+    }
+    unsigned guard = 0;
+    while (c.finalized < loads || c.pending) { progress(&f, &c, &h); assert(++guard < 100000); }
+    assert(c.next_load == loads && f.starts == loads && f.done == loads && c.max_in_flight == 1 && c.in_flight == 0);
+    assert(f.dma_during_sd == 0 && jobs > 0 && c.isr_issued > 0);
+    (void)forced;
+}
+
+/* Explicit test that load 6t+2 is never issued between step t-1 token_end hook and the end of step t's SD job. */
+static void test_sd8_hold_prevents_load_6t_plus_2(void) {
+    enum { STEPS = 8, GROUPS = 3, LAYERS = 2, LOOPS = 2 };
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    uint32_t loads = STEPS * GROUPS * LAYERS; w7_chain_init(&c, loads);
+    w7_chain_poll(&c, &h);
+    for (unsigned step = 0; step < STEPS; step++) {
+        if (step == 0) {
+            c.sd_hold = 1;
+        } else {
+            /* Hold was armed at step - 1 token_end BEFORE pass 11 was retired */
+            assert(c.sd_hold == 1);
+            /* Assert load 6*step + 2 has NOT been issued (at most loads 0..6*step+1 started) */
+            assert(f.starts <= 6 * step + 2);
+            assert(c.next_load <= 6 * step + 2);
+        }
+
+        /* Token start: SD job runs while hold is active */
+        if (!c.pending) {
+            f.sd_running = 1;
+            /* Interleave polls/ISRs while SD job is running */
+            for (unsigned i = 0; i < 5; ++i) progress(&f, &c, &h);
+            assert(!f.busy);
+            /* Invariant check: load 6*step + 2 still not issued during SD job */
+            assert(f.starts <= 6 * step + 2);
+            assert(c.next_load <= 6 * step + 2);
+            f.sd_running = 0;
+            c.sd_hold = 0;
+            w7_chain_poll(&c, &h);
+            /* Once hold is released, load 6*step + 2 can now issue */
+            if (step > 0) {
+                assert(f.starts >= 6 * step + 3);
+            }
+        }
+
+        /* Execute all passes */
+        for (unsigned g = 0; g < GROUPS; g++) for (unsigned loop = 0; loop < LOOPS; loop++) for (unsigned l = 0; l < LAYERS; l++) {
+            if (c.sd_hold && !c.pending) {
+                f.sd_running = 1;
+                assert(f.starts <= 6 * step + 2);
+                assert(c.next_load <= 6 * step + 2);
+                f.sd_running = 0; c.sd_hold = 0;
+                w7_chain_poll(&c, &h);
+            }
+            ring_pass_start(&c.ring, step, g, loop, l); w7_chain_poll(&c, &h);
+            uint64_t k = ring_load_id(step, g, l);
+            while (c.finalized <= k) {
+                if (f.busy) { f.busy = false; w7_chain_isr(&c, &h); }
+                w7_chain_poll(&c, &h);
+                if (c.sd_hold && !c.pending) {
+                    f.sd_running = 1;
+                    assert(f.starts <= 6 * step + 2);
+                    assert(c.next_load <= 6 * step + 2);
+                    f.sd_running = 0; c.sd_hold = 0;
+                    w7_chain_poll(&c, &h);
+                }
+            }
+            if (f.busy) { f.busy = false; w7_chain_isr(&c, &h); }
+            w7_chain_poll(&c, &h);
+        }
+
+        assert(!c.sd_hold);
+        /* Step token_end: arm hold BEFORE ring_token_end retires pass 11 */
+        if (step + 1 < STEPS) {
+            c.sd_hold = 1;
+            ring_token_end(&c.ring);
+            w7_chain_poll(&c, &h);
+            /* Finish any in-flight DMA from prefetch */
+            while (c.pending) {
+                if (f.busy) { f.busy = false; w7_chain_isr(&c, &h); }
+                w7_chain_poll(&c, &h);
+            }
+            /* Assert load 6*(step+1) + 2 has NOT been started */
+            assert(f.starts <= 6 * (step + 1) + 2);
+            assert(c.next_load <= 6 * (step + 1) + 2);
+        } else {
+            ring_token_end(&c.ring);
+            w7_chain_poll(&c, &h);
+        }
+    }
+    while (c.finalized < loads || c.pending) {
+        if (f.busy) { f.busy = false; w7_chain_isr(&c, &h); }
+        w7_chain_poll(&c, &h);
+    }
+    assert(f.starts == loads && f.done == loads && f.dma_during_sd == 0);
+}
+
+static void test_hold_blocks_issue_and_is_not_a_stall(void) {
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain_init(&c, 4); c.sd_hold = 1;
+    w7_chain_poll(&c, &h); assert(!c.pending && f.starts == 0);          /* poll does not issue under hold */
+    assert(!w7_chain_isr(&c, &h));
+    assert(!w7_chain_stalled(&c, 0));                                    /* hold is not a stall */
+    c.sd_hold = 0; w7_chain_poll(&c, &h); assert(c.pending && f.starts == 1);
+    c.sd_hold = 1; f.busy = false;                                       /* DMA completes while the hold is set */
+    assert(!w7_chain_isr(&c, &h)); assert(c.finalized == 1 && !c.pending && f.starts == 1);   /* completes, issues nothing */
+    c.sd_hold = 0; w7_chain_poll(&c, &h); assert(f.starts == 2);
+    w7_chain s; w7_chain_init(&s, 1); s.stopped = 1; assert(w7_chain_stalled(&s, 0));           /* a real stall still fails */
+}
+static void test_last_load_completion_is_not_stall(void) {
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain_init(&c, 1); w7_chain_poll(&c, &h); assert(c.pending && c.next_load == 1 && !w7_chain_may_issue(&c));
+    uint64_t k = 0; assert(c.finalized <= k);
+    f.busy = false; assert(!w7_chain_isr(&c, &h));
+    assert(c.finalized == 1 && !c.pending && !w7_chain_stalled(&c, (uint32_t)k));
+}
+static void test_pi_reset_is_not_completion(void) {
+    w7_chain c; fake_pi f = {0}; f.chain = &c; w7_chain_hw h = {&f, dma_start, dma_busy, dma_done};
+    w7_chain_init(&c, 1); w7_chain_poll(&c, &h); assert(c.pending);
+    f.busy = false; f.generation++;
+    assert(!w7_chain_isr(&c, &h)); assert(c.finalized == 0 && c.pending && c.in_flight == 1);
+}
+
+int main(void) {
+    for (unsigned i = 0; i < 40; ++i) test_random_with_sd_hold();
+    test_sd8_hold_prevents_load_6t_plus_2();
+    test_hold_blocks_issue_and_is_not_a_stall();
+    test_last_load_completion_is_not_stall();
+    test_pi_reset_is_not_completion();
+    puts("x5v5 schedule tests: PASS"); return 0;
+}
