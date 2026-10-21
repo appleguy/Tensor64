@@ -115,6 +115,32 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | OPEN |
 
+## HANDOFF #43 (20:4x PDT 2026-10-20, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE = W6 grading (text in goals/t64-codesign.txt; proof items 1-6 there). Pause is over (z-agent-lead 20:3x, effort high).
+Owner told in chat 20:4x: plan for W6 grades (ETA 10:30 PM Q5/Q2, ~11:30 PM prose), x5 v4 trace ROMs, schedule-tooling survey.
+WORKERS (all zd; independent of my session; one bg wait per batch): `python3 ".../z-agent/ops/fleet/zd.py" wait --timeout 5400 <id>`
+  b195 = 20261020-203857-b195 W6 scorer (Sonnet medium; task 2026-10-20_task_w6_prediction_scorer_v1.md);
+  0621 = 20261020-203857-0621 W6 blind prose grader (Sonnet high; task ..._w6_blind_prose_grading_v1.md);
+  b94a = 20261020-203852-b94a x5 v4 ROMs (Sonnet high; task ..._heldout_x5_v4_combo_sd_trace_v1.md);
+  a796 = 20261020-203903-a796 schedule-tooling survey (Luna xhigh + goal; task ..._schedule_tooling_upstream_survey_v1.md).
+NEXT 1 (goal): when b195 + 0621 land: review (predictions_v1.json committed BEFORE measured_v1.json: check `git log` order;
+  spot-check >= 6 extracted numbers vs answer lines; run scorer + tests myself; grader: rubric followed, claims_checked sane).
+  Then grading note `docs/research_notes/2026-10-20_w6_grading_v1.md`: mapping (Tensor64-Private/working/w6_round/mapping.json):
+  C = opus_max, F = argon_high, G = glm_flash, H = glm_full; metadata in usage.json + raw/*.json: GLM Flash = GLM-5.3-Flash
+  colibri-int4-g64, WRX80 3090 Vulkan, 1.96 tok/s decode, 11,867 completion tok, wall 6,587 s; GLM Full = GLM-5.3
+  colibri-int4-g64+mtp-int8, Mac Pro M2 Ultra Metal, 0.82 tok/s, 13,835 tok, wall 17,578 s; Argon High 392 s, 16,820 in /
+  32,545 out (25,305 thinking); Opus Max 2,536 s wall (usage in raw/opus_max.json). Caveat: Claude-family grader vs Opus Max.
+  Include my frozen prior (lead_prior) in the comparison; W4 Full vs Flash summary from 9dee2e7 for the owner's "W4 and W6".
+  Ledger row; herdr glm-lead (it relays to owner) + z-agent-lead (model_fit summary per model: senior-review class), "no reply
+  needed"; tell owner in chat. Then the goal clears.
+NEXT 2: b94a lands -> review hard (ISR guards incl. SD-pending flag, trace invariants, RDRAM per case, alias check); FREEZE per-case
+  predictions (SIM v2.3 + my schedule estimate: f1024 p5 ~470, +SD ~7-10 ms if serialized, async case unknown) in a committed
+  file BEFORE the console; run both ROMs x3 under sc64_session (console free to use; ask only for physical reset).
+NEXT 3: a796 lands -> review survey; pick smallest first integration (likely Perfetto export already in v4 + CBMC/TLA+ harness for
+  w7_chain.h + CP-SAT or SimPy schedule model calibrated on v4 traces) -> owner selector only if a real choice remains.
+NEXT 4: wave40 results (t64-lead, ~22:30+): score per its pre-registered rule; owner 20:3x time-budget rule = COMBO_C4 full candidate.
+NEXT 5 (older): MC600/G1 on six ladder final.pt; SOL8 1df0 / SOL9 2c46 input_required; SOL10 after one closes.
+
 ## RESTART #42 (19:44 PDT 2026-10-20, usage pause still on) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal: none (only urgent work during the pause; the one urgent item finished inside the restart turn). No owner asks since #40.
 DONE #41 NEXT 1: SIM v2.3 on the G2 combos (candidates codesign/tools/g2_wave_candidates_v1.json, output
