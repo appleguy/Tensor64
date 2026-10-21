@@ -130,8 +130,8 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~11:5x 10-21 | "Can't we overlap some latency of SD card access for engrams with PI bus transfer, because the SC64 FPGA has a small internal buffer for SD card access?" | this row; mine (owner selector: not handed to t64-lead) | OPEN (HANDOFF #69 NEXT 3): short chat answer given 11:5x; check SC64 firmware/libcart (n64-summercart64 skill) whether PI can DMA SDRAM while the FPGA reads SD; probe ROM with frozen predictions |
 
 ## HANDOFF #69 (11:5x PDT 2026-10-21, self-clear at ~225k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-/goal ACTIVE = SOL11 real-Engram console measurement (state/z-agent/goals/t64-codesign.txt; re-set it with herdr-goal at restart).
-  S1-pick goal PAUSED (t64-codesign.paused.txt); interrupt rule: CDB2/CDB3 verdict -> apply s1_pick_rule first.
+/goal PAUSED at the O-046 clear (not met; Stop hook blocked the restart). RE-SET at restart: `herdr-goal set self "/Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.sol11.txt"`.
+  S1-pick goal text saved in t64-codesign.paused_s1pick.txt (paused.txt may now hold the SOL11 text); interrupt rule: CDB2/CDB3 verdict -> apply s1_pick_rule first.
 LIVE: worker zd 3e12 DONE 11:37 -> commit 5958f8a (38 host tests; ROMs compile-only): build_sol11_r1/{standin,real}/{g3l2,g4l2};
   sha standin g3l2 3e5b2d89..c4f9, g4l2 767f4ac1..533e, real g3l2 9558e824..ee81, g4l2 0af20b40..0e84; DMEM 3,424 (0xD10+80, from ELF);
   RDRAM est 7.09-7.36 MB. Deviation: manifest `engram` is a string, old layout dict -> `engram_layout`. Full result:
