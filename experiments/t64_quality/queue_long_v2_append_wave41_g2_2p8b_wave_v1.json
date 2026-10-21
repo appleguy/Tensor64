@@ -1,0 +1,302 @@
+[
+ {
+  "id": "G2W2_COMBO_C4_s1996",
+  "arch": {
+   "core_resident": false,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 2,
+   "n_groups": 3,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "shared_ffn_hidden": 1344,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "loops_per_group": [
+    2,
+    2,
+    2
+   ]
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 21360,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "general_root": "F:\\Tensor64\\g2\\out\\g2_root_a",
+   "general_view_train": "F:\\Tensor64\\g2\\out\\g2_view_train\\train_general.view_doc_ordinals.npy",
+   "general_view_val": "F:\\Tensor64\\g2\\out\\g2_view_val\\val_general.view_doc_ordinals.npy",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1,
+   "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
+   "compile": "model",
+   "vc_env": true,
+   "device_telemetry": true,
+   "seed": 1996
+  },
+  "description": "G2 2.8B wave (pre-registered, ledger 'G2 2.8B WAVE PRE-REGISTRATION'): G2W1_COMBO_C4 arch, seed 1996, 21,360 steps x 131,072 = 2.80B tokens (L255 2.8B recipe), compiled torch 2.14.1, AdamW, G2 root views."
+ },
+ {
+  "id": "G2W2_COMBOnoC4_s1996",
+  "arch": {
+   "core_resident": false,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 2,
+   "n_groups": 3,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "loops_per_group": [
+    2,
+    2,
+    2
+   ]
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 21360,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "general_root": "F:\\Tensor64\\g2\\out\\g2_root_a",
+   "general_view_train": "F:\\Tensor64\\g2\\out\\g2_view_train\\train_general.view_doc_ordinals.npy",
+   "general_view_val": "F:\\Tensor64\\g2\\out\\g2_view_val\\val_general.view_doc_ordinals.npy",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1,
+   "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
+   "compile": "model",
+   "vc_env": true,
+   "device_telemetry": true,
+   "seed": 1996
+  },
+  "description": "G2 2.8B wave (pre-registered, ledger 'G2 2.8B WAVE PRE-REGISTRATION'): G2W1_COMBOnoC4 arch, seed 1996, 21,360 steps x 131,072 = 2.80B tokens (L255 2.8B recipe), compiled torch 2.14.1, AdamW, G2 root views."
+ },
+ {
+  "id": "G2W2_X0_s1996",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 21360,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "general_root": "F:\\Tensor64\\g2\\out\\g2_root_a",
+   "general_view_train": "F:\\Tensor64\\g2\\out\\g2_view_train\\train_general.view_doc_ordinals.npy",
+   "general_view_val": "F:\\Tensor64\\g2\\out\\g2_view_val\\val_general.view_doc_ordinals.npy",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1,
+   "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
+   "compile": "model",
+   "vc_env": true,
+   "device_telemetry": true,
+   "seed": 1996
+  },
+  "description": "G2 2.8B wave (pre-registered, ledger 'G2 2.8B WAVE PRE-REGISTRATION'): G2W1_X0_s1996 arch, seed 1996, 21,360 steps x 131,072 = 2.80B tokens (L255 2.8B recipe), compiled torch 2.14.1, AdamW, G2 root views."
+ },
+ {
+  "id": "G2W2_X0_s1997",
+  "arch": {
+   "core_resident": true,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 4,
+   "n_groups": 1,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 3,
+   "shared_ffn_hidden": 1024,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     147456,
+     245760
+    ],
+    "table_bits": 4,
+    "seed": 0
+   }
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 21360,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "general_root": "F:\\Tensor64\\g2\\out\\g2_root_a",
+   "general_view_train": "F:\\Tensor64\\g2\\out\\g2_view_train\\train_general.view_doc_ordinals.npy",
+   "general_view_val": "F:\\Tensor64\\g2\\out\\g2_view_val\\val_general.view_doc_ordinals.npy",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1,
+   "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
+   "compile": "model",
+   "vc_env": true,
+   "device_telemetry": true,
+   "seed": 1997
+  },
+  "description": "G2 2.8B wave (pre-registered, ledger 'G2 2.8B WAVE PRE-REGISTRATION'): G2W1_X0_s1997 arch, seed 1997, 21,360 steps x 131,072 = 2.80B tokens (L255 2.8B recipe), compiled torch 2.14.1, AdamW, G2 root views."
+ },
+ {
+  "id": "G2W2_COMBO_C4_s1997",
+  "arch": {
+   "core_resident": false,
+   "d_model": 512,
+   "head_dim": 64,
+   "kv_share_loops": true,
+   "loops": 2,
+   "n_groups": 3,
+   "n_heads": 8,
+   "n_kv_heads": 2,
+   "n_physical_layers": 2,
+   "shared_ffn_hidden": 1344,
+   "use_engram": false,
+   "use_moe": false,
+   "engram_after_step": 0,
+   "engram_v2": {
+    "orders": [
+     2,
+     3
+    ],
+    "heads": 4,
+    "d_head": 64,
+    "rows": [
+     1179648,
+     1966080
+    ],
+    "table_bits": 4,
+    "seed": 0
+   },
+   "loops_per_group": [
+    2,
+    2,
+    2
+   ]
+  },
+  "keep_ckpts": 1,
+  "train": {
+   "steps": 21360,
+   "warmup": 1000,
+   "qat_start_frac": 0.85,
+   "ckpt_every": 5340,
+   "val_every": 1000,
+   "max_exposure": 4.0,
+   "mix": "general=0.78,simplewiki=0.06,facts=0.16",
+   "extra_corpus_roots": [
+    "T:\\z-scratch\\t64q1\\corpora\\knowledge_v1\\compiled"
+   ],
+   "family_max_exposure": "simplewiki=6,facts=6.5",
+   "general_root": "F:\\Tensor64\\g2\\out\\g2_root_a",
+   "general_view_train": "F:\\Tensor64\\g2\\out\\g2_view_train\\train_general.view_doc_ordinals.npy",
+   "general_view_val": "F:\\Tensor64\\g2\\out\\g2_view_val\\val_general.view_doc_ordinals.npy",
+   "lr_schedule": "wsd",
+   "wsd_cooldown_frac": 0.1,
+   "python": "T:\\z-scratch\\t64q1\\torch_upgrade_20261020\\venv\\Scripts\\python.exe",
+   "compile": "model",
+   "vc_env": true,
+   "device_telemetry": true,
+   "seed": 1997
+  },
+  "description": "G2 2.8B wave (pre-registered, ledger 'G2 2.8B WAVE PRE-REGISTRATION'): G2W1_COMBO_C4 arch, seed 1997, 21,360 steps x 131,072 = 2.80B tokens (L255 2.8B recipe), compiled torch 2.14.1, AdamW, G2 root views."
+ }
+]
