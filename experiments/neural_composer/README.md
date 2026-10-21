@@ -1,9 +1,18 @@
-# Tensor64 Neural Composer (host research pilot)
+# Tensor64 Neural Composer
 
-**Status:** isolated host-side research code, not an N64 ROM or validated N64
-inference. Seven synthetic-fixture tests pass including a CPU GRU train/evaluate/
-checkpoint/generate smoke with PyTorch 2.14.1 in a private virtual environment.
-Real NES-MDB training quality and physical audio+RSP coexistence are unmeasured.
+**Current consolidated status (2026-10-21):**
+[STATUS_AND_ROADMAP_2026-10-21.md](STATUS_AND_ROADMAP_2026-10-21.md).
+
+We have a provenance-aware NES-MDB research adapter, deterministic four-voice
+symbolic scores and host synthesis, a 95K event-conditioned music GRU,
+buildable libdragon audio/probe ROMs, and an **Ares-verified 8×64 RSP INT8
+GEMV primitive (16/16 trials, 128/128 outputs exact)**. **The physical N64
+audio/coexistence gate and the complete trained GRU N64 runtime remain
+unverified.** Music-derived assets are private, with redistribution rights
+not established.
+
+The dated receipts below are historical experiment snapshots. For the latest
+status and ordered development plan, use the consolidated report above.
 
 ## Why this format?
 
