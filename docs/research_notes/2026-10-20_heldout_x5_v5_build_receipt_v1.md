@@ -167,3 +167,47 @@ python3 scripts/run_heldout_x5_v5_physical.py \
 
 ## Not Done
 - Physical console execution: intentionally not run (task explicitly specifies build and host tests only; physical run reserved for operator under SC64 lock after freezing predictions).
+
+## build_r3 (t64-codesign, 2026-10-20 23:0x PDT): supersedes build_r2 for the console runs
+Reason (Opus review of build_r2, before any console session):
+- **SRAM overflow (ANALYTIC):** v5 records rebuilt from real v4 capture lines
+  (`heldout_x5_v4/captures/20261020-211145_s1_f1024/telemetry.txt`, case names substituted, steady extras added) total
+  ~33,547 B (F1024) / 33,574 B (F1344) vs the 31,936 B payload cap (32,768 - live/crash/recovery/journal - 32 B header)
+  -> `T64HW,TRUNCATED` on every session, losing `p5_sd8_hold_steady`. Estimator:
+  `/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_telemetry_budget.py`. Fix: `X5_LAYER_BOUNDARY` (12 lines/case, ~15 KB)
+  goes to USB only (`guest_usb.log`); no verifier or scorer reads it from SRAM; the event trace has the same timing.
+  Expected SRAM payload after the fix ~18.5 KB.
+- **Runner:** the c79c rewrite of `scripts/run_heldout_x5_v5_physical.py` could not run (imported `STUB_ERROR`, which v5 lacks;
+  `validate_capture` arguments in the wrong order; calls to non-existent `sc64_live` functions). Rebuilt from the v4 runner
+  (only v5 names/markers differ; no stub cases).
+- **Verifier:** `X5_SD_TOK.sd_pi_wait_ticks` vs trace was exact equality, but the ROM reads the counter inside the traced
+  stamps (and an ISR may run in between), so every real PI wait would false-fail; now trace - counter in [0, 2048 x pairs].
+  Restored v4's unexpected-case check; exact `E2E_TOK` counts; steady needs 4 expected tokens. 14 host tests pass.
+- Commits: `6d59464` (runner, verifier, ROM logging), `40df77d` (debugf format casts). The build_r2 manifest's
+  runner hash is stale for build_r2 only; build_r3 manifests hash the fixed runner.
+
+| ROM | build dir | sha256 (zhash) | bytes | build id |
+|---|---|---|---|---|
+| F1024 | `/Volumes/NVM/Tensor64-Private/working/heldout_x5_v5/build_r3/f1024/x5v5_f1024.z64` | `792b5f0b5ff62f7f7b2865ba906ee5f2ed08b618004d0f650bedc10c52cb363a` | 9,404,416 | `t64rom1:x5v5f102450efd023bd93791f3f` |
+| F1344 | `/Volumes/NVM/Tensor64-Private/working/heldout_x5_v5/build_r3/f1344/x5v5_f1344.z64` | `3d6334cf040beb09e2d45333229e8cb9fcd7ec5b145cf61beecce0b5f60838e9` | 10,895,360 | `t64rom1:x5v5f13445597472552b0998245` |
+
+ELF sha256: F1024 `df065d1ed9021f6ccec43c5df19841efeb89308a375113cdd1408b5fb8f47e2c`, F1344
+`e9cb9872a0e0ae224eae66a349c392cd6cfb7aca321347c44532e5ffa1945150`. `expected.json` identical to build_r2 (both widths).
+I-cache: alias check `any_overlap: false`; hot-set audit `functions` and `conflicts` identical to build_r2 (same 33 hot
+function addresses), so hot-loop placement and timing comparability are unchanged.
+
+**RDRAM correction (the build_r2 estimates above are wrong by ~490 KB).** ANALYTIC = v4 MEASURED-PHYS high-water
+(6,838,256 B F1024 / 7,587,008 B F1344, all six v4 sessions, `heldout_x5_v4/captures/*/strict.json`) + trace delta
+73,728 B (v5 caps 16,384 + 2,048 events vs v4 8,192 + 1,024, 8 B each): single-token 6,911,984 / 7,660,736 B; steady adds
+3 x 32,768 B logits = 7,010,288 / 7,759,040 B; interval [-4 KB, +16 KB]. ROM limits 7,597,480 (F1024) / 8,357,228
+(F1344, owner stretch tier). Model-relevant RDRAM = measured - 147,456 B trace - 98,304 B steady logits (instrumentation).
+
+HIL commands (build_r3, operator under the SC64 lock, after the predictions commit):
+```bash
+python3 scripts/run_heldout_x5_v5_physical.py --wait-lock 600 \
+  --build /Volumes/NVM/Tensor64-Private/working/heldout_x5_v5/build_r3/f1024 \
+  --output /Volumes/NVM/Tensor64-Private/working/heldout_x5_v5/captures/<session>_f1024
+python3 scripts/run_heldout_x5_v5_physical.py --wait-lock 600 \
+  --build /Volumes/NVM/Tensor64-Private/working/heldout_x5_v5/build_r3/f1344 \
+  --output /Volumes/NVM/Tensor64-Private/working/heldout_x5_v5/captures/<session>_f1344
+```
