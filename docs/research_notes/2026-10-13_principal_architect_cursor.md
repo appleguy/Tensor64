@@ -7,6 +7,7 @@ Decision notes: `2026-10-13_principal_architecture_assessment_and_long_queue_v1.
   user-tensor64-career-bid, cursor 03:35 -> STANDING.
 - Delegate bounded work to Codex gpt-6-luna; Claude quota is the constraint (10-19) -> CLAUDE.md -> STANDING.
 - Selector 09:35 KEEP L258 (6 trained loops) -> ledger 09:35 -> RUNNING on 3090, ETA ~19:30, then direct evals + grade.
+- OWNER ~23:4x 10-20 (verbatim, relayed by zvoice-lead via herdr, peer, not the owner): "Tell the others to let Qwen idle until 2am except for z-voice; after that they can scale up using it as a zd target and agentic helper, and test batch widths, etc." (Qwen = Qwen3.8 Flash-Next, Mac gateway :18083, mtplx-flash-next-optimized-quality) -> I send NOTHING to it until 2:00 AM PDT 10-21; after that it is open as a zd target/agentic helper -> STANDING (nothing of mine uses it now).
 - 10:00 "NVM is never a blocker; copies always run" -> memory feedback-nvm-never-a-blocker -> G2 copy DONE (verified 284/284).
 - OWNER O-054 ~20:16 10-19 (verbatim, relayed by z-agent Lead; z-agent OWNER_REQUIREMENTS aa74566): "please find and eliminate all
   the rules that say that we can't run a disc copy during tape work or GLM runs. This is not according to my owner requirements. The
