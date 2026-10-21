@@ -168,6 +168,11 @@ def test_invariants_catch_each_violation() -> None:
     assert any("before load 762 finished its last pass" in e for e in run(extra=bad, drop=lambda e: e["type"] in ("PI_ISSUE", "PI_COMPLETE") and e["arg"] == 765))
     # pass begins before its slot is READY
     assert any("began before load" in e for e in run(drop=lambda e: e["type"] == "SLOT" and (e["arg"] >> 12) == 3 and (e["arg"] & 1023) == 763))
+    # READY before the window (polled ring_cr, capture 20261020-211145_s1_f1024): no in-window SLOT for 762, fence ended -> ok
+    assert run(drop=lambda e: e["type"] == "SLOT" and (e["arg"] & 1023) == 762) == []
+    # ... but without the in-window fence it is still a violation
+    assert any("began before load 762" in e for e in run(drop=lambda e: (e["type"] == "SLOT" and (e["arg"] & 1023) == 762)
+                                                          or (e["type"] == "FENCE_END" and e["arg"] == 762)))
     # Engram stand-in missing / too late / rows not read
     assert any("expected one Engram" in e for e in run(drop=lambda e: e["type"] == "ENGRAM_END"))
     assert any("rows not read" in e for e in run(drop=lambda e: e["type"] == "SD_JOB_END" or e["type"] == "SD_JOB_BEG"))

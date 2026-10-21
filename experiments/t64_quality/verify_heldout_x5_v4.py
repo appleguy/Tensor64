@@ -196,8 +196,17 @@ def analyze_trace(events: list[dict], t_end: int, step: int, sd_case: bool, tps:
     # 4. no read of a slot before its fence (READY)
     ready = {e["arg"] & 1023: e["t"] for e in by("SLOT") if (e["arg"] >> 12) == 3}
     loaded = {e["arg"] & 1023: e["t"] for e in by("SLOT") if (e["arg"] >> 12) == 2}
+    # a load made READY before the window (polled ring: the previous step's poll completes + invalidates it) has no in-window
+    # SLOT or PI event; accept it only if its fence ended in the window before the pass (the fence re-checks completion)
+    slot_seen = {e["arg"] & 1023 for e in by("SLOT")}
+    window_dma = {e["arg"] for e in events if e["type"] in ("PI_ISSUE", "PI_COMPLETE")}
+    fence_end: dict[int, int] = {}
+    for e in by("FENCE_END"): fence_end.setdefault(e["arg"], e["t"])
     for e in by("PASS_BEG"):
         load = pass_load(e["arg"], step)[0]
+        if (load not in slot_seen and load not in window_dma and (load & 0xFFFF) in fence_end
+                and fence_end[load & 0xFFFF] <= e["t"]):
+            continue
         if load not in ready or ready[load] > e["t"]:
             errors.append(f"pass {e['arg']} began before load {load} was fenced/READY")
         elif load in loaded and loaded[load] > ready[load]:
