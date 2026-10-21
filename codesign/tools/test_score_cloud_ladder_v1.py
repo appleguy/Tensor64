@@ -252,8 +252,54 @@ class TestScoreCloudLadderV1(unittest.TestCase):
         self.assertIn("C1_engram12x", report)
         self.assertIn("C4_ffn1344", report)
 
+    def test_l_exact_boundary_lifts(self):
+        # (l) review fix: 4-dp values with delta exactly -f must LIFT (a bare float compare said NO LIFT)
+        for nll_96, nll_97, arm, f in ((3.0000, 3.0010, 2.9948, 0.0057), (3.0014, 3.0044, 2.9969, 0.0060)):
+            with self.subTest(arm=arm):
+                for d in self.root.iterdir():
+                    for p in d.iterdir():
+                        p.unlink()
+                    d.rmdir()
+                self._setup_controls(nll_96=nll_96, nll_97=nll_97)
+                write_synthetic_arm(self.root / "C1_engram12x",
+                                    val_points={1240: 3.15, 2480: 3.05, 3720: 3.00, 4959: arm})
+                res = score_ladder(self.root, DEFAULT_SPEC)
+                self.assertAlmostEqual(res["floor"]["f"], f, places=9)
+                self.assertEqual(res["arms"]["C1_engram12x"]["verdict"], "LIFT")
+
+    def test_m_restart_segment_scored_last_and_flagged(self):
+        # (m) review fix: an aborted earlier run appended to progress.jsonl (NaN in it) is discarded and flagged
+        self._setup_controls()
+        arm_dir = self.root / "C4_ffn1344"
+        write_synthetic_arm(arm_dir, val_points={1240: 3.15, 2480: 3.05, 3720: 3.00, 4959: 2.980})
+        good = (arm_dir / "progress.jsonl").read_text(encoding="utf-8")
+        aborted = "".join(json.dumps({"step": s, "loss": float("nan") if s == 30 else 9.0, "grad_norm": 1.0,
+                                      "tokens_seen": s * 131072}) + "\n" for s in (10, 20, 30))
+        (arm_dir / "progress.jsonl").write_text(aborted + good, encoding="utf-8")
+        res = score_ladder(self.root, DEFAULT_SPEC)
+        c4 = res["arms"]["C4_ffn1344"]
+        self.assertEqual(c4["status"], "VALID")
+        self.assertEqual(c4["restart_segments_discarded"], 1)
+        self.assertEqual(c4["verdict"], "LIFT")
+        self.assertIn("RESTART: 1 earlier segment(s)", format_markdown_report(res))
+
+    def test_n_fallback_withheld_while_candidates_unscored(self):
+        # (n) review fix: INVALID/INCOMPLETE/MISSING candidates are not "no lift"; fallback only if all four VALID
+        self._setup_controls()
+        write_synthetic_arm(self.root / "C1_engram12x", val_points={1240: 3.15, 2480: 3.05, 3720: 3.00, 4959: 2.999})
+        report = format_markdown_report(score_ladder(self.root, DEFAULT_SPEC))
+        self.assertIn("Fallback withheld: 3 candidate arm(s) unscored", report)
+        self.assertNotIn("Fallback recommendation", report)
+        for name in ("C2_moe32x512", "C3_pingpong2x2", "C4_ffn1344"):
+            write_synthetic_arm(self.root / name, is_moe=name.startswith("C2"),
+                                val_points={1240: 3.15, 2480: 3.05, 3720: 3.00, 4959: 2.999})
+        report = format_markdown_report(score_ladder(self.root, DEFAULT_SPEC))
+        self.assertIn("Fallback recommendation", report)
+
     def test_k_running_against_real_default_root(self):
         # (k) running against the real default root (empty today) exits 0 and prints six MISSING arms
+        if any(DEFAULT_ROOT.glob("*/progress.jsonl")):
+            self.skipTest("ladder results have landed; (k) only holds while the default root is empty")
         cmd = [sys.executable, str(REPO_ROOT / "codesign/tools/score_cloud_ladder_v1.py")]
         proc = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0)

@@ -110,3 +110,27 @@ Lifting candidates ranked by gain per N64 millisecond (`gain/ms = (-delta) / max
 | 1 | C1_engram12x | `+0.0200` nats | +9.73 ms (MEASURED-PHYS ROM A, 440.05 vs ctrl 430.32) | `0.002055` |
 | 2 | C4_ffn1344 | `+0.0200` nats | +65.12 ms (MEASURED-PHYS ROM A, 495.44 vs 430.32) | `0.000307` |
 ```
+
+## Review (t64-codesign, 2026-10-20 18:4x PDT; before any ladder result landed)
+
+Worker: agy-flash (Gemini 3.8 Flash, zd 20261020-182825-d24f, routed by `zd send --auto bounded-code`). Commit a8fbe92 implemented
+rules 1-8 and tests (a)-(k) as written, and all 11 tests passed. An independent review (8 fixture scenarios in the trainer's real record
+shape, run through the CLI's JSON; script and fixtures in the t64-codesign scratchpad, not in Git) found three defects. All three are
+fixed in the follow-up commit with tests (l)-(n), and each new test fails on a8fbe92 (4 failures, counting subtests) and passes after
+the fix:
+
+1. **Exact-boundary lift scored NO LIFT.** Logged NLLs have 4 decimals, so delta = -f exactly is common, and the rule says LIFT iff
+   delta <= -f. A bare float compare got 605 of the probed exact-boundary 4-dp cases wrong (e.g. X0 3.0000/3.0010, arm 2.9948:
+   delta -0.005699999999999594 > -0.0057). Fix: `LIFT_EPS = 1e-9` (real differences are >= 1e-4). Test (l).
+2. **Restarted runs were mixed.** The trainer opens `progress.jsonl` in append mode (`train_t64cs.py:830`), so a rerun in the same save
+   dir appends a second run starting again at step 10. a8fbe92 merged both runs, so a NaN in an aborted first attempt would mark the
+   real run INVALID. Fix: a step that does not increase starts a new segment; only the last segment is scored, and
+   `restart_segments_discarded` is reported in the table (`RESTART: N earlier segment(s) ...`) and in the JSON. A malformed line
+   anywhere still makes the arm INVALID. Test (m).
+3. **Fallback printed while candidates were unscored.** "No candidate arm lifted ... keep the L255 scale" was printed even when
+   candidates were MISSING/INCOMPLETE/INVALID, which reads as "no lift" for arms that were never scored. Fix: the fallback is printed
+   only when all four candidates are VALID and none lifts; otherwise "Fallback withheld: N candidate arm(s) unscored (...)". Test (n).
+
+Also: test (k) now skips once real results exist under the default root (it asserts six MISSING arms). The docstring cites the
+committed task file. Schema note missed by the receipt: the final record (step 4959) carries `tokens_seen` + `val_nll_fineweb` but no
+`loss` (4959 % 10 != 0), so the train tail ends at step 4950. The scorer handles this correctly.

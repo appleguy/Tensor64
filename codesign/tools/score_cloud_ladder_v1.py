@@ -3,7 +3,8 @@
 
 Source of the rules:
   docs/research_notes/2026-10-20_cloud_capacity_ladder_specs_v1.md section (4)
-  and task 20261020-182825-d24f.
+  and task docs/research_notes/2026-10-20_task_cloud_ladder_scorer_v1.md (836974f; zd 20261020-182825-d24f);
+  review fixes by t64-codesign (exact-boundary LIFT_EPS, restart segments, fallback withheld) before any result.
 
 This scorer is frozen before any arm's results land. All lift rules, gates,
 and noise floor thresholds are fixed in Git first.
@@ -32,6 +33,9 @@ MOE_ENTROPY_MIN = 0.50  # mean moe_entropy_mean >= 0.50
 MOE_OVERFLOW_MAX = 0.25  # mean moe_overflow_mean <= 0.25
 FLOOR_MIN_NAT = 0.0057  # floor f = max(2 * s, 0.0057) nats/token
 FLOOR_S_MULT = 2.0
+# Review fix: logged NLLs have 4 decimals, so a delta exactly at -f must LIFT; a bare float compare
+# scored 605 of the probed exact-boundary 4-dp cases NO LIFT. Real differences are >= 1e-4, far above this.
+LIFT_EPS = 1e-9
 VAL_TOKENS_PER_EVAL = 8192 * 256  # 2,097,152 tokens
 
 FALLBACK_RECOMMENDATION = "keep the L255 scale; spend on data / teacher"
@@ -124,10 +128,11 @@ def parse_progress_file(path: Path, arm_meta: Dict[str, Any], run_meta: Optional
     if run_meta and run_meta.get("arch_config", {}).get("use_moe"):
         is_moe = True
 
-    records: List[Dict[str, Any]] = []
-    val_records: Dict[int, float] = {}
-    moe_telemetry_found = False
+    def invalid(reason: str) -> Dict[str, Any]:
+        return {"status": "INVALID", "invalid_reason": reason, "records": [], "val_records": {},
+                "restart_segments_discarded": 0}
 
+    all_records: List[Dict[str, Any]] = []
     try:
         with open(path, "r", encoding="utf-8") as f:
             for line_no, line in enumerate(f, start=1):
@@ -137,53 +142,42 @@ def parse_progress_file(path: Path, arm_meta: Dict[str, Any], run_meta: Optional
                 try:
                     rec = json.loads(line)
                 except Exception:
-                    return {
-                        "status": "INVALID",
-                        "invalid_reason": f"malformed line {line_no}",
-                        "records": [],
-                        "val_records": {},
-                    }
-
-                # Gate 2: Finite gate for loss, grad_norm, val_nll_*
-                for key in ("loss", "grad_norm"):
-                    if key in rec:
-                        val = rec[key]
-                        if val is None or not isinstance(val, (int, float)) or not math.isfinite(val):
-                            return {
-                                "status": "INVALID",
-                                "invalid_reason": "non-finite",
-                                "records": [],
-                                "val_records": {},
-                            }
-                for key, val in rec.items():
-                    if key.startswith("val_nll"):
-                        if val is None or not isinstance(val, (int, float)) or not math.isfinite(val):
-                            return {
-                                "status": "INVALID",
-                                "invalid_reason": "non-finite",
-                                "records": [],
-                                "val_records": {},
-                            }
-
-                step = rec.get("step")
-                if "val_nll_fineweb" in rec and step is not None:
-                    val_records[int(step)] = float(rec["val_nll_fineweb"])
-                if "moe_entropy_mean" in rec:
-                    moe_telemetry_found = True
-                    is_moe = True
-
-                records.append(rec)
+                    return invalid(f"malformed line {line_no}")
+                if not isinstance(rec, dict) or not isinstance(rec.get("step"), int):
+                    return invalid(f"malformed line {line_no}")
+                all_records.append(rec)
     except Exception as e:
-        return {
-            "status": "INVALID",
-            "invalid_reason": f"read error: {e}",
-            "records": [],
-            "val_records": {},
-        }
+        return invalid(f"read error: {e}")
+
+    # Restart segments (review fix, t64-codesign 2026-10-20, before any result landed): the trainer opens
+    # progress.jsonl in append mode, so a rerun in the same save dir appends a second run from step 1.
+    # A step that does not increase starts a new segment; only the last segment is the scored run, and the
+    # number of discarded segments is reported.
+    seg_starts = [0] + [i for i in range(1, len(all_records))
+                        if all_records[i]["step"] <= all_records[i - 1]["step"]]
+    records = all_records[seg_starts[-1]:]
+    restarts = len(seg_starts) - 1
+
+    val_records: Dict[int, float] = {}
+    moe_telemetry_found = False
+    for rec in records:
+        # Gate 2: Finite gate for loss, grad_norm, val_nll_*
+        for key, val in rec.items():
+            if key in ("loss", "grad_norm") or key.startswith("val_nll"):
+                if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+                    out = invalid("non-finite")
+                    out["restart_segments_discarded"] = restarts
+                    return out
+        if "val_nll_fineweb" in rec:
+            val_records[rec["step"]] = float(rec["val_nll_fineweb"])
+        if "moe_entropy_mean" in rec:
+            moe_telemetry_found = True
+            is_moe = True
 
     # Gate 1 & Completeness: final record with val_nll_fineweb at final step
     if steps not in val_records:
         return {
+            "restart_segments_discarded": restarts,
             "status": "INCOMPLETE",
             "invalid_reason": None,
             "records": records,
@@ -196,6 +190,7 @@ def parse_progress_file(path: Path, arm_meta: Dict[str, Any], run_meta: Optional
     final_tokens_seen = final_recs[-1].get("tokens_seen") if final_recs else None
     if final_tokens_seen != expected_tokens:
         return {
+            "restart_segments_discarded": restarts,
             "status": "INVALID",
             "invalid_reason": "token count",
             "records": records,
@@ -208,6 +203,7 @@ def parse_progress_file(path: Path, arm_meta: Dict[str, Any], run_meta: Optional
     if is_moe:
         if not moe_telemetry_found:
             return {
+                "restart_segments_discarded": restarts,
                 "status": "INVALID",
                 "invalid_reason": "MoE telemetry missing",
                 "records": records,
@@ -218,6 +214,7 @@ def parse_progress_file(path: Path, arm_meta: Dict[str, Any], run_meta: Optional
         moe_recs = [r for r in records if r.get("step", 0) >= tail_step_min and "moe_entropy_mean" in r]
         if not moe_recs:
             return {
+                "restart_segments_discarded": restarts,
                 "status": "INVALID",
                 "invalid_reason": "MoE telemetry missing",
                 "records": records,
@@ -247,6 +244,7 @@ def parse_progress_file(path: Path, arm_meta: Dict[str, Any], run_meta: Optional
 
         if mean_ent < MOE_ENTROPY_MIN or mean_over > MOE_OVERFLOW_MAX:
             return {
+                "restart_segments_discarded": restarts,
                 "status": "INVALID",
                 "invalid_reason": "routing collapsed",
                 "records": records,
@@ -260,6 +258,7 @@ def parse_progress_file(path: Path, arm_meta: Dict[str, Any], run_meta: Optional
     train_tail = (sum(r["loss"] for r in tail_recs) / len(tail_recs)) if tail_recs else None
 
     return {
+        "restart_segments_discarded": restarts,
         "status": "VALID",
         "invalid_reason": None,
         "records": records,
@@ -369,7 +368,7 @@ def score_ladder(root: Path, spec_path: Path, val_bytes: Optional[int] = None) -
         final_step = res["arm_meta"]["steps"]
         nll_final = res["val_records"][final_step]
         delta = nll_final - floor_data["x0_mean"]
-        lifts = (delta <= -floor_data["f"])
+        lifts = (delta <= -floor_data["f"] + LIFT_EPS)
         verdict = "LIFT" if lifts else "NO LIFT"
 
         # Paired delta vs X0_ctrl_s1996 across all val steps
@@ -463,6 +462,8 @@ def format_markdown_report(scored: Dict[str, Any]) -> str:
             status_str = status
             if res.get("warn"):
                 status_str += f" <br>*{res['warn']}*"
+        if res.get("restart_segments_discarded"):
+            status_str += f" <br>*RESTART: {res['restart_segments_discarded']} earlier segment(s) in progress.jsonl discarded; last run scored*"
 
         final_step = res["arm_meta"]["steps"]
         nll_str = f"{res['val_records'][final_step]:.4f}" if final_step in res.get("val_records", {}) else "-"
@@ -518,8 +519,16 @@ def format_markdown_report(scored: Dict[str, Any]) -> str:
         for rank, item in enumerate(scored["lifting_arms"], start=1):
             lines.append(f"| {rank} | {item['name']} | `{-item['delta']:+.4f}` nats | {item['cost_label']} | `{item['gain_per_ms']:.6f}` |")
     else:
-        lines.append(f"No candidate arm lifted the gate (delta <= -{fl.get('f', 0.0057):.4f}).")
-        lines.append(f"**Fallback recommendation:** `{FALLBACK_RECOMMENDATION}`.")
+        # Review fix: MISSING / INCOMPLETE / INVALID candidates are unscored, not "no lift"; the fallback
+        # applies only when every candidate arm is VALID and none lifts.
+        unscored = [n for n, r in scored["arms"].items()
+                    if not n.startswith("X0_ctrl_") and r["status"] != "VALID"]
+        lines.append(f"No VALID candidate arm lifted the gate (delta <= -{fl.get('f', 0.0057):.4f}).")
+        if unscored:
+            lines.append(f"Fallback withheld: {len(unscored)} candidate arm(s) unscored ({', '.join(unscored)}); "
+                         "rerun or declare them failed before deciding.")
+        else:
+            lines.append(f"**Fallback recommendation:** `{FALLBACK_RECOMMENDATION}`.")
     lines.append("")
 
     return "\n".join(lines)
@@ -563,6 +572,7 @@ def main():
                     "moe_stats": res.get("moe_stats"),
                     "trend": res.get("trend"),
                     "bpb": res.get("bpb"),
+                    "restart_segments_discarded": res.get("restart_segments_discarded", 0),
                 }
                 for name, res in scored["arms"].items()
             },
