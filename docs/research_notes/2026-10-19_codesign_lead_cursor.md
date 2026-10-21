@@ -154,7 +154,7 @@ DONE #73: S1 pick CDB3 verified (walk: C4->CDB1 replace, CDB2 keep, CDB3 replace
   capture /Volumes/NVM/Tensor64-Private/working/sd_pi_overlap_probe/captures/20261021T193526Z/ (score.txt + score_summary.json written by
   the script; marker tmp/t64-codesign/sdpi_run.done).
 NEXT (order):
-  1. If not yet done: read sdpi_run.done + score.txt; results note docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md
+  1. DONE 12:4x: SD/PI verdict YES via BRAM, 22/24 HIT, -5.4 ms/token, note 2026-10-21_sd_pi_overlap_physical_results_v1.md + ledger + n64-research skills 4666ccc (local); owner told in chat. (Was: read sdpi_run.done + score.txt; results note docs/research_notes/2026-10-21_sd_pi_overlap_physical_results_v1.md
      (MEASURED-PHYS table, HIT/MISS per P with residuals, verdict, what it means for CDB3: ~6 ms/token back + extra Engram reads ~0.04 ms
      each if P6/P7/P10 hit) + ledger row + skills fix (n64-summercart64 + n64-cartridge-streaming-engram "0% overlap" -> serialized by
      libcart ordering; BRAM path measured; drill-down ref file for the SC64 SD path; n64-research is local-only, never push) + tell owner.
@@ -1838,3 +1838,4 @@ Facts for picks (kept):
 - 11:4x-11:5x 10-21 restart #70: goal UPDATED (SD/PI first per owner selector); 3 owner asks (SC64 skills push, skills hierarchy, FPGA data-mover) rows added; SC64 source traced (BRAM path ungated; prior 0% overlap = libcart ordering); tasks b2f62f1 -> zd 9313 (probe) and 48f43c6 -> zd 0fdb (FPGA survey); SOL11 review partial; handoff #71.
 - 12:0x-12:4x 10-21 restart #71->#72: goal re-set; MoE row then hold (owner 12:1x think harder + run SIM); SIM sweep addcd40; owner attention ask 12:2x answered; design_moe_attention_v1 pre-registered (owner 12:3x do everything); 9313 + 0fdb landed unreviewed; quota brake noted; self-clear at ~210k.
 - 12:2x-12:3x 10-21 restart #73: goal UPDATED (interrupt rule done: CDB3 verdict landed, S1 pick = CDB3 verified by me against 02410f7; goal now framed on CDB3's ~48 ms headroom); herdr-goal set. Lost peer note (RDRAM) + owner 4090 prompt recovered from old transcript bc194d03 rows 574-591; z-agent fixed d8720cf. Owner told S1 pick + RDRAM answer; selectors: long run waits for MoE pair (sent t64-lead), RDRAM timing probe after SOL11.
+- 12:4x 10-21 #73: (A) DONE: SD/PI overlap YES via SC64 BRAM (MEASURED-PHYS, strict PASS, 22/24 HIT, 8-read token -5.4 ms); results + ledger committed; skills fixed; owner told. Next: SOL11 (B) after self-clear.

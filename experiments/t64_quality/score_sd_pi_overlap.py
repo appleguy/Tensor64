@@ -112,7 +112,7 @@ def main() -> int:
     (a.json or a.log.with_name("score_summary.json")).write_text(json.dumps(rep, indent=2) + "\n")
     print(f"verify {ver['verdict']}")
     for r in rows:
-        print(f"{r['id']:4s} {r['verdict']:4s} {r['metric']:34s} measured={r['measured']!r:.10} "
+        print(f"{r['id']:4s} {r['verdict']:4s} {r['metric']:34s} measured={r['measured']:.6g} "
               f"range={r['range']} point={r['point']}")
     print(f"{rep['hits']}/{rep['n']} HIT")
     return 0
