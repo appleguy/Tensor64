@@ -168,7 +168,7 @@
   {
    "rank": 2,
    "id": "CDB2_G3L3_3x2x3_f1344_s1996",
-   "status": "running",
+   "status": "done",
    "arch": {
     "core_resident": false,
     "d_model": 512,
