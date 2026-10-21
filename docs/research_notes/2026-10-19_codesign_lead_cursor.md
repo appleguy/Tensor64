@@ -115,6 +115,38 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## HANDOFF #51 (22:3x PDT 2026-10-20, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt): x5 v5 hold + steady state, predictions frozen before console. Owner asks: none new since #47.
+- Phase model v2 fb853b1 (zd 5dae, claude-sonnet high, $2.96): REVIEWED + ACCEPTED. 31 tests pass; in-sample 7 v4 cases <= 0.13%;
+  prefill per-step (not calibrated) <= 0.8 ms; matches my hand check (#50) <= 1 ms. Its sc64aux_poll PI-stall claim VERIFIED in the
+  build's own libdragon.a (io_read spins on PI_STATUS&3; toolchain /Users/tech/.local/share/n64-toolchain). Draft predictions
+  table: /Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_pred_table.md (generated from the output JSON). Its
+  `steady_poll_between_tokens` sweep widens the deferred_steady intervals to [480.5, 522.1] / [568.6, 617.5]; the ROM calls nothing
+  between windows, so after build_r2 confirms that you may rerun the model without that sweep entry (ROM structure, not a
+  measurement); say so in the note.
+- ROM v5 (zd c79c, agy-flash high; 2e5d129 1897c33 5b7df36 b8278f5): REVIEWED, NOT accepted. Hold/steady logic OK, but: per-token
+  bitwise logits CRC between steady windows (~17 ms untimed while the PI streams), hold armed before sd_service (which clears it),
+  SD stats only for the last token, and the verifier rewrite dropped v4 strict checks (schema/DONE/TRUNCATED, X5SEC + Engram oracle,
+  cache fields, full plan fields), tps default 93.75M (must be 46.875M), invariant 3 weakened, CSV detail lost. Fix task 1e7e286 ->
+  zd 20261020-223322-a2f0 (agy-flash high), rebuild into build_r2.
+NEXT 1: ONE bg `zd wait --timeout 5400 20261020-223322-a2f0`; review the diff against the task's list (1-4, a-h), run
+  `python3 -m pytest -q experiments/t64_quality/test_heldout_x5_v5.py` + the host sched tests, check the receipt (build_r2 sha,
+  RDRAM per case incl. logits buffers, HIL commands). Diff the verifier against v4 at 938fc74, not just the task list.
+NEXT 2: write docs/research_notes/2026-10-20_x5v5_predictions_v1.md (v4 705634f format: basis + labels; per-case table from the
+  JSON, interval rule = fb853b1 interval_rule; deadline_hits + sd_pi_wait per timed token; rdram_highwater ANALYTIC from the
+  receipt; binary: hold < deferred in the window both widths P=0.95; |hold_steady - deferred_steady| < 2 ms P=0.8; F1344
+  p5_steady >= 558 P=0.8; hold window deadline_hits = 0 P=0.85; gap_max < 0.5 ms P=0.8; all 6 sessions strict PASS P=0.7).
+  Commit + push BEFORE the first console session.
+NEXT 3: read 243751c (337a model check: "stall-predicate race found" in the interrupt-chained ring) and decide whether
+  w7_chain_stalled can false-fire p5_deadlock in v5 before the console (only that check; the rest of 337a is not this goal).
+NEXT 4: console: receipt HIL commands x3 per ROM under sc64_session, --wait-lock 600, stop on first failure; captures under
+  Tensor64-Private/working/heldout_x5_v5/captures/. Then scorer via zd (rules fixed before its first run), results note, ledger, owner.
+model_fit TO RECORD (z-agent ops/fleet/model_fit.json, not yet written): bounded-code agy-flash gemini-3.8-flash high zd c79c ->
+  partial (ROM logic right; 17 ms untimed CRC gap + verifier dropped 6 v4 strict checks; caught by Opus review); bounded-code
+  claude-sonnet high zd 5dae -> good (fb853b1; in-sample 0.13%; found + cited the sc64aux_poll stall; $2.96).
+Peer 22:2x checkout-lead: /Volumes/NVM/z-scratch/z-agent/ane-clip is not mine; it said no reply needed if not.
+Workers in flight: a2f0 (agy-flash, wB:p3). 337a finished (243751c). Console idle, parked.
+
 ## RESTART #50 (21:48 PDT 2026-10-20, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 Goal review 21:48: UPDATE (x5 v4 goal met at #49; new goal = HANDOFF #49 NEXT 1: X5 v5 sd_hold_at_boundary + steady-state mode,
   predictions from a corrected phase model frozen before the console; text in goals/t64-codesign.txt, herdr-goal scheduled).
@@ -124,6 +156,13 @@ Goal review 21:48: UPDATE (x5 v4 goal met at #49; new goal = HANDOFF #49 NEXT 1:
   NEXT: review c79c diff hard (ISR hold arming in stream_token_end, steady windows, oracle last-4 positions, verifier per-token);
   review 5dae (no free gap; in-sample residuals on 7 v4 cases); check 5dae semantics vs the landed v5 code; write
   2026-10-20_x5v5_predictions_v1.md from its JSON (ANALYTIC + path; rdram from the receipt), commit, THEN console x3 per ROM.
+22:0x MY HAND CHECK (ANALYTIC, from v4 s2 p5 traces: passes ~34.3/32.6 ms F1024, ~40.1/38.2 F1344; head 34.4; L 76.67/93.46)
+  to judge 5dae: F1024 p5 471.8 | deferred 522.1 | hold ~481.8 (+10, job at token start, PI idle) | p5_steady ~471.8 (L1' in
+  flight until ~14.9 ms, L2' issued 14.9, done 91.6 < pass-2 end) | deferred_steady ~= hold_steady ~489 (+17: L2' not yet issued
+  at token start so deferred's hold also blocks it; no pass-0 service point -> job at pass-1 deadline ~36 ms, L2' done ~120 >
+  pass-2 end 113 -> L3 late 7 ms). F1344 p5 556.2 | deferred 617.4 | hold ~566.2 | p5_steady ~560.8 (= 6 x 93.46, PI-bound) |
+  deferred/hold_steady ~577.7 (PI/token = 560.8 + 7.0 SD + ~9.9 PI idle 31.6->41.5). Steady j=0 ~ last-token values.
+  Lever this implies (v6, HYPOTHESIS): an SD service point inside pass 0 (e.g. the RSP-wait loop) -> steady +10 or less.
 
 ## HANDOFF #49 (21:5x PDT 2026-10-20, self-clear at ~215k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal x5 v4 DONE (all items): predictions 705634f < first session; 6/6 sessions strict PASS (s1 F1024 after verifier fix 938fc74);
@@ -1374,3 +1413,4 @@ Facts for picks (kept):
 - 2026-10-20 21:5x PDT handoff #49: x5 v4 goal DONE (3872ed4 note, df0bb5f ledger, 938fc74 verifier fix, eb5c418 scorer); owner told; self-clear at ~215k.
 - 2026-10-20 21:48 PDT restart #50: goal UPDATED (x5 v4 met -> x5 v5 sd_hold_at_boundary + steady state); 337a still running.
 - 21:54 v5 ROM task -> zd c79c (agy-flash high), phase model v2 -> zd 5dae (Sonnet high); one bg wait.
+- 2026-10-20 22:3x PDT handoff #51: phase model v2 accepted (fb853b1); ROM v5 review -> fix task 1e7e286 zd a2f0; self-clear at ~205k.
