@@ -1,0 +1,251 @@
+/*
+ * Tensor64 Neural Life alpha, standalone native N64 2D living chemistry.
+ * Visual presentation follows the measured Dream Sculpture 2D-only technique:
+ * CI8 RDPQ texture + cycling TLUT + 24 textured radial wedges; NO shared edits.
+ * This is a HYBRID: neural update blended with known-stable Gray-Scott teacher.
+ * Native frame rates have NOT been measured on hardware.
+ */
+#include <libdragon.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include "weights.h"
+#include "../../benchmarks/n64/crash_recovery.h"
+#include "../../benchmarks/n64/sc64aux.h"
+
+#define N 32
+#define CELLS (N*N)
+#define SLICES 24
+#define PI 3.14159265358979323846f
+#define LIFE_NCA_PERIOD 6
+
+typedef struct { float a[8]; } Cell;
+static Cell state[2][CELLS];
+static int current;
+static int mode = 1; /* bloom first; 0=coral,1=bloom,2=aurora */
+static int cursor_x=16, cursor_y=16;
+static uint32_t rng=0x41C6CE57;
+static const float feed[3]={.0545f,.0367f,.024f};
+static const float kill[3]={.062f,.0649f,.0545f};
+static surface_t tex, depth;
+static uint16_t palette[256] __attribute__((aligned(16)));
+static float phase_sin[256];
+static float wedge_c[SLICES+1],wedge_s[SLICES+1];
+static uint32_t frame, model_ticks, draw_ticks, sample_count;
+static uint32_t life_steps;
+
+static unsigned index_of(int x,int y) {
+    return ((unsigned)y&31u)*N+((unsigned)x&31u);
+}
+static uint32_t next_rand(void) {
+    rng = rng*1664525u+1013904223u;
+    return rng;
+}
+static float bound(float x) {
+    return x<0.f?0.f:(x>1.25f?1.25f:x);
+}
+static uint16_t rgba5551(int r,int g,int b) {
+    return (uint16_t)((((r>>3)&31)<<11)|(((g>>3)&31)<<6)|(((b>>3)&31)<<1)|1);
+}
+static void seed_blob(int cx,int cy,int radius) {
+    Cell *s=state[current];
+    for(int y=0;y<N;y++) for(int x=0;x<N;x++) {
+        int dx=x-cx,dy=y-cy;
+        if(dx*dx+dy*dy<radius*radius) {
+            Cell *c=&s[index_of(x,y)];
+            c->a[0]=.38f;
+            c->a[1]=.25f + ((next_rand()>>24)&31)*.001f;
+        }
+    }
+}
+static void reset_world(void) {
+    for(int i=0;i<CELLS;i++) {
+        for(int j=0;j<8;j++)state[0][i].a[j]=0.f;
+        state[0][i].a[0]=1.f;
+        state[0][i].a[4]=1.f;
+        state[0][i].a[5]=.5f;
+    }
+    current=0;life_steps=0;
+    if(mode==0){seed_blob(16,16,3);seed_blob(9,23,3);seed_blob(25,8,3);}
+    else if(mode==1){seed_blob(16,16,3);seed_blob(15,21,3);seed_blob(21,17,3);}
+    else {seed_blob(5,5,2);seed_blob(25,25,2);seed_blob(25,5,2);seed_blob(5,25,2);}
+}
+static void disturbance(int type,int cx,int cy,int radius) {
+    Cell *s=state[current];
+    for(int y=0;y<N;y++) for(int x=0;x<N;x++) {
+        int dx=abs(x-cx), dy=abs(y-cy);
+        if(dx>16)dx=32-dx;
+        if(dy>16)dy=32-dy;
+        if(dx*dx+dy*dy<=radius*radius) {
+            Cell *c=&s[index_of(x,y)];
+            if(type==0){c->a[0]=1.f;c->a[1]=0.f;c->a[2]=0.f;} /* damage */
+            if(type==1){c->a[0]=.35f;c->a[1]=.55f;c->a[4]=1.f;} /* nutrient */
+            if(type==2){c->a[5]=1.f;c->a[1]*=.65f;} /* heat */
+        }
+    }
+}
+static void sim_step(void) {
+    const Cell *src=state[current];
+    Cell *dst=state[!current];
+    float feat[LIFE_IN], hidden[LIFE_H], neural[LIFE_C], exact[LIFE_C];
+    const float mix=(mode==1)? .12f : .02f;
+    for(int y=0;y<N;y++)for(int x=0;x<N;x++) {
+        unsigned i=index_of(x,y);
+        const float *s=src[i].a;
+        const float *up=src[index_of(x,y-1)].a,*down=src[index_of(x,y+1)].a;
+        const float *left=src[index_of(x-1,y)].a,*right=src[index_of(x+1,y)].a;
+        for(int j=0;j<8;j++){
+            feat[j]=s[j];
+            feat[j+8]=(up[j]+down[j]+left[j]+right[j]-4.f*s[j]);
+        }
+        feat[16]=feed[mode];feat[17]=kill[mode];
+        /* Q8-trained kernel: quantize 18 scaled inputs to signed Q7;
+           INT8 weights and int32 accumulation; float activation/bias. */
+        int16_t input[LIFE_IN];
+        for(int j=0;j<LIFE_IN;j++) {
+            float v=feat[j]*life_scale[j]*128.f;
+            if(v>32767.f)v=32767.f;
+            if(v< -32768.f)v=-32768.f;
+            input[j]=(int16_t)v;
+        }
+        for(int h=0;h<LIFE_H;h++) {
+            int32_t acc=0;
+            for(int j=0;j<LIFE_IN;j++)acc+=(int32_t)input[j]*life_w1[j][h];
+            float v=acc*(LIFE_S1/128.f)+life_b1[h];
+            hidden[h]=v>0.f?v:0.f;
+        }
+        for(int c=0;c<LIFE_C;c++) {
+            float a=life_b2[c];
+            for(int h=0;h<LIFE_H;h++)a+=hidden[h]*(float)life_w2[h][c]*LIFE_S2;
+            neural[c]=a*.2f;
+        }
+        float u=s[0],v=s[1],uvv=u*v*v;
+        exact[0]=.16f*feat[8]-uvv+feed[mode]*(1.f-u);
+        exact[1]=.08f*feat[9]+uvv-(feed[mode]+kill[mode])*v;
+        exact[2]=.09f*(v-s[2])+.035f*feat[10];
+        exact[3]=.035f*(fabsf(feat[9])-s[3])+.025f*feat[11];
+        exact[4]=.016f*(1.f-s[4])-.022f*v*s[4]+.055f*feat[12];
+        exact[5]=.016f*(.5f-s[5])+.05f*feat[13];
+        exact[6]=.027f*(v-s[6])+.02f*feat[14];
+        exact[7]=.009f*(v-s[7])+.012f*feat[15];
+        for(int c=0;c<LIFE_C;c++)
+            dst[i].a[c]=bound(s[c]+mix*neural[c]+(1.f-mix)*exact[c]);
+    }
+    current=!current;
+    if(++life_steps%109==0){
+        disturbance(1,(int)(next_rand()&31),(int)(next_rand()&31),3);
+    }
+}
+static void write_texture(void) {
+    uint8_t *pixels=(uint8_t*)tex.buffer;
+    for(int y=0;y<N;y++) {
+        uint8_t *row=pixels+y*tex.stride;
+        for(int x=0;x<N;x++) {
+            const float *s=state[current][index_of(x,y)].a;
+            float contour=fabsf(s[1]-state[current][index_of(x+1,y)].a[1])+
+                          fabsf(s[1]-state[current][index_of(x,y+1)].a[1]);
+            float f=24.f+175.f*s[1]+42.f*s[2]+135.f*contour;
+            f+=11.f*phase_sin[((x*11+y*7+(int)(frame>>2))&255)];
+            row[x]=(uint8_t)(f<0.f?0.f:(f>255.f?255.f:f));
+        }
+    }
+    data_cache_hit_writeback(tex.buffer,tex.stride*N);
+}
+static void update_palette(void) {
+    static const uint8_t anchors[3][4][3]={
+        {{4,12,21},{9,184,160},{244,96,37},{190,12,169}},   /* coral */
+        {{7,5,31},{60,13,172},{244,28,121},{255,205,52}},   /* bloom */
+        {{2,13,42},{11,150,219},{125,255,176},{246,37,122}} /* aurora */
+    };
+    for(int i=0;i<256;i++) {
+        int index=(i*2+(int)(frame>>2))&255;
+        int a=index>>6,b=(a+1)&3, frac=index&63;
+        const uint8_t (*p)[3]=anchors[mode];
+        int r=(p[a][0]*(64-frac)+p[b][0]*frac)>>6;
+        int g=(p[a][1]*(64-frac)+p[b][1]*frac)>>6;
+        int bl=(p[a][2]*(64-frac)+p[b][2]*frac)>>6;
+        palette[i]=rgba5551(r,g,bl);
+    }
+    data_cache_hit_writeback(palette,sizeof(palette));
+}
+static void render_wedges(void) {
+    rdpq_set_mode_standard();
+    rdpq_mode_zbuf(false,false);
+    rdpq_mode_persp(false);
+    rdpq_mode_combiner(RDPQ_COMBINER_TEX_FLAT);
+    rdpq_mode_tlut(TLUT_RGBA16);
+    rdpq_mode_filter(FILTER_BILINEAR);
+    rdpq_set_prim_color(RGBA32(155,155,155,255));
+    rdpq_texparms_t parms={.s.repeats=REPEAT_INFINITE,.t.repeats=REPEAT_INFINITE};
+    rdpq_tex_upload(TILE0,&tex,&parms);
+    rdpq_tex_upload_tlut(palette,0,256);
+    float rotation=frame*.0038f;
+    float cs=cosf(rotation),ss=sinf(rotation);
+    float uvspin=frame*.009f,ucs=cosf(uvspin),uss=sinf(uvspin);
+    for(int k=0;k<SLICES;k++) {
+        float ax=wedge_c[k]*cs-wedge_s[k]*ss;
+        float ay=wedge_s[k]*cs+wedge_c[k]*ss;
+        float bx=wedge_c[k+1]*cs-wedge_s[k+1]*ss;
+        float by=wedge_s[k+1]*cs+wedge_c[k+1]*ss;
+        float r=225.f;
+        float rr=15.0f, off=(k&1)?-1.f:1.f;
+        float center[5]={160.f,120.f,16.f+3.f*off*phase_sin[(frame*2)&255],16.f,1.f};
+        float edge1[5]={160.f+r*ax,120.f+r*ay,
+             16.f+rr*cosf(.5f*PI*(k&3)+uvspin),16.f+rr*sinf(.5f*PI*(k&3)+uvspin),1.f};
+        float edge2[5]={160.f+r*bx,120.f+r*by,
+             16.f+rr*cosf(.5f*PI*((k+1)&3)+uvspin),16.f+rr*sinf(.5f*PI*((k+1)&3)+uvspin),1.f};
+        (void)ucs;(void)uss;
+        rdpq_triangle(&TRIFMT_TEX,center,edge1,edge2);
+    }
+}
+int main(void) {
+    t64_crash_recovery_install();
+    debug_init(DEBUG_FEATURE_LOG_USB|DEBUG_FEATURE_LOG_EMU);
+    timer_init();
+    joypad_init();
+    display_init(RESOLUTION_320x240,DEPTH_16_BPP,3,GAMMA_NONE,FILTERS_RESAMPLE);
+    rdpq_init();
+    for(int i=0;i<256;i++)phase_sin[i]=sinf((float)i*(2.f*PI/256.f));
+    for(int k=0;k<=SLICES;k++){
+        float a=2.f*PI*k/SLICES;
+        wedge_c[k]=cosf(a);wedge_s[k]=sinf(a);
+    }
+    tex=surface_alloc(FMT_CI8,N,N);
+    depth=surface_alloc(FMT_RGBA16,320,240);
+    reset_world();
+    write_texture();
+    debugf("LIFE,START,version=1,hybrid=1,cells=%d,channels=%d,q8weights=%d,period=%d\n",
+          CELLS,LIFE_C,LIFE_IN*LIFE_H+LIFE_H*LIFE_C,LIFE_NCA_PERIOD);
+    for(frame=0;;frame++) {
+        joypad_poll();
+        joypad_buttons_t pressed=joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        joypad_buttons_t held=joypad_get_buttons_held(JOYPAD_PORT_1);
+        if(pressed.r){mode=(mode+1)%3;reset_world();}
+        if(pressed.start)reset_world();
+        if(pressed.d_left)cursor_x=(cursor_x+31)&31;
+        if(pressed.d_right)cursor_x=(cursor_x+1)&31;
+        if(pressed.d_up)cursor_y=(cursor_y+31)&31;
+        if(pressed.d_down)cursor_y=(cursor_y+1)&31;
+        if(held.a)disturbance(1,cursor_x,cursor_y,3);
+        if(held.b)disturbance(0,cursor_x,cursor_y,3);
+        if(held.z)disturbance(2,cursor_x,cursor_y,3);
+        uint32_t started=TICKS_READ();
+        if((frame%LIFE_NCA_PERIOD)==0)sim_step();
+        if((frame%LIFE_NCA_PERIOD)==0)write_texture();
+        uint32_t inference=TICKS_SINCE(started);
+        update_palette();
+        surface_t *fb=display_get();
+        rdpq_attach_clear(fb,&depth);
+        render_wedges();
+        rdpq_detach_show();
+        model_ticks+=inference;draw_ticks+=TICKS_SINCE(started);sample_count++;
+        if((frame%120)==119) {
+            debugf("LIFE,FRAME,frames=%lu,steps=%lu,mode=%d,model_us=%lu,frame_us=%lu\n",
+                (unsigned long)(frame+1),(unsigned long)life_steps,mode,
+                (unsigned long)TICKS_TO_US(model_ticks/sample_count),
+                (unsigned long)TICKS_TO_US(draw_ticks/sample_count));
+            model_ticks=0;draw_ticks=0;sample_count=0;
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "training_method": "CPU NumPy one-step supervised teacher distillation",
+  "teacher": "coupled Gray-Scott + pigment/nutrient/memory differential rules",
+  "train_count": 22000,
+  "heldout_count": 2576,
+  "steps": 1300,
+  "learned_int8_weights": 1040,
+  "learned_float_biases": 48,
+  "heldout_mse_float": 7.75202988734236e-06,
+  "heldout_mse_q8": 1.2118579434172716e-05,
+  "heldout_zero_delta_mse": 0.0028441851027309895,
+  "quantized_ratio_to_zero": 0.004260826562426068
+}
