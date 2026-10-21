@@ -66,7 +66,8 @@ Run plan as above with `vi_mode_ab_v2`; every session's stderr must show `parked
 
 Sessions 15:49-17:45 PDT under `sc64_session` (owner selector 16:2x "When Sol is idle": paused 16:14-16:52 for Sol), order
 1,2,3,0 x 2. Raw: `/Volumes/NVM/Tensor64-Private/working/vi_mode_ab_v2/run_r<r>_mode_<m>/strict.json`, `batch.log` (zhash
-e4738384...), analyzer output `analysis_20261020-1808.txt` (zhash b318d2d1...; `scripts/analyze_vi_mode_ab.py --root` that dir).
+e4738384...), analyzer output `analysis_20261020-1808.txt` (zhash b318d2d1...; `scripts/analyze_vi_mode_ab.py --root` that dir) and,
+after the analyzer learned to print every frozen verdict (V1-V10, V7 split a/b, V8b), `analysis_20261020-1820_verdicts.txt`.
 All 8 sessions strict `accepted_bit_exact` (5 prompts, ids/tokens/logit CRC) and all 8 teardowns logged `parked console on
 019da4e5`. The closing `sc64_console_reset.py` park check first failed at 18:05 with `NameError: name 'os' is not defined` (a
 script bug from 7069211, after the console had verified responsive; fixed + regression test 9a2e259) and passed on retry 18:07.
