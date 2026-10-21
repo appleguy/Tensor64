@@ -126,6 +126,19 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~10:45 10-21 (restart #67, mid-turn) | "Where is that report link?" (REPEAT of 10:3x: the 10:4x answer was in the last turn before the self-clear and did not reach the owner) | chat + file card | ANSWERED: SendUserFile of owner-reports/tensor64-status-20261021.html + LAN link http://scotts-mac-pro.local:18090/tensor64-status-20261021.html (HTTP 200 checked). Lesson: put the link in a file card, not only in a final chat line before a clear |
 | ~10:5x 10-21 (relayed by glm-lead) | owner rejected re-running W4/W6 (old) on GLM-5.3 Flash vs DeepSeek V4.1 Flash (WRX80 3090): wants NEW, useful work to compare them | prompts_fresh3_20261021.json (glm-lead staging t64-prompts/, sha256 e5ae5554...d5e6): t64_16 S1 NLL (graded by CDB2/CDB3/CDB1_s1997 verdicts), t64_17 Engram v2 RSP cost (SOL11 console), t64_18 SD/PI schedule (SOL10 console); answers -> answers_fresh3_20261021/<model>/ | SENT 10:5x; OPEN: score hit/miss + abs error as each result lands; table -> glm-lead + z-agent-lead |
 
+## RESTART #68 (11:2x PDT 2026-10-21, self-clear) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Goal review: S1-pick goal stays PAUSED (no CDB2/CDB3 verdict yet; CDB2 ETA ~11:50); NEW /goal = SOL11 real-Engram console
+  measurement (file state/z-agent/goals/t64-codesign.txt; interrupt rule: a CDB2/CDB3 verdict -> apply s1_pick_rule first).
+  Owner ask 10:45 "Where is that report link?" = row 127 ANSWERED (file card at #67); link repeated in chat at #68.
+DONE: task ab1c341 (docs/research_notes/2026-10-21_task_sol11_engram_real_build_v1.md: flag X5V6_ENGRAM_REAL, real hash+LBA map,
+  scale sanitizer, fused 1024x512 rsp_gemv, update applied only on the 4 timed tokens (prefill computes, discards), post-hoc
+  X5_ENGRAM_ROWS + host replay, builds build_sol11_r1/<standin|real>/{g3l2,g4l2}) -> zd 20261021-112417-3e12 (router: Sonnet
+  medium, pane wA:p2D). ONE bg wait: tmp/t64-codesign/wait_s1_chatgpt_zd.sh e2cd39b 20261021-112417-3e12 (ledger CDB2/3 verdict,
+  thread-driver line, zd result, or 3 h).
+NEXT: on ZD: review the diff (every file), fix/ask; then console g3l2 ctl,real x3 interleaved (run_heldout_x5_v6_physical.py
+  --build .../build_sol11_r1/<v>/g3l2 --wait-lock 600), strict verify, score SOL11 (a)-(e) vs matched control, results note +
+  ledger row, owner told, fresh3 t64_17. On LEDGER: s1_pick_rule (HANDOFF #68 NEXT (a)). On THREAD: SOL10 v2 (zd 4c6c) files.
+
 ## HANDOFF #68 (11:2x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal PAUSED by me (waits on CDB2/CDB3 GPU verdicts); text in /Volumes/NVM/AI Agent Runtime/state/z-agent/goals/t64-codesign.paused.txt.
   Items 1,2,4 DONE (pick rule 02410f7 frozen before verdicts; CDB1_s1997 row rank 4; R5 sent, t64-lead argv check 78501f0 = adamw lr 0.002 both).
