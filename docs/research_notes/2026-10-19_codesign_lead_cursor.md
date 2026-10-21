@@ -117,6 +117,7 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 
 | ~23:4x 10-20 (relayed by zvoice-lead) | "Tell the others to let Qwen idle until 2am except for z-voice; after that they can scale up using it as a zd target and agentic helper, and test batch widths, etc." (Qwen3.8 Flash-Next, Mac gateway :18083) | this row | STANDING: send nothing to it before 2:00 AM PDT 10-21; after that it may be a zd target / helper. I use none now |
 | ~00:5x 10-21 (relayed by zvoice-lead) | "Unload persona models and unblock other work that would have waited to 2AM. Load and use batched Qwen, tape simulator, etc" | this row; supersedes the 2 AM hold above | STANDING: Qwen (:18083) open now as zd target / agentic helper / batch-width tests; Mac Host Lead decides reload (currently evicted). Nothing of mine was waiting on it |
+| 09:2x 10-21 | "How should we reduce unnecessary chattiness between your lane and the training lane? or do you think it's working relatively efficiently, and you know when to go deep on architecture?" -> selector (multi): "Pull FYI, push decisions (Recommended)" (desc: "t64-lead messages me only when a result changes the architecture pick or a physical candidate, or when GPUs need rows. Everything else stays in the ledger, which I read at restart and after my own commits. Would have cut this session's 6 wake-ups to about 2.") + "Standing row backlog" (desc: "I keep 2-3 pre-registered, trainer-ready rows queued ahead in a shared file, and t64-lead pulls from it when a GPU goes idle, with no message round trip. Today 3 GPUs sat idle because I had no rows ready.") | this row; herdr to t64-lead 09:3x (owner choice verbatim); backlog file experiments/t64_quality/codesign_row_backlog_v1.json | STANDING: read ledger at restart + after own commits (git log origin/main -- docs/research_notes/ULTRA_DECISION_LEDGER.md); keep >= 2 pre-registered trainer-ready rows in the backlog; first fill = HANDOFF #58 NEXT 1 |
 
 ## HANDOFF #58 (09:2x PDT 2026-10-21, self-clear at ~200k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 No /goal active (x5 v5 goal met at #57). Owner asks: none new except the Qwen rows (hold lifted 00:5x).
@@ -126,6 +127,8 @@ PICK INPUT COMPLETE: ledger row 'G2 2.8B WAVE: COMBO_C4 SEED SPREAD' (08:4x): CO
   PROMISING-SMALL, default OFF (991f6ab); a NorMuon arm in my next wave needs its own pre-registration.
 PEER t64-lead 09:2x: WRX80 GPU 0, GPU 1 and 3090 IDLE, no queued rows; "send run specs (wave rows, paired NorMuon arm with a
   pre-registration, probes) and I'll append + prioritise; reply only if you have rows". I had none ready -> did NOT reply.
+NEXT 0: owner 09:2x selector -> standing row backlog: write NEXT 1's rows into experiments/t64_quality/codesign_row_backlog_v1.json
+  (create it; queue-row format + prereg rule per row) so t64-lead pulls when idle; keep >= 2 rows ahead from now on.
 NEXT 1 (set a /goal for it; no owner decision needed to design): propose COMBO_C4 as the architecture base (ledger row) + a scale-up
   wave of 3-4 trainer-ready rows on COMBO_C4 for the idle GPUs (650M tokens like wave40, X0/COMBO_C4 controls reused), send to t64-lead.
   Levers: (a) Engram table size on SD (ms ~flat: same 8 reads/token): current engram_v2 orders [2,3], heads 4, d_head 64, rows
