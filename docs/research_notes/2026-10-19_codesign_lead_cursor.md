@@ -115,6 +115,35 @@ Charter: `2026-10-19_codesign_lead_charter_v1.md` (owner's verbatim words). Trac
 | ~20:3x 10-20 | "Just like my memory advice, don't be overly strict with the time budget — we can detune and optimize some things later, but not easily add big quality wins like engrams on SD" | this row; Pareto/arm rules: time stretch tier like memory; relayed verbatim to t64-lead | STANDING: never drop a quality win (esp. Engram on SD) for a small ms overshoot; list overshoot + recovery levers instead |
 | ~20:3x 10-20 | "We have to get the overlap and buffer schedule flawless. Any tooling / simulation to help us do this would be great and we can get senior reviews on it over time." | upstream-first survey task + schedule-sim/trace workstream (this session); x5 v4 ROM emits event traces | IN PROGRESS: survey 7479b19 reviewed+accepted 20:5x (SimPy 4.1.2 / CP-SAT 9.15 versions verified on PyPI); step 1 = ISR ring bounded model check (task e0fd81e, zd 20261020-205343-18db agy-sonnet high); step 2 = canonical event schema + SimPy replay after x5 v4 trace format lands; step 3 = CP-SAT tiny-case vs exhaustive; Perfetto view free (v4 emits Chrome JSON) |
 
+## HANDOFF #53 (23:0x PDT 2026-10-20, self-clear at ~202k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+/goal ACTIVE (goals/t64-codesign.txt, unchanged at restart #52: KEPT). Owner asks: none new since #47.
+- a2f0 (agy-flash high) DONE 22:48: a3ec7db (ROM + verifier + tests) + 99ac405 (receipt build_r2: F1024 9509aa9a..., F1344
+  22d1f04c...). MY REVIEW SO FAR: ROM diff items 1-4 OK (hold now after sd_service(true) in stream_token_end; per-token SD stats
+  reset per token at x5v5_main.c:846; between steady windows only w7_window_close_p5 (prints only on a latched error), 32 KB
+  logits memcpy (j<3), stage memcpy, array stores, memset, sd_stats_reset, w7_window_begin: no sc64aux_poll / sample_heap ->
+  DROP the `steady_poll_between_tokens` sweep, reason = ROM structure). Prefill calls sd_token_start every step (800), chain
+  re-init per case (756), sample_heap at 976 runs while steady_logits are held (peak includes them).
+  RECEIPT RDRAM ESTIMATES ARE WRONG (6,350,656 / 7,093,696 vs v4 MEASURED-PHYS 6,838,256 / 7,587,008): use ANALYTIC = v4 measured
+  + trace delta 73,728 B (v5 caps 16384+2048 vs v4 8192+1024 events x 8 B) -> single-token F1024 6,911,984, F1344 7,660,736;
+  steady + 3 x 32,768 logits = 7,010,288 / 7,759,040; interval [-4 KB, +16 KB] (code/static drift); ROM per-width limits
+  7,597,480 (F1024) / 8,357,228 (F1344, stretch) -> P(all under ROM limit) = 0.95. State model-relevant RDRAM = measured - trace
+  147,456 - steady logits 98,304 (instrumentation). Note the receipt error in the model_fit line.
+  VERIFIER: read lines 1-340 of experiments/t64_quality/verify_heldout_x5_v5.py (invariants 1-6 + to_chrome restored; steady
+  pass attribution by TOKEN_BEG arg / idx//12). STILL TO CHECK lines 340-593 against the v4 checks at 938fc74 (copy:
+  /Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/v4_verifier_938fc74.py): token id + CRC for all 4 steady tokens vs expected.json;
+  window_prints == 0; LBA/entry vs host hash per token (lookup(ids, pos, j)); X5SEC sector halves + host Engram oracle;
+  ticks_per_sec required (no 93.75M default); markers/TRUNCATED; cache tick fields; every plan field; trace starts/ends at a
+  token window; unexpected cases; X5_SD_TOK vs trace agree; strict.json steady fields.
+NEXT 1: finish verifier review (fix small defects myself; else a fix task); run `python3 -m pytest -q
+  experiments/t64_quality/test_heldout_x5_v5.py` + host sched tests (benchmarks/n64/heldout_x5_v5 Makefile test targets).
+NEXT 2: fill /Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_predictions_draft.md (@@ placeholders) -> table from
+  `python3 "/Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_pred_table_gen.py" docs/research_notes/2026-10-20_x5v5_phase_model_output_v1.json steady_poll_between_tokens`
+  (steady intervals become [480.5, 495.1] / [568.6, 585.9]); RDRAM as above; save as docs/research_notes/2026-10-20_x5v5_predictions_v1.md;
+  commit + push BEFORE the first console session.
+NEXT 3: console per HANDOFF #51 NEXT 4 (receipt HIL commands with build_r2, x3 per ROM, sc64_session, --wait-lock 600).
+model_fit TO RECORD: c79c agy-flash high (partial, see #51); 5dae claude-sonnet high (good); a2f0 agy-flash high: fixes 1-4 right,
+  verifier restored (review pending), receipt RDRAM estimates wrong by ~490 KB (caught by Opus review).
+
 ## HANDOFF #51 (22:3x PDT 2026-10-20, self-clear at ~205k per hook) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
 /goal ACTIVE (goals/t64-codesign.txt): x5 v5 hold + steady state, predictions frozen before console. Owner asks: none new since #47.
 - Phase model v2 fb853b1 (zd 5dae, claude-sonnet high, $2.96): REVIEWED + ACCEPTED. 31 tests pass; in-sample 7 v4 cases <= 0.13%;
@@ -1418,3 +1447,4 @@ Facts for picks (kept):
 - 22:4x levers + 2.8B arm list 0474e0e sent to t64-lead (2.8B wave pre-registered by t64-lead after the f684 fixed G2-val verdict). t64-lead: wave40 COMBO_C4 final.pt (3,318,087,055 B) at WRX80 T:\z-scratch\t64q1\runs\longq_G2W1_COMBO_C4_20261013\final.pt (+ receipt.json, run_meta.json) -> BACKLOG: real Engram v2 compute probe (not this goal).
 - 22:5x NEXT 3 DONE: 243751c's race is the v2 predicate MUTANT (P1, finalized read first); production w7_chain_stalled (P2) and the sd_hold PI exclusion (P7) are VERIFIED on x5v4_chain.h, and x5v5_chain.h/x5v5_ring_sched.h differ from v4 only in comments/names -> no false p5_deadlock from the predicate in v5: it returns false while sd_hold is set, sd_hold is written only by main with interrupts masked (x5v5_main.c 497/506/517/524/670 pre-a2f0), and the pass-0 wait loop calls sd_service(false) each spin, so the hold clears once the PI is idle. Not covered: 337a's main is x5v4's call order, so v5's boundary-hold order is not model-checked (not this goal). Re-check the writer lines in a2f0's final diff, plus: does every step (incl. prefill) reach sd_token_start after token_end arms the hold?
 - 23:0x prefill check: every prefill step calls sd_token_start (x5v5_main.c:800), so the hold armed at each token_end clears at the next step; chain re-init per case (756). Predictions DRAFT (not committed, not frozen): /Volumes/NVM/AI Agent Runtime/tmp/t64-codesign/x5v5_predictions_draft.md (@@ placeholders: ROM shas, drop reason, table, RDRAM from build_r2 receipt); table generator x5v5_pred_table_gen.py <json> <excluded sweeps> (drop steady_poll_between_tokens only if build_r2 has nothing between steady tokens). Waiting: ONE bg `zd wait` on a2f0 (out tmp/t64-codesign/wait_a2f0.json). Then HANDOFF #51 NEXT 1 review -> fill draft -> commit+push -> console.
+- 2026-10-20 23:0x PDT handoff #53: a2f0 landed (a3ec7db, 99ac405); ROM diff reviewed OK, receipt RDRAM wrong (use v4 measured + deltas); verifier review half done; self-clear at ~202k.
