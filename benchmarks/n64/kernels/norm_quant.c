@@ -30,12 +30,12 @@ bool t64_quantize_act(const float *x, unsigned cols, t64_quant *q) {
     q->scale = amax / 8191.0f;
     q->cols = cols;
     float inv = 1.0f / q->scale;
-    unsigned num_groups = cols / 64;
+    unsigned num_groups = (cols + 63) / 64;
     for (unsigned g = 0; g < num_groups; g++) {
         int32_t sum = 0;
         const float *xg = x + g * 64;
         int16_t *ag = q->act + g * 64;
-        for (unsigned j = 0; j < 64; j += 4) {
+        for (unsigned j = 0; j < (g * 64 + 64 <= cols ? 64u : cols - g * 64); j += 4) {
             long a0 = lrintf(xg[j + 0] * inv);
             long a1 = lrintf(xg[j + 1] * inv);
             long a2 = lrintf(xg[j + 2] * inv);
@@ -75,12 +75,12 @@ bool t64_norm_quant(const float *x, const float *gamma, unsigned d, t64_quant *q
     q->scale = amax / 8191.0f;
     q->cols = d;
     float inv_scale = 1.0f / q->scale;
-    unsigned num_groups = d / 64;
+    unsigned num_groups = (d + 63) / 64;
 
     for (unsigned g = 0; g < num_groups; g++) {
         int32_t sum = 0;
         int16_t *ag = q->act + g * 64;
-        for (unsigned j = 0; j < 64; j += 4) {
+        for (unsigned j = 0; j < (g * 64 + 64 <= d ? 64u : d - g * 64); j += 4) {
             unsigned idx = g * 64 + j;
             float y0 = y_out ? y_out[idx + 0] : ((x[idx + 0] * inv) * gamma[idx + 0]);
             float y1 = y_out ? y_out[idx + 1] : ((x[idx + 1] * inv) * gamma[idx + 1]);

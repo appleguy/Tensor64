@@ -34,7 +34,7 @@ typedef struct {
     uint32_t engram_cart_addr[8];
 } e_model;
 
-typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[E_MAXCOLS / 64]; float scale; } e_quant;
+typedef struct { int16_t act[E_MAXCOLS] __attribute__((aligned(16))); int32_t sums[(E_MAXCOLS + 63) / 64]; float scale; } e_quant;
 
 /* Profiling stages (ticks accumulated by e_step when clock != NULL). */
 enum { S_EMBED, S_NORM, S_QUANT, S_GEMV, S_EPI, S_ROPE, S_KVSTORE, S_AQUANT, S_AKEY, S_ASOFT, S_AVAL, S_AFIN,

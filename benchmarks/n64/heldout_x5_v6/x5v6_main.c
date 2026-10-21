@@ -159,9 +159,9 @@ static bool guards_ok(void) {
 }
 static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) {
     (void)ctx;
-    if (m->rows % 32 || m->cols % 64 || m->rows * 4u > DOT_BYTES) return false;
+    if (m->rows % 32 || m->cols % 32 || m->rows * 4u > DOT_BYTES) return false;
     kernel_cache_wb(q->act, m->cols * sizeof(int16_t));
-    kernel_cache_wb(q->sums, (m->cols / 64) * sizeof(int32_t));
+    kernel_cache_wb(q->sums, ((m->cols + 63) / 64) * sizeof(int32_t));
     rspq_write(scaled_overlay, 1, w7_phys24(m->codes), w7_phys24(q->act), w7_phys24(raw), m->rows,
                w7_phys24(m->scales), w7_phys24(q->sums), m->cols / 64, 0);
     uint16_t id = rsp_arg(rsp_kind_next); rsp_kind_next = 0;
@@ -169,6 +169,26 @@ static bool rsp_gemv(void *ctx, const e_mat *m, const e_quant *q, int32_t *out) 
     rspq_flush(); x5t(EV_RSP_WAIT_BEG, id); rspq_wait(); x5t(EV_RSP_WAIT_END, id);
     kernel_cache_inv(raw, m->rows * 4u);
     unpack_dots(raw, m->rows, out);
+    /* The cartridge stores a compact 8x32 tile, never 704 padded columns.
+     * RSP evaluates the ten full tiles; the CPU accumulates the final 32-column
+     * Q15 dot with identical per-tile signed floor rounding. */
+    if (m->cols & 63u) {
+        unsigned g = m->cols / 64;
+        size_t code_off = (size_t)g * (m->rows / 8) * 256;
+        size_t code_len = (size_t)(m->rows / 8) * ((m->cols & 63u) * 4);
+        data_cache_hit_invalidate((void *)(m->codes + code_off), code_len);
+        data_cache_hit_invalidate((void *)(m->scales + g * (m->rows / 8) * 2), (m->rows / 8) * 2);
+        for (unsigned row = 0; row < m->rows; ++row) {
+            int32_t dot = 0;
+            for (unsigned j = 0; j < (m->cols & 63u); ++j)
+                dot += e_code(m, row, g * 64 + j) * (int32_t)q->act[g * 64 + j];
+            int64_t prod = (int64_t)dot * e_scale_q15(m, row, g);
+            int64_t tail = prod >= 0 ? prod / 512 : -((-prod + 511) / 512);
+            int64_t sum = (int64_t)out[row] + tail;
+            if (sum > INT32_MAX || sum < INT32_MIN) return false;
+            out[row] = (int32_t)sum;
+        }
+    }
     return true;
 }
 static bool rsp_key(void *ctx, unsigned l, const int16_t *qc, int32_t *dots) {
