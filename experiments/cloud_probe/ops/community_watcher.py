@@ -30,6 +30,7 @@ SSH_KEY = STATE / "t64_oneoff_ed25519"
 SPEND_FILE = STATE / "community_spend.json"
 LOG_FILE = STATE / "community_watcher.log"
 LAUNCH_LOG = STATE / "launch_log.jsonl"
+BAD_HOSTS = STATE / "bad_hosts.json"
 WORK = Path("/Volumes/NVM/AI Agent Runtime/tmp/t64-lead/cloud_ladder")
 REPO_TAR = WORK / "repo.tar"
 DATA_DIR = WORK / "ladder_data_650m"
@@ -258,6 +259,10 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
             result = "no direct 22/tcp within %ds" % SSH_WAIT_S
             return
         log(f"SSH direct {host}:{port}")
+        bad = json.loads(BAD_HOSTS.read_text()) if BAD_HOSTS.exists() else {}
+        if host in bad:
+            result = f"known bad host {host} ({bad[host]})"
+            return
         for _ in range(12):  # sshd may lag the mapping
             if rssh(host, port, "true", 30).returncode == 0:
                 break
@@ -268,6 +273,12 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
         if conn:
             result = conn_test(host, port, pid, p, gpu, price)
             return result
+        cu = rssh(host, port, "python3 -c 'import torch;print(torch.cuda.get_device_name(0))'", 120)
+        if cu.returncode != 0:  # 21:31 and 21:44 10-21: host 38.65.239.56 'CUDA unknown error' after a 1.3 GB upload
+            bad[host] = "torch.cuda init failed " + time.strftime("%FT%T%z")
+            BAD_HOSTS.write_text(json.dumps(bad, indent=1))
+            result = "cuda init failed on host " + host
+            return
         env = {**os.environ, "RUNPOD_SSH_KEY": str(SSH_KEY)}
         r = subprocess.run([str(OPS / "ladder_stage.sh"), host, str(port), "community", str(REPO_TAR), str(DATA_DIR)],
                            capture_output=True, text=True, timeout=1800, env=env)
