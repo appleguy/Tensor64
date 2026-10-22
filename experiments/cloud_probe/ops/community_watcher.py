@@ -43,9 +43,9 @@ IMAGE = "runpod/pytorch:1.0.3-cu1281-torch291-ubuntu2404"
 
 # card id -> (price ceiling $/h, per-session cap $). Only the 4090 is live until its check passes; others via --also.
 CEILING = {
-    "NVIDIA GeForce RTX 4090": (0.34, 2.0),
+    "NVIDIA GeForce RTX 4090": (0.34, 5.0),   # per-pod cap $5: owner selector 10-22 ("Can raise per pod cap to $5")
     "NVIDIA RTX A5000": (0.20, 2.0),
-    "NVIDIA GeForce RTX 3090": (0.15, 2.0),
+    "NVIDIA GeForce RTX 3090": (0.25, 5.0),   # owner selector 10-22: "Add RTX 3090 to $0.25/h (Recommended)"
     "NVIDIA GeForce RTX 5090": (0.44, 2.0),
     "NVIDIA GeForce RTX 5080": (0.39, 0.5),
     "NVIDIA RTX A6000": (0.27, 2.0),
@@ -55,6 +55,7 @@ TOTAL_CAP_USD = 10.0        # owner 10-21 02:1x "$10 total, max $2 per probe" (+
 MIN_CUDA = (12, 8)
 SSH_WAIT_S = 150            # direct 22/tcp mapping must show within this or the pod is deleted
 GATE_TOK_S = 250_000        # steady 4090 tok/s needed to continue to the arms (Secure measured 327.9k)
+GATE_TOK_S_BY = {"NVIDIA GeForce RTX 3090": 150_000}  # ASSUMPTION 10-22: 3090 unmeasured, ~0.5x of the 4090 gate; revise after its first probe
 WATCH_MIN = 15              # reliability watch after the probe
 CONN_CEILING = 0.70         # owner 2026-10-21 (connectivity pods: any Community GPU "at a good price"): up to $0.70/h
 CONN_TOTAL_CAP = 3.0        # ... up to 3 h per pod and $3 total, inside the $10 cap
@@ -312,7 +313,7 @@ def session(api: Api, gpu: str, price: float, cuda: list[str], arms: str, dry: b
                 drops += 1
             time.sleep(30)
         log(f"WATCH done drops={drops}")
-        if min(rates) < GATE_TOK_S or drops:
+        if min(rates) < GATE_TOK_S_BY.get(gpu, GATE_TOK_S) or drops:
             result = f"gate FAIL rates={rates} drops={drops}"
             return
         pod_cost = lambda: (time.time() - t0) / 3600 * price
