@@ -91,21 +91,28 @@ Log: `2026-10-19_codesign_lead_log.md` (append; read tail -n 40 at restart). Bud
 | 09:0x 10-22 (owner relays Neural Life V20) | "... Once byte-exact Ares passes, request explicit bounded physical SC64 release for numerical/timing comparison, max 90 seconds, exact SHA, auto-park ... please reply RELEASE or HOLD when safe." | this row; reply in chat 09:1x | RELEASE #12 given in chat: one session <=90 s, exact SHA, only when status shows no lock holder AND no other live reservation, reserve neural-life, sc64_session auto-park, release; valid to 13:00 PDT; batch v7 yields to it |
 | 09:1x 10-22 | "How do you feel about our current agentic design for Tensor64? What's the best way to ensure you're using ChatGPT Web effectively? Neural Life is on ChatGPT Web too." -> selectors: console "First-come queue (Recommended)" (desc: "I fix the reservation code so a waiting session gives way only to reservations made before its own, and zagent-lead reviews it before it lands. Any agent, Neural Life included, reserves with a session limit and waits its turn, and you stop relaying RELEASE/HOLD. You still approve physical resets and anything beyond the session limit."); cap "Count it (Recommended)" (desc: "Every live ChatGPT thread counts, whoever started it. I close fbea after its current review turn, and I don't open a new thread while SOL10 and Neural Life are both live.") | chat answer 09:1x; patch scratch fifo_reservations_v1.patch -> zagent-lead e1c9c1fd | OPEN: land FIFO patch (holding the lock) after zagent-lead OK, then tell owner Neural Life can reserve directly. fbea CLOSED 09:2x. STANDING: count every live ChatGPT thread (SOL10 + Neural Life now = cap) |
 | 09:2x 10-22 | "How far have we gotten understanding the potential of using extra FPGA space on the SC64?" | chat answer 09:2x (survey 2026-10-21_sc64_fpga_datamover_survey_v1.md, BRAM physical 0eb5a87, t64_19 unanswered) | ANSWERED in chat; follow-up = short-DMA BRAM variant idea (below A2 in priority) |
+| 09:2x 10-22 | "Is there anything that would help us write tightly sequenced RSP microcode, CPU bus interactions, modeling the internal pipelines etc more effectively? I am thinking something like an event-based simulator rather than a purely analytical one." -> selector answer: "ares RSP profiler (Recommended), Event-based token sim (Recommended), Plan to do the CPU pipeline work later. I like using CP-SAT for schedule search and Perfetto for timelines. Verify the SimPy choice." (descs: ares = "I patch ares (our corpus copy) to dump stalls and dual-issue per RSP instruction, run our GEMV/attention kernels, and check its cycle counts against 3-4 console kernels before trusting it. Small; I do it myself after the A2 batch is scored. Shows where the 76% of RSP issue slots go."; event sim = "SimPy replay of the ROM event traces (CPU, RSP, PI, SD, interrupts, buffer slots), with console-measured durations and contention rules; first test is replaying held-out runs within 10%, then what-if and CP-SAT search. Local GLM/DS write it (free; glm-lead schedules the model window), I review every diff.") | chat 09:2x; HANDOFF #108 NEXT 3-4 | OPEN: ares RSP profiler (me); SimPy re-verify (upstream-first, alternatives) then event sim via GLM/DS (glm-lead); CP-SAT + Perfetto kept; CEN64 CPU later |
+| 09:3x 10-22 | "You can proceed with the rule change, just stay on top of consolidating worktrees (maybe this should be the responsibility of the cheaper training lead agent)" (= zagent-lead A73 step 4) | relayed verbatim zagent-lead e50ceb04 + t64-training 10b758cf | OPEN: Tensor64 AGENTS.md + check_upstream_main_only.sh per-checkout once-per-session guard (lease base ancestry, any leased branch, lane cap) after zagent-lead's wt.py lease format; diff to zagent-lead; consolidation owner = zagent-lead assigns (owner suggests t64-training) |
 
-## HANDOFF #107 (09:1x PDT 2026-10-22) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
-Live /goal = owner's general goal (goals/t64-codesign.txt), KEPT 08:5x (outcome current, proof transcript-visible, no clock target).
-SCR(old) = /Volumes/NVM/AI_Agent_Runtime/tmp/claude-501/-Volumes-NVM-AI-Coding-Projects-Tensor64/0d8ede1c-9c1d-421e-ad2a-01a93ee5716e/scratchpad
-DONE #107: pin-at-session-start 203ef3d (landed holding the SC64 lock; item 2 = no multi-session callers; zagent-lead told 64e3d258);
-scorer P1G/P2G 339f596 (P1/D n=3 re-score identical). SOL10 branch rebased twice mid-run (my 370e5a7 + t64-training f89b0cb pushes
-would have discarded its 08:54 s1 via the isolated ancestry check; s1 strict PASS). Cursor rows closed -> archive 20261022-0904.
-LIVE: batch v7 (Private heldout_x5_v6_a2moe/captures/a2_batch_v7.py, tab wA:t20, index captures/t64codesign_batch_v7.jsonl): before EACH
-session waits for no lock + no other reservation (80 s) and, until 09:15, for neural-life #11; then P2gap_r1, P1gap_r1, P2gap_r2, P2gap_r3.
-SOL10 thread (reservation chatgpt-sol10-stage) runs stage s2/s3 in its worktree (pinned code now). fbea turn 7 = read-only c5c6746 review.
-Sessions on code >= 203ef3d can be edited/pushed around freely; a push still makes agent branches stale for their NEXT start guard
-(rebase the clean SOL10 branch after my pushes).
-NEXT: (1) batch v7 done -> score P2G x3 + P1G x1 (+ v4 P1/D: r1_p1_attempt2, 20261022T142103Z_r2_P1, ..T143348Z_r3_P1, ..T133421Z_r1_D,
-..T141438Z_r2_D, ..T142723Z_r3_D) with codesign/couse_study_v1/score_a2_physical_v1.py -> REWRITE
-docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md (stale: P1 n=1) with P1/D n=3, P2 root cause (USB debug window),
-gap fix, P2G result; ledger entry; n64-research cart_sdram_map 'pending' -> result; tell owner the result. (2) fbea turn 7 answer ->
-act on findings, then `zd followup 20261022-030800-fbea --close`. (3) SOL10 stage s2/s3 -> review + merge when it reports.
-(4) worktree-process design: zagent-lead owns.
+## HANDOFF #108 (09:3x PDT 2026-10-22, self-clear at ~255k) - READ FIRST AFTER THE GOAL BLOCK + OWNER ASKS
+Live /goal = owner's general goal (goals/t64-codesign.txt), KEPT 08:5x. #107 detail: git show c4682f2 (cursor) + log.
+DONE #107: pin 203ef3d; scorer P1G/P2G 339f596; first-come SC64 reservations c538710 (zagent-lead OK); fbea CLOSED; zd holds
+for owner-driven ChatGPT threads (Neural Life 20261022-091019-e3fe, SOL10 20261022-091019-cdf3 = cap 2; close cdf3 with
+`zd followup 20261022-091019-cdf3 --close` when SOL10 reports); A73 corrections sent (dfb409ba). Since 203ef3d every branch is pinned:
+do NOT hold the SC64 lock for git work (09:10 my 15 s hold stopped SOL10's s3 check; it restarted s3 itself).
+LIVE: batch v7 (Private heldout_x5_v6_a2moe/captures/a2_batch_v7.py, tab wA:t20, index captures/t64codesign_batch_v7.jsonl):
+P2gap_r1 STRICT PASS (20261022T161845Z_P2gap_r1; USB-window gap fix works), P1gap_r1 running 09:26, then P2gap_r2, P2gap_r3.
+At restart: re-arm ONE background wait `while pgrep -f a2_batch_v7.py >/dev/null; do sleep 30; done` (O-061).
+SOL10 thread: stage s1/s2 strict PASS, s3 restarted 09:11 (captures_stage_boundary/20261022T161111Z_g5l2_stage_s3_attempt1);
+its driver rebases its own branch; my note NOTE_s3_rerun_by_t64codesign.md in its analysis dir.
+NEXT: (1) batch v7 done -> score P2G x3 + P1G x1 + v4 P1/D n=3 (r1_p1_attempt2, 20261022T142103Z_r2_P1, 20261022T143348Z_r3_P1,
+20261022T133421Z_r1_D, 20261022T141438Z_r2_D, 20261022T142723Z_r3_D) with codesign/couse_study_v1/score_a2_physical_v1.py; ADD a
+check that capture/sc64-info.txt says "64DD mode: Disabled" (fbea turn-7 finding: 64DD IPL maps SDRAM 0x3BC0000 +4 MiB, overlaps
+L9 if DD on) -> REWRITE docs/research_notes/2026-10-22_a2_cdb3moe_physical_results_v1.md (P1/D n=3, P2 root cause = libdragon USB
+debug window 0x3800000 clobbered L9 e5, gap fix c5c6746, P2G result, fbea review) + ledger + n64-research cart_sdram_map
+'pending' -> result; tell owner (it gates the A2 MoE design for training). (2) SOL10 report -> review + merge, close zd cdf3.
+(3) ares RSP profiler: patch corpus ares a776c509 (n64/rsp/rsp.hpp Pipeline: stallCount/dblIssueCount per PC) or port its
+rules; profile GEMV/attention kernels; validate vs 3-4 console kernel cycle counts; label EMULATOR. (4) SimPy re-verify
+(upstream-first: SimPy vs salabim / plain heapq DES / others; survey 2026-10-20_schedule_tooling_upstream_survey_v1.md), then
+GLM/DS task via glm-lead for the event replay of ROM traces (CPU/RSP/PI/SD/ISR/slots; CP-SAT + Perfetto). (5) A73 step 4
+Tensor64 guard/AGENTS.md change after wt.py lease format. Cursor ~41 KB: close rows at next handoff.
