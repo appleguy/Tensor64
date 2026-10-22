@@ -123,6 +123,10 @@ static stream_context stream;
 #ifndef X5V6_A2_ROUTER_DEFER
 #define X5V6_A2_ROUTER_DEFER 0
 #endif
+/* Opt-in fast PI DOM1 for the timed decode tokens; the builder strips it for OFF. */
+#ifndef X5V6_PI_FAST
+#define X5V6_PI_FAST 0
+#endif
 #if X5V6_A2_ROUTER_DEFER
 /* A2 P3: the next token's routes are computed in 128-element chunks inside the PI fence waits; token_end finishes
  * whatever is left (counted as forced, exposed). A load is issued once its own layer's route is final. */
@@ -691,6 +695,16 @@ static bool chain_quiesce(void) {
 }
 static void chain_resume(void) { disable_interrupts(); chain.stopped = 0; w7_chain_poll(&chain, &chain_hw); enable_interrupts(); }
 
+#if X5V6_PI_FAST
+/* DOM1 (5,4,15,0) streams cart SDRAM x1.314 byte-exact (MEASURED-PHYS PI sweep 2026-10-22, dc2eb8a). Every mix of PWD 4/5
+ * and RLS 0/1 is clean, so switching with a DMA in flight is safe. Only the timed decode tokens run fast; prefill, SD
+ * bring-up, the SC64 register aperture (ACS timing) and every USB log keep (5,5,15,1). */
+static uint32_t x5_dom1_pwd = 5, x5_dom1_rls = 1;
+static void x5_pi_fast_set(bool on) {
+    x5_dom1_pwd = on ? 4u : 5u; x5_dom1_rls = on ? 0u : 1u;
+    PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = x5_dom1_pwd; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = x5_dom1_rls;
+}
+#endif
 /* ---- Engram SD jobs (8 x 512 B reads per token) ---- */
 /* One-time SD bring-up in ROM A's order: default PI timing for cart_card_init and the sector-0 geometry guard, then the
  * fast DOM1 timing again. Lazy (first SD case) so the non-SD cases keep the accepted v3 PI state. */
@@ -781,7 +795,11 @@ static bool bram_issue(unsigned j) {
         io_write(X5B_CFG+8u, 1u);
         io_write(X5B_CFG, 's');     /* FPGA asserts BUSY on this write */
     }
+#if X5V6_PI_FAST
+    PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=x5_dom1_pwd; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=x5_dom1_rls;
+#else
     PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=5; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=1;
+#endif
     if (!ok) { X5_STEP_FAIL("bram_sc_issue", "j=%u,lba=%u,st=%08x", j, bram.lba[j], st); sd_failed=1; return false; }
     bram.reading=true; bram.issued++; bram_issued_total++;
     bram.issue_ticks += TICKS_READ()-t;
@@ -795,10 +813,18 @@ static bool bram_copy(unsigned j) {
     PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=12; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=2;
     bool busy = (io_read(X5B_CFG) & X5B_BUSY) != 0;
     int rc=bram_sc_status(&st);
+#if X5V6_PI_FAST
+    PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=x5_dom1_pwd; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=x5_dom1_rls;
+#else
     PI_REG_DOM1_LAT=5; PI_REG_DOM1_PWD=5; PI_REG_DOM1_PGS=15; PI_REG_DOM1_RLS=1;
+#endif
     if (rc) { X5_STEP_FAIL("bram_sc_read", "j=%u,rc=%d,st=%08x", j, rc, st); sd_failed=1; return false; }
     if (busy) bram.exposed_wait_ticks += TICKS_READ()-t;
+#if X5V6_PI_FAST
+    if (PI_REG_DOM1_LAT!=5 || PI_REG_DOM1_PWD!=x5_dom1_pwd || PI_REG_DOM1_PGS!=15 || PI_REG_DOM1_RLS!=x5_dom1_rls) {
+#else
     if (PI_REG_DOM1_LAT!=5 || PI_REG_DOM1_PWD!=5 || PI_REG_DOM1_PGS!=15 || PI_REG_DOM1_RLS!=1) {
+#endif
         X5_STEP_FAIL("bram_dom1", "j=%u", j); sd_failed=1; return false;
     }
     uint32_t c=TICKS_READ();
@@ -1473,6 +1499,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     e_stage_hook = stage_hook;
     x5t_on = 1;
     eng_timed = sd; eng_apply = sd && X5V6_ENGRAM_REAL;     /* real path: only the timed tokens update state.x */
+#if X5V6_PI_FAST
+    x5_pi_fast_set(true);
+#endif
 
     for (unsigned j = 0; j < num_timed; ++j) {
         unsigned dec_idx = first_timed_pos + j;
@@ -1523,6 +1552,9 @@ static case_result run_case(const case_cfg *cfg, unsigned rep, const uint8_t *pr
     x5t_on = 0; e_stage_hook = NULL;
     stream.trace_decode_boundaries = false;
     eng_timed = false; eng_apply = false;
+#if X5V6_PI_FAST
+    x5_pi_fast_set(false);
+#endif
 
     if (irq && !chain_quiesce()) { X5_STEP_FAIL("p5_quiesce", "case=%s,rep=%u,decode", name, rep); goto fail; }
 #if X5V6_SD_BRAM
@@ -1742,6 +1774,9 @@ fail:
     if (vi_blanked) *x5v6_vi_ctrl = vi_restore;
 #endif
     w7_in_window = 0; x5t_on = 0; e_stage_hook = NULL;
+#if X5V6_PI_FAST
+    x5_pi_fast_set(false);
+#endif
     if (irq) p5_stop();
     for (unsigned k = 0; k < 3; ++k) {
         if (steady_logits[k]) { free(steady_logits[k]); steady_logits[k] = NULL; }
@@ -1771,6 +1806,9 @@ int main(void) {
     PI_REG_DOM1_LAT = 5; PI_REG_DOM1_PWD = 5; PI_REG_DOM1_PGS = 15; PI_REG_DOM1_RLS = 1;
     if (PI_REG_DOM1_LAT != 5 || PI_REG_DOM1_PWD != 5 || PI_REG_DOM1_PGS != 15 || PI_REG_DOM1_RLS != 1) goto failed;
     w7_log("T64BENCH,X5_PI,lat=%u,pwd=%u,pgs=%u,rls=%u\n", PI_REG_DOM1_LAT, PI_REG_DOM1_PWD, PI_REG_DOM1_PGS, PI_REG_DOM1_RLS);
+#if X5V6_PI_FAST
+    w7_log("T64BENCH,X5_PI_FAST,lat=5,pwd=4,pgs=15,rls=0,scope=timed_decode_tokens\n");
+#endif
 #if X5V6_EMU
     w7_log("T64BENCH,X5V6_EMU,cart_init=skipped,cases=p5_steady_rep0\n");
 #else

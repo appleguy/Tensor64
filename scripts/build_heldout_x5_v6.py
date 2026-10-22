@@ -456,8 +456,15 @@ def strip_emu_optin(raw: str) -> str:
                             "#ifndef X5V6_EMU\n#define X5V6_EMU 0\n#endif\n")
 
 
+def strip_pi_fast_optin(raw: str) -> str:
+    """Fast DOM1 (5,4,15,0) in the timed decode tokens; every other build compiles the exact pre-PI-fast source."""
+    return strip_flat_optin(raw, "X5V6_PI_FAST", 8,
+                            "/* Opt-in fast PI DOM1 for the timed decode tokens; the builder strips it for OFF. */\n"
+                            "#ifndef X5V6_PI_FAST\n#define X5V6_PI_FAST 0\n#endif\n")
+
+
 def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = False, router_defer: bool = False,
-                      emu: bool = False) -> bytes:
+                      emu: bool = False, pi_fast: bool = False) -> bytes:
     """Default-off compiles *exact* legacy source, including __LINE__ locations.
 
     #if-disabled blocks otherwise perturb libdragon assert/debug line literals
@@ -471,6 +478,8 @@ def staged_main_bytes(*, vi_off: bool, a2: bool = False, stage_check: bool = Fal
         raw = strip_stage_check_optin(raw)
     if not router_defer:
         raw = strip_router_defer_optin(raw)
+    if not pi_fast:
+        raw = strip_pi_fast_optin(raw)
     if vi_off:
         return raw.encode()
     if not a2:
@@ -493,7 +502,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
               inst: Path, seed: int, engram: str = "standin", moe_e: int = 0, sd_bram: bool = False, opt: str = "",
               vi_off: bool = False, stage_check: bool = False, moe_shared: int = 672, moe_expert: int = 672,
               moe_router_gemv: bool = False, router_defer: bool = False, router_chunk: int = 128,
-              text_pad: int = 0, emu: bool = False) -> dict[str, Any]:
+              text_pad: int = 0, emu: bool = False, pi_fast: bool = False) -> dict[str, Any]:
     groups, loops = BUILDS[build]; f = moe_shared if moe_e else FFN
     if moe_e and engram != "standin": raise ValueError("MoE gate is stand-in Engram only")
     real = engram == "real"
@@ -521,7 +530,7 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
     hashes.update(staged_source(source, moe_e, router_defer, text_pad))
     cdir = source / CORE
     (cdir / "main.c").write_bytes(staged_main_bytes(vi_off=vi_off, a2=moe_e == 10, stage_check=stage_check,
-                                                      router_defer=router_defer, emu=emu))
+                                                      router_defer=router_defer, emu=emu, pi_fast=pi_fast))
     hashes["selected_main"] = w7.sha256((cdir / "main.c").read_bytes())
     oracle = compile_oracle(source, work, f, groups, loops, moe_e, moe_expert, moe_router_gemv)
     tokens_4 = host_expected_4tok(oracle, inputs["x5_full"], inputs["prompts"], f"x5v6_{build}_f{f}", oracle_dir, f, build, inputs["moe_experts"])
@@ -558,6 +567,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         hashes["x5v6_text_pad"] = str(text_pad)
     if emu:
         hashes["x5v6_emu"] = "ares_isviewer_p5_steady_rep0_v1"
+    if pi_fast:
+        hashes["x5v6_pi_fast"] = "dom1_5_4_15_0_timed_decode_v1"
     if opt:  # only present for the compiler-flag A/B, so default build ids are unchanged
         hashes["x5v6_opt"] = opt
     fingerprint = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
@@ -574,6 +585,8 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         cmd.insert(-1, f"X5V6_TEXT_PAD={text_pad}")
     if emu:
         cmd.insert(-1, "X5V6_EMU=1")
+    if pi_fast:
+        cmd.insert(-1, "X5V6_PI_FAST=1")
     if router_defer:
         cmd.insert(-1, "X5V6_A2_ROUTER_DEFER=1")
         if router_chunk != 128:  # chunk-size calibration probe; 128 keeps the P3 make line
@@ -685,6 +698,10 @@ def build_one(out: Path, build: str, inputs: dict[str, Any], source_hashes: dict
         manifest["emu"] = {"enabled": True, "label": "EMULATOR only: ares IS-Viewer log, cart_init skipped, p5_steady rep 0",
                            "console": "never upload (no SD cases; the strict verifier fails it)"}
         manifest["build_flags"].append("-DX5V6_EMU=1")
+    if pi_fast:
+        manifest["pi_fast"] = {"enabled": True, "dom1": [5, 4, 15, 0], "scope": "timed decode tokens only (prefill, logs, SD bring-up at 5,5,15,1)",
+                               "evidence": "docs/research_notes/2026-10-22_pi_timing_sweep_physical_results_v1.md"}
+        manifest["build_flags"].append("-DX5V6_PI_FAST=1")
     manifest["estimated_session_seconds"] = round(session_seconds(groups, loops, len(cases)), 1)
     manifest["estimated_session_seconds_kind"] = "ANALYTIC: 60 s boot/init + per case 15 s + 128 tokens x max(2G x 93.47 ms PI bound, 2GR x 50 ms) x 1.05"
     (out / "expected.json").write_text(json.dumps({"schema": "tensor64-x5v6-expected-v1", "ffn": f, "cases": expected,
@@ -733,6 +750,8 @@ def main() -> None:
                     help="opt-in stage-boundary SD service for dense CDB3 real Engram; defaults OFF")
     ap.add_argument("--emu", action="store_true",
                     help="opt-in ares build: IS-Viewer log, no cart check, p5_steady rep 0 only (EMULATOR; never the console)")
+    ap.add_argument("--pi-fast", action="store_true",
+                    help="opt-in DOM1 (5,4,15,0) during the timed decode tokens (PI sweep 2026-10-22); defaults OFF")
     ap.add_argument("--sd-bram", action="store_true", help="CDB3 g5l2 real Engram BRAM lookahead vs sd8_hold ROM")
     ap.add_argument("--engram", choices=("standin", "real"), default="standin",
                     help="standin = today's 512x512 scratch GEMV; real = SOL11 fused K/V Engram v2 compute (X5V6_ENGRAM_REAL=1)")
@@ -781,7 +800,7 @@ def main() -> None:
     for b in a.builds:
         groups, loops = BUILDS[b]
         inputs = generate_inputs(a.seed, a.prompts, groups, loops, a.moe_e, a.moe_shared, a.moe_expert)
-        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu)
+        results[b] = build_one(root / b, b, inputs, dict(builder_hashes), a.prompts, a.n64_inst, a.seed, a.engram, a.moe_e, a.sd_bram, a.opt, a.vi_off, a.sd_stage_check, a.moe_shared, a.moe_expert, a.moe_router_gemv, a.a2_router_defer, a.a2_router_chunk, a.text_pad, a.emu, a.pi_fast)
     summary = {k: {"rom_sha256": v["rom_sha256"], "rom_build_id": v["rom_build_id"], "rom_bytes": v["rom_bytes"],
                    "groups": v["groups"], "loops_per_group": v["loops_per_group"],
                    "rdram_estimated_bytes": v["rdram_estimated_bytes"], "estimated_session_seconds": v["estimated_session_seconds"],

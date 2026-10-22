@@ -20,6 +20,10 @@ endif
 ifeq ($(X5V6_VI_OFF),1)
 CFLAGS += -DX5V6_VI_OFF=1
 endif
+# Opt-in fast PI DOM1 in the timed decode tokens. No extra CFLAGS in legacy builds.
+ifeq ($(X5V6_PI_FAST),1)
+CFLAGS += -DX5V6_PI_FAST=1
+endif
 # Opt-in ares emulator build (EMULATOR only). No extra CFLAGS in legacy builds.
 ifeq ($(X5V6_EMU),1)
 CFLAGS += -DX5V6_EMU=1
